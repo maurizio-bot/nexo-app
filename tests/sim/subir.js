@@ -108,6 +108,12 @@ function revisionesPendientes() {
 
 if (modo === 'revisar') {
   sh('git fetch -q origin NEXOCHAT');
+  // FOCO (dueño 14-12, 44 % del plan sin cerrar nada grande): solo se manda a revisar una rama del foco (docs/FOCO.txt en NEXOCHAT,
+  // una expresión por línea); lo demás está congelado. Cambiar el foco = editar ese archivo (revisora, por orden del dueño).
+  let foco = ''; try { foco = sh('git show origin/NEXOCHAT:docs/FOCO.txt'); } catch (e) { /* sin archivo: sin guarda */ }
+  const rama = sh('git rev-parse --abbrev-ref HEAD');
+  const pats = foco.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  if (pats.length && !pats.some((p) => new RegExp(p).test(rama))) no('la rama «' + rama + '» no está en el FOCO (docs/FOCO.txt): congelada hasta cerrar 14 y 15');
   // B27 (dueño 11-12, APK 3302 sin nada de la app): revisar = CI completo (~40 min) + APK. Si lo que trae esta rama no toca la app, no
   // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
   { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);
@@ -144,6 +150,10 @@ if (modo === 'revisar') {
   // B4 (dueño 10-12): lo que no toca la app (pruebas, docs, herramientas, CI) no genera APK: el commit que llega a NEXOCHAT lleva [skip ci]
   const cambia = sh('git diff --name-only origin/NEXOCHAT HEAD').split('\n').filter(Boolean);
   const sinApk = cambia.length > 0 && cambia.every(noEsApp);
+  // Dueño 14-12: documentos o diagnóstico NUNCA se publican solos (ni APK ni CI propia): van juntados con una mejora de la app.
+  // Docs sueltos van con [skip ci] directo a NEXOCHAT; el diagnóstico (rutas con «diag») espera a una rama con mejora real.
+  const esDocODiag = (f) => /^docs\//.test(f) || /\.md$/i.test(f) || /diag/i.test(f);
+  if (cambia.length && cambia.every(esDocODiag)) no('esta rama solo toca documentos o diagnóstico (' + cambia.slice(0, 5).join(', ') + '): júntala con una mejora de la app');
   const r7 = antes.slice(0, 7), skip = /\[skip ci\]/.test(sh('git log -1 --format=%B'));
   const msg = sinApk ? 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + '; no toca la app: sin APK) [skip ci]' : 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + ')';
   let alDia = true; try { sh('git merge-base --is-ancestor origin/NEXOCHAT HEAD'); } catch (e) { alDia = false; }

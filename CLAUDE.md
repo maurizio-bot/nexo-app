@@ -20,6 +20,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
 2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
    esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO.
+   **APK juntadas (dueño 14-12 13:08):** lo que esté listo al mismo tiempo va en UNA APK, máx. 2–3 cosas, cada una con su zona local
+   verde antes de juntarlas (ej.: 14 E5b+E5c juntas; chicos 8, 9 y 12 en una APK). Nada de trenes grandes.
 3. **Espera de CI: UN send_later de ≥ 25 min**; ningún turno de sondeo.
 4. **Subagentes con el modelo más barato** (`model: haiku`, o sonnet si no basta) para explorar y leer logs.
 5. **Validador solo para la seguridad de 14 y 15.**
@@ -65,7 +67,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
 - **Candado B7 (`candado.js`, máx. 2 patrones por paquete): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
-- **Sin trenes:** cada verde + APROBADO se publica en ese momento; meta ≤ 60 min entre APK (si pasa, la revisora anota causa y arreglo).
+- **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (juntando 2–3 cosas listas a la vez, ver FOCO 2); meta ≤ 60 min entre APK (si pasa, la revisora anota causa y arreglo).
 - **CI rojo:** causa raíz en ese mismo turno y prueba roja primero, sin parches; se relanza solo tras su causa raíz.
 - **Nada espera en bucle** (ni espera.js, ni sleep, ni sondeo).
 - Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT (también en el mensaje de un MERGE).

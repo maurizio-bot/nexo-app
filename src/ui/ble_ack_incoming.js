@@ -708,7 +708,7 @@ export const ackIncoming = {
       // Ronda 2767: lo pendiente lo manda la vuelta de reenvíos del contacto (una sola a la vez y en orden); antes esta
       // lista lo mandaba también, a la vez que ella. Aquí solo lo que salió (✓) y el otro dice no tener
       var bi = self.ble;
-      if (bi && typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(peerNexoId);
+      if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(peerNexoId, 'sync_sesion') : bi._resendPendingMessages(peerNexoId));
       // 13-12 (relé → enlace directo, condición 1): un solo dueño del reenvío de lo mío con ✓ sin ✓✓ (ble_sync._syncReofrecer: mismo
       // mapa, tope, callado, en vuelo; sin lo borrado ni lo temporal vencido). Aquí, lo de seq mayor que el último suyo (≤ 7 días)
       self._syncReofrecer(deviceId, peerNexoId, 'sr', peerLastSeq);

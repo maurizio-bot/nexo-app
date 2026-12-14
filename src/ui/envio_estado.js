@@ -252,7 +252,7 @@ function _send(cid, msgId, manual) {
   var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0 } : { attMissing: false };
   cleared = cleared.then(function() { return vaultPatchMessage(cid, msgId, patch); }).catch(function() {});
   cleared.then(function() {
-    try { if (bi && typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(cid); } catch (e) {}
+    try { if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(cid, 'reintento_manual') : bi._resendPendingMessages(cid)); } catch (e) {}
     try { if (bi && bi.ackSystem && typeof bi.ackSystem.resumeOutgoingTransfers === 'function') bi.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
   });
 }

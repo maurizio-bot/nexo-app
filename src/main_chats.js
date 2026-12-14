@@ -291,7 +291,7 @@ function _registerCriticalListeners() {
           var nx = _normId(e.detail.nexoId);
           console.log('[MAIN] peerReady:', nx);
           if (window.NEXO.app && window.NEXO.app.bleInterface) {
-            window.NEXO.app.bleInterface._resendPendingMessages(nx);
+            var biP = window.NEXO.app.bleInterface; (typeof biP._avisar === 'function' ? biP._avisar(nx, 'peer_listo') : biP._resendPendingMessages(nx));
           }
           // v9.9.30: vídeos HD que quedaron pendientes o a medias
           setTimeout(function() { _resumeHdTransfers(nx); }, 3000);
