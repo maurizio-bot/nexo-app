@@ -21,7 +21,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
+- Con el Bluetooth apagado, «Buscar» y «Visible» te ofrecen encenderlo; al encenderlo, la app busca o se hace visible según lo que pediste.
 </es-419>
 <!-- /APK -->
 
