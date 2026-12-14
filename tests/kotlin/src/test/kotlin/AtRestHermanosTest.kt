@@ -20,6 +20,8 @@ import kotlin.test.assertTrue
  *  (vii) condición 2: si replaceSynced lanza en trim, el mensaje que llegaba NO se pierde (add = true, sale en drain) y se cuenta
  *        (NetForApp.trimFallos)
  *  (iii) NetChunkSpool: si la escritura del trozo falla, no cuenta como «tengo» ni se confirma
+ *  (v5)  cond. 5 del validador: dos objetos sobre el mismo archivo (drainFile abre otro) comparten cerrojo: 500 add contra drain en
+ *        paralelo → lo drenado + lo que queda = 500 exactos, sin repetidos
  *  (vi)  condición 1: un trozo ya dañado en disco por una build anterior (vacío/corto o de otro índice) NO cuenta como «tengo» al
  *        arrancar: se vuelve a pedir (hoy cuenta cualquier archivo con nombre de número)
  */
@@ -47,6 +49,8 @@ class AtRestHermanosTest {
         val n = NetForApp.FILE
         val w = log.indexOf("write:$n"); val s = log.indexOf("sync:$n"); val m = log.indexOf("move:$n")
         assertTrue(w >= 0 && s > w && m > s, "orden escribir→sync→mover en trim: $log")
+        val sd = log.indexOf("syncdir:${file.parentFile.name}")
+        assertTrue(sd > m, "cond. 4 del validador: fsync de la carpeta DESPUÉS de mover: $log")
         assertEquals(listOf(ev(2), ev(3)), q.drain())
     }
 
@@ -90,5 +94,17 @@ class AtRestHermanosTest {
         val sp = NetChunkSpool(d)
         sp.add(nx, NetChunkSpool.frameOf(f(0, 3, m))!!, f(0, 3, m))
         assertEquals(1, sp.count(), "solo el trozo 0 cuenta; 1 y 2 se vuelven a pedir")
+    }
+
+    @Test fun v5_dosObjetosSobreElMismoArchivoNoPierdenNada() {
+        val file = File(tmp(), NetForApp.FILE)
+        val a = NetForApp(file, maxCount = 100000, maxChars = 100_000_000L); val b = NetForApp(file, maxCount = 100000, maxChars = 100_000_000L)
+        val got = java.util.Collections.synchronizedList(ArrayList<String>())
+        val t = Thread { (1..500).forEach { a.add(ev(it)) } }
+        t.start()
+        while (t.isAlive) got.addAll(b.drain())
+        t.join(); got.addAll(b.drain())
+        assertEquals(500, got.size, "500 exactos (sin perder ni repetir)")
+        assertEquals(500, got.toSet().size)
     }
 }
