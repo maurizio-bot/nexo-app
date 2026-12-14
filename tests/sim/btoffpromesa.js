@@ -4,7 +4,8 @@
 //  P1  abrir «Agregar» con el Bluetooth apagado: 0 promesas sin atrapar, sale el aviso (#nx-btaviso) y no busca
 //  P2  «Reintentar» de la lista vacía (add_empty.js): igual
 //  P3  «Visible» sin pedir permisos (toggleVisibility): 0 promesas sin atrapar
-//  P3  …y sale el mismo aviso «Activar Bluetooth»
+//  P3  …y sale el mismo aviso «Activar Bluetooth», con el texto «me hago visible» (dueño 13-12 21:14) y no «empiezo a buscar»
+//  P1  …el de «Buscar» sigue diciendo «empiezo a buscar»
 //  P4  abrir «Agregar» dos veces seguidas: un solo aviso en pantalla
 //  P6  «Visible» con el Bluetooth apagado → «Ahora no» → encender: no anuncia
 //  P5  tras P3, al encender el Bluetooth: anuncia (lo que pidió «Visible»), el aviso se va y no busca sola
@@ -71,7 +72,8 @@ async function pararBusqueda(p) { if (p.bi.isScanning) { try { await p.bi.toggle
   r.P1_sin_atrapar = promesas() - p0;
   r.P1_aviso = !!$(A, 'nx-btaviso') && avisos() > a0;
   r.P1_no_busca = !A.bi.isScanning;
-  r.P1 = r.P1_sin_atrapar === 0 && r.P1_aviso && r.P1_no_busca;
+  r.P1_texto_buscar = /empiezo a buscar/.test(($(A, 'nx-btaviso') || {}).textContent || '');
+  r.P1 = r.P1_sin_atrapar === 0 && r.P1_aviso && r.P1_no_busca && r.P1_texto_buscar;
 
   // P2: «Reintentar» de la lista vacía (add_empty.js) con el Bluetooth apagado
   quitarAviso(); p0 = promesas(); a0 = avisos();
@@ -94,7 +96,8 @@ async function pararBusqueda(p) { if (p.bi.isScanning) { try { await p.bi.toggle
   A.win.ensureBLEPermissions = permOrig;
   r.P3_sin_atrapar = promesas() - p0;
   r.P3_aviso = !!$(A, 'nx-btaviso');
-  r.P3 = r.P3_sin_atrapar === 0 && r.P3_aviso;
+  { const tx = ($(A, 'nx-btaviso') || {}).textContent || ''; r.P3_texto_visible = /me hago visible/.test(tx) && !/empiezo a buscar/.test(tx); }
+  r.P3 = r.P3_sin_atrapar === 0 && r.P3_aviso && r.P3_texto_visible;
   // P5: al encender el Bluetooth queda visible lo que pidió (anuncia), el aviso se va y no busca sola
   nA.setBt(true); await sleep(2500);
   r.P5_anuncia = A.bi.isAdvertising === true;
