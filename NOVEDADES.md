@@ -22,11 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
-- Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3363 (14-12-2026)
+- Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
+- Siguiente: S4 reapunte (tren 8) y S2 recuperación con contactos.
 
 ### APK 3358 (14-12-2026)
 - Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos ya no se queda con sus mensajes.
