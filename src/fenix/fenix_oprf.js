@@ -44,11 +44,11 @@ var DST = 'NEXO-FX-OPRF-V01-P256_XMD:SHA-256_SSWU_RO_';
 var FILE = 'nexo_fenix_oprf.json';       // guardián: dueño → { n, until, seen, kid } (cifrado en reposo por saveToFile)
 var WAIT_MS = 30000, ENROLL_RETRY = 60000, SIN_LIM_MS = 7 * 24 * 3600 * 1000;
 var Fn = p256.Point.Fn;
-// 14-12 (CAMBIOS de la revisora): ¿la evaluación falló POR LA LLAVE (ya no está, KeyMint la invalidó o agotó sus usos, o no tiene límite;
-// mensajes de FenixOprf.kt y del Keystore)? Solo entonces se quita: un error pasajero del Keystore no debe tirar la vía PIN + guardián
+// 14-12 (CAMBIOS de la revisora): ¿la evaluación falló POR LA LLAVE (ya no está, KeyMint la invalidó o agotó sus usos, o no tiene límite)? Solo entonces se quita: un error pasajero del Keystore no debe tirar la vía PIN + guardián
 // justo cuando el dueño está recuperando
 var LLAVE_MALA = /sin llave|invalidat|not found|no encontr|KEY_NOT_FOUND|INVALID_KEY_BLOB|sin l[ií]mite|agotad|usage|exhaust/i;
-export function fxOprfFalloLlave(err) { return LLAVE_MALA.test(String((err && (err.message || err.code)) || err || '')); }
+// Primero el código tipado del Kotlin (call.reject(msg, "LLAVE"), FenixOprfNivel.esFalloLlave); el texto queda solo de respaldo
+export function fxOprfFalloLlave(err) { return !!(err && err.code === 'LLAVE') || LLAVE_MALA.test(String((err && err.message) || err || '')); }
 
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }

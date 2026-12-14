@@ -32,6 +32,9 @@ import javax.crypto.KeyAgreement
 //    (en la curva y no el neutro) y aquí otra vez (ECPublicKeySpec + KeyFactory rechazan un punto fuera de la curva). Una llave sin
 //    límite de usos no se evalúa (segunda red de P-24): se borra y se rechaza.
 //  - fxOprfBorrar({ alias }).
+// 14-12 (revisora): si StrongBox rechaza la llave de verdad (con usos) aunque aceptara la de prueba, se crea en el TEE
+// (FenixOprfNivel.crearConRespaldo) y el registro dice el nivel que quedó (KeyInfo.securityLevel; isInsideSecureHardware antes de API 31);
+// los fallos de la llave se rechazan con el código "LLAVE" (FenixOprfNivel.esFalloLlave) para que el JS la quite sin leer el texto.
 // La cuenta de intentos la lleva el JS en su almacén cifrado en reposo (saveToFile → AtRestStore); el tope de verdad, los usos de la
 // llave en KeyMint. La privada nunca se devuelve.
 private const val KS = "AndroidKeyStore"
@@ -55,13 +58,27 @@ private fun crear(alias: String, strongBox: Boolean, usos: Int) {
 // Usos que quedan según KeyMint (KeyInfo, API 31): KeyProperties.UNRESTRICTED_USAGE_COUNT (-1) = sin límite
 @TargetApi(31)
 private fun usosQuedan(alias: String): Int {
-    val priv = ks().getKey(alias, null) as? PrivateKey ?: throw IllegalStateException("sin llave")
+    val priv = ks().getKey(alias, null) as? PrivateKey ?: throw FenixOprfNivel.LlaveMala("sin llave")
     return KeyFactory.getInstance(priv.algorithm, KS).getKeySpec(priv, KeyInfo::class.java).remainingUsageCount
+}
+
+// Dónde quedó de verdad la llave (lo que dice KeyMint, no lo que se pidió)
+private fun nivel(alias: String): String {
+    return try {
+        val priv = ks().getKey(alias, null) as? PrivateKey ?: return "?"
+        val info = KeyFactory.getInstance(priv.algorithm, KS).getKeySpec(priv, KeyInfo::class.java)
+        if (Build.VERSION.SDK_INT >= 31) when (info.securityLevel) {
+            KeyProperties.SECURITY_LEVEL_STRONGBOX -> "StrongBox"
+            KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT -> "TEE"
+            KeyProperties.SECURITY_LEVEL_SOFTWARE -> "software"
+            else -> "desconocido (${info.securityLevel})"
+        } else @Suppress("DEPRECATION") (if (info.isInsideSecureHardware) "hardware seguro" else "software")
+    } catch (e: Exception) { "?" }
 }
 
 private fun evaluar(alias: String, punto: String): ByteArray {
     val k = ks()
-    val priv = k.getKey(alias, null) as? PrivateKey ?: throw IllegalStateException("sin llave")
+    val priv = k.getKey(alias, null) as? PrivateKey ?: throw FenixOprfNivel.LlaveMala("sin llave")
     val params = (k.getCertificate(alias).publicKey as ECPublicKey).params
     val raw = unhex(punto)
     require(raw.size == 65 && raw[0] == 4.toByte()) { "punto no válido" }
@@ -97,8 +114,8 @@ private fun NexoBlePlugin.llaveCrearOLeer(call: PluginCall, alias: String, usos:
                     false
                 } finally { try { ks().deleteEntry(tmp) } catch (_: Exception) {} }
                 if (!sb) { try { crear(tmp, false, 0); evaluarPrueba(tmp) } finally { try { ks().deleteEntry(tmp) } catch (_: Exception) {} } }
-                crear(alias, sb, usos)
-                Log.i(TAG, "[FENIX] OPRF: llave nueva para $alias (${if (sb) "StrongBox" else "TEE"}, $usos usos)")
+                sb = FenixOprfNivel.crearConRespaldo(sb, { s -> crear(alias, s, usos) }, { ks().deleteEntry(alias) }, { Log.w(TAG, "[FENIX] OPRF: $it") })
+                Log.i(TAG, "[FENIX] OPRF: llave nueva para $alias (nivel: ${nivel(alias)}, $usos usos)")
             }
             // Se comprueba lo que de verdad quedó en KeyMint, no lo que se pidió: sin límite (o con más usos de los pedidos) no vale
             val q = usosQuedan(alias)
@@ -133,11 +150,15 @@ internal fun NexoBlePlugin.fxOprfEvaluarImpl(call: PluginCall) {
         try {
             if (Build.VERSION.SDK_INT >= 31 && usosQuedan(alias) < 0) {
                 try { ks().deleteEntry(alias) } catch (_: Exception) {}
-                throw IllegalStateException("llave sin límite de usos")
+                throw FenixOprfNivel.LlaveMala("llave sin límite de usos")
             }
             call.resolve(JSObject().put("x", hex(evaluar(alias, punto))))
         }
-        catch (e: Exception) { Log.w(TAG, "[FENIX] OPRF: no evaluó: ${e.message}"); call.reject("no evaluó: ${e.message}") }
+        catch (e: Exception) {
+            val txt = "no evaluó: ${e.javaClass.simpleName}: ${e.message}"
+            Log.w(TAG, "[FENIX] OPRF: $txt")
+            if (FenixOprfNivel.esFalloLlave(e)) call.reject(txt, FenixOprfNivel.COD_LLAVE) else call.reject(txt)
+        }
     }.start()
 }
 

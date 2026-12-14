@@ -28,6 +28,9 @@
 //     un fallo pasajero del Keystore (no de la llave) NO la borra.
 //  S3 (2) reset EN PERSONA con usos ya gastados (n > 0): los usos del chip no vuelven con el reset del archivo, así que la llave ROTA en
 //     ese pingeo (oq = '') y el dueño la da de alta con usos completos; sin usos gastados la llave se queda.
+//  S6 (revisora, 14-12) el fallo de llave llega TIPADO del Kotlin (call.reject(msg, "LLAVE")): el JS lo reconoce por el código, no por el
+//     texto (el de una KeyPermanentlyInvalidatedException puede venir vacío); FenixOprf.kt rechaza con ese código y crea la llave en el TEE
+//     si StrongBox la rechaza (FenixOprfNivel.crearConRespaldo; su prueba JVM es tests/kotlin FenixOprfNivelTest).
 //  S5 (duda de la revisora) 'fe' del teléfono nuevo solo desde el MISMO enlace por el que llegó la petición (deviceId === req.deviceId).
 // Réplica del Keystore con setMaxUsageCount: el mock de abajo descuenta en cada evaluación y rechaza al llegar a 0 (como KeyMint:
 // «KeyPermanentlyInvalidatedException» / la llave se borra).
@@ -51,6 +54,7 @@ const { importSrc } = require('./srcmod');
   const llamadasLlave = [];
   let sinLimite = false; // M: un KeyMint que no aplica el límite
   let evaluadas = 0;
+  let fallaCodigo = false; // S6: fallo de llave con código "LLAVE" y un texto que no dice nada
   let fallaPasajera = false; // S2: un error del Keystore que no es de la llave (p. ej. «System error»)
   if (!global.CustomEvent) global.CustomEvent = class { constructor(n, o) { this.type = n; this.detail = o && o.detail; } };
   if (!global.dispatchEvent) global.dispatchEvent = () => true;
@@ -68,6 +72,7 @@ const { importSrc } = require('./srcmod');
     },
     fxOprfEvaluar: async (a) => {
       const k = ks.get(a.alias);
+      if (fallaCodigo) { fallaCodigo = false; const e = new Error('no evaluó: KeyStoreException: null'); e.code = 'LLAVE'; throw e; }
       if (fallaPasajera) { fallaPasajera = false; throw new Error('no evaluó: System error'); }
       if (!k) throw new Error('sin llave');
       if (k.usos !== null) { if (k.usos <= 0) { ks.delete(a.alias); throw new Error('KeyPermanentlyInvalidated: usos agotados'); } k.usos--; }
@@ -197,6 +202,13 @@ const { importSrc } = require('./srcmod');
   ok('S3_en_persona_con_usos_gastados_rota', p3.oq === '' && !ks.has(ALIAS) && !ent(G).kid && (Number(ent(G).n) || 0) === 0, JSON.stringify({ oq: p3.oq, quedaLlave: ks.has(ALIAS), kid: ent(G).kid, n: ent(G).n }));
   await altaDueno(G);
   ok('S3_alta_nueva_usos_completos', ks.has(ALIAS) && ks.get(ALIAS).usos === FX_OPRF_MAX && ent(G).lim === true && !!ent(G).kid && ent(G).kid !== kid3, JSON.stringify({ usos: ks.has(ALIAS) ? ks.get(ALIAS).usos : null, lim: ent(G).lim }));
+  // S6: fallo de llave por código
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G); fallaCodigo = true;
+  const s6 = await intento(G);
+  const p6 = await ping(G, LEJOS);
+  ok('S6_fallo_llave_por_codigo', s6.err === 'no' && p6.oq === '' && !ent(G).kid, JSON.stringify({ err: s6.err, oq: p6.oq, kid: ent(G).kid }));
+  ok('S6_kotlin_codigo_y_tee', /reject\([^\n]*COD_LLAVE\)/.test(kt) && /crearConRespaldo\(/.test(kt), 'FenixOprf.kt sin reject(…, COD_LLAVE) o sin crearConRespaldo');
   // S5: 'fe' desde otro enlace que el de la petición → 'no' sin evaluar ni contar
   ks.clear(); files.clear(); llamadasLlave.length = 0;
   G = mkGuard(); await altaDueno(G); evaluadas = 0;
