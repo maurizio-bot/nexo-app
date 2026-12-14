@@ -16,7 +16,7 @@
 - **17** diseño APROBADO (8b03742, cond. 1–6) + CONFIRMADO (cond. 7–8). **17 E1** (medir: línea v2 `CAMB ej=…` desde los 4 ejecutores, C10 en diag_v2, roja switcheo.js M1) = `claude/g17-e1-1797240075` → **rev/0a14c53** APROBADO 0d7cba3 (4 notas para E2a), falta CONFIRMADO; CI ~10:07 UTC: pon tu send_later. Siguiente: **17 E2a solo tras publicar 14 E4 L1**; mientras, 17 E2b/E2c según §7 o lo que diga la revisora. Pendiente conocido para E2a: `_linkMoveOutgoing` (ble_link_view.js:303) mueve textos sin línea CAMB.
 - Worktrees: /home/user/wt14, /home/user/wt15 (ya publicado: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs). Mis avisos send_later mueren con esta sesión: ponlos tú.
 ## Publicado
-- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · 3399 (15 E3) publicada 09:54 UTC, CI en curso.
+- APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · 14 E4a publicada 10:37 UTC (1e820f3), APK en curso.
 ## Cola
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20; `rg` sin cubrir por ks/kf (S2).
 ## Esperando al dueño
