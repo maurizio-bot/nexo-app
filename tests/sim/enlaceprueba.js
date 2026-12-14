@@ -3,6 +3,7 @@
 // el nativo lo PRUEBA (lp firmado) → A lo apunta, y lo que A tenía pendiente para B sale por Bluetooth.
 //  E1  del primer «dice ser» (kx de B) a la dirección probada: < 5 s
 //  E2  sin internet, el mensaje pendiente llega a B por Bluetooth (< 30 s desde que vuelven a verse)
+//  E3  primer contacto (la clave llega en ESTE kx): la dirección queda apuntada y el primer texto llega por Bluetooth en < 5 s
 // Uso: node enlaceprueba.js <build>
 'use strict';
 const fs = require('fs');
@@ -50,9 +51,22 @@ const contactOf = (p, name) => p.win.vaultLoadContacts().find((c) => c.name === 
   (await Promise.all(names.map((n) => boot(n, nat[n])))).forEach((p) => { P[p.name] = p; });
   const id = (n) => P[n].win.bleInterface.localNexoId.toLowerCase();
   const r = { prueba: 'enlaceprueba', build: path.basename(buildDir) };
+  const spy = []; { const bi = P.A.win.bleInterface; ['_remapDevice', '_linkProof', '_linkClaim'].forEach((f) => { const o = bi[f]; if (o) bi[f] = function (d, nx, why) { spy.push(f + ':' + why + ':' + String(nx).slice(-3) + ':' + (bi._macToNexoId.get('bbbbbbbbbb02') ? 'ya' : 'no')); return o.apply(this, arguments); }; }); }
+  // (el anuncio de un NEXO que no es contacto puede no traer su NEXO ID —código rotativo—: el primer kx es lo que lo nombra; se
+  // borra lo que el anuncio apuntó para medir SOLO el camino del kx)
+  { const bi = P.A.win.bleInterface, o = bi._kxKeyStep; let once = false; bi._kxKeyStep = function (p) { if (!once && p && /^nx/i.test(p.from || '') && !bi._contactKey(p.from)) { once = true; bi._macToNexoId.delete('bbbbbbbbbb02'); bi._nexoIdToMac.delete(String(p.from).toLowerCase()); } return o.apply(this, arguments); }; }
   P.A.win.bleInterface.togglePanel(); const ok = await addFound(P.A, 'B'); P.A.win.bleInterface.togglePanel();
   await sleep(800);
-  await openChatWith(P.A, 'B'); await sendText(P.A, 'hola B'); await sleep(2500);
+  // E3 (CAMBIOS 4 de la revisora, primer contacto): el kx de B trae su clave por primera vez (_kxKeyStep la anota antes que _linkClaim):
+  // la dirección tiene que quedar apuntada (TOFU, o la prueba) y el primer texto salir por Bluetooth en < 5 s
+  const A0 = P.A.win.bleInterface, tE3 = Date.now();
+  await openChatWith(P.A, 'B'); await sendText(P.A, 'hola B');
+  let e3 = 0;
+  for (let i = 0; i < 100 && !e3; i++) { await sleep(100); if ((await P.B.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'hola B')) e3 = Date.now(); }
+  r.E3_primer_texto_s = e3 ? Math.round((e3 - tE3) / 100) / 10 : -1;
+  r.E3_apuntada = String(A0._macToNexoId.get('bbbbbbbbbb02') || '').toLowerCase() === id('B');
+  r.E3_pasos = spy.slice(0, 4); // (de dónde salió el apunte: _linkClaim/_remapDevice con su porqué y si ya estaba)
+  r.E3 = r.E3_apuntada && e3 > 0 && r.E3_primer_texto_s < 5;
   for (let i = 0; i < 40 && !(contactOf(P.A, 'B').publicKey && contactOf(P.B, 'A').publicKey); i++) await sleep(500);
   await closeChat(P.A);
   if (!ok || !contactOf(P.A, 'B').publicKey) { console.log('ENLACEPRUEBA ' + JSON.stringify({ resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
@@ -82,7 +96,7 @@ const contactOf = (p, name) => p.win.vaultLoadContacts().find((c) => c.name === 
   r.E1 = r.apuntada && r.E1_dice_ser_a_probado_ms >= 0 && r.E1_dice_ser_a_probado_ms < 5000;
   r.E2 = got && r.E2_segundos < 30;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  r.resultado = r.E1 && r.E2 ? 'OK' : 'FALLO';
+  r.resultado = r.E1 && r.E2 && r.E3 ? 'OK' : 'FALLO';
   console.log('ENLACEPRUEBA ' + JSON.stringify(r));
   if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_enlaceprueba.txt'), logs.join('\n'));
   process.exit(r.resultado === 'OK' ? 0 : 1);

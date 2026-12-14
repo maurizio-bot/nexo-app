@@ -11,6 +11,10 @@
 //  A1  anuncio con el NXID de B desde X → ni `deviceId` ni «en línea» de B cambian, X no queda apuntada como de B      (roja en la base)
 //  P1  control: el nativo PRUEBA X como de B (onContactLink, enlace LISTO, 5.º campo 1) → ahora sí X es de B         (verde siempre)
 //  P2  el nativo pone X a nombre de B SIN prueba (5.º campo 0) → X no pasa a ser de B                                 (roja en la base)
+//  D1  (CAMBIOS 2 revisora 13-12) X consta como de C (mapeo envenenado o dirección reutilizada) y por X llega el kx de B con su clave:
+//      se le pide al nativo que lo pruebe (setLinkIdentity X→B; decide él), sin tocar el mapa de la app hasta la prueba    (roja en 4553515)
+//  T1  (CAMBIOS 3) 320 identidades sin clave (TOFU, las crea cualquiera): los dos mapas quedan en ≤ 300, coherentes (par borrado en los
+//      dos) y B y C (contactos con clave, los más viejos) siguen                                                        (roja en 4553515)
 // Uso: node enlacefalso.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -105,7 +109,24 @@ const b64 = (u8) => Buffer.from(u8).toString('base64');
   await sleep(600);
   r.P2 = { ok: owner(macX) !== B && macOf(B) === macB && devOf(B) === macB, ...snap() };
 
-  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1', 'P2'].filter((k) => !r[k].ok);
+  // D1: X apuntada a C; por X llega el kx de B (su clave, la que ya tengo) → al nativo se le pide la prueba X→B
+  reset();
+  bi._macToNexoId.set(macX, C);
+  const ident = [], oi = nA.linkFsm.identified.bind(nA.linkFsm);
+  nA.linkFsm.identified = (m, n, t) => { ident.push(String(m).toLowerCase().replace(/:/g, '') + '>' + String(n).toLowerCase()); return oi(m, n, t); };
+  await feed(macX, { v: 1, type: 'kx', from: B, pk: pkB });
+  nA.linkFsm.identified = oi;
+  r.D1 = { ok: ident.indexOf(macX + '>' + B) >= 0 && owner(macX) === C && macOf(B) === macB && resent === 0, pedidas: ident.slice(0, 4), ...snap() };
+  // T1: ráfaga de 320 identidades sin clave
+  reset();
+  for (let i = 0; i < 320; i++) bi._remapDevice(colon('dd' + i.toString(16).padStart(10, '0')), 'nxr' + String(i).padStart(7, '0'), 'kx');
+  let coh = true;
+  bi._macToNexoId.forEach((nx, mac) => { if (String(bi._nexoIdToMac.get(nx) || '').toLowerCase().replace(/:/g, '') !== mac) coh = false; });
+  bi._nexoIdToMac.forEach((mac, nx) => { if (String(bi._macToNexoId.get(String(mac).toLowerCase().replace(/:/g, '')) || '') !== nx) coh = false; });
+  r.T1 = { ok: bi._nexoIdToMac.size <= 300 && bi._macToNexoId.size <= 300 && coh && owner(macB) === B && macOf(B) === macB && owner(macC) === C && macOf(C) === macC,
+    n_id: bi._nexoIdToMac.size, n_mac: bi._macToNexoId.size, coherentes: coh, B: macOf(B), C: macOf(C) };
+
+  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1', 'P2', 'D1', 'T1'].filter((k) => !r[k].ok);
   r.resultado = fallas.length ? 'FALLA: ' + fallas.join(', ') : 'OK';
   console.log('ENLACEFALSO ' + JSON.stringify(r));
   if (fallas.length) console.log(logs.filter((l) => /SEND|E2E|kx|ADD/.test(l)).slice(-25).join('\n'));
