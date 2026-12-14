@@ -55,6 +55,12 @@ const { importSrc, buildDir } = require('./srcmod');
     ok('iii_con_su_internet_cuenta', hc.internetCuenta === true && hc.net === true && c.ble._netLlego(NX) === true);
     const d = mk({}); const hd = d.ble._rutaHechos(NX);
     ok('iv_sin_puente_cuenta', d.net.canReach(NX) && hd.internetCuenta === true && hd.net === true && d.ble._netLlego(NX) === true);
+    // (vi) CAMBIOS 0b6ac0d (revisora): filesOk se quedó sin la política → _netArchivo contaba como internet el que sale por BT («sirvo por
+    //      BT», cond. 10). Ahora _netArchivo = _netLlego && filesOk. Rojo sin el cambio: b daba true.
+    const { _netArchivo } = await importSrc('ui/ble_ack_shared.js');
+    b.net.bothWifi = () => true; d.net.bothWifi = () => true; b.net.mailboxFilesOk = () => false; d.net.mailboxFilesOk = () => false;
+    ok('vi_archivo_sirvo_por_bt_no_cuenta', _netArchivo(b.net, NX, { soloEnLinea: true }) === false && b.net.filesOk(NX) === true);
+    ok('vi_archivo_sin_puente_cuenta', _netArchivo(d.net, NX, { soloEnLinea: true }) === true);
   } catch (e) { ok('exc', false, String(e && e.stack || e).slice(0, 400)); }
   const fallos = Object.keys(r).filter((k) => r[k] === false);
   r.resultado = fallos.length ? 'FALLO' : 'OK';

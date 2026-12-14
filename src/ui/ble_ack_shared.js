@@ -177,7 +177,9 @@ function _netArchivo(net, nx, o) {
   if (!net) return false;
   o = o || {};
   if (_grandeSinTor(net, nx, o.len)) return false; // 13-12: lo grande no va a trozos por los relés (todos los que preguntan, no solo _sendFileBest)
-  var f = typeof net.filesOk === 'function' && !!net.filesOk(nx);
+  // 14 E6b (CAMBIOS 0b6ac0d): filesOk solo dice «llego»; la política (el que sale por mi BT no es internet, cond. 10) la pone _netLlego
+  var llega = !net.ble || typeof net.ble._netLlego !== 'function' || !!net.ble._netLlego(nx);
+  var f = llega && typeof net.filesOk === 'function' && !!net.filesOk(nx);
   var b = !f && !o.soloEnLinea && typeof net.mailboxFilesOk === 'function' && !!net.mailboxFilesOk(nx, o.len);
   return internetLlevaArchivo({ filesOk: f, buzonArchivos: b, len: o.len, tope: o.tope });
 }
