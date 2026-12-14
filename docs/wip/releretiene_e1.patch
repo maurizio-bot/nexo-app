@@ -1,0 +1,520 @@
+diff --git a/src/net/net_cal.js b/src/net/net_cal.js
+index 988c53f..73b6ccb 100644
+--- a/src/net/net_cal.js
++++ b/src/net/net_cal.js
+@@ -18,6 +18,10 @@ import { _relayHost, _nid } from './net_link_shared.js';
+ // Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
+ var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
+ var CARRIL = 'net.relay', CAL_AUSENTE_MS = 24 * 3600000, REP_ULTIMO_MS = 180000, REP_OIDO_MS = 120000; // calReparto
++// Relé que RETIENE v2, etapa 1 (14-12, docs/diseños/rele_retiene.md): lo guardado sin ✓✓ con él en línea por internet se mira a los 45 s
++// (no a los 10 min) y, con él en línea, otra vez cada 30 min aunque chk ≥ 3 (sin final mudo). «En línea» = paquete suyo autenticado o su
++// presencia firmada en < 2 min y DESPUÉS del guardado (cond. 1); lo oído por BT/Wi-Fi no cuenta (no hay veredicto: el relé no tiene culpa).
++var RAPIDA_MS = 45000, REMIRA_MS = 30 * 60000, EN_LINEA_MS = 120000, PREGUNTA_LOG_MS = 60000;
+ export const netCal = {
+   _cal() {
+     if (!this._calI) { this._calI = new Calendario({ quien: 'app' }); this._calX = new Map(); this._calStats = { frenados: 0, causas: {} }; this._calLoad(); }
+@@ -34,6 +38,7 @@ export const netCal = {
+     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+     if (!r) return { ok: true };
+     if (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') return { ok: false, entregado: true, hace: now - (r.entregadoAt || now) };
++    if (this._calPasa && this._calPasa.delete(k)) return { ok: true, causa: 'RETIENE' }; // 14-12: el reenvío de RETIENE v2 sin el evento en memoria
+     if (r.estado !== 'GUARDADO') return { ok: true };
+     if (now - r.guardadoAt > CAL_CADUCA_MS) { this._calCausa(k, 'CADUCA', now); return { ok: true, causa: 'CADUCA' }; }
+     return { ok: false, hace: now - r.guardadoAt };
+@@ -61,10 +66,17 @@ export const netCal = {
+     var x = this._calX.get(k) || { chk: 0, urls: [] };
+     if (ev) { x.ev = ev; x.rep = !!(this._repEvs && this._repEvs.has(ev)); } // SEG-3: quedó solo en el par de su etiqueta (calReparto)
+     if (url && x.urls.indexOf(url) < 0) x.urls.push(url);
++    // 14-12 (RETIENE v2): TODOS los relés que dieron OK a ese sobre (no solo el primero): el veredicto mira cada uno
++    ((ev && this._okAll && this._okAll.get(ev)) || []).forEach(function(u) { if (u && x.urls.indexOf(u) < 0) x.urls.push(u); });
+     if (typeof p === 'string' && p.length <= CAL_P_MAX) x.p = p;
+     this._calX.set(k, x);
+     this._calSave();
+   },
++  // 14-12 (RETIENE v2): otro relé dio OK más tarde al mismo sobre (la 2.ª copia o un reenvío): se apunta donde quedó
++  calOkMas(ev, url) {
++    if (!ev || !url || !this._calX) return;
++    this._calX.forEach(function(x) { if (x.ev === ev && x.urls.indexOf(url) < 0) x.urls.push(url); });
++  },
+   // No salió (ningún relé lo guardó): el calendario lo apunta; quien reintenta sigue pudiendo (no está guardado)
+   calRechazo(nx, id, now) {
+     var cal = this._cal(), k = this._calKey(nx, id), r = cal.get(k);
+@@ -73,7 +85,12 @@ export const netCal = {
+   // Llegó su ✓✓ (o leído): fin
+   calAcuse(id, leido) {
+     var cal = this._cal(), self = this, suf = '|' + id, n = 0, now = Date.now();
+-    cal.m.forEach(function(r, k) { if (k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO') { cal.acuse(k, now, !!leido); self._calX.delete(k); n++; } });
++    cal.m.forEach(function(r, k) {
++      if (!(k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO')) return;
++      // 14-12 (RETIENE v2): ✓✓ de un sobre que quedó en esos relés = él lee ahí AHORA (L con acuse posterior; esos van primero)
++      var x = self._calX.get(k); if (x && typeof self._lAcuseNota === 'function') x.urls.forEach(function(u) { self._lAcuseNota(u, r.nx, now); });
++      cal.acuse(k, now, !!leido); self._calX.delete(k); n++;
++    });
+     if (n) this._calSave();
+     return n;
+   },
+@@ -143,6 +160,11 @@ export const netCal = {
+   calCheck(now) {
+     var cal = this._cal(), self = this;
+     if (this._calChecking || typeof this.fetchEvents !== 'function' || (typeof this.online === 'function' && !this.online())) return null;
++    if (typeof this._rrOlvidar === 'function') this._rrOlvidar(now);
++    // 14-12 (RETIENE v2, cond. 3): UNA comprobación (pedir por id) por latido para todos los pendientes: primero la rápida (él en línea);
++    // si esa no pidió nada a ningún relé (sin lista, desajuste, cerrado), la de siempre en el mismo latido (no se retrasa)
++    var rap = this._calRapida(now);
++    if (rap && typeof rap.then === 'function') return rap;
+     var pick = null;
+     cal.m.forEach(function(r, k) {
+       if (pick || r.estado !== 'GUARDADO') return;
+@@ -174,6 +196,94 @@ export const netCal = {
+       return 'perdido';
+     }, function() { self._calChecking = false; return 'fin'; });
+   },
++  // ¿Está en línea POR INTERNET desde después del guardado? (cond. 1 y 6: un paquete suyo cifrado de pareja —lastRx— o su presencia
++  // firmada —presT—; lo oído por Bluetooth o Wi-Fi local no entra aquí: sin veredicto, ese camino sigue como hoy)
++  _calEnLineaNet(nx, desde, now) {
++    var p = (this.peers && this.peers.get(nx)) || {}, t = Math.max(p.lastRx || 0, p.presT || 0);
++    return t > desde && now - t < EN_LINEA_MS && t <= now + 5000;
++  },
++  // Etapa 1: punto de enganche de la PREGUNTA de su lista (`ql`, etapa 2). Hoy solo se registra y se cuenta (≤ 1 línea por contacto y
++  // minuto); el envío sigue como hoy (cond. 7: nunca cero copias; sin L sale `sin_anuncio`).
++  _calPreguntaLista(nx, por) {
++    var m = this._calPreg || (this._calPreg = new Map()), now = Date.now(), st = this._calStats || (this._cal(), this._calStats);
++    if (now - (m.get(nx) || 0) < PREGUNTA_LOG_MS) return false;
++    m.set(nx, now); if (m.size > 200) m.delete(m.keys().next().value);
++    st.causas.PREGUNTA = (st.causas.PREGUNTA || 0) + 1;
++    console.log('[RUTA] ' + nx + ': no sé dónde lee AHORA (' + (por || 'sin lista vigente') + '): habría que preguntarle su lista; sale como hoy'); // i18n-ok: registro
++    return true;
++  },
++  // RETIENE v2 pasos 1, 3 y 7: lo GUARDADO hace ≥ 45 s sin ✓✓ con él en línea por internet (re-mirado cada 30 min aunque chk ≥ 3).
++  // Veredicto por relé donde quedó: fuera de L o de su par anunciado → DESAJUSTE (sin castigo, a todo L ∩ S sin reparto); dentro, se
++  // pide por id (uno a la vez): lo tiene → RETIENE, no lo tiene → PERDIO (aparte). Sale con el MISMO evento a L ∩ S sin el culpable.
++  _calRapida(now) {
++    var cal = this._cal(), self = this, pick = null;
++    cal.m.forEach(function(r, k) {
++      if (pick || r.estado !== 'GUARDADO' || now - r.guardadoAt < RAPIDA_MS) return;
++      var x = self._calX.get(k);
++      if (!x || !x.ev || (x.rv && now - x.rv < REMIRA_MS) || !self._calEnLineaNet(r.nx, r.guardadoAt, now)) return;
++      pick = { k: k, r: r, x: x };
++    });
++    if (!pick) return null;
++    var k = pick.k, r = pick.r, x = pick.x, nx = r.nx, id = k.slice(k.indexOf('|') + 1);
++    x.rv = now;
++    var L = typeof this._lVigente === 'function' ? this._lVigente(nx, now) : null;
++    // sin L vigente: ya está guardado en ≥ 1 relé (cond. 7) y no se sabe dónde lee: se pregunta (etapa 2) y sigue como hoy
++    if (!L) { this._calPreguntaLista(nx, 'guardado sin ✓✓'); return 'pregunta'; }
++    var anunciado = this._lAnunciado(nx, L.lee, x.ev), fresca = Math.max(L.at, L.acuseAt) >= r.guardadoAt;
++    var sosp = fresca ? x.urls.filter(function(u) { return anunciado.indexOf(u) >= 0; }) : [];
++    if (!sosp.length) {
++      // cond. 5: quedó donde él no escucha esa etiqueta (o su anuncio es de antes del guardado): no es culpa del relé
++      if (!fresca) this._calPreguntaLista(nx, 'su lista es de antes del guardado');
++      this._rrCuenta(x.urls, nx, 'DESAJUSTE', now);
++      // a TODOS los suyos libres (no 2 copias: no se sabe en cuáles escucha esa etiqueta), sin repetir donde ya está si quedan otros
++      var ls = this._lYS(nx, L.lee, now), nuevos = ls.filter(function(u) { return x.urls.indexOf(u) < 0; });
++      if (!this._calReenviaA(k, nuevos.length ? nuevos : ls, 'DESAJUSTE', x.urls, true)) this._calPreguntaLista(nx, 'ninguno de sus relés está libre');
++      return 'desajuste';
++    }
++    var vivos = sosp.filter(function(u) { var rr = self.relays && self.relays.get(u); return !!(rr && rr.open && rr.ws && !rr.gw); });
++    if (!vivos.length) return 'cerrado';   // ninguno abierto para preguntarle: se mira en otro latido (re-mira a los 30 min)
++    this._calChecking = true;
++    var ver = [], uno = function(i) {
++      if (i >= vivos.length) return Promise.resolve();
++      return self.fetchEvents(vivos[i], [x.ev], 8000).then(function(l) { return l.length > 0; }, function() { return false; }).then(function(tiene) { ver.push({ u: vivos[i], tipo: tiene ? 'RETIENE' : 'PERDIO' }); return uno(i + 1); });
++    };
++    return uno(0).then(function() {
++      self._calChecking = false;
++      var r2 = cal.get(k);
++      if (!r2 || r2.estado !== 'GUARDADO') return 'fin';   // llegó su ✓✓ mientras se preguntaba
++      var t = Date.now(), culp = ver.map(function(v) { return v.u; });
++      ver.forEach(function(v) { self._rrVeredicto(v.u, nx, v.tipo, now, L.lee); });
++      var dest = self._lYS(nx, L.lee, now).filter(function(u) { return culp.indexOf(u) < 0; });
++      // todos los suyos son culpables: a todo L (que llegue manda), nunca a otros relés; si no, sin L ∩ S → preguntar (etapa 2)
++      if (!dest.length && L.lee.every(function(u) { return culp.indexOf(u) >= 0; })) dest = L.lee.slice();
++      if (!dest.length) { self._calPreguntaLista(nx, 'sus otros relés no están libres'); return 'sin_destino'; }
++      console.log('[RUTA] ' + id + ' para ' + nx + ': guardado hace ' + Math.round((t - r.guardadoAt) / 1000) + ' s, sin ✓✓ y ' + nx + ' en línea: ' + ver.map(function(v) { return _relayHost(v.u) + (v.tipo === 'RETIENE' ? ' lo tiene y no se lo da' : ' ya no lo tiene'); }).join(', ')); // i18n-ok: registro
++      self._calReenviaA(k, dest, ver.some(function(v) { return v.tipo === 'PERDIO'; }) ? 'PERDIO' : 'RETIENE', culp);
++      self._calSave();
++      return ver[0].tipo === 'PERDIO' ? 'perdio' : 'retiene';
++    }, function() { self._calChecking = false; return 'fin'; });
++  },
++  // Sale otra vez a esos relés (L ∩ S) con el MISMO evento firmado (cond. 2: mismo id; quien lo recibe lo ve una vez). Sin el evento en
++  // memoria (tras reiniciar la app), un sobre nuevo del mismo mensaje por la compuerta (pase de una vez) a esos mismos relés.
++  _calReenviaA(k, urls, causa, de, todos) {
++    var self = this, r = this._cal().get(k), x = this._calX.get(k);
++    if (!r || !x || !urls || !urls.length) return false;
++    var st = this._calStats; st.causas[causa] = (st.causas[causa] || 0) + 1;
++    console.log('[RUTA] ' + k.slice(11) + ' para ' + r.nx + ' (' + causa + (de && de.length ? ', estaba en ' + de.map(_relayHost).join(', ') : '') + '): sale a ' + urls.map(_relayHost).join(', ')); // i18n-ok: registro
++    var ev = this._calEvs && this._calEvs.get(x.ev);
++    if (ev && typeof this._publish === 'function') {
++      (this._calSolo || (this._calSolo = new WeakMap())).set(ev, { urls: urls.slice(), todos: !!todos });
++      if (typeof this._marcar === 'function') this._marcar(ev, 'reenvío ' + causa, 'alta');
++      setTimeout(function() { try { self._publish(ev, null, r.nx).catch(function() {}); } catch (e) {} }, 0);
++      return true;
++    }
++    if (typeof x.p !== 'string') return false;
++    (this._calPasa || (this._calPasa = new Set())).add(k);
++    (this._calSoloNx || (this._calSoloNx = new Map())).set(r.nx, { urls: urls.slice(), todos: !!todos, at: Date.now() });
++    var fin = function() { if (self._calPasa) self._calPasa.delete(k); }; // el pase vale para ESTE envío y nada más
++    setTimeout(function() { try { self.send(r.nx, x.p, { solo: true, noWake: true, calCausa: causa }).catch(function() {}).then(fin); } catch (e) { fin(); } }, 0);
++    return true;
++  },
+   // 02-12: ¿no sé nada de ese contacto hace más de 24 h? (lo último que oí de él por internet o lo último que lo vi por cualquier camino)
+   _calAusente(nx, now) {
+     var p = (this.peers && this.peers.get(nx)) || {}, c = null;
+@@ -227,7 +337,8 @@ export const netCal = {
+     var n = 0, old = 0, now = Date.now();
+     this._calI.m.forEach(function(r) { if (r.estado === 'GUARDADO') { n++; old = Math.max(old, now - r.guardadoAt); } });
+     var c = this._calStats.causas, cs = Object.keys(c).map(function(k) { return k + ' ×' + c[k]; }).join(', ');
+-    return 'Calendario de internet: ' + n + ' guardado(s) sin ✓✓' + (n ? ' (el más viejo hace ' + Math.round(old / 60000) + ' min)' : '') + ' · sobres repetidos frenados ' + this._calStats.frenados + (cs ? ' · envíos de más con causa: ' + cs : '') + (this._calStats.ausente ? ' · no resubidos por contacto ausente > 24 h: ' + this._calStats.ausente : ''); // i18n-ok: diagnóstico
++    var rr = typeof this._rrLinea === 'function' ? this._rrLinea(now) : ''; // 14-12 (RETIENE v2, paso 8): por relé y contacto
++    return 'Calendario de internet: ' + n + ' guardado(s) sin ✓✓' + (n ? ' (el más viejo hace ' + Math.round(old / 60000) + ' min)' : '') + ' · sobres repetidos frenados ' + this._calStats.frenados + (cs ? ' · envíos de más con causa: ' + cs : '') + (this._calStats.ausente ? ' · no resubidos por contacto ausente > 24 h: ' + this._calStats.ausente : '') + (rr ? ' · relés que retienen (24 h): ' + rr : ''); // i18n-ok: diagnóstico
+   },
+   _calTrim() {
+     var cal = this._calI, self = this;
+diff --git a/src/net/net_publish.js b/src/net/net_publish.js
+index 8e160a5..5dc8ce3 100644
+--- a/src/net/net_publish.js
++++ b/src/net/net_publish.js
+@@ -1,6 +1,9 @@
+ import { schnorr } from '@noble/curves/secp256k1.js';
+ import { _event, BLOB_KIND, _relaySafe, _relayHost, _rnd, SEND_SILENT_MS, MAX_RELAY_FRAME, RELAY_DEAD_FAILS } from './net_link_shared.js';
+ var SIN_OK_SEGUIDOS = 3, SIN_OK_PAUSA_MS = 60000; // (b)9: relé que no confirma lo que publico
++// Relé que RETIENE v2, etapa 1 (14-12, docs/diseños/rele_retiene.md): L = dónde lee AHORA (anuncio < 10 min o con ✓✓ posterior); castigo
++// por contacto (2 veredictos en 30 min → 10 min sin publicarle a ÉL ahí), baja global solo con ≥ 2 contactos en 24 h; todo se olvida a las 24 h
++var L_VIGENCIA_MS = 600000, RR_VENTANA_MS = 30 * 60000, RR_PAUSA_MS = 10 * 60000, RR_OLVIDO_MS = 24 * 3600000, CAL_EV_MAX = 200, CAL_EV_CHARS = 8000;
+ import { bytesToHex } from '@noble/hashes/utils.js';
+ import { tipoLimite, pausaMs, anotarLimite, juntarPausas, lecturasDe, destinos, soloDelEvento, cupoRele, aprenderCupo, topeDeRitmo, cabePrio, limitePrio } from '../core/ruta/politica_reles.js';
+ import { huellaUniverso, escuchaEn, destinosReparto, REPARTO_HIST_MS } from '../core/ruta/reparto.js';
+@@ -308,6 +311,77 @@ export const netPublish = {
+     (this.grpTags || new Map()).forEach(function(gid, tag) { add(tag, self._repFrom(_nidLc(gf.get(tag)))); });
+     return { p: p, keys: keys };
+   },
++  // ===== Relé que RETIENE v2, etapa 1 (14-12) =====
++  // PORQUÉ: `peerReads` acepta un anuncio de hasta 24 h: reponer una copia o reenviar «donde lee» según una lista que pudo cambiar hace
++  // horas deja el mensaje donde ya no mira. L(nx) = su anuncio de < 10 min, o más viejo con un ✓✓ suyo posterior por esos relés (los de
++  // acuse primero). { lee, at, acuseAt } o null (= no sé dónde lee AHORA: enganche de la pregunta, net_cal._calPreguntaLista).
++  _lVigente(nx, now) {
++    now = now || Date.now();
++    var a = this.state && this.state.peerLee && this.state.peerLee[nx];
++    var lee = a ? lecturasDe(a, this._relayPool(), now) : null;
++    if (!lee) return null;
++    var m = this._lAcuse || new Map(), ac = function(u) { return m.get(u + '|' + nx) || 0; };
++    var acuseAt = Math.max.apply(null, lee.map(ac).concat([0]));
++    if (!(now - a.at < L_VIGENCIA_MS) && !(acuseAt > a.at)) return null;
++    return { lee: lee.slice().sort(function(x, y) { return (ac(y) > a.at) - (ac(x) > a.at); }), at: a.at, acuseAt: acuseAt };
++  },
++  // Su ✓✓ llegó de un sobre que quedó en ese relé (net_cal.calAcuse): él lee ahí ahora
++  _lAcuseNota(u, nx, now) { var m = this._lAcuse || (this._lAcuse = new Map()); m.set(u + '|' + nx, now); if (m.size > 600) m.delete(m.keys().next().value); },
++  // Dónde escucha ESA etiqueta según L (cond. 5): con reparto, el par de la etiqueta (y los suyos fuera de la lista común); sin él, L
++  _lAnunciado(nx, lee, evId) {
++    var ev = this._calEvs && this._calEvs.get(evId), pt = ev ? soloP(ev) : '';
++    return (pt && this._repToV(nx)) ? (destinosReparto(pt, this._repU(), lee) || lee) : lee;
++  },
++  // L ∩ S: los suyos abiertos aquí, sin pausa, con sitio este minuto y sin veredicto «retiene/perdió» PARA ESE contacto (cond. 6)
++  _lYS(nx, lee, now) {
++    var self = this;
++    return (lee || []).filter(function(u) {
++      var r = self.relays.get(u);
++      return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly && !self.relayCooling(r, now) && !self._relayFull(r, u, now, 'alta') && !self._rrPausado(u, nx, now));
++    });
++  },
++  _rrPausado(u, nx, now) { var h = this._rrPausa && this._rrPausa.get(u + '|' + nx); return !!(h && h > (now || Date.now())); },
++  // Veredicto RETIENE/PERDIO de un relé para un contacto (cond. 4 y 6): 2 en 30 min → pausa de 10 min SOLO para publicarle a él (nunca su
++  // último relé de L); baja global (un castigo de 24 h en sus puntos) solo con veredictos de ≥ 2 contactos distintos en 24 h
++  _rrVeredicto(u, nx, tipo, now, lee) {
++    var self = this, v = this._rrCuenta([u], nx, tipo, now), mios = v.filter(function(x) { return x.nx === nx && x.tipo !== 'DESAJUSTE' && now - x.t < RR_VENTANA_MS; });
++    var otros = (lee || []).some(function(w) { var r = self.relays.get(w); return w !== u && !!(r && r.open && !r.gw) && !self._rrPausado(w, nx, now); });
++    if (mios.length >= 2 && otros && !this._rrPausado(u, nx, now)) {
++      (this._rrPausa || (this._rrPausa = new Map())).set(u + '|' + nx, now + RR_PAUSA_MS);
++      console.log('[RUTA] ' + _relayHost(u) + ' guarda sin entregar a ' + nx + ' (' + mios.length + ' veces en 30 min): pausa de 10 min solo para publicarle a ' + nx); // i18n-ok: registro
++    }
++    var quien = {}; v.forEach(function(x) { if (x.tipo !== 'DESAJUSTE') quien[x.nx] = 1; });
++    var g = this._rrGlobal || (this._rrGlobal = new Map());
++    if (Object.keys(quien).length >= 2 && now - (g.get(u) || 0) >= RR_VENTANA_MS) {
++      g.set(u, now);
++      var m = this._puntos || (this._puntos = {}), st = m[u] || (m[u] = { pub: 0, ok: 0, tOk: 0, llego: 0, castigos: [] });
++      st.castigos = (st.castigos || []).filter(function(t) { return now - t < RR_OLVIDO_MS; }).concat([now]).slice(-50);
++      console.log('[NET] ' + _relayHost(u) + ' guarda sin entregar a ' + Object.keys(quien).length + ' contactos en 24 h: baja de puntos'); // i18n-ok: registro
++    }
++  },
++  // Medida por relé y contacto (paso 8): RETIENE / PERDIO / DESAJUSTE de las últimas 24 h
++  _rrCuenta(urls, nx, tipo, now) {
++    var m = this._rrVer || (this._rrVer = new Map()), last = [];
++    (urls || []).forEach(function(u) { var l = (m.get(u) || []).filter(function(x) { return now - x.t < RR_OLVIDO_MS; }); l.push({ nx: nx, tipo: tipo, t: now }); m.set(u, l.slice(-60)); last = l; });
++    return last;
++  },
++  // Se olvida a las 24 h (cond. 4): veredictos, pausas por contacto y la baja global
++  _rrOlvidar(now) {
++    var v = this._rrVer, p = this._rrPausa, g = this._rrGlobal;
++    if (v) v.forEach(function(l, u) { l = l.filter(function(x) { return now - x.t < RR_OLVIDO_MS; }); if (l.length) v.set(u, l); else v.delete(u); });
++    if (p) p.forEach(function(h, k) { if (h <= now) p.delete(k); });
++    if (g) g.forEach(function(t, u) { if (now - t >= RR_OLVIDO_MS) g.delete(u); });
++  },
++  // Para el diagnóstico (calLine): «relé R×n P×n D×n (k contactos)»
++  _rrLinea(now) {
++    var out = [];
++    (this._rrVer || new Map()).forEach(function(l, u) {
++      l = l.filter(function(x) { return now - x.t < RR_OLVIDO_MS; }); if (!l.length) return;
++      var c = { RETIENE: 0, PERDIO: 0, DESAJUSTE: 0 }, q = {}; l.forEach(function(x) { c[x.tipo]++; q[x.nx] = 1; });
++      out.push(_relayHost(u) + ' RETIENE ×' + c.RETIENE + ' PERDIO ×' + c.PERDIO + ' DESAJUSTE ×' + c.DESAJUSTE + ' (' + Object.keys(q).length + ' contacto(s))');
++    });
++    return out.join('; ');
++  },
+   // Dónde lee este contacto (su último anuncio, si sigue vigente y cruza con lo mío) o null (= no lo sé: a todos los míos, como hasta la 3167)
+   peerReads(nx) {
+     var a = this.state && this.state.peerLee && this.state.peerLee[nx];
+@@ -704,6 +778,14 @@ export const netPublish = {
+       var lee0 = lee;
+       if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
+       if (lee0 && ev.id) { var re = self._repEvs || (self._repEvs = new Set()); re.delete(ev.id); if (lee && lee.length < lee0.length) { re.add(ev.id); if (re.size > 500) re.delete(re.values().next().value); } } // ¿quedó solo en el par? (net_cal.calGuardado)
++      // 14-12 (RETIENE v2): el reenvío del calendario va SOLO a los relés que eligió (L ∩ S sin el culpable), con el mismo evento y sin reparto
++      var solo = nx && !only && !self.gwOnly() ? ((self._calSolo && self._calSolo.get(ev)) || null) : null;
++      if (solo) self._calSolo.delete(ev);
++      else if (nx && !only && !self.gwOnly() && self._calSoloNx && self._calSoloNx.has(nx)) { var sn = self._calSoloNx.get(nx); self._calSoloNx.delete(nx); if (now0 - sn.at < 15000) solo = sn; }
++      if (solo && solo.urls.length) { lee = solo.urls; if (self._repEvs) self._repEvs.delete(ev.id); } else solo = null;
++      var lVig = nx && !only ? self._lVigente(nx, now0) : null;
++      // y el sobre se recuerda (en memoria) para poder reenviar ESE mismo evento (mismo id) si un relé lo retiene
++      if (nx && !only && ev.id && typeof ev.content === 'string' && ev.content.length <= CAL_EV_CHARS) { var ce = self._calEvs || (self._calEvs = new Map()); ce.delete(ev.id); ce.set(ev.id, ev); if (ce.size > CAL_EV_MAX) ce.delete(ce.keys().next().value); }
+       if (lee) {
+         // Fase 1 (contrato B.5.2, caso S24→S23 27-11 21:53): con su anuncio de «dónde leo», solo a los suyos que tengo abiertos (también una
+         // reserva que yo solo escucho) y el ✓ sale solo de ellos. Ninguno suyo libre: pendiente sin mandar (un ✓ en otro relé mentiría).
+@@ -725,8 +807,11 @@ export const netPublish = {
+         }
+         // 06-12 (docs/PRESENCIA_RELES.md condición 8): hasta 2 copias aceptadas, no a todos sus relés: los 2 mejores (rotando) y el resto de
+         // reserva, por si uno no da OK a tiempo o dice que no
++        // 14-12 (RETIENE v2, cond. 6): sin los relés en pausa PARA ESTE contacto (siguen para los demás); si fueran todos, que llegue manda
++        var open2 = open.filter(function(r) { return !self._rrPausado(r.url, nx, now0); }); if (open2.length) open = open2;
+         var orden = self._copiasOrden(open, now0, prio);
+         open = orden.slice(0, COPIAS.N); reserva = orden.slice(COPIAS.N);
++        if (solo && solo.todos) { open = orden; reserva = []; } // DESAJUSTE: a todos los elegidos (no se sabe en cuáles escucha la etiqueta)
+       } else {
+         self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
+         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
+@@ -756,9 +841,12 @@ export const netPublish = {
+       // abierta, sin pausa y con sitio este minuto; si no queda nada en camino ni reserva, se acabó
+       var siguiente = function() {
+         if (fin) return;
++        // 14-12 (RETIENE v2, paso 5): con L vigente la copia se repone solo de L ∩ S (la reserva ya es de L; sin los pausados para él);
++        // sin L vigente, como hoy, y se llama al enganche de la pregunta de su lista (etapa 2)
++        if (nx && !only && !lVig && !solo && oks + vivos < need && typeof self._calPreguntaLista === 'function') self._calPreguntaLista(nx, 'una copia no dio OK');
+         while (oks + vivos < need && reserva.length) {
+           var r = reserva.shift(), now = Date.now();
+-          if (!r || !r.open || !r.ws || self.relayCooling(r, now, bulk0) || self._relayFull(r, r.url, now, prio)) continue;
++          if (!r || !r.open || !r.ws || self.relayCooling(r, now, bulk0) || self._relayFull(r, r.url, now, prio) || (nx && self._rrPausado(r.url, nx, now))) continue;
+           lanzar(r, true);
+         }
+         if (oks >= need || (!esperan && !reserva.length)) terminar();
+@@ -772,6 +860,9 @@ export const netPublish = {
+           contesto = true; contestaron++; esperan--; if (!tarde) vivos--;
+           if (ok) {
+             oks++;
++            // 14-12 (RETIENE v2): todos los relés que lo guardaron (el veredicto mira cada uno, no solo el primero)
++            var oa = self._okAll || (self._okAll = new Map()), la = oa.get(ev.id) || []; if (la.indexOf(r.url) < 0) la.push(r.url); oa.delete(ev.id); oa.set(ev.id, la); if (oa.size > 300) oa.delete(oa.keys().next().value);
++            if (done && typeof self.calOkMas === 'function') self.calOkMas(ev.id, r.url);
+             if (!done) {
+               // fase 1b: qué relé lo guardó (el calendario lo apunta para pedirlo por id y saber si el otro sigue leyendo ahí)
+               var ob = self._okBy || (self._okBy = new Map()); ob.set(ev.id, r.url || ''); if (ob.size > 300) ob.delete(ob.keys().next().value);
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index 0340fa2..58b2735 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -504,6 +504,7 @@ const SCENARIOS = [
+   { name: 'TEXTO POR PUENTE SIN CONFIRMAR ES ESPERA, NO «!» (3238, diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): al agotarse la confirmación de un texto que va por un puente (dst) queda en cola y se reintenta: estado pendiente; uno directo sin confirmar sigue fallido; uno ya en el buzón de internet, enviado', args: ['ackpuente.js'], tag: 'ACKPUENTE', checks: { resultado: (v) => v === "OK" } },
+   { name: 'PUENTE DORMIDO: LA ✓✓ VUELVE POR DONDE LLEGÓ EL MENSAJE (3315, COLA 1): el nativo del puente con la app dormida reenvía el paquete Jump pero no anuncia rutas; sin ruta hacia el que lo mandó, la confirmación sale también por el enlace por el que llegó (además de la cola de Jump); con ruta, con el enlace sin listo o por internet, no', args: ['jumpdormido.js'], tag: 'JUMPDORMIDO', checks: { resultado: (v) => v === "OK" } },
+   { name: 'REENVÍO DIRECTO AL TERMINAR EL PUENTE (07-12, btcerca K4 del CI a306796): lo que iba por un puente Jump cuando quedó listo el enlace directo se reenvía directo en cuanto el puente confirma o falla (≤ 1 s; antes nunca, luego un sondeo cada 4 s); sin enlace directo o con ✓✓ ya, nada; dos «listo» seguidos no lo repiten', args: ['jumpdirecto.js'], tag: 'JUMPDIRECTO', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'Relé que RETIENE v2, etapa 1 (14-12, diag. nx1n36c283 3358/3363: pendientes de 30–49 h «guardado solo en el par de relés de su etiqueta, sin ✓✓» con el contacto en línea): lo GUARDADO sin ✓✓ con él en línea POR INTERNET se mira a los 45 s; el relé que lo tiene y no lo entrega (RETIENE) o lo perdió (PERDIO) queda en pausa SOLO para ese contacto y el MISMO evento sale a L ∩ S (dónde lee AHORA y sano) sin el culpable; pares distintos → DESAJUSTE sin castigo; sin final mudo; 1 comprobación por latido; olvido a las 24 h; solo por Bluetooth o callado, nada (antes: nada hasta los 10 min y «lo tiene» se daba por bueno)', args: ['releretiene.js'], tag: 'RELERETIENE', logs: 'last_logs_releretiene.txt', checks: { resultado: (v) => v === 'OK', a_sale_antes_de_60s_a_otro_de_L: isTrue, a_mismo_id_lo_ve_una_vez: isTrue, a_nada_fuera_de_L: isTrue, a_cuenta_RETIENE: isTrue, a_linea_diagnostico: isTrue, c_sin_final_mudo: isTrue, d_copia_de_L_y_S: isTrue, e_prep_par_P0: isTrue, e_desajuste_llega_antes_de_2min: isTrue, e_nadie_pierde_puntos: isTrue, f_dos_RETIENE_pausa_solo_para_el: isTrue, f_mismos_puntos_para_los_demas: isTrue, f_otro_contacto_sigue_usando_el_rele: isTrue, g_una_comprobacion_por_latido: isTrue, h_baja_global_con_2_contactos: isTrue, h_olvidado_a_las_24h: isTrue, i_solo_bt_sin_veredicto: isTrue, j_callado_no_sube_de_mas: isTrue } },
+   { name: 'SEG-3 ÚLTIMO RECURSO DEL REPARTO (07-12): un texto que quedó solo en el par de relés de su etiqueta, sin ✓✓, sale a todos los relés del contacto UNA vez, solo tras ≥ 3 min guardado y con el contacto oyéndose; callado, nunca; y se sigue sabiendo tras reiniciar la app (antes: a todos a los 8 s sin ✓✓ y en memoria)', args: ['repartoultimo.js'], tag: 'REPARTOULTIMO', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'PREPARAR ARCHIVO GRANDE SIN ESPERAS (3317, COLA 3): el pedazo siguiente se lee mientras el nativo cifra el anterior (153 MB tardaban ~30 s en prepararse y 6 s en viajar por Wi-Fi Direct); entero, en orden, un solo pedazo en el nativo a la vez y un fallo lo para', args: ['bigprep.js'], tag: 'BIGPREP', checks: { resultado: (v) => v === "OK" } },
+   { name: 'LLAMADA EN SEGUNDO PLANO SIN BAJAR DOS VECES (3318, COLA 4): durante una llamada la escucha nativa de internet no arranca (la app viva recibe cada parte); al colgar con la app oculta la app le pasa lo último que vio y el nativo arranca', args: ['callbg.js'], tag: 'CALLBG', checks: { resultado: (v) => v === "OK" } },
+diff --git a/tests/sim/releretiene.js b/tests/sim/releretiene.js
+new file mode 100644
+index 0000000..2f5d9f9
+--- /dev/null
++++ b/tests/sim/releretiene.js
+@@ -0,0 +1,187 @@
++// Relé que RETIENE v2, etapa 1 (14-12, docs/diseños/rele_retiene.md; conds. 1–7 de docs/APROBACIONES.md). Diag. nx1n36c283 (3358/3363):
++// pendientes de 30–49 h «guardado solo en el par de relés de su etiqueta, sin ✓✓» con el contacto en línea. Un relé que da OK y GUARDA pero
++// no ENTREGA quedaba como bueno (solo se castigaba al que no da OK) y calCheck daba «lo tiene» por bueno a los 10 min/1 h/6 h y luego callaba.
++// NetLink de verdad y relés simulados (uno que guarda y no reparte en vivo: dropEveryN 1); el reloj del calendario se pasa a mano.
++//  a  relé con OK que guarda y no entrega + contacto en línea por internet → antes de 60 s sale a otro de L ∩ S con el MISMO id y el
++//     receptor lo ve UNA vez; nada a relés fuera de L. c  con él en línea se re-mira a los 30 min aunque chk ≥ 3 (sin final mudo)
++//  d  _sinOk con L vigente: la copia que se repone sale de L ∩ S: nunca a un relé fuera de L ni al pausado PARA ESE contacto
++//  e  pares distintos (él reparte con otra lista común) → DESAJUSTE: llega en < 2 min y nadie pierde puntos ni queda en pausa
++//  f  contacto en línea que nunca da ✓✓ → 2 RETIENE pausan ese relé SOLO para él; para los demás, mismos puntos y sin pausa
++//  g  50 pendientes con él en línea → 1 comprobación por latido   h  castigo (por contacto y global) olvidado a las 24 h
++//  i  solo oído por Bluetooth → sin veredicto   j  callado → no se sube de más (ni se pregunta a los relés antes de los 10 min)
++// Uso: node releretiene.js [dir_build]
++'use strict';
++const WebSocket = require('ws');
++const { NostrRelay } = require('./nostr_relay');
++const { importSrc } = require('./srcmod');
++const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
++const MIN = 60000;
++
++(async () => {
++  const out = { prueba: 'releretiene' }, fallos = [];
++  const ok = (k, v, info) => { out[k] = v === true; if (v !== true) fallos.push(k + (info ? ' (' + info + ')' : '')); };
++  const R1s = new NostrRelay({ dropEveryN: 1 }); // guarda y dice OK, pero no reparte en vivo: «retiene»
++  const R4s = new NostrRelay({ muteOk: true });  // guarda y reparte, nunca confirma (para la copia que se repone)
++  const otros = [new NostrRelay(), new NostrRelay(), new NostrRelay(), new NostrRelay()];
++  const R1 = await R1s.start(), R4 = await R4s.start(), [R2, R3, R5, X] = await Promise.all(otros.map((s) => s.start()));
++  const srv = { [R1]: R1s, [R4]: R4s, [R2]: otros[0], [R3]: otros[1], [R5]: otros[2], [X]: otros[3] };
++  const TODOS = [R1, R2, R3, R4, R5, X];
++  global.window = { NEXO_NET_RELAYS: TODOS.slice(), NEXO_SPARE_RELAYS: [], NEXO_NO_JOIN: true };
++  const { NetLink } = await importSrc('net/net_link.js');
++  const S = await importSrc('net/net_link_shared.js');
++  const P = await importSrc('core/ruta/reles_puntos.js');
++  const RP = await importSrc('core/ruta/reparto.js');
++  const bleC = [];
++  const nuevoNet = async (me) => {
++    const net = new NetLink({ localNexoId: me, getBLEContacts: () => bleC, _onNetPayload: () => {} });
++    net._saveState = () => {};
++    net.fetchN = 0; const f0 = net.fetchEvents.bind(net); net.fetchEvents = (u, ids, t) => { net.fetchN++; return f0(u, ids, t); };
++    TODOS.forEach((u) => net._connect(u));
++    for (let i = 0; i < 120 && net.openRelayUrls().length < TODOS.length; i++) await sleep(50);
++    return net;
++  };
++  // El receptor: escucha la etiqueta en esos relés y apunta los id de evento que le llegan
++  const receptor = (tag, urls) => {
++    const vistos = [];
++    const wss = urls.map((u) => { const w = new WebSocket(u); w.on('open', () => w.send(JSON.stringify(['REQ', 'rx', { '#p': [tag] }]))); w.on('message', (d) => { try { const m = JSON.parse(String(d)); if (m[0] === 'EVENT') vistos.push({ u, id: m[2].id }); } catch (e) {} }); return w; });
++    return { vistos, cerrar: () => wss.forEach((w) => { try { w.close(); } catch (e) {} }), esperar: () => sleep(400) };
++  };
++  const tiene = (u, id) => srv[u].events.some((e) => e.id === id);
++  const anunciar = (net, nx, lee, at) => { (net.state.peerLee || (net.state.peerLee = {}))[nx] = { lee: lee.slice(), at: at, v: 1 }; };
++  const oir = (net, nx, t) => { net._peer(nx).lastRx = t; };
++  // Un texto como lo sube net.send (calSale → publicar → calGuardado); `soloA` = los únicos relés abiertos para la primera subida
++  let nId = 0;
++  const subir = async (net, nx, tag, soloA) => {
++    const id = 'm' + (++nId), p = JSON.stringify({ type: 'chat', msgId: id, t: 'hola ' + id });
++    const ev = net._marcar(S._event(net.randomKey(), S.KIND, [['p', tag]], 'cifrado-' + id), 'chat');
++    const frio = soloA ? TODOS.filter((u) => soloA.indexOf(u) < 0) : [];
++    frio.forEach((u) => { net.relays.get(u).coolUntil = Date.now() + 3600000; });
++    net.calSale(nx, id, p.length, Date.now());
++    const pub = net._publish(ev, null, nx);
++    await pub.then(() => net.calGuardado(nx, id, Date.now(), ev.id, p), () => net.calRechazo(nx, id, Date.now()));
++    await sleep(300);
++    frio.forEach((u) => { const r = net.relays.get(u); r.coolUntil = 0; r.limitKind = undefined; });
++    const k = nx + '|' + id, r = net._cal().get(k);
++    return { id, ev, k, t: r ? r.guardadoAt : Date.now(), p };
++  };
++  const causas = (net) => (net._calStats && net._calStats.causas) || {};
++  const tag = (c) => c.repeat(64);
++
++  // ===== (a) y (c): relé que retiene, él en línea por internet =====
++  const net = await nuevoNet('nxa0000001');
++  const NA = 'nxaaaaaaaa', TA = tag('a'), LA = [R1, R2, R3];
++  anunciar(net, NA, LA, Date.now());
++  const rxA = receptor(TA, TODOS);
++  await sleep(600); // que su REQ ya esté puesto (si llega tarde, el relé le da lo guardado y no se mide la entrega en vivo)
++  const a = await subir(net, NA, TA, [R1]);
++  anunciar(net, NA, LA, a.t + 1000); oir(net, NA, a.t + 1000); // su saludo (con su lista) llega después del guardado
++  await net.calCheck(a.t + 30000); await sleep(600);
++  const antes45 = rxA.vistos.length;
++  await net.calCheck(a.t + 46000); await sleep(1500);
++  const ids = Array.from(new Set(rxA.vistos.map((v) => v.id)));
++  ok('a_sale_antes_de_60s_a_otro_de_L', rxA.vistos.some((v) => v.u === R2 || v.u === R3) && antes45 === 0, 'visto en ' + rxA.vistos.map((v) => v.u.slice(-5)).join(',') + ' antes45=' + antes45);
++  ok('a_mismo_id_lo_ve_una_vez', ids.length === 1 && ids[0] === a.ev.id, ids.length + ' id(s)');
++  ok('a_nada_fuera_de_L', !tiene(X, a.ev.id) && !tiene(R4, a.ev.id) && !tiene(R5, a.ev.id));
++  ok('a_cuenta_RETIENE', (causas(net).RETIENE || 0) === 1, JSON.stringify(causas(net)));
++  ok('a_linea_diagnostico', /RETIENE ×1/.test(net.calLine()), net.calLine().slice(-160));
++  rxA.cerrar();
++  // (c) sin final mudo: chk ≥ 3, él sigue en línea y sin ✓✓ → a los 30 min se vuelve a mirar
++  const xa = net._calX.get(a.k); if (xa) xa.chk = 3;
++  const tc = a.t + 46000 + 31 * MIN; oir(net, NA, tc - 1000); anunciar(net, NA, LA, tc - 1000);
++  const fc0 = net.fetchN; await net.calCheck(tc); await sleep(1200);
++  ok('c_sin_final_mudo', net.fetchN > fc0, 'pedidos ' + (net.fetchN - fc0));
++
++  // ===== (f) contacto en línea que nunca da ✓✓ =====
++  const NF = 'nxffffffff', TF = tag('f'), LF = [R2, R3, R5];
++  anunciar(net, NF, LF, Date.now());
++  const f1 = await subir(net, NF, TF, [R2]), f2 = await subir(net, NF, TF, [R2]);
++  const pR2 = P.puntuar((net._puntos || {})[R2], Date.now());
++  anunciar(net, NF, LF, f2.t + 500); oir(net, NF, f2.t + 500);
++  await net.calCheck(f2.t + 46000); await sleep(1000);
++  await net.calCheck(f2.t + 47000); await sleep(1000);
++  const pausadoNF = typeof net._rrPausado === 'function' && net._rrPausado(R2, NF, f2.t + 48000);
++  ok('f_dos_RETIENE_pausa_solo_para_el', (causas(net).RETIENE || 0) >= 3 && pausadoNF, 'RETIENE=' + causas(net).RETIENE + ' pausa=' + pausadoNF);
++  ok('f_mismos_puntos_para_los_demas', P.puntuar((net._puntos || {})[R2], Date.now()) >= pR2 && !net.relayCooling(net.relays.get(R2), Date.now()), 'antes ' + pR2 + ' ahora ' + P.puntuar((net._puntos || {})[R2], Date.now()));
++  const NO = 'nx00000000', TO = tag('0');
++  anunciar(net, NO, [R2], Date.now());
++  const o1 = await subir(net, NO, TO);
++  ok('f_otro_contacto_sigue_usando_el_rele', tiene(R2, o1.ev.id));
++
++  // ===== (d) _sinOk con L vigente: la copia que se repone sale de L ∩ S =====
++  const LD = [R2, R3, R4, R5];
++  anunciar(net, NF, LD, Date.now()); oir(net, NF, Date.now());
++  net.relays.get(R4)._sinOkN = 0;
++  const d1 = await subir(net, NF, TF); await sleep(4800);
++  const dentro = LD.filter((u) => u !== R2).filter((u) => tiene(u, d1.ev.id)).length;
++  ok('d_copia_de_L_y_S', !tiene(X, d1.ev.id) && !tiene(R1, d1.ev.id) && !tiene(R2, d1.ev.id) && dentro >= 2, 'R2=' + tiene(R2, d1.ev.id) + ' X=' + tiene(X, d1.ev.id) + ' dentro=' + dentro);
++
++  // ===== (h) castigo olvidado a las 24 h (reloj simulado) =====
++  const NH = 'nxhhhhhhhh', th = Date.now();
++  const p0 = P.puntuar((net._puntos || {})[R2], th);
++  if (typeof net._rrVeredicto === 'function') { net._rrVeredicto(R2, NH, 'RETIENE', th, [R2, R3]); net._rrVeredicto(R2, NH, 'PERDIO', th + 1000, [R2, R3]); }
++  const pBaja = P.puntuar((net._puntos || {})[R2], th + 2000);
++  const tolv = th + 25 * 3600000; // también los de (c), mirados ~32 min «después» en el reloj del calendario
++  if (typeof net._rrOlvidar === 'function') net._rrOlvidar(tolv);
++  const pOlv = P.puntuar((net._puntos || {})[R2], tolv);
++  ok('h_baja_global_con_2_contactos', pBaja < p0, p0 + ' → ' + pBaja);
++  ok('h_olvidado_a_las_24h', pOlv === p0 && typeof net._rrLinea === 'function' && net._rrLinea(tolv) === '' && !net._rrPausado(R2, NH, tolv) && !net._rrPausado(R2, NF, tolv), 'puntos ' + pOlv + ' línea ' + (net._rrLinea ? net._rrLinea(tolv) : '?'));
++
++  // ===== (e) pares distintos → DESAJUSTE =====
++  // él y yo repartíamos con la lista común U0 (4 relés) y ahora con TODOS (6): el par de la etiqueta pasa de P0 a P1 (otros dos relés)
++  const U0 = [R2, R3, R5, X];
++  let TE = '', P0 = [], P1 = [];
++  for (let i = 0; i < 4000 && !TE; i++) {
++    const t = (i.toString(16) + 'e'.repeat(64)).slice(0, 64), p0 = RP.repartoDe(t, U0), p1 = RP.repartoDe(t, TODOS);
++    if (p1.indexOf(R1) >= 0 && p1.indexOf(R4) >= 0) { TE = t; P0 = p0; P1 = p1; }
++  }
++  const net2 = await nuevoNet('nxa0000002');
++  const NE = 'nxeeeeeeee';
++  net2._pubRelayUrls = () => U0.slice();
++  net2.state.peerTs = { [NE]: net2._repH() };
++  anunciar(net2, NE, U0, Date.now());
++  const e1 = await subir(net2, NE, TE);
++  const enP0 = P0.filter((u) => tiene(u, e1.ev.id)).length, fueraP0 = TODOS.filter((u) => P0.indexOf(u) < 0 && tiene(u, e1.ev.id)).length;
++  net2._pubRelayUrls = () => TODOS.slice();
++  net2.state.peerTs[NE] = net2._repH();
++  const rxE = receptor(TE, P1);
++  await sleep(300);
++  anunciar(net2, NE, TODOS, e1.t + 1000); oir(net2, NE, e1.t + 1000);
++  const pts0 = TODOS.map((u) => P.puntuar((net2._puntos || {})[u], Date.now()));
++  await net2.calCheck(e1.t + 46000); await sleep(1500);
++  const pts1 = TODOS.map((u) => P.puntuar((net2._puntos || {})[u], Date.now()));
++  ok('e_prep_par_P0', !!TE && enP0 >= 1 && fueraP0 === 0, 'TE=' + !!TE + ' enP0=' + enP0 + ' fuera=' + fueraP0);
++  ok('e_desajuste_llega_antes_de_2min', rxE.vistos.some((v) => v.id === e1.ev.id) && (causas(net2).DESAJUSTE || 0) === 1, 'vistos=' + rxE.vistos.length + ' ' + JSON.stringify(causas(net2)));
++  ok('e_nadie_pierde_puntos', pts1.every((p, i) => TODOS[i] === R4 || p >= pts0[i]) && !(net2._rrPausa && net2._rrPausa.size) && !(causas(net2).RETIENE || causas(net2).PERDIO), pts0.join(',') + ' → ' + pts1.join(','));
++  rxE.cerrar();
++
++  // ===== (g) 50 pendientes con él en línea → 1 comprobación por latido =====
++  const net3 = await nuevoNet('nxa0000003');
++  const NG = 'nxgggggggg', T0 = Date.now();
++  anunciar(net3, NG, [R2, R3], T0);
++  net3.fetchEvents = (u, ids) => { net3.fetchN++; return Promise.resolve(ids.map((id) => ({ id }))); };
++  net3._okBy = net3._okBy || new Map();
++  for (let i = 0; i < 50; i++) { const id = 'g' + i, ev = 'e'.repeat(60) + String(1000 + i); net3._okBy.set(ev, R2); net3.calSale(NG, id, 10, T0); net3.calGuardado(NG, id, T0, ev, JSON.stringify({ type: 'chat', msgId: id, t: 'x' })); }
++  anunciar(net3, NG, [R2, R3], T0 + 1000); oir(net3, NG, T0 + 1000);
++  const porLatido = [];
++  for (let i = 0; i < 3; i++) { const f0 = net3.fetchN; await net3.calCheck(T0 + 46000 + i * 1000); await sleep(50); porLatido.push(net3.fetchN - f0); }
++  ok('g_una_comprobacion_por_latido', porLatido.every((n) => n === 1), porLatido.join(','));
++
++  // ===== (i) solo oído por Bluetooth → sin veredicto; (j) callado → no se sube de más =====
++  const net4 = await nuevoNet('nxa0000004');
++  const NI = 'nxiiiiiiii', NJ = 'nxjjjjjjjj';
++  anunciar(net4, NI, [R1, R2], Date.now()); anunciar(net4, NJ, [R1, R2], Date.now());
++  const i1 = await subir(net4, NI, tag('1'), [R1]), j1 = await subir(net4, NJ, tag('2'), [R1]);
++  bleC.push({ nexoId: NI, lastSeen: i1.t + 2000 }); // lo veo por Bluetooth, no por internet
++  anunciar(net4, NI, [R1, R2], i1.t + 1000);
++  const ev0 = R2s(otros).events.length, f4 = net4.fetchN;
++  for (const dt of [46000, 5 * MIN]) { await net4.calCheck(i1.t + dt); await sleep(300); }
++  const c4 = causas(net4);
++  ok('i_solo_bt_sin_veredicto', !(c4.RETIENE || c4.PERDIO || c4.DESAJUSTE) && net4.fetchN === f4 && !tiene(R2, i1.ev.id), JSON.stringify(c4) + ' pedidos ' + (net4.fetchN - f4));
++  ok('j_callado_no_sube_de_mas', !tiene(R2, j1.ev.id) && R2s(otros).events.length === ev0 && net4.fetchN === f4);
++
++  out.fallos = fallos; out.resultado = fallos.length ? 'FALLO' : 'OK';
++  console.log('RELERETIENE ' + JSON.stringify(out));
++  [R1s, R4s].concat(otros).forEach((q) => q.stop());
++  process.exit(fallos.length ? 1 : 0);
++  function R2s(o) { return o[0]; }
++})().catch((e) => { console.log('RELERETIENE ' + JSON.stringify({ prueba: 'releretiene', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
