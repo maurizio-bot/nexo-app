@@ -28,6 +28,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3431 (14-12-2026)
+- Sin cambios visibles: el decisor único de caminos decide si internet cuenta para un contacto.
+
 ### APK 3428 (14-12-2026)
 - Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
 - Arreglado: agregar a alguien desde la guía ya no abre la pantalla «Agregar» sola.
