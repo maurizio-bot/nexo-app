@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Sin cambios visibles: la decisión de si internet cuenta para un contacto pasa al decisor único de caminos, para encontrar y arreglar demoras.
+- Las confirmaciones de entrega y los cambios de camino de un envío evitan el Wi-Fi o internet que va mal si hay otro camino bueno (si es el único, se usa igual).
 </es-419>
 <!-- /APK -->
 
