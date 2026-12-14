@@ -1,5 +1,7 @@
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
+// S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
+function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 // Bloqueo (24-11): lo largo o un archivo (por trozos) de un contacto bloqueado. 'drop' = bloqueado: no entra y sin ✓✓ (a él se le queda
 // en ✓); 'past' = lo mandó mientras estaba bloqueado y lo reintenta ya desbloqueado: se confirma (que pare) pero no entra; '' = normal.
@@ -367,7 +369,7 @@ export const ackResume = {
     try {
       var m = meta || {};
       var sender = m.senderNexoId || m.fromNexoId || m.fr || null;
-      if (!wasE2e && self._plainFromContact(sender)) { console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
+      if (!wasE2e && self._plainFromContact(sender) && !(m.type === 'fenix' && _fxC1File(data))) { console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
       // Fénix: fragmentos y respuestas de recuperación (no son mensajes del chat)
       if (m.type === 'fenix') { if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, sender); return; }
       // 3032: la media grande de un ESTADO (la pidió este teléfono con «sm»): a estados.js, nunca al chat

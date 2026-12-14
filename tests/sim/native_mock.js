@@ -770,7 +770,7 @@ class NativePhone {
       const pa = (this.serverConnected.get(macNorm) || (this.clients.get(macNorm) || {}).peer || {}).address;
       const q0 = pa && this.writeQ && this.writeQ.get(norm(pa));
       const ya = q0 && q0.items.find((x) => x.tag && x.tag.tkey === tkey);
-      if (ya) { this.stats.copiasEvitadas = (this.stats.copiasEvitadas || 0) + 1; return { sent: true, mode: 'already-queued', left: q0.items.filter((x) => x.tag && x.tag.mid === ya.tag.mid).length }; }
+      if (ya) { this.stats.copiasEvitadas = (this.stats.copiasEvitadas || 0) + 1; let hasta = 0; q0.items.forEach((x, i) => { if (x.tag && x.tag.mid === ya.tag.mid) hasta = i + 1; }); return { sent: true, mode: 'already-queued', left: q0.items.filter((x) => x.tag && x.tag.mid === ya.tag.mid).length, hasta }; } // Kotlin 14-12: hasta = trozos de la cola hasta su último
     }
     // Kotlin 2725: el mensaje entra entero o no entra (con la cola llena espera; antes se partía)
     if (!this.opts.kotlin2722) {
@@ -1745,7 +1745,7 @@ class NativePhone {
           // Kotlin 02-12 (WritePacing.isReceipt): el acuse va delante (como la prueba de vida); opts.copiasRepetidas: como antes
           const r = self._sendChunkedOrSingle(mac, message, !self.opts.copiasRepetidas && message.length < 1500 && /^\{"v":1,"type":"(ack|acks|read_receipt)"/.test(message));
           const mtu = self.mtu.get(mac) || 23;
-          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0 });
+          if (r.sent) c.resolve({ sent: true, mode: r.mode, deviceId: raw, mtu, left: r.left || 0, hasta: r.hasta || 0 });
           // Kotlin 2729: cola llena (lo único que da sent:false con enlace) → "ocupado", la app reintenta
           else if (!self.opts.kotlin2722 && r.full) c.reject('Cola de escritura llena', 'BLE_BUSY');
           else { if (!self.pendingQueue.has(mac)) self.pendingQueue.set(mac, []); self.pendingQueue.get(mac).push(message); c.resolve({ sent: false, queued: true, mode: 'pending', deviceId: raw, mtu }); }

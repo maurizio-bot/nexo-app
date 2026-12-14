@@ -507,6 +507,8 @@ export function _saveBLEContacts(contacts) {
   if (window.vaultSaveContacts && typeof window.vaultSaveContacts === 'function') {
     window.vaultSaveContacts(contacts);
   }
+  // 14-12 (diag. 3323): las llaves de pareja van al nativo por el hecho (ble_startup._pushAckKeysIfChanged), no al repaso de 6 s
+  _safeDispatchEvent('nexo:ble:contactsSaved', {});
 }
 
 export function _addBLEContact(contact) {

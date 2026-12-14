@@ -4,7 +4,7 @@
  * Fase 3 (dueño 06-12, docs/FENIX.md puntos 4 y 5):
  *  - Guardián: una petición ('fq') puede llegar por Bluetooth (de cerca) o por INTERNET (buzón por NEXO ID de net_link: el teléfono
  *    nuevo aún no es contacto de nadie, así que no hay canal de pareja). En las dos sale el mismo aviso y se confirma con un toque.
- *    Lo que se entrega va cifrado de extremo a extremo para la clave del teléfono nuevo (e2eEncryptB64). K_bt SOLO si la petición
+ *    Lo que se entrega va cifrado de extremo a extremo para la clave del teléfono nuevo (S2: sobre de control C1, e2e_ctl.js). K_bt SOLO si la petición
  *    llegó por un enlace Bluetooth directo (fxDirect): sin una confirmación en persona la copia no se abre.
  *  - Teléfono nuevo: primero un contacto en persona (Bluetooth); su respuesta trae la lista de guardianes (gs) y entonces se pide
  *    a los demás por internet, a la vez que se sigue buscando de cerca. Con t trozos + K_bt (+ PIN si la regla lo pide) → la cuenta.
@@ -15,8 +15,10 @@
  * PINLOCK_FILE y sobrevive a reiniciar la app); el PIN de una copia nueva va con Argon2id (las de PBKDF2 se siguen abriendo).
  */
 import { ShardCrypto } from './shard_crypto.js';
-import { _nextCombo, _recWindowOk, fxSas, fxCommit, fxNonceOk } from './fenix_pure.js';
-import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
+import { _nextComboIdx, _recWindowOk, fxSas, fxCommit, fxNonceOk } from './fenix_pure.js';
+import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js'; // S2: el trozo va en C1 (atado a guardián, teléfono nuevo y hora)
+import { ctlIs } from '../vault/e2e_ctl.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
@@ -24,6 +26,35 @@ import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos
 
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
 var NET_RETRY_MS = 30000;   // una petición por internet que no salió (sin red) se reintenta
+// S2 (CAMBIOS de la revisora 13-12 16:23): candidatos por número y clave. Un extraño solo necesita el NEXO ID del guardián y la pública
+// del teléfono nuevo (las dos van en el 'fq') para sellar un trozo «del guardián»: si la primera clave ganara, llegando antes bloquearía
+// la recuperación. Se guardan los de cada clave y se prueban combinaciones (AES-GCM y la pública de identidad descartan lo que no
+// reconstruye). Topes chicos para que un extraño no infle las combinaciones: claves distintas por número y números por clave.
+// CAMBIOS del validador 13-12 17:50: con el tope lleno, el que LLEGA no se tira (tirarlo era «el primero gana» con 3 extraños en vez de
+// 1, y al guardián no se le volvía a preguntar). Entra siempre; sale el candidato de ese número que más combinaciones fallidas lleva
+// (empate: el más nuevo, que es el de la ráfaga; el más viejo ya estaba antes que ella) y, si dice ser de un guardián de la lista, se le
+// vuelve a preguntar. _tryRestore1 prueba primero lo que menos ha fallado. Inundar sin parar solo retrasa (INVESTIGACION).
+var REC_MAX_POR_NUM = 20;  // claves distintas para el mismo número de trozo (espera acotada)
+var REC_MAX_POR_CLAVE = 3; // números distintos que trae una misma clave para una cuenta (un guardián tiene uno; uno más por copia nueva)
+// CAMBIOS del validador 13-12 21:55 (F3f/F3g): (1) `t`, `n` y `ep` los declara el trozo: se agrupan los candidatos por (ep, t, n) con
+// 1 ≤ t ≤ n ≤ 255 y cada grupo se prueba con SUS trozos (antes el `t` del trozo de `ep` más alto mandaba sobre todos: uno extraño con
+// ep enorme y t = 200 bloqueaba la recuperación para siempre); la cuenta abierta debe decir el mismo n y t que su grupo. (2) La parte en
+// persona (kb) solo vale de cerca (el que manda solo la pone por Bluetooth directo): por internet se ignora. Topes por cuenta de grupos,
+// de kb y de copias por grupo; con el tope lleno entra el que llega y sale el de más fallos (empate: el más nuevo), como con los trozos.
+var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
+function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
+// Los grupos (ep, t, n) de una cuenta: { g: { ep, t, n, pcs: [candidatos], nums, f } }
+function _recGrupos(pcs) {
+  var gs = {};
+  Object.keys(pcs || {}).forEach(function(k) {
+    var c = pcs[k], g = c.g || _recGrupo(c), x = gs[g] || (gs[g] = { g: g, ep: c.ep, t: c.t, n: c.n, pcs: [], v: {}, f: 0, at: 0 });
+    x.pcs.push(c); x.v[c.idx] = 1; x.f = Math.max(x.f, c.gf || 0); x.at = Math.max(x.at, c.at || 0);
+  });
+  Object.keys(gs).forEach(function(g) { gs[g].nums = Object.keys(gs[g].v).length; });
+  return gs;
+}
+// Números distintos entre los candidatos de una cuenta (lo que cuenta para llegar a t)
+function _recNums(pcs) { var v = {}; Object.keys(pcs || {}).forEach(function(k) { v[pcs[k].idx] = 1; }); return Object.keys(v).length; }
 var FQ_COMMIT_TRIES = 3, FQ_COMMIT_WAIT = 1000; // 14-12: el compromiso (fqc) que no sale se reintenta (1 s, 2 s) antes de olvidar la petición
 var FQ_TTL = 600000;        // S7a: una petición sin contestar vale 10 min (comparar el código, o dictarlo por teléfono)
 var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
@@ -183,7 +214,10 @@ export var fenixRecMixin = {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
       if (fa) { payload.fa = fa; this.ent.ask(o, req, fa).catch(function() {}); } // fase 2 (07-12): «¿eres tú?» al teléfono de siempre (ya con código)
     }
-    var data = await e2eEncryptB64(req.pk, _jsonB64(payload)); // solo lo abre ese teléfono (la pk que el código ató)
+    // S2 (seguridad 3341, E-2): antes en el protocolo 1 (cualquiera que supiera la pública del teléfono nuevo le metía trozos, o le
+    // devolvía uno suyo). Ahora en C1: solo lo abre ese teléfono, prueba qué clave lo selló y no se repite
+    var sealed = await e2eSealControl('rec', this.me(), _nid(req.from), req.pk, payload);
+    var data = sealed;
     if (req.net) {
       try {
         await this.ble.net.sendFenix(req.from, { k: 'rec', d: data }, req.pk); // 3247: sellado con la clave del teléfono nuevo
@@ -194,7 +228,11 @@ export var fenixRecMixin = {
     var dev = await this._ensureLink(req.from, req.deviceId);
     if (!dev) { console.warn('[FENIX] No llego al teléfono nuevo para enviarle el fragmento'); req.answered = false; return false; }
     try {
-      await this.ble.ackSystem.sendFile(dev, 'fxr_' + rid.replace(/[^0-9a-z]/gi, '') + '_' + this.me(), data, { type: 'fenix', fx: 'rec' });
+      // (por Bluetooth, el sobre C1 dentro de un archivo base64; ya va sellado para el teléfono nuevo, que aún no es contacto: sin la capa
+      // de cifrado de contacto de sendFile, que pediría su clave de contacto)
+      var ack = this.ble.ackSystem, fxId = 'fxr_' + rid.replace(/[^0-9a-z]/gi, '') + '_' + this.me(), fxData = _jsonB64({ c1: sealed });
+      if (typeof ack._sendFileBest === 'function') await ack._sendFileBest(dev, fxId, fxData, { type: 'fenix', fx: 'rec' });
+      else await ack.sendFile(dev, fxId, fxData, { type: 'fenix', fx: 'rec' });
       console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo' + (payload.kb ? ' (con la parte en persona)' : ''));
       return true;
     } catch (e) { req.answered = false; console.warn('[FENIX] Envío al teléfono nuevo fallido: ' + (e && e.message)); return false; }
@@ -237,7 +275,7 @@ export var fenixRecMixin = {
       if (o.k === 'fqr') return self._onRecoveryCommitReply(o, from, 'net:' + from, { net: true });
       if (o.k === 'fqn') return self._onRecoveryNonce(o, from, { net: true });
       if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
-        return e2eDecryptToB64(o.d).then(function(r) { return self._onRecoveryPiece(_b64Json(r.b64), from, { net: true }); });
+        return self._openRec(o.d, from).then(function(r) { return r && self._onRecoveryPiece(r.obj, from, { net: true, s: r.s }); });
       }
       // Fénix Entorno fase 2 (07-12): pregunta al teléfono de siempre, su «sí»/veto y el anuncio de su llave del veto
       if (/^f[cyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
@@ -294,8 +332,9 @@ export var fenixRecMixin = {
     if (!r) return { active: false };
     var o = this._recBest();
     var pcs = o ? r.pieces[o] : {};
-    var t = o ? pcs[Object.keys(pcs)[0]].t : 0;
-    return { active: true, done: !!r.done, owner: o || '', got: o ? Object.keys(pcs).length : 0, need: t || 0, bt: !!(o && r.kbs[o] && Object.keys(r.kbs[o]).length),
+    // F3f: lo que se enseña es la copia (ep, t, n) más cerca de completarse, no el t del primer trozo (lo puede declarar un extraño)
+    var gsx = _recGrupos(pcs), mejor = Object.keys(gsx).map(function(g) { return gsx[g]; }).sort(function(x, y) { return (y.nums / y.t - x.nums / x.t) || (y.ep - x.ep); })[0];
+    return { active: true, done: !!r.done, owner: o || '', got: mejor ? Math.min(mejor.nums, mejor.t) : 0, need: mejor ? mejor.t : 0, bt: !!(o && r.kbs[o] && Object.keys(r.kbs[o]).length),
       needPin: !!(o && r.pz[o] && !r.pin), asked: Object.keys(r.asked).length, net: Object.keys(r.askedNet).filter(function(k) { return r.askedNet[k] > 0; }).length };
   },
 
@@ -314,13 +353,15 @@ export var fenixRecMixin = {
   _recNorm() {
     var r = this.recovery;
     if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz', 'fq', 'sas'].forEach(function(k) { if (!r[k]) r[k] = {}; });
+    // (F3f: candidatos de antes, sin grupo ni «quién»)
+    if (r) Object.keys(r.pieces).forEach(function(o) { var pcs = r.pieces[o] || {}; Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (!c.g) c.g = _recGrupo(c); if (!c.q) c.q = c.sk || ('@' + _nid(c.by)); }); });
     return r;
   },
 
   _recBest() {
     var r = this.recovery;
     if (!r) return '';
-    return Object.keys(r.pieces).sort(function(a, b) { return Object.keys(r.pieces[b]).length - Object.keys(r.pieces[a]).length; })[0] || '';
+    return Object.keys(r.pieces).sort(function(a, b) { return _recNums(r.pieces[b]) - _recNums(r.pieces[a]); })[0] || '';
   },
 
   _askForRecovery(nx, deviceId) {
@@ -342,7 +383,8 @@ export var fenixRecMixin = {
     if (!r || r.done || !net || typeof net.sendFenix !== 'function' || !pk) return;
     Object.keys(r.gs).forEach(function(o) {
       var given = {};
-      Object.keys(r.pieces[o] || {}).forEach(function(i) { given[r.pieces[o][i].by] = 1; });
+      // (S2: un trozo por internet que nadie pidió, de un extraño con el NEXO ID del guardián, no evita preguntarle al guardián de verdad)
+      Object.keys(r.pieces[o] || {}).forEach(function(i) { if (!r.pieces[o][i].net) given[r.pieces[o][i].by] = 1; });
       Object.keys(r.gs[o]).forEach(function(g) {
         var a = r.askedNet[g];
         if (given[g] || g === self.me() || a > 0 || (a < 0 && now + a < NET_RETRY_MS)) return;
@@ -392,25 +434,92 @@ export var fenixRecMixin = {
       got: s.got || 0, need: s.need || this.cfg.t, bt: !!s.bt }, extra || {}) })); } catch (e) {}
   },
 
+  // S2: un trozo de C1 abierto (o null): Fénix por internet NUNCA acepta el protocolo 1 (no hay clave del guardián con que comprobarlo)
+  _openRec(d, from) {
+    if (typeof d !== 'string' || !ctlIs(d)) { console.warn('[FENIX] Trozo de ' + from + ' sin sobre C1: descartado'); return Promise.resolve(null); }
+    return e2eOpenControl('rec', from, this.me(), d, { noE1: true }).catch(function(e) { console.warn('[FENIX] Trozo de ' + from + ' que no se abre (' + ((e && e.code) || '?') + '): descartado'); return null; });
+  },
+
   async _onRecoveryPiece(p, from, info) {
     var r = this._recNorm();
     if (!r || r.done || !p || !_isNx(_nid(p.o)) || !/^[0-9a-f]{64}$/.test(p.share || '') || !(p.idx >= 1 && p.idx <= 255)) return;
+    // F3f: n, t y ep enteros y con sentido (1 ≤ t ≤ n ≤ 255, idx ≤ n); el grupo (ep, t, n) es lo que se prueba junto
+    if (!(Number.isSafeInteger(p.n) && Number.isSafeInteger(p.t) && Number.isSafeInteger(p.ep) && p.t >= 1 && p.t <= p.n && p.n <= 255 && p.idx <= p.n && p.ep >= 0)) return;
+    // S2 (condición 1 de la revisora; CAMBIOS 13-12 16:23): cada trozo trae la clave que lo selló (C1). Sin la lista de guardianes firmada
+    // (aún no hay cuenta) no se sabe cuál es la buena: NO gana la primera. Se guarda un candidato por número Y clave (la misma clave con el
+    // mismo número renueva el suyo; otra clave no lo pisa) y _tryRestore1 prueba combinaciones; lo que no reconstruye lo descartan AES-GCM
+    // y la pública de identidad. (Lo de fuera solo entra por onNet / onFile, que abren el sobre y pasan la clave; sin ella es interna.)
+    var sk = (info && typeof info.s === 'string' && info.s) || null;
+    var by = _nid(from);
     var o = _nid(p.o);
-    r.pieces[o] = r.pieces[o] || {};
-    r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
-    if (/^[0-9a-f]{64}$/.test(p.kb || '')) {
+    var net = !!(info && info.net);
+    var pcs = r.pieces[o] = r.pieces[o] || {};
+    // Quién lo trae: la clave que selló el sobre; lo interno (de cerca, sin sobre) no trae clave y cuenta como el contacto que lo dio
+    // (antes todos los «sin clave» eran una sola: el 4.º guardián de cerca no entraba por REC_MAX_POR_CLAVE; rojo de fenixpiezas en CI)
+    var quien = sk || ('@' + by);
+    var grupo = _recGrupo(p);
+    var key = grupo + '|' + p.idx + '|' + quien;
+    if (!pcs[key]) {
+      var mismoNum = 0, numsClave = {}, grupos = _recGrupos(pcs);
+      if (!grupos[grupo] && Object.keys(grupos).length >= REC_MAX_GRUPOS) this._recSaleGrupo(r, o, grupos, by);
+      Object.keys(pcs).forEach(function(k) { if (pcs[k].idx === p.idx && pcs[k].g === grupo) mismoNum++; if (pcs[k].q === quien) numsClave[pcs[k].g + '#' + pcs[k].idx] = 1; });
+      if (Object.keys(numsClave).length >= REC_MAX_POR_CLAVE) { console.warn('[FENIX] La clave que dice ser de ' + by + ' ya trajo ' + REC_MAX_POR_CLAVE + ' fragmentos de ' + o + ': el ' + p.idx + ' no entra'); return; }
+      if (mismoNum >= REC_MAX_POR_NUM) {
+        var sale = null;
+        Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (c.idx !== p.idx || c.g !== grupo) return; if (!sale || (c.f || 0) > (pcs[sale].f || 0) || ((c.f || 0) === (pcs[sale].f || 0) && (c.at || 0) > (pcs[sale].at || 0))) sale = k; });
+        var out = pcs[sale], gOut = _nid(out.by);
+        delete pcs[sale];
+        console.warn('[FENIX] Ya tengo ' + mismoNum + ' candidatos del fragmento ' + p.idx + ' de ' + o + ' (de claves distintas): sale el de ' + gOut + ' (' + (out.f || 0) + ' combinaciones fallidas) y entra el que dice ser de ' + by);
+        if (r.gs[o] && r.gs[o][gOut] && r.askedNet[gOut] > 0) r.askedNet[gOut] = 0; // se le vuelve a pedir su trozo
+      } else if (mismoNum) console.warn('[FENIX] Fragmento ' + p.idx + ' de ' + o + ' con otra clave (dice ser de ' + by + '): queda como candidato más; se prueban las combinaciones');
+    }
+    r._at = (r._at || 0) + 1;
+    // F3g: la parte en persona solo de cerca; por internet se ignora (no quita el aviso need_bt ni multiplica las llaves a probar)
+    var kb = !net && /^[0-9a-f]{64}$/.test(p.kb || '') ? p.kb : '';
+    if (p.kb && net) console.warn('[FENIX] Un fragmento de ' + o + ' por internet trae «la parte en persona»: no cuenta (solo vale de cerca)');
+    pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, g: grupo, by: from, sk: sk, q: quien, fa: p.fa || null, r: p.r || 1, net: net, kb: !!kb, at: r._at, f: (pcs[key] && pcs[key].f) || 0, gf: (pcs[key] && pcs[key].gf) || 0 };
+    if (kb) {
       // S7b · P-25: desde ahora cada guardián tiene su kb (fxKbGuardian, atada a su trozo); un guardián con copia de antes, la común
-      var kbG = await fxKbGuardian(p.kb, o, p.idx, p.share);
-      if (kbG) (r.kbs[o] = r.kbs[o] || {})[kbG] = 1;
-      (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
+      var kbG = await fxKbGuardian(kb, o, p.idx, p.share);
+      if (kbG) this._recKb(r, o, kbG);
+      this._recKb(r, o, kb);
     }
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
-    var got = Object.keys(r.pieces[o]).length;
-    console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (info && info.net ? ', por internet' : '') + (p.kb ? ', con la parte en persona' : '') + ')');
+    var got = _recGrupos(pcs)[grupo].nums;
+    console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);
+  },
+  // F3f: con el tope de grupos lleno sale el de más pasadas fallidas (empate: el más lejos de completarse; luego el más nuevo); si sus
+  // trozos decían ser de guardianes de la lista, se les vuelve a pedir
+  _recSaleGrupo(r, o, grupos, by) {
+    var pcs = r.pieces[o], sale = null;
+    Object.keys(grupos).forEach(function(g) {
+      var a = grupos[g], b = sale && grupos[sale];
+      if (!b || a.f > b.f || (a.f === b.f && ((a.t - a.nums) > (b.t - b.nums) || ((a.t - a.nums) === (b.t - b.nums) && a.at > b.at)))) sale = g;
+    });
+    if (!sale) return;
+    Object.keys(pcs).forEach(function(k) {
+      if (pcs[k].g !== sale) return;
+      var gOut = _nid(pcs[k].by); delete pcs[k];
+      if (r.gs[o] && r.gs[o][gOut] && r.askedNet[gOut] > 0) r.askedNet[gOut] = 0;
+    });
+    console.warn('[FENIX] Ya hay ' + REC_MAX_GRUPOS + ' copias distintas (ep, t, n) para ' + o + ': sale ' + sale + ' (' + grupos[sale].f + ' pasadas fallidas) y entra la que trae ' + by);
+  },
+  // F3g: kb distintas por cuenta con tope; el valor es cuántas pasadas fallaron con ella (sale la de más; empate: la más nueva)
+  _recKb(r, o, kb) {
+    var m = r.kbs[o] = r.kbs[o] || {};
+    if (!(kb in m)) {
+      var ks = Object.keys(m);
+      if (ks.length >= REC_MAX_KB) {
+        var sale = ks.reduce(function(a, b) { return (m[b] || 0) >= (m[a] || 0) ? b : a; });
+        delete m[sale];
+        console.warn('[FENIX] Ya hay ' + REC_MAX_KB + ' «partes en persona» distintas para ' + o + ': sale la de más fallos');
+      }
+      m[kb] = 0;
+    }
   },
 
   // 03-12: se prueban combinaciones de t trozos (de la copia más nueva primero) hasta que una descifra (AES-GCM comprueba trozos y
@@ -423,18 +532,18 @@ export var fenixRecMixin = {
     return self._trq;
   },
   async _tryRestore1(o) {
-    var r = this.recovery, pieces = r.pieces[o], list = Object.keys(pieces).map(function(k) { return pieces[k]; });
-    list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
-    var t = list[0].t, sc = new ShardCrypto();
-    if (!(t >= 1) || list.length < t) return;
-    var kbsH = Object.keys(r.kbs[o] || {}), pz = r.pz[o], kp = null, a2 = null, opEv = null;
-    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo recibido (y tal cual: copias de antes)
-    for (var q = 0, nk = kbsH.length; q < nk; q++) {
-      for (var w = 0; w < list.length; w++) { var kq = await fxKbGuardian(kbsH[q], o, list[w].idx, list[w].share); if (kq && kbsH.indexOf(kq) < 0) kbsH.push(kq); }
-    }
-    var kbs = kbsH.map(_unhex);
-    var v2 = list.some(function(p) { return p.r >= 2; });
-    if (!kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
+    var r = this.recovery, pieces = r.pieces[o] || {}, sc = new ShardCrypto();
+    // F3f: cada grupo (ep, t, n) con sus trozos; primero el de menos pasadas fallidas y, a igualdad, la copia más nueva
+    var grupos = _recGrupos(pieces), orden = Object.keys(grupos).map(function(g) { return grupos[g]; }).filter(function(x) { return x.nums >= x.t; });
+    if (!orden.length) return;
+    orden.sort(function(a, b) { return (a.f - b.f) || (b.ep - a.ep); });
+    var kbm = r.kbs[o] || {}, kbsH = Object.keys(kbm).sort(function(a, b) { return (kbm[a] || 0) - (kbm[b] || 0); });
+    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo DE LA COMBINACIÓN (y tal cual:
+    // copias de antes). Antes del merge con S2 se derivaba con TODOS los trozos recibidos: 40 extraños = ~80 kb por combinación (F3g_40 > 5 s)
+    var kcache = {};
+    var kbs = kbsH.map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
+    var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
+    if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
     if (pz) {
       if (await this._pinEsperando()) return;
       if (!r.pin) { console.log('[FENIX] Esta cuenta pide además su PIN de Fénix'); this._recoveryEvent('need_pin'); return; }
@@ -453,31 +562,50 @@ export var fenixRecMixin = {
         kp = opEv.kp;
       }
     }
-    var seen = {}, blobs = list.filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; });
-    if (!blobs.length) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
-    var open = async function(K) {
+    var open = async function(K, blobs, gr) {
       var key = await _subtle().importKey('raw', K, 'AES-GCM', false, ['decrypt']);
       for (var i = 0; i < blobs.length; i++) {
         try {
-          var raw = _unb64(blobs[i].blob);
-          var pt = await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad(o, blobs[i].ep) }, key, raw.subarray(12));
+          var raw = _unb64(blobs[i]);
+          var pt = await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: _aad(o, gr.ep) }, key, raw.subarray(12));
           var acc = JSON.parse(new TextDecoder().decode(new Uint8Array(pt)));
-          if (acc && _nid(acc.nexoId) === o) return { acc: acc, ep: blobs[i].ep };
+          // F3f: la cuenta abierta dice el mismo reparto que su grupo
+          if (acc && _nid(acc.nexoId) === o && acc.n === gr.n && acc.t === gr.t) return { acc: acc, ep: gr.ep };
         } catch (e) {}
       }
       return null;
     };
-    var pick = [], tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null, cand = null;
-    for (var a = 0; a < t; a++) pick.push(a);
-    while (pick && tries < MAX_TRIES && !got) {
-      tries++;
-      pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
-      var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbs, kp);
-      for (var c = 0; c < cs.length && !got; c++) { got = await open(cs[c].k); if (got) { K = cs[c].k; cand = cs[c]; } }
-      if (got) break;
-      pick = _nextCombo(pick, list.length); // siguiente combinación (orden lexicográfico)
+    var tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null, cand = null, list = null, pick = null, sinCopia = 0;
+    for (var gi = 0; gi < orden.length && !got && tries < MAX_TRIES; gi++) {
+      var gr = orden[gi], t = gr.t;
+      // S2 (validador 17:50): primero lo que menos combinaciones fallidas lleva (lo recién llegado se prueba dentro del tope de 300)
+      list = gr.pcs.slice().sort(function(a, b) { return ((a.f || 0) - (b.f || 0)) || (a.idx - b.idx) || ((a.at || 0) - (b.at || 0)); });
+      // F3g: solo las copias de ESTE grupo y con tope: primero la que trajo alguien de cerca, luego la de menos fallos
+      var seen = {}, blobs = list.slice().sort(function(a, b) { return ((a.net ? 1 : 0) - (b.net ? 1 : 0)) || ((a.f || 0) - (b.f || 0)) || ((a.at || 0) - (b.at || 0)); })
+        .filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; }).slice(0, REC_MAX_BLOBS).map(function(p) { return p.blob; });
+      if (!blobs.length) { sinCopia++; continue; }
+      var idxs = list.map(function(p) { return p.idx; });
+      pick = _nextComboIdx(null, idxs, t); // S2: sin dos candidatos del mismo número en la misma combinación
+      while (pick && tries < MAX_TRIES && !got) {
+        tries++;
+        pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
+        var kbsC = kbs.slice(), hexC = kbsH.slice();
+        for (var q = 0; q < kbsH.length; q++) for (var w = 0; w < pick.length; w++) {
+          var ck = kbsH[q] + '|' + list[pick[w]].idx + '|' + list[pick[w]].share;
+          if (!(ck in kcache)) kcache[ck] = await fxKbGuardian(kbsH[q], o, list[pick[w]].idx, list[pick[w]].share);
+          var kq = kcache[ck]; if (kq && hexC.indexOf(kq) < 0) { hexC.push(kq); kbsC.push(_unhex(kq)); }
+        }
+        var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbsC, kp);
+        for (var c = 0; c < cs.length && !got; c++) { got = await open(cs[c].k, blobs, gr); if (got) { K = cs[c].k; cand = cs[c]; } }
+        if (got) break;
+        pick.forEach(function(k) { list[k].f = (list[k].f || 0) + 1; }); // combinación fallida: cuenta para cada candidato que la formó
+        pick = _nextComboIdx(pick, idxs, t); // siguiente combinación válida (orden lexicográfico)
+      }
+      if (!got) gr.pcs.forEach(function(p) { p.gf = (p.gf || 0) + 1; }); // pasada fallida del grupo (para el tope de grupos)
     }
+    if (!got && sinCopia === orden.length) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
     if (!got) {
+      kbsH.forEach(function(h) { if (h in kbm) kbm[h] = (kbm[h] || 0) + 1; }); // (solo las guardadas: las derivadas por guardián no se agregan fuera del tope)
       if (pz) {
         r.pin = null;
         var until = Math.max(await this._pinFallo(), (opEv && opEv.until) || 0); // (con el guardián manda la espera más larga)
@@ -485,7 +613,7 @@ export var fenixRecMixin = {
         this._recoveryEvent('pin_bad', { until: until });
         return;
       }
-      console.warn('[FENIX] Con estos ' + list.length + ' fragmentos la cuenta no se descifra (' + tries + ' combinaciones); espero más');
+      console.warn('[FENIX] Con estos fragmentos la cuenta no se descifra (' + tries + ' combinaciones en ' + orden.length + ' copia(s)); espero más');
       return;
     }
     if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
@@ -498,7 +626,11 @@ export var fenixRecMixin = {
     for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
     var pzN = pz ? { s: pz.s, i: pz.i, kp: _hex(a2 || kp) } : null; // (kp = Argon2id del PIN; lo del guardián se vuelve a dar de alta)
     if (pzN && fxPinA2(pz.i)) { pzN.kdf = 'argon2id'; pzN.v = 2; }
-    await this._restore(got.acc, K, shares, got.ep, list, { kb: cand.kb ? _hex(cand.kb) : null, pz: pzN });
+    // (S2: a _restore no van los candidatos que perdieron frente al de su número que sí reconstruyó)
+    var usados = pick.map(function(k) { return list[k]; }), numUsado = {};
+    usados.forEach(function(p) { numUsado[p.idx] = p; });
+    var quedan = list.filter(function(p) { return !numUsado[p.idx] || numUsado[p.idx] === p; });
+    await this._restore(got.acc, K, shares, got.ep, quedan, { kb: cand.kb ? _hex(cand.kb) : null, pz: pzN });
   },
 
   // ---------- 07-12: espera tras PIN equivocados (sobrevive a reiniciar la app) ----------

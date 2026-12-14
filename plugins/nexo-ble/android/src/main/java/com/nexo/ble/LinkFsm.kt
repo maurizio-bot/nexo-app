@@ -259,6 +259,8 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             val p = peers[m] ?: continue
             if (p.idFailNx.isNotEmpty()) { val n = p.idFailNx; p.idFailNx = ""; setNx(m, n, now) }
             if (p.keyless) { p.keyless = false; p.reprove = true }
+            // chico 8 (14-12, N4): lo ya probado se vuelve a probar con las claves nuevas: si su contacto se BORRÓ, falla y queda sin dueño en el acto
+            else if (p.proven && p.lpId.isEmpty()) p.reprove = true
         }
         return step(now)
     }

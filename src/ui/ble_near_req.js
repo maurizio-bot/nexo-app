@@ -143,8 +143,15 @@ export const BLE_NEARREQ_METHODS = {
     if (typeof self.renderOnlineStrip === 'function') self.renderOnlineStrip();
     // el kx completo (paquete del protocolo 2) para que el cifrado quede listo ya
     var dev = devId || (kxp && kxp.deviceId);
-    if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') self._sendKx(dev, true, true);
+    // 14-12 (diag. 3323): la promesa se cumple cuando el nativo ya tiene su llave de pareja: quien acepta contesta DESPUÉS (guardar →
+    // nativo → aceptar). PORQUÉ: si la aceptación salía antes, el otro preguntaba la prueba de vida firmada y la mía iba sin firma.
+    // Hermano (revisora 14-12): el kx también sale después de la llave, en los dos lados (el que recibe la aceptación lo manda aquí):
+    // al llegarle el kx el otro pregunta firmado, y mi nativo ya tiene con qué firmar. Tope 1,5 s (KEYS_NOW_MAX_MS): nunca se queda sin kx.
+    var keysP = self._keysNow();
+    if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') keysP.then(function() { self._sendKx(dev, true, true); }).catch(function() {});
+    return keysP;
   },
+  _keysNow() { return typeof this._pushKeysNow === 'function' ? this._pushKeysNow() : Promise.resolve(); },
 
   // Llega un paquete 'nq' por un enlace directo
   _onNearReq(deviceId, p, late) {
@@ -166,8 +173,8 @@ export const BLE_NEARREQ_METHODS = {
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
-        if (keyless && saidNear) self._nearAddContact(nx, known.name || name, pk, deviceId);
-        if (!known.publicKey || known.publicKey === pk) self._sendNear(nx, 'acc', deviceId);
+        var sendAcc = !known.publicKey || known.publicKey === pk;
+        Promise.resolve(keyless && saidNear ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
         return;
       }
       var mine = self._nearOut(nx);
@@ -175,8 +182,7 @@ export const BLE_NEARREQ_METHODS = {
         if (_isBLEContact(nx)) return;
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         if (auto || (mine && (!mine.pk || mine.pk === pk))) {
-          self._nearAddContact(nx, name, pk, deviceId);
-          self._sendNear(nx, 'acc', deviceId);
+          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }

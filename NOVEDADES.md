@@ -22,8 +22,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: la decisión de si internet cuenta para un contacto pasa al decisor único de caminos, para encontrar y arreglar demoras.
-- Las confirmaciones de entrega y los cambios de camino de un envío evitan el Wi-Fi o internet que va mal si hay otro camino bueno (si es el único, se usa igual).
+- Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
+- Arreglado: agregar a alguien desde la guía ya no abre la pantalla «Agregar» sola.
+- Arreglado: al volver a agregar de cerca a un contacto que habías borrado, la conexión por Bluetooth queda confirmada al instante (antes podía quedar «sin dueño»).
+- Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
 </es-419>
 <!-- /APK -->
 

@@ -107,6 +107,7 @@ function pickFile(p, name, b) {
     const dev = Array.from(A.win.bleInterface.connectedDevices.entries()).find(([, d]) => String(d.deviceUUID || '').toLowerCase() === idB);
     const antes = logs.filter((l) => l.indexOf('[A]') >= 0 && /\[VELOCIDAD\] Bluetooth enviado/.test(l)).length;
     r.V6_prep = !!mid && !!dev;
+    if (!r.V6_prep) { r.V6_mid = !!mid; r.V6_devs = Array.from(A.win.bleInterface.connectedDevices.entries()).map(([k, d]) => k + '=' + String(d && d.deviceUUID)).join(','); }
     if (mid && dev) {
       const b64 = Buffer.alloc(200000, 3).toString('base64');
       try { await Promise.race([A.win.bleInterface.ackSystem.sendFile(dev[0], mid, b64, { type: 'file', name: 'uno.bin' }), sleep(20000)]); } catch (e) { r.V6_err = String(e && e.message); }
