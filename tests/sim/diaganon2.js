@@ -41,7 +41,20 @@ const { importSrc } = require('./srcmod');
   const tok = (s) => (s.match(/contacto-[A-Z]+|…[0-9a-z]{4}|msg-[A-Z0-9]+|XX[:-][^\s]+/g) || []);
   r.V4_kx = tok(l[1]); r.V4_sint = tok(l[7]);
   r.V4 = r.V4_kx.length > 0 && r.V4_sint.length > 0 && r.V4_kx[0] === r.V4_sint[0] && (out.match(/msg-[A-Z0-9]+/g) || []).length === 2 && new Set(out.match(/msg-[A-Z0-9]+/g) || []).size === 1;
-  r.resultado = r.V1 && r.V2 && r.V3 && r.V4 ? 'OK' : 'FALLO';
+  // V5 (hermano autodiag.js:157): el TIPO de síntoma sale por la red de salida en todo lo que deja el teléfono (al desarrollador, al
+  //     canal de diagnósticos, al pedido emparejado), no solo el texto y el detalle
+  const fs = require('fs'), path = require('path');
+  const src = (f) => { try { return fs.readFileSync(path.join(__dirname, '../../', f), 'utf8'); } catch (e) { return ''; } };
+  const ad = src('src/ui/autodiag.js');
+  r.V5_sym_crudo = (ad.match(/(?:nexo_diag'|_store\(\{)[^\n]*sym: kind\b/g) || []).length + (/diagChannelSend\(kind\b/.test(ad) ? 1 : 0); // el historial local «últimos envíos» no sale
+  r.V5 = r.V5_sym_crudo === 0 && /symOut = _salida\(kind\)/.test(ad);
+  // V6 (anonimizar en el ORIGEN): los registros de «Agregar», de la solicitud de cerca, del nombre recibido y del escaneo nativo no
+  //     escriben el nombre (de quien aún no es contacto la red de salida no lo conoce)
+  const orig = [['src/ui/ble_send.js', /\[ADD\] Nombre de ' \+ nx \+ ': ' \+ name/], ['src/ui/ble_conn_scan.js', /\[ADD\] Agregar ' \+ _normId\(nexoId\) \+ ' \(' \+ name/],
+    ['src/ui/ble_near_req.js', /\[ADD\] Solicitud a ' \+ nx \+ ' \(' \+ \(name/], ['plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginScan.kt', /Device found: \$name/]];
+  r.V6_con_nombre = orig.filter(([f, re]) => re.test(src(f))).map(([f]) => f.split('/').pop());
+  r.V6 = r.V6_con_nombre.length === 0;
+  r.resultado = r.V1 && r.V2 && r.V3 && r.V4 && r.V5 && r.V6 ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.salida = out.split('\n');
   console.log('DIAGANON2 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
