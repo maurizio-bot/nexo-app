@@ -28,6 +28,8 @@ class ExitReasonsTest {
         assertFalse(ExitReasons.isProblem(3, 400), "en caché: Android la cierra, normal")
         assertFalse(ExitReasons.isProblem(3, 1000), "vacía/caché")
         assertTrue(ExitReasons.isProblem(3, 125), "servicio en primer plano: problema")
+        assertTrue(ExitReasons.isProblem(3, 300), "servicio: problema")
+        assertFalse(ExitReasons.isProblem(3, 400), "IMPORTANCE_CACHED justo: normal")
         assertTrue(ExitReasons.isProblem(3, 100), "a la vista: problema")
         assertTrue(ExitReasons.isProblem(4, 400), "un FALLO siempre es problema")
         assertFalse(ExitReasons.isProblem(16, 125), "actualizar no es problema")

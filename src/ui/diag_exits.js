@@ -21,10 +21,8 @@ function _setSeen(v) { try { localStorage.setItem(SEEN_KEY, String(v)); } catch 
 function _isIsolated(e) { return /isolated/i.test(String((e && e.desc) || '')); }
 function _all() { return (_res && Array.isArray(_res.exits)) ? _res.exits.slice().sort(function(a, b) { return (b.t || 0) - (a.t || 0); }) : []; }
 function _list() { return _all().filter(function(e) { return !_isIsolated(e); }); }
-// «cierres» (nx1a93dbfe 3358): «sin memoria» en caché (importancia ≥ 400) es Android dando memoria a otra app: normal. Con el servicio en
-// primer plano (125) o a la vista es problema. Decide la importancia si el nativo la manda (APK anterior: lo que diga «problem»).
-var IMP_CACHED = 400, LOW_MEMORY = 3;
-function _problem(e) { return (e && e.reason === LOW_MEMORY && typeof e.imp === 'number') ? e.imp < IMP_CACHED : !!(e && e.problem); }
+// «cierres» (nx1a93dbfe 3358): importancia y memoria de cada cierre en la línea. Si es problema lo decide SOLO el nativo
+// (ExitReasons.isProblem(reason, importance): «sin memoria» en caché ≥ 400 = normal) y llega en «problem».
 function _mem(e) { return (typeof e.imp === 'number' ? ' · imp ' + e.imp : '') + (e.pssKb > 0 ? ' · pss ' + Math.round(e.pssKb / 1024) + ' MB' : ''); }
 function _row(e) { return _when(e.t) + ' ' + (e.label || ('motivo ' + e.reason)) + (e.fg ? ' (a la vista)' : ' (detrás)') + _mem(e) + (e.desc ? ' — ' + e.desc : ''); } // i18n-ok: texto para el desarrollador
 
@@ -33,11 +31,11 @@ export function exitsLines() {
   if (!_res) return [];
   var out = [];
   if (_res.sdk && _res.sdk < 30) return ['Cierres de la app: Android ' + _res.sdk + ' no los guarda (hace falta Android 11)']; // i18n-ok
-  var list = _list(), bad = list.filter(_problem), iso = _all().length - list.length;
+  var list = _list(), bad = list.filter(function(e) { return e.problem; }), iso = _all().length - list.length;
   out.push('Cierres de la app (7 días): ' + list.length + (bad.length ? ', ' + bad.length + ' con problema' : ', ninguno con problema') + // i18n-ok
     (iso ? ' (+' + iso + ' del proceso que dibuja la pantalla, normales)' : '') + // i18n-ok
     (_res.maxMemMb ? ' · memoria máx. de la app ' + _res.maxMemMb + ' MB' : '') + (_res.error ? ' · error al leerlos: ' + _res.error : '')); // i18n-ok
-  list.slice(0, MAX_ROWS).forEach(function(e) { out.push('  ' + (_problem(e) ? '⚠ ' : '') + _row(e)); });
+  list.slice(0, MAX_ROWS).forEach(function(e) { out.push('  ' + (e.problem ? '⚠ ' : '') + _row(e)); });
   if (list.length > MAX_ROWS) out.push('  … y ' + (list.length - MAX_ROWS) + ' más'); // i18n-ok
   var anr = list.filter(function(e) { return e.trace; })[0];
   if (anr) { out.push('  ' + (anr.reason === 5 ? 'Pistas del fallo nativo' : 'Hilo principal en la congelada') + ' del ' + _when(anr.t) + ':'); String(anr.trace).split('\n').slice(0, 25).forEach(function(l) { out.push('    ' + l); }); } // i18n-ok
@@ -53,7 +51,7 @@ function _newProblem() {
   var since = Math.max(_seen(), _now() - NEW_MS), list = _list(), max = _seen();
   list.forEach(function(e) { if (e.t > max) max = e.t; });
   if (max > _seen()) _setSeen(max);
-  var bad = list.filter(function(e) { return _problem(e) && e.t > since; });
+  var bad = list.filter(function(e) { return e.problem && e.t > since; });
   return bad.length ? { e: bad[0], n: bad.length } : null;
 }
 

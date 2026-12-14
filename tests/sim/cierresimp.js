@@ -28,8 +28,8 @@ const fresh = (rel, tag) => import(pathToFileURL(path.join(buildDir, 'src', rel)
   };
   const wait = (ms) => new Promise((res) => setTimeout(res, ms));
   const LM = 'sin memoria: Android la cerró';
-  // I1 + I2: en caché (el nativo de antes lo marcaba problem: true por el motivo)
-  nat = { sdk: 34, exits: [{ t: now - 5 * M, reason: 3, label: LM, problem: true, fg: false, imp: 400, pssKb: 180224, rssKb: 250000 }] };
+  // I1 + I2: en caché (el nativo calcula problem con ExitReasons.isProblem(reason, importance): false; ExitReasonsTest lo prueba)
+  nat = { sdk: 34, exits: [{ t: now - 5 * M, reason: 3, label: LM, problem: false /* ExitReasons.isProblem(3, 400) */, fg: false, imp: 400, pssKb: 180224, rssKb: 250000 }] };
   let E = await fresh('ui/diag_exits.js', 1);
   await E.exitsInit(); await wait(60);
   let L = E.exitsLines();
@@ -38,7 +38,7 @@ const fresh = (rel, tag) => import(pathToFileURL(path.join(buildDir, 'src', rel)
   r.I2 = !/⚠/.test(r.I1_linea) && symptoms.length === 0;
   // I3: con el servicio en primer plano
   ls.clear();
-  nat = { sdk: 34, exits: [{ t: now - 4 * M, reason: 3, label: LM, problem: true, fg: false, imp: 125, pssKb: 90000 }] };
+  nat = { sdk: 34, exits: [{ t: now - 4 * M, reason: 3, label: LM, problem: true /* ExitReasons.isProblem(3, 125) */, fg: false, imp: 125, pssKb: 90000 }] };
   E = await fresh('ui/diag_exits.js', 2);
   await E.exitsInit(); await wait(60);
   L = E.exitsLines();
