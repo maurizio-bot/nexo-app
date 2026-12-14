@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "69b4fb0d-2f9b-5040-86d1-487bcf7fcf73",
+   "tema": "s4-zona",
+   "archivos": [
+    "tests/sim/zona.js"
+   ],
+   "at": "2026-12-14T02:16:27.730Z",
+   "vivo": "2026-12-14T02:16:27.730Z"
+  }
+ ]
 }
