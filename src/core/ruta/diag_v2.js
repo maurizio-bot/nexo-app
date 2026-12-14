@@ -86,6 +86,34 @@ export function flujoT(flujo, id, etapas, ms, fin, umbrales) {
   return { lineas: lineas };
 }
 
+// CAMB con ej= (Grande 17 E1, hueco C10 de CALIDAD_CAMINOS §11: «causa del cambio en el diagnóstico»; docs/diseños_grandes/17.md §1 y
+// §7): el MOVIMIENTO de algo en vuelo de un camino a otro, desde cada uno de los 4 ejecutores de hoy (ej = relink | restart | uselink |
+// cola). El CAMB sin ej= es la DECISIÓN de elegir(); éste es lo que de verdad se mudó. Solo mide (E1): tiempo, rebotes y si siguió desde
+// lo confirmado (desde=ro, M1b), de cero (desde=cero) o en el mismo envío (desde=sigue). PURO. Sin contenido: id corto y ctc (4 últimos).
+//   o = { ej, nx, id, de, a (direcciones o carriles), causa, tipo, pct, desde }
+export function cambioCamino(o, ms) {
+  o = o || {};
+  var c = function(d) { var s = String(d || ''); return CAM[s] ? CAM[s] : camDeDispositivo(s); };
+  return linea('CAMB', { ej: o.ej || '?', ctc: o.nx ? ctc(o.nx) : '?', id: o.id ? String(o.id).slice(-8) : '', de: c(o.de), cam: c(o.a),
+    causa: String(o.causa || '?').replace(/[^0-9A-Za-z_:.-]/g, '').slice(0, 32) || '?', tipo: o.tipo, pct: typeof o.pct === 'number' ? Math.max(0, Math.min(100, Math.round(o.pct))) : '', desde: o.desde }, ms);
+}
+// C10 en el resumen (ficha del diagnóstico, compose.js): cuántos cambios de camino de los ejecutores (CAMB con ej=), por causa y por
+// par de caminos (de>a). PURO. lineas = las del registro; devuelve '' si no hubo ninguno.
+var CAMB_EJ = /\bCAMB ej=/;
+function campo(l, k) { var m = new RegExp('(?:^| )' + k + '=(\\S+)').exec(l); return m ? m[1] : '?'; }
+export function resumenCambios(lineas) {
+  var n = 0, causa = {}, par = {}, ej = {};
+  (lineas || []).forEach(function(l) {
+    l = String(l || ''); var m = CAMB_EJ.exec(l); if (!m) return;
+    var r = l.substring(m.index); n++;
+    var k1 = campo(r, 'causa'), k2 = campo(r, 'de') + '>' + campo(r, 'cam'), k3 = campo(r, 'ej');
+    causa[k1] = (causa[k1] || 0) + 1; par[k2] = (par[k2] || 0) + 1; ej[k3] = (ej[k3] || 0) + 1;
+  });
+  if (!n) return '';
+  var fmt = function(o) { return Object.keys(o).sort(function(a, b) { return o[b] - o[a] || (a < b ? -1 : 1); }).map(function(k) { return k + '=' + o[k]; }).join(','); };
+  return 'C10 cambios=' + n + ' causa:' + fmt(causa) + ' par:' + fmt(par) + ' ej:' + fmt(ej);
+}
+
 // ANOM (DIAGNOSTICO.md §2.3, D1 resto): anomalías que la app marca sola, sobre los mismos hechos (PURO; st = estado que guarda quien llama):
 //   ENL  { nx, cam, up, ms }             → bucle: ≥ 4 subidas/bajadas del mismo camino y contacto en 2 min
 //   NOACK{ nx, id, esperaMs, camino, ms } → noack: > 30 s sin confirmación con el camino arriba

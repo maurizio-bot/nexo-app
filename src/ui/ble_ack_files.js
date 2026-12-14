@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _netArchivo, _grandeSinTor, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
@@ -504,6 +504,7 @@ export const ackFiles = {
       if (_normId(self._resolveNexoId(it.deviceId)) !== nx) return;
       if (!lanOk && !_netArchivo(net, nx, { len: len, tope: NET_MAX_B64_BYTES })) return; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
       self._fileStartQueue.delete(id);
+      _notaCamb(self, { ej: 'cola', nx: nx, id: id, de: it.deviceId, a: lanOk ? 'lan' : 'net', causa: _causaSubida(why), tipo: 'archivo', pct: 0, desde: 'cero' }); // Grande 17 E1
       console.log('[BleAckSystem] sendFile ' + id + ' esperaba en la cola del Bluetooth ocupado: ' + (lanOk ? 'Wi-Fi' : 'internet') + ' listo con ' + nx + ' (' + (why || 'repaso') + '): sale ya por ahí');
       self._startQueued((lanOk ? 'lan:' : 'net:') + nx, id, it.data, it.meta, it.waiters);
       moved++;

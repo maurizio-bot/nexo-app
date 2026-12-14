@@ -4,6 +4,7 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { internetLlevaArchivo, SUBIR_MEDIR_MS, SUBIR_NET_RATE } from '../core/ruta/elegir.js'; // 07-12 (C1): el mando único
 import { umbralGrande, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: archivos grandes por relés (diseño APROBADO 10:43)
+import { cambioCamino } from '../core/ruta/diag_v2.js'; // Grande 17 E1: línea CAMB ej= de los 4 ejecutores del cambio de camino
 const PROTOCOL_VERSION = 2;
 // v3.3.0: trozos de 360 caracteres (con la cabecera JSON caben en una escritura con MTU 512;
 // con MTU menor el nativo los parte y los reensambla). Antes 80-90 => 4-5x más paquetes.
@@ -344,6 +345,23 @@ function _decompressRanges(str, max) {
     if (spans[k][1] + 1 > next) next = spans[k][1] + 1;
   }
   return result;
+}
+
+// Grande 17 E1 (docs/diseños_grandes/17.md §1 y §7, SOLO MEDIR): UNA línea CAMB ej=… por cada cosa en vuelo que pasa de un camino a otro,
+// desde los 4 ejecutores de hoy (relink, _restartStream, ChatStream.useLink, _upgradeQueued). No cambia nada de lo que hacen; nunca
+// lanza. ack = BleAckSystem (para saber el contacto de una dirección); o = { ej, id, de, a, causa, tipo, st (el envío), nx, desde }.
+// Causas cortas de quien llama a upgradeLinks (su `why` es texto del registro)
+var CAMB_WHY = { 'Wi-Fi comprobado': 'subida:wl_listo', 'en línea por internet': 'subida:net_listo', 'calidad buena otra vez': 'subida:calidad_buena', 'repaso': 'subida:repaso' }; // i18n-ok: registro
+export function _causaSubida(why) { return CAMB_WHY[why || 'repaso'] || 'subida:?'; }
+export function _notaCamb(ack, o) {
+  try {
+    o = o || {};
+    var st = o.st, nx = o.nx || (st && st._dn) || '';
+    if (!nx && ack && typeof ack._resolveNexoId === 'function') { try { nx = ack._resolveNexoId(o.de) || ack._resolveNexoId(o.a) || ''; } catch (e) {} }
+    var pct = o.pct;
+    if (pct == null && st && st.type === 'file' && typeof st.pctDone === 'function') { try { pct = st.pctDone(); } catch (e) {} }
+    console.log(cambioCamino({ ej: o.ej, nx: _normId(nx), id: o.id, de: o.de, a: o.a, causa: o.causa, tipo: o.tipo || (st ? (st.type === 'file' ? 'archivo' : 'texto') : ''), pct: pct, desde: o.desde })); // i18n-ok: registro
+  } catch (e) {}
 }
 
 export { _netArchivo, _torDirecto, _umbralGrandeNet, _grandeSinTor, PROTOCOL_VERSION, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, CHAT_PACING_DELAY_MS, FILE_CHUNK_SIZE, SMALL_MTU_MIN_CHUNK, FILE_WINDOW_SIZE, ACK_EVERY, ACK_DEBOUNCE_MS, NACK_INTERVAL_MS, FILE_WINDOW_TIMEOUT_MS, FILE_PACING_DELAY_MS, MAX_WINDOW_RETRIES, BRIDGE_STALL_RETRIES, FENIX_SILENT_RETRIES, BT_RECHUNK_WRITES, BRIDGE_STALL_MS, XFER_STUCK_MS, INTERACTIVE_MAX_CHARS, BULK_YIELD_STEP_MS, BULK_YIELD_MAX_MS, BULK_PRIO, _isBulkFileData, BUSY_MAX_WAITS, _isFenixTx, _noResumeTx, NET_FILE_AUTORETRY_BUDGET_MS, LONG_TEXT_TINY_BLE, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _isStatusTx, RESUME_FAIL_BASE_MS, RESUME_FAIL_MAX_MS, RESUME_SCAN_GAP_MS, MAX_RESUME_CONCURRENT, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, LAN_PSEUDO_MTU, _isNetDevice, NET_FILE_CHUNK, NET_TOR_PREFER_BYTES, NET_TOR_PREFER_CHUNKS, TEXT_BUSY_GRACE_MS, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, PEER_SAFE_MAX_MS, NET_CHAT_CHUNK, NET_TEXT_ONE, PTR_ONE_MAX, _isLanDevice, UPGRADE_MIN_LEFT, UPGRADE_MEASURE_MS, UPGRADE_NET_RATE, UPGRADE_COOLDOWN_MS, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, ASSEMBLY_TIMEOUT_MS, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, BIGX_MIN_CHARS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, COMPLETED_TTL_MS, GLOBAL_TIMEOUT_MS, FILE_GLOBAL_TIMEOUT_MS, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, SHORT_MSG_BACKOFF_DELAYS, _normMac, _B64_RE, _binOk, _b64BodyStart, _newMsgId, _chunkCheck, _normId, _ackRe, _ctEq, _nxOf, _maxSeqFromPeer, _compressRanges, _decompressRanges };

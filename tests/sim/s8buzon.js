@@ -148,8 +148,29 @@ async function boot(name, native) {
   r.B7 = { primera: h1, segundaSinInv: !!(inIn(idH) && !inIn(idH).inv) };
   r.B7_ok = r.B7.primera && r.B7.segundaSinInv;
 
+  // B8 (revisora 932ce962): una build vieja firma su 'req' SIN sellar con el código (ic) dentro: el código no cuenta (no da «aceptó tu
+  // invitación») pero la firma se re-comprueba con lo que firmó → aceptarla la agrega
+  const S = w.crypto.subtle, nodeCrypto = require('crypto');
+  const k8 = await S.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pk8 = Buffer.from(new Uint8Array(await S.exportKey('raw', k8.publicKey))).toString('base64');
+  const h8 = nodeCrypto.createHash('sha256').update('NEXO-ID-v1|' + pk8).digest();
+  let v8 = 0n; for (let i = 0; i < 6; i++) v8 = (v8 << 8n) | BigInt(h8[i]);
+  let s8 = ''; for (let k = 0; k < 8; k++) { s8 = '0123456789abcdefghijklmnopqrstuvwxyz'.charAt(Number(v8 % 36n)) + s8; v8 = v8 / 36n; }
+  const id8 = 'nx' + s8, me8 = net.me(), ts8 = Date.now(), ic8 = 'K7F3Q9WZ';
+  const sg8 = Buffer.from(new Uint8Array(await S.sign({ name: 'ECDSA', hash: 'SHA-256' }, k8.privateKey, new TextEncoder().encode('nexo-req-2|req|' + id8 + '|' + me8 + '|' + pk8 + '|' + ts8 + '|' + ic8 + '|')))).toString('base64');
+  const body8 = JSON.stringify({ v: 1, t: 'req', from: id8, pk: pk8, name: 'Vieja8', ts: ts8, sl: 1, ic: ic8, sg: sg8, to: me8 });
+  const iv8 = nodeCrypto.randomBytes(12), key8 = nodeCrypto.createHash('sha256').update('NEXO-REQ-ENC-v1|' + me8).digest();
+  const ci8 = nodeCrypto.createCipheriv('aes-256-gcm', key8, iv8), ct8 = Buffer.concat([ci8.update(body8, 'utf8'), ci8.final(), ci8.getAuthTag()]);
+  await net._onReq(Buffer.concat([iv8, ct8]).toString('base64'));
+  await sleep(200);
+  const e8 = inIn(id8);
+  try { await bi.acceptRequest(id8); } catch (e) {}
+  await sleep(300);
+  r.B8 = { enBandeja: !!e8, firmada: !!(e8 && e8.sg), sinInv: !!(e8 && !e8.inv), agregada: !!(w.vaultLoadContacts() || []).find((c) => (c.nexoId || '').toLowerCase() === id8) };
+  r.B8_ok = r.B8.enBandeja && r.B8.firmada && r.B8.sinInv && r.B8.agregada;
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.B1_ok && r.B2_ok && r.B3_ok && r.B4_ok && r.B5_ok && r.B6_ok && r.B7_ok && !r.errores.length;
+  const ok = r.B1_ok && r.B2_ok && r.B3_ok && r.B4_ok && r.B5_ok && r.B6_ok && r.B7_ok && r.B8_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('S8BUZON ' + JSON.stringify(r));
   if (!ok) console.log(logs.slice(-30).join('\n'));

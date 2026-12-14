@@ -10,6 +10,7 @@ import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry } from './invite
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
+import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
 function _secretOk(code, is) {
   var e = inviteEntry(code), s = e && typeof e.s === 'string' ? e.s : '', g = typeof is === 'string' ? is : '';
@@ -72,7 +73,7 @@ export const BLE_LINK_METHODS = {
     var nx = _normId(nexoId), next = this._rutaElegir(nx, 'text', { sin: 'lan' }).id; // 06-12 (hallazgo 5): los textos, con el orden de los textos (elegir())
     if (!next || /^lan/i.test(String(next))) return;
     console.log('[WIFI] Corte con ' + nx + ': los textos en vuelo siguen por ' + (_netNx(next) ? 'internet' : 'Bluetooth') + ' mientras se espera al Wi-Fi');
-    if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), next, { textsOnly: true });
+    if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(_lanId(nx), next, { textsOnly: true, causa: 'wl_corte' });
   },
 
   _lanDown(nexoId) {
@@ -86,7 +87,7 @@ export const BLE_LINK_METHODS = {
       return !!(_netNx(d) && self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))); // sigue por internet
     };
     // Textos esperando confirmación y envíos por trozos siguen, cada uno con el orden de su tipo (06-12, hallazgo 5)
-    var dst = self._relinkPorTipo(_lanId(nx), nx, {}, vale);
+    var dst = self._relinkPorTipo(_lanId(nx), nx, { causa: 'wl_caido' }, vale);
     var direct = !!(dst.text || dst.file);
     if (!direct) self._markPeerLost(nx);
     if (self.relay) self.relay.onLinkChange();
@@ -153,7 +154,7 @@ export const BLE_LINK_METHODS = {
     // internet/Wi-Fi: lo del enlace muerto quedaba colgado de él con un Bluetooth bueno al lado). Sin otro camino, no se mueve nada.
     var dead = this._bleDeadUntil;
     var vale = function(d) { var k = _normMac(d); return !!d && k !== nd && !((dead.get(k) || 0) > now); };
-    var dst = this._relinkPorTipo(nd, nx, { nadaSinCamino: true }, vale);
+    var dst = this._relinkPorTipo(nd, nx, { nadaSinCamino: true, causa: 'bt_muerto' }, vale);
     var next = dst.text || dst.file;
     if (next) {
       console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(ttl / 1000) + ' s' + (n > 1 ? ', soltada n.º ' + n : '') + ')');
@@ -171,7 +172,7 @@ export const BLE_LINK_METHODS = {
     if (/: espera$/.test(ru.e.motivo)) { console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' (sigue por ' + (ru.e.orden[0] || 'ninguno') + ')'); return; } // i18n-ok: registro
     if (!/: cambia$/.test(ru.e.motivo) || !bt || !ru.id || ru.id === bt) return;
     console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' → lo que iba por el Bluetooth sale por ' + ru.e.orden[0]); // i18n-ok: registro
-    if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(bt, ru.id);
+    if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(bt, ru.id, { causa: dv2c(ru.e.motivo) });
     if (typeof this._avisar === 'function') this._avisar(nx, 'ruta_cambia');
   },
   // Enlace nuevo listo (o prueba explícita): borra la marca y la racha.
@@ -193,7 +194,7 @@ export const BLE_LINK_METHODS = {
       // Ronda 2760 / 3079 / escalón 3: lo que iba por el Wi-Fi malo sale por donde lo mandaría elegir() sin el Wi-Fi, CADA COSA con el
       // orden de su tipo (06-12, auditoría hallazgo 5: textos Bluetooth antes que internet; archivos internet antes que Bluetooth); elegir()
       // tampoco manda a un camino en MALO si hay otro bien. 2975: lo grande sigue por el Wi-Fi (degradado ≠ caído). Sin otro camino, nada se mueve.
-      this._relinkPorTipo(_lanId(nx), nx, { keepTooBig: true, nadaSinCamino: true, sin: 'lan' });
+      this._relinkPorTipo(_lanId(nx), nx, { keepTooBig: true, nadaSinCamino: true, sin: 'lan', causa: 'wl_degradado' });
     }
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
   },
@@ -233,7 +234,7 @@ export const BLE_LINK_METHODS = {
       var st = self._getDeviceState(d);
       return st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY;
     };
-    var dst = self._relinkPorTipo(_netId(nx), nx, {}, vale);
+    var dst = self._relinkPorTipo(_netId(nx), nx, { causa: 'net_caido' }, vale);
     var direct = !!(dst.text || dst.file);
     if (!direct) self._markPeerLost(nx);
     if (self.relay) self.relay.onLinkChange();
@@ -435,7 +436,7 @@ export const BLE_LINK_METHODS = {
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
-      sk: info && info.sgOk ? { t: info.kind === 'acc' ? 'acc' : 'req', ts: Number(info.ts) || 0, ic: info.ic || '', is: info.is || '' } : null });
+      sk: info && info.sgOk ? { t: info.kind === 'acc' ? 'acc' : 'req', ts: Number(info.ts) || 0, ic: typeof info.sic === 'string' ? info.sic : (info.ic || ''), is: typeof info.sis === 'string' ? info.sis : (info.is || '') } : null });
     self._reqSave('nexo_req_in', inbox);
     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
