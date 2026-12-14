@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "ff820ecc-d529-5af1-aa82-1ba55c02eda5",
-   "tema": "A publicar S2",
-   "archivos": [
-    "src/",
-    "tests/"
-   ],
-   "at": "2026-12-14T13:16:37.563Z",
-   "vivo": "2026-12-14T13:16:37.563Z"
-  }
- ]
+ "paquetes": []
 }
