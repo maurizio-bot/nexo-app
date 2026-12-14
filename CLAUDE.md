@@ -29,10 +29,19 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   arranque ligero) y archiva la anterior en el MISMO turno. Revisora a 140k: abre su sucesora, le pasa los ids y se archiva.
 - **Arranque ligero (meta < 40k propios):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
   APROBACIONES posteriores al commit que anota TRASPASO. Cerrar la sesión anterior de la línea «Escrito» si no tiene trabajo sin subir.
-- **Que el contexto crezca poco:** salidas de CI, zona, git y logs SIEMPRE filtradas (tail/grep/--stat), nunca completas; lecturas,
-  búsquedas y revisiones pesadas con subagente que devuelve solo la conclusión; leer rangos, no archivos enteros; no releer lo ya leído;
-  list_events con `kinds` y ≤ 10; no list_sessions/get_session sin necesidad. Docs grandes (PROGRESO, PENDIENTES, ROBUSTEZ, NOVEDADES,
-  historial, privado): solo grep. Antes de proponer algo, grep en `docs/` por si ya está planeado.
+- **Presupuesto de contexto de A y B: ≤ 50k propios por hora (≥ 3 h hasta el relevo a 150k).** Medido 14-12 (3 sesiones): crecían
+  80–190k/h; 35–38 % era leer código/logs a trozos grandes y releerlos, 13–22 % ediciones con heredoc, 8–22 % mensajes entre sesiones
+  (~1,7k cada uno aunque digan una línea), 4–8 % git diff/show completos. Por eso, sin excepción:
+  1. **Explorar, diagnosticar y leer logs/CI con un subagente** de encargo acotado que devuelve ≤ 30 líneas (archivo:línea y
+     conclusión); en el hilo propio solo lo que vas a editar. Lo que ya leíste no se relee: anótalo.
+  2. **Leer:** primero `grep -n -m20`, luego `sed -n a,b` de ≤ 40 líneas con `cut -c1-160`; nunca un archivo entero, nunca
+     `git show` de un documento entero; varias lecturas en UN comando.
+  3. **CI rojo:** `bash tools/ci_fallos.sh <run_id>` (≤ 30 líneas), nunca el log entero ni `gh api …/logs`. zona.js/subir.js con `| tail -5`.
+  4. **git:** `--stat` o `-U1 | head -40` por archivo. **Editar con Edit** (old/new mínimos), no heredocs que repiten el archivo.
+  5. **Mensajes:** la revisora escribe a A/B solo cuando hay acción para ellos (lo demás va a APROBACIONES y se lee con
+     `git log -3 --format=%s origin/NEXOCHAT -- docs/APROBACIONES.md`); A/B mandan su línea de estado de ≤ 200 caracteres.
+     get_session ≤ 1 por hora; list_sessions/list_events solo la revisora, con `kinds` y ≤ 10.
+  Docs grandes (PROGRESO, PENDIENTES, ROBUSTEZ, NOVEDADES, historial, privado): solo grep. Antes de proponer algo, grep en `docs/`.
 - **Gasto:** máx. 11 % del límite semanal por día; se ahorran tokens, no minutos de CI; nunca parar por ahorrar.
 
 ## Probar y subir
