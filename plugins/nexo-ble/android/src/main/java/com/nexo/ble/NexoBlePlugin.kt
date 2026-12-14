@@ -360,15 +360,12 @@ class NexoBlePlugin : Plugin() {
         takeOverFromClosed()
         NetBgHome.appTookOver(appCtx!!) // 3192: si la escucha de internet corría sin la app, ahora la maneja la app (la misma)
         watchDefaultNetwork() // 3085: avisar a la app de Wi-Fi ↔ datos al momento
-        // Seguridad fase 3: cifrar en segundo plano lo que aún esté en claro (archivos de versiones anteriores)
-        // (prioridad baja; de lo ya cifrado solo se lee la cabecera)
+        // Seguridad fase 3: cifrar en segundo plano (prioridad baja) lo que aún esté en claro; de lo ya cifrado solo se lee la cabecera
         Thread {
             try {
                 val t0 = System.currentTimeMillis()
                 loadNexoMappings() // 07-12: va cifrado (necesita la clave del Keystore): aquí, fuera del hilo principal
-                val n = atRest().also { AtRestStore.NATIVE_PLAIN.forEach { f -> AtRestStore.ensurePlain(java.io.File(context.filesDir, f)) } }.migrateAll() // antes, lo que una build anterior cifró de vuelta a claro
-                atRestMigration = if (atRestDataKey() != null) "$n archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms)" else "sin clave"
-                remLog("INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible")
+                atRestStartup(t0) // S5/I2: PluginStorage.kt
             } catch (e: Throwable) { remLog("WARN", "AT_REST", "Migración: ${e.message}") }
         }.apply { priority = Thread.MIN_PRIORITY }.start()
         checkNotificationIntent()
@@ -664,12 +661,10 @@ class NexoBlePlugin : Plugin() {
     @Synchronized
     internal fun atRest(): AtRestStore {
         atRestStore?.let { return it }
-        val st = AtRestStore(context.filesDir) { atRestDataKey() }
-        // en claro lo que lee y escribe el propio Kotlin (diag. nx126df3f4 09-12: lo recibido con la app cerrada y los fallos se perdían cifrados)
-        st.skip = AtRestStore.NATIVE_PLAIN + NATIVE_LOG_FILE; AtRestStore.plainReader = { b -> atRestDataKey()?.let { k -> AtRestStore.decrypt(k, b) } }
-        st.migrateOnly = { it.startsWith("nexo_") } // solo lo de NEXO (no los archivos de librerías de Android)
-        st.mustEncrypt = { AtRestKey.everEnabled(context) } // 07-12: con el cifrado ya activado, sin clave no se escribe en claro
+        val st = AtRestKey.store(context) { atRestDataKey() } // S5: fábrica única (skip = lo que el propio Kotlin lee en claro, marca, mustEncrypt)
+        AtRestStore.plainReader = { b -> atRestDataKey()?.let { k -> AtRestStore.decrypt(k, b) } }
         st.onRefused = { name -> atRestRefused(name) }
+        st.onPlain = { name -> atRestRefused(name, plain = true) }; st.onDamaged = { name -> atRestDamaged(name) } // S5: P-27 e I2 (avisos)
         atRestStore = st
         return st
     }
@@ -694,12 +689,13 @@ class NexoBlePlugin : Plugin() {
 
     // 07-12: se negó guardar un archivo por falta de clave (no se escribe en claro). Aviso a la app (como mucho uno cada 30 s): pinta
     // «cifrado no disponible» en Seguridad y lo apunta; los mensajes siguen en memoria y su guardado se reintenta (vault_messages).
-    private fun atRestRefused(name: String) {
+    internal fun atRestRefused(name: String, plain: Boolean = false) {
         val now = System.currentTimeMillis()
         if (now - atRestWarnAt < 30_000) return
         atRestWarnAt = now
-        remLog("WARN", "AT_REST", "Sin clave de cifrado: no se guarda en claro ($name); se reintentará")
-        try { notifyListeners("onAtRestError", JSObject().put("file", name).put("ts", now)) } catch (e: Throwable) { }
+        val cat = AtRestStore.categoria(name)
+        remLog("WARN", "AT_REST", if (plain) "Sin clave de cifrado (nunca la hubo): guardado EN CLARO ($cat)" else "Sin clave de cifrado: no se guarda en claro ($cat); se reintentará")
+        try { notifyListeners("onAtRestError", JSObject().put("file", name).put("plain", plain).put("ts", now)) } catch (e: Throwable) { }
     }
 
     // 07-12 (borrado de cuenta): fuera la clave del cifrado en reposo; lo siguiente que se guarde crea una nueva

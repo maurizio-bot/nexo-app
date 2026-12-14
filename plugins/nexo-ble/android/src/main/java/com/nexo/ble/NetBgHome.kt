@@ -112,7 +112,7 @@ object NetBgHome {
         save(ctx) {
             synchronized(outLock) {
                 var n = 0
-                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && f.name.removeSuffix(".nxtmp") !in keep && f.delete()) n++ } } catch (e: Throwable) { }
+                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && (AtRestStore.tmpBase(f.name) ?: f.name) !in keep && f.delete()) n++ } } catch (e: Throwable) { }
                 n > 0
             }
         }
@@ -261,9 +261,7 @@ object NetBgHome {
     }
 
     // Lo de NEXO de este proceso, cifrado en reposo con la clave que ya creó la app (AtRestKey, sin crear otra). Solo se lee.
-    @Synchronized private fun store(ctx: Context): AtRestStore = atRest ?: AtRestStore(ctx.filesDir) {
-        try { AtRestKey.get(ctx, create = false) } catch (e: Throwable) { null }
-    }.also { it.skip = setOf(NexoBlePlugin.NATIVE_LOG_FILE); it.mustEncrypt = { AtRestKey.everEnabled(ctx) }; atRest = it } // 07-12: sin clave, nada en claro
+    @Synchronized private fun store(ctx: Context): AtRestStore = atRest ?: AtRestKey.store(ctx).also { atRest = it } // S5: fábrica única
 
     // ===== Sin la app =====
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */
