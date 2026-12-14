@@ -7,7 +7,7 @@
 **Reparto (CLAUDE.md, manda):** trenes continuos · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 22:31 México · por B `session_011rdCWTaPiPekKsBik9oqJi` (relevo por contexto 160k; revisora `session_011rdCWXi3h8wZvYU6zeAT3B`).
+**Escrito:** 13-12-2026 22:31 México · por la revisora `session_011rdCWXi3h8wZvYU6zeAT3B` (relevo por contexto; se archiva al abrir la sucesora). A `session_011rdCWWi7deisjPmmX9Nm8u` · B `session_011rdCWXmvsBARQsp4ftFgH8` (viejas archivadas). La revisora mira `docs/APROBACIONES.md` en cada turno (el validador no le escribe).
 ## Ahora — A (actualizaciones)
 - **S7** `claude/s7a-fenixfq-1797212156` = a92bc76 (junto por la A vieja) → zona → revisar (seguridad: APROBADO + CONFIRMADO).
 - **PRIORIDAD ALTA (dueño 14-12): relé que RETIENE** (OK sin entrega): hoy `_sinOk` (net_publish.js) solo pausa al que no da OK; net_cal.js comprueba a 10 min/1 h/6 h y no castiga al relé. Diseño corto → revisora → validador (caminos). Caso: diagnóstico nx1n36c283 (3358).
