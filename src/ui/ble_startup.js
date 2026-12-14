@@ -226,9 +226,11 @@ export const bleStartup = {
     if (bt) {
       try {
         var lv = this._linkView && this._linkView.get(nx), nd = _normMac(bt);
-        if (lv && typeof this._contactKey === 'function' && this._contactKey(nx)) {
-          var en = parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0];
-          if (en && !en.proven) h.sinProbar = { ble: true };
+        // cond. 7 del validador (ad4e595): con clave y SIN foto todavía (arranque, antes del primer linkView) también «sin probar»: lo
+        // seguro es no darlo por suyo hasta que el nativo lo pruebe
+        if (typeof this._contactKey === 'function' && this._contactKey(nx)) {
+          var en = lv ? parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0] : null;
+          if (!en || !en.proven) h.sinProbar = { ble: true };
         }
       } catch (e) { _rutaErr(this, 'sinProbar', e); }
     }
@@ -247,7 +249,7 @@ export const bleStartup = {
         if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
         // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
         // ble_ack.js hasActiveTransferOn
-        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd)) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd)
+        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
         if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
       } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }

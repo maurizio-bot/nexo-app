@@ -592,10 +592,15 @@ export const BLE_SEND_METHODS = {
           if (!hyd) return false;
           return Promise.resolve(hyd).then(function(l2) {
             var h = (l2 && l2[0]) || {}, at = h.attachmentType, pl = h.attachmentPayload, me = h.attachmentMeta || {};
-            if (!at || !pl || me.big) return false; // sin el dato (o archivo grande de Wi-Fi): lo lleva su propio camino
+            // cond. 1 de 4eb2f59: un archivo GRANDE (de Wi-Fi) manda su TARJETA por el buzón (como send.js / ble_messages.js): el otro sabe
+            // que viene y lo pide por el camino de los grandes; antes no salía nada y la tarjeta no llegaba
+            if (at && me.big) return self._sendViaNetMailbox(nx, JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: me }), msgId, q).then(bien, mal);
+            if (!at || !pl) return false; // sin el dato: lo lleva su propio camino
             if (/^(image|video|file|audio)$/.test(at) && typeof self._fileToBlobMailbox === 'function') {
               var pb = self._fileToBlobMailbox(nx, msgId, pl, Object.assign({ type: at }, me, { to: nx }), true);
-              return pb ? Promise.resolve(pb).then(bien, mal) : false;
+              if (pb) return Promise.resolve(pb).then(bien, mal);
+              // cond. 2 de 4eb2f59: el buzón de archivos no aplica (p. ej. Bluetooth «listo» que no confirmó, ble_blobs.js): va como sobre
+              // por el buzón de siempre, no se queda sin salir
             }
             return self._sendViaNetMailbox(nx, JSON.stringify({ type: 'attachment', attachmentType: at, payload: pl, meta: me }), msgId, q).then(bien, mal);
           }, mal);

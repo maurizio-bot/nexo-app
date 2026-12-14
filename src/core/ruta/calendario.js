@@ -290,6 +290,9 @@ Calendario.prototype.respaldoResultado = function(id, ok, now) {
   if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
   this.respFuera.delete(id);
   if (ok) return true;
+  // menor de 4eb2f59: lo que no se publicó (sin internet o sin token) devuelve su hueco del cupo del contacto: el cupo cuenta salidas
+  var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1;
+  if (i >= 0) s.splice(i, 1);
   x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
