@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "d181d7d3-3310-513e-8491-f159c7d08de0",
-   "tema": "palomitas",
-   "archivos": [
-    "src/ui/ble_messages.js",
-    "src/net/net_cal.js"
-   ],
-   "at": "2026-12-14T21:28:35.374Z",
-   "vivo": "2026-12-14T21:28:35.374Z"
-  }
- ]
+ "paquetes": []
 }
