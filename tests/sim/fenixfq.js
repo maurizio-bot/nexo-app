@@ -15,6 +15,7 @@
 //     confirmación no hay entrega.
 //  N  el teléfono nuevo contesta el compromiso con su azar (fqr), comprueba el Ng revelado contra el compromiso y muestra el mismo código;
 //     un Ng que no casa con el compromiso → sin código.
+//  I2 intermediario con sus dos aportes: solo acierta por azar (cada punta se queda con el primer aporte del otro).
 //  P  (P-23) el nombre que trae la petición se muestra como «dice llamarse» (unverified), no como identidad.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
 //  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
@@ -129,6 +130,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (typeof nuevo._onRecoveryNonce === 'function') await nuevo._onRecoveryNonce({ type: 'fqn', rid: 'vic9', ng: ng9 }, ME);
   const s9 = fxSas && fqr ? await fxSas(ng9, fqr.nn, 'vic9', PV, ME) : null;
   ok('N_nuevo_mismo_codigo', !!s9 && nuevo.recovery.sas[ME] === s9, JSON.stringify({ s9, tiene: nuevo.recovery.sas[ME] }));
+
+  // I2 (encargo de la revisora): intermediario con SUS DOS aportes (frente al guardián pone su pk y su Nn; frente a la víctima hace de
+  // guardián con su propio compromiso). Con el orden SSP cada código queda fijado antes de que él vea el azar de la otra punta, así que
+  // solo acierta por azar (1 en 10^6). Lo único que le daría control es CAMBIAR su aporte después de ver el del otro; se prueba que no
+  // puede: (a) el guardián se queda con el PRIMER fqr (64 fqr más tras ver Ng no cambian ni el código ni el Ng revelado); (b) el
+  // teléfono nuevo se queda con el PRIMER compromiso (un fqc nuevo tras mandar su Nn no se acepta: el Ng de ese otro compromiso no da
+  // código); (c) un fqn sin compromiso previo no da código; (d) 32 vueltas del ataque completo con fxSas: 0 aciertos.
+  const I = mkGuard(); eventos.length = 0;
+  I.g._onRecoveryRequest({ type: 'fq', rid: 'mi1', pk: PX, nm: 'Ana' }, 'nxmmmmmmmm', 'MM:01', {});
+  await sleep(300);
+  await contesta(I, 'mi1', 'nxmmmmmmmm', 'MM:01'); await sleep(200);
+  const ngI = fqnDe(I.ctl, 'mi1'), sasI0 = sasEv('mi1');
+  for (let k = 0; k < 64; k++) { const nnK = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'); if (typeof I.g._onRecoveryCommitReply === 'function') await I.g._onRecoveryCommitReply({ type: 'fqr', rid: 'mi1', nn: nnK }, 'nxmmmmmmmm', 'MM:01'); }
+  await sleep(200);
+  const sasI1 = sasEv('mi1'), ngI1 = fqnDe(I.ctl, 'mi1');
+  const sasIok = fxSas && ngI[0] ? await fxSas(ngI[0], NN.mi1, 'mi1', PX, ME) : null;
+  ok('I2_guardian_primer_fqr', !!sasIok && sasI0 === sasIok && sasI1 === sasIok && ngI1.length === 1, JSON.stringify({ sasI0, sasI1, sasIok, fqn: ngI1.length }));
+  const vctl = [];
+  const vict = Object.assign({}, fenixRecMixin, { recovery: { rid: 'mv1', pk: PV, sas: {}, pieces: {}, asked: {}, askedDev: { [ME]: 'GG:10' } }, _recoveryEvent() {}, _ctl(dev, o) { vctl.push(JSON.parse(JSON.stringify(o))); } });
+  // (c) fqn sin compromiso previo
+  const ngSuelto = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
+  if (typeof vict._onRecoveryNonce === 'function') await vict._onRecoveryNonce({ type: 'fqn', rid: 'mv1', ng: ngSuelto }, ME);
+  ok('I2_fqn_sin_compromiso_sin_codigo', typeof vict._onRecoveryNonce === 'function' && !vict.recovery.sas[ME]);
+  const ngM1 = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'), ngM2 = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
+  if (typeof vict._onRecoveryCommit === 'function') { await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: sha(ngM1) }, ME, 'GG:10'); await vict._onRecoveryCommit({ type: 'fqc', rid: 'mv1', c: sha(ngM2) }, ME, 'GG:10'); }
+  const fqrV = vctl.filter((o) => o.type === 'fqr' && o.rid === 'mv1');
+  if (typeof vict._onRecoveryNonce === 'function') await vict._onRecoveryNonce({ type: 'fqn', rid: 'mv1', ng: ngM2 }, ME);
+  ok('I2_nuevo_primer_compromiso', fqrV.length === 1 && !vict.recovery.sas[ME], JSON.stringify({ fqr: fqrV.length, sas: vict.recovery.sas[ME] }));
+  let aciertos = 0, vueltas = 0;
+  if (fxSas) {
+    for (let k = 0; k < 32; k++) {
+      const rid = 'mz' + k, r16 = () => Buffer.from(nodeCrypto.randomBytes(16)).toString('base64');
+      const ngG = r16(), nnM = r16(), ngM = r16(), nnV = r16(); // cada aporte fijado antes de ver el del otro (orden SSP)
+      const sG = await fxSas(ngG, nnM, rid, PX, ME), sV = await fxSas(ngM, nnV, rid, PV, ME);
+      vueltas++; if (sG === sV) aciertos++;
+    }
+  }
+  ok('I2_solo_por_azar', vueltas === 32 && aciertos === 0, 'aciertos=' + aciertos + '/' + vueltas);
 
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
