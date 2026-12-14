@@ -738,7 +738,7 @@ export const ackIncoming = {
     var nx = _normId(peerNexoId), c = this._contactOf(null, nx);
     // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
     if (!c || c.proto !== 2) return Promise.resolve(true); // solo protocolo 1 sin firma (validador cond. k3)
-    if (!c.publicKey) { msg._why = 'sin clave del contacto'; return Promise.resolve(false); }
+    if (!c.publicKey) { msg._why = 'sin_clave'; return Promise.resolve(false); }
     var kk = String(c.publicKey).slice(-16); // cond. k2: el número va atado a la clave aceptada del contacto
     // 24-11 (diagnóstico S24 08:41: TODAS las respuestas de Roberto, 3142, «sin firma válida»): el número se guardaba por ENLACE (deviceId)
     // y uno solo: al pedir la sincronía dos o tres veces seguidas (al conectar, al volver la app, por cada enlace) cada pedido pisaba al
