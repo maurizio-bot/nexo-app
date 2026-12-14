@@ -12,7 +12,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Un archivo que se atora por Bluetooth a medias sigue solo por el Wi-Fi o por internet desde donde iba, en vez de quedarse esperando.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -23,11 +22,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
+- Un archivo que se atora por Bluetooth a medias sigue solo por el Wi-Fi o por internet desde donde iba, en vez de quedarse esperando.
+- Si cierras la app con un archivo grande pendiente, el aviso de que viene le llega igual a tu contacto por internet.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3385 (14-12-2026)
+- Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
 
 ### APK 3380 (14-12-2026)
 - Mensajes y archivos se guardan completos antes de darse por recibidos (a salvo de cortes y reinicios); un archivo grande cortado sigue desde lo guardado.
