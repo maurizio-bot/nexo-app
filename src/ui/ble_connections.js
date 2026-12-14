@@ -228,8 +228,10 @@ const _BLE_CONNECTION_METHODS_BASE = {
     var nx = _normId(nexoId);
     if (!nx || !deviceId) return;
     var nd = _normMac(deviceId);
-    if (!this._macToNexoId.get(nd)) this._macToNexoId.set(nd, nx);
-    if (!this._nexoIdToMac.get(nx) && !_vNx(deviceId)) this._nexoIdToMac.set(nx, nd);
+    // S4 (seguridad 3341, hermano de N10): con un contacto CON clave, la dirección tiene que haberlo PROBADO (es suya en el mapa: solo
+    // _linkProof la apunta); si no, nada de apuntar ni de mandarle lo suyo por ella (se le pide al nativo que lo pruebe).
+    if (!_vNx(deviceId) && _normId(this._macToNexoId.get(nd) || '') !== nx && typeof this._contactKey === 'function' && this._contactKey(nx)) { this._linkClaim(deviceId, nx, 'kick'); return; }
+    this._pairSet(nd, nx, true, _vNx(deviceId)); // S4: par + tope 300 (ble_send._pairSet)
     if (!this._lastKick) this._lastKick = new Map();
     var now = Date.now();
     if (now - (this._lastKick.get(nx) || 0) < 4000) return;

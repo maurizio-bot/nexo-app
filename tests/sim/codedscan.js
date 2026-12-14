@@ -113,13 +113,16 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     if (bi._seen1MTok) bi._seen1MTok.clear();
     bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:03', coded: true, rssi: -50 }));
     await sleep(600);
-    r.L2_espera_a_la_normal = !macsPuestas.some((m) => /7c0ded000003/i.test(m));
+    // S4 (P-6, diseño APROBADO + CONFIRMADO 13-12): el anuncio de un contacto CON clave ya no escribe el mapa (eso lo hace la prueba
+    // de pareja); «se usa» = se le dice al nativo «lo vi aquí» (_linkSeenTell), que lo llama y lo prueba por esa dirección
+    const usada = (re) => conn.some((d) => re.test(d)) || macsPuestas.some((m) => re.test(m.replace(/:/g, '')));
+    r.L2_espera_a_la_normal = !usada(/7c:?0d:?ed:?00:?00:?03/i);
     await sleep(3200);
-    r.L2_procesada = macsPuestas.some((m) => /7c0ded000003/i.test(m));
+    r.L2_procesada = usada(/7c:?0d:?ed:?00:?00:?03/i);
     // ya confirmado «solo por largo alcance»: la siguiente vista se usa sin esperar
     bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:04', coded: true, rssi: -50 }));
     await sleep(300);
-    r.L2_siguiente_sin_espera = macsPuestas.some((m) => /7c0ded000004/i.test(m));
+    r.L2_siguiente_sin_espera = usada(/7c:?0d:?ed:?00:?00:?04/i);
     soloLargo = false;
   }
   // L3 (3012, registro del teléfono de Marcos 11-11): la copia de largo alcance llega ANTES que la normal → no se usa
