@@ -20,6 +20,7 @@
 ## Revisora (session_011rdCWUnaiEphzHPBZEM8M3, desde 14-12 12:58 UTC; saliente session_011rdCWVF89Z9h6617PryrGs)
 - A = session_011rdCWWNzCgu5k3ABXqFjb1 (S2 + chico 8 rev/2de79ef APROBADO → publicar; chico 9 diseño APROBADO, en código; 12 después, 9+12 en una APK). B = session_011rdCWUnewCMERthdHVjGxC (E4 cerrada, APK 3414; E5a+E5b rev/a39982e APROBADO, falta CONFIRMADO E5b; E5c en código). Guardas FOCO ya en NEXOCHAT (f310331).
 - **Gasto 14:06 UTC:** A $3,1/h (66k propios), B $4,9/h (101k propios, ~52k/h), revisora $3,8/h (60k propios) ≈ $11,8/h.
+- **Gasto 15:07 UTC (última hora):** A $3,0/h (118k propios; desde 14:56 parada en un permiso de send_message, sin conexión), B $2,9/h (130k propios, relevo cerca), revisora $2,8/h (103k propios) ≈ $8,7/h.
 - Rama `claude/huella-sin-tools` (huella sin tools/ + guarda FOCO en revisar + guarda docs/diagnóstico en publicar): juntar a NEXOCHAT SOLO sin rev/* verde esperando. No listar todas las rev/* (son >100): mirar APROBACIONES.
 - Diseño identidad Google (acf8ec8) en revisión del validador. Medir gasto cada hora (get_session cost_usd) y anotarlo arriba.
 ## Cola
