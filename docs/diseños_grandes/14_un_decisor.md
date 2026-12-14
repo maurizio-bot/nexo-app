@@ -137,6 +137,19 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
     (prueba roja de ese caso + prueba de app dormida: mismo orden que JS para los mismos hechos).
   Validador: CONFIRMADO en E5b y E5c (caminos); E5a es puro.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
+  Causa raíz: dos decisores fuera de `elegir()` (recheck, margen de corte y degradado vivían dentro de `canReach`). Modelo ICE/libp2p:
+  candidato vivo ≠ nominado. APROBADO ac28173 (cond. 1–4) + CONFIRMADO fc3dad4 (cond. 9 y 10).
+  - **E6a1** (A): `lan.llego(nx)` = `routable` (cond. 9: `up` sin comprobar es «no llego»); `lan.estado(nx)` → {recheck, gracia,
+    degradado}; `_rutaHechos` usa llego y pasa recheck/gracia a `h.prueba.lan` y degradado a `h.malo.lan`; `_caminoListo(nx, camino)`
+    (ble_startup.js) es EL decisor de «¿sirve ya?»: no si no llego; sí si es el único camino (cond. 2); en prueba cede a cualquier otro;
+    MALO cede solo a otro no MALO (regla E3). CAMBIOS c166ab7: los llamadores conservan la conducta vieja EXACTA (`lan.canReach` sin
+    tocar, vía `ble._lanLlego(nx)`, barato, sin `_rutaHechos`); el cambio de conducta (calidad «m» sin `degraded`, BLE en prueba con
+    `sinPrueba`) entra en E6a2, medido. Rojas: `lanhechos.js` (E6r1–r5, vi, E6c a/b). `_lanLlego` y `_netLlego` (E6b) viven junto a
+    `_caminoListo`; quien publique segundo junta.
+  - **E6a2…** (A): los ~40 llamadores a `_caminoListo` en lotes de ≤ 5 archivos; llamadas (calls.js, call_merge.js, group_call.js) en
+    lote propio con su prueba; `_otherPath` se quita solo con la prueba del ciclo lan↔net en verde (cond. 3); guarda en CI: en src/ solo
+    `_rutaHechos`/`_caminoListo` llaman `canReach(` de lan y net (cond. 10).
+  - **E6b** (B): `net_link.canReach` solo hecho; `internetCuenta` en `_rutaHechos` para TODOS los llamadores (cond. 10).
 
 ## 6. Casos hermanos
 Llamadas (`ORDEN_LLAMADA`, `calls.js`), grupos por miembro, `big_file.js`, `caminos_nuevos.js`, puente `gw`, `_lanDegraded`

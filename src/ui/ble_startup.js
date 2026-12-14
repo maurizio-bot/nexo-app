@@ -232,7 +232,13 @@ export const bleStartup = {
   },
   _rutaHechos(nx, opts) {
     var self = this, h = { lan: false, ble: false, net: false, gw: false, malo: {}, now: Date.now(), sin: opts && opts.sin }, inet = false;
-    try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lan.canReach', e); }
+    // Grande 14 E6a1: del Wi-Fi solo hechos (lan.llego + lan.estado); recheck/gracia → «en prueba», degradado → MALO. Sin llego (dobles
+    // viejos de las pruebas): canReach como antes.
+    var lst = null;
+    try {
+      if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
+      else h.lan = !!(this.lan && this.lan.canReach(nx));
+    } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     try { inet = !!(this.net && this.net.canReach(nx)); } catch (e) { _rutaErr(this, 'net.canReach', e); }
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
     if (!h.internetCuenta) inet = false;
@@ -259,7 +265,7 @@ export const bleStartup = {
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
-    if (bt) {
+    if (bt && !(opts && opts.ligero)) { // E6a1 (CAMBIOS 7b3c49d del validador, 2): _caminoListo no recorre lo pendiente
       try {
         var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
         var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
@@ -274,12 +280,30 @@ export const bleStartup = {
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
+    if (lst && (lst.recheck || lst.gracia)) { h.prueba = h.prueba || {}; h.prueba.lan = true; }
+    if (lst && lst.degradado) h.malo.lan = true;
     var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
     // AREAS 🔴 3 (07-12): él solo con internet PRESTADO (su g:1 por internet o lo que dijo en su «est»): internet con él es doble salto
     try { h.elPrestado = !!(this.net && typeof this.net.elPrestado === 'function' && this.net.elPrestado(nx)); } catch (e) {}
     if (!h.elPrestado && cal && typeof cal.estDe === 'function') { try { var e1 = cal.estDe(nx); h.elPrestado = !!(e1 && e1.i === 'p'); } catch (e) {} }
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; h.jumpBt = !!opts.jumpBt; if (opts.netArchivo === false) h.netArchivo = false; }
     return h;
+  },
+  // Grande 14 E6a1 (cond. 2 de la revisora, 9 del validador): EL decisor de «¿este camino sirve ya para lo nuevo?» para todos los llamadores,
+  // con los mismos hechos que elegir(). Sí si «llego» y no está en prueba (recheck/margen de un corte: cede a CUALQUIER otro camino listo,
+  // como 3069/3022) ni MALO (cede solo a otro que no esté MALO, regla E3 de elegir y lanmalo.js); si es el ÚNICO camino, sí siempre
+  // (nunca cerrar caminos). «No llego» (p. ej. Wi-Fi `up` sin comprobar) es no aunque sea el único.
+  // E6a1 (CAMBIOS c166ab7): compatibilidad para los llamadores de hoy: la regla vieja exacta de lan.canReach (barata: sin _rutaHechos).
+  // Vive junto a _caminoListo (y _netLlego de E6b); E6a2 pasa los llamadores a _caminoListo, medido.
+  _lanLlego(nx) { try { return !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lanLlego', e); return false; } },
+  _caminoListo(nx, camino) {
+    var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return false; }
+    if (!h[camino]) return false;
+    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c]; }), malo = h.malo || {}, pr = h.prueba || {};
+    if (!otros.length) return true;
+    if (pr[camino] && camino === 'lan') return false;
+    if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
+    return true;
   },
   // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea
   // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.

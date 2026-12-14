@@ -145,9 +145,18 @@ export class LanLink {
     this.tokens = map;
   }
 
+  // Grande 14 E6a1 (un decisor; diseño ac28173 + fc3dad4): el Wi-Fi solo da HECHOS. «Llego» = Wi-Fi local COMPROBADO del contacto
+  // (`routable`; cond. 9 del validador: `up` sin comprobar es «no llego»), también en recheck o en el margen de un corte.
+  llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable); }
+  // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
+  estado(nexoId) {
+    var l = this.links.get(_nid(nexoId)); if (!l) return null;
+    return { recheck: !!(l.rechecking && Date.now() < l.rechecking), gracia: !!(!l.up && l.graceUntil), degradado: !!l.degraded };
+  }
   // ¿Es el Wi-Fi el camino para este contacto? (también durante el margen tras un corte: se espera a que vuelva)
   // Con mala señal se deja el Wi-Fi solo si hay otro camino (2760, regla del dueño: internet; si no, Bluetooth); si no,
-  // un Wi-Fi lento es mejor que nada
+  // un Wi-Fi lento es mejor que nada. E6a1 (CAMBIOS c166ab7): conducta vieja EXACTA para los llamadores, vía ble._lanLlego;
+  // el decisor nuevo (_caminoListo) entra en los llamadores en E6a2…, medido.
   canReach(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.routable) return false;
