@@ -30,6 +30,9 @@ function _kxNonceSave(m) {
   try { var o = {}, cut = Date.now() - 2 * KX_SKEW_MS; m.forEach(function(t, k) { if (t > cut) o[k] = t; else m.delete(k); }); localStorage.setItem(KX_NONCE_KEY, JSON.stringify(o)); } catch (e) {}
 }
 function _kxSigText(p) { return 'nexo-kx-2|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn; }
+// S2 (seguridad 3341, condición 2 de la revisora): la firma de arriba NO cubre las banderas (se quitan de un kx firmado sin romperlo).
+// 'c1' (hablo el sobre de control C1, e2e_ctl.js) va con su PROPIA firma 'kf' sobre este texto; una build vieja sigue comprobando 'ks'.
+function _kxFlagText(p) { return 'nexo-kx-3|' + _normId(p.from) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|c1=' + (p.c1 === 1 ? 1 : 0); }
 function _u8b64(u) { var bs = ''; for (var i = 0; i < u.length; i++) bs += String.fromCharCode(u[i]); return btoa(bs); }
 function _b64u8(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 
@@ -46,6 +49,7 @@ export const BLE_KEY_METHODS = {
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
     pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
+    pkt.c1 = 1; // S2: los paquetes de control van en C1 (e2e_ctl.js); firmado aparte en 'kf' (_kxSign)
     pkt.nt = 1; // v6.13.0: internet por relés públicos
     // 3020: la build instalada (solo para el diagnóstico del otro: ver qué versión tiene cada contacto)
     var bd = (typeof window !== 'undefined' && window.NEXO_BUILD) || ''; pkt.bd = /^\d{1,6}$/.test(String(bd)) ? String(bd) : 'dev';
@@ -137,8 +141,9 @@ export const BLE_KEY_METHODS = {
     pkt.ts = Date.now();
     pkt.nn = _u8b64(nn);
     return e2eSign(new TextEncoder().encode(_kxSigText(pkt))).then(function(sg) {
-      if (sg) pkt.ks = _u8b64(sg); else { delete pkt.ts; delete pkt.nn; }
-      return pkt;
+      if (sg) pkt.ks = _u8b64(sg); else { delete pkt.ts; delete pkt.nn; return pkt; }
+      if (pkt.c1 !== 1) return pkt;
+      return e2eSign(new TextEncoder().encode(_kxFlagText(pkt))).then(function(kf) { if (kf) pkt.kf = _u8b64(kf); return pkt; }, function() { return pkt; });
     }, function() { delete pkt.ts; delete pkt.nn; return pkt; });
   },
 
@@ -190,7 +195,30 @@ export const BLE_KEY_METHODS = {
       if (st === 'fresh') { self._noteSenderKey(nx, p.pk); return st; }
       console.warn('[E2E] kx de ' + nx + ' con OTRA clave y sin firma reciente: no se propone el cambio (' + st + ')');
       return st;
+    }).then(function(st) {
+      return self._kxC1Note(p, st).then(function() { return st; }, function() { return st; });
     });
+  },
+
+  // S2 (condición 2): 'c1' solo cuenta con su firma 'kf' válida de la clave GUARDADA del contacto, y queda fija una vez vista (como el
+  // protocolo 2): un kx sin firma, uno firmado sin 'c1' o uno viejo no la quitan. Con 'c1' ya no se acepta de él el E1 de control.
+  _kxC1Note(p, st) {
+    if (st === 'bad' || !p || p.c1 !== 1 || typeof p.kf !== 'string' || p.kf.length > 200 || !(Number(p.ts) > 0) || typeof p.nn !== 'string') return Promise.resolve(false);
+    var nx = _normId(p.from);
+    var c0 = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c0 || c0.c1 === 1 || c0.publicKey !== p.pk || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(false);
+    var sg, pkb;
+    try { sg = _b64u8(p.kf); pkb = _b64u8(p.pk); } catch (e) { return Promise.resolve(false); }
+    return crypto.subtle.importKey('raw', pkb, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+      return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, sg, new TextEncoder().encode(_kxFlagText(p)));
+    }).then(function(ok) {
+      if (!ok) return false;
+      var cs = _getBLEContacts(), c = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      if (!c || c.publicKey !== p.pk || c.c1 === 1) return false;
+      c.c1 = 1; _saveBLEContacts(cs);
+      console.log('[E2E] ' + nx + ' habla el sobre de control C1: ya no se le acepta el E1 de control');
+      return true;
+    }).catch(function() { return false; });
   },
 
   // El contacto quedó con la clave de un kx firmado (kxSig = esa clave) o sin firmar (pkNoSig: «sin firma» hasta que llegue uno firmado)

@@ -161,7 +161,7 @@ export const bleNativeEvents = {
             if (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) {
               self._notifyPeerReady(deviceId, peerUUID);
               self._processPendingMessages(deviceId);
-              self._resendPendingMessages(peerUUID);
+              try { self._avisar(peerUUID, 'nativo_enlace'); } catch (e) {}
             }
           }, 1500);
         }

@@ -114,6 +114,28 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   Roja: avisar.js (i) — en todo `src/` solo `ble_messages.js` (definición y `_avisar`) nombra `_resendPendingMessages(` fuera de esa guarda;
   cada motivo aparece una vez. Con L3, E4 queda cerrada (un solo punto de entrada con causa anotada).
 - **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
+  **E5 detalle (B, 14-12 07:05).** Causa raíz: con la app dormida el plugin decide solo y con reglas propias que no son las de JS —
+  `NetOutbox.kt:112-129` (`retryMs` 20 s→5 min / 15 min–6 h y `bleRetryMs` 8→300 s, calendario distinto de `RutaCalendario.kt`),
+  `OutboxBle.kt:330-358` (`sendVia`/`pump` mandan por BLE a todo enlace listo sin decisor) y `:485-538` («BLE único camino»); ni
+  `RutaCalendario` ni `RelayPolicy` se usan ahí (grep vacío). Dos decisores = el mismo mensaje sale distinto con la app abierta o cerrada.
+  Competencia: Signal/WhatsApp tienen UN planificador de reenvío compartido por proceso; Briar fija la política en una sola clase
+  (`TransportPropertyManager` + `Poller`) que usan primer y segundo plano. En tres lotes, uno por APK:
+  - **E5a** (sin cambio de conducta): `RutaElegir.kt` puro, copia línea a línea de `src/core/ruta/elegir.js:197` y sus piezas (`ORDEN_*` :44-46,
+    `situacion`, `reglaP3`, `wdPlan`, `wdSlowSetup`, `wdContraBt`, `l2BeatsWd`, `tiempoCamino`, `costoDeRed`, `errorDecide`); vector
+    `tests/vectores/elegir.json` generado por `tests/vectores/elegir.gen.cjs` desde el JS (casos: cada tipo × situación × sin/malo × est ×
+    archivo grande/pago); `tests/sim/elegirvectores.js` (en ci.js) + `RutaElegirTest.kt` (en build.gradle.kts). Roja: vector + prueba JVM sin el .kt.
+  - **E5b** (rehecho tras CAMBIOS 13:02): el calendario común NO equivale hoy a `retryMs`/`bleRetryMs` (TOPE_HORA, TECHO 600 s, sin la
+    rama «aceptado sin ✓✓» 15 min/1 h/6 h). Por eso E5b primero AÑADE a `src/core/ruta/calendario.js` y `RutaCalendario.kt` (con vector en
+    `calendario.json`) `esperaNet(tries, accepted, r)` y `esperaBle(tries, r)` con los valores ACTUALES de NetOutbox.kt:112-129, sin TOPE_HORA;
+    regla fija: ningún caso más lento que hoy. `r` ∈ [0,1) inyectado (vector determinista): azar ±10 % sobre la espera (evita que dos
+    teléfonos reintenten a la vez; r=0 da −10 %, nunca 0 ms; mínimo 1 s). Luego NetOutbox.kt:272/:285/:310 llaman a esas funciones en vez de
+    `retryMs`/`bleRetryMs`. Roja: `OutboxBleTest.kt:56` y una prueba JVM de NetOutbox que fija los valores por intento contra el vector.
+  - **E5c** (rehecho): `OutboxBle.pump` (:351-358) y `sendVia` (:330-341) piden a `RutaElegir` SOLO el orden de los nx/caminos con los
+    hechos que el plugin tiene (enlace BLE, Wi-Fi local, red); `sendVia` conserva el reto 3A (:331-332) y el orden «enlace más reciente
+    primero» para empates; la rama urgente (~:483-486) y la bandeja `OutboxLan` (desde ~:538) no cambian de conducta, solo anotan el plan.
+    RutaElegir solo ordena: NUNCA cierra caminos ni suprime el respaldo. Plan vacío o excepción de RutaElegir → `pump` sale por BLE como hoy
+    (prueba roja de ese caso + prueba de app dormida: mismo orden que JS para los mismos hechos).
+  Validador: CONFIRMADO en E5b y E5c (caminos); E5a es puro.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
 
 ## 6. Casos hermanos
