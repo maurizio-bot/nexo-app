@@ -23,11 +23,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Más seguridad en las solicitudes por NEXO ID: tus datos y el código de tu invitación solo viajan cifrados para esa persona, y una solicitud que se hace pasar por otro ya no llega.
-- Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3438 (14-12-2026)
+- Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
 
 ### APK 3434 (14-12-2026)
 - Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
