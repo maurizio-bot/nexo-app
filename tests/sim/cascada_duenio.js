@@ -6,6 +6,11 @@
 //  C4 (iv)  datos y BLE bueno: texto → ble; archivo pequeño → ble (gratis primero; hoy net: ROJA); C4c en Wi-Fi sin costo → como hoy
 //  C7 (vii, condición 1 de la revisora: que llegue manda sobre el ahorro) BLE bueno que no confirma: pasado sinAckMs → sale por datos
 //          (hoy se queda en ble: ROJA); antes de ese plazo, sigue por ble
+//  C8 (cond. 4 del validador: el costo sale del SISTEMA, NET_CAPABILITY_NOT_METERED, no del tipo de red) costoDeRed(): Wi-Fi con medición
+//          (hotspot de otro teléfono) = datos; datos móviles sin medición = gratis; sin el dato, como hoy (Wi-Fi gratis, móvil datos).
+//          Vector: hotspot + BLE bueno, archivo de 200 KB → ble; Wi-Fi sin medición → como hoy (net)
+//  C9 (ix, cond. 5 del validador) BLE con el NEXO ID del contacto pero SIN PROBAR (`sinProbar.ble`, sin `proven` de S4) no cuenta como
+//          gratis listo: el texto sale por datos AL MOMENTO (no a los T s); probado, sigue por ble
 //  C0 sin `h.costo` (par o build vieja) el orden es el de hoy
 // Uso: node cascada_duenio.js [dir_build]
 'use strict';
@@ -42,6 +47,24 @@ const { importSrc } = require('./srcmod');
   ok('C7b_antes_del_plazo_sigue_ble', c === 'ble', c);
   c = pri({ ble: true, net: true, costo: DATOS, tiempo: { bytes: 100 * 1024 }, sinAvance: { ble: T + 1000 } }, 'file');
   ok('C7c_archivo_ble_que_no_avanza_sube_a_datos', c === 'net', c);
+  const cdr = typeof E.costoDeRed === 'function' ? E.costoDeRed : null;
+  ok('C8_costoDeRed_existe', !!cdr);
+  if (cdr) {
+    const v = (st) => JSON.stringify(cdr(st));
+    ok('C8a_hotspot_wifi_con_medicion_es_datos', v({ wifi: true, noMedida: false }) === '{"net":1}', v({ wifi: true, noMedida: false }));
+    ok('C8b_wifi_sin_medicion_gratis', v({ wifi: true, noMedida: true }) === '{"net":0}', v({ wifi: true, noMedida: true }));
+    ok('C8c_movil_ilimitado_gratis', v({ wifi: false, noMedida: true }) === '{"net":0}', v({ wifi: false, noMedida: true }));
+    ok('C8d_sin_dato_wifi_como_hoy', v({ wifi: true }) === '{"net":0}', v({ wifi: true }));
+    ok('C8e_sin_dato_movil_como_hoy', v({ wifi: false }) === '{"net":1}', v({ wifi: false }));
+    c = pri({ ble: true, net: true, costo: cdr({ wifi: true, noMedida: false }), tiempo: { bytes: 200 * 1024 } }, 'file');
+    ok('C8f_hotspot_ble_bueno_200KB_por_ble', c === 'ble', c);
+    c = pri({ ble: true, net: true, costo: cdr({ wifi: true, noMedida: true }), tiempo: { bytes: 200 * 1024 } }, 'file');
+    ok('C8g_wifi_sin_medicion_como_hoy', c === pri({ ble: true, net: true, tiempo: { bytes: 200 * 1024 } }, 'file'), c);
+  }
+  c = pri({ ble: true, net: true, costo: DATOS, sinProbar: { ble: true } }, 'text');
+  ok('C9_ble_sin_probar_texto_por_datos_al_momento', c === 'net', c);
+  c = pri({ ble: true, net: true, costo: DATOS, sinProbar: { ble: false } }, 'text');
+  ok('C9b_ble_probado_sigue_ble', c === 'ble', c);
   const viejo = E.ordenCaminos('file').filter((x) => x === 'net' || x === 'ble');
   c = pri({ ble: true, net: true, tiempo: { bytes: 100 * 1024 } }, 'file');
   ok('C0_sin_costo_orden_de_hoy', c === viejo[0], c);
