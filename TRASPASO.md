@@ -9,10 +9,12 @@
 - **S2** rev/44f6f81 en CI (aviso trig_01P1Q75eyA5vbA8U8Lw65AYE 12:58 UTC): S2 + S7 combinados (fenix_rec/pure) + 2 rojos con causa raíz: e1control al flujo de 6 cifras de S7; F3g_40 = kb por guardián se deriva solo con los trozos de la combinación (caché). APROBADO; falta CONFIRMADO → `subir.js publicar 44f6f81` (dueño autorizó publicar S2/S7). Si NEXOCHAT trae código: juntar, NOVEDADES al historial con su número, revisar.
 - **FOCO:** después solo chicos 8 (`claude/noprobo-1797229998`), 9 (`claude/escaneo-ab2f-1797175237`), 12 (rama con «chico12»), UNA a la vez. Congelados: sin clave NET (`claude/sinclavenet-1797237562`), addlento/_idDrain (sin roja: L7 3,1–3,7 s con avisos cada 3–5 s; ver APROBACIONES 04:35), relés, cola S.
 - El clasificador del modo auto negó un `publicar` sin constancia nueva; con APROBADO+CONFIRMADO del merge sí pasa (18e53ce).
-## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 06:29 México) para su sucesora
+## Ahora — B (grandes) · Escrito por session_011rdCWUnewCMERthdHVjGxC (14-12 09:10 México) para su sucesora
 - FOCO (CLAUDE.md): solo 14 (15 cerrada con APK 3399). Una rama a la vez; CI con UN send_later ≥ 25 min; subagentes haiku/sonnet.
 - **14 E4** CERRADA en código: L1 APK 3409 ✅ · L2 APK 3412 ✅ (12:59) · L3 **APK 3414 publicada y verde** (602ec4c, rev/8d60417 #3413).
-- **E5a+E5b: APK 3418 publicada y verde** (780850c). **E5**: diseño APROBADO (E5b/E5c además esperan CONFIRMADO). E5a código APROBADO (claude/g14-e5a fa72f3f); E5b codificándose en claude/g14-e5b (sobre E5a; worktree /home/user/wt5b). Van juntas en UNA APK (CLAUDE.md FOCO 2). Luego E5c y E6.
+- **E5** CERRADA: E5a+E5b APK 3418 ✅ · E5c publicada 14:53 UTC (4fd1aa1, #3419): APK en curso (aviso mío 15:20 muere conmigo → al verde en releases: TRASPASO «Publicado» + AREAS).
+- **E6b** (B; E6a1 = A): rama claude/g14-e6b, worktree /home/user/wt6b. f99f733: net_link.canReach = up+(online|tor)+pairs.has+relé abierto; política → ble._internetCuenta(nx) + h.internetCuenta en _rutaHechos; ble._netLlego(nx) provisional (= `_caminoListo(nx,'net')` de A al unir). CAMBIOS revisora 15:08: TODOS los llamadores de canReach a _netLlego (sin cambio de conducta) + caso gwOnly+BLE listo en tests/sim/e6b.js → en curso. Luego: NOVEDADES (E5c al historial con su número de APK) → candado '*' → subir.js revisar → pedir APROBADO + CONFIRMADO (caminos). Guarda CI «solo _rutaHechos/_caminoListo llaman canReach(» = E6a2.
+- Candado: '*' (con src/core + plugins + tests no bastan 2 patrones). Worktrees viejos (/home/user/wt14, wt5, wt5b, wt5c) se pueden quitar.
 - **17 E1** congelada: arreglo del rojo #3398 en su rama (b538b2a); no relanzar hasta cerrar 14.
 - Worktrees: /home/user/wt14 (L1, publicada: se puede quitar), /home/user/wt17, /home/user/wtN (NEXOCHAT para docs).
 ## Publicado
