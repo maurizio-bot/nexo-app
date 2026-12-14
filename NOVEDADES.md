@@ -22,12 +22,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
 - Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3385 (14-12-2026)
+- Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
 
 ### APK 3380 (14-12-2026)
 - Mensajes y archivos se guardan completos antes de darse por recibidos (a salvo de cortes y reinicios); un archivo grande cortado sigue desde lo guardado.
