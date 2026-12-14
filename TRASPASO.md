@@ -6,11 +6,12 @@
 **OJO contexto:** una sesión nueva llega a ~150 000 en minutos (A nueva: 168 000 a los 5 min; esta revisora 190 000 a los 16 min). Prompts cortos, sin subagentes de investigación largos, sin leer de más.
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 13-12-2026 21:47 México · por la revisora `session_011rdCWTBqQQbx8j3HmVCNTP` (revisora saliente archivada).
+**Escrito:** 13-12-2026 21:52 México · por la revisora `session_011rdCWTBqQQbx8j3HmVCNTP` (relevo por contexto 130k; se archiva al abrir la sucesora).
 **Reparto del dueño 14-12 (CLAUDE.md línea 5, manda):** trenes continuos (A y B nunca esperan: al lanzar un CI toman el siguiente; cada tren junta lo APROBADO del mismo color) · A = actualizaciones (S7, cola cruzada, S2, chicos/medianos: enlace BT «no probó», escaneo de tablet, gancho de silencio, NOVEDADES 3323; luego btoffpromesa, cierres, S6) · B = grandes en paralelo tras S4: 14 un decisor de caminos, 15 migración I2, 16 lote 2 auditoría (diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia → siguiente tren) · sin parches: raíz, roja primero, zona verde; CI rojo no se relanza sin causa raíz.
 **Despertador (dueño 14-12, CLAUDE.md):** A/B/validador cierran cada turno con send_message de una línea a la revisora («hecho X / CI Y / sigo con Z» o «bloqueado por W»); la revisora reasigna al instante y despierta a quien lleve > 10 min sin actividad.
 **Despertador de relevo (dueño 14-12):** la línea de estado lleva «ctx Nk»; A/B a 150k → la revisora abre la nueva y archiva la vieja en ese turno; revisora a 140k → «RELEVO REVISORA ctx Nk» a session_011rdCWW9CUhzxyEJt6UM64j, abre sucesora, se archiva y le manda el id (si no, A o B la abren).
 ## Al empezar (revisora nueva)
+0. Archiva `session_011rdCWTBqQQbx8j3HmVCNTP` si sigue abierta. CI de NEXOCHAT 36425f7 (cola cruzada publicada 03:49 UTC → APK 3359): al salir verde, «APK 3359» aquí y en AREAS. CI rev/ba9c29f (S4) y rev/d4c2310 (btoffpromesa) en curso: revisar resultado.
 1. A `session_011rdCWXYFqgyff8HKhHRPgt` y B `session_011rdCWWopBc6vXHbxSQbicc` pasan de 150 000; se les pidió cerrar (push + candado suelto) y avisar a la revisora. Cuando cada una haya subido todo: create_session de su relevo (con el reparto) y archive_session de la vieja EN EL MISMO TURNO.
 ## Ahora — A (actualizaciones)
 - **APK 3358 publicada y verde** (tren 6: S5 cifrado en reposo Ea; AREAS ya la tiene ✅). Siguiente tren: cola cruzada + S4 en cuanto tengan CONFIRMADO.
