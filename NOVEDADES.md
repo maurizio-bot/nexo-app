@@ -21,12 +21,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
 - Con datos móviles de pago, la app usa primero los caminos gratis (Wi-Fi, Bluetooth) y solo sube a datos si el Bluetooth no confirma a tiempo; un Wi-Fi compartido desde otro teléfono cuenta como de pago.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3370 (14-12-2026)
+- Más seguridad por Bluetooth: un teléfono que se hace pasar por uno de tus contactos (con su ID, su anuncio o su clave) ya no se queda con sus mensajes; solo una prueba firmada lo enlaza.
+- Siguiente: Grande 14 E2 (caminos gratis primero).
 
 ### APK 3363 (14-12-2026)
 - Arreglado: si se corta el Bluetooth con mensajes por salir, ahora se reenvían solos por otro camino (también los de una llamada en curso).
