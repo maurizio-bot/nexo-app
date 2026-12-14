@@ -1,16 +1,6 @@
 {
  "paquetes": [
   {
-   "sesion": "b8cf90ee-2514-57da-a52b-001872f7607a",
-   "tema": "Grande 14 E2",
-   "archivos": [
-    "src/core/ruta/",
-    "src/net/"
-   ],
-   "at": "2026-12-14T04:52:37.635Z",
-   "vivo": "2026-12-14T04:52:45.501Z"
-  },
-  {
    "sesion": "a2c72ebe-845b-5e3f-9112-0b813d3d110f",
    "tema": "S7 Fénix (i18n pinviejo)",
    "archivos": [
@@ -19,6 +9,16 @@
    ],
    "at": "2026-12-14T05:02:46.634Z",
    "vivo": "2026-12-14T05:03:36.339Z"
+  },
+  {
+   "sesion": "b8cf90ee-2514-57da-a52b-001872f7607a",
+   "tema": "Grande 14 E2",
+   "archivos": [
+    "src/core/ruta/",
+    "src/net/"
+   ],
+   "at": "2026-12-14T04:52:37.635Z",
+   "vivo": "2026-12-14T05:12:17.079Z"
   }
  ]
 }
