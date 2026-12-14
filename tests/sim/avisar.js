@@ -12,7 +12,9 @@ const fs = require('fs');
 const path = require('path');
 const { importSrc, buildDir } = require('./srcmod');
 (async () => {
-  global.window = global;
+  const noop = () => {};
+  global.window = global; global.window.addEventListener = noop; global.window.removeEventListener = noop; global.window.dispatchEvent = global.window.dispatchEvent || noop; // como ackpuente.js
+  global.document = global.document || { addEventListener: noop, removeEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add: noop, remove: noop }, addEventListener: noop, appendChild: noop, setAttribute: noop }), body: { appendChild: noop }, documentElement: { style: {} }, visibilityState: 'visible' };
   const r = { prueba: 'avisar' };
   const ok = (k, v, d) => { r[k] = !!v; if (!v && d !== undefined) r[k + '_det'] = d; };
   const root = buildDir || path.join(__dirname, '..', '..');
