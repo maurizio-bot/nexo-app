@@ -13,9 +13,45 @@ const fs = require('fs');
 const GUARD_SRC = String.raw`(function () {
   if (window.__nxCapasOn) return; window.__nxCapasOn = true;
   var seen = typeof WeakSet === 'function' ? new WeakSet() : null;
-  function cs(el) { try { return window.getComputedStyle(el); } catch (e) { return el.style || {}; } }
+  // Caché por vuelta (paquete cobertura 14-12): getComputedStyle en jsdom cuesta ~10 ms por nodo con la hoja de la app; una revisión
+  // (check) lo pide varias veces por nodo (fixed, shown, full, onScreen, zi). Dentro de una vuelta el estilo no cambia.
+  var memo = null;
+  function cs(el) {
+    if (memo) { var c = memo.get(el); if (c) return c; }
+    var r; try { r = window.getComputedStyle(el); } catch (e) { r = el.style || {}; }
+    if (memo) memo.set(el, r);
+    return r;
+  }
+  function vuelta(fn) { var prev = memo; memo = typeof Map === 'function' ? new Map() : null; try { return fn(); } finally { memo = prev; } }
+  // ¿Puede ser capa fija? Sin getComputedStyle: «position: fixed» en línea o alguna regla de la hoja con position fixed que le
+  // corresponda (las reglas se juntan una vez y se rehacen si cambia la hoja). Si no se pueden leer las reglas (hoja de otro
+  // origen), se toma como posible y decide getComputedStyle, como antes.
+  var fixSel = null, fixKey = '';
+  function reglasFijas() {
+    var sheets = document.styleSheets || [], key = String(sheets.length), list = [], abierto = false;
+    for (var i = 0; i < sheets.length; i++) { var rs; try { rs = sheets[i].cssRules; } catch (e) { rs = null; } if (!rs) { abierto = true; key += ':x'; continue; } key += ':' + rs.length; }
+    if (key === fixKey && fixSel) return fixSel;
+    function junta(rs) {
+      for (var j = 0; j < rs.length; j++) {
+        var r = rs[j];
+        if (r.cssRules && !r.selectorText) { try { junta(r.cssRules); } catch (e) { abierto = true; } continue; }
+        if (r.selectorText && r.style && /fixed/i.test(String(r.style.position || r.style.getPropertyValue && r.style.getPropertyValue('position') || ''))) list.push(r.selectorText);
+      }
+    }
+    for (var k = 0; k < sheets.length; k++) { try { if (sheets[k].cssRules) junta(sheets[k].cssRules); } catch (e) { abierto = true; } }
+    fixKey = key; fixSel = { list: list, abierto: abierto };
+    return fixSel;
+  }
+  function puedeFija(el) {
+    if (el.nodeType !== 1) return false;
+    if (el.style && el.style.position === 'fixed') return true;
+    var f = reglasFijas();
+    if (f.abierto) return true;
+    for (var i = 0; i < f.list.length; i++) { try { if (el.matches(f.list[i])) return true; } catch (e) { return true; } }
+    return false;
+  }
   function zi(el) { var z = parseInt(cs(el).zIndex, 10); if (isNaN(z)) z = parseInt((el.style && el.style.zIndex) || '', 10); return isNaN(z) ? 0 : z; }
-  function fixed(el) { return el.nodeType === 1 && ((el.style && el.style.position === 'fixed') || cs(el).position === 'fixed'); }
+  function fixed(el) { return el.nodeType === 1 && ((el.style && el.style.position === 'fixed') || (puedeFija(el) && cs(el).position === 'fixed')); }
   function shown(el) {
     if (el.hidden) return false;
     var s = cs(el), st = el.style || {};
@@ -56,7 +92,8 @@ const GUARD_SRC = String.raw`(function () {
   // (y la del NOMBRE de un teléfono nuevo: es obligatoria y nada se puede tocar detrás; las pruebas que no ponen nombre manejan la app
   // por código debajo de ella, cosa que una persona no puede hacer)
   var BOOT = { 'splash-native': 1, 'nexo-name-overlay': 1, 'nexo-lock': 1 }; // nexo-lock: la app BLOQUEADA tapa todo a propósito
-  function check(n, before) {
+  function check(n, before) { vuelta(function () { check1(n, before); }); }
+  function check1(n, before) {
     if (!n || !n.isConnected || !document.body || n.parentNode !== document.body) return;
     if (!fixed(n) || !shown(n) || BASE[n.id] || (n.getAttribute && n.getAttribute('data-nx-debajo') === '1')) return;
     var kids = Array.prototype.slice.call(document.body.children), i = kids.indexOf(n), zn = zi(n);
@@ -74,8 +111,13 @@ const GUARD_SRC = String.raw`(function () {
     }
   }
   // al momento (la capa puede cerrarse enseguida) y otra vez a los 60 ms (por si su estilo se pone después de añadirla)
+  // «before» = lo que YA se veía al añadir n (30-11: la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso
+  // aviso en impostor.js). Se toma al momento, pero solo mirando estilos de lo que puede ser capa fija: lo que no lo es nunca tapa
+  // (check lo salta con !fixed(e)), así que no hace falta saber si se ve.
   function later(n) {
-    var before = document.body ? Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && shown(e); }) : []; // 30-11: solo lo que YA se veía (la pista de Estados salió y a los 60 ms la prueba abrió «Agregar» por código: falso aviso en impostor.js)
+    var before = !document.body ? [] : vuelta(function () {
+      return Array.prototype.slice.call(document.body.children).filter(function (e) { return e !== n && (!puedeFija(e) || shown(e)); });
+    });
     check(n, before); setTimeout(function () { check(n, before); }, 60);
   }
   function start() {
