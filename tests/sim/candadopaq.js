@@ -43,6 +43,9 @@ try {
   ok('K6_tres_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] })));
 } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 300)); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
+// K7 (14-12, cbfedf0 quitó la llamada): subir.js vuelve a negar subir lo que no es de MI paquete ni común (B7 por paquete)
+{ const sub = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
+  ok('K7_subir_pide_paquete', /require\('\.\/candado'\)\.motivoNo\(ROOT, null, tocados\)/.test(sub) && /require\('\.\/candado'\)\.refrescar\(ROOT\)/.test(sub)); }
 r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
 console.log('CANDADOPAQ ' + JSON.stringify(r));
 process.exit(fallos.length ? 1 : 0);

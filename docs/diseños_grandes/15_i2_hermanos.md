@@ -43,7 +43,18 @@ Gancho `syncFn` inyectable (como 15 E2): (i) `NetForApp.trim` → orden escribir
 Sin cambio de formato (NXE1/NXE2 iguales; versiones viejas leen igual) · retroceso: `allowBackup=false` sigue · falsificación: nada nuevo
 se lee sin GCM donde ya iba cifrado · caída a mitad: siempre queda el viejo o el nuevo entero, nunca ninguno · disco lleno: el viejo no
 se toca y se cuenta.
+**Cond. 8 de la revisora (7e693ae), corrige «sin cambio de formato»:** E1 añadió la cabecera `#nxt1` al spool de trozos. Volver a una
+build anterior a E1 descarta los trozos a medias (no tienen la forma que esa build espera): se vuelven a pedir, nada ya entregado se
+pierde. E2 cuenta en `REPOSO … danados=N` los trozos dañados que se descartan al arrancar o al drenar (antes, en silencio).
 
 ## 6. Etapas (cada una su APK, rama propia)
 E1 `replaceSynced` + NetForApp + NetChunkSpool + rojas (i)–(iii) (lo que pierde mensajes: primero). E2 BigFile + AccountMove + (iv)–(v).
 E3 CrashLog + NativeLog.
+
+## 7. E2 (14-12, rama `claude/g15-e2-*`)
+`BigNet.receive`: `.part` con `fd.sync()` cada 4 MB, al cortarse y al terminar; `<part>.ok` = lo sincronizado (al reanudar cuenta eso,
+no el largo, que tras un corte de luz puede traer basura; un `.part` sin `.ok` de una build anterior cuenta entero); luego
+`moveSynced` (nunca `copyTo` encima: si mover falla, el destino viejo queda y el `.part` sirve para reanudar). `AccountMove.import`
+grande → `replaceSynced`. Cond. 7 del validador: `NetForApp.add` y `BgInbox.add` → `appendSynced` (fsync antes de devolver true; si
+falla, false). Cond. 8: arriba. Cond. 7 de la revisora (`Os.fsync` de la carpeta) espera el primer diagnóstico con E1: solo si REPOSO
+trae `dir=`. Rojas: `AtRestHermanosE2Test.kt` (iv, iv_b–e, v, c7v ×2, c8).

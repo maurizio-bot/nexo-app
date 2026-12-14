@@ -21,7 +21,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Más seguro ante cortes de luz o reinicios: los mensajes, los archivos (también los grandes y los del paso de cuenta) se guardan completos antes de darlos por recibidos; un archivo grande cortado sigue desde lo que de verdad quedó guardado.
 - Con datos móviles de pago, la app usa primero los caminos gratis (Wi-Fi, Bluetooth) y solo sube a datos si el Bluetooth no confirma a tiempo; un Wi-Fi compartido desde otro teléfono cuenta como de pago.
+- Con un Wi-Fi compartido desde otro teléfono, la app ahorra internet igual que con datos móviles (menos servidores de mensajes a la vez), y lo ajusta al momento cuando cambias de red.
 </es-419>
 <!-- /APK -->
 

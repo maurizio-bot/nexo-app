@@ -136,8 +136,12 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
     @Synchronized fun add(deviceId: String, json: String): Boolean {
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4 (como NetForApp)
         if (file.exists() && file.length() + json.length > maxBytes) return false
-        file.appendText(JSONObject().put("d", deviceId).put("c", json).put("ts", System.currentTimeMillis()).toString() + "\n")
-        return true
+        // Grande 15 E2 (cond. 7 del validador, hermano de NetForApp.add): fsync antes de devolver true; si falla, false (no se da por
+        // guardado lo que un corte de luz puede perder)
+        return try {
+            AtRestStore.appendSynced(file, (JSONObject().put("d", deviceId).put("c", json).put("ts", System.currentTimeMillis()).toString() + "\n").toByteArray(Charsets.UTF_8))
+            true
+        } catch (e: Throwable) { false }
     }
 
     // Lo guardado: de qué conexión, el paquete y cuándo llegó

@@ -4,7 +4,6 @@ import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -108,8 +107,10 @@ object AccountMove {
                     val name = d.readUTF(); var left = d.readLong()
                     if (!BIG_NAME.matches(name) || left < 0) throw IOException("archivo grande no válido: $name")
                     bigDir.mkdirs()
-                    val tmp = File(bigDir, "$name.part")
-                    FileOutputStream(tmp).use { o ->
+                    // Grande 15 E2 (15_i2_hermanos §3): temporal → sync → mover → sync de la carpeta; si falla, el destino viejo queda
+                    // entero y sin temporal (antes `copyTo` encima y un corte de luz podía dejar el archivo grande corto)
+                    val dest = File(bigDir, name)
+                    AtRestStore.replaceSynced(dest) { o ->
                         val buf = ByteArray(1 shl 16)
                         while (left > 0) {
                             val r = d.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
@@ -117,8 +118,6 @@ object AccountMove {
                             o.write(buf, 0, r); left -= r
                         }
                     }
-                    val dest = File(bigDir, name)
-                    if (!tmp.renameTo(dest)) { tmp.copyTo(dest, true); tmp.delete() }
                     st.bigFiles++; st.bytes += dest.length()
                 }
                 else -> throw IOException("paquete dañado")
