@@ -12,11 +12,11 @@
     {"ev":["connected","c","AA:BB:CC:DD:EE:01",2500],"emit":["nxbbbbbbbb"],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","ready":false}}},
     {"ev":["services","AA:BB:CC:DD:EE:01",true,2700],"emit":[],"acts":[],"wake":0},
     {"ev":["mtu","c","AA:BB:CC:DD:EE:01",247,2900],"emit":[],"acts":[],"wake":0,"snap":{"nxbbbbbbbb":{"state":"PREPARANDO","mtu":0}}},
-    {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","ready":false,"link":"c:aabbccddee01","mtu":0,"readySince":0,"links":1,"all":"c:aabbccddee01|VERIFICANDO|0|0"}}},
+    {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3000],"emit":["nxbbbbbbbb"],"acts":["lp aabbccddee01 nxbbbbbbbb 00000001"],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","ready":false,"link":"c:aabbccddee01","mtu":0,"readySince":0,"links":1,"all":"c:aabbccddee01|VERIFICANDO|0|0|0"}}},
     {"ev":["subscribed","c","AA:BB:CC:DD:EE:01",true,3500],"emit":[],"acts":[],"wake":9000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO"}}},
     {"ev":["lpTarget","AA:BB:CC:DD:EE:01","00000001"],"ret":"nxbbbbbbbb"},
     {"ev":["lpTarget","AA:BB:CC:DD:EE:01","0000000f"],"ret":null},
-    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3580],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee01 nxbbbbbbbb listo"],"wake":18580,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"link":"c:aabbccddee01","mtu":247,"mtuExplicit":false,"readySince":3580,"links":1,"awake":true,"awakeAt":3580,"rttMs":580,"all":"c:aabbccddee01|LISTO|247|3580"}}},
+    {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3580],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee01 nxbbbbbbbb listo"],"wake":18580,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"link":"c:aabbccddee01","mtu":247,"mtuExplicit":false,"readySince":3580,"links":1,"awake":true,"awakeAt":3580,"rttMs":580,"all":"c:aabbccddee01|LISTO|247|3580|1"}}},
     {"ev":["lpAck","AA:BB:CC:DD:EE:01","00000001","ok",true,3600],"emit":[],"acts":[],"wake":18580,"snap":{"nxbbbbbbbb":{"readySince":3580}}},
     {"ev":["heard","c","aabbccddee01",4000],"emit":[],"acts":[],"wake":19000,"snap":{"nxbbbbbbbb":{"heardAt":4000}}},
     {"ev":["dropped","c","AA:BB:CC:DD:EE:01",130000],"emit":["nxbbbbbbbb"],"acts":["note aabbccddee01 nxbbbbbbbb caida"],"wake":0,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","ready":false,"near":true,"links":0,"mtu":0,"lostWhy":""}}},
@@ -41,6 +41,24 @@
    ]
   },
   {
+   "nombre": "S4: lpa con el id de la pregunta de otra dirección o repetido no prueba esa dirección; el suyo sí",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["dial","AA:AA:AA:AA:AA:01","nxbbbbbbbb",false,1000],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["connected","c","AA:AA:AA:AA:AA:01",1100],"emit":["nxbbbbbbbb"],"acts":[],"wake":0},
+    {"ev":["mtu","c","AA:AA:AA:AA:AA:01",247,1200],"emit":[],"acts":[],"wake":0},
+    {"ev":["subscribed","c","AA:AA:AA:AA:AA:01",true,1300],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa01 nxbbbbbbbb 00000001"],"wake":7300,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|VERIFICANDO|0|0|0"}}},
+    {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":7300},
+    {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":7300},
+    {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
+    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",false,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7300,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|VERIFICANDO|0|0|0,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000001","ok",true,1700],"emit":[],"acts":[],"wake":7300,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|VERIFICANDO|0|0|0,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1750],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa01 nxbbbbbbbb listo"],"wake":7650,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|LISTO|247|1750|1,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:01","00000001","ok",true,1800],"emit":[],"acts":[],"wake":7650,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|LISTO|247|1750|1,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000001","ok",true,1850],"emit":[],"acts":[],"wake":7650,"snap":{"nxbbbbbbbb":{"all":"c:aaaaaaaaaa01|LISTO|247|1750|1,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}}
+   ]
+  },
+  {
    "nombre": "dos enlaces listos del mismo contacto con el mismo MTU: manda aquel cuyo cliente es el NEXO ID menor (yo soy el menor: el mío)",
    "my": "nxaaaaaaaa",
    "pasos": [
@@ -52,8 +70,8 @@
     {"ev":["connected","s","BB:BB:BB:BB:BB:02",1400],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":16350},
     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",247,1500],"emit":[],"acts":[],"wake":16350},
     {"ev":["subscribed","s","BB:BB:BB:BB:BB:02",true,1600],"emit":["a:bbbbbbbbbb02"],"acts":[],"wake":2000},
-    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350,s:bbbbbbbbbb02|LISTO|247|1700"}}},
+    {"ev":["lpIn","s","BB:BB:BB:BB:BB:02","nxbbbbbbbb",true,1650],"emit":["a:bbbbbbbbbb02","nxbbbbbbbb"],"acts":["lp bbbbbbbbbb02 nxbbbbbbbb 00000002"],"wake":7650,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350|1,s:bbbbbbbbbb02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","BB:BB:BB:BB:BB:02","00000002","ok",true,1700],"emit":["nxbbbbbbbb"],"acts":["note bbbbbbbbbb02 nxbbbbbbbb listo"],"wake":4350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","links":2,"all":"c:aaaaaaaaaa01|LISTO|247|1350|1,s:bbbbbbbbbb02|LISTO|247|1700|1"}}},
     {"ev":["mtu","s","BB:BB:BB:BB:BB:02",517,1800],"emit":["nxbbbbbbbb"],"acts":[],"wake":4350,"snap":{"nxbbbbbbbb":{"link":"s:bbbbbbbbbb02","mtu":517}}},
     {"ev":["dropped","s","BB:BB:BB:BB:BB:02",1900],"emit":["nxbbbbbbbb"],"acts":[],"wake":16350,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa01","mtu":247,"links":1}}}
    ]
@@ -122,11 +140,11 @@
    "pasos": [
     {"ev":["dial","CC:CC:CC:CC:CC:03","nxdddddddd",true,1000],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"coded":true}}},
     {"ev":["connected","c","CC:CC:CC:CC:CC:03",1100],"emit":["nxdddddddd"],"acts":[],"wake":0},
-    {"ev":["connected","s","CC:CC:CC:CC:CC:03",1150],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"PREPARANDO","links":2,"all":"c:cccccccccc03|PREPARANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
-    {"ev":["subscribed","c","CC:CC:CC:CC:CC:03",true,1300],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000001"],"wake":7300,"snap":{"nxdddddddd":{"state":"VERIFICANDO","link":"s:cccccccccc03","all":"c:cccccccccc03|VERIFICANDO|0|0,s:cccccccccc03|PREPARANDO|0|0"}}},
-    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000001","ok",false,1340],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":16340,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","mtu":23,"mtuExplicit":true,"all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|PREPARANDO|0|0"}}},
-    {"ev":["subscribed","s","CC:CC:CC:CC:CC:03",true,2000],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000002"],"wake":8000,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000002","ok",false,2030],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340,s:cccccccccc03|LISTO|23|2030"}}},
+    {"ev":["connected","s","CC:CC:CC:CC:CC:03",1150],"emit":["nxdddddddd"],"acts":[],"wake":0,"snap":{"nxdddddddd":{"state":"PREPARANDO","links":2,"all":"c:cccccccccc03|PREPARANDO|0|0|0,s:cccccccccc03|PREPARANDO|0|0|0"}}},
+    {"ev":["subscribed","c","CC:CC:CC:CC:CC:03",true,1300],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000001"],"wake":7300,"snap":{"nxdddddddd":{"state":"VERIFICANDO","link":"s:cccccccccc03","all":"c:cccccccccc03|VERIFICANDO|0|0|0,s:cccccccccc03|PREPARANDO|0|0|0"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000001","ok",false,1340],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":16340,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","mtu":23,"mtuExplicit":true,"all":"c:cccccccccc03|LISTO|23|1340|1,s:cccccccccc03|PREPARANDO|0|0|1"}}},
+    {"ev":["subscribed","s","CC:CC:CC:CC:CC:03",true,2000],"emit":["nxdddddddd"],"acts":["lp cccccccccc03 nxdddddddd 00000002"],"wake":8000,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340|1,s:cccccccccc03|VERIFICANDO|0|0|1"}}},
+    {"ev":["lpAck","CC:CC:CC:CC:CC:03","00000002","ok",false,2030],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd listo"],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","link":"c:cccccccccc03","all":"c:cccccccccc03|LISTO|23|1340|1,s:cccccccccc03|LISTO|23|2030|1"}}},
     {"ev":["dropped","c","CC:CC:CC:CC:CC:03",5000],"emit":["nxdddddddd"],"acts":[],"wake":17030,"snap":{"nxdddddddd":{"state":"LISTO","ready":true,"link":"s:cccccccccc03","links":1}}},
     {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5100],"emit":["nxdddddddd"],"acts":["note cccccccccc03 nxdddddddd vida_corta"],"wake":0,"snap":{"nxdddddddd":{"state":"SIN_ENLACE","near":true}}},
     {"ev":["dropped","s","CC:CC:CC:CC:CC:03",5200],"emit":[],"acts":[],"wake":0}
@@ -697,7 +715,7 @@
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1080],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"LISTO","awake":true}}},
     {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000002","sinclave",false,1090],"emit":["nxcccccccc"],"acts":["note bbbbbbbbbb06 nxcccccccc listo"],"wake":16080,"snap":{"nxcccccccc":{"state":"LISTO"}}},
     {"ev":["keys",5000],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003","lp bbbbbbbbbb06 nxcccccccc 00000004"],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true},"nxcccccccc":{"state":"LISTO","ready":true}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,5060],"emit":[],"acts":[],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","readySince":1080}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,5060],"emit":["nxbbbbbbbb"],"acts":[],"wake":11000,"snap":{"nxbbbbbbbb":{"state":"LISTO","readySince":1080}}},
     {"ev":["lpAck","BB:BB:BB:BB:BB:06","00000004","mala",false,5070],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["note bbbbbbbbbb06 nxcccccccc identidad"],"wake":20060,"snap":{"nxcccccccc":{"state":"SIN_ENLACE","lostWhy":"identidad"},"a:bbbbbbbbbb06":{"state":"LISTO","idFail":"nxcccccccc"}}},
     {"ev":["keys",6000],"emit":["a:bbbbbbbbbb06","nxcccccccc"],"acts":["lp bbbbbbbbbb06 nxcccccccc 00000005"],"wake":12000,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
    ]
@@ -706,15 +724,15 @@
    "nombre": "un corte que no llega (el enlace sigue en las tablas del plugin): a los 5 s se vuelve a comprobar desde cero; y una dirección con sus dos papeles se corta y se verifica entera",
    "my": "nxaaaaaaaa",
    "pasos": [
-    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16050,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa02","all":"c:aaaaaaaaaa02|LISTO|247|1050,s:aaaaaaaaaa02|LISTO|247|1050"}}},
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0|0"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16050,"snap":{"nxbbbbbbbb":{"state":"LISTO","link":"c:aaaaaaaaaa02","all":"c:aaaaaaaaaa02|LISTO|247|1050|1,s:aaaaaaaaaa02|LISTO|247|1050|1"}}},
     {"ev":["tick",16050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22050},
     {"ev":["tick",22050],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":28050},
     {"ev":["tick",28050],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0,"lostWhy":"medio_muerto"}}},
     {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":""}],28200],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","links":0}}},
     {"ev":["tick",33049],"emit":[],"acts":[],"wake":33050,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
-    {"ev":["tick",33050],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":39050,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0,s:aaaaaaaaaa02|VERIFICANDO|0|0"}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,33100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":48100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"all":"c:aaaaaaaaaa02|LISTO|247|33100,s:aaaaaaaaaa02|LISTO|247|33100"}}},
+    {"ev":["tick",33050],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":39050,"snap":{"nxbbbbbbbb":{"state":"VERIFICANDO","links":2,"all":"c:aaaaaaaaaa02|VERIFICANDO|0|0|1,s:aaaaaaaaaa02|VERIFICANDO|0|0|1"}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000004","ok",true,33100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":48100,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"all":"c:aaaaaaaaaa02|LISTO|247|33100|1,s:aaaaaaaaaa02|LISTO|247|33100|1"}}},
     {"ev":["tick",48100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":54100},
     {"ev":["tick",54100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":60100},
     {"ev":["tick",60100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":65100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE"}}},
@@ -759,7 +777,7 @@
     {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","sinclave",true,1060],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["setMy","nxaaaaaaaa",1500],"emit":[],"acts":[],"wake":16060,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
     {"ev":["tick",1600],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":7600,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
-    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",true,1650],"emit":[],"acts":[],"wake":16650,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"readySince":1060}}},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000002","ok",true,1650],"emit":["nxbbbbbbbb"],"acts":[],"wake":16650,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"readySince":1060}}},
     {"ev":["setMy","nxaaaaaaaa",2000],"emit":[],"acts":[],"wake":16650},
     {"ev":["tick",2100],"emit":[],"acts":[],"wake":16650}
    ]

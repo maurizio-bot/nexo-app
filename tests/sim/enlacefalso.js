@@ -9,7 +9,8 @@
 //  K3  kx con la pk de B desde la dirección de C → C conserva su dirección y no se le reenvía nada a nadie            (roja en la base)
 //  N1  `ni` de C por la dirección de B → la dirección de B no pasa a C                                                 (roja en la base)
 //  A1  anuncio con el NXID de B desde X → ni `deviceId` ni «en línea» de B cambian, X no queda apuntada como de B      (roja en la base)
-//  P1  control: el nativo PRUEBA X como de B (onContactLink, enlace LISTO) → ahora sí X es de B                        (verde siempre)
+//  P1  control: el nativo PRUEBA X como de B (onContactLink, enlace LISTO, 5.º campo 1) → ahora sí X es de B         (verde siempre)
+//  P2  el nativo pone X a nombre de B SIN prueba (5.º campo 0) → X no pasa a ser de B                                 (roja en la base)
 // Uso: node enlacefalso.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -94,13 +95,19 @@ const b64 = (u8) => Buffer.from(u8).toString('base64');
   r.A1 = { ok: owner(macX) !== B && macOf(B) === macB && devOf(B) === macB && contact(B).online !== true, online: contact(B).online, ...snap() };
   // P1 (control): el nativo PRUEBA X como de B (lp firmado → onContactLink con su NEXO ID y el enlace LISTO)
   reset();
-  nA.emit('onContactLink', { nx: B, state: 'LISTO', all: ['c:' + macX + '|LISTO|247|' + Date.now()] });
+  nA.emit('onContactLink', { nx: B, state: 'LISTO', all: ['c:' + macX + '|LISTO|247|' + Date.now() + '|1'] });
   await sleep(600);
   r.P1 = { ok: owner(macX) === B, ...snap() };
 
-  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1'].filter((k) => !r[k].ok);
+  // P2: el nativo pone X a nombre de B SIN prueba (creído: setLinkIdentity o sin clave en el nativo) → X no pasa a ser de B
+  reset();
+  nA.emit('onContactLink', { nx: B, state: 'LISTO', all: ['c:' + macX + '|LISTO|247|' + Date.now() + '|0'] });
+  await sleep(600);
+  r.P2 = { ok: owner(macX) !== B && macOf(B) === macB && devOf(B) === macB, ...snap() };
+
+  const fallas = ['K1', 'K2', 'K3', 'N1', 'A1', 'P1', 'P2'].filter((k) => !r[k].ok);
   r.resultado = fallas.length ? 'FALLA: ' + fallas.join(', ') : 'OK';
-  console.log(JSON.stringify(r, null, 1));
+  console.log('ENLACEFALSO ' + JSON.stringify(r));
   if (fallas.length) console.log(logs.filter((l) => /SEND|E2E|kx|ADD/.test(l)).slice(-25).join('\n'));
   process.exit(fallas.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });

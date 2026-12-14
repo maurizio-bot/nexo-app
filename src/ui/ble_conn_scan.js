@@ -72,7 +72,8 @@ export const BLE_CONN_SCAN = {
     }
     var nd = _normMac(deviceId);
     var nx = _normId(nexoId);
-    if (nd && nx) {
+    // S4 (seguridad 3341, P-6): el anuncio solo es «visto cerca»; con clave del contacto, el mapa lo escribe solo la prueba (_linkProof)
+    if (nd && nx && !this._macToNexoId.get(nd) && !this._nexoIdToMac.get(nx) && !this._contactKey(nx)) {
       this._nexoIdToMac.set(nx, nd);
       this._macToNexoId.set(nd, nx);
     }
@@ -88,7 +89,10 @@ export const BLE_CONN_SCAN = {
       // estar en línea, otra dirección, otro nombre) o cada 15 s (lo «en línea» mira el último minuto)
       var c0 = idx >= 0 ? contacts[idx] : null;
       var fixName = !!(c0 && device.name && !_isGenericName(device.name) && _isGenericName(c0.name));
-      var changed = !c0 || !c0.online || c0.deviceId !== deviceId || fixName || Date.now() - (c0.lastSeen || 0) > 15000;
+      // S4 (P-6): «en línea» y la dirección en la libreta solo si esta dirección ya es SUYA (probada o la de siempre); un anuncio con su
+      // NEXO ID desde otra dirección solo cuenta como «visto cerca» (nearNote, arriba), sin envenenar la libreta
+      var mine = _normId(this._macToNexoId.get(nd) || '') === nx;
+      var changed = mine && (!c0 || !c0.online || c0.deviceId !== deviceId || fixName || Date.now() - (c0.lastSeen || 0) > 15000);
       if (c0 && changed) {
         c0.online = true;
         c0.lastSeen = Date.now();
