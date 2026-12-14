@@ -33,11 +33,18 @@ object BigFile {
     fun encFile(dir: File, id: String) = File(dir, safeId(id) + ".enc")
     // G (11-12): lo que llegó de un intento cortado (BigNet.receive lo deja en .part) sirve para reanudar 24 h; más viejo se borra
     const val PART_KEEP_MS = 24L * 3600 * 1000
+    // Grande 15 E2 (15_i2_hermanos §3): el `.part` se sincroniza por tramos y `<part>.ok` guarda cuánto quedó SINCRONIZADO. Tras un corte
+    // de luz el largo del archivo puede traer basura que nunca llegó al disco: se reanuda solo desde lo sincronizado. Un `.part` de una
+    // build anterior (sin `.ok`) cuenta entero, como antes.
+    const val SYNC_EVERY = 4L shl 20
+    fun okFile(part: File) = File(part.path + ".ok")
+    internal fun marcarOk(part: File, n: Long) = AtRestStore.replaceSynced(okFile(part)) { it.write(n.toString().toByteArray(Charsets.UTF_8)) }
     fun partHave(dir: File, id: String, now: Long = System.currentTimeMillis()): Long {
         val f = File(encFile(dir, id).path + ".part")
-        if (!f.exists()) return 0L
-        if (now - f.lastModified() > PART_KEEP_MS) { f.delete(); return 0L }
-        return f.length()
+        if (!f.exists()) { okFile(f).delete(); return 0L }
+        if (now - f.lastModified() > PART_KEEP_MS) { f.delete(); okFile(f).delete(); return 0L }
+        val ok = try { okFile(f).takeIf { it.exists() }?.readText()?.trim()?.toLong() } catch (e: Exception) { 0L }
+        return if (ok == null) f.length() else minOf(f.length(), maxOf(0L, ok))
     }
     fun key(hex: String): ByteArray {
         require(hex.length == 64 && hex.all { it in '0'..'9' || it in 'a'..'f' }) { "clave no válida" }
@@ -139,20 +146,31 @@ object BigNet {
         val from = h.optLong("from", 0L)
         if (from < 0 || from >= len || (from > 0 && (!tmp.exists() || tmp.length() < from))) return false
         if (from > 0) java.io.RandomAccessFile(tmp, "rw").use { it.setLength(from) }
+        // Cond. 9 de la revisora (7d9cebd): el `.ok` dice ya cuánto vale lo que hay ANTES de escribir nada (0 si se empieza de nuevo,
+        // `from` si se reanuda); si no, un corte antes del primer sync daba por sincronizados bytes nuevos con el `.ok` del intento viejo
+        BigFile.marcarOk(tmp, from)
         var got = from
         // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
         // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.
+        // Grande 15 E2: sync cada SYNC_EVERY, al cortarse y al terminar (con `.ok` = lo sincronizado); luego mover (nunca copiar encima)
+        var synced = from
+        fun sincronizar(out: FileOutputStream) { AtRestStore.syncOpen(out, tmp.name); BigFile.marcarOk(tmp, got); synced = got }
         try {
             FileOutputStream(tmp, from > 0).use { out ->
-                while (got < len) {
-                    val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
-                    if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
-                    out.write(buf, 0, r); got += r
-                    progress?.on(got, len)
-                }
+                try {
+                    while (got < len) {
+                        val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
+                        if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
+                        out.write(buf, 0, r); got += r
+                        progress?.on(got, len)
+                        if (got - synced >= BigFile.SYNC_EVERY) sincronizar(out)
+                    }
+                } catch (e: Exception) { if (got > synced) try { sincronizar(out) } catch (e2: Throwable) { }; throw e }
+                sincronizar(out)
             }
-        } catch (e: Exception) { if (got == 0L) tmp.delete(); throw e }
-        if (!tmp.renameTo(dest)) { tmp.copyTo(dest, true); tmp.delete() }
+        } catch (e: Exception) { if (got == 0L) { tmp.delete(); BigFile.okFile(tmp).delete() }; throw e }
+        AtRestStore.moveSynced(tmp, dest)
+        BigFile.okFile(tmp).delete()
         beforeAck?.invoke()
         rawOut.apply { write(1); flush() }
         return true

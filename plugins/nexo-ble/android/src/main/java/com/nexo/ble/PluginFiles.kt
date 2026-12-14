@@ -214,6 +214,7 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
     bigWriters.remove(id)?.abort()
     BigFile.encFile(bigDir(), id).delete()
     File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
+    BigFile.okFile(File(BigFile.encFile(bigDir(), id).path + ".part")).delete()   // Grande 15 E2: y cuánto de él estaba sincronizado
     call.resolve(JSObject().put("ok", true))
 }
 
