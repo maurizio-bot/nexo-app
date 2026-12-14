@@ -146,6 +146,9 @@ object BigNet {
         val from = h.optLong("from", 0L)
         if (from < 0 || from >= len || (from > 0 && (!tmp.exists() || tmp.length() < from))) return false
         if (from > 0) java.io.RandomAccessFile(tmp, "rw").use { it.setLength(from) }
+        // Cond. 9 de la revisora (7d9cebd): el `.ok` dice ya cuánto vale lo que hay ANTES de escribir nada (0 si se empieza de nuevo,
+        // `from` si se reanuda); si no, un corte antes del primer sync daba por sincronizados bytes nuevos con el `.ok` del intento viejo
+        BigFile.marcarOk(tmp, from)
         var got = from
         // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
         // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.

@@ -89,6 +89,15 @@ class AtRestHermanosE2Test {
         assertEquals(1000L, BigFile.partHave(dir, "msg1"), "un .part de una build anterior (sin .ok) sigue contando entero")
     }
 
+    @Test fun iv_f_okViejoNoCuentaBytesNuevos() {
+        // cond. 9 de la revisora: intento viejo con .ok=600; uno nuevo desde 0 se corta antes de poder sincronizar nada
+        val dir = tmp(); val dest = BigFile.encFile(dir, "msg1"); val part = File(dest.path + ".part")
+        part.writeBytes(ByteArray(1000)); File(part.path + ".ok").writeText("600")
+        AtRestStore.ioHook = { if (it == "sync:msg1.enc.part") throw java.io.IOException("simulado") }
+        assertFailsWith<Exception> { recibir(dest, Random(6).nextBytes(300), 200) }
+        assertEquals(0L, BigFile.partHave(dir, "msg1"), "nada de lo nuevo está sincronizado: no cuenta")
+    }
+
     @Test fun v_accountMoveImportGrandeSincronizaYNoEscribeEncima() {
         val origen = tmp(); val bigA = File(origen, "big").apply { mkdirs() }
         val datos = Random(5).nextBytes(200_000); File(bigA, "x1.enc").writeBytes(datos)
