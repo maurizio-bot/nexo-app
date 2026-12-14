@@ -5,6 +5,7 @@ import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
+import { _isFenixTx, _netArchivo } from './ble_ack_shared.js'; // 14 E4a
 import { t } from './i18n.js';
 // Build 2836 (pedido del dueño): la «red de seguridad de entrega» (10 s sin ✓✓ → buzón + toque). Desde Grande 14 E3 el plazo es
 // CAL.RESPALDO_MS del calendario (src/core/ruta/calendario.js) y la programa net_cal.calRespaldo.
@@ -601,6 +602,56 @@ export const BLE_SEND_METHODS = {
         }, function() { return false; });
       }
       return self._sendViaNetMailbox(nx, txt, msgId, seq).then(function() { return true; }, function() { return false; });
+    } catch (e) { return Promise.resolve(false); }
+  },
+  // ---- Grande 14 E4a (14_un_decisor.md §5 «Diseño E4a»; APROBADO revisora b57b787 cond. 1–4, CONFIRMADO validador 91782cf cond. 5–6) ----
+  // Causa raíz: el respaldo de E3 solo se apuntaba en el camino de TEXTO; un ARCHIVO por un flujo Bluetooth (ackSystem.outgoingStreams)
+  // sin ACK no lo pasaba nadie a otro camino y quedaba «A MEDIAS» hasta que volvía el enlace (diag. 11-12 17:23 y 14-12 01:10). Ahora el
+  // arranque del flujo lo apunta en el MISMO paso `respaldo` del calendario (tipo ARCHIVO), cada ACK lo avanza y al vencer decide elegir().
+  // Solo un flujo de archivo DIRECTO por Bluetooth (una MAC) y nuestro: no reenvíos de puente (fwd), copias para otro (dst) ni Fénix.
+  _respaldoFlujoNx(st) {
+    var m = (st && st.meta) || {};
+    if (!st || st.type !== 'file' || m.fwd || m.dst || _isFenixTx(m) || !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i.test(String(st.deviceId || ''))) return '';
+    var nx = ''; try { nx = _normId(typeof st._peerNexoId === 'function' ? st._peerNexoId() : m.to); } catch (e) {}
+    return /^nx[0-9a-z]{8}$/.test(nx) ? nx : '';
+  },
+  _respaldoFlujo(st) {
+    try {
+      var nx = this._respaldoFlujoNx(st), net = this.net;
+      if (!nx || !net || typeof net.calRespaldo !== 'function') return false;
+      var conf = typeof st.ackedChars === 'function' ? st.ackedChars() : 0;
+      return !!net.calRespaldo(nx, st.msgId, st.meta && st.meta.seq, Date.now(), { tipo: 'ARCHIVO', total: String(st.content || '').length, conf: conf });
+    } catch (e) { return false; }
+  },
+  // Cada ACK del flujo: lo confirmado de corrido. `altMs` = lo que tardaría el resto por internet al ritmo medido (cond. 6); sin medida, nada
+  _respaldoFlujoAvance(st, fin) {
+    try {
+      var nx = this._respaldoFlujoNx(st), net = this.net;
+      if (!nx || !net || typeof net.calRespaldoAvance !== 'function') return false;
+      var total = String(st.content || '').length, conf = fin ? total : typeof st.ackedChars === 'function' ? st.ackedChars() : 0, alt;
+      try { var k = typeof window !== 'undefined' && typeof window.NEXO_recentSpeed === 'function' ? window.NEXO_recentSpeed('internet', 'out') : 0; if (k > 0) alt = (total - conf) / (k * 1.024); } catch (e) {} // KB/s → car./ms
+      return !!net.calRespaldoAvance(nx, st.msgId, conf, total, Date.now(), alt);
+    } catch (e) { return false; }
+  },
+  // Vencido sin ✓✓: true = hecho (movido, ya entregado o el flujo ya no está); false = no hay otro camino ahora (el calendario lo re-arma
+  // con espera creciente, cond. 3). Cond. 1: decide elegir() SIN el Bluetooth atascado (Wi-Fi local antes que internet; internet solo si
+  // lleva ESTE archivo: tope del relé y troceo, _netArchivo). Cond. 2/5: el flujo no se pierde ni se duplica: SIGUE por el camino elegido
+  // desde lo que el otro ya confirmó (_restartStream, M1b), un solo flujo por msgId; si ese camino tampoco llega, la reanudación de
+  // siempre lo devuelve al mejor que haya (el Bluetooth incluido) cuando vuelva.
+  _respaldoArchivo(nexoId, msgId) {
+    var ack = this.ackSystem, nx = _normId(nexoId);
+    try {
+      if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return Promise.resolve(true);
+      var st = ack.outgoingStreams && ack.outgoingStreams.get(msgId);
+      if (!st || st.aborted || !this._respaldoFlujoNx(st)) return Promise.resolve(true); // terminó o ya va por otro camino
+      if (typeof this._rutaElegir !== 'function' || typeof ack._restartStream !== 'function') return Promise.resolve(false);
+      var len = String(st.content || '').length;
+      var ru = this._rutaElegir(nx, null, { sin: 'ble', netArchivo: _netArchivo(this.net, nx, { len: len }) });
+      var id = ru && ru.id;
+      if (!id || !/^(lan|net):/i.test(String(id))) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y no hay otro camino ahora: sigue por él'); return Promise.resolve(false); } // i18n-ok: registro
+      console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo (' + (typeof st.pctDone === 'function' ? st.pctDone() + ' %' : 'a medias') + '): sigue por ' + (/^lan:/i.test(id) ? 'el Wi-Fi local' : 'internet') + ' desde lo confirmado'); // i18n-ok: registro
+      ack._restartStream(st, msgId, id);
+      return Promise.resolve(true);
     } catch (e) { return Promise.resolve(false); }
   },
 };
