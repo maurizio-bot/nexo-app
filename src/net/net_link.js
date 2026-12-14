@@ -45,7 +45,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 var BACK_GRACE_MS = 15000; // 30-11: al volver a la app, margen para que contesten al saludo antes de dar a nadie por caído
 var OFFLINE_RETRY_MS = 120000; // 02-12: sin red en el teléfono, un relé cerrado se reintenta cada 2 min (red de seguridad)
 import { netRelays } from './net_relays.js';
-import { internetCuenta, costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
+import { costoDeRed } from '../core/ruta/elegir.js'; // M11c (06-12): el único decisor de caminos
 import { netTor } from './net_tor.js';
 import { netWake } from './net_wake.js';
 import { Republicar, huella } from '../core/ruta/republicar.js'; // fase 1 (contrato B.4.2): reintentar = el MISMO evento
@@ -306,19 +306,8 @@ export class NetLink {
   gwOnly() { return this._openCount() > 0 && this._realOpenCount() === 0; }
   canReach(nexoId) {
     var nx = _nid(nexoId), p = this.peers.get(nx);
-    // por el puente, un contacto con Bluetooth directo listo va por su Bluetooth (no «internet» por el Bluetooth de otro)
-    // M11c (06-12): las dos reglas de «este internet es en realidad el mismo Bluetooth» las decide elegir.js (internetCuenta); aquí
-    // solo se reúnen los hechos.
-    // 03-12 (AREAS 🔴3: con quien solo tiene internet prestado, Bluetooth antes que internet de doble salto): y al revés, si YO le
-    // presto internet por Bluetooth y ese Bluetooth está listo, su «internet» es ese mismo enlace (relé → yo → Bluetooth → él): va
-    // directo por Bluetooth y, si el Bluetooth se pone malo, internet no cuenta como alternativa (no lo es). Salvo que él diga que
-    // tiene internet propio (calidad: est.i Wi-Fi o datos).
-    var gwO = this.gwOnly(), sirvo = !!(this.gw && typeof this.gw.servingBt === 'function' && this.gw.servingBt(nx));
-    if (gwO || sirvo) {
-      var btL = !!(this.ble && typeof this.ble._bleReadyFor === 'function' && this.ble._bleReadyFor(nx)), est = null;
-      if (sirvo && btL) { try { est = this.ble.calidad && typeof this.ble.calidad.estDe === 'function' ? this.ble.calidad.estDe(nx) : null; } catch (e) {} }
-      if (!internetCuenta({ gwOnly: gwO, bleListo: btL, sirvoPorBt: sirvo, suInternet: est && est.i })) return false;
-    }
+    // 14 E6b: canReach solo dice «llego» (up + pair + relé suyo abierto). La política «este internet es el mismo Bluetooth»
+    // (internetCuenta) es un HECHO que reúne ble_startup._rutaHechos para elegir(); quien decida un camino pregunta a `_netLlego`.
     if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx))) return false;
     // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
     // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no

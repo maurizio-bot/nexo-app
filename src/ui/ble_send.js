@@ -527,7 +527,7 @@ export const BLE_SEND_METHODS = {
         lan: !!(lan && lan.canReach && lan.canReach(uuid)),
         cerca: !!(typeof this.btNear === 'function' && this.btNear(uuid)),
         yoNet: yo && !gw, gw: gw,
-        elNet: !!(net && net.canReach && net.canReach(uuid)),
+        elNet: !!(net && net.canReach && (typeof this._netLlego === 'function' ? this._netLlego(uuid) : net.canReach(uuid))),
         buzon: !!(net && net.mailboxOk && net.mailboxOk(uuid)),
         jump: !!viaJump
       };

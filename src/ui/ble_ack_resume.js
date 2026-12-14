@@ -165,7 +165,7 @@ export const ackResume = {
     var net = self.ble && self.ble.net;
     // 2970: un archivo por internet solo con el contacto EN LÍNEA (canReach); el buzón de relés no sirve para un flujo con
     // ventanas de confirmación (ver _sendFileBest). Los ≤ 5 MB a un ausente van por el buzón de archivos desde el reenvío de pendientes.
-    if (_isNetDevice(devId) && !(net && typeof net.canReach === 'function' && net.canReach(cid) && (tx.type === 'file' ? _netArchivo(net, cid) : true))) devId = contactDeviceId; // 07-12 (C1): lo decide elegir.js
+    if (_isNetDevice(devId) && !(net && typeof net.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cid) : net.canReach(cid)) && (tx.type === 'file' ? _netArchivo(net, cid) : true))) devId = contactDeviceId; // 07-12 (C1): lo decide elegir.js
     if (!devId) return null;
     // #dueño 09-11 (diagnóstico S24 12:15, APK de 35 MB a la tablet por Bluetooth): un archivo que NO cabe por Bluetooth y cuyo
     // único camino de AHORA es un Bluetooth queda ⏳ SIN sellarlo ni partirlo (antes: sendFile lo sellaba entero para que

@@ -3,7 +3,7 @@ import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
-import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
+import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
@@ -214,10 +214,28 @@ export const bleStartup = {
 
   // M11c (06-12): los HECHOS de ahora con un contacto para `elegir()` (adaptadores de lo de hoy: cada camino lleva su estado; aquí solo
   // se leen). opts.sin: un camino que no cuenta en esta pregunta.
+  // 14 E6b (cond. 10 del validador): ¿cuenta el internet como camino a él? Era la política de net_link.canReach; ahora es un hecho aquí
+  // (reglas en elegir.internetCuenta). Solo la política: «llego» sigue siendo net.canReach. Ningún camino se cierra: si no cuenta, es
+  // porque ese «internet» es el mismo Bluetooth con él.
+  _internetCuenta(nx) {
+    var net = this.net;
+    if (!net) return true;
+    var gwO = typeof net.gwOnly === 'function' && !!net.gwOnly(), sirvo = !!(net.gw && typeof net.gw.servingBt === 'function' && net.gw.servingBt(nx));
+    if (!gwO && !sirvo) return true;
+    var btL = !!(typeof this._bleReadyFor === 'function' && this._bleReadyFor(nx)), est = null;
+    if (sirvo && btL) { try { est = this.calidad && typeof this.calidad.estDe === 'function' ? this.calidad.estDe(nx) : null; } catch (e) {} }
+    return internetCuenta({ gwOnly: gwO, bleListo: btL, sirvoPorBt: sirvo, suInternet: est && est.i });
+  },
+  // 14 E6b: «el internet llega Y cuenta» para los llamadores que antes usaban net.canReach suelto (se unirá a _caminoListo de E6a1)
+  _netLlego(nx) {
+    try { return !!(this.net && this.net.canReach(nx)) && this._internetCuenta(nx); } catch (e) { _rutaErr(this, 'netLlego', e); return false; }
+  },
   _rutaHechos(nx, opts) {
     var self = this, h = { lan: false, ble: false, net: false, gw: false, malo: {}, now: Date.now(), sin: opts && opts.sin }, inet = false;
     try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     try { inet = !!(this.net && this.net.canReach(nx)); } catch (e) { _rutaErr(this, 'net.canReach', e); }
+    h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
+    if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }

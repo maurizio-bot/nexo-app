@@ -155,7 +155,7 @@ export class BleAckSystem {
       lanOk = dest === 'lan'; netOk = dest === 'net' || dest === 'gw';
     } else {
       lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
-      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx)); dest = lanOk ? 'lan' : netOk ? 'net' : null;
+      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : net.canReach(nx))); dest = lanOk ? 'lan' : netOk ? 'net' : null;
     }
     if (!lanOk && !netOk) return 0;
     self._upgradedAt = self._upgradedAt || new Map();
