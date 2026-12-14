@@ -9,7 +9,7 @@ import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
 import { ScanCal } from './scan_cal.js';
-import { btBuscarAlEncender } from './bt_aviso.js';
+import { btBuscarAlEncender, btAvisoCerrar } from './bt_aviso.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
 // el permiso (NexoPermissionShim, evento nexo:ble:locationOff); como mucho una vez cada 10 min
@@ -545,7 +545,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!on) { self._noteBtOff(); self._dropBtLinks(); return; }
     var wasOff = self._btOffLogged || self._btIsOff();
     self._btOffUntil = 0; self._btOffLogged = false;
-    if (!wasOff && !self._btScanWanted) return; // con una búsqueda esperando (bt_aviso.js) se sigue aunque no constara «apagado»
+    if (!wasOff && !self._btScanWanted && !self._advWantedAt) return; // con una búsqueda o un «Visible» esperando (bt_aviso.js) se sigue aunque no constara «apagado»
     console.log('[BLEInterface] Bluetooth encendido otra vez: busco y reintento lo pendiente'); // i18n-ok: registro para el diagnóstico
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar
     setTimeout(function() {
@@ -554,6 +554,10 @@ const _BLE_CONNECTION_METHODS_BASE = {
       try { self._flushAllPendingMessages(); } catch (e) {}
       // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
       try { if (btBuscarAlEncender(self) && !self.isScanning && typeof self.toggleScan === 'function') self.toggleScan(); } catch (e) {}
+      // btoffpromesa: se tocó «Visible» con el Bluetooth apagado: al encenderse se anuncia (vale 2 min, como la búsqueda)
+      var adv = self._advWantedAt && Date.now() - self._advWantedAt < 2 * 60000; self._advWantedAt = 0;
+      if (adv) { try { btAvisoCerrar(); } catch (e) {} }
+      try { if (adv && !self.isAdvertising && typeof self.toggleVisibility === 'function') self.toggleVisibility(); } catch (e) {}
     }, 800);
   },
 

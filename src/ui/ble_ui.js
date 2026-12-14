@@ -122,6 +122,16 @@ export const BLE_UI_METHODS = {
       : t('add_near_list_off', 'Toca «Buscar» para encontrar teléfonos con Nexbeat cerca. Tus contactos están en Chats.');
     list.appendChild(hint);
   },
+  // btoffpromesa (revisora 14-12): «Visible» con el Bluetooth apagado = el mismo aviso que «Buscar» (sin repetirlo); si pedía ANUNCIARSE,
+  // se recuerda y se anuncia al encenderse (_onBtState), sin lanzar una búsqueda que nadie pidió.
+  _visBtOff(err, start) {
+    var self = this;
+    if (!self._btOffErr(err)) return;
+    if (start) self._advWantedAt = Date.now();
+    var scanWanted = self._btScanWanted;
+    btOffAviso(self);
+    self._btScanWanted = scanWanted;
+  },
   toggleVisibility() {
     var self = this;
     if (self.isDummyMode) return Promise.resolve();
@@ -142,18 +152,18 @@ export const BLE_UI_METHODS = {
         }
         self.updateVisibilityButton();
         return Promise.resolve();
-      }).catch(function(err) { self._btOffErr(err); });
+      }).catch(function(err) { self._visBtOff(err, !self.isAdvertising); });
     } else { permsReady = true; }
     if (!permsReady) return Promise.resolve();
     if (!self.nativePlugin) return Promise.resolve();
     var promise;
     if (self.isAdvertising) {
       if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); }).catch(function(err) { self._btOffErr(err); }); // btoffpromesa
+      if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); }).catch(function(err) { self._visBtOff(err, false); }); // btoffpromesa
       self.isAdvertising = false;
     } else {
       if (_hasNativeMethod(self.nativePlugin, 'startAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'startAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function(err) { self._btOffErr(err); }); // btoffpromesa
+      if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); }).catch(function(err) { self._visBtOff(err, true); }); // btoffpromesa
       self.isAdvertising = true;
     }
     self.updateVisibilityButton();
@@ -507,6 +517,7 @@ export const BLE_UI_METHODS = {
       self._userScanTimer = setTimeout(function() { if (self.isScanning && !self._autoScanActive) { self.isScanning = false; self.updateScanButton(); } }, 16000);
     }).catch(function(e) {
       // btoffpromesa (nx1a93dbfe): con el Bluetooth apagado el nativo rechaza; antes quedaba sin atrapar y sin aviso
+      self._userScanWanted = 0; // no arrancó: nada que adoptar como del usuario
       if (self._btOffErr(e)) { btOffAviso(self); return; }
       console.warn('[BLEInterface] «Buscar» falló: ' + ((e && e.message) || e)); // i18n-ok: registro
     });
