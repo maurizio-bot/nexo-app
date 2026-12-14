@@ -18,7 +18,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 ## FOCO (dueño 14-12, 44 % del plan semanal sin cerrar nada grande) — manda sobre todo lo de abajo
 1. **Solo** cerrar 14 y 15 completos y los chicos 8, 9 y 12. Congelado hasta cerrar 14 y 15: 17, sin clave por NET, cola S, mejoras,
    refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt`.
-2. **Una sola rama por ejecutor a la vez**; nada en paralelo ni especulativo.
+2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
+   esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO.
 3. **Espera de CI: UN send_later de ≥ 25 min**; ningún turno de sondeo.
 4. **Subagentes con el modelo más barato** (`model: haiku`, o sonnet si no basta) para explorar y leer logs.
 5. **Validador solo para la seguridad de 14 y 15.**
