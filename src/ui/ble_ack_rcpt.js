@@ -114,9 +114,9 @@ export const ackRcpt = {
   _rcptPath(nx) {
     var b = this.ble;
     if (!b) return null;
-    if (b.lan && typeof b.lan.canReach === 'function' && b.lan.canReach(nx)) return { dev: 'lan:' + nx, via: 'Wi-Fi' };
+    if (b.lan && typeof b.lan.canReach === 'function' && (typeof b._caminoListo === 'function' ? b._caminoListo(nx, 'lan') : b.lan.canReach(nx))) return { dev: 'lan:' + nx, via: 'Wi-Fi' };
     var net = b.net;
-    if (net && typeof net.canReach === 'function' && (typeof b._netLlego === 'function' ? b._netLlego(nx) : net.canReach(nx))) return { dev: 'net:' + nx, via: 'internet' };
+    if (net && typeof net.canReach === 'function' && (typeof b._caminoListo === 'function' ? b._caminoListo(nx, 'net') : net.canReach(nx))) return { dev: 'net:' + nx, via: 'internet' };
     var bt = typeof b._bleReadyFor === 'function' ? b._bleReadyFor(nx) : null;
     if (bt) return { dev: bt, via: 'Bluetooth' };
     if (net && typeof net.mailboxOk === 'function' && net.mailboxOk(nx)) return { dev: 'net:' + nx, via: 'su buzón de internet' }; // i18n-ok: registro

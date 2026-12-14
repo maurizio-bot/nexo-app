@@ -154,8 +154,8 @@ export class BleAckSystem {
       dest = ble._rutaElegir(nx, 'file').e.orden[0];
       lanOk = dest === 'lan'; netOk = dest === 'net' || dest === 'gw';
     } else {
-      lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
-      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : net.canReach(nx))); dest = lanOk ? 'lan' : netOk ? 'net' : null;
+      lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && (typeof ble._caminoListo === 'function' ? ble._caminoListo(nx, 'lan') : ble.lan.canReach(nx))); // 14 E6a2: llega y es el bueno
+      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && (typeof ble._caminoListo === 'function' ? ble._caminoListo(nx, 'net') : net.canReach(nx))); dest = lanOk ? 'lan' : netOk ? 'net' : null;
     }
     if (!lanOk && !netOk) return 0;
     self._upgradedAt = self._upgradedAt || new Map();
@@ -277,7 +277,7 @@ export class BleAckSystem {
     var mtu = ble.getMtu(deviceId);
     if (!mtu || mtu > TINY_MTU) return deviceId;
     var cid = _normId((meta && meta.to) || (ble._macToNexoId && ble._macToNexoId.get(_normMac(deviceId))) || '');
-    if (!cid || !(typeof ble._netLlego === 'function' ? ble._netLlego(cid) : net.canReach(cid))) return deviceId;
+    if (!cid || !(typeof ble._caminoListo === 'function' ? ble._caminoListo(cid, 'net') : net.canReach(cid))) return deviceId; // 14 E6a2
     console.log('[ChatStream] Texto largo (' + Math.round(content.length / 1024) + ' KB) con el Bluetooth al mínimo (MTU ' + mtu + ') y ' + cid + ' en línea por internet: va por internet');
     return 'net:' + cid;
   }

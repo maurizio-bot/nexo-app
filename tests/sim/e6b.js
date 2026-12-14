@@ -26,7 +26,7 @@ const { importSrc, buildDir } = require('./srcmod');
   for (const f of fs.readdirSync(path.join(root, 'src', 'ui')).filter((n) => /\.js$/.test(n) && n !== 'lan.js' && n !== 'ble_startup.js' && n !== 'wifi_direct.js')) {
     fs.readFileSync(path.join(root, 'src', 'ui', f), 'utf8').split('\n').forEach((l, i) => {
       if (/^\s*\/\//.test(l)) return;
-      const m = l.replace(/_netLlego\([^)]*\) : [\w.]*net\w?\.canReach\([\w.]+\)/g, '').match(/(^|[^\w.])(\w+\.)*net\w?\.canReach\(/);
+      const m = l.replace(/(?:_netLlego|_caminoListo)\([^)]*\) : [\w.]*net\w?\.canReach\([\w.]+\)/g, '').match(/(^|[^\w.])(\w+\.)*net\w?\.canReach\(/);
       if (m && !/typeof \w+\.canReach/.test(m[0])) sueltos.push(f + ':' + (i + 1));
     });
   }
@@ -41,7 +41,7 @@ const { importSrc, buildDir } = require('./srcmod');
       Object.assign(net, { peers: new Map([[NX, { up: true }]]), pairs: new Set([NX]), relays: new Map([['r', { open: true, ws: {}, gw: !!o.gwOnly }]]),
         gw: { servingBt: () => !!o.sirvo }, peerReads: () => null, ble: null });
       net.has = () => true; net.pairs.has = () => true;
-      const ble = Object.assign(Object.create(BS), { net, lan: null, _bleReadyFor: () => (o.bt ? 'AA:BB' : null), calidad: { estDe: () => ({ i: o.i }), malo: () => false },
+      const ble = Object.assign(Object.create(BS), { net, lan: null, _bleReadyFor: () => (o.bt ? 'AA:BB' : null), calidad: { estDe: () => ({ i: o.i }), malo: (n, c) => !!(o.malo && o.malo[c]) },
         _deviceStates: new Map(), _linkView: new Map() });
       net.ble = ble; return { net, ble };
     };
@@ -61,6 +61,19 @@ const { importSrc, buildDir } = require('./srcmod');
     b.net.bothWifi = () => true; d.net.bothWifi = () => true; b.net.mailboxFilesOk = () => false; d.net.mailboxFilesOk = () => false;
     ok('vi_archivo_sirvo_por_bt_no_cuenta', _netArchivo(b.net, NX, { soloEnLinea: true }) === false && b.net.filesOk(NX) === true);
     ok('vi_archivo_sin_puente_cuenta', _netArchivo(d.net, NX, { soloEnLinea: true }) === true);
+    // (vii) 14 E6a2 (diseño fe1c256): los llamadores que DECIDEN enviar preguntan _caminoListo: internet MALO con el Bluetooth bueno → el
+    //       acuse sale por Bluetooth; internet MALO y ÚNICO camino → sale por internet (nunca se cierra el único). Rojo con _netLlego.
+    const { ackRcpt } = await importSrc('ui/ble_ack_rcpt.js');
+    const e1 = mk({ bt: true, malo: { net: true } }), e2 = mk({ bt: false, malo: { net: true } });
+    const p1 = ackRcpt._rcptPath.call({ ble: e1.ble }, NX), p2 = ackRcpt._rcptPath.call({ ble: e2.ble }, NX);
+    ok('vii_acuse_net_malo_sale_por_bt', p1 && p1.via === 'Bluetooth', JSON.stringify(p1));
+    ok('vii_acuse_net_malo_unico_sale', p2 && p2.via === 'internet', JSON.stringify(p2));
+    //       Wi-Fi local degradado (MALO) y ÚNICO camino → el acuse sale por Wi-Fi; con el Bluetooth bueno → por Bluetooth.
+    const conLan = (x, deg) => { x.ble.lan = { canReach: () => true, llego: () => true, estado: () => ({ degradado: deg }) }; x.net.peers = new Map(); x.net.relays = new Map(); return x; };
+    const l1 = conLan(mk({ bt: false }), true), l2 = conLan(mk({ bt: true }), true);
+    const q1 = ackRcpt._rcptPath.call({ ble: l1.ble }, NX), q2 = ackRcpt._rcptPath.call({ ble: l2.ble }, NX);
+    ok('vii_acuse_lan_malo_unico_sale', q1 && q1.via === 'Wi-Fi', JSON.stringify(q1));
+    ok('vii_acuse_lan_malo_sale_por_bt', q2 && q2.via === 'Bluetooth', JSON.stringify(q2));
   } catch (e) { ok('exc', false, String(e && e.stack || e).slice(0, 400)); }
   const fallos = Object.keys(r).filter((k) => r[k] === false);
   r.resultado = fallos.length ? 'FALLO' : 'OK';
