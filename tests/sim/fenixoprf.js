@@ -129,9 +129,11 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   const xorAll = (...a) => { const o = new Uint8Array(32); a.forEach((b) => { for (let i = 0; i < 32; i++) o[i] ^= b[i]; }); return o; };
   { const x = recB() || {};
     const a2 = x.pz ? await R.fxPinKey('24681357', x.pz.s, x.pz.i) : null;
-    const sinKs = a2 && x.share ? await openBlob(xorAll(hexU8(x.share), hexU8(x.kb), a2), x) : true;
+    // S7b · P-25 (Prueba-cambiada): la kb del guardián va atada a su trozo; el guardián la quita con lo suyo (el ataque más fuerte)
+    const kbX = x.share && x.kb ? hexU8((await R.fxKbGuardian(x.kb, idA, x.idx, x.share)) || x.kb) : null;
+    const sinKs = a2 && x.share ? await openBlob(xorAll(hexU8(x.share), kbX, a2), x) : true;
     let conKs = false;
-    if (O && a2 && nat.B.keystore && nat.B.keystore.has(alias)) { const xp = O.fxOprfEvalRef(nat.B.keystore.get(alias), O.fxOprfPunto(a2, idA).toHex(false)); conKs = await openBlob(xorAll(hexU8(x.share), hexU8(x.kb), O.fxOprfKpin(a2, xp)), x); }
+    if (O && a2 && nat.B.keystore && nat.B.keystore.has(alias)) { const xp = O.fxOprfEvalRef(nat.B.keystore.get(alias), O.fxOprfPunto(a2, idA).toHex(false)); conKs = await openBlob(xorAll(hexU8(x.share), kbX, O.fxOprfKpin(a2, xp)), x); }
     r.X1_sin_keystore_no_abre = !sinKs;
     r.X2_con_keystore_abre = conKs; }
 

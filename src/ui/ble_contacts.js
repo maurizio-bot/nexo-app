@@ -160,10 +160,13 @@ export const BLE_CONTACT_METHODS = {
     }));
   },
 
-  removeContact(deviceUUID, why) {
+  // o.unido: se unió a su NEXO ID nuevo (reinstaló): Fénix no purga lo que le guardo (lo necesita para recuperar su cuenta)
+  removeContact(deviceUUID, why, o) {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
       _removeBLEContact(deviceUUID);
+      // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
+      try { if (this.fenix && typeof this.fenix.onContactRemoved === 'function') this.fenix.onContactRemoved(deviceUUID, { unido: !!(o && o.unido) }).catch(function(eF) { console.warn('[FENIX] Al borrar el contacto: ' + ((eF && eF.message) || eF)); }); } catch (eF0) {}
       // 12-12 (revisora, raíz del «no se ven»): su dirección deja de constar como suya; si no, al volver se le trataba como contacto
       // y no se preguntaba quién es (el enlace caía sin identificarlo y no salía en «Agregar»)
       try {
@@ -300,7 +303,7 @@ export const BLE_CONTACT_METHODS = {
       _saveBLEContacts(all);
     }
     [self._lostPeers, self._pendingWake, self._resendBackoff, self._nexoIdToMac].forEach(function(m) { try { if (m && typeof m.delete === 'function') m.delete(oldNx); } catch (e) {} });
-    self.removeContact(oldNx, 'unido a su NEXO ID nuevo (teléfono reinstalado)');
+    self.removeContact(oldNx, 'unido a su NEXO ID nuevo (teléfono reinstalado)', { unido: true });
     var last = _lastVisible(merged); // 3183: el último que se VE
     if (last && typeof self.noteContactMessage === 'function') self.noteContactMessage(nx, _messagePreview(last.content || last.text, last.attachmentType), last.timestamp);
     console.log('[ADD] Unido ' + oldNx + ' → ' + nx + ' (mismo teléfono reinstalado): ' + a.length + ' mensaje(s) pasados');

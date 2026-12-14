@@ -134,7 +134,10 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   r.F1_reparto_s = await waitFor(() => contacts.every((x) => v2ok(x)), 150000);
   const stA = json(nat.A, 'nexo_fenix.json') || {};
   r.F1_regla = stA.r === 2 && stA.n === 4 && stA.t === 4 && !stA.pin;
-  r.F1_kbt_igual_en_todos = contacts.every((x) => store(x) && store(x).kb === stA.kb);
+  // S7b · P-25 (Prueba-cambiada): cada guardián tiene SU kb (distinta), y con su trozo da la de A (fxKbGuardian); antes, la misma en todos
+  const kbDe = async (x) => { const s = store(x); return s && R && R.fxKbGuardian ? R.fxKbGuardian(s.kb, idA, s.idx, s.share) : null; };
+  const kbsA = []; for (const x of contacts) kbsA.push(await kbDe(x));
+  r.F1_kbt_igual_en_todos = kbsA.every((k) => k === stA.kb) && new Set(contacts.map((x) => store(x) && store(x).kb)).size === contacts.length;
   r.F1_lista_firmada = contacts.every((x) => { const s = store(x); return s && s.ros && s.ros.nx === idA && contacts.every((y) => s.ros.cs.indexOf(id(y)) >= 0) && s.ros.g.length === 4; });
   r.F1_sin_llave_legible = contacts.every((x) => !(nat[x].files.get('nexo_fenix_store.json') || '').includes(stA.k || 'x'));
   // Los saludos de A ya en un segmento de mensajes (cifrado con la llave de ANTES de migrar: debe volver igual tras recuperar)

@@ -18,7 +18,7 @@ import { ShardCrypto } from './shard_crypto.js';
 import { _nextCombo, _recWindowOk } from './fenix_pure.js';
 import { e2eEncryptB64, e2eMyPublicKey, e2eDecryptToB64 } from '../vault/e2e_crypto.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
-import { fxDirect, fxKeyCandidates, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
+import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
@@ -240,7 +240,12 @@ export var fenixRecMixin = {
     var o = _nid(p.o);
     r.pieces[o] = r.pieces[o] || {};
     r.pieces[o][p.idx] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, by: from, fa: p.fa || null, r: p.r || 1, net: !!(info && info.net), kb: /^[0-9a-f]{64}$/.test(p.kb || '') };
-    if (/^[0-9a-f]{64}$/.test(p.kb || '')) (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
+    if (/^[0-9a-f]{64}$/.test(p.kb || '')) {
+      // S7b · P-25: desde ahora cada guardián tiene su kb (fxKbGuardian, atada a su trozo); un guardián con copia de antes, la común
+      var kbG = await fxKbGuardian(p.kb, o, p.idx, p.share);
+      if (kbG) (r.kbs[o] = r.kbs[o] || {})[kbG] = 1;
+      (r.kbs[o] = r.kbs[o] || {})[p.kb] = 1;
+    }
     if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
     var got = Object.keys(r.pieces[o]).length;
@@ -264,7 +269,12 @@ export var fenixRecMixin = {
     list.sort(function(a, b) { return (b.ep - a.ep) || (a.idx - b.idx); });
     var t = list[0].t, sc = new ShardCrypto();
     if (!(t >= 1) || list.length < t) return;
-    var kbs = Object.keys(r.kbs[o] || {}).map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
+    var kbsH = Object.keys(r.kbs[o] || {}), pz = r.pz[o], kp = null, a2 = null, opEv = null;
+    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo recibido (y tal cual: copias de antes)
+    for (var q = 0, nk = kbsH.length; q < nk; q++) {
+      for (var w = 0; w < list.length; w++) { var kq = await fxKbGuardian(kbsH[q], o, list[w].idx, list[w].share); if (kq && kbsH.indexOf(kq) < 0) kbsH.push(kq); }
+    }
+    var kbs = kbsH.map(_unhex);
     var v2 = list.some(function(p) { return p.r >= 2; });
     if (!kbs.length) { console.log('[FENIX] Hay ' + list.length + ' fragmentos pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
     if (pz) {
@@ -393,6 +403,9 @@ export var fenixRecMixin = {
     this.state = { v: 1, k: _hex(K), n: acc.n, t: acc.t, shares: shares, ep: ep, nodes: nodes, startedAt: now, restoredAt: now };
     if (keys.kb) { this.state.r = 2; this.state.kb = keys.kb; this.state.pin = !!keys.pz; }
     if (Array.isArray(acc.ks)) this.state.oldKs = acc.ks.filter(function(k) { return /^[0-9a-f]{64}$/.test(k || ''); }).slice(0, 8);
+    // S7b · P-18: los segmentos que devuelvan los guardianes pueden venir con la llave anterior: se re-cifran (_segRecifrar) y, mientras
+    // dura la marca de recuperada, ninguna llave anterior se suelta
+    if (this.state.oldKs && this.state.oldKs.length) { this.state.segPend = true; this.state.oldAt = now; }
     if (this.roto) { delete this.roto.state; delete this.roto.pz; } // 07-12: la cuenta recuperada sustituye a lo que no se podía leer
     if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
     await this._saveState();
