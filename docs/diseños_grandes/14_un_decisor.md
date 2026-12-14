@@ -98,6 +98,11 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   `queueKey`): un solo punto que decide cuándo reintentar. Roja `tests/sim/avisar.js`: (i) fuente: ningún archivo de L1 llama
   `_resendPendingMessages(` directo; (ii) dos avisos al mismo nx en el mismo instante → dos reintentos y dos líneas AVIS; (iii)
   avisos a 2,5 s y 15 s → dos reintentos; (iv) con `_e1Wait`/`_kxWaitOf`/backoff activos un aviso no los salta. L2 y L3 iguales después (L3 suma `ble_ack_incoming.js:711` y los 9 de fuera de la tabla).
+  **E4 L2 (B, 14-12 06:15; L1 publicada 3514007):** mismo patrón y mismas condiciones (solo anotar causa, cada sitio conserva su
+  retraso, sin juntar, por `_resendPendingMessages`): `ble_jump_send.js:44` (en el acto, 'salto_listo') · `ble_startup.js:537`
+  (en el acto, 'arranque') · `ble_native_events.js:164` (en el acto, 'nativo_enlace') · `ble_link_view.js:248` (retraso 0/500 según
+  `seeded`, 'vista_enlace') · `ble_interface.js:357` (en el acto, 'interfaz'). Roja: avisar.js (i) suma los 5 archivos de L2;
+  falsos de pruebas que copian estos métodos reciben `_avisar` (subagente revisa hermanos antes de subir).
 - **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
 
