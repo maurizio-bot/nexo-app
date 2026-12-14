@@ -28,5 +28,6 @@
 ## Esperando al dueño
 - Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · pregunta del registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d · ¿borrar ≈45 ramas viejas?
 ## Cuidado
+- **Lote de bloqueos f036743 (dueño):** gancho de silencio activo (chico 12 hecho), B17 aviso + B17b, **B7 candado por paquete de vuelta en subir.js** (tomar candado antes de revisar/publicar). Pendiente aparte: registrar gancho_bash/gancho_stop y parches L1 reglas_v3 / candado_revisora.
 - Diseño → revisora ANTES de código. `Prueba-cambiada:` (B19). Commit y push separados. i18n en los 16 `xx_b.js`; Kotlin nuevo en Plugin*.kt; nombre NUNCA en el anuncio BT; nunca compilar la web en el repo.
 - Revisión de paquetes grandes de seguridad: con un subagente (lee el código, no la conclusión) para no inflar el contexto.

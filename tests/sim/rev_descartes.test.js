@@ -17,5 +17,8 @@ ok('D3_mencion_no_descarta', descartadas('rev/3d92abe · APROBADO · CAMBIOS').s
 ok('D4_vacio', descartadas('').size === 0 && descartadas(null).size === 0);
 ok('D5_sin_repo', descartadasRepo(() => { throw new Error('sin archivo'); }).size === 0);
 ok('D6_repo', descartadasRepo(() => t).has('3d92abe'));
+// D7 (14-12, cbfedf0 quitó la llamada): `revisar` vuelve a mirar las otras rev/* (B17) y deja fuera las DESCARTADAS (B17b)
+const sub = require('fs').readFileSync(require('path').join(__dirname, 'subir.js'), 'utf8');
+ok('D7_revisar_llama_b17', /pend\s*=\s*revisionesPendientes\(\)/.test(sub));
 console.log('REV_DESCARTES ' + JSON.stringify({ resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
 process.exit(fallos.length ? 1 : 0);
