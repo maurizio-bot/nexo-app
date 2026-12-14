@@ -1,6 +1,6 @@
 // Prueba destructiva 3247, zona 3 (IDENTIDAD: la que más reputación arriesga; bitchat y Bridgefy cayeron por suplantación). «ROJA ANTES».
 //  I1 (decisión A) un mensaje CIFRADO y SIN id de alguien que no es contacto va a Solicitudes; antes lo agregaba solo con su nombre.
-//  I2 una 'acc' a MI solicitud con el código de la invitación pero con una clave que NO es la de su enlace y sin firma va a la bandeja;
+//  I2 una 'acc' a MI solicitud con el código de la invitación pero con una clave que NO es la de su enlace y sin firma se DESCARTA (S8);
 //     antes agregaba sola. Contraprueba: con la clave de su enlace sigue agregando sola (invitacion.js I8).
 //  I3 una solicitud firmada por SU clave (auto-certificada) cuyo NEXO ID no sale de esa clave: sgOk = false (antes true: «clave
 //     cambiada» propuesta por cualquiera que conozca el ID). Contraprueba: con un ID que sí sale de la clave, sgOk = true.
@@ -100,7 +100,7 @@ async function kx(K, from) { const p = { type: 'kx', from, pk: K.pk, ts: Date.no
   const a6 = await bi._kxCheck(p6); bi._kxNonces = null; delete bi._kxNonces; // «reinicio»: lo de memoria se va
   const b6 = await bi._kxCheck(p6);
   r.I6 = { primera: a6, tras_reiniciar: b6 };
-  const ok = { I1: !r.I1.contacto_creado && r.I1.en_solicitudes, I2: !r.I2.agregado_solo && r.I2.en_bandeja, I3: r.I3.llega && r.I3.sgOk_sin_id === false && r.I3.sgOk_con_id === true,
+  const ok = { I1: !r.I1.contacto_creado && r.I1.en_solicitudes, I2: !r.I2.agregado_solo && !r.I2.en_bandeja, /* S8 (validador 3): sin firma ni esa clave guardada → descartada, ni a la bandeja */ I3: r.I3.llega && r.I3.sgOk_sin_id === false && r.I3.sgOk_con_id === true,
     I4: !r.I4.acc_sin_sellar_pasa && r.I4.req_sin_sellar_pasa, I5: !r.I5.fija_sin_id && r.I5.fija_con_id, I6: r.I6.primera === 'fresh' && r.I6.tras_reiniciar === 'valid' };
   r.ok = ok;
   r.resultado = Object.values(ok).every(Boolean) ? 'OK' : 'FALLO';
