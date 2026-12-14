@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Yanınızda biri olduğunda daha iyi çalışır: Bluetooth açıkken Nexbeat'i açmasını isteyin.",
   bt_aviso_t: "Bluetooth kapalı",
   bt_aviso_s: "İnternet olmadan bile yakındakileri bulmak için açın. Açılır açılmaz aramaya başlarım.",
+  bt_aviso_s_vis: "İnternet olmadan bile yakındakileri bulmak için açın. Açılır açılmaz görünür olurum.",
   bt_aviso_on: "Bluetooth'u aç",
   bt_aviso_no: "Şimdi değil",
   bt_aviso_manual: "Hızlı ayarlardan açın",

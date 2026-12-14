@@ -44,8 +44,9 @@ export function btAdvAlEncender(bi) {
   return ok;
 }
 
-/** Bluetooth apagado al buscar: aviso con «Activar Bluetooth»; al encenderse, se busca sola. */
-export function btOffAviso(bi) {
+/** Bluetooth apagado al buscar: aviso con «Activar Bluetooth»; al encenderse, se busca sola. vis: lo pidió «Visible» (dueño 13-12 21:14:
+ *  el texto dice «me hago visible» en lugar de «empiezo a buscar»). */
+export function btOffAviso(bi, vis) {
   if (!bi || typeof document === 'undefined') return;
   bi._btScanWanted = Date.now();
   try { bi.updateStatusBar(t('bt_aviso_t', 'El Bluetooth está apagado')); } catch (e) {}
@@ -54,7 +55,7 @@ export function btOffAviso(bi) {
   _styles();
   var ov = _el('div'); ov.id = 'nx-btaviso'; ov.setAttribute('role', 'dialog');
   ov.appendChild(_el('div', 'bt', t('bt_aviso_t', 'El Bluetooth está apagado')));
-  ov.appendChild(_el('div', 'bs', t('bt_aviso_s', 'Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, empiezo a buscar.')));
+  ov.appendChild(_el('div', 'bs', vis ? t('bt_aviso_s_vis', 'Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, me hago visible.') : t('bt_aviso_s', 'Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, empiezo a buscar.')));
   var on = _el('button', 'bp', t('bt_aviso_on', 'Activar Bluetooth')); on.id = 'nx-btaviso-on';
   var no = _el('button', 'bn', t('bt_aviso_no', 'Ahora no')); no.id = 'nx-btaviso-no';
   ov.append(on, no);

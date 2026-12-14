@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Ça marche mieux avec quelqu’un à côté de toi : demande-lui d’ouvrir Nexbeat avec le Bluetooth activé.",
   bt_aviso_t: "Le Bluetooth est désactivé",
   bt_aviso_s: "Active-le pour trouver les personnes à proximité, même sans internet. Dès qu’il est activé, je commence à chercher.",
+  bt_aviso_s_vis: "Active-le pour trouver les personnes à proximité, même sans internet. Dès qu’il est activé, je deviens visible.",
   bt_aviso_on: "Activer le Bluetooth",
   bt_aviso_no: "Pas maintenant",
   bt_aviso_manual: "Active-le depuis les réglages rapides",

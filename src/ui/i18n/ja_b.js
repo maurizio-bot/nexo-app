@@ -526,6 +526,7 @@ export default {
   guia_p4b: "そばに誰かいると一番うまくいきます：Bluetooth をオンにして Nexbeat を開いてもらってください。",
   bt_aviso_t: "Bluetooth がオフです",
   bt_aviso_s: "オンにすると、インターネットがなくても近くの人を見つけられます。オンになったらすぐに検索を始めます。",
+  bt_aviso_s_vis: "オンにすると、インターネットがなくても近くの人を見つけられます。オンになったらすぐに表示されるようにします。",
   bt_aviso_on: "Bluetooth をオン",
   bt_aviso_no: "今はしない",
   bt_aviso_manual: "クイック設定からオンにしてください",

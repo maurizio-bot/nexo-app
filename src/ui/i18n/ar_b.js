@@ -526,6 +526,7 @@ export default {
   guia_p4b: "يعمل أفضل مع شخص بجانبك: اطلب منه فتح Nexbeat وتشغيل Bluetooth.",
   bt_aviso_t: "Bluetooth متوقف",
   bt_aviso_s: "شغّله للعثور على أشخاص قريبين، حتى دون Internet. بمجرد تشغيله، سأبدأ البحث.",
+  bt_aviso_s_vis: "شغّله للعثور على أشخاص قريبين، حتى دون Internet. بمجرد تشغيله، سأصبح مرئيًا.",
   bt_aviso_on: "تشغيل Bluetooth",
   bt_aviso_no: "ليس الآن",
   bt_aviso_manual: "شغّله من الإعدادات السريعة",

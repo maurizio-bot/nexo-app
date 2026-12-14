@@ -129,7 +129,7 @@ export const BLE_UI_METHODS = {
     if (!self._btOffErr(err)) return;
     if (start) self._advWantedAt = Date.now();
     var scanWanted = self._btScanWanted;
-    btOffAviso(self);
+    btOffAviso(self, !!start && !scanWanted); // dueño 13-12 21:14: con «Visible», «me hago visible»
     self._btScanWanted = scanWanted;
   },
   toggleVisibility() {

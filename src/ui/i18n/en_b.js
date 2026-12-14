@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Works best with someone next to you: ask them to open Nexbeat with Bluetooth on.",
   bt_aviso_t: "Bluetooth is off",
   bt_aviso_s: "Turn it on to find people nearby, even with no internet. As soon as it's on, I'll start searching.",
+  bt_aviso_s_vis: "Turn it on to find people nearby, even with no internet. As soon as it's on, I'll become visible.",
   bt_aviso_on: "Turn on Bluetooth",
   bt_aviso_no: "Not now",
   bt_aviso_manual: "Turn it on from quick settings",

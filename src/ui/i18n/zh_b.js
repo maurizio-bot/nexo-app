@@ -526,6 +526,7 @@ export default {
   guia_p4b: "身边有人时效果最好：请对方打开 Nexbeat 并开启蓝牙。",
   bt_aviso_t: "蓝牙已关闭",
   bt_aviso_s: "打开蓝牙即可找到附近的人，即使没有网络。一打开我就开始搜索。",
+  bt_aviso_s_vis: "打开蓝牙即可找到附近的人，即使没有网络。一打开我就变为可见。",
   bt_aviso_on: "打开蓝牙",
   bt_aviso_no: "以后再说",
   bt_aviso_manual: "请从快捷设置中打开",

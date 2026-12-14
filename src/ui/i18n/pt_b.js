@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Funciona melhor com alguém do seu lado: peça para abrir o Nexbeat com o Bluetooth ligado.",
   bt_aviso_t: "O Bluetooth está desligado",
   bt_aviso_s: "Ligue para encontrar quem está por perto, mesmo sem internet. Assim que ligar, começo a buscar.",
+  bt_aviso_s_vis: "Ligue para encontrar quem está por perto, mesmo sem internet. Assim que ligar, fico visível.",
   bt_aviso_on: "Ativar Bluetooth",
   bt_aviso_no: "Agora não",
   bt_aviso_manual: "Ligue pelas configurações rápidas",

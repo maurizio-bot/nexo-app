@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Hiệu quả nhất khi có người ở cạnh bạn: nhờ họ mở Nexbeat và bật Bluetooth.",
   bt_aviso_t: "Bluetooth đang tắt",
   bt_aviso_s: "Bật lên để tìm người ở gần, kể cả khi không có Internet. Ngay khi bật, mình sẽ bắt đầu tìm.",
+  bt_aviso_s_vis: "Bật lên để tìm người ở gần, kể cả khi không có Internet. Ngay khi bật, mình sẽ hiện ra.",
   bt_aviso_on: "Bật Bluetooth",
   bt_aviso_no: "Để sau",
   bt_aviso_manual: "Bật từ cài đặt nhanh",

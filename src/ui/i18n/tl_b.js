@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Mas maganda kapag may katabi ka: pabuksan sa kanya ang Nexbeat nang naka-on ang Bluetooth.",
   bt_aviso_t: "Naka-off ang Bluetooth",
   bt_aviso_s: "I-on ito para makahanap ng tao sa malapit, kahit walang internet. Pagka-on, magsisimula akong maghanap.",
+  bt_aviso_s_vis: "I-on ito para makahanap ng tao sa malapit, kahit walang internet. Pagka-on, makikita na ako.",
   bt_aviso_on: "I-on ang Bluetooth",
   bt_aviso_no: "Hindi muna",
   bt_aviso_manual: "I-on mula sa quick settings",

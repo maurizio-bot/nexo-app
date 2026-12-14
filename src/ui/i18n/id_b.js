@@ -526,6 +526,7 @@ export default {
   guia_p4b: "Paling baik dengan seseorang di samping Anda: minta dia membuka Nexbeat dengan Bluetooth menyala.",
   bt_aviso_t: "Bluetooth mati",
   bt_aviso_s: "Nyalakan untuk menemukan orang di sekitar, bahkan tanpa internet. Begitu menyala, saya mulai mencari.",
+  bt_aviso_s_vis: "Nyalakan untuk menemukan orang di sekitar, bahkan tanpa internet. Begitu menyala, saya jadi terlihat.",
   bt_aviso_on: "Nyalakan Bluetooth",
   bt_aviso_no: "Nanti saja",
   bt_aviso_manual: "Nyalakan dari setelan cepat",

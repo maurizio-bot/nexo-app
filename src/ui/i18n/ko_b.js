@@ -526,6 +526,7 @@ export default {
   guia_p4b: "옆에 누군가 있을 때 가장 잘 돼요: Bluetooth를 켜고 Nexbeat를 열어 달라고 하세요.",
   bt_aviso_t: "Bluetooth가 꺼져 있어요",
   bt_aviso_s: "인터넷 없이도 근처 사람을 찾으려면 켜세요. 켜지는 즉시 찾기 시작할게요.",
+  bt_aviso_s_vis: "인터넷 없이도 근처 사람을 찾으려면 켜세요. 켜지는 즉시 보이게 할게요.",
   bt_aviso_on: "Bluetooth 켜기",
   bt_aviso_no: "나중에",
   bt_aviso_manual: "빠른 설정에서 켜세요",

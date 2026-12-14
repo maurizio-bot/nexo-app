@@ -527,6 +527,7 @@ export default {
   guia_p4b: "Funciona mejor con alguien a tu lado: pídele que abra Nexbeat con el Bluetooth encendido.",
   bt_aviso_t: "El Bluetooth está apagado",
   bt_aviso_s: "Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, empiezo a buscar.",
+  bt_aviso_s_vis: "Enciéndelo para encontrar a quien está cerca, aunque no haya internet. En cuanto se encienda, me hago visible.",
   bt_aviso_on: "Activar Bluetooth",
   bt_aviso_no: "Ahora no",
   bt_aviso_manual: "Enciéndelo desde los ajustes rápidos",
