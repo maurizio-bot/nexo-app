@@ -737,14 +737,16 @@ export const ackIncoming = {
   _srSigned(deviceId, peerNexoId, msg) {
     var nx = _normId(peerNexoId), c = this._contactOf(null, nx);
     // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
-    if (!c || c.proto !== 2 || !c.publicKey) return Promise.resolve(true);
+    if (!c || c.proto !== 2) return Promise.resolve(true); // solo protocolo 1 sin firma (validador cond. k3)
+    if (!c.publicKey) { msg._why = 'sin clave del contacto'; return Promise.resolve(false); }
+    var kk = String(c.publicKey).slice(-16); // cond. k2: el número va atado a la clave aceptada del contacto
     // 24-11 (diagnóstico S24 08:41: TODAS las respuestas de Roberto, 3142, «sin firma válida»): el número se guardaba por ENLACE (deviceId)
     // y uno solo: al pedir la sincronía dos o tres veces seguidas (al conectar, al volver la app, por cada enlace) cada pedido pisaba al
     // anterior, y la dirección del enlace no siempre se escribe igual al pedir y al contestar. Ahora se guardan los números pendientes por
     // CONTACTO (varios, 2 min cada uno) y la respuesta vale si firma cualquiera de ellos; cada número sirve una sola vez.
     _ssLoad(this);
     var list = this._ssNonces.get(nx) || [], now = Date.now(), n = String(msg.n || '');
-    var want = list.filter(function(w) { return w.n === n && now - w.at <= SS_TTL; })[0];
+    var want = list.filter(function(w) { return w.n === n && w.k === kk && now - w.at <= SS_TTL; })[0];
     // 06-12 (diag. manual S24 3226 19:05 y automático 3212 14:35: «sin firma válida o vencida» al volver a la app para 3 contactos, con
     // la sincronía del mismo contacto hecha 40 ms después): el registro no decía POR QUÉ. Ahora lo dice (msg._why): «repetida» = ese
     // número ya se usó con una respuesta buena (llegó dos veces: relé + lo recibido en segundo plano, o dos caminos): la sincronía ya
@@ -778,7 +780,8 @@ export const ackIncoming = {
         _ssLoad(self);
         var snx = _normId(peerNexoId), now0 = Date.now();
         var pend = (self._ssNonces.get(snx) || []).filter(function(w) { return now0 - w.at <= SS_TTL; }).slice(-7);
-        pend.push({ n: n, at: now0 });
+        var cc = typeof self._contactOf === 'function' ? self._contactOf(null, snx) : null;
+        pend.push({ n: n, at: now0, k: cc && cc.publicKey ? String(cc.publicKey).slice(-16) : '' }); // k2: si la clave cambia, el número no vale
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         _ssSave(self);
