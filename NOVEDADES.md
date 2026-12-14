@@ -21,8 +21,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguro ante cortes de luz o reinicios: los mensajes, los archivos (también los grandes y los del paso de cuenta) se guardan completos antes de darlos por recibidos; un archivo grande cortado sigue desde lo que de verdad quedó guardado.
-- Con datos móviles de pago, la app usa primero los caminos gratis (Wi-Fi, Bluetooth) y solo sube a datos si el Bluetooth no confirma a tiempo; un Wi-Fi compartido desde otro teléfono cuenta como de pago.
+- Mensajes y archivos se guardan completos antes de darse por recibidos (a salvo de cortes y reinicios); un archivo grande cortado sigue desde lo guardado.
+- Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.
 </es-419>
 <!-- /APK -->
 
