@@ -217,6 +217,13 @@ export var BLE_LINK_VIEW_METHODS = {
     // paso 2: no probó ser ese contacto → para la app es un enlace sin dueño (aunque la libreta guarde esa dirección como suya)
     var idFail = self._linkIdFail.get(mac);
     if (idFail && peer && _normId(peer) === idFail) { peer = null; contact = null; }
+    // velocidad V6 (14-12, rev/74bf799): la entrada de connectedDevices se crea al conectar (ble_native_events.js:140) con el dueño de ESE
+    // momento (null si aún no era contacto: «Agregar» de cerca) y nadie la ponía al día cuando el enlace pasaba a ser de alguien sin dejar
+    // de estar listo (el return de abajo). Un solo sitio: el dueño de la entrada = el de este enlace (null si no probó ser suyo).
+    var cd0 = self.connectedDevices.get(deviceId);
+    if (cd0 && (peer || idFail) && _normId(cd0.deviceUUID || '') !== _normId(peer || '')) {
+      cd0.deviceUUID = peer || null; if (!cd0.name && contact && contact.name) cd0.name = contact.name;
+    }
     // la dirección ya está lista (por este enlace o por el del otro papel): solo se apunta la vida y el MTU…
     if (_isReady(st)) {
       self._linkEpoch.set(e.link, e.since); self._linkMtuSet(mac, e.mtu);
@@ -245,7 +252,7 @@ export var BLE_LINK_VIEW_METHODS = {
       self._notifyPeerReady(deviceId, peer);
       if (typeof self._knownHere === 'function' && !self._knownHere(deviceId)) self._linkReadyUnknown(deviceId); // 12-12: un ex-contacto
       setTimeout(function() { try { self._linkGreetSync(deviceId, peer); } catch (e3) {} }, seeded ? 0 : 300);
-      setTimeout(function() { try { self._resendPendingMessages(peer); } catch (e4) {} }, seeded ? 0 : 500);
+      setTimeout(function() { try { self._avisar(peer, 'vista_enlace'); } catch (e4) {} }, seeded ? 0 : 500);
     } else if (seeded && typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263: heredado sin saber de quién es
     else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012: «Agregar»: preguntar quién es YA
   },
@@ -388,7 +395,7 @@ export var BLE_LINK_VIEW_METHODS = {
         try {
           var cal = self.calidad, su = cal && typeof cal.estDe === 'function' ? cal.estDe(nx) : null;
           var pres = !!(self.net && typeof self.net.elPrestado === 'function' && self.net.elPrestado(nx)); // 🔴 3: su internet es doble salto
-          if (su && !reglaP3(null, su, { netOk: !!(self.net && self.net.canReach(nx)), enlace: false, elPrestado: pres }).pedirBt) {
+          if (su && !reglaP3(null, su, { netOk: !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))), enlace: false, elPrestado: pres }).pedirBt) {
             if (!self._p3Lleno || !self._p3Lleno[nx]) { (self._p3Lleno = self._p3Lleno || {})[nx] = 1; console.log('[CALIDAD] ' + nx + ' está lleno (' + su.l + ' enlaces BT) y hay internet: no le pido enlace Bluetooth nuevo'); }
             return;
           }

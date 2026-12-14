@@ -117,7 +117,7 @@ export class Calls {
     if (!c || c.state !== 'active' || c.dir !== 'out' || !p2p || !p2p.enabled() || p2p.ready(c.nx) || p2p.trying(c.nx)) return;
     if (Date.now() < (c.p2pRetryAt || 0)) return;
     var lan = ble && ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(c.nx);
-    var net = ble && ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(c.nx);
+    var net = ble && ble.net && typeof ble.net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(c.nx) : ble.net.canReach(c.nx));
     if ((lan && !this._flojo(c)) || !net) return; // misma Wi-Fi BUENA: ya va directo (E4: floja, se prepara); sin internet con él: nada
     p2p.start(c.nx);
   }
@@ -160,7 +160,7 @@ export class Calls {
     // relés); aquí solo se dan los hechos y se traduce su carril al enlace. Dueño 13-11: la conexión DIRECTA por internet (WebRTC) lleva voz
     // y vídeo con calidad de Wi-Fi. #dueño: sin enlace directo, por INTERNET (relés): la llamada funciona aunque no estén cerca ni en el mismo
     // Wi-Fi y se mantiene si se cae el Bluetooth/Wi-Fi (failover: _sendFrame reelige cada vez). preferBle: con Bluetooth, el Wi-Fi no cuenta.
-    var net = !!(ble.net && typeof ble.net.canReach === 'function' && ble.net.canReach(nx));
+    var net = !!(ble.net && typeof ble.net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx)));
     // E4 (07-12, CAMBIO_CAMINOS_PLAN; M11d/C8): la CALIDAD medida de cada camino entra como hecho `malo` (calidad_live: el peor entre lo mío
     // y lo que me dijo él con «cq», así los DOS teléfonos cambian a la vez): elegir() salta el camino en MALO mientras haya otro listo que no
     // lo esté (todos malos → el de siempre). La llamada no se corta: cada trama vuelve a preguntar (_sendPacket) y el otro acepta la voz por

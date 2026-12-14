@@ -105,7 +105,7 @@ export const ackFiles = {
         var eg = new Error('Archivo grande: espera Tor directo o el Wi-Fi local; queda pendiente'); eg.code = 'PEER_ABSENT'; eg.espera = 'grande'; // i18n-ok: registro. PEER_ABSENT = queda pendiente (⏳) para TODOS los que llaman (send.js, ble_ack.js), nunca «!»
         return Promise.reject(eg);
       }
-      var netOk = net && typeof net.canReach === 'function' && net.canReach(cid) && _netArchivo(net, cid, { len: data ? data.length : undefined, tope: NET_MAX_B64_BYTES, soloEnLinea: !data }); // 07-12 (C1): lo decide elegir.js
+      var netOk = net && typeof net.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cid) : net.canReach(cid)) && _netArchivo(net, cid, { len: data ? data.length : undefined, tope: NET_MAX_B64_BYTES, soloEnLinea: !data }); // 07-12 (C1): lo decide elegir.js
       if (!netOk) {
         var en = new Error('Contacto no disponible: queda pendiente'); en.code = 'PEER_ABSENT';
         return Promise.reject(en);

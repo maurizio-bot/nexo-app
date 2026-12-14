@@ -103,8 +103,8 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   // 1. A encuentra puentes
   r.puentes_s = await waitFor(() => netA.gw && typeof netA.gwOnly === 'function' && netA.gwOnly() && netA.gw.bridges.size >= 2, 60000);
   r.puentes = netA.gw ? netA.gw.summary().bridges.length : 0;
-  // a un contacto con Bluetooth directo listo (B2) no se le escribe «por internet» a través del Bluetooth de otro
-  r.b2_por_bluetooth = !!(netA.gwOnly && netA.gwOnly() && !netA.canReach(idB2) && A.win.bleInterface.linkOf(idB2) === 'bluetooth');
+  // a un contacto con Bluetooth directo listo (B2) no se le escribe «por internet» a través del Bluetooth de otro (14 E6b: la política vive en _netLlego; canReach solo dice «llego»)
+  r.b2_por_bluetooth = !!(netA.gwOnly && netA.gwOnly() && !A.win.bleInterface._netLlego(idB2) && A.win.bleInterface.linkOf(idB2) === 'bluetooth');
   const has = (P, other, t, own) => async () => (await P.win.vaultLoadMessages(other)).some((m) => !!m._own === !!own && String(m.content).trim() === t);
   const status = async (P, other, t) => { const m = (await P.win.vaultLoadMessages(other)).find((x) => x._own && String(x.content).trim() === t); return m ? m.status : null; };
   // 2. A → C por el puente

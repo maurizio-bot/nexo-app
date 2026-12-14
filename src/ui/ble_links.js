@@ -30,7 +30,7 @@ export const BLE_LINK_METHODS = {
     this._lostPeers.delete(nx);
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
-    this._resendPendingMessages(nx);
+    this._avisar(nx, 'enlace_nuevo');
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) { _rutaErr(this, 'upgradeLinks.lan', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: 'wifi' });
   },
@@ -77,7 +77,7 @@ export const BLE_LINK_METHODS = {
       if (!d) return false;
       var st = self._getDeviceState(d);
       if (!_vNx(d) && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY)) return true;
-      return !!(_netNx(d) && self.net && self.net.canReach(nx)); // sigue por internet
+      return !!(_netNx(d) && self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))); // sigue por internet
     };
     // Textos esperando confirmación y envíos por trozos siguen, cada uno con el orden de su tipo (06-12, hallazgo 5)
     var dst = self._relinkPorTipo(_lanId(nx), nx, { causa: 'wl_caido' }, vale);
@@ -151,7 +151,7 @@ export const BLE_LINK_METHODS = {
     var next = dst.text || dst.file;
     if (next) {
       console.warn('[BLEInterface] BT de ' + nx + ' soltó un mensaje (muerto): re-ruteo a ' + next + ' (lo salto ' + Math.round(ttl / 1000) + ' s' + (n > 1 ? ', soltada n.º ' + n : '') + ')');
-      if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
+      if (typeof this._avisar === 'function') this._avisar(nx, 'bt_solto');
     }
   },
   // M9b paso 3 / M11c (06-12): un fallo TIPIFICADO del Bluetooth (bt_fallos → `nexo:ruta:error`) se le pasa al que decide. Si elegir()
@@ -166,7 +166,7 @@ export const BLE_LINK_METHODS = {
     if (!/: cambia$/.test(ru.e.motivo) || !bt || !ru.id || ru.id === bt) return;
     console.log('[RUTA] ' + nx + ': ' + ru.e.motivo + ' → lo que iba por el Bluetooth sale por ' + ru.e.orden[0]); // i18n-ok: registro
     if (this.ackSystem && typeof this.ackSystem.relink === 'function') this.ackSystem.relink(bt, ru.id, { causa: dv2c(ru.e.motivo) });
-    if (typeof this._resendPendingMessages === 'function') this._resendPendingMessages(nx);
+    if (typeof this._avisar === 'function') this._avisar(nx, 'ruta_cambia');
   },
   // Enlace nuevo listo (o prueba explícita): borra la marca y la racha.
   _clearBleDead(mac) { var nd = _normMac(mac); if (nd && this._bleDeadUntil) this._bleDeadUntil.delete(nd); if (nd && this._bleDeadStrikes) this._bleDeadStrikes.delete(nd); },
@@ -208,7 +208,7 @@ export const BLE_LINK_METHODS = {
     this._lostPeers.delete(nx);
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
-    this._resendPendingMessages(nx);
+    this._avisar(nx, 'enlace_nuevo');
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nx, id); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1? se le pide el 2
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
@@ -245,7 +245,7 @@ export const BLE_LINK_METHODS = {
     var cs = (self.net && typeof self.net._netContacts === 'function') ? self.net._netContacts() : [];
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (nx && typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(nx); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
+      if (nx && typeof self._avisar === 'function') { try { self._avisar(nx, 'net_en_linea'); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
     });
   },
 
@@ -453,13 +453,16 @@ export const BLE_LINK_METHODS = {
     // 3207: llegó de CERCA: se agrega como un teléfono cercano (su dirección y su paquete del kx) y se le contesta por el enlace
     // directo; también por internet si hay (allí, con la misma llave, también queda agregado)
     if (req.near && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, req.name || '', req.pk, req.dev || null);
+      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null));
       _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
       if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
-      self._sendNear(nx, 'acc', req.dev || null);
-      if (!self.net) return Promise.resolve();
-      var _mpn = myProfile();
-      return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
+      // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
+      return keysP.then(function() {
+        self._sendNear(nx, 'acc', req.dev || null);
+        if (!self.net) return;
+        var _mpn = myProfile();
+        return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
+      });
     }
     self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk, nt: 1 }], null, { quiet: true });
     self._reqSave('nexo_req_in', inbox.filter(function(x) { return x.id !== nx; }));
@@ -475,7 +478,10 @@ export const BLE_LINK_METHODS = {
     // sellado, mi «sí» va sellado con su clave
     if (req.inv && req.ic) accX.ic = req.ic;
     if (req.sl) accX.sealTo = req.pk;
-    return (self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : Promise.resolve()).catch(function() {});
+    // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
+    return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
+      return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;
+    }).catch(function() {});
   },
 
   // Eliminar una solicitud entrante (no se agrega nada)
@@ -503,7 +509,7 @@ export const BLE_LINK_METHODS = {
       // _wakeSleepingPeer no lo tocaba al abrir el chat («ya hay enlace vivo») y el bucle de toques por pendientes lo daba por
       // «ya alcanzable» y lo BORRABA: un texto llevaba 25 h ⏳ sin un solo toque FCM. «internet» = EN LÍNEA por internet
       // (canReach, lo que ya usa _linkUp); si no lo está, sigue (puente Jump o nada).
-      if (this.net && typeof this.net.canReach === 'function' && this.net.canReach(nx)) return 'internet';
+      if (this.net && typeof this.net.canReach === 'function' && (typeof this._netLlego === 'function' ? this._netLlego(nx) : this.net.canReach(nx))) return 'internet';
     } else {
       var st = dev ? this._getDeviceState(dev).state : null;
       if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) return 'bluetooth';

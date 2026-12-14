@@ -3,7 +3,7 @@ import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
-import { elegir } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
+import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
@@ -93,6 +93,7 @@ export function _rutaErr(owner, tag, e) {
 
 // Diag. 3232: una solicitud de cerca vale para firmar la prueba de vida del enlace mientras está en curso (como _nearReadyHook)
 const ADD_KEYS_MS = 600000;
+const KEYS_NOW_MAX_MS = 1500; // 14-12: tope de espera de las llaves al nativo antes de aceptar
 // Métodos de BLEInterface: ARRANQUE y vuelta de la app: contactos, NEXO ID, estados viejos, a qué enlace va cada contacto, MTU, primer plano / segundo plano.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 export const bleStartup = {
@@ -141,6 +142,8 @@ export const bleStartup = {
     // M9b paso 3 (06-12): los fallos tipificados del Bluetooth van al que decide el camino (ble_links._rutaError)
     try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ruta:error', function(ev) { try { self._rutaError(ev && ev.detail); } catch (e) {} }); } catch (eR) {}
     setTimeout(function() { self._pushAckKeys(); }, 4000); // C1 (2777): dar pronto a la parte nativa las claves de firma del ✓✓
+    // 14-12 (diag. 3323): por el hecho, cada vez que se guardan los contactos (ver _pushAckKeysIfChanged)
+    try { window.addEventListener('nexo:ble:contactsSaved', function() { try { self._pushAckKeysIfChanged(); } catch (e) {} }); } catch (eK) {}
     try { self._outboxInit(); } catch (eO) {} // 3268 (fase 3): bandeja de salida nativa (los textos pendientes salen aunque la app se duerma)
     this.elements.panel.classList.remove('active');
     this.elements.overlay.classList.remove('active');
@@ -214,10 +217,34 @@ export const bleStartup = {
 
   // M11c (06-12): los HECHOS de ahora con un contacto para `elegir()` (adaptadores de lo de hoy: cada camino lleva su estado; aquí solo
   // se leen). opts.sin: un camino que no cuenta en esta pregunta.
+  // 14 E6b (cond. 10 del validador): ¿cuenta el internet como camino a él? Era la política de net_link.canReach; ahora es un hecho aquí
+  // (reglas en elegir.internetCuenta). Solo la política: «llego» sigue siendo net.canReach. Ningún camino se cierra: si no cuenta, es
+  // porque ese «internet» es el mismo Bluetooth con él.
+  _internetCuenta(nx) {
+    var net = this.net;
+    if (!net) return true;
+    var gwO = typeof net.gwOnly === 'function' && !!net.gwOnly(), sirvo = !!(net.gw && typeof net.gw.servingBt === 'function' && net.gw.servingBt(nx));
+    if (!gwO && !sirvo) return true;
+    var btL = !!(typeof this._bleReadyFor === 'function' && this._bleReadyFor(nx)), est = null;
+    if (sirvo && btL) { try { est = this.calidad && typeof this.calidad.estDe === 'function' ? this.calidad.estDe(nx) : null; } catch (e) {} }
+    return internetCuenta({ gwOnly: gwO, bleListo: btL, sirvoPorBt: sirvo, suInternet: est && est.i });
+  },
+  // 14 E6b: «el internet llega Y cuenta» para los llamadores que antes usaban net.canReach suelto (se unirá a _caminoListo de E6a1)
+  _netLlego(nx) {
+    try { return !!(this.net && this.net.canReach(nx)) && this._internetCuenta(nx); } catch (e) { _rutaErr(this, 'netLlego', e); return false; }
+  },
   _rutaHechos(nx, opts) {
     var self = this, h = { lan: false, ble: false, net: false, gw: false, malo: {}, now: Date.now(), sin: opts && opts.sin }, inet = false;
-    try { h.lan = !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lan.canReach', e); }
+    // Grande 14 E6a1: del Wi-Fi solo hechos (lan.llego + lan.estado); recheck/gracia → «en prueba», degradado → MALO. Sin llego (dobles
+    // viejos de las pruebas): canReach como antes.
+    var lst = null;
+    try {
+      if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
+      else h.lan = !!(this.lan && this.lan.canReach(nx));
+    } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     try { inet = !!(this.net && this.net.canReach(nx)); } catch (e) { _rutaErr(this, 'net.canReach', e); }
+    h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
+    if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
     h.ble = !!bt; h._bt = bt;
     if (bt) { var st = this._deviceStates && this._deviceStates.get(_normMac(bt)); h.bleDesde = (st && st.since) || 0; }
@@ -226,9 +253,11 @@ export const bleStartup = {
     if (bt) {
       try {
         var lv = this._linkView && this._linkView.get(nx), nd = _normMac(bt);
-        if (lv && typeof this._contactKey === 'function' && this._contactKey(nx)) {
-          var en = parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0];
-          if (en && !en.proven) h.sinProbar = { ble: true };
+        // cond. 7 del validador (ad4e595): con clave y SIN foto todavía (arranque, antes del primer linkView) también «sin probar»: lo
+        // seguro es no darlo por suyo hasta que el nativo lo pruebe
+        if (typeof this._contactKey === 'function' && this._contactKey(nx)) {
+          var en = lv ? parseLinks(lv.all).filter(function(e) { return e.mac === nd; })[0] : null;
+          if (!en || !en.proven) h.sinProbar = { ble: true };
         }
       } catch (e) { _rutaErr(this, 'sinProbar', e); }
     }
@@ -239,7 +268,7 @@ export const bleStartup = {
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
-    if (bt) {
+    if (bt && !(opts && opts.ligero)) { // E6a1 (CAMBIOS 7b3c49d del validador, 2): _caminoListo no recorre lo pendiente
       try {
         var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
         var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
@@ -247,19 +276,52 @@ export const bleStartup = {
         if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
         // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
         // ble_ack.js hasActiveTransferOn
-        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd)) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd)
+        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
         if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
       } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
+    if (lst && (lst.recheck || lst.gracia)) { h.prueba = h.prueba || {}; h.prueba.lan = true; }
+    if (lst && lst.degradado) h.malo.lan = true;
     var fl = this._btFallos && this._btFallos.get(nx); if (fl && fl.length) h.btErr = fl[fl.length - 1];
     // AREAS 🔴 3 (07-12): él solo con internet PRESTADO (su g:1 por internet o lo que dijo en su «est»): internet con él es doble salto
     try { h.elPrestado = !!(this.net && typeof this.net.elPrestado === 'function' && this.net.elPrestado(nx)); } catch (e) {}
     if (!h.elPrestado && cal && typeof cal.estDe === 'function') { try { var e1 = cal.estDe(nx); h.elPrestado = !!(e1 && e1.i === 'p'); } catch (e) {} }
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; h.jumpBt = !!opts.jumpBt; if (opts.netArchivo === false) h.netArchivo = false; }
     return h;
+  },
+  // Grande 14 E6a1 (cond. 2 de la revisora, 9 del validador): EL decisor de «¿este camino sirve ya para lo nuevo?» para todos los llamadores,
+  // con los mismos hechos que elegir(). Sí si «llego» y no está en prueba (recheck/margen de un corte: cede a CUALQUIER otro camino listo,
+  // como 3069/3022) ni MALO (cede solo a otro que no esté MALO, regla E3 de elegir y lanmalo.js); si es el ÚNICO camino, sí siempre
+  // (nunca cerrar caminos). «No llego» (p. ej. Wi-Fi `up` sin comprobar) es no aunque sea el único.
+  // E6a1 (CAMBIOS c166ab7): compatibilidad para los llamadores de hoy: la regla vieja exacta de lan.canReach (barata: sin _rutaHechos).
+  // Vive junto a _caminoListo (y _netLlego de E6b); E6a2 pasa los llamadores a _caminoListo, medido.
+  _lanLlego(nx) { try { return !!(this.lan && this.lan.canReach(nx)); } catch (e) { _rutaErr(this, 'lanLlego', e); return false; } },
+  _caminoViejo(nx, camino) {
+    try {
+      if (camino === 'lan') return this._lanLlego(nx);
+      if (camino === 'ble') return !!this._bleReadyFor(nx);
+      // 'net' es internet, propio o prestado por un puente (como net.canReach de siempre); 'gw' solo el prestado
+      var g = camino === 'net' || !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly());
+      return g && this._netLlego(nx); // validador cond. 10: con la política de internet (_internetCuenta), como _rutaHechos
+    } catch (e) { _rutaErr(this, 'caminoViejo', e); return false; }
+  },
+  _caminoListo(nx, camino) {
+    // E6a1 cond. 2 (0d50cf8): si los hechos fallan, la regla vieja de cada camino (nunca `false` a ciegas: el Wi-Fi puede ser el único)
+    var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return this._caminoViejo(nx, camino); }
+    // ae756b7 (c): con mi internet prestado _rutaHechos da h.gw (no h.net): quien pregunta por 'net' (acuses, recibos, reanudar) pregunta
+    // por internet y el puente lo es; sin esto se cerraba ese camino
+    if (camino === 'net' && !h.net && h.gw) camino = 'gw';
+    if (!h[camino]) return false;
+    // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar, E2 cond. 5) no es «otro camino listo»
+    var sp = h.sinProbar || {};
+    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};
+    if (!otros.length) return true;
+    if (pr[camino] && camino === 'lan') return false;
+    if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
+    return true;
   },
   // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea
   // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.
@@ -400,7 +462,9 @@ export const bleStartup = {
       jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push({ nx: nx, key: k }); }).catch(function() {}));
     });
     return Promise.all(jobs).then(function() {
-      if (keys.length) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
+      // 14-12 (diag. 3323, hermano de «no probó»): sin contactos con clave también se avisa si antes se dio alguna. PORQUÉ: al borrar el
+      // ÚLTIMO contacto el nativo se quedaba con su llave para siempre (seguía firmando y aceptando su prueba de vida).
+      if (keys.length || self._ackKeysPushed) return _safeNativeCall(pl, 'setAckKeys', { keys: keys }).then(function() { self._ackKeysPushed = sig; }).catch(function() {});
       self._ackKeysPushed = sig;
     }).catch(function() {});
   },
@@ -418,14 +482,27 @@ export const bleStartup = {
     });
     return out.sort().join('|');
   },
+  // 14-12 (diag. 3323, S24 ↔ Vivo: volver a agregar dejaba el enlace «no probó ser de ese contacto»): las llaves llegaban al nativo en el
+  // repaso (≤ 6 s) y en ese hueco el nativo contestaba la prueba de vida sin firma. Ahora van POR EL HECHO: cada vez que se guardan los
+  // contactos (alta, clave, borrado; ver _saveBLEContacts) y, antes de mandar una aceptación, se espera a que el nativo las tenga
+  // (_pushKeysNow). El repaso queda solo de red de seguridad.
   _pushAckKeysIfChanged() {
     var sig = this._ackKeysSig();
-    if (sig === (this._ackKeysPushed || '') || this._ackKeysBusy) { if (!this._ackKeysBusy) this._pushAddKeysIfChanged(); return false; }
-    var self = this; self._ackKeysBusy = true;
-    // (las de un agregado en curso, DESPUÉS: al pasar a contacto su clave entra antes en ackKeys de lo que sale de la lista aparte)
-    var done = function() { self._ackKeysBusy = false; self._pushAddKeysIfChanged(); };
-    this._pushAckKeys().then(done, done);
+    if (!this._ackKeysBusy && sig === (this._ackKeysPushed || '')) { this._pushAddKeysIfChanged(); return false; }
+    if (this._ackKeysQueued) return false; // la que espera en fila relee los contactos al correr
+    this._pushKeysNow();
     return true;
+  },
+  // Da las llaves al nativo ya (en fila tras la que vaya: nunca una vieja pisa a una nueva). La promesa se cumple cuando el nativo las
+  // tiene, o a los KEYS_NOW_MAX_MS: una aceptación no se queda colgada si el nativo no contesta.
+  _pushKeysNow() {
+    var self = this;
+    self._ackKeysBusy = (self._ackKeysBusy || 0) + 1; self._ackKeysQueued = true;
+    var run = function() { self._ackKeysQueued = false; return self._pushAckKeys(); };
+    // (las de un agregado en curso, DESPUÉS: al pasar a contacto su clave entra antes en ackKeys de lo que sale de la lista aparte)
+    var p = (self._keysChain || Promise.resolve()).then(run, run).then(function() { self._ackKeysBusy--; self._pushAddKeysIfChanged(); }, function() { self._ackKeysBusy--; });
+    self._keysChain = p;
+    return Promise.race([p, new Promise(function(r) { setTimeout(r, KEYS_NOW_MAX_MS); })]);
   },
 
   // Diag. 3232 (Vivo ↔ S24, 05-12 23:50, agregar de cerca 29,5 s): mientras dos teléfonos se agregan de cerca, uno ya tiene al otro como
@@ -532,7 +609,7 @@ export const bleStartup = {
       if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
       var nx = self._macToNexoId.get(key);
       if (!nx) return;
-      self._resendPendingMessages(nx);
+      try { self._avisar(nx, 'arranque'); } catch (e) {}
     });
     try { if (typeof window.__nexoSyncAllOnResume === 'function') window.__nexoSyncAllOnResume(); } catch (e) {}
     self._startPresenceSearch(120000);

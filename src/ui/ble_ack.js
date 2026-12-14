@@ -3,15 +3,15 @@ import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_M
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e2eOuterAd, e1Retired, e1SendRetired } from '../vault/e2e_proto.js';
+import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e1Retired } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
-import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { ackFiles } from './ble_ack_files.js';
 import { ackIncoming } from './ble_ack_incoming.js';
 import { ackSync } from './ble_sync.js';
 import { ackResume } from './ble_ack_resume.js';
 import { ackBt } from './ble_ack_bt.js'; // 02-12: espera del acuse por Bluetooth
 import { ackRcpt } from './ble_ack_rcpt.js'; // acuses juntos y acuses que no salieron
+import { ackKeys } from './ble_ack_keys.js'; // clave para cifrar al contacto y su pedido (kx)
 import { noteUnsignedAck } from './ack_lostme.js';
 import { msgEntregado } from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea MSG
 /**
@@ -154,8 +154,8 @@ export class BleAckSystem {
       dest = ble._rutaElegir(nx, 'file').e.orden[0];
       lanOk = dest === 'lan'; netOk = dest === 'net' || dest === 'gw';
     } else {
-      lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && ble.lan.canReach(nx));
-      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && net.canReach(nx)); dest = lanOk ? 'lan' : netOk ? 'net' : null;
+      lanOk = !!(ble.lan && typeof ble.lan.canReach === 'function' && (typeof ble._caminoListo === 'function' ? ble._caminoListo(nx, 'lan') : ble.lan.canReach(nx))); // 14 E6a2: llega y es el bueno
+      netOk = !lanOk && !!(net && typeof net.canReach === 'function' && (typeof ble._caminoListo === 'function' ? ble._caminoListo(nx, 'net') : net.canReach(nx))); dest = lanOk ? 'lan' : netOk ? 'net' : null;
     }
     if (!lanOk && !netOk) return 0;
     self._upgradedAt = self._upgradedAt || new Map();
@@ -277,7 +277,7 @@ export class BleAckSystem {
     var mtu = ble.getMtu(deviceId);
     if (!mtu || mtu > TINY_MTU) return deviceId;
     var cid = _normId((meta && meta.to) || (ble._macToNexoId && ble._macToNexoId.get(_normMac(deviceId))) || '');
-    if (!cid || !net.canReach(cid)) return deviceId;
+    if (!cid || !(typeof ble._caminoListo === 'function' ? ble._caminoListo(cid, 'net') : net.canReach(cid))) return deviceId; // 14 E6a2
     console.log('[ChatStream] Texto largo (' + Math.round(content.length / 1024) + ' KB) con el Bluetooth al mínimo (MTU ' + mtu + ') y ' + cid + ' en línea por internet: va por internet');
     return 'net:' + cid;
   }
@@ -508,98 +508,6 @@ export class BleAckSystem {
     for (var i = 0; i < cs.length; i++) if (_normId(cs[i].nexoId || cs[i].deviceUUID) === nx) return cs[i];
     return null;
   }
-  // Clave para cifrar a este contacto (null si no hay). Decisión del dueño 23-11 (5A, auditoría C-N4): con una clave NUEVA pendiente de
-  // aceptar se sigue cifrando con la ya aceptada (antes se frenaba todo el envío: cualquiera cerca lo provocaba con un kx falso y el
-  // contacto se quedaba sin mensajes hasta tocar un botón). Si el cambio era real (reinstaló), lo de ese rato no se confirma y al
-  // aceptar la clave nueva se le vuelve a mandar con ella (acceptContactKey → _resendPendingMessages).
-  _peerKey(deviceId, dst) {
-    var c = this._contactOf(deviceId, dst);
-    return (c && c.publicKey) ? c.publicKey : null;
-  }
-  // Con qué cifrar para este contacto: { nx, key, proto } o null. Con protocolo 2 hace falta su paquete de
-  // claves (o una sesión); nunca se vuelve al 1 con quien ya tiene el 2.
-  _target(deviceId, dst) {
-    var c = this._contactOf(deviceId, dst);
-    if (!c || !c.publicKey) return null; // 5A: con una clave pendiente, se cifra con la aceptada
-    var nx = _normId(c.nexoId || c.deviceUUID);
-    if (c.proto === 2) return ratchetCanEncrypt(nx, c.publicKey) ? { nx: nx, key: c.publicKey, proto: 2 } : null;
-    if (e1SendRetired()) return null; // SEG-4 / 3248 (A): ya no se cifra con el 1: se pide su paquete del 2 (kx) y, sin él, queda ⏳
-    return { nx: nx, key: c.publicKey, proto: 1 };
-  }
-  // P6: NEXO ID del contacto si le falta solo su paquete del protocolo 2 (tiene clave aceptada, sigue en el 1 y el 1 ya no cifra); si no, null
-  _e1Of(c) { return (c && c.publicKey && !c.pendingKey && c.proto !== 2 && e1SendRetired()) ? _normId(c.nexoId || c.deviceUUID) : null; }
-  _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); }
-  _inAd(from, id) { return e2eOuterAd(from, this.ble && this.ble.localNexoId, id); }
-  // Destino para cifrar; si falta su clave (o su paquete del protocolo 2) se pide (kx) y se espera hasta 5 s.
-  // to: el contacto al que va (directo). Ronda 2766 (revisión: el arreglo de la 2764 no bastaba): se cifra para él y
-  // solo si la conexión es suya; si resulta ser de otro, ni se cifra ni se manda (queda pendiente). Antes se cifraba
-  // para quien dijera la conexión: un archivo para el S24 salía cifrado para el Vivo y el Vivo lo leía.
-  _ensurePeerKey(deviceId, dst, to) {
-    to = _nxOf(to) || null; // solo un NEXO ID (no una dirección)
-    var self = this, who = dst || to || null;
-    if (to && !dst && self.ble && typeof self.ble._destNx === 'function') {
-      var owner = self.ble._destNx(deviceId);
-      if (owner && owner !== _normId(to)) {
-        console.warn('[SEND] No se cifra para ' + _normId(to) + ' por la conexión de ' + owner + ': queda pendiente');
-        var ew = new Error('La conexión es de otro contacto: queda pendiente'); ew.code = 'PEER_ABSENT';
-        return Promise.reject(ew);
-      }
-    }
-    var k = self._target(deviceId, who);
-    if (k) return Promise.resolve(k);
-    var c = self._contactOf(deviceId, who);
-    if (c && c.pendingKey) {
-      // Clave cambiada sin aceptar: no se cifra para la nueva (podría ser un impostor) ni para la vieja
-      var ek = new Error('La clave del contacto cambió: acéptala en el chat para enviar');
-      ek.code = 'NO_KEY';
-      return Promise.reject(ek);
-    }
-    // P6 (diag. 3266/3283: «Sin clave» cada 6–13 s): contacto en el protocolo 1 que ya está esperando su paquete del 2 → ni kx ni 5 s de
-    // espera en cada intento; el paquete lo pide _p2Upgrade (1 cada 6 h y al aparecer) y el mensaje sale al llegar (_markProto2).
-    var e1 = self._e1Of(c);
-    if (e1 && self.ble && self.ble._e1Wait && self.ble._e1Wait.has(e1)) {
-      var ew1 = new Error('Sin clave de cifrado del contacto (espera su paquete del protocolo 2)'); ew1.code = 'NO_KEY'; ew1.e1 = e1; // i18n-ok: error interno
-      return Promise.reject(ew1);
-    }
-    // P6c (diag. 3323: «Sin clave» cada 5 s, kx ×35 en la hora): sin su clave (o sin su paquete del protocolo 2) el pedido va con espera
-    // creciente por contacto, 5 → 10 → 20 s… hasta 5 min con algo de azar (como el reintento de TCP, RFC 6298, y libp2p; APROBACIONES
-    // 13-12 10:38). Mientras dura, ni kx ni 5 s de espera: NO_KEY al momento y queda ⏳. Sale por el hecho (_kxGot: llega su clave o su paquete).
-    var wnx = _normId(who || (typeof self._resolveNexoId === 'function' ? self._resolveNexoId(deviceId) : '') || '');
-    var kw = wnx && self.ble && typeof self.ble._kxWaitOf === 'function' ? self.ble._kxWaitOf(wnx) : null;
-    if (kw) {
-      var ew2 = new Error('Sin clave de cifrado del contacto (pedida; espera su respuesta)'); ew2.code = 'NO_KEY'; ew2.kxWait = kw.until; // i18n-ok: error interno
-      return Promise.reject(ew2);
-    }
-    // Destino por otro teléfono: la clave se pide de extremo a extremo (kx dirigido), no al puente
-    if (dst && self.ble && typeof self.ble._sendKxRouted === 'function') self.ble._sendKxRouted(dst, true);
-    else if (self.ble && typeof self.ble._sendKx === 'function') self.ble._sendKx(deviceId, true);
-    return new Promise(function(resolve, reject) {
-      var t0 = Date.now();
-      (function poll() {
-        var key = self._target(deviceId, who);
-        if (key) return resolve(key);
-        if (Date.now() - t0 > 5000) {
-          var e = new Error('Sin clave de cifrado del contacto');
-          e.code = 'NO_KEY';
-          e.e1 = self._e1Of(self._contactOf(deviceId, who));
-          if (wnx && self.ble && !e.e1 && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx); // P6c: sin kx hasta que pase la espera (o llegue la clave)
-          console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
-          return reject(e);
-        }
-        setTimeout(poll, 250);
-      })();
-    });
-  }
-  // Mientras se espera la clave y se cifra, el id cuenta como en vuelo (si no, un reenvío simultáneo lo
-  // mandaba otra vez)
-  _preparingFor(id, promise) {
-    var self = this;
-    if (!id) return promise;
-    self.preparing.add(id);
-    var done = function() { self.preparing.delete(id); };
-    promise.then(done, done);
-    return promise;
-  }
   // 'ok' | 'hold' (clave distinta de la del contacto: retener hasta que el usuario decida) | 'drop'
   // (protocolo 1 de quien ya usa el 2)
   _checkSender(nexoId, r) {
@@ -717,7 +625,9 @@ export class BleAckSystem {
         // cargada) más la vuelta del acuse (1 s, que también sale en trozos), como mucho 8 veces.
         if (r && r.mode === 'already-queued' && entry.retries > 0 && (entry.qWaits || 0) < 8) {
           entry.qWaits = (entry.qWaits || 0) + 1; entry.retries--;
-          delay = Math.max(delay, 1000 + (Number(r.left) || 0) * 60);
+          // 14-12 (btcopias rojo #3375): se espera hasta su ÚLTIMO trozo con lo que tiene delante (hasta), no solo los suyos (left): con
+          // tres textos seguidos el tercero espera también a los otros dos y salía otra copia justo antes de su acuse
+          delay = Math.max(delay, 1000 + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
           if (entry.qWaits === 1) console.log('[BleAckSystem] ' + entry.msgId + ': la copia anterior aún sale por Bluetooth (' + (Number(r.left) || 0) + ' trozos): espero sin mandar otra');
         }
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
@@ -758,7 +668,7 @@ export class BleAckSystem {
         }
         if (entry.retries < maxR) {
           entry.retries++;
-          console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR);
+          console.warn('[BleAckSystem] Envio nativo fallo msgId=' + entry.msgId + ', reintento ' + entry.retries + '/' + maxR + ' DIAG ' + (err && err.code) + ' ' + (err && err.message) + ' dev=' + entry.deviceId);
           setTimeout(function() { self._doSend(entry); }, delay);
         } else {
           self.pendingAcks.delete(entry.msgId);
@@ -851,7 +761,7 @@ export class BleAckSystem {
       // atascado ya pase: no quita la espera (si no, cada pedido daba una vuelta de reenvío de más; resendloop.js)
       var nbk = this.ble && this.ble._noBackoffAckIds, nbHit = !!(nbk && nbk.has(ackMsgId));
       if (nbHit) nbk.delete(ackMsgId);
-      if (bmap && bnx && bmap.has(bnx) && !nbHit) { var bb = bmap.get(bnx), bble = this.ble; if (bb && bb.timer) clearTimeout(bb.timer); bmap.delete(bnx); setTimeout(function() { try { bble._resendPendingMessages(bnx); } catch (e) {} }, 300); }
+      if (bmap && bnx && bmap.has(bnx) && !nbHit) { var bb = bmap.get(bnx), bble = this.ble; if (bb && bb.timer) clearTimeout(bb.timer); bmap.delete(bnx); if (typeof bble._avisar === 'function') bble._avisar(bnx, 'ack_recibido', 300); else setTimeout(function() { try { bble._resendPendingMessages(bnx); } catch (e) {} }, 300); }
       // FIX v3.2.13: dedup por tipo+id; antes el 'ack' de un mensaje hacía descartar su 'read_receipt'
       var ackKey = ack.type + (ack.got === 1 ? ':got' : '') + ':' + ackMsgId; // 3075: el «ya lo bajé» no se descarta por repetido
       var entry = this.pendingAcks.get(ackMsgId);
@@ -991,9 +901,9 @@ export class BleAckSystem {
   }
 }
 // Reestructuración 15-11: los métodos de BleAckSystem están repartidos en ble_ack_files.js (envío de archivos), ble_ack_incoming.js
-// (recepción) y ble_ack_resume.js (reanudar y limpiar). Se unen a la clase como sus métodos normales (no enumerables).
+// (recepción), ble_ack_resume.js (reanudar y limpiar) y ble_ack_keys.js (clave para cifrar y su pedido). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt);
+_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt); _mixAck(ackKeys);
 export function createAckSystem(bleInterface) { return new BleAckSystem(bleInterface); }
 // Lo que otros archivos y las pruebas importan de aquí (ahora en ble_ack_shared.js)
 export { _isBusyErr, _busyBackoffMs, _fenixYieldBle, _readTooEarly, _netFileAutoRetry, _bigxFullBlock, _assemblyTimeoutFor } from './ble_ack_shared.js';

@@ -535,7 +535,9 @@ export const ackIncoming = {
     if (!isFinal && total && stream.total && total !== stream.total) return;
     if (msg.bf) this.markBin(stream.deviceId);
     stream.lastAckAt = stream._ackAt = Date.now(); stream._downWaitMs = 0; stream._storedSince = 0; stream._storedWaitMs = 0; // 3353: el otro confirma: el calendario de «ya guardado» empieza de nuevo
+    var bR = this.ble; // 14 E4a: el ACK del flujo avanza su respaldo en el calendario (el final lo da por terminado)
     if (isFinal) {
+      try { if (bR && typeof bR._respaldoFlujoAvance === 'function') bR._respaldoFlujoAvance(stream, true); } catch (e) {}
       console.log('[BleAckSystem] handleFinalAck msgId=' + msgId);
       stream.handleFinalAck();
       return;
@@ -563,6 +565,7 @@ export const ackIncoming = {
     }
     if (stream.windowStart !== oldWindowStart) {
       console.log('[BleAckSystem] windowStart avanzo: ' + oldWindowStart + ' -> ' + stream.windowStart);
+      try { if (bR && typeof bR._respaldoFlujoAvance === 'function') bR._respaldoFlujoAvance(stream); } catch (e) {} // 14 E4a (cond. 6: solo si avanza)
       // v3.3.2: progreso de envío (cada 5 %) para la burbuja propia
       var pctOut = typeof stream.pctDone === 'function' ? stream.pctDone() : Math.floor(stream.windowStart * 100 / stream.total); // M1b: con lo de antes
       if (stream.type === 'file' && !stream.meta.fwd && pctOut < 100 && (typeof stream._lastPct !== 'number' || pctOut - stream._lastPct >= 5)) {
@@ -705,7 +708,7 @@ export const ackIncoming = {
       // Ronda 2767: lo pendiente lo manda la vuelta de reenvíos del contacto (una sola a la vez y en orden); antes esta
       // lista lo mandaba también, a la vez que ella. Aquí solo lo que salió (✓) y el otro dice no tener
       var bi = self.ble;
-      if (bi && typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(peerNexoId);
+      if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(peerNexoId, 'sync_sesion') : bi._resendPendingMessages(peerNexoId));
       // 13-12 (relé → enlace directo, condición 1): un solo dueño del reenvío de lo mío con ✓ sin ✓✓ (ble_sync._syncReofrecer: mismo
       // mapa, tope, callado, en vuelo; sin lo borrado ni lo temporal vencido). Aquí, lo de seq mayor que el último suyo (≤ 7 días)
       self._syncReofrecer(deviceId, peerNexoId, 'sr', peerLastSeq);

@@ -120,7 +120,7 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
         // MTU negociado: el JS ajusta el tamaño de los trozos de archivos (ble_ack.js)
         val mtu = negotiatedMtu[macNorm] ?: 23
         if (result.sent) {
-            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu).put("left", result.left))
+            call.resolve(JSObject().put("sent", true).put("mode", result.mode).put("deviceId", rawDeviceId).put("mtu", mtu).put("left", result.left).put("hasta", result.hasta))
         } else {
             // v2729: solo pasa con la cola de escritura llena (el mensaje entero no cabe). "Ocupado": la app lo
             // reintenta en un momento. Antes se aparcaba en la cola de pendientes (solo se vaciaba al reconectar)
@@ -152,7 +152,9 @@ internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: Str
         if (ya != null) {
             val left = queue.count { it.msgId == ya.msgId }
             remLog("INFO", "SEND", "Texto ${key.substringAfter('|')} a $macNorm: la copia anterior aún sale ($left de ${ya.n} trozos, ${System.currentTimeMillis() - ya.t0} ms en cola): no se encola otra")
-            return SendResult(true, "already-queued", left)
+            // S2 (btcopias rojo #3375, 14-12): lo que tiene delante (acuses, kx, otros textos) también sale antes que su último trozo
+            val hasta = queue.indexOfLast { it.msgId == ya.msgId } + 1
+            return SendResult(true, "already-queued", left, hasta)
         }
     }
     val chunks = Utf8Split.split(message, maxBytes)

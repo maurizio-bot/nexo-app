@@ -19,8 +19,8 @@
  * v1.4 (ronda 2756): archivos grandes (big_file.js): 'wq' con big:1; el receptor abre el socket con un token (va en
  *       las credenciales cifradas) y lo recibido va a disco (BigFile.kt), no a la app; el emisor manda desde el disco.
  */
-import { e2eEncryptText, e2eDecryptText, e2eMyPublicKey } from '../vault/e2e_crypto.js';
-import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
@@ -363,6 +363,13 @@ export class WifiDirect {
     }, Math.min(OFFER_ACK_MS, offerMs || OFFER_ACK_MS));
   }
   _nexoOf(deviceId) { return _nid(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(deviceId))); }
+  // S2 (seguridad 3341, E-2): las credenciales 'wa' solo valen selladas en C1 por la clave GUARDADA de este par, para mí y para esta
+  // transferencia (o, mientras dure, en E1 de un par sin 'c1' con su clave guardada). Antes cualquiera que supiera mi pública me daba
+  // credenciales de SU grupo y yo le mandaba el archivo.
+  _openCreds(c, deviceId, peer, fileId) {
+    var nx = _nid(peer || this._nexoOf(deviceId)), key = this.ble && this.ble.ackSystem && this.ble.ackSystem._peerKey(deviceId, nx);
+    return e2eOpenControl('wa', nx, _nid(this.ble && this.ble.localNexoId), c, { fromPub: key || null, id: fileId, c1: e2ePeerC1(nx) }).then(function(r) { return r.obj; });
+  }
   // Auditoría 23-11 (T-E1): una respuesta ('wa'/'wn'/'wf') solo vale si llega por el MISMO enlace al que se ofreció (la misma
   // dirección o, si el Bluetooth la ve por el otro lado de la conexión, la del mismo NEXO). Antes valía desde cualquier enlace.
   _sameLink(a, b) {
@@ -583,8 +590,7 @@ export class WifiDirect {
           clearTimeout(offerTimer);
           var tCreds = Date.now();
           st.onDone = function() {}; // 'wf' llega después; la entrega ya la confirmó el socket
-          e2eDecryptText(c).then(function(r) {
-            var cr = JSON.parse(r.text);
+          self._openCreds(c, deviceId, peer, fileId).then(function(cr) {
             console.log('[WIFI-DIRECT] Enviando ' + fileId + ' (' + Math.round(data.length / 1024) + ' KB) a ' + peer);
             // Tope: unirse al grupo (~20 s) + el contenido a WD_BACKSTOP_BPMS + lo que el otro tarda en descifrarlo antes de confirmar (T-E1)
             var sendTimer = null;
@@ -654,8 +660,7 @@ export class WifiDirect {
           clearTimeout(offerTimer);
           var tCreds = Date.now();
           st.onDone = function() {};
-          e2eDecryptText(c).then(function(r) {
-            var cr = JSON.parse(r.text);
+          self._openCreds(c, deviceId, peer, fileId).then(function(cr) {
             if (!cr.t) throw new Error('sin token');
             return _plugin().wifiDirectSend({ ssid: cr.s, passphrase: cr.p, port: cr.o, transferId: fileId, bigToken: cr.t, jsTs: Date.now() });
           }).then(function(res) {
@@ -767,7 +772,7 @@ export class WifiDirect {
       // el respaldo por si ese aviso se pierde, y suelta SOLO esta transferencia (antes soltaba el turno aunque fuera ya de otra)
       else setTimeout(function() { if (self.incoming.delete(id)) { console.warn('[WIFI-DIRECT] ' + id + ': sin aviso de fin del nativo en 120 s: libero su turno'); self._soltar('in', id); } }, 120000);
       var creds = { s: cr.ssid, p: cr.passphrase, o: cr.port, t: bigToken };
-      return e2eEncryptText(key, JSON.stringify(creds));
+      return e2eSealControl('wa', _nid(self.ble.localNexoId), from, key, creds, { id: id }); // S2: atadas a quien las da, a quién y a esta transferencia
     }).then(function(c) {
       return self._ctl(deviceId, { type: 'wa', id: id, c: c });
     }).catch(function(e) {

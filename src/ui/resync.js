@@ -162,7 +162,7 @@ function _resend(nx, need, since, reply) {
     return Promise.all(jobs).then(function() {
       if (bi && bi._resendBackoff) bi._resendBackoff.delete(nx);
       // Paso 5: reenviar (cifra otra vez desde lo guardado: ya con la sesión nueva)
-      if (pick.length && bi && typeof bi._resendPendingMessages === 'function') { try { bi._resendPendingMessages(nx); } catch (e) {} }
+      if (pick.length && bi && typeof bi._resendPendingMessages === 'function') { try { (typeof bi._avisar === 'function' ? bi._avisar(nx, 'resync') : bi._resendPendingMessages(nx)); } catch (e) {} }
       console.log('[E2E] Desatasco con ' + nx + ': reenvío ' + pick.length + ' mensaje(s) (' + need.length + ' pedidos' + (since ? ', y lo mío desde ' + new Date(since).toISOString().substring(11, 19) : '') + ')');
       if (reply) {
         // «Listo»: también le pido lo que yo no pude leer de él (si había algo apuntado)

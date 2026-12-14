@@ -111,7 +111,7 @@ CalidadLive.prototype.preparar = function(nx, carril, now) {
   if (this._prepAt[k] && now - this._prepAt[k] < PREP_GAP_MS) return hecho;
   this._prepAt[k] = now;
   var net = ble.net, netYa = false, btYa = false;
-  try { netYa = !!(net && net.canReach(nx)); } catch (e) {}
+  try { netYa = !!(net && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : net.canReach(nx))); } catch (e) {}
   try { btYa = !!(typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx)); } catch (e) {}
   if (carril !== 'net' && !netYa) {
     try { if (net && typeof net.probe === 'function' && net.probe(nx, 'Calidad: preparo internet')) hecho.push('net'); } catch (e) {} // i18n-ok: registro
@@ -141,7 +141,7 @@ CalidadLive.prototype.cambiar = function(nx, carril) {
     if (from && typeof ble._relinkPorTipo === 'function') ble._relinkPorTipo(from, nx, { keepTooBig: true, nadaSinCamino: true, causa: 'calidad_mala' }, function(d) { var c = _carrilDe(d); return !!c && c !== carril && c !== 'wd'; });
     else if (from && ble.ackSystem && typeof ble.ackSystem.relink === 'function') ble.ackSystem.relink(from, next, { keepTooBig: true, causa: 'calidad_mala' });
   } catch (e) { console.warn('[RUTA-ERR] calidad.cambiar relink: ' + (e && e.message)); } // i18n-ok: registro
-  try { if (typeof ble._resendPendingMessages === 'function') ble._resendPendingMessages(nx); } catch (e) {}
+  try { if (typeof ble._resendPendingMessages === 'function') (typeof ble._avisar === 'function' ? ble._avisar(nx, 'cambio_camino') : ble._resendPendingMessages(nx)); } catch (e) {}
   return a;
 };
 
@@ -160,7 +160,7 @@ CalidadLive.prototype.misCaminos = function(nx) {
   try { var p2 = ble.calls && ble.calls.p2p; if (p2 && typeof p2.ready === 'function' && p2.ready(nx) && ok('p2p')) out.push('p2p'); } catch (e) {}
   try {
     var net = ble.net;
-    if (net && typeof net.canReach === 'function' && net.canReach(nx) && ok('net')) out.push(typeof net.gwOnly === 'function' && net.gwOnly() ? 'gw' : 'net');
+    if (net && typeof net.canReach === 'function' && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : net.canReach(nx)) && ok('net')) out.push(typeof net.gwOnly === 'function' && net.gwOnly() ? 'gw' : 'net');
   } catch (e) {}
   try { var wd = ble.wifiDirect; if (wd && typeof wd.supported === 'function' && wd.supported() && !(typeof wd._peerOff === 'function' && wd._peerOff(nx))) out.push('wd'); } catch (e) {}
   return out;
@@ -180,7 +180,7 @@ CalidadLive.prototype._avisar = function(nx, carril, rango, now, respuesta, siem
   var devs = [];
   try { if (ble.lan && ble.lan.canReach(nx)) devs.push('lan:' + nx); } catch (e) {}
   try { var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; if (bt) devs.push(bt); } catch (e) {}
-  try { if (ble.net && ble.net.canReach(nx)) devs.push('net:' + nx); } catch (e) {}
+  try { if (ble.net && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx))) devs.push('net:' + nx); } catch (e) {}
   devs.forEach(function(d) { try { var pr = ble._sendMessageNative(d, obj, null); if (pr && pr.catch) pr.catch(function() {}); } catch (e) {} });
   if (devs.length) console.log('[CALIDAD] aviso a ' + nx + ': ' + carril + '=' + rango + (respuesta ? ' (respuesta)' : '') + ' por ' + devs.length + ' camino(s)');
 };
@@ -300,7 +300,7 @@ CalidadLive.prototype.avisarEst = function(nx, respuesta, urgente) {
   var dev = null;
   try { dev = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; } catch (er) {}
   try { if (!dev && ble.lan && ble.lan.canReach(nx)) dev = 'lan:' + nx; } catch (er) {}
-  try { if (!dev && ble.net && ble.net.canReach(nx)) dev = 'net:' + nx; } catch (er) {}
+  try { if (!dev && ble.net && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx))) dev = 'net:' + nx; } catch (er) {}
   if (!dev) return false;
   var e = this.miEst();
   this._estAt[nx] = now; this._estSent[nx] = _estFirma(e);
@@ -512,7 +512,7 @@ CalidadLive.prototype.tick = function(now) {
     var net = ble.net, conNet = {};
     if (net && net.peers && typeof net.canReach === 'function') net.peers.forEach(function(p, nx) {
       nx = _nid(nx);
-      if (!net.canReach(nx)) return;
+      if (!(typeof ble._netLlego === 'function' ? ble._netLlego(nx) : net.canReach(nx))) return;
       conNet[nx] = 1;
       var urls = (typeof net.peerReads === 'function' && net.peerReads(nx)) || (typeof net.relayUrls === 'function' ? net.relayUrls() : []);
       var pts = net._puntos || {}, best = null;
@@ -554,7 +554,7 @@ CalidadLive.prototype._altaDe = function(nx) {
 };
 CalidadLive.prototype.caminoAhora = function(nx) {
   var ble = this.ble, listo = false;
-  try { listo = !!((ble.lan && ble.lan.canReach(nx)) || (ble.net && ble.net.canReach(nx)) || (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx))); } catch (e) {}
+  try { listo = !!((ble.lan && ble.lan.canReach(nx)) || (ble.net && (typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx))) || (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx))); } catch (e) {}
   if (!listo) return 'ninguno';
   var d = null; try { d = ble._resolveDeviceIdForNexoId(nx, false, 'text'); } catch (e) {}
   var c = _carrilDe(d);
@@ -567,7 +567,7 @@ CalidadLive.prototype._vigilarCamino = function(now) {
   try { this.c.foto().forEach(function(f) { nxs[f.nx] = 1; }); } catch (e) {}
   try { if (ble._linkView) ble._linkView.forEach(function(s, nx) { nxs[_nid(nx)] = 1; }); } catch (e) {}
   try { if (ble.lan && ble.lan.links) ble.lan.links.forEach(function(l, nx) { nxs[_nid(nx)] = 1; }); } catch (e) {}
-  try { if (ble.net && ble.net.peers) ble.net.peers.forEach(function(p, nx) { if (ble.net.canReach(nx)) nxs[_nid(nx)] = 1; }); } catch (e) {}
+  try { if (ble.net && ble.net.peers) ble.net.peers.forEach(function(p, nx) { if ((typeof ble._netLlego === 'function' ? ble._netLlego(nx) : ble.net.canReach(nx))) nxs[_nid(nx)] = 1; }); } catch (e) {}
   this._cam.forEach(function(v, nx) { nxs[nx] = 1; });
   Object.keys(nxs).forEach(function(nx) {
     if (!/^nx[0-9a-z]{8}$/.test(nx)) return;

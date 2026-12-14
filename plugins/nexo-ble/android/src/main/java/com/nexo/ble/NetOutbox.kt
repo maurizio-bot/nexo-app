@@ -26,6 +26,8 @@ import org.json.JSONObject
  * nunca el contenido.
  */
 class NetOutbox {
+    /** 14 E5b: el azar de las esperas (r ∈ [0,1); solo las acorta hasta un 10 %, ver RutaCalendario.esperaNet). Inyectable para pruebas. */
+    @Volatile var rnd: () -> Double = { kotlin.random.Random.nextDouble() }
     /** p = el paquete ya cifrado para el contacto (va tal cual en el sobre); wake = su token del «toque» (o vacío);
      *  mine = SEG-1: MI boleto del toque para ESE contacto (s2.…), el que va en el sobre en vez del sello general (vacío = el general). */
     class Item(val id: String, val nx: String, val p: String, val addedAt: Long, val wake: String = "", val mine: String = "") {
@@ -106,27 +108,16 @@ class NetOutbox {
         private val RID_KEY = Regex("^[0-9a-f]{64}(,[0-9a-f]{64})?$") // seguridad 07-12: «v2,v1» (OutboxRid prueba las dos)
 
         /**
-         * Cuánto esperar para volver a subirlo. Sin aceptar por ningún relé: 20 s, 40 s… hasta 5 min. Aceptado (a salvo en el buzón) pero
+         * Cuánto esperar (SIN azar: el tope) para volver a subirlo; lo que se usa es RutaCalendario.esperaNet con azar hacia abajo. Sin aceptar por ningún relé: 20 s, 40 s… hasta 5 min. Aceptado (a salvo en el buzón) pero
          * sin ✓✓: a los 15 min, a la hora y luego cada 6 h (por si el relé lo perdió; el otro descarta el repetido).
          */
-        fun retryMs(tries: Int, accepted: Boolean): Long = if (accepted) when {
-            tries <= 1 -> 15 * 60_000L
-            tries == 2 -> 60 * 60_000L
-            else -> 6 * 3600_000L
-        } else minOf(300_000L, 20_000L * (1L shl minOf(maxOf(tries - 1, 0), 4)))
+        fun retryMs(tries: Int, accepted: Boolean): Long = RutaCalendario.esperaNetBase(tries, accepted)
 
         /**
          * 3269: cuánto esperar para volver a escribirlo por Bluetooth si no llega su ✓✓ por ese enlace: 8 s, 16 s, 32 s, 1 min, 2 min y
          * luego cada 5 min (el enlace puede estar a medias; no se martilla).
          */
-        fun bleRetryMs(tries: Int): Long = when {
-            tries <= 1 -> 8_000L
-            tries == 2 -> 16_000L
-            tries == 3 -> 32_000L
-            tries == 4 -> 60_000L
-            tries == 5 -> 120_000L
-            else -> 300_000L
-        }
+        fun bleRetryMs(tries: Int): Long = RutaCalendario.esperaBleBase(tries)
 
         /**
          * 3269: de quién es el enlace por el que llegó este mensaje corto (prueba de vida `lp`/`lpa`: fr —paso 2 de la fase 2 de
@@ -269,7 +260,7 @@ class NetOutbox {
         val x = items[id] ?: return
         x.tries++
         x.evId = evId
-        x.nextAt = t + retryMs(x.tries, x.okAt > 0)
+        x.nextAt = t + RutaCalendario.esperaNet(x.tries, x.okAt > 0, rnd())
     }
 
     /** SEG-3 (07-12, = net_cal.calListaNueva): el contacto anunció OTRA lista de dónde lee: lo ya aceptado por un relé y aún sin ✓✓ sale
@@ -282,7 +273,7 @@ class NetOutbox {
         val x = items.values.firstOrNull { it.evId == evId } ?: return null
         if (x.okAt > 0) return null
         x.okAt = t
-        x.nextAt = t + retryMs(1, true)
+        x.nextAt = t + RutaCalendario.esperaNet(1, true, rnd())
         return x
     }
 
@@ -307,7 +298,7 @@ class NetOutbox {
     @Synchronized fun bleSent(id: String, t: Long) {
         val x = items[id] ?: return
         x.bleTries++
-        x.bleNextAt = t + bleRetryMs(x.bleTries)
+        x.bleNextAt = t + RutaCalendario.esperaBle(x.bleTries, rnd())
     }
     /** El enlace con ese contacto se rehízo: lo suyo puede salir ya por el nuevo (sin esperar el plazo del anterior). */
     @Synchronized fun bleFresh(nx: String) { items.values.forEach { if (it.nx == nx) it.bleNextAt = 0L } }
@@ -343,7 +334,7 @@ class NetOutbox {
                     val x = a.optJSONObject(i) ?: continue
                     val it = Item(x.optString("id"), x.optString("nx").lowercase(), x.optString("p"), x.optLong("at", t), x.optString("wk"), x.optString("mf"))
                     val ok = x.optLong("ok", 0L)
-                    if (ok > 0) { it.okAt = ok; it.tries = 1; it.woke = true; it.nextAt = maxOf(t, ok + retryMs(1, true)) }
+                    if (ok > 0) { it.okAt = ok; it.tries = 1; it.woke = true; it.nextAt = maxOf(t, ok + RutaCalendario.esperaNet(1, true, rnd())) }
                     // 3281: un archivo: sus trozos se leen de donde se guardaron; si faltan o no cuadran con lo apuntado, no se carga
                     // (lo manda la app al abrirse: nunca sale un aviso de un archivo que no se puede terminar de subir)
                     val ck = x.optJSONArray("ck")

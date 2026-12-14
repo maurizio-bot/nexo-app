@@ -239,7 +239,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     var st = this._getDeviceState(deviceId);
     if (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) {
       this._processPendingMessages(deviceId);
-      this._resendPendingMessages(nx);
+      this._avisar(nx, 'kick_par');
     }
   },
 

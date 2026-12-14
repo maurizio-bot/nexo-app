@@ -11,16 +11,17 @@ export const BLE_BLOB_METHODS = {
   // puntero VIGENTE (meta.blobPtr: ya vive en los relés —reenvío de algo recibido o enviado por el buzón—) va POR REFERENCIA
   // también a un contacto EN LÍNEA solo por internet (0 subidas); con Bluetooth/Wi-Fi listos sigue el camino local directo.
   // Devuelve la promesa del envío (✓ al guardarse el puntero) o null si no aplica.
-  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online) {
+  // `sinBle` (14 E4a, CAMBIOS (B) 843c17b): quien llama ya sabe que el Bluetooth no confirma (elegir() sin ble): su enlace «listo» no lo frena
+  _fileToBlobMailbox(nexoId, fileId, base64Data, meta, online, sinBle) {
     var self = this, nx = _normId(nexoId), net = self.net;
     if (!nx || !net || !self.ackSystem || typeof self.ackSystem._sendFileViaBlobMailbox !== 'function') return null;
     if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)) return null;
-    if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
+    if (!sinBle && typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return null;
     var byRef = pointerReusable(meta && meta.blobPtr);
     var bridged = typeof net.viaBridge === 'function' && net.viaBridge(nx); // puente parte 4: en línea, pero por un puente
     // 3128: EN LÍNEA solo por los relés (sin Tor directo) también va al buzón de archivos (ver _blobOnlineOk)
     var relaysOnline = !!online && self._blobOnlineOk(nx);
-    if (!byRef && !bridged && !relaysOnline && (typeof net.canReach !== 'function' || net.canReach(nx))) return null;
+    if (!byRef && !bridged && !relaysOnline && (typeof net.canReach !== 'function' || (typeof self._netLlego === 'function' ? self._netLlego(nx) : net.canReach(nx)))) return null;
     if (!net.mailboxFilesOk(nx, base64Data && base64Data.length) || !blobMailboxEligible(base64Data, meta)) return null; // por un puente: solo lo pequeño (parte 3)
     return self.ackSystem._sendFileViaBlobMailbox(nx, fileId, base64Data, meta);
   },
@@ -33,7 +34,7 @@ export const BLE_BLOB_METHODS = {
   _blobOnlineOk(nx) {
     var net = this.net;
     if (typeof window !== 'undefined' && window.NEXO_BLOB_ONLINE === false) return false;
-    if (!net || typeof net.canReach !== 'function' || !net.canReach(nx)) return false;
+    if (!net || typeof net.canReach !== 'function' || !(typeof this._netLlego === 'function' ? this._netLlego(nx) : net.canReach(nx))) return false;
     return !(typeof net.via === 'function' && net.via(nx) === 'tor');
   },
   // ===== Fase B/C: llegó un PUNTERO a un archivo del buzón de relés (1-a-1 o dentro de un sobre de GRUPO) =====
@@ -146,7 +147,7 @@ export const BLE_BLOB_METHODS = {
     // queda ⏳ y sale directo (con la marca) cuando coincidan
     if (meta && (meta.dst || meta.fwd || meta.big || meta.hdFor || meta.once)) return false;
     if (type !== 'image' && type !== 'video' && type !== 'file') return false;
-    if (typeof net.canReach !== 'function' || net.canReach(nx) || typeof net.mailboxFilesOk !== 'function' || !net.mailboxFilesOk(nx)) return false;
+    if (typeof net.canReach !== 'function' || (typeof self._netLlego === 'function' ? self._netLlego(nx) : net.canReach(nx)) || typeof net.mailboxFilesOk !== 'function' || !net.mailboxFilesOk(nx)) return false;
     if (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)) return false;
     if (typeof self._bleReadyFor === 'function' && self._bleReadyFor(nx)) return false;
     var out = self._citaOutMap(), prev = out.get(String(fileId));
@@ -206,8 +207,8 @@ export const BLE_BLOB_METHODS = {
     var self = this, nx = _normId(from);
     console.log('[CITA] ' + nx + ' ya está (espera ' + (sig && sig.id) + '): saludo y reenvío lo pendiente en cuanto lo vea en línea');
     try { if (self.net && typeof self.net.greet === 'function') self.net.greet(); } catch (e) {}
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 2500);
-    setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) {} }, 15000);
+    self._avisar(nx, 'cita_lista', 2500);
+    self._avisar(nx, 'cita_lista', 15000);
   },
   _citaResolved(fileId) {
     if (!fileId) return;

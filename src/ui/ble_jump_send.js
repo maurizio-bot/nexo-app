@@ -41,7 +41,7 @@ export const BLE_JUMP_METHODS = {
           _vaultUpdateMessageStatus(nx, item.messageId, _failStatus(err));
         });
     });
-    self._resendPendingMessages(nx);
+    self._avisar(nx, 'salto_listo');
   },
 
   _sendViaRelay(nexoId, content, msgId, seq, vuelta) {
@@ -175,7 +175,7 @@ export const BLE_JUMP_METHODS = {
     // 2974 (diagnóstico del dueño 13:21: «salió por un puente sin ✓✓: se reenvía directo» ×3 en 1,5 s, cada vez leyendo 35 MB): si el
     // camino directo es Bluetooth y no hay Wi-Fi/internet con el contacto, un archivo que no cabe por Bluetooth no se lee del disco
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));
-    var better = !!((self.net && typeof self.net.canReach === 'function' && self.net.canReach(nx)) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
+    var better = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
     _vaultLoadMessages(nx).then(function(msgs) {
       return _hydrateAttachments((msgs || []).filter(function(m) {
         var id = m.msgId || m.messageId || m.id;

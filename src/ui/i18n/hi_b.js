@@ -697,4 +697,23 @@ export default {
   grp_leg_unverified: "असत्यापित",
   grp_leg_nomark: "चिह्न नहीं: Nexbeat अपडेट करना होगा",
   grp_leg_oldbridge: "सुरक्षित रास्ता नहीं: Nexbeat अपडेट करे",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "अपना Fénix PIN बदलें",
+  fx3_pinviejo_body: "आपका PIN पुराने प्रारूप का है और अब Google में आपके खाते की कॉपी को सुरक्षित नहीं रखता, इसलिए हमने उसे वहाँ से हटा दिया है। नया PIN (8 या अधिक अंक) सेट करें, कॉपी अपने-आप वापस आ जाएगी।",
+  fx3_pinviejo_g: "तब तक आप अपने संरक्षकों की मदद से खाता वापस पा सकते हैं।",
+  fx3_pinviejo_sing: "तब तक, फ़ोन बदलने पर आप PIN से खाता वापस नहीं पा सकेंगे।",
+  fx3_pinviejo_cambiar: "PIN बदलें",
+  fx3_pinviejo_luego: "अभी नहीं",
+  ci_aj_pinviejo: "Google कॉपी रुकी है: आपका Fénix PIN पुराने प्रारूप का है।",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "इंटरनेट से",
+  fxq_req: "एक नया फ़ोन {name} का खाता वापस पाना चाहता है",
+  fxq_claims: "अपना नाम “{nm}” बताता है (सत्यापित नहीं)",
+  fxq_wait: "उसके कोड का इंतज़ार… (न दिखे तो दूसरे फ़ोन को Nexbeat अपडेट करना होगा)",
+  fxq_code: "कोड: {code}",
+  fxq_show: "उससे अपना कोड दिखाने (या बोलकर बताने) को कहें।",
+  fxq_match: "कोड मेल खाता है",
+  fxq_nomatch: "मेल नहीं खाता",
+  fxq_dup: "एक ही कोड वाले दो अनुरोध हैं: सुरक्षा के लिए कुछ नहीं भेजा जाएगा",
+  fxq_mine: "{g} को यह कोड दिखाएँ: {code} (इंटरनेट से हो तो बोलकर बताएँ)",
 };

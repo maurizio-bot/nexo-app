@@ -86,7 +86,7 @@ export const BLE_CALLROUTE_METHODS = {
       if (held.length) console.log('[BLEInterface] Llamada terminada: sale lo que esperaba por Bluetooth (' + held.join(', ') + ')');
       held.forEach(function(nx) {
         try { var dev = self._resolveDeviceIdForNexoId(nx); if (dev) self._processPendingMessages(dev); } catch (e) {}
-        try { self._resendPendingMessages(nx); } catch (e) {}
+        try { self._avisar(nx, 'fin_llamada'); } catch (e) {}
         try { if (typeof self._flushPendingViaRelay === 'function') self._flushPendingViaRelay(nx); } catch (e) {} // 01-12: lo que esperaba por un puente
       });
       try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) {}

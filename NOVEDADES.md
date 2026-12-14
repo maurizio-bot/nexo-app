@@ -22,11 +22,45 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.
+- Envíos y confirmaciones evitan el Wi-Fi o internet que va mal si hay otro camino bueno.
 </es-419>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3431 (14-12-2026)
+- Sin cambios visibles: el decisor único de caminos decide si internet cuenta para un contacto.
+
+### APK 3428 (14-12-2026)
+- Más seguridad al recuperar tu cuenta con tus contactos: alguien que manda piezas falsas ya no puede bloquear la recuperación.
+- Arreglado: agregar a alguien desde la guía ya no abre la pantalla «Agregar» sola.
+- Arreglado: al volver a agregar de cerca a un contacto que habías borrado, la conexión por Bluetooth queda confirmada al instante (antes podía quedar «sin dueño»).
+
+### APK 3420 (14-12-2026)
+- Con la app cerrada, los mensajes pendientes eligen el camino con las mismas reglas que con la app abierta (por ejemplo, Wi-Fi local antes que Bluetooth cuando hay los dos), sin dejar de probar ninguno.
+
+### APK 3418 (14-12-2026)
+- Con la app cerrada, los mensajes pendientes se reintentan con las mismas esperas que con la app abierta (y nunca más tarde que antes), y dos teléfonos ya no reintentan exactamente a la vez.
+
+### APK 3414 (14-12-2026)
+- Sin cambios visibles: todos los reintentos de mensajes pendientes pasan ahora por un solo punto que anota su causa, para encontrar y arreglar demoras.
+
+### APK 3412 (14-12-2026)
+- Sin cambios visibles: el diagnóstico también anota por qué se reintenta un mensaje pendiente al abrir un chat, al volver a la app o al conectar, para encontrar y arreglar demoras.
+
+### APK 3409 (14-12-2026)
+- Sin cambios visibles: el diagnóstico anota por qué se vuelve a intentar mandar un mensaje pendiente, para encontrar y arreglar demoras.
+
+### APK 3406 (14-12-2026)
+- Fénix más seguro: para ayudar a recuperar una cuenta comparas un código de 6 cifras; borrar un contacto quita su papel de guardián; los intentos del PIN los cuenta el chip.
+- Si tu PIN de Fénix es de un formato anterior, la app te pide cambiarlo.
+
+### APK 3403 (14-12-2026)
+- Un archivo que se atora por Bluetooth a medias sigue solo por el Wi-Fi o por internet desde donde iba, en vez de quedarse esperando.
+- Si cierras la app con un archivo grande pendiente, el aviso de que viene le llega igual a tu contacto por internet.
+
+### APK 3399 (14-12-2026)
+- Sin cambios visibles: el registro de fallos y el diagnóstico ya no se pierden si el teléfono se apaga justo mientras se guardan.
 
 ### APK 3385 (14-12-2026)
 - Con datos de pago o un Wi-Fi compartido desde otro teléfono, la app usa primero los caminos gratis y sube a datos si el Bluetooth no confirma a tiempo.

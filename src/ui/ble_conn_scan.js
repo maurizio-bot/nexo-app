@@ -2,6 +2,7 @@ import { baseCut } from './ble_base.js';
 import { _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
+import { agEtapa, agTiene, agCorto } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
 // Reestructuración 23-11: movidos TAL CUAL desde ble_connections.js, que los une en BLE_CONNECTION_METHODS.
 export const BLE_CONN_SCAN = {
@@ -113,6 +114,8 @@ export const BLE_CONN_SCAN = {
       device.lastSeen = Date.now();
       device.deviceUUID = nexoId;
       this.foundDevices.set(nx, device);
+      agEtapa(nx, 'visto', 'rssi=' + device.rssi + (device.kx ? ' kx' : '')); // chico 9
+      if (agTiene(deviceId, 'identificando')) agEtapa(deviceId, 'identificado', 'nx=' + agCorto(nx)); // revisora 19:12 (1)
       // Escaneo de Jump (buscar camino para otros): no avisar de "dispositivo nuevo"
       if (!this._relayScan) { this.newDevicesCount++; this.updateBadge(); }
       this._newBarSoon(!!device.kx); // 3184 (estudio EDC 17-11): agrupado (antes, la lista entera con cada aviso del escaneo); su kx, al momento
@@ -177,7 +180,9 @@ export const BLE_CONN_SCAN = {
     this.renderNewDeviceBar();
     this.renderContactsList();
     this.renderOnlineStrip();
-    this.togglePanel();
+    // 14-12: CERRAR «Agregar», no alternarlo: también se agrega con él cerrado (primeros pasos, permiso de Bluetooth 50 ms después) y
+    // togglePanel() lo abría sin que nadie lo pidiera, encima de lo que estuviera a la vista
+    if (this.elements.panel && this.elements.panel.classList.contains('active')) this.togglePanel();
   },
 
   // Fase 2 de Bluetooth, paso 3: aquí estaban la pausa por «sin servicio», el «¿está cerca?» y la conexión automática de la app (con

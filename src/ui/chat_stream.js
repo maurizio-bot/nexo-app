@@ -125,7 +125,7 @@ ChatStream.prototype._linkUp = function() {
     if (_isNetDevice(dev)) {
       if (!(ble.net && typeof ble.net.canReach === 'function')) return true;
       var nxn = this.ackSystem && this.ackSystem._resolveNexoId ? this.ackSystem._resolveNexoId(dev) : null;
-      return ble.net.canReach(nxn);
+      return (typeof ble._netLlego === 'function' ? ble._netLlego(nxn) : ble.net.canReach(nxn));
     }
     if (_isLanDevice(dev)) {
       var nx = this.ackSystem && this.ackSystem._resolveNexoId ? this.ackSystem._resolveNexoId(dev) : null;
@@ -218,7 +218,7 @@ ChatStream.prototype._start0 = function() {
         // por internet (canReach) o por Wi-Fi. Con mailboxOk (= tengo internet y el contacto es de internet, esté o no) se
         // re-reanudaba cada segundo sin que hubiera camino → leía 35 MB del disco y armaba el base64 cada ~1,5 s (la
         // «ralentización» del diagnóstico). Ahora, sin camino real, queda ⏳ y lo despierta el evento de enlace (_netUp/_linkUp).
-        var hasBetter = (netB && typeof netB.canReach === 'function' && netB.canReach(cidBetter)) || (lanB && lanB.canReach && lanB.canReach(cidBetter));
+        var hasBetter = (netB && typeof netB.canReach === 'function' && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(cidBetter) : netB.canReach(cidBetter))) || (lanB && lanB.canReach && lanB.canReach(cidBetter));
         if (hasBetter) setTimeout(function() { try { self.ackSystem.resumeOutgoingTransfers(); } catch (e) {} }, 1000);
       } catch (e) {}
       // El motivo SIEMPRE contiene «no cabe por Bluetooth» → send.js lo deja ⏳ pendiente (no ✗). Demasiado grande para BT
@@ -229,6 +229,8 @@ ChatStream.prototype._start0 = function() {
     }
     self._splitChunks();
     if (self.total === 0) { reject(new Error('Vacio')); return; }
+    // Grande 14 E4a: un archivo por Bluetooth directo entra al paso `respaldo` del calendario (si se queda sin ACK, elegir() sin Bluetooth)
+    try { if (self.ble && typeof self.ble._respaldoFlujo === 'function') self.ble._respaldoFlujo(self); } catch (e) {}
     // 17 (diagnósticos 19-11 21:34/21:48): un TEXTO por internet sale entero en UNA ventana. Con dos (8 + 2 trozos) el segundo
     // tramo esperaba la confirmación del primero; con los relés perdiendo lo que le llega a quien envía (S23 con datos y ahorro de
     // batería: no oía al S24 en ~17 min), se reenviaba el primero 8 veces, se abortaba y el otro tiraba lo incompleto («Assembly
@@ -748,7 +750,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       try { self.ackSystem._dispatchStatus(self.msgId, 'pending'); } catch (e) {}
       self._giveUpPending();
       var bleS = self.ble;
-      if (dstS && bleS && typeof bleS._resendPendingMessages === 'function') setTimeout(function() { try { bleS._resendPendingMessages(dstS); } catch (e) {} }, 500);
+      if (dstS && bleS && typeof bleS._resendPendingMessages === 'function') { if (typeof bleS._avisar === 'function') bleS._avisar(dstS, 'puente_sin_ok', 500); else setTimeout(function() { try { bleS._resendPendingMessages(dstS); } catch (e) {} }, 500); }
       return;
     }
     // 3124: ARCHIVO del usuario por un enlace local con la app del otro dormida (ni un trozo confirmado, enlace vivo) → toque para

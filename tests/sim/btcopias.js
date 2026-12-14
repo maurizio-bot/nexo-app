@@ -34,7 +34,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.NEXO_NET_RELAYS = []; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+    beforeParse(win) { win.NEXO_NET_RELAYS = []; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: (function(pl){ const o=pl.sendMessage; pl.sendMessage=function(a){ let t='?'; try{const j=JSON.parse(a.message); t=j.type+(j.c1?'/c1':'')+(j.kf?'/kf':'')+(j.rq?'/rq':'')+(j.id?'/id':'')+(j.rp?'/rp':'')+(j.lt?'/lt':'')+(j.k2?'/k2:'+String(j.k2).length:'')+(j.b2?'/b2:'+JSON.stringify(j.b2).length:''); if(j.type==='kx') t+=' @'+String(new Error().stack).split('\n').slice(2,9).map(x=>x.trim().replace(/^at /,'').replace(/\(.*\//,'(')).join(' < ');}catch(e){} logs.push(new Date().toISOString().substring(14,23)+' ['+name+'] DIAGSEND '+t+' len='+String(a.message||'').length+' dev='+a.deviceId); return o.apply(this,arguments); }; return pl; })(native.plugin()) } }; win.HTMLElement.prototype.scrollTo = function () {}; },
   });
   const win = dom.window;
   for (let i = 0; i < 1000 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(10);

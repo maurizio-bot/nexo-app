@@ -20,9 +20,12 @@
  * Paquetes (directos, sin 'to'): 'fe' = evalúa B (dueño: firmado y sin contar; teléfono nuevo: solo tras confirmar en pantalla, por
  * Bluetooth directo, y cuenta); 'fr' = respuesta { x, kid, ch } o { err: 'espera'|'bloq'|'no' }; 'fk' = prueba de éxito.
  * kx: fo = 1 entiende estos paquetes y el 'fd' con `hasta`; fo = 2 además tiene la llave en el Keystore (Android 12+).
- * Límites (dichos): un guardián con root o la app instrumentada puede pedir a su Keystore evaluaciones sin contar (cada una le cuesta
- * una operación del chip: ms en TEE, ~100 ms en StrongBox): frena, no impide; sin Android 12 (PURPOSE_AGREE_KEY) no hay OPRF y se sigue
- * con Argon2id solo.
+ * P-24: el tope de verdad lo cuenta el chip: la llave se crea con FX_OPRF_USOS usos (setMaxUsageCount); reponer el archivo del contador
+ * no da más evaluaciones. Una llave que sale sin límite no se acepta (ni en el alta ni al evaluar: 'no', se borra y el dueño sigue por la
+ * otra vía). Contador dañado o perdido = bloqueado (no «de cero»). Tras una prueba de éxito válida la llave se borra y el dueño la da de
+ * alta otra vez con usos completos (kid nuevo → el pingeo lo pide).
+ * Límites (dichos): un guardián con root o la app instrumentada puede gastar los usos de la llave sin pasar por el contador del archivo,
+ * pero no más de FX_OPRF_USOS; sin Android 12 (PURPOSE_AGREE_KEY y setMaxUsageCount, API 31) no hay OPRF y se sigue con Argon2id solo.
  */
 import { p256, p256_hasher } from '@noble/curves/nist.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
@@ -33,10 +36,20 @@ import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { _nid, _isNx, _rand, _hex, _unhex, _plugin } from './fenix_util.js';
 
 export var FX_OPRF_MAX = 10;             // intentos contados seguidos (sin prueba de éxito) antes de bloquear
+// P-24: usos de la llave en el chip (setMaxUsageCount, KeyMint API 31+). El contador del archivo lo puede reponer quien escribe los
+// archivos (root, copia repuesta); el del chip no. +1 porque el alta del dueño es UNA evaluación con la MISMA llave (de ella sale su x):
+// al teléfono nuevo le quedan exactamente FX_OPRF_MAX, repongan lo que repongan.
+export var FX_OPRF_USOS = FX_OPRF_MAX + 1;
 var DST = 'NEXO-FX-OPRF-V01-P256_XMD:SHA-256_SSWU_RO_';
 var FILE = 'nexo_fenix_oprf.json';       // guardián: dueño → { n, until, seen, kid } (cifrado en reposo por saveToFile)
-var WAIT_MS = 30000, ENROLL_RETRY = 60000;
+var WAIT_MS = 30000, ENROLL_RETRY = 60000, SIN_LIM_MS = 7 * 24 * 3600 * 1000;
 var Fn = p256.Point.Fn;
+// 14-12 (CAMBIOS de la revisora): ¿la evaluación falló POR LA LLAVE (ya no está, KeyMint la invalidó o agotó sus usos, o no tiene límite)? Solo entonces se quita: un error pasajero del Keystore no debe tirar la vía PIN + guardián
+// justo cuando el dueño está recuperando
+var LLAVE_MALA = /sin llave|invalidat|not found|no encontr|KEY_NOT_FOUND|INVALID_KEY_BLOB|sin l[ií]mite|agotad|usage|exhaust/i;
+// Primero el código tipado del Kotlin (call.reject(msg, "LLAVE"), FenixOprfNivel.esFalloLlave); el texto queda solo de respaldo
+// 14-12 (revisora, menor a): si el Kotlin dio un código, manda SOLO el código (un texto pasajero que diga «not found» no quita la llave)
+export function fxOprfFalloLlave(err) { if (err && err.code) return err.code === 'LLAVE'; return LLAVE_MALA.test(String((err && err.message) || err || '')); }
 
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
@@ -101,7 +114,9 @@ export var fenixOprfMixin = {
     if (this._opc) return this._opc;
     var x = await fxLeerJson(FILE);
     if (x.st === 'fallo') return null; // sin poder leerlo NO se evalúa (no se pierde la cuenta de intentos); se reintenta la próxima vez
-    if (x.st === 'roto') console.warn('[FENIX] PIN con el guardián: el contador estaba dañado y sin copia; empieza de cero');
+    // P-24: dañado y sin copia NO empieza de cero (quien lo rompa recuperaría los intentos): sin la entrada de una cuenta, esa cuenta
+    // queda bloqueada hasta que su dueño venga en persona y vuelva a darla de alta (_onOprfEval)
+    if (x.st === 'roto') console.warn('[FENIX] PIN con el guardián: el contador estaba dañado y sin copia; las cuentas quedan bloqueadas hasta ver a su dueño');
     this._opc = (x.v && typeof x.v === 'object') ? x.v : {};
     return this._opc;
   },
@@ -111,6 +126,40 @@ export var fenixOprfMixin = {
     c[o].n = 0; c[o].until = 0;
     await this._opGuardar();
     console.log('[FENIX] PIN con el guardián: intentos de ' + o + ' a cero (' + why + ')');
+  },
+  // Pingeo firmado del dueño → oq: la llave del PIN que tengo para su cuenta ('' = no hay: el dueño la da de alta otra vez) y, EN PERSONA,
+  // sus intentos a cero. 14-12 (CAMBIOS de la revisora): (1) una llave sin lim:true (alta de antes de P-24) no se anuncia: se quita aquí,
+  // con el dueño presente para darla de alta con límite (si no, la vía PIN + guardián solo fallaba al recuperar, ya sin su teléfono);
+  // (2) en persona con usos ya gastados (n > 0) la llave ROTA: el reset del archivo no devuelve los usos del chip y el teléfono nuevo se
+  // la encontraría agotada
+  async _opPing(from, enPersona) {
+    var c = await this._opCont();
+    // 14-12 (revisora, menor b): contador ilegible → no se sabe (undefined: el dueño no recibe oq y no baja a solo Argon2id por esto)
+    if (!c) return undefined;
+    var e = c[from];
+    if (e && e.kid && e.lim !== true) await this._opQuitar(from, 'no tiene límite de usos (alta de antes)');
+    else if (enPersona && e && e.kid && (await this._opGastada(from, e))) await this._opQuitar(from, 'ya gastó usos del chip y el reset en persona no los devuelve');
+    if (enPersona) await this._opReset(from, 'el dueño, en persona');
+    e = c[from];
+    return (e && e.lim === true && e.kid) || '';
+  },
+  // 14-12 (revisora, menor c): ¿gastó usos del CHIP? Tras el alta le quedan FX_OPRF_MAX (el alta del dueño gasta 1); menos = gastada.
+  // Lo que dice KeyMint, no el contador del archivo (n vuelve a 0 con cada reset). Sin poder leerlo, como antes: n > 0.
+  async _opGastada(from, e) {
+    var pl = this._opPl();
+    try {
+      var r = pl && typeof pl.fxOprfLlave === 'function' ? await pl.fxOprfLlave({ alias: this._opAlias(from), usos: FX_OPRF_USOS, soloLeer: true }) : null;
+      if (r && r.existe === false) return true;
+      if (r && typeof r.quedan === 'number') return r.quedan < FX_OPRF_MAX;
+    } catch (err) { /* sin leerlo: el contador del archivo */ }
+    return (Number(e.n) || 0) > 0;
+  },
+  // Quita la llave de esa cuenta y su kid (el contador se queda): el próximo pingeo dice oq = '' y el dueño la da de alta otra vez
+  async _opQuitar(o, why) {
+    var pl = this._opPl(), c = await this._opCont();
+    if (pl && typeof pl.fxOprfBorrar === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(o) }); } catch (e) {} }
+    if (c && c[o]) { delete c[o].kid; c[o].lim = false; await this._opGuardar(); }
+    console.warn('[FENIX] PIN con el guardián: quito la llave de ' + o + ' (' + why + '); el dueño la da de alta otra vez');
   },
   async _opBorrar(o) {
     var pl = this._opPl(), c = await this._opCont();
@@ -129,11 +178,25 @@ export var fenixOprfMixin = {
       // El DUEÑO (firmado con su identidad): crea la llave de su cuenta si no existe y evalúa sin contar
       // (B va dentro de lo firmado: n = azar.huella(B))
       if (!(await self._ctlOk(p, from)) || _nid(p.o) !== from || String(p.n || '').split('.')[1] !== fxOprfHuella(B)) return no('no');
+      // un KeyMint que no aplica el límite en una llave recién creada no lo hará en la siguiente: no se crea otra cada minuto
+      if (c[from] && c[from].sinLim && Date.now() - c[from].sinLim < SIN_LIM_MS) return no('no');
       try {
-        var k = await pl.fxOprfLlave({ alias: self._opAlias(from) });
-        var e = await pl.fxOprfEvaluar({ alias: self._opAlias(from), punto: B });
+        var k = await pl.fxOprfLlave({ alias: self._opAlias(from), usos: FX_OPRF_USOS });
+        if (!k || k.lim !== true) {
+          // P-24: sin el límite en el chip el contador del archivo no frena a quien lo repone: no se acepta esta alta (se borra la llave
+          // y queda anotado sin OPRF; el dueño sigue con Argon2id y la otra vía)
+          console.warn('[FENIX] PIN con el guardián: la llave de ' + from + ' salió sin límite de usos; no la acepto');
+          try { await pl.fxOprfBorrar({ alias: self._opAlias(from) }); } catch (eB) {}
+          c[from] = { n: 0, until: 0, lim: false };
+          if (k && k.nueva === true) c[from].sinLim = Date.now();
+          await self._opGuardar();
+          return no('no');
+        }
+        var e;
+        try { e = await pl.fxOprfEvaluar({ alias: self._opAlias(from), punto: B }); }
+        catch (eE) { try { await pl.fxOprfBorrar({ alias: self._opAlias(from) }); } catch (eB2) {} throw eE; } // gastada o inválida: la próxima alta crea otra
         var kid = fxOprfKid(k.pub);
-        c[from] = Object.assign(c[from] || { n: 0, until: 0 }, { kid: kid });
+        c[from] = Object.assign(c[from] || { n: 0, until: 0 }, { kid: kid, lim: true });
         await self._opGuardar();
         console.log('[FENIX] PIN con el guardián: llave de ' + from + ' en el Keystore (' + (k.sb ? 'StrongBox' : 'TEE') + ')');
         return self._ctl(deviceId, { type: 'fr', n: p.n, x: e.x, kid: kid });
@@ -141,7 +204,17 @@ export var fenixOprfMixin = {
     }
     // El TELÉFONO NUEVO: solo tras confirmar en pantalla esa cuenta, por Bluetooth directo, y contando el intento
     var rid = String(p.rid || ''), req = self.requests.get(rid), o = _nid(p.o), rec = self.store.owners[o];
-    if (!req || !req.answered || req.o !== o || req.net || !req.direct || !fxDirect(deviceId, info) || !rec || !rec.op) return no('no');
+    // (14-12: y desde el MISMO enlace por el que llegó la petición: otro teléfono cerca con el rid no gasta los intentos de esa cuenta)
+    if (!req || !req.answered || req.o !== o || req.net || !req.direct || !fxDirect(deviceId, info) || deviceId !== req.deviceId || !rec || !rec.op) return no('no');
+    // P-24: sin entrada de esa cuenta (contador dañado o borrado) = bloqueado sin evaluar; entrada de una llave sin límite (alta de antes
+    // de P-24 o rechazada) = 'no', se borra la llave y el kid (el pingeo pide al dueño otra alta)
+    if (!c[o]) { console.warn('[FENIX] PIN con el guardián: ' + o + ' sin contador (dañado o borrado); bloqueado hasta ver al dueño en persona'); return no('bloq'); }
+    if (c[o].lim !== true) {
+      console.warn('[FENIX] PIN con el guardián: la llave de ' + o + ' no tiene límite de usos; no evalúo');
+      try { await pl.fxOprfBorrar({ alias: self._opAlias(o) }); } catch (eB) {}
+      if (c[o].kid) { delete c[o].kid; await self._opGuardar(); }
+      return no('no');
+    }
     var now = Date.now(), puede = fxOprfPuede(c[o], now);
     if (puede.bloq) { console.warn('[FENIX] PIN con el guardián: ' + o + ' bloqueado (' + FX_OPRF_MAX + ' intentos fallidos); hace falta que el dueño venga en persona'); return no('bloq'); }
     if (puede.espera) return no('espera', { until: now + puede.espera });
@@ -152,7 +225,12 @@ export var fenixOprfMixin = {
       req.ch = _hex(_rand(16));
       console.log('[FENIX] PIN con el guardián: intento ' + c[o].n + ' para ' + o + ' (sin prueba de éxito, el siguiente espera ' + Math.round(fxPinEspera(c[o].n) / 60000) + ' min)');
       return self._ctl(deviceId, { type: 'fr', rid: rid, x: r.x, ch: req.ch, until: c[o].until, left: FX_OPRF_MAX - c[o].n });
-    } catch (err) { console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')'); return no('no'); }
+    } catch (err) {
+      console.warn('[FENIX] PIN con el guardián: el Keystore no evaluó (' + (err && err.message) + ')');
+      // 14-12: llave gastada o borrada en el chip → fuera llave y kid (antes se quedaba el kid: vía muerta en silencio); el pingeo pide alta
+      if (fxOprfFalloLlave(err)) await self._opQuitar(o, 'el chip ya no la evalúa');
+      return no('no');
+    }
   },
 
   // 'fk': prueba de éxito del teléfono nuevo → el intento no cuenta
@@ -162,6 +240,15 @@ export var fenixOprfMixin = {
     var ch = req.ch; req.ch = null; // un reto, una prueba
     if (String(p.pr || '') !== fxOprfPrueba(rec.vk, ch)) { console.warn('[FENIX] PIN con el guardián: prueba de éxito falsa para ' + o); return; }
     await this._opReset(o, 'el teléfono nuevo abrió la cuenta');
+    await this._opRotar(o);
+  },
+  // P-24: tras abrir, la llave (con usos ya gastados) se borra; el dueño la da de alta otra vez con usos completos (el pingeo ve otro kid).
+  // Solo con una prueba de éxito válida: una falsa no toca nada
+  async _opRotar(o) {
+    var pl = this._opPl(), c = await this._opCont();
+    if (pl && typeof pl.fxOprfBorrar === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(o) }); } catch (e) { return; } }
+    if (c && c[o]) { delete c[o].kid; c[o].lim = false; await this._opGuardar(); }
+    console.log('[FENIX] PIN con el guardián: llave de ' + o + ' rotada (el dueño la vuelve a dar de alta)');
   },
 
   // ---------- respuestas ('fr') para quien preguntó ----------

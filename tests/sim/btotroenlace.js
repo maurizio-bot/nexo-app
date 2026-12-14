@@ -72,8 +72,10 @@ async function boot(name, native) {
   r.D2_relink = calls.slice(); r.D2_ok = calls.length === 0;
   // D3: el viejo + Wi-Fi listo con el contacto: va al Wi-Fi
   clear(); put(OLD, false); if (bi._bleReadyAt) bi._bleReadyAt.set(OLD, Date.now() - 60000);
+  // 14 E6a1: el Wi-Fi listo es un HECHO del enlace (lan.llego = routable, como lan.js:363 antes de _lanUp), no un canReach falso:
+  // canReach ya es envoltorio de _caminoListo y elegir() lee los hechos
+  if (bi.lan) bi.lan.links.set(nx, Object.assign(bi.lan.links.get(nx) || {}, { up: true, verified: true, routable: true, graceUntil: 0 }));
   bi._lanUp(nx); calls.length = 0;
-  if (bi.lan) bi.lan.canReach = (n) => String(n).toLowerCase() === nx;
   bi._markBleDead(OLD, {}); await sleep(200);
   r.D3_relink = calls.slice(); r.D3_ok = calls.some((c) => /^lan/i.test(c.to));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);

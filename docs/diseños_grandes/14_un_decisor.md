@@ -87,8 +87,69 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
   L1 `ble_keys` (5) · `ble_blobs` (2) · `ble_links` (2) · `ble_send` (2) — L2 `ble_jump_send` · `ble_startup` · `ble_native_events` ·
   `ble_link_view` · `ble_interface` — L3 `ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats`.
   Al final, `_resendPendingMessages` solo lo llama el calendario.
+  **E4 L1 (B, 14-12 04:50, tabla rehecha con el grep real: hoy 36 llamadas en 23 archivos; cond. revisora ae0c1b6 aplicadas):** la causa
+  es estructural: 14 disparadores de L1 despiertan el reintentador cada uno a su manera, sin causa anotada (no se puede medir quién
+  reintenta ni por qué). Solución: UNA entrada `_avisar(nx, motivo, retrasoMs)` en `ble_messages.js` (junto al reintentador; pasa al
+  calendario en el lote final, como dice E4): anota `AVIS nx motivo` en el diagnóstico (el valor medible) y llama `_resendPendingMessages`
+  con el MISMO retraso de cada sitio (setTimeout 0/500/2500/15000 con try/catch). NO junta avisos (sería conducta nueva sin caso medido)
+  ni salta las esperas `_e1Wait`/`_kxWaitOf`/backoff del reintentador. Sin cambio de conducta. L1 = `ble_keys.js:80,447,
+  473,564,582` · `ble_blobs.js:210,211` · `ble_links.js:32,153,168,210,247` (5, no 2) · `ble_send.js:64,157` (14 sitios, 4 archivos).
+  Competencia: Android WorkManager `enqueueUniqueWork` (una cola por clave, avisos juntados) y Signal JobManager (cola por destinatario,
+  `queueKey`): un solo punto que decide cuándo reintentar. Roja `tests/sim/avisar.js`: (i) fuente: ningún archivo de L1 llama
+  `_resendPendingMessages(` directo; (ii) dos avisos al mismo nx en el mismo instante → dos reintentos y dos líneas AVIS; (iii)
+  avisos a 2,5 s y 15 s → dos reintentos; (iv) con `_e1Wait`/`_kxWaitOf`/backoff activos un aviso no los salta. L2 y L3 iguales después (L3 suma `ble_ack_incoming.js:711` y los 9 de fuera de la tabla).
+  **E4 L2 (B, 14-12 06:15; L1 publicada 3514007):** mismo patrón y mismas condiciones (solo anotar causa, cada sitio conserva su
+  retraso, sin juntar, por `_resendPendingMessages`): `ble_jump_send.js:44` (en el acto, 'salto_listo') · `ble_startup.js:537`
+  (en el acto, 'arranque') · `ble_native_events.js:164` (en el acto, 'nativo_enlace') · `ble_link_view.js:248` (retraso 0/500 según
+  `seeded`, 'vista_enlace') · `ble_interface.js:357` (en el acto, 'interfaz'). Roja: avisar.js (i) suma los 5 archivos de L2;
+  falsos de pruebas que copian estos métodos reciben `_avisar` (subagente revisa hermanos antes de subir).
+  **E4 L3 (B, 14-12 06:35; L2 en CI rev/9147cde):** los 14 sitios que quedan (git grep 14-12), mismo patrón y condiciones (solo anotar
+  causa; cada sitio conserva su retraso, su try/catch y su objeto `self`/`bi`/`ble`; sin juntar; por `_resendPendingMessages`):
+  `ble_ack.js:854` (setTimeout 300, 'ack_recibido') · `ble_ack_incoming.js:711` ('sync_sesion') · `ble_callroute.js:89` (1500, 'fin_llamada')
+  · `ble_connections.js:242` ('kick_par') · `ble_contacts.js:313` ('contacto_unido') · `ble_messages.js:41` ('vaciar_todo') ·
+  `calidad_live.js:144` ('cambio_camino') · `chat_nav.js:351` ('tirar_refrescar') · `chat_stream.js:750` (500, 'puente_sin_ok') ·
+  `envio_estado.js:255` ('reintento_manual') · `resync.js:165` ('resync') · `main_chats.js:294` ('peer_listo') · `net_tor.js:178`
+  (0, 'tor_caido') · `fenix_entorno.js:581` ('fenix_registro'). Los que llaman sobre otro objeto (`bi`, `ble`, `window.NEXO.app.bleInterface`)
+  usan `typeof x._avisar === 'function' ? x._avisar(nx, m) : x._resendPendingMessages(nx)` (falsos de pruebas sin `_avisar` siguen igual).
+  Roja: avisar.js (i) — en todo `src/` solo `ble_messages.js` (definición y `_avisar`) nombra `_resendPendingMessages(` fuera de esa guarda;
+  cada motivo aparece una vez. Con L3, E4 queda cerrada (un solo punto de entrada con causa anotada).
 - **E5** gemelo Kotlin `RutaElegir.kt` con `tests/vectores/elegir.json` (como `RelayPolicy.kt`); `OutboxBle`/`NetOutbox` ejecutan su plan.
+  **E5 detalle (B, 14-12 07:05).** Causa raíz: con la app dormida el plugin decide solo y con reglas propias que no son las de JS —
+  `NetOutbox.kt:112-129` (`retryMs` 20 s→5 min / 15 min–6 h y `bleRetryMs` 8→300 s, calendario distinto de `RutaCalendario.kt`),
+  `OutboxBle.kt:330-358` (`sendVia`/`pump` mandan por BLE a todo enlace listo sin decisor) y `:485-538` («BLE único camino»); ni
+  `RutaCalendario` ni `RelayPolicy` se usan ahí (grep vacío). Dos decisores = el mismo mensaje sale distinto con la app abierta o cerrada.
+  Competencia: Signal/WhatsApp tienen UN planificador de reenvío compartido por proceso; Briar fija la política en una sola clase
+  (`TransportPropertyManager` + `Poller`) que usan primer y segundo plano. En tres lotes, uno por APK:
+  - **E5a** (sin cambio de conducta): `RutaElegir.kt` puro, copia línea a línea de `src/core/ruta/elegir.js:197` y sus piezas (`ORDEN_*` :44-46,
+    `situacion`, `reglaP3`, `wdPlan`, `wdSlowSetup`, `wdContraBt`, `l2BeatsWd`, `tiempoCamino`, `costoDeRed`, `errorDecide`); vector
+    `tests/vectores/elegir.json` generado por `tests/vectores/elegir.gen.cjs` desde el JS (casos: cada tipo × situación × sin/malo × est ×
+    archivo grande/pago); `tests/sim/elegirvectores.js` (en ci.js) + `RutaElegirTest.kt` (en build.gradle.kts). Roja: vector + prueba JVM sin el .kt.
+  - **E5b** (rehecho tras CAMBIOS 13:02): el calendario común NO equivale hoy a `retryMs`/`bleRetryMs` (TOPE_HORA, TECHO 600 s, sin la
+    rama «aceptado sin ✓✓» 15 min/1 h/6 h). Por eso E5b primero AÑADE a `src/core/ruta/calendario.js` y `RutaCalendario.kt` (con vector en
+    `calendario.json`) `esperaNet(tries, accepted, r)` y `esperaBle(tries, r)` con los valores ACTUALES de NetOutbox.kt:112-129, sin TOPE_HORA;
+    regla fija: ningún caso más lento que hoy. `r` ∈ [0,1) inyectado (vector determinista): azar ±10 % sobre la espera (evita que dos
+    teléfonos reintenten a la vez; r=0 da −10 %, nunca 0 ms; mínimo 1 s). Luego NetOutbox.kt:272/:285/:310 llaman a esas funciones en vez de
+    `retryMs`/`bleRetryMs`. Roja: `OutboxBleTest.kt:56` y una prueba JVM de NetOutbox que fija los valores por intento contra el vector.
+  - **E5c** (rehecho): `OutboxBle.pump` (:351-358) y `sendVia` (:330-341) piden a `RutaElegir` SOLO el orden de los nx/caminos con los
+    hechos que el plugin tiene (enlace BLE, Wi-Fi local, red); `sendVia` conserva el reto 3A (:331-332) y el orden «enlace más reciente
+    primero» para empates; la rama urgente (~:483-486) y la bandeja `OutboxLan` (desde ~:538) no cambian de conducta, solo anotan el plan.
+    RutaElegir solo ordena: NUNCA cierra caminos ni suprime el respaldo. Plan vacío o excepción de RutaElegir → `pump` sale por BLE como hoy
+    (prueba roja de ese caso + prueba de app dormida: mismo orden que JS para los mismos hechos).
+  Validador: CONFIRMADO en E5b y E5c (caminos); E5a es puro.
 - **E6** sacar política de `lan.canReach()` (`lan.js:166`) y de `net_link.canReach`: solo dicen «llego/no llego».
+  Causa raíz: dos decisores fuera de `elegir()` (recheck, margen de corte y degradado vivían dentro de `canReach`). Modelo ICE/libp2p:
+  candidato vivo ≠ nominado. APROBADO ac28173 (cond. 1–4) + CONFIRMADO fc3dad4 (cond. 9 y 10).
+  - **E6a1** (A): `lan.llego(nx)` = `routable` (cond. 9: `up` sin comprobar es «no llego»); `lan.estado(nx)` → {recheck, gracia,
+    degradado}; `_rutaHechos` usa llego y pasa recheck/gracia a `h.prueba.lan` y degradado a `h.malo.lan`; `_caminoListo(nx, camino)`
+    (ble_startup.js) es EL decisor de «¿sirve ya?»: no si no llego; sí si es el único camino (cond. 2); en prueba cede a cualquier otro;
+    MALO cede solo a otro no MALO (regla E3). CAMBIOS c166ab7: los llamadores conservan la conducta vieja EXACTA (`lan.canReach` sin
+    tocar, vía `ble._lanLlego(nx)`, barato, sin `_rutaHechos`); el cambio de conducta (calidad «m» sin `degraded`, BLE en prueba con
+    `sinPrueba`) entra en E6a2, medido. Rojas: `lanhechos.js` (E6r1–r5, vi, E6c a/b). `_lanLlego` y `_netLlego` (E6b) viven junto a
+    `_caminoListo`; quien publique segundo junta.
+  - **E6a2…** (A): los ~40 llamadores a `_caminoListo` en lotes de ≤ 5 archivos; llamadas (calls.js, call_merge.js, group_call.js) en
+    lote propio con su prueba; `_otherPath` se quita solo con la prueba del ciclo lan↔net en verde (cond. 3); guarda en CI: en src/ solo
+    `_rutaHechos`/`_caminoListo` llaman `canReach(` de lan y net (cond. 10).
+  - **E6b** (B): `net_link.canReach` solo hecho; `internetCuenta` en `_rutaHechos` para TODOS los llamadores (cond. 10).
 
 ## 6. Casos hermanos
 Llamadas (`ORDEN_LLAMADA`, `calls.js`), grupos por miembro, `big_file.js`, `caminos_nuevos.js`, puente `gw`, `_lanDegraded`

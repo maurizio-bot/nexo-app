@@ -697,4 +697,23 @@ export default {
   grp_leg_unverified: "non vérifié",
   grp_leg_nomark: "Sans marque : doit mettre à jour Nexbeat",
   grp_leg_oldbridge: "Pas de route sûre : doit mettre à jour Nexbeat",
+  // S7b (P-21 D): PIN de Fénix de formato anterior (copiaPinViejoAviso)
+  fx3_pinviejo_title: "Changez votre PIN Fénix",
+  fx3_pinviejo_body: "Votre PIN est d'un ancien format et ne protège plus la copie de votre compte sur Google : nous l'avons donc retirée. Choisissez un nouveau PIN (8 chiffres ou plus) et la copie revient d'elle-même.",
+  fx3_pinviejo_g: "En attendant, vous pouvez récupérer votre compte avec vos gardiens.",
+  fx3_pinviejo_sing: "En attendant, si vous changez de téléphone, vous ne pourrez pas récupérer votre compte avec le PIN.",
+  fx3_pinviejo_cambiar: "Changer le PIN",
+  fx3_pinviejo_luego: "Pas maintenant",
+  ci_aj_pinviejo: "Copie Google en pause : votre PIN Fénix est d'un ancien format.",
+  // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
+  fxq_net: "PAR INTERNET",
+  fxq_req: "Un nouveau téléphone demande à récupérer le compte de {name}",
+  fxq_claims: "dit s'appeler « {nm} » (non vérifié)",
+  fxq_wait: "En attente de son code… (s'il n'apparaît pas, l'autre téléphone doit mettre à jour Nexbeat)",
+  fxq_code: "Code : {code}",
+  fxq_show: "Demandez-lui de vous montrer (ou de vous dicter) son code.",
+  fxq_match: "Le code correspond",
+  fxq_nomatch: "Ne correspond pas",
+  fxq_dup: "Deux demandes ont le même code : par sécurité rien n'est envoyé",
+  fxq_mine: "Montrez ce code à {g} : {code} (ou dictez-le si c'est par internet)",
 };

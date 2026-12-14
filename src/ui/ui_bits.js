@@ -77,7 +77,7 @@ export function _fastReach(contactId) {
   if (!net || !nx || typeof net.canReach !== 'function') return false;
   try {
     var bridged = typeof net.viaBridge === 'function' && net.viaBridge(nx);
-    if (!bridged && net.canReach(nx)) return true;
+    if (!bridged && (typeof bi._netLlego === 'function' ? bi._netLlego(nx) : net.canReach(nx))) return true;
     if (typeof bi._bleReadyFor === 'function' && bi._bleReadyFor(nx)) return false;
     return typeof net.mailboxFilesOk === 'function' && net.mailboxFilesOk(nx, PHOTO_HD_B64);
   } catch (e) { return false; }

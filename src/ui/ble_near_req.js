@@ -13,6 +13,7 @@ import { t } from './i18n.js';
 import { _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
+import { agEtapa } from './agregar_diag.js'; // chico 9
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -56,7 +57,7 @@ export const BLE_NEARREQ_METHODS = {
     [30000, 90000].forEach(function(ms) { setTimeout(function() {
       var tr = self._addTrace && self._addTrace[nx];
       if (!tr || _isBLEContact(nx)) return;
-      var bt = false, net = false; try { bt = !!self._bleReadyFor(nx); } catch (e) {} try { net = !!(self.net && self.net.canReach(nx)); } catch (e) {}
+      var bt = false, net = false; try { bt = !!self._bleReadyFor(nx); } catch (e) {} try { net = !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))); } catch (e) {}
       console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
       if (ms >= 90000) delete self._addTrace[nx];
     }, ms); });
@@ -99,17 +100,19 @@ export const BLE_NEARREQ_METHODS = {
   _sendNear(nx, kind, devId) {
     var self = this;
     var dev = devId || (typeof self._resolveDeviceIdForNexoId === 'function' ? self._resolveDeviceIdForNexoId(nx) : null);
-    if (!dev || /^net:/i.test(String(dev))) return Promise.resolve(false);
+    // chico 9: cada envío de la solicitud (sol1, sol2… = reintentos) y de la aceptación, con su resultado
+    var ag = kind === 'req' ? 'sol' : 'acc_sale';
+    if (!dev || /^net:/i.test(String(dev))) { agEtapa(nx, ag, 'sin_enlace_bt'); return Promise.resolve(false); }
     return initE2E().then(function() {
       var pk = e2eMyPublicKey();
-      if (!pk || !self.localNexoId) return false;
+      if (!pk || !self.localNexoId) { agEtapa(nx, ag, !pk ? 'sin_mi_llave' : 'sin_mi_nexo_id'); return false; } // revisora 19:12 (2)
       var mp = myProfile();
       var pkt = { v: 1, type: 'nq', k: kind, from: _normId(self.localNexoId), pk: pk, nm: String(self.localDeviceName || '').substring(0, 40) };
       var ph = maskPhone(mp.phone), em = maskEmail(mp.email);
       if (ph) pkt.ph = ph;
       if (em) pkt.em = em;
-      return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { return true; }, function() { return false; });
-    }).catch(function() { return false; });
+      return Promise.resolve(self._sendMessageNative(dev, JSON.stringify(pkt), null)).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+    }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 
   // Agregar de verdad a un teléfono cercano (lo que antes hacía el «+» al momento): contacto, su llave y su paquete del kx
@@ -143,8 +146,15 @@ export const BLE_NEARREQ_METHODS = {
     if (typeof self.renderOnlineStrip === 'function') self.renderOnlineStrip();
     // el kx completo (paquete del protocolo 2) para que el cifrado quede listo ya
     var dev = devId || (kxp && kxp.deviceId);
-    if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') self._sendKx(dev, true, true);
+    // 14-12 (diag. 3323): la promesa se cumple cuando el nativo ya tiene su llave de pareja: quien acepta contesta DESPUÉS (guardar →
+    // nativo → aceptar). PORQUÉ: si la aceptación salía antes, el otro preguntaba la prueba de vida firmada y la mía iba sin firma.
+    // Hermano (revisora 14-12): el kx también sale después de la llave, en los dos lados (el que recibe la aceptación lo manda aquí):
+    // al llegarle el kx el otro pregunta firmado, y mi nativo ya tiene con qué firmar. Tope 1,5 s (KEYS_NOW_MAX_MS): nunca se queda sin kx.
+    var keysP = self._keysNow();
+    if (dev && !/^(lan|net)/i.test(String(dev)) && typeof self._sendKx === 'function') keysP.then(function() { self._sendKx(dev, true, true); }).catch(function() {});
+    return keysP;
   },
+  _keysNow() { return typeof this._pushKeysNow === 'function' ? this._pushKeysNow() : Promise.resolve(); },
 
   // Llega un paquete 'nq' por un enlace directo
   _onNearReq(deviceId, p, late) {
@@ -163,11 +173,13 @@ export const BLE_NEARREQ_METHODS = {
     // —«ya es mi contacto»— y los dos se quedaban sin poder escribirse. Con la MISMA regla que para uno nuevo (la llave que ese teléfono
     // dijo de cerca en su kx, o la de mi solicitud), su solicitud o su aceptación le ponen la clave. Una clave ya guardada no se toca.
     var keyless = !!(known && !known.publicKey), saidNear = !!(kxp && kxp.pk === pk);
+    var agGr = 0; try { agGr = self.groups && typeof self.groups.all === 'function' ? self.groups.all().filter(function(g) { return (g.members || []).indexOf(nx) >= 0; }).length : 0; } catch (x) { /* */ }
+    agEtapa(nx, p.k === 'req' ? 'req_llega' : 'acc_llega', 'contacto=' + (known ? (keyless ? 'sin_clave' : 'si') : 'no') + ' grupos_comun=' + agGr + (late ? ' tarde' : '')); // chico 9
     if (p.k === 'req') {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
-        if (keyless && saidNear) self._nearAddContact(nx, known.name || name, pk, deviceId);
-        if (!known.publicKey || known.publicKey === pk) self._sendNear(nx, 'acc', deviceId);
+        var sendAcc = !known.publicKey || known.publicKey === pk;
+        Promise.resolve(keyless && saidNear ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
         return;
       }
       var mine = self._nearOut(nx);
@@ -175,8 +187,7 @@ export const BLE_NEARREQ_METHODS = {
         if (_isBLEContact(nx)) return;
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         if (auto || (mine && (!mine.pk || mine.pk === pk))) {
-          self._nearAddContact(nx, name, pk, deviceId);
-          self._sendNear(nx, 'acc', deviceId);
+          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }

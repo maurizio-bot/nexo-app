@@ -20,6 +20,8 @@ export const CAL = Object.freeze({
   DORMIDO_TECHO_MS: 30 * 60000,                                  // él duerme (APP_CALLA): 1 min, 2, 4… y como mucho un intento cada 30 min
   TESTIGO_MS: 20000,                                             // el testigo dura 20 s y se renueva
   RESPALDO_MS: 10000,                                            // 14 E3: texto por camino local sin ✓✓ a los 10 s → buzón + toque
+  RESPALDO_ARCH_N: 30,                                           // 14 E4a (cond. 6): un flujo de archivo vence a más tardar 30 × RESPALDO_MS tras su inicio
+  RESPALDO_VENTANA_MS: 30000,                                    // 14 E4a (cond. 6): ventana del ritmo confirmado para estimar el final
 });
 
 // Espera con azar completo (B.4.4). r ∈ [0, 1).
@@ -55,6 +57,18 @@ export function juntar(lista) {
 // llamada, ni lo ya entregado) y cuándo vuelve tras un buzón fallido (espera creciente de texto, al menos 1 ms)
 export function respaldoApunta(oculto, llamada, entregado) { return !oculto && !llamada && !entregado; }
 export function respaldoReintentoAt(n, now, r) { return now + Math.max(1, espera(CAL.BASE_TEXTO_MS, n, r)); }
+
+// 14 E5b (gemelo en RutaCalendario.kt, vectores esperaNet/esperaBle): las esperas de la bandeja nativa (NetOutbox) hacia los relés y hacia
+// Bluetooth, con los valores de siempre (sin TOPE_HORA ni TECHO) y azar SOLO hacia abajo: espera·(0,9+0,1·r), r ∈ [0,1), mínimo 1 s. Así
+// nunca es más lenta que antes y dos teléfonos no reintentan a la vez.
+export function esperaNetBase(tries, accepted) {
+  if (accepted) return tries <= 1 ? 15 * 60000 : tries === 2 ? 3600000 : 6 * 3600000;
+  return Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(tries - 1, 0), 4)));
+}
+export function esperaBleBase(tries) { return tries <= 1 ? 8000 : tries === 2 ? 16000 : tries === 3 ? 32000 : tries === 4 ? 60000 : tries === 5 ? 120000 : 300000; }
+function conAzarAbajo(base, r) { return Math.max(1000, Math.round(base * (0.9 + 0.1 * (r || 0)))); }
+export function esperaNet(tries, accepted, r) { return conAzarAbajo(esperaNetBase(tries, !!accepted), r); }
+export function esperaBle(tries, r) { return conAzarAbajo(esperaBleBase(tries), r); }
 
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }
@@ -237,7 +251,36 @@ Calendario.prototype.respaldo = function(o, now) {
   var r = this.m.get(o.msgId);                                                      // ocultos y ofertas de llamada: no se despierta al otro así
   if (!respaldoApunta(!!o.oculto, !!o.llamada, !!(r && (r.estado === 'ENTREGADO' || r.estado === 'LEIDO')))) return false;
   if (this.resp.has(o.msgId) || this.respFuera.has(o.msgId)) return false;
-  this.resp.set(o.msgId, { msgId: o.msgId, nx: o.nx, seq: o.seq, respaldoAt: now + CAL.RESPALDO_MS, n: 0 });
+  var x = { msgId: o.msgId, nx: o.nx, seq: o.seq, respaldoAt: now + CAL.RESPALDO_MS, n: 0 };
+  // 14 E4a: un ARCHIVO por un flujo Bluetooth: plazo max(sinAckMs(p90) —con su tope de 60 s—, RESPALDO_MS) que corre con cada ACK que avanza
+  if (o.tipo === 'ARCHIVO') {
+    x.tipo = 'ARCHIVO'; x.espera = Math.max(sinAckMs(o.p90), CAL.RESPALDO_MS); x.iniAt = now; x.respaldoAt = now + x.espera;
+    x.total = o.total || 0; x.conf = o.conf || 0; x.hist = [{ at: now, conf: x.conf }];
+  }
+  this.resp.set(o.msgId, x);
+  return true;
+};
+// 14 E4a (cond. 6 del validador 91782cf): el ACK de un flujo de archivo corre el plazo SOLO si mueve lo confirmado, y nunca para siempre:
+// si en la ventana de RESPALDO_VENTANA_MS el ritmo confirmado da un final estimado peor que el del otro camino (`altMs`, lo que tardaría
+// por él; Infinity = no se sabe) no se aplaza, y nunca más allá de RESPALDO_ARCH_N × RESPALDO_MS desde el inicio. Todo confirmado = listo.
+Calendario.prototype.respaldoAvance = function(id, conf, total, now, altMs) {
+  var x = this.resp.get(id);
+  if (!x || x.tipo !== 'ARCHIVO' || typeof conf !== 'number') return false;
+  if (total > 0) x.total = total;
+  if (x.total > 0 && conf >= x.total) { this.resp.delete(id); return true; }
+  if (conf <= x.conf) return false;
+  x.conf = conf; x.hist.push({ at: now, conf: conf });
+  while (x.hist.length > 2 && now - x.hist[1].at >= CAL.RESPALDO_VENTANA_MS) x.hist.shift();
+  var h0 = x.hist[0], dt = now - h0.at;
+  if (dt >= CAL.RESPALDO_VENTANA_MS && x.total > 0) {
+    var ritmo = (conf - h0.conf) / dt, falta = ritmo > 0 ? (x.total - conf) / ritmo : Infinity;
+    if (falta > (typeof altMs === 'number' ? altMs : Infinity)) return false; // a cuentagotas: el otro camino llega antes
+  }
+  var at = Math.min(now + x.espera, x.iniAt + CAL.RESPALDO_ARCH_N * CAL.RESPALDO_MS);
+  // CAMBIOS (A) 48fafd5: tras un intento sin otro camino (n > 0) manda su reintento creciente: un ACK no lo adelanta (pasado el tope,
+  // antes refijaba respaldoAt al pasado con cada ACK → un disparo cada 5 s y el cupo del contacto lleno)
+  if (x.n > 0) { if (at > x.respaldoAt) x.respaldoAt = at; return true; }
+  x.respaldoAt = at;
   return true;
 };
 // Los vencidos, UNA vez cada uno, en orden, respetando el cupo por contacto (cond. 2: tras un arranque con muchos vencidos, el resto va
@@ -253,15 +296,19 @@ Calendario.prototype.respaldos = function(now) {
     s.push(now); while (s.length > 50) s.shift();
     self.resp.delete(x.msgId); x.fueraAt = now; self.respFuera.set(x.msgId, x);
     self._d({ msgId: x.msgId, ev: 'respaldo', at: now, nx: x.nx });
-    out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq });
+    out.push(x.tipo ? { msgId: x.msgId, nx: x.nx, seq: x.seq, tipo: x.tipo } : { msgId: x.msgId, nx: x.nx, seq: x.seq });
   });
   return out;
 };
 // Resultado del buzón (cond. 3): bien → listo; mal → vuelve al reintento normal (espera creciente de texto) y queda en el diario
-Calendario.prototype.respaldoResultado = function(id, ok, now) {
+// `sinSobre` (CAMBIOS (C) 843c17b): bien SIN sobre por el buzón (ya entregado, o el archivo siguió por el Wi-Fi local/internet en
+// vivo): devuelve también su hueco del cupo del contacto (antes ocupaba 1 de los SOBRES_MIN de los textos de E3 sin haber salido nada)
+Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
   var x = this.respFuera.get(id);
   if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
   this.respFuera.delete(id);
+  // menor de 4eb2f59: lo que no se publicó (sin internet o sin token) devuelve su hueco del cupo del contacto: el cupo cuenta salidas
+  if (!ok || sinSobre) { var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1; if (i >= 0) s.splice(i, 1); }
   if (ok) return true;
   x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
   this.resp.set(id, x);
@@ -270,8 +317,9 @@ Calendario.prototype.respaldoResultado = function(id, ok, now) {
 };
 Calendario.prototype.respaldosGuardables = function() {
   // CAMBIOS (2) a2cf74b: también lo que estaba saliendo (al cargar vuelve a salir: su hora ya pasó)
-  var out = []; this.resp.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); });
-  this.respFuera.forEach(function(x) { out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.fueraAt || x.respaldoAt }); });
+  // 14 E4a: el de un flujo de archivo no (el flujo vive en memoria; tras reiniciar lo lleva la reanudación de siempre)
+  var out = []; this.resp.forEach(function(x) { if (!x.tipo) out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); });
+  this.respFuera.forEach(function(x) { if (!x.tipo) out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.fueraAt || x.respaldoAt }); });
   return out;
 };
 Calendario.prototype.respaldosCargar = function(lista) {
