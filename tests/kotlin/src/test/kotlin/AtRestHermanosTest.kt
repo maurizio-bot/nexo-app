@@ -72,7 +72,9 @@ class AtRestHermanosTest {
         assertTrue(antes >= 0, "falta NetForApp.trimFallos")
         val file = File(tmp(), NetForApp.FILE); val q = NetForApp(file, maxCount = 2)
         q.add(ev(1)); q.add(ev(2))
-        assertTrue(setHook { if (it.startsWith("sync:")) throw java.io.IOException("simulado") }, "falta AtRestStore.ioHook")
+        // Prueba-cambiada (15 E2, cond. 7 del validador): `add` ya hace su propio fsync (sin él devuelve false); el fallo del RECORTE se
+        // simula al mover, que es solo de trim
+        assertTrue(setHook { if (it.startsWith("move:")) throw java.io.IOException("simulado") }, "falta AtRestStore.ioHook")
         assertTrue(q.add(ev(3)), "add devuelve true: el evento está en disco")
         setHook(null)
         assertTrue(q.drain().contains(ev(3)), "el mensaje que llegaba no se pierde")
