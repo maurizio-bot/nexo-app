@@ -28,6 +28,7 @@ const { importSrc } = require('./srcmod');
     const b = { localNexoId: 'nx1n36c283' };
     ['_rutaHechos', '_caminoListo', '_lanLlego'].forEach((k) => { b[k] = bleStartup[k]; });
     b._bleReadyFor = () => (f.ble ? 'AA:BB:CC:DD:EE:01' : null);
+    if (f.clave) { b._contactKey = () => 'k'; b._linkView = new Map(); }
     b.net = { canReach: () => !!f.net, gwOnly: () => false };
     // f.pruebaBle: el Bluetooth en prueba cuenta MALO salvo con { sinPrueba } (como calidad_live); f.maloLan: «m» por cq sin degraded
     b.calidad = { malo: (nx, c, op) => !!((c === 'ble' && (f.maloBle || (f.pruebaBle && !(op && op.sinPrueba)))) || (c === 'net' && f.maloNet) || (c === 'lan' && f.maloLan)) };
@@ -84,6 +85,9 @@ const { importSrc } = require('./srcmod');
     ok('E6c_b_degradado_ble_en_prueba_si', bb.lan.canReach(NX) === true && bb._lanLlego(NX) === true);
     // los otros caminos: sí si están; no si no
     const bo = mk({ ble: true, net: true });
+    // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar) no es «otro camino listo»
+    ok('E6r6_recheck_ble_sin_probar_si', mk({ ble: true, clave: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === true);
+    ok('E6r6_recheck_ble_sin_probar_con_net_cede', mk({ ble: true, clave: true, net: true, link: { rechecking: fut() } })._caminoListo(NX, 'lan') === false);
     ok('E6r2_otros_caminos', bo._caminoListo(NX, 'ble') === true && bo._caminoListo(NX, 'net') === true && mk({})._caminoListo(NX, 'net') === false);
   }
   r.fallos = fallos;

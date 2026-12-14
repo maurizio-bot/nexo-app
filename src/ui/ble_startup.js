@@ -281,7 +281,9 @@ export const bleStartup = {
   _caminoListo(nx, camino) {
     var h; try { h = this._rutaHechos(nx, { ligero: true }); } catch (e) { _rutaErr(this, 'caminoListo', e); return false; }
     if (!h[camino]) return false;
-    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c]; }), malo = h.malo || {}, pr = h.prueba || {};
+    // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar, E2 cond. 5) no es «otro camino listo»
+    var sp = h.sinProbar || {};
+    var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};
     if (!otros.length) return true;
     if (pr[camino] && camino === 'lan') return false;
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
