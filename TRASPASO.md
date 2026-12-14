@@ -17,10 +17,11 @@
 - **Chico 8** («no probó») rama claude/noprobo-1797229998 · **chico 9** (tablet ab2f, rama claude/escaneo-ab2f-1797175237) · relés E1 en claude/releretiene-1797227695.
 - Luego: Relés v2 E1/E2 → btoffpromesa → cierres → S6.
 ## Ahora — B (grandes)
-- **15 E2** PUBLICADO c49d739: **APK 3380 publicada y verde** (CI NEXOCHAT #3380, 07:26 UTC); AREAS al día (eda464e).
+- **14 E2+E3** `claude/g14-e3-1797227423` = e4ec517 (CAMBIOS 88b604c, a2cf74b y 2280284 hechos; zona verde): espera el candado de A para UN `subir.js revisar` → revisora (subagente: comprobar R_k2 adjunto tras reinicio y sinAvance sin dst/fwd) → APROBADO + CONFIRMADO (caminos) → publicar.
 - **14 E4a** diseño APROBADO con 4 condiciones b57b787 (elegir() decide el respaldo; BLE no se aborta + dedup msgId; tope/troceo/.part y re-arme creciente; R_m con app oculta); pasado al validador, falta CONFIRMADO. Caso medido: diag. 01:10, 6 archivos A MEDIAS 1 % (hasta 608 min).
 - Luego: 15 E3 → 17 → 16.
 ## Publicado
+- APK 3380 (15 E2) publicada y verde (CI NEXOCHAT #3380, 07:26 UTC; AREAS eda464e).
 - APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20.
