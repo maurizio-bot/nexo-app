@@ -28,3 +28,9 @@
 ## Cuidado
 - Diseño → revisora ANTES de código. `Prueba-cambiada:` al cambiar una comprobación (B19). Commit y push en comandos separados.
 - i18n nuevos en `xx_b.js` (en los 16 idiomas: IDIOMAS5); lo nuevo de Kotlin en Plugin*.kt; el nombre NUNCA en el anuncio Bluetooth. Nunca compilar la web dentro del repo.
+## Estado A al relevo (session_011rdCWWf7KZEUBYP229e5AY, 14-12 ~23:25 México)
+- **S2** rev/b1b13bf CI #3368 (aviso trig_01Qv57rFoXGvazAWKTohBfC8 05:47 UTC) → verde: APROBADO + CONFIRMADO → `subir.js publicar b1b13bf`.
+- **S7** rama claude/s7a-fenixfq-1797212156: #3365 ROJO por IDIOMAS5 (7 claves pinviejo solo es/en) → arreglado en 961c31a (16 idiomas, zona verde); al mezclar NEXOCHAT (S4) chocó NOVEDADES: merge en worktree /home/user/s7 con zona en curso → commit → `subir.js revisar` (si la sucesora no tiene el worktree: rehacer el merge, juntar las 3 líneas del bloque APK).
+- **Relés v2** (rele_retiene.md 0eaa8bf) APROBADO 7–9 + CONFIRMADO 10–11 → código con rojas (a)–(n') primero. **Sin clave por NET** (sinclave_net.md 8303f74) APROBADO + CONFIRMADO 4–5 (ebdf267) → código tras relés (archivos aparte). Luego btoffpromesa 45e655a → chicos → cierres → S6.
+- Diagnósticos nx1n36c283 de 22:15 y 23:11 anotados en el privado (sin pasar por tiempos_conexion: no hay texto crudo).
+- **S2 #3368 ROJO** (prueba real, no tiempo): estadostiktok «pantalla tapada: #nexo-est-hint debajo de #ble-panel», ya inestable con carga en S4. Pendiente: roja primero sobre b1b13bf, causa raíz de quién deja abierto #ble-panel tras emparejar (`togglePanel()` alterna en ble_conn_scan.js:177: ¿se llama dos veces o con el panel ya abierto?), sin subir tiempos; y por qué zona.js no eligió estadostiktok (mapa de cobertura por función). Luego `revisar` otra vez.
