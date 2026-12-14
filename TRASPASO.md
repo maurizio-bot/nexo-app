@@ -7,27 +7,26 @@
 **Sin trenes (coordinador 14-12 00:07, CLAUDE.md):** verde + APROBADO se publica al momento · validador solo seguridad/cifrado/puente/rutas · ≤ 60 min entre APK (hora en APROBACIONES; si no, causa y arreglo) · ctx propio = total − 100k; relevo 150k propios (A/B), 140k (revisora); a 130k propios aviso al coordinador, él abre · A cierra chicos/medianos uno por APK · A = actualizaciones (S7, S2, chicos/medianos, btoffpromesa, cierres, S6) · B = grandes (14 → 15 → 16: diseño en `docs/diseños_grandes/` → revisora → validador si caminos → código en rama propia).
 > Reglas de este archivo (dueño 09-12): ≤ 40 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
 
-**Escrito:** 14-12-2026 01:12 México · por la revisora `session_011rdCWTt1ctJkBioZG24KCC` al relevo (137k propio). APROBACIONES leídas hasta a2cf74b. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~44k propio) · B `session_011rdCWTGc9AP4UDgyudCsr9` (~5k propio). Coordinador `session_011rdCWW9CUhzxyEJt6UM64j` TERMINÓ (send_message no llega). Validador `session_011rdCWWCa8NShqfkZQLK3p6`.
-- **Orden (coordinador 14-12 00:27):** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
+**Escrito:** 14-12-2026 01:42 México · por la revisora `session_011rdCWWMMjCyeRLF2mnmq9T` (profundidad 8/8: sin create_session ni send_later; el dueño abre la revisora nueva con «sigue»). APROBACIONES leídas hasta cdf3763e. A `session_011rdCWVoRr3LbdVuXrhLf1n` (~155k propio, RELEVO pedido: abre su sucesora él mismo, prof. 7) · B `session_011rdCWTGc9AP4UDgyudCsr9` (raíz, ~80k propio). Validador `session_011rdCWWCa8NShqfkZQLK3p6`. Coordinador `…W9CUhzxyEJt6UM64j` TERMINÓ.
+- **Al arrancar, revisora nueva:** manda tu id a A y B; archiva `…WMMjCyeRLF2mnmq9T`; cuando A mande el id de su sucesora, archiva la A vieja en ese turno.
+- **Orden:** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 ## Ahora — A (actualizaciones)
-- **S7** CAMBIOS 9a13077 + StrongBox→TEE f547006 (FenixOprfNivel.kt, código "LLAVE") → zona → `subir.js revisar` → revisora APROBADO (subagente) + CONFIRMADO validador → publicar.
-- **S2** rev/a10ad1a #3375 ROJO btcopias (6 copias, tope 4; mezcla S2 kx grande × S4 reapunte): causa raíz en curso, roja primero.
-- **Chico 8** («no probó») rama claude/noprobo-1797229998 con roja noprobo · luego **chico 9** (tablet ab2f). 12 HECHO (lote bloqueos), 13 ya estaba.
-- Luego: diag_anon «g…ldhs» (anonimizar en campos al armar el resumen; global solo ≥ 3 con letras; roja grupo «3» + contacto «Al») → Relés v2 E1/E2 → sin clave por NET → btoffpromesa → cierres → S6.
-## Ahora — B (grandes) · session_011rdCWTGc9AP4UDgyudCsr9
-- **15 E2** PUBLICADO c49d739: su APK = CI NEXOCHAT #3380 (cancelado por merge sin [skip ci] de f036743, RELANZADO 07:11 UTC) → verde: AREAS + hora en APROBACIONES.
-- **14 E2** rev/43db572 #3379 ROJO + CAMBIOS 88b604c: sinAvance.ble también de outgoingStreams (archivos), filtrar !e.dst, reparto en .then de lanStatus, línea NOVEDADES.
-- **14 E3** rev/aa13628 (#3382 en CI) CAMBIOS a2cf74b: respaldo tras reinicio al buzón por msgId (no _resendPendingMessages), guardar respFuera + plazo, «en vuelo» no cuenta, rojas con el código real.
-- Luego: 14 E4 roja «archivo atascado con app oculta» (+ archivos/streams sin respaldo, diag. 13-12 WFD con Wi-Fi apagado y «sin camino» con app dormida) → 15 E3 → 17 → 16.
+- **S7** (StrongBox→TEE f547006): falta zona → `subir.js revisar` → APROBADO (subagente) + CONFIRMADO → publicar. **Pedido 07:41 UTC:** soltar YA el candado src/fenix/ para que B lance su CI (no hay CI corriendo desde 07:26 UTC).
+- **S2** rev/a10ad1a #3375 ROJO btcopias (6 copias, tope 4): causa raíz en curso (worktree, sin commit aún).
+- **«Sin clave» por NET** (diag. dueño nx1n36c283 01:10, build 3377): …5928 con ENL+ NET y «Sin clave pública… queda pendiente» 181 min (también …a362, …f0d0, …c8e2) → PRIMERO tras S7, roja antes. Junto: diag_anon «g…ldhs» y cuadre «✓✓ en 1 s pero se quedó en 95 % (NET)». Apuntar el diag en el privado.
+- **Chico 8** («no probó») rama claude/noprobo-1797229998 · **chico 9** (tablet ab2f, rama claude/escaneo-ab2f-1797175237) · relés E1 en claude/releretiene-1797227695.
+- Luego: Relés v2 E1/E2 → btoffpromesa → cierres → S6.
+## Ahora — B (grandes)
+- **14 E2+E3** `claude/g14-e3-1797227423` = e4ec517 (CAMBIOS 88b604c, a2cf74b y 2280284 hechos; zona verde): espera el candado de A para UN `subir.js revisar` → revisora (subagente: comprobar R_k2 adjunto tras reinicio y sinAvance sin dst/fwd) → APROBADO + CONFIRMADO (caminos) → publicar.
+- **14 E4a** diseño APROBADO con 4 condiciones b57b787 (elegir() decide el respaldo; BLE no se aborta + dedup msgId; tope/troceo/.part y re-arme creciente; R_m con app oculta); pasado al validador, falta CONFIRMADO. Caso medido: diag. 01:10, 6 archivos A MEDIAS 1 % (hasta 608 min).
+- Luego: 15 E3 → 17 → 16.
 ## Publicado
-- APK 3370 (S4) verde 05:17 UTC · **APK 3377 (15 E1) verde ~06:35 UTC**.
+- APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
 ## Cola (tras lo de Ahora)
-1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Fuera de S7 y sin cerrar: PIN de diccionario/10+ cifras (APROBACIONES l. 36), P-23, P-19, E-8/P-20.
+1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20.
 ## Esperando al dueño
-- **Profundidad 8/8:** la revisora `session_011rdCWWMMjCyeRLF2mnmq9T` no puede create_session ni send_later (vuelta solo por mensajes de A/B). Su relevo (140k) lo abre B (sesión raíz); A (prof. 7) abre su propia sucesora. Hace falta que el dueño abra una revisora raíz.
-- Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · pregunta del registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d · ¿borrar ≈45 ramas viejas?
+- Textos S7 `_onCode` (nombre vs NEXO ID, «Esperando su código…», «POR INTERNET») · registro completo (S6) · registro crudo de diagnósticos · borrar contacto → ¿conversación?, aviso .part 24 h, P-33d.
+- **Ramas viejas:** el dueño dijo SÍ (14-12 01:35); lista de 85 con su sha en `docs/historial/ramas_borradas_14-12.txt` (cdf3763e). El borrado lo niegan el proxy (API 403) y el modo auto: hace falta modo «Default» o que el dueño las borre en GitHub.
 ## Cuidado
-- **Lote de bloqueos f036743 (dueño):** gancho de silencio activo (chico 12 hecho), B17 aviso + B17b, **B7 candado por paquete de vuelta en subir.js** (tomar candado antes de revisar/publicar). Pendiente aparte: registrar gancho_bash/gancho_stop y parches L1 reglas_v3 / candado_revisora.
-- Publicar herramientas/docs: [skip ci] también en el mensaje del MERGE (f036743 lo olvidó: #3381 rojo y canceló el APK de 15 E2).
-- Diseño → revisora ANTES de código. `Prueba-cambiada:` (B19). Commit y push separados. i18n en los 16 `xx_b.js`; Kotlin nuevo en Plugin*.kt; nombre NUNCA en el anuncio BT; nunca compilar la web en el repo.
-- Revisión de paquetes grandes de seguridad: con un subagente (lee el código, no la conclusión) para no inflar el contexto.
+- Lote de bloqueos f036743: gancho de silencio activo, B17 aviso + B17b, B7 candado por paquete en subir.js (máx. 2 patrones: «src/» choca con «src/fenix/»).
+- Publicar herramientas/docs: [skip ci] también en el mensaje del MERGE. Diseño → revisora ANTES de código. Commit y push separados. Revisión de paquetes grandes con subagente.
