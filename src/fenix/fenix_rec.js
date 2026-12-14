@@ -538,12 +538,9 @@ export var fenixRecMixin = {
     if (!orden.length) return;
     orden.sort(function(a, b) { return (a.f - b.f) || (b.ep - a.ep); });
     var kbm = r.kbs[o] || {}, kbsH = Object.keys(kbm).sort(function(a, b) { return (kbm[a] || 0) - (kbm[b] || 0); });
-    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo recibido (y tal cual: copias de antes)
-    for (var q = 0, nk = kbsH.length; q < nk; q++) {
-      for (var gi0 = 0; gi0 < orden.length; gi0++) for (var w = 0; w < orden[gi0].pcs.length; w++) {
-        var kq = await fxKbGuardian(kbsH[q], o, orden[gi0].pcs[w].idx, orden[gi0].pcs[w].share); if (kq && kbsH.indexOf(kq) < 0) kbsH.push(kq);
-      }
-    }
+    // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo DE LA COMBINACIÓN (y tal cual:
+    // copias de antes). Antes del merge con S2 se derivaba con TODOS los trozos recibidos: 40 extraños = ~80 kb por combinación (F3g_40 > 5 s)
+    var kcache = {};
     var kbs = kbsH.map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
     var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
     if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
@@ -592,7 +589,13 @@ export var fenixRecMixin = {
       while (pick && tries < MAX_TRIES && !got) {
         tries++;
         pts = pick.map(function(k) { return { x: list[k].idx, y: _unhex(list[k].share) }; });
-        var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbs, kp);
+        var kbsC = kbs.slice(), hexC = kbsH.slice();
+        for (var q = 0; q < kbsH.length; q++) for (var w = 0; w < pick.length; w++) {
+          var ck = kbsH[q] + '|' + list[pick[w]].idx + '|' + list[pick[w]].share;
+          if (!(ck in kcache)) kcache[ck] = await fxKbGuardian(kbsH[q], o, list[pick[w]].idx, list[pick[w]].share);
+          var kq = kcache[ck]; if (kq && hexC.indexOf(kq) < 0) { hexC.push(kq); kbsC.push(_unhex(kq)); }
+        }
+        var cs = fxKeyCandidates(sc.interpAt(pts, 0), kbsC, kp);
         for (var c = 0; c < cs.length && !got; c++) { got = await open(cs[c].k, blobs, gr); if (got) { K = cs[c].k; cand = cs[c]; } }
         if (got) break;
         pick.forEach(function(k) { list[k].f = (list[k].f || 0) + 1; }); // combinación fallida: cuenta para cada candidato que la formó

@@ -103,11 +103,11 @@ const utf8 = (s) => new TextEncoder().encode(s);
   let enviado = null;
   const guard = Object.assign(Object.create(fenixRecMixin), {
     me: () => GUARD, ent: null,
-    requests: new Map([['r1', { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null }]]),
+    requests: new Map([['r1', { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null, rid0: 'r1', key: 'r1', sas: '123456', void: false }]]),
     store: { owners: { [DUENO]: { ep: 1, n: 3, t: 2, idx: 1, share: 'ab'.repeat(32), bh: 'cd'.repeat(16), blob: 'QUJD' } } },
     ble: { net: { sendFenix: (to, payload) => { enviado = { to, payload }; return Promise.resolve(); } } }
   });
-  await guard.answerRecovery('r1', DUENO);
+  await guard.answerRecovery('r1', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
   if (enviado) await llegaNet(Object.assign({ from: GUARD }, enviado.payload));
   ok('F0_trozo_legitimo_entra', piezas.length === 1 && piezas[0].p && piezas[0].p.idx === 1, 'piezas=' + piezas.length + ' enviado=' + !!enviado);
   piezas.length = 0;
@@ -207,12 +207,12 @@ const utf8 = (s) => new TextEncoder().encode(s);
   const env3 = [];
   const guardDe = (idx, share) => Object.assign(Object.create(fenixRecMixin), {
     me: () => GUARD, ent: null,
-    requests: new Map([['q' + idx, { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null }]]),
+    requests: new Map([['q' + idx, { from: NUEVO, deviceId: 'net:' + NUEVO, pk: yo, ts: Date.now(), answered: false, net: true, direct: false, fe: null, rid0: 'q' + idx, key: 'q' + idx, sas: '123456', void: false }]]),
     store: { owners: { [DUENO]: { ep: 1, n: 3, t: 2, idx, share, bh: 'cd'.repeat(16), blob: 'QUJD', gs: [GUARD] } } },
     ble: { net: { sendFenix: (to, payload) => { env3.push(payload); return Promise.resolve(); } } }
   });
-  await guardDe(1, share1).answerRecovery('q1', DUENO);
-  await guardDe(2, share2).answerRecovery('q2', DUENO);
+  await guardDe(1, share1).answerRecovery('q1', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
+  await guardDe(2, share2).answerRecovery('q2', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
   const trozoM = { v: 1, k: 'rec', o: DUENO, ep: 1, n: 3, t: 2, idx: 1, share: shareM, bh: 'cd'.repeat(16), blob: 'QUJD', by: GUARD, gs: [GUARD] };
   let dM = null;
   try {
@@ -245,8 +245,8 @@ const utf8 = (s) => new TextEncoder().encode(s);
     }
     // (sobres buenos NUEVOS: los de F3 ya se abrieron y su huella está marcada)
     const desde = env3.length;
-    await guardDe(1, share1).answerRecovery('q1', DUENO);
-    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    await guardDe(1, share1).answerRecovery('q1', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
+    await guardDe(2, share2).answerRecovery('q2', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
     for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
     const g = JSON.stringify((nv.recovery.pieces || {})[DUENO] || {});
     const cb = comboBueno((nv.recovery.pieces || {})[DUENO]);
@@ -264,8 +264,8 @@ const utf8 = (s) => new TextEncoder().encode(s);
       _recoveryEvent() {}, _askNetPending() {}, _tryRestore(o) { ints.push(o); return Promise.resolve(); }
     });
     const desde = env3.length;
-    await guardDe(1, share1).answerRecovery('q1', DUENO);
-    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    await guardDe(1, share1).answerRecovery('q1', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
+    await guardDe(2, share2).answerRecovery('q2', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
     for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
     const nL = logs.length;
     for (let i = 0; i < 21 && r.F3_con_C1; i++) {
@@ -293,8 +293,8 @@ const utf8 = (s) => new TextEncoder().encode(s);
       nv.onNet({ k: 'rec', from: GUARD, d }); await sleep(120);
     }
     const desde = env3.length;
-    await guardDe(1, share1).answerRecovery('q1', DUENO);
-    await guardDe(2, share2).answerRecovery('q2', DUENO);
+    await guardDe(1, share1).answerRecovery('q1', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
+    await guardDe(2, share2).answerRecovery('q2', DUENO, true); // S7: el guardián confirmó el código de 6 cifras
     for (const e of env3.slice(desde)) { nv.onNet(Object.assign({ from: GUARD }, e)); await sleep(150); }
     const pc = (nv.recovery.pieces || {})[DUENO] || {};
     const g = JSON.stringify(pc);
