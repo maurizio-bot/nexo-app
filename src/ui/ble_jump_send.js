@@ -90,7 +90,7 @@ export const BLE_JUMP_METHODS = {
         (l && Array.isArray(l.l) ? l.l : []).forEach(function(e) {
           if (e && typeof e.id === 'string' && typeof e.nx === 'string' && now - (Number(e.ts) || 0) < RO_TTL_MS && !self._relayedOut.has(e.id)) self._relayedOut.set(e.id, { nx: _normId(e.nx), ts: Number(e.ts) });
         });
-      }).catch(function() {}).then(function() { self._roLoaded = true; });
+      }).catch(function() {}).then(function() { self._roLoaded = true; self._bridgeRearm(); });
     }
     return self._relayedOut;
   },
@@ -124,6 +124,14 @@ export const BLE_JUMP_METHODS = {
     var base = (typeof window !== 'undefined' && Number(window.NEXO_BRIDGE_E2E_MS)) || BR_E2E_MS;
     self._brTimers.set(msgId, setTimeout(function() { self._brTimers.delete(msgId); self._bridgeCheck(msgId, nx, via, n); }, Math.min(base * Math.pow(2, n - 1), BR_TOPE_MS)));
     if (self._brTimers.size > RO_MAX) { var k = self._brTimers.keys().next().value; clearTimeout(self._brTimers.get(k)); self._brTimers.delete(k); }
+  },
+  // S10 (P-1, prueba 3341): la vigilancia era un setTimeout que no sobrevivía a reiniciar: lo que un puente custodió y tiró se quedaba
+  // en ✓ para siempre. Al cargar la lista de disco (arranque) y al cambiar de ruta se vuelve a armar, una sola por id (c4: idempotente)
+  _bridgeRearm() {
+    var self = this;
+    if (!self._relayedOut || !self._roLoaded) return;
+    self._brTimers = self._brTimers || new Map();
+    self._relayedOut.forEach(function(v, id) { if (!self._brTimers.has(id)) self._bridgeWatch(id, v.nx, null, 1); });
   },
   _bridgeCheck(msgId, nx, via, n) {
     var self = this, ack = self.ackSystem, rel = self.relay;

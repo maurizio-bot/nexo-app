@@ -22,7 +22,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 </es-419>
+<it-IT>
+- Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
+</it-IT>
+<en-US>
+- If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
+</en-US>
+<pt-BR>
+- Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
+</pt-BR>
+<fr-FR>
+- Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
+</fr-FR>
 <!-- /APK -->
 
 ## Historial
