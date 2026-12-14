@@ -11,16 +11,18 @@
 - **Al arrancar, revisora nueva:** manda tu id a A y B; archiva `…WMMjCyeRLF2mnmq9T`; cuando A mande el id de su sucesora, archiva la A vieja en ese turno.
 - **Orden:** chicos 8, 9 (A) → seguridad (15 + cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 ## Ahora — A (actualizaciones)
-- **S7** (StrongBox→TEE f547006): falta zona → `subir.js revisar` → APROBADO (subagente) + CONFIRMADO → publicar. **Pedido 07:41 UTC:** soltar YA el candado src/fenix/ para que B lance su CI (no hay CI corriendo desde 07:26 UTC).
-- **S2** rev/a10ad1a #3375 ROJO btcopias (6 copias, tope 4): causa raíz en curso (worktree, sin commit aún).
-- **«Sin clave» por NET** (diag. dueño nx1n36c283 01:10, build 3377): …5928 con ENL+ NET y «Sin clave pública… queda pendiente» 181 min (también …a362, …f0d0, …c8e2) → PRIMERO tras S7, roja antes. Junto: diag_anon «g…ldhs» y cuadre «✓✓ en 1 s pero se quedó en 95 % (NET)». Apuntar el diag en el privado.
-- **Chico 8** («no probó») rama claude/noprobo-1797229998 · **chico 9** (tablet ab2f, rama claude/escaneo-ab2f-1797175237) · relés E1 en claude/releretiene-1797227695.
-- Luego: Relés v2 E1/E2 → btoffpromesa → cierres → S6.
+- **S7** `claude/s7a-fenixfq-1797212156` = f547006 (CAMBIOS 1–4 + StrongBox→TEE + «LLAVE», zona verde): candado `tomar` (src/fenix/ + FenixOprf.kt) → juntar NEXOCHAT (NOVEDADES: bloque = lo de NEXOCHAT + las 2 líneas de Fénix) → zona → `subir.js revisar` → APROBADO + CONFIRMADO → publicar. Duda abierta: «fe» exige ya deviceId; textos (5) al coordinador.
+- **S2** rev/a10ad1a #3375 ROJO btcopias (C2: 6 copias, tope 4; kx tardío + «Envio nativo fallo» con MTU 23; pasaba sin NEXOCHAT #3368 → mezcla S2 kx con kf/c1 × S4). Parche a medias en la rama: `docs/wip/s2_btcopias.patch` (ble_ack.js + btcopias.js, sin zona): `git apply`, causa raíz, zona, borrar el parche, revisar.
+- **«Sin clave» por NET** (diag. 3377 01:10: …5928 ENL+ NET y «Sin clave pública… pendiente» 181 min; …a362, …f0d0, …c8e2) → PRIMERO tras S7, roja antes. Junto: diag_anon «g…ldhs» = grupo llamado «3» (paso 3 de `src/ui/diag_anon.js` reemplaza nombres como palabra; diseño corto a la revisora: anonimizar en los campos al armar + global solo ≥ 3 con letras; roja grupo «3» + contacto «Al») y cuadre «✓✓ en 1 s pero 95 % (NET)». Diag al privado.
+- **Chico 8** «no probó» `claude/noprobo-1797229998` (roja noprobo + casos hermanos; ver su último commit/estado) · **chico 9** tablet ab2f `claude/escaneo-ab2f-1797175237`.
+- **Relés v2 E1** `claude/releretiene-1797227695`: `docs/wip/releretiene_e1.patch` (net_cal, net_publish, releretiene.js; su prueba verde, calnet ROJA: revisar). E2 (ql por BT/Tor, `le`) después. Insumo diag 13-12: internet «relé inestable apartado» ×23 — ¿se aparta de más?
+- Luego: btoffpromesa → cierres → S6.
 ## Ahora — B (grandes)
 - **14 E2+E3** `claude/g14-e3-1797227423` = e4ec517 (CAMBIOS 88b604c, a2cf74b y 2280284 hechos; zona verde): espera el candado de A para UN `subir.js revisar` → revisora (subagente: comprobar R_k2 adjunto tras reinicio y sinAvance sin dst/fwd) → APROBADO + CONFIRMADO (caminos) → publicar.
 - **14 E4a** diseño APROBADO con 4 condiciones b57b787 (elegir() decide el respaldo; BLE no se aborta + dedup msgId; tope/troceo/.part y re-arme creciente; R_m con app oculta); pasado al validador, falta CONFIRMADO. Caso medido: diag. 01:10, 6 archivos A MEDIAS 1 % (hasta 608 min).
 - Luego: 15 E3 → 17 → 16.
 ## Publicado
+- APK 3380 (15 E2) publicada y verde (CI NEXOCHAT #3380, 07:26 UTC; AREAS eda464e).
 - APK 3370 (S4) 05:17 UTC · 3377 (15 E1) 06:33 UTC · **3380 (15 E2) 07:26 UTC**. Siguiente APK vence 08:26 UTC (02:26 México).
 ## Cola (tras lo de Ahora)
 1. Seguridad (privado `seguridad/COLA_3341.md`): S8 buzón → S9 primer contacto → S10 P-1+P-29 → S11 14A → S12 I3 → S13. Sin cerrar: PIN de diccionario/10+ cifras, P-23, P-19, E-8/P-20.
