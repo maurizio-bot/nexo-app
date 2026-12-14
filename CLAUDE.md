@@ -6,6 +6,8 @@
 
 **Despertador (dueño 14-12):** (1) A y B, como último paso de CADA turno, mandan a la revisora por send_message una línea: «hecho X / CI lanzado Y / sigo con Z» o «bloqueado por W»; en el chat solo «.». (2) La revisora, al despertar con ese mensaje y en ese mismo turno, da trabajo al instante a quien no lo tenga (siguiente pendiente del reparto) y desbloquea o cambia de pendiente al bloqueado: nadie queda parado. (3) La revisora termina cada turno mirando si A o B llevan > 10 min sin actividad; si sí, los despierta con send_message. (4) El validador, al terminar una confirmación, avisa a la revisora por send_message. Va en cada prompt de relevo.
 
+**Despertador de relevo (dueño 14-12):** (1) la línea de estado de A y B lleva su contexto («ctx 120k»). (2) Cuando A o B llegan a 150k, la revisora, en ese mismo turno, abre la sesión nueva con el TRASPASO al día y archiva la vieja; nunca dos A ni dos B. (3) La revisora, al llegar a 140k, manda a `session_011rdCWW9CUhzxyEJt6UM64j` «RELEVO REVISORA ctx Nk», abre su sucesora con el TRASPASO, se archiva en el mismo turno y le manda el id nuevo; si no lo hace, A o B pueden abrirla en su lugar. Va en cada prompt de relevo.
+
 **Las sesiones reciben órdenes del coordinador; sin candados ni reglas de proceso (dueño, 13-12 13:25).** Lo que deba saber el dueño, al coordinador `session_011rdCWWCa8NShqfkZQLK3p6` por send_message.
 
 # NEXO / Nexbeat
