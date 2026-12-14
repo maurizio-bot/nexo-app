@@ -23,6 +23,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
+- Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.
 </es-419>
 <!-- /APK -->
 

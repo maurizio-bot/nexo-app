@@ -9,8 +9,13 @@ const ROOT = path.resolve(__dirname, '../..');
 // 14-12 (coordinador: S2 #3392 verde perdió ~30 min por tools/ci_fallos.sh): tools/ no va en la APK; solo cuentan las herramientas
 // que usan las pruebas o el CI (grep 'tools/' en tests/ y .github/). Si una prueba empieza a usar otra, va en esta lista.
 const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs', 'tools/pagina16k.py']);
+// 14-12 16:49 MX (dueño: «si ya una parte la tiene aprobada, no lo tiene que volver a hacer»): las herramientas de PROCESO (cómo se elige,
+// se sube, se publica y se orquesta el CI) no cambian ni la APK ni lo que comprueba una prueba: un cambio en ellas en NEXOCHAT ya no
+// invalida una rev/* verde y aprobada (S9 50dd9ff y k 039fb77 quedaron bloqueadas por prepush.js y el workflow sin fail-fast).
+// Lo que define pruebas (ci.js, los escenarios, vectores, gemelos) SÍ cuenta.
+const PROCESO = /^\.github\/|^tests\/sim\/(prepush|prepush_estado|zona|zona_mapa|subir|candado|ci_aviso|sello_ci|reuso_ci|cobertura_baja|rev_descartes|es_app|huella|guardas|gancho_[a-z_]+|reanudar|solo_ci|espera|preflight|grafo_imports|docs_al_dia)\.js$/;
 const cuenta = (f) => f && !/^tests\/sim\/builds\//.test(f) && !/^docs\//.test(f) && !(/\.md$/i.test(f) && f !== 'NOVEDADES.md')
-  && !(/^tools\//.test(f) && !TOOLS_PRUEBAS.has(f));
+  && !(/^tools\//.test(f) && !TOOLS_PRUEBAS.has(f)) && !PROCESO.test(f);
 function huella(root) {
   root = root || ROOT;
   const files = execSync('git ls-files -co --exclude-standard', { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(cuenta).sort();
