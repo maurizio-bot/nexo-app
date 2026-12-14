@@ -53,6 +53,20 @@ Parte de `14.md` (hilo del coordinador, auditado «LISTO con 2 arreglos», 13-12
 - **E1** doc: `CAMINOS.md §2` con la cascada del dueño 12-12 primero; los otros 6 «subordinados». Sin código.
 - **E2** `h.costo` + tabla nueva + rojas (i)–(iv); quitar `_rutaSombra`/`Sombra`.
 - **E3** `_armDeliverySafetyNet` → paso del calendario.
+  **Diseño E3 (B, 14-12, a la revisora antes del código):** causa raíz: la red de seguridad es un `setTimeout` de 10 s POR MENSAJE
+  (`ble_send.js:542`) que decide solo (buzón + toque) sin que el calendario lo sepa: no sobrevive a un reinicio de la app (el
+  temporizador muere y el mensaje sin ✓✓ no tiene respaldo hasta el próximo `_resendPendingMessages`), no ve el cupo por contacto y
+  su salida no queda en el diario que une con el nativo. Competencia: WhatsApp/Signal tienen UNA cola de salida persistente con un
+  único programador de reintentos (Signal `JobManager` con restricciones de red; WorkManager en Android): ningún temporizador suelto
+  por mensaje. Solución: (1) `Calendario.respaldo(id, now)` (puro): al salir un TEXTO por un carril local (ble/lan/aware/wd) el
+  registro guarda `respaldoAt = now + CAL.RESPALDO_MS` (10 000, el mismo plazo de hoy); `respaldos(now)` devuelve UNA vez los ids
+  sin ✓✓ con `respaldoAt` vencido y lo apunta en el diario (`ev:'respaldo'`, el nativo no lo repite al unir); `proximo()` lo cuenta
+  (sigue siendo el único temporizador). (2) `net_cal.js` lo guarda con lo demás (sobrevive al reinicio) y en su tick ejecuta el
+  cuerpo de hoy sin cambio (mismo sobre ya cifrado por el buzón, `_noteWakePending`, nada para ocultos ni ofertas de llamada).
+  (3) `_armDeliverySafetyNet` queda en una línea: `net.calRespaldo(nx, msgId, seq, now)`. Roja `tests/sim/cal_respaldo.js`: (a) tras
+  «reinicio» (recargar el calendario guardado) el respaldo sale igual a los 10 s (hoy no: ROJA); (b) con ✓✓ antes de 10 s no sale;
+  (c) oculto/llamada no se apunta; (d) dos `respaldos()` seguidos dan uno solo; vector nuevo en `tests/vectores/calendario.json` y
+  su gemelo en `RutaCalendario.kt`. Seguridad: el mismo sobre y msgId (idempotente, un solo ✓✓); sin campo nuevo en el cable.
 - **E4** los 21 disparadores → `calendario.avisar(nx, motivo)`, lotes de ≤ 5 archivos:
   L1 `ble_keys` (5) · `ble_blobs` (2) · `ble_links` (2) · `ble_send` (2) — L2 `ble_jump_send` · `ble_startup` · `ble_native_events` ·
   `ble_link_view` · `ble_interface` — L3 `ble_ack` · `ble_connections` · `ble_callroute` · `ble_messages:41` · `main_chats`.
