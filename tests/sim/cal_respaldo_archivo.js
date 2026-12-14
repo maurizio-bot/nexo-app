@@ -15,6 +15,7 @@
 //        (`_restartStream`, M1b); internet → por net; nada más → false (no se toca el flujo)
 //  R_r   cond. 2/5: un solo flujo (el BLE se pausa al moverse; no hay dos envíos del mismo msgId) y ya entregado / flujo terminado → nada
 //  R_u   CAMBIOS (B) 843c17b: él fuera de línea → el archivo ENTERO al buzón de archivos y se suelta el flujo BLE (no un flujo por net)
+//  R_x   CAMBIOS 1490b45: solo adjuntos (no avbig/stmedia/big) al buzón de archivos; si el buzón rechaza → PEER_ABSENT, nada colgado
 //  R_w   CAMBIOS (C) 843c17b: ya entregado o seguido en vivo por lan/net ('sin_sobre') devuelve el hueco del cupo de textos
 //  R_s   el arranque de un flujo BLE de archivo lo apunta (y no uno por lan/net, ni reenvío de puente ni Fénix); cada ACK lo avanza
 // Uso: node cal_respaldo_archivo.js [dir_build]
@@ -109,11 +110,11 @@ const { importSrc } = require('./srcmod');
   // R_u: CAMBIOS (B) 843c17b: él fuera de línea y yo con internet → carril «buzon»: el archivo ENTERO al buzón de archivos (no un flujo por
   // internet, que sube una ventana de 192 KB y espera a coincidir: diag. 3380 07:36, 6 archivos al 1 %); el flujo BLE se suelta (un solo
   // envío) y su promesa se cumple; el enlace BLE «listo» no lo frena (sinBle). Sin buzón de archivos → false y el flujo sigue.
-  const mkBz = (filesOk) => { const q = mkBle(null); q.st.content = 'z'.repeat(400000); q.st.meta = { to: nx, type: 'image', name: 'a.jpg' };
-    q.blob = []; q.resuelto = 0; q.st.resolve = () => { q.resuelto++; }; q.st.abort = () => { q.st.aborted = true; };
+  const mkBz = (filesOk, meta, falla) => { const q = mkBle(null); q.st.content = 'z'.repeat(400000); q.st.meta = meta || { to: nx, type: 'image', name: 'a.jpg' };
+    q.blob = []; q.resuelto = 0; q.rechazos = []; q.st.resolve = () => { q.resuelto++; }; q.st.reject = (e) => { q.rechazos.push(e && e.code); }; q.st.abort = () => { q.st.aborted = true; };
     q.ble.net = { canReach: () => false, mailboxOk: () => true, filesOk: () => filesOk, mailboxFilesOk: () => filesOk, viaBridge: () => false };
     // ble_blobs.js arrastra la interfaz al importarse: aquí su contrato (sinBle = el enlace BLE «listo» no lo frena) y abajo su fuente
-    q.ble._fileToBlobMailbox = (c, id, data, meta, online, sinBle) => { if (!sinBle || !filesOk) return null; q.blob.push([c, id, data.length, meta.to, meta.type]); return Promise.resolve(); };
+    q.ble._fileToBlobMailbox = (c, id, data, meta, online, sinBle) => { if (!sinBle || !filesOk) return null; q.blob.push([c, id, data.length, meta.to, meta.type]); return falla ? Promise.reject(new Error('sin relés')) : Promise.resolve(); };
     q.ble._rutaElegir = (n, kind, o) => { q.preguntas.push(o); return { id: null, e: { carril: o && o.buzon ? 'buzon' : 'PAUSADO', orden: [] } }; }; return q; };
   const qz = mkBz(true), okz = await qz.ble._respaldoArchivo(nx, 'fq'), qz2 = mkBz(false), okz2 = await qz2.ble._respaldoArchivo(nx, 'fq');
   r.R_u_buzon = okz === true && qz.restarts.length === 0 && qz.preguntas[0].buzon === true && qz.blob.length === 1
@@ -121,6 +122,14 @@ const { importSrc } = require('./srcmod');
     && okz2 === false && qz2.restarts.length === 0 && qz2.blob.length === 0 && qz2.st.aborted === false && qz2.os.has('fq');
   const srcBlobs = require('fs').readFileSync(require('path').join(require('./srcmod').buildDir, 'src/ui/ble_blobs.js'), 'utf8');
   r.R_u_sinble_fuente = /_fileToBlobMailbox\(nexoId, fileId, base64Data, meta, online, sinBle\)/.test(srcBlobs) && /if \(!sinBle && typeof self\._bleReadyFor/.test(srcBlobs);
+  // R_x: CAMBIOS 1490b45: (1) solo adjuntos de verdad (image|video|file|audio sin big): avbig/stmedia o `big` no van al buzón de archivos
+  // (saldrían como burbuja de chat) y el flujo BLE sigue; (2) si el buzón rechaza, la promesa del envío no queda colgada: PEER_ABSENT
+  const qx1 = mkBz(true, { to: nx, type: 'avbig' }), ox1 = await qx1.ble._respaldoArchivo(nx, 'fq');
+  const qx2 = mkBz(true, { to: nx, type: 'video', big: true }), ox2 = await qx2.ble._respaldoArchivo(nx, 'fq');
+  const qx3 = mkBz(true, null, true), ox3 = await qx3.ble._respaldoArchivo(nx, 'fq');
+  r.R_x_tipo_y_rechazo = ox1 === false && qx1.blob.length === 0 && !qx1.st.aborted && qx1.os.has('fq')
+    && ox2 === false && qx2.blob.length === 0 && !qx2.st.aborted
+    && ox3 === false && qx3.blob.length === 1 && qx3.rechazos.join() === 'PEER_ABSENT' && qx3.resuelto === 0;
   // R_w: CAMBIOS (C) 843c17b: bien SIN sobre (ya entregado o siguió en vivo por lan/net: 'sin_sobre') devuelve el hueco del cupo de textos;
   // bien POR el buzón (true) lo sigue ocupando
   const cw = nuevo(); arch(cw, 'w1', 5000); arch(cw, 'w2', 5000);

@@ -672,14 +672,21 @@ export const BLE_SEND_METHODS = {
       // Él fuera de línea y yo con internet → carril «buzon» de elegir(): el archivo ENTERO va al buzón de archivos (como ble_send.js:603:
       // se cifra una vez, se sube en trozos sin esperar a nadie y él lo baja al volver) y se suelta el flujo Bluetooth (un solo envío por
       // msgId). `sinBle`: elegir() ya lo dejó fuera por no confirmar, aunque su enlace siga «listo». Sin buzón de archivos → false (re-arma).
-      if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz) {
+      // CAMBIOS 1490b45 (1): solo un adjunto de verdad (image|video|file|audio, sin `big`), como ble_send.js:602; otro tipo (avbig, stmedia…)
+      // llegaría al otro como burbuja de chat → sigue por el Bluetooth
+      var tm = st.meta || {}, adj = /^(image|video|file|audio)$/.test(String(tm.type || '')) && !tm.big;
+      if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz && adj) {
         var pb = typeof this._fileToBlobMailbox === 'function' ? this._fileToBlobMailbox(nx, msgId, String(st.content || ''), Object.assign({}, st.meta || {}, { to: nx }), false, true) : null;
         if (!pb) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo, él no está en línea y el buzón de archivos no lo admite: sigue por el Bluetooth'); return Promise.resolve(false); } // i18n-ok: registro
         console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y él no está en línea: va entero al buzón de archivos'); // i18n-ok: registro
-        var res = st.resolve; st.resolve = null; st.reject = null;
+        var res = st.resolve, rej = st.reject; st.resolve = null; st.reject = null;
         try { st.abort(); } catch (e) {}
         if (ack.outgoingStreams.get(msgId) === st) ack.outgoingStreams.delete(msgId);
-        return Promise.resolve(pb).then(function() { if (res) res(); return true; }, function() { return false; });
+        // CAMBIOS 1490b45 (2): si el buzón rechaza, la promesa del envío no queda colgada: PEER_ABSENT (queda pendiente, como ble_ack.js:357)
+        return Promise.resolve(pb).then(function() { if (res) res(); return true; }, function(e) {
+          if (rej) rej(Object.assign(new Error('Contacto no disponible: queda pendiente (' + ((e && e.message) || 'buzón') + ')'), { code: 'PEER_ABSENT' })); // i18n-ok: registro
+          return false;
+        });
       }
       if (!id || !/^(lan|net):/i.test(String(id))) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y no hay otro camino ahora: sigue por él'); return Promise.resolve(false); } // i18n-ok: registro
       console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo (' + (typeof st.pctDone === 'function' ? st.pctDone() + ' %' : 'a medias') + '): sigue por ' + (/^lan:/i.test(id) ? 'el Wi-Fi local' : 'internet') + ' desde lo confirmado'); // i18n-ok: registro
