@@ -7,12 +7,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
+- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
 </es-419>
+<it-IT>
+- Il backup del tuo account non si blocca più su un Bluetooth che non risponde: se c'è Wi-Fi o internet con quel contatto, va da lì.
+- Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
+</it-IT>
+<en-US>
+- Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: if there is Wi-Fi or internet with that contact, it goes that way.
+- More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
+</en-US>
+<pt-BR>
+- O backup da sua conta não trava mais num Bluetooth que não responde: se houver Wi-Fi ou internet com esse contato, vai por lá.
+- Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
+</pt-BR>
+<fr-FR>
+- La sauvegarde de ton compte ne bloque plus sur un Bluetooth qui ne répond pas : s'il y a du Wi-Fi ou internet avec ce contact, elle passe par là.
+- Plus de sécurité : un téléphone ne garde des copies de sauvegarde que des contacts qui l'ont choisi, et seulement si elles arrivent chiffrées.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -44,6 +57,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3462 (15-12-2026)
+- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
+- Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
 
 ### APK 3457 (14-12-2026)
 - Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
