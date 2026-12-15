@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "07d1c2d7-b99c-5b1c-8c5f-94ffcac0e888",
-   "tema": "fenix3448",
-   "archivos": [
-    "src/",
-    "tests/sim/"
-   ],
-   "at": "2026-12-15T04:55:16.703Z",
-   "vivo": "2026-12-15T04:55:16.703Z"
-  }
- ]
+ "paquetes": []
 }
