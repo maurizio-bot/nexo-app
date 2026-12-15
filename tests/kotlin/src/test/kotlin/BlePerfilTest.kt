@@ -93,11 +93,19 @@ class BlePerfilTest {
     @Test fun diezFlancosEn30sNoPasanDelCupo() {
         var t = 1_000_000L; val arranques = ArrayList<Long>(); val pendientes = ArrayList<Pair<Long, Runnable>>()
         lateinit var r: ReinicioEscaneo
-        r = ReinicioEscaneo({ now -> arranques.count { now - it < 30_000L } }, { arranques.add(t) },
+        r = ReinicioEscaneo({ now -> arranques.count { now - it < 30_000L } }, { arranques.add(t); assertTrue(arranques.count { t - it < 30_000L } <= LinkConf.SCAN_PER_30S, "ventana móvil ≤ 4 en cada arranque") },
             { ms, run -> pendientes.removeAll { true }; pendientes.add((t + ms) to run) }, { run -> pendientes.removeAll { it.second === run } }, 2_000L)
         for (k in 1..10) { t += 3_000L; r.flanco(t); pendientes.filter { it.first <= t }.also { pendientes.removeAll(it) }.forEach { it.second.run() } }
         assertTrue(arranques.count { t - it < 30_000L } <= LinkConf.SCAN_PER_30S, "≤ 4 en la ventana: ${arranques.size}")
         assertTrue(r.aplazados > 0, "los que no caben se aplazan")
         assertTrue(pendientes.size <= 1, "un solo reintento en cola")
+    }
+
+    // n2: con transferencia en curso no se reinicia (se aplaza); al acabar, arranca
+    @Test fun conTransferenciaNoReiniciaYAlAcabarSi() {
+        var xfer = true; var n = 0; val pend = ArrayList<Runnable>()
+        val r = ReinicioEscaneo({ 0 }, { n++ }, { _, run -> pend.add(run) }, { run -> pend.remove(run) }, 2_000L, { xfer })
+        r.flanco(1_000_000L); assertEquals(0, n); assertEquals(1, pend.size)
+        xfer = false; pend.first().run(); assertEquals(1, n)
     }
 }

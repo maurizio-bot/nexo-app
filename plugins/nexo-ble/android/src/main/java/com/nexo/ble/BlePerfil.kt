@@ -63,12 +63,13 @@ class ReinicioEscaneo(
     private val programa: (Long, Runnable) -> Unit,
     private val cancela: (Runnable) -> Unit,
     private val reintentoMs: Long = 2_000L,
+    private val transferencia: (Long) -> Boolean = { false }, // n2: con transferencia en curso no se reinicia (se aplaza como el cupo)
 ) {
     private val reintento = Runnable { flanco(System.currentTimeMillis()) }
     @Volatile var aplazados = 0
     fun flanco(now: Long) {
         cancela(reintento)
-        if (en30(now) < LinkConf.SCAN_PER_30S) arranca()
+        if (en30(now) < LinkConf.SCAN_PER_30S && !transferencia(now)) arranca()
         else { aplazados++; programa(reintentoMs, reintento) }
     }
     fun reintentoYa(now: Long) = flanco(now)

@@ -28,7 +28,7 @@ object ScanRunner {
         BlePerfil.alCambiar { perfilCambio(); BleService.live?.perfilCambio() }
     }
     // c1: el reinicio por flanco respeta el cupo de Android (≤ 4 arranques/30 s de TODA la app: nadie más llama a startScan); si no cabe, se aplaza
-    private val reinicio by lazy { ReinicioEscaneo({ t -> hub.foto(t).en30 }, { reinicioYa() }, { ms, r -> handler.postDelayed(r, ms) }, { r -> handler.removeCallbacks(r) }) }
+    private val reinicio by lazy { ReinicioEscaneo({ t -> hub.foto(t).en30 }, { reinicioYa() }, { ms, r -> handler.postDelayed(r, ms) }, { r -> handler.removeCallbacks(r) }, 2_000L, { t -> hub.foto(t).transferencia }) }
     @Synchronized private fun reinicioYa() { if (scanner != null) arranca(filtrado) }
     private fun reiniciaEscaneo() { reinicio.flanco(now()) }
     private fun perfilCambio() { handler.post { reiniciaEscaneo() } }
