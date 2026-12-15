@@ -1,0 +1,66 @@
+// (a) 15-12 (diag 3434 17:05: 4 pendientes de 51 h con el Bluetooth listo). Raíz: filtros propios y mudos en `_resendPendingMessages`
+// (espera del paquete del protocolo 2 sin tope, «falló» para siempre del freno de archivos grandes, filtros sin línea). Ahora:
+//  E1 con el contacto esperando su paquete del 2 desde hace > 2 min y su enlace LISTO, la vuelta se lo vuelve a pedir (1 kx) y lo dice
+//  E2 con retroceso: otra vuelta al momento no repite el pedido (2 → 5 → 30 min, un solo despertador)
+//  E3 sin enlace listo: no pide, deja UNA línea «omitido por …» (no la repite en cada vuelta)
+//  E4 al llegar su paquete (_markProto2) se borra el retroceso y sale una vez
+//  E5 nada sale sin su clave (t1/t2): el pedido no manda mensajes, solo el kx
+// Uso: node pendviejo.js [dir_build]   (roja antes: node pendviejo.js builds/<anterior>)
+'use strict';
+const { importSrc } = require('./srcmod');
+const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+
+(async () => {
+  const r = { prueba: 'pendviejo' }, fallos = [];
+  const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info ? ' ' + String(info).slice(0, 200) : '')); };
+  const NX = 'nx1k1431cb';
+  global.window = { addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; } };
+  const contactos = [{ nexoId: NX, name: 'Ivan', publicKey: 'pk-ivan', proto: 1 }];
+  window.vaultLoadContacts = () => contactos;
+  window.vaultGetPendingMessages = () => Promise.resolve([]);
+  const lineas = []; const log0 = console.log;
+  console.log = (...a) => { lineas.push(a.join(' ')); };
+  const { BLE_MESSAGE_METHODS } = await importSrc('ui/ble_messages.js');
+  const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js');
+  const kx = [], enviados = [], reenvios = [];
+  let listo = true;
+  const b = Object.assign({}, BLE_KEY_METHODS, BLE_MESSAGE_METHODS, {
+    localNexoId: 'nxa0000001', getBLEContacts: () => contactos,
+    _e1Wait: new Set([NX]), _e1WaitAt: new Map([[NX, Date.now() - 3 * 60000]]),
+    ackSystem: { _target: () => null }, _callRadioHold: () => false, _isMsgInFlight: () => false, _noteWakePending: () => {},
+    _resolveDeviceIdForNexoId: () => 'AA:BB:CC:DD:EE:FF', _getDeviceState: () => ({ state: listo ? 'READY_TO_CHAT' : 'DISCONNECTED' }),
+    _sendKx: () => { kx.push(Date.now()); }, _sendMessageNative: () => { enviados.push(1); return Promise.resolve({}); },
+  });
+  // estados reales del módulo
+  const { BLE_STATES } = await importSrc('ui/ble_helpers.js');
+  b._getDeviceState = () => ({ state: listo ? BLE_STATES.READY_TO_CHAT : BLE_STATES.DISCONNECTED });
+  try { b._resendPendingMessages(NX); } catch (e) { fallos.push('E1_error ' + e.message); }
+  ok('E1_lo_vuelve_a_pedir', kx.length === 1, 'kx=' + kx.length);
+  ok('E1_lo_dice', lineas.some((l) => /se lo vuelvo a pedir/.test(l)), lineas.slice(-3).join(' | '));
+  try { b._resendPendingMessages(NX); b._resendPendingMessages(NX); } catch (e) {}
+  ok('E2_retroceso_no_repite', kx.length === 1, 'kx=' + kx.length);
+  const a = b._e1Ask && b._e1Ask.get(NX);
+  ok('E2_proxima_en_5_min', !!a && Math.abs(a.next - Date.now() - 300000) < 5000, a && (a.next - Date.now()));
+  // E3: otro contacto sin enlace listo
+  const NX2 = 'nx2k1431cb';
+  contactos.push({ nexoId: NX2, name: 'Eva', publicKey: 'pk-eva', proto: 1 });
+  b._e1Wait.add(NX2); b._e1WaitAt.set(NX2, Date.now() - 3 * 60000);
+  listo = false;
+  b._resendPendingMessages(NX2);
+  b._e1Ask.get(NX2).next = 0; b._resendPendingMessages(NX2);
+  const om = lineas.filter((l) => new RegExp(NX2 + ': e1: omitido por espera del paquete').test(l)).length;
+  ok('E3_una_linea_con_motivo', om === 1, 'lineas=' + om);
+  ok('E3_sin_pedido', kx.length === 1, 'kx=' + kx.length);
+  // E4: llega su paquete
+  b._avisar = (nx) => { reenvios.push(nx); };
+  b._markProto2(NX, 'pk-ivan');
+  await sleep(20);
+  ok('E4_borra_retroceso', !(b._e1Ask && b._e1Ask.has(NX)) && !b._e1Wait.has(NX));
+  ok('E4_sale_una_vez', reenvios.filter((x) => x === NX).length === 1, 'reenvios=' + reenvios.length);
+  ok('E5_nada_sale_sin_clave', enviados.length === 0, 'enviados=' + enviados.length);
+  [NX, NX2].forEach((n) => { const e = b._e1Ask && b._e1Ask.get(n); if (e && e.timer) clearTimeout(e.timer); });
+  console.log = log0;
+  r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
+  console.log('PENDVIEJO ' + JSON.stringify(r));
+  process.exit(fallos.length ? 1 : 0);
+})().catch((e) => { console.log('PENDVIEJO ' + JSON.stringify({ prueba: 'pendviejo', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });

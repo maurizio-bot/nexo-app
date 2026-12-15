@@ -22,6 +22,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados; si en 7 días no se pueden enviar, verás «No se entregó».
+- Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
 </es-419>
 <!-- /APK -->
 

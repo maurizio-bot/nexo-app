@@ -780,10 +780,10 @@ export function _failStatus(err) {
   return (err && (err.code === 'NO_KEY' || err.code === 'NO_CRYPTO' || err.code === 'PEER_ABSENT' || err.code === 'LAN_DOWN' || err.code === 'NET_DOWN' || err.code === 'NET_REJECTED' || /^Rechazado por los relés/.test(String(err.message || '')))) ? 'pending' : 'failed'; // 3343: el código se pierde al pasar por los reintentos (diag. 17:19, «failed» 11 s)
 }
 
-export function _vaultUpdateMessageStatus(nexoId, msgId, status) {
+export function _vaultUpdateMessageStatus(nexoId, msgId, status, opts) {
   try {
     if (window.vaultUpdateMessageStatus && typeof window.vaultUpdateMessageStatus === 'function') {
-      return window.vaultUpdateMessageStatus(nexoId, msgId, status);
+      return window.vaultUpdateMessageStatus(nexoId, msgId, status, opts);
     }
   } catch (e) {}
   return Promise.resolve();
