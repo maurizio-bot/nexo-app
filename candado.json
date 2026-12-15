@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "db003eb5-9d43-5a94-8231-7c0a19ec9b2b",
-   "tema": "s11-v1",
-   "archivos": [
-    "src/ui/ble_startup.js",
-    "src/ui/ble_ack_files.js"
-   ],
-   "at": "2026-12-15T03:17:27.688Z",
-   "vivo": "2026-12-15T03:17:27.688Z"
-  }
- ]
+ "paquetes": []
 }
