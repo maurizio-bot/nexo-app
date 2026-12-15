@@ -17,14 +17,12 @@
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b: falta revisión + validador.
 - **P3·S4** diseño docs/diseños_grandes/S4_vault_reposo.md r2 (8 CAMBIOS 10:53 incorporadas, NEXOCHAT 85257a5): esperando APROBADO + validador; luego código en claude/s4-vault.
 
-## Ahora — B (grandes) · B10 session_011rdCWVx8yGo2ESLpnsnckh (15-12 11:30 UTC = 05:30 México; ~140k propios: RELEVO → B11)
-- Publicado por B10: rev/ddbc693 = F1a+F1b r2+F1c r2+F2 → NEXOCHAT 8db4679 = **APK 3483** (NOVEDADES: llamadas en historial 3483).
-- **P3·F3** previa de vídeo nativa (Media3 1.8.0 + video_clean.js sin ubicación) claude/g15-f3-video r2 7d48545 APROBADO → **rev/fb919a6 en CI** (aviso trig_01X4P7Xp3APgri4JNqRc7n5j 11:38). Falta CONF validador (c1). Riesgo: firmas Media3 escritas de memoria (stubs en tests/kotlin-android): si gradle falla, mirar PluginVideo.kt contra la API real.
-- **P4·F4** «me voy» ≠ inalcanzable claude/g15-f4-mevoy r2 edd06a2 APROBADO (falta CONF validador) → va en la SIGUIENTE rev/* tras fb919a6 (juntar con D2 si está lista).
-- **D2** (diag 3479: relés ~9 min al volver del fondo) diseño APROBADO 11:10 con 4 cond. (limpieza 1 vez por vuelta, zombi = rxAt<_hiddenAt, buzón mismo msgId + dedupe, registrar causa/tiempos) → claude/g15-d2-volver (sobre F4 a13fff7; un subagente la programa; al terminar, merge de F4 r2 edd06a2 encima). Falta CONF validador.
-- Siguiente de B: PAREJAS P5·F (privado auditorias/PENDIENTES_15-12.md §PAREJAS l.83+).
-- Worktrees: /home/user/wt-f2 (publicada), wt-f1c, wt-f3, wt-f4, wt-d2. Zona una a la vez (subagentes la esperan con pgrep).
-- Candado: para rev/* que tocan src/+tests/+plugins/ hay que tomar `--archivos '*'` (máx. 2 patrones).
+## Ahora — B (grandes) · B10 session_011rdCWVx8yGo2ESLpnsnckh (15-12 12:40 UTC = 06:40 México; ~150k propios: RELEVO → B11)
+- Publicado por B10: rev/ddbc693 (F1a+F1b+F1c+F2) → **APK 3483**.
+- **rev/66cb621 en CI** = P3·F3 r3 (claude/g15-f3-video a1320b0: Media3 1.8.0 + video_clean.js; r3 = fixture MP4 real en pruebas, src igual) + P4·F4 r2 (claude/g15-f4-mevoy edd06a2) + NEXOCHAT (NOVEDADES: 3483 y 3486 al historial). Aviso trig_01M9Zeu4HuzJgo7YDypHZnYT 13:07. F3 r2 y F4 r2 APROBADOS; falta CONF validador de ambos (F3 c1 metadatos; F4 caminos). rev/fb919a6 (#3485 rojo) queda sustituida. Riesgo F3: firmas Media3 de memoria (stubs tests/kotlin-android): si gradle falla, PluginVideo.kt contra la API real.
+- **D2** claude/g15-d2-volver 4ef06ce (d49a76f + merge F4 r2): CAMBIOS (2) de la revisora en arreglo por subagente de B10 (Tor → _newSocket en la reapertura + _buzonBusy con finally). Si B10 se archiva antes de que suba «D2 r2», B11 lo rehace (encargo en APROBACIONES). Falta CONF validador. Va en la rev/* siguiente (junta NEXOCHAT; NOVEDADES: quitar la línea de F4 si F4 ya salió en APK).
+- Siguiente de B: PAREJAS P5·F (privado auditorias/PENDIENTES_15-12.md §PAREJAS l.83+; clonar nexo-private con add_repo).
+- Worktrees de B10: /home/user/wt-f3, wt-f4, wt-d2 (todo subido). Candado para rev/* que tocan src/+tests/+plugins/: `--archivos '*'`. NOVEDADES: el bloque es el de la línea exacta `<!-- APK -->` (la cabecera lo cita en la l.8); subir.js exige «### APK <última publicada>» en el historial.
 
 ## Publicado
 - **APK 3476 (btcopias) publicada y verde, 08:14 UTC** · APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
