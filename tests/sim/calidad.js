@@ -330,7 +330,17 @@ const { importSrc } = require('./srcmod');
     QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 500, c: 'ble', r: 'm', alt: ['net'] }, MQ);
     r.F5_rafaga_tope = una && QQ._rafagas === 2 && QQ.rangoDe(NQ, 'ble') === 'b';
     if (!r.F5_rafaga_tope) r.f5raf = { n: QQ._rafagas };
-    (QQ._rafTimers || []).forEach(clearInterval);
+    clearInterval(QQ._rafTimer);
+    // F5 e2 (roja revisora): 30 pares con «m» a la vez = UN solo temporizador (no 30) y ≤10 ticks extra en 10 s
+    {
+      const QM = new CalidadLive(bq); let ids = new Set();
+      for (let i = 0; i < 30; i++) { QM.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 2000 + i, c: 'ble', r: 'm', alt: [] }, MQ); QM._rafaga.set('x' + i + '|ble', 1); }
+      for (let i = 0; i < 30; i++) QM._acelerar('nxp' + i, 'lan', Date.now());
+      const t1 = QM._rafTimer; QM._acelerar('nxpzzz', 'lan', Date.now());
+      r.F5_rafaga_global = !!t1 && QM._rafTimer === t1 && QM._rafagas >= 30 && QM._rafFin - Date.now() <= 10000 + 50;
+      if (!r.F5_rafaga_global) r.f5glob = { t: !!t1, n: QM._rafagas, fin: QM._rafFin - Date.now() };
+      clearInterval(QM._rafTimer);
+    }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
       const QS = new CalidadLive(bq);
@@ -338,7 +348,7 @@ const { importSrc } = require('./srcmod');
       QS.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 900, c: 'ble', r: 'm', alt: ['net'] }, MQ);
       await new Promise((res) => setTimeout(res, 1300));
       const con = QS.rangoDe(NQ, 'ble');
-      (QS._rafTimers || []).forEach(clearInterval);
+      clearInterval(QS._rafTimer);
       r.F5_sonda_sin_medida = (sin == null || sin === '') && con === 'b';
       if (!r.F5_sonda_sin_medida) r.f5son = { sin, con };
     }

@@ -474,14 +474,17 @@ CalidadLive.prototype._acelerar = function(nx, carril, now) {
   if (ini != null && now - ini < RAFAGA_TOPE_MS) return false;
   m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
   this._rafagas = (this._rafagas || 0) + 1;
-  var self = this, fin = now + RAFAGA_MS;
-  var t = setInterval(function() {
+  // UNA sola ráfaga global: varios pares con «m» solo alargan su fin (un tick de 1 s lee a todos), no abren un temporizador por par
+  var self = this;
+  this._rafFin = Math.max(this._rafFin || 0, now + RAFAGA_MS);
+  if (this._rafTimer) return true;
+  var t = this._rafTimer = setInterval(function() {
     var n = Date.now();
-    if (n >= fin) { clearInterval(t); self._rafTimers && self._rafTimers.delete(t); return; }
+    if (n >= self._rafFin) { clearInterval(t); self._rafTimer = null; return; }
+    self._rafTicks = (self._rafTicks || 0) + 1;
     try { self.tick(n); } catch (e) {}
   }, RAFAGA_TICK_MS);
   if (t && t.unref) t.unref();
-  (this._rafTimers = this._rafTimers || new Set()).add(t);
   return true;
 };
 CalidadLive.prototype.tick = function(now) {
