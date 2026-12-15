@@ -96,10 +96,73 @@ async function parteNetCal(r) {
   r.R10b = b.n === 2 && b.salen === 2;
 }
 
+// palomitas r2 (15-12, CAMBIOS de la revisora 021bc31): casos de _reofSentList / reofrecer el puntero de archivo / _syncReofrecer, sin teléfonos.
+//  R14 un 'sent' de 3 días que el índice de pendientes ya olvidó (solo recuerda 24 h) SÍ se reofrece, y se mira el chat como mucho cada 30 min
+//  R15 sin _quietOut: si el original no llegó, la copia es la que avisa (el otro la descarta por id si ya la tiene)
+//  R16 la retención de un reofrecido dura 10 min: pasados, un 'failed' real ya no se ignora (antes un Set eterno); _reofDone (muerto) fuera
+//  R17 grupo: aunque ackSystem.isDone(id) diga que sí a una copia (gm…_<miembro>), cada copia en 'sent' sigue saliendo
+//  R18 puntero de relé: subido hace > 6 h (rec.up) → se re-sube el blob; hace < 6 h → solo el puntero
+//  R19 hermano _syncReofrecer: un temporal vencido (chat_disappear) no se manda
+async function parteReof2(r) {
+  global.window = global; global.addEventListener = global.addEventListener || function () {}; global.removeEventListener = global.removeEventListener || function () {};
+  const { BLE_MESSAGE_METHODS } = await importSrc('ui/ble_messages.js');
+  const { ackFiles } = await importSrc('ui/ble_ack_files.js');
+  const { ackSync } = await importSrc('ui/ble_sync.js');
+  const DAY = 86400000, now = Date.now();
+  const sv = { load: global.vaultLoadMessages, pend: global.vaultPendMaybe, dsp: global.NEXO_disappearOf };
+  const mkSelf = (done) => Object.assign({}, BLE_MESSAGE_METHODS, { ackSystem: { _syncResent: new Map(), isDone: (id) => !!(done && done.has(id)) }, _isMsgInFlight: () => false });
+  const mkMsg = (id, ageMs, extra) => Object.assign({ msgId: id, messageId: id, _own: true, status: 'sent', timestamp: now - ageMs, content: 'x' }, extra || {});
+  try {
+    // R14 + R15
+    { let msgs = [mkMsg('msg_r14_a', 3 * DAY)];
+      global.vaultLoadMessages = async () => msgs; global.vaultPendMaybe = async () => false; global.NEXO_disappearOf = undefined;
+      const s = mkSelf();
+      const l1 = await s._reofSentList('nxr14aaaa');
+      s.ackSystem._syncResent.clear();
+      const l2 = await s._reofSentList('nxr14aaaa');
+      r.R14_sale_a_los_3_dias = l1.length === 1; r.R14_no_relee_antes_de_30min = l2.length === 0; r.R14 = r.R14_sale_a_los_3_dias && r.R14_no_relee_antes_de_30min;
+      r.R15 = l1.length === 1 && !(s._quietOut && s._quietOut.has('msg_r14_a')); }
+    // R16
+    { global.vaultLoadMessages = async () => [mkMsg('msg_r16_a', 10 * 60000)]; global.vaultPendMaybe = async () => true;
+      const s = mkSelf(); const l = await s._reofSentList('nxr16aaaa');
+      const durante = l.length === 1 && s._isReofSent('msg_r16_a') === true;
+      const realNow = Date.now; Date.now = () => realNow() + 11 * 60000;
+      let despues; try { despues = s._isReofSent('msg_r16_a'); } finally { Date.now = realNow; }
+      r.R16_retenido_10min = durante; r.R16_suelto_pasados_10min = despues === false; r.R16_sin_reofDone = typeof s._reofDone === 'undefined';
+      r.R16 = durante && despues === false && r.R16_sin_reofDone; }
+    // R17
+    { const ids = ['gm17aaaa_a1b2c3d4', 'gm17aaaa_e5f6g7h8'];
+      global.vaultLoadMessages = async () => ids.map((id) => mkMsg(id, 10 * 60000, { content: '{"type":"nexo_grp"}' })); global.vaultPendMaybe = async () => true;
+      const s = mkSelf(new Set(ids)); const l = await s._reofSentList('nxr17aaaa');
+      r.R17 = l.length === 2; }
+    // R18
+    { const caso = async (upAgo) => {
+        const calls = { ptr: 0, stage: 0 };
+        const rec = { expires: Date.now() + DAY, ptr: { chunks: [] }, to: { nxr18cccc: 1 }, up: Date.now() - upAgo };
+        const s = Object.assign({}, ackFiles, { _blobOut: new Map([['f18', rec]]), ble: { _isReofSent: () => true },
+          _sendBlobPointer() { calls.ptr++; return Promise.resolve(); }, _rememberBlobPtr() {}, _dispatchStatus() {},
+          _stageBlobOnce() { calls.stage++; return Promise.resolve({ ptr: { chunks: [] }, to: {}, expires: Date.now() + DAY }); } });
+        await s._sendFileViaBlobMailbox('nxr18cccc', 'f18', 'AAAA', {}).catch(function () {});
+        return calls; };
+      const viejo = await caso(7 * 3600000), fresco = await caso(3600000);
+      r.R18_viejo_resube = viejo.stage === 1; r.R18_fresco_solo_puntero = fresco.stage === 0 && fresco.ptr === 1; r.R18 = r.R18_viejo_resube && r.R18_fresco_solo_puntero; }
+    // R19
+    { const sent = []; const M = (id, ageMs) => mkMsg(id, ageMs);
+      global.vaultLoadMessages = async () => [M('msg_r19_vence', 30 * 60000), M('msg_r19_vale', 30 * 60000)];
+      global.NEXO_disappearOf = () => ({ ts: now - DAY, ttl: 10 * 60000 }); // todo lo de hace > 10 min vence
+      const s = Object.assign({}, ackSync, { ble: null, _syncResent: new Map(), isDone: () => false, sendWithRetry(d, txt, id) { sent.push(id); return Promise.resolve(); }, sendChunkedMessage(d, t, o, id) { sent.push(id); return Promise.resolve(); } });
+      const n = await s._syncReofrecer('devx', 'nxr19aaaa', 'enlace');
+      // con temporal de 10 min vencen los dos; sin temporal salen los dos: la prueba mira que el filtro actúe
+      global.NEXO_disappearOf = undefined; s._syncResent.clear(); const n2 = await s._syncReofrecer('devx', 'nxr19aaaa', 'enlace');
+      r.R19 = n === 0 && n2 === 2; }
+  } finally { global.vaultLoadMessages = sv.load; global.vaultPendMaybe = sv.pend; global.NEXO_disappearOf = sv.dsp; }
+}
+
 (async () => {
   const r = { prueba: 'palomitas_sent', build: path.basename(buildDir) };
   await parteNetCal(r);
   await parteLeeCorta(r);
+  await parteReof2(r);
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
@@ -211,6 +274,31 @@ async function parteNetCal(r) {
   await sleep(3500);
   r.R11_gesto_arranco = !!(A.win.__nexoChatPullAt);
   r.R11 = (netOut[M12] || 0) >= 1;
+
+  // R20 (palomitas r2, CAMBIOS 7): sin enlace ni ruta (y con solo el buzón de archivos) la vuelta no sale: la espera 1 → 30 min que apuntó
+  // _reofSentList se devuelve (_reofUndo); si no, el enlace que llega 2 s después esperaba 60 s+ y el ✓ sin ✓✓ salía tarde (relebt R1).
+  { biA._deviceStates.set(netKey, { state: 'disconnected', since: Date.now() });
+    if (net) { net.canReach = () => false; net.mailboxOk = () => false; }
+    if (typeof biA._netLlego === 'function') biA._netLlego = () => false;
+    const MU = 'msg' + (Date.now() - 300000) + 'palou';
+    await A.win.vaultAppendMessage(idB, mk(MU, 'sent sin ruta', 'sent', Date.now() - 300000));
+    try { AS._syncResent && AS._syncResent.delete(idB + '|' + MU); } catch (e) {}
+    try { await biA._resendPendingMessages(idB); } catch (e) {}
+    await sleep(1500);
+    r.R20_sin_ruta_no_sale = !netOut[MU];
+    r.R20_espera_devuelta = !(AS._syncResent && AS._syncResent.has(idB + '|' + MU));
+    r.R20 = r.R20_sin_ruta_no_sale && r.R20_espera_devuelta;
+    // solo buzón de archivos (blobOnly): el texto que no cabe ahí tampoco sale y devuelve su espera; el adjunto sí
+    if (net) { net.mailboxOk = () => true; net.mailboxFilesOk = () => true; }
+    const MT = 'msg' + (Date.now() - 301000) + 'palot', MA = 'msg' + (Date.now() - 302000) + 'palob';
+    await A.win.vaultAppendMessage(idB, mk(MT, 'sent texto sin ruta', 'sent', Date.now() - 301000));
+    await A.win.vaultAppendMessage(idB, mk(MA, JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: fb64, meta: { name: 'q.bin', size: 2000 } }), 'sent', Date.now() - 302000,
+      { attachmentType: 'file', attachmentPayload: fb64, attachmentMeta: { name: 'q.bin', size: 2000 } }));
+    try { AS._syncResent && (AS._syncResent.delete(idB + '|' + MT), AS._syncResent.delete(idB + '|' + MA)); } catch (e) {}
+    try { await biA._resendPendingMessages(idB); } catch (e) {}
+    await sleep(1500);
+    r.R21_texto_devuelve_espera = !(AS._syncResent && AS._syncResent.has(idB + '|' + MT)) && !netOut[MT];
+    r.R21 = r.R21_texto_devuelve_espera; }
 
   r.salidas = netOut;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);

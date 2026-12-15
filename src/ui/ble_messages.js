@@ -163,7 +163,6 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // _syncReofrecer (un solo dueño de la espera por mensaje: no salen dos veces en la misma vuelta). Deslizar (≤ 3 min) no espera.
   // Solo la ✓✓ autenticada (_applyAck: firma de la pareja atada al msgId) pasa el mensaje a 'delivered' y lo saca de aquí (cond. f).
   _isReofSent(id) { return _reofOn(id); },
-  _reofDone(id) { _reofIds.delete(id); },
 
   _reofSentList(nxKey) {
     var self = this, ack = self.ackSystem, now = Date.now();
@@ -371,7 +370,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
         // en espera (toque FCM, Fase A). Antes TODO quedaba ⏳ hasta coincidir en línea.
         var blobFits = function(m) { return blobCandidate(m) && self.net.mailboxFilesOk(nexoId, blobLen(m)); }; // parte 3: por un puente, solo lo pequeño
         blobOnly = !!(self.net && typeof self.net.mailboxFilesOk === 'function' && self.net.mailboxOk(nexoId) && !(typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId)) && list.some(blobFits));
-        if (blobOnly) list = list.filter(blobFits);
+        // palomitas (r2 revisora): lo que no cabe por el buzón de archivos no sale en esta vuelta: se devuelve su espera (como abajo)
+        if (blobOnly) { try { if (self.ackSystem && self.ackSystem._syncResent) _reofUndo(self.ackSystem._syncResent, nxKey, list.filter(function(m) { return !blobFits(m); })); } catch (eW) {} list = list.filter(blobFits); }
         else if (list.length) { console.log('[BLEInterface] ' + list.length + ' pending para ' + nexoId + ': sin enlace ni ruta, quedan en espera'); self._noteWakePending(nexoId); try { if (self.ackSystem && self.ackSystem._syncResent) _reofUndo(self.ackSystem._syncResent, nxKey, list); } catch (eW) {} try { self._outboxNote(nexoId); } catch (eO) {} if (self.relay) self.relay.discover(nexoId); list.forEach(function(m) { try { self._fileCitaFromMsg(nexoId, m); } catch (e) {} }); return []; }
       }
       // Parte 3 del puente (13-11): sin internet propio (solo por un puente) y sin Bluetooth/Wi-Fi con el contacto, un archivo que NO
