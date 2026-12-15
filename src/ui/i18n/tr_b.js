@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "1 kişiniz var: bir Fénix PIN'i belirleyin, hesabınız korunsun (o kişi yüz yüze + PIN'iniz).",
   fx3_need_pin2: "⚠️ Yalnızca 1 kişi kaldı: korunmaya devam etmek için bir Fénix PIN'i belirleyin.",
   fx3_pin_bad: "PIN 8 ila 12 haneli olmalı",
+  fx3_pin_weak: "Tahmin etmesi daha zor bir PIN seçin (ardışık veya tekrarlı rakam olmasın)",
   fx3_pin_body: "Tek bir kişiyle, hesabınızı kurtarmak için o kişinin yüz yüze onayı VE bu PIN gerekir. Hatırlayacağınız bir PIN seçin (8 ila 12 hane); Nexbeat onu saklamaz.",
   fx3_pin_change: "Fénix PIN'ini değiştir",
   fx3_pin_need: "Bu hesabın tek bir kişisi var: bitirmek için Fénix PIN'inizi girin.",

@@ -94,6 +94,22 @@ export function fxPinViejoFuera(p, iters, o) {
 }
 // PIN NUEVO: de FX_PIN_MIN a 12 cifras (al recuperar se acepta el de antes, aunque tenga 6)
 export function fxPinOk(pin) { return new RegExp('^[0-9]{' + FX_PIN_MIN + ',12}$').test(String(pin == null ? '' : pin).replace(/\s+/g, '')); }
+// S12 (P-21, 15-12; NIST SP 800-63B §5.1.1.2, Signal PIN): un PIN NUEVO no puede ser trivial. SOLO al crear (setPin): al recuperar se acepta
+// el de antes aunque sea débil (fxPinOk). Débil = ≤ 2 cifras distintas, tramo creciente/decreciente (mod 10), bloque repetido o lista corta.
+var FX_PIN_COMUN = ['01012000', '01011980', '01011990', '01012001', '01012010', '01012020', '02022020', '12122012', '10203040', '11112222', '14789630',
+  '12369874', '12344321', '12312312', '11223344', '44332211', '55667788', '20202020', '20212021', '20222022', '20232023', '20242024', '20252025', '1234567890', '0987654321'];
+export function fxPinDebil(pin) {
+  var d = String(pin == null ? '' : pin).replace(/\s+/g, ''), n = d.length, i, p;
+  if (!n) return true;
+  if (FX_PIN_COMUN.indexOf(d) >= 0) return true;
+  var set = {}; for (i = 0; i < n; i++) set[d[i]] = 1;
+  if (Object.keys(set).length <= 2) return true;
+  var up = true, down = true;
+  for (i = 1; i < n; i++) { var df = (Number(d[i]) - Number(d[i - 1]) + 10) % 10; if (df !== 1) up = false; if (df !== 9) down = false; }
+  if (up || down) return true;
+  for (p = 1; p <= n / 2; p++) { var rep = true; for (i = p; i < n; i++) if (d[i] !== d[i - p]) { rep = false; break; } if (rep) return true; }
+  return false;
+}
 // Espera tras n PIN equivocados seguidos, y cuánto falta con el candado { n, until, seen } (el reloj atrasado a mano no la acorta)
 export function fxPinEspera(n) { n = Math.floor(Number(n) || 0); return n <= 0 ? 0 : FX_PIN_ESPERA * Math.pow(2, Math.min(n - 1, 12)); }
 export function fxPinFalta(lk, now) { return (lk && lk.until > 0) ? Math.max(0, lk.until - Math.max(now, Number(lk.seen) || 0)) : 0; }

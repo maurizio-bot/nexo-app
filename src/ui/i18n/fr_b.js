@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "Vous avez 1 contact : définissez un code PIN Fénix et votre compte sera protégé (ce contact en personne + votre PIN).",
   fx3_need_pin2: "⚠️ Il reste 1 contact : définissez un code PIN Fénix pour rester protégé.",
   fx3_pin_bad: "Le PIN doit comporter de 8 à 12 chiffres",
+  fx3_pin_weak: "Choisis un PIN plus difficile à deviner (pas de suites ni de chiffres répétés)",
   fx3_pin_body: "Avec un seul contact, récupérer votre compte demandera ce contact en personne ET ce PIN. Choisissez-en un dont vous vous souviendrez (8 à 12 chiffres) ; Nexbeat ne le garde pas.",
   fx3_pin_change: "Changer le PIN Fénix",
   fx3_pin_need: "Ce compte n’a qu’un seul contact : saisissez votre PIN Fénix pour terminer.",
