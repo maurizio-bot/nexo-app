@@ -126,7 +126,8 @@ export const BLE_JUMP_METHODS = {
     if (self._brTimers.size > RO_MAX) { var k = self._brTimers.keys().next().value; clearTimeout(self._brTimers.get(k)); self._brTimers.delete(k); }
   },
   // S10 (P-1, prueba 3341): la vigilancia era un setTimeout que no sobrevivía a reiniciar: lo que un puente custodió y tiró se quedaba
-  // en ✓ para siempre. Al cargar la lista de disco (arranque) y al cambiar de ruta se vuelve a armar, una sola por id (c4: idempotente)
+  // en ✓ para siempre. Al cargar la lista de disco (arranque; es el único sitio que la llama: S10 CAMBIOS revisora 05:08) se vuelve a armar,
+  // una sola por id (c4: idempotente); si cambia la ruta, _bridgeCheck ya mira otra vez con la vigilancia en curso
   _bridgeRearm() {
     var self = this;
     if (!self._relayedOut || !self._roLoaded) return;
@@ -145,9 +146,10 @@ export const BLE_JUMP_METHODS = {
     // sincronía no lo repite (antes los dos podían mandar el mismo id a la vez).
     var rs = ack._syncResent || (ack._syncResent = new Map()), rk = _normId(nx) + '|' + msgId, r0 = rs.get(rk), t0 = Date.now();
     if (r0 && t0 - r0.at < r0.wait) { otraVez(); return; }
-    rs.set(rk, { at: t0, wait: Math.min(Math.max((r0 && r0.wait) || 60000, 60000) * 2, 30 * 60000) });
+    // S10 CAMBIOS (revisora 05:08, punto 5): solo se anota si algo SALE (antes se anotaba aunque no hubiera ruta y retrasaba la reoferta 60-120 s)
+    var marca = function() { rs.set(rk, { at: t0, wait: Math.min(Math.max((r0 && r0.wait) || 60000, 60000) * 2, 30 * 60000) }); };
     var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
-    if (dev) { self._resendRelayedDirect(nx, dev); otraVez(); return; }
+    if (dev) { marca(); self._resendRelayedDirect(nx, dev); otraVez(); return; }
     var hop = rel && rel.relayHop(nx);
     if (!hop) { console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sin otra ruta ahora; se vuelve a mirar'); otraVez(); return; }
     _vaultLoadMessages(nx).then(function(msgs) {
@@ -163,6 +165,7 @@ export const BLE_JUMP_METHODS = {
         : (m.attachmentType ? JSON.stringify({ type: 'attachment', attachmentType: m.attachmentType, payload: m.attachmentPayload, meta: m.attachmentMeta || {} }) : (m.content || ''));
       if (!txt) return;
       console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sale otra vez por ' + hop.via);
+      marca();
       return self._sendViaRelay(nx, txt, msgId, m.seq, n + 1).catch(function() { otraVez(); });
     }).catch(function() { otraVez(); });
   },

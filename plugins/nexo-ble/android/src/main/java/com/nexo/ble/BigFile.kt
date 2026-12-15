@@ -47,6 +47,22 @@ object BigFile {
      *  por id (el que abren bigOpen/bigStatus) solo si no existe ya (nunca pisa un archivo propio ni uno recibido). Sin emisor (build vieja
      *  del JS): como antes. */
     fun recvFile(dir: File, from: String, id: String) = if (from.isEmpty()) encFile(dir, id) else encFile(dir, from, id)
+    // S10 CAMBIOS (revisora 05:08, punto 2): ¿el .enc por id ya instalado es el esperado? (la app pudo morir entre instalar() y anotar 'got')
+    const val EXISTE_NO = 0        // no existe, o existía distinto: se borró → recibir de nuevo
+    const val EXISTE_OK = 1        // existe y su SHA-256 coincide con el esperado → «ya lo tengo»
+    const val EXISTE_SIN_SHA = 2   // existe y no hay SHA con que comprobarlo (build vieja): se rechaza como antes
+    fun sha256Archivo(f: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256"); val buf = ByteArray(64 * 1024)
+        f.inputStream().use { i -> while (true) { val n = i.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
+        return hex(md.digest())
+    }
+    fun revisarExistente(dir: File, id: String, sha: String?): Int {
+        val f = encFile(dir, id)
+        if (!f.exists()) return EXISTE_NO
+        if (sha == null) return EXISTE_SIN_SHA
+        if (sha256Archivo(f).equals(sha, ignoreCase = true)) return EXISTE_OK
+        f.delete(); return EXISTE_NO
+    }
     fun instalar(dir: File, from: String, id: String) {
         if (from.isEmpty()) return
         val src = encFile(dir, from, id); val dst = encFile(dir, id)

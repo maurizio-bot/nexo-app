@@ -37,11 +37,22 @@ export function bigCuotaOk(q, from, id, size, now) {
   Object.keys(m).forEach(function(k) { if (k !== id && now - m[k][0] < 86400000) tot += m[k][1]; });
   return tot + size <= BIG_EMISOR_DIA;
 }
-function _cuotaAnota(q, from, id, size, now) {
+// S10 CAMBIOS (revisora 05:08, punto 3): la cuota se ANOTA al terminar con éxito (_done), no al aceptar la oferta: lo que falla o se cancela no
+// gasta cuota. Un mismo id cuenta una sola vez (si vuelve con tamaño mayor, se queda el mayor: cuenta la diferencia, no se suma dos veces) y
+// al anotar se podan las entradas vencidas (> 24 h) de TODOS los emisores, para que '~q' no crezca sin fin.
+export function bigCuotaAnota(q, from, id, size, now) {
+  Object.keys(q).forEach(function(nx) {
+    var mm = q[nx];
+    if (!mm || typeof mm !== 'object') { delete q[nx]; return; }
+    Object.keys(mm).forEach(function(k) { if (!mm[k] || now - mm[k][0] >= 86400000) delete mm[k]; });
+    if (!Object.keys(mm).length && nx !== from) delete q[nx];
+  });
   var m = q[from] = q[from] || {};
-  Object.keys(m).forEach(function(k) { if (now - m[k][0] >= 86400000) delete m[k]; });
-  if (!m[id]) m[id] = [now, size];
+  if (!m[id]) m[id] = [now, size]; else if (size > m[id][1]) m[id] = [m[id][0], size];
 }
+// S10 CAMBIOS (revisora 05:08, punto 1): Wi-Fi Direct (y cualquier camino) solo acepta un grande si el ENLACE autenticado (su NEXO ID) es el
+// «from» declarado; con el enlace vacío o de otro, no (antes caía al «from» de la oferta y se saltaba p3/p4).
+export function bigEnlaceOk(linkNx, from) { var l = _nid(linkNx), f = _nid(from); return !!l && !!f && l === f; }
 // S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
 // aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
 export function bigShaDe(from, id) {
@@ -376,7 +387,7 @@ export class BigFiles {
     if (!bigCuotaOk(q, from, id, p.size, Date.now())) { console.warn('[BIG] ' + from + ' pasó su cuota de 24 h: oferta ' + id + ' rechazada'); no('cuota'); return true; }
     if (!l2 && (!self.ble.lan || !self.ble.lan.canReach(from))) { no('sin Wi-Fi'); return true; }
     var token = _hex(16);
-    _cuotaAnota(q, from, id, p.size, Date.now()); self._save();
+    // (la cuota se anota al terminar con éxito: _done)
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
     // S10 (P-29, p2 + c2): el SHA-256 del .enc sale de la meta cifrada E2E del mensaje (big.h); sin él (build vieja o el mensaje aún no
     // llegó) se recibe como antes y se anota; con él, uno que no coincida no da 'got' (se borra y se pide de 0)
@@ -384,10 +395,16 @@ export class BigFiles {
       var args = { id: id, token: token, from: from }; if (h) args.sha = h;
       return l2 ? pl.bigServeL2(args) : pl.bigServe(args);
     }).then(function(r) {
+      // S10 CAMBIOS (revisora 05:08, punto 2): el nativo ya tenía el .enc completo y con el SHA esperado (la app murió antes de anotar 'got'): ya lo tiene, bigDone repara 'got'
+      if (r && r.ya) return;
       // G (11-12): lo que ya llegó de este archivo en un intento cortado (nativo con reanudar; uno anterior no lo dice → desde 0)
       var have = r && r.have > 0 && r.have < p.size ? r.have : 0;
       return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token, have: have } : { type: 'ga', id: id, port: r.port, token: token, have: have });
-    }).catch(function(e) { self._set(id, { state: 'failed', error: e && e.message }); no(e && e.message); });
+    }).catch(function(e) {
+      // S10 CAMBIOS (revisora 05:08, punto 2): «ya existe» sin SHA con que comprobarlo = ya lo tengo (no es un fallo): se contesta limpio
+      if (e && e.code === 'BIG_EXISTS') { self._set(id, { dir: 'in', state: 'done' }); no('ya lo tengo'); return; }  // i18n-ok: motivo de protocolo al emisor
+      self._set(id, { state: 'failed', error: e && e.message }); no(e && e.message);
+    });
     return true;
   }
 
@@ -411,7 +428,10 @@ export class BigFiles {
     if (ev.dir === 'in' && this.ble && this.ble.wifiDirect && typeof this.ble.wifiDirect.bigFinished === 'function') this.ble.wifiDirect.bigFinished(ev.id, ev.ok, ev.error);
     if (ev.dir === 'in') {
       if (ev.ok) {
-        this.saved[ev.id] = 'got'; this._save();
+        this.saved[ev.id] = 'got';
+        var s0 = this.st[ev.id];
+        if (s0 && s0.nx && s0.total > 0) { var q0 = this.saved['~q'] = (this.saved['~q'] && typeof this.saved['~q'] === 'object') ? this.saved['~q'] : {}; bigCuotaAnota(q0, s0.nx, ev.id, s0.total, Date.now()); } // S10 CAMBIOS punto 3
+        this._save();
         this._set(ev.id, { dir: 'in', state: 'done' });
         console.log('[BIG] Recibido ' + ev.id);
         var s = this.st[ev.id];

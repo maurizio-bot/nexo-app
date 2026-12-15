@@ -24,7 +24,7 @@ import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../v
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
-import { bigShaDe } from './big_file.js'; // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
+import { bigShaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js'; // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -743,6 +743,15 @@ export class WifiDirect {
     // Auditoría 23-11 (T-D1): un archivo GRANDE (a disco, hasta 1,1 GB) solo de un contacto con clave guardada, nunca con la que trae la oferta
     if (big && !(from && typeof self.ble._contactKey === 'function' && self.ble._contactKey(from))) { refuse('no es contacto', 'WDP_NOT_CONTACT'); return true; }
     if (big && self.ble.bigFiles.saved && self.ble.bigFiles.saved[id] === 'got') { refuse('ya lo tengo', 'WDP_HAVE'); return true; }
+    // S10 CAMBIOS (revisora 05:08, punto 1): p3 y p4 también por Wi-Fi Direct: el emisor es el del ENLACE autenticado (si está vacío o no es el
+    // «from» declarado, se rechaza: antes caía al «from» de la oferta) y se aplica la misma cuota por emisor de 24 h que LAN/L2
+    var linkNx = '';
+    if (big) {
+      linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) : '';
+      if (!bigEnlaceOk(linkNx, from)) { refuse('enlace que no es suyo', 'WDP_NOT_CONTACT'); return true; }  // i18n-ok: motivo de protocolo al emisor
+      var bq = self.ble.bigFiles.saved && (self.ble.bigFiles.saved['~q'] = (self.ble.bigFiles.saved['~q'] && typeof self.ble.bigFiles.saved['~q'] === 'object') ? self.ble.bigFiles.saved['~q'] : {});
+      if (bq && !bigCuotaOk(bq, from, id, p.size, Date.now())) { refuse('cuota', 'WDP_QUOTA'); return true; }
+    }
     if (!self._tomar('in', id)) { refuse('ocupado', 'WDP_BUSY'); return true; }
     self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
     self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
@@ -762,8 +771,7 @@ export class WifiDirect {
       if (!big) return _plugin().wifiDirectHost(args);
       // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
       // del .enc de la meta E2E (no coincide → ni 'got' ni archivo), como LAN/L2
-      var linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) : '';
-      args.from = linkNx || from;
+      args.from = linkNx; // S10 CAMBIOS punto 1: ya comprobado arriba que es el «from» declarado
       return bigShaDe(args.from, id).then(function(h) { if (h) args.sha = h; return _plugin().wifiDirectHost(args); });
     }).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar

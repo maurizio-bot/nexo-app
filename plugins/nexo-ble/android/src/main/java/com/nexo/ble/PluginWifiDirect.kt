@@ -160,6 +160,12 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     // Auditoría 23-11 (T-L1, T-F8): lo no grande también con token (va cifrado en las credenciales) y con el tamaño de la oferta
     val token = call.getString("token")?.takeIf { it.length >= 16 }
     val expect = (call.getInt("size") ?: 0).toLong()
+    // S10 CAMBIOS (revisora 05:08, punto 2): como bigServe: un .enc ya instalado y completo (la app murió antes de anotar 'got') = ya lo tengo
+    // (bigDone repara 'got'); distinto → se borra y se recibe de nuevo; sin SHA con que comprobarlo → BIG_EXISTS como antes
+    if (bigToken != null) when (BigFile.revisarExistente(bigDir(), BigFile.safeId(transferId), bigSha)) {
+        BigFile.EXISTE_OK -> { bigDone(BigFile.safeId(transferId), "in", null); call.reject("ya lo tengo", "BIG_HAVE"); return }
+        BigFile.EXISTE_SIN_SHA -> { call.reject("ya existe", "BIG_EXISTS"); return }
+    }
     if (bigToken == null && (token == null || expect <= 0 || expect > WD_MAX_BYTES)) { call.reject("token y tamaño requeridos", "WD_UNAVAILABLE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !p2pInit() || !wdPermissionGranted()) {
         call.reject("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return

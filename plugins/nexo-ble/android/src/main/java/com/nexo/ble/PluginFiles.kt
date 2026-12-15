@@ -214,6 +214,9 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
     bigWriters.remove(id)?.abort()
     BigFile.encFile(bigDir(), id).delete()
     File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
+    // S10 CAMBIOS (revisora 05:08, punto 5): lo de un intento cortado ahora lleva el nombre nuevo (emisor+id): se borra también (todo .part del id: el emisor es opcional)
+    val from = BigFile.safeId(call.getString("from") ?: "")
+    if (from.isNotEmpty()) { val rp = File(BigFile.recvFile(bigDir(), from, id).path + ".part"); rp.delete(); BigFile.okFile(rp).delete(); BigFile.recvFile(bigDir(), from, id).delete() }
     BigFile.okFile(File(BigFile.encFile(bigDir(), id).path + ".part")).delete()   // Grande 15 E2: y cuánto de él estaba sincronizado
     call.resolve(JSObject().put("ok", true))
 }
@@ -230,7 +233,12 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     if (id.isEmpty() || token.length < 16) { call.reject("id y token requeridos"); return }
     // S10 (P-29): emisor autenticado (lo pone el JS desde el enlace) y SHA-256 del .enc (de la meta E2E; null = build vieja)
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
-    if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
+    // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
+    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → se borra y se recibe de nuevo
+    when (BigFile.revisarExistente(bigDir(), id, sha)) {
+        BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
+        BigFile.EXISTE_SIN_SHA -> { call.reject("ya existe", "BIG_EXISTS"); return }
+    }
     val recv = BigFile.recvFile(bigDir(), from, id)
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     try {
@@ -298,7 +306,12 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     val token = call.getString("token") ?: ""
     if (id.isEmpty() || token.length < 16) { call.reject("id y token requeridos"); return }
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
-    if (BigFile.encFile(bigDir(), id).exists()) { call.reject("ya existe", "BIG_EXISTS"); return }
+    // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
+    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → se borra y se recibe de nuevo
+    when (BigFile.revisarExistente(bigDir(), id, sha)) {
+        BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
+        BigFile.EXISTE_SIN_SHA -> { call.reject("ya existe", "BIG_EXISTS"); return }
+    }
     val recv = BigFile.recvFile(bigDir(), from, id)
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible (Android 10+ y Bluetooth activo)", "L2_NONE"); return }
