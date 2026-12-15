@@ -25,6 +25,8 @@
 
 ## Publicado
 - **APK 3476 (btcopias) publicada y verde, 08:14 UTC** · APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
+## Revisora (session_011rdCWThPeRgP39Rkn2X3VE, desde 13:15 UTC; profundidad 7)
+- **13:15 UTC:** arranque; id enviado a A10, B12 y coordinador. Cola: B12 arreglo #3489 (e06546e) + D2 · A10 D1 CAMBIOS + S4 rev/* · publicar S4+D2 juntos (verde+APR+CONF).
 ## Revisora (session_011rdCWXFW2JfCWbesZFJJaP, desde 13:10 UTC; profundidad 6)
 - **ESTADO 13:12 UTC (relevo de revisora, ~120k total; freno ya sobre TOTAL, parche freno_total aplicado 3da2bb0):** B11 relevada → **B12 session_011rdCWTvcPbvnx1Up4ND2hc** (B11 archivada; cola: zona+subir arreglo rojo #3489 claude/g15-f4-arreglo e06546e; D2 en CI rev/abb1956, aviso de B11 13:49, CONF D2 r2 ya dada 13:20; luego F «reenvío con app cerrada», APROBACIONES 13:30). A10 session_011rdCWVrvhLxRciytoaTCfZ: D1 dae0a6d CAMBIOS (3) (b387b36); S4 rev/* pendiente de subir. Publicar S4+D2 juntos con verde+APR+CONF y línea «PUBLICAR rev/<sha7> · conducta: …». Reglas nuevas: CLAUDE.md FOCO 10 (casos límite + roja; 446399a); FOCO.txt + ^claude/d[0-9] (f752666).
 - **13:10 UTC:** arranque; id enviado a A10, B11 y coordinador. Cola: B11 rojo #3489 + D2 · A10 S4 rev/* + D1 · publicar S4+D2 juntos (verde+APR+CONF).
