@@ -140,6 +140,13 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   await sleep(80); r.R1_vieja_no_abre = !(gA.oldVer && gA.oldVer[P2.B.nx]);
   r.R2_sin_aviso_a_quien_salio = !P2.D.inst.gc;
   hangAll(P2); await sleep(100);
+  // R8 (CI rojo agregarvideo #3510): cancelar una invitación que suena (C ya tiene la llave de la invitación) rota la llave como una salida; si no, B (que
+  // rota por su respaldo de 5 s al recibir el «leave» de C) y A quedaban con llaves distintas y la reinvitación a C no la veía B
+  const P8 = await call(['A', 'B', 'C']); await speak(P8, ['A', 'B', 'C'], 500);
+  const g8 = P8.A.inst.gc, k8 = g8.key; g8.legs.get(P8.C.nx).state = 'inviting';
+  P8.A.inst.cancelInvite(P8.C.nx); await sleep(900);
+  r.R8_rota_al_cancelar = !!g8.keyEp && g8.key !== k8 && P8.B.inst.gc && P8.B.inst.gc.key === g8.key;
+  hangAll(P8); await sleep(100);
   // R7 (validador 18:10, r2): quien colgó conoce la llave vieja (g.prevKey dentro de _prevKeyFor): su 'offer' con ella NO lo vuelve a meter al roster
   const P7 = await call(['A', 'B', 'C', 'D']); await speak(P7, ['A', 'B', 'C', 'D'], 600);
   const g7 = P7.A.inst.gc, k7 = g7.key, gid7 = g7.gid, dx = P7.D.nx;
@@ -180,7 +187,7 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   hangAll(P5); await sleep(100);
   r.R1 = r.R1_rota && r.R1_todos_misma && r.R1_vieja_no_abre;
   r.W1 = r.W1_lk && !r.W1_marca_tras_lk; r.W2 = r.W2_marcado;
-  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada ? 'OK' : 'FALLO';
+  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada && r.R8_rota_al_cancelar ? 'OK' : 'FALLO';
   hangAll(P); await sleep(150);
   console.log('GCWEAK ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

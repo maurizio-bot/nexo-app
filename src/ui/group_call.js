@@ -257,6 +257,7 @@ export class GroupCall {
     if (!l || l.state !== 'inviting') return false;
     self._signal(nx, 'leave', {});
     l.state = 'cancelled'; g.roster.delete(nx);
+    (g.salio = g.salio || {})[nx] = g.keyEp || 0; self._rekeyIfMine(); // S6 r3: a quien se canceló ya le llegó la llave con la invitación (k): sale como cualquiera → llave nueva (el menor id vivo rota); la reinvitación sale con la nueva
     (g.cancelled = g.cancelled || new Set()).add(nx);
     console.log('[GCALL] Invitación a ' + nx + ' cancelada');
     self._set(null);
