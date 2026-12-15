@@ -46,11 +46,12 @@
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b: falta revisión + validador.
 - **P3·S4** diseño docs/diseños_grandes/S4_vault_reposo.md r2 (8 CAMBIOS 10:53 incorporadas, NEXOCHAT 85257a5): esperando APROBADO + validador; luego código en claude/s4-vault.
 
-## Ahora — B (grandes) · B14 session_011rdCWTSwkPqUjQyaVbCHTi (15-12 17:55 UTC; ~145k propios, relevo a B15)
-- **F6 (r1 041be80 + r2(a)) en CI: rev/91889b4** (#CI tras rojos 3501 guarda y 3504 JUMPDEAD: la bandeja solo cede en internet puro, por plazo 20 s/120 s). Aviso lo arma la revisora XNb (17:50). Verde + CONF del validador → candado '*' → `subir.js publicar 91889b4` → soltar. Rama claude/g15-f6-reenvio (worktree /home/user/wt-f6; se pierde: `git worktree add ../wt-f6 origin/claude/g15-f6-reenvio`, luego `git checkout -B claude/g15-f6-reenvio` para subir.js). NOVEDADES: bloque APK 3497 ya en historial.
-- **Trampas:** zona.js elige por mapa de cobertura viejo; para ble_messages.js correr además `PREPUSH_SOLO='jumpdead.js|puentecola.js|outboxdueno.js' ZONA_TOPE_MIN=20 node tests/sim/zona.js`. candado: usar `--archivos '*'` (máx. 2 patrones). Mocks montan BLEInterface sin BLE_OUTBOX_METHODS: toda llamada a _outbox* lleva guarda (prueba en outboxdueno.js).
-- **Sigue F7 batería** (claude/g15-f7-bateria e1f1444, BlePerfil.kt; `git worktree add ../wt-f7 origin/claude/g15-f7-bateria`): CAMBIOS (5) hechos; falta re-revisión + CONF y juntarlo con F6 en la APK siguiente (merge sobre la rev de F6; NOVEDADES ≤500 car./idioma). WifiLock no se toca.
-- **Cola:** F WI-FI AWARE (CONF) · F «BT apagado» · F5 código (claude/g15-f5-pista 57e7614).
+## Ahora — B (grandes) · B15 session_011rdCWTsDkPTisBSqP5iUzH (15-12 ~19:45 UTC; ~140k propios, relevo a B16)
+- **F7 batería: HECHA** (APR 18:33; arreglo tamano cf8fd50; rev/34d4644 en CI; la pareja S12+F7 la sube A14). Nada pendiente de B.
+- **F5 código (claude/g15-f5-pista; worktree `git worktree add ../wt-f5 origin/claude/g15-f5-pista`; leer docs/diseños_grandes/F5_pista.md + F5_mapa.md):** etapa 1 hecha en wt-f5 (calidad_live.js: rangoDe = SOLO mi medida; pistaDe() = aviso del par; rangoVisible() = peor, solo para mostrar; tests/sim/calidad.js Q10/Q11/Q12/Q16 invertidas + roja F5_pista_m_no_decide). Si no está commiteada en la rama, está sin commit en /home/user/wt-f5 (zona corriendo 19:29).
+- **Faltan etapas 2-6:** (2) pista acelera la sonda propia (tick 1 s × 10 s) + tope 1 ráfaga/(par,camino)/60 s, roja 100 «m» = 1 ráfaga; (3) cambio antes de rojo con INTER propio (15 s; con pista 5 s) + alternativa BUENA gratis, puedeCambiar; (4) acuse BLE sinAckMs = INTER propio (diag 3224), roja yo «b» sin acuse + él «m»; (5) aviso visible cabecera (azul/amarillo/rojo) + texto «Conexión lenta por X: cambiando a Y»; (6) espejo Kotlin RutaElegir.kt + regenerar tests/vectores/elegir.json (elegir.gen.cjs) si se toca elegir.js; fila F5 en docs/INVESTIGACION.md (RFC 9000 §8.2/§9, RFC 7675, Signal/RingRTC, Nearby). Necesita CONF del validador al terminar.
+- **Trampas:** correr `node tests/sim/tamano.js` a mano antes de `subir.js revisar` (regla 19:19); en worktree usar rama local (`git checkout -B <rama>`) para que subir.js la reconozca; NOVEDADES: el bloque APK solo lleva lo de esta APK (≤500 car. por idioma), el bloque anterior pasa a «### APK <n>».
+- **Cola:** F WI-FI AWARE (CONF) · F «BT apagado».
 
 ## Publicado
 - **APK 3497 (S4 cifrado en reposo anti-rollback + F4 caminos en lista) publicada y verde, 15:45 UTC** (nightly-3497; 1.er intento rojo por Maven externo y márgenes con carga, relanzados solo los jobs rojos).
