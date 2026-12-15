@@ -50,6 +50,21 @@ var REC_NET_MIN = 30, REC_VIVOS = 64, REC_GS_MAX = 64;
 var REC_DUENOS = 4, REC_POR_CLAVE_MIN = 10, REC_BLOB_MAX = 131072, REC_RATEQ_MAX = 256; // 96 KB en base64 = 4·⌈98304/3⌉
 function _blobOk(b) { return b == null || b === '' || (typeof b === 'string' && b.length <= REC_BLOB_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(b)); }
 function _pzSig(pz) { return pz ? pz.s + '|' + pz.i : ''; }
+// R-10 w1: qué candidato por red sale con el tope de candidatos lleno (null = ninguno; el que llega no entra). Puro, probado en recsalida.js.
+// Con ancla (la parte en persona: kb de cerca, su pz): solo salen los de red y de clave nunca vista de cerca cuya pz NO es la del ancla (la sal
+// ajena no se puede usar con el PIN real); sin ancla: los de red repetidos en (g, idx). Siempre el más nuevo (la pieza real suele ser la
+// más antigua; f lo mueve el atacante); empate, más fallos.
+export function recElegirSalida(pcs, deCerca, ancla) {
+  var ks = Object.keys(pcs), porNum = {}, sal = null, asg = ancla && ancla.pz ? _pzSig(ancla.pz) : '';
+  ks.forEach(function(k) { var c = pcs[k]; porNum[c.g + '#' + c.idx] = (porNum[c.g + '#' + c.idx] || 0) + 1; });
+  ks.forEach(function(k) {
+    var c = pcs[k]; if (!c.net || deCerca[c.q]) return;
+    if (asg ? (c.pz && _pzSig(c.pz) === asg) : porNum[c.g + '#' + c.idx] < 2) return;
+    var b = sal && pcs[sal];
+    if (!b || (c.at || 0) > (b.at || 0) || ((c.at || 0) === (b.at || 0) && (c.f || 0) > (b.f || 0))) sal = k;
+  });
+  return sal;
+}
 function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
 // Los grupos (ep, t, n) de una cuenta: { g: { ep, t, n, pcs: [candidatos], nums, f } }
 function _recGrupos(pcs) {
@@ -543,13 +558,10 @@ export var fenixRecMixin = {
       // CAMBIOS 08:53 (1): con el tope lleno el que llega por red NO se tira (un guardián lejano real quedaría fuera para siempre): sale el
       // candidato por red de clave nunca vista de cerca con más combinaciones fallidas (empate: el más nuevo, el de la ráfaga)
       // CAMBIOS 09:03 (a): f lo sube el atacante (sus trozos falsos hacen fallar las combinaciones con la pieza real): solo sale un candidato
-      // cuyo (grupo, número) tiene otro candidato, y nunca uno cuya sal (pz) la citan ≥ 2 claves distintas
-      var sal = null, porNum = {}, pzQ = {};
-      ks.forEach(function(k) { var c = pcs[k]; porNum[c.g + '#' + c.idx] = (porNum[c.g + '#' + c.idx] || 0) + 1;
-        if (c.pz) { var sg = _pzSig(c.pz); (pzQ[sg] = pzQ[sg] || {})[c.q] = 1; } });
-      ks.forEach(function(k) { var c = pcs[k]; if (!c.net || deCerca[c.q] || porNum[c.g + '#' + c.idx] < 2 || (c.pz && Object.keys(pzQ[_pzSig(c.pz)]).length >= 2)) return; var b = sal && pcs[sal];
-        // APROBADO 10:50 (menor 2): sale el MÁS NUEVO (la pieza real suele ser la más antigua; f lo mueve el atacante); empate, más fallos
-        if (!b || (c.at || 0) > (b.at || 0) || ((c.at || 0) === (b.at || 0) && (c.f || 0) > (b.f || 0))) sal = k; });
+      // cuyo (grupo, número) tiene otro candidato (y con ancla, el de pz ajena: ver w1)
+      // validador w1 (12:35): NO se protege por lo que el atacante fabrica gratis (nº de claves que citan una pz): con ancla en persona sale primero
+      // el candidato por red de pz ajena al ancla y los de su pz nunca salen por red; sin ancla, sale el más nuevo de un (g, idx) repetido
+      var sal = recElegirSalida(pcs, deCerca, this._recAncla(o));
       if (!sal) { this._recOmitido(o, idx, 'ya hay ' + REC_VIVOS + ' candidatos', 'fx_tope_vivos'); return false; }
       delete pcs[sal]; this._recOmitido(o, idx, 'tope de candidatos lleno: sale el más nuevo por internet', 'fx_tope_vivos');
     }
