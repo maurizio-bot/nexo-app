@@ -9,7 +9,7 @@ const { importSrc } = require('./srcmod');
   const { BLE_OUTBOX_METHODS: M } = await importSrc('ui/ble_outbox.js');
   const mk = (sig) => Object.assign(Object.create(M), { _outboxSig: sig });
   const m = (id) => ({ id });
-  const filtra = (b, list, direct) => b._sinDuplicarBandeja(list, direct);
+  const filtra = (b, list, direct, t, oc) => b._sinDuplicarBandeja(list, direct, t === undefined ? 1000 : t, oc === undefined ? false : oc);
   // relé/NET sin enlace directo: lo que tiene la bandeja se omite, el resto sale
   const a = mk('x1,x2');
   r.net_omite_lo_de_la_bandeja = JSON.stringify(filtra(a, [m('x1'), m('y9')], false).map((z) => z.id)) === '["y9"]';
@@ -21,6 +21,20 @@ const { importSrc } = require('./srcmod');
   r.sin_bandeja_no_omite = filtra(mk(''), [m('x1')], false).length === 1 && filtra(mk(undefined), [m('x1')], false).length === 1;
   // un id que contiene a otro no cuenta (coma exacta)
   r.id_parcial_no_cuenta = filtra(mk('x10'), [m('x1')], false).length === 1;
+  // (1) app VISIBLE, sin directo, id en la bandeja: cede 20 s y luego SALE por internet (el JS retoma)
+  const v = mk('x1');
+  r.visible_cede_al_inicio = filtra(v, [m('x1')], false, 1000, false).length === 0;
+  r.visible_retoma_a_los_20s = filtra(v, [m('x1')], false, 21000, false).length === 1;
+  // (2) nativo atascado/rendido (app oculta): cede, y pasado el plazo de 120 s el JS retoma aunque _outboxSig siga igual
+  const h = mk('x1');
+  r.oculta_cede_60s = filtra(h, [m('x1')], false, 1000, true).length === 0 && filtra(h, [m('x1')], false, 61000, true).length === 0;
+  r.oculta_retoma_a_los_120s = filtra(h, [m('x1')], false, 121001, true).length === 1;
+  // (3) ✓✓/drop/borrado: _outboxDrop limpia sig y plazo; un id confirmado no queda bloqueado ni se reenvía
+  const d = mk('x1,x2'); d.nativePlugin = null;
+  filtra(d, [m('x1')], false, 1000);
+  d._outboxDrop('x1');
+  r.drop_limpia_sig_y_plazo = d._outboxSig === 'x2' && !d._outboxCedido.has('x1');
+  r.id_nuevo_tras_drop_plazo_nuevo = filtra(d, [m('x2')], false, 500000, true).length === 0; // x2 sigue siendo de la bandeja, plazo propio desde su primera vista
   // cableado: _resendPendingMessages usa el filtro
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src/ui/ble_messages.js'), 'utf8');
   r.cableado = /_sinDuplicarBandeja\(/.test(src);
