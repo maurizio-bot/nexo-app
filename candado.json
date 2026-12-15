@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "92334b29-7777-5ded-b047-4f837a3214e8",
+   "tema": "publicar-ddbc693",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-15T10:28:47.161Z",
+   "vivo": "2026-12-15T10:28:47.161Z"
+  }
+ ]
 }
