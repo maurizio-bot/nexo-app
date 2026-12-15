@@ -29,10 +29,11 @@ function _pl() { return (window.Capacitor && window.Capacitor.Plugins && window.
 function _file(gid) { return 'nexo_gavb_' + gid + '.json'; }
 function _load(gid) {
   var pl = _pl();
+  if (!GID_RE.test(String(gid))) return Promise.resolve(null); // I3 E1: id inválido → no se toca el almacenamiento
   if (!pl || typeof pl.loadFromFile !== 'function') return Promise.resolve(null);
   return pl.loadFromFile({ filename: _file(gid) }).then(function(r) { return r && r.exists && r.content ? JSON.parse(r.content) : null; }).catch(function() { return null; });
 }
-function _save(gid, o) { var pl = _pl(); if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: _file(gid), content: JSON.stringify(o || {}) }).catch(function() {}); }
+function _save(gid, o) { var pl = _pl(); if (!GID_RE.test(String(gid))) return; /* I3 E1: id inválido → no se toca el almacenamiento */ if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: _file(gid), content: JSON.stringify(o || {}) }).catch(function() {}); }
 // La huella de la foto VIGENTE del grupo (la del estado firmado) o '' si no hay
 function _ph(gid) { var gs = _gs(), s = gs && typeof gs.state === 'function' ? gs.state(gid) : null; return (s && PH_RE.test(s.ph || '')) ? s.ph : ''; }
 function _member(gid, nx) { var gs = _gs(), g = gs && gs.get ? gs.get(gid) : null; return !!(g && typeof gs._isMember === 'function' && gs._isMember(g, nx)); }
