@@ -39,11 +39,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </pt-BR>
 <fr-FR>
 - Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
-- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.</fr-FR>
+- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3490 (15-12-2026)
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
@@ -56,6 +60,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 
 ### APK 3476 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 - Con Bluetooth lento ya no salen mensajes repetidos.
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 

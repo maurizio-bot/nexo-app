@@ -34,6 +34,7 @@ const URL_NEW = 'https://github.com/maurizio-bot/nexo-app/releases/download/nigh
   // Versión nueva: el nativo responde 2005 y esta es la 2000 (como hace la consulta real)
   await page.evaluate((url) => {
     window.NEXO_BUILD = '2000';
+    localStorage.setItem('nexo_autodiag', '1'); // S6 P-31: build numérica = espera elección; el probador ya dijo «sí»
     window.__updNext = { build: 2005, tag: 'nightly-2005', url: url, size: 25000000 };
     window.Capacitor.Plugins.NexoBLE.updateCheck = async () => window.__updNext;
     window.Capacitor.Plugins.NexoBLE.updateInstall = async () => ({ ready: false, downloading: false });

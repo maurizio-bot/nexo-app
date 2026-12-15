@@ -30,7 +30,7 @@ const { importSrc, buildDir } = require('./srcmod');
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8');
   r.G2_copiar_agrupa = /return agruparPorFirma\(autoDiagInbox\(\)/.test(ad);
   r.G2_pedido_crudo = /export function autoDiagPedirCrudo\(/.test(ad) && /req: 1, crudo: 1/.test(ad) && /pedirCrudo: autoDiagPedirCrudo/.test(ad) &&
-    /k\.crudo === 1 && from === autoDiagDevNx\(\)/.test(ad) && /fm\.estado === 'silenciar' && !crudo/.test(ad) && /_compose\(kind, info, full, fm, crudo\)/.test(ad) &&
+    /k\.crudo === 1 && e2e === true && from === autoDiagDevNx\(\) && _crudoConsentido\(from\)/.test(ad) && /fm\.estado === 'silenciar' && !crudo/.test(ad) && /_compose\(kind, info, full, fm, crudo\)/.test(ad) &&
     /!crudo && s\.lastAt/.test(ad);
   // G3 ENL+/ENL-
   const { cambiosEnlace } = await importSrc('core/ruta/diag_v2.js');

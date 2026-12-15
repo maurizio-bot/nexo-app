@@ -26,6 +26,8 @@ const { importSrc } = require('./srcmod');
   global.CustomEvent = global.CustomEvent || function CE(n) { this.type = n; };
   global.document = global.document || { addEventListener: noop, removeEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add: noop, remove: noop }, addEventListener: noop, appendChild: noop, setAttribute: noop }), body: { appendChild: noop }, documentElement: { style: {} }, visibilityState: 'visible' };
   global.window.NEXO_BUILD = '3239';
+  // S6 P-31: en una APK (build numérica) el diagnóstico espera la elección del usuario; aquí el probador ya dijo «sí»
+  mem['nexo_autodiag'] = '1';
   const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.join(' ')); };
   try {
     // C2
