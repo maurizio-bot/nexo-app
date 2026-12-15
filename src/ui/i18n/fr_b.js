@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Relâchez pour retirer",
   cq_weak_alt: "Signal faible · autre chemin en préparation",
   cq_weak_none: "Signal faible · aucun autre chemin",
+  cq_lento_cambia: "Connexion lente via %a : passage à %b",
   sol_title: "Mode soleil",
   sol_sub: "En plein soleil, l'app passe en couleurs claires pour mieux lire.",
   sol_auto: "Automatique",

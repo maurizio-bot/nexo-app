@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Lepas untuk menghapus",
   cq_weak_alt: "Sinyal lemah · menyiapkan rute lain",
   cq_weak_none: "Sinyal lemah · tidak ada rute lain",
+  cq_lento_cambia: "Koneksi lambat lewat %a: beralih ke %b",
   sol_title: "Mode matahari",
   sol_sub: "Di bawah sinar matahari langsung, aplikasi beralih ke warna terang agar lebih mudah dibaca.",
   sol_auto: "Otomatis",

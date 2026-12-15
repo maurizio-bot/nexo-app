@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Thả để gỡ",
   cq_weak_alt: "Tín hiệu yếu · đang chuẩn bị đường khác",
   cq_weak_none: "Tín hiệu yếu · không có đường khác",
+  cq_lento_cambia: "Kết nối chậm qua %a: đang chuyển sang %b",
   sol_title: "Chế độ nắng",
   sol_sub: "Dưới nắng gắt, ứng dụng chuyển sang màu sáng để dễ đọc hơn.",
   sol_auto: "Tự động",

@@ -391,6 +391,16 @@ const { importSrc } = require('./srcmod');
       r.F5_acuse_asimetrico = b1 === 'b' && i1 === 'i' && !sost[0] && sost[1];
       if (!r.F5_acuse_asimetrico) r.f5ac = { b1, i1, sost };
     }
+    // F5 e5 (roja): la cabecera colorea el camino con rangoVisible y avisa SOLO si el anterior iba lento (i/m) y el camino cambia
+    {
+      const { viaRango, viaCambioLento } = await importSrc('ui/via_calidad.js');
+      const W = { wifi: 'Wi-Fi', internet: 'Internet', bluetooth: 'Bluetooth' }, cal = { rangoVisible: (n, c) => (c === 'ble' ? 'i' : c === 'lan' ? 'b' : null) };
+      const ok1 = viaRango('bluetooth', NQ, cal) === 'i' && viaRango('wifi', NQ, cal) === 'b' && viaRango('internet', NQ, cal) === '' && viaRango('jump', NQ, cal) === '' && viaRango('wifi', NQ, null) === '';
+      const c1 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'i' }, NQ, 'wifi', W), c2 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'b' }, NQ, 'wifi', W);
+      const c3 = viaCambioLento({ cid: 'otro', via: 'bluetooth', q: 'm' }, NQ, 'wifi', W), c4 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'm' }, NQ, 'none', W);
+      r.F5_cabecera_aviso = ok1 && !!c1 && c1.a === 'Bluetooth' && c1.b === 'Wi-Fi' && c2 === null && c3 === null && c4 === null && viaCambioLento(null, NQ, 'wifi', W) === null;
+      if (!r.F5_cabecera_aviso) r.f5cab = { ok1, c1, c2, c3, c4 };
+    }
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }
   // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los

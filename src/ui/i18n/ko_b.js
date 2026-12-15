@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "놓으면 삭제",
   cq_weak_alt: "신호 약함 · 다른 경로 준비 중",
   cq_weak_none: "신호 약함 · 다른 경로 없음",
+  cq_lento_cambia: "%a 연결이 느림: %b(으)로 전환 중",
   sol_title: "햇빛 모드",
   sol_sub: "직사광선 아래에서는 읽기 쉽도록 앱이 밝은 색으로 바뀌어요.",
   sol_auto: "자동",

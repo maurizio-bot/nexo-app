@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "松开即移除",
   cq_weak_alt: "信号弱 · 正在准备其他路线",
   cq_weak_none: "信号弱 · 没有其他路线",
+  cq_lento_cambia: "%a 连接缓慢：正在切换到 %b",
   sol_title: "阳光模式",
   sol_sub: "在阳光直射下，应用会切换为浅色，更易阅读。",
   sol_auto: "自动",
