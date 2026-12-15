@@ -24,22 +24,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
 - Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- El respaldo ya no salta de un camino a otro a cada rato: cambia como mucho una vez cada pocos minutos.
 </es-419>
 <it-IT>
 - Il backup del tuo account non si blocca più su un Bluetooth che non risponde: se c'è Wi-Fi o internet con quel contatto, va da lì.
 - Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
+- Il backup non salta più continuamente da un percorso all'altro: cambia al massimo una volta ogni pochi minuti.
 </it-IT>
 <en-US>
 - Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: if there is Wi-Fi or internet with that contact, it goes that way.
 - More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
+- The backup no longer keeps jumping between paths: it switches at most once every few minutes.
 </en-US>
 <pt-BR>
 - O backup da sua conta não trava mais num Bluetooth que não responde: se houver Wi-Fi ou internet com esse contato, vai por lá.
 - Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
+- O backup não fica mais pulando de um caminho para outro: troca no máximo uma vez a cada poucos minutos.
 </pt-BR>
 <fr-FR>
 - La sauvegarde de ton compte ne bloque plus sur un Bluetooth qui ne répond pas : s'il y a du Wi-Fi ou internet avec ce contact, elle passe par là.
 - Plus de sécurité : un téléphone ne garde des copies de sauvegarde que des contacts qui l'ont choisi, et seulement si elles arrivent chiffrées.
+- La sauvegarde ne saute plus sans arrêt d'un chemin à l'autre : elle change au plus une fois toutes les quelques minutes.
 </fr-FR>
 <!-- /APK -->
 
