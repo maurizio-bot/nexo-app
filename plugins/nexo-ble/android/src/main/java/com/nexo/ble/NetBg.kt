@@ -280,7 +280,7 @@ class NetBg(
     @Volatile private var gen = 0
     // 3204: ¿con datos móviles? Lo dice quien escucha la red del teléfono (NetBgHome, ConnectivityManager) con setNet. Sin aviso (pruebas,
     // o sin poder escuchar la red), como siempre: todos los relés.
-    @Volatile private var cell = false; @Volatile private var fcmReadAt = 0L
+    @Volatile private var cell = false; @Volatile private var fcmReadAt = 0L; @Volatile internal var cellReadN = CELL_READ_RELAYS // n.º de relés con datos (la prueba JVM lo baja)
     @Volatile private var netType = ""               // 3270: "wifi", "cell", "none"… (lo último que dijo el teléfono)
     private var noNetSince = 0L                      // solo el hilo del bucle
     private var noNetSaidAt = 0L
@@ -605,7 +605,7 @@ class NetBg(
             val fresh = HashSet<Int>()
             val plan = listenPlan(c, list.map { RelayView(it.ws?.open == true, now >= it.retryAt) }, { i ->
                 if (!running || g != gen) false else { fresh.add(i); connect(list[i]); list[i].ws?.open == true }
-            })
+            }, cellReadN)
             if (!running || g != gen) break // se paró (o arrancó otra vuelta) mientras conectaba: no se toca nada más
             for (i in plan.listen) {
                 if (i in fresh) continue // recién abierto: ya se suscribió

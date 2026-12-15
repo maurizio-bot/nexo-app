@@ -214,12 +214,13 @@ async function parteReof2(r) {
   AS.sendWithRetry = function (d, txt, mid) { out(mid); return oSWR.apply(null, arguments); };
   AS.sendChunkedMessage = function (d, txt, o, mid) { out(mid); return oSCM.apply(null, arguments); };
   const net = biA.net;
+  let pubN = 0;
   r.hay_net = !!net;
   if (net) {
     net.canReach = () => true; net.mailboxOk = () => true; net.online = () => true;
     net.send = function (nx, p) { out(idEn(p)); return Promise.resolve(true); };
     // R8: los relés guardan los trozos del buzón de archivos (como en la calle); lo que se mide es que el puntero salga otra vez
-    net.publishEach = async function () { return ['wss://relay.sim']; };
+    net.publishEach = async function () { pubN++; return ['wss://relay.sim']; };
     if (typeof biA._netLlego === 'function') biA._netLlego = () => true;
   }
   // internet con B = dispositivo «net:<id>» listo (así lo ve _resendPendingMessages: direct = READY_TO_CHAT, ble_messages.js:~230)
@@ -295,10 +296,13 @@ async function parteReof2(r) {
     await A.win.vaultAppendMessage(idB, mk(MA, JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: fb64, meta: { name: 'q.bin', size: 2000 } }), 'sent', Date.now() - 302000,
       { attachmentType: 'file', attachmentPayload: fb64, attachmentMeta: { name: 'q.bin', size: 2000 } }));
     try { AS._syncResent && (AS._syncResent.delete(idB + '|' + MT), AS._syncResent.delete(idB + '|' + MA)); } catch (e) {}
+    const pub0 = pubN;
     try { await biA._resendPendingMessages(idB); } catch (e) {}
     await sleep(1500);
+    // r2 revisora 05:52: el adjunto SÍ sale por el buzón de archivos y conserva su espera
+    r.R21_adjunto_sale = !!(AS._syncResent && AS._syncResent.has(idB + '|' + MA)) && (pubN > pub0 || !!netOut[MA]);
     r.R21_texto_devuelve_espera = !(AS._syncResent && AS._syncResent.has(idB + '|' + MT)) && !netOut[MT];
-    r.R21 = r.R21_texto_devuelve_espera; }
+    r.R21 = r.R21_texto_devuelve_espera && r.R21_adjunto_sale; }
 
   r.salidas = netOut;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
