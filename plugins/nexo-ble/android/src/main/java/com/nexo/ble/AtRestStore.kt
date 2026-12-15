@@ -421,7 +421,8 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
 
     /** Lee texto (null si no existe). Lanza IOException si: está cifrado y no hay clave; no abre (manipulado, de otro archivo: NXE2
      *  lleva el nombre en los datos asociados; llave desconocida); está en claro con la marca «cerrado» (E-4), salvo `skip`. */
-    fun read(name: String): String? {
+    fun read(name: String): String? = leer(name, true)
+    private fun leer(name: String, reintento: Boolean): String? {
         val f = file(name)
         val b = synchronized(lockFor(f)) {
             if (!f.exists()) {
@@ -449,7 +450,16 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             when (manifiesto.veredicto(name, e)) {
                 AtRestManifiesto.Veredicto.VALE -> {}
                 AtRestManifiesto.Veredicto.REPARAR -> manifiesto.reparar(name, e)
-                AtRestManifiesto.Veredicto.VIEJO -> { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: época $e vieja (rollback)") }
+                AtRestManifiesto.Veredicto.VIEJO -> {
+                    // CAMBIOS 1 (revisora 12:27): otro proceso pudo escribir archivo y manifiesto entre nuestra lectura y la vista.
+                    // Una sola relectura (archivo + vista nueva) antes de darlo por manipulado.
+                    if (!reintento) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: época $e vieja (rollback)") }
+                    manifiesto.olvidar()
+                    val b2 = synchronized(lockFor(f)) { if (f.exists()) f.readBytes() else ByteArray(0) }
+                    if (!b2.contentEquals(b) && isV3(b2)) return leer(name, false)
+                    if (manifiesto.veredicto(name, e) == AtRestManifiesto.Veredicto.VIEJO) {
+                        try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: época $e vieja (rollback)") }
+                }
             }
         }
         return texto
@@ -459,6 +469,8 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     fun delete(name: String): Boolean {
         val f = file(name)
         return synchronized(lockFor(f)) {
+            // CAMBIOS 2 (revisora 12:27): sin clave no hay lápida posible (el manifiesto va cifrado): un cifrado no se borra (como write)
+            if (name !in skip && keyProvider() == null && headIsEncrypted(f)) { refused(name); throw IOException("cifrado no disponible: no se borra $name") }
             if (name !in skip && keyProvider() != null && (manifiesto.epoca(name) ?: 0L) > 0L) manifiesto.borrar(name) { f.delete() } else f.delete()
         }
     }

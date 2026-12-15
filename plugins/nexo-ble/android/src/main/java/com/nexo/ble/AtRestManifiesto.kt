@@ -108,6 +108,9 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
     private fun hayNxe3(): Boolean = (dir.listFiles() ?: emptyArray()).any { f -> f.isFile && !f.name.startsWith(NOMBRE) && try {
         val h = ByteArray(25); val n = f.inputStream().use { it.read(h) }; n == 25 && AtRestStore.isV3(h) } catch (e: Throwable) { false } }
 
+    /** Fuerza releer el manifiesto (otro proceso pudo publicar con fecha y tamaño iguales). */
+    fun olvidar() { cache = null }
+
     fun estado(): Estado = try { vista().second } catch (e: IOException) { Estado.INCOMPLETO }
 
     /** Cerrojo del proceso + de archivo (entre procesos). */

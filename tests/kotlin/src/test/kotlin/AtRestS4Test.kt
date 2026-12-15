@@ -220,6 +220,25 @@ class AtRestS4Test {
         assertEquals(1, r.cuarentena)
     }
 
+    @Test fun s4CarreraEntreProcesosNoEsRollback() {
+        // CAMBIOS 1 (revisora 12:27): otro proceso escribe archivo y manifiesto entre nuestra lectura del archivo y la de la vista
+        val d = tmp(); val k = key(); val b = libro(); val a = store(d, k, b); val otro = store(d, k, b)
+        a.write(RED, "1"); a.write(RED, "2")
+        var una = true; val danados = mutableListOf<String>(); a.onDamaged = { danados.add(it) }
+        a.onRead = { if (una) { una = false; otro.write(RED, "3"); otro.write(RED, "4") } }
+        assertEquals("4", a.read(RED))
+        assertTrue(danados.isEmpty())
+    }
+
+    @Test fun s4BorrarSinClaveNoBorraUnCifrado() {
+        // CAMBIOS 2 (revisora 12:27): sin clave no hay lápida; borrar dejaría un REPOSO_FALTA falso
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write("nexo_pins.json", "p")
+        val sinClave = store(d, null, b)
+        assertFailsWith<IOException> { sinClave.delete("nexo_pins.json") }
+        assertEquals("p", s.read("nexo_pins.json"))
+    }
+
     @Test fun s4CosteDelAncla() {
         val d = tmp(); val k = key(); val s = store(d, k)
         val t0 = System.nanoTime(); repeat(100) { s.write(CLAVE, "x$it") }
