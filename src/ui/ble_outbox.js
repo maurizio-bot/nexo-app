@@ -344,6 +344,21 @@ export const BLE_OUTBOX_METHODS = {
     try { var r = ack && ack._blobOut && ack._blobOut.get(id); if (r && r.natPtr && !r.ptr) { ack._blobOut.delete(id); saveBlobOut(ack._blobOut); } } catch (e) {}
   },
 
+  // F6 r2(a): dueño único del reenvío por relé/internet. Lo que la bandeja NATIVA ya tiene a su cargo (_outboxSig) no lo repite el JS por
+  // esos caminos (duplicaba sobres y gastaba el límite de los relés); con enlace directo (BLE/Wi-Fi/LAN) NO se quita nada: nunca se cierra un
+  // camino. Al llegar el ✓✓ o el drop el id sale de _outboxSig y vuelve a ser del JS (sin carrera: se mira en cada vuelta).
+  _sinDuplicarBandeja(list, direct) {
+    var sig = this._outboxSig;
+    if (direct || !sig || !list || !list.length) return list;
+    var pad = ',' + sig + ',', self = this;
+    return list.filter(function(m) {
+      var id = m && (m.id || m.msgId);
+      if (!id || pad.indexOf(',' + id + ',') < 0) return true;
+      try { if (typeof self._omitido === 'function') self._omitido(_normId(m.nexoId || m.to || ''), id, 'ya a cargo de la bandeja nativa (no se repite por relé/internet)', 'bandeja_dueno'); } catch (e) {} // i18n-ok: registro
+      return false;
+    });
+  },
+
   // Ese mensaje ya salió (✓) o se confirmó (✓✓): el nativo deja de encargarse. force = se borró (chat_actions): se le dice al nativo
   // aunque esta sesión de la app no se lo haya entregado (pudo quedar guardado de una sesión anterior).
   _outboxDrop(id, force) {
