@@ -103,13 +103,43 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const M = 60000;
   r.pura_retroceso = V.bigSendBlocked({ n: 2, t: now - 30000 }, now) === true && V.bigSendBlocked({ n: 2, t: now - M - 1 }, now) === false &&
     V.bigSendBlocked({ n: 3, t: now - 4 * M }, now) === true && V.bigSendBlocked({ n: 3, t: now - 5 * M - 1 }, now) === false &&
-    V.bigSendBlocked({ n: 9, t: now - 29 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
-    V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
+    V.bigSendBlocked({ n: 9, t: now - 26 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
+    V.bigSendBlocked({ n: 2, t: Math.floor((now - 55000) / 997) * 997 }, now) === false /* 14 E7a: azar del calendario (r=0 → 54 s; antes 60 s fijos) */ && V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
+  // 14 E7a (espía de conducta): el reintento de la bandeja pide su espera al calendario común (esperaOutbox: azar solo hacia abajo,
+  // r=0 → 0,9×) y para a los 8 fallos; antes 2 s, 4 s… exactos
+  { const O = await importSrc('ui/ble_outbox.js'); const C = await importSrc('core/ruta/calendario.js');
+    const oST = global.setTimeout, oR = Math.random, esperas = [];
+    global.setTimeout = (fn, ms) => { esperas.push(ms); return 0; }; Math.random = () => 0;
+    try { const fake = { _outboxSync() {} }; for (let i = 0; i < 10; i++) O.BLE_OUTBOX_METHODS._outboxRetry.call(fake); } finally { global.setTimeout = oST; Math.random = oR; }
+    r.outbox_esperas = esperas;
+    r.pura_outbox_calendario = esperas.length === 8 && esperas.every((ms, i) => ms === C.esperaOutbox(i + 1, 0)) && esperas[0] === 1800 && esperas[7] === 54000; }
+  // 14 E7b (espía de conducta): pedido de clave sin respuesta y re-pedido del paquete del protocolo 2 piden su espera al calendario común
+  // (r=0 → 0,9×): kx 4,5 s, 9 s… tope 4,5 min (antes 5 s… 5 min +0–25 %); E1 108 s → 270 s → 27 min (antes 2/5/30 min fijos)
+  { const K = await importSrc('ui/ble_keys.js'); const Mm = await importSrc('ui/ble_messages.js'); const H = await importSrc('ui/ble_helpers.js');
+    const C = await importSrc('core/ruta/calendario.js');
+    const oST = global.setTimeout, oR = Math.random, oN = Date.now; let t = 1e12; const kx = [], e1 = [];
+    global.setTimeout = () => 0; Math.random = () => 0; Date.now = () => t;
+    try {
+      const fk = {}; for (let i = 0; i < 10; i++) kx.push(K.BLE_KEY_METHODS._kxWaitBump.call(fk, 'nxk') - t);
+      const fe = { _e1WaitAt: new Map([['nxe', t]]), _omitido() {}, _sendKx() {}, _resolveDeviceIdForNexoId: () => 'dev1', _getDeviceState: () => ({ state: H.BLE_STATES.READY_TO_CHAT }) };
+      Mm.BLE_MESSAGE_METHODS._e1Repide.call(fe, 'nxe', 'nxe'); e1.push(fe._e1Ask.get('nxe').next - t);
+      for (let i = 0; i < 4; i++) { const a = fe._e1Ask.get('nxe'); t = a.next; a.timer = null; Mm.BLE_MESSAGE_METHODS._e1Repide.call(fe, 'nxe', 'nxe'); e1.push(fe._e1Ask.get('nxe').next - t); }
+    } finally { global.setTimeout = oST; Math.random = oR; Date.now = oN; }
+    r.kx_esperas = kx; r.e1_esperas = e1;
+    r.pura_e7b_calendario = kx.every((ms, i) => ms === C.esperaKx(i, 0)) && kx[0] === 4500 && kx[9] === 270000 &&
+      e1.every((ms, i) => ms === C.esperaE1(i, 0)) && e1[0] === 108000 && e1[1] === 270000 && e1[4] === 1620000 &&
+      C.esperaReenvio(1, 0) === 13500 && C.esperaReenvio(9, 0) === 108000; }
   r.pura_salto_camino = V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'lan') === false &&
     V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:aa') === true && V.bigSendBlocked({ n: 2, t: now - 1000 }, now, 'lan') === true &&
     // (u1) validador 01:40: la CLASE de carril, no la dirección (la de Bluetooth cambia, direcciones privadas): misma clase con otra dirección
     // no salta; sin camino ('sin') tampoco
     V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'sin') === true;
+  // 14 E7a (CAMBIOS revisora 06:22): (c1) con la espera del retroceso pendiente (azar r=0 y r→1), un cambio de CLASE de camino
+  // reenvía sin esperar y el mismo carril (otra dirección BT) sigue esperando; (c2) el tope de 7 días es exacto con cualquier azar
+  { const T7 = 7 * 24 * 60 * M, base = Math.floor((now - 1000) / 997) * 997, ts = [base, base - 1]; // t % 997 = 0 (r=0) y 996 (r→1)
+    r.pura_e7a_c1 = ts.every((t) => V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'lan') === false && V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'net') === false &&
+      V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'sin') === true);
+    r.pura_e7a_c2 = ts.every((t) => V.bigSendVencido({ n: 9, t, t0: now - T7 }, now) === true && V.bigSendVencido({ n: 9, t, t0: now - T7 + 1 }, now) === false); }
   r.pura_tope_7d = V.bigSendVencido({ n: 2, t: now, t0: now - 8 * 24 * 60 * M }, now) === true && V.bigSendVencido({ n: 2, t: now, t0: now - 24 * 60 * M }, now) === false;
   r.pura_leido = A0._readTooEarly('pending') && A0._readTooEarly('sending') && !A0._readTooEarly('delivered') && !A0._readTooEarly('sent') && !A0._readTooEarly('read');
 
@@ -197,7 +227,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const ok = r.pura_freno && r.pura_leido && r.en_linea_por_internet_s !== null && r.S1_llega_s !== null && r.S2_llegan_s !== null &&
     r.S1_max_guardado_salientes < LIM && r.S2_max_guardado_salientes < LIM && r.salientes_sin_contenido &&
     r.S3_gigante_purgado && r.S3_caducado_purgado && r.S3_pequeno_conservado && r.S3_max_guardado_salientes < LIM &&
-    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
+    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_outbox_calendario && r.pura_e7b_calendario && r.pura_e7a_c1 && r.pura_e7a_c2 && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
     r.S5_leido_prematuro_ignorado && r.S5_leido_entregado_aplicado === true && r.max_guardado_no_adjunto < LIM && !r.errores.length &&
     r.F_archivos_entregados && r.F_reintento_con_destino;
   r.resultado = ok ? 'OK' : 'FALLO';

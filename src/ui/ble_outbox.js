@@ -26,6 +26,7 @@ import { BLE_STATES, _hasNativeMethod, _normId, _safeNativeCall } from './ble_he
 import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
+import { esperaOutbox } from '../core/ruta/calendario.js';
 import { encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
 
 var OUT_MAX = 100;          // como NetOutbox.MAX_ITEMS
@@ -212,6 +213,13 @@ export const BLE_OUTBOX_METHODS = {
   },
 
   // Deja en el nativo la lista entera de lo que aún no salió (reemplaza a la anterior). Devuelve cuántos.
+  // 14 E7a: la espera para volver a pasar la bandeja tras n fallos seguidos sale del calendario común (esperaOutbox: 2 s, 4 s… 1 min,
+  // azar solo hacia abajo), como mucho 8 veces; la próxima vez que la app se oculte se vuelve a intentar igual
+  _outboxRetry() {
+    var self = this;
+    self._outboxBroke = (self._outboxBroke || 0) + 1;
+    if (self._outboxBroke <= 8) setTimeout(function() { self._outboxSync('reintento'); }, esperaOutbox(self._outboxBroke, Math.random()));
+  },
   _outboxSync(why) {
     var self = this, pl = self.nativePlugin;
     if (!pl || !_hasNativeMethod(pl, 'netOutboxSet') || !self.net) return Promise.resolve(0);
@@ -262,8 +270,7 @@ export const BLE_OUTBOX_METHODS = {
     });
     return work.then(function() {
       if (broke) { // se reintenta con calma (2 s, 4 s… hasta 1 min; 8 veces): la próxima vez que la app se oculte se vuelve a intentar igual
-        self._outboxBroke = (self._outboxBroke || 0) + 1;
-        if (self._outboxBroke <= 8) setTimeout(function() { self._outboxSync('reintento'); }, Math.min(60000, 1000 * Math.pow(2, self._outboxBroke)));
+        self._outboxRetry();
         return items.length;
       }
       self._outboxBroke = 0;

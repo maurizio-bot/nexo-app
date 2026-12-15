@@ -48,12 +48,42 @@ const logs = [];
   ack._handleSessionSyncResponse('net:' + NX3, { v: 2, t: 'sr', fr: NX3, l: 0, n: 'bbbbbbbbbbbbbbbb', a: 'x' }); await sleep(300);
   r.vencida_repide_con_motivo = asked.length === n0 + 1 && logs.some((l) => /sincronía de nx1e50bbbb sin firma válida o vencida \(vencida o desconocida\)/.test(l));
   // seguridad: una respuesta MAL firmada a un pedido pendiente no marca ese número como usado (si no, la buena quedaría «repetida»)
-  ack._ssNonces = ack._ssNonces || new Map(); ack._ssNonces.set(NX4, [{ n: 'cccccccccccccccc', at: Date.now() }]);
+  ack._ssNonces = ack._ssNonces || new Map(); ack._ssNonces.set(NX4, [{ n: 'cccccccccccccccc', at: Date.now(), k: ('02' + 'ab'.repeat(32)).slice(-16) }]);
   const okBad = await ack._srSigned('net:' + NX4, NX4, { n: 'cccccccccccccccc', l: 0, a: 'falsa' });
   r.mal_firmada_no_marca = okBad === false && !((ack._ssUsed && ack._ssUsed.get(NX4)) || []).includes('cccccccccccccccc');
+  // palomitas (k) (diag. dueño 14-12 20:25 UTC S23): la respuesta por relés llega > 2 min después o tras reiniciar la app; el número
+  // firmado de un solo uso vale 24 h y sobrevive al reinicio (se llega a mirar la firma, no «vencida»). Contra: > 24 h sí vence; repetido no.
+  const NX5 = 'nx1e50dddd', NX6 = 'nx1e50eeee', NX7 = 'nx1e50ffff';
+  ack._ssNonces.set(NX5, [{ n: 'dddddddddddddddd', at: Date.now() - 130000, k: ('02' + 'ab'.repeat(32)).slice(-16) }]);
+  const m5 = { n: 'dddddddddddddddd', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m5);
+  r.k_130s_mira_firma = m5._why === 'firma que no cuadra';
+  ack._ssNonces.set(NX6, [{ n: 'eeeeeeeeeeeeeeee', at: Date.now() - 60000, k: ('02' + 'ab'.repeat(32)).slice(-16) }]); ack._ssUsedNote(NX6, 'ffffffffffffffff');
+  ack._ssNonces = null; ack._ssUsed = null; // reinicio: solo queda lo guardado en disco
+  const m6 = { n: 'eeeeeeeeeeeeeeee', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX6, NX6, m6);
+  const m6r = { n: 'ffffffffffffffff', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX6, NX6, m6r);
+  r.k_reinicio_mira_firma = m6._why === 'firma que no cuadra' && m6r._why === 'repetida';
+  (ack._ssNonces = ack._ssNonces || new Map()).set(NX7, [{ n: '7777777777777777', at: Date.now() - 25 * 3600 * 1000, k: ('02' + 'ab'.repeat(32)).slice(-16) }]);
+  const m7 = { n: '7777777777777777', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX7, NX7, m7);
+  r.k_25h_vence = m7._why === 'vencida o desconocida';
+  // cond. k2: número de una clave anterior del contacto → no vale; k3: contacto de protocolo 2 sin clave → no pasa sin firma
+  ack._ssNonces.set(NX5, [{ n: '5555555555555555', at: Date.now(), k: 'otraclave0000000' }]);
+  const m8 = { n: '5555555555555555', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m8);
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2 });
+  const m9 = { n: '5555555555555555', l: 0 }; const ok9 = await ack._srSigned('net:' + NX5, NX5, m9);
+  r.k2_clave_cambiada = m8._why === 'vencida o desconocida'; r.k3_sin_clave_no_pasa = ok9 === false;
+  // k2 (rojo btcopias rev/aadb401): números pedidos ANTES de aceptar la clave (k '') → valen para la PRIMERA clave aceptada y quedan
+  // atados a ella; una respuesta mal firmada no gasta el número (r1 de la revisora 00:35: se gasta solo tras firma válida)
+  ack._ssNonces.set(NX5, [{ n: '4444444444444444', at: Date.now(), k: '' }, { n: '3333333333333333', at: Date.now(), k: '' }]);
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2, publicKey: '02' + 'ab'.repeat(32) });
+  const m10 = { n: '4444444444444444', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m10);
+  const m10b = { n: '4444444444444444', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m10b);
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2, publicKey: '02' + 'cd'.repeat(32) });
+  const m11 = { n: '3333333333333333', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m11);
+  r.k2_sin_clave_vale_primera = m10._why === 'firma que no cuadra'; r.k2_mal_firmada_no_gasta = m10b._why === 'firma que no cuadra';
+  r.k2_sin_clave_atada = m11._why === 'vencida o desconocida';
   ack._contactOf = realContactOf;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && !r.errores.length;
+  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && r.k_130s_mira_firma && r.k_reinicio_mira_firma && r.k_25h_vence && r.k2_clave_cambiada && r.k3_sin_clave_no_pasa && r.k2_sin_clave_vale_primera && r.k2_mal_firmada_no_gasta && r.k2_sin_clave_atada && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SRVENCIDA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

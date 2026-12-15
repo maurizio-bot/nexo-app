@@ -18,6 +18,16 @@ export const ackBt = {
     if (m.size > 50) m.delete(m.keys().next().value);
     if (v > 1500 && (!prev || Math.abs(v - prev) > 500)) console.log('[BleAckSystem] Acuse por Bluetooth (' + k + ') tarda ≈' + v + ' ms en volver: espero eso antes de mandar otra copia'); // i18n-ok: registro
   },
+  // 15-12 (validador y2b, RFC 6298 §5.7): el margen doblado tras «already-queued» se guarda POR ENLACE: el texto siguiente por el mismo
+  // enlace lento empieza donde quedó el anterior (si no, volvía a 2 s y repetía la copia de más); la 1.ª muestra limpia (una sola copia,
+  // sin esperas) lo borra y se vuelve a lo medido.
+  _btQLvl(deviceId, lvl) {
+    if (!this._btIsBt(deviceId)) return 0;
+    var m = this._btQBack || (this._btQBack = new Map()), k = _normMac(deviceId) || String(deviceId);
+    if (lvl === undefined) return m.get(k) || 0;
+    if (lvl > 0) { m.set(k, Math.min(4, lvl)); if (m.size > 50) m.delete(m.keys().next().value); } else m.delete(k);
+    return lvl;
+  },
   _btAckWait(deviceId) {
     if (!this._btIsBt(deviceId) || !this._btRtt) return 0;
     var v = this._btRtt.get(_normMac(deviceId) || String(deviceId));

@@ -160,8 +160,28 @@ const { importSrc, buildDir } = require('./srcmod');
     ok('A3_camino_nuevo_no_espera', corre({ lan: true }, 'net') === true && corre({ ble: true }, 'net') === true);
     // contraprueba: el MISMO camino que no confirmó, o ninguno directo → la pausa de siempre
     ok('A3_contraprueba', corre({ lan: true }, 'lan') === false && corre({}, 'net') === false && corre({ net: true }, 'net') === false);
-    const ms = src('ui/ble_messages.js');
+    // sin comentarios «//»: antes la asignación quedó tragada por un comentario y la regex la daba por buena (14 E7b)
+    const ms = src('ui/ble_messages.js').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
     ok('A3_la_vuelta_anota_su_camino', /run\.cam = self\._resendCamino\(nexoId, deviceId\)/.test(ms) && /b\.cam = run\.cam/.test(ms));
+    // CONDUCTA (14 E7b): una vuelta REAL que no confirma deja en _resendBackoff su camino (cam), n = 1 y la espera del calendario común
+    {
+      const { esperaReenvio } = await importSrc('core/ruta/calendario.js');
+      const b = Object.assign(mk({ net: true }), BLE_MESSAGE_METHODS, { _callRadioHold: () => false, _isMsgInFlight: () => false, _noteWakePending: noop, _outboxNote: noop });
+      const msg = { msgId: 'm-e7b', id: 'm-e7b', content: 'hola', text: 'hola', sender: 'me', status: 'pending', timestamp: Date.now() };
+      window.vaultGetPendingMessages = () => Promise.resolve([msg]);
+      b.ackSystem = Object.assign(b.ackSystem, { isDone: () => false, sendWithRetry: () => Promise.reject(Object.assign(new Error('ACK timeout 5/5'), { code: 'ACK_TIMEOUT' })) });
+      const rnd = Math.random; Math.random = () => 0;
+      let fin = 0, bo = null;
+      try {
+        b._resendPendingMessages(NX);
+        for (let i = 0; i < 200 && !(b._resendRun && b._resendBackoff && b._resendBackoff.get(NX)); i++) await new Promise((r) => setTimeout(r, 5));
+        fin = Date.now(); bo = b._resendBackoff && b._resendBackoff.get(NX);
+      } finally { Math.random = rnd; if (bo && bo.timer) clearTimeout(bo.timer); }
+      const cam = b._resendCamino(NX);
+      const espera = bo ? bo.until - fin : null;
+      ok('A3_bo_anota_camino_y_espera', !!bo && bo.n === 1 && bo.cam === cam && cam !== 'sin' && espera !== null && Math.abs(espera - esperaReenvio(1, 0)) < 200,
+        bo ? 'n=' + bo.n + ' cam=' + bo.cam + ' (vuelta ' + cam + ') espera=' + espera + ' vs ' + esperaReenvio(1, 0) : 'sin bo; logs ' + logs.slice(-3).join(' | '));
+    }
   });
 
   // ---- A4: texto por trozos que falla a medias (chat_stream._sendFailed) ----
