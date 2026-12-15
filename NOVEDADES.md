@@ -1,6 +1,26 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
+
+Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
+que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
+
+- El bloque entre `<!-- APK -->
+<es-419>
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+</es-419>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
 <es-419>
 - Las llamadas de grupo ahora se sostienen mejor cuando alguien se conecta o se va: la llamada se reajusta sola y la clave se renueva sin cortar el audio.
 </es-419>
@@ -15,39 +35,6 @@
 </pt-BR>
 <fr-FR>
 - Les appels de groupe tiennent mieux quand quelqu'un arrive ou part : l'appel se réajuste seul et la clé est renouvelée sans couper l'audio.
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
-- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
-- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
-- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
-</es-419>
-<it-IT>
-- I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
-- Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
-- Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
-</it-IT>
-<en-US>
-- Videos are now prepared much faster for sending, and no longer carry location or phone data.
-- When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
-- More security: what you store on your phone is now encrypted with a key unique to your device.
-</en-US>
-<pt-BR>
-- Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
-- Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
-- Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
-</pt-BR>
-<fr-FR>
-- Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
-- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
-- Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
 </fr-FR>
 <!-- /APK -->
 
