@@ -81,6 +81,8 @@ class BleService : Service() {
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     // Seguridad 07-12: al cambiar de código, parar y volver a anunciar tras RidToken.RESTART_GAP_MS (conjunto nuevo = dirección nueva,
     // a la vez que el código nuevo; también el de largo alcance)
+    /** F7: cambió el modo (actividad nueva u ocio): se reanuncia con el modo nuevo; las conexiones GATT no se tocan. */
+    internal fun perfilCambio() { handler.post { if (isAdvertising && !currentNexoId.isNullOrEmpty()) startAdvertisingInternal(currentNexoId!!) } }
     private val restartAfterGap = Runnable { if (!currentNexoId.isNullOrEmpty()) startAdvertisingInternal(currentNexoId!!) }
     private val rotate = Runnable {
         if (!currentNexoId.isNullOrEmpty()) { stopAdvertisingInternal(); handler.removeCallbacks(restartAfterGap); handler.postDelayed(restartAfterGap, RidToken.RESTART_GAP_MS) }
@@ -361,7 +363,7 @@ class BleService : Service() {
         System.arraycopy(nexoIdBytes, 0, manufacturerData, 2, nexoIdBytes.size)
 
         val settings = AdvertiseSettings.Builder()
-            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setAdvertiseMode(if (BlePerfil.alto(System.currentTimeMillis())) AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY else AdvertiseSettings.ADVERTISE_MODE_BALANCED) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
             .setConnectable(true)
             .build()

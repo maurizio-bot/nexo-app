@@ -175,7 +175,7 @@ private fun NexoBlePlugin.codedSupported(): Boolean {
 
 // Escaneo: con largo alcance también los anuncios extendidos en LE Coded (setLegacy(false) entrega los dos)
 internal fun NexoBlePlugin.scanSettings(): ScanSettings {
-    val b = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+    val b = ScanSettings.Builder().setScanMode(BlePerfil.modo(!appInBackground || BlePerfil.alto(System.currentTimeMillis()))) // F7: BALANCED en reposo
     if (codedSupported()) b.setLegacy(false).setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
     return b.build()
 }
