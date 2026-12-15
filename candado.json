@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "8ed805ee-dad9-5b4d-b53f-d6ad0163413b",
+   "tema": "btcopias",
+   "archivos": [
+    "src/ui/",
+    "plugins/nexo-ble/"
+   ],
+   "at": "2026-12-15T03:51:56.559Z",
+   "vivo": "2026-12-15T03:51:56.559Z"
+  }
+ ]
 }
