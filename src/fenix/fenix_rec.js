@@ -526,7 +526,8 @@ export var fenixRecMixin = {
     }
     if (deCerca[quien]) return true;
     var now = Date.now(), rt = r.rate[o], rq = (r.rateQ = r.rateQ || {})[quien];
-    if (!rt || now - rt.t0 >= 60000) rt = r.rate[o] = { t0: now, n: 0 };
+    // APROBADO 10:50 (menor 1): la cuota de la cuenta se GUARDA solo al aceptar (un rechazo no deja una entrada huérfana en r.rate)
+    if (!rt || now - rt.t0 >= 60000) rt = { t0: now, n: 0 };
     if (!rq || now - rq.t0 >= 60000) {
       // CAMBIOS 09:03 (c): r.rateQ no crece con las claves que elige el atacante: se podan las de minuto vencido y, si aún pasa del tope, la más vieja
       Object.keys(r.rateQ).forEach(function(q) { if (now - r.rateQ[q].t0 >= 60000) delete r.rateQ[q]; });
@@ -536,7 +537,8 @@ export var fenixRecMixin = {
     }
     if (rq.n >= REC_POR_CLAVE_MIN) { this._recOmitido(o, idx, 'más de ' + REC_POR_CLAVE_MIN + ' fragmentos de la misma clave en un minuto', 'fx_tope_clave'); return false; }
     if (rt.n >= REC_NET_MIN) { this._recOmitido(o, idx, 'más de ' + REC_NET_MIN + ' fragmentos por internet en un minuto', 'fx_tope_min'); return false; }
-    rq.n++; rt.n++;
+    rq.n++; rt.n++; r.rate[o] = rt;
+    Object.keys(r.rate).forEach(function(k) { if (k !== o && !r.pieces[k]) delete r.rate[k]; });
     if (ks.length >= REC_VIVOS) {
       // CAMBIOS 08:53 (1): con el tope lleno el que llega por red NO se tira (un guardián lejano real quedaría fuera para siempre): sale el
       // candidato por red de clave nunca vista de cerca con más combinaciones fallidas (empate: el más nuevo, el de la ráfaga)
@@ -546,9 +548,10 @@ export var fenixRecMixin = {
       ks.forEach(function(k) { var c = pcs[k]; porNum[c.g + '#' + c.idx] = (porNum[c.g + '#' + c.idx] || 0) + 1;
         if (c.pz) { var sg = _pzSig(c.pz); (pzQ[sg] = pzQ[sg] || {})[c.q] = 1; } });
       ks.forEach(function(k) { var c = pcs[k]; if (!c.net || deCerca[c.q] || porNum[c.g + '#' + c.idx] < 2 || (c.pz && Object.keys(pzQ[_pzSig(c.pz)]).length >= 2)) return; var b = sal && pcs[sal];
-        if (!b || (c.f || 0) > (b.f || 0) || ((c.f || 0) === (b.f || 0) && (c.at || 0) > (b.at || 0))) sal = k; });
+        // APROBADO 10:50 (menor 2): sale el MÁS NUEVO (la pieza real suele ser la más antigua; f lo mueve el atacante); empate, más fallos
+        if (!b || (c.at || 0) > (b.at || 0) || ((c.at || 0) === (b.at || 0) && (c.f || 0) > (b.f || 0))) sal = k; });
       if (!sal) { this._recOmitido(o, idx, 'ya hay ' + REC_VIVOS + ' candidatos', 'fx_tope_vivos'); return false; }
-      delete pcs[sal]; this._recOmitido(o, idx, 'tope de candidatos lleno: sale el de más fallos por internet', 'fx_tope_vivos');
+      delete pcs[sal]; this._recOmitido(o, idx, 'tope de candidatos lleno: sale el más nuevo por internet', 'fx_tope_vivos');
     }
     return true;
   },

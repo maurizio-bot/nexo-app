@@ -280,6 +280,10 @@ const MIN = 60000;
   fxN().recovery.rate[idB] = { t0: Date.now(), n: 999 };
   await fxN()._onRecoveryPiece(Object.assign(falsa(pcR, 0, hx(32)), { o: idB }), idA, { net: true, s: 'vacia' + hx(8) });
   r.R10_rechazo_sin_cuenta_vacia = !fxN().recovery.pieces[idB];
+  // APROBADO 10:50 (menor 1): rechazos por cuota de clave para cuentas sin piezas no dejan entradas en r.rate
+  fxN().recovery.rateQ = fxN().recovery.rateQ || {}; fxN().recovery.rateQ.orfana = { t0: Date.now(), n: 999 };
+  for (let i = 0; i < 5; i++) await fxN()._onRecoveryPiece(Object.assign(falsa(pcR, i, hx(32)), { o: 'nxorf' + i + 'aaaa' }), idA, { net: true, s: 'orfana' });
+  r.R10_rate_sin_huerfanas = !Object.keys(fxN().recovery.rate || {}).some((k) => /^nxorf/.test(k));
   // (c) r.rateQ no crece sin fin con claves elegidas por el atacante
   for (let i = 0; i < 300; i++) { fxN().recovery.rate = {}; const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 2; f.n = 255; await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'rq' + i + hx(8) }); }
   r.R10_rateq_con_tope = Object.keys(fxN().recovery.rateQ || {}).length <= 256;
