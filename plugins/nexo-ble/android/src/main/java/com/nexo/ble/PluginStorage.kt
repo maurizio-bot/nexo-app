@@ -40,11 +40,23 @@ internal fun NexoBlePlugin.atRestStartup(t0: Long) {
 // S5/I2: un cifrado que no abre (manipulado, de otro archivo, llave desconocida) = «dañado»: se apunta (solo la categoría) y no se borra.
 internal fun NexoBlePlugin.atRestDamaged(name: String) = remLog("WARN", "AT_REST", "Archivo cifrado que no abre (${AtRestStore.categoria(name)}): no se borra")
 
+// I3 E1 (SOMBRA, sin cambiar la conducta): mide qué habría negado la lista blanca de nombres (NombresWeb) y lo anota en el registro nativo
+// SIN el nombre (puede llevar un NEXO ID): solo el tipo. E2 niega cuando los diagnósticos de usuarios muestren 0.
+private fun NexoBlePlugin.almacenSombra(op: String, filename: String) {
+    try {
+        val f = File(context.filesDir, filename)
+        val tipo = NombresWeb.motivo(filename)
+            ?: if (NombresWeb.esEnlace(f)) "enlace" else if (!NombresWeb.enDirectorio(f, context.filesDir)) "fuera_dir" else null
+        if (tipo != null) { NombresWeb.sombraNegados.incrementAndGet(); remLog("WARN", "ALMACEN", "negado=$tipo op=$op") }
+    } catch (e: Throwable) { /* la sombra nunca estorba */ }
+}
+
 internal fun NexoBlePlugin.saveToFileImpl(call: PluginCall) {
     val filename = call.getString("filename") ?: run {
         call.reject("filename requerido")
         return
     }
+    almacenSombra("guardar", filename)
     if (moveFrozen) { call.resolve(JSObject().put("success", true).put("frozen", true)); return } // pasando la cuenta
     val content = call.getString("content") ?: run {
         call.reject("content requerido")
@@ -62,6 +74,7 @@ internal fun NexoBlePlugin.loadFromFileImpl(call: PluginCall) {
         call.reject("filename requerido")
         return
     }
+    almacenSombra("leer", filename)
     val path = File(context.filesDir, filename).absolutePath
     ioRun(filename, "leyendo", call) {
         val content = atRest().read(filename)
@@ -75,6 +88,7 @@ internal fun NexoBlePlugin.deleteFileImpl(call: PluginCall) {
         call.reject("filename requerido")
         return
     }
+    almacenSombra("borrar", filename)
     if (moveFrozen) { call.resolve(JSObject().put("deleted", false).put("frozen", true)); return }
     ioRun(filename, "borrando", call) {
         call.resolve(JSObject().put("deleted", atRest().delete(filename)))

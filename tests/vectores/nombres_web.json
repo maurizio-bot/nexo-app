@@ -1,0 +1,192 @@
+{
+ "_": "I3 E1: lista blanca de nombres que la web puede pasar a saveToFile/loadFromFile/deleteFile. UNA regex por plantilla (tabla); la lista negra durable y NATIVO_SOLO van aparte y ganan sobre la tabla. Gemelos: plugins/nexo-ble/.../NombresWeb.kt y src/core/nombres_archivo.js (ambos prueban estos vectores y que su tabla es idéntica a esta). Orden: lista_negra > nativo > fuera_tabla.",
+ "durable": {
+  "max_largo": 160,
+  "contiene": [
+   "/",
+   "\\",
+   ".."
+  ],
+  "control": "NUL y cualquier caracter < 0x20 o 0x7f",
+  "absoluto": "empieza por / o por letra de unidad (C:)",
+  "vacio": true
+ },
+ "tabla": [
+  {
+   "t": "fijos",
+   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|listview|muted|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\\.bak)?\\.json$"
+  },
+  {
+   "t": "diag_log",
+   "re": "^nexo_diag_log2?\\.txt$"
+  },
+  {
+   "t": "vault_msgs_v2",
+   "re": "^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}(\\.(idx|pend)|\\.b[0-9]{1,6})?\\.json$"
+  },
+  {
+   "t": "vault_msgs_v2_roto",
+   "re": "^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}\\.pend\\.json\\.roto$"
+  },
+  {
+   "t": "vault_transfers_v2",
+   "re": "^nexo_vault_transfers_v2_[A-Za-z0-9_-]{1,80}(\\.bak)?\\.json$"
+  },
+  {
+   "t": "vault_outgoing_v2",
+   "re": "^nexo_vault_outgoing_v2_[A-Za-z0-9_-]{1,80}(\\.bak)?\\.json$"
+  },
+  {
+   "t": "historico_roto",
+   "re": "^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|listview|muted|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\\.roto\\.[0-9]{1,16}\\.json$"
+  },
+  {
+   "t": "att",
+   "re": "^nexo_att_[A-Za-z0-9_-]{1,120}\\.b64$"
+  },
+  {
+   "t": "att_bigx",
+   "re": "^nexo_att_bigx[oi]_[0-9a-zA-Z_-]{0,80}_[0-9]+\\.dat$"
+  },
+  {
+   "t": "thumb",
+   "re": "^nexo_thumb_[A-Za-z0-9_-]{1,120}\\.b64$"
+  },
+  {
+   "t": "relay",
+   "re": "^nexo_relay_[A-Za-z0-9_]*_[0-9a-f]{12}\\.dat$"
+  },
+  {
+   "t": "fenix_d",
+   "re": "^nexo_fenix_d_[A-Za-z0-9_-]{1,120}\\.b64$"
+  },
+  {
+   "t": "fenix_n",
+   "re": "^nexo_fenix_n_[a-z0-9]{1,40}_[A-Za-z0-9_-]{1,120}\\.b64$"
+  },
+  {
+   "t": "perfil_nx",
+   "re": "^nexo_(prof|psi|av|avb|status)_[A-Za-z0-9_-]{1,80}\\.json$"
+  },
+  {
+   "t": "stm",
+   "re": "^nexo_stm_[a-z0-9]{4,24}\\.json$"
+  },
+  {
+   "t": "stc",
+   "re": "^nexo_stc_[a-z0-9]{1,40}_[a-z0-9]{4,24}\\.json$"
+  },
+  {
+   "t": "wp",
+   "re": "^nexo_wp_[cos]_[A-Za-z0-9_-]{1,80}\\.json$"
+  },
+  {
+   "t": "gavb",
+   "re": "^nexo_gavb_gr[0-9a-z]{8}\\.json$"
+  },
+  {
+   "t": "grpav",
+   "re": "^nexo_grpav_gr[0-9a-z]{8}\\.json$"
+  },
+  {
+   "t": "grpw",
+   "re": "^nexo_grpw_[0-9A-Za-z_.-]{0,80}\\.json$"
+  }
+ ],
+ "nativo": {
+  "exactos": [
+   "nexo_native_log.txt",
+   "nexo_netbg_forapp.jsonl",
+   "nexo_bg_inbox.jsonl",
+   "nexo_last_crash.txt",
+   "nexo_tor_key.json",
+   "nexo_nxid_mac_map.json",
+   "nexo_ble_sinapp.json",
+   "nexo_big",
+   "nexo_netbg_chunks"
+  ],
+  "prefijos": [
+   "nexo_netbg_",
+   "nexo_big/",
+   "nexo_netbg_chunks/"
+  ]
+ },
+ "buenos": [
+  "nexo_ratchet.json",
+  "nexo_ratchet.bak.json",
+  "nexo_e2e_identity.json",
+  "nexo_diag_log.txt",
+  "nexo_diag_log2.txt",
+  "nexo_groups.roto.1765800000000.json",
+  "nexo_vault_msgs_v2_nxabcd1234.json",
+  "nexo_vault_msgs_v2_nxabcd1234.idx.json",
+  "nexo_vault_msgs_v2_nxabcd1234.pend.json",
+  "nexo_vault_msgs_v2_nxabcd1234.b12.json",
+  "nexo_vault_msgs_v2_nxabcd1234.pend.json.roto",
+  "nexo_vault_msgs_v2_NxAbCd1234.json",
+  "nexo_vault_transfers_v2_nxabcd1234.json",
+  "nexo_vault_outgoing_v2_nxabcd1234.json",
+  "nexo_att_AbC_12.b64",
+  "nexo_att_AbC_12_hd.b64",
+  "nexo_thumb_Ab-c_9.b64",
+  "nexo_att_bigxo_AbC_123.dat",
+  "nexo_att_bigxi__7.dat",
+  "nexo_relay_Ab_c_0123456789ab.dat",
+  "nexo_fenix_d_Ab-c_1.b64",
+  "nexo_fenix_n_nxabcd1234_Ab-c_1.b64",
+  "nexo_prof_nxabcd1234.json",
+  "nexo_psi_nxabcd1234.json",
+  "nexo_av_nxabcd1234.json",
+  "nexo_avb_nxabcd1234.json",
+  "nexo_status_nxabcd1234.json",
+  "nexo_status_NXabcd1234.json",
+  "nexo_stm_ab12cd34.json",
+  "nexo_stc_nxabcd1234_ab12cd34.json",
+  "nexo_wp_c_nxabcd1234.json",
+  "nexo_wp_o_grabcd1234.json",
+  "nexo_wp_s_chats.json",
+  "nexo_wp_s_Chat-List.json",
+  "nexo_gavb_grabcd1234.json",
+  "nexo_grpav_grabcd1234.json",
+  "nexo_grpw_Ab.c_d-1.json"
+ ],
+ "malos": [
+  "../x",
+  "/data/data/x",
+  "nexo_big/a",
+  "a/b.json",
+  "nexo_tor_key.json",
+  "nexo_bg_inbox.jsonl",
+  "nexo_native_log.txt",
+  "nexo_netbg_cfg.json",
+  "nexo_grpav_x.json",
+  "nexo_inventado.json",
+  "nexo_inventado.roto.123.json",
+  "nexo_inventado.bak.json",
+  "nexo_vault_msgs_v2_nxabcd1234.bak.json",
+  "nexo_netbg_forapp.jsonl",
+  "nexo_nxid_mac_map.json",
+  "nexo_ble_sinapp.json",
+  "nexo_last_crash.txt",
+  "nexo_big",
+  "nexo_netbg_chunks",
+  "a\u0000b",
+  "nexo_a\u0000b.json",
+  "nexo_a\nb.json",
+  "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "nexo_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json",
+  "nexo_a..b.json",
+  "nexo_grpw_a..b.json",
+  "..",
+  "nexo_x\\y.json",
+  "",
+  "nexo_",
+  "otro.json",
+  "nexo_ratchet.exe",
+  "nexo_gavb_gr../../a.json",
+  "nexo_gavb_gr../a.json",
+  "nexo_att_.b64",
+  "nexo_att_a/b.b64",
+  "NEXO_ratchet.json"
+ ]
+}

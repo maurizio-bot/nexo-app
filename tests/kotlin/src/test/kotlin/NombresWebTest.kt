@@ -1,0 +1,52 @@
+import com.nexo.ble.NombresWeb
+import org.json.JSONObject
+import java.io.File
+import java.nio.file.Files
+import kotlin.test.*
+
+/**
+ * I3 E1 (diseño docs/diseños_grandes/I3.md): la lista blanca de nombres del nativo (NombresWeb.kt) da EXACTAMENTE lo mismo que su gemelo
+ * de la app (src/core/nombres_archivo.js) con los vectores compartidos tests/vectores/nombres_web.json (los mismos que usa
+ * tests/sim/nombresweb.js). Si se cambia una tabla sin la otra, falla.
+ */
+class NombresWebTest {
+    private val v = JSONObject(File("../vectores/nombres_web.json").readText())
+    private fun lista(k: String) = v.getJSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) } }
+
+    @Test fun buenosPasan() { for (n in lista("buenos")) assertNull(NombresWeb.motivo(n), "debía pasar: $n") }
+    @Test fun malosSeNiegan() { for (n in lista("malos")) assertNotNull(NombresWeb.motivo(n), "debía negarse: " + n.take(40)) }
+    @Test fun tablaIdenticaALaDelJson() {
+        val t = v.getJSONArray("tabla")
+        assertEquals((0 until t.length()).map { t.getJSONObject(it).getString("t") to t.getJSONObject(it).getString("re") }, NombresWeb.TABLA)
+        val n = v.getJSONObject("nativo")
+        val ex = n.getJSONArray("exactos"); val pr = n.getJSONArray("prefijos")
+        assertEquals((0 until ex.length()).map { ex.getString(it) }.toSet(), NombresWeb.NATIVO_EXACTOS)
+        assertEquals((0 until pr.length()).map { pr.getString(it) }, NombresWeb.NATIVO_PREFIJOS)
+        assertEquals(v.getJSONObject("durable").getInt("max_largo"), NombresWeb.MAX_LARGO)
+    }
+    @Test fun tiposDeMotivo() {
+        assertEquals("lista_negra", NombresWeb.motivo("../x"))
+        assertEquals("lista_negra", NombresWeb.motivo(""))
+        assertEquals("lista_negra", NombresWeb.motivo("a\u0000b"))
+        assertEquals("lista_negra", NombresWeb.motivo("C:x.json"))
+        assertEquals("lista_negra", NombresWeb.motivo("nexo_" + "a".repeat(200) + ".json"))
+        assertEquals("nativo", NombresWeb.motivo("nexo_tor_key.json"))
+        assertEquals("nativo", NombresWeb.motivo("nexo_netbg_cfg.json")) // encaja en la regex de fijos: el nativo gana
+        assertEquals("fuera_tabla", NombresWeb.motivo("otro.json"))
+        assertNull(NombresWeb.motivo("nexo_att_AbC_12.b64"))
+    }
+    @Test fun ningunaRegexDeLaTablaDejaPasarUnNombreNativo() {
+        // la lista negra y NATIVO_SOLO ganan siempre, aunque una regex de la tabla encaje con el nombre
+        for (n in NombresWeb.NATIVO_EXACTOS) assertNotEquals(null, NombresWeb.motivo(n), n)
+    }
+    @Test fun enlaceSimbolico() {
+        val d = Files.createTempDirectory("nombresweb").toFile()
+        try {
+            val real = File(d, "real.json").also { it.writeText("{}") }
+            val enl = File(d, "enlace.json")
+            Files.createSymbolicLink(enl.toPath(), real.toPath())
+            assertTrue(NombresWeb.esEnlace(enl)); assertFalse(NombresWeb.esEnlace(real)); assertFalse(NombresWeb.esEnlace(File(d, "no_existe.json")))
+            assertTrue(NombresWeb.enDirectorio(real, d)); assertFalse(NombresWeb.enDirectorio(File(File(d, "sub"), "a.json"), d))
+        } finally { d.deleteRecursively() }
+    }
+}

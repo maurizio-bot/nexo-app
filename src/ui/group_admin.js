@@ -34,6 +34,8 @@ function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
 function _toast(s) { try { if (window.NEXO_toast) window.NEXO_toast(s); } catch (e) {} }
 function _inner(c) { try { var o = JSON.parse(c); return o && typeof o === 'object' ? o : null; } catch (e) { return null; } }
+// I3 E1: el id del grupo va dentro del nombre de archivo del almacenamiento nativo: solo «gr» + 8 [0-9a-z] (un id raro como «../x» no toca el disco)
+var GID_FILE_RE = /^gr[0-9a-z]{8}$/;
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 // Huella corta de la foto del grupo (la que va firmada en el estado)
 // (revisión 22-11: SHA-256; con una suma corta, quien reenvía el estado podía colar OTRA foto con la misma huella)
@@ -204,6 +206,7 @@ export var groupAdminMethods = {
     this._photos = this._photos || {};
     this._photos[gid] = img ? { ph: ph, img: img } : null;
     var pl = _plugin();
+    if (!GID_FILE_RE.test(String(gid))) { _emit('nexo:groups', { id: gid, photo: 1 }); return; } // I3 E1: id inválido → no se toca el almacenamiento
     if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: 'nexo_grpav_' + gid + '.json', content: JSON.stringify({ ph: ph, img: img || '' }) }).catch(function() {});
     _emit('nexo:groups', { id: gid, photo: 1 });
   },
@@ -217,7 +220,7 @@ export var groupAdminMethods = {
     this._photos = this._photos || {};
     Object.keys(this.list).forEach(function(gid) {
       var g = self.list[gid];
-      if (!g.s || !g.s.ph) return;
+      if (!g.s || !g.s.ph || !GID_FILE_RE.test(String(gid))) return; // I3 E1: id inválido → no se toca el almacenamiento
       pl.loadFromFile({ filename: 'nexo_grpav_' + gid + '.json' }).then(function(r) {
         var o = r && r.exists && r.content ? JSON.parse(r.content) : null;
         if (o && o.ph && !self._photos[gid]) { self._photos[gid] = o; _emit('nexo:groups', { id: gid, photo: 1 }); }
