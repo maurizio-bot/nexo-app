@@ -126,7 +126,8 @@ async function scanUntil(p, cond, s) { for (let i = 0; i < s * 10; i++) { await 
   const has = (arr, re) => arr.some((t) => re.test(t));
   const checks = {
     agregado: r.agregado,
-    subtitulo: /^En línea$|^Sin conexión$/.test(r.subtitulo),
+    // P4·F4 (15-12, aprobado): el subtítulo dice POR DÓNDE se le alcanza; recién agregado por Bluetooth y conectado → «Bluetooth»
+    subtitulo: /^Bluetooth( · (Wi-Fi|Internet|Por Jump))*$/.test(r.subtitulo),
     panel_solo_escaneados: !r.panel_contactos.length && has(r.panel_encontrados, /Tablet/),
     estado: /Bluetooth/.test(r.estado),
     buscador: r.hay_buscador,
