@@ -718,4 +718,6 @@ export default {
   fxq_mine: "Zeige {g} diesen Code: {code} (oder diktiere ihn, wenn es über das Internet geht)",
   call_ringing: "Es klingelt…",
   call_noreach: "Kommt nicht an",
+  chat_e2e_net_1: "⚠️ Der Schlüssel von ",
+  chat_e2e_net_2: " kam über das Internet, NICHT verifiziert (die NEXO ID bestätigt ihn nur teilweise). Tippe und vergleicht die Sicherheitsnummer persönlich, um sicherzugehen, dass es wirklich die Person ist.",
 };

@@ -718,4 +718,6 @@ export default {
   fxq_mine: "{g} kişisine bu kodu göster: {code} (internetten ise oku)",
   call_ringing: "Çalıyor…",
   call_noreach: "Ona ulaşmıyor",
+  chat_e2e_net_1: "⚠️ ",
+  chat_e2e_net_2: " anahtarı internetten geldi, DOĞRULANMADI (NEXO ID onu yalnızca kısmen destekliyor). Gerçekten o kişi olduğunu doğrulamak için dokunun ve güvenlik numarasını yüz yüze karşılaştırın.",
 };

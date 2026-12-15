@@ -276,6 +276,54 @@ export const BLE_KEY_METHODS = {
     return /^nx[0-9a-z]{8}$/.test(nx) && _getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
   },
 
+  // D1 (diseño D1 r2 + dueño opción b + revisora 12:46 + validador k1/k2): clave que llegó por el buzón de internet (net_req._onKeyMsg,
+  // firma y NEXO ID ya comprobados). Sin clave → entra «sin verificar» (pkHearsay + kv:'net': aviso en el chat, cobro, Fénix y grupos ya
+  // lo tratan como de oídas) y lo pendiente sale ya (_kxGot). La misma → nada. Distinta → nunca la pisa en silencio: queda pendiente de
+  // aceptar con el aviso «cambió la clave» (como Signal) y, si el usuario la acepta, sigue «sin verificar». Devuelve true si quedó puesta.
+  _noteNetKey(nexoId, pk) {
+    var nx = _normId(nexoId);
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || !pk) return false;
+    var contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c) return false;
+    if (c.publicKey === pk) return true;
+    if (!c.publicKey) {
+      c.publicKey = pk; c.pkHearsay = 1; c.kv = 'net';
+      this._noteIdKey(nx, pk);
+      console.log('[E2E] Clave de ' + nx + ' guardada por internet (sin verificar)');
+      _saveBLEContacts(contacts);
+      _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, net: true });
+      this._kxGot(nx);
+      return true;
+    }
+    if (c.pendingKey !== pk) {
+      c.pendingKey = pk; c.pendingKv = 'net'; c.keyChangedAt = Date.now();
+      console.warn('[E2E] La clave de ' + nx + ' cambió (por internet): pendiente de aceptar');
+      _saveBLEContacts(contacts);
+      _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: true, net: true });
+    }
+    return false;
+  },
+
+  // D1 (emisor): pido su clave por el buzón de internet (kq con la mía) a un contacto sin clave. Una vez cada 10 min por contacto (solo
+  // cuenta si salió) y solo con internet; se añade a Jump/BLE/kx nativo, no los reemplaza (Nexbeat).
+  _netKeyAsk(nexoId) {
+    var nx = _normId(nexoId), net = this.net, now = Date.now();
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || !net || typeof net.sendKeyMsg !== 'function' || !(typeof net.online === 'function' && net.online())) return false;
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || c.publicKey) return false;
+    var m = this._netKeyAt || (this._netKeyAt = new Map());
+    if (now - (m.get(nx) || 0) < 10 * 60 * 1000) return false;
+    m.set(nx, now);
+    net.sendKeyMsg(nx, 'kq').then(function(ok) { if (!ok) m.delete(nx); }, function() { m.delete(nx); });
+    return true;
+  },
+  // D1: «NET listo» (cambio de red con red): se vuelve a pedir a los contactos sin clave (cada uno con su tope de 10 min)
+  _netKeyAskAll() {
+    var self = this;
+    _getBLEContacts().forEach(function(c) { if (!c.publicKey) self._netKeyAsk(c.nexoId || c.deviceUUID); });
+  },
+
   _noteSenderKey(nexoId, pk) {
     var nx = _normId(nexoId);
     if (!nx || !pk || !/^nx[0-9a-z]{8}$/.test(nx)) return true;
@@ -306,7 +354,7 @@ export const BLE_KEY_METHODS = {
     // 3148 (Fénix Entorno): la llave ANTERIOR vuelve a hablar tras una sucesión aceptada → conflicto en rojo (y queda retenida, como siempre)
     if (feNoteOldKey(c, pk, Date.now())) { _saveBLEContacts(contacts); _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, conflict: true }); }
     if (c.pendingKey !== pk) {
-      c.pendingKey = pk;
+      c.pendingKey = pk; delete c.pendingKv; // D1: llegó directa, ya no es la de internet
       c.keyChangedAt = Date.now();
       console.warn('[E2E] La clave de ' + nx + ' cambió: pendiente de aceptar (lo que llega con la nueva se retiene; se le sigue enviando con la aceptada)');
       _saveBLEContacts(contacts);
@@ -589,7 +637,7 @@ export const BLE_KEY_METHODS = {
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey || c.pendingKey) return false;
-    if (on) { c.verified = c.publicKey; delete c.pkHearsay; delete c.pkConflict; delete c.mergeUnverified; delete c.feConflict; delete c.feWarn; } else delete c.verified; // 3148: y los avisos de Fénix Entorno // 3135: y la de «unido por el nombre» // H3: verificar el número de seguridad confirma la clave «de oídas»
+    if (on) { c.verified = c.publicKey; delete c.kv; delete c.pkHearsay; delete c.pkConflict; delete c.mergeUnverified; delete c.feConflict; delete c.feWarn; } else delete c.verified; // 3148: y los avisos de Fénix Entorno // 3135: y la de «unido por el nombre» // H3: verificar el número de seguridad confirma la clave «de oídas»
     _saveBLEContacts(contacts);
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, verified: !!on });
     return true;
@@ -610,10 +658,12 @@ export const BLE_KEY_METHODS = {
     c.keyAcceptedAt = Date.now();
     // Identidad nueva: protocolo, verificación y paquete de claves empiezan de cero
     var pb = c.pendingBundle;
-    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
+    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; delete c.kv; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
     // Ya anunció el protocolo 2 con esta clave: desde ya (lo pendiente no debe salir con el 1)
     if (pb && pb.ik === c.publicKey) { c.proto = 2; c.proto2At = Date.now(); }
     delete c.idk;
+    if (c.pendingKv === 'net') { c.pkHearsay = 1; c.kv = 'net'; } // D1: aceptada pero llegó por internet → sigue «sin verificar»
+    delete c.pendingKv;
     _saveBLEContacts(contacts);
     self._noteIdKey(nx, c.publicKey);
     var noted = pb ? self._notePeerBundle(nx, pb) : Promise.resolve(false);
@@ -632,7 +682,7 @@ export const BLE_KEY_METHODS = {
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.pendingKey) return false;
     c.rejectedKey = c.pendingKey;
-    delete c.pendingKey;
+    delete c.pendingKey; delete c.pendingKv;
     delete c.pendingBundle;
     _saveBLEContacts(contacts);
     ratchetForget(nx, c.rejectedKey).catch(function() {});

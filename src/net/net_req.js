@@ -3,16 +3,23 @@
 import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
 import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
+// D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
+// solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
+// nonce visto se niega (24 h, tope 512), 1 aceptada por contacto cada 10 min y ≤ 30 respuestas por hora. Solo de un contacto; nunca crea
+// una solicitud. La clave entra «sin verificar» (kv:'net', ble_keys._noteNetKey) porque el ID ata solo ~41 bits.
+var KX_SKEW = 10 * 60 * 1000, KX_GAP = 10 * 60 * 1000, KX_NONCE_TTL = 24 * 3600 * 1000, KX_NONCE_MAX = 512, KX_REPLY_HORA = 30;
+function _kxSigText(o, to) { return 'nexo-kx-1|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + o.n; }
 import { schnorr } from '@noble/curves/secp256k1.js';
 // Seguridad 07-12: firma de una solicitud/aceptación con la identidad (ECDSA P-256, la misma del kx y de los grupos): prueba que quien la
 // manda tiene la privada de esa clave (lo pide «clave cambiada» por internet: ble_links._onNetRequest).
 export var _FX_OPEN = { fq: 1, fa: 1, fn: 1 }; // 3247: lo de Fénix que puede ir sin sellar (sin clave del destino; 'fa'/'fn' van firmados)
 function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
-async function _reqSigOk(o, me) {
+function bytesToHexL(b) { var s = ''; for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
+async function _reqSigOk(o, me, txt) {
   try {
     if (typeof o.sg !== 'string' || o.sg.length > 200 || !crypto.subtle) return false;
     var k = await crypto.subtle.importKey('raw', _unb64(o.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
-    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(o.sg), _utf8(_reqSigText(o, me)));
+    return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(o.sg), _utf8((txt || _reqSigText)(o, me)));
   } catch (e) { return false; }
 }
 
@@ -51,6 +58,7 @@ export const netReq = {
     // 3247 (decisión B): lo sellado tiene que ser para mí (va dentro); sin sellar solo vale lo que no pudo sellarse: una 'req' por ID a
     // secas y lo de Fénix que puede no tener clave (_FX_OPEN). Lo demás sin sellar (una 'acc', los trozos 'rec'…) se descarta.
     if (sealed && o && o.to && _nid(o.to) !== this.me()) return;
+    if (o && (o.t === 'kq' || o.t === 'kx')) { await this._onKeyMsg(o); return; } // D1: la clave pública (pública: va sin sellar)
     if (!sealed && o && !(o.t === 'req' || (o.t === 'fx' && _FX_OPEN[o.k]))) { console.warn('[REQ] ' + String(o.t) + ' sin sellar: descartado'); return; }
     if (o && o.t === 'fx') { this._onFenix(o); return; } // Fénix fase 3: recuperar por internet, aviso y «No fue él» (sendFenix)
     if (!o || (o.t !== 'req' && o.t !== 'acc')) return;
@@ -74,6 +82,59 @@ export const netReq = {
       this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
     }
+  },
+
+  // D1: llegó una clave pública por el buzón. Primero lo barato (formato, hora, contacto, nonce, tope), luego la firma y el ID, al final
+  // guardar la clave. A un no-contacto ni se contesta. Devuelve true si la clave se aceptó (para las pruebas).
+  async _onKeyMsg(o) {
+    var from = _nid(o.from), now = Date.now(), ble = this.ble;
+    if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return false;
+    if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return false;
+    if (typeof o.n !== 'string' || !/^[0-9a-f]{32}$/.test(o.n) || typeof o.sg !== 'string' || o.sg.length > 200) return false;
+    if (!(Math.abs(now - Number(o.ts)) <= KX_SKEW)) { console.warn('[KX-NET] ' + from + ': hora fuera de ±10 min, descartado'); return false; }
+    if (!ble || typeof ble._isKnownSender !== 'function' || !ble._isKnownSender(from)) return false; // no-contacto: nada (ni respuesta)
+    var seen = this._kxNonces || (this._kxNonces = new Map());
+    seen.forEach(function(t, k) { if (now - t > KX_NONCE_TTL) seen.delete(k); });
+    if (seen.has(o.n)) { console.warn('[KX-NET] ' + from + ': nonce repetido, descartado'); return false; }
+    var acc = this._kxAcc || (this._kxAcc = new Map());
+    if (now - (acc.get(from) || 0) < KX_GAP) return false; // 1 por contacto cada 10 min
+    if (!(await _reqSigOk(o, this.me(), _kxSigText))) { console.warn('[KX-NET] ' + from + ': firma mala, descartado'); return false; }
+    var idk = false;
+    try { idk = await nexoIdMatchesPk(from, o.pk); } catch (e) { idk = false; }
+    if (!idk) { console.warn('[KX-NET] ' + from + ': la clave no da su NEXO ID, descartado'); return false; }
+    seen.set(o.n, now);
+    if (seen.size > KX_NONCE_MAX) seen.delete(seen.keys().next().value);
+    acc.set(from, now);
+    var ok = typeof ble._noteNetKey === 'function' ? ble._noteNetKey(from, o.pk) : false;
+    console.log('[KX-NET] Clave de ' + from + ' por internet (' + o.t + '): ' + (ok ? 'puesta, sin verificar' : 'distinta: aviso de cambio'));
+    if (o.t === 'kq') {
+      var rh = (this._kxReplies || []).filter(function(t) { return now - t < 3600 * 1000; });
+      if (rh.length < KX_REPLY_HORA) { rh.push(now); this.sendKeyMsg(from, 'kx').catch(function() {}); }
+      this._kxReplies = rh;
+    }
+    return ok;
+  },
+
+  // D1: mi clave pública al buzón de solicitudes de `to` ('kq' pide la suya). Cifrado con la clave de SU ID (su contenido es público);
+  // firmado y ligado a él. Cuenta vieja (mi ID no sale de mi clave): no va (el otro no podría comprobarla). Resuelve true si se publicó.
+  async sendKeyMsg(toId, t) {
+    var to = _nid(toId), me = this.me(), pk = e2eMyPublicKey();
+    if (!/^nx[0-9a-z]{8}$/.test(to) || !me || to === me || !pk || !this.online()) return false;
+    var idk = false;
+    try { idk = await nexoIdMatchesPk(me, pk); } catch (e) { idk = false; }
+    if (!idk) return false;
+    var o = { v: 1, t: t === 'kx' ? 'kx' : 'kq', from: me, to: to, pk: pk, ts: Date.now(), n: bytesToHexL(_rnd(16)) };
+    var sg = null;
+    try { sg = await e2eSign(_utf8(_kxSigText(o, to))); } catch (e) { sg = null; }
+    if (!sg) return false;
+    o.sg = _b64(sg);
+    var key = await crypto.subtle.importKey('raw', _reqAesKey(to), 'AES-GCM', false, ['encrypt']);
+    var iv = _rnd(12);
+    var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o))));
+    var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], _b64(_cat(iv, ct)));
+    await this._publish(ev);
+    console.log('[KX-NET] ' + o.t + ' a ' + to + ' por el buzón');
+    return true;
   },
 
   // Alta por ID (ronda 2779): deja una solicitud ('req') o una aceptación ('acc') en el buzón del ID `to`, cifrada con la

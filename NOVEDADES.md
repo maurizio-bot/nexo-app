@@ -7,6 +7,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Arreglado: un contacto del que te faltaba la clave ya no deja tus mensajes esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con aviso en el chat hasta que comparen el número de seguridad.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».

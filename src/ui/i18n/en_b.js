@@ -717,4 +717,6 @@ export default {
   fxq_mine: "Show {g} this code: {code} (or read it out if it's over the internet)",
   call_ringing: "Ringing…",
   call_noreach: "Not reaching them",
+  chat_e2e_net_1: "⚠️ The key of ",
+  chat_e2e_net_2: " arrived over the internet, UNVERIFIED (their NEXO ID only partly backs it). Tap and compare the safety number in person to confirm they really are who they say.",
 };

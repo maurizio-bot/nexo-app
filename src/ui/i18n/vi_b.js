@@ -718,4 +718,6 @@ export default {
   fxq_mine: "Cho {g} xem mã này: {code} (hoặc đọc nếu qua internet)",
   call_ringing: "Đang đổ chuông…",
   call_noreach: "Không đến được máy họ",
+  chat_e2e_net_1: "⚠️ Khóa của ",
+  chat_e2e_net_2: " đến qua internet, CHƯA xác minh (NEXO ID chỉ xác nhận một phần). Chạm và so sánh mã an toàn trực tiếp để chắc chắn đúng là người đó.",
 };
