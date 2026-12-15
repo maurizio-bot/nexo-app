@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "248ee3e7-6bc9-5537-944d-7ad4f9ebebe8",
+   "tema": "btcopias-r3",
+   "archivos": [
+    "src/ui/ble_ack.js",
+    "src/ui/ble_ack_bt.js"
+   ],
+   "at": "2026-12-15T05:00:52.502Z",
+   "vivo": "2026-12-15T05:00:52.502Z"
+  }
+ ]
 }
