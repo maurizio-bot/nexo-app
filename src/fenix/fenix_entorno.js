@@ -204,11 +204,11 @@ export async function feCheckRecord(r, c, view) {
   // teléfono nuevo: rehaciendo el mismo registro con una hora posterior se saltaba el veto, incluso uno con desbloqueo). Una atestación
   // anterior o igual a un veto que gana a su prueba no cuenta: tras un veto hacen falta atestaciones nuevas.
   var vt = fe.vt && fe.vt[r.ep];
-  if (vt && !feVetoVivo(vt, now)) vt = null; // P2·S3: pasados 7 días el veto ya no frena un registro nuevo
+  var vtVivo = vt && feVetoVivo(vt, now) ? vt : null; // P2·S3: pasados 7 días el veto ya no frena un registro nuevo, pero SIGUE anulando las atestaciones de antes de él
   // Fase 2: «sí, soy yo» del teléfono de siempre para esta misma petición y llaves (rango 1). Un veto posterior al «sí» lo anula; un
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
-  if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else vt = null; }
+  if (ap && vtVivo) { if (vtVivo.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } }
   var seenG = {}, strong = 0, voided = 0;
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
@@ -226,7 +226,7 @@ export async function feCheckRecord(r, c, view) {
   out.need = ap ? 1 : Math.max(view.minT || 1, r.t);
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
-  if (vt && vt.ts >= r.ts && vt.rk <= out.rank) { out.why = 'vetoed'; return out; }
+  if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
   out.ok = true; out.why = 'ok';
   return out;
 }

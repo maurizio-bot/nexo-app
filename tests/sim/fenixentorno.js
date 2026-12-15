@@ -267,6 +267,20 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   window.NEXO_FENIX_ENTORNO = false; const off20 = feEnabled(); window.NEXO_FENIX_ENTORNO = true;
   r.E20 = { fe_tras_8d: !!a20viejo, fe_tras_6d: !!a20vivo, veto_futuro_ts: (c20.fe.vt[1] || {}).ts === now20, registro_tras_8d: rec20, apagado_en_dev: off20 };
   r.E20_ok = r.E20.fe_tras_8d && !r.E20.fe_tras_6d && r.E20.veto_futuro_ts && rec20 === 'accepted' && off20 === false;
+  // E20b (validador 12:50, e1): pasados 7 d el veto ya no frena, pero SIGUE anulando las atestaciones de ANTES de él: un registro con
+  // atestaciones anteriores al veto vencido no vuelve a valer; las posteriores valen (E20).
+  const { cc: c20c, e: e20c } = fresh();
+  const old20c = c20c.list.find((x) => x.nexoId === A) || c20c.list[0];
+  const vt20 = Date.now() - 8 * D;
+  old20c.fe = { ep: 0, vt: { 1: { ts: vt20, rk: 1 } } };
+  const mkRec20 = async (tAtt, ch) => {
+    const n = ch.repeat(32), at = [];
+    for (let i = 0; i < 3; i++) at.push(await feAttest(GK[i].sign, { nx: A, ep: 1, n, oldIk: A0.ik, nwIk: A1.ik, nwSk: A1.sk, g: G[i], ts: tAtt, ev: ['sh'] }));
+    return feBuildRecord(A1.sign, { nx: A, ep: 1, ts: tAtt + 1000, n, old: { ik: A0.ik, sk: A0.sk }, nw: { ik: A1.ik, sk: A1.sk }, t: 3, att: at, ros: acc.ros });
+  };
+  const antes20 = await e20c.onRecord(await mkRec20(vt20 - 1000, 'd'), 'devA1');
+  r.E20b = { atestaciones_de_antes_del_veto_vencido: antes20 };
+  r.E20b_ok = antes20 === 'vetoed'; // las posteriores al veto valen: E20 (rec20 accepted)
 
   // E14 (3149): una copia hecha CON Fénix Entorno (sin llaves privadas) recuperada con el interruptor APAGADO no escribe la
   // identidad ni el estado de cifrado incompletos (antes: identidad sin privada y llave de firma sin privada en disco)
@@ -393,7 +407,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   // Higiene: ninguna llave privada en el registro
   r.privadas_en_registro = logs.filter((l) => /"d":"|privJwk|secreto/.test(l)).length;
   console.log = oLog; console.warn = oWarn;
-  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.privadas_en_registro === 0;
+  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E20b_ok && r.privadas_en_registro === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FENIXENTORNO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
