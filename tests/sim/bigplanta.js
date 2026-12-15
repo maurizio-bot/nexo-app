@@ -27,7 +27,9 @@ const { importSrc, buildDir } = require('./srcmod');
   const wd = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'wifi_direct.js'), 'utf8');
   r.wd_sin_caida_al_from = !/args\.from\s*=\s*linkNx\s*\|\|\s*from/.test(wd);
   r.wd_comprueba_enlace_y_cuota = /bigEnlaceOk\(linkNx,\s*from\)/.test(wd) && /bigCuotaOk\(/.test(wd);
-  const okAll = Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k]);
+  // (d) CAMBIOS revisora 06:02 (A): el nativo rechaza «ya lo tengo» (BIG_HAVE / BIG_EXISTS): es un rechazo nuestro (WDP_HAVE), no un fallo de Wi-Fi Direct
+  r.wd_ya_lo_tengo_es_rechazo = /BIG_HAVE[\s\S]{0,200}BIG_EXISTS[\s\S]{0,400}refuse\('ya lo tengo',\s*'WDP_HAVE'\)/.test(wd);
+  const okAll =Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k]);
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('BIGPLANTA ' + JSON.stringify(r));
   process.exit(0);

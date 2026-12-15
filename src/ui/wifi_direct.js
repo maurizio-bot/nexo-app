@@ -794,6 +794,15 @@ export class WifiDirect {
       if (self._cancelled) self._cancelled.delete(id);
       self.incoming.delete(id);
       self._soltar('in', id);
+      // S10 CAMBIOS (revisora 06:02, A): el nativo ya tiene el .enc (BIG_HAVE: completo y con su SHA, ya reparó 'got'; BIG_EXISTS: sin SHA
+      // con que comprobarlo): no es un fallo de Wi-Fi Direct sino un rechazo nuestro «ya lo tengo», como en LAN/L2 (big_file.js)
+      var cY = e && e.code;
+      if (cY === 'BIG_HAVE' || cY === 'BIG_EXISTS') {
+        _wdPowerEnd(pwIn, 'recepción ' + id, false);
+        if (big) self.ble.bigFiles._set(id, { dir: 'in', state: 'done' });
+        refuse('ya lo tengo', 'WDP_HAVE');
+        return;
+      }
       _noteWd('fail', { dir: 'in', cause: _wdCause(e), act: Date.now() - tH });
       _wdPowerEnd(pwIn, 'recepción ' + id, false);
       console.warn('[WIFI-DIRECT] No puedo recibir ' + id + ': ' + (e && e.message));
