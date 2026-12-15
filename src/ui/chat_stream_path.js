@@ -116,7 +116,12 @@ P._buzonVentana = function() {
   console.log('[ChatStream] Ventana sin enlace con el buzón disponible: ' + pend.length + ' trozo(s) por el buzón con el mismo id, sin gastar reintento msgId=' + self.msgId); // i18n-ok: registro
   (function next(k) {
     if (k >= pend.length || self.aborted) { self._buzonBusy = false; return; }
-    self._sendChunk(pend[k]).then(function() { self._noteNetStored(pend[k]); setTimeout(function() { next(k + 1); }, self.pacingDelayMs || 0); }).catch(function() { self._buzonBusy = false; });
+    var seguir = false; // finally: si _sendChunk lanza (síncrono o no) _buzonBusy se suelta siempre y la siguiente ventana reintenta
+    try {
+      Promise.resolve(self._sendChunk(pend[k])).then(function() { self._noteNetStored(pend[k]); setTimeout(function() { next(k + 1); }, self.pacingDelayMs || 0); }).catch(function() { self._buzonBusy = false; });
+      seguir = true;
+    } catch (e) { console.warn('[ChatStream] buzón: _sendChunk lanzó, se suelta y la próxima ventana reintenta'); } // i18n-ok: registro
+    finally { if (!seguir) self._buzonBusy = false; }
   })(0);
   return true;
 };

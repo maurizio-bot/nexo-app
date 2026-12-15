@@ -114,6 +114,18 @@ const { importSrc } = require('./srcmod');
     r.V4_corto_sin_tumbar = net._drops === 0 && net._probed >= 1;
   }
 
+  // V8: con Tor (privacidad activa) la reapertura al volver pasa por _newSocket, nunca por WebSocket directo
+  {
+    const { net, urls } = await mk(); logs.length = 0;
+    delete net._connect; // el _connect REAL (net_relays.js), no el simulado
+    net.state = net.state || {}; net.state.tor = true;
+    let directo = 0, porTor = 0;
+    const WS0 = global.WebSocket; global.WebSocket = function() { directo++; return { close() {} }; };
+    net._newSocket = function() { porTor++; return { close() {} }; };
+    appL.resume && appL.resume(); await sleep(300);
+    global.WebSocket = WS0;
+    r.V8_tor_reabre_por_newsocket = net.torAlways() === true && porTor >= 3 && directo === 0;
+  }
   // V6: ventana sin enlace con buzón
   {
     const timers = [];
@@ -140,6 +152,11 @@ const { importSrc } = require('./srcmod');
     r.V6_sin_buzon_como_antes = b.sent.length === 0 && b.st.windowRetryCount === 0;
     const c = mkS({ type: 'file' }, netOk); c.st._onWindowTimeout(); await sleep(20);
     r.V6_archivo_como_antes = c.sent.length === 0;
+    // V6b: _sendChunk que lanza: _buzonBusy se suelta y la siguiente ventana vuelve a intentar
+    const e = mkS({ _sendChunk(i) { e.sent.push(i); throw new Error('boom'); } }, netOk); e.sent = []; e.st._onWindowTimeout(); await sleep(30);
+    r.V6_lanza_suelta_busy = e.st._buzonBusy === false;
+    const n1 = e.sent.length; e.st._onWindowTimeout(); await sleep(30);
+    r.V6_lanza_reintenta = e.sent.length > n1;
     const d = mkS({}, Object.assign({}, netOk, { online: () => false, mailboxOk: () => false })); d.st._onWindowTimeout(); await sleep(20);
     r.V6_sin_internet_reabre = calls.refresh + calls.tick >= 1 && d.sent.length === 0;
   }
