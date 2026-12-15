@@ -23,23 +23,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
-- Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
 </es-419>
 <it-IT>
-- I tuoi dati salvati nel telefono passano a una cifratura più forte, separata per tipo (chiavi, contatti, messaggi); lo fa da sola all'apertura.
+- Corretto: recuperare i messaggi mancanti non fallisce più quando la risposta tarda ad arrivare o l'app si è riavviata nel frattempo.
 </it-IT>
 <en-US>
-- Data saved on your phone moves to stronger encryption, separated by type (keys, contacts, messages); the app does it on its own when opened.
+- Fixed: recovering missing messages no longer fails when the reply is slow to arrive or the app restarted in between.
 </en-US>
 <pt-BR>
-- Seus dados salvos no telefone passam a uma criptografia mais forte, separada por tipo (chaves, contatos, mensagens); o app faz isso sozinho.
+- Corrigido: recuperar as mensagens que faltam não falha mais quando a resposta demora a chegar ou o app reiniciou nesse meio-tempo.
 </pt-BR>
 <fr-FR>
-- Les données enregistrées sur ton téléphone passent à un chiffrement plus fort, séparé par type (clés, contacts, messages) ; l'appli le fait seule.
+- Corrigé : récupérer les messages manquants n'échoue plus quand la réponse tarde à arriver ou que l'appli a redémarré entre-temps.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3457 (14-12-2026)
+- Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
 
 ### APK 3448 (14-12-2026)
 - Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.
