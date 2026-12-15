@@ -10,6 +10,7 @@ import java.net.ServerSocket
 import java.net.Socket
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -161,5 +162,125 @@ class BigFileTest {
         assertTrue(w.closed, "abort marca cerrado")
         assertTrue(!f.exists(), "abort borra el .enc a medias (no deja basura)")
         assertFailsWith<Exception> { w.append(Random(10).nextBytes(16), true) }  // tras abort no se puede seguir escribiendo
+    }
+
+    // ---- S10 / P-29: nombre por emisor+id y hash de TODO el .enc (rojas hasta implementar encFile(dir, from, id) y el parámetro sha) ----
+    private fun sha256(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+    private fun flujo(id: String, token: String, len: Int, cuerpo: ByteArray, from: Int = 0): java.io.ByteArrayInputStream {
+        val bo = ByteArrayOutputStream()
+        java.io.DataOutputStream(bo).apply {
+            val h = org.json.JSONObject().put("big", 1).put("id", id).put("token", token).put("len", len)
+            if (from > 0) h.put("from", from)
+            writeUTF(h.toString()); write(cuerpo); flush()
+        }
+        return java.io.ByteArrayInputStream(bo.toByteArray())
+    }
+    private fun recibe(inp: java.io.InputStream, out: ByteArrayOutputStream, token: String, dest: File, sha: String?): Boolean? =
+        try { BigNet.receive(inp, out, "msg1", token, dest, BigFile.MAX_BYTES * 2, null, null, sha) } catch (e: Exception) { null }
+
+    @Test fun s10NombreDependeDeEmisorEId() {
+        val dir = java.nio.file.Files.createTempDirectory("bign").toFile()
+        val a = BigFile.encFile(dir, "alice", "m1"); val b = BigFile.encFile(dir, "bob", "m1")
+        assertTrue(a.name != b.name, "mismo id, otro emisor = otro archivo")
+        assertEquals(a, BigFile.encFile(dir, "alice", "m1"))
+        assertEquals(sha256("alice|m1".toByteArray()) + ".enc", a.name)
+        assertTrue(!a.name.contains("m1") && !a.name.contains("alice"))
+        val raro = BigFile.encFile(dir, "../x", "../x")
+        assertEquals(dir.canonicalFile, raro.canonicalFile.parentFile)
+        dir.deleteRecursively()
+    }
+
+    @Test fun s10ShaCorrectoConfirma() {
+        val dir = java.nio.file.Files.createTempDirectory("bigs").toFile()
+        val data = Random(1).nextBytes(300_000); val token = BigFile.token(); val dest = File(dir, "a.enc")
+        val out = ByteArrayOutputStream()
+        assertEquals(true, recibe(flujo("msg1", token, data.size, data), out, token, dest, sha256(data)))
+        assertContentEquals(data, dest.readBytes())
+        assertContentEquals(byteArrayOf(1), out.toByteArray())
+        dir.deleteRecursively()
+    }
+
+    @Test fun s10ShaDistintoNoConfirmaYBorra() {
+        val dir = java.nio.file.Files.createTempDirectory("bigs").toFile()
+        val data = Random(2).nextBytes(300_000); val otro = Random(3).nextBytes(300_000)
+        val token = BigFile.token(); val dest = File(dir, "a.enc"); val part = File(dest.path + ".part")
+        val out = ByteArrayOutputStream()
+        val r = recibe(flujo("msg1", token, otro.size, otro), out, token, dest, sha256(data))
+        assertTrue(r != true, "false o excepción")
+        assertEquals(0, out.size(), "sin ack")
+        assertTrue(!dest.exists()); assertTrue(!part.exists()); assertTrue(!BigFile.okFile(part).exists())
+        dir.deleteRecursively()
+    }
+
+    @Test fun s10ReanudaConShaDelArchivoCompleto() {
+        val dir = java.nio.file.Files.createTempDirectory("bigs").toFile()
+        val data = Random(4).nextBytes(500_000); val token = BigFile.token(); val dest = File(dir, "a.enc")
+        val corte = 200_000
+        assertEquals(null, recibe(flujo("msg1", token, data.size, data.copyOfRange(0, corte)), ByteArrayOutputStream(), token, dest, sha256(data)))
+        val part = File(dest.path + ".part")
+        assertEquals(corte.toLong(), part.length())
+        val out = ByteArrayOutputStream()
+        assertEquals(true, recibe(flujo("msg1", token, data.size, data.copyOfRange(corte, data.size), corte), out, token, dest, sha256(data)))
+        assertContentEquals(data, dest.readBytes())
+        assertEquals(1, out.size())
+        dir.deleteRecursively()
+    }
+
+    @Test fun s10ReanudaConPartCorruptoNoConfirma() {
+        val dir = java.nio.file.Files.createTempDirectory("bigs").toFile()
+        val data = Random(5).nextBytes(500_000); val token = BigFile.token(); val dest = File(dir, "a.enc")
+        val corte = 200_000
+        recibe(flujo("msg1", token, data.size, data.copyOfRange(0, corte)), ByteArrayOutputStream(), token, dest, sha256(data))
+        val part = File(dest.path + ".part")
+        assertEquals(corte.toLong(), part.length())
+        RandomAccessFile(part, "rw").use { it.seek(1000); it.write(byteArrayOf((data[1000] + 1).toByte())) }
+        val out = ByteArrayOutputStream()
+        val r = recibe(flujo("msg1", token, data.size, data.copyOfRange(corte, data.size), corte), out, token, dest, sha256(data))
+        assertTrue(r != true)
+        assertEquals(0, out.size())
+        assertTrue(!dest.exists()); assertTrue(!part.exists()); assertTrue(!BigFile.okFile(part).exists())
+        dir.deleteRecursively()
+    }
+
+    @Test fun s10ShaNullComoHoy() {
+        val dir = java.nio.file.Files.createTempDirectory("bigs").toFile()
+        val data = Random(6).nextBytes(100_000); val token = BigFile.token(); val dest = File(dir, "a.enc")
+        val out = ByteArrayOutputStream()
+        assertEquals(true, recibe(flujo("msg1", token, data.size, data), out, token, dest, null))
+        assertContentEquals(data, dest.readBytes()); assertEquals(1, out.size())
+        dir.deleteRecursively()
+    }
+
+    // S10 (c3): los .part de nombre viejo (safeId) no se reanudan; el barrido los borra solo pasadas 24 h, nunca al instante
+    @Test fun s10BarridoDePartViejos() {
+        val dir = kotlin.io.path.createTempDirectory("s10b").toFile()
+        val viejo = File(dir, "msg1.enc.part").apply { writeBytes(ByteArray(10)) }
+        val viejoOk = File(dir, "msg1.enc.part.ok").apply { writeText("10") }
+        val reciente = File(dir, "msg2.enc.part").apply { writeBytes(ByteArray(10)) }
+        val enc = File(dir, "msg3.enc").apply { writeBytes(ByteArray(10)) }
+        val ahora = System.currentTimeMillis()
+        viejo.setLastModified(ahora - BigFile.PART_KEEP_MS - 60_000); viejoOk.setLastModified(ahora - BigFile.PART_KEEP_MS - 60_000)
+        assertEquals(2, BigFile.barrer(dir, ahora))
+        assertFalse(viejo.exists()); assertFalse(viejoOk.exists())
+        assertTrue(reciente.exists(), "uno en curso no se corta"); assertTrue(enc.exists(), "un archivo terminado no se toca")
+        dir.deleteRecursively()
+    }
+
+    // S10 CAMBIOS (revisora 05:08, punto 2): la app murió entre instalar() y anotar 'got': el .enc por id ya está. Con el SHA esperado
+    // coincidente = «ya lo tengo» (no se rechaza para siempre); distinto = rechazo sin borrar (v1); sin SHA = como antes (rechazo)
+    @Test fun encYaInstaladoSeRepara() {
+        val dir = java.nio.file.Files.createTempDirectory("big_exist").toFile(); dir.deleteOnExit()
+        val enc = BigFile.encFile(dir, "m1")
+        assertEquals(BigFile.EXISTE_NO, BigFile.revisarExistente(dir, "m1", null), "no existe: se recibe")
+        enc.writeBytes(Random(7).nextBytes(100000))
+        val sha = BigFile.sha256Archivo(enc)
+        assertEquals(BigFile.EXISTE_OK, BigFile.revisarExistente(dir, "m1", sha.uppercase()), "SHA igual: ya lo tengo")
+        assertTrue(enc.exists(), "el bueno no se borra")
+        assertEquals(BigFile.EXISTE_SIN_SHA, BigFile.revisarExistente(dir, "m1", null), "sin SHA no se puede comprobar")
+        assertTrue(enc.exists())
+        // S10 v1 (validador 06:50): el .enc por id puede ser MÍO (sale) o de otro: X que conoce el id y lo ofrece con otro SHA no lo borra
+        val antes = enc.readBytes()
+        assertEquals(BigFile.EXISTE_DISTINTO, BigFile.revisarExistente(dir, "m1", "0".repeat(64)), "SHA distinto: se rechaza, sin borrar")
+        assertTrue(enc.exists() && enc.readBytes().contentEquals(antes), "mi archivo sigue intacto")
     }
 }

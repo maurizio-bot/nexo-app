@@ -1,0 +1,40 @@
+// Prueba del freno de contexto (tests/sim/freno_ctx.js) y de su cableado (gancho Stop + subir.js).
+// ROJA antes del parche docs/parches/freno_ctx_15-12.patch (B5): la parte «cableado» falla porque el gancho Stop dejaba cerrar
+// a 236k totales y subir.js no medía nada (revisora 15-12 hasta ~236k).
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const assert = require('assert');
+const F = require('./freno_ctx');
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'frenoctx-'));
+const trans = (total, extra) => { const f = path.join(tmp, 't' + total + '.jsonl'); fs.writeFileSync(f, [
+  JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 2, cache_read_input_tokens: total - 502, cache_creation_input_tokens: 0, output_tokens: 500 } } }),
+  JSON.stringify({ type: 'assistant', isSidechain: true, message: { usage: { input_tokens: 9, cache_read_input_tokens: 10 } } })].concat(extra || []).join('\n')); return f; };
+// Medida
+assert.strictEqual(F.tokens(trans(236000)), 236000, 'suma la última respuesta propia, ignora subagentes');
+assert.strictEqual(F.tokens(path.join(tmp, 'no_existe.jsonl')), null);
+// Topes por rol: revisora 140k propios (240k totales), A/B 150k (250k)
+assert.strictEqual(F.evaluar({ tokens: 236000, rol: 'revisora' }).nivel, 'aviso');
+assert.strictEqual(F.evaluar({ tokens: 240000, rol: 'revisora' }).nivel, 'freno');
+assert.strictEqual(F.evaluar({ tokens: 245000, rol: 'trabajo' }).nivel, 'aviso');
+assert.strictEqual(F.evaluar({ tokens: 250000, rol: 'trabajo' }).nivel, 'freno');
+assert.strictEqual(F.evaluar({ tokens: 180000, rol: 'trabajo' }).nivel, 'ok');
+// Sin medida NUNCA pasa callado
+assert.strictEqual(F.evaluar({ tokens: null, rol: 'revisora' }).nivel, 'sin_medida');
+assert.strictEqual(F.medir({ env: { NEXO_ROL: 'revisora' }, root: tmp }).nivel, 'sin_medida');
+assert.strictEqual(F.medir({ env: { NEXO_ROL: 'revisora', NEXO_CTX: '260000' }, root: tmp }).nivel, 'freno');
+assert.strictEqual(F.rutaTranscripcion({ CLAUDE_CODE_SESSION_ID: 'abc' }, '/home/user/nexo-app'),
+  path.join(os.homedir(), '.claude/projects/-home-user-nexo-app/abc.jsonl'));
+// Cableado (rojo antes del parche): el gancho Stop no deja cerrar el turno a 245k con «.»; subir.js lo llama.
+if (process.argv[2] !== '--solo-modulo') {
+  process.env.NEXO_SILENCIO_DIR = tmp; process.env.NEXO_ROL = 'revisora';
+  const G = require('./gancho_silencio');
+  const r = G.manejar('Stop', { session_id: 'x', transcript_path: trans(245000, [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '.' }] } })]) },
+    Date.parse('2026-12-15T12:00:00Z'), tmp, { saltos: [], aprobados: [] });
+  assert.strictEqual(r.code, 2, 'Stop a 145k propios (revisora) debe frenar');
+  assert.ok(/FRENO DE CONTEXTO/.test(r.err || ''), r.err);
+  const s = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
+  assert.ok(/require\(['"]\.\/freno_ctx['"]\)/.test(s), 'subir.js debe medir con freno_ctx antes de revisar/publicar');
+}
+console.log('FRENOCTX ' + JSON.stringify({ resultado: 'OK' }));

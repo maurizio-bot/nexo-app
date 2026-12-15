@@ -22,38 +22,40 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Llamadas con voz más fluida y la conexión directa por internet se arma más rápido; verás «Sonando…» o «No le llega».
-- Cuando tu contacto cierra la app ya no aparece «sin internet»: los mensajes le llegan igual y la lista muestra por qué caminos lo alcanzas.
 - Al volver a la app tras mucho rato, internet se reconecta en segundos y los mensajes pendientes salen por el buzón sin esperar.
 </es-419>
 <it-IT>
-- Chiamate con voce più fluida e connessione diretta via internet più rapida; vedrai «Squilla…» o «Non gli arriva».
-- Quando il contatto chiude l'app non risulta più «senza internet»: i messaggi arrivano comunque e l'elenco mostra le strade per raggiungerlo.
 - Tornando nell'app dopo molto tempo, internet si riconnette in pochi secondi e i messaggi in attesa partono dalla casella senza aspettare.
 </it-IT>
 <en-US>
-- Smoother voice in calls and a faster direct internet connection; you'll see «Ringing…» or «Not reaching them».
-- When your contact closes the app they no longer show as «no internet»: messages still reach them and the list shows the paths you can use.
 - Coming back to the app after a long while, internet reconnects in seconds and pending messages go out through the mailbox without waiting.
 </en-US>
 <pt-BR>
-- Chamadas com voz mais fluida e conexão direta pela internet mais rápida; você verá «Tocando…» ou «Não chega».
-- Quando seu contato fecha o app ele não aparece mais «sem internet»: as mensagens chegam do mesmo jeito e a lista mostra os caminhos para alcançá-lo.
 - Ao voltar ao app depois de muito tempo, a internet reconecta em segundos e as mensagens pendentes saem pela caixa de correio sem esperar.
 </pt-BR>
 <fr-FR>
-- Voix plus fluide en appel et connexion directe par internet plus rapide ; tu verras « Ça sonne… » ou « N'arrive pas ».
-- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même et la liste montre les chemins pour le joindre.
 - En revenant dans l'app après longtemps, internet se reconnecte en quelques secondes et les messages en attente partent par la boîte aux lettres sans attendre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
+### APK 3486 (15-12-2026)
+- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
+
+### APK 3483 (15-12-2026)
+- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
+- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
+
 ### APK 3479 (15-12-2026)
 - Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 
 ### APK 3476 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 - Con Bluetooth lento ya no salen mensajes repetidos.
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 

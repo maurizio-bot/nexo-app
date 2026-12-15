@@ -1,0 +1,59 @@
+diff --git a/tests/sim/ci.js b/tests/sim/ci.js
+index ff92854..5d0468e 100644
+--- a/tests/sim/ci.js
++++ b/tests/sim/ci.js
+@@ -50,6 +50,7 @@ const SCENARIOS = [
+   { name: 'entrega con ahorro de batería (#dueño, como WhatsApp): B dormido/congelado → A dispara el FCM de alta prioridad con el token de B (solo el token) y el mensaje queda recuperable → entregado al despertar', args: ['wakebt.js'], tag: 'WAKEBT', logs: 'last_logs_wakebt.txt', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'cobros (pagos Fase 1): mensaje de cobro con importe/concepto/método, tarjeta en los dos, sin inyección', args: ['cobro.js', '--io-delay=25'], tag: 'COBRO', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'REGLA 1 (dueño 13-12/14-12, pendiente 12): el gancho de silencio está registrado en .claude/settings.json (Stop, SessionStart, UserPromptSubmit) y niega el turno que deja en el chat algo distinto de «.» (salvo el traspaso), esté o no el dueño', args: ['gancho_silencio.test.js'], tag: 'SILENCIO', checks: { resultado: (v) => v === 'OK' } },
++  { name: 'FRENO DE CONTEXTO (coordinador 15-12 12:03; revisora a ~236k sin freno): propios = total − 100k; revisora 140k, A/B 150k; el gancho Stop no deja cerrar el turno pasado el tope ni sin medida, y subir.js revisar/publicar lo niega', args: ['freno_ctx.test.js'], tag: 'FRENOCTX', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'B17b (13-12, de nuevo 14-12): una rev/* con «DESCARTADA rev/<sha7>» en docs/APROBACIONES.md no cuenta en B17 y no se publica; `revisar` vuelve a mirar las otras rev/*', args: ['rev_descartes.test.js'], tag: 'REV_DESCARTES', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'Candado por paquete (13-12, de nuevo 14-12): dos paquetes a la vez sin solaparse (K1–K6) y subir.js niega lo que no es de mi paquete ni común (K7)', args: ['candadopaq.js'], tag: 'CANDADOPAQ', checks: { resultado: (v) => v === 'OK' } },
+   { name: 'agregar por ID a alguien lejos: solicitud, aceptar/eliminar, se conectan (alta remota). SEC-2 (#dueño 07-11): una «acc» que acepta mi solicitud ya NO agrega la clave en silencio (un impostor que conozca mi ID y el del destino podía forjar una acc con su clave si tenía una solicitud saliente pendiente) — va a la bandeja marcada «aceptó» y hay que CONFIRMARLA; antes de confirmar NO se agrega nada', args: ['reqadd.js'], tag: 'REQADD', checks: { resultado: (v) => v === 'OK' } },
+diff --git a/tests/sim/gancho_silencio.js b/tests/sim/gancho_silencio.js
+index 2b9bede..c05b799 100644
+--- a/tests/sim/gancho_silencio.js
++++ b/tests/sim/gancho_silencio.js
+@@ -69,6 +69,15 @@ function manejar(ev, entrada, ahora, root, o) {
+   if (ev === 'Stop') {
+     // REGLA 1 (dueño 13-12): esté o no el dueño, el turno cierra solo con «.». Se apunta siempre; frena salvo en la 2.ª pasada
+     // (stop_hook_active: nunca atrapa en bucle; la revisora ve silencio.log con la marca «repite»).
++    // Freno de contexto (coordinador 15-12 12:03): pasado el tope propio no se cierra el turno sin relevar; 2.ª pasada seguida
++    // (stop_hook_active) pasa para no atrapar en bucle pero queda en builds/saltos.log (B28) y vuelve a frenar el turno siguiente.
++    try {
++      const fc = require('./freno_ctx').medir({ transcript: entrada.transcript_path, root, env: process.env });
++      if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') {
++        if (!entrada.stop_hook_active) return { code: 2, err: fc.msg };
++        try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'saltos.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' freno_ctx ' + fc.nivel + '\n'); } catch (e) { /* */ }
++      }
++    } catch (e) { return entrada.stop_hook_active ? { code: 0 } : { code: 2, err: 'FRENO DE CONTEXTO: falló la medida (' + e.message + '); releva o pasa NEXO_CTX.' }; }
+     const t = textoTurno(entrada.transcript_path);
+     if (permitido(t)) return { code: 0 };
+     try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + t.length + (entrada.stop_hook_active ? ' repite' : '') + (ausente(st, ahora) ? '' : ' dueño-presente') + '\n'); } catch (e) { /* */ }
+diff --git a/tests/sim/guardas.js b/tests/sim/guardas.js
+index fb0959c..3bd86fa 100644
+--- a/tests/sim/guardas.js
++++ b/tests/sim/guardas.js
+@@ -7,7 +7,7 @@ const GUARDADOS = [
+   'tests/sim/gancho_bash.js', 'tests/sim/gancho_edit.js', 'tests/sim/gancho_stop.js', 'tests/sim/guardas.js',
+   'tests/sim/huella.js', 'tests/sim/zona.js', 'tests/sim/prepush.js', 'tests/sim/subir.js', 'tests/sim/ci_aviso.js',
+   'tests/sim/candado.js', 'tests/sim/sello_ci.js', 'tests/sim/gancho_sesiones.js', 'tests/sim/novedades_nuevas.js', 'tests/sim/docs_al_dia.js',
+-  'tests/sim/gancho_silencio.js', 'tests/sim/reglas_v3.js', 'tests/sim/inicio_revision.js', 'tests/sim/reanudar.js', 'tests/sim/espera.js',
++  'tests/sim/gancho_silencio.js', 'tests/sim/freno_ctx.js', 'tests/sim/reglas_v3.js', 'tests/sim/inicio_revision.js', 'tests/sim/reanudar.js', 'tests/sim/espera.js',
+   'tests/sim/gancho_revisora.js', 'tests/sim/revisora_vuelta.js',
+   'docs/REVISION.md', '.github/workflows/build-apk.yml',
+ ];
+diff --git a/tests/sim/subir.js b/tests/sim/subir.js
+index 6bd752c..177ccf9 100644
+--- a/tests/sim/subir.js
++++ b/tests/sim/subir.js
+@@ -26,6 +26,9 @@ const REPO = 'maurizio-bot/nexo-app';
+ const sh = (c) => execSync(c.replace(/^git /, 'git -c core.quotepath=off '), { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+ const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
+ const modo = process.argv[2] || '';
++// Freno de contexto (coordinador 15-12 12:03; revisora a ~236k sin freno): ni revisar ni publicar pasado el tope propio
++// (revisora 140k, A/B 150k) ni sin medida (--ctx/NEXO_CTX con el total de get_session si la transcripción no se lee).
++if (/^(revisar|publicar)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
+ if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
+ // B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
+ // para que B17 de `revisar` deje de pedir que se publique.
