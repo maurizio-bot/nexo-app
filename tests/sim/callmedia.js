@@ -127,7 +127,7 @@ function env(o) {
         if (this.state !== 'configured') throw closedErr();
         aDecN++; (window._adecLog = window._adecLog || []).push(ch && ch.data ? ch.data[0] : null);
         if (o.aDecErrAt && aDecN === o.aDecErrAt) { this.state = 'closed'; setTimeout(() => this.init.error(new Error('Decoding error')), 0); return; }
-        this.init.output({ numberOfFrames: 960, sampleRate: 48000, copyTo(f) { f.fill(0.1); }, close() {} });
+        this.init.output({ numberOfFrames: 960, sampleRate: 48000, copyTo(f) { f.fill(typeof o.aDecFill === 'function' ? o.aDecFill() : 0.1); }, close() {} });
       }
       close() { this.state = 'closed'; }
       static isConfigSupported() { return Promise.resolve({ supported: true }); }
@@ -472,6 +472,52 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     await alimentar(e2, 6); m2.stop();
     r.f1a_sin_opus2.set_peer = p2.length > 0 && p2.every((x) => x[0] === 1);
   }
+  // --- P1·F1b (colchón adaptativo, PLC, recorte de silencio; 15-12) ---
+  {
+    const emod = env({}).mod;
+    // paquetes reales de 40 ms con RED (formato 3), una sola vez
+    const eg = env({ opus: true, aTag: true }), pk = [];
+    const mg = mk(eg, { codecs: 'opus2,opus,ulaw', onPacket: (b) => { if (b.length > 2) pk.push(b); } });
+    await mg.start().catch(() => ({}));
+    const cg = eg.ctxs[eg.ctxs.length - 1];
+    for (let k = 0; k < 34; k++) { cg.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } }); await sleep(43); }
+    mg.stop();
+    const rx = (extra) => { const e = env(Object.assign({ opus: true, aTag: true }, extra || {})); let t = 1000; const m = mk(e, { codecs: 'opus2,opus,ulaw', now: () => t }); return { e, m, avance: (ms) => { t += ms; }, ctx: () => e.ctxs[e.ctxs.length - 1] }; };
+    // (a) colchón: tras un corte, el colchón sigue al jitter (llegadas parejas → bajo; muy irregulares → alto, nunca > 200 ms)
+    const colchon = async (deltas) => {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      const n = Math.min(pk.length - 1, deltas.length);
+      for (let k = 0; k < n; k++) { x.avance(deltas[k]); x.m.play(pk[k]); }
+      const c = x.ctx(); c.currentTime = 100; const n0 = x.e.starts.length;
+      x.avance(deltas[0]); x.m.play(pk[n]);
+      const s = x.m.stats(); x.m.stop();
+      return { pre: x.e.starts[n0] ? x.e.starts[n0].t - 100 : null, st: s };
+    };
+    const par = await colchon(new Array(30).fill(40));
+    const irr = await colchon(Array.from({ length: 30 }, (_, k) => (k % 2 ? 5 : 120)));
+    r.f1b_colchon_adaptativo = { parejo_pre: par.pre, parejo_ms: par.st.colchonMs, irreg_pre: irr.pre, irreg_ms: irr.st.colchonMs, irreg_jitter_ms: irr.st.jitterMs };
+    // (b) PLC: se pierden 2 paquetes seguidos (sus tramas ni vienen en RED) → UN trozo de la última voz a la mitad; con 1 solo perdido, RED lo cubre y no hay PLC
+    const plc = async (perdidos) => {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      for (let k = 0; k < 12; k++) { if (!perdidos.includes(k)) { x.avance(40); x.m.play(pk[k]); } }
+      const medio = x.e.starts.filter((q) => q.buf && Math.abs(q.buf.data[0] - 0.05) < 1e-6).length;
+      const s = x.m.stats(); x.m.stop();
+      return { plc: s.plc, medio };
+    };
+    r.f1b_plc = { dos: await plc([5, 6]), uno: await plc([5]) };
+    // (c) recorte: muy por delante, un trozo en silencio se tira y uno con voz se queda
+    {
+      let nivel = 0.1;
+      const x = rx({ aDecFill: () => nivel }); await x.m.start().catch(() => ({}));
+      for (let k = 0; k < 5; k++) { x.avance(40); x.m.play(pk[k]); }
+      const n0 = x.e.starts.length;
+      nivel = 0; x.avance(40); x.m.play(pk[5]);
+      const tras = x.e.starts.length, rec = x.m.stats().recortes;
+      nivel = 0.1; x.avance(40); x.m.play(pk[6]);
+      r.f1b_recorte_solo_silencio = { silencio_agendado: tras - n0, recortes: rec, voz_agendada: x.e.starts.length - tras, recortes_final: x.m.stats().recortes };
+      x.m.stop();
+    }
+  }
   // --- 2772 ---
   // 21. Girar el teléfono en plena videollamada: la imagen de la cámara pasa de vertical (480x640) a apaisada (640x480):
   //     codificador nuevo con la forma nueva (antes siempre 320x240: recortada o estirada) y la siguiente imagen completa
@@ -593,6 +639,9 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     f1a_paquete_40ms: r.f1a_paquete_40ms.primero === 1 && r.f1a_paquete_40ms.max_tramas <= 2 && r.f1a_paquete_40ms.paquetes >= 5,
     f1a_red: r.f1a_red.codec3 && r.f1a_red.seguidos && r.f1a_red.paquetes >= 5 && r.f1a_red.igual,
     f1a_sin_opus2: r.f1a_sin_opus2.todos_codec1 && r.f1a_sin_opus2.set_peer,
+    f1b_colchon_adaptativo: r.f1b_colchon_adaptativo.parejo_pre !== null && r.f1b_colchon_adaptativo.parejo_pre >= 0.039 && r.f1b_colchon_adaptativo.parejo_pre <= 0.081 && r.f1b_colchon_adaptativo.irreg_pre >= 0.079 && r.f1b_colchon_adaptativo.irreg_pre <= 0.201 && r.f1b_colchon_adaptativo.irreg_ms > r.f1b_colchon_adaptativo.parejo_ms,
+    f1b_plc: r.f1b_plc.dos.plc === 1 && r.f1b_plc.dos.medio === 1 && r.f1b_plc.uno.plc === 0 && r.f1b_plc.uno.medio === 0,
+    f1b_recorte_solo_silencio: r.f1b_recorte_solo_silencio.silencio_agendado === 0 && r.f1b_recorte_solo_silencio.recortes === 2 && r.f1b_recorte_solo_silencio.voz_agendada === 2 && r.f1b_recorte_solo_silencio.recortes_final === 2,
     sin_micro: r.sin_micro.empieza && r.sin_micro.mic === false && r.sin_micro.estado === 'none' && r.sin_micro.sigo_aqui >= 2 && r.sin_micro.hueco_max_ms !== null && r.sin_micro.hueco_max_ms < 3500,
   };
   r.fallan = Object.keys(checks).filter((k) => !checks[k]);
