@@ -30,6 +30,7 @@ var AAD = 'NEXO-GRP|';
 var SIG_TAG = 'nexo-gsobre-1|';
 var KEY_AGAIN_MS = 3600000; // mi llave vuelve a viajar al menos una vez por hora aunque todos la tengan
 var PREV_MS = 6 * 3600000; // S13 P-7: una llave de remitente ANTERIOR solo abre sobres mandados antes de su rotación (o hasta 6 h después)
+var FUT_MS = 300000; // un ts firmado o de rotación no puede venir del futuro (> 5 min): el reloj del remitente no estira ventanas
 var KEYS_PER_MEMBER = 2; // llaves de remitente que se guardan de cada miembro (la de ahora y la anterior: sobres en camino)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
@@ -77,10 +78,14 @@ export var groupSobreMethods = {
     if (typeof env.gk === 'string' && K_RE.test(env.gk)) {
       g.rk = g.rk || {};
       var l = Array.isArray(g.rk[nx]) ? g.rk[nx] : [];
+      var m0 = g.rkm && g.rkm[nx], ge0 = Number(env.ge), gr0 = Number(env.gr);
+      // validador g2: época monótona por remitente; una llave con época MENOR y rotación más vieja que la que tengo no se reinstala (reinstalar la app
+      // del remitente reinicia su época, pero su rotación es más nueva y entra)
+      if (l.length && l[0] !== env.gk && m0 && ge0 >= 1 && ge0 < (m0.ep || 0) && !(gr0 > (m0.rot || 0))) return ch;
       if (!l.length || l[0] !== env.gk) {
         // S13 P-7: época y momento (del REMITENTE) en que rotó; la anterior se decide por esto (_prevOk), no por mi reloj
         g.rkm = g.rkm || {}; var pm = g.rkm[nx] || {}, gr = Number(env.gr), ge = Number(env.ge);
-        g.rkm[nx] = { ep: ge >= 1 && ge < 1e9 ? ge : (pm.ep || 0) + 1, rot: gr > 0 && gr < Date.now() + 864e5 ? gr : Date.now(), at: Date.now() };
+        g.rkm[nx] = { ep: ge >= 1 && ge < 1e9 ? ge : (pm.ep || 0) + 1, rot: gr > 0 && gr < Date.now() + FUT_MS ? gr : Date.now(), at: Date.now() };
       }
       if (!l.length || l[0] !== env.gk) { g.rk[nx] = [env.gk].concat(l.filter(function(k) { return k !== env.gk; })).slice(0, KEYS_PER_MEMBER); ch = true; }
       // 06-12: la etiqueta de sus sobres sale de su llave (net_grp._grpTag): con una llave nueva suya (o la primera: acabo de entrar),
@@ -160,6 +165,7 @@ export var groupSobreMethods = {
     if (!j) return true;
     var m = g && g.rkm && g.rkm[from]; if (!m) return true;
     var ts = Number(env && env.gts);
+    if (ts > Date.now() + FUT_MS) return false;
     if (ts > 0) return ts < (m.rot || 0) + PREV_MS;
     return Date.now() < (m.at || 0) + PREV_MS;
   },
@@ -200,6 +206,8 @@ export var groupSobreMethods = {
     try { okSig = !!pk && p256.verify(_unb64(o.sg), _utf8(SIG_TAG + gid + '|' + from + '|' + o.i + '|' + o.e), _unb64(pk), { lowS: false }) === true; } catch (e) { okSig = false; }
     if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); return false; } // i18n-ok: registro
     var env; try { env = JSON.parse(o.e); } catch (e) { return false; }
+    // datos de antes de P-7 (llave anterior guardada sin época): la ventana de 6 h empieza AHORA (sin rkm, _prevOk la dejaba abierta para siempre)
+    if (usedJ && !(g.rkm && g.rkm[from])) { g.rkm = g.rkm || {}; g.rkm[from] = { ep: 0, rot: 0, at: Date.now() }; if (typeof this._save === 'function') this._save(); }
     if (!this._prevOk(g, from, usedJ, env)) { console.warn('[GROUP] Sobre de ' + from + ' con su llave anterior fuera de ventana: descartado (llegará su copia de siempre)'); return false; } // i18n-ok: registro
     if (!env || env.type !== 'chat' || _nid(env.from) !== from || !env.payload || typeof env.payload.text !== 'string') return false;
     var inner; try { inner = JSON.parse(env.payload.text); } catch (e) { inner = null; }

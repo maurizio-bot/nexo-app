@@ -36,6 +36,41 @@ mod.register('data:text/javascript,' + encodeURIComponent('export async function
   const gr = { rk: {}, rkm: {} }; o._sobreTick = () => {};
   o._sobreRx(gr, 'nxaaaaaaaa', { gk: K(5), ge: 4, gr: now - 3 * H });
   r.P10_rx_guarda_epoca = gr.rkm.nxaaaaaaaa && gr.rkm.nxaaaaaaaa.ep === 4 && gr.rkm.nxaaaaaaaa.rot === now - 3 * H;
+  // validador g2/g3/g1
+  const gg = { rk: { nxaaaaaaaa: [K(7), K(6)] }, rkm: { nxaaaaaaaa: { ep: 5, rot: now - 2 * H, at: now - 2 * H } } };
+  o._sobreRx(gg, 'nxaaaaaaaa', { gk: K(1), ge: 3, gr: now - 9 * H });
+  r.P11_epoca_menor_no_se_reinstala = gg.rk.nxaaaaaaaa[0] === K(7) && gg.rkm.nxaaaaaaaa.ep === 5;
+  o._sobreRx(gg, 'nxaaaaaaaa', { gk: K(8), ge: 1, gr: now - 1 * H }); // el remitente reinstaló: época 1 pero rotación más nueva
+  r.P12_reinstalado_entra = gg.rk.nxaaaaaaaa[0] === K(8) && gg.rkm.nxaaaaaaaa.ep === 1;
+  o._sobreRx(gg, 'nxaaaaaaaa', { gk: K(9), ge: 9, gr: now - 1 * H }); // salto hacia arriba vale
+  r.P13_salto_arriba_vale = gg.rk.nxaaaaaaaa[0] === K(9) && gg.rkm.nxaaaaaaaa.ep === 9;
+  r.P14_ts_futuro_no = o._prevOk(g2, 'nxaaaaaaaa', 1, { gts: now + 11 * 60000 }) === false && o._prevOk(g2, 'nxaaaaaaaa', 0, { gts: now }) === true;
+  const gk2 = { id: 'g2', members: ['nxmmmmmmmm', 'nxaaaaaaaa'], sk: s2, skOk: {} };
+  r.P15_kick_sin_llave_nueva_al_expulsado = o._sobreFields(gk2, {}, ['nxexpulsado']) === '' ; // a quien ya no está en la lista no le va la llave nueva
+  // e2e de onSobre con un sobre REAL (AES-GCM + firma p256): usedJ/_prevOk cableados
+  const { p256 } = await import('@noble/curves/nist.js');
+  const b64 = (u) => Buffer.from(u).toString('base64');
+  const priv = p256.utils.randomSecretKey ? p256.utils.randomSecretKey() : p256.utils.randomPrivateKey();
+  const pk = b64(p256.getPublicKey(priv, false));
+  const GID = 'nxgggggggg', FROM = 'nxaaaaaaaa';
+  const got = [];
+  const sob = (keyc, gts, id) => {
+    const env = { type: 'chat', from: FROM, payload: { text: JSON.stringify({ type: 'nexo_grp', g: GID }) } }; if (gts) env.gts = gts;
+    const e = JSON.stringify(env), sg = p256.sign(new TextEncoder().encode('nexo-gsobre-1|' + GID + '|' + FROM + '|' + id + '|' + e), priv);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    return crypto.subtle.importKey('raw', Buffer.alloc(32, keyc), 'AES-GCM', false, ['encrypt']).then((k) => crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('NEXO-GRP|' + GID) }, k, new TextEncoder().encode(JSON.stringify({ v: 1, g: GID, f: FROM, i: id, e, sg: b64(sg) })))).then((ct) => b64(Buffer.concat([iv, Buffer.from(ct)])));
+  };
+  const GE = { id: GID, rk: { [FROM]: [K(2), K(1)] }, rkm: { [FROM]: { ep: 2, rot: now - 20 * H, at: now - 20 * H } } };
+  const oo = Object.assign({}, M, { _me: () => 'nxmmmmmmmm', get: () => GE, _isMember: () => true, _keyOf: () => pk, _save() {}, ble: { _onNetPayload: (f, j) => got.push(j) } });
+  const abre = async (kc, gts, id) => { const n = got.length; const ok = await oo.onSobre(GID, await sob(kc, gts, id), FROM); return ok === true && got.length === n + 1; };
+  r.E1_actual_abre = await abre(2, now, 'gmaaaaaa01');
+  r.E2_anterior_ts_previo_abre_aunque_tarde = await abre(1, now - 50 * H, 'gmaaaaaa02');
+  r.E3_anterior_ts_pasada_ventana_no = !(await abre(1, now - 20 * H + 6 * H + 5000, 'gmaaaaaa03'));
+  r.E4_anterior_sin_ts_pasadas_6h_no = !(await abre(1, 0, 'gmaaaaaa04'));
+  GE.rkm[FROM].at = now - 1 * H;
+  r.E5_anterior_sin_ts_dentro_de_6h_abre = await abre(1, 0, 'gmaaaaaa05');
+  GE.rkm = {}; // datos de antes de P-7: la ventana empieza al verla
+  r.E6_legado_sin_rkm_abre_y_siembra = (await abre(1, 0, 'gmaaaaaa06')) && !!GE.rkm[FROM] && GE.rkm[FROM].at > now - 5000;
   r.resultado = Object.keys(r).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GRPSOBRE_EP ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GRPSOBRE_EP ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });
