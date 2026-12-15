@@ -718,4 +718,8 @@ export default {
   fxq_mine: "{g} にこのコードを見せてください: {code}（インターネット経由なら読み上げて）",
   call_ringing: "呼び出し中…",
   call_noreach: "相手に届いていません",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "インターネット",
+  st_via_bt: "Bluetooth",
+  st_offline: "オフライン",
 };
