@@ -24,31 +24,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
 - Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
-- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
 </es-419>
 <it-IT>
 - I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
 - Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
-- Un messaggio che arriva contemporaneamente da due strade non viene più elaborato due volte né perde la sua conferma.
 </it-IT>
 <en-US>
 - Videos are now prepared much faster for sending, and no longer carry location or phone data.
 - When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
-- A message arriving through two paths at once is no longer processed twice or loses its delivery confirmation.
 </en-US>
 <pt-BR>
 - Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
 - Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
-- Uma mensagem que chega ao mesmo tempo por dois caminhos não é mais processada duas vezes nem perde sua confirmação.
 </pt-BR>
 <fr-FR>
 - Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
 - Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.</fr-FR>
-- Un message qui arrive en même temps par deux chemins n'est plus traité deux fois et ne perd plus sa confirmation.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3486 (15-12-2026)
+- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
 
 ### APK 3483 (15-12-2026)
 - Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
