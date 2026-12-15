@@ -1728,6 +1728,22 @@ class NativePhone {
           c.resolve({ sent: true, mode: 'queued', deviceId: raw, mtu });
         }, 0);
       }),
+      // Kotlin 15-12 (dropQueuedTextImpl, WritePacing.unstartedCopies): acuse llegado → fuera las copias de ese texto aún sin empezar
+      // (la que está saliendo termina entera). opts.sinSoltarCopias: como antes (contraprueba)
+      dropQueuedText: wrap('dropQueuedText', (c) => {
+        const raw = c.getString('deviceId') || '', mid = c.getString('msgId') || '';
+        setTimeout(() => {
+          const mac = raw && mid && classify(raw) !== 'invalid' ? self._resolveMac(raw) : null;
+          if (!mac || self.opts.sinSoltarCopias) return c.resolve({ dropped: 0 });
+          const pa = (self.serverConnected.get(mac) || (self.clients.get(mac) || {}).peer || {}).address;
+          const q = pa && self.writeQ && self.writeQ.get(norm(pa));
+          if (!q) return c.resolve({ dropped: 0 });
+          const sale = q.cur != null ? q.cur : (q.busy && q.items[0] ? q.items[0].tag.mid : null), n0 = q.items.length;
+          q.items = q.items.filter((x) => !(x.tag && x.tag.tkey === mid && x.tag.mid !== sale));
+          self.stats.copiasSoltadas = (self.stats.copiasSoltadas || 0) + (n0 - q.items.length);
+          c.resolve({ dropped: n0 - q.items.length });
+        }, 0);
+      }),
       sendMessage: wrap('sendMessage', (c) => {
         const raw = c.getString('deviceId') || '';
         let message = c.getString('message');

@@ -133,6 +133,27 @@ internal fun NexoBlePlugin.sendMessageImpl(call: PluginCall) {
 // v2723: un mensaje entra entero en la cola o no entra (antes, con la cola llena se descartaban trozos del
 // medio y el otro teléfono recibía un mensaje mutilado: "mensaje de código" en el chat y foto parada)
 // `urgent` (paso 2, solo la prueba de vida `lp`/`lpa`): delante de TODO lo encolado, sin partir el mensaje que está saliendo.
+// 15-12 (rojo btcopias, WritePacing.unstartedCopies): la app ya tiene el acuse de ese texto → sus copias aún NO empezadas salen de la
+// cola (con MTU 23, una copia de ~2 KB tapaba ~10 s los acuses de los textos siguientes). La que está saliendo termina entera.
+internal fun NexoBlePlugin.dropQueuedTextImpl(call: PluginCall) {
+    val rawDeviceId = call.getString("deviceId") ?: ""
+    val mid = call.getString("msgId") ?: ""
+    if (rawDeviceId.isEmpty() || mid.isEmpty() || classifyDeviceId(rawDeviceId) == "invalid") { call.resolve(JSObject().put("dropped", 0)); return }
+    withMacFor(rawDeviceId) post@{ macNorm ->
+        val queue = macNorm?.let { writeQueues[it] }
+        if (queue == null) { call.resolve(JSObject().put("dropped", 0)); return@post }
+        val key = "chat|$mid"
+        val n = synchronized(queue) {
+            val ids = WritePacing.unstartedCopies(queue.map { it.msgId }, queue.map { it.key }, queue.map { it.n }, key)
+            val before = queue.size
+            if (ids.isNotEmpty()) queue.removeAll { it.msgId in ids }
+            before - queue.size
+        }
+        if (n > 0) remLog("INFO", "SEND", "Texto $mid a $macNorm: acuse ya llegado, se sueltan $n trozos de copias sin empezar")
+        call.resolve(JSObject().put("dropped", n))
+    }
+}
+
 internal fun NexoBlePlugin.sendChunkedOrSingle(macNorm: String, rawDeviceId: String, message: String, urgent: Boolean = false): SendResult {
     // 3059 (diagnóstico automático del S24 13-11 07:51, tablet recién conectada): un mensaje que llega mientras el enlace CLIENTE
     // aún negocia el MTU se partía en trozos de 20 bytes (70 escrituras para 1,4 KB) aunque segundos después el MTU fuera 512.

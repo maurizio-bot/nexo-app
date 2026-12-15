@@ -206,6 +206,11 @@ export const BLE_SEND_METHODS = {
   },
 
   // otraVez (interno): ya es el reintento por la otra conexión tras un NOT_CONNECTED (no se encadena otro)
+  // 15-12 (rojo btcopias): el acuse de ese texto ya llegó → el nativo suelta sus copias aún sin empezar (WritePacing.unstartedCopies)
+  _dropQueuedText(deviceId, messageId) {
+    if (!deviceId || !messageId || _lanNx(deviceId) || _netNx(deviceId) || !this.nativePlugin || !_hasNativeMethod(this.nativePlugin, 'dropQueuedText')) return Promise.resolve(0);
+    return Promise.resolve(this.nativePlugin.dropQueuedText({ deviceId: deviceId, msgId: String(messageId) })).then(function(r) { return (r && r.dropped) || 0; }, function() { return 0; });
+  },
   _sendMessageNative(deviceId, content, messageId, seq, dst, otraVez) {
     var self = this;
     return new Promise(function(resolve, reject) {
