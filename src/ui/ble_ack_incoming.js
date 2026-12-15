@@ -757,12 +757,17 @@ export const ackIncoming = {
     // se hizo y no se vuelve a pedir; «vencida o desconocida» = número de hace > 2 min o de antes de reiniciar la app; «sin firma».
     if (!want) { var used = this._ssUsed && this._ssUsed.get(nx); msg._why = used && used.indexOf(n) >= 0 ? 'repetida' : 'vencida o desconocida'; return Promise.resolve(false); }
     if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
-    this._ssNonces.set(nx, list.filter(function(w) { return w !== want && now - w.at <= SS_TTL; })); _ssSave(this); // una sola vez (también tras reiniciar)
     var self = this;
     var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
     return this._whenMyNx().then(function(me) {
       return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
-    }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (ok) { msg._n = want.n; self._ssUsedNote(nx, want.n); } else msg._why = 'firma que no cuadra'; return ok; }, function() { msg._why = 'firma que no cuadra'; return false; }); // i18n-ok: motivo para el registro
+    }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (!ok) { msg._why = 'firma que no cuadra'; return false; } // i18n-ok
+      // r1 (revisora 00:35): el número se gasta SOLO tras una firma válida (una mal firmada no lo quema) y una sola vez (también tras
+      // reiniciar): si otra respuesta con el mismo número ya lo gastó mientras se comprobaba esta, esta es la repetida
+      var cur = self._ssNonces.get(nx) || [], t1 = Date.now();
+      if (!cur.some(function(w) { return w.n === want.n; })) { msg._why = 'repetida'; return false; }  // i18n-ok
+      self._ssNonces.set(nx, cur.filter(function(w) { return w.n !== want.n && t1 - w.at <= SS_TTL; })); _ssSave(self);
+      msg._n = want.n; self._ssUsedNote(nx, want.n); return true; }, function() { msg._why = 'firma que no cuadra'; return false; }); // i18n-ok: motivo para el registro
   },
   // 06-12: números de sincronía ya usados con una respuesta BIEN firmada (solo esas: una mal firmada no puede marcar «repetida» la buena)
   _ssUsedNote(nx, n) {
