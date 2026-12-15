@@ -48,10 +48,10 @@
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b: falta revisión + validador.
 - **P3·S4** diseño docs/diseños_grandes/S4_vault_reposo.md r2 (8 CAMBIOS 10:53 incorporadas, NEXOCHAT 85257a5): esperando APROBADO + validador; luego código en claude/s4-vault.
 
-## Ahora — B (grandes) · B16 (15-12 ~21:20 UTC; ~145k propios, relevo a B17)
-- **F5 (rama claude/g15-f5-pista; trabajar en el repo principal `git checkout claude/g15-f5-pista`, ya con merge NEXOCHAT):** e1+e2 EN CI = rev/d065a78 (rama local claude/g15-f5-e12; APR 633d52c; pareja con D1 de A15; NOVEDADES F5 ya en el bloque, D1 añade su línea). e3 (intermedio sostenido 15 s/5 s con pista + alternativa lan/ble; rojas F5_inter_sostenido, F5_cablea_suelta, F5_yo_b_el_m_no_cambia) commiteada y subida (930c053), APR e3 recibido (a0b36db), sin rev/* aún (juntar con e4).
-- **Faltan e4-e6:** (4) acuse BLE sinAckMs = INTER propio (diag 3224), roja yo «b» sin acuse + él «m»; (5) aviso visible cabecera (azul/amarillo/rojo) + «Conexión lenta por X: cambiando a Y» (aquí se conecta rangoVisible, hoy solo en prueba); (6) espejo Kotlin RutaElegir.kt + vectores elegir.json si se toca elegir.js; fila F5 en docs/INVESTIGACION.md. Al terminar: CONF del validador. Después: F nuevo «Wi-Fi local cae cada ~80–110 s» (APROBACIONES d2b00f3; medir «su app no contesta la comprobación»).
-- **Trampas:** zona.js ~9 min (bg + sleep ≤295 s); `tamano.js` a mano; rama para subir.js debe llamarse ^claude/g15-* (hice claude/g15-f5-e12 desde el commit verde); subir.js revisar exige cabeza sin [skip ci], bloque NOVEDADES nuevo (rindex del último `<!-- APK -->`, NO el del texto de arriba) y el publicado pasa a «### APK <n>»; rangos 'es' ≤500 car.
+## Ahora — B (grandes) · B17 (session_011rdCWW6UmjBQYmqGM8uzCF; 15-12 22:25 UTC; ~125k propios; relevo a B18 a 150k)
+- **Rama claude/g15-f5-pista (cabeza 25ac54b, ya con merge NEXOCHAT):** F5 e3 cond.1 (e774dc2), e4 (80912ea), e5 (ad4ed21), e6 (8bd8621) = e4–e6 APR de la revisora (CONF pedida). e1+e2 ya en CI rev/d065a78 (pareja con D1). Al llegar CONF: rev/* con e3–e6 (rama ^claude/g15-*; subir.js exige NOVEDADES nuevo y cabeza sin [skip ci]; nombre p. ej. claude/g15-f5-e36).
+- **F8 «Wi-Fi local cae ~80–110 s» (diag 3513):** diseño r2 docs/diseños_grandes/F8_lan_cae.md (25ac54b) esperando APR (CAMBIOS 5 en APROBACIONES eba953d, ya atendidos en r2). Etapas: A motivo en onDown (LanHub/PluginLan/lan.js→diag_v2 ENL-), B reintento 5→10→30→60 s tras silencio, rojas por caso límite; todo en UNA APK; CONF del validador. Sin código aún. Raíz por código: deadMs 30 s + latido sin WakeLock + REDISCOVER 60 s; sin log crudo en el privado (/home/user/nexo-private clonado en B17, solo diagnosticos.json líneas 3280–3314).
+- **Trampas:** zona.js ~9 min (bg + sleep ≤295 s); una sola zona a la vez; `tamano.js` a mano; Kotlin de LanHub en plugins/nexo-ble/android/src/main/java/com/nexo/ble/.
 - **Cola:** F WI-FI AWARE (CONF) · F «BT apagado».
 
 ## Publicado
