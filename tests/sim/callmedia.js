@@ -16,7 +16,8 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const src = fs.readFileSync(path.join(path.resolve(process.argv[2]), 'src', 'ui', 'call_media.js'), 'utf8').replace(/^export /gm, '');
+const leer = (f) => fs.readFileSync(path.join(path.resolve(process.argv[2]), 'src', 'ui', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
+const src = leer('call_capture.js') + '\n' + leer('call_media.js'); // P1·F1c: la captura vive en call_capture.js (se juntan sin import)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (c, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (c()) return Date.now() - t0; await sleep(50); } return c() ? ms : null; };
 
@@ -54,7 +55,7 @@ function env(o) {
   class AC {
     constructor() {
       this.state = o.suspended ? 'suspended' : 'running'; this.closed = false; this.destination = {}; this.resumes = 0; ctxs.push(this);
-      if (o.worklet) this.audioWorklet = { addModule: (u) => { this.modulos = (this.modulos || []).concat(u); return o.workletFalla ? Promise.reject(new Error('sin módulo')) : Promise.resolve(); } }; // P1·F1c
+      if (o.worklet) this.audioWorklet = { addModule: (u) => { this.modulos = (this.modulos || []).concat(u); return o.workletFalla ? Promise.reject(new Error('sin módulo')) : o.workletRetiene ? new Promise((ok) => { this.soltarModulo = ok; }) : Promise.resolve(); } }; // P1·F1c
       if (o.clock) Object.defineProperty(this, 'currentTime', { get: () => 10 + (Date.now() - t0) / 1000 }); else this.currentTime = 10; // (2772: o.clock, reloj que avanza)
     }
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
@@ -74,8 +75,8 @@ function env(o) {
   const window = { AudioContext: AC, MediaStream: FakeStream };
   if (o.worklet) { // P1·F1c: AudioWorklet falso (el nodo expone un puerto; el test empuja cuantos de 128)
     window.Blob = class { constructor(p) { this.parts = p; } };
-    window.URL = { createObjectURL: (b) => 'blob:fake/' + b.parts.length, revokeObjectURL() {} };
-    window.AudioWorkletNode = class { constructor(c, name) { this.name = name; this.port = { onmessage: null, closed: false, close() { this.closed = true; } }; this.disc = 0; c.wnode = this; } connect() {} disconnect() { this.disc++; } };
+    window.URL = { createObjectURL: (b) => 'blob:fake/' + b.parts.length, revokeObjectURL() { window._revocadas = (window._revocadas || 0) + 1; } };
+    window.AudioWorkletNode = class { constructor(c, name) { this.name = name; this.port = { onmessage: null, closed: false, close() { this.closed = true; } }; this.disc = 0; c.wnode = this; c.nodosCreados = (c.nodosCreados || 0) + 1; } connect() {} disconnect() { this.disc++; } };
   }
   if (o.vp8) {
     let encN = 0;
@@ -138,7 +139,7 @@ function env(o) {
       close() { this.state = 'closed'; }
       static isConfigSupported() { return Promise.resolve({ supported: true }); }
     };
-    window.AudioData = class { constructor(i) { Object.assign(this, i); (window._adLog = window._adLog || []).push(i.numberOfFrames); } close() {} };
+    window.AudioData = class { constructor(i) { Object.assign(this, i); (window._adLog = window._adLog || []).push(i.numberOfFrames); (window._adData = window._adData || []).push(Float32Array.from(i.data)); } close() {} };
     window.EncodedAudioChunk = class { constructor(i) { Object.assign(this, i); } };
   }
   const mod = new Function('window', 'navigator', 'document', 'MediaStream', src + '\nreturn { createCallMedia, unpackCallPacket };')(window, navigator, document, FakeStream);
@@ -680,6 +681,57 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     const c2 = e2.ctxs[e2.ctxs.length - 1]; m2.stop();
     r.f1c_respaldo_512 = { tamanos: ctx.spSizes || [], lotes, falla_modulo_tamanos: c2.spSizes || [] };
   }
+  // P1·F1c r2: processorerror → respaldo 512 en la misma llamada; colgar antes del módulo; revoke una sola vez; rampa íntegra
+  {
+    const e = env({ opus: true, worklet: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50);
+    const ctx = e.ctxs[e.ctxs.length - 1], wn = ctx.wnode;
+    if (wn && wn.onprocessorerror) wn.onprocessorerror({}); // el worklet muere en plena llamada
+    await sleep(10);
+    const sp = ctx.proc;
+    const antes = (e.window._adLog || []).length;
+    if (sp && sp.onaudioprocess) for (let k = 0; k < 2; k++) sp.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(512).fill(0.1) } }); // 1024 → 1 lote
+    const tras = (e.window._adLog || []).length - antes;
+    m.stop();
+    r.f1c_processorerror = { tenia_manejador: !!wn && typeof wn.onprocessorerror === 'function', tamanos: ctx.spSizes || [], lotes_tras: tras, nodo_muerto_desconectado: !!wn && wn.disc >= 1, puerto_cerrado: !!wn && wn.port.closed };
+  }
+  {
+    const e = env({ opus: true, worklet: true, workletRetiene: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50);
+    const ctx = e.ctxs[e.ctxs.length - 1];
+    m.stop();
+    if (ctx.soltarModulo) ctx.soltarModulo();
+    await sleep(50);
+    r.f1c_colgar_antes_modulo = { nodos: ctx.nodosCreados || 0, scripts: (ctx.spSizes || []).length, revocadas: e.window._revocadas || 0 };
+  }
+  {
+    const e = env({ opus: true, worklet: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50); m.stop(); await sleep(20);
+    const e2 = env({ opus: true, worklet: true, workletFalla: true });
+    const m2 = mk(e2, { codecs: 'opus,ulaw' });
+    await m2.start().catch(() => ({})); await sleep(50); m2.stop();
+    r.f1c_revoke = { normal: e.window._revocadas || 0, falla: e2.window._revocadas || 0 };
+  }
+  {
+    const rampa = new Float32Array(2560); for (let k = 0; k < rampa.length; k++) rampa[k] = (k + 1) / 4000; // valores todos distintos
+    const e = env({ opus: true, worklet: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50);
+    const wn = e.ctxs[e.ctxs.length - 1].wnode;
+    if (wn && wn.port.onmessage) for (let k = 0; k < 20; k++) wn.port.onmessage({ data: rampa.slice(k * 128, k * 128 + 128) });
+    const lotes = (e.window._adData || []).slice(); m.stop();
+    const e2 = env({ opus: true });
+    const m2 = mk(e2, { codecs: 'opus,ulaw' });
+    await m2.start().catch(() => ({})); await sleep(50);
+    const sp = e2.ctxs[e2.ctxs.length - 1].proc;
+    if (sp && sp.onaudioprocess) for (let k = 0; k < 5; k++) sp.onaudioprocess({ inputBuffer: { getChannelData: () => rampa.slice(k * 512, k * 512 + 512) } });
+    const lotes2 = (e2.window._adData || []).slice(); m2.stop();
+    const igual = (ls) => { if (ls.length !== 2) return false; for (let b = 0; b < 2; b++) for (let k = 0; k < 960; k++) if (ls[b][k] !== rampa[b * 960 + k]) return false; return true; };
+    r.f1c_rampa = { worklet: igual(lotes), script512: igual(lotes2), n: lotes.length, n2: lotes2.length };
+  }
   const checks = {
     colgar_mientras_abre_el_micro: c1.micros_abiertos === 0 && c1.audio_abierto === 0 && c1.voz_tras_colgar === 0,
     video_sin_camara: v.empieza && v.micros >= 1 && !v.video && v.estado === 'none',
@@ -718,6 +770,10 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     f1b_recorte_forzado: r.f1b_recorte_forzado.recortes >= 1 && r.f1b_recorte_forzado.max_adelanto <= 0.41,
     f1c_worklet: r.f1c_worklet.usa_worklet && r.f1c_worklet.modulo === 1 && r.f1c_worklet.sin_script && r.f1c_worklet.lotes.length === 2 && r.f1c_worklet.lotes.every((n) => n === 960) && r.f1c_worklet.puerto_cerrado && r.f1c_worklet.desconectado,
     f1c_respaldo_512: r.f1c_respaldo_512.tamanos.length === 1 && r.f1c_respaldo_512.tamanos[0] === 512 && r.f1c_respaldo_512.lotes.length === 2 && r.f1c_respaldo_512.lotes.every((n) => n === 960) && r.f1c_respaldo_512.falla_modulo_tamanos[0] === 512,
+    f1c_processorerror: r.f1c_processorerror.tenia_manejador && r.f1c_processorerror.tamanos.length === 1 && r.f1c_processorerror.tamanos[0] === 512 && r.f1c_processorerror.lotes_tras === 1 && r.f1c_processorerror.nodo_muerto_desconectado && r.f1c_processorerror.puerto_cerrado,
+    f1c_colgar_antes_modulo: r.f1c_colgar_antes_modulo.nodos === 0 && r.f1c_colgar_antes_modulo.scripts === 0 && r.f1c_colgar_antes_modulo.revocadas === 1,
+    f1c_revoke_una_vez: r.f1c_revoke.normal === 1 && r.f1c_revoke.falla === 1,
+    f1c_rampa: r.f1c_rampa.worklet && r.f1c_rampa.script512,
     sin_micro: r.sin_micro.empieza && r.sin_micro.mic === false && r.sin_micro.estado === 'none' && r.sin_micro.sigo_aqui >= 2 && r.sin_micro.hueco_max_ms !== null && r.sin_micro.hueco_max_ms < 3500,
   };
   r.fallan = Object.keys(checks).filter((k) => !checks[k]);
