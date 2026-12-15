@@ -83,6 +83,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 ## Probar y subir
 - **Pruebas locales SOLO `cd /home/user/nexo-app && node tests/sim/zona.js`** (prepush.js, ci.js, fenix.js y pruebas sueltas salen con
   error fuera del CI: `tests/sim/solo_ci.js`). El CI de `rev/*` (`node tests/sim/subir.js revisar`) corre todo; NEXOCHAT solo publica.
+- **zona.js corre SIEMPRE las pruebas estáticas baratas** (tamano.js, guardas, lint) además de las elegidas por área (coordinador 15-12
+  19:19, rojo #3507 NetBg.kt 1001 líneas que zona no vio). Hasta que entre (A14, chico con roja primero): correr `node tests/sim/tamano.js` a mano antes de subir.
 - **Ciclo:** roja antes → zona verde → commit (y push aparte) → NOVEDADES → candado → `subir.js revisar` → soltar candado →
   `send_later` para el aviso del CI (quien no pueda, se lo pide a la revisora) → al instante el siguiente pendiente. Verde + APROBADO
   (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
