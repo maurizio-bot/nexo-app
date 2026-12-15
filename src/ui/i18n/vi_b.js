@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "Bạn có 1 liên hệ: hãy đặt mã PIN Fénix để tài khoản được bảo vệ (liên hệ đó trực tiếp + mã PIN của bạn).",
   fx3_need_pin2: "⚠️ Chỉ còn 1 liên hệ: hãy đặt mã PIN Fénix để vẫn được bảo vệ.",
   fx3_pin_bad: "Mã PIN phải có từ 8 đến 12 chữ số",
+  fx3_pin_weak: "Chọn mã PIN khó đoán hơn (không dùng dãy số liên tiếp hay số lặp lại)",
   fx3_pin_body: "Với chỉ một liên hệ, khôi phục tài khoản sẽ cần liên hệ đó trực tiếp VÀ mã PIN này. Hãy chọn mã bạn sẽ nhớ (8 đến 12 chữ số); Nexbeat không lưu mã này.",
   fx3_pin_change: "Đổi mã PIN Fénix",
   fx3_pin_need: "Tài khoản này chỉ có một liên hệ: nhập mã PIN Fénix để hoàn tất.",
