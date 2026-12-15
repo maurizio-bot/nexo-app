@@ -1,0 +1,52 @@
+// P8·S13 (P-4, 15-12) — PRUEBA DE UNIDAD «roja antes»: un 'rp' solo vale como respuesta a un 'rq' PENDIENTE (mío o reenviado: también intermedios),
+// para ese mismo destino y de un vecino al que se le preguntó, una vez por vecino; si no, NO guarda ruta. Antes: _handleRp guardaba la ruta y
+// la alternativa ANTES de mirar si había búsqueda (un vecino enlazado inventaba rp con cualquier id/dst y se llevaba la ruta de menos saltos).
+// Uso: node rprq_unit.js [dir_build]
+'use strict';
+const { importSrc } = require('./srcmod');
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
+global.window = dom.window; global.document = dom.window.document; global.localStorage = dom.window.localStorage;
+for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle']) { try { if (!(k in global)) global[k] = dom.window[k]; } catch (e) { /* */ } }
+(async () => {
+  const M = await importSrc('ui/ble_relay.js');
+  const fallos = [], chk = (c, m) => { if (!c) fallos.push(m); };
+  const ME = 'nxmeme0001', B = 'nxvecinob1', C = 'nxvecinoc1', D = 'nxdestino1', E = 'nxdestino2';
+  const MB = 'AA:00:00:00:00:0B', MC = 'AA:00:00:00:00:0C';
+  const st = new Map([[MB, { state: 'ready_to_chat' }], [MC, { state: 'ready_to_chat' }]]);
+  const ble = { _deviceStates: st, _macToNexoId: new Map([['aa000000000b', B], ['aa000000000c', C]]), _sendMessageNative: () => Promise.resolve(), _linkIdFail: new Map() };
+  const rel = M.createRelay(ble);
+  rel.me = () => ME;
+  const rp = (id, from, dst, hops, mac) => rel._handleRp({ type: 'rp', id, from, dst, hops: hops === undefined ? 0 : hops }, mac);
+  // 1) sin búsqueda pendiente: no guarda ruta ni alternativa (antes sí)
+  rp('qinventado', B, D, 0, MB);
+  chk(!rel.routes.has(D), 'rp sin rq pendiente NO guarda ruta');
+  // 2) búsqueda propia hacia D preguntada a B: rp legítimo de B sí; con dst distinto no; de C (no consultado) no
+  rel.discoveries.set('q1', { dst: D, ts: Date.now(), sent: new Set([B]), ttl: 4, path: [] });
+  rp('q1', C, D, 0, MC);
+  chk(!rel.routes.has(D), 'rp de un vecino al que NO se preguntó no guarda ruta');
+  rp('q1', B, E, 0, MB);
+  chk(!rel.routes.has(E) && !rel.routes.has(D), 'rp con dst distinto al buscado no guarda ruta');
+  rp('q1', B, D, 0, MB);
+  chk(rel.routes.has(D) && rel.routes.get(D).via === B && rel.routes.get(D).hops === 1, 'rp legítimo sigue guardando la ruta');
+  // 3) repetido del mismo vecino: no cambia la ruta (ni baja los saltos)
+  rp('q1', B, D, 0, MB); rel.routes.set(D, { via: B, hops: 5, ts: Date.now() });
+  rp('q1', B, D, 0, MB);
+  chk(rel.routes.get(D).hops === 5, 'rp repetido del mismo vecino no cambia la ruta');
+  // 4) el segundo vecino consultado, tras contestar el primero, sigue sirviendo de alternativa (no se cierra ningún camino)
+  rel.discoveries.set('q2', { dst: E, ts: Date.now(), sent: new Set([B, C]), ttl: 4, path: [] });
+  rp('q2', B, E, 1, MB); rp('q2', C, E, 0, MC);
+  chk(rel.routes.has(E), 'rp válido guarda ruta');
+  chk(rel.rpSeen.has('q2') && rel.rpSeen.get('q2').got.has(C), 'el segundo vecino consultado también cuenta (alternativa)');
+  // 5) intermedio (d1): reenvió el rq de otro (rqFrom + discoveries): un rp inventado de un vecino no consultado no se reenvía; el válido sí
+  const enviados = [];
+  rel._sendRp = (id, d, hops, dev) => enviados.push([id, d, hops, dev]);
+  rel.rqFrom.set('q3', { deviceId: 'dev-origen', ts: Date.now() });
+  rel.discoveries.set('q3', { dst: D, ts: Date.now(), sent: new Set([B]), ttl: 3, path: [] });
+  rp('q3', C, D, 0, MC);
+  chk(enviados.length === 0, 'd1: el intermedio NO reenvía un rp de un vecino al que no preguntó');
+  rp('q3', B, D, 0, MB);
+  chk(enviados.length === 1 && enviados[0][3] === 'dev-origen', 'd1: el intermedio sí reenvía el rp válido hacia quien preguntó');
+  console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
+  process.exit(fallos.length ? 1 : 0);
+})().catch((e) => { console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
