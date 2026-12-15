@@ -88,8 +88,12 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
         val anclas = try { book().anclas() } catch (e: Throwable) { throw IOException("REPOSO ancla ilegible: ${e.javaClass.simpleName}") }
         val ancla = anclas.maxOrNull() ?: 0L
         val p = abrir(key, NOMBRE); val b = abrir(key, BAK)
-        // r2 punto 2: vale G ≥ ancla, o G = un alias que sigue vivo (caída entre crear el alias G' y publicar G': el viejo aún no se borró)
-        val validos = listOfNotNull(p, b).filter { it.g >= ancla || it.g in anclas }
+        // r2 punto 2 + validador v1 (13:10): con DOS o más alias vivos hubo una caída entre crear el alias G' y publicar G' (el viejo aún no
+        // se soltó): vale G ≥ el segundo mayor (el manifiesto puede ir varias escrituras no críticas por delante del alias viejo). Con UNO
+        // solo, G ≥ ancla; menos es un manifiesto restaurado (rollback).
+        val orden = anclas.sortedDescending()
+        val piso = if (orden.size >= 2) orden[1] else ancla
+        val validos = listOfNotNull(p, b).filter { it.g >= piso }
         val hay = File(dir, NOMBRE).exists() || File(dir, BAK).exists()
         val v3 = try { book().v3() } catch (e: Throwable) { true }
         val (d, e) = when {

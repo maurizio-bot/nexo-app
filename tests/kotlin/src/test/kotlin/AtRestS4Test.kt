@@ -89,6 +89,26 @@ class AtRestS4Test {
         assertEquals(1, b.anclas().size)
     }
 
+    @Test fun s4V1_CaidaEnElAnclaPeriodicaTrasNoCriticasSeLee() {
+        // validador v1 (13:10): escritura crítica (alias G), 3 no críticas (manifiesto G+3), alias G+4 creado y caída antes de publicar
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); s.write(RED, "1"); s.write(RED, "2"); s.write(RED, "3")
+        b.setAncla(b.anclas().max() + 4)
+        val s2 = store(d, k, b) // el teléfono vuelve a arrancar
+        assertEquals("3", s2.read(RED)); assertEquals("a", s2.read(CLAVE))
+        s2.write(RED, "4"); assertEquals("4", s2.read(RED))
+    }
+
+    @Test fun s4V1_UnSoloAliasYManifiestoViejoEsRollback() {
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); val viejo = copia(d)
+        s.write(CLAVE, "b") // ancla nueva; el alias viejo se suelta
+        assertEquals(1, b.anclas().size)
+        restaura(d, viejo)
+        val s2 = store(d, k, b)
+        assertFailsWith<IOException> { s2.read(CLAVE) }
+    }
+
     @Test fun s4CondicionA_CaidaEntreBakYPrincipalMandaElDeMayorG() {
         val d = tmp(); val k = key(); val s = store(d, k)
         s.write(RED, "1"); val principalViejo = f(d, AtRestManifiesto.NOMBRE).readBytes()
