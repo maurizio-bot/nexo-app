@@ -94,4 +94,30 @@ P._peerNexoId = function() {
   try { if (_isLanDevice(dev)) return _normId(String(dev).replace(/^lan:/i, '')); } catch (e) {}
   try { return _normId(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_normMac(dev))) || ''; } catch (e) { return ''; }
 };
+// D2 (diag. APK 3479: tras ~2,5 h en segundo plano la ventana de un texto sin enlace solo crecía 3,8→30 s y esperaba sin probar el buzón):
+// un TEXTO por internet cuya ventana vence sin enlace (el contacto ausente o mis relés cerrados) y con el buzón disponible
+// (mailboxOk: tengo internet y es contacto de red) manda por el buzón los trozos de la ventana que ningún relé guardó, con el MISMO
+// msgId (el receptor deduplica por msgId: ble_receive.js _receivedMessageIds; los trozos tardíos, ble_ack_incoming.js) y SIN gastar
+// reintento. Sin internet propio pide reabrir relés (tick). Archivos: no entran (sus trozos son muchos; tienen su propio calendario).
+P._buzonVentana = function() {
+  var self = this, net = self.ble && self.ble.net;
+  if (self.type !== 'chat' || !_isNetDevice(self.deviceId) || !net) return false;
+  var nx = '';
+  try {
+    if (typeof net.online === 'function' && !net.online()) { if (typeof net.tick === 'function') net.tick(); return false; }
+    nx = _normId((self.meta && self.meta.dst) || (self.ackSystem && self.ackSystem._resolveNexoId(self.deviceId)));
+    if (!nx || typeof net.mailboxOk !== 'function' || !net.mailboxOk(nx)) return false;
+  } catch (e) { return false; }
+  if (self._buzonBusy) return true;
+  var pend = [];
+  for (var i = self._windowStartAtSend; i < self._windowEndAtSend; i++) if (!self.ackedMask[i] && !self._netStoredRecently(i)) pend.push(i);
+  if (!pend.length) return true; // ya están en un relé: se espera el ✓✓
+  self._buzonBusy = true;
+  console.log('[ChatStream] Ventana sin enlace con el buzón disponible: ' + pend.length + ' trozo(s) por el buzón con el mismo id, sin gastar reintento msgId=' + self.msgId); // i18n-ok: registro
+  (function next(k) {
+    if (k >= pend.length || self.aborted) { self._buzonBusy = false; return; }
+    self._sendChunk(pend[k]).then(function() { self._noteNetStored(pend[k]); setTimeout(function() { next(k + 1); }, self.pacingDelayMs || 0); }).catch(function() { self._buzonBusy = false; });
+  })(0);
+  return true;
+};
 export { P as streamPath, _bleMax };

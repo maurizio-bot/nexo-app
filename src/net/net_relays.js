@@ -71,6 +71,7 @@ export const netRelays = {
     ws.onopen = function() {
       r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; this._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
+      self._fgFirstOpen(); // D2: primer relé abierto tras volver del fondo (registro)
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
       self._subscribe(r);
       self._nip11(r); // 13-12 (archivos grandes por relés): sus topes anunciados, una vez al día
