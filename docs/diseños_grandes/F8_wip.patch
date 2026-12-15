@@ -1,0 +1,188 @@
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LanHub.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LanHub.kt
+index dd46a36..dc928e5 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LanHub.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/LanHub.kt
+@@ -44,6 +44,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+     interface Listener {
+         fun onUp(nx: String)
+         fun onDown(nx: String)
++        // F8: con el motivo del cierre; por defecto lo ignora (los oyentes viejos y las pruebas no cambian)
++        fun onDown(nx: String, motivo: String) { onDown(nx) }
+         fun onMessage(nx: String, text: String)
+         fun onLog(level: String, message: String) {}
+     }
+@@ -140,19 +142,19 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+         conns.values.toList().forEach { c ->
+             val quiet = now - c.lastRx
+             if (slept && quiet > deadMs - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
+-            if (quiet > deadMs && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s: se cierra"); drop(c) }
+-            else try { c.write("{\"h\":0,\"ts\":$now}") } catch (e: Exception) { drop(c) }
++            if (quiet > deadMs && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s: se cierra"); drop(c, "silencio ${quiet / 1000} s") }
++            else try { c.write("{\"h\":0,\"ts\":$now}") } catch (e: Exception) { drop(c, "escritura: ${e.message}") }
+         }
+     }
+ 
+     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
+     fun send(nx: String, text: String): Boolean {
+         val c = conns[nx.lowercase()] ?: return false
+-        return try { c.write(text); true } catch (e: Exception) { drop(c); false }
++        return try { c.write(text); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
+     }
+ 
+     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
+-    fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it) } }
++    fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it, "cierre propio") } }
+ 
+     fun isUp(nx: String): Boolean = conns.containsKey(nx.lowercase())
+ 
+@@ -173,7 +175,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+         // Se vacía con poll() (no iterando): los hilos de lectura pueden quitar de la cola a la vez y un iterador
+         // sobre ella lanzaría NoSuchElementException (visto en CI).
+         while (true) { (preAuth.poll() ?: break).close() }
+-        conns.values.toList().forEach { drop(it) }
++        conns.values.toList().forEach { drop(it, "parada") }
+     }
+ 
+     private fun handle(c: Conn) {
+@@ -188,6 +190,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+             old.close(); evicted++
+         }
+         if (evicted > 0) listener.onLog("WARN", "Wi-Fi: $evicted conexión(es) sin saludar cerradas (tope $MAX_PREAUTH)")
++        var motivo = "fin de la lectura" // F8: lo que ve onDown si el bucle acaba sin excepción (el otro cerró limpio)
+         Thread({
+             try {
+                 c.socket.tcpNoDelay = true
+@@ -224,14 +227,16 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+                     listener.onMessage(nx, f)
+                 }
+             } catch (e: Exception) {
++                motivo = "lectura: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()
+                 if (c.nx != null) listener.onLog("INFO", "conexión con ${c.nx} cerrada: ${e.message}")
+             } catch (t: Throwable) {
+                 // Auditoría (ronda 2774): un fallo grave al leer (p. ej. StackOverflowError por un JSON muy anidado que se
+                 // colara) cierra solo esta conexión; antes mataba toda la app (un Error se escapa de catch(Exception)).
++                motivo = "fallo grave: ${t.javaClass.simpleName}"
+                 listener.onLog("WARN", "conexión cerrada por un fallo grave: ${t.message}")
+             } finally {
+                 preAuth.remove(c)
+-                drop(c)
++                drop(c, motivo)
+             }
+         }, "nexo-lan-read").apply { isDaemon = true }.start()
+     }
+@@ -266,11 +271,12 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
+     fun markVerified(nx: String) { conns[nx.lowercase()]?.verified = true }
+     fun isVerified(nx: String): Boolean = conns[nx.lowercase()]?.verified == true
+ 
+-    private fun drop(c: Conn) {
++    // F8 (diag 3513): el MOTIVO del cierre viaja hasta el diagnóstico (silencio N s | escritura | lectura | cierre propio | parada | otra conexión)
++    private fun drop(c: Conn, motivo: String) {
+         c.close()
+         val nx = c.nx ?: return
+         val removed = synchronized(this) { if (conns[nx] === c) { conns.remove(nx); true } else false }
+-        if (removed) listener.onDown(nx)
++        if (removed) listener.onDown(nx, motivo)
+     }
+ 
+     private fun readFrame(input: DataInputStream, max: Int = MAX_FRAME): String =
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginLan.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginLan.kt
+index cf19b9f..37d8eb6 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginLan.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginLan.kt
+@@ -75,7 +75,8 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
+         // (ronda 2772: tiempos con elapsedRealtime, que cuenta con el teléfono dormido; ver LanHub.tick)
+         val hub = lanHub ?: LanHub({ lanMyId }, object : LanHub.Listener {
+             override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); notifyListeners("onLanUp", JSObject().put("nx", nx), true) }
+-            override fun onDown(nx: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx"); outboxLanDown(nx); notifyListeners("onLanDown", JSObject().put("nx", nx), true) }
++            override fun onDown(nx: String) { onDown(nx, "") }
++            override fun onDown(nx: String, motivo: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx ($motivo)"); outboxLanDown(nx); notifyListeners("onLanDown", JSObject().put("nx", nx).put("motivo", motivo), true) }
+             override fun onMessage(nx: String, text: String) {
+                 if (outboxLanHeard(nx, text)) return // E3 dormida: reto de la bandeja o reenviado para otro (ya atendido por el nativo)
+                 backgroundNotify(text, null, nx); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true)
+diff --git a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTor.kt b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTor.kt
+index 2189cbe..b822cae 100644
+--- a/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTor.kt
++++ b/plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginTor.kt
+@@ -46,6 +46,7 @@ internal fun NexoBlePlugin.torStartImpl(call: PluginCall) {
+             val hub = torHub ?: LanHub({ nx }, object : LanHub.Listener {
+                 override fun onUp(nx: String) { remLog("INFO", "TOR", "Conectado con $nx por Tor"); notifyListeners("onTorUp", JSObject().put("nx", nx), true) }
+                 override fun onDown(nx: String) { notifyListeners("onTorDown", JSObject().put("nx", nx), true) }
++                override fun onDown(nx: String, motivo: String) { notifyListeners("onTorDown", JSObject().put("nx", nx), true) }
+                 override fun onMessage(nx: String, text: String) { notifyListeners("onTorMessage", JSObject().put("nx", nx).put("content", text), true) }
+                 override fun onLog(level: String, message: String) { remLog(level, "TOR", message) }
+             }, 15000L, 90000L, proxy, java.net.InetAddress.getByName("127.0.0.1"), { android.os.SystemClock.elapsedRealtime() }).also { torHub = it }
+diff --git a/src/core/ruta/diag_v2.js b/src/core/ruta/diag_v2.js
+index a21199f..804bace 100644
+--- a/src/core/ruta/diag_v2.js
++++ b/src/core/ruta/diag_v2.js
+@@ -46,7 +46,7 @@ export function cambiosEnlace(nx, antes, h, ms) {
+     if (up) estado[c] = antes[c] || ms;
+     if (primera) return;
+     if (up && !antes[c]) lineas.push(linea('ENL+', { ctc: ctc(nx), cam: cam(c) }, ms));
+-    else if (!up && antes[c]) lineas.push(linea('ENL-', { ctc: ctc(nx), cam: cam(c), dur: Math.round((ms - antes[c]) / 1000) + 's' }, ms));
++    else if (!up && antes[c]) lineas.push(linea('ENL-', { ctc: ctc(nx), cam: cam(c), dur: Math.round((ms - antes[c]) / 1000) + 's', mot: h && h.motivo && h.motivo[c] }, ms)); // F8: por qué cayó (silencio N s | escritura | lectura…)
+   });
+   return { estado: estado, lineas: lineas };
+ }
+diff --git a/src/ui/ble_startup.js b/src/ui/ble_startup.js
+index 66c0775..a7e3e04 100644
+--- a/src/ui/ble_startup.js
++++ b/src/ui/ble_startup.js
+@@ -241,6 +241,7 @@ export const bleStartup = {
+     try {
+       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
+       else h.lan = !!(this.lan && this.lan.canReach(nx));
++    try { var mo = this.lan && typeof this.lan.motivoCorte === 'function' ? this.lan.motivoCorte(nx) : ''; if (mo) h.motivo = { lan: mo }; } catch (e) {} // F8: el último motivo de corte del Wi-Fi local, para ENL-
+     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
+     var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
+     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
+diff --git a/src/ui/lan.js b/src/ui/lan.js
+index 1ab9d36..fd57bb3 100644
+--- a/src/ui/lan.js
++++ b/src/ui/lan.js
+@@ -263,14 +263,18 @@ export class LanLink {
+   _onUp(ev) {
+     var nx = _nid(ev && ev.nx);
+     if (!nx) return;
++    if (this._motivos) this._motivos.delete(nx); // F8: enlace nuevo, motivo viejo fuera
+     var l = this.links.get(nx);
+     if (!l) { l = { routable: false }; this.links.set(nx, l); }
+     l.up = true; l.verified = false; l.nonce = null; l.upAt = Date.now(); l.verifyAt = 0;
+     this._verify(nx);
+   }
+ 
++  motivoCorte(nx) { var m = this._motivos && this._motivos.get(_nid(nx)); return m || ''; }
+   _onDown(ev) {
+     var nx = _nid(ev && ev.nx), l = this.links.get(nx);
++    // F8 (diag 3513): el MOTIVO del cierre (nativo: silencio N s | escritura | lectura | cierre propio…) llega al diagnóstico ENL-
++    if (ev && ev.motivo) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
+     if (!l) return;
+     l.up = false; l.verified = false;
+     if (!l.routable) { this.links.delete(nx); return; }
+@@ -298,6 +302,7 @@ export class LanLink {
+   _wdWhy(nx) { return this._wdAddr(nx) ? 'se cerró el grupo de Wi-Fi Direct' : 'este teléfono no tiene Wi-Fi'; } // i18n-ok: registro
+   _giveUp(nx, why) {
+     var l = this.links.get(nx);
++    this._motivos = this._motivos || new Map(); if (!this._motivos.has(nx)) this._motivos.set(nx, 'abandono: ' + String(why || '').slice(0, 60)); // F8: sin motivo nativo, el del abandono
+     this.links.delete(nx);
+     // 3272 (COLA 3, vivo 20-11: reintentaba la dirección del grupo de Wi-Fi Direct ya caído, ENETUNREACH): esa dirección murió con el
+     // grupo; se olvida y la próxima conexión espera a que la búsqueda dé la buena. (Antes el aviso decía «este teléfono no tiene Wi-Fi».)
+diff --git a/tests/sim/diagagrupa.js b/tests/sim/diagagrupa.js
+index c85a53c..f8f50de 100644
+--- a/tests/sim/diagagrupa.js
++++ b/tests/sim/diagagrupa.js
+@@ -44,7 +44,13 @@ const { importSrc, buildDir } = require('./srcmod');
+     p3.lineas.length === 1 && p3.lineas[0] === '10:01:05.000 ENL- ctc=…de12 cam=BT dur=65s' && p4.lineas.length === 0 && p3.estado.lan === t0 + 5000;
+   const bs = fs.readFileSync(path.join(buildDir, 'src/ui/ble_startup.js'), 'utf8');
+   r.G3_conectado = /_rutaEnl\(this, nx, h\)/.test(bs) && /dv2\.cambiosEnlace\(/.test(bs);
+-  const ok = ['G1_firma_leida', 'G3_enl', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
++  // F8 (diag 3513): el MOTIVO del corte del Wi-Fi local llega a la línea ENL- (y sin motivo la línea queda como siempre)
++  const q1 = cambiosEnlace(nx, p2.estado, { net: true, motivo: { lan: 'silencio 31 s' } }, t0 + 65000), q2 = cambiosEnlace(nx, p2.estado, { net: true }, t0 + 65000);
++  const kt = (f) => fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
++  r.F8_motivo_enl = q1.lineas.length === 2 && / ENL- ctc=…de12 cam=WL dur=60s mot=silencio_31_s$/.test(q1.lineas[1]) && q2.lineas.length === 2 && !q2.lineas.some((l) => /mot=/.test(l));
++  r.F8_motivo_nativo = /drop\(c, "silencio \$\{quiet \/ 1000\} s"\)/.test(kt('LanHub.kt')) && /fun onDown\(nx: String, motivo: String\)/.test(kt('LanHub.kt')) && /put\("motivo", motivo\)/.test(kt('PluginLan.kt'));
++  if (!r.F8_motivo_enl) r.f8l = q1.lineas;
++  const ok = ['G1_firma_leida', 'G3_enl', 'F8_motivo_enl', 'F8_motivo_nativo', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
+   r.resultado = ok ? 'OK' : 'FALLO';
+   console.log('DIAGAGRUPA ' + JSON.stringify(r));
+   process.exit(ok ? 0 : 1);
