@@ -5,7 +5,7 @@
 **Orden:** chicos 8, 9 (A) → seguridad (cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
 ## Ahora — LOTES (FOCO 13, revisora session_011rdCWUw3xdhKLunTPtaYWx, 15-12 22:35 UTC)
-Hechos (publicados en APK): **F 9/31** (F1, F2, F3, F4, F6, F7, F8=14 E7a/E7b, F17, F18 prob.), **S 5/26** (S3, S4, S10, S11, S12). En vuelo: D1+F5 e1–e2 rev/74215c8 (CI), S6 r4 rev/e09883b verde, F5 e3–e6 APR (CONF pedida), S13 P-7 CAMBIOS→arreglo, «F8-LAN» (Wi-Fi local ~100 s, diseño r2 APR; no es el F8 de la lista) en código B17.
+Hechos (publicados en APK): **F 9/31** (F1, F2, F3, F4, F6, F7, F8=14 E7a/E7b, F17, F18 prob.), **S 5/26** (S3, S4, S10, S11, S12). APK 3518 = D1+F5 e1–e2 (23:00). En vuelo: S6 r4 rev/e09883b verde, F5 e3–e6 APR (CONF pedida), S13 P-7 CAMBIOS→arreglo, «F8-LAN» (Wi-Fi local ~100 s, diseño r2 APR; no es el F8 de la lista) en código B17.
 Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por lote):
 - L1 alta · fénix/copia · S1, S18 (S2 espera dueño) · fenix*.js, copia_cripto.js · CONF cripto · grande
 - L2 alta · llamada de grupo/internet · F12, S6 resto, S26-tasa · group_call.js, call_group_media.js, gcall_bridge.js · CONF caminos · grande
