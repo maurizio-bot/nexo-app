@@ -194,7 +194,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   const onInApk = feEnabled();
   delete window.NEXO_BUILD;
   r.E10 = { consumido: h10, apuntado: ignoredLog, llave: c10.list[0].publicKey === A0.ik ? 'vieja' : 'nueva', atestacion: offAttest, conserva_llave_nueva: offRestore, encendido_en_apk_con_numero: onInApk, por_defecto: FE.FE_ON_DEFAULT };
-  r.E10_ok = h10 === true && ignoredLog && r.E10.llave === 'vieja' && offAttest === null && offRestore === false && onInApk === false && FE.FE_ON_DEFAULT === false;
+  r.E10_ok = h10 === true && ignoredLog && r.E10.llave === 'vieja' && offAttest === null && offRestore === false && onInApk === true && FE.FE_ON_DEFAULT === true; // P2·S3: encendido para todos (antes: apagado en APK numérica)
 
   // E11: los enganches de fenix.js (guardián y teléfono nuevo)
   const e2e = await importSrc('vault/e2e_crypto.js');
@@ -252,6 +252,45 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   const a13 = await g13.attest(A, { pk: A1.ik, fe: { n: R.n, nk: A1.sk } });
   r.E13 = { atestacion_tras_veto: a13 };
   r.E13_ok = a13 === null;
+  // E20 (P2·S3, E-9): el veto caduca a los 7 días. Guardián con veto de hace 8 d → vuelve a dar fe ante el registro nuevo; de hace 6 d → no.
+  // Hora de veto en el futuro = ahora. Contraprueba: NEXO_FENIX_ENTORNO = false lo apaga en desarrollo.
+  const D = 24 * 3600 * 1000;
+  const g20 = (dias) => mkEnt(G[0], GK[0], { list: [{ nexoId: A, publicKey: A0.ik, fe: { ep: 0, vt: { 1: { ts: Date.now() - dias * D, rk: 1 } } } }] }, {});
+  const a20viejo = await g20(8).attest(A, { pk: A1.ik, fe: { n: R.n, nk: A1.sk } });
+  const a20vivo = await g20(6).attest(A, { pk: A1.ik, fe: { n: R.n, nk: A1.sk } });
+  const c20 = { publicKey: A0.ik }, now20 = Date.now();
+  FE.feApplyVeto(c20, { nx: A, ep: 1, ts: now20 + 365 * D, au: 'lock' }, 'store', now20);
+  const { cc: c20b, e: e20 } = fresh();
+  const old20 = c20b.list.find((x) => x.nexoId === A) || c20b.list[0];
+  old20.fe = { ep: 0, vt: { 1: { ts: Date.now() - 8 * D, rk: 1 } } };
+  const rec20 = await e20.onRecord(R, 'devA1');
+  window.NEXO_FENIX_ENTORNO = false; const off20 = feEnabled(); window.NEXO_FENIX_ENTORNO = true;
+  r.E20 = { fe_tras_8d: !!a20viejo, fe_tras_6d: !!a20vivo, veto_futuro_ts: (c20.fe.vt[1] || {}).ts === now20, registro_tras_8d: rec20, apagado_en_dev: off20 };
+  r.E20_ok = r.E20.fe_tras_8d && !r.E20.fe_tras_6d && r.E20.veto_futuro_ts && rec20 === 'accepted' && off20 === false;
+  // E20b (validador 12:50, e1): pasados 7 d el veto ya no frena, pero SIGUE anulando las atestaciones de ANTES de él: un registro con
+  // atestaciones anteriores al veto vencido no vuelve a valer; las posteriores valen (E20).
+  const { cc: c20c, e: e20c } = fresh();
+  const old20c = c20c.list.find((x) => x.nexoId === A) || c20c.list[0];
+  const vt20 = Date.now() - 8 * D;
+  old20c.fe = { ep: 0, vt: { 1: { ts: vt20, rk: 1 } } };
+  const mkRec20 = async (tAtt, ch) => {
+    const n = ch.repeat(32), at = [];
+    for (let i = 0; i < 3; i++) at.push(await feAttest(GK[i].sign, { nx: A, ep: 1, n, oldIk: A0.ik, nwIk: A1.ik, nwSk: A1.sk, g: G[i], ts: tAtt, ev: ['sh'] }));
+    return feBuildRecord(A1.sign, { nx: A, ep: 1, ts: tAtt + 1000, n, old: { ik: A0.ik, sk: A0.sk }, nw: { ik: A1.ik, sk: A1.sk }, t: 3, att: at, ros: acc.ros });
+  };
+  const antes20 = await e20c.onRecord(await mkRec20(vt20 - 1000, 'd'), 'devA1');
+  r.E20b = { atestaciones_de_antes_del_veto_vencido: antes20 };
+  r.E20b_ok = antes20 === 'vetoed'; // las posteriores al veto valen: E20 (rec20 accepted)
+  // E20c (revisora 15:03): un «sí, soy yo» ANTERIOR a un veto cuyo plazo ya venció tampoco revive (ap null): con 1 sola atestación no basta
+  const { cc: c20d, e: e20d } = fresh();
+  const old20d = c20d.list.find((x) => x.nexoId === A) || c20d.list[0];
+  const nC = 'b'.repeat(32), tNow = Date.now();
+  old20d.fe = { ep: 0, vt: { 1: { ts: tNow - 8 * D, rk: 1 } }, ap: { ep: 1, n: nC, nik: A1.ik, nsk: A1.sk, ts: tNow - 9 * D } };
+  const at20d = [await feAttest(GK[0].sign, { nx: A, ep: 1, n: nC, oldIk: A0.ik, nwIk: A1.ik, nwSk: A1.sk, g: G[0], ts: tNow, ev: ['sh'] })];
+  const rec20d = await feBuildRecord(A1.sign, { nx: A, ep: 1, ts: tNow + 1000, n: nC, old: { ik: A0.ik, sk: A0.sk }, nw: { ik: A1.ik, sk: A1.sk }, t: 3, att: at20d, ros: acc.ros });
+  const res20d = await e20d.onRecord(rec20d, 'devA1');
+  r.E20c = { si_anterior_a_veto_vencido: res20d };
+  r.E20c_ok = res20d !== 'accepted';
 
   // E14 (3149): una copia hecha CON Fénix Entorno (sin llaves privadas) recuperada con el interruptor APAGADO no escribe la
   // identidad ni el estado de cifrado incompletos (antes: identidad sin privada y llave de firma sin privada en disco)
@@ -378,7 +417,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   // Higiene: ninguna llave privada en el registro
   r.privadas_en_registro = logs.filter((l) => /"d":"|privJwk|secreto/.test(l)).length;
   console.log = oLog; console.warn = oWarn;
-  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.privadas_en_registro === 0;
+  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E20b_ok && r.E20c_ok && r.privadas_en_registro === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FENIXENTORNO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

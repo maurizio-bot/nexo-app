@@ -19,6 +19,9 @@ object NetBgBackoff {
     // 3188 (diagnóstico automático S24 3082 17-11 04:04): de noche se cerraron 3 de los 4 relés (00:14, 00:14, 01:43) y el registro
     // no decía si volvían: solo se anotaba el cierre (abrir de nuevo y los intentos fallidos eran mudos). Ahora se anota la vuelta
     // («abierta otra vez tras N min») y los intentos fallidos 1, 2, 4, 8, 16… (una noche con la red caída: ~7 líneas por relé).
+    // F6 r1 (15-12): «equal jitter» (AWS): la espera queda al azar entre la mitad y el total, así dos teléfonos (o dos relés) que
+    // fallaron a la vez no reintentan en ráfaga en el mismo instante; sigue creciendo como antes. `rnd` en [0, 1).
+    fun conJitter(delayMs: Long, rnd: Double): Long = delayMs / 2 + (delayMs / 2 * rnd.coerceIn(0.0, 0.999999)).toLong()
     fun logFailedTry(fails: Int): Boolean = fails > 0 && (fails <= 2 || (fails and (fails - 1)) == 0)
     fun reopenNote(closedAt: Long, now: Long): String? {
         if (closedAt <= 0L || now < closedAt) return null

@@ -23,18 +23,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <it-IT>
 - Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
+- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
+- Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
 </it-IT>
 <en-US>
 - Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
+- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
+- Anything that failed to send is retried on its own, even with the app closed.
 </en-US>
 <pt-BR>
 - Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
+- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
+- O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
 - Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
+- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
+- Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
@@ -42,7 +52,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3497 (15-12-2026)
 - Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
-- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
 - Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
 
 ### APK 3490 (15-12-2026)
