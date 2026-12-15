@@ -207,6 +207,32 @@ const MIN = 60000;
   r.F2_pin_bueno_abre = gotK === (fxA().state || {}).k && !!gotK;
   r.F2_contador_a_cero = lock().n === 0;
 
+  // ---------- R10 (PAREJAS P1·S1, R-10): la sal del PIN va atada a su pieza; la parte en persona manda (validador r1) ----------
+  // Roja F3i-b: pieza buena en persona + 3 por internet de claves distintas con la MISMA sal falsa → se usa la de la pieza en persona
+  // (antes la última pisaba r.pz: el PIN bueno fallaba y gastaba un intento). Un PIN malo con varias combinaciones = 1 fallo.
+  const hx = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+  const falsa = (pc, i, s) => Object.assign({}, pc, { share: hx(64), kb: undefined, pz: Object.assign({}, pc.pz, { s: s }), gs: ['nxfa1se00' + i] });
+  await startN(true);
+  const pcR = piece(true), salF = hx(32);
+  for (let i = 0; i < 3; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, salF), idB, { net: true, s: 'clave' + i + hx(8) });
+  const rr = fxN().recovery;
+  r.R10_pz_en_persona = !!(rr.pz && rr.pz[idA] && rr.pz[idA].s === pcR.pz.s);
+  r.R10_gs_sin_extranos = !Object.keys((rr.gs && rr.gs[idA]) || {}).some((g) => /^nxfa1se/.test(g));
+  await fxN().recoveryPin('13579135');
+  r.R10_pin_malo_un_fallo = last().state === 'pin_bad' && lock().n === 1;
+  unlock();
+  await fxN().recoveryPin('24681357');
+  r.R10_pin_bueno_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // Cond. 3: ráfaga de 50 por internet de claves distintas en un minuto + la buena de cerca → entran ≤ 30, las demás con _omitido, y abre
+  const omit = []; const om0 = N.bi._omitido; N.bi._omitido = function (nx, id, m, k) { omit.push(k); };
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); };
+  for (let i = 0; i < 50; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, hx(32)), idB, { net: true, s: 'rafaga' + i + hx(8) });
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  N.bi._omitido = om0;
+  r.R10_rafaga_tope = Object.keys(fxN().recovery.pieces[idA] || {}).length <= 31 && omit.filter((k) => k === 'fx_tope_min').length >= 19;
+  await fxN().recoveryPin('24681357');
+  r.R10_rafaga_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);
   r.F4_pide_pin = last().state === 'need_pin';

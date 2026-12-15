@@ -42,6 +42,11 @@ var REC_MAX_POR_CLAVE = 3; // números distintos que trae una misma clave para u
 // persona (kb) solo vale de cerca (el que manda solo la pone por Bluetooth directo): por internet se ignora. Topes por cuenta de grupos,
 // de kb y de copias por grupo; con el tope lleno entra el que llega y sale el de más fallos (empate: el más nuevo), como con los trozos.
 var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
+// R-10 (PAREJAS P1·S1; revisora 08:09 cond. 1, validador 08:15 r1): «≥2 claves distintas» se compra con claves baratas (Sybil), la cercanía
+// no. Tope GLOBAL por cuenta para lo que llega por red de claves nunca vistas de cerca: piezas nuevas por minuto y candidatos vivos; lo de
+// cerca (Bluetooth directo) entra siempre (si el tope está lleno sale el candidato por red más nuevo de una clave no vista de cerca)
+var REC_NET_MIN = 30, REC_VIVOS = 64, REC_GS_MAX = 64;
+function _pzSig(pz) { return pz ? pz.s + '|' + pz.i : ''; }
 function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
 // Los grupos (ep, t, n) de una cuenta: { g: { ep, t, n, pcs: [candidatos], nums, f } }
 function _recGrupos(pcs) {
@@ -352,7 +357,7 @@ export var fenixRecMixin = {
   // (una recuperación hecha a mano —pruebas, versiones anteriores— puede no traer los campos nuevos)
   _recNorm() {
     var r = this.recovery;
-    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz', 'fq', 'sas'].forEach(function(k) { if (!r[k]) r[k] = {}; });
+    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz', 'fq', 'sas', 'rate'].forEach(function(k) { if (!r[k]) r[k] = {}; });
     // (F3f: candidatos de antes, sin grupo ni «quién»)
     if (r) Object.keys(r.pieces).forEach(function(o) { var pcs = r.pieces[o] || {}; Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (!c.g) c.g = _recGrupo(c); if (!c.q) c.q = c.sk || ('@' + _nid(c.by)); }); });
     return r;
@@ -459,6 +464,7 @@ export var fenixRecMixin = {
     var quien = sk || ('@' + by);
     var grupo = _recGrupo(p);
     var key = grupo + '|' + p.idx + '|' + quien;
+    if (!pcs[key] && !this._recTope(r, o, pcs, net, quien, p.idx)) return;
     if (!pcs[key]) {
       var mismoNum = 0, numsClave = {}, grupos = _recGrupos(pcs);
       if (!grupos[grupo] && Object.keys(grupos).length >= REC_MAX_GRUPOS) this._recSaleGrupo(r, o, grupos, by);
@@ -484,13 +490,72 @@ export var fenixRecMixin = {
       if (kbG) this._recKb(r, o, kbG);
       this._recKb(r, o, kb);
     }
-    if (Array.isArray(p.gs)) p.gs.slice(0, 20).forEach(function(g) { g = _nid(g); if (_isNx(g)) (r.gs[o] = r.gs[o] || {})[g] = 1; });
-    if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) r.pz[o] = { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined };
+    // R-10: la sal del PIN (pz) y la lista de guardianes (gs) van ATADAS a su pieza (antes eran globales por cuenta: la última pisaba, y
+    // una sal ajena gastaba intentos de PIN y la llamada OPRF del guardián; gs sin tope mandaba 'fq' a extraños). _recPzGs elige.
+    var c0 = pcs[key];
+    c0.pz = (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) ? { s: p.pz.s, i: Number(p.pz.i), op: /^[0-9a-f]{16}$/.test(p.pz.op || '') ? p.pz.op : undefined } : null;
+    c0.gs = Array.isArray(p.gs) ? p.gs.slice(0, 20).map(_nid).filter(_isNx) : [];
+    this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);
+  },
+  // R-10 (cond. 1 y 3): ¿entra un candidato NUEVO? Lo de cerca siempre (si no cabe, sale el más nuevo por red de una clave nunca vista de
+  // cerca); por red, solo dentro del tope por minuto y de vivos, salvo claves ya vistas de cerca. Lo descartado deja _omitido(motivo).
+  _recTope(r, o, pcs, net, quien, idx) {
+    var ks = Object.keys(pcs), deCerca = {};
+    ks.forEach(function(k) { if (!pcs[k].net) deCerca[pcs[k].q] = 1; });
+    if (!net) {
+      if (ks.length >= REC_VIVOS) {
+        var sale = null;
+        ks.forEach(function(k) { var c = pcs[k]; if (c.net && !deCerca[c.q] && (!sale || (c.at || 0) > (pcs[sale].at || 0))) sale = k; });
+        if (sale) { delete pcs[sale]; this._recOmitido(o, idx, 'tope de candidatos lleno: sale el más nuevo por internet para el de cerca', 'fx_tope_vivos'); }
+      }
+      return true;
+    }
+    if (deCerca[quien]) return true;
+    var now = Date.now(), rt = r.rate[o];
+    if (!rt || now - rt.t0 >= 60000) rt = r.rate[o] = { t0: now, n: 0 };
+    if (rt.n >= REC_NET_MIN) { this._recOmitido(o, idx, 'más de ' + REC_NET_MIN + ' fragmentos por internet en un minuto', 'fx_tope_min'); return false; }
+    if (ks.length >= REC_VIVOS) { this._recOmitido(o, idx, 'ya hay ' + REC_VIVOS + ' candidatos', 'fx_tope_vivos'); return false; }
+    rt.n++;
+    return true;
+  },
+  _recOmitido(o, idx, motivo, clave) {
+    console.warn('[FENIX] Fragmento ' + idx + ' de ' + o + ' por internet no entra: ' + motivo); // i18n-ok: registro
+    try { if (this.ble && typeof this.ble._omitido === 'function') this.ble._omitido(o, 'fx' + idx, motivo, clave); } catch (e) {}
+  },
+  // R-10: qué sal (pz) y qué guardianes (gs) valen para la cuenta o. r1 (validador): si hay pieza CON la parte en persona (kb, solo de
+  // cerca), su pz manda. Si no (copias de antes de FX_RULE): la que trae alguien de cerca, o la citada por ≥ 2 claves distintas; empate,
+  // la más reciente. gs solo de piezas de cerca o con esa misma pz (y con tope); sin pz elegida, solo de cerca.
+  _recPzGs(r, o) {
+    var pcs = r.pieces[o] || {}, ancla = null, votos = {};
+    Object.keys(pcs).forEach(function(k) {
+      var c = pcs[k]; if (!c.pz) return;
+      if (c.kb && !c.net && (!ancla || (c.at || 0) > (ancla.at || 0))) ancla = c;
+      var sg = _pzSig(c.pz), v = votos[sg] = votos[sg] || { pz: c.pz, q: {}, bt: false, at: 0 };
+      v.q[c.q] = 1; if (!c.net) v.bt = true; v.at = Math.max(v.at, c.at || 0);
+    });
+    var pz = ancla ? ancla.pz : null;
+    if (!pz) {
+      var best = null;
+      Object.keys(votos).forEach(function(sg) {
+        var v = votos[sg], n = Object.keys(v.q).length; if (!v.bt && n < 2) return;
+        var b = best && votos[best], nb = b && Object.keys(b.q).length;
+        if (!b || (v.bt && !b.bt) || (v.bt === b.bt && (n > nb || (n === nb && v.at > b.at)))) best = sg;
+      });
+      pz = best ? votos[best].pz : null;
+    }
+    if (pz) r.pz[o] = pz; else delete r.pz[o];
+    var sig = _pzSig(pz), gs = {}, ng = 0;
+    Object.keys(pcs).sort(function(a, b) { return ((pcs[a].net ? 1 : 0) - (pcs[b].net ? 1 : 0)) || ((pcs[a].at || 0) - (pcs[b].at || 0)); }).forEach(function(k) {
+      var c = pcs[k]; if (c.net && !(sig && c.pz && _pzSig(c.pz) === sig)) return;
+      (c.gs || []).forEach(function(g) { if (!gs[g] && ng < REC_GS_MAX) { gs[g] = 1; ng++; } });
+    });
+    if (ng) r.gs[o] = gs; else delete r.gs[o];
+    return pz;
   },
   // F3f: con el tope de grupos lleno sale el de más pasadas fallidas (empate: el más lejos de completarse; luego el más nuevo); si sus
   // trozos decían ser de guardianes de la lista, se les vuelve a pedir
@@ -541,7 +606,12 @@ export var fenixRecMixin = {
     // S7b · P-25: cada kb es la de UN guardián (atada a su trozo): se prueba quitándola con cada trozo DE LA COMBINACIÓN (y tal cual:
     // copias de antes). Antes del merge con S2 se derivaba con TODOS los trozos recibidos: 40 extraños = ~80 kb por combinación (F3g_40 > 5 s)
     var kcache = {};
-    var kbs = kbsH.map(_unhex), pz = r.pz[o], kp = null, a2 = null, opEv = null;
+    var kbs = kbsH.map(_unhex), pz = this._recPzGs(r, o), pzS = _pzSig(pz), kp = null, a2 = null, opEv = null;
+    if (pzS) {
+      // R-10: solo los grupos que llegan a t con piezas de ESA sal (o sin sal); si ninguno, se espera sin gastar PIN ni OPRF
+      orden = orden.filter(function(x) { var v = {}; x.pcs.forEach(function(p) { if (!(p.pz && _pzSig(p.pz) !== pzS)) v[p.idx] = 1; }); return Object.keys(v).length >= x.t; });
+      if (!orden.length) { console.log('[FENIX] Aún faltan fragmentos con la sal del PIN buena'); return; } // i18n-ok: registro
+    }
     var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
     if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
     if (pz) {
@@ -579,7 +649,8 @@ export var fenixRecMixin = {
     for (var gi = 0; gi < orden.length && !got && tries < MAX_TRIES; gi++) {
       var gr = orden[gi], t = gr.t;
       // S2 (validador 17:50): primero lo que menos combinaciones fallidas lleva (lo recién llegado se prueba dentro del tope de 300)
-      list = gr.pcs.slice().sort(function(a, b) { return ((a.f || 0) - (b.f || 0)) || (a.idx - b.idx) || ((a.at || 0) - (b.at || 0)); });
+      // R-10: con una sal elegida, la pieza que trae OTRA sal no entra en la combinación (ni gasta el PIN ni la OPRF del guardián)
+      list = gr.pcs.filter(function(p) { return !(pzS && p.pz && _pzSig(p.pz) !== pzS); }).sort(function(a, b) { return ((a.f || 0) - (b.f || 0)) || (a.idx - b.idx) || ((a.at || 0) - (b.at || 0)); });
       // F3g: solo las copias de ESTE grupo y con tope: primero la que trajo alguien de cerca, luego la de menos fallos
       var seen = {}, blobs = list.slice().sort(function(a, b) { return ((a.net ? 1 : 0) - (b.net ? 1 : 0)) || ((a.f || 0) - (b.f || 0)) || ((a.at || 0) - (b.at || 0)); })
         .filter(function(p) { if (!p.blob || seen[p.blob]) return false; seen[p.blob] = 1; return true; }).slice(0, REC_MAX_BLOBS).map(function(p) { return p.blob; });
