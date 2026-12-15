@@ -25,6 +25,6 @@
     "que": "Freno de contexto sobre el contexto TOTAL (FIJOS=0): revisora 140k, A/B 150k totales; caso real 231k frena",
     "aprobado": "15-12 13:03 UTC, orden del dueño por coordinador (Allow); falta su visto en pantalla (modo Default, B5)",
     "sobre": "NEXOCHAT 8c12a3c",
-    "estado": "pendiente de aplicar"
+    "estado": "aplicado (dueño en pantalla 15-12 13:05 UTC «aplica el parche freno_total_15-12.patch»)"
   }
 ]
