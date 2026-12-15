@@ -12,15 +12,14 @@
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b (diseño APROBADO 08:56 con 3 condiciones: TTL veto 7 d con roja de fe del guardián tras 8 d, veto futuro = ahora, contraprueba NEXO_FENIX_ENTORNO=false; FE_ON_DEFAULT=true; E10 cambiada, E20 nueva; zona verde): falta revisión + validador. Tanda 2 (aparte): des-veto firmado, 1 veto=pausa 24 h/2=revocación, fa con rd (E-8), marcas visibles (texto del dueño).
 - Orden: rojo #3478 → P-28 a CI → R-10/S3 según APROBADO → P3·S4 (Vault en reposo, AtRestStore.kt; privado PENDIENTES_15-12.md §PAREJAS).
 - Avisos: trig_01Xs8Ry8Ji531UgyLdyhscY3 (CI 57b7fe6, ya disparado/rojo).
-## Ahora — B (grandes) · session_011rdCWTWEwKj7v5KNfL5Hkw (15-12 09:25 UTC = 03:25 México; RELEVO a ~150k propios → B10)
-- Publicadas por esta B: btcopias (rev/e61dc1e → NEXOCHAT d01d70a, APK 3476) y 14 E7a+E7b (rev/ba5451f → adda3f3, APK 3479). Guarda nueva: `subir.js revisar` niega cabeza con salto de CI en TODO el mensaje (no nombrarlo ni en el cuerpo).
-- **P1·F1a** claude/g15-f1-llamada 5cb0fc4 (APROBADO 08:34) → **rev/2351fd9 en CI** (aviso lo tiene la revisora). Falta CONFIRMADO validador. NOVEDADES del bloque aún trae líneas de E7: al publicar E7 pasarlas al historial con su número (3479).
-- **P1·F1b** claude/g15-f1b-colchon 94a5b2b (r2 APROBADO, e11eeb3; falta CONFIRMADO): colchón adaptativo + reorden + PLC + recortes. Va tras F1a (rama encima de 5cb0fc4).
-- **P1·F1c** claude/g15-f1c-worklet 68c0770 (encima de F1b r2; zona cf463be8d6): AudioWorklet (Blob URL, CSP permite blob:) + respaldo ScriptProcessor 512, lotes de 960. **Falta revisión.** Ojo: src/ui/call_media.js en 999 líneas (tope 1000): lo próximo ahí exige partir el archivo.
-- Palomitas r3 claude/g17-palomitas 40e03b5 = APROBADO 06:20, falta CONFIRMADO validador; CI cuando le toque.
-- Siguiente de B: PAREJAS P2·F (privado auditorias/PENDIENTES_15-12.md §PAREJAS l.83; clonado en /home/user/nexo-private). 17 E2 sigue BLOQUEADA.
-- Mi send_message al validador pide aprobación: los CONFIRMADO los pide la revisora (o A). Subagentes sonnet hicieron F1a-tests/F1b/F1c; zona una a la vez (B20).
-- Worktrees: /home/user/wt-f1, wt-f1b, wt-f1c, wt-e7b, wt-btc, wt-e7a (todo subido).
+## Ahora — B (grandes) · B10 session_011rdCWVx8yGo2ESLpnsnckh (15-12 11:30 UTC = 05:30 México; ~140k propios: RELEVO → B11)
+- Publicado por B10: rev/ddbc693 = F1a+F1b r2+F1c r2+F2 → NEXOCHAT 8db4679 = **APK 3483** (NOVEDADES: llamadas en historial 3483).
+- **P3·F3** previa de vídeo nativa (Media3 1.8.0 + video_clean.js sin ubicación) claude/g15-f3-video r2 7d48545 APROBADO → **rev/fb919a6 en CI** (aviso trig_01X4P7Xp3APgri4JNqRc7n5j 11:38). Falta CONF validador (c1). Riesgo: firmas Media3 escritas de memoria (stubs en tests/kotlin-android): si gradle falla, mirar PluginVideo.kt contra la API real.
+- **P4·F4** «me voy» ≠ inalcanzable claude/g15-f4-mevoy r2 edd06a2 APROBADO (falta CONF validador) → va en la SIGUIENTE rev/* tras fb919a6 (juntar con D2 si está lista).
+- **D2** (diag 3479: relés ~9 min al volver del fondo) diseño APROBADO 11:10 con 4 cond. (limpieza 1 vez por vuelta, zombi = rxAt<_hiddenAt, buzón mismo msgId + dedupe, registrar causa/tiempos) → claude/g15-d2-volver (sobre F4 a13fff7; un subagente la programa; al terminar, merge de F4 r2 edd06a2 encima). Falta CONF validador.
+- Siguiente de B: PAREJAS P5·F (privado auditorias/PENDIENTES_15-12.md §PAREJAS l.83+).
+- Worktrees: /home/user/wt-f2 (publicada), wt-f1c, wt-f3, wt-f4, wt-d2. Zona una a la vez (subagentes la esperan con pgrep).
+- Candado: para rev/* que tocan src/+tests/+plugins/ hay que tomar `--archivos '*'` (máx. 2 patrones).
 
 ## Publicado
 - **APK 3476 (btcopias) publicada y verde, 08:14 UTC** · APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
