@@ -213,6 +213,7 @@ export const BLE_RECEIVE_METHODS = {
       // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
       var kxKey0 = /^nx[0-9a-z]{8}$/i.test(p.from || '') ? self._contactKey(p.from) : null; // S4: la clave que YA tenía (antes de este kx)
       var kxSt = self._kxKeyStep(p, false).catch(function() { return 'bad'; }), kxKey = kxSt;
+      if (kxKey0 && kxKey0 === p.pk) kxSt.then(function(st) { if (st === 'fresh') self._kxProofMark(data.deviceId, p.from); }); // S10 z1: prueba de quién es (firma con la clave guardada, no repetida)
       if (p.from && p.pk && self.fenix && self.fenix.ent) self.fenix.ent.onKx(p.from, p.pk, data.deviceId); // 3148: llave vieja tras una sucesión
       if (p.from && !data.sealed && self.fenix && self.fenix.aviso) self.fenix.aviso.noteKx(p.from, data.deviceId, p.rd); // Fénix fase 3: qué teléfono es
       if (p.from && p.b2) kxKey = kxKey.then(function() { return self._notePeerBundle(p.from, p.b2); }).catch(function() {});

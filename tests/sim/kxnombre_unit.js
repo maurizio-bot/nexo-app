@@ -22,7 +22,12 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
     window.vaultLoadContacts = () => contactos;
     const mk = (o) => Object.assign(Object.create(K), { _visibleUntil: 0, _isVisible() { return Date.now() < this._visibleUntil || contactos.length === 0; }, _nearOut: () => null, _reqStore: () => [] }, o || {});
     const A = mk();
-    chk(A._kxNombreOk('nxcontact1') === true, 'contacto: sí lleva nombre');
+    chk(A._kxNombreOk('nxcontact1', 'AA:BB:CC:00:00:01') === false, 'S10 z1: el ID de un contacto SIN prueba (kx firmado con su clave guardada) NO lleva nombre');
+    A._kxProofMark('AA:BB:CC:00:00:01', 'nxcontact1');
+    chk(A._kxNombreOk('nxcontact1', 'AA:BB:CC:00:00:01') === true, 'contacto con prueba: sí lleva nombre');
+    chk(A._kxNombreOk('nxcontact1', 'AA:BB:CC:00:00:02') === false, 'z1: la prueba es de ESA dirección, no de otra que dice ser él');
+    A._kxProof.forEach((o) => { o.t = Date.now() - 11 * 60 * 1000; });
+    chk(A._kxNombreOk('nxcontact1', 'AA:BB:CC:00:00:01') === false, 'z1: la prueba caduca (10 min)');
     chk(A._kxNombreOk('nxextrano1') === false, 'desconocido con «Agregar» cerrado: SIN nombre');
     chk(A._kxNombreOk('') === false, 'sin NEXO ID conocido (Jump de paso) con «Agregar» cerrado: SIN nombre');
     const B = mk({ _visibleUntil: Date.now() + 60000 });
@@ -37,11 +42,13 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   }
   // _sendKx aplica la regla antes de firmar y mandar (el nm se quita del paquete, también el de la respuesta a un kx ajeno)
   const src = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'ble_keys.js'), 'utf8');
-  chk(/_kxNombreOk\(peerNx\)\) delete pkt\.nm/.test(src), '_sendKx quita nm si _kxNombreOk(peerNx) es falso');
+  chk(/!self\._kxNombreOk\(peerNx, deviceId\)\) \{ delete pkt\.nm; delete pkt\.bd; \}/.test(src), '_sendKx quita nm y bd (n1) si _kxNombreOk(peerNx, deviceId) es falso');
   // Nativo (app cerrada/2.º plano): la tarjeta lleva nm solo si el que pregunta es un contacto con claves cargadas; con ackKeys vacío, sin nm
   const kt = (f) => { try { return fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
   const bg = kt('PluginBackground.kt'), rx = kt('PluginRx.kt');
-  chk(/fun NexoBlePlugin\.kxNameOk\(json: String\): Boolean \{\s*if \(ackKeys\.isEmpty\(\)\) return false/.test(bg), 'nativo: kxNameOk es falso con ackKeys vacío');
+  chk(/fun NexoBlePlugin\.kxNameOk\(json: String\): Boolean \{\s*if \(ackKeys\.isEmpty\(\)\) return false/.test(bg) && /KxProof\.ok\(json/.test(bg), 'nativo: kxNameOk es falso con ackKeys vacío y exige la marca kt (KxProof)');
+  chk(/remove\("bd"\)/.test(bg), 'nativo: kxSinNombre quita también bd (n1)');
+  chk(/pkt\.kt = t/.test(src), 'z1: el kx de pregunta a un contacto lleva kt (marca con la llave de la pareja)');
   chk(/fun kxSinNombre\(card: String\)[^\n]*remove\("nm"\)/.test(bg), 'nativo: kxSinNombre quita nm');
   chk(/nativeKx\(deviceId: String, withName: Boolean = false\)/.test(bg) && /if \(withName\) card else kxSinNombre\(card\)/.test(bg), 'nativo: nativeKx manda sin nm salvo withName');
   chk(/nativeKx\(deviceId, kxNameOk\(extraction\.json\)\)/.test(rx), 'nativo: PluginRx pasa kxNameOk a nativeKx');

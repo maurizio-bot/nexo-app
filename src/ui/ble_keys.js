@@ -5,7 +5,7 @@
  */
 import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { copiaResetMark } from '../fenix/copia_cuenta.js';
-import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
+import { e2eAckTag, e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { feNoteOldKey } from '../fenix/fenix_entorno.js';
@@ -70,11 +70,22 @@ export const BLE_KEY_METHODS = {
   // S10 (P-9, 15-12): el nombre del teléfono (nm) solo se le dice a quien ya es contacto, a quien tiene una solicitud mía o suya pendiente
   // (enlace/cerca/reinstalado) o a cualquiera mientras «Agregar» está abierto (o sin contactos: `_isVisible`). A un desconocido con «Agregar»
   // cerrado (p. ej. Jump «de paso») le va el kx firmado SIN nm: pk y firma siguen (lo que Jump/identify necesitan), solo no se regala el nombre.
-  _kxNombreOk(peerNx) {
+  // S10 z1 (validador 18:10): «es contacto» NO se decide por el ID que el otro dice (peerNx sale de _macToNexoId, que un kx ajeno puede
+  // apuntar): hace falta la PRUEBA de esa dirección (_kxProofOk = un kx suyo, firmado con la clave GUARDADA del contacto y no repetido).
+  _kxProofMark(deviceId, nx) {
+    var self = this; self._kxProof = self._kxProof || new Map();
+    self._kxProof.set(_normMac(deviceId), { nx: _normId(nx), t: Date.now() });
+    if (self._kxProof.size > 200) self._kxProof.clear();
+  },
+  _kxProofOk(deviceId, nx) {
+    var o = this._kxProof && deviceId ? this._kxProof.get(_normMac(deviceId)) : null;
+    return !!o && o.nx === _normId(nx) && Date.now() - o.t < 10 * 60 * 1000;
+  },
+  _kxNombreOk(peerNx, deviceId) {
     var self = this, nx = _normId(peerNx || '');
     if (typeof self._isVisible === 'function' && self._isVisible()) return true;
     if (!nx) return false;
-    if (_getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })) return true;
+    if (_getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })) return self._kxProofOk(deviceId, nx);
     try {
       if (typeof self._nearOut === 'function' && self._nearOut(nx)) return true;
       if (typeof self._reqStore === 'function' && self._reqStore('nexo_req_in').some(function(x) { return x.id === nx; })) return true;
@@ -119,7 +130,7 @@ export const BLE_KEY_METHODS = {
     initE2E().then(function() { return typeof self._ridKxFields === 'function' ? self._ridKxFields(peerNx).then(function(o) { rid = o || {}; }) : null; }).then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
       var pkt = self._kxPacketBase();
       if (!pkt) return;
-      if (pkt.nm && !self._kxNombreOk(peerNx)) delete pkt.nm; // S10: a un desconocido con «Agregar» cerrado no se le dice el nombre
+      if (!self._kxNombreOk(peerNx, deviceId)) { delete pkt.nm; delete pkt.bd; } // S10: a un desconocido con «Agregar» cerrado no se le dice el nombre ni la build (n1)
       Object.assign(pkt, rid); // seguridad 07-12: mi llave del código rotativo, cifrada, solo a un contacto aceptado (ble_privacy `_ridKxFields`)
       if (typeof self._syncKxCard === 'function') self._syncKxCard(); // 3012: la tarjeta del nativo, al día
       if (lite) { pkt.lt = 1; if (request) pkt.id = 1; }
@@ -140,6 +151,11 @@ export const BLE_KEY_METHODS = {
         if (sg) pkt.rsg = _u8b64(sg); else delete pkt.rs;
       });
       return rsP.then(function() { return self._kxSign(pkt); }).then(function() {
+        // S10 z1 nativo: la pregunta («rq») a un contacto lleva una marca con la llave de la pareja (kt) para que, con esta app dormida,
+        // su teléfono sepa que es él antes de darle el nombre; sin kt (o inválida) la tarjeta nativa sale SIN nm
+        var ck = request && pkt.nn && pkt.ts && peerNx ? self._contactKey(peerNx) : '';
+        return ck ? e2eAckTag(ck, 'kx|' + _normId(pkt.from) + '|' + pkt.nn + '|' + pkt.ts).then(function(t) { if (t) pkt.kt = t; }, function() {}) : null;
+      }).then(function() {
         return self._sendMessageNative(deviceId, JSON.stringify(pkt), null);
       });
     }).catch(function() {});
