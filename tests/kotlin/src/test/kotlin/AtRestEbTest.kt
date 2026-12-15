@@ -154,6 +154,7 @@ class AtRestEbTest {
         s.write("nexo_groups.json", "g")
         repeat(5) { s.migrate() }
         assertTrue(File(d, "nexo_pins.json").exists()); assertFalse(d.listFiles()!!.any { it.name.endsWith(AtRestStore.CUARENTENA) }); assertFalse(book.v2())
+        assertFalse(File(d, AtRestStore.KCV).exists(), "un NXE2 no guarda kcv")
     }
 
     @Test fun kcvB_ClaroCifradoConClaveNuevaNoPruebaNada() {
@@ -162,6 +163,7 @@ class AtRestEbTest {
         File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k1, "p".toByteArray()))
         repeat(5) { s.migrate() }
         assertTrue(File(d, "nexo_pins.json").exists(), "el NXE1 no se aparta"); assertFalse(book.v2())
+        assertFalse(File(d, AtRestStore.KCV).exists(), "un claro cifrado no guarda kcv")
     }
 
     @Test fun kcvC_ElCorruptoVaACuarentenaAunqueYaNoQuedeNXE1Bueno() {
@@ -170,6 +172,8 @@ class AtRestEbTest {
         val b = AtRestStore.encrypt(k, "x".toByteArray()); b[b.size - 1] = (b[b.size - 1].toInt() xor 1).toByte()
         File(d, "nexo_groups.json").writeBytes(b)
         s.migrate(); assertEquals("NXE2", magic(File(d, "nexo_pins.json")), "el bueno migra en la 1.ª vuelta")
+        assertEquals(AtRestStore.kcv(k), File(d, AtRestStore.KCV).readText(Charsets.UTF_8).trim(), "el NXE1 que abrió guardó el kcv")
+        File(d, "nexo_pins.json").delete() // r1 revisora 00:55: ya no queda NXE1 bueno; solo el kcv prueba la clave
         s.migrate(); assertTrue(File(d, "nexo_groups.json").exists())
         s.migrate(); assertFalse(File(d, "nexo_groups.json").exists(), "a cuarentena al 3.er arranque (kcv guardado)")
         assertTrue(book.v2())
