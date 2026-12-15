@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "bfcc96f8-14c4-5a9a-95e9-fc649bfa0f8a",
-   "tema": "pareja D1+F5",
-   "archivos": [
-    "src/",
-    "tests/"
-   ],
-   "at": "2026-12-15T21:37:48.021Z",
-   "vivo": "2026-12-15T21:37:48.021Z"
-  }
- ]
+ "paquetes": []
 }
