@@ -7,11 +7,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Los vídeos se preparan mucho más rápido y ya no llevan datos de ubicación ni del teléfono.
+- Si tu contacto cierra la app ya no aparece «sin internet»: los mensajes le llegan igual y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono queda cifrado con una clave propia del dispositivo.
 - Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
