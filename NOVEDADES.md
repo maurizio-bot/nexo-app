@@ -12,7 +12,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Mejorado: los mensajes pendientes salen solos en cuanto hay camino (internet validado o Bluetooth encendido), de a pocos y sin ráfagas, aunque la app esté cerrada.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -23,29 +22,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Lo que no se pudo enviar lo reintenta la app sola, poco a poco, en cuanto haya internet o Bluetooth, aunque esté cerrada.
-- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
-- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
+- Mejorado: lo que no salió mientras la app estaba cerrada sale solo en cuanto hay camino (internet o Bluetooth), de a pocos y sin ráfagas que saturen los relés.
 </es-419>
 <it-IT>
-- Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
-- Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
+- Migliorato: i messaggi non partiti con l'app chiusa escono da soli appena c'è un percorso (internet o Bluetooth), pochi alla volta e senza raffiche.
 </it-IT>
 <en-US>
-- If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
-- More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
+- Improved: messages that did not go out while the app was closed now leave on their own as soon as a path is available (internet or Bluetooth), a few at a time and without bursts.
 </en-US>
 <pt-BR>
-- Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
-- Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
+- Melhorado: o que não saiu com o app fechado sai sozinho assim que há caminho (internet ou Bluetooth), aos poucos e sem rajadas.
 </pt-BR>
 <fr-FR>
-- Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
-- Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
+- Amélioré : ce qui n'est pas parti app fermée part tout seul dès qu'un chemin existe (internet ou Bluetooth), par petits groupes et sans rafales.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3490 (15-12-2026)
+- Lo que no se pudo enviar lo reintenta la app sola, poco a poco, en cuanto haya internet o Bluetooth, aunque esté cerrada.
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
