@@ -25,6 +25,8 @@ export function _blobToB64(blob) {
   });
 }
 
+import { nativePreview } from './video_native.js';
+
 // Recodifica a 240p y bitrate bajo reproduciendo el vídeo en un canvas (sin sonido audible: el audio
 // va por WebAudio solo a la grabación). Devuelve un Blob (con .thumb = miniatura JPEG en base64) o null
 // si el teléfono no puede; nunca se queda colgada (vigilante general).
@@ -40,7 +42,21 @@ export function _hdBpsFor(durSec, targetBytes) {
 }
 // 3200: opts.report (un objeto) se llena con lo que se supo del vídeo, para que quien llama lo anote y avise claro: why (por qué no
 // salió), code/msg (el error del <video>: 4 = este teléfono no lo abre), dur, w, h.
+// P3·F3: primero la recodificación NATIVA por hardware (video_native.js → PluginVideo.kt, Media3); si no hay o falla, el canvas de
+// abajo, anotando por qué en report.nativo/report.why ('sin_nativo' | 'nativo_fallo:<código>') y en el contador (c4). Mismo contrato.
 export function _makeVideoPreview(blob, knownDuration, opts) {
+  opts = opts || {};
+  var rep = (opts.report && typeof opts.report === 'object') ? opts.report : (opts.report = {});
+  var lim = { maxSeconds: PREVIEW_MAX_SECONDS, previewSide: PREVIEW_MAX_SIDE, hdSide: HD_MAX_SIDE, hdDirectBytes: HD_DIRECT_MAX_BYTES, hdReencodeBps: HD_REENCODE_BPS, hdTargetBytes: opts.hdTargetBytes || 0 };
+  return nativePreview(blob, knownDuration, lim, rep).then(function(n) {
+    if (n && n.res) return n.res;
+    return _makeVideoPreviewCanvas(blob, knownDuration, opts).then(function(res) {
+      if (!res && rep.nativo && rep.why && rep.why.indexOf(rep.nativo) !== 0) rep.why = rep.nativo + ' → ' + rep.why;
+      return res;
+    });
+  });
+}
+function _makeVideoPreviewCanvas(blob, knownDuration, opts) {
   opts = opts || {};
   var rep = (opts.report && typeof opts.report === 'object') ? opts.report : {};
   return new Promise(function(resolve) {

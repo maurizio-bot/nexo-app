@@ -73,6 +73,8 @@ function _relayLimited(e) { var m = String((e && e.message) || ''); return /Rech
 
 // Prueba destructiva 3247 (decisión C del dueño): sin WebCrypto un mensaje salía EN CLARO (fail-open). Ahora NO sale: queda pendiente (⏳,
 // código NO_CRYPTO → _failStatus 'pending') y la cola lo reintenta sola cuando vuelva el cifrado. Los paquetes de control no pasan por aquí.
+function _mismoHop(a, b) { return String(a || '').toLowerCase() === String(b || '').toLowerCase(); } // P-28
+var CLARO_OK = ['puente']; // P-28: lista CERRADA de quien puede mandar algo no cifrado por Raw (ver inventario en _sendWithRetryRaw)
 function _noCryptoReject(content) {
   if (e2eAvailable() || !content || e2eAnyEncrypted(content)) return null;
   console.warn('[E2E] Sin cifrado disponible: no enviado (queda pendiente)'); // i18n-ok: registro
@@ -531,8 +533,10 @@ export class BleAckSystem {
     if (!e2eAvailable() || e2eAnyEncrypted(content)) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst);
     // Ronda 2767: si ya se está mandando (cifrándose o esperando su confirmación), se espera con ese envío
     if (self._chatPrep.has(mid)) return self._chatPrep.get(mid);
+    // P-28 (seguridad): mismo id ya pendiente (crudo o no) = se espera con SU promesa; nunca se vuelve a entrar a Raw con el texto en
+    // claro (si la entrada se quitaba entre los dos get, salía en claro; si era cruda, se pisaba y su promesa quedaba colgada)
     var pend = self.pendingAcks.get(mid);
-    if (pend && !pend.raw) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst);
+    if (pend && pend._promise && _mismoHop(pend.deviceId, deviceId)) return pend._promise; // otro hop: sella y entra a Raw (salida extra por el nuevo)
     var t0 = Date.now();
     var p = self._preparingFor(mid, self._ensurePeerKey(deviceId, dst, to)
       .then(function(t) { return e2eSealText(t, content, self._outAd(t, mid)); }))
@@ -547,16 +551,36 @@ export class BleAckSystem {
   // opts.maxRetries / opts.ackWaitMs: el puente manda cada paquete con su propio calendario (ble_relay._hopFail) y no 5 veces seguidas
   sendRawWithRetry(deviceId, packet, msgId, opts) {
     var self = this;
-    return new Promise(function(resolve, reject) {
-      var entry = { msgId: msgId, deviceId: deviceId, content: packet, raw: true, quiet: true,
+    // P-28: mismo id ya pendiente → se espera con esa promesa (antes se pisaba la entrada: su temporizador seguía y su promesa se perdía)
+    var prev0 = self.pendingAcks.get(msgId);
+    if (prev0 && prev0._promise) return self._dedupHop(prev0, deviceId, packet, null, true);
+    var entry;
+    var pr = new Promise(function(resolve, reject) {
+      entry = { msgId: msgId, deviceId: deviceId, content: packet, raw: true, quiet: true,
         resolve: resolve, reject: reject, retries: 0, timer: null, sentAt: Date.now() };
       if (opts && typeof opts.maxRetries === 'number') entry.maxRetries = opts.maxRetries;
       if (opts && opts.ackWaitMs > 0) entry.ackWaitMs = opts.ackWaitMs;
       var prev = self.pendingAcks.get(msgId);
       if (prev) { clearTimeout(prev.timer); prev.reject(new Error('reemplazado')); }
       self.pendingAcks.set(msgId, entry);
-      self._doSend(entry);
     });
+    entry._promise = pr;
+    self._doSend(entry);
+    return pr;
+  }
+  // P-28 (revisora): dedup por id + hop. Mismo id y mismo deviceId → la misma promesa. Mismo id a OTRO deviceId → la entrada del primero
+  // no se toca (sigue con sus reintentos); por el hop nuevo sale UNA copia (sin entrada propia, sin reintentos nuevos) y se espera con la
+  // misma promesa: el ack/custodia del id (clave del mapa) resuelve a todos.
+  _dedupHop(existente, deviceId, content, dst, raw) {
+    var self = this;
+    if (!_mismoHop(existente.deviceId, deviceId) && self.ble) {
+      try {
+        var sp = raw ? (typeof self.ble._sendRawNative === 'function' && self.ble._sendRawNative(deviceId, content))
+          : (typeof self.ble._sendMessageNative === 'function' && self.ble._sendMessageNative(deviceId, content, existente.msgId, undefined, dst));
+        if (sp && typeof sp.catch === 'function') sp.catch(function() {});
+      } catch (e) { /* el primero sigue con sus reintentos */ }
+    }
+    return existente._promise;
   }
   // 'rk': el puente guardó el mensaje (✓ enviado; ✓✓ cuando confirme el destino)
   handleCustody(msgId) {
@@ -575,30 +599,45 @@ export class BleAckSystem {
     this.pendingAcks.delete(msgId);
     entry.resolve();
   }
+  // P-28 (seguridad): INVENTARIO de quien llega a Raw (grep src/, 15-12). Raw solo manda contenido cifrado (e2eAnyEncrypted); algo en
+  // claro solo con opts.claro de la lista CERRADA CLARO_OK. Quien no manda texto propio no pasa por aquí:
+  //  - ble_ack.js sendWithRetry (:531 ya cifrado; :539 recién sellado con e2eSealText) y ble_ack.js sendChunkedMessage (:311, internet,
+  //    solo cifrado; el claro con e2e disponible se sella antes, sin e2e lo rechaza _noCryptoReject): sin opt, deben ir cifrados.
+  //  - chat_stream_path.js _btWholeRescue: contenido del flujo (cifrado de origen); si es un flujo REENVIADO por un puente (meta.fwd,
+  //    forwardStream) no se puede leer: opts.claro='puente'.
+  //  - kx / ack / control sync (ble_ack.js ~843-872, ble_sync.js, ble_links.js) NO usan Raw: van directo por _sendMessageNative con su
+  //    propio sellado de control (e2eSealControl); sendWithRetry sella cualquier texto en claro antes de llegar aquí.
+  //  - sendRawWithRetry (Jump: ble_relay.js:530) NO llama a Raw: reenvía un paquete ajeno tal cual (_sendRawNative), con su propia entrada.
+  // opts: { claro: 'puente' }
   // timing: { t0, seal } para el diagnóstico (cuánto tarda cada texto y en qué)
-  _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing) {
+  _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing, opts) {
     var self = this;
-    return new Promise(function(resolve, reject) {
-      var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
+    var claro = opts && opts.claro;
+    if (!e2eAnyEncrypted(content) && !(claro && CLARO_OK.indexOf(claro) >= 0)) {
+      // P-28: nada en claro sale por aquí; se anota (una vez por id) y la promesa se rechaza como NO_CRYPTO (queda ⏳, no ✗ ni colgada)
+      var oid = messageId || '?', onx = (typeof self._resolveNexoId === 'function' && self._resolveNexoId(deviceId)) || deviceId;
+      if (self.ble && typeof self.ble._omitido === 'function') self.ble._omitido(onx, oid, 'contenido sin cifrar en el envío (no sale en claro)', 'sin_cifrar'); // i18n-ok: registro
+      return Promise.reject(Object.assign(new Error('Sin cifrar: no enviado'), { code: 'NO_CRYPTO' })); // i18n-ok: registro
+    }
+    var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
+    var existente = self.pendingAcks.get(msgId);
+    if (existente && existente._promise) return self._dedupHop(existente, deviceId, content, dst, false); // P-28: nunca se pisa una entrada pendiente
+    var entry;
+    var pr = new Promise(function(resolve, reject) {
       // Ronda 2767 (revisión): si ese mismo mensaje ya está esperando su confirmación, se espera con él. Antes se
       // pisaba su entrada sin parar su temporizador: los reintentos se gastaban el doble de rápido y quien lo mandó
       // primero se quedaba esperando para siempre (y con él el resto de su lista de pendientes)
-      var prev = self.pendingAcks.get(msgId);
-      if (prev && !prev.raw) {
-        var r0 = prev.resolve, j0 = prev.reject;
-        prev.resolve = function(v) { r0(v); resolve(v); };
-        prev.reject = function(e) { j0(e); reject(e); };
-        return;
-      }
-      var entry = {
+      entry = {
         msgId: msgId, deviceId: deviceId, content: content, dst: dst || null,
         resolve: resolve, reject: reject, retries: 0, timer: null, sentAt: Date.now(),
         t0: (timing && timing.t0) || Date.now(), seal: (timing && timing.seal) || 0, outMs: 0
       };
       self.pendingAcks.set(msgId, entry);
-      self._dispatchStatus(msgId, 'sending');
-      self._doSend(entry);
     });
+    entry._promise = pr; // P-28: quien llegue con el mismo id se espera con esta promesa
+    self._dispatchStatus(msgId, 'sending');
+    self._doSend(entry);
+    return pr;
   }
   _doSend(entry) {
     var self = this;

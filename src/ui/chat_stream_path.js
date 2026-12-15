@@ -82,7 +82,8 @@ P._btWholeRescue = function() {
   self.abort();
   if (ack.outgoingStreams.get(id) === self) ack.outgoingStreams.delete(id);
   console.log('[ChatStream] ' + id + ': el otro no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas (su app duerme): va ENTERO por el mismo Bluetooth, así su nativo lo guarda y confirma'); // i18n-ok: registro
-  var p = ack._sendWithRetryRaw(self.deviceId, self.content, id, seq);
+  // P-28: un flujo reenviado por un puente (meta.fwd) lleva contenido ajeno que no se puede leer: explícito 'puente'; el propio va cifrado
+  var p = ack._sendWithRetryRaw(self.deviceId, self.content, id, seq, undefined, undefined, (self.meta && self.meta.fwd) ? { claro: 'puente' } : undefined);
   var e0 = ack.pendingAcks.get(id); if (e0) e0.rescue = true;
   p.then(function(v) { if (res) res(v); }, function(e) { if (rej) rej(e); });
   return true;

@@ -22,38 +22,54 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
-- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
-- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <it-IT>
-- Chiamate con voce più fluida: meno ritardo e meno interruzioni quando la rete va a scatti.
-- Quando chiami vedrai «Squilla…» quando all'altro sta già suonando, o «Non gli arriva» se la chiamata non lo raggiunge; la connessione diretta via internet si stabilisce più in fretta.
-- Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
+- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
+- Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
 </it-IT>
 <en-US>
-- Smoother voice in calls: less delay and fewer dropouts when the network is choppy.
-- When calling you'll see «Ringing…» once the other phone is ringing, or «Not reaching them» if the call can't get through; the direct internet connection sets up faster.
-- When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
+- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
+- Anything that failed to send is retried on its own, even with the app closed.
 </en-US>
 <pt-BR>
-- Chamadas com voz mais fluida: menos atraso e menos cortes quando a rede oscila.
-- Ao ligar você verá «Tocando…» quando já estiver tocando para a outra pessoa, ou «Não chega» se a chamada não a alcançar; a conexão direta pela internet se monta mais rápido.
-- Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
+- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
+- O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
-- Voix plus fluide en appel : moins de retard et moins de coupures quand le réseau est instable.
-- Quand tu appelles, tu vois « Ça sonne… » dès que ça sonne chez l'autre, ou « N'arrive pas » si l'appel ne l'atteint pas ; la connexion directe par internet s'établit plus vite.
-- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
+- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
+- Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
+### APK 3497 (15-12-2026)
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
+
+### APK 3490 (15-12-2026)
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
+
+### APK 3486 (15-12-2026)
+- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
+
+### APK 3483 (15-12-2026)
+- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
+- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
+
 ### APK 3479 (15-12-2026)
 - Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 
 ### APK 3476 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 - Con Bluetooth lento ya no salen mensajes repetidos.
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 

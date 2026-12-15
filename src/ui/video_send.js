@@ -3,7 +3,8 @@
  * después (Wi-Fi Direct o Bluetooth), insignia de progreso del HD, reanudar el HD pendiente y cambiar la previa por
  * el HD cuando llega. Lo que usa del resto de la app se lo da main.js con videoSendUse().
  */
-import { MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _objectURLRegistry, _tooBigMessage } from './media_limits.js';
+import { MAX_BLE_B64_BYTES, MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _maxB64For, _objectURLRegistry, _tooBigMessage } from './media_limits.js';
+import { cleanVideoBlob, originalFits } from './video_clean.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
 import { _normId } from './chat_format.js';
 import { _showPermissionError, _wdReach } from './ui_bits.js';
@@ -37,6 +38,13 @@ export function _showOwnPreparing(show) {
   container.appendChild(ph);
 }
 
+// r2 (1): el HD que sale es el recodificado (ya limpio) o el original LIMPIO (sin ubicación ni datos de aparato); jamás el original
+// crudo. Si no se puede limpiar (formato no MP4/MOV, cajas raras, pista de metadatos temporizados, demasiado grande), null = sin HD.
+function _hdBlobOf(preview, blob) {
+  if (preview && preview.hd) return Promise.resolve(preview.hd);
+  return cleanVideoBlob(blob);
+}
+
 // Envía un vídeo: previa rápida + HD automático (o el original si no se puede recodificar)
 // 3163 (dueño 16-11: «hay que aplicar lo de una sola vista a vídeos también»): meta.once = «ver una vez». La marca viaja en la
 // meta de TODO lo que sale (previa, original por Wi-Fi Direct, el HD aparte y el de cada miembro de un grupo) y el vídeo de una vez
@@ -57,16 +65,20 @@ export function _sendVideo(blob, meta, chat) {
   var tStart = Date.now();
   // v9.9.39: con Wi-Fi Direct el original va directo en segundos (sin previa ni HD aparte)
   // v9.9.42: si Wi-Fi Direct falla, el mismo mensaje sigue como previa + HD por Bluetooth (_videoViaBle)
-  if (_wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES) {
-    console.log('[VIDEO] Original por Wi-Fi Direct (' + Math.round(blob.size / 1024) + ' KB)');
-    return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
+  var wdFirst = (_wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES) ? cleanVideoBlob(blob) : Promise.resolve(null);
+  return wdFirst.then(function(cb) {
+    // r2 (2): por Wi-Fi Direct solo va el original LIMPIO; si no se pudo limpiar (null) sigue la previa recodificada, nunca el crudo
+    if (!cb) return _sendVideoPreviewPath();
+    console.log('[VIDEO] Original limpio por Wi-Fi Direct (' + Math.round(cb.size / 1024) + ' KB)');
+    return Promise.all([_blobToB64(cb), thumbOf(blob)]).then(function(r) {
       _showOwnPreparing(false);
       _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null, wdOnly: true }), {
         chat: chat,
         onWdFail: function(msgId) { _videoViaBle(contactId, msgId, blob, meta, mime, makePreview, tStart); }
       });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.')); });
-  }
+  });
+  function _sendVideoPreviewPath() {
   if (ready && blob.size <= MAX_BLE_FILE_BYTES) {
     console.log('[VIDEO] Foto con música: va tal cual (' + Math.round(blob.size / 1024) + ' KB)');
     return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
@@ -74,35 +86,54 @@ export function _sendVideo(blob, meta, chat) {
       _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); });
   }
-  return makePreview(blob, meta.duration).then(function(preview) {
+  // P3·F3 (interino): por Wi-Fi/internet (el camino aguanta más que Bluetooth) un original que cabe en el tope del camino y en el de
+  // vídeo va TAL CUAL, sin la previa 240p (que tardaba lo que el vídeo), pero solo tras quitarle ubicación y datos de aparato (c1).
+  // Si el limpiador no reconoce el formato o algo no cuadra (null), NO sale el original y sigue la previa de siempre. Grupos y
+  // Bluetooth solos siguen con previa + HD.
+  var gsO = window.bleInterface && window.bleInterface.groups, maxO = _maxB64For(contactId);
+  var origP = (maxO > MAX_BLE_B64_BYTES && !(gsO && gsO.isGroup(contactId)) && originalFits(blob.size, maxO, MAX_HD_B64_BYTES) && /mp4|quicktime/i.test(mime))
+    ? cleanVideoBlob(blob) : Promise.resolve(null);
+  return origP.then(function(clean) {
+    if (!clean) return makePreview(blob, meta.duration);
+    console.log('[VIDEO] Original limpio por Wi-Fi/internet sin previa (' + Math.round(clean.size / 1024) + ' KB)');
+    return Promise.all([_blobToB64(clean), thumbOf(blob)]).then(function(r) {
+      _showOwnPreparing(false);
+      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
+      return 'enviado';
+    });
+  }).then(function(preview) {
+    if (preview === 'enviado') return;
     _showOwnPreparing(false);
     if (preview && preview.tooLong) {
       _showPermissionError(t('media_video_long_a', 'Vídeo demasiado largo para Bluetooth (') + Math.round(preview.duration) + t('media_video_long_b', ' s). Máximo ') + PREVIEW_MAX_SECONDS + ' s.');
       return;
     }
     if (!preview) {
-      // Sin previa: se envía el original (como antes), con miniatura si se puede
+      // Sin previa: el original SOLO si se puede limpiar (r2 3); si no, error al usuario (nunca el crudo con ©xyz)
       if (blob.size > MAX_BLE_FILE_BYTES) { _showPermissionError(_tooBigMessage(blob.size, contactId)); return; }
-      console.log('[VIDEO] Enviando el original sin previa (' + Math.round(blob.size / 1024) + ' KB)');
-      return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
-        _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
+      return cleanVideoBlob(blob).then(function(cl) {
+        if (!cl) throw new Error('sin limpiar');
+        console.log('[VIDEO] Enviando el original limpio sin previa (' + Math.round(cl.size / 1024) + ' KB)');
+        return Promise.all([_blobToB64(cl), thumbOf(blob)]).then(function(r) {
+          _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
+        });
       });
     }
     var pMime = (preview.type || 'video/webm').split(';')[0];
     // HD: el recodificado a 720p si el original era grande; si no, el original
-    var hdBlob = preview.hd || blob;
-    var hdMime = (hdBlob.type || mime).split(';')[0];
-    var withHd = Math.ceil(hdBlob.size / 3) * 4 <= MAX_HD_B64_BYTES;
+    return _hdBlobOf(preview, blob).then(function(hdBlob) {
+    var hdMime = ((hdBlob && hdBlob.type) || mime).split(';')[0];
+    var withHd = !!hdBlob && Math.ceil(hdBlob.size / 3) * 4 <= MAX_HD_B64_BYTES;
     // Ronda 2764: en un grupo el HD va a cada miembro cuando le llega la previa (group_media.js)
     var gsV = window.bleInterface && window.bleInterface.groups, inGroupV = !!(gsV && gsV.isGroup(contactId));
-    if (!withHd) console.log('[VIDEO] Sin HD: ' + Math.round(hdBlob.size / 1024) + ' KB supera el límite');
+    if (!withHd) console.log('[VIDEO] Sin HD: ' + (hdBlob ? Math.round(hdBlob.size / 1024) + ' KB supera el límite' : 'el original no se pudo limpiar'));
     var thumbP = once ? Promise.resolve(null) : (preview.thumb ? Promise.resolve(preview.thumb) : _makeVideoThumb(blob, 320));
     return Promise.all([_blobToB64(preview), withHd ? _blobToB64(hdBlob) : Promise.resolve(null), thumbP]).then(function(r) {
       preview.thumb = r[2] || null;
       // v9.9.35: la burbuja propia se pinta desde una URL del archivo (antes decodificaba el base64 del
       // original en el hilo de la interfaz: ~1 s bloqueado al enviar)
       var displayUrl = null;
-      try { displayUrl = URL.createObjectURL(hdBlob); _objectURLRegistry.push(displayUrl); } catch (e) {}
+      try { if (hdBlob) { displayUrl = URL.createObjectURL(hdBlob); _objectURLRegistry.push(displayUrl); } } catch (e) {}
       var msgId = _sendAttachment('video', r[0], Object.assign({}, meta, { mime: pMime, format: _videoFormat(pMime), preview: !!r[1], hdSize: r[1] ? hdBlob.size : 0, thumb: preview.thumb || null }),
         r[1] ? { chat: chat, displayUrl: displayUrl, displayMime: hdMime } : { chat: chat });
       if (msgId && r[1] && inGroupV) registerGroupHd(contactId, msgId, r[1], hdMime, once);
@@ -111,11 +142,13 @@ export function _sendVideo(blob, meta, chat) {
         _registerHd(contactId, msgId, r[1], hdMime, once);
       }
     });
+    });
   }).catch(function(e) {
     _showOwnPreparing(false);
     console.warn('[VIDEO] Error preparando vídeo:', e && e.message);
     _showPermissionError(t('media_video_fail_a', 'No se pudo preparar el vídeo (') + ((e && e.message) || 'error') + t('media_video_fail_b', '). Prueba con uno más corto, o envía una foto.'));
   });
+  }
 }
 
 // v9.9.42: el original no pudo ir por Wi-Fi Direct: el mensaje ya mostrado pasa a previa + HD por Bluetooth
@@ -130,15 +163,19 @@ export function _videoViaBle(cid, msgId, blob, meta, mime, makePreview, tStart) 
     if (preview && preview.tooLong) { fail(t('media_video_long_a', 'Vídeo demasiado largo para Bluetooth (') + Math.round(preview.duration) + t('media_video_long_b', ' s). Máximo ') + PREVIEW_MAX_SECONDS + ' s.'); return; }
     if (!preview) {
       if (blob.size > MAX_BLE_FILE_BYTES) { fail(_tooBigMessage(blob.size, cid)); return; }
-      return _blobToB64(blob).then(function(b64) {
+      // r2 (3): sin previa el original solo va limpio; si no se puede, el mensaje falla con el aviso de siempre (nunca el crudo)
+      return cleanVideoBlob(blob).then(function(cl) {
+        if (!cl) throw new Error('sin limpiar');
+        return _blobToB64(cl);
+      }).then(function(b64) {
         var m0 = Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), wdOnly: false });
         _sendFileFor(cid, msgId, 'video', b64, m0);
       });
     }
     var pMime = (preview.type || 'video/webm').split(';')[0];
-    var hdBlob = preview.hd || blob;
-    var hdMime = (hdBlob.type || mime).split(';')[0];
-    var withHd = Math.ceil(hdBlob.size / 3) * 4 <= MAX_HD_B64_BYTES;
+    return _hdBlobOf(preview, blob).then(function(hdBlob) {
+    var hdMime = ((hdBlob && hdBlob.type) || mime).split(';')[0];
+    var withHd = !!hdBlob && Math.ceil(hdBlob.size / 3) * 4 <= MAX_HD_B64_BYTES;
     var onceV = !!(meta && meta.once);   // 3163: el «ver una vez» sigue siéndolo por Bluetooth (y sin miniatura)
     var thumbP = onceV ? Promise.resolve(null) : (preview.thumb ? Promise.resolve(preview.thumb) : _makeVideoThumb(blob, 320));
     return Promise.all([_blobToB64(preview), withHd ? _blobToB64(hdBlob) : Promise.resolve(null), thumbP]).then(function(r) {
@@ -150,6 +187,7 @@ export function _videoViaBle(cid, msgId, blob, meta, mime, makePreview, tStart) 
           _registerHd(cid, msgId, r[1], hdMime, onceV);
         }
       });
+    });
     });
   }).catch(function(e) {
     console.warn('[VIDEO] Error preparando la previa:', e && e.message);

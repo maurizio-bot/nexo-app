@@ -556,15 +556,16 @@ export const BLE_LINK_METHODS = {
   // vista = true: SOLO la cabecera del chat (main.js). Con el contacto «ido» por su «me voy» pero alcanzable por buzón/FCM (net.alcanza),
   // el ícono de internet sigue (camino alcanzable). El resto de llamadores (despertar, diagnósticos, estados) siguen con «none»: ahí
   // «internet» significa enlace VIVO (2976).
+  // #3489: linkOf/viasOf llaman a _linkOf por BLE_LINK_METHODS (no por this): quien toma prestado linkOf (lanhechos E6c, el llamador real) no trae _linkOf.
   linkOf(nexoId, vista) {
-    var via = this._linkOf(nexoId);
+    var via = BLE_LINK_METHODS._linkOf.call(this, nexoId);
     if (vista === true && via === 'none') { try { if (this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(_normId(nexoId))) return 'internet'; } catch (e) {} }
     return via;
   },
 
   // Caminos por los que le llego (lista de contactos): el enlace de linkOf y, si alcanza, internet (buzón/FCM); sin repetir
   viasOf(nexoId) {
-    var nx = _normId(nexoId), out = [], v = this._linkOf(nx);
+    var nx = _normId(nexoId), out = [], v = BLE_LINK_METHODS._linkOf.call(this, nx);
     if (v && v !== 'none') out.push(v === 'gw' ? 'internet' : v);
     try { if (out.indexOf('internet') < 0 && this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(nx)) out.push('internet'); } catch (e) {}
     return out;
