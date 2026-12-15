@@ -30,6 +30,9 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    `[skip ci]` directo. Guarda: `subir.js publicar` niega la rama que solo toca docs/.md/rutas con «diag» y TODA APK sin línea de la revisora en
    APROBACIONES con «rev/<sha7>» y «conducta: conectividad|seguridad — <qué cambia>» (la medición en src/ no se ve por rutas).
 8. Gasto: la revisora lo mide cada hora (cost_usd de get_session) y lo anota en TRASPASO.
+9. **PAREJAS (dueño 15-12 07:44):** al terminar lo en curso, A toma el S y B el F de cada pareja de `PENDIENTES_15-12.md` (privado,
+   sección PAREJAS, 18; sin archivos ni lógica cruzados), en orden P1→P18, en paralelo. Cada APK lleva lo aprobado de ambos en ese
+   momento, sin esperar al otro (meta < 1 h).
 
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
