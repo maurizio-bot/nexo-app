@@ -40,6 +40,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3497 (15-12-2026)
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
+
 ### APK 3490 (15-12-2026)
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
