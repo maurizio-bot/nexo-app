@@ -242,4 +242,16 @@ class OutboxBleTest {
         o2.seed("aa01", A); o2.heard("aa02", ping(A)); f2.ready.add("aa01"); f2.ready.add("aa02")
         assertTrue(o2.pump() >= 1); assertTrue(f2.sent.isNotEmpty() || f2.challenges.isNotEmpty())
     }
+
+    // F7 c2: encolar un mensaje nuevo da el flanco de perfil YA (sin esperar al repaso): bajo→alto avisa a escaneo/anuncio
+    @Test fun encolarAvisaAlPerfilYa() {
+        com.nexo.ble.BlePerfil.reinicia()
+        var avisos = 0; com.nexo.ble.BlePerfil.alCambiar { avisos++ }
+        val (bg, _, ob) = rig() // bandeja vacía: reposo
+        com.nexo.ble.BlePerfil.registra("bandeja") { ob.pending() }
+        com.nexo.ble.BlePerfil.evalua(System.currentTimeMillis()); assertEquals(0, avisos, "vacía: reposo")
+        bg.outboxSet(listOf(NetOutbox.Item("msg_nuevo", A, p("msg_nuevo"), 1_000L)), "", "")
+        assertEquals(1, avisos, "al encolar sube el modo ya")
+        com.nexo.ble.BlePerfil.reinicia()
+    }
 }
