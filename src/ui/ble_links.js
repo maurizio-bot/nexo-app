@@ -543,10 +543,29 @@ export const BLE_LINK_METHODS = {
     var nx = _normId(nexoId);
     if (!this.net || !this.net.mailboxOk(nx) || !this.ackSystem) return Promise.reject(Object.assign(new Error('Sin internet'), { code: 'PEER_ABSENT' }));
     console.log('[NET] ' + msgId + ' al buzón de internet de ' + nx);
-    return this.ackSystem.sendWithRetry(_netId(nx), content, msgId, seq);
+    var self = this;
+    // P4·F4: si el buzón falla o no acusa en su plazo, «le llega por buzón/FCM» ya no se cree (net.alcanza false) hasta que llegue algo real suyo
+    return this.ackSystem.sendWithRetry(_netId(nx), content, msgId, seq).catch(function(e) { try { if (self.net && typeof self.net.alcFalla === 'function') self.net.alcFalla(nx); } catch (x) {} throw e; });
   },
 
-  linkOf(nexoId) {
+  // vista = true: SOLO la cabecera del chat (main.js). Con el contacto «ido» por su «me voy» pero alcanzable por buzón/FCM (net.alcanza),
+  // el ícono de internet sigue (camino alcanzable). El resto de llamadores (despertar, diagnósticos, estados) siguen con «none»: ahí
+  // «internet» significa enlace VIVO (2976).
+  linkOf(nexoId, vista) {
+    var via = this._linkOf(nexoId);
+    if (vista === true && via === 'none') { try { if (this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(_normId(nexoId))) return 'internet'; } catch (e) {} }
+    return via;
+  },
+
+  // Caminos por los que le llego (lista de contactos): el enlace de linkOf y, si alcanza, internet (buzón/FCM); sin repetir
+  viasOf(nexoId) {
+    var nx = _normId(nexoId), out = [], v = this._linkOf(nx);
+    if (v && v !== 'none') out.push(v === 'gw' ? 'internet' : v);
+    try { if (out.indexOf('internet') < 0 && this.net && typeof this.net.alcanza === 'function' && this.net.alcanza(nx)) out.push('internet'); } catch (e) {}
+    return out;
+  },
+
+  _linkOf(nexoId) {
     var nx = _normId(nexoId);
     if (this.lan && this.lan.canReach(nx)) return 'wifi';
     var dev = this._resolveDeviceIdForNexoId(nx);

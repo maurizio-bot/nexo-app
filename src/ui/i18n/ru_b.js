@@ -718,4 +718,8 @@ export default {
   fxq_mine: "Покажите {g} этот код: {code} (или продиктуйте, если через интернет)",
   call_ringing: "Идёт вызов…",
   call_noreach: "Не доходит",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Интернет",
+  st_via_bt: "Bluetooth",
+  st_offline: "Не в сети",
 };

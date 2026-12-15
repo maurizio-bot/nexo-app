@@ -718,4 +718,8 @@ export default {
   fxq_mine: "Покажіть {g} цей код: {code} (або продиктуйте, якщо через інтернет)",
   call_ringing: "Дзвонить…",
   call_noreach: "Не доходить",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Інтернет",
+  st_via_bt: "Bluetooth",
+  st_offline: "Не в мережі",
 };

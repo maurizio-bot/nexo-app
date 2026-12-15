@@ -24,22 +24,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
 - Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
 </es-419>
 <it-IT>
 - Chiamate con voce più fluida: meno ritardo e meno interruzioni quando la rete va a scatti.
 - Quando chiami vedrai «Squilla…» quando all'altro sta già suonando, o «Non gli arriva» se la chiamata non lo raggiunge; la connessione diretta via internet si stabilisce più in fretta.
+- Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
 </it-IT>
 <en-US>
 - Smoother voice in calls: less delay and fewer dropouts when the network is choppy.
 - When calling you'll see «Ringing…» once the other phone is ringing, or «Not reaching them» if the call can't get through; the direct internet connection sets up faster.
+- When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
 </en-US>
 <pt-BR>
 - Chamadas com voz mais fluida: menos atraso e menos cortes quando a rede oscila.
 - Ao ligar você verá «Tocando…» quando já estiver tocando para a outra pessoa, ou «Não chega» se a chamada não a alcançar; a conexão direta pela internet se monta mais rápido.
+- Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
 </pt-BR>
 <fr-FR>
 - Voix plus fluide en appel : moins de retard et moins de coupures quand le réseau est instable.
 - Quand tu appelles, tu vois « Ça sonne… » dès que ça sonne chez l'autre, ou « N'arrive pas » si l'appel ne l'atteint pas ; la connexion directe par internet s'établit plus vite.
+- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
 </fr-FR>
 <!-- /APK -->
 
