@@ -50,6 +50,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3469 (15-12-2026)
+- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
+- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- El respaldo ya no salta de un camino a otro a cada rato: cambia como mucho una vez cada pocos minutos.
+
 ### APK 3464 (15-12-2026)
 - Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
 - Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
