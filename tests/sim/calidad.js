@@ -331,6 +331,17 @@ const { importSrc } = require('./srcmod');
     r.F5_rafaga_tope = una && QQ._rafagas === 2 && QQ.rangoDe(NQ, 'ble') === 'b';
     if (!r.F5_rafaga_tope) r.f5raf = { n: QQ._rafagas };
     (QQ._rafTimers || []).forEach(clearInterval);
+    // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
+    {
+      const QS = new CalidadLive(bq);
+      const sin = QS.rangoDe(NQ, 'ble');
+      QS.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 900, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+      await new Promise((res) => setTimeout(res, 1300));
+      const con = QS.rangoDe(NQ, 'ble');
+      (QS._rafTimers || []).forEach(clearInterval);
+      r.F5_sonda_sin_medida = (sin == null || sin === '') && con === 'b';
+      if (!r.F5_sonda_sin_medida) r.f5son = { sin, con };
+    }
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }
   // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los
