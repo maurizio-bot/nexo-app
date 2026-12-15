@@ -367,6 +367,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // 3050: con un puente de por medio (yo sin internet propio, o él por un puente) y solo internet con él, los archivos van al
       // buzón de archivos (en paquetes por Wi-Fi Direct al puente), no trozo a trozo como mensajes por el puente
       bridgedNet = !!(direct && deviceId && /^net/i.test(String(deviceId)) && self.net && typeof self.net.viaBridge === 'function' && self.net.viaBridge(nexoId));
+      if (typeof self._sinDuplicarBandeja === 'function') list = self._sinDuplicarBandeja(list, direct || !!rh || bridgedNet || !!(self.net && typeof self.net.viaBridge === 'function' && self.net.viaBridge(nexoId))); // CI 3504 (JUMPDEAD): solo cede en internet PURO; un salto por vecino (rh) o un puente Jump son del JS (sueltan puente y buzón) // F6 r2(a): lo de la bandeja nativa no se repite por relé/internet; con enlace directo nada se quita
       if (!direct && !rh) {
         // Fase B (build 2969): sin enlace ni ruta pero CON internet propio y el contacto AUSENTE → los ARCHIVOS pendientes
         // (foto/vídeo/archivo ≤ 5 MB) van al BUZÓN DE ARCHIVOS (cifrados en los relés + puntero en su buzón); el resto sigue
