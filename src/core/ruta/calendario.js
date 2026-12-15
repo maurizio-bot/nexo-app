@@ -69,6 +69,14 @@ export function esperaBleBase(tries) { return tries <= 1 ? 8000 : tries === 2 ? 
 function conAzarAbajo(base, r) { return Math.max(1000, Math.round(base * (0.9 + 0.1 * (r || 0)))); }
 export function esperaNet(tries, accepted, r) { return conAzarAbajo(esperaNetBase(tries, !!accepted), r); }
 export function esperaBle(tries, r) { return conAzarAbajo(esperaBleBase(tries), r); }
+// 14 E7a (gemelo en RutaCalendario.kt, vectores esperaOutbox/esperaGrande): las dos esperas del JS que aún tenían reloj propio, con los
+// valores de siempre y el mismo azar solo hacia abajo. esperaOutbox: volver a pasar la bandeja al nativo tras n fallos seguidos
+// (ble_outbox.js; 2 s, 4 s… tope 1 min). esperaGrande: retroceso del archivo grande en el escalón e = intentos muertos − BIGSEND_MAX_TRIES
+// (vault_big.js; 1 → 5 → 30 min, tope 30); e < 0 = sin espera.
+export function esperaOutboxBase(n) { return Math.min(60000, 1000 * Math.pow(2, Math.max(1, n || 0))); }
+export function esperaOutbox(n, r) { return conAzarAbajo(esperaOutboxBase(n), r); }
+export function esperaGrandeBase(e) { return e < 0 ? 0 : e === 0 ? 60000 : e === 1 ? 300000 : 1800000; }
+export function esperaGrande(e, r) { return e < 0 ? 0 : conAzarAbajo(esperaGrandeBase(e), r); }
 
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }

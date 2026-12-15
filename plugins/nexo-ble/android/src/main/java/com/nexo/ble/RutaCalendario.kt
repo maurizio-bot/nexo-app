@@ -28,6 +28,11 @@ object RutaCalendario {
     private fun conAzarAbajo(base: Long, r: Double): Long = Math.max(1_000L, Math.round(base * (0.9 + 0.1 * r)))
     fun esperaNet(tries: Int, accepted: Boolean, r: Double): Long = conAzarAbajo(esperaNetBase(tries, accepted), r)
     fun esperaBle(tries: Int, r: Double): Long = conAzarAbajo(esperaBleBase(tries), r)
+    // 14 E7a (= calendario.js esperaOutbox/esperaGrande): reintento de la bandeja (2 s, 4 s… 1 min) y escalón del archivo grande (1/5/30 min)
+    fun esperaOutboxBase(n: Int): Long = minOf(60_000L, 1_000L * (1L shl minOf(maxOf(1, n), 20)))
+    fun esperaOutbox(n: Int, r: Double): Long = conAzarAbajo(esperaOutboxBase(n), r)
+    fun esperaGrandeBase(e: Int): Long = when { e < 0 -> 0L; e == 0 -> 60_000L; e == 1 -> 300_000L; else -> 1_800_000L }
+    fun esperaGrande(e: Int, r: Double): Long = if (e < 0) 0L else conAzarAbajo(esperaGrandeBase(e), r)
     fun esArchivo(tipo: String): Boolean = tipo.startsWith("ARCH_") || tipo == "NOTA_VOZ"
     fun sinAckMs(p90: Long): Long = Math.min(SIN_ACK_MAX_MS, Math.max(SIN_ACK_MIN_MS, 3 * p90))
     fun siguienteTrasFallo(tipo: String, n: Int, usados: Int, now: Long, r: Double): Siguiente =

@@ -103,8 +103,16 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const M = 60000;
   r.pura_retroceso = V.bigSendBlocked({ n: 2, t: now - 30000 }, now) === true && V.bigSendBlocked({ n: 2, t: now - M - 1 }, now) === false &&
     V.bigSendBlocked({ n: 3, t: now - 4 * M }, now) === true && V.bigSendBlocked({ n: 3, t: now - 5 * M - 1 }, now) === false &&
-    V.bigSendBlocked({ n: 9, t: now - 29 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
-    V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
+    V.bigSendBlocked({ n: 9, t: now - 26 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
+    V.bigSendBlocked({ n: 2, t: Math.floor((now - 55000) / 997) * 997 }, now) === false /* 14 E7a: azar del calendario (r=0 → 54 s; antes 60 s fijos) */ && V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
+  // 14 E7a (espía de conducta): el reintento de la bandeja pide su espera al calendario común (esperaOutbox: azar solo hacia abajo,
+  // r=0 → 0,9×) y para a los 8 fallos; antes 2 s, 4 s… exactos
+  { const O = await importSrc('ui/ble_outbox.js'); const C = await importSrc('core/ruta/calendario.js');
+    const oST = global.setTimeout, oR = Math.random, esperas = [];
+    global.setTimeout = (fn, ms) => { esperas.push(ms); return 0; }; Math.random = () => 0;
+    try { const fake = { _outboxSync() {} }; for (let i = 0; i < 10; i++) O.BLE_OUTBOX_METHODS._outboxRetry.call(fake); } finally { global.setTimeout = oST; Math.random = oR; }
+    r.outbox_esperas = esperas;
+    r.pura_outbox_calendario = esperas.length === 8 && esperas.every((ms, i) => ms === C.esperaOutbox(i + 1, 0)) && esperas[0] === 1800 && esperas[7] === 54000; }
   r.pura_salto_camino = V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'lan') === false &&
     V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:aa') === true && V.bigSendBlocked({ n: 2, t: now - 1000 }, now, 'lan') === true &&
     // (u1) validador 01:40: la CLASE de carril, no la dirección (la de Bluetooth cambia, direcciones privadas): misma clase con otra dirección
@@ -197,7 +205,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const ok = r.pura_freno && r.pura_leido && r.en_linea_por_internet_s !== null && r.S1_llega_s !== null && r.S2_llegan_s !== null &&
     r.S1_max_guardado_salientes < LIM && r.S2_max_guardado_salientes < LIM && r.salientes_sin_contenido &&
     r.S3_gigante_purgado && r.S3_caducado_purgado && r.S3_pequeno_conservado && r.S3_max_guardado_salientes < LIM &&
-    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
+    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_outbox_calendario && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
     r.S5_leido_prematuro_ignorado && r.S5_leido_entregado_aplicado === true && r.max_guardado_no_adjunto < LIM && !r.errores.length &&
     r.F_archivos_entregados && r.F_reintento_con_destino;
   r.resultado = ok ? 'OK' : 'FALLO';

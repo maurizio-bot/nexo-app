@@ -367,7 +367,7 @@ export var BIGSEND_WINDOW_MS = 600000;
 // (a) 15-12 (diag 3434, 4 pendientes de 51 h): en vez de ventana fija y «falló» para siempre, retroceso acotado tipo Signal
 // JobManager: tras BIGSEND_MAX_TRIES intentos muertos espera 1 → 5 → 30 min (tope 30) y se reintenta solo; un cambio de camino
 // (o reconexión) salta la espera. Final: BIGSEND_TOPE_MS (7 días, TTL del buzón) → «no entregado» visible (cond. t4 del validador).
-export var BIGSEND_BACKOFF_MS = [60000, 300000, 1800000];
+// 14 E7a: los escalones 1 → 5 → 30 min viven en el calendario común (src/core/ruta/calendario.js esperaGrande)
 export var BIGSEND_TOPE_MS = 7 * 24 * 3600000;
 
 // Para las otras piezas de vault_manager.js
