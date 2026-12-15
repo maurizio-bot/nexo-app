@@ -29,6 +29,7 @@ var K_RE = /^[A-Za-z0-9+/]{43}=$/;
 var AAD = 'NEXO-GRP|';
 var SIG_TAG = 'nexo-gsobre-1|';
 var KEY_AGAIN_MS = 3600000; // mi llave vuelve a viajar al menos una vez por hora aunque todos la tengan
+var PREV_MS = 6 * 3600000; // S13 P-7: una llave de remitente ANTERIOR solo abre sobres mandados antes de su rotación (o hasta 6 h después)
 var KEYS_PER_MEMBER = 2; // llaves de remitente que se guardan de cada miembro (la de ahora y la anterior: sobres en camino)
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 function _b64(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
@@ -47,7 +48,7 @@ export var groupSobreMethods = {
     var mh = this._memHash(g);
     if (!g.sk || g.sk.mh !== mh || !K_RE.test(g.sk.k || '')) {
       var raw = _rnd(32);
-      g.sk = { k: _b64(raw), i: _kid(raw), mh: mh };
+      g.sk = { k: _b64(raw), i: _kid(raw), mh: mh, ep: ((g.sk && g.sk.ep) || 0) + 1, ts: Date.now() }; // S13 P-7: época y momento de la rotación
       g.skOk = {}; // nadie tiene aún la nueva
       console.log('[GROUP] Llave de remitente nueva para ' + g.id + ' (' + (mh ? 'lista de ' + this._memList(g).length : '') + ')'); // i18n-ok: registro
     }
@@ -65,7 +66,7 @@ export var groupSobreMethods = {
     // siguiente. A los que siguen les llega en el siguiente mensaje.
     if (to && to.some(function(nx) { return mem.indexOf(_nid(nx)) < 0; })) return '';
     if (to && to.length && to.every(function(nx) { return ok[nx] === sk.i; }) && now - (sk.at || 0) < KEY_AGAIN_MS) return '';
-    envO.gk = sk.k; sk.at = now;
+    envO.gk = sk.k; sk.at = now; envO.ge = sk.ep || 1; envO.gr = sk.ts || now;
     return sk.i;
   },
   // Lo de sobres que llega en un sobre por miembro de `nx` (ya comprobado que es miembro)
@@ -76,6 +77,11 @@ export var groupSobreMethods = {
     if (typeof env.gk === 'string' && K_RE.test(env.gk)) {
       g.rk = g.rk || {};
       var l = Array.isArray(g.rk[nx]) ? g.rk[nx] : [];
+      if (!l.length || l[0] !== env.gk) {
+        // S13 P-7: época y momento (del REMITENTE) en que rotó; la anterior se decide por esto (_prevOk), no por mi reloj
+        g.rkm = g.rkm || {}; var pm = g.rkm[nx] || {}, gr = Number(env.gr), ge = Number(env.ge);
+        g.rkm[nx] = { ep: ge >= 1 && ge < 1e9 ? ge : (pm.ep || 0) + 1, rot: gr > 0 && gr < Date.now() + 864e5 ? gr : Date.now(), at: Date.now() };
+      }
       if (!l.length || l[0] !== env.gk) { g.rk[nx] = [env.gk].concat(l.filter(function(k) { return k !== env.gk; })).slice(0, KEYS_PER_MEMBER); ch = true; }
       // 06-12: la etiqueta de sus sobres sale de su llave (net_grp._grpTag): con una llave nueva suya (o la primera: acabo de entrar),
       // que internet escuche ya la etiqueta nueva (si no, hasta el siguiente latido). Como mucho una vez cada 3 s (la que llegue en
@@ -111,6 +117,7 @@ export var groupSobreMethods = {
     if (!net || !cub || cub.length < 2 || typeof bi._chatEnv !== 'function') return false;
     var sk = g.sk;
     var base = bi._chatEnv(env, msgId, seq);
+    base.gts = Date.now(); base.gep = sk.ep || 1; // S13 P-7: ts y época DENTRO de lo firmado (e): el receptor decide la llave anterior por ellos
     delete base.msgId; delete base.dn; delete base.sl;
     if (quiet) base.q = 1;
     var e = JSON.stringify(base);
@@ -146,6 +153,22 @@ export var groupSobreMethods = {
     });
     return out;
   },
+  // S13 P-7 (PRUEBA_DESTRUCTIVA_3341): ¿vale abrir con la llave `j` (0 = la actual, 1 = la anterior) de `from`? La anterior solo abre sobres
+  // cuyo ts FIRMADO es de antes de que rotara (aunque lleguen horas tarde del buzón, app cerrada) o hasta PREV_MS después; sin ts (build vieja):
+  // PREV_MS desde que vi la llave nueva. Sin época guardada (datos de antes): se acepta como hasta ahora.
+  _prevOk(g, from, j, env) {
+    if (!j) return true;
+    var m = g && g.rkm && g.rkm[from]; if (!m) return true;
+    var ts = Number(env && env.gts);
+    if (ts > 0) return ts < (m.rot || 0) + PREV_MS;
+    return Date.now() < (m.at || 0) + PREV_MS;
+  },
+  // Quien ya no es miembro (expulsado/salió) pierde sus llaves de remitente: nada suyo se vuelve a abrir
+  _rkPrune(g) {
+    var self = this, ch = false;
+    Object.keys(g.rk || {}).forEach(function(nx) { if (!self._isMember(g, nx)) { delete g.rk[nx]; if (g.rkm) delete g.rkm[nx]; ch = true; } });
+    return ch;
+  },
   // Llegó un sobre de grupo (de net_grp): se abre con las llaves de remitente que tengo de sus miembros. hint = de quién es la etiqueta
   // por la que llegó (sale de su llave): solo se prueban las suyas y tiene que ser suyo
   async onSobre(gid, b64, hint) {
@@ -153,7 +176,8 @@ export var groupSobreMethods = {
     if (!g || g.left || g.kicked || typeof b64 !== 'string' || !bi || typeof bi._onNetPayload !== 'function') return false;
     var raw; try { raw = _unb64(b64); } catch (e) { return false; }
     if (raw.length < 29) return false;
-    var o = null, from = '', rk = g.rk || {}, iv = raw.subarray(0, 12), ct = raw.subarray(12);
+    if (this._rkPrune(g) && typeof this._save === 'function') this._save();
+    var o = null, from = '', usedJ = 0, rk = g.rk || {}, iv = raw.subarray(0, 12), ct = raw.subarray(12);
     var who = Object.keys(rk);
     if (hint) who = who.filter(function(x) { return x === _nid(hint); });
     for (var i = 0; i < who.length && !o; i++) {
@@ -162,7 +186,7 @@ export var groupSobreMethods = {
         try {
           var key = await crypto.subtle.importKey('raw', _unb64(ks[j]), 'AES-GCM', false, ['decrypt']);
           var pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: _utf8(AAD + gid) }, key, ct);
-          o = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); from = who[i];
+          o = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); from = who[i]; usedJ = j;
         } catch (e) { o = null; }
       }
     }
@@ -176,6 +200,7 @@ export var groupSobreMethods = {
     try { okSig = !!pk && p256.verify(_unb64(o.sg), _utf8(SIG_TAG + gid + '|' + from + '|' + o.i + '|' + o.e), _unb64(pk), { lowS: false }) === true; } catch (e) { okSig = false; }
     if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); return false; } // i18n-ok: registro
     var env; try { env = JSON.parse(o.e); } catch (e) { return false; }
+    if (!this._prevOk(g, from, usedJ, env)) { console.warn('[GROUP] Sobre de ' + from + ' con su llave anterior fuera de ventana: descartado (llegará su copia de siempre)'); return false; } // i18n-ok: registro
     if (!env || env.type !== 'chat' || _nid(env.from) !== from || !env.payload || typeof env.payload.text !== 'string') return false;
     var inner; try { inner = JSON.parse(env.payload.text); } catch (e) { inner = null; }
     if (!inner || inner.type !== 'nexo_grp' || _nid(inner.g) !== gid) return false; // por aquí solo mensajes de ESTE grupo
