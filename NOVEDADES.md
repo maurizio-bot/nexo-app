@@ -23,38 +23,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los vídeos se preparan mucho más rápido y ya no llevan datos de ubicación ni del teléfono.
-- Si tu contacto cierra la app ya no aparece «sin internet»: los mensajes le llegan igual y la lista muestra por qué caminos lo alcanzas.
-- Más seguridad: lo que guardas en tu teléfono queda cifrado con una clave propia del dispositivo.
 - Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <it-IT>
-- I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
-- Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
-- Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
 - Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
 </it-IT>
 <en-US>
-- Videos are now prepared much faster for sending, and no longer carry location or phone data.
-- When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
-- More security: what you store on your phone is now encrypted with a key unique to your device.
 - Anything that failed to send is retried on its own, even with the app closed.
 </en-US>
 <pt-BR>
-- Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
-- Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
-- Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
 - O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
-- Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
-- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
-- Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
 - Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3497 (15-12-2026)
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
 
 ### APK 3490 (15-12-2026)
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
