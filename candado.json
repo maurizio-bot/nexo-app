@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "3f383fba-fbf2-591c-bf26-77ce241fb527",
+   "tema": "B10 revisar F1b+F1c+F2",
+   "archivos": [
+    "src/ui/",
+    "tests/sim/"
+   ],
+   "at": "2026-12-15T10:00:31.839Z",
+   "vivo": "2026-12-15T10:00:31.839Z"
+  }
+ ]
 }
