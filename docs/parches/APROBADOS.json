@@ -12,5 +12,26 @@
     "aprobado": "11-12 (dueño)",
     "sobre": "ya dentro de deslizar 234834a; falta que llegue a NEXOCHAT",
     "estado": "aplicado (NEXOCHAT 80bc156/f796fbd, 11-12 16:22 México)"
+  },
+  {
+    "parche": "docs/parches/freno_ctx_15-12.patch",
+    "que": "Freno de contexto: Stop y subir.js frenan a 140k (revisora)/150k (A/B) propios; sin medida = freno",
+    "aprobado": "15-12 12:17 UTC, dueño en pantalla («aplica el parche freno_ctx_15-12.patch»)",
+    "sobre": "NEXOCHAT 7471c33",
+    "estado": "aplicado (rama freno-ctx, push a NEXOCHAT tras publicar rev/dacb85f)"
+  },
+  {
+    "parche": "docs/parches/freno_total_15-12.patch",
+    "que": "Freno de contexto sobre el contexto TOTAL (FIJOS=0): revisora 140k, A/B 150k totales; caso real 231k frena",
+    "aprobado": "15-12 13:03 UTC, orden del dueño por coordinador (Allow); falta su visto en pantalla (modo Default, B5)",
+    "sobre": "NEXOCHAT 8c12a3c",
+    "estado": "aplicado (dueño en pantalla 15-12 13:05 UTC «aplica el parche freno_total_15-12.patch»)"
+  },
+  {
+    "parche": "docs/parches/freno_revertir_15-12.patch",
+    "que": "Revierte freno_total (3da2bb0): vuelve a FIJOS=100k; tope 140k de trabajo revisora (240k totales) y 150k A/B (250k totales), como 53dced7",
+    "aprobado": "15-12 13:10 UTC, orden del coordinador (Allow del dueño); falta su visto en pantalla (modo Default, B5)",
+    "sobre": "NEXOCHAT de09818",
+    "estado": "pendiente de aplicar"
   }
 ]

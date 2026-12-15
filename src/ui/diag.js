@@ -2,7 +2,12 @@
  * NEXO — Registro de diagnóstico (sacado de main.js en la ronda 2752, sin cambios): copia la consola (también la
  * sesión anterior) para Perfil → Copiar diagnóstico, con los eventos clave aparte.
  */
-import { nativeDiagText } from './diag_native.js';
+import { nativeDiagText, nativeDesde } from './diag_native.js';
+// S6 cond. 4 (validador 13-12): lo que escribieron builds anteriores (con nombres de quien no era contacto: la red de salida no los
+// conoce) no sale en ningún diagnóstico. Al primer arranque con esta build se anota la hora de corte; la SESIÓN ANTERIOR de ese arranque
+// es de la build vieja y no se usa, y del REGISTRO NATIVO solo van las líneas desde el corte.
+var DIAG_CORTE_KEY = 'nexo_diag_corte', _diagCorte = 0, _diagPrevVieja = false;
+try { _diagCorte = Number(localStorage.getItem(DIAG_CORTE_KEY)) || 0; if (!_diagCorte) { _diagCorte = Date.now(); _diagPrevVieja = true; localStorage.setItem(DIAG_CORTE_KEY, String(_diagCorte)); } } catch (e) { _diagCorte = Date.now(); _diagPrevVieja = true; }
 import { diagStateText, diagCompactLines, diagStateInit } from './diag_state.js'; // 3020: ESTADO + compactación de repetidas
 // ===================== v9.9.32: registro de diagnóstico =====================
 // Últimas líneas de la consola (también de la sesión anterior) para verlas en Perfil → Diagnóstico y
@@ -126,8 +131,8 @@ export function _diagnosticText() {
   var head = 'NEXO diagnóstico ' + new Date().toISOString() + ' (' + DIAG_WINDOW_LABEL + ')\nNEXO ID: ' + (bi.localNexoId || '?') + '\nBuild: ' + _diagBuild() + '\nUA: ' + navigator.userAgent + '\n';
   // Tanto la sesión actual como la anterior se recortan a la ventana (28-10, pedido del dueño: «solo 30 minutos»)
   // Ronda 2785 (#87): el registro nativo (últimas ~150 líneas) muestra qué hizo el nativo con la app cerrada
-  var nat = nativeDiagText(_nativeLog); // 3245: + líneas clave anteriores (diag_native.js)
-  var prev = _lastHourText(_diagPrev);
+  var nat = nativeDiagText(nativeDesde(_nativeLog, _diagCorte)); // 3245: + líneas clave anteriores (diag_native.js)
+  var prev = _diagPrevVieja ? '' : _lastHourText(_diagPrev);
   // L1 (auditoría 28-10): la garantía dura de ≤ MAX_DIAG_LINES se aplica de verdad (antes _capDiag estaba definida pero
   // no se llamaba; hoy el texto cabe por construcción, pero así el tope descrito no queda sin efecto si sube una cte).
   // 3020: ESTADO (zona horaria, teléfono, caminos por contacto con su build, línea de tiempo de los mensajes) arriba de todo
