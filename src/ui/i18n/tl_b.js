@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "Hindi tugma",
   fxq_dup: "May dalawang hiling na pareho ang code: para sa seguridad, walang ipapadala",
   fxq_mine: "Ipakita kay {g} ang code na ito: {code} (o idikta kung sa internet)",
+  call_ringing: "Tumutunog…",
+  call_noreach: "Hindi umaabot sa kanila",
 };

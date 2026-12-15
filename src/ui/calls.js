@@ -19,6 +19,7 @@ import { createCallP2P } from './call_p2p.js';
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 
 var RING_MS = 45000;
+var NOREACH_MS = 15000; // P2·F2: sin 'ring' del otro en esto → «No le llega» (la llamada sigue sonando hasta RING_MS)
 var SILENCE_MS = 12000;
 // #dueño (internet): en una llamada activa, 15 s sin recibir nada → se corta; antes de eso, aviso de «Reconectando…».
 var RECONNECT_MS = 15000;
@@ -96,6 +97,7 @@ export class Calls {
     try { var plN = _plug(); if (plN && typeof plN.addListener === 'function') plN.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} }); } catch (e) {}
     this.p2p = createCallP2P({
       signal: function(nx, o) { var c = self.call; if (c && c.nx === nx) self._signal(nx, 'rtc', o); },
+      trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
       onDown: function(nx, why, was) {
@@ -283,6 +285,8 @@ export class Calls {
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
     console.log('[CALL] Llamando a ' + nx + ' (' + id + ')');
     self._ringTimer = setTimeout(function() { if (self.call && self.call.id === id && self.call.state === 'calling') self._finish('unanswered', true); }, window.NEXO_CALL_RING_MS || RING_MS);
+    // P2·F2: sin 'ring' (acuse del otro teléfono) a los 15 s → «No le llega»; si el ring llega tarde, se quita
+    self._noReachTimer = setTimeout(function() { var cc = self.call; if (cc && cc.id === id && cc.state === 'calling' && !cc.rang) self._set({ noReach: true }); }, window.NEXO_CALL_NOREACH_MS || NOREACH_MS);
     // 3152 (diagnóstico S24 16-11: videollamada de 219 s en la que el S24 no mandó NADA, ni voz ni imagen): el micrófono y la cámara
     // se pedían al CONTESTAR el otro; la app había pasado a segundo plano 2 s antes y el pedido no contestó en toda la llamada. Ahora
     // se piden al LLAMAR, con la app a la vista (y uno se ve mientras suena); lo que sale antes de que conteste no se manda. Solo la
@@ -578,6 +582,7 @@ export class Calls {
     try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
+    this._vpTick(c);
     console.log('[CALL] ' + (prefix || Math.round((Date.now() - c.startedAt) / 1000) + ' s') + ': voz enviada ' + st.sent + ', recibida ' + st.got +
       (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
       (m ? ', reproducido ' + Math.round(m.playedS) + ' s (nivel ' + pct(m.playedLevel) + '), micrófono ' + (m.mic ? 'activo' : 'NO') + ' nivel ' + pct(m.micLevel) +
@@ -585,8 +590,9 @@ export class Calls {
         // ronda 2772: filtros de voz: tiempo con el micrófono bajado por la voz del otro, hablando los dos, en silencio; eco medido
         (m.fx ? ', filtros: bajado ' + pct(m.fx.duck) + ', los dos ' + pct(m.fx.dt) + ', silencio ' + pct(m.fx.gate) + ', eco ' + Math.round(20 * Math.log10(m.fx.echo || 1e-3)) + ' dB' + (m.fx.delayMs >= 0 ? ' a ' + m.fx.delayMs + ' ms' : '') + (m.fx.headset ? ', con cascos' : '') : '') +
         (m.aec ? ', cancelador de eco ' + m.aec : '') + (m.opus ? ', Opus ' + m.opus : '') +
+        (m.colchonMs !== undefined ? ', colchón ' + m.colchonMs + ' ms (jitter ' + m.jitterMs + ' ms, PLC ' + m.plc + ', recortes ' + m.recortes + ')' : '') + // i18n-ok: texto del diagnóstico
         (m.bridge ? ', puente: voz del otro mezclada ' + m.bridge.mixedS + ' s' + (m.bridge.droppedS ? ' (tirada ' + m.bridge.droppedS + ' s)' : '') : '') : ', sin audio') +
-      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : ''));
+      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c));
     // Ronda 2769: pistas y vídeo de los dos sentidos (para ver en el diagnóstico por qué no se ve o no se oye)
     if (m && (m.micTrack || m.video)) {
       var v = m.video;
@@ -614,6 +620,21 @@ export class Calls {
     return 'internet (relés: vídeo en imágenes pequeñas; Tor ' + ts + (p && p.torUp ? ', enlace con él abierto sin confirmar' : '') + ')'; // i18n-ok: texto del diagnóstico
   }
 
+  // P1·F1a (llamada ~300 ms, condiciones revisora 07:59): eco 'p'/'q' cada diagnóstico (5 s) para medir el ida y vuelta de la voz, y bytes/s
+  // por camino. Solo con un par que anuncia opus2 (uno anterior tira las clases que no conoce). El eco va cifrado y con su propia numeración.
+  _vpTick(c) {
+    if (!c || !/(^|,)opus2(,|$)/.test(String(c.peerCodecs || ''))) return;
+    var b = new Uint8Array(8), t = Date.now(); new DataView(b.buffer).setFloat64(0, t);
+    c.vpSent = c.vpSent || new Map(); c.vpSent.set(t, 1); if (c.vpSent.size > 8) c.vpSent.delete(c.vpSent.keys().next().value);
+    this._sendPacket(b, 'p');
+  }
+  _vpTexto(c) {
+    var now = Date.now(), dt = Math.max(1, (now - (c.txDesde || c.startedAt || now)) / 1000), by = c.txBytes || {}, partes = [];
+    Object.keys(by).forEach(function(k) { partes.push(k + ' ' + Math.round(by[k] / dt) + ' B/s'); });
+    c.txBytes = {}; c.txDesde = now;
+    return (c.rttMs != null ? ', ida y vuelta de la voz ' + c.rttMs + ' ms' : '') + (partes.length ? ', mandado ' + partes.join(', ') : ''); // i18n-ok: texto del diagnóstico
+  }
+
   _sendPacket(bytes, kind) {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
@@ -636,7 +657,7 @@ export class Calls {
     // cualquier camino. Antes el vídeo solo salía por lan: → la videollamada por internet conectaba pero no mandaba imagen.
     if (kind === 'v' && !self._videoLinkOk(link, c.nx)) return;
     // Ronda 2769: 'k' (pide imagen completa) y 'c' (estado de cámara y micrófono) con su propia numeración
-    var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : c.sendSeq++;
+    var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : (kind === 'p' || kind === 'q') ? (c.pSeq = (c.pSeq || 0) + 1) : c.sendSeq++;
     var iv = crypto.getRandomValues(new Uint8Array(12));
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'o' : 'i') + '|' + (kind || '') + seq);
     crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, c.cryptoKey, bytes).then(function(ct) {
@@ -645,6 +666,8 @@ export class Calls {
       if (kind === 'v') self.stats.sentV = (self.stats.sentV || 0) + 1; else if (kind === 's') self.stats.sentS = (self.stats.sentS || 0) + 1; else if (!kind && bytes.length <= 2) self.stats.sentKeep = (self.stats.sentKeep || 0) + 1; else if (kind !== 'k' && kind !== 'c') self.stats.sent++;
       var pk = { type: 'vf', c: c.id, s: seq, d: _b64(out) };
       if (kind) pk.k = kind;
+      var cam = String(link).replace(/:.*$/, '') || 'ble'; if (!/^(lan|net|p2p|wfd)$/.test(cam)) cam = 'ble';
+      c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + JSON.stringify(pk).length; // P1·F1a: bytes/s por camino
       if (String(link).indexOf('p2p:') === 0) { if (self.p2p.send(c.nx, JSON.stringify(pk))) return; link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return; }
       return self.ble._sendMessageNative(link, JSON.stringify(pk), null);
     }).catch(function() {});
@@ -658,7 +681,7 @@ export class Calls {
     try { raw = _unb64(p.d); } catch (e) { return; }
     if (raw.length < 29) return;
     var k = p.k || '';
-    if (k && !/^[vecks]$/.test(k)) return;
+    if (k && !/^[veckspq]$/.test(k)) return; // P1·F1a: p/q = eco para medir la ida y vuelta
     var vid = k === 'v', fin = k === 'e';
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'i' : 'o') + '|' + k + p.s);
     crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12)).then(function(pt) {
@@ -678,6 +701,12 @@ export class Calls {
       if (fin) { self._finish('ended', false); return; } // el otro colgó (aviso por el canal de la voz)
       // Ronda 2769: el otro no tiene mi imagen (manda una completa) / estado de su cámara y su micrófono
       if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); return; }
+      if (k === 'p') { if (pt.byteLength === 8) self._sendPacket(new Uint8Array(pt), 'q'); return; } // P1·F1a: eco tal cual
+      if (k === 'q') {
+        var t0 = pt.byteLength === 8 ? new DataView(pt).getFloat64(0) : NaN;
+        if (cc.vpSent && cc.vpSent.has(t0)) { cc.vpSent.delete(t0); cc.rttMs = Math.round(Date.now() - t0); } // solo un eco de lo que mandé
+        return;
+      }
       if (k === 'c') {
         var s2 = null;
         try { s2 = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); } catch (e) {}
@@ -712,7 +741,7 @@ export class Calls {
       if (c && c.nx === nx && c.dir === 'out' && c.state === 'calling') {
         if (o.id > c.id) { self._ignored(nx, 'cruce'); return; } // la mía gana: el otro contestará la mía
         if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
-        clearTimeout(self._ringTimer); self._signal(nx, 'end'); self._markDead(c.id);
+        clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer); self._signal(nx, 'end'); self._markDead(c.id);
         if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} c.media = null; } // (3152: la mía ya tenía micrófono y cámara abiertos)
         self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };
         return self._importKey(o.k).then(function(k) { if (self.call && self.call.id === o.id) { self.call.cryptoKey = k; console.log('[CALL] Cruce de llamadas con ' + nx + ': se contesta la suya'); self.accept(); } });
@@ -730,7 +759,7 @@ export class Calls {
       if (inLink && inLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
       console.log('[CALL] Llamada entrante de ' + nx + ' (' + o.id + ')');
       _emit(self._ev, self.state());
-      self._signal(nx, 'ring'); // ¿sigue llamando? (si no, contesta 'end' y deja de sonar)
+      self._signal(nx, 'ring', { tr: 1 }); // ¿sigue llamando? (si no, contesta 'end' y deja de sonar); P2·F2: el ring lleva el id de la llamada (acuse: «Sonando…») y tr:1 (sabe trickle ICE)
       self._ringTimer = setTimeout(function() { if (self.call && self.call.id === o.id && self.call.state === 'ringing') self._finish('missed', true); }, window.NEXO_CALL_RING_MS || RING_MS);
       return;
     }
@@ -740,7 +769,10 @@ export class Calls {
       else self._markDead(o.id);
       return;
     }
-    if (o.op === 'ring') return;
+    if (o.op === 'ring') { // P2·F2: acuse del contacto llamado, de ESTA llamada (arriba ya se comprobó id y nx): «Sonando…»
+      if (c.dir === 'out' && c.state === 'calling') self._set({ rang: true, noReach: false, peerTr: o.tr === 1 });
+      return;
+    }
     // 3217: el otro me unió por su teléfono (puente) con alguien más: quién (máx. 4, NEXO ID y el nombre que él le tiene); [] = ya no
     if (o.op === 'conf') {
       var who = (Array.isArray(o.who) ? o.who : []).slice(0, 4).filter(function(w) { return w && /^nx[0-9a-z]{8}$/.test(_nid(w.nx)) && _nid(w.nx) !== nx; })
@@ -764,8 +796,8 @@ export class Calls {
       return;
     }
     if (o.op === 'accept' && c.dir === 'out' && c.state === 'calling') {
-      clearTimeout(self._ringTimer);
-      if (typeof o.co === 'string' && /^[a-z,]{1,40}$/.test(o.co)) c.peerCodecs = o.co; // (una build anterior no lo dice)
+      clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer);
+      if (typeof o.co === 'string' && /^[a-z0-9,]{1,40}$/.test(o.co)) c.peerCodecs = o.co; // (una build anterior no lo dice; P1·F1a: «opus2» lleva dígito)
       self._begin(); return;
     }
     if (o.op === 'reject') { self._finish('rejected', false); return; }
@@ -780,7 +812,7 @@ export class Calls {
     self._markDead(c.id);
     try { if (self.ble && self.ble.calidad) self.ble.calidad.llamadaFin(c.nx); } catch (eQ) {}
     self._dropOffer(c.offerMid);
-    clearTimeout(self._ringTimer); clearInterval(self._silenceTimer);
+    clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer); clearInterval(self._silenceTimer);
     if (self.lane === 1) _pipActive(false); // llamada terminada → ya no entrar en miniatura
     if (c.screen) this._screenStop(c, 'colgó'); // 13-11: la captura de pantalla no sigue tras colgar
     if (notifyPeer) self._signal(c.nx, 'end');
