@@ -126,6 +126,33 @@ export async function guardOp(store, op, now) {
   arr.push(now); await store.put(key, arr);
   return { ok: true };
 }
+// S11 (14A, diseño 16 E3): cuántos toques llegan de cada tipo por día (crudo / s1 / s2, y peticiones de sello y retiros), en UN objeto
+// global aparte (no en el de cada token: hay que sumarlos todos). Sin tokens ni ids: solo cuentas. Con crudo + s1 = 0 durante 7 días
+// (o el 18-12) el dueño pone ONLY_TICKETS = "1". Se leen con POST { "stats": 1 } (últimos 14 días).
+export const STAT_TIPOS = ['crudo', 's1', 's2', 'seal', 'revoke'];
+export async function statsOp(store, op, now) {
+  now = now || Date.now();
+  const dia = (ms) => new Date(ms).toISOString().slice(0, 10);
+  if (op.statsGet) {
+    const out = {};
+    for (let i = 0; i < 14; i++) { const d = dia(now - i * 86400000), v = await store.get('d:' + d); if (v) out[d] = v; }
+    return { ok: true, dias: out };
+  }
+  if (!STAT_TIPOS.includes(op.stats)) return { ok: false };
+  const k = 'd:' + dia(now), v = (await store.get(k)) || {};
+  v[op.stats] = (v[op.stats] || 0) + 1; await store.put(k, v);
+  return { ok: true };
+}
+const memStats = new Map();
+async function cuenta(env, op) {
+  try {
+    if (env && env.WAKE_GUARD) {
+      const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName('nexo-stats-v1'));
+      return await (await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+    }
+    return await statsOp({ get: async (k) => memStats.get(k), put: async (k, v) => { memStats.set(k, v); } }, op);
+  } catch (e) { return { ok: false }; } // contar nunca frena un toque
+}
 async function guard(env, tok, op) {
   if (env && env.WAKE_GUARD) {
     const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
@@ -142,6 +169,7 @@ export class WakeGuard {
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
+    if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     return Response.json(await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
   }
 }
@@ -213,7 +241,9 @@ export default {
     try { body = (await request.json()) || {}; } catch (e) {}
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
+      if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
       if (body.seal !== undefined) {
+        await cuenta(env, { stats: 'seal' });
         const tok = String(body.seal || '').trim();
         if (!validToken(tok)) return reply({ error: 'falta "seal" (token FCM)' }, { status: 400 });
         if (!(await guard(env, tok, { kind: 'seal' })).ok) return reply({ error: 'demasiadas peticiones de sello; espera' }, { status: 429 });
@@ -224,6 +254,7 @@ export default {
       }
       // SEG-1: retirar los boletos de un contacto borrado (lo pide el dueño del teléfono: solo él tiene k)
       if (body.revoke !== undefined) {
+        await cuenta(env, { stats: 'revoke' });
         const tok = await unsealToken(env, String(body.revoke || ''));
         const cid = String(body.cid || ''), ep = Number(body.ep);
         if (!tok || !validToken(tok) || !CID_RE.test(cid) || !epOk(ep) || ep < 1) return reply({ error: 'retiro no válido' }, { status: 400 });
@@ -233,6 +264,7 @@ export default {
         return reply({ ok: true });
       }
       let to = String(body.to || '').trim(), tk = null;
+      if (to) await cuenta(env, { stats: to.startsWith(TICKET_PREFIX) ? 's2' : to.startsWith(SEAL_PREFIX) ? 's1' : 'crudo' }); // S11: antes de aceptar o rechazar
       if (to.startsWith(TICKET_PREFIX)) {
         tk = await openTicket(env, to);
         if (!tk || !validToken(tk.tok)) return reply({ error: 'boleto no válido' }, { status: 403 });

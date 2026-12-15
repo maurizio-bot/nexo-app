@@ -78,6 +78,10 @@ function installFetchSpy(win) {
   const biA = A.win.bleInterface, AS = biA.ackSystem, netA = biA.net, netB = B.win.bleInterface.net;
   const idA = biA.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const TOKB = 'FCMTOK-B-0000000000000000000000000000';
+  // S11 (14A, diseño 16 E3): sin sello el token crudo no se comparte: cada teléfono recibe su sello y el toque va al sello
+  const SELA = 's1.' + 'A'.repeat(60), SELB = 's1.' + 'B'.repeat(60);
+  nA.fcmSealed = SELA; nB.fcmSealed = SELB;
+  netA._wakeSeal({ token: 'FCMTOK-A-0000000000000000000000000000', sealed: SELA }); netB._wakeSeal({ token: TOKB, sealed: SELB });
   const r = { build: path.basename(buildDir) };
 
   // Se conocen por Bluetooth y se saludan
@@ -90,7 +94,7 @@ function installFetchSpy(win) {
   radio.block(nA, nB);
   netA.tick(); netB.tick();
   r.en_internet_s = await waitFor(() => biA.linkOf(idB) === 'internet', 60000);
-  r.token_intercambiado_s = await waitFor(() => { const p = netA.peers.get(idB); return p && p.fcmToken === TOKB; }, 40000);
+  r.token_intercambiado_s = await waitFor(() => { const p = netA.peers.get(idB); return p && p.fcmToken === SELB; }, 40000);
 
   // Enviador de mentira + espía de fetch (el «toque» es un POST al enviador)
   const calls = installFetchSpy(A.win);
@@ -131,7 +135,7 @@ function installFetchSpy(win) {
   const w0 = nWake(); drive(); await sleep(60);
   r.net_estancado_dispara = nWake() === w0 + 1;
   const wk = calls.filter((c) => /sender\.test\/wake/.test(c.url));
-  r.toque_con_token_de_B = wk.some((c) => c.body && c.body.to === TOKB);
+  r.toque_con_token_de_B = wk.some((c) => c.body && c.body.to === SELB) && !wk.some((c) => c.body && c.body.to === TOKB);
   r.toque_solo_token = wk.length > 0 && wk.every((c) => c.body && Object.keys(c.body).length === 1 && c.body.to); // privacidad
 
   // (2) THROTTLE (lo contrario de "un toque por trozo"): 3 timeouts pegados con el tope real = UN solo toque…
@@ -159,13 +163,12 @@ function installFetchSpy(win) {
 
   // --- PASO 2 (latido de VUELTA): el que RECIBE un archivo por internet le devuelve el «toque» al que ENVÍA, para que
   //     el que envía tampoco se duerma a mitad del envío. Mismo throttle (15 s), solo token, solo archivos por net. ---
-  const TOKA = 'FCMTOK-A-0000000000000000000000000000';
   const ASB = B.win.bleInterface.ackSystem;
   const callsB = installFetchSpy(B.win);
   netB.setSender('https://sender.test/wakeB');
   const nWakeB = () => callsB.filter((c) => /sender\.test\/wakeB/.test(c.url)).length;
   const peerA = netB.peers.get(idA);
-  r.B_conoce_token_de_A = !!(peerA && peerA.fcmToken === TOKA);
+  r.B_conoce_token_de_A = !!(peerA && peerA.fcmToken === SELA);
   const fileBuf = { isChat: false, total: 4, chunks: new Map([[0, 'x']]) };
   const chatBuf = { isChat: true, total: 4, chunks: new Map([[0, 'x']]) };
   // (a) recibir un archivo por net → devuelve el toque al que envía (token de A), solo el token
@@ -173,7 +176,7 @@ function installFetchSpy(win) {
   const b0 = nWakeB(); ASB._sendBlockAck('net:' + idA, 'rxf1', fileBuf); await sleep(60);
   r.rx_echo_dispara = nWakeB() > b0;
   const wkB = callsB.filter((c) => /sender\.test\/wakeB/.test(c.url));
-  r.rx_echo_solo_token = wkB.length > 0 && wkB.every((c) => c.body && Object.keys(c.body).length === 1 && c.body.to === TOKA);
+  r.rx_echo_solo_token = wkB.length > 0 && wkB.every((c) => c.body && Object.keys(c.body).length === 1 && c.body.to === SELA);
   // (b) throttle: confirmar otro bloque enseguida (tope real) NO repite el toque → no es un toque por bloque
   B.win.NEXO_XFER_WAKE_MS = 15000; if (peerA) peerA._xferWakeAt = Date.now();
   const b1 = nWakeB(); ASB._sendBlockAck('net:' + idA, 'rxf1', fileBuf); await sleep(30);

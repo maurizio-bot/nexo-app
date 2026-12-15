@@ -75,6 +75,10 @@ function installFetchSpy(win) {
   const biA = A.win.bleInterface, netA = biA.net, netB = B.win.bleInterface.net;
   const idA = biA.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const TOKB = 'FCMTOK-B-0000000000000000000000000000';
+  // S11 (14A, diseño 16 E3): sin sello el token crudo no se comparte: cada teléfono recibe su sello y el toque va al sello
+  const SELA = 's1.' + 'A'.repeat(60), SELB = 's1.' + 'B'.repeat(60);
+  nA.fcmSealed = SELA; nB.fcmSealed = SELB;
+  netA._wakeSeal({ token: 'FCMTOK-A-0000000000000000000000000000', sealed: SELA }); netB._wakeSeal({ token: TOKB, sealed: SELB });
   const r = { prueba: 'netoffline', build: path.basename(buildDir) };
 
   // (0) Arranque en frío: en el «teléfono real» (B, isNativePlatform) el primer plano se sabe desde el principio; en el simulador (A) no
@@ -88,7 +92,7 @@ function installFetchSpy(win) {
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(1500);
   radio.block(nA, nB); netA.tick(); netB.tick();
   r.en_internet_s = await waitFor(() => biA.linkOf(idB) === 'internet', 60000);
-  r.token_intercambiado_s = await waitFor(() => { const p = netA.peers.get(idB); return p && p.fcmToken === TOKB; }, 40000);
+  r.token_intercambiado_s = await waitFor(() => { const p = netA.peers.get(idB); return p && p.fcmToken === SELB; }, 40000);
   const calls = installFetchSpy(A.win); netA.setSender('https://sender.test/wake');
   const nWake = () => calls.filter((c) => /sender\.test\/wake/.test(c.url)).length;
 

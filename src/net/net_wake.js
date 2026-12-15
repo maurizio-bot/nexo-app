@@ -32,7 +32,10 @@ export const netWake = {
       if (sk) self._wakeRevokeFlush();
       return;
     }
-    self.fcmToken = ft.token;
+    // S11 (14A, diseño 16 E3): sin sello, el token crudo ya NO se comparte (cualquiera con él podía gastarle batería al teléfono sin
+    // pasar por el enviador); sin sello no hay toque: lo cubre el buzón. Se guarda aparte solo para pedir el sello.
+    self._rawTok = ft.token;
+    if (self.fcmToken && self.fcmToken.indexOf('s1.') !== 0) self.fcmToken = '';
     var url = self.senderUrl(), now = Date.now(), st = self.state || {};
     if (!url || now - (Number(st.sealAskAt) || 0) < SEAL_ASK_MS) return;
     st.sealAskAt = now; if (typeof self._saveState === 'function') self._saveState();
@@ -43,7 +46,7 @@ export const netWake = {
     SEAL_LOOK_MS.forEach(function(ms) {
       setTimeout(function() {
         var pl = _plugin();
-        if (!pl || typeof pl.getFcmToken !== 'function' || self.fcmToken !== ft.token) return;
+        if (!pl || typeof pl.getFcmToken !== 'function' || self._rawTok !== ft.token || self.fcmToken) return; // (ya sellado)
         Promise.resolve(pl.getFcmToken()).then(function(x) { if (x && x.token === ft.token && x.sealed) self._wakeSeal(x); }, function() {});
       }, ms);
     });
