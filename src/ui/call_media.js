@@ -171,9 +171,10 @@ export function createCallMedia(opts) {
   var red = _hasRed(peerCodecs), redHist = [], txIdx = 0, rxIdx = -1; // P1·F1a: RED (índice de trama al mandar / siguiente esperada al recibir)
   var ulawBuf = [];
   // P1·F1b: colchón adaptativo (como NetEQ, simplificado): jitter de llegada de los últimos 50 paquetes de voz; PLC de una trama perdida
-  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0;
+  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0; // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
   function _nowMs() { return typeof opts.now === 'function' ? opts.now() : (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
-  function jitterP95() { if (!jit.length) return 0; var a = jit.slice().sort(function(x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.ceil(0.95 * a.length) - 1)]; }
+  function _calcP95() { if (!jit.length) return 0; var a = jit.slice().sort(function(x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.ceil(0.95 * a.length) - 1)]; }
+  function jitterP95() { return jp95; } // P1·F1b r2: se recalcula solo al añadir una muestra
   function colchon() { return jit.length < 10 ? 0.08 : Math.max(0.04, Math.min(0.20, jitterP95() + 0.02)); } // s
   // Ronda 2761: para el diagnóstico (calls.js lo escribe cada 5 s): nivel del micrófono y audio reproducido
   var mic = { blocks: 0, energy: 0, peak: 0, encErr: 0 };
@@ -238,6 +239,46 @@ export function createCallMedia(opts) {
     } catch (e) {}
     return ctx.destination;
   }
+  // P1·F1b r2: decodificar tramas en orden
+  function decFr(fr) {
+    fr.forEach(function(f) {
+      try { dec.decode(new window.EncodedAudioChunk({ type: 'key', timestamp: decTs, data: f })); decTs += 20000; } catch (e) {}
+    });
+  }
+  // P1·F1b r2: PLC solo si la última voz es reciente (< 200 ms): UN trozo a la mitad de volumen
+  function plc1() {
+    if (!lastPcm || _nowMs() - lastPcm.at >= 200) return;
+    var cf = new Float32Array(lastPcm.f.length); for (var q = 0; q < cf.length; q++) cf[q] = lastPcm.f[q] * 0.5;
+    plcN++; playPcm(cf, lastPcm.rate);
+  }
+  // P1·F1b r2: procesa un paquete RED (codec 3) en orden de índice; conceal = hay hueco ya vencido → PLC una vez
+  function rx3go(p, conceal) {
+    var fr = p.frames;
+    if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) rxIdx = -1; // el otro reinició
+    if (conceal && rxIdx >= 0 && p.idx > rxIdx) plc1();
+    fr = fr.slice(Math.min(rxIdx < 0 ? 0 : Math.max(0, rxIdx - p.idx), fr.length));
+    if (!fr.length) { tardeN++; return; } // llegó tarde: ya sonó o se tapó
+    rxIdx = Math.max(rxIdx, p.idx + p.frames.length);
+    decFr(fr);
+  }
+  function heldFlush(conceal) {
+    if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; }
+    var h = held; held = null; if (h) rx3go(h.p, conceal);
+  }
+  function rx3(p) {
+    if (held && _nowMs() >= held.until) heldFlush(true); // venció la espera: se tapa el hueco
+    if (rxIdx >= 0 && p.idx > rxIdx && p.idx + p.frames.length + 250 >= rxIdx) { // hueco: se espera un poco a los que faltan (desorden)
+      if (held) heldFlush(true);
+      if (p.idx > rxIdx) {
+        var w = Math.min(colchon() / 2, 0.04) * 1000;
+        held = { p: p, until: _nowMs() + w };
+        heldTimer = setTimeout(function() { heldTimer = null; if (!stopped && dec) heldFlush(true); }, w);
+        return;
+      }
+    }
+    rx3go(p, false);
+    if (held && held.p.idx <= rxIdx) heldFlush(false); // lo que faltaba llegó a tiempo: en orden y sin PLC
+  }
   function playPcm(f32, rate) {
     if (!ctx) return;
     if (tap) try { tap(f32, rate); } catch (e) {} // 3217: la voz del otro también va a mi otra llamada (puente)
@@ -253,6 +294,7 @@ export function createCallMedia(opts) {
     if (playAt > now + 0.6) return; // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
     var adapt = rxCodec !== 2, cj = adapt ? colchon() : 0.15;
     // P1·F1b: crece rápido, baja lento: con más adelanto que el colchón + 80 ms, solo se tira un trozo casi en silencio (la voz no se corta)
+    if (adapt && playAt > now + 0.4) { recortes++; return; } // P1·F1b r2: latencia acotada: más de 0,4 s por delante se tira aunque suene
     if (adapt && playAt - now > cj + 0.08 && Math.sqrt(e2 / (f32.length || 1)) < 0.01) { recortes++; return; }
     if (playAt < now + (adapt ? Math.min(0.05, cj / 2) : 0.05)) playAt = now + cj; // colchón (P1·F1b: adaptativo; μ-law 150 ms)
     s.start(playAt);
@@ -847,9 +889,10 @@ export function createCallMedia(opts) {
       var p = unpackCallPacket(bytes);
       if (!p || !ctx) return;
       rxCodec = p.codec;
+      if (!p.frames.length) { lastArr = -1; return; } // P1·F1b r2: silencio/keepalive sin tramas: ni jitter ni hueco; el siguiente real no da muestra
       if (p.codec === 1 || p.codec === 3) { // P1·F1b: jitter = |lo que tardó en llegar − lo que dura el audio que trae|
         var tn = _nowMs(), dur = p.codec === 3 ? (rxIdx >= 0 ? (p.idx + p.frames.length - rxIdx) * 0.02 : 0) : p.frames.length * 0.02;
-        if (lastArr >= 0 && dur > 0) { jit.push(Math.abs((tn - lastArr) / 1000 - dur)); if (jit.length > 50) jit.shift(); }
+        if (lastArr >= 0 && dur > 0) { jit.push(Math.min(0.5, Math.abs((tn - lastArr) / 1000 - dur))); if (jit.length > 50) jit.shift(); jp95 = _calcP95(); }
         if (dur > 0 || lastArr < 0) lastArr = tn;
       }
       if (p.codec === 2) {
@@ -863,28 +906,15 @@ export function createCallMedia(opts) {
             output: function(ad) {
               var f = new Float32Array(ad.numberOfFrames);
               try { ad.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); } catch (e) { try { ad.copyTo(f, { planeIndex: 0 }); } catch (e2) {} }
-              lastPcm = { f: f, rate: ad.sampleRate };
+              lastPcm = { f: f, rate: ad.sampleRate, at: _nowMs() };
               playPcm(f, ad.sampleRate); ad.close();
             },
             error: function(e) { console.warn('[CALL] Opus (recibir): ' + (e && e.message)); }
           });
           dec.configure({ codec: 'opus', sampleRate: RATE, numberOfChannels: 1 });
         }
-        var fr = p.frames;
-        if (p.codec === 3) {
-          // P1·F1a: RED sin repetir: solo las tramas de índice ≥ la siguiente esperada (las repetidas ya sonaron); el otro reinició (índice
-          // muy por detrás) → se vuelve a empezar
-          if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) rxIdx = -1;
-          if (rxIdx >= 0 && p.idx > rxIdx && lastPcm) { // P1·F1b: PLC: tramas perdidas sin cubrir con RED: UN trozo, la última voz a la mitad de volumen
-            var cf = new Float32Array(lastPcm.f.length); for (var q = 0; q < cf.length; q++) cf[q] = lastPcm.f[q] * 0.5;
-            plcN++; playPcm(cf, lastPcm.rate);
-          }
-          fr = fr.slice(Math.min(rxIdx < 0 ? 0 : Math.max(0, rxIdx - p.idx), fr.length));
-          if (fr.length) rxIdx = Math.max(rxIdx, p.idx + p.frames.length);
-        }
-        fr.forEach(function(f) {
-          try { dec.decode(new window.EncodedAudioChunk({ type: 'key', timestamp: decTs, data: f })); decTs += 20000; } catch (e) {}
-        });
+        if (p.codec === 3) { rx3(p); return; }
+        decFr(p.frames);
       }
     },
     mute: function(on) { muted = !!on; },
@@ -904,7 +934,7 @@ export function createCallMedia(opts) {
       var out = { ctx: ctx ? ctx.state : 'sin audio', codec: codec === 1 ? 'opus' : codec === 2 ? 'ulaw' : '?', micLevel: mic.blocks ? mic.energy / mic.blocks : 0, micPeak: mic.peak,
         playedS: st.seconds || 0, playedLevel: st.samples ? Math.sqrt(st.energy / st.samples) : 0, mic: !!(at && at.readyState === 'live' && at.enabled && !at.muted),
         micTrack: trk(at), micState: micState, micErr: micErr, micReopens: micReopens, fx: vfx ? vfx.stats() : null, aec: aecInfo,
-        jitterMs: Math.round(jitterP95() * 1000), colchonMs: Math.round(colchon() * 1000), plc: plcN, recortes: recortes, // P1·F1b
+        jitterMs: Math.round(jitterP95() * 1000), colchonMs: Math.round(colchon() * 1000), plc: plcN, recortes: recortes, tarde: tardeN, // P1·F1b
         opus: codec === 1 ? (opusCfg.opus ? 'voz' : 'normal') : '',
         bridge: tap || mixStat.s ? { mixedS: Math.round(mixStat.s * 10) / 10, droppedS: Math.round(mixStat.drop / RATE * 10) / 10 } : null }; // 3217
       if (wantVideo || rxVideoAt) {
@@ -919,6 +949,7 @@ export function createCallMedia(opts) {
     },
     stop: function() {
       stopped = true; tap = null; mixClear(); // 3217
+      if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; } held = null;
       flush(true);
       clearInterval(vTimer); clearInterval(watchTimer);
       try { if (venc && venc.state !== 'closed') venc.close(); if (vdec && vdec.state !== 'closed') vdec.close(); } catch (e) {}

@@ -480,7 +480,8 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     const mg = mk(eg, { codecs: 'opus2,opus,ulaw', onPacket: (b) => { if (b.length > 2) pk.push(b); } });
     await mg.start().catch(() => ({}));
     const cg = eg.ctxs[eg.ctxs.length - 1];
-    for (let k = 0; k < 34; k++) { cg.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } }); await sleep(43); }
+    { const dn = Date.now; let fk = dn.call(Date); Date.now = () => fk; // P1·F1b r2: reloj falso (sin sleep real): 43 ms por bloque
+      try { for (let k = 0; k < 34; k++) { cg.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } }); fk += 43; } } finally { Date.now = dn; } }
     mg.stop();
     const rx = (extra) => { const e = env(Object.assign({ opus: true, aTag: true }, extra || {})); let t = 1000; const m = mk(e, { codecs: 'opus2,opus,ulaw', now: () => t }); return { e, m, avance: (ms) => { t += ms; }, ctx: () => e.ctxs[e.ctxs.length - 1] }; };
     // (a) colchón: tras un corte, el colchón sigue al jitter (llegadas parejas → bajo; muy irregulares → alto, nunca > 200 ms)
@@ -516,6 +517,41 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
       nivel = 0.1; x.avance(40); x.m.play(pk[6]);
       r.f1b_recorte_solo_silencio = { silencio_agendado: tras - n0, recortes: rec, voz_agendada: x.e.starts.length - tras, recortes_final: x.m.stats().recortes };
       x.m.stop();
+    }
+    // P1·F1b r2: (d) desorden: llega el 7 antes que el 6 (dentro de la espera): sin PLC, en orden; uno que llega ya pasado el plazo → PLC y el tarde se cuenta
+    {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      for (let k = 0; k < 5; k++) { x.avance(40); x.m.play(pk[k]); }
+      x.avance(20); x.m.play(pk[7]); x.avance(10); x.m.play(pk[6]); x.avance(10); x.m.play(pk[8]);
+      const s1 = x.m.stats();
+      x.avance(40); x.m.play(pk[11]); x.avance(100); x.m.play(pk[12]); x.avance(10); x.m.play(pk[9]); // 9-10 se pierden y llegan tarde
+      const s2 = x.m.stats(); x.m.stop();
+      r.f1b_desorden = { plc_orden: s1.plc, tarde_orden: s1.tarde, plc_final: s2.plc, tarde_final: s2.tarde };
+    }
+    // (e) silencio/keepalive vacío (0 tramas) no mete muestras de jitter y el siguiente real tampoco; muestra ≤ 0,5 s
+    {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      for (let k = 0; k < 12; k++) { x.avance(40); x.m.play(pk[k]); }
+      const j0 = x.m.stats().jitterMs;
+      x.avance(2000); x.m.play(Uint8Array.from([3, 0, 0, 0, 0, 12])); x.avance(2000); x.m.play(pk[12]); x.avance(40); x.m.play(pk[13]);
+      const j1 = x.m.stats().jitterMs; x.m.stop();
+      r.f1b_keepalive = { j0, j1 };
+    }
+    // (f) PLC solo con voz fresca (< 200 ms): hueco tras 1 s sin llegadas no tapa con voz vieja
+    {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      for (let k = 0; k < 5; k++) { x.avance(40); x.m.play(pk[k]); }
+      x.avance(1000); x.m.play(pk[9]); x.avance(60); x.m.play(pk[10]);
+      r.f1b_plc_fresco = { plc: x.m.stats().plc }; x.m.stop();
+    }
+    // (g) recorte forzado: > 0,4 s por delante se tira aunque suene (acotado)
+    {
+      const x = rx(); await x.m.start().catch(() => ({}));
+      x.avance(40); x.m.play(pk[0]); const c = x.ctx(); c.currentTime = 100;
+      let rec0 = x.m.stats().recortes;
+      for (let k = 1; k < 12; k++) { x.avance(1); x.m.play(pk[k]); } // ráfaga con voz: se acumula por delante
+      const maxAdel = Math.max.apply(null, x.e.starts.map((q) => q.t - 100).filter((v) => v > -50));
+      r.f1b_recorte_forzado = { recortes: x.m.stats().recortes - rec0, max_adelanto: maxAdel }; x.m.stop();
     }
   }
   // --- 2772 ---
@@ -642,6 +678,10 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     f1b_colchon_adaptativo: r.f1b_colchon_adaptativo.parejo_pre !== null && r.f1b_colchon_adaptativo.parejo_pre >= 0.039 && r.f1b_colchon_adaptativo.parejo_pre <= 0.081 && r.f1b_colchon_adaptativo.irreg_pre >= 0.079 && r.f1b_colchon_adaptativo.irreg_pre <= 0.201 && r.f1b_colchon_adaptativo.irreg_ms > r.f1b_colchon_adaptativo.parejo_ms,
     f1b_plc: r.f1b_plc.dos.plc === 1 && r.f1b_plc.dos.medio === 1 && r.f1b_plc.uno.plc === 0 && r.f1b_plc.uno.medio === 0,
     f1b_recorte_solo_silencio: r.f1b_recorte_solo_silencio.silencio_agendado === 0 && r.f1b_recorte_solo_silencio.recortes === 2 && r.f1b_recorte_solo_silencio.voz_agendada === 2 && r.f1b_recorte_solo_silencio.recortes_final === 2,
+    f1b_desorden: r.f1b_desorden.plc_orden === 0 && r.f1b_desorden.tarde_orden === 0 && r.f1b_desorden.plc_final === 1 && r.f1b_desorden.tarde_final >= 1,
+    f1b_keepalive: r.f1b_keepalive.j1 <= r.f1b_keepalive.j0 + 5,
+    f1b_plc_fresco: r.f1b_plc_fresco.plc === 0,
+    f1b_recorte_forzado: r.f1b_recorte_forzado.recortes >= 1 && r.f1b_recorte_forzado.max_adelanto <= 0.41,
     sin_micro: r.sin_micro.empieza && r.sin_micro.mic === false && r.sin_micro.estado === 'none' && r.sin_micro.sigo_aqui >= 2 && r.sin_micro.hueco_max_ms !== null && r.sin_micro.hueco_max_ms < 3500,
   };
   r.fallan = Object.keys(checks).filter((k) => !checks[k]);
