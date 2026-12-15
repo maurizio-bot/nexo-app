@@ -26,5 +26,12 @@
     "aprobado": "15-12 13:03 UTC, orden del dueño por coordinador (Allow); falta su visto en pantalla (modo Default, B5)",
     "sobre": "NEXOCHAT 8c12a3c",
     "estado": "aplicado (dueño en pantalla 15-12 13:05 UTC «aplica el parche freno_total_15-12.patch»)"
+  },
+  {
+    "parche": "docs/parches/freno_revertir_15-12.patch",
+    "que": "Revierte freno_total (3da2bb0): vuelve a FIJOS=100k; tope 140k de trabajo revisora (240k totales) y 150k A/B (250k totales), como 53dced7",
+    "aprobado": "15-12 13:10 UTC, orden del coordinador (Allow del dueño); falta su visto en pantalla (modo Default, B5)",
+    "sobre": "NEXOCHAT de09818",
+    "estado": "pendiente de aplicar"
   }
 ]

@@ -48,12 +48,12 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   a quien lleve > 10 min sin actividad, mira `list_events` (kinds result, ≤ 10) de A y B cada turno y corrige texto en el chat.
 - **Despertador:** A, B y validador terminan CADA turno con send_message de una línea a la revisora: «hecho X / CI Y / sigo con Z /
   ctx Nk» o «bloqueado por W» (la primera, «arranque Nk»).
-- **Contexto = TOTAL de get_session (dueño 15-12 13:03; nada de «propios»).** Relevo a 150k (A/B) y 140k (revisora): TRASPASO al día, todo subido,
+- **Contexto propio = total de get_session − ~100k fijos.** Relevo a 150k propios (A/B) y 140k (revisora): TRASPASO al día, todo subido,
   candado suelto; la revisora abre la sucesora con prompt corto (regla «.», pruebas solo zona.js, una A/una B, relevo 150k, despertador,
   arranque ligero) y archiva la anterior en el MISMO turno. Revisora a 140k: abre su sucesora, le pasa los ids y se archiva.
-- **Arranque ligero (meta ≤ 40k añadidos al arrancar):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
+- **Arranque ligero (meta < 40k propios):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
   APROBACIONES posteriores al commit que anota TRASPASO. Cerrar la sesión anterior de la línea «Escrito» si no tiene trabajo sin subir.
-- **Presupuesto de contexto de A y B: ≤ 50k añadidos por hora.** Medido 14-12 (3 sesiones): crecían
+- **Presupuesto de contexto de A y B: ≤ 50k propios por hora (≥ 3 h hasta el relevo a 150k).** Medido 14-12 (3 sesiones): crecían
   80–190k/h; 35–38 % era leer código/logs a trozos grandes y releerlos, 13–22 % ediciones con heredoc, 8–22 % mensajes entre sesiones
   (~1,7k cada uno aunque digan una línea), 4–8 % git diff/show completos. Por eso, sin excepción:
   1. **Explorar, diagnosticar y leer logs/CI con un subagente** de encargo acotado que devuelve ≤ 30 líneas (archivo:línea y
