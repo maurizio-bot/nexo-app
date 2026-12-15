@@ -49,7 +49,8 @@ P._betterPathNow = function() {
   var nx = _normId(self._dn || self._peerNexoId());
   if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
   var best = null;
-  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta)); } catch (e) { return false; }
+  // (a)(1): con el tipo del envío; antes, sin tipo, elegir() usaba el orden de archivo también para textos
+  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta), self.type === 'file' ? 'archivo' : 'text'); } catch (e) { return false; }
   if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
   // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
   if (self.type === 'file' && _isNetDevice(best) && !_netArchivo(bi.net, nx)) return false; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js

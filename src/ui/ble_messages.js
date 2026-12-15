@@ -9,6 +9,12 @@ import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
 import { BLE_BLOB_METHODS } from './ble_blobs.js';
 import { BLE_CALLROUTE_METHODS } from './ble_callroute.js';
+import { elegir } from '../core/ruta/elegir.js'; // (a)(1) revisora/validador 15-12: el mejor camino de un pendiente lo dice el decisor único
+// (a)(1): el carril de ARCHIVO de ahora con ese contacto según el decisor único ('' si no se puede preguntar) y si no es Bluetooth
+export function _carrilArchivo(ble, nexoId) {
+  try { return ble && typeof ble._rutaHechos === 'function' ? String(elegir(ble._rutaHechos(nexoId), 'archivo').carril || '') : ''; } catch (e) { return ''; }
+}
+export function _carrilNoBt(c) { return !!c && !/^(ble|jump|buzon|PAUSADO)$/.test(c); }
 var E1_PASOS_MS = [120000, 300000, 1800000]; // (a) 15-12: tope de la espera del paquete del protocolo 2 y su retroceso
 var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
 
@@ -155,9 +161,13 @@ const _BLE_MESSAGE_METHODS_BASE = {
       var dev = null; try { dev = self._resolveDeviceIdForNexoId(nexoId); } catch (e) {}
       var st = dev ? self._getDeviceState(dev) : null;
       var listo = !!(st && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY));
+      // (a)(iii) revisora 01:30: el kx vencido se vuelve a pedir también por Wi-Fi local o internet LISTOS con él (no solo Bluetooth)
+      var dk = String(dev || '');
+      if (!listo && /^lan/i.test(dk)) { try { listo = !!(self.lan && self.lan.canReach(nexoId)); } catch (e) {} }
+      if (!listo && /^net/i.test(dk)) { try { listo = !!(self.net && self.net.canReach(nexoId)); } catch (e) {} }
       if (listo && typeof self._sendKx === 'function') {
         a.n++;
-        console.log('[E2E] ' + nxKey + ': sin su paquete del protocolo 2 tras ' + Math.round((now - at) / 1000) + ' s: se lo vuelvo a pedir (intento ' + a.n + ')'); // i18n-ok: registro
+        console.log('[E2E] ' + nxKey + ': sin su paquete del protocolo 2 tras ' + Math.round((now - at) / 1000) + ' s: se lo vuelvo a pedir (intento ' + a.n + ', por ' + (/^(lan|net)/i.test(dk) ? dk.slice(0, 3) : 'Bluetooth') + ')'); // i18n-ok: registro
         try { self._sendKx(dev, true, true); } catch (e) {}
       } else self._omitido(nxKey, 'e1', 'espera del paquete del protocolo 2 sin camino listo para pedirlo', 'e1_sin_camino'); // i18n-ok: registro
       a.next = now + E1_PASOS_MS[Math.min(a.n, E1_PASOS_MS.length - 1)];
@@ -289,6 +299,12 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // leía los 35 MB igual): un archivo que no cabe por Bluetooth tampoco cabe por un puente Bluetooth.
     var btHop = !!(rh && rh.deviceId && !/^(lan|net)/i.test(String(rh.deviceId)));
     var betterPath = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId)));
+    // (a)(1) (CAMBIOS revisora 01:30 + validador 01:40): «mejor camino» para un archivo que no cabe por Bluetooth lo dice `elegir(h,
+    // 'archivo').carril`, no solo NET/LAN: un Wi-Fi Direct, Aware, hotspot o el internet de un puente (gw) medidos LISTOS también lo llevan.
+    // Con el carril 'wd' el pendiente sale por la dirección Bluetooth y `_sendFileBest` (ble_ack_files) lo pasa a Wi-Fi Direct
+    // (wd.eligible): no hace falta otro reenvío. Antes tooBigForBt lo sacaba de la lista y esperaba Wi-Fi/internet para siempre.
+    var carrilArch = _carrilArchivo(self, nexoId);
+    if (!betterPath && _carrilNoBt(carrilArch)) betterPath = true;
     var tooBigForBt = _tooBigForBt;
     // 3004: freno de bucle de arranque — los ids que ya murieron BIGSEND_MAX_TRIES veces enviándose no se reintentan solos
     var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds(run.cam).catch(function() { return new Set(); }) : Promise.resolve(new Set());
@@ -381,7 +397,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // mandarlos por el S24 y fallar después)
       if ((btDirect || btHop || !!rh) && !betterPath) {
         var grandes = list.filter(tooBigForBt);
-        grandes.forEach(function(m) { self._omitido(nxKey, idOf(m), 'no cabe por Bluetooth y no hay Wi-Fi/internet medido con él (camino ' + (run.cam || 'sin') + ')', 'grande_bt'); }); // i18n-ok: registro
+        grandes.forEach(function(m) { self._omitido(nxKey, idOf(m), 'no cabe por Bluetooth y no hay Wi-Fi/internet/Wi-Fi Direct medido con él (camino ' + (run.cam || 'sin') + ', elegir: ' + (carrilArch || '?') + ')', 'grande_bt'); }); // i18n-ok: registro
         if (grandes.length) { console.log('[BLEInterface] ' + grandes.length + ' archivo(s) grande(s) para ' + nexoId + ' no caben por Bluetooth: esperan Wi-Fi/internet (sin leer del disco)'); list = list.filter(function(m) { return !tooBigForBt(m); }); }
       }
       // 2976: qué adjuntos se leen del disco en esta vuelta (el primer diagnóstico automático mostró 4 lecturas de ~450 ms justo

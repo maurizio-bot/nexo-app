@@ -58,7 +58,24 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   ok('E4_borra_retroceso', !(b._e1Ask && b._e1Ask.has(NX)) && !b._e1Wait.has(NX));
   ok('E4_sale_una_vez', reenvios.filter((x) => x === NX).length === 1, 'reenvios=' + reenvios.length);
   ok('E5_nada_sale_sin_clave', enviados.length === 0, 'enviados=' + enviados.length);
-  [NX, NX2].forEach((n) => { const e = b._e1Ask && b._e1Ask.get(n); if (e && e.timer) clearTimeout(e.timer); });
+  // E6 (a)(iii) revisora 01:30: kx vencido sin Bluetooth pero con Wi-Fi local listo → se pide por ahí, con el camino en el registro
+  const NX3 = 'nx3k1431cb', kxDev = [];
+  contactos.push({ nexoId: NX3, name: 'Leo', publicKey: 'pk-leo', proto: 1 });
+  b._e1Wait.add(NX3); b._e1WaitAt.set(NX3, Date.now() - 3 * 60000);
+  const res0 = b._resolveDeviceIdForNexoId, kx0 = b._sendKx;
+  b._resolveDeviceIdForNexoId = () => 'lan:' + NX3; b.lan = { canReach: (n) => n === NX3 }; b._sendKx = (d) => { kxDev.push(d); };
+  b._resendPendingMessages(NX3);
+  ok('E6_kx_por_lan', kxDev.length === 1 && kxDev[0] === 'lan:' + NX3, JSON.stringify(kxDev));
+  ok('E6_lo_dice_con_camino', lineas.some((l) => new RegExp(NX3 + '.*se lo vuelvo a pedir.*por lan').test(l)), lineas.slice(-2).join(' | '));
+  b._resolveDeviceIdForNexoId = res0; b._sendKx = kx0; delete b.lan;
+  // W (a)(1), CAMBIOS revisora 01:30 + validador 01:40: un pendiente que no cabe por Bluetooth con BT LISTO y solo Wi-Fi Direct
+  // medido sale por ahí (el carril de archivo de elegir(), no solo NET/LAN); sin otro camino que Bluetooth, espera con motivo.
+  const { _carrilArchivo, _carrilNoBt } = await importSrc('ui/ble_messages.js');
+  const hw = { _rutaHechos: () => ({ ble: true, wd: true }) }, hb = { _rutaHechos: () => ({ ble: true }) };
+  ok('W1_solo_wd_medido_es_mejor', _carrilArchivo(hw, NX) === 'wd' && _carrilNoBt(_carrilArchivo(hw, NX)), _carrilArchivo(hw, NX));
+  ok('W2_solo_bt_espera', _carrilArchivo(hb, NX) === 'ble' && !_carrilNoBt(_carrilArchivo(hb, NX)), _carrilArchivo(hb, NX));
+  ok('W3_puente_bt_no_cuenta', !_carrilNoBt('jump') && !_carrilNoBt('buzon') && !_carrilNoBt(''));
+  [NX, NX2, NX3].forEach((n) => { const e = b._e1Ask && b._e1Ask.get(n); if (e && e.timer) clearTimeout(e.timer); });
   console.log = log0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('PENDVIEJO ' + JSON.stringify(r));

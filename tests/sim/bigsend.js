@@ -106,7 +106,10 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
     V.bigSendBlocked({ n: 9, t: now - 29 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
     V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
   r.pura_salto_camino = V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'lan') === false &&
-    V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:aa') === true && V.bigSendBlocked({ n: 2, t: now - 1000 }, now, 'lan') === true;
+    V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:aa') === true && V.bigSendBlocked({ n: 2, t: now - 1000 }, now, 'lan') === true &&
+    // (u1) validador 01:40: la CLASE de carril, no la dirección (la de Bluetooth cambia, direcciones privadas): misma clase con otra dirección
+    // no salta; sin camino ('sin') tampoco
+    V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'sin') === true;
   r.pura_tope_7d = V.bigSendVencido({ n: 2, t: now, t0: now - 8 * 24 * 60 * M }, now) === true && V.bigSendVencido({ n: 2, t: now, t0: now - 24 * 60 * M }, now) === false;
   r.pura_leido = A0._readTooEarly('pending') && A0._readTooEarly('sending') && !A0._readTooEarly('delivered') && !A0._readTooEarly('sent') && !A0._readTooEarly('read');
 

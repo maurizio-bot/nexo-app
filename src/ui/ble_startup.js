@@ -242,7 +242,7 @@ export const bleStartup = {
       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
       else h.lan = !!(this.lan && this.lan.canReach(nx));
     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
-    try { inet = !!(this.net && (this.net.canReach(nx) || (typeof this.net.enGracia === 'function' && this.net.enGracia(nx)))); } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
+    var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
     if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
@@ -263,6 +263,9 @@ export const bleStartup = {
     }
     // 07-12 (C1): el PUENTE es un camino de elegir(): con mi internet solo prestado por otro teléfono, el internet a él es 'gw', no 'net'
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
+    // (u2) validador 01:40: la gracia de «Sin relés» es para no SOLTAR lo que ya iba por internet, no para atraer envíos nuevos: con
+    // otro carril LISTO (Wi-Fi local o Bluetooth) internet en gracia no cuenta aquí; solo, sí (no hay a dónde moverse).
+    if (gracia && (h.lan || h.ble)) inet = false;
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
     // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}

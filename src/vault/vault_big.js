@@ -28,9 +28,13 @@ export function bigSendEspera(n) {
 }
 // Pura: ¿este registro del freno bloquea el reintento automático ahora? camino = el de esta vuelta ('lan', 'net', 'ble:…', 'sin');
 // si es otro que el del último intento muerto, la espera se salta (cambio de camino o reconexión, cond. t3: la misma entrada).
+function _clase(c) { return String(c || '').split(':')[0]; }
 export function bigSendBlocked(entry, now, camino) {
   if (!entry) return false;
-  if (camino && entry.c && camino !== entry.c) return false;
+  // (u1, validador 01:40): se compara la CLASE de carril (ble, lan, net…), no la dirección: la de Bluetooth cambia en cada reconexión
+  // (direcciones privadas de Android) y saltaría la espera siempre, que es el freno de bucle 3004. Sin camino ('sin') no salta. Como
+  // mucho un salto por carril nuevo en cada escalón: al empezar el envío, vaultBigSendBegin guarda el camino nuevo y sube el escalón.
+  if (camino && entry.c && camino !== 'sin' && _clase(camino) !== _clase(entry.c)) return false;
   return (now - (entry.t || 0)) < bigSendEspera(entry.n);
 }
 // Pura: pasó el tope (7 días desde el primer intento muerto) → final «no entregado»

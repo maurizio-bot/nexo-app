@@ -46,6 +46,15 @@ const { importSrc, buildDir } = require('./srcmod');
   const st = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'ble_startup.js'), 'utf8');
   ok('O5_lan_caido_con_espera', /LAN_CAIDO_HOLD_MS/.test(cl));
   ok('O4_rutaHechos_usa_gracia', /net\.enGracia\(nx\)/.test(st));
+  // O6 (u2 validador 01:40, (ii) revisora 01:30): relés caídos en gracia + Bluetooth LISTO → internet no cuenta para lo nuevo (el texto
+  // sale por BT, el decisor no elige NET sin relés); en gracia y SIN otro carril, internet sigue contando (lo de NET no se suelta)
+  const { bleStartup } = await importSrc('ui/ble_startup.js');
+  const { elegir } = await importSrc('core/ruta/elegir.js');
+  const mk = (bt) => Object.assign({}, bleStartup, { lan: { canReach: () => false }, _internetCuenta: () => true, _deviceStates: new Map(),
+    net: { canReach: () => false, enGracia: () => true }, _bleReadyFor: () => (bt ? 'AA:BB:CC:DD:EE:01' : null) });
+  let h1 = null, h2 = null; try { h1 = mk(true)._rutaHechos(NX); h2 = mk(false)._rutaHechos(NX); } catch (e) { fallos.push('O6_error ' + e.message); }
+  ok('O6_gracia_con_bt_texto_por_bt', !!h1 && !h1.net && elegir(h1, 'text').carril === 'ble' && elegir(h1, 'archivo').carril !== 'net', h1 && JSON.stringify({ net: h1.net, ble: h1.ble }));
+  ok('O6_gracia_sola_no_suelta_net', !!h2 && h2.net === true, h2 && JSON.stringify({ net: h2.net }));
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('OSCILA ' + JSON.stringify(r));
   process.exit(fallos.length ? 1 : 0);
