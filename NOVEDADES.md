@@ -24,22 +24,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
 - PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
+- Fénix: al recuperar tu cuenta con los trozos de tus guardianes, se elige mejor qué copia usar (la de una persona a tu lado manda sobre la que llega por internet).
 </es-419>
 <it-IT>
 - Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
 - PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
+- Fénix: quando recuperi l'account con i frammenti dei tuoi guardiani, la copia viene scelta meglio (quella di una persona accanto a te ha la precedenza su quella arrivata via internet).
 </it-IT>
 <en-US>
 - Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
 - Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
+- Fénix: when you recover your account from your guardians' pieces, the copy to use is now chosen better (one from someone next to you takes priority over one that arrives by internet).
 </en-US>
 <pt-BR>
 - Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
 - PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
+- Fénix: ao recuperar sua conta com os pedaços dos seus guardiões, a cópia a usar é escolhida melhor (a de alguém ao seu lado tem prioridade sobre a que chega pela internet).
 </pt-BR>
 <fr-FR>
 - Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
 - PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
+- Fénix : en récupérant ton compte avec les morceaux de tes gardiens, la copie à utiliser est mieux choisie (celle de quelqu'un à côté de toi passe avant celle reçue par internet).
 </fr-FR>
 <!-- /APK -->
 
