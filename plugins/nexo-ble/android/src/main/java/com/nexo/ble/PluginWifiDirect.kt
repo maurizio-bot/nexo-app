@@ -154,9 +154,18 @@ internal fun NexoBlePlugin.wifiDirectPermCallbackImpl(call: PluginCall) {
 internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     val transferId = call.getString("transferId") ?: run { call.reject("transferId requerido"); return }
     val bigToken = call.getString("bigToken")?.takeIf { it.length >= 16 }
+    // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor autenticado del enlace (aparte por emisor) y SHA-256 del .enc de la meta E2E
+    // (no coincide → ni 'got' ni archivo). Como bigServe; null = build vieja (c2).
+    val bigFrom = BigFile.safeId(call.getString("from") ?: ""); val bigSha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     // Auditoría 23-11 (T-L1, T-F8): lo no grande también con token (va cifrado en las credenciales) y con el tamaño de la oferta
     val token = call.getString("token")?.takeIf { it.length >= 16 }
     val expect = (call.getInt("size") ?: 0).toLong()
+    // S10 CAMBIOS (revisora 05:08, punto 2): como bigServe: un .enc ya instalado y completo (la app murió antes de anotar 'got') = ya lo tengo
+    // (bigDone repara 'got'); distinto (S10 v1) o sin SHA con que comprobarlo → BIG_EXISTS, sin borrar nada
+    if (bigToken != null) when (BigFile.revisarExistente(bigDir(), BigFile.safeId(transferId), bigSha)) {
+        BigFile.EXISTE_OK -> { bigDone(BigFile.safeId(transferId), "in", null); call.reject("ya lo tengo", "BIG_HAVE"); return }
+        BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
+    }
     if (bigToken == null && (token == null || expect <= 0 || expect > WD_MAX_BYTES)) { call.reject("token y tamaño requeridos", "WD_UNAVAILABLE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !p2pInit() || !wdPermissionGranted()) {
         call.reject("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return
@@ -198,7 +207,9 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
                         .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart))
                     // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
                     if (bigToken != null) Thread {
-                        try { BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.encFile(bigDir(), transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in")); bigDone(BigFile.safeId(transferId), "in", null) }
+                        try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
+                            BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha)
+                            BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) }
                         catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }
                         finally { try { server.close() } catch (e: Exception) {}; if (wdServer === server) { wdServer = null; wdServerFor = null }; wdTurno.soltar("in", transferId); wdTearDown() }
                     }.start()

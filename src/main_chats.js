@@ -208,7 +208,7 @@ function _handleIncomingMessage(msg) {
       return;
     }
     // 2974: diagnóstico automático de un probador: a la bandeja de Perfil, nunca al chat
-    if (chatAct && chatAct.type === 'nexo_diag') { try { autoDiagReceived(msg.senderNexoId || msg.deviceUUID, chatAct); } catch (e) {} return; }
+    if (chatAct && chatAct.type === 'nexo_diag') { try { autoDiagReceived(msg.senderNexoId || msg.deviceUUID, chatAct, msg.e2e === true); } catch (e) {} return; }
     var bi = window.NEXO.app && window.NEXO.app.bleInterface;
     var localUUID = (bi && bi.localNexoId) || (bi && bi.localDeviceUUID) || '';
     var senderUUID = msg.senderNexoId || msg.deviceUUID || '';

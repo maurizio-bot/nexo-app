@@ -87,7 +87,35 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   bf.handle({ type: 'gq', id: 'yaGot', size: 1024 * 1024, via: 'l2', from: idB }, 'BB:BB:BB:BB:BB:02');
   await sleep(300);
   r.recibido_no_se_pisa = !bf.st.yaGot;
-  const okAll = r.desconocido_rechazado && r.contacto_aceptado && r.segunda_a_la_vez_rechazada && r.recibido_no_se_pisa;
+  // 5. S10 (p4): cuota POR EMISOR en 24 h: B ya recibió casi su cuota hoy → otra oferta suya se rechaza (aunque no esté ocupado);
+  //    la cuota de B no frena a otro emisor (pura: bigCuotaOk)
+  delete bf.st.okB1;
+  const GB = 1024 * 1024 * 1024, now = Date.now();
+  bf.saved['~q'] = { [idB]: { v1: [now - 1000, 3 * GB - 10 * 1024 * 1024] } };
+  bf.handle({ type: 'gq', id: 'okB3', size: 30 * 1024 * 1024, via: 'l2', from: idB }, 'BB:BB:BB:BB:BB:02');
+  await sleep(300);
+  r.cuota_emisor_rechaza = !bf.st.okB3;
+  const { bigCuotaOk } = await require('./srcmod').importSrc('ui/big_file.js');
+  const q = bf.saved['~q'];
+  r.cuota_no_frena_a_otro = bigCuotaOk(q, 'nx0000000z', 'x1', GB, now) === true && bigCuotaOk(q, idB, 'x2', GB, now) === false
+    && bigCuotaOk(q, idB, 'v1', GB, now) === true && bigCuotaOk(q, idB, 'x3', GB, now + 86400001) === true; // reanudar el mismo id no cuenta doble; 24 h después, libre
+  // 6. S10 CAMBIOS (revisora 05:08, punto 3): la cuota se anota al TERMINAR con éxito (no al aceptar): un fallo/cancelación no la gasta; una
+  //    reoferta mayor del mismo id cuenta la diferencia (no se suma dos veces); las entradas vencidas de otros emisores se podan
+  Object.keys(bf.st).forEach((k) => { if (bf.st[k] && bf.st[k].dir === 'in') delete bf.st[k]; });
+  bf.saved['~q'] = { nxviejo0001: { z: [now - 90000000, GB] } };
+  bf.handle({ type: 'gq', id: 'okB4', size: 40 * 1024 * 1024, via: 'l2', from: idB }, 'BB:BB:BB:BB:BB:02');
+  await sleep(300);
+  r.cuota_no_se_anota_al_aceptar = !!(bf.st.okB4 && bf.st.okB4.state === 'receiving') && !(bf.saved['~q'][idB] && bf.saved['~q'][idB].okB4);
+  bf._done({ id: 'okB4', dir: 'in', ok: false, error: 'cortado' });
+  r.cuota_fallo_no_gasta = !(bf.saved['~q'][idB] && bf.saved['~q'][idB].okB4);
+  bf._set('okB4', { dir: 'in', state: 'receiving', bytes: 0, total: 40 * 1024 * 1024, nx: idB, via: 'l2' });
+  bf._done({ id: 'okB4', dir: 'in', ok: true });
+  r.cuota_exito_anota = !!(bf.saved['~q'][idB] && bf.saved['~q'][idB].okB4 && bf.saved['~q'][idB].okB4[1] === 40 * 1024 * 1024);
+  r.cuota_poda_vencidas = !bf.saved['~q'].nxviejo0001;
+  const { bigCuotaAnota } = await require('./srcmod').importSrc('ui/big_file.js');
+  const q2 = {}; bigCuotaAnota(q2, idB, 'r1', 10, now); bigCuotaAnota(q2, idB, 'r1', 25, now + 5); bigCuotaAnota(q2, idB, 'r1', 5, now + 9);
+  r.cuota_reoferta_mayor_no_suma_dos_veces = Object.keys(q2[idB]).length === 1 && q2[idB].r1[1] === 25;
+  const okAll = r.cuota_no_se_anota_al_aceptar && r.cuota_fallo_no_gasta && r.cuota_exito_anota && r.cuota_poda_vencidas && r.cuota_reoferta_mayor_no_suma_dos_veces && r.desconocido_rechazado && r.contacto_aceptado && r.segunda_a_la_vez_rechazada && r.recibido_no_se_pisa && r.cuota_emisor_rechaza && r.cuota_no_frena_a_otro;
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('BIGSTRANGER ' + JSON.stringify(r));
   if (!okAll) console.log(logs.filter((l) => /BIG|L2/.test(l)).slice(-30).join('\n'));

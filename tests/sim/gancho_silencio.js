@@ -69,6 +69,15 @@ function manejar(ev, entrada, ahora, root, o) {
   if (ev === 'Stop') {
     // REGLA 1 (dueño 13-12): esté o no el dueño, el turno cierra solo con «.». Se apunta siempre; frena salvo en la 2.ª pasada
     // (stop_hook_active: nunca atrapa en bucle; la revisora ve silencio.log con la marca «repite»).
+    // Freno de contexto (coordinador 15-12 12:03): pasado el tope propio no se cierra el turno sin relevar; 2.ª pasada seguida
+    // (stop_hook_active) pasa para no atrapar en bucle pero queda en builds/saltos.log (B28) y vuelve a frenar el turno siguiente.
+    try {
+      const fc = require('./freno_ctx').medir({ transcript: entrada.transcript_path, root, env: process.env });
+      if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') {
+        if (!entrada.stop_hook_active) return { code: 2, err: fc.msg };
+        try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'saltos.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' freno_ctx ' + fc.nivel + '\n'); } catch (e) { /* */ }
+      }
+    } catch (e) { return entrada.stop_hook_active ? { code: 0 } : { code: 2, err: 'FRENO DE CONTEXTO: falló la medida (' + e.message + '); releva o pasa NEXO_CTX.' }; }
     const t = textoTurno(entrada.transcript_path);
     if (permitido(t)) return { code: 0 };
     try { const d = path.join(root, 'builds'); fs.mkdirSync(d, { recursive: true }); fs.appendFileSync(path.join(d, 'silencio.log'), new Date(ahora).toISOString() + ' ' + entrada.session_id + ' ' + t.length + (entrada.stop_hook_active ? ' repite' : '') + (ausente(st, ahora) ? '' : ' dueño-presente') + '\n'); } catch (e) { /* */ }
