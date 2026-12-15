@@ -1,5 +1,5 @@
 // S11 (14A, diseño 16 E3): contadores de toques por tipo y día (statsOp). Sin red: almacén en memoria. Uso: node test_stats.mjs
-import { statsOp, STAT_TIPOS } from './worker.js';
+import worker, { statsOp, STAT_TIPOS } from './worker.js';
 
 const m = new Map();
 const store = { get: async (k) => m.get(k), put: async (k, v) => { m.set(k, v); } };
@@ -24,6 +24,22 @@ r.desconocido_no_cuenta = bad.ok === false && bad2.ok === false && JSON.stringif
 await statsOp(store, { stats: 's1' }, T0 - 13 * DIA); await statsOp(store, { stats: 's1' }, T0 - 14 * DIA); await statsOp(store, { stats: 's1' }, T0 - 30 * DIA);
 const ds = Object.keys((await statsOp(store, { statsGet: 1 }, T0)).dias);
 r.solo_14_dias = ds.includes('2026-12-02') && !ds.includes('2026-12-01') && !ds.includes('2026-11-15') && ds.every((d) => d >= '2026-12-02');
+
+// 5) S11 CAMBIOS (revisora 05:05): por el worker, lo que no pasa la validación NO cuenta; lo válido cuenta por ctx.waitUntil
+const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+const pem = '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey))).toString('base64').match(/.{1,64}/g).join('\n') + '\n-----END PRIVATE KEY-----\n';
+const env = { SA_B64: JSON.stringify({ client_email: 'x@nexo-7994a.iam.gserviceaccount.com', private_key: pem }), WAKE_KEY: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
+globalThis.fetch = async (url) => String(url).includes('oauth2') ? new Response(JSON.stringify({ access_token: 'at' }), { status: 200 }) : new Response(JSON.stringify({ name: 'projects/x/messages/1' }), { status: 200 });
+const espera = [], ctx = { waitUntil: (p) => espera.push(p) };
+const post = async (body) => { const x = await worker.fetch(new Request('https://w.test/', { method: 'POST', body: JSON.stringify(body) }), env, ctx); return x.status; };
+const hoyW = async () => { await Promise.all(espera); const d = new Date().toISOString().slice(0, 10); return ((await (await worker.fetch(new Request('https://w.test/', { method: 'POST', body: '{"stats":1}' }), env, ctx)).json()).dias || {})[d] || {}; };
+const h0 = await hoyW();
+const malos = [await post({ seal: 'corto' }), await post({ to: 's1.' + 'A'.repeat(80) }), await post({ to: 'corto' }), await post({ revoke: 'x' })];
+const h1 = await hoyW();
+r.invalido_no_cuenta = malos.every((s) => s >= 400) && JSON.stringify(h0) === JSON.stringify(h1);
+const n0 = espera.length, okW = await post({ to: 'fcm-token-de-prueba-' + 'x'.repeat(140) });
+const h2 = await hoyW();
+r.valido_cuenta_con_waitUntil = okW === 200 && espera.length === n0 + 1 && (h2.crudo || 0) === (h1.crudo || 0) + 1;
 
 const ok = Object.values(r).every((v) => v === true);
 console.log('TEST_STATS ' + JSON.stringify(r) + ' → ' + (ok ? 'OK' : 'FAIL'));

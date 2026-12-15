@@ -2,7 +2,7 @@ import { wakePost } from './wake_post.js';
 import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, XFER_WAKE_MIN_MS, _plugin } from './net_link_shared.js';
 // Métodos de NetLink: DESPERTAR: el toque (FCM) a un teléfono dormido y mantenerlo despierto en una transferencia.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
-var SEAL_ASK_MS = 6 * 3600000, SEAL_LOOK_MS = [20000, 120000], WAKE_DEG_MS = 30 * 60000;
+var SEAL_ASK_MS = 6 * 3600000, SEAL_RETRY_MS = [60000, 120000, 300000], SEAL_RETRY_MAX_MS = 30 * 60000, SEAL_LOOK_MS = [20000, 120000], WAKE_DEG_MS = 30 * 60000;
 // SEG-1 (07-12): boleto del toque por contacto (push-sender/cloudflare/worker.js). Periodo de 30 días; el boleto caduca 4–5 periodos
 // después (120–150 días; el enviador no acepta más de 160): uno nuevo viaja en cada saludo y mensaje nuevo, así que un contacto activo
 // nunca se queda con uno caducado, y uno filtrado deja de valer solo.
@@ -37,12 +37,26 @@ export const netWake = {
     self._rawTok = ft.token;
     if (self.fcmToken && self.fcmToken.indexOf('s1.') !== 0) self.fcmToken = '';
     var url = self.senderUrl(), now = Date.now(), st = self.state || {};
-    if (!url || now - (Number(st.sealAskAt) || 0) < SEAL_ASK_MS) return;
-    st.sealAskAt = now; if (typeof self._saveState === 'function') self._saveState();
+    if (!url || self._sealBusy || now - (Number(st.sealAskAt) || 0) < SEAL_ASK_MS) return;
     var f = (typeof self.wakeFetch === 'function' && self.wakeFetch()) || (typeof fetch === 'function' ? fetch : null);
     if (!f) return;
-    Promise.resolve().then(function() { return f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ seal: ft.token }) }); })
-      .then(function(res) { console.log('[NET] Sello del toque pedido al enviador (' + ((res && res.status) || '?') + '): llega por FCM al nativo'); }, function() {}); // i18n-ok: registro
+    // S11 CAMBIOS (revisora 05:05): `sealAskAt` solo con respuesta 2xx; si el enviador no contesta (caído, sin red) se reintenta con
+    // retroceso 1 → 2 → 5 min y luego cada 30 min mientras siga sin sello, sin esperar a reiniciar la app (antes: 6 h sin poder despertar).
+    self._sealBusy = true;
+    var tok = ft.token, retry = function(why) {
+      self._sealBusy = false; var n = self._sealFails = (self._sealFails || 0) + 1, d = (self._sealRetryMs || SEAL_RETRY_MS)[n - 1] || SEAL_RETRY_MAX_MS;
+      console.log('[NET] Sello del toque: el enviador no lo dio (' + why + '); reintento en ' + Math.round(d / 1000) + ' s'); // i18n-ok: registro
+      clearTimeout(self._sealRetryT);
+      self._sealRetryT = setTimeout(function() { if (!self.fcmToken && self._rawTok === tok) self._wakeSeal({ token: tok }); }, d);
+    };
+    Promise.resolve().then(function() { return f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ seal: tok }) }); })
+      .then(function(res) {
+        var code = (res && res.status) || 0;
+        if (code < 200 || code >= 300) return retry(code || '?');
+        self._sealBusy = false; self._sealFails = 0; clearTimeout(self._sealRetryT);
+        st.sealAskAt = Date.now(); if (typeof self._saveState === 'function') self._saveState();
+        console.log('[NET] Sello del toque pedido al enviador (' + code + '): llega por FCM al nativo'); // i18n-ok: registro
+      }, function() { retry('sin respuesta'); });
     SEAL_LOOK_MS.forEach(function(ms) {
       setTimeout(function() {
         var pl = _plugin();

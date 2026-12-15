@@ -227,6 +227,29 @@ function installFetchSpy(win) {
   await sleep(1500);
   r.saludo_no_dispara_toque = calls.filter((c) => /sender\.test\/wake/.test(c.url)).length === wakes.length || calls.length === antes;
 
+  // S11 CAMBIOS (revisora 05:05): el enviador caído al arrancar (503 y luego sin respuesta) no deja a B toda la sesión sin sello:
+  // reintenta con retroceso y, cuando el enviador vuelve, lo pide sin reiniciar; `sealAskAt` solo se marca con 2xx
+  const caida = []; let modo = 0;
+  B.win.fetch = function (url, opts) {
+    let body = null; try { body = JSON.parse(opts.body); } catch (e) {}
+    caida.push({ url: String(url), body: body, modo: modo });
+    if (modo === 0) { modo = 1; return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) }); }
+    if (modo === 1) { modo = 2; return Promise.reject(new Error('sin red')); }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+  };
+  netB.setSender('https://sender.test/wake');
+  const selloPrevB = netB.fcmToken; netB.fcmToken = ''; // B aún sin sello (arranque con el enviador caído)
+  netB.state.sealAskAt = 0; netB._sealRetryMs = [300, 300, 300]; netB._sealFails = 0;
+  netB._wakeSeal({ token: TOKB });
+  await sleep(150);
+  r.S11_caido_no_marca = !(Number(netB.state.sealAskAt) > 0);
+  await waitFor(() => caida.filter((c) => c.body && c.body.seal === TOKB).length >= 3, 5000);
+  r.S11_reintenta_hasta_2xx = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3 && Number(netB.state.sealAskAt) > 0;
+  await sleep(800);
+  r.S11_tras_2xx_no_repite = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3;
+  netB._sealRetryMs = null;
+  netB.fcmToken = selloPrevB;
+
   // 14A (dueño 23-11): toque SELLADO. B pide su sello al enviador (POST {seal: su token}, una vez cada 6 h); el sello le llega por FCM a
   // su nativo; desde ahí B comparte el SELLO (no el token) y A despierta a B con {to: sello}
   const callsB = installFetchSpy(B.win);
@@ -277,7 +300,7 @@ function installFetchSpy(win) {
   if (macOk) await W.guardOp(st, { op: 'revoke', cid: rv.cid, ep: rv.ep });
   r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false && netB._wakeEp(idA) === 1;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|TypeError|undefined is not/.test(l)).slice(0, 4);
-  const ok = r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
+  const ok = r.S11_caido_no_marca && r.S11_reintenta_hasta_2xx && r.S11_tras_2xx_no_repite && r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
     r.S11_sin_sello_fcmToken_vacio && r.S11_crudo_no_se_comparte && r.A_conoce_sello_de_B && r.B_conoce_sello_de_A && r.sello_de_B_guardado &&
     r.toque_llamado && r.toque_con_sello_de_B && r.toque_solo_token && r.toque_sin_contenido &&
     r.throttle_no_repite && r.trozo_siguiente_no_dispara && r.primer_trozo_si_dispara &&

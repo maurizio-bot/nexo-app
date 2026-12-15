@@ -234,19 +234,23 @@ async function fcmSend(env, message) {
 const validToken = (t) => typeof t === 'string' && t.length >= 20 && t.length <= 4096 && !t.startsWith(SEAL_PREFIX) && !t.startsWith(TICKET_PREFIX);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.method !== 'POST') return reply({ error: 'usa POST' }, { status: 405 });
     let body = {};
     try { body = (await request.json()) || {}; } catch (e) {}
+    // S11 CAMBIOS (revisora 05:05): se cuenta solo lo que pasó la validación y la guarda de frecuencia (si no, cualquiera inflaría las
+    // cuentas que deciden ONLY_TICKETS), y sin esperar: ctx.waitUntil no retrasa el toque. {stats:1} va sin autenticación a propósito:
+    // solo da cuentas por tipo y día, sin tokens ni ids.
+    const anota = (tipo) => { const p = cuenta(env, { stats: tipo }); if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p); };
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
       if (body.seal !== undefined) {
-        await cuenta(env, { stats: 'seal' });
         const tok = String(body.seal || '').trim();
         if (!validToken(tok)) return reply({ error: 'falta "seal" (token FCM)' }, { status: 400 });
         if (!(await guard(env, tok, { kind: 'seal' })).ok) return reply({ error: 'demasiadas peticiones de sello; espera' }, { status: 429 });
+        anota('seal');
         const s = await sealToken(env, tok);
         if (!s) return reply({ error: 'sello no disponible' }, { status: 503 });
         const k = await phoneKey(env, tok);
@@ -254,17 +258,17 @@ export default {
       }
       // SEG-1: retirar los boletos de un contacto borrado (lo pide el dueño del teléfono: solo él tiene k)
       if (body.revoke !== undefined) {
-        await cuenta(env, { stats: 'revoke' });
         const tok = await unsealToken(env, String(body.revoke || ''));
         const cid = String(body.cid || ''), ep = Number(body.ep);
         if (!tok || !validToken(tok) || !CID_RE.test(cid) || !epOk(ep) || ep < 1) return reply({ error: 'retiro no válido' }, { status: 400 });
         const k = await phoneKey(env, tok);
         if (!k || !sameStr(String(body.m || ''), await revokeMac(k, cid, ep))) return reply({ error: 'retiro no válido' }, { status: 403 });
         await guard(env, tok, { op: 'revoke', cid, ep });
+        anota('revoke');
         return reply({ ok: true });
       }
       let to = String(body.to || '').trim(), tk = null;
-      if (to) await cuenta(env, { stats: to.startsWith(TICKET_PREFIX) ? 's2' : to.startsWith(SEAL_PREFIX) ? 's1' : 'crudo' }); // S11: antes de aceptar o rechazar
+      const tipo = to.startsWith(TICKET_PREFIX) ? 's2' : to.startsWith(SEAL_PREFIX) ? 's1' : 'crudo';
       if (to.startsWith(TICKET_PREFIX)) {
         tk = await openTicket(env, to);
         if (!tk || !validToken(tk.tok)) return reply({ error: 'boleto no válido' }, { status: 403 });
@@ -282,6 +286,7 @@ export default {
       const g = await guard(env, to, tk ? { kind: 'wake', cid: tk.cid, ep: tk.ep } : { kind: 'wake' });
       if (!g.ok && g.why === 'retirado') return reply({ error: 'boleto retirado' }, { status: 403 });
       if (!g.ok) return reply({ error: 'demasiados toques para ese token; espera' }, { status: 429 });
+      anota(tipo);
       // Solo datos { t: 'wake' }, alta prioridad. 3246 (dueño 18-11, diagnósticos de Katy y Yael: el teléfono estuvo apagado o
       // sin red más de 60 s y el toque caducó; al volver nadie lo despertó hasta abrir la app a mano): ahora el toque espera
       // hasta 24 h en Google y, con collapse_key, solo queda UNO guardado por teléfono (no una ráfaga al reconectar).
