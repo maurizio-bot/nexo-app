@@ -38,6 +38,13 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   // _sendKx aplica la regla antes de firmar y mandar (el nm se quita del paquete, también el de la respuesta a un kx ajeno)
   const src = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'ble_keys.js'), 'utf8');
   chk(/_kxNombreOk\(peerNx\)\) delete pkt\.nm/.test(src), '_sendKx quita nm si _kxNombreOk(peerNx) es falso');
+  // Nativo (app cerrada/2.º plano): la tarjeta lleva nm solo si el que pregunta es un contacto con claves cargadas; con ackKeys vacío, sin nm
+  const kt = (f) => { try { return fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
+  const bg = kt('PluginBackground.kt'), rx = kt('PluginRx.kt');
+  chk(/fun NexoBlePlugin\.kxNameOk\(json: String\): Boolean \{\s*if \(ackKeys\.isEmpty\(\)\) return false/.test(bg), 'nativo: kxNameOk es falso con ackKeys vacío');
+  chk(/fun kxSinNombre\(card: String\)[^\n]*remove\("nm"\)/.test(bg), 'nativo: kxSinNombre quita nm');
+  chk(/nativeKx\(deviceId: String, withName: Boolean = false\)/.test(bg) && /if \(withName\) card else kxSinNombre\(card\)/.test(bg), 'nativo: nativeKx manda sin nm salvo withName');
+  chk(/nativeKx\(deviceId, kxNameOk\(extraction\.json\)\)/.test(rx), 'nativo: PluginRx pasa kxNameOk a nativeKx');
   console.log('KXNOMBRE ' + JSON.stringify({ prueba: 'kxnombre_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('KXNOMBRE ' + JSON.stringify({ prueba: 'kxnombre_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });

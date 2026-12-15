@@ -179,7 +179,7 @@ private fun NexoBlePlugin.processReceivedChunk(deviceId: String, chunk: String, 
                 else extraction.json.contains("\"type\":\"ig\"") && try { outBle().gw?.handle(macNorm, extraction.json, ownedOnly = true) == true } catch (e: Throwable) { false }
             // 3012 (regla del dueño 11-11: «cualquiera que tiene NEXO debe aparecer al instante en un escaneo»): con la app en
             // segundo plano, dormida o cerrada, el nativo contesta «quién soy» a quien lo pregunta (ver nativeKx)
-            if ((appInBackground || closedMode) && extraction.json.length < 6000 && extraction.json.contains("\"type\":\"kx\"") && extraction.json.contains("\"rq\":1") && kxFromContact(extraction.json)) nativeKx(deviceId)
+            if ((appInBackground || closedMode) && extraction.json.length < 6000 && extraction.json.contains("\"type\":\"kx\"") && extraction.json.contains("\"rq\":1") && kxFromContact(extraction.json)) nativeKx(deviceId, kxNameOk(extraction.json))
             if (!piped && !closedMode && !isLp) backgroundNotify(extraction.json, deviceId)
             // retainUntilConsumed=true: si el JS aún no escucha (app recién abierta, WebView
             // recargando), Capacitor guarda el mensaje y lo entrega al registrarse el listener.
