@@ -19,6 +19,8 @@ import { bridgeOf } from './call_bridge.js';
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 export function contactName(nx) { var c = vaultFindContactByNexoId(nx); return (c && (c.name || c.displayName)) || String(nx || '').toUpperCase(); }
 
+// P2·F2: texto del estado «llamando» del que llama: «Sonando…» si el otro teléfono acusó el timbre, «No le llega» si a los 15 s no acusó
+export function callingLabel(st, base) { return st && st.dir === 'out' && st.state === 'calling' ? (st.rang ? t('call_ringing', 'Sonando…') : st.noReach ? t('call_noreach', 'No le llega') : base) : base; }
 export function callToast(text, ms) {
   var old = document.getElementById('nexo-call-aviso'); if (old) old.remove();
   var el = document.createElement('div');

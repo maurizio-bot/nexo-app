@@ -97,7 +97,7 @@ function _paint() {
   var b = document.getElementById('nexo-call-bar'), p = _prov[_kind], i = p && p.info ? p.info() : null;
   if (!b) return;
   if (!i || !p.can()) { restoreCall(); return; } // la llamada terminó
-  var dur = i.live && i.since ? _fmt(Math.max(0, Math.round((Date.now() - i.since) / 1000))) : t('call_calling', 'Llamando…');
+  var dur = i.live && i.since ? _fmt(Math.max(0, Math.round((Date.now() - i.since) / 1000))) : (i.ring || t('call_calling', 'Llamando…'));
   b.querySelector('.ncb-name').textContent = (i.name || '') + ' · ' + dur;
   b.querySelector('.ncb-sub').textContent = t('call_bar_back', 'Toca para volver');
   var m = b.querySelector('.ncb-mute'), ic = i.muted ? 'off' : 'on';

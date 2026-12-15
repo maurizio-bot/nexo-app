@@ -13,6 +13,13 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   V.siguienteTrasFallo.forEach((c) => chk('siguienteTrasFallo', [c.tipo, c.n, c.usados, c.r], c.out, C.siguienteTrasFallo(c.tipo, c.n, c.usados, c.now, c.r)));
   (V.esperaNet || []).forEach(([t, a, r, w]) => chk('esperaNet', [t, a, r], w, C.esperaNet(t, a, r)));
   (V.esperaBle || []).forEach(([t, r, w]) => chk('esperaBle', [t, r], w, C.esperaBle(t, r)));
+  // 14 E7a: el vector llega hasta el tope (bandeja n ≤ 9, escalón e ≤ 4) y JS y JVM leen el mismo archivo
+  if (!(V.esperaOutbox && V.esperaOutbox.length >= 30 && V.esperaGrande && V.esperaGrande.length >= 18)) chk('E7a vectores', [], 'presentes', 'faltan');
+  (V.esperaOutbox || []).forEach(([n, r, w]) => chk('esperaOutbox', [n, r], w, C.esperaOutbox(n, r)));
+  (V.esperaGrande || []).forEach(([e, r, w]) => chk('esperaGrande', [e, r], w, C.esperaGrande(e, r)));
+  // 14 E7b: pedido de clave, paquete del protocolo 2 y vuelta sin confirmar, del calendario común
+  if (!(V.esperaKx && V.esperaKx.length >= 30 && V.esperaE1 && V.esperaE1.length >= 18 && V.esperaReenvio && V.esperaReenvio.length >= 24)) chk('E7b vectores', [], 'presentes', 'faltan');
+  ['esperaKx', 'esperaE1', 'esperaReenvio'].forEach((f) => (V[f] || []).forEach(([n, r, w]) => chk(f, [n, r], w, typeof C[f] === 'function' ? C[f](n, r) : 'falta')));
   V.toqueAt.forEach(([g, i, w]) => { const t = C.toqueAt(g, i); chk('toqueAt', [g, i], w, t === Infinity ? -1 : t); });
   V.sinAckMs.forEach(([p, w]) => chk('sinAckMs', [p], w, C.sinAckMs(p)));
   (V.respaldoApunta || []).forEach(([o, l, e, w]) => chk('respaldoApunta', [o, l, e], w, C.respaldoApunta(o, l, e)));

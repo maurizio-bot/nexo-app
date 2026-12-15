@@ -108,11 +108,14 @@ function sendText(p, t) { const i = p.win.document.getElementById('message-input
   const noteN = () => Number(((P.B.win.document.querySelector('#ble-new-device .ble-anon-note') || {}).dataset || {}).n || 0);
   // L0b (b, 12-12: «Agregar» bimodal 0,5/1,5 s): el caso que salía lento, con un escaneo de presencia YA en marcha al abrir y justo
   // después de un aviso del nativo (el siguiente llega en ~1 s): las filas salen igual al instante (≤ 0,6 s), no esperan al aviso
-  { let lastEv = 0; const em = nat.B.emit.bind(nat.B); nat.B.emit = (n, d) => { if (n === 'onDeviceFound' || n === 'onDevicesFound') lastEv = Date.now(); return em(n, d); };
+  // 15-12 (rojo rev/7b61e84, run 49472746763): la fase se buscaba muestreando cada 100 ms una ventana de 120 ms tras el aviso; con el
+  // runner cargado el sleep(100) se pasa de 120 ms y no la pillaba en 3 s. Ahora el propio aviso despierta la prueba (fase exacta: 0 ms)
+  { let lastEv = 0, alAviso = null; const em = nat.B.emit.bind(nat.B);
+    nat.B.emit = (n, d) => { const out = em(n, d); if (n === 'onDeviceFound' || n === 'onDevicesFound') { lastEv = Date.now(); if (alAviso) { const f = alAviso; alAviso = null; f(); } } return out; };
     P.B.win.bleInterface._lookAround('prueba L0b');
     await wait(() => lastEv > 0, 10);
     await sleep(1500);
-    r.L0b_fase_ok = (await wait(() => Date.now() - lastEv < 120, 3)) !== null; }
+    r.L0b_fase_ok = await Promise.race([new Promise((res) => { alAviso = () => res(true); }), sleep(3000).then(() => false)]); }
   openPanel(P.B); const tOpen = Date.now(); const logsOpen = logs.length;
   // L0 (3012, regla del dueño: «cualquiera que tiene NEXO debe aparecer al instante»): en ≤ 0,6 s (b, 12-12; antes 1,5 s) hay una fila por cada NEXO
   // cercano (con su nombre o, mientras no conteste, «identificando…»): los 9 que no son contactos de B

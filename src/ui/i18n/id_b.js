@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "Tidak cocok",
   fxq_dup: "Ada dua permintaan dengan kode yang sama: demi keamanan tidak ada yang dikirim",
   fxq_mine: "Tunjukkan kode ini ke {g}: {code} (atau diktekan jika lewat internet)",
+  call_ringing: "Berdering…",
+  call_noreach: "Tidak sampai ke mereka",
 };

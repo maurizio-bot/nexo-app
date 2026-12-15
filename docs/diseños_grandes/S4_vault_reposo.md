@@ -1,0 +1,31 @@
+# P3·S4 — Vault en reposo: rollback NXE2, marcas fail-open, contador, rotación (R-8 de 3464; A8, 15-12)
+
+**Causa raíz (medida en el código, NEXOCHAT 15-12):**
+1. NXE2 (`AtRestStore.kt:71-157`) = «NXE2»+kid+iv+GCM con AAD `NXE2|nombre|kid`: no lleva época, así que un NXE2 viejo del mismo nombre, copiado encima del nuevo, abre (rollback).
+2. `AtRestKey.book()`: `closed()` y `v2()` hacen `catch (Throwable) { false }`. Si el Keystore lanza, se quitan la prohibición del claro y la anti-bajada NXE1, y los `catch{true}` de AtRestStore nunca corren.
+3. `.nxreposo_intentos` es JSON en claro: si falta, cuenta 0 (borrarlo reinicia la cuarentena). Con `.nxreposo_kcv` pasa lo mismo.
+4. Hay una sola DEK sin kid en el envoltorio (el kid del archivo es siempre 1) y no hay rotación.
+
+**Competencia y estándares:**
+- Apple Data Protection: el contador anti-repetición está en el Secure Enclave («Secure Storage Component»). Un archivo restaurado no abre porque la época vive fuera del disco.
+- Android KeyMint tiene `ROLLBACK_RESISTANCE`, pero solo para claves y no está en todos los equipos.
+- Jetpack Security / Tink `EncryptedFile` y Signal (SQLCipher con una clave en el Keystore) **no** protegen contra rollback.
+- NIST SP 800-57 §5.3: criptoperiodo y rotación con identificador de clave (kid).
+
+**Diseño, tanda 1 (A, rama `claude/s4-vault`):**
+- **(1) Época por archivo.** Formato NXE3 = NXE2 + época u64 dentro del AAD (`NXE3|nombre|kid|época`).
+  - El manifiesto `.nxreposo_manifiesto` va cifrado como NXE3 con la categoría «otros» y guarda `{nombre: época}`. Cada escritura sube la época de su archivo.
+  - Al leer, si la época del archivo es menor que la del manifiesto → rechazo, que cuenta como «manipulado» (igual que un tag GCM malo).
+  - El manifiesto lleva su propia época global G. Su «época máxima» se ancla en el Keystore con una marca de alias `nexo_at_rest_g_<⌊G/64⌋>`, igual que «cerrado»/«v2»: se crea 1 alias cada 64 escrituras y se borra el anterior.
+  - Si se restaura un manifiesto con un tramo de alias por debajo del vigente → todo rechazado y aviso. Límite conocido, dicho tal cual: dentro de un mismo tramo de 64 escrituras, un rollback del directorio entero no se detecta.
+  - Los NXE2 que ya existen se leen y pasan a NXE3 al escribirse. Con la marca nueva `v3`, un NXE2 plantado se niega (mismo patrón que la v2).
+- **(2) Marcas fail-closed.** `closed()`/`v2()`/`v3()` devuelven **true** si el Keystore lanza, y se anota la causa. Esto no deja a nadie fuera: con el Keystore roto la DEK tampoco se abre.
+- **(3) Contadores.** Intentos y KCV pasan al manifiesto, que está autenticado. Si un archivo `.nxreposo_intentos` falta cuando el manifiesto dice que había intentos, se toma el valor del manifiesto (no vuelve a 0).
+- **Tanda 2 (aparte), (4) rotación.** El envoltorio queda `{kid: DEK envuelta}`, el kid del archivo se elige por la DEK vigente y se re-cifra al escribir. La DEK vieja se borra cuando el manifiesto ya no la cita.
+
+**Pruebas rojas (JVM, AtRestS4Test):**
+- NXE3 viejo copiado encima → no abre.
+- Manifiesto viejo con un tramo de alias inferior → rechazo.
+- Book real con un Keystore que lanza → claro y NXE1 plantados negados.
+- Borrar `.nxreposo_intentos` → la cuenta sigue.
+- NXE2 plantado con la marca `v3` → negado.

@@ -9,13 +9,14 @@ import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
 import { BLE_BLOB_METHODS } from './ble_blobs.js';
 import { BLE_CALLROUTE_METHODS } from './ble_callroute.js';
+import { esperaE1, esperaReenvio } from '../core/ruta/calendario.js';
 import { elegir } from '../core/ruta/elegir.js'; // (a)(1) revisora/validador 15-12: el mejor camino de un pendiente lo dice el decisor único
 // (a)(1): el carril de ARCHIVO de ahora con ese contacto según el decisor único ('' si no se puede preguntar) y si no es Bluetooth
 export function _carrilArchivo(ble, nexoId) {
   try { return ble && typeof ble._rutaHechos === 'function' ? String(elegir(ble._rutaHechos(nexoId), 'archivo').carril || '') : ''; } catch (e) { return ''; }
 }
 export function _carrilNoBt(c) { return !!c && !/^(ble|jump|buzon|PAUSADO)$/.test(c); }
-var E1_PASOS_MS = [120000, 300000, 1800000]; // (a) 15-12: tope de la espera del paquete del protocolo 2 y su retroceso
+// (a) 15-12: tope de la espera del paquete del protocolo 2 y su retroceso (2 → 5 → 30 min): 14 E7b, calendario común esperaE1
 var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
 
 
@@ -155,7 +156,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // retroceso 2 → 5 → 30 min (tope 30; como Signal JobManager), y un solo despertador por contacto. Nada sale sin su clave (t1/t2).
   _e1Repide(nexoId, nxKey) {
     var self = this, now = Date.now(), at = (self._e1WaitAt && self._e1WaitAt.get(nxKey)) || now;
-    var a = (self._e1Ask = self._e1Ask || new Map()).get(nxKey) || { n: 0, next: at + E1_PASOS_MS[0] };
+    var a = (self._e1Ask = self._e1Ask || new Map()).get(nxKey) || { n: 0, r: Math.random() }; // r: azar estable de este contacto
+    if (a.next == null) a.next = at + esperaE1(0, a.r);
     self._e1Ask.set(nxKey, a);
     if (now >= a.next) {
       var dev = null; try { dev = self._resolveDeviceIdForNexoId(nexoId); } catch (e) {}
@@ -170,7 +172,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         console.log('[E2E] ' + nxKey + ': sin su paquete del protocolo 2 tras ' + Math.round((now - at) / 1000) + ' s: se lo vuelvo a pedir (intento ' + a.n + ', por ' + (/^(lan|net)/i.test(dk) ? dk.slice(0, 3) : 'Bluetooth') + ')'); // i18n-ok: registro
         try { self._sendKx(dev, true, true); } catch (e) {}
       } else self._omitido(nxKey, 'e1', 'espera del paquete del protocolo 2 sin camino listo para pedirlo', 'e1_sin_camino'); // i18n-ok: registro
-      a.next = now + E1_PASOS_MS[Math.min(a.n, E1_PASOS_MS.length - 1)];
+      a.next = now + esperaE1(a.n, a.r);
     }
     if (!a.timer) a.timer = setTimeout(function() { a.timer = null; if (self._e1Wait && self._e1Wait.has(nxKey)) self._resendPendingMessages(nexoId); else self._e1Ask.delete(nxKey); }, Math.max(1000, a.next - now + 50));
   },
@@ -239,7 +241,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n++; b.until = Date.now() + Math.min(120000, 15000 * Math.pow(2, b.n - 1)); b.cam = run.cam || 'sin';
+        b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común
         self._resendBackoff.set(nxKey, b);
         // 3020: síntoma para el diagnóstico automático (una vez por racha: al llegar a la 3.ª vuelta sin confirmar)
         if (b.n === 3) _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, 3 vueltas' });
