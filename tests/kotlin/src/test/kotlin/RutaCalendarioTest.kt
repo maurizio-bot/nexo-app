@@ -16,6 +16,11 @@ class RutaCalendarioTest {
 
     @Test fun espera() { val a = v.getJSONArray("espera"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(3), RutaCalendario.espera(c.getLong(0), c.getInt(1), c.getDouble(2)), c.toString()) } }
     @Test fun esperaNet() { val a = v.getJSONArray("esperaNet"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(3), RutaCalendario.esperaNet(c.getInt(0), c.getBoolean(1), c.getDouble(2)), c.toString()) } }
+    @Test fun esperaOutbox() { val a = v.getJSONArray("esperaOutbox"); assertTrue(a.length() >= 30); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaOutbox(c.getInt(0), c.getDouble(1)), c.toString()) } }
+    @Test fun esperaGrande() { val a = v.getJSONArray("esperaGrande"); assertTrue(a.length() >= 18); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaGrande(c.getInt(0), c.getDouble(1)), c.toString()) } }
+    @Test fun esperaKx() { val a = v.getJSONArray("esperaKx"); assertTrue(a.length() >= 30); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaKx(c.getInt(0), c.getDouble(1)), c.toString()) } } // 14 E7b
+    @Test fun esperaE1() { val a = v.getJSONArray("esperaE1"); assertTrue(a.length() >= 18); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaE1(c.getInt(0), c.getDouble(1)), c.toString()) } } // 14 E7b
+    @Test fun esperaReenvio() { val a = v.getJSONArray("esperaReenvio"); assertTrue(a.length() >= 24); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaReenvio(c.getInt(0), c.getDouble(1)), c.toString()) } } // 14 E7b
     @Test fun esperaBle() { val a = v.getJSONArray("esperaBle"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(2), RutaCalendario.esperaBle(c.getInt(0), c.getDouble(1)), c.toString()) } }
     @Test fun siguienteTrasFallo() {
         val a = v.getJSONArray("siguienteTrasFallo")

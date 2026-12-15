@@ -40,7 +40,8 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   try { b._resendPendingMessages(NX); b._resendPendingMessages(NX); } catch (e) {}
   ok('E2_retroceso_no_repite', kx.length === 1, 'kx=' + kx.length);
   const a = b._e1Ask && b._e1Ask.get(NX);
-  ok('E2_proxima_en_5_min', !!a && Math.abs(a.next - Date.now() - 300000) < 5000, a && (a.next - Date.now()));
+  // 14 E7b: del calendario común (esperaE1, azar solo hacia abajo: 0,9×–1× de 5 min)
+  ok('E2_proxima_en_5_min', !!a && a.next - Date.now() > 270000 - 5000 && a.next - Date.now() <= 300000, a && (a.next - Date.now()));
   // E3: otro contacto sin enlace listo
   const NX2 = 'nx2k1431cb';
   contactos.push({ nexoId: NX2, name: 'Eva', publicKey: 'pk-eva', proto: 1 });

@@ -69,6 +69,24 @@ export function esperaBleBase(tries) { return tries <= 1 ? 8000 : tries === 2 ? 
 function conAzarAbajo(base, r) { return Math.max(1000, Math.round(base * (0.9 + 0.1 * (r || 0)))); }
 export function esperaNet(tries, accepted, r) { return conAzarAbajo(esperaNetBase(tries, !!accepted), r); }
 export function esperaBle(tries, r) { return conAzarAbajo(esperaBleBase(tries), r); }
+// 14 E7a (gemelo en RutaCalendario.kt, vectores esperaOutbox/esperaGrande): las dos esperas del JS que aún tenían reloj propio, con los
+// valores de siempre y el mismo azar solo hacia abajo. esperaOutbox: volver a pasar la bandeja al nativo tras n fallos seguidos
+// (ble_outbox.js; 2 s, 4 s… tope 1 min). esperaGrande: retroceso del archivo grande en el escalón e = intentos muertos − BIGSEND_MAX_TRIES
+// (vault_big.js; 1 → 5 → 30 min, tope 30); e < 0 = sin espera.
+export function esperaOutboxBase(n) { return Math.min(60000, 1000 * Math.pow(2, Math.max(1, n || 0))); }
+export function esperaOutbox(n, r) { return conAzarAbajo(esperaOutboxBase(n), r); }
+export function esperaGrandeBase(e) { return e < 0 ? 0 : e === 0 ? 60000 : e === 1 ? 300000 : 1800000; }
+export function esperaGrande(e, r) { return e < 0 ? 0 : conAzarAbajo(esperaGrandeBase(e), r); }
+// 14 E7b (gemelo en RutaCalendario.kt, vectores esperaKx/esperaE1/esperaReenvio): los tres relojes propios que le quedaban a
+// _resendPendingMessages, con sus valores de siempre y el azar común solo hacia abajo. esperaKx: pedido de clave sin respuesta tras n
+// esperas previas (ble_keys.js _kxWaitBump; 5 s, 10 s… tope 5 min). esperaE1: volver a pedir el paquete del protocolo 2 tras n pedidos
+// (ble_messages.js _e1Repide; 2 → 5 → 30 min, tope 30). esperaReenvio: vuelta n ≥ 1 sin confirmar nada (15 s, 30, 60, tope 2 min).
+export function esperaKxBase(n) { return Math.min(300000, 5000 * Math.pow(2, Math.min(Math.max(n || 0, 0), 20))); }
+export function esperaKx(n, r) { return conAzarAbajo(esperaKxBase(n), r); }
+export function esperaE1Base(n) { return !(n > 0) ? 120000 : n === 1 ? 300000 : 1800000; }
+export function esperaE1(n, r) { return conAzarAbajo(esperaE1Base(n), r); }
+export function esperaReenvioBase(n) { return Math.min(120000, 15000 * Math.pow(2, Math.min(Math.max((n || 0) - 1, 0), 20))); }
+export function esperaReenvio(n, r) { return conAzarAbajo(esperaReenvioBase(n), r); }
 
 // ---------- Testigo: un ejecutor a la vez (A.7.3) ----------
 export function Testigo() { this.ejecutor = 'app'; this.hasta = 0; this.epoca = 0; }

@@ -1,5 +1,6 @@
 import { _nativePlugin, _safeNativeCall, _normId, _withOutLock } from './vault_shared.js';
-import { BIGSEND_MAX_TRIES, BIGSEND_BACKOFF_MS, BIGSEND_TOPE_MS, _loadOutgoingTransfers, _persistOutgoingTransfers } from './vault_transfers.js';
+import { esperaGrande, esperaGrandeBase } from '../core/ruta/calendario.js';
+import { BIGSEND_MAX_TRIES, BIGSEND_TOPE_MS, _loadOutgoingTransfers, _persistOutgoingTransfers } from './vault_transfers.js';
 // vault_manager.js — ARCHIVOS GRANDES: guarda de envío grande y trozos en disco por internet (bigx).
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 var BIGSEND_GUARD_FILE = 'nexo_bigsend_guard.json';
@@ -20,12 +21,15 @@ function _bigGuardSave() {
   if (keys.length > 50) keys.sort(function(a, b) { return (_bigGuard[a].t || 0) - (_bigGuard[b].t || 0); }).slice(0, keys.length - 50).forEach(function(k) { delete _bigGuard[k]; });
   return _safeNativeCall(plugin, 'saveToFile', { filename: BIGSEND_GUARD_FILE, content: JSON.stringify(_bigGuard) }).catch(function() {});
 }
-// Pura (prueba bigsend.js): espera del retroceso tras n intentos muertos (0 = ninguna)
-export function bigSendEspera(n) {
+// Pura (prueba bigsend.js): espera del retroceso tras n intentos muertos (0 = ninguna). 14 E7a: del calendario común (esperaGrande); con r
+// (∈ [0,1)) lleva el azar solo hacia abajo; sin r, el valor de siempre
+export function bigSendEspera(n, r) {
   n = n || 0;
   if (n < BIGSEND_MAX_TRIES) return 0;
-  return BIGSEND_BACKOFF_MS[Math.min(n - BIGSEND_MAX_TRIES, BIGSEND_BACKOFF_MS.length - 1)];
+  return r == null ? esperaGrandeBase(n - BIGSEND_MAX_TRIES) : esperaGrande(n - BIGSEND_MAX_TRIES, r);
 }
+// el azar de cada registro sale de su propia hora (estable entre comprobaciones; dos teléfonos no coinciden)
+function _azarDe(entry) { return ((Number(entry && entry.t) || 0) % 997) / 997; }
 // Pura: ¿este registro del freno bloquea el reintento automático ahora? camino = el de esta vuelta ('lan', 'net', 'ble:…', 'sin');
 // si es otro que el del último intento muerto, la espera se salta (cambio de camino o reconexión, cond. t3: la misma entrada).
 function _clase(c) { return String(c || '').split(':')[0]; }
@@ -35,7 +39,7 @@ export function bigSendBlocked(entry, now, camino) {
   // (direcciones privadas de Android) y saltaría la espera siempre, que es el freno de bucle 3004. Sin camino ('sin') no salta. Como
   // mucho un salto por carril nuevo en cada escalón: al empezar el envío, vaultBigSendBegin guarda el camino nuevo y sube el escalón.
   if (camino && entry.c && camino !== 'sin' && _clase(camino) !== _clase(entry.c)) return false;
-  return (now - (entry.t || 0)) < bigSendEspera(entry.n);
+  return (now - (entry.t || 0)) < bigSendEspera(entry.n, _azarDe(entry));
 }
 // Pura: pasó el tope (7 días desde el primer intento muerto) → final «no entregado»
 export function bigSendVencido(entry, now) {
@@ -61,7 +65,7 @@ export function vaultBigSendBlockedIds(camino) {
     out.vencidos = new Set(); out.espera = {};
     Object.keys(g).forEach(function(k) {
       if (bigSendVencido(g[k], now) && (g[k].n || 0) >= BIGSEND_MAX_TRIES) { out.add(k); out.vencidos.add(k); return; }
-      if (bigSendBlocked(g[k], now, camino)) { out.add(k); out.espera[k] = Math.max(0, bigSendEspera(g[k].n) - (now - (g[k].t || 0))); }
+      if (bigSendBlocked(g[k], now, camino)) { out.add(k); out.espera[k] = Math.max(0, bigSendEspera(g[k].n, _azarDe(g[k])) - (now - (g[k].t || 0))); }
     });
     return out;
   });
