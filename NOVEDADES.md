@@ -7,6 +7,21 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+</es-419>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
+<es-419>
 - El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
 - Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
 </es-419>
@@ -25,34 +40,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - La sauvegarde de ton compte ne bloque plus sur un Bluetooth qui ne répond pas : s'il y a du Wi-Fi ou internet avec ce contact, elle passe par là.
 - Plus de sécurité : un téléphone ne garde des copies de sauvegarde que des contacts qui l'ont choisi, et seulement si elles arrivent chiffrées.
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
-- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
-- Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
-</es-419>
-<it-IT>
-- I messaggi e i file rimasti in sospeso a lungo ora vengono ritentati da soli, con attese sempre più lunghe, invece di restare bloccati.
-- Meno cambi di percorso inutili quando il Wi-Fi o internet si interrompono solo per pochi secondi.
-</it-IT>
-<en-US>
-- Messages and files that stayed pending for a long time are now retried on their own, waiting a bit longer each time, instead of getting stuck.
-- Fewer needless path changes when Wi-Fi or internet drop for just a few seconds.
-</en-US>
-<pt-BR>
-- Mensagens e arquivos que ficavam pendentes por muito tempo agora são reenviados sozinhos, com esperas cada vez maiores, em vez de ficarem travados.
-- Menos trocas de caminho desnecessárias quando o Wi-Fi ou a internet falham só por alguns segundos.
-</pt-BR>
-<fr-FR>
-- Les messages et fichiers restés longtemps en attente sont maintenant renvoyés tout seuls, avec des pauses de plus en plus longues, au lieu de rester bloqués.
-- Moins de changements de chemin inutiles quand le Wi-Fi ou internet coupent juste quelques secondes.
 </fr-FR>
 <!-- /APK -->
 
