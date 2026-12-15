@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "332add21-427e-5b45-9295-220e6a01e63e",
+   "tema": "s6-llamada-grupo",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-15T16:45:09.150Z",
+   "vivo": "2026-12-15T16:45:09.150Z"
+  }
+ ]
 }
