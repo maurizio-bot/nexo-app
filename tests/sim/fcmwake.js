@@ -77,8 +77,10 @@ function installFetchSpy(win) {
   const TOKA = 'FCMTOK-A-0000000000000000000000000000', TOKB = 'FCMTOK-B-0000000000000000000000000000';
 
   // Este teléfono tiene su propio token FCM (lo dio el nativo de mentira)
-  r.A_tiene_su_token = netA.fcmToken === TOKA;
-  r.B_tiene_su_token = netB.fcmToken === TOKB;
+  // S11 (14A, diseño 16 E3): sin sello aún, el token crudo NO se comparte: queda aparte (_rawTok, solo para pedir el sello)
+  r.A_tiene_su_token = netA._rawTok === TOKA;
+  r.B_tiene_su_token = netB._rawTok === TOKB;
+  r.S11_sin_sello_fcmToken_vacio = netA.fcmToken === '' && netB.fcmToken === '';
 
   // Se conocen en persona (Bluetooth) y se saludan
   A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
@@ -97,13 +99,22 @@ function installFetchSpy(win) {
   r.en_linea_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000);
   // escalón 3 (§4.2): mientras A dé el enlace Bluetooth por listo, el texto sale por él (y solo tras sus reintentos va al buzón + toque)
   await waitFor(() => !A.win.bleInterface._bleReadyFor(idB) && !B.win.bleInterface._bleReadyFor(idA), 20000);
+  // S11: sin sello, los saludos no llevan el token crudo: el otro NO lo aprende
+  await sleep(3000);
+  r.S11_crudo_no_se_comparte = (netA.peers.get(idB) || {}).fcmToken !== TOKB && (netB.peers.get(idA) || {}).fcmToken !== TOKA
+    && !(netA.state.peerFcm && netA.state.peerFcm[idB] === TOKB) && !(netB.state.peerFcm && netB.state.peerFcm[idA] === TOKA);
+  // Cada teléfono recibe su sello (por FCM al nativo) y desde ahí lo comparte; el toque va por el sello
+  const SELA = 's1.' + 'A'.repeat(60), SELB = 's1.' + 'B'.repeat(60);
+  nA.fcmSealed = SELA; nB.fcmSealed = SELB;
+  netA._wakeSeal({ token: TOKA, sealed: SELA }); netB._wakeSeal({ token: TOKB, sealed: SELB });
+  netA._hello(idB); netB._hello(idA);
   r.intercambio_token_s = await waitFor(() => {
     const pb = netA.peers.get(idB), pa = netB.peers.get(idA);
-    return pb && pb.fcmToken === TOKB && pa && pa.fcmToken === TOKA;
+    return pb && pb.fcmToken === SELB && pa && pa.fcmToken === SELA;
   }, 40000);
-  r.A_conoce_token_de_B = (netA.peers.get(idB) || {}).fcmToken === TOKB;
-  r.B_conoce_token_de_A = (netB.peers.get(idA) || {}).fcmToken === TOKA;
-  r.token_de_B_guardado = !!(netA.state.peerFcm && netA.state.peerFcm[idB] === TOKB); // sobrevive al reinicio
+  r.A_conoce_sello_de_B = (netA.peers.get(idB) || {}).fcmToken === SELB;
+  r.B_conoce_sello_de_A = (netB.peers.get(idA) || {}).fcmToken === SELA;
+  r.sello_de_B_guardado = !!(netA.state.peerFcm && netA.state.peerFcm[idB] === SELB); // sobrevive al reinicio
 
   // Enviador de mentira + espía de fetch; A manda un mensaje a B → debe pedir el «toque» con el token de B
   const calls = installFetchSpy(A.win);
@@ -112,7 +123,7 @@ function installFetchSpy(win) {
   await sleep(3000);
   const wakes = calls.filter((c) => /sender\.test\/wake/.test(c.url));
   r.toque_llamado = wakes.length > 0;
-  r.toque_con_token_de_B = wakes.some((c) => c.body && c.body.to === TOKB);
+  r.toque_con_sello_de_B = wakes.some((c) => c.body && c.body.to === SELB) && !wakes.some((c) => c.body && c.body.to === TOKB);
   // PRIVACIDAD: el «toque» SOLO lleva el token, nunca el contenido del mensaje
   r.toque_solo_token = wakes.length > 0 && wakes.every((c) => c.body && Object.keys(c.body).length === 1 && c.body.to);
   r.toque_sin_contenido = wakes.every((c) => JSON.stringify(c.body || {}).indexOf('despierta a B') < 0);
@@ -216,6 +227,43 @@ function installFetchSpy(win) {
   await sleep(1500);
   r.saludo_no_dispara_toque = calls.filter((c) => /sender\.test\/wake/.test(c.url)).length === wakes.length || calls.length === antes;
 
+  // S11 CAMBIOS (revisora 05:05): el enviador caído al arrancar (503 y luego sin respuesta) no deja a B toda la sesión sin sello:
+  // reintenta con retroceso y, cuando el enviador vuelve, lo pide sin reiniciar; `sealAskAt` solo se marca con 2xx
+  const caida = []; let modo = 0;
+  B.win.fetch = function (url, opts) {
+    let body = null; try { body = JSON.parse(opts.body); } catch (e) {}
+    caida.push({ url: String(url), body: body, modo: modo });
+    if (modo === 0) { modo = 1; return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) }); }
+    if (modo === 1) { modo = 2; return Promise.reject(new Error('sin red')); }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+  };
+  netB.setSender('https://sender.test/wake');
+  const selloPrevB = netB.fcmToken; netB.fcmToken = ''; // B aún sin sello (arranque con el enviador caído)
+  netB.state.sealAskAt = 0; netB._sealRetryMs = [300, 300, 300]; netB._sealFails = 0;
+  netB._wakeSeal({ token: TOKB });
+  await sleep(150);
+  r.S11_caido_no_marca = !(Number(netB.state.sealAskAt) > 0);
+  await waitFor(() => caida.filter((c) => c.body && c.body.seal === TOKB).length >= 3, 5000);
+  r.S11_reintenta_hasta_2xx = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3 && Number(netB.state.sealAskAt) > 0;
+  await sleep(800);
+  r.S11_tras_2xx_no_repite = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3;
+  // (revisora 05:31) a: un token NUEVO de FCM no espera las 6 h del anterior; b: un enviador que no contesta corta a los 20 s (aquí 300 ms)
+  const TOKB2 = TOKB.replace(/.$/, 'Z'); const nA0 = caida.length; let cuelga = true;
+  B.win.fetch = function (url, opts) {
+    let body = null; try { body = JSON.parse(opts.body); } catch (e) {}
+    caida.push({ url: String(url), body: body });
+    if (cuelga) { cuelga = false; return new Promise(() => {}); }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+  };
+  netB._sealTopeMs = 300;
+  netB._wakeSeal({ token: TOKB2 });
+  await waitFor(() => caida.slice(nA0).filter((c) => c.body && c.body.seal === TOKB2).length >= 2, 5000);
+  r.S11_token_nuevo_no_espera_6h = caida.slice(nA0).some((c) => c.body && c.body.seal === TOKB2);
+  r.S11_tope_20s_reintenta = caida.slice(nA0).filter((c) => c.body && c.body.seal === TOKB2).length === 2 && netB._sealOkTok === TOKB2;
+  netB._sealTopeMs = null; netB._rawTok = TOKB;
+  netB._sealRetryMs = null;
+  netB.fcmToken = selloPrevB;
+
   // 14A (dueño 23-11): toque SELLADO. B pide su sello al enviador (POST {seal: su token}, una vez cada 6 h); el sello le llega por FCM a
   // su nativo; desde ahí B comparte el SELLO (no el token) y A despierta a B con {to: sello}
   const callsB = installFetchSpy(B.win);
@@ -229,11 +277,12 @@ function installFetchSpy(win) {
   r.sello_pedido_una_vez = seals.length === 1 && seals[0].body.seal === TOKB && Object.keys(seals[0].body).length === 1;
   const SEALED = 's1.' + 'Q'.repeat(60);
   nB.fcmSealed = SEALED;                          // llega por FCM al nativo de B
+  netB._wakeSeal({ token: TOKB, sealed: SEALED }); // (B ya tenía un sello s1.: el nativo se lo entrega y la app lo adopta)
   r.sello_adoptado_s = await waitFor(() => netB.fcmToken === SEALED, 30000);
   netB._hello(idA);
   r.A_recibe_sello_s = await waitFor(() => (netA.peers.get(idB) || {}).fcmToken === SEALED, 20000);
   const nW = calls.length;
-  netA._wakeAt && netA._wakeAt.clear && netA._wakeAt.clear();
+  netA._wakeAt && netA._wakeAt.clear && netA._wakeAt.clear(); { const pB = netA.peers.get(idB); if (pB) pB._wakeAt = 0; } // (el toque anterior con SELB gastó el de WAKE_MIN_MS)
   sendText(A, 'otro mensaje: despierta a B con el sello');
   await waitFor(() => calls.slice(nW).some((c) => c.body && c.body.to === SEALED), 15000);
   r.toque_con_sello = calls.slice(nW).some((c) => c.body && c.body.to === SEALED) && !calls.slice(nW).some((c) => c.body && c.body.to === TOKB);
@@ -265,9 +314,9 @@ function installFetchSpy(win) {
   if (macOk) await W.guardOp(st, { op: 'revoke', cid: rv.cid, ep: rv.ep });
   r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false && netB._wakeEp(idA) === 1;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|TypeError|undefined is not/.test(l)).slice(0, 4);
-  const ok = r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
-    r.A_conoce_token_de_B && r.B_conoce_token_de_A && r.token_de_B_guardado &&
-    r.toque_llamado && r.toque_con_token_de_B && r.toque_solo_token && r.toque_sin_contenido &&
+  const ok = r.S11_token_nuevo_no_espera_6h && r.S11_tope_20s_reintenta && r.S11_caido_no_marca && r.S11_reintenta_hasta_2xx && r.S11_tras_2xx_no_repite && r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
+    r.S11_sin_sello_fcmToken_vacio && r.S11_crudo_no_se_comparte && r.A_conoce_sello_de_B && r.B_conoce_sello_de_A && r.sello_de_B_guardado &&
+    r.toque_llamado && r.toque_con_sello_de_B && r.toque_solo_token && r.toque_sin_contenido &&
     r.throttle_no_repite && r.trozo_siguiente_no_dispara && r.primer_trozo_si_dispara &&
     r.llamada_despierta_pese_al_throttle && r.llamada_no_hace_bucle &&
     r.sobre_oferta_marca_llamada && r.sobre_mensaje_sin_marca &&
