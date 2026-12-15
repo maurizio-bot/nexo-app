@@ -9,8 +9,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-// 15-12 13:03 (dueño por coordinador): el tope es sobre el contexto TOTAL (relevo 5 llegó a 231k midiendo 136k «propios»).
-const FIJOS = 0, TOPE = { revisora: 140000, trabajo: 150000 }, AVISO_ANTES = 10000;
+const FIJOS = 100000, TOPE = { revisora: 140000, trabajo: 150000 }, AVISO_ANTES = 10000;
 
 function rutaTranscripcion(env, cwd) {
   const id = (env || process.env).CLAUDE_CODE_SESSION_ID; if (!id) return null;
@@ -43,11 +42,11 @@ function rol(root, env) {
 function evaluar(o) {
   const tope = TOPE[o.rol] || TOPE.revisora;
   if (!o.tokens) return { nivel: 'sin_medida', msg: 'FRENO DE CONTEXTO: no se pudo medir el contexto de esta sesión. No se sigue a ciegas: ' +
-    'pasa --ctx <total de get_session> (o NEXO_CTX=<total>) y, si total ≥ ' + tope / 1000 + 'k, releva YA.' };
+    'pasa --ctx <total de get_session> (o NEXO_CTX=<total>) y, si propios ≥ ' + tope / 1000 + 'k, releva YA.' };
   const propios = o.tokens - FIJOS, k = (n) => Math.round(n / 1000) + 'k';
-  if (propios >= tope) return { nivel: 'freno', propios, msg: 'FRENO DE CONTEXTO (' + o.rol + '): ' + k(propios) + ' de contexto ≥ ' + k(tope) +
+  if (propios >= tope) return { nivel: 'freno', propios, msg: 'FRENO DE CONTEXTO (' + o.rol + '): ' + k(propios) + ' propios ≥ ' + k(tope) +
     '. Prohibido seguir: TRASPASO al día, todo subido, candado suelto, abrir sucesora y archivarse en este turno.' };
-  if (propios >= tope - AVISO_ANTES) return { nivel: 'aviso', propios, msg: 'Contexto ' + k(propios) + ' de contexto (tope ' + k(tope) + '): prepara el relevo.' };
+  if (propios >= tope - AVISO_ANTES) return { nivel: 'aviso', propios, msg: 'Contexto ' + k(propios) + ' propios (tope ' + k(tope) + '): prepara el relevo.' };
   return { nivel: 'ok', propios, msg: '' };
 }
 // Medida completa del proceso actual. o: { ctx, transcript, root, env }
@@ -62,6 +61,6 @@ if (require.main === module) {
   const a = process.argv.slice(2), i = a.indexOf('--ctx'), ri = a.indexOf('--rol');
   const env = Object.assign({}, process.env); if (ri >= 0) env.NEXO_ROL = a[ri + 1];
   const r = medir({ ctx: i >= 0 ? a[i + 1] : 0, env, root: path.resolve(__dirname, '../..') });
-  console.log(r.nivel + (r.propios !== undefined ? ' ' + Math.round(r.propios / 1000) + 'k de contexto' : '') + (r.msg ? ' — ' + r.msg : ''));
+  console.log(r.nivel + (r.propios !== undefined ? ' ' + Math.round(r.propios / 1000) + 'k propios' : '') + (r.msg ? ' — ' + r.msg : ''));
   process.exit(r.nivel === 'freno' || r.nivel === 'sin_medida' ? 3 : 0);
 }
