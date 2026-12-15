@@ -755,6 +755,7 @@ export class GroupCall {
       if (l.noRoute) return; // v2: otro lo oye (está en la llamada) pero no hay puente: sigue como «Sin ruta con X»
       l.state = 'noanswer';
       gg.roster.delete(nx);
+      (gg.salio = gg.salio || {})[nx] = gg.keyEp || 0; // S6 r2 (validador): también quien no contestó ya tiene la llave de la invitación (ver _salioConPrev)
       console.log('[GCALL] ' + nx + ' no contestó: sale de la llamada');
       self._set(null);
       if (gg.roster.size <= 1 || !self._alive(true)) self._finish('empty');

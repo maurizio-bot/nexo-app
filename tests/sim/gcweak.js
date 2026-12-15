@@ -186,13 +186,19 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   r.R5_rota = P5[v1].inst.gc && P5[v2].inst.gc && P5[v1].inst.gc.key !== k5 && P5[v1].inst.gc.key === P5[v2].inst.gc.key;
   hangAll(P5); await sleep(100);
   r.R1 = r.R1_rota && r.R1_todos_misma && r.R1_vieja_no_abre;
+  // R10 (validador, r2): quien NO CONTESTÓ la invitación también conoce la llave (iba en la invitación): al sacarlo por tiempo se anota g.salio[X]
+  // como en una salida; si no, tras otra salida (rekey) entraría con la prevKey.
+  const P10 = await call(['A', 'B', 'C']); await speak(P10, ['A', 'B', 'C'], 500);
+  const g10 = P10.A.inst.gc; g10.legs.get(P10.C.nx).state = 'inviting'; P10.A.inst._inviteTimeout(P10.C.nx); await sleep(4400);
+  r.R10_salio_al_no_contestar = !g10.roster.has(P10.C.nx) && g10.salio && g10.salio[P10.C.nx] !== undefined && P10.A.inst._salioConPrev(P10.C.nx);
+  hangAll(P10); await sleep(100);
   // R9 (causa raíz agregarvideo 15-12): parseGroupCallSignal descartaba 'rekey'/'rekeyok' (la llave nueva nunca llegaba a onSignal; en la app
   // real llegaban como texto de chat). Deben pasar como señal.
   const { parseGroupCallSignal } = await import('../../src/ui/group_call.js');
   const sg = (op) => parseGroupCallSignal(JSON.stringify({ type: 'nexo_gcall', op: op, gid: 'abc123def' }));
   r.R9_parse_rekey = !!sg('rekey') && !!sg('rekeyok') && !!sg('leave') && !sg('otra');
   r.W1 = r.W1_lk && !r.W1_marca_tras_lk; r.W2 = r.W2_marcado;
-  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada && r.R8_rota_al_cancelar && r.R9_parse_rekey ? 'OK' : 'FALLO';
+  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada && r.R8_rota_al_cancelar && r.R9_parse_rekey && r.R10_salio_al_no_contestar ? 'OK' : 'FALLO';
   hangAll(P); await sleep(150);
   console.log('GCWEAK ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
