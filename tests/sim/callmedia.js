@@ -54,10 +54,11 @@ function env(o) {
   class AC {
     constructor() {
       this.state = o.suspended ? 'suspended' : 'running'; this.closed = false; this.destination = {}; this.resumes = 0; ctxs.push(this);
+      if (o.worklet) this.audioWorklet = { addModule: (u) => { this.modulos = (this.modulos || []).concat(u); return o.workletFalla ? Promise.reject(new Error('sin módulo')) : Promise.resolve(); } }; // P1·F1c
       if (o.clock) Object.defineProperty(this, 'currentTime', { get: () => 10 + (Date.now() - t0) / 1000 }); else this.currentTime = 10; // (2772: o.clock, reloj que avanza)
     }
     createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
-    createScriptProcessor() { const p = { onaudioprocess: null, connect() {}, disconnect() {} }; this.proc = p; return p; }
+    createScriptProcessor(n) { const p = { onaudioprocess: null, connect() {}, disconnect() {} }; this.proc = p; (this.spSizes = this.spSizes || []).push(n); return p; }
     createBuffer(ch, n, rate) { const d = new Float32Array(n); return { duration: n / rate, rate, data: d, copyToChannel(f) { d.set(f); }, getChannelData() { return d; } }; }
     createBufferSource() { const s = { buffer: null, connect() {}, start(t) { starts.push({ t, d: s.buffer ? s.buffer.duration : 0, buf: s.buffer }); } }; return s; }
     resume() { this.resumes++; if (!o.suspended || this.resumes >= 2) this.state = 'running'; return Promise.resolve(); }
@@ -71,6 +72,11 @@ function env(o) {
   }
   const document = { visibilityState: 'visible', createElement(tag) { if (tag === 'canvas') return { width: 0, height: 0, getContext() { return { drawImage() {} }; } }; return mkVideo(); } };
   const window = { AudioContext: AC, MediaStream: FakeStream };
+  if (o.worklet) { // P1·F1c: AudioWorklet falso (el nodo expone un puerto; el test empuja cuantos de 128)
+    window.Blob = class { constructor(p) { this.parts = p; } };
+    window.URL = { createObjectURL: (b) => 'blob:fake/' + b.parts.length, revokeObjectURL() {} };
+    window.AudioWorkletNode = class { constructor(c, name) { this.name = name; this.port = { onmessage: null, closed: false, close() { this.closed = true; } }; this.disc = 0; c.wnode = this; } connect() {} disconnect() { this.disc++; } };
+  }
   if (o.vp8) {
     let encN = 0;
     window.VideoEncoder = class {
@@ -132,7 +138,7 @@ function env(o) {
       close() { this.state = 'closed'; }
       static isConfigSupported() { return Promise.resolve({ supported: true }); }
     };
-    window.AudioData = class { constructor(i) { Object.assign(this, i); } close() {} };
+    window.AudioData = class { constructor(i) { Object.assign(this, i); (window._adLog = window._adLog || []).push(i.numberOfFrames); } close() {} };
     window.EncodedAudioChunk = class { constructor(i) { Object.assign(this, i); } };
   }
   const mod = new Function('window', 'navigator', 'document', 'MediaStream', src + '\nreturn { createCallMedia, unpackCallPacket };')(window, navigator, document, FakeStream);
@@ -428,13 +434,14 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
   // 22-24. Paquetes de 40 ms con el primero ya; RED (formato 3: las 2 tramas anteriores) con 'opus2'; sin 'opus2' el formato de siempre
   {
     const emod = env({}).mod;
-    const alimentar = async (e, n) => { const ctx = e.ctxs[e.ctxs.length - 1]; for (let k = 0; k < n; k++) { ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } }); await sleep(43); } };
+    // P1·F1c: un lote = 960 muestras (antes bloques de 2048: cada uno daba una trama; ahora 2 por bloque)
+    const alimentar = async (e, n) => { const ctx = e.ctxs[e.ctxs.length - 1]; for (let k = 0; k < n; k++) { ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(960).fill(0.1) } }); await sleep(43); } };
     const emisor = async (co, n) => {
       const e = env({ opus: true, aTag: true }), packets = [];
       const m = mk(e, { codecs: co, onPacket: (b) => { if (b.length > 2) packets.push({ b, at: Date.now() }); } });
       await m.start().catch(() => ({}));
       const ctx = e.ctxs[e.ctxs.length - 1];
-      ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } });
+      ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(960).fill(0.1) } });
       const primero = packets.length; // la primera trama sale sin esperar los 40 ms
       await sleep(43); await alimentar(e, n - 1);
       m.stop();
@@ -646,6 +653,33 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     m.stop();
   }
   const c1 = r.colgar_mientras_abre_el_micro, v = r.video_sin_camara, p6 = r.camara_ocupada_un_momento, p7 = r.camara_ocupada_5s;
+  // --- P1·F1c: captura con AudioWorklet (cuantos de 128 → lotes de 960) y respaldo ScriptProcessor de 512 ---
+  {
+    const e = env({ opus: true, worklet: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50);
+    const ctx = e.ctxs[e.ctxs.length - 1], wn = ctx.wnode;
+    let recibidos = 0;
+    if (wn && wn.port.onmessage) for (let k = 0; k < 15; k++) { wn.port.onmessage({ data: new Float32Array(128).fill(0.1) }); recibidos += 128; } // 1920 = 2 lotes
+    const lotes = (e.window._adLog || []).slice();
+    m.stop();
+    r.f1c_worklet = { usa_worklet: !!wn && wn.name === 'nx-cap', modulo: (ctx.modulos || []).length, sin_script: !ctx.spSizes, lotes, recibidos, puerto_cerrado: !!wn && wn.port.closed, desconectado: !!wn && wn.disc >= 1 };
+  }
+  {
+    const e = env({ opus: true });
+    const m = mk(e, { codecs: 'opus,ulaw' });
+    await m.start().catch(() => ({})); await sleep(50);
+    const ctx = e.ctxs[e.ctxs.length - 1];
+    if (ctx.proc && ctx.proc.onaudioprocess) for (let k = 0; k < 4; k++) ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(512).fill(0.1) } }); // 2048 = 2 lotes + resto
+    const lotes = (e.window._adLog || []).slice();
+    m.stop();
+    // y si el módulo no carga: también cae a 512
+    const e2 = env({ opus: true, worklet: true, workletFalla: true });
+    const m2 = mk(e2, { codecs: 'opus,ulaw' });
+    await m2.start().catch(() => ({})); await sleep(50);
+    const c2 = e2.ctxs[e2.ctxs.length - 1]; m2.stop();
+    r.f1c_respaldo_512 = { tamanos: ctx.spSizes || [], lotes, falla_modulo_tamanos: c2.spSizes || [] };
+  }
   const checks = {
     colgar_mientras_abre_el_micro: c1.micros_abiertos === 0 && c1.audio_abierto === 0 && c1.voz_tras_colgar === 0,
     video_sin_camara: v.empieza && v.micros >= 1 && !v.video && v.estado === 'none',
@@ -682,6 +716,8 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     f1b_keepalive: r.f1b_keepalive.j1 <= r.f1b_keepalive.j0 + 5,
     f1b_plc_fresco: r.f1b_plc_fresco.plc === 0,
     f1b_recorte_forzado: r.f1b_recorte_forzado.recortes >= 1 && r.f1b_recorte_forzado.max_adelanto <= 0.41,
+    f1c_worklet: r.f1c_worklet.usa_worklet && r.f1c_worklet.modulo === 1 && r.f1c_worklet.sin_script && r.f1c_worklet.lotes.length === 2 && r.f1c_worklet.lotes.every((n) => n === 960) && r.f1c_worklet.puerto_cerrado && r.f1c_worklet.desconectado,
+    f1c_respaldo_512: r.f1c_respaldo_512.tamanos.length === 1 && r.f1c_respaldo_512.tamanos[0] === 512 && r.f1c_respaldo_512.lotes.length === 2 && r.f1c_respaldo_512.lotes.every((n) => n === 960) && r.f1c_respaldo_512.falla_modulo_tamanos[0] === 512,
     sin_micro: r.sin_micro.empieza && r.sin_micro.mic === false && r.sin_micro.estado === 'none' && r.sin_micro.sigo_aqui >= 2 && r.sin_micro.hueco_max_ms !== null && r.sin_micro.hueco_max_ms < 3500,
   };
   r.fallan = Object.keys(checks).filter((k) => !checks[k]);

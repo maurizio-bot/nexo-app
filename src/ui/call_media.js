@@ -50,6 +50,7 @@ var RED_N = 2;
 function _hasRed(co) { return /(^|,)opus2(,|$)/.test(String(co || '')); }
 // Ronda 2769
 var GUM_RETRY_MS = [400, 1000, 2000];          // micrófono o cámara ocupados un momento: reintentos al abrir
+var CAP_BATCH = 960;                              // P1·F1c: muestras por lote de captura (20 ms a 48 kHz)
 var CAM_RETRY_MS = 4000, CAM_RETRY_MAX = 15;   // sin cámara: otro intento cada 4 s (~1 min)
 var CAM_DENY_MAX = 3;                          // #dueño 01-11: NotAllowedError al activar la cámara suele ser transitorio (cámara ocupada por la llamada previa o app recién en primer plano): unos pocos reintentos antes de rendirse a solo voz
 var MIC_RETRY_MS = 3000;
@@ -336,16 +337,32 @@ export function createCallMedia(opts) {
     // #128 grupo: un decodificador de un tramo solo reproduce → ctx listo (y resume) y nada de micrófono/codificador
     if (noCapture) { if (ctx.state !== 'running' && ctx.resume) { lastResumeAt = Date.now(); ctx.resume().catch(function() {}); } return; }
     if (typeof opts.voiceFx === 'function') try { vfx = opts.voiceFx({ rate: RATE }); } catch (e) { vfx = null; }
-    proc = ctx.createScriptProcessor(2048, 1, 1);
+    // P1·F1c: captura con AudioWorklet (cuantos de 128 muestras ≈ 2,7 ms) o, sin él, ScriptProcessor de 512 (≈ 10,7 ms);
+    // ambos juntan lotes de 960 muestras (20 ms: múltiplo de 6 y trama Opus) antes del mismo código de abajo.
+    var WK_SRC = "class P extends AudioWorkletProcessor{process(i){var c=i[0]&&i[0][0];if(c){var f=c.slice(0);this.port.postMessage(f,[f.buffer]);}return true;}}registerProcessor('nx-cap',P);";
+    var batch = new Float32Array(CAP_BATCH), bn = 0;
+    function feed(chunk) {
+      for (var o = 0; !stopped && o < chunk.length;) {
+        var n = Math.min(CAP_BATCH - bn, chunk.length - o);
+        batch.set(chunk.subarray(o, o + n), bn); bn += n; o += n; if (bn === CAP_BATCH) { var b = batch; batch = new Float32Array(CAP_BATCH); bn = 0; procBlock(b); }
+      }
+    }
+    function attach(node) { // P1·F1c: el nodo de captura (worklet o respaldo) ya existe: se le conecta el micrófono y la salida
+      proc = node; if (src) try { src.connect(proc); } catch (e) {}
+      try { proc.connect(ctx.destination); } catch (e) {} // el nodo necesita salida para funcionar (escribe silencio)
+    }
+    function fallback512() { // P1·F1c: sin AudioWorklet (o si no carga): ScriptProcessor de 512 en vez de 2048
+      var sp = ctx.createScriptProcessor(512, 1, 1); mic.capture = 'script512';
+      sp.onaudioprocess = function(ev) { feed(ev.inputBuffer.getChannelData(0)); }; attach(sp);
+    }
     // Ronda 2772: el micrófono ya está abierto (va antes): se conecta aquí
     var at0 = stream && stream.getAudioTracks()[0];
-    if (at0 && at0.readyState === 'live') { try { src = ctx.createMediaStreamSource(new MediaStream([at0])); src.connect(proc); } catch (e) {} }
+    if (at0 && at0.readyState === 'live') { try { src = ctx.createMediaStreamSource(new MediaStream([at0])); } catch (e) {} }
     if (codec === 1) makeAudioEncoder();
-    proc.onaudioprocess = function(ev) {
+    function procBlock(inp) {
       if (stopped) return;
       if (codec === 1 && (!enc || enc.state === 'closed') && Date.now() - encMadeAt > 1000) makeAudioEncoder(); // ronda 2769: falló: uno nuevo (si no, no salía voz)
-      var inp = ev.inputBuffer.getChannelData(0);
-      var data = muted ? new Float32Array(inp.length) : new Float32Array(inp);
+      var data = muted ? new Float32Array(inp.length) : inp; // P1·F1c: inp ya es una copia propia (lote)
       var e1 = 0; for (var q = 0; q < inp.length; q++) e1 += inp[q] * inp[q];
       e1 = Math.sqrt(e1 / (inp.length || 1)); mic.blocks++; mic.energy += e1; if (e1 > mic.peak) mic.peak = e1;
       // Ronda 2772: filtros de voz (el bloque acaba de grabarse: termina "ahora" en el reloj del audio)
@@ -363,8 +380,26 @@ export function createCallMedia(opts) {
         if (ulawBuf.length >= 800) { queueFrame(Uint8Array.from(ulawBuf.splice(0, 800))); }
       }
       flush(false);
-    };
-    proc.connect(ctx.destination); // el nodo necesita salida para funcionar (escribe silencio)
+    }
+    var wctx = ctx, W = window;
+    if (ctx.audioWorklet && typeof ctx.audioWorklet.addModule === 'function' && W.AudioWorkletNode && W.Blob && W.URL && W.URL.createObjectURL) {
+      var url = null;
+      try { url = W.URL.createObjectURL(new W.Blob([WK_SRC], { type: 'application/javascript' })); } catch (e) { url = null; }
+      if (url) {
+        mic.capture = 'worklet';
+        Promise.resolve().then(function() { return wctx.audioWorklet.addModule(url); }).then(function() {
+          try { if (W.URL.revokeObjectURL) W.URL.revokeObjectURL(url); } catch (e) {}
+          if (stopped || ctx !== wctx) return;
+          var wn = new W.AudioWorkletNode(wctx, 'nx-cap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+          wn.port.onmessage = function(ev) { if (ev && ev.data) feed(ev.data); };
+          attach(wn);
+        }).catch(function(e) {
+          try { if (W.URL.revokeObjectURL) W.URL.revokeObjectURL(url); } catch (e2) {}
+          console.warn('[CALL] AudioWorklet no carga (' + (e && e.message) + '): ScriptProcessor 512');
+          if (!stopped && ctx === wctx && !proc) fallback512();
+        });
+      } else fallback512();
+    } else fallback512();
     // Ronda 2761: si el sistema dejó el audio en pausa (sin un toque reciente), se activa; si no, ni suena ni graba
     if (ctx.state !== 'running' && ctx.resume) { lastResumeAt = Date.now(); ctx.resume().catch(function() {}); }
   }
@@ -426,7 +461,7 @@ export function createCallMedia(opts) {
       // Ronda 2772: ¿el teléfono tiene su propio cancelador de eco? (para el diagnóstico)
       try { var cps = t.getCapabilities ? t.getCapabilities() : {}, sts = t.getSettings ? t.getSettings() : {}; aecInfo = String(sts.echoCancellation) + (cps.echoCancellation ? ' (puede: ' + [].concat(cps.echoCancellation).join('/') + ')' : ''); } catch (e) {}
       try { if (src) src.disconnect(); } catch (e) {}
-      if (ctx) { src = ctx.createMediaStreamSource(new MediaStream([t])); src.connect(proc); }
+      if (ctx) { src = ctx.createMediaStreamSource(new MediaStream([t])); if (proc) src.connect(proc); }
       micErr = ''; micNextTry = 0;
       if (!first) { micReopens++; console.log('[CALL] Micrófono abierto de nuevo'); }
       setState(null, 'on');
@@ -953,7 +988,7 @@ export function createCallMedia(opts) {
       flush(true);
       clearInterval(vTimer); clearInterval(watchTimer);
       try { if (venc && venc.state !== 'closed') venc.close(); if (vdec && vdec.state !== 'closed') vdec.close(); } catch (e) {}
-      try { if (proc) proc.disconnect(); if (src) src.disconnect(); } catch (e) {}
+      try { if (proc) { if (proc.port) { proc.port.onmessage = null; try { proc.port.close(); } catch (e2) {} } proc.disconnect(); } if (src) src.disconnect(); } catch (e) {} // P1·F1c: también el puerto del worklet
       try { if (enc && enc.state !== 'closed') enc.close(); if (dec && dec.state !== 'closed') dec.close(); } catch (e) {}
       try { if (stream) stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
       try { if (ctx) ctx.close(); } catch (e) {}
