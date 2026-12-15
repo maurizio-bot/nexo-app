@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "23acc72b-5a39-5d04-b666-c45bd4d268ba",
-   "tema": "s10-revisar",
-   "archivos": [
-    "tests/sim/ci.js",
-    "plugins/nexo-ble"
-   ],
-   "at": "2026-12-15T09:30:13.345Z",
-   "vivo": "2026-12-15T09:30:13.345Z"
-  }
- ]
+ "paquetes": []
 }
