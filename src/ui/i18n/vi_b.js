@@ -718,4 +718,8 @@ export default {
   fxq_mine: "Cho {g} xem mã này: {code} (hoặc đọc nếu qua internet)",
   call_ringing: "Đang đổ chuông…",
   call_noreach: "Không đến được máy họ",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Ngoại tuyến",
 };

@@ -297,6 +297,9 @@ export const bleStartup = {
     try { h.elPrestado = !!(this.net && typeof this.net.elPrestado === 'function' && this.net.elPrestado(nx)); } catch (e) {}
     if (!h.elPrestado && cal && typeof cal.estDe === 'function') { try { var e1 = cal.estDe(nx); h.elPrestado = !!(e1 && e1.i === 'p'); } catch (e) {} }
     if (opts) { h.jump = !!opts.jump; h.buzon = !!opts.buzon; h.jumpBt = !!opts.jumpBt; if (opts.netArchivo === false) h.netArchivo = false; }
+    // P4·F4: «me voy» del contacto con token del toque o buzón: no es camino VIVO (h.net sigue = canReach) pero el buzón de relés le entrega: h.buzon
+    // (no quita ningún camino; elegir() ya sabe qué hacer con buzón)
+    try { if (!h.buzon && this.net && typeof this.net.alcanza === 'function' && !this.net.canReach(nx) && this.net.alcanza(nx)) h.buzon = true; } catch (e) { _rutaErr(this, 'alcanza', e); }
     return h;
   },
   // Grande 14 E6a1 (cond. 2 de la revisora, 9 del validador): EL decisor de «¿este camino sirve ya para lo nuevo?» para todos los llamadores,

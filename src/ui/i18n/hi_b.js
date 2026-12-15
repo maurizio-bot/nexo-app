@@ -718,4 +718,8 @@ export default {
   fxq_mine: "{g} को यह कोड दिखाएँ: {code} (इंटरनेट से हो तो बोलकर बताएँ)",
   call_ringing: "घंटी बज रही है…",
   call_noreach: "उन तक नहीं पहुँच रहा",
+  st_via_wifi: "वाई-फ़ाई",
+  st_via_internet: "इंटरनेट",
+  st_via_bt: "ब्लूटूथ",
+  st_offline: "ऑफ़लाइन",
 };

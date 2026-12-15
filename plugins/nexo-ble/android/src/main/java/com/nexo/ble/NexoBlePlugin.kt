@@ -309,17 +309,12 @@ class NexoBlePlugin : Plugin() {
     internal var xferLogAt = 0L
 
     @PluginMethod fun xferKeepAwake(call: PluginCall) = xferKeepAwakeImpl(call)
-
     @PluginMethod fun lightSensor(call: PluginCall) = lightSensorImpl(call) // modo sol (PluginLight.kt)
     @PluginMethod fun ccSetModes(call: PluginCall) = ccSetModesImpl(call) // modo concierto, parte nativa (ConciertoNative.kt)
     @PluginMethod fun ccMark(call: PluginCall) = ccMarkImpl(call)
-
     @PluginMethod fun updateCheck(call: PluginCall) = updateCheckImpl(call)
-
     @PluginMethod fun updateNotify(call: PluginCall) = updateNotifyImpl(call)
-
     @PluginMethod fun updateNotifyCancel(call: PluginCall) { MsgNotifier.get(context).cancelUpdate(); call.resolve() }
-
     @PluginMethod fun updateInstall(call: PluginCall) = updateInstallImpl(call)
 
     // Ronda 2763: nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso con la app cerrada
@@ -354,6 +349,7 @@ class NexoBlePlugin : Plugin() {
         CrashLog.install(appCtx) // 3120: guardar las primeras líneas de un fallo al caer (diagnóstico)
         try { ConciertoNative.init(appCtx!!); ConciertoNative.visible(true) } catch (e: Throwable) {}
         live = this
+        tcSweepOnLoad() // P3·F3 (c2): barrer la caché propia de recodificación (restos de un cierre a medias)
         ScanRunner.attach(appCtx!!); ScanRunner.listen(scanSinkKey(), scanSink()) // M1c paso B: los resultados del único escáner, también con la app oculta
         // 3335 (diag. S23 24-11 22:10 y 23:04, 3 veces: llamada sin sonido 5–10 s al arrancar, «audio suspended»): el WebView pide un toque
         // del usuario DENTRO de la página para dejar sonar el audio; contestando desde el aviso (o con la app recién reiniciada) no lo hay
@@ -429,7 +425,7 @@ class NexoBlePlugin : Plugin() {
         notifyListeners("onAppStateChange", JSObject().put("isActive", true))
     }
     override fun handleOnPause() {
-        super.handleOnPause()
+        super.handleOnPause(); anclarReposo() // S4 r2 punto 1: ancla del manifiesto del cifrado en reposo (PluginStorage)
         lightPause() // modo sol: sin leer luz con la app oculta
         ConciertoNative.visible(false) // concierto: si alguien me busca, sigue el nativo (GPS y ubicación)
         val seq = ++pauseSeq
@@ -452,7 +448,7 @@ class NexoBlePlugin : Plugin() {
     }
     // La miniatura se cerró o quedó tapada del todo con la llamada aún viva: ahora sí es segundo plano
     override fun handleOnStop() {
-        super.handleOnStop()
+        super.handleOnStop(); anclarReposo()
         if (pipHeld && !appInBackground) { remLog("INFO", "LIFECYCLE", "la miniatura ya no se ve: segundo plano"); goBackground() }
     }
     private fun goBackground() {
@@ -472,7 +468,7 @@ class NexoBlePlugin : Plugin() {
         notifyListeners("onAppStateChange", JSObject().put("isActive", false))
     }
     override fun handleOnDestroy() {
-        super.handleOnDestroy()
+        super.handleOnDestroy(); tcCancelAll() // P3·F3: corta la recodificación de vídeo en curso y borra su caché
         // Arreglos 3247 (zona 6): el «a los 3 s» de goBackground no se dispara ya sin actividad. El WifiLock es ahora uno del proceso:
         // si la escucha de internet sigue (app cerrada en segundo plano) se queda tomado, como antes; si no, se suelta (antes se
         // perdía la referencia y quedaba tomado para siempre: la siguiente actividad soltaba OTRO lock, el suyo, vacío)
@@ -571,7 +567,6 @@ class NexoBlePlugin : Plugin() {
     // Fase 2 de Bluetooth, paso 3: connectToDevice / disconnectDevice / forceReconnect / reconnectDevice ya no existen: la app no
     // conecta ni corta. Pide (setLinkWants), suelta (dropLink) y lee (onContactLink / getLinkSnapshot); decide la máquina (LinkDial).
     @PluginMethod fun setLinkWants(call: PluginCall) = setLinkWantsImpl(call)
-
     @PluginMethod fun dropLink(call: PluginCall) = dropLinkImpl(call)
 
     @PluginMethod fun linkSeen(call: PluginCall) = linkSeenImpl(call)
@@ -986,11 +981,13 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun caminoCancel(call: PluginCall) = caminoCancelImpl(call)
 
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
-
     @PluginMethod fun hapticCaps(call: PluginCall) = hapticCapsImpl(call)
-
     // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)
     @PluginMethod fun encodeAvif(call: PluginCall) = encodeAvifImpl(call)
+    // P3·F3: previa 240p y HD 720p de vídeo por hardware (Media3, PluginVideo.kt); la entrada va en trozos a la caché propia
+    @PluginMethod fun transcodePut(call: PluginCall) = transcodePutImpl(call)
+    @PluginMethod fun transcodeVideo(call: PluginCall) = transcodeVideoImpl(call)
+    @PluginMethod fun cancelTranscode(call: PluginCall) = cancelTranscodeImpl(call)
 }
 
 // 3118: desde las extensiones (PluginXxx.kt) el notifyListeners protected de Capacitor no se ve; Kotlin elige entonces
