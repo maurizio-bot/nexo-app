@@ -25,31 +25,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
 - Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
 - Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
-- Más seguridad: la recuperación de tu cuenta con copias en tus contactos resiste mejor a quien intente falsificar piezas.
+- Más seguridad: la recuperación de tu cuenta resiste mejor a piezas falsificadas.
 </es-419>
 <it-IT>
 - I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
 - Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
 - Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
-- Più sicurezza: il recupero dell’account con le copie nei tuoi contatti resiste meglio a chi prova a falsificare i pezzi.
+- Più sicurezza: il recupero dell’account resiste meglio ai pezzi falsificati.
 </it-IT>
 <en-US>
 - Videos are now prepared much faster for sending, and no longer carry location or phone data.
 - When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
 - More security: what you store on your phone is now encrypted with a key unique to your device.
-- More security: recovering your account from copies held by your contacts now resists forged pieces better.
+- More security: account recovery now resists forged pieces better.
 </en-US>
 <pt-BR>
 - Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
 - Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
 - Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
-- Mais segurança: a recuperação da conta com cópias nos seus contatos resiste melhor a quem tenta falsificar peças.
+- Mais segurança: a recuperação da conta resiste melhor a peças falsificadas.
 </pt-BR>
 <fr-FR>
 - Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
 - Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
 - Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
-- Plus de sécurité : la récupération du compte via les copies chez tes contacts résiste mieux aux pièces falsifiées.
+- Plus de sécurité : la récupération du compte résiste mieux aux pièces falsifiées.
 </fr-FR>
 <!-- /APK -->
 
