@@ -360,10 +360,11 @@ const { importSrc } = require('./srcmod');
     // F5 e3 (cableado): _caminoListo suelta el camino con mi intermedio sostenido SOLO si hay alternativa Wi-Fi/Bluetooth buena
     {
       const cl = (h, c) => bleStartup._caminoListo.call({ _rutaHechos: () => h, _caminoViejo: () => true }, NQ, c);
-      const base = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: { lan: true } };
+      const base = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: { lan: true }, bueno: { ble: true } };
       r.F5_cablea_suelta = cl(base, 'lan') === false                                          // lan intermedio sostenido + ble bueno: se suelta
         && cl({ ...base, inter: {} }, 'lan') === true                                         // sin sostenido: se queda
         && cl({ ...base, inter: { lan: true, ble: true } }, 'lan') === true                   // la alternativa también intermedia: se queda
+        && cl({ ...base, bueno: {} }, 'lan') === true                                         // alternativa SIN medida mía (no 'b'): no suelta (APR a0b36db)
         && cl({ lan: true, ble: false, net: true, gw: false, malo: {}, inter: { lan: true } }, 'lan') === true; // solo internet (puede ser de pago): no se suelta
     }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
