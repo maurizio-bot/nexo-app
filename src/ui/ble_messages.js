@@ -241,7 +241,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); // 14 E7b: calendario común b.cam = run.cam || 'sin';
+        b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común
         self._resendBackoff.set(nxKey, b);
         // 3020: síntoma para el diagnóstico automático (una vez por racha: al llegar a la 3.ª vuelta sin confirmar)
         if (b.n === 3) _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, 3 vueltas' });
