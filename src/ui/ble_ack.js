@@ -627,7 +627,11 @@ export class BleAckSystem {
           entry.qWaits = (entry.qWaits || 0) + 1; entry.retries--;
           // 14-12 (btcopias rojo #3375): se espera hasta su ÚLTIMO trozo con lo que tiene delante (hasta), no solo los suyos (left): con
           // tres textos seguidos el tercero espera también a los otros dos y salía otra copia justo antes de su acuse
-          delay = Math.max(delay, 1000 + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
+          // 15-12 (rojo btcopias rev/e171d00, y NEXOCHAT 1 de 4 bajo carga): tras su último trozo, el acuse aún cruza la cola del OTRO (que en
+          // un enlace así de lento también está cargada): el margen de 1 s vencía 0,4 s antes del acuse y salía otra copia entera (~2 KB, ~110
+          // trozos con MTU 23) que tapaba los acuses siguientes. El margen DOBLA con cada espera (1 → 2 → 4 … 15 s; RFC 6298 §5.5, como el RTO
+          // de TCP y el PTO de QUIC). Un enlace rápido nunca llega aquí (no hay copia anterior en la cola) y no cambia.
+          delay = Math.max(delay, Math.min(15000, 1000 * Math.pow(2, entry.qWaits)) + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
           if (entry.qWaits === 1) console.log('[BleAckSystem] ' + entry.msgId + ': la copia anterior aún sale por Bluetooth (' + (Number(r.left) || 0) + ' trozos): espero sin mandar otra');
         }
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
@@ -803,6 +807,8 @@ export class BleAckSystem {
         clearTimeout(entry.timer);
         this.pendingAcks.delete(ackMsgId);
         if (!entry.raw && entry.firstOut) this._btRttNote(entry.deviceId, Date.now() - entry.firstOut);
+        // 15-12 (rojo btcopias): si salió más de una copia, las que aún no empezaron sobran: el nativo las suelta (la que sale termina)
+        if (!entry.raw && (entry.retries > 0 || entry.qWaits) && this.ble && typeof this.ble._dropQueuedText === 'function' && this._btIsBt(entry.deviceId)) this.ble._dropQueuedText(entry.deviceId, ackMsgId);
         entry.resolve();
         if (!entry.quiet) this._dispatchStatus(ackMsgId, status);
         if (!entry.quiet && !entry.raw && entry.t0) {
