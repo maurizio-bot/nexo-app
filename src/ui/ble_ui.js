@@ -28,6 +28,17 @@ import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: dia
 
 // #dueño 08-11 (scan rápido): barritas de señal (como el wifi) para una fila de contacto encontrado — de un vistazo se ve
 // quién está más cerca, SIN mover la lista de lugar (el orden sigue siendo por aparición). Devuelve null si no hay señal.
+// P4·F4 (15-12): el subtítulo de la lista dice POR DÓNDE se le alcanza (Wi-Fi · Internet · Bluetooth · Jump), no «En línea»/«Sin conexión» de
+// presencia (que con el «me voy» del contacto daba «sin conexión» aunque el buzón le siga entregando). Sin ningún camino: «Sin conexión».
+var _VIA_KEY = { wifi: ['st_via_wifi', 'Wi-Fi'], internet: ['st_via_internet', 'Internet'], bluetooth: ['st_via_bt', 'Bluetooth'], jump: ['st_jump', 'Por Jump'] };
+function _viasLista(nx) {
+  var off = t('st_offline', 'Sin conexión');
+  try {
+    var bi = window.bleInterface, v = bi && typeof bi.viasOf === 'function' ? bi.viasOf(nx) : [];
+    var w = v.filter(function(x) { return _VIA_KEY[x]; }).map(function(x) { return x === 'wifi' ? t('st_via_wifi', 'Wi-Fi') : x === 'internet' ? t('st_via_internet', 'Internet') : x === 'bluetooth' ? t('st_via_bt', 'Bluetooth') : t('st_jump', 'Por Jump'); });
+    return w.length ? w.join(' · ') : off;
+  } catch (e) { return off; }
+}
 function _signalBarsEl(rssi) {
   try {
     var n = _rssiToBars(rssi);
@@ -718,10 +729,9 @@ export const BLE_UI_METHODS = {
     });
     paintInParts(list, contacts, function(list, contact, index) { // EDC cambio 7: por partes (contacts_chunks.js)
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
-      var isOnline = contact.online && (Date.now() - (contact.lastSeen || 0)) < 60000;
       var initials = _getInitials(contact.name);
       var gradClass = _getGradientForUUID(uuid);
-      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? 'Nuevo contacto · listo para escribir' : (isOnline ? 'En línea' : 'Sin conexión'));
+      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? 'Nuevo contacto · listo para escribir' : _viasLista(uuid));
       var timeStr = _formatTime(contact.lastMessageAt);
       var unread = contact.unreadCount || 0;
       var row = document.createElement('div');

@@ -718,4 +718,8 @@ export default {
   fxq_mine: "أرِ {g} هذا الرمز: {code} (أو أمْلِه إن كان عبر الإنترنت)",
   call_ringing: "جارٍ الرنين…",
   call_noreach: "لا يصل إليه",
+  st_via_wifi: "واي فاي",
+  st_via_internet: "الإنترنت",
+  st_via_bt: "بلوتوث",
+  st_offline: "غير متصل",
 };

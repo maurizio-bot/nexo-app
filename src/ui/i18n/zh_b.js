@@ -718,4 +718,8 @@ export default {
   fxq_mine: "把这个代码给 {g} 看：{code}（如果是通过互联网，就念给他听）",
   call_ringing: "正在响铃…",
   call_noreach: "对方未收到",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "互联网",
+  st_via_bt: "蓝牙",
+  st_offline: "离线",
 };

@@ -80,7 +80,7 @@ const toast = (p) => (Array.from(p.win.document.querySelectorAll('div')).find((d
 
   // 1. Vídeo
   const t0 = Date.now(), badgesA = new Set();
-  A.win.NEXO_sendVideo(new A.win.Blob([new Uint8Array(300 * 1024).fill(3)], { type: 'video/mp4' }), { name: 'clip.mp4', size: 300 * 1024, mime: 'video/mp4', duration: 5 });
+  A.win.NEXO_sendVideo(new A.win.Blob([new Uint8Array(require('./mp4fixture').mp4Bytes(300 * 1024, 3))], { type: 'video/mp4' }), { name: 'clip.mp4', size: 300 * 1024, mime: 'video/mp4', duration: 5 });
   const vid = async (p) => (await p.win.vaultLoadMessages(gid)).find((m) => m.attachmentType === 'video' && !m._own);
   r.video_previa_B = await wait(async () => !!(await vid(B)), 120);
   r.video_previa_C = await wait(async () => !!(await vid(C)), 120);

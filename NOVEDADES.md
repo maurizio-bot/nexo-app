@@ -12,6 +12,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -22,29 +23,41 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Lo que no se pudo enviar lo reintenta la app sola, poco a poco, en cuanto haya internet o Bluetooth, aunque esté cerrada.
-- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
-- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
 </es-419>
 <it-IT>
-- Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
-- Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
+- I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
+- Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
+- Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
+- Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
 </it-IT>
 <en-US>
-- If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
-- More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
+- Videos are now prepared much faster for sending, and no longer carry location or phone data.
+- When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
+- More security: what you store on your phone is now encrypted with a key unique to your device.
+- Anything that failed to send is retried on its own, even with the app closed.
 </en-US>
 <pt-BR>
-- Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
-- Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
+- Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
+- Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
+- Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
+- O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
-- Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
-- Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
+- Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
+- Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
+- Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
+- Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3490 (15-12-2026)
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.

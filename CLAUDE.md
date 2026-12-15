@@ -45,6 +45,12 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    cuenta como falla de la revisora. (d) Nadie para: A y B mandan su línea cada turno; la revisora se programa send_later y despierta a
    quien lleve > 10 min sin línea. (e) Menos gasto: arranque ligero, lecturas con subagentes sonnet ≤ 25 líneas, sin releer lo aprobado,
    relevo solo al tope (240k totales revisora, 250k A/B).
+12. **PRESUPUESTO (dueño 15-12 13:31 por coordinador):** plan semanal en ~75 %, renueva dom 20-12 02:00 MX: ~0,22 %/h de media
+   (hoy 1–2 %/h: bajar 4–8×). (a) Pendientes S y F en orden estricto de gravedad: lo más grave hecho primero. (b) Relevos de A y B
+   arrancan en sonnet; revisora y validador en opus; el validador solo trabaja con «PIDE CONF». (c) Revisar solo el diff y sus pruebas;
+   nada de archivos completos ni re-revisar lo aprobado; subagentes solo si ahorran contexto (≤ 25 líneas). (d) CI solo con zona verde;
+   cero reintentos a ciegas. (e) send_later ≥ 15 min; mensajes entre sesiones de una línea. (f) Cada línea de estado lleva el ctx; el
+   coordinador mide el gasto cada hora.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →

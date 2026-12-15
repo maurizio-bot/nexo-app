@@ -718,4 +718,8 @@ export default {
   fxq_mine: "{g} kişisine bu kodu göster: {code} (internetten ise oku)",
   call_ringing: "Çalıyor…",
   call_noreach: "Ona ulaşmıyor",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "İnternet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Çevrimdışı",
 };

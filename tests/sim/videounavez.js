@@ -44,7 +44,7 @@ async function boot(name, native) {
       let n = 0; win.__blobs = new Map(); win.__revoked = new Set();
       win.URL.createObjectURL = (b) => { const u = 'blob:sim/' + name + '/' + (++n); win.__blobs.set(u, b); return u; };
       win.URL.revokeObjectURL = (u) => { win.__revoked.add(u); };
-      win.NEXO_makeVideoPreview = () => { const b = new win.Blob([new Uint8Array(PREV_KB * 1024).fill(7)], { type: 'video/webm' }); b.thumb = 'T'.repeat(3000); return Promise.resolve(b); };
+      win.NEXO_makeVideoPreview = (orig) => { const b = new win.Blob([new Uint8Array(PREV_KB * 1024).fill(7)], { type: 'video/webm' }); b.thumb = 'T'.repeat(3000); b.hd = orig; /* r3: la recodificación nativa entrega previa + HD recodificado (ya limpio) */ return Promise.resolve(b); };
       // El compresor de fotos no puede decodificar en jsdom: «error» → manda la foto tal cual (su camino de siempre)
       const RealImage = win.Image;
       win.Image = function () {
@@ -96,7 +96,9 @@ const byId = async (p, chat, mid) => (await msgs(p, chat)).find((m) => (m.msgId 
 const lastOwnVideo = async (p, chat) => (await msgs(p, chat)).filter((m) => m._own && m.attachmentType === 'video').pop() || null;
 const bubbleOf = (p, mid) => p.win.document.querySelector('#messages-container .message[data-msg-id="' + mid + '"]');
 const isOnce = (m) => !!(m && m.attachmentMeta && m.attachmentMeta.once);
+const { mp4Bytes } = require('./mp4fixture');   // P3·F3 r3: un MP4 válido (el limpiador no manda relleno)
 const vid = (win, kb, fill) => new win.Blob([new Uint8Array(kb * 1024).fill(fill || 3)], { type: 'video/mp4' });
+const vidReal = (win, kb, fill) => new win.Blob([new Uint8Array(mp4Bytes(kb * 1024, fill || 3))], { type: 'video/mp4' });   // Wi-Fi Direct: solo sale el original LIMPIO
 // Burbuja «una vez» del que recibe: el texto, sin miniatura, sin reproductor, sin fuente para el visor
 const onceBubbleOk = (b) => !!b && /Toca para ver/.test(b.textContent) && /una vez/.test(b.textContent) && !b.querySelector('img,video,.video-attachment,[data-fullscreen-type]');
 // Toques simulados sobre el visor (en el propio fondo: un gesto que empieza sobre el reproductor es de su barra)
@@ -313,12 +315,12 @@ async function consumed(p, chat, mid, ref) {
     const idC = idOf(C), idD = idOf(D);
     r.c_wd_listo = pc && await waitFor(() => C.win.bleInterface.wifiDirect && C.win.bleInterface.wifiDirect.canReach(idD), 30000);
     await openChatWith(C, 'D');
-    const big = vid(C.win, 2600, 11);   // 2,6 MB: no cabe como adjunto por Bluetooth (tope ~2,2 MB)
+    const big = vidReal(C.win, 2600, 11);   // 2,6 MB: no cabe como adjunto por Bluetooth (tope ~2,2 MB)
     const l0 = logs.length;
     C.win.NEXO_sendVideo(big, { name: 'grande.mp4', mime: 'video/mp4', duration: 20, once: true });
     let mc = null;
     await waitFor(async () => { mc = (await msgs(D, idC)).find((m) => m.attachmentType === 'video'); return !!mc; }, 90000);
-    r.c_por_wifi_direct = logs.slice(l0).some((l) => /\[C\].*Original por Wi-Fi Direct/.test(l)) && logs.slice(l0).some((l) => /\[D\].*\[WIFI-DIRECT\] Recibido/.test(l));
+    r.c_por_wifi_direct = logs.slice(l0).some((l) => /\[C\].*Original (limpio )?por Wi-Fi Direct/.test(l)) && logs.slice(l0).some((l) => /\[D\].*\[WIFI-DIRECT\] Recibido/.test(l));
     r.c_wd_marca = isOnce(mc);
     await openChatWith(D, 'C'); await sleep(500);
     const vc = mc ? await openOnceVideo(D, bubbleOf(D, mc.msgId)) : { abre: false };
@@ -328,7 +330,7 @@ async function consumed(p, chat, mid, ref) {
     // Wi-Fi Direct falla → el mismo mensaje sigue como previa + HD por Bluetooth, con la marca
     nD.opts.wdFail = true;
     const l1 = logs.length;
-    C.win.NEXO_sendVideo(vid(C.win, 150, 12), { name: 'falla.mp4', mime: 'video/mp4', duration: 3, once: true });
+    C.win.NEXO_sendVideo(vidReal(C.win, 150, 12), { name: 'falla.mp4', mime: 'video/mp4', duration: 3, once: true });
     let mf = null;
     await waitFor(async () => { mf = (await msgs(D, idC)).filter((m) => m.attachmentType === 'video').find((m) => !mc || m.msgId !== mc.msgId); return !!mf && !!mf.attachmentMeta && mf.attachmentMeta.hd === true; }, 120000);
     r.c_wd_falla_va_por_bluetooth = logs.slice(l1).some((l) => /\[C\].*Wi-Fi Direct no funcionó: previa \+ HD por Bluetooth/.test(l));

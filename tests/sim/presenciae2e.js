@@ -5,6 +5,8 @@
 //  E3  B vuelve: A lo ve en línea en < 10 s y B no mandó NINGÚN saludo (solo su aviso: un sobre para todos);
 //  E4  A abre el chat de B con su aviso reciente: no le saluda (gratis).
 //  E5  (SEG-2) otro contacto de B, con la llave de presencia de B, falsifica un aviso «de B» ante A: A lo descarta (firma de identidad).
+//  E2b (P4·F4) con B ido por su «me voy» y con su token del toque: canReach false pero net.alcanza true, h.buzon true, la cabecera (linkOf vista) 'internet' y sin vaivén
+//      al alternar v:0/v:1; sin token ni buzón, o con el «me voy» sin firma, inalcanzable como antes.
 //  E6  (3248, F2-V7) tras reiniciar, un aviso viejo de B repetido ya no se acepta (el último aceptado queda guardado).
 // Contraprueba: 3231 (sin presencia): E1 y E2 fallan.
 // Uso: node presenciae2e.js <dir_build>
@@ -99,10 +101,28 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // E2: B se va
   B.setVis('hidden');
   r.E2_ido_s = await waitFor(() => !upAB(), 15000);
+  // E2b (P4·F4): el «me voy» firmado de B + su token del toque: A lo sigue alcanzando por buzón/FCM (canReach sigue false)
+  const biA = A.win.bleInterface, pB2 = netA.peers.get(idB) || {};
+  pB2.fcmToken = pB2.fcmToken || ('F'.repeat(40));
+  const vistaA = () => biA.linkOf(idB, true);
+  r.E2b_firmado = pB2.presSig === true;
+  r.E2b_canReach_false = netA.canReach(idB) === false;
+  r.E2b_alcanza = typeof netA.alcanza === 'function' && netA.alcanza(idB) === true;
+  const hB = biA._rutaHechos(idB);
+  r.E2b_hechos = hB.net === false && hB.buzon === true;
+  r.E2b_cabecera_internet = vistaA() === 'internet';
+  const mbx0 = netA.mailboxOk; netA.mailboxOk = () => false; const tok0 = pB2.fcmToken; pB2.fcmToken = '';
+  r.E2b_sin_token_ni_buzon = netA.alcanza(idB) === false && vistaA() === 'none' && !biA._rutaHechos(idB).buzon;
+  netA.mailboxOk = mbx0; pB2.fcmToken = tok0;
+  const sig0 = pB2.presSig; pB2.presSig = false; r.E2b_sin_firma_no_cuenta = netA.alcanza(idB) === false; pB2.presSig = sig0;
   // E3: B vuelve; ningún saludo suyo (clase «saludo» en su cuenta de sobres) desde aquí
   const nB0 = ((netB._pubStats && netB._pubStats.t) || []).length;
   B.setVis('visible');
+  const vaiven = []; const tV = Date.now();
+  while (Date.now() - tV < 6000 && !upAB()) { vaiven.push(vistaA()); await sleep(200); }
   r.E3_vuelve_s = await waitFor(upAB, 10000);
+  vaiven.push(vistaA());
+  r.E2b_sin_vaiven = vaiven.every((x) => x === 'internet');
   await sleep(1500);
   const deB = ((netB._pubStats && netB._pubStats.t) || []).slice(nB0).map((x) => x[1]);
   r.E3_sobres_de_B = Array.from(new Set(deB));
@@ -145,7 +165,7 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   await sleep(200);
   r.E6_viejo_descartado = r.E6_hay_aviso && !((netA.peers.get(idB) || {}).presT > 0);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
+  const ok = r.E1_llaves_s !== null && r.E1_en_linea && r.E2_ido_s !== null && r.E2b_firmado && r.E2b_canReach_false && r.E2b_alcanza && r.E2b_hechos && r.E2b_cabecera_internet && r.E2b_sin_token_ni_buzon && r.E2b_sin_firma_no_cuenta && r.E2b_sin_vaiven && r.E3_vuelve_s !== null && r.E3_sin_saludos && r.E4_no_saluda && r.E5_falso_rechazado && r.E6_viejo_descartado && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRESENCIAE2E ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_presenciae2e.txt'), logs.join('\n'));
