@@ -1,0 +1,43 @@
+// P6·S10 (P-9, 15-12) — PRUEBA DE UNIDAD «roja antes»: el nombre del teléfono (nm) del kx NO se le dice a un desconocido con «Agregar»
+// cerrado (p. ej. el que Jump conecta «de paso»); sí a contactos, a quien tiene solicitud mía/suya pendiente (enlace, reinstalado) y a todos
+// con «Agregar» abierto o sin contactos. Antes: _sendKx ponía nm a CUALQUIERA que se conectara (ble_keys.js _kxPacketBase).
+// Uso: node kxnombre_unit.js [dir_build]
+'use strict';
+const path = require('path');
+const fs = require('fs');
+const { importSrc, buildDir } = require('./srcmod');
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
+global.window = dom.window; global.document = dom.window.document; global.localStorage = dom.window.localStorage;
+for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle']) { try { if (!(k in global)) global[k] = dom.window[k]; } catch (e) { /* */ } }
+
+(async () => {
+  const M = await importSrc('ui/ble_keys.js');
+  const K = M.BLE_KEY_METHODS;
+  const fallos = [];
+  const chk = (c, m) => { if (!c) fallos.push(m); };
+  chk(typeof K._kxNombreOk === 'function', 'existe _kxNombreOk');
+  if (typeof K._kxNombreOk === 'function') {
+    const contactos = [{ nexoId: 'nxcontact1' }];
+    window.vaultLoadContacts = () => contactos;
+    const mk = (o) => Object.assign(Object.create(K), { _visibleUntil: 0, _isVisible() { return Date.now() < this._visibleUntil || contactos.length === 0; }, _nearOut: () => null, _reqStore: () => [] }, o || {});
+    const A = mk();
+    chk(A._kxNombreOk('nxcontact1') === true, 'contacto: sí lleva nombre');
+    chk(A._kxNombreOk('nxextrano1') === false, 'desconocido con «Agregar» cerrado: SIN nombre');
+    chk(A._kxNombreOk('') === false, 'sin NEXO ID conocido (Jump de paso) con «Agregar» cerrado: SIN nombre');
+    const B = mk({ _visibleUntil: Date.now() + 60000 });
+    chk(B._kxNombreOk('nxextrano1') === true && B._kxNombreOk('') === true, '«Agregar» abierto: todos ven el nombre (fácil de agregar)');
+    const C = mk({ _nearOut: (nx) => nx === 'nxenlace01' ? { id: nx } : null });
+    chk(C._kxNombreOk('nxenlace01') === true, 'solicitud mía por enlace: lleva nombre');
+    const D = mk({ _reqStore: (k) => k === 'nexo_req_in' ? [{ id: 'nxreinst01' }] : [] });
+    chk(D._kxNombreOk('nxreinst01') === true, 'solicitud suya (contacto que reinstaló): lleva nombre');
+    chk(D._kxNombreOk('nxextrano1') === false, 'otro desconocido: sin nombre');
+    contactos.length = 0; // sin contactos: visible siempre
+    chk(mk()._kxNombreOk('nxextrano1') === true, 'sin contactos: visible (como antes)');
+  }
+  // _sendKx aplica la regla antes de firmar y mandar (el nm se quita del paquete, también el de la respuesta a un kx ajeno)
+  const src = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'ble_keys.js'), 'utf8');
+  chk(/_kxNombreOk\(peerNx\)\) delete pkt\.nm/.test(src), '_sendKx quita nm si _kxNombreOk(peerNx) es falso');
+  console.log('KXNOMBRE ' + JSON.stringify({ prueba: 'kxnombre_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
+  process.exit(fallos.length ? 1 : 0);
+})().catch((e) => { console.log('KXNOMBRE ' + JSON.stringify({ prueba: 'kxnombre_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 400) })); process.exit(1); });
