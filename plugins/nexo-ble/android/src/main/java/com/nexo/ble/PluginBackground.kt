@@ -192,10 +192,11 @@ internal fun NexoBlePlugin.kxFromContact(json: String): Boolean {
 // la tarjeta sale igual (pk y firma: lo que Jump necesita) pero SIN nm. La firma cubre from|pk|ts|nonce, no nm: quitarlo no la rompe.
 internal fun NexoBlePlugin.kxNameOk(json: String): Boolean {
     if (ackKeys.isEmpty()) return false
-    return try { val f = JSONObject(json).optString("from").trim().lowercase(); f.isNotEmpty() && ackKeys.containsKey(f) } catch (e: Exception) { false }
+    // z1: no basta con que `from` sea un contacto: el pedido debe probarlo con la llave de la pareja (kt), sin repetirse
+    return KxProof.ok(json, System.currentTimeMillis()) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }
 }
 
-internal fun kxSinNombre(card: String): String = try { JSONObject(card).apply { remove("nm") }.toString() } catch (e: Exception) { card }
+internal fun kxSinNombre(card: String): String = try { JSONObject(card).apply { remove("nm"); remove("bd") }.toString() } catch (e: Exception) { card }
 
 internal fun NexoBlePlugin.nativeKx(deviceId: String, withName: Boolean = false) {
     try {
