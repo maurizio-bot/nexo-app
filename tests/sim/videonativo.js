@@ -88,6 +88,14 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
   for (const k of ['mebx', 'gpmd', 'camm']) r['r2_meta_' + k + '_null'] = !!L && L.mp4Clean(new Uint8Array(mp4({ timedMeta: k }))) === null;
   r.r2_sin_meta_sigue_ok = !!plain(mp4({}));
 
+  // ---- r3: el MP4 de las pruebas de flujo (mp4fixture) es un MP4 real: el limpiador lo acepta y no cambia su tamaño; el relleno no ----
+  { const { mp4Bytes } = require('./mp4fixture');
+    const fx = mp4Bytes(300 * 1024, 3), cl = plain(fx);
+    r.r3_fixture_mp4_limpio = !!cl && cl.data.length === 300 * 1024 && cl.removed === 0;
+    r.r3_relleno_no_es_mp4 = !!L && L.mp4Clean(new Uint8Array(Buffer.alloc(300 * 1024, 3))) === null;
+    const hd = L ? await L.cleanVideoBlob(new Blob([fx], { type: 'video/mp4' })) : null;
+    r.r3_hd_del_fixture = !!hd && hd.size === 300 * 1024; }
+
   // ---- interino: original por Wi-Fi/internet, sin previa y limpio ----
   const mkBle = (net, wd) => ({ net: { _netContacts: () => (net ? [{ nexoId: 'nxb0000002' }] : []), via: () => 'relés' }, lan: { canReach: () => !!wd }, bigFiles: { route: () => false }, groups: { isGroup: () => false }, localNexoId: 'nxa0000001' });
   const run = async (blob, o) => {
