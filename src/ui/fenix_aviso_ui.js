@@ -9,7 +9,7 @@
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
-import { fxPinOk } from '../fenix/fenix_regla.js';
+import { fxPinOk, fxPinDebil } from '../fenix/fenix_regla.js';
 import { _showInfoToast } from './ui_bits.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
@@ -57,7 +57,7 @@ export function fenixPinSetup(done) {
   fenixPinAsk(t('fx3_pin_title', '🔑 PIN de Fénix'), t('fx3_pin_body', 'Con un solo contacto, para recuperar tu cuenta hará falta ese contacto en persona Y este PIN. Elige uno que recuerdes (8 a 12 cifras); Nexbeat no lo guarda.'), function(pin) {
     if (pin == null) return;
     fx.setPin(pin).then(function(ok) {
-      _showInfoToast(ok ? t('fx3_pin_ok', '🔑 PIN de Fénix puesto') : (fxPinOk(pin) ? t('fx3_pin_weak', 'Elige un PIN más difícil de adivinar (no secuencias ni cifras repetidas)') : t('fx3_pin_bad', 'El PIN debe tener de 8 a 12 cifras')), 3000);
+      _showInfoToast(ok ? t('fx3_pin_ok', '🔑 PIN de Fénix puesto') : (fxPinOk(pin) && fxPinDebil(pin) ? t('fx3_pin_weak', 'Elige un PIN más difícil de adivinar (no secuencias ni cifras repetidas)') : t('fx3_pin_bad', 'El PIN debe tener de 8 a 12 cifras')), 3000);
       if (done) done(ok);
     });
   });
