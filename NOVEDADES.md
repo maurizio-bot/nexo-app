@@ -7,7 +7,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: un contacto del que te faltaba la clave ya no deja tus mensajes esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con aviso en el chat hasta que comparen el número de seguridad.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
@@ -22,6 +21,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
 
 <!-- APK -->
+<es-419>
+- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
+</es-419>
+<it-IT>
+- Se ti mancava la chiave di un contatto, i messaggi non restano più in attesa quando c'è internet: la chiave si richiede via internet e entra «non verificata», con un avviso in chat finché non confrontate il numero di sicurezza.
+</it-IT>
+<en-US>
+- If you were missing a contact's key, your messages no longer wait when there is internet: the key is requested over the internet and enters as "unverified", with a notice in the chat until you compare the safety number.
+</en-US>
+<pt-BR>
+- Se faltava a chave de um contato, suas mensagens não ficam mais esperando quando há internet: a chave é pedida pela internet e entra como «não verificada», com um aviso no chat até compararem o número de segurança.
+</pt-BR>
+<fr-FR>
+- S'il vous manquait la clé d'un contact, vos messages n'attendent plus quand il y a internet : la clé est demandée par internet et entre « non vérifiée », avec un avis dans le chat jusqu'à comparer le numéro de sécurité.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3513 (15-12-2026)
 <es-419>
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
 - PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
@@ -42,9 +61,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
 - PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3508 (15-12-2026)
 - Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
