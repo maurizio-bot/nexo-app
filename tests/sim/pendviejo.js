@@ -67,6 +67,14 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   b._resendPendingMessages(NX3);
   ok('E6_kx_por_lan', kxDev.length === 1 && kxDev[0] === 'lan:' + NX3, JSON.stringify(kxDev));
   ok('E6_lo_dice_con_camino', lineas.some((l) => new RegExp(NX3 + '.*se lo vuelvo a pedir.*por lan').test(l)), lineas.slice(-2).join(' | '));
+  // E7 (revisora CAMBIOS 5720eba, e6b): por internet el kx se re-pide solo si _netLlego (la política internetCuenta), no con canReach a pelo
+  const kxNet = [];
+  b._e1WaitAt.set(NX3, Date.now() - 3 * 60000); if (b._e1Ask) b._e1Ask.delete(NX3);
+  b._resolveDeviceIdForNexoId = () => 'net:' + NX3; b.lan = { canReach: () => false }; b.net = { canReach: () => true };
+  const nl0 = b._netLlego; b._netLlego = () => false; b._sendKx = (d) => { kxNet.push(d); };
+  b._resendPendingMessages(NX3);
+  ok('E7_kx_net_no_sin_netLlego', kxNet.length === 0, JSON.stringify(kxNet));
+  b._netLlego = nl0; delete b.net;
   b._resolveDeviceIdForNexoId = res0; b._sendKx = kx0; delete b.lan;
   // W (a)(1), CAMBIOS revisora 01:30 + validador 01:40: un pendiente que no cabe por Bluetooth con BT LISTO y solo Wi-Fi Direct
   // medido sale por ahí (el carril de archivo de elegir(), no solo NET/LAN); sin otro camino que Bluetooth, espera con motivo.
@@ -82,8 +90,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   const { BLE_FILE_MAX_CHARS } = await importSrc('ui/ble_ack_shared.js');
   const trozos = [];
   const av = Object.assign({}, ackFiles, { ble: { net: null, wifiDirect: { eligible: () => false, noteChoice() {} }, _resolveDeviceIdForNexoId: () => 'AA:BB' },
-    _resolveNexoId: () => NX, _sendFileNuevo: () => null, _sendFileL2OrJS: () => { trozos.push(1); return Promise.resolve(); },
-    _sendFileJS: () => { trozos.push(2); return Promise.resolve(); } });
+    _resolveNexoId: () => NX, _sendFileNuevo: () => null, _sendFileJS: () => { trozos.push(2); return Promise.resolve(); } });
   let stV1 = null;
   await av._sendFileBest('AA:BB', 'fv1', 'x'.repeat(BLE_FILE_MAX_CHARS + 10), { to: NX }).then(() => { stV1 = 'ok'; }, (e) => { stV1 = _failStatus(e); });
   ok('V1_grande_sin_wd_no_va_a_trozos', trozos.length === 0, 'trozos=' + trozos.length);
@@ -91,6 +98,14 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   // y lo chico sigue por Bluetooth como siempre
   await av._sendFileBest('AA:BB', 'fv2', 'x'.repeat(1000), { to: NX }).catch(() => {});
   ok('V1_chico_sigue_por_bt', trozos.length === 1, 'trozos=' + trozos.length);
+  // V1b (revisora CAMBIOS 5720eba): la guarda va justo antes de los trozos: si elegir() pone el punto de acceso (hs, hasta 30 MB) para
+  // este archivo grande, sale por ahí (no queda pendiente)
+  const porNuevo = [];
+  const avh = Object.assign({}, av, { _sendFileNuevo: (d, f, data, m, kinds) => { if (kinds.indexOf('hs') >= 0) { porNuevo.push(kinds.join()); return Promise.resolve('hs'); } return null; } });
+  trozos.length = 0;
+  let stV1b = null;
+  await avh._sendFileBest('AA:BB', 'fv3', 'x'.repeat(BLE_FILE_MAX_CHARS + 10), { to: NX }).then((v) => { stV1b = v; }, (e) => { stV1b = 'err:' + _failStatus(e); });
+  ok('V1b_grande_sale_por_hs', stV1b === 'hs' && porNuevo.length === 1 && trozos.length === 0, JSON.stringify({ stV1b, porNuevo, t: trozos.length }));
   [NX, NX2, NX3].forEach((n) => { const e = b._e1Ask && b._e1Ask.get(n); if (e && e.timer) clearTimeout(e.timer); });
   console.log = log0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
