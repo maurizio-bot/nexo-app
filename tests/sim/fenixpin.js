@@ -264,6 +264,32 @@ const MIN = 60000;
   N.bi._omitido = om1;
   r.R10_cuota_clave = om2.includes('fx_tope_clave');
   r.R10_blob_tope = om2.filter((k) => k === 'fx_blob').length === 2;
+  // CAMBIOS 09:03 (a): el atacante sube f de la pieza real (sola en su número) con combinaciones fallidas y llena el tope: no la desaloja
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  const realF = Object.assign({}, piece(true)); delete realF.kb;
+  await fxN()._onRecoveryPiece(realF, idB, { net: true, s: 'realF' + hx(8) });
+  Object.values(fxN().recovery.pieces[idA] || {}).forEach((c) => { if (/^realF/.test(c.q || '')) c.f = 99; });
+  for (let i = 0; i < 80; i++) {
+    if (i % 25 === 0) fxN().recovery.rate = {};
+    const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 1; f.t = pcR.t; f.n = 255;
+    await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'subef' + i + hx(8) });
+  }
+  r.R10_f_no_desaloja_real = Object.values(fxN().recovery.pieces[idA] || {}).some((c) => /^realF/.test(c.q || ''));
+  // (b) una pieza rechazada (tope por minuto de la cuenta) no deja una cuenta vacía que gaste uno de los 4 cupos
+  fxN().recovery.rate[idB] = { t0: Date.now(), n: 999 };
+  await fxN()._onRecoveryPiece(Object.assign(falsa(pcR, 0, hx(32)), { o: idB }), idA, { net: true, s: 'vacia' + hx(8) });
+  r.R10_rechazo_sin_cuenta_vacia = !fxN().recovery.pieces[idB];
+  // (c) r.rateQ no crece sin fin con claves elegidas por el atacante
+  for (let i = 0; i < 300; i++) { fxN().recovery.rate = {}; const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 2; f.n = 255; await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'rq' + i + hx(8) }); }
+  r.R10_rateq_con_tope = Object.keys(fxN().recovery.rateQ || {}).length <= 256;
+  // (d) kb nueva SIN pz + kb vieja con pz: el ancla (sal y guardián de la OPRF) es la que trae pz, la misma en ambos
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  const sinPz = Object.assign({}, piece(true), { idx: 2, n: 2, t: 2, share: hx(64) }); delete sinPz.pz;
+  await fxN()._onRecoveryPiece(sinPz, 'nxgu4rd1an');
+  const an = fxN()._recAncla(idA), pzE = fxN()._recPzGs(fxN().recovery, idA);
+  r.R10_ancla_con_pz = !!(an && an.pz && an.pz.s === pcR.pz.s && pzE && pzE.s === an.pz.s);
 
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);

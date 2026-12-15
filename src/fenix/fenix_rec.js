@@ -47,7 +47,7 @@ var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
 // cerca (Bluetooth directo) entra siempre (si el tope está lleno sale el candidato por red más nuevo de una clave no vista de cerca)
 var REC_NET_MIN = 30, REC_VIVOS = 64, REC_GS_MAX = 64;
 // CAMBIOS revisora 08:53: (2) como mucho REC_DUENOS cuentas a la vez; (3) cuota por clave y copia cifrada (blob) con tope y base64 válido
-var REC_DUENOS = 4, REC_POR_CLAVE_MIN = 10, REC_BLOB_MAX = 131072; // 96 KB en base64 = 4·⌈98304/3⌉
+var REC_DUENOS = 4, REC_POR_CLAVE_MIN = 10, REC_BLOB_MAX = 131072, REC_RATEQ_MAX = 256; // 96 KB en base64 = 4·⌈98304/3⌉
 function _blobOk(b) { return b == null || b === '' || (typeof b === 'string' && b.length <= REC_BLOB_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(b)); }
 function _pzSig(pz) { return pz ? pz.s + '|' + pz.i : ''; }
 function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
@@ -465,7 +465,8 @@ export var fenixRecMixin = {
     if (!_blobOk(p.blob)) { this._recOmitido(o, p.idx, 'copia cifrada inválida o de más de 96 KB', 'fx_blob'); return; }
     // (2): como mucho REC_DUENOS cuentas con candidatos; una nueva por red no entra, una de cerca saca la cuenta que solo tiene red
     if (!r.pieces[o] && Object.keys(r.pieces).length >= REC_DUENOS && !this._recSaleDueno(r, net)) { this._recOmitido(o, p.idx, 'ya hay ' + REC_DUENOS + ' cuentas en recuperación', 'fx_tope_duenos'); return; }
-    var pcs = r.pieces[o] = r.pieces[o] || {};
+    // CAMBIOS 09:03 (b): la cuenta solo se crea si el candidato entra (antes una pieza rechazada dejaba un dueño vacío que gastaba cupo)
+    var pcs = r.pieces[o] || {};
     // Quién lo trae: la clave que selló el sobre; lo interno (de cerca, sin sobre) no trae clave y cuenta como el contacto que lo dio
     // (antes todos los «sin clave» eran una sola: el 4.º guardián de cerca no entraba por REC_MAX_POR_CLAVE; rojo de fenixpiezas en CI)
     var quien = sk || ('@' + by);
@@ -486,6 +487,7 @@ export var fenixRecMixin = {
         if (r.gs[o] && r.gs[o][gOut] && r.askedNet[gOut] > 0) r.askedNet[gOut] = 0; // se le vuelve a pedir su trozo
       } else if (mismoNum) console.warn('[FENIX] Fragmento ' + p.idx + ' de ' + o + ' con otra clave (dice ser de ' + by + '): queda como candidato más; se prueban las combinaciones');
     }
+    r.pieces[o] = pcs;
     r._at = (r._at || 0) + 1;
     // F3g: la parte en persona solo de cerca; por internet se ignora (no quita el aviso need_bt ni multiplica las llaves a probar)
     var kb = !net && /^[0-9a-f]{64}$/.test(p.kb || '') ? p.kb : '';
@@ -525,15 +527,25 @@ export var fenixRecMixin = {
     if (deCerca[quien]) return true;
     var now = Date.now(), rt = r.rate[o], rq = (r.rateQ = r.rateQ || {})[quien];
     if (!rt || now - rt.t0 >= 60000) rt = r.rate[o] = { t0: now, n: 0 };
-    if (!rq || now - rq.t0 >= 60000) rq = r.rateQ[quien] = { t0: now, n: 0 };
+    if (!rq || now - rq.t0 >= 60000) {
+      // CAMBIOS 09:03 (c): r.rateQ no crece con las claves que elige el atacante: se podan las de minuto vencido y, si aún pasa del tope, la más vieja
+      Object.keys(r.rateQ).forEach(function(q) { if (now - r.rateQ[q].t0 >= 60000) delete r.rateQ[q]; });
+      var qs = Object.keys(r.rateQ);
+      if (qs.length >= REC_RATEQ_MAX) { qs.sort(function(a, b) { return r.rateQ[a].t0 - r.rateQ[b].t0; }); delete r.rateQ[qs[0]]; }
+      rq = r.rateQ[quien] = { t0: now, n: 0 };
+    }
     if (rq.n >= REC_POR_CLAVE_MIN) { this._recOmitido(o, idx, 'más de ' + REC_POR_CLAVE_MIN + ' fragmentos de la misma clave en un minuto', 'fx_tope_clave'); return false; }
     if (rt.n >= REC_NET_MIN) { this._recOmitido(o, idx, 'más de ' + REC_NET_MIN + ' fragmentos por internet en un minuto', 'fx_tope_min'); return false; }
     rq.n++; rt.n++;
     if (ks.length >= REC_VIVOS) {
       // CAMBIOS 08:53 (1): con el tope lleno el que llega por red NO se tira (un guardián lejano real quedaría fuera para siempre): sale el
       // candidato por red de clave nunca vista de cerca con más combinaciones fallidas (empate: el más nuevo, el de la ráfaga)
-      var sal = null;
-      ks.forEach(function(k) { var c = pcs[k]; if (!c.net || deCerca[c.q]) return; var b = sal && pcs[sal];
+      // CAMBIOS 09:03 (a): f lo sube el atacante (sus trozos falsos hacen fallar las combinaciones con la pieza real): solo sale un candidato
+      // cuyo (grupo, número) tiene otro candidato, y nunca uno cuya sal (pz) la citan ≥ 2 claves distintas
+      var sal = null, porNum = {}, pzQ = {};
+      ks.forEach(function(k) { var c = pcs[k]; porNum[c.g + '#' + c.idx] = (porNum[c.g + '#' + c.idx] || 0) + 1;
+        if (c.pz) { var sg = _pzSig(c.pz); (pzQ[sg] = pzQ[sg] || {})[c.q] = 1; } });
+      ks.forEach(function(k) { var c = pcs[k]; if (!c.net || deCerca[c.q] || porNum[c.g + '#' + c.idx] < 2 || (c.pz && Object.keys(pzQ[_pzSig(c.pz)]).length >= 2)) return; var b = sal && pcs[sal];
         if (!b || (c.f || 0) > (b.f || 0) || ((c.f || 0) === (b.f || 0) && (c.at || 0) > (b.at || 0))) sal = k; });
       if (!sal) { this._recOmitido(o, idx, 'ya hay ' + REC_VIVOS + ' candidatos', 'fx_tope_vivos'); return false; }
       delete pcs[sal]; this._recOmitido(o, idx, 'tope de candidatos lleno: sale el de más fallos por internet', 'fx_tope_vivos');
@@ -551,10 +563,12 @@ export var fenixRecMixin = {
     delete r.pieces[sale]; delete r.rate[sale]; delete r.gs[sale]; delete r.pz[sale];
     return true;
   },
+  // CAMBIOS 09:03 (d): solo piezas en persona CON sal (pz): la misma ancla para la sal y para la OPRF (antes una kb nueva sin pz
+  // dejaba la sal a los votos y la OPRF a otro guardián)
   // CAMBIOS 08:53 (5): LA pieza en persona que manda (la misma para la sal en _recPzGs y para el guardián de la OPRF): la más reciente
   _recAncla(o) {
     var pcs = (this.recovery && this.recovery.pieces[o]) || {}, a = null;
-    Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (c.kb && !c.net && (!a || (c.at || 0) > (a.at || 0))) a = c; });
+    Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (c.kb && !c.net && c.pz && (!a || (c.at || 0) > (a.at || 0))) a = c; });
     return a;
   },
   _recOmitido(o, idx, motivo, clave) {
