@@ -26,7 +26,7 @@ import { initCallPip, miniOpen } from './call_pip.js';
 import { bindCallGestures, peerTransform, zoomReset } from './call_gestos.js';
 import { mergeCheck, mergeCalls } from './call_merge.js';
 import { bridgeOf } from './call_bridge.js';
-import { callToast, mergeKey, callShownName, confNotice, bridgeOther, secondAvatar } from './call_join_ui.js';
+import { callToast, callingLabel, mergeKey, callShownName, confNotice, bridgeOther, secondAvatar } from './call_join_ui.js';
 
 function _bi() { return window.bleInterface || (window.NEXO && window.NEXO.app && window.NEXO.app.bleInterface) || null; }
 function _calls() { var b = _bi(); return b && b.calls; }
@@ -700,7 +700,7 @@ function _render(st) {
   var warnbar = el.querySelector('.nc-warnbar');
   if (st.state === 'calling') {
     status.classList.remove('nc-warn');
-    status.textContent = st.video ? t('call_videocalling', 'Videollamada…') : t('call_calling', 'Llamando…');
+    status.textContent = callingLabel(st, st.video ? t('call_videocalling', 'Videollamada…') : t('call_calling', 'Llamando…'));
     if (st.video) _preview(el, st);
     bt.appendChild(_btn('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { haptic('confirm'); calls.hangup(); }, 'nc-red'));
     // 3152 (diagnóstico S24 16-11: la app pasó a segundo plano mientras sonaba y en toda la llamada no salió ni voz ni imagen): el
@@ -937,7 +937,7 @@ export function installCallsUi() {
   registerCallBar('1', {
     el: function() { return document.getElementById('nexo-call-screen'); },
     can: function() { var c = _calls(), s = c && c.state(); return !!(s && (s.state === 'active' || s.state === 'calling')); },
-    info: function() { var c = _calls(), s = c && c.state(); return s ? { name: callShownName(s), since: s.startedAt || 0, muted: !!s.muted, live: s.state === 'active' } : null; },
+    info: function() { var c = _calls(), s = c && c.state(); return s ? { name: callShownName(s), since: s.startedAt || 0, muted: !!s.muted, live: s.state === 'active', ring: callingLabel(s, '') } : null; },
     mute: function(on) { var c = _calls(); if (c) c.mute(on); },
     hangup: function() { var c = _calls(); if (c) { haptic('confirm'); c.hangup(); } }
   });

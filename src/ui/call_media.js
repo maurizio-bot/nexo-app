@@ -38,10 +38,17 @@
  * llamada al abrir el micrófono y solo la salida creada después va como voz de llamada; la de antes iba como música y el
  * cancelador de eco del teléfono podía no tenerla en cuenta. Con cascos o Bluetooth no se baja el micrófono (no hay eco).
  */
+import { createCapture } from './call_capture.js';
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
-var PACKET_MS = 100;
+// P1·F1a (llamada ~300 ms, 15-12): el paquete de voz retenía hasta 100 ms (≈5 tramas Opus): ahora 40 ms (2 tramas; como WebRTC/RingRTC,
+// 20–40 ms) y el primero sale ya. μ-law sigue con su trama de 100 ms.
+var PACKET_MS = 40;
+// P1·F1a: con 'opus2' (los dos lo anuncian) cada paquete lleva también las RED_N tramas anteriores (redundancia RFC 2198, como audio/red de
+// Chrome: WebCodecs no decodifica el FEC de Opus): una pérdida suelta no deja hueco. Formato 3: [3, n, índice de la 1.ª trama (4 B), tramas].
+var RED_N = 2;
+function _hasRed(co) { return /(^|,)opus2(,|$)/.test(String(co || '')); }
 // Ronda 2769
 var GUM_RETRY_MS = [400, 1000, 2000];          // micrófono o cámara ocupados un momento: reintentos al abrir
 var CAM_RETRY_MS = 4000, CAM_RETRY_MAX = 15;   // sin cámara: otro intento cada 4 s (~1 min)
@@ -90,22 +97,25 @@ function _ulawDec(u) {
   return (sign ? -x : x) / 32635;
 }
 
-function _pack(codec, frames) {
-  var len = 2 + frames.reduce(function(n, f) { return n + 2 + f.length; }, 0);
-  var out = new Uint8Array(len), o = 2;
+function _pack(codec, frames, idx) {
+  var h = codec === 3 ? 6 : 2;
+  var len = h + frames.reduce(function(n, f) { return n + 2 + f.length; }, 0);
+  var out = new Uint8Array(len), o = h;
   out[0] = codec; out[1] = frames.length;
+  if (codec === 3) { idx = idx >>> 0; out[2] = idx >>> 24; out[3] = (idx >>> 16) & 255; out[4] = (idx >>> 8) & 255; out[5] = idx & 255; }
   frames.forEach(function(f) { out[o] = f.length >> 8; out[o + 1] = f.length & 255; out.set(f, o + 2); o += 2 + f.length; });
   return out;
 }
 export function unpackCallPacket(u8) {
   if (!u8 || u8.length < 2) return null;
-  var codec = u8[0], n = u8[1], o = 2, frames = [];
+  var codec = u8[0], n = u8[1], o = codec === 3 ? 6 : 2, frames = [], idx = 0;
+  if (codec === 3) { if (u8.length < 6) return null; idx = ((u8[2] << 24) | (u8[3] << 16) | (u8[4] << 8) | u8[5]) >>> 0; }
   for (var i = 0; i < n && o + 2 <= u8.length; i++) {
     var l = (u8[o] << 8) | u8[o + 1];
     if (o + 2 + l > u8.length) return null;
     frames.push(u8.subarray(o + 2, o + 2 + l)); o += 2 + l;
   }
-  return { codec: codec, frames: frames };
+  return codec === 3 ? { codec: codec, frames: frames, idx: idx } : { codec: codec, frames: frames };
 }
 
 function _hasVp8() {
@@ -124,7 +134,7 @@ function _hardFinal(e) { var n = e && e.name; return n === 'NotFoundError' || n 
 function _stopAll(s) { try { s.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
 
 // Ronda 2761: lo que este teléfono puede recibir (va en la oferta y en la respuesta; antes se anunciaba Opus siempre)
-export function callCodecs() { return _hasOpus().then(function(o) { return o ? 'opus,ulaw' : 'ulaw'; }); }
+export function callCodecs() { return _hasOpus().then(function(o) { return o ? 'opus2,opus,ulaw' : 'ulaw'; }); } // P1·F1a: opus2 = Opus con RED
 
 export function createCallMedia(opts) {
   var onPacket = opts.onPacket, peerCodecs = String(opts.codecs || 'ulaw');
@@ -156,10 +166,17 @@ export function createCallMedia(opts) {
   var vstats = window.NEXO_callVideoStats = { sent: 0, keys: 0, decoded: 0, bytes: 0, frames: 0, keyReq: 0, encErr: 0, decErr: 0 };
   window.NEXO_callAudioStats = { samples: 0, seconds: 0, energy: 0 }; // por llamada
   var media;
-  var ctx = null, stream = null, src = null, proc = null, enc = null, dec = null, codec = 0, muted = false;
+  var ctx = null, stream = null, src = null, cap = null, enc = null, dec = null, codec = 0, muted = false;
   var vfx = null, opusCfg = OPUS_BASE, aecInfo = ''; // ronda 2772: filtros de voz (call_voice_fx.js), Opus, cancelador de eco
   var pending = [], pendingSince = 0, playAt = 0, ts = 0, decTs = 0, lastSentAt = 0;
+  var red = _hasRed(peerCodecs), redHist = [], txIdx = 0, rxIdx = -1; // P1·F1a: RED (índice de trama al mandar / siguiente esperada al recibir)
   var ulawBuf = [];
+  // P1·F1b: colchón adaptativo (como NetEQ, simplificado): jitter de llegada de los últimos 50 paquetes de voz; PLC de una trama perdida
+  var jit = [], lastArr = -1, rxCodec = 0, lastPcm = null, plcN = 0, recortes = 0, jp95 = 0, held = null, heldTimer = null, tardeN = 0; // P1·F1b r2: jp95 en caché; held = paquete con hueco esperando a los que faltan
+  function _nowMs() { return typeof opts.now === 'function' ? opts.now() : (typeof performance !== 'undefined' ? performance.now() : Date.now()); }
+  function _calcP95() { if (!jit.length) return 0; var a = jit.slice().sort(function(x, y) { return x - y; }); return a[Math.min(a.length - 1, Math.ceil(0.95 * a.length) - 1)]; }
+  function jitterP95() { return jp95; } // P1·F1b r2: se recalcula solo al añadir una muestra
+  function colchon() { return jit.length < 10 ? 0.08 : Math.max(0.04, Math.min(0.20, jitterP95() + 0.02)); } // s
   // Ronda 2761: para el diagnóstico (calls.js lo escribe cada 5 s): nivel del micrófono y audio reproducido
   var mic = { blocks: 0, energy: 0, peak: 0, encErr: 0 };
   // Ronda 2768: colgada (lo que se abra después se cierra) y un solo "Girar" a la vez
@@ -188,9 +205,16 @@ export function createCallMedia(opts) {
 
   function flush(force) {
     if (!pending.length) return;
-    if (!force && Date.now() - pendingSince < PACKET_MS) return;
+    if (!force && Date.now() - pendingSince < PACKET_MS && txIdx > 0) return; // P1·F1a: el primero sale ya
     var f = pending; pending = [];
     lastSentAt = Date.now();
+    if (codec === 1 && red) {
+      var all = redHist.concat(f), i0 = txIdx - redHist.length;
+      txIdx += f.length; redHist = all.slice(-RED_N);
+      onPacket(_pack(3, all, i0));
+      return;
+    }
+    txIdx += f.length;
     onPacket(_pack(codec, f));
   }
   function queueFrame(u8) {
@@ -216,6 +240,46 @@ export function createCallMedia(opts) {
     } catch (e) {}
     return ctx.destination;
   }
+  // P1·F1b r2: decodificar tramas en orden
+  function decFr(fr) {
+    fr.forEach(function(f) {
+      try { dec.decode(new window.EncodedAudioChunk({ type: 'key', timestamp: decTs, data: f })); decTs += 20000; } catch (e) {}
+    });
+  }
+  // P1·F1b r2: PLC solo si la última voz es reciente (< 200 ms): UN trozo a la mitad de volumen
+  function plc1() {
+    if (!lastPcm || _nowMs() - lastPcm.at >= 200) return;
+    var cf = new Float32Array(lastPcm.f.length); for (var q = 0; q < cf.length; q++) cf[q] = lastPcm.f[q] * 0.5;
+    plcN++; playPcm(cf, lastPcm.rate);
+  }
+  // P1·F1b r2: procesa un paquete RED (codec 3) en orden de índice; conceal = hay hueco ya vencido → PLC una vez
+  function rx3go(p, conceal) {
+    var fr = p.frames;
+    if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) rxIdx = -1; // el otro reinició
+    if (conceal && rxIdx >= 0 && p.idx > rxIdx) plc1();
+    fr = fr.slice(Math.min(rxIdx < 0 ? 0 : Math.max(0, rxIdx - p.idx), fr.length));
+    if (!fr.length) { tardeN++; return; } // llegó tarde: ya sonó o se tapó
+    rxIdx = Math.max(rxIdx, p.idx + p.frames.length);
+    decFr(fr);
+  }
+  function heldFlush(conceal) {
+    if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; }
+    var h = held; held = null; if (h) rx3go(h.p, conceal);
+  }
+  function rx3(p) {
+    if (held && _nowMs() >= held.until) heldFlush(true); // venció la espera: se tapa el hueco
+    if (rxIdx >= 0 && p.idx > rxIdx && p.idx + p.frames.length + 250 >= rxIdx) { // hueco: se espera un poco a los que faltan (desorden)
+      if (held) heldFlush(true);
+      if (p.idx > rxIdx) {
+        var w = Math.min(colchon() / 2, 0.04) * 1000;
+        held = { p: p, until: _nowMs() + w };
+        heldTimer = setTimeout(function() { heldTimer = null; if (!stopped && dec) heldFlush(true); }, w);
+        return;
+      }
+    }
+    rx3go(p, false);
+    if (held && held.p.idx <= rxIdx) heldFlush(false); // lo que faltaba llegó a tiempo: en orden y sin PLC
+  }
   function playPcm(f32, rate) {
     if (!ctx) return;
     if (tap) try { tap(f32, rate); } catch (e) {} // 3217: la voz del otro también va a mi otra llamada (puente)
@@ -229,7 +293,11 @@ export function createCallMedia(opts) {
     s.buffer = buf; s.connect(outputNode() || ctx.destination);
     var now = ctx.currentTime;
     if (playAt > now + 0.6) return; // ronda 2768: demasiado adelantado (ráfaga tras un atasco): se descarta (antes sonaban varios a la vez)
-    if (playAt < now + 0.05) playAt = now + 0.15; // colchón
+    var adapt = rxCodec !== 2, cj = adapt ? colchon() : 0.15;
+    // P1·F1b: crece rápido, baja lento: con más adelanto que el colchón + 80 ms, solo se tira un trozo casi en silencio (la voz no se corta)
+    if (adapt && playAt > now + 0.4) { recortes++; return; } // P1·F1b r2: latencia acotada: más de 0,4 s por delante se tira aunque suene
+    if (adapt && playAt - now > cj + 0.08 && Math.sqrt(e2 / (f32.length || 1)) < 0.01) { recortes++; return; }
+    if (playAt < now + (adapt ? Math.min(0.05, cj / 2) : 0.05)) playAt = now + cj; // colchón (P1·F1b: adaptativo; μ-law 150 ms)
     s.start(playAt);
     // Ronda 2772: el filtro del micrófono sabe cuándo y cuán fuerte suena el otro (para bajar su eco)
     if (vfx) try { vfx.far(Math.sqrt(e2 / (f32.length || 1)), playAt, playAt + buf.duration); } catch (e) {}
@@ -269,16 +337,14 @@ export function createCallMedia(opts) {
     // #128 grupo: un decodificador de un tramo solo reproduce → ctx listo (y resume) y nada de micrófono/codificador
     if (noCapture) { if (ctx.state !== 'running' && ctx.resume) { lastResumeAt = Date.now(); ctx.resume().catch(function() {}); } return; }
     if (typeof opts.voiceFx === 'function') try { vfx = opts.voiceFx({ rate: RATE }); } catch (e) { vfx = null; }
-    proc = ctx.createScriptProcessor(2048, 1, 1);
     // Ronda 2772: el micrófono ya está abierto (va antes): se conecta aquí
     var at0 = stream && stream.getAudioTracks()[0];
-    if (at0 && at0.readyState === 'live') { try { src = ctx.createMediaStreamSource(new MediaStream([at0])); src.connect(proc); } catch (e) {} }
+    if (at0 && at0.readyState === 'live') { try { src = ctx.createMediaStreamSource(new MediaStream([at0])); } catch (e) {} }
     if (codec === 1) makeAudioEncoder();
-    proc.onaudioprocess = function(ev) {
+    function procBlock(inp) {
       if (stopped) return;
       if (codec === 1 && (!enc || enc.state === 'closed') && Date.now() - encMadeAt > 1000) makeAudioEncoder(); // ronda 2769: falló: uno nuevo (si no, no salía voz)
-      var inp = ev.inputBuffer.getChannelData(0);
-      var data = muted ? new Float32Array(inp.length) : new Float32Array(inp);
+      var data = muted ? new Float32Array(inp.length) : inp; // P1·F1c: inp ya es una copia propia (lote)
       var e1 = 0; for (var q = 0; q < inp.length; q++) e1 += inp[q] * inp[q];
       e1 = Math.sqrt(e1 / (inp.length || 1)); mic.blocks++; mic.energy += e1; if (e1 > mic.peak) mic.peak = e1;
       // Ronda 2772: filtros de voz (el bloque acaba de grabarse: termina "ahora" en el reloj del audio)
@@ -296,8 +362,9 @@ export function createCallMedia(opts) {
         if (ulawBuf.length >= 800) { queueFrame(Uint8Array.from(ulawBuf.splice(0, 800))); }
       }
       flush(false);
-    };
-    proc.connect(ctx.destination); // el nodo necesita salida para funcionar (escribe silencio)
+    }
+    cap = createCapture({ ctx: ctx, win: window, mic: mic, stopped: function() { return stopped; }, getSrc: function() { return src; }, onBlock: procBlock });
+    cap.start(); // P1·F1c: worklet o ScriptProcessor 512 (call_capture.js)
     // Ronda 2761: si el sistema dejó el audio en pausa (sin un toque reciente), se activa; si no, ni suena ni graba
     if (ctx.state !== 'running' && ctx.resume) { lastResumeAt = Date.now(); ctx.resume().catch(function() {}); }
   }
@@ -359,7 +426,7 @@ export function createCallMedia(opts) {
       // Ronda 2772: ¿el teléfono tiene su propio cancelador de eco? (para el diagnóstico)
       try { var cps = t.getCapabilities ? t.getCapabilities() : {}, sts = t.getSettings ? t.getSettings() : {}; aecInfo = String(sts.echoCancellation) + (cps.echoCancellation ? ' (puede: ' + [].concat(cps.echoCancellation).join('/') + ')' : ''); } catch (e) {}
       try { if (src) src.disconnect(); } catch (e) {}
-      if (ctx) { src = ctx.createMediaStreamSource(new MediaStream([t])); src.connect(proc); }
+      if (ctx) { src = ctx.createMediaStreamSource(new MediaStream([t])); if (cap) cap.connectSrc(src); }
       micErr = ''; micNextTry = 0;
       if (!first) { micReopens++; console.log('[CALL] Micrófono abierto de nuevo'); }
       setState(null, 'on');
@@ -696,6 +763,7 @@ export function createCallMedia(opts) {
     // otro no tiene Opus (lo de antes de contestar no salió)
     setPeerCodecs: function(co) {
       peerCodecs = String(co || 'ulaw');
+      red = _hasRed(peerCodecs); if (!red) redHist = []; // P1·F1a: sin opus2 (solo por capacidad del otro) → Opus de siempre
       if (codec !== 1 || peerCodecs.indexOf('opus') >= 0) return;
       codec = 2; pending = [];
       try { if (enc && enc.state !== 'closed') enc.close(); } catch (e) {}
@@ -820,26 +888,33 @@ export function createCallMedia(opts) {
     play: function(bytes) {
       var p = unpackCallPacket(bytes);
       if (!p || !ctx) return;
+      rxCodec = p.codec;
+      if (!p.frames.length) { lastArr = -1; return; } // P1·F1b r2: silencio/keepalive sin tramas: ni jitter ni hueco; el siguiente real no da muestra
+      if (p.codec === 1 || p.codec === 3) { // P1·F1b: jitter = |lo que tardó en llegar − lo que dura el audio que trae|
+        var tn = _nowMs(), dur = p.codec === 3 ? (rxIdx >= 0 ? (p.idx + p.frames.length - rxIdx) * 0.02 : 0) : p.frames.length * 0.02;
+        if (lastArr >= 0 && dur > 0) { jit.push(Math.min(0.5, Math.abs((tn - lastArr) / 1000 - dur))); if (jit.length > 50) jit.shift(); jp95 = _calcP95(); }
+        if (dur > 0 || lastArr < 0) lastArr = tn;
+      }
       if (p.codec === 2) {
         p.frames.forEach(function(f) { var out = new Float32Array(f.length); for (var i = 0; i < f.length; i++) out[i] = _ulawDec(f[i]); playPcm(out, 8000); });
         return;
       }
-      if (p.codec === 1) {
+      if (p.codec === 1 || p.codec === 3) {
         if (!dec || dec.state === 'closed') {
           if (typeof window.AudioDecoder !== 'function') return;
           dec = new window.AudioDecoder({
             output: function(ad) {
               var f = new Float32Array(ad.numberOfFrames);
               try { ad.copyTo(f, { planeIndex: 0, format: 'f32-planar' }); } catch (e) { try { ad.copyTo(f, { planeIndex: 0 }); } catch (e2) {} }
+              lastPcm = { f: f, rate: ad.sampleRate, at: _nowMs() };
               playPcm(f, ad.sampleRate); ad.close();
             },
             error: function(e) { console.warn('[CALL] Opus (recibir): ' + (e && e.message)); }
           });
           dec.configure({ codec: 'opus', sampleRate: RATE, numberOfChannels: 1 });
         }
-        p.frames.forEach(function(f) {
-          try { dec.decode(new window.EncodedAudioChunk({ type: 'key', timestamp: decTs, data: f })); decTs += 20000; } catch (e) {}
-        });
+        if (p.codec === 3) { rx3(p); return; }
+        decFr(p.frames);
       }
     },
     mute: function(on) { muted = !!on; },
@@ -859,6 +934,7 @@ export function createCallMedia(opts) {
       var out = { ctx: ctx ? ctx.state : 'sin audio', codec: codec === 1 ? 'opus' : codec === 2 ? 'ulaw' : '?', micLevel: mic.blocks ? mic.energy / mic.blocks : 0, micPeak: mic.peak,
         playedS: st.seconds || 0, playedLevel: st.samples ? Math.sqrt(st.energy / st.samples) : 0, mic: !!(at && at.readyState === 'live' && at.enabled && !at.muted),
         micTrack: trk(at), micState: micState, micErr: micErr, micReopens: micReopens, fx: vfx ? vfx.stats() : null, aec: aecInfo,
+        jitterMs: Math.round(jitterP95() * 1000), colchonMs: Math.round(colchon() * 1000), plc: plcN, recortes: recortes, tarde: tardeN, // P1·F1b
         opus: codec === 1 ? (opusCfg.opus ? 'voz' : 'normal') : '',
         bridge: tap || mixStat.s ? { mixedS: Math.round(mixStat.s * 10) / 10, droppedS: Math.round(mixStat.drop / RATE * 10) / 10 } : null }; // 3217
       if (wantVideo || rxVideoAt) {
@@ -873,10 +949,11 @@ export function createCallMedia(opts) {
     },
     stop: function() {
       stopped = true; tap = null; mixClear(); // 3217
+      if (heldTimer) { clearTimeout(heldTimer); heldTimer = null; } held = null;
       flush(true);
       clearInterval(vTimer); clearInterval(watchTimer);
       try { if (venc && venc.state !== 'closed') venc.close(); if (vdec && vdec.state !== 'closed') vdec.close(); } catch (e) {}
-      try { if (proc) proc.disconnect(); if (src) src.disconnect(); } catch (e) {}
+      try { if (cap) cap.close(); if (src) src.disconnect(); } catch (e) {} // P1·F1c: también el puerto del worklet
       try { if (enc && enc.state !== 'closed') enc.close(); if (dec && dec.state !== 'closed') dec.close(); } catch (e) {}
       try { if (stream) stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
       try { if (ctx) ctx.close(); } catch (e) {}

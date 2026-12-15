@@ -22,28 +22,47 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con Bluetooth lento ya no salen mensajes repetidos.
-- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 </es-419>
 <it-IT>
-- Con Bluetooth lento niente più messaggi doppi.
-- Corretto: recuperare i messaggi mancanti non fallisce più quando la risposta tarda ad arrivare o l'app si è riavviata nel frattempo.
+- Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
+- Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
 </it-IT>
 <en-US>
-- No more duplicate messages over slow Bluetooth.
-- Fixed: recovering missing messages no longer fails when the reply is slow to arrive or the app restarted in between.
+- If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
+- More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
 </en-US>
 <pt-BR>
-- Com Bluetooth lento, sem mensagens repetidas.
-- Corrigido: recuperar as mensagens que faltam não falha mais quando a resposta demora a chegar ou o app reiniciou nesse meio-tempo.
+- Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
+- Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
 </pt-BR>
 <fr-FR>
-- Plus de messages en double en Bluetooth lent.
-- Corrigé : récupérer les messages manquants n'échoue plus quand la réponse tarde à arriver ou que l'appli a redémarré entre-temps.
+- Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
+- Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3486 (15-12-2026)
+- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
+
+### APK 3483 (15-12-2026)
+- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
+- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
+
+### APK 3479 (15-12-2026)
+- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
+
+### APK 3476 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Con Bluetooth lento ya no salen mensajes repetidos.
+- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 
 ### APK 3473 (15-12-2026)
 - Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.

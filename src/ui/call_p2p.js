@@ -13,20 +13,27 @@
  * Privacidad: con la conexión directa el otro puede ver tu dirección de internet (IP), como en WhatsApp. Quien no lo quiera
  * activa «Usar Tor siempre» en Ajustes (state.tor === true): entonces no hay conexión directa.
  *
- * Señal: op 'rtc' de la llamada, { t: 'offer'|'answer', sdp } (sin candidatos sueltos: se espera a reunirlos, ≤ GATHER_MS).
+ * Señal: op 'rtc' de la llamada, { t: 'offer'|'answer', sdp, a } (a = id del intento). Sin tr: sin candidatos sueltos, se espera a
+ * reunirlos (≤ GATHER_MS). P2·F2 (trickle ICE negociado): si el otro anunció tr (opts.trickle(nx), viene en su 'ring') la oferta lleva
+ * tr:1; si la contesta con tr:1, offer/answer salen al momento y cada candidato va en { t:'cand', a, c:{candidate,sdpMid,sdpMLineIndex}|null }.
+ * Los candidatos de otro intento se tiran y se cuentan (stats.candDropped); los que llegan antes de la remoteDescription del MISMO
+ * intento se encolan y se aplican después; con «Usar Tor siempre» no sale ni entra ninguno; ≤600 caracteres, «candidate:», ≤40 por intento.
  */
 
 var STUN = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }];
 var GATHER_MS = 4000;     // como mucho esto juntando direcciones antes de mandar la oferta/respuesta
 var OPEN_MS = 20000;      // si el canal no abre en esto, la red no deja la conexión directa: sigue por los relés
 var DISC_MS = 4000;       // 3300: «disconnected» que no vuelve en esto = cortada (sin esperar el «failed» de ~30 s)
+var CAND_MAX_LEN = 600;   // P2·F2: un candidato más largo se tira
+var CAND_MAX_N = 40;      // P2·F2: candidatos por intento (los que pasen se tiran)
 var MAX_BUFFER = 1000000; // el canal va lleno: se descarta (tiempo real: mejor perder un paquete que acumular retraso)
 
+function _rid() { var s = ''; for (var i = 0; i < 4; i++) s += Math.floor(Math.random() * 65536).toString(36); return s; } // id de intento
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 
 export class CallP2P {
-  // opts: { signal(nx, o), onMessage(nx, str), onOpen(nx), onDown(nx, why), privacy() }
-  constructor(opts) { this.opts = opts || {}; this.peers = new Map(); this.stats = { opened: 0, failed: 0 }; }
+  // opts: { signal(nx, o), onMessage(nx, str), onOpen(nx), onDown(nx, why), privacy(), trickle(nx) }
+  constructor(opts) { this.opts = opts || {}; this.peers = new Map(); this.stats = { opened: 0, failed: 0, candSent: 0, candApplied: 0, candDropped: 0 }; }
 
   // ¿Se puede intentar? (WebView con WebRTC y sin «Usar Tor siempre»)
   enabled() { return !!_RTC() && !(typeof this.opts.privacy === 'function' && this.opts.privacy()); }
@@ -48,12 +55,14 @@ export class CallP2P {
     if (!this.enabled() || this.peers.has(nx)) return false;
     var self = this, p = this._make(nx, 'offer');
     if (!p) return false;
+    // P2·F2: trickle solo si el otro anunció tr en su ring
+    p.a = _rid(); p.tr = typeof this.opts.trickle === 'function' && !!this.opts.trickle(nx);
     try { p.dc = p.pc.createDataChannel('nexo', { ordered: false, maxRetransmits: 0 }); } catch (e) { this._fail(nx, p, 'canal: ' + (e && e.message)); return false; }
     this._wire(nx, p, p.dc);
     console.log('[P2P] Busco conexión directa por internet con ' + nx);
-    p.pc.createOffer().then(function(o) { return p.pc.setLocalDescription(o); }).then(function() { return self._gathered(p); }).then(function() {
+    p.pc.createOffer().then(function(o) { return p.pc.setLocalDescription(o); }).then(function() { return p.tr ? null : self._gathered(p); }).then(function() {
       if (self.peers.get(nx) !== p) return;
-      self.opts.signal(nx, { t: 'offer', sdp: p.pc.localDescription.sdp });
+      self._sendSdp(nx, p, 'offer');
     }).catch(function(e) { self._fail(nx, p, 'oferta: ' + (e && e.message)); });
     return true;
   }
@@ -61,22 +70,26 @@ export class CallP2P {
   // Señal 'rtc' del otro
   onSignal(nx, o) {
     var self = this;
+    if (o && o.t === 'cand') { this._onCand(nx, o); return; } // (los candidatos no traen sdp)
     if (!o || typeof o.sdp !== 'string' || o.sdp.length > 20000) return;
     if (o.t === 'offer') {
       if (!this.enabled()) { console.log('[P2P] ' + nx + ' propone conexión directa; aquí está «Usar Tor siempre»: sigue por los relés'); return; }
       this.close(nx);
       var p = this._make(nx, 'answer');
       if (!p) return;
+      p.tr = o.tr === 1 && typeof o.a === 'string' && o.a.length >= 1 && o.a.length <= 32; p.a = typeof o.a === 'string' && o.a.length <= 32 ? o.a : ''; // solo trickle si el otro lo pide (y trae intento)
       p.pc.ondatachannel = function(ev) { if (self.peers.get(nx) !== p) return; p.dc = ev.channel; self._wire(nx, p, p.dc); };
-      p.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }).then(function() { return p.pc.createAnswer(); })
-        .then(function(a) { return p.pc.setLocalDescription(a); }).then(function() { return self._gathered(p); })
-        .then(function() { if (self.peers.get(nx) === p) self.opts.signal(nx, { t: 'answer', sdp: p.pc.localDescription.sdp }); })
+      p.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, p); }).then(function() { return p.pc.createAnswer(); })
+        .then(function(a) { return p.pc.setLocalDescription(a); }).then(function() { return p.tr ? null : self._gathered(p); })
+        .then(function() { if (self.peers.get(nx) === p) self._sendSdp(nx, p, 'answer'); })
         .catch(function(e) { self._fail(nx, p, 'respuesta: ' + (e && e.message)); });
     } else if (o.t === 'answer') {
       var q = this.peers.get(nx);
       if (!q || q.role !== 'offer' || q.answered) return;
+      if (typeof o.a === 'string' && o.a !== q.a) return; // respuesta de un intento anterior
       q.answered = true;
-      q.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).catch(function(e) { self._fail(nx, q, 'respuesta del otro: ' + (e && e.message)); });
+      if (o.tr !== 1) { q.tr = false; q.outq = []; } // el otro no habla trickle: se queda lo de siempre (sin candidatos sueltos)
+      q.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, q); }).catch(function(e) { self._fail(nx, q, 'respuesta del otro: ' + (e && e.message)); });
     }
   }
 
@@ -87,6 +100,7 @@ export class CallP2P {
     try { pc = new R({ iceServers: STUN }); } catch (e) { console.warn('[P2P] No se pudo preparar la conexión directa: ' + (e && e.message)); return null; }
     var self = this, p = { pc: pc, dc: null, open: false, role: role, t0: Date.now() };
     this.peers.set(nx, p);
+    pc.onicecandidate = function(ev) { if (self.peers.get(nx) === p && p.tr) self._candOut(nx, p, ev && ev.candidate); };
     p.timer = setTimeout(function() { if (!p.open) self._fail(nx, p, 'no conectó en ' + Math.round(OPEN_MS / 1000) + ' s (la red no deja la conexión directa)'); }, OPEN_MS); // i18n-ok: diagnóstico
     pc.onconnectionstatechange = function() {
       var s = pc.connectionState;
@@ -99,6 +113,55 @@ export class CallP2P {
       if (s === 'connected' && p.discT) { clearTimeout(p.discT); p.discT = null; }
     };
     return p;
+  }
+
+  // P2·F2: oferta/respuesta a la señal (con el id del intento y, en trickle, tr:1) y, tras ella, los candidatos que ya había
+  _sendSdp(nx, p, t) {
+    var o = { t: t, sdp: p.pc.localDescription.sdp };
+    if (p.a) o.a = p.a;
+    if (p.tr) o.tr = 1;
+    this.opts.signal(nx, o);
+    var q = p.outq || []; p.outq = null; p.sent = true;
+    for (var i = 0; i < q.length; i++) this._candSend(nx, p, q[i]);
+  }
+  // Candidato propio (ev.candidate; null = fin): con «Usar Tor siempre» no sale ninguno; antes de la oferta/respuesta se guarda
+  _candOut(nx, p, cand) {
+    if (!this.enabled()) return;
+    var c = null;
+    if (cand) {
+      c = { candidate: String(cand.candidate || ''), sdpMid: cand.sdpMid == null ? null : String(cand.sdpMid), sdpMLineIndex: typeof cand.sdpMLineIndex === 'number' ? cand.sdpMLineIndex : null };
+      if (!c.candidate || c.candidate.length > CAND_MAX_LEN) return;
+    }
+    if (!p.sent) { (p.outq = p.outq || []).push(c); return; }
+    this._candSend(nx, p, c);
+  }
+  _candSend(nx, p, c) {
+    if (!this.enabled() || this.peers.get(nx) !== p || (c && (p.nOut = (p.nOut || 0) + 1) > CAND_MAX_N)) return;
+    this.stats.candSent++;
+    this.opts.signal(nx, { t: 'cand', a: p.a, c: c });
+  }
+  // Ya hay remoteDescription de este intento: se aplican los candidatos que llegaron antes
+  _remoteSet(nx, p) {
+    if (this.peers.get(nx) !== p) return;
+    p.remote = true;
+    var q = p.inq || []; p.inq = null;
+    for (var i = 0; i < q.length; i++) this._candApply(p, q[i]);
+  }
+  _candApply(p, c) {
+    var self = this;
+    try { p.pc.addIceCandidate(c).then(function() { self.stats.candApplied++; }, function() {}); } catch (e) {}
+  }
+  // Candidato del otro: solo de ESTE intento, con trickle y sin Tor; formato y tope; nunca antes de la remoteDescription
+  _onCand(nx, o) {
+    var p = this.peers.get(nx), c = o.c;
+    var ok = !!p && p.tr && this.enabled() && typeof o.a === 'string' && o.a === p.a && (c === null || (c && typeof c === 'object' && typeof c.candidate === 'string' &&
+      c.candidate.length <= CAND_MAX_LEN && c.candidate.indexOf('candidate:') === 0 && (c.sdpMid == null || (typeof c.sdpMid === 'string' && c.sdpMid.length <= 64)) &&
+      (c.sdpMLineIndex == null || (typeof c.sdpMLineIndex === 'number' && c.sdpMLineIndex >= 0 && c.sdpMLineIndex < 16))));
+    if (ok && c && (p.nIn = (p.nIn || 0) + 1) > CAND_MAX_N) ok = false; // (el fin no cuenta)
+    if (!ok) { this.stats.candDropped++; return; }
+    if (c === null) return; // fin de candidatos del otro: nada que aplicar
+    var cand = { candidate: c.candidate, sdpMid: c.sdpMid == null ? null : c.sdpMid, sdpMLineIndex: c.sdpMLineIndex == null ? null : c.sdpMLineIndex };
+    if (p.remote) this._candApply(p, cand); else (p.inq = p.inq || []).push(cand);
   }
 
   // Esperar a tener las direcciones (sin mandarlas sueltas): como mucho GATHER_MS

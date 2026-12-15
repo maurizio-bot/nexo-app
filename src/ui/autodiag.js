@@ -43,7 +43,7 @@ var INBOX_MAX = 20, SENT_MAX = 10;
 var CAM_GAP_MS = 3 * 60 * 1000, CAM_MAX_DAY = 10, CAM_SAME_MS = 20 * 60 * 1000;
 var OLD_PENDING_MS = 30 * 60 * 1000;   // un pendiente de más de 30 min con el contacto ALCANZABLE es un síntoma
 var SCAN_MS = 5 * 60 * 1000;           // barrido de pendientes viejos
-var KEY_ON = 'nexo_autodiag', KEY_STATE = 'nexo_autodiag_state', KEY_INBOX = 'nexo_diag_in';
+var KEY_ON = 'nexo_autodiag', KEY_NO = 'nexo_autodiag_no', KEY_STATE = 'nexo_autodiag_state', KEY_INBOX = 'nexo_diag_in';
 var _inbox = null, _reportedPending = {}, _errSeen = {}, _ackIds = {};
 
 function _knob(name, def) { try { var v = (typeof window !== 'undefined') ? window[name] : undefined; return (typeof v === 'number' && v >= 0) ? v : def; } catch (e) { return def; } }
@@ -67,10 +67,19 @@ function _olderThanMine(build) { var me = autoDiagBuild(); return /^\d+$/.test(S
 // 2991 (B, dueño 10-11: «el sentido por defecto»): en estas builds de prueba va ENCENDIDO por defecto. Para probadores externos / Google Play
 // la compilación fija window.NEXO_DIAG_DEFAULT = 'ask': apagado hasta que la persona conteste una pregunta única («Aceptar» / «Ahora no»).
 // Lo que la persona eligió (nexo_autodiag 1/0) manda siempre. El resumen diario de uso (usage_stats.js) usa este mismo interruptor.
-function _defaultAsk() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild()); } // 25-11: la versión de tienda siempre pregunta
+// S6 P-31 (dueño 13-12): la APK de GitHub (build numérica) también pregunta antes de mandar nada; solo el simulador («dev») va encendido.
+function _defaultAsk() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild() || autoDiagBuild() !== 'dev'); } // 25-11: la versión de tienda siempre pregunta
+// S6 CAMBIOS (revisora 06:35, b): que la APK de GitHub ahora pregunte (P-31) no cambia cómo se tapa: sigue con colas «…1234»; alias solo
+// en la de tienda o con NEXO_DIAG_DEFAULT = 'ask' (como antes de P-31)
+function _modoAlias() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild()); }
 export function autoDiagEnabled() { var v = _lsGet(KEY_ON); if (v === '1') return true; if (v === '0') return false; return !_defaultAsk(); }
 /** ¿Falta contestar la pregunta única? (solo con NEXO_DIAG_DEFAULT = 'ask' y sin elección previa) */
-export function autoDiagNeedsAsk() { return _defaultAsk() && _lsGet(KEY_ON) == null; }
+// S6 P-31 (texto del dueño 13-12): «Ahora no» vuelve a preguntar UNA sola vez a los 7 días y después nunca (KEY_NO: hora del 1.er «Ahora no»;
+// 'nunca' tras el 2.º o si la persona lo cambió a mano en Perfil).
+export function autoDiagNeedsAsk() {
+  if (!_defaultAsk()) return false; var v = _lsGet(KEY_ON); if (v == null) return true; var no = _lsGet(KEY_NO);
+  return v === '0' && /^\d+$/.test(String(no || '')) && Date.now() - Number(no) >= _knob('NEXO_AUTODIAG_REASK_MS', 7 * 86400000);
+}
 /** Muestra la pregunta única (una vez). Devuelve true si la mostró. */
 // DECISIÓN 1 (01-12): onDone sigue con lo demás al contestar. 05-12 (bienvenida ≤ 40 s, ESTANDAR §1.9 l): ya no se pregunta en el arranque
 // de una instalación nueva, sino después del primer chat (primeros.js `nexbeat_bienvenida`: la fecha de la portada, '0' al terminar).
@@ -87,14 +96,15 @@ export function autoDiagAskOnce(onDone) {
     var row = document.createElement('div'); row.className = 'nx-ask-actions';
     var no = document.createElement('button'); no.id = 'nexo-diag-ask-no'; no.textContent = t('diag_ask_no', 'Ahora no'); no.className = 'nx-btn';
     var yes = document.createElement('button'); yes.id = 'nexo-diag-ask-yes'; yes.textContent = t('diag_ask_yes', 'Aceptar'); yes.className = 'nx-btn nx-btn-primary';
-    var done = function(on) { setAutoDiagEnabled(on); if (ov.parentNode) ov.parentNode.removeChild(ov); if (typeof onDone === 'function') { try { onDone(on); } catch (e) {} } };
+    var no1 = _lsGet(KEY_NO), done = function(on) { setAutoDiagEnabled(on); if (!on && no1 == null) _lsSet(KEY_NO, String(Date.now())); if (ov.parentNode) ov.parentNode.removeChild(ov); if (typeof onDone === 'function') { try { onDone(on); } catch (e) {} } };
     no.onclick = function() { done(false); }; yes.onclick = function() { done(true); };
     row.appendChild(no); row.appendChild(yes); box.appendChild(h); box.appendChild(p); box.appendChild(row); ov.appendChild(box); document.body.appendChild(ov);
     return true;
   } catch (e) { return false; }
 }
-export function setAutoDiagEnabled(on) { _lsSet(KEY_ON, on ? '1' : '0'); console.log('[AUTODIAG] ' + (on ? 'encendido' : 'apagado') + ' por el usuario'); _emit(); }
-export function autoDiagDevNx() { return _normId((typeof window !== 'undefined' && window.NEXO_DIAG_DEV) || DIAG_DEV_NX); }
+export function setAutoDiagEnabled(on) { _lsSet(KEY_ON, on ? '1' : '0'); _lsSet(KEY_NO, 'nunca'); console.log('[AUTODIAG] ' + (on ? 'encendido' : 'apagado') + ' por el usuario'); _emit(); }
+// S6 P-31 (cond. 2 revisora/validador 13-12): en una build real el desarrollador es la constante de la build; window.NEXO_DIAG_DEV solo en el simulador
+export function autoDiagDevNx() { return _normId((typeof window !== 'undefined' && autoDiagBuild() === 'dev' && window.NEXO_DIAG_DEV) || DIAG_DEV_NX); }
 
 // D1b (plan de diagnóstico 13-12 §3): ficha + eventos v2 + crudo solo alrededor de cada anomalía, tope 16 KB (core/diag/compose.js);
 // el texto completo de 40 KB solo con `crudo` (pedido del desarrollador). Devuelve { text, firma }.
@@ -114,7 +124,7 @@ function _salida(x) {
   var contactos = [], grupos = [];
   try { (_getBLEContacts() || []).forEach(function(c) { contactos.push({ nx: _normId(c.nexoId || c.deviceUUID), name: c.name || c.displayName || '' }); }); } catch (e) {}
   try { var gs = window.bleInterface && window.bleInterface.groups; if (gs && gs.list) Object.keys(gs.list).forEach(function(id) { grupos.push({ gr: id, name: (gs.list[id] && gs.list[id].name) || '' }); }); } catch (e) {}
-  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos, modo: _defaultAsk() ? 'alias' : 'cola' });
+  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos, modo: _modoAlias() ? 'alias' : 'cola' });
 }
 
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).
@@ -154,12 +164,13 @@ export function autoDiagReport(kind, info, op) {
     console.log('[AUTODIAG] síntoma «' + kind + '»: firma conocida y abierta ' + fm.id + ' → no se manda (va al resumen diario)'); // i18n-ok: registro
     return 'silenciado';
   }
-  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info);
-  if (viaCh) { try { diagChannelSend(kind, infoOut, text, autoDiagBuild()); } catch (e) {} }
+  // S6 (E-6, hermano de autodiag.js:157): el TIPO de síntoma también sale por la red de salida (p. ej. «zombi_nx…» llevaba el ID entero)
+  var text = _salida(_compose(kind, info, full, fm, crudo)), infoOut = _salida(info), symOut = _salida(kind);
+  if (viaCh) { try { diagChannelSend(symOut, infoOut, text, autoDiagBuild()); } catch (e) {} }
   if (isDev) {
-    _store({ from: me, at: now, sym: kind, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
+    _store({ from: me, at: now, sym: symOut, info: infoOut, build: autoDiagBuild(), text: text, seen: false, local: true });
   } else if (devOk) {
-    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: kind, info: infoOut, build: autoDiagBuild(), at: now, text: text });
+    var wire = JSON.stringify({ type: 'nexo_diag', v: 1, sym: symOut, info: infoOut, build: autoDiagBuild(), at: now, text: text });
     id = _sendTextTo(dev, wire, '', true);
     if (!id) { if (!viaCh) return 'no_envio'; }
     else _ackIds[id] = now;
@@ -221,17 +232,20 @@ function _askPeer(kind, info, now) {
   var via = 'none'; try { via = bi && typeof bi.linkOf === 'function' ? bi.linkOf(nx) : 'none'; } catch (e) {}
   if (via === 'none') return; // sin camino ahora: no se deja un pedido pendiente que llegaría tarde
   _pairAsked[nx] = now;
-  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, sym: kind, at: now }), '', true);
+  var id = _sendTextTo(nx, JSON.stringify({ type: 'nexo_diag', v: 1, req: 1, sym: _salida(kind), at: now }), '', true);
   // su confirmación no cuenta como «el contacto ya confirma» para la espera de reenvíos (ble_ack._applyAck)
   if (id && bi) { bi._noBackoffAckIds = bi._noBackoffAckIds || new Set(); bi._noBackoffAckIds.add(id); if (bi._noBackoffAckIds.size > 50) bi._noBackoffAckIds.delete(bi._noBackoffAckIds.values().next().value); }
   console.log('[AUTODIAG] pido a ' + nx + ' su diagnóstico (síntoma «' + kind + '», camino ' + via + ')' + (id ? '' : ': no salió'));
 }
-function _pairRequest(from, k) {
+function _pairRequest(from, k, e2e) {
   var now = Date.now(), sym = String(k.sym || 'sintoma').replace(/[^a-z_]/gi, '').substring(0, 30) || 'sintoma';
   if (!_isContact(from)) return 'no_contacto';
   if (now - (_pairGot[from] || 0) < _knob('NEXO_AUTODIAG_PAIR_MS', PAIR_ASK_MS)) return 'reciente';
   _pairGot[from] = now;
-  var op = (k.crudo === 1 && from === autoDiagDevNx()) ? { crudo: true } : null; // D1b resto: solo el desarrollador pide el completo
+  // S6 P-31 (cond. 2): el completo solo si lo pide el desarrollador (constante de la build) por E2E Y el probador dice «Aceptar» en ese
+  // pedido; sin «Aceptar» va el de 16 KB. La pregunta espera el texto del dueño: hasta entonces no hay «Aceptar» y siempre va el de 16 KB.
+  var op = (k.crudo === 1 && e2e === true && from === autoDiagDevNx() && _crudoConsentido(from)) ? { crudo: true } : null;
+  if (k.crudo === 1 && !op) console.log('[AUTODIAG] ' + from + ' pidió el diagnóstico completo: sin consentimiento en este pedido, va el de 16 KB');
   // 3172 (diag. automático del Motorola nx0x4029e6 3170 27-11 16:54, «par:zombi» pedido por el S24): el pedido llegó con la app recién
   // abierta (entre los 97 sobres guardados en segundo plano) y el diagnóstico se armó a los 0,6 s de arrancar: sin REGISTRO NATIVO ni
   // SESIÓN ANTERIOR (se leen del disco a los 0,5 s, en segundo plano) y con medio segundo de registro: no explicaba nada del zombi.
@@ -262,8 +276,9 @@ export function autoDiagPedirCrudo(nx) {
 }
 
 // Lo que llega de un probador (main.js, mensaje oculto nexo_diag ya descifrado): a la bandeja, nunca al chat
-export function autoDiagReceived(fromNx, k) {
-  if (k && k.v === 1 && k.req === 1) { var fr = _normId(fromNx); if (/^nx[0-9a-z]{8}$/.test(fr)) _pairRequest(fr, k); return true; } // 3020 (B)
+function _crudoConsentido() { return false; } // S6: pregunta al probador en cada pedido completo (texto pendiente del dueño)
+export function autoDiagReceived(fromNx, k, e2e) {
+  if (k && k.v === 1 && k.req === 1) { var fr = _normId(fromNx); if (/^nx[0-9a-z]{8}$/.test(fr)) _pairRequest(fr, k, e2e); return true; } // 3020 (B)
   if (!k || k.v !== 1 || typeof k.text !== 'string') return false;
   var from = _normId(fromNx);
   if (!/^nx[0-9a-z]{8}$/.test(from)) return false;

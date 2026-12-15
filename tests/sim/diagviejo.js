@@ -20,7 +20,14 @@ const { importSrc } = require('./srcmod');
   global.CustomEvent = global.CustomEvent || function CE(n) { this.type = n; };
   global.document = global.document || { addEventListener: noop, removeEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: () => ({ style: {}, classList: { add: noop, remove: noop }, addEventListener: noop, appendChild: noop, setAttribute: noop }), body: { appendChild: noop }, documentElement: { style: {} }, visibilityState: 'visible' };
   global.window.NEXO_BUILD = '3110';
+  // S6 P-31: en una APK (build numérica) el diagnóstico espera la elección del usuario; aquí el probador ya dijo «sí»
+  mem['nexo_autodiag'] = '1';
   const m = await importSrc('ui/autodiag.js');
+  // V0 (S6 P-31, dueño 13-12): APK de GitHub (build numérica) sin elección → apagado y pregunta; con «sí» guardado → encendido
+  delete mem['nexo_autodiag'];
+  r.V0_sin_eleccion_apagado = m.autoDiagEnabled() === false && m.autoDiagNeedsAsk() === true;
+  mem['nexo_autodiag'] = '1';
+  r.V0_con_si_encendido = m.autoDiagEnabled() === true && m.autoDiagNeedsAsk() === false;
   // V1: con una versión más nueva anunciada por el actualizador, no se manda nada
   mem['nexo_upd_avail'] = JSON.stringify({ build: 3111, url: 'https://x/y.apk' });
   r.V1_vieja_sintoma = m.autoDiagReport('zombi', 'nx0g6ef54e');
@@ -65,7 +72,7 @@ const { importSrc } = require('./srcmod');
     r.V3_quedan = rd.onlyLatest(list, r.V3_ultima).map((e) => e.build || '?');
     v3 = r.V3_ultima === 3109 && r.V3_quedan.join(',') === '3109,3110,?';
   } catch (e) { r.V3_error = String(e && e.message).slice(0, 120); }
-  r.resultado = v1 && v2 && v3 && v4 && v5 ? 'OK' : 'FALLO';
+  r.resultado = r.V0_sin_eleccion_apagado && r.V0_con_si_encendido && v1 && v2 && v3 && v4 && v5 ? 'OK' : 'FALLO';
   console.log('DIAGVIEJO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('DIAGVIEJO ' + JSON.stringify({ prueba: 'diagviejo', error: String(e && e.stack || e).slice(0, 500), resultado: 'FALLO' })); process.exit(1); });

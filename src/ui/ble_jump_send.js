@@ -90,7 +90,7 @@ export const BLE_JUMP_METHODS = {
         (l && Array.isArray(l.l) ? l.l : []).forEach(function(e) {
           if (e && typeof e.id === 'string' && typeof e.nx === 'string' && now - (Number(e.ts) || 0) < RO_TTL_MS && !self._relayedOut.has(e.id)) self._relayedOut.set(e.id, { nx: _normId(e.nx), ts: Number(e.ts) });
         });
-      }).catch(function() {}).then(function() { self._roLoaded = true; });
+      }).catch(function() {}).then(function() { self._roLoaded = true; self._bridgeRearm(); });
     }
     return self._relayedOut;
   },
@@ -125,6 +125,15 @@ export const BLE_JUMP_METHODS = {
     self._brTimers.set(msgId, setTimeout(function() { self._brTimers.delete(msgId); self._bridgeCheck(msgId, nx, via, n); }, Math.min(base * Math.pow(2, n - 1), BR_TOPE_MS)));
     if (self._brTimers.size > RO_MAX) { var k = self._brTimers.keys().next().value; clearTimeout(self._brTimers.get(k)); self._brTimers.delete(k); }
   },
+  // S10 (P-1, prueba 3341): la vigilancia era un setTimeout que no sobrevivía a reiniciar: lo que un puente custodió y tiró se quedaba
+  // en ✓ para siempre. Al cargar la lista de disco (arranque; es el único sitio que la llama: S10 CAMBIOS revisora 05:08) se vuelve a armar,
+  // una sola por id (c4: idempotente); si cambia la ruta, _bridgeCheck ya mira otra vez con la vigilancia en curso
+  _bridgeRearm() {
+    var self = this;
+    if (!self._relayedOut || !self._roLoaded) return;
+    self._brTimers = self._brTimers || new Map();
+    self._relayedOut.forEach(function(v, id) { if (!self._brTimers.has(id)) self._bridgeWatch(id, v.nx, null, 1); });
+  },
   _bridgeCheck(msgId, nx, via, n) {
     var self = this, ack = self.ackSystem, rel = self.relay;
     if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return;
@@ -132,8 +141,15 @@ export const BLE_JUMP_METHODS = {
     if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
     var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
     if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(msgId)) { otraVez(); return; }
+    // S10 (p1 validador 22:25): UN solo dueño de la espera por msgId: la misma entrada (nx|id) de _syncResent que usa la reoferta de
+    // palomitas (_syncReofrecer/_syncApply). Si la sincronía lo acaba de reofrecer, aquí no sale; lo que sale aquí la apunta y la
+    // sincronía no lo repite (antes los dos podían mandar el mismo id a la vez).
+    var rs = ack._syncResent || (ack._syncResent = new Map()), rk = _normId(nx) + '|' + msgId, r0 = rs.get(rk), t0 = Date.now();
+    if (r0 && t0 - r0.at < r0.wait) { otraVez(); return; }
+    // S10 CAMBIOS (revisora 05:08, punto 5): solo se anota si algo SALE (antes se anotaba aunque no hubiera ruta y retrasaba la reoferta 60-120 s)
+    var marca = function() { rs.set(rk, { at: t0, wait: Math.min(Math.max((r0 && r0.wait) || 60000, 60000) * 2, 30 * 60000) }); };
     var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
-    if (dev) { self._resendRelayedDirect(nx, dev); otraVez(); return; }
+    if (dev) { marca(); self._resendRelayedDirect(nx, dev); otraVez(); return; }
     var hop = rel && rel.relayHop(nx);
     if (!hop) { console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sin otra ruta ahora; se vuelve a mirar'); otraVez(); return; }
     _vaultLoadMessages(nx).then(function(msgs) {
@@ -149,6 +165,7 @@ export const BLE_JUMP_METHODS = {
         : (m.attachmentType ? JSON.stringify({ type: 'attachment', attachmentType: m.attachmentType, payload: m.attachmentPayload, meta: m.attachmentMeta || {} }) : (m.content || ''));
       if (!txt) return;
       console.warn('[JUMP] ' + msgId + ' sin ✓✓ de ' + nx + (via ? ' tras la custodia de ' + via : '') + ': sale otra vez por ' + hop.via);
+      marca();
       return self._sendViaRelay(nx, txt, msgId, m.seq, n + 1).catch(function() { otraVez(); });
     }).catch(function() { otraVez(); });
   },

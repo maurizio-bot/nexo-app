@@ -7,7 +7,7 @@
  * Colgar. Con la app en segundo plano, aviso de mensaje «Llamada de X (estás en otra llamada)».
  */
 import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdLabel, holdButton, replyButton, mergeButton } from './calls_ui.js';
-import { mergeKey, confNotice, callShownName, callToast } from './call_join_ui.js';
+import { callingLabel, mergeKey, confNotice, callShownName, callToast } from './call_join_ui.js';
 import { bridgeOf } from './call_bridge.js';
 import { closeCallReply } from './call_reply.js';
 import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
@@ -90,7 +90,7 @@ function _render(st) {
     bt.appendChild(callButton(st.video ? 'cam' : 'phone', t('call2_accept', 'Contestar'), 'call-accept', function() { calls.accept(); }, 'nc-green'));
     _notifyHidden(st);
   } else if (st.state === 'calling') {
-    status.textContent = st.video ? t('call_videocalling', 'Videollamada…') : t('call_calling', 'Llamando…');
+    status.textContent = callingLabel(st, st.video ? t('call_videocalling', 'Videollamada…') : t('call_calling', 'Llamando…'));
     bt.appendChild(callButton('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { calls.hangup(); }, 'nc-red'));
   } else {
     var upd = function() { var s = calls.state(); if (s && s.startedAt) { var hl = holdLabel(s); status.textContent = (hl ? hl + ' · ' : '') + _fmt((Date.now() - s.startedAt) / 1000); } };
