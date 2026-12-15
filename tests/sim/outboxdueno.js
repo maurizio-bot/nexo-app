@@ -38,6 +38,19 @@ const { importSrc } = require('./srcmod');
   // cableado: _resendPendingMessages usa el filtro
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src/ui/ble_messages.js'), 'utf8');
   r.cableado = /_sinDuplicarBandeja\(/.test(src);
+  // CI 3501 (rev/faba0f0): las pruebas montan BLEInterface sin BLE_OUTBOX_METHODS (PUENTECOLA, JUMPDEAD): toda llamada a un método
+  // _outbox*/_sinDuplicarBandeja fuera de ble_outbox.js va protegida (typeof … === 'function' o try) y sin él la lista pasa igual
+  const fs = require('fs'), path = require('path');
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
+  const huecos = [];
+  walk(path.join(__dirname, '..', '..', 'src')).filter((f) => f.endsWith('.js') && !/ble_outbox\.js$/.test(f)).forEach((f) => {
+    fs.readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
+      const re = /\.(_outbox\w+|_sinDuplicarBandeja)\(/g; let mm;
+      while ((mm = re.exec(l))) { const n = mm[1]; if (!(new RegExp("typeof [\\w.]+\\." + n + " === 'function'").test(l) || /try\s*\{/.test(l.slice(0, mm.index)))) huecos.push(path.basename(f) + ':' + (i + 1) + ' ' + n); }
+    });
+  });
+  r.sin_huecos_de_metodo = huecos.length === 0;
+  if (huecos.length) r.huecos = huecos;
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('OUTBOXDUENO ' + JSON.stringify(r));
