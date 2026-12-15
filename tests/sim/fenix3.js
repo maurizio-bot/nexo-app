@@ -38,7 +38,7 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } };
-      win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; win.NEXO_FENIX_TEST = FX; win.confirm = () => true;
+      win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {}; win.NEXO_FENIX_TEST = FX; win.NEXO_FENIX_ENTORNO = false; /* S3 r4 (rojo #3500): esta prueba es la Fase 3 de ANTES del Entorno (recuperar con la MISMA llave, aviso «No fue él» de 24 h); con FE_ON_DEFAULT = true la cuenta se recupera con llave NUEVA (sucesión, por diseño) y ese flujo lo prueba fenixentorno.js */ win.confirm = () => true;
     },
   });
   const win = dom.window;
