@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "248ee3e7-6bc9-5537-944d-7ad4f9ebebe8",
+   "tema": "btcopias-r3",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-15T07:13:50.111Z",
+   "vivo": "2026-12-15T07:13:50.111Z"
+  }
+ ]
 }
