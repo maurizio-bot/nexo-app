@@ -34,3 +34,35 @@ En NEXO el NEXO ID ya sale de la clave (`nexoIdMatchesPk`), así que la clave se
 - pk que no da el NEXO ID, firma mala o no-contacto ⇒ se ignora y no crea solicitud;
 - `kx` frente a una clave ya puesta ⇒ se ignora;
 - con e1 ⇒ ≤ 1 aviso/min.
+
+## r2: CAMBIOS (4) de la revisora (12:36) y decisión del dueño (12:32: opción b)
+
+1. **Sin verificar (dueño, opción b).** `nexoIdMatchesPk` ata solo unos 41 bits (`ble_helpers.js:145-156`), así que no autentica.
+   - La clave que llega por NET entra marcada `kv:'net'`, «sin verificar» (como `net_req.js:62-67`).
+   - La UI muestra un aviso visible en el chat hasta que se compara el número de seguridad. Entonces queda verificado.
+   - Los pendientes se envían en ese momento, sin esperar.
+   - Una clave que llega por BLE o Jump, en persona, quita la marca.
+   - Las cuentas viejas siguen la adenda: no hay kx por buzón.
+2. **Metadatos.** Esto se dice tal cual en la UI de ayuda y en `docs/INVESTIGACION.md`:
+   - `_reqAesKey(to)` sale del ID. Quien sepa el ID abre `kq`/`kx`, pero su contenido es la clave pública, que es pública.
+   - La etiqueta diaria `_reqTagPub(to, día)` deja ver que «alguien busca la clave de X» ese día.
+   - No viaja ningún texto ni ningún dato del remitente aparte de su ID y su pk.
+3. **Replay.**
+   - La firma cubre `kx|from|to|pk|ts|nonce`, ligada al destinatario.
+   - Se acepta solo si `|ts − ahora| ≤ 10 min`.
+   - Una caché de nonces vistos (24 h, tope 512, en `_onReq`) niega el repetido.
+4. **DoS.**
+   - Formato y tamaño se comprueban primero; la firma después; el trabajo caro (vault, `_kxGot`) al final.
+   - 1 `kx` aceptado por contacto cada 10 min.
+   - Tope global de 30 `kq` respondidos por hora.
+   - A un no-contacto no se le contesta nada y no se crea solicitud.
+
+**Menores:**
+- a) Nexbeat: Jump, BLE y `_sendKx` siguen igual; el buzón se añade, no reemplaza.
+- b) `!e.e1` se quita solo cuando el camino es NET.
+
+**Rojas añadidas:**
+- pk con el mismo ID y firma de otra clave ⇒ se niega;
+- replay con ts viejo o nonce repetido ⇒ se niega;
+- `kq` de un no-contacto ⇒ sin respuesta;
+- `kx` por NET ⇒ queda `kv:'net'`, no «verificado».
