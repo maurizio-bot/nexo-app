@@ -259,7 +259,8 @@ export const BLE_RECEIVE_METHODS = {
       // (3012: a «solo dime quién eres» —id— se contesta ligero; el completo va al agregar o al escribirse)
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
       // (03-12: ni a una respuesta completa, rp: con MTU 23 los dos se contestaban en bucle sin fin; ble_keys.js `_sendKx`)
-      if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true);
+      // S10 (nit revisora 19:10): la respuesta espera a la prueba (kxSt, tras _kxProofMark) para que un contacto reciba el nombre
+      if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) kxSt.then(function() { self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true); });
       // Seguridad 07-12 (código rotativo v2): tras comprobar la clave (kx firmado), su llave si es contacto aceptado y, si no tiene
       // la mía de ahora, se le manda en un kx ligero (solo si no se le acaba de contestar arriba)
       var answered = !!(p.rq || (p.j && !p.lt && !p.nk && !p.rp)), devR = data.deviceId;
