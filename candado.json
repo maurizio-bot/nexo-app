@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "60176c6a-f5f4-52fa-8a21-3bd5875d8407",
-   "tema": "publicar-fenix-btcopias",
-   "archivos": [
-    "src/",
-    "tests/"
-   ],
-   "at": "2026-12-15T05:30:43.440Z",
-   "vivo": "2026-12-15T05:30:52.449Z"
-  }
- ]
+ "paquetes": []
 }
