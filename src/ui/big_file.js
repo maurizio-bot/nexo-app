@@ -58,7 +58,10 @@ export function bigEnlaceOk(linkNx, from) { var l = _nid(linkNx), f = _nid(from)
 export function bigShaDe(from, id) {
   return _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
     var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
-    var h = m && m.attachmentMeta && m.attachmentMeta.big && typeof m.attachmentMeta.big.h === 'string' && /^[0-9a-f]{64}$/i.test(m.attachmentMeta.big.h) ? m.attachmentMeta.big.h : '';
+    // #3481: el receptor guarda el grande con la meta en el contenido (el JSON del mensaje, ya abierto E2E), no en attachmentMeta
+    var big = m && m.attachmentMeta && m.attachmentMeta.big;
+    if (m && !big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
+    var h = big && typeof big.h === 'string' && /^[0-9a-f]{64}$/i.test(big.h) ? big.h : '';
     if (!h) console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja o mensaje aún no llegado): sin comprobar el contenido');
     return h;
   });

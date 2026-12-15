@@ -122,7 +122,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
   }
   // S10 (P-29, p2/p3) también por Wi-Fi Direct: B monta el grupo con el emisor del enlace (A) y el SHA-256 del .enc de la meta E2E
   if (WD) { const wh = B.native.calls.filter((c) => c.name === 'wifiDirectHost' && c.args && c.args.bigToken);
-    r.wd_emisor_y_sha = wh.length > 0 && wh.every((c) => c.args.from === A.win.bleInterface.localNexoId && /^[0-9a-f]{64}$/i.test(c.args.sha || '')); }
+    r.wd_emisor_y_sha = wh.length > 0 && wh.every((c) => c.args.from === A.win.bleInterface.localNexoId.toLowerCase() && /^[0-9a-f]{64}$/i.test(c.args.sha || '')); }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const ok = r.pequeno_antes && r.pequeno_despues && r.texto_despues && (NOROUTE ? (!!r.aviso && r.no_hay_tarjeta) :
     (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega &&
