@@ -14,13 +14,13 @@ export const fenixCarrilMixin = {
     var dev = this._readyDevice(nx, 'archivo');
     if (!dev) return null;
     var c = _claseCarril(dev), m = this._carrilFx || (this._carrilFx = {}), k = m[nx], now = Date.now();
-    if (!k) { m[nx] = { c: c, at: 0 }; return dev; }
-    if (k.c === c) return dev;
+    if (!k) { m[nx] = { c: c, at: 0, d: dev }; return dev; }
+    if (k.c === c) { k.d = dev; return dev; }
     if (now - k.at < this.cfg.segColdMs) {
       if (k.c === 'bt') { var bt = this._readyDevice(nx); if (bt) return bt; }
-      else if (this.ble && typeof this.ble._caminoListo === 'function' && this.ble._caminoListo(nx, k.c)) return null; // otra vuelta
+      else if (k.d && this.ble && typeof this.ble._caminoListo === 'function' && this.ble._caminoListo(nx, k.c)) return k.d; // (revisora 04:30 (a)) sigue por el de antes
     }
-    m[nx] = { c: c, at: now };
+    m[nx] = { c: c, at: now, d: dev };
     return dev;
   },
   // 3448: hasta cuándo está enfriado un custodio por ESE carril (el enfriamiento es de la clase que falló: el mismo relé net: también)

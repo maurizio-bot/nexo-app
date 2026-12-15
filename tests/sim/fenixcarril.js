@@ -72,7 +72,7 @@ const { importSrc, buildDir } = require('./srcmod');
     _getDeviceState: (d) => ({ state: d === MAC ? 'ready_to_chat' : 'connected' }) };
   const a1 = fx7._devArchivo(NX); best = 'lan:' + NX; const a2 = fx7._devArchivo(NX); best = MAC; const a3 = fx7._devArchivo(NX);
   best = 'lan:' + NX; const a4 = fx7._devArchivo(NX);
-  ok('F7_un_cambio_por_ventana', a1 === MAC && a2 === 'lan:' + NX && a3 === null && a4 === 'lan:' + NX, JSON.stringify([a1, a2, a3, a4]));
+  ok('F7_un_cambio_por_ventana', a1 === MAC && a2 === 'lan:' + NX && a3 === 'lan:' + NX && a4 === 'lan:' + NX, JSON.stringify([a1, a2, a3, a4])); // a3: sigue por el Wi-Fi de antes (listo), no vuelve al BT
   lanL = false; best = MAC; const a5 = fx7._devArchivo(NX);
   ok('F7_carril_de_antes_caido_cambia', a5 === MAC, String(a5));
   fx7._carrilFx[NX].at = Date.now() - 400000; lanL = true; best = 'lan:' + NX;
