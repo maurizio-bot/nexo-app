@@ -469,6 +469,7 @@ class NetBg(
         if (outbox.set(list, myToken, wakeUrl, ridKeys, epochS)) {
             outboxChanged()
             val n = outbox.size()
+            if (n > before) BlePerfil.marca(System.currentTimeMillis()) // F7 c2: mensaje nuevo en bandeja = modo alto YA (flanco)
             if (n > 0 || before > 0) log("Bandeja de salida: $n mensaje(s) pendiente(s) quedan a cargo del teléfono (salen por internet aunque NEXO se duerma)")
         }
         if (running) synchronized(lock) { lock.notifyAll() }

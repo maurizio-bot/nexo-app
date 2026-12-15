@@ -23,10 +23,14 @@ import android.os.Looper
 object ScanRunner {
     init { // F7: con llamada activa, modo alto; al cambiar el modo se reinicia escaneo y anuncio (sin tocar GATT)
         BlePerfil.registra("llamada") { BleService.inCall }
-        BlePerfil.programa = { ms, f -> handler.postDelayed({ f() }, ms) }
+        BlePerfil.programa = { ms, r -> handler.postDelayed(r, ms) }
+        BlePerfil.cancela = { r -> handler.removeCallbacks(r) }
         BlePerfil.alCambiar { perfilCambio(); BleService.live?.perfilCambio() }
     }
-    @Synchronized private fun reiniciaEscaneo() { if (scanner != null) arranca(filtrado) }
+    // c1: el reinicio por flanco respeta el cupo de Android (≤ 4 arranques/30 s de TODA la app: nadie más llama a startScan); si no cabe, se aplaza
+    private val reinicio by lazy { ReinicioEscaneo({ t -> hub.foto(t).en30 }, { reinicioYa() }, { ms, r -> handler.postDelayed(r, ms) }, { r -> handler.removeCallbacks(r) }) }
+    @Synchronized private fun reinicioYa() { if (scanner != null) arranca(filtrado) }
+    private fun reiniciaEscaneo() { reinicio.flanco(now()) }
     private fun perfilCambio() { handler.post { reiniciaEscaneo() } }
     /** Quien escucha los resultados del escaneo (sea quien sea el que lo pidió: un escaneo sirve a todos). */
     interface Sink {

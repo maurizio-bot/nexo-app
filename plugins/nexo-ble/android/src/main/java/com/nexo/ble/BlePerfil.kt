@@ -11,6 +11,7 @@ package com.nexo.ble
  */
 object BlePerfil {
     const val OCIOSO_MS = 30_000L
+    const val REVISA_MS = 5_000L // mientras esté alto se mira cada 5 s (UN solo aviso en cola): la histéresis nunca se acorta más de eso
     const val BALANCED = 1
     const val LOW_LATENCY = 2
     private val fuentes = java.util.concurrent.ConcurrentHashMap<String, () -> Boolean>()
@@ -26,24 +27,49 @@ object BlePerfil {
     private val escuchas = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     @Volatile private var ultimoAlto = false
     /** Android lo pone: ejecuta algo dentro de `ms` (el Handler del escaneo); en pruebas, un reloj falso. */
-    @Volatile var programa: ((Long, () -> Unit) -> Unit)? = null
+    @Volatile var programa: ((Long, Runnable) -> Unit)? = null
+    /** Quita el aviso pendiente (el Handler: removeCallbacks). Así hay UNO solo en cola aunque evalua() se llame mil veces. */
+    @Volatile var cancela: ((Runnable) -> Unit)? = null
+    private val vuelve = Runnable { evalua() }
     fun alCambiar(f: () -> Unit) { escuchas.addIfAbsent(f) }
     fun evalua(now: Long = System.currentTimeMillis()) {
-        val a = alto(now)
+        val a = apunta(now)
         val cambio = synchronized(this) { val c = a != ultimoAlto; ultimoAlto = a; c }
         if (cambio) escuchas.forEach { try { it() } catch (e: Throwable) { } }
-        if (a) programa?.invoke(OCIOSO_MS + 1_000L) { evalua() } // mientras esté alto se vuelve a mirar: así baja solo al quedar ocioso
+        cancela?.invoke(vuelve)
+        if (a) programa?.invoke(REVISA_MS, vuelve) // mientras esté alto se vuelve a mirar: así baja solo al quedar ocioso
     }
 
     fun hayActividad(): Boolean = fuentes.values.any { try { it() } catch (e: Throwable) { true } } // ante la duda, alto
 
     /** ¿Modo alto ahora? Activo ahora o dentro de [OCIOSO_MS] de la última actividad (histéresis). */
-    fun alto(now: Long, activoAhora: Boolean = hayActividad()): Boolean {
-        if (activoAhora) ultimoActivo = now
-        return alto(activoAhora, ultimoActivo, now)
-    }
+    fun alto(now: Long, activoAhora: Boolean = hayActividad()): Boolean = alto(activoAhora, ultimoActivo, now) // lectura PURA: no apunta nada
+    /** La única que apunta «hubo actividad» (la llama evalua); alto() solo lee. */
+    private fun apunta(now: Long): Boolean { val a = hayActividad(); if (a) ultimoActivo = now; return alto(a, ultimoActivo, now) }
     fun alto(activo: Boolean, ultimo: Long, now: Long): Boolean = activo || now - ultimo < OCIOSO_MS
     /** Escaneo: SCAN_MODE_LOW_LATENCY = 2, SCAN_MODE_BALANCED = 1. El anuncio usa AdvertiseSettings.ADVERTISE_MODE_* explícitas (BleService). */
     fun modo(alto: Boolean): Int = if (alto) LOW_LATENCY else BALANCED
-    fun reinicia() { fuentes.clear(); escuchas.clear(); programa = null; ultimoAlto = false; ultimoActivo = Long.MIN_VALUE / 2 }
+    fun reinicia() { fuentes.clear(); escuchas.clear(); programa = null; cancela = null; ultimoAlto = false; ultimoActivo = Long.MIN_VALUE / 2 }
+}
+
+/**
+ * F7 c1 (= b1 del validador): Android niega el escaneo de una app que lo arranca más de 5 veces en 30 s (error 2, sin aviso: BLE ciego).
+ * Cada flanco de modo pide un reinicio; solo se hace si caben (≤ SCAN_PER_30S en la ventana, contando TODO arranque de la app); si no,
+ * se aplaza (un solo reintento en cola) hasta que quepa, y al hacerlo se lee el modo vigente. Nunca se para el escaneo para cambiarlo.
+ */
+class ReinicioEscaneo(
+    private val en30: (Long) -> Int,
+    private val arranca: () -> Unit,
+    private val programa: (Long, Runnable) -> Unit,
+    private val cancela: (Runnable) -> Unit,
+    private val reintentoMs: Long = 2_000L,
+) {
+    private val reintento = Runnable { flanco(System.currentTimeMillis()) }
+    @Volatile var aplazados = 0
+    fun flanco(now: Long) {
+        cancela(reintento)
+        if (en30(now) < LinkConf.SCAN_PER_30S) arranca()
+        else { aplazados++; programa(reintentoMs, reintento) }
+    }
+    fun reintentoYa(now: Long) = flanco(now)
 }
