@@ -209,6 +209,7 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   var e = this.peer.get(nx) || { r: {}, alt: null, at: 0 }, now = Date.now();
   e.r[p.c] = { r: p.r, at: now }; e.alt = alt; e.at = now;
   this.peer.set(nx, e);
+  if ((p.r === 'i' || p.r === 'm') && p.c !== 'net' && p.c !== 'p2p') this._acelerar(nx, p.c, now); // F5 e2: su aviso adelanta MIS lecturas; no decide mi rango
   if (p.c === 'ble' && this._enPruebaBle(nx)) this._finPrueba(nx, 'lo mide él (' + p.r + ')');
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
@@ -338,11 +339,17 @@ export function estTxt(e) {
   return p.join(' · ');
 }
 
-// Rango efectivo de un camino = el peor entre el mío y el que me dijo él (vigente 2 min)
+// F5 (diseño APR+CONF 15-12): el rango con el que DECIDO un camino es SOLO mi medida (QUIC RFC 9000 §9, ICE RFC 7675: cada lado decide con
+// sus propias comprobaciones). Lo que me dice el par (vigente 2 min) es una PISTA: marca el camino «dudoso» y acelera mi sonda, nunca cambia
+// el camino por sí sola (antes el «m» ajeno mandaba aunque yo midiera bueno y podía poner internet de pago delante de uno gratis).
 // op.sinPrueba (diag 3302): sin contar la prueba del Bluetooth (elegir() la recibe aparte y no la confunde con un MALO medido)
 CalidadLive.prototype.rangoDe = function(nx, carril, op) {
   if (carril === 'ble' && !(op && op.sinPrueba) && this._enPruebaBle(nx)) return 'm';
-  var mio = this.c.rango(nx, carril), e = this.peer && this.peer.get(nx), suyo = null;
+  return this.c.rango(nx, carril);
+};
+// La pista del par ('b'|'i'|'m'|null): su último aviso vigente de ese camino, si no lo desmiente mi medida posterior
+CalidadLive.prototype.pistaDe = function(nx, carril) {
+  var e = this.peer && this.peer.get(nx), suyo = null;
   if (e && e.r[carril] && Date.now() - e.r[carril].at < CQ_VIGENTE_MS) suyo = e.r[carril].r;
   // E3: lo que me dijo de un enlace que luego se cayó y volvió (mi medida empezó después) ya no cuenta: si no, un «malo» viejo
   // haría saltarse el enlace nuevo hasta 2 min. Mi reloj y el suyo no se mezclan: los dos `at` son de este teléfono.
@@ -353,8 +360,10 @@ CalidadLive.prototype.rangoDe = function(nx, carril, op) {
   // (el Vivo dijo «ble=m» al reconectar y todo fue por internet 2 min con el texto entregado por Bluetooth en 209 ms). Uno nuevo, sí.
   var okb = carril === 'ble' && this._okBle && this._okBle.get(_nid(nx));
   if (suyo && okb && okb > e.r[carril].at) suyo = null;
-  return peor(mio, suyo);
+  return suyo;
 };
+// Para mostrar (cabecera): el peor entre mi medida y la pista del par = «dudoso» (amarillo); NO decide caminos
+CalidadLive.prototype.rangoVisible = function(nx, carril) { return peor(this.rangoDe(nx, carril), this.pistaDe(nx, carril)); };
 // Acuse que volvió rápido por el Bluetooth de ese contacto (ble_ack_bt._btRttNote): el enlace funciona de verdad ahora
 CalidadLive.prototype.okBle = function(nx, ms) {
   nx = _nid(nx); if (!nx) return;
@@ -457,6 +466,27 @@ CalidadLive.prototype.p2p = function(nx, p2p, now) {
   p2p.rtt(nx).then(function(ms) { if (typeof ms === 'number') self._anotar(nx, 'p2p', { rtt: ms }, Date.now()); }).catch(function() {});
 };
 
+// F5 etapa 2: la pista del par («i»/«m») acelera mi medida propia: lecturas cada 1 s durante 10 s (en vez de cada 5 s) para que MI
+// medida confirme o descarte rápido. Tope: 1 ráfaga por (par, camino) cada 60 s (100 «m» seguidos = 1 sola ráfaga). Nunca cambia camino ni rango.
+var RAFAGA_MS = 10000, RAFAGA_TOPE_MS = 60000, RAFAGA_TICK_MS = 1000;
+CalidadLive.prototype._acelerar = function(nx, carril, now) {
+  var m = this._rafaga || (this._rafaga = new Map()), k = nx + '|' + carril, ini = m.get(k);
+  if (ini != null && now - ini < RAFAGA_TOPE_MS) return false;
+  m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
+  this._rafagas = (this._rafagas || 0) + 1;
+  // UNA sola ráfaga global: varios pares con «m» solo alargan su fin (un tick de 1 s lee a todos), no abren un temporizador por par
+  var self = this;
+  this._rafFin = Math.max(this._rafFin || 0, now + RAFAGA_MS);
+  if (this._rafTimer) return true;
+  var t = this._rafTimer = setInterval(function() {
+    var n = Date.now();
+    if (n >= self._rafFin) { clearInterval(t); self._rafTimer = null; return; }
+    self._rafTicks = (self._rafTicks || 0) + 1;
+    try { self.tick(n); } catch (e) {}
+  }, RAFAGA_TICK_MS);
+  if (t && t.unref) t.unref();
+  return true;
+};
 CalidadLive.prototype.tick = function(now) {
   var ble = this.ble, self = this, vistos = {};
   try { this._estCambio(now); } catch (e) {} // P2

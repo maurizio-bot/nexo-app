@@ -84,13 +84,13 @@ const { importSrc } = require('./srcmod');
   r.Q10_bueno_sin_aviso = QA.aviso('nxbbbbbbbb') === null && bA.sent.length === 0;
   for (let i = 0; i < 3; i++) { QA.rssi.set('nxbbbbbbbb', { media: -86, pend: -1, at: Date.now() }); QA.tick(n3 += 5000); }
   const aA = QA.aviso('nxbbbbbbbb'), aB = QB.aviso('nxaaaaaaaa');
-  r.Q10_avisa_y_contesta = bA.sent.length >= 1 && bB.sent.length >= 1 && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
-  r.Q10_misma_alternativa = !!(aA && aB && aA.alt === 'net' && aB.alt === 'net' && aA.carril === 'ble');
+  r.Q10_avisa_y_contesta = bA.sent.length >= 1 && bB.sent.length >= 1 && QB.pistaDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q10_misma_alternativa = !!(aA && aA.alt === 'net' && aA.carril === 'ble') && aB === null; // F5: quien mide bien no repite el aviso (solo pista)
   netOk = false; QA._recalc('nxbbbbbbbb'); QB._recalc('nxaaaaaaaa');
   const zA = QA.aviso('nxbbbbbbbb'), zB = QB.aviso('nxaaaaaaaa');
-  r.Q10_sin_alternativa = !!(zA && zB && zA.alt === null && zB.alt === null);
-  r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
-  r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.rangoDe('nxaaaaaaaa', 'ble') === 'i');
+  r.Q10_sin_alternativa = !!(zA && zA.alt === null) && zB === null;
+  r.Q10_falso_remitente = QB.onPeer({ type: 'cq', from: 'nxcccccccc', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa') === true && QB.pistaDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q10_viejo = (QB.onPeer({ type: 'cq', ts: Date.now() - 600000, from: 'nxaaaaaaaa', c: 'ble', r: 'm', alt: [] }, 'net:nxaaaaaaaa'), QB.pistaDe('nxaaaaaaaa', 'ble') === 'i');
   // P7e (10-12, diag. 3278): el MISMO aviso (mismo ts) llega por Wi-Fi y por internet: se atiende una vez
   { const L = [], l0 = console.log; console.log = (m) => L.push(String(m)); const tsR = Date.now() - 1000;
     QB.onPeer({ type: 'cq', ts: tsR, from: 'nxaaaaaaaa', c: 'lan', r: 'i', alt: [], re: 1 }, 'net:nxaaaaaaaa');
@@ -141,7 +141,8 @@ const { importSrc } = require('./srcmod');
   lanUp = true; b3._bleReadyFor = (nx) => nx === NX ? MAC : null; relinks.length = 0;
   b3._resolveDeviceIdForNexoId(NX);
   Q3.onPeer({ type: 'cq', from: NX, c: 'lan', r: 'm', alt: ['net', 'ble'] }, 'net:' + NX);
-  r.Q11_el_otro_dice_malo = b3._resolveDeviceIdForNexoId(NX) === 'net:' + NX && b3._resolveDeviceIdForNexoId(NX, false, 'text') === MAC && relinks.indexOf('lan:' + NX + '>net:' + NX) >= 0;
+  // F5: ya NO (la pista del par solo acelera mi sonda; decide mi medida): con mi Wi-Fi bueno sigo por el Wi-Fi y no hay relink a internet
+  r.Q11_el_otro_dice_malo = b3._resolveDeviceIdForNexoId(NX) !== 'net:' + NX && relinks.indexOf('lan:' + NX + '>net:' + NX) < 0;
   // Q12 (P1, COORDINACION_CAMINOS §11): el estado compacto «est». A tiene internet SOLO prestado y 5 enlaces listos; al saludar el
   // enlace (avisarEst) B lo sabe (estDe) y le contesta una vez con el suyo; tope de uno cada 10 s; un remitente falso o un est raro se
   // ignoran; a los 5 min ya no vale; el «cq» de rango también lo lleva; el diagnóstico lo dice («él: internet prestado · 5 enlaces BT»).
@@ -164,7 +165,7 @@ const { importSrc } = require('./srcmod');
     !estValido({ v: 1, i: 'w', l: 1, b: 2, t: now12 }, now12) && !!estValido({ v: 1, i: 'd', l: 1, L: 6, b: 1, z: 0, t: now12 }, now12);
   pA.net.gwOnly = () => false; // A pierde el internet prestado: el «cq» de rango lleva el estado nuevo
   EA._avisar('nxbbbbbbbb', 'ble', 'i', Date.now(), false);
-  r.Q12_en_cq = EB.estDe('nxaaaaaaaa').i === '-' && EB.rangoDe('nxaaaaaaaa', 'ble') === 'i';
+  r.Q12_en_cq = EB.estDe('nxaaaaaaaa').i === '-' && EB.pistaDe('nxaaaaaaaa', 'ble') === 'i';
   r.Q12_diag = EB.diagLineas().some((l) => /él: sin internet · 5 enlaces BT/.test(l)) && estTxt({ v: 1, i: 'p', l: 5, L: 6, g: 1, b: 1 }) === 'internet prestado · 5/6 enlaces BT · puede ser puente · batería baja';
   EA._bat = { level: 0.1, charging: false }; pB.sent.length = 0; EA._estAt = {};
   EA.avisarEst('nxbbbbbbbb', false);
@@ -314,13 +315,44 @@ const { importSrc } = require('./srcmod');
       _bleReadyFor: () => MQ, _deviceStates: new Map([['112233445566', { since: Date.now() - 30000 }], [MQ, { since: Date.now() - 30000 }]]), _sendMessageNative: () => Promise.resolve() };
     const QQ = new CalidadLive(bq); QQ.tick(Date.now());
     QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now(), c: 'ble', r: 'm', alt: ['net'] }, MQ);
-    const antes = QQ.rangoDe(NQ, 'ble');
+    const antes = QQ.pistaDe(NQ, 'ble'), mioAntes = QQ.rangoDe(NQ, 'ble');
     await new Promise((res) => setTimeout(res, 5));
     if (typeof QQ.okBle === 'function') QQ.okBle(NQ);
-    const despues = QQ.rangoDe(NQ, 'ble');
+    const despues = QQ.pistaDe(NQ, 'ble');
     QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 10, c: 'ble', r: 'm', alt: ['net'] }, MQ); // un «malo» NUEVO, después del acuse, sí cuenta
-    r.Q16_acuse_rapido_gana = antes === 'm' && despues === 'b' && QQ.rangoDe(NQ, 'ble') === 'm';
-    if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.rangoDe(NQ, 'ble') };
+    r.Q16_acuse_rapido_gana = antes === 'm' && despues === null && QQ.pistaDe(NQ, 'ble') === 'm';
+    // F5 (roja): el «m» del par con mi medida buena NO cambia mi rango (decide solo mi medida); queda de pista
+    r.F5_pista_m_no_decide = mioAntes === 'b' && QQ.rangoDe(NQ, 'ble') === 'b' && QQ.rangoVisible(NQ, 'ble') === 'm';
+    // F5 e2 (roja): 100 «m» del par = UNA ráfaga (tope 1/60 s por par+camino); pasados 60 s, una 2.ª; la pista no cambia mi rango
+    for (let i = 0; i < 100; i++) QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 100 + i, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+    const una = QQ._rafagas === 1;
+    QQ._rafaga.set(NQ + '|ble', Date.now() - 61000);
+    QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 500, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+    r.F5_rafaga_tope = una && QQ._rafagas === 2 && QQ.rangoDe(NQ, 'ble') === 'b';
+    if (!r.F5_rafaga_tope) r.f5raf = { n: QQ._rafagas };
+    clearInterval(QQ._rafTimer);
+    // F5 e2 (roja revisora): 30 pares con «m» a la vez = UN solo temporizador (no 30) y ≤10 ticks extra en 10 s
+    {
+      const QM = new CalidadLive(bq); let ids = new Set();
+      for (let i = 0; i < 30; i++) { QM.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 2000 + i, c: 'ble', r: 'm', alt: [] }, MQ); QM._rafaga.set('x' + i + '|ble', 1); }
+      for (let i = 0; i < 30; i++) QM._acelerar('nxp' + i, 'lan', Date.now());
+      const t1 = QM._rafTimer; QM._acelerar('nxpzzz', 'lan', Date.now());
+      r.F5_rafaga_global = !!t1 && QM._rafTimer === t1 && QM._rafagas >= 30 && QM._rafFin - Date.now() <= 10000 + 50;
+      if (!r.F5_rafaga_global) r.f5glob = { t: !!t1, n: QM._rafagas, fin: QM._rafFin - Date.now() };
+      clearInterval(QM._rafTimer);
+    }
+    // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
+    {
+      const QS = new CalidadLive(bq);
+      const sin = QS.rangoDe(NQ, 'ble');
+      QS.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 900, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+      await new Promise((res) => setTimeout(res, 1300));
+      const con = QS.rangoDe(NQ, 'ble');
+      clearInterval(QS._rafTimer);
+      r.F5_sonda_sin_medida = (sin == null || sin === '') && con === 'b';
+      if (!r.F5_sonda_sin_medida) r.f5son = { sin, con };
+    }
+    if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }
   // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los
   // 19 s y, SIN ninguna señal medida (el RSSI se borró al caer; la 1.ª lectura solo trae el `lp`), el camino vuelve a Bluetooth

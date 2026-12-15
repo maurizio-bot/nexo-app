@@ -22,33 +22,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
-- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
-- Fénix: al recuperar tu cuenta con los trozos de tus guardianes, se elige mejor qué copia usar (la de una persona a tu lado manda sobre la que llega por internet).
+- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
+- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
+- Fénix: al recuperar tu cuenta, la copia de quien está a tu lado manda sobre la que llega por internet.
 </es-419>
 <it-IT>
-- Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
-- PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
-- Fénix: quando recuperi l'account con i frammenti dei tuoi guardiani, la copia viene scelta meglio (quella di una persona accanto a te ha la precedenza su quella arrivata via internet).
+- Se il contatto segnala che la connessione è lenta, l'app misura subito la propria e cambia percorso solo se la sua misura lo conferma.
+- Se ti mancava la chiave di un contatto, i messaggi non restano più in attesa quando c'è internet: la chiave si richiede via internet e entra «non verificata», con un avviso in chat finché non confrontate il numero di sicurezza.
+- Fénix: nel recupero dell'account, la copia di chi è accanto a te ha la precedenza su quella via internet.
 </it-IT>
 <en-US>
-- Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
-- Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
-- Fénix: when you recover your account from your guardians' pieces, the copy to use is now chosen better (one from someone next to you takes priority over one that arrives by internet).
+- If your contact reports a slow connection, the app measures its own right away and only switches path if its own measurement confirms it.
+- If you were missing a contact's key, your messages no longer wait when there is internet: the key is requested over the internet and enters as "unverified", with a notice in the chat until you compare the safety number.
+- Fénix: when recovering your account, the copy from someone next to you now takes priority over the internet one.
 </en-US>
 <pt-BR>
-- Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
-- PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
-- Fénix: ao recuperar sua conta com os pedaços dos seus guardiões, a cópia a usar é escolhida melhor (a de alguém ao seu lado tem prioridade sobre a que chega pela internet).
+- Se seu contato avisa que a conexão está lenta, o app mede a sua na hora e só troca de caminho se a própria medida confirmar.
+- Se faltava a chave de um contato, suas mensagens não ficam mais esperando quando há internet: a chave é pedida pela internet e entra como «não verificada», com um aviso no chat até compararem o número de segurança.
+- Fénix: ao recuperar a conta, a cópia de quem está ao seu lado tem prioridade sobre a da internet.
 </pt-BR>
 <fr-FR>
-- Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
-- PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
-- Fénix : en récupérant ton compte avec les morceaux de tes gardiens, la copie à utiliser est mieux choisie (celle de quelqu'un à côté de toi passe avant celle reçue par internet).
+- Si ton contact signale une connexion lente, l'app mesure la sienne tout de suite et ne change de chemin que si sa propre mesure le confirme.
+- S'il vous manquait la clé d'un contact, vos messages n'attendent plus quand il y a internet : la clé est demandée par internet et entre « non vérifiée », avec un avis dans le chat jusqu'à comparer le numéro de sécurité.
+- Fénix : en récupérant ton compte, la copie de quelqu'un à côté de toi passe avant celle d'internet.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3513 (15-12-2026)
+- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
 
 ### APK 3508 (15-12-2026)
 - Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
