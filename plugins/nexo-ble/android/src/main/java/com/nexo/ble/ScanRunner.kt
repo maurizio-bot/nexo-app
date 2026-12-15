@@ -21,6 +21,7 @@ import android.os.Looper
  * mismo, y el cupo (5 por 30 s POR APP) se pasaba sin que nadie lo viera. Ahora nadie llama a `startScan` fuera de aquí.
  */
 object ScanRunner {
+    init { BlePerfil.registra("llamada") { BleService.inCall } } // F7: con llamada activa, modo alto
     /** Quien escucha los resultados del escaneo (sea quien sea el que lo pidió: un escaneo sirve a todos). */
     interface Sink {
         fun result(callbackType: Int, r: ScanResult)
@@ -103,7 +104,7 @@ object ScanRunner {
 
     /** Baja latencia; con largo alcance (LE Coded) también los anuncios extendidos (setLegacy(false) entrega los dos). */
     private fun ajustes(adapter: android.bluetooth.BluetoothAdapter): ScanSettings {
-        val b = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        val b = ScanSettings.Builder().setScanMode(BlePerfil.modo(BlePerfil.alto(now()))) // F7: BALANCED en reposo
         val coded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && try { adapter.isLeCodedPhySupported } catch (e: Throwable) { false }
         if (coded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setLegacy(false).setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
         return b.build()

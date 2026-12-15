@@ -361,7 +361,7 @@ class BleService : Service() {
         System.arraycopy(nexoIdBytes, 0, manufacturerData, 2, nexoIdBytes.size)
 
         val settings = AdvertiseSettings.Builder()
-            .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+            .setAdvertiseMode(BlePerfil.modo(BlePerfil.alto(System.currentTimeMillis()))) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
             .setConnectable(true)
             .build()

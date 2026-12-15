@@ -33,6 +33,7 @@ class OutboxBle(
     private val planificar: (JSONObject, String) -> JSONObject = { h, tipo -> RutaElegir.elegir(h, tipo) },
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
+    init { BlePerfil.registra("bandeja" + System.identityHashCode(this)) { pending() } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
     interface Link {
         /** ¿Se puede escribir ya por ese enlace? (conectado y, si es entrante, suscrito) */
         fun ready(mac: String): Boolean
