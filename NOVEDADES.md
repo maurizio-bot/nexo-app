@@ -23,18 +23,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
+- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
+- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
 </es-419>
 <it-IT>
 - I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
+- Chiamate con voce più fluida: meno ritardo e meno interruzioni quando la rete va a scatti.
+- Quando chiami vedrai «Squilla…» quando all'altro sta già suonando, o «Non gli arriva» se la chiamata non lo raggiunge; la connessione diretta via internet si stabilisce più in fretta.
 </it-IT>
 <en-US>
 - Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
+- Smoother voice in calls: less delay and fewer dropouts when the network is choppy.
+- When calling you'll see «Ringing…» once the other phone is ringing, or «Not reaching them» if the call can't get through; the direct internet connection sets up faster.
 </en-US>
 <pt-BR>
 - As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
+- Chamadas com voz mais fluida: menos atraso e menos cortes quando a rede oscila.
+- Ao ligar você verá «Tocando…» quando já estiver tocando para a outra pessoa, ou «Não chega» se a chamada não a alcançar; a conexão direta pela internet se monta mais rápido.
 </pt-BR>
 <fr-FR>
 - Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
+- Voix plus fluide en appel : moins de retard et moins de coupures quand le réseau est instable.
+- Quand tu appelles, tu vois « Ça sonne… » dès que ça sonne chez l'autre, ou « N'arrive pas » si l'appel ne l'atteint pas ; la connexion directe par internet s'établit plus vite.
 </fr-FR>
 <!-- /APK -->
 
