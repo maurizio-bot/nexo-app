@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "332add21-427e-5b45-9295-220e6a01e63e",
+   "tema": "s6-llamada-grupo",
+   "archivos": [
+    "src/ui/*",
+    "tests/sim/*"
+   ],
+   "at": "2026-12-15T16:42:55.871Z",
+   "vivo": "2026-12-15T16:42:55.871Z"
+  }
+ ]
 }
