@@ -1,4 +1,5 @@
 # NEXO — Pendientes
+> **VIGENTE 15-12:** lista única de pendientes FUNCIONALIDAD (31) y SEGURIDAD (26), sin duplicados ni lo hecho, verificados contra código, en el privado `auditorias/PENDIENTES_15-12.md` (f5e2a47).
 
 > **Estado del documento (04-12):** HISTÓRICO (puntero; lo vivo en `docs/AREAS.md`; el código lo nombra: no se mueve) · tipo: historia · índice: `docs/INDICE.md`
 
