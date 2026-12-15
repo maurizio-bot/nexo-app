@@ -19,7 +19,7 @@ Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por 
 - L10 espera textos del dueño: F10, F11, F15, F24, F28, F29; S7, S8, S9, S15, S25 · L11 bloqueados/diseño: F25, F26.
 
 ## Ahora — A15 session_011rdCWUDBYESHv4j1AXQPT6 (15-12 ~22:50 UTC; relevo a A16 por freno 150k; revisora session_011rdCWUw3xdhKLunTPtaYWx)
-- **L1 / S1 (R-10 w1 del validador)** claude/s14-r10 (worktree /home/user/wt-r10, merge NEXOCHAT hecho): quitado pzQ; `recElegirSalida` pura en fenix_rec.js (con ancla sale la de pz ajena y la del ancla nunca por red; sin ancla la repetida más nueva); roja tests/sim/recsalida.js (en ci.js). Zona corriendo/verde → commit, `subir.js revisar` y pedir APR+CONF (cripto). Luego **S18** (fq: nombre y rid filtrados, fenix_rec.js).
+- **L1 / S1 (R-10 w1 del validador)** claude/s14-r10 (worktree /home/user/wt-r10, merge NEXOCHAT hecho): quitado pzQ; `recElegirSalida` pura en fenix_rec.js (con ancla sale la de pz ajena y la del ancla nunca por red; sin ancla la repetida más nueva); roja tests/sim/recsalida.js (en ci.js). Commit SIN zona verde (la mía se cortó por el relevo): correr zona (PREPUSH_SOLO fenixpin.js|recsalida.js + estáticas) → commit, `subir.js revisar` y pedir APR+CONF (cripto). Luego **S18** (fq: nombre y rid filtrados, fenix_rec.js).
 - **S13 P-7 r2** claude/s15-s13b e283e75c7 (zona verde; e2e onSobre, g1/g2/g3): espera APR delta + CONF. Incluye c1 599e524 (rp/rq).
 - **S6 r4** rev/e09883b #3516 verde (parse rekey/rekeyok), CONF delta; la publica la revisora con su F.
 - Publicado: zona-estáticas 628c78761 (zona.js corre siempre tamano+undef). D1 #3514 verde (pareja F5).
