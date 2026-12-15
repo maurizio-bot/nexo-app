@@ -22,43 +22,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: va por Wi-Fi o internet.
-- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
-- Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.
-- El respaldo ya no salta de un camino a otro a cada rato.
 - Con Bluetooth lento ya no salen mensajes repetidos.
+- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 </es-419>
 <it-IT>
-- Il backup del tuo account non si blocca più su un Bluetooth che non risponde: va via Wi-Fi o internet.
-- Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
-- Più privacy: il tuo telefono non dà più ai contatti l'identificativo con cui viene svegliato; solo un sigillo che non lo rivela.
-- Il backup non salta più continuamente da un percorso all'altro.
 - Con Bluetooth lento niente più messaggi doppi.
+- Corretto: recuperare i messaggi mancanti non fallisce più quando la risposta tarda ad arrivare o l'app si è riavviata nel frattempo.
 </it-IT>
 <en-US>
-- Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: it goes via Wi-Fi or internet.
-- More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
-- More privacy: your phone no longer gives your contacts the identifier used to wake it up; only a seal that doesn't reveal it.
-- The backup no longer keeps jumping between paths.
 - No more duplicate messages over slow Bluetooth.
+- Fixed: recovering missing messages no longer fails when the reply is slow to arrive or the app restarted in between.
 </en-US>
 <pt-BR>
-- O backup da sua conta não trava mais num Bluetooth que não responde: vai por Wi-Fi ou internet.
-- Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
-- Mais privacidade: seu telefone não dá mais aos contatos o identificador usado para despertá-lo; só um selo que não o revela.
-- O backup não fica mais pulando de um caminho para outro: troca no máximo uma vez a cada poucos minutos.
 - Com Bluetooth lento, sem mensagens repetidas.
+- Corrigido: recuperar as mensagens que faltam não falha mais quando a resposta demora a chegar ou o app reiniciou nesse meio-tempo.
 </pt-BR>
 <fr-FR>
-- La sauvegarde de ton compte ne bloque plus sur un Bluetooth muet : elle passe par Wi-Fi ou internet.
-- Plus de sécurité : un téléphone ne garde que les sauvegardes chiffrées des contacts qui l'ont choisi.
-- Plus de confidentialité : tes contacts ne reçoivent plus l'identifiant qui réveille ton téléphone, seulement un sceau.
-- La sauvegarde ne saute plus sans arrêt d'un chemin à l'autre : elle change au plus une fois en quelques minutes.
 - Plus de messages en double en Bluetooth lent.
+- Corrigé : récupérer les messages manquants n'échoue plus quand la réponse tarde à arriver ou que l'appli a redémarré entre-temps.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3473 (15-12-2026)
+- Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.
 
 ### APK 3469 (15-12-2026)
 - El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
