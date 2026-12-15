@@ -69,6 +69,9 @@ function _olderThanMine(build) { var me = autoDiagBuild(); return /^\d+$/.test(S
 // Lo que la persona eligió (nexo_autodiag 1/0) manda siempre. El resumen diario de uso (usage_stats.js) usa este mismo interruptor.
 // S6 P-31 (dueño 13-12): la APK de GitHub (build numérica) también pregunta antes de mandar nada; solo el simulador («dev») va encendido.
 function _defaultAsk() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild() || autoDiagBuild() !== 'dev'); } // 25-11: la versión de tienda siempre pregunta
+// S6 CAMBIOS (revisora 06:35, b): que la APK de GitHub ahora pregunte (P-31) no cambia cómo se tapa: sigue con colas «…1234»; alias solo
+// en la de tienda o con NEXO_DIAG_DEFAULT = 'ask' (como antes de P-31)
+function _modoAlias() { return (typeof window !== 'undefined') && (window.NEXO_DIAG_DEFAULT === 'ask' || isStoreBuild()); }
 export function autoDiagEnabled() { var v = _lsGet(KEY_ON); if (v === '1') return true; if (v === '0') return false; return !_defaultAsk(); }
 /** ¿Falta contestar la pregunta única? (solo con NEXO_DIAG_DEFAULT = 'ask' y sin elección previa) */
 // S6 P-31 (texto del dueño 13-12): «Ahora no» vuelve a preguntar UNA sola vez a los 7 días y después nunca (KEY_NO: hora del 1.er «Ahora no»;
@@ -121,7 +124,7 @@ function _salida(x) {
   var contactos = [], grupos = [];
   try { (_getBLEContacts() || []).forEach(function(c) { contactos.push({ nx: _normId(c.nexoId || c.deviceUUID), name: c.name || c.displayName || '' }); }); } catch (e) {}
   try { var gs = window.bleInterface && window.bleInterface.groups; if (gs && gs.list) Object.keys(gs.list).forEach(function(id) { grupos.push({ gr: id, name: (gs.list[id] && gs.list[id].name) || '' }); }); } catch (e) {}
-  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos, modo: _defaultAsk() ? 'alias' : 'cola' });
+  return anonimizarDiag(x, { me: _me(), contactos: contactos, grupos: grupos, modo: _modoAlias() ? 'alias' : 'cola' });
 }
 
 // Síntoma → diagnóstico al desarrollador. Devuelve por qué NO se mandó, o 'enviado' / 'local' (soy el desarrollador).

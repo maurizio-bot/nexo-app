@@ -54,7 +54,30 @@ const { importSrc } = require('./srcmod');
     ['src/ui/ble_near_req.js', /\[ADD\] Solicitud a ' \+ nx \+ ' \(' \+ \(name/], ['plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginScan.kt', /Device found: \$name/]];
   r.V6_con_nombre = orig.filter(([f, re]) => re.test(src(f))).map(([f]) => f.split('/').pop());
   r.V6 = r.V6_con_nombre.length === 0;
-  r.resultado = r.V1 && r.V2 && r.V3 && r.V4 && r.V5 && r.V6 ? 'OK' : 'FALLO';
+  // V7 (CAMBIOS revisora 06:35, a): teléfono con lada entre paréntesis y con puntos, en los dos modos
+  const tel = ['(55) 1234-5678', '(55)1234 5678', '55.1234.5678'];
+  r.V7_fugas = [];
+  for (const m of [undefined, 'cola']) for (const t of tel) { const o = anonimizarDiag('llamar ' + t + ' ya', Object.assign({ modo: m }, opts)); if (/\d{4}/.test(o)) r.V7_fugas.push(t); }
+  r.V7 = r.V7_fugas.length === 0 && /12\.5 s/.test(anonimizarDiag('tardó 12.5 s', opts));
+  // V8 (c, informe externo 3464 R-4): en modo alias la cola «…xxxx» de quien NO es contacto también sale con alias (estable); la mía no
+  const v8 = anonimizarDiag('ENL+ …zz99 ok\nMSG …zz99 → …' + me.slice(-4) + '\nANOM …qq11', opts);
+  r.V8_salida = v8;
+  r.V8 = !/…zz99|…qq11/.test(v8) && (v8.match(/contacto-\S+/g) || []).length === 3 && v8.split('\n')[0].split(' ')[1] === v8.split('\n')[1].split(' ')[1] && v8.indexOf('…' + me.slice(-4)) >= 0;
+  // V9 (e, diagnóstico real 3457 «312,g…ldhs KB/s»): un grupo/contacto de nombre corto o solo cifras nunca toca números
+  const optsN = { me, contactos: [{ nx: 'nxnnnn0007', name: '7' }, { nx: 'nxkkkk0008', name: 'Al' }], grupos: [{ gr: 'grldhs0005', name: '5' }] };
+  const v9in = 'vel 312,5 KB/s temp 38,5 °C salieron 5 a las 05:07 y 7.5 s; Al dijo hola';
+  const v9 = [undefined, 'cola'].map((m) => anonimizarDiag(v9in, Object.assign({ modo: m }, optsN)));
+  r.V9_salida = v9;
+  r.V9 = v9.every((o) => o.indexOf('312,5 KB/s') >= 0 && o.indexOf('38,5 °C') >= 0 && o.indexOf('salieron 5 ') >= 0 && o.indexOf('05:07') >= 0 && o.indexOf('7.5 s') >= 0 && !/\bAl dijo/.test(o));
+  // V10 (d, roja de ORIGEN general): ningún registro (console.* de src/, Log.* del plugin) escribe un nombre de persona junto a un ID
+  const fsx = require('fs'), px = require('path'), raiz = px.join(__dirname, '..', '..');
+  const todos = []; const recorre = (d) => { for (const f of fsx.readdirSync(d, { withFileTypes: true })) { const q = px.join(d, f.name); if (f.isDirectory()) recorre(q); else if (/\.(js|kt)$/.test(f.name)) todos.push(q); } };
+  recorre(px.join(raiz, 'src')); recorre(px.join(raiz, 'plugins/nexo-ble/android/src/main'));
+  const LOG = /(console\.(log|warn|info|error)|Log\.[dwie]|\bdlog)\(/, NOMBRE = /(\+\s*(name|nombre|peerName|deviceName|displayName|(c|ct|contact|contacto|peer|p)\.name)\b|\$\{?(name|peerName|deviceName|displayName)\b)/;
+  r.V10_lineas = []; // (app_lock.js: ahí «name» es el método del plugin, no una persona)
+  for (const f of todos) fsx.readFileSync(f, 'utf8').split('\n').forEach((l, i) => { if (LOG.test(l) && NOMBRE.test(l) && !/\bpl\[name\]/.test(l)) r.V10_lineas.push(px.relative(raiz, f) + ':' + (i + 1)); });
+  r.V10 = r.V10_lineas.length === 0;
+  r.resultado = r.V1 && r.V2 && r.V3 && r.V4 && r.V5 && r.V6 && r.V7 && r.V8 && r.V9 && r.V10 ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.salida = out.split('\n');
   console.log('DIAGANON2 ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

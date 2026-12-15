@@ -23,6 +23,9 @@ var IP6 = /(?<![0-9a-z:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![0-9a-z:])/gi;
 var CORREO = /[0-9a-z._%+-]+@[0-9a-z-]+(?:\.[0-9a-z-]+)+/gi;
 var TEL_E164 = /\+\d(?:[ -]?\d){7,14}(?!\d)/g;                                              // +525512345678 / +52 55 1234 5678
 var TEL_SEP = /(?<![\d.,:+-])\d{2,4}[ -]\d{3,4}[ -]\d{4}(?![\d.,:])/g;                      // 55 1234 5678 / 55-1234-5678
+// S6 CAMBIOS (revisora 06:35, a): con lada entre paréntesis «(55) 1234-5678» y con puntos «55.1234.5678» (3 grupos: no es un decimal)
+var TEL_PAR = /\(\d{2,4}\)[ -]?\d{3,4}[ .-]?\d{4}(?![\d.,:])/g;
+var TEL_PUNTO = /(?<![\d.,:+-])\d{2,4}\.\d{3,4}\.\d{4}(?![\d.,:])/g;
 var MSG = /msg_\d{13}(?:_[0-9a-z]+)?/gi;                                                   // msg_<hora en ms>: liga mensajes entre diagnósticos
 function _alias(i) { var s = ''; i++; while (i > 0) { var r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
 function _esc(x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
@@ -45,7 +48,7 @@ export function anonimizarDiag(text, opts) {
     .replace(MAC_PARCIAL, 'XX-XX') // i18n-ok: diagnóstico
     .replace(CORREO, 'correo-oculto').replace(IP4, 'IP-oculta') // i18n-ok: diagnóstico
     .replace(IP6, function(m) { return (m.indexOf('::') >= 0 || (m.match(/:/g) || []).length >= 7) && /[0-9a-f]/i.test(m) ? 'IP-oculta' : m; }) // i18n-ok
-    .replace(TEL_E164, 'tel-oculto').replace(TEL_SEP, 'tel-oculto') // i18n-ok: diagnóstico
+    .replace(TEL_E164, 'tel-oculto').replace(TEL_PAR, 'tel-oculto').replace(TEL_PUNTO, 'tel-oculto').replace(TEL_SEP, 'tel-oculto') // i18n-ok: diagnóstico
     .replace(MSG, function(m) { var k = m.toLowerCase(); if (!msgs[k]) msgs[k] = 'msg-' + _alias(n.m++); return msgs[k]; });
   function al(id) {
     id = id.toLowerCase();
@@ -59,17 +62,22 @@ export function anonimizarDiag(text, opts) {
   text = text.replace(NX, function(id) { return id.toLowerCase() === me ? id : al(id); }).replace(GR, function(id) { return al(id); });
   // 2) colas «…1234» de contactos y grupos conocidos
   if (!cola) Object.keys(mapa).forEach(function(id) { if (id === me) return; text = text.split('…' + id.slice(-4)).join(mapa[id]); });
+  //    S6 CAMBIOS (revisora 06:30, c): en modo alias, la cola de quien NO es contacto ni grupo conocido (diag_v2 ctc: ENL±/MSG/CAMB/ANOM)
+  //    tampoco sale tal cual: su propio alias, el mismo para la misma cola; la mía se queda
+  if (!cola) { var colas = {}; text = text.replace(/…([0-9a-z]{4})(?![0-9a-z])/gi, function(m, c) { c = c.toLowerCase(); if (me && me.slice(-4) === c) return m; if (!colas[c]) colas[c] = 'contacto-' + _alias(n.c++); return colas[c]; }); }
   // 3) nombres: enteros (los largos primero), luego su recorte a 24 y su primer nombre (≥ 3 letras); palabra entera, sin distinguir
   //    mayúsculas ni acentos, con espacio, «_», «.» o «-» entre palabras
   var pats = [];
   nombres.forEach(function(p) {
-    var nm = p[0].replace(/\s+/g, ' ').trim(); if (!nm) return;
+    // S6 CAMBIOS (revisora 06:30, e; diagnóstico 3457: «312,g…ldhs KB/s»): un nombre sin ninguna letra («5», «07») no se distingue de
+    // una cifra: no se busca (taparía números); y ningún nombre se toma pegado a una cifra con «,» «.» o «:» (decimales, horas)
+    var nm = p[0].replace(/\s+/g, ' ').trim(); if (!nm || !/\p{L}/u.test(nm)) return;
     pats.push([nm, p[1]]);
     if (nm.length > 24) pats.push([nm.slice(0, 24), p[1]]); // el diagnóstico recorta los nombres a 24 (diag_state _nameOf)
     var pri = nm.split(' ')[0]; if (pri !== nm && Array.from(pri).length >= 3) pats.push([pri, p[1]]);
   });
   pats.sort(function(a, b) { return b[0].length - a[0].length; }).forEach(function(p) {
-    var re; try { re = new RegExp('(^|[^\\p{L}\\p{N}])' + _patron(p[0]) + '(?=$|[^\\p{L}\\p{N}])', 'giu'); } catch (e) { return; }
+    var re; try { re = new RegExp('(^|[^\\p{L}\\p{N}])(?<!\\p{N}[.,:])' + _patron(p[0]) + '(?=$|[^\\p{L}\\p{N}])(?![.,:]\\p{N})', 'giu'); } catch (e) { return; }
     text = text.replace(re, function(m, pre) { return pre + mapa[p[1]]; });
   });
   return text;
