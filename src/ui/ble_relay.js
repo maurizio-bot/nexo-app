@@ -952,14 +952,14 @@ export class BleRelay {
     self.capable.add(via);
     self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(via)) return;
+    if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
     self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
     if (!cur || cur.nearby || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) self.routes.set(d, { via: via, hops: hops, ts: now });
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
-      self._discoverWait.delete(d);
-      self.discoveries.delete(id);
+      self._discoverWait.delete(d); self.discoveries.delete(id);
       self._scheduleAdvertise(300);
       self._onReachChanged([d]);
       return;
