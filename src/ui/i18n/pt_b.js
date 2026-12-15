@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "Você tem 1 contato: defina um PIN do Fénix e sua conta ficará protegida (esse contato pessoalmente + seu PIN).",
   fx3_need_pin2: "⚠️ Resta 1 contato: defina um PIN do Fénix para continuar protegido.",
   fx3_pin_bad: "O PIN deve ter de 8 a 12 dígitos",
+  fx3_pin_weak: "Escolha um PIN mais difícil de adivinhar (sem sequências nem dígitos repetidos)",
   fx3_pin_body: "Com um só contato, para recuperar sua conta serão necessários esse contato pessoalmente E este PIN. Escolha um que você lembre (8 a 12 dígitos); o Nexbeat não o guarda.",
   fx3_pin_change: "Trocar o PIN do Fénix",
   fx3_pin_need: "Esta conta tem um só contato: digite seu PIN do Fénix para terminar.",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "Não está chegando",
   chat_e2e_net_1: "⚠️ A chave de ",
   chat_e2e_net_2: " chegou pela internet, NÃO verificada (o NEXO ID só a confirma em parte). Toque e comparem o número de segurança pessoalmente para confirmar que é mesmo quem diz ser.",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Sem conexão",
 };

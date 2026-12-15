@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "Anda punya 1 kontak: atur PIN Fénix dan akun Anda akan terlindungi (kontak itu secara langsung + PIN Anda).",
   fx3_need_pin2: "⚠️ Tinggal 1 kontak: atur PIN Fénix agar tetap terlindungi.",
   fx3_pin_bad: "PIN harus 8 sampai 12 digit",
+  fx3_pin_weak: "Pilih PIN yang lebih sulit ditebak (bukan urutan atau angka berulang)",
   fx3_pin_body: "Dengan satu kontak saja, memulihkan akun akan memerlukan kontak itu secara langsung DAN PIN ini. Pilih yang akan Anda ingat (8 sampai 12 digit); Nexbeat tidak menyimpannya.",
   fx3_pin_change: "Ganti PIN Fénix",
   fx3_pin_need: "Akun ini hanya punya satu kontak: masukkan PIN Fénix Anda untuk menyelesaikan.",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "Tidak sampai ke mereka",
   chat_e2e_net_1: "⚠️ Kunci ",
   chat_e2e_net_2: " datang lewat internet, BELUM diverifikasi (NEXO ID-nya hanya sebagian mendukungnya). Ketuk dan bandingkan nomor keamanan secara langsung untuk memastikan itu benar dia.",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Offline",
 };

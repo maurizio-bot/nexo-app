@@ -141,7 +141,8 @@ object AccountMove {
     @Suppress("UNUSED_PARAMETER")
     fun wipe(dir: File, skip: Set<String>, bigDir: File?, cacheDir: File? = null): Int {
         var n = 0
-        (dir.listFiles() ?: emptyArray()).filter { it.isFile && (NAME.matches(it.name) || NetBgSaved.isFile(it.name)) }.forEach { if (it.delete()) n++ }
+        // S4: también el manifiesto del cifrado en reposo y sus contadores («.nxreposo_*»: son de la cuenta; AtRestKey.forget suelta el ancla)
+        (dir.listFiles() ?: emptyArray()).filter { it.isFile && (NAME.matches(it.name) || NetBgSaved.isFile(it.name) || it.name.startsWith(".nxreposo_")) }.forEach { if (it.delete()) n++ }
         bigDir?.listFiles()?.forEach { if (it.delete()) n++ }
         if (cacheDir != null) {
             val open = File(cacheDir, OPEN_CACHE)

@@ -30,7 +30,7 @@ import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
 import { fenixPurgaMixin } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
-import { fxRule, fxXor, fxPinKey, fxPinOk, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
+import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinDebil, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
 import { fenixRecMixin } from './fenix_rec.js';
@@ -163,7 +163,7 @@ export class Fenix {
   // Fase 3: el PIN de Fénix (solo lo usa la regla de 1 contacto). Se guarda la llave derivada, nunca el PIN; cambiarlo rehace los pedazos
   // (el viejo deja de servir). Dueño 07-12: de 8 a 12 cifras y con Argon2id (perfil FX_PIN_A2 en i). true si quedó puesto
   async setPin(pin) {
-    if (!fxPinOk(pin)) return false;
+    if (!fxPinOk(pin) || fxPinDebil(pin)) return false; // S12 (P-21): un PIN nuevo trivial no se acepta (recuperar con el de antes sí: fxPinOk)
     var t0 = Date.now(), salt = _hex(_rand(16)), kp = await fxPinKey(pin, salt, FX_PIN_A2);
     if (!kp) return false;
     this.pz = { s: salt, i: FX_PIN_A2, kdf: 'argon2id', v: 2, kp: _hex(kp) };

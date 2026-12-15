@@ -344,6 +344,27 @@ export const BLE_OUTBOX_METHODS = {
     try { var r = ack && ack._blobOut && ack._blobOut.get(id); if (r && r.natPtr && !r.ptr) { ack._blobOut.delete(id); saveBlobOut(ack._blobOut); } } catch (e) {}
   },
 
+  // F6 r2(a): dueño único del reenvío por relé/internet. Lo que la bandeja NATIVA ya tiene a su cargo (_outboxSig) no lo repite el JS por
+  // esos caminos (duplicaba sobres y gastaba el límite de los relés); con enlace directo (BLE/Wi-Fi/LAN) NO se quita nada: nunca se cierra un
+  // camino. Al llegar el ✓✓ o el drop el id sale de _outboxSig y vuelve a ser del JS (sin carrera: se mira en cada vuelta).
+  // Cede POR PLAZO (revisora 15:52, que el mensaje llegue manda): app visible 20 s, oculta 120 s desde la primera cesión de ese id; pasado el
+  // plazo el JS retoma (nativo atascado, CHUNK_MAX_TRIES, NetBg muerto, relés cerrados, _outboxSig vieja). El receptor ya descarta por msgId.
+  _sinDuplicarBandeja(list, direct, ahora, oculta) {
+    var sig = this._outboxSig;
+    if (direct || !sig || !list || !list.length) return list;
+    var pad = ',' + sig + ',', self = this, t = ahora || Date.now();
+    var plazo = (oculta === undefined ? (typeof document !== 'undefined' && document.hidden) : oculta) ? 120000 : 20000;
+    var ced = this._outboxCedido || (this._outboxCedido = new Map());
+    return list.filter(function(m) {
+      var id = m && (m.id || m.msgId);
+      if (!id || pad.indexOf(',' + id + ',') < 0) { if (id) ced.delete(id); return true; }
+      var t0 = ced.get(id); if (t0 === undefined) { ced.set(id, t); t0 = t; }
+      if (t - t0 >= plazo) return true; // plazo vencido: el JS retoma
+      try { if (typeof self._omitido === 'function') self._omitido(_normId(m.nexoId || m.to || ''), id, 'ya a cargo de la bandeja nativa (no se repite por relé/internet; retoma a los ' + plazo / 1000 + ' s)', 'bandeja_dueno'); } catch (e) {} // i18n-ok: registro
+      return false;
+    });
+  },
+
   // Ese mensaje ya salió (✓) o se confirmó (✓✓): el nativo deja de encargarse. force = se borró (chat_actions): se le dice al nativo
   // aunque esta sesión de la app no se lo haya entregado (pudo quedar guardado de una sesión anterior).
   _outboxDrop(id, force) {
@@ -351,6 +372,7 @@ export const BLE_OUTBOX_METHODS = {
     if (!id) return;
     var had = !!self._outboxSig && (',' + self._outboxSig + ',').indexOf(',' + id + ',') >= 0;
     if (!had && !force) return;
+    if (self._outboxCedido) self._outboxCedido.delete(id);
     if (had) self._outboxSig = self._outboxSig.split(',').filter(function(x) { return x !== id; }).join(',');
     if (self._outboxPk) self._outboxPk.delete(id);
     if (pl && _hasNativeMethod(pl, 'netOutboxDrop')) _safeNativeCall(pl, 'netOutboxDrop', { id: id }).catch(function() {});

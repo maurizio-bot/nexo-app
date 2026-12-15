@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "1 kişiniz var: bir Fénix PIN'i belirleyin, hesabınız korunsun (o kişi yüz yüze + PIN'iniz).",
   fx3_need_pin2: "⚠️ Yalnızca 1 kişi kaldı: korunmaya devam etmek için bir Fénix PIN'i belirleyin.",
   fx3_pin_bad: "PIN 8 ila 12 haneli olmalı",
+  fx3_pin_weak: "Tahmin etmesi daha zor bir PIN seçin (ardışık veya tekrarlı rakam olmasın)",
   fx3_pin_body: "Tek bir kişiyle, hesabınızı kurtarmak için o kişinin yüz yüze onayı VE bu PIN gerekir. Hatırlayacağınız bir PIN seçin (8 ila 12 hane); Nexbeat onu saklamaz.",
   fx3_pin_change: "Fénix PIN'ini değiştir",
   fx3_pin_need: "Bu hesabın tek bir kişisi var: bitirmek için Fénix PIN'inizi girin.",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "Ona ulaşmıyor",
   chat_e2e_net_1: "⚠️ ",
   chat_e2e_net_2: " anahtarı internetten geldi, DOĞRULANMADI (NEXO ID onu yalnızca kısmen destekliyor). Gerçekten o kişi olduğunu doğrulamak için dokunun ve güvenlik numarasını yüz yüze karşılaştırın.",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "İnternet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Çevrimdışı",
 };

@@ -5,6 +5,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { p256 } from '@noble/curves/nist.js';
 import { e2eSign } from '../vault/e2e_crypto.js';
+import { isBlocked } from '../ui/bloqueo.js';
 // Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
 // teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
 // volver, cada minuto a los en línea y contestando cada saludo): los sobres crecían con la lista. Ahora es UN aviso por persona:
@@ -150,6 +151,23 @@ export const netPres = {
     if (ok && !(st.peerPi && st.peerPi[nx])) { (st.peerPi || (st.peerPi = {}))[nx] = 1; this._saveState(); }
     return ok;
   },
+  // P4·F4 (15-12): «¿le sigue llegando lo mío?». canReach/up dicen «sesión viva» (tiempo real, p2p, llamadas) y su aviso «me voy» (v:0) los
+  // baja al instante; pero mientras tenga token del toque (FCM) o buzón de relés, los mensajes le siguen llegando, y al volver (v:1, segundos)
+  // el ícono de internet volvía: vaivén. alcanza = canReach, o: ido por un «me voy» FIRMADO (presSig) y MÁS NUEVO que lo último que oí,
+  // sin silencio > 150 s antes del aviso (si ya estaba mudo, no se sabe que se fue por «me voy»), con token o buzón, y < 24 h desde su
+  // último contacto real. Un fallo/sin acuse del buzón (alcFalla) lo apaga hasta que llegue algo real suyo; bloquear lo limpia (alcLimpia).
+  alcanza(nexoId) {
+    var nx = _nid(nexoId), p = this.peers.get(nx), now = Date.now();
+    if (this.canReach(nx)) return true;
+    if (!p || !this.pairs.has(nx) || !this.online() || isBlocked(nx)) return false;
+    var rx = p.lastRx || 0, pt = p.presT || 0;
+    if (!rx || !pt || p.presV || !p.presSig || pt < rx || pt - rx > 150000) return false; // «me voy» firmado, más nuevo que lo oído y sin silencio antes
+    if (now - Math.max(rx, pt) >= 24 * 3600000) return false;
+    if (p.alcFallaAt && Math.max(rx, p.presV ? pt : 0) <= p.alcFallaAt) return false; // el buzón falló y no llegó nada real suyo después
+    return !!(p.fcmToken || this.mailboxOk(nx));
+  },
+  alcFalla(nexoId) { var p = this.peers.get(_nid(nexoId)); if (p) p.alcFallaAt = Date.now(); },
+  alcLimpia(nexoId) { var p = this.peers.get(_nid(nexoId)); if (p) { p.presSig = false; p.alcFallaAt = 0; } },
   // Un aviso que llega de un relé (de _onEvent): quién es lo dice el firmante; se abre con su llave
   async _onPres(ev) {
     var nx = this.presAuth && this.presAuth.get(ev.pubkey);
@@ -176,6 +194,7 @@ export const netPres = {
     var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
     if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
     p.presT = t; p.presV = o.v === 1;
+    p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();
     o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
     this._deliver(nx, o);

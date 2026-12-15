@@ -36,7 +36,13 @@ import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } 
 import { _recWindowOk } from './fenix_pure.js';
 import { t } from '../ui/i18n.js';
 
-export var FE_ON_DEFAULT = false;          // el interruptor: apagado para todos
+// P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
+// numérica feEnabled() era siempre false y el registro de sucesión, la fe de los guardianes y el veto no corrían)
+export var FE_ON_DEFAULT = true;
+// P2·S3 (E-9): el veto caduca a los 7 días (antes era para siempre: un guardián bloqueaba la cuenta sin fin). Un veto nuevo firmado lo
+// renueva; una hora de veto en el futuro cuenta como «ahora» (no se alarga solo)
+export var FE_VETO_TTL = 7 * 24 * 3600 * 1000;
+export function feVetoVivo(vt, now) { return !!vt && (now || Date.now()) - vt.ts < FE_VETO_TTL; }
 var FE_FILE = 'nexo_fenix_entorno.json';
 var DEV_KEY = 'nexo_dev_fenix_entorno';
 var MIN = 60000, DAY = 86400000;
@@ -57,6 +63,8 @@ function _ev(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { 
 // ---------- el interruptor ----------
 function _devBuild() { var b = typeof window !== 'undefined' ? window.NEXO_BUILD : ''; return !/^\d+$/.test(String(b || '')); }
 export function feEnabled() {
+  // contraprueba en desarrollo: NEXO_FENIX_ENTORNO = false lo apaga (en una APK numérica no se puede apagar)
+  if (_devBuild() && typeof window !== 'undefined' && window.NEXO_FENIX_ENTORNO === false) return false;
   if (FE_ON_DEFAULT) return true;
   if (!_devBuild()) return false;
   if (typeof window !== 'undefined' && window.NEXO_FENIX_ENTORNO === true) return true;
@@ -196,10 +204,11 @@ export async function feCheckRecord(r, c, view) {
   // teléfono nuevo: rehaciendo el mismo registro con una hora posterior se saltaba el veto, incluso uno con desbloqueo). Una atestación
   // anterior o igual a un veto que gana a su prueba no cuenta: tras un veto hacen falta atestaciones nuevas.
   var vt = fe.vt && fe.vt[r.ep];
+  var vtVivo = vt && feVetoVivo(vt, now) ? vt : null; // P2·S3: pasados 7 días el veto ya no frena un registro nuevo, pero SIGUE anulando las atestaciones de antes de él
   // Fase 2: «sí, soy yo» del teléfono de siempre para esta misma petición y llaves (rango 1). Un veto posterior al «sí» lo anula; un
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
-  if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else vt = null; }
+  if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } } // el «sí» anterior a un veto, aunque ya caducó, no revive
   var seenG = {}, strong = 0, voided = 0;
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
@@ -217,7 +226,7 @@ export async function feCheckRecord(r, c, view) {
   out.need = ap ? 1 : Math.max(view.minT || 1, r.t);
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
-  if (vt && vt.ts >= r.ts && vt.rk <= out.rank) { out.why = 'vetoed'; return out; }
+  if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
   out.ok = true; out.why = 'ok';
   return out;
 }
@@ -289,8 +298,8 @@ export function feApplyYes(c, y, mode) {
 export function feApplyVeto(c, v, mode, now) {
   var fe = c.fe = c.fe || { ep: 0 };
   fe.vt = fe.vt || {};
-  var old = fe.vt[v.ep], rk = feVetoRank(v);
-  if (!old || v.ts > old.ts || rk < old.rk) fe.vt[v.ep] = { ts: Math.max(v.ts, (old && old.ts) || 0), rk: Math.min(rk, (old && old.rk) || 9) };
+  var old = fe.vt[v.ep], rk = feVetoRank(v), vts = Math.min(v.ts, now || Date.now()); // P2·S3: hora futura = ahora
+  if (!old || vts > old.ts || rk < old.rk) fe.vt[v.ep] = { ts: Math.max(vts, (old && old.ts) || 0), rk: Math.min(rk, (old && old.rk) || 9) };
   if (mode === 'rollback') {
     var nw = c.publicKey;
     c.publicKey = fe.prevIk;
@@ -445,7 +454,8 @@ export class FenixEntorno {
     var ep = ((c.fe && c.fe.ep) || 0) + 1;
     // 3149 (revisión): si el teléfono de siempre ya dijo «no soy yo» para esta época, este guardián no da fe (con la prueba de hoy,
     // solo atestación, cualquier veto gana)
-    if (c.fe && c.fe.vt && c.fe.vt[ep]) { console.warn('[FENIX-E] No doy fe para ' + _nid(owner) + ': su teléfono vetó esta recuperación'); return null; }
+    // P2·S3: pasado el TTL (7 d) el guardián vuelve a dar fe ante un registro nuevo
+    if (c.fe && c.fe.vt && feVetoVivo(c.fe.vt[ep])) { console.warn('[FENIX-E] No doy fe para ' + _nid(owner) + ': su teléfono vetó esta recuperación'); return null; }
     var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: ['sh'] });
     if (a) console.log('[FENIX-E] Atestación para la cuenta ' + _nid(owner) + ' (época ' + ep + ')');
     return a;

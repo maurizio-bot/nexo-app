@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "連絡先は1人です：Fénix PIN を設定するとアカウントが保護されます（その連絡先の対面確認＋PIN）。",
   fx3_need_pin2: "⚠️ 連絡先が残り1人です：保護を続けるには Fénix PIN を設定してください。",
   fx3_pin_bad: "PIN は8〜12桁の数字にしてください",
+  fx3_pin_weak: "推測されにくいPINを選んでください（連続した数字や同じ数字の繰り返しは不可）",
   fx3_pin_body: "連絡先が1人だけの場合、アカウントの復元にはその連絡先の対面確認とこの PIN の両方が必要です。覚えやすいもの（8〜12桁）を選んでください。Nexbeat は保存しません。",
   fx3_pin_change: "Fénix PIN を変更",
   fx3_pin_need: "このアカウントの連絡先は1人です：完了するには Fénix PIN を入力してください。",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "相手に届いていません",
   chat_e2e_net_1: "⚠️ ",
   chat_e2e_net_2: "さんの鍵はインターネット経由で届きました（未確認。NEXO IDは一部しか裏付けません）。タップして、会って安全番号を比べ、本人であることを確認してください。",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "インターネット",
+  st_via_bt: "Bluetooth",
+  st_offline: "オフライン",
 };

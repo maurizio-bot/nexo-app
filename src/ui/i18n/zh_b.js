@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "你只有 1 位联系人：设置一个 Fénix PIN 码，账号就会受到保护（该联系人当面确认 + 你的 PIN 码）。",
   fx3_need_pin2: "⚠️ 只剩 1 位联系人：请设置 Fénix PIN 码以保持保护。",
   fx3_pin_bad: "PIN 码须为 8 到 12 位数字",
+  fx3_pin_weak: "请选择更难猜的 PIN（不要连续数字或重复数字）",
   fx3_pin_body: "只有一位联系人时，恢复账号需要该联系人当面确认，并输入此 PIN 码。请选择一个你记得住的（8 到 12 位数字）；Nexbeat 不会保存它。",
   fx3_pin_change: "更改 Fénix PIN 码",
   fx3_pin_need: "此账号只有一位联系人：请输入你的 Fénix PIN 码以完成恢复。",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "对方未收到",
   chat_e2e_net_1: "⚠️ ",
   chat_e2e_net_2: "的密钥通过互联网送达，未验证（其 NEXO ID 只能部分证明）。点按并当面比对安全码，确认确实是本人。",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "互联网",
+  st_via_bt: "蓝牙",
+  st_offline: "离线",
 };

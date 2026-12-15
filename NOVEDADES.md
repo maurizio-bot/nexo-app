@@ -23,28 +23,41 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
-- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
+- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
 </es-419>
 <it-IT>
-- Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
-- Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
+- Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
+- PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
 </it-IT>
 <en-US>
-- If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
-- More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
+- Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
+- Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
 </en-US>
 <pt-BR>
-- Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
-- Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
+- Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
+- PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
 </pt-BR>
 <fr-FR>
-- Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
-- Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
+- Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
+- PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3508 (15-12-2026)
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
+
+### APK 3497 (15-12-2026)
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
+
+### APK 3490 (15-12-2026)
+- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.

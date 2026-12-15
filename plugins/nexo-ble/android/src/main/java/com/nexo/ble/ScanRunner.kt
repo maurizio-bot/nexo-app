@@ -21,6 +21,17 @@ import android.os.Looper
  * mismo, y el cupo (5 por 30 s POR APP) se pasaba sin que nadie lo viera. Ahora nadie llama a `startScan` fuera de aquí.
  */
 object ScanRunner {
+    init { // F7: con llamada activa, modo alto; al cambiar el modo se reinicia escaneo y anuncio (sin tocar GATT)
+        BlePerfil.registra("llamada") { BleService.inCall }
+        BlePerfil.programa = { ms, r -> handler.postDelayed(r, ms) }
+        BlePerfil.cancela = { r -> handler.removeCallbacks(r) }
+        BlePerfil.alCambiar { perfilCambio(); BleService.live?.perfilCambio() }
+    }
+    // c1: el reinicio por flanco respeta el cupo de Android (≤ 4 arranques/30 s de TODA la app: nadie más llama a startScan); si no cabe, se aplaza
+    private val reinicio by lazy { ReinicioEscaneo({ t -> hub.foto(t).en30 }, { reinicioYa() }, { ms, r -> handler.postDelayed(r, ms) }, { r -> handler.removeCallbacks(r) }, 2_000L, { t -> hub.foto(t).transferencia }) }
+    @Synchronized private fun reinicioYa() { if (scanner != null) arranca(filtrado) }
+    private fun reiniciaEscaneo() { reinicio.flanco(now()) }
+    private fun perfilCambio() { handler.post { reiniciaEscaneo() } }
     /** Quien escucha los resultados del escaneo (sea quien sea el que lo pidió: un escaneo sirve a todos). */
     interface Sink {
         fun result(callbackType: Int, r: ScanResult)
@@ -103,7 +114,7 @@ object ScanRunner {
 
     /** Baja latencia; con largo alcance (LE Coded) también los anuncios extendidos (setLegacy(false) entrega los dos). */
     private fun ajustes(adapter: android.bluetooth.BluetoothAdapter): ScanSettings {
-        val b = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+        val b = ScanSettings.Builder().setScanMode(BlePerfil.modo(BlePerfil.alto(now()))) // F7: BALANCED en reposo
         val coded = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && try { adapter.isLeCodedPhySupported } catch (e: Throwable) { false }
         if (coded && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) b.setLegacy(false).setPhy(ScanSettings.PHY_LE_ALL_SUPPORTED)
         return b.build()

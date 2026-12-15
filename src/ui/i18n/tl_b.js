@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "May 1 contact ka: mag-set ng Fénix PIN at mapoprotektahan ang account mo (ang contact na iyon nang personal + ang PIN mo).",
   fx3_need_pin2: "⚠️ 1 contact na lang ang natitira: mag-set ng Fénix PIN para manatiling protektado.",
   fx3_pin_bad: "Dapat 8 hanggang 12 digit ang PIN",
+  fx3_pin_weak: "Pumili ng PIN na mas mahirap hulaan (walang sunod-sunod o paulit-ulit na digit)",
   fx3_pin_body: "Kapag iisa ang contact, kakailanganin sa pagbawi ng account mo ang contact na iyon nang personal AT ang PIN na ito. Pumili ng maaalala mo (8 hanggang 12 digit); hindi ito sine-save ng Nexbeat.",
   fx3_pin_change: "Palitan ang Fénix PIN",
   fx3_pin_need: "Iisa ang contact ng account na ito: ilagay ang Fénix PIN mo para matapos.",
@@ -720,4 +721,8 @@ export default {
   call_noreach: "Hindi umaabot sa kanila",
   chat_e2e_net_1: "⚠️ Ang susi ni ",
   chat_e2e_net_2: " ay dumating sa internet, HINDI beripikado (bahagya lang itong pinapatunayan ng NEXO ID niya). I-tap at paghambingin nang personal ang safety number para matiyak na siya talaga.",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Offline",
 };
