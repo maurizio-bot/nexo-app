@@ -6,7 +6,7 @@ package com.nexo.ble
  * - Pase: como mucho [TOPE_PASE] sobres por repaso, reparto justo entre contactos (uno de cada uno por vuelta) y FIFO dentro de
  *   cada contacto; el cupo por relé (RelayPolicy.cabePrio, PRESENCIA_RELES) sigue mandando dentro del pase.
  * - Disparos (internet validado, Bluetooth encendido, alarma): antirrebote de [KICK_MIN_MS] y nada si la bandeja está vacía.
- * Competencia: WorkManager/JobScheduler de Signal y WhatsApp (reintento con restricción de red + backoff), AWS «full jitter».
+ * Competencia: WorkManager/JobScheduler de Signal y WhatsApp (reintento con restricción de red + backoff), AWS «equal jitter» (espera al azar entre la mitad y el total: NetBgBackoff.conJitter).
  */
 object OutboxRitmo {
     const val TOPE_PASE = 4
