@@ -19,5 +19,12 @@
     "aprobado": "15-12 12:17 UTC, dueño en pantalla («aplica el parche freno_ctx_15-12.patch»)",
     "sobre": "NEXOCHAT 7471c33",
     "estado": "aplicado (rama freno-ctx, push a NEXOCHAT tras publicar rev/dacb85f)"
+  },
+  {
+    "parche": "docs/parches/freno_total_15-12.patch",
+    "que": "Freno de contexto sobre el contexto TOTAL (FIJOS=0): revisora 140k, A/B 150k totales; caso real 231k frena",
+    "aprobado": "15-12 13:03 UTC, orden del dueño por coordinador (Allow); falta su visto en pantalla (modo Default, B5)",
+    "sobre": "NEXOCHAT 8c12a3c",
+    "estado": "pendiente de aplicar"
   }
 ]
