@@ -14,12 +14,13 @@ const trans = (total, extra) => { const f = path.join(tmp, 't' + total + '.jsonl
 // Medida
 assert.strictEqual(F.tokens(trans(236000)), 236000, 'suma la última respuesta propia, ignora subagentes');
 assert.strictEqual(F.tokens(path.join(tmp, 'no_existe.jsonl')), null);
-// Topes por rol: revisora 140k propios (240k totales), A/B 150k (250k)
-assert.strictEqual(F.evaluar({ tokens: 236000, rol: 'revisora' }).nivel, 'aviso');
-assert.strictEqual(F.evaluar({ tokens: 240000, rol: 'revisora' }).nivel, 'freno');
-assert.strictEqual(F.evaluar({ tokens: 245000, rol: 'trabajo' }).nivel, 'aviso');
-assert.strictEqual(F.evaluar({ tokens: 250000, rol: 'trabajo' }).nivel, 'freno');
-assert.strictEqual(F.evaluar({ tokens: 180000, rol: 'trabajo' }).nivel, 'ok');
+// Topes por rol: sobre el contexto TOTAL: revisora 140k, A/B 150k
+assert.strictEqual(F.evaluar({ tokens: 136000, rol: 'revisora' }).nivel, 'aviso');
+assert.strictEqual(F.evaluar({ tokens: 140000, rol: 'revisora' }).nivel, 'freno');
+assert.strictEqual(F.evaluar({ tokens: 145000, rol: 'trabajo' }).nivel, 'aviso');
+assert.strictEqual(F.evaluar({ tokens: 150000, rol: 'trabajo' }).nivel, 'freno');
+assert.strictEqual(F.evaluar({ tokens: 231000, rol: 'revisora' }).nivel, 'freno', 'caso real relevo 5: 231k totales');
+assert.strictEqual(F.evaluar({ tokens: 120000, rol: 'trabajo' }).nivel, 'ok');
 // Sin medida NUNCA pasa callado
 assert.strictEqual(F.evaluar({ tokens: null, rol: 'revisora' }).nivel, 'sin_medida');
 assert.strictEqual(F.medir({ env: { NEXO_ROL: 'revisora' }, root: tmp }).nivel, 'sin_medida');
@@ -30,9 +31,9 @@ assert.strictEqual(F.rutaTranscripcion({ CLAUDE_CODE_SESSION_ID: 'abc' }, '/home
 if (process.argv[2] !== '--solo-modulo') {
   process.env.NEXO_SILENCIO_DIR = tmp; process.env.NEXO_ROL = 'revisora';
   const G = require('./gancho_silencio');
-  const r = G.manejar('Stop', { session_id: 'x', transcript_path: trans(245000, [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '.' }] } })]) },
+  const r = G.manejar('Stop', { session_id: 'x', transcript_path: trans(145000, [JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: '.' }] } })]) },
     Date.parse('2026-12-15T12:00:00Z'), tmp, { saltos: [], aprobados: [] });
-  assert.strictEqual(r.code, 2, 'Stop a 145k propios (revisora) debe frenar');
+  assert.strictEqual(r.code, 2, 'Stop a 145k totales (revisora) debe frenar');
   assert.ok(/FRENO DE CONTEXTO/.test(r.err || ''), r.err);
   const s = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
   assert.ok(/require\(['"]\.\/freno_ctx['"]\)/.test(s), 'subir.js debe medir con freno_ctx antes de revisar/publicar');

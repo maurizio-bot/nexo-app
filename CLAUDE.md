@@ -36,7 +36,9 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 9. **PAREJAS (dueño 15-12 07:44):** al terminar lo en curso, A toma el S y B el F de cada pareja de `PENDIENTES_15-12.md` (privado,
    sección PAREJAS, 18; sin archivos ni lógica cruzados), en orden P1→P18, en paralelo. Cada APK lleva lo aprobado de ambos en ese
    momento, sin esperar al otro (meta < 1 h).
-
+10. **CONDUCTA EN CASOS LÍMITE (dueño 15-12 13:04, caso 3490):** antes de APR, la línea «conducta:» de cada ítem describe qué hace en
+   los casos límite reales que le apliquen (app cerrada o muerta, cola acumulada, sin red, relé saturado o con límite, BT apagado, dos
+   caminos a la vez) y cada caso aplicable tiene su prueba roja en zona. Sin eso no hay APR. El coordinador las revisa cada hora.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
@@ -46,12 +48,12 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   a quien lleve > 10 min sin actividad, mira `list_events` (kinds result, ≤ 10) de A y B cada turno y corrige texto en el chat.
 - **Despertador:** A, B y validador terminan CADA turno con send_message de una línea a la revisora: «hecho X / CI Y / sigo con Z /
   ctx Nk» o «bloqueado por W» (la primera, «arranque Nk»).
-- **Contexto propio = total de get_session − ~100k fijos.** Relevo a 150k propios (A/B) y 140k (revisora): TRASPASO al día, todo subido,
+- **Contexto = TOTAL de get_session (dueño 15-12 13:03; nada de «propios»).** Relevo a 150k (A/B) y 140k (revisora): TRASPASO al día, todo subido,
   candado suelto; la revisora abre la sucesora con prompt corto (regla «.», pruebas solo zona.js, una A/una B, relevo 150k, despertador,
   arranque ligero) y archiva la anterior en el MISMO turno. Revisora a 140k: abre su sucesora, le pasa los ids y se archiva.
-- **Arranque ligero (meta < 40k propios):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
+- **Arranque ligero (meta ≤ 40k añadidos al arrancar):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
   APROBACIONES posteriores al commit que anota TRASPASO. Cerrar la sesión anterior de la línea «Escrito» si no tiene trabajo sin subir.
-- **Presupuesto de contexto de A y B: ≤ 50k propios por hora (≥ 3 h hasta el relevo a 150k).** Medido 14-12 (3 sesiones): crecían
+- **Presupuesto de contexto de A y B: ≤ 50k añadidos por hora.** Medido 14-12 (3 sesiones): crecían
   80–190k/h; 35–38 % era leer código/logs a trozos grandes y releerlos, 13–22 % ediciones con heredoc, 8–22 % mensajes entre sesiones
   (~1,7k cada uno aunque digan una línea), 4–8 % git diff/show completos. Por eso, sin excepción:
   1. **Explorar, diagnosticar y leer logs/CI con un subagente** de encargo acotado que devuelve ≤ 30 líneas (archivo:línea y
