@@ -24,22 +24,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
 - Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.
 </es-419>
 <it-IT>
 - Il backup del tuo account non si blocca più su un Bluetooth che non risponde: se c'è Wi-Fi o internet con quel contatto, va da lì.
 - Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
+- Più privacy: il tuo telefono non dà più ai contatti l'identificativo con cui viene svegliato; solo un sigillo che non lo rivela.
 </it-IT>
 <en-US>
 - Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: if there is Wi-Fi or internet with that contact, it goes that way.
 - More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
+- More privacy: your phone no longer gives your contacts the identifier used to wake it up; only a seal that doesn't reveal it.
 </en-US>
 <pt-BR>
 - O backup da sua conta não trava mais num Bluetooth que não responde: se houver Wi-Fi ou internet com esse contato, vai por lá.
 - Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
+- Mais privacidade: seu telefone não dá mais aos contatos o identificador usado para despertá-lo; só um selo que não o revela.
 </pt-BR>
 <fr-FR>
 - La sauvegarde de ton compte ne bloque plus sur un Bluetooth qui ne répond pas : s'il y a du Wi-Fi ou internet avec ce contact, elle passe par là.
 - Plus de sécurité : un téléphone ne garde des copies de sauvegarde que des contacts qui l'ont choisi, et seulement si elles arrivent chiffrées.
+- Plus de confidentialité : ton téléphone ne donne plus à tes contacts l'identifiant qui sert à le réveiller ; seulement un sceau qui ne le révèle pas.
 </fr-FR>
 <!-- /APK -->
 
