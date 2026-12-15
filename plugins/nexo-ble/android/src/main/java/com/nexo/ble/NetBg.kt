@@ -416,8 +416,8 @@ class NetBg(
         }
         if (running) synchronized(lock) { lock.notifyAll() }
     }
-    private val kickGate = OutboxRitmo.Antirrebote() // F6 r1: hay camino (internet validado, BT encendido): repaso YA, antirrebote 5 s
-    fun outboxKick(why: String) { if (running && kickGate.deja(System.currentTimeMillis(), outbox.size() == 0)) { log("Bandeja de salida: ${outbox.size()} pendiente(s) y hay camino ($why): repaso ya"); synchronized(lock) { relays.values.forEach { if (it.ws?.open != true) it.retryAt = 0L }; lock.notifyAll() } } }
+    private val fallos = OutboxRitmo.Fallos(); private val kickGate = OutboxRitmo.Antirrebote() // F6 r1: hay camino (internet validado, BT encendido): repaso YA, antirrebote 5 s
+    fun outboxKick(why: String) { if (running && OutboxRitmo.hayRed(netType) && kickGate.deja(System.currentTimeMillis(), outbox.size() == 0)) kickYa(why) }; private fun kickYa(why: String) { val t = System.currentTimeMillis(); log("Bandeja de salida: ${outbox.size()} pendiente(s) y hay camino ($why): repaso ya"); synchronized(lock) { relays.values.forEach { if (it.ws?.open != true) it.retryAt = OutboxRitmo.retryTrasKick(it.retryAt, t) }; lock.notifyAll() } }
     // 3204: el tipo de la red por defecto del teléfono (NetChange.typeOf, o "none"): con datos móviles se escuchan solo 2 relés
     fun setNet(type: String) {
         // 30-11: al volver la red tras «sin red», lo que fallaba era el teléfono, no los relés: se olvidan los fallos y se intenta ya
@@ -516,8 +516,7 @@ class NetBg(
     private fun pumpOutboxLocked(now: Long) {
         if (outbox.size() == 0) return
         var changed = false
-        // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
-        for (c in outbox.chunksDue(now)) { if (!running || !publishRaw(c.ev, c.id)) break; outbox.chunkSent(c, now) }
+        for (c in outbox.chunksDue(now)) { if (!running || !publishRaw(c.ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
             outbox.drop(x.id); changed = true
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")
@@ -525,7 +524,7 @@ class NetBg(
         val due = outbox.due(now) { id -> changed = true; log("Bandeja de salida: $id lleva más de 7 días sin poder salir: se deja (sigue ⏳ en la app)") }
         if (due.isNotEmpty() && synchronized(lock) { relays.values.any { it.ws?.open == true } }) {
             val byNx = contacts.associateBy { it.nx }
-            for (x in OutboxRitmo.elegir(due.filter { byNx.containsKey(it.nx) }) { it.nx }) { // F6 r1: ≤ TOPE_PASE por repaso, sin ráfaga
+            for (x in OutboxRitmo.elegir(fallos.libres(due.filter { byNx.containsKey(it.nx) }, now) { it.id }) { it.nx }) { // F6 r1: ≤ TOPE_PASE por repaso, sin ráfaga
                 if (!running) break
                 val c = byNx[x.nx] ?: continue // aún no es contacto por internet (sin clave de pareja): espera
                 try {
@@ -539,8 +538,8 @@ class NetBg(
                         log("Bandeja de salida: ${x.id} para ${x.nx} es demasiado grande para internet: lo manda la app al abrirse")
                         continue
                     }
-                    if (!publishEvent(ev, x.nx)) continue // fase 1: sus relés en pausa o cerrados (o se cerraron todos): sigue en la bandeja
-                    outbox.published(x.id, ev.optString("id"), now)
+                    if (!publishEvent(ev, x.nx)) { fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
+                    fallos.bien(x.id); outbox.published(x.id, ev.optString("id"), now)
                     log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else "")
                 } catch (e: Exception) { log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }
             }
@@ -619,7 +618,7 @@ class NetBg(
             for (i in plan.park) park(list[i])
             listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
-            try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
+            try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
             // 3270 (COLA 27 sin la app): Wi-Fi sin salida a internet → que Android lo compruebe ya
