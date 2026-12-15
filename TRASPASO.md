@@ -4,6 +4,12 @@
 **Escrito:** 14-12-2026 04:04 México · revisora saliente `session_011rdCWXcf1QWgtTZgEwWnd3` (relevo por contexto). A `session_011rdCWUTYyviF3Fdv6MUzdZ` (recién abierta) · B `session_011rdCWWXSwoSgrWTmJf5Cfe` (~140k propios: RELEVO ya, la abre la revisora) · validador `session_011rdCWWCa8NShqfkZQLK3p6`. APROBACIONES leídas hasta f8371d3. Pendiente de CONFIRMADO: S2 rev/1d982ac, S7 rev/27649ef, 14 E4a rev/7fc1fd7 (relanzado tras rojo addlento ajeno), 17 E1 rev/0a14c53. APK 3395 (15 E3) publicada 09:54 UTC. Aviso de la revisora: trig_015JrqXMAW781VdLpSB698B3 10:13 UTC (medir ritmo de contexto A/B ≤ 50k/h).
 **Orden:** chicos 8, 9 (A) → seguridad (cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
+## Ahora — A12 session_011rdCWT9evmJsmkLuk8ztA5 (15-12 ~16:45 UTC; relevo a ~150k; revisora session_011rdCWUUVHeYszKTbUaQt3L)
+- **P4·S5 fugas diag:** a–e del PLAN_3464 ya en S6 publicado (dacb85f); solo falta decisión del dueño (crudo/consentimiento). Sin código.
+- **S3 (claude/s15-s3)** rojo #3500 = fenix3.js con FE encendido (llave nueva por diseño) → fenix3 apaga FE (NEXO_FENIX_ENTORNO=false); rev/d8c7b2e en CI (aviso lo arma la revisora).
+- **P5·S6 llamada grupo R-6** claude/s15-s6 bcc4573 (diseño APR 15:44, docs/diseños_grandes/s6_llamada_grupo_weak.md): (a) marca weak provisional, (c) rekey por menor id + respaldo 5 s×puesto + g.keyFrom; gcweak.js (en ci.js). Falta APR delta + CONF validador + rev/* con su F. (d) corte mv<2 = decisión del dueño (anotar en PENDIENTES).
+- Siguiente: P6·S10 (nombre BT/kx en claro, auto-conexión Jump: ble_privacy.js, ble_keys.js, ble_relay.js). Zona: `node tests/sim/zona.js` solo prueba lo SIN commit.
+
 ## Ahora — A11 session_011rdCWVUqu2z8vccNiy2Krm (15-12 ~15:40 UTC; relevo a ~150k; revisora session_011rdCWUUVHeYszKTbUaQt3L)
 - **S4+F4** pareja rev/77b275a (merge b2afb6c+792eb4c) publicada/APR por revisora. **R-10 r4** rev/6827735 APR (CI 15:46; rojo #3496 era la prueba F3g que suplantaba guardianes: arreglada en e1control.js).
 - **D1** claude/d1-kx-net 734e092: zona verde, CONF validador 13f4d27; falta F de B para la pareja → rev/*.

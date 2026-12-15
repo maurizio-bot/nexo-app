@@ -1,21 +1,18 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
+
+Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
+que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
+
+- El bloque entre `<!-- APK -->
 <es-419>
-- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 </es-419>
-<it-IT>
-- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
-</it-IT>
-<en-US>
-- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
-</en-US>
-<pt-BR>
-- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
-</pt-BR>
-<fr-FR>
-- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
-</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -25,30 +22,33 @@
 
 <!-- APK -->
 <es-419>
-- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
 </es-419>
 <it-IT>
-- I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
+- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
+- Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
 </it-IT>
 <en-US>
-- Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
+- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
+- Anything that failed to send is retried on its own, even with the app closed.
 </en-US>
 <pt-BR>
-- As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
+- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
+- O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
-- Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
+- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
+- Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
 ### APK 3497 (15-12-2026)
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
+- Cuando tu contacto cierra la app ya no aparece como «sin internet»: los mensajes le llegan por internet igual, y la lista muestra por qué caminos lo alcanzas.
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
 
 ### APK 3490 (15-12-2026)
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.

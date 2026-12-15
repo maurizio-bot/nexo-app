@@ -391,7 +391,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 if (intent.action != BluetoothAdapter.ACTION_STATE_CHANGED || stopped) return
                 when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR)) {
                     BluetoothAdapter.STATE_OFF -> { closeServer(); stopScan(); ScanRunner.btOff(); try { links.closeAll("el Bluetooth se apagó") } catch (e: Throwable) { } }
-                    BluetoothAdapter.STATE_ON -> { ScanRunner.btOn(); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
+                    BluetoothAdapter.STATE_ON -> { ScanRunner.btOn(); NetBgHome.peek()?.outboxKick("Bluetooth encendido"); closeServer(); if (openServer()) nlog(ctx, "INFO", "Bluetooth sin la app: Bluetooth encendido otra vez, recibiendo"); try { onBluetoothOn() } catch (e: Throwable) { } }
                 }
             }
         }
