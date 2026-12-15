@@ -47,6 +47,12 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   chk(enviados.length === 0, 'd1: el intermedio NO reenvía un rp de un vecino al que no preguntó');
   rp('q3', B, D, 0, MB);
   chk(enviados.length === 1 && enviados[0][3] === 'dev-origen', 'd1: el intermedio sí reenvía el rp válido hacia quien preguntó');
+  // 6) rt: un anuncio que nombra MI id, o trae h=0 (nadie está a 0 saltos de su vecino), no mete ruta (el código ya lo rechaza: _handleRouteAd)
+  const rel2 = M.createRelay(ble); rel2.me = () => ME;
+  rel2._handleRouteAd({ type: 'rt', from: B, r: { [ME]: 0, nxcero0001: 0, nxdosalto1: 1 }, d: [] }, MB);
+  chk(!rel2.routes.has(ME), 'rt con mi propio id no mete ruta');
+  chk(!rel2.routes.has('nxcero0001'), 'rt con h=0 no mete ruta');
+  chk(rel2.routes.has('nxdosalto1') && rel2.routes.get('nxdosalto1').hops === 2, 'rt legítimo (h=1 → 2 saltos) sigue valiendo');
   console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
