@@ -118,6 +118,12 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
     // (u1) validador 01:40: la CLASE de carril, no la dirección (la de Bluetooth cambia, direcciones privadas): misma clase con otra dirección
     // no salta; sin camino ('sin') tampoco
     V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'sin') === true;
+  // 14 E7a (CAMBIOS revisora 06:22): (c1) con la espera del retroceso pendiente (azar r=0 y r→1), un cambio de CLASE de camino
+  // reenvía sin esperar y el mismo carril (otra dirección BT) sigue esperando; (c2) el tope de 7 días es exacto con cualquier azar
+  { const T7 = 7 * 24 * 60 * M, base = Math.floor((now - 1000) / 997) * 997, ts = [base, base - 1]; // t % 997 = 0 (r=0) y 996 (r→1)
+    r.pura_e7a_c1 = ts.every((t) => V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'lan') === false && V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'net') === false &&
+      V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t, c: 'ble:aa' }, now, 'sin') === true);
+    r.pura_e7a_c2 = ts.every((t) => V.bigSendVencido({ n: 9, t, t0: now - T7 }, now) === true && V.bigSendVencido({ n: 9, t, t0: now - T7 + 1 }, now) === false); }
   r.pura_tope_7d = V.bigSendVencido({ n: 2, t: now, t0: now - 8 * 24 * 60 * M }, now) === true && V.bigSendVencido({ n: 2, t: now, t0: now - 24 * 60 * M }, now) === false;
   r.pura_leido = A0._readTooEarly('pending') && A0._readTooEarly('sending') && !A0._readTooEarly('delivered') && !A0._readTooEarly('sent') && !A0._readTooEarly('read');
 
@@ -205,7 +211,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const ok = r.pura_freno && r.pura_leido && r.en_linea_por_internet_s !== null && r.S1_llega_s !== null && r.S2_llegan_s !== null &&
     r.S1_max_guardado_salientes < LIM && r.S2_max_guardado_salientes < LIM && r.salientes_sin_contenido &&
     r.S3_gigante_purgado && r.S3_caducado_purgado && r.S3_pequeno_conservado && r.S3_max_guardado_salientes < LIM &&
-    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_outbox_calendario && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
+    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_outbox_calendario && r.pura_e7a_c1 && r.pura_e7a_c2 && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
     r.S5_leido_prematuro_ignorado && r.S5_leido_entregado_aplicado === true && r.max_guardado_no_adjunto < LIM && !r.errores.length &&
     r.F_archivos_entregados && r.F_reintento_con_destino;
   r.resultado = ok ? 'OK' : 'FALLO';
