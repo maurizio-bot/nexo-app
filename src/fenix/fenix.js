@@ -121,8 +121,15 @@ export class Fenix {
   _readyDevice(nx) {
     var ble = this.ble;
     if (!ble || typeof ble._resolveDeviceIdForNexoId !== 'function') return null;
-    var dev = ble._resolveDeviceIdForNexoId(nx);
-    var st = dev && ble._getDeviceState(dev);
+    // 3448 (diag 17:55): con el tipo del envío ('archivo': segmentos y fragmentos son archivos), como lo demás; un Wi-Fi local o internet
+    // LISTO con él (_caminoListo) vale igual que el Bluetooth (el envío va sellado E2E antes de elegir camino: ble_ack.sendFile).
+    // Antes se preguntaba sin tipo y solo valía un enlace Bluetooth: un custodio con BT sin confirmar se martillaba aunque hubiera Wi-Fi.
+    var dev = null;
+    try { dev = ble._resolveDeviceIdForNexoId(nx, false, 'archivo'); } catch (e) { dev = null; }
+    var cam = /^lan/i.test(String(dev || '')) ? 'lan' : /^net/i.test(String(dev || '')) ? 'net' : '';
+    if (cam && typeof ble._caminoListo === 'function' && ble._caminoListo(nx, cam)) return dev;
+    if (cam || !dev) { try { dev = ble._resolveDeviceIdForNexoId(nx); } catch (e) { dev = null; } }
+    var st = dev && !/^(lan|net)/i.test(String(dev)) && ble._getDeviceState(dev);
     return (st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready')) ? dev : null;
   }
   // 06-12: guardián con enlace listo pero sin kx suyo en esta sesión (p.ej. enlace heredado al arrancar: su kx salió hace < 15 s y
@@ -715,7 +722,9 @@ export class Fenix {
       // Lentitud en Bluetooth (#dueño 07-11): NO le mando segmentos de respaldo a un custodio con el enlace atascado (ni uno
       // que falló hace poco, ni un Bluetooth muerto sin internet) — un envío Fénix atascado muele la radio minutos y retrasa
       // tus chats. Lo salto esta vuelta; la redundancia (segCopies en otros custodios) cubre el respaldo.
-      if (_fenixSkipHolder(now, self._segCold[nx], dev, !!(self.ble._bleCongested && self.ble._bleCongested(dev)))) continue;
+      // 3448: el enfriamiento es del CAMINO que falló: si ahora sale por otro (Wi-Fi local, internet), no aplica
+      var coldDev = self._segColdDev && self._segColdDev[nx];
+      if (_fenixSkipHolder(now, coldDev && coldDev !== dev ? 0 : self._segCold[nx], dev, !!(self.ble._bleCongested && self.ble._bleCongested(dev)))) continue;
       // Fase 3: un medio grande solo por el mismo Wi-Fi: si ahora no hay, primero lo demás
       var lanOk = !!(this.ble.lan && this.ble.lan.canReach(nx));
       var pend = this._segsOf(nx).filter(function(g) { return !g.holders[nx].ok && (!g.med || (g.size || 0) <= cfg.medBleMax || lanOk) && (!g.med || (self.levels.get(nx) || 1) >= 3); });
@@ -800,7 +809,7 @@ export class Fenix {
     } catch (e) {
       // Lentitud en Bluetooth (#dueño 07-11): falló (enlace atascado) → no reintentar a este custodio por segColdMs (la
       // redundancia cubre el respaldo; no se martilla la radio ni se retrasan los chats).
-      self._segCold[nx] = Date.now() + self.cfg.segColdMs;
+      self._segCold[nx] = Date.now() + self.cfg.segColdMs; (self._segColdDev || (self._segColdDev = {}))[nx] = dev; // 3448: por cuál falló
       console.warn('[FENIX] Entrega del segmento a ' + nx + ' fallida: ' + (e && e.message) + ' (lo salto ' + Math.round(self.cfg.segColdMs / 1000) + ' s)');
     } finally { self.inflight.delete(nx); }
   }
