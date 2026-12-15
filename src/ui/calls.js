@@ -19,6 +19,7 @@ import { createCallP2P } from './call_p2p.js';
 import { callPowerStart, callPowerTick, callPowerEnd } from './call_power.js'; // 3256: batería, temperatura y tiempo de la llamada en el diagnóstico
 
 var RING_MS = 45000;
+var NOREACH_MS = 15000; // P2·F2: sin 'ring' del otro en esto → «No le llega» (la llamada sigue sonando hasta RING_MS)
 var SILENCE_MS = 12000;
 // #dueño (internet): en una llamada activa, 15 s sin recibir nada → se corta; antes de eso, aviso de «Reconectando…».
 var RECONNECT_MS = 15000;
@@ -96,6 +97,7 @@ export class Calls {
     try { var plN = _plug(); if (plN && typeof plN.addListener === 'function') plN.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} }); } catch (e) {}
     this.p2p = createCallP2P({
       signal: function(nx, o) { var c = self.call; if (c && c.nx === nx) self._signal(nx, 'rtc', o); },
+      trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
       onDown: function(nx, why, was) {
@@ -283,6 +285,8 @@ export class Calls {
     if (self.lane === 1) _telecom('out', { to: nx, video: !!video });  // parte 2: la saliente aparece como llamada real del sistema
     console.log('[CALL] Llamando a ' + nx + ' (' + id + ')');
     self._ringTimer = setTimeout(function() { if (self.call && self.call.id === id && self.call.state === 'calling') self._finish('unanswered', true); }, window.NEXO_CALL_RING_MS || RING_MS);
+    // P2·F2: sin 'ring' (acuse del otro teléfono) a los 15 s → «No le llega»; si el ring llega tarde, se quita
+    self._noReachTimer = setTimeout(function() { var cc = self.call; if (cc && cc.id === id && cc.state === 'calling' && !cc.rang) self._set({ noReach: true }); }, window.NEXO_CALL_NOREACH_MS || NOREACH_MS);
     // 3152 (diagnóstico S24 16-11: videollamada de 219 s en la que el S24 no mandó NADA, ni voz ni imagen): el micrófono y la cámara
     // se pedían al CONTESTAR el otro; la app había pasado a segundo plano 2 s antes y el pedido no contestó en toda la llamada. Ahora
     // se piden al LLAMAR, con la app a la vista (y uno se ve mientras suena); lo que sale antes de que conteste no se manda. Solo la
@@ -737,7 +741,7 @@ export class Calls {
       if (c && c.nx === nx && c.dir === 'out' && c.state === 'calling') {
         if (o.id > c.id) { self._ignored(nx, 'cruce'); return; } // la mía gana: el otro contestará la mía
         if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
-        clearTimeout(self._ringTimer); self._signal(nx, 'end'); self._markDead(c.id);
+        clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer); self._signal(nx, 'end'); self._markDead(c.id);
         if (c.media && c.media.stop) { try { c.media.stop(); } catch (e) {} c.media = null; } // (3152: la mía ya tenía micrófono y cámara abiertos)
         self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };
         return self._importKey(o.k).then(function(k) { if (self.call && self.call.id === o.id) { self.call.cryptoKey = k; console.log('[CALL] Cruce de llamadas con ' + nx + ': se contesta la suya'); self.accept(); } });
@@ -755,7 +759,7 @@ export class Calls {
       if (inLink && inLink.indexOf('net:') === 0 && self.ble && self.ble.net && typeof self.ble.net.ensureTor === 'function') self.ble.net.ensureTor();
       console.log('[CALL] Llamada entrante de ' + nx + ' (' + o.id + ')');
       _emit(self._ev, self.state());
-      self._signal(nx, 'ring'); // ¿sigue llamando? (si no, contesta 'end' y deja de sonar)
+      self._signal(nx, 'ring', { tr: 1 }); // ¿sigue llamando? (si no, contesta 'end' y deja de sonar); P2·F2: el ring lleva el id de la llamada (acuse: «Sonando…») y tr:1 (sabe trickle ICE)
       self._ringTimer = setTimeout(function() { if (self.call && self.call.id === o.id && self.call.state === 'ringing') self._finish('missed', true); }, window.NEXO_CALL_RING_MS || RING_MS);
       return;
     }
@@ -765,7 +769,10 @@ export class Calls {
       else self._markDead(o.id);
       return;
     }
-    if (o.op === 'ring') return;
+    if (o.op === 'ring') { // P2·F2: acuse del contacto llamado, de ESTA llamada (arriba ya se comprobó id y nx): «Sonando…»
+      if (c.dir === 'out' && c.state === 'calling') self._set({ rang: true, noReach: false, peerTr: o.tr === 1 });
+      return;
+    }
     // 3217: el otro me unió por su teléfono (puente) con alguien más: quién (máx. 4, NEXO ID y el nombre que él le tiene); [] = ya no
     if (o.op === 'conf') {
       var who = (Array.isArray(o.who) ? o.who : []).slice(0, 4).filter(function(w) { return w && /^nx[0-9a-z]{8}$/.test(_nid(w.nx)) && _nid(w.nx) !== nx; })
@@ -789,7 +796,7 @@ export class Calls {
       return;
     }
     if (o.op === 'accept' && c.dir === 'out' && c.state === 'calling') {
-      clearTimeout(self._ringTimer);
+      clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer);
       if (typeof o.co === 'string' && /^[a-z0-9,]{1,40}$/.test(o.co)) c.peerCodecs = o.co; // (una build anterior no lo dice; P1·F1a: «opus2» lleva dígito)
       self._begin(); return;
     }
@@ -805,7 +812,7 @@ export class Calls {
     self._markDead(c.id);
     try { if (self.ble && self.ble.calidad) self.ble.calidad.llamadaFin(c.nx); } catch (eQ) {}
     self._dropOffer(c.offerMid);
-    clearTimeout(self._ringTimer); clearInterval(self._silenceTimer);
+    clearTimeout(self._ringTimer); clearTimeout(self._noReachTimer); clearInterval(self._silenceTimer);
     if (self.lane === 1) _pipActive(false); // llamada terminada → ya no entrar en miniatura
     if (c.screen) this._screenStop(c, 'colgó'); // 13-11: la captura de pantalla no sigue tras colgar
     if (notifyPeer) self._signal(c.nx, 'end');

@@ -11,7 +11,7 @@ if (!global.crypto) global.crypto = webcrypto;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let events = [];
-global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:call') events.push(ev.detail); return true; }, NEXO_CALL_WEAK_MS: 500, NEXO_CALL_RECONNECT_MS: 2500, NEXO_CALL_RING_MS: 60000 };
+global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:call') events.push(ev.detail); return true; }, NEXO_CALL_WEAK_MS: 500, NEXO_CALL_RECONNECT_MS: 2500, NEXO_CALL_RING_MS: 60000, NEXO_CALL_NOREACH_MS: 600 };
 global.CustomEvent = class { constructor(n, i) { this.type = n; this.detail = i && i.detail; } };
 
 // `ble` de prueba con enlaces conmutables (bt / wifi / net)
@@ -22,7 +22,8 @@ function makeBle(nx, caps) {
     _bleReadyFor() { return caps.bt ? ('BT:' + nx) : null; },
     lan: { quality() { return { up: !!caps.wifi }; }, canReach() { return !!caps.wifi; } },
     net: { canReach() { return !!caps.net; }, mailboxOk() { return false; }, via() { return caps.tor ? 'tor' : 'relés'; }, tor: { ready: !!caps.torReady }, peers: new Map(caps.torUp ? [[nx, { torUp: true }]] : []) },
-    sendChatMessage() { return Promise.resolve(); },
+    sent: [],
+    sendChatMessage(to, str) { try { this.sent.push(JSON.parse(str)); } catch (e) {} return Promise.resolve(); },
     _sendMessageNative() { return Promise.resolve(); },
   };
 }
@@ -119,9 +120,41 @@ function mockMedia() { return { start() { return Promise.resolve({ codec: 'opus'
     r.f1a_sin_opus2_no_manda_p = enviados === 0 && !viejo.A.call.vpSent;
   }
 
+  // P2·F2 (timbre con acuse): el 'ring' del que recibe llega al que llama → «Sonando…»; 15 s (aquí 600 ms) sin ring → «No le llega»
+  // (la llamada sigue); ring tarde lo quita; el ring solo cuenta del contacto llamado y de ESA llamada. El receptor manda ring con id y tr:1.
+  {
+    const mk = () => createCalls(makeBle(NX, { net: true }), mockMedia);
+    let cc = mk(); events = [];
+    await cc.start(NX);
+    const id = cc.call.id;
+    r.f2_inicial = cc.call.state === 'calling' && !cc.call.rang && !cc.call.noReach;
+    cc.onSignal('nxc0000003', { op: 'ring', id, tr: 1 }); // otro contacto
+    cc.onSignal(NX, { op: 'ring', id: 'otra', tr: 1 });   // otra llamada
+    r.f2_ring_ajeno_ignorado = !!cc.call && cc.call.id === id && !cc.call.rang && !cc.call.peerTr;
+    await sleep(900);
+    r.f2_noreach = cc.call.noReach === true && !cc.call.rang && events.some((e) => e && e.noReach === true) && cc.call.state === 'calling';
+    cc.onSignal(NX, { op: 'ring', id, tr: 1 });
+    r.f2_ring_tarde = cc.call.rang === true && cc.call.noReach === false && cc.call.peerTr === true && events.some((e) => e && e.rang === true);
+    cc._finish('ended', false);
+    cc = mk(); await cc.start(NX); // ring sin tr (versión anterior): sonando, sin trickle
+    cc.onSignal(NX, { op: 'ring', id: cc.call.id });
+    r.f2_ring_sin_tr = cc.call.rang === true && !cc.call.peerTr && cc.p2p.opts.trickle(NX) === false;
+    cc._finish('ended', false);
+    cc = mk(); await cc.start(NX); await sleep(300); cc.onSignal(NX, { op: 'ring', id: cc.call.id, tr: 1 }); await sleep(600); // ring a tiempo: nunca noReach
+    r.f2_ring_a_tiempo = cc.call.rang === true && !cc.call.noReach && cc.p2p.opts.trickle(NX) === true;
+    cc._finish('ended', false);
+    // el receptor responde ring con el id de la llamada y tr:1
+    cc = mk(); events = [];
+    cc.onSignal(NX, { op: 'offer', id: 'clrx1', ts: Date.now(), k: 'a'.repeat(64), co: 'opus' });
+    const rg = cc.ble.sent.filter((o) => o.op === 'ring').pop();
+    r.f2_receptor_ring = !!rg && rg.id === 'clrx1' && rg.tr === 1;
+    cc._finish('missed', false);
+  }
+
   const ok = r.net_link && r.net_canCall && r.net_canVideo && r.wifi_pref && r.bt_voz && r.nada_no_llama && r.diag_ok &&
     r.reconnecting && r.corta_lost && r.llamada_cerrada &&
-    r.f1a_accept_opus2 && r.f1a_accept_basura && r.f1a_eco_rtt && r.f1a_diag_bytes && r.f1a_q_sin_pedir && r.f1a_sin_opus2_no_manda_p;
+    r.f1a_accept_opus2 && r.f1a_accept_basura && r.f1a_eco_rtt && r.f1a_diag_bytes && r.f1a_q_sin_pedir && r.f1a_sin_opus2_no_manda_p &&
+    r.f2_inicial && r.f2_ring_ajeno_ignorado && r.f2_noreach && r.f2_ring_tarde && r.f2_ring_sin_tr && r.f2_ring_a_tiempo && r.f2_receptor_ring;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLRECON ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

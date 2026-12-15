@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "Eşleşmiyor",
   fxq_dup: "Aynı kodlu iki istek var: güvenlik için hiçbir şey gönderilmiyor",
   fxq_mine: "{g} kişisine bu kodu göster: {code} (internetten ise oku)",
+  call_ringing: "Çalıyor…",
+  call_noreach: "Ona ulaşmıyor",
 };
