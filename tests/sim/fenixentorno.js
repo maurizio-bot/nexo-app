@@ -281,6 +281,16 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   const antes20 = await e20c.onRecord(await mkRec20(vt20 - 1000, 'd'), 'devA1');
   r.E20b = { atestaciones_de_antes_del_veto_vencido: antes20 };
   r.E20b_ok = antes20 === 'vetoed'; // las posteriores al veto valen: E20 (rec20 accepted)
+  // E20c (revisora 15:03): un «sí, soy yo» ANTERIOR a un veto cuyo plazo ya venció tampoco revive (ap null): con 1 sola atestación no basta
+  const { cc: c20d, e: e20d } = fresh();
+  const old20d = c20d.list.find((x) => x.nexoId === A) || c20d.list[0];
+  const nC = 'b'.repeat(32), tNow = Date.now();
+  old20d.fe = { ep: 0, vt: { 1: { ts: tNow - 8 * D, rk: 1 } }, ap: { ep: 1, n: nC, nik: A1.ik, nsk: A1.sk, ts: tNow - 9 * D } };
+  const at20d = [await feAttest(GK[0].sign, { nx: A, ep: 1, n: nC, oldIk: A0.ik, nwIk: A1.ik, nwSk: A1.sk, g: G[0], ts: tNow, ev: ['sh'] })];
+  const rec20d = await feBuildRecord(A1.sign, { nx: A, ep: 1, ts: tNow + 1000, n: nC, old: { ik: A0.ik, sk: A0.sk }, nw: { ik: A1.ik, sk: A1.sk }, t: 3, att: at20d, ros: acc.ros });
+  const res20d = await e20d.onRecord(rec20d, 'devA1');
+  r.E20c = { si_anterior_a_veto_vencido: res20d };
+  r.E20c_ok = res20d !== 'accepted';
 
   // E14 (3149): una copia hecha CON Fénix Entorno (sin llaves privadas) recuperada con el interruptor APAGADO no escribe la
   // identidad ni el estado de cifrado incompletos (antes: identidad sin privada y llave de firma sin privada en disco)
@@ -407,7 +417,7 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   // Higiene: ninguna llave privada en el registro
   r.privadas_en_registro = logs.filter((l) => /"d":"|privJwk|secreto/.test(l)).length;
   console.log = oLog; console.warn = oWarn;
-  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E20b_ok && r.privadas_en_registro === 0;
+  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E20b_ok && r.E20c_ok && r.privadas_en_registro === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FENIXENTORNO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
