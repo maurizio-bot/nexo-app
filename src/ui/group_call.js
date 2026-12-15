@@ -60,8 +60,8 @@ export function parseGroupCallSignal(content) {
   try {
     var o = JSON.parse(content);
     if (!o || o.type !== 'nexo_gcall' || typeof o.gid !== 'string' || !/^[a-z0-9]{6,40}$/.test(o.gid)) return null;
-    // (3152: «en espera» de #222 —hold/unhold— no pasaba de aquí: llegaba como un mensaje más del chat y el otro nunca lo sabía)
-    if (!/^(invite|offer|accept|leave|end|hold|unhold)$/.test(o.op || '')) return null;
+    // S6 r3: rekey/rekeyok también son señal (antes se descartaban aquí y la llave nueva nunca llegaba). (3152: «en espera» de #222 —hold/unhold— no pasaba de aquí: llegaba como un mensaje más del chat y el otro nunca lo sabía)
+    if (!/^(invite|offer|accept|leave|end|hold|unhold|rekey|rekeyok)$/.test(o.op || '')) return null;
     return o;
   } catch (e) { return null; }
 }
