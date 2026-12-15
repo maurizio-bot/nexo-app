@@ -33,7 +33,7 @@ class OutboxBle(
     private val planificar: (JSONObject, String) -> JSONObject = { h, tipo -> RutaElegir.elegir(h, tipo) },
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
-    init { BlePerfil.registra("bandeja" + System.identityHashCode(this)) { pending() } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
+    init { BlePerfil.registra("bandeja") { pending() }; BlePerfil.registra("reto") { synchronized(this) { asked.values.any { now() - it.second < 60_000L } } } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
     interface Link {
         /** ¿Se puede escribir ya por ese enlace? (conectado y, si es entrante, suscrito) */
         fun ready(mac: String): Boolean
@@ -528,7 +528,7 @@ class OutboxBle(
         val a = asked[mac]
         if (a != null && t - a.second < CHALLENGE_RETRY_MS) return false
         val n = randomHex(16)
-        asked[mac] = n to t
+        asked[mac] = n to t; BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
         while (asked.size > MAX_LINKS) asked.remove(asked.keys.first())
         if (link.send(mac, JSONObject().put("v", 1).put("type", "oc").put("n", n).put("from", me().lowercase()).toString()))
             link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")

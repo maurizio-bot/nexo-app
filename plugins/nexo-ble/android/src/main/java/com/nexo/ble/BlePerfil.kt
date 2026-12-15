@@ -20,7 +20,20 @@ object BlePerfil {
     fun registra(nombre: String, activo: () -> Boolean) { fuentes[nombre] = activo }
 
     /** Lo pidieron ahora (app en primer plano, par nuevo visto, mensaje por salir): sube sin esperar a que alguien pregunte. */
-    fun marca(now: Long) { ultimoActivo = now }
+    fun marca(now: Long) { ultimoActivo = now; evalua(now) }
+
+    // Flancos: al subir (o bajar tras OCIOSO_MS) se avisa a quien escanea/anuncia para que reinicie con el modo nuevo (sin tocar GATT).
+    private val escuchas = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    @Volatile private var ultimoAlto = false
+    /** Android lo pone: ejecuta algo dentro de `ms` (el Handler del escaneo); en pruebas, un reloj falso. */
+    @Volatile var programa: ((Long, () -> Unit) -> Unit)? = null
+    fun alCambiar(f: () -> Unit) { escuchas.addIfAbsent(f) }
+    fun evalua(now: Long = System.currentTimeMillis()) {
+        val a = alto(now)
+        val cambio = synchronized(this) { val c = a != ultimoAlto; ultimoAlto = a; c }
+        if (cambio) escuchas.forEach { try { it() } catch (e: Throwable) { } }
+        if (a) programa?.invoke(OCIOSO_MS + 1_000L) { evalua() } // mientras esté alto se vuelve a mirar: así baja solo al quedar ocioso
+    }
 
     fun hayActividad(): Boolean = fuentes.values.any { try { it() } catch (e: Throwable) { true } } // ante la duda, alto
 
@@ -30,6 +43,7 @@ object BlePerfil {
         return alto(activoAhora, ultimoActivo, now)
     }
     fun alto(activo: Boolean, ultimo: Long, now: Long): Boolean = activo || now - ultimo < OCIOSO_MS
+    /** Escaneo: SCAN_MODE_LOW_LATENCY = 2, SCAN_MODE_BALANCED = 1. El anuncio usa AdvertiseSettings.ADVERTISE_MODE_* explícitas (BleService). */
     fun modo(alto: Boolean): Int = if (alto) LOW_LATENCY else BALANCED
-    fun reinicia() { fuentes.clear(); ultimoActivo = Long.MIN_VALUE / 2 }
+    fun reinicia() { fuentes.clear(); escuchas.clear(); programa = null; ultimoAlto = false; ultimoActivo = Long.MIN_VALUE / 2 }
 }

@@ -21,7 +21,13 @@ import android.os.Looper
  * mismo, y el cupo (5 por 30 s POR APP) se pasaba sin que nadie lo viera. Ahora nadie llama a `startScan` fuera de aquí.
  */
 object ScanRunner {
-    init { BlePerfil.registra("llamada") { BleService.inCall } } // F7: con llamada activa, modo alto
+    init { // F7: con llamada activa, modo alto; al cambiar el modo se reinicia escaneo y anuncio (sin tocar GATT)
+        BlePerfil.registra("llamada") { BleService.inCall }
+        BlePerfil.programa = { ms, f -> handler.postDelayed({ f() }, ms) }
+        BlePerfil.alCambiar { perfilCambio(); BleService.live?.perfilCambio() }
+    }
+    @Synchronized private fun reiniciaEscaneo() { if (scanner != null) arranca(filtrado) }
+    private fun perfilCambio() { handler.post { reiniciaEscaneo() } }
     /** Quien escucha los resultados del escaneo (sea quien sea el que lo pidió: un escaneo sirve a todos). */
     interface Sink {
         fun result(callbackType: Int, r: ScanResult)

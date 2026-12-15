@@ -451,7 +451,7 @@ class NetBg(
     // La app deja aquí los textos pendientes ya cifrados de punta a punta; esta escucha los sube en cuanto hay un relé abierto (con la
     // app dormida, cerrada o sin la app) e insiste hasta la ✓✓ del otro. La app la reemplaza entera cada vez que se oculta.
     val outbox = NetOutbox()
-    private fun outboxChanged() { try { onOutbox(outbox.toJson()) } catch (e: Throwable) { }; syncBlobs() }
+    private fun outboxChanged() { try { onOutbox(outbox.toJson()) } catch (e: Throwable) { }; syncBlobs(); BlePerfil.evalua() }
     // 3281: los trozos de cada archivo se guardan UNA vez al entrar y se borran al salir de la bandeja (confirmado, retirado, caducado)
     private var blobSaved: Set<String> = emptySet()
     private val blobLock = Any()
