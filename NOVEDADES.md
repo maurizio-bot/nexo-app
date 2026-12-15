@@ -24,31 +24,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
-- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
 </es-419>
 <it-IT>
 - Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
 - Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
-- Un messaggio che arriva contemporaneamente da due strade non viene più elaborato due volte né perde la sua conferma.
 </it-IT>
 <en-US>
 - If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
 - More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
-- A message arriving through two paths at once is no longer processed twice or loses its delivery confirmation.
 </en-US>
 <pt-BR>
 - Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
 - Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
-- Uma mensagem que chega ao mesmo tempo por dois caminhos não é mais processada duas vezes nem perde sua confirmação.
 </pt-BR>
 <fr-FR>
 - Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
 - Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
-- Un message qui arrive en même temps par deux chemins n'est plus traité deux fois et ne perd plus sa confirmation.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3486 (15-12-2026)
+- Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
 
 ### APK 3483 (15-12-2026)
 - Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
