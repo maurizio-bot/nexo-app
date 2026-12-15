@@ -6,3 +6,4 @@ escaneo-ab2f
 chico12
 ^claude/g17-
 ^claude/s[0-9]
+^claude/d[0-9]
