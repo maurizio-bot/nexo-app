@@ -209,6 +209,7 @@ CalidadLive.prototype.onPeer = function(p, deviceId) {
   var e = this.peer.get(nx) || { r: {}, alt: null, at: 0 }, now = Date.now();
   e.r[p.c] = { r: p.r, at: now }; e.alt = alt; e.at = now;
   this.peer.set(nx, e);
+  if ((p.r === 'i' || p.r === 'm') && p.c !== 'net' && p.c !== 'p2p') this._acelerar(nx, p.c, now); // F5 e2: su aviso adelanta MIS lecturas; no decide mi rango
   if (p.c === 'ble' && this._enPruebaBle(nx)) this._finPrueba(nx, 'lo mide él (' + p.r + ')');
   console.log('[CALIDAD] ' + nx + ' me dice: ' + p.c + '=' + p.r + ' (tiene ' + (alt.join(',') || 'nada') + ')');
   // Contesto UNA vez con lo mío del mismo camino (así los dos saben las alternativas del otro)
@@ -465,6 +466,24 @@ CalidadLive.prototype.p2p = function(nx, p2p, now) {
   p2p.rtt(nx).then(function(ms) { if (typeof ms === 'number') self._anotar(nx, 'p2p', { rtt: ms }, Date.now()); }).catch(function() {});
 };
 
+// F5 etapa 2: la pista del par («i»/«m») acelera mi medida propia: lecturas cada 1 s durante 10 s (en vez de cada 5 s) para que MI
+// medida confirme o descarte rápido. Tope: 1 ráfaga por (par, camino) cada 60 s (100 «m» seguidos = 1 sola ráfaga). Nunca cambia camino ni rango.
+var RAFAGA_MS = 10000, RAFAGA_TOPE_MS = 60000, RAFAGA_TICK_MS = 1000;
+CalidadLive.prototype._acelerar = function(nx, carril, now) {
+  var m = this._rafaga || (this._rafaga = new Map()), k = nx + '|' + carril, ini = m.get(k);
+  if (ini != null && now - ini < RAFAGA_TOPE_MS) return false;
+  m.set(k, now); if (m.size > 200) m.delete(m.keys().next().value);
+  this._rafagas = (this._rafagas || 0) + 1;
+  var self = this, fin = now + RAFAGA_MS;
+  var t = setInterval(function() {
+    var n = Date.now();
+    if (n >= fin) { clearInterval(t); self._rafTimers && self._rafTimers.delete(t); return; }
+    try { self.tick(n); } catch (e) {}
+  }, RAFAGA_TICK_MS);
+  if (t && t.unref) t.unref();
+  (this._rafTimers = this._rafTimers || new Set()).add(t);
+  return true;
+};
 CalidadLive.prototype.tick = function(now) {
   var ble = this.ble, self = this, vistos = {};
   try { this._estCambio(now); } catch (e) {} // P2

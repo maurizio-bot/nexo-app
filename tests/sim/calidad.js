@@ -323,6 +323,14 @@ const { importSrc } = require('./srcmod');
     r.Q16_acuse_rapido_gana = antes === 'm' && despues === null && QQ.pistaDe(NQ, 'ble') === 'm';
     // F5 (roja): el «m» del par con mi medida buena NO cambia mi rango (decide solo mi medida); queda de pista
     r.F5_pista_m_no_decide = mioAntes === 'b' && QQ.rangoDe(NQ, 'ble') === 'b' && QQ.rangoVisible(NQ, 'ble') === 'm';
+    // F5 e2 (roja): 100 «m» del par = UNA ráfaga (tope 1/60 s por par+camino); pasados 60 s, una 2.ª; la pista no cambia mi rango
+    for (let i = 0; i < 100; i++) QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 100 + i, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+    const una = QQ._rafagas === 1;
+    QQ._rafaga.set(NQ + '|ble', Date.now() - 61000);
+    QQ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 500, c: 'ble', r: 'm', alt: ['net'] }, MQ);
+    r.F5_rafaga_tope = una && QQ._rafagas === 2 && QQ.rangoDe(NQ, 'ble') === 'b';
+    if (!r.F5_rafaga_tope) r.f5raf = { n: QQ._rafagas };
+    (QQ._rafTimers || []).forEach(clearInterval);
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }
   // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los
