@@ -31,6 +31,7 @@ var GWEAK_MS = 4000;         // #130 (dueño 31-10): un tramo sin voz > esto →
 var GSILENCE_MS = 15000;     // un tramo sin recibir nada en 15 s → se cierra (los demás siguen); como el corte 1-a-1
 var GUPGRADE_MS = 20000;     // #221: la invitación de «Agregar» llega como mucho 20 s después de colgar la 1-a-1 (si no, suena)
 var GMISS_MS = 30000;        // #dueño 31-10: una invitación entrante sin contestar en 30 s → perdida («llamada perdida de grupo»)
+var REKEY_GRACE_MS = 4000, REKEY_PEND_MS = 60000, REKEY_RETRY_MS = 3000, REKEY_TRIES = 15; // S6 R-6 (c): margen de la llave común anterior; quien no confirma sigue con ella ≤ 60 s
 var GINVITE_MAX_AGE = 60000; // #dueño 31-10: una invitación más vieja que esto (re-entrega del buzón tras colgar/reabrir) se ignora: no re-suena
 var GDEAD_MS = 180000;
 var GPARK_MS = 5000;         // 3216 (unir llamadas): el «abrir tramo» que llega antes que mi invitación espera esto (luego, «me voy»)
@@ -524,7 +525,7 @@ export class GroupCall {
     // no mueve época ni máximo; versión sin llave por tramo o los primeros segundos)
     this._legKey(leg.nx).then(function(lk) {
       self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
-      var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).then(function(pt) { return [pt, true]; }); };
+      var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).catch(function(e) { var pk = self._prevKeyFor(leg.nx); if (pk) return dec(pk); throw e; }).then(function(pt) { return [pt, true]; }); };
       return lk ? dec(lk).then(function(pt) { return [pt, false]; }, tryCommon) : tryCommon();
     }).then(function(res) {
       if (self.gc !== g) return;
@@ -532,7 +533,7 @@ export class GroupCall {
       // S1 / P-2: ventana SRTP por tipo (voz, vídeo, estado) y aparte la de lo débil (lo de la común no calla lo autenticado)
       var cls = k === 'v' ? 'v' : (k === 'c' || k === 'k') ? 'c' : 'a';
       if (weak) { leg.rxk = leg.rxk || {}; if (!gmWin(leg.rxk, cls, seq)) return; }
-      else { leg.rxw = leg.rxw || {}; if (!gmWin(leg.rxw, cls, seq)) return; if (!leg.lkOk) { leg.lkOk = true; console.log('[GCALL] Tramo con ' + leg.nx + ' con su llave propia'); } }
+      else { leg.rxw = leg.rxw || {}; if (!gmWin(leg.rxw, cls, seq)) return; if (!leg.lkOk) { leg.lkOk = true; if (g.oldVerW && g.oldVerW[leg.nx]) { delete g.oldVerW[leg.nx]; if (g.oldVer) delete g.oldVer[leg.nx]; } /* S6 R-6: la marca débil cae */ console.log('[GCALL] Tramo con ' + leg.nx + ' con su llave propia'); } }
       leg.lastRx = Date.now();
       if (g.held && k !== 'c') return; // #222: en espera: ni voz ni imagen (el tramo sigue vivo)
       if (k === 'k') { if (g.hub && g.hub.requestKey) g.hub.requestKey(); return; } // #224
@@ -672,6 +673,8 @@ export class GroupCall {
     // #dueño 31-10: si TODAVÍA está sonando (no contesté) y el que invitó se va/cuelga → se cancela para mí (deja de sonar)
     // y queda como «llamada perdida de grupo». Antes se quedaba sonando si el grupo tenía 3+ miembros.
     if ((o.op === 'leave' || o.op === 'end') && g.dir === 'in' && g.state === 'ringing' && nx === g.host) { self._leaveAll(); self._finish('missed'); return; }
+    if (o.op === 'rekey') { self._onRekey(nx, o); return; } // S6 R-6 (c)
+    if (o.op === 'rekeyok') { if (g.rekeyPend && Number(o.ep) === g.keyEp) delete g.rekeyPend[nx]; return; }
     if (o.op === 'leave') { self._dropLeg(nx); return; }
     if (o.op === 'end') { if (g.dir === 'in' && nx === g.host) self._finish('ended'); else self._dropLeg(nx); return; }
     // El que INICIÓ (dir 'out', 'calling') pasa a activo con la PRIMERA aceptación (arranca su micrófono compartido)
@@ -688,7 +691,7 @@ export class GroupCall {
     // Auditoría 23-11 (G-O4): abrir un tramo (offer/accept) solo quien está en la llamada, o quien entra TARDE (lo agregó otro: los
     // demás aún no lo tienen en su lista) y lo prueba con la clave de la llamada, que solo da con la invitación alguien de dentro (la
     // señal va cifrada E2E y solo a quien ya la tiene). Antes cualquier contacto con el id de la llamada se metía sin invitación.
-    if ((o.op === 'offer' || o.op === 'accept') && !g.roster.has(nx) && !(o.op === 'offer' && typeof o.k === 'string' && !!g.key && o.k === g.key)) {
+    if ((o.op === 'offer' || o.op === 'accept') && !g.roster.has(nx) && !(o.op === 'offer' && typeof o.k === 'string' && !!g.key && (o.k === g.key || (self._prevKeyFor(nx) && o.k === g.prevKey))) ) {
       console.warn('[GCALL] ' + o.op + ' de ' + nx + ' descartado: no está en la llamada'); return;
     }
     g.roster.add(nx);
@@ -769,6 +772,58 @@ export class GroupCall {
     });
   }
 
+  // S6 / R-6 (c, diseño APROBADO 15-12 15:44): la llave común se ROTA cuando sale alguien (Signal/SFrame: el que salió no sigue dentro).
+  // La rota el menor NEXO ID vivo del roster (si el creador ya no está, el siguiente, sin depender de nadie); la nueva viaja por la señal
+  // 1-a-1 (la misma E2E que lleva la llave en 'invite') y cada quien confirma con 'rekeyok'. Sin confirmar se REINTENTA (cada 3 s, 15 veces)
+  // y no corta a nadie: la llave anterior se sigue aceptando a quien no ha confirmado hasta REKEY_PEND_MS (60 s); a los demás, REKEY_GRACE_MS (4 s).
+  // Con llave de tramo (lkOk) la común ya no se acepta de todos modos: esto cierra la ventana «weak» y las llamadas con tramos sin lk.
+  _prevKeyFor(nx) {
+    var g = this.gc; if (!g || !g.prevCrypto) return null; var now = Date.now();
+    if (now < (g.prevUntil || 0) || (g.rekeyPend && g.rekeyPend[nx] && now < (g.prevMax || 0))) return g.prevCrypto;
+    return null;
+  }
+  _rekeyIfMine() {
+    var self = this, g = self.gc, me = self._nidSelf(); if (!g || g.state !== 'active' || !g.cryptoKey) return;
+    var vivos = Array.from(g.roster).filter(function(x) { return x === me || (g.legs.get(x) && g.legs.get(x).state !== 'gone'); }).sort();
+    if (vivos.length < 2 || vivos[0] !== me) return;
+    var key = _hex(32), ep = (g.keyEp || 0) + 1, gid = g.gid;
+    self._importKey(key).then(function(k) {
+      if (!self.gc || self.gc.gid !== gid || self.gc.keyEp >= ep) return;
+      self._swapKey(key, k, ep, vivos.filter(function(x) { return x !== me; }));
+      var send = function(left) {
+        var g2 = self.gc; if (!g2 || g2.gid !== gid || g2.keyEp !== ep || !g2.rekeyPend) return;
+        Object.keys(g2.rekeyPend).forEach(function(nx) { if (g2.roster.has(nx)) self._signal(nx, 'rekey', { k: key, ep: ep }); else delete g2.rekeyPend[nx]; });
+        if (left > 0 && Object.keys(g2.rekeyPend).length) setTimeout(function() { send(left - 1); }, REKEY_RETRY_MS);
+      };
+      send(REKEY_TRIES);
+    }).catch(function() {});
+  }
+  _swapKey(hex, k, ep, pend) {
+    var g = this.gc, now = Date.now(); if (!g) return;
+    g.prevCrypto = g.cryptoKey; g.prevKey = g.key; g.prevUntil = now + REKEY_GRACE_MS; g.prevMax = now + REKEY_PEND_MS;
+    g.cryptoKey = k; g.key = hex; g.keyEp = ep; g.rekeyPend = {};
+    (pend || []).forEach(function(x) { g.rekeyPend[x] = true; });
+    console.log('[GCALL] Llave común nueva (época ' + ep + '): salió alguien; la anterior vale ' + (REKEY_GRACE_MS / 1000) + ' s (' + (pend || []).length + ' por confirmar)');
+  }
+  _onRekey(nx, o) {
+    var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.roster.has(nx)) return; // de quien no está en la llamada, nada
+    var ep = Number(o.ep);
+    if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k) || !(ep >= 1 && ep < 1e6)) return;
+    // CAMBIOS 16:02 (a): solo el rotador legítimo (el menor id vivo de MI roster, sin los tramos idos) puede rotarme la llave; si no lo es
+    // no se acepta (el reintento del bueno llega en 3 s, cuando ya procesé el «leave»). Un miembro cualquiera no me saca de la llamada.
+    var me = self._nidSelf(), vivos = Array.from(g.roster).filter(function(x) { return x === me || (g.legs.get(x) && g.legs.get(x).state !== 'gone'); }).sort();
+    if (vivos[0] !== nx) return;
+    // CAMBIOS 16:02 (b): dos rotadores a la vez en la misma época (dos veían distinto el roster): gana el MENOR id; yo cedo si soy mayor
+    var cedo = ep === (g.keyEp || 0) && g.key !== o.k && nx < me;
+    if (!cedo && ep <= (g.keyEp || 0)) { if (ep === g.keyEp && g.key === o.k) self._signal(nx, 'rekeyok', { ep: ep }); return; } // repetido: solo confirmar
+    var gid = g.gid;
+    self._importKey(o.k).then(function(k) {
+      if (!self.gc || self.gc.gid !== gid || (ep <= (self.gc.keyEp || 0) && !cedo)) return;
+      self._swapKey(o.k, k, ep, []); self.gc.prevUntil = Date.now() + REKEY_GRACE_MS * 2; // quien recibe da más margen (otros aún usan la anterior)
+      self._signal(nx, 'rekeyok', { ep: ep });
+    }).catch(function() {});
+  }
+
   _dropLeg(nx) {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
@@ -781,6 +836,7 @@ export class GroupCall {
     if (g.relaying && Object.keys(g.relaying).some(function(k) { return k.split('>')[0] === nx; })) this._sendStateAll(); // ya, no en 2 s
     if (g.hub && g.hub.drop) try { g.hub.drop(nx); } catch (e) {} // #128 inc.2: liberar el decodificador del que se fue
     this._set(null);
+    this._rekeyIfMine(); // S6 R-6 (c): salió alguien → llave común nueva (la rota el menor id vivo)
     // si no queda nadie vivo, terminar
     if (g.roster.size <= 1 || (g.startedAt && !this._alive(false))) this._finish('empty'); // (3152: el que invitó se fue y nadie más entró: fin)
   }
