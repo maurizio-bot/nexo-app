@@ -146,4 +146,32 @@ class AtRestEbTest {
         s.write("nexo_pins.json", "nuevo")
         assertEquals("NXE2", magic(File(d, "nexo_pins.json"))); assertEquals("nuevo", s.read("nexo_pins.json"))
     }
+
+    // CAMBIOS del validador 23:20 (KCV): solo un NXE1 que abre prueba la clave; un NXE2 o un claro cifrado con la clave nueva no
+    @Test fun kcvA_NXE2ConClaveNuevaNoPruebaNada() {
+        val d = tmp(); val k1 = key(); val k2 = key(); val book = AtRestStore.MemBook().also { it.setClosed() }; val s = store(d, k2, book)
+        File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k1, "p".toByteArray()))
+        s.write("nexo_groups.json", "g")
+        repeat(5) { s.migrate() }
+        assertTrue(File(d, "nexo_pins.json").exists()); assertFalse(d.listFiles()!!.any { it.name.endsWith(AtRestStore.CUARENTENA) }); assertFalse(book.v2())
+    }
+
+    @Test fun kcvB_ClaroCifradoConClaveNuevaNoPruebaNada() {
+        val d = tmp(); val k1 = key(); val k2 = key(); val book = AtRestStore.MemBook(); val s = store(d, k2, book)
+        File(d, "nexo_groups.json").writeText("claro")
+        File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k1, "p".toByteArray()))
+        repeat(5) { s.migrate() }
+        assertTrue(File(d, "nexo_pins.json").exists(), "el NXE1 no se aparta"); assertFalse(book.v2())
+    }
+
+    @Test fun kcvC_ElCorruptoVaACuarentenaAunqueYaNoQuedeNXE1Bueno() {
+        val d = tmp(); val k = key(); val book = AtRestStore.MemBook().also { it.setClosed() }; val s = store(d, k, book)
+        File(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k, "p".toByteArray()))
+        val b = AtRestStore.encrypt(k, "x".toByteArray()); b[b.size - 1] = (b[b.size - 1].toInt() xor 1).toByte()
+        File(d, "nexo_groups.json").writeBytes(b)
+        s.migrate(); assertEquals("NXE2", magic(File(d, "nexo_pins.json")), "el bueno migra en la 1.ª vuelta")
+        s.migrate(); assertTrue(File(d, "nexo_groups.json").exists())
+        s.migrate(); assertFalse(File(d, "nexo_groups.json").exists(), "a cuarentena al 3.er arranque (kcv guardado)")
+        assertTrue(book.v2())
+    }
 }

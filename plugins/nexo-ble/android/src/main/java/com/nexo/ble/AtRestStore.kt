@@ -141,6 +141,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         const val CUARENTENA_TRAS = 3
         /** Cuenta de intentos fallidos por archivo (en claro: solo nombres; no empieza por «nexo_», no se migra). */
         const val INTENTOS = ".nxreposo_intentos"
+        /** CAMBIOS del validador 23:20 (KCV, como el id de clave de Tink o el KCV de los HSM): prueba de que la clave actual es la que
+         *  abrió los NXE1 de este teléfono. Solo un NXE1 que abre prueba la clave (un NXE2 o un claro cifrado los escribe cualquier clave). */
+        const val KCV = ".nxreposo_kcv"
+        fun kcv(key: SecretKey): String = hmac(key.encoded, "nexo-at-rest-kcv".toByteArray(Charsets.UTF_8)).copyOf(8).joinToString("") { "%02x".format(it) }
 
         fun decryptV2(dek: SecretKey, name: String, data: ByteArray): ByteArray {
             if (!isV2(data)) throw IOException("no es NXE2")
@@ -414,7 +418,8 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         val intentos = leerIntentos(); var intentosCambio = false
         var nxe1 = 0; var cuarentena = 0
         val malos = ArrayList<File>()
-        all.filter { it.isFile && tmpBase(it.name) == null && it.name !in skip && migrateOnly(it.name) && !it.name.endsWith(CUARENTENA) && it.name != INTENTOS }.forEach { f ->
+        var v1Abrio = false
+        all.filter { it.isFile && tmpBase(it.name) == null && it.name !in skip && migrateOnly(it.name) && !it.name.endsWith(CUARENTENA) && it.name != INTENTOS && it.name != KCV }.forEach { f ->
             val cat = categoria(f.name)
             try {
                 synchronized(lockFor(f)) {
@@ -441,6 +446,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                         // e1 (validador): fsync del DIRECTORIO tras el rename (si no, un corte de luz puede dejar el nombre viejo)
                         syncDir(dir); trace("syncdir")
                         if (intentos.remove(f.name) != null) intentosCambio = true
+                        if (esV1) v1Abrio = true
                         n++
                     } finally { tmp.delete() }
                 }
@@ -454,7 +460,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         // migrado ahora o un NXE2 que abre). Con una clave rotada/equivocada no abre nada: no se cuenta ni se aparta nada, y como esos
         // NXE1 siguen pendientes tampoco se pone la marca v2. Tras CUARENTENA_TRAS arranques con la clave probada, a cuarentena.
         if (malos.isNotEmpty()) {
-            val claveOk = n > 0 || algunV2Abre(key, all)
+            val claveOk = v1Abrio || leerKcv() == kcv(key)
             if (!claveOk) causas.add("la clave no abre ningún archivo: no se cuenta")
             else malos.forEach { f ->
                 try {
@@ -469,6 +475,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 } catch (t: Throwable) { causas.add("cuarentena: " + (t.message ?: "")) }
             }
         }
+        if (v1Abrio && leerKcv() == null) guardarKcv(kcv(key))
         if (intentosCambio) guardarIntentos(intentos)
         if (!cerrado && enClaro.isEmpty()) try { book.setClosed() } catch (e: Throwable) { causas.add("marca: no se pudo poner") }
         val cerradoYa = try { book.closed() } catch (e: Throwable) { false }
@@ -477,12 +484,8 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         return Resultado(n, enClaro, causas, huerfanos, cerradoYa, try { book.v2() } catch (e: Throwable) { false }, nxe1, cuarentena)
     }
 
-    // ¿Abre con esta clave algún NXE2 de la carpeta? (el más pequeño: barato)
-    private fun algunV2Abre(key: SecretKey, all: Array<File>): Boolean {
-        val f = all.filter { it.isFile && it.exists() && tmpBase(it.name) == null && it.name !in skip && !it.name.endsWith(CUARENTENA) && isV2(readHead(it)) }
-            .minByOrNull { it.length() } ?: return false
-        return try { decryptedHash(key, f, f.name); true } catch (e: Throwable) { false }
-    }
+    private fun leerKcv(): String? = try { File(dir, KCV).takeIf { it.exists() }?.readText(Charsets.UTF_8)?.trim()?.takeIf { it.length == 16 } } catch (e: Throwable) { null }
+    private fun guardarKcv(v: String) { try { writeAtomic(File(dir, KCV), v.toByteArray(Charsets.UTF_8)) } catch (e: Throwable) { } }
 
     private fun leerIntentos(): MutableMap<String, Int> {
         val m = HashMap<String, Int>()
