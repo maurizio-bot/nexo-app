@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "5c25af6d-6446-5569-86b7-9225332dce15",
-   "tema": "pareja-s4-f4",
-   "archivos": [
-    "plugins/nexo-ble/",
-    "tests/kotlin/"
-   ],
-   "at": "2026-12-15T14:12:03.215Z",
-   "vivo": "2026-12-15T14:12:03.215Z"
-  }
- ]
+ "paquetes": []
 }
