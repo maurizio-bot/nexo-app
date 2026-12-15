@@ -67,6 +67,21 @@ export const BLE_KEY_METHODS = {
     return pkt;
   },
 
+  // S10 (P-9, 15-12): el nombre del teléfono (nm) solo se le dice a quien ya es contacto, a quien tiene una solicitud mía o suya pendiente
+  // (enlace/cerca/reinstalado) o a cualquiera mientras «Agregar» está abierto (o sin contactos: `_isVisible`). A un desconocido con «Agregar»
+  // cerrado (p. ej. Jump «de paso») le va el kx firmado SIN nm: pk y firma siguen (lo que Jump/identify necesitan), solo no se regala el nombre.
+  _kxNombreOk(peerNx) {
+    var self = this, nx = _normId(peerNx || '');
+    if (typeof self._isVisible === 'function' && self._isVisible()) return true;
+    if (!nx) return false;
+    if (_getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })) return true;
+    try {
+      if (typeof self._nearOut === 'function' && self._nearOut(nx)) return true;
+      if (typeof self._reqStore === 'function' && self._reqStore('nexo_req_in').some(function(x) { return x.id === nx; })) return true;
+    } catch (e) { /* sin almacén: no se regala */ }
+    return false;
+  },
+
   // lite (3012): kx «ligero» (~300 letras en vez de ~2300) para preguntar o decir quién es al escanear: sin el paquete de
   // claves del protocolo 2 ni lo poscuántico (eso va en el kx completo, al agregar o al escribirse). lt:1 lo marca; con
   // request lleva además id:1 («solo dime quién eres»: el otro contesta también ligero).
@@ -104,6 +119,7 @@ export const BLE_KEY_METHODS = {
     initE2E().then(function() { return typeof self._ridKxFields === 'function' ? self._ridKxFields(peerNx).then(function(o) { rid = o || {}; }) : null; }).then(function() { return lite ? null : ratchetMyBundle(self._pqNeeded(peerNx)).catch(function() { return null; }); }).then(function(b2) {
       var pkt = self._kxPacketBase();
       if (!pkt) return;
+      if (pkt.nm && !self._kxNombreOk(peerNx)) delete pkt.nm; // S10: a un desconocido con «Agregar» cerrado no se le dice el nombre
       Object.assign(pkt, rid); // seguridad 07-12: mi llave del código rotativo, cifrada, solo a un contacto aceptado (ble_privacy `_ridKxFields`)
       if (typeof self._syncKxCard === 'function') self._syncKxCard(); // 3012: la tarjeta del nativo, al día
       if (lite) { pkt.lt = 1; if (request) pkt.id = 1; }
