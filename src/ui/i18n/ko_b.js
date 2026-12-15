@@ -719,6 +719,8 @@ export default {
   fxq_mine: "{g}님에게 이 코드를 보여 주세요: {code} (인터넷이면 불러 주세요)",
   call_ringing: "신호 가는 중…",
   call_noreach: "상대에게 닿지 않음",
+  chat_e2e_net_1: "⚠️ ",
+  chat_e2e_net_2: "님의 키가 인터넷으로 도착했어요. 확인되지 않음(NEXO ID는 일부만 뒷받침해요). 눌러서 직접 만나 보안 번호를 비교해 본인인지 확인하세요.",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "인터넷",
   st_via_bt: "블루투스",

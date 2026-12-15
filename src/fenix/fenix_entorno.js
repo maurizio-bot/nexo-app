@@ -240,7 +240,7 @@ export function feApplyRecord(c, r, info) {
   c.fe = fe;
   c.publicKey = r.nw.ik;
   if (c.pendingKey === r.nw.ik) delete c.pendingKey;
-  delete c.verified; delete c.pkHearsay; delete c.feConflict; delete c.feWarn;
+  delete c.verified; delete c.pkHearsay; delete c.feConflict; delete c.feWarn; delete c.kv; delete c.pendingKv; // D1: la de Fénix manda
   c.recoveredAt = info.now;
   return c;
 }

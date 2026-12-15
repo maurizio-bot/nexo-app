@@ -719,6 +719,8 @@ export default {
   fxq_mine: "Ipakita kay {g} ang code na ito: {code} (o idikta kung sa internet)",
   call_ringing: "Tumutunog…",
   call_noreach: "Hindi umaabot sa kanila",
+  chat_e2e_net_1: "⚠️ Ang susi ni ",
+  chat_e2e_net_2: " ay dumating sa internet, HINDI beripikado (bahagya lang itong pinapatunayan ng NEXO ID niya). I-tap at paghambingin nang personal ang safety number para matiyak na siya talaga.",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",

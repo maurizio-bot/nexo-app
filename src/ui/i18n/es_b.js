@@ -719,6 +719,8 @@ export default {
   fxq_mine: "Enséñale a {g} este código: {code} (o díctaselo si es por internet)",
   call_ringing: "Sonando…",
   call_noreach: "No le llega",
+  chat_e2e_net_1: "⚠️ La clave de ",
+  chat_e2e_net_2: " llegó por internet, SIN verificar (su NEXO ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",

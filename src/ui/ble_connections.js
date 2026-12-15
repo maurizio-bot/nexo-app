@@ -52,6 +52,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
       window.addEventListener('nexo:net:change', function(e) {
         var tp = e && e.detail && e.detail.type;
         try { self._calRestartPending(tp === 'none' ? 'sin_red' : 'red'); } catch (er) {}
+        // D1: con red otra vez, los contactos sin clave se piden por el buzón (cuando los relés abran; cada uno con su tope de 10 min)
+        if (tp !== 'none' && typeof self._netKeyAskAll === 'function') setTimeout(function() { try { self._netKeyAskAll(); } catch (er) {} }, 8000);
       });
     }
     // 3013: aviso cuando Wi-Fi Direct no puede usarse por tener el Wi-Fi apagado (aquí o en el otro teléfono)
