@@ -24,31 +24,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
-- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 </es-419>
 <it-IT>
 - Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
 - Più privacy: la diagnosi automatica non invia più telefoni, indirizzi né identificativi di chi non è tuo contatto.
-- I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
 </it-IT>
 <en-US>
 - If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
 - More privacy: the automatic diagnostic no longer sends phone numbers, addresses or identifiers of people who are not your contacts.
-- Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
 </en-US>
 <pt-BR>
 - Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
 - Mais privacidade: o diagnóstico automático não envia mais telefones, endereços nem identificadores de quem não é seu contato.
-- As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
 </pt-BR>
 <fr-FR>
 - Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
 - Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
-- Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3479 (15-12-2026)
+- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 
 ### APK 3476 (15-12-2026)
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
