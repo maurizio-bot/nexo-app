@@ -12,13 +12,15 @@
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b (diseño APROBADO 08:56 con 3 condiciones: TTL veto 7 d con roja de fe del guardián tras 8 d, veto futuro = ahora, contraprueba NEXO_FENIX_ENTORNO=false; FE_ON_DEFAULT=true; E10 cambiada, E20 nueva; zona verde): falta revisión + validador. Tanda 2 (aparte): des-veto firmado, 1 veto=pausa 24 h/2=revocación, fa con rd (E-8), marcas visibles (texto del dueño).
 - Orden: rojo #3478 → P-28 a CI → R-10/S3 según APROBADO → P3·S4 (Vault en reposo, AtRestStore.kt; privado PENDIENTES_15-12.md §PAREJAS).
 - Avisos: trig_01Xs8Ry8Ji531UgyLdyhscY3 (CI 57b7fe6, ya disparado/rojo).
-## Ahora — B (grandes) · session_011rdCWTWEwKj7v5KNfL5Hkw (15-12 08:00 UTC = 02:00 México; ~50k propios)
-- **btcopias** claude/g17-srnonce-pub → **rev/e61dc1e en CI** (relanzada: la cabeza b2ec542 llevaba [skip ci] y nunca corrió). Guarda nueva en la rama: `subir.js revisar` niega cabeza con salto de CI en TODO el mensaje (9b1222d + cabeza). Falta APROBADO del diff desde b2ec542 (solo subir.js).
-- **Palomitas r3** claude/g17-palomitas 40e03b5 = APROBADO 06:20, falta CONFIRMADO validador. CI tras btcopias.
-- **14 E7a+E7b** claude/g14-e7b fea561f (E7a 3ffd958+7aac49f zona verde; E7b daaa2f6 + r2 fea561f APROBADO 07:56): falta CONFIRMADO validador (mi send_message al validador pide aprobación: que lo pida la revisora). A rev/* juntas en cuanto salga btcopias; NOVEDADES al armar la rev (cabeza SIN [skip ci]).
-- **PAREJAS P1·F1** llamada ~300 ms: diseño mandado a la revisora 08:00 (F1a paquete 40 ms + RED 'opus2'; F1b colchón adaptativo + PLC; F1c AudioWorklet). Esperando APROBADO + validador. Mapa: call_media.js:44 PACKET_MS 100, :232 colchón fijo 150 ms, :272 ScriptProcessor 2048; calls.js:617 _sendPacket.
-- **17 E2 BLOQUEADA** (sin diagnóstico «CAMB ej=» de build ≥ 3438). Privado clonado en /home/user/nexo-private (PENDIENTES_15-12.md §PAREJAS l.83).
-- Worktrees: /home/user/wt-e7b, /home/user/wt-btc, /home/user/wt-e7a.
+## Ahora — B (grandes) · session_011rdCWTWEwKj7v5KNfL5Hkw (15-12 09:25 UTC = 03:25 México; RELEVO a ~150k propios → B10)
+- Publicadas por esta B: btcopias (rev/e61dc1e → NEXOCHAT d01d70a, APK 3476) y 14 E7a+E7b (rev/ba5451f → adda3f3, APK 3479). Guarda nueva: `subir.js revisar` niega cabeza con salto de CI en TODO el mensaje (no nombrarlo ni en el cuerpo).
+- **P1·F1a** claude/g15-f1-llamada 5cb0fc4 (APROBADO 08:34) → **rev/2351fd9 en CI** (aviso lo tiene la revisora). Falta CONFIRMADO validador. NOVEDADES del bloque aún trae líneas de E7: al publicar E7 pasarlas al historial con su número (3479).
+- **P1·F1b** claude/g15-f1b-colchon 94a5b2b (r2 APROBADO, e11eeb3; falta CONFIRMADO): colchón adaptativo + reorden + PLC + recortes. Va tras F1a (rama encima de 5cb0fc4).
+- **P1·F1c** claude/g15-f1c-worklet 68c0770 (encima de F1b r2; zona cf463be8d6): AudioWorklet (Blob URL, CSP permite blob:) + respaldo ScriptProcessor 512, lotes de 960. **Falta revisión.** Ojo: src/ui/call_media.js en 999 líneas (tope 1000): lo próximo ahí exige partir el archivo.
+- Palomitas r3 claude/g17-palomitas 40e03b5 = APROBADO 06:20, falta CONFIRMADO validador; CI cuando le toque.
+- Siguiente de B: PAREJAS P2·F (privado auditorias/PENDIENTES_15-12.md §PAREJAS l.83; clonado en /home/user/nexo-private). 17 E2 sigue BLOQUEADA.
+- Mi send_message al validador pide aprobación: los CONFIRMADO los pide la revisora (o A). Subagentes sonnet hicieron F1a-tests/F1b/F1c; zona una a la vez (B20).
+- Worktrees: /home/user/wt-f1, wt-f1b, wt-f1c, wt-e7b, wt-btc, wt-e7a (todo subido).
 
 ## Publicado
 - **APK 3476 (btcopias) publicada y verde, 08:14 UTC** · APK 3370 (S4) 05:17 · 3377 (15 E1) 06:33 · 3380 (15 E2) 07:26 · **APK 3385 (14 E2+E3) publicada y verde, 08:16 UTC** · **APK 3399 (15 E3) verde, en releases (15 cerrada)** · **APK 3403 (14 E4a) publicada y verde** (1e820f3, 10:37 UTC). · **APK 3406 (S7) publicada y verde** (e9b951f, 11:23 UTC). · **APK 3409 (14 E4 L1) publicada y verde** (3514007, 12:11 UTC). · **APK 3412 (14 E4 L2) publicada y verde** (5a09aae, 12:59 UTC). · **APK 3420 (14 E5c) publicada y verde** (4fd1aa1, 14:56 UTC).
