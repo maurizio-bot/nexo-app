@@ -154,7 +154,12 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   P3[mid].inst._rekeyIfMine(); P3[rot].inst._rekeyIfMine(); await sleep(4500); lg.state = st0; r.R4_dos_rotaron = !!P3[mid].inst.gc.keyEp && !!gR.keyEp; await sleep(500);
   const ks = ['A', 'B', 'C'].map((k) => P3[k].inst.gc && P3[k].inst.gc.key);
   r.R4_misma_llave = ks.every((k) => k && k === ks[0]);
-  r.R3 = r.R3_ajeno_ignorado; r.R4 = r.R4_misma_llave && r.R4_dos_rotaron;
+  // R6 (CAMBIOS 16:37): un tercero con id MAYOR que quien me dio la llave, pero menor que el mío, no me la cambia (misma época)
+  { const o3 = ['A', 'B', 'C'].sort((x, y) => (P3[x].nx < P3[y].nx ? -1 : 1)); const [m0, m1, m2] = o3; // m2 recibió de m0 (menor); m1 intenta ep igual con otra llave
+    const gm2 = P3[m2].inst.gc; await P3[m2].inst._onRekey(P3[m0].nx, { k: 'ee'.repeat(32), ep: 70 }); await sleep(100);
+    const kf = gm2.key; P3[m2].inst._onRekey(P3[m1].nx, { k: 'ff'.repeat(32), ep: 70 }); await sleep(100);
+    r.R6_tercero_no_cambia = gm2.key === kf && gm2.keyFrom === P3[m0].nx; }
+  r.R3 = r.R3_ajeno_ignorado; r.R4 = r.R4_misma_llave && r.R4_dos_rotaron && r.R6_tercero_no_cambia;
   hangAll(P3); await sleep(100);
   // R5 (CAMBIOS 16:30): el MENOR id muere sin decir «me voy» y luego sale otro: nadie rota por «menor vivo» → respaldo escalonado (5 s × puesto)
   const P5 = await call(['A', 'B', 'C', 'D']); await speak(P5, ['A', 'B', 'C', 'D'], 600);

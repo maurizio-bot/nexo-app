@@ -789,7 +789,7 @@ export class GroupCall {
     var key = _hex(32), ep = (g.keyEp || 0) + 1, gid = g.gid;
     self._importKey(key).then(function(k) {
       if (!self.gc || self.gc.gid !== gid || self.gc.keyEp >= ep) return;
-      self._swapKey(key, k, ep, vivos.filter(function(x) { return x !== me; }));
+      self._swapKey(key, k, ep, vivos.filter(function(x) { return x !== me; }), me);
       var send = function(left) {
         var g2 = self.gc; if (!g2 || g2.gid !== gid || g2.keyEp !== ep || !g2.rekeyPend) return;
         Object.keys(g2.rekeyPend).forEach(function(nx) { if (g2.roster.has(nx)) self._signal(nx, 'rekey', { k: key, ep: ep }); else delete g2.rekeyPend[nx]; });
@@ -798,10 +798,10 @@ export class GroupCall {
       send(REKEY_TRIES);
     }).catch(function() {});
   }
-  _swapKey(hex, k, ep, pend) {
+  _swapKey(hex, k, ep, pend, from) {
     var g = this.gc, now = Date.now(); if (!g) return;
     g.prevCrypto = g.cryptoKey; g.prevKey = g.key; g.prevUntil = now + REKEY_GRACE_MS; g.prevMax = now + REKEY_PEND_MS;
-    g.cryptoKey = k; g.key = hex; g.keyEp = ep; g.rekeyPend = {};
+    g.cryptoKey = k; g.key = hex; g.keyEp = ep; g.keyFrom = from || this._nidSelf(); g.rekeyPend = {};
     (pend || []).forEach(function(x) { g.rekeyPend[x] = true; });
     console.log('[GCALL] Llave común nueva (época ' + ep + '): salió alguien; la anterior vale ' + (REKEY_GRACE_MS / 1000) + ' s (' + (pend || []).length + ' por confirmar)');
   }
@@ -813,12 +813,13 @@ export class GroupCall {
     // escalonado rota otro); quien no es del roster no cuenta (arriba). Misma época con otra llave: gana el menor id.
     var me = self._nidSelf();
     // CAMBIOS 16:02 (b): dos rotadores a la vez en la misma época (dos veían distinto el roster): gana el MENOR id; yo cedo si soy mayor
-    var cedo = ep === (g.keyEp || 0) && g.key !== o.k && nx < me;
+    // CAMBIOS 16:37: comparo con QUIEN DIO la llave que tengo (g.keyFrom; yo si la roté), no con mi id: un tercero no cambia lo ya acordado por otro menor
+    var cedo = ep === (g.keyEp || 0) && g.key !== o.k && nx < (g.keyFrom || me);
     if (!cedo && ep <= (g.keyEp || 0)) { if (ep === g.keyEp && g.key === o.k) self._signal(nx, 'rekeyok', { ep: ep }); return; } // repetido: solo confirmar
     var gid = g.gid;
     self._importKey(o.k).then(function(k) {
       if (!self.gc || self.gc.gid !== gid || (ep <= (self.gc.keyEp || 0) && !cedo)) return;
-      self._swapKey(o.k, k, ep, []); self.gc.prevUntil = Date.now() + REKEY_GRACE_MS * 2; // quien recibe da más margen (otros aún usan la anterior)
+      self._swapKey(o.k, k, ep, [], nx); self.gc.prevUntil = Date.now() + REKEY_GRACE_MS * 2; // quien recibe da más margen (otros aún usan la anterior)
       self._signal(nx, 'rekeyok', { ep: ep });
     }).catch(function() {});
   }
