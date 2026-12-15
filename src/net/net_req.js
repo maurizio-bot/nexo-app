@@ -103,7 +103,7 @@ export const netReq = {
     try { idk = await nexoIdMatchesPk(from, o.pk); } catch (e) { idk = false; }
     if (!idk) { console.warn('[KX-NET] ' + from + ': la clave no da su NEXO ID, descartado'); return false; }
     seen.set(o.n, now);
-    if (seen.size > KX_NONCE_MAX) seen.delete(seen.keys().next().value);
+    while (seen.size > KX_NONCE_MAX) seen.delete(seen.keys().next().value);
     acc.set(from, now);
     var ok = typeof ble._noteNetKey === 'function' ? ble._noteNetKey(from, o.pk) : false;
     console.log('[KX-NET] Clave de ' + from + ' por internet (' + o.t + '): ' + (ok ? 'puesta, sin verificar' : 'distinta: aviso de cambio'));
@@ -132,7 +132,8 @@ export const netReq = {
     var iv = _rnd(12);
     var ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, key, _utf8(JSON.stringify(o))));
     var ev = _event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], _b64(_cat(iv, ct)));
-    await this._publish(ev);
+    // CAMBIOS 13:20 (b): el resultado real del relé (lleno, en pausa, sin relés → false y el turno de 10 min se devuelve; sin reintento aquí)
+    try { await this._publish(ev); } catch (e) { console.warn('[KX-NET] ' + o.t + ' a ' + to + ' no salió: ' + (e && e.code || e)); return false; }
     console.log('[KX-NET] ' + o.t + ' a ' + to + ' por el buzón');
     return true;
   },

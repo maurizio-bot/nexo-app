@@ -287,6 +287,9 @@ export const BLE_KEY_METHODS = {
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c) return false;
     if (c.publicKey === pk) return true;
+    // CAMBIOS 13:20: una clave ya rechazada por el usuario no vuelve a avisar (hostigamiento) y una pendiente llegada DIRECTA (BLE/Jump) no
+    // se pisa con la de internet (la directa vale más)
+    if (c.rejectedKey === pk || (c.pendingKey && !c.pendingKv)) return false;
     if (!c.publicKey) {
       c.publicKey = pk; c.pkHearsay = 1; c.kv = 'net';
       this._noteIdKey(nx, pk);
