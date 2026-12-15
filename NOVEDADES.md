@@ -1,18 +1,21 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Las llamadas de grupo ahora se sostienen mejor cuando alguien se conecta o se va: la llamada se reajusta sola y la clave se renueva sin cortar el audio.
 </es-419>
+<it-IT>
+- Le chiamate di gruppo ora reggono meglio quando qualcuno entra o esce: la chiamata si riadatta da sola e la chiave si rinnova senza interrompere l'audio.
+</it-IT>
+<en-US>
+- Group calls now hold up better when someone joins or leaves: the call readjusts on its own and the key is renewed without cutting the audio.
+</en-US>
+<pt-BR>
+- As chamadas em grupo agora aguentam melhor quando alguém entra ou sai: a chamada se reajusta sozinha e a chave é renovada sem cortar o áudio.
+</pt-BR>
+<fr-FR>
+- Les appels de groupe tiennent mieux quand quelqu'un arrive ou part : l'appel se réajuste seul et la clé est renouvelée sans couper l'audio.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
