@@ -22,23 +22,45 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Las llamadas de grupo ahora se sostienen mejor cuando alguien se conecta o se va: la llamada se reajusta sola y la clave se renueva sin cortar el audio.
+- Llamada de grupo: si alguien sale o cancelas su invitación, la llave de la llamada se renueva de verdad y quien vuelve a entrar ya no se queda sin verte.
 </es-419>
 <it-IT>
-- Le chiamate di gruppo ora reggono meglio quando qualcuno entra o esce: la chiamata si riadatta da sola e la chiave si rinnova senza interrompere l'audio.
+- Chiamata di gruppo: se qualcuno esce o annulli il suo invito, la chiave della chiamata si rinnova davvero e chi rientra non resta più senza vederti.
 </it-IT>
 <en-US>
-- Group calls now hold up better when someone joins or leaves: the call readjusts on its own and the key is renewed without cutting the audio.
+- Group call: when someone leaves or you cancel their invite, the call key now really renews, and whoever rejoins is no longer left unable to see you.
 </en-US>
 <pt-BR>
-- As chamadas em grupo agora aguentam melhor quando alguém entra ou sai: a chamada se reajusta sozinha e a chave é renovada sem cortar o áudio.
+- Chamada em grupo: se alguém sai ou você cancela o convite, a chave da chamada é renovada de verdade e quem volta a entrar não fica mais sem ver você.
 </pt-BR>
 <fr-FR>
-- Les appels de groupe tiennent mieux quand quelqu'un arrive ou part : l'appel se réajuste seul et la clé est renouvelée sans couper l'audio.
+- Appel de groupe : si quelqu'un part ou si vous annulez son invitation, la clé de l'appel se renouvelle vraiment et celui qui revient ne reste plus sans vous voir.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3513 (15-12-2026)
+<es-419>
+- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
+</es-419>
+<it-IT>
+- Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
+- PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
+</it-IT>
+<en-US>
+- Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
+- Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
+</en-US>
+<pt-BR>
+- Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
+- PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
+</pt-BR>
+<fr-FR>
+- Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
+- PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
+</fr-FR>
 
 ### APK 3508 (15-12-2026)
 - Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
