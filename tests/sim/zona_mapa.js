@@ -259,7 +259,7 @@ function huellaFija() { // ayudantes de tests/sim (no son escenarios) + lo que n
 // bajaba a «por nombre» sin decir nada. Ahora: toda prueba que el mapa no conoce (o TODAS si no hay mapa) usa la regla D (tema del
 // nombre + zona del envío cambiada); y se devuelve un aviso visible si el mapa falta o tiene > 24 h.
 const T_BT = /bluetooth|jump|puente|zombi|lpvida|enlace|btonoff/i, T_NET = /internet|relé|rele|puente|buzón|saludo|tor\b|wi-?fi/i;
-function respaldoFuera({ scen, mapa, zoneBt, zoneNet, edadH }) {
+function respaldoFuera({ scen, mapa, zoneBt, zoneNet, edadH, dinamica, srcCambiado }) {
   const elegidas = new Map(), vistos = new Set(), fuera = [];
   const conocida = (f) => !!(mapa && mapa.pruebas && mapa.pruebas[f]);
   for (const s of scen) {
@@ -269,6 +269,8 @@ function respaldoFuera({ scen, mapa, zoneBt, zoneNet, edadH }) {
     const pref = mapa ? 'fuera del mapa: ' : '';
     if (zoneBt && T_BT.test(head) && !elegidas.has(s.file)) elegidas.set(s.file, pref + 'Bluetooth y cambió esa parte del envío');
     if (zoneNet && T_NET.test(head) && !elegidas.has(s.file)) elegidas.set(s.file, pref + 'internet y cambió esa parte del envío');
+    // 15-12 (A): sin import estático y con nombre de otro tema, pero carga el bundle o src/ por fs/new Function/dist: puede ejecutar lo cambiado
+    if (srcCambiado && dinamica && !elegidas.has(s.file) && dinamica(s.file)) elegidas.set(s.file, pref + 'carga el bundle o src/ sin import estático y cambió src/ o plugins/');
   }
   let aviso = '';
   if (!mapa) aviso = '✗ SIN MAPA DE COBERTURA (B16): TODAS las pruebas son desconocidas; elige con el grafo de imports + regla D (palabras del nombre), MUCHO más lenta. Causa: `node tests/sim/cobertura_baja.js`; arréglala, no la esperes.';

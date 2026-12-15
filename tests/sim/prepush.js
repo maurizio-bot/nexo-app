@@ -96,7 +96,8 @@ if (cob) {
   console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
 }
 // D. transporte, solo para lo que el mapa no conoce (15-12: pruebas nuevas fuera del mapa, o TODAS si no hay mapa o es viejo → aviso visible)
-const RF = ZM.respaldoFuera({ scen, mapa: cob && cob.mapa, zoneBt, zoneNet, edadH: cob && cob.edadH });
+const RF = ZM.respaldoFuera({ scen, mapa: cob && cob.mapa, zoneBt, zoneNet, edadH: cob && cob.edadH,
+  dinamica: GI.cargaDinamica && ((f) => GI.cargaDinamica(path.join(SIM, f))), srcCambiado: changed.some((c) => /^(src|plugins)\//.test(c)) });
 for (const [f, r] of RF.elegidas) add(f, r);
 if (RF.aviso) console.log(RF.aviso);
 

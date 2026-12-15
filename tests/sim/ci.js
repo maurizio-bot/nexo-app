@@ -833,7 +833,7 @@ function runOne(sc) {
     while (queue.length && !parada && (sc = siguiente())) { const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
   }));
   for (const sc of solas) { if (parada || (vencido() && !exenta(sc))) continue; const r = await runOne(sc); show(r); if (para && r.fails.length) parada = true; }
-  if (vencido() && !parada) console.log('⏱ TOPE DE LA ZONA: sin correr ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ' (las corre el CI de la revisión)');
+  if (vencido() && !parada) { const pend = queue.concat(solas.filter((sc) => !results.some((r) => r.sc === sc))); console.log('⏱ TOPE DE LA ZONA: sin correr ' + pend.length + ' (las corre el CI de la revisión): ' + pend.slice(0, 25).map((sc) => sc.args[0]).join(' ') + (pend.length > 25 ? ' …+' + (pend.length - 25) : '')); }
   if (parada) console.log('(CI_PARA: paré a la primera roja; sin correr: ' + (queue.length + solas.filter((sc) => !results.some((r) => r.sc === sc)).length) + ')');
   let bad = results.filter((r) => r.fails.length); const inestables = [];
   // b (12-12): la «sola» ya no se repite (el reintento de 11-12 tapaba el «Agregar» bimodal 0,5/1,5 s, ya arreglado de raíz: las filas

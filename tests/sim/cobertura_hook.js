@@ -17,7 +17,8 @@ if (DIR) {
   const junta = (result) => {
     for (const s of result || []) {
       // el bundle (JSDOM/Chromium) o un módulo de src importado tal cual (srcmod.js: builds/<x>/src/…)
-      const ms = /\/builds\/[^/]+\/(src\/.+\.js)$/.exec(s.url || '');
+      // 15-12: también los src/ importados por la ruta del repo (import('../../src/…'), sin carpeta builds/<x>/): antes esas pruebas no dejaban rastro y salían «fuera del mapa»
+      const ms = (/node_modules/.test(s.url || '') ? null : /\/(?:builds\/[^/]+\/)?(src\/.+\.js)$/.exec(s.url || ''));
       const m = ms ? [null, ms[1]] : BUNDLE.exec(s.url || '');
       if (!m) continue;
       const map = vistos[m[1]] || (vistos[m[1]] = new Map());
