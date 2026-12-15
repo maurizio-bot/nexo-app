@@ -42,6 +42,8 @@ export function createGroupMedia(opts) {
   var decoders = new Map(); // nx (tramo) → instancia que SOLO reproduce (voz + imagen)
   if (ad) {
     ad.retarget({ onPacket: function(bytes) { try { onPacket(bytes); } catch (e) {} }, onVideoPacket: function(bytes) { try { onVideoPacket(bytes); } catch (e) {} }, onNeedKey: function() { needKey(adNx); } });
+    // P1·F1a: la de dos adoptada pudo ir con RED (opus2); en grupo un solo paquete va a todos los tramos → el formato que entienden todos
+    if (typeof ad.setPeerCodecs === 'function') try { ad.setPeerCodecs(codecs); } catch (e) {}
     if (adNx) decoders.set(adNx, ad); // su voz y su imagen siguen en el mismo sitio
   }
   function decoderFor(nx) {

@@ -22,7 +22,7 @@ async function boot(flag) {
   radio.add(nA); nA.load();
   const vc = new VirtualConsole();
   ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`[A] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
-  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8').replace(flag === 'store' ? '__NEXO_STORE__"' : '\u0000', '1"'), {
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8').replace(flag === 'store' ? '__NEXO_STORE__"' : '\u0000', '1"').replace(flag === 'github' ? 'content="__NEXO_BUILD__"' : '\u0000', 'content="3470"'), {
     url: 'https://a.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: nA.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; if (flag && flag !== 'store') win.NEXO_DIAG_DEFAULT = flag; },
   });
@@ -50,11 +50,22 @@ async function boot(flag) {
   w.document.getElementById('nexo-diag-ask-no').click(); await sleep(300);
   r.no_deja_apagado = w.__nexoAutoDiag.enabled() === false && w.localStorage.getItem('nexo_autodiag') === '0' && !w.document.getElementById('nexo-diag-ask');
   r.no_no_repite = w.__nexoAutoDiag.ask() === false && w.__nexoAutoDiag.report('zombi', 'prueba3') === 'apagado';
+  // (3b) S6 P-31 (texto del dueño 13-12): «Ahora no» vuelve a preguntar UNA vez a los 7 días (perilla a 0) y después nunca
+  w.NEXO_AUTODIAG_REASK_MS = 0;
+  r.no_repite_a_7_dias = w.__nexoAutoDiag.needsAsk() === true && w.__nexoAutoDiag.ask() === true && !!w.document.getElementById('nexo-diag-ask');
+  w.document.getElementById('nexo-diag-ask-no').click(); await sleep(300);
+  r.no_segundo_nunca = w.__nexoAutoDiag.needsAsk() === false && w.__nexoAutoDiag.ask() === false && w.__nexoAutoDiag.enabled() === false;
+  // (3c) apagado a mano en Perfil: no vuelve a preguntar
+  w.__nexoAutoDiag.setEnabled && (w.__nexoAutoDiag.setEnabled(true), w.__nexoAutoDiag.setEnabled(false));
+  r.a_mano_no_pregunta = !w.__nexoAutoDiag.setEnabled || w.__nexoAutoDiag.needsAsk() === false;
   // (4) 25-11: la versión de tienda (NEXO_STORE = '1') pregunta siempre, sin depender de NEXO_DIAG_DEFAULT
   w = await boot('store');
   r.tienda_pregunta = !!w.document.getElementById('nexo-diag-ask') && w.__nexoAutoDiag.enabled() === false;
+  // (5) S6 P-31 (dueño 13-12): la APK de GitHub (build numérica) también pregunta antes de mandar nada
+  w = await boot('github');
+  r.github_pregunta = !!w.document.getElementById('nexo-diag-ask') && w.__nexoAutoDiag.enabled() === false && w.__nexoAutoDiag.report('zombi', 'prueba5') === 'apagado';
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['gancho', 'defecto_encendido', 'defecto_sin_pregunta', 'ask_pregunta', 'ask_apagado_mientras', 'aceptar_enciende', 'aceptar_no_repite', 'no_deja_apagado', 'no_no_repite', 'tienda_pregunta'];
+  const keys = ['gancho', 'defecto_encendido', 'defecto_sin_pregunta', 'ask_pregunta', 'ask_apagado_mientras', 'aceptar_enciende', 'aceptar_no_repite', 'no_deja_apagado', 'no_no_repite', 'no_repite_a_7_dias', 'no_segundo_nunca', 'a_mano_no_pregunta', 'github_pregunta', 'tienda_pregunta'];
   const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGASK ' + JSON.stringify(r));

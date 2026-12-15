@@ -6,6 +6,7 @@ const path = require('path');
 const assert = require('assert');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'silencio-'));
 process.env.NEXO_SILENCIO_DIR = tmp;
+process.env.NEXO_CTX = '110000'; // freno de contexto (freno_ctx.js): las transcripciones de prueba no traen usage
 const G = require('./gancho_silencio');
 const T0 = Date.parse('2026-12-11T07:00:00Z'), MIN = 60000;
 // Quién es el dueño

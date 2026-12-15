@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "一致しない",
   fxq_dup: "同じコードのリクエストが2件あります：安全のため何も送信しません",
   fxq_mine: "{g} にこのコードを見せてください: {code}（インターネット経由なら読み上げて）",
+  call_ringing: "呼び出し中…",
+  call_noreach: "相手に届いていません",
 };

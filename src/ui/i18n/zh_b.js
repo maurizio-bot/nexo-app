@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "不一致",
   fxq_dup: "有两个请求的代码相同：为安全起见不发送任何内容",
   fxq_mine: "把这个代码给 {g} 看：{code}（如果是通过互联网，就念给他听）",
+  call_ringing: "正在响铃…",
+  call_noreach: "对方未收到",
 };

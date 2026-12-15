@@ -26,6 +26,9 @@ const REPO = 'maurizio-bot/nexo-app';
 const sh = (c) => execSync(c.replace(/^git /, 'git -c core.quotepath=off '), { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
 const modo = process.argv[2] || '';
+// Freno de contexto (coordinador 15-12 12:03; revisora a ~236k sin freno): ni revisar ni publicar pasado el tope propio
+// (revisora 140k, A/B 150k) ni sin medida (--ctx/NEXO_CTX con el total de get_session si la transcripción no se lee).
+if (/^(revisar|publicar)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
 if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
 // B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
 // para que B17 de `revisar` deje de pedir que se publique.

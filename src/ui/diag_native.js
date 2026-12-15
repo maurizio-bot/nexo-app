@@ -4,6 +4,19 @@
 // conservan las líneas clave (despertares, arranques, red y sobres), hasta 60.
 var NAT_TAIL = 150, NAT_KEY_MAX = 60;
 var NAT_KEY = /\[(FCM|VUELVE|AUTO_START|FILE_IO|AVISO)\]|\[CC\]|\[LIFECYCLE\] load|Internet sin la app|escuchando \d+ contacto|sobre de |Red por defecto|No se pudo|\[WARN\]\[NET\]/;
+// S6 cond. 4: solo las líneas desde `corte` (epoch ms). La línea nativa empieza con «MM-dd HH:mm:ss» en hora local y sin año: se toma
+// el año de hoy (o el anterior si quedaría en el futuro). Una línea sin hora sigue a la de antes; antes de la primera con hora, fuera.
+export function nativeDesde(log, corte, ahora) {
+  if (!log || !corte) return log || '';
+  var now = ahora || Date.now(), y = new Date(now).getFullYear(), dentro = false, RE = /^(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/, m;
+  return String(log).split('\n').filter(function(l) {
+    if ((m = RE.exec(l))) {
+      var t = new Date(y, +m[1] - 1, +m[2], +m[3], +m[4], +m[5]).getTime(); if (t > now + 86400000) t = new Date(y - 1, +m[1] - 1, +m[2], +m[3], +m[4], +m[5]).getTime();
+      dentro = t >= corte - 1000;
+    }
+    return dentro;
+  }).join('\n');
+}
 export function nativeDiagText(log) {
   if (!log) return '';
   var lines = String(log).split('\n');

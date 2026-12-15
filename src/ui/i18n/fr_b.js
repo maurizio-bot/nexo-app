@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "Ne correspond pas",
   fxq_dup: "Deux demandes ont le même code : par sécurité rien n'est envoyé",
   fxq_mine: "Montrez ce code à {g} : {code} (ou dictez-le si c'est par internet)",
+  call_ringing: "Ça sonne…",
+  call_noreach: "Ne lui parvient pas",
 };
