@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "c1dfc52b-2110-50b3-b98a-832e46df7976",
+   "tema": "f4-arreglo",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-15T13:10:07.915Z",
+   "vivo": "2026-12-15T13:10:07.915Z"
+  }
+ ]
 }
