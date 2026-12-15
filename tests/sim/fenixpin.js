@@ -232,6 +232,38 @@ const MIN = 60000;
   r.R10_rafaga_tope = Object.keys(fxN().recovery.pieces[idA] || {}).length <= 31 && omit.filter((k) => k === 'fx_tope_min').length >= 19;
   await fxN().recoveryPin('24681357');
   r.R10_rafaga_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // CAMBIOS 08:53 (1): tope de 64 lleno por ráfagas de red (varios minutos) + un guardián real por red ⇒ entra (sale uno de la ráfaga) y abre
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); };
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  for (let i = 0; i < 80; i++) {
+    if (i % 25 === 0) fxN().recovery.rate = {}; // pasa un minuto
+    const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 1; f.t = pcR.t; f.n = 255;
+    await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'lleno' + i + hx(8) });
+  }
+  fxN().recovery.rate = {};
+  const lleno = Object.keys(fxN().recovery.pieces[idA] || {}).length;
+  const real = Object.assign({}, piece(true)); delete real.kb;
+  await fxN()._onRecoveryPiece(real, idB, { net: true, s: 'guardianReal' + hx(8) });
+  const pzs = fxN().recovery.pieces[idA] || {};
+  r.R10_lleno_entra_real = lleno <= 64 && Object.keys(pzs).some((k) => pzs[k].q && /^guardianReal/.test(pzs[k].q));
+  await fxN().recoveryPin('24681357');
+  r.R10_lleno_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // (4) sin kb (copias de antes de FX_RULE): la sal de cerca vence a 2 claves por red con la misma sal falsa
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  const sk = Object.assign({}, piece(true)); delete sk.kb;
+  await fxN()._onRecoveryPiece(sk, idB);
+  const salF2 = hx(32);
+  for (let i = 0; i < 2; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, salF2), idB, { net: true, s: 'sinkb' + i + hx(8) });
+  const r4 = fxN().recovery;
+  r.R10_sin_kb_gana_cerca = !!(r4.pz && r4.pz[idA] && r4.pz[idA].s === pcR.pz.s);
+  // (3) cuota por clave y copia cifrada inválida
+  const om2 = []; const om1 = N.bi._omitido; N.bi._omitido = function (nx, id, m, k) { om2.push(k); };
+  for (let i = 0; i < 12; i++) { const f = falsa(pcR, i, salF2); f.idx = 1; f.ep = pcR.ep + 10 + i; await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'unaclave' }); }
+  const big = falsa(pcR, 0, salF2); big.blob = 'A'.repeat(140000); await fxN()._onRecoveryPiece(big, idB, { net: true, s: 'grande' + hx(8) });
+  const mala = falsa(pcR, 0, salF2); mala.blob = '<script>'; await fxN()._onRecoveryPiece(mala, idB, { net: true, s: 'mala' + hx(8) });
+  N.bi._omitido = om1;
+  r.R10_cuota_clave = om2.includes('fx_tope_clave');
+  r.R10_blob_tope = om2.filter((k) => k === 'fx_blob').length === 2;
 
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);
