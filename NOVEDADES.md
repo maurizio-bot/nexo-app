@@ -22,28 +22,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con Bluetooth lento ya no salen mensajes repetidos.
-- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
+- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 </es-419>
 <it-IT>
-- Con Bluetooth lento niente più messaggi doppi.
-- Corretto: recuperare i messaggi mancanti non fallisce più quando la risposta tarda ad arrivare o l'app si è riavviata nel frattempo.
+- I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
 </it-IT>
 <en-US>
-- No more duplicate messages over slow Bluetooth.
-- Fixed: recovering missing messages no longer fails when the reply is slow to arrive or the app restarted in between.
+- Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
 </en-US>
 <pt-BR>
-- Com Bluetooth lento, sem mensagens repetidas.
-- Corrigido: recuperar as mensagens que faltam não falha mais quando a resposta demora a chegar ou o app reiniciou nesse meio-tempo.
+- As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
 </pt-BR>
 <fr-FR>
-- Plus de messages en double en Bluetooth lent.
-- Corrigé : récupérer les messages manquants n'échoue plus quand la réponse tarde à arriver ou que l'appli a redémarré entre-temps.
+- Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3476 (15-12-2026)
+- Con Bluetooth lento ya no salen mensajes repetidos.
+- Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
 
 ### APK 3473 (15-12-2026)
 - Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.
