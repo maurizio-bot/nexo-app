@@ -122,6 +122,30 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         /** I2 (diseño 15): escribir y fd.sync() ANTES de renombrar (Android AtomicFile / Jetpack DataStore). */
         fun writeSyncedFile(f: File, bytes: ByteArray) { java.io.FileOutputStream(f).use { out -> out.write(bytes); out.flush(); out.fd.sync() } }
 
+        /** S5 Eb: lo que escribe esta etapa (APROBADO 22:12 + CONFIRMADO 21:55): NXE2 + kid + iv + GCM(subclave por categoría, AAD). */
+        fun encryptV2(dek: SecretKey, name: String, plain: ByteArray): ByteArray {
+            val iv = ByteArray(IV_LEN).also { rnd.nextBytes(it) }
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.ENCRYPT_MODE, subKey(dek, categoria(name)), GCMParameterSpec(TAG_BITS, iv))
+            c.updateAAD(aad2(name, KID))
+            val ct = c.doFinal(plain)
+            val out = ByteArray(V2_HEAD + ct.size)
+            System.arraycopy(MAGIC2, 0, out, 0, 4); out[4] = KID
+            System.arraycopy(iv, 0, out, 5, IV_LEN)
+            System.arraycopy(ct, 0, out, V2_HEAD, ct.size)
+            return out
+        }
+        /** S5 Eb (e2 del validador): un NXE1 que no abre en CUARENTENA_TRAS arranques seguidos se aparta (renombrado, nunca borrado)
+         *  con este sufijo: así no deja la marca v2 (y con ella la bajada a NXE1) abierta para siempre. */
+        const val CUARENTENA = ".nxcuarentena"
+        const val CUARENTENA_TRAS = 3
+        /** Cuenta de intentos fallidos por archivo (en claro: solo nombres; no empieza por «nexo_», no se migra). */
+        const val INTENTOS = ".nxreposo_intentos"
+        /** CAMBIOS del validador 23:20 (KCV, como el id de clave de Tink o el KCV de los HSM): prueba de que la clave actual es la que
+         *  abrió los NXE1 de este teléfono. Solo un NXE1 que abre prueba la clave (un NXE2 o un claro cifrado los escribe cualquier clave). */
+        const val KCV = ".nxreposo_kcv"
+        fun kcv(key: SecretKey): String = hmac(key.encoded, "nexo-at-rest-kcv".toByteArray(Charsets.UTF_8)).copyOf(8).joinToString("") { "%02x".format(it) }
+
         fun decryptV2(dek: SecretKey, name: String, data: ByteArray): ByteArray {
             if (!isV2(data)) throw IOException("no es NXE2")
             val kid = data[4]
@@ -259,22 +283,31 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     var onRead: (Long) -> Unit = {}
     /** Registro (pruebas): «sync:nombre» y «move:nombre», en el orden en que pasan. */
     var trace: (String) -> Unit = {}
+    /** S5 Eb: bytes libres en la carpeta (pruebas lo cambian). Sin el doble del archivo + margen, no se migra (se queda NXE1 legible). */
+    var libre: () -> Long = { dir.usableSpace }
 
     /** S5/E-4 (condición 5, APROBACIONES 13-12 16:45): la marca «cerrado» = ya no queda nada en claro, desde ahora un claro es
      *  plantado. Va FUERA de los archivos y de las preferencias (en la app, un alias del AndroidKeyStore: AtRestKey.book), porque quien
      *  escribe los archivos (respaldo, adb) también escribe las preferencias. Solo pasa de 0 a 1; la quita borrar la cuenta.
      *  PORQUÉ sin contador por archivo: el mismo atacante escribe las preferencias, y otro proceso (NetBgHome) vería un contador
      *  viejo y daría por mala una versión buena; volver un archivo ENTERO a una versión vieja queda como residual aceptado (dueño 16:36). */
-    interface Book { fun closed(): Boolean; fun setClosed() }
-    class MemBook : Book { @Volatile private var v = false; override fun closed() = v; override fun setClosed() { v = true } }
+    /** S5 Eb: la marca «v2» (mismo sitio que «cerrado»: en la app, otro alias del AndroidKeyStore) = ya no queda ningún NXE1; desde
+     *  ahí un NXE1 es una vuelta atrás plantada (anti-bajada): ni se lee ni se migra. Solo pasa de 0 a 1. */
+    interface Book { fun closed(): Boolean; fun setClosed(); fun v2(): Boolean = false; fun setV2() {} }
+    class MemBook : Book {
+        @Volatile private var v = false; @Volatile private var w = false
+        override fun closed() = v; override fun setClosed() { v = true }
+        override fun v2() = w; override fun setV2() { w = true }
+    }
     var book: Book = MemBook()
 
     /** Resultado de migrate() (I2, diseño 15): nada se traga. enClaro por categoría, sin nombres ni contenido. */
-    class Resultado(val cifrados: Int, val enClaro: Map<String, Int>, val causas: List<String>, val huerfanos: Int, val cerrado: Boolean) {
+    class Resultado(val cifrados: Int, val enClaro: Map<String, Int>, val causas: List<String>, val huerfanos: Int, val cerrado: Boolean,
+                    val v2: Boolean = false, val nxe1: Int = 0, val cuarentena: Int = 0) {
         /** Línea del diagnóstico. */
         fun linea(): String = "REPOSO cifrados=$cifrados claro=${enClaro.values.sum()}" +
             (if (enClaro.isEmpty()) "" else " " + enClaro.entries.joinToString(",") { "${it.key}:${it.value}" }) +
-            " huerfanos=$huerfanos cerrado=${if (cerrado) 1 else 0}" + (if (causas.isEmpty()) "" else " causa=" + causas.distinct().take(3).joinToString(";"))
+            " huerfanos=$huerfanos cerrado=${if (cerrado) 1 else 0} v2=${if (v2) 1 else 0} nxe1=$nxe1 cuarentena=$cuarentena" + (if (causas.isEmpty()) "" else " causa=" + causas.distinct().take(3).joinToString(";"))
     }
 
     private fun file(name: String): File {
@@ -320,7 +353,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
 
     private fun headIsEncrypted(f: File): Boolean = isEncrypted(readHead(f))
 
-    /** Guarda texto (cifrado si hay clave; etapa a: NXE1). */
+    /** Guarda texto (cifrado si hay clave; etapa b: NXE2). */
     fun write(name: String, text: String) {
         val f = file(name)
         val key = keyProvider()
@@ -331,7 +364,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 writeAtomic(f, text.toByteArray(Charsets.UTF_8))
                 if (key == null && name !in skip) try { onPlain(name) } catch (e: Throwable) { }
             } else {
-                writeAtomic(f, encrypt(key, text.toByteArray(Charsets.UTF_8)))
+                writeAtomic(f, encryptV2(key, name, text.toByteArray(Charsets.UTF_8)))
             }
         }
     }
@@ -351,6 +384,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             if (name !in skip && book.closed()) throw IOException("$name está en claro con el cifrado cerrado: no se lee")
             return String(b, Charsets.UTF_8)
         }
+        if (isV1(b) && name !in skip && try { book.v2() } catch (e: Throwable) { true }) throw IOException("$name en NXE1 con la marca v2: vuelta atrás, no se lee")
         val key = keyProvider() ?: throw IOException("cifrado no disponible")
         return try { String(if (isV2(b)) decryptV2(key, name, b) else decrypt(key, b), Charsets.UTF_8) }
         catch (e: Exception) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: ${e.message}") }
@@ -378,71 +412,146 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             if (!t.isFile || base in skip || !migrateOnly(base) || base.startsWith("nexo_netbg_") || ahora - t.lastModified() < 60_000L) return@forEach
             try { synchronized(lockFor(File(dir, base))) { if (t.delete()) huerfanos++ } } catch (e: Throwable) { }
         }
-        val key = keyProvider() ?: return Resultado(0, emptyMap(), listOf("sin clave"), huerfanos, book.closed())
+        val key = keyProvider() ?: return Resultado(0, emptyMap(), listOf("sin clave"), huerfanos, book.closed(), try { book.v2() } catch (e: Throwable) { false })
         val cerrado = try { book.closed() } catch (e: Throwable) { true }
-        all.filter { it.isFile && tmpBase(it.name) == null && it.name !in skip && migrateOnly(it.name) }.forEach { f ->
+        val v2 = try { book.v2() } catch (e: Throwable) { true }
+        val intentos = leerIntentos(); var intentosCambio = false
+        var nxe1 = 0; var cuarentena = 0
+        val malos = ArrayList<File>()
+        var v1Abrio = false
+        all.filter { it.isFile && tmpBase(it.name) == null && it.name !in skip && migrateOnly(it.name) && !it.name.endsWith(CUARENTENA) && it.name != INTENTOS && it.name != KCV }.forEach { f ->
             val cat = categoria(f.name)
             try {
                 synchronized(lockFor(f)) {
-                    if (!f.exists() || headIsEncrypted(f)) return@synchronized
-                    if (cerrado) { enClaro[cat] = (enClaro[cat] ?: 0) + 1; causas.add("claro con el cifrado cerrado"); return@synchronized }
+                    if (!f.exists()) return@synchronized
+                    val head = readHead(f)
+                    if (isV2(head)) return@synchronized
+                    val esV1 = isV1(head)
+                    if (!esV1 && isEncrypted(head)) return@synchronized
+                    if (!esV1 && cerrado) { enClaro[cat] = (enClaro[cat] ?: 0) + 1; causas.add("claro con el cifrado cerrado"); return@synchronized }
+                    // S5 Eb: con la marca v2 un NXE1 es plantado: se cuenta y se deja (pasarlo a NXE2 sería «bendecirlo»; read() no lo abre)
+                    if (esV1 && v2) { nxe1++; causas.add("NXE1 con la marca v2"); return@synchronized }
+                    // S5 Eb (revisora): sin el doble del archivo + 1 MB libre no se empieza; se queda como está (legible) y se reintenta
+                    if (libre() < f.length() * 2 + (1L shl 20)) { if (esV1) nxe1++ else enClaro[cat] = (enClaro[cat] ?: 0) + 1; causas.add("sin espacio"); return@synchronized }
                     val tmp = tmpFor(f)
                     try {
-                        val hash = encryptFile(key, f, tmp)
-                        if (!hash.contentEquals(decryptedHash(key, tmp))) throw IOException("comprobación fallida")
+                        val hash = try { transcode(key, f, tmp, esV1) } catch (e: javax.crypto.AEADBadTagException) {
+                            // e2: un NXE1 que no abre (corrupto o plantado): se decide al final de la vuelta (CAMBIOS 2 de la revisora 22:40)
+                            malos.add(f); nxe1++; causas.add("NXE1 no abre")
+                            return@synchronized
+                        }
+                        if (!hash.contentEquals(decryptedHash(key, tmp, f.name))) throw IOException("comprobación fallida")
                         trace("sync:" + f.name)
                         replace(tmp, f)
+                        // e1 (validador): fsync del DIRECTORIO tras el rename (si no, un corte de luz puede dejar el nombre viejo)
+                        syncDir(dir); trace("syncdir")
+                        if (intentos.remove(f.name) != null) intentosCambio = true
+                        if (esV1) v1Abrio = true
                         n++
                     } finally { tmp.delete() }
                 }
             } catch (t: Throwable) {
-                // Sin memoria, disco lleno…: se queda en claro (se lee igual: sin marca), se cuenta y se intenta en el próximo arranque
-                enClaro[cat] = (enClaro[cat] ?: 0) + 1
+                // Sin memoria, disco lleno…: se queda como estaba (se lee igual), se cuenta y se intenta en el próximo arranque
+                if (isV1(try { readHead(f) } catch (e: Throwable) { ByteArray(0) })) nxe1++ else enClaro[cat] = (enClaro[cat] ?: 0) + 1
                 causas.add(t.javaClass.simpleName + (t.message?.let { ": " + it.take(40) } ?: ""))
             }
         }
+        // e2 + CAMBIOS 2 (revisora 22:40): el intento solo cuenta si la clave está PROBADA en esta vuelta (otro archivo abrió con ella:
+        // migrado ahora o un NXE2 que abre). Con una clave rotada/equivocada no abre nada: no se cuenta ni se aparta nada, y como esos
+        // NXE1 siguen pendientes tampoco se pone la marca v2. Tras CUARENTENA_TRAS arranques con la clave probada, a cuarentena.
+        if (malos.isNotEmpty()) {
+            val claveOk = v1Abrio || leerKcv() == kcv(key)
+            if (!claveOk) causas.add("la clave no abre ningún archivo: no se cuenta")
+            else malos.forEach { f ->
+                try {
+                    synchronized(lockFor(f)) {
+                        val k = (intentos[f.name] ?: 0) + 1; intentosCambio = true
+                        if (k < CUARENTENA_TRAS) { intentos[f.name] = k; return@synchronized }
+                        val q = File(dir, f.name + "." + System.currentTimeMillis().toString(16) + CUARENTENA)
+                        if (!f.renameTo(q)) throw IOException("cuarentena: no se pudo apartar")
+                        syncDir(dir); intentos.remove(f.name); cuarentena++; nxe1--
+                        try { onDamaged(f.name) } catch (x: Throwable) { }
+                    }
+                } catch (t: Throwable) { causas.add("cuarentena: " + (t.message ?: "")) }
+            }
+        }
+        if (v1Abrio && leerKcv() == null) guardarKcv(kcv(key))
+        if (intentosCambio) guardarIntentos(intentos)
         if (!cerrado && enClaro.isEmpty()) try { book.setClosed() } catch (e: Throwable) { causas.add("marca: no se pudo poner") }
-        return Resultado(n, enClaro, causas, huerfanos, try { book.closed() } catch (e: Throwable) { false })
+        val cerradoYa = try { book.closed() } catch (e: Throwable) { false }
+        // S5 Eb: la marca v2 solo con todo cerrado y 0 NXE1 pendientes (los de cuarentena ya no cuentan)
+        if (!v2 && cerradoYa && enClaro.isEmpty() && nxe1 == 0) try { book.setV2() } catch (e: Throwable) { causas.add("marca v2: no se pudo poner") }
+        return Resultado(n, enClaro, causas, huerfanos, cerradoYa, try { book.v2() } catch (e: Throwable) { false }, nxe1, cuarentena)
+    }
+
+    private fun leerKcv(): String? = try { File(dir, KCV).takeIf { it.exists() }?.readText(Charsets.UTF_8)?.trim()?.takeIf { it.length == 16 } } catch (e: Throwable) { null }
+    private fun guardarKcv(v: String) { try { writeAtomic(File(dir, KCV), v.toByteArray(Charsets.UTF_8)) } catch (e: Throwable) { } }
+
+    private fun leerIntentos(): MutableMap<String, Int> {
+        val m = HashMap<String, Int>()
+        try {
+            val f = File(dir, INTENTOS); if (!f.exists()) return m
+            val o = org.json.JSONObject(f.readText(Charsets.UTF_8))
+            o.keys().forEach { k -> m[k] = o.optInt(k, 0) }
+        } catch (e: Throwable) { }
+        return m
+    }
+    private fun guardarIntentos(m: Map<String, Int>) {
+        try {
+            val f = File(dir, INTENTOS)
+            if (m.isEmpty()) { f.delete(); return }
+            val o = org.json.JSONObject(); m.forEach { (k, v) -> o.put(k, v) }
+            writeAtomic(f, o.toString().toByteArray(Charsets.UTF_8))
+        } catch (e: Throwable) { }
     }
 
     private fun sha256() = java.security.MessageDigest.getInstance("SHA-256")
 
-    // Cifra src en dst (NXE1) por trozos de 64 KB, con fd.sync() al final. Devuelve el SHA-256 del original.
-    private fun encryptFile(key: SecretKey, src: File, dst: File): ByteArray {
+    // Pasa src (en claro, o NXE1 si fromV1) a dst en NXE2 por trozos de 64 KB, con fd.sync() al final. Devuelve el SHA-256 del contenido.
+    // Un solo GCM sobre todo el archivo (e3: no hay trozos con su propia etiqueta que se puedan quitar o reordenar).
+    private fun transcode(key: SecretKey, src: File, dst: File, fromV1: Boolean): ByteArray {
         val iv = ByteArray(IV_LEN).also { rnd.nextBytes(it) }
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.ENCRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
-        c.updateAAD(MAGIC)
+        val enc = Cipher.getInstance("AES/GCM/NoPadding")
+        enc.init(Cipher.ENCRYPT_MODE, subKey(key, categoria(src.name)), GCMParameterSpec(TAG_BITS, iv))
+        enc.updateAAD(aad2(src.name, KID))
         val md = sha256()
         val buf = ByteArray(65536)
         src.inputStream().use { inp ->
+            var dec: Cipher? = null
+            if (fromV1) {
+                val head = ByteArray(MAGIC.size + IV_LEN); var k = 0
+                while (k < head.size) { val r = inp.read(head, k, head.size - k); if (r < 0) throw IOException("corto"); k += r }
+                if (!isV1(head)) throw IOException("no es NXE1")
+                dec = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, head, MAGIC.size, IV_LEN)); updateAAD(MAGIC) }
+            }
             java.io.FileOutputStream(dst).use { out ->
-                out.write(MAGIC); out.write(iv)
+                out.write(MAGIC2); out.write(byteArrayOf(KID)); out.write(iv)
+                fun plano(p: ByteArray?) { if (p != null && p.isNotEmpty()) { md.update(p); enc.update(p)?.let { out.write(it) } } }
                 while (true) {
                     val r = inp.read(buf); if (r < 0) break
                     onRead(r.toLong())
-                    md.update(buf, 0, r)
-                    c.update(buf, 0, r)?.let { out.write(it) }
+                    if (dec != null) plano(dec.update(buf, 0, r)) else plano(buf.copyOf(r))
                 }
-                out.write(c.doFinal())
+                if (dec != null) plano(dec.doFinal())
+                out.write(enc.doFinal())
                 out.flush(); out.fd.sync()
             }
         }
         return md.digest()
     }
 
-    // SHA-256 de lo que se obtiene al descifrar el archivo (GCM comprueba la etiqueta al final)
-    private fun decryptedHash(key: SecretKey, f: File): ByteArray {
-        val head = ByteArray(MAGIC.size + IV_LEN)
+    // SHA-256 de lo que se obtiene al descifrar el archivo NXE2 (GCM comprueba la etiqueta al final)
+    private fun decryptedHash(key: SecretKey, f: File, name: String): ByteArray {
+        val head = ByteArray(V2_HEAD)
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         val md = sha256()
         val buf = ByteArray(65536)
         f.inputStream().use { inp ->
             var n = 0
             while (n < head.size) { val r = inp.read(head, n, head.size - n); if (r < 0) throw IOException("corto"); n += r }
-            if (!isV1(head)) throw IOException("no cifrado")
-            c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, head, MAGIC.size, IV_LEN))
-            c.updateAAD(MAGIC)
+            if (!isV2(head) || head[4] != KID) throw IOException("no es NXE2")
+            c.init(Cipher.DECRYPT_MODE, subKey(key, categoria(name)), GCMParameterSpec(TAG_BITS, head, 5, IV_LEN))
+            c.updateAAD(aad2(name, KID))
             while (true) {
                 val r = inp.read(buf); if (r < 0) break
                 c.update(buf, 0, r)?.let { md.update(it) }

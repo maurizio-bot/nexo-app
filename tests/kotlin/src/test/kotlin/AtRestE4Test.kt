@@ -125,11 +125,12 @@ class AtRestE4Test {
     @Test fun etapaAEscribeNXE1YLeeAmbos() {
         val d = tmp(); val k = key(); val s = store(d, k)
         s.write("nexo_groups.json", "g")
-        assertEquals("NXE1", String(File(d, "nexo_groups.json").readBytes(), 0, 4, Charsets.US_ASCII), "la APK anterior lo lee")
+        // S5 Eb (dueño 14-12 16:07 MX «que vaya ya»): ahora se escribe NXE2 (la etapa a ya lo leía)
+        assertEquals("NXE2", String(File(d, "nexo_groups.json").readBytes(), 0, 4, Charsets.US_ASCII), "etapa b escribe NXE2")
         assertEquals("g", s.read("nexo_groups.json"))
         File(d, "nexo_pins.json").writeBytes(nxe2(k, "nexo_pins.json", "p"))
         assertEquals("p", s.read("nexo_pins.json"), "lo que escriba la etapa b se lee")
-        // Sobrescribir un NXE2 en la etapa a deja NXE1 que se lee
+        // Sobrescribir un NXE2 deja NXE2 que se lee
         s.write("nexo_pins.json", "p2"); assertEquals("p2", s.read("nexo_pins.json"))
     }
 

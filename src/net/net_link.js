@@ -63,6 +63,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
+import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 
 export class NetLink {
   constructor(ble) {
@@ -855,7 +856,7 @@ export class NetLink {
     if (!this.online()) { await this.tick(); }
     if (!this.online()) throw Object.assign(new Error('Sin internet'), { code: 'NET_DOWN' });
     var payload = Object.assign({}, body || {}, { v: 1, t: 'fx', from: me, pk: pk, ts: Date.now(), to: to });
-    var sk = (typeof sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(sealTo)) ? sealTo : this._sealKeyFor(to);
+    var sk = (typeof sealTo === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(sealTo)) ? sealTo : await this._sealKeyFor(to);
     var b64;
     if (sk) b64 = await e2eSealAnon(sk, JSON.stringify(payload));
     else if (!_FX_OPEN[payload.k]) throw new Error('Fénix: sin la clave de ' + to + ' para sellarlo');
@@ -867,15 +868,22 @@ export class NetLink {
     if (b64.length > MAX_CONTENT - 2000) throw new Error('Fénix: demasiado grande para el buzón');
     return this._publish(_event(schnorr.utils.randomSecretKey(), KIND, [['p', _reqTagPub(to, _day(0))], ['expiration', String(Math.floor(Date.now() / 1000) + TTL_MSG)]], b64));
   }
-  // 3247 (decisión B): la clave pública que conozco de ese NEXO ID, para sellarle lo que va por su buzón: la de contacto, la de su saludo de
-  // cerca (kx) o la de su solicitud en mi bandeja. null si no hay ninguna.
-  _sealKeyFor(to) {
+  // 3247 (decisión B): la clave pública que conozco de ese NEXO ID, para sellarle lo que va por su buzón. null si no hay ninguna.
+  // S8 (seguridad, P-13): SOLO la de un contacto. Antes también la oída de cerca (kx) o la de una solicitud de la bandeja sin aceptar:
+  // quien la plantaba (un saludo o una solicitud con su clave y ese ID) leía lo sellado y el dueño del ID no. La de un enlace o la de
+  // la solicitud que acepto se pasan a mano (sealTo); al aceptar, el otro ya es contacto.
+  // Validador (condición 1): la oída de cerca o la de la bandeja valen si el ID SALE de esa clave (nexoIdMatchesPk: no se puede plantar);
+  // para un ID viejo (al azar) solo la de contacto. Async (lo usan sendRequest y sendFenix).
+  async _sealKeyFor(to) {
     var b = this.ble, ok = function(k) { return typeof k === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(k) ? k : null; };
     try {
       var k = b && typeof b._contactKey === 'function' ? ok(b._contactKey(to)) : null;
-      if (!k && b && b._kxPeers && b._kxPeers.get) { var e = b._kxPeers.get(to); k = ok(e && e.pk); }
-      if (!k && b && typeof b._reqStore === 'function') { var r = (b._reqStore('nexo_req_in') || []).find(function(x) { return x && x.id === to; }); k = ok(r && r.pk); }
-      return k;
+      if (k) return k;
+      var cand = [];
+      if (b && b._kxPeers && b._kxPeers.get) { var e = b._kxPeers.get(to); if (ok(e && e.pk)) cand.push(e.pk); }
+      if (b && typeof b._reqStore === 'function') { var r = (b._reqStore('nexo_req_in') || []).find(function(x) { return x && x.id === to; }); if (ok(r && r.pk)) cand.push(r.pk); }
+      for (var i = 0; i < cand.length; i++) { if (await nexoIdMatchesPk(to, cand[i])) return cand[i]; }
+      return null;
     } catch (e2) { return null; }
   }
   _onFenix(o) {

@@ -22,9 +22,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados; si en 7 días no se pueden enviar, verás «No se entregó».
+- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
 - Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
 </es-419>
+<it-IT>
+- I messaggi e i file rimasti in sospeso a lungo ora vengono ritentati da soli, con attese sempre più lunghe, invece di restare bloccati.
+- Meno cambi di percorso inutili quando il Wi-Fi o internet si interrompono solo per pochi secondi.
+</it-IT>
+<en-US>
+- Messages and files that stayed pending for a long time are now retried on their own, waiting a bit longer each time, instead of getting stuck.
+- Fewer needless path changes when Wi-Fi or internet drop for just a few seconds.
+</en-US>
+<pt-BR>
+- Mensagens e arquivos que ficavam pendentes por muito tempo agora são reenviados sozinhos, com esperas cada vez maiores, em vez de ficarem travados.
+- Menos trocas de caminho desnecessárias quando o Wi-Fi ou a internet falham só por alguns segundos.
+</pt-BR>
+<fr-FR>
+- Les messages et fichiers restés longtemps en attente sont maintenant renvoyés tout seuls, avec des pauses de plus en plus longues, au lieu de rester bloqués.
+- Moins de changements de chemin inutiles quand le Wi-Fi ou internet coupent juste quelques secondes.
+</fr-FR>
 <!-- /APK -->
 
 ## Historial
