@@ -69,6 +69,19 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
     r.karn_reintentado_no_aprende = rtt(s) === undefined && !s.pendingAcks.has('msgK1');
     pend(s, 'msgK2', 0); s.processIncomingAck(JSON.stringify({ v: 1, type: 'ack', msgId: 'msgK2', from: 'nxbbbbbbb2', ts: 1 }), dev); await espera(20);
     r.karn_una_copia_aprende = rtt(s) > 15000; }
+  // y2a (validador): tampoco aprende de un texto que esperó a que saliera la copia anterior (qWaits, una sola copia pero con la cola)
+  { const d = [], s = nuevo({ id: 'nxbbbbbbb2', proto: 1, publicKey: 'k1' }, d); const e = pend(s, 'msgQ1', 0); e.qWaits = 2;
+    s.processIncomingAck(JSON.stringify({ v: 1, type: 'ack', msgId: 'msgQ1', from: 'nxbbbbbbb2', ts: 1 }), dev); await espera(20);
+    r.karn_espera_no_aprende = rtt(s) === undefined && !s.pendingAcks.has('msgQ1'); }
+  // y2b (validador, RFC 6298 §5.7): el margen doblado queda POR ENLACE: el texto siguiente empieza donde quedó el anterior; una muestra
+  // limpia (una copia, sin esperas) lo borra
+  r.enlace_guarda_margen = sys._btQLvl(dev) >= 1;
+  { const s = new M.BleAckSystem({ _sendMessageNative: () => Promise.resolve({ sent: true, mode: 'already-queued', left: 0, hasta: 0 }), _dropQueuedText: () => Promise.resolve(1) });
+    s._dispatchStatus = () => {}; s._resolveNexoId = () => 'nxbbbbbbb2'; s._contactOf = () => ({ id: 'nxbbbbbbb2', proto: 1, publicKey: 'k1' });
+    s._btQLvl(dev, 2); const e = pend(s, 'msgL1', 1); s._doSend(e); await espera(20);
+    r.segundo_texto_qlvl = e.qLvl; r.segundo_empieza_doblado = e.qLvl === 3; clearTimeout(e.timer); s.pendingAcks.delete('msgL1');
+    pend(s, 'msgL2', 0); s.processIncomingAck(JSON.stringify({ v: 1, type: 'ack', msgId: 'msgL2', from: 'nxbbbbbbb2', ts: 1 }), dev); await espera(20);
+    r.limpio_vuelve_al_medido = s._btQLvl(dev) === 0; }
   // y1: con protocolo 2, el acuse de firma FALSA no suelta copias (y el texto sigue esperando); el bien firmado sí, con su enlace y su id
   try {
     if (!window.crypto || !window.crypto.subtle) Object.defineProperty(window, 'crypto', { value: require('crypto').webcrypto, configurable: true });
@@ -82,7 +95,7 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
     s.processIncomingAck(JSON.stringify({ v: 1, type: 'ack', msgId: 'msgY1', from: 'nxbbbbbbb2', ts: 1, a }), dev); await espera(100);
     r.y1_valida_suelta = !!a && d.length === 1 && d[0][0] === dev && d[0][1] === 'msgY1' && !s.pendingAcks.has('msgY1');
   } catch (e) { r.y1_error = String(e && e.message).slice(0, 200); }
-  r.ok = r.una_sola_copia && r.acuse_suelta_copias && r.karn_reintentado_no_aprende && r.karn_una_copia_aprende && r.y1_falsa_no_suelta && r.y1_valida_suelta;
+  r.ok = r.una_sola_copia && r.acuse_suelta_copias && r.karn_reintentado_no_aprende && r.karn_una_copia_aprende && r.karn_espera_no_aprende && r.enlace_guarda_margen && r.segundo_empieza_doblado && r.limpio_vuelve_al_medido && r.y1_falsa_no_suelta && r.y1_valida_suelta;
   r.resultado = r.ok ? 'OK' : 'FALLO';
   console.log('ACKESPERA ' + JSON.stringify(r));
   process.exit(r.ok ? 0 : 1);

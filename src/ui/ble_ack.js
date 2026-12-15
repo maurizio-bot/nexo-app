@@ -625,6 +625,7 @@ export class BleAckSystem {
         // cargada) más la vuelta del acuse (1 s, que también sale en trozos), como mucho 8 veces.
         if (r && r.mode === 'already-queued' && entry.retries > 0 && (entry.qWaits || 0) < 8) {
           entry.qWaits = (entry.qWaits || 0) + 1; entry.retries--;
+          entry.qLvl = Math.max(entry.qLvl || 0, self._btQLvl(entry.deviceId)) + 1; self._btQLvl(entry.deviceId, entry.qLvl); // y2b: por enlace
           // 14-12 (btcopias rojo #3375): se espera hasta su ÚLTIMO trozo con lo que tiene delante (hasta), no solo los suyos (left): con
           // tres textos seguidos el tercero espera también a los otros dos y salía otra copia justo antes de su acuse
           // 15-12 (rojo btcopias rev/e171d00, y NEXOCHAT 1 de 4 bajo carga): tras su último trozo, el acuse aún cruza la cola del OTRO (que en
@@ -633,7 +634,7 @@ export class BleAckSystem {
           // de TCP y el PTO de QUIC). Un enlace rápido nunca llega aquí (no hay copia anterior en la cola) y no cambia.
           // El vencimiento normal (sin copia en la cola) no dobla: ahí la copia salió y el acuse no vino en lo aprendido (_btAckWait, ×1,3 del
           // RTT por ese enlace) → se perdió, y repetirla pronto es lo que la recupera; el temporizador ya crece con SHORT_MSG_BACKOFF_DELAYS.
-          delay = Math.max(delay, Math.min(15000, 1000 * Math.pow(2, entry.qWaits)) + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
+          delay = Math.max(delay, Math.min(15000, 1000 * Math.pow(2, entry.qLvl)) + Math.max(Number(r.left) || 0, Number(r.hasta) || 0) * 60);
           if (entry.qWaits === 1) console.log('[BleAckSystem] ' + entry.msgId + ': la copia anterior aún sale por Bluetooth (' + (Number(r.left) || 0) + ' trozos): espero sin mandar otra');
         }
         entry.timer = setTimeout(function() { self._onAckTimeout(entry.msgId); }, delay);
@@ -809,8 +810,9 @@ export class BleAckSystem {
         clearTimeout(entry.timer);
         this.pendingAcks.delete(ackMsgId);
         // 15-12 (Karn, revisora y2): de un texto con más de una copia no se sabe a cuál responde el acuse → no se aprende (RFC 6298 §3).
-        // Esperar a que salga la copia anterior (qWaits) no es otra copia: esa muestra sí vale.
-        if (!entry.raw && entry.firstOut && !entry.retries) this._btRttNote(entry.deviceId, Date.now() - entry.firstOut);
+        // Tampoco si esperó a que saliera la copia anterior (qWaits; validador y2a): esa muestra lleva la cola del enlace y subía
+        // _btAckWait hasta 15 s para los siguientes. Solo una muestra limpia enseña, y borra el margen doblado del enlace (y2b).
+        if (!entry.raw && entry.firstOut && !entry.retries && !entry.qWaits) { this._btRttNote(entry.deviceId, Date.now() - entry.firstOut); this._btQLvl(entry.deviceId, 0); }
         // 15-12 (rojo btcopias): si salió más de una copia, las que aún no empezaron sobran: el nativo las suelta (la que sale termina)
         if (!entry.raw && (entry.retries > 0 || entry.qWaits) && this.ble && typeof this.ble._dropQueuedText === 'function' && this._btIsBt(entry.deviceId)) this.ble._dropQueuedText(entry.deviceId, ackMsgId);
         entry.resolve();
