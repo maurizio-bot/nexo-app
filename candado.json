@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "178f7ca4-43e1-55fe-bb87-cec913b8a731",
-   "tema": "srnonce-k2",
-   "archivos": [
-    "src/ui/ble_ack_incoming.js",
-    "tests/sim/srvencida.js"
-   ],
-   "at": "2026-12-15T00:22:10.687Z",
-   "vivo": "2026-12-15T00:22:10.687Z"
-  }
- ]
+ "paquetes": []
 }
