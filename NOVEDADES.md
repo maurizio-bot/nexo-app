@@ -22,6 +22,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Más seguridad: la recuperación de tu cuenta con copias en tus contactos resiste mejor a quien intente falsificar piezas.
+</es-419>
+<it-IT>
+- Più sicurezza: il recupero dell’account con le copie nei tuoi contatti resiste meglio a chi prova a falsificare i pezzi.
+</it-IT>
+<en-US>
+- More security: recovering your account from copies held by your contacts now resists forged pieces better.
+</en-US>
+<pt-BR>
+- Mais segurança: a recuperação da conta com cópias nos seus contatos resiste melhor a quem tenta falsificar peças.
+</pt-BR>
+<fr-FR>
+- Plus de sécurité : la récupération du compte via les copies chez tes contacts résiste mieux aux pièces falsifiées.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3494 (15-12-2026)
+<es-419>
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 </es-419>
@@ -41,9 +61,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
 - Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
