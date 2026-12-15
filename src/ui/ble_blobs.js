@@ -23,7 +23,8 @@ export const BLE_BLOB_METHODS = {
     var relaysOnline = !!online && self._blobOnlineOk(nx);
     if (!byRef && !bridged && !relaysOnline && (typeof net.canReach !== 'function' || (typeof self._netLlego === 'function' ? self._netLlego(nx) : net.canReach(nx)))) return null;
     if (!net.mailboxFilesOk(nx, base64Data && base64Data.length) || !blobMailboxEligible(base64Data, meta)) return null; // por un puente: solo lo pequeño (parte 3)
-    return self.ackSystem._sendFileViaBlobMailbox(nx, fileId, base64Data, meta);
+    // P4·F4 r2: si el buzón de archivos falla (rechaza), «le llega por buzón/FCM» se apaga hasta que llegue algo real suyo (net.alcanza)
+    return Promise.resolve(self.ackSystem._sendFileViaBlobMailbox(nx, fileId, base64Data, meta)).catch(function(e) { try { if (typeof net.alcFalla === 'function') net.alcFalla(nx); } catch (x) {} throw e; });
   },
   // 3128 (diagnóstico S24 3067 15-11 08:41, «Velocidad de hoy»: archivos por internet 2,1 KB/s de media; por el buzón de archivos
   // 116 KB/s al subir y 54 KB/s al bajar): una foto o nota de voz a un contacto EN LÍNEA solo por los relés iba como flujo por

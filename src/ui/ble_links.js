@@ -541,7 +541,12 @@ export const BLE_LINK_METHODS = {
 
   _sendViaNetMailbox(nexoId, content, msgId, seq) {
     var nx = _normId(nexoId);
-    if (!this.net || !this.net.mailboxOk(nx) || !this.ackSystem) return Promise.reject(Object.assign(new Error('Sin internet'), { code: 'PEER_ABSENT' }));
+    if (!this.net || !this.net.mailboxOk(nx) || !this.ackSystem) {
+      // P4·F4 r2: con internet PROPIO pero sin buzón para este contacto (solo le queda el token del toque FCM, que despierta pero no entrega),
+      // «le llega por buzón/FCM» no se cree (net.alcanza false) hasta que llegue algo real suyo. Sin internet propio no es falla de su buzón.
+      try { if (this.net && this.ackSystem && typeof this.net.online === 'function' && this.net.online() && typeof this.net.alcFalla === 'function') this.net.alcFalla(nx); } catch (x) {}
+      return Promise.reject(Object.assign(new Error('Sin internet'), { code: 'PEER_ABSENT' }));
+    }
     console.log('[NET] ' + msgId + ' al buzón de internet de ' + nx);
     var self = this;
     // P4·F4: si el buzón falla o no acusa en su plazo, «le llega por buzón/FCM» ya no se cree (net.alcanza false) hasta que llegue algo real suyo
