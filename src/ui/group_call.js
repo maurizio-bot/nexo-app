@@ -811,7 +811,8 @@ export class GroupCall {
     if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k) || !(ep >= 1 && ep < 1e6)) return;
     // CAMBIOS 16:02 (a): solo el rotador legítimo (el menor id vivo de MI roster, sin los tramos idos) puede rotarme la llave; si no lo es
     // no se acepta (el reintento del bueno llega en 3 s, cuando ya procesé el «leave»). Un miembro cualquiera no me saca de la llamada.
-    var me = self._nidSelf(), vivos = Array.from(g.roster).filter(function(x) { return x === me || (g.legs.get(x) && g.legs.get(x).state !== 'gone'); }).sort();
+    var vivos = Array.from(g.roster).sort(); // el roster (un «leave» ya lo sacó de aquí); mi tramo caído con él NO lo saca: veo distinto, pero él sigue siendo el menor
+    var me = self._nidSelf(); // CAMBIOS 16:09: antes el filtro de tramos vivos dejaba a B y C con llaves distintas si solo caía el tramo A–B en B
     if (vivos[0] !== nx) return;
     // CAMBIOS 16:02 (b): dos rotadores a la vez en la misma época (dos veían distinto el roster): gana el MENOR id; yo cedo si soy mayor
     var cedo = ep === (g.keyEp || 0) && g.key !== o.k && nx < me;

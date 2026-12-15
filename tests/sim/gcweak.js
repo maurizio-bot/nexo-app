@@ -151,7 +151,7 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   const rot = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[0]), mid = otro;
   const gR = P3[rot].inst.gc; gR.keyEp = 0;
   const lg = P3[mid].inst.gc.legs.get(P3[rot].nx), st0 = lg.state; lg.state = 'gone'; // «mid» ve distinto el roster: cree que el rotador es él
-  P3[mid].inst._rekeyIfMine(); P3[rot].inst._rekeyIfMine(); await sleep(60); lg.state = st0; r.R4_dos_rotaron = !!P3[mid].inst.gc.keyEp && !!gR.keyEp; await sleep(4500);
+  P3[mid].inst._rekeyIfMine(); P3[rot].inst._rekeyIfMine(); await sleep(4500); lg.state = st0; r.R4_dos_rotaron = !!P3[mid].inst.gc.keyEp && !!gR.keyEp; await sleep(500);
   const ks = ['A', 'B', 'C'].map((k) => P3[k].inst.gc && P3[k].inst.gc.key);
   r.R4_misma_llave = ks.every((k) => k && k === ks[0]);
   r.R3 = r.R3_no_rotador_ignorado; r.R4 = r.R4_misma_llave && r.R4_dos_rotaron;
