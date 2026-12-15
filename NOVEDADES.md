@@ -12,7 +12,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Mejorado: lo que no salió con la app cerrada sale solo en cuanto hay camino (internet o Bluetooth), de a pocos y sin ráfagas.
+- Mejorado: los mensajes pendientes salen solos, incluso con la app cerrada.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -31,25 +31,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
 - Quando il tuo contatto chiude l'app non risulta più «senza internet»: i messaggi gli arrivano comunque via internet, e l'elenco mostra per quali strade lo raggiungi.
 - Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
-- Migliorato: ciò che non è partito con l'app chiusa esce da solo appena c'è un percorso (internet o Bluetooth), pochi alla volta.
+- Migliorato: i messaggi in attesa escono da soli, anche con l'app chiusa.
 </it-IT>
 <en-US>
 - Videos are now prepared much faster for sending, and no longer carry location or phone data.
 - When your contact closes the app they no longer show as «no internet»: messages still reach them over the internet, and the list shows which paths you can reach them by.
 - More security: what you store on your phone is now encrypted with a key unique to your device.
-- Improved: what did not go out while the app was closed now leaves on its own once a path exists (internet or Bluetooth), a few at a time.
+- Improved: pending messages now go out on their own, even with the app closed.
 </en-US>
 <pt-BR>
 - Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
 - Quando seu contato fecha o app ele não aparece mais como «sem internet»: as mensagens chegam a ele pela internet do mesmo jeito, e a lista mostra por quais caminhos você o alcança.
 - Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
-- Melhorado: o que não saiu com o app fechado sai sozinho assim que há caminho (internet ou Bluetooth), aos poucos.
+- Melhorado: mensagens pendentes saem sozinhas, mesmo com o app fechado.
 </pt-BR>
 <fr-FR>
 - Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
 - Quand ton contact ferme l'app, il n'apparaît plus « sans internet » : les messages lui arrivent quand même par internet, et la liste montre par quels chemins tu peux le joindre.
 - Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
-- Amélioré : ce qui n'est pas parti app fermée part tout seul dès qu'un chemin existe (internet ou Bluetooth), par petits groupes.
+- Amélioré : les messages en attente partent seuls, même app fermée.
 </fr-FR>
 <!-- /APK -->
 
