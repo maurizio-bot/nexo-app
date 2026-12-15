@@ -209,7 +209,9 @@ class NetOutbox {
         val nextRid = (ridKeys ?: rid).filter { (nx, k) -> (nx in nxs || nx in seekNow) && RID_KEY.matches(k) }
         val ep = if (epochS > 0) epochS else ridEpochS
         val changed = next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridKeys() || ep != ridEpochS
+        val nuevo = next.keys.any { it !in items }
         items.clear(); items.putAll(next)
+        if (nuevo) BlePerfil.marca(t) // F7 c2: mensaje nuevo en la bandeja = modo alto YA (flanco), sin esperar al repaso
         rid.clear(); rid.putAll(nextRid); ridEpochS = ep
         this.myToken = tok; this.wakeUrl = url
         return changed
