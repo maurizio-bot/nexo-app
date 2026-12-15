@@ -41,7 +41,13 @@
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
-var PACKET_MS = 100;
+// P1·F1a (llamada ~300 ms, 15-12): el paquete de voz retenía hasta 100 ms (≈5 tramas Opus): ahora 40 ms (2 tramas; como WebRTC/RingRTC,
+// 20–40 ms) y el primero sale ya. μ-law sigue con su trama de 100 ms.
+var PACKET_MS = 40;
+// P1·F1a: con 'opus2' (los dos lo anuncian) cada paquete lleva también las RED_N tramas anteriores (redundancia RFC 2198, como audio/red de
+// Chrome: WebCodecs no decodifica el FEC de Opus): una pérdida suelta no deja hueco. Formato 3: [3, n, índice de la 1.ª trama (4 B), tramas].
+var RED_N = 2;
+function _hasRed(co) { return /(^|,)opus2(,|$)/.test(String(co || '')); }
 // Ronda 2769
 var GUM_RETRY_MS = [400, 1000, 2000];          // micrófono o cámara ocupados un momento: reintentos al abrir
 var CAM_RETRY_MS = 4000, CAM_RETRY_MAX = 15;   // sin cámara: otro intento cada 4 s (~1 min)
@@ -90,22 +96,25 @@ function _ulawDec(u) {
   return (sign ? -x : x) / 32635;
 }
 
-function _pack(codec, frames) {
-  var len = 2 + frames.reduce(function(n, f) { return n + 2 + f.length; }, 0);
-  var out = new Uint8Array(len), o = 2;
+function _pack(codec, frames, idx) {
+  var h = codec === 3 ? 6 : 2;
+  var len = h + frames.reduce(function(n, f) { return n + 2 + f.length; }, 0);
+  var out = new Uint8Array(len), o = h;
   out[0] = codec; out[1] = frames.length;
+  if (codec === 3) { idx = idx >>> 0; out[2] = idx >>> 24; out[3] = (idx >>> 16) & 255; out[4] = (idx >>> 8) & 255; out[5] = idx & 255; }
   frames.forEach(function(f) { out[o] = f.length >> 8; out[o + 1] = f.length & 255; out.set(f, o + 2); o += 2 + f.length; });
   return out;
 }
 export function unpackCallPacket(u8) {
   if (!u8 || u8.length < 2) return null;
-  var codec = u8[0], n = u8[1], o = 2, frames = [];
+  var codec = u8[0], n = u8[1], o = codec === 3 ? 6 : 2, frames = [], idx = 0;
+  if (codec === 3) { if (u8.length < 6) return null; idx = ((u8[2] << 24) | (u8[3] << 16) | (u8[4] << 8) | u8[5]) >>> 0; }
   for (var i = 0; i < n && o + 2 <= u8.length; i++) {
     var l = (u8[o] << 8) | u8[o + 1];
     if (o + 2 + l > u8.length) return null;
     frames.push(u8.subarray(o + 2, o + 2 + l)); o += 2 + l;
   }
-  return { codec: codec, frames: frames };
+  return codec === 3 ? { codec: codec, frames: frames, idx: idx } : { codec: codec, frames: frames };
 }
 
 function _hasVp8() {
@@ -124,7 +133,7 @@ function _hardFinal(e) { var n = e && e.name; return n === 'NotFoundError' || n 
 function _stopAll(s) { try { s.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {} }
 
 // Ronda 2761: lo que este teléfono puede recibir (va en la oferta y en la respuesta; antes se anunciaba Opus siempre)
-export function callCodecs() { return _hasOpus().then(function(o) { return o ? 'opus,ulaw' : 'ulaw'; }); }
+export function callCodecs() { return _hasOpus().then(function(o) { return o ? 'opus2,opus,ulaw' : 'ulaw'; }); } // P1·F1a: opus2 = Opus con RED
 
 export function createCallMedia(opts) {
   var onPacket = opts.onPacket, peerCodecs = String(opts.codecs || 'ulaw');
@@ -159,6 +168,7 @@ export function createCallMedia(opts) {
   var ctx = null, stream = null, src = null, proc = null, enc = null, dec = null, codec = 0, muted = false;
   var vfx = null, opusCfg = OPUS_BASE, aecInfo = ''; // ronda 2772: filtros de voz (call_voice_fx.js), Opus, cancelador de eco
   var pending = [], pendingSince = 0, playAt = 0, ts = 0, decTs = 0, lastSentAt = 0;
+  var red = _hasRed(peerCodecs), redHist = [], txIdx = 0, rxIdx = -1; // P1·F1a: RED (índice de trama al mandar / siguiente esperada al recibir)
   var ulawBuf = [];
   // Ronda 2761: para el diagnóstico (calls.js lo escribe cada 5 s): nivel del micrófono y audio reproducido
   var mic = { blocks: 0, energy: 0, peak: 0, encErr: 0 };
@@ -188,9 +198,16 @@ export function createCallMedia(opts) {
 
   function flush(force) {
     if (!pending.length) return;
-    if (!force && Date.now() - pendingSince < PACKET_MS) return;
+    if (!force && Date.now() - pendingSince < PACKET_MS && txIdx > 0) return; // P1·F1a: el primero sale ya
     var f = pending; pending = [];
     lastSentAt = Date.now();
+    if (codec === 1 && red) {
+      var all = redHist.concat(f), i0 = txIdx - redHist.length;
+      txIdx += f.length; redHist = all.slice(-RED_N);
+      onPacket(_pack(3, all, i0));
+      return;
+    }
+    txIdx += f.length;
     onPacket(_pack(codec, f));
   }
   function queueFrame(u8) {
@@ -696,6 +713,7 @@ export function createCallMedia(opts) {
     // otro no tiene Opus (lo de antes de contestar no salió)
     setPeerCodecs: function(co) {
       peerCodecs = String(co || 'ulaw');
+      red = _hasRed(peerCodecs); if (!red) redHist = []; // P1·F1a: sin opus2 (solo por capacidad del otro) → Opus de siempre
       if (codec !== 1 || peerCodecs.indexOf('opus') >= 0) return;
       codec = 2; pending = [];
       try { if (enc && enc.state !== 'closed') enc.close(); } catch (e) {}
@@ -824,7 +842,7 @@ export function createCallMedia(opts) {
         p.frames.forEach(function(f) { var out = new Float32Array(f.length); for (var i = 0; i < f.length; i++) out[i] = _ulawDec(f[i]); playPcm(out, 8000); });
         return;
       }
-      if (p.codec === 1) {
+      if (p.codec === 1 || p.codec === 3) {
         if (!dec || dec.state === 'closed') {
           if (typeof window.AudioDecoder !== 'function') return;
           dec = new window.AudioDecoder({
@@ -837,7 +855,15 @@ export function createCallMedia(opts) {
           });
           dec.configure({ codec: 'opus', sampleRate: RATE, numberOfChannels: 1 });
         }
-        p.frames.forEach(function(f) {
+        var fr = p.frames;
+        if (p.codec === 3) {
+          // P1·F1a: RED sin repetir: solo las tramas de índice ≥ la siguiente esperada (las repetidas ya sonaron); el otro reinició (índice
+          // muy por detrás) → se vuelve a empezar
+          if (rxIdx >= 0 && p.idx + fr.length + 250 < rxIdx) rxIdx = -1;
+          fr = fr.slice(Math.min(rxIdx < 0 ? 0 : Math.max(0, rxIdx - p.idx), fr.length));
+          if (fr.length) rxIdx = Math.max(rxIdx, p.idx + p.frames.length);
+        }
+        fr.forEach(function(f) {
           try { dec.decode(new window.EncodedAudioChunk({ type: 'key', timestamp: decTs, data: f })); decTs += 20000; } catch (e) {}
         });
       }

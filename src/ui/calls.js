@@ -578,6 +578,7 @@ export class Calls {
     try { callPowerTick(c); } catch (e) {} // 3256: una muestra de batería y temperatura por minuto
     _outDiag(); // 3278: por qué volumen de Android suena de verdad la llamada (llamada / multimedia)
     var link = this._link(c.nx), pct = function(x) { return Math.round((x || 0) * 1000) / 10 + ' %'; };
+    this._vpTick(c);
     console.log('[CALL] ' + (prefix || Math.round((Date.now() - c.startedAt) / 1000) + ' s') + ': voz enviada ' + st.sent + ', recibida ' + st.got +
       (st.bad ? ' (' + st.bad + ' ilegibles)' : '') + (st.sentKeep || st.gotKeep ? ', sin voz ("sigo aquí") enviados ' + (st.sentKeep || 0) + ' / recibidos ' + (st.gotKeep || 0) : '') + (c.video ? ', vídeo enviado ' + (st.sentV || 0) + ' / recibido ' + (st.gotV || 0) : '') + (st.sentS || st.gotS ? ', diapositivas de pantalla (partes) enviadas ' + (st.sentS || 0) + ' / recibidas ' + (st.gotS || 0) : '') +
       (m ? ', reproducido ' + Math.round(m.playedS) + ' s (nivel ' + pct(m.playedLevel) + '), micrófono ' + (m.mic ? 'activo' : 'NO') + ' nivel ' + pct(m.micLevel) +
@@ -586,7 +587,7 @@ export class Calls {
         (m.fx ? ', filtros: bajado ' + pct(m.fx.duck) + ', los dos ' + pct(m.fx.dt) + ', silencio ' + pct(m.fx.gate) + ', eco ' + Math.round(20 * Math.log10(m.fx.echo || 1e-3)) + ' dB' + (m.fx.delayMs >= 0 ? ' a ' + m.fx.delayMs + ' ms' : '') + (m.fx.headset ? ', con cascos' : '') : '') +
         (m.aec ? ', cancelador de eco ' + m.aec : '') + (m.opus ? ', Opus ' + m.opus : '') +
         (m.bridge ? ', puente: voz del otro mezclada ' + m.bridge.mixedS + ' s' + (m.bridge.droppedS ? ' (tirada ' + m.bridge.droppedS + ' s)' : '') : '') : ', sin audio') +
-      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : ''));
+      ', por ' + this._linkLabel(link, c.nx) + (c.cambiosCamino ? ' (cambios de camino ' + c.cambiosCamino + ')' : '') + this._vpTexto(c));
     // Ronda 2769: pistas y vídeo de los dos sentidos (para ver en el diagnóstico por qué no se ve o no se oye)
     if (m && (m.micTrack || m.video)) {
       var v = m.video;
@@ -614,6 +615,21 @@ export class Calls {
     return 'internet (relés: vídeo en imágenes pequeñas; Tor ' + ts + (p && p.torUp ? ', enlace con él abierto sin confirmar' : '') + ')'; // i18n-ok: texto del diagnóstico
   }
 
+  // P1·F1a (llamada ~300 ms, condiciones revisora 07:59): eco 'p'/'q' cada diagnóstico (5 s) para medir el ida y vuelta de la voz, y bytes/s
+  // por camino. Solo con un par que anuncia opus2 (uno anterior tira las clases que no conoce). El eco va cifrado y con su propia numeración.
+  _vpTick(c) {
+    if (!c || !/(^|,)opus2(,|$)/.test(String(c.peerCodecs || ''))) return;
+    var b = new Uint8Array(8), t = Date.now(); new DataView(b.buffer).setFloat64(0, t);
+    c.vpSent = c.vpSent || new Map(); c.vpSent.set(t, 1); if (c.vpSent.size > 8) c.vpSent.delete(c.vpSent.keys().next().value);
+    this._sendPacket(b, 'p');
+  }
+  _vpTexto(c) {
+    var now = Date.now(), dt = Math.max(1, (now - (c.txDesde || c.startedAt || now)) / 1000), by = c.txBytes || {}, partes = [];
+    Object.keys(by).forEach(function(k) { partes.push(k + ' ' + Math.round(by[k] / dt) + ' B/s'); });
+    c.txBytes = {}; c.txDesde = now;
+    return (c.rttMs != null ? ', ida y vuelta de la voz ' + c.rttMs + ' ms' : '') + (partes.length ? ', mandado ' + partes.join(', ') : ''); // i18n-ok: texto del diagnóstico
+  }
+
   _sendPacket(bytes, kind) {
     var self = this, c = self.call;
     if (!c || c.state !== 'active' || !c.cryptoKey) return;
@@ -636,7 +652,7 @@ export class Calls {
     // cualquier camino. Antes el vídeo solo salía por lan: → la videollamada por internet conectaba pero no mandaba imagen.
     if (kind === 'v' && !self._videoLinkOk(link, c.nx)) return;
     // Ronda 2769: 'k' (pide imagen completa) y 'c' (estado de cámara y micrófono) con su propia numeración
-    var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : c.sendSeq++;
+    var seq = kind === 'v' ? c.vSeq++ : kind === 's' ? (c.sSeq = (c.sSeq || 0) + 1) : kind === 'e' ? 0 : (kind === 'k' || kind === 'c') ? (c.cSeq = (c.cSeq || 0) + 1) : (kind === 'p' || kind === 'q') ? (c.pSeq = (c.pSeq || 0) + 1) : c.sendSeq++;
     var iv = crypto.getRandomValues(new Uint8Array(12));
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'o' : 'i') + '|' + (kind || '') + seq);
     crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, c.cryptoKey, bytes).then(function(ct) {
@@ -645,6 +661,8 @@ export class Calls {
       if (kind === 'v') self.stats.sentV = (self.stats.sentV || 0) + 1; else if (kind === 's') self.stats.sentS = (self.stats.sentS || 0) + 1; else if (!kind && bytes.length <= 2) self.stats.sentKeep = (self.stats.sentKeep || 0) + 1; else if (kind !== 'k' && kind !== 'c') self.stats.sent++;
       var pk = { type: 'vf', c: c.id, s: seq, d: _b64(out) };
       if (kind) pk.k = kind;
+      var cam = String(link).replace(/:.*$/, '') || 'ble'; if (!/^(lan|net|p2p|wfd)$/.test(cam)) cam = 'ble';
+      c.txBytes = c.txBytes || {}; c.txBytes[cam] = (c.txBytes[cam] || 0) + JSON.stringify(pk).length; // P1·F1a: bytes/s por camino
       if (String(link).indexOf('p2p:') === 0) { if (self.p2p.send(c.nx, JSON.stringify(pk))) return; link = self._link(c.nx); if (!link || String(link).indexOf('p2p:') === 0) return; }
       return self.ble._sendMessageNative(link, JSON.stringify(pk), null);
     }).catch(function() {});
@@ -658,7 +676,7 @@ export class Calls {
     try { raw = _unb64(p.d); } catch (e) { return; }
     if (raw.length < 29) return;
     var k = p.k || '';
-    if (k && !/^[vecks]$/.test(k)) return;
+    if (k && !/^[veckspq]$/.test(k)) return; // P1·F1a: p/q = eco para medir la ida y vuelta
     var vid = k === 'v', fin = k === 'e';
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'i' : 'o') + '|' + k + p.s);
     crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12)).then(function(pt) {
@@ -678,6 +696,12 @@ export class Calls {
       if (fin) { self._finish('ended', false); return; } // el otro colgó (aviso por el canal de la voz)
       // Ronda 2769: el otro no tiene mi imagen (manda una completa) / estado de su cámara y su micrófono
       if (k === 'k') { if (cc.media && typeof cc.media.requestKey === 'function') cc.media.requestKey(); return; }
+      if (k === 'p') { if (pt.byteLength === 8) self._sendPacket(new Uint8Array(pt), 'q'); return; } // P1·F1a: eco tal cual
+      if (k === 'q') {
+        var t0 = pt.byteLength === 8 ? new DataView(pt).getFloat64(0) : NaN;
+        if (cc.vpSent && cc.vpSent.has(t0)) { cc.vpSent.delete(t0); cc.rttMs = Math.round(Date.now() - t0); } // solo un eco de lo que mandé
+        return;
+      }
       if (k === 'c') {
         var s2 = null;
         try { s2 = JSON.parse(new TextDecoder().decode(new Uint8Array(pt))); } catch (e) {}

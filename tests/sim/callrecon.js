@@ -72,8 +72,43 @@ function mockMedia() { return { start() { return Promise.resolve({ codec: 'opus'
   r.corta_lost = !!fin && fin.reason === 'lost';
   r.llamada_cerrada = calls.call === null;
 
+  // 4) P1·F1a (llamada ~300 ms): eco cifrado 'p'→'q' para medir el ida y vuelta de la voz, y bytes/s por camino en el diagnóstico.
+  //    Dos Calls cableados entre sí por Wi-Fi (lan:) con la misma clave; el eco solo si el par anuncia opus2.
+  {
+    const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt', 'decrypt']);
+    const mkPar = (coA, coB) => {
+      const A = createCalls(makeBle(NX, { wifi: true }), mockMedia), B = createCalls(makeBle(NX, { wifi: true }), mockMedia);
+      const base = (dir, co) => ({ id: 'cl9', nx: NX, dir, state: 'active', cryptoKey: key, startedAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: Date.now(), peerCodecs: co });
+      A.call = base('out', coA); B.call = base('in', coB);
+      const lleva = (de, a) => { de.ble._sendMessageNative = (link, str) => { setTimeout(() => a.onFrame(JSON.parse(str), 'lan:' + NX), 0); return Promise.resolve(); }; };
+      lleva(A, B); lleva(B, A);
+      return { A, B };
+    };
+    const par = mkPar('opus2,opus,ulaw', 'opus2,opus,ulaw');
+    const log = [], ol = console.log; console.log = (x) => log.push(String(x));
+    par.A._vpTick(par.A.call);
+    await sleep(150);
+    par.A._diag(par.A.call); // (el diagnóstico también manda su 'p': se espera su eco antes de medir)
+    console.log = ol;
+    await sleep(150);
+    r.f1a_eco_rtt = typeof par.A.call.rttMs === 'number' && par.A.call.rttMs >= 0 && par.A.call.rttMs < 1000 && par.A.call.vpSent.size === 0;
+    r.f1a_diag_bytes = log.some((l) => /, mandado .*lan \d+ B\/s/.test(l)) && log.some((l) => /ida y vuelta de la voz \d+ ms/.test(l));
+    // un 'q' que no es respuesta a un 'p' mío (marca de tiempo que no mandé) no cambia el ida y vuelta (ni lo inventa)
+    par.A.call.rttMs = null;
+    const b8 = new Uint8Array(8); new DataView(b8.buffer).setFloat64(0, Date.now() - 5000);
+    par.B._sendPacket(b8, 'q');
+    await sleep(150);
+    r.f1a_q_sin_pedir = par.A.call.rttMs === null;
+    // un par sin opus2 (versión anterior): no se manda ningún 'p' (tiraría la clase que no conoce)
+    const viejo = mkPar('opus,ulaw', 'opus,ulaw'); let enviados = 0;
+    viejo.A.ble._sendMessageNative = () => { enviados++; return Promise.resolve(); };
+    viejo.A._vpTick(viejo.A.call); await sleep(100);
+    r.f1a_sin_opus2_no_manda_p = enviados === 0 && !viejo.A.call.vpSent;
+  }
+
   const ok = r.net_link && r.net_canCall && r.net_canVideo && r.wifi_pref && r.bt_voz && r.nada_no_llama && r.diag_ok &&
-    r.reconnecting && r.corta_lost && r.llamada_cerrada;
+    r.reconnecting && r.corta_lost && r.llamada_cerrada &&
+    r.f1a_eco_rtt && r.f1a_diag_bytes && r.f1a_q_sin_pedir && r.f1a_sin_opus2_no_manda_p;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLRECON ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

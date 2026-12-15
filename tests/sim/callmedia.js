@@ -113,9 +113,9 @@ function env(o) {
       configure() { this.state = 'configured'; }
       encode() {
         if (this.state !== 'configured') throw closedErr();
-        aEncN++;
+        aEncN++; const tag = aEncN & 255;
         if (o.aEncErrAfter && aEncN === o.aEncErrAfter) { this.state = 'closed'; setTimeout(() => this.init.error(new Error('Encoding error')), 0); return; }
-        this.init.output({ byteLength: 40, copyTo(b) { b.fill(5); } });
+        this.init.output({ byteLength: 40, copyTo(b) { b.fill(o.aTag ? tag : 5); } }); // (o.aTag: cada trama lleva su número)
       }
       close() { this.state = 'closed'; }
       static isConfigSupported() { return Promise.resolve({ supported: true }); }
@@ -123,9 +123,9 @@ function env(o) {
     window.AudioDecoder = class {
       constructor(init) { this.state = 'unconfigured'; this.init = init; window._adecs = (window._adecs || 0) + 1; }
       configure() { this.state = 'configured'; }
-      decode() {
+      decode(ch) {
         if (this.state !== 'configured') throw closedErr();
-        aDecN++;
+        aDecN++; (window._adecLog = window._adecLog || []).push(ch && ch.data ? ch.data[0] : null);
         if (o.aDecErrAt && aDecN === o.aDecErrAt) { this.state = 'closed'; setTimeout(() => this.init.error(new Error('Decoding error')), 0); return; }
         this.init.output({ numberOfFrames: 960, sampleRate: 48000, copyTo(f) { f.fill(0.1); }, close() {} });
       }
@@ -424,6 +424,54 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     r.decodificador_parado = { pide_completa_ms: keyAt, decodificadores: e.window._decs || 0, se_ve: e.decoded.length > 0, en_vivo: typeof m.remoteLive === 'function' ? m.remoteLive() : null };
     m.stop();
   }
+  // --- P1·F1a (llamada ~300 ms, 15-12) ---
+  // 22-24. Paquetes de 40 ms con el primero ya; RED (formato 3: las 2 tramas anteriores) con 'opus2'; sin 'opus2' el formato de siempre
+  {
+    const emod = env({}).mod;
+    const alimentar = async (e, n) => { const ctx = e.ctxs[e.ctxs.length - 1]; for (let k = 0; k < n; k++) { ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } }); await sleep(43); } };
+    const emisor = async (co, n) => {
+      const e = env({ opus: true, aTag: true }), packets = [];
+      const m = mk(e, { codecs: co, onPacket: (b) => { if (b.length > 2) packets.push({ b, at: Date.now() }); } });
+      await m.start().catch(() => ({}));
+      const ctx = e.ctxs[e.ctxs.length - 1];
+      ctx.proc.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array(2048).fill(0.1) } });
+      const primero = packets.length; // la primera trama sale sin esperar los 40 ms
+      await sleep(43); await alimentar(e, n - 1);
+      m.stop();
+      return { packets: packets.map((p) => p.b), primero };
+    };
+    // (a) sin RED: ningún paquete con más de 2 tramas nuevas (antes hasta 100 ms ≈ 5) y el primero sale al momento
+    const a = await emisor('opus,ulaw', 14);
+    const ua = a.packets.map((b) => emod.unpackCallPacket(b));
+    r.f1a_paquete_40ms = { primero: a.primero, max_tramas: Math.max(...ua.map((u) => u.frames.length)), paquetes: a.packets.length };
+    // (b) con RED: formato 3, índices seguidos con las 2 tramas anteriores repetidas; se pierde un paquete del medio y el receptor decodifica
+    //     cada trama una sola vez y en orden (sin hueco ni repetidas)
+    const b = await emisor('opus2,opus,ulaw', 16);
+    const ub = b.packets.map((x) => emod.unpackCallPacket(x));
+    let seguidos = true;
+    ub.forEach((u, i) => { if (u.codec !== 3) seguidos = false; if (i) { const fin = ub[i - 1].idx + ub[i - 1].frames.length; if (!(u.idx >= fin - 2 && u.idx < fin && u.idx + u.frames.length > fin)) seguidos = false; } });
+    const er = env({ opus: true, aTag: true });
+    const mr = mk(er, { codecs: 'opus2,opus,ulaw' });
+    await mr.start().catch(() => ({}));
+    const perdido = 3;
+    b.packets.forEach((x, i) => { if (i !== perdido) mr.play(x); });
+    await sleep(100);
+    const dec = er.window._adecLog || [], total = ub[ub.length - 1].idx + ub[ub.length - 1].frames.length;
+    const esperado = []; for (let k = 1; k <= total; k++) esperado.push(k);
+    r.f1a_red = { codec3: ub.every((u) => u.codec === 3), seguidos, paquetes: b.packets.length, total, decodificadas: dec.length, igual: JSON.stringify(dec) === JSON.stringify(esperado) };
+    mr.stop();
+    // (c) el otro sin 'opus2' (teléfono con la versión anterior): paquetes de siempre (codec 1, sin índice), que él sabe decodificar
+    const c = await emisor('opus,ulaw', 8);
+    const uc = c.packets.map((x) => emod.unpackCallPacket(x));
+    r.f1a_sin_opus2 = { todos_codec1: uc.length > 0 && uc.every((u) => u.codec === 1 && u.idx === undefined), paquetes: uc.length };
+    // setPeerCodecs sin opus2 a media llamada también apaga RED (el otro adoptado, p. ej. en grupo)
+    const e2 = env({ opus: true, aTag: true }), p2 = [];
+    const m2 = mk(e2, { codecs: 'opus2,opus,ulaw', onPacket: (x) => { if (x.length > 2) p2.push(x); } });
+    await m2.start().catch(() => ({}));
+    m2.setPeerCodecs('opus,ulaw');
+    await alimentar(e2, 6); m2.stop();
+    r.f1a_sin_opus2.set_peer = p2.length > 0 && p2.every((x) => x[0] === 1);
+  }
   // --- 2772 ---
   // 21. Girar el teléfono en plena videollamada: la imagen de la cámara pasa de vertical (480x640) a apaisada (640x480):
   //     codificador nuevo con la forma nueva (antes siempre 320x240: recortada o estirada) y la siguiente imagen completa
@@ -542,6 +590,9 @@ const mk = (e, extra) => e.mod.createCallMedia(Object.assign({ onPacket() {}, co
     girar_telefono: r.girar_telefono.vertical === '360x480' && r.girar_telefono.apaisada === '480x360' && r.girar_telefono.siguiente_completa,
     eco_en_llamada: r.eco_en_llamada.eco_baja_dB >= 9 && r.eco_en_llamada.voz_propia_dB >= -6,
     compartir_pantalla: r.compartir_pantalla.api && r.compartir_pantalla.pantalla === '444x960' && r.compartir_pantalla.imagenes_por_s_quieta !== null && r.compartir_pantalla.imagenes_por_s_quieta >= 0.6 && r.compartir_pantalla.imagenes_por_s_quieta <= 1.7 && r.compartir_pantalla.camara_apagada && r.compartir_pantalla.primera_completa && r.compartir_pantalla.vuelve_camara === '360x480' && r.compartir_pantalla.camara_encendida,
+    f1a_paquete_40ms: r.f1a_paquete_40ms.primero === 1 && r.f1a_paquete_40ms.max_tramas <= 2 && r.f1a_paquete_40ms.paquetes >= 5,
+    f1a_red: r.f1a_red.codec3 && r.f1a_red.seguidos && r.f1a_red.paquetes >= 5 && r.f1a_red.igual,
+    f1a_sin_opus2: r.f1a_sin_opus2.todos_codec1 && r.f1a_sin_opus2.set_peer,
     sin_micro: r.sin_micro.empieza && r.sin_micro.mic === false && r.sin_micro.estado === 'none' && r.sin_micro.sigo_aqui >= 2 && r.sin_micro.hueco_max_ms !== null && r.sin_micro.hueco_max_ms < 3500,
   };
   r.fallan = Object.keys(checks).filter((k) => !checks[k]);
