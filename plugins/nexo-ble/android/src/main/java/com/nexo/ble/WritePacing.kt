@@ -62,6 +62,20 @@ object WritePacing {
         return MSG_ID.find(head)?.groupValues?.get(1)?.let { "chat|$it" }
     }
 
+    // 15-12 (rojo btcopias rev/e171d00 y NEXOCHAT 1 de 4: el temporizador venció 0,4 s antes del acuse y salió otra copia de 2233 B que
+    // tapó ~10 s los acuses de los textos siguientes): al llegar el acuse de un texto, sus copias aún NO empezadas se sueltan de la cola.
+    // Devuelve los ids de escritura que se pueden quitar: los de esa llave con TODOS sus trozos aún en la cola y que no son el que está
+    // saliendo (índice 0); un mensaje nunca se parte (o salen todos sus trozos o ninguno).
+    fun unstartedCopies(wids: List<Long>, keys: List<String?>, ns: List<Int>, key: String): Set<Long> {
+        val out = mutableSetOf<Long>()
+        for (i in wids.indices) {
+            val w = wids[i]
+            if (keys[i] != key || w in out || (wids.isNotEmpty() && wids[0] == w)) continue
+            if (wids.count { it == w } >= ns[i]) out.add(w)
+        }
+        return out
+    }
+
     // 02-12 (misma causa): el ACUSE (✓✓ o leído) de un texto esperaba en la cola detrás de los textos enteros que ya había (con MTU 23,
     // ~110 escrituras cada uno): el otro no lo veía a tiempo y volvía a mandar. Un acuse es chico y va delante, como la prueba de vida
     // (urgentIndex: sin partir el mensaje que está saliendo).

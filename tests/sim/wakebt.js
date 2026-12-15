@@ -70,6 +70,11 @@ function installFetchSpy(win) {
   const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const r = { build: path.basename(buildDir) };
   const netA = A.win.bleInterface.net;
+  const TOKB = 'FCMTOK-B-0000000000000000000000000000', netB = B.win.bleInterface.net;
+  // S11 (14A, diseño 16 E3): sin sello el token crudo no se comparte: cada teléfono recibe su sello y el toque va al sello
+  const SELA = 's1.' + 'A'.repeat(60), SELB = 's1.' + 'B'.repeat(60);
+  nA.fcmSealed = SELA; nB.fcmSealed = SELB;
+  netA._wakeSeal({ token: 'FCMTOK-A-0000000000000000000000000000', sealed: SELA }); netB._wakeSeal({ token: TOKB, sealed: SELB });
 
   // Emparejar por Bluetooth y saludarse (intercambian token FCM en el saludo). Mantienen el enlace Bluetooth y además
   // tienen internet (relés) → mailboxOk(B) será verdadero.

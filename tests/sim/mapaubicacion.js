@@ -110,7 +110,7 @@ const TILEGEN = `window.__tile = function (z, tx, ty) {
   });
   const outside = { B: [], C: [] };
   const watch = (p, name) => {
-    p.on('request', (q) => { const u = q.url(); if (/^(data|blob):/.test(u) || u.indexOf('https://' + name.toLowerCase() + '.nexo.test/') === 0) return; outside[name].push(u.substring(0, 120)); });
+    p.on('request', (q) => { const u = q.url(); if (/^(data|blob):/.test(u) || u.indexOf('https://' + name.toLowerCase() + '.nexo.test/') === 0) return; if (/^https:\/\/nexo-wake\.[^/]+\.workers\.dev\//.test(u)) return; outside[name].push(u.substring(0, 120)); }); // S11: el pedido del sello del toque (con reintento hasta 2xx) no es del mapa
     return p.route('https://tile.openstreetmap.org/**', (route) => route.abort().catch(() => {}));
   };
   await watch(B, 'B'); await watch(C, 'C');

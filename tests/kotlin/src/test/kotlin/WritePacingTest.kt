@@ -81,5 +81,19 @@ class WritePacingTest {
         assertEquals(true, WritePacing.isReceipt("{\"v\":1,\"type\":\"read_receipt\",\"msgId\":\"m1\"}"))
         assertEquals(false, WritePacing.isReceipt("{\"v\":1,\"type\":\"chat\",\"msgId\":\"m1\"}"))
     }
+    // 15-12 (rojo btcopias): al llegar el acuse se sueltan solo las copias aún NO empezadas de ese texto
+    @Test fun acuseSueltaCopiaNoEmpezada() {
+        val k = "chat|m1"
+        // [copia 5 de m1 saliendo (2 de 3 trozos), acuse 6, copia 7 de m1 entera (3), texto 8 de otro]
+        val w = listOf(5L, 5L, 6L, 7L, 7L, 7L, 8L)
+        val keys = listOf(k, k, null, k, k, k, "chat|m2")
+        val ns = listOf(3, 3, 1, 3, 3, 3, 1)
+        assertEquals(setOf(7L), WritePacing.unstartedCopies(w, keys, ns, k))
+        // la que está saliendo (índice 0) nunca, aunque tenga todos sus trozos
+        assertEquals(emptySet<Long>(), WritePacing.unstartedCopies(listOf(7L, 7L, 7L), listOf(k, k, k), listOf(3, 3, 3), k))
+        // otra llave o cola vacía: nada
+        assertEquals(emptySet<Long>(), WritePacing.unstartedCopies(w, keys, ns, "chat|m9"))
+        assertEquals(emptySet<Long>(), WritePacing.unstartedCopies(emptyList(), emptyList(), emptyList(), k))
+    }
 }
 
