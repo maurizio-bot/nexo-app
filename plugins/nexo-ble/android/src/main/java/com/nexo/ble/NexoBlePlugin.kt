@@ -429,7 +429,7 @@ class NexoBlePlugin : Plugin() {
         notifyListeners("onAppStateChange", JSObject().put("isActive", true))
     }
     override fun handleOnPause() {
-        super.handleOnPause()
+        super.handleOnPause(); anclarReposo() // S4 r2 punto 1: ancla del manifiesto del cifrado en reposo (PluginStorage)
         lightPause() // modo sol: sin leer luz con la app oculta
         ConciertoNative.visible(false) // concierto: si alguien me busca, sigue el nativo (GPS y ubicación)
         val seq = ++pauseSeq
@@ -452,7 +452,7 @@ class NexoBlePlugin : Plugin() {
     }
     // La miniatura se cerró o quedó tapada del todo con la llamada aún viva: ahora sí es segundo plano
     override fun handleOnStop() {
-        super.handleOnStop()
+        super.handleOnStop(); anclarReposo()
         if (pipHeld && !appInBackground) { remLog("INFO", "LIFECYCLE", "la miniatura ya no se ve: segundo plano"); goBackground() }
     }
     private fun goBackground() {
