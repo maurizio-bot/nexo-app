@@ -144,9 +144,9 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   const P3 = await call(['A', 'B', 'C']); await speak(P3, ['A', 'B', 'C'], 600);
   const ids = ['A', 'B', 'C'].map((k) => P3[k].nx).sort(), noRot = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[2]), otro = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[1]);
   const gO = P3[otro].inst.gc, kO = gO.key;
-  P3[otro].inst.onSignal ? 0 : 0;
-  P3[otro].inst._onRekey(P3[noRot].nx, { k: 'ab'.repeat(32), ep: 1 }); await sleep(100);
-  r.R3_no_rotador_ignorado = gO.key === kO && !gO.keyEp;
+  // R3 (CAMBIOS 16:30): quien no es del roster no rota la llave
+  P3[otro].inst._onRekey('nxzzzzzzzz', { k: 'cd'.repeat(32), ep: 5 }); await sleep(80);
+  r.R3_ajeno_ignorado = gO.key === kO && !gO.keyEp;
   // R4 (CAMBIOS 16:02 b): dos rotadores a la vez en la misma época → gana el menor id, todos quedan con la misma llave
   const rot = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[0]), mid = otro;
   const gR = P3[rot].inst.gc; gR.keyEp = 0;
@@ -154,11 +154,19 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   P3[mid].inst._rekeyIfMine(); P3[rot].inst._rekeyIfMine(); await sleep(4500); lg.state = st0; r.R4_dos_rotaron = !!P3[mid].inst.gc.keyEp && !!gR.keyEp; await sleep(500);
   const ks = ['A', 'B', 'C'].map((k) => P3[k].inst.gc && P3[k].inst.gc.key);
   r.R4_misma_llave = ks.every((k) => k && k === ks[0]);
-  r.R3 = r.R3_no_rotador_ignorado; r.R4 = r.R4_misma_llave && r.R4_dos_rotaron;
+  r.R3 = r.R3_ajeno_ignorado; r.R4 = r.R4_misma_llave && r.R4_dos_rotaron;
   hangAll(P3); await sleep(100);
+  // R5 (CAMBIOS 16:30): el MENOR id muere sin decir «me voy» y luego sale otro: nadie rota por «menor vivo» → respaldo escalonado (5 s × puesto)
+  const P5 = await call(['A', 'B', 'C', 'D']); await speak(P5, ['A', 'B', 'C', 'D'], 600);
+  const ord = ['A', 'B', 'C', 'D'].sort((x, y) => (P5[x].nx < P5[y].nx ? -1 : 1)), muerto = ord[0], sale = ord[3], v1 = ord[1], v2 = ord[2];
+  const k5 = P5[v1].inst.gc.key;
+  ['A', 'B', 'C', 'D'].forEach((o) => { if (o !== muerto) BLOCK.add(key(P5[muerto].nx, P5[o].nx)); }); // el menor «muere» (nadie recibe nada de él ni él de nadie)
+  P5[sale].inst.hangup(); await sleep(16000);
+  r.R5_rota = P5[v1].inst.gc && P5[v2].inst.gc && P5[v1].inst.gc.key !== k5 && P5[v1].inst.gc.key === P5[v2].inst.gc.key;
+  hangAll(P5); await sleep(100);
   r.R1 = r.R1_rota && r.R1_todos_misma && r.R1_vieja_no_abre;
   r.W1 = r.W1_lk && !r.W1_marca_tras_lk; r.W2 = r.W2_marcado;
-  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 ? 'OK' : 'FALLO';
+  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota ? 'OK' : 'FALLO';
   hangAll(P); await sleep(150);
   console.log('GCWEAK ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

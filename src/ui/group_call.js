@@ -31,7 +31,7 @@ var GWEAK_MS = 4000;         // #130 (dueño 31-10): un tramo sin voz > esto →
 var GSILENCE_MS = 15000;     // un tramo sin recibir nada en 15 s → se cierra (los demás siguen); como el corte 1-a-1
 var GUPGRADE_MS = 20000;     // #221: la invitación de «Agregar» llega como mucho 20 s después de colgar la 1-a-1 (si no, suena)
 var GMISS_MS = 30000;        // #dueño 31-10: una invitación entrante sin contestar en 30 s → perdida («llamada perdida de grupo»)
-var REKEY_GRACE_MS = 4000, REKEY_PEND_MS = 60000, REKEY_RETRY_MS = 3000, REKEY_TRIES = 15; // S6 R-6 (c): margen de la llave común anterior; quien no confirma sigue con ella ≤ 60 s
+var REKEY_GRACE_MS = 4000, REKEY_PEND_MS = 60000, REKEY_RETRY_MS = 3000, REKEY_TRIES = 15, REKEY_RESP_MS = 5000; // S6 R-6 (c): margen de la llave común anterior; quien no confirma sigue con ella ≤ 60 s
 var GINVITE_MAX_AGE = 60000; // #dueño 31-10: una invitación más vieja que esto (re-entrega del buzón tras colgar/reabrir) se ignora: no re-suena
 var GDEAD_MS = 180000;
 var GPARK_MS = 5000;         // 3216 (unir llamadas): el «abrir tramo» que llega antes que mi invitación espera esto (luego, «me voy»)
@@ -782,10 +782,10 @@ export class GroupCall {
     if (now < (g.prevUntil || 0) || (g.rekeyPend && g.rekeyPend[nx] && now < (g.prevMax || 0))) return g.prevCrypto;
     return null;
   }
-  _rekeyIfMine() {
+  _rekeyIfMine(forzar) {
     var self = this, g = self.gc, me = self._nidSelf(); if (!g || g.state !== 'active' || !g.cryptoKey) return;
     var vivos = Array.from(g.roster).filter(function(x) { return x === me || (g.legs.get(x) && g.legs.get(x).state !== 'gone'); }).sort();
-    if (vivos.length < 2 || vivos[0] !== me) return;
+    if (vivos.length < 2 || (!forzar && vivos[0] !== me)) return; // forzar = respaldo escalonado (CAMBIOS 16:30)
     var key = _hex(32), ep = (g.keyEp || 0) + 1, gid = g.gid;
     self._importKey(key).then(function(k) {
       if (!self.gc || self.gc.gid !== gid || self.gc.keyEp >= ep) return;
@@ -809,11 +809,9 @@ export class GroupCall {
     var self = this, g = self.gc; if (!g || g.state !== 'active' || !g.roster.has(nx)) return; // de quien no está en la llamada, nada
     var ep = Number(o.ep);
     if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k) || !(ep >= 1 && ep < 1e6)) return;
-    // CAMBIOS 16:02 (a): solo el rotador legítimo (el menor id vivo de MI roster, sin los tramos idos) puede rotarme la llave; si no lo es
-    // no se acepta (el reintento del bueno llega en 3 s, cuando ya procesé el «leave»). Un miembro cualquiera no me saca de la llamada.
-    var vivos = Array.from(g.roster).sort(); // el roster (un «leave» ya lo sacó de aquí); mi tramo caído con él NO lo saca: veo distinto, pero él sigue siendo el menor
-    var me = self._nidSelf(); // CAMBIOS 16:09: antes el filtro de tramos vivos dejaba a B y C con llaves distintas si solo caía el tramo A–B en B
-    if (vivos[0] !== nx) return;
+    // CAMBIOS 16:30: acepta una época MAYOR de cualquiera del roster (el menor puede estar muerto sin haber dicho «me voy»: el respaldo
+    // escalonado rota otro); quien no es del roster no cuenta (arriba). Misma época con otra llave: gana el menor id.
+    var me = self._nidSelf();
     // CAMBIOS 16:02 (b): dos rotadores a la vez en la misma época (dos veían distinto el roster): gana el MENOR id; yo cedo si soy mayor
     var cedo = ep === (g.keyEp || 0) && g.key !== o.k && nx < me;
     if (!cedo && ep <= (g.keyEp || 0)) { if (ep === g.keyEp && g.key === o.k) self._signal(nx, 'rekeyok', { ep: ep }); return; } // repetido: solo confirmar
@@ -838,6 +836,10 @@ export class GroupCall {
     if (g.hub && g.hub.drop) try { g.hub.drop(nx); } catch (e) {} // #128 inc.2: liberar el decodificador del que se fue
     this._set(null);
     this._rekeyIfMine(); // S6 R-6 (c): salió alguien → llave común nueva (la rota el menor id vivo)
+    // CAMBIOS 16:30: si el menor id murió SIN decir «me voy» no rota nadie → respaldo escalonado: el puesto N del roster rota a los 5 s × N
+    // si aún no llegó una llave nueva (el menor vivo normal ya la mandó antes; si dos rotan a la vez gana el menor id)
+    (function(self, g0) { var me0 = self._nidSelf(), pos = Array.from(g0.roster).sort().indexOf(me0), ep0 = g0.keyEp || 0;
+      if (pos >= 1) setTimeout(function() { if (self.gc === g0 && (g0.keyEp || 0) === ep0) self._rekeyIfMine(true); }, REKEY_RESP_MS * pos); })(this, g);
     // si no queda nadie vivo, terminar
     if (g.roster.size <= 1 || (g.startedAt && !this._alive(false))) this._finish('empty'); // (3152: el que invitó se fue y nadie más entró: fin)
   }
