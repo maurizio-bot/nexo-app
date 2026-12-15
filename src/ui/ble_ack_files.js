@@ -129,6 +129,15 @@ export const ackFiles = {
     if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length)) {
       // Vídeo original pensado para Wi-Fi Direct que ya no puede ir por ahí: la app lo manda como previa + HD
       if (meta && meta.wdOnly) { var e0 = new Error('Wi-Fi Direct no disponible'); e0.code = 'WD_FAILED'; return Promise.reject(e0); }
+      // v1 (validador 15-12 02:35): lo que no cabe por Bluetooth (mismo tope que la rama de fallo de Wi-Fi Direct, abajo) nunca va a trozos
+      // por BT cuando Wi-Fi Direct no es elegible (2976/3050: 35 MB leídos y mandados por BT; bucle 3004): queda pendiente y lo retoma
+      // la vuelta de pendientes por el camino que elegir() dé entonces (Wi-Fi Direct, Wi-Fi local o internet).
+      var limNe = (meta && meta.hdFor) ? BLE_HD_MAX_CHARS : BLE_FILE_MAX_CHARS;
+      if (data && data.length > limNe && !(meta && (meta.dst || meta.fwd))) {
+        console.log('[BleAckSystem] archivo grande ' + fileId + ': Wi-Fi Direct no elegible ahora y por Bluetooth no cabe: queda pendiente');
+        var eNe = new Error('Archivo grande: Wi-Fi Direct no disponible ahora; queda pendiente'); eNe.code = 'PEER_ABSENT'; eNe.espera = 'grande';
+        return Promise.reject(eNe);
+      }
       return self._sendFileL2OrJS(deviceId, fileId, data, meta);
     }
     var running = self.outgoingStreams.get(fileId);

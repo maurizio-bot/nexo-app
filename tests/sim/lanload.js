@@ -99,9 +99,13 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
   plA.lanStatus = () => Promise.resolve({ supported: true, wifi: true, running: true, port: 1, peers: [{ nx: idB, rtt: 5000, idle: 15000 }] });
   const mala1 = malaSenal();
   await ticks(5);
+  // lo grande sigue por Wi-Fi en cuanto llega la mala señal (se mira aquí: en la espera de 8 s de abajo puede terminar)
+  r.grande_sigue_en_wifi = !!(st2 && !st2.s.aborted && biA.ackSystem.outgoingStreams.has(st2.id) && /^lan/i.test(String(st2.s.deviceId)));
+  // (a)(5) (APROBACIONES 15-12 01:30, revisora: histéresis HOLD_MALO_MS 8 s) la mala racha tiene que durar 8 s antes de bajar a MALO
+  await sleep(8500);
+  await ticks(5);
   r.sin_recibir_si_degrada = malaSenal() === mala1 + 1 && !!(link() && link().degraded);
   r.calidad_sin_recibir_malo = calMalo();
-  r.grande_sigue_en_wifi = !!(st2 && !st2.s.aborted && biA.ackSystem.outgoingStreams.has(st2.id) && /^lan/i.test(String(st2.s.deviceId)));
   r.grande_no_quedo_pendiente = !logs.some((l) => /\[A\].*sendFile FAIL fileId=/.test(l) && l.indexOf(st2 ? st2.id : '§') >= 0);
   plA.lanStatus = oStatus;
   await sleep(10500); // el aviso «cq» de «bueno otra vez» tiene un tope de uno cada 10 s por camino (calidad_live CQ_GAP_MS)
@@ -112,13 +116,17 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
   await waitFor(() => !lanStreams(biA).length, 30000);
   nA.opts.lanRtt = 2000;
   await ticks(5);
+  // (a)(5) 15-12 (APROBACIONES 15-12 01:30, revisora): bajar a MALO en Wi-Fi exige que la mala racha dure HOLD_MALO_MS (8 s; diag 3448 oscilaba en 10 s): antes, sigue bueno
+  r.racha_corta_no_malo = !calMalo();
+  await sleep(8500);
+  await ticks(5);
   r.sin_carga_rtt_alto_malo = calMalo() && !!(link() && link().degraded);
   nA.opts.lanRtt = 5;
   await ticks(10);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const nums = ['emparejados_s', 'wifi_s', 'flujo1_por_wifi', 'archivo1_llega_s', 'flujo2_por_wifi', 'archivo2_llega_s'];
-  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && r.calidad_carga_no_malo && r.calidad_sin_recibir_malo && r.sin_carga_rtt_alto_malo && !r.errores.length;
+  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.racha_corta_no_malo && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && r.calidad_carga_no_malo && r.calidad_sin_recibir_malo && r.sin_carga_rtt_alto_malo && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LANLOAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_lanload.txt'), logs.join('\n'));

@@ -164,7 +164,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // (a)(iii) revisora 01:30: el kx vencido se vuelve a pedir también por Wi-Fi local o internet LISTOS con él (no solo Bluetooth)
       var dk = String(dev || '');
       if (!listo && /^lan/i.test(dk)) { try { listo = !!(self.lan && self.lan.canReach(nexoId)); } catch (e) {} }
-      if (!listo && /^net/i.test(dk)) { try { listo = !!(self.net && self.net.canReach(nexoId)); } catch (e) {} }
+      if (!listo && /^net/i.test(dk)) { try { listo = !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))); } catch (e) {} }
       if (listo && typeof self._sendKx === 'function') {
         a.n++;
         console.log('[E2E] ' + nxKey + ': sin su paquete del protocolo 2 tras ' + Math.round((now - at) / 1000) + ' s: se lo vuelvo a pedir (intento ' + a.n + ', por ' + (/^(lan|net)/i.test(dk) ? dk.slice(0, 3) : 'Bluetooth') + ')'); // i18n-ok: registro

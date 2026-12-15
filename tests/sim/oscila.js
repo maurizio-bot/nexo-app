@@ -54,7 +54,13 @@ const { importSrc, buildDir } = require('./srcmod');
     net: { canReach: () => false, enGracia: () => true }, _bleReadyFor: () => (bt ? 'AA:BB:CC:DD:EE:01' : null) });
   let h1 = null, h2 = null; try { h1 = mk(true)._rutaHechos(NX); h2 = mk(false)._rutaHechos(NX); } catch (e) { fallos.push('O6_error ' + e.message); }
   ok('O6_gracia_con_bt_texto_por_bt', !!h1 && !h1.net && elegir(h1, 'text').carril === 'ble' && elegir(h1, 'archivo').carril !== 'net', h1 && JSON.stringify({ net: h1.net, ble: h1.ble }));
-  ok('O6_gracia_sola_no_suelta_net', !!h2 && h2.net === true, h2 && JSON.stringify({ net: h2.net }));
+  // btonoff 3082 (CI rev/ed1058a): en gracia y SOLO, internet no atrae lo NUEVO (h.net falso; el texto no espera la gracia sin relés)
+  // pero no se suelta lo que ya iba: h.netGracia y _caminoListo('net') (acuses, recibos, reanudar) siguen; ENL- no sale en la gracia
+  let cl2 = null; try { const o2 = mk(false); cl2 = o2._caminoListo(NX, 'net'); } catch (e) { fallos.push('O6_cl_error ' + e.message); }
+  ok('O6_gracia_sola_no_atrae_nuevo', !!h2 && h2.net === false && elegir(h2, 'text').carril !== 'net', h2 && JSON.stringify({ net: h2.net, c: elegir(h2, 'text').carril }));
+  ok('O6_gracia_sola_no_suelta_net', !!h2 && h2.netGracia === true && cl2 === true, JSON.stringify({ g: h2 && h2.netGracia, cl2 }));
+  ok('O6_gracia_con_bt_sin_gracia', !!h1 && !h1.netGracia);
+  ok('O6_fuente_enl_ve_gracia', /h\.netGracia \? Object\.assign/.test(st));
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('OSCILA ' + JSON.stringify(r));
   process.exit(fallos.length ? 1 : 0);

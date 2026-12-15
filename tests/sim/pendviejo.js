@@ -75,6 +75,22 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   ok('W1_solo_wd_medido_es_mejor', _carrilArchivo(hw, NX) === 'wd' && _carrilNoBt(_carrilArchivo(hw, NX)), _carrilArchivo(hw, NX));
   ok('W2_solo_bt_espera', _carrilArchivo(hb, NX) === 'ble' && !_carrilNoBt(_carrilArchivo(hb, NX)), _carrilArchivo(hb, NX));
   ok('W3_puente_bt_no_cuenta', !_carrilNoBt('jump') && !_carrilNoBt('buzon') && !_carrilNoBt(''));
+  // V1 (validador 02:35, hueco de u0): grande con elegir 'wd' que sale por la dirección BT y llega a _sendFileBest con wd.eligible
+  // falso → NINGÚN trozo por Bluetooth (2976/3050/3004) y vuelve como pendiente (_failStatus 'pending'), no fallido.
+  const { ackFiles } = await importSrc('ui/ble_ack_files.js');
+  const { _failStatus } = await importSrc('ui/ble_helpers.js');
+  const { BLE_FILE_MAX_CHARS } = await importSrc('ui/ble_ack_shared.js');
+  const trozos = [];
+  const av = Object.assign({}, ackFiles, { ble: { net: null, wifiDirect: { eligible: () => false, noteChoice() {} }, _resolveDeviceIdForNexoId: () => 'AA:BB' },
+    _resolveNexoId: () => NX, _sendFileNuevo: () => null, _sendFileL2OrJS: () => { trozos.push(1); return Promise.resolve(); },
+    _sendFileJS: () => { trozos.push(2); return Promise.resolve(); } });
+  let stV1 = null;
+  await av._sendFileBest('AA:BB', 'fv1', 'x'.repeat(BLE_FILE_MAX_CHARS + 10), { to: NX }).then(() => { stV1 = 'ok'; }, (e) => { stV1 = _failStatus(e); });
+  ok('V1_grande_sin_wd_no_va_a_trozos', trozos.length === 0, 'trozos=' + trozos.length);
+  ok('V1_queda_pendiente', stV1 === 'pending', stV1);
+  // y lo chico sigue por Bluetooth como siempre
+  await av._sendFileBest('AA:BB', 'fv2', 'x'.repeat(1000), { to: NX }).catch(() => {});
+  ok('V1_chico_sigue_por_bt', trozos.length === 1, 'trozos=' + trozos.length);
   [NX, NX2, NX3].forEach((n) => { const e = b._e1Ask && b._e1Ask.get(n); if (e && e.timer) clearTimeout(e.timer); });
   console.log = log0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
