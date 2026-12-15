@@ -3,7 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _tooBigForBt, _netNx, _pendMaybe, _vaultUpdateMessageStatus as _vaultUpdRaw } from './ble_helpers.js';
+import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _tooBigForBt, _netNx, _pendMaybe, _isGroupCopy, _vaultUpdateMessageStatus as _vaultUpdRaw } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
@@ -14,9 +14,16 @@ var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingM
 // CUALQUIER camino listo (no solo el directo), con el mismo msgId (el otro lo descarta si ya lo tiene) y la espera 1 → 30 min del
 // mapa _syncResent (ble_sync.js), sin abandono hasta REOF_SENT_MAX_MS. Mientras sale otra vez su ✓ no baja: ni ⏳ ni «falló».
 var REOF_SENT_MIN_MS = 2 * 60000, REOF_SENT_MAX_MS = 7 * 86400000, REOF_SENT_FIRST_MS = 60000, REOF_SENT_CAP_MS = 30 * 60000, REOF_PULL_MS = 3 * 60000;
-var _reofIds = new Set();
-function _vaultUpdateMessageStatus(nx, id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return Promise.resolve(); return _vaultUpdRaw(nx, id, s); }
-function _uiSt(id, s) { if (_reofIds.has(id) && s !== 'delivered' && s !== 'read' && s !== 'sent') return; return window.NEXO_updateMessageStatus(id, s); }
+// id → hasta cuándo (la vuelta que lo reofrece; 10 min): mientras, su estado solo sube (✓✓/leído), nunca baja ni se reescribe 'sent'
+// (una vuelta que acaba tras su ✓✓ no lo devuelve a ✓). Se rehace en cada vuelta desde el almacén (igual tras reiniciar).
+var _reofIds = new Map(), REOF_HOLD_MS = 10 * 60000;
+// relebt (rojo zona 15-12): la espera de la vuelta se apunta al listar; si esa vuelta no sale (sin enlace ni ruta) se devuelve la de antes
+// (si no, el enlace que llega 2 s después esperaba 60 s+ y el ✓ sin ✓✓ salía tarde). kk → espera anterior (null = no había).
+var _reofPrev = new Map();
+function _reofUndo(recent, nxKey, list) { (list || []).forEach(function(m) { var kk = nxKey + '|' + (m && (m.msgId || m.messageId)); if (!_reofPrev.has(kk)) return; var p = _reofPrev.get(kk); _reofPrev.delete(kk); if (p) recent.set(kk, p); else recent.delete(kk); }); }
+function _reofOn(id) { var t = _reofIds.get(id); if (t && t < Date.now()) { _reofIds.delete(id); t = 0; } return !!t; }
+function _vaultUpdateMessageStatus(nx, id, s) { if (_reofOn(id)) { if (s !== 'delivered' && s !== 'read') return Promise.resolve(); _reofIds.delete(id); } return _vaultUpdRaw(nx, id, s); }
+function _uiSt(id, s) { if (_reofOn(id)) { if (s !== 'delivered' && s !== 'read') return; _reofIds.delete(id); } return window.NEXO_updateMessageStatus(id, s); }
 
 
 
@@ -155,13 +162,17 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // palomitas (1)-(3): mis 'sent' sin ✓✓ (≥ 2 min, ≤ 7 días) que toca reofrecer en esta vuelta. Mismo mapa de espera que
   // _syncReofrecer (un solo dueño de la espera por mensaje: no salen dos veces en la misma vuelta). Deslizar (≤ 3 min) no espera.
   // Solo la ✓✓ autenticada (_applyAck: firma de la pareja atada al msgId) pasa el mensaje a 'delivered' y lo saca de aquí (cond. f).
-  _isReofSent(id) { return _reofIds.has(id); },
+  _isReofSent(id) { return _reofOn(id); },
+  _reofDone(id) { _reofIds.delete(id); },
 
   _reofSentList(nxKey) {
     var self = this, ack = self.ackSystem, now = Date.now();
     if (!nxKey || typeof window.vaultLoadMessages !== 'function') return Promise.resolve([]);
+    // el índice de pendientes solo recuerda 'sent' de 24 h (ENVIADO_MAX_MS); hasta 7 días se mira el chat igual, como mucho cada 30 min
+    self._reofLook = self._reofLook || new Map();
     return _pendMaybe(nxKey, true).then(function(tiene) {
-      if (!tiene) return [];
+      if (!tiene && now - (self._reofLook.get(nxKey) || 0) < REOF_SENT_CAP_MS) return [];
+      self._reofLook.set(nxKey, now); if (self._reofLook.size > 3000) self._reofLook.delete(self._reofLook.keys().next().value);
       return window.vaultLoadMessages(nxKey).then(function(msgs) {
         var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(nxKey) : null; } catch (e) {}
         var recent = ack ? (ack._syncResent || (ack._syncResent = new Map())) : (self._reofSentWait || (self._reofSentWait = new Map()));
@@ -170,18 +181,20 @@ const _BLE_MESSAGE_METHODS_BASE = {
           var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || 0, age = now - ts;
           if (!id || m._own !== true || m.status !== 'sent' || m.deleted || !ts || age < REOF_SENT_MIN_MS || age > REOF_SENT_MAX_MS) return false;
           if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false;
-          if (ack && typeof ack.isDone === 'function' && ack.isDone(id)) return false;
+          // grupos: cada copia (gm…_<miembro>) tiene su id y su estado: la ✓✓ de un miembro no apaga la de los demás (cond. b)
+          if (!_isGroupCopy(m) && ack && typeof ack.isDone === 'function' && ack.isDone(id)) return false;
           if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(id)) return false;
           var r = recent.get(nxKey + '|' + id);
           return !r || pull || now - r.at >= r.wait;
         });
         out.forEach(function(m) {
           var id = m.msgId || m.messageId, kk = nxKey + '|' + id, r = recent.get(kk);
+          _reofPrev.set(kk, r || null); while (_reofPrev.size > 3000) _reofPrev.delete(_reofPrev.keys().next().value);
           recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, REOF_SENT_CAP_MS) : REOF_SENT_FIRST_MS });
-          _reofIds.add(id); if (_reofIds.size > 3000) _reofIds.delete(_reofIds.values().next().value);
-          self._quietOut = self._quietOut || new Set(); self._quietOut.add(id); // viejo: sin «mensaje nuevo» doble en el otro
+          _reofIds.set(id, now + REOF_HOLD_MS); while (_reofIds.size > 3000) _reofIds.delete(_reofIds.keys().next().value);
+          // sin _quietOut: si el original no llegó, este es el que avisa; si llegó, el otro lo descarta por id (sin aviso doble, R9)
         });
-        if (recent.size > 3000) recent.delete(recent.keys().next().value);
+        while (recent.size > 3000) recent.delete(recent.keys().next().value);
         if (out.length) console.log('[BLEInterface] ' + nxKey + ': ' + out.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por el camino que haya'); // i18n-ok: registro
         return out;
       });
@@ -359,7 +372,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         var blobFits = function(m) { return blobCandidate(m) && self.net.mailboxFilesOk(nexoId, blobLen(m)); }; // parte 3: por un puente, solo lo pequeño
         blobOnly = !!(self.net && typeof self.net.mailboxFilesOk === 'function' && self.net.mailboxOk(nexoId) && !(typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId)) && list.some(blobFits));
         if (blobOnly) list = list.filter(blobFits);
-        else if (list.length) { console.log('[BLEInterface] ' + list.length + ' pending para ' + nexoId + ': sin enlace ni ruta, quedan en espera'); self._noteWakePending(nexoId); try { self._outboxNote(nexoId); } catch (eO) {} if (self.relay) self.relay.discover(nexoId); list.forEach(function(m) { try { self._fileCitaFromMsg(nexoId, m); } catch (e) {} }); return []; }
+        else if (list.length) { console.log('[BLEInterface] ' + list.length + ' pending para ' + nexoId + ': sin enlace ni ruta, quedan en espera'); self._noteWakePending(nexoId); try { if (self.ackSystem && self.ackSystem._syncResent) _reofUndo(self.ackSystem._syncResent, nxKey, list); } catch (eW) {} try { self._outboxNote(nexoId); } catch (eO) {} if (self.relay) self.relay.discover(nexoId); list.forEach(function(m) { try { self._fileCitaFromMsg(nexoId, m); } catch (e) {} }); return []; }
       }
       // Parte 3 del puente (13-11): sin internet propio (solo por un puente) y sin Bluetooth/Wi-Fi con el contacto, un archivo que NO
       // pasa por el puente (más de GW_FILE_MAX_B64: vídeo, archivo grande) no se lee del disco en cada vuelta ni se intenta: queda ⏳

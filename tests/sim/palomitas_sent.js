@@ -179,6 +179,12 @@ async function parteNetCal(r) {
   r.H0_pending_sale_por_internet = !!netOut[P0];
   r.R6 = (netOut[M6] || 0) >= 1;
   r.R8 = (netOut[M8] || 0) >= 1;
+  // R13: un reofrecido no retrocede: tras su ✓✓, una vuelta que acaba tarde no lo devuelve a ✓ (ni a ⏳)
+  { const vistos = []; const on = (e) => { if (e.detail && e.detail.msgId === M6) vistos.push(e.detail.status); };
+    A.win.addEventListener('nexo:ble:ackStatus', on);
+    AS._dispatchStatus(M6, 'delivered'); AS._dispatchStatus(M6, 'sent'); AS._dispatchStatus(M6, 'pending');
+    A.win.removeEventListener('nexo:ble:ackStatus', on);
+    r.R13_estados = vistos.join(','); r.R13 = vistos.join(',') === 'delivered'; }
   r.C1_con_doble_no_sale = !netOut[MD] && !netOut[MR];
   r.C1_reciente_no_sale = !netOut[M1];
 
@@ -213,7 +219,7 @@ async function parteNetCal(r) {
   r.fallan = bool.filter((k) => r[k] !== true);
   const ok = r.fallan.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
-  fs.writeFileSync(path.join(__dirname, 'builds', 'palomitas_sent.log'), logs.join('\n'));
+  try { fs.mkdirSync(path.join(__dirname, 'builds'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'builds', 'palomitas_sent.log'), logs.join('\n')); } catch (e) {}
   console.log('PALOMITAS ' + JSON.stringify(r));
   console.log(ok ? '✓ palomitas' : '✗ palomitas: ' + r.fallan.join(', '));
   process.exit(ok ? 0 : 1);

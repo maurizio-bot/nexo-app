@@ -118,8 +118,9 @@ class NetBgReqTest {
             // NO se consume: todo lo que llegó a mi buzón (y se abre) queda para la app, que lo pone en su bandeja al volver
             val kept = bg.drainForApp().map { JSONObject(it) }
             assertEquals(7, kept.size, "para la app: Luis, ana, Ana (contacto), Vieja, Dora, Fito, Luis otra vez; ni la basura ni lo de otro buzón")
-            val myTag = Secp256k1.hex(Secp256k1.xOnly(NetBg.reqKey("nxbbbbbbbb", NetBg.day(0))))
-            kept.forEach { e -> assertTrue(e.has("id") && e.has("sig") && e.getJSONArray("tags").getJSONArray(0).getString(1) == myTag, "evento completo del relé (la app comprueba la firma)") }
+            // la etiqueta es del día de los eventos: si la prueba cruza la medianoche (zona del 14-12 a las 00:00 UTC) vale la de ayer
+            val myTags = listOf(0, -1).map { Secp256k1.hex(Secp256k1.xOnly(NetBg.reqKey("nxbbbbbbbb", NetBg.day(it)))) }
+            kept.forEach { e -> assertTrue(e.has("id") && e.has("sig") && e.getJSONArray("tags").getJSONArray(0).getString(1) in myTags, "evento completo del relé (la app comprueba la firma): $e") }
             w.write("STATS\n"); w.flush(); Thread.sleep(500)
             val stats = lines.lastOrNull { it.startsWith("STATS ") }
             assertNotNull(stats); assertTrue(JSONObject(stats.removePrefix("STATS ")).getInt("auths") >= 2, "se identificó con las claves del buzón (NIP-42): $stats")

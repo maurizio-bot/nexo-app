@@ -3,6 +3,7 @@ import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _umbralGrandeNet, 
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
+var BLOB_REOF_FRESH_MS = 6 * 3600000; // palomitas (d): reofrecer solo el puntero si los trozos se subieron hace < 6 h (rec.up = hora de subida; rec.at[cid] = envío por contacto) (rec.up = hora de subida; rec.at[cid] = envío por contacto)
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
@@ -247,7 +248,7 @@ export const ackFiles = {
     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
     var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), { cam: 'NET' }); } }).then(function(res) {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
-      var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
+      var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {}, up: Date.now() };
       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ': ' + res.pointer.chunks.length + ' trozos en ' + res.pointer.relays.length + ' relés (réplica mínima ' + res.replication + ')');
       return rec;
@@ -312,7 +313,9 @@ export const ackFiles = {
     // palomitas (d): un adjunto en ✓ sin ✓✓ que se reofrece: los trozos siguen en el buzón (puntero vigente), sale otra vez SOLO el
     // puntero (mismo msgId; el otro lo descarta si ya lo tiene, _blobPointerReceived)
     var reof = !!(self.ble && typeof self.ble._isReofSent === 'function' && self.ble._isReofSent(fileId));
-    if (reof && live && live.ptr && live.to && live.to[cid] && !(live.expires && live.expires < Date.now())) return self._sendBlobPointer(cid, fileId, live, meta);
+    // un relé puede soltar los trozos antes de su caducidad: el puntero solo se repite si se subieron hace < 6 h; si no, se suben otra vez
+    if (reof && live && live.ptr && live.to && live.to[cid] && live.up && Date.now() - live.up < BLOB_REOF_FRESH_MS) return self._sendBlobPointer(cid, fileId, live, meta);
+    if (reof && live) { try { self._blobOut.delete(fileId); } catch (e) {} live = null; }
     if (live && live.to && live.to[cid]) { console.log('[BLOB] ' + fileId + ' ya está en el buzón de ' + cid + ' (puntero vigente hasta ' + new Date(live.expires).toISOString() + '): no se vuelve a mandar'); return Promise.resolve(); }
     return self._stageBlobOnce(fileId, data, meta).then(function(rec) {
       self._rememberBlobPtr(cid, fileId, rec.ptr);

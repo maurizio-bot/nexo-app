@@ -88,7 +88,9 @@ const idOf = (m) => m.msgId || m.messageId;
   // 5.ª condición: M5 borrado para todos, M6 temporal vencido (chat con 24 h desde hace 26 h, escrito hace 25 h), M7 editado
   const M5 = 'msg' + (now - 170000) + 'relebt5', M6 = 'msg' + (now - 25 * 3600000) + 'relebt6', M7 = 'msg' + (now - 160000) + 'relebt7';
   try { A.win.localStorage.setItem('nexo_disappear', JSON.stringify({ [idB]: { ttl: 86400000, ts: now - 26 * 3600000, by: idA } })); } catch (e) {}
-  await A.win.vaultAppendMessage(idB, Object.assign(mk(M5, '', 'sent', s0 + 5, now - 170000), { deleted: true }));
+  // vaultAppendMessage no guarda «deleted» (zona 15-12: el filtro de borrados no se probaba de verdad): se borra en el almacén como vaultBlankMessage
+  await A.win.vaultAppendMessage(idB, mk(M5, 'borrar 5', 'sent', s0 + 5, now - 170000));
+  { const ms = await A.win.vaultLoadMessages(idB); const x = ms.find((q) => q.msgId === M5); x.deleted = true; x.content = ''; x.text = ''; await A.win.vaultSaveMessages(idB, ms); }
   await A.win.vaultAppendMessage(idB, mk(M6, 'temporal 6', 'sent', s0 - 1, now - 25 * 3600000));
   await A.win.vaultAppendMessage(idB, Object.assign(mk(M7, 'editado 7 nuevo', 'sent', s0 + 6, now - 160000), { edited: true }));
   await B.win.vaultAppendMessage(idA, rx(M2, 'entregado 2', s0 + 2, now - 240000));
