@@ -22,33 +22,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
-- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
 - Fénix: al recuperar tu cuenta, la copia de quien está a tu lado manda sobre la que llega por internet.
 </es-419>
 <it-IT>
-- Se il contatto segnala che la connessione è lenta, l'app misura subito la propria e cambia percorso solo se la sua misura lo conferma.
-- Se ti mancava la chiave di un contatto, i messaggi non restano più in attesa quando c'è internet: la chiave si richiede via internet e entra «non verificata», con un avviso in chat finché non confrontate il numero di sicurezza.
 - Fénix: nel recupero dell'account, la copia di chi è accanto a te ha la precedenza su quella via internet.
 </it-IT>
 <en-US>
-- If your contact reports a slow connection, the app measures its own right away and only switches path if its own measurement confirms it.
-- If you were missing a contact's key, your messages no longer wait when there is internet: the key is requested over the internet and enters as "unverified", with a notice in the chat until you compare the safety number.
 - Fénix: when recovering your account, the copy from someone next to you now takes priority over the internet one.
 </en-US>
 <pt-BR>
-- Se seu contato avisa que a conexão está lenta, o app mede a sua na hora e só troca de caminho se a própria medida confirmar.
-- Se faltava a chave de um contato, suas mensagens não ficam mais esperando quando há internet: a chave é pedida pela internet e entra como «não verificada», com um aviso no chat até compararem o número de segurança.
 - Fénix: ao recuperar a conta, a cópia de quem está ao seu lado tem prioridade sobre a da internet.
 </pt-BR>
 <fr-FR>
-- Si ton contact signale une connexion lente, l'app mesure la sienne tout de suite et ne change de chemin que si sa propre mesure le confirme.
-- S'il vous manquait la clé d'un contact, vos messages n'attendent plus quand il y a internet : la clé est demandée par internet et entre « non vérifiée », avec un avis dans le chat jusqu'à comparer le numéro de sécurité.
 - Fénix : en récupérant ton compte, la copie de quelqu'un à côté de toi passe avant celle d'internet.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3518 (15-12-2026)
+- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
+- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
 
 ### APK 3513 (15-12-2026)
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
