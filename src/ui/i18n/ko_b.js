@@ -718,4 +718,8 @@ export default {
   fxq_mine: "{g}님에게 이 코드를 보여 주세요: {code} (인터넷이면 불러 주세요)",
   call_ringing: "신호 가는 중…",
   call_noreach: "상대에게 닿지 않음",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "인터넷",
+  st_via_bt: "블루투스",
+  st_offline: "오프라인",
 };

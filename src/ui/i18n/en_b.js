@@ -717,4 +717,8 @@ export default {
   fxq_mine: "Show {g} this code: {code} (or read it out if it's over the internet)",
   call_ringing: "Ringing…",
   call_noreach: "Not reaching them",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Offline",
 };
