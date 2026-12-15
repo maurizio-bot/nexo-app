@@ -7,7 +7,7 @@
 //  S1/S2  enviar un archivo grande (y luego otro al MISMO contacto): ningún guardado del registro de salientes lleva el contenido
 //         (antes: 4 M y 8 M de caracteres) y los dos archivos LLEGAN.
 //  S3     un registro gigante heredado de una versión anterior se purga al arrancar (y se guarda pequeño); se conserva lo demás.
-//  S4     freno de bucle: un archivo grande con 2 intentos sin terminar no se reintenta solo al arrancar (queda para «reintentar»);
+//  S4     freno de bucle: un archivo grande con 2 intentos sin terminar no se reintenta solo al arrancar (retroceso 1→5→30 min, queda ⏳; (a) 15-12);
 //         al tocar «reintentar» (borra la cuenta) sí sale.
 //  S5     un «leído» de un archivo propio aún no entregado (el de la tarjeta de cita) se ignora; el de uno entregado, no.
 //  Puras: bigSendBlocked, _readTooEarly.
@@ -98,7 +98,19 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const A0 = await importSrc('ui/ble_ack.js');
   const now = Date.now();
   r.pura_freno = V.bigSendBlocked({ n: 2, t: now - 1000 }, now) === true && V.bigSendBlocked({ n: 1, t: now }, now) === false &&
-    V.bigSendBlocked({ n: 5, t: now - V.BIGSEND_WINDOW_MS - 1 }, now) === false && V.bigSendBlocked(null, now) === false;
+    V.bigSendBlocked({ n: 5, t: now - 31 * 60000 }, now) === false && V.bigSendBlocked(null, now) === false;
+  // (a) 15-12: retroceso 1 → 5 → 30 min (tope 30), salto por cambio de camino, final a los 7 días
+  const M = 60000;
+  r.pura_retroceso = V.bigSendBlocked({ n: 2, t: now - 30000 }, now) === true && V.bigSendBlocked({ n: 2, t: now - M - 1 }, now) === false &&
+    V.bigSendBlocked({ n: 3, t: now - 4 * M }, now) === true && V.bigSendBlocked({ n: 3, t: now - 5 * M - 1 }, now) === false &&
+    V.bigSendBlocked({ n: 9, t: now - 29 * M }, now) === true && V.bigSendBlocked({ n: 9, t: now - 31 * M }, now) === false &&
+    V.bigSendEspera(1) === 0 && V.bigSendEspera(2) === M && V.bigSendEspera(4) === 30 * M && V.bigSendEspera(40) === 30 * M;
+  r.pura_salto_camino = V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'lan') === false &&
+    V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:aa') === true && V.bigSendBlocked({ n: 2, t: now - 1000 }, now, 'lan') === true &&
+    // (u1) validador 01:40: la CLASE de carril, no la dirección (la de Bluetooth cambia, direcciones privadas): misma clase con otra dirección
+    // no salta; sin camino ('sin') tampoco
+    V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'ble:bb') === true && V.bigSendBlocked({ n: 2, t: now - 1000, c: 'ble:aa' }, now, 'sin') === true;
+  r.pura_tope_7d = V.bigSendVencido({ n: 2, t: now, t0: now - 8 * 24 * 60 * M }, now) === true && V.bigSendVencido({ n: 2, t: now, t0: now - 24 * 60 * M }, now) === false;
   r.pura_leido = A0._readTooEarly('pending') && A0._readTooEarly('sending') && !A0._readTooEarly('delivered') && !A0._readTooEarly('sent') && !A0._readTooEarly('read');
 
   const r1 = new NostrRelay(), r2 = new NostrRelay();
@@ -156,7 +168,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   r.S3_max_guardado_salientes = maxOutSave('S3');
   // S4 (cont.): tras el arranque, el mensaje frenado NO salió solo y quedó para «reintentar»
   const s4logs = logs.slice(logMark).join('\n');
-  r.S4_no_reintenta_solo = !new RegExp('sendFile START fileId=' + gid).test(s4logs) && /no se reintenta solo/.test(s4logs);
+  r.S4_no_reintenta_solo = !new RegExp('sendFile START fileId=' + gid).test(s4logs) && new RegExp(gid + ': omitido por retroceso').test(s4logs);
   r.S4_estado = await ownStatus(A, idB, gid);
   // ---- S5 (parte 2): un «leído» del archivo frenado (no entregado) se ignora; uno del entregado se aplica ----
   const AS = A.win.bleInterface.ackSystem;
@@ -185,7 +197,7 @@ async function ownStatus(p, cid, id) { const l = await p.win.vaultLoadMessages(c
   const ok = r.pura_freno && r.pura_leido && r.en_linea_por_internet_s !== null && r.S1_llega_s !== null && r.S2_llegan_s !== null &&
     r.S1_max_guardado_salientes < LIM && r.S2_max_guardado_salientes < LIM && r.salientes_sin_contenido &&
     r.S3_gigante_purgado && r.S3_caducado_purgado && r.S3_pequeno_conservado && r.S3_max_guardado_salientes < LIM &&
-    r.S4_no_reintenta_solo && r.S4_estado === 'failed' && r.S4_reintentar_sale_s !== null &&
+    r.S4_no_reintenta_solo && r.S4_estado === 'pending' && r.pura_retroceso && r.pura_salto_camino && r.pura_tope_7d && r.S4_reintentar_sale_s !== null &&
     r.S5_leido_prematuro_ignorado && r.S5_leido_entregado_aplicado === true && r.max_guardado_no_adjunto < LIM && !r.errores.length &&
     r.F_archivos_entregados && r.F_reintento_con_destino;
   r.resultado = ok ? 'OK' : 'FALLO';

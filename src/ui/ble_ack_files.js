@@ -173,7 +173,18 @@ export const ackFiles = {
       var pN = self._sendFileNuevo(deviceId, fileId, data, meta, ['hs', 'rf'], function() { return self._sendFileL2OrJS(deviceId, fileId, data, meta); });
       if (pN) return pN;
     }
-    if (!data || !l2 || (meta && (meta.dst || meta.wdOnly)) || (self._l2Tried && self._l2Tried.has(fileId)) || !l2.eligible(deviceId, data.length)) return self._sendFileJS(deviceId, fileId, data, meta);
+    if (!data || !l2 || (meta && (meta.dst || meta.wdOnly)) || (self._l2Tried && self._l2Tried.has(fileId)) || !l2.eligible(deviceId, data.length)) {
+      // v1 (validador 15-12 02:35; revisora CAMBIOS 5720eba: después de hs/rf, justo antes de los trozos): lo que no cabe por Bluetooth (mismo tope que la rama de fallo de Wi-Fi Direct, abajo) nunca va a trozos
+      // por BT cuando ni Wi-Fi Direct ni el punto de acceso/BT clásico (arriba) ni el canal rápido lo llevan (2976/3050: 35 MB leídos y mandados por BT; bucle 3004): queda pendiente y lo retoma
+      // la vuelta de pendientes por el camino que elegir() dé entonces (Wi-Fi Direct, Wi-Fi local o internet).
+      var limNe = (meta && meta.hdFor) ? BLE_HD_MAX_CHARS : BLE_FILE_MAX_CHARS;
+      if (data && data.length > limNe && !(meta && (meta.dst || meta.fwd))) {
+        console.log('[BleAckSystem] archivo grande ' + fileId + ': Wi-Fi Direct no elegible ahora y por Bluetooth no cabe: queda pendiente');
+        var eNe = new Error('Archivo grande: Wi-Fi Direct no disponible ahora; queda pendiente'); eNe.code = 'PEER_ABSENT'; eNe.espera = 'grande';
+        return Promise.reject(eNe);
+      }
+      return self._sendFileJS(deviceId, fileId, data, meta);
+    }
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
     (self._l2Tried || (self._l2Tried = new Set())).add(fileId);

@@ -330,6 +330,15 @@ export class NetLink {
     }
     return true;
   }
+  // (a)(5) 15-12 (diag 3448: el cambio datos→Wi-Fi tiraba ENL- NET a todos aunque los relés volvían en 0,4 s): mientras corre la gracia de
+  // «Sin relés» (_peersDownSoon, PEERS_DOWN_GRACE) un contacto que estaba en línea por internet SIGUE contando como camino para elegir()
+  // (amortiguación de rutas, RFC 2439 / retención de NetworkCallback de Android). Solo RETRASA soltarlo y con tope (la gracia, segundos):
+  // nunca sube un camino nuevo (exige p.up y par de antes). Solo lo usa _rutaHechos; send y _readsOpen siguen con los relés reales.
+  enGracia(nexoId) {
+    if (!this._downT || this.online()) return false;
+    var nx = _nid(nexoId), p = this.peers.get(nx);
+    return !!(p && p.up && this.pairs.has(nx));
+  }
   _readsOpen(lee) { var self = this; return lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); }); }
   // 06-12 (auditoría, hallazgo 18): a quien está en línea y anunció dónde lee, si no tengo abierto ninguno de SUS relés, abrir uno
   // (_openTheirs: ≤ 2 y una vez por minuto cada uno). Lo hacía canReach como efecto de una consulta; ahora en el tick, para todos a la vez

@@ -70,4 +70,19 @@ function elige(changed, files) {
   return out;
 }
 
-module.exports = { escenarios, cierreSrc, elige, ESCENARIO_RE };
+// 15-12: ¿la prueba (o los ayudantes de tests/sim que importa) carga la app SIN import estático de src/? (fs + new Function/eval/vm sobre
+// <build>/src/…, dist/, el bundle, srcmod/pw_harness/native_mock, o el directorio de la build por argv[2]). El mapa no las ve si el
+// perfilador no las ubica, y el grafo tampoco: si una de ellas no está en el mapa se trata como «puede ejecutar cualquier src/».
+const DIN_RE = /new Function\s*\(|\beval\s*\(|\bvm\.(?:run|Script|compile)|process\.argv\[2\]|\b(?:srcmod|pw_harness|native_mock|importSrc)\b|['"`/]dist\/|\bbundle\b|\bjsdom\b|['"`]src['"`]|\.\.\/\.\.\/(?:src|plugins)\/|\bplugins\//i;
+function cargaDinamica(file) {
+  const vistos = new Set([file]), cola = [file];
+  while (cola.length) {
+    const f = cola.shift(), txt = _read(f);
+    if (txt == null) continue;
+    if (DIN_RE.test(txt)) return true;
+    for (const r of aristas(f)) if (r.startsWith(SIM + path.sep) && !vistos.has(r)) { vistos.add(r); cola.push(r); }
+  }
+  return false;
+}
+
+module.exports = { escenarios, cierreSrc, elige, cargaDinamica, ESCENARIO_RE };

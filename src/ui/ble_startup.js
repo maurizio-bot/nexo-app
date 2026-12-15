@@ -9,7 +9,7 @@ import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
 function _rutaEnl(self, nx, h) {
-  var m = self._rutaEnlUlt || (self._rutaEnlUlt = new Map()), r = dv2.cambiosEnlace(nx, m.get(nx), h, h.now);
+  var m = self._rutaEnlUlt || (self._rutaEnlUlt = new Map()), r = dv2.cambiosEnlace(nx, m.get(nx), h.netGracia ? Object.assign({}, h, h.yoPrestado ? { gw: true } : { net: true }) : h, h.now);
   m.set(nx, r.estado); if (m.size > 400) m.delete(m.keys().next().value);
   r.lineas.forEach(function(l) { console.log(l); }); // i18n-ok: registro
   // D1 (13-12): el enlace que sube y baja (≥ 4 veces en 2 min) es un ANOM bucle, con tope 1 por contacto y camino cada 5 min
@@ -242,7 +242,7 @@ export const bleStartup = {
       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
       else h.lan = !!(this.lan && this.lan.canReach(nx));
     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
-    try { inet = !!(this.net && this.net.canReach(nx)); } catch (e) { _rutaErr(this, 'net.canReach', e); }
+    var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
     if (!h.internetCuenta) inet = false;
     var bt = null; try { bt = this._bleReadyFor(nx); } catch (e) { _rutaErr(this, 'bleReadyFor', e); }
@@ -263,6 +263,13 @@ export const bleStartup = {
     }
     // 07-12 (C1): el PUENTE es un camino de elegir(): con mi internet solo prestado por otro teléfono, el internet a él es 'gw', no 'net'
     try { h.yoPrestado = !!(this.net && typeof this.net.gwOnly === 'function' && this.net.gwOnly()); } catch (e) {}
+    // (u2) validador 01:40: la gracia de «Sin relés» es para no SOLTAR lo que ya iba por internet, no para atraer envíos nuevos: con
+    // otro carril LISTO (Wi-Fi local o Bluetooth) internet en gracia no cuenta aquí; solo, sí (no hay a dónde moverse).
+    // btonoff 3082 (CI rev/ed1058a, B4 21,4 s > 20): tampoco SOLO. Con la app del otro cerrada (Bluetooth sin enlace LISTO todavía) el
+    // texto nuevo se elegía a internet sin relés y esperaba la gracia entera aunque el Bluetooth lo llevaba. La gracia queda como hecho
+    // APARTE (h.netGracia) que solo miran quienes deciden SOLTAR lo que ya iba (diag ENL-, _caminoListo: acuses, recibos, reanudar);
+    // elegir() de lo nuevo ve internet como está (relés reales).
+    if (gracia) { h.netGracia = inet && !(h.lan || h.ble); inet = false; } // (u2): con otro carril listo, ni para soltar
     if (h.yoPrestado) h.gw = inet; else h.net = inet;
     // Grande 14 E2 (cond. 4): internet propio por datos de PAGO (lo mide el sistema: NOT_METERED; net_link._metered) → «gratis primero»
     try { if (this.net && typeof this.net._metered === 'boolean') h.costo = { net: this.net._metered ? 1 : 0 }; } catch (e) {}
@@ -314,7 +321,7 @@ export const bleStartup = {
     // ae756b7 (c): con mi internet prestado _rutaHechos da h.gw (no h.net): quien pregunta por 'net' (acuses, recibos, reanudar) pregunta
     // por internet y el puente lo es; sin esto se cerraba ese camino
     if (camino === 'net' && !h.net && h.gw) camino = 'gw';
-    if (!h[camino]) return false;
+    if (!h[camino] && !(h.netGracia && (camino === 'net' || camino === 'gw'))) return false; // gracia: no se suelta lo que iba por internet
     // E6a2 (validador 7b3c49d, 3): un Bluetooth con clave que aún no PROBÓ ser suyo (sinProbar, E2 cond. 5) no es «otro camino listo»
     var sp = h.sinProbar || {};
     var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};

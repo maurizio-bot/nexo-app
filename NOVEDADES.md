@@ -22,23 +22,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: un mensaje con una sola palomita (✓) que no llegaba vuelve a salir solo por el camino que haya (internet, Bluetooth o Wi-Fi) hasta que llegue (✓✓); también fotos y archivos, al abrir la app y al deslizar el chat.
+- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
+- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- Arreglado: un mensaje con una sola palomita (✓) se reenvía solo por el camino que haya hasta llegar (✓✓); fotos y archivos también.
 </es-419>
 <it-IT>
-- Corretto: un messaggio con una sola spunta (✓) che non arrivava riparte da solo per la via disponibile (internet, Bluetooth o Wi-Fi) finché non arriva (✓✓); anche foto e file, all'apertura dell'app e scorrendo la chat.
+- Il backup del tuo account non si blocca più su un Bluetooth che non risponde: se c'è Wi-Fi o internet con quel contatto, va da lì.
+- Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
+- Corretto: un messaggio con una sola spunta (✓) riparte da solo per la via che c'è finché arriva (✓✓); anche foto e file.
 </it-IT>
 <en-US>
-- Fixed: a message with a single check (✓) that never arrived goes out again on its own over whatever path there is (internet, Bluetooth or Wi-Fi) until it arrives (✓✓); photos and files too, when opening the app and when scrolling the chat.
+- Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: if there is Wi-Fi or internet with that contact, it goes that way.
+- More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
+- Fixed: a message with a single check (✓) resends on its own over any available path until it arrives (✓✓); photos and files too.
 </en-US>
 <pt-BR>
-- Corrigido: uma mensagem com um só tique (✓) que não chegava volta a sair sozinha pelo caminho que houver (internet, Bluetooth ou Wi-Fi) até chegar (✓✓); também fotos e arquivos, ao abrir o app e ao rolar o chat.
+- O backup da sua conta não trava mais num Bluetooth que não responde: se houver Wi-Fi ou internet com esse contato, vai por lá.
+- Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
+- Corrigido: uma mensagem com um só tique (✓) é reenviada sozinha pelo caminho que houver até chegar (✓✓); fotos e arquivos também.
 </pt-BR>
 <fr-FR>
-- Corrigé : un message avec une seule coche (✓) qui n'arrivait pas repart tout seul par le chemin disponible (internet, Bluetooth ou Wi-Fi) jusqu'à ce qu'il arrive (✓✓) ; photos et fichiers aussi, à l'ouverture de l'appli et en faisant défiler la discussion.
+- La sauvegarde de ton compte ne bloque plus sur un Bluetooth qui ne répond pas : s'il y a du Wi-Fi ou internet avec ce contact, elle passe par là.
+- Plus de sécurité : un téléphone ne garde des copies de sauvegarde que des contacts qui l'ont choisi, et seulement si elles arrivent chiffrées.
+- Corrigé : un message avec une seule coche (✓) repart tout seul par le chemin disponible jusqu'à arriver (✓✓) ; photos et fichiers aussi.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3464 (15-12-2026)
+- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
+- Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
 
 ### APK 3457 (14-12-2026)
 - Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
