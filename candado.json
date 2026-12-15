@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "18d7f5ec-f2c2-5c6f-b579-012bf162c4c2",
+   "tema": "S10 S6 entrega",
+   "archivos": [
+    "plugins/",
+    "src/"
+   ],
+   "at": "2026-12-15T12:14:44.958Z",
+   "vivo": "2026-12-15T12:14:44.958Z"
+  }
+ ]
 }
