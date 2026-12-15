@@ -299,7 +299,7 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
   // 3197 (hallazgo del ayudante de la 3193, 17-11): mientras se anota el envío grande ya cuenta como en vuelo (el reenvío de pendientes
   // no lo manda por otro camino); bleInterface.sendFile lo marca a su vez desde que empieza
   var bi0 = window.bleInterface, preHeld = (bigTry && bi0 && typeof bi0._holdOut === 'function') ? bi0._holdOut(msgId) : null;
-  (bigTry ? window.vaultBigSendBegin(msgId).catch(function() {}) : Promise.resolve())
+  (bigTry ? window.vaultBigSendBegin(msgId, (bi0 && typeof bi0._resendCamino === 'function') ? (function() { try { return bi0._resendCamino(contactId); } catch (e) { return null; } })() : null).catch(function() {}) : Promise.resolve())
     .then(function() { try { return window.bleInterface.sendFile(contactId, msgId, payload, Object.assign({}, meta, { type: type })); } finally { if (preHeld) preHeld(); } })
     .then(function(v) { endTry(); return v; }, function(err) { endTry(); throw err; })
     .then(function() {

@@ -504,6 +504,7 @@ export const BLE_KEY_METHODS = {
     _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
     // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
+    var ea = this._e1Ask && this._e1Ask.get(nx); if (ea) { if (ea.timer) clearTimeout(ea.timer); this._e1Ask.delete(nx); } // (a) 15-12
     if (this._e1Wait && this._e1Wait.delete(nx)) this._avisar(nx, 'paquete_e2e', 0);
   },
 

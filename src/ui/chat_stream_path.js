@@ -44,15 +44,24 @@ P._probe = function(everyMs) {
 P._betterPathNow = function() {
   var self = this, bi = self.ble;
   if (_isNetDevice(self.deviceId) || _isLanDevice(self.deviceId)) return false;
-  if (self.meta && (self.meta.dst || self.meta.fwd || _isFenixTx(self.meta))) return false;
+  if (self.meta && (self.meta.dst || self.meta.fwd)) return false; // un puente tiene sus propias reglas (Fénix: abajo, 3448)
   if (!bi || typeof bi._resolveDeviceIdForNexoId !== 'function') return false;
   var nx = _normId(self._dn || self._peerNexoId());
   if (!/^nx[0-9a-z]{8}$/.test(nx)) return false;
   var best = null;
-  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta)); } catch (e) { return false; }
+  // (a)(1): con el tipo del envío; antes, sin tipo, elegir() usaba el orden de archivo también para textos
+  try { best = bi._resolveDeviceIdForNexoId(nx, self.type === 'file' && self.content && self.content.length > _bleMax(self.meta), self.type === 'file' ? 'archivo' : 'text'); } catch (e) { return false; }
   if (!best || !(_isNetDevice(best) || _isLanDevice(best))) return false;
   // un archivo por internet solo si ese contacto admite archivos por ahí (como al reanudar: ble_ack_resume._resumeRunOne)
   if (self.type === 'file' && _isNetDevice(best) && !_netArchivo(bi.net, nx)) return false; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
+  // 3448 (diag 17:55): un respaldo Fénix por Bluetooth que no confirma, con otro carril de archivo listo, SUELTA el envío (pendiente,
+  // sin reanudar: _noResumeTx) y Fénix lo vuelve a elegir con el tipo 'archivo' (fenix._readyDevice); no se rehace aquí para que su
+  // `inflight` (uno a la vez por custodio) siga mandando. Antes quedaba excluido («sus propias reglas», 3346) y martillaba el BT.
+  if (_isFenixTx(self.meta)) {
+    console.log('[ChatStream] Respaldo Fénix ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo: lo suelto para que Fénix lo mande por ahí');
+    self._giveUpPending();
+    return true;
+  }
   console.log('[ChatStream] ' + self.msgId + ': el Bluetooth no confirma ni un trozo en ' + self.windowRetryCount + ' ventanas y ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet') + ' está listo con ' + nx + ': sigue por ' + (_isLanDevice(best) ? 'el Wi-Fi' : 'internet')); // i18n-ok: registro para el diagnóstico
   self.ackSystem._restartStream(self, self.msgId, best, false, 'bt_sin_ack'); // Grande 17 E1: causa para la línea CAMB
   return true;

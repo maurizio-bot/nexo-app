@@ -66,7 +66,7 @@ Orden: da igual publicar el servicio antes o después de la APK: la app solo usa
 Qué cambia: junto al sello, el servicio manda al teléfono (solo a él) su **llave de boletos**. Con ella cada teléfono da a CADA contacto
 un boleto propio (caduca en 4–5 meses y se renueva solo con cada mensaje). Al **borrar un contacto**, su boleto se retira aquí y deja de
 servir. El tope antiabuso y la lista de retirados viven en un **Durable Object** (`WakeGuard`), compartido por todas las copias.
-Prueba: `node test_ticket.mjs`.
+Prueba: `node test_ticket.mjs`; contadores S11: `node test_stats.mjs`.
 1. **Publicar por terminal:** `cd push-sender/cloudflare && npx wrangler deploy`. El Durable Object se crea solo con lo que ya dice
    `wrangler.toml` (tipo SQLite, plan gratis). *(Si se pega el código en el panel en vez de usar wrangler, el Durable Object no se crea
    y el servicio sigue con el tope en memoria: funciona, pero la retirada de boletos solo dura lo que viva la copia.)*

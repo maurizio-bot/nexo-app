@@ -22,23 +22,54 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
+- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
+- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- Más privacidad: tu teléfono ya no les da a tus contactos el identificador con el que se le despierta; solo un sello que no lo revela.
+- El respaldo ya no salta de un camino a otro a cada rato: cambia como mucho una vez cada pocos minutos.
 </es-419>
 <it-IT>
+- Il backup del tuo account non si blocca più su un Bluetooth che non risponde: se c'è Wi-Fi o internet con quel contatto, va da lì.
+- Più sicurezza: un telefono conserva copie di backup solo dei contatti che lo hanno scelto, e solo se arrivano cifrate.
+- Più privacy: il tuo telefono non dà più ai contatti l'identificativo con cui viene svegliato; solo un sigillo che non lo rivela.
+- Il backup non salta più continuamente da un percorso all'altro: cambia al massimo una volta ogni pochi minuti.
 - Se chiudi l'app dopo aver mandato qualcosa che passa da un altro telefono e non arriva, si rimanda da solo quando la riapri.
 </it-IT>
 <en-US>
+- Your account backup no longer gets stuck on a Bluetooth link that doesn't answer: if there is Wi-Fi or internet with that contact, it goes that way.
+- More security: a phone only keeps backup copies from contacts who chose it, and only if they arrive encrypted.
+- More privacy: your phone no longer gives your contacts the identifier used to wake it up; only a seal that doesn't reveal it.
+- The backup no longer keeps jumping between paths: it switches at most once every few minutes.
 - If you close the app after sending something that goes through another phone and it doesn't arrive, it's resent on its own when you reopen.
 </en-US>
 <pt-BR>
+- O backup da sua conta não trava mais num Bluetooth que não responde: se houver Wi-Fi ou internet com esse contato, vai por lá.
+- Mais segurança: um telefone só guarda cópias de backup de contatos que o escolheram, e só se chegarem criptografadas.
+- Mais privacidade: seu telefone não dá mais aos contatos o identificador usado para despertá-lo; só um selo que não o revela.
+- O backup não fica mais pulando de um caminho para outro: troca no máximo uma vez a cada poucos minutos.
 - Se você fechar o app depois de enviar algo que passa por outro telefone e não chega, ele é reenviado sozinho ao abrir.
 </pt-BR>
 <fr-FR>
+- La sauvegarde de ton compte ne bloque plus sur un Bluetooth muet : s'il y a Wi-Fi ou internet avec ce contact, elle passe par là.
+- Plus de sécurité : un téléphone ne garde que les sauvegardes chiffrées des contacts qui l'ont choisi.
+- Plus de confidentialité : tes contacts ne reçoivent plus l'identifiant qui réveille ton téléphone, seulement un sceau.
+- La sauvegarde ne saute plus sans arrêt d'un chemin à l'autre : elle change au plus une fois en quelques minutes.
 - Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3469 (15-12-2026)
+- El respaldo de tu cuenta ya no se atora en un Bluetooth que no responde: si hay Wi-Fi o internet con ese contacto, se manda por ahí.
+- Más seguridad: un teléfono solo guarda copias de respaldo de contactos que lo eligieron, y solo si llegan cifradas.
+- El respaldo ya no salta de un camino a otro a cada rato: cambia como mucho una vez cada pocos minutos.
+
+### APK 3464 (15-12-2026)
+- Los mensajes y archivos que se quedaban pendientes mucho tiempo ahora se vuelven a intentar solos, con esperas cada vez más largas, en vez de quedarse atorados.
+- Menos cambios de camino innecesarios cuando el Wi-Fi o internet fallan solo unos segundos.
+
+### APK 3457 (14-12-2026)
+- Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
 
 ### APK 3448 (14-12-2026)
 - Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.

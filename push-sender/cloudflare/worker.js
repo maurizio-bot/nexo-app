@@ -126,6 +126,33 @@ export async function guardOp(store, op, now) {
   arr.push(now); await store.put(key, arr);
   return { ok: true };
 }
+// S11 (14A, diseño 16 E3): cuántos toques llegan de cada tipo por día (crudo / s1 / s2, y peticiones de sello y retiros), en UN objeto
+// global aparte (no en el de cada token: hay que sumarlos todos). Sin tokens ni ids: solo cuentas. Con crudo + s1 = 0 durante 7 días
+// (o el 18-12) el dueño pone ONLY_TICKETS = "1". Se leen con POST { "stats": 1 } (últimos 14 días).
+export const STAT_TIPOS = ['crudo', 's1', 's2', 'seal', 'revoke'];
+export async function statsOp(store, op, now) {
+  now = now || Date.now();
+  const dia = (ms) => new Date(ms).toISOString().slice(0, 10);
+  if (op.statsGet) {
+    const out = {};
+    for (let i = 0; i < 14; i++) { const d = dia(now - i * 86400000), v = await store.get('d:' + d); if (v) out[d] = v; }
+    return { ok: true, dias: out };
+  }
+  if (!STAT_TIPOS.includes(op.stats)) return { ok: false };
+  const k = 'd:' + dia(now), v = (await store.get(k)) || {};
+  v[op.stats] = (v[op.stats] || 0) + 1; await store.put(k, v);
+  return { ok: true };
+}
+const memStats = new Map();
+async function cuenta(env, op) {
+  try {
+    if (env && env.WAKE_GUARD) {
+      const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName('nexo-stats-v1'));
+      return await (await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+    }
+    return await statsOp({ get: async (k) => memStats.get(k), put: async (k, v) => { memStats.set(k, v); } }, op);
+  } catch (e) { return { ok: false }; } // contar nunca frena un toque
+}
 async function guard(env, tok, op) {
   if (env && env.WAKE_GUARD) {
     const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(await tokHash(tok)));
@@ -142,6 +169,7 @@ export class WakeGuard {
   async fetch(request) {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
+    if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     return Response.json(await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
   }
 }
@@ -206,17 +234,23 @@ async function fcmSend(env, message) {
 const validToken = (t) => typeof t === 'string' && t.length >= 20 && t.length <= 4096 && !t.startsWith(SEAL_PREFIX) && !t.startsWith(TICKET_PREFIX);
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     if (request.method !== 'POST') return reply({ error: 'usa POST' }, { status: 405 });
     let body = {};
     try { body = (await request.json()) || {}; } catch (e) {}
+    // S11 CAMBIOS (revisora 05:05): se cuenta solo lo que pasó la validación y la guarda de frecuencia (si no, cualquiera inflaría las
+    // cuentas que deciden ONLY_TICKETS), y sin esperar: ctx.waitUntil no retrasa el toque. {stats:1} va sin autenticación a propósito:
+    // solo da cuentas por tipo y día, sin tokens ni ids.
+    const anota = (tipo) => { const p = cuenta(env, { stats: tipo }); if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(p); };
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
+      if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
       if (body.seal !== undefined) {
         const tok = String(body.seal || '').trim();
         if (!validToken(tok)) return reply({ error: 'falta "seal" (token FCM)' }, { status: 400 });
         if (!(await guard(env, tok, { kind: 'seal' })).ok) return reply({ error: 'demasiadas peticiones de sello; espera' }, { status: 429 });
+        anota('seal');
         const s = await sealToken(env, tok);
         if (!s) return reply({ error: 'sello no disponible' }, { status: 503 });
         const k = await phoneKey(env, tok);
@@ -230,9 +264,11 @@ export default {
         const k = await phoneKey(env, tok);
         if (!k || !sameStr(String(body.m || ''), await revokeMac(k, cid, ep))) return reply({ error: 'retiro no válido' }, { status: 403 });
         await guard(env, tok, { op: 'revoke', cid, ep });
+        anota('revoke');
         return reply({ ok: true });
       }
       let to = String(body.to || '').trim(), tk = null;
+      const tipo = to.startsWith(TICKET_PREFIX) ? 's2' : to.startsWith(SEAL_PREFIX) ? 's1' : 'crudo';
       if (to.startsWith(TICKET_PREFIX)) {
         tk = await openTicket(env, to);
         if (!tk || !validToken(tk.tok)) return reply({ error: 'boleto no válido' }, { status: 403 });
@@ -250,6 +286,7 @@ export default {
       const g = await guard(env, to, tk ? { kind: 'wake', cid: tk.cid, ep: tk.ep } : { kind: 'wake' });
       if (!g.ok && g.why === 'retirado') return reply({ error: 'boleto retirado' }, { status: 403 });
       if (!g.ok) return reply({ error: 'demasiados toques para ese token; espera' }, { status: 429 });
+      anota(tipo);
       // Solo datos { t: 'wake' }, alta prioridad. 3246 (dueño 18-11, diagnósticos de Katy y Yael: el teléfono estuvo apagado o
       // sin red más de 60 s y el toque caducó; al volver nadie lo despertó hasta abrir la app a mano): ahora el toque espera
       // hasta 24 h en Google y, con collapse_key, solo queda UNO guardado por teléfono (no una ráfaga al reconectar).

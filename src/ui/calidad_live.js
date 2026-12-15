@@ -18,6 +18,7 @@ var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
 // «el mismo que se cayó» y vale como cualquiera. Sin otro camino, la prueba no frena nada (elegir() usa el Bluetooth aunque sea malo).
 var PRUEBA_SIN_RSSI_MS = 30000, PRUEBA_MAX_MS = 600000;
 
+var LAN_CAIDO_HOLD_MS = 5000; // (a)(5) 15-12: hueco del Wi-Fi que aún no es caída
 function _nid(x) { return String(x || '').trim().toLowerCase(); }
 function _fmt(carril, s) {
   s = s || {};
@@ -504,8 +505,16 @@ CalidadLive.prototype.tick = function(now) {
       if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle }, now); }
     });
     this.c.foto().forEach(function(f) {
-      if (f.carril === 'lan' && !conLan[f.nx]) { self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx); }
+      // (a)(5) 15-12 (diag 3448): un parpadeo de unos segundos del enlace Wi-Fi no es «caído»: se espera LAN_CAIDO_HOLD_MS (tope) antes
+      if (f.carril === 'lan' && !conLan[f.nx]) {
+        var fu = self._lanFuera = self._lanFuera || {};
+        if (!fu[f.nx]) fu[f.nx] = now;
+        if (now - fu[f.nx] < LAN_CAIDO_HOLD_MS) return;
+        delete fu[f.nx];
+        self._anotar(f.nx, 'lan', { caido: true }, now); self.c.olvidar(f.nx, 'lan'); self._recalc(f.nx);
+      }
     });
+    if (self._lanFuera) Object.keys(self._lanFuera).forEach(function(k) { if (conLan[k]) delete self._lanFuera[k]; });
   } catch (e) {}
   // Internet (relés), por contacto (E1b): el mejor tiempo al OK entre los relés donde ÉL lee (su anuncio) o, sin anuncio, los míos
   try {

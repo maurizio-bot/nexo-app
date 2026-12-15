@@ -155,6 +155,10 @@ const { importSrc } = require('./srcmod');
   bs._respaldoFlujo(fl('AA:BB:CC:DD:EE:FF')); bs._respaldoFlujo(fl('lan:' + nx)); bs._respaldoFlujo(fl('net:' + nx));
   bs._respaldoFlujo(fl('AA:BB:CC:DD:EE:FF', { fwd: true })); bs._respaldoFlujo(fl('AA:BB:CC:DD:EE:FF', { dst: 'nxbbbbbbbb' }));
   bs._respaldoFlujo(fl('AA:BB:CC:DD:EE:FF', { type: 'fenix' }, 'file'));
+  // 3448 (revisora 03:45 (5)): Fénix sigue fuera del respaldo NET de calidad aunque ahora cambie de carril (lo reelige fenix._devArchivo)
+  const apFx = []; const bsFx = Object.assign({ net: { calRespaldo(a, id) { apFx.push(id); return true; } } }, BLE_SEND_METHODS);
+  bsFx._respaldoFlujo(fl('AA:BB:CC:DD:EE:FF', { type: 'fenix', fx: 'seg' }, 'file'));
+  r.R_s_fenix_fuera = apFx.length === 0;
   bs._respaldoFlujoAvance(fl('AA:BB:CC:DD:EE:FF'));
   r.R_s_arma = ap.length === 1 && ap[0][0] === nx && ap[0][1] === 'fs' && ap[0][2] === 'ARCHIVO'
     && av.length === 1 && av[0][2] === 1200 && av[0][3] === 3000;

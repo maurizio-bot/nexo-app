@@ -66,12 +66,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.B_no_agrego_solo = !hasContact(B, idA) || !r.B_ve_solicitud ? !hasContact(B, idA) : true;
   // (comprobación directa: antes de aceptar, B NO tiene a A de contacto)
   r.pendiente_sin_agregar = r.B_ve_solicitud && !hasContact(B, idA);
-  // #dueño 04-11 (perfil 2b): la tarjeta de validación que ve B trae tel/correo ENMASCARADOS (reconocer sin regalar el
-  // dato). maskPhone('...5555-7788')='•••••88'; maskEmail('ana@correo.com')='an•••@•••'. Y NO filtra el dato completo.
+  // #dueño 04-11 (perfil 2b) + S8 (P-12, APROBADO + CONFIRMADO 14-12): por ID sin la llave de B la solicitud no va sellada (su clave
+  // AES sale del ID: cualquiera la lee) → NO lleva tel./correo, ni enmascarados. Lo enmascarado viaja solo sellado (enlace/de cerca).
   const reqB = B.bi.pendingRequests().find((x) => x.id === idA) || {};
-  r.B_ve_tel_enmascarado = reqB.ph === '•••••88';
-  r.B_ve_correo_enmascarado = reqB.em === 'an•••@•••';
-  r.enmascarado_no_filtra = !!reqB.ph && reqB.ph.indexOf('5555') < 0 && !!reqB.em && reqB.em.indexOf('correo.com') < 0;
+  r.B_ve_tel_enmascarado = !reqB.ph;
+  r.B_ve_correo_enmascarado = !reqB.em;
+  r.enmascarado_no_filtra = String(reqB.ph || '').indexOf('5555') < 0 && String(reqB.em || '').indexOf('correo.com') < 0;
 
   // 2) B acepta → agrega a A (con su clave) y le avisa a A. SEC-2 (#dueño 07-11): A ya NO agrega en silencio al recibir la
   //    aceptación; le llega a su BANDEJA marcada «aceptó» (acc:true) y debe CONFIRMARLA a conciencia (un impostor que forje
@@ -111,7 +111,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     r.B_recibe_perfil && r.B_ve_tel_completo && r.B_ve_correo_completo;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REQADD ' + JSON.stringify(r));
-  if (!ok) console.log(logs.slice(-50).join('\n'));
+  // S8: el CI muestra solo el final de los registros: los checks que fallan van al final para que se vean
+  if (!ok) console.log(logs.slice(-50).join('\n') + '\nREQADD falla: ' + Object.keys(r).filter((k) => r[k] === false).join(', '));
   try { await r1.stop(); await r2.stop(); } catch (e) {}
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('REQADD {"resultado":"FALLO","error":"' + String(e && e.message) + '"}'); console.log(logs.slice(-40).join('\n')); process.exit(1); });

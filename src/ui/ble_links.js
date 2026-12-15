@@ -6,11 +6,18 @@
 import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
-import { takeInviteCode, inviteCodeOk, inviteExtra } from './invite.js'; // 3129: enlace de invitación
+import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
+// S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
+function _secretOk(code, is) {
+  var e = inviteEntry(code), s = e && typeof e.s === 'string' ? e.s : '', g = typeof is === 'string' ? is : '';
+  if (!s || g.length !== s.length) return false;
+  var d = 0; for (var i = 0; i < s.length; i++) d |= s.charCodeAt(i) ^ g.charCodeAt(i);
+  return d === 0;
+}
 
 // #dueño 04-11 (regla de caminos): cuando el Bluetooth SUELTA un mensaje (enlace muerto/atascado, p. ej. MTU 23), ese
 // enlace se considera muerto este rato y NO se elige para enviar → el resolvedor cae a internet/Wi-Fi («internet antes
@@ -288,7 +295,14 @@ export const BLE_LINK_METHODS = {
   // ---------- Alta por ID (ronda 2779): solicitudes de contacto por internet (sin estar cerca) ----------
   // El amigo te pasa su NEXO ID (p. ej. por WhatsApp); lo pegas y le mandas una solicitud. Él la acepta o la elimina
   // (anti-spam). La clave que llega así entra "sin verificar" (el banner del chat pide comparar el número de seguridad).
-  _reqStore(key) { try { return JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(key)) || '[]') || []; } catch (e) { return []; } },
+  // S8 (revisora, condición 3): la bandeja tiene tope (60, _reqSave) y caducidad: una solicitud de más de 30 días se va sola
+  _reqStore(key) {
+    try {
+      var a = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem(key)) || '[]') || [];
+      if (key === 'nexo_req_in' && Array.isArray(a)) { var lim = Date.now() - 30 * 86400000; a = a.filter(function(x) { return !x || !x.at || x.at > lim; }); }
+      return a;
+    } catch (e) { return []; }
+  },
   _reqSave(key, arr) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify((arr || []).slice(0, 60))); } catch (e) {} },
 
   // Anti-automatización / anti-IA (07-11): ¿se procesa esta solicitud entrante, o es parte de una INUNDACIÓN? Hasta hoy
@@ -342,6 +356,9 @@ export const BLE_LINK_METHODS = {
   _onNetRequest(info) {
     var self = this, nx = _normId(info && info.id), pk = info && info.pk, name = (info && info.name) || '';
     if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof pk !== 'string') return;
+    // S8 (seguridad, E-7): el ID sale de su clave (cuenta nueva) y la firma no vale (o no viene): reenviada/redirigida o forjada → fuera.
+    // «Sin firma» en la bandeja queda solo para las cuentas viejas (ID al azar: no hay nada que comprobar)
+    if (info.idk && !info.sgOk && !info.near) { console.warn('[REQ] ' + nx + ': su ID sale de su clave y la firma no vale: descartada'); return; }
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (cur) { // ya es contacto
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud
@@ -355,6 +372,13 @@ export const BLE_LINK_METHODS = {
     if (isBlocked(nx)) { console.log('[BLOQUEO] Solicitud de ' + nx + ' (bloqueado): descartada'); return; } // bloqueo (24-11)
     var out = self._reqStore('nexo_req_out');
     var isMyAcc = info.kind === 'acc' && out.some(function(x) { return x.id === nx; });
+    // S8 (validador, condición 3): sin firma válida (o de una cuenta vieja: ID al azar, que no sale de la clave) el ID no prueba nada: un
+    // impostor pone el ID de otro con SU clave. Solo entra si ya tengo ese ID con ESA MISMA clave (una solicitud previa en la bandeja o
+    // la clave que me dio su enlace / de cerca en mi solicitud saliente); si no, se descarta. De cerca (near) va por su propio flujo.
+    if (!info.near && !info.sgOk) {
+      var _o3 = out.find(function(x) { return x.id === nx; }), _p3 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; });
+      if (!((_p3 && _p3.pk === pk) || (_o3 && (_o3.k === pk || _o3.pk === pk)))) { console.warn('[REQ] ' + nx + ' sin firma válida y sin esa clave guardada: descartada'); return; }
+    }
     // Anti-IA: frenar una inundación de solicitudes antes de tocar nada (buzón, avisos). El exceso se descarta en silencio.
     if (!self._reqFlood(nx, isMyAcc)) return;
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
@@ -402,11 +426,17 @@ export const BLE_LINK_METHODS = {
     // (seguridad 07-12, puntos 2c/2d): el enlace nuevo con su secreto agregaba solo con aviso para deshacer.
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     // 3129: trae el código de una invitación MÍA vigente → «aceptó tu invitación» (un uso). Se acepta a mano (SEC-2).
-    var inv = !!(prev && prev.inv) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && takeInviteCode(info.ic, true));
+    // S8 (seguridad, P-16): el código se MIRA al llegar (no se gasta: si no, cualquiera que lo viera lo quemaba con una solicitud cualquiera)
+    // y cuenta solo si llegó SELLADA a mi clave con el secreto (is) del enlace; se gasta al aceptarla (acceptRequest)
+    // S8 (validador, condición 2): «aceptó tu invitación» de antes solo se hereda con la MISMA clave
+    var inv = !!(prev && prev.inv && prev.pk === pk) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && !!info.sealed && _secretOk(info.ic, info.is) && takeInviteCode(info.ic, false));
     var inbox = all.filter(function(x) { return x.id !== nx; });
     // 3248 (decisión C): con su firma comprobada (sg) o sin ella (la tarjeta lo dice), y si sabe abrir lo sellado (sl)
     inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
-      sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || '') });
+      sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
+      // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
+      sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
+      sk: info && info.sgOk ? { t: info.kind === 'acc' ? 'acc' : 'req', ts: Number(info.ts) || 0, ic: typeof info.sic === 'string' ? info.sic : (info.ic || ''), is: typeof info.sis === 'string' ? info.sis : (info.is || '') } : null });
     self._reqSave('nexo_req_in', inbox);
     _safeDispatchEvent('nexo:ble:reqIncoming', { id: nx, name: name, count: inbox.length, acc: isMyAcc });
     if (info && info.near && typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232
@@ -438,8 +468,25 @@ export const BLE_LINK_METHODS = {
   // Aceptar una solicitud entrante: agrego su clave (sin verificar), le aviso (acc) y el canal se enciende
   acceptRequest(id) {
     var self = this, nx = _normId(id);
+    var req0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; });
+    // S8 (seguridad): lo firmado que guardó la bandeja se vuelve a comprobar antes de agregar (una entrada cambiada o mal guardada no entra)
+    if (req0 && req0.sgv && req0.sk && self.net && typeof self.net.reqSigCheck === 'function') {
+      return self.net.reqSigCheck({ id: nx, pk: req0.pk, t: req0.sk.t, ts: req0.sk.ts, ic: req0.sk.ic, is: req0.sk.is, sg: req0.sgv }).then(function(ok) {
+        if (ok) return self._acceptRequestNow(nx);
+        console.warn('[REQ] ' + nx + ': la firma guardada ya no vale: no se agrega');
+        self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
+        _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
+        throw new Error(t('add_err_gone', 'Esa solicitud ya no está'));
+      });
+    }
+    return self._acceptRequestNow(nx);
+  },
+  _acceptRequestNow(id) {
+    var self = this, nx = _normId(id);
     var inbox = self._reqStore('nexo_req_in'), req = inbox.find(function(x) { return x.id === nx; });
     if (!req || !req.pk) return Promise.reject(new Error(t('add_err_gone', 'Esa solicitud ya no está')));
+    // S8 (P-16): el código del enlace se gasta AQUÍ (un uso). Si otra solicitud ya lo gastó, esta sigue como una normal (sin devolverlo)
+    if (req.inv && req.ic && !takeInviteCode(req.ic, true)) req = Object.assign({}, req, { inv: false, ic: '' });
     // 7A (23-11): «te escribió»: se agrega (la clave vino de él mismo, cifrando su mensaje) y aparece lo que mandó
     if (req.msg) {
       self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk }], null, { quiet: true });
@@ -477,7 +524,7 @@ export const BLE_LINK_METHODS = {
     // 3248 (decisión C): entró con mi enlace y lo acepté a mano → le devuelvo el código (me agrega solo: lo pidió él) y, si sabe abrir lo
     // sellado, mi «sí» va sellado con su clave
     if (req.inv && req.ic) accX.ic = req.ic;
-    if (req.sl) accX.sealTo = req.pk;
+    accX.sealTo = req.pk; // S8 (validador, condición 1): mi «sí» va SELLADO a la clave de la solicitud (ya re-verificada si venía firmada)
     // 14-12 (diag. 3323): la aceptación sale cuando el nativo ya tiene su llave (guardar → nativo → aceptar)
     return Promise.resolve(typeof self._keysNow === 'function' ? self._keysNow() : null).then(function() {
       return self.net ? self.net.sendRequest(nx, 'acc', self.localDeviceName || '', accX) : null;

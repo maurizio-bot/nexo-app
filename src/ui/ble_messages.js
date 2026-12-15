@@ -9,6 +9,13 @@ import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
 import { BLE_BLOB_METHODS } from './ble_blobs.js';
 import { BLE_CALLROUTE_METHODS } from './ble_callroute.js';
+import { elegir } from '../core/ruta/elegir.js'; // (a)(1) revisora/validador 15-12: el mejor camino de un pendiente lo dice el decisor único
+// (a)(1): el carril de ARCHIVO de ahora con ese contacto según el decisor único ('' si no se puede preguntar) y si no es Bluetooth
+export function _carrilArchivo(ble, nexoId) {
+  try { return ble && typeof ble._rutaHechos === 'function' ? String(elegir(ble._rutaHechos(nexoId), 'archivo').carril || '') : ''; } catch (e) { return ''; }
+}
+export function _carrilNoBt(c) { return !!c && !/^(ble|jump|buzon|PAUSADO)$/.test(c); }
+var E1_PASOS_MS = [120000, 300000, 1800000]; // (a) 15-12: tope de la espera del paquete del protocolo 2 y su retroceso
 var REOF_GAP_MS = 20000; // 13-12: relé → enlace directo (ver _resendPendingMessages)
 
 
@@ -132,6 +139,42 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // Grande 14 E4 L1 (14_un_decisor.md §E4, APROBADO ae0c1b6): UNA entrada para despertar al reintentador con la CAUSA anotada
   // ([AVIS], medible en el diagnóstico). Conserva el retraso de cada sitio; no junta avisos ni salta las esperas (entra por
   // `_resendPendingMessages`, que respeta _e1Wait/_kxWaitOf/backoff). Pasa al calendario en el lote final de E4.
+  // (a) 15-12, punto (4): cada filtro que deja un pendiente sin salir lo dice UNA vez por id+motivo (hasta que el motivo cambie):
+  // «[BLEInterface] <nx>: <id>: omitido por <motivo>». clave = parte estable del motivo (el texto puede llevar segundos).
+  _omitido(nx, id, motivo, clave) {
+    var m = this._omitidoVisto = this._omitidoVisto || {};
+    var k = clave || motivo;
+    if (m[id] === k) return;
+    m[id] = k;
+    var ks = Object.keys(m); if (ks.length > 500) delete m[ks[0]];
+    console.log('[BLEInterface] ' + nx + ': ' + id + ': omitido por ' + motivo);
+  },
+
+  // (a) 15-12, punto (3) (diag 3434: 4 pendientes 51 h con BT listo detrás de _e1Wait «sin reintentos»): la espera del paquete del
+  // protocolo 2 tiene tope. Pasados 2 min desde que se apuntó, se le vuelve a pedir (kx completo con rq) por el camino listo, con
+  // retroceso 2 → 5 → 30 min (tope 30; como Signal JobManager), y un solo despertador por contacto. Nada sale sin su clave (t1/t2).
+  _e1Repide(nexoId, nxKey) {
+    var self = this, now = Date.now(), at = (self._e1WaitAt && self._e1WaitAt.get(nxKey)) || now;
+    var a = (self._e1Ask = self._e1Ask || new Map()).get(nxKey) || { n: 0, next: at + E1_PASOS_MS[0] };
+    self._e1Ask.set(nxKey, a);
+    if (now >= a.next) {
+      var dev = null; try { dev = self._resolveDeviceIdForNexoId(nexoId); } catch (e) {}
+      var st = dev ? self._getDeviceState(dev) : null;
+      var listo = !!(st && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY));
+      // (a)(iii) revisora 01:30: el kx vencido se vuelve a pedir también por Wi-Fi local o internet LISTOS con él (no solo Bluetooth)
+      var dk = String(dev || '');
+      if (!listo && /^lan/i.test(dk)) { try { listo = !!(self.lan && self.lan.canReach(nexoId)); } catch (e) {} }
+      if (!listo && /^net/i.test(dk)) { try { listo = !!(self.net && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))); } catch (e) {} }
+      if (listo && typeof self._sendKx === 'function') {
+        a.n++;
+        console.log('[E2E] ' + nxKey + ': sin su paquete del protocolo 2 tras ' + Math.round((now - at) / 1000) + ' s: se lo vuelvo a pedir (intento ' + a.n + ', por ' + (/^(lan|net)/i.test(dk) ? dk.slice(0, 3) : 'Bluetooth') + ')'); // i18n-ok: registro
+        try { self._sendKx(dev, true, true); } catch (e) {}
+      } else self._omitido(nxKey, 'e1', 'espera del paquete del protocolo 2 sin camino listo para pedirlo', 'e1_sin_camino'); // i18n-ok: registro
+      a.next = now + E1_PASOS_MS[Math.min(a.n, E1_PASOS_MS.length - 1)];
+    }
+    if (!a.timer) a.timer = setTimeout(function() { a.timer = null; if (self._e1Wait && self._e1Wait.has(nxKey)) self._resendPendingMessages(nexoId); else self._e1Ask.delete(nxKey); }, Math.max(1000, a.next - now + 50));
+  },
+
   _avisar(nx, motivo, retrasoMs) {
     var self = this;
     if (!nx) return;
@@ -152,6 +195,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro
+      self._e1Repide(nexoId, nxKey);
       return;
     }
     // P6c: pedí su clave y espero (5 s → 5 min con azar, _ensurePeerKey): sin vuelta hasta que pase la espera o llegue la clave (_kxGot).
@@ -255,12 +299,18 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // leía los 35 MB igual): un archivo que no cabe por Bluetooth tampoco cabe por un puente Bluetooth.
     var btHop = !!(rh && rh.deviceId && !/^(lan|net)/i.test(String(rh.deviceId)));
     var betterPath = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nexoId) : self.net.canReach(nexoId))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nexoId)));
+    // (a)(1) (CAMBIOS revisora 01:30 + validador 01:40): «mejor camino» para un archivo que no cabe por Bluetooth lo dice `elegir(h,
+    // 'archivo').carril`, no solo NET/LAN: un Wi-Fi Direct, Aware, hotspot o el internet de un puente (gw) medidos LISTOS también lo llevan.
+    // Con el carril 'wd' el pendiente sale por la dirección Bluetooth y `_sendFileBest` (ble_ack_files) lo pasa a Wi-Fi Direct
+    // (wd.eligible): no hace falta otro reenvío. Antes tooBigForBt lo sacaba de la lista y esperaba Wi-Fi/internet para siempre.
+    var carrilArch = _carrilArchivo(self, nexoId);
+    if (!betterPath && _carrilNoBt(carrilArch)) betterPath = true;
     var tooBigForBt = _tooBigForBt;
     // 3004: freno de bucle de arranque — los ids que ya murieron BIGSEND_MAX_TRIES veces enviándose no se reintentan solos
-    var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds().catch(function() { return new Set(); }) : Promise.resolve(new Set());
+    var blockedP = (typeof window.vaultBigSendBlockedIds === 'function') ? window.vaultBigSendBlockedIds(run.cam).catch(function() { return new Set(); }) : Promise.resolve(new Set());
     getPending = Promise.all([getPending, blockedP]).then(function(pr) {
       var list = pr[0], blocked = pr[1];
-      list = (list || []).filter(function(m) { return !self._isMsgInFlight(idOf(m)); });
+      list = (list || []).filter(function(m) { if (!self._isMsgInFlight(idOf(m))) return true; self._omitido(nxKey, idOf(m), 'ya en vuelo (su envío sigue en marcha)', 'vuelo'); return false; }); // i18n-ok: registro
       // 3173 (dueño 17-11, diagnóstico S24 19:53–19:57: «Reenviando 1 pending para nx09acdb61» cada ~18 s durante 4 min sin mandar
       // nada): lo que YA se confirmó (✓✓) en esta sesión pero el almacén aún tiene pendiente se saltaba más abajo (isDone) sin
       // arreglarlo, vuelta tras vuelta, y tras reiniciar la app se mandaba otra vez. Ahora se le pone «entregado» y no cuenta.
@@ -281,22 +331,37 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // otro teléfono avisaba «N mensajes nuevos» que al abrir no existían. Lo guardado como oculto se reenvía callado.
       self._markHiddenQuiet(list);
       if (blocked && blocked.size) {
+        // (a) 15-12 (diag 3434): antes, 2 intentos muertos = «falló» para siempre (4 pendientes de 51 h con BT listo). Ahora
+        // retroceso 1 → 5 → 30 min (queda ⏳ y se despierta solo al acabar la espera; un cambio de camino la salta) y el final
+        // es el tope de 7 días (TTL del buzón) → «no entregado» visible (cond. t4).
+        var venc = blocked.vencidos || new Set(), esp = blocked.espera || {};
         list = list.filter(function(m) {
           var id = idOf(m);
           if (!blocked.has(id)) return true;
-          self._bigBlockedNoted = self._bigBlockedNoted || new Set();
-          if (!self._bigBlockedNoted.has(id)) {
-            self._bigBlockedNoted.add(id);
-            console.warn('[BLEInterface] ' + id + ': archivo grande que no terminó de enviarse en sus últimos intentos (posible cierre de la app): no se reintenta solo; queda para «reintentar»');
-            _vaultUpdateMessageStatus(nexoId, id, 'failed');
-            try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'failed'); } catch (e) {}
+          if (venc.has(id)) {
+            self._bigBlockedNoted = self._bigBlockedNoted || new Set();
+            if (!self._bigBlockedNoted.has(id)) {
+              self._bigBlockedNoted.add(id);
+              console.warn('[BLEInterface] ' + id + ': archivo grande sin poder enviarse en 7 días: no entregado (queda «reintentar»)');
+              _vaultUpdateMessageStatus(nexoId, id, 'failed');
+              try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'failed'); } catch (e) {}
+            }
+            return false;
+          }
+          var ms = esp[id] || 60000;
+          self._bigPendMarc = self._bigPendMarc || new Set();
+          if (!self._bigPendMarc.has(id)) { self._bigPendMarc.add(id); _vaultUpdateMessageStatus(nexoId, id, 'pending', { bajar: true }); try { if (window.NEXO_updateMessageStatus) window.NEXO_updateMessageStatus(id, 'pending'); } catch (e) {} }
+          self._omitido(nxKey, id, 'retroceso de archivo grande (intentos sin terminar; espera ' + Math.round(ms / 1000) + ' s o cambio de camino, por ' + (run.cam || 'sin') + ')', 'retroceso'); // i18n-ok: registro
+          self._bigRetTimer = self._bigRetTimer || {};
+          if (!self._bigRetTimer[id]) { // un solo despertador por id (cond. t3)
+            self._bigRetTimer[id] = setTimeout(function() { delete self._bigRetTimer[id]; self._avisar(nexoId, 'retroceso_bigsend'); }, ms + 500);
           }
           return false;
         });
       }
       // 3003: un adjunto que acaba de fallar al leerse del disco se enfría (no se relee 25 MB en cada vuelta); sigue ⏳ pendiente
       var nowCool = Date.now();
-      list = list.filter(function(m) { return !(m && (m.attachmentRef || m.attachmentType) && _attMissCooling(self._attMiss, idOf(m), nowCool)); });
+      list = list.filter(function(m) { if (!(m && (m.attachmentRef || m.attachmentType) && _attMissCooling(self._attMiss, idOf(m), nowCool))) return true; self._omitido(nxKey, idOf(m), 'adjunto enfriado (falló al leerse del disco)', 'enfriado'); return false; }); // i18n-ok: registro
       // 3050: con un puente de por medio (yo sin internet propio, o él por un puente) y solo internet con él, los archivos van al
       // buzón de archivos (en paquetes por Wi-Fi Direct al puente), no trozo a trozo como mensajes por el puente
       bridgedNet = !!(direct && deviceId && /^net/i.test(String(deviceId)) && self.net && typeof self.net.viaBridge === 'function' && self.net.viaBridge(nexoId));
@@ -332,6 +397,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // mandarlos por el S24 y fallar después)
       if ((btDirect || btHop || !!rh) && !betterPath) {
         var grandes = list.filter(tooBigForBt);
+        grandes.forEach(function(m) { self._omitido(nxKey, idOf(m), 'no cabe por Bluetooth y no hay Wi-Fi/internet/Wi-Fi Direct medido con él (camino ' + (run.cam || 'sin') + ', elegir: ' + (carrilArch || '?') + ')', 'grande_bt'); }); // i18n-ok: registro
         if (grandes.length) { console.log('[BLEInterface] ' + grandes.length + ' archivo(s) grande(s) para ' + nexoId + ' no caben por Bluetooth: esperan Wi-Fi/internet (sin leer del disco)'); list = list.filter(function(m) { return !tooBigForBt(m); }); }
       }
       // 2976: qué adjuntos se leen del disco en esta vuelta (el primer diagnóstico automático mostró 4 lecturas de ~450 ms justo
@@ -589,10 +655,11 @@ const _BLE_MESSAGE_METHODS_BASE = {
         // 3004: un intento grande se anota ANTES (llega al disco) y se borra al terminar sin morir (freno de bucle de arranque)
         var bigTry = ((typeof attachmentPayload === 'string' && attachmentPayload.length > 2000000) || !!msg._bigx) && typeof window.vaultBigSendBegin === 'function';
         var endTry = function() { if (bigTry && typeof window.vaultBigSendEnd === 'function') window.vaultBigSendEnd(mid).catch(function() {}); };
-        (bigTry ? window.vaultBigSendBegin(mid).catch(function() {}).then(function() { return doSend(); }) : doSend())
+        (bigTry ? window.vaultBigSendBegin(mid, run.cam).catch(function() {}).then(function() { return doSend(); }) : doSend())
           .then(function(v) { endTry(); return v; }, function(err) { endTry(); throw err; })
           .then(function() {
             console.log('[BLEInterface] Pending OK:', mid);
+            if (self._omitidoVisto) delete self._omitidoVisto[mid];
             run.ok++;
             probeDone();
             _vaultUpdateMessageStatus(nexoId, mid, 'sent');
