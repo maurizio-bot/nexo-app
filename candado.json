@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "23acc72b-5a39-5d04-b666-c45bd4d268ba",
+   "tema": "s13-revisar",
+   "archivos": [
+    "*"
+   ],
+   "at": "2026-12-15T10:53:53.544Z",
+   "vivo": "2026-12-15T10:53:53.544Z"
+  }
+ ]
 }
