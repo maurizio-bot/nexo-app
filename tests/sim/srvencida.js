@@ -71,9 +71,16 @@ const logs = [];
   ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2 });
   const m9 = { n: '5555555555555555', l: 0 }; const ok9 = await ack._srSigned('net:' + NX5, NX5, m9);
   r.k2_clave_cambiada = m8._why === 'vencida o desconocida'; r.k3_sin_clave_no_pasa = ok9 === false;
+  // k2 (rojo btcopias rev/aadb401): número pedido ANTES de aceptar la clave (k '') → vale para la PRIMERA clave aceptada y queda atado a ella
+  ack._ssNonces.set(NX5, [{ n: '4444444444444444', at: Date.now(), k: '' }]);
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2, publicKey: '02' + 'ab'.repeat(32) });
+  const m10 = { n: '4444444444444444', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m10);
+  ack._contactOf = (d, nx) => ({ nexoId: nx, proto: 2, publicKey: '02' + 'cd'.repeat(32) });
+  const m11 = { n: '4444444444444444', l: 0, a: 'falsa' }; await ack._srSigned('net:' + NX5, NX5, m11);
+  r.k2_sin_clave_vale_primera = m10._why !== 'vencida o desconocida'; r.k2_sin_clave_atada = m11._why === 'vencida o desconocida';
   ack._contactOf = realContactOf;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && r.k_130s_mira_firma && r.k_reinicio_mira_firma && r.k_25h_vence && r.k2_clave_cambiada && r.k3_sin_clave_no_pasa && !r.errores.length;
+  const ok = r.repedidas === 1 && r.a_quien === DEV + '|' + NX && r.repetida_no_repide && r.vencida_repide_con_motivo && r.mal_firmada_no_marca && r.k_130s_mira_firma && r.k_reinicio_mira_firma && r.k_25h_vence && r.k2_clave_cambiada && r.k3_sin_clave_no_pasa && r.k2_sin_clave_vale_primera && r.k2_sin_clave_atada && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SRVENCIDA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

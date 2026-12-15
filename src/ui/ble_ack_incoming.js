@@ -746,6 +746,10 @@ export const ackIncoming = {
     // CONTACTO (varios, 2 min cada uno) y la respuesta vale si firma cualquiera de ellos; cada número sirve una sola vez.
     _ssLoad(this);
     var list = this._ssNonces.get(nx) || [], now = Date.now(), n = String(msg.n || '');
+    // k2 (rojo btcopias rev/aadb401): el número del emparejamiento se pide ANTES de aceptar la clave (k '') y nunca casaba: la sincronía
+    // se repetía por el enlace lento delante de textos y acuses. Ese número queda atado a la PRIMERA clave aceptada (y guardado);
+    // si luego cambia, ya no vale, como los demás.
+    var stamp = false; list.forEach(function(w) { if (w && !w.k) { w.k = kk; stamp = true; } }); if (stamp) { this._ssNonces.set(nx, list); _ssSave(this); }
     var want = list.filter(function(w) { return w.n === n && w.k === kk && now - w.at <= SS_TTL; })[0];
     // 06-12 (diag. manual S24 3226 19:05 y automático 3212 14:35: «sin firma válida o vencida» al volver a la app para 3 contactos, con
     // la sincronía del mismo contacto hecha 40 ms después): el registro no decía POR QUÉ. Ahora lo dice (msg._why): «repetida» = ese
