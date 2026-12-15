@@ -72,4 +72,10 @@ dependencies {
     // Fénix fase 3 (06-12): copia de la cuenta en Google Block Store (unos KB, cifrados de extremo a extremo con el bloqueo de pantalla;
     // solo si el teléfono tiene servicios de Google). Ver PluginCopia.kt y docs/FENIX.md §Fase 3
     implementation 'com.google.android.gms:play-services-auth-blockstore:16.4.0'
+    // P3·F3 (previa de vídeo nativa): Media3 Transformer (Apache-2.0, oficial de Google) recodifica por hardware a H.264/AAC en MP4. 1.8.0 (jul 2025,
+    // estable): minSdk 23 (el plugin pide 24), Java puro (sin choque con nuestro Kotlin 2.2.20) y compileSdk 35+ (aquí 37). Las tres juntas y
+    // de la misma versión (common, effect y transformer se publican a la vez y no se mezclan versiones).
+    implementation 'androidx.media3:media3-common:1.8.0'
+    implementation 'androidx.media3:media3-effect:1.8.0'
+    implementation 'androidx.media3:media3-transformer:1.8.0'
 }

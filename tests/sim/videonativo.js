@@ -1,0 +1,163 @@
+// P3·F3 (previa de vídeo nativa + original limpio): «Preparando vídeo…» duraba lo que el vídeo (la previa se recodificaba
+// reproduciéndolo en tiempo real en un canvas). Ahora: (1) la previa 240p y el HD 720p los hace el teléfono por hardware (Media3,
+// PluginVideo.kt) y, si no hay o falla, cae al canvas de siempre diciéndolo (report.why + contador); (2) por Wi-Fi/internet un
+// original chico va tal cual, SIN previa, pero antes se le quitan los datos de ubicación y de aparato (c1: moov/udta ©xyz, meta/loci,
+// udta en trak, y se corrigen los tamaños y los stco/co64 si moov va antes de mdat); lo que no se reconoce no sale como original.
+// Esta prueba es determinista (sin teléfono): MP4 sintético, plugin nativo simulado. Uso: node videonativo.js [dir_build]
+'use strict';
+const { importSrc } = require('./srcmod');
+
+// ---- MP4 sintético ----
+const be32 = (n) => Buffer.from([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+const box = (type, ...kids) => { const body = Buffer.concat(kids); return Buffer.concat([be32(8 + body.length), Buffer.from(type, 'latin1'), body]); };
+const stco = (offs) => box('stco', Buffer.alloc(4), be32(offs.length), ...offs.map(be32));
+const co64 = (offs) => box('co64', Buffer.alloc(4), be32(offs.length), ...offs.flatMap((o) => [be32(0), be32(o)]));
+const MARK = Buffer.from('MDAT-MUESTRA-UNO|MDAT-MUESTRA-DOS|', 'latin1');
+// moovFirst: moov antes de mdat (las posiciones de stco dependen del tamaño de moov: se calcula con dos pasadas)
+function mp4(opts) {
+  opts = opts || {};
+  const ftyp = box('ftyp', Buffer.from('isom'), be32(512), Buffer.from('isomiso2mp41'));
+  const pad = Buffer.alloc(opts.padMdat || 0, 7);
+  const mdatPayload = Buffer.concat([MARK, pad]);
+  const mdat = box('mdat', mdatPayload);
+  const mk = (off0) => {
+    const tab = (opts.co64 ? co64 : stco)([off0, off0 + 18]);
+    const trak = box('trak', box('tkhd', Buffer.alloc(84)), opts.noUdta ? Buffer.alloc(0) : box('udta', box('meta', Buffer.alloc(4), box('hdlr', Buffer.alloc(24)), box('loci', Buffer.from('lat=19.43,lon=-99.13')))),
+      box('mdia', box('mdhd', Buffer.alloc(24)), box('minf', box('stbl', box('stsd', Buffer.alloc(8)), tab))));
+    return box('moov', box('mvhd', Buffer.alloc(100)), opts.noUdta ? Buffer.alloc(0) : box('udta', box('©xyz', Buffer.from('+19.4326-099.1332/')), box('mett', Buffer.from('Pixel 8 Pro'))), trak);
+  };
+  let moov = mk(0);
+  if (opts.moovFirst === false) {
+    const off = ftyp.length + 8; // mdat va justo tras ftyp; moov al final
+    moov = mk(off);
+    return Buffer.concat([ftyp, mdat, moov]);
+  }
+  const off = ftyp.length + moov.length + 8;
+  moov = mk(off);
+  return Buffer.concat([ftyp, moov, mdat]);
+}
+const has = (buf, s) => buf.includes(Buffer.from(s, 'latin1'));
+const top = (buf) => { const o = []; let p = 0; while (p < buf.length) { const s = buf.readUInt32BE(p); o.push({ t: buf.toString('latin1', p + 4, p + 8), p, s }); p += s; } return o; };
+function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entradas…]: el primer chunk (co64: palabra baja)
+  const i = buf.indexOf(Buffer.from(co ? 'co64' : 'stco', 'latin1'));
+  return buf.readUInt32BE(i + (co ? 16 : 12));
+}
+
+(async () => {
+  const r = { prueba: 'videonativo' };
+  globalThis.window = globalThis; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
+  try { globalThis.localStorage = globalThis.localStorage || { getItem() { return null; }, setItem() {}, removeItem() {} }; } catch (e) {}
+  if (typeof globalThis.FileReader === 'undefined') {
+    globalThis.FileReader = class { readAsDataURL(b) { b.arrayBuffer().then((ab) => { this.result = 'data:;base64,' + Buffer.from(ab).toString('base64'); this.onload && this.onload(); }); } };
+  }
+  const calls = { prev: 0, att: [], put: [], tc: [], cancel: 0, errs: [] };
+  globalThis.document = { createElement() { return { style: {}, appendChild() {}, remove() {} }; }, getElementById() { return null; }, body: { appendChild() {} }, addEventListener() {} };
+  globalThis.console_ = console;
+  const L = await importSrc('ui/video_clean.js').catch((e) => { r.import_clean = String(e.message).slice(0, 120); return null; });
+  const N = await importSrc('ui/video_native.js').catch((e) => { r.import_native = String(e.message).slice(0, 120); return null; });
+  const T = await importSrc('ui/video_tools.js').catch((e) => { r.import_tools = String(e.message).slice(0, 120); return null; });
+  const S = await importSrc('ui/video_send.js').catch((e) => { r.import_send = String(e.message).slice(0, 120); return null; });
+
+  // ---- c1: el limpiador ----
+  const plain = (b) => (L ? L.mp4Clean(new Uint8Array(b)) : null);
+  for (const [nombre, o] of [['moov_antes', { moovFirst: true }], ['moov_despues', { moovFirst: false }], ['co64', { co64: true }]]) {
+    const src = mp4(o), out = plain(src);
+    const b = out ? Buffer.from(out.data) : Buffer.alloc(0);
+    const tops = out ? top(b) : [];
+    const mdatAt = tops.find((x) => x.t === 'mdat');
+    const off = out ? firstChunkOffset(b, !!o.co64) : -1;
+    r['c1_' + nombre] = !!out && !has(b, '©xyz') && !has(b, 'loci') && !has(b, 'mett') && !has(b, 'udta') && !has(b, 'meta') && b.length < src.length
+      && tops.map((x) => x.t).join() === 'ftyp,' + (o.moovFirst === false ? 'mdat,moov' : 'moov,mdat') && b.toString('latin1', off, off + 18) === MARK.toString('latin1').slice(0, 18) && mdatAt.p + 8 === off;
+    // el tamaño de moov cuadra con la suma de sus hijos
+    if (out) { const m = tops.find((x) => x.t === 'moov'); let p = m.p + 8, ok = true; while (p < m.p + m.s) { const s = b.readUInt32BE(p); if (s < 8) { ok = false; break; } p += s; } r['c1_' + nombre + '_tamanos'] = ok && p === m.p + m.s; }
+  }
+  r.c1_idempotente = (() => { const a = plain(mp4({})); const b = a && plain(Buffer.from(a.data)); return !!(a && b && Buffer.compare(Buffer.from(a.data), Buffer.from(b.data)) === 0); })();
+  r.c1_formato_raro_null = !!L && L.mp4Clean(new Uint8Array(Buffer.from('esto no es un mp4, es texto cualquiera'))) === null && L.mp4Clean(new Uint8Array(0)) === null;
+  r.c1_webm_null = !!L && L.mp4Clean(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0, 0, 0, 0, 0, 0, 0, 0])) === null;
+  const trunc = mp4({}); r.c1_truncado_null = !!L && L.mp4Clean(new Uint8Array(trunc.subarray(0, trunc.length - 5))) === null;
+  const bad = Buffer.from(mp4({})); const iS = bad.indexOf(Buffer.from('stco', 'latin1')); bad.writeUInt32BE(999999, iS + 12); // chunk fuera de mdat
+  r.c1_stco_fuera_null = !!L && L.mp4Clean(new Uint8Array(bad)) === null;
+  const moof = Buffer.concat([mp4({}), box('moof', Buffer.alloc(8))]); r.c1_fragmentado_null = !!L && L.mp4Clean(new Uint8Array(moof)) === null;
+
+  // ---- interino: original por Wi-Fi/internet, sin previa y limpio ----
+  const mkBle = (net, wd) => ({ net: { _netContacts: () => (net ? [{ nexoId: 'nxb0000002' }] : []), via: () => 'relés' }, lan: { canReach: () => !!wd }, bigFiles: { route: () => false }, groups: { isGroup: () => false }, localNexoId: 'nxa0000001' });
+  const run = async (blob, o) => {
+    o = o || {};
+    calls.prev = 0; calls.att = [];
+    globalThis.bleInterface = mkBle(o.net !== false, false);
+    globalThis.NEXO_makeVideoPreview = (b) => { calls.prev++; const p = new Blob([new Uint8Array(40 * 1024)], { type: 'video/webm' }); p.thumb = 'TH'; return Promise.resolve(p); };
+    S.videoSendUse({ _sendAttachment: (kind, b64, meta, opt) => { calls.att.push({ kind, b64, meta, opt }); return 'm1'; }, _handleIncomingMessage() {}, _sendFileFor() {}, _updateMessageStatus() {}, _updateMessageStorageStatus() {} });
+    await S._sendVideo(blob, { once: true, duration: 5 }, { cid: 'nxb0000002' });
+    await new Promise((res) => setTimeout(res, 60));
+  };
+  if (S && L) {
+    const orig = Buffer.concat([mp4({ padMdat: 300 * 1024 })]);
+    await run(new Blob([orig], { type: 'video/mp4' }));
+    const sent = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+    r.interino_sin_previa = calls.prev === 0 && calls.att.length === 1;
+    r.interino_limpio = !!sent && !has(sent, '©xyz') && !has(sent, 'loci') && has(sent, 'MDAT-MUESTRA-UNO') && sent.length < orig.length;
+    r.interino_meta = !!calls.att[0] && calls.att[0].meta.mime === 'video/mp4' && !calls.att[0].meta.preview;
+    // formato no reconocido (WebM / datos sueltos): no se manda el original; sigue la previa de siempre
+    await run(new Blob([Buffer.alloc(200 * 1024, 5)], { type: 'video/webm' }));
+    r.raro_usa_previa = calls.prev === 1 && calls.att.length === 1 && Buffer.from(calls.att[0].b64, 'base64').length === 40 * 1024;
+    // un «mp4» que no cuadra (cajas rotas): igual, previa
+    const roto = Buffer.from(mp4({ padMdat: 200 * 1024 })); roto.writeUInt32BE(0xffffff, roto.indexOf(Buffer.from('mvhd', 'latin1')) - 4);
+    await run(new Blob([roto], { type: 'video/mp4' }));
+    r.roto_usa_previa = calls.prev === 1 && calls.att.length === 1 && Buffer.from(calls.att[0].b64, 'base64').length === 40 * 1024;
+    // solo Bluetooth (sin internet ni Wi-Fi): previa, aunque el original sea limpio y chico
+    await run(new Blob([Buffer.concat([mp4({ padMdat: 100 * 1024 })])], { type: 'video/mp4' }), { net: false });
+    r.bt_usa_previa = calls.prev === 1;
+    // original mayor que el tope de vídeo (8 MB en base64): previa + HD, no original
+    await run(new Blob([mp4({ padMdat: 7 * 1024 * 1024 })], { type: 'video/mp4' }));
+    r.grande_usa_previa = calls.prev === 1;
+  }
+
+  // ---- nativo: contrato de salida, fallback y contadores ----
+  if (T && N && L) {
+    const orig = new Blob([mp4({ padMdat: 400 * 1024 })], { type: 'video/mp4' });
+    const mkPlugin = (mode) => ({
+      transcodePut: (a) => { calls.put.push(a); return Promise.resolve({ bytes: 1 }); },
+      cancelTranscode: () => { calls.cancel++; return Promise.resolve(); },
+      transcodeVideo: (a) => {
+        calls.tc.push(a);
+        if (mode === 'rechaza') return Promise.reject({ code: 'ENCODER', message: 'sin codificador' });
+        if (mode === 'larga') return Promise.resolve({ tooLong: true, duration: 90 });
+        const prev = mp4({ padMdat: 30 * 1024 }), hd = mp4({ padMdat: 120 * 1024 });
+        return Promise.resolve({ duration: 8.2, w: 1920, h: 1080, thumb: 'THUMB64', outputs: { prev: { data: prev.toString('base64') }, hd: a.needHd === false ? undefined : { data: hd.toString('base64') } } });
+      },
+    });
+    globalThis.bleInterface = { nativePlugin: mkPlugin('ok') };
+    const rep = {};
+    const res = await T._makeVideoPreview(orig, 8, { report: rep });
+    const pb = res && Buffer.from(await res.arrayBuffer());
+    r.nativo_contrato = !!res && res.type === 'video/mp4' && res.thumb === 'THUMB64' && !!res.hd && res.hd.size > res.size && rep.dur === 8.2 && rep.w === 1920 && rep.h === 1080 && !rep.why;
+    r.nativo_limpia_salida = !!pb && !has(pb, '©xyz') && !has(pb, 'loci') && !!res.hd && !has(Buffer.from(await res.hd.arrayBuffer()), 'loci');
+    const sum = calls.put.reduce((a, p) => a + Buffer.from(p.data, 'base64').length, 0);
+    r.nativo_envia_entrada = sum === orig.size && calls.put[0].first === true && calls.put.slice(1).every((p) => !p.first) && calls.tc.length === 1 && calls.tc[0].id === calls.put[0].id;
+    r.nativo_pide_limites = calls.tc[0].maxSeconds === T.PREVIEW_MAX_SECONDS && calls.tc[0].previewSide === T.PREVIEW_MAX_SIDE && calls.tc[0].hdSide === T.HD_MAX_SIDE;
+    // demasiado largo: mismo contrato que el canvas
+    globalThis.bleInterface = { nativePlugin: mkPlugin('larga') };
+    const lg = await T._makeVideoPreview(orig, null, {});
+    r.nativo_largo = !!lg && lg.tooLong === true && lg.duration === 90;
+    // el nativo rechaza → cae al canvas (en node no hay MediaRecorder → null), diciéndolo y contándolo
+    globalThis.bleInterface = { nativePlugin: mkPlugin('rechaza') };
+    const rep2 = {};
+    const fb = await T._makeVideoPreview(orig, 8, { report: rep2 });
+    r.fallback_null = fb === null;
+    r.fallback_why = typeof rep2.why === 'string' && rep2.why.indexOf('nativo_fallo:ENCODER') === 0 && rep2.nativo === 'nativo_fallo:ENCODER';
+    const st = N.videoNativeStats();
+    r.fallback_contador = st.fallo === 1 && st.porCodigo.ENCODER === 1 && st.ok >= 1 && window.__nexoVideoNative === st;
+    // sin el comando nativo (build vieja / navegador): sin_nativo
+    globalThis.bleInterface = { nativePlugin: {} };
+    const rep3 = {}; await T._makeVideoPreview(orig, 8, { report: rep3 });
+    r.sin_nativo_why = String(rep3.why).indexOf('sin_nativo') === 0 && rep3.nativo === 'sin_nativo' && N.videoNativeStats().sinNativo === 1;
+    // cancelar de verdad
+    globalThis.bleInterface = { nativePlugin: mkPlugin('ok') };
+    const c0 = calls.cancel; await N.cancelNativeTranscode(); r.cancela = calls.cancel === c0 + 1;
+  }
+  const bools = Object.keys(r).filter((k) => typeof r[k] === 'boolean');
+  r.fallan = bools.filter((k) => r[k] !== true).concat(Object.keys(r).filter((k) => /^import_/.test(k)));
+  r.resultado = r.fallan.length === 0 && bools.length >= 26 ? 'OK' : 'FALLA';
+  console.log('VIDEONATIVO ' + JSON.stringify(r));
+  process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.log('FALLA', e && e.stack); process.exit(1); });

@@ -3,7 +3,8 @@
  * después (Wi-Fi Direct o Bluetooth), insignia de progreso del HD, reanudar el HD pendiente y cambiar la previa por
  * el HD cuando llega. Lo que usa del resto de la app se lo da main.js con videoSendUse().
  */
-import { MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _objectURLRegistry, _tooBigMessage } from './media_limits.js';
+import { MAX_BLE_B64_BYTES, MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _maxB64For, _objectURLRegistry, _tooBigMessage } from './media_limits.js';
+import { cleanVideoBlob, originalFits } from './video_clean.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
 import { _normId } from './chat_format.js';
 import { _showPermissionError, _wdReach } from './ui_bits.js';
@@ -59,7 +60,8 @@ export function _sendVideo(blob, meta, chat) {
   // v9.9.42: si Wi-Fi Direct falla, el mismo mensaje sigue como previa + HD por Bluetooth (_videoViaBle)
   if (_wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES) {
     console.log('[VIDEO] Original por Wi-Fi Direct (' + Math.round(blob.size / 1024) + ' KB)');
-    return Promise.all([_blobToB64(blob), thumbOf(blob)]).then(function(r) {
+    // P3·F3 (c1): sin ubicación ni datos de aparato si el MP4/MOV se reconoce; si no, el original tal cual (como siempre)
+    return cleanVideoBlob(blob).then(function(cb) { return Promise.all([_blobToB64(cb || blob), thumbOf(blob)]); }).then(function(r) {
       _showOwnPreparing(false);
       _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null, wdOnly: true }), {
         chat: chat,
@@ -74,7 +76,23 @@ export function _sendVideo(blob, meta, chat) {
       _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
     }).catch(function(e) { _showOwnPreparing(false); console.warn('[VIDEO] Error preparando vídeo:', e && e.message); });
   }
-  return makePreview(blob, meta.duration).then(function(preview) {
+  // P3·F3 (interino): por Wi-Fi/internet (el camino aguanta más que Bluetooth) un original que cabe en el tope del camino y en el de
+  // vídeo va TAL CUAL, sin la previa 240p (que tardaba lo que el vídeo), pero solo tras quitarle ubicación y datos de aparato (c1).
+  // Si el limpiador no reconoce el formato o algo no cuadra (null), NO sale el original y sigue la previa de siempre. Grupos y
+  // Bluetooth solos siguen con previa + HD.
+  var gsO = window.bleInterface && window.bleInterface.groups, maxO = _maxB64For(contactId);
+  var origP = (maxO > MAX_BLE_B64_BYTES && !(gsO && gsO.isGroup(contactId)) && originalFits(blob.size, maxO, MAX_HD_B64_BYTES) && /mp4|quicktime/i.test(mime))
+    ? cleanVideoBlob(blob) : Promise.resolve(null);
+  return origP.then(function(clean) {
+    if (!clean) return makePreview(blob, meta.duration);
+    console.log('[VIDEO] Original limpio por Wi-Fi/internet sin previa (' + Math.round(clean.size / 1024) + ' KB)');
+    return Promise.all([_blobToB64(clean), thumbOf(blob)]).then(function(r) {
+      _showOwnPreparing(false);
+      _sendAttachment('video', r[0], Object.assign({}, meta, { mime: mime, format: _videoFormat(mime), thumb: r[1] || null }), { chat: chat });
+      return 'enviado';
+    });
+  }).then(function(preview) {
+    if (preview === 'enviado') return;
     _showOwnPreparing(false);
     if (preview && preview.tooLong) {
       _showPermissionError(t('media_video_long_a', 'Vídeo demasiado largo para Bluetooth (') + Math.round(preview.duration) + t('media_video_long_b', ' s). Máximo ') + PREVIEW_MAX_SECONDS + ' s.');
