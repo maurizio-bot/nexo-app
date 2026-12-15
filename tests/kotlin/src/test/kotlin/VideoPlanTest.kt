@@ -21,6 +21,16 @@ class VideoPlanTest {
         assertEquals("SIN_DURACION", VideoPlan.check(5_000_000, 0, 1920, 1080, 60))
     }
 
+    @Test fun topesDeEspera() {
+        // r2 (8): la página espera siempre más que el teléfono; y es la misma regla que video_native.js watchdogMs (dur×4 + 180 s)
+        for (d in listOf(0L, 1_000L, 8_200L, 60_000L, 120_000L)) {
+            assertEquals(d * 2 + 60_000L, VideoPlan.stageWaitMs(d))
+            assertEquals(d * 4 + 120_000L, VideoPlan.jobMaxMs(d))
+            assertTrue(VideoPlan.pageWatchdogMs(d) >= VideoPlan.jobMaxMs(d) + VideoPlan.PAGE_MARGIN_MS, "margen $d")
+            assertEquals(d * 4 + 180_000L, VideoPlan.pageWatchdogMs(d), "debe coincidir con watchdogMs de video_native.js")
+        }
+    }
+
     @Test fun ladoParesYRotacion() {
         assertEquals(Pair(426, 240), VideoPlan.fit(1920, 1080, 0, 426))
         assertEquals(Pair(1280, 720), VideoPlan.fit(1920, 1080, 0, 1280))

@@ -16,6 +16,16 @@ object VideoPlan {
     const val PREV_AUDIO_BPS = 32_000               // la previa lleva audio a poco (el canvas usaba 24 kbps; AAC-LC no baja de ~32 en todos)
     const val HD_AUDIO_BPS = 64_000
 
+    // r2 (8): topes de espera con UNA regla (la página, video_native.js watchdogMs, usa la misma: duración×4 + 180 s).
+    // Cada pasada de Transformer (previa, y luego HD) espera como mucho duración×2 + 60 s; un trabajo tiene dos pasadas
+    // (duración×4 + 120 s) y la página espera además PAGE_MARGIN_MS (subida de la entrada por el puente, lectura de la salida):
+    // el tope de la página SIEMPRE es mayor que el del teléfono, así el teléfono es quien da el código real (TIMEOUT).
+    const val STAGE_BASE_MS = 60_000L
+    const val PAGE_MARGIN_MS = 60_000L
+    fun stageWaitMs(durMs: Long): Long = durMs * 2 + STAGE_BASE_MS
+    fun jobMaxMs(durMs: Long): Long = 2 * stageWaitMs(durMs)
+    fun pageWatchdogMs(durMs: Long): Long = jobMaxMs(durMs) + PAGE_MARGIN_MS
+
     // Código de rechazo si el vídeo no cumple los límites (null = vale). Orden: tamaño de entrada, dimensiones, duración.
     fun check(inBytes: Long, durMs: Long, w: Int, h: Int, maxSeconds: Int): String? {
         if (inBytes <= 0L) return "VACIO"

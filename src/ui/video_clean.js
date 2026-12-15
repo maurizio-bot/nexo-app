@@ -6,6 +6,7 @@
  * Al quitar bytes antes de mdat, mdat se desplaza: se resta ese delta en TODOS los stco/co64 (el desplazamiento de cada chunk es el
  * de SU mdat). Si algo no cuadra (no es MP4/MOV, cajas rotas, vídeo fragmentado, un chunk fuera de todo mdat, tablas truncadas)
  * se devuelve null y NADIE manda el original: el que llama sigue el camino normal (previa recodificada).
+ * Pistas de metadatos temporizados (hdlr 'meta', mebx/gpmd/camm: el GPS va dentro de mdat) → null (r2).
  * También se usa sobre lo que devuelve la recodificación nativa (Media3 conserva la ubicación del original en su salida).
  */
 var CONT = { moov: 1, trak: 1, mdia: 1, minf: 1, stbl: 1 };
@@ -52,6 +53,18 @@ function build(b, box, tabs, st, depth) {
     return { type: box.type, kids: nk, size: size };
   }
   var raw = b.subarray(box.start + box.hdr, box.end);
+  // r2 (4): pista de metadatos temporizados (el GPS de algunas cámaras va DENTRO de mdat, no en moov/udta): no se puede quitar
+  // sin reescribir las muestras → se devuelve null (el que llama usa la previa recodificada). hdlr 'meta' o entradas mebx/gpmd/camm.
+  if (box.type === 'hdlr' && raw.length >= 12 && fourcc(raw, 8) === 'meta') st.timed = true;
+  if (box.type === 'stsd' && raw.length >= 16) {
+    var sp = 8, sn = rd32(raw, 4);
+    for (var si = 0; si < sn && sp + 8 <= raw.length; si++) {
+      var ssz = rd32(raw, sp), sty = fourcc(raw, sp + 4);
+      if (sty === 'mebx' || sty === 'gpmd' || sty === 'camm') st.timed = true;
+      if (ssz < 8) break;
+      sp += ssz;
+    }
+  }
   if (box.type === 'stco' || box.type === 'co64') {
     var w = box.type === 'stco' ? 4 : 8;
     if (raw.length < 8) return null;
@@ -81,7 +94,7 @@ export function mp4Clean(u8) {
     var moovs = tops.filter(function(x) { return x.type === 'moov'; }), mdats = tops.filter(function(x) { return x.type === 'mdat'; });
     if (moovs.length !== 1 || !mdats.length) return null;
     if (tops.some(function(x) { return x.type === 'moof' || x.type === 'mfra'; })) return null; // fragmentado: otro formato de offsets
-    var st = { removed: 0 }, tabs = [], items = [];
+    var st = { removed: 0, timed: false }, tabs = [], items = [];
     for (var i = 0; i < tops.length; i++) {
       var t = tops[i];
       if (TOP_DROP[t.type]) { st.removed += t.end - t.start; continue; }
@@ -91,6 +104,7 @@ export function mp4Clean(u8) {
         items.push({ node: n, size: n.size });
       } else items.push({ raw: u8.subarray(t.start, t.end), size: t.end - t.start, old: t.type === 'mdat' ? t : null });
     }
+    if (st.timed) return null;
     // posiciones nuevas de cada mdat
     var pos = 0, ranges = [];
     items.forEach(function(it) { if (it.old) ranges.push({ s: it.old.start, e: it.old.end, delta: pos - it.old.start }); pos += it.size; });
@@ -129,7 +143,11 @@ export function blobBytes(blob) {
 }
 
 /** Un vídeo MP4/MOV sin ubicación ni datos de aparato, o null si no se pudo limpiar con seguridad. Nunca rechaza. */
+// r2 (5): tope de lo que se copia a memoria para limpiar = el original más grande que cabe por el camino Wi-Fi (WD_MAX_B64_BYTES
+// 30 000 000 de base64 en media_limits.js → ×3/4 en bytes). Más grande: null sin leer nada (el que llama sigue con la previa).
+export var CLEAN_MAX_BYTES = Math.floor(30000000 * 3 / 4);
 export function cleanVideoBlob(blob) {
+  if (!blob || !(blob.size > 0) || blob.size > CLEAN_MAX_BYTES) return Promise.resolve(null);
   return blobBytes(blob).then(function(u8) {
     var r = mp4Clean(u8);
     return r ? new Blob([r.data], { type: blob.type || 'video/mp4' }) : null;

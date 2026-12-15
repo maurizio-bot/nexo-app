@@ -26,7 +26,6 @@ import java.io.FileOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicInteger
 
 // P3·F3 (previa de vídeo nativa): «Preparando vídeo…» duraba lo que el vídeo porque la previa 240p y el HD 720p se recodificaban
 // reproduciéndolo en un canvas (MediaRecorder, tiempo real). Aquí lo hace el códec de HARDWARE con Media3 Transformer (H.264/AAC en MP4),
@@ -40,7 +39,13 @@ import java.util.concurrent.atomic.AtomicInteger
 //      (patrón oficial) y se espera en el hilo propio; cancelTranscode corta de verdad (Transformer.cancel) y las trabajos en cola.
 private val tcExec = Executors.newSingleThreadExecutor()
 private val tcMain = Handler(Looper.getMainLooper())
-private val tcGen = AtomicInteger(0)                 // cada cancelación sube la generación: lo encolado antes ya no corre
+// r2 (7): la cancelación es POR ID (ya no global): el id cancelado se anota y ni sus trozos (put) ni su trabajo en cola vuelven a correr;
+// el trabajo de otro vídeo no se toca. Se guarda un máximo de 256 ids (los más viejos salen primero).
+private val tcCancelled = LinkedHashSet<String>()
+private fun tcMarkCancelled(id: String) { synchronized(tcCancelled) { tcCancelled.add(id); if (tcCancelled.size > 256) { val it = tcCancelled.iterator(); it.next(); it.remove() } } }
+@Volatile private var tcAllCancelled = false   // el plugin se destruye: nada más corre
+private fun tcIsCancelled(id: String): Boolean = tcAllCancelled || synchronized(tcCancelled) { tcCancelled.contains(id) }
+@Volatile private var tcRunningId: String? = null
 @Volatile private var tcRunning: Transformer? = null
 @Volatile private var tcLatch: CountDownLatch? = null
 
@@ -53,8 +58,10 @@ internal fun NexoBlePlugin.transcodePutImpl(call: PluginCall) {
     if (id == null || data.isNullOrEmpty()) { call.reject("id y data requeridos", "ARGS"); return }
     val first = call.getBoolean("first") ?: false
     val dir = tcDir()
+    if (tcIsCancelled(id)) { call.reject("cancelado", "CANCELADO"); return }   // r2 (6): un trabajo cancelado no recrea su <id>.in
     tcExec.execute {
         try {
+            if (tcIsCancelled(id)) { VideoPlan.deleteJob(dir, id); call.reject("cancelado", "CANCELADO"); return@execute }
             val f = File(dir, VideoPlan.inName(id))
             if (first && f.exists()) f.delete()
             val raw = Base64.decode(data, Base64.DEFAULT)
@@ -66,18 +73,20 @@ internal fun NexoBlePlugin.transcodePutImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.cancelTranscodeImpl(call: PluginCall) {
-    tcGen.incrementAndGet()
     val id = VideoPlan.safeId(call.getString("id"))
-    tcMain.post { try { tcRunning?.cancel() } catch (e: Throwable) {} }
-    tcLatch?.countDown()
-    if (id != null) { val dir = tcDir(); tcExec.execute { VideoPlan.deleteJob(dir, id) } }
+    if (id == null) { call.resolve(); return }                                    // sin id no se cancela nada ajeno
+    tcMarkCancelled(id)
+    if (tcRunningId == id) {                                                       // solo se corta lo que corre si es de ESE id
+        tcMain.post { try { if (tcRunningId == id) tcRunning?.cancel() } catch (e: Throwable) {} }
+        tcLatch?.countDown()
+    }
+    val dir = tcDir(); tcExec.execute { VideoPlan.deleteJob(dir, id) }
     call.resolve()
 }
 
 internal fun NexoBlePlugin.transcodeVideoImpl(call: PluginCall) {
     val id = VideoPlan.safeId(call.getString("id"))
     if (id == null) { call.reject("id requerido", "ARGS"); return }
-    val gen = tcGen.get()
     val maxSeconds = call.getInt("maxSeconds") ?: 60
     val prevSide = call.getInt("previewSide") ?: 426
     val hdSide = call.getInt("hdSide") ?: 1280
@@ -89,7 +98,7 @@ internal fun NexoBlePlugin.transcodeVideoImpl(call: PluginCall) {
     tcExec.execute {
         val inF = File(dir, VideoPlan.inName(id))
         try {
-            if (gen != tcGen.get()) { call.reject("cancelado", "CANCELADO"); return@execute }
+            if (tcIsCancelled(id)) { call.reject("cancelado", "CANCELADO"); return@execute }
             if (!inF.exists()) { call.reject("sin entrada", "SIN_ENTRADA"); return@execute }
             val mmr = MediaMetadataRetriever()
             var durMs = 0L; var w = 0; var h = 0; var rot = 0; var thumb: String? = null
@@ -108,13 +117,13 @@ internal fun NexoBlePlugin.transcodeVideoImpl(call: PluginCall) {
             val out = JSObject(); val outs = JSObject()
             val (pw, ph) = VideoPlan.fit(w, h, rot, prevSide)
             val pf = File(dir, VideoPlan.outName(id, "prev"))
-            val e1 = tcRun(ctx, inF, pf, pw, ph, VideoPlan.previewBps(durSec), VideoPlan.PREV_AUDIO_BPS, durMs, gen)
+            val e1 = tcRun(ctx, inF, pf, pw, ph, VideoPlan.previewBps(durSec), VideoPlan.PREV_AUDIO_BPS, durMs, id)
             if (e1 != null) { call.reject("recodificar previa: $e1", e1); return@execute }
             outs.put("prev", JSObject().put("data", Base64.encodeToString(pf.readBytes(), Base64.NO_WRAP)).put("bytes", pf.length()))
             if (VideoPlan.needHd(inF.length(), w, h, hdTarget, hdDirect, hdSide)) {
                 val (hw, hh) = VideoPlan.fit(w, h, rot, hdSide)
                 val hf = File(dir, VideoPlan.outName(id, "hd"))
-                val e2 = tcRun(ctx, inF, hf, hw, hh, VideoPlan.hdBps(durSec, hdTarget, hdBpsTop), VideoPlan.HD_AUDIO_BPS, durMs, gen)
+                val e2 = tcRun(ctx, inF, hf, hw, hh, VideoPlan.hdBps(durSec, hdTarget, hdBpsTop), VideoPlan.HD_AUDIO_BPS, durMs, id)
                 if (e2 == null) outs.put("hd", JSObject().put("data", Base64.encodeToString(hf.readBytes(), Base64.NO_WRAP)).put("bytes", hf.length()))
                 // si el HD falla, sigue la previa sola (como el canvas cuando el segundo grabador no arrancaba)
             }
@@ -141,11 +150,11 @@ private fun tcThumb(mmr: MediaMetadataRetriever, side: Int): String? {
 }
 
 // Una pasada de Transformer, en bloque (se llama desde el hilo propio). Devuelve null si salió bien o el código del fallo.
-private fun tcRun(ctx: android.content.Context, inF: File, outF: File, ow: Int, oh: Int, vBps: Int, aBps: Int, durMs: Long, gen: Int): String? {
-    if (gen != tcGen.get()) return "CANCELADO"
+private fun tcRun(ctx: android.content.Context, inF: File, outF: File, ow: Int, oh: Int, vBps: Int, aBps: Int, durMs: Long, id: String): String? {
+    if (tcIsCancelled(id)) return "CANCELADO"
     val latch = CountDownLatch(1)
     val errRef = java.util.concurrent.atomic.AtomicReference<String?>(null)
-    tcLatch = latch
+    tcLatch = latch; tcRunningId = id
     tcMain.post {
         try {
             val enc = DefaultEncoderFactory.Builder(ctx)
@@ -165,14 +174,14 @@ private fun tcRun(ctx: android.content.Context, inF: File, outF: File, ow: Int, 
                 .setEffects(Effects(listOf(), listOf(Presentation.createForWidthAndHeight(ow, oh, Presentation.LAYOUT_SCALE_TO_FIT))))
                 .build()
             tcRunning = tr
-            if (gen != tcGen.get()) { errRef.set("CANCELADO"); tcRunning = null; latch.countDown() } else tr.start(item, outF.absolutePath)
+            if (tcIsCancelled(id)) { errRef.set("CANCELADO"); tcRunning = null; latch.countDown() } else tr.start(item, outF.absolutePath)
         } catch (e: Throwable) { errRef.set("INICIO_" + e.javaClass.simpleName); tcRunning = null; latch.countDown() }
     }
     // tope de espera: bien por encima de lo que tarda el hardware (el canvas tardaba la duración + 25 s)
-    val ok = latch.await(durMs * 2 + 60_000L, TimeUnit.MILLISECONDS)
-    tcLatch = null
+    val ok = latch.await(VideoPlan.stageWaitMs(durMs), TimeUnit.MILLISECONDS)
+    tcLatch = null; tcRunningId = null
     if (!ok) { tcMain.post { try { tcRunning?.cancel() } catch (e: Throwable) {} }; return "TIMEOUT" }
-    if (gen != tcGen.get()) return "CANCELADO"
+    if (tcIsCancelled(id)) return "CANCELADO"
     val err = errRef.get()
     if (err == null && (!outF.exists() || outF.length() <= 0L)) return "SIN_SALIDA"
     return err
@@ -180,7 +189,7 @@ private fun tcRun(ctx: android.content.Context, inF: File, outF: File, ow: Int, 
 
 // Al cerrarse el plugin (la app se destruye): cortar lo que corre y vaciar la caché propia (c2)
 internal fun NexoBlePlugin.tcCancelAll() {
-    tcGen.incrementAndGet()
+    tcAllCancelled = true
     tcMain.post { try { tcRunning?.cancel() } catch (e: Throwable) {} }
     tcLatch?.countDown()
     val dir = File(context.cacheDir, VideoPlan.DIR)

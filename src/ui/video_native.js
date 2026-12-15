@@ -22,11 +22,18 @@ function plugin() {
 export function nativeTranscodeAvailable() { return !!plugin(); }
 
 var _cur = null; // { id, cancelled }
-/** Cancela de verdad la recodificación en curso (la cola del teléfono la corta y borra sus archivos de caché). */
-export function cancelNativeTranscode() {
+/** r2 (8): tope de espera de la página = duración×4 + 180 s. Misma regla que VideoPlan.pageWatchdogMs (Kotlin: cada pasada espera
+ *  duración×2 + 60 s, dos pasadas = ×4 + 120 s, y la página suma 60 s de margen para subir la entrada): la página nunca se rinde antes
+ *  que el teléfono. Si cambias una, cambia la otra (VideoPlanTest.topesDeEspera y videonativo.js r2_8 lo vigilan). */
+export function watchdogMs(durSec) { return Math.round(durSec * 1000) * 4 + 180000; }
+
+/** Cancela de verdad UNA recodificación (r2 7: por id; la del teléfono se corta y borra sus archivos de caché; la de otro vídeo no se
+ *  toca). Sin id cancela la que esta página tiene en curso, si la hay. */
+export function cancelNativeTranscode(id) {
   var p = typeof window !== 'undefined' && window.bleInterface && window.bleInterface.nativePlugin;
-  if (_cur) _cur.cancelled = true;
-  if (p && typeof p.cancelTranscode === 'function') { try { return Promise.resolve(p.cancelTranscode({ id: _cur ? _cur.id : '' })).catch(function() {}); } catch (e) {} }
+  var tid = id || (_cur && _cur.id) || '';
+  if (_cur && (!id || _cur.id === id)) _cur.cancelled = true;
+  if (tid && p && typeof p.cancelTranscode === 'function') { try { return Promise.resolve(p.cancelTranscode({ id: tid })).catch(function() {}); } catch (e) {} }
   return Promise.resolve();
 }
 
@@ -55,9 +62,10 @@ export function nativePreview(blob, knownDuration, lim, rep) {
   var pl = plugin();
   if (!pl) { stats.sinNativo++; stats.ultimo = 'sin_nativo'; rep.nativo = 'sin_nativo'; rep.why = 'sin_nativo'; return Promise.resolve({ fail: 'sin_nativo' }); }
   var job = { id: 'v' + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36), cancelled: false }, t0 = Date.now();
-  _cur = job;
+  _cur = job; rep.nativoId = job.id; // quien llama puede cancelar ESTE trabajo con cancelNativeTranscode(rep.nativoId)
   var fail = function(e) {
     var c = codeOf(e);
+    job.cancelled = true; // r2 (6): ningún trozo más a la entrada de un trabajo que ya falló
     stats.fallo++; stats.porCodigo[c] = (stats.porCodigo[c] || 0) + 1; stats.ultimo = c;
     rep.nativo = 'nativo_fallo:' + c; rep.why = rep.nativo;
     console.warn('[VIDEO] Previa nativa falló (' + c + ', ' + (e && e.message || '') + '): se usa el canvas');
@@ -66,7 +74,7 @@ export function nativePreview(blob, knownDuration, lim, rep) {
     return { fail: rep.nativo };
   };
   var watchdog = null;
-  var guard = new Promise(function(_, rej) { watchdog = setTimeout(function() { rej({ code: 'TIMEOUT' }); }, ((knownDuration || lim.maxSeconds) * 3 + 90) * 1000); });
+  var guard = new Promise(function(_, rej) { watchdog = setTimeout(function() { rej({ code: 'TIMEOUT' }); }, lim.watchdogMs || watchdogMs(knownDuration || lim.maxSeconds)); });
   var work = (function put(off) {
     if (job.cancelled) return Promise.reject({ code: 'CANCELADO' });
     if (off >= blob.size && off > 0) return Promise.resolve();
