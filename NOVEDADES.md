@@ -40,7 +40,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3494 (15-12-2026)
+### APK 3490 (15-12-2026)
 <es-419>
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
