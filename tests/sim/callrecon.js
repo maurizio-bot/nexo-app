@@ -72,6 +72,19 @@ function mockMedia() { return { start() { return Promise.resolve({ codec: 'opus'
   r.corta_lost = !!fin && fin.reason === 'lost';
   r.llamada_cerrada = calls.call === null;
 
+  // P1·F1a (CAMBIOS revisora 08:23): por la ruta real de la respuesta, el llamante ve los códecs del que contesta aunque traigan dígitos
+  // («opus2»); antes /^[a-z,]/ los tiraba y RED y el eco iban en un solo sentido. Basura sigue fuera.
+  calls = createCalls(makeBle(NX, { net: true }), mockMedia);
+  calls.call = { id: 'cl8', nx: NX, dir: 'out', state: 'calling', key: 'k', createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: false };
+  calls.onSignal(NX, { op: 'accept', id: 'cl8', co: 'opus2,opus,ulaw' });
+  r.f1a_accept_opus2 = !!calls.call && calls.call.peerCodecs === 'opus2,opus,ulaw';
+  if (calls.call) calls._finish('ended', false);
+  calls = createCalls(makeBle(NX, { net: true }), mockMedia);
+  calls.call = { id: 'cl7', nx: NX, dir: 'out', state: 'calling', key: 'k', createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, video: false };
+  calls.onSignal(NX, { op: 'accept', id: 'cl7', co: 'opus2;<x>' });
+  r.f1a_accept_basura = !!calls.call && calls.call.peerCodecs !== 'opus2;<x>';
+  if (calls.call) calls._finish('ended', false);
+
   // 4) P1·F1a (llamada ~300 ms): eco cifrado 'p'→'q' para medir el ida y vuelta de la voz, y bytes/s por camino en el diagnóstico.
   //    Dos Calls cableados entre sí por Wi-Fi (lan:) con la misma clave; el eco solo si el par anuncia opus2.
   {
@@ -108,7 +121,7 @@ function mockMedia() { return { start() { return Promise.resolve({ codec: 'opus'
 
   const ok = r.net_link && r.net_canCall && r.net_canVideo && r.wifi_pref && r.bt_voz && r.nada_no_llama && r.diag_ok &&
     r.reconnecting && r.corta_lost && r.llamada_cerrada &&
-    r.f1a_eco_rtt && r.f1a_diag_bytes && r.f1a_q_sin_pedir && r.f1a_sin_opus2_no_manda_p;
+    r.f1a_accept_opus2 && r.f1a_accept_basura && r.f1a_eco_rtt && r.f1a_diag_bytes && r.f1a_q_sin_pedir && r.f1a_sin_opus2_no_manda_p;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLRECON ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

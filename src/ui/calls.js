@@ -789,7 +789,7 @@ export class Calls {
     }
     if (o.op === 'accept' && c.dir === 'out' && c.state === 'calling') {
       clearTimeout(self._ringTimer);
-      if (typeof o.co === 'string' && /^[a-z,]{1,40}$/.test(o.co)) c.peerCodecs = o.co; // (una build anterior no lo dice)
+      if (typeof o.co === 'string' && /^[a-z0-9,]{1,40}$/.test(o.co)) c.peerCodecs = o.co; // (una build anterior no lo dice; P1·F1a: «opus2» lleva dígito)
       self._begin(); return;
     }
     if (o.op === 'reject') { self._finish('rejected', false); return; }
