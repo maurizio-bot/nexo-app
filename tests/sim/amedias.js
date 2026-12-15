@@ -37,6 +37,8 @@ const { importSrc } = require('./srcmod');
   t += 38 * 3600000; // hace 26 h
   start('nxcccccccc', 'file_c', 95);
   start('nxeeeeeeee', 'file_e', 30);
+  // C3 (b, 14-12): fila huérfana «A MEDIAS 1 %» sin nx (progreso sin cuadreSent ni chat conocido) hace 26 h
+  fp({ fileId: 'file_g', direction: 'out', status: 'sending', percent: 1 });
   t = realNow() - 5 * 60000;
   start('nxffffffff', 'file_f', 10);
   t = realNow(); // pasaron días: `open` de file_d (75 h > OPEN_DAYS) ya podado
@@ -58,6 +60,12 @@ const { importSrc } = require('./srcmod');
   r.A4_open_podado_doble = /✓✓/.test(line('file_d')) && !/A MEDIAS/.test(line('file_d'));
   r.C1_pendiente_sigue_visible = line('file_e') !== '' && !/✓/.test(line('file_e')) && /espera/.test(line('file_e'));
   r.C2_en_curso = /en curso 10 %/.test(line('file_f'));
+  r.C3_huerfana_no_a_medias = /sin chat/.test(line('file_g')) && !/A MEDIAS/.test(line('file_g'));
+  // (c, 14-12): el ✓✓ que llega por el almacén o por cuadreStatus también cierra la etapa del archivo (líneas ARCH)
+  const E = await importSrc('core/ruta/etapas_archivo.js');
+  const ea = E.resumen('file_a'), ed = E.resumen('file_d');
+  r.C4_etapa_cerrada_por_almacen = !!ea && ea.pct === 100;
+  r.C5_etapa_cerrada_por_status = !!ed && ed.pct === 100;
   r.ningun_a_medias_falso = !/A MEDIAS/.test(L);
   r.lineas = L.split('\n');
   Date.now = realNow;

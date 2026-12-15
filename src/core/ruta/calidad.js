@@ -14,6 +14,9 @@ export const UMBRAL = Object.freeze({
   llamada: { huecoInter: 1500, huecoMalo: 4000, perdInter: 0.05, perdMalo: 0.15 }
 });
 export const HISTERESIS = Object.freeze({ BAJAR_INTER: 3, BAJAR_MALO: 2, SUBIR: 8 });
+// (a)(5) 15-12 (diag 3448: lan MALO↔bueno en 10 s): bajar a MALO en Wi-Fi o internet exige ADEMÁS que la mala racha dure HOLD_MALO_MS
+// (amortiguación, RFC 2439): un hueco de pocos segundos no mueve el camino. Solo retrasa BAJAR (tope: estos segundos); subir no cambia.
+export const HOLD_MALO_MS = Object.freeze({ lan: 8000, net: 8000 });
 var ORDEN = { b: 0, i: 1, m: 2 };
 
 function _n(x) { return typeof x === 'number' && isFinite(x); }
@@ -64,11 +67,12 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   }
   e.s = senales;
   if (lec === e.rango) { e.cand = null; e.racha = 0; return { rango: e.rango, cambio: false }; }
-  if (lec !== e.cand) { e.cand = lec; e.racha = 0; }
+  if (lec !== e.cand) { e.cand = lec; e.racha = 0; e.candDesde = now; }
   e.racha++;
   var baja = ORDEN[lec] > ORDEN[e.rango];
   var hace = baja ? (lec === 'm' ? HISTERESIS.BAJAR_MALO : HISTERESIS.BAJAR_INTER) : HISTERESIS.SUBIR;
   if (e.racha < hace) return { rango: e.rango, cambio: false };
+  if (baja && lec === 'm' && HOLD_MALO_MS[carril] && _n(now) && _n(e.candDesde) && now - e.candDesde < HOLD_MALO_MS[carril]) return { rango: e.rango, cambio: false };
   var de = e.rango; e.rango = lec; e.cand = null; e.racha = 0; e.at = now;
   return { rango: lec, cambio: true, de: de };
 };

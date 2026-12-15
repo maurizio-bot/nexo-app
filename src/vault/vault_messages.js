@@ -856,7 +856,9 @@ export async function vaultUpdateMessageStatus(contactNexoId, msgId, status, opt
       if (idx < 0) return false;
       if (onlyFrom && onlyFrom.indexOf(messages[idx].status) < 0) return true;
       // FIX v2.2.3: no degradar (p.ej. 'sent' tardío pisando 'delivered'/'read')
-      if (_statusRank(status) < _statusRank(messages[idx].status) && !(status === 'failed' && _statusRank(messages[idx].status) < 5)) return true;
+      // (a) 15-12: opts.bajar = vuelta EXPLÍCITA a ⏳ desde 'sending'/'failed' (retroceso de un archivo grande; nunca desde ✓/✓✓)
+      var _bajar = !!(opts && opts.bajar && status === 'pending' && (messages[idx].status === 'sending' || messages[idx].status === 'failed'));
+      if (!_bajar && _statusRank(status) < _statusRank(messages[idx].status) && !(status === 'failed' && _statusRank(messages[idx].status) < 5)) return true;
       var _prevSt = messages[idx].status;
       messages[idx] = Object.assign({}, messages[idx], { status: status });
       _usageNote('status', cid, messages[idx], _prevSt);
