@@ -23,18 +23,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
+- Llamadas con menos retraso: la voz sale en paquetes más cortos y, si se pierde un trozo, el siguiente lo trae de repuesto.
 </es-419>
 <it-IT>
 - I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
+- Chiamate con meno ritardo: la voce parte in pacchetti più corti e, se un pezzo si perde, il successivo ne porta una copia.
 </it-IT>
 <en-US>
 - Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
+- Calls with less delay: voice goes out in shorter packets and, if a piece is lost, the next one carries a spare copy.
 </en-US>
 <pt-BR>
 - As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
+- Chamadas com menos atraso: a voz sai em pacotes mais curtos e, se um pedaço se perde, o seguinte traz uma cópia.
 </pt-BR>
 <fr-FR>
 - Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
+- Appels avec moins de retard : la voix part en paquets plus courts et, si un morceau se perd, le suivant en apporte une copie.
 </fr-FR>
 <!-- /APK -->
 
