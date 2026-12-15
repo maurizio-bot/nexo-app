@@ -558,6 +558,7 @@ export default {
   fx3_need_pin: "Anda punya 1 kontak: atur PIN Fénix dan akun Anda akan terlindungi (kontak itu secara langsung + PIN Anda).",
   fx3_need_pin2: "⚠️ Tinggal 1 kontak: atur PIN Fénix agar tetap terlindungi.",
   fx3_pin_bad: "PIN harus 8 sampai 12 digit",
+  fx3_pin_weak: "Pilih PIN yang lebih sulit ditebak (bukan urutan atau angka berulang)",
   fx3_pin_body: "Dengan satu kontak saja, memulihkan akun akan memerlukan kontak itu secara langsung DAN PIN ini. Pilih yang akan Anda ingat (8 sampai 12 digit); Nexbeat tidak menyimpannya.",
   fx3_pin_change: "Ganti PIN Fénix",
   fx3_pin_need: "Akun ini hanya punya satu kontak: masukkan PIN Fénix Anda untuk menyelesaikan.",

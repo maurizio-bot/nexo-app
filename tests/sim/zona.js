@@ -32,6 +32,9 @@ if (cambios.length) {
   const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit', env });
   ok = r.status === 0;
 } else console.log('Zona: sin código cambiado desde el último commit.');
+// 15-12 (coordinador 19:19, rojo #3507: NetBg.kt 1001 líneas ya commiteado): las estáticas baratas (tamaño, nombres sin definir) corren
+// SIEMPRE, haya o no código sin commit (arriba solo se prueba lo que cambió desde HEAD).
+if (!require('./zona_estaticas').correr(ROOT).ok) ok = false;
 // B21 (10-12, causa medida): Kotlin cambiado → se compilan sus tipos AQUÍ (tests/kotlin-android, sin SDK de Android). PORQUÉ: el 10-12
 // el lado nativo de (b)8 se escribió sin compilar; un error de Kotlin solo salía en el CI (~40 min) o en la APK. Sin red para Gradle
 // (ese día Maven respondía 429) no se puede comprobar: se dice fuerte y el sello lo anota; un error de compilación deja la zona en rojo.

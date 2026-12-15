@@ -22,28 +22,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
-- Lo que no se envió se reintenta solo, aunque cierres la app.
+- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
 </es-419>
 <it-IT>
-- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
-- Ciò che non è stato inviato viene ritentato da solo, anche con l'app chiusa.
+- Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
+- PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
 </it-IT>
 <en-US>
-- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
-- Anything that failed to send is retried on its own, even with the app closed.
+- Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
+- Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
 </en-US>
 <pt-BR>
-- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
-- O que não foi enviado é tentado de novo sozinho, mesmo com o app fechado.
+- Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
+- PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
 </pt-BR>
 <fr-FR>
-- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
-- Ce qui n'a pas été envoyé est réessayé tout seul, même app fermée.
+- Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
+- PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3508 (15-12-2026)
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
+- Lo que no se envió se reintenta solo, aunque cierres la app.
 
 ### APK 3497 (15-12-2026)
 - Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
