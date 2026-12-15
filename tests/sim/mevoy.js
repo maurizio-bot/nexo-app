@@ -12,6 +12,10 @@
 //  M6  fallo del buzón al enviar: alcanza false al instante; vuelve con algo real de él;
 //  M7  bloquear lo limpia (y desbloquear no lo devuelve hasta un aviso firmado nuevo);
 //  M8  (c1) ningún otro camino de los hechos cambia con/sin alcanza;
+//  M10 (r2) el estado llega por _onPres con un aviso v:0 FIRMADO de verdad (identidad P-256, como SEG-2), no a mano: presSig sale de la
+//      firma verificada; sin firma (con peerPi) se descarta y no cuenta;
+//  M6b (r2) solo token FCM (sin buzón para él) y el envío por buzón se rechaza: alcanza false; no si es mi propio «Sin internet»;
+//  M6c (r2) el buzón de ARCHIVOS rechaza: alcanza false;
 //  M9  la lista (ble_ui.js) ya no escribe «En línea»/«Sin conexión» a mano: usa t() y los caminos alcanzables; la cabecera pide la vista.
 // Uso: node mevoy.js
 'use strict';
@@ -33,6 +37,7 @@ const { importSrc, buildDir } = require('./srcmod');
   const src = (f) => fs.readFileSync(path.join(buildDir, 'src', f), 'utf8');
   try {
     const { NetLink } = await importSrc('net/net_link.js');
+    const { BLE_BLOB_METHODS } = await importSrc('ui/ble_blobs.js');
     const { bleStartup } = await importSrc('ui/ble_startup.js');
     const { BLE_LINK_METHODS } = await importSrc('ui/ble_links.js');
     const bloq = await importSrc('ui/bloqueo.js');
@@ -107,6 +112,58 @@ const { importSrc, buildDir } = require('./srcmod');
       ok('M6_algo_real_lo_devuelve', al(net) === true, 'alcanza=' + al(net));
       const ok2 = mkNet(), b2 = mkBle(ok2, { falla: false }); await b2._sendViaNetMailbox(NX, 'hola', 'm2');
       ok('M6_contraprueba_con_acuse_sigue', al(ok2) === true);
+    }
+    // M6b (r2): solo token FCM (el buzón no lo cubre) y el envío por buzón se rechaza
+    { const net = mkNet(); net.mailboxOk = () => false; const b = mkBle(net, {});
+      ok('M6b_antes_alcanza_por_token', al(net) === true);
+      let err = null; try { await b._sendViaNetMailbox(NX, 'hola', 'm3'); } catch (e) { err = e; }
+      ok('M6b_rechazo', !!err);
+      ok('M6b_rechazo_apaga_alcanza', al(net) === false, 'alcanza=' + al(net));
+      const sin = mkNet(); sin.mailboxOk = () => false; sin.online = () => false; const b2 = mkBle(sin, {});
+      try { await b2._sendViaNetMailbox(NX, 'hola', 'm4'); } catch (e) {}
+      ok('M6b_mi_sin_internet_no_marca_falla', !(sin.peers.get(NX).alcFallaAt > 0), 'alcFallaAt=' + sin.peers.get(NX).alcFallaAt);
+    }
+    // M6c (r2): el buzón de archivos rechaza
+    { const net = mkNet(); const b = mkBle(net, {}); Object.assign(b, { _fileToBlobMailbox: BLE_BLOB_METHODS._fileToBlobMailbox, _blobOnlineOk: () => false });
+      net.mailboxFilesOk = () => true;
+      b.ackSystem._sendFileViaBlobMailbox = () => Promise.reject(Object.assign(new Error('Buzón de archivos no disponible'), { code: 'PEER_ABSENT' }));
+      ok('M6c_antes_alcanza', al(net) === true);
+      let err = null, pr = null; try { pr = b._fileToBlobMailbox(NX, 'f1', 'QUJD', {}, false, true); await pr; } catch (e) { err = e; }
+      ok('M6c_se_envio_por_buzon_y_rechazo', !!pr && !!err, 'pr=' + !!pr);
+      ok('M6c_rechazo_apaga_alcanza', al(net) === false, 'alcanza=' + al(net));
+    }
+    // M10 (r2): por _onPres con un aviso v:0 FIRMADO de verdad
+    { const D = path.join(__dirname, '.deps/node_modules/@noble');
+      const { p256 } = await import(path.join(D, 'curves/nist.js')); const { schnorr } = await import(path.join(D, 'curves/secp256k1.js'));
+      const { hmac } = await import(path.join(D, 'hashes/hmac.js')); const { sha256 } = await import(path.join(D, 'hashes/sha2.js'));
+      const hx = (u) => Buffer.from(u).toString('hex'), b64 = (u) => Buffer.from(u).toString('base64');
+      const N = 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n;
+      const idSk = p256.utils.randomSecretKey ? p256.utils.randomSecretKey() : p256.utils.randomPrivateKey(), idPub = p256.getPublicKey(idSk, false);
+      const raw = Buffer.alloc(32, 7), PW = 6 * 3600000;
+      const mk = (firmar) => {
+        const net = mkNet(); const p = net.peers.get(NX); Object.assign(p, { presT: 0, presV: true, presSig: false, lastRx: Date.now() - 3 * MIN });
+        net._netContacts = () => [{ nexoId: NX, publicKey: b64(idPub) }];
+        net.state.peerPres = { [NX]: b64(raw) }; net.state.peerPi = {}; net.state.peerPresT = {};
+        net._deliver = noop; net._presAuthors(net._netContacts()); return net;
+      };
+      const aviso = async (net, firmar, t) => {
+        const w = Math.floor(Date.now() / PW), sk = Buffer.from((BigInt('0x' + hx(hmac(sha256, raw, Buffer.from('pres|' + w)))) % (N - 1n) + 1n).toString(16).padStart(64, '0'), 'hex');
+        const pub = hx(schnorr.getPublicKey(sk));
+        let txt = JSON.stringify({ t, v: 0, pv: 1, w: 0 });
+        if (firmar) { const sg = p256.sign(new TextEncoder().encode('NEXO-PRES-ID-v1|' + w + '|' + pub + '|' + txt), idSk, { prehash: true, format: 'compact' }); txt = txt.slice(0, -1) + ',"is":"' + b64(sg) + '"}'; }
+        const key = await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt']), iv = crypto.getRandomValues(new Uint8Array(12));
+        const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: Buffer.from('NEXO-PRES|' + w) }, key, Buffer.from(txt)));
+        await net._onPres({ id: 'x' + t, pubkey: pub, kind: 30078, created_at: Math.floor(Date.now() / 1000), tags: [['d', 'nx']], content: Buffer.concat([Buffer.from(iv), Buffer.from(ct)]).toString('base64') });
+      };
+      const n1 = mk(); n1.state.peerPi[NX] = 1; // ya me dijo que firma
+      await aviso(n1, true, Date.now() - 2 * MIN);
+      const p1 = n1.peers.get(NX);
+      ok('M10_firmado_entra_por_onPres', p1.presV === false && p1.presSig === true, 'presV=' + p1.presV + ' presSig=' + p1.presSig + ' presT=' + p1.presT);
+      ok('M10_firmado_alcanza', al(n1) === true, 'alcanza=' + al(n1));
+      const n2 = mk(); n2.state.peerPi[NX] = 1; await aviso(n2, false, Date.now() - 2 * MIN);
+      ok('M10_sin_firma_se_descarta_y_no_alcanza', !(n2.peers.get(NX).presT > 0) && al(n2) === false, 'presT=' + n2.peers.get(NX).presT + ' alcanza=' + al(n2));
+      const n3 = mk(); await aviso(n3, false, Date.now() - 2 * MIN); // build vieja: nunca dijo que firma
+      ok('M10_sin_firma_y_sin_peerPi_no_cuenta', n3.peers.get(NX).presSig === false && al(n3) === false, 'presSig=' + n3.peers.get(NX).presSig);
     }
     // M7: bloquear
     { const net = mkNet(); global.window.bleInterface = { net, renderContactsList: noop };
