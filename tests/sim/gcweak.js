@@ -140,6 +140,15 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   await sleep(80); r.R1_vieja_no_abre = !(gA.oldVer && gA.oldVer[P2.B.nx]);
   r.R2_sin_aviso_a_quien_salio = !P2.D.inst.gc;
   hangAll(P2); await sleep(100);
+  // R7 (validador 18:10, r2): quien colgó conoce la llave vieja (g.prevKey dentro de _prevKeyFor): su 'offer' con ella NO lo vuelve a meter al roster
+  const P7 = await call(['A', 'B', 'C', 'D']); await speak(P7, ['A', 'B', 'C', 'D'], 600);
+  const g7 = P7.A.inst.gc, k7 = g7.key, gid7 = g7.gid, dx = P7.D.nx;
+  P7.D.inst.hangup(); await sleep(900); // sale D: se rota la llave (la vieja queda como prevKey 4–8 s)
+  const dentro = () => !!P7.A.inst.gc && P7.A.inst.gc.roster.has(dx);
+  r.R7_antes = !dentro() && P7.A.inst.gc.key !== k7;
+  P7.A.inst.onSignal(dx, { op: 'offer', from: dx, gid: gid7, k: P7.A.inst.gc.prevKey, ts: Date.now() }); const dentroYa = dentro(); await sleep(150);
+  r.R7_offer_vieja_descartada = !dentroYa; // (mirar al instante: después el tramo muerto de D lo vuelve a sacar)
+  hangAll(P7); await sleep(100);
   // R3 (CAMBIOS 16:02 a): un miembro que NO es el rotador manda 'rekey' → no se acepta
   const P3 = await call(['A', 'B', 'C']); await speak(P3, ['A', 'B', 'C'], 600);
   const ids = ['A', 'B', 'C'].map((k) => P3[k].nx).sort(), noRot = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[2]), otro = ['A', 'B', 'C'].find((k) => P3[k].nx === ids[1]);
@@ -171,7 +180,7 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   hangAll(P5); await sleep(100);
   r.R1 = r.R1_rota && r.R1_todos_misma && r.R1_vieja_no_abre;
   r.W1 = r.W1_lk && !r.W1_marca_tras_lk; r.W2 = r.W2_marcado;
-  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota ? 'OK' : 'FALLO';
+  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada ? 'OK' : 'FALLO';
   hangAll(P); await sleep(150);
   console.log('GCWEAK ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);

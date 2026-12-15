@@ -691,7 +691,7 @@ export class GroupCall {
     // Auditoría 23-11 (G-O4): abrir un tramo (offer/accept) solo quien está en la llamada, o quien entra TARDE (lo agregó otro: los
     // demás aún no lo tienen en su lista) y lo prueba con la clave de la llamada, que solo da con la invitación alguien de dentro (la
     // señal va cifrada E2E y solo a quien ya la tiene). Antes cualquier contacto con el id de la llamada se metía sin invitación.
-    if ((o.op === 'offer' || o.op === 'accept') && !g.roster.has(nx) && !(o.op === 'offer' && typeof o.k === 'string' && !!g.key && (o.k === g.key || (self._prevKeyFor(nx) && o.k === g.prevKey))) ) {
+    if ((o.op === 'offer' || o.op === 'accept') && !g.roster.has(nx) && !(o.op === 'offer' && typeof o.k === 'string' && !!g.key && (o.k === g.key || (self._prevKeyFor(nx) && o.k === g.prevKey && !self._salioConPrev(nx)))) ) {
       console.warn('[GCALL] ' + o.op + ' de ' + nx + ' descartado: no está en la llamada'); return;
     }
     g.roster.add(nx);
@@ -777,6 +777,12 @@ export class GroupCall {
   // 1-a-1 (la misma E2E que lleva la llave en 'invite') y cada quien confirma con 'rekeyok'. Sin confirmar se REINTENTA (cada 3 s, 15 veces)
   // y no corta a nadie: la llave anterior se sigue aceptando a quien no ha confirmado hasta REKEY_PEND_MS (60 s); a los demás, REKEY_GRACE_MS (4 s).
   // Con llave de tramo (lkOk) la común ya no se acepta de todos modos: esto cierra la ventana «weak» y las llamadas con tramos sin lk.
+  // S6 r2 (validador 18:10): quien COLGÓ conoce la llave que se rota por su salida: su 'offer' con esa llave (prevKey) no lo vuelve al roster.
+  // g.salio[X] = época (keyEp) en que salió; prevKey es de la época keyEp-1: la conocía si salió en esa época o después. Con la llave actual
+  // (g.key) sí vale: solo la da una invitación nueva.
+  _salioConPrev(nx) {
+    var g = this.gc, e = g && g.salio && g.salio[nx]; return e !== undefined && e >= (g.keyEp || 0) - 1;
+  }
   _prevKeyFor(nx) {
     var g = this.gc; if (!g || !g.prevCrypto) return null; var now = Date.now();
     if (now < (g.prevUntil || 0) || (g.rekeyPend && g.rekeyPend[nx] && now < (g.prevMax || 0))) return g.prevCrypto;
@@ -827,6 +833,7 @@ export class GroupCall {
   _dropLeg(nx) {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
+    (g.salio = g.salio || {})[nx] = g.keyEp || 0; // S6 r2: salió en esta época (ver _salioConPrev)
     g.roster.delete(nx);
     this._vForget(nx); // CAMBIOS 07:10 punto 3: su nº se olvida (al volver trae época nueva; lo de antes no entra)
     [g.relWin, g.bl, g.bbad].forEach(function(m) { if (m) Object.keys(m).forEach(function(k) { if (k.split('>')[0] === nx) delete m[k]; }); });
