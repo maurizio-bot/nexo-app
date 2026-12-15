@@ -6,7 +6,7 @@
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
 ## Ahora — A (cola S) · session_011rdCWWHnQbBgFmFfK4g8w6 (A8; 15-12 11:20 UTC = 05:20 México)
 - Revisora session_011rdCWXfC3zXSMkoQG7ngCX. Worktrees: /home/user/wt-s10, wt-s13, wt-r10, wt-docs (NEXOCHAT). Privado en /home/user/nexo-private.
-- **S13 P-28** claude/s13-p28 → **rev/8f39312 en CI** (NOVEDADES: bloque 3483 al historial + línea P-28). Verde → `subir.js publicar 8f39312`.
+- **S13 P-28** publicada: rev/8f39312 → NEXOCHAT 995054d, **APK 3486**. Antes: (NOVEDADES: bloque 3483 al historial + línea P-28). Verde → `subir.js publicar 8f39312`.
 - **S10+S6** claude/s10-entrega e6ef79b: rojo #3481 con causa raíz (bigShaDe buscaba big.h en attachmentMeta; el receptor guarda el grande con la meta en content → nunca había sha por WD/LAN/L2) + prueba compara _nid. Antes: #3478 (diaghora sin corte sembrado; P-29 WD 4 MB<tope en línea → 24 MB) y v1 39a376e (CONFIRMADO 23004ee). **Lanzar a rev/* en cuanto salga S13 del CI.**
 - **P1·S1 R-10** claude/s14-r10 768b2b2: r3 f9945ea APROBADO 10:50 (falta CONFIRMADO validador); r4 = los 2 menores (roja R10_rate_sin_huerfanas).
 - **P2·S3 tanda 1** claude/s15-s3 63dd44b: falta revisión + validador.
