@@ -139,7 +139,7 @@ async function reqButton(p, fromName, which) {
   r.N5_bt_otra_llave_descartada = !isContact(A, D) && !inbox(A).some((x) => x.id === nxOf(D));
   // (como en el CI lento: su kx aún no llegó, no hay llave «dicha de cerca» con la que comparar)
   { const kxD = (A.win.bleInterface._kxPeers || new Map()).get(nxOf(D)), pkD = kxD && kxD.pk; if (kxD) kxD.pk = '';
-    A.win.bleInterface._onNetRequest({ id: nxOf(D), pk: fakePk, name: 'D', kind: 'acc' });
+    A.win.bleInterface._onNetRequest({ id: nxOf(D), pk: fakePk, name: 'D', kind: 'acc', sgOk: true }); // S8: sin firma ni esa llave guardada se descarta antes (s8buzon B4)
     if (kxD) kxD.pk = pkD; }
   await sleep(300);
   r.N5_internet_otra_llave_a_confirmar = !isContact(A, D) && !!inbox(A).find((x) => x.id === nxOf(D) && x.acc === true);

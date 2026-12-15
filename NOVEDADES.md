@@ -23,7 +23,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Arreglado: recuperar los mensajes que faltan ya no falla cuando la respuesta tarda en llegar o la app se reinició entre medias.
+- Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
 </es-419>
+<it-IT>
+- I tuoi dati salvati nel telefono passano a una cifratura più forte, separata per tipo (chiavi, contatti, messaggi); lo fa da sola all'apertura.
+</it-IT>
+<en-US>
+- Data saved on your phone moves to stronger encryption, separated by type (keys, contacts, messages); the app does it on its own when opened.
+</en-US>
+<pt-BR>
+- Seus dados salvos no telefone passam a uma criptografia mais forte, separada por tipo (chaves, contatos, mensagens); o app faz isso sozinho.
+</pt-BR>
+<fr-FR>
+- Les données enregistrées sur ton téléphone passent à un chiffrement plus fort, séparé par type (clés, contacts, messages) ; l'appli le fait seule.
+</fr-FR>
 <!-- /APK -->
 
 ## Historial

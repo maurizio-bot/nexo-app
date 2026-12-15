@@ -157,7 +157,10 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
   const { NetLink } = await importSrc('net/net_link.js');
   if (!global.window) global.window = { crypto: globalThis.crypto };
   const e2e = await importSrc('vault/e2e_crypto.js'); await e2e.initE2E();
-  const other = new NetLink({ localNexoId: 'nx5555aaaa' }); other.online = () => true;
+  // S8 (E-7/P-12): una cuenta nueva (ID que sale de su clave) y firmada; una con ID al azar y sin firma se descarta a propósito
+  const { nexoIdFromPk } = await importSrc('ui/ble_helpers.js');
+  const idOtro = String(await nexoIdFromPk(e2e.e2eMyPublicKey())).toLowerCase();
+  const other = new NetLink({ localNexoId: idOtro }); other.online = () => true;
   let evC = null; other._publish = (e) => { evC = e; return Promise.resolve(); };
   await other.sendRequest(idB, 'req', 'Cinco', {});
   setVisible(B, false); // oculta
@@ -165,7 +168,7 @@ const VOSEO = /(^|[^a-záéíóúüñ])(mirá|confirmá|tocá|aceptá|abrí|pod�
   r.S5_buzon_en_reqTags = netB.reqTags.size;
   nB.netBgInbox = [JSON.stringify(evC)];
   await netB._drainBg();
-  r.S5_ok = r.S5_buzon_en_reqTags === 0 && B.bi.pendingRequests().some((x) => x.id === 'nx5555aaaa');
+  r.S5_ok = r.S5_buzon_en_reqTags === 0 && B.bi.pendingRequests().some((x) => x.id === idOtro);
 
   // S6: A (mandó la solicitud a B) a segundo plano: su parte nativa sabe que espera la respuesta de B
   setVisible(A, false); await sleep(800);
