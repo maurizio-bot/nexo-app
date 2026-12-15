@@ -94,14 +94,11 @@ let cob = null; try { cob = require('./cobertura_baja').baja(); } catch (e) { co
 if (cob) {
   for (const [f, r] of ZM.elige({ base, changed, mapa: cob.mapa, edadH: cob.edadH })) if (files.includes(f)) add(f, r);
   console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
-} else console.log('✗ SIN MAPA DE COBERTURA (B16): elige con la regla D (palabras del nombre), MUCHO más lenta (10-12: 244 de 549 pruebas, ~65 min por 2 archivos). Causa: `node tests/sim/cobertura_baja.js`; arréglala antes de seguir, no la esperes.');
-// D. transporte
-const T_BT = /bluetooth|jump|puente|zombi|lpvida|enlace|btonoff/i, T_NET = /internet|relé|rele|puente|buzón|saludo|tor\b|wi-?fi/i;
-if (!cob) for (const s of scen) {
-  const head = s.file + ' ' + s.name.slice(0, 70); // el principio del nombre dice el tema; el resto es la historia del caso
-  if (zoneBt && T_BT.test(head)) add(s.file, 'Bluetooth y cambió esa parte del envío');
-  if (zoneNet && T_NET.test(head)) add(s.file, 'internet y cambió esa parte del envío');
 }
+// D. transporte, solo para lo que el mapa no conoce (15-12: pruebas nuevas fuera del mapa, o TODAS si no hay mapa o es viejo → aviso visible)
+const RF = ZM.respaldoFuera({ scen, mapa: cob && cob.mapa, zoneBt, zoneNet, edadH: cob && cob.edadH });
+for (const [f, r] of RF.elegidas) add(f, r);
+if (RF.aviso) console.log(RF.aviso);
 
 // PREPUSH_SOLO=a.js|b.js: solo para probar el propio prepush (que retome tras un reinicio) sin correr cientos de pruebas
 let sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files.filter((f) => why.has(f));
