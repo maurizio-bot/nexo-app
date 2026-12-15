@@ -82,6 +82,7 @@ const { importSrc } = require('./srcmod');
   const int9a = int9; // relé lleno: 1 intento, sin tormenta de reintentos
   await new Promise((res) => setTimeout(res, 300));
   ok('K9b_rele_lleno_sin_tormenta', int9a === 1 && int9 === 1, 'intentos=' + int9);
+  ok('K9c_sendKeyMsg_da_false_si_el_rele_rechaza', (await S9.sendKeyMsg('nx5r0000b9', 'kq').catch(() => 'lanzó')) === false);
   falla9 = false; ble9._netKeyAskAll();
   await new Promise((res) => setTimeout(res, 300));
   ok('K9_sin_red_y_rele_fallido_no_gastan_turno', a9 === false && a9b === true && pub9 === 1, 'a9=' + a9 + ' a9b=' + a9b + ' pub=' + pub9);
