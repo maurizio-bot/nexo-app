@@ -1,18 +1,21 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.
 </es-419>
+<it-IT>
+- Più sicurezza nel recupero dell'account con i contatti di fiducia: ora è attivo per tutti e il blocco di un contatto che sospetta del recupero scade dopo 7 giorni, così nessuno resta bloccato per sempre.
+</it-IT>
+<en-US>
+- More security when recovering your account with trusted contacts: it is now on for everyone, and a contact's block on a suspicious recovery expires after 7 days, so no one stays locked out for good.
+</en-US>
+<pt-BR>
+- Mais segurança ao recuperar sua conta com contatos de confiança: agora está ativada para todos e o bloqueio de um contato que desconfia da recuperação expira em 7 dias, assim ninguém fica bloqueado para sempre.
+</pt-BR>
+<fr-FR>
+- Plus de sécurité pour récupérer ton compte avec tes contacts de confiance : c'est maintenant activé pour tous et le blocage d'un contact qui se méfie de la récupération expire après 7 jours, personne ne reste bloqué pour toujours.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -39,6 +42,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3497 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 
 ### APK 3490 (15-12-2026)
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
