@@ -152,7 +152,11 @@ object NetBgHome {
             bg.setNet(if (n == null) "none" else netType(cm.getNetworkCapabilities(n)))
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { bg.setNet(netType(caps)) }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    bg.setNet(netType(caps))
+                    // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
+                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
+                }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
                 override fun onLost(network: Network) { try { if (cm.activeNetwork == null) bg.setNet("none") } catch (e: Exception) { } }
             }

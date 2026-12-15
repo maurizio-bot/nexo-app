@@ -22,6 +22,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Lo que no se pudo enviar lo reintenta la app sola, poco a poco, en cuanto haya internet o Bluetooth, aunque esté cerrada.
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
 </es-419>

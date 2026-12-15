@@ -416,6 +416,8 @@ class NetBg(
         }
         if (running) synchronized(lock) { lock.notifyAll() }
     }
+    private val kickGate = OutboxRitmo.Antirrebote() // F6 r1: hay camino (internet validado, BT encendido): repaso YA, antirrebote 5 s
+    fun outboxKick(why: String) { if (running && kickGate.deja(System.currentTimeMillis(), outbox.size() == 0)) { log("Bandeja de salida: ${outbox.size()} pendiente(s) y hay camino ($why): repaso ya"); synchronized(lock) { relays.values.forEach { if (it.ws?.open != true) it.retryAt = 0L }; lock.notifyAll() } } }
     // 3204: el tipo de la red por defecto del teléfono (NetChange.typeOf, o "none"): con datos móviles se escuchan solo 2 relés
     fun setNet(type: String) {
         // 30-11: al volver la red tras «sin red», lo que fallaba era el teléfono, no los relés: se olvidan los fallos y se intenta ya
@@ -523,7 +525,7 @@ class NetBg(
         val due = outbox.due(now) { id -> changed = true; log("Bandeja de salida: $id lleva más de 7 días sin poder salir: se deja (sigue ⏳ en la app)") }
         if (due.isNotEmpty() && synchronized(lock) { relays.values.any { it.ws?.open == true } }) {
             val byNx = contacts.associateBy { it.nx }
-            for (x in due) {
+            for (x in OutboxRitmo.elegir(due.filter { byNx.containsKey(it.nx) }) { it.nx }) { // F6 r1: ≤ TOPE_PASE por repaso, sin ráfaga
                 if (!running) break
                 val c = byNx[x.nx] ?: continue // aún no es contacto por internet (sin clave de pareja): espera
                 try {
@@ -690,7 +692,7 @@ class NetBg(
                 r.gapAsked = false // si se pedía lo de cuando estuvo soltado y no llegó al final (EOSE), se vuelve a pedir
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
                 r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
-                r.retryAt = now + NetBgBackoff.retryDelayMs(r.fails)
+                r.retryAt = now + NetBgBackoff.conJitter(NetBgBackoff.retryDelayMs(r.fails), Math.random()) // F6 r1: sin ráfaga
                 if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s)" else ""))
                 // 3204: con datos móviles, el siguiente de la lista entra ya (sin esperar a la vuelta del bucle)
                 if (running && cell) synchronized(lock) { lock.notifyAll() }
@@ -943,7 +945,6 @@ class NetBg(
         if (r.ws?.send(frame) != true) return false
         synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) }; return true
     }
-
     // ===== 06-12: 2 copias por sobre (RelayPolicy.Copias) =====
     private class CopiasEnvio(val c: RelayPolicy.Copias, val frame: String, val nx: String, val t0: Long, val byUrl: Map<String, Relay>)
     private val copias = HashMap<String, CopiasEnvio>()
