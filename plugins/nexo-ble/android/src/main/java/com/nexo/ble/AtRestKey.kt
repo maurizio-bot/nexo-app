@@ -31,7 +31,17 @@ object AtRestKey {
     /** S5/E-4 (condición 5): la marca «cerrado» (AtRestStore.Book) = un alias propio del AndroidKeyStore. PORQUÉ: quien escribe los
      *  archivos de la app (respaldo, adb) también escribe las preferencias; el Keystore no se escribe así, y containsAlias responde
      *  igual en todos los procesos (la app, NetBgHome, BleSinApp). La clave no se usa para nada: su existencia es la marca. */
+    private const val V2_ALIAS = "nexo_at_rest_v2_v1"
+    private fun marca(alias: String) = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+        init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(128).build())
+        generateKey()
+    }
     fun book(ctx: Context): AtRestStore.Book = object : AtRestStore.Book {
+        // S5 Eb: la marca «v2» (0 NXE1; desde ahí un NXE1 es una vuelta atrás) va igual que «cerrado»: un alias propio del Keystore
+        @Volatile private var seenV2 = false
+        override fun v2(): Boolean = seenV2 || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(V2_ALIAS).also { seenV2 = it } } catch (e: Throwable) { false }
+        override fun setV2() { marca(V2_ALIAS) }
         @Volatile private var seen = false // solo pasa de 0 a 1: vista una vez, no se vuelve a preguntar al Keystore en cada lectura
         override fun closed(): Boolean = seen || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(CLOSED_ALIAS).also { seen = it } } catch (e: Throwable) { false }
         override fun setClosed() {
@@ -57,6 +67,7 @@ object AtRestKey {
         try { ctx.deleteSharedPreferences(PREFS) } catch (e: Throwable) { }
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) } catch (e: Throwable) { }
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(CLOSED_ALIAS) } catch (e: Throwable) { } // S5: cuenta nueva = sin marca
+        try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V2_ALIAS) } catch (e: Throwable) { } // S5: cuenta nueva = sin marca
     }
 
     /**

@@ -24,9 +24,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Arreglado: un mensaje con una sola palomita (✓) que no llegaba vuelve a salir solo por el camino que haya (internet, Bluetooth o Wi-Fi) hasta que llegue (✓✓); también fotos y archivos, al abrir la app y al deslizar el chat.
 </es-419>
+<it-IT>
+- Corretto: un messaggio con una sola spunta (✓) che non arrivava riparte da solo per la via disponibile (internet, Bluetooth o Wi-Fi) finché non arriva (✓✓); anche foto e file, all'apertura dell'app e scorrendo la chat.
+</it-IT>
+<en-US>
+- Fixed: a message with a single check (✓) that never arrived goes out again on its own over whatever path there is (internet, Bluetooth or Wi-Fi) until it arrives (✓✓); photos and files too, when opening the app and when scrolling the chat.
+</en-US>
+<pt-BR>
+- Corrigido: uma mensagem com um só tique (✓) que não chegava volta a sair sozinha pelo caminho que houver (internet, Bluetooth ou Wi-Fi) até chegar (✓✓); também fotos e arquivos, ao abrir o app e ao rolar o chat.
+</pt-BR>
+<fr-FR>
+- Corrigé : un message avec une seule coche (✓) qui n'arrivait pas repart tout seul par le chemin disponible (internet, Bluetooth ou Wi-Fi) jusqu'à ce qu'il arrive (✓✓) ; photos et fichiers aussi, à l'ouverture de l'appli et en faisant défiler la discussion.
+</fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3457 (14-12-2026)
+- Tus datos guardados en el teléfono pasan a un cifrado más fuerte, separado por tipo (claves, contactos, mensajes); lo pasa sola al abrir la app.
+
+### APK 3448 (14-12-2026)
+- Más seguridad al agregar a alguien de cerca: el teléfono prueba que es quien dice ser; si no puede probarlo (por ejemplo, con una versión anterior de la app), la solicitud queda para que la aceptes tú y su llave se marca «sin verificar» hasta que comparen el número de seguridad o el QR.
 
 ### APK 3438 (14-12-2026)
 - Más datos internos (sin contenido ni nombres) para medir cuándo y por qué un mensaje o archivo cambia de camino.

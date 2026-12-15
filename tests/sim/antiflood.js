@@ -55,7 +55,7 @@ const idN = (i) => 'nx' + ('0000000' + i.toString(36)).slice(-8);
   //     orígenes distintos, solo 5 entran al buzón. (Antes: las 30, sin límite.)
   try { A.win.localStorage.setItem('nexo_req_in', '[]'); } catch (e) {}
   reset(); setCfg({ min: 0, win: 999999, max: 5 });
-  for (let i = 0; i < 30; i++) bi._onNetRequest({ id: idN(i), pk: pk88, name: 'bot' + i, kind: 'req' });
+  for (let i = 0; i < 30; i++) bi._onNetRequest({ id: idN(i), pk: pk88, name: 'bot' + i, kind: 'req', sgOk: true }); // S8: firmadas (las sin firma ni se miran)
   r.flood_entraron = inboxLen();
   r.flood_cortado = r.flood_entraron === 5;
 
