@@ -276,16 +276,7 @@ export const bleStartup = {
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
     if (bt && !(opts && opts.ligero)) { // E6a1 (CAMBIOS 7b3c49d del validador, 2): _caminoListo no recorre lo pendiente
-      try {
-        var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
-        var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
-        // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
-        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
-        // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
-        // ble_ack.js hasActiveTransferOn
-        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
-        if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
-      } catch (e) { _rutaErr(this, 'sinAvance', e); }
+      try { var sav = this._bleSinAvanceMs(bt); if (sav != null) h.sinAvance = { ble: sav }; } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
@@ -339,6 +330,18 @@ export const bleStartup = {
     var it = h.inter || {}, bu = h.bueno || {};
     if (it[camino] && otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && !it[c] && bu[c] === true; })) return false;
     return true;
+  },
+  // Cuánto lleva el Bluetooth `bt` SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace); null si no hay nada pendiente.
+  // F5 e4: lo usan _rutaHechos (sinAvance) y calidad_live (mi medida: «b» sin acuse en sinAckMs = intermedio, diag 3224).
+  _bleSinAvanceMs(bt) {
+    var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
+    var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
+    // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
+    if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
+    // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
+    // ble_ack.js hasActiveTransferOn
+    if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
+    return viejo ? Math.max(0, Date.now() - viejo) : null;
   },
   // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea
   // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.

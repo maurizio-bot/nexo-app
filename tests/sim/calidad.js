@@ -378,6 +378,19 @@ const { importSrc } = require('./srcmod');
       r.F5_sonda_sin_medida = (sin == null || sin === '') && con === 'b';
       if (!r.F5_sonda_sin_medida) r.f5son = { sin, con };
     }
+    // F5 e4 (roja, diag 3224): yo «b» pero lo enviado por Bluetooth sigue sin ✓ pasado sinAckMs (8 s) = INTERMEDIO propio; con su «m» de pista
+    // basta 5 s para dejarlo (interSostenido). Con ✓ a tiempo (2 s) sigue «b».
+    {
+      let sa = 2000; const be = { ...bq, _linkView: new Map([[NQ, { state: 'LISTO', rttMs: 80 }]]), _bleSinAvanceMs: () => sa };
+      const QE = new CalidadLive(be); const T0 = Date.now();
+      QE.tick(T0); const b1 = QE.rangoDe(NQ, 'ble');
+      sa = 9000; QE.tick(T0 + 1000); const i1 = QE.rangoDe(NQ, 'ble');
+      QE.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 2000, c: 'ble', r: 'm', alt: [] }, MQ);
+      QE.tick(T0 + 2000); const sost = [QE.interSostenido(NQ, 'ble', T0 + 1000 + 4000), QE.interSostenido(NQ, 'ble', T0 + 1000 + 5000)];
+      clearInterval(QE._rafTimer);
+      r.F5_acuse_asimetrico = b1 === 'b' && i1 === 'i' && !sost[0] && sost[1];
+      if (!r.F5_acuse_asimetrico) r.f5ac = { b1, i1, sost };
+    }
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }
   // Q17 (diag. automático S24 3232 06-12 13:14, Vivo «ble→net→ble→net» en 46 s): el enlace se cae (13:13:54, ble→net), vuelve a los

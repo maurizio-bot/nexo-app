@@ -8,6 +8,7 @@
 // pérdida del Bluetooth = huecos al recibir (E1b).
 import { Calidad, alternativa, peor } from '../core/ruta/calidad.js';
 import { _normMac } from './ble_helpers.js';
+import { sinAckMs } from '../core/ruta/calendario.js'; // F5 e4: el plazo «sin ✓» único
 
 var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
 // 06-12 (diag. automático S24 3232 13:14, Vivo «ble→net→ble→net» en 46 s): tras CAERSE el Bluetooth con un contacto, el enlace que
@@ -509,6 +510,10 @@ CalidadLive.prototype.tick = function(now) {
       vistos[nx] = 1;
       var r = self.rssi.get(nx), sen = { rtt: typeof s.rttMs === 'number' ? s.rttMs : -1 };
       if (r && now - r.at < RSSI_VIGENTE_MS) { sen.rssi = r.media; sen.pend = r.pend; }
+      try { // F5 e4 (diag 3224): mi «b» pero lo enviado por ese Bluetooth sigue sin ✓ pasado sinAckMs → intermedio propio
+        var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null, sa = bt && typeof ble._bleSinAvanceMs === 'function' ? ble._bleSinAvanceMs(bt) : null;
+        if (sa != null && sa > sinAckMs()) sen.sinAck = true;
+      } catch (e) {}
       var pq = self.perd && self.perd.get(nx);
       if (pq && now - pq.at < 60000) sen.perdida = pq.f;
       var pb = self._prueba && self._prueba.get(nx);
