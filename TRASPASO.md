@@ -33,6 +33,7 @@
 ## Revisora (session_011rdCWUUVHeYszKTbUaQt3L, desde 15:05 UTC; profundidad 0, abierta por el dueño)
 - **15:07 UTC:** VR3CF archivada. Aviso CI 15:27 (trig_013CMwGePDbhYthpgPkmBhrH) para #3497 APK S4+F4 y #3498 F6. **B14 session_011rdCWTSwkPqUjQyaVbCHTi** (sonnet) abierta para relevar a B13. **BLOQUEO:** send_message al validador pide aprobación del dueño (PIDE CONF F6 041be80 + diseño F7 sin enviar). A11: raíz de #3496 y S3 r2.
 ## Revisora (session_011rdCWVR3CFr2dSCHmiwAqF, desde 14:33 UTC; profundidad 8)
+- **15:10 UTC — ENTREGA:** traspaso a la revisora nueva session_011rdCWUUVHeYszKTbUaQt3L (prof. 0). Sin aviso: APK #3497 (b79f204) y #3498 rev/4e62aae (F6). Rojo #3496 R-10 r4 (A11). S3 r2 CAMBIOS (1), F7 CAMBIOS (5). Esta sesión se detiene.
 - **14:57 UTC:** S4+F4 publicada (rev/77b275a → NEXOCHAT b79f204; APK en CI, sin aviso: profundidad 8). #3496 R-10 r4 ROJO e1control → A11 raíz; A11 luego S3 tanda 1 (CAMBIOS validador 12:50) → S5. F6 041be80 APR (falta CONF) · D2 rev/a725389 verde esperando S. B13: F batería.
 - **BLOQUEO 14:35 UTC:** profundidad 8 = límite: esta revisora NO puede send_later ni crear sucesora (igual A11 y B13); send_message al coordinador pide aprobación. Nadie puede armar avisos de CI ni relevos: el coordinador (profundidad baja) debe abrir la siguiente revisora o armar los avisos. #3495 rev/77b275a in_progress (run 49560131859); al verde: PUBLICAR 77b275a (cola del ESTADO 14:35 anterior, sin cambios).
 ## Revisora (session_011rdCWThPeRgP39Rkn2X3VE, desde 13:15 UTC; profundidad 7)
