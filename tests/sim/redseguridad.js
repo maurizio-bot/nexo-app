@@ -122,10 +122,10 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // ---- P-28 ----
   {
     const bi = A.win.bleInterface, ack = bi.ackSystem, dev = 'BB:BB:BB:BB:BB:02';
-    const salidas = [], salidasRaw = [];
+    const salidas = [], salidasRaw = [], salDev = [], dev2 = 'CC:CC:CC:CC:CC:03';
     const nm0 = bi._sendMessageNative, nr0 = bi._sendRawNative;
-    bi._sendMessageNative = function (d, c) { salidas.push(String(c)); return Promise.resolve({ mode: 'sent' }); };
-    bi._sendRawNative = function (d, c) { salidasRaw.push(String(c)); return Promise.resolve({ mode: 'sent' }); };
+    bi._sendMessageNative = function (d, c) { salidas.push(String(c)); salDev.push(d + '|' + c); return Promise.resolve({ mode: 'sent' }); };
+    bi._sendRawNative = function (d, c) { salidasRaw.push(String(c)); salDev.push(d + '|' + c); return Promise.resolve({ mode: 'sent' }); };
     const fin = (pr) => { const o = { s: null }; pr.then(() => { o.s = 'ok'; }, () => { o.s = 'rechazada'; }); return o; };
     const limpia = (id) => { const e = ack.pendingAcks.get(id); if (e) { clearTimeout(e.timer); ack.pendingAcks.delete(id); try { e.resolve(); } catch (x) {} } };
     // P1
@@ -165,10 +165,23 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
     r.P3_sin_opt_rechazado = f3.s === 'rechazada' && !salidas.some((x) => x.indexOf('CLARO_SIN_OPT_P28') >= 0);
     r.P3_puente_sale = salidas.some((x) => x.indexOf('CLARO_PUENTE_P28') >= 0);
     limpia(id4);
+    // P4: mismo id a OTRO hop (deviceId distinto): sale por el nuevo y el ack del id resuelve a los dos; mismo hop: misma promesa
+    const id5 = 'msgp28hop' + Date.now(), id6 = 'msgp28jmp' + Date.now();
+    const p5 = ack._sendWithRetryRaw(dev, 'HOP1_P28', id5, 5, undefined, undefined, { claro: 'puente' }); const f5 = fin(p5);
+    const p5b = ack._sendWithRetryRaw(dev2, 'HOP2_P28', id5, 5, undefined, undefined, { claro: 'puente' }); const f5b = fin(p5b);
+    const p6 = ack.sendRawWithRetry(dev, 'JMP1_P28', id6, { maxRetries: 0, ackWaitMs: 60000 }); const f6 = fin(p6);
+    const p6b = ack.sendRawWithRetry(dev2, 'JMP2_P28', id6, { maxRetries: 0, ackWaitMs: 60000 }); const f6b = fin(p6b);
+    await sleep(500);
+    r.P4_hop_distinto_sale = salDev.indexOf(dev2 + '|HOP2_P28') >= 0 && salDev.indexOf(dev2 + '|JMP2_P28') >= 0;
+    const mismoHop = salDev.length; ack._sendWithRetryRaw(dev, 'HOP1_P28', id5, 5, undefined, undefined, { claro: 'puente' }); await sleep(200);
+    r.P4_mismo_hop_no_repite = salDev.length === mismoHop;
+    limpia(id5); ack.resolveHopQuiet(id6);
+    await waitFor(() => f5.s && f5b.s && f6.s && f6b.s, 3000);
+    r.P4_promesas = [f5.s, f5b.s, f6.s, f6b.s];
     bi._sendMessageNative = nm0; bi._sendRawNative = nr0;
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.bluetooth_entre_ellos && r.buzon_de_B_disponible && r.S1_llega_por_internet_s !== null && r.S1_llega_por_internet_s <= 25 && r.S2_entregado_s !== null && !r.S2_vio_fallo && r.S3_copias_en_B === 1 && r.P1_jump_sale && r.P1_promesas.every((x) => x) && !r.P1_claro_fuera && !r.P2_claro_fuera && r.P2_segunda_termina && r.P3_sin_opt_rechazado && r.P3_puente_sale && !r.errores.length;
+  const ok = r.bluetooth_entre_ellos && r.buzon_de_B_disponible && r.S1_llega_por_internet_s !== null && r.S1_llega_por_internet_s <= 25 && r.S2_entregado_s !== null && !r.S2_vio_fallo && r.S3_copias_en_B === 1 && r.P1_jump_sale && r.P1_promesas.every((x) => x) && !r.P1_claro_fuera && !r.P2_claro_fuera && r.P2_segunda_termina && r.P3_sin_opt_rechazado && r.P3_puente_sale && r.P4_hop_distinto_sale && r.P4_mismo_hop_no_repite && r.P4_promesas.every((x) => x === 'ok') && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REDSEGURIDAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_redseguridad.txt'), logs.join('\n'));
