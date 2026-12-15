@@ -1,0 +1,7 @@
+# F5 — mapa de código (B15, para quien implemente; sobre origin/NEXOCHAT 19:15 UTC)
+- rangoDe: src/ui/calidad_live.js:343-357 = peor(mío, suyo vigente 120 s); anula suyo si anterior a c.desde/_enlaceDesde o si _okBle posterior. Usuarios: malo() :92, buenoTras :96-101, :391/:395, calls.js:47/189, lan.js:174/423; ble_startup.js:291 llena h.malo[c] con cal.malo(nx,c,{sinPrueba:true}) (elegir.js no importa CalidadLive).
+- elegir.js: salto MALO ~244-256 (iA/iB/todos malo); costoDeRed :164; PAGO :172; _gratisPrimero :173-196 (bleNoConfirma :180 con sinAckMs(h.p90)). Espejo Kotlin RutaElegir.kt (costoDeRed:77): todo cambio en elegir.js ⇒ regenerar tests/vectores/elegir.json (elegir.gen.cjs) y RutaElegirTest.kt.
+- puedeCambiar/anotarCambio: src/core/ruta/contacto_ruta.js:63-81.
+- Aviso del par: ble_receive.js:94 → onPeer calidad_live.js:189-215 (puerta contacto con clave, ts ≤300 s, dedupe _cqVisto, guarda this.peer[nx].r[c]={r,at}). Salida _avisar :169, AVISA/CQ_GAP_MS=10000 :155. TICK_MS=5000 :12 (setInterval :57, tick :460). HISTERESIS {BAJAR_INTER:3,BAJAR_MALO:2,SUBIR:8} calidad.js:16; HOLD_MALO_MS lan/net 8000 calidad.js:19,75.
+- Acuse BLE: sinAckMs calendario.js:33 (Kotlin RutaCalendario.kt:44); h.sinAvance.ble ble_startup.js:~279-287; okBle calidad_live.js:359 (llamado en ble_ack_bt.js:15).
+- Pruebas: tests/sim/calidad.js Q10_* (84-101) y Q16 (317) HOY asumen que el «m» del par entra en rangoDe: F5 las invierte; elegirvectores.js, cascada_duenio.js C7/C8, calvectores.js:24, mando.js I7, mundo/escenarios.js:201. Registro en ci.js:172/194/392.
