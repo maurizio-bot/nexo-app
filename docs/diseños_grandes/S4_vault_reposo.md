@@ -29,3 +29,40 @@
 - Book real con un Keystore que lanza → claro y NXE1 plantados negados.
 - Borrar `.nxreposo_intentos` → la cuenta sigue.
 - NXE2 plantado con la marca `v3` → negado.
+
+## r2: las 8 CAMBIOS de la revisora (10:53), incorporadas
+
+1. **Ancla.** Hay un único alias vivo, `nexo_at_rest_g_<G>`: el nuevo se crea y el viejo se borra. Se ancla en tres casos:
+   - cada 64 escrituras;
+   - en `onPause`/`onStop` (NexoBlePlugin `handleOnPause`/`handleOnStop`, y servicio al pasar a segundo plano);
+   - en cada escritura crítica: categoría «claves» (identidad, ratchet), contador de intentos y lápidas.
+
+   Coste medido antes de fijar el 64: `generateKey` AES-128 en el Keystore × 100 dentro de AtRestS4Test (JVM falso) y en la APK con `[REPOSO] ancla N ms` en el diagnóstico. Si pasa de 30 ms de media, el ancla periódica sube a 256 y quedan solo pausa y críticas. La ventana que queda (escrituras no críticas desde la última pausa) se dice tal cual.
+2. **Orden.** Se crea el alias G' antes de publicar el manifiesto G'. El alias viejo se borra después del fsync del manifiesto. Al leer:
+   - tramo del manifiesto ≥ alias vivo → vale;
+   - si es mayor (caída entre los dos pasos), se ancla y se sigue;
+   - si es menor → rollback.
+3. **Transacción archivo ↔ manifiesto.** Se reusa `AtRestStore.replaceSynced`/`moveSynced` (temp + fsync + ATOMIC_MOVE + fsync de la carpeta). Primero el archivo con época e+1, luego el manifiesto. Se acepta época del archivo == manifiesto o == manifiesto+1; en el segundo caso se repara el manifiesto. Una caída nunca cuenta como ataque.
+4. **Manifiesto ausente o corrupto con la marca v3.**
+   - Se reconstruye solo desde `.nxreposo_manifiesto.bak`, que se escribe antes que el principal y va autenticado igual, con su tramo coincidente con el alias.
+   - Si no se puede: cuarentena de lectura (no se escribe), aviso «Datos protegidos incompletos» y exportación de lo que autentica. Nunca se borra nada.
+5. **Borrado selectivo.** Si el nombre está en el manifiesto y el archivo falta → error `REPOSO_FALTA`, distinto de «vacío». El borrado legítimo deja una lápida `{nombre: -época}` en el manifiesto. Si alguien vuelve a plantar el archivo bajo una lápida, se niega.
+6. **Migración NXE2 → NXE3.**
+   - Va archivo por archivo: los críticos (categoría «claves») en el arranque, el resto al escribirse.
+   - La marca v3 se pone solo cuando el manifiesto cubre todos los archivos.
+   - Una build vieja sin NXE3 que encuentre la marca v3 falla cerrada con un mensaje (con los mismos alias que hoy usa la v2: la build vieja ya niega lo que no entiende, `cond6KidDesconocidoSeRechaza`).
+7. **Contador de intentos:** siempre en una escritura anclada (punto 1, crítica).
+8. **Pruebas rojas JVM (AtRestS4Test):**
+   - caída entre archivo y manifiesto;
+   - caída entre alias y manifiesto;
+   - manifiesto ausente con v3 (con .bak y sin él);
+   - archivo borrado frente a lápida;
+   - intercambio de nombres entre dos archivos;
+   - migración interrumpida (sin v3);
+   - rollback de la carpeta dentro de la ventana y fuera de ella;
+   - Keystore que lanza durante la migración (falla cerrado y no pone marcas);
+   - NXE2 viejo encima de NXE3;
+   - Book real con un Keystore que lanza;
+   - borrar `.nxreposo_intentos`.
+
+**Nota:** `ROLLBACK_RESISTANCE` de KeyMint es de mejor esfuerzo; no está en todos los equipos y no se depende de ella. En INVESTIGACION.md se citan libsodium secretstream y Tink StreamingAead (segmentos con nonce, sin anti-rollback entre versiones del archivo), además de Apple SSC.
