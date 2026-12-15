@@ -341,6 +341,31 @@ const { importSrc } = require('./srcmod');
       if (!r.F5_rafaga_global) r.f5glob = { t: !!t1, n: QM._rafagas, fin: QM._rafFin - Date.now() };
       clearInterval(QM._rafTimer);
     }
+    // F5 e1 (roja revisora): yo «b» + él «m» → NO se marca malo ni intermedio sostenido (no se cambia de camino por su aviso)
+    r.F5_yo_b_el_m_no_cambia = QQ.malo(NQ, 'ble', { sinPrueba: true }) === false && QQ.interSostenido(NQ, 'ble', Date.now() + 60000) === false;
+    // F5 e3 (roja): MI intermedio sostenido 15 s (5 s con su pista i/m del mismo camino); la pista sola no basta
+    {
+      const QI = new CalidadLive(bq), T = Date.now(), pI = (k) => QI.c.anotar(NQ, 'ble', { rssi: -85, pend: -4 }, T + k);
+      QI.c.anotar(NQ, 'ble', { rssi: -65, pend: 0, rtt: 200 }, T); pI(5000); pI(10000); pI(15000);
+      const esI = QI.c.rango(NQ, 'ble') === 'i';
+      const sinPista = [QI.interSostenido(NQ, 'ble', T + 15000 + 14000), QI.interSostenido(NQ, 'ble', T + 15000 + 15000)];
+      QI.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 3000, c: 'ble', r: 'i', alt: [] }, MQ);
+      const conPista = [QI.interSostenido(NQ, 'ble', T + 15000 + 4000), QI.interSostenido(NQ, 'ble', T + 15000 + 5000)];
+      clearInterval(QI._rafTimer);
+      const QJ = new CalidadLive(bq); QJ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 4000, c: 'ble', r: 'm', alt: [] }, MQ); clearInterval(QJ._rafTimer);
+      const soloPista = QJ.interSostenido(NQ, 'ble', Date.now() + 60000);
+      r.F5_inter_sostenido = esI && !sinPista[0] && sinPista[1] && !conPista[0] && conPista[1] && !soloPista;
+      if (!r.F5_inter_sostenido) r.f5int = { esI, sinPista, conPista, soloPista };
+    }
+    // F5 e3 (cableado): _caminoListo suelta el camino con mi intermedio sostenido SOLO si hay alternativa Wi-Fi/Bluetooth buena
+    {
+      const cl = (h, c) => bleStartup._caminoListo.call({ _rutaHechos: () => h, _caminoViejo: () => true }, NQ, c);
+      const base = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: { lan: true } };
+      r.F5_cablea_suelta = cl(base, 'lan') === false                                          // lan intermedio sostenido + ble bueno: se suelta
+        && cl({ ...base, inter: {} }, 'lan') === true                                         // sin sostenido: se queda
+        && cl({ ...base, inter: { lan: true, ble: true } }, 'lan') === true                   // la alternativa también intermedia: se queda
+        && cl({ lan: true, ble: false, net: true, gw: false, malo: {}, inter: { lan: true } }, 'lan') === true; // solo internet (puede ser de pago): no se suelta
+    }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
       const QS = new CalidadLive(bq);

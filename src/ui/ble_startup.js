@@ -289,6 +289,8 @@ export const bleStartup = {
     }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
+    // F5 e3: «intermedio sostenido» (mi medida) por camino; solo vale para soltarlo si hay una alternativa BUENA y gratis (Wi-Fi o Bluetooth)
+    if (cal && typeof cal.interSostenido === 'function') { h.inter = {}; ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.inter[c] = !!cal.interSostenido(nx, c, Date.now()); } catch (e) {} } }); }
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
     if (lst && (lst.recheck || lst.gracia)) { h.prueba = h.prueba || {}; h.prueba.lan = true; }
     if (lst && lst.degradado) h.malo.lan = true;
@@ -331,6 +333,9 @@ export const bleStartup = {
     if (!otros.length) return true;
     if (pr[camino] && camino === 'lan') return false;
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
+    // F5 e3: intermedio sostenido (mío) + alternativa Wi-Fi/Bluetooth buena (ni mala ni intermedia): se suelta ANTES del rojo
+    var it = h.inter || {};
+    if (it[camino] && otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && !it[c]; })) return false;
     return true;
   },
   // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea

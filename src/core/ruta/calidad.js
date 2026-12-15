@@ -77,6 +77,8 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   return { rango: lec, cambio: true, de: de };
 };
 Calidad.prototype.rango = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.rango : null; };
+// F5 e3: cuánto lleva mi medida en INTERMEDIO (null si no está en «i»): sirve para cambiar ANTES de que llegue a rojo
+Calidad.prototype.desdeRango = function(nx, carril, now) { var e = this.m.get(String(nx || '') + '|' + carril); return e && e.rango === 'i' ? Math.max(0, now - e.at) : null; };
 // E3: desde cuándo mido este camino (un enlace nuevo tras caerse): lo que el otro dijo ANTES de eso ya no vale para él
 Calidad.prototype.desde = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.t0 : null; };
 Calidad.prototype.olvidar = function(nx, carril) { this.m.delete(String(nx || '') + '|' + carril); };

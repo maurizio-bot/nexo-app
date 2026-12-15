@@ -89,6 +89,16 @@ CalidadLive.prototype._anotar = function(nx, carril, s, now) {
 // Sin alternativa no se cambia nada: sigue por donde va (y el aviso «sin otro camino» de E2).
 var PREP_GAP_MS = 30000, PREP_BT_MS = 60000, CAMBIA = { ble: 1, lan: 1, net: 1 };
 function _carrilDe(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'lan' : /^net:?nx/.test(d) ? 'net' : /^wd:?nx/.test(d) ? 'wd' : d ? 'ble' : null; }
+// F5 e3: ¿mi medida lleva INTERMEDIO el tiempo suficiente para dejar este camino por una alternativa buena? 15 s con mi medida sola;
+// 5 s si además el par avisó «i»/«m» de ese camino (pista vigente). La pista nunca basta sola: hace falta MI «i».
+var INTER_PROPIO_MS = 15000, INTER_PISTA_MS = 5000;
+CalidadLive.prototype.interSostenido = function(nx, carril, now) {
+  nx = _nid(nx); now = now || Date.now();
+  var d = this.c.desdeRango(nx, carril, now);
+  if (d == null) return false;
+  var p = this.pistaDe(nx, carril);
+  return d >= ((p === 'i' || p === 'm') ? INTER_PISTA_MS : INTER_PROPIO_MS);
+};
 CalidadLive.prototype.malo = function(nx, carril, op) { return this.rangoDe(_nid(nx), carril, op) === 'm'; };
 // E4 (llamada): ¿ese camino volvió? Bueno en mi medida Y él me dijo «bueno» (cq) después de `t` (cuando la llamada lo dejó)
 CalidadLive.prototype.buenoTras = function(nx, carril, t) {
