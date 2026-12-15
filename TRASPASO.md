@@ -4,6 +4,20 @@
 **Escrito:** 14-12-2026 04:04 México · revisora saliente `session_011rdCWXcf1QWgtTZgEwWnd3` (relevo por contexto). A `session_011rdCWUTYyviF3Fdv6MUzdZ` (recién abierta) · B `session_011rdCWWXSwoSgrWTmJf5Cfe` (~140k propios: RELEVO ya, la abre la revisora) · validador `session_011rdCWWCa8NShqfkZQLK3p6`. APROBACIONES leídas hasta f8371d3. Pendiente de CONFIRMADO: S2 rev/1d982ac, S7 rev/27649ef, 14 E4a rev/7fc1fd7 (relanzado tras rojo addlento ajeno), 17 E1 rev/0a14c53. APK 3395 (15 E3) publicada 09:54 UTC. Aviso de la revisora: trig_015JrqXMAW781VdLpSB698B3 10:13 UTC (medir ritmo de contexto A/B ≤ 50k/h).
 **Orden:** chicos 8, 9 (A) → seguridad (cola S) → switcheo central (14 y 17) → app dormida igual que despierta → 16 al final.
 **Contexto (14-12):** fijo ~94k (plataforma; CLAUDE.md 18→7,5 KB). Crecimiento medido de A/B: 80–190k/h (cat/sed y relecturas 35–38 %, heredocs 13–22 %, mensajes entre sesiones ~1,7k c/u, diffs enteros). Arreglo de raíz en CLAUDE.md «Presupuesto de contexto» (≤ 50k/h → ≥ 3 h por ejecutora) + `tools/ci_fallos.sh`. La revisora mide cada hora (ctx de la línea de estado) y corrige a quien pase de 50k/h.
+## Ahora — LOTES (FOCO 13, revisora session_011rdCWUw3xdhKLunTPtaYWx, 15-12 22:35 UTC)
+Hechos (publicados en APK): **F 9/31** (F1, F2, F3, F4, F6, F7, F8=14 E7a/E7b, F17, F18 prob.), **S 5/26** (S3, S4, S10, S11, S12). En vuelo: D1+F5 e1–e2 rev/74215c8 (CI), S6 r4 rev/e09883b verde, F5 e3–e6 APR (CONF pedida), S13 P-7 CAMBIOS→arreglo, «F8-LAN» (Wi-Fi local ~100 s, diseño r2 APR; no es el F8 de la lista) en código B17.
+Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por lote):
+- L1 alta · fénix/copia · S1, S18 (S2 espera dueño) · fenix*.js, copia_cripto.js · CONF cripto · grande
+- L2 alta · llamada de grupo/internet · F12, S6 resto, S26-tasa · group_call.js, call_group_media.js, gcall_bridge.js · CONF caminos · grande
+- L3 media-alta · archivo grande + camino internet · F13, F14 (F19 dueño) · BigFile.kt, OutboxBle.kt, PayloadNet.kt, src/net · CONF caminos · grande
+- L5 media · relés/rutas de malla · F22, S13 resto (P-4, P-11), S26-mapas · ble_ack/relay*/helpers.js · CONF · mediano-grande
+- L4 media · calidad de llamada · F20, F21 · calls.js, call_media.js · CONF solo F21 · mediano
+- L7 media · arranque · F23, F27 · main*.js, nap.js, contacto_ruta.js · CONF F27 · mediano
+- L6 media-baja · estados de entrega/chat UI · F16, F30, F31 · render.js, chat_*.js, group_history.js · sin CONF · mediano
+- L8 media-baja · solicitudes/credenciales · S16, S21, S22 · ble_keys/helpers/messages.js · CONF firmas · mediano
+- L9 baja · presencia/almacenamiento/hardening · S19, S20, S23 resto, S24, S5 resto · net_pres, ble_ui/links, crypto_vault, diag_v2 · CONF S20/S5 · mediano
+- L10 espera textos del dueño: F10, F11, F15, F24, F28, F29; S7, S8, S9, S15, S25 · L11 bloqueados/diseño: F25, F26.
+
 ## Ahora — A14 session_011rdCWXNE6ECBwUE1FGgqdu (15-12 ~20:00 UTC; relevo a A15 ~150k; revisora session_011rdCWXNbAduKttHovHMT4W)
 - **S6 r3** claude/s15-s6 **133aff194** (cancelInvite rota la llave + roja R8 gcweak; zona verde). **agregarvideo.js sigue ROJO** (`d_B_ve_a_C_s=null`: tras cancelar invitación a C y reinvitarlo, B no lo ve; el log completo queda en tests/sim/last_logs_agregarvideo.txt de /home/user/wt-s6, ids B<C<A: A rota 2 veces —cancelar y leave de C— y B no acepta el offer de C a 102.6 s, B rota solo a 104.5). Subagente a2f89012a1c14e7dc analiza (resultado: pedírselo con SendMessage si sigue vivo, o repetir). Causa a buscar: por qué B no recibe/acepta el rekey de A. Para correrlo local: `git reset -q --soft origin/NEXOCHAT; PREPUSH_SOLO='agregarvideo.js|tamano.js' ZONA_TOPE_MIN=30 node tests/sim/zona.js; git reset -q --soft 133aff194` (tarda ~3 min). Luego `subir.js revisar` (candado '*') y dar a la revisora el sha + causa en una línea. Falta CONF validador r2/r3.
 - **S13 P8** claude/s15-s13 **599e524fb** (rp solo con rq pendiente: `_rpPendiente` en ble_relay_rutas.js, rprq_unit.js en ci.js; roja rt añadida; zona verde): falta APR del delta c1 → rev/* con su F (rama claude/s15-s13).
