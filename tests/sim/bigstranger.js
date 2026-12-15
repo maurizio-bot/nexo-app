@@ -87,7 +87,19 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   bf.handle({ type: 'gq', id: 'yaGot', size: 1024 * 1024, via: 'l2', from: idB }, 'BB:BB:BB:BB:BB:02');
   await sleep(300);
   r.recibido_no_se_pisa = !bf.st.yaGot;
-  const okAll = r.desconocido_rechazado && r.contacto_aceptado && r.segunda_a_la_vez_rechazada && r.recibido_no_se_pisa;
+  // 5. S10 (p4): cuota POR EMISOR en 24 h: B ya recibió casi su cuota hoy → otra oferta suya se rechaza (aunque no esté ocupado);
+  //    la cuota de B no frena a otro emisor (pura: bigCuotaOk)
+  delete bf.st.okB1;
+  const GB = 1024 * 1024 * 1024, now = Date.now();
+  bf.saved['~q'] = { [idB]: { v1: [now - 1000, 3 * GB - 10 * 1024 * 1024] } };
+  bf.handle({ type: 'gq', id: 'okB3', size: 30 * 1024 * 1024, via: 'l2', from: idB }, 'BB:BB:BB:BB:BB:02');
+  await sleep(300);
+  r.cuota_emisor_rechaza = !bf.st.okB3;
+  const { bigCuotaOk } = await require('./srcmod').importSrc('ui/big_file.js');
+  const q = bf.saved['~q'];
+  r.cuota_no_frena_a_otro = bigCuotaOk(q, 'nx0000000z', 'x1', GB, now) === true && bigCuotaOk(q, idB, 'x2', GB, now) === false
+    && bigCuotaOk(q, idB, 'v1', GB, now) === true && bigCuotaOk(q, idB, 'x3', GB, now + 86400001) === true; // reanudar el mismo id no cuenta doble; 24 h después, libre
+  const okAll = r.desconocido_rechazado && r.contacto_aceptado && r.segunda_a_la_vez_rechazada && r.recibido_no_se_pisa && r.cuota_emisor_rechaza && r.cuota_no_frena_a_otro;
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('BIGSTRANGER ' + JSON.stringify(r));
   if (!okAll) console.log(logs.filter((l) => /BIG|L2/.test(l)).slice(-30).join('\n'));

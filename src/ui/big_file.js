@@ -28,6 +28,20 @@ var OFFER_TIMEOUT_MS = 30000;
 var BIG_IN_MAX = 2; // auditoría 23-11 (T-D1): archivos grandes recibiéndose a la vez
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+// S10 (p4 validador 22:25): cuota POR EMISOR además de los límites de a la vez (BIG_IN_MAX y uno por contacto): lo aceptado de un mismo
+// contacto en 24 h (por id: reanudar no cuenta doble) no pasa de BIG_EMISOR_DIA; así uno solo no llena el disco ni deja fuera a los demás.
+// Se guarda en el mismo archivo de estado (clave '~q', persistente: reiniciar no la vacía).
+export var BIG_EMISOR_DIA = 3 * BIG_MAX_BYTES;
+export function bigCuotaOk(q, from, id, size, now) {
+  var m = (q && q[from]) || {}, tot = 0;
+  Object.keys(m).forEach(function(k) { if (k !== id && now - m[k][0] < 86400000) tot += m[k][1]; });
+  return tot + size <= BIG_EMISOR_DIA;
+}
+function _cuotaAnota(q, from, id, size, now) {
+  var m = q[from] = q[from] || {};
+  Object.keys(m).forEach(function(k) { if (now - m[k][0] >= 86400000) delete m[k]; });
+  if (!m[id]) m[id] = [now, size];
+}
 // S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
 // aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
 export function bigShaDe(from, id) {
@@ -358,8 +372,11 @@ export class BigFiles {
     var nIn = 0, fromBusy = false;
     Object.keys(self.st).forEach(function(k) { var x = self.st[k]; if (x && x.dir === 'in' && x.state === 'receiving' && k !== id) { nIn++; if (x.nx === from) fromBusy = true; } });
     if (fromBusy || nIn >= BIG_IN_MAX) { no('ocupado'); return true; }
+    var q = self.saved['~q'] = (self.saved['~q'] && typeof self.saved['~q'] === 'object') ? self.saved['~q'] : {};
+    if (!bigCuotaOk(q, from, id, p.size, Date.now())) { console.warn('[BIG] ' + from + ' pasó su cuota de 24 h: oferta ' + id + ' rechazada'); no('cuota'); return true; }
     if (!l2 && (!self.ble.lan || !self.ble.lan.canReach(from))) { no('sin Wi-Fi'); return true; }
     var token = _hex(16);
+    _cuotaAnota(q, from, id, p.size, Date.now()); self._save();
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
     // S10 (P-29, p2 + c2): el SHA-256 del .enc sale de la meta cifrada E2E del mensaje (big.h); sin él (build vieja o el mensaje aún no
     // llegó) se recibe como antes y se anota; con él, uno que no coincida no da 'got' (se borra y se pide de 0)

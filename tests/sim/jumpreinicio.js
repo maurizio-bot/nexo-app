@@ -4,6 +4,9 @@
 //  R1  tras reiniciar (disco conservado, temporizadores perdidos) el mensaje vuelve a salir, MISMO id, por la ruta que haya.
 //  R2  el destino lo recibe UNA sola vez (mismo id) y A llega a ✓✓ (su ✓✓ cierra la vigilancia: nada más sale).
 //  R3  (c4) la vigilancia rearmada no se duplica: tras provocar el rearme dos veces, un único reenvío por vuelta.
+//  R4  (p1) un solo dueño de la espera por id: si la reoferta de palomitas ya lo mandó (_syncResent nx|id), la vigilancia no lo repite;
+//      y lo que manda la vigilancia queda en esa misma entrada (la sincronía no lo repite).
+//  R5  (c5) el ✓✓ tardío cierra la vigilancia (y el destino deduplica por id: R2).
 // Sin enlace directo A–C en ningún momento. Uso: node jumpreinicio.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -57,11 +60,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   r.R1_sale_otra_vez_mismo_id = a2.envios.some((e) => e.dev === BUENO.deviceId && e.id === 'mrei0001' && e.txt === 'hola tras reiniciar');
   r.R2_destino_una_vez = recibido.filter((id) => id === 'mrei0001').length === 1 && a2.envios.every((e) => e.id === 'mrei0001');
   r.R3_un_unico_reenvio_por_vuelta = cuenta() === 1;
+  r.R4_vigilancia_apunta_en_syncResent = !!(a2.ackSystem._syncResent && a2.ackSystem._syncResent.get('nxdestino1|mrei0001'));
+  // R4b: otra app recién arrancada donde la sincronía ACABA de reofrecerlo: la vigilancia no sale
+  const a3 = nuevo([BUENO]);
+  a3.ackSystem._syncResent = new Map([['nxdestino1|mrei0001', { at: Date.now(), wait: 60000 }]]);
+  a3._relayedOutMap(); await a3._roLoadP;
+  await sleep(330);
+  r.R4_no_repite_lo_de_la_sincronia = a3.envios.length === 0;
+  if (a3._brTimers) { a3._brTimers.forEach((t) => clearTimeout(t)); a3._brTimers.clear(); }
   // ✓✓: llega el acuse; se cierra la vigilancia y no sale nada más
   const n = a2.envios.length;
   a2.hecho.add('mrei0001'); a2._relayedOutDone('mrei0001'); msgs.nxdestino1[0].status = 'delivered';
   await sleep(500);
   r.R2_llega_a_doble_check_sin_mas_envios = n >= 1 && a2.envios.length === n;
+  r.R5_doble_check_cierra_vigilancia = !(a2._brTimers && a2._brTimers.has('mrei0001'));
   [a1, a2].forEach((s) => { if (s._brTimers) s._brTimers.forEach((t) => clearTimeout(t)); });
   console.warn = w0;
 

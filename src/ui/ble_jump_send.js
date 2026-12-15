@@ -140,6 +140,12 @@ export const BLE_JUMP_METHODS = {
     if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
     var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
     if (typeof self._isMsgInFlight === 'function' && self._isMsgInFlight(msgId)) { otraVez(); return; }
+    // S10 (p1 validador 22:25): UN solo dueño de la espera por msgId: la misma entrada (nx|id) de _syncResent que usa la reoferta de
+    // palomitas (_syncReofrecer/_syncApply). Si la sincronía lo acaba de reofrecer, aquí no sale; lo que sale aquí la apunta y la
+    // sincronía no lo repite (antes los dos podían mandar el mismo id a la vez).
+    var rs = ack._syncResent || (ack._syncResent = new Map()), rk = _normId(nx) + '|' + msgId, r0 = rs.get(rk), t0 = Date.now();
+    if (r0 && t0 - r0.at < r0.wait) { otraVez(); return; }
+    rs.set(rk, { at: t0, wait: Math.min(Math.max((r0 && r0.wait) || 60000, 60000) * 2, 30 * 60000) });
     var dev = typeof self._bleReadyFor === 'function' ? self._bleReadyFor(nx) : null;
     if (dev) { self._resendRelayedDirect(nx, dev); otraVez(); return; }
     var hop = rel && rel.relayHop(nx);
