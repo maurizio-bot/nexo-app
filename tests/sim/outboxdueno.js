@@ -38,6 +38,8 @@ const { importSrc } = require('./srcmod');
   // cableado: _resendPendingMessages usa el filtro
   const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'src/ui/ble_messages.js'), 'utf8');
   r.cableado = /_sinDuplicarBandeja\(/.test(src);
+  // CI 3504: un salto por vecino (rh) o un puente Jump NO es internet puro: el JS conserva el reenvío (la suelta de puente/buzón)
+  r.cede_solo_en_internet_puro = /_sinDuplicarBandeja\(list, direct \|\| !!rh \|\| bridgedNet/.test(src);
   // CI 3501 (rev/faba0f0): las pruebas montan BLEInterface sin BLE_OUTBOX_METHODS (PUENTECOLA, JUMPDEAD): toda llamada a un método
   // _outbox*/_sinDuplicarBandeja fuera de ble_outbox.js va protegida (typeof … === 'function' o try) y sin él la lista pasa igual
   const fs = require('fs'), path = require('path');
