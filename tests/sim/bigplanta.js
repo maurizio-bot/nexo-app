@@ -29,6 +29,12 @@ const { importSrc, buildDir } = require('./srcmod');
   r.wd_comprueba_enlace_y_cuota = /bigEnlaceOk\(linkNx,\s*from\)/.test(wd) && /bigCuotaOk\(/.test(wd);
   // (d) CAMBIOS revisora 06:02 (A): el nativo rechaza «ya lo tengo» (BIG_HAVE / BIG_EXISTS): es un rechazo nuestro (WDP_HAVE), no un fallo de Wi-Fi Direct
   r.wd_ya_lo_tengo_es_rechazo = /BIG_HAVE[\s\S]{0,200}BIG_EXISTS[\s\S]{0,400}refuse\('ya lo tengo',\s*'WDP_HAVE'\)/.test(wd);
+  // (e) S10 v1 (validador 06:50): el .enc por id (mío que sale, o de otro) no se borra si alguien lo ofrece con OTRO SHA: revisarExistente
+  // no borra nada y los tres llamadores (bigServe, bigServeL2, Wi-Fi Direct) rechazan EXISTE_DISTINTO (BigFileTest encYaInstaladoSeRepara)
+  const kt = (f) => fs.readFileSync(path.join(__dirname, '..', '..', 'plugins', 'nexo-ble', 'android', 'src', 'main', 'java', 'com', 'nexo', 'ble', f), 'utf8');
+  const rev = (kt('BigFile.kt').match(/fun revisarExistente\([\s\S]*?\n    \}/) || [''])[0];
+  r.sha_distinto_no_borra = !!rev && !/delete\(/.test(rev) && /EXISTE_DISTINTO/.test(rev);
+  r.sha_distinto_se_rechaza = (kt('PluginFiles.kt').match(/EXISTE_DISTINTO -> \{ call\.reject/g) || []).length === 2 && /EXISTE_DISTINTO -> \{ call\.reject/.test(kt('PluginWifiDirect.kt'));
   const okAll =Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k]);
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('BIGPLANTA ' + JSON.stringify(r));

@@ -267,7 +267,7 @@ class BigFileTest {
     }
 
     // S10 CAMBIOS (revisora 05:08, punto 2): la app murió entre instalar() y anotar 'got': el .enc por id ya está. Con el SHA esperado
-    // coincidente = «ya lo tengo» (no se rechaza para siempre); distinto = se borra y se recibe de nuevo; sin SHA = como antes (rechazo)
+    // coincidente = «ya lo tengo» (no se rechaza para siempre); distinto = rechazo sin borrar (v1); sin SHA = como antes (rechazo)
     @Test fun encYaInstaladoSeRepara() {
         val dir = java.nio.file.Files.createTempDirectory("big_exist").toFile(); dir.deleteOnExit()
         val enc = BigFile.encFile(dir, "m1")
@@ -278,7 +278,9 @@ class BigFileTest {
         assertTrue(enc.exists(), "el bueno no se borra")
         assertEquals(BigFile.EXISTE_SIN_SHA, BigFile.revisarExistente(dir, "m1", null), "sin SHA no se puede comprobar")
         assertTrue(enc.exists())
-        assertEquals(BigFile.EXISTE_NO, BigFile.revisarExistente(dir, "m1", "0".repeat(64)), "SHA distinto: se borra y se recibe de nuevo")
-        assertFalse(enc.exists())
+        // S10 v1 (validador 06:50): el .enc por id puede ser MÍO (sale) o de otro: X que conoce el id y lo ofrece con otro SHA no lo borra
+        val antes = enc.readBytes()
+        assertEquals(BigFile.EXISTE_DISTINTO, BigFile.revisarExistente(dir, "m1", "0".repeat(64)), "SHA distinto: se rechaza, sin borrar")
+        assertTrue(enc.exists() && enc.readBytes().contentEquals(antes), "mi archivo sigue intacto")
     }
 }

@@ -234,10 +234,10 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     // S10 (P-29): emisor autenticado (lo pone el JS desde el enlace) y SHA-256 del .enc (de la meta E2E; null = build vieja)
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
-    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → se borra y se recibe de nuevo
+    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → no se borra nada (S10 v1) y se rechaza
     when (BigFile.revisarExistente(bigDir(), id, sha)) {
         BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
-        BigFile.EXISTE_SIN_SHA -> { call.reject("ya existe", "BIG_EXISTS"); return }
+        BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
     }
     val recv = BigFile.recvFile(bigDir(), from, id)
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
@@ -307,10 +307,10 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     if (id.isEmpty() || token.length < 16) { call.reject("id y token requeridos"); return }
     val from = BigFile.safeId(call.getString("from") ?: ""); val sha = call.getString("sha")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     // S10 CAMBIOS (revisora 05:08, punto 2): un .enc ya instalado cuya app murió antes de anotar 'got' NO es «ya existe» para siempre: con el
-    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → se borra y se recibe de nuevo
+    // SHA del .enc esperado se comprueba; coincide → «ya lo tengo» (bigDone repara 'got' y avisa al emisor); no coincide → no se borra nada (S10 v1) y se rechaza
     when (BigFile.revisarExistente(bigDir(), id, sha)) {
         BigFile.EXISTE_OK -> { bigDone(id, "in", null); call.resolve(JSObject().put("ya", true).put("have", 0)); return }
-        BigFile.EXISTE_SIN_SHA -> { call.reject("ya existe", "BIG_EXISTS"); return }
+        BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
     }
     val recv = BigFile.recvFile(bigDir(), from, id)
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }

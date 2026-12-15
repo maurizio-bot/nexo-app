@@ -48,9 +48,12 @@ object BigFile {
      *  del JS): como antes. */
     fun recvFile(dir: File, from: String, id: String) = if (from.isEmpty()) encFile(dir, id) else encFile(dir, from, id)
     // S10 CAMBIOS (revisora 05:08, punto 2): ¿el .enc por id ya instalado es el esperado? (la app pudo morir entre instalar() y anotar 'got')
-    const val EXISTE_NO = 0        // no existe, o existía distinto: se borró → recibir de nuevo
+    const val EXISTE_NO = 0        // no existe → recibir
     const val EXISTE_OK = 1        // existe y su SHA-256 coincide con el esperado → «ya lo tengo»
     const val EXISTE_SIN_SHA = 2   // existe y no hay SHA con que comprobarlo (build vieja): se rechaza como antes
+    // S10 v1 (validador 06:50): existe con OTRO SHA = el .enc por id es mío (sale, PluginFiles bigBegin) o de otro emisor: NUNCA se borra
+    // (quien conoce el id lo plantaría con cualquier SHA); se rechaza como «ya existe» y lo mío sigue intacto
+    const val EXISTE_DISTINTO = 3
     fun sha256Archivo(f: File): String {
         val md = java.security.MessageDigest.getInstance("SHA-256"); val buf = ByteArray(64 * 1024)
         f.inputStream().use { i -> while (true) { val n = i.read(buf); if (n < 0) break; md.update(buf, 0, n) } }
@@ -61,7 +64,7 @@ object BigFile {
         if (!f.exists()) return EXISTE_NO
         if (sha == null) return EXISTE_SIN_SHA
         if (sha256Archivo(f).equals(sha, ignoreCase = true)) return EXISTE_OK
-        f.delete(); return EXISTE_NO
+        return EXISTE_DISTINTO
     }
     fun instalar(dir: File, from: String, id: String) {
         if (from.isEmpty()) return
