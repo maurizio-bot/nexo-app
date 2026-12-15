@@ -22,28 +22,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 - Los vídeos se preparan mucho más rápido para mandarlos, y ya no llevan datos de ubicación ni del teléfono.
 </es-419>
 <it-IT>
-- I nuovi tentativi di invio e di richiesta delle chiavi attendono in modo più uniforme: meno collisioni tra telefoni e nessuna attesa più lunga del dovuto.
 - I video si preparano molto più in fretta per l'invio e non contengono più i dati di posizione né del telefono.
 </it-IT>
 <en-US>
-- Retries for sending and for asking for keys now wait more evenly: fewer clashes between phones and no waits longer than needed.
 - Videos are now prepared much faster for sending, and no longer carry location or phone data.
 </en-US>
 <pt-BR>
-- As novas tentativas de envio e de pedido de chaves esperam de forma mais uniforme: menos choques entre telefones e nenhuma espera maior que o necessário.
 - Os vídeos ficam prontos para enviar muito mais rápido e já não levam dados de localização nem do aparelho.
 </pt-BR>
 <fr-FR>
-- Les nouvelles tentatives d'envoi et de demande de clés attendent de façon plus régulière : moins de collisions entre téléphones et aucune attente plus longue que nécessaire.
 - Les vidéos sont préparées bien plus vite pour l'envoi, et ne contiennent plus de données de position ni du téléphone.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3483 (15-12-2026)
+- Llamadas con voz más fluida: menos retraso y menos cortes cuando la red va a tirones.
+- Al llamar verás «Sonando…» cuando al otro ya le suena, o «No le llega» si la llamada no le alcanza; la conexión directa por internet se arma más rápido.
+
+### APK 3479 (15-12-2026)
+- Los reintentos de envío y de pedir claves esperan de forma más pareja: menos choques entre teléfonos y nada de esperas más largas de la cuenta.
 
 ### APK 3476 (15-12-2026)
 - Con Bluetooth lento ya no salen mensajes repetidos.

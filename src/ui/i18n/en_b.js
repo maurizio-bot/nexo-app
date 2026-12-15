@@ -715,4 +715,6 @@ export default {
   fxq_nomatch: "Doesn't match",
   fxq_dup: "There are two requests with the same code: for safety nothing is sent",
   fxq_mine: "Show {g} this code: {code} (or read it out if it's over the internet)",
+  call_ringing: "Ringing…",
+  call_noreach: "Not reaching them",
 };

@@ -716,4 +716,6 @@ export default {
   fxq_nomatch: "Không khớp",
   fxq_dup: "Có hai yêu cầu cùng một mã: vì an toàn sẽ không gửi gì",
   fxq_mine: "Cho {g} xem mã này: {code} (hoặc đọc nếu qua internet)",
+  call_ringing: "Đang đổ chuông…",
+  call_noreach: "Không đến được máy họ",
 };

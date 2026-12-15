@@ -44,6 +44,7 @@ function makeRTC() {
       }
       return Promise.resolve();
     }
+    addIceCandidate() { return Promise.resolve(); }
     close() { this.connectionState = 'closed'; if (this.dc) this.dc.close(); FAKE.reg.delete(this.id); }
   };
 }
@@ -101,8 +102,101 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
 function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }
 const st = (p) => { const c = p.win.bleInterface.calls.call; return c ? c.state : null; };
 
+// P2·F2 (b): trickle ICE negociado, prueba de UNIDAD de call_p2p.js con un RTCPeerConnection de mano (sin build): orden de
+// setRemoteDescription / addIceCandidate, intento vigente, Tor, límites y compatibilidad (sin tr, la oferta espera las direcciones).
+async function unitTrickle() {
+  const u = {}, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const log = []; let pcs = [];
+  class PC {
+    constructor() { this.iceGatheringState = 'new'; this.connectionState = 'new'; this.localDescription = null; pcs.push(this); }
+    createDataChannel() { return { close() {}, readyState: 'connecting' }; }
+    createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0 o' }); }
+    createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0 a' }); }
+    setLocalDescription(d) { this.localDescription = d; this.iceGatheringState = 'gathering'; return Promise.resolve(); }
+    setRemoteDescription(d) { return wait(30).then(() => { log.push('srd:' + d.type); }); }
+    addIceCandidate(c) { log.push('aic:' + (c && c.candidate)); return Promise.resolve(); }
+    close() {}
+  }
+  global.window = { RTCPeerConnection: PC };
+  const CAND = (n) => ({ candidate: 'candidate:' + n + ' 1 udp 2113937151 192.168.1.5 5000 typ host', sdpMid: '0', sdpMLineIndex: 0 });
+  const { createCallP2P } = await import('../../src/ui/call_p2p.js');
+  const mk = (tr, priv) => { const sent = []; const p2p = createCallP2P({ signal(nx, o) { sent.push(o); }, onMessage() {}, trickle: () => !!tr, privacy: () => !!(priv && priv.on) }); return { p2p, sent }; };
+  const NX = 'nxb0000002';
+  // 1) con tr en ambos: la oferta sale ya (sin esperar direcciones), con intento y tr; cada candidato sale por la señal; fin = c:null
+  { pcs = []; log.length = 0; const { p2p, sent } = mk(true); p2p.start(NX); await wait(20);
+    const o = sent[0];
+    u.tr_oferta_sin_esperar = !!o && o.t === 'offer' && o.tr === 1 && typeof o.a === 'string' && o.a.length >= 6;
+    pcs[0].onicecandidate({ candidate: CAND(1) }); pcs[0].onicecandidate({ candidate: null });
+    u.tr_cand_salen = sent.length === 3 && sent[1].t === 'cand' && sent[1].a === o.a && /^candidate:1 /.test(sent[1].c.candidate) && sent[1].c.sdpMid === '0' && sent[1].c.sdpMLineIndex === 0 && sent[2].t === 'cand' && sent[2].c === null && sent[2].a === o.a;
+    // candidato que llega ANTES de la respuesta: se encola; tras setRemoteDescription(answer) se aplica (nunca antes)
+    p2p.onSignal(NX, { t: 'cand', a: o.a, c: CAND(7) }); await wait(5);
+    u.tr_no_aplica_sin_remota = !log.some((x) => /^aic:/.test(x));
+    p2p.onSignal(NX, { t: 'answer', sdp: 'v=0 a', a: o.a, tr: 1 }); await wait(60);
+    u.tr_cola_tras_remota = log.join('|') === 'srd:answer|aic:' + CAND(7).candidate;
+    p2p.onSignal(NX, { t: 'cand', a: o.a, c: CAND(8) }); await wait(5);
+    u.tr_aplica_directo_despues = log[log.length - 1] === 'aic:' + CAND(8).candidate;
+    // otro intento: tirado y contado
+    const d0 = p2p.stats.candDropped | 0, n0 = log.length;
+    p2p.onSignal(NX, { t: 'cand', a: 'otro-intento', c: CAND(9) }); p2p.onSignal(NX, { t: 'cand', c: CAND(9) }); await wait(5);
+    u.tr_otro_intento_tirado = log.length === n0 && (p2p.stats.candDropped | 0) === d0 + 2;
+    // límites: 601 caracteres, sin «candidate:», 41.º por intento: tirados sin romper
+    const d1 = p2p.stats.candDropped | 0, n1 = log.length;
+    p2p.onSignal(NX, { t: 'cand', a: o.a, c: { candidate: 'candidate:' + 'x'.repeat(600), sdpMid: '0', sdpMLineIndex: 0 } });
+    p2p.onSignal(NX, { t: 'cand', a: o.a, c: { candidate: 'a=ice 1 1 udp', sdpMid: '0', sdpMLineIndex: 0 } });
+    p2p.onSignal(NX, { t: 'cand', a: o.a, c: 'basura' });
+    u.tr_limites_formato = log.length === n1 && (p2p.stats.candDropped | 0) === d1 + 3;
+    for (let i = 0; i < 45; i++) p2p.onSignal(NX, { t: 'cand', a: o.a, c: CAND(100 + i) });
+    await wait(10);
+    const aplicados = log.filter((x) => /^aic:/.test(x)).length; // 2 de antes + hasta el tope de 40 por intento (los dos ya contados cuentan)
+    u.tr_tope_40 = aplicados <= 40 && aplicados >= 38 && (p2p.stats.candDropped | 0) > d1 + 3;
+    p2p.close(NX); }
+  // 2) quien responde: con tr:1 en la oferta contesta con tr y el mismo intento, y encola lo que llegue antes de la remota
+  { pcs = []; log.length = 0; const { p2p, sent } = mk(true);
+    p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'ATT1', tr: 1 });
+    p2p.onSignal(NX, { t: 'cand', a: 'ATT1', c: CAND(3) }); await wait(5);
+    u.tr_resp_encola = !log.some((x) => /^aic:/.test(x));
+    await wait(80);
+    const ans = sent.find((x) => x.t === 'answer');
+    u.tr_resp_answer = !!ans && ans.tr === 1 && ans.a === 'ATT1' && log.join('|') === 'srd:offer|aic:' + CAND(3).candidate;
+    pcs[0].onicecandidate({ candidate: CAND(4) });
+    u.tr_resp_cand_con_intento = sent.some((x) => x.t === 'cand' && x.a === 'ATT1' && /^candidate:4 /.test(x.c.candidate));
+    // una oferta nueva (otro intento) deja los candidatos del anterior fuera
+    const n0 = log.length, d0 = p2p.stats.candDropped | 0;
+    p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o2', a: 'ATT2', tr: 1 }); p2p.onSignal(NX, { t: 'cand', a: 'ATT1', c: CAND(5) }); await wait(80);
+    u.tr_resp_intento_viejo = !log.slice(n0).some((x) => x === 'aic:' + CAND(5).candidate) && (p2p.stats.candDropped | 0) === d0 + 1;
+    p2p.close(NX); }
+  // 3) compat: sin tr la oferta espera las direcciones (como hoy), sin tr en la oferta ni candidatos; la respuesta de antes sigue valiendo
+  { pcs = []; log.length = 0; const { p2p, sent } = mk(false); p2p.start(NX); await wait(40);
+    u.tr_compat_espera = sent.length === 0;
+    pcs[0].iceGatheringState = 'complete'; pcs[0].onicegatheringstatechange(); await wait(10);
+    u.tr_compat_oferta = sent.length === 1 && sent[0].t === 'offer' && !sent[0].tr;
+    pcs[0].onicecandidate({ candidate: CAND(1) }); u.tr_compat_sin_cand = sent.length === 1;
+    p2p.onSignal(NX, { t: 'cand', a: sent[0].a, c: CAND(2) }); await wait(5); u.tr_compat_cand_tirado = !log.some((x) => /^aic:/.test(x));
+    p2p.onSignal(NX, { t: 'answer', sdp: 'v=0 a' }); await wait(60); u.tr_compat_answer_vieja = log[0] === 'srd:answer';
+    p2p.close(NX);
+    const r2 = mk(false); r2.p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o' }); await wait(60); // oferta sin tr: respuesta de siempre tras las direcciones
+    u.tr_compat_resp = !r2.sent.some((x) => x.t === 'answer'); pcs[pcs.length - 1].iceGatheringState = 'complete'; pcs[pcs.length - 1].onicegatheringstatechange(); await wait(10);
+    u.tr_compat_resp = u.tr_compat_resp && r2.sent.length === 1 && r2.sent[0].t === 'answer' && !r2.sent[0].tr;
+    r2.p2p.close(NX); }
+  // 4) «Usar Tor siempre» (privacidad) activa: ni salen ni entran candidatos
+  { pcs = []; log.length = 0; const priv = { on: false }; const { p2p, sent } = mk(true, priv); p2p.start(NX); await wait(20);
+    const a = sent[0].a; priv.on = true;
+    pcs[0].onicecandidate({ candidate: CAND(1) }); pcs[0].onicecandidate({ candidate: null });
+    u.tr_tor_no_salen = sent.length === 1;
+    p2p.onSignal(NX, { t: 'answer', sdp: 'v=0 a', a, tr: 1 }); await wait(60);
+    p2p.onSignal(NX, { t: 'cand', a, c: CAND(2) }); await wait(5);
+    u.tr_tor_no_entran = !log.some((x) => /^aic:/.test(x));
+    p2p.close(NX);
+    const t2 = mk(true, { on: true }); t2.p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'Z', tr: 1 }); t2.p2p.onSignal(NX, { t: 'cand', a: 'Z', c: CAND(1) }); await wait(60);
+    u.tr_tor_oferta_ignorada = t2.sent.length === 0 && pcs.length === 1; }
+  delete global.window;
+  return u;
+}
+
 (async () => {
   const r = { prueba: 'callp2p', build: path.basename(buildDir) };
+  Object.assign(r, await unitTrickle());
+  const unitOk = Object.keys(r).filter((k) => /^tr_/.test(k)).every((k) => r[k] === true);
   const r1 = new NostrRelay(), r2 = new NostrRelay();
   RELAYS = [await r1.start(), await r2.start()];
   const radio = new Radio();
@@ -154,7 +248,7 @@ const st = (p) => { const c = p.win.bleInterface.calls.call; return c ? c.state 
   await hangup();
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
+  const ok = unitOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
     r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLP2P ' + JSON.stringify(r));
