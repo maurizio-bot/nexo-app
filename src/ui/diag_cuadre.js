@@ -28,6 +28,9 @@ function _fx(id, create) {
 }
 function _fxEvent(id, status, pct) {
   var r = _fx(id, status === 'sending');
+  // 14-12 (c): el ✓/✓✓ que llega por cuadreStatus o por el almacén (no por fileProgress) también cierra la etapa (líneas ARCH);
+  // si no, la etapa seguía «se quedó en N % por sin avanzar» con el archivo ya entregado. Si ya cerró, etapas no repite.
+  if (status === 'sent' || status === 'delivered' || status === 'read') { try { etapas.progreso(id, { status: status, nx: (r && r.nx) || _ctxNx(id) }); } catch (eE) {} }
   if (!r) return;
   if (!r.nx) r.nx = _ctxNx(id);
   if (typeof pct === 'number' && pct > r.pct) r.pct = pct;
@@ -70,13 +73,13 @@ function _isNx(nx) { return /^(nx|gr)[0-9a-z]{8}$/.test(String(nx || '')); }
 /** Salió un mensaje propio (primera vez que se ve su estado). via = camino al mandarlo. */
 export function cuadreSent(nx, id, via) {
   if (!_isNx(nx) || !id) return;
+  var fr = _fx(id, false); if (fr && !fr.nx) { fr.nx = nx; if (fr.v0 === '?') fr.v0 = via || '?'; } // el progreso del archivo llegó antes (también si ya estaba contado)
   var s = _today(); if (s.open[id] || _sentIds.has(id)) return;
   _sentIds.add(id); if (_sentIds.size > 1000) _sentIds.delete(_sentIds.values().next().value); // la línea de tiempo tiene tope: no contar dos veces
   var f = _fileIds.has(id) ? 1 : 0, r = _row(nx);
   if (f) r.tf++; else r.tt++;
   var v = via || '?'; r.vo[v] = (r.vo[v] || 0) + 1;
   s.open[id] = [nx, Date.now(), f, 0, String(via || '?').slice(0, 12)];
-  var fr = _fx(id, false); if (fr && !fr.nx) { fr.nx = nx; if (fr.v0 === '?') fr.v0 = via || '?'; } // el progreso del archivo llegó antes
   var ks = Object.keys(s.open); if (ks.length > OPEN_MAX) delete s.open[ks[0]];
   _save();
 }
@@ -178,8 +181,11 @@ export async function cuadreCuadrarArchivos() {
   var s = _today(), load = typeof window !== 'undefined' && window.vaultLoadMessages, byNx = {}, n = 0;
   if (typeof load !== 'function') return 0;
   (s.fx || []).forEach(function(r) {
-    if (r.cx || r.t2 || (r.t1 && r.st !== 'sent')) return; // ya cerrada
+    if (r.cx || r.hu || r.t2 || (r.t1 && r.st !== 'sent')) return; // ya cerrada
     if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
+    // 14-12 (b): sin chat conocido pasado FX_STUCK_MS (progreso sin cuadreSent ni contexto) no hay almacén con qué cuadrarla:
+    // era una «A MEDIAS 1 %» huérfana para siempre. Se marca aparte (no es «cancelado» ni atasco de un envío real).
+    if (!r.nx && !r.t1 && Date.now() - r.t0 > FX_STUCK_MS) { r.hu = 1; n++; return; }
     if (_isNx(r.nx) && !/^gr/.test(r.nx)) (byNx[r.nx] = byNx[r.nx] || []).push(r);
   });
   var nxs = Object.keys(byNx);
@@ -204,8 +210,10 @@ export function cuadreFileLines(name) {
   return (s.fx || []).map(function(r) {
     if (!r.nx) r.nx = (s.open[r.id] && s.open[r.id][0]) || _ctxNx(r.id);
     var v0 = _VIA[r.v0] || r.v0, x = [_hhmm(r.t0) + ' por ' + v0];
-    var stuck = !r.t1 && !r.cx && !r.wt && now - r.t0 > FX_STUCK_MS;
+    if (r.hu && r.nx) r.hu = 0; // apareció su chat: vuelve a contar como envío
+    var stuck = !r.t1 && !r.cx && !r.hu && !r.wt && now - r.t0 > FX_STUCK_MS;
     if (r.cx) x.push('cancelado (ya no está en el chat)'); // i18n-ok: texto del diagnóstico
+    else if (r.hu && !r.t1) x.push('sin chat conocido (' + (r.pct || 0) + ' %): no se puede cuadrar'); // i18n-ok: texto del diagnóstico
     else if (r.wt && !r.t1) { var vw = _ctxVia(r.nx); x.push('pendiente ' + (r.pct || 0) + ' %, espera camino' + (vw !== '?' && vw !== 'none' ? ' (ahora ' + (_VIA[vw] || vw) + ')' : '') + ' desde hace ' + dur(now - r.t0)); } // i18n-ok: texto del diagnóstico
     else if (r.t1) {
       var v1 = _VIA[r.v1] || r.v1, bz = r.st === 'sent' || r.t2;
