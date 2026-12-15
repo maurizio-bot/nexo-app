@@ -1935,7 +1935,8 @@ class NativePhone {
         const bytes = b.parts.reduce((n, x) => n + x.length, 0);
         self.stats.bigAppends = (self.stats.bigAppends || 0) + 1;
         self.stats.bigMaxSlice = Math.max(self.stats.bigMaxSlice || 0, String(a.data || '').length);
-        c.resolve({ bytes, enc: bytes + b.parts.length * 33 });
+        // S10: como el nativo real (PluginFiles.kt bigAppend), al cerrar devuelve el SHA-256 del archivo (aquí sin cifrar: el del contenido)
+        c.resolve({ bytes, enc: bytes + b.parts.length * 33, sha: a.last ? nodeCrypto.createHash('sha256').update(Buffer.concat(b.parts)).digest('hex') : undefined });
       }),
       bigStatus: wrap('bigStatus', (c, a) => {
         const b = self.big && self.big.get(a.id);
