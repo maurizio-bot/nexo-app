@@ -80,7 +80,7 @@ class AtRestStoreTest {
         s.migrateAll()
         escritor.join()
         repeat(200) { assertEquals("nuevo $it", s.read("m$it.json"), "m$it: el guardado no se pierde") }
-        assertTrue(d.listFiles()!!.all { AtRestStore.isEncrypted(it.readBytes()) })
+        assertTrue(d.listFiles()!!.filter { !it.name.endsWith(".lock") }.all { AtRestStore.isEncrypted(it.readBytes()) }) // S4: el manifiesto es NXE3; su cerrojo, vacío
     }
 
     @Test fun archivoGrande() {
