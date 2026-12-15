@@ -28,6 +28,16 @@ var OFFER_TIMEOUT_MS = 30000;
 var BIG_IN_MAX = 2; // auditoría 23-11 (T-D1): archivos grandes recibiéndose a la vez
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
+// S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
+// aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
+export function bigShaDe(from, id) {
+  return _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
+    var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
+    var h = m && m.attachmentMeta && m.attachmentMeta.big && typeof m.attachmentMeta.big.h === 'string' && /^[0-9a-f]{64}$/i.test(m.attachmentMeta.big.h) ? m.attachmentMeta.big.h : '';
+    if (!h) console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja o mensaje aún no llegado): sin comprobar el contenido');
+    return h;
+  });
+}
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _hex(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 function _sliceB64(file, start, end) {
@@ -341,8 +351,9 @@ export class BigFiles {
     if (!bigKeyOk) { console.warn('[BIG] Oferta de ' + (from || '?') + ' (no es contacto): rechazada'); no('no es contacto'); return true; }
     // S10 (P-29, CONFIRMADO p3): el emisor es el NEXO ID del ENLACE autenticado (su dispositivo), no el «from» que dice la oferta: con él
     // se nombra el .enc/.part (sha256(emisor|id)), así nadie pisa ni reanuda el archivo de otro diciendo ser él
-    var linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || ''))) : '';
-    if (deviceId !== self._dev(from, l2 ? 'l2' : 'lan') && linkNx !== from) { console.warn('[BIG] Oferta de ' + from + ' por un enlace que no es suyo: rechazada'); no('no es contacto'); return true; }
+    var linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) : '';
+    var _nm = function(d) { return String(d || '').toLowerCase().replace(/[:-]/g, ''); }; // claves de _macToNexoId/_deviceStates: MAC normalizada (_normMac)
+    if (_nm(deviceId) !== _nm(self._dev(from, l2 ? 'l2' : 'lan')) && linkNx !== from) { console.warn('[BIG] Oferta de ' + from + ' por un enlace que no es suyo: rechazada'); no('no es contacto'); return true; }
     if (self.saved[id] === 'got') { no('ya lo tengo'); return true; }
     var nIn = 0, fromBusy = false;
     Object.keys(self.st).forEach(function(k) { var x = self.st[k]; if (x && x.dir === 'in' && x.state === 'receiving' && k !== id) { nIn++; if (x.nx === from) fromBusy = true; } });
@@ -352,10 +363,7 @@ export class BigFiles {
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
     // S10 (P-29, p2 + c2): el SHA-256 del .enc sale de la meta cifrada E2E del mensaje (big.h); sin él (build vieja o el mensaje aún no
     // llegó) se recibe como antes y se anota; con él, uno que no coincida no da 'got' (se borra y se pide de 0)
-    _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
-      var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
-      var h = m && m.attachmentMeta && m.attachmentMeta.big && typeof m.attachmentMeta.big.h === 'string' && /^[0-9a-f]{64}$/i.test(m.attachmentMeta.big.h) ? m.attachmentMeta.big.h : '';
-      if (!h) console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja o mensaje aún no llegado): sin comprobar el contenido');
+    bigShaDe(from, id).then(function(h) {
       var args = { id: id, token: token, from: from }; if (h) args.sha = h;
       return l2 ? pl.bigServeL2(args) : pl.bigServe(args);
     }).then(function(r) {

@@ -24,6 +24,7 @@ import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../v
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
+import { bigShaDe } from './big_file.js'; // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -758,7 +759,12 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado', 'WD_WIFI_OFF', { wifiOff: true });
       var args = { transferId: id, size: p.size };
       if (big) args.bigToken = bigToken; else args.token = bigToken;
-      return _plugin().wifiDirectHost(args);
+      if (!big) return _plugin().wifiDirectHost(args);
+      // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
+      // del .enc de la meta E2E (no coincide → ni 'got' ni archivo), como LAN/L2
+      var linkNx = self.ble && self.ble._macToNexoId ? _nid(self.ble._macToNexoId.get(String(deviceId || '').toLowerCase().replace(/[:-]/g, ''))) : '';
+      args.from = linkNx || from;
+      return bigShaDe(args.from, id).then(function(h) { if (h) args.sha = h; return _plugin().wifiDirectHost(args); });
     }).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
       if (cr && cr.groupMs >= 0) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
