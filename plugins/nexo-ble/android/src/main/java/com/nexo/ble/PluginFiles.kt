@@ -214,7 +214,7 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
     bigWriters.remove(id)?.abort()
     BigFile.encFile(bigDir(), id).delete()
     File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
-    // S10 CAMBIOS (revisora 05:08, punto 5): lo de un intento cortado ahora lleva el nombre nuevo (emisor+id): se borra también (todo .part del id: el emisor es opcional)
+    // S10 CAMBIOS (revisora 05:08, punto 5): lo de un intento cortado ahora lleva el nombre nuevo (emisor+id): se borra también SOLO si llega «from» (sin él no se puede nombrar; hoy ningún JS llama a bigDelete: lo barre BigFile.barrer a 24 h)
     val from = BigFile.safeId(call.getString("from") ?: "")
     if (from.isNotEmpty()) { val rp = File(BigFile.recvFile(bigDir(), from, id).path + ".part"); rp.delete(); BigFile.okFile(rp).delete(); BigFile.recvFile(bigDir(), from, id).delete() }
     BigFile.okFile(File(BigFile.encFile(bigDir(), id).path + ".part")).delete()   // Grande 15 E2: y cuánto de él estaba sincronizado

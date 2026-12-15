@@ -201,7 +201,7 @@ object BigNet {
         if (md != null && from > 0) tmp.inputStream().use { inp -> val b = ByteArray(1 shl 16); var left = from
             while (left > 0) { val r = inp.read(b, 0, minOf(b.size.toLong(), left).toInt()); if (r < 0) break; md.update(b, 0, r); left -= r } }
         // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
-        // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); bigDelete lo borra con el archivo.
+        // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); hoy ningún JS llama a bigDelete: lo viejo lo barre BigFile.barrer (24 h).
         // Grande 15 E2: sync cada SYNC_EVERY, al cortarse y al terminar (con `.ok` = lo sincronizado); luego mover (nunca copiar encima)
         var synced = from
         fun sincronizar(out: FileOutputStream) { AtRestStore.syncOpen(out, tmp.name); BigFile.marcarOk(tmp, got); synced = got }
