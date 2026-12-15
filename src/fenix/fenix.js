@@ -33,7 +33,8 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
-import { fenixRecMixin } from './fenix_rec.js';       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
+import { fenixRecMixin } from './fenix_rec.js';
+import { fenixCarrilMixin, _claseCarril } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
 import { cuentaLeer } from './cuenta_datos.js'; // 06-12: el formato de la cuenta, una sola fuente con la copia
@@ -118,9 +119,11 @@ export class Fenix {
 
   me() { return _nid(this.ble && this.ble.localNexoId); }
   _contacts() { return (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : []; }
-  _readyDevice(nx) {
+  // `tipo` 'archivo' SOLO para lo que sale con sendFile (put, segmentos): kx, fd, fp, rec y _ctl siguen por el Bluetooth listo (revisora 03:45 (4))
+  _readyDevice(nx, tipo) {
     var ble = this.ble;
     if (!ble || typeof ble._resolveDeviceIdForNexoId !== 'function') return null;
+    if (tipo !== 'archivo') { var d0 = null; try { d0 = ble._resolveDeviceIdForNexoId(nx); } catch (e) { d0 = null; } var s0 = d0 && !/^(lan|net|wd|gw)/i.test(String(d0)) && ble._getDeviceState(d0); return (s0 && (s0.state === 'ready_to_chat' || s0.state === 'notifications_ready')) ? d0 : null; }
     // 3448 (diag 17:55): con el tipo del envío ('archivo': segmentos y fragmentos son archivos), como lo demás; un Wi-Fi local o internet
     // LISTO con él (_caminoListo) vale igual que el Bluetooth (el envío va sellado E2E antes de elegir camino: ble_ack.sendFile).
     // Antes se preguntaba sin tipo y solo valía un enlace Bluetooth: un custodio con BT sin confirmar se martillaba aunque hubiera Wi-Fi.
@@ -317,17 +320,18 @@ export class Fenix {
     // Entregas, pingeos y aviso a los perdidos que vuelven
     var list = Object.keys(s.nodes);
     for (var i = 0; i < list.length; i++) {
-      var nx = list[i], node = s.nodes[nx], dev = this._readyDevice(nx);
-      if (dev && !this.peers.has(nx)) { this._askKx(nx, dev); continue; }
-      if (!dev) continue;
+      var nx = list[i], node = s.nodes[nx], devF = this._devArchivo(nx), dev = this._readyDevice(nx); // devF: el fragmento (archivo); dev: fd/fp (BT)
+      if ((devF || dev) && !this.peers.has(nx)) { this._askKx(nx, devF || dev); continue; }
+      if (!devF && !dev) continue;
       if (node.lost) {
+        if (!dev) continue;
         this._ctlSigned(dev, nx, { type: 'fd', o: this.me() });
         delete s.nodes[nx];
         console.log('[FENIX] ' + nx + ' volvió tras darse por perdido: le pido que borre su fragmento');
         await this._saveState();
       } else if (node.ep !== s.ep) {
-        await this._put(nx, dev, node);
-      } else if (now - (node.lastPing || 0) > this.cfg.pingMs) {
+        if (devF) await this._put(nx, devF, node);
+      } else if (dev && now - (node.lastPing || 0) > this.cfg.pingMs) {
         this._ping(nx, dev, node);
       }
     }
@@ -601,11 +605,12 @@ export class Fenix {
   }
 
   // ---------- archivos de Fénix (ya descifrados por ble_ack) ----------
-  onFile(fileId, b64, meta, fromId) {
+  onFile(fileId, b64, meta, fromId, auth) {
     var self = this;
     var from = _nid(fromId);
     self.init().then(function() {
       var p = _b64Json(b64);
+      if (p && (p.k === 'put' || p.k === 'seg')) { var no = self._guardaOk(from, auth, p); if (no) { console.warn('[FENIX] ' + (p.k === 'put' ? 'Fragmento' : 'Segmento') + ' de ' + from + ' descartado sin guardar (' + no + ')'); return; } }
       // El tipo va dentro del contenido cifrado (la cabecera del flujo solo lleva campos conocidos)
       if (p && p.k === 'put') return self._onPut(p, from);
       // S2: el trozo por Bluetooth llega como { c1: sobre C1 } (antes en el protocolo 1, forjable); uno sin sobre se descarta
@@ -717,14 +722,13 @@ export class Fenix {
     // 3. Entregas y pingeo de los que solo guardan segmentos (los del fragmento de la cuenta ya tienen pingeo)
     var nodes = (this.state && this.state.nodes) || {};
     for (var j = 0; j < el2.length; j++) {
-      var nx = el2[j], dev = this._readyDevice(nx);
+      var nx = el2[j], dev = this._devArchivo(nx);
       if (!dev || !this.peers.has(nx) || (this.levels.get(nx) || 1) < 2) continue;
       // Lentitud en Bluetooth (#dueño 07-11): NO le mando segmentos de respaldo a un custodio con el enlace atascado (ni uno
       // que falló hace poco, ni un Bluetooth muerto sin internet) — un envío Fénix atascado muele la radio minutos y retrasa
       // tus chats. Lo salto esta vuelta; la redundancia (segCopies en otros custodios) cubre el respaldo.
       // 3448: el enfriamiento es del CAMINO que falló: si ahora sale por otro (Wi-Fi local, internet), no aplica
-      var coldDev = self._segColdDev && self._segColdDev[nx];
-      if (_fenixSkipHolder(now, coldDev && coldDev !== dev ? 0 : self._segCold[nx], dev, !!(self.ble._bleCongested && self.ble._bleCongested(dev)))) continue;
+      if (_fenixSkipHolder(now, self._segFrio(nx, dev), dev, !!(self.ble._bleCongested && self.ble._bleCongested(dev)))) continue;
       // Fase 3: un medio grande solo por el mismo Wi-Fi: si ahora no hay, primero lo demás
       var lanOk = !!(this.ble.lan && this.ble.lan.canReach(nx));
       var pend = this._segsOf(nx).filter(function(g) { return !g.holders[nx].ok && (!g.med || (g.size || 0) <= cfg.medBleMax || lanOk) && (!g.med || (self.levels.get(nx) || 1) >= 3); });
@@ -809,7 +813,7 @@ export class Fenix {
     } catch (e) {
       // Lentitud en Bluetooth (#dueño 07-11): falló (enlace atascado) → no reintentar a este custodio por segColdMs (la
       // redundancia cubre el respaldo; no se martilla la radio ni se retrasan los chats).
-      self._segCold[nx] = Date.now() + self.cfg.segColdMs; (self._segColdDev || (self._segColdDev = {}))[nx] = dev; // 3448: por cuál falló
+      self._segCold[nx] = Date.now() + self.cfg.segColdMs; (self._segColdCarril || (self._segColdCarril = {}))[nx] = _claseCarril(dev); // 3448: qué clase de carril falló
       console.warn('[FENIX] Entrega del segmento a ' + nx + ' fallida: ' + (e && e.message) + ' (lo salto ' + Math.round(self.cfg.segColdMs / 1000) + ' s)');
     } finally { self.inflight.delete(nx); }
   }
@@ -974,6 +978,7 @@ export class Fenix {
 
 }
 
+Object.assign(Fenix.prototype, fenixCarrilMixin); // 3448 (fenix_carril.js)
 Object.assign(Fenix.prototype, fenixRecMixin); // fase 3: recuperación (fenix_rec.js)
 Object.assign(Fenix.prototype, fenixOprfMixin); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
 Object.assign(Fenix.prototype, fenixArchivoMixin); // 07-12 (A3): leer y guardar sin perder la protección (fenix_archivo.js)
