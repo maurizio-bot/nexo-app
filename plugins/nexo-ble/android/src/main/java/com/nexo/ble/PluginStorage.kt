@@ -147,3 +147,6 @@ internal fun NexoBlePlugin.listFilesImpl(call: PluginCall) {
         call.reject("Error listando archivos: ${e.message}")
     }
 }
+
+/** S4 r2 punto 1: la G del manifiesto del cifrado en reposo pasa al Keystore al ir a segundo plano (fuera del hilo principal). */
+internal fun NexoBlePlugin.anclarReposo() { Thread({ try { atRest().anclar() } catch (e: Throwable) { } }, "nexo-ancla").start() }

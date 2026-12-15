@@ -718,4 +718,8 @@ export default {
   fxq_mine: "Tunjukkan kode ini ke {g}: {code} (atau diktekan jika lewat internet)",
   call_ringing: "Berdering…",
   call_noreach: "Tidak sampai ke mereka",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Offline",
 };

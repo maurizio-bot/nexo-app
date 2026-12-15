@@ -338,7 +338,7 @@ function _refreshLinkSubtitle() {
   var bi = window.bleInterface, cid = _getCurrentContactId();
   if (sub && bi && bi.groups && bi.groups.isGroup(cid)) { _viaSlot(''); sub.textContent = groupSubtitle(bi.groups.get(cid)); return; } // ronda 2758
   if (!sub || !bi || typeof bi.linkOf !== 'function' || !cid) { _viaSlot(''); return; }
-  var via = bi.linkOf(cid);
+  var via = bi.linkOf(cid, true); // P4·F4: la vista de la cabecera cuenta el buzón/FCM de quien se fue («me voy»)
   // P2: sin enlace todavía pero despertando al contacto → «Conectando…» (al formarse el enlace, el via real manda)
   if (via === 'none' && typeof bi.isWaking === 'function' && bi.isWaking(cid)) via = 'waking';
   if (via === 'internet' && bi.net && typeof bi.net.gwOnly === 'function' && bi.net.gwOnly()) via = 'gw'; // parte 3 del puente

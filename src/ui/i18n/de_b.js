@@ -718,4 +718,8 @@ export default {
   fxq_mine: "Zeige {g} diesen Code: {code} (oder diktiere ihn, wenn es über das Internet geht)",
   call_ringing: "Es klingelt…",
   call_noreach: "Kommt nicht an",
+  st_via_wifi: "WLAN",
+  st_via_internet: "Internet",
+  st_via_bt: "Bluetooth",
+  st_offline: "Offline",
 };

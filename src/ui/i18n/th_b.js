@@ -718,4 +718,8 @@ export default {
   fxq_mine: "แสดงรหัสนี้ให้ {g}: {code} (หรือบอกถ้าผ่านอินเทอร์เน็ต)",
   call_ringing: "กำลังส่งเสียงเรียก…",
   call_noreach: "ติดต่อไม่ถึง",
+  st_via_wifi: "Wi-Fi",
+  st_via_internet: "อินเทอร์เน็ต",
+  st_via_bt: "บลูทูธ",
+  st_offline: "ออฟไลน์",
 };

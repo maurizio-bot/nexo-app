@@ -52,6 +52,7 @@ function _changed(id) {
   if (bi) {
     // la escucha nativa de internet deja de tener (o vuelve a tener) su clave de pareja
     try { if (bi.net && typeof bi.net._bgConfig === 'function') bi.net._bgConfig(); } catch (e) {}
+    try { if (bi.net && typeof bi.net.alcLimpia === 'function') bi.net.alcLimpia(id); } catch (e) {} // P4·F4: bloquear/desbloquear borra «ido pero le llega»
     if (typeof bi.renderContactsList === 'function') { try { bi.renderContactsList(); } catch (e) {} }
   }
 }
