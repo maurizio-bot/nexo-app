@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "869e2741-18c7-5fb1-9fab-430ecf60d835",
+   "tema": "pub",
+   "archivos": [
+    "src/",
+    "tests/"
+   ],
+   "at": "2026-12-15T00:32:40.932Z",
+   "vivo": "2026-12-15T00:32:40.932Z"
+  }
+ ]
 }
