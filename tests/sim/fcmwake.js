@@ -247,6 +247,20 @@ function installFetchSpy(win) {
   r.S11_reintenta_hasta_2xx = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3 && Number(netB.state.sealAskAt) > 0;
   await sleep(800);
   r.S11_tras_2xx_no_repite = caida.filter((c) => c.body && c.body.seal === TOKB).length === 3;
+  // (revisora 05:31) a: un token NUEVO de FCM no espera las 6 h del anterior; b: un enviador que no contesta corta a los 20 s (aquí 300 ms)
+  const TOKB2 = TOKB.replace(/.$/, 'Z'); const nA0 = caida.length; let cuelga = true;
+  B.win.fetch = function (url, opts) {
+    let body = null; try { body = JSON.parse(opts.body); } catch (e) {}
+    caida.push({ url: String(url), body: body });
+    if (cuelga) { cuelga = false; return new Promise(() => {}); }
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) });
+  };
+  netB._sealTopeMs = 300;
+  netB._wakeSeal({ token: TOKB2 });
+  await waitFor(() => caida.slice(nA0).filter((c) => c.body && c.body.seal === TOKB2).length >= 2, 5000);
+  r.S11_token_nuevo_no_espera_6h = caida.slice(nA0).some((c) => c.body && c.body.seal === TOKB2);
+  r.S11_tope_20s_reintenta = caida.slice(nA0).filter((c) => c.body && c.body.seal === TOKB2).length === 2 && netB._sealOkTok === TOKB2;
+  netB._sealTopeMs = null; netB._rawTok = TOKB;
   netB._sealRetryMs = null;
   netB.fcmToken = selloPrevB;
 
@@ -300,7 +314,7 @@ function installFetchSpy(win) {
   if (macOk) await W.guardOp(st, { op: 'revoke', cid: rv.cid, ep: rv.ep });
   r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false && netB._wakeEp(idA) === 1;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|TypeError|undefined is not/.test(l)).slice(0, 4);
-  const ok = r.S11_caido_no_marca && r.S11_reintenta_hasta_2xx && r.S11_tras_2xx_no_repite && r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
+  const ok = r.S11_token_nuevo_no_espera_6h && r.S11_tope_20s_reintenta && r.S11_caido_no_marca && r.S11_reintenta_hasta_2xx && r.S11_tras_2xx_no_repite && r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
     r.S11_sin_sello_fcmToken_vacio && r.S11_crudo_no_se_comparte && r.A_conoce_sello_de_B && r.B_conoce_sello_de_A && r.sello_de_B_guardado &&
     r.toque_llamado && r.toque_con_sello_de_B && r.toque_solo_token && r.toque_sin_contenido &&
     r.throttle_no_repite && r.trozo_siguiente_no_dispara && r.primer_trozo_si_dispara &&
