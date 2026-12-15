@@ -12,7 +12,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Seguridad: tus datos guardados en el teléfono quedan cifrados en reposo con una clave propia del dispositivo.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -22,6 +21,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
 
 <!-- APK -->
+<es-419>
+- Más seguridad: lo que guardas en tu teléfono ahora queda cifrado con una clave propia del dispositivo.
+</es-419>
+<it-IT>
+- Più sicurezza: ciò che salvi sul telefono ora è cifrato con una chiave propria del dispositivo.
+</it-IT>
+<en-US>
+- More security: what you store on your phone is now encrypted with a key unique to your device.
+</en-US>
+<pt-BR>
+- Mais segurança: o que você guarda no celular agora fica criptografado com uma chave própria do aparelho.
+</pt-BR>
+<fr-FR>
+- Plus de sécurité : ce que tu gardes sur ton téléphone est désormais chiffré avec une clé propre à l’appareil.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3490 (15-12-2026)
 <es-419>
 - Si cierras la app después de mandar algo que pasa por otro teléfono y no llega, se vuelve a enviar solo al abrirla.
 - Más privacidad: el diagnóstico automático ya no manda teléfonos, direcciones ni identificadores de quien no es tu contacto.
@@ -42,9 +61,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si tu fermes l'appli après avoir envoyé quelque chose qui passe par un autre téléphone et n'arrive pas, il repart seul à la réouverture.
 - Plus de confidentialité : le diagnostic automatique n'envoie plus de numéros, d'adresses ni d'identifiants de personnes qui ne sont pas tes contacts.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3486 (15-12-2026)
 - Un mensaje que llega a la vez por dos caminos ya no se procesa dos veces ni se pierde su confirmación.
