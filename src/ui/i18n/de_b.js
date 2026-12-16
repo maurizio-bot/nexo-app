@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Name nicht überprüft",
   chat_e2e_nonear: "⚠️ Ohne Nähe-Nachweis hinzugefügt: niemand hat persönlich geprüft, ob {name} der ist, der er vorgibt zu sein. Tippen und Sicherheitsnummer vergleichen.",
   envio_retrying: "Nicht gesendet · neuer Versuch…",
+  outbox_saldra_abrir: "Zu groß: wird gesendet, sobald du NEXO öffnest, nicht bei geschlossener App",
+  envio_esperando: "Warte darauf, dass es empfangen wird",
 };

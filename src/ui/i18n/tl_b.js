@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Hindi pa napatunayan ang pangalan",
   chat_e2e_nonear: "⚠️ Idinagdag nang walang patunay ng pagiging malapit: wala pang nagpatunay nang personal na si {name} ang sinasabi niya. I-tap at ihambing ang security number.",
   envio_retrying: "Hindi naipadala · sinusubukang muli…",
+  outbox_saldra_abrir: "Malaki ito: lalabas kapag binuksan mo ang NEXO, hindi kapag sarado ang app",
+  envio_esperando: "Naghihintay na matanggap",
 };

@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Nom non vérifié",
   chat_e2e_nonear: "⚠️ Ajouté sans preuve de proximité : personne n’a vérifié en personne que {name} est bien qui il dit. Touchez et comparez le numéro de sécurité.",
   envio_retrying: "Non envoyé · nouvel essai…",
+  outbox_saldra_abrir: "C'est gros : il partira quand vous ouvrirez NEXO, pas avec l'app fermée",
+  envio_esperando: "En attente de réception",
 };

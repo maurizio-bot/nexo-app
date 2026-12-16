@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Tên chưa được xác minh",
   chat_e2e_nonear: "⚠️ Được thêm mà không có bằng chứng ở gần: chưa ai kiểm tra trực tiếp {name} có đúng là người đó không. Chạm và so sánh số bảo mật.",
   envio_retrying: "Chưa gửi được · đang thử lại…",
+  outbox_saldra_abrir: "Tin lớn: sẽ gửi khi bạn mở NEXO, không gửi khi ứng dụng đóng",
+  envio_esperando: "Đang chờ bên kia nhận",
 };

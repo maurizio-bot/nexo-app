@@ -720,8 +720,8 @@ export class BleAckSystem {
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
           // Ronda 2767: si es que se espera a un camino (Wi-Fi cortado, contacto ausente), pendiente y no "!"
-          var waiting = err && (err.code === 'LAN_DOWN' || err.code === 'PEER_ABSENT' || err.code === 'NO_KEY');
-          if (!entry.quiet) self._dispatchStatus(entry.msgId, waiting ? 'pending' : 'failed');
+          // F15 (dueño 16-12): ✕ solo al vencer (24 h, envio_estado.js); un fallo transitorio con reintento por delante es ⏳ «Esperando a que lo reciba»
+          if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
         }
       });
   }
@@ -747,7 +747,7 @@ export class BleAckSystem {
       entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : 'ACK timeout'), inBox ? { code: 'IN_MAILBOX' } : {})); // i18n-ok: motivo interno
       // 3238 (diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): sin la confirmación del
       // puente (dst) el mensaje queda EN COLA para el contacto (ble_send.js) y se reintenta: es una espera (⏳), no un fallo
-      if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : (entry.dst ? 'pending' : 'failed'));
+      if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : 'pending'); // F15: ✕ solo al vencer; sin acuse sigue ⏳ y el reenvío lo retoma
     }
   }
   processIncomingAck(content, deviceId) {

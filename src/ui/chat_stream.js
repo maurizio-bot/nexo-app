@@ -293,7 +293,7 @@ ChatStream.prototype._start0 = function() {
         console.error('[ChatStream] GLOBAL TIMEOUT msgId=' + self.msgId);
         self.abort();
         reject(new Error('Timeout global ' + (self.type === 'file' ? '3min+' : '45s+')));
-        self.ackSystem._dispatchStatus(self.msgId, 'failed');
+        self.ackSystem._dispatchStatus(self.msgId, 'pending'); // F15: ✕ solo al vencer; ⏳ y el reenvío lo retoma
       }, ms);
     };
     armGlobal(self.globalTimeoutMs);
@@ -332,7 +332,7 @@ ChatStream.prototype._runWindowLoop = function() {
         // #dueño 02-11 (diagnóstico coche: el archivo moría por BLE MTU 23 congestionado): un ARCHIVO que agota los
         // reintentos NO se marca ✗ ni se pierde — el registro sigue en el vault y resumeOutgoingTransfers lo reenvía
         // por el mejor camino cuando vuelva Wi-Fi/internet. Queda ⏳ 'pending'. El texto (chat) sí sigue 'failed'.
-        self.ackSystem._dispatchStatus(self.msgId, self.type === 'file' ? 'pending' : 'failed');
+        self.ackSystem._dispatchStatus(self.msgId, 'pending');
         if (self.reject) self.reject(new Error('Max window retries'));
         return;
       }
@@ -831,7 +831,7 @@ ChatStream.prototype._onWindowTimeout = function() {
       }
       // #dueño 02-11: un ARCHIVO que agota reintentos queda ⏳ 'pending' (persistido, se reenvía al volver una ruta),
       // no ✗ 'failed'. El texto sí sigue 'failed'.
-      self.ackSystem._dispatchStatus(self.msgId, self.type === 'file' ? 'pending' : 'failed');
+      self.ackSystem._dispatchStatus(self.msgId, 'pending');
       return;
     }
     console.log('[ChatStream] Window timeout, reenviando ventana desde', self.windowStart, 'retry', self.windowRetryCount, 'msgId=' + self.msgId);

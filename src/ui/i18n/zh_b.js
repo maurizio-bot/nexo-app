@@ -734,4 +734,6 @@ export default {
   req_name_unv: "名称未验证",
   chat_e2e_nonear: "⚠️ 未经近距离验证即添加：没有人当面确认 {name} 就是本人。点按并比对安全号码。",
   envio_retrying: "未发送 · 正在重试…",
+  outbox_saldra_abrir: "内容较大：将在你打开 NEXO 时发送，而不是应用关闭时",
+  envio_esperando: "正在等待对方接收",
 };

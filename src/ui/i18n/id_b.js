@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Nama belum diverifikasi",
   chat_e2e_nonear: "⚠️ Ditambahkan tanpa bukti kedekatan: belum ada yang memeriksa langsung bahwa {name} benar orangnya. Ketuk dan bandingkan nomor keamanan.",
   envio_retrying: "Belum terkirim · mencoba lagi…",
+  outbox_saldra_abrir: "Ukurannya besar: akan terkirim saat kamu membuka NEXO, bukan saat aplikasi tertutup",
+  envio_esperando: "Menunggu sampai diterima",
 };

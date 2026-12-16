@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Ad doğrulanmadı",
   chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
   envio_retrying: "Gönderilmedi · yeniden deneniyor…",
+  outbox_saldra_abrir: "Büyük: NEXO'yu açtığında gider, uygulama kapalıyken değil",
+  envio_esperando: "Alınması bekleniyor",
 };

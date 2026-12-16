@@ -734,4 +734,6 @@ export default {
   req_name_unv: "이름 미확인",
   chat_e2e_nonear: "⚠️ 근접 확인 없이 추가됨: {name} 님이 본인인지 직접 확인한 사람이 없습니다. 눌러서 보안 번호를 비교하세요.",
   envio_retrying: "전송 안 됨 · 다시 시도 중…",
+  outbox_saldra_abrir: "크기가 커서 앱이 닫혀 있을 때가 아니라 NEXO를 열 때 전송됩니다",
+  envio_esperando: "수신을 기다리는 중",
 };

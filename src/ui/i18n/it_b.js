@@ -734,4 +734,6 @@ export default {
   req_name_unv: "Nome non verificato",
   chat_e2e_nonear: "⚠️ Aggiunto senza prova di vicinanza: nessuno ha verificato di persona che {name} sia chi dice. Tocca e confrontate il numero di sicurezza.",
   envio_retrying: "Non inviato · nuovo tentativo…",
+  outbox_saldra_abrir: "È grande: partirà quando apri NEXO, non con l'app chiusa",
+  envio_esperando: "In attesa che lo riceva",
 };

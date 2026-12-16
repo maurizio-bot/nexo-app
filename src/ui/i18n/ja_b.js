@@ -734,4 +734,6 @@ export default {
   req_name_unv: "名前は未確認",
   chat_e2e_nonear: "⚠️ 近くでの確認なしに追加されました: {name} さんが本人であることを直接確認した人はいません。タップして安全番号を照合してください。",
   envio_retrying: "未送信 · 再試行中…",
+  outbox_saldra_abrir: "サイズが大きいため、アプリを閉じている間ではなく、NEXOを開いたときに送信されます",
+  envio_esperando: "受信を待っています",
 };

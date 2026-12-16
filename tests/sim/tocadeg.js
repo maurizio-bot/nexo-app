@@ -1,8 +1,8 @@
 // Fase 1 internet (contrato B.5.6, CALIDAD_CAMINOS §6 M12): «mis toques FCM llegan degradados» (td). Sin prueba hasta el 04-12.
 // Android baja a prioridad normal los toques de una app que despierta de más; cada toque extra empeora los siguientes (también
-// las llamadas). Si el otro avisa td=1, a él solo se le toca el PRIMER pendiente: nada más hasta que dé señales o pasen 30 min.
+// las llamadas). Si el otro avisa td=1, a él se le toca como mucho 1 vez por minuto (F11, 16-12: nunca callar 30 min).
 //  D1  el nativo dice deg=true → lo apunto (fcmDeg) y deg=false lo quita;
-//  D2  contacto con toques degradados: 1.er toque sale; otro sin señales suyas NO; tras una señal suya (lastRx) sí; a los 30 min sí;
+//  D2  contacto con toques degradados: 1.er toque sale; otro dentro del minuto NO; pasado el minuto SÍ aunque no dé señales;
 //  D3  contacto normal: el 2.º toque sale en cuanto pasa la espera normal entre toques;
 //  D4  una llamada SIEMPRE toca, aunque sus toques lleguen degradados.
 // Uso: node tocadeg.js
@@ -30,11 +30,11 @@ const { importSrc } = require('./srcmod');
   const wait = () => new Promise((res) => setTimeout(res, 20));
   const back = (ms) => { p._wakeAt -= ms; };
   net._wake(NX, false); await wait(); const a = sent;
-  back(S.WAKE_MIN_MS + 1000); net._wake(NX, false); await wait(); const b = sent;
-  p.lastRx = Date.now() + 1; back(S.WAKE_MIN_MS + 1000); net._wake(NX, false); await wait(); const c = sent;
-  back(30 * 60000 + 1000); net._wake(NX, false); await wait(); const d = sent;
+  back(S.WAKE_MIN_MS + 1000); net._wake(NX, false); await wait(); const b = sent;          // 9 s: dentro del minuto → no
+  back(S.WAKE_DEG_MIN_MS + 1000); net._wake(NX, false); await wait(); const c = sent;      // F11: pasado el minuto SÍ, aunque él no dé señales (nunca callar 30 min)
+  p.lastRx = Date.now() + 1; back(S.WAKE_DEG_MIN_MS + 1000); net._wake(NX, false); await wait(); const d = sent;
   ok.D2 = a === 1 && b === 1 && c === 2 && d === 3;
-  r.D2 = { primero: a, sinSenal: b, conSenal: c, a30min: d };
+  r.D2 = { primero: a, dentroDelMinuto: b, pasadoElMinutoSinSenal: c, conSenal: d };
   // D3
   p.fcmDeg = false; p.lastRx = 0; back(S.WAKE_MIN_MS + 1000); net._wake(NX, false); await wait();
   ok.D3 = sent === 4;
