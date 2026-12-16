@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Не отправлено · повторная попытка…",
   outbox_saldra_abrir: "Слишком большое: уйдёт, когда вы откроете NEXO, а не при закрытом приложении",
   envio_esperando: "Ждём, пока его получат",
+  media_video_unavailable: "Видео недоступно",
+  media_wd_preparing: "Готовим Wi-Fi Direct…",
+  vid_cal_titulo: "Качество видео",
+  vid_cal_original: "Оригинал (лучше качество, больше данных)",
+  vid_cal_ahorro: "Экономия (легче)",
 };

@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Hindi naipadala · sinusubukang muli…",
   outbox_saldra_abrir: "Malaki ito: lalabas kapag binuksan mo ang NEXO, hindi kapag sarado ang app",
   envio_esperando: "Naghihintay na matanggap",
+  media_video_unavailable: "Hindi available ang video",
+  media_wd_preparing: "Inihahanda ang Wi-Fi Direct…",
+  vid_cal_titulo: "Kalidad ng video",
+  vid_cal_original: "Orihinal (pinakamataas na kalidad, mas maraming data)",
+  vid_cal_ahorro: "Tipid (mas magaan)",
 };

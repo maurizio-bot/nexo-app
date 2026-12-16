@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Chưa gửi được · đang thử lại…",
   outbox_saldra_abrir: "Tin lớn: sẽ gửi khi bạn mở NEXO, không gửi khi ứng dụng đóng",
   envio_esperando: "Đang chờ bên kia nhận",
+  media_video_unavailable: "Video không khả dụng",
+  media_wd_preparing: "Đang chuẩn bị Wi-Fi Direct…",
+  vid_cal_titulo: "Chất lượng video",
+  vid_cal_original: "Gốc (chất lượng cao, tốn dữ liệu hơn)",
+  vid_cal_ahorro: "Tiết kiệm (nhẹ hơn)",
 };

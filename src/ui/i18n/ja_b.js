@@ -732,4 +732,9 @@ export default {
   envio_retrying: "未送信 · 再試行中…",
   outbox_saldra_abrir: "サイズが大きいため、アプリを閉じている間ではなく、NEXOを開いたときに送信されます",
   envio_esperando: "受信を待っています",
+  media_video_unavailable: "動画を利用できません",
+  media_wd_preparing: "Wi-Fi Directを準備中…",
+  vid_cal_titulo: "動画の画質",
+  vid_cal_original: "オリジナル（高画質・データ多め）",
+  vid_cal_ahorro: "節約（軽量）",
 };

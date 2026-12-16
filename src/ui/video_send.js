@@ -11,6 +11,7 @@ import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
 import { vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { videoNeedsAsk, askVideoQuality } from './video_calidad.js'; // F29: selector Original / Ahorro
 import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos desde que empieza
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
@@ -65,7 +66,10 @@ export function _sendVideo(blob, meta, chat) {
   var tStart = Date.now();
   // v9.9.39: con Wi-Fi Direct el original va directo en segundos (sin previa ni HD aparte)
   // v9.9.42: si Wi-Fi Direct falla, el mismo mensaje sigue como previa + HD por Bluetooth (_videoViaBle)
-  var wdFirst = (_wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES) ? cleanVideoBlob(blob) : Promise.resolve(null);
+  // F29: si Wi-Fi Direct es posible Y el original cabe, se pregunta Original / Ahorro (sin respuesta: Original, lo de siempre); sin Wi-Fi Direct no se pregunta
+  var wdOk = _wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES;
+  var wdFirst = !wdOk ? Promise.resolve(null)
+    : (videoNeedsAsk({ wdReach: true, fits: true }) ? askVideoQuality() : Promise.resolve('original')).then(function(q) { return q === 'ahorro' ? null : cleanVideoBlob(blob); });
   return wdFirst.then(function(cb) {
     // r2 (2): por Wi-Fi Direct solo va el original LIMPIO; si no se pudo limpiar (null) sigue la previa recodificada, nunca el crudo
     if (!cb) return _sendVideoPreviewPath();

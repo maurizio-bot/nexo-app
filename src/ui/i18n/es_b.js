@@ -732,4 +732,9 @@ export default {
   st_offline: "Sin conexión",
   outbox_saldra_abrir: "Es grande: saldrá cuando abras NEXO, no con la app cerrada",
   envio_esperando: "Esperando a que lo reciba",
+  media_video_unavailable: "Vídeo no disponible",
+  media_wd_preparing: "Preparando Wi-Fi Direct…",
+  vid_cal_titulo: "Calidad del vídeo",
+  vid_cal_original: "Original (más calidad, más datos)",
+  vid_cal_ahorro: "Ahorro (más liviano)",
 };

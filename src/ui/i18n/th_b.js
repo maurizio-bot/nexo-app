@@ -732,4 +732,9 @@ export default {
   envio_retrying: "ยังไม่ได้ส่ง · กำลังลองใหม่…",
   outbox_saldra_abrir: "ใหญ่เกินไป: จะส่งเมื่อคุณเปิด NEXO ไม่ใช่ตอนปิดแอป",
   envio_esperando: "รอให้อีกฝ่ายได้รับ",
+  media_video_unavailable: "ไม่มีวิดีโอนี้",
+  media_wd_preparing: "กำลังเตรียม Wi-Fi Direct…",
+  vid_cal_titulo: "คุณภาพวิดีโอ",
+  vid_cal_original: "ต้นฉบับ (คุณภาพสูงสุด ใช้ข้อมูลมากกว่า)",
+  vid_cal_ahorro: "ประหยัด (เบากว่า)",
 };

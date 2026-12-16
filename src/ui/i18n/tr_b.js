@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Gönderilmedi · yeniden deneniyor…",
   outbox_saldra_abrir: "Büyük: NEXO'yu açtığında gider, uygulama kapalıyken değil",
   envio_esperando: "Alınması bekleniyor",
+  media_video_unavailable: "Video kullanılamıyor",
+  media_wd_preparing: "Wi-Fi Direct hazırlanıyor…",
+  vid_cal_titulo: "Video kalitesi",
+  vid_cal_original: "Orijinal (en iyi kalite, daha çok veri)",
+  vid_cal_ahorro: "Tasarruf (daha hafif)",
 };

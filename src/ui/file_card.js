@@ -314,6 +314,7 @@ function _bigText(card) {
   var via = ({ wd: ' (Wi-Fi Direct)', lan: ' (Wi-Fi)', l2: ' (Bluetooth)' })[s.via] || '';
   // 3260: ya enviado, la tarjeta dice por dónde fue y a qué velocidad (el envío por Wi-Fi Direct dura segundos y la etiqueta de «Enviando» casi no se veía)
   if (s.state === 'done' && s.dir !== 'in' && s.via) return head + t('media_tap_open', 'Toca para abrir') + ' · ' + ({ wd: 'Wi-Fi Direct', lan: 'Wi-Fi', l2: 'Bluetooth' })[s.via] + (s.mbps > 0 ? ' · ' + String(s.mbps).replace('.', ',') + ' MB/s' : '');
+  if (s.state === 'sending' && s.prep) return head + t('media_wd_preparing', 'Preparando Wi-Fi Direct…'); // F29: el grupo se está montando, aún no sale ni un byte
   if (s.state === 'sending') return head + t('media_sending', 'Enviando ') + pct + ' %' + via;
   if (s.state === 'receiving') return head + t('media_receiving', 'Recibiendo ') + pct + ' %' + via;
   if (s.state === 'waiting') return head + t('media_requested_again', 'Pedido otra vez…');
@@ -358,7 +359,7 @@ function _bigTap(msg, big, name, mime) {
     if (r && r.opened === false) {
       if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a Nexbeat instalar apps y vuelve a tocar la APK'));
       else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.'));
-      else if (r.reason === 'missing') _showPermissionError(t('media_file_gone', 'Archivo: ya no está en este teléfono') + (own ? '' : t('media_tap_request_again', ' · Toca otra vez para pedirlo')));
+      else if (r.reason === 'missing') _showPermissionError(fileGoneText(mime) + (own ? '' : t('media_tap_request_again', ' · Toca otra vez para pedirlo')));
       else _showPermissionError(t('media_file_no_app', 'Archivo: no hay ninguna app en el teléfono para abrir este tipo de archivo'));
       if (r.reason === 'missing' && !own) { b.saved[id] = undefined; b._set(id, { dir: 'in', state: 'failed' }); }
     }
@@ -366,11 +367,16 @@ function _bigTap(msg, big, name, mime) {
     .then(function() { _openingFile = false; });
 }
 
+// F29 (dueño 16-12): un vídeo que ya no está en el teléfono dice «Vídeo no disponible» (pura, para la prueba)
+export function fileGoneText(mime) {
+  return /^video\//i.test(String(mime || '')) ? t('media_video_unavailable', 'Vídeo no disponible') : t('media_file_gone', 'Archivo: ya no está en este teléfono');
+}
+
 export var _openingFile = false;
 
 export function _openAttachmentFile(b64, name, mime) {
   var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
-  if (!b64) { _showPermissionError(t('media_file_not_available', 'Archivo: todavía no está disponible')); return; }
+  if (!b64) { _showPermissionError(/^video\//i.test(String(mime || '')) ? t('media_video_unavailable', 'Vídeo no disponible') : t('media_file_not_available', 'Archivo: todavía no está disponible')); return; }
   if (!pl || typeof pl.openFile !== 'function') { _showPermissionError(t('media_file_cant_open_ver', 'Archivo: esta versión no puede abrirlo')); return; }
   if (isStoreBuild() && isApkFile(name, mime)) { _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.')); return; }
   if (_openingFile) return;

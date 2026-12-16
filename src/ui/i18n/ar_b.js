@@ -732,4 +732,9 @@ export default {
   envio_retrying: "لم يُرسل · جارٍ إعادة المحاولة…",
   outbox_saldra_abrir: "حجمه كبير: سيُرسل عند فتح NEXO وليس والتطبيق مغلق",
   envio_esperando: "في انتظار استلامها",
+  media_video_unavailable: "الفيديو غير متاح",
+  media_wd_preparing: "جارٍ تجهيز Wi-Fi Direct…",
+  vid_cal_titulo: "جودة الفيديو",
+  vid_cal_original: "الأصلي (أعلى جودة، بيانات أكثر)",
+  vid_cal_ahorro: "توفير (أخف)",
 };

@@ -731,4 +731,9 @@ export default {
   st_offline: "Offline",
   outbox_saldra_abrir: "It's large: it will go out when you open NEXO, not while the app is closed",
   envio_esperando: "Waiting for it to be received",
+  media_video_unavailable: "Video unavailable",
+  media_wd_preparing: "Preparing Wi-Fi Direct…",
+  vid_cal_titulo: "Video quality",
+  vid_cal_original: "Original (best quality, more data)",
+  vid_cal_ahorro: "Saver (lighter)",
 };

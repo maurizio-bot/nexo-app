@@ -243,7 +243,7 @@ export class BigFiles {
       self._noteRoute(nx, via, s.bytes);
       // en un reintento por «esperando el Wi-Fi» la tarjeta no parpadea a «Enviando»: sigue esperando hasta que haya progreso real
       if (self._wait && self._wait[id]) self._set(id, { dir: 'out', total: s.bytes, nx: nx, via: via });
-      else self._set(id, { dir: 'out', state: 'sending', bytes: 0, total: s.bytes, nx: nx, via: via });
+      else self._set(id, { dir: 'out', state: 'sending', bytes: 0, total: s.bytes, nx: nx, via: via, prep: via === 'wd' }); // F29: prep = el grupo de Wi-Fi Direct aún se monta («Preparando Wi-Fi Direct…»); el 1.er progreso lo quita
       console.log('[BIG] Enviando ' + id + ' a ' + nx + ' por ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct', l2: 'Bluetooth (L2CAP)' })[via] + ' (' + Math.round(s.bytes / 1048576) + ' MB)');
       if (via === 'wd') return self.ble.wifiDirect.sendBig(self._dev(nx, 'wd'), id, s.bytes);
       return new Promise(function(resolve, reject) {
@@ -309,7 +309,7 @@ export class BigFiles {
       console.warn('[BIG] ' + id + ' sigue sin camino tras ' + Math.round(WAIT_MAX_MS / 60000) + ' min: queda fallido'); // i18n-ok: registro
       return;
     }
-    self._set(id, { dir: 'out', state: 'waitwifi', nx: nx, bytes: 0, total: s.total, error: why });
+    self._set(id, { dir: 'out', state: 'waitwifi', nx: nx, bytes: 0, total: s.total, error: why, prep: false });
     console.log('[BIG] ' + id + ' espera el Wi-Fi de ' + nx + ' (' + why + '): se reintenta solo'); // i18n-ok: registro
     if (self._grp && self._grp[id]) { delete self._wait[id]; return; } // 3337: de un grupo: reintenta el grupo (group_media.bigToGroup)
     var ms = (typeof window !== 'undefined' && window.NEXO_BIG_WAIT_MS > 0) ? window.NEXO_BIG_WAIT_MS : WAIT_RETRY_MS;
@@ -429,7 +429,7 @@ export class BigFiles {
   _progress(ev) {
     if (!ev || !ev.id) return;
     var s = this.st[ev.id] || {};
-    this._set(ev.id, { dir: ev.dir, bytes: ev.bytes, total: ev.total, state: s.state === 'done' ? 'done' : (ev.dir === 'in' ? 'receiving' : 'sending') });
+    this._set(ev.id, { dir: ev.dir, bytes: ev.bytes, total: ev.total, state: s.state === 'done' ? 'done' : (ev.dir === 'in' ? 'receiving' : 'sending'), prep: false });
   }
 
   _done(ev) {

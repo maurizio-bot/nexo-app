@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Belum terkirim · mencoba lagi…",
   outbox_saldra_abrir: "Ukurannya besar: akan terkirim saat kamu membuka NEXO, bukan saat aplikasi tertutup",
   envio_esperando: "Menunggu sampai diterima",
+  media_video_unavailable: "Video tidak tersedia",
+  media_wd_preparing: "Menyiapkan Wi-Fi Direct…",
+  vid_cal_titulo: "Kualitas video",
+  vid_cal_original: "Asli (kualitas terbaik, lebih banyak data)",
+  vid_cal_ahorro: "Hemat (lebih ringan)",
 };

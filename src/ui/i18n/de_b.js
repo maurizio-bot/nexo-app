@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Nicht gesendet · neuer Versuch…",
   outbox_saldra_abrir: "Zu groß: wird gesendet, sobald du NEXO öffnest, nicht bei geschlossener App",
   envio_esperando: "Warte darauf, dass es empfangen wird",
+  media_video_unavailable: "Video nicht verfügbar",
+  media_wd_preparing: "Wi-Fi Direct wird vorbereitet…",
+  vid_cal_titulo: "Videoqualität",
+  vid_cal_original: "Original (beste Qualität, mehr Daten)",
+  vid_cal_ahorro: "Sparmodus (leichter)",
 };

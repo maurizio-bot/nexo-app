@@ -732,4 +732,9 @@ export default {
   envio_retrying: "Non envoyé · nouvel essai…",
   outbox_saldra_abrir: "C'est gros : il partira quand vous ouvrirez NEXO, pas avec l'app fermée",
   envio_esperando: "En attente de réception",
+  media_video_unavailable: "Vidéo indisponible",
+  media_wd_preparing: "Préparation du Wi-Fi Direct…",
+  vid_cal_titulo: "Qualité de la vidéo",
+  vid_cal_original: "Original (meilleure qualité, plus de données)",
+  vid_cal_ahorro: "Économie (plus léger)",
 };

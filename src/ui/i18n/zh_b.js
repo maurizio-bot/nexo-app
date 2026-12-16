@@ -732,4 +732,9 @@ export default {
   envio_retrying: "未发送 · 正在重试…",
   outbox_saldra_abrir: "内容较大：将在你打开 NEXO 时发送，而不是应用关闭时",
   envio_esperando: "正在等待对方接收",
+  media_video_unavailable: "视频不可用",
+  media_wd_preparing: "正在准备 Wi-Fi Direct…",
+  vid_cal_titulo: "视频质量",
+  vid_cal_original: "原画（画质最佳，流量更多）",
+  vid_cal_ahorro: "节省（更轻量）",
 };
