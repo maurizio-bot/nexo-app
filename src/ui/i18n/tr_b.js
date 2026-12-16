@@ -750,4 +750,9 @@ export default {
   gst_failed: "Gönderilmedi",
   gst_someone: "Biri",
   att_invalid: "Bir ek bozuktu ve kaydedilmedi",
+  media_video_unavailable: "Video kullanılamıyor",
+  media_wd_preparing: "Wi-Fi Direct hazırlanıyor…",
+  vid_cal_titulo: "Video kalitesi",
+  vid_cal_original: "Orijinal (en iyi kalite, daha çok veri)",
+  vid_cal_ahorro: "Tasarruf (daha hafif)",
 };

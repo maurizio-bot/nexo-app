@@ -750,4 +750,9 @@ export default {
   gst_failed: "送信されていません",
   gst_someone: "だれか",
   att_invalid: "破損した添付ファイルは保存されませんでした",
+  media_video_unavailable: "動画を利用できません",
+  media_wd_preparing: "Wi-Fi Directを準備中…",
+  vid_cal_titulo: "動画の画質",
+  vid_cal_original: "オリジナル（高画質・データ多め）",
+  vid_cal_ahorro: "節約（軽量）",
 };

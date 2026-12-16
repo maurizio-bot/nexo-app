@@ -750,4 +750,9 @@ export default {
   gst_failed: "Не отправлено",
   gst_someone: "Кто-то",
   att_invalid: "Вложение повреждено и не сохранено",
+  media_video_unavailable: "Видео недоступно",
+  media_wd_preparing: "Готовим Wi-Fi Direct…",
+  vid_cal_titulo: "Качество видео",
+  vid_cal_original: "Оригинал (лучше качество, больше данных)",
+  vid_cal_ahorro: "Экономия (легче)",
 };

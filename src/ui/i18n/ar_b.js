@@ -750,4 +750,9 @@ export default {
   gst_failed: "لم تُرسل",
   gst_someone: "شخص ما",
   att_invalid: "كان أحد المرفقات تالفًا ولم يُحفظ",
+  media_video_unavailable: "الفيديو غير متاح",
+  media_wd_preparing: "جارٍ تجهيز Wi-Fi Direct…",
+  vid_cal_titulo: "جودة الفيديو",
+  vid_cal_original: "الأصلي (أعلى جودة، بيانات أكثر)",
+  vid_cal_ahorro: "توفير (أخف)",
 };

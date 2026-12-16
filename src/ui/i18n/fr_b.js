@@ -750,4 +750,9 @@ export default {
   gst_failed: "Non envoyé",
   gst_someone: "Quelqu’un",
   att_invalid: "Une pièce jointe était endommagée et n’a pas été enregistrée",
+  media_video_unavailable: "Vidéo indisponible",
+  media_wd_preparing: "Préparation du Wi-Fi Direct…",
+  vid_cal_titulo: "Qualité de la vidéo",
+  vid_cal_original: "Original (meilleure qualité, plus de données)",
+  vid_cal_ahorro: "Économie (plus léger)",
 };

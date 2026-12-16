@@ -750,4 +750,9 @@ export default {
   gst_failed: "Nicht gesendet",
   gst_someone: "Jemand",
   att_invalid: "Ein Anhang war beschädigt und wurde nicht gespeichert",
+  media_video_unavailable: "Video nicht verfügbar",
+  media_wd_preparing: "Wi-Fi Direct wird vorbereitet…",
+  vid_cal_titulo: "Videoqualität",
+  vid_cal_original: "Original (beste Qualität, mehr Daten)",
+  vid_cal_ahorro: "Sparmodus (leichter)",
 };

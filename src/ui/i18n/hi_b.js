@@ -750,4 +750,9 @@ export default {
   gst_failed: "नहीं भेजा गया",
   gst_someone: "कोई",
   att_invalid: "एक अटैचमेंट खराब था और सहेजा नहीं गया",
+  media_video_unavailable: "वीडियो उपलब्ध नहीं है",
+  media_wd_preparing: "Wi-Fi Direct तैयार हो रहा है…",
+  vid_cal_titulo: "वीडियो की गुणवत्ता",
+  vid_cal_original: "मूल (बेहतर गुणवत्ता, ज़्यादा डेटा)",
+  vid_cal_ahorro: "बचत (हल्का)",
 };

@@ -750,4 +750,9 @@ export default {
   gst_failed: "未发送",
   gst_someone: "某人",
   att_invalid: "有一个附件已损坏，未保存",
+  media_video_unavailable: "视频不可用",
+  media_wd_preparing: "正在准备 Wi-Fi Direct…",
+  vid_cal_titulo: "视频质量",
+  vid_cal_original: "原画（画质最佳，流量更多）",
+  vid_cal_ahorro: "节省（更轻量）",
 };

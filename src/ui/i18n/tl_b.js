@@ -750,4 +750,9 @@ export default {
   gst_failed: "Hindi naipadala",
   gst_someone: "Isang tao",
   att_invalid: "Sira ang isang attachment at hindi na-save",
+  media_video_unavailable: "Hindi available ang video",
+  media_wd_preparing: "Inihahanda ang Wi-Fi Direct…",
+  vid_cal_titulo: "Kalidad ng video",
+  vid_cal_original: "Orihinal (pinakamataas na kalidad, mas maraming data)",
+  vid_cal_ahorro: "Tipid (mas magaan)",
 };

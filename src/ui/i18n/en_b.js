@@ -749,4 +749,9 @@ export default {
   gst_failed: "Not sent",
   gst_someone: "Someone",
   att_invalid: "An attachment was damaged and was not saved",
+  media_video_unavailable: "Video unavailable",
+  media_wd_preparing: "Preparing Wi-Fi Direct…",
+  vid_cal_titulo: "Video quality",
+  vid_cal_original: "Original (best quality, more data)",
+  vid_cal_ahorro: "Saver (lighter)",
 };

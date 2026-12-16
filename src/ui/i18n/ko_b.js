@@ -750,4 +750,9 @@ export default {
   gst_failed: "전송되지 않음",
   gst_someone: "누군가",
   att_invalid: "손상된 첨부 파일은 저장되지 않았습니다",
+  media_video_unavailable: "동영상을 사용할 수 없음",
+  media_wd_preparing: "Wi-Fi Direct 준비 중…",
+  vid_cal_titulo: "동영상 화질",
+  vid_cal_original: "원본 (최고 화질, 데이터 더 사용)",
+  vid_cal_ahorro: "절약 (더 가볍게)",
 };

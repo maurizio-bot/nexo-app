@@ -750,4 +750,9 @@ export default {
   gst_failed: "Chưa gửi được",
   gst_someone: "Ai đó",
   att_invalid: "Một tệp đính kèm bị hỏng nên không được lưu",
+  media_video_unavailable: "Video không khả dụng",
+  media_wd_preparing: "Đang chuẩn bị Wi-Fi Direct…",
+  vid_cal_titulo: "Chất lượng video",
+  vid_cal_original: "Gốc (chất lượng cao, tốn dữ liệu hơn)",
+  vid_cal_ahorro: "Tiết kiệm (nhẹ hơn)",
 };

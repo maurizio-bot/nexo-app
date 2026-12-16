@@ -750,4 +750,9 @@ export default {
   gst_failed: "Tidak terkirim",
   gst_someone: "Seseorang",
   att_invalid: "Lampiran rusak dan tidak disimpan",
+  media_video_unavailable: "Video tidak tersedia",
+  media_wd_preparing: "Menyiapkan Wi-Fi Direct…",
+  vid_cal_titulo: "Kualitas video",
+  vid_cal_original: "Asli (kualitas terbaik, lebih banyak data)",
+  vid_cal_ahorro: "Hemat (lebih ringan)",
 };

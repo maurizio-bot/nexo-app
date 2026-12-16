@@ -750,4 +750,9 @@ export default {
   gst_failed: "ส่งไม่สำเร็จ",
   gst_someone: "ใครบางคน",
   att_invalid: "ไฟล์แนบเสียหายและไม่ได้บันทึก",
+  media_video_unavailable: "ไม่มีวิดีโอนี้",
+  media_wd_preparing: "กำลังเตรียม Wi-Fi Direct…",
+  vid_cal_titulo: "คุณภาพวิดีโอ",
+  vid_cal_original: "ต้นฉบับ (คุณภาพสูงสุด ใช้ข้อมูลมากกว่า)",
+  vid_cal_ahorro: "ประหยัด (เบากว่า)",
 };
