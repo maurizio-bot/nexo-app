@@ -169,7 +169,8 @@ const cc = (p) => p.win.bleInterface.groups;
     const okMark = (cs) => { const p = String(cs || '').split('.'); return p.length === 3 && p[0] === gid && p[2] === mac(kA, gid, id(A), id(B), p[1]); };
     r.nativo_marca_por_fuera = envCs.some(okMark);
     r.nativo_marca_al_nativo_de_B = await wait(() => (nB.ccMarks || []).some((m) => m.from === id(A) && okMark(m.cs) && m.cs.split('.')[1] !== '0'), 10);
-    const loc = JSON.stringify({ la: 19.4, lo: -99.1, ac: 9, ts: Date.now() });
+    // mismas coordenadas que el GPS simulado de B (:73): el ts decide cuál gana (find_near.js locNote) y el texto no debe depender de esa carrera (rojo #3521)
+    const loc = JSON.stringify({ la: 19.4317, lo: -99.1343, ac: 9, ts: Date.now() });
     r.nativo_ubicacion_abre = (await A.win.__nexoCCLoc(id(B), gid + '.' + seal(kA, gid, id(B), id(A), loc))) === true;
     r.nativo_ubicacion_ajena_no = (await A.win.__nexoCCLoc(id(B), gid + '.' + seal(kB, gid, id(B), id(A), loc))) === false;
   }

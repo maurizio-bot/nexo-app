@@ -75,7 +75,8 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
         // (ronda 2772: tiempos con elapsedRealtime, que cuenta con el teléfono dormido; ver LanHub.tick)
         val hub = lanHub ?: LanHub({ lanMyId }, object : LanHub.Listener {
             override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); notifyListeners("onLanUp", JSObject().put("nx", nx), true) }
-            override fun onDown(nx: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx"); outboxLanDown(nx); notifyListeners("onLanDown", JSObject().put("nx", nx), true) }
+            override fun onDown(nx: String) { onDown(nx, "") }
+            override fun onDown(nx: String, motivo: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx ($motivo)"); outboxLanDown(nx); notifyListeners("onLanDown", JSObject().put("nx", nx).put("motivo", motivo), true) }
             override fun onMessage(nx: String, text: String) {
                 if (outboxLanHeard(nx, text)) return // E3 dormida: reto de la bandeja o reenviado para otro (ya atendido por el nativo)
                 backgroundNotify(text, null, nx); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true)

@@ -4,7 +4,7 @@
 'use strict';
 const path = require('path');
 const { spawnSync } = require('child_process');
-const LISTA = ['tamano.js', 'undef.js']; // lo barato (<2 s) que ha tirado el CI por no verse en local
+const LISTA = ['tamano.js', 'undef.js', 'frenotope.js']; // lo barato (<2 s) que ha tirado el CI por no verse en local
 function correr(root, lista, dir) {
   const fallos = [];
   for (const t of (lista || LISTA)) {
