@@ -6,7 +6,7 @@ import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
-var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 8; // 13-12 (G6): el último intento cortado se recuerda para seguir desde el trozo (uno: hasta ~17 M letras en memoria)
+var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 8, RESUME_OUT_MAX_CHARS = 20000000; // tope por cantidad Y por letras totales guardadas (los más viejos caen primero): memoria acotada // 13-12 (G6): el último intento cortado se recuerda para seguir desde el trozo (uno: hasta ~17 M letras en memoria)
 // 13-12 (archivos grandes por relés): por qué espera ESTE archivo (lo lee la fila, envio_estado.js waitText): fileId → motivo, o null = ya no
 function _notaEspera(fileId, motivo) {
   try {
@@ -437,7 +437,8 @@ export const ackFiles = {
     if (!(off > 0 && off < len)) { mR.delete(st.msgId); return; }
     var nx = self._resolveNexoId(st.deviceId) || '';
     mR.delete(st.msgId); mR.set(st.msgId, { content: st.content, att: st.att, off: off, at: Date.now(), nx: nx });
-    while (mR.size > RESUME_OUT_MAX) mR.delete(mR.keys().next().value);
+    var tot = 0; mR.forEach(function(v) { tot += String(v.content || '').length; });
+    while (mR.size > 1 && (mR.size > RESUME_OUT_MAX || tot > RESUME_OUT_MAX_CHARS)) { var k0 = mR.keys().next().value; tot -= String((mR.get(k0) || {}).content || '').length; mR.delete(k0); }
   },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;

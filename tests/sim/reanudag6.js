@@ -33,6 +33,10 @@ const { importSrc } = require('./srcmod');
     c.self._noteOk(fake(246000)); c.self._noteOk(fake(LEN)); ok('R4_completo_borra', !c.self._resumeOut.has('f1')); }
   // R5 cada id su registro (varios archivos a la vez no se pisan)
   { const c = mk(); c.self._noteOk(fake(100000, { msgId: 'f1' })); c.self._noteOk(fake(200000, { msgId: 'f2' })); ok('R5_dos_ids_conviven', c.self._resumeOut.get('f1').off === 100000 && c.self._resumeOut.get('f2').off === 200000); }
+  // R6 tope de memoria: ≤ 20 M de letras en total (caen los más viejos); el más reciente siempre queda
+  { const c = mk(); const BIG = 'B'.repeat(8000000); for (let i = 1; i <= 4; i++) c.self._noteOk(fake(100000, { msgId: 'g' + i, content: BIG }));
+    let tot = 0; c.self._resumeOut.forEach((v) => { tot += v.content.length; });
+    ok('R6_tope_de_letras', tot <= 20000000 && c.self._resumeOut.has('g4') && !c.self._resumeOut.has('g1')); }
   console.log = log0; console.warn = warn0;
   r.resultado = fallos.length ? 'FALLO' : 'OK'; if (fallos.length) r.fallos = fallos;
   console.log('REANUDAG6 ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
