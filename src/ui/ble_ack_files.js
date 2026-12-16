@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
@@ -92,6 +92,9 @@ export const ackFiles = {
       // directo: NO a trozos por los relés (2230 sobres de 16 KB con los relés limitando: 0 % y «sin_avance»). Con el Wi-Fi local con él,
       // sale por ahí en el acto; si no, queda ⏳ con su motivo en la fila (nunca «!») y sale al formarse el Tor directo (net_tor avisa) o
       // al aparecer el Wi-Fi (_lanUp), con el mismo id: lo que el otro ya tenga no se vuelve a mandar (reanudación por trozos).
+      if (cid && ((net && net.state && net.state.tor === true) || _torDirecto(net, cid))) { // F14: con Tor directo o «Usar Tor siempre» no hay espera que contar: se borra la marca y su temporizador
+        _grandeEsperaClear(cid); if (self._gEspTimer && self._gEspTimer[cid]) { clearTimeout(self._gEspTimer[cid]); delete self._gEspTimer[cid]; }
+      }
       if (data && cid && !(meta && (meta.dst || meta.fwd)) && _grandeSinTor(net, cid, data.length)) {
         var lanG = self.ble && self.ble.lan;
         if (lanG && typeof lanG.canReach === 'function' && lanG.canReach(cid)) {

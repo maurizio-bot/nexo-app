@@ -176,14 +176,15 @@ function _umbralGrandeNet(net) {
 // ¿Este archivo es GRANDE para los relés y no hay Tor directo? Entonces internet NO lo lleva ahora (espera Tor directo o el Wi-Fi local)
 // F14 (decidido 15-12): si Tor directo no se forma en TOR_ESPERA_GRANDE_MS desde que el archivo grande empezó a esperar, sale E2E por internet normal
 // (relés). Nunca con «Usar Tor siempre» (la IP no se enseña); con Tor apagado en Ajustes no hay nada que esperar. La marca es por contacto y en memoria.
-var TOR_ESPERA_GRANDE_MS = 120000, _grandeEspera = new Map();
-function _grandeEsperaMarca(nx) { if (nx && !_grandeEspera.has(nx)) _grandeEspera.set(nx, Date.now()); }
+var TOR_ESPERA_GRANDE_MS = 120000, TOR_VENTANA_GRANDE_MS = 2 * 3600000, _grandeEspera = new Map(); // plazo de espera; y cuánto vale la marca (luego caduca: otra espera nueva, nunca «semanas después»)
+function _torVentanaMs() { return (typeof window !== 'undefined' && window && Number(window.NEXO_TOR_VENTANA_GRANDE_MS)) || TOR_VENTANA_GRANDE_MS; }
+function _grandeEsperaMarca(nx) { if (!nx) return; var t = _grandeEspera.get(nx); if (!t || Date.now() - t > _torEsperaMs() + _torVentanaMs()) _grandeEspera.set(nx, Date.now()); }
 function _grandeEsperaClear(nx) { _grandeEspera.delete(nx); }
 function _torEsperaMs() { return (typeof window !== 'undefined' && window && Number(window.NEXO_TOR_ESPERA_GRANDE_MS)) || TOR_ESPERA_GRANDE_MS; }
 function _torEsperaAgotada(net, nx) {
   var st = net && net.state; if (st && st.tor === true) return false;
   if (st && st.tor === false) return true;
-  var t = _grandeEspera.get(nx); return !!t && Date.now() - t >= _torEsperaMs();
+  var t = _grandeEspera.get(nx), d = t ? Date.now() - t : -1; return d >= _torEsperaMs() && d <= _torEsperaMs() + _torVentanaMs();
 }
 function _grandeSinTor(net, nx, len) { return typeof len === 'number' && len > _umbralGrandeNet(net) && !_torDirecto(net, nx) && !(len <= NET_MAX_B64_BYTES && _torEsperaAgotada(net, nx)); } // sobre el tope de internet (56 MB) sigue esperando a Tor
 function _netArchivo(net, nx, o) {
