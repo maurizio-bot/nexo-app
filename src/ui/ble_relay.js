@@ -90,7 +90,6 @@ export class BleRelay {
   }
 
   me() { return _nid(this.ble && this.ble.localNexoId); }
-
   start() {
     var self = this;
     if (self._tick) return;
@@ -98,7 +97,6 @@ export class BleRelay {
     self._refreshPower();
     self._tick = setInterval(function() { self._periodic(); }, AD_INTERVAL_MS);
   }
-
   // ---------- vecinos y rutas ----------
   _isReady(deviceId) {
     var ble = this.ble;
@@ -106,7 +104,6 @@ export class BleRelay {
     var st = ble._getDeviceState(deviceId);
     return st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready');
   }
-
   _computeNeighbors() {
     var ble = this.ble, me = this.me(), out = new Map();
     if (!ble || !ble._deviceStates) return out;
@@ -121,7 +118,6 @@ export class BleRelay {
     });
     return out;
   }
-
   // Llamar cuando un enlace queda listo o cae
   onLinkChange() {
     var self = this;
@@ -143,7 +139,6 @@ export class BleRelay {
       self._onReachChanged();
     }
   }
-
   markCapable(nexoId) {
     var self = this;
     var nx = _nid(nexoId);
@@ -374,6 +369,8 @@ export class BleRelay {
   }
   _queued(kind, id, dst, h) { return this.queue.find(function(q) { return q.kind === kind && q.id === id && q.dst === dst && (q.h || '') === (h || ''); }) || null; }
 
+  // F22-1 (diag 3457, «ACK timeout» ×67): espera del salto fiable = max(3 s, RTO aprendido del enlace, RFC 6298); antes fija 3 s
+  _hopAckMs(deviceId) { var a = this.ble && this.ble.ackSystem, w = 0; try { w = a && typeof a._btAckWait === 'function' ? Number(a._btAckWait(deviceId)) || 0 : 0; } catch (e) {} return Math.max(3000, w); }
   _sendCustody(deviceId, msgId) {
     if (!msgId || !this.ble) return;
     var pkt = JSON.stringify({ v: 1, type: 'rk', msgId: msgId, from: this.me() });
@@ -527,7 +524,7 @@ export class BleRelay {
     if (item.kind === 'pkt') {
       // 3354: por internet el relé ya guarda el paquete: UN envío y se espera la confirmación 8 s; por Bluetooth/Wi-Fi, 1 reintento a los
       // 3 s. Si no confirma, el calendario del puente (_hopFail: 15 s, 30 s… hasta 10 min) decide cuándo otra vez (antes: 5 seguidos)
-      p = item.reliable ? ack.sendRawWithRetry(hop.deviceId, item.data, item.id, _isNetDev(hop.deviceId) ? { maxRetries: 0, ackWaitMs: 8000 } : { maxRetries: 1, ackWaitMs: 3000 })
+      p = item.reliable ? ack.sendRawWithRetry(hop.deviceId, item.data, item.id, _isNetDev(hop.deviceId) ? { maxRetries: 0, ackWaitMs: 8000 } : { maxRetries: 1, ackWaitMs: self._hopAckMs(hop.deviceId) })
         : self.ble._sendMessageNative(hop.deviceId, item.data, null);
     } else {
       p = self._loadData(item).then(function(data) {
