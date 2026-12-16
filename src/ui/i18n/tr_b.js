@@ -730,4 +730,7 @@ export default {
   st_via_internet: "İnternet",
   st_via_bt: "Bluetooth",
   st_offline: "Çevrimdışı",
+  grp_hist_by: "Geçmişi {name} getirdi, doğrulanmadı",
+  req_name_unv: "Ad doğrulanmadı",
+  chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
 };

@@ -730,4 +730,7 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
+  grp_hist_by: "Verlauf von {name} gebracht, nicht überprüft",
+  req_name_unv: "Name nicht überprüft",
+  chat_e2e_nonear: "⚠️ Ohne Nähe-Nachweis hinzugefügt: niemand hat persönlich geprüft, ob {name} der ist, der er vorgibt zu sein. Tippen und Sicherheitsnummer vergleichen.",
 };

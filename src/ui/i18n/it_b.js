@@ -730,4 +730,7 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Senza connessione",
+  grp_hist_by: "Cronologia portata da {name}, non verificata",
+  req_name_unv: "Nome non verificato",
+  chat_e2e_nonear: "⚠️ Aggiunto senza prova di vicinanza: nessuno ha verificato di persona che {name} sia chi dice. Tocca e confrontate il numero di sicurezza.",
 };

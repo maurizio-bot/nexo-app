@@ -730,4 +730,7 @@ export default {
   st_via_internet: "インターネット",
   st_via_bt: "Bluetooth",
   st_offline: "オフライン",
+  grp_hist_by: "{name} が持ってきた履歴、未確認",
+  req_name_unv: "名前は未確認",
+  chat_e2e_nonear: "⚠️ 近くでの確認なしに追加されました: {name} さんが本人であることを直接確認した人はいません。タップして安全番号を照合してください。",
 };

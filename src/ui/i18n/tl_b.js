@@ -730,4 +730,7 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
+  grp_hist_by: "Kasaysayang dinala ni {name}, hindi pa napatunayan",
+  req_name_unv: "Hindi pa napatunayan ang pangalan",
+  chat_e2e_nonear: "⚠️ Idinagdag nang walang patunay ng pagiging malapit: wala pang nagpatunay nang personal na si {name} ang sinasabi niya. I-tap at ihambing ang security number.",
 };

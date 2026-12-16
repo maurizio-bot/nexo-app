@@ -730,4 +730,7 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
+  grp_hist_by: "Riwayat dibawa oleh {name}, belum diverifikasi",
+  req_name_unv: "Nama belum diverifikasi",
+  chat_e2e_nonear: "⚠️ Ditambahkan tanpa bukti kedekatan: belum ada yang memeriksa langsung bahwa {name} benar orangnya. Ketuk dan bandingkan nomor keamanan.",
 };
