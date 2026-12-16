@@ -713,7 +713,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "通过互联网",
   fxq_req: "一部新手机请求恢复 {name} 的账户",
-  fxq_claims: "自称“{nm}”（未验证）",
+  fxq_req_anon: "有人请求恢复你保管的账号",
+  fxq_person: "人员 {n}",
   fxq_wait: "正在等待对方的代码…（如果没有出现，对方手机需要更新 Nexbeat）",
   fxq_code: "代码：{code}",
   fxq_show: "请对方给你看（或念出）他的代码。",

@@ -713,7 +713,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "ЧЕРЕЗ ИНТЕРНЕТ",
   fxq_req: "Новый телефон просит восстановить аккаунт {name}",
-  fxq_claims: "называет себя «{nm}» (не проверено)",
+  fxq_req_anon: "Кто-то просит восстановить аккаунт, который вы храните",
+  fxq_person: "Человек {n}",
   fxq_wait: "Ждём его код… (если не появится, другому телефону нужно обновить Nexbeat)",
   fxq_code: "Код: {code}",
   fxq_show: "Попросите показать (или продиктовать) его код.",

@@ -21,7 +21,7 @@
 //  F  (CAMBIOS de la revisora 13-12 23:58, (4); 14-12) si mandar el compromiso falla (q.cP se rechaza), nada queda sin atender: el
 //     guardián lo reintenta él mismo y, si no sale, olvida la petición para que el mismo 'fq' (mismo rid y pk) vuelva a entrar; antes
 //     la promesa rechazada quedaba suelta y la petición no podía reintentar hasta caducar (1 h).
-//  P  (P-23) el nombre que trae la petición se muestra como «dice llamarse» (unverified), no como identidad.
+//  P  (P-23; S18) el nombre que trae la petición NO se muestra ni se guarda (suplantación «Mamá»); S18 resto: el guardián ve solo SU nombre guardado.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
 //  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
 // Uso: node fenixfq.js <dir_build>
@@ -93,7 +93,56 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (fxSas && ngA[0] && ngV[0]) { sA = await fxSas(ngA[0], NN.atk1, 'atk1', PA, ME); sVguard = await fxSas(ngV[0], NN.vic1, 'vic1', PX, ME); sVvict = await fxSas(ngV[0], NN.vic1, 'vic1', PV, ME); }
   ok('A_codigos_distintos', !!sA && /^\d{6}$/.test(sA) && sasEv('atk1') === sA && sasEv('vic1') === sVguard && sA !== sVguard, JSON.stringify({ sA, sVguard, ev: [sasEv('atk1'), sasEv('vic1')] }));
   ok('I_intermediario_codigo_distinto', !!sVguard && sVguard !== sVvict);
-  ok('P_nombre_dice_llamarse', reqs.every((x) => x.nmUnverified === true || x.claimed === true), JSON.stringify(reqs.map((x) => Object.keys(x))));
+  // S18 (P-23): el nombre que escribe quien pide NO se muestra (suplantación «Mamá»): el guardián lo descarta y la tarjeta dice «teléfono nuevo»
+  ok('P_nombre_no_llega_a_la_tarjeta', reqs.length > 0 && reqs.every((x) => !x.name && !x.nmUnverified), JSON.stringify(reqs.map((x) => x.name)));
+  // y el teléfono nuevo ya no lo manda (ni por Bluetooth ni por internet): se mira el código que arma el 'fq'
+  const srcRec = require('fs').readFileSync(require('path').join(__dirname, '../../src/fenix/fenix_rec.js'), 'utf8');
+  ok('P_fq_sin_nm_al_pedir', !/type: 'fq'[^\n]*\bnm:/.test(srcRec) && !/k: 'fq'[^\n]*\bnm:/.test(srcRec));
+  // S18 resto (s2 del validador): el guardián solo ve SU nombre guardado; nada del fq, nunca el id (rojas a, c, d + la tarjeta f/e en el código de la UI)
+  ok('S18a_req_sin_campo_nm', [...G.g.requests.values()].length > 0 && [...G.g.requests.values()].every((r) => !('nm' in r)));
+  const eleccion = async (setup, rid, nmFq) => { const X = mkGuard(); setup(X.g); eventos.length = 0; X.g._onRecoveryRequest({ type: 'fq', rid: rid, pk: PV, nm: nmFq }, 'nxcccccccc', 'CC:90', {}); const r = [...X.g.requests.values()][0]; return r && r.choices; };
+  const chA = await eleccion((g) => { g._contacts = () => []; g.store.owners[OWNER].name = ''; }, 'sa1', 'Mamá');
+  ok('S18c_sin_nombre_guardado_queda_vacio_ni_id_ni_fq', !!chA && chA.length === 1 && chA[0].name === '' && JSON.stringify(chA).indexOf('Mamá') < 0 && chA[0].name !== OWNER.toUpperCase(), JSON.stringify(chA));
+  const chB = await eleccion((g) => { g._contacts = () => []; g.store.owners[OWNER].name = 'Ana'; }, 'sb1', 'Mamá');
+  ok('S18d_el_nombre_guardado_del_deposito_gana_al_del_fq', !!chB && chB[0].name === 'Ana', JSON.stringify(chB));
+  const chC = await eleccion((g) => { g._contacts = () => [{ nexoId: OWNER, name: 'Anita' }]; }, 'sc1', 'Mamá');
+  ok('S18d2_el_contacto_gana', !!chC && chC[0].name === 'Anita', JSON.stringify(chC));
+  const srcUi = require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/fenix_aviso_ui.js'), 'utf8');
+  // S18 r1 (validador 06:45): un depósito posterior (época nueva / pk nueva tras recuperar) con otro nombre NO cambia el guardado, y un fq
+  // de esa pk con otro nm tampoco: la tarjeta sigue con el nombre previo. El primer depósito sí fija el nombre.
+  try {
+    const { Fenix } = await importSrc('fenix/fenix.js');
+    const put = (st, o, ep, name) => Fenix.prototype._onPut.call({ store: st, cfg: { maxBlob: 1e6, maxOwners: 50 }, _saveStore: async () => {} }, { o, share: 'ab'.repeat(32), blob: 'x', ep, name, idx: 1, n: 2, t: 2 }, o);
+    const st = { owners: { [OWNER]: { name: 'Ana', ep: 1, n: 2, t: 2, idx: 1, share: 'c2hhcmU=', bh: 'aa' } } };
+    await put(st, OWNER, 2, 'Mamá');
+    const nuevo = 'nxdddddddd'; await put(st, nuevo, 1, 'Beto');
+    const chR = await eleccion((g) => { g._contacts = () => []; g.store = st; }, 'sr1', 'Mamá');
+    ok('S18r1_redeposito_no_cambia_nombre', st.owners[OWNER].name === 'Ana' && st.owners[OWNER].ep === 2 && st.owners[nuevo].name === 'Beto' && !!chR && chR[0].name === 'Ana', JSON.stringify({ o: st.owners[OWNER].name, n: st.owners[nuevo].name, chR }));
+  } catch (e) { ok('S18r1_redeposito_no_cambia_nombre', false, String(e && e.message)); }
+  // S18 c2 (revisora 06:40): ≥ 2 cuentas guardadas sin nombre → la tarjeta REAL dice «Alguien…» y «Es Persona 1/2», nunca el id ni el nm del fq
+  try {
+    const { JSDOM } = require('jsdom');
+    global.document = new JSDOM('<!doctype html><body></body>').window.document;
+    const oyentes = {}, addPrev = global.addEventListener;
+    global.addEventListener = (n, f) => { oyentes[n] = f; };
+    await importSrc('ui/fenix_aviso_ui.js');
+    global.addEventListener = addPrev;
+    global.bleInterface = { fenix: { answerRecovery: () => {} } };
+    // conducta (revisora 06:40): esperando el código, 2 cuentas sin nombre → la tarjeta ya dice «Persona 1 / Persona 2»
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2e', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }] } });
+    const espera = document.body.textContent || '';
+    ok('S18c2_espera_dos_anonimas_persona1_persona2', /Persona 1 \/ Persona 2/.test(espera) && !/Alguien pide/.test(espera) && espera.indexOf('Mamá') < 0 && !/undefined/.test(espera), espera.slice(0, 160));
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2e', done: true, choices: [] } });
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2u', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }] } });
+    const una = document.body.textContent || '';
+    ok('S18c2_una_anonima_alguien', /Alguien pide recuperar una cuenta que guardas/.test(una) && una.indexOf('Mamá') < 0 && !/Persona/.test(una), una.slice(0, 160));
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2u', done: true, choices: [] } });
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2a', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }], sas: '123456' } });
+    const tarjeta = document.body.textContent || '', bot = [...document.querySelectorAll('#nexo-fenix-ask button')].map((b) => b.textContent);
+    ok('S18c2_dos_anonimas_etiquetas_neutras', /Persona 1 \/ Persona 2/.test(tarjeta) && bot.includes('Es Persona 1') && bot.includes('Es Persona 2')
+      && tarjeta.indexOf('Mamá') < 0 && tarjeta.toUpperCase().indexOf(OWNER.toUpperCase()) < 0 && tarjeta.toUpperCase().indexOf('NXBBBBBBBB') < 0 && !/undefined/.test(tarjeta), JSON.stringify({ bot, tarjeta: tarjeta.slice(0, 160) }));
+  } catch (e) { ok('S18c2_dos_anonimas_etiquetas_neutras', false, String(e && e.message)); }
+  ok('S18f_tarjeta_anonima_y_etiquetas_neutras', /fxq_req_anon/.test(srcUi) && /fxq_person/.test(srcUi) && /lab\(x, i\)/.test(srcUi) && !/fxq_claims/.test(srcUi) && !/dice llamarse/.test(srcUi));
   // sin «el código coincide» no sale nada (ni para la víctima con su código cambiado)
   const keyV = [...G.g.requests.keys()].find((k) => k.indexOf('vic1') === 0) || 'vic1';
   const keyA = [...G.g.requests.keys()].find((k) => k.indexOf('atk1') === 0) || 'atk1';

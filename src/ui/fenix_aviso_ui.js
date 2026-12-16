@@ -5,7 +5,7 @@
  *  - el PIN de Fénix (ponerlo con 1 contacto, de 8 a 12 cifras; pedirlo al recuperar si la cuenta lo usa y, tras uno equivocado, decir
  *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12);
  *  - S7a (seguridad 3341, fq/H4; texto APROBADO por el dueño): en el guardián, una tarjeta POR petición con su código de 6 cifras
- *    («El código coincide» / «No coincide»; el nombre «dice llamarse», sin verificar); en el teléfono nuevo, el código a enseñar.
+ *    («El código coincide» / «No coincide»; solo el nombre que el guardián guardó, nunca el de quien pide); en el teléfono nuevo, el código a enseñar.
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
@@ -196,8 +196,12 @@ function _renderReqs() {
     var card = _el('div', 'nx-fenix-card nx-ask-card fenix-req');
     card.setAttribute('data-rid', rid);
     card.appendChild(_el('div', 'nx-ask-title', t('prof_fenix_req_title', '🔥 Recuperar una cuenta') + (d.net ? ' · ' + t('fxq_net', 'POR INTERNET') : '')));
-    card.appendChild(_el('div', 'nx-ask-text', t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', c ? c.name : d.choices.map(function(x) { return x.name; }).join(' / '))));
-    if (d.name) card.appendChild(_el('div', 'nx-ask-text', t('fxq_claims', 'dice llamarse “{nm}” (sin verificar)').replace('{nm}', d.name)));
+    var lab = function(x, i) { return x.name || t('fxq_person', 'Persona {n}').replace('{n}', i + 1); }; // S18 (s2): solo SU nombre guardado; sin él, etiqueta neutra (nunca texto de quien pide ni el id)
+    // S18 c2 (revisora 06:40): con ≥2 cuentas guardadas, aunque ninguna tenga nombre, la tarjeta las distingue «Persona 1 / Persona 2» desde la espera; «Alguien…» solo con UNA sin nombre
+    var ci = c ? Math.max(0, d.choices.findIndex(function(x) { return x.nx === c.nx; })) : -1;
+    var varias = d.choices.length > 1;
+    var nm = c ? (c.name || (varias ? lab(c, ci) : '')) : ((varias || d.choices.some(function(x) { return !!x.name; })) ? d.choices.map(lab).join(' / ') : '');
+    card.appendChild(_el('div', 'nx-ask-text', nm ? t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', nm) : t('fxq_req_anon', 'Alguien pide recuperar una cuenta que guardas')));
     var row = _el('div', 'nx-ask-actions');
     var drop = function() { delete _reqs[rid]; _renderReqs(); };
     if (d.void) {
@@ -214,8 +218,8 @@ function _renderReqs() {
       // Con varias cuentas guardadas (de cerca), primero de quién es: el código ata la petición, no la cuenta
       if (d.choices.length > 1) {
         var pick = _el('div', 'nx-ask-actions');
-        d.choices.forEach(function(x) {
-          var b = _el('button', 'nx-btn' + (c && c.nx === x.nx ? ' nx-btn-primary' : ''), t('prof_fenix_is', 'Es ') + x.name);
+        d.choices.forEach(function(x, i) {
+          var b = _el('button', 'nx-btn' + (c && c.nx === x.nx ? ' nx-btn-primary' : ''), t('prof_fenix_is', 'Es ') + lab(x, i));
           b.onclick = function() { d.pick = x; _renderReqs(); };
           pick.appendChild(b);
         });

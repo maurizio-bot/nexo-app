@@ -713,7 +713,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "LEWAT INTERNET",
   fxq_req: "Ponsel baru meminta memulihkan akun {name}",
-  fxq_claims: "mengaku bernama “{nm}” (belum diverifikasi)",
+  fxq_req_anon: "Seseorang meminta pemulihan akun yang kamu simpan",
+  fxq_person: "Orang {n}",
   fxq_wait: "Menunggu kodenya… (jika tidak muncul, ponsel lain harus memperbarui Nexbeat)",
   fxq_code: "Kode: {code}",
   fxq_show: "Minta dia menunjukkan (atau mendiktekan) kodenya.",

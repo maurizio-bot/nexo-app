@@ -713,7 +713,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "QUA INTERNET",
   fxq_req: "Một điện thoại mới xin khôi phục tài khoản của {name}",
-  fxq_claims: "tự xưng là “{nm}” (chưa xác minh)",
+  fxq_req_anon: "Có người yêu cầu khôi phục một tài khoản bạn đang giữ",
+  fxq_person: "Người {n}",
   fxq_wait: "Đang chờ mã của họ… (nếu không hiện, điện thoại kia phải cập nhật Nexbeat)",
   fxq_code: "Mã: {code}",
   fxq_show: "Hãy nhờ họ cho bạn xem (hoặc đọc) mã của họ.",
