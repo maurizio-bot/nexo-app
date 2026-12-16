@@ -12,6 +12,7 @@ import { guiaAviso } from './guia_chat.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { t } from './i18n.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: mi clave va en el enlace
+import { sha256 } from '@noble/hashes/sha2.js'; // S19 (P-30): el secreto no se guarda en claro
 
 export var INVITE_BASE = 'https://maurizio-bot.github.io/nexo-app/i';
 var KEY = 'nexo_invites', TTL_MS = 7 * 24 * 3600 * 1000, MAX = 30;
@@ -22,7 +23,18 @@ export var SHARE_TARGETS = { whatsapp: ['com.whatsapp', 'com.whatsapp.w4b'], tik
 
 function _now() { return (typeof window !== 'undefined' && typeof window.NEXO_INVITE_NOW === 'function') ? window.NEXO_INVITE_NOW() : Date.now(); }
 function _base() { var b = typeof window !== 'undefined' && window.NEXO_INVITE_BASE; return (typeof b === 'string' && /^https:\/\/[^\s#]+$/.test(b)) ? b : INVITE_BASE; }
-function _load() { try { var v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch (e) { return {}; } }
+// S19 (P-30, auditoría 3464): de la invitación solo se guarda el HASH del secreto (sh); el secreto va en el enlace que se comparte, no en el
+// almacenamiento. Las guardadas antes con el secreto en claro (s) se migran al cargar (sh y se borra s): siguen valiendo tras actualizar.
+export function inviteSecretHash(code, sec) { var b = new TextEncoder().encode('nexo-inv-1|' + code + '|' + sec), h = sha256(b), o = ''; for (var i = 0; i < h.length; i++) o += (h[i] < 16 ? '0' : '') + h[i].toString(16); return o; }
+function _load() {
+  try {
+    var v = JSON.parse(localStorage.getItem(KEY) || '{}'); if (!v || typeof v !== 'object') return {};
+    var mig = false;
+    Object.keys(v).forEach(function(c) { var e = v[c]; if (e && typeof e.s === 'string' && e.s) { if (!e.sh) e.sh = inviteSecretHash(c, e.s); delete e.s; mig = true; } });
+    if (mig) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e2) {} }
+    return v;
+  } catch (e) { return {}; }
+}
 function _save(m) { try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {} }
 function _prune(m) {
   var now = _now(), keys = Object.keys(m).filter(function(c) { return m[c] && now - (m[c].at || 0) < TTL_MS; });
@@ -67,7 +79,7 @@ export function createInvite(myId, myName, myPk) {
   while (m[code]) code = _code();
   if (myPk === undefined) myPk = e2eMyPublicKey(); // sin decir nada: con mi clave (''/null = enlace como los de antes, para las pruebas)
   var kd = myPk ? pkToDigits(myPk) : '', sec = kd ? _secret() : '';
-  m[code] = sec ? { at: _now(), used: 0, s: sec } : { at: _now(), used: 0 };
+  m[code] = sec ? { at: _now(), used: 0, sh: inviteSecretHash(code, sec) } : { at: _now(), used: 0 }; // S19: solo el hash
   _save(_prune(m));
   var link = inviteLink(myId, code, myName, sec ? kd + '.' + sec : '');
   return { code: code, link: link, text: inviteText(link) };
@@ -116,7 +128,7 @@ export function inviteExtra(x) {
   var pk = pkFromDigits(m[1]);
   return pk ? { pk: pk, s: m[2] } : null;
 }
-/** La invitación MÍA vigente de ese código ({ at, used, s? }) o null. */
+/** La invitación MÍA vigente de ese código ({ at, used, sh? }: sh = hash del secreto) o null. */
 export function inviteEntry(code) {
   if (!CODE_RE.test(String(code || ''))) return null;
   var e = _prune(_load())[code];

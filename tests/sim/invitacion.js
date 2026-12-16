@@ -191,7 +191,7 @@ async function addByText(p, text) {
   let I9_nuevo_a_bandeja = false, I9_viejo_solo = false, I9_deshacer = false, I11_sin_firma = false, I11_con_firma = false;
   if (n9 && v9) {
     // S8 (P-16): «aceptó tu invitación» solo si llegó sellada y con el secreto del enlace
-    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', sgOk: true, ic: n9.code, sealed: true, is: (inv.entry(n9.code) || {}).s || '' });
+    A.bi._onNetRequest({ id: idY, pk: pkOtra, name: 'Ye', kind: 'req', sgOk: true, ic: n9.code, sealed: true, is: ((/&2\.\d{80}\.(\d{39})/.exec(n9.link) || [])[1]) || '' });
     await sleep(300);
     I9_nuevo_a_bandeja = !hasContact(A, idY) && A.bi.pendingRequests().some((x) => x.id === idY && x.inv === true);
     A.bi._onNetRequest({ id: idZ, pk: pkOtra, name: 'Zeta', kind: 'req', sgOk: true, ic: v9.code });
