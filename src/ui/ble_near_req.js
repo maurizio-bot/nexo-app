@@ -152,6 +152,8 @@ export const BLE_NEARREQ_METHODS = {
       // 8A (23-11): agregarse de cerca, con la misma llave que dijo de cerca, sí confirma una clave que llegó «de oídas»
       if (pk) { var csN = _getBLEContacts(), cN = csN.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cN && cN.pkHearsay && cN.publicKey === pk && kxp && kxp.pk === pk) { delete cN.pkHearsay; delete cN.pkConflict; self._saveContactsNear(csN); } }
       if (kxp && kxp.b2 && kxp.pk === pk && typeof self._notePeerBundle === 'function') self._notePeerBundle(NX, kxp.b2);
+      // S9 (dueño 16-12): se guarda la prueba de cerca (la llave que dijo de cerca); sin ella o con otra llave después, el chat avisa
+      if (pk) { var csP = _getBLEContacts(), cP = csP.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cP && cP.publicKey === pk && cP.nearPk !== pk) { cP.nearPk = pk; cP.nearAt = Date.now(); _saveBLEContacts(csP); } }
     } catch (e) {}
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));

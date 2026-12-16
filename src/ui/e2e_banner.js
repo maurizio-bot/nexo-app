@@ -9,6 +9,7 @@ import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './q
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { sinPruebaCerca } from './near_proof.js'; // S9
 import { e1SendRetired, e1SendCutoffMs } from '../vault/e2e_proto.js';
 
 
@@ -63,6 +64,7 @@ export function _renderE2EBanner() {
   else if (c.publicKey && c.pkHearsay) txt = t('chat_e2e_hearsay_1', '⚠️ La clave de ') + name + t('chat_e2e_hearsay_2', ' llegó en una tarjeta compartida o por un grupo, SIN verificar. Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser (se confirma sola cuando conecten directo).');
   // 3247: la clave llegó en un kx SIN firma (pkNoSig): no se pudo atar a su Nexbeat ID; se pide verificar en persona (tocando el aviso)
   else if (c.publicKey && c.pkNoSig) txt = t('chat_e2e_nosig', '⚠️ No se pudo comprobar la llave de este contacto. Toca este aviso y verifíquenla en persona antes de contarle algo delicado.');
+  else if (sinPruebaCerca(c)) txt = t('chat_e2e_nonear', '⚠️ Agregado sin prueba de cerca: nadie comprobó en persona que {name} sea quien dice. Toca y comparen el número de seguridad.').replace('{name}', name); // S9
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');
   // DOC2 #10 (29-11): sin palabras técnicas en lo que ve un usuario nuevo («clave de cifrado», «poscuántica»): lo técnico, al tocar
   else if (c.publicKey) txt = t('chat_e2e_encrypted2', '🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.').replace('{name}', name);

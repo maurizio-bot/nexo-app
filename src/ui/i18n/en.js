@@ -925,6 +925,7 @@ export default {
   invite_opened: "{id} invited you: tap «Add» to send them the request.",
   req_from_invite: "sent you a request with your link",
   req_same_name: "⚠️ You already have “{name}” with another Nexbeat ID ({id}). It's a different phone: it may be an impostor. Check with a call before accepting.",
+  chat_e2e_nonear: "⚠️ Added without proof of proximity: nobody checked in person that {name} is who they say. Tap and compare the security number.",
   req_nosig: "⚠️ Not signed: we can't check that it comes from that Nexbeat ID. If you weren't expecting it, confirm with a call before accepting.",
   req_toast: "👋 {name} wants to add you — see “Requests for you”",
   req_toast_acc: "✅ {name} accepted your request — confirm it in “Requests for you”",
