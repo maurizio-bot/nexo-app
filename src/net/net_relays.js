@@ -209,7 +209,8 @@ export const netRelays = {
     // de MI red, no del relé: no suma flap ni aparta relés sanos
     var cl = (this._closeLog = (this._closeLog || []).filter(function(c) { return now - c.t < 2000 && c.u !== url; })); cl.push({ u: url, t: now });
     var mine = !!this._noNet || (typeof document !== 'undefined' && document.visibilityState === 'hidden') || cl.length >= 2;
-    if (mine) r._mineAt = now;
+    // c2: «mi red» no es un pase libre: ≥3 seguidos con otro relé arriba (mi red está bien) cuentan como flap; un cierre real o estable lo pone a 0
+    if (mine && stableFor < RELAY_STABLE_MS) { r._mineN = (r._mineN || 0) + 1; if (r._mineN >= 3 && !this._noNet && this._openRelaysExcept(url) >= 1) mine = false; } else r._mineN = 0;
     if (mine) { /* sin flap */ } else if (stableFor > 0 && stableFor < RELAY_STABLE_MS) {
       r.flapTimes = (r.flapTimes || []).filter(function(t) { return now - t < RELAY_FLAP_WINDOW_MS; });
       r.flapTimes.push(now);

@@ -87,17 +87,34 @@ const { importSrc } = require('./srcmod');
   {
     const { net, url, rel } = mkNet(2); let t = 2000000;
     net._noNet = true; for (let i = 0; i < 4; i++) { net._noteRelayClose(rel, url, SHORT, t); t += 1000; }
-    r.mired_sinred = rel._sidelined === false && !(rel.flapTimes || []).length; net._noNet = false;
-    for (let i = 0; i < 4; i++) { net._noteRelayClose({ backoff: 2000, waits: new Map(), open: false }, 'wss://otro' + (i % 2) + '.test', SHORT, t + 10); net._noteRelayClose(rel, url, SHORT, t + 20); t += 10000; }
+    r.mired_sinred = rel._sidelined === false && !(rel.flapTimes || []).length; net._noNet = false; rel._mineN = 0;
+    for (let i = 0; i < 2; i++) { net._noteRelayClose({ backoff: 2000, waits: new Map(), open: false }, 'wss://otro' + (i % 2) + '.test', SHORT, t + 10); net._noteRelayClose(rel, url, SHORT, t + 20); t += 10000; }
     r.mired_tanda = rel._sidelined === false && !(rel.flapTimes || []).length;
     global.document = { visibilityState: 'hidden' }; const m = mkNet(2); let t2 = 3000000;
-    for (let i = 0; i < 4; i++) { m.net._noteRelayClose(m.rel, m.url, SHORT, t2); t2 += 1000; }
+    for (let i = 0; i < 2; i++) { m.net._noteRelayClose(m.rel, m.url, SHORT, t2); t2 += 1000; }
     r.mired_oculta = m.rel._sidelined === false; delete global.document;
     const q = mkNet(2); let t3 = 4000000; for (let i = 0; i < 3; i++) { q.net._noteRelayClose(q.rel, q.url, SHORT, t3); t3 += 1000; }
     r.solo_flaps_reales_apartan = q.rel._sidelined === true;
   }
 
-  const ok = r.mired_sinred && r.mired_tanda && r.mired_oculta && r.solo_flaps_reales_apartan && r.apartado_dobla && r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
+  // F22-4 c2 (APR revisora): «mi red» ≥3 seguidos con otro relé arriba cuenta como flap; tanda con un relé realmente caído no se pierde;
+  // «mi red» no borra flapTimes ya acumulados; el filtro c.u!==url no cuenta dos cierres del MISMO relé como tanda
+  {
+    const g = (o) => ({ backoff: 2000, waits: new Map(), open: false, ...(o || {}) });
+    const a = mkNet(2); a.net._noNet = false; global.document = { visibilityState: 'hidden' }; let t = 5000000;
+    for (let i = 0; i < 5; i++) { a.net._noteRelayClose(a.rel, a.url, SHORT, t); t += 1000; }
+    r.c2_oculta_x3_aparta = a.rel._sidelined === true; delete global.document;
+    const b = mkNet(2); t = 6000000;
+    for (let i = 0; i < 5; i++) { b.net._noteRelayClose(g(), 'wss://sano' + i + '.test', SHORT, t); b.net._noteRelayClose(b.rel, b.url, SHORT, t + 5); t += 10000; }
+    r.c2_tanda_con_caido_no_se_pierde = b.rel._sidelined === true;
+    const c = mkNet(2); t = 7000000; c.net._noteRelayClose(c.rel, c.url, SHORT, t); c.net._noteRelayClose(c.rel, c.url, SHORT, t + 1000);
+    const n0 = c.rel.flapTimes.length; c.net._noNet = true; c.net._noteRelayClose(c.rel, c.url, SHORT, t + 2000);
+    r.c2_mired_no_borra = n0 === 2 && c.rel.flapTimes.length === 2;
+    const d = mkNet(2); d.net._noteRelayClose(d.rel, d.url, SHORT, 8000000); d.net._noteRelayClose(d.rel, d.url, SHORT, 8000500);
+    r.c2_mismo_relé_no_es_tanda = (d.rel.flapTimes || []).length === 2;
+  }
+
+  const ok = r.c2_oculta_x3_aparta && r.c2_tanda_con_caido_no_se_pierde && r.c2_mired_no_borra && r.c2_mismo_relé_no_es_tanda && r.mired_sinred && r.mired_tanda && r.mired_oculta && r.solo_flaps_reales_apartan && r.apartado_dobla && r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
     r.estable_resetea && r.backoff_dobla;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('RELAYFLAP ' + JSON.stringify(r));
