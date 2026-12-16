@@ -46,6 +46,13 @@ async function boot(name, native) {
   await w.vaultFlushAll(); await sleep(100);
   r.guardado_tras_descongelar = nA.files.get(FN) === PAY;
 
+  // ===== F31e (L6, 16-12): base64 inválido no se guarda ni queda pendiente; el válido sigue igual =====
+  const FNB = 'nexo_att_malo.b64';
+  const gb = await w.vaultSaveFile(FNB, '@@@ esto no es base64 !!!'.repeat(100)); await sleep(50);
+  r.f31e_invalido_no_guarda = gb === false && !nA.files.has(FNB) && !(await w.vaultLoadFile(FNB));
+  const FNV = 'nexo_att_bueno.b64', PV = 'QUJD'.repeat(40);
+  r.f31e_valido_sigue = (await w.vaultSaveFile(FNV, PV)) === true && nA.files.get(FNV) === PV;
+
   // ===== #8b: vaultFlushAll vuelca también los contactos (temporizador de 300 ms) =====
   const okSave = w.vaultSaveContact({ nexoId: 'nxdur00001', displayName: 'Durable' });
   await w.vaultFlushAll(); await sleep(50);              // flush INMEDIATO (antes de los 300 ms del debounce)
@@ -77,7 +84,7 @@ async function boot(name, native) {
   r.r2_recuperado_tras_reintento = /durabilidad R2/.test(nA.files.get(MF) || '');
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l)).slice(0, 5);
-  const ok = r.sigue_en_memoria_tras_frozen && r.no_en_disco_durante_frozen && r.guardado_tras_descongelar &&
+  const ok = r.f31e_invalido_no_guarda && r.f31e_valido_sigue && r.sigue_en_memoria_tras_frozen && r.no_en_disco_durante_frozen && r.guardado_tras_descongelar &&
     r.contacto_guardado && r.r3_pendiente_antes_de_bg && r.r3_adjunto_volcado_en_bg &&
     r.r2_aviso_no_silencioso && r.r2_no_en_disco_con_fallo && r.r2_recuperado_tras_reintento && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
