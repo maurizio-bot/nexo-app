@@ -22,7 +22,7 @@ var ORDEN = { b: 0, i: 1, m: 2 };
 function _n(x) { return typeof x === 'number' && isFinite(x); }
 
 // Rango de UNA lectura (sin anti-brincos). s = señales del camino; lo que falta no cuenta. null = nada que juzgar.
-//   ble: { rssi (media), pend (dB/10 s), rtt (ms), perdida (0–1), callado (ms callado con algo pendiente), caido (bool) }
+//   ble: { rssi (media), pend (dB/10 s), rtt (ms), perdida (0–1), callado (ms callado con algo pendiente), sinAck (bool, F5 e4), caido (bool) }
 //   lan: { rtt, idle, caido }   net: { okMs (último OK del relé), sinOk (ms sin ningún OK teniendo algo que mandar), caido }
 //   llamada: { hueco (ms sin recibir audio), perdida }
 export function rangoLectura(carril, s) {
@@ -37,6 +37,7 @@ export function rangoLectura(carril, s) {
     if (_n(s.rtt) && s.rtt >= 0) peor(s.rtt > u.rttMalo ? 'm' : s.rtt > u.rttInter ? 'i' : 'b');
     if (_n(s.perdida)) peor(s.perdida > u.perdMalo ? 'm' : s.perdida >= u.perdInter ? 'i' : 'b');
     if (_n(s.callado) && s.callado > u.calladoMalo) peor('m');
+    if (s.sinAck === true) peor('i');                              // F5 e4: lo que salió sigue sin ✓ pasado sinAckMs (diag 3224): intermedio
   } else if (carril === 'lan') {
     if (_n(s.idle)) peor(s.idle > u.idleMalo ? 'm' : s.idle > u.idleInter ? 'i' : 'b');
     if (_n(s.rtt) && s.rtt >= 0) peor(s.rtt > u.rttMalo ? 'm' : s.rtt > u.rttInter ? 'i' : 'b');
@@ -77,6 +78,8 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   return { rango: lec, cambio: true, de: de };
 };
 Calidad.prototype.rango = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.rango : null; };
+// F5 e3: cuánto lleva mi medida en INTERMEDIO (null si no está en «i»): sirve para cambiar ANTES de que llegue a rojo
+Calidad.prototype.desdeRango = function(nx, carril, now) { var e = this.m.get(String(nx || '') + '|' + carril); return e && e.rango === 'i' ? Math.max(0, now - e.at) : null; };
 // E3: desde cuándo mido este camino (un enlace nuevo tras caerse): lo que el otro dijo ANTES de eso ya no vale para él
 Calidad.prototype.desde = function(nx, carril) { var e = this.m.get(String(nx || '') + '|' + carril); return e ? e.t0 : null; };
 Calidad.prototype.olvidar = function(nx, carril) { this.m.delete(String(nx || '') + '|' + carril); };
