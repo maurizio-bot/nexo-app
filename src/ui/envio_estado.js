@@ -140,7 +140,7 @@ function _paintStuck(div, cid, msgId, why) {
     var retry = function() { retryNow(cid, msgId); }; // F10: también en grupos
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
       if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
-      else toggleInfo(div, waitText(cid, msgId), retry);
+      else toggleInfo(div, (_domStatus(div) === 'failed' ? t('envio_retrying', 'No se envió · reintentando…') + ' ' : '') + waitText(cid, msgId), retry); // F10: texto del dueño 16-12
     }, dead);
     var st = meta.querySelector('.msg-status');
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
