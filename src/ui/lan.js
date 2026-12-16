@@ -301,7 +301,7 @@ export class LanLink {
   _wdAddr(nx) { var a = this.addr.get(nx); return !!(a && /^192\.168\.49\./.test(String(a.host || ''))); }
   _wdWhy(nx) { return this._wdAddr(nx) ? 'se cerró el grupo de Wi-Fi Direct' : 'este teléfono no tiene Wi-Fi'; } // i18n-ok: registro
   _giveUp(nx, why) {
-    var l = this.links.get(nx);
+    var l = this.links.get(nx), prevAddr = this.addr.get(nx);
     this._motivos = this._motivos || new Map(); if (!this._motivos.has(nx)) this._motivos.set(nx, 'abandono: ' + String(why || '').slice(0, 60)); // F8: sin motivo nativo, el del abandono
     this.links.delete(nx);
     // 3272 (COLA 3, vivo 20-11: reintentaba la dirección del grupo de Wi-Fi Direct ya caído, ENETUNREACH): esa dirección murió con el
@@ -312,7 +312,34 @@ export class LanLink {
     if (l && l.routable) {
       console.log('[WIFI] Sin Wi-Fi con ' + nx + (why ? ' (' + why + ')' : '') + ': sigue por Bluetooth');
       if (this.ble && typeof this.ble._lanDown === 'function') this.ble._lanDown(nx);
+      this._reintentoSilencio(nx, prevAddr);
     }
+  }
+
+  // F8 etapa B (diseño r2, CONF validador v1/v2): tras un cierre por SILENCIO (el par existe, calló) el Wi-Fi local reintenta solo, con
+  // backoff 5→10→30→60 s ±20 % (AWS «Exponential Backoff And Jitter»), un solo reintento en vuelo por par y solo a la dirección de la
+  // última sesión autenticada (no a un anuncio mDNS nuevo): el reintento repite el saludo completo con firma (_onUp→_verify) y, si el
+  // que contesta no lo supera, no queda routable. Sin Wi-Fi propio no reintenta (espera el evento de red); con la app cerrada no hay
+  // timers JS (lo mueve NetBg). Vuelve a 5 s al quedar routable. Sin otros motivos (EOF, escritura, adopt, grupo WD) no cambia nada.
+  _reintentoSilencio(nx, a) {
+    var m = this._motivos && this._motivos.get(nx);
+    if (!a || !m || m.indexOf('silencio') !== 0 || /^192\.168\.49\./.test(String(a.host || '')) || /no tiene Wi-Fi|grupo de Wi-Fi Direct/.test(m)) return;
+    var R = this._reint || (this._reint = new Map()), r = R.get(nx);
+    if (r && r.t) return; // uno solo en vuelo por par
+    if (!r) { r = { n: 0, t: 0, a: { host: a.host, port: a.port } }; R.set(nx, r); if (R.size > 100) R.delete(R.keys().next().value); }
+    var self = this, base = [5000, 10000, 30000, 60000][Math.min(r.n, 3)], ms = Math.round(base * (0.8 + Math.random() * 0.4));
+    if (r.n === 0) console.log('[WIFI] ' + nx + ': cierre por silencio; reintento en ' + (ms / 1000).toFixed(0) + ' s'); // i18n-ok: registro
+    r.t = setTimeout(function() {
+      r.t = 0; r.n++;
+      var l2 = self.links.get(nx), pl = _plugin();
+      if (R.get(nx) !== r || (l2 && (l2.up || l2.routable))) { if (R.get(nx) === r) R.delete(nx); return; }
+      if (!pl || typeof pl.lanConnect !== 'function') return;
+      var seguir = function() { var l3 = self.links.get(nx); if (R.get(nx) === r && !(l3 && (l3.up || l3.routable))) self._reintentoSilencio(nx, r.a); };
+      var intenta = function() { pl.lanConnect({ host: r.a.host, port: r.a.port }).catch(function() {}); setTimeout(seguir, 3000); };
+      // sin Wi-Fi propio no se reintenta (se espera el evento de red: la búsqueda normal lo retoma)
+      if (typeof pl.lanStatus === 'function') pl.lanStatus().then(function(st) { if (st && st.wifi === false) { R.delete(nx); return; } intenta(); }).catch(intenta);
+      else intenta();
+    }, ms);
   }
 
   // 'lv': un número al azar cifrado para el contacto (solo el de verdad lo lee y lo puede devolver)
@@ -365,7 +392,7 @@ export class LanLink {
           l.verified = true;
           try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
           var again = l.routable;
-          l.routable = true; l.graceUntil = 0;
+          l.routable = true; l.graceUntil = 0; if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
           var recMs = this._noteRecovery(nx);
           if (again) {
             console.log('[WIFI] Wi-Fi con ' + nx + ' recuperado' + (recMs ? ' en ' + (recMs / 1000).toFixed(1) + ' s' : ''));
