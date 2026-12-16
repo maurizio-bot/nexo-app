@@ -7,6 +7,21 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+</es-419>
+<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
+<es-419>
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
 - Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
 - Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
@@ -41,64 +56,17 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si une vidéo ne peut pas être lue depuis le téléphone, la bulle le dit et tu peux réessayer.
 - Une pièce jointe abîmée n'est plus enregistrée ni laissée en attente pour toujours.
 </fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+<!-- /APK -->
 
-<!-- APK -->
-<es-419>
+## Historial
+
+### APK 3533 (16-12-2026)
 - Llamadas de grupo: quien colgó o no contestó ya no vuelve a entrar con la llave anterior.
 - Grupos: quien salió no recibe la llave nueva; se rechazan llaves viejas o con fecha futura.
 - Si una conexión va y viene, la app ya no salta de camino a cada rato; un color avisa si va lenta.
 - Fénix: al recuperar la cuenta, nunca se descarta el intento de tus contactos de confianza ni el de cerca.
 - Wi-Fi local: tras un corte, la app reintenta pronto.
 - Grupo: voz y vídeo también por internet.
-</es-419>
-<it-IT>
-- Chiamate di gruppo: chi ha riagganciato o non ha risposto non rientra con la chiave precedente.
-- Gruppi: chi è uscito non riceve la nuova chiave; rifiutate chiavi vecchie o con data futura.
-- Se una connessione va e viene, l'app non cambia più percorso di continuo; un colore avvisa se è lenta.
-- Fénix: nel recupero, il tentativo dei contatti fidati o vicino non si scarta mai.
-- Wi-Fi locale: dopo un'interruzione, l'app riprova presto.
-- Gruppo: voce e video anche via internet.
-</it-IT>
-<en-US>
-- Group calls: anyone who hung up or didn't answer can't rejoin with the previous key.
-- Groups: whoever left doesn't get the new key; old or future-dated keys are rejected.
-- If a connection comes and goes, the app no longer keeps switching paths; a color warns when it is slow.
-- Fénix: during recovery, your trusted contacts' or a nearby attempt is never dropped.
-- Local Wi-Fi: after a drop, the app retries soon.
-- Groups: voice and video over internet too.
-</en-US>
-<pt-BR>
-- Chamadas em grupo: quem desligou ou não atendeu não volta com a chave anterior.
-- Grupos: quem saiu não recebe a chave nova; chaves antigas ou com data futura são recusadas.
-- Se uma conexão vai e volta, o app não troca de caminho toda hora; uma cor avisa se está lenta.
-- Fénix: na recuperação, a tentativa dos contatos de confiança ou de perto nunca é descartada.
-- Wi-Fi local: após um corte, o app tenta de novo logo.
-- Grupo: voz e vídeo também pela internet.
-</pt-BR>
-<fr-FR>
-- Appels de groupe : qui a raccroché ou n'a pas répondu ne revient plus avec l'ancienne clé.
-- Groupes : qui est parti ne reçoit pas la nouvelle clé ; clés anciennes ou datées du futur refusées.
-- Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur signale la lenteur.
-- Fénix : à la récupération, l'essai des contacts de confiance ou proches n'est jamais écarté.
-- Wi-Fi local : après une coupure, l'app réessaie vite.
-- Groupes : voix et vidéo aussi par internet.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
-
-### APK 3533 (16-12-2026)
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 
 ### APK 3518 (15-12-2026)
 - Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
