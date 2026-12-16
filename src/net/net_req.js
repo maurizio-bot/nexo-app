@@ -27,7 +27,7 @@ async function _reqSigOk(o, me, txt) {
 // S21 (R-2, 3464): una req/acc firmada valía siempre y las veces que llegara (replay de una vieja reaparecía tras rechazar o borrar).
 // Frescura: el ts firmado dentro de 7 d (TTL del buzón) y no >10 min a futuro; si no, sgOk=false y, como siempre (ble_links._onNetRequest:
 // «su ID sale de su clave y la firma no vale: descartada»), una cuenta nueva (idk) sin firma válida se DESCARTA (a propósito: ni siquiera
-// cerca); las cuentas viejas sin idk siguen a la bandeja a mano. Registro persistente de lo ya ENTREGADO a la bandeja (tope 200, poda por ts):
+// cerca); las cuentas viejas sin idk siguen a la bandeja a mano. Registro persistente (por NET: este buzón) de lo ya ENTREGADO a la bandeja (tope 200, poda por ts):
 // la clave es el HASH DE LO FIRMADO (_reqSigText), no el texto de sg (ECDSA P-256 es maleable: s↔n−s o un base64 no canónico dan otra sg
 // válida del mismo contenido); lo repetido se ignora. Al tope: el piso = el ts MÁXIMO desalojado (nunca de ts futuro) y solo vale ts > piso.
 // Límites conocidos: cuentas viejas sin idk repetibles (no hay firma que atar); el registro vive en localStorage (se pierde al borrar datos).
