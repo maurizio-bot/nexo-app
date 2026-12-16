@@ -70,6 +70,11 @@ async function phone() {
   const t0 = Date.now(); await Nn.onRestore(acc, [{ by: G, fa: fa0 }], r3); ok('5a_espera_acotada', Date.now() - t0 < 9500, Date.now() - t0);
   cc = mkC(); const res5 = await feCheckRecord(Nn.mine, cc.l[0], cc.e._view(cc.l[0], cc.l));
   ok('5b_sin_pin_too_few', res5.need === 2 && res5.why === 'too_few', res5);
+  // 7 'fz' tardío (> 8 s): el registro ya se armó sin pin; llegar después no lo cambia → sigue too_few (falla cerrado)
+  const t7 = nuevo(); const N7 = mkEnt(A, A1, []);
+  await N7.onRestore(acc, [{ by: G, fa: fa0 }], t7.recovery); t7._onPinAtt(fz, DEV);
+  cc = mkC(); const res7 = await feCheckRecord(N7.mine, cc.l[0], cc.e._view(cc.l[0], cc.l));
+  ok('7_fz_tardio_no_cambia_el_registro', res7.need === 2 && res7.why === 'too_few' && !N7.mine.att.some((x) => x.ev.indexOf('pin') >= 0), res7);
   // 3 pin de otro nonce: no se sustituye (onRestore ignora) y firmado de otra petición → bad en el contacto
   const otro = mkEnt(G, GK, [{ nexoId: A, publicKey: A0.ik }]);
   const faOtro = await otro.attest(A, { pk: A1.ik, fe: { n: 'ee'.repeat(8), nk: nFe.nk } }, ['pin']);
