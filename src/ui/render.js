@@ -29,7 +29,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
 import { histLabel } from './hist_label.js'; // S7
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
-import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
+import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
@@ -129,6 +129,7 @@ export function _updateMessageStorageStatus(messageId, status, contactId) {
 }
 
 export var HISTORY_PAGE = 60;
+function _layoutSoltar() { try { chatLayoutHold(false); } catch (e) {} }
 
 var _bulkOlder = false;
 export var _olderMessages = [], _olderContactId = null, _loadingOlder = false, _suppressAutoScroll = false, _olderArmed = false;
@@ -165,13 +166,23 @@ export async function _loadOlderMessages(count) {
   _loadingOlder = true;
   try {
     var batch = _olderMessages.splice(Math.max(0, _olderMessages.length - (count > 0 ? count : HISTORY_PAGE)));
-    batch = await vaultHydrateAttachments(batch, { preferHd: true, thumbs: true });
-    if (_getCurrentContactId() !== cid) return;
-    var h0 = mc.scrollHeight, t0 = mc.scrollTop;
-    _suppressAutoScroll = true; _bulkOlder = true;
-    try { for (var i = batch.length - 1; i >= 0; i--) { if (isGroupId(cid)) batch[i].groupId = cid; _renderMessage(batch[i], true); } } finally { _bulkOlder = false; }
-    _suppressAutoScroll = false;
-    chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta)
+    var h0 = mc.scrollHeight, t0 = mc.scrollTop, end = batch.length, tandas = end > HISTORY_PAGE;
+    // L6 F30 / P-32b (16-12): un salto a un mensaje muy viejo ya no pinta miles de burbujas en un solo bloqueo: tandas de HISTORY_PAGE
+    // (de la más nueva a la más vieja), cediendo el hilo entre una y otra; el recorrido del chat (separadores/bloques) se hace UNA vez al final
+    if (tandas) chatLayoutHold(true);
+    try {
+      while (end > 0) {
+        var from = Math.max(0, end - HISTORY_PAGE);
+        var part = await vaultHydrateAttachments(batch.slice(from, end), { preferHd: true, thumbs: true });
+        if (_getCurrentContactId() !== cid) return;
+        _suppressAutoScroll = true; _bulkOlder = true;
+        try { for (var i = part.length - 1; i >= 0; i--) { if (isGroupId(cid)) part[i].groupId = cid; _renderMessage(part[i], true); } } finally { _bulkOlder = false; }
+        _suppressAutoScroll = false;
+        end = from;
+        if (end > 0) { mc.scrollTop = t0 + (mc.scrollHeight - h0); await new Promise(function(res) { setTimeout(res, 0); }); if (_getCurrentContactId() !== cid) return; }
+      }
+    } finally { if (tandas) _layoutSoltar(); }
+    if (!tandas) chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta); con tandas ya lo hizo el soltar
     mc.scrollTop = t0 + (mc.scrollHeight - h0);
   } catch (e) {
     _suppressAutoScroll = false;
