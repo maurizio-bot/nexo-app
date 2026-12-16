@@ -9,3 +9,10 @@ export function bigPctOut(s) {
   if (s.state === 'sending' || s.state === 'waitwifi') return Math.min(100, BIG_PREP_PARTE + Math.floor(f * (100 - BIG_PREP_PARTE)));
   return Math.min(100, Math.floor(f * 100));
 }
+
+// CAMBIOS 06:10: el reintento o el cambio de camino NO hacen bajar la barra: se guarda el máximo por id (pctMax) y solo «preparar» desde cero lo reinicia.
+export function bigPctMax(prevMax, s, reinicia) {
+  var p = bigPctOut(s);
+  if (reinicia) return p;
+  return Math.max(typeof prevMax === 'number' ? prevMax : 0, p);
+}

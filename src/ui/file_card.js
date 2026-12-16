@@ -308,7 +308,7 @@ function _bigs() { return window.bleInterface && window.bleInterface.bigFiles; }
 function _bigText(card) {
   var b = _bigs(), id = card.dataset.bigId, own = card.dataset.bigOwn === '1', size = card.dataset.bigSize || '';
   var s = b && b.state(id);
-  var pct = s && s.total ? bigPctOut(s) : 0; // F13a: una sola barra al enviar (preparar 0–40 %, enviar 40–100 %)
+  var pct = s && s.total ? (s.dir === 'out' && typeof s.pctMax === 'number' ? s.pctMax : bigPctOut(s)) : 0; // F13a: una sola barra al enviar (preparar 0–40 %, enviar 40–100 %)
   var head = size ? size + ' · ' : '';
   if (!s) return head + (own ? t('media_tap_open', 'Toca para abrir') : t('media_waiting_file', 'Esperando el archivo · Toca para pedirlo'));
   if (s.state === 'preparing') return head + t('media_preparing', 'Preparando ') + pct + ' %';
