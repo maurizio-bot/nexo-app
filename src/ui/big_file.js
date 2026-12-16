@@ -284,6 +284,12 @@ export class BigFiles {
         self._esperaWifi(nx, id, e && e.message);
         throw e;
       }
+      // F13a-hermano (16-12): el grupo de Wi-Fi Direct no llegó a formarse/conectar y NO salió ni un byte (WD_GROUP, WD_CONNECT, WD_TIMEOUT):
+      // antes quedaba «failed» sin reloj y nunca llegaba; ahora espera y reintenta solo (tope WAIT_MAX_MS; al agotarlo «Toca para reintentar»)
+      if (wc === 'WD_GROUP' || wc === 'WD_CONNECT' || wc === 'WD_TIMEOUT') {
+        self._esperaWifi(nx, id, e && e.message);
+        throw e;
+      }
       self._set(id, { dir: 'out', state: 'failed', error: e && e.message });
       console.warn('[BIG] ' + id + ' no se pudo enviar: ' + (e && e.message));
       throw e;
@@ -297,7 +303,7 @@ export class BigFiles {
     self._wait = self._wait || {};
     var w = self._wait[id] || (self._wait[id] = { since: Date.now(), timer: null });
     if (w.timer) { clearTimeout(w.timer); w.timer = null; }
-    if (Date.now() - w.since > WAIT_MAX_MS) {
+    if (Date.now() - w.since > ((typeof window !== 'undefined' && window.NEXO_BIG_WAIT_MAX_MS > 0) ? window.NEXO_BIG_WAIT_MAX_MS : WAIT_MAX_MS)) {
       delete self._wait[id];
       self._set(id, { dir: 'out', state: 'failed', error: why });
       console.warn('[BIG] ' + id + ' sigue sin camino tras ' + Math.round(WAIT_MAX_MS / 60000) + ' min: queda fallido'); // i18n-ok: registro
