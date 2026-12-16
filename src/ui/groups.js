@@ -317,7 +317,9 @@ export class Groups {
     // Antes, como 'sending'(2) rankeaba por encima de 'pending'(1) y 'failed'(0), la compuerta anti-retroceso bloqueaba
     // sending→failed/pending y el miembro con el Bluetooth roto/offline se quedaba «enviando» para siempre → la burbuja
     // del grupo clavada en ○. Solo se bloquea un retroceso REAL desde un estado ya confirmado (p. ej. delivered→sent).
-    if ((STATUS_RANK[status] || 0) <= (STATUS_RANK[per[nx]] || 0) && !(per[nx] === 'failed' && status !== 'failed') && per[nx] !== 'sending') return;
+    if ((STATUS_RANK[status] || 0) <= (STATUS_RANK[per[nx]] || 0) && per[nx] !== 'sending') return;
+    // L6 F31c / P-32c (16-12): un miembro en «fallido» es terminal para un reintento viejo (sent/pending/sending); solo un acuse real lo corrige
+    if (per[nx] === 'failed' && (STATUS_RANK[status] || 0) < STATUS_RANK.delivered) return;
     per[nx] = status;
     // Ya le llegó: la copia oculta de su chat sobra (con fotos o archivos ocuparía el tamaño una vez por miembro).
     // 3071: un sobre pequeño se guarda hasta que lo lee (o 6 h, _sweepKept): su ✓✓ pudo darlo su nativo sin poder descifrarlo

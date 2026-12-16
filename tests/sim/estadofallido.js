@@ -12,7 +12,14 @@ const { importSrc } = require('./srcmod');
   r.enviando_si_falla = _canUpgradeStatus('sending', 'failed') === true;
   r.enviado_si_falla = _canUpgradeStatus('sent', 'failed') === true;
   r.sin_estado_si_falla = _canUpgradeStatus(null, 'failed') === true;
-  r.fallido_se_recupera = _canUpgradeStatus('failed', 'sent') === true;
+  // L6 F31c / P-32c (16-12, c1 revisora): «fallido» es terminal para un envío viejo (sending/sent/pending/queued), pero un acuse REAL
+  // (entregado/leído) sí lo corrige: el mensaje sí llegó. Prueba-cambiada: antes decía failed→sent = true.
+  r.fallido_no_vuelve_a_enviado = _canUpgradeStatus('failed', 'sent') === false;
+  r.fallido_no_vuelve_a_enviando = _canUpgradeStatus('failed', 'sending') === false;
+  r.fallido_no_vuelve_a_pendiente = _canUpgradeStatus('failed', 'pending') === false && _canUpgradeStatus('failed', 'queued') === false;
+  r.fallido_se_corrige_con_entregado = _canUpgradeStatus('failed', 'delivered') === true;
+  r.fallido_se_corrige_con_leido = _canUpgradeStatus('failed', 'read') === true;
+  r.fallido_sigue_fallido = _canUpgradeStatus('failed', 'failed') === true;
   r.no_degrada_entregado = _canUpgradeStatus('delivered', 'sent') === false;
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('ESTADOFALLIDO ' + JSON.stringify(r));

@@ -21,6 +21,9 @@ export function _canUpgradeStatus(fromStatus, toStatus) {
   // (entregado/leído) no puede pasar a fallido porque el envío se rindió tarde; el vault ya lo respetaba, la pantalla no
   if (toStatus === 'failed') return !fromStatus || _statusRank(fromStatus) < _statusRank('delivered');
   if (!fromStatus) return true;
+  // L6 F31c / P-32c (16-12): «fallido» es terminal para un envío viejo (sending/sent/pending/queued); solo un acuse REAL
+  // (entregado/leído) lo corrige, porque entonces el mensaje sí llegó
+  if (fromStatus === 'failed') return _statusRank(toStatus) >= _statusRank('delivered');
   // Nunca degradar delivered/read a sent/sending/pending/failed
   return _statusRank(toStatus) >= _statusRank(fromStatus);
 }
