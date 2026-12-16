@@ -1,0 +1,76 @@
+diff --git a/src/ui/ble_ack.js b/src/ui/ble_ack.js
+index a97f9b41..515ac9b9 100644
+--- a/src/ui/ble_ack.js
++++ b/src/ui/ble_ack.js
+@@ -1,6 +1,6 @@
+ import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+ import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
+-import { NET_MAX_B64_BYTES } from './media_limits.js';
++import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
+ import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
+ import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
+ import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e1Retired } from '../vault/e2e_proto.js';
+diff --git a/src/ui/ble_ack_files.js b/src/ui/ble_ack_files.js
+index 70510db3..e8881e69 100644
+--- a/src/ui/ble_ack_files.js
++++ b/src/ui/ble_ack_files.js
+@@ -1,6 +1,6 @@
+ import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
+ import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+-import { NET_MAX_B64_BYTES } from './media_limits.js';
++import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
+ import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+ import { ChatStream } from './chat_stream.js';
+ // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
+diff --git a/src/ui/ble_ack_shared.js b/src/ui/ble_ack_shared.js
+index 8112a5ca..2c81aeba 100644
+--- a/src/ui/ble_ack_shared.js
++++ b/src/ui/ble_ack_shared.js
+@@ -5,7 +5,7 @@ import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValu
+ import { internetLlevaArchivo, SUBIR_MEDIR_MS, SUBIR_NET_RATE } from '../core/ruta/elegir.js'; // 07-12 (C1): el mando único
+ import { umbralGrande, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: archivos grandes por relés (diseño APROBADO 10:43)
+ import { cambioCamino } from '../core/ruta/diag_v2.js'; // Grande 17 E1: línea CAMB ej= de los 4 ejecutores del cambio de camino
+-import { NET_MAX_B64_BYTES } from './media_limits.js'; // F14: tope de lo que lleva internet normal
++import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // F14: tope de lo que lleva internet normal (de core, como ble_send.js: sin cargar la interfaz — rojo rev/8efe390)
+ const PROTOCOL_VERSION = 2;
+ // v3.3.0: trozos de 360 caracteres (con la cabecera JSON caben en una escritura con MTU 512;
+ // con MTU menor el nativo los parte y los reensambla). Antes 80-90 => 4-5x más paquetes.
+diff --git a/src/ui/ble_blobs.js b/src/ui/ble_blobs.js
+index 14480bc1..6419f457 100644
+--- a/src/ui/ble_blobs.js
++++ b/src/ui/ble_blobs.js
+@@ -1,6 +1,6 @@
+ import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
+ import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
+-import { NET_MAX_B64_BYTES } from './media_limits.js';
++import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
+ import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1): «¿lleva internet este archivo?» lo decide elegir.js
+ // Métodos de BLE_MESSAGE_METHODS: ARCHIVOS: buzón de archivos en relés, citas para bajarlos y el envío de archivos.
+ // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
+diff --git a/tests/sim/callmedia.js b/tests/sim/callmedia.js
+index 33cd10aa..23f2dc54 100644
+--- a/tests/sim/callmedia.js
++++ b/tests/sim/callmedia.js
+@@ -17,7 +17,8 @@
+ const fs = require('fs');
+ const path = require('path');
+ const leer = (f) => fs.readFileSync(path.join(path.resolve(process.argv[2]), 'src', 'ui', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
+-const src = leer('call_capture.js') + '\n' + leer('call_media.js'); // P1·F1c: la captura vive en call_capture.js (se juntan sin import)
++const src = leer('call_video_q.js') + '\n' + leer('call_power.js') + '\n' + leer('call_capture.js') + '\n' + leer('call_media.js'); // F20: call_media importa crearVq y readPower (rojo rev/8efe390)
++// // P1·F1c: la captura vive en call_capture.js (se juntan sin import)
+ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+ const until = async (c, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (c()) return Date.now() - t0; await sleep(50); } return c() ? ms : null; };
+ 
+diff --git a/tests/sim/puentellamada.js b/tests/sim/puentellamada.js
+index a6560269..94d1c624 100644
+--- a/tests/sim/puentellamada.js
++++ b/tests/sim/puentellamada.js
+@@ -58,7 +58,7 @@ function mediaEnv() {
+   const document = { visibilityState: 'visible', createElement() { return { getContext() { return {}; } }; } };
+   const window = { AudioContext: AC, MediaStream: FakeStream };
+   const leer = (f) => fs.readFileSync(path.join(buildDir, 'src', 'ui', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
+-  const src = leer('call_capture.js') + '\n' + leer('call_media.js');
++  const src = leer('call_video_q.js') + '\n' + leer('call_power.js') + '\n' + leer('call_capture.js') + '\n' + leer('call_media.js'); // F20 (rojo rev/8efe390)
+   const mod = new Function('window', 'navigator', 'document', 'MediaStream', src + '\nreturn { createCallMedia, unpackCallPacket };')(window, navigator, document, FakeStream);
+   return { mod, ctxs };
+ }
