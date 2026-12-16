@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "6ef66dd4-48b4-5c9c-8cd5-3c5d5939ce0c",
-   "tema": "s15-lote1-L6",
-   "archivos": [
-    "src/",
-    "tests/"
-   ],
-   "at": "2026-12-16T17:52:43.563Z",
-   "vivo": "2026-12-16T17:52:52.804Z"
-  }
- ]
+ "paquetes": []
 }
