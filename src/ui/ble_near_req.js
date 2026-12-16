@@ -18,7 +18,7 @@ import { nexoIdMatchesPk } from './ble_helpers.js'; // S9: ¿su NEXO ID sale de 
 // llave, nombre, tel./correo enmascarados) + hora + nonce: prueba que tengo la privada de esa llave (SIGMA / Noise XX), no se puede
 // redirigir a otro (va «para quién») ni repetir (nonce visto una vez, guardado; hora ±10 min)
 var NQ_SKEW_MS = 10 * 60 * 1000;
-function _nqSigText(p, conRn) { return 'nexo-nq-1|' + p.k + '|' + _normId(p.from) + '|' + _normId(p.to) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|' + (p.nm || '') + '|' + (p.ph || '') + '|' + (p.em || '') + (conRn && p.rn ? '|rn=' + p.rn : ''); }
+function _nqSigText(p, conRn) { return (conRn ? 'nexo-nq-2|' : 'nexo-nq-1|') + p.k + '|' + _normId(p.from) + '|' + _normId(p.to) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|' + (p.nm || '') + '|' + (p.ph || '') + '|' + (p.em || '') + (conRn && p.rn ? '|rn=' + p.rn : ''); }
 function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9

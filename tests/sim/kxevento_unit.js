@@ -66,12 +66,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const P = { k: 'acc', from: nx, to: 'nxmeme0001', pk: pkR, ts: Date.now(), nn: 'nonceAAA', nm: 'X', rn: 'N1' };
   const base = 'nexo-nq-1|acc|' + nx + '|nxmeme0001|' + pkR + '|' + P.ts + '|nonceAAA|X||';
   const sg = async (t) => b64(new Uint8Array(await W.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(t))));
-  P.qs = await sg(base); P.qs2 = await sg(base + '|rn=N1');
+  P.qs = await sg(base); P.qs2 = await sg(base.replace('nexo-nq-1|', 'nexo-nq-2|') + '|rn=N1'); // m1: prefijo propio (separación de dominio)
   const viejo = await W.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kp.publicKey, Buffer.from(P.qs, 'base64'), new TextEncoder().encode(base));
   chk(viejo === true, '7: el verificador VIEJO (texto sin rn) acepta la aceptación nueva');
   chk((await a._nqProof(Object.assign({}, P))) === true, '7: la nueva acepta la prueba (qs)');
   const Q = Object.assign({}, P); await a._nqProof(Q); chk(Q.rnSig === true, '7: qs2 válida → rnSig');
   const R = Object.assign({}, P, { rn: 'OTRO' }); await a._nqProof(R); chk(R.rnSig !== true, '7: rn cambiado → sin rnSig (qs2 no coincide)');
+  const D = Object.assign({}, P, { qs2: P.qs }); await a._nqProof(D); chk(D.rnSig !== true, '7: m1 una firma qs (dominio nq-1) NO sirve como qs2 (dominio nq-2)');
   const T = Object.assign({}, P, { rnSig: true, qs2: undefined }); await a._nqProof(T); chk(T.rnSig !== true, '7: un rnSig puesto por el paquete se ignora');
   // 6) ningún sondeo de 300 ms
   chk(!intervalos.includes(300), '6: ningún setInterval de 300 ms (' + intervalos.join(',') + ')');
