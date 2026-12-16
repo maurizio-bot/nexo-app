@@ -838,7 +838,8 @@ export class BleRelay {
     var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
     if (now - (dEnt.ts || 0) < wait) return;
         // Espera creciente mientras no aparezca camino (45 s, 90 s, 3 min… máx. 10 min): no gastar batería
-    setTope(self._discoverAt, d, { ts: now, wait: Math.min(600000, wait * 2) }, MAPAS_MAX.disc); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
+    if (!self._discoverAt.has(d) && self._discoverAt.size >= MAPAS_MAX.disc) { var _full = true; self._discoverAt.forEach(function(v) { if (now - v.ts >= v.wait) _full = false; }); if (_full) return; } // S26-mapas m1: todo el mapa en espera = destino nuevo aguarda (no se pierde ningún freno)
+    setTope(self._discoverAt, d, { ts: now, wait: Math.min(600000, wait * 2) }, MAPAS_MAX.disc, function(k, v) { return now - v.ts < v.wait; }); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
     setTope(self.discoveries, id, disc, DISC_MAX); // S13 P-11
