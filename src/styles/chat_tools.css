@@ -33,9 +33,9 @@
 .msg-star { display: inline-flex; align-items: center; margin-right: 4px; vertical-align: -1px; color: rgba(255, 255, 255, 0.7); } /* como la hora */
 .message.other .msg-star { color: var(--nx-muted); }
 .msg-star svg { width: 12px; height: 12px; }
-#nexo-starred-sheet { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; box-sizing: border-box;
+#nexo-starred-sheet, #nexo-gstatus-sheet { position: fixed; inset: 0; z-index: 6000; display: flex; flex-direction: column; box-sizing: border-box;
   padding: 0 16px 16px; background: var(--nx-bg); color: #fff; }
-#nexo-starred-sheet .nx-starred-list { flex: 1; overflow-y: auto; }
+#nexo-starred-sheet .nx-starred-list, #nexo-gstatus-sheet .nx-starred-list { flex: 1; overflow-y: auto; }
 #nexo-starred-sheet .nx-starred-row { display: block; width: 100%; text-align: left; background: var(--nx-surface); border: 1px solid var(--nx-line); color: #fff; font-family: inherit; cursor: pointer; margin: 0 0 8px; }
 #nexo-starred-sheet .nx-starred-row.is-pressed { background: var(--nx-surface) !important; }
 .nx-starred-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }

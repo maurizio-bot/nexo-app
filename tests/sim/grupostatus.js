@@ -77,7 +77,19 @@ global.window = {
   g._onMemberStatus(wC3, 'pending');
   r.ambos_pending = bubble();                           // deseado: 'pending'
 
-  const ok = r.b_entregado_c_enviando === 'sent' && r.no_atascada_en_sending &&
+  // L6 F31c / P-32c (16-12): un miembro en «fallido» es terminal para un reintento viejo (sent/sending/pending), pero un acuse REAL
+  // (entregado/leído) lo corrige: el mensaje sí llegó. Roja antes: hoy failed→sent se aceptaba.
+  const mid4 = 'gmtest04', wB4 = mid4 + '_' + B.substring(2);
+  g.st[mid4] = { g: gr.id, m: { [B]: 'sending' } };
+  g._onMemberStatus(wB4, 'failed');
+  g._onMemberStatus(wB4, 'sent');
+  g._onMemberStatus(wB4, 'sending');
+  g._onMemberStatus(wB4, 'pending');
+  r.f31c_failed_terminal = g.st[mid4].m[B] === 'failed' && bubble() === 'failed';
+  g._onMemberStatus(wB4, 'delivered');
+  r.f31c_acuse_real_corrige = g.st[mid4].m[B] === 'delivered' && bubble() === 'delivered';
+
+  const ok = r.f31c_failed_terminal && r.f31c_acuse_real_corrige && r.b_entregado_c_enviando === 'sent' && r.no_atascada_en_sending &&
     r.c_registra_failed && r.c_failed_bubble === 'sent' &&
     r.c_pending_bubble === 'sent' &&
     r.ambos_entregado === 'delivered' && r.ambos_leido === 'read' &&

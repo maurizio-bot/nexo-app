@@ -13,6 +13,11 @@ import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, 
 var ATT_INLINE_LIMIT = 2048;
 var _pendingAttachments = Object.create(null);
  // ref -> payload mientras se escribe a disco
+// L6 F31e (16-12): un adjunto que no es base64 (o con longitud imposible) NO se guarda ni queda «pendiente» (leerlo luego da «atob … not
+// correctly encoded» y el chat se rompe); se acepta también la variante URL (-_), sin relleno, y un tope de tamaño
+function _b64Valido(s) {
+  return typeof s === 'string' && s.length <= 200000000 && s.length % 4 !== 1 && /^[A-Za-z0-9+/_-]*={0,2}$/.test(s);
+}
 function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
@@ -28,6 +33,13 @@ function _externalizeAttachment(m, existing) {
   var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(m.msgId);
   if (!(existing && existing.attachmentRef)) {
     var payload = m.attachmentPayload;
+    if (!_b64Valido(payload)) {
+      // F31e (revisora 16-12): ni guardado ni la basura en línea dentro del historial: el adjunto queda «no disponible» (F31d) y se avisa
+      console.warn('[VaultManager] Adjunto ' + ref + ' no es base64 válido: no se guarda');
+      m.attachmentPayload = null; m.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, { lazyRef: ref });
+      try { window.dispatchEvent(new CustomEvent('nexo:vault:attInvalid', { detail: { ref: ref } })); } catch (e) {}
+      return false;
+    }
     var plugin = _nativePlugin();
     _pendingAttachments[ref] = payload;
     if (plugin) {
@@ -577,6 +589,11 @@ async function _appendMessageNow(cid, message) {
 }
 // v2.3.3: guarda un archivo suelto (p.ej. el vídeo original para el HD) y lo deja en memoria hasta escribirlo
 export function vaultSaveFile(filename, content) {
+  if (!_b64Valido(content)) { // (inválido ≠ «sin plugin»: este avisa a la pantalla)
+    console.warn('[VaultManager] Archivo ' + filename + ' no es base64 válido: no se guarda');
+    try { window.dispatchEvent(new CustomEvent('nexo:vault:attInvalid', { detail: { ref: filename } })); } catch (e) {}
+    return Promise.resolve(false);
+  }
   _pendingAttachments[filename] = content;
   var plugin = _nativePlugin();
   if (!plugin) return Promise.resolve(false);

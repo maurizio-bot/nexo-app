@@ -5,6 +5,8 @@
 //      «más arriba» y con Intro se llega a él (se carga lo anterior hasta él). Antes la búsqueda solo miraba lo pintado y saltar a un
 //      mensaje paraba a las 60 tandas (3600 mensajes: «ya no está»);
 //  U4  saltar a un DESTACADO muy viejo (chat_star.jumpToMessage, también lo usa la franja de fijados) llega.
+//  U5b UN solo recorrido de layout en todo el salto;  U6 si el chat cambia a mitad del salto se aborta sin errores y el chat nuevo se recorre (hold suelto).
+//  U5  (L6 F30, 16-12) ese salto pinta por TANDAS: ningún bloque síncrono mete más de ~2 páginas de nodos (antes, miles de un golpe).
 // Imprime CHAT2000UI {json}. Uso: node chat2000ui.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -95,17 +97,49 @@ const bubble = (p, id) => $(p, '#messages-container .message[data-msg-id="' + id
   A2.win.bleInterface.openChat(idB).catch(() => {});
   await waitFor(() => !!bubble(A2, last), 8000); await sleep(1500);
   r.m25_pintado_antes = !!bubble(A2, list[24].msgId);
+  r.u6_control_separadores = $$(A2, '#messages-container .nx-day-sep').length; // sin salto previo: cuántos separadores hay al abrir
   click(A2.win, $(A2, '#chat-contact-name')); await sleep(250);
   click(A2.win, $(A2, '.nx-panel .nx-info-opt.chat-starred'));
   await waitFor(() => !!$(A2, '#nexo-starred-sheet .nx-starred-row'), 5000);
   const row = $(A2, '#nexo-starred-sheet .nx-starred-row[data-msg-id="' + list[24].msgId + '"]');
   r.destacado_en_lista = !!row;
+  // U5: cuántos nodos entran al contenedor en un mismo bloque síncrono (los MutationObserver avisan una vez por tarea)
+  let maxNodos = 0, totNodos = 0;
+  const moU5 = new A2.win.MutationObserver((recs) => { let n = 0; recs.forEach((x) => { n += x.addedNodes.length; }); totNodos += n; if (n > maxNodos) maxNodos = n; });
+  moU5.observe($(A2, '#messages-container'), { childList: true });
+  const runs0 = A2.win.__nxLayoutRuns || 0;
   if (row) click(A2.win, row);
   r.ms_llegar_destacado = await waitFor(() => !!bubble(A2, list[24].msgId), 30000);
+  await sleep(300); moU5.disconnect();
+  r.nodos_total_salto = totNodos; r.nodos_max_por_bloque = maxNodos;
+  // U5b: UN solo recorrido de layout para todo el salto (quitar chatLayoutHold lo vuelve uno por tanda)
+  r.recorridos_layout_salto = (A2.win.__nxLayoutRuns || 0) - runs0;
+  // U6: el chat cambia a mitad del salto → se aborta sin errores, el hold se suelta y el chat nuevo se recorre (separadores de día)
+  await closeChat(A2);
+  A2.win.bleInterface.openChat(idB).catch(() => {});
+  await waitFor(() => !!bubble(A2, last), 8000); await sleep(1500);
+  click(A2.win, $(A2, '#chat-contact-name')); await sleep(250);
+  click(A2.win, $(A2, '.nx-panel .nx-info-opt.chat-starred'));
+  await waitFor(() => !!$(A2, '#nexo-starred-sheet .nx-starred-row[data-msg-id="' + list[24].msgId + '"]'), 5000);
+  // (observador armado ANTES del toque) el cambio de chat llega A MITAD: ya entraron nodos del salto (> 100) y aún no todos (< total del salto de arriba)
+  let nU6 = 0; const moU6 = new A2.win.MutationObserver((recs) => { recs.forEach((x) => { nU6 += x.addedNodes.length; }); });
+  moU6.observe($(A2, '#messages-container'), { childList: true });
+  click(A2.win, $(A2, '#nexo-starred-sheet .nx-starred-row[data-msg-id="' + list[24].msgId + '"]'));
+  r.u6_a_mitad = (await waitFor(() => nU6 > 100, 8000)) != null && nU6 < r.nodos_total_salto;
+  const runsU6 = A2.win.__nxLayoutRuns || 0; const antes = $$(A2, '#messages-container .message').length;
+  A2.win.NEXO.app.activeContact = null; // (como al volver atrás en chat_nav.js: el chat activo cambia)
+  await closeChat(A2); moU6.disconnect();
+  const trasCierre = $$(A2, '#messages-container .message').length; await sleep(700);
+  r.u6_no_entra_del_viejo = $$(A2, '#messages-container .message').length <= Math.max(trasCierre, 0) && trasCierre <= antes + 60; // tras el cambio no se pintan más burbujas
+  r.u6_hold_suelto_rapido = (A2.win.__nxLayoutRuns || 0) > runsU6;                                                                  // el abort soltó el hold: hubo recorrido
+  A2.win.bleInterface.openChat(idB).catch(() => {});
+  await waitFor(() => !!bubble(A2, last), 8000);
+  r.u6_ms_separadores = await waitFor(() => $$(A2, '#messages-container .nx-day-sep').length > 0, 1500); // el chat nuevo se recorre enseguida (hold suelto), no tras el salto viejo
+  r.u6_separadores_chat_nuevo = $$(A2, '#messages-container .nx-day-sep').length;
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|ReferenceError/.test(l)).slice(0, 4);
   const ok = r.guardado === true && r.ms_ultimo_pintado != null && r.burbujas_al_abrir <= 130 && r.burbujas_tras_cargar <= 130 &&
     /aguacate|1/.test(r.contador) && /↑/.test(r.contador) && r.ms_llegar_busqueda != null && r.m10_visible &&
-    !r.m25_pintado_antes && r.destacado_en_lista && r.ms_llegar_destacado != null && !r.errores.length;
+    !r.m25_pintado_antes && r.destacado_en_lista && r.ms_llegar_destacado != null && r.nodos_total_salto > 1000 && r.nodos_max_por_bloque <= 260 && r.recorridos_layout_salto === 1 && r.u6_a_mitad && r.u6_no_entra_del_viejo && r.u6_hold_suelto_rapido && r.u6_ms_separadores != null && r.u6_separadores_chat_nuevo > 0 && r.u6_control_separadores > 0 && !r.errores.length;
   fin(ok);
 })().catch((e) => { console.log('CHAT2000UI ' + JSON.stringify({ prueba: 'chat2000ui', resultado: 'FALLO', error: String(e && e.stack || e) })); fs.writeFileSync(path.join(__dirname, 'last_logs_chat2000ui.txt'), logs.join('\n')); process.exit(1); });

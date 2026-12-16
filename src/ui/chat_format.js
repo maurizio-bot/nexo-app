@@ -15,12 +15,16 @@ export function _statusRank(s) {
   return _STATUS_RANK[s] || 0;
 }
 
-export function _canUpgradeStatus(fromStatus, toStatus) {
+export function _canUpgradeStatus(fromStatus, toStatus, nuevoIntento) {
   if (!toStatus) return false;
   // 3236 (diagnóstico del dueño 18-11: tres textos a Jhonnatan «entregado» y 8 s después «fallido»): un mensaje que el otro ya confirmó
   // (entregado/leído) no puede pasar a fallido porque el envío se rindió tarde; el vault ya lo respetaba, la pantalla no
   if (toStatus === 'failed') return !fromStatus || _statusRank(fromStatus) < _statusRank('delivered');
   if (!fromStatus) return true;
+  // L6 F31c / P-32c (16-12): «fallido» es terminal para un envío viejo (sending/sent/pending/queued); solo un acuse REAL
+  // (entregado/leído) lo corrige, porque entonces el mensaje sí llegó
+  // «Intentar ya» (retryNow) es un intento NUEVO pedido por el usuario: sí vuelve a «enviando» (c1 de la revisora, F10/F29)
+  if (fromStatus === 'failed') return _statusRank(toStatus) >= _statusRank('delivered') || (nuevoIntento === true && toStatus === 'sending');
   // Nunca degradar delivered/read a sent/sending/pending/failed
   return _statusRank(toStatus) >= _statusRank(fromStatus);
 }
