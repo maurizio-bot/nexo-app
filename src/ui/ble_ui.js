@@ -7,6 +7,7 @@ import { paintInParts } from './contacts_chunks.js';
 import { conNombre } from './display_name.js'; // 05-12 (dueño): no se habla con nadie sin nombre
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
+import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
@@ -733,7 +734,7 @@ export const BLE_UI_METHODS = {
       var gradClass = _getGradientForUUID(uuid);
       var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? 'Nuevo contacto · listo para escribir' : _viasLista(uuid));
       var timeStr = _formatTime(contact.lastMessageAt);
-      var unread = contact.unreadCount || 0;
+      var unread = unreadN(contact.unreadCount);
       var row = document.createElement('div');
       row.className = 'ble-contact-row' + ((contact.isNewShared && !contact.lastMessageAt) ? ' ble-contact-new' : '');
       row.addEventListener('click', function(e) {
@@ -761,11 +762,7 @@ export const BLE_UI_METHODS = {
       var msgDiv = document.createElement('div'); msgDiv.className = 'ble-contact-msg'; msgDiv.textContent = lastMsg;
       info.appendChild(nameDiv); info.appendChild(msgDiv);
       row.appendChild(info);
-      var meta = document.createElement('div');
-      meta.className = 'ble-contact-meta';
-      var metaHtml = '<span class="ble-contact-time">' + timeStr + '</span>';
-      if (unread > 0) metaHtml += '<div class="ble-unread-badge">' + unread + '</div>';
-      meta.innerHTML = metaHtml;
+      var meta = metaRow(document, timeStr, unread); // S24: sin innerHTML
       row.appendChild(meta);
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
       if (contact.isGroup && typeof window.__nexoMarkCcRow === 'function') { try { window.__nexoMarkCcRow(row, uuid); } catch (e) {} } // 03-12 (dueño): el grupo en modo concierto, en ámbar

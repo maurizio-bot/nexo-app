@@ -87,7 +87,7 @@ class NexoBlePlugin : Plugin() {
         // Diag. 3232 (Vivo ↔ S24, agregar de cerca 29,5 s): claves de los agregados DE CERCA en curso (solicitud mía o suya sin contestar).
         // SOLO firman y comprueban la prueba de vida del enlace (linkSign): no hacen contacto a nadie (ni ✓✓, ni recibir con la app
         // cerrada, ni «ya hay claves»). Solo en memoria: duran lo que dura el agregado. La pone la app (setAddKeys).
-        internal val addKeys = java.util.concurrent.ConcurrentHashMap<String, ByteArray>()
+        internal val addKeys = AddKeysTtl() // S24: con caducidad (30 min sin renovar)
         // Firma corta (base64 de 12 bytes) de una confirmación, igual que e2eAckTag en la app (HMAC-SHA256 de
         // "nexo-ack|<campos>" con la clave de la pareja).
         internal fun ackTag(key: ByteArray, fields: String): String {
