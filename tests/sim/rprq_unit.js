@@ -53,6 +53,34 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   chk(!rel2.routes.has(ME), 'rt con mi propio id no mete ruta');
   chk(!rel2.routes.has('nxcero0001'), 'rt con h=0 no mete ruta');
   chk(rel2.routes.has('nxdosalto1') && rel2.routes.get('nxdosalto1').hops === 2, 'rt legítimo (h=1 → 2 saltos) sigue valiendo');
+  // 7) P-4 d3 (A20, 16-12): un rp NO pisa la ruta «a la vista» (nearby) mientras el destino se sigue viendo; el vecino queda de alternativa.
+  //    Si el destino ya no se ve (> NEARBY_FRESH_MS), el rp sí la reemplaza (que el mensaje llegue). Antes: `cur.nearby ||` la pisaba siempre.
+  const rel3 = M.createRelay(ble); rel3.me = () => ME;
+  rel3.nearby.set(D, { deviceId: 'AA:00:00:00:00:0D', ts: Date.now(), rssi: -60 });
+  rel3.routes.set(D, { via: D, hops: 1, ts: Date.now(), nearby: true });
+  rel3.discoveries.set('q4', { dst: D, ts: Date.now(), sent: new Set([B]), ttl: 3, path: [] });
+  rel3._handleRp({ type: 'rp', id: 'q4', from: B, dst: D, hops: 0 }, MB);
+  chk(rel3.routes.get(D) && rel3.routes.get(D).nearby === true && rel3.routes.get(D).via === D, 'd3: rp no pisa la ruta nearby con el destino a la vista');
+  chk(rel3._rtAlts && rel3._rtAlts.get(D) && rel3._rtAlts.get(D).has(B), 'd3: el vecino que contestó queda de alternativa');
+  rel3.nearby.set(E, { deviceId: 'AA:00:00:00:00:0E', ts: Date.now() - 60000, rssi: -90 });
+  rel3.routes.set(E, { via: E, hops: 1, ts: Date.now(), nearby: true });
+  rel3.discoveries.set('q5', { dst: E, ts: Date.now(), sent: new Set([B]), ttl: 3, path: [] });
+  rel3._handleRp({ type: 'rp', id: 'q5', from: B, dst: E, hops: 0 }, MB);
+  chk(rel3.routes.get(E) && !rel3.routes.get(E).nearby && rel3.routes.get(E).via === B, 'd3: destino que ya no se ve → el rp sí reemplaza la ruta nearby');
+  // 7c) P-4 d3 (revisora 06:41): D a la vista pero el connect directo falla (D nunca queda listo) → el mantenimiento borra la ruta nearby
+  //     (su «via» no es vecino) → el siguiente rp de B SÍ entra aunque D se siga viendo
+  const rel4 = M.createRelay(ble); rel4.me = () => ME;
+  rel4._refreshPower = () => {}; rel4._closeIdleTransient = () => {}; rel4._advertise = () => {}; rel4._flushQueue = () => {};
+  let intentos = 0; rel4._connect = () => { intentos++; return false; };
+  rel4.nearby.set(D, { deviceId: 'AA:00:00:00:00:0D', ts: Date.now(), rssi: -60 });
+  rel4.routes.set(D, { via: D, hops: 1, ts: Date.now(), nearby: true });
+  rel4._connectNearby(D);
+  rel4._periodic();
+  chk(intentos === 1 && !rel4.routes.has(D), 'd3: connect directo fallido → el mantenimiento borra la ruta nearby');
+  rel4.discoveries.set('q6', { dst: D, ts: Date.now(), sent: new Set([B]), ttl: 3, path: [] });
+  rel4._handleRp({ type: 'rp', id: 'q6', from: B, dst: D, hops: 0 }, MB);
+  chk(rel4.routes.get(D) && !rel4.routes.get(D).nearby && rel4.routes.get(D).via === B, 'd3: tras borrar la nearby, el siguiente rp entra con D aún a la vista');
+  if (rel4._tick) clearInterval(rel4._tick);
   console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
   process.exit(fallos.length ? 1 : 0);
 })().catch((e) => { console.log('RPRQ ' + JSON.stringify({ prueba: 'rprq_unit', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
