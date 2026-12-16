@@ -94,15 +94,17 @@ const { importSrc } = require('./srcmod');
   const aA = await corteYReenvio('A');
   ok('G7_mismo_destino_sigue_desde_el_trozo', !!aA && aA.c === 'SELLADO_PARA_A' && aA.roff === 700, JSON.stringify(aA));
   // F1
-  async function envia(fileId, torOff, lanUp) {
+  async function envia(fileId, torOff, lanUp, n) {
     const net = mkNet(false, { state: torOff ? { tor: false } : {}, preferTorFor() {} });
     const self = Object.assign({}, ackFiles, { ble: { net, lan: { canReach: () => !!lanUp } }, _resolveNexoId: () => NX, _sendFileJS: () => Promise.resolve() });
-    try { await self._sendFileBest('net:' + NX, fileId, 'A'.repeat(34000000), { type: 'file', to: NX }); } catch (e) {}
+    try { await self._sendFileBest('net:' + NX, fileId, 'A'.repeat(n || 34000000), { type: 'file', to: NX }); } catch (e) {}
     const m = window.NEXO_esperaPor && window.NEXO_esperaPor.get(fileId);
     return m ? m.motivo : null;
   }
   ok('F1_motivo_grande', (await envia('f_a', false)) === 'grande_sin_tor');
-  ok('F1_motivo_tor_apagado', (await envia('f_b', true)) === 'grande_sin_tor_apagado');
+  // F14 (lote 2): con Tor apagado, lo que cabe en internet normal (≤ NET_MAX_B64_BYTES, 56 MB) ya NO espera: sale por internet; lo de más espera
+  ok('F1_motivo_tor_apagado', (await envia('f_b', true, false, 57000000)) === 'grande_sin_tor_apagado');
+  ok('F14_tor_apagado_cabe_sale_por_internet', (await envia('f_b2', true)) === null);
   await envia('f_c', false);
   ok('F1_wifi_borra_motivo', (await envia('f_c', false, true)) === null);
   console.log = log0; console.warn = warn0;

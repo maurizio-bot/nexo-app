@@ -1,6 +1,6 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
-import { NET_MAX_B64_BYTES } from './media_limits.js';
+import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.

@@ -17,7 +17,8 @@
 const fs = require('fs');
 const path = require('path');
 const leer = (f) => fs.readFileSync(path.join(path.resolve(process.argv[2]), 'src', 'ui', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
-const src = leer('call_capture.js') + '\n' + leer('call_media.js'); // P1·F1c: la captura vive en call_capture.js (se juntan sin import)
+const src = leer('call_video_q.js') + '\n' + leer('call_power.js') + '\n' + leer('call_capture.js') + '\n' + leer('call_media.js'); // F20: call_media importa crearVq y readPower (rojo rev/8efe390)
+// // P1·F1c: la captura vive en call_capture.js (se juntan sin import)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (c, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (c()) return Date.now() - t0; await sleep(50); } return c() ? ms : null; };
 

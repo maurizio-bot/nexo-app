@@ -5,7 +5,7 @@ import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValu
 import { internetLlevaArchivo, SUBIR_MEDIR_MS, SUBIR_NET_RATE } from '../core/ruta/elegir.js'; // 07-12 (C1): el mando único
 import { umbralGrande, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: archivos grandes por relés (diseño APROBADO 10:43)
 import { cambioCamino } from '../core/ruta/diag_v2.js'; // Grande 17 E1: línea CAMB ej= de los 4 ejecutores del cambio de camino
-import { NET_MAX_B64_BYTES } from './media_limits.js'; // F14: tope de lo que lleva internet normal
+import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // F14: tope de lo que lleva internet normal (de core, como ble_send.js: sin cargar la interfaz — rojo rev/8efe390)
 const PROTOCOL_VERSION = 2;
 // v3.3.0: trozos de 360 caracteres (con la cabecera JSON caben en una escritura con MTU 512;
 // con MTU menor el nativo los parte y los reensambla). Antes 80-90 => 4-5x más paquetes.

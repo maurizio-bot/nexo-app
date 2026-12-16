@@ -58,7 +58,7 @@ function mediaEnv() {
   const document = { visibilityState: 'visible', createElement() { return { getContext() { return {}; } }; } };
   const window = { AudioContext: AC, MediaStream: FakeStream };
   const leer = (f) => fs.readFileSync(path.join(buildDir, 'src', 'ui', f), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '');
-  const src = leer('call_capture.js') + '\n' + leer('call_media.js');
+  const src = leer('call_video_q.js') + '\n' + leer('call_power.js') + '\n' + leer('call_capture.js') + '\n' + leer('call_media.js'); // F20 (rojo rev/8efe390)
   const mod = new Function('window', 'navigator', 'document', 'MediaStream', src + '\nreturn { createCallMedia, unpackCallPacket };')(window, navigator, document, FakeStream);
   return { mod, ctxs };
 }
