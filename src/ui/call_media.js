@@ -504,6 +504,7 @@ export function createCallMedia(opts) {
     vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
     console.log('[CALL] Vídeo: calidad ' + n + ' (' + que + '): ' + vFps + ' fps');
     if (vTimer) { clearInterval(vTimer); vTimer = setInterval(encodeTick, Math.round(1000 / vFps)); }
+    if (vcanvas && !screenOn) { var sz = sendSize(); vcanvas.width = sz.w; vcanvas.height = sz.h; } // un solo codificador: el lado nuevo ya está puesto, encodeTick no rehace otro
     if (venc && venc.state !== 'closed') makeEncoder();
   });
   function _vbitrate(w, h) { var kb = VQ_NIVELES[vq.nivel()].kbps; return kb || Math.round(Math.max(300000, Math.min(600000, w * h * vFps * 0.16))); }

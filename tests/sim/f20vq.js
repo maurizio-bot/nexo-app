@@ -31,6 +31,15 @@ const { importSrc } = require('./srcmod');
   ok('V5_el_calor_es_piso', a.q.nivel() === 1 && a.ev.join() === '1d', a.ev);
   a.q.setTermico(0); a.q.tick(100001, false); a.q.tick(131000, false);
   ok('V5b_pasado_el_calor_recupera', a.q.nivel() === 0 && a.ev.join() === '1d,0r', a.ev);
+  // c3(a): ticks MUY espaciados (el reloj manda, no el número de ticks; el temporizador real puede ir a 5 por segundo o a uno cada 5 s)
+  a = mk(); a.q.tick(0, true); a.q.tick(5000, true);
+  ok('V9a_dos_ticks_espaciados_con_atasco_bajan_uno', a.q.nivel() === 1 && a.ev.join() === '1d', a.ev);
+  a.q.tick(5001, false); a.q.tick(35001, false);
+  ok('V9b_un_tick_a_30s_limpios_recupera', a.q.nivel() === 0 && a.ev.join() === '1d,0r', a.ev);
+  a = mk(); a.q.tick(0, true); a.q.tick(1500, false); a.q.tick(2500, true); a.q.tick(3000, true);
+  ok('V9c_atasco_cortado_reinicia_el_conteo', a.q.nivel() === 0, a.q.nivel());
+  a.q.tick(4500, true);
+  ok('V9d_y_vuelve_a_contar_desde_el_nuevo_atasco', a.q.nivel() === 1, a.q.nivel());
   const N = Q.VQ_NIVELES;
   ok('V6_niveles', N.length === 3 && N[0].fps === 15 && N[1].fps === 10 && N[1].kbps === 200000 && N[2].fps === 5 && N[2].kbps === 100000 && N[2].lado === 240 && Q.vqPisoTermico(2) === 1 && Q.vqPisoTermico(3) === 2 && Q.vqPisoTermico(1) === 0 && Q.vqPisoTermico(null) === 0);
   // V7: lecturas
@@ -44,7 +53,7 @@ const { importSrc } = require('./srcmod');
   await new Promise((s) => setTimeout(s, 5)); a.q.tick(30001, false);
   ok('V7c_falla_no_bloquea_y_luego_lee', m2 === 1 && a.q.nivel() === 1, [m2, a.q.nivel()]);
   const src = fs.readFileSync(path.resolve(__dirname, '..', '..', 'src', 'ui', 'call_media.js'), 'utf8');
-  ok('V8_call_media_lo_usa', /vq\.tick\(Date\.now\(\)/.test(src) && /vq\.sondear\(Date\.now\(\), readPower\)/.test(src) && /framerate: vFps/.test(src) && /VQ_NIVELES\[vq\.nivel\(\)\]\.kbps/.test(src) && src.split('\n').length <= 1000);
+  ok('V8_call_media_lo_usa', /vq\.tick\(Date\.now\(\)/.test(src) && /vq\.sondear\(Date\.now\(\), readPower\)/.test(src) && /framerate: vFps/.test(src) && /VQ_NIVELES\[vq\.nivel\(\)\]\.kbps/.test(src) && /un solo codificador/.test(src) && src.split('\n').length <= 1000);
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('F20VQ ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
 })();
