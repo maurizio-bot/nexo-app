@@ -187,8 +187,11 @@ function _renderReqs() {
     card.setAttribute('data-rid', rid);
     card.appendChild(_el('div', 'nx-ask-title', t('prof_fenix_req_title', '🔥 Recuperar una cuenta') + (d.net ? ' · ' + t('fxq_net', 'POR INTERNET') : '')));
     var lab = function(x, i) { return x.name || t('fxq_person', 'Persona {n}').replace('{n}', i + 1); }; // S18 (s2): solo SU nombre guardado; sin él, etiqueta neutra (nunca texto de quien pide ni el id)
-    var conNombre = c ? !!c.name : d.choices.some(function(x) { return !!x.name; });
-    card.appendChild(_el('div', 'nx-ask-text', conNombre ? t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', c ? c.name : d.choices.map(lab).join(' / ')) : t('fxq_req_anon', 'Alguien pide recuperar una cuenta que guardas')));
+    // S18 c2 (revisora 06:40): con ≥2 cuentas guardadas, aunque ninguna tenga nombre, la tarjeta las distingue «Persona 1 / Persona 2» desde la espera; «Alguien…» solo con UNA sin nombre
+    var ci = c ? Math.max(0, d.choices.findIndex(function(x) { return x.nx === c.nx; })) : -1;
+    var varias = d.choices.length > 1;
+    var nm = c ? (c.name || (varias ? lab(c, ci) : '')) : ((varias || d.choices.some(function(x) { return !!x.name; })) ? d.choices.map(lab).join(' / ') : '');
+    card.appendChild(_el('div', 'nx-ask-text', nm ? t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', nm) : t('fxq_req_anon', 'Alguien pide recuperar una cuenta que guardas')));
     var row = _el('div', 'nx-ask-actions');
     var drop = function() { delete _reqs[rid]; _renderReqs(); };
     if (d.void) {

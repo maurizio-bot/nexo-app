@@ -108,6 +108,40 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const chC = await eleccion((g) => { g._contacts = () => [{ nexoId: OWNER, name: 'Anita' }]; }, 'sc1', 'Mamá');
   ok('S18d2_el_contacto_gana', !!chC && chC[0].name === 'Anita', JSON.stringify(chC));
   const srcUi = require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/fenix_aviso_ui.js'), 'utf8');
+  // S18 r1 (validador 06:45): un depósito posterior (época nueva / pk nueva tras recuperar) con otro nombre NO cambia el guardado, y un fq
+  // de esa pk con otro nm tampoco: la tarjeta sigue con el nombre previo. El primer depósito sí fija el nombre.
+  try {
+    const { Fenix } = await importSrc('fenix/fenix.js');
+    const put = (st, o, ep, name) => Fenix.prototype._onPut.call({ store: st, cfg: { maxBlob: 1e6, maxOwners: 50 }, _saveStore: async () => {} }, { o, share: 'ab'.repeat(32), blob: 'x', ep, name, idx: 1, n: 2, t: 2 }, o);
+    const st = { owners: { [OWNER]: { name: 'Ana', ep: 1, n: 2, t: 2, idx: 1, share: 'c2hhcmU=', bh: 'aa' } } };
+    await put(st, OWNER, 2, 'Mamá');
+    const nuevo = 'nxdddddddd'; await put(st, nuevo, 1, 'Beto');
+    const chR = await eleccion((g) => { g._contacts = () => []; g.store = st; }, 'sr1', 'Mamá');
+    ok('S18r1_redeposito_no_cambia_nombre', st.owners[OWNER].name === 'Ana' && st.owners[OWNER].ep === 2 && st.owners[nuevo].name === 'Beto' && !!chR && chR[0].name === 'Ana', JSON.stringify({ o: st.owners[OWNER].name, n: st.owners[nuevo].name, chR }));
+  } catch (e) { ok('S18r1_redeposito_no_cambia_nombre', false, String(e && e.message)); }
+  // S18 c2 (revisora 06:40): ≥ 2 cuentas guardadas sin nombre → la tarjeta REAL dice «Alguien…» y «Es Persona 1/2», nunca el id ni el nm del fq
+  try {
+    const { JSDOM } = require('jsdom');
+    global.document = new JSDOM('<!doctype html><body></body>').window.document;
+    const oyentes = {}, addPrev = global.addEventListener;
+    global.addEventListener = (n, f) => { oyentes[n] = f; };
+    await importSrc('ui/fenix_aviso_ui.js');
+    global.addEventListener = addPrev;
+    global.bleInterface = { fenix: { answerRecovery: () => {} } };
+    // conducta (revisora 06:40): esperando el código, 2 cuentas sin nombre → la tarjeta ya dice «Persona 1 / Persona 2»
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2e', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }] } });
+    const espera = document.body.textContent || '';
+    ok('S18c2_espera_dos_anonimas_persona1_persona2', /Persona 1 \/ Persona 2/.test(espera) && !/Alguien pide/.test(espera) && espera.indexOf('Mamá') < 0 && !/undefined/.test(espera), espera.slice(0, 160));
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2e', done: true, choices: [] } });
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2u', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }] } });
+    const una = document.body.textContent || '';
+    ok('S18c2_una_anonima_alguien', /Alguien pide recuperar una cuenta que guardas/.test(una) && una.indexOf('Mamá') < 0 && !/Persona/.test(una), una.slice(0, 160));
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2u', done: true, choices: [] } });
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2a', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }], sas: '123456' } });
+    const tarjeta = document.body.textContent || '', bot = [...document.querySelectorAll('#nexo-fenix-ask button')].map((b) => b.textContent);
+    ok('S18c2_dos_anonimas_etiquetas_neutras', /Persona 1 \/ Persona 2/.test(tarjeta) && bot.includes('Es Persona 1') && bot.includes('Es Persona 2')
+      && tarjeta.indexOf('Mamá') < 0 && tarjeta.toUpperCase().indexOf(OWNER.toUpperCase()) < 0 && tarjeta.toUpperCase().indexOf('NXBBBBBBBB') < 0 && !/undefined/.test(tarjeta), JSON.stringify({ bot, tarjeta: tarjeta.slice(0, 160) }));
+  } catch (e) { ok('S18c2_dos_anonimas_etiquetas_neutras', false, String(e && e.message)); }
   ok('S18f_tarjeta_anonima_y_etiquetas_neutras', /fxq_req_anon/.test(srcUi) && /fxq_person/.test(srcUi) && /lab\(x, i\)/.test(srcUi) && !/fxq_claims/.test(srcUi) && !/dice llamarse/.test(srcUi));
   // sin «el código coincide» no sale nada (ni para la víctima con su código cambiado)
   const keyV = [...G.g.requests.keys()].find((k) => k.indexOf('vic1') === 0) || 'vic1';
