@@ -1,0 +1,21 @@
+# F13a-2 (L3, F3.2) — enviar el archivo grande MIENTRAS se cifra (diseño corto, B21 16-12)
+
+**Causa raíz.** Hoy `BigFiles.prepare` (big_file.js:167) cifra TODO a disco (BigWriter.append, ~5 MB/s) y solo entonces el mensaje con la clave y `big.h` (sha del .enc) sale y arranca `BigNet.send` (BigFile.kt:157). Un archivo de 150 MB tarda ~30 s en prepararse y ~6 s en viajar por Wi-Fi Direct (diag. 3258): el tiempo útil se pierde en serie. F13a-1 ya unifica la barra; esto quita la espera.
+
+**Competencia.** Signal (adjuntos cifrados en streaming y subidos por partes mientras se cifran), WhatsApp/Telegram (cifrado por trozos con subida en paralelo, barra única), SFrame/Noise (AEAD por trozo con contador). Nuestro formato ya es de ese tipo: registros AES-GCM de 512 KB, AAD `nexo-big|id|n|último`.
+
+**Dato clave.** El tamaño cifrado se conoce ANTES de cifrar: `enc = size + ceil(size/512K)·33` (4 len + 1 último + 12 iv + 16 tag por registro). Así la cabecera de `send` (`len`) puede salir ya. Lo único que no se conoce al empezar es el SHA-256 del .enc (`big.h`, S10 P-29), hoy dentro de la meta E2E.
+
+**Cambio.**
+1. `BigWriter` publica cuántos bytes del .enc lleva ya escritos y flusheados (`written`, volatile) y un `done`/`failed`. Lógica pura en `BigTail` (clase Kotlin sin Android): dado `written`, `done` y el `off` actual dice cuántos bytes se pueden leer ahora, cuándo esperar y cuándo terminar; el lector sigue el archivo creciendo (nunca pasa de `written`).
+2. `BigNet.send(…, tail)`: cabecera con `len` previsto; manda lo ya cifrado y espera al escritor (sin ocupar CPU: variable de condición con tope 30 s de silencio → error con causa). Reanudar (`from`) y L2CAP/Wi-Fi/WD no cambian: leen el mismo .enc cifrado.
+3. **Integridad sin `h` temprano:** cada registro ya está autenticado (AAD con n y «último») y el receptor da por completo el archivo solo si el último registro descifra y el largo final == `len`: truncar, reordenar o repetir se detecta sin el SHA. El `h` viaja DESPUÉS en una meta E2E de actualización (mismo sobre sellado que hoy) y el receptor lo compara al terminar; si no coincide, descarta el archivo (hoy igual). Si el `h` nunca llega, el archivo ya autenticado por AEAD se acepta como hasta ahora aceptaba el flujo sin `h` de un emisor anterior (compatibilidad: md bit).
+4. El mensaje de oferta sale cuando arranca el cifrado (clave + id + `len` previsto); cancelar/abortar el cifrado aborta el envío y borra el .part cifrado en ambos lados.
+
+**Amenazas.** (a) Lector adelantado a lo escrito → `written` publicado solo tras flush; roja JVM. (b) Escritor muere/app muerta a mitad → el emisor se corta, el receptor conserva `.part` cifrado y `.part.ok`, reanuda desde `from` cuando el emisor vuelva a cifrar el MISMO contenido (misma clave e id: el cifrado reanuda re-cifrando desde el registro n con IV nuevo → registros distintos: por eso la reanudación tras muerte de la app EMPIEZA el .enc de cero; solo se reutiliza lo enviado mientras el proceso vive). (c) Sin `h` temprano un MITM de socket no puede forjar registros (AEAD con la clave E2E) pero sí cortar: se detecta por largo/último. (d) Disco: sigue sin haber claro en disco.
+
+**Casos límite (FOCO 10).** App muerta: lo de arriba (b). Cola acumulada: un solo cifrado/envío por archivo, cola RAM = un registro (512 KB). BT apagado/Wi-Fi caído a mitad: el cifrado sigue a disco, el envío espera camino y reanuda en `from`. Dos caminos: un solo `id`, el segundo reanuda en el `from` confirmado. Peer viejo (sin md bit de «cierre por último registro»): se mantiene el modo de hoy (cifrar todo, luego enviar).
+
+**Pruebas rojas.** JVM real (tests/kotlin, como AddKeysTtl): K1 `BigTail` nunca permite leer más de `written`; K2 lector alcanza al escritor y espera, luego sigue; K3 escritor falla → lector termina con error y causa, sin colgarse; K4 archivo idéntico (sha) al envío en serie; K5 `len` previsto == largo real para tamaños 0, 1, 512K, 512K+1, N·512K. JS: roja de la oferta temprana (`h` ausente, luego `h` por actualización; `h` distinto → descarte).
+
+**Archivos:** BigFile.kt, nueva BigTail.kt, big_file.js (oferta temprana + actualización de `h`), tests/kotlin. CONF de caminos/cripto pedida sobre este diseño.
