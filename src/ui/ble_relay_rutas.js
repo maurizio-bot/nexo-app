@@ -8,6 +8,18 @@ function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _isNx(id) { return /^nx[0-9a-z]{8}$/.test(_nid(id)); }
 
 export var RUTAS_CASTIGO = {
+  // S13 (P-4, aprobado 19:14 con d1): un «rp» solo vale como respuesta a un «rq» PENDIENTE de este teléfono (el mío o uno que reenvié: también
+  // los intermedios), para ese mismo destino y de un vecino al que se le preguntó, una vez por vecino. Si no, se descarta SIN guardar ruta.
+  // La búsqueda contestada pasa a `rpSeen` (el segundo vecino consultado sigue sirviendo de alternativa, ningún camino se cierra).
+  _rpPendiente: function(id, d, via, now) {
+    var rs = this.rpSeen = this.rpSeen || new Map();
+    rs.forEach(function(r, k) { if (now - r.ts > 60000) rs.delete(k); });
+    var pend = this.discoveries.get(id) || rs.get(id);
+    if (!pend || pend.dst !== d || !pend.sent || !pend.sent.has(via) || (pend.got && pend.got.has(via))) { console.warn('[JUMP] rp sin búsqueda pendiente (o de quien no se preguntó): ignorado'); return false; }
+    (pend.got = pend.got || new Set()).add(via);
+    if (!rs.has(id)) rs.set(id, pend);
+    return true;
+  },
   // Cada vecino que ofreció camino hacia d (anuncio 'rt' o respuesta 'rp'): se guardan unos pocos por destino para tener alternativa
   _rtOffer: function(d, via, hops, now) {
     this._rtAlts = this._rtAlts || new Map();

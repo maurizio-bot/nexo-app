@@ -875,3 +875,8 @@ html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: 
 
 /* 03-12: lápiz visible en cada foto de «Antes de enviar» (tocar la foto abre el editor, photo_edit.js) */
 .nx-grev-pen{position:absolute;left:6px;bottom:6px;width:28px;height:28px;border-radius:50%;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:2}
+
+/* F5 e5: el ícono del camino de la cabecera por calidad (mi medida + pista del par): bien azul · dudoso/intermedio amarillo · malo rojo */
+#chat-via-ico[data-q="b"] .via-ico { color: #4aa8ff; }
+#chat-via-ico[data-q="i"] .via-ico { color: #ffc861; }
+#chat-via-ico[data-q="m"] .via-ico { color: #ff6b6b; }

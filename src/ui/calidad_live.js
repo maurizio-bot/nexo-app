@@ -8,6 +8,7 @@
 // pérdida del Bluetooth = huecos al recibir (E1b).
 import { Calidad, alternativa, peor } from '../core/ruta/calidad.js';
 import { _normMac } from './ble_helpers.js';
+import { sinAckMs } from '../core/ruta/calendario.js'; // F5 e4: el plazo «sin ✓» único
 
 var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
 // 06-12 (diag. automático S24 3232 13:14, Vivo «ble→net→ble→net» en 46 s): tras CAERSE el Bluetooth con un contacto, el enlace que
@@ -89,6 +90,16 @@ CalidadLive.prototype._anotar = function(nx, carril, s, now) {
 // Sin alternativa no se cambia nada: sigue por donde va (y el aviso «sin otro camino» de E2).
 var PREP_GAP_MS = 30000, PREP_BT_MS = 60000, CAMBIA = { ble: 1, lan: 1, net: 1 };
 function _carrilDe(dev) { var d = String(dev || '').toLowerCase(); return /^lan:?nx/.test(d) ? 'lan' : /^net:?nx/.test(d) ? 'net' : /^wd:?nx/.test(d) ? 'wd' : d ? 'ble' : null; }
+// F5 e3: ¿mi medida lleva INTERMEDIO el tiempo suficiente para dejar este camino por una alternativa buena? 15 s con mi medida sola;
+// 5 s si además el par avisó «i»/«m» de ese camino (pista vigente). La pista nunca basta sola: hace falta MI «i».
+var INTER_PROPIO_MS = 15000, INTER_PISTA_MS = 5000;
+CalidadLive.prototype.interSostenido = function(nx, carril, now) {
+  nx = _nid(nx); now = now || Date.now();
+  var d = this.c.desdeRango(nx, carril, now);
+  if (d == null) return false;
+  var p = this.pistaDe(nx, carril);
+  return d >= ((p === 'i' || p === 'm') ? INTER_PISTA_MS : INTER_PROPIO_MS);
+};
 CalidadLive.prototype.malo = function(nx, carril, op) { return this.rangoDe(_nid(nx), carril, op) === 'm'; };
 // E4 (llamada): ¿ese camino volvió? Bueno en mi medida Y él me dijo «bueno» (cq) después de `t` (cuando la llamada lo dejó)
 CalidadLive.prototype.buenoTras = function(nx, carril, t) {
@@ -499,6 +510,10 @@ CalidadLive.prototype.tick = function(now) {
       vistos[nx] = 1;
       var r = self.rssi.get(nx), sen = { rtt: typeof s.rttMs === 'number' ? s.rttMs : -1 };
       if (r && now - r.at < RSSI_VIGENTE_MS) { sen.rssi = r.media; sen.pend = r.pend; }
+      try { // F5 e4 (diag 3224): mi «b» pero lo enviado por ese Bluetooth sigue sin ✓ pasado sinAckMs → intermedio propio
+        var bt = typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null, sa = bt && typeof ble._bleSinAvanceMs === 'function' ? ble._bleSinAvanceMs(bt) : null;
+        if (sa != null && sa > sinAckMs()) sen.sinAck = true;
+      } catch (e) {}
       var pq = self.perd && self.perd.get(nx);
       if (pq && now - pq.at < 60000) sen.perdida = pq.f;
       var pb = self._prueba && self._prueba.get(nx);

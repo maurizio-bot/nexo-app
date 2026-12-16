@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Kaldırmak için bırakın",
   cq_weak_alt: "Zayıf sinyal · başka bir yol hazırlanıyor",
   cq_weak_none: "Zayıf sinyal · başka yol yok",
+  cq_lento_cambia: "%a üzerinden yavaş bağlantı: %b yoluna geçiliyor",
   sol_title: "Güneş modu",
   sol_sub: "Doğrudan güneş ışığında uygulama, kolay okunsun diye açık renklere geçer.",
   sol_auto: "Otomatik",

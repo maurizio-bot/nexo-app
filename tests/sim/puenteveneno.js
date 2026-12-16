@@ -117,6 +117,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   rel._sendRp = noop; rel._onReachChanged = noop;
   rel._handleRp({ v: 1, type: 'rp', id: 'q1', dst: 'nxlejano01', from: 'nxsiguien3', hops: 0 }, EVIL);
   r.rp_ajeno_sin_ruta = !rel.routes.has('nxlejano01');
+  rel.discoveries.set('q2', { dst: 'nxlejano01', ts: Date.now(), sent: new Set(['nxsiguien3']), ttl: 4, path: [] }); // S13 (P-4): el rp legítimo responde a una búsqueda propia pendiente
   rel._handleRp({ v: 1, type: 'rp', id: 'q2', dst: 'nxlejano01', from: 'nxsiguien3', hops: 0 }, NEXT);
   r.rp_propio_pone_ruta = !!(rel.routes.get('nxlejano01') && rel.routes.get('nxlejano01').via === 'nxsiguien3');
   // (6) prueba destructiva 3248 (F2-V2/V3/V4): una dirección que NO probó ser de ese contacto (firma de pareja del nativo) no es su vecino:

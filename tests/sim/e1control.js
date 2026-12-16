@@ -394,9 +394,9 @@ const utf8 = (s) => new TextEncoder().encode(s);
       const st = mkNv();
       await buenos(st.nv); await espera(st, 3000);
       const st2 = mkNv();
-      for (let i = 0; i < 40; i++) {
+      for (let i = 0; i < 25; i++) { // R-10: tope 30/min por cuenta y 10/min por clave → 25 extraños de 25 claves distintas (no suplantan a los guardianes buenos)
         st2.nv.recovery.done = false;
-        await st2.nv._onRecoveryPiece({ o: DUENO, idx: 1 + (i % 2), share: nc.randomBytes(32).toString('hex'), blob: nc.randomBytes(80).toString('base64'), kb: nc.randomBytes(32).toString('hex'), ep: EPR, n: NR, t: TR }, 'nxguard00' + (1 + (i % 2)), { net: true, s: 'clave-z' + i });
+        await st2.nv._onRecoveryPiece({ o: DUENO, idx: 1 + (i % 2), share: nc.randomBytes(32).toString('hex'), blob: nc.randomBytes(80).toString('base64'), kb: nc.randomBytes(32).toString('hex'), ep: EPR, n: NR, t: TR }, 'nxextra' + String(100 + i), { net: true, s: 'clave-z' + i });
       }
       const t0 = Date.now();
       const carrera = await Promise.race([buenos(st2.nv).then(() => espera(st2, 5000)).then(() => 'fin'), sleep(5000).then(() => 'tope')]);
