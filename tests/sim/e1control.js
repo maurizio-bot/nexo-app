@@ -195,6 +195,10 @@ const utf8 = (s) => new TextEncoder().encode(s);
   cS.handle({ type: 'ya', id: 'y2', c: await PX.e2eSealControl('ya', NB, NA, yo, { mac: '77:77:77:77:77:77', ch: 3, t: 'ef'.repeat(16) }, { id: 'y2' }), from: NB, v: 1, k: 'rf' }, MB);
   await sleep(300);
   ok('Y2_ya_sin_clave_guardada_no_se_usa', calls.caminoSend - antesY2 === 0, 'usos=' + (calls.caminoSend - antesY2));
+  // W4 / Y3 (S16 c1): «sin clave guardada» no es fallo del camino: no castiga, y al llegar la clave del par (kx o D1) el SIGUIENTE archivo reofrece Wi-Fi.
+  const WDm = await importSrc('ui/wifi_direct.js'), CNm = await importSrc('ui/caminos_nuevos.js');
+  ok('W4_WD_NO_KEY_no_castiga', WDm.wdCastigoMs('WD_NO_KEY', 1) === 0 && WDm.wdCastigoMs('WD_NO_KEY', 3) === 0, 'ms=' + WDm.wdCastigoMs('WD_NO_KEY', 1));
+  ok('Y3_CN_NO_KEY_no_castiga', CNm.castigoMs('CN_NO_KEY', 1) === 0 && CNm.castigoMs('CN_NO_KEY', 3) === 0, 'ms=' + CNm.castigoMs('CN_NO_KEY', 1));
 
   // Con candidatos por número y clave, ¿se llega a probar la combinación de los dos buenos? (el mismo orden y las mismas combinaciones que
   // _tryRestore1: ep más nueva primero, número; sin dos del mismo número)

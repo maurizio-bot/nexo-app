@@ -120,7 +120,7 @@ function _crece(base, n, f) { return Math.min(CASTIGO_MAX_MS, base * Math.pow(f,
 export function wdCastigoMs(code, n) {
   n = n > 0 ? n : 1;
   switch (code) {
-    case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': return 0; // no es un fallo de Wi-Fi Direct
+    case 'WD_NO_KEY': case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': return 0; // no es un fallo de Wi-Fi Direct
     case 'WDP_BUSY': return PEER_BUSY_PAUSE_MS;                                      // el otro está recibiendo otra cosa: pausa corta
     case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
     case 'WD_UNSUPPORTED': case 'WDP_UNSUPPORTED': return 60 * 60000;                // no va a cambiar

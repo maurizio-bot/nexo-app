@@ -38,6 +38,7 @@ var RACHA_MS = 30 * 60000, CASTIGO_MAX_MS = 10 * 60000;
 export function castigoMs(code, n) {
   n = n > 0 ? n : 1;
   var crece = function(base) { return Math.min(CASTIGO_MAX_MS, base * Math.pow(3, Math.max(0, n - 1))); };
+  if (code === 'CN_NO_KEY') return 0;                                                                  // S16 c1: sin clave del par aún no es fallo del camino: al llegarla (kx o D1) el siguiente archivo reofrece
   if (code === 'CN_BUSY' || code === 'AW_BUSY' || code === 'HS_BUSY' || code === 'RF_BUSY') return 0;     // aquí ocupado: no es un fallo del camino
   if (code === 'CNP_BUSY') return 30000;                                                                // el otro recibe otra cosa
   if (code === 'CN_NO_ANSWER') return n === 1 ? 0 : crece(60000) / 3;                                    // un acuse perdido no castiga
