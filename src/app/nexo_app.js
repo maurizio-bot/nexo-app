@@ -12,6 +12,7 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { NEXO_CONFIG } from '../core/nexo_config.js';
 import { NEXO_DIAG } from '../core/nap.js';
+import { _failStatus } from '../ui/ble_helpers.js'; // rojo rev/b386449: con «failed» terminal (F31c) el primer estado ya debe ser el bueno
 // Texto que viene de otro teléfono: nunca como HTML
 function _esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -159,7 +160,7 @@ export class NexoApp {
               resolve();
             })
             .catch(function(err) {
-              self._updateMessageStatus(messageId, 'failed');
+              self._updateMessageStatus(messageId, _failStatus(err));
               reject(err);
             });
           return;
@@ -171,8 +172,8 @@ export class NexoApp {
               resolve();
             })
             .catch(function(err) {
-              // Sin clave de cifrado aún (NO_KEY): pendiente, se envía al recibirla
-              self._updateMessageStatus(messageId, (err && err.code === 'NO_KEY') ? 'pending' : 'failed');
+              // Fallo transitorio (NO_KEY, NO_CRYPTO, sin red…): pendiente, sale al volver; F31c hace «failed» terminal
+              self._updateMessageStatus(messageId, _failStatus(err));
               reject(err);
             });
         } else {

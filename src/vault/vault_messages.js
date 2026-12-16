@@ -589,7 +589,8 @@ async function _appendMessageNow(cid, message) {
 }
 // v2.3.3: guarda un archivo suelto (p.ej. el vídeo original para el HD) y lo deja en memoria hasta escribirlo
 export function vaultSaveFile(filename, content) {
-  if (!_b64Valido(content)) { // (inválido ≠ «sin plugin»: este avisa a la pantalla)
+  // F31e solo para adjuntos: los .json (marcas de borrado de la sincronía, TOMB_FILE) no son base64 (rojo CHATILEGIBLE C6, rev/b386449)
+  if (!/\.json$/.test(filename) && !_b64Valido(content)) { // (inválido ≠ «sin plugin»: este avisa a la pantalla)
     console.warn('[VaultManager] Archivo ' + filename + ' no es base64 válido: no se guarda');
     try { window.dispatchEvent(new CustomEvent('nexo:vault:attInvalid', { detail: { ref: filename } })); } catch (e) {}
     return Promise.resolve(false);
