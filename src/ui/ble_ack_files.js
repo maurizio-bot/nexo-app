@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from './media_limits.js';
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
@@ -100,6 +100,10 @@ export const ackFiles = {
           return self._sendFileJS('lan:' + cid, fileId, data, meta);
         }
         var torOff = !!(net && net.state && net.state.tor === false);
+        if (!(net && net.state && net.state.tor === true) && !(self._gEspTimer && self._gEspTimer[cid])) { // F14: a los TOR_ESPERA_GRANDE_MS sin Tor directo, reintenta: ya sale por internet normal
+          _grandeEsperaMarca(cid); self._gEspTimer = self._gEspTimer || {};
+          self._gEspTimer[cid] = setTimeout(function() { delete self._gEspTimer[cid]; try { var bb = self.ble; if (bb && typeof bb._avisar === 'function') bb._avisar(cid, 'grande_espera_fin'); else if (bb && typeof bb._resendPendingMessages === 'function') bb._resendPendingMessages(); } catch (e) {} }, _torEsperaMs() + 1000);
+        }
         _notaEspera(fileId, torOff ? 'grande_sin_tor_apagado' : 'grande_sin_tor');
         console.log('[BleAckSystem] archivo grande ' + fileId + ' (' + Math.round(data.length * 3 / 4 / 1048576) + ' MB, ' + data.length + ' letras; umbral ' + _umbralGrandeNet(net) + ') a ' + cid + ': espera Tor directo o el Wi-Fi local (los relés no lo llevan a trozos)' + (torOff ? '; Tor apagado en Ajustes' : '')); // i18n-ok: registro
         var eg = new Error('Archivo grande: espera Tor directo o el Wi-Fi local; queda pendiente'); eg.code = 'PEER_ABSENT'; eg.espera = 'grande'; // i18n-ok: registro. PEER_ABSENT = queda pendiente (⏳) para TODOS los que llaman (send.js, ble_ack.js), nunca «!»
