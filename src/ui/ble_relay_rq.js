@@ -28,3 +28,17 @@ export const RQ_FRENO = {
     return true;
   }
 };
+
+// S13 (P-11, 3464): tope GLOBAL de los mapas que un atacante puede llenar inventando NXID/ids (antes solo TTL). Al llegar al tope cae la entrada
+// MÁS VIEJA que no sea de un contacto (protege(k, v, ctx)); si todas lo son, cae la más vieja. Las altas de siempre no cambian (clave que ya está = se reemplaza).
+export var NEARBY_MAX = 300, DISC_MAX = 300, RQFROM_MAX = 300;
+export function esContacto(k, v, relay) { var b = relay && relay.ble; return !!(b && typeof b._isKnownSender === 'function' && b._isKnownSender(k)); }
+export function setTope(map, key, val, max, protege, ctx) {
+  if (!map.has(key) && map.size >= max) {
+    var vic = null, vts = Infinity, pro = null, pts = Infinity;
+    map.forEach(function(v, k) { var ts = (v && v.ts) || 0; if (protege && protege(k, v, ctx)) { if (ts < pts) { pts = ts; pro = k; } } else if (ts < vts) { vts = ts; vic = k; } });
+    map.delete(vic !== null ? vic : pro);
+  }
+  map.set(key, val);
+  return map;
+}

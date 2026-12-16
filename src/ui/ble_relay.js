@@ -41,7 +41,7 @@ import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
-import { RQ_FRENO } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
+import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
 var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
@@ -566,7 +566,7 @@ export class BleRelay {
     var nx = _nid(nexoId);
     if (!_isNx(nx) || nx === this.me() || !deviceId) return;
     var had = this.nearby.has(nx);
-    this.nearby.set(nx, { deviceId: deviceId, ts: Date.now(), rssi: typeof rssi === 'number' ? rssi : -100 });
+    setTope(this.nearby, nx, { deviceId: deviceId, ts: Date.now(), rssi: typeof rssi === 'number' ? rssi : -100 }, NEARBY_MAX, esContacto, this); // S13 P-11: tope global
     // ¿Alguien esperaba camino hacia este teléfono?
     if (!had) this._connectNearbyIfWanted(nx);
   }
@@ -842,7 +842,7 @@ export class BleRelay {
     self._discoverWait.set(d, Math.min(600000, wait * 2));
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
-    self.discoveries.set(id, disc);
+    setTope(self.discoveries, id, disc, DISC_MAX); // S13 P-11
     self._rqSeenAdd(id);
     console.log('[JUMP] Buscando camino hacia ' + d);
     // Ronda 2755: con sus códigos de ahora ('dk') un puente que no lo conoce lo reconoce al escanear
@@ -897,7 +897,7 @@ export class BleRelay {
     self._touch(deviceId);
     if (from) self.capable.add(from);
     if (d !== me && !self.canRelay()) return; // batería baja: no hago de puente
-    self.rqFrom.set(id, { deviceId: deviceId, ts: now });
+    setTope(self.rqFrom, id, { deviceId: deviceId, ts: now }, RQFROM_MAX); // S13 P-11
     // Ronda 2755: códigos del destino ('dk'): ¿alguno de los anónimos que veo es él?
     var dk = Array.isArray(p.dk) ? p.dk.filter(function(t) { return typeof t === 'string' && /^R[a-z2-7]{9}$/.test(t); }).slice(0, 3) : [];
     dk.forEach(function(t) {
@@ -916,10 +916,10 @@ export class BleRelay {
     self._scan().then(function() {
       var h = self._distanceTo(d);
       if (h !== null) { self._sendRp(id, d, h, deviceId); return; }
-      self.discoveries.set(id, disc);
+      setTope(self.discoveries, id, disc, DISC_MAX);
       self._spreadRq(id, disc);
     });
-    self.discoveries.set(id, disc);
+    setTope(self.discoveries, id, disc, DISC_MAX);
     self._spreadRq(id, disc, true);
   }
 
