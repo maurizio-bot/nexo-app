@@ -367,6 +367,33 @@ const { importSrc } = require('./srcmod');
         && cl({ ...base, bueno: {} }, 'lan') === true                                         // alternativa SIN medida mía (no 'b'): no suelta (APR a0b36db)
         && cl({ lan: true, ble: false, net: true, gw: false, malo: {}, inter: { lan: true } }, 'lan') === true; // solo internet (puede ser de pago): no se suelta
     }
+    // F5 e3 o1 (roja del validador): lan alterna intermedio/bueno cada 10 s durante 10 min con ble bueno → ≤4 cambios de decisión y ≤4
+    // avisos «Conexión lenta»; y si la alternativa deja de servir, se vuelve al instante aunque no haya pasado la permanencia
+    {
+      const { viaCambioLento } = await importSrc('ui/via_calidad.js'), W = { wifi: 'Wi-Fi', bluetooth: 'Bluetooth' };
+      const ctx = { _rutaHechos: null, _caminoViejo: () => true }, real = Date.now, T0 = real.call(Date);
+      let cambios = 0, avisos = 0, prev = null, ult = null, vuelta = null;
+      try {
+        for (let k = 0; k < 60; k++) {
+          const ahora = T0 + k * 10000; Date.now = () => ahora;
+          const iL = k % 2 === 0; // lan intermedio sostenido en los pares, bueno en los impares
+          const h = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: iL ? { lan: true } : {}, bueno: { ble: true, lan: !iL } };
+          ctx._rutaHechos = () => h;
+          const lanListo = bleStartup._caminoListo.call(ctx, NQ, 'lan');
+          if (ult !== null && lanListo !== ult) cambios++;
+          const via = lanListo ? 'wifi' : 'bluetooth', q = iL ? 'i' : 'b';
+          if (prev && viaCambioLento({ cid: NQ, via: prev.via, q: prev.q }, NQ, via, W)) avisos++;
+          prev = { via, q }; ult = lanListo;
+        }
+        // la alternativa deja de servir (ble malo) con lan suelto: vuelve al instante
+        const ah2 = T0 + 600000 + 1000; Date.now = () => ah2;
+        vuelta = bleStartup._caminoListo.call(ctx, NQ, 'lan') === false; // todavía suelto o no: se mide abajo
+        ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: { ble: true }, inter: { lan: true }, bueno: {} });
+        vuelta = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+      } finally { Date.now = real; }
+      r.F5_o1_oscila = cambios <= 4 && avisos <= 4 && cambios > 0 && vuelta === true;
+      if (!r.F5_o1_oscila) r.f5o1 = { cambios, avisos, vuelta };
+    }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
       const QS = new CalidadLive(bq);

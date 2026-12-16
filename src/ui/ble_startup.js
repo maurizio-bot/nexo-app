@@ -5,6 +5,7 @@ import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+import { nuevo as rutaNuevo, puedeCambiar, anotarCambio, RUTA } from '../core/ruta/contacto_ruta.js'; // F5 e3 o1: anti-oscilación de la bajada por calidad
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
@@ -328,7 +329,22 @@ export const bleStartup = {
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
     // F5 e3: intermedio sostenido (mío) + alternativa Wi-Fi/Bluetooth buena (ni mala ni intermedia): se suelta ANTES del rojo
     var it = h.inter || {}, bu = h.bueno || {};
-    if (it[camino] && otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && !it[c] && bu[c] === true; })) return false;
+    var raw = !!(it[camino] && otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && !it[c] && bu[c] === true; }));
+    // validador F5 e3 o1: soltar y volver son cambios voluntarios por calidad: pasan por `puedeCambiar` (60 s de permanencia, ≤4 cambios
+    // en 10 min con ese contacto) para que un camino que oscila i/b cada 10 s no haga bailar la ruta ni el aviso «Conexión lenta». Si la
+    // alternativa ya no sirve (mala o sin medida) se vuelve al instante (causa CAIDA: forzosa, nunca retenida).
+    var mapa = this._rutaCr || (this._rutaCr = new Map()), cr = mapa.get(nx);
+    if (!cr) { cr = rutaNuevo(nx); mapa.set(nx, cr); if (mapa.size > 400) mapa.delete(mapa.keys().next().value); }
+    var st = cr.e3 || (cr.e3 = {}), ahora = Date.now(), suelto = !!st[camino];
+    if (raw !== suelto) {
+      var sirve = otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && bu[c] === true; });
+      if (suelto && !sirve) { anotarCambio(cr, 'texto', 'otro', camino, 'CAIDA', ahora); st[camino] = suelto = false; }
+      else {
+        var nv = cr.cambios.filter(function(c) { return c.voluntario && ahora - c.at < RUTA.FRENO_VENTANA_MS; }).length;
+        if (puedeCambiar(cr, 'texto', 'CALIDAD', ahora).ok && nv < RUTA.FRENO_MAX) { anotarCambio(cr, 'texto', suelto ? 'otro' : camino, suelto ? camino : 'otro', 'CALIDAD', ahora); st[camino] = suelto = raw; }
+      }
+    }
+    if (suelto) return false;
     return true;
   },
   // Cuánto lleva el Bluetooth `bt` SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace); null si no hay nada pendiente.
