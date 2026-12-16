@@ -6,14 +6,14 @@
 import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
-import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry } from './invite.js'; // 3129: enlace de invitación
+import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
 function _secretOk(code, is) {
-  var e = inviteEntry(code), s = e && typeof e.s === 'string' ? e.s : '', g = typeof is === 'string' ? is : '';
+  var e = inviteEntry(code), s = e && typeof e.sh === 'string' ? e.sh : '', g = typeof is === 'string' && /^\d{39}$/.test(is) ? inviteSecretHash(code, is) : ''; // S19: se guarda solo el hash
   if (!s || g.length !== s.length) return false;
   var d = 0; for (var i = 0; i < s.length; i++) d |= s.charCodeAt(i) ^ g.charCodeAt(i);
   return d === 0;

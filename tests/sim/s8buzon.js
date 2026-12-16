@@ -78,7 +78,7 @@ async function boot(name, native) {
 
   // B3: el código no se gasta al llegar; «aceptó tu invitación» solo sellada + secreto bueno; se gasta al aceptar
   const inv = w.__nexoInvite, myPk = (req1 && req1.pk) || ''; // mi clave de identidad real (la del enlace)
-  const c3 = inv.create(net.me(), 'Ana', myPk), e3 = inv.entry(c3.code) || {};
+  const c3 = inv.create(net.me(), 'Ana', myPk), e3 = Object.assign({}, inv.entry(c3.code) || {}, { s: (/&2\.\d{80}\.(\d{39})/.exec(c3.link) || [])[1] }); // S19: el secreto ya no se guarda: sale del enlace compartido
   const idP = 'nx6p8p2p4p', idS = 'nx7s9s3s5s', idG = 'nx8g2g4g6g';
   bi._onNetRequest({ id: idP, pk: KEY2, name: 'Pelada', kind: 'req', sgOk: true, ic: c3.code, sealed: false, is: e3.s || '' });
   await sleep(150);
@@ -139,7 +139,7 @@ async function boot(name, native) {
   r.B6 = { accErr, envios, enBandeja: !!inIn(idA6), sellada: pubs.some((ev) => ev && typeof ev.content === 'string' && ev.content.indexOf('S1:') === 0), accPorAes: accAes, pubs: pubs.length };
   r.B6_ok = r.B6.sellada && !accAes;
   // B7 (validador 2): «aceptó tu invitación» no se hereda si el mismo ID vuelve con OTRA clave
-  const c7 = inv.create(net.me(), 'Ana', myPk), e7 = inv.entry(c7.code) || {}, idH = 'nx6h8h2h4h';
+  const c7 = inv.create(net.me(), 'Ana', myPk), e7 = Object.assign({}, inv.entry(c7.code) || {}, { s: (/&2\.\d{80}\.(\d{39})/.exec(c7.link) || [])[1] }), idH = 'nx6h8h2h4h';
   bi._onNetRequest({ id: idH, pk: KEY1, name: 'Hache', kind: 'req', sgOk: true, ic: c7.code, sealed: true, is: e7.s || '' });
   await sleep(150);
   const h1 = !!(inIn(idH) && inIn(idH).inv);
