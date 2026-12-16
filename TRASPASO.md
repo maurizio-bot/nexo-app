@@ -16,12 +16,13 @@
 - **L6 → claude/s15-l6 (sobre lote3s)**: diseño APR (docs/diseños_grandes/l6_estados_chat.md). F31c c1 hecho 9dd87a1 (APR + c1 cumplida); **F30 fb587f2 (zona 0c0de19f38; falta APR)**. Pendiente L6: F31d (vídeo «Vídeo no disponible» + reintento, render.js:487/491), F31e (validar base64 antes de _pendingAttachments / vaultSaveFile), F16 («llegó a N de M»: groups.memberStatus + hoja al tocar .msg-status propio de grupo; i18n 18 idiomas a los _b), F31g coach mark espera visto del dueño (al final). Una roja + zona por punto.
 - Cola S: S20 y S22 cerrados sin código, S25 fuera (dueño), P-11 hecho. Nada más en S.
 - privado clonado en /home/user/nexo-private (definiciones F16/F30/F31 en auditorias/PENDIENTES_15-12.md).
-## Ahora — Revisora (session_011rdCWWkU23rzChzMu8VZFt, 16-12 14:30 UTC; 132k propios, relevo cerca)
-- **APK 3533** publicada (lotes 1–3). claude/s15-lote1 = 11342bc (= NEXOCHAT 13319f8).
-- **APR sin CONF** (validador callado desde 10:55; send_message de revisora/A/B al validador lo niega el clasificador: necesita que el dueño lo permita): S2 r2 983f9c7 (cripto; + falta E7), F29 adbfe64 (c), F22-1 288a66f, F22-3 JS 59f2366, F22-4 1f24b3f, F22-2 c198186 (todo F22 en claude/g22 sobre g15-f10).
-- **APR sin CONF necesaria (UI):** F31d 7cb53d671, F16 90ecc41f5 (claude/s15-l6). **CAMBIOS:** F30 0d2ea49 (U6), F31e 0e8ede5 (payload inválido inline + aviso visible + roja ruta mensaje).
-- **A24** session_011rdCWWZ2T2DfsGLwpXsSBh: F30 U6 → F31e → S2 E7 → L8 S21 → L9 S20. **B25** session_011rdCWWKjjm4v3rghvBGe8u: F22-3 nativo (vigilante 15 s/wk) y F22-2b LinkFsm (Kotlin, CONF).
-- Siguiente lote a integrar: L6 (F16, F31d + F30/F31e) puede entrar sin CONF; F29+F22 y S2 r2 esperan CONF. zona sobre árbol combinado → subir.js revisar → un CI.
+## Ahora — Revisora (session_011rdCWWkU23rzChzMu8VZFt → sucesora, 16-12 17:50 UTC; FRENO 146k)
+- **Orden del dueño 16-12 ~17:30 UTC (plan 93 %):** al 95 % (lo avisa él) revisar avance, dejar terminar a A y B lo que tienen, y sacar UNA APK lo más completa posible. No abrir lotes nuevos. Pregunta abierta al dueño: ¿permite el send_message al validador (el clasificador lo bloquea) o F29/F22 entran solo con APR? S2 r2 (cripto) NO sin CONF.
+- **APK 3533** publicada (lotes 1–3). claude/s15-lote1 = 11342bc.
+- **Listo para integrar sin CONF:** L6 claude/s15-l6 2233fa9 (F16, F30, F31d, F31e APR). **A25** session_011rdCWTSELXyN1T3BCSkX4p está haciendo el merge en claude/s15-lote1 (conflictos solo i18n *_b.js) + zona; avisará sha. Luego: subir.js revisar → CI → publicar.
+- **APR esperando CONF:** S2 r2 claude/s17-s2 c3dc54b; F29 adbfe64 (c) en g15-f10; F22-1/2/3JS/4 en claude/g22 (1f24b3f, c198186 sobre g15-f10).
+- **B25** session_011rdCWWKjjm4v3rghvBGe8u: F22-3 nativo (vigilante 15 s/wk) y F22-2b LinkFsm (Kotlin, CONF). Que termine y pare.
+- A24 (session_011rdCWWZ2T2DfsGLwpXsSBh) no pude archivarla (clasificador). Validador session_011rdCWWCa8NShqfkZQLK3p6 callado desde 10:55.
 
 ## Ahora — Revisora (session_011rdCWVLNASKtkyYkyvYQmz, 16-12 ~10:55 UTC; FRENO 154k propios → sucesora)
 - Integración `claude/s15-lote1` = 0375eec2: lote 2 (CI verde b47e2de) + lote 3 (S5r, S7, S8, S9, S16, S18, S26p4/P-4 + F24, F10, F11, F15, F13a-hermano; todo APR+CONF). **CI rev/f68ac32 ROJO (run 49776584349), 4 pruebas** (`bash tools/ci_fallos.sh 49776584349`): (1) s26mapas R1b (P-4 + S26 m1 juntos en ble_relay); (2) avisar.js 14 E4 L1 (¿F10 `_sendGroup` llama directo en vez de `_avisar`?); (3) mundo e6 falso_check (¿F11 toque degradado / F15?); (4) ackpuente directo_sigue_fallido=false (F15: ✕ solo al vencer, decisión del dueño → prueba vieja, pero confirmarlo). Causa raíz con subagente sonnet, arreglo en commit NUEVO encima de 0375eec2 (sin rebase), zona en worktree, candado `tomar lote1 --archivos '*'` → `subir.js revisar` (desde la rama claude/s15-lote1; otro nombre lo niega FOCO) → soltar → send_later 30 min. Tras verde: «DESCARTADA rev/b47e2de» (B17b).
