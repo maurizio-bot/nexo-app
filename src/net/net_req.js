@@ -23,6 +23,34 @@ async function _reqSigOk(o, me, txt) {
   } catch (e) { return false; }
 }
 
+// S21 (R-2, 3464): una req/acc firmada valía siempre y las veces que llegara (replay de una vieja reaparecía tras rechazar o borrar).
+// Frescura: el ts firmado dentro de 7 d (TTL del buzón) y no >10 min a futuro; si no, sgOk=false (baja a la bandeja a mano, NO se
+// descarta: que llegue manda). Registro persistente de sg ya ENTREGADOS a la bandeja (tope 200, poda por ts): el repetido se ignora.
+// Al tope, se poda por edad y todo ts más viejo que el más viejo guardado (_sgFloor) cuenta como sin firma (no puede reaparecer).
+var SG_TTL_MS = 7 * 24 * 3600 * 1000, SG_MAX = 200, SG_KEY = 'nexo_req_sg', _sgMem = null;
+function _sgLoad() {
+  if (_sgMem) return _sgMem;
+  var o = null;
+  try { o = JSON.parse(localStorage.getItem(SG_KEY) || 'null'); } catch (e) { o = null; }
+  _sgMem = { m: (o && o.m && typeof o.m === 'object') ? o.m : {}, floor: (o && Number(o.floor)) || 0 };
+  return _sgMem;
+}
+function _sgSave() { try { localStorage.setItem(SG_KEY, JSON.stringify(_sgMem)); } catch (e) {} }
+function _sgFresh(ts, now) { var st = _sgLoad(); ts = Number(ts) || 0; return ts > 0 && now - ts <= SG_TTL_MS && ts - now <= 10 * 60 * 1000 && ts >= st.floor; }
+function _sgSeen(sg) { return Object.prototype.hasOwnProperty.call(_sgLoad().m, sg); }
+function _sgNote(sg, ts, now) {
+  var st = _sgLoad(), ks;
+  st.m[sg] = Number(ts) || now;
+  ks = Object.keys(st.m);
+  ks.forEach(function(k) { if (now - st.m[k] > SG_TTL_MS + 3600000) delete st.m[k]; });
+  ks = Object.keys(st.m).sort(function(x, y) { return st.m[x] - st.m[y]; });
+  var evict = false;
+  while (ks.length > SG_MAX) { var k0 = ks.shift(); delete st.m[k0]; evict = true; }
+  if (evict && ks.length) st.floor = Math.max(st.floor, st.m[ks[0]]); // piso = el ts más viejo que queda: lo anterior ya no puede reaparecer
+  _sgSave();
+}
+export function _sgReset() { _sgMem = null; try { localStorage.removeItem(SG_KEY); } catch (e) {} }
+
 export const netReq = {
   // S8 (seguridad): vuelve a comprobar una solicitud guardada en la bandeja antes de agregarla (firma sobre lo que llegó + ID que sale de la
   // clave). e = { id, pk, t, ts, ic, is, sg }
@@ -73,7 +101,9 @@ export const netReq = {
     // ble_links la descarta; «Sin firma» queda solo para las cuentas viejas (ID al azar, no hay nada que comprobar)
     var sigOk = await _reqSigOk(o, this.me()), idk = false;
     try { idk = await nexoIdMatchesPk(from, o.pk); } catch (e) { idk = false; }
-    var sgOk = sigOk && idk;
+    var sgOk = sigOk && idk, nowSg = Date.now();
+    if (sgOk && !_sgFresh(o.ts, nowSg)) { sgOk = false; console.warn('[REQ] ' + from + ': firma fuera de 7 d (o ts futuro): a la bandeja a mano'); } // S21
+    if (sgOk && _sgSeen(o.sg)) { console.warn('[REQ] ' + from + ': solicitud/aceptación repetida (misma firma): se ignora'); return; } // S21
     // S8 (P-12): sin sellar no cuentan tel./correo/código/secreto (los manda solo una build vieja y cualquiera los lee)
     // (lo firmado se guarda tal cual llegó, sic/sis, solo para re-comprobar la firma al aceptar: nunca da «aceptó tu invitación»)
     var sic = typeof o.ic === 'string' ? o.ic : '', sis = typeof o.is === 'string' ? o.is : '';
@@ -81,6 +111,7 @@ export const netReq = {
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
       this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
+      if (sgOk) _sgNote(o.sg, o.ts, Date.now()); // S21: solo tras entregarla a la bandeja (si _onNetRequest falla, el reintento pasa)
     }
   },
 
