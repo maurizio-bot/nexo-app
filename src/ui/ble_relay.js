@@ -41,7 +41,7 @@ import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
-import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
+import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
 var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
@@ -73,8 +73,7 @@ export class BleRelay {
     this.transient = new Map();  // nexoId → { deviceId, since, lastUse } (conexiones de paso, no contactos)
     this._connecting = new Map();// #D1: nexoId → ts del último connect disparado (dedup de connect en vuelo, contactos incl.)
     this.discoveries = new Map();// id → { dst, ts, sent: Set } (búsquedas propias)
-    this._discoverAt = new Map();// dst → ts
-    this._discoverWait = new Map();// dst → espera actual (crece mientras no aparezca camino)
+    this._discoverAt = new Map();// dst → { ts: último rq, wait: espera actual (crece mientras no aparezca camino) } (S26-mapas: UN solo mapa, no se desalinean)
     this.rqFrom = new Map();     // id → { deviceId, ts } (por dónde volver con la respuesta)
     this.anon = new Map();       // dirección → { deviceId, tok, ts, rssi } (NEXO con código rotativo que no reconozco)
     this.anonKnown = new Map();  // 3303: dirección → { nx, ts } de un anónimo que ya dijo quién es (ble_relay_anon.js)
@@ -148,7 +147,7 @@ export class BleRelay {
     var self = this;
     var nx = _nid(nexoId);
     if (!_isNx(nx) || self.capable.has(nx)) return;
-    self.capable.add(nx);
+    setAddTope(self.capable, nx, MAPAS_MAX.capable, esContacto, self);
     self._scheduleAdvertise(300);
     // Búsquedas pendientes: preguntarle también a este vecino nuevo
     var dev = self._computeNeighbors().get(nx);
@@ -187,7 +186,7 @@ export class BleRelay {
   _handleRouteAd(p, deviceId) {
     var self = this, me = self.me(), x = _nid(p.from), now = Date.now();
     if (!_isNx(x) || x === me) return;
-    this.capable.add(x);
+    setAddTope(this.capable, x, MAPAS_MAX.capable, esContacto, this);
     // Solo de un vecino con enlace listo con esa dirección
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== x) return;
     if (!self.neighbors.has(x)) self.neighbors = self._computeNeighbors();
@@ -195,7 +194,7 @@ export class BleRelay {
     var r0 = (p.r && typeof p.r === 'object') ? p.r : {}, r = {}; // seguridad 07-12: tope de destinos por anuncio (los más cercanos primero)
     Object.keys(r0).filter(function(k) { return _isNx(_nid(k)) && Number(r0[k]) >= 1; }).sort(function(a, b) { return Number(r0[a]) - Number(r0[b]); }).slice(0, RT_MAX_IDS).forEach(function(k) { r[k] = r0[k]; });
     // 3217: con quién tiene él enlace DIRECTO y clave (para «Unir»: si dos de mis llamadas se alcanzan entre ellas, malla; si no, puente)
-    self.direct.set(x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now });
+    setTope(self.direct, x, { s: new Set((Array.isArray(p.d) ? p.d : []).slice(0, 64).map(_nid).filter(_isNx)), ts: now }, MAPAS_MAX.direct, esContacto, self); // S26-mapas
     var changed = false, added = [];
     self.routes.forEach(function(rt, d) { if (rt.via === x && !Object.prototype.hasOwnProperty.call(r, d)) { self.routes.delete(d); changed = true; } });
     Object.keys(r).forEach(function(d0) {
@@ -205,7 +204,7 @@ export class BleRelay {
       self._rtOffer(d, x, h, now);
       if (!cur || h < cur.hops || cur.via === x || now - cur.ts > ROUTE_TTL_MS) {
         if (!cur || cur.via !== x || cur.hops !== h) { changed = true; added.push(d); }
-        self.routes.set(d, { via: x, hops: h, ts: now });
+        setTope(self.routes, d, { via: x, hops: h, ts: now }, MAPAS_MAX.routes, esContacto, self); // S26-mapas: el contacto no se expulsa
       }
     });
     if (changed) {
@@ -677,6 +676,7 @@ export class BleRelay {
     // connectToDevice en cada tick de re-búsqueda). Pasada la ventana, si sigue sin conectar, se reintenta.
     var cAt = self._connecting.get(nx);
     if (cAt && Date.now() - cAt < CONNECT_DEDUP_MS) return true;
+    if (llenoProtegido(self._connecting, nx, MAPAS_MAX.conn, connFresco)) return false; // S26-mapas: 100 connects frescos: no se echa uno en vuelo (sin doble conexión); se reintenta
     var isContact = self._isContact(nx);
     // 3033: un contacto con el Bluetooth en pausa (GATT roto, no_service repetido) tampoco se reconecta por aquí
     if (isContact && typeof ble.btPaused === 'function' && ble.btPaused(nx)) return false;
@@ -693,7 +693,7 @@ export class BleRelay {
       if (!self._passTry(deviceId)) return false;
       self.transient.set(nx, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     }
-    self._connecting.set(nx, Date.now()); // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
+    setTope(self._connecting, nx, Date.now(), MAPAS_MAX.conn, connFresco); // S26-mapas // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
     console.log('[JUMP] Conectando con ' + nx + (isContact ? '' : ' (no es contacto, de paso)'));
     // paso 3: un contacto se pide por su NEXO ID (el nativo lo llama si está cerca); quien no lo es, como conexión de paso por dirección
     if (isContact) ble._wantLink(nx, { why: 'puente' }); else ble._linkPassWant(deviceId);
@@ -835,11 +835,11 @@ export class BleRelay {
       }
       return;
     }
-    var wait = self._discoverWait.get(d) || DISCOVER_THROTTLE_MS;
-    if (now - (self._discoverAt.get(d) || 0) < wait) return;
-    self._discoverAt.set(d, now);
-    // Espera creciente mientras no aparezca camino (45 s, 90 s, 3 min… máx. 10 min): no gastar batería
-    self._discoverWait.set(d, Math.min(600000, wait * 2));
+    var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
+    if (now - (dEnt.ts || 0) < wait) return;
+    var nwait = Math.min(600000, wait * 2); // espera creciente sin camino (45 s…10 min)
+    if (!self._discoverAt.has(d) && self._discoverAt.size >= MAPAS_MAX.disc) { var _full = true, _mx = DISCOVER_THROTTLE_MS; self._discoverAt.forEach(function(v) { if (now - v.ts >= v.wait) _full = false; if (v.wait > _mx) _mx = v.wait; }); if (_full) nwait = Math.min(600000, _mx); } // S26-mapas m1: mapa lleno y todo en espera: se busca UNA vez (lo propio nunca se salta) y entra con la espera más larga vista
+    setTope(self._discoverAt, d, { ts: now, wait: nwait }, MAPAS_MAX.disc, function(k, v) { return now - v.ts < v.wait; }); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
     setTope(self.discoveries, id, disc, DISC_MAX); // S13 P-11
@@ -847,7 +847,7 @@ export class BleRelay {
     console.log('[JUMP] Buscando camino hacia ' + d);
     // Ronda 2755: con sus códigos de ahora ('dk') un puente que no lo conoce lo reconoce al escanear
     self._dstTokens(d).then(function(dk) {
-      if (dk.length) { disc.dk = dk; dk.forEach(function(t) { self.wantTok.set(t, { nx: d, ts: Date.now() }); }); }
+      if (dk.length) { disc.dk = dk; dk.forEach(function(t) { setTope(self.wantTok, t, { nx: d, ts: Date.now() }, MAPAS_MAX.want); }); }
       self._scan().then(function() { self._spreadRq(id, disc); });
       // Vecinos ya conectados: sin esperar al escaneo
       self._spreadRq(id, disc, true);
@@ -895,13 +895,13 @@ export class BleRelay {
     if (!self._rqRateOk(deviceId)) { if (!self._rqRateSaid || now - self._rqRateSaid > 60000) { self._rqRateSaid = now; console.warn('[JUMP] Demasiadas búsquedas desde un mismo enlace: se ignoran este minuto'); } return; } // T-J1
     self._rqSeenAdd(id);
     self._touch(deviceId);
-    if (from) self.capable.add(from);
+    if (from) setAddTope(self.capable, from, MAPAS_MAX.capable, esContacto, self);
     if (d !== me && !self.canRelay()) return; // batería baja: no hago de puente
     setTope(self.rqFrom, id, { deviceId: deviceId, ts: now }, RQFROM_MAX); // S13 P-11
     // Ronda 2755: códigos del destino ('dk'): ¿alguno de los anónimos que veo es él?
     var dk = Array.isArray(p.dk) ? p.dk.filter(function(t) { return typeof t === 'string' && /^R[a-z2-7]{9}$/.test(t); }).slice(0, 3) : [];
     dk.forEach(function(t) {
-      self.wantTok.set(t, { nx: d, ts: now });
+      setTope(self.wantTok, t, { nx: d, ts: now }, MAPAS_MAX.want);
       self.anon.forEach(function(a) { if (a.tok === t && now - a.ts <= NEARBY_FRESH_MS) self.noteSeen(d, a.deviceId, a.rssi); });
     });
     self.wantTok.forEach(function(w, t) { if (now - w.ts > DISCOVER_WAIT_MS * 2) self.wantTok.delete(t); });
@@ -931,7 +931,7 @@ export class BleRelay {
     if (h) return h.hops;
     if (this._seenRecently(d, NEARBY_FRESH_MS)) {
       // A la vista hace nada: ruta "cercana" (se conecta al usarla)
-      this.routes.set(d, { via: d, hops: 1, ts: Date.now(), nearby: true });
+      setTope(this.routes, d, { via: d, hops: 1, ts: Date.now(), nearby: true }, MAPAS_MAX.routes, esContacto, this);
       return 1;
     }
     return null;
@@ -949,17 +949,17 @@ export class BleRelay {
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
     if (_nid(self.ble._macToNexoId && self.ble._macToNexoId.get(_mac(deviceId))) !== via) return; // seguridad 07-12: «from» en claro: del enlace de ese vecino (como «rt»)
     self._touch(deviceId);
-    self.capable.add(via);
+    setAddTope(self.capable, via, MAPAS_MAX.capable, esContacto, self);
     self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(via)) return;
     if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
     self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega
-    if (!cur || cur.nearby || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) self.routes.set(d, { via: via, hops: hops, ts: now });
+    if (!cur || (cur.nearby && !self._seenRecently(d, NEARBY_FRESH_MS)) || hops < cur.hops || now - cur.ts > ROUTE_TTL_MS || self._rtPenal(d, cur.via)) setTope(self.routes, d, { via: via, hops: hops, ts: now }, MAPAS_MAX.routes, esContacto, self);
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
-      self._discoverWait.delete(d); self.discoveries.delete(id);
+      if (self._discoverAt.has(d)) self._discoverAt.get(d).wait = 0; self.discoveries.delete(id);
       self._scheduleAdvertise(300);
       self._onReachChanged([d]);
       return;
