@@ -44,6 +44,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     interface Listener {
         fun onUp(nx: String)
         fun onDown(nx: String)
+        // F8: con el motivo del cierre; por defecto lo ignora (los oyentes viejos y las pruebas no cambian)
+        fun onDown(nx: String, motivo: String) { onDown(nx) }
         fun onMessage(nx: String, text: String)
         fun onLog(level: String, message: String) {}
     }
@@ -140,19 +142,19 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         conns.values.toList().forEach { c ->
             val quiet = now - c.lastRx
             if (slept && quiet > deadMs - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
-            if (quiet > deadMs && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s: se cierra"); drop(c) }
-            else try { c.write("{\"h\":0,\"ts\":$now}") } catch (e: Exception) { drop(c) }
+            if (quiet > deadMs && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s: se cierra"); drop(c, "silencio ${quiet / 1000} s") }
+            else try { c.write("{\"h\":0,\"ts\":$now}") } catch (e: Exception) { drop(c, "escritura: ${e.message}") }
         }
     }
 
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
     fun send(nx: String, text: String): Boolean {
         val c = conns[nx.lowercase()] ?: return false
-        return try { c.write(text); true } catch (e: Exception) { drop(c); false }
+        return try { c.write(text); true } catch (e: Exception) { drop(c, "escritura: ${e.message}"); false }
     }
 
     /** Cierra la conexión con ese contacto (la app dejó de recibir de él: Wi-Fi caído sin aviso). */
-    fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it) } }
+    fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it, "cierre propio") } }
 
     fun isUp(nx: String): Boolean = conns.containsKey(nx.lowercase())
 
@@ -173,7 +175,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         // Se vacía con poll() (no iterando): los hilos de lectura pueden quitar de la cola a la vez y un iterador
         // sobre ella lanzaría NoSuchElementException (visto en CI).
         while (true) { (preAuth.poll() ?: break).close() }
-        conns.values.toList().forEach { drop(it) }
+        conns.values.toList().forEach { drop(it, "parada") }
     }
 
     private fun handle(c: Conn) {
@@ -188,6 +190,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
             old.close(); evicted++
         }
         if (evicted > 0) listener.onLog("WARN", "Wi-Fi: $evicted conexión(es) sin saludar cerradas (tope $MAX_PREAUTH)")
+        var motivo = "fin de la lectura" // F8: lo que ve onDown si el bucle acaba sin excepción (el otro cerró limpio)
         Thread({
             try {
                 c.socket.tcpNoDelay = true
@@ -224,14 +227,16 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     listener.onMessage(nx, f)
                 }
             } catch (e: Exception) {
+                motivo = "lectura: ${e.javaClass.simpleName} ${e.message ?: ""}".trim()
                 if (c.nx != null) listener.onLog("INFO", "conexión con ${c.nx} cerrada: ${e.message}")
             } catch (t: Throwable) {
                 // Auditoría (ronda 2774): un fallo grave al leer (p. ej. StackOverflowError por un JSON muy anidado que se
                 // colara) cierra solo esta conexión; antes mataba toda la app (un Error se escapa de catch(Exception)).
+                motivo = "fallo grave: ${t.javaClass.simpleName}"
                 listener.onLog("WARN", "conexión cerrada por un fallo grave: ${t.message}")
             } finally {
                 preAuth.remove(c)
-                drop(c)
+                drop(c, motivo)
             }
         }, "nexo-lan-read").apply { isDaemon = true }.start()
     }
@@ -266,11 +271,12 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun markVerified(nx: String) { conns[nx.lowercase()]?.verified = true }
     fun isVerified(nx: String): Boolean = conns[nx.lowercase()]?.verified == true
 
-    private fun drop(c: Conn) {
+    // F8 (diag 3513): el MOTIVO del cierre viaja hasta el diagnóstico (silencio N s | escritura | lectura | cierre propio | parada | otra conexión)
+    private fun drop(c: Conn, motivo: String) {
         c.close()
         val nx = c.nx ?: return
         val removed = synchronized(this) { if (conns[nx] === c) { conns.remove(nx); true } else false }
-        if (removed) listener.onDown(nx)
+        if (removed) listener.onDown(nx, motivo)
     }
 
     private fun readFrame(input: DataInputStream, max: Int = MAX_FRAME): String =

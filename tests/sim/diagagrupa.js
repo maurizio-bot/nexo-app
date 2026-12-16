@@ -44,7 +44,13 @@ const { importSrc, buildDir } = require('./srcmod');
     p3.lineas.length === 1 && p3.lineas[0] === '10:01:05.000 ENL- ctc=…de12 cam=BT dur=65s' && p4.lineas.length === 0 && p3.estado.lan === t0 + 5000;
   const bs = fs.readFileSync(path.join(buildDir, 'src/ui/ble_startup.js'), 'utf8');
   r.G3_conectado = /_rutaEnl\(this, nx, h\)/.test(bs) && /dv2\.cambiosEnlace\(/.test(bs);
-  const ok = ['G1_firma_leida', 'G3_enl', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
+  // F8 (diag 3513): el MOTIVO del corte del Wi-Fi local llega a la línea ENL- (y sin motivo la línea queda como siempre)
+  const q1 = cambiosEnlace(nx, p2.estado, { net: true, motivo: { lan: 'silencio 31 s' } }, t0 + 65000), q2 = cambiosEnlace(nx, p2.estado, { net: true }, t0 + 65000);
+  const kt = (f) => fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
+  r.F8_motivo_enl = q1.lineas.length === 2 && / ENL- ctc=…de12 cam=WL dur=60s mot=silencio_31_s$/.test(q1.lineas[1]) && q2.lineas.length === 2 && !q2.lineas.some((l) => /mot=/.test(l));
+  r.F8_motivo_nativo = /drop\(c, "silencio \$\{quiet \/ 1000\} s"\)/.test(kt('LanHub.kt')) && /fun onDown\(nx: String, motivo: String\)/.test(kt('LanHub.kt')) && /put\("motivo", motivo\)/.test(kt('PluginLan.kt'));
+  if (!r.F8_motivo_enl) r.f8l = q1.lineas;
+  const ok = ['G1_firma_leida', 'G3_enl', 'F8_motivo_enl', 'F8_motivo_nativo', 'G3_conectado', 'G1_agrupado', 'G1_orden', 'G2_copiar_agrupa', 'G2_pedido_crudo'].every((k) => r[k]);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGAGRUPA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

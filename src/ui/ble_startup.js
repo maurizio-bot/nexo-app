@@ -242,6 +242,7 @@ export const bleStartup = {
     try {
       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
       else h.lan = !!(this.lan && this.lan.canReach(nx));
+    try { var mo = this.lan && typeof this.lan.motivoCorte === 'function' ? this.lan.motivoCorte(nx) : ''; if (mo) h.motivo = { lan: mo }; } catch (e) {} // F8: el último motivo de corte del Wi-Fi local, para ENL-
     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él

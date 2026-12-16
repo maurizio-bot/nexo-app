@@ -263,14 +263,18 @@ export class LanLink {
   _onUp(ev) {
     var nx = _nid(ev && ev.nx);
     if (!nx) return;
+    if (this._motivos) this._motivos.delete(nx); // F8: enlace nuevo, motivo viejo fuera
     var l = this.links.get(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.up = true; l.verified = false; l.nonce = null; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
+  motivoCorte(nx) { var m = this._motivos && this._motivos.get(_nid(nx)); return m || ''; }
   _onDown(ev) {
     var nx = _nid(ev && ev.nx), l = this.links.get(nx);
+    // F8 (diag 3513): el MOTIVO del cierre (nativo: silencio N s | escritura | lectura | cierre propio…) llega al diagnóstico ENL-
+    if (ev && ev.motivo) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
     if (!l) return;
     l.up = false; l.verified = false;
     if (!l.routable) { this.links.delete(nx); return; }
@@ -298,6 +302,7 @@ export class LanLink {
   _wdWhy(nx) { return this._wdAddr(nx) ? 'se cerró el grupo de Wi-Fi Direct' : 'este teléfono no tiene Wi-Fi'; } // i18n-ok: registro
   _giveUp(nx, why) {
     var l = this.links.get(nx);
+    this._motivos = this._motivos || new Map(); if (!this._motivos.has(nx)) this._motivos.set(nx, 'abandono: ' + String(why || '').slice(0, 60)); // F8: sin motivo nativo, el del abandono
     this.links.delete(nx);
     // 3272 (COLA 3, vivo 20-11: reintentaba la dirección del grupo de Wi-Fi Direct ya caído, ENETUNREACH): esa dirección murió con el
     // grupo; se olvida y la próxima conexión espera a que la búsqueda dé la buena. (Antes el aviso decía «este teléfono no tiene Wi-Fi».)

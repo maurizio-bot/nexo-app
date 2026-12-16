@@ -46,7 +46,7 @@ export function cambiosEnlace(nx, antes, h, ms) {
     if (up) estado[c] = antes[c] || ms;
     if (primera) return;
     if (up && !antes[c]) lineas.push(linea('ENL+', { ctc: ctc(nx), cam: cam(c) }, ms));
-    else if (!up && antes[c]) lineas.push(linea('ENL-', { ctc: ctc(nx), cam: cam(c), dur: Math.round((ms - antes[c]) / 1000) + 's' }, ms));
+    else if (!up && antes[c]) lineas.push(linea('ENL-', { ctc: ctc(nx), cam: cam(c), dur: Math.round((ms - antes[c]) / 1000) + 's', mot: h && h.motivo && h.motivo[c] }, ms)); // F8: por qué cayó (silencio N s | escritura | lectura…)
   });
   return { estado: estado, lineas: lineas };
 }
