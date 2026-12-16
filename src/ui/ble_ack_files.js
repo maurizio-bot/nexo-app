@@ -50,6 +50,11 @@ export const ackFiles = {
     });
   },
   // v3.6.0: Wi-Fi Direct primero si se puede (mucho más rápido); si falla, Bluetooth
+  // F14 c3: borra la marca de la espera grande y su temporizador de ese contacto (Tor directo, «Usar Tor siempre» o envío entregado).
+  _grandeLimpiar(cid) {
+    _grandeEsperaClear(cid);
+    if (this._gEspTimer && this._gEspTimer[cid]) { clearTimeout(this._gEspTimer[cid]); delete this._gEspTimer[cid]; }
+  },
   _sendFileBest(deviceId, fileId, data, meta) {
     var self = this, wd = self.ble && self.ble.wifiDirect;
     // #dueño 07-11 (REGLA ÚNICA de caminos, en el ÚNICO embudo por el que pasan TODOS los envíos de archivo): un archivo
@@ -93,7 +98,7 @@ export const ackFiles = {
       // sale por ahí en el acto; si no, queda ⏳ con su motivo en la fila (nunca «!») y sale al formarse el Tor directo (net_tor avisa) o
       // al aparecer el Wi-Fi (_lanUp), con el mismo id: lo que el otro ya tenga no se vuelve a mandar (reanudación por trozos).
       if (cid && ((net && net.state && net.state.tor === true) || _torDirecto(net, cid))) { // F14: con Tor directo o «Usar Tor siempre» no hay espera que contar: se borra la marca y su temporizador
-        _grandeEsperaClear(cid); if (self._gEspTimer && self._gEspTimer[cid]) { clearTimeout(self._gEspTimer[cid]); delete self._gEspTimer[cid]; }
+        self._grandeLimpiar(cid);
       }
       if (data && cid && !(meta && (meta.dst || meta.fwd)) && _grandeSinTor(net, cid, data.length)) {
         var lanG = self.ble && self.ble.lan;
@@ -470,6 +475,7 @@ export const ackFiles = {
       self.outgoingStreams.delete(fileId);
       if (bigx || finalMeta._bigxResumed) { try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {} }
       console.log('[BleAckSystem] sendFile OK fileId=' + fileId);
+      if (_isNetDevice(deviceId)) { try { self._grandeLimpiar(self._resolveNexoId(deviceId)); } catch (e) {} } // F14 c3: entregado: ni marca ni temporizador de la espera grande
       resolve();
       self._pumpFileQueue();
     }).catch(function(err) {
