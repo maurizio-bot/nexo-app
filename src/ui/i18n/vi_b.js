@@ -731,4 +731,5 @@ export default {
   st_offline: "Ngoại tuyến",
   envio_retrying: "Chưa gửi được · đang thử lại…",
   outbox_saldra_abrir: "Tin lớn: sẽ gửi khi bạn mở NEXO, không gửi khi ứng dụng đóng",
+  envio_esperando: "Đang chờ bên kia nhận",
 };

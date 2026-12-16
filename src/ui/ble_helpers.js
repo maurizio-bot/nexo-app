@@ -780,6 +780,13 @@ export function _failStatus(err) {
   return (err && (err.code === 'NO_KEY' || err.code === 'NO_CRYPTO' || err.code === 'PEER_ABSENT' || err.code === 'LAN_DOWN' || err.code === 'NET_DOWN' || err.code === 'NET_REJECTED' || /^Rechazado por los relés/.test(String(err.message || '')))) ? 'pending' : 'failed'; // 3343: el código se pierde al pasar por los reintentos (diag. 17:19, «failed» 11 s)
 }
 
+// F15 (dueño 16-12): ✕ «failed» solo al vencer (24 h, envio_estado.js) o si es imposible; todo fallo de envío con reintento por delante
+// queda ⏳ pendiente «Esperando a que lo reciba» (el reenvío lo retoma). IN_MAILBOX = ya en el buzón de internet: enviado.
+export function _esperaStatus(err) {
+  if (err && err.code === 'IN_MAILBOX') return 'sent';
+  return (err && err.imposible === true) ? 'failed' : 'pending';
+}
+
 export function _vaultUpdateMessageStatus(nexoId, msgId, status, opts) {
   try {
     if (window.vaultUpdateMessageStatus && typeof window.vaultUpdateMessageStatus === 'function') {

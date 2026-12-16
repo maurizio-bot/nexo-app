@@ -731,4 +731,5 @@ export default {
   st_offline: "Sem conexão",
   envio_retrying: "Não enviado · tentando de novo…",
   outbox_saldra_abrir: "É grande: sairá quando você abrir o NEXO, não com o app fechado",
+  envio_esperando: "Esperando que seja recebido",
 };

@@ -731,4 +731,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Sin conexión",
   outbox_saldra_abrir: "Es grande: saldrá cuando abras NEXO, no con la app cerrada",
+  envio_esperando: "Esperando a que lo reciba",
 };

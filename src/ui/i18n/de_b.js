@@ -731,4 +731,5 @@ export default {
   st_offline: "Offline",
   envio_retrying: "Nicht gesendet · neuer Versuch…",
   outbox_saldra_abrir: "Zu groß: wird gesendet, sobald du NEXO öffnest, nicht bei geschlossener App",
+  envio_esperando: "Warte darauf, dass es empfangen wird",
 };

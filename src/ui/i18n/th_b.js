@@ -731,4 +731,5 @@ export default {
   st_offline: "ออฟไลน์",
   envio_retrying: "ยังไม่ได้ส่ง · กำลังลองใหม่…",
   outbox_saldra_abrir: "ใหญ่เกินไป: จะส่งเมื่อคุณเปิด NEXO ไม่ใช่ตอนปิดแอป",
+  envio_esperando: "รอให้อีกฝ่ายได้รับ",
 };

@@ -731,4 +731,5 @@ export default {
   st_offline: "Hors ligne",
   envio_retrying: "Non envoyé · nouvel essai…",
   outbox_saldra_abrir: "C'est gros : il partira quand vous ouvrirez NEXO, pas avec l'app fermée",
+  envio_esperando: "En attente de réception",
 };

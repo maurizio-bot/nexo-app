@@ -731,4 +731,5 @@ export default {
   st_offline: "오프라인",
   envio_retrying: "전송 안 됨 · 다시 시도 중…",
   outbox_saldra_abrir: "크기가 커서 앱이 닫혀 있을 때가 아니라 NEXO를 열 때 전송됩니다",
+  envio_esperando: "수신을 기다리는 중",
 };

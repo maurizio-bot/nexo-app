@@ -731,4 +731,5 @@ export default {
   st_offline: "ऑफ़लाइन",
   envio_retrying: "भेजा नहीं गया · फिर कोशिश हो रही है…",
   outbox_saldra_abrir: "यह बड़ा है: NEXO खोलने पर जाएगा, ऐप बंद होने पर नहीं",
+  envio_esperando: "प्राप्त होने की प्रतीक्षा है",
 };

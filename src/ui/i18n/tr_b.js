@@ -731,4 +731,5 @@ export default {
   st_offline: "Çevrimdışı",
   envio_retrying: "Gönderilmedi · yeniden deneniyor…",
   outbox_saldra_abrir: "Büyük: NEXO'yu açtığında gider, uygulama kapalıyken değil",
+  envio_esperando: "Alınması bekleniyor",
 };

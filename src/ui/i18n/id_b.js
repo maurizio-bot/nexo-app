@@ -731,4 +731,5 @@ export default {
   st_offline: "Offline",
   envio_retrying: "Belum terkirim · mencoba lagi…",
   outbox_saldra_abrir: "Ukurannya besar: akan terkirim saat kamu membuka NEXO, bukan saat aplikasi tertutup",
+  envio_esperando: "Menunggu sampai diterima",
 };

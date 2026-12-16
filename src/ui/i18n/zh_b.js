@@ -731,4 +731,5 @@ export default {
   st_offline: "离线",
   envio_retrying: "未发送 · 正在重试…",
   outbox_saldra_abrir: "内容较大：将在你打开 NEXO 时发送，而不是应用关闭时",
+  envio_esperando: "正在等待对方接收",
 };
