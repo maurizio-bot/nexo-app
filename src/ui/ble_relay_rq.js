@@ -36,9 +36,15 @@ export function esContacto(k, v, relay) { var b = relay && relay.ble; return !!(
 export function setTope(map, key, val, max, protege, ctx) {
   if (!map.has(key) && map.size >= max) {
     var vic = null, vts = Infinity, pro = null, pts = Infinity;
-    map.forEach(function(v, k) { var ts = (v && v.ts) || 0; if (protege && protege(k, v, ctx)) { if (ts < pts) { pts = ts; pro = k; } } else if (ts < vts) { vts = ts; vic = k; } });
+    map.forEach(function(v, k) { var ts = typeof v === 'number' ? v : ((v && v.ts) || 0); if (protege && protege(k, v, ctx)) { if (ts < pts) { pts = ts; pro = k; } } else if (ts < vts) { vts = ts; vic = k; } });
     map.delete(vic !== null ? vic : pro);
   }
   map.set(key, val);
   return map;
+}
+// S26-mapas (16-12): topes de los demás mapas de ble_relay (los llenaban vecinos/destinos inventados; antes solo TTL o nada). Expulsar solo olvida: se redescubre.
+export var MAPAS_MAX = { disc: 200, conn: 100, direct: 200, routes: 300, want: 300, capable: 500 };
+export function setAddTope(set, x, max, protege, ctx) { // Set (orden de alta): al tope cae el más viejo que no sea contacto
+  if (!set.has(x) && set.size >= max) { var vic = null; set.forEach(function(k) { if (vic === null && !(protege && protege(k, null, ctx))) vic = k; }); if (vic === null) vic = set.values().next().value; set.delete(vic); }
+  set.add(x);
 }
