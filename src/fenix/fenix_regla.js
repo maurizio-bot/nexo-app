@@ -97,11 +97,13 @@ export function fxPinOk(pin) { return new RegExp('^[0-9]{' + FX_PIN_MIN + ',12}$
 // S12 (P-21, 15-12; NIST SP 800-63B §5.1.1.2, Signal PIN): un PIN NUEVO no puede ser trivial. SOLO al crear (setPin): al recuperar se acepta
 // el de antes aunque sea débil (fxPinOk). Débil = ≤ 2 cifras distintas, tramo creciente/decreciente (mod 10), bloque repetido o lista corta.
 var FX_PIN_COMUN = ['01012000', '01011980', '01011990', '01012001', '01012010', '01012020', '02022020', '12122012', '10203040', '11112222', '14789630',
-  '12369874', '12344321', '12312312', '11223344', '44332211', '55667788', '20202020', '20212021', '20222022', '20232023', '20242024', '20252025', '1234567890', '0987654321'];
-export function fxPinDebil(pin) {
+  '12369874', '74108520', '96325874', '78945612', '12457896', '15935700', '12344321', '12312312', '11223344', '44332211', '55667788', '20202020', '20212021', '20222022', '20232023', '20242024', '20252025', '1234567890', '0987654321'];
+// P-21 (15-12, FOCO 0 aviso y el usuario decide): TRIVIAL (≤ 2 cifras distintas, tramo creciente/decreciente, bloque repetido, vacío) se
+// NIEGA siempre; ADIVINABLE (lista corta, teclado/pad numérico y FECHAS ddmmaaaa/mmddaaaa/aaaammdd 1940–2030, ~95k de 1e8) se AVISA y la
+// persona decide («usar de todos modos»): lo que adivina quien conoce tu fecha de nacimiento. fxPinDebil = cualquiera de los dos (compat).
+export function fxPinTrivial(pin) {
   var d = String(pin == null ? '' : pin).replace(/\s+/g, ''), n = d.length, i, p;
   if (!n) return true;
-  if (FX_PIN_COMUN.indexOf(d) >= 0) return true;
   var set = {}; for (i = 0; i < n; i++) set[d[i]] = 1;
   if (Object.keys(set).length <= 2) return true;
   var up = true, down = true;
@@ -110,6 +112,16 @@ export function fxPinDebil(pin) {
   for (p = 1; p <= n / 2; p++) { var rep = true; for (i = p; i < n; i++) if (d[i] !== d[i - p]) { rep = false; break; } if (rep) return true; }
   return false;
 }
+function _fechaOk(y, m, dd) { y = Number(y); m = Number(m); dd = Number(dd); if (y < 1940 || y > 2030 || m < 1 || m > 12 || dd < 1) return false; return dd <= new Date(Date.UTC(y, m, 0)).getUTCDate(); }
+export function fxPinAdivinable(pin) {
+  var d = String(pin == null ? '' : pin).replace(/\s+/g, '');
+  if (FX_PIN_COMUN.indexOf(d) >= 0) return true;
+  if (d.length === 8) { // fecha: ddmmaaaa, mmddaaaa, aaaammdd
+    if (_fechaOk(d.slice(4), d.slice(2, 4), d.slice(0, 2)) || _fechaOk(d.slice(4), d.slice(0, 2), d.slice(2, 4)) || _fechaOk(d.slice(0, 4), d.slice(4, 6), d.slice(6))) return true;
+  }
+  return false;
+}
+export function fxPinDebil(pin) { return fxPinTrivial(pin) || fxPinAdivinable(pin); }
 // Espera tras n PIN equivocados seguidos, y cuánto falta con el candado { n, until, seen } (el reloj atrasado a mano no la acorta)
 export function fxPinEspera(n) { n = Math.floor(Number(n) || 0); return n <= 0 ? 0 : FX_PIN_ESPERA * Math.pow(2, Math.min(n - 1, 12)); }
 export function fxPinFalta(lk, now) { return (lk && lk.until > 0) ? Math.max(0, lk.until - Math.max(now, Number(lk.seen) || 0)) : 0; }
