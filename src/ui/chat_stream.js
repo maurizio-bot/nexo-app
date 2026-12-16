@@ -158,6 +158,12 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
     // negociar) cae a la decisión de aplazar de abajo (y resumeOutgoingTransfers lo re-rutea por Wi-Fi/internet; si tras el
     // tope no aparece nada mejor, se intenta igual por Bluetooth: nunca se pierde).
     if (mtu > tiny) return false;                                    // MTU conocido y sano → comportamiento de siempre
+    // F13 (16-12, foto 300 KB ≈ 400000 letras «≈ 24 s» y el difiere de 5 min con MTU 23): si el canal rápido L2CAP binario (l2_fast) es elegible con ese
+    // par, NO se aplaza: no usa la cola GATT MTU-23 que esto protege. Si L2CAP falla (_l2Tried) vuelve a valer el difiere de abajo.
+    try {
+      var l2f = this.ble && this.ble.l2Fast, as = this.ackSystem;
+      if (l2f && typeof l2f.eligible === 'function' && !(as && as._l2Tried && as._l2Tried.has(this.msgId)) && !(this.meta && (this.meta.dst || this.meta.wdOnly)) && l2f.eligible(dev, this.content ? this.content.length : 0)) return false;
+    } catch (eL) {}
     var big = (typeof window !== 'undefined' && Number(window.NEXO_BLE_DEFER_CHARS)) || BLE_TINY_MTU_DEFER_CHARS;
     if (!this.content || this.content.length <= big) return false;   // archivo chico (foto/preview): cabe por MTU 23 → se manda
     // Anti-inanición: esperar un rato por un camino mejor; si ya esperó bastante, intentar igual por Bluetooth (no perder)
