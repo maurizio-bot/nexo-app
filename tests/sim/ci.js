@@ -16,6 +16,7 @@ const allDelivered = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x
 
 // tag: prefijo de la línea de resultado; checks: campo → comprobación
 const SCENARIOS = [
+  { name: 'F20 (A19, 16-12; 3464 F4.3/F4.6): la calidad del vídeo de la llamada baja con el calor y el atasco y sube con histéresis; null/falla de la lectura no apila ni sube solo', args: ['f20vq.js'], tag: 'F20VQ', checks: { resultado: (v) => v === 'OK' } },
   { name: 'textos, archivo y sin conexión', args: ['run.js'], tag: 'RESULTADO', checks: {
     corto_llega: isTrue, largo_llega: isTrue, corto_marca_entregado: isTrue, respuesta_B_llega: isTrue,
     archivo_llega_a_B: isTrue, offline_llega_al_volver: isTrue } },
