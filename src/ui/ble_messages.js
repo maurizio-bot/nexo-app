@@ -41,6 +41,15 @@ const _BLE_MESSAGE_METHODS_BASE = {
       }).then(function(pending) {
         if (!pending || pending.length === 0) return;
         console.log('[BLEInterface]', nx, 'tiene', pending.length, 'pending');
+        // F10: al arrancar/volver, lo pendiente retoma su reintento visible (con la hora del mensaje) aunque el chat no se abra; la copia
+        // oculta de un miembro (gm…_nx) retoma el del GRUPO
+        try {
+          if (typeof window.NEXO_envioNace === 'function') pending.forEach(function(m) {
+            var id = m && (m.msgId || m.messageId); if (!id) return;
+            if (m.hidden) { var gm = /^(gm[0-9a-z]+)_[0-9a-z]{8}$/.exec(String(id)), gst = gm && self.groups && self.groups.st && self.groups.st[gm[1]]; if (gst && gst.g) window.NEXO_envioNace(gst.g, gm[1], gst.t); }
+            else window.NEXO_envioNace(nx, id, m.timestamp);
+          });
+        } catch (eN) { /* */ }
         self._noteWakePending(nx); // Build 2967 (Fase A): tocar (wake FCM) al contacto con pendientes; el tick lo quita si ya es alcanzable
         var deviceId = contact.deviceId || self._resolveDeviceIdForNexoId(nx);
         if (deviceId) {
