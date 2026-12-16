@@ -120,6 +120,7 @@ Tel.prototype._tocar = function(cal) {
     cr.fcm = { tiene: !!(b && b.fcm), degradado: !!(b && b.fcmDegradado) }; // B.5.6: él lo anunció en su saludo
     if (b) M.R.ponerDespierto(cr, { appAt: b.app ? w.t : 0, fcm: b.fcm }, w.t);
     if (!M.R.tocar(cr, 'texto', pend[t.nx] === t.msgId)) return;
+    if (cr.fcm.degradado) { self.ultToque = self.ultToque || {}; if (w.t - (self.ultToque[t.nx] || -1e12) < 60000) return; self.ultToque[t.nx] = w.t; } // F11: degradado = 1 toque/min por contacto (WAKE_DEG_MIN_MS)
     self.toques++; self.toquesPor[t.msgId] = (self.toquesPor[t.msgId] || 0) + 1;
     if (b && !b.escucha && !b.fcmDegradado && b.toqueDespierta) w.luego(3000, function() { b.despertar(); });
   });

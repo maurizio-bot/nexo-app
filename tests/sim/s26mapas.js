@@ -31,7 +31,7 @@ const { importSrc } = require('./srcmod');
   const nx = (i) => 'nx' + String(i).padStart(8, '0').replace(/0/g, (m, o) => 'abcdefghij'[(i + o) % 10]);
   // R1 (a): _discoverAt lleno (UN solo mapa con ts y wait): un destino nuevo SIGUE disparando su rq, el repetido dentro de su espera NO, y ninguna entrada queda sin espera
   const R1 = mk(); R1.nextHop = () => null; R1._seenRecently = () => false; R1._scan = () => Promise.resolve(); R1._dstTokens = () => Promise.resolve([]);
-  let rq = 0; R1._spreadRq = () => { rq++; };
+  let rq = 0; R1._spreadRq = (id, d, co) => { if (!co) rq++; }; // discover() reparte 2 veces (tras _scan y connectedOnly): cuenta solo la primera
   for (let i = 0; i < 400; i++) R1.discover(nx(1000 + i), true);
   await new Promise((res) => setTimeout(res, 20));
   const ultimo = nx(1399), nuevo = nx(5000);

@@ -33,7 +33,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     _avisar: (nx, why) => llamadas.push(nx + ':' + why),
   };
   E.retryNow(gid, 'gm100'); await sleep(80);
-  chk(llamadas.includes('nxaaaaaaaa:reintento_manual') && llamadas.includes('nxdddddddd:reintento_manual'), 'b1: «Intentar ya» en grupo reenvía a quien no tiene acuse (sent/sending)');
+  chk(llamadas.includes('nxaaaaaaaa:reintento_manual_grupo') && llamadas.includes('nxdddddddd:reintento_manual_grupo'), 'b1: «Intentar ya» en grupo reenvía a quien no tiene acuse (sent/sending)');
   chk(!llamadas.some((x) => /nxbbbbbbbb|nxcccccccc/.test(x)), 'b2: NO a quien ya recibió (delivered/read)');
   chk(!llamadas.some((x) => /nxeeeeeeee/.test(x)), 'b3: NO a quien salió del grupo (aunque su copia siga en failed)');
   chk(forz.includes('nxaaaaaaaa:gm100_aaaaaaaa'), 'b4: mismo id de copia (gm100_<nx>) → el otro lado deduplica');

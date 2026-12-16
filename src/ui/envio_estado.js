@@ -260,7 +260,7 @@ function _sendGroup(cid, msgId, manual) {
     if (s === 'delivered' || s === 'read' || (g.members || []).indexOf(nx) < 0) return;
     var wid = msgId + '_' + nx.substring(2);
     try { if (bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(nx, wid); } catch (e) {}
-    try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
+    try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual_grupo'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
   });
 }
 function _send(cid, msgId, manual) {
