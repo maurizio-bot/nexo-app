@@ -2,6 +2,7 @@
 // (dueño 15-11: archivos de tamaño manejable) y se unen a la clase como sus métodos normales (_mixNetLink).
 import { _nid, _cat, _utf8, _day, _reqTagPub, _unb64, _reqAesKey, _rnd, _b64, _event, KIND, TTL_MSG } from './net_link_shared.js';
 import { e2eMyPublicKey, e2eSealAnon, e2eOpenAnon, e2eSign } from '../vault/e2e_crypto.js';
+import { sha256 } from '@noble/hashes/sha2.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // 3247: el ID de quien firma tiene que salir de su clave
 // D1 (diag. 3479/3483 «Sin clave pública» con NET bueno; diseño docs/diseños_grandes/D1_kx_net.md r2): la clave pública por el buzón de
 // solicitudes. 'kq' = te doy la mía y pido la tuya; 'kx' = la respuesta. Firmada y ligada al destino (kx|from|to|pk|ts|nonce), ±10 min,
@@ -15,6 +16,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 export var _FX_OPEN = { fq: 1, fa: 1, fn: 1 }; // 3247: lo de Fénix que puede ir sin sellar (sin clave del destino; 'fa'/'fn' van firmados)
 function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
 function bytesToHexL(b) { var s = ''; for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
+function _canon(s) { try { return _b64(_unb64(s)) === s; } catch (e) { return false; } } // S21: base64 canónico (re-codificar = lo recibido): una firma/clave con otra codificación no es «nueva»
 async function _reqSigOk(o, me, txt) {
   try {
     if (typeof o.sg !== 'string' || o.sg.length > 200 || !crypto.subtle) return false;
@@ -22,6 +24,36 @@ async function _reqSigOk(o, me, txt) {
     return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(o.sg), _utf8((txt || _reqSigText)(o, me)));
   } catch (e) { return false; }
 }
+
+// S21 (R-2, 3464): una req/acc firmada valía siempre y las veces que llegara (replay de una vieja reaparecía tras rechazar o borrar).
+// Frescura: el ts firmado dentro de 7 d (TTL del buzón) y no >10 min a futuro; si no, sgOk=false y, como siempre (ble_links._onNetRequest:
+// «su ID sale de su clave y la firma no vale: descartada»), una cuenta nueva (idk) sin firma válida se DESCARTA (a propósito: ni siquiera
+// cerca); las cuentas viejas sin idk siguen a la bandeja a mano. Registro persistente (por NET: este buzón) de lo ya ENTREGADO a la bandeja (tope 200, poda por ts):
+// la clave es el HASH DE LO FIRMADO (_reqSigText), no el texto de sg (ECDSA P-256 es maleable: s↔n−s o un base64 no canónico dan otra sg
+// válida del mismo contenido); lo repetido se ignora. Al tope: el piso = el ts MÁXIMO desalojado (nunca de ts futuro) y solo vale ts > piso.
+// Límites conocidos: cuentas viejas sin idk repetibles (no hay firma que atar); el registro vive en localStorage (se pierde al borrar datos).
+var SG_TTL_MS = 7 * 24 * 3600 * 1000, SG_MAX = 200, SG_KEY = 'nexo_req_sg', _sgMem = null;
+function _sgLoad() {
+  if (_sgMem) return _sgMem;
+  var o = null;
+  try { o = JSON.parse(localStorage.getItem(SG_KEY) || 'null'); } catch (e) { o = null; }
+  _sgMem = { m: (o && o.m && typeof o.m === 'object') ? o.m : {}, floor: (o && Number(o.floor)) || 0 };
+  return _sgMem;
+}
+function _sgSave() { try { localStorage.setItem(SG_KEY, JSON.stringify(_sgMem)); } catch (e) {} }
+function _sgFresh(ts, now) { var st = _sgLoad(); ts = Number(ts) || 0; return ts > 0 && now - ts <= SG_TTL_MS && ts - now <= 10 * 60 * 1000 && ts > st.floor; }
+function _sgKey(o, me) { var h = sha256(_utf8(_reqSigText(o, me))), r = ''; for (var i = 0; i < h.length; i++) r += (h[i] < 16 ? '0' : '') + h[i].toString(16); return r; }
+function _sgSeen(sg) { return Object.prototype.hasOwnProperty.call(_sgLoad().m, sg); }
+function _sgNote(sg, ts, now) {
+  var st = _sgLoad(), ks;
+  st.m[sg] = Number(ts) || now;
+  ks = Object.keys(st.m);
+  ks.forEach(function(k) { if (now - st.m[k] > SG_TTL_MS + 3600000) delete st.m[k]; });
+  ks = Object.keys(st.m).sort(function(x, y) { return st.m[x] - st.m[y]; });
+  while (ks.length > SG_MAX) { var k0 = ks.shift(), t0 = st.m[k0]; delete st.m[k0]; if (t0 <= now) st.floor = Math.max(st.floor, t0); } // piso = ts máximo desalojado (uno futuro no lo mueve)
+  _sgSave();
+}
+export function _sgReset() { _sgMem = null; try { localStorage.removeItem(SG_KEY); } catch (e) {} }
 
 export const netReq = {
   // S8 (seguridad): vuelve a comprobar una solicitud guardada en la bandeja antes de agregarla (firma sobre lo que llegó + ID que sale de la
@@ -65,6 +97,7 @@ export const netReq = {
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
+    if (!_canon(o.pk) || (typeof o.sg === 'string' && o.sg && !_canon(o.sg))) { console.warn('[REQ] ' + from + ': pk/sg no canónico: descartado'); return; }
     // Seguridad 07-12: ¿la firma de su identidad sobre la solicitud es buena? (las builds anteriores no firman: sgOk = false, sigue igual)
     // Prueba destructiva 3247 (zona 3): la firma se comprueba contra o.pk, que viene en el MISMO paquete (auto-certificada): un impostor
     // que conozca el ID firma con SU clave y pasaba. Ahora además el ID tiene que salir de esa clave (cuentas nuevas, nexoIdMatchesPk);
@@ -73,14 +106,19 @@ export const netReq = {
     // ble_links la descarta; «Sin firma» queda solo para las cuentas viejas (ID al azar, no hay nada que comprobar)
     var sigOk = await _reqSigOk(o, this.me()), idk = false;
     try { idk = await nexoIdMatchesPk(from, o.pk); } catch (e) { idk = false; }
-    var sgOk = sigOk && idk;
+    var sgOk = sigOk && idk, nowSg = Date.now();
+    var fr = false;
+    if (sgOk && !_sgFresh(o.ts, nowSg)) { sgOk = false; fr = true; console.warn('[REQ] ' + from + ': firma fuera de 7 d (o ts futuro): a la bandeja a mano (cuenta vieja) o descartada (idk)'); } // S21
+    var sgKey = sgOk ? _sgKey(o, this.me()) : '';
+    if (sgOk && _sgSeen(sgKey)) { console.warn('[REQ] ' + from + ': solicitud/aceptación repetida (misma firma): se ignora'); return; } // S21
     // S8 (P-12): sin sellar no cuentan tel./correo/código/secreto (los manda solo una build vieja y cualquiera los lee)
     // (lo firmado se guarda tal cual llegó, sic/sis, solo para re-comprobar la firma al aceptar: nunca da «aceptó tu invitación»)
     var sic = typeof o.ic === 'string' ? o.ic : '', sis = typeof o.is === 'string' ? o.is : '';
     if (!sealed) { delete o.ph; delete o.em; delete o.ic; delete o.is; }
     if (this.ble && typeof this.ble._onNetRequest === 'function') {
-      this.ble._onNetRequest({ id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
+      this.ble._onNetRequest({ fr: fr, id: from, pk: o.pk, name: String(o.name || '').replace(/[<>]/g, '').slice(0, 40), kind: o.t, ph: typeof o.ph === 'string' ? o.ph.replace(/[<>]/g, '').slice(0, 16) : '', em: typeof o.em === 'string' ? o.em.replace(/[<>]/g, '').slice(0, 24) : '', ic: typeof o.ic === 'string' && /^[2-9A-HJ-NP-Z]{8}$/.test(o.ic) ? o.ic : '',
         is: typeof o.is === 'string' && /^\d{39}$/.test(o.is) ? o.is : '', sealed: sealed, sl: o.sl === 1, sgOk: sgOk, idk: idk, sgv: sgOk ? o.sg : '', sic: sgOk ? sic : '', sis: sgOk ? sis : '', ts: Number(o.ts) || 0 });
+      if (sgOk) _sgNote(sgKey, o.ts, Date.now()); // S21: solo tras entregarla a la bandeja (si _onNetRequest falla, el reintento pasa)
     }
   },
 
@@ -90,6 +128,7 @@ export const netReq = {
     var from = _nid(o.from), now = Date.now(), ble = this.ble;
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return false;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return false;
+    if (!_canon(o.pk) || (typeof o.sg === 'string' && o.sg && !_canon(o.sg))) return false; // S21 (caso hermano kx)
     if (typeof o.n !== 'string' || !/^[0-9a-f]{32}$/.test(o.n) || typeof o.sg !== 'string' || o.sg.length > 200) return false;
     if (!(Math.abs(now - Number(o.ts)) <= KX_SKEW)) { console.warn('[KX-NET] ' + from + ': hora fuera de ±10 min, descartado'); return false; }
     if (!ble || typeof ble._isKnownSender !== 'function' || !ble._isKnownSender(from)) return false; // no-contacto: nada (ni respuesta)
