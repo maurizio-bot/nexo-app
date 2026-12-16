@@ -16,6 +16,7 @@ import { schnorr } from '@noble/curves/secp256k1.js';
 export var _FX_OPEN = { fq: 1, fa: 1, fn: 1 }; // 3247: lo de Fénix que puede ir sin sellar (sin clave del destino; 'fa'/'fn' van firmados)
 function _reqSigText(o, to) { return 'nexo-req-2|' + o.t + '|' + _nid(o.from) + '|' + _nid(to) + '|' + o.pk + '|' + Number(o.ts) + '|' + (o.ic || '') + '|' + (o.is || ''); }
 function bytesToHexL(b) { var s = ''; for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? '0' : '') + b[i].toString(16); return s; }
+function _canon(s) { try { return _b64(_unb64(s)) === s; } catch (e) { return false; } } // S21: base64 canónico (re-codificar = lo recibido): una firma/clave con otra codificación no es «nueva»
 async function _reqSigOk(o, me, txt) {
   try {
     if (typeof o.sg !== 'string' || o.sg.length > 200 || !crypto.subtle) return false;
@@ -96,6 +97,7 @@ export const netReq = {
     var from = _nid(o.from);
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return;
+    if (!_canon(o.pk) || (typeof o.sg === 'string' && o.sg && !_canon(o.sg))) { console.warn('[REQ] ' + from + ': pk/sg no canónico: descartado'); return; }
     // Seguridad 07-12: ¿la firma de su identidad sobre la solicitud es buena? (las builds anteriores no firman: sgOk = false, sigue igual)
     // Prueba destructiva 3247 (zona 3): la firma se comprueba contra o.pk, que viene en el MISMO paquete (auto-certificada): un impostor
     // que conozca el ID firma con SU clave y pasaba. Ahora además el ID tiene que salir de esa clave (cuentas nuevas, nexoIdMatchesPk);
@@ -126,6 +128,7 @@ export const netReq = {
     var from = _nid(o.from), now = Date.now(), ble = this.ble;
     if (!/^nx[0-9a-z]{8}$/.test(from) || from === this.me()) return false;
     if (typeof o.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(o.pk)) return false;
+    if (!_canon(o.pk) || (typeof o.sg === 'string' && o.sg && !_canon(o.sg))) return false; // S21 (caso hermano kx)
     if (typeof o.n !== 'string' || !/^[0-9a-f]{32}$/.test(o.n) || typeof o.sg !== 'string' || o.sg.length > 200) return false;
     if (!(Math.abs(now - Number(o.ts)) <= KX_SKEW)) { console.warn('[KX-NET] ' + from + ': hora fuera de ±10 min, descartado'); return false; }
     if (!ble || typeof ble._isKnownSender !== 'function' || !ble._isKnownSender(from)) return false; // no-contacto: nada (ni respuesta)

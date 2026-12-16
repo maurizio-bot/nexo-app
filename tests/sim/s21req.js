@@ -54,7 +54,7 @@ const LOG = console.log;
   const p8 = await mk(0); await R._onReq(p8);
   await R._onReq(await reenc(p8, (o) => { o.sg = maleaSn(o.sg); }));
   ok('Q8a_sg_con_s_cambiada_no_entra_como_nueva', got.length === 1, 'n=' + got.length + ' sg=' + (got[1] && got[1].sgOk));
-  await R._onReq(await reenc(p8, (o) => { o.sg = o.sg.replace(/(.)==$/, (m, c) => (c === 'A' ? 'B' : 'A') + '=='); }));
+  await R._onReq(await reenc(p8, (o) => { o.sg = o.sg.replace(/(.)==$/, (m, c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'[('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.indexOf(c)) | 1] + '=='); }));
   ok('Q8b_base64_no_canonico_no_entra_como_nueva', got.length === 1, 'n=' + got.length);
   // Q9 (revisora 3+4): empate de ts en el piso no deja repetir; 201 con ts a +9 min (futuro dentro de la ventana) no tumban a las legítimas
   M._sgReset(); got.length = 0;
