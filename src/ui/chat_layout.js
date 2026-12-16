@@ -125,6 +125,7 @@ function _paintBlock(list) {
 
 // El recorrido completo (también lo llama render.js antes de medir el scroll al cargar los anteriores)
 export function chatLayoutNow() {
+  try { window.__nxLayoutRuns = (window.__nxLayoutRuns || 0) + 1; } catch (e) {} // contador solo para pruebas (cuántos recorridos hizo un salto)
   var mc = _mc();
   if (!mc) return;
   _watch(mc);
