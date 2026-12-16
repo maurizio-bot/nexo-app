@@ -562,6 +562,7 @@ export class GroupCall {
     if (!leg || !g.cryptoKey) return false;
     var k = p.k || '';
     if (k && k !== 'v' && k !== 'c' && k !== 'k' && k !== 'r' && k !== 'w' && k !== 's') return true; // en grupo: voz, vídeo ('v'), estado ('c') y «manda una imagen completa» ('k', #224)
+    if (leg.state === 'gone') { g.goneDrop = (g.goneDrop || 0) + 1; return true; } // F12 (CONF k2): quien salió del roster ya no manda nada; se descarta SIN descifrar
     if (!this._rateOk(g, leg, via)) return true; // F12 (APR c2): tope por (tramo, camino) antes de descifrar
     var raw; try { raw = _unb64GC(p.d); } catch (e) { return true; }
     if (raw.length < 29) return true;
@@ -889,6 +890,7 @@ export class GroupCall {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
     this._p2pClose(nx); // F12: su conexión directa se cierra con el tramo
+    try { var mk0 = this._mk && this._mk(); if (mk0) { ['lkeys', 'lkr', 'lkf'].forEach(function(k) { if (mk0[k]) delete mk0[k][nx]; }); } } catch (eK) {} // F12 (CONF k2): su llave de tramo se borra
     (g.salio = g.salio || {})[nx] = g.keyEp || 0; // S6 r2: salió en esta época (ver _salioConPrev)
     g.roster.delete(nx);
     this._vForget(nx); // CAMBIOS 07:10 punto 3: su nº se olvida (al volver trae época nueva; lo de antes no entra)

@@ -172,6 +172,13 @@ async function forjaP2P(P, from, to, by, kind, bytes, seq, via) { // M cifra con
   { const f = FK(P, 'C'), s0 = f.sig; registry[P.C.nx].onSignal(P.B.nx, { type: 'nexo_gcall', op: 'rtc', gid: P.C.inst.gc.gid, from: P.B.nx, to: P.C.nx, ts: Date.now(), t: 'offer', sdp: 'x', a: '1' }); await sleep(30);
     r.c1_rtc_de_tramo_no_abierto = f.sig === s0 && !f.ready(P.B.nx); }
   hangAll(P); await sleep(200);
+  // k2 (validador): quien sale del roster suelta su p2p y lo que llegue después por ese canal se descarta sin descifrar
+  P = await call(['A', 'B', 'C']); await sleep(3500);
+  P.A.inst.hangup(); await sleep(400);
+  { const gB = P.B.inst.gc, d0 = (gB && gB.goneDrop) || 0; clear(P);
+    for (let i = 0; i < 3; i++) { const l = gB.legs.get(P.A.nx); if (l) registry[P.B.nx].onFrame({ type: 'vf', c: l.id, s: 800000 + i, d: Buffer.from(crypto.getRandomValues(new Uint8Array(60))).toString('base64') }, 'p2p:' + P.A.nx); }
+    r.k2_salio_descartado = !!gB && (gB.goneDrop || 0) - d0 === 3 && heard(P, 'B', 'A').length === 0 && FK(P, 'B').closed.includes(P.A.nx); }
+  hangAll(P); await sleep(200);
   // «Usar Tor siempre»: nadie abre conexión directa (la IP no se enseña) y la llamada sigue por lo que haya
   P = await call(['A', 'B'], [], { pre: (Q) => { TOR.add(Q.A.nx); } }); await sleep(3500);
   r.Tor_no_abre = !FK(P, 'A').ready(P.B.nx) && !FK(P, 'B').ready(P.A.nx) && FK(P, 'A').starts === 0;
