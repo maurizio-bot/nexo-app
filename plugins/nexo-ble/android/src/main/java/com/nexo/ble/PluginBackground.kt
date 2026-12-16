@@ -578,7 +578,7 @@ internal fun NexoBlePlugin.setAddKeysImpl(call: PluginCall) {
             val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
             if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) m[nx] = key
         }
-        NexoBlePlugin.addKeys.replace(m, System.currentTimeMillis()) // S24: re-darlas renueva el TTL
+        NexoBlePlugin.addKeys.replace(m, android.os.SystemClock.elapsedRealtime()) // S24: re-darlas renueva el TTL
         // como con setAckKeys: lo que falló por identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", m.size))

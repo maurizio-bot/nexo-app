@@ -9,22 +9,23 @@ import java.util.concurrent.ConcurrentHashMap
  * sin Android, probada en JVM (AddKeysTtlTest). No hace contacto a nadie: solo firma/comprueba la prueba de vida del enlace.
  */
 class AddKeysTtl(private val ttlMs: Long = TTL_MS) {
-    private val keys = ConcurrentHashMap<String, ByteArray>()
-    private val ts = ConcurrentHashMap<String, Long>()
+    // Un solo mapa clave→(bytes, sello): replace y get nunca ven una clave sin su sello (antes dos mapas: una carrera dejaba sello 0 y borraba una vigente).
+    private class Ent(val key: ByteArray, val at: Long)
+    private val m = ConcurrentHashMap<String, Ent>()
 
-    /** Reemplaza el conjunto y renueva la hora de todo lo dado (lo que no viene se va). */
-    fun replace(m: Map<String, ByteArray>, now: Long) {
-        keys.keys.retainAll(m.keys); ts.keys.retainAll(m.keys)
-        keys.putAll(m); m.keys.forEach { ts[it] = now }
+    /** Reemplaza el conjunto y renueva la hora de todo lo dado (lo que no viene se va). [now] debe ser monótono (elapsedRealtime). */
+    fun replace(nuevas: Map<String, ByteArray>, now: Long) {
+        nuevas.forEach { (nx, k) -> m[nx] = Ent(k, now) }
+        m.keys.retainAll(nuevas.keys)
     }
+    /** La clave vigente (now - sello <= TTL) o null; la caducada se borra SOLO si sigue siendo esa misma entrada (no pisa una renovada a la vez). */
     fun get(nx: String, now: Long): ByteArray? {
-        val k = keys[nx] ?: return null
-        val t = ts[nx] ?: 0L
-        if (now - t > ttlMs) { keys.remove(nx); ts.remove(nx); return null }
-        return k
+        val e = m[nx] ?: return null
+        if (now - e.at > ttlMs) { m.remove(nx, e); return null }
+        return e.key
     }
-    fun clear() { keys.clear(); ts.clear() }
-    fun size(): Int = keys.size
+    fun clear() { m.clear() }
+    fun size(): Int = m.size
 
     companion object { const val TTL_MS = 30L * 60_000L }
 }
