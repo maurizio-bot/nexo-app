@@ -242,6 +242,7 @@ export const bleStartup = {
     try {
       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
       else h.lan = !!(this.lan && this.lan.canReach(nx));
+    try { var mo = this.lan && typeof this.lan.motivoCorte === 'function' ? this.lan.motivoCorte(nx) : ''; if (mo) h.motivo = { lan: mo }; } catch (e) {} // F8: el último motivo de corte del Wi-Fi local, para ENL-
     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
@@ -325,6 +326,21 @@ export const bleStartup = {
     var sp = h.sinProbar || {};
     var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};
     if (!otros.length) return true;
+    // F8 v3 (validador 22:28): la VUELTA de lan tras un corte (marca de _lanDown) es un cambio voluntario por calidad: pasa por `puedeCambiar`
+    // (60 s de permanencia, ≤4 voluntarios en 10 min con ese contacto) para que un Wi-Fi que cae y vuelve cada ~10 s no haga bailar la ruta.
+    // Mientras se retiene sale por el otro (Bluetooth) sin cerrar nada; si Bluetooth no sirve (malo) o lan es el único, vuelve al instante.
+    if (camino === 'lan' && this._rutaCr) {
+      var cr3 = this._rutaCr.get(nx), s3 = cr3 && cr3.e3;
+      if (s3 && s3.lanRet) {
+        var ble3 = otros.indexOf('ble') >= 0 && !(h.malo && h.malo.ble), t3 = Date.now();
+        if (!ble3) s3.lanRet = false;
+        else {
+          var nv3 = cr3.cambios.filter(function(c) { return c.voluntario && t3 - c.at < RUTA.FRENO_VENTANA_MS; }).length;
+          if (!puedeCambiar(cr3, 'texto', 'CALIDAD', t3).ok || nv3 >= RUTA.FRENO_MAX) return false;
+          anotarCambio(cr3, 'texto', 'otro', 'lan', 'CALIDAD', t3); s3.lanRet = false;
+        }
+      }
+    }
     if (pr[camino] && camino === 'lan') return false;
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
     // F5 e3: intermedio sostenido (mío) + alternativa Wi-Fi/Bluetooth buena (ni mala ni intermedia): se suelta ANTES del rojo
@@ -346,6 +362,16 @@ export const bleStartup = {
     }
     if (suelto) return false;
     return true;
+  },
+  // F8 v3: lan cayó (lo llama _lanDown): la caída es forzosa (CAIDA, nunca retenida) y deja la marca `lanRet` para que la vuelta pase por puedeCambiar
+  _lanCaidoNota(nx) {
+    try {
+      var mapa = this._rutaCr || (this._rutaCr = new Map()), cr = mapa.get(nx);
+      if (!cr) { cr = rutaNuevo(nx); mapa.set(nx, cr); if (mapa.size > 400) mapa.delete(mapa.keys().next().value); }
+      var st = cr.e3 || (cr.e3 = {});
+      if (!st.lanRet) anotarCambio(cr, 'texto', 'lan', 'otro', 'CAIDA', Date.now());
+      st.lanRet = true;
+    } catch (e) { _rutaErr(this, 'lanCaidoNota', e); }
   },
   // Cuánto lleva el Bluetooth `bt` SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace); null si no hay nada pendiente.
   // F5 e4: lo usan _rutaHechos (sinAvance) y calidad_live (mi medida: «b» sin acuse en sinAckMs = intermedio, diag 3224).
