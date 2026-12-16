@@ -925,6 +925,7 @@ export default {
   invite_opened: "{id} đã mời bạn: chạm «Thêm» để gửi lời mời cho họ.",
   req_from_invite: "đã gửi lời mời kết bạn qua liên kết của bạn",
   req_same_name: "⚠️ Bạn đã có “{name}” với Nexbeat ID khác ({id}). Đây là điện thoại khác: có thể là kẻ mạo danh. Hãy gọi điện kiểm tra trước khi chấp nhận.",
+  req_name_unv: "Tên chưa được xác minh",
   req_nosig: "⚠️ Không có chữ ký: không thể kiểm tra yêu cầu có đến từ Nexbeat ID đó không. Nếu bạn không chờ nó, hãy gọi điện xác nhận trước khi chấp nhận.",
   req_toast: "👋 {name} muốn thêm bạn — xem “Lời mời gửi bạn”",
   req_toast_acc: "✅ {name} đã chấp nhận lời mời — xác nhận trong “Lời mời gửi bạn”",

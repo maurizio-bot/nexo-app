@@ -72,7 +72,12 @@ export function requestRow(self, req) {
   nm.textContent = req.name || String(req.id || '').toUpperCase();
   var sub = document.createElement('div'); sub.style.cssText = 'font-size:12px;color:var(--nx-muted);margin-top:2px;';
   sub.textContent = String(req.id || '').toUpperCase() + ' · ' + (req.acc ? t('req_sub_acc', 'aceptó tu solicitud — confírmala') : req.inv ? t('req_from_invite', 'te mandó su solicitud con tu enlace') : t('req_sub_in', 'quiere agregarte'));
-  info.appendChild(nm); info.appendChild(sub);
+  info.appendChild(nm);
+  if (!req.near && !req.acc) { // S8 (dueño 16-12 07:40): el nombre lo escribe quien manda; nadie lo comprobó
+    var nu = document.createElement('div'); nu.className = 'ble-req-nameunv'; nu.style.cssText = 'font-size:11px;color:var(--nx-muted);margin-top:1px;font-style:italic;';
+    nu.textContent = t('req_name_unv', 'Nombre sin comprobar'); info.appendChild(nu);
+  }
+  info.appendChild(sub);
   // 3135 (anti-suplantación, dueño 15-11): ya tengo a alguien con este nombre → es OTRO teléfono (o un impostor)
   var twin = (typeof self._twinByName === 'function' && !req.acc) ? self._twinByName(req.name, req.id) : null;
   if (twin) {

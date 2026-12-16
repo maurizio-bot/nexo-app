@@ -925,6 +925,7 @@ export default {
   invite_opened: "{id} sizi davet etti: isteği göndermek için «Ekle»ye dokunun.",
   req_from_invite: "bağlantınızla size istek gönderdi",
   req_same_name: "⚠️ “{name}” başka bir Nexbeat ID ile ({id}) zaten sizde var. Bu farklı bir telefon: sahtekâr olabilir. Kabul etmeden önce bir aramayla teyit edin.",
+  req_name_unv: "Ad doğrulanmadı",
   req_nosig: "⚠️ İmzasız: Bu Nexbeat ID'den geldiği doğrulanamıyor. Beklemiyorduysanız kabul etmeden önce bir aramayla teyit edin.",
   req_toast: "👋 {name} sizi eklemek istiyor — “Size gelen istekler”e bakın",
   req_toast_acc: "✅ {name} isteğinizi kabul etti — “Size gelen istekler”den onaylayın",

@@ -925,6 +925,7 @@ export default {
   invite_opened: "{id} 邀请了你：点按“添加”向对方发送请求。",
   req_from_invite: "通过你的链接向你发送了请求",
   req_same_name: "⚠️ 你已有一个“{name}”，但 Nexbeat ID 不同（{id}）。这是另一部手机：可能是冒充者。接受前请先打电话确认。",
+  req_name_unv: "名称未验证",
   req_nosig: "⚠️ 未签名：无法确认这来自该 Nexbeat ID。如果你没有预料到，请先打电话确认再接受。",
   req_toast: "👋 {name} 想添加你 — 查看“好友请求”",
   req_toast_acc: "✅ {name} 接受了你的请求 — 请在“好友请求”中确认",
