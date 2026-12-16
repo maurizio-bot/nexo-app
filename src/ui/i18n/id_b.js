@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Nama belum diverifikasi",
   chat_e2e_nonear: "⚠️ Ditambahkan tanpa bukti kedekatan: belum ada yang memeriksa langsung bahwa {name} benar orangnya. Ketuk dan bandingkan nomor keamanan.",
   vid_unavail: "Video tidak tersedia · ketuk untuk mencoba lagi",
+  gst_title: "Sampai ke {n} dari {m}",
+  gst_none: "Tidak ada detail untuk pesan ini",
+  gst_read: "Dibaca",
+  gst_delivered: "Terkirim",
+  gst_sent: "Dikirim",
+  gst_pending: "Menunggu",
+  gst_failed: "Tidak terkirim",
+  gst_someone: "Seseorang",
 };

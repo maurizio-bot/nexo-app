@@ -733,4 +733,12 @@ export default {
   req_name_unv: "Name not verified",
   chat_e2e_nonear: "⚠️ Added without proof of proximity: nobody checked in person that {name} is who they say. Tap and compare the security number.",
   vid_unavail: "Video unavailable · tap to retry",
+  gst_title: "Reached {n} of {m}",
+  gst_none: "No details for this message",
+  gst_read: "Read",
+  gst_delivered: "Delivered",
+  gst_sent: "Sent",
+  gst_pending: "Pending",
+  gst_failed: "Not sent",
+  gst_someone: "Someone",
 };

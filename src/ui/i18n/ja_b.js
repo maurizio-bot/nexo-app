@@ -734,4 +734,12 @@ export default {
   req_name_unv: "名前は未確認",
   chat_e2e_nonear: "⚠️ 近くでの確認なしに追加されました: {name} さんが本人であることを直接確認した人はいません。タップして安全番号を照合してください。",
   vid_unavail: "動画を利用できません · タップして再試行",
+  gst_title: "{m}人中{n}人に届きました",
+  gst_none: "このメッセージの詳細はありません",
+  gst_read: "既読",
+  gst_delivered: "配信済み",
+  gst_sent: "送信済み",
+  gst_pending: "保留中",
+  gst_failed: "送信されていません",
+  gst_someone: "だれか",
 };

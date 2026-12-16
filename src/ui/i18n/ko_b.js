@@ -734,4 +734,12 @@ export default {
   req_name_unv: "이름 미확인",
   chat_e2e_nonear: "⚠️ 근접 확인 없이 추가됨: {name} 님이 본인인지 직접 확인한 사람이 없습니다. 눌러서 보안 번호를 비교하세요.",
   vid_unavail: "동영상을 사용할 수 없음 · 탭하여 다시 시도",
+  gst_title: "{m}명 중 {n}명에게 도착",
+  gst_none: "이 메시지의 상세 정보가 없습니다",
+  gst_read: "읽음",
+  gst_delivered: "전달됨",
+  gst_sent: "전송됨",
+  gst_pending: "대기 중",
+  gst_failed: "전송되지 않음",
+  gst_someone: "누군가",
 };

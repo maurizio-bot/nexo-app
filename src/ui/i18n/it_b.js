@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Nome non verificato",
   chat_e2e_nonear: "⚠️ Aggiunto senza prova di vicinanza: nessuno ha verificato di persona che {name} sia chi dice. Tocca e confrontate il numero di sicurezza.",
   vid_unavail: "Video non disponibile · tocca per riprovare",
+  gst_title: "Arrivato a {n} su {m}",
+  gst_none: "Nessun dettaglio per questo messaggio",
+  gst_read: "Letto",
+  gst_delivered: "Consegnato",
+  gst_sent: "Inviato",
+  gst_pending: "In attesa",
+  gst_failed: "Non inviato",
+  gst_someone: "Qualcuno",
 };

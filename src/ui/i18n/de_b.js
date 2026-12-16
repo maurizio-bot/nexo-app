@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Name nicht überprüft",
   chat_e2e_nonear: "⚠️ Ohne Nähe-Nachweis hinzugefügt: niemand hat persönlich geprüft, ob {name} der ist, der er vorgibt zu sein. Tippen und Sicherheitsnummer vergleichen.",
   vid_unavail: "Video nicht verfügbar · tippen zum Wiederholen",
+  gst_title: "Bei {n} von {m} angekommen",
+  gst_none: "Keine Details zu dieser Nachricht",
+  gst_read: "Gelesen",
+  gst_delivered: "Zugestellt",
+  gst_sent: "Gesendet",
+  gst_pending: "Ausstehend",
+  gst_failed: "Nicht gesendet",
+  gst_someone: "Jemand",
 };

@@ -734,4 +734,12 @@ export default {
   req_name_unv: "名称未验证",
   chat_e2e_nonear: "⚠️ 未经近距离验证即添加：没有人当面确认 {name} 就是本人。点按并比对安全号码。",
   vid_unavail: "视频不可用 · 点按重试",
+  gst_title: "已送达 {n}/{m} 人",
+  gst_none: "此消息没有详情",
+  gst_read: "已读",
+  gst_delivered: "已送达",
+  gst_sent: "已发送",
+  gst_pending: "待处理",
+  gst_failed: "未发送",
+  gst_someone: "某人",
 };

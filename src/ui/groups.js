@@ -159,6 +159,20 @@ export class Groups {
     if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st }) }).catch(function() {});
   }
   _me() { return _nid(this.ble && this.ble.localNexoId); }
+  // L6 F16 (16-12): «llegó a N de M» de un mensaje propio de grupo, leído de `st` (la regla de la palomita de la burbuja no cambia).
+  // M = miembros actuales (sin mí) con estado; el que salió del grupo queda fuera. Sin `st` (reinicio o podado) → null.
+  memberStatus(msgId) {
+    var e = this.st[msgId];
+    if (!e || !e.m) return null;
+    var g = this.list[e.g], me = this._me(), mem = g && Array.isArray(g.members) ? g.members : null;
+    var lista = Object.keys(e.m).filter(function(nx) { return nx !== me && (!mem || mem.indexOf(nx) >= 0); })
+      .map(function(nx) { return { nx: nx, estado: e.m[nx] }; });
+    var rk = function(s) { return STATUS_RANK[s] || 0; };
+    lista.sort(function(a, b) { return rk(b.estado) - rk(a.estado); });
+    return { total: lista.length,
+      entregado: lista.filter(function(x) { return rk(x.estado) >= STATUS_RANK.delivered; }).length,
+      leido: lista.filter(function(x) { return x.estado === 'read'; }).length, lista: lista };
+  }
 
   // 3071: borrar las copias guardadas (ya entregadas) de un mensaje propio; las que no llegaron siguen (son su reintento)
   _dropKept(msgId) {

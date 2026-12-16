@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Hindi pa napatunayan ang pangalan",
   chat_e2e_nonear: "⚠️ Idinagdag nang walang patunay ng pagiging malapit: wala pang nagpatunay nang personal na si {name} ang sinasabi niya. I-tap at ihambing ang security number.",
   vid_unavail: "Hindi available ang video · i-tap para subukan muli",
+  gst_title: "Nakarating sa {n} sa {m}",
+  gst_none: "Walang detalye para sa mensaheng ito",
+  gst_read: "Nabasa",
+  gst_delivered: "Naihatid",
+  gst_sent: "Naipadala",
+  gst_pending: "Nakabinbin",
+  gst_failed: "Hindi naipadala",
+  gst_someone: "Isang tao",
 };

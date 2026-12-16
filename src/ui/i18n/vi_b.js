@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Tên chưa được xác minh",
   chat_e2e_nonear: "⚠️ Được thêm mà không có bằng chứng ở gần: chưa ai kiểm tra trực tiếp {name} có đúng là người đó không. Chạm và so sánh số bảo mật.",
   vid_unavail: "Không có video · chạm để thử lại",
+  gst_title: "Đã tới {n} trên {m} người",
+  gst_none: "Không có chi tiết cho tin nhắn này",
+  gst_read: "Đã đọc",
+  gst_delivered: "Đã nhận",
+  gst_sent: "Đã gửi",
+  gst_pending: "Đang chờ",
+  gst_failed: "Chưa gửi được",
+  gst_someone: "Ai đó",
 };

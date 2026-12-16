@@ -734,4 +734,12 @@ export default {
   req_name_unv: "Ad doğrulanmadı",
   chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
   vid_unavail: "Video kullanılamıyor · tekrar denemek için dokun",
+  gst_title: "{m} kişiden {n} kişiye ulaştı",
+  gst_none: "Bu mesaj için ayrıntı yok",
+  gst_read: "Okundu",
+  gst_delivered: "Teslim edildi",
+  gst_sent: "Gönderildi",
+  gst_pending: "Bekliyor",
+  gst_failed: "Gönderilmedi",
+  gst_someone: "Biri",
 };
