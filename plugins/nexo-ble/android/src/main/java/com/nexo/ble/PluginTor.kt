@@ -46,6 +46,7 @@ internal fun NexoBlePlugin.torStartImpl(call: PluginCall) {
             val hub = torHub ?: LanHub({ nx }, object : LanHub.Listener {
                 override fun onUp(nx: String) { remLog("INFO", "TOR", "Conectado con $nx por Tor"); notifyListeners("onTorUp", JSObject().put("nx", nx), true) }
                 override fun onDown(nx: String) { notifyListeners("onTorDown", JSObject().put("nx", nx), true) }
+                override fun onDown(nx: String, motivo: String) { notifyListeners("onTorDown", JSObject().put("nx", nx), true) }
                 override fun onMessage(nx: String, text: String) { notifyListeners("onTorMessage", JSObject().put("nx", nx).put("content", text), true) }
                 override fun onLog(level: String, message: String) { remLog(level, "TOR", message) }
             }, 15000L, 90000L, proxy, java.net.InetAddress.getByName("127.0.0.1"), { android.os.SystemClock.elapsedRealtime() }).also { torHub = it }

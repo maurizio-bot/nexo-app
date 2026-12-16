@@ -79,6 +79,7 @@ export const BLE_LINK_METHODS = {
   _lanDown(nexoId) {
     var self = this, nx = _normId(nexoId), nd = _normMac(_lanId(nx));
     self._deviceStates.delete(nd);
+    if (typeof self._lanCaidoNota === 'function') self._lanCaidoNota(nx); // F8 v3
     // Un destino vale si es un Bluetooth listo o internet con él (no un enlace de la lista vieja sin comprobar)
     var vale = function(d) {
       if (!d) return false;
@@ -358,7 +359,7 @@ export const BLE_LINK_METHODS = {
     if (!/^nx[0-9a-z]{8}$/.test(nx) || typeof pk !== 'string') return;
     // S8 (seguridad, E-7): el ID sale de su clave (cuenta nueva) y la firma no vale (o no viene): reenviada/redirigida o forjada → fuera.
     // «Sin firma» en la bandeja queda solo para las cuentas viejas (ID al azar: no hay nada que comprobar)
-    if (info.idk && !info.sgOk && !info.near) { console.warn('[REQ] ' + nx + ': su ID sale de su clave y la firma no vale: descartada'); return; }
+    if (info.idk && !info.sgOk && !info.near) { console.warn('[REQ] ' + nx + ': su ID sale de su clave y la firma no vale' + (info.fr ? ' (fuera de 7 d o ts a futuro: reloj o replay viejo)' : '') + ': descartada'); return; } // S21: el descarte por reloj queda dicho en el registro
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     if (cur) { // ya es contacto
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud

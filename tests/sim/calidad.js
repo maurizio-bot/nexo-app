@@ -341,6 +341,90 @@ const { importSrc } = require('./srcmod');
       if (!r.F5_rafaga_global) r.f5glob = { t: !!t1, n: QM._rafagas, fin: QM._rafFin - Date.now() };
       clearInterval(QM._rafTimer);
     }
+    // F5 e1 (roja revisora): yo «b» + él «m» → NO se marca malo ni intermedio sostenido (no se cambia de camino por su aviso)
+    r.F5_yo_b_el_m_no_cambia = QQ.malo(NQ, 'ble', { sinPrueba: true }) === false && QQ.interSostenido(NQ, 'ble', Date.now() + 60000) === false;
+    // F5 e3 (roja): MI intermedio sostenido 15 s (5 s con su pista i/m del mismo camino); la pista sola no basta
+    {
+      const QI = new CalidadLive(bq), T = Date.now(), pI = (k) => QI.c.anotar(NQ, 'ble', { rssi: -85, pend: -4 }, T + k);
+      QI.c.anotar(NQ, 'ble', { rssi: -65, pend: 0, rtt: 200 }, T); pI(5000); pI(10000); pI(15000);
+      const esI = QI.c.rango(NQ, 'ble') === 'i';
+      const sinPista = [QI.interSostenido(NQ, 'ble', T + 15000 + 14000), QI.interSostenido(NQ, 'ble', T + 15000 + 15000)];
+      QI.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 3000, c: 'ble', r: 'i', alt: [] }, MQ);
+      const conPista = [QI.interSostenido(NQ, 'ble', T + 15000 + 4000), QI.interSostenido(NQ, 'ble', T + 15000 + 5000)];
+      clearInterval(QI._rafTimer);
+      const QJ = new CalidadLive(bq); QJ.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 4000, c: 'ble', r: 'm', alt: [] }, MQ); clearInterval(QJ._rafTimer);
+      const soloPista = QJ.interSostenido(NQ, 'ble', Date.now() + 60000);
+      r.F5_inter_sostenido = esI && !sinPista[0] && sinPista[1] && !conPista[0] && conPista[1] && !soloPista;
+      if (!r.F5_inter_sostenido) r.f5int = { esI, sinPista, conPista, soloPista };
+    }
+    // F5 e3 (cableado): _caminoListo suelta el camino con mi intermedio sostenido SOLO si hay alternativa Wi-Fi/Bluetooth buena
+    {
+      const cl = (h, c) => bleStartup._caminoListo.call({ _rutaHechos: () => h, _caminoViejo: () => true }, NQ, c);
+      const base = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: { lan: true }, bueno: { ble: true } };
+      r.F5_cablea_suelta = cl(base, 'lan') === false                                          // lan intermedio sostenido + ble bueno: se suelta
+        && cl({ ...base, inter: {} }, 'lan') === true                                         // sin sostenido: se queda
+        && cl({ ...base, inter: { lan: true, ble: true } }, 'lan') === true                   // la alternativa también intermedia: se queda
+        && cl({ ...base, bueno: {} }, 'lan') === true                                         // alternativa SIN medida mía (no 'b'): no suelta (APR a0b36db)
+        && cl({ lan: true, ble: false, net: true, gw: false, malo: {}, inter: { lan: true } }, 'lan') === true; // solo internet (puede ser de pago): no se suelta
+    }
+    // F5 e3 o1 (roja del validador): lan alterna intermedio/bueno cada 10 s durante 10 min con ble bueno → ≤4 cambios de decisión y ≤4
+    // avisos «Conexión lenta»; y si la alternativa deja de servir, se vuelve al instante aunque no haya pasado la permanencia
+    {
+      const { viaCambioLento } = await importSrc('ui/via_calidad.js'), W = { wifi: 'Wi-Fi', bluetooth: 'Bluetooth' };
+      const ctx = { _rutaHechos: null, _caminoViejo: () => true }, real = Date.now, T0 = real.call(Date);
+      let cambios = 0, avisos = 0, prev = null, ult = null, vuelta = null;
+      try {
+        for (let k = 0; k < 60; k++) {
+          const ahora = T0 + k * 10000; Date.now = () => ahora;
+          const iL = k % 2 === 0; // lan intermedio sostenido en los pares, bueno en los impares
+          const h = { lan: true, ble: true, net: false, gw: false, malo: {}, inter: iL ? { lan: true } : {}, bueno: { ble: true, lan: !iL } };
+          ctx._rutaHechos = () => h;
+          const lanListo = bleStartup._caminoListo.call(ctx, NQ, 'lan');
+          if (ult !== null && lanListo !== ult) cambios++;
+          const via = lanListo ? 'wifi' : 'bluetooth', q = iL ? 'i' : 'b';
+          if (prev && viaCambioLento({ cid: NQ, via: prev.via, q: prev.q }, NQ, via, W)) avisos++;
+          prev = { via, q }; ult = lanListo;
+        }
+        // la alternativa deja de servir (ble malo) con lan suelto: vuelve al instante
+        const ah2 = T0 + 600000 + 1000; Date.now = () => ah2;
+        vuelta = bleStartup._caminoListo.call(ctx, NQ, 'lan') === false; // todavía suelto o no: se mide abajo
+        ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: { ble: true }, inter: { lan: true }, bueno: {} });
+        vuelta = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+      } finally { Date.now = real; }
+      r.F5_o1_oscila = cambios <= 4 && avisos <= 4 && cambios > 0 && vuelta === true;
+      if (!r.F5_o1_oscila) r.f5o1 = { cambios, avisos, vuelta };
+    }
+    // F8 v3 (roja del validador 22:28): lan cae y vuelve cada 10 s durante 10 min con ble bueno → la vuelta pasa por puedeCambiar: ≤4 cambios
+    // VOLUNTARIOS (vueltas), el camino no se cierra en las caídas (lan caído = false al instante), y si ble deja de servir lan vuelve al instante
+    {
+      const ctx = { _rutaHechos: null, _caminoViejo: () => true, _lanCaidoNota: bleStartup._lanCaidoNota }, real = Date.now, T0 = real.call(Date);
+      let trans = 0, ult = null, vol = 0, caidaOk = true, instante = null, solo = null, sinProbar = null;
+      try {
+        for (let k = 0; k < 60; k++) {
+          const ahora = T0 + k * 10000; Date.now = () => ahora;
+          const lanArriba = k % 2 === 0; // cae en los impares, vuelve en los pares
+          if (!lanArriba && k > 0) ctx._lanCaidoNota(NQ);
+          ctx._rutaHechos = () => ({ lan: lanArriba, ble: true, net: false, gw: false, malo: {}, inter: {}, bueno: { ble: true } });
+          const l = bleStartup._caminoListo.call(ctx, NQ, 'lan');
+          if (!lanArriba && l !== false) caidaOk = false;
+          if (ult !== null && l !== ult) trans++;
+          ult = l;
+        }
+        vol = (ctx._rutaCr.get(NQ).cambios || []).filter(c => c.voluntario).length;
+        // ble malo: la vuelta es inmediata aunque no haya pasado la permanencia
+        const t2 = T0 + 600000 + 1000; Date.now = () => t2; ctx._lanCaidoNota(NQ);
+        ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: { ble: true }, inter: {}, bueno: {} });
+        instante = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+        // lan es el único camino: vuelve siempre
+        ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: false, net: false, gw: false, malo: {}, inter: {}, bueno: {} });
+        solo = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+        // ble con clave sin probar (sinProbar) no cuenta como «otro camino listo» (E2 cond. 5): lan vuelve al instante, sin retención
+        ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: {}, inter: {}, bueno: { ble: true }, sinProbar: { ble: true } });
+        sinProbar = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+      } finally { Date.now = real; }
+      r.F8_v3_vuelta = vol <= 4 && vol > 0 && trans <= 8 && caidaOk && instante === true && solo === true && sinProbar === true;
+      if (!r.F8_v3_vuelta) r.f8v3 = { vol, trans, caidaOk, instante, solo, sinProbar };
+    }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
       const QS = new CalidadLive(bq);
@@ -351,6 +435,29 @@ const { importSrc } = require('./srcmod');
       clearInterval(QS._rafTimer);
       r.F5_sonda_sin_medida = (sin == null || sin === '') && con === 'b';
       if (!r.F5_sonda_sin_medida) r.f5son = { sin, con };
+    }
+    // F5 e4 (roja, diag 3224): yo «b» pero lo enviado por Bluetooth sigue sin ✓ pasado sinAckMs (8 s) = INTERMEDIO propio; con su «m» de pista
+    // basta 5 s para dejarlo (interSostenido). Con ✓ a tiempo (2 s) sigue «b».
+    {
+      let sa = 2000; const be = { ...bq, _linkView: new Map([[NQ, { state: 'LISTO', rttMs: 80 }]]), _bleSinAvanceMs: () => sa };
+      const QE = new CalidadLive(be); const T0 = Date.now();
+      QE.tick(T0); const b1 = QE.rangoDe(NQ, 'ble');
+      sa = 9000; QE.tick(T0 + 1000); const i1 = QE.rangoDe(NQ, 'ble');
+      QE.onPeer({ type: 'cq', from: NQ, ts: Date.now() + 2000, c: 'ble', r: 'm', alt: [] }, MQ);
+      QE.tick(T0 + 2000); const sost = [QE.interSostenido(NQ, 'ble', T0 + 1000 + 4000), QE.interSostenido(NQ, 'ble', T0 + 1000 + 5000)];
+      clearInterval(QE._rafTimer);
+      r.F5_acuse_asimetrico = b1 === 'b' && i1 === 'i' && !sost[0] && sost[1];
+      if (!r.F5_acuse_asimetrico) r.f5ac = { b1, i1, sost };
+    }
+    // F5 e5 (roja): la cabecera colorea el camino con rangoVisible y avisa SOLO si el anterior iba lento (i/m) y el camino cambia
+    {
+      const { viaRango, viaCambioLento } = await importSrc('ui/via_calidad.js');
+      const W = { wifi: 'Wi-Fi', internet: 'Internet', bluetooth: 'Bluetooth' }, cal = { rangoVisible: (n, c) => (c === 'ble' ? 'i' : c === 'lan' ? 'b' : null) };
+      const ok1 = viaRango('bluetooth', NQ, cal) === 'i' && viaRango('wifi', NQ, cal) === 'b' && viaRango('internet', NQ, cal) === '' && viaRango('jump', NQ, cal) === '' && viaRango('wifi', NQ, null) === '';
+      const c1 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'i' }, NQ, 'wifi', W), c2 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'b' }, NQ, 'wifi', W);
+      const c3 = viaCambioLento({ cid: 'otro', via: 'bluetooth', q: 'm' }, NQ, 'wifi', W), c4 = viaCambioLento({ cid: NQ, via: 'bluetooth', q: 'm' }, NQ, 'none', W);
+      r.F5_cabecera_aviso = ok1 && !!c1 && c1.a === 'Bluetooth' && c1.b === 'Wi-Fi' && c2 === null && c3 === null && c4 === null && viaCambioLento(null, NQ, 'wifi', W) === null;
+      if (!r.F5_cabecera_aviso) r.f5cab = { ok1, c1, c2, c3, c4 };
     }
     if (!r.Q16_acuse_rapido_gana) r.q16 = { antes, despues, luego: QQ.pistaDe(NQ, 'ble') };
   }

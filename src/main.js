@@ -188,6 +188,7 @@ try { btFrozenNoteInstall(); } catch (e) {} // fase 2 de Bluetooth, paso 3: lín
 import { phoneSleepInstall } from './ui/phone_sleep.js'; // COLA 22: «tu teléfono duerme a NEXO»
 try { phoneSleepInstall(); } catch (e) {}
 import { silencedInstall } from './ui/silenced.js'; // COLA 22: «tu teléfono silencia a NEXO» (canal de avisos apagado, No molestar)
+import { viaRango, viaCambioLento } from './ui/via_calidad.js'; // F5 e5: color del ícono del camino + aviso «Conexión lenta»
 try { silencedInstall(); } catch (e) {}
 appSetupUse({ /* [pegamento] */ initializeNexoApp: initializeNexoApp });
 pickersUse({ /* [pegamento] */ _sendAttachment: _sendAttachment, _sendBigFile: _sendBigFile });
@@ -317,7 +318,7 @@ function _viaFade(el, html) {
   el.classList.remove('via-fade'); clearTimeout(_viaFadeT);
   _viaFadeT = setTimeout(function() { el.classList.add('via-fade'); }, VIA_FADE_MS);
 }
-var _viaNow = '';
+var _viaNow = '', _viaQ = '', _viaPrev = null; // F5 e5: _viaQ = rango visible del camino actual; _viaPrev = {cid, via, q} del refresco anterior
 function _viaTap(e) {
   try { e.stopPropagation(); var el = document.getElementById('chat-via-ico'); if (el) { el.classList.remove('via-fade'); clearTimeout(_viaFadeT); if (VIA_FADE_MS) _viaFadeT = setTimeout(function() { el.classList.add('via-fade'); }, 3000); }
     var msg = _VIA_HELP[_viaNow]; if (msg) _showInfoToast(msg, 3500); } catch (x) {}
@@ -329,7 +330,7 @@ function _viaSlot(html, text) {
   if (!el && hd) { el = document.createElement('div'); el.id = 'chat-via-ico'; el.addEventListener('click', _viaTap); hd.appendChild(el); }
   if (!el) return;
   el.innerHTML = html; el.title = text || ''; // SVG estático (sin datos del remitente)
-  el.setAttribute('role', 'button'); el.dataset.via = _viaNow || '';
+  el.setAttribute('role', 'button'); el.dataset.via = _viaNow || ''; el.dataset.q = _viaQ || ''; // F5 e5: b azul · i amarillo · m rojo
   hd.classList.add('has-via');
   _viaFade(el, html);
 }
@@ -349,6 +350,14 @@ function _refreshLinkSubtitle() {
     var av = bi.calidad && typeof bi.calidad.aviso === 'function' ? bi.calidad.aviso(cid) : null;
     if (av) { var avt = av.alt ? _t('cq_weak_alt', 'Señal débil · preparando otro camino') : _t('cq_weak_none', 'Señal débil · sin otro camino'); r = Object.assign({}, r, { note: '<span class="via-weak">⚠ ' + avt + '</span>', text: (r.text ? r.text + ' · ' : '') + avt }); }
   } catch (eAv) {}
+  // F5 e5: color del ícono por MI medida + la pista del par (b azul · i amarillo · m rojo) y aviso al cambiar de camino por lentitud
+  var q = viaRango(via, cid, bi.calidad);
+  try {
+    var cl = viaCambioLento(_viaPrev, cid, via, _VIA_WORD);
+    if (cl) _showInfoToast(_t('cq_lento_cambia', 'Conexión lenta por %a: cambiando a %b').replace('%a', cl.a).replace('%b', cl.b), 4000);
+    _viaPrev = { cid: cid, via: via, q: q };
+  } catch (eQ) {}
+  _viaQ = q;
   _viaNow = via;
   _viaSlot(r.ico, r.text);
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)

@@ -5,6 +5,7 @@ import { _showInfoToast } from './toast.js';
 import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
+import { nuevo as rutaNuevo, puedeCambiar, anotarCambio, RUTA } from '../core/ruta/contacto_ruta.js'; // F5 e3 o1: anti-oscilación de la bajada por calidad
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
@@ -241,6 +242,7 @@ export const bleStartup = {
     try {
       if (this.lan && typeof this.lan.llego === 'function') { h.lan = !!this.lan.llego(nx); lst = h.lan && typeof this.lan.estado === 'function' ? this.lan.estado(nx) : null; }
       else h.lan = !!(this.lan && this.lan.canReach(nx));
+    try { var mo = this.lan && typeof this.lan.motivoCorte === 'function' ? this.lan.motivoCorte(nx) : ''; if (mo) h.motivo = { lan: mo }; } catch (e) {} // F8: el último motivo de corte del Wi-Fi local, para ENL-
     } catch (e) { _rutaErr(this, 'lan.canReach', e); }
     var gracia = false; try { inet = !!(this.net && this.net.canReach(nx)); if (!inet && this.net && typeof this.net.enGracia === 'function' && this.net.enGracia(nx)) inet = gracia = true; } catch (e) { _rutaErr(this, 'net.canReach', e); } // (a)(5): la gracia de «Sin relés» no suelta NET
     h.internetCuenta = inet ? this._internetCuenta(nx) : true; // 14 E6b: hecho nuevo; si no cuenta, internet no es camino a él
@@ -276,19 +278,14 @@ export const bleStartup = {
     // Grande 14 E2, CAMBIOS (1) a38bf0a: cuánto lleva el Bluetooth SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace):
     // con datos de pago, pasado sinAckMs elegir() sube a internet (que llegue manda sobre el ahorro). Sin esto nunca subía.
     if (bt && !(opts && opts.ligero)) { // E6a1 (CAMBIOS 7b3c49d del validador, 2): _caminoListo no recorre lo pendiente
-      try {
-        var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
-        var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
-        // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
-        if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
-        // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
-        // ble_ack.js hasActiveTransferOn
-        if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
-        if (viejo) h.sinAvance = { ble: Math.max(0, Date.now() - viejo) };
-      } catch (e) { _rutaErr(this, 'sinAvance', e); }
+      try { var sav = this._bleSinAvanceMs(bt); if (sav != null) h.sinAvance = { ble: sav }; } catch (e) { _rutaErr(this, 'sinAvance', e); }
     }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
+    // F5 e3: «intermedio sostenido» (mi medida) por camino; solo vale para soltarlo si hay una alternativa BUENA y gratis (Wi-Fi o Bluetooth)
+    if (cal && typeof cal.interSostenido === 'function') { h.inter = {}; ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.inter[c] = !!cal.interSostenido(nx, c, Date.now()); } catch (e) {} } }); }
+    // F5 e3 (APR a0b36db): la alternativa cuenta como «buena» solo con MI rango 'b' medido (sin medida o 'i' reciente no basta)
+    if (cal && typeof cal.rangoDe === 'function') { h.bueno = {}; ['lan', 'ble'].forEach(function(c) { if (h[c]) { try { h.bueno[c] = cal.rangoDe(nx, c) === 'b'; } catch (e) {} } }); }
     if (h.ble && cal && typeof cal._enPruebaBle === 'function') { try { h.prueba = { ble: !!cal._enPruebaBle(nx) }; } catch (e) {} } // diag 3302
     if (lst && (lst.recheck || lst.gracia)) { h.prueba = h.prueba || {}; h.prueba.lan = true; }
     if (lst && lst.degradado) h.malo.lan = true;
@@ -329,9 +326,64 @@ export const bleStartup = {
     var sp = h.sinProbar || {};
     var otros = ['lan', 'ble', 'net', 'gw'].filter(function(c) { return c !== camino && h[c] && !sp[c]; }), malo = h.malo || {}, pr = h.prueba || {};
     if (!otros.length) return true;
+    // F8 v3 (validador 22:28): la VUELTA de lan tras un corte (marca de _lanDown) es un cambio voluntario por calidad: pasa por `puedeCambiar`
+    // (60 s de permanencia, ≤4 voluntarios en 10 min con ese contacto) para que un Wi-Fi que cae y vuelve cada ~10 s no haga bailar la ruta.
+    // Mientras se retiene sale por el otro (Bluetooth) sin cerrar nada; si Bluetooth no sirve (malo) o lan es el único, vuelve al instante.
+    if (camino === 'lan' && this._rutaCr) {
+      var cr3 = this._rutaCr.get(nx), s3 = cr3 && cr3.e3;
+      if (s3 && s3.lanRet) {
+        var ble3 = otros.indexOf('ble') >= 0 && !(h.malo && h.malo.ble), t3 = Date.now();
+        if (!ble3) s3.lanRet = false;
+        else {
+          var nv3 = cr3.cambios.filter(function(c) { return c.voluntario && t3 - c.at < RUTA.FRENO_VENTANA_MS; }).length;
+          if (!puedeCambiar(cr3, 'texto', 'CALIDAD', t3).ok || nv3 >= RUTA.FRENO_MAX) return false;
+          anotarCambio(cr3, 'texto', 'otro', 'lan', 'CALIDAD', t3); s3.lanRet = false;
+        }
+      }
+    }
     if (pr[camino] && camino === 'lan') return false;
     if (malo[camino] && otros.some(function(c) { return !malo[c]; })) return false;
+    // F5 e3: intermedio sostenido (mío) + alternativa Wi-Fi/Bluetooth buena (ni mala ni intermedia): se suelta ANTES del rojo
+    var it = h.inter || {}, bu = h.bueno || {};
+    var raw = !!(it[camino] && otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && !it[c] && bu[c] === true; }));
+    // validador F5 e3 o1: soltar y volver son cambios voluntarios por calidad: pasan por `puedeCambiar` (60 s de permanencia, ≤4 cambios
+    // en 10 min con ese contacto) para que un camino que oscila i/b cada 10 s no haga bailar la ruta ni el aviso «Conexión lenta». Si la
+    // alternativa ya no sirve (mala o sin medida) se vuelve al instante (causa CAIDA: forzosa, nunca retenida).
+    var mapa = this._rutaCr || (this._rutaCr = new Map()), cr = mapa.get(nx);
+    if (!cr) { cr = rutaNuevo(nx); mapa.set(nx, cr); if (mapa.size > 400) mapa.delete(mapa.keys().next().value); }
+    var st = cr.e3 || (cr.e3 = {}), ahora = Date.now(), suelto = !!st[camino];
+    if (raw !== suelto) {
+      var sirve = otros.some(function(c) { return (c === 'lan' || c === 'ble') && !malo[c] && bu[c] === true; });
+      if (suelto && !sirve) { anotarCambio(cr, 'texto', 'otro', camino, 'CAIDA', ahora); st[camino] = suelto = false; }
+      else {
+        var nv = cr.cambios.filter(function(c) { return c.voluntario && ahora - c.at < RUTA.FRENO_VENTANA_MS; }).length;
+        if (puedeCambiar(cr, 'texto', 'CALIDAD', ahora).ok && nv < RUTA.FRENO_MAX) { anotarCambio(cr, 'texto', suelto ? 'otro' : camino, suelto ? camino : 'otro', 'CALIDAD', ahora); st[camino] = suelto = raw; }
+      }
+    }
+    if (suelto) return false;
     return true;
+  },
+  // F8 v3: lan cayó (lo llama _lanDown): la caída es forzosa (CAIDA, nunca retenida) y deja la marca `lanRet` para que la vuelta pase por puedeCambiar
+  _lanCaidoNota(nx) {
+    try {
+      var mapa = this._rutaCr || (this._rutaCr = new Map()), cr = mapa.get(nx);
+      if (!cr) { cr = rutaNuevo(nx); mapa.set(nx, cr); if (mapa.size > 400) mapa.delete(mapa.keys().next().value); }
+      var st = cr.e3 || (cr.e3 = {});
+      if (!st.lanRet) anotarCambio(cr, 'texto', 'lan', 'otro', 'CAIDA', Date.now());
+      st.lanRet = true;
+    } catch (e) { _rutaErr(this, 'lanCaidoNota', e); }
+  },
+  // Cuánto lleva el Bluetooth `bt` SIN ✓ de lo que salió por él (lo pendiente más viejo de ese enlace); null si no hay nada pendiente.
+  // F5 e4: lo usan _rutaHechos (sinAvance) y calidad_live (mi medida: «b» sin acuse en sinAckMs = intermedio, diag 3224).
+  _bleSinAvanceMs(bt) {
+    var ak = this.ackSystem, pa = ak && ak.pendingAcks, os = ak && ak.outgoingStreams, viejo = 0, ndb = _normMac(bt);
+    var mas = function(t) { if (t > 0 && (!viejo || t < viejo)) viejo = t; };
+    // textos sin ✓ (no las copias con `dst`, que van por él hacia otro: puente o grupo)
+    if (pa && typeof pa.forEach === 'function') pa.forEach(function(e) { if (e && !e.raw && !e.dst && _normMac(e.deviceId) === ndb) mas(e.sentAt); });
+    // CAMBIOS (1) 88b604c: archivos y textos largos van por outgoingStreams: desde su último ACK (o su arranque), el criterio de
+    // ble_ack.js hasActiveTransferOn
+    if (os && typeof os.forEach === 'function') os.forEach(function(st) { var md = st && st.meta; if (st && !st.aborted && !st.dst && !(md && (md.dst || md.fwd || md.type === 'fenix')) && _normMac(st.deviceId) === ndb) mas(st.lastAckAt || st.startTime); }); // no las copias para otro (dst/fwd) ni el respaldo Fénix (cond. 3 de 4eb2f59: mismo criterio que ble_ack _peerResumes/_isFenixTx)
+    return viejo ? Math.max(0, Date.now() - viejo) : null;
   },
   // La decisión de `elegir()` y el enlace de su carril ({ e, h, id }). Deja en el registro el salto por calidad (como antes) y la línea
   // CAMB del diagnóstico v2 cuando la decisión con ese contacto cambia.
