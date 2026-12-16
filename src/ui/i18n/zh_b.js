@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "由 {name} 带来的历史记录，未验证",
   req_name_unv: "名称未验证",
   chat_e2e_nonear: "⚠️ 未经近距离验证即添加：没有人当面确认 {name} 就是本人。点按并比对安全号码。",
+  vid_unavail: "视频不可用 · 点按重试",
 };

@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "Historial traído por {name}, sin verificar",
   req_name_unv: "Nombre sin comprobar",
   chat_e2e_nonear: "⚠️ Agregado sin prueba de cerca: nadie comprobó en persona que {name} sea quien dice. Toca y comparen el número de seguridad.",
+  vid_unavail: "Vídeo no disponible · toca para reintentar",
 };

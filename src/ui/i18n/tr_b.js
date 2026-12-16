@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "Geçmişi {name} getirdi, doğrulanmadı",
   req_name_unv: "Ad doğrulanmadı",
   chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
+  vid_unavail: "Video kullanılamıyor · tekrar denemek için dokun",
 };

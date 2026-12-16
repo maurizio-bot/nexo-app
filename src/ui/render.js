@@ -5,7 +5,7 @@
  */
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
-import { _b64ToBlob } from './video_tools.js';
+import { _b64ToBlob, _vidNoDisp } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
 import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
@@ -488,13 +488,14 @@ export function _renderMessage(msg, skipSave) {
           if (!videoWrapper.dataset.lazyRef || videoWrapper.dataset.src) { cb(videoWrapper.dataset.src); return; }
           if (vidWait) { vidWait.push(cb); return; }
           vidWait = [cb]; videoWrapper.dataset.loading = '1'; videoWrapper.style.opacity = '0.6';
+          var malV = videoWrapper.querySelector('.video-unavail'); if (malV) malV.remove(); // reintento: fuera el aviso de la vez anterior
           var fin = function() {
             videoWrapper.style.opacity = ''; delete videoWrapper.dataset.loading;
             var w = vidWait || []; vidWait = null;
             w.forEach(function(f) { f(videoWrapper.dataset.src || ''); });
           };
           vaultLoadFile(videoWrapper.dataset.lazyRef).then(function(b64) {
-            if (!b64) console.warn('[VIDEO] el vídeo ya no está en el teléfono');
+            if (!b64) { console.warn('[VIDEO] el vídeo ya no está en el teléfono'); _vidNoDisp(videoWrapper); }
             else {
               try {
                 var u = URL.createObjectURL(_b64ToBlob(b64, vMime)); _objectURLRegistry.push(u);
@@ -502,7 +503,7 @@ export function _renderMessage(msg, skipSave) {
               } catch (vErr2) { console.warn('[VIDEO] No se pudo preparar el vídeo:', vErr2 && vErr2.message); }
             }
             fin();
-          }).catch(fin);
+          }).catch(function() { _vidNoDisp(videoWrapper); fin(); });
         };
         registerViewerSource(videoWrapper, 'video', vidSrc);
         videoWrapper.onclick = function(e) {

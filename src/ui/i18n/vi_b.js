@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "Lịch sử do {name} mang đến, chưa xác minh",
   req_name_unv: "Tên chưa được xác minh",
   chat_e2e_nonear: "⚠️ Được thêm mà không có bằng chứng ở gần: chưa ai kiểm tra trực tiếp {name} có đúng là người đó không. Chạm và so sánh số bảo mật.",
+  vid_unavail: "Không có video · chạm để thử lại",
 };

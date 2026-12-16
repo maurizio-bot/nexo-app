@@ -732,4 +732,5 @@ export default {
   grp_hist_by: "History brought by {name}, not verified",
   req_name_unv: "Name not verified",
   chat_e2e_nonear: "⚠️ Added without proof of proximity: nobody checked in person that {name} is who they say. Tap and compare the security number.",
+  vid_unavail: "Video unavailable · tap to retry",
 };
