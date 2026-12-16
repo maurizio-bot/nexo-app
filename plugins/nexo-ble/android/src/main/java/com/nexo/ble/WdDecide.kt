@@ -22,6 +22,8 @@ object WdDecide {
     const val JOIN_TIMEOUT_MS = 20_000L
     /** Tope para que Android confirme que el grupo anterior se quitó antes de crear el nuevo. */
     const val REMOVE_WAIT_MS = 3_000L
+    /** F22-3: vigilante del receptor: si createGroup/requestGroupInfo no contestan en este rato, falla con WD_HOST_TIMEOUT (el que envía sigue por otro camino). */
+    const val HOST_WATCH_MS = 15_000L
 
     sealed class Paso {
         data class Reintentar(val enMs: Long, val canalNuevo: Boolean) : Paso()

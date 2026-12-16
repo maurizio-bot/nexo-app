@@ -76,7 +76,7 @@ var PEER_BUSY_RE = /el otro no puede \(ocupado\)/i;
 //          WD_CONNECT, WD_TIMEOUT, WD_SEND, WD_SEND_STUCK, WD_SOCKET, WD_UNAVAILABLE, WD_OTHER
 //  WDP_* = lo dijo el otro en su «wn»: WDP_BUSY, WDP_UNSUPPORTED, WDP_WIFI_OFF, WDP_PERM, WDP_GROUP, WDP_SIZE, WDP_NO_KEY,
 //          WDP_NOT_CONTACT, WDP_HAVE (ya lo tiene), WDP_NO_DIRECT, WDP_OTHER
-var PEER_CODE = { 'WD_BUSY': 'WDP_BUSY', 'WD_WIFI_OFF': 'WDP_WIFI_OFF', 'WD_PERM': 'WDP_PERM', 'WD_GROUP': 'WDP_GROUP', 'WD_UNSUPPORTED': 'WDP_UNSUPPORTED', 'WD_UNAVAILABLE': 'WDP_UNSUPPORTED' };
+var PEER_CODE = { 'WD_BUSY': 'WDP_BUSY', 'WD_WIFI_OFF': 'WDP_WIFI_OFF', 'WD_PERM': 'WDP_PERM', 'WD_GROUP': 'WDP_GROUP', 'WD_HOST_TIMEOUT': 'WDP_GROUP', 'WD_UNSUPPORTED': 'WDP_UNSUPPORTED', 'WD_UNAVAILABLE': 'WDP_UNSUPPORTED' };
 // El código de un error (o de un texto, como respaldo para builds anteriores)
 export function wdCodigo(e) {
   var code = e && typeof e === 'object' ? e.code : null;

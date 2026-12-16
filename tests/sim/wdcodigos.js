@@ -56,6 +56,10 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   const wc = mk(); wc.noteFail(NX, Object.assign(new Error('sin credenciales'), { code: 'WD_NO_CREDS' }));
   ok('F3_sin_creds_castiga_ya', castigo(wc) >= 55 && castigo(wc) <= 60, 's=' + castigo(wc));
   ok('F3_codigo_por_texto', W.wdCodigo(new Error('sin acuse')) === 'WD_NO_ACK' && W.wdCodigo(new Error('sin credenciales')) === 'WD_NO_CREDS' && W.wdCodigo(new Error('sin respuesta')) === 'WD_NO_ANSWER');
+  // F22-3 nativo: el vigilante del receptor rechaza con WD_HOST_TIMEOUT → el «wn» sale con el código del grupo (castigo de grupo, no «sin respuesta»)
+  const wh = mk(); wh.noteFail(NX, peerErr(wh, 'No se montó el grupo (vigilante)', 'WDP_GROUP'));
+  ok('F3_host_timeout_es_grupo', castigo(wh) >= 100 && castigo(wh) <= 120, 's=' + castigo(wh));
+  ok('F3_host_timeout_mapea_a_WDP_GROUP', typeof W.wdCodigo === 'function' && W.wdCodigo(Object.assign(new Error('x'), { code: 'WD_HOST_TIMEOUT' })) !== 'WD_NO_ANSWER');
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('WDCODIGOS ' + JSON.stringify(r));

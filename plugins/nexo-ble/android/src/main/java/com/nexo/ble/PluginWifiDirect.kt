@@ -180,7 +180,8 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         remLog("WARN", "WIFI_DIRECT", "No se monta el grupo para $transferId: Wi-Fi Direct ocupado con ${wdTurno.quien()}")
         call.reject("Wi-Fi Direct ocupado", "WD_BUSY"); return
     }
-    fun ko(msg: String, code: String) { wdTurno.soltar("in", transferId); call.reject(msg, code) }
+    var hostDone = false   // F22-3: lo resuelve el grupo creado o un fallo; el vigilante de abajo solo actúa si ninguno llegó
+    fun ko(msg: String, code: String) { if (hostDone) return; hostDone = true; wdTurno.soltar("in", transferId); call.reject(msg, code) }
     val tHost0 = System.currentTimeMillis()   // 3258: cuánto tarda en montarse el grupo (con sus reintentos)
     val apStart = wdApMhz()
     val failReasons = StringBuilder()
@@ -203,6 +204,8 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
                     wdServer = server
                     wdServerFor = transferId
                     remLog("INFO", "WIFI_DIRECT", "Grupo creado para $transferId, puerto ${server.localPort}")
+                    if (hostDone) { try { server.close() } catch (e: Exception) {}; wdServer = null; wdServerFor = null; return }
+                    hostDone = true
                     call.resolve(JSObject().put("ssid", name).put("passphrase", pass).put("port", server.localPort)
                         .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart))
                     // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
@@ -255,6 +258,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         }
     }
     mainHandler.post { start(0) }
+    mainHandler.postDelayed({ if (!hostDone) { remLog("WARN", "WIFI_DIRECT", "El grupo de $transferId no se montó en ${WdDecide.HOST_WATCH_MS / 1000} s: se avisa al que envía"); wdTearDown(); ko("No se montó el grupo (vigilante)", "WD_HOST_TIMEOUT") } }, WdDecide.HOST_WATCH_MS)
 }
 
 // Auditoría 23-11 (T-L1, T-F8, T-E1; PayloadNet): conexiones en bucle hasta la buena (id + token + EXACTAMENTE el tamaño de la
