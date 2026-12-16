@@ -18,6 +18,12 @@ Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por 
 - L9 baja · presencia/almacenamiento/hardening · S19, S20, S23 resto, S24, S5 resto · net_pres, ble_ui/links, crypto_vault, diag_v2 · CONF S20/S5 · mediano
 - L10 espera textos del dueño: F10, F11, F15, F24, F28, F29; S7, S8, S9, S15, S25 · L11 bloqueados/diseño: F25, F26.
 
+## Ahora — A21 (hilo del proyecto, abierta por el coordinador 16-12 06:43 UTC; revisora session_011rdCWWGDuJR5PSYGoCygME; contenedor SIN Chromium: sin zona, subo sin sello)
+- **S5 resto → claude/s17-s5r bfc85d6** (sobre lote1 a8272a0; diseño docs/diseños_grandes/s5_resto.md, que sigue esperando APR + CONF cripto). **Roja antes 33f5bad** (AtRestS4Test.kt): s5rA (v3 + manifiesto y .bak dañados + archivo vivo borrado), s5rA2 (v3 + ancla de Keystore ilegible + borrado) y s5rC (v3 + manifiesto vuelto atrás + borrado) FALLAN sin el arreglo (devolvían null); s5rB (sin v3 → null) y s5rD (manifiesto bien, nombre nunca escrito → null) verdes antes y después. **Código** (≤ 10 líneas): `AtRestManifiesto.vivo()` da SI/NO/NO_SE (NO_SE = INCOMPLETO, ROLLBACK o vista que lanza; NUEVO = NO); `AtRestStore.leer` con NO_SE y v3 (marca ilegible = puesta) lanza REPOSO_FALTA + onDamaged; sin v3, como antes; escribir no cambia; nada se borra. Pruebas JVM: todas las AtRest* verdes; las 20 NetBg*/NetChunkSpool/NetOutbox/OutboxRitmo fallan IGUAL sin el arreglo (falta el ayudante node de netbg aquí, no es esto). Falta: zona sobre lote1 (revisora) + APR + CONF del diseño y del diff. Conducta de borde a mirar en la APR: con manifiesto ilegible y v3, también un nombre que nunca existió da REPOSO_FALTA (falla cerrado; ya estamos en el flujo «Datos protegidos incompletos», sin bucle). NOVEDADES sin tocar (tope 500 por idioma: la línea la pone la revisora en el cierre).
+- **S22** claude/s17-s22 af5387f (A20): revisada, la prueba de fijación es correcta (ble_ack_incoming.js:759-771 gasta el número solo tras firma válida); solo falta zona de la revisora; si estorba, se descarta (S22 ya cerrado por srvencida.js:75).
+- **S16** claude/s17-s16 b3e06b1: sin código pendiente; falta zona sobre lote1 + CONF (caminos).
+- Siguiente: lo que asigne la revisora (L9 resto: S20 residual, S23/S24 hechos).
+
 ## Ahora — A20 (hilo del proyecto, abierta por el coordinador 16-12 06:24 UTC; revisora session_011rdCWWGDuJR5PSYGoCygME; send_message a la revisora me lo rechaza: leer aquí)
 
 ### A20 06:50 UTC — RELEVO (ctx ~150k): lo último, para la sucesora
