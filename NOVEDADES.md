@@ -7,12 +7,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Llamadas de grupo más seguras: quien colgó, fue quitado o no contestó ya no puede volver a entrar con la llave anterior; necesita una invitación nueva.
+- Grupos: cuando cambia la llave del grupo, quien salió ya no la recibe y no se aceptan llaves viejas ni con fecha del futuro.
+- Camino más estable: si una conexión va y viene, la app no salta de un camino a otro a cada rato; y te avisa con color cuando la conexión va lenta.
 </es-419>
+<it-IT>
+- Chiamate di gruppo più sicure: chi ha riagganciato, è stato rimosso o non ha risposto non può rientrare con la chiave precedente; serve un nuovo invito.
+- Gruppi: quando cambia la chiave del gruppo, chi è uscito non la riceve e non si accettano chiavi vecchie o con data futura.
+- Percorso più stabile: se una connessione va e viene, l'app non salta da un percorso all'altro di continuo; e ti avvisa col colore quando la connessione è lenta.
+</it-IT>
+<en-US>
+- Safer group calls: anyone who hung up, was removed or didn't answer can no longer rejoin with the previous key; they need a new invitation.
+- Groups: when the group key changes, whoever left doesn't get it, and old or future-dated keys are rejected.
+- Steadier path: if a connection comes and goes, the app no longer keeps jumping between paths; and a color warns you when the connection is slow.
+</en-US>
+<pt-BR>
+- Chamadas em grupo mais seguras: quem desligou, foi removido ou não atendeu não pode voltar com a chave anterior; precisa de um novo convite.
+- Grupos: quando a chave do grupo muda, quem saiu não a recebe e chaves antigas ou com data futura são recusadas.
+- Caminho mais estável: se uma conexão vai e volta, o app não fica pulando de um caminho para outro; e uma cor avisa quando a conexão está lenta.
+</pt-BR>
+<fr-FR>
+- Appels de groupe plus sûrs : qui a raccroché, a été retiré ou n'a pas répondu ne peut plus revenir avec l'ancienne clé ; il faut une nouvelle invitation.
+- Groupes : quand la clé du groupe change, qui est parti ne la reçoit pas et les clés anciennes ou datées du futur sont refusées.
+- Chemin plus stable : si une connexion va et vient, l'app ne saute plus sans cesse d'un chemin à l'autre ; une couleur prévient quand la connexion est lente.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -44,6 +62,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3518 (15-12-2026)
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 
 ### APK 3513 (15-12-2026)
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
