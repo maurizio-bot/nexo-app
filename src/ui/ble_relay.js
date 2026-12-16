@@ -837,8 +837,7 @@ export class BleRelay {
     }
     var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
     if (now - (dEnt.ts || 0) < wait) return;
-        // Espera creciente mientras no aparezca camino (45 s, 90 s, 3 min… máx. 10 min): no gastar batería
-    var nwait = Math.min(600000, wait * 2);
+    var nwait = Math.min(600000, wait * 2); // espera creciente sin camino (45 s…10 min)
     if (!self._discoverAt.has(d) && self._discoverAt.size >= MAPAS_MAX.disc) { var _full = true, _mx = DISCOVER_THROTTLE_MS; self._discoverAt.forEach(function(v) { if (now - v.ts >= v.wait) _full = false; if (v.wait > _mx) _mx = v.wait; }); if (_full) nwait = Math.min(600000, _mx); } // S26-mapas m1: mapa lleno y todo en espera: se busca UNA vez (lo propio nunca se salta) y entra con la espera más larga vista
     setTope(self._discoverAt, d, { ts: now, wait: nwait }, MAPAS_MAX.disc, function(k, v) { return now - v.ts < v.wait; }); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
