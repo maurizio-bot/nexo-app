@@ -86,6 +86,15 @@ const logs = [];
   const good3 = await forge(ss3.n, 0), good4 = await forge(ss4.n, 0);
   r.sr_n10_dos_seguidas_primera = (await trySr(good3)) === 1;
   r.sr_n10_dos_seguidas_segunda = (await trySr(good4)) === 1;
+  // S22 (PENDIENTES_15-12 P15, revisora 16-12 01:19, roja de fijación): N «sr» sin firma o mal firmadas con el número pedido NO lo gastan
+  // (ni lo marcan «repetida»): después la buena entra. Si una mala lo quemara, un vecino que oye el «ss» bloquearía la sincronía del contacto.
+  const ss5 = await askSs(), good5 = await forge(ss5.n, 0);
+  let malas = 0;
+  for (let i = 0; i < 3; i++) malas += await trySr({ t: 'sr', fr: peer, l: 0, n: ss5.n });
+  for (let i = 0; i < 3; i++) malas += await trySr(Object.assign({}, good5, { a: 'A'.repeat(String(good5.a || '').length || 24) }));
+  malas += await trySr(Object.assign({}, good5, { a: String(good5.a || '').slice(0, -2) + (String(good5.a || '').slice(-2) === 'AA' ? 'BB' : 'AA') }));
+  r.sr_s22_malas_no_gastan_numero = malas === 0 && !((AS._ssUsed && AS._ssUsed.get(peer)) || []).includes(ss5.n);
+  r.sr_s22_despues_la_buena_entra = (await trySr(good5)) === 1;
   AS._ssNonces && AS._ssNonces.clear();
   r.sr_n10_sin_ss_ignorado = (await trySr(good2)) === 0;            // nadie se lo pidió
   AS._contactOf = oContact;
