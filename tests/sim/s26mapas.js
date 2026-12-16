@@ -37,7 +37,7 @@ const { importSrc } = require('./srcmod');
   const ultimo = nx(1399), nuevo = nx(5000);
   const a0 = rq; R1.discover(ultimo, true); const repetido = rq === a0; R1.discover(nuevo, true); await new Promise((res) => setTimeout(res, 20));
   ok('R1a_discoverAt_tope_y_alineado', R1._discoverAt.size <= M.disc && !R1._discoverWait && [...R1._discoverAt.values()].every((e) => typeof e.ts === 'number' && e.wait > 0), R1._discoverAt.size);
-  ok('R1b_repetido_y_nuevo_con_mapa_en_espera_no_emiten_ni_pierden_freno', repetido && rq === a0 && R1._discoverAt.has(nx(1000)) && !R1._discoverAt.has(nuevo), [repetido, rq, a0]);
+  ok('R1b_repetido_no_sale_y_nuevo_propio_con_mapa_en_espera_SI_con_espera_larga', repetido && rq === a0 + 1 && R1._discoverAt.has(nuevo) && R1._discoverAt.get(nuevo).wait >= 45000 && R1._discoverAt.size <= M.disc, [repetido, rq, a0]);
   const rq1 = rq; const ahora = Date.now(); R1._discoverAt.forEach((e) => { e.ts = ahora - e.wait - 1; }); R1.discover(nuevo, true); await new Promise((res) => setTimeout(res, 20));
   ok('R1c_vencidas_las_esperas_el_nuevo_si_sale', rq > rq1 && R1._discoverAt.size <= M.disc && R1._discoverAt.has(nuevo), [rq, rq1]);
   // R2 (b): 100 connects frescos y todos «en vuelo»: uno nuevo NO echa a ninguno (sin doble conexión) y no llama al nativo; uno ya en vuelo sigue deduplicado
