@@ -12,6 +12,7 @@ import { vaultLoadFile, vaultSetMessageFields } from '../vault/vault_manager.js'
 import { isGroupId } from './groups.js';
 import { bigToGroup } from './group_media.js';
 import { t } from './i18n.js';
+import { bigPctOut } from './big_pct.js'; // F13a: una sola barra al enviar
 import { isStoreBuild, isApkFile, displayFileName } from './store_flag.js'; // COLA 26: en Google Play no se instalan APK
 import { blobForUrl } from './blob_registry.js'; // 3162: el vídeo se guarda sin fetch de su blob: (la CSP no lo deja)
 import { viewerGestures, viewerSlide } from './media_swipe.js';
@@ -307,7 +308,7 @@ function _bigs() { return window.bleInterface && window.bleInterface.bigFiles; }
 function _bigText(card) {
   var b = _bigs(), id = card.dataset.bigId, own = card.dataset.bigOwn === '1', size = card.dataset.bigSize || '';
   var s = b && b.state(id);
-  var pct = s && s.total ? Math.min(100, Math.floor((s.bytes || 0) * 100 / s.total)) : 0;
+  var pct = s && s.total ? bigPctOut(s) : 0; // F13a: una sola barra al enviar (preparar 0–40 %, enviar 40–100 %)
   var head = size ? size + ' · ' : '';
   if (!s) return head + (own ? t('media_tap_open', 'Toca para abrir') : t('media_waiting_file', 'Esperando el archivo · Toca para pedirlo'));
   if (s.state === 'preparing') return head + t('media_preparing', 'Preparando ') + pct + ' %';
