@@ -5,7 +5,7 @@
  *  - el PIN de Fénix (ponerlo con 1 contacto, de 8 a 12 cifras; pedirlo al recuperar si la cuenta lo usa y, tras uno equivocado, decir
  *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12);
  *  - S7a (seguridad 3341, fq/H4; texto APROBADO por el dueño): en el guardián, una tarjeta POR petición con su código de 6 cifras
- *    («El código coincide» / «No coincide»; el nombre «dice llamarse», sin verificar); en el teléfono nuevo, el código a enseñar.
+ *    («El código coincide» / «No coincide»; solo el nombre que el guardián guardó, nunca el de quien pide); en el teléfono nuevo, el código a enseñar.
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
