@@ -937,7 +937,7 @@ export function armSentFallback(msgId, contactId) {
   }, (typeof window.NEXO_SENT_FALLBACK_MS === 'number') ? window.NEXO_SENT_FALLBACK_MS : SENT_FALLBACK_MS);
 }
 
-export function _updateMessageStatus(messageId, status) {
+export function _updateMessageStatus(messageId, status, nuevoIntento) {
   try {
     if (!messageId || !status) return;
     if (status === 'failed' || status === 'delivered' || status === 'read') clearSentFallback(messageId);
@@ -954,7 +954,7 @@ export function _updateMessageStatus(messageId, status) {
     // 24-11 (dueño, 3b-a): la ✓✓ del puntero de un archivo grande que aún no llegó se queda en ✓ hasta que llegue el archivo
     status = bigTickCap(messageId, status);
     var allowPending = status === 'pending' && (current === 'sending' || current === 'queued');
-    if (!allowPending && !_canUpgradeStatus(current, status)) {
+    if (!allowPending && !_canUpgradeStatus(current, status, nuevoIntento)) {
       return;
     }
     statusEl.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed', 'nx-pct');

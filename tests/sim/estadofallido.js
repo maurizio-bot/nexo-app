@@ -19,6 +19,11 @@ const { importSrc } = require('./srcmod');
   r.fallido_no_vuelve_a_pendiente = _canUpgradeStatus('failed', 'pending') === false && _canUpgradeStatus('failed', 'queued') === false;
   r.fallido_se_corrige_con_entregado = _canUpgradeStatus('failed', 'delivered') === true;
   r.fallido_se_corrige_con_leido = _canUpgradeStatus('failed', 'read') === true;
+  // c1 (revisora 10:18): «Intentar ya» es un intento NUEVO: failed→sending SOLO con la bandera, nunca failed→sent; y retryNow la manda
+  r.reintento_manual_vuelve_a_enviando = _canUpgradeStatus('failed', 'sending', true) === true && _canUpgradeStatus('failed', 'sent', true) === false;
+  const fsx = require('fs'), pth = require('path'), SRC = pth.resolve(__dirname, '..', '..', 'src', 'ui');
+  r.retryNow_pasa_la_bandera = /NEXO_updateMessageStatus\(msgId, 'sending', true\)/.test(fsx.readFileSync(pth.join(SRC, 'envio_estado.js'), 'utf8')) &&
+    /_canUpgradeStatus\(current, status, nuevoIntento\)/.test(fsx.readFileSync(pth.join(SRC, 'render.js'), 'utf8'));
   r.fallido_sigue_fallido = _canUpgradeStatus('failed', 'failed') === true;
   r.no_degrada_entregado = _canUpgradeStatus('delivered', 'sent') === false;
   r.resultado = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true) ? 'OK' : 'FALLO';

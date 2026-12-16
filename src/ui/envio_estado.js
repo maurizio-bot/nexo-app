@@ -262,7 +262,7 @@ export function retryNow(cid, msgId) {
   _stop(msgId);
   var div = _divOf(msgId);
   if (div) { _clearVisual(div); div._nxProgAt = 0; }
-  try { if (typeof window.NEXO_updateMessageStatus === 'function') window.NEXO_updateMessageStatus(msgId, 'sending'); } catch (e) {}
+  try { if (typeof window.NEXO_updateMessageStatus === 'function') window.NEXO_updateMessageStatus(msgId, 'sending', true); } catch (e) {} // true = intento nuevo: un ✕ vuelve a «enviando» (F31c c1)
   _send(cid, msgId, true);
   if (div) _stick(div, cid, msgId);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
   else _start(cid, msgId);
