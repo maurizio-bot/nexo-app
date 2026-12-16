@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Bitawan para alisin",
   cq_weak_alt: "Mahinang signal · naghahanda ng ibang ruta",
   cq_weak_none: "Mahinang signal · walang ibang ruta",
+  cq_lento_cambia: "Mabagal ang koneksyon sa %a: lumilipat sa %b",
   sol_title: "Sun mode",
   sol_sub: "Sa tirik na araw, lilipat ang app sa maliliwanag na kulay para mas madaling basahin.",
   sol_auto: "Automatic",

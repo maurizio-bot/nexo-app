@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Loslassen zum Entfernen",
   cq_weak_alt: "Schwaches Signal · anderer Weg wird vorbereitet",
   cq_weak_none: "Schwaches Signal · kein anderer Weg",
+  cq_lento_cambia: "Langsame Verbindung über %a: Wechsel zu %b",
   sol_title: "Sonnenmodus",
   sol_sub: "In direktem Sonnenlicht wechselt die App zu hellen Farben, damit du besser lesen kannst.",
   sol_auto: "Automatisch",

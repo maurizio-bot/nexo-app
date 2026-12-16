@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "離して削除",
   cq_weak_alt: "電波が弱い · 別の経路を準備中",
   cq_weak_none: "電波が弱い · 別の経路なし",
+  cq_lento_cambia: "%a の接続が遅い：%b に切り替え中",
   sol_title: "日差しモード",
   sol_sub: "直射日光の下では、読みやすいようにアプリが明るい色に切り替わります。",
   sol_auto: "自動",

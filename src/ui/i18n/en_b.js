@@ -407,6 +407,7 @@ export default {
   lv_swipe_go: "Release to remove",
   cq_weak_alt: "Weak signal · preparing another route",
   cq_weak_none: "Weak signal · no other route",
+  cq_lento_cambia: "Slow connection on %a: switching to %b",
   sol_title: "Sun mode",
   sol_sub: "In direct sunlight the app switches to light colors so it's easier to read.",
   sol_auto: "Automatic",
