@@ -195,6 +195,28 @@ const utf8 = (s) => new TextEncoder().encode(s);
   cS.handle({ type: 'ya', id: 'y2', c: await PX.e2eSealControl('ya', NB, NA, yo, { mac: '77:77:77:77:77:77', ch: 3, t: 'ef'.repeat(16) }, { id: 'y2' }), from: NB, v: 1, k: 'rf' }, MB);
   await sleep(300);
   ok('Y2_ya_sin_clave_guardada_no_se_usa', calls.caminoSend - antesY2 === 0, 'usos=' + (calls.caminoSend - antesY2));
+  // W6 / Y5 (S16 c1, pregunta de la revisora): el 2.º archivo sin clave NO ofrece Wi-Fi/camino (sin espera: rechaza antes de 'wq'/'yq').
+  const wSin = mkSinClave((me, otro, mac, f) => { const w = mkW(me, otro, mac, f); return { ble: w.ble, w }; }, NA, NB, MB, () => {}).w;
+  const t6 = Date.now(); let cod6 = '';
+  await wSin.send(MB, 'w6', 'x'.repeat(300000), {}).catch((e) => { cod6 = e && e.code; });
+  ok('W6_sin_clave_rechaza_sin_ofrecer', cod6 === 'WD_NO_KEY' && Date.now() - t6 < 200, 'cod=' + cod6 + ' ms=' + (Date.now() - t6));
+  const cSin = mkC(NA, NB, MB, () => {}); cSin.ble.ackSystem = { _peerKey: () => null }; cSin.ble._contactKey = () => null;
+  const t7 = Date.now(); let cod7 = '';
+  await cSin.send(MB, 'y5', 'x'.repeat(100000), {}).catch((e) => { cod7 = e && e.code; });
+  ok('Y5_sin_clave_rechaza_sin_ofrecer', cod7 === 'CN_NO_KEY' && Date.now() - t7 < 200, 'cod=' + cod7 + ' ms=' + (Date.now() - t7));
+  // W5 / Y4 (S16 c1): tras el rechazo sin clave, llega la clave del par (kx o D1) → el SIGUIENTE archivo sí reofrece y se une (no queda vetado).
+  wS.ble.ackSystem = { _peerKey: () => yo }; wS.ble._contactKey = () => yo;
+  const antesW5 = calls.wifiDirectSend;
+  wS.send(MB, 'w5', 'x'.repeat(300000), {}).catch(() => {}); await sleep(50);
+  wS.handle({ type: 'wa', id: 'w5', c: await PX.e2eSealControl('wa', NB, NA, yo, { s: 'DIRECT-ok', p: 'clave-ok', o: 8988, t: 'ab'.repeat(16) }, { id: 'w5' }), from: NB, v: 1 }, MB);
+  await sleep(300);
+  ok('W5_llega_la_clave_el_siguiente_archivo_une', calls.wifiDirectSend - antesW5 === 1, 'uniones=' + (calls.wifiDirectSend - antesW5));
+  cS.ble.ackSystem = { _peerKey: () => yo }; cS.ble._contactKey = () => yo;
+  const antesY4 = calls.caminoSend;
+  cS.send(MB, 'y4', 'x'.repeat(100000), {}).catch(() => {}); await sleep(50);
+  cS.handle({ type: 'ya', id: 'y4', c: await PX.e2eSealControl('ya', NB, NA, yo, { mac: '77:77:77:77:77:77', ch: 3, t: 'ef'.repeat(16) }, { id: 'y4' }), from: NB, v: 1, k: 'rf' }, MB);
+  await sleep(300);
+  ok('Y4_llega_la_clave_el_siguiente_archivo_usa', calls.caminoSend - antesY4 === 1, 'usos=' + (calls.caminoSend - antesY4));
   // W4 / Y3 (S16 c1): «sin clave guardada» no es fallo del camino: no castiga, y al llegar la clave del par (kx o D1) el SIGUIENTE archivo reofrece Wi-Fi.
   const WDm = await importSrc('ui/wifi_direct.js'), CNm = await importSrc('ui/caminos_nuevos.js');
   ok('W4_WD_NO_KEY_no_castiga', WDm.wdCastigoMs('WD_NO_KEY', 1) === 0 && WDm.wdCastigoMs('WD_NO_KEY', 3) === 0, 'ms=' + WDm.wdCastigoMs('WD_NO_KEY', 1));

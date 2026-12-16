@@ -370,7 +370,7 @@ export class WifiDirect {
   _openCreds(c, deviceId, peer, fileId) {
     var nx = _nid(peer || this._nexoOf(deviceId)), key = this.ble && this.ble.ackSystem && this.ble.ackSystem._peerKey(deviceId, nx);
     // S16 (R-5): SIN clave guardada del par el control valía de cualquier emisor (patrón X): no se acepta; el envío sigue por el siguiente camino
-    if (!key) return Promise.reject(_err('sin clave guardada de ' + nx, 'WD_NO_KEY'));
+    if (!key) return Promise.reject(_err('sin clave guardada de ' + nx, 'WD_NO_KEY')); // i18n-ok
     return e2eOpenControl('wa', nx, _nid(this.ble && this.ble.localNexoId), c, { fromPub: key || null, id: fileId, c1: e2ePeerC1(nx) }).then(function(r) { return r.obj; });
   }
   // Auditoría 23-11 (T-E1): una respuesta ('wa'/'wn'/'wf') solo vale si llega por el MISMO enlace al que se ofreció (la misma
@@ -574,6 +574,7 @@ export class WifiDirect {
   send(deviceId, fileId, data, meta, opts) {
     var self = this, o = opts || {};
     var peer = o.nx || self._nexoOf(deviceId);
+    if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
     if (!self._tomar('out', fileId)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY')); // 06-12 (hallazgo 10): antes, sin mirar
     var hosted = false;
     var t0 = Date.now();
@@ -644,6 +645,7 @@ export class WifiDirect {
   // Archivo grande ya cifrado en disco (big_file.js): misma negociación; el contenido va de disco a disco
   sendBig(deviceId, fileId, size) {
     var self = this, peer = self._nexoOf(deviceId);
+    if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
     if (!self._tomar('out', fileId)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY'));
     var hosted = false;
     var t0 = Date.now();

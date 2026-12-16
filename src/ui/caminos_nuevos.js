@@ -110,6 +110,7 @@ export class CaminoNuevo {
   // Envío: resuelve cuando el otro confirma que lo tiene (lo descifró); rechaza (con e.code) si hay que ir por el siguiente camino
   send(deviceId, fileId, data, meta) {
     var self = this, cfg = self.cfg, peer = self._nexoOf(deviceId), t0 = Date.now(), offered = false;
+    if (!(self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer))) return Promise.reject(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece: siguiente camino al instante
     if (!self._tomar('out', fileId)) return Promise.reject(_err(cfg.nombre + ' ocupado', 'CN_BUSY'));
     return new Promise(function(resolve, reject) {
       var st = { deviceId: deviceId, acked: false };
@@ -121,7 +122,7 @@ export class CaminoNuevo {
         clearTimeout(offerTimer); clearTimeout(ackTimer);   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
         var tCreds = Date.now(), sendTimer = null;
         var pkPar = (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null;
-        if (!pkPar) { fail(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); return; } // S16 (R-5): sin ella el control valía de cualquier emisor; se sigue por el siguiente camino
+        if (!pkPar) { fail(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); return; } // S16 (R-5): sin ella el control valía de cualquier emisor; se sigue por el siguiente camino // i18n-ok
         e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: pkPar, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
           var cr = r.obj, args = Object.assign({}, cr, { k: cfg.k, deviceId: deviceId, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '' });
           delete args.t;
