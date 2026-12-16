@@ -599,7 +599,7 @@ export const bleStartup = {
   _pushAddKeysIfChanged() {
     var self = this, pl = self.nativePlugin;
     if (!pl || !_hasNativeMethod(pl, 'setAddKeys') || self._addKeysBusy) return;
-    var list = self._addKeysList(), sig = list.map(function(k) { return k.nx + ':' + k.pk; }).sort().join('|');
+    var list = self._addKeysList(), sig = list.map(function(k) { return k.nx + ':' + k.pk; }).sort().join('|') + (list.length ? '#' + Math.floor(Date.now() / 600000) : ''); // S24 (P-33a): con agregados en curso se re-da cada 10 min (el nativo las caduca a los 30)
     if (sig === (self._addKeysPushed || '')) return;
     self._addKeysBusy = true;
     Promise.all(list.map(function(k) { return e2eAckKey(k.pk).then(function(key) { return key ? { nx: k.nx, key: key } : null; }, function() { return null; }); })).then(function(keys) {

@@ -14,3 +14,5 @@ diseño a confirmar por la revisora: costo BLE alto, autenticidad ya viene de la
 relé saturado (tope por vecino; rp descartado no bloquea el reenvío legítimo); BT apagado (sin vecinos no hay rp); dos caminos a la vez (el mejor rp válido gana,
 los demás se descartan: no se cierra ninguno). **Pruebas rojas** (zona): rp sin rq pendiente no guarda ruta; rp con dst distinto al buscado no guarda; rp de vecino no
 consultado no guarda; rp legítimo sigue (rutachat/rutaerr verdes); rp repetido no cambia la ruta; rt con mi propio id se ignora.
+
+**P-4 rt sin firma = residual aceptado (revisora, 16-12):** el rt (ruta anunciada) no se firma porque firmar cada anuncio de la malla cuesta BLE alto y rompería la compatibilidad con relés viejos (Nexbeat = todos los caminos); la autenticidad ya viene de la prueba de vida firmada del enlace, un rt falso solo desvía un intento y se castiga al fallar (se redescubre y el mensaje sigue en cola), y el tope de S13 (setTope) limita lo que un vecino puede inyectar.

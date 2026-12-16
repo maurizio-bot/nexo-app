@@ -20,6 +20,13 @@ for (const l of LANGS) {
   const f2 = path.join(root, 'src/ui/i18n', l + '_b.js');
   if (fs.existsSync(f2)) { const t2 = fs.readFileSync(f2, 'utf8'), a2 = t2.indexOf('export default {'), b2 = t2.lastIndexOf('\n};'); Object.assign(TAB[l], new Function('return ' + t2.slice(a2 + 'export default '.length, b2 + 2))()); }
 }
+// P-21 (16-12): claves duplicadas dentro de un mismo archivo de idioma: en un literal gana la última y la anterior se pierde en silencio.
+const duplicadas = [];
+for (const l of LANGS) for (const suf of ['', '_b']) {
+  const f = path.join(root, 'src/ui/i18n', l + suf + '.js'); if (!fs.existsSync(f)) continue;
+  const vistas = new Set();
+  for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s{2}([A-Za-z0-9_]+):\s/gm)) { if (vistas.has(m[1])) duplicadas.push(m[1] + ':' + l + suf); vistas.add(m[1]); }
+}
 const STR = {};
 for (const k of Object.keys(TAB.es)) { STR[k] = {}; for (const l of LANGS) if (k in TAB[l]) STR[k][l] = TAB[l][k]; }
 const keys = Object.keys(STR);
@@ -55,10 +62,11 @@ for (const k of keys) {
 }
 for (const [k, fs_] of used) if (!(k in STR)) sinTabla.push(k + '  (' + Array.from(fs_).slice(0, 2).join(', ') + ')');
 
-const ok = !faltan.length && !vacias.length && !sinTabla.length && !deMas.length;
+const ok = !duplicadas.length && !faltan.length && !vacias.length && !sinTabla.length && !deMas.length;
 const r = { prueba: 'i18n_audit', resultado: ok ? 'OK' : 'FALLO', idiomas: LANGS.join(','), de_mas: deMas.length, claves: keys.length, usadas: used.size, faltan_idioma: faltan.length, vacias: vacias.length, usadas_sin_tabla: sinTabla.length, iguales_al_es: iguales.length, sin_uso: sinUso.length };
 console.log('I18NAUDIT ' + JSON.stringify(r));
 const show = (t, a_) => { if (a_.length) console.log('\n' + t + ' (' + a_.length + '):\n  ' + a_.slice(0, 60).join('\n  ') + (a_.length > 60 ? '\n  …' : '')); };
+show('Claves DUPLICADAS en un mismo archivo de idioma (gana la última)', duplicadas);
 show('Claves con idioma que falta o vacío', faltan.concat(vacias));
 show('Claves que no están en español (sobran o mal escritas)', deMas);
 show('Claves USADAS que no están en la tabla (en it/en se verá el respaldo en español)', sinTabla);
