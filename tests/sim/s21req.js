@@ -40,6 +40,34 @@ const LOG = console.log;
   M._sgReset(); got.length = 0;
   const p7 = await mk(0); fallar = true; await R._onReq(p7).catch(() => {}); fallar = false;
   await R._onReq(p7); ok('Q7_fallo_de_bandeja_el_reintento_pasa', got.length === 1 && got[0].sgOk === true, 'n=' + got.length);
+  // Q8 (revisora 1+2): la firma ECDSA es maleable (s → n−s, o un base64 no canónico): el replay con OTRA sg del mismo contenido NO entra como nuevo
+  const SH = await importSrc('net/net_link_shared.js');
+  const N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const reenc = async (b64, f) => {
+    const raw = SH._unb64(b64), key = await crypto.subtle.importKey('raw', SH._reqAesKey(RID), 'AES-GCM', false, ['decrypt', 'encrypt']);
+    const o = JSON.parse(new TextDecoder().decode(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12) }, key, raw.subarray(12)))));
+    f(o); const iv = SH._rnd(12);
+    return SH._b64(SH._cat(iv, new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(o))))));
+  };
+  const maleaSn = (sg) => { const u = SH._unb64(sg); let sv = 0n; for (let i = 32; i < 64; i++) sv = (sv << 8n) | BigInt(u[i]); let t = N - sv; const v = new Uint8Array(u); for (let i = 63; i >= 32; i--) { v[i] = Number(t & 255n); t >>= 8n; } return SH._b64(v); };
+  M._sgReset(); got.length = 0;
+  const p8 = await mk(0); await R._onReq(p8);
+  await R._onReq(await reenc(p8, (o) => { o.sg = maleaSn(o.sg); }));
+  ok('Q8a_sg_con_s_cambiada_no_entra_como_nueva', got.length === 1, 'n=' + got.length + ' sg=' + (got[1] && got[1].sgOk));
+  await R._onReq(await reenc(p8, (o) => { o.sg = o.sg.replace(/(.)==$/, (m, c) => (c === 'A' ? 'B' : 'A') + '=='); }));
+  ok('Q8b_base64_no_canonico_no_entra_como_nueva', got.length === 1 || (got.length === 2 && got[1].sgOk === false), 'n=' + got.length);
+  // Q9 (revisora 3+4): empate de ts en el piso no deja repetir; 201 con ts a +9 min (futuro dentro de la ventana) no tumban a las legítimas
+  M._sgReset(); got.length = 0;
+  for (let i = 0; i < 201; i++) await R._onReq(await mk(9 * 60000 + i));
+  const antes9 = got.length;
+  await R._onReq(await mk(0));
+  ok('Q9_ts_futuro_no_envenena_el_piso', got.length === antes9 + 1 && got[antes9].sgOk === true, 'n=' + got.length + ' sg=' + (got[antes9] && got[antes9].sgOk));
+  // Q10 (revisora 5): el descarte por reloj en ble_links queda dicho en el registro y no agrega nada
+  const BL = await importSrc('ui/ble_links.js');
+  const wl = []; const wprev = console.warn; console.warn = (...x) => wl.push(x.join(' '));
+  BL.BLE_LINK_METHODS._onNetRequest.call({}, { id: RID, pk: 'x', idk: true, sgOk: false, fr: true, kind: 'req' });
+  console.warn = wprev;
+  ok('Q10_descarte_por_reloj_con_motivo', wl.some((l) => /firma no vale \(fuera de 7 d.*descartada/.test(l)), wl.join('|'));
   Date.now = real; console.warn = w0; console.log = l0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   LOG('S21REQ ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
