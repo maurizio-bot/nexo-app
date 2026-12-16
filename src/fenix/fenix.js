@@ -518,7 +518,7 @@ export class Fenix {
     var self = this;
     if (p && /^f[svcyw]$/.test(p.type || '') && self.ent) return self.ent.handle(p, deviceId); // 3148; fase 2 (07-12): 'fc' 'fy' 'fw'
     if (p && (p.type === 'fa' || p.type === 'fn') && self.aviso) return self.aviso.handle(p, deviceId, info); // fase 3 punto 5
-    if (!p || !/^(f[poqdekr]|fq[crn])$/.test(p.type || '')) return false; // S7a: fqc/fqr/fqn = el código de la petición (fenix_rec.js)
+    if (!p || !/^(f[poqdekrz]|fq[crn])$/.test(p.type || '')) return false; // S7a: fqc/fqr/fqn = el código de la petición (fenix_rec.js)
     var from = _nid(p.from);
     if (!_isNx(from)) return true;
     self.init().then(function() {
@@ -529,7 +529,8 @@ export class Fenix {
       if (p.type === 'fo') return self._onPong(p, from);
       if (p.type === 'fe') return self._onOprfEval(p, from, deviceId, info); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
       if (p.type === 'fr') return self._onOprfResp(p);
-      if (p.type === 'fk') return self._onOprfProof(p);
+      if (p.type === 'fk') return self._onOprfProof(p, deviceId);
+      if (p.type === 'fz') return self._onPinAtt(p, deviceId);
       if (p.type === 'fq' && p.m) return self._onSegsRequest(from, deviceId);
       if (p.type === 'fq') return self._onRecoveryRequest(p, from, deviceId, info);
       if (p.type === 'fqc') return self._onRecoveryCommit(p, from, deviceId, info);

@@ -454,7 +454,7 @@ export class FenixEntorno {
     return { n: p.fe.n, nk: p.fe.nk };
   }
   // --- guardián: atestación para el teléfono nuevo (va con su fragmento) ---
-  async attest(owner, req) {
+  async attest(owner, req, evExtra) {
     if (!this.on() || !req || !req.fe || !_B64K.test(req.pk || '')) return null;
     var c = this._find(this._contacts(), _nid(owner));
     if (!c || !c.publicKey || c.publicKey === req.pk) return null;
@@ -463,7 +463,7 @@ export class FenixEntorno {
     // solo atestación, cualquier veto gana)
     // P2·S3: pasado el TTL (7 d) el guardián vuelve a dar fe ante un registro nuevo
     if (c.fe && c.fe.vt && feVetoVivo(c.fe.vt[ep])) { console.warn('[FENIX-E] No doy fe para ' + _nid(owner) + ': su teléfono vetó esta recuperación'); return null; }
-    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: ['sh'] });
+    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: evExtra && evExtra.indexOf('pin') >= 0 ? ['sh', 'pin'] : ['sh'] });
     if (a) console.log('[FENIX-E] Atestación para la cuenta ' + _nid(owner) + ' (época ' + ep + ')');
     return a;
   }
@@ -490,8 +490,14 @@ export class FenixEntorno {
     if (!oldIk || !oldSk || !nwIk || !nwSk || !n) { console.warn('[FENIX-E] Recuperación sin datos para la sucesión: se usa la llave de la copia'); return false; }
     // Las atestaciones de la misma época y llave vieja (la mayoría)
     var groups = {};
+    // S2 r2: si la cuenta abrió con el PIN del guardián, espero (≤ 8 s) su atestación con 'pin' (llega tras la prueba de éxito 'fk');
+    // sin ella sigue el registro normal (need = 2 con un solo guardián: el contacto lo rechaza, falla cerrado)
+    var pw = rec && rec.pinWait;
+    if (pw) { var tm; await Promise.race([pw.p, new Promise(function(r) { tm = setTimeout(r, 8000); })]); clearTimeout(tm); }
+    var pf = rec && rec.pinFa;
     (pieces || []).forEach(function(p) {
       var a = p && p.fa;
+      if (a && pf && pf.g === a.g && pf.n === a.n && pf.old === a.old && pf.ep === a.ep) a = pf; // una atestación por guardián (seenG)
       if (!a || a.n !== n || a.old !== oldIk || !_int(a.ep) || !_isNx(_nid(a.g))) return;
       (groups[a.ep] = groups[a.ep] || []).push(a);
     });

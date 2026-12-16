@@ -76,6 +76,7 @@ export function fxOprfDescegar(xHex, r) {
 export function fxOprfPuntoOk(hex) { try { return /^04[0-9a-f]{128}$/.test(hex || '') && !p256.Point.fromHex(hex).is0(); } catch (e) { return false; } }
 export function fxOprfKpin(a2, xHex) { return hkdf(sha256, _cat(a2, _unhex(xHex)), _te('NEXO-FX-OPRF|v1'), _te('kpin'), 32); }
 export function fxOprfVk(K) { return hkdf(sha256, K, _te('NEXO-FX-OPRF|v1'), _te('vk'), 32); }
+function _ctEq(a, b) { if (a.length !== b.length) return false; var d = 0; for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; } // tiempo constante
 export function fxOprfPrueba(vkHex, ch) { return _hex(hmac(sha256, _unhex(vkHex), _te('NEXO-FX-OPRF-OK|' + ch))); }
 export function fxOprfHuella(Bhex) { return _hex(sha256(_unhex(Bhex))).slice(0, 32); }
 export function fxOprfKid(pubHex) { return _hex(sha256(_unhex(pubHex))).slice(0, 16); }
@@ -234,13 +235,26 @@ export var fenixOprfMixin = {
   },
 
   // 'fk': prueba de éxito del teléfono nuevo → el intento no cuenta
-  async _onOprfProof(p) {
+  async _onOprfProof(p, deviceId) {
     var req = this.requests.get(String(p.rid || '')), o = _nid(p.o), rec = this.store.owners[o];
     if (!req || !req.ch || req.o !== o || !rec || !/^[0-9a-f]{64}$/.test(rec.vk || '')) return;
     var ch = req.ch; req.ch = null; // un reto, una prueba
-    if (String(p.pr || '') !== fxOprfPrueba(rec.vk, ch)) { console.warn('[FENIX] PIN con el guardián: prueba de éxito falsa para ' + o); return; }
+    if (!_ctEq(String(p.pr || ''), fxOprfPrueba(rec.vk, ch))) { console.warn('[FENIX] PIN con el guardián: prueba de éxito falsa para ' + o); return; }
     await this._opReset(o, 'el teléfono nuevo abrió la cuenta');
     await this._opRotar(o);
+    // S2 r2: solo aquí (fk válida, reto gastado, una vez por petición, enlace directo de la petición) el guardián da fe con 'pin'
+    if (this.ent && req.fe && req.direct && !req.net && !req.pinDone && deviceId && deviceId === req.deviceId) {
+      req.pinDone = true;
+      var fa = await this.ent.attest(o, req, ['pin']);
+      if (fa) this._ctl(deviceId, { type: 'fz', rid: String(p.rid || ''), o: o, fa: fa });
+    }
+  },
+  // S2 r2 (teléfono nuevo): la atestación con 'pin' solo vale del guardián y enlace a los que se les pidió el PIN, una vez
+  _onPinAtt(p, deviceId) {
+    var r = this.recovery, w = r && r.pinWait, a = p && p.fa;
+    if (!w || w.done || String(p.rid || '') !== String(r.rid || '') || w.dev !== deviceId || !a || a.g !== w.g) return;
+    if (!Array.isArray(a.ev) || a.ev.indexOf('pin') < 0 || a.n !== (r.fe && r.fe.n)) return;
+    w.done = true; r.pinFa = a; w.res();
   },
   // P-24: tras abrir, la llave (con usos ya gastados) se borra; el dueño la da de alta otra vez con usos completos (el pingeo ve otro kid).
   // Solo con una prueba de éxito válida: una falsa no toca nada
@@ -320,11 +334,13 @@ export var fenixOprfMixin = {
     if (!x || x.err) return { err: (x && x.err) || 'no', until: x && x.until };
     var xp = fxOprfDescegar(x.x, cg.r);
     if (!xp) return { err: 'no' };
-    return { kp: fxOprfKpin(a2, xp), ch: x.ch, dev: dev, until: x.until };
+    return { kp: fxOprfKpin(a2, xp), ch: x.ch, dev: dev, g: by, until: x.until };
   },
   // Abrió: prueba de éxito al guardián (su contador vuelve a cero)
   _opExito(o, K, ev) {
     if (!ev || !ev.ch || !ev.dev) return;
+    var r = this.recovery;
+    if (r && ev.g && this.ent) { var w = { g: ev.g, dev: ev.dev, done: false }; w.p = new Promise(function(res) { w.res = res; }); r.pinWait = w; } // la espera la lee onRestore
     this._ctl(ev.dev, { type: 'fk', rid: this.recovery && this.recovery.rid, o: o, pr: fxOprfPrueba(_hex(fxOprfVk(K)), ev.ch) });
   },
 };
