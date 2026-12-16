@@ -27,6 +27,14 @@ import org.json.JSONObject
 object BigFile {
     const val MAX_BYTES = 1L shl 30            // 1 GB de archivo
     const val MAX_RECORD = (2 shl 20) + 64     // un trozo cifrado (la app manda de 512 KB)
+    // F13a-2 (tubería): registro claro fijo de 512 KB (el último, 0..512 KB); cifrado = 4 largo + 1 último + 12 iv + 16 tag más
+    const val REC_PLAIN = 512L * 1024
+    const val REC_OVER = 4 + 1 + 12 + 16
+    const val REC_ENC = REC_PLAIN + REC_OVER
+    /** Nº de registros de un archivo de `size` bytes (vacío = 1 registro). */
+    fun recs(size: Long): Long = if (size <= 0L) 1L else (size + REC_PLAIN - 1) / REC_PLAIN
+    /** Largo del .enc ANTES de cifrar (va sellado en la oferta E2E y en el AD de cada registro de tubería). */
+    fun encLen(size: Long): Long = maxOf(0L, size) + recs(size) * REC_OVER
     private val rnd = SecureRandom()
 
     fun safeId(id: String) = id.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.take(64)
@@ -78,7 +86,7 @@ object BigFile {
     fun barrer(dir: File, now: Long = System.currentTimeMillis()): Int {
         var n = 0
         (dir.listFiles() ?: emptyArray()).forEach { f ->
-            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
         }
         return n
     }
@@ -95,13 +103,17 @@ object BigFile {
         return ByteArray(32) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
     fun token(): String { val b = ByteArray(16); rnd.nextBytes(b); return b.joinToString("") { "%02x".format(it) } }
-    internal fun ad(id: String, n: Int, last: Boolean) = "nexo-big|$id|$n|${if (last) 1 else 0}".toByteArray(Charsets.UTF_8)
+    // F13a-2: en tubería el AD lleva además el largo previsto del .enc (`len` ≥ 0), sellado en la oferta E2E: cortar o alargar se nota
+    internal fun ad(id: String, n: Int, last: Boolean, len: Long = -1L) =
+        ("nexo-big|$id|$n|${if (last) 1 else 0}" + (if (len >= 0L) "|$len" else "")).toByteArray(Charsets.UTF_8)
     internal fun gcm(mode: Int, key: ByteArray, iv: ByteArray, ad: ByteArray): Cipher =
         Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv)); updateAAD(ad) }
     internal fun randomIv(): ByteArray { val b = ByteArray(12); rnd.nextBytes(b); return b }
 }
 
-class BigWriter(val file: File, private val key: ByteArray, private val id: String) {
+// F13a-2: con `tail` (tubería) cada registro lleva `len` en el AD, mide 512 KB (salvo el último), se vacía al archivo y se publica en
+// `tail` para que BigNet.send lo mande ya; el total tiene que dar justo `tail.len` (si no, falla y el envío se corta con causa).
+class BigWriter(val file: File, private val key: ByteArray, private val id: String, val tail: BigTail? = null) {
     // S10 (P-29): el SHA-256 de TODO el .enc se calcula al escribirlo (sin releer): va DENTRO de la meta E2E (big.h)
     private val md = java.security.MessageDigest.getInstance("SHA-256")
     private val out = DataOutputStream(java.security.DigestOutputStream(FileOutputStream(file), md).buffered(1 shl 16))
@@ -109,24 +121,34 @@ class BigWriter(val file: File, private val key: ByteArray, private val id: Stri
     private var n = 0
     var plainBytes = 0L; private set
     var closed = false; private set
+    var encBytes = 0L; private set
 
     fun append(plain: ByteArray, last: Boolean) {
         check(!closed) { "ya terminado" }
-        plainBytes += plain.size
-        require(plainBytes <= BigFile.MAX_BYTES) { "archivo demasiado grande" }
-        val iv = BigFile.randomIv()
-        val ct = BigFile.gcm(Cipher.ENCRYPT_MODE, key, iv, BigFile.ad(id, n, last)).doFinal(plain)
-        out.writeInt(1 + iv.size + ct.size); out.writeByte(if (last) 1 else 0); out.write(iv); out.write(ct)
-        n++
-        if (last) { out.close(); closed = true; sha = BigFile.hex(md.digest()) }
+        try { appendRec(plain, last) } catch (e: Exception) { tail?.fail(e.message ?: "error al cifrar"); throw e }
     }
 
-    fun abort() { try { out.close() } catch (e: Exception) {}; closed = true; file.delete() }
+    private fun appendRec(plain: ByteArray, last: Boolean) {
+        plainBytes += plain.size
+        require(plainBytes <= BigFile.MAX_BYTES) { "archivo demasiado grande" }
+        if (tail != null) require(last || plain.size.toLong() == BigFile.REC_PLAIN) { "trozo de tubería no válido" }
+        val iv = BigFile.randomIv()
+        val ct = BigFile.gcm(Cipher.ENCRYPT_MODE, key, iv, BigFile.ad(id, n, last, tail?.len ?: -1L)).doFinal(plain)
+        out.writeInt(1 + iv.size + ct.size); out.writeByte(if (last) 1 else 0); out.write(iv); out.write(ct)
+        n++; encBytes += 4 + 1 + iv.size + ct.size
+        if (tail != null) require(encBytes <= tail.len && (!last || encBytes == tail.len)) { "largo distinto del previsto" }
+        if (last) { out.close(); closed = true; sha = BigFile.hex(md.digest()) } else if (tail != null) out.flush()
+        tail?.publish(encBytes)   // K6: solo tras vaciar el registro completo al archivo
+    }
+
+    fun abort() { tail?.fail("cancelado"); try { out.close() } catch (e: Exception) {}; closed = true; file.delete() }
 }
 
 object BigReader {
     // Descifra a out; devuelve los bytes del archivo. Error si falta algo, sobra algo o se tocó.
-    fun decrypt(file: File, key: ByteArray, id: String, out: OutputStream): Long {
+    // F13a-2: `len` ≥ 0 = archivo de tubería (AD con el largo sellado; el .enc tiene que medir justo eso)
+    fun decrypt(file: File, key: ByteArray, id: String, out: OutputStream, sealedLen: Long = -1L): Long {
+        if (sealedLen >= 0L && file.length() != sealedLen) throw Exception("largo distinto del sellado")
         var total = 0L
         DataInputStream(FileInputStream(file).buffered(1 shl 16)).use { input ->
             var n = 0
@@ -136,7 +158,7 @@ object BigReader {
                 val last = input.readByte().toInt() == 1
                 val iv = ByteArray(12).also { input.readFully(it) }
                 val ct = ByteArray(len - 13).also { input.readFully(it) }
-                val plain = try { BigFile.gcm(Cipher.DECRYPT_MODE, key, iv, BigFile.ad(id, n, last)).doFinal(ct) } catch (e: Exception) { throw Exception("archivo dañado o clave incorrecta") }
+                val plain = try { BigFile.gcm(Cipher.DECRYPT_MODE, key, iv, BigFile.ad(id, n, last, sealedLen)).doFinal(ct) } catch (e: Exception) { throw Exception("archivo dañado o clave incorrecta") }
                 out.write(plain); total += plain.size; n++
                 if (last) { if (input.read() != -1) throw Exception("datos de más"); return total }
             }
@@ -148,14 +170,16 @@ object BigReader {
 object BigNet {
     fun interface Progress { fun on(bytes: Long, total: Long) }
 
-    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) =
-        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from)
+    fun send(sock: Socket, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L, tail: BigTail? = null) =
+        send(sock.getInputStream(), sock.getOutputStream(), id, token, file, progress, from, tail)
 
     // Ronda 2758: con flujos, para el socket del Wi-Fi y para el canal L2CAP del Bluetooth (BluetoothSocket)
     // G (11-12): from = lo que el otro ya tiene de un intento cortado (lo dijo en «ga»): se manda solo el resto. Un receptor anterior
     // no lee «from» y espera el archivo entero: por eso solo se manda from > 0 cuando el otro lo pidió (dijo «have»).
-    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L) {
-        val total = file.length()
+    // F13a-2: con `tail` se manda MIENTRAS se cifra: `len` = largo previsto (sellado también en la oferta E2E) y nunca se lee más allá
+    // de lo que el escritor ya vació (BigTail). Devuelve true = el otro lo tiene entero y comprobado; false = entero pero aún sin `h` (2).
+    fun send(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, file: File, progress: Progress? = null, from: Long = 0L, tail: BigTail? = null): Boolean {
+        val total = tail?.len ?: file.length()
         val off = if (from in 1 until total) from else 0L
         val out = DataOutputStream(rawOut.buffered(1 shl 16))
         val head = JSONObject().put("big", 1).put("id", id).put("token", token).put("len", total)
@@ -167,24 +191,36 @@ object BigNet {
             var skip = off
             while (skip > 0) { val k = input.skip(skip); if (k <= 0) throw Exception("no se pudo saltar a $off"); skip -= k }
             while (true) {
-                val r = input.read(buf); if (r < 0) break
+                val want = if (tail == null) buf.size else {
+                    if (sent >= tail.written) out.flush()   // lo ya mandado sale antes de esperar al cifrado
+                    val a = tail.available(sent); if (a == 0L) break
+                    minOf(buf.size.toLong(), a).toInt()
+                }
+                val r = input.read(buf, 0, want)
+                if (r < 0) { if (tail != null) throw Exception("el .enc es más corto que lo escrito"); break }
                 out.write(buf, 0, r); sent += r
                 progress?.on(sent, total)
             }
         }
         out.flush()
-        if (rawIn.read() != 1) throw Exception("sin confirmación")
+        val ack = rawIn.read()
+        if (ack == 1) return true
+        if (tail != null && ack == 2) return false
+        throw Exception("sin confirmación")
     }
 
     // Lee una conexión: si la cabecera no es la esperada (id/token) devuelve false sin escribir nada
-    fun receive(sock: Socket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null): Boolean =
-        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck, sha)
+    fun receive(sock: Socket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null, pipe: BigPipe? = null): Boolean =
+        receive(sock.getInputStream(), sock.getOutputStream(), id, token, dest, maxLen, progress, beforeAck, sha, pipe)
 
     // beforeAck (ronda 2759, pasar la cuenta): se hace antes de confirmar; si falla, no se confirma (el emisor no borra nada)
     // S10 (P-29, CONFIRMADO p2): `sha` = SHA-256 (hex) de TODO el .enc, que vino DENTRO de la oferta cifrada de extremo a extremo con el
     // emisor (un puente o relé no lo pone ni lo cambia). No coincide → ni 'got' ni archivo: se borra lo guardado y se pide de 0. null =
     // oferta de una build vieja (sin `h`): como antes (c2 de la revisora).
-    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null): Boolean {
+    // F13a-2 (`pipe`, de la oferta E2E sellada): `len` de la cabecera tiene que ser el sellado; los registros se verifican al llegar
+    // (BigRecCheck: solo lo verificado cuenta para reanudar); otro token de corrida = el emisor reinició → el .part viejo se borra; al
+    // final, sin `h` todavía → `.hpend` (no se entrega, se confirma con 2) y BigPipe.ponerH lo instala cuando llegue; `h` distinto → borra.
+    fun receive(rawIn: InputStream, rawOut: OutputStream, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, beforeAck: (() -> Unit)? = null, sha: String? = null, pipe: BigPipe? = null): Boolean {
         val input = DataInputStream(rawIn.buffered(1 shl 16))
         val h = JSONObject(input.readUTF())
         if (h.optInt("big") != 1 || h.optString("id") != id || h.optString("token") != token) return false
@@ -195,25 +231,35 @@ object BigNet {
         // G (11-12): «from» = quien envía sigue desde ahí (lo que dijimos tener). Más de lo guardado = no es la buena (se descarta).
         val from = h.optLong("from", 0L)
         if (from < 0 || from >= len || (from > 0 && (!tmp.exists() || tmp.length() < from))) return false
+        if (pipe != null) {
+            if (len != pipe.len || from % BigFile.REC_ENC != 0L) return false
+            val runF = BigPipe.runFile(tmp)
+            val mismo = try { runF.exists() && runF.readText() == pipe.run } catch (e: Exception) { false }
+            if (!mismo) { BigPipe.borrar(tmp); if (from > 0) return false }
+            BigPipe.hPendFile(tmp).delete()
+            AtRestStore.replaceSynced(runF) { it.write(pipe.run.toByteArray(Charsets.UTF_8)) }
+        }
+        val chk = if (pipe != null) BigRecCheck(pipe, id, from) else null
         if (from > 0) java.io.RandomAccessFile(tmp, "rw").use { it.setLength(from) }
         // Cond. 9 de la revisora (7d9cebd): el `.ok` dice ya cuánto vale lo que hay ANTES de escribir nada (0 si se empieza de nuevo,
         // `from` si se reanuda); si no, un corte antes del primer sync daba por sincronizados bytes nuevos con el `.ok` del intento viejo
         BigFile.marcarOk(tmp, from)
         var got = from
-        val md = if (sha != null) java.security.MessageDigest.getInstance("SHA-256") else null
+        val md = if (sha != null || pipe != null) java.security.MessageDigest.getInstance("SHA-256") else null
         if (md != null && from > 0) tmp.inputStream().use { inp -> val b = ByteArray(1 shl 16); var left = from
             while (left > 0) { val r = inp.read(b, 0, minOf(b.size.toLong(), left).toInt()); if (r < 0) break; md.update(b, 0, r); left -= r } }
         // Auditoría 23-11 (T-D1): el trozo a medias no se queda para siempre: G (11-12) lo guarda para reanudar, pero solo 24 h
         // (BigFile.partHave lo borra pasado eso) y uno por archivo (mismo nombre); hoy ningún JS llama a bigDelete: lo viejo lo barre BigFile.barrer (24 h).
         // Grande 15 E2: sync cada SYNC_EVERY, al cortarse y al terminar (con `.ok` = lo sincronizado); luego mover (nunca copiar encima)
         var synced = from
-        fun sincronizar(out: FileOutputStream) { AtRestStore.syncOpen(out, tmp.name); BigFile.marcarOk(tmp, got); synced = got }
+        fun sincronizar(out: FileOutputStream) { AtRestStore.syncOpen(out, tmp.name); BigFile.marcarOk(tmp, chk?.verified ?: got); synced = got }
         try {
             FileOutputStream(tmp, from > 0).use { out ->
                 try {
                     while (got < len) {
                         val r = input.read(buf, 0, minOf(buf.size.toLong(), len - got).toInt())
                         if (r < 0) throw Exception("conexión cortada (${got} de ${len} bytes)")
+                        chk?.feed(buf, 0, r)   // antes de escribir: un registro inválido no llega al disco
                         out.write(buf, 0, r); md?.update(buf, 0, r); got += r
                         progress?.on(got, len)
                         if (got - synced >= BigFile.SYNC_EVERY) sincronizar(out)
@@ -222,12 +268,19 @@ object BigNet {
                 sincronizar(out)
             }
         } catch (e: Exception) { if (got == 0L) { tmp.delete(); BigFile.okFile(tmp).delete() }; throw e }
-        if (md != null && !BigFile.hex(md.digest()).equals(sha, ignoreCase = true)) {
-            tmp.delete(); BigFile.okFile(tmp).delete()
+        if (chk != null && !chk.done) throw Exception("falta el último registro")
+        val hEsperado = sha ?: pipe?.sha?.invoke()
+        if (pipe != null && hEsperado == null) {
+            AtRestStore.replaceSynced(BigPipe.hPendFile(tmp)) { it.write(byteArrayOf(1)) }
+            rawOut.apply { write(2); flush() }
+            return true
+        }
+        if (md != null && !BigFile.hex(md.digest()).equals(hEsperado, ignoreCase = true)) {
+            if (pipe != null) BigPipe.borrar(tmp) else { tmp.delete(); BigFile.okFile(tmp).delete() }
             return false
         }
         AtRestStore.moveSynced(tmp, dest)
-        BigFile.okFile(tmp).delete()
+        BigFile.okFile(tmp).delete(); if (pipe != null) BigPipe.runFile(tmp).delete()
         beforeAck?.invoke()
         rawOut.apply { write(1); flush() }
         return true
@@ -237,12 +290,12 @@ object BigNet {
     // por separado y, si da error (otra persona de la misma red manda basura, una cabecera ajena o no manda nada hasta
     // que vence soTimeoutMs), se descarta y se sigue esperando la del contacto. Antes una sola conexión ajena lanzaba la
     // excepción fuera de serve y la espera del archivo moría: el archivo legítimo nunca llegaba.
-    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, sha: String? = null, beforeAck: (() -> Unit)? = null) {
+    fun serve(server: ServerSocket, id: String, token: String, dest: File, maxLen: Long, progress: Progress? = null, soTimeoutMs: Int = 30000, sha: String? = null, pipe: BigPipe? = null, beforeAck: (() -> Unit)? = null) {
         while (true) {
             val s = server.accept()
             val done = try {
                 s.soTimeout = soTimeoutMs
-                receive(s, id, token, dest, maxLen, progress, beforeAck, sha)
+                receive(s, id, token, dest, maxLen, progress, beforeAck, sha, pipe)
             } catch (e: Exception) {
                 false
             } finally {

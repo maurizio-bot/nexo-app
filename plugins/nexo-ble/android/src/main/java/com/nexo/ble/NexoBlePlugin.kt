@@ -926,6 +926,7 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun bigSendL2(call: PluginCall) = bigSendL2Impl(call)
     @PluginMethod fun bigCancel(call: PluginCall) = bigCancelImpl(call)   // G (11-12)
+    @PluginMethod fun bigSetH(call: PluginCall) = bigSetHImpl(call)   // F13a-2: llega el h de un archivo de tubería
     // 3288 (COLA 14): archivos MEDIANOS (en memoria) por el mismo canal L2CAP
     @PluginMethod fun l2PayloadHost(call: PluginCall) = l2PayloadHostImpl(call)
     @PluginMethod fun l2PayloadSend(call: PluginCall) = l2PayloadSendImpl(call)

@@ -166,6 +166,10 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         BigFile.EXISTE_OK -> { bigDone(BigFile.safeId(transferId), "in", null); call.reject("ya lo tengo", "BIG_HAVE"); return }
         BigFile.EXISTE_SIN_SHA, BigFile.EXISTE_DISTINTO -> { call.reject("ya existe", "BIG_EXISTS"); return }
     }
+    // F13a-2: la tubería también por Wi-Fi Direct (datos de la oferta E2E sellada, como bigServe)
+    val bigPipe = if (bigToken == null) null else try { bigPipeOf(call, bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId)) }
+        catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
+    if (bigPipe != null && BigPipe.esperaH(File(BigFile.recvFile(bigDir(), bigFrom, transferId).path + ".part"))) { call.reject("falta h", "BIG_FALTA_H"); return }
     if (bigToken == null && (token == null || expect <= 0 || expect > WD_MAX_BYTES)) { call.reject("token y tamaño requeridos", "WD_UNAVAILABLE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !p2pInit() || !wdPermissionGranted()) {
         call.reject("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return
@@ -208,8 +212,9 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
                     // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
                     if (bigToken != null) Thread {
                         try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
-                            BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha)
-                            BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) }
+                            BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
+                            if (bigPipe != null) bigTerminar(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), true)
+                            else { BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) } }
                         catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }
                         finally { try { server.close() } catch (e: Exception) {}; if (wdServer === server) { wdServer = null; wdServerFor = null }; wdTurno.soltar("in", transferId); wdTearDown() }
                     }.start()
@@ -347,14 +352,14 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
         Thread {
             if (bigFile != null) {
                 try {
-                    java.net.Socket().use { s ->
+                    val entero = java.net.Socket().use { s ->
                         s.connect(java.net.InetSocketAddress(addr, port), 10000)
                         s.soTimeout = 60000
-                        BigNet.send(s, BigFile.safeId(transferId), bigToken!!, bigFile, bigProgress(BigFile.safeId(transferId), "out"))
+                        BigNet.send(s, BigFile.safeId(transferId), bigToken!!, bigFile, bigProgress(BigFile.safeId(transferId), "out"), tail = bigTails[BigFile.safeId(transferId)])
                     }
                     bigDone(BigFile.safeId(transferId), "out", null)
                     ok(JSObject().put("ok", true).put("bytes", bigFile.length()).put("joinMs", tJoined - t0).put("xferMs", System.currentTimeMillis() - tJoined)
-                        .put("apStart", apStart).put("apJoined", apJoined))
+                        .put("apStart", apStart).put("apJoined", apJoined).put("esperaH", !entero))
                 } catch (e: Exception) {
                     bigDone(BigFile.safeId(transferId), "out", e.message ?: "error")
                     ko("Envío fallido: ${e.message}", "WD_SEND")

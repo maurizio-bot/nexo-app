@@ -24,7 +24,8 @@ import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../v
 import { t } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
-import { bigShaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js'; // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
+import { bigOfertaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js';
+import { bigPipeArgs } from './big_pipe.js'; // F13a-2: tubería por Wi-Fi Direct, de la meta E2E sellada // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -675,7 +676,7 @@ export class WifiDirect {
         };
         self.out.set(fileId, st);
         hosted = true;
-        self._ctl(deviceId, { type: 'wq', id: fileId, size: size, big: 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        self._ctl(deviceId, { type: 'wq', id: fileId, size: size, big: 1, ms: 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
       });
     }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', { dir: 'out', act: Date.now() - t0 }); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
       self._soltar('out', fileId);
@@ -772,7 +773,14 @@ export class WifiDirect {
       // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
       // del .enc de la meta E2E (no coincide → ni 'got' ni archivo), como LAN/L2
       args.from = linkNx; // S10 CAMBIOS punto 1: ya comprobado arriba que es el «from» declarado
-      return bigShaDe(args.from, id).then(function(h) { if (h) args.sha = h; return _plugin().wifiDirectHost(args); });
+      // F13a-2: con ms:1 la oferta va sellada en el mensaje E2E (se espera a que llegue); tubería solo de ahí (n1)
+      return bigOfertaDe(args.from, id, !!p.ms).then(function(bg) {
+        if (p.ms && !bg) throw _err('sin oferta', 'BIG_NO_OFFER'); // i18n-ok: motivo de protocolo
+        var h = bg && typeof bg.h === 'string' && /^[0-9a-f]{64}$/i.test(bg.h) ? bg.h : ''; if (h) args.sha = h;
+        var pipe = bigPipeArgs(bg);
+        if (pipe) { if (pipe.len !== p.size) throw _err('tamaño', 'BIG_NO_OFFER'); args.pipe = pipe; } // i18n-ok: motivo de protocolo
+        return _plugin().wifiDirectHost(args);
+      });
     }).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
       if (cr && cr.groupMs >= 0) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
@@ -797,6 +805,12 @@ export class WifiDirect {
       // S10 CAMBIOS (revisora 06:02, A): el nativo ya tiene el .enc (BIG_HAVE: completo y con su SHA, ya reparó 'got'; BIG_EXISTS: sin SHA
       // con que comprobarlo): no es un fallo de Wi-Fi Direct sino un rechazo nuestro «ya lo tengo», como en LAN/L2 (big_file.js)
       var cY = e && e.code;
+      if (cY === 'BIG_NO_OFFER' || cY === 'BIG_FALTA_H') { // F13a-2: sin la oferta sellada aún / todos los registros y falta su h
+        _wdPowerEnd(pwIn, 'recepción ' + id, false);
+        if (big && cY === 'BIG_FALTA_H') self.ble.bigFiles._set(id, { dir: 'in', state: 'incompleto' });
+        refuse(cY === 'BIG_FALTA_H' ? 'falta h' : 'sin oferta', cY === 'BIG_FALTA_H' ? 'WDP_FALTA_H' : 'WDP_NO_OFFER'); // i18n-ok: motivo de protocolo
+        return;
+      }
       if (cY === 'BIG_HAVE' || cY === 'BIG_EXISTS') {
         _wdPowerEnd(pwIn, 'recepción ' + id, false);
         if (big) self.ble.bigFiles._set(id, { dir: 'in', state: 'done' });

@@ -355,7 +355,7 @@ function _bigTap(msg, big, name, mime) {
   if (_openingFile) return;
   _openingFile = true;
   console.log('[BIG] Abrir ' + id + ' (' + _extOf(name) + ')');
-  b.open(id, big.key, name, mime).then(function(r) {
+  b.open(id, big.key, name, mime, big.bp === 1 ? big.len : 0).then(function(r) { // F13a-2: largo sellado si fue por tubería
     if (r && r.opened === false) {
       if (r.reason === 'install_permission') _showPermissionError(t('media_file_install_perm', 'Archivo: permite a Nexbeat instalar apps y vuelve a tocar la APK'));
       else if (r.reason === 'store_apk') _showPermissionError(t('media_file_apk_store', 'Archivo: esta versión de Nexbeat no instala apps. Guárdalo y ábrelo desde tus archivos.'));

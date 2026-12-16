@@ -20,6 +20,7 @@ import { t } from './i18n.js';
 import { _vaultLoadMessages } from './ble_helpers.js'; // S10 (P-29): el h de la meta E2E del mensaje del grande
 import { isStoreBuild } from './store_flag.js';
 import { bigPctMax } from './big_pct.js'; // F13a (F3.2): una sola barra al enviar, sin bajar
+import { bigPipeArgs } from './big_pipe.js'; // F13a-2: la tubería del receptor sale solo de la meta E2E sellada (n1)
 import { elegir } from '../core/ruta/elegir.js'; // F5 (auditoría de caminos, 07-12): el camino de un archivo grande lo decide el mando único
 
 export var BIG_SLICE = 512 * 1024;
@@ -56,12 +57,33 @@ export function bigCuotaAnota(q, from, id, size, now) {
 export function bigEnlaceOk(linkNx, from) { var l = _nid(linkNx), f = _nid(from); return !!l && !!f && l === f; }
 // S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
 // aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
-export function bigShaDe(from, id) {
+// F13a-2: el big entero de la meta E2E del mensaje de ese emisor (null si aún no llegó); own = mensaje propio (nunca vale como oferta)
+export function bigBigDe(from, id) {
   return _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
     var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
     // #3481: el receptor guarda el grande con la meta en el contenido (el JSON del mensaje, ya abierto E2E), no en attachmentMeta
     var big = m && m.attachmentMeta && m.attachmentMeta.big;
     if (m && !big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
+    return big && typeof big === 'object' ? { big: big, own: !!(m._own || m.isOwn) } : null;
+  });
+}
+// F13a-2: el big de la meta E2E para una oferta 'gq'/'wq'; con esperar (ms:1) se mira cada 0,5 s hasta OFERTA_ESPERA_MS (el mensaje
+// pudo ir por internet y el aviso por Bluetooth). Nunca un mensaje propio. null = no llegó (o build vieja sin ms).
+export var OFERTA_ESPERA_MS = 6000;
+export function bigOfertaDe(from, id, esperar, ms) {
+  var hasta = Date.now() + (ms == null ? OFERTA_ESPERA_MS : ms);
+  var mira = function() {
+    return bigBigDe(from, id).then(function(r) {
+      if (r && !r.own) return r.big;
+      if (!esperar || Date.now() >= hasta) return null;
+      return new Promise(function(res) { setTimeout(res, 500); }).then(mira);
+    });
+  };
+  return mira();
+}
+export function bigShaDe(from, id) {
+  return bigBigDe(from, id).then(function(r) {
+    var big = r ? r.big : null;
     var h = big && typeof big.h === 'string' && /^[0-9a-f]{64}$/i.test(big.h) ? big.h : '';
     if (!h) console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja o mensaje aún no llegado): sin comprobar el contenido');
     return h;
@@ -112,6 +134,10 @@ export class BigFiles {
   markPeer(nx) { if (nx) this.peers.add(_nid(nx)); }
   unmarkPeer(nx) { if (nx) this.peers.delete(_nid(nx)); }
   markL2(nx, on) { if (!nx) return; if (on) this.l2Peers.add(_nid(nx)); else this.l2Peers.delete(_nid(nx)); }
+  // F13a-2: quién entiende la tubería (kx bp:1) y si este teléfono la tiene (nativo con bigSetH); con un par viejo, en serie como siempre (c2)
+  markPipe(nx, on) { if (!nx) return; this.pipePeers = this.pipePeers || new Set(); if (on) this.pipePeers.add(_nid(nx)); else this.pipePeers.delete(_nid(nx)); }
+  pipeOk() { var pl = _plugin(); return !!(pl && typeof pl.bigSetH === 'function' && typeof pl.bigBegin === 'function'); }
+  pipeWith(nx) { return this.pipeOk() && !!this.pipePeers && this.pipePeers.has(_nid(nx)); }
 
   // Conexión Bluetooth lista con ese contacto (no lan:/net:, que también resuelve _resolveDeviceIdForNexoId)
   _bleReady(nx) { var ble = this.ble; return ble && typeof ble._bleReadyFor === 'function' ? ble._bleReadyFor(nx) : null; }
@@ -170,12 +196,22 @@ export class BigFiles {
   }
 
   // 1. Cifrar a disco por trozos (la app nunca tiene el archivo entero). Devuelve la clave.
-  prepare(file, id) {
-    var self = this, pl = _plugin(), key = _hex(32);
+  // F13a-2 (opts.pipe = la parte sellada de big_pipe.bigPipeOffer, opts.onBegun(key)): con un par que la entiende, el envío empieza en
+  // cuanto el nativo abre el .enc (onBegun) y lee solo registros enteros ya escritos; el h sale al final por la acción 'bh' (send.js)
+  prepare(file, id, opts) {
+    var self = this, pl = _plugin(), key = _hex(32), pipe = opts && opts.pipe;
     if (!pl || typeof pl.bigBegin !== 'function') return Promise.reject(new Error(t('misc_big_version_cannot', 'esta versión no puede')));
     self._set(id, { dir: 'out', state: 'preparing', bytes: 0, total: file.size });
     var tPrep = Date.now(); // 3258: cuánto tarda cifrar a disco (diagnóstico del dueño 20-11: 153 MB tardaron ~30 s en prepararse y 6 s en viajar por Wi-Fi Direct)
-    return pl.bigBegin({ id: id, key: key }).then(function() {
+    self._pipe = self._pipe || {};
+    var begin = pipe ? { id: id, key: key, size: file.size, pipe: true } : { id: id, key: key };
+    return pl.bigBegin(begin).then(function(rb) {
+      if (pipe) {
+        // el largo que el nativo calculó tiene que ser el sellado en la oferta (si no, el receptor lo rechazaría registro a registro)
+        if (!rb || rb.len !== pipe.len || rb.recs !== pipe.recs) throw new Error('tubería: el largo no cuadra'); // i18n-ok: registro
+        self._pipe[id] = { len: pipe.len };
+        if (opts && typeof opts.onBegun === 'function') { try { opts.onBegun(key); } catch (e) {} }
+      }
       // 3317 (COLA 3, Wi-Fi Direct: preparar era el cuello de botella, ~5 MB/s): se lee el pedazo SIGUIENTE mientras el nativo cifra
       // el anterior (antes: leer, esperar al nativo, leer…). Un solo pedazo en el nativo a la vez y en orden: antes de mandar uno se
       // espera al anterior, así que el archivo cifrado queda igual y un fallo para todo.
@@ -186,7 +222,11 @@ export class BigFiles {
         pos = end;
         return _sliceB64(file, start, end).then(function(b64) {
           return (pending || Promise.resolve()).then(function() {
-            pending = pl.bigAppend({ id: id, data: b64, last: end >= file.size }).then(function(r) { self._set(id, r && typeof r.sha === 'string' ? { bytes: end, h: r.sha } : { bytes: end }); });
+            pending = pl.bigAppend({ id: id, data: b64, last: end >= file.size }).then(function(r) {
+              var up = r && typeof r.sha === 'string' ? { bytes: end, h: r.sha } : { bytes: end };
+              if (pipe && (self.st[id] || {}).state !== 'preparing') delete up.bytes; // F13a-2: ya se envía; la barra la lleva el envío, no el cifrado
+              self._set(id, up);
+            });
             pending.catch(function() {}); // se atiende al esperar el siguiente (o al final)
             return step();
           });
@@ -195,9 +235,11 @@ export class BigFiles {
       return step();
     }).then(function() {
       var secsP = Math.max(0.1, (Date.now() - tPrep) / 1000);
+      delete self._pipe[id];
       console.log('[BIG] ' + id + ' preparado (' + Math.round(file.size / 1048576) + ' MB) en ' + (Math.round(secsP * 10) / 10).toString().replace('.', ',') + ' s = ' + (Math.round(file.size / 1048576 / secsP * 10) / 10).toString().replace('.', ',') + ' MB/s'); // i18n-ok: texto para el desarrollador
       return key;
     }, function(e) {
+      delete self._pipe[id];
       self._set(id, { state: 'failed', error: e && e.message });
       throw e;
     });
@@ -243,18 +285,29 @@ export class BigFiles {
     }
     var tSend = 0, sendBytes = 0;
     return pl.bigStatus({ id: id }).then(function(s) {
-      if (!s || !s.have) throw new Error(t('misc_big_gone', 'ya no está en este teléfono'));
+      // F13a-2: mientras se cifra por tubería el .enc aún no está entero (have false) pero ya se manda: el total es el largo sellado
+      var pp = self._pipe && self._pipe[id];
+      if (!s || (!s.have && !pp)) throw new Error(t('misc_big_gone', 'ya no está en este teléfono'));
+      if (pp) s = Object.assign({}, s, { bytes: pp.len });
       tSend = Date.now(); sendBytes = s.bytes;
       self._noteRoute(nx, via, s.bytes);
       // en un reintento por «esperando el Wi-Fi» la tarjeta no parpadea a «Enviando»: sigue esperando hasta que haya progreso real
       if (self._wait && self._wait[id]) self._set(id, { dir: 'out', total: s.bytes, nx: nx, via: via });
       else self._set(id, { dir: 'out', state: 'sending', bytes: 0, total: s.bytes, nx: nx, via: via });
       console.log('[BIG] Enviando ' + id + ' a ' + nx + ' por ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct', l2: 'Bluetooth (L2CAP)' })[via] + ' (' + Math.round(s.bytes / 1048576) + ' MB)');
-      if (via === 'wd') return self.ble.wifiDirect.sendBig(self._dev(nx, 'wd'), id, s.bytes);
+      if (via === 'wd') return self.ble.wifiDirect.sendBig(self._dev(nx, 'wd'), id, s.bytes).catch(function(e) {
+        if (e && e.code === 'WDP_FALTA_H') return; // F13a-2: ya tiene todo; el h va por 'bh'
+        if (e && e.code === 'WDP_NO_OFFER') e.code = 'BIG_NO_OFFER';
+        throw e;
+      });
       return new Promise(function(resolve, reject) {
         var tmr = setTimeout(function() { self.out.delete(id); reject(new Error(t('misc_big_no_response', 'sin respuesta'))); }, OFFER_TIMEOUT_MS);
         self.out.set(id, {
-          onNo: function(why) { clearTimeout(tmr); self.out.delete(id); reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
+          onNo: function(why) {
+            clearTimeout(tmr); self.out.delete(id);
+            if (why === 'falta h') { resolve(); return; } // F13a-2: ya tiene todos los registros válidos; el h va por la acción 'bh'
+            if (why === 'sin oferta') { reject(Object.assign(new Error('sin oferta aún'), { code: 'BIG_NO_OFFER' })); return; } // i18n-ok: registro
+            reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
           onAccept: function(p) {
             clearTimeout(tmr); self.out.delete(id);
             var from = p.have > 0 && p.have < s.bytes ? Math.floor(p.have) : 0; // G: el otro ya tiene esto de un intento cortado
@@ -265,7 +318,8 @@ export class BigFiles {
             } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token, from: from }).then(resolve, reject);
           }
         });
-        self._ctl(self._dev(nx, via), { type: 'gq', id: id, size: s.bytes, via: via }).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
+        // ms:1 = la oferta va sellada en el mensaje E2E: sin ella el receptor no acepta (no dice nada de tubería: n1)
+        self._ctl(self._dev(nx, via), { type: 'gq', id: id, size: s.bytes, via: via, ms: 1 }).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
       });
     }).then(function() {
       // El socket confirmó que el otro tiene todos los bytes
@@ -285,6 +339,7 @@ export class BigFiles {
       // Wi-Fi apagado (aquí o en el otro) o sin camino por ahora: queda esperando y se reintenta solo (no «No se pudo enviar»)
       // 06-12 (auditoría, hallazgo 7): por el código (WD_WIFI_OFF aquí, WDP_WIFI_OFF dicho por el otro); el texto solo sin código (build anterior)
       var wc = e && typeof e.code === 'string' && /^WDP?_/.test(e.code) ? e.code : '';
+      if (e && e.code === 'BIG_NO_OFFER') { self._esperaWifi(nx, id, 'el otro aún no tiene la oferta'); throw e; } // F13a-2: su mensaje va por otro camino: se reintenta solo
       if (e && (e.wifiOff || wc === 'WD_WIFI_OFF' || wc === 'WDP_WIFI_OFF' || (!wc && WIFI_OFF_RE.test(String(e.message || ''))))) {
         self._esperaWifi(nx, id, e && e.message);
         throw e;
@@ -399,18 +454,27 @@ export class BigFiles {
     self._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from, via: l2 ? 'l2' : 'lan' });
     // S10 (P-29, p2 + c2): el SHA-256 del .enc sale de la meta cifrada E2E del mensaje (big.h); sin él (build vieja o el mensaje aún no
     // llegó) se recibe como antes y se anota; con él, uno que no coincida no da 'got' (se borra y se pide de 0)
-    bigShaDe(from, id).then(function(h) {
-      var args = { id: id, token: token, from: from }; if (h) args.sha = h;
+    // F13a-2: con ms:1 la oferta (clave, h o tubería) viene sellada en el mensaje E2E: se espera a que llegue (puede ir por otro camino)
+    (self._ofertaDe || bigOfertaDe)(from, id, !!p.ms).then(function(big) { // _ofertaDe: solo pruebas
+      if (p.ms && !big) { var eNo = new Error('sin oferta'); eNo.code = 'BIG_NO_OFFER'; throw eNo; } // i18n-ok: motivo de protocolo al emisor
+      var args = { id: id, token: token, from: from }, h = big && typeof big.h === 'string' && /^[0-9a-f]{64}$/i.test(big.h) ? big.h : '';
+      if (h) args.sha = h; else console.warn('[BIG] ' + id + ' de ' + from + ' sin h (build vieja, mensaje aún no llegado o tubería): h al final');
+      var pipe = bigPipeArgs(big);
+      if (pipe) { if (pipe.len !== p.size) { var eT = new Error('tamaño'); eT.code = 'BIG_NO_OFFER_SIZE'; throw eT; } args.pipe = pipe; } // i18n-ok: motivo de protocolo
       return l2 ? pl.bigServeL2(args) : pl.bigServe(args);
     }).then(function(r) {
       // S10 CAMBIOS (revisora 05:08, punto 2): el nativo ya tenía el .enc completo y con el SHA esperado (la app murió antes de anotar 'got'): ya lo tiene, bigDone repara 'got'
       if (r && r.ya) return;
+      // F13a-2: ya están todos sus registros (válidos) y solo falta el h: no se abre canal; el emisor da por entregado y el h llega por 'bh'
+      if (r && r.falta === 'h') { self._set(id, { dir: 'in', state: 'incompleto' }); no('falta h'); return; } // i18n-ok: motivo de protocolo al emisor
       // G (11-12): lo que ya llegó de este archivo en un intento cortado (nativo con reanudar; uno anterior no lo dice → desde 0)
       var have = r && r.have > 0 && r.have < p.size ? r.have : 0;
       return self._ctl(deviceId, l2 ? { type: 'ga', id: id, psm: r.psm, token: token, have: have } : { type: 'ga', id: id, port: r.port, token: token, have: have });
     }).catch(function(e) {
       // S10 CAMBIOS (revisora 05:08, punto 2): «ya existe» sin SHA con que comprobarlo = ya lo tengo (no es un fallo): se contesta limpio
       if (e && e.code === 'BIG_EXISTS') { self._set(id, { dir: 'in', state: 'done' }); no('ya lo tengo'); return; }  // i18n-ok: motivo de protocolo al emisor
+      if (e && e.code === 'BIG_NO_OFFER') { self._set(id, { dir: 'in', state: 'failed', error: 'sin oferta' }); no('sin oferta'); return; } // i18n-ok: motivo de protocolo
+      if (e && e.code === 'BIG_NO_OFFER_SIZE') { self._set(id, { dir: 'in', state: 'failed', error: 'tamaño' }); no('tamaño'); return; } // i18n-ok: motivo de protocolo
       self._set(id, { state: 'failed', error: e && e.message }); no(e && e.message);
     });
     return true;
@@ -436,6 +500,8 @@ export class BigFiles {
     if (ev.dir === 'in' && this.ble && this.ble.wifiDirect && typeof this.ble.wifiDirect.bigFinished === 'function') this.ble.wifiDirect.bigFinished(ev.id, ev.ok, ev.error);
     if (ev.dir === 'in') {
       if (ev.ok) {
+        // F13a-2: todos los registros válidos pero sin h todavía: «incompleto» (nunca 'got' ni abrir; nunca entregado por tiempo)
+        if (ev.esperaH) { this._set(ev.id, { dir: 'in', state: 'incompleto' }); console.log('[BIG] ' + ev.id + ': todo llegó, falta su h (incompleto)'); return; }
         this.saved[ev.id] = 'got';
         var s0 = this.st[ev.id];
         if (s0 && s0.nx && s0.total > 0) { var q0 = this.saved['~q'] = (this.saved['~q'] && typeof this.saved['~q'] === 'object') ? this.saved['~q'] : {}; bigCuotaAnota(q0, s0.nx, ev.id, s0.total, Date.now()); } // S10 CAMBIOS punto 3
@@ -452,10 +518,11 @@ export class BigFiles {
     // dir 'out': lo resuelve la promesa de transfer (bigSendLan / wifiDirectSend)
   }
 
-  open(id, key, name, mime) {
+  open(id, key, name, mime, sealedLen) {
     var pl = _plugin();
     if (!pl || typeof pl.bigOpen !== 'function') return Promise.reject(new Error(t('misc_big_version_cannot_open', 'esta versión no puede abrirlo')));
-    return pl.bigOpen({ id: id, key: key, name: name, mime: mime, store: isStoreBuild() }); // I-S1 (23-11): el nativo también sabe si es la versión de tienda
+    var a = { id: id, key: key, name: name, mime: mime, store: isStoreBuild() }; if (sealedLen > 0) a.len = sealedLen; // F13a-2: el AD de la tubería lleva el largo sellado
+    return pl.bigOpen(a); // I-S1 (23-11): el nativo también sabe si es la versión de tienda
   }
 }
 

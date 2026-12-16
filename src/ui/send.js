@@ -11,6 +11,7 @@ import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus } fro
 import { _fastReach, _showPermissionError, _wdReach } from './ui_bits.js';
 import { vaultAppendMessage, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { bigToGroup } from './group_media.js';
+import { bigPipeOffer, bigActH } from './big_pipe.js'; // F13a-2: archivo grande por tubería (se manda mientras se cifra)
 import { _failStatus } from './ble_helpers.js';
 import { blobMailboxEligible, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js'; // Fase C (2971): adjuntos de grupo por referencia
 import { t } from './i18n.js';
@@ -263,21 +264,39 @@ export function _sendBigFile(contactId, file, mime) {
   if (_normId(contactId) === _normId(_getCurrentContactId())) _renderMessage(localMsg, true);
   try { vaultAppendMessage(contactId, localMsg); } catch (e) {}
   console.log('[BIG] Archivo grande ' + msgId + ': ' + Math.round(file.size / 1048576) + ' MB a ' + contactId);
-  bigs.prepare(file, msgId).then(function(key) {
+  // La oferta (mensaje E2E con la meta sellada): en serie, con el h ya sabido; por tubería (F13a-2), en cuanto el .enc se abre, con la
+  // clave, el largo, los registros y el token de corrida, y el h después por la acción 'bh'
+  var pipeOffer = !inGroup && typeof bigs.pipeWith === 'function' && bigs.pipeWith(contactId) ? bigPipeOffer(file.size) : null;
+  var oferta = function(key) {
     meta.big.key = key;
+    if (pipeOffer) Object.assign(meta.big, pipeOffer);
     // S10 (P-29, p2): SHA-256 del .enc DENTRO de la meta cifrada E2E (un puente o relé no lo pone ni lo cambia)
-    var h = (bigs.state(msgId) || {}).h; if (h) meta.big.h = h;
+    else { var h = (bigs.state(msgId) || {}).h; if (h) meta.big.h = h; }
     vaultSetMessageFields(contactId, msgId, { metaMerge: { big: meta.big } }).catch(function() {});
     var wire = JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: meta });
-    if (inGroup) { gs.sendText(contactId, wire, msgId); return; }
+    if (inGroup) { gs.sendText(contactId, wire, msgId); return Promise.resolve(); }
     return bi.sendChatMessage(contactId, wire, msgId).then(function() {
       var current = _getDomMessageStatus(msgId);
       if (_canUpgradeStatus(current, 'sent')) { _updateMessageStatus(msgId, 'sent'); _updateMessageStorageStatus(msgId, 'sent', contactId); }
     }, function(err) { console.warn('[BIG] Mensaje de ' + msgId + ' no enviado aún: ' + (err && err.message)); });
+  };
+  var envio = null;
+  var opts = pipeOffer ? { pipe: pipeOffer, onBegun: function(key) {
+    envio = oferta(key).then(function() { return bigs.transfer(contactId, msgId).catch(function() {}); }); // se manda mientras se cifra
+  } } : null;
+  bigs.prepare(file, msgId, opts).then(function(key) {
+    if (!pipeOffer) return oferta(key);
+    var hF = (bigs.state(msgId) || {}).h;
+    if (!hF) throw new Error('sin h'); // i18n-ok: registro (el nativo siempre lo da al cerrar el último registro)
+    meta.big.h = hF;
+    vaultSetMessageFields(contactId, msgId, { metaMerge: { big: meta.big } }).catch(function() {});
+    _sendTextTo(contactId, bigActH(msgId, hF), '', true); // F13a-2: el h al otro, E2E y callado
   }).then(function() {
+    if (envio) return envio;
     if (inGroup) return bigToGroup(contactId, msgId);
     return bigs.transfer(contactId, msgId).catch(function() {}); // la tarjeta dice "Toca para reintentar"
   }).catch(function(e) {
+    // F13a-2: si cifrar falla a medias, el nativo corta también el envío en curso (BigTail.fail): no hace falta más aquí
     console.warn('[BIG] ' + msgId + ': ' + (e && e.message));
     _updateMessageStatus(msgId, 'failed'); _updateMessageStorageStatus(msgId, 'failed', contactId);
     _showPermissionError(t('chat_file_prep_fail', 'Archivo: no se pudo preparar (') + ((e && e.message) || t('chat_error_lc', 'error')) + ')');
