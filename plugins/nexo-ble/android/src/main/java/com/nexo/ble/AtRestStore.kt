@@ -311,6 +311,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     var onPlain: (String) -> Unit = {}
     /** S5/I2: un cifrado que no abre (manipulado, de otro archivo o llave desconocida): «dañado», distinto de «en claro»; nunca se borra. */
     var onDamaged: (String) -> Unit = {}
+    private val faltaNoSeAvisada = java.util.concurrent.atomic.AtomicBoolean(false) // S5 resto c1
     /** Para medir (pruebas): bytes leídos del disco. */
     var onRead: (Long) -> Unit = {}
     /** Registro (pruebas): «sync:nombre» y «move:nombre», en el orden en que pasan. */
@@ -427,7 +428,14 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         val b = synchronized(lockFor(f)) {
             if (!f.exists()) {
                 // S4 r2 punto 5: el manifiesto lo da por vivo y falta = borrado selectivo, distinto de «vacío» (el legítimo deja lápida)
-                if (name !in skip && keyProvider() != null && manifiesto.vivo(name)) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("REPOSO_FALTA $name") }
+                // S5 resto: si no se sabe (manifiesto ilegible/vuelto atrás) y ya hubo NXE3 (v3; si la marca no se lee, se da por puesta),
+                // falta también es REPOSO_FALTA + aviso: falla cerrado y visible, nunca «vacío». Sin v3 (vieja o primera vez), como antes.
+                val viv = if (name in skip || keyProvider() == null) AtRestManifiesto.Vivo.NO else manifiesto.vivo(name)
+                if (viv == AtRestManifiesto.Vivo.SI) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("REPOSO_FALTA $name") }
+                if (viv == AtRestManifiesto.Vivo.NO_SE && try { book.v3() } catch (e: Throwable) { true }) { // aviso UNA vez por arranque, no por archivo (c1); cada lectura sigue fallando cerrado
+                    if (!faltaNoSeAvisada.getAndSet(true)) { try { onDamaged(name) } catch (x: Throwable) { } }
+                    throw IOException("REPOSO_FALTA $name")
+                }
                 return null
             }
             f.readBytes()

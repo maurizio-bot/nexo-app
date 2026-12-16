@@ -207,7 +207,10 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
         if (m == null || (m < 0 && e == -m + 1) || e == m + 1) { d.f.remove(name); d.f[name] = e; d.g++; publicar(d, ancla, false) } } } catch (x: Throwable) { } }
 
     /** ¿El manifiesto conoce este archivo como vivo? (r2 punto 5: falta = REPOSO_FALTA, no «vacío»). */
-    fun vivo(name: String): Boolean = try { val (d, est, _) = vista(); est == Estado.OK && (d.f[name] ?: 0L) > 0 } catch (e: IOException) { false }
+    /** S5 resto: NO_SE = manifiesto ilegible, vuelto atrás o ancla ilegible (no se sabe qué estaba vivo). NUEVO = nada vivo. */
+    enum class Vivo { SI, NO, NO_SE }
+    fun vivo(name: String): Vivo = try { val (d, est, _) = vista()
+        when (est) { Estado.OK -> if ((d.f[name] ?: 0L) > 0) Vivo.SI else Vivo.NO; Estado.NUEVO -> Vivo.NO; else -> Vivo.NO_SE } } catch (e: IOException) { Vivo.NO_SE }
     fun epoca(name: String): Long? = try { vista().first.f[name] } catch (e: IOException) { null }
     fun intentos(): Map<String, Int> = try { vista().first.i } catch (e: IOException) { emptyMap() }
     fun kcv(): String? = try { vista().first.kcv } catch (e: IOException) { null }
