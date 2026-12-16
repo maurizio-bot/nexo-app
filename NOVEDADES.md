@@ -27,6 +27,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si una conexión va y viene, la app ya no salta de camino a cada rato; un color avisa si va lenta.
 - Fénix: al recuperar la cuenta, nunca se descarta el intento de tus contactos de confianza ni el de cerca.
 - Wi-Fi local: si se corta por silencio, la app reintenta pronto y no salta de camino a cada rato.
+- Grupo: voz y vídeo también por internet.
 </es-419>
 <it-IT>
 - Chiamate di gruppo: chi ha riagganciato o non ha risposto non rientra con la chiave precedente.
@@ -34,6 +35,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Se una connessione va e viene, l'app non cambia più percorso di continuo; un colore avvisa se è lenta.
 - Fénix: nel recupero, il tentativo dei contatti fidati o vicino non si scarta mai.
 - Wi-Fi locale: se cade per silenzio, l'app riprova presto e non cambia percorso di continuo.
+- Gruppo: voce e video anche via internet.
 </it-IT>
 <en-US>
 - Group calls: anyone who hung up or didn't answer can't rejoin with the previous key.
@@ -41,6 +43,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - If a connection comes and goes, the app no longer keeps switching paths; a color warns when it is slow.
 - Fénix: during recovery, your trusted contacts' or a nearby attempt is never dropped.
 - Local Wi-Fi: if it drops from silence, the app retries soon and doesn't keep switching paths.
+- Groups: voice and video over internet too.
 </en-US>
 <pt-BR>
 - Chamadas em grupo: quem desligou ou não atendeu não volta com a chave anterior.
@@ -48,6 +51,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Se uma conexão vai e volta, o app não troca de caminho toda hora; uma cor avisa se está lenta.
 - Fénix: na recuperação, a tentativa dos contatos de confiança ou de perto nunca é descartada.
 - Wi-Fi local: se cair por silêncio, o app tenta de novo logo e não troca de caminho toda hora.
+- Grupo: voz e vídeo também pela internet.
 </pt-BR>
 <fr-FR>
 - Appels de groupe : qui a raccroché ou n'a pas répondu ne revient plus avec l'ancienne clé.
@@ -55,6 +59,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur prévient si elle est lente.
 - Fénix : à la récupération, la tentative des contacts de confiance ou d'à côté n'est jamais écartée.
 - Wi-Fi local : après une coupure, l'app réessaie vite.
+- Groupe : voix et vidéo aussi par internet.
 </fr-FR>
 <!-- /APK -->
 
