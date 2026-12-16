@@ -742,4 +742,5 @@ export default {
   gst_pending: "En attente",
   gst_failed: "Non envoyé",
   gst_someone: "Quelqu’un",
+  att_invalid: "Une pièce jointe était endommagée et n’a pas été enregistrée",
 };

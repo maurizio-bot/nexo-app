@@ -742,4 +742,5 @@ export default {
   gst_pending: "รอดำเนินการ",
   gst_failed: "ส่งไม่สำเร็จ",
   gst_someone: "ใครบางคน",
+  att_invalid: "ไฟล์แนบเสียหายและไม่ได้บันทึก",
 };

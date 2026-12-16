@@ -742,4 +742,5 @@ export default {
   gst_pending: "Ausstehend",
   gst_failed: "Nicht gesendet",
   gst_someone: "Jemand",
+  att_invalid: "Ein Anhang war beschädigt und wurde nicht gespeichert",
 };

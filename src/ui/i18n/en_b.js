@@ -741,4 +741,5 @@ export default {
   gst_pending: "Pending",
   gst_failed: "Not sent",
   gst_someone: "Someone",
+  att_invalid: "An attachment was damaged and was not saved",
 };

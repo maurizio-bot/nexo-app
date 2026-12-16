@@ -742,4 +742,5 @@ export default {
   gst_pending: "Menunggu",
   gst_failed: "Tidak terkirim",
   gst_someone: "Seseorang",
+  att_invalid: "Lampiran rusak dan tidak disimpan",
 };

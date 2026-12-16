@@ -742,4 +742,5 @@ export default {
   gst_pending: "Ожидает",
   gst_failed: "Не отправлено",
   gst_someone: "Кто-то",
+  att_invalid: "Вложение повреждено и не сохранено",
 };

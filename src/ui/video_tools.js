@@ -27,6 +27,7 @@ export function _blobToB64(blob) {
 
 import { nativePreview } from './video_native.js';
 import { t } from './i18n.js';
+import { _showInfoToast } from './ui_bits.js';
 
 // Recodifica a 240p y bitrate bajo reproduciendo el vídeo en un canvas (sin sonido audible: el audio
 // va por WebAudio solo a la grabación). Devuelve un Blob (con .thumb = miniatura JPEG en base64) o null
@@ -254,3 +255,5 @@ export function _vidNoDisp(w) {
     l.textContent = t('vid_unavail', 'Vídeo no disponible · toca para reintentar'); w.appendChild(l);
   } catch (e) {}
 }
+// L6 F31e: un adjunto que no es base64 válido no se guardó: aviso visible (el mensaje queda «no disponible»)
+try { window.addEventListener('nexo:vault:attInvalid', function() { _showInfoToast(t('att_invalid', 'Un adjunto estaba dañado y no se guardó')); }); } catch (e) {}

@@ -742,4 +742,5 @@ export default {
   gst_pending: "قيد الانتظار",
   gst_failed: "لم تُرسل",
   gst_someone: "شخص ما",
+  att_invalid: "كان أحد المرفقات تالفًا ولم يُحفظ",
 };

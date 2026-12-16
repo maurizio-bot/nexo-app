@@ -742,4 +742,5 @@ export default {
   gst_pending: "Pendiente",
   gst_failed: "No se envió",
   gst_someone: "Alguien",
+  att_invalid: "Un adjunto estaba dañado y no se guardó",
 };

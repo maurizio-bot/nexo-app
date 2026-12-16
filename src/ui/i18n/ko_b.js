@@ -742,4 +742,5 @@ export default {
   gst_pending: "대기 중",
   gst_failed: "전송되지 않음",
   gst_someone: "누군가",
+  att_invalid: "손상된 첨부 파일은 저장되지 않았습니다",
 };

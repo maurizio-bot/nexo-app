@@ -742,4 +742,5 @@ export default {
   gst_pending: "Nakabinbin",
   gst_failed: "Hindi naipadala",
   gst_someone: "Isang tao",
+  att_invalid: "Sira ang isang attachment at hindi na-save",
 };

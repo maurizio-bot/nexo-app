@@ -742,4 +742,5 @@ export default {
   gst_pending: "Bekliyor",
   gst_failed: "Gönderilmedi",
   gst_someone: "Biri",
+  att_invalid: "Bir ek bozuktu ve kaydedilmedi",
 };

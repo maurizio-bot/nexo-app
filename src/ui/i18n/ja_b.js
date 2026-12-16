@@ -742,4 +742,5 @@ export default {
   gst_pending: "保留中",
   gst_failed: "送信されていません",
   gst_someone: "だれか",
+  att_invalid: "破損した添付ファイルは保存されませんでした",
 };

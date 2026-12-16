@@ -742,4 +742,5 @@ export default {
   gst_pending: "待处理",
   gst_failed: "未发送",
   gst_someone: "某人",
+  att_invalid: "有一个附件已损坏，未保存",
 };

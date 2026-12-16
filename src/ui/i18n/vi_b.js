@@ -742,4 +742,5 @@ export default {
   gst_pending: "Đang chờ",
   gst_failed: "Chưa gửi được",
   gst_someone: "Ai đó",
+  att_invalid: "Một tệp đính kèm bị hỏng nên không được lưu",
 };

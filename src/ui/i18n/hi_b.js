@@ -742,4 +742,5 @@ export default {
   gst_pending: "लंबित",
   gst_failed: "नहीं भेजा गया",
   gst_someone: "कोई",
+  att_invalid: "एक अटैचमेंट खराब था और सहेजा नहीं गया",
 };

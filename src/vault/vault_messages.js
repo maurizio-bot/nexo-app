@@ -33,7 +33,13 @@ function _externalizeAttachment(m, existing) {
   var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(m.msgId);
   if (!(existing && existing.attachmentRef)) {
     var payload = m.attachmentPayload;
-    if (!_b64Valido(payload)) { console.warn('[VaultManager] Adjunto ' + ref + ' no es base64 válido: no se guarda'); return false; }
+    if (!_b64Valido(payload)) {
+      // F31e (revisora 16-12): ni guardado ni la basura en línea dentro del historial: el adjunto queda «no disponible» (F31d) y se avisa
+      console.warn('[VaultManager] Adjunto ' + ref + ' no es base64 válido: no se guarda');
+      m.attachmentPayload = null; m.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, { lazyRef: ref });
+      try { window.dispatchEvent(new CustomEvent('nexo:vault:attInvalid', { detail: { ref: ref } })); } catch (e) {}
+      return false;
+    }
     var plugin = _nativePlugin();
     _pendingAttachments[ref] = payload;
     if (plugin) {
@@ -581,7 +587,11 @@ async function _appendMessageNow(cid, message) {
 }
 // v2.3.3: guarda un archivo suelto (p.ej. el vídeo original para el HD) y lo deja en memoria hasta escribirlo
 export function vaultSaveFile(filename, content) {
-  if (!_b64Valido(content)) { console.warn('[VaultManager] Archivo ' + filename + ' no es base64 válido: no se guarda'); return Promise.resolve(false); }
+  if (!_b64Valido(content)) { // (inválido ≠ «sin plugin»: este avisa a la pantalla)
+    console.warn('[VaultManager] Archivo ' + filename + ' no es base64 válido: no se guarda');
+    try { window.dispatchEvent(new CustomEvent('nexo:vault:attInvalid', { detail: { ref: filename } })); } catch (e) {}
+    return Promise.resolve(false);
+  }
   _pendingAttachments[filename] = content;
   var plugin = _nativePlugin();
   if (!plugin) return Promise.resolve(false);
