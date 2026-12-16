@@ -729,4 +729,5 @@ export default {
   st_via_internet: "互联网",
   st_via_bt: "蓝牙",
   st_offline: "离线",
+  envio_retrying: "未发送 · 正在重试…",
 };

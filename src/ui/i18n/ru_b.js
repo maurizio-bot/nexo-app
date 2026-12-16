@@ -729,4 +729,5 @@ export default {
   st_via_internet: "Интернет",
   st_via_bt: "Bluetooth",
   st_offline: "Не в сети",
+  envio_retrying: "Не отправлено · повторная попытка…",
 };

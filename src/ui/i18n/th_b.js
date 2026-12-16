@@ -729,4 +729,5 @@ export default {
   st_via_internet: "อินเทอร์เน็ต",
   st_via_bt: "บลูทูธ",
   st_offline: "ออฟไลน์",
+  envio_retrying: "ยังไม่ได้ส่ง · กำลังลองใหม่…",
 };

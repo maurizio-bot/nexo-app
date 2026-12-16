@@ -729,4 +729,5 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Hors ligne",
+  envio_retrying: "Non envoyé · nouvel essai…",
 };

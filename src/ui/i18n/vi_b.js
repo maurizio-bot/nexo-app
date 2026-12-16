@@ -729,4 +729,5 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Ngoại tuyến",
+  envio_retrying: "Chưa gửi được · đang thử lại…",
 };

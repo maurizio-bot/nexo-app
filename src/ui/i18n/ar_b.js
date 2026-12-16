@@ -729,4 +729,5 @@ export default {
   st_via_internet: "الإنترنت",
   st_via_bt: "بلوتوث",
   st_offline: "غير متصل",
+  envio_retrying: "لم يُرسل · جارٍ إعادة المحاولة…",
 };

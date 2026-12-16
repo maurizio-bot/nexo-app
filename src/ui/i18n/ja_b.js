@@ -729,4 +729,5 @@ export default {
   st_via_internet: "インターネット",
   st_via_bt: "Bluetooth",
   st_offline: "オフライン",
+  envio_retrying: "未送信 · 再試行中…",
 };

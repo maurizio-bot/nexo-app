@@ -729,4 +729,5 @@ export default {
   st_via_internet: "İnternet",
   st_via_bt: "Bluetooth",
   st_offline: "Çevrimdışı",
+  envio_retrying: "Gönderilmedi · yeniden deneniyor…",
 };

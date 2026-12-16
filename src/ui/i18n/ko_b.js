@@ -729,4 +729,5 @@ export default {
   st_via_internet: "인터넷",
   st_via_bt: "블루투스",
   st_offline: "오프라인",
+  envio_retrying: "전송 안 됨 · 다시 시도 중…",
 };

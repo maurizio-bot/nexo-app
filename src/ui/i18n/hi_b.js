@@ -729,4 +729,5 @@ export default {
   st_via_internet: "इंटरनेट",
   st_via_bt: "ब्लूटूथ",
   st_offline: "ऑफ़लाइन",
+  envio_retrying: "भेजा नहीं गया · फिर कोशिश हो रही है…",
 };
