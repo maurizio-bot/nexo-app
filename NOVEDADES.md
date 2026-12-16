@@ -54,7 +54,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Groupes : qui est parti ne reçoit pas la nouvelle clé ; clés anciennes ou datées du futur refusées.
 - Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur prévient si elle est lente.
 - Fénix : à la récupération, la tentative des contacts de confiance ou d'à côté n'est jamais écartée.
-- Wi-Fi local : s'il coupe par silence, l'app réessaie vite et ne change pas de chemin sans cesse.
+- Wi-Fi local : après une coupure, l'app réessaie vite.
 </fr-FR>
 <!-- /APK -->
 

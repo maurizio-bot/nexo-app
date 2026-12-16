@@ -263,8 +263,9 @@ export class LanLink {
   _onUp(ev) {
     var nx = _nid(ev && ev.nx);
     if (!nx) return;
-    if (this._motivos) this._motivos.delete(nx); // F8: enlace nuevo, motivo viejo fuera
     var l = this.links.get(nx);
+    // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
+    if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
     l.up = true; l.verified = false; l.nonce = null; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
@@ -274,10 +275,15 @@ export class LanLink {
   _onDown(ev) {
     var nx = _nid(ev && ev.nx), l = this.links.get(nx);
     // F8 (diag 3513): el MOTIVO del cierre (nativo: silencio N s | escritura | lectura | cierre propio…) llega al diagnóstico ENL-
-    if (ev && ev.motivo) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
+    if (ev && ev.motivo && !(l && l.graceUntil)) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
     if (!l) return;
     l.up = false; l.verified = false;
-    if (!l.routable) { this.links.delete(nx); return; }
+    if (!l.routable) {
+      this.links.delete(nx);
+      // F8 (CAMBIOS 1): el TCP subió pero el saludo no se verificó (par dormido) y cayó: si había un reintento en curso se re-arma (sigue el backoff)
+      var rr = this._reint && this._reint.get(nx); if (rr && !rr.t) this._reintentoSilencio(nx, rr.a);
+      return;
+    }
     // Corte: no se cambia de camino todavía; se intenta recuperar el Wi-Fi durante el margen (3023: medido, 2–5 s)
     if (!l.graceUntil) {
       var self = this, g = this._graceMs(nx);
@@ -323,8 +329,9 @@ export class LanLink {
   // timers JS (lo mueve NetBg). Vuelve a 5 s al quedar routable. Sin otros motivos (EOF, escritura, adopt, grupo WD) no cambia nada.
   _reintentoSilencio(nx, a) {
     var m = this._motivos && this._motivos.get(nx);
-    if (!a || !m || m.indexOf('silencio') !== 0 || /^192\.168\.49\./.test(String(a.host || '')) || /no tiene Wi-Fi|grupo de Wi-Fi Direct/.test(m)) return;
     var R = this._reint || (this._reint = new Map()), r = R.get(nx);
+    if (!a || /^192\.168\.49\./.test(String(a.host || ''))) return;
+    if (!r && (!m || m.indexOf('silencio') !== 0 || /no tiene Wi-Fi|grupo de Wi-Fi Direct/.test(m))) return; // un reintento en curso (r) se re-arma sin el motivo
     if (r && r.t) return; // uno solo en vuelo por par
     if (!r) { r = { n: 0, t: 0, a: { host: a.host, port: a.port } }; R.set(nx, r); if (R.size > 100) R.delete(R.keys().next().value); }
     var self = this, base = [5000, 10000, 30000, 60000][Math.min(r.n, 3)], ms = Math.round(base * (0.8 + Math.random() * 0.4));
@@ -337,7 +344,7 @@ export class LanLink {
       var seguir = function() { var l3 = self.links.get(nx); if (R.get(nx) === r && !(l3 && (l3.up || l3.routable))) self._reintentoSilencio(nx, r.a); };
       var intenta = function() { pl.lanConnect({ host: r.a.host, port: r.a.port }).catch(function() {}); setTimeout(seguir, 3000); };
       // sin Wi-Fi propio no se reintenta (se espera el evento de red: la búsqueda normal lo retoma)
-      if (typeof pl.lanStatus === 'function') pl.lanStatus().then(function(st) { if (st && st.wifi === false) { R.delete(nx); return; } intenta(); }).catch(intenta);
+      if (typeof pl.lanStatus === 'function') pl.lanStatus().then(function(st) { if (st && st.wifi === false) { R.forEach(function(x) { if (x.t) clearTimeout(x.t); }); R.clear(); return; } intenta(); }).catch(function() { if (self._timer) intenta(); else R.delete(nx); }); // sin Wi-Fi propio se limpian TODOS los reintentos
       else intenta();
     }, ms);
   }
@@ -392,7 +399,7 @@ export class LanLink {
           l.verified = true;
           try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
           var again = l.routable;
-          l.routable = true; l.graceUntil = 0; if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
+          l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
           var recMs = this._noteRecovery(nx);
           if (again) {
             console.log('[WIFI] Wi-Fi con ' + nx + ' recuperado' + (recMs ? ' en ' + (recMs / 1000).toFixed(1) + ' s' : ''));

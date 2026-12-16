@@ -43,8 +43,32 @@ const { importSrc } = require('./srcmod');
     // 5) un anuncio nuevo del par (IP distinta) no cambia la dirección del reintento en curso
     conex.length = 0; lan._reint.delete(NX); cae('silencio 31 s'); lan.addr.set(NX, { host: '10.9.9.9', port: 1 }); await avanza(6500);
     r.mdns_nuevo_no_se_adopta = conex.length >= 1 && conex.every((c) => c === '192.168.1.20:7000');
+    // 6) FLUJO REAL por _onDown/_giveUp/_onUp (CAMBIOS 4 de la revisora): cae por silencio → gracia → _giveUp → reintento n=1; el TCP sube SIN verificar
+    //    (par dormido) y cae con otro motivo → se re-arma el backoff (10 s) y no queda colgado; el motivo del PRIMER corte sobrevive a las reconexiones
+    const limpia = () => { lan._reint && lan._reint.forEach((x) => x.t && global.clearTimeout(x.t)); lan._reint && lan._reint.clear(); lan._motivos && lan._motivos.clear(); lan.links.clear(); conex.length = 0; };
+    limpia(); wifi = true; lan.addr.set(NX, { host: '192.168.1.20', port: 7000 });
+    lan.links.set(NX, { up: true, verified: true, routable: true, upAt: t });
+    lan._onDown({ nx: NX, motivo: 'silencio 31 s' });             // abre la gracia con el motivo del primer corte
+    lan._onUp({ nx: NX }); lan._onDown({ nx: NX, motivo: 'cierre propio' }); // reconexión de la gracia que cae con otro motivo
+    const motivoGracia = lan.motivoCorte(NX).indexOf('silencio') === 0;
+    lan._giveUp(NX, 'no volvió en 2 s'); conex.length = 0; // (lo anterior son los intentos de la gracia, no del reintento)
+    const armado1 = !!(lan._reint.get(NX) && lan._reint.get(NX).t), motivoGiveUp = lan.motivoCorte(NX).indexOf('silencio') === 0;
+    await avanza(6500); const c1 = conex.length;                  // 1.er reintento (5 s)
+    lan._onUp({ nx: NX });                                        // TCP sube; sin ackSystem no verifica (como un par dormido)
+    await avanza(3500); lan._onDown({ nx: NX, motivo: 'lectura' }); // cae sin haber sido routable
+    const rearmado = !!(lan._reint.get(NX) && lan._reint.get(NX).t);
+    await avanza(12000); const c2 = conex.length;                 // 2.º reintento (10 s)
+    r.flujo_real_rearma = motivoGracia && armado1 && motivoGiveUp && c1 === 1 && rearmado && c2 >= 2;
+    // 7) Wi-Fi apagado con el temporizador ya armado, y el Bluetooth cayendo mientras reintenta: no queda nada colgado ni se reintenta a ciegas
+    limpia(); wifi = true; lan.links.set(NX, { up: true, verified: true, routable: true, upAt: t });
+    lan._onDown({ nx: NX, motivo: 'silencio 31 s' }); lan._giveUp(NX, 'no volvió en 2 s'); conex.length = 0;
+    const armado2 = !!(lan._reint.get(NX) && lan._reint.get(NX).t);
+    wifi = false; lan.ble._lanDown = () => { throw new Error('bt cae'); }; // el BT cae durante el reintento: no debe romper nada
+    await avanza(7000);
+    r.wifi_off_con_timer = armado2 && conex.length === 0 && lan._reint.size === 0;
+    wifi = true; limpia();
   } finally { global.setTimeout = reales.st; global.clearTimeout = reales.ct; Date.now = reales.now; Math.random = reales.rnd; }
-  r.resultado = r.reintenta_5s_luego_10 && r.solo_a_la_ultima_direccion && r.sin_wifi_no_reintenta && r.otros_motivos_no_reintentan && r.mdns_nuevo_no_se_adopta ? 'OK' : 'FALLO';
+  r.resultado = r.reintenta_5s_luego_10 && r.solo_a_la_ultima_direccion && r.sin_wifi_no_reintenta && r.otros_motivos_no_reintentan && r.mdns_nuevo_no_se_adopta && r.flujo_real_rearma && r.wifi_off_con_timer ? 'OK' : 'FALLO';
   console.log('LANREINTENTO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('LANREINTENTO ' + JSON.stringify({ prueba: 'lanreintento', error: String(e && e.stack || e), resultado: 'FALLO' })); process.exit(1); });

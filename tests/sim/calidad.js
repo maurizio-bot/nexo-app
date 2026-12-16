@@ -398,7 +398,7 @@ const { importSrc } = require('./srcmod');
     // VOLUNTARIOS (vueltas), el camino no se cierra en las caídas (lan caído = false al instante), y si ble deja de servir lan vuelve al instante
     {
       const ctx = { _rutaHechos: null, _caminoViejo: () => true, _lanCaidoNota: bleStartup._lanCaidoNota }, real = Date.now, T0 = real.call(Date);
-      let trans = 0, ult = null, vol = 0, caidaOk = true, instante = null, solo = null;
+      let trans = 0, ult = null, vol = 0, caidaOk = true, instante = null, solo = null, sinProbar = null;
       try {
         for (let k = 0; k < 60; k++) {
           const ahora = T0 + k * 10000; Date.now = () => ahora;
@@ -418,9 +418,12 @@ const { importSrc } = require('./srcmod');
         // lan es el único camino: vuelve siempre
         ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: false, net: false, gw: false, malo: {}, inter: {}, bueno: {} });
         solo = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+        // ble con clave sin probar (sinProbar) no cuenta como «otro camino listo» (E2 cond. 5): lan vuelve al instante, sin retención
+        ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: {}, inter: {}, bueno: { ble: true }, sinProbar: { ble: true } });
+        sinProbar = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
       } finally { Date.now = real; }
-      r.F8_v3_vuelta = vol <= 4 && vol > 0 && trans <= 9 && caidaOk && instante === true && solo === true;
-      if (!r.F8_v3_vuelta) r.f8v3 = { vol, trans, caidaOk, instante, solo };
+      r.F8_v3_vuelta = vol <= 4 && vol > 0 && trans <= 8 && caidaOk && instante === true && solo === true && sinProbar === true;
+      if (!r.F8_v3_vuelta) r.f8v3 = { vol, trans, caidaOk, instante, solo, sinProbar };
     }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
