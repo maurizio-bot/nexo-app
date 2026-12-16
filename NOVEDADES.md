@@ -7,30 +7,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Llamadas de grupo más seguras: quien colgó, fue quitado o no contestó ya no puede volver a entrar con la llave anterior; necesita una invitación nueva.
-- Grupos: cuando cambia la llave del grupo, quien salió ya no la recibe y no se aceptan llaves viejas ni con fecha del futuro.
-- Camino más estable: si una conexión va y viene, la app no salta de un camino a otro a cada rato; y te avisa con color cuando la conexión va lenta.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 </es-419>
-<it-IT>
-- Chiamate di gruppo più sicure: chi ha riagganciato, è stato rimosso o non ha risposto non può rientrare con la chiave precedente; serve un nuovo invito.
-- Gruppi: quando cambia la chiave del gruppo, chi è uscito non la riceve e non si accettano chiavi vecchie o con data futura.
-- Percorso più stabile: se una connessione va e viene, l'app non salta da un percorso all'altro di continuo; e ti avvisa col colore quando la connessione è lenta.
-</it-IT>
-<en-US>
-- Safer group calls: anyone who hung up, was removed or didn't answer can no longer rejoin with the previous key; they need a new invitation.
-- Groups: when the group key changes, whoever left doesn't get it, and old or future-dated keys are rejected.
-- Steadier path: if a connection comes and goes, the app no longer keeps jumping between paths; and a color warns you when the connection is slow.
-</en-US>
-<pt-BR>
-- Chamadas em grupo mais seguras: quem desligou, foi removido ou não atendeu não pode voltar com a chave anterior; precisa de um novo convite.
-- Grupos: quando a chave do grupo muda, quem saiu não a recebe e chaves antigas ou com data futura são recusadas.
-- Caminho mais estável: se uma conexão vai e volta, o app não fica pulando de um caminho para outro; e uma cor avisa quando a conexão está lenta.
-</pt-BR>
-<fr-FR>
-- Appels de groupe plus sûrs : qui a raccroché, a été retiré ou n'a pas répondu ne peut plus revenir avec l'ancienne clé ; il faut une nouvelle invitation.
-- Groupes : quand la clé du groupe change, qui est parti ne la reçoit pas et les clés anciennes ou datées du futur sont refusées.
-- Chemin plus stable : si une connexion va et vient, l'app ne saute plus sans cesse d'un chemin à l'autre ; une couleur prévient quand la connexion est lente.
-</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -40,35 +22,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
-- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
+- Llamadas de grupo: quien colgó o no contestó ya no vuelve a entrar con la llave anterior.
+- Grupos: quien salió no recibe la llave nueva; se rechazan llaves viejas o con fecha futura.
+- Si una conexión va y viene, la app ya no salta de camino a cada rato; un color avisa si va lenta.
+- Fénix: al recuperar la cuenta, nunca se descarta el intento de tus contactos de confianza ni el de cerca.
 </es-419>
 <it-IT>
-- Se il contatto segnala che la connessione è lenta, l'app misura subito la propria e cambia percorso solo se la sua misura lo conferma.
-- Se ti mancava la chiave di un contatto, i messaggi non restano più in attesa quando c'è internet: la chiave si richiede via internet e entra «non verificata», con un avviso in chat finché non confrontate il numero di sicurezza.
+- Chiamate di gruppo: chi ha riagganciato o non ha risposto non rientra con la chiave precedente.
+- Gruppi: chi è uscito non riceve la nuova chiave; rifiutate chiavi vecchie o con data futura.
+- Se una connessione va e viene, l'app non cambia più percorso di continuo; un colore avvisa se è lenta.
+- Fénix: nel recupero, il tentativo dei contatti fidati o vicino non si scarta mai.
 </it-IT>
 <en-US>
-- If your contact reports a slow connection, the app measures its own right away and only switches path if its own measurement confirms it.
-- If you were missing a contact's key, your messages no longer wait when there is internet: the key is requested over the internet and enters as "unverified", with a notice in the chat until you compare the safety number.
+- Group calls: anyone who hung up or didn't answer can't rejoin with the previous key.
+- Groups: whoever left doesn't get the new key; old or future-dated keys are rejected.
+- If a connection comes and goes, the app no longer keeps switching paths; a color warns when it is slow.
+- Fénix: during recovery, your trusted contacts' or a nearby attempt is never dropped.
 </en-US>
 <pt-BR>
-- Se seu contato avisa que a conexão está lenta, o app mede a sua na hora e só troca de caminho se a própria medida confirmar.
-- Se faltava a chave de um contato, suas mensagens não ficam mais esperando quando há internet: a chave é pedida pela internet e entra como «não verificada», com um aviso no chat até compararem o número de segurança.
+- Chamadas em grupo: quem desligou ou não atendeu não volta com a chave anterior.
+- Grupos: quem saiu não recebe a chave nova; chaves antigas ou com data futura são recusadas.
+- Se uma conexão vai e volta, o app não troca de caminho toda hora; uma cor avisa se está lenta.
+- Fénix: na recuperação, a tentativa dos contatos de confiança ou de perto nunca é descartada.
 </pt-BR>
 <fr-FR>
-- Si ton contact signale une connexion lente, l'app mesure la sienne tout de suite et ne change de chemin que si sa propre mesure le confirme.
-- S'il vous manquait la clé d'un contact, vos messages n'attendent plus quand il y a internet : la clé est demandée par internet et entre « non vérifiée », avec un avis dans le chat jusqu'à comparer le numéro de sécurité.
+- Appels de groupe : qui a raccroché ou n'a pas répondu ne revient plus avec l'ancienne clé.
+- Groupes : qui est parti ne reçoit pas la nouvelle clé ; clés anciennes ou datées du futur refusées.
+- Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur prévient si elle est lente.
+- Fénix : à la récupération, la tentative des contacts de confiance ou d'à côté n'est jamais écartée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
 ### APK 3518 (15-12-2026)
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
+- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
 
 ### APK 3513 (15-12-2026)
 - Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
