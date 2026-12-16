@@ -41,7 +41,7 @@ import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
-import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
+import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
 var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
 
@@ -73,8 +73,7 @@ export class BleRelay {
     this.transient = new Map();  // nexoId → { deviceId, since, lastUse } (conexiones de paso, no contactos)
     this._connecting = new Map();// #D1: nexoId → ts del último connect disparado (dedup de connect en vuelo, contactos incl.)
     this.discoveries = new Map();// id → { dst, ts, sent: Set } (búsquedas propias)
-    this._discoverAt = new Map();// dst → ts
-    this._discoverWait = new Map();// dst → espera actual (crece mientras no aparezca camino)
+    this._discoverAt = new Map();// dst → { ts: último rq, wait: espera actual (crece mientras no aparezca camino) } (S26-mapas: UN solo mapa, no se desalinean)
     this.rqFrom = new Map();     // id → { deviceId, ts } (por dónde volver con la respuesta)
     this.anon = new Map();       // dirección → { deviceId, tok, ts, rssi } (NEXO con código rotativo que no reconozco)
     this.anonKnown = new Map();  // 3303: dirección → { nx, ts } de un anónimo que ya dijo quién es (ble_relay_anon.js)
@@ -677,6 +676,7 @@ export class BleRelay {
     // connectToDevice en cada tick de re-búsqueda). Pasada la ventana, si sigue sin conectar, se reintenta.
     var cAt = self._connecting.get(nx);
     if (cAt && Date.now() - cAt < CONNECT_DEDUP_MS) return true;
+    if (llenoProtegido(self._connecting, nx, MAPAS_MAX.conn, connFresco)) return false; // S26-mapas: 100 connects frescos: no se echa uno en vuelo (sin doble conexión); se reintenta
     var isContact = self._isContact(nx);
     // 3033: un contacto con el Bluetooth en pausa (GATT roto, no_service repetido) tampoco se reconecta por aquí
     if (isContact && typeof ble.btPaused === 'function' && ble.btPaused(nx)) return false;
@@ -693,7 +693,7 @@ export class BleRelay {
       if (!self._passTry(deviceId)) return false;
       self.transient.set(nx, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     }
-    setTope(self._connecting, nx, Date.now(), MAPAS_MAX.conn, function(k, v) { return Date.now() - v < CONNECT_DEDUP_MS; }); // S26-mapas: el connect en vuelo no se expulsa (sin doble conexión); // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
+    setTope(self._connecting, nx, Date.now(), MAPAS_MAX.conn, connFresco); // S26-mapas // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
     console.log('[JUMP] Conectando con ' + nx + (isContact ? '' : ' (no es contacto, de paso)'));
     // paso 3: un contacto se pide por su NEXO ID (el nativo lo llama si está cerca); quien no lo es, como conexión de paso por dirección
     if (isContact) ble._wantLink(nx, { why: 'puente' }); else ble._linkPassWant(deviceId);
@@ -835,11 +835,10 @@ export class BleRelay {
       }
       return;
     }
-    var wait = self._discoverWait.get(d) || DISCOVER_THROTTLE_MS;
-    if (now - (self._discoverAt.get(d) || 0) < wait) return;
-    setTope(self._discoverAt, d, now, MAPAS_MAX.disc); // S26-mapas
-    // Espera creciente mientras no aparezca camino (45 s, 90 s, 3 min… máx. 10 min): no gastar batería
-    setTope(self._discoverWait, d, Math.min(600000, wait * 2), MAPAS_MAX.disc); // S26-mapas: expulsada = se olvida la espera, se busca de nuevo (sin ruta)
+    var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
+    if (now - (dEnt.ts || 0) < wait) return;
+        // Espera creciente mientras no aparezca camino (45 s, 90 s, 3 min… máx. 10 min): no gastar batería
+    setTope(self._discoverAt, d, { ts: now, wait: Math.min(600000, wait * 2) }, MAPAS_MAX.disc); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
     var disc = { dst: d, ts: now, sent: new Set(), ttl: MAX_HOPS - 1, path: [_pathTag(id, self.me())] };
     setTope(self.discoveries, id, disc, DISC_MAX); // S13 P-11
@@ -959,7 +958,7 @@ export class BleRelay {
     var back = self.rqFrom.get(id);
     if (self.discoveries.has(id) && !back) {
       console.log('[JUMP] Camino hacia ' + d + ': por ' + via + ' (' + hops + ' saltos)');
-      self._discoverWait.delete(d); self.discoveries.delete(id);
+      if (self._discoverAt.has(d)) self._discoverAt.get(d).wait = 0; self.discoveries.delete(id);
       self._scheduleAdvertise(300);
       self._onReachChanged([d]);
       return;

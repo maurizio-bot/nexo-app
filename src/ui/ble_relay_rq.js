@@ -1,6 +1,6 @@
 // Seguridad 07-12 (rqvisto.js; plan de ataque, DoS «seen de rq»): el freno y el registro de «ya visto» de las búsquedas de camino ('rq')
 // del puente Jump, aparte de ble_relay.js (métodos de BleRelay).
-import { RQ_PER_LINK_MIN, RQ_TOTAL_MIN, RQ_SEEN_MAX } from './ble_relay_conf.js';
+import { RQ_PER_LINK_MIN, RQ_TOTAL_MIN, RQ_SEEN_MAX, CONNECT_DEDUP_MS } from './ble_relay_conf.js';
 
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); } // como ble_relay.js
 
@@ -48,3 +48,7 @@ export function setAddTope(set, x, max, protege, ctx) { // Set (orden de alta): 
   if (!set.has(x) && set.size >= max) { var vic = null; set.forEach(function(k) { if (vic === null && !(protege && protege(k, null, ctx))) vic = k; }); if (vic === null) vic = set.values().next().value; set.delete(vic); }
   set.add(x);
 }
+export function llenoProtegido(map, key, max, protege) { // ¿está lleno y TODO es protegido (nada que se pueda echar sin dañar)? Entonces no se inserta
+  if (map.has(key) || map.size < max) return false; var todo = true; map.forEach(function(v, k) { if (!protege(k, v)) todo = false; }); return todo;
+}
+export function connFresco(k, v) { return Date.now() - v < CONNECT_DEDUP_MS; } // un connect dentro de su ventana de dedup
