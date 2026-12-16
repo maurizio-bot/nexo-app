@@ -187,6 +187,30 @@ async function forjaP2P(P, from, to, by, kind, bytes, seq, via) { // M cifra con
   P = await call(['A', 'B']); await sleep(3500); const calls0 = P.A.inst.ble.calls.p2p.closes; const fa = FK(P, 'A');
   P.A.inst.hangup(); await sleep(150);
   r.c3_cierra_al_colgar = fa.closed.includes(P.B.nx) && P.A.inst.ble.calls.p2p.closes === calls0; hangAll(P); await sleep(150);
+  // CAMBIOS 1 (R7): la directa cae justo al enviar (ready pero send=false): el plan B repite las guardas: sin net: (voz) ni Bluetooth para vídeo
+  P = await call(['A', 'B']); await sleep(3500);
+  { const nat = []; const ob = P.A.inst.ble._sendMessageNative.bind(P.A.inst.ble); P.A.inst.ble._sendMessageNative = (link, json) => { nat.push(String(link)); return ob(link, json); };
+    P2PCUT.add(key(P.A.nx, P.B.nx)); // ready sigue true, send devuelve false
+    await speak(P, ['A'], 800); P.A.inst._broadcastVideo(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); await sleep(100);
+    r.R7_plan_B_sin_net = nat.length === 0 && P.A.inst.gc.state === 'active';
+    BT.add(P.A.nx); nat.length = 0; P.A.inst._broadcastVideo(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); await sleep(100);
+    r.R7_video_no_por_BT = nat.length === 0;
+    await speak(P, ['A'], 400); await sleep(60); r.R7_voz_si_por_BT = nat.length >= 5; BT.delete(P.A.nx); }
+  hangAll(P); await sleep(200);
+  // CAMBIOS 2 (R8): por la directa de internet SIEMPRE llave de tramo: sin lkOk, la forja con la llave común no se oye
+  P = await call(['A', 'B', 'C']); await sleep(3500);
+  { const lg = P.B.inst.gc.legs.get(P.A.nx); lg.lkOk = false; lg.lkStrict = undefined; lg.peerLk = false; lg.rxk = null; P.B.inst._lkSigCheck = () => {}; clear(P);
+    for (let i = 0; i < 5; i++) await forjaP2P(P, 'A', 'B', 'C', '', new Uint8Array([P.A.idx, 251, i, 7, 7, 7, 7, 7]), 920000 + i, 'p2p:' + P.A.nx);
+    await sleep(100); r.R8_p2p_sin_llave_de_tramo_no_entra = heard(P, 'B', 'A').filter((x) => x.tag.split(':')[1] === '251').length === 0 && !(lg.rxk && lg.rxk.a) && lg.lkOk === false; }
+  hangAll(P); await sleep(200);
+  // CAMBIOS 3: c3 al revés (cerrar la 1-a-1 no cierra la del grupo) y señal rtc de la 1-a-1 (sin gid) / de otro grupo no la consume el grupo
+  P = await call(['A', 'B']); await sleep(3500);
+  { const fa = FK(P, 'A'), cl0 = fa.closed.length; P.A.inst.ble.calls.p2p.close(P.B.nx); await sleep(50);
+    r.c3_inverso_1a1_no_cierra_grupo = fa.closed.length === cl0 && fa.ready(P.B.nx);
+    const s0 = fa.sig; registry[P.A.nx].onSignal(P.B.nx, { type: 'nexo_gcall', op: 'rtc', from: P.B.nx, to: P.A.nx, ts: Date.now(), t: 'offer', sdp: 'x', a: '1' });
+    registry[P.A.nx].onSignal(P.B.nx, { type: 'nexo_gcall', op: 'rtc', gid: 'otro-grupo', from: P.B.nx, to: P.A.nx, ts: Date.now(), t: 'offer', sdp: 'x', a: '1' }); await sleep(30);
+    r.senal_1a1_y_otro_grupo_no_la_consume_el_grupo = fa.sig === s0; }
+  hangAll(P); await sleep(150);
   const ks = Object.keys(r).filter((k) => k !== 'prueba');
   r.resultado = ks.every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('GCP2P ' + JSON.stringify(r));

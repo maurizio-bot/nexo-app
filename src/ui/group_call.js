@@ -36,6 +36,7 @@ var REKEY_GRACE_MS = 4000, REKEY_PEND_MS = 60000, REKEY_RETRY_MS = 3000, REKEY_T
 var GINVITE_MAX_AGE = 60000; // #dueño 31-10: una invitación más vieja que esto (re-entrega del buzón tras colgar/reabrir) se ignora: no re-suena
 var GDEAD_MS = 180000;
 var GP2P_RATE_MAX = 400;     // F12 (APR c2): paquetes 'vf' por segundo y por (tramo, camino); el exceso se descarta SIN descifrar (voz ~50/s + vídeo ~60/s + estado: cabe holgado)
+var GP2P_STABLE_MS = 30000; // F12: una directa que duró menos que esto no borra su cuenta de fallos
 var GP2P_RETRY_MS = [15000, 30000, 60000], GP2P_QUICK_MS = 5000; // F12: espera para volver a probar la conexión directa de un tramo (≤ 1 intento por minuto al final)
 var GPARK_MS = 5000;         // 3216 (unir llamadas): el «abrir tramo» que llega antes que mi invitación espera esto (luego, «me voy»)
 // Dueño 13-11, compartir pantalla parte 2 (llamada de GRUPO): como la 1-a-1 (lado largo 960, ≤ 5 imágenes por segundo). El
@@ -498,8 +499,8 @@ export class GroupCall {
       signal: function(nx, o) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l && l.opened && l.state !== 'gone') self._signal(nx, 'rtc', o); },
       trickle: function() { return false; }, // sin candidatos sueltos: ellos van dentro de la oferta/respuesta
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
-      onOpen: function(nx) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l) { l.p2pTry = 0; l.p2pRetryAt = 0; } },
-      onDown: function(nx, why, was) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (!l) return; l.p2pTry = (l.p2pTry || 0) + 1; l.p2pRetryAt = Date.now() + (was && l.p2pTry <= 2 ? GP2P_QUICK_MS : GP2P_RETRY_MS[Math.min(l.p2pTry - 1, GP2P_RETRY_MS.length - 1)]); },
+      onOpen: function(nx) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l) l.p2pOpenAt = Date.now(); }, // el contador de fallos se reinicia solo si estuvo abierta ≥ GP2P_STABLE_MS (CAMBIOS 5: sin bucle abre-cae cada 5 s)
+      onDown: function(nx, why, was) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (!l) return; if (l.p2pOpenAt && Date.now() - l.p2pOpenAt >= GP2P_STABLE_MS) l.p2pTry = 0; l.p2pOpenAt = 0; l.p2pTry = (l.p2pTry || 0) + 1; l.p2pRetryAt = Date.now() + (was && l.p2pTry <= 2 ? GP2P_QUICK_MS : GP2P_RETRY_MS[Math.min(l.p2pTry - 1, GP2P_RETRY_MS.length - 1)]); },
       // «Usar Tor siempre» = no quiero que vean mi IP: sin conexión directa
       privacy: function() { var n = self.ble && self.ble.net; return !!(n && typeof n.torManual === 'function' && n.torManual()); }
     });
@@ -529,14 +530,14 @@ export class GroupCall {
     return false;
   }
 
+  // Guardas del envío (también para el plan B si la directa cae justo al enviar): voz solo por enlace directo (nunca net:); vídeo ('v', #138) solo por Wi-Fi (lan:) o p2p:
+  _sendOk(link, kind) { var s = String(link || ''); if (!s || s.indexOf('net:') === 0) return false; return !(kind === 'v' && s.indexOf('lan:') !== 0 && s.indexOf('p2p:') !== 0); }
   _sendTo(l, bytes, kind) {
     var self = this, g = self.gc, me = self._nidSelf();
     var link = self._link(l.nx);
     // #dueño 31-10: la VOZ va SOLO por enlace DIRECTO (Bluetooth o misma Wi-Fi). Por los relés de internet (net:) el retraso
     // es de segundos: no sirve para hablar y solo inunda el relé. Sin enlace directo, el tramo espera a que vuelva (no hay voz).
-    if (!link || String(link).indexOf('net:') === 0) return;
-    // #138: el VÍDEO (kind 'v', ~300 kb/s) solo por Wi-Fi (lan:) o la conexión directa por internet (p2p:, F12); por Bluetooth no cabe (igual que la videollamada 1-a-1).
-    if (kind === 'v' && String(link).indexOf('lan:') !== 0 && String(link).indexOf('p2p:') !== 0) return;
+    if (!self._sendOk(link, kind)) return;
     // nº de secuencia propio por tipo: la voz y el vídeo no comparten contador (ni la marca anti-repetición del receptor)
     var seq = kind === 'v' ? (l.sendVSeq = (l.sendVSeq || 0) + 1) : kind === 'c' || kind === 'k' ? (l.sendCSeq = (l.sendCSeq || 0) + 1) : l.sendSeq++;
     var iv = crypto.getRandomValues(new Uint8Array(12));
@@ -545,11 +546,15 @@ export class GroupCall {
     // S1 / E-1: con la llave del TRAMO en cuanto el par dice ('lk' en su 'c') que la tiene, o ya me llegó algo suyo con ella (pegajoso);
     // la común solo con versiones sin llave por tramo
     var kp = self._legKey(l.nx).then(function(lk) { self._lkSigCheck(l); return (l.peerLk || l.lkOk || l.lkStrict) ? lk : null; });
-    kp.then(function(lk) { return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
+    var usedLk = false;
+    kp.then(function(lk) { usedLk = !!lk; return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
       var pk = { type: 'vf', c: l.id, s: seq, d: _b64GC(out) };
       if (kind) pk.k = kind;
-      if (/^p2p:/i.test(String(link))) { var okp = self._p2p && self._p2p.send(l.nx, JSON.stringify(pk)); if (okp) return; return self.ble._sendMessageNative(self._linkBase(l.nx), JSON.stringify(pk), null); } // F12: directa por internet (si se cayó justo ahora, por lo que haya)
+      if (/^p2p:/i.test(String(link))) { // F12: directa por internet; por ella SOLO con llave del tramo (CAMBIOS 1-2); si no hay o cayó justo ahora: Wi-Fi/Bluetooth con las MISMAS guardas
+        if (usedLk && self._p2p && self._p2p.send(l.nx, JSON.stringify(pk))) return;
+        link = self._linkBase(l.nx); if (!self._sendOk(link, kind)) return;
+      }
       return self.ble._sendMessageNative(link, JSON.stringify(pk), null);
     }).catch(function() {});
   }
@@ -563,15 +568,16 @@ export class GroupCall {
     var k = p.k || '';
     if (k && k !== 'v' && k !== 'c' && k !== 'k' && k !== 'r' && k !== 'w' && k !== 's') return true; // en grupo: voz, vídeo ('v'), estado ('c') y «manda una imagen completa» ('k', #224)
     if (leg.state === 'gone') { g.goneDrop = (g.goneDrop || 0) + 1; return true; } // F12 (CONF k2): quien salió del roster ya no manda nada; se descarta SIN descifrar
-    if (!this._rateOk(g, leg, via)) return true; // F12 (APR c2): tope por (tramo, camino) antes de descifrar
-    var raw; try { raw = _unb64GC(p.d); } catch (e) { return true; }
-    if (raw.length < 29) return true;
-    // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
-    var ad = new TextEncoder().encode(g.gid + '|' + leg.nx + '|' + k + p.s);
     // S1b (condición de la revisora 13:05): un tramo que nunca se abrió con la señal 1-a-1 (offer/accept: no son contactos, o solo los
     // invitó el creador y se oyen por puente) no tiene tramas directas legítimas: nada directo entra por él, ni con la común ni con otra
     if (!leg.opened) { g.notOpened = (g.notOpened || 0) + 1; if (g.notOpened === 1 || g.notOpened % 100 === 0) console.log('[GCALL] Trama directa del tramo con ' + leg.nx + ', que nunca se abrió: descartada (' + g.notOpened + ')'); return true; }
     if (!this._viaOk(leg, via)) { this._viaBad(leg, via); return true; } // S1 / E-1: lo del tramo X–Y solo por el enlace de X
+    if (!this._rateOk(g, leg, via)) return true; // F12 (APR c2, CAMBIOS 4): tope por (tramo, camino REAL) tras validar la vía y antes de descifrar
+    var raw; try { raw = _unb64GC(p.d); } catch (e) { return true; }
+    if (raw.length < 29) return true;
+    // AAD con el emisor = el par de ese tramo y el tipo (voz = vacío; vídeo = 'v')
+    var ad = new TextEncoder().encode(g.gid + '|' + leg.nx + '|' + k + p.s);
+    var isP2p = /^p2p:/i.test(String(via || '')); // CAMBIOS 2: por la directa de internet SIEMPRE llave de tramo (nunca la común ni «débil»)
     var iv = raw.subarray(0, 12), ct = raw.subarray(12), seq = Number(p.s);
     if (!(seq >= 0 && seq <= 0xffffffff)) return true;
     var dec = function(key) { return crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, key, ct); };
@@ -580,7 +586,8 @@ export class GroupCall {
     this._legKey(leg.nx).then(function(lk) {
       self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
       var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).catch(function(e) { var pk = self._prevKeyFor(leg.nx); if (pk) return dec(pk); throw e; }).then(function(pt) { return [pt, true]; }); };
-      return lk ? dec(lk).then(function(pt) { return [pt, false]; }, tryCommon) : tryCommon();
+      var noCommon = function() { return Promise.reject(new Error('p2p-lk')); };
+      return lk ? dec(lk).then(function(pt) { return [pt, false]; }, isP2p ? noCommon : tryCommon) : (isP2p ? noCommon() : tryCommon());
     }).then(function(res) {
       if (self.gc !== g) return;
       var pt = res[0], weak = res[1];
@@ -727,7 +734,7 @@ export class GroupCall {
     // #dueño 31-10: si TODAVÍA está sonando (no contesté) y el que invitó se va/cuelga → se cancela para mí (deja de sonar)
     // y queda como «llamada perdida de grupo». Antes se quedaba sonando si el grupo tenía 3+ miembros.
     if ((o.op === 'leave' || o.op === 'end') && g.dir === 'in' && g.state === 'ringing' && nx === g.host) { self._leaveAll(); self._finish('missed'); return; }
-    if (o.op === 'rtc') { var rl = g.legs.get(nx); if (rl && rl.opened && rl.state !== 'gone' && g.roster.has(nx) && o.gid === g.gid) self._p2pGet().onSignal(nx, o); return; } // F12 (APR c1): solo de un tramo abierto con la señal E2E
+    if (o.op === 'rtc') { var rl = g.legs.get(nx); if (rl && rl.opened && rl.state !== 'gone' && g.roster.has(nx) && o.gid === g.gid) self._p2pGet().onSignal(nx, o); return; } // F12 (APR c1): solo de un tramo abierto con la señal E2E; CAMBIOS 7: el grupo no maneja el again de la 1-a-1, reintenta por p2pRetryAt
     if (o.op === 'rekey') { self._onRekey(nx, o); return; } // S6 R-6 (c)
     if (o.op === 'rekeyok') { if (g.rekeyPend && Number(o.ep) === g.keyEp) delete g.rekeyPend[nx]; return; }
     if (o.op === 'leave') { self._dropLeg(nx); return; }
