@@ -27,6 +27,7 @@ import { _renderOnceBubble } from './once_bubble.js';   // #94 «ver una vez» (
 import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
+import { histLabel } from './hist_label.js'; // S7
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
@@ -764,6 +765,8 @@ export function _renderMessage(msg, skipSave) {
       from.appendChild(av);
       from.appendChild(who);
       div.appendChild(from);
+      var hl = histLabel(msg, gs ? function(x) { return gs.memberName(x); } : null); // S7: historial traído por otro miembro, sin verificar
+      if (hl) { var hd = document.createElement('div'); hd.className = 'msg-hist-by'; hd.style.cssText = 'font-size:11px;font-style:italic;color:var(--nx-muted);margin:0 0 2px 4px;'; hd.textContent = hl; div.appendChild(hd); }
     }
     // 3242 (dueño 18-11: «agregar un comentario al sacar una foto, subir una imagen y compartir un archivo»): el comentario va con el
     // adjunto (meta.caption) y se ve debajo, como texto (nunca HTML). En «ver una vez» no se muestra fuera de la vista única.

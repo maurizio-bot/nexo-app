@@ -925,6 +925,7 @@ export default {
   invite_opened: "{id} mengundang Anda: ketuk «Tambah» untuk mengirim permintaan.",
   req_from_invite: "mengirim permintaan lewat link Anda",
   req_same_name: "⚠️ Anda sudah punya “{name}” dengan Nexbeat ID lain ({id}). Ini ponsel berbeda: mungkin penipu. Pastikan lewat telepon sebelum menerima.",
+  grp_hist_by: "Riwayat dibawa oleh {name}, belum diverifikasi",
   req_nosig: "⚠️ Tanpa tanda tangan: tidak bisa dipastikan berasal dari Nexbeat ID itu. Jika tidak Anda tunggu, pastikan lewat telepon sebelum menerima.",
   req_toast: "👋 {name} ingin menambahkan Anda — lihat “Permintaan untuk Anda”",
   req_toast_acc: "✅ {name} menerima permintaan Anda — konfirmasi di “Permintaan untuk Anda”",

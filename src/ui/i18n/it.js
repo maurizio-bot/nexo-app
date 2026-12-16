@@ -925,6 +925,7 @@ export default {
   invite_opened: "Ti ha invitato {id}: tocca «Aggiungi» per mandargli la richiesta.",
   req_from_invite: "ti ha mandato una richiesta con il tuo link",
   req_same_name: "⚠️ Hai già «{name}» con un altro Nexbeat ID ({id}). È un altro telefono: può essere un impostore. Verifica con una chiamata prima di accettare.",
+  grp_hist_by: "Cronologia portata da {name}, non verificata",
   req_nosig: "⚠️ Senza firma: non si può verificare che venga da quel Nexbeat ID. Se non te l'aspettavi, conferma con una chiamata prima di accettare.",
   req_toast: "👋 {name} vuole aggiungerti — guarda «Richieste per te»",
   req_toast_acc: "✅ {name} ha accettato la tua richiesta — confermala in «Richieste per te»",

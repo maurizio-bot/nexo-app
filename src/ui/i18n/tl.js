@@ -925,6 +925,7 @@ export default {
   invite_opened: "Inimbitahan ka ni {id}: i-tap ang «Idagdag» para padalhan siya ng request.",
   req_from_invite: "nagpadala ng request gamit ang link mo",
   req_same_name: "⚠️ Mayroon ka nang “{name}” na may ibang Nexbeat ID ({id}). Ibang telepono ito: baka impostor. Kumpirmahin sa tawag bago tanggapin.",
+  grp_hist_by: "Kasaysayang dinala ni {name}, hindi pa napatunayan",
   req_nosig: "⚠️ Walang pirma: hindi masuri kung galing ito sa Nexbeat ID na iyon. Kung hindi mo ito inaasahan, kumpirmahin sa tawag bago tanggapin.",
   req_toast: "👋 Gusto kang i-add ni {name} — tingnan ang “Mga request para sa iyo”",
   req_toast_acc: "✅ Tinanggap ni {name} ang request mo — kumpirmahin sa “Mga request para sa iyo”",
