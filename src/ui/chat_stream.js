@@ -412,7 +412,7 @@ ChatStream.prototype._sendWindow = function() {
       // 3350 (diag. S24 26-11 18:21, 3159: con los relés ya limitando, un respaldo Fénix de 251 KB salía por internet en 17 trozos y los
       // textos del usuario se quedaban en «!»): lo de FONDO cede internet mientras dure la calma tras un límite; queda pendiente y Fénix
       // lo reintenta luego (lo del usuario va primero).
-      if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
+      if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : null, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
       if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro
       if (self._netStoredRecently(idx)) { // 3353: un relé ya lo tiene: no se republica (se espera el ✓✓)
         self.sentMask[idx] = true;

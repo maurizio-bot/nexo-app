@@ -188,7 +188,7 @@ function _torEsperaAgotada(net, nx) {
 }
 function _grandeSinTor(net, nx, len) { return typeof len === 'number' && len > _umbralGrandeNet(net) && !_torDirecto(net, nx) && !(len <= NET_MAX_B64_BYTES && _torEsperaAgotada(net, nx)); } // sobre el tope de internet (56 MB) sigue esperando a Tor
 // F14 c2: «Usar Tor siempre» activado con un archivo GRANDE ya saliendo por los relés normales: corta (queda ⏳; los trozos entregados no se repiten).
-function _grandeCorteTor(net, len) { return !!(net && net.state && net.state.tor === true && typeof len === 'number' && len > _umbralGrandeNet(net)); }
+function _grandeCorteTor(net, nx, len) { return !!(net && net.state && net.state.tor === true && !_torDirecto(net, nx) && typeof len === 'number' && len > _umbralGrandeNet(net)); }
 function _netArchivo(net, nx, o) {
   if (!net) return false;
   o = o || {};

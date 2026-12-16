@@ -56,9 +56,11 @@ const { importSrc } = require('./srcmod');
   S._grandeEsperaMarca(A); await sleep(90);
   ok('P6_tor_a_mitad_sigue_saliendo', S._netArchivo(mk(), A, G) === true && S._netArchivo(mk({ via: () => 'tor' }), A, G) === true);
   // F14 CAMBIOS (2) c2: «Usar Tor siempre» a mitad de un envío por relés corta el archivo GRANDE (no el mediano); sin Tor siempre no corta
-  ok('Q1_tor_siempre_a_mitad_corta_lo_grande', S._grandeCorteTor(mk({ state: { tor: true } }), 34000000) === true);
-  ok('Q2_sin_tor_siempre_no_corta', S._grandeCorteTor(mk(), 34000000) === false && S._grandeCorteTor(mk({ state: { tor: false } }), 34000000) === false);
-  ok('Q3_mediano_no_se_corta', S._grandeCorteTor(mk({ state: { tor: true } }), 4000000) === false);
+  ok('Q1_tor_siempre_a_mitad_corta_lo_grande', S._grandeCorteTor(mk({ state: { tor: true } }), A, 34000000) === true);
+  ok('Q2_sin_tor_siempre_no_corta', S._grandeCorteTor(mk(), A, 34000000) === false && S._grandeCorteTor(mk({ state: { tor: false } }), A, 34000000) === false);
+  ok('Q3_mediano_no_se_corta', S._grandeCorteTor(mk({ state: { tor: true } }), A, 4000000) === false);
+  ok('Q4_tor_siempre_con_Tor_directo_no_corta_el_que_ya_va_por_Tor', S._grandeCorteTor(mk({ state: { tor: true }, via: () => 'tor' }), A, 34000000) === false);
+  ok('Q5_tor_siempre_con_par_torOk_no_corta', S._grandeCorteTor(mk({ state: { tor: true }, peers: new Map([[A, { torUp: true, torOk: true }]]) }), A, 34000000) === false);
   // F14 CAMBIOS (3) c3: al completarse el envío se limpia marca Y temporizador (ble_ack_files lo llama en su camino de éxito)
   norm(); { const c = mkSelf({}); await c.send('fq'); S._grandeEsperaMarca(B); c.self._grandeLimpiar(B);
     ok('R1_limpiar_borra_temporizador', !c.self._gEspTimer[B]); const r8 = await mkSelf({}).send('fz'); ok('R1_limpiar_borra_marca_y_vuelve_a_esperar', r8 === 'PEER_ABSENT');
