@@ -178,7 +178,7 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 1. **Cola nunca vacía:** al acabar la Cola del TRASPASO, la sesión toma el primer pendiente del «Orden de trabajo» de `docs/AREAS.md`
    (grupo a → b; el c solo tras el reinicio semanal). Cada pendiente lleva **[sin dueño]** o **[dueño: qué decide]**.
 2. **Lo que necesita al dueño no frena:** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente [sin dueño].
-3. **Relevo automático:** al cerrar por ~150 000 tokens (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
+3. **Relevo automático:** al llegar a 240k totales (revisora) o 250k totales (A/B), medido con `node tests/sim/freno_ctx.js` (o tema terminado con cola pendiente), la sesión deja TRASPASO, todo subido y
    candado soltado, y **ella misma crea la sesión siguiente** (`create_session`; si el límite de linaje se lo niega, `send_message` a la revisora para que la cree (L5), mismo entorno y rama NEXOCHAT, Opus o Fable, prompt
    «Nueva sesión. Sigue»); luego avisa al dueño en una línea. No espera a que el dueño abra otra.
 4. **Rojo que se repite (K2, dueño 11-12: «que no haya huecos»):** dos CI rojos seguidos por la misma causa → se revierte ese paquete,
