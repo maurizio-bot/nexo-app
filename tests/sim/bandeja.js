@@ -77,8 +77,9 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandeja.txt'
     outboxFits(M({ content: JSON.stringify({ type: 'attachment', attachmentType: 'audio', payload: 'x' }) })) === false;
   r.no_entra_llamada = outboxFits(M({ content: JSON.stringify({ type: 'nexo_call', op: 'offer', id: 'c1' }) })) === false;
   // F11 (16-12): lo que NO cabe en la bandeja se avisa («saldrá cuando abras NEXO»): texto > 12000, adjunto > 1 MB; lo pequeño, ajeno, oculto o ya entregado, no
-  const { outboxTooBig } = await importSrc('ui/ble_outbox.js');
+  const { outboxTooBig, outboxFileOver } = await importSrc('ui/ble_outbox.js');
   r.F11_aviso_grande = outboxTooBig(M({ content: 'x'.repeat(12001) })) === true && outboxTooBig(M({ attachmentType: 'video', attachmentMeta: { size: 3 * 1024 * 1024 }, attachmentRef: 'f' })) === true &&
+    outboxTooBig(M({ attachmentType: 'file', attachmentMeta: { size: 1.2 * 1024 * 1024 }, attachmentRef: 'f' })) === true && outboxFileOver(1024 * 1024) === false && outboxFileOver(1024 * 1024 + 1) === true &&
     outboxTooBig(M({})) === false && outboxTooBig(M({ attachmentType: 'image', attachmentMeta: { size: 200000 }, attachmentRef: 'f' })) === false &&
     outboxTooBig(M({ content: 'x'.repeat(13000), _own: false })) === false && outboxTooBig(M({ content: 'x'.repeat(13000), status: 'sent' })) === false && outboxTooBig(null) === false;
   r.no_entra_enorme_ni_vacio = outboxFits(M({ content: 'x'.repeat(12001) })) === false && outboxFits(M({ content: '' })) === false && outboxFits(null) === false;

@@ -51,6 +51,9 @@ export function outboxFits(m) {
   return true;
 }
 
+// F11 m1: un solo predicado de «no cabe»: bytes ya decodificados (o el tamaño declarado) por encima del tope del nativo (el 4/3 de outboxFileFits es solo filtro previo)
+export function outboxFileOver(bytes) { return Number(bytes) > OUT_FILE_MAX_BYTES; }
+
 // F11 (dueño 16-12 «OK»): ¿este mensaje propio pendiente es demasiado grande para la bandeja (texto > OUT_TXT_MAX o adjunto > OUT_FILE_MAX_BYTES)?
 // Entonces NO saldrá con la app cerrada: saldrá cuando abra NEXO (pura, para la prueba).
 export function outboxTooBig(m) {
@@ -59,7 +62,7 @@ export function outboxTooBig(m) {
   var t0 = m.attachmentType, mm = m.attachmentMeta || {};
   if (t0 === 'image' || t0 === 'audio' || t0 === 'file' || t0 === 'video') {
     var size = (typeof m.attachmentPayload === 'string' && m.attachmentPayload.length) ? _b64Bytes(m.attachmentPayload) : (Number(mm.size) || 0);
-    return size > OUT_FILE_MAX_BYTES * 4 / 3 + 8;
+    return outboxFileOver(size);
   }
   if (m.attachmentRef || m.attachmentPayload || m._bigx) return false;
   var txt = m.content || m.text || '';
@@ -208,7 +211,7 @@ export const BLE_OUTBOX_METHODS = {
     return _hydrateAttachments([m]).then(function(l) {
       var h = (l && l[0]) || m, data = h.attachmentPayload;
       var meta = Object.assign({ type: h.attachmentType }, h.attachmentMeta || {});
-      if (typeof data !== 'string' || !data || !blobMailboxEligible(data, meta) || _b64Bytes(data) > OUT_FILE_MAX_BYTES) return skip;
+      if (typeof data !== 'string' || !data || !blobMailboxEligible(data, meta) || outboxFileOver(_b64Bytes(data))) return skip;
       var live = ack._blobRecord(id), staged;
       if (live && live.ptr) staged = Promise.resolve({ ptr: live.ptr, evs: [] });            // ya está en los relés (lo subió la app): solo falta el aviso
       else if (live && live.natPtr && live.rec) staged = Promise.resolve({ ptr: live.natPtr, n: live.rec.ids.length }); // el nativo lo tenía de antes (la app se cerró)
