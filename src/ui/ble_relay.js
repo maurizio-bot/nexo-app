@@ -622,11 +622,12 @@ export class BleRelay {
     var t = self.transient.get(key);
     if (t && Date.now() - t.since < 15000) return true;
     var aRec = self.anon.get(_mac(deviceId));
-    if (forJump && (!self._passOk(deviceId, aRec && aRec.rssi) || !self._passTry(deviceId))) return false; // 3024
+    if (forJump && !self._passOk(deviceId, aRec && aRec.rssi)) return false; // 3024
     if (t) self.transient.delete(key);
     var cap = self._transientCap();
     if (self.transient.size >= cap) self._closeIdleTransient(true);
     if (self.transient.size >= cap) return false; // (el tope general de enlaces lo aplica el nativo: paso 3)
+    if (forJump && !self._passTry(deviceId)) return false; // F22-2: se apunta el intento solo si de verdad se pide (antes, un tope lleno lo castigaba sin llamar)
     self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
