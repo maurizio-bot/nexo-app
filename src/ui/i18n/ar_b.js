@@ -730,4 +730,5 @@ export default {
   st_via_bt: "بلوتوث",
   st_offline: "غير متصل",
   envio_retrying: "لم يُرسل · جارٍ إعادة المحاولة…",
+  outbox_saldra_abrir: "حجمه كبير: سيُرسل عند فتح NEXO وليس والتطبيق مغلق",
 };

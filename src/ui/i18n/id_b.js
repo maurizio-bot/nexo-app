@@ -730,4 +730,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
   envio_retrying: "Belum terkirim · mencoba lagi…",
+  outbox_saldra_abrir: "Ukurannya besar: akan terkirim saat kamu membuka NEXO, bukan saat aplikasi tertutup",
 };

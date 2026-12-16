@@ -730,4 +730,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
   envio_retrying: "Hindi naipadala · sinusubukang muli…",
+  outbox_saldra_abrir: "Malaki ito: lalabas kapag binuksan mo ang NEXO, hindi kapag sarado ang app",
 };

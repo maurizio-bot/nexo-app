@@ -730,4 +730,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Çevrimdışı",
   envio_retrying: "Gönderilmedi · yeniden deneniyor…",
+  outbox_saldra_abrir: "Büyük: NEXO'yu açtığında gider, uygulama kapalıyken değil",
 };

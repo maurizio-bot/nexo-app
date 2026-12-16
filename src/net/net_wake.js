@@ -1,8 +1,8 @@
 import { wakePost } from './wake_post.js';
-import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, XFER_WAKE_MIN_MS, _plugin } from './net_link_shared.js';
+import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, WAKE_DEG_MIN_MS, XFER_WAKE_MIN_MS, _plugin } from './net_link_shared.js';
 // Métodos de NetLink: DESPERTAR: el toque (FCM) a un teléfono dormido y mantenerlo despierto en una transferencia.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
-var SEAL_ASK_MS = 6 * 3600000, SEAL_RETRY_MS = [60000, 120000, 300000], SEAL_RETRY_MAX_MS = 30 * 60000, SEAL_TOPE_MS = 20000, SEAL_LOOK_MS = [20000, 120000], WAKE_DEG_MS = 30 * 60000;
+var SEAL_ASK_MS = 6 * 3600000, SEAL_RETRY_MS = [60000, 120000, 300000], SEAL_RETRY_MAX_MS = 30 * 60000, SEAL_TOPE_MS = 20000, SEAL_LOOK_MS = [20000, 120000];
 // SEG-1 (07-12): boleto del toque por contacto (push-sender/cloudflare/worker.js). Periodo de 30 días; el boleto caduca 4–5 periodos
 // después (120–150 días; el enviador no acepta más de 160): uno nuevo viaja en cada saludo y mensaje nuevo, así que un contacto activo
 // nunca se queda con uno caducado, y uno filtrado deja de valer solo.
@@ -164,10 +164,9 @@ export const netWake = {
         if (peer._callWakeAt && (now - peer._callWakeAt) < CALL_WAKE_MIN_MS) return;
         peer._callWakeAt = now;
       } else {
-        if (peer._wakeAt && (now - peer._wakeAt) < WAKE_MIN_MS) return;
-        // Fase 1 (contrato B.5.6): sus toques llegan degradados → solo el PRIMER pendiente toca: tras un toque, no otro hasta que él
-        // dé señales (lastRx nuevo) o pasen 30 min. Cada toque de más gasta su cupo de FCM y empeora los siguientes (también las llamadas).
-        if (peer.fcmDeg && peer._wakeAt && (peer.lastRx || 0) < peer._wakeAt && now - peer._wakeAt < WAKE_DEG_MS) return;
+        if (peer._wakeAt && (now - peer._wakeAt) < (peer.fcmDeg ? WAKE_DEG_MIN_MS : WAKE_MIN_MS)) return;
+        // F11 (dueño 16-12): sus toques llegan degradados → como mucho 1 por minuto (WAKE_DEG_MIN_MS arriba), pero NUNCA callar 30 min:
+        // cada pendiente nuevo vuelve a tocar pasado el minuto (el cupo de FCM se cuida con el ritmo, no con el silencio).
         peer._wakeAt = now;
       }
       var self = this;

@@ -76,11 +76,11 @@ object RutaCalendario {
     // ¿Sigue vigente? El último toque de alta llegó degradado (después del último que llegó bien) y hace < 7 días
     const val DEGRADADO_VIGENCIA_MS = 7 * 24 * 3_600_000L
     fun degradadoVigente(degAt: Long, okAt: Long, now: Long): Boolean = degAt > 0L && degAt > okAt && now - degAt < DEGRADADO_VIGENCIA_MS
-    // ¿Tocar? Con toques degradados solo las llamadas y el primer pendiente
+    // ¿Tocar? F11 (16-12): con toques degradados no se calla nunca; el cupo lo cuida el límite de 1 por contacto por minuto de quien manda
     fun tocar(tiene: Boolean, degradado: Boolean, despierto: String, tipo: String, primeroPendiente: Boolean): Boolean {
         if (!tiene) return false
         if (tipo == "llamada") return true
         if (despierto == "APP") return false
-        return if (degradado) primeroPendiente else true
+        return true
     }
 }

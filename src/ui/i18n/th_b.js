@@ -730,4 +730,5 @@ export default {
   st_via_bt: "บลูทูธ",
   st_offline: "ออฟไลน์",
   envio_retrying: "ยังไม่ได้ส่ง · กำลังลองใหม่…",
+  outbox_saldra_abrir: "ใหญ่เกินไป: จะส่งเมื่อคุณเปิด NEXO ไม่ใช่ตอนปิดแอป",
 };

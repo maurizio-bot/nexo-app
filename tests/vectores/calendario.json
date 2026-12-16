@@ -463,7 +463,7 @@
    "despierto": "DORMIDO",
    "tipo": "texto",
    "primero": false,
-   "out": false
+   "out": true
   },
   {
    "tiene": true,

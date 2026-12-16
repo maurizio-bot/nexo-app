@@ -730,4 +730,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Не в мережі",
   envio_retrying: "Не надіслано · повторна спроба…",
+  outbox_saldra_abrir: "Він завеликий: піде, коли ви відкриєте NEXO, а не при закритому застосунку",
 };

@@ -730,4 +730,5 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Senza connessione",
   envio_retrying: "Non inviato · nuovo tentativo…",
+  outbox_saldra_abrir: "È grande: partirà quando apri NEXO, non con l'app chiusa",
 };

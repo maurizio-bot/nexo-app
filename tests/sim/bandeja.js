@@ -76,6 +76,11 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandeja.txt'
   r.no_entra_adjunto = outboxFits(M({ attachmentType: 'image' })) === false && outboxFits(M({ attachmentRef: 'f1' })) === false &&
     outboxFits(M({ content: JSON.stringify({ type: 'attachment', attachmentType: 'audio', payload: 'x' }) })) === false;
   r.no_entra_llamada = outboxFits(M({ content: JSON.stringify({ type: 'nexo_call', op: 'offer', id: 'c1' }) })) === false;
+  // F11 (16-12): lo que NO cabe en la bandeja se avisa («saldrá cuando abras NEXO»): texto > 12000, adjunto > 1 MB; lo pequeño, ajeno, oculto o ya entregado, no
+  const { outboxTooBig } = await importSrc('ui/ble_outbox.js');
+  r.F11_aviso_grande = outboxTooBig(M({ content: 'x'.repeat(12001) })) === true && outboxTooBig(M({ attachmentType: 'video', attachmentMeta: { size: 3 * 1024 * 1024 }, attachmentRef: 'f' })) === true &&
+    outboxTooBig(M({})) === false && outboxTooBig(M({ attachmentType: 'image', attachmentMeta: { size: 200000 }, attachmentRef: 'f' })) === false &&
+    outboxTooBig(M({ content: 'x'.repeat(13000), _own: false })) === false && outboxTooBig(M({ content: 'x'.repeat(13000), status: 'sent' })) === false && outboxTooBig(null) === false;
   r.no_entra_enorme_ni_vacio = outboxFits(M({ content: 'x'.repeat(12001) })) === false && outboxFits(M({ content: '' })) === false && outboxFits(null) === false;
 
   const r1 = new NostrRelay(), r2 = new NostrRelay({ authRequired: true });
@@ -161,7 +166,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandeja.txt'
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
   r.contenido_en_registros = logs.filter((l) => /BANDEJA-/.test(l)).length;
 
-  const bools = ['entra_texto_pendiente', 'no_entra_ajeno_ni_oculto', 'no_entra_fallido_ni_entregado', 'no_entra_adjunto', 'no_entra_llamada', 'no_entra_enorme_ni_vacio',
+  const bools = ['F11_aviso_grande', 'entra_texto_pendiente', 'no_entra_ajeno_ni_oculto', 'no_entra_fallido_ni_entregado', 'no_entra_adjunto', 'no_entra_llamada', 'no_entra_enorme_ni_vacio',
     'en_linea_por_internet', 'base_llega', 'd_sin_internet', 'd_quedan_pendientes', 'd_bandeja_para_B', 'd_bandeja_cifrada', 'd_ids_son_los_del_chat', 'd_contraprueba_B_no_lo_tiene',
     'd_nativo_publica', 'd_A_sigue_dormida', 'd_nativo_suelta', 'd_una_copia', 'c_queda_pendiente', 'c_contraprueba_B_no_lo_tiene', 'c_nativo_publica', 'c_una_copia'];
   const nums = ['d_bandeja_s', 'd_corto_llega_s', 'd_largo_llega_s', 'd_confirmados_s', 'c_bandeja_s', 'c_llega_con_A_cerrada_s', 'c_confirmado_al_abrir_s'];

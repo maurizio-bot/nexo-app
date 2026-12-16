@@ -730,4 +730,5 @@ export default {
   st_via_bt: "ब्लूटूथ",
   st_offline: "ऑफ़लाइन",
   envio_retrying: "भेजा नहीं गया · फिर कोशिश हो रही है…",
+  outbox_saldra_abrir: "यह बड़ा है: NEXO खोलने पर जाएगा, ऐप बंद होने पर नहीं",
 };

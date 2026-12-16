@@ -729,4 +729,5 @@ export default {
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
+  outbox_saldra_abrir: "It's large: it will go out when you open NEXO, not while the app is closed",
 };
