@@ -9,6 +9,7 @@ import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js';
+import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
 import { causaCambio as dv2c } from '../core/ruta/diag_v2.js'; // Grande 17 E1: causa corta (error:<tipo>) para la línea CAMB ej=relink
 // S8 (seguridad, P-16): ¿el secreto (is) que trae la solicitud es el de MI enlace con ese código? Comparación en tiempo constante.
@@ -304,7 +305,7 @@ export const BLE_LINK_METHODS = {
       return a;
     } catch (e) { return []; }
   },
-  _reqSave(key, arr) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify((arr || []).slice(0, 60))); } catch (e) {} },
+  _reqSave(key, arr) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(key, JSON.stringify(key === 'nexo_req_in' ? podarBandeja(arr, 60) : (arr || []).slice(0, 60))); } catch (e) {} },
 
   // Anti-automatización / anti-IA (07-11): ¿se procesa esta solicitud entrante, o es parte de una INUNDACIÓN? Hasta hoy
   // no había NINGÚN freno: una IA/bot que conozca NEXO IDs (son semi-públicos) podía llenar el buzón de solicitudes y
