@@ -19,6 +19,7 @@
 import { t } from './i18n.js';
 import { _vaultLoadMessages } from './ble_helpers.js'; // S10 (P-29): el h de la meta E2E del mensaje del grande
 import { isStoreBuild } from './store_flag.js';
+import { bigPctMax } from './big_pct.js'; // F13a (F3.2): una sola barra al enviar, sin bajar
 import { elegir } from '../core/ruta/elegir.js'; // F5 (auditoría de caminos, 07-12): el camino de un archivo grande lo decide el mando único
 
 export var BIG_SLICE = 512 * 1024;
@@ -162,7 +163,11 @@ export class BigFiles {
   _emit(id) {
     try { window.dispatchEvent(new CustomEvent('nexo:big', { detail: Object.assign({ id: id }, this.state(id) || {}) })); } catch (e) {}
   }
-  _set(id, o) { this.st[id] = Object.assign(this.st[id] || {}, o); this._emit(id); }
+  _set(id, o) {
+    var cur = this.st[id] = Object.assign(this.st[id] || {}, o);
+    if (cur.dir === 'out') cur.pctMax = bigPctMax(cur.pctMax, cur, o.state === 'preparing' && !o.bytes); // F13a: la barra de lo que sale nunca baja (solo preparar desde cero la reinicia)
+    this._emit(id);
+  }
 
   // 1. Cifrar a disco por trozos (la app nunca tiene el archivo entero). Devuelve la clave.
   prepare(file, id) {

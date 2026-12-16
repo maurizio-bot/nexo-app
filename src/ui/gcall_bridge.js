@@ -45,7 +45,7 @@ export var bridgeMethods = {
   // Tope de arranque según el camino (si algún tramo va por Bluetooth, el de Bluetooth); al cambiar de camino, se vuelve a medir
   _bcapBase() {
     var self = this, g = this.gc, bt = false;
-    g.legs.forEach(function(l) { if (l.state === 'active') { var k = self._link(l.nx); if (k && String(k).indexOf('lan:') !== 0) bt = true; } });
+    g.legs.forEach(function(l) { if (l.state === 'active') { var k = self._link(l.nx); if (k && !/^(lan|p2p):/i.test(String(k))) bt = true; } }); // F12: la conexión directa por internet no es Bluetooth
     var base = bt ? 'bt' : 'wifi';
     if (g.bcapT !== base) { g.bcapT = base; g.bcap = bt ? GB_CAP_BT : GB_CAP_WIFI; g.bcapOk = Date.now(); }
     return bt;

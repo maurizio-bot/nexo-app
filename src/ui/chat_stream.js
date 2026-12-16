@@ -1,4 +1,4 @@
-import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
+import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
 import { streamPath, _bleMax } from './chat_stream_path.js';
 import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
@@ -158,6 +158,12 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
     // negociar) cae a la decisión de aplazar de abajo (y resumeOutgoingTransfers lo re-rutea por Wi-Fi/internet; si tras el
     // tope no aparece nada mejor, se intenta igual por Bluetooth: nunca se pierde).
     if (mtu > tiny) return false;                                    // MTU conocido y sano → comportamiento de siempre
+    // F13 (16-12, foto 300 KB ≈ 400000 letras «≈ 24 s» y el difiere de 5 min con MTU 23): si el canal rápido L2CAP binario (l2_fast) es elegible con ese
+    // par, NO se aplaza: no usa la cola GATT MTU-23 que esto protege. Si L2CAP falla (_l2Tried) vuelve a valer el difiere de abajo.
+    try {
+      var l2f = this.ble && this.ble.l2Fast, as = this.ackSystem;
+      if (l2f && typeof l2f.eligible === 'function' && !(as && as._l2Tried && as._l2Tried.has(this.msgId)) && !(this.meta && (this.meta.dst || this.meta.wdOnly)) && l2f.eligible(dev, this.content ? this.content.length : 0)) return false;
+    } catch (eL) {}
     var big = (typeof window !== 'undefined' && Number(window.NEXO_BLE_DEFER_CHARS)) || BLE_TINY_MTU_DEFER_CHARS;
     if (!this.content || this.content.length <= big) return false;   // archivo chico (foto/preview): cabe por MTU 23 → se manda
     // Anti-inanición: esperar un rato por un camino mejor; si ya esperó bastante, intentar igual por Bluetooth (no perder)
@@ -412,6 +418,7 @@ ChatStream.prototype._sendWindow = function() {
       // 3350 (diag. S24 26-11 18:21, 3159: con los relés ya limitando, un respaldo Fénix de 251 KB salía por internet en 17 trozos y los
       // textos del usuario se quedaban en «!»): lo de FONDO cede internet mientras dure la calma tras un límite; queda pendiente y Fénix
       // lo reintenta luego (lo del usuario va primero).
+      if (self.type === 'file' && _isNetDevice(self.deviceId) && _grandeCorteTor(self.ble && self.ble.net, self.ackSystem && self.ackSystem._resolveNexoId ? self.ackSystem._resolveNexoId(self.deviceId) : null, self.total * self.chunkSize)) { console.log('[ChatStream] «Usar Tor siempre» a mitad: el archivo grande deja los relés normales y queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro. F14 c2
       if (self._bgShouldYieldNet()) { console.log('[ChatStream] Respaldo Fénix cede (app a la vista o relés limitando): queda pendiente msgId=' + self.msgId); self._giveUpPending(); return; } // i18n-ok: registro
       if (self._netStoredRecently(idx)) { // 3353: un relé ya lo tiene: no se republica (se espera el ✓✓)
         self.sentMask[idx] = true;

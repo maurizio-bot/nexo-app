@@ -39,6 +39,8 @@
  * cancelador de eco del teléfono podía no tenerla en cuenta. Con cascos o Bluetooth no se baja el micrófono (no hay eco).
  */
 import { createCapture } from './call_capture.js';
+import { crearVq, VQ_NIVELES } from './call_video_q.js'; // F20: calidad de vídeo por calor y atasco
+import { readPower } from './call_power.js';
 var VW = 320, VH = 240, FPS = 15;
 var VLONG = 480;                               // ronda 2772: lado largo de la imagen que se manda (la otra, según la cámara)
 var RATE = 48000;
@@ -493,10 +495,19 @@ export function createCallMedia(opts) {
     var sw = localV && localV.videoWidth, sh = localV && localV.videoHeight, lim = VLONG;
     if (screenOn && scrW && scrH) { sw = scrW; sh = scrH; lim = SCR_LONG; }
     if (!sw || !sh) return { w: VW, h: VH };
+    if (vLado && !(screenOn && scrW && scrH)) lim = Math.min(lim, vLado); // F20: nivel 2 = 240
     var k = Math.min(1, lim / Math.max(sw, sh));
     return { w: Math.max(2, Math.round(sw * k / 2) * 2), h: Math.max(2, Math.round(sh * k / 2) * 2) };
   }
-  function _vbitrate(w, h) { return Math.round(Math.max(300000, Math.min(600000, w * h * FPS * 0.16))); }
+  var vFps = FPS, vLado = 0; // F20: fps y lado largo del nivel de calidad de ahora
+  var vq = crearVq(function(n, que) { // F20: «degrada» / «recupera»: nuevo ritmo y codificador (con imagen completa); la voz no se toca
+    vFps = VQ_NIVELES[n].fps; vLado = VQ_NIVELES[n].lado;
+    console.log('[CALL] Vídeo: calidad ' + n + ' (' + que + '): ' + vFps + ' fps');
+    if (vTimer) { clearInterval(vTimer); vTimer = setInterval(encodeTick, Math.round(1000 / vFps)); }
+    if (vcanvas && !screenOn) { var sz = sendSize(); vcanvas.width = sz.w; vcanvas.height = sz.h; } // un solo codificador: el lado nuevo ya está puesto, encodeTick no rehace otro
+    if (venc && venc.state !== 'closed') makeEncoder();
+  });
+  function _vbitrate(w, h) { var kb = VQ_NIVELES[vq.nivel()].kbps; return kb || Math.round(Math.max(300000, Math.min(600000, w * h * vFps * 0.16))); }
 
   var vencMadeAt = 0;
   function makeEncoder() {
@@ -511,12 +522,13 @@ export function createCallMedia(opts) {
       error: function(e) { if (me === venc) { vstats.encErr++; if (vstats.encErr <= 5) console.warn('[CALL] Vídeo (codificar): ' + (e && e.message) + ': se rehace'); } }
     });
     var w = vcanvas ? vcanvas.width : VW, h = vcanvas ? vcanvas.height : VH;
-    venc.configure({ codec: 'vp8', width: w, height: h, bitrate: _vbitrate(w, h), framerate: FPS, latencyMode: 'realtime' });
+    venc.configure({ codec: 'vp8', width: w, height: h, bitrate: _vbitrate(w, h), framerate: vFps, latencyMode: 'realtime' });
     forceKey = true;
   }
 
   function encodeTick() {
     if (stopped || (!camOn && !screenOn)) return;
+    vq.tick(Date.now(), !!(venc && venc.encodeQueueSize > 3)); vq.sondear(Date.now(), readPower); // F20
     if (!venc || venc.state === 'closed') { if (Date.now() - vencMadeAt > 1000) makeEncoder(); return; } // ronda 2769: falló: uno nuevo (como mucho uno por segundo)
     if (screenOn) { if (wantSlides()) slideTick(); else encodeScreen(); return; }
     if (wantCamSlides()) { camSlideTick(); return; } // por relés o Bluetooth: la cámara en imágenes pequeñas
@@ -527,8 +539,8 @@ export function createCallMedia(opts) {
     var f = null;
     try {
       vctx.drawImage(localV, 0, 0, vcanvas.width, vcanvas.height);
-      f = new window.VideoFrame(vcanvas, { timestamp: Math.round(vN * 1e6 / FPS) });
-      venc.encode(f, { keyFrame: forceKey || vN % (FPS * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
+      f = new window.VideoFrame(vcanvas, { timestamp: Math.round(vN * 1e6 / vFps) });
+      venc.encode(f, { keyFrame: forceKey || vN % (vFps * 5) === 0 }); vN++; forceKey = false; // ronda 2772: completa cada 5 s
       lastFrameAt = Date.now(); vstats.frames++;
     } catch (e) {}
     try { if (f) f.close(); } catch (e) {}
@@ -605,7 +617,7 @@ export function createCallMedia(opts) {
   function ensureVideoPipe() {
     if (!vcanvas) { vcanvas = document.createElement('canvas'); vcanvas.width = VW; vcanvas.height = VH; vctx = vcanvas.getContext('2d'); }
     if (!venc || venc.state === 'closed') makeEncoder();
-    if (!vTimer) vTimer = setInterval(encodeTick, Math.round(1000 / FPS));
+    if (!vTimer) vTimer = setInterval(encodeTick, Math.round(1000 / vFps));
   }
 
   // Vídeo propio: <video> con la cámara, codificador y temporizador (una vez; una cámara nueva entra en el mismo <video>)
@@ -632,7 +644,7 @@ export function createCallMedia(opts) {
       vcanvas = document.createElement('canvas'); vcanvas.width = VW; vcanvas.height = VH; vctx = vcanvas.getContext('2d');
       makeEncoder();
       lastFrameAt = Date.now();
-      vTimer = setInterval(encodeTick, Math.round(1000 / FPS));
+      vTimer = setInterval(encodeTick, Math.round(1000 / vFps));
       return true;
     });
   }
