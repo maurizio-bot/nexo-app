@@ -57,6 +57,12 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    nuevo. (f) Relevos A/B en sonnet, arranque con TRASPASO «Ahora» + su lote. (g) Aviso de APK publicada al coordinador: número, ítems,
    F hechos/31, S hechos/26, ctx. (h) Si no alcanza: lotes restantes × costo medio al coordinador; el dueño corta por gravedad. Nada de
    bajar pruebas ni robustez.
+14. **INTEGRACIÓN Y DISEÑO PRIMERO (dueño 16-12 01:55 UTC por coordinador):** terminar L1–L9 sin rojos ni retrabajo. (a) Todo lote
+   pasa zona sobre el árbol YA COMBINADO con lo demás en vuelo (rebase sobre la rama de integración, nombre en FOCO.txt); sin esa zona
+   no hay APR (rojo cc74907). (b) Lotes con CONF: diseño ≤ 1 página (qué cambia, amenazas, pruebas rojas) al validador ANTES del código;
+   la CONF del código es solo del diff contra ese diseño. (c) Sucesoras (revisora, A, B) leen solo TRASPASO «Ahora» y los archivos de
+   su lote: meta < 60k al arrancar. (d) Quien pase de 10 min quieto se despierta con su siguiente lote en el mismo turno. (e) APK con
+   todo lo verde cada 60–90 min, sin esperar parejas. (f) Si el presupuesto no alcanza: lista de cortes por gravedad al coordinador; no parar.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
