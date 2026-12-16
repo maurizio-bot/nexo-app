@@ -34,7 +34,7 @@
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } from '../vault/e2e_ratchet.js';
 import { _recWindowOk } from './fenix_pure.js';
-import { fxMinT } from './fenix_regla.js';
+import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
@@ -198,9 +198,10 @@ export async function feCheckRecord(r, c, view) {
   if (r.nw.ik === r.old.ik || r.nw.sk === r.old.sk) { out.why = 'same_key'; return out; }
   if (!(await feVerify(r.nw.sk, r.sig, _recBody(r)))) { out.why = 'bad_sig'; return out; }
   // Guardianes que puedo comprobar: los míos y los de la lista firmada por la llave vieja (anterior al registro)
-  var ros = {};
+  var ros = {}, rosOk = false; // S2 r1 (validador 09:55): r.n es el NONCE del registro, no un conteo; los guardianes reales salen solo de la lista firmada por la llave vieja
   if (r.ros && r.ros.nx === r.nx && r.ros.old === r.old.ik && _int(r.ros.ts) && r.ros.ts <= r.ts + FUTURE_MS && Array.isArray(r.ros.g) &&
-      await feVerify(view.oldSk, r.ros.sig, _rosBody(r.ros))) r.ros.g.forEach(function(x) { if (_isNx(x[0])) ros[x[0]] = x[1]; });
+      await feVerify(view.oldSk, r.ros.sig, _rosBody(r.ros))) { rosOk = true; r.ros.g.forEach(function(x) { if (_isNx(x[0]) && x[0] !== r.nx) ros[x[0]] = x[1]; }); }
+  var nReal = Object.keys(ros).length;
   // 3149 (revisión): el veto se mide contra la hora de cada ATESTACIÓN (la firma el guardián), no contra la del registro (la pone el
   // teléfono nuevo: rehaciendo el mismo registro con una hora posterior se saltaba el veto, incluso uno con desbloqueo). Una atestación
   // anterior o igual a un veto que gana a su prueba no cuenta: tras un veto hacen falta atestaciones nuevas.
@@ -210,7 +211,7 @@ export async function feCheckRecord(r, c, view) {
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
   if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } } // el «sí» anterior a un veto, aunque ya caducó, no revive
-  var seenG = {}, strong = 0, voided = 0;
+  var seenG = {}, strong = 0, voided = 0, pinned = false;
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
@@ -223,8 +224,13 @@ export async function feCheckRecord(r, c, view) {
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
     out.valid++;
     if (live) strong++;
+    if (a.ev.indexOf('pin') >= 0) pinned = true; // el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
   }
-  out.need = ap ? 1 : fxMinT(Math.max(r.n, Object.keys(ros).length), r.t); // S2: según los guardianes reales, no cfg.t||6
+  // S2 r1: need nunca sale de r.n ni de lo que diga el registro (lo firma la llave NUEVA, o sea el que pide); r.t solo sube, nunca baja.
+  // Sin lista firmada válida por la llave vieja (o vacía) → el t máximo de fxRule (cuentas viejas sin lista vuelven a depositar para bajarlo);
+  // un solo guardián real → 1 solo con 'pin' en su atestación, si no 2; con ≥ 2 → fxMinT(nReal, r.t)
+  var tMax = fxRule(10).t;
+  out.need = ap ? 1 : !rosOk || nReal < 1 ? Math.max(tMax, r.t) : nReal === 1 ? Math.max(pinned ? 1 : 2, r.t) : fxMinT(nReal, r.t);
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
