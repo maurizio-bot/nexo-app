@@ -205,7 +205,12 @@ export const netRelays = {
   // abiertos, se aparta RELAY_FLAP_PENALTY_MS (en vez del backoff normal). Una conexión estable olvida los flaps viejos.
   _noteRelayClose(r, url, stableFor, now) {
     now = now || Date.now();
-    if (stableFor > 0 && stableFor < RELAY_STABLE_MS) {
+    // F22-4 (diag 3457, «inestable» ×26): un cierre con la página oculta, sin red mía (_noNet) o en tanda (≥2 relés distintos en 2 s) es la caída
+    // de MI red, no del relé: no suma flap ni aparta relés sanos
+    var cl = (this._closeLog = (this._closeLog || []).filter(function(c) { return now - c.t < 2000 && c.u !== url; })); cl.push({ u: url, t: now });
+    var mine = !!this._noNet || (typeof document !== 'undefined' && document.visibilityState === 'hidden') || cl.length >= 2;
+    if (mine) r._mineAt = now;
+    if (mine) { /* sin flap */ } else if (stableFor > 0 && stableFor < RELAY_STABLE_MS) {
       r.flapTimes = (r.flapTimes || []).filter(function(t) { return now - t < RELAY_FLAP_WINDOW_MS; });
       r.flapTimes.push(now);
     } else if (stableFor >= RELAY_STABLE_MS) {

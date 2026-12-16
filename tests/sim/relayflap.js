@@ -83,7 +83,21 @@ const { importSrc } = require('./srcmod');
     r.apartado_dobla = pens.join() === [300000, 600000, 1200000, 1800000, 1800000].join() && d === PENALTY;
   }
 
-  const ok = r.apartado_dobla && r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
+  // F22-4: cierres por MI red (sin red, en tanda de ≥2 relés en 2 s, página oculta) no suman flap ni apartan
+  {
+    const { net, url, rel } = mkNet(2); let t = 2000000;
+    net._noNet = true; for (let i = 0; i < 4; i++) { net._noteRelayClose(rel, url, SHORT, t); t += 1000; }
+    r.mired_sinred = rel._sidelined === false && !(rel.flapTimes || []).length; net._noNet = false;
+    for (let i = 0; i < 4; i++) { net._noteRelayClose({ backoff: 2000, waits: new Map(), open: false }, 'wss://otro' + (i % 2) + '.test', SHORT, t + 10); net._noteRelayClose(rel, url, SHORT, t + 20); t += 10000; }
+    r.mired_tanda = rel._sidelined === false && !(rel.flapTimes || []).length;
+    global.document = { visibilityState: 'hidden' }; const m = mkNet(2); let t2 = 3000000;
+    for (let i = 0; i < 4; i++) { m.net._noteRelayClose(m.rel, m.url, SHORT, t2); t2 += 1000; }
+    r.mired_oculta = m.rel._sidelined === false; delete global.document;
+    const q = mkNet(2); let t3 = 4000000; for (let i = 0; i < 3; i++) { q.net._noteRelayClose(q.rel, q.url, SHORT, t3); t3 += 1000; }
+    r.solo_flaps_reales_apartan = q.rel._sidelined === true;
+  }
+
+  const ok = r.mired_sinred && r.mired_tanda && r.mired_oculta && r.solo_flaps_reales_apartan && r.apartado_dobla && r.flaps_1_2_no_apartan && r.flap_3_aparta && r.retryAt_lejos && r.pocos_relés_no_aparta &&
     r.estable_resetea && r.backoff_dobla;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('RELAYFLAP ' + JSON.stringify(r));
