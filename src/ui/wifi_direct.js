@@ -369,6 +369,8 @@ export class WifiDirect {
   // credenciales de SU grupo y yo le mandaba el archivo.
   _openCreds(c, deviceId, peer, fileId) {
     var nx = _nid(peer || this._nexoOf(deviceId)), key = this.ble && this.ble.ackSystem && this.ble.ackSystem._peerKey(deviceId, nx);
+    // S16 (R-5): SIN clave guardada del par el control valía de cualquier emisor (patrón X): no se acepta; el envío sigue por el siguiente camino
+    if (!key) return Promise.reject(_err('sin clave guardada de ' + nx, 'WD_NO_KEY'));
     return e2eOpenControl('wa', nx, _nid(this.ble && this.ble.localNexoId), c, { fromPub: key || null, id: fileId, c1: e2ePeerC1(nx) }).then(function(r) { return r.obj; });
   }
   // Auditoría 23-11 (T-E1): una respuesta ('wa'/'wn'/'wf') solo vale si llega por el MISMO enlace al que se ofreció (la misma

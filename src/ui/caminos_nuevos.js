@@ -119,7 +119,9 @@ export class CaminoNuevo {
       st.onCreds = function(c) {
         clearTimeout(offerTimer); clearTimeout(ackTimer);   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
         var tCreds = Date.now(), sendTimer = null;
-        e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
+        var pkPar = (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null;
+        if (!pkPar) { fail(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); return; } // S16 (R-5): sin ella el control valía de cualquier emisor; se sigue por el siguiente camino
+        e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: pkPar, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
           var cr = r.obj, args = Object.assign({}, cr, { k: cfg.k, deviceId: deviceId, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '' });
           delete args.t;
           return Promise.race([

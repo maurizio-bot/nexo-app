@@ -179,6 +179,23 @@ const utf8 = (s) => new TextEncoder().encode(s);
   await sleep(300);
   ok('Y1_ya_E1_de_clave_ajena_no_se_usa', calls.caminoSend - antesY === 0, 'usos=' + (calls.caminoSend - antesY));
 
+  // W3 / Y2 (S16, R-5): SIN clave guardada del par (fromPub null) el control 'wa'/'ya' valía de CUALQUIER emisor (patrón X): quien conoce mi pública
+  // dictaba credenciales de su Wi-Fi / camino. Ahora no se acepta (se sigue por el siguiente camino); con clave guardada W0/Y0 siguen igual.
+  const PX = await importSrc('vault/e2e_proto.js');
+  const mkSinClave = (K, ...a) => { const o = K(...a); o.ble.ackSystem = { _peerKey: () => null }; o.ble._contactKey = () => null; return o; };
+  const antesW3 = calls.wifiDirectSend;
+  const wS = mkSinClave((me, otro, mac, f) => { const w = mkW(me, otro, mac, f); return { ble: w.ble, w }; }, NA, NB, MB, () => {}).w;
+  wS.send(MB, 'w3', 'x'.repeat(300000), {}).catch(() => {}); await sleep(50);
+  wS.handle({ type: 'wa', id: 'w3', c: await PX.e2eSealControl('wa', NB, NA, yo, { s: 'DIRECT-cualquiera', p: 'clave-x', o: 8988, t: 'ab'.repeat(16) }, { id: 'w3' }), from: NB, v: 1 }, MB);
+  await sleep(300);
+  ok('W3_wa_sin_clave_guardada_no_se_une', calls.wifiDirectSend - antesW3 === 0, 'uniones=' + (calls.wifiDirectSend - antesW3));
+  const antesY2 = calls.caminoSend;
+  const cS = mkC(NA, NB, MB, () => {}); cS.ble.ackSystem = { _peerKey: () => null }; cS.ble._contactKey = () => null;
+  cS.send(MB, 'y2', 'x'.repeat(100000), {}).catch(() => {}); await sleep(50);
+  cS.handle({ type: 'ya', id: 'y2', c: await PX.e2eSealControl('ya', NB, NA, yo, { mac: '77:77:77:77:77:77', ch: 3, t: 'ef'.repeat(16) }, { id: 'y2' }), from: NB, v: 1, k: 'rf' }, MB);
+  await sleep(300);
+  ok('Y2_ya_sin_clave_guardada_no_se_usa', calls.caminoSend - antesY2 === 0, 'usos=' + (calls.caminoSend - antesY2));
+
   // Con candidatos por número y clave, ¿se llega a probar la combinación de los dos buenos? (el mismo orden y las mismas combinaciones que
   // _tryRestore1: ep más nueva primero, número; sin dos del mismo número)
   let PURE = null; try { PURE = await importSrc('fenix/fenix_pure.js'); } catch (e) { PURE = null; }
