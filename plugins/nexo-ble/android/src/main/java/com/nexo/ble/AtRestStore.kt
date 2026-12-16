@@ -427,7 +427,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         val b = synchronized(lockFor(f)) {
             if (!f.exists()) {
                 // S4 r2 punto 5: el manifiesto lo da por vivo y falta = borrado selectivo, distinto de «vacío» (el legítimo deja lápida)
-                if (name !in skip && keyProvider() != null && manifiesto.vivo(name)) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("REPOSO_FALTA $name") }
+                // S5 resto: si no se sabe (manifiesto ilegible/vuelto atrás) y ya hubo NXE3 (v3; si la marca no se lee, se da por puesta),
+                // falta también es REPOSO_FALTA + aviso: falla cerrado y visible, nunca «vacío». Sin v3 (vieja o primera vez), como antes.
+                val viv = if (name in skip || keyProvider() == null) AtRestManifiesto.Vivo.NO else manifiesto.vivo(name)
+                if (viv == AtRestManifiesto.Vivo.SI || (viv == AtRestManifiesto.Vivo.NO_SE && try { book.v3() } catch (e: Throwable) { true })) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("REPOSO_FALTA $name") }
                 return null
             }
             f.readBytes()
