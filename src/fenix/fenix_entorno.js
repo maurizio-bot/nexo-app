@@ -34,6 +34,7 @@
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } from '../vault/e2e_ratchet.js';
 import { _recWindowOk } from './fenix_pure.js';
+import { fxMinT } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
@@ -178,7 +179,7 @@ export function feHoldSends(c) { return !!(feEnabled() && c && c.feConflict && c
 export function feVetoRank(v) { return v.au === 'lock' ? FE_RANK.lock : FE_RANK.nolock; }
 
 // ¿Aceptar este registro? c = el contacto (su llave actual y su estado Fénix Entorno, c.fe); view = lo que este teléfono sabe:
-// { now, minT, oldSk (llave de firma que YO tengo para la llave actual del contacto), keyOf(g) (la de firma de un guardián que
+// { now, oldSk (llave de firma que YO tengo para la llave actual del contacto), keyOf(g) (la de firma de un guardián que
 // yo conozco, o null) }. → { ok, why, valid, unknown, bad, need, rank }
 export async function feCheckRecord(r, c, view) {
   var out = { ok: false, why: '', valid: 0, unknown: 0, bad: 0, need: 0, rank: FE_RANK.att };
@@ -223,7 +224,7 @@ export async function feCheckRecord(r, c, view) {
     out.valid++;
     if (live) strong++;
   }
-  out.need = ap ? 1 : Math.max(view.minT || 1, r.t);
+  out.need = ap ? 1 : fxMinT(Math.max(r.n, Object.keys(ros).length), r.t); // S2: según los guardianes reales, no cfg.t||6
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
@@ -421,7 +422,7 @@ export class FenixEntorno {
   _view(c, list) {
     var self = this, me = self.me(), nx = _nid(c.nexoId || c.deviceUUID), b = self._bundle(nx);
     var oldSk = (b && b.ik === c.publicKey) ? b.sk : (c.fe && c.fe.prevIk === c.publicKey ? c.fe.prevSk : null);
-    return { now: Date.now(), minT: Math.max(1, (self.fx && self.fx.cfg && self.fx.cfg.t) || 6), oldSk: oldSk || null,
+    return { now: Date.now(), oldSk: oldSk || null,
       keyOf: function(g) {
         if (g === me) return self._mySk();
         var gc = self._find(list, g), gb = gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay ? self._bundle(g) : null;
