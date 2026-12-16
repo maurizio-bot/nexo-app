@@ -26,30 +26,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos: quien salió no recibe la llave nueva; se rechazan llaves viejas o con fecha futura.
 - Si una conexión va y viene, la app ya no salta de camino a cada rato; un color avisa si va lenta.
 - Fénix: al recuperar la cuenta, nunca se descarta el intento de tus contactos de confianza ni el de cerca.
+- Wi-Fi local: si se corta por silencio, la app reintenta pronto y no salta de camino a cada rato.
 </es-419>
 <it-IT>
 - Chiamate di gruppo: chi ha riagganciato o non ha risposto non rientra con la chiave precedente.
 - Gruppi: chi è uscito non riceve la nuova chiave; rifiutate chiavi vecchie o con data futura.
 - Se una connessione va e viene, l'app non cambia più percorso di continuo; un colore avvisa se è lenta.
 - Fénix: nel recupero, il tentativo dei contatti fidati o vicino non si scarta mai.
+- Wi-Fi locale: se cade per silenzio, l'app riprova presto e non cambia percorso di continuo.
 </it-IT>
 <en-US>
 - Group calls: anyone who hung up or didn't answer can't rejoin with the previous key.
 - Groups: whoever left doesn't get the new key; old or future-dated keys are rejected.
 - If a connection comes and goes, the app no longer keeps switching paths; a color warns when it is slow.
 - Fénix: during recovery, your trusted contacts' or a nearby attempt is never dropped.
+- Local Wi-Fi: if it drops from silence, the app retries soon and doesn't keep switching paths.
 </en-US>
 <pt-BR>
 - Chamadas em grupo: quem desligou ou não atendeu não volta com a chave anterior.
 - Grupos: quem saiu não recebe a chave nova; chaves antigas ou com data futura são recusadas.
 - Se uma conexão vai e volta, o app não troca de caminho toda hora; uma cor avisa se está lenta.
 - Fénix: na recuperação, a tentativa dos contatos de confiança ou de perto nunca é descartada.
+- Wi-Fi local: se cair por silêncio, o app tenta de novo logo e não troca de caminho toda hora.
 </pt-BR>
 <fr-FR>
 - Appels de groupe : qui a raccroché ou n'a pas répondu ne revient plus avec l'ancienne clé.
 - Groupes : qui est parti ne reçoit pas la nouvelle clé ; clés anciennes ou datées du futur refusées.
 - Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur prévient si elle est lente.
 - Fénix : à la récupération, la tentative des contacts de confiance ou d'à côté n'est jamais écartée.
+- Wi-Fi local : après une coupure, l'app réessaie vite.
 </fr-FR>
 <!-- /APK -->
 

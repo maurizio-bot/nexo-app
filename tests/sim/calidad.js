@@ -394,6 +394,37 @@ const { importSrc } = require('./srcmod');
       r.F5_o1_oscila = cambios <= 4 && avisos <= 4 && cambios > 0 && vuelta === true;
       if (!r.F5_o1_oscila) r.f5o1 = { cambios, avisos, vuelta };
     }
+    // F8 v3 (roja del validador 22:28): lan cae y vuelve cada 10 s durante 10 min con ble bueno → la vuelta pasa por puedeCambiar: ≤4 cambios
+    // VOLUNTARIOS (vueltas), el camino no se cierra en las caídas (lan caído = false al instante), y si ble deja de servir lan vuelve al instante
+    {
+      const ctx = { _rutaHechos: null, _caminoViejo: () => true, _lanCaidoNota: bleStartup._lanCaidoNota }, real = Date.now, T0 = real.call(Date);
+      let trans = 0, ult = null, vol = 0, caidaOk = true, instante = null, solo = null, sinProbar = null;
+      try {
+        for (let k = 0; k < 60; k++) {
+          const ahora = T0 + k * 10000; Date.now = () => ahora;
+          const lanArriba = k % 2 === 0; // cae en los impares, vuelve en los pares
+          if (!lanArriba && k > 0) ctx._lanCaidoNota(NQ);
+          ctx._rutaHechos = () => ({ lan: lanArriba, ble: true, net: false, gw: false, malo: {}, inter: {}, bueno: { ble: true } });
+          const l = bleStartup._caminoListo.call(ctx, NQ, 'lan');
+          if (!lanArriba && l !== false) caidaOk = false;
+          if (ult !== null && l !== ult) trans++;
+          ult = l;
+        }
+        vol = (ctx._rutaCr.get(NQ).cambios || []).filter(c => c.voluntario).length;
+        // ble malo: la vuelta es inmediata aunque no haya pasado la permanencia
+        const t2 = T0 + 600000 + 1000; Date.now = () => t2; ctx._lanCaidoNota(NQ);
+        ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: { ble: true }, inter: {}, bueno: {} });
+        instante = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+        // lan es el único camino: vuelve siempre
+        ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: false, net: false, gw: false, malo: {}, inter: {}, bueno: {} });
+        solo = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+        // ble con clave sin probar (sinProbar) no cuenta como «otro camino listo» (E2 cond. 5): lan vuelve al instante, sin retención
+        ctx._lanCaidoNota(NQ); ctx._rutaHechos = () => ({ lan: true, ble: true, net: false, gw: false, malo: {}, inter: {}, bueno: { ble: true }, sinProbar: { ble: true } });
+        sinProbar = bleStartup._caminoListo.call(ctx, NQ, 'lan') === true;
+      } finally { Date.now = real; }
+      r.F8_v3_vuelta = vol <= 4 && vol > 0 && trans <= 8 && caidaOk && instante === true && solo === true && sinProbar === true;
+      if (!r.F8_v3_vuelta) r.f8v3 = { vol, trans, caidaOk, instante, solo, sinProbar };
+    }
     // F5 e2 (roja pedida): par «m» y YO SIN MEDIDA de ese enlace → mi sonda lee en ≤10 s (la 1.ª lectura cae en ~1 s)
     {
       const QS = new CalidadLive(bq);
