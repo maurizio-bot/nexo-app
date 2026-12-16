@@ -207,6 +207,94 @@ const MIN = 60000;
   r.F2_pin_bueno_abre = gotK === (fxA().state || {}).k && !!gotK;
   r.F2_contador_a_cero = lock().n === 0;
 
+  // ---------- R10 (PAREJAS P1·S1, R-10): la sal del PIN va atada a su pieza; la parte en persona manda (validador r1) ----------
+  // Roja F3i-b: pieza buena en persona + 3 por internet de claves distintas con la MISMA sal falsa → se usa la de la pieza en persona
+  // (antes la última pisaba r.pz: el PIN bueno fallaba y gastaba un intento). Un PIN malo con varias combinaciones = 1 fallo.
+  const hx = (n) => Array.from({ length: n }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+  const falsa = (pc, i, s) => Object.assign({}, pc, { share: hx(64), kb: undefined, pz: Object.assign({}, pc.pz, { s: s }), gs: ['nxfa1se00' + i] });
+  await startN(true);
+  const pcR = piece(true), salF = hx(32);
+  for (let i = 0; i < 3; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, salF), idB, { net: true, s: 'clave' + i + hx(8) });
+  const rr = fxN().recovery;
+  r.R10_pz_en_persona = !!(rr.pz && rr.pz[idA] && rr.pz[idA].s === pcR.pz.s);
+  r.R10_gs_sin_extranos = !Object.keys((rr.gs && rr.gs[idA]) || {}).some((g) => /^nxfa1se/.test(g));
+  await fxN().recoveryPin('13579135');
+  r.R10_pin_malo_un_fallo = last().state === 'pin_bad' && lock().n === 1;
+  unlock();
+  await fxN().recoveryPin('24681357');
+  r.R10_pin_bueno_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // Cond. 3: ráfaga de 50 por internet de claves distintas en un minuto + la buena de cerca → entran ≤ 30, las demás con _omitido, y abre
+  const omit = []; const om0 = N.bi._omitido; N.bi._omitido = function (nx, id, m, k) { omit.push(k); };
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); };
+  for (let i = 0; i < 50; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, hx(32)), idB, { net: true, s: 'rafaga' + i + hx(8) });
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  N.bi._omitido = om0;
+  r.R10_rafaga_tope = Object.keys(fxN().recovery.pieces[idA] || {}).length <= 31 && omit.filter((k) => k === 'fx_tope_min').length >= 19;
+  await fxN().recoveryPin('24681357');
+  r.R10_rafaga_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // CAMBIOS 08:53 (1): tope de 64 lleno por ráfagas de red (varios minutos) + un guardián real por red ⇒ entra (sale uno de la ráfaga) y abre
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); };
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  for (let i = 0; i < 80; i++) {
+    if (i % 25 === 0) fxN().recovery.rate = {}; // pasa un minuto
+    const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 1; f.t = pcR.t; f.n = 255;
+    await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'lleno' + i + hx(8) });
+  }
+  fxN().recovery.rate = {};
+  const lleno = Object.keys(fxN().recovery.pieces[idA] || {}).length;
+  const real = Object.assign({}, piece(true)); delete real.kb;
+  await fxN()._onRecoveryPiece(real, idB, { net: true, s: 'guardianReal' + hx(8) });
+  const pzs = fxN().recovery.pieces[idA] || {};
+  r.R10_lleno_entra_real = lleno <= 64 && Object.keys(pzs).some((k) => pzs[k].q && /^guardianReal/.test(pzs[k].q));
+  await fxN().recoveryPin('24681357');
+  r.R10_lleno_abre = gotK === (fxA().state || {}).k && !!gotK && lock().n === 0;
+  // (4) sin kb (copias de antes de FX_RULE): la sal de cerca vence a 2 claves por red con la misma sal falsa
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  const sk = Object.assign({}, piece(true)); delete sk.kb;
+  await fxN()._onRecoveryPiece(sk, idB);
+  const salF2 = hx(32);
+  for (let i = 0; i < 2; i++) await fxN()._onRecoveryPiece(falsa(pcR, i, salF2), idB, { net: true, s: 'sinkb' + i + hx(8) });
+  const r4 = fxN().recovery;
+  r.R10_sin_kb_gana_cerca = !!(r4.pz && r4.pz[idA] && r4.pz[idA].s === pcR.pz.s);
+  // (3) cuota por clave y copia cifrada inválida
+  const om2 = []; const om1 = N.bi._omitido; N.bi._omitido = function (nx, id, m, k) { om2.push(k); };
+  for (let i = 0; i < 12; i++) { const f = falsa(pcR, i, salF2); f.idx = 1; f.ep = pcR.ep + 10 + i; await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'unaclave' }); }
+  const big = falsa(pcR, 0, salF2); big.blob = 'A'.repeat(140000); await fxN()._onRecoveryPiece(big, idB, { net: true, s: 'grande' + hx(8) });
+  const mala = falsa(pcR, 0, salF2); mala.blob = '<script>'; await fxN()._onRecoveryPiece(mala, idB, { net: true, s: 'mala' + hx(8) });
+  N.bi._omitido = om1;
+  r.R10_cuota_clave = om2.includes('fx_tope_clave');
+  r.R10_blob_tope = om2.filter((k) => k === 'fx_blob').length === 2;
+  // CAMBIOS 09:03 (a): el atacante sube f de la pieza real (sola en su número) con combinaciones fallidas y llena el tope: no la desaloja
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  const realF = Object.assign({}, piece(true)); delete realF.kb;
+  await fxN()._onRecoveryPiece(realF, idB, { net: true, s: 'realF' + hx(8) });
+  Object.values(fxN().recovery.pieces[idA] || {}).forEach((c) => { if (/^realF/.test(c.q || '')) c.f = 99; });
+  for (let i = 0; i < 80; i++) {
+    if (i % 25 === 0) fxN().recovery.rate = {};
+    const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 1; f.t = pcR.t; f.n = 255;
+    await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'subef' + i + hx(8) });
+  }
+  r.R10_f_no_desaloja_real = Object.values(fxN().recovery.pieces[idA] || {}).some((c) => /^realF/.test(c.q || ''));
+  // (b) una pieza rechazada (tope por minuto de la cuenta) no deja una cuenta vacía que gaste uno de los 4 cupos
+  fxN().recovery.rate[idB] = { t0: Date.now(), n: 999 };
+  await fxN()._onRecoveryPiece(Object.assign(falsa(pcR, 0, hx(32)), { o: idB }), idA, { net: true, s: 'vacia' + hx(8) });
+  r.R10_rechazo_sin_cuenta_vacia = !fxN().recovery.pieces[idB];
+  // APROBADO 10:50 (menor 1): rechazos por cuota de clave para cuentas sin piezas no dejan entradas en r.rate
+  fxN().recovery.rateQ = fxN().recovery.rateQ || {}; fxN().recovery.rateQ.orfana = { t0: Date.now(), n: 999 };
+  for (let i = 0; i < 5; i++) await fxN()._onRecoveryPiece(Object.assign(falsa(pcR, i, hx(32)), { o: 'nxorf' + i + 'aaaa' }), idA, { net: true, s: 'orfana' });
+  r.R10_rate_sin_huerfanas = !Object.keys(fxN().recovery.rate || {}).some((k) => /^nxorf/.test(k));
+  // (c) r.rateQ no crece sin fin con claves elegidas por el atacante
+  for (let i = 0; i < 300; i++) { fxN().recovery.rate = {}; const f = falsa(pcR, i, hx(32)); f.idx = 1 + (i % 40); f.ep = pcR.ep + 2; f.n = 255; await fxN()._onRecoveryPiece(f, idB, { net: true, s: 'rq' + i + hx(8) }); }
+  r.R10_rateq_con_tope = Object.keys(fxN().recovery.rateQ || {}).length <= 256;
+  // (d) kb nueva SIN pz + kb vieja con pz: el ancla (sal y guardián de la OPRF) es la que trae pz, la misma en ambos
+  fxN().cancelRecovery(); fxN().startRecovery('Nuevo');
+  await fxN()._onRecoveryPiece(piece(true), idB);
+  const sinPz = Object.assign({}, piece(true), { idx: 2, n: 2, t: 2, share: hx(64) }); delete sinPz.pz;
+  await fxN()._onRecoveryPiece(sinPz, 'nxgu4rd1an');
+  const an = fxN()._recAncla(idA), pzE = fxN()._recPzGs(fxN().recovery, idA);
+  r.R10_ancla_con_pz = !!(an && an.pz && an.pz.s === pcR.pz.s && pzE && pzE.s === an.pz.s);
+
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);
   r.F4_pide_pin = last().state === 'need_pin';
