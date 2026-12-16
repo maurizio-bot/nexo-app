@@ -210,6 +210,16 @@ class AtRestS4Test {
         assertEquals(AtRestManifiesto.Estado.ROLLBACK, s.manifiesto.estado())
         assertTrue(assertFailsWith<IOException> { s.read(RED) }.message!!.contains("REPOSO_FALTA"))
     }
+    @Test fun s5rE_NoSeConV3_ArranqueNoSeTrabaYAvisaUnaVez() {
+        // c1 revisora: con NO_SE todo archivo que nunca existió da REPOSO_FALTA; quien lee opcionales lo atrapa y sigue (sin bucle) y onDamaged avisa UNA vez
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); b.setV3(); val foto = copia(d); s.write(CLAVE, "b"); restaura(d, foto)
+        assertEquals(AtRestManifiesto.Estado.ROLLBACK, s.manifiesto.estado())
+        var avisos = 0; s.onDamaged = { avisos++ }
+        var atrapados = 0
+        for (n in listOf("nexo_a.json", "nexo_b.json", "nexo_c.json", "nexo_a.json")) { try { s.read(n) } catch (e: IOException) { assertTrue(e.message!!.contains("REPOSO_FALTA")); atrapados++ } }
+        assertEquals(4, atrapados); assertEquals(1, avisos)
+    }
     @Test fun s5rD_V3ManifiestoBienYNombreNuncaEscrito_SigueVacio() {
         val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
         s.write(CLAVE, "a"); b.setV3()
