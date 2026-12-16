@@ -580,6 +580,7 @@ export const ackIncoming = {
       stream.windowStart++;
     }
     if (stream.windowStart !== oldWindowStart) {
+      try { if (typeof this._noteOk === 'function') this._noteOk(stream); } catch (eN) {} // G6 (16-12): UN registro de lo confirmado por msgId, al avanzar la ventana (no solo al fallar el flujo)
       console.log('[BleAckSystem] windowStart avanzo: ' + oldWindowStart + ' -> ' + stream.windowStart);
       try { if (bR && typeof bR._respaldoFlujoAvance === 'function') bR._respaldoFlujoAvance(stream); } catch (e) {} // 14 E4a (cond. 6: solo si avanza)
       // v3.3.2: progreso de envío (cada 5 %) para la burbuja propia
