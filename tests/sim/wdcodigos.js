@@ -50,6 +50,12 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   // K3
   const w6 = mk(); w6.noteFail(NX, Object.assign(new Error('No se pudo crear el grupo (1; x)'), { code: 'WD_UNSUPPORTED' }));
   ok('K3_no_soportado_largo', Math.round(castigo(w6) / 60) === 60, 's=' + castigo(w6));
+  // F22-3: 8 s sin acuse (WD_NO_ACK) ≠ 25 s sin credenciales (WD_NO_CREDS): códigos y castigos distintos; builds viejos (WD_NO_ANSWER) igual que antes
+  const wa = mk(); wa.noteFail(NX, Object.assign(new Error('sin acuse'), { code: 'WD_NO_ACK' }));
+  ok('F3_sin_acuse_1a_no_castiga', castigo(wa) <= 0, 's=' + castigo(wa));
+  const wc = mk(); wc.noteFail(NX, Object.assign(new Error('sin credenciales'), { code: 'WD_NO_CREDS' }));
+  ok('F3_sin_creds_castiga_ya', castigo(wc) >= 55 && castigo(wc) <= 60, 's=' + castigo(wc));
+  ok('F3_codigo_por_texto', W.wdCodigo(new Error('sin acuse')) === 'WD_NO_ACK' && W.wdCodigo(new Error('sin credenciales')) === 'WD_NO_CREDS' && W.wdCodigo(new Error('sin respuesta')) === 'WD_NO_ANSWER');
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('WDCODIGOS ' + JSON.stringify(r));

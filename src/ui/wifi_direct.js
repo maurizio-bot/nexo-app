@@ -104,7 +104,9 @@ export function wdCodigo(e) {
   if (WIFI_OFF_RE.test(m)) return 'WD_WIFI_OFF';
   if (/^wi-?fi direct ocupado/i.test(m)) return 'WD_BUSY';
   if (/sin permiso/i.test(m)) return 'WD_PERM';
-  if (/sin respuesta/i.test(m)) return 'WD_NO_ANSWER';
+  if (/sin acuse/i.test(m)) return 'WD_NO_ACK';
+  if (/sin credenciales/i.test(m)) return 'WD_NO_CREDS';
+  if (/sin respuesta/i.test(m)) return 'WD_NO_ANSWER';    // builds anteriores
   if (/crear el grupo \(1/i.test(m)) return 'WD_UNSUPPORTED';
   if (/crear el grupo/i.test(m)) return 'WD_GROUP';
   if (/no se pudo conectar/i.test(m)) return 'WD_CONNECT';
@@ -122,7 +124,8 @@ export function wdCastigoMs(code, n) {
   switch (code) {
     case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': return 0; // no es un fallo de Wi-Fi Direct
     case 'WDP_BUSY': return PEER_BUSY_PAUSE_MS;                                      // el otro está recibiendo otra cosa: pausa corta
-    case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
+    case 'WD_NO_CREDS': return _crece(60000, n, 3);                                  // F22-3: aceptó y el grupo no llegó: castiga desde la 1.ª
+    case 'WD_NO_ACK': case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
     case 'WD_UNSUPPORTED': case 'WDP_UNSUPPORTED': return 60 * 60000;                // no va a cambiar
     case 'WD_PERM': case 'WDP_PERM': case 'WDP_NOT_CONTACT': case 'WDP_NO_KEY': case 'WDP_SIZE': return CASTIGO_MAX_MS;
     case 'WD_GROUP': case 'WDP_GROUP': return _crece(GROUP_FAIL_COOLDOWN_MS, n, 2); // Android ocupado: 2, 4, 8, 10 min
@@ -186,6 +189,8 @@ function _avisoKind(e) {
 function _wdCause(e) {
   var code = e && e.code, m = String((e && e.message) || e || ''), c = wdCodigo(e);
   if (c === 'WDP_BUSY') return 'el otro estaba ocupado';
+  if (c === 'WD_NO_ACK') return 'el otro no acusó la oferta (8 s)'; // i18n-ok: texto para el desarrollador
+  if (c === 'WD_NO_CREDS') return 'el otro aceptó pero el grupo no llegó (25 s)'; // i18n-ok: texto para el desarrollador
   if (c === 'WD_NO_ANSWER') return 'el otro no respondió (25 s)'; // i18n-ok: texto para el desarrollador
   if (code === 'WD_GROUP' || code === 'WD_UNSUPPORTED' || /crear el grupo/i.test(m)) { // 3272: con el código de Android (0 error interno, 1 no soportado, 2 ocupado) para saber CUÁL fue
     var gc = /crear el grupo \((\d+)/i.exec(m);
@@ -360,7 +365,7 @@ export class WifiDirect {
       if (st.acked || self.out.get(fileId) !== st) return;
       clearTimeout(offerTimer); self.out.delete(fileId);
       console.warn('[WIFI-DIRECT] ' + fileId + ': la oferta no tuvo acuse en ' + OFFER_ACK_MS / 1000 + ' s → otro camino'); // i18n-ok: registro
-      reject(_err('sin respuesta', 'WD_NO_ANSWER'));
+      reject(_err('sin acuse', 'WD_NO_ACK'));
     }, Math.min(OFFER_ACK_MS, offerMs || OFFER_ACK_MS));
   }
   _nexoOf(deviceId) { return _nid(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(deviceId))); }
@@ -584,7 +589,7 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
       return new Promise(function(resolve, reject) {
         var st = { reject: reject, deviceId: deviceId };
-        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin respuesta', 'WD_NO_ANSWER')); }, o.offerMs || OFFER_TIMEOUT_MS);
+        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin credenciales', 'WD_NO_CREDS')); }, o.offerMs || OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, o.offerMs);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
         st.onCreds = function(c) {
@@ -654,7 +659,7 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
       return new Promise(function(resolve, reject) {
         var st = { deviceId: deviceId };
-        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin respuesta', 'WD_NO_ANSWER')); }, OFFER_TIMEOUT_MS);
+        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin credenciales', 'WD_NO_CREDS')); }, OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, 0);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
         st.onCreds = function(c) {
