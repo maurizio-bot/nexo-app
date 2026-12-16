@@ -27,6 +27,8 @@ function deps() {
     if (r.status !== 0) problems.push('npm ci en tests/sim falló: ' + String(r.stderr).slice(-300));
     else fixed.push('instaladas las dependencias del simulador (npm ci: ' + Object.keys(want).map((m) => m + ' ' + want[m]).join(', ') + ')');
   }
+  // 1b. Lote #3520: caché de selectores de nwsapi (jsdom) más grande que nuestras hojas (ver nwsapi_cache.js); idempotente
+  try { if (require('./nwsapi_cache.js').aplicar() === 'aplicado') fixed.push('caché de selectores de nwsapi ampliada (nwsapi_cache.js)'); } catch (e) { problems.push(String(e.message || e)); }
   // 2. Las de webpack para compilar (build.sh las pone en tests/sim/.deps la primera vez; aquí se adelanta para no fallar a mitad)
   if (!has(path.join(SIM, '.deps/node_modules/webpack-cli'))) {
     fs.mkdirSync(path.join(SIM, '.deps'), { recursive: true });
