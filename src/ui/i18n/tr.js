@@ -927,6 +927,7 @@ export default {
   req_same_name: "⚠️ “{name}” başka bir Nexbeat ID ile ({id}) zaten sizde var. Bu farklı bir telefon: sahtekâr olabilir. Kabul etmeden önce bir aramayla teyit edin.",
   grp_hist_by: "Geçmişi {name} getirdi, doğrulanmadı",
   req_name_unv: "Ad doğrulanmadı",
+  chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
   req_nosig: "⚠️ İmzasız: Bu Nexbeat ID'den geldiği doğrulanamıyor. Beklemiyorduysanız kabul etmeden önce bir aramayla teyit edin.",
   req_toast: "👋 {name} sizi eklemek istiyor — “Size gelen istekler”e bakın",
   req_toast_acc: "✅ {name} isteğinizi kabul etti — “Size gelen istekler”den onaylayın",

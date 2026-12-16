@@ -927,6 +927,7 @@ export default {
   req_same_name: "⚠️ Du hast „{name}“ schon mit einer anderen Nexbeat-ID ({id}). Es ist ein anderes Handy: Es könnte ein Betrüger sein. Prüfe es per Anruf, bevor du annimmst.",
   grp_hist_by: "Verlauf von {name} gebracht, nicht überprüft",
   req_name_unv: "Name nicht überprüft",
+  chat_e2e_nonear: "⚠️ Ohne Nähe-Nachweis hinzugefügt: niemand hat persönlich geprüft, ob {name} der ist, der er vorgibt zu sein. Tippen und Sicherheitsnummer vergleichen.",
   req_nosig: "⚠️ Ohne Signatur: Es lässt sich nicht prüfen, ob die Anfrage von dieser Nexbeat-ID kommt. Wenn du sie nicht erwartet hast, bestätige sie vor dem Annehmen mit einem Anruf.",
   req_toast: "👋 {name} möchte dich hinzufügen — siehe „Anfragen an dich“",
   req_toast_acc: "✅ {name} hat deine Anfrage angenommen — bestätige sie in „Anfragen an dich“",

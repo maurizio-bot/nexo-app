@@ -535,6 +535,7 @@ export function _addBLEContact(contact) {
     deviceUUID: uuid,
     name: contact.name || '',
     deviceId: contact.deviceId || null,
+    s9: 1, // S9: contacto nuevo (los anteriores no llevan la marca); nearPk lo pone _nearAddContact si se agregó con prueba de cerca
     addedAt: now,
     lastSeen: now,
     online: true,
