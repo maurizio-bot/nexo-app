@@ -93,7 +93,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (fxSas && ngA[0] && ngV[0]) { sA = await fxSas(ngA[0], NN.atk1, 'atk1', PA, ME); sVguard = await fxSas(ngV[0], NN.vic1, 'vic1', PX, ME); sVvict = await fxSas(ngV[0], NN.vic1, 'vic1', PV, ME); }
   ok('A_codigos_distintos', !!sA && /^\d{6}$/.test(sA) && sasEv('atk1') === sA && sasEv('vic1') === sVguard && sA !== sVguard, JSON.stringify({ sA, sVguard, ev: [sasEv('atk1'), sasEv('vic1')] }));
   ok('I_intermediario_codigo_distinto', !!sVguard && sVguard !== sVvict);
-  ok('P_nombre_dice_llamarse', reqs.every((x) => x.nmUnverified === true || x.claimed === true), JSON.stringify(reqs.map((x) => Object.keys(x))));
+  // S18 (P-23): el nombre que escribe quien pide NO se muestra (suplantación «Mamá»): el guardián lo descarta y la tarjeta dice «teléfono nuevo»
+  ok('P_nombre_no_llega_a_la_tarjeta', reqs.length > 0 && reqs.every((x) => !x.name && !x.nmUnverified), JSON.stringify(reqs.map((x) => x.name)));
+  // y el teléfono nuevo ya no lo manda (ni por Bluetooth ni por internet): se mira el código que arma el 'fq'
+  const srcRec = require('fs').readFileSync(require('path').join(__dirname, '../../src/fenix/fenix_rec.js'), 'utf8');
+  ok('P_fq_sin_nm_al_pedir', !/type: 'fq'[^\n]*\bnm:/.test(srcRec) && !/k: 'fq'[^\n]*\bnm:/.test(srcRec));
   // sin «el código coincide» no sale nada (ni para la víctima con su código cambiado)
   const keyV = [...G.g.requests.keys()].find((k) => k.indexOf('vic1') === 0) || 'vic1';
   const keyA = [...G.g.requests.keys()].find((k) => k.indexOf('atk1') === 0) || 'atk1';
