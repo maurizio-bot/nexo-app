@@ -699,7 +699,7 @@ export const netPublish = {
   _publishNow(ev, only, nx) {
     var self = this;
     return new Promise(function(resolve, reject) {
-      var open = [], cooling = [], reserva = [], now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
+      var open = [], cooling = [], reserva = [], capB = false, now0 = Date.now(), bulk0 = self._isBulkEv(ev), prio = self._prioOf(ev);
       var lee = (nx && !only && !self.gwOnly()) ? self.peerReads(nx) : null;
       var lee0 = lee;
       if (lee && self._repToV(nx) && !(self._sinRep && self._sinRep.has(ev))) { var pt = soloP(ev); if (pt) lee = destinosReparto(pt, self._repU(), lee); } // SEG-3: el par de relés de la etiqueta (el último recurso, net_cal.calReparto: todos los suyos)
@@ -731,6 +731,9 @@ export const netPublish = {
         self.relays.forEach(function(r, u) { if (r.open && !r.lo && (!only || only.indexOf(u) >= 0)) { if (self.relayCooling(r, now0, bulk0)) cooling.push(r); else open.push(r); } }); // 3355: los de solo escucha no publican
         var open1 = open.length; open = self._dropFull(open, now0, prio); // 02-12: ni a los llenos este minuto (tope por relé)
         if (open1 && !open.length) { reject(Object.assign(new Error('Rechazado por los relés: en espera (todos llenos este minuto)'), { code: 'NET_REJECTED' })); return; } // i18n-ok: error interno
+        // F14 (CONF f1): lo PESADO (trozos de archivo) sin anuncio de «dónde lee» y sin `only` no inunda a todos los relés: los 2 mejores (rotando) y el resto de
+        // reserva de 1 en 1 si uno dice no o no da OK en COPIAS.OK_MS; el que limita queda en pausa él solo. Texto y lo ligero siguen a todos.
+        if (bulk0 && !only && open.length > COPIAS.N) { var ordenB = self._copiasOrden(open, now0, prio); open = ordenB.slice(0, COPIAS.N); reserva = ordenB.slice(COPIAS.N); capB = true; }
       }
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
       if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling, bulk0)); return; }
@@ -738,7 +741,7 @@ export const netPublish = {
       // 06-12 (condición 8): con su anuncio, `need` copias aceptadas (2; o las que haya si lee menos). El ✓ sale con la PRIMERA (de uno que lee);
       // las demás siguen en segundo plano: si una copia no da OK en COPIAS.OK_MS o dice que no, sale a la siguiente de la reserva (una
       // copia tardía que luego dice OK también cuenta). Sin anuncio (o a todos los míos): como siempre, a todos y basta un OK.
-      var need = lee ? Math.min(COPIAS.N, open.length + reserva.length) : 1;
+      var need = (lee || capB) ? Math.min(COPIAS.N, open.length + reserva.length) : 1;
       var done = false, fin = false, why = '', oks = 0, vivos = 0, esperan = 0, alguno = false, copiaT = [];
       var enviados = [], sentTo = [], contestaron = 0; // (b)9: relés que dijeron OK o no a ESTE sobre
       // L3 (auditoría 28-10): al terminar (OK, rechazo o timeout) se quita ev.id de TODOS los relés a los que se mandó;
@@ -784,7 +787,7 @@ export const netPublish = {
         if (self._send(r, ['EVENT', ev])) {
           alguno = true; self._relayCount(r, ev, Date.now());
           if (deReserva) console.log('[RUTA] Otra copia de un sobre' + (nx ? ' a ' + nx : '') + ' por ' + _relayHost(r.url || '') + ' (la de otro relé no dio OK a tiempo o dijo que no)'); // i18n-ok: registro
-          if (lee && reserva.length) copiaT.push(setTimeout(function() { if (fin || contesto || tarde) return; tarde = true; vivos--; siguiente(); }, COPIAS.OK_MS));
+          if ((lee || capB) && reserva.length) copiaT.push(setTimeout(function() { if (fin || contesto || tarde) return; tarde = true; vivos--; siguiente(); }, COPIAS.OK_MS));
           // (b)9: sin OK de ESTE relé en COPIAS.OK_MS cuenta como publicado SIN OK (baja puntos; N seguidos → pausa «no confirma»). Aparte de
           // copiaT, que se borra al terminar: si otros confirmaron antes, el mudo también tiene que contar (si no, nunca bajaba).
           var tEnvio = Date.now();
