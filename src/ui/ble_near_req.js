@@ -18,7 +18,7 @@ import { nexoIdMatchesPk } from './ble_helpers.js'; // S9: ¿su NEXO ID sale de 
 // llave, nombre, tel./correo enmascarados) + hora + nonce: prueba que tengo la privada de esa llave (SIGMA / Noise XX), no se puede
 // redirigir a otro (va «para quién») ni repetir (nonce visto una vez, guardado; hora ±10 min)
 var NQ_SKEW_MS = 10 * 60 * 1000;
-function _nqSigText(p) { return 'nexo-nq-1|' + p.k + '|' + _normId(p.from) + '|' + _normId(p.to) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|' + (p.nm || '') + '|' + (p.ph || '') + '|' + (p.em || '') + (p.rn ? '|rn=' + p.rn : ''); }
+function _nqSigText(p, conRn) { return 'nexo-nq-1|' + p.k + '|' + _normId(p.from) + '|' + _normId(p.to) + '|' + p.pk + '|' + Number(p.ts) + '|' + p.nn + '|' + (p.nm || '') + '|' + (p.ph || '') + '|' + (p.em || '') + (conRn && p.rn ? '|rn=' + p.rn : ''); }
 function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
@@ -126,7 +126,7 @@ export const BLE_NEARREQ_METHODS = {
       pkt.nn = _b64e(nn);
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
-      return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() {
+      return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
         return self._sendMessageNative(dev, JSON.stringify(pkt), null);
       }).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
@@ -177,6 +177,7 @@ export const BLE_NEARREQ_METHODS = {
   // S9: ¿el nq prueba que quien lo manda tiene la privada de su llave y su ID sale de ella? (firma para MÍ, reciente, nonce nuevo)
   _nqProof(p) {
     var self = this;
+    if (p) delete p.rnSig; // lo pone SOLO la verificación de qs2, nunca el paquete
     try {
       if (!p || typeof p.qs !== 'string' || p.qs.length > 200 || typeof p.nn !== 'string' || p.nn.length > 40 || !(Number(p.ts) > 0)) return Promise.resolve(false);
       if (_normId(p.to) !== _normId(self.localNexoId) || Math.abs(Date.now() - Number(p.ts)) > NQ_SKEW_MS || typeof crypto === 'undefined' || !crypto.subtle) return Promise.resolve(false);
@@ -184,6 +185,12 @@ export const BLE_NEARREQ_METHODS = {
         return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _b64d(p.qs), new TextEncoder().encode(_nqSigText(p)));
       }).then(function(ok) { return ok ? nexoIdMatchesPk(_normId(p.from), p.pk) : false; }).then(function(ok) {
         return !!ok && (typeof self._nonceNew !== 'function' || self._nonceNew('nq|' + _normId(p.from) + '|' + p.nn));
+      }).then(function(ok) {
+        // F24 c1: segunda firma (qs2) que cubre `rn`, el nonce de la solicitud contestada; los peers viejos verifican solo `qs` (texto de siempre)
+        if (!ok || !p.rn || typeof p.qs2 !== 'string' || p.qs2.length > 200) return ok;
+        return crypto.subtle.importKey('raw', _b64d(p.pk), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']).then(function(k) {
+          return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _b64d(p.qs2), new TextEncoder().encode(_nqSigText(p, true)));
+        }).then(function(v) { if (v) p.rnSig = true; return ok; }, function() { return ok; });
       }).catch(function() { return false; });
     } catch (e) { return Promise.resolve(false); }
   },
@@ -241,7 +248,7 @@ export const BLE_NEARREQ_METHODS = {
     // de ESTA solicitud mía (`rn`, firmado). Con eso, si no hay llave «dicha de cerca» con la que comparar, esa llave probada es la de quien
     // aceptó (una ida, sin esperar un kx aparte, que con MTU 23 tardaba hasta ~12 s). Si SÍ hay (mi solicitud o su kx), tiene que ser la misma (S9).
     // Sin `rn` mío (peer viejo, o prueba sin atar a mi solicitud) sigue el camino de antes: se espera su kx, ahora POR EL HECHO.
-    var rnOk = !!(proof && p.rn && self._nearNn && (self._nearNn[nx] || []).indexOf(p.rn) >= 0);
+    var rnOk = !!(proof && p.rn && p.rnSig && self._nearNn && (self._nearNn[nx] || []).indexOf(p.rn) >= 0);
     if (!late && out && out.near && !out.pk && !(kxp && kxp.pk) && !rnOk) {
       self._nearAccT = self._nearAccT || {};
       if (self._nearAccT[nx]) return; // ya se está esperando su kx

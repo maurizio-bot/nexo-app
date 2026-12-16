@@ -31,7 +31,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(30); chk(a.adds.length === 1, '1: kx presente → agregado sin espera');
   // 2) aceptación con prueba y con el nonce de MI solicitud (rn) y SIN kx: agregado ya, con su llave, sin pedir/esperar el kx
   nx = 'nxamigob02'; a = mk(nx); a._nearNn = { [nx]: ['N0', 'N1'] };
-  const tk = Date.now(); a._onNearReq('AA:00:00:00:00:02', Object.assign(acc(nx, 'PKB'), { rn: 'N1' }), false, true);
+  const tk = Date.now(); a._onNearReq('AA:00:00:00:00:02', Object.assign(acc(nx, 'PKB'), { rn: 'N1', rnSig: true }), false, true);
   await sleep(60);
   chk(a.adds.length === 1 && a.adds[0].pk === 'PKB' && a.adds[0].t - tk < 50, '2: acc con prueba+rn y sin kx → agregado < 50 ms (fue ' + (a.adds[0] ? a.adds[0].t - tk : 'nunca') + ' ms)');
   chk(a.asks === 0 && a.bandeja.length === 0, '2: sin re-pedir kx ni bandeja');
@@ -43,10 +43,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   chk(a.adds.length === 1 && a.adds[0].t - tk2 < 50, '2b: agregado < 50 ms tras llegar su kx (fue ' + (a.adds[0] ? a.adds[0].t - tk2 : 'nunca') + ' ms)');
   // 3) llave distinta a la de mi solicitud (out.pk) o a la que dijo de cerca (kxp): no se agrega
   nx = 'nxamigoc03'; a = mk(nx); a._nearNn = { [nx]: ['N1'] }; a._nearOut = () => ({ id: nx, near: 1, pk: 'MIA', name: 'X' });
-  a._onNearReq('AA:00:00:00:00:03', Object.assign(acc(nx, 'OTRA'), { rn: 'N1' }), false, true); await sleep(60);
+  a._onNearReq('AA:00:00:00:00:03', Object.assign(acc(nx, 'OTRA'), { rn: 'N1', rnSig: true }), false, true); await sleep(60);
   chk(a.adds.length === 0, '3a: otra llave que la de mi solicitud → NO se agrega');
   nx = 'nxamigoc33'; a = mk(nx); a._nearNn = { [nx]: ['N1'] }; a._kxPeers.set(nx, { pk: 'DICHA' });
-  a._onNearReq('AA:00:00:00:00:33', Object.assign(acc(nx, 'OTRA'), { rn: 'N1' }), false, true); await sleep(60);
+  a._onNearReq('AA:00:00:00:00:33', Object.assign(acc(nx, 'OTRA'), { rn: 'N1', rnSig: true }), false, true); await sleep(60);
   chk(a.adds.length === 0, '3b: otra llave que la que dijo de cerca → NO se agrega');
   // 4) sin prueba y kx que nunca llega: espera (c3, no cierra el camino) y a los 12 s → bandeja, no agregado
   nx = 'nxamigod04'; a = mk(nx);
@@ -55,8 +55,24 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(1800); chk(a.adds.length === 0 && a.bandeja.length === 1, '4: sin kx a los 12 s → bandeja, no agregado');
   // 5) la conexión es de otro NEXO ID: descartada
   nx = 'nxamigoe05'; a = mk(nx); a._nearNn = { [nx]: ['N1'] }; a._macToNexoId.set('aa0000000005', 'nxotroxx99');
-  a._onNearReq('AA:00:00:00:00:05', Object.assign(acc(nx, 'PKE'), { rn: 'N1' }), false, true); await sleep(60);
+  a._onNearReq('AA:00:00:00:00:05', Object.assign(acc(nx, 'PKE'), { rn: 'N1', rnSig: true }), false, true); await sleep(60);
   chk(a.adds.length === 0 && a.bandeja.length === 0, '5: enlace de otro NEXO ID → descartada');
+  // 7) c1 + compatibilidad: dos firmas. `qs` con el texto de SIEMPRE (un peer viejo la verifica igual); `qs2` cubre rn y solo la nueva la usa
+  const H = await importSrc('ui/ble_helpers.js'), W = require('crypto').webcrypto, b64 = (u) => Buffer.from(u).toString('base64');
+  try { Object.defineProperty(global.window, 'crypto', { value: W, configurable: true }); } catch (e) { /* */ } try { Object.defineProperty(globalThis, 'crypto', { value: W, configurable: true }); } catch (e) { /* */ }
+  const kp = await W.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pkR = b64(new Uint8Array(await W.subtle.exportKey('raw', kp.publicKey)));
+  nx = (await H.nexoIdFromPk(pkR)).toLowerCase(); a = mk(nx);
+  const P = { k: 'acc', from: nx, to: 'nxmeme0001', pk: pkR, ts: Date.now(), nn: 'nonceAAA', nm: 'X', rn: 'N1' };
+  const base = 'nexo-nq-1|acc|' + nx + '|nxmeme0001|' + pkR + '|' + P.ts + '|nonceAAA|X||';
+  const sg = async (t) => b64(new Uint8Array(await W.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey, new TextEncoder().encode(t))));
+  P.qs = await sg(base); P.qs2 = await sg(base + '|rn=N1');
+  const viejo = await W.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, kp.publicKey, Buffer.from(P.qs, 'base64'), new TextEncoder().encode(base));
+  chk(viejo === true, '7: el verificador VIEJO (texto sin rn) acepta la aceptación nueva');
+  chk((await a._nqProof(Object.assign({}, P))) === true, '7: la nueva acepta la prueba (qs)');
+  const Q = Object.assign({}, P); await a._nqProof(Q); chk(Q.rnSig === true, '7: qs2 válida → rnSig');
+  const R = Object.assign({}, P, { rn: 'OTRO' }); await a._nqProof(R); chk(R.rnSig !== true, '7: rn cambiado → sin rnSig (qs2 no coincide)');
+  const T = Object.assign({}, P, { rnSig: true, qs2: undefined }); await a._nqProof(T); chk(T.rnSig !== true, '7: un rnSig puesto por el paquete se ignora');
   // 6) ningún sondeo de 300 ms
   chk(!intervalos.includes(300), '6: ningún setInterval de 300 ms (' + intervalos.join(',') + ')');
   console.log('KXEVENTO ' + JSON.stringify({ prueba: 'kxevento_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
