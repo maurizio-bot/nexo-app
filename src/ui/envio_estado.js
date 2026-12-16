@@ -137,17 +137,17 @@ function _paintStuck(div, cid, msgId, why) {
     var oi = div.querySelector(':scope > .nx-env-info'); if (oi) oi.remove();
   }
   if (meta && !b) {
-    var retry = isGroupId(cid) ? null : function() { retryNow(cid, msgId); };
+    var retry = function() { retryNow(cid, msgId); }; // F10: también en grupos
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
       if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
-      else toggleInfo(div, waitText(cid, msgId), retry);
+      else toggleInfo(div, (_domStatus(div) === 'failed' ? t('envio_retrying', 'No se envió · reintentando…') + ' ' : '') + waitText(cid, msgId), retry); // F10: texto del dueño 16-12
     }, dead);
     var st = meta.querySelector('.msg-status');
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
     // con un motivo propio (archivo grande que espera Tor o Wi-Fi), la línea se ve sin tocar: no es la espera de siempre
     if (!dead && _motivo(msgId) && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, waitText(cid, msgId), retry);
   }
-  div._nxRetryNow = isGroupId(cid) ? null : function() { retryNow(cid, msgId); };
+  div._nxRetryNow = function() { retryNow(cid, msgId); };
   _layout();
 }
 
@@ -190,12 +190,12 @@ export function envioProgress(msgId) {
 
 function _stick(div, cid, msgId) {
   _paintStuck(div, cid, msgId);
-  if (!isGroupId(cid) && !_jobs.has(msgId)) _start(cid, msgId);
+  if (!_jobs.has(msgId)) _start(cid, msgId);
 }
 
 // ---------- el reintento automático (no depende de la pantalla: sigue aunque se salga del chat) ----------
-function _start(cid, msgId) {
-  var job = { cid: cid, t0: Date.now(), step: 0, timer: null, miss: 0, gone: 0, dead: null };
+function _start(cid, msgId, t0) {
+  var job = { cid: cid, t0: t0 > 0 && t0 <= Date.now() ? t0 : Date.now(), step: 0, timer: null, miss: 0, gone: 0, dead: null };
   _jobs.set(msgId, job);
   _next(msgId, job);
 }
@@ -210,10 +210,25 @@ function _next(msgId, job) {
   if (left <= wait) { job.timer = setTimeout(function() { _check(msgId, job, true); }, Math.max(0, left)); return; }
   job.timer = setTimeout(function() { _check(msgId, job, false); }, wait);
 }
+// varias filas del mismo chat revisan en el mismo tic: una sola lectura del historial por ~1,5 s
+var _ld = new Map();
+function _load(cid) {
+  var c = _ld.get(cid);
+  if (c && Date.now() - c.t < 1500) return c.p;
+  var p = Promise.resolve(vaultLoadMessages(cid)).catch(function() { return []; });
+  _ld.set(cid, { t: Date.now(), p: p });
+  return p;
+}
+// F10 (16-12): el reintento NACE al enviar (o al reencontrar un pendiente al arrancar), no al pintar el mensaje: sin chat abierto también corre.
+// t0 = la hora del mensaje, así reiniciar la app no da otras 24 h
+export function envioNace(cid, msgId, ts) {
+  if (!cid || !msgId || _jobs.has(msgId)) return;
+  _start(cid, msgId, Number(ts));
+}
 function _check(msgId, job, last) {
   job.timer = null;
   if (_jobs.get(msgId) !== job) return;
-  Promise.resolve(vaultLoadMessages(job.cid)).catch(function() { return []; }).then(function(list) {
+  _load(job.cid).catch(function() { return []; }).then(function(list) {
     if (_jobs.get(msgId) !== job) return;
     var m = (list || []).find(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; });
     if (m && OK[m.status]) { _stop(msgId); return; }            // ya salió (la pantalla lo pinta con su estado)
@@ -236,7 +251,20 @@ function _die(msgId, job, why) {
 }
 
 // Lo que hacía «Reintentar». manual = el usuario tocó «Intentar ya»: también quita el freno 3004 y empieza de nuevo la cuenta
+function _sendGroup(cid, msgId, manual) {
+  var bi = window.bleInterface, gs = bi && bi.groups, st = gs && gs.st && gs.st[msgId], g = gs && typeof gs.get === 'function' && gs.get(cid);
+  if (!st || !g) return;
+  // c1: solo a miembros SIN acuse y que SIGUEN en el grupo (quien salió no recibe), con la misma copia (mismo id: el otro lado deduplica)
+  Object.keys(st.m || {}).forEach(function(nx) {
+    var s = st.m[nx];
+    if (s === 'delivered' || s === 'read' || (g.members || []).indexOf(nx) < 0) return;
+    var wid = msgId + '_' + nx.substring(2);
+    try { if (bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(nx, wid); } catch (e) {}
+    try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
+  });
+}
 function _send(cid, msgId, manual) {
+  if (isGroupId(cid)) { _sendGroup(cid, msgId, manual); return; }
   var bi = window.bleInterface;
   var cleared = Promise.resolve();
   if (manual) {
@@ -258,7 +286,7 @@ function _send(cid, msgId, manual) {
 }
 
 export function retryNow(cid, msgId) {
-  if (!cid || !msgId || isGroupId(cid)) return;
+  if (!cid || !msgId) return;
   _stop(msgId);
   var div = _divOf(msgId);
   if (div) { _clearVisual(div); div._nxProgAt = 0; }
@@ -296,4 +324,5 @@ export function blockEnvio(el, rows) {
   }
 }
 
+if (typeof window !== 'undefined') window.NEXO_envioNace = envioNace;
 if (typeof window !== 'undefined') window.__nexoEnvio = { jobs: _jobs, retryNow: retryNow }; // gancho de pruebas

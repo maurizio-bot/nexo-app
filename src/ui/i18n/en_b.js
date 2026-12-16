@@ -662,6 +662,7 @@ export default {
   envio_wait_grp: "Waiting for group members to be nearby or online; it keeps trying on its own",
   envio_wait_big: "Large file: waiting to connect with {name} over direct Tor or the same Wi-Fi (too big for the relays); it will send on its own",
   envio_wait_big_tor_off: "Large file: it will send when you are on the same Wi-Fi as {name} (Tor is off in Settings and it is too big for the relays)",
+  envio_retrying: "Not sent · retrying…",
   envio_now: "Try now",
   envio_fail_file: "Couldn't send: the file is no longer on the phone",
   envio_fail_24h: "Couldn't send in 24 hours",

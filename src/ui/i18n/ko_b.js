@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "{name} 님이 가져온 기록, 미확인",
   req_name_unv: "이름 미확인",
   chat_e2e_nonear: "⚠️ 근접 확인 없이 추가됨: {name} 님이 본인인지 직접 확인한 사람이 없습니다. 눌러서 보안 번호를 비교하세요.",
+  envio_retrying: "전송 안 됨 · 다시 시도 중…",
 };

@@ -733,4 +733,5 @@ export default {
   grp_hist_by: "Historique apporté par {name}, non vérifié",
   req_name_unv: "Nom non vérifié",
   chat_e2e_nonear: "⚠️ Ajouté sans preuve de proximité : personne n’a vérifié en personne que {name} est bien qui il dit. Touchez et comparez le numéro de sécurité.",
+  envio_retrying: "Non envoyé · nouvel essai…",
 };
