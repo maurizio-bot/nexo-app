@@ -141,7 +141,7 @@ function _viewerImage(src) {
   }, { passive: false });
   return img;
 }
-function _viewerVideo(src, noSave) {
+export function _viewerVideo(src, noSave) {
   var video = document.createElement('video');
   video.src = src;
   video.controls = true;
@@ -158,7 +158,7 @@ function _viewerVideo(src, noSave) {
     video.addEventListener('contextmenu', function(e) { e.preventDefault(); });
   }
   video.style.cssText = 'max-width:95vw;max-height:85vh;border-radius:8px;background:#000;';
-  video.onerror = function() { console.warn('[VIDEO] El visor no pudo reproducir: código ' + (video.error && video.error.code)); };
+  video.onerror = function() { console.warn('[VIDEO] El visor no pudo reproducir: código ' + (video.error && video.error.code)); try { _showPermissionError(fileGoneText('video/mp4')); } catch (e) {} }; // F29: «Vídeo no disponible»
   return video;
 }
 // Ronda 2801 (#92): guardar la foto/vídeo que se está viendo en la GALERÍA del teléfono (plugin nativo saveToGallery).
@@ -304,7 +304,7 @@ export function _buildFileCard(msg, attachment, mime) {
 
 // ===== Archivos grandes (ronda 2756, big_file.js): la tarjeta enseña en qué va y qué pasa al tocarla =====
 function _bigs() { return window.bleInterface && window.bleInterface.bigFiles; }
-function _bigText(card) {
+export function _bigText(card) {
   var b = _bigs(), id = card.dataset.bigId, own = card.dataset.bigOwn === '1', size = card.dataset.bigSize || '';
   var s = b && b.state(id);
   var pct = s && s.total ? Math.min(100, Math.floor((s.bytes || 0) * 100 / s.total)) : 0;
