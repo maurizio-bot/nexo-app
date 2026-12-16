@@ -561,7 +561,7 @@ export default {
   fx3_pin_bad: "PIN harus 8 sampai 12 digit",
   fx3_pin_weak: "Pilih PIN yang lebih sulit ditebak (bukan urutan atau angka berulang)",
   fx3_pin_guess: "PIN itu mirip tanggal atau kombinasi yang sangat umum: mudah ditebak. Kami sarankan menggantinya, tetapi keputusan ada di tanganmu.",
-  fx3_pin_change: "Ganti PIN",
+  fx3_pin_guess_change: "Ganti PIN",
   fx3_pin_use: "Tetap gunakan",
   fx3_pin_body: "Dengan satu kontak saja, memulihkan akun akan memerlukan kontak itu secara langsung DAN PIN ini. Pilih yang akan Anda ingat (8 sampai 12 digit); Nexbeat tidak menyimpannya.",
   fx3_pin_change: "Ganti PIN Fénix",

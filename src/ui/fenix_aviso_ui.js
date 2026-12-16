@@ -64,7 +64,7 @@ export function fenixPinSetup(done) {
     if (pin == null) return;
     if (fxPinOk(pin) && !fxPinTrivial(pin) && fxPinAdivinable(pin)) { // P-21: aviso visible; la persona decide
       _ask('nexo-fenix-pin-guess', t('fx3_pin_title', '🔑 PIN de Fénix'), t('fx3_pin_guess', 'Ese PIN parece una fecha o una combinación muy común: es fácil de adivinar. Te recomendamos cambiarlo, pero tú decides.'), [
-        { label: t('fx3_pin_change', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(done); } },
+        { label: t('fx3_pin_guess_change', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(done); } },
         { label: t('fx3_pin_use', 'Usar de todos modos'), cls: 'fenix-pin-use', go: function() { _poner(fx, pin, { ok: true }, done); } },
       ]);
       return;

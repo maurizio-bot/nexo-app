@@ -561,7 +561,7 @@ export default {
   fx3_pin_bad: "PIN 8 ila 12 haneli olmalı",
   fx3_pin_weak: "Tahmin etmesi daha zor bir PIN seçin (ardışık veya tekrarlı rakam olmasın)",
   fx3_pin_guess: "Bu PIN bir tarihe ya da çok yaygın bir kombinasyona benziyor: tahmin etmesi kolay. Değiştirmenizi öneririz ama karar sizin.",
-  fx3_pin_change: "PIN'i değiştir",
+  fx3_pin_guess_change: "PIN'i değiştir",
   fx3_pin_use: "Yine de kullan",
   fx3_pin_body: "Tek bir kişiyle, hesabınızı kurtarmak için o kişinin yüz yüze onayı VE bu PIN gerekir. Hatırlayacağınız bir PIN seçin (8 ila 12 hane); Nexbeat onu saklamaz.",
   fx3_pin_change: "Fénix PIN'ini değiştir",

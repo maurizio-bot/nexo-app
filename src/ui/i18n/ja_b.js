@@ -561,7 +561,7 @@ export default {
   fx3_pin_bad: "PIN は8〜12桁の数字にしてください",
   fx3_pin_weak: "推測されにくいPINを選んでください（連続した数字や同じ数字の繰り返しは不可）",
   fx3_pin_guess: "このPINは日付やよくある並びに見え、推測されやすいです。変更をおすすめしますが、決めるのはあなたです。",
-  fx3_pin_change: "PINを変更",
+  fx3_pin_guess_change: "PINを変更",
   fx3_pin_use: "このまま使う",
   fx3_pin_body: "連絡先が1人だけの場合、アカウントの復元にはその連絡先の対面確認とこの PIN の両方が必要です。覚えやすいもの（8〜12桁）を選んでください。Nexbeat は保存しません。",
   fx3_pin_change: "Fénix PIN を変更",

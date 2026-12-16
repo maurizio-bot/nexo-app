@@ -561,7 +561,7 @@ export default {
   fx3_pin_bad: "Die PIN muss 8 bis 12 Ziffern haben",
   fx3_pin_weak: "Wähle eine PIN, die schwerer zu erraten ist (keine Zahlenfolgen oder wiederholten Ziffern)",
   fx3_pin_guess: "Diese PIN sieht wie ein Datum oder eine sehr häufige Kombination aus und ist leicht zu erraten. Wir empfehlen, sie zu ändern – du entscheidest.",
-  fx3_pin_change: "PIN ändern",
+  fx3_pin_guess_change: "PIN ändern",
   fx3_pin_use: "Trotzdem verwenden",
   fx3_pin_body: "Mit nur einem Kontakt braucht die Wiederherstellung deines Kontos diesen Kontakt persönlich UND diese PIN. Wähle eine, die du dir merkst (8 bis 12 Ziffern); Nexbeat speichert sie nicht.",
   fx3_pin_change: "Fénix-PIN ändern",

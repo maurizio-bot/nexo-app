@@ -561,7 +561,7 @@ export default {
   fx3_pin_bad: "PIN 码须为 8 到 12 位数字",
   fx3_pin_weak: "请选择更难猜的 PIN（不要连续数字或重复数字）",
   fx3_pin_guess: "这个 PIN 看起来像日期或非常常见的组合，很容易被猜到。我们建议更换，但由你决定。",
-  fx3_pin_change: "更换 PIN",
+  fx3_pin_guess_change: "更换 PIN",
   fx3_pin_use: "仍然使用",
   fx3_pin_body: "只有一位联系人时，恢复账号需要该联系人当面确认，并输入此 PIN 码。请选择一个你记得住的（8 到 12 位数字）；Nexbeat 不会保存它。",
   fx3_pin_change: "更改 Fénix PIN 码",

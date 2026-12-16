@@ -25,6 +25,9 @@ const { importSrc, buildDir } = require('./srcmod');
   chk(/fxPinKey\(pin, salt, FX_PIN_A2\)/.test(sp) && /kdf: 'argon2id'/.test(sp), 'setPin: el KDF sigue siendo Argon2id con FX_PIN_A2 (el aviso no lo cambia)');
   // P-21 (15-12, FOCO 0): fechas y teclado se AVISAN (la persona decide); lo trivial se niega
   ['15031985', '03151985', '19850315', '29021988', '25122000', '74108520'].forEach((p) => chk(R.fxPinAdivinable(p) === true && R.fxPinTrivial(p) === false, 'adivinable (aviso, no bloqueo): ' + p));
+  // bisiesto: 29-02-2000 existe (2000 sí es bisiesto); 29-02-2001 y 30-02-2000 no son fecha
+  chk(R.fxPinAdivinable('29022000') === true, 'bisiesto 29022000 sí es fecha');
+  ['29022001', '30022000'].forEach((p) => chk(R.fxPinAdivinable(p) === false, 'no es fecha: ' + p));
   ['31021990', '58301947', '19250315', '99991231'].forEach((p) => chk(R.fxPinAdivinable(p) === false, 'no es fecha ni lista: ' + p));
   ['12345678', '00000000', '12121212'].forEach((p) => chk(R.fxPinTrivial(p) === true, 'trivial (bloquea): ' + p));
   const ui = fs.readFileSync(path.join(buildDir, 'src', 'ui', 'fenix_aviso_ui.js'), 'utf8');
