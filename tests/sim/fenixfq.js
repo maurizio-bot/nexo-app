@@ -21,7 +21,7 @@
 //  F  (CAMBIOS de la revisora 13-12 23:58, (4); 14-12) si mandar el compromiso falla (q.cP se rechaza), nada queda sin atender: el
 //     guardián lo reintenta él mismo y, si no sale, olvida la petición para que el mismo 'fq' (mismo rid y pk) vuelva a entrar; antes
 //     la promesa rechazada quedaba suelta y la petición no podía reintentar hasta caducar (1 h).
-//  P  (P-23) el nombre que trae la petición se muestra como «dice llamarse» (unverified), no como identidad.
+//  P  (P-23; S18) el nombre que trae la petición NO se muestra ni se guarda (suplantación «Mamá»); S18 resto: el guardián ve solo SU nombre guardado.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
 //  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
 // Uso: node fenixfq.js <dir_build>
@@ -98,6 +98,17 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // y el teléfono nuevo ya no lo manda (ni por Bluetooth ni por internet): se mira el código que arma el 'fq'
   const srcRec = require('fs').readFileSync(require('path').join(__dirname, '../../src/fenix/fenix_rec.js'), 'utf8');
   ok('P_fq_sin_nm_al_pedir', !/type: 'fq'[^\n]*\bnm:/.test(srcRec) && !/k: 'fq'[^\n]*\bnm:/.test(srcRec));
+  // S18 resto (s2 del validador): el guardián solo ve SU nombre guardado; nada del fq, nunca el id (rojas a, c, d + la tarjeta f/e en el código de la UI)
+  ok('S18a_req_sin_campo_nm', [...G.g.requests.values()].length > 0 && [...G.g.requests.values()].every((r) => !('nm' in r)));
+  const eleccion = async (setup, rid, nmFq) => { const X = mkGuard(); setup(X.g); eventos.length = 0; X.g._onRecoveryRequest({ type: 'fq', rid: rid, pk: PV, nm: nmFq }, 'nxcccccccc', 'CC:90', {}); const r = [...X.g.requests.values()][0]; return r && r.choices; };
+  const chA = await eleccion((g) => { g._contacts = () => []; g.store.owners[OWNER].name = ''; }, 'sa1', 'Mamá');
+  ok('S18c_sin_nombre_guardado_queda_vacio_ni_id_ni_fq', !!chA && chA.length === 1 && chA[0].name === '' && JSON.stringify(chA).indexOf('Mamá') < 0 && chA[0].name !== OWNER.toUpperCase(), JSON.stringify(chA));
+  const chB = await eleccion((g) => { g._contacts = () => []; g.store.owners[OWNER].name = 'Ana'; }, 'sb1', 'Mamá');
+  ok('S18d_el_nombre_guardado_del_deposito_gana_al_del_fq', !!chB && chB[0].name === 'Ana', JSON.stringify(chB));
+  const chC = await eleccion((g) => { g._contacts = () => [{ nexoId: OWNER, name: 'Anita' }]; }, 'sc1', 'Mamá');
+  ok('S18d2_el_contacto_gana', !!chC && chC[0].name === 'Anita', JSON.stringify(chC));
+  const srcUi = require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/fenix_aviso_ui.js'), 'utf8');
+  ok('S18f_tarjeta_anonima_y_etiquetas_neutras', /fxq_req_anon/.test(srcUi) && /fxq_person/.test(srcUi) && /lab\(x, i\)/.test(srcUi) && !/fxq_claims/.test(srcUi) && !/d\.name/.test(srcUi));
   // sin «el código coincide» no sale nada (ni para la víctima con su código cambiado)
   const keyV = [...G.g.requests.keys()].find((k) => k.indexOf('vic1') === 0) || 'vic1';
   const keyA = [...G.g.requests.keys()].find((k) => k.indexOf('atk1') === 0) || 'atk1';

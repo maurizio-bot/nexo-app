@@ -710,7 +710,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "인터넷으로",
   fxq_req: "새 휴대폰이 {name}님의 계정 복구를 요청합니다",
-  fxq_claims: "이름이 “{nm}”라고 합니다 (확인되지 않음)",
+  fxq_req_anon: "누군가 당신이 보관 중인 계정의 복구를 요청하고 있습니다",
+  fxq_person: "사람 {n}",
   fxq_wait: "상대의 코드를 기다리는 중… (나타나지 않으면 상대 휴대폰에서 Nexbeat를 업데이트해야 합니다)",
   fxq_code: "코드: {code}",
   fxq_show: "상대에게 코드를 보여 달라고 (또는 불러 달라고) 하세요.",

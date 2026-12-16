@@ -710,7 +710,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "ผ่านอินเทอร์เน็ต",
   fxq_req: "โทรศัพท์เครื่องใหม่ขอกู้คืนบัญชีของ {name}",
-  fxq_claims: "อ้างว่าชื่อ “{nm}” (ยังไม่ยืนยัน)",
+  fxq_req_anon: "มีคนขอกู้คืนบัญชีที่คุณเก็บรักษาไว้",
+  fxq_person: "คนที่ {n}",
   fxq_wait: "กำลังรอรหัสของเขา… (ถ้าไม่ขึ้น โทรศัพท์อีกเครื่องต้องอัปเดต Nexbeat)",
   fxq_code: "รหัส: {code}",
   fxq_show: "ขอให้เขาแสดง (หรือบอก) รหัสของเขา",

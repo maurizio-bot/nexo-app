@@ -710,7 +710,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "عبر الإنترنت",
   fxq_req: "هاتف جديد يطلب استعادة حساب {name}",
-  fxq_claims: "يقول إن اسمه “{nm}” (غير موثق)",
+  fxq_req_anon: "شخص ما يطلب استعادة حساب تحتفظ به",
+  fxq_person: "شخص {n}",
   fxq_wait: "بانتظار رمزه… (إن لم يظهر، يجب على الهاتف الآخر تحديث Nexbeat)",
   fxq_code: "الرمز: {code}",
   fxq_show: "اطلب منه أن يريك (أو يملي عليك) رمزه.",

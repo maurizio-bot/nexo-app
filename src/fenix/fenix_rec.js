@@ -111,10 +111,10 @@ export var fenixRecMixin = {
     var contacts = this._contacts();
     var choices = (only ? [only] : list).map(function(nx) {
       var c = contacts.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
-      return { nx: nx, name: (c && c.name) || owners[nx].name || nx.toUpperCase() };
+      return { nx: nx, name: (c && c.name) || owners[nx].name || '' }; // S18 (s2): solo SU nombre guardado (contacto o el que mandó el dueño al depositar); sin nombre, '' (la tarjeta dice «alguien»), nunca el id
     });
     var direct = fxDirect(deviceId, info);
-    var req = { key: rid, rid0: rid0, from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, nm: '', // S18 (P-23): el nombre que escribe quien pide no se guarda ni se muestra (suplantación «Mamá»): la tarjeta dice «teléfono nuevo» y el SAS ata a la persona
+    var req = { key: rid, rid0: rid0, from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, // S18 (P-23): el nombre que escribe quien pide no se guarda ni se muestra (suplantación «Mamá»): la tarjeta dice «teléfono nuevo» y el SAS ata a la persona
       choices: choices, fe: this.ent ? this.ent.reqExtra(p) : null };
     this.requests.set(rid, req);
     console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': le mando el compromiso del código');

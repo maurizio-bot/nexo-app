@@ -710,7 +710,8 @@ export default {
   // S7a (seguridad 3341, fq/H4): petición de recuperación con código (fenix_aviso_ui.js; texto aprobado por el dueño)
   fxq_net: "SA INTERNET",
   fxq_req: "May bagong telepono na humihiling na mabawi ang account ni {name}",
-  fxq_claims: "nagsasabing siya si “{nm}” (hindi pa beripikado)",
+  fxq_req_anon: "May humihiling na mabawi ang isang account na iniingatan mo",
+  fxq_person: "Tao {n}",
   fxq_wait: "Hinihintay ang code niya… (kung hindi lumabas, kailangang i-update ng kabilang telepono ang Nexbeat)",
   fxq_code: "Code: {code}",
   fxq_show: "Hilingin na ipakita (o idikta) niya ang code niya.",

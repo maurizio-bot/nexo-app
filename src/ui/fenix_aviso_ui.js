@@ -186,8 +186,9 @@ function _renderReqs() {
     var card = _el('div', 'nx-fenix-card nx-ask-card fenix-req');
     card.setAttribute('data-rid', rid);
     card.appendChild(_el('div', 'nx-ask-title', t('prof_fenix_req_title', '🔥 Recuperar una cuenta') + (d.net ? ' · ' + t('fxq_net', 'POR INTERNET') : '')));
-    card.appendChild(_el('div', 'nx-ask-text', t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', c ? c.name : d.choices.map(function(x) { return x.name; }).join(' / '))));
-    if (d.name) card.appendChild(_el('div', 'nx-ask-text', t('fxq_claims', 'dice llamarse “{nm}” (sin verificar)').replace('{nm}', d.name)));
+    var lab = function(x, i) { return x.name || t('fxq_person', 'Persona {n}').replace('{n}', i + 1); }; // S18 (s2): solo SU nombre guardado; sin él, etiqueta neutra (nunca texto de quien pide ni el id)
+    var conNombre = c ? !!c.name : d.choices.some(function(x) { return !!x.name; });
+    card.appendChild(_el('div', 'nx-ask-text', conNombre ? t('fxq_req', 'Un teléfono nuevo pide recuperar la cuenta de {name}').replace('{name}', c ? c.name : d.choices.map(lab).join(' / ')) : t('fxq_req_anon', 'Alguien pide recuperar una cuenta que guardas')));
     var row = _el('div', 'nx-ask-actions');
     var drop = function() { delete _reqs[rid]; _renderReqs(); };
     if (d.void) {
@@ -204,8 +205,8 @@ function _renderReqs() {
       // Con varias cuentas guardadas (de cerca), primero de quién es: el código ata la petición, no la cuenta
       if (d.choices.length > 1) {
         var pick = _el('div', 'nx-ask-actions');
-        d.choices.forEach(function(x) {
-          var b = _el('button', 'nx-btn' + (c && c.nx === x.nx ? ' nx-btn-primary' : ''), t('prof_fenix_is', 'Es ') + x.name);
+        d.choices.forEach(function(x, i) {
+          var b = _el('button', 'nx-btn' + (c && c.nx === x.nx ? ' nx-btn-primary' : ''), t('prof_fenix_is', 'Es ') + lab(x, i));
           b.onclick = function() { d.pick = x; _renderReqs(); };
           pick.appendChild(b);
         });
