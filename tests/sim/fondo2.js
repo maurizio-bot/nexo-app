@@ -27,6 +27,8 @@ async function boot(name, native) {
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  // lote #3520: el NEXO ID llega tras initialized (E2E + archivo); con más CSS el jsdom tarda ~1 s más: se espera a que esté, no 800 ms fijos
+  for (let i = 0; i < 150 && !(win.bleInterface && win.bleInterface.localNexoId); i++) await sleep(100);
   await sleep(800);
   return { name, native, win };
 }
