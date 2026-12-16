@@ -79,6 +79,7 @@ export const BLE_LINK_METHODS = {
   _lanDown(nexoId) {
     var self = this, nx = _normId(nexoId), nd = _normMac(_lanId(nx));
     self._deviceStates.delete(nd);
+    if (typeof self._lanCaidoNota === 'function') self._lanCaidoNota(nx); // F8 v3
     // Un destino vale si es un Bluetooth listo o internet con él (no un enlace de la lista vieja sin comprobar)
     var vale = function(d) {
       if (!d) return false;
