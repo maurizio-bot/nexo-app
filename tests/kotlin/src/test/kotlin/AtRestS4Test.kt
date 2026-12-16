@@ -177,6 +177,45 @@ class AtRestS4Test {
         assertTrue(e.message!!.contains("REPOSO_FALTA"))
     }
 
+    // S5 resto (docs/diseños_grandes/s5_resto.md): con el manifiesto ilegible o vuelto atrás ya no se sabe qué está vivo; si ya hubo NXE3
+    // (v3), falta = REPOSO_FALTA + aviso (falla cerrado y visible), nunca «vacío»; sin v3 (instalación vieja o primera vez), como antes.
+    private fun dañaManifiesto(d: File) = listOf(AtRestManifiesto.NOMBRE, AtRestManifiesto.BAK).forEach { n ->
+        f(d, n).takeIf { it.exists() }?.let { it.writeBytes(it.readBytes().also { b -> for (i in 8 until b.size) b[i] = (b[i].toInt() xor 0x5a).toByte() }) } }
+    @Test fun s5rA_V3ManifiestoDañadoYArchivoBorrado_EsFalta() {
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); s.write(RED, "r"); b.setV3()
+        dañaManifiesto(d); f(d, CLAVE).delete()
+        val avisos = mutableListOf<String>(); s.onDamaged = { avisos.add(it) }
+        assertTrue(assertFailsWith<IOException> { s.read(CLAVE) }.message!!.contains("REPOSO_FALTA"))
+        assertTrue(CLAVE in avisos)
+        assertTrue(f(d, RED).exists()) // nunca se borra nada
+    }
+    @Test fun s5rA2_V3AnclaIlegibleYArchivoBorrado_EsFalta() {
+        val d = tmp(); val k = key(); val m = libro(); var rota = false
+        val b = object : AtRestStore.Book by m { override fun anclas(): List<Long> = if (rota) throw IOException("Keystore") else m.anclas(); override fun v3() = true }
+        val s = store(d, k, b); s.write(RED, "r")
+        rota = true; f(d, RED).delete()
+        assertTrue(assertFailsWith<IOException> { s.read(RED) }.message!!.contains("REPOSO_FALTA"))
+    }
+    @Test fun s5rB_SinV3ManifiestoDañadoYArchivoBorrado_SigueVacio() {
+        val d = tmp(); val k = key(); val s = store(d, k)
+        s.write(CLAVE, "a"); dañaManifiesto(d); f(d, CLAVE).delete()
+        assertNull(s.read(CLAVE))
+    }
+    @Test fun s5rC_V3ManifiestoVueltoAtrasYArchivoBorrado_EsFalta() {
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); s.write(RED, "r"); b.setV3()
+        val foto = copia(d); s.write(CLAVE, "b") // ancla nueva
+        restaura(d, foto); f(d, RED).delete()
+        assertEquals(AtRestManifiesto.Estado.ROLLBACK, s.manifiesto.estado())
+        assertTrue(assertFailsWith<IOException> { s.read(RED) }.message!!.contains("REPOSO_FALTA"))
+    }
+    @Test fun s5rD_V3ManifiestoBienYNombreNuncaEscrito_SigueVacio() {
+        val d = tmp(); val k = key(); val b = libro(); val s = store(d, k, b)
+        s.write(CLAVE, "a"); b.setV3()
+        assertNull(s.read("nexo_nunca.json")) // con el manifiesto legible, lo que nunca existió sigue siendo vacío
+    }
+
     @Test fun s4CondicionD_TopeDeLapidas() {
         val d = tmp(); val k = key(); val s = store(d, k); AtRestManifiesto.TOPE_LAPIDAS = 2
         for (i in 1..4) { s.write("nexo_att_$i", "x"); s.delete("nexo_att_$i") }
