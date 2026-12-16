@@ -311,8 +311,8 @@ export var fenixOprfMixin = {
   // ---------- teléfono nuevo ----------
   // → { kp } (K_pin) | { err, until }
   async _opRecuperar(o, a2) {
-    var r = this.recovery, pcs = r.pieces[o] || {}, by = '';
-    Object.keys(pcs).forEach(function(i) { if (!by && pcs[i].kb && !pcs[i].net) by = pcs[i].by; });
+    // R-10 (CAMBIOS 08:53, 5): el mismo guardián en persona cuya sal se usa (_recAncla, fenix_rec.js)
+    var r = this.recovery, an = this._recAncla(o), by = (an && an.by) || '';
     var dev = by && r.askedDev && r.askedDev[by];
     if (!dev) return { err: 'sin_guardian' };
     var cg = fxOprfCegar(a2, o);

@@ -720,6 +720,8 @@ export default {
   fxq_mine: "Montrez ce code à {g} : {code} (ou dictez-le si c'est par internet)",
   call_ringing: "Ça sonne…",
   call_noreach: "Ne lui parvient pas",
+  chat_e2e_net_1: "⚠️ La clé de ",
+  chat_e2e_net_2: " est arrivée par internet, NON vérifiée (son NEXO ID ne la confirme qu'en partie). Touchez et comparez le numéro de sécurité en personne pour confirmer que c'est bien la bonne personne.",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",

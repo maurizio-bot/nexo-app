@@ -720,6 +720,8 @@ export default {
   fxq_mine: "Tunjukkan kode ini ke {g}: {code} (atau diktekan jika lewat internet)",
   call_ringing: "Berdering…",
   call_noreach: "Tidak sampai ke mereka",
+  chat_e2e_net_1: "⚠️ Kunci ",
+  chat_e2e_net_2: " datang lewat internet, BELUM diverifikasi (NEXO ID-nya hanya sebagian mendukungnya). Ketuk dan bandingkan nomor keamanan secara langsung untuk memastikan itu benar dia.",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "Internet",
   st_via_bt: "Bluetooth",

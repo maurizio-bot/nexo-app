@@ -720,6 +720,8 @@ export default {
   fxq_mine: "把这个代码给 {g} 看：{code}（如果是通过互联网，就念给他听）",
   call_ringing: "正在响铃…",
   call_noreach: "对方未收到",
+  chat_e2e_net_1: "⚠️ ",
+  chat_e2e_net_2: "的密钥通过互联网送达，未验证（其 NEXO ID 只能部分证明）。点按并当面比对安全码，确认确实是本人。",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "互联网",
   st_via_bt: "蓝牙",

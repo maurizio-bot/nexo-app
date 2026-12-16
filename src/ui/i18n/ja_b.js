@@ -720,6 +720,8 @@ export default {
   fxq_mine: "{g} にこのコードを見せてください: {code}（インターネット経由なら読み上げて）",
   call_ringing: "呼び出し中…",
   call_noreach: "相手に届いていません",
+  chat_e2e_net_1: "⚠️ ",
+  chat_e2e_net_2: "さんの鍵はインターネット経由で届きました（未確認。NEXO IDは一部しか裏付けません）。タップして、会って安全番号を比べ、本人であることを確認してください。",
   st_via_wifi: "Wi-Fi",
   st_via_internet: "インターネット",
   st_via_bt: "Bluetooth",

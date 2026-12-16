@@ -298,7 +298,9 @@ export var markMethods = {
     g.oldVer = g.oldVer || {};
     if (weak && o.mv !== GM_VER && (leg.peerMark || leg.lkOk)) return;
     if (o.mv === GM_VER) { leg.peerMark = true; delete g.oldVer[leg.nx]; this._markIdsIn(o.I, false); }
-    else { leg.peerMark = false; g.oldVer[leg.nx] = true; }
+    // S6 / R-6: un 'c' weak mv≠2 (la llave común la tiene todo el grupo) marca a X «sin marcas» solo PROVISIONAL: al demostrar X su llave
+    // de tramo (lkOk, cosa de mv 2) la marca se borra (group_call.js); una versión vieja de verdad nunca tiene lk y se queda marcada
+    else { leg.peerMark = false; g.oldVer[leg.nx] = true; if (weak) (g.oldVerW = g.oldVerW || {})[leg.nx] = true; else if (g.oldVerW) delete g.oldVerW[leg.nx]; }
   },
   // Puente: la voz marcada de «from» a quien me la pidió: 's' con SU marca (versión con marcas) o 'r' sin marca (versión anterior)
   _relayW(from, pw) {

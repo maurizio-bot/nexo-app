@@ -22,28 +22,46 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
-- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
+- Llamadas de grupo: quien colgó o no contestó ya no vuelve a entrar con la llave anterior.
+- Grupos: quien salió no recibe la llave nueva; se rechazan llaves viejas o con fecha futura.
+- Si una conexión va y viene, la app ya no salta de camino a cada rato; un color avisa si va lenta.
+- Fénix: al recuperar la cuenta, nunca se descarta el intento de tus contactos de confianza ni el de cerca.
 </es-419>
 <it-IT>
-- Meno batteria: il Bluetooth scansiona e annuncia in modo bilanciato a riposo e passa subito al modo rapido quando c'è un messaggio da inviare, una chiamata o un trasferimento.
-- PIN di Fénix: non si accettano più PIN facili da indovinare (sequenze o cifre ripetute); l'app ne chiede uno più difficile.
+- Chiamate di gruppo: chi ha riagganciato o non ha risposto non rientra con la chiave precedente.
+- Gruppi: chi è uscito non riceve la nuova chiave; rifiutate chiavi vecchie o con data futura.
+- Se una connessione va e viene, l'app non cambia più percorso di continuo; un colore avvisa se è lenta.
+- Fénix: nel recupero, il tentativo dei contatti fidati o vicino non si scarta mai.
 </it-IT>
 <en-US>
-- Less battery use: Bluetooth scans and advertises in balanced mode at rest and switches to fast mode instantly when a message is waiting, a call is on or a transfer is running.
-- Fénix PIN: easy-to-guess PINs (sequences or repeated digits) are no longer accepted; the app asks for a harder one.
+- Group calls: anyone who hung up or didn't answer can't rejoin with the previous key.
+- Groups: whoever left doesn't get the new key; old or future-dated keys are rejected.
+- If a connection comes and goes, the app no longer keeps switching paths; a color warns when it is slow.
+- Fénix: during recovery, your trusted contacts' or a nearby attempt is never dropped.
 </en-US>
 <pt-BR>
-- Menos bateria: o Bluetooth escaneia e anuncia em modo equilibrado em repouso e passa ao modo rápido na hora quando há mensagem para enviar, chamada ou transferência.
-- PIN do Fénix: PINs fáceis de adivinhar (sequências ou dígitos repetidos) não são mais aceitos; o app pede um mais difícil.
+- Chamadas em grupo: quem desligou ou não atendeu não volta com a chave anterior.
+- Grupos: quem saiu não recebe a chave nova; chaves antigas ou com data futura são recusadas.
+- Se uma conexão vai e volta, o app não troca de caminho toda hora; uma cor avisa se está lenta.
+- Fénix: na recuperação, a tentativa dos contatos de confiança ou de perto nunca é descartada.
 </pt-BR>
 <fr-FR>
-- Moins de batterie : le Bluetooth scanne et annonce en mode équilibré au repos et passe aussitôt en mode rapide quand un message est en attente, un appel ou un transfert est en cours.
-- PIN Fénix : les PIN faciles à deviner (suites ou chiffres répétés) ne sont plus acceptés ; l'app en demande un plus difficile.
+- Appels de groupe : qui a raccroché ou n'a pas répondu ne revient plus avec l'ancienne clé.
+- Groupes : qui est parti ne reçoit pas la nouvelle clé ; clés anciennes ou datées du futur refusées.
+- Si une connexion va et vient, l'app ne change plus de chemin sans cesse ; une couleur prévient si elle est lente.
+- Fénix : à la récupération, la tentative des contacts de confiance ou d'à côté n'est jamais écartée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3518 (15-12-2026)
+- Si tu contacto avisa que la conexión va lenta, la app mide la suya al instante y solo cambia de camino si la medida propia lo confirma.
+- Si te faltaba la clave de un contacto, tus mensajes ya no quedan esperando cuando hay internet: la clave se pide por internet y entra «sin verificar», con un aviso en el chat hasta que comparen el número de seguridad.
+
+### APK 3513 (15-12-2026)
+- Menos batería: el Bluetooth escanea y anuncia en modo equilibrado en reposo y pasa al modo rápido al instante cuando hay un mensaje por salir, una llamada o una transferencia.
+- PIN de Fénix: ya no se aceptan PIN fáciles de adivinar (secuencias o cifras repetidas); la app pide uno más difícil.
 
 ### APK 3508 (15-12-2026)
 - Más seguridad al recuperar tu cuenta con tus contactos de confianza: ahora está activada para todos y el bloqueo de un contacto que sospecha de la recuperación caduca a los 7 días, así nadie queda bloqueado para siempre.

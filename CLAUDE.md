@@ -20,7 +20,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
 2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
    esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO.
-   **APK juntadas:** ver FOCO 11 (1 S + 1 F por APK), cada una con su zona local verde antes de juntarlas. Nada de trenes grandes.
+   **APK juntadas:** ver FOCO 13 (todo lo verde + APR por APK), cada una con su zona local verde antes de juntarlas. Nada de trenes grandes.
 3. **Espera de CI: UN send_later de ≥ 25 min**; ningún turno de sondeo.
 4. **Subagentes con el modelo más barato** (`model: haiku`, o sonnet si no basta) para explorar y leer logs.
 5. **Validador solo para la seguridad de 14 y 15.**
@@ -38,9 +38,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 10. **CONDUCTA EN CASOS LÍMITE (dueño 15-12 13:04, caso 3490):** antes de APR, la línea «conducta:» de cada ítem describe qué hace en
    los casos límite reales que le apliquen (app cerrada o muerta, cola acumulada, sin red, relé saturado o con límite, BT apagado, dos
    caminos a la vez) y cada caso aplicable tiene su prueba roja en zona. Sin eso no hay APR. El coordinador las revisa cada hora.
-11. **PAREJA POR APK Y CERO ROJOS (dueño 15-12 13:13 por coordinador, sin excepciones):** (a) cada APK lleva exactamente 1 S (A)
-   + 1 F (B), nunca una sola cosa; si uno no llega, el otro espera en verde y la revisora cuadra la pareja para que lleguen juntos.
-   (b) Máx. 50 min entre APK: cada pareja se planea para caber (diseño corto, código, zona verde, CI, publicar). (c) Ningún rev/* sube
+11. **PAREJA POR APK Y CERO ROJOS (dueño 15-12 13:13 por coordinador, sin excepciones):** (a) y (b) reemplazados por FOCO 13. (c) Ningún rev/* sube
    sin zona local verde de TODAS las pruebas que toca el cambio más las inestables conocidas (PRESENCIA, LANHECHOS, UI4); un rojo en CI
    cuenta como falla de la revisora. (d) Nadie para: A y B mandan su línea cada turno; la revisora se programa send_later y despierta a
    quien lleve > 10 min sin línea. (e) Menos gasto: arranque ligero, lecturas con subagentes sonnet ≤ 25 líneas, sin releer lo aprobado,
@@ -51,6 +49,14 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    nada de archivos completos ni re-revisar lo aprobado; subagentes solo si ahorran contexto (≤ 25 líneas). (d) CI solo con zona verde;
    cero reintentos a ciegas. (e) send_later ≥ 15 min; mensajes entre sesiones de una línea. (f) Cada línea de estado lleva el ctx; el
    coordinador mide el gasto cada hora.
+13. **LOTES Y PRESUPUESTO (dueño 15-12 16:27 MX por coordinador; plan 80 %, renueva dom 20-12 02:00 MX: ~0,19 %/h):** terminar TODOS
+   los pendientes sin perder robustez. (a) Lotes por área: pendientes que tocan los mismos archivos van en UN cambio, UNA revisión y UN
+   CI; lista de lotes por gravedad en TRASPASO. (b) Cada APK lleva TODO lo verde + APR (mín. 1 S y 1 F si existen), cada ~60–90 min; no
+   se espera pareja. (c) Prohibido sleep/poll en bash dentro del turno: zona en segundo plano + send_later ≥ 15 min y fin con «.».
+   (d) CONF por lote y solo seguridad, cripto y caminos (UI pura sin caminos no pide); un PIDE CONF por APK. (e) Revisar solo el diff
+   nuevo. (f) Relevos A/B en sonnet, arranque con TRASPASO «Ahora» + su lote. (g) Aviso de APK publicada al coordinador: número, ítems,
+   F hechos/31, S hechos/26, ctx. (h) Si no alcanza: lotes restantes × costo medio al coordinador; el dueño corta por gravedad. Nada de
+   bajar pruebas ni robustez.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWWCa8NShqfkZQLK3p6`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
@@ -90,7 +96,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
 - **Candado B7 (`candado.js`, máx. 2 patrones por paquete): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
-- **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (1 S + 1 F, ver FOCO 11); máx. 50 min entre APK (si pasa, la revisora anota causa y arreglo).
+- **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (todo lo listo, ver FOCO 13); cada ~60–90 min entre APK (si pasa, la revisora anota causa y arreglo).
 - **CI rojo:** causa raíz en ese mismo turno y prueba roja primero, sin parches; se relanza solo tras su causa raíz.
 - **Tras un rojo, solo del rojo en adelante (dueño 14-12 16:22):** la revisora re-revisa solo el diff desde su CAMBIOS y que cada punto
   quedó hecho; el validador igual. El arreglo va en commit NUEVO encima de la rev roja (sin amend ni rebase; NEXOCHAT con merge) para que
