@@ -16,6 +16,11 @@
 - **L6 → claude/s15-l6 (sobre lote3s)**: diseño APR (docs/diseños_grandes/l6_estados_chat.md). F31c c1 hecho 9dd87a1 (APR + c1 cumplida); **F30 fb587f2 (zona 0c0de19f38; falta APR)**. Pendiente L6: F31d (vídeo «Vídeo no disponible» + reintento, render.js:487/491), F31e (validar base64 antes de _pendingAttachments / vaultSaveFile), F16 («llegó a N de M»: groups.memberStatus + hoja al tocar .msg-status propio de grupo; i18n 18 idiomas a los _b), F31g coach mark espera visto del dueño (al final). Una roja + zona por punto.
 - Cola S: S20 y S22 cerrados sin código, S25 fuera (dueño), P-11 hecho. Nada más en S.
 - privado clonado en /home/user/nexo-private (definiciones F16/F30/F31 en auditorias/PENDIENTES_15-12.md).
+## Ahora — Revisora (session_011rdCWVbm7cZ8rvEvNz5R3n → sucesora, 17-12 ~02:00 UTC; FRENO 157k)
+- **Orden del dueño (94 %): NADIE hace nada hasta su aviso.** A25, B25 y validador avisados y parados. Sin despertadores.
+- APK 3536 = última verde. claude/s15-lote1 = NEXOCHAT.
+- Pendientes al día en el privado (lista única de pendientes, sección «TRAS 3536»); manda sobre el orden de abajo.
+
 ## Ahora — Revisora (session_011rdCWVbm7cZ8rvEvNz5R3n, 16-12 19:10 UTC; ctx bajo)
 - **APK 3536 publicada** (NEXOCHAT e73d12f = rev/f61459e verde #3535): 3533 + L6 (F16, F30, F31c/d/e) + arreglo del rojo rev/b386449 (F31e no valida .json; envío transitorio nace ⏳ vía _failStatus).
 - Dueño (93–94 %): A25 y B25 PARADOS tras su último cambio. Validador ahora session_011rdCWTyrbqpBDASCVS2hWU (a pedido del dueño): S2 r2 CAMBIOS p1 (fenix_entorno.js:227 `ros[g] &&` + prueba 6 s2pin.js), F22 g22 fbc2798 CAMBIOS (c3/c4 Kotlin, NO_CREDS), F29 adbfe64 CAMBIOS («Ahorro»); detalle en APROBACIONES 18:20.
