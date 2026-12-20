@@ -643,7 +643,7 @@ export class Fenix {
     if (cur && cur.ep > p.ep) return;
     // P1 S1 e2 / S-1 (validador 20-12 08:25 (3)): sin bajada en NINGUNA época: pz.i nunca menor que el guardado y argon2id nunca a pbkdf2
     // (el put entero se rechaza: lo guardado sigue sirviendo). Con la MISMA época, lo ya guardado no cambia; solo se rellena lo que faltaba.
-    if (cur && cur.pz && p.pz && (Number(p.pz.i) < cur.pz.i || ((cur.pz.kdf === 'argon2id' || fxPinA2(cur.pz.i)) && (p.pz.kdf !== 'argon2id' || !fxPinA2(p.pz.i))))) {
+    if (cur && cur.pz && (!p.pz || Number(p.pz.i) < cur.pz.i || ((cur.pz.kdf === 'argon2id' || fxPinA2(cur.pz.i)) && (p.pz.kdf !== 'argon2id' || !fxPinA2(p.pz.i))))) {
       console.warn('[FENIX] Fragmento de ' + from + ' rechazado (bajaría la protección del PIN)'); return;
     }
     if (cur && cur.ep === p.ep) return fxPutMismaEp(this, cur, p, from);

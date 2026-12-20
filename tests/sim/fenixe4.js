@@ -39,7 +39,8 @@ const { importSrc } = require('./srcmod');
   await new Promise((s) => setTimeout(s, 30));
   ok('2_sin_e2e_sin_cambio', !g2.store.owners[O], JSON.stringify(g2.store.owners));
   // 3 y 4 teléfono nuevo: la misma pieza por BT y por internet cuenta UNA vez; sin red (ble.net ausente) lo de cerca sigue
-  const f = F.createFenix(ble([])); f.roto = {}; let intentos = 0;
+  const bleSinRed = ble([]); bleSinRed.net = { sendFenix: async () => { throw new Error('sin red'); } }; // 4 de verdad: internet caído, todo envío por red falla
+  const f = F.createFenix(bleSinRed); f.roto = {}; let intentos = 0;
   f._tryRestore = async () => { intentos++; }; f._recoveryEvent = () => {}; f._saveRec = async () => {};
   f.recovery = { rid: 'r', done: false, pieces: {}, gs: {}, pz: {}, asked: {}, askedNet: {}, kbs: {}, fq: {}, sas: {}, rate: {} };
   const pc = (idx, s) => ({ k: 'rec', o: O, idx, share: SH(s), blob: 'YmxvYg==', ep: 5, n: 3, t: 2 });
@@ -48,6 +49,18 @@ const { importSrc } = require('./srcmod');
   ok('3_dos_caminos_una_vez', intentos === 0 && Object.keys(f.recovery.pieces[O]).length === 1, JSON.stringify(Object.keys(f.recovery.pieces[O] || {})));
   await f._onRecoveryPiece(pc(2, 'e'), G3, { s: 'kG3' });
   ok('4_sin_red_de_cerca_sigue', intentos === 1, intentos);
+
+  // 5 app muerta (revisora 20-12 (3)): el put se guarda de verdad, el proceso muere, un Fénix nuevo lee el archivo y un put de la MISMA época
+  //   con otro pz/gs/ros no cambia el estado guardado (solo se rellena lo que faltaba)
+  const PZ = { s: '11'.repeat(16), i: R.FX_PIN_A2, kdf: 'argon2id' };
+  const gm = F.createFenix(ble([contacto(O)])); await gm.init(); gm.roto = {};
+  await gm._onPut(Object.assign(put(7, 'f'), { pz: PZ, ros: { a: 1 } }), O);
+  const gn = F.createFenix(ble([contacto(O)])); await gn.init();
+  const antes = JSON.stringify(gn.store.owners[O] && { ep: gn.store.owners[O].ep, sh: gn.store.owners[O].share, pz: gn.store.owners[O].pz, gs: gn.store.owners[O].gs, ros: gn.store.owners[O].ros });
+  ok('5a_app_muerta_lo_guardado_vuelve', !!gn.store.owners[O] && gn.store.owners[O].ep === 7 && !!gn.store.owners[O].pz, antes);
+  await gn._onPut(Object.assign(put(7, 'f'), { pz: { s: '22'.repeat(16), i: R.FX_PIN_A2, kdf: 'argon2id' }, gs: [ME, G3], ros: { b: 2 } }), O);
+  const desp = JSON.stringify(gn.store.owners[O] && { ep: gn.store.owners[O].ep, sh: gn.store.owners[O].share, pz: gn.store.owners[O].pz, gs: gn.store.owners[O].gs, ros: gn.store.owners[O].ros });
+  ok('5b_app_muerta_misma_ep_no_cambia_estado', antes === desp, antes + ' | ' + desp);
 
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';

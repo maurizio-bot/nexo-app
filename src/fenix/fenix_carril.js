@@ -5,6 +5,7 @@
 'use strict';
 import { _nid, _isNx } from './fenix_util.js';
 import { FX_RULE } from './fenix_regla.js';
+import { kwGuardar } from './copia_kw.js';
 export function _claseCarril(dev) { var d = String(dev || '').toLowerCase(); return /^lan/.test(d) ? 'lan' : /^net/.test(d) ? 'net' : /^wd/.test(d) ? 'wd' : /^gw/.test(d) ? 'gw' : d ? 'bt' : ''; } // 3448 (x3)
 
 export const fenixCarrilMixin = {
@@ -47,6 +48,7 @@ export async function fxPutMismaEp(self, cur, p, from) {
   fxPutExtras(cur, p);
   ['r', 'kb', 'gs', 'pz', 'op', 'vk', 'ros'].forEach(function(k) { if (viejo[k] !== undefined) cur[k] = viejo[k]; });
   if (viejo.pz) { if (viejo.op === undefined) delete cur.op; if (viejo.vk === undefined) delete cur.vk; } // op/vk van con su pz
+  var kwG = kwGuardar(viejo, p); if (kwG) cur.kw = kwG; // S #6: misma época sin kw previo lo rellena; nunca a una época menor
   Object.assign(cur, x);
   await self._saveStore();
 }
