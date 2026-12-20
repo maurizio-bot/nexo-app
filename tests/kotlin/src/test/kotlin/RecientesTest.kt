@@ -71,6 +71,22 @@ class RecientesTest {
         assertTrue(RestartPolicy.taskReceive(false, RestartPolicy.Reason.TASK_REMOVED))
         assertEquals(RestartPolicy.TaskPlan.NO_ACCOUNT, RestartPolicy.taskPlan(false, false, emptyList(), 1L, 34, true))
     }
+    // s20-uoff: con Nexbeat apagado por el usuario (user_off) NINGÚN aviso lo vuelve a arrancar: ni el tic de 15 min, ni el reinicio
+    // del teléfono, ni la actualización, ni quitarla de Recientes. STOP = cancela la alarma. Sin user_off, igual que step() de siempre.
+    @Test fun usuario_apago_ningun_aviso_rearranca() {
+        for (r in RestartPolicy.Reason.values()) for (alive in listOf(true, false))
+            assertEquals(RestartPolicy.Step.STOP, RestartPolicy.tickPlan(true, true, alive), "user_off $r alive=$alive")
+        assertEquals(RestartPolicy.Step.STOP, RestartPolicy.tickPlan(false, false, false))
+        assertEquals(RestartPolicy.Step.REARM, RestartPolicy.tickPlan(true, false, true))
+        assertEquals(RestartPolicy.Step.START, RestartPolicy.tickPlan(true, false, false))
+        for (c in listOf(true, false)) for (a in listOf(true, false)) assertEquals(RestartPolicy.step(c, a), RestartPolicy.tickPlan(c, false, a))
+    }
+    // y el receptor decide con tickPlan (no con step a secas), leyendo user_off para TODA razón
+    @Test fun receptor_usa_tickPlan() {
+        val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoRestartReceiver.kt").readText()
+        assertTrue(src.contains("RestartPolicy.tickPlan(configured(ctx), userOff(ctx), alive)"), "onReceive debe usar tickPlan")
+        assertFalse(src.contains("RestartPolicy.step(configured(ctx), alive)"), "onReceive no debe usar step a secas")
+    }
     // CAMBIOS 16:30 (1): sin SCHEDULE_EXACT_ALARM (llega con #90 e) en Android 12+ va inexacta y sin exención de arranque FGS: el
     // respaldo es la vigilancia de 15 min. Hoy el manifest no lo declara: la conducta esperada es INEXACT y sin exención.
     @Test fun sin_permiso_exacto_inexacta_y_respaldo_vigilancia() {
