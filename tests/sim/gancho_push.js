@@ -37,6 +37,11 @@ function revisarNexochat(cwd, src) {
     if (app.length) return 'el commit ' + s.slice(0, 7) + ' toca la app (' + app.slice(0, 3).join(', ') + '): la app solo entra a NEXOCHAT por `node tests/sim/subir.js publicar <sha>` tras su rev/* verde + APROBADO';
     fs.forEach((f) => todos.add(f));
   }
+  if (todos.has('docs/APROBACIONES.md')) { // APR de código con roja y zona (tests/sim/aprobaciones.js), en toda línea añadida
+    const A = require('./aprobaciones');
+    const nuevas = git(cwd, ['diff', '-U0', base, src, '--', 'docs/APROBACIONES.md']).split('\n').filter((l) => /^\+(?!\+\+)/.test(l)).map((l) => l.slice(1));
+    for (const l of nuevas) { const f = A.revisarLinea(l); if (f) return 'docs/APROBACIONES.md: ' + f + ' (plantilla: skill subir)'; }
+  }
   const punta = git(cwd, ['log', '-1', '--format=%B', shas[0]]);
   const corre = [...todos].filter((f) => !SALTA_CI(f));
   if (!SKIP.test(punta) && corre.length) return 'la punta ' + shas[0].slice(0, 7) + ' no lleva [skip ci] y trae ' + corre.slice(0, 3).join(', ') + ' (el CI de NEXOCHAT correría sin revisión: rojo #3526). Docs/herramientas: commit con «[skip ci]»';
