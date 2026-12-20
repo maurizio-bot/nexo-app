@@ -80,6 +80,10 @@ function _recGrupos(pcs) {
 // Números distintos entre los candidatos de una cuenta (lo que cuenta para llegar a t)
 function _recNums(pcs) { var v = {}; Object.keys(pcs || {}).forEach(function(k) { v[pcs[k].idx] = 1; }); return Object.keys(v).length; }
 var FQ_COMMIT_TRIES = 3, FQ_COMMIT_WAIT = 1000; // 14-12: el compromiso (fqc) que no sale se reintenta (1 s, 2 s) antes de olvidar la petición
+// #41 (+ g2 del validador): el 'fq' sin compromiso (fqc) de vuelta se reenvía (mismo rid y pk): 6 veces cada 30 s, luego cada 2 min, hasta
+// 30 min desde la primera; un enlace NUEVO con ese guardián reenvía al instante. Un enlace BT que se cae no deja al guardián sin enterarse
+var FQ_RESEND_MS = 30000, FQ_RESEND_N = 6, FQ_RESEND_LENTO = 120000, FQ_RESEND_TOPE = 1800000;
+var REC_WIN_TOTAL = 30; // g3: el anti-spam (5/h) es por remitente; este tope global solo frena NEXO ID inventados a montones
 var FQ_TTL = 600000;        // S7a: una petición sin contestar vale 10 min (comparar el código, o dictarlo por teléfono)
 var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
 
@@ -95,20 +99,25 @@ export var fenixRecMixin = {
   _onRecoveryRequest(p, from, deviceId, info) {
     var owners = this.store.owners, list = Object.keys(owners);
     var net = !!(info && info.net), rid0 = String(p.rid || '');
-    if (!list.length || !/^[0-9a-z]{1,32}$/i.test(rid0)) return;
-    if (typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) return;
+    // #41: cada descarte deja registro (antes mudos: no se podía saber por qué un guardián no vio nada)
+    if (!list.length) { console.log('[FENIX] Petición de recuperación de ' + from + ' ignorada: no guardo ninguna cuenta'); return; }
+    if (!/^[0-9a-z]{1,32}$/i.test(rid0) || typeof p.pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(p.pk)) { console.warn('[FENIX] Petición de recuperación de ' + from + ' con formato inválido: ignorada'); return; }
     var only = net ? _nid(p.o) : '';
-    if (net && !owners[only]) return; // por internet solo se pregunta por una cuenta concreta que yo guarde
+    if (net && !owners[only]) { console.log('[FENIX] Petición por internet de ' + from + ' por una cuenta que no guardo: ignorada'); return; } // por internet solo se pregunta por una cuenta concreta que yo guarde
     var now = Date.now();
     this._fqPrune(now);
     // La misma petición puede llegarme por internet y luego de cerca (para dar K_bt): cada camino es una petición aparte. Mismo rid con
     // la misma pk = repetida (nada); con OTRA pk = otra petición con su propio código, nunca reemplazo de la guardada
     var same = this._fqFind(rid0, net), rid = rid0 + (net ? ':n' : '');
-    if (same.some(function(q) { return q.pk === p.pk; }) || same.length >= 3) return;
+    if (same.some(function(q) { return q.pk === p.pk; }) || same.length >= 3) { console.log('[FENIX] Petición de recuperación ' + rid0 + ' repetida: ya está en pantalla'); return; }
     if (same.length) rid += '.' + (same.length + 1);
     // Anti-abuso / anti-IA (07-11): tope por ventana (cada aviso engañado filtraba un fragmento — H4; ahora además hace falta el código)
+    // g3: por remitente (un extraño no agota el cupo del dueño de verdad) y la misma petición repetida no gasta (sale arriba)
+    var wins = this._recWins = this._recWins || new Map(), wf = wins.get(from) || [];
+    if (!wins.has(from)) { wins.set(from, wf); if (wins.size > 256) wins.delete(wins.keys().next().value); }
     this._recWin = this._recWin || [];
-    if (!_recWindowOk(this._recWin, now, this.cfg.recMax || 5, this.cfg.recWinMs || 3600000)) { console.warn('[FENIX] Demasiadas peticiones de recuperación en poco tiempo: ignoro (anti-spam)'); return; }
+    var winMs = this.cfg.recWinMs || 3600000;
+    if (!_recWindowOk(wf, now, this.cfg.recMax || 5, winMs) || !_recWindowOk(this._recWin, now, REC_WIN_TOTAL, winMs)) { console.warn('[FENIX] Demasiadas peticiones de recuperación en poco tiempo: ignoro (anti-spam)'); return; }
     var contacts = this._contacts();
     var choices = (only ? [only] : list).map(function(nx) {
       var c = contacts.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
@@ -322,7 +331,7 @@ export var fenixRecMixin = {
       if (relay && typeof relay._scan === 'function') relay._scan();
       // Conectar de paso con los NEXO vistos (de 3 en 3; la relay cierra los que no se usan)
       if (relay && relay.nearby) relay.nearby.forEach(function(n, nx) {
-        if (self.recovery.asked[nx] || Date.now() - n.ts > 120000) return;
+        if (Date.now() - n.ts > 120000) return; // #41: el ya preguntado también (_askForRecovery decide si toca reenviar)
         if (self._readyDevice(nx) || (relay._isReady && relay._isReady(n.deviceId))) {
           if (self.peers.has(nx)) self._askForRecovery(nx, n.deviceId);
         } else relay._connect(nx, n.deviceId);
@@ -391,14 +400,21 @@ export var fenixRecMixin = {
 
   _askForRecovery(nx, deviceId) {
     var r = this.recovery;
-    if (!r || r.done || r.asked[nx] || !deviceId) return;
+    if (!r || r.done || !deviceId) return;
+    var now = Date.now(), n = (r.askN = r.askN || {})[nx] || 0, a0 = (r.ask0 = r.ask0 || {})[nx];
+    // #41: antes una sola vez por guardián (r.asked para siempre); ahora se reenvía hasta su compromiso (fqc) o el tope de 30 min
+    if (r.asked[nx]) {
+      if ((r.fq && (r.fq[_nid(nx)] || r.fq[nx])) || now - a0 >= FQ_RESEND_TOPE) return;
+      var nuevo = r.askedDev && r.askedDev[nx] && r.askedDev[nx] !== deviceId; // enlace nuevo con ese guardián: al instante
+      if (!nuevo && now - r.asked[nx] < (n < FQ_RESEND_N ? FQ_RESEND_MS : FQ_RESEND_LENTO)) return;
+    }
     var pk = e2eMyPublicKey();
-    if (!pk) return;
-    r.asked[nx] = Date.now();
+    if (!pk) { console.warn('[FENIX] Sin mi clave pública aún: no puedo pedir ayuda a ' + nx); return; }
+    r.asked[nx] = now; r.askN[nx] = n + 1; if (!a0) r.ask0[nx] = now;
     r.pk = pk; // S7a: la pk que va en la petición es la que entra en el código
     (r.askedDev = r.askedDev || {})[nx] = deviceId; // seguridad 07-12: a ese enlace se le pide luego evaluar el PIN ('fe')
     this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk }, this.ent ? this.ent.askExtra(r) : null)); // 3148
-    console.log('[FENIX] Pido ayuda para recuperar a ' + nx);
+    console.log('[FENIX] Pido ayuda para recuperar a ' + nx + (n ? ' (reenvío ' + n + ')' : ''));
     this._recoveryEvent('asking');
   },
 

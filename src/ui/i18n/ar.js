@@ -306,6 +306,7 @@ export default {
   call_speaker: "مكبر الصوت",
   call_earpiece: "سماعة الأذن",
   call_incoming_notif: "📞 مكالمة واردة",
+  fenix_req_notif: "🔐 يطلب شخص ما استعادة حساب تحميه: افتح NEXO وقارن الرمز",
   call_btn_call_title: "اتصال",
   call_connecting: "جارٍ الاتصال…",
   call_btn_video_title: "مكالمة فيديو",

@@ -306,6 +306,7 @@ export default {
   call_speaker: "Alto-falante",
   call_earpiece: "Auricular",
   call_incoming_notif: "📞 Chamada recebida",
+  fenix_req_notif: "🔐 Alguém pede para recuperar uma conta que você protege: abra o NEXO e compare o código",
   call_btn_call_title: "Ligar",
   call_connecting: "Conectando…",
   call_btn_video_title: "Chamada de vídeo",

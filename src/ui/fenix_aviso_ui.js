@@ -11,6 +11,7 @@
 import { t } from './i18n.js';
 import { fxPinOk, fxPinTrivial, fxPinAdivinable } from '../fenix/fenix_regla.js';
 import { _showInfoToast } from './ui_bits.js';
+import { fenixReqNotify } from '../fenix/fenix_notif.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
 export function fenixHora(ms) { return _hora(ms); }
@@ -305,7 +306,13 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.addEventListener('nexo:fenix:aviso', function(e) { _onAviso(e && e.detail); });
   window.addEventListener('nexo:fenix:vetoed', function(e) { _onVetoed(e && e.detail); });
   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
-  window.addEventListener('nexo:fenix:request', function(e) { _onRequest(e && e.detail); });
+  window.addEventListener('nexo:fenix:request', function(e) {
+    _onRequest(e && e.detail);
+    // #41: con la app en segundo plano el guardián no ve la tarjeta: aviso del sistema (sin secretos, una vez por petición)
+    var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+    var hid = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    fenixReqNotify(e && e.detail, pl, hid, t('fenix_req_notif', '🔐 Alguien pide recuperar una cuenta que proteges: abre NEXO y compara el código'));
+  });
   window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
   window.addEventListener('nexo:copia:kwpend', function() { copiaKwPendAviso(); });
 }

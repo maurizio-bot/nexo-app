@@ -306,6 +306,7 @@ export default {
   call_speaker: "Hoparlör",
   call_earpiece: "Ahize",
   call_incoming_notif: "📞 Gelen arama",
+  fenix_req_notif: "🔐 Biri koruduğun bir hesabı kurtarmak istiyor: NEXO’yu aç ve kodu karşılaştır",
   call_btn_call_title: "Ara",
   call_connecting: "Bağlanıyor…",
   call_btn_video_title: "Görüntülü arama",

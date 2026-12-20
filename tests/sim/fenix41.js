@@ -12,6 +12,7 @@
 // Uso: node fenix41.js
 'use strict';
 const fs = require('fs');
+const nodeCrypto = require('crypto');
 const path = require('path');
 const { importSrc } = require('./srcmod');
 (async () => {
@@ -68,8 +69,18 @@ const { importSrc } = require('./srcmod');
   ok('R2_no_antes_de_30s', fqs().length === 1, fqs().length);
   now += 21000; tab._askForRecovery(G1, 'GG:01');
   ok('R2_reenvia_a_30s', fqs().length === 2 && fqs()[1].o.rid === 'tab1' && fqs()[1].o.pk === fqs()[0].o.pk, fqs().length);
-  for (let i = 0; i < 10; i++) { now += 31000; tab._askForRecovery(G1, 'GG:01'); }
-  ok('R2_max_6', fqs().length === 6, fqs().length);
+  for (let i = 0; i < 4; i++) { now += 31000; tab._askForRecovery(G1, 'GG:01'); }
+  ok('R2_seis_rapidos', fqs().length === 6, fqs().length);
+  now += 31000; tab._askForRecovery(G1, 'GG:01');
+  ok('R2g2_luego_cada_2min', fqs().length === 6, fqs().length);
+  now += 90000; tab._askForRecovery(G1, 'GG:01');
+  ok('R2g2_a_los_2min', fqs().length === 7, fqs().length);
+  now += 5000; tab._askForRecovery(G1, 'GG:02'); // enlace nuevo con ese guardián: al instante
+  ok('R2g2_enlace_nuevo_al_instante', fqs().length === 8 && fqs()[7].dev === 'GG:02', fqs().length);
+  for (let i = 0; i < 40; i++) { now += 121000; tab._askForRecovery(G1, 'GG:02'); }
+  const tope = fqs().length;
+  now += 121000; tab._askForRecovery(G1, 'GG:02');
+  ok('R2g2_tope_30_min', fqs().length === tope && tope < 8 + 15, tope);
   const G2 = 'nxhhhhhhhh';
   tab._askForRecovery(G2, 'HH:01');
   tab.recovery.fq[G2] = { c: 'x' }; // llegó su compromiso (fqc): ya contestó
@@ -88,6 +99,25 @@ const { importSrc } = require('./srcmod');
   const g3 = mkG(own); g3._fqCommitSeguro = async () => {};
   g3._onRecoveryRequest({ rid: 'q2', pk: PK }, 'nxcccccccc', 'CC:01', {});
   ok('R3_repetida', motivo(g3, { rid: 'q2', pk: PK }, /repetid/i));
+
+  // ---------- R5 (g3): el reenvío (mismo rid y pk) no gasta el anti-spam; el tope es por remitente ----------
+  const g5 = mkG(own); g5._fqCommitSeguro = async () => {}; g5.cfg = { recMax: 2 };
+  const pks = []; for (let i = 0; i < 4; i++) { const k = await nodeCrypto.webcrypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); pks.push(Buffer.from(await nodeCrypto.webcrypto.subtle.exportKey('raw', k.publicKey)).toString('base64')); }
+  for (let i = 0; i < 5; i++) g5._onRecoveryRequest({ rid: 'leg1', pk: pks[0] }, 'nxdddddddd', 'DD:01', {}); // el dueño reenvía 5 veces
+  g5._onRecoveryRequest({ rid: 'atk1', pk: pks[1] }, 'nxeeeeeeee', 'EE:01', {});
+  g5._onRecoveryRequest({ rid: 'atk2', pk: pks[2] }, 'nxeeeeeeee', 'EE:01', {});
+  g5._onRecoveryRequest({ rid: 'atk3', pk: pks[3] }, 'nxeeeeeeee', 'EE:01', {}); // el extraño agota SU cupo (2)
+  g5._onRecoveryRequest({ rid: 'leg2', pk: pks[3] }, 'nxdddddddd', 'DD:01', {}); // el dueño aún puede (su 2ª petición distinta)
+  const ks = [...g5.requests.keys()];
+  ok('R5_reenvio_no_gasta_y_por_remitente', ks.includes('leg1') && ks.includes('leg2') && ks.includes('atk1') && ks.includes('atk2') && !ks.includes('atk3'), JSON.stringify(ks));
+
+  // ---------- R6 (g4): el aviso del sistema nunca entrega nada: sin el código confirmado no sale trozo ----------
+  const nsrc = fs.readFileSync(path.join(__dirname, '../../src/fenix/fenix_notif.js'), 'utf8');
+  ok('R6_aviso_no_entrega', !/import\s/.test(nsrc) && !/answerRecovery|_ctl|sendFile|share/.test(nsrc));
+  const g6 = mkG(own); const ctl6 = []; g6._ctl = (d, o) => ctl6.push(o); g6._fqCommitSeguro = async () => {};
+  g6._onRecoveryRequest({ rid: 'q6', pk: PK }, 'nxcccccccc', 'CC:01', {});
+  if (typeof fn === 'function') fn({ rid: 'q6', choices: [], done: false }, pl, true);
+  ok('R6_sin_trozo_sin_codigo', !ctl6.some((o) => /^(fd|rec|fk)$/.test(o.type || '')), JSON.stringify(ctl6.map((o) => o.type)));
 
   console.log = log0; console.warn = warn0;
   r.fallos = fallos;

@@ -306,6 +306,7 @@ export default {
   call_speaker: "Speaker",
   call_earpiece: "Earpiece",
   call_incoming_notif: "📞 Papasok na tawag",
+  fenix_req_notif: "🔐 May humihiling na mabawi ang account na pinoprotektahan mo: buksan ang NEXO at ihambing ang code",
   call_btn_call_title: "Tumawag",
   call_connecting: "Kumokonekta…",
   call_btn_video_title: "Video call",

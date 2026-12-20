@@ -306,6 +306,7 @@ export default {
   call_speaker: "扬声器",
   call_earpiece: "听筒",
   call_incoming_notif: "📞 来电",
+  fenix_req_notif: "🔐 有人请求恢复你守护的账户：打开 NEXO 并核对代码",
   call_btn_call_title: "通话",
   call_connecting: "正在连接…",
   call_btn_video_title: "视频通话",
