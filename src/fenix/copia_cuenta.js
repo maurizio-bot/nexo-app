@@ -15,7 +15,8 @@
  */
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
-import { kwUmbral, llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
+import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
+import { copiaKwEstado, kwAvisoToca } from './copia_kw.js'; // S #6 opción C
 import { fxPinKey, fxPinA2 } from './fenix_regla.js';
 
 var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000, PINVIEJO_MS = 86400000;
@@ -35,7 +36,9 @@ export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay
   // 3247 (E): hay Google pero la cuenta no va porque no tiene PIN de Fénix ni guardianes (Ajustes dice que primero la proteja)
   sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)),
   // P-21 D: PIN de Fénix del formato anterior (PBKDF2): la copia de Google está en pausa hasta cambiarlo (Ajustes lo dice)
-  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null) }; }
+  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null),
+  // S #6 opción C: copia de Google congelada (sin actualizar y con protección reducida) hasta crear el PIN o reunir a los guardianes
+  kwPend: !!(_st && _st.kwPend) }; }
 
 // P-21 (decisión D, tarjeta aprobada por el dueño 13-12): ¿el PIN de Fénix es del perfil viejo PBKDF2? Ese PIN ya no cierra lo de Google
 // (_candado) y la vía «PIN + Google» se pierde sin que el dueño lo sepa: hay que decírselo para que lo cambie (siempre las dos vías)
@@ -53,9 +56,9 @@ function _candado(bi) {
   if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && fxPinA2(pz.i)) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
   var vivos = Object.keys((s && s.nodes) || {}).filter(function(g) { return !s.nodes[g].lost; });
   if (s && /^[0-9a-f]{64}$/.test(s.kw || '') && s.kws) {
-    // S #6/S-2: con W, la kb de UN guardián ya no cierra lo de Google; W solo cuando ≥ tw guardianes ya tienen su parte de la partición vigente (si no, solo el PIN)
-    var conParte = vivos.filter(function(g) { return s.nodes[g].kwEp === s.kwEp; }).length;
-    if (conParte >= kwUmbral(s.n, s.t) && (s.n >= 2 || c.pin)) c.kw = { W: s.kw, n: s.n, t: s.t, ep: s.kwEp | 0 };
+    // S #6/S-2: con W, la kb de UN guardián ya no cierra lo de Google; W solo cuando ≥ tw guardianes ya tienen su parte de la partición vigente
+    // (si no, solo el PIN; sin PIN, «pendiente»: opción C, la v3 se congela, ver copiaSync)
+    if (copiaKwEstado(s, !!c.pin) === 'kw') c.kw = { W: s.kw, n: s.n, t: s.t, ep: s.kwEp | 0 };
   } else if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && vivos.length) c.kb = s.kb;
   return (c.pin || c.kb || c.kw) ? c : null;
 }
@@ -94,7 +97,13 @@ export async function copiaSync() {
     // Prueba destructiva 3247 (decisión E del dueño): SIN PIN de Fénix ni guardianes, la cuenta NO sube a Google (antes subía con L en claro
     // al lado: un teléfono con su cuenta de Google y su bloqueo de pantalla la abría entera sin preguntar nada), y lo que ya hubiera de
     // antes se BORRA de Block Store. Con PIN o guardianes, con candado (abajo). Las dos vías de recuperar siguen: PIN + Google, guardianes.
-    if (!cd && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
+    // S #6 opción C (APR + CONF q1–q5): guardianes con W, < tw con su parte y sin PIN → «pendiente»: lo de Google (la v3) se CONGELA (ni se
+    // borra ni se sube nada) y la app pide crear el PIN (1 vez; «Ahora no» = 7 días; Ajustes lo dice siempre). Se sale en el mismo turno en
+    // que haya PIN Argon2id (sella ya por PIN + Google) o ≥ tw partes (v4 con g.kw); un PIN PBKDF2 viejo cuenta como sin PIN (q5)
+    var fxs = _bi.fenix && _bi.fenix.state;
+    st.kwPend = !cd && copiaKwEstado(fxs, false) === 'pendiente';
+    if (st.kwPend && kwAvisoToca(st, Date.now())) { st.pinPideAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:kwpend', { detail: {} })); } catch (e) {} }
+    if (!cd && !st.kwPend && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
       var r0 = await pl.bsLeer().catch(function() { return null; });
       if (r0 && r0.disponible) {
         var nuestras = Object.keys(r0.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k); });

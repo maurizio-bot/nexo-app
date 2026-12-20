@@ -16,6 +16,7 @@
  * Prueba: tests/sim/copiacuenta.js; candado: tests/sim/copiacandado.js.
  */
 import { t } from './i18n.js';
+import { kwsDeDueno } from '../fenix/copia_kw.js'; // S #6
 import { fenixPinEsperaTexto, fenixPinSetup } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
 import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
 
@@ -145,7 +146,7 @@ function _candadoPant(p, info, fin, sel) {
       });
     };
   } else p.box.appendChild(msg);
-  if (c.kb) {
+  if (c.kb || c.kw) { // S #6: en v4 la vía de los guardianes es g.kw
     var g = _btn('nx-cand-guardian', c.pin ? 'nx-ci-ghost' : 'nx-ci-btn', t('ci_cand_guardian', 'Pedir a un contacto que confirme'));
     g.onclick = function() { _set(K_FENIX, '1'); _set(K_BS, '1'); _rm(p.ov); fin('fenix'); };
     p.box.appendChild(g);
@@ -235,13 +236,13 @@ function _bsConGuardian(B) {
     if (hecho || !r || !r.kbs) return;
     var kbs = []; Object.keys(r.kbs).forEach(function(o) { kbs = kbs.concat(Object.keys(r.kbs[o] || {})); });
     var kws = [], gn = 0; // S #6: partes de W de cerca {i, v, ep} y cuántos guardianes dicen las piezas (para no abrir un v3 de un solo kb con ≥ 2)
-    Object.keys(r.kws || {}).forEach(function(o) { Object.keys(r.kws[o] || {}).forEach(function(k) { var q = k.split('|'); kws.push({ ep: Number(q[0]), i: Number(q[1]), v: r.kws[o][k] }); }); });
     try { Object.keys(r.pieces || {}).forEach(function(o) { Object.keys(r.pieces[o] || {}).forEach(function(k) { gn = Math.max(gn, Number(r.pieces[o][k].n) || 0); }); }); } catch (e) {}
-    if (!kbs.length && !kws.length) return;
+    if (!kbs.length && !Object.keys(r.kws || {}).length) return;
     hecho = true;
     bsMirar().then(function(bs) {
       var info = bs && bs.info;
       if (!info || !info.candado || !(info.candado.kb || info.candado.kw)) { hecho = false; return; }
+      kws = kwsDeDueno(r.kws, info.nx); // S #6 (revisora 11:28): solo las partes del dueño de la copia (una ajena no tapa la buena)
       return restaurarDesdeBS(info, { kbs: kbs, kws: kws, guardianes: gn }).then(function(n) {
         console.log('[COPIA] Candado de Google abierto con la confirmación de un contacto en persona (' + n + ' contactos)');
         try { fx.cancelRecovery(); } catch (e) {}
@@ -310,6 +311,15 @@ function _pinViejoLinea(st, rehacer) {
   b.onclick = function() { fenixPinSetup(function(ok) { if (ok) copiaSync().catch(function() {}).then(function() { if (rehacer) rehacer(); }); }); };
   row.appendChild(b); st.appendChild(row);
 }
+// S #6 opción C (q4): mientras la copia de Google esté congelada, Ajustes lo dice siempre (posponer el aviso no apaga esta línea)
+function _kwPendLinea(st, rehacer) {
+  if (!copiaEstado().kwPend) return;
+  var row = document.createElement('div'); row.className = 'nx-sub nexo-copia-kwpend'; row.style.marginTop = '6px';
+  row.textContent = t('copia_kw_aviso', 'Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.') + ' ';
+  var b = document.createElement('button'); b.className = 'nx-btn'; b.textContent = t('copia_kw_crear', 'Crear PIN');
+  b.onclick = function() { fenixPinSetup(function(ok) { if (ok) copiaSync().catch(function() {}).then(function() { if (rehacer) rehacer(); }); }); };
+  row.appendChild(b); st.appendChild(row);
+}
 export function copiaAjustes(sheet) {
   var st = sheet && sheet.querySelector('#nexo-copia-status'), box = sheet && sheet.querySelector('#nexo-copia-on');
   if (!st || !box) return;
@@ -320,6 +330,7 @@ export function copiaAjustes(sheet) {
     var gA = e.sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : '';
     st.textContent = (msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'))) + gA;
     _pinViejoLinea(st, function() { pinta(); });
+    _kwPendLinea(st, function() { pinta(); });
   };
   pinta();
   box.onchange = function() {

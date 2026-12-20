@@ -34,7 +34,7 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
-import { fenixRecMixin } from './fenix_rec.js';
+import { fenixRecMixin } from './fenix_rec.js'; import { kwGuardar } from './copia_kw.js'; // S #6
 import { fenixCarrilMixin, _claseCarril } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
@@ -642,7 +642,7 @@ export class Fenix {
     // Fase 3: la parte en persona, la lista de guardianes, la sal del PIN y la lista firmada (para el «No fue él»)
     var rec = this.store.owners[from];
     if (p.r === FX_RULE && /^[0-9a-f]{64}$/.test(p.kb || '')) { rec.r = FX_RULE; rec.kb = p.kb; }
-    if (p.kw && /^[0-9a-f]{64}$/.test(p.kw.v || '') && p.kw.i >= 1 && p.kw.i <= 255 && Math.floor(p.kw.i) === p.kw.i && p.kw.ep >= 1) rec.kw = { i: p.kw.i, v: p.kw.v, ep: p.kw.ep };
+    var kwG = kwGuardar(cur, p); if (kwG) rec.kw = kwG; // S #6: su parte de W (nunca la baja a una época menor que la guardada)
     if (Array.isArray(p.gs)) rec.gs = p.gs.map(_nid).filter(_isNx).slice(0, 20);
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) rec.pz = { s: p.pz.s, i: Number(p.pz.i) };
     if (rec.pz && (p.pz.kdf === 'argon2id' || p.pz.kdf === 'pbkdf2')) rec.pz.kdf = p.pz.kdf; // 07-12 (el perfil manda: va en i)
