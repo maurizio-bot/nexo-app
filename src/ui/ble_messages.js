@@ -247,7 +247,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var finish = function() {
       if (self._resendRun.get(nxKey) !== run) return;
       self._resendRun.delete(nxKey);
-      if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
+      if (run.relay && run.ok > 0) { /* Z dormido d3: el ✓ del puente (relé) no borra la espera del camino directo */ }
+      else if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
         b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común
@@ -438,7 +439,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           if (self.relay) self.relay.discover(nexoId);
         } else {
           deviceId = rh.deviceId;
-          relayDst = _normId(nexoId);
+          relayDst = _normId(nexoId); run.relay = true;
           console.log('[JUMP] Reenviando', pending.length, 'pending para', nexoId, 'por', rh.via);
           pending.forEach(function(m) { self._noteRelayedOut(m.msgId || m.messageId || m.id, relayDst); });
         }
@@ -458,6 +459,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         if (!probe) return false;
         probe = false;
         if (run.ok > 0) {
+          if (direct) self._resendBackoff.delete(nxKey); // Z dormido: confirmó la prueba → la reanudación con pista ya no espera
           if (direct && self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') { try { self.ackSystem.resumeOutgoingTransfers(deviceId); } catch (e) {} }
           return false;
         }

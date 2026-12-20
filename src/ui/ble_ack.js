@@ -183,6 +183,21 @@ export class BleAckSystem {
     });
     return moved + self._upgradeQueued(nx, lanOk, why); // 3180: y lo que esperaba en la cola del Bluetooth ocupado
   }
+  // Z dormido (B33 20-12, rojo #3548; diseño APR + CONF d1–d5): el NATIVO dio el enlace de nx por medio muerto / sin respuesta → lo que
+  // le va por trozos por BLUETOOTH se para a ⏳ (no ✗, el registro sigue para reanudar desde el último ACK) y la vuelta de pendientes
+  // queda en «prueba». Internet y Wi-Fi local del mismo contacto siguen (no se recorta camino). Antes: ventanas reintentando y reanudando.
+  pauseBleDormido(nx) {
+    var self = this, n = 0;
+    self.outgoingStreams.forEach(function(st, id) {
+      if (!st || st.aborted || _isLanDevice(st.deviceId) || _isNetDevice(st.deviceId)) return;
+      if (_normId(st._dn || self._resolveNexoId(st.deviceId)) !== nx) return;
+      st.abort(); n++;
+      try { self._dispatchStatus(id, 'pending'); } catch (e) {}
+      try { if (st.reject) st.reject(Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (e) {}
+    });
+    if (n) console.log('[ChatStream] ' + nx + ' dormido: ' + n + ' envío(s) por Bluetooth en pausa (⏳) hasta que confirme la prueba'); // i18n-ok: registro
+    return n;
+  }
   // 3080: el repaso del vigilante (cada ~6 s) mira los archivos que van por Bluetooth (el camino rápido pudo quedar listo sin
   // aviso, o el Bluetooth se volvió lento a mitad)
   upgradeAll(why) {

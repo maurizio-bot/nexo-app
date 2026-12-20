@@ -102,7 +102,7 @@ export const ackResume = {
           // reenvío) no recibe reanudaciones en cada evento de enlace (cada ~2,5 s un texto de 37 trozos): primero la prueba de la
           // vuelta de pendientes; en cuanto confirma algo se quita la espera y esto sigue (ble_messages, vuelta de prueba)
           var zb = self.ble && self.ble._resendBackoff && self.ble._resendBackoff.get(cid);
-          if (zb && zb.n >= 1 && !hints.has(cid)) return;
+          if (zb && zb.n >= 1 && (zb.dormido || !hints.has(cid))) return; // Z dormido: con el nativo diciendo «dormido», ni con pista
           self._resumeSeen.add(tx.transferId);
           self._resumeQueue.push({ cid: cid, tx: tx, contactDeviceId: contact.deviceId });
         });
