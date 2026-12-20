@@ -10,10 +10,11 @@
 - cabezaci APR (5a5ab6d): entra a NEXOCHAT SOLO tras publicar f1r2c/E3 y S#6. No empujar tests/ a NEXOCHAT con rev/* verdes esperando (obliga a rehacer previas).
 - Vigilante: send_later a sí misma cada 15 min (list_sessions; freno_ctx; A/B/validador >250k, revisora >240k totales → relevo). Gasto 12:50: B32 $5,2/65 min.
 
-## Ahora — A (A29 session_011rdCWXLQSunCYsMzWenNVq, 20-12 13:45 UTC; APK 3543 publicada, en prueba #91)
-- S#6 claude/s20-s6 (local, sin empujar: el push de la rama antes de rev/* deja el CI sin correr): CI #3545 rojo → roja 15510d4 avisocalmo + arreglo c3c6b93 (aviso calmo z1000, también pinviejo) + zonafuera F6c (7664652). Falta: previa → revisar → APR del diff nuevo.
-- #95b previa OK 0af5155 (sin empujar): candado android/app/,plugins/,src/ui/ → revisar tras S#6. cabezaci APR (no entra a NEXOCHAT hasta publicar f1r2c y S#6).
-- Después: #96b aa9a48f (merge NEXOCHAT local 0a9abca), p1sb 4a96739 (detalle: «A27 RELEVO» en docs/traspaso_historia.md).
+## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
+- S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
+- TRAMPA: no empujes la rama claude/ con el mismo sha que vas a mandar a rev/* (GitHub no lanza el CI: 0 runs en 5a34f3a, cd4b543). Rehaz el merge con NEXOCHAT de 1er padre: `git commit-tree HEAD^{tree} -p origin/NEXOCHAT -p <rama>` y reset --soft. Guarda: claude/s20-cabezaci (APR; entra a NEXOCHAT tras publicar f1r2c y S#6).
+- #95b claude/s20-95b (previa OK 0af5155; NEXOCHAT avanzó: rehacer previa): candado `android/app/,plugins/,src/ui/`. Luego #96b (claude/s20-96b, merge local hecho) y p1sb (claude/s20-p1sb). Worktrees se pierden: `git worktree add` + `ln -s` de node_modules (npm ci --ignore-scripts en el repo principal).
+- NOVEDADES: cada rama necesita «### APK 3543» en el historial (script en commit d694ce4 de #95b).
 
 ## Ahora — B RELEVO (B32 session_011rdCWTuFXNk7R93NBqA2GZ sale 20-12 13:35 UTC, ~225k totales) — para B33
 - **F1 E3 claude/s20-f1e3b 3c8c699** = f1r2 (d27c23c) + NEXOCHAT + E3 r1–r3 (APR revisora; t0 de NetBgPresTest arreglado 6a) + r3′ c1: roja P15 b374e5a (presoculta.js, _bgConfig sin identidad borra) + arreglo 3c8c699 (_presBgSync antes del !me()); zona VERDE 9eeb53b34c. Falta: `subir.js previa` → candado --archivos plugins/nexo-ble/,src/net/ → `revisar` → soltar → CI → publicar (publica f1r2 y E3 juntos). rev/3f380f0 SUPERADA (no publicar; descartar).
