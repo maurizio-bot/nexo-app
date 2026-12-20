@@ -7,6 +7,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Arreglado: con la pantalla apagada, un contacto por Bluetooth que dejó de responder ya no se queda «conectado» sin fin: se nota en segundos y el mensaje sale por otro camino.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
