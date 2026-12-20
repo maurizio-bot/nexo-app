@@ -85,6 +85,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var adoptedAt = 0L
         // F1 E4 (#28/#36): el otro avisó que se duerme ({"h":3,"z":1}, solo tras comprobar la conexión): plazo largo (DOZE_DEAD_MS)
         @Volatile var peerDoze = false
+        @Volatile var pendingDoze = false // CAMBIOS (b): su z:1 llegó antes de comprobarlo; cuenta al comprobarlo (markVerified)
         @Volatile var lastPing = 0L
         private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
@@ -186,6 +187,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it, "cierre propio") } }
 
     fun isUp(nx: String): Boolean = conns.containsKey(nx.lowercase())
+    // F1 E4 (condición 1 revisora / e2 validador): SIN keepalive TCP (en Android sondea a las ~2 h, y TCP_KEEPIDLE no está en todas las API):
+    // un par dormido que de verdad se fue se cubre con e1 (no es camino listo: lo nuevo va por BT/NET) + el tope de 10 min sin byte real.
     // F1 E4 (e1 del validador): un par dormido avisado NO es camino listo para lo nuevo (un socket medio abierto acepta escrituras en el
     // búfer sin fallar): lo nuevo sale por BT/NET; vuelve a estar listo con z:0 o cualquier byte suyo que no sea el aviso.
     fun isReady(nx: String): Boolean = conns[nx.lowercase()]?.let { !it.peerDoze } == true
@@ -255,12 +258,19 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     if (f.startsWith("{\"h\":0,")) { c.write("{\"h\":2," + f.substring(7)); continue }
                     // F1 E4: aviso de sueño del otro; solo cuenta de una conexión ya comprobada (un extraño de la red no alarga plazos)
                     // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)
-                    if (f.startsWith("{\"h\":3,")) { c.lastRx = antes; if (c.verified) { c.peerDoze = f.contains("\"z\":1"); if (!c.peerDoze) c.lastRx = clock() }; continue }
+                    if (f.startsWith("{\"h\":3,")) {
+                        c.lastRx = antes; val z = f.contains("\"z\":1")
+                        if (c.verified) { c.peerDoze = z; if (!z) c.lastRx = clock() } else c.pendingDoze = z
+                        continue
+                    }
                     if (f.startsWith("{\"h\":2,")) {
                         val ts = f.substringAfter("\"ts\":").trimEnd('}').toLongOrNull()
                         if (ts != null) { val r = c.lastRx - ts; c.rtt = if (c.rtt < 0) r else (c.rtt * 3 + r) / 4 }
                         continue
                     }
+                    // CAMBIOS (a): un mensaje suyo = despierto (su z:0 se perdió). Ni su latido h:0 ni su pong h:2: el dormido los contesta
+                    // desde el nativo con la CPU despertada un instante por el paquete (WifiLock) y luego vuelve a dormir → otra vez 31 s
+                    if (c.peerDoze) c.peerDoze = false
                     listener.onMessage(nx, f)
                 }
             } catch (e: Exception) {
@@ -308,6 +318,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun markVerified(nx: String) {
         val c = conns[nx.lowercase()] ?: return
         val nuevo = !c.verified; c.verified = true
+        if (nuevo && c.pendingDoze) { c.peerDoze = true; c.pendingDoze = false }
         if (nuevo && dozing) Thread({ try { c.write("{\"h\":3,\"z\":1}") } catch (e: Exception) { } }, "nexo-lan-doze").apply { isDaemon = true }.start()
     }
     fun isVerified(nx: String): Boolean = conns[nx.lowercase()]?.verified == true

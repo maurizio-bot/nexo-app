@@ -172,6 +172,8 @@ class LanHubDozeTest {
         assertFalse(a.isReady("nxbbbbbbbb"))
         frame(out, """{"h":0,"ts":1}"""); Thread.sleep(200)
         assertFalse(a.isReady("nxbbbbbbbb"), "su latido no lo despierta")
+        frame(out, """{"h":2,"ts":1}"""); Thread.sleep(200)
+        assertFalse(a.isReady("nxbbbbbbbb"), "su pong tampoco (lo contesta el nativo del dormido con la CPU despertada un instante)")
         frame(out, """{"m":"hola"}"""); Thread.sleep(200)
         assertTrue(a.isReady("nxbbbbbbbb"), "un mensaje suyo sí (z:0 perdido)")
         s.close(); a.stop()
