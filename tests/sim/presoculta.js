@@ -11,7 +11,7 @@
 //  P8 n2 rollback: tras ver un cert con desde D, uno con desde < D → no;  P9 n2 Fénix: cert de la identidad anterior → no
 //  P10 n4: 10 min de avisos bg → alcanza sigue true y presV falso
 //  P11 único consumidor: «cert»/«is2» solo aparecen en net_pres.js dentro de _presSigOk
-//  P12 r2: aviso bg no se entrega como saludo · P13 r1: contacto borrado → presK nueva al nativo ya · P14 r3: sin identidad → borra config nativa
+//  P12 r2: aviso bg no se entrega como saludo · P13 r1: contacto borrado → presK nueva al nativo ya · P14 r3: sin identidad → borra config nativa · P15 r3′: lo mismo por _bgConfig
 //  P7 app muerta (sin aviso): a los 300 s ya no se le oye por NET (oidoAhora falso), a los 200 s sí
 // Uso: node presoculta.js
 'use strict';
@@ -113,6 +113,13 @@ const { importSrc } = require('./srcmod');
       net.state.presSub = { nx: 'nxa0000001', idp: 'X', sub: 'S', desde: 1, hasta: Date.now() + 3 * DIA, cert: 'C' };
       try { await net._presBgSync(); } finally { global.window.Capacitor = ocap; }
       ok('P14_sin_identidad_borra_config_nativa', llam.some((o) => o && o.borrar === true) && !llam.some((o) => o && o.presK), JSON.stringify(llam).slice(0, 200)); }
+    // P15 (CAMBIOS r3′ validador): por el camino REAL (_bgConfig, que sale antes si no hay identidad) el nativo también se borra
+    { const net = mk(), llam = []; const ocap = global.window.Capacitor;
+      global.window.Capacitor = { Plugins: { NexoBLE: { netBgPres: async (o) => { llam.push(o); return { sub: 'S' }; }, netBgConfig: async () => ({}) } } };
+      net.state.presSub = { nx: 'nxa0000001', idp: 'X', sub: 'S', desde: 1, hasta: Date.now() + 3 * DIA, cert: 'C' };
+      net.me = () => null;
+      try { await net._bgConfig(); await new Promise((r) => setTimeout(r, 20)); } finally { global.window.Capacitor = ocap; }
+      ok('P15_bgConfig_sin_identidad_borra_config_nativa', llam.some((o) => o && o.borrar === true), JSON.stringify(llam).slice(0, 200)); }
     const p6a = await aviso(mk(), { comoIs: 'sub' });
     ok('P6_firma_de_subllave_como_identidad_no', !creido(p6a), 'presT=' + p6a.presT);
     const p6b = await aviso(mk(), { comoIs: 'cert' });
