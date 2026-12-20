@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "12bc0ee7-e971-59be-bd2f-b30ede8cda83",
-   "tema": "s20-f1r",
-   "archivos": [
-    "plugins/",
-    "tests/"
-   ],
-   "at": "2026-12-20T10:42:36.260Z",
-   "vivo": "2026-12-20T10:42:36.260Z"
-  }
- ]
+ "paquetes": []
 }
