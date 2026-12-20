@@ -38,17 +38,22 @@ const { importSrc } = require('./srcmod');
       ok('u1_dormido_arma_espera_de_prueba', !!bo && bo.n >= 1 && bo.dormido === true && bo.until > Date.now() && bo.until - Date.now() <= 120000, JSON.stringify(bo));
       ok('u1_el_flujo_parado_avisa_como_espera', !!sBle.err && /ACK timeout/.test(sBle.err.message), String(sBle.err && sBle.err.message));
       ok('u2_otros_caminos_siguen', sNet.aborted === false && sLan.aborted === false); }
-    // ub: reanudación con pista y espera «dormido» vigente → no se encola
+    // ub: reanudación con pista y espera «dormido» vigente → no se encola; contraprueba: la misma pista sin «dormido» sí (3058, la pista vale)
     { const { ackResume } = await importSrc('ui/ble_ack_resume.js');
-      const ack = Object.assign(Object.create(BleAckSystem.prototype), ackResume);
-      const tx = { transferId: 't1', status: 'pending', type: 'chat', meta: {} };
-      Object.assign(ack, { ble: { _resendBackoff: new Map([[NX, { n: 1, until: Date.now() + 60000, dormido: true }]]), getBLEContacts: () => [{ nexoId: NX, deviceId: MAC }] },
-        _resumeQueue: [], _resumeSeen: new Set(), _resumeFail: new Map(), _resumeActive: 0, _resumeHint: new Set(), _blobBusyFor: () => null,
-        _dropDeliveredTransfers: (c, l) => Promise.resolve(l), _pumpResume: noop, _resolveNexoId: () => NX });
-      window.vaultGetPendingOutgoingTransfers = () => Promise.resolve([tx]);
-      try { ack.resumeOutgoingTransfers(MAC); } catch (e) { /* */ }
-      await new Promise((res) => setTimeout(res, 400));
-      ok('ub_pista_no_rearranca_al_dormido', ack._resumeQueue.length === 0, 'cola=' + ack._resumeQueue.length); }
+      const corre = async (zb) => {
+        const ack = Object.assign(Object.create(BleAckSystem.prototype), ackResume);
+        const tx = { transferId: 't1', status: 'pending', type: 'chat', meta: {} };
+        Object.assign(ack, { ble: { _resendBackoff: new Map([[NX, zb]]), getBLEContacts: () => [{ nexoId: NX, deviceId: MAC }] },
+          outgoingStreams: new Map(), _resumeQueue: [], _resumeSeen: new Set(), _resumeFail: new Map(), _resumeActive: 0, _resumeHint: new Set(), _blobBusyFor: () => null,
+          _dropDeliveredTransfers: (c, l) => Promise.resolve(l), _pumpResume: noop, _resolveNexoId: () => NX });
+        window.vaultGetPendingOutgoingTransfers = () => Promise.resolve([tx]);
+        ack.resumeOutgoingTransfers(MAC);
+        await new Promise((res) => setTimeout(res, 300));
+        if (ack._resumeScanTimer) clearTimeout(ack._resumeScanTimer);
+        return ack._resumeQueue.length;
+      };
+      const dorm = await corre({ n: 1, until: Date.now() + 60000, dormido: true }), pista = await corre({ n: 1, until: Date.now() + 60000 });
+      ok('ub_pista_no_rearranca_al_dormido', dorm === 0 && pista === 1, 'dormido=' + dorm + ' contraprueba=' + pista); }
     // u4: el ✓ del puente (relé) no borra la espera del camino directo (lectura del código de la vuelta)
     { const fs = require('fs'), path = require('path'), { buildDir } = require('./srcmod');
       const s = fs.readFileSync(path.join(buildDir, 'src/ui/ble_messages.js'), 'utf8').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
