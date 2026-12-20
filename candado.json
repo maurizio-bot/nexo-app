@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "c28b0566-8a4d-52bb-870a-1043e881c042",
+   "tema": "s20-f1e3b",
+   "archivos": [
+    "src/",
+    "plugins/",
+    "tests/"
+   ],
+   "at": "2026-12-20T18:38:07.272Z",
+   "vivo": "2026-12-20T18:38:07.272Z"
+  }
+ ]
 }
