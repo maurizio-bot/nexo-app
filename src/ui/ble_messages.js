@@ -227,7 +227,12 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // otro camino directo LISTO (Wi-Fi local comprobado, otro enlace Bluetooth, internet), no se espera hasta 2 min: la vuelta sale ya y
     // empieza por UNA prueba (bo.n ≥ 1, 3058), así que no hay ráfaga. Sin camino nuevo, la espera de siempre.
     var camNuevo = bo && Date.now() < bo.until && bo.cam ? self._resendCamino(nexoId) : 'sin';
-    if (bo && Date.now() < bo.until && !(camNuevo !== 'sin' && camNuevo !== bo.cam)) {
+    // Z dormido (CAMBIOS 8a43f10 1–2): la pausa «dormido» es del BLUETOOTH a nx, de cualquier enlace (cam 'ble:<mac>' por prefijo: un
+    // enlace aún listo no es «camino nuevo»); sin enlace directo (relé, buzón) la vuelta sale (no se recorta camino); si esa falla, su
+    // propia espera (cam 'sin') la frena como siempre
+    var famCam = function(c) { return /^ble/.test(String(c)) ? 'ble' : c; };
+    var pasa = bo && bo.dormido ? (famCam(camNuevo) !== 'ble' && famCam(bo.cam) === 'ble') : (camNuevo !== 'sin' && camNuevo !== bo.cam);
+    if (bo && Date.now() < bo.until && !pasa) {
       if (!bo.timer) {
         console.log('[BLEInterface] ' + nxKey + ': no confirma lo reenviado; próxima vuelta en ' + Math.round((bo.until - Date.now()) / 1000) + ' s');
         bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nexoId); }, bo.until - Date.now() + 50);
@@ -247,11 +252,15 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var finish = function() {
       if (self._resendRun.get(nxKey) !== run) return;
       self._resendRun.delete(nxKey);
-      if (run.ok > 0 || run.noAck === 0 || run.other > 0) self._resendBackoff.delete(nxKey);
+      if (run.relay && run.ok > 0) { /* Z dormido d3: el ✓ del puente (relé) no borra la espera del camino directo */ }
+      // Z dormido: solo un ✓ de su app (ok) quita la pausa; una vuelta sin nada que confirmar (buzón, nada salió) no la borra
+      else if (run.ok > 0 || ((run.noAck === 0 || run.other > 0) && !((self._resendBackoff.get(nxKey) || {}).dormido))) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común
+        b.n = Math.min(b.n + 1, 8); b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común (deb6ecb b: n con tope)
         self._resendBackoff.set(nxKey, b);
+        // Z dormido (CAMBIOS 2): la prueba no confirmó → la siguiente se arma sola (sin red ni avisos nadie más despierta la vuelta)
+        if (b.dormido && !b.timer) b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, b.until - Date.now() + 50);
         // 3020: síntoma para el diagnóstico automático (una vez por racha: al llegar a la 3.ª vuelta sin confirmar)
         if (b.n === 3) _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, 3 vueltas' });
       }
@@ -438,7 +447,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           if (self.relay) self.relay.discover(nexoId);
         } else {
           deviceId = rh.deviceId;
-          relayDst = _normId(nexoId);
+          relayDst = _normId(nexoId); run.relay = true;
           console.log('[JUMP] Reenviando', pending.length, 'pending para', nexoId, 'por', rh.via);
           pending.forEach(function(m) { self._noteRelayedOut(m.msgId || m.messageId || m.id, relayDst); });
         }
@@ -458,6 +467,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         if (!probe) return false;
         probe = false;
         if (run.ok > 0) {
+          if (direct) self._resendBackoff.delete(nxKey); // Z dormido: confirmó la prueba → la reanudación con pista ya no espera
           if (direct && self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') { try { self.ackSystem.resumeOutgoingTransfers(deviceId); } catch (e) {} }
           return false;
         }

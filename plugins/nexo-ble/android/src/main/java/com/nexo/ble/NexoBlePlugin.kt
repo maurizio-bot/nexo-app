@@ -401,7 +401,7 @@ class NexoBlePlugin : Plugin() {
             pipHeld = false
             if (!appInBackground) { remLog("INFO", "LIFECYCLE", "vuelve de la miniatura de la videollamada: la app nunca estuvo en segundo plano (sin reconectar ni vaciar colas)"); return }
         }
-        appInBackground = false
+        appInBackground = false; NetBgPres.oculta = false
         if (BleService.inCall && !BleService.fgsState.startsWith("micrófono")) {
             callFgs = callForeground(true)
             remLog("INFO", "CALL", "Servicio en llamada al volver a la app: $callFgs")
@@ -453,7 +453,7 @@ class NexoBlePlugin : Plugin() {
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true
+        appInBackground = true; NetBgPres.oculta = true
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al
@@ -713,6 +713,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
 
     @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
+    @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
     @PluginMethod fun netOutboxDrop(call: PluginCall) = netOutboxDropImpl(call)
