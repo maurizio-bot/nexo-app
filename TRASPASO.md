@@ -3,12 +3,12 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora RELEVO (V4vES2r sale 20-12 13:24 UTC, 143k propios; la sucesora la archiva)
-- Sesiones: A29 session_011rdCWXLQSunCYsMzWenNVq · B32 session_011rdCWTuFXNk7R93NBqA2GZ (~200k: relevo a 250k totales) · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa.
-- F1 E3: CAMBIOS r3 (APROBACIONES 13:22 + validador bd5073b): borrar sin sesión (_bgConfig sale con !me, net_link.js:602), NET apagado y Fénix; rojas por caso. rev/3f380f0 (f1r2c+E3) NO se publica sin eso; re-revisar solo el diff nuevo de B32.
-- S#6: CI 3545 rev/07bdc2c ROJO; causa A29: aviso «Crea tu PIN» tapaba capas (roja 15510d4 avisocalmo.js); arreglo en curso. #95b previa (MAX_PAT 3 ya en ca8aa84).
-- cabezaci APR (5a5ab6d): entra a NEXOCHAT SOLO tras publicar f1r2c/E3 y S#6. No empujar tests/ a NEXOCHAT con rev/* verdes esperando (obliga a rehacer previas).
-- Vigilante: send_later a sí misma cada 15 min (list_sessions; freno_ctx; A/B/validador >250k, revisora >240k totales → relevo). Gasto 12:50: B32 $5,2/65 min.
+## Ahora — Revisora (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui, desde 20-12 13:20 UTC)
+- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN · B33 session_011rdCWUsyfnvpRMktTuakJn · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Archivadas: V4vES2r, B32, A29 (todo subido).
+- S#6 claude/s20-s6b rev/2cac877 (CI #3547): CAMBIOS 128187b (doble aviso por timer no cancelado; espera sin fin con capa fixed permanente). No publicar hasta re-revisar el commit nuevo de A30.
+- F1 E3 claude/s20-f1e3b: roja r3′ c2 P16 2a2d730 (B33) vista; falta previa (ROJA OK + ZONA OK) → APR r3′ → PIDE CONF validador → revisar → CI → publicar. rev/3f380f0 superada.
+- cabezaci APR (5a5ab6d): entra a NEXOCHAT solo tras publicar f1e3b y S#6.
+- Vigilante: send_later cada 15 min (freno_ctx; A/B/validador >250k, revisora >240k → relevo). Aviso al coordinador por send_message negado por el clasificador 14:14: va por aquí.
 
 ## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
 - S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
