@@ -47,6 +47,9 @@ const { importSrc } = require('./srcmod');
   x = await put(base(5, { pz: pz(I, PB) })); ok('5_ep_mayor_pbkdf2_rechazado', x.ep === 4 && x.pz.kdf === A2);
   x = await put(base(5, { pz: pz(I, A2, '33'.repeat(16)), gs: [ME, G3] })); ok('6_ep_mayor_legitimo', x.ep === 5 && x.pz.s === '33'.repeat(16) && x.gs.indexOf(G3) >= 0);
   x = await put(base(4, { pz: pz(I, A2) }), true); ok('7_misma_ep_rellena_lo_que_faltaba', !!(x.pz && x.pz.i === I));
+  x = await put(base(5, {})); ok('10_ep_mayor_sin_pz_rechazado', x.ep === 4 && !!x.pz && x.pz.i === I, JSON.stringify(x.pz)); // revisora 20-12 (1): no borra el PIN
+  { const KW = { i: 2, v: 'ab'.repeat(32), ep: 4 };
+    x = await put(base(4, { pz: pz(I, A2), kw: KW })); ok('11_misma_ep_rellena_kw_faltante', !!(x.kw && x.kw.v === KW.v && x.kw.i === 2), JSON.stringify(x.kw)); }
   // 8 teléfono nuevo: la lista gs de trozos por internet (aunque dos claves coincidan en pz) no manda 'fq' a nadie; la de cerca sí
   const f = F.createFenix(ble([])); f.roto = {};
   const P = pz(I, A2);
