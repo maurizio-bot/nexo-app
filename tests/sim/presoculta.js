@@ -11,6 +11,7 @@
 //  P8 n2 rollback: tras ver un cert con desde D, uno con desde < D → no;  P9 n2 Fénix: cert de la identidad anterior → no
 //  P10 n4: 10 min de avisos bg → alcanza sigue true y presV falso
 //  P11 único consumidor: «cert»/«is2» solo aparecen en net_pres.js dentro de _presSigOk
+//  P12 r2: aviso bg no se entrega como saludo · P13 r1: contacto borrado → presK nueva al nativo ya · P14 r3: sin identidad → borra config nativa
 //  P7 app muerta (sin aviso): a los 300 s ya no se le oye por NET (oidoAhora falso), a los 200 s sí
 // Uso: node presoculta.js
 'use strict';
@@ -92,6 +93,26 @@ const { importSrc } = require('./srcmod');
     { const src = fs.readFileSync(path.join(buildDir, 'src', 'net', 'net_pres.js'), 'utf8');
       const ini = src.indexOf('_presSigOk('), fin = src.indexOf('\n  },', ini), fuera = src.slice(0, ini) + src.slice(fin);
       ok('P11_cert_is2_solo_en_presSigOk', ini > 0 && /is2/.test(src.slice(ini, fin)) && !/\bis2\b|\.cert\b/.test(fuera), 'ini=' + ini); }
+    // P12 (CAMBIOS r2): el aviso bg lo arma el nativo SIN los campos del saludo → no se entrega como saludo (borraría gw, pk, lr… del par);
+    // solo renueva presT/presBgT
+    { const net = mk(); let entregas = 0; net._deliver = () => { entregas++; };
+      const pe = await aviso(net, {});
+      ok('P12_aviso_bg_no_se_entrega_como_saludo', entregas === 0 && pe.presT > 0 && pe.presBgT > 0, 'entregas=' + entregas + ' presT=' + pe.presT + ' bgT=' + pe.presBgT); }
+    // P13 (CAMBIOS r1): contacto borrado con la app oculta → el nativo recibe la presK NUEVA en ese mismo evento (no hasta 30 min después)
+    { const ls = {}, oadd = global.window.addEventListener;
+      global.window.addEventListener = (t, f) => { ls[t] = f; };
+      const net = mk(); net._presEv = false; net._presInit(); global.window.addEventListener = oadd;
+      const vieja = net._presKey().b64; net._presBgAt = Date.now(); let conK = null;
+      net._presBgSync = async function () { conK = this.state.presK; };
+      if (ls['nexo:ble:contactRemoved']) ls['nexo:ble:contactRemoved']({ detail: { nexoId: NX } });
+      await new Promise((res) => setTimeout(res, 0));
+      ok('P13_contacto_borrado_reenvia_presK_nueva', !!conK && conK !== vieja && net._presBgAt === 0, 'conK=' + !!conK + ' cambio=' + (conK !== vieja) + ' at=' + net._presBgAt); }
+    // P14 (CAMBIOS r3): sin identidad (cuenta borrada/movida, Fénix a medias) la app BORRA la config del nativo (no sigue publicando)
+    { const net = mk(), llam = []; const ocap = global.window.Capacitor;
+      global.window.Capacitor = { Plugins: { NexoBLE: { netBgPres: async (o) => { llam.push(o); return { sub: 'S' }; } } } };
+      net.state.presSub = { nx: 'nxa0000001', idp: 'X', sub: 'S', desde: 1, hasta: Date.now() + 3 * DIA, cert: 'C' };
+      try { await net._presBgSync(); } finally { global.window.Capacitor = ocap; }
+      ok('P14_sin_identidad_borra_config_nativa', llam.some((o) => o && o.borrar === true) && !llam.some((o) => o && o.presK), JSON.stringify(llam).slice(0, 200)); }
     const p6a = await aviso(mk(), { comoIs: 'sub' });
     ok('P6_firma_de_subllave_como_identidad_no', !creido(p6a), 'presT=' + p6a.presT);
     const p6b = await aviso(mk(), { comoIs: 'cert' });

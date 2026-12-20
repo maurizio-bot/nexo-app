@@ -90,4 +90,24 @@ class NetBgPresTest {
         assertFalse(NetBgPres.config(k, "MISUB", cert, 1_000L, 400L, 500L), "ya vencido")
         assertFalse(NetBgPres.config(Base64.getEncoder().encodeToString(ByteArray(31)), "MISUB", cert, 1_000L, 2_000L, 500L), "presK ≠ 32 bytes")
     }
+
+    // CAMBIOS r3 (validador 20-12): la config no se queda para siempre. La app la BORRA (otra cuenta, Fénix, sin identidad ni contactos)
+    // y una config que no vale tampoco deja publicando la anterior (falla cerrada).
+    @Test fun borrarYConfigInvalidaNoPublican() {
+        val ks = object : NetBgPres.Keys { override fun subPub() = "MISUB"; override fun firmar(msg: ByteArray): ByteArray? = ByteArray(64) { 7 } }
+        NetBgPres.keys = ks; NetBgPres.oculta = true
+        val k = Base64.getEncoder().encodeToString(presK); val cert = Base64.getEncoder().encodeToString(ByteArray(64))
+        val t0 = 10_000L; var n = 0
+        assertTrue(NetBgPres.config(k, "MISUB", cert, 1_000L, t0 + 86400000L, t0))
+        NetBgPres.tick(t0, false) { n++; true }
+        assertEquals(1, n, "con config válida y app oculta, publica")
+        NetBgPres.borrar()
+        NetBgPres.tick(t0 + NetBgPres.EVERY_MS, false) { n++; true }
+        assertEquals(1, n, "borrada: no publica")
+        assertTrue(NetBgPres.config(k, "MISUB", cert, 1_000L, t0 + 86400000L, t0))
+        assertFalse(NetBgPres.config(k, "OTRA", cert, 1_000L, t0 + 86400000L, t0))
+        NetBgPres.tick(t0 + 2 * NetBgPres.EVERY_MS, false) { n++; true }
+        assertEquals(1, n, "una config que no vale borra la anterior (no sigue con la vieja)")
+        NetBgPres.oculta = false
+    }
 }
