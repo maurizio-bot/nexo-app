@@ -211,6 +211,21 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   r.V4_uno = { marcado: marked().join(','), cuenta: count(), acciones: items(), reacciones: $$(A, '#nexo-react-strip .mm-react').length, barra_abajo: !!$(A, '#nexo-select-bar.nx-sel-bar') && !$(A, '#nexo-select-bar').closest('#chat-header') };
   r.V4_uno_ok = r.V4_uno.marcado === 'cv_b2' && r.V4_uno.cuenta === '1 seleccionado' && r.V4_uno.reacciones === 6 && r.V4_uno.barra_abajo &&
     ['mm-reply', 'mm-forward', 'mm-copy', 'mm-star', 'mm-pin', 'mm-del-me'].every((c) => r.V4_uno.acciones.indexOf(c) >= 0) && !!$(A, '#nexo-msg-menu') && !!$(A, '#nexo-select-bar #nexo-msg-menu');
+  // V4 tira (dueño 20-12, 3555): al marcar, la fila de reacciones tapaba las acciones de la barra de abajo. Va en <body> (un ancestro
+  // con transform/filtro no la ancla a la barra) y nunca encima de la barra: mensaje alto bajo la cabecera (arriba no cabe, debajo cae
+  // sobre la barra) -> la fila queda por encima de la barra.
+  {
+    const d = A.win.document, st = d.getElementById('nexo-react-strip'), bar = d.getElementById('nexo-select-bar'), hd = d.getElementById('chat-header');
+    const bub = $$(A, '#messages-container .message[data-msg-id]').find((e) => e.dataset.msgId === 'cv_b2');
+    const R = (top, bottom) => () => ({ top, bottom, left: 10, right: 250, width: 240, height: bottom - top, x: 10, y: top });
+    const sv = [[bub, bub && bub.getBoundingClientRect], [bar, bar && bar.getBoundingClientRect], [hd, hd && hd.getBoundingClientRect]];
+    if (bub) bub.getBoundingClientRect = R(70, 600); if (bar) bar.getBoundingClientRect = R(560, 700); if (hd) hd.getBoundingClientRect = R(0, 60);
+    const mc = d.getElementById('messages-container'); if (mc) mc.dispatchEvent(new A.win.Event('scroll'));
+    const top = st ? parseInt(st.style.top, 10) : NaN;
+    r.V4_tira = { en_body: !!st && st.parentNode === d.body, dentro_barra: !!(st && st.closest('#nexo-select-bar')), top };
+    r.V4_tira_ok = r.V4_tira.en_body && !r.V4_tira.dentro_barra && top + 50 <= 560 && top >= 66;
+    sv.forEach(([e, f]) => { if (e) { if (f) e.getBoundingClientRect = f; else delete e.getBoundingClientRect; } });
+  }
   await tap(A, 'cv_b3');   // una línea del mismo bloque: solo esa
   r.V4_dos = { marcado: marked().join(','), cuenta: count(), menu_uno: !!$(A, '#nexo-msg-menu'), reacciones: $$(A, '#nexo-react-strip .mm-react').length,
     varios: $$(A, '#nexo-select-actions button').map((b) => b.id) };
@@ -221,7 +236,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   const laugh = $$(A, '#nexo-react-strip .mm-react').find((b) => b.textContent === '😂');
   click(A.win, laugh); await sleep(900);
   const mb2 = (await msgsOf(A, idB)).find((m) => m.msgId === 'cv_b2');
-  r.V4_reaccion = !!(mb2 && mb2.reactions && mb2.reactions[idA] === '😂') && !$(A, '#nexo-select-bar') && marked().length === 0;
+  r.V4_reaccion = !!(mb2 && mb2.reactions && mb2.reactions[idA] === '😂') && !$(A, '#nexo-select-bar') && !$(A, '#nexo-react-strip') && marked().length === 0;
   r.V4_reaccion_corta_bloque = cls(bubble(A, 'cv_b2')) === 'solo' && cls(bubble(A, 'cv_b1')) === 'solo';
   // Varios: destacar los dos y luego eliminarlos para mí
   await longPress(A, 'cv_s1'); await tap(A, 'cv_s2');
@@ -246,7 +261,7 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
   // Tras cerrar, un toque normal ya no marca
   await tap(A, 'cv_gap');
   r.V4_toque_normal = !$(A, '#nexo-select-bar') && marked().length === 0;
-  r.V4_ok = r.V4_uno_ok && r.V4_dos_ok && r.V4_vuelve_a_uno && r.V4_reaccion && r.V4_reaccion_corta_bloque && r.V4_destacar_varios && r.V4_quitar_destacado &&
+  r.V4_ok = r.V4_uno_ok && r.V4_tira_ok && r.V4_dos_ok && r.V4_vuelve_a_uno && r.V4_reaccion && r.V4_reaccion_corta_bloque && r.V4_destacar_varios && r.V4_quitar_destacado &&
     r.V4_eliminar_varios && r.V4_eliminado_ok && r.V4_cierra_x && r.V4_foto_sin_copiar && r.V4_atras && r.V4_toque_normal;
 
   // ---- V5: idiomas ----
