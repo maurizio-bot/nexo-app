@@ -266,13 +266,13 @@ export class NetLink {
       // = la red no lo da en línea; si después contesta su nativo, vuelve)
       var ido = p.presT && !p.presV && p.presT >= (p.lastRx || 0);
       var rx0 = p.lastRx || 0, sil = now - rx0 - (rx0 && typeof self._deafMs === 'function' ? self._deafMs(rx0, now) : 0); // a0: sin mis ratos sin relés
-      var up = sil < UP_MS && !ido && (self.online() || !!p.torUp);
+      var up = sil < UP_MS && !ido && (self.online() || !!p.torUp), oidoR = self.oidoAhora(nx); // #64/F1 (#42): las gracias solo para quien se OYÓ por reloj real
       // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
-      if (!up && p.up && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
+      if (!up && p.up && oidoR && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
       // 06-12: se perdieron TODOS los relés hace menos del margen (cambio de red: vuelven en ~1 s): nadie se da por caído aún (_peersDownSoon)
-      if (!up && p.up && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
+      if (!up && p.up && oidoR && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;
