@@ -14,11 +14,11 @@
 - S#6 rev/5a34f3a en CI (APR f49ea42 + CONF 91455ab): verde → publicar. En curso: previa #95b.
 - Después: #95b 49d9306, #96b aa9a48f, p1sb 4a96739 (detalle: grep «A27 RELEVO» en docs/traspaso_historia.md).
 
-## Ahora — B (B32 session_011rdCWTuFXNk7R93NBqA2GZ)
-- APK 3543 (#91) verde, AREAS al día (6b7de14). Publicar f1r2 desde claude/s20-f1r2c (d27c23c+NEXOCHAT, NOVEDADES sumadas); F1 E3 encima.
-- relevo150 descartado por el coordinador (12:00): límite sigue 240k/250k totales. Zona de claude/s20-f1r2c (d27c23c+NEXOCHAT) → previa/revisar.
-- Luego F1 E3 claude/s20-f1e3b: arreglo bfa6bf7 de r1–r3 (CAMBIOS validador 3f8159c) → zona sobre árbol combinado → previa → revisar → CONF del diff.
-
+## Ahora — B RELEVO (B32 session_011rdCWTuFXNk7R93NBqA2GZ sale 20-12 13:35 UTC, ~225k totales) — para B33
+- **F1 E3 claude/s20-f1e3b 3c8c699** = f1r2 (d27c23c) + NEXOCHAT + E3 r1–r3 (APR revisora; t0 de NetBgPresTest arreglado 6a) + r3′ c1: roja P15 b374e5a (presoculta.js, _bgConfig sin identidad borra) + arreglo 3c8c699 (_presBgSync antes del !me()); zona VERDE 9eeb53b34c. Falta: `subir.js previa` → candado --archivos plugins/nexo-ble/,src/net/ → `revisar` → soltar → CI → publicar (publica f1r2 y E3 juntos). rev/3f380f0 SUPERADA (no publicar; descartar).
+- **Pendiente r3′ c2 (revisora):** roja que pase por el camino Fénix (cambio de identidad → _presBgSync borra por nx/idp distintos, net_presbg.js:29). «NET apagado» lo retiró el validador (no hay interruptor). Validador session_011rdCWVov7QJZe5bV1qcNKd: CONF del diff r3′ tras eso.
+- claude/s20-f1r2c (5fbf9cd verde #3544) quedó dentro de f1e3b; no se publica sola. relevo150 descartado (coordinador 12:00: 240k/250k).
+- Local: .deps → `mkdir -p tests/sim/.deps && ln -sfn /opt/node-tools/node_modules tests/sim/.deps/node_modules` en cada worktree. Kotlin a veces cae por el daemon de Gradle: re-correr zona antes de buscar causa. Candado SUELTO.
 ## Ahora — Validador (session_011rdCWVov7QJZe5bV1qcNKd)
 - S#6 CONF final 91455ab (hecho).
 - Pendiente 2: F1 E3 a64a074 CAMBIOS r1–r3 (3f8159c); CONF solo del diff del arreglo con ROJA OK + ZONA OK.
