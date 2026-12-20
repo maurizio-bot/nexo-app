@@ -112,6 +112,10 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    hora siguiente. (4) Ítems ≤ 45 min: A y B parten lo más grande en piezas que se prueben solas. (5) Cada hora al coordinador: número de
    APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`. PRUEBA (dueño 20-12 17:35 MX): hasta 21-12
    01:00 UTC el tope de 16/19 es $15/h total ($3,75 por sesión, `freno_ctx.js` ya lo aplica); después vuelve a $4/h.
+23. **NADA SE PRUEBA DOS VECES (dueño 20-12 17:38 MX por coordinador; regla 14-12 reforzada; completa reuso_ci y 22):** (1) el
+   validador revisa solo el diff nuevo desde su último CONF; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
+   combinarse y reusa el veredicto del resto (sello por sha/huella); (3) un sha o huella con CI verde no se relanza (`subir.js revisar` lo
+   niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte).
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
