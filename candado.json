@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "0cb5c1b0-8ccc-5068-95f6-45e97b1d164d",
+   "tema": "p1sb",
+   "archivos": [
+    "src/fenix/",
+    "src/ui/ble_ack_resume.js",
+    "src/vault/e2e_proto.js"
+   ],
+   "at": "2026-12-20T18:08:38.937Z",
+   "vivo": "2026-12-20T18:08:38.937Z"
+  }
+ ]
 }
