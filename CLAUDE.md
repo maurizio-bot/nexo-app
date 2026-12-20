@@ -1,4 +1,4 @@
-**Regla de Maurizio, sin excepciones: revisora, A, B, validador y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Entre sesiones: send_message, commits, TRASPASO.md y docs/APROBACIONES.md. Gancho Stop de silencio en `.claude/settings.json`.**
+**Regla de Maurizio, sin excepciones: revisora, A, B, validador y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Entre sesiones: send_message, commits, TRASPASO.md y docs/APROBACIONES.md. Gancho Stop de silencio en `.claude/settings.json`. [candado: tests/sim/gancho_silencio.js]**
 
 # NEXO / Nexbeat — reglas VIGENTES (lo histórico: `docs/historial/CLAUDE_hasta_14-12.md`, solo con grep si hace falta)
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/nexo-ble`). Sesiones, pruebas y subida: `docs/REVISION.md`;
@@ -19,7 +19,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
 
 ## FOCO (dueño 14-12, 44 % del plan semanal sin cerrar nada grande) — manda sobre todo lo de abajo
 1. **Solo** cerrar 14 y 15 completos y los chicos 8, 9 y 12. Congelado hasta cerrar 14 y 15: 17, sin clave por NET, cola S, mejoras,
-   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
+   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda [candado: tests/sim/subir.js]: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
 2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
    esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO. **APK juntadas:** ver FOCO 13 (todo lo verde + APR por APK),
    cada una con su zona local verde antes de juntarlas. Nada de trenes grandes.
@@ -100,7 +100,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    y validador en el mismo turno en que la escribe, y vigila que la cumplan. Nunca pide al dueño ni al coordinador que avise a nadie.
 21. **GASTO SEGÚN DOCS OFICIALES (dueño 20-12 22:16 UTC por coordinador):** (1) procedimientos en skills (`relevo`, `subir`, `cruce`):
    CLAUDE.md solo el «qué». (2) Zona en segundo plano: su aviso de fin despierta; send_later solo para CI (≥ 15 min). (3) Gancho
-   PreToolUse `tests/sim/gancho_recorte.js` recorta a 100 líneas la salida de zona.js, gradle y logs de CI sin tubo propio. (4) Subagentes:
+   PreToolUse [candado: tests/sim/gancho_recorte.js] recorta a 100 líneas la salida de zona.js, gradle y logs de CI sin tubo propio. (4) Subagentes:
    lectura/búsqueda/logs con haiku; Kotlin y revisión en Opus. (5) Cero acuses de recibo ni «visto» (18 a). (6) `/effort` por paso no se
    puede cambiar dentro de una sesión: el esfuerzo se fija al abrirla.
 
@@ -113,9 +113,11 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`. PRUEBA (dueño 20-12 17:35 MX): hasta 21-12
    01:00 UTC el tope de 16/19 es $15/h total ($3,75 por sesión, `freno_ctx.js` ya lo aplica); después vuelve a $4/h.
 23. **NADA SE PRUEBA DOS VECES (dueño 20-12 17:38 MX por coordinador; regla 14-12 reforzada; completa reuso_ci y 22):** (1) el
-   validador revisa solo el diff nuevo desde su último CONF; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
+   validador revisa solo el diff nuevo desde su último CONF (`node tools/conf_diff.cjs <ítem> <sha>`) [candado: tools/conf_diff.cjs]; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
    combinarse y reusa el veredicto del resto (sello por sha/huella); (3) un sha o huella con CI verde no se relanza (`subir.js revisar` lo
-   niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte).
+   niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte). (5) Toda regla
+   comprobable lleva la marca «candado» con su script y entra en la tabla de `tests/sim/reglas.test.js` (CI rojo si falta); (2), (3) y el «solo
+   relanzar tras rojo con commit nuevo» son de A35 (subir.js/zona.js) y se marcan al entrar.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
@@ -125,17 +127,17 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
   a quien lleve > 10 min sin actividad (detalle: skill `cruce`).
 - **Cruce en anillo (dueño 20-12 13:10 MX, permanente):** revisora → A → B → validador → revisora; al cerrar cada turno, `tools/cruce.cjs`
   sobre la siguiente; solo hay mensaje si hay falla. Ver skill `cruce`.
-- **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos). Medir con `node tests/sim/freno_ctx.js`,
+- **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos). Medir con `node tests/sim/freno_ctx.js` [candado: tests/sim/freno_ctx.js],
   nunca estimar; antes del tope nadie se releva (`tests/sim/frenotope.js` lo vigila). Procedimiento de relevo: skill `relevo`.
 - **Arranque ligero (meta ≤ 40k al empezar; coordinador 20-12):** CLAUDE.md ya viene cargado; leer SOLO el bloque de tu rol de TRASPASO y
-  `docs/FOCO.txt`; lo demás, por grep. Guarda: `tests/sim/arranque_ligero.js`. Comandos exactos y TRASPASO: skill `relevo`.
+  `docs/FOCO.txt`; lo demás, por grep. Guarda [candado: tests/sim/arranque_ligero.js]. Comandos exactos y TRASPASO: skill `relevo`.
 - **Presupuesto de contexto de A y B: ≤ 50k propios por hora:** subagente para explorar y leer logs, `grep -n` + `sed -n` ≤ 40 líneas,
   Edit mínimo, mensajes de una línea. Los 5 puntos de lectura: skill `relevo`.
 - **Gasto:** máx. 11 % del límite semanal por día; se ahorran tokens, no minutos de CI; nunca parar por ahorrar.
 
 ## Probar y subir (procedimiento completo: skill `subir`)
 - **Pruebas locales SOLO `cd /home/user/nexo-app && node tests/sim/zona.js`** (en segundo plano; corre además las estáticas baratas); el CI de
-  `rev/*` (`subir.js revisar`) corre todo; NEXOCHAT solo publica. Fuera de zona, prepush/ci/fenix salen con error (`tests/sim/solo_ci.js`).
+  `rev/*` (`subir.js revisar`) corre todo; NEXOCHAT solo publica. Fuera de zona, prepush/ci/fenix salen con error [candado: tests/sim/solo_ci.js].
 - **Ciclo:** roja → zona verde → commit → NOVEDADES → candado → `subir.js revisar` → soltar candado → `send_later` ≥ 15 min solo para el CI →
   siguiente pendiente. Verde + APROBADO (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar. Candado solo para
   revisar/publicar. Sin trenes grandes. CI rojo: causa raíz y prueba roja primero, arreglo en commit NUEVO (sin amend). Nada espera en bucle.
