@@ -27,6 +27,11 @@ export var _hdOutbox = {};                  // msgId -> { cid, mime, b64 } (emis
 
 export var _hdInFlight = {};
 
+// G1 (F-3): «Preparando vídeo… N %» real mientras el respaldo en canvas recodifica (pct < 0: sin número)
+export function _setOwnPreparingPct(pct) {
+  var c = document.querySelector('#video-preparing .msg-content');
+  if (c) c.textContent = t('media_video_preparing', '🎬 Preparando vídeo…') + (pct >= 0 ? ' ' + pct + ' %' : '');
+}
 export function _showOwnPreparing(show) {
   var container = document.getElementById('messages-container');
   var ph = document.getElementById('video-preparing');
@@ -74,7 +79,7 @@ export function _sendVideo(blob, meta, chat) {
   var wdFirst = !wdOk ? Promise.resolve(null)
     : (videoNeedsAsk({ wdReach: true, fits: true }) ? askQ() : Promise.resolve('original')).then(function(q) {
       if (q !== 'ahorro') return cleanVideoBlob(blob);
-      return makePreview(blob, meta.duration).then(function(p) {
+      return makePreview(blob, meta.duration, { onProgress: _setOwnPreparingPct }).then(function(p) {
         if (p && !p.tooLong && p.size > 0) return _sendAhorro(p);
         console.log('[VIDEO] Ahorro sin previa (' + (p && p.tooLong ? 'largo' : 'no salió') + '): va el Original');
         return cleanVideoBlob(blob);
@@ -122,7 +127,7 @@ export function _sendVideo(blob, meta, chat) {
   var origP = (maxO > MAX_BLE_B64_BYTES && !(gsO && gsO.isGroup(contactId)) && originalFits(blob.size, maxO, MAX_HD_B64_BYTES) && /mp4|quicktime/i.test(mime))
     ? cleanVideoBlob(blob) : Promise.resolve(null);
   return origP.then(function(clean) {
-    if (!clean) return makePreview(blob, meta.duration);
+    if (!clean) return makePreview(blob, meta.duration, { onProgress: _setOwnPreparingPct });
     console.log('[VIDEO] Original limpio por Wi-Fi/internet sin previa (' + Math.round(clean.size / 1024) + ' KB)');
     return Promise.all([_blobToB64(clean), thumbOf(blob)]).then(function(r) {
       _showOwnPreparing(false);

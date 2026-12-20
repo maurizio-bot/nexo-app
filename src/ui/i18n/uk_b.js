@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Якість відео",
   vid_cal_original: "Оригінал (краща якість, більше даних)",
   vid_cal_ahorro: "Економія (легший)",
+  prof_photoq_title: "Якість фото",
+  prof_photoq_sub: "Авто: найкраща, яку витримає з'єднання. Висока витрачає більше даних, економія — менше.",
+  prof_photoq_auto: "Авто (рекомендовано)",
+  prof_photoq_alta: "Висока",
+  prof_photoq_ahorro: "Економія трафіку",
 };

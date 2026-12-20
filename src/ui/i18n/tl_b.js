@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Kalidad ng video",
   vid_cal_original: "Orihinal (pinakamataas na kalidad, mas maraming data)",
   vid_cal_ahorro: "Tipid (mas magaan)",
+  prof_photoq_title: "Kalidad ng larawan",
+  prof_photoq_sub: "Awtomatiko: ang pinakamagandang kaya ng koneksyon. Mas maraming data ang Mataas; mas kaunti ang Tipid.",
+  prof_photoq_auto: "Awtomatiko (inirerekomenda)",
+  prof_photoq_alta: "Mataas",
+  prof_photoq_ahorro: "Tipid sa data",
 };

@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Chất lượng video",
   vid_cal_original: "Gốc (chất lượng cao, tốn dữ liệu hơn)",
   vid_cal_ahorro: "Tiết kiệm (nhẹ hơn)",
+  prof_photoq_title: "Chất lượng ảnh",
+  prof_photoq_sub: "Tự động: tốt nhất mà kết nối chịu được. Cao tốn nhiều dữ liệu hơn; Tiết kiệm thì ít hơn.",
+  prof_photoq_auto: "Tự động (khuyên dùng)",
+  prof_photoq_alta: "Cao",
+  prof_photoq_ahorro: "Tiết kiệm dữ liệu",
 };

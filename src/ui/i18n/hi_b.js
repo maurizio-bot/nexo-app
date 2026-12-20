@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "वीडियो की गुणवत्ता",
   vid_cal_original: "मूल (बेहतर गुणवत्ता, ज़्यादा डेटा)",
   vid_cal_ahorro: "बचत (हल्का)",
+  prof_photoq_title: "फ़ोटो की गुणवत्ता",
+  prof_photoq_sub: "स्वचालित: कनेक्शन जितना संभाल सके उतनी सबसे अच्छी। उच्च ज़्यादा डेटा लेती है, बचत कम।",
+  prof_photoq_auto: "स्वचालित (सुझाया गया)",
+  prof_photoq_alta: "उच्च",
+  prof_photoq_ahorro: "डेटा बचत",
 };

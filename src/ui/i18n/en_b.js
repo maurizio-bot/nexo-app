@@ -754,4 +754,9 @@ export default {
   vid_cal_titulo: "Video quality",
   vid_cal_original: "Original (best quality, more data)",
   vid_cal_ahorro: "Saver (lighter)",
+  prof_photoq_title: "Photo quality",
+  prof_photoq_sub: "Automatic: the best the connection can carry. High uses more data; Saver, less.",
+  prof_photoq_auto: "Automatic (recommended)",
+  prof_photoq_alta: "High",
+  prof_photoq_ahorro: "Data saver",
 };

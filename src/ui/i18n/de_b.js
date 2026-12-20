@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Videoqualität",
   vid_cal_original: "Original (beste Qualität, mehr Daten)",
   vid_cal_ahorro: "Sparmodus (leichter)",
+  prof_photoq_title: "Fotoqualität",
+  prof_photoq_sub: "Automatisch: die beste, die die Verbindung schafft. Hoch braucht mehr Daten, Sparmodus weniger.",
+  prof_photoq_auto: "Automatisch (empfohlen)",
+  prof_photoq_alta: "Hoch",
+  prof_photoq_ahorro: "Datensparmodus",
 };

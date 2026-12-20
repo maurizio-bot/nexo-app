@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "جودة الفيديو",
   vid_cal_original: "الأصلي (أعلى جودة، بيانات أكثر)",
   vid_cal_ahorro: "توفير (أخف)",
+  prof_photoq_title: "جودة الصور",
+  prof_photoq_sub: "تلقائي: أفضل ما يتحمله الاتصال. العالية تستهلك بيانات أكثر، والتوفير أقل.",
+  prof_photoq_auto: "تلقائي (مستحسن)",
+  prof_photoq_alta: "عالية",
+  prof_photoq_ahorro: "توفير البيانات",
 };

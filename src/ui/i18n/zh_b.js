@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "视频质量",
   vid_cal_original: "原画（画质最佳，流量更多）",
   vid_cal_ahorro: "节省（更轻量）",
+  prof_photoq_title: "照片质量",
+  prof_photoq_sub: "自动：连接能承载的最佳质量。高质量耗费更多流量，省流量则更少。",
+  prof_photoq_auto: "自动（推荐）",
+  prof_photoq_alta: "高",
+  prof_photoq_ahorro: "省流量",
 };

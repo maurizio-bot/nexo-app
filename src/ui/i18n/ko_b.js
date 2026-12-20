@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "동영상 화질",
   vid_cal_original: "원본 (최고 화질, 데이터 더 사용)",
   vid_cal_ahorro: "절약 (더 가볍게)",
+  prof_photoq_title: "사진 화질",
+  prof_photoq_sub: "자동: 연결이 감당할 수 있는 최고 화질. 높음은 데이터를 더, 절약은 덜 씁니다.",
+  prof_photoq_auto: "자동(권장)",
+  prof_photoq_alta: "높음",
+  prof_photoq_ahorro: "데이터 절약",
 };

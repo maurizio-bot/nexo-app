@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "คุณภาพวิดีโอ",
   vid_cal_original: "ต้นฉบับ (คุณภาพสูงสุด ใช้ข้อมูลมากกว่า)",
   vid_cal_ahorro: "ประหยัด (เบากว่า)",
+  prof_photoq_title: "คุณภาพรูปภาพ",
+  prof_photoq_sub: "อัตโนมัติ: ดีที่สุดที่การเชื่อมต่อรับได้ สูงใช้ข้อมูลมากขึ้น ประหยัดใช้น้อยลง",
+  prof_photoq_auto: "อัตโนมัติ (แนะนำ)",
+  prof_photoq_alta: "สูง",
+  prof_photoq_ahorro: "ประหยัดข้อมูล",
 };

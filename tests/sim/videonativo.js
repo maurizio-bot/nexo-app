@@ -135,7 +135,7 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
       calls.prev = 0; calls.att = []; calls.sentFile = []; calls.hd = null;
       for (const k of Object.keys(S._hdOutbox)) delete S._hdOutbox[k];
       globalThis.bleInterface = mkBle(o.net !== false, !!o.wd);
-      globalThis.NEXO_makeVideoPreview = (b) => { calls.prev++; return Promise.resolve(prevFn()); };
+      globalThis.NEXO_makeVideoPreview = (b, d, o) => { calls.prev++; calls.prevOpts = o; return Promise.resolve(prevFn()); };
       S.videoSendUse({ _sendAttachment: (kind, b64, meta, opt) => { calls.att.push({ kind, b64, meta, opt }); return 'm1'; }, _handleIncomingMessage() {}, _sendFileFor(c, m, k, b64, meta) { calls.sentFile.push({ b64, meta }); }, _updateMessageStatus() {}, _updateMessageStorageStatus() {} });
       await S._sendVideo(blob, { once: true, duration: 5 }, { cid: 'nxb0000002' });
       await new Promise((res) => setTimeout(res, 80));
@@ -203,6 +203,11 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
     const s4 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
     r.G4_original_igual = calls.prev === 0 && !!s4 && !has(s4, '©xyz') && calls.att[0].meta.wdOnly === true;
     delete globalThis.NEXO_askVideoQuality;
+    // I3 (F-3): el envío pasa opts.onProgress a la previa (para «Preparando vídeo… N %») por Bluetooth y en Ahorro
+    await mkRun(orig, { net: false }, webm);
+    const i3a = !!calls.prevOpts && typeof calls.prevOpts.onProgress === 'function';
+    ask('ahorro'); await mkRun(orig, { net: true, wd: true }, webm); delete globalThis.NEXO_askVideoQuality;
+    r.I3_progreso_pasado = i3a && !!calls.prevOpts && typeof calls.prevOpts.onProgress === 'function';
   }
 
   // ---- nativo: contrato de salida, fallback y contadores ----

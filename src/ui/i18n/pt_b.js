@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Qualidade do vídeo",
   vid_cal_original: "Original (mais qualidade, mais dados)",
   vid_cal_ahorro: "Economia (mais leve)",
+  prof_photoq_title: "Qualidade das fotos",
+  prof_photoq_sub: "Automática: a melhor que a conexão aguenta. Alta gasta mais dados; Economia, menos.",
+  prof_photoq_auto: "Automática (recomendada)",
+  prof_photoq_alta: "Alta",
+  prof_photoq_ahorro: "Economia de dados",
 };

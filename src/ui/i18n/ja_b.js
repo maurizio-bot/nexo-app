@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "動画の画質",
   vid_cal_original: "オリジナル（高画質・データ多め）",
   vid_cal_ahorro: "節約（軽量）",
+  prof_photoq_title: "写真の画質",
+  prof_photoq_sub: "自動：接続で送れる最高画質。高画質はデータを多く、節約は少なく使います。",
+  prof_photoq_auto: "自動（おすすめ）",
+  prof_photoq_alta: "高画質",
+  prof_photoq_ahorro: "データ節約",
 };

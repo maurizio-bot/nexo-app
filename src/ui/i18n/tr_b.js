@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Video kalitesi",
   vid_cal_original: "Orijinal (en iyi kalite, daha çok veri)",
   vid_cal_ahorro: "Tasarruf (daha hafif)",
+  prof_photoq_title: "Fotoğraf kalitesi",
+  prof_photoq_sub: "Otomatik: bağlantının taşıyabileceği en iyisi. Yüksek daha çok veri, Tasarruf daha az kullanır.",
+  prof_photoq_auto: "Otomatik (önerilen)",
+  prof_photoq_alta: "Yüksek",
+  prof_photoq_ahorro: "Veri tasarrufu",
 };

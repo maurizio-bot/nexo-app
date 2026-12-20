@@ -755,4 +755,9 @@ export default {
   vid_cal_titulo: "Kualitas video",
   vid_cal_original: "Asli (kualitas terbaik, lebih banyak data)",
   vid_cal_ahorro: "Hemat (lebih ringan)",
+  prof_photoq_title: "Kualitas foto",
+  prof_photoq_sub: "Otomatis: terbaik yang sanggup dibawa koneksi. Tinggi memakai lebih banyak data; Hemat, lebih sedikit.",
+  prof_photoq_auto: "Otomatis (disarankan)",
+  prof_photoq_alta: "Tinggi",
+  prof_photoq_ahorro: "Hemat data",
 };

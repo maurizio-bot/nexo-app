@@ -58,6 +58,11 @@ export function _makeVideoPreview(blob, knownDuration, opts) {
     });
   });
 }
+// G1 (F-3): % de «Preparando vídeo…» mientras el canvas recodifica en tiempo real (tope 99: el 100 es «listo»); -1 = sin dato. Pura.
+export function _prepPct(cur, dur) {
+  if (!(dur > 0) || !isFinite(cur) || cur < 0) return -1;
+  return Math.max(0, Math.min(99, Math.floor(cur * 100 / dur)));
+}
 function _makeVideoPreviewCanvas(blob, knownDuration, opts) {
   opts = opts || {};
   var rep = (opts.report && typeof opts.report === 'object') ? opts.report : {};
@@ -130,7 +135,7 @@ function _makeVideoPreviewCanvas(blob, knownDuration, opts) {
               log('Previa: también HD ' + hw + 'x' + hh + ' a ' + Math.round(hdBps / 1000) + ' kbps (original ' + w + 'x' + h + ', ' + Math.round(blob.size / 1024) + ' KB)');
             } catch (e) { hdRec = null; log('Previa: sin HD recodificado (' + e.message + ')'); }
           }
-          var parts = [], thumb = null, frames = 0, lastT = -1, stuck = 0, pendingStops = hdRec ? 2 : 1, out = null;
+          var parts = [], thumb = null, frames = 0, lastT = -1, lastPct = -1, stuck = 0, pendingStops = hdRec ? 2 : 1, out = null;
           rec.ondataavailable = function(e) { if (e.data && e.data.size) parts.push(e.data); };
           rec.onerror = function(e) { finish(null, 'error del grabador'); };
           var stopped = function() {
@@ -164,7 +169,11 @@ function _makeVideoPreviewCanvas(blob, knownDuration, opts) {
             } catch (e) {}
             // Atasco: el vídeo no avanza en 5 s
             if (v.currentTime === lastT) { if (++stuck > 120) { clearInterval(draw); stop('reproducción atascada en ' + Math.round(v.currentTime * 10) / 10 + ' s'); } }
-            else { stuck = 0; lastT = v.currentTime; }
+            else {
+              stuck = 0; lastT = v.currentTime;
+              var pc = _prepPct(v.currentTime, dur); // G1 (F-3)
+              if (pc >= 0 && pc !== lastPct && typeof opts.onProgress === 'function') { lastPct = pc; try { opts.onProgress(pc); } catch (e) {} }
+            }
           }, 42);
           cleanup.push(function() { clearInterval(draw); });
           v.onended = function() { stop('vídeo terminado'); };
