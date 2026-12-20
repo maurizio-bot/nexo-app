@@ -176,6 +176,33 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
     await new Promise((res) => setTimeout(res, 50));
     const sb = calls.sentFile[0] && Buffer.from(calls.sentFile[0].b64, 'base64');
     r.r2_3_viaBle_limpio = !!sb && !has(sb, '©xyz');
+
+    // ---- G1/F29 (CAMBIOS validador 16-12 18:20): «Ahorro» = SOLO la previa recodificada (sin origP ni HD automático), por la MISMA
+    // ruta: Wi-Fi Direct primero (wdOnly) y, si falla, esa misma previa por _sendFileFor (BT/LAN/internet). Sin previa → Original.
+    const ask = (q) => { globalThis.NEXO_askVideoQuality = () => Promise.resolve(q); };
+    ask('ahorro');
+    await mkRun(orig, { net: true, wd: true }, webm);
+    const g1 = calls.att[0];
+    r.G1_ahorro_previa_wd = calls.prev === 1 && calls.att.length === 1 && !!g1 && g1.meta.wdOnly === true && /webm/.test(g1.meta.mime)
+      && Buffer.from(g1.b64, 'base64').length === 40 * 1024 && !g1.meta.preview && !S._hdOutbox.m1 && typeof (g1.opt && g1.opt.onWdFail) === 'function';
+    // G2: Wi-Fi Direct falla → la MISMA previa por _sendFileFor (no se recodifica otra vez, sin HD)
+    calls.sentFile = [];
+    if (g1 && g1.opt && g1.opt.onWdFail) g1.opt.onWdFail('m1');
+    await new Promise((res) => setTimeout(res, 60));
+    const g2 = calls.sentFile[0];
+    r.G2_ahorro_wd_falla_misma_previa = calls.prev === 1 && calls.sentFile.length === 1 && !!g2 && g2.b64 === (g1 && g1.b64) && g2.meta.wdOnly === false && !S._hdOutbox.m1;
+    // G3: sin previa (null) o demasiado largo → el Original de siempre: limpio y por Wi-Fi Direct
+    for (const [k, pf] of [['G3_ahorro_sin_previa_original', () => null], ['G3_ahorro_largo_original', () => ({ tooLong: true, duration: 999 })]]) {
+      await mkRun(orig, { net: true, wd: true }, pf);
+      const o3 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+      r[k] = calls.att.length === 1 && !!o3 && !has(o3, '©xyz') && has(o3, 'MDAT-MUESTRA-UNO') && calls.att[0].meta.wdOnly === true && typeof calls.att[0].opt.onWdFail === 'function';
+    }
+    // G4: «Original» (o sin respuesta) sigue igual que hoy: original limpio por Wi-Fi Direct, sin previa
+    ask('original');
+    await mkRun(orig, { net: true, wd: true }, webm);
+    const s4 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+    r.G4_original_igual = calls.prev === 0 && !!s4 && !has(s4, '©xyz') && calls.att[0].meta.wdOnly === true;
+    delete globalThis.NEXO_askVideoQuality;
   }
 
   // ---- nativo: contrato de salida, fallback y contadores ----

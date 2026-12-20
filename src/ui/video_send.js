@@ -68,9 +68,33 @@ export function _sendVideo(blob, meta, chat) {
   // v9.9.42: si Wi-Fi Direct falla, el mismo mensaje sigue como previa + HD por Bluetooth (_videoViaBle)
   // F29: si Wi-Fi Direct es posible Y el original cabe, se pregunta Original / Ahorro (sin respuesta: Original, lo de siempre); sin Wi-Fi Direct no se pregunta
   var wdOk = _wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES;
+  // G1 (CAMBIOS validador 16-12 18:20): «Ahorro» = SOLO la previa recodificada (sin origP ni HD), por la MISMA ruta: Wi-Fi Direct
+  // primero y, si falla, esa misma previa por _sendFileFor (BT/LAN/internet). Sin previa (null/largo/error) → el Original de siempre.
+  var askQ = (typeof window.NEXO_askVideoQuality === 'function') ? window.NEXO_askVideoQuality : askVideoQuality;
   var wdFirst = !wdOk ? Promise.resolve(null)
-    : (videoNeedsAsk({ wdReach: true, fits: true }) ? askVideoQuality() : Promise.resolve('original')).then(function(q) { return q === 'ahorro' ? null : cleanVideoBlob(blob); });
+    : (videoNeedsAsk({ wdReach: true, fits: true }) ? askQ() : Promise.resolve('original')).then(function(q) {
+      if (q !== 'ahorro') return cleanVideoBlob(blob);
+      return makePreview(blob, meta.duration).then(function(p) {
+        if (p && !p.tooLong && p.size > 0) return _sendAhorro(p);
+        console.log('[VIDEO] Ahorro sin previa (' + (p && p.tooLong ? 'largo' : 'no salió') + '): va el Original');
+        return cleanVideoBlob(blob);
+      }, function() { return cleanVideoBlob(blob); });
+    });
+  function _sendAhorro(p) {
+    var pMime = (p.type || 'video/webm').split(';')[0];
+    return Promise.all([_blobToB64(p), p.thumb ? Promise.resolve(once ? null : p.thumb) : thumbOf(blob)]).then(function(r) {
+      _showOwnPreparing(false);
+      var pm = Object.assign({}, meta, { mime: pMime, format: _videoFormat(pMime), thumb: r[1] || null, wdOnly: true });
+      console.log('[VIDEO] Ahorro: previa ' + Math.round(p.size / 1024) + ' KB por Wi-Fi Direct (respaldo: la misma por los demás caminos)');
+      _sendAttachment('video', r[0], pm, {
+        chat: chat,
+        onWdFail: function(msgId) { _sendFileFor(contactId, msgId, 'video', r[0], Object.assign({}, pm, { wdOnly: false })); }
+      });
+      return 'ahorro';
+    });
+  }
   return wdFirst.then(function(cb) {
+    if (cb === 'ahorro') return;
     // r2 (2): por Wi-Fi Direct solo va el original LIMPIO; si no se pudo limpiar (null) sigue la previa recodificada, nunca el crudo
     if (!cb) return _sendVideoPreviewPath();
     console.log('[VIDEO] Original limpio por Wi-Fi Direct (' + Math.round(cb.size / 1024) + ' KB)');
