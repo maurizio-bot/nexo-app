@@ -239,6 +239,13 @@ class BleService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    // #95: quitar NEXO de Recientes. Con stopWithTask=false (manifest) el servicio sigue; en las marcas que además matan el proceso, el
+    // reinicio lo hace la alarma de NexoRestartReceiver (ver RestartPolicy.ACTION_TASK_REMOVED)
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        try { NexoRestartReceiver.scheduleAfterTaskRemoved(applicationContext) } catch (e: Throwable) { }
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         Log.i(TAG, "onDestroy")
         if (live === this) live = null

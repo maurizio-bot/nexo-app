@@ -31,6 +31,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         private const val PREFS = "nexo_restart"
         private const val KEY_FAILS = "fails"   // fallos seguidos (para no llenar el registro)
         private const val REQ_WATCHDOG = 4700
+        private const val REQ_TASK = 4701
 
         private fun configured(ctx: Context): Boolean {
             val f = File(ctx.filesDir, RestartPolicy.NEXO_ID_FILE)
@@ -64,6 +65,28 @@ class NexoRestartReceiver : BroadcastReceiver() {
             if (!configured(ctx)) { cancel(ctx); return false }
             schedule(ctx)
             return true
+        }
+
+        // #95: BleService.onTaskRemoved (NEXO quitada de Recientes). Reinicio a ~1 s por el mismo receptor, intent explícito e inmutable; tope
+        // 3 en 60 s (SharedPreferences) para no entrar en bucle. Sin cuenta configurada no hace nada. Devuelve true si se programó.
+        fun scheduleAfterTaskRemoved(ctx: Context): Boolean {
+            try {
+                if (!configured(ctx)) return false
+                val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                val now = System.currentTimeMillis()
+                val hist = (prefs.getString("task_hist", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
+                if (!RestartPolicy.taskRestartAllowed(hist, now)) { nlog(ctx, "WARN", "Quitada de Recientes: demasiados reinicios seguidos, no se reprograma"); return false }
+                prefs.edit().putString("task_hist", (hist.filter { now - it < RestartPolicy.TASK_WINDOW_MS } + now).joinToString(",")).apply()
+                val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+                val i = Intent(ctx, NexoRestartReceiver::class.java).setAction(RestartPolicy.ACTION_TASK_REMOVED)
+                val pi = PendingIntent.getBroadcast(ctx, REQ_TASK, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val at = SystemClock.elapsedRealtime() + RestartPolicy.TASK_DELAY_MS
+                val canExact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                if (RestartPolicy.useExactAlarm(Build.VERSION.SDK_INT, canExact)) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+                else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+                nlog(ctx, "INFO", "Quitada de Recientes: reinicio programado" + if (canExact) "" else " (sin alarma exacta)")
+                return true
+            } catch (e: Throwable) { Log.w(TAG, "No se pudo programar el reinicio tras quitarla de Recientes: ${e.message}"); return false }
         }
 
         // Resultado de una vuelta: al registro nativo (el MISMO archivo que lee el diagnóstico, compartido con el plugin como en

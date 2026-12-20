@@ -94,8 +94,14 @@ export function sleepCheck() {
         return shown;
       });
     }
-    if (a.recents.length && _due('recents')) {
-      if (_card('recents', t('sleep_rec_text', 'Nexbeat se cerró desde recientes o con «Forzar detención».'), t('sleep_rec_tip', 'Cerrada así, Nexbeat deja de recibir mensajes y llamadas hasta que la abres otra vez. Para seguir recibiendo, déjala en recientes y no la deslices (en muchos teléfonos puedes ponerle candado).'), '', null)) { _set('nexo_sleep_at_recents', String(_now())); shown = 'recents'; }
+    if (a.recents.length && _get('nexo_sleep_off_recents') !== '1') {
+      // #95 (c): UN aviso por marca, una sola vez (no cada día); solo avisa, no bloquea nada
+      return Promise.resolve(typeof pl.alertSettings === 'function' ? pl.alertSettings().catch(function() { return null; }) : null).then(function(s) {
+        var key = 'nexo_sleep_brand_' + String((s && s.vendor) || 'x').toLowerCase().replace(/[^a-z0-9]/g, '');
+        if (_get(key) === '1') return null;
+        if (_card('recents', t('sleep_rec_text', 'Nexbeat se cerró desde recientes o con «Forzar detención».'), t('sleep_rec_tip', 'Cerrada así, Nexbeat deja de recibir mensajes y llamadas hasta que la abres otra vez. Para seguir recibiendo, déjala en recientes y no la deslices (en muchos teléfonos puedes ponerle candado).'), '', null)) { _set(key, '1'); _set('nexo_sleep_at_recents', String(_now())); return 'recents'; }
+        return null;
+      });
     }
     return shown;
   }).catch(function() { return null; });
