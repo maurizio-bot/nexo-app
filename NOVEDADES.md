@@ -22,39 +22,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
-- Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
-- Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
-- Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
-- Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
+- Con el teléfono dormido o la app cerrada, los mensajes de alguien cercano despiertan la app antes, por cualquier camino.
 </es-419>
 <it-IT>
-- Gruppi: toccando la spunta del tuo messaggio vedi «Arrivato a N di M» e a chi.
-- Un messaggio vecchio non partito resta «Non consegnato»; «Riprova ora» lo rimanda.
-- Saltare a un messaggio vecchio in una chat lunga non blocca più lo schermo.
-- Se un video non si può leggere dal telefono, la bolla lo dice e puoi riprovare.
-- Un allegato danneggiato non viene più salvato né resta in sospeso per sempre.
+- Con il telefono in standby o l'app chiusa, i messaggi di chi è vicino svegliano l'app prima, per qualsiasi via.
 </it-IT>
 <en-US>
-- Groups: tap the check mark on your message to see "Delivered to N of M" and to whom.
-- An old message that didn't go out stays "Not delivered"; "Try now" sends it again.
-- Jumping to an old message in a long chat no longer freezes the screen.
-- If a video can't be read from the phone, the bubble says so and you can retry.
-- A damaged attachment is no longer saved or left pending forever.
+- With the phone asleep or the app closed, messages from someone nearby wake the app sooner, over any path.
 </en-US>
 <pt-BR>
-- Grupos: ao tocar no visto da sua mensagem você vê «Chegou a N de M» e a quem.
-- Uma mensagem antiga que não saiu fica «Não entregue»; «Tentar agora» a reenvia.
-- Pular para uma mensagem antiga num chat longo não trava mais a tela.
-- Se um vídeo não puder ser lido do celular, o balão avisa e você pode tentar de novo.
-- Um anexo danificado não é mais salvo nem fica pendente para sempre.
+- Com o celular em repouso ou o app fechado, mensagens de alguém por perto acordam o app mais cedo, por qualquer caminho.
 </pt-BR>
 <fr-FR>
-- Groupes : en touchant la coche de ton message tu vois « Arrivé à N sur M » et à qui.
-- Un vieux message non parti reste « Non distribué » ; « Réessayer » le renvoie.
-- Sauter à un vieux message d'une longue discussion ne bloque plus l'écran.
-- Si une vidéo ne peut pas être lue depuis le téléphone, la bulle le dit et tu peux réessayer.
-- Une pièce jointe abîmée n'est plus enregistrée ni laissée en attente pour toujours.
+- Téléphone en veille ou appli fermée, les messages d'une personne proche réveillent l'appli plus vite, par n'importe quel chemin.
 </fr-FR>
 <!-- /APK -->
 
