@@ -3,12 +3,12 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui, desde 20-12 13:20 UTC)
-- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN · B33 session_011rdCWUsyfnvpRMktTuakJn · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Archivadas: V4vES2r, B32, A29 (todo subido).
-- S#6 claude/s20-s6b rev/2cac877 (CI #3547): CAMBIOS 128187b (doble aviso por timer no cancelado; espera sin fin con capa fixed permanente). No publicar hasta re-revisar el commit nuevo de A30.
-- F1 E3 claude/s20-f1e3b: roja r3′ c2 P16 2a2d730 (B33) vista; falta previa (ROJA OK + ZONA OK) → APR r3′ → PIDE CONF validador → revisar → CI → publicar. rev/3f380f0 superada.
-- cabezaci APR (5a5ab6d): entra a NEXOCHAT solo tras publicar f1e3b y S#6.
-- Vigilante: send_later cada 15 min (freno_ctx; A/B/validador >250k, revisora >240k → relevo). Aviso al coordinador por send_message negado por el clasificador 14:14: va por aquí.
+## Ahora — Revisora RELEVO (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui sale 20-12 17:12 UTC, 176k propios; la sucesora la archiva)
+- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN (~130k) · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~165k) · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Gasto ≈$12,8/h, tope $4/h (coordinador).
+- TREN HORARIO (APROBACIONES 02324eb) y GRUPOS: cada APK cierra su trío completo (nexo-private auditorias/PENDIENTES_15-12.md «TRÍOS», P1–P17). Va P1: faltan 17/19 (#6 publicado APK 3552). Reparto: A30 p1sb (S-1/S-3/#55/#11) → #41 → G1 (F-3, F-29 selector); B34 Z dormido → E3 f1e3b → #28/#36 → #64.
+- Tren 17 UTC: f1r2 (#48) claude/s20-f1r2d rev/c2b75b9 en CI (worktree /home/user/wt_f1r2c; APR 2088a7e). Verde → candado --archivos plugins/nexo-ble/,src/net/ → `subir.js publicar c2b75b9` → soltar → hora en APROBACIONES + aviso al coordinador (hora de la APK).
+- #95b APR e8d49c1 (CONF 7445a1d) → tren al estar verde; ítem nuevo A: vigilancia de 15 min ignora user_off. #96b en CI rev/5d6f0a9 (A30).
+- Z dormido CAMBIOS 8a43f10 (B34). cabezaci APR 5a5ab6d puede entrar. Al relevar una B, abrir la nueva en el mismo turno.
 
 ## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
 - S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
@@ -21,7 +21,7 @@
 - **Falta antes de previa:** d5 borrar bo con señal de vida del par (adv/ACK/Peer ready/BT encendido) + rojas u3 (pausa no cuenta al timeout, reanuda desde último ACK), u4b (lo confirmado por relé no se reenvía por BLE), u5 (cola: 1 prueba), u6 (BT apagado→encendido); u7 hecha. Luego previa → candado → revisar → CONF del diff (validador) → radiollamada Z < 60k en CI (traza Z_traza en f1e3b 672bd5a).
 - **F1 E3 claude/s20-f1e3b 672bd5a**: r3′ c2 P16 hecho + CONF validador (vale con CI verde); rev/7343764 ROJO solo por comunes (zonafuera ya en NEXOCHAT 9552a65; radiollamada = Z dormido). Tras entrar Z dormido a NEXOCHAT: merge NEXOCHAT en f1e3b (quitar su cambio de zonafuera si choca) → previa → revisar.
 - Worktrees: /home/user/wt-b33 (f1e3b), /home/user/wt-b33n (zdormido); .deps con ln -sfn. Candado SUELTO.
-## Ahora — Validador (session_011rdCWVov7QJZe5bV1qcNKd)
-- S#6 CONF final 91455ab (hecho).
-- Pendiente 2: F1 E3 a64a074 CAMBIOS r1–r3 (3f8159c); CONF solo del diff del arreglo con ROJA OK + ZONA OK.
+## Ahora — Validador (session_011rdCWVov7QJZe5bV1qcNKd; relevo a 250k totales, revisora 20-12 17:00)
+- Hecho (APROBACIONES): S#6 CONF final 91455ab; F1 E3 r1/r2 bd5073b + r3′ 32eaa3d («NET apagado» retirado: no hay interruptor); diseño Z dormido d1–d5 999add0; #95b 7445a1d; código Z dormido 0a81d37 0459092.
+- Pendiente: nada con PIDE CONF abierto. Z dormido: falta solo la prueba de conducta u4b (la comprueba la revisora, sin nueva CONF).
 - Decisión dueño 9e188b6 (recuperación Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea) aplicada.
