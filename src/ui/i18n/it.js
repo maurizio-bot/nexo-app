@@ -306,6 +306,7 @@ export default {
   call_speaker: "Vivavoce",
   call_earpiece: "Auricolare",
   call_incoming_notif: "📞 Chiamata in arrivo",
+  fenix_req_notif: "🔐 Qualcuno chiede di recuperare un account che proteggi: apri NEXO e confronta il codice",
   call_btn_call_title: "Chiama",
   call_connecting: "Connessione…",
   call_btn_video_title: "Videochiamata",

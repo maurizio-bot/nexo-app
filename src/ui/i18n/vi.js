@@ -306,6 +306,7 @@ export default {
   call_speaker: "Loa ngoài",
   call_earpiece: "Loa trong",
   call_incoming_notif: "📞 Cuộc gọi đến",
+  fenix_req_notif: "🔐 Có người yêu cầu khôi phục tài khoản bạn bảo vệ: mở NEXO và so sánh mã",
   call_btn_call_title: "Gọi",
   call_connecting: "Đang kết nối…",
   call_btn_video_title: "Gọi video",

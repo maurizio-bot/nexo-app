@@ -306,6 +306,7 @@ export default {
   call_speaker: "स्पीकर",
   call_earpiece: "ईयरपीस",
   call_incoming_notif: "📞 आने वाली कॉल",
+  fenix_req_notif: "🔐 कोई आपके द्वारा सुरक्षित खाते को वापस पाने का अनुरोध कर रहा है: NEXO खोलें और कोड मिलाएँ",
   call_btn_call_title: "कॉल",
   call_connecting: "कनेक्ट हो रहा है…",
   call_btn_video_title: "वीडियो कॉल",

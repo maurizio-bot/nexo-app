@@ -190,7 +190,7 @@ export class Fenix {
     self.levels.set(nx, Number(level) || 1);
     // 3137: conexión por Bluetooth (no por internet ni Wi-Fi) → un día más de cercanía con este contacto
     if (deviceId && !/^(lan|net)/i.test(String(deviceId)) && _fenixNoteBt(self.close, nx, Date.now(), self.cfg.closeKeepDays)) self._saveClose();
-    if (self.recovery) self._askForRecovery(nx, deviceId);
+    if (self.recovery) self._askForRecovery(nx, deviceId, true); // #41 c1: kx = enlace recién hecho → reenvío ya (aunque sea el mismo MAC)
     if (self.ent) self.ent.onPeer(nx, deviceId); // 3148
     if (self.aviso) self.aviso.onPeer(nx, deviceId); // fase 3: el aviso «recuperé mi cuenta» y los «No fue él» pendientes
     // Cuenta recién recuperada: pedirle los segmentos de mensajes que guarde (una vez por contacto)
