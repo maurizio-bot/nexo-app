@@ -12,7 +12,7 @@
 ## Ahora — A RELEVO (A35 session_011rdCWUsX8g3rNDL1EAKjAE sale 21-12 ~00:00 UTC, ~240k) — para A36
 - P5·S5 claude/s20-p5s 55d28dc sobre tren2: CAMBIOS 9f54a9a → (1) synclink.js:44 sr_dueno_real_reenvia rojo tras corte E1 (contacto proto 2 firmado o NEXO_E1_CUTOFF futuro + afirmar conducta nueva), zona con PREPUSH_SOLO="synclink.js|srvencida.js|presoculta.js|lane1corte.js"; (2) roja en commit aparte. Luego CONF.
 - strip claude/s20-strip2 1efccd6 APR (21fcc8c): entra en el tren siguiente con P3·S3 c7342d9 (zona de P3 sobre tren2 sin hacer).
-- Lote «tren sin repetir» (FOCO 22/23): pieza (c)+(e1) en worktree local claude/s20-relanzar SIN commit (tests/sim/relanzar.js + .test, subir.js revisar niega árbol verde/en curso/rojo, reglas.test TABLA, CLAUDE.md 23 [candado]); falta zona, CANDADOS.md «pendiente A35» → relanzar.js, commit [skip ci]. Rehacer desde la rama si se perdió. Restan (a) bisección, (b)/(d) zona por huella, «sin deps» en zona/roja_zona.
+- Lote «tren sin repetir» (FOCO 22/23): (c)+(e1) HECHO 908aebd (relanzar.js; CANDADOS fila 23·3–4). Restan (a) bisección por ítem en subir.js tren, (b)/(d) zona por huella y prueba (fila «pendiente A35» 23·2), (e2) tras rojo solo commit que toque la parte roja, «sin deps» en zona/roja_zona.
 - Zona sobre tren: worktree con node_modules enlazado; PREPUSH_SOLO="a.js|b.js" fuerza pruebas concretas.
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC)
 - Tren rev/95898c7 (Z f1e3c + lo de la revisora + rojazona.test edfd02e) en CI run 50689900587; aviso trig_01DhBLErbFw1N3zjV72zBFMV 23:06 UTC.
