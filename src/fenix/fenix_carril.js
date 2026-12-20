@@ -3,7 +3,8 @@
  * Se mezcla en Fenix.prototype. Usa this.ble, this.cfg, this._segCold, this._contacts(), this.me(), this._readyDevice().
  */
 'use strict';
-import { _nid } from './fenix_util.js';
+import { _nid, _isNx } from './fenix_util.js';
+import { FX_RULE } from './fenix_regla.js';
 export function _claseCarril(dev) { var d = String(dev || '').toLowerCase(); return /^lan/.test(d) ? 'lan' : /^net/.test(d) ? 'net' : /^wd/.test(d) ? 'wd' : /^gw/.test(d) ? 'gw' : d ? 'bt' : ''; } // 3448 (x3)
 
 export const fenixCarrilMixin = {
@@ -37,5 +38,24 @@ export const fenixCarrilMixin = {
     if (!c || !c.publicKey || c.pendingKey) return 'no_contacto';
     if (p && p.k === 'put' && Array.isArray(p.gs) && p.gs.map(_nid).indexOf(this.me()) < 0) return 'no_me_eligio';
     return '';
-  }
+  },
+  // P1 S1 e2: misma época (reintento del dueño): trozo y copia iguales o nada; pz/gs/ros/kb ya guardados no cambian, lo que faltaba se rellena
+  async _putMismaEp(cur, p, from) {
+    if (cur.share !== p.share || cur.idx !== p.idx) { console.warn('[FENIX] ' + from + ': otro fragmento con la misma época: ignorado'); return; }
+    var x = { ts: cur.ts, lastPing: Date.now() }, viejo = Object.assign({}, cur);
+    this._putExtras(cur, p);
+    ['r', 'kb', 'gs', 'pz', 'op', 'vk', 'ros'].forEach(function(k) { if (viejo[k] !== undefined) cur[k] = viejo[k]; });
+    if (viejo.pz) { if (viejo.op === undefined) delete cur.op; if (viejo.vk === undefined) delete cur.vk; } // op/vk van con su pz
+    Object.assign(cur, x);
+    await this._saveStore();
+  },
+  // Fase 3: la parte en persona, la lista de guardianes, la sal del PIN y la lista firmada (para el «No fue él»)
+  _putExtras(rec, p) {
+    if (p.r === FX_RULE && /^[0-9a-f]{64}$/.test(p.kb || '')) { rec.r = FX_RULE; rec.kb = p.kb; }
+    if (Array.isArray(p.gs)) rec.gs = p.gs.map(_nid).filter(_isNx).slice(0, 20);
+    if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) rec.pz = { s: p.pz.s, i: Number(p.pz.i) };
+    if (rec.pz && p.pz && (p.pz.kdf === 'argon2id' || p.pz.kdf === 'pbkdf2')) rec.pz.kdf = p.pz.kdf; // 07-12 (el perfil manda: va en i)
+    if (rec.pz && p.pz && /^[0-9a-f]{16}$/.test(p.pz.op || '') && /^[0-9a-f]{64}$/.test(p.vk || '')) { rec.op = rec.pz.op = p.pz.op; rec.vk = p.vk; } // seguridad 07-12 (OPRF)
+    if (p.ros && typeof p.ros === 'object' && JSON.stringify(p.ros).length < 12000) rec.ros = p.ros;
+  },
 };
