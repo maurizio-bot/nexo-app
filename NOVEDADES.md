@@ -22,23 +22,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
+- Vídeos: si Wi-Fi Direct está a mano puedes elegir Original o Ahorro (más liviano); si no contestas, va el original.
+- «Preparando vídeo…» ahora muestra cuánto lleva.
+- Nuevo en Ajustes: Calidad de fotos (Automática, Alta o Ahorro de datos).
 </es-419>
 <it-IT>
-- A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
+- Video: con Wi-Fi Direct puoi scegliere Originale o Risparmio (più leggero); se non rispondi, parte l'originale.
+- «Preparazione video…» ora mostra a che punto è.
+- Nuovo nelle Impostazioni: Qualità delle foto (Automatica, Alta o Risparmio dati).
 </it-IT>
 <en-US>
-- With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
+- Videos: with Wi-Fi Direct nearby you can choose Original or Saver (lighter); if you don't answer, the original is sent.
+- "Preparing video…" now shows its progress.
+- New in Settings: Photo quality (Automatic, High or Data saver).
 </en-US>
 <pt-BR>
-- Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
+- Vídeos: com Wi-Fi Direct por perto você escolhe Original ou Economia (mais leve); sem resposta, vai o original.
+- «Preparando vídeo…» agora mostra o progresso.
+- Novo em Ajustes: Qualidade das fotos (Automática, Alta ou Economia de dados).
 </pt-BR>
 <fr-FR>
-- Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
+- Vidéos : avec le Wi-Fi Direct à portée, choisissez Original ou Économie (plus léger) ; sans réponse, l'original part.
+- « Préparation de la vidéo… » affiche maintenant sa progression.
+- Nouveau dans Réglages : Qualité des photos (Automatique, Haute ou Économie de données).
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3555 (20-12-2026)
+- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
 
 ### APK 3552 (20-12-2026)
 - Tu copia en Google ya no se abre con un solo contacto.
