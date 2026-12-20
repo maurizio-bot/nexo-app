@@ -91,8 +91,23 @@ class RecientesTest {
     // y el receptor decide con tickPlan (no con step a secas), leyendo user_off para TODA razón
     @Test fun receptor_usa_tickPlan() {
         val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoRestartReceiver.kt").readText()
-        assertTrue(src.contains("RestartPolicy.tickPlan(configured(ctx), userOff(ctx), alive)"), "onReceive debe usar tickPlan")
+        assertTrue(src.contains("RestartPolicy.receivePlan(configured(ctx), userOff(ctx), alive, reason)"), "onReceive debe decidir con receivePlan por razón")
         assertFalse(src.contains("RestartPolicy.step(configured(ctx), alive)"), "onReceive no debe usar step a secas")
+    }
+    // c4 (validador 22:14): conducta del receptor POR RAZÓN: vigilancia, reinicio, actualización y Recientes × user_off → nunca arranca
+    @Test fun receptor_por_razon_respeta_user_off() {
+        for (r in RestartPolicy.Reason.values()) for (alive in listOf(true, false)) {
+            assertEquals(RestartPolicy.Step.STOP, RestartPolicy.receivePlan(true, true, alive, r), "user_off $r alive=$alive")
+            assertEquals(RestartPolicy.step(true, alive), RestartPolicy.receivePlan(true, false, alive, r), "sin user_off $r igual que hoy")
+        }
+    }
+    // c2 (validador 22:14): setNexoId no arranca el servicio con user_off (si ya vive, solo actualiza); c1: user_off se borra tras BT y permisos
+    @Test fun setNexoId_y_encender_respetan_user_off() {
+        assertFalse(RestartPolicy.setIdStarts(true, false)); assertTrue(RestartPolicy.setIdStarts(true, true)); assertTrue(RestartPolicy.setIdStarts(false, false))
+        val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginScan.kt").readText()
+        assertTrue(src.contains("RestartPolicy.setIdStarts(NexoRestartReceiver.userOff(ctx), BleService.live != null)"), "setNexoId debe mirar user_off")
+        val st = src.substringAfter("fun NexoBlePlugin.startAdvertisingImpl").substringBefore("internal fun")
+        assertTrue(st.indexOf("setUserOff(ctx, false)") > st.indexOf("checkCoreBLEPermissions(ctx)"), "user_off se borra solo tras BT y permisos")
     }
     // CAMBIOS 16:30 (1): sin SCHEDULE_EXACT_ALARM (llega con #90 e) en Android 12+ va inexacta y sin exención de arranque FGS: el
     // respaldo es la vigilancia de 15 min. Hoy el manifest no lo declara: la conducta esperada es INEXACT y sin exención.
