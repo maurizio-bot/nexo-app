@@ -185,6 +185,8 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
     const g1 = calls.att[0];
     r.G1_ahorro_previa_wd = calls.prev === 1 && calls.att.length === 1 && !!g1 && g1.meta.wdOnly === true && /webm/.test(g1.meta.mime)
       && Buffer.from(g1.b64, 'base64').length === 40 * 1024 && !g1.meta.preview && !S._hdOutbox.m1 && typeof (g1.opt && g1.opt.onWdFail) === 'function';
+    // G6 (1b2f224 (2)): «ver una vez» no lleva miniatura ni en Ahorro (la previa trae thumb) ni en el Original por Wi-Fi Direct (3163)
+    r.G6_once_sin_miniatura_ahorro = !!g1 && g1.meta.thumb === null;
     // G2: Wi-Fi Direct falla → la MISMA previa por _sendFileFor (no se recodifica otra vez, sin HD)
     calls.sentFile = [];
     if (g1 && g1.opt && g1.opt.onWdFail) g1.opt.onWdFail('m1');
@@ -197,11 +199,16 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
       const o3 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
       r[k] = calls.att.length === 1 && !!o3 && !has(o3, '©xyz') && has(o3, 'MDAT-MUESTRA-UNO') && calls.att[0].meta.wdOnly === true && typeof calls.att[0].opt.onWdFail === 'function';
     }
+    // G5 (1b2f224 (1)): si Ahorro falla antes de salir (la previa no se puede leer) → el Original de siempre, limpio por Wi-Fi Direct
+    await mkRun(orig, { net: true, wd: true }, () => ({ size: 1000, type: 'video/webm', thumb: 'TH', arrayBuffer() { throw new Error('rota'); } }));
+    const o5 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+    r.G5_ahorro_falla_original = calls.att.length === 1 && !!o5 && has(o5, 'MDAT-MUESTRA-UNO') && !has(o5, '©xyz') && calls.att[0].meta.wdOnly === true;
     // G4: «Original» (o sin respuesta) sigue igual que hoy: original limpio por Wi-Fi Direct, sin previa
     ask('original');
     await mkRun(orig, { net: true, wd: true }, webm);
     const s4 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
-    r.G4_original_igual = calls.prev === 0 && !!s4 && !has(s4, '©xyz') && calls.att[0].meta.wdOnly === true;
+    r.G4_original_igual = calls.prev === 0 && !!s4 && !has(s4, '©xyz') && calls.att[0].meta.wdOnly === true
+      && calls.att[0].meta.thumb === null; // G6: once → sin miniatura también por Wi-Fi Direct
     delete globalThis.NEXO_askVideoQuality;
     // I3 (F-3): el envío pasa opts.onProgress a la previa (para «Preparando vídeo… N %») por Bluetooth y en Ahorro
     await mkRun(orig, { net: false }, webm);

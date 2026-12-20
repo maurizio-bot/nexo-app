@@ -80,7 +80,10 @@ export function _sendVideo(blob, meta, chat) {
     : (videoNeedsAsk({ wdReach: true, fits: true }) ? askQ() : Promise.resolve('original')).then(function(q) {
       if (q !== 'ahorro') return cleanVideoBlob(blob);
       return makePreview(blob, meta.duration, { onProgress: _setOwnPreparingPct }).then(function(p) {
-        if (p && !p.tooLong && p.size > 0) return _sendAhorro(p);
+        if (p && !p.tooLong && p.size > 0) return _sendAhorro(p).catch(function(e) { // 1b2f224 (1): si Ahorro falla antes de salir, va el Original
+          console.warn('[VIDEO] Ahorro falló (' + (e && e.message) + '): va el Original');
+          return cleanVideoBlob(blob);
+        });
         console.log('[VIDEO] Ahorro sin previa (' + (p && p.tooLong ? 'largo' : 'no salió') + '): va el Original');
         return cleanVideoBlob(blob);
       }, function() { return cleanVideoBlob(blob); });
