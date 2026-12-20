@@ -1,0 +1,40 @@
+// Prueba del gancho PreToolUse «nada espera en bucle» y afines (tests/sim/gancho_reglas.js; revisora 20-12, CLAUDE.md FOCO 3, 13 c,
+// 18 c, 19 c, 21 · 2 y «Probar y subir»): niega sleep largos, `gh run watch`, espera.js, `npm run build:web`, tocar las bases estables
+// y send_later de menos de 15 min.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const RAIZ = path.join(__dirname, '..', '..');
+const G = require('./gancho_reglas');
+const AHORA = Date.parse('2026-12-21T00:00:00Z');
+const niega = (tool, input) => { const r = G.manejar({ tool_name: tool, tool_input: input }, AHORA); return !!(r && r.hookSpecificOutput && r.hookSpecificOutput.permissionDecision === 'deny'); };
+const bash = (c) => niega('Bash', { command: c });
+assert.ok(bash('sleep 600'), 'sleep largo');
+assert.ok(bash('sleep 60 && gh run view 1'), 'sondeo con sleep');
+assert.ok(bash('while true; do gh run view 1; sleep 30; done'), 'bucle de sondeo');
+assert.ok(bash('until grep -q fin x.log; do sleep 20; done'), 'until con sleep');
+assert.ok(bash('sleep 2m'), 'sleep con unidad');
+assert.ok(bash('gh run watch 123'), 'gh run watch es un sondeo');
+assert.ok(bash('node tests/sim/espera.js --log z.log'), 'espera.js (skill subir: nada espera en bucle)');
+assert.ok(bash('npm run build:web'), 'build:web borra dist/');
+assert.ok(bash('git tag -d base-estable-2823'), 'borrar la base estable');
+assert.ok(bash('git push origin :refs/tags/base-estable-2882'), 'borrar la base estable remota');
+assert.ok(bash('git tag -f base-estable-2823 HEAD'), 'mover la base estable');
+assert.ok(!bash('sleep 2'), 'sleep corto (reintento) pasa');
+assert.ok(!bash('node tests/sim/zona.js'), 'zona pasa');
+assert.ok(!bash('git tag -l "base-estable-*"'), 'listar etiquetas pasa');
+assert.ok(!bash('npm run build'), 'build normal pasa');
+assert.ok(!bash('echo "no uses sleep 600"'), 'mencionar sleep en un texto pasa');
+const sl = (i) => niega('mcp__claude-code-remote__send_later', i);
+assert.ok(sl({ delay_minutes: 5, message: 'x' }), 'send_later de 5 min');
+assert.ok(sl({ delay_minutes: 14, message: 'x' }), 'send_later de 14 min');
+assert.ok(sl({ at: '2026-12-21T00:10:00Z', message: 'x' }), 'send_later a 10 min por «at»');
+assert.ok(!sl({ delay_minutes: 15, message: 'x' }), '15 min pasa');
+assert.ok(!sl({ at: '2026-12-21T00:20:00Z', message: 'x' }), '«at» a 20 min pasa');
+assert.ok(!sl({ at: '2026-12-21T09:00:00[America/Mexico_City]', message: 'x' }), '«at» con zona: lejos, pasa');
+const st = JSON.parse(fs.readFileSync(path.join(RAIZ, '.claude', 'settings.json'), 'utf8'));
+const cmds = (m) => (st.hooks.PreToolUse || []).filter((h) => h.matcher === m).flatMap((h) => h.hooks.map((x) => x.command));
+assert.ok(cmds('Bash').some((c) => /gancho_reglas\.js/.test(c)), 'gancho_reglas.js registrado en PreToolUse Bash');
+assert.ok(cmds('mcp__claude-code-remote__send_later').some((c) => /gancho_reglas\.js/.test(c)), 'gancho_reglas.js registrado en PreToolUse send_later');
+console.log('GANCHOREGLAS ' + JSON.stringify({ resultado: 'OK' }));
