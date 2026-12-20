@@ -9,7 +9,9 @@ on:
     # 16-12 (rojo #3526: diseño F22 en docs/ subido a NEXOCHAT sin [skip ci] → job «sello» rojo): un push que SOLO toca
     # documentos no lanza el CI (GitHub lo salta si TODOS los archivos casan). Misma regla que noEsApp de tests/sim/es_app.js
     # para docs/ y *.md; un push con código sigue corriendo entero. Prueba: tests/sim/ci_docs.js.
-    paths-ignore: ['docs/**', '**.md']
+    # Revisora 20-12: con paths-ignore '**.md' un .md de src/, plugins/, tests/, android/ o ios/ dejaba el CI sin arrancar; con
+    # «paths» el último patrón que casa decide (los «!» excluyen y lo de después vuelve a incluir).
+    paths: ['**', '!docs/**', '!**.md', 'src/**', 'plugins/**', 'tests/**', 'android/**', 'ios/**']
   workflow_dispatch:
 
 # I-U3 (auditoría 23-11): permisos mínimos. Por defecto el GITHUB_TOKEN solo LEE el repositorio; el único que escribe es el

@@ -11,7 +11,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 
 const APP = /^(src|plugins|android|ios)\//;
-const SALTA_CI = (f) => /^docs\//.test(f) || /\.md$/i.test(f); // = paths del CI (build-apk.yml)
+const SALTA_CI = (f) => !/^(src|plugins|tests|android|ios)\//.test(f) && (/^docs\//.test(f) || /\.md$/i.test(f)); // = paths del CI (build-apk.yml, ci_docs.js)
 const SKIP = /\[(skip ci|ci skip|no ci|skip actions|actions skip)\]/i;
 const ENV = '^(?:[A-Za-z_]\\w*=\\S*\\s+)*';
 const RE_GIT_PUSH = new RegExp(ENV + 'git\\s+(?:-C\\s+(\\S+)\\s+)?(?:-c\\s+\\S+\\s+)*push\\b(.*)$');
