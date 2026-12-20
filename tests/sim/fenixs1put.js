@@ -50,6 +50,9 @@ const { importSrc } = require('./srcmod');
   x = await put(base(5, {})); ok('10_ep_mayor_sin_pz_rechazado', x.ep === 4 && !!x.pz && x.pz.i === I, JSON.stringify(x.pz)); // revisora 20-12 (1): no borra el PIN
   { const KW = { i: 2, v: 'ab'.repeat(32), ep: 4 };
     x = await put(base(4, { pz: pz(I, A2), kw: KW })); ok('11_misma_ep_rellena_kw_faltante', !!(x.kw && x.kw.v === KW.v && x.kw.i === 2), JSON.stringify(x.kw)); }
+  { const g = F.createFenix(ble([contacto(O)])); g.roto = {}; g._saveStore = async () => {}; g.store = { owners: {}, segs: {} };
+    await g._onPut(base(4, { rv: 'net' }), O); await g._onPut(base(4, { rv: 'bt' }), O);
+    ok('12_misma_ep_actualiza_rv_cercano_o_internet', g.store.owners[O].rv === 'bt', String(g.store.owners[O].rv)); } // CI rojo fenixcerca C6
   // 8 teléfono nuevo: la lista gs de trozos por internet (aunque dos claves coincidan en pz) no manda 'fq' a nadie; la de cerca sí
   const f = F.createFenix(ble([])); f.roto = {};
   const P = pz(I, A2);
