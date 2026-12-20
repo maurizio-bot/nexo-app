@@ -9,3 +9,12 @@ CLAUDE.md ya viene cargado: no lo releas. APROBACIONES, docs y código: solo `gr
 Sesiones: revisora <id>, A <id>, B <id>, validador <id>, coordinador <id>. Primer turno: tu id en una línea a la revisora.
 Pruebas locales solo `node tests/sim/zona.js`. Relevo al tope medido con `node tests/sim/freno_ctx.js`: reemplazas TU bloque de
 TRASPASO.md (≤ 8 líneas) y el viejo va arriba en docs/traspaso_historia.md. Todo en español. Modelo: Opus.
+
+## Vigilante de la revisora (coordinador 20-12 19:09 UTC, regla permanente; send_later a sí misma cada 15 min, en cada disparo, sin esperar a nadie)
+1. Modelo: get_session de A, B, validador y de toda sucesora al abrirla; si no es Opus, relevo a Opus en ese turno.
+2. CI: toda rev/* subida tiene run en curso o terminado en ≤ 2 min; si no, workflow_dispatch al momento (subir.js ya lo hace: arranque_ci.js).
+3. Contexto: relevo a 240k totales (revisora) y 250k (A/B/validador) medido con freno_ctx.js; sucesora abierta en el mismo turno.
+4. Paros: ejecutor sin avance > 10 min → su siguiente pendiente del grupo en curso.
+5. Gasto: suma de $/h de las sesiones; si pasa $4/h, cortar lo que más gasta (relevos pesados, revisiones repetidas).
+6. APK: 60 min sin APK y algo aprobado → al tren. Lo atorado se brinca y se anota en TRASPASO; los grupos P se cierran completos.
+Al coordinador solo el estado, una vez por hora, por send_message.
