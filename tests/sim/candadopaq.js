@@ -46,6 +46,9 @@ try {
   { const eO = intenta(() => C.tomar(w, { sesion: A, tema: 'puente', archivos: ['src/ui/'] }));
     const m = C.motivoNo(w, X, ['src/ui/a.js']) || '';
     ok('K9_ocupado_con_hora', !eO && /ocupado por/.test(m) && /desde \d\d:\d\d/.test(m)); C.soltar(w, A); }
+  // K10 (revisora 20-12 11:20): tests/, docs/ y NOVEDADES.md son comunes (sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones)
+  { const eT = intenta(() => C.tomar(w, { sesion: X, tema: 'f1', archivos: ['plugins/nexo-ble/', 'src/net/'] }));
+    ok('K10_tests_comunes', !eT && C.motivoNo(w, X, ['plugins/nexo-ble/a.kt', 'src/net/b.js', 'tests/kotlin/src/test/kotlin/C.kt', 'tests/sim/d.js', 'docs/e.md', 'NOVEDADES.md']) === null); C.soltar(w, X); }
   ok('K6_tres_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] })));
 } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 300)); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
