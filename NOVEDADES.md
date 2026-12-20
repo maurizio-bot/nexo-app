@@ -24,15 +24,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Mejora interna: con la pantalla apagada, la conexión por Bluetooth y los relés de internet detectan antes que el otro dejó de responder (sin cambios visibles).
+- Con la app cerrada o en segundo plano, tus contactos por internet siguen viendo que estás disponible, con un aviso firmado que nadie puede falsificar.
 </es-419>
 <it-IT>
 - Miglioramento interno: a schermo spento, la connessione Bluetooth e i relay internet rilevano prima che l'altro non risponde più (nessuna modifica visibile).
+- Con l'app chiusa o in background, i tuoi contatti via internet continuano a vedere che sei disponibile, con un avviso firmato che nessuno può falsificare.
 </it-IT>
 <en-US>
 - Internal improvement: with the screen off, Bluetooth and internet relays notice sooner when the other side stops responding (no visible change).
+- With the app closed or in the background, your internet contacts still see you are available, through a signed notice no one can forge.
 </en-US>
 <fr-FR>
 - Amélioration interne : écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus (aucun changement visible).
+- App fermée ou en arrière-plan, vos contacts par internet voient toujours que vous êtes disponible, grâce à un avis signé infalsifiable.
 </fr-FR>
 <!-- /APK -->
 
