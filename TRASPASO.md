@@ -29,6 +29,8 @@
 - Coordinador 08:57: (1) CI por lote en cuanto queda APR (APK una sola al final); (2) relevo revisora 140k, A/B 150k.
 - Sesiones: A26 session_011rdCWVnpNwZVwyqWUkkRvJ (P1 S1 s20-p1s 06dbf3e: #11+S2r2p1+e1 APR+CONF; faltan e2 S-1, e3 S-3, e4, PoC #6; ahora ROJO común ackespera), B28 (id por el coordinador; F1 E2 claude/s20-f1 82cd335: JUMP_MAX + E2b wakelock FGS tope 30/h, txAck quitado; zona pendiente → APR del diff 5009bf8..82cd335 + CONF), validador session_011rdCWTQZcZRx52P4Hw5qwB.
 - CI: #91 rev/7ee7e0d, #95 rev/dedeb7a, #96 rev/caf1937 ROJOS: común ackespera_unit (btcopias, base NEXOCHAT → A26); #95 además radiollamada; #96 además XSS (P0-4). #90 rev/65990bc en curso. NOVEDADES por rama ya hecho; historial 3536 añadido.
+- Coordinador 09:36 (manda): B28 = session_011rdCWW8HAyBZzqzNpt7xYH. (1) A26 arregla primero el rojo común ackespera_unit (causa raíz, roja, zona) → relanzar CI de #91, #95, #96 (subir.js revisar en sus worktrees, NOVEDADES ya hecho). (2) Solo lo que siga rojo (radiollamada #95, XSS #96) pasa a B28 tras su zona F1 E2; no antes. (3) Toda decisión nueva de opciones o cambio de plan va PRIMERO al coordinador con opciones + recomendación.
+- Dueño 09:40: soluciones robustas, causa raíz con evidencia, sin choques con lo existente (grep antes de crear mecanismos).
 - F1 E2 LinkSilence ANULADO (9964f08). F1 E1 base e833c2b APR sin conducta (no sale sola).
 
 ## Ahora — Revisora (session_011rdCWTAGt8UgTNV79W4JpE → sucesora, 20-12 08:50 UTC; FRENO 150k)
