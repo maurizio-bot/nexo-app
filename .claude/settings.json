@@ -41,6 +41,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_recorte.js\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_push.js\"",
+            "timeout": 15
           }
         ]
       }
