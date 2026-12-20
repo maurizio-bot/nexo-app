@@ -13,11 +13,10 @@
 - user_off claude/s20-uoff (base s20-95b): diseño CONF 732dde0b u1–u4 + u5 FCM f0d37d8e; rojas 5a34545 y 049e2a1 (RecientesTest). Arreglo en `docs/parches/s20-uoff_arreglo.patch` (git apply, borrar el parche) → zona → commit → al validador «código u1–u5, ROJA+ZONA OK» y a la revisora.
 - Tren pendiente (de A32): p1sc 86ca93d, #41 ce854a6, strip 2e2458b.
 - Reglas 17 y 18: a la revisora solo al cerrar ítem, PARO o relevo.
-## Ahora — B (B37 session_011rdCWVmzGjwigaRMf4GrzB) (desde 20-12 20:45 UTC)
-- APK 3555 publicada y verde (fuera de la Cola de B). RADIOLLAMADA Z z1–z4 claude/s20-f1e3c 0e2538e: APR revisora f732cf2 + CONF validador c7c46abd; zona verde (sello f3d5c15d05; radiollamada L_ok inestable con carga, verde sola) → `subir.js revisar` (único CI de B).
-- Arreglos: z3 _sendWithRetryRaw no encola BT con pausa dormido (ble_ack.js); z2/u10 _rutaHechos BT dormido = MALO → internet/Wi-Fi sale (ble_startup.js); z1 DORMIDO no sube n (ble_messages.js). Rojas zdormido u9/u10/u11/z1/z3.
-- Timbre 3555: bloqueado por estado+log del dueño (lectura en traspaso_historia). Luego E4a claude/s20-f1e4 3a13fab (CONF validador 19:22) tras el CI de f1e3c, y #64.
-- Trampas: roja_zona.js enlaza .deps; prepush.js es PROCESO; radiollamada solo bajo zona.js; candado de revisar: src/,plugins/,.gitignore (3 patrones).
+## Ahora — B (B37 session_011rdCWVmzGjwigaRMf4GrzB desde 20-12 20:45 UTC)
+- Tren rev/95898c7 (Z f1e3c + lo de la revisora + rojazona.test edfd02e) en CI run 50689900587; aviso trig_01DhBLErbFw1N3zjV72zBFMV 23:06 UTC.
+- E4a listo para el tren siguiente: claude/s20-f1e4 8b87921 (3a13fab + tren), zona verde combinada sello bcd7eff225; APR + CONF ya.
+- Siguiente: #64; timbre 3555 espera estado+log del dueño. Zona combinada: reset --soft a la base del tren y el diff del ítem sin commit; .deps enlazado desde otro worktree.
 ## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, desde 20-12 22:10 UTC)
 - Hecho: CONF código user_off claude/s20-uoff 6200ad3 → CAMBIOS: u1/u2/u4/u5 OK; falta u3 (aviso visible con user_off).
 - Siguiente: re-CONF solo del diff del aviso u3 cuando llegue PIDE CONF.
