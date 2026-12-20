@@ -26,6 +26,7 @@
  * NEXO ID, identidad, claves y contactos y la app se reinicia como el usuario de siempre.
  */
 import { ShardCrypto } from './shard_crypto.js';
+import { kwReparto } from './copia_cripto.js'; // S #6/S-2: W repartida t-de-n entre los guardianes para el candado de Google
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
 import { fenixPurgaMixin } from './fenix_purga.js'; // S7b · P-22/P-18
@@ -33,7 +34,7 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
-import { fenixRecMixin } from './fenix_rec.js';
+import { fenixRecMixin } from './fenix_rec.js'; import { kwGuardar } from './copia_kw.js'; // S #6
 import { fenixCarrilMixin, _claseCarril } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
@@ -108,6 +109,7 @@ export class Fenix {
       if (!self.store || typeof self.store !== 'object') self.store = { owners: {} };
       if (!self.store.owners) self.store.owners = {};
       if (!self.store.segs) self.store.segs = {}; // fase 2, nodo: dueño → { id: { blob, bh, ts } }
+      self._kwMigrar(); // S #6 (o1′): una cuenta de antes recibe su W y la reparte en el primer arranque
       if (self.state) console.log('[FENIX] Activo: copia v' + self.state.ep + ', ' + Object.keys(self.state.nodes || {}).length + ' nodos');
       var n = Object.keys(self.store.owners).length;
       if (n) console.log('[FENIX] Guardo fragmentos de ' + n + ' contacto(s)');
@@ -367,14 +369,15 @@ export class Fenix {
     var sc = new ShardCrypto();
     sc.n = n; sc.k = t;
     var K = _rand(32), kb = _rand(32), ksh = fxXor(K, kb, pin && this.pz ? this._kpinEf() : null); // seguridad 07-12: con el guardián (OPRF) si hay alta
-    return { k: _hex(K), kb: _hex(kb), shares: sc.splitSecret(ksh).map(function(x) { return String(x.value).toLowerCase(); }) }; // ya en hexadecimal
+    var W = _hex(_rand(32)); // o2′: W NUEVA en cada partición (la AAD es pública: con W repetida las partes de la época vieja abrirían la nueva)
+    return { k: _hex(K), kb: _hex(kb), kw: W, kws: kwReparto(W, n, t).map(function(x) { return x.v; }), shares: sc.splitSecret(ksh).map(function(x) { return String(x.value).toLowerCase(); }) }; // ya en hexadecimal
   }
 
   async _start(nEl) { // nEl: los guardianes posibles (ya contados en _ownerTick)
     var tr = this._tierFor(nEl);
     if (!tr || (tr.pin && !this.pz)) { if (tr && !this._pinWarned) { this._pinWarned = true; console.log('[FENIX] 1 contacto: Fénix se activa cuando pongas un PIN de Fénix'); } return; }
     var sp = this._split(tr.n, tr.t, tr.pin);
-    this.state = { v: 1, r: FX_RULE, k: sp.k, kb: sp.kb, pin: !!tr.pin, n: tr.n, t: tr.t, shares: sp.shares, ep: 0, nodes: {}, startedAt: Date.now() };
+    this.state = { v: 1, r: FX_RULE, k: sp.k, kb: sp.kb, kw: sp.kw, kws: sp.kws, kwEp: 1, pin: !!tr.pin, n: tr.n, t: tr.t, shares: sp.shares, ep: 0, nodes: {}, startedAt: Date.now() };
     if (tr.pin && this.pz && this.pz.op) this.state.op = this.pz.op.kid;
     if (this._ks && this._ks.length) { this.state.oldKs = this._ks.slice(0, 8); this.state.segPend = true; this.state.oldAt = Date.now(); } // 07-12: las llaves de antes (su archivo) siguen abriendo sus segmentos; S7b: hasta re-cifrarlos
     console.log('[FENIX] Activado: clave maestra creada y partida en ' + tr.n + ' fragmentos (' + tr.t + ' para recuperar)');
@@ -401,7 +404,7 @@ export class Fenix {
     if (this.roto.msgs || (this.msgs && this.msgs.segs && this.msgs.segs.length)) s.segPend = true;
     s.op = (tr.pin && this.pz && this.pz.op && this.pz.op.kid) || null; // seguridad 07-12: con qué alta del guardián va K_pin
     if (tr.pin && !this.pz) s.redo = 'falta el PIN de Fénix';
-    s.k = sp.k; s.kb = sp.kb; s.r = FX_RULE; s.pin = !!tr.pin; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0; s.ros = null;
+    s.k = sp.k; s.kb = sp.kb; s.kw = sp.kw; s.kws = sp.kws; s.kwEp = (s.kwEp || 0) + 1; s.r = FX_RULE; s.pin = !!tr.pin; s.shares = sp.shares; s.n = tr.n; s.t = tr.t; s.blob = null; s.accHash = null; s.backupAt = 0; s.ros = null;
     console.log('[FENIX] Pedazos rehechos con llave nueva (' + why + '): ' + tr.t + ' de ' + tr.n + '; los anteriores ya no sirven');
     _copiaCambio();
     this._assign(el);
@@ -466,6 +469,7 @@ export class Fenix {
     // Fase 3: la parte en persona (K_bt), la lista de guardianes (para pedirles por internet) y la lista firmada (para el «No fue él»)
     if (s.r === FX_RULE && s.kb) {
       payload.r = FX_RULE; payload.kb = (await fxKbGuardian(s.kb, self.me(), node.idx, payload.share)) || s.kb; // S7b · P-25: una kb por guardián
+      if (s.kws && s.kws[node.idx - 1]) payload.kw = { i: node.idx, v: s.kws[node.idx - 1], ep: s.kwEp | 0 }; // S #6: su parte de W (solo se entrega de cerca)
       payload.gs = Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost; });
       if (s.pin && self.pz) payload.pz = { s: self.pz.s, i: self.pz.i, kdf: fxPinA2(self.pz.i) ? 'argon2id' : 'pbkdf2' }; // (una app vieja solo guarda s e i)
       // Seguridad 07-12: K_pin pasa por el Keystore del guardián (op = su llave) y vk para que compruebe la prueba de éxito (vk no da K)
@@ -476,7 +480,7 @@ export class Fenix {
     var id = 'fx_' + Date.now() + '_' + _hex(_rand(3));
     try {
       await self.ble.ackSystem.sendFile(dev, id, _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (s.nodes[nx] === node) { node.ep = ep; node.lastProof = Date.now(); node.lastPing = Date.now(); }
+      if (s.nodes[nx] === node) { node.ep = ep; node.kwEp = payload.kw ? payload.kw.ep : 0; node.lastProof = Date.now(); node.lastPing = Date.now(); }
       console.log('[FENIX] Fragmento ' + node.idx + ' (copia v' + ep + ') entregado a ' + nx);
       await self._saveState();
     } catch (e) {
@@ -638,6 +642,7 @@ export class Fenix {
     // Fase 3: la parte en persona, la lista de guardianes, la sal del PIN y la lista firmada (para el «No fue él»)
     var rec = this.store.owners[from];
     if (p.r === FX_RULE && /^[0-9a-f]{64}$/.test(p.kb || '')) { rec.r = FX_RULE; rec.kb = p.kb; }
+    var kwG = kwGuardar(cur, p); if (kwG) rec.kw = kwG; // S #6: su parte de W (nunca la baja a una época menor que la guardada)
     if (Array.isArray(p.gs)) rec.gs = p.gs.map(_nid).filter(_isNx).slice(0, 20);
     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) rec.pz = { s: p.pz.s, i: Number(p.pz.i) };
     if (rec.pz && (p.pz.kdf === 'argon2id' || p.pz.kdf === 'pbkdf2')) rec.pz.kdf = p.pz.kdf; // 07-12 (el perfil manda: va en i)

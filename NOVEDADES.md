@@ -22,23 +22,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
+- Tu copia en Google ya no se abre con un solo contacto.
 </es-419>
 <it-IT>
-- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
+- La copia su Google non si apre più con un solo contatto.
 </it-IT>
 <en-US>
-- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
+- Your Google backup can no longer be opened by a single contact.
 </en-US>
 <pt-BR>
-- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
+- Sua cópia no Google não abre mais com um só contato.
 </pt-BR>
 <fr-FR>
-- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
+- Ta copie Google ne s’ouvre plus avec un seul contact.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3543 (20-12-2026)
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 
 ### APK 3536 (16-12-2026)
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.

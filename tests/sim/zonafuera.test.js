@@ -41,7 +41,7 @@ r.F6b_sin_src_cambiado_no_entra = !!d0 && !d0.elegidas.has('zz_dinamica.js');
 let GI = null; try { GI = require('./grafo_imports'); } catch (e) { /* */ }
 const tmp = path.join(require('os').tmpdir(), 'zf_' + process.pid + '.js');
 fs.writeFileSync(tmp, "const fs=require('fs');const t=fs.readFileSync(require('path').join(process.argv[2],'src','ui','x.js'),'utf8');new Function(t)();");
-r.F6c_detecta_carga_dinamica = !!(GI && GI.cargaDinamica) && GI.cargaDinamica(tmp) === true && GI.cargaDinamica(path.join(SIM, 'candadopaq.js')) === false;
+r.F6c_detecta_carga_dinamica = !!(GI && GI.cargaDinamica) && GI.cargaDinamica(tmp) === true && GI.cargaDinamica(path.join(SIM, 'es_app.js')) === false; // ejemplo sin carga dinámica: candadopaq.js dejó de serlo (K10/K6 nombran 'plugins/', CI #3545)
 try { fs.unlinkSync(tmp); } catch (e) { /* */ }
 const ciTxt = fs.readFileSync(path.join(SIM, 'ci.js'), 'utf8');
 r.F7_tope_nombra = /TOPE DE LA ZONA: sin correr[^\n]*\.map\(/.test(ciTxt);
