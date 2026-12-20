@@ -1,3 +1,9 @@
+## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
+- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
+- CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
+- E4a (B35, claude/s20-f1e4 6c7169b): CAMBIOS 19:25 (peerDoze solo se limpia con z:0; z:1 antes de verificar se pierde; comentario keepalive).
+- Anillo de cruce (dueño 20-12 13:10 MX): `node tools/cruce.cjs` al cierre de cada turno, ver CLAUDE.md «Cruce». APK 3555 17:15 UTC (última).
+
 ## Ahora — B RELEVO (B34 session_011rdCWTWGAvki9MTWqiYsV5 sale 20-12 ~18:20 UTC, ~235k totales) — para B35
 - **E3 claude/s20-f1e3b 2f92321** (APR b8d2585 + CONF) y **Z dormido claude/s20-zdormido 2669d81** (APR c305b2f + CONF 5a2ddf4): combinados en rama local
   de B34 sha 50b18ea (merge zdormido en f1e3b, sin choques); zona combinada lanzada (radiollamada roja sin Z; con Z debe salir verde).
