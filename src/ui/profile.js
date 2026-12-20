@@ -358,7 +358,7 @@ function _openSettings(fromProfile) {
       '<select id="nexo-haptics-mode" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
       [['system', t('prof_haptics_system', 'Como el sistema (recomendado)')], ['on', t('prof_haptics_on', 'Siempre')], ['off', t('prof_haptics_off', 'Nunca')]].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === hapticMode() ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
     // G1 (F-29): calidad de las fotos que mando (camera.js _photoTarget lee 'nexo_photo_quality'); por el puente siempre la que cabe
-    card('🖼️', t('prof_photoq_title', 'Calidad de fotos'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('prof_photoq_sub', 'Automática: la mejor que aguanta el camino. Alta gasta más datos; Ahorro, menos.') + '</div>' +
+    card('📷', t('prof_photoq_title', 'Calidad de fotos'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('prof_photoq_sub', 'Automática: la mejor que aguanta el camino. Alta gasta más datos; Ahorro, menos.') + '</div>' +
       '<select id="nexo-photo-quality" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
       [['auto', t('prof_photoq_auto', 'Automática (recomendada)')], ['alta', t('prof_photoq_alta', 'Alta')], ['ahorro', t('prof_photoq_ahorro', 'Ahorro de datos')]].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === _photoQ() ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
     // Ronda 2772 (pedido del dueño): ver al otro como en un espejo (con su cámara de delante)
