@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "aed7792f-2e64-5ee8-af1f-ea1b4f270fcd",
+   "tema": "s6-pub",
+   "archivos": [
+    "src/fenix/",
+    "src/ui/",
+    "tests/sim/"
+   ],
+   "at": "2026-12-20T16:19:24.815Z",
+   "vivo": "2026-12-20T16:19:24.815Z"
+  }
+ ]
 }
