@@ -1,14 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "b6ddd514-f335-51f2-bae7-ce63a7ffbce5",
-   "tema": "s20-f1r2",
-   "archivos": [
-    "plugins/nexo-ble/",
-    "src/net/"
-   ],
-   "at": "2026-12-20T11:14:24.750Z",
-   "vivo": "2026-12-20T11:14:24.750Z"
-  }
- ]
+ "paquetes": []
 }
