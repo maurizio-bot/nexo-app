@@ -3,12 +3,11 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora RELEVO (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui sale 20-12 17:12 UTC, 176k propios; la sucesora la archiva)
-- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN (~130k) · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~165k) · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Gasto ≈$12,8/h, tope $4/h (coordinador).
-- TREN HORARIO (APROBACIONES 02324eb) y GRUPOS: cada APK cierra su trío completo (nexo-private auditorias/PENDIENTES_15-12.md «TRÍOS», P1–P17). Va P1: faltan 17/19 (#6 publicado APK 3552). Reparto: A30 p1sb (S-1/S-3/#55/#11) → #41 → G1 (F-3, F-29 selector); B34 Z dormido → E3 f1e3b → #28/#36 → #64.
-- Tren 17 UTC: f1r2 (#48) claude/s20-f1r2d rev/c2b75b9 en CI (worktree /home/user/wt_f1r2c; APR 2088a7e). Verde → candado --archivos plugins/nexo-ble/,src/net/ → `subir.js publicar c2b75b9` → soltar → hora en APROBACIONES + aviso al coordinador (hora de la APK).
-- #95b APR e8d49c1 (CONF 7445a1d) → tren al estar verde; ítem nuevo A: vigilancia de 15 min ignora user_off. #96b en CI rev/5d6f0a9 (A30).
-- Z dormido CAMBIOS 8a43f10 (B34). cabezaci APR 5a5ab6d puede entrar. Al relevar una B, abrir la nueva en el mismo turno.
+## Ahora — Revisora (WWvYWZh session_011rdCWWvYWZhBuxNf4uitN9, desde 20-12 16:57 UTC)
+- Sesiones: A31 session_011rdCWWZqJtNU1qmzhq7CZw · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~230k) · validador session_011rdCWVov7QJZe5bV1qcNKd (~185k) · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa TERMINADA (no recibe; esperar el nuevo id).
+- APK 3555 publicada 17:15 UTC (f1r2 #48). Cobertura NEXOCHAT con 4 rojos (no bloquean; mirar si se repiten).
+- Tren 18 UTC: E3 claude/s20-f1e3b APR b8d2585 (choca con NEXOCHAT: B34 junta y lanza rev). #95b 372eda8 (CONF 17:05) y #96b f8b1d24 en cola de rev de A31.
+- CAMBIOS: p1sb a19cf29 (8b15d7c, A31), Z dormido 3c3a0e8 (deb6ecb, B34; CONF 89d26f2 vale hasta 3c3a0e8).
 
 ## Ahora — A RELEVO (A30 session_011rdCWUU7DMmyUPusjQxoAN sale 20-12 17:50 UTC, 150k propios) — para A31
 - APK 3552 (S#6, NEXOCHAT 5bd16d0) publicada y verde; APK 3555 (f1r2 de B, 5ef937b) publicada y verde.
