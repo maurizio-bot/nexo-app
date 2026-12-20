@@ -190,4 +190,31 @@ class LanHubDozeTest {
         assertTrue(a.isUp("nxbbbbbbbb") && ra.down.isEmpty(), "comprobado después del aviso: plazo largo")
         s.close(); a.stop()
     }
+
+    // CAMBIOS 2.ª (1): un mensaje suyo entre el z:1 sin comprobar y la comprobación también lo despierta (el pendiente se borra)
+    @Test fun rcMensajeAntesDeComprobarBorraElPendiente() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") })
+        frame(out, """{"h":3,"z":1}"""); frame(out, """{"m":"hola"}"""); Thread.sleep(200)
+        a.markVerified("nxbbbbbbbb")
+        assertTrue(a.isReady("nxbbbbbbbb"), "despierto: el z:1 pendiente quedó viejo")
+        s.close(); a.stop()
+    }
+
+    // CAMBIOS 2.ª (2): el pendiente es del socket: si ese socket se cierra sin comprobar, el socket nuevo del mismo par no lo hereda
+    @Test fun rdPendienteNoPasaAOtroSocket() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val pa = a.start()
+        val (s1, o1) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") })
+        frame(o1, """{"h":3,"z":1}"""); Thread.sleep(200)
+        s1.close(); assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") })
+        val (s2, _) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb"); ra.down.clear()
+        assertTrue(a.isReady("nxbbbbbbbb"))
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "socket nuevo sin aviso: 31 s y cae")
+        s2.close(); a.stop()
+    }
 }
