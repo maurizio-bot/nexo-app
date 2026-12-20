@@ -18,3 +18,4 @@ TRASPASO.md (≤ 8 líneas) y el viejo va arriba en docs/traspaso_historia.md. T
 5. Gasto: suma de $/h de las sesiones; si pasa $4/h, cortar lo que más gasta (relevos pesados, revisiones repetidas).
 6. APK: 60 min sin APK y algo aprobado → al tren. Lo atorado se brinca y se anota en TRASPASO; los grupos P se cierran completos.
 Al coordinador solo el estado, una vez por hora, por send_message.
+7. Cruce en anillo (dueño 20-12 13:10 MX): al cerrar cada turno, get_session de la siguiente del anillo (TRASPASO «> Anillo:») y `node tools/cruce.cjs …` (CLAUDE.md «Cruce»); con salida, «CRUCE …» a la revisora y a la afectada. Toda sucesora pone su id en el anillo en el mismo turno.
