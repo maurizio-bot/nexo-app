@@ -3,7 +3,7 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B (relevo de B35, pon tu id) → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 ## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
 - Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
 - CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
