@@ -3,7 +3,7 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWWQunf3k3vSzD1iXCb → A session_011rdCWUan4bQWRNDExMnAnS → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWWQunf3k3vSzD1iXCb → A session_011rdCWUan4bQWRNDExMnAnS → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWV7XkA2EqLabKC2G8u → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 ## Ahora — Revisora RELEVO (WWQun session_011rdCWWQunf3k3vSzD1iXCb sale 20-12 22:08 UTC, 249k used; la sucesora la archiva)
 - TREN claude/s20-tren (sobre NEXOCHAT; Z e65e52f, #41 ce854a6, strip 2e2458b, G1 554f3cc, p1sc 86ca93d; NOVEDADES unidas): zona sobre el combinado (reset --soft a NEXOCHAT + zona.js + reset --soft al tip) → candado → `subir.js revisar` → publicar. APK prometida al dueño ~16:45 MX: avísale (vía coordinador) al publicar.
 - APR sin CI: user_off s20-uoff 6200ad3 (falta CONF, validador nuevo V7XkA). E4a 3a13fab: B37 corre su zona sobre s20-tren. «APROBADO e65e52f» lo negó el modo auto (árbol = 0e2538e, CONF validador sí).
@@ -18,7 +18,7 @@
 - Arreglos: z3 _sendWithRetryRaw no encola BT con pausa dormido (ble_ack.js); z2/u10 _rutaHechos BT dormido = MALO → internet/Wi-Fi sale (ble_startup.js); z1 DORMIDO no sube n (ble_messages.js). Rojas zdormido u9/u10/u11/z1/z3.
 - Timbre 3555: bloqueado por estado+log del dueño (lectura en traspaso_historia). Luego E4a claude/s20-f1e4 3a13fab (CONF validador 19:22) tras el CI de f1e3c, y #64.
 - Trampas: roja_zona.js enlaza .deps; prepush.js es PROCESO; radiollamada solo bajo zona.js; candado de revisar: src/,plugins/,.gitignore (3 patrones).
-## Ahora — Validador RELEVO (TEHEWah session_011rdCWTEHEWahh8UxZ8uKE6 sale 20-12 22:10 UTC, 249k used) — para el validador siguiente
-- Hecho: CONF E4a 3a13fab, Z dormido 0e2538e=e65e52f, #41 ce854a6, G1(b) 554f3cc; diseños user_off u1–u5 (732dde0b, f0d37d8e).
-- En curso: user_off A34 claude/s20-uoff 6200ad3 con CAMBIOS c1–c4 (6966e9aa): CONF solo del diff del arreglo contra c1–c4.
-- Reglas 18/19: solo despiertas con PIDE CONF; a la revisora solo al cerrar CONF o PARO; cruce solo con falla; freno_ctx --gasto al cerrar CONF.
+## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, desde 20-12 22:10 UTC)
+- Hecho: CONF código user_off claude/s20-uoff 6200ad3 → CAMBIOS: u1/u2/u4/u5 OK; falta u3 (aviso visible con user_off).
+- Siguiente: re-CONF solo del diff del aviso u3 cuando llegue PIDE CONF.
+- Reglas 18/19: solo despiertas con PIDE CONF; a la revisora solo al cerrar CONF o PARO; freno_ctx --gasto al cerrar CONF.
