@@ -75,4 +75,22 @@ function revisarZona({ sh, root, base, correrZona = zonaReal }) {
   return { ok: true, linea: 'ZONA OK ' + head.slice(0, 7) };
 }
 
-module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba };
+// PREVIA (coordinador 20-12 11:20, opción A): `subir.js previa` (sin candado) deja este sello tras ROJA OK + ZONA OK; `subir.js revisar`
+// (con candado, segundos) solo lo verifica. Vale solo para la MISMA rama, HEAD, árbol de trabajo (huella: un cambio sin commit lo rompe) y NEXOCHAT.
+const rutaSello = (root) => path.join(root, 'tests/sim/builds/previa.json');
+function sello({ root, rama, head, huella, nx }) {
+  fs.mkdirSync(path.dirname(rutaSello(root)), { recursive: true });
+  fs.writeFileSync(rutaSello(root), JSON.stringify({ rama, head, huella, nx, at: new Date().toISOString() }) + '\n');
+}
+function verSello({ root, rama, head, huella, nx }) {
+  let s = null; try { s = JSON.parse(fs.readFileSync(rutaSello(root), 'utf8')); } catch (e) { /* sin sello */ }
+  const corto = (x) => String(x || '').slice(0, 7);
+  if (!s) return { ok: false, motivo: 'sin previa: corre antes `node tests/sim/subir.js previa` (sin candado)' };
+  if (s.rama !== rama) return { ok: false, motivo: 'la previa es de otra rama (' + s.rama + '): corre `subir.js previa` en esta' };
+  if (s.head !== head) return { ok: false, motivo: 'HEAD cambió desde la previa (' + corto(s.head) + ' → ' + corto(head) + '): rehaz la previa' };
+  if (s.huella !== huella) return { ok: false, motivo: 'el árbol de trabajo cambió desde la previa (cambio sin commit): rehaz la previa' };
+  if (s.nx !== nx) return { ok: false, motivo: 'NEXOCHAT avanzó a ' + corto(nx) + ' (la previa usó ' + corto(s.nx) + '): combina y rehaz la previa' };
+  return { ok: true, linea: 'PREVIA OK ' + corto(head) + ' sobre NEXOCHAT ' + corto(nx) + ' (' + s.at + ')' };
+}
+
+module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba, sello, verSello, rutaSello };
