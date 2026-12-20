@@ -103,10 +103,14 @@ object NetBgPres {
     /** La app (sesión viva) entrega lo certificado. false = no vale (presK ≠ 32 bytes, sub no es la de este teléfono, plazo > 7 días o vencido). */
     fun config(presKb64: String, sub: String, cert: String, desde: Long, hasta: Long, now: Long = System.currentTimeMillis()): Boolean {
         val k = try { Base64.getDecoder().decode(presKb64) } catch (e: Exception) { return false }
-        if (k.size != 32 || sub != keys?.subPub() || cert.length !in 80..90 || desde <= 0 || hasta <= now || hasta - desde > CERT_MAX_MS) return false
+        // CAMBIOS r3: una config que no vale BORRA la anterior (falla cerrada: no se sigue publicando con lo de antes)
+        if (k.size != 32 || sub != keys?.subPub() || cert.length !in 80..90 || desde <= 0 || hasta <= now || hasta - desde > CERT_MAX_MS) { borrar(); return false }
         cfg = Cfg(k, sub, cert, desde, hasta); last = 0L
         return true
     }
+
+    /** CAMBIOS r3: la app la borra (sin identidad o sin contactos, otra cuenta, Fénix): sin config no hay aviso. */
+    fun borrar() { cfg = null; last = 0L }
 
     /** Lo llama el repaso de NetBg (cada ≤ 5 s). `publicar` sube el evento a los relés abiertos; false si no hubo relé libre (reintenta en 20 s). */
     fun tick(now: Long, wifi: Boolean, publicar: (JSONObject) -> Boolean) {

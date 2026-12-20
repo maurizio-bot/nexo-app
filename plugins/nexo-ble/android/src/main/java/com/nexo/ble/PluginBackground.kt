@@ -636,6 +636,7 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
 // desde/hasta → el nativo publica el aviso de presencia con la app oculta (NetBgPres). presK solo queda en memoria.
 internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     NetBgPres.keys = NetBgPresKs
+    if (call.getBoolean("borrar", false) == true) { NetBgPres.borrar(); call.resolve(JSObject().put("ok", true)); return } // CAMBIOS r3
     val presK = call.getString("presK")
     if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)

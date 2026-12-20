@@ -11,13 +11,22 @@ export const netPresBg = {
     var pl = _plugin();
     if (!pl || typeof pl.netBgPres !== 'function') return;
     var st = this.state || (this.state = {}), now = Date.now(), me = _nid(this.me && this.me()), idp = e2eMyPublicKey();
-    if (!me || !idp) return;
+    // CAMBIOS r3 (validador 20-12): sin identidad o sin contactos (cuenta borrada o movida, Fénix a medias) el nativo no sigue avisando
+    // con lo de antes: se le BORRA la config (y se vuelve a certificar cuando haya identidad)
+    var cs = typeof this._netContacts === 'function' ? this._netContacts() : [];
+    if (!me || !idp || !cs || !cs.length) {
+      if (!this._presBgOff) { this._presBgOff = true; this._presBgAt = 0; try { await pl.netBgPres({ borrar: true }); } catch (e) { this._presBgOff = false; } }
+      return;
+    }
+    this._presBgOff = false;
     var c = st.presSub;
     var vale = c && c.nx === me && c.idp === idp && c.hasta - now > 86400000 && c.cert;
     if (vale && this._presBgAt && now - this._presBgAt < 1800000) return;
     var self = this;
     this._presBgAt = now; // una vez a la vez (no reentra)
     try {
+      // r3: otra cuenta o identidad (Fénix): lo certificado antes deja de publicarse YA, no al llegar la config nueva
+      if (c && (c.nx !== me || c.idp !== idp)) await pl.netBgPres({ borrar: true });
       var r = await pl.netBgPres({});
       var sub = r && r.sub;
       if (!sub) return;

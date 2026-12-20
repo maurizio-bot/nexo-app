@@ -124,6 +124,8 @@ export const netPres = {
       if (st.peerPi) delete st.peerPi[nx];
       if (st.peerPresT) delete st.peerPresT[nx]; // 3248 (F2-V7)
       st.presK = ''; self._presKey(); // presSent queda vacío
+      // CAMBIOS r1: con la app oculta el nativo publicaría hasta 30 min con la llave VIEJA (que el borrado tiene): la nueva, ya
+      self._presBgAt = 0; if (typeof self._presBgSync === 'function') self._presBgSync().catch(function() {});
       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
@@ -220,8 +222,9 @@ export const netPres = {
     p.presT = t; p.presV = o.v === 1; p.presBgT = o.bg === 1 && o.v === 0 ? t : 0; // F1 E3 n4: bg = su nativo con la app oculta
     p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();
-    o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
-    this._deliver(nx, o);
+    // CAMBIOS r2 (validador 20-12): el aviso bg lo arma su NATIVO sin los campos del saludo (gw, pk, lr…): entregarlo como saludo los
+    // daría por perdidos. Solo renueva presT/presBgT (arriba); el de su app sí se lee como un saludo, sin contestarlo
+    if (!p.presBgT) { o.h = 1; o.ps = 1; this._deliver(nx, o); }
     if (!p.presV && p.up) this.tick(); // «me voy»: que se note ya (el repaso lo da por ido)
   },
 };
