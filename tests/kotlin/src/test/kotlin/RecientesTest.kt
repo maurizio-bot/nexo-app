@@ -81,6 +81,13 @@ class RecientesTest {
         assertEquals(RestartPolicy.Step.START, RestartPolicy.tickPlan(true, false, false))
         for (c in listOf(true, false)) for (a in listOf(true, false)) assertEquals(RestartPolicy.step(c, a), RestartPolicy.tickPlan(c, false, a))
     }
+    // hermano (revisora 21:23): el toque FCM tampoco arranca el servicio con user_off (regla 0: lo decide el usuario)
+    @Test fun fcm_no_arranca_con_user_off() {
+        assertFalse(com.nexo.ble.FcmWakePolicy.startOnWake(true))
+        assertTrue(com.nexo.ble.FcmWakePolicy.startOnWake(false))
+        val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoFcmService.kt").readText()
+        assertTrue(src.contains("FcmWakePolicy.startOnWake(NexoRestartReceiver.userOff("), "NexoFcmService debe mirar user_off antes de arrancar")
+    }
     // y el receptor decide con tickPlan (no con step a secas), leyendo user_off para TODA razón
     @Test fun receptor_usa_tickPlan() {
         val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoRestartReceiver.kt").readText()
