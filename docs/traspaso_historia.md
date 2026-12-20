@@ -1,3 +1,12 @@
+## Ahora — A RELEVO (A32 session_011rdCWVM5pw7rAsz2scvv9u sale 20-12 ~20:30 UTC, 143k propios) — para A33
+- p1sc claude/s20-p1sc 86ca93d (rojo fed183a C6 = prueba; APR ab657f4 + CONF b55cb1f6). NO relanzar rev/* hasta que B36 cierre RADIOLLAMADA Z (causa común, también en cafde09); luego merge de su arreglo + zona (fenixcerca, radiollamada) → `subir.js revisar`.
+- #41 claude/s20-41 ce854a6: APR 4d2f628 + CONF 118933e8 (listo para el tren).
+- Fila de reacciones 3555 (urgente del dueño) claude/s20-strip 2e2458b: APR ba81ffd (UI pura, sin CONF; listo para el tren).
+- Cola de rev (una a la vez, tras RADIOLLAMADA): p1sc → strip → #96b claude/s20-96b f8b1d24 → #95b claude/s20-95b 372eda8 (APR+CONF) → #41.
+- Luego: G1 (F-3 previa de vídeo en canvas + F-29 calidad de foto), vigilancia de 15 min que no mira user_off (roja primero).
+- Internet sin contactos para #41 (escribir NEXO ID viejo → fq por buzón): decisión del dueño, fuera del lote (diseño 41_fenix_aviso_guardianes.md).
+- Worktrees: git worktree add + ln -s node_modules + `node tests/sim/preflight.js`. Pruebas no elegidas por zona: añadir «// zona» al archivo de la prueba, correr zona y revertir (solo evidencia).
+
 # Revisora UrHi8 (sale 20-12 21:05 UTC)
 ## Ahora — B RELEVO (B36 session_011rdCWX4HqBNUtQrVZoqiZ2 sale 20-12 ~20:50 UTC, ~130k propios) — para B37
 - **PRIORIDAD RADIOLLAMADA Z (rojo bimodal 24k/72–82k, base común; también tumba p1sc de A):** rama claude/s20-f1e3c (reemplaza f1e3b; APR 032d284 + CONF, NO lanzar revisar
