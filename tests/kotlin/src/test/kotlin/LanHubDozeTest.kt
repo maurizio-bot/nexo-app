@@ -142,6 +142,9 @@ class LanHubDozeTest {
         frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
         val q = a.quality().single { it.first == "nxbbbbbbbb" }
         assertTrue(q.second < 0 && q.third >= 30_000L, "dormido: rtt -1 y sin recibir ≥ deadMs (hoy: rtt y 0 s → «bueno»)")
+        assertFalse(a.isReady("nxbbbbbbbb"), "la bandeja nativa no lo elige (OutboxBle.Link.ready)")
+        frame(out, """{"h":3,"z":0}"""); Thread.sleep(200)
+        assertTrue(a.isReady("nxbbbbbbbb"), "con z:0 vuelve a estar listo")
         s.close(); a.stop()
     }
 

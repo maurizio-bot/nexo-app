@@ -422,7 +422,7 @@ class NexoBlePlugin : Plugin() {
             autoStartGattServerAndAdvertising()
         }
         // El JS no tiene @capacitor/app: se le avisa desde aquí para reconectar y vaciar la cola
-        notifyListeners("onAppStateChange", JSObject().put("isActive", true))
+        notifyListeners("onAppStateChange", JSObject().put("isActive", true)); lanHub?.setDozing(false) // F1 E4: al otro, plazo normal
     }
     override fun handleOnPause() {
         super.handleOnPause(); anclarReposo() // S4 r2 punto 1: ancla del manifiesto del cifrado en reposo (PluginStorage)
@@ -465,7 +465,7 @@ class NexoBlePlugin : Plugin() {
         bgTakeover = Runnable { bgTakeover = null; if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start() } catch (e: Exception) { } }.also { mainHandler.postDelayed(it, 3000) }
         if (BleService.inCall) remLog("INFO", "NETBG", "en llamada: la escucha nativa de internet espera a que se cuelgue (la app recibe)")
         outboxBleTick() // 3269: lo pendiente de la bandeja también por Bluetooth mientras la app no está a la vista
-        notifyListeners("onAppStateChange", JSObject().put("isActive", false))
+        notifyListeners("onAppStateChange", JSObject().put("isActive", false)); lanHub?.setDozing(true) // F1 E4 (#28/#36): sin latido con la CPU dormida, el otro usa el plazo largo
     }
     override fun handleOnDestroy() {
         super.handleOnDestroy(); tcCancelAll() // P3·F3: corta la recodificación de vídeo en curso y borra su caché

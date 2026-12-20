@@ -52,6 +52,10 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
 
     companion object {
         const val MAX_FRAME = 48 * 1024 * 1024
+        // F1 E4 (#28/#36): tope duro del plazo para un par que avisó que se duerme, y su latido espaciado (no despertarlo cada 4 s)
+        const val DOZE_DEAD_MS = 10 * 60_000L
+        const val DOZE_PING_MS = 60_000L
+        private const val READ_BLOCK = 64 * 1024
         // Auditoría (ronda 2774): el saludo es un JSON diminuto ({"h":1,"nx":"nx········"}, unas decenas de bytes). Se
         // lee con este tope, no con MAX_FRAME: así alguien de la misma red no puede decir que su saludo mide 48 MB para
         // que el teléfono reserve esa memoria de golpe (con varias conexiones así, la app se quedaba sin memoria).
@@ -79,9 +83,18 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var rtt = -1L
         @Volatile var verified = false
         @Volatile var adoptedAt = 0L
+        // F1 E4 (#28/#36): el otro avisó que se duerme ({"h":3,"z":1}, solo tras comprobar la conexión): plazo largo (DOZE_DEAD_MS)
+        @Volatile var peerDoze = false
+        @Volatile var lastPing = 0L
+        private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
             val b = text.toByteArray(Charsets.UTF_8)
-            synchronized(out) { out.writeInt(b.size); out.write(b); out.flush() }
+            lock.lock(); try { out.writeInt(b.size); out.write(b); out.flush() } finally { lock.unlock() }
+        }
+        // F1 E4: el latido no espera detrás de una escritura grande (si hay una en curso, ya salen bytes): false = no se mandó
+        fun tryWrite(text: String): Boolean {
+            if (!lock.tryLock()) return false
+            try { val b = text.toByteArray(Charsets.UTF_8); out.writeInt(b.size); out.write(b); out.flush(); return true } finally { lock.unlock() }
         }
         fun close() { try { socket.close() } catch (e: Exception) {} }
     }
@@ -139,12 +152,28 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun tick(now: Long, gap: Long) {
         val slept = gap > pingMs * 3
         val grace = maxOf(WAKE_GRACE_MS, pingMs * 2)
-        conns.values.toList().forEach { c ->
+        // F1 E4: primero los plazos de TODAS las conexiones, luego los pings (sin esperar a una escritura grande: tryWrite)
+        val vivos = conns.values.toList().filter { c ->
             val quiet = now - c.lastRx
-            if (slept && quiet > deadMs - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
-            if (quiet > deadMs && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s: se cierra"); drop(c, "silencio ${quiet / 1000} s") }
-            else try { c.write("{\"h\":0,\"ts\":$now}") } catch (e: Exception) { drop(c, "escritura: ${e.message}") }
+            val dead = if (c.peerDoze) DOZE_DEAD_MS else deadMs
+            if (slept && quiet > dead - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
+            if (quiet > dead && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s${if (c.peerDoze) " (dormido)" else ""}: se cierra"); drop(c, "silencio ${quiet / 1000} s"); false } else true
         }
+        vivos.forEach { c ->
+            if (c.peerDoze && now - c.lastPing < DOZE_PING_MS) return@forEach
+            try { if (c.tryWrite("{\"h\":0,\"ts\":$now}")) c.lastPing = now } catch (e: Exception) { drop(c, "escritura: ${e.message}") }
+        }
+    }
+
+    // F1 E4 (#28/#36): este teléfono pasa a segundo plano (z = true) o vuelve (false). Con la CPU dormida el latido no sale y el otro
+    // cortaba a los 31 s («silencio_31_s» + EOF al despertar): se le avisa para que use el plazo largo. En un hilo: nunca red en el principal.
+    @Volatile var dozing = false
+        private set
+    fun setDozing(z: Boolean) {
+        dozing = z
+        val cs = conns.values.filter { it.verified }
+        if (cs.isEmpty()) return
+        Thread({ cs.forEach { c -> try { c.write("{\"h\":3,\"z\":${if (z) 1 else 0}}") } catch (e: Exception) { } } }, "nexo-lan-doze").apply { isDaemon = true }.start()
     }
 
     /** Manda un mensaje al contacto. false si no hay conexión (o se acaba de caer). */
@@ -157,11 +186,15 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     fun close(nx: String) { conns[nx.lowercase()]?.let { drop(it, "cierre propio") } }
 
     fun isUp(nx: String): Boolean = conns.containsKey(nx.lowercase())
+    // F1 E4 (e1 del validador): un par dormido avisado NO es camino listo para lo nuevo (un socket medio abierto acepta escrituras en el
+    // búfer sin fallar): lo nuevo sale por BT/NET; vuelve a estar listo con z:0 o cualquier byte suyo que no sea el aviso.
+    fun isReady(nx: String): Boolean = conns[nx.lowercase()]?.let { !it.peerDoze } == true
 
     /** Calidad de cada conexión: NEXO ID, tiempo de ida y vuelta medio (ms, -1 si aún no hay) y ms sin recibir nada. */
     fun quality(): List<Triple<String, Long, Long>> {
         val now = clock()
-        return conns.entries.map { Triple(it.key, it.value.rtt, now - it.value.lastRx) }
+        // F1 E4 (e1): el dormido se informa con «sin recibir» ≥ deadMs → JS lo da por malo al instante (no lo elige para lo nuevo)
+        return conns.entries.map { val c = it.value; val idle = now - c.lastRx; Triple(it.key, if (c.peerDoze) -1L else c.rtt, if (c.peerDoze) maxOf(idle, deadMs) else idle) }
     }
     fun peers(): List<String> = conns.keys().toList()
     // Dirección del contacto en la red (archivos grandes: BigFile va por un socket aparte, no por esta conexión)
@@ -215,10 +248,14 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                 while (true) {
                     // El tope se mira al llegar el marco. Uno grande de una conexión aún sin comprobar se lee y se tira por partes, sin
                     // reservarlo ni cortar la conexión: la app tampoco lo usaría (lan.js no acepta nada hasta comprobarla).
-                    val f = readFrame(input, true) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
+                    val antes = c.lastRx
+                    val f = readFrame(input, true, { c.lastRx = clock() }) { if (c.verified) MAX_FRAME else UNVERIFIED_FRAME }
                     if (f == null) { listener.onLog("INFO", "Wi-Fi: marco grande de ${c.nx} antes de comprobar la conexión: descartado"); continue }
                     c.lastRx = clock()
                     if (f.startsWith("{\"h\":0,")) { c.write("{\"h\":2," + f.substring(7)); continue }
+                    // F1 E4: aviso de sueño del otro; solo cuenta de una conexión ya comprobada (un extraño de la red no alarga plazos)
+                    // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)
+                    if (f.startsWith("{\"h\":3,")) { c.lastRx = antes; if (c.verified) { c.peerDoze = f.contains("\"z\":1"); if (!c.peerDoze) c.lastRx = clock() }; continue }
                     if (f.startsWith("{\"h\":2,")) {
                         val ts = f.substringAfter("\"ts\":").trimEnd('}').toLongOrNull()
                         if (ts != null) { val r = c.lastRx - ts; c.rtt = if (c.rtt < 0) r else (c.rtt * 3 + r) / 4 }
@@ -268,7 +305,11 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     /** La app comprobó con el cifrado que la conexión es del contacto: ya puede mandar marcos grandes. */
-    fun markVerified(nx: String) { conns[nx.lowercase()]?.verified = true }
+    fun markVerified(nx: String) {
+        val c = conns[nx.lowercase()] ?: return
+        val nuevo = !c.verified; c.verified = true
+        if (nuevo && dozing) Thread({ try { c.write("{\"h\":3,\"z\":1}") } catch (e: Exception) { } }, "nexo-lan-doze").apply { isDaemon = true }.start()
+    }
     fun isVerified(nx: String): Boolean = conns[nx.lowercase()]?.verified == true
 
     // F8 (diag 3513): el MOTIVO del cierre viaja hasta el diagnóstico (silencio N s | escritura | lectura | cierre propio | parada | otra conexión)
@@ -280,15 +321,17 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     private fun readFrame(input: DataInputStream, max: Int = MAX_FRAME): String =
-        readFrame(input, false) { max }!!
+        readFrame(input, false, null) { max }!!
     // skip = true: un marco que pasa del tope (pero no del máximo absoluto) se lee y se tira sin reservarlo (null); si no, se cierra
-    private fun readFrame(input: DataInputStream, skip: Boolean, maxOf: () -> Int): String? {
+    // vida: F1 E4 — cada bloque leído del cuerpo cuenta como «oído» (un marco grande por Wi-Fi lento no es silencio)
+    private fun readFrame(input: DataInputStream, skip: Boolean, vida: (() -> Unit)?, maxOf: () -> Int): String? {
         val len = input.readInt()
         val max = maxOf()
         if (len < 0 || len > MAX_FRAME || (len > max && !skip)) throw Exception("marco de $len bytes")
-        if (len > max) { var left = len; while (left > 0) { val k = input.skipBytes(left); if (k <= 0) { input.readByte(); left-- } else left -= k }; return null }
+        if (len > max) { var left = len; while (left > 0) { val k = input.skipBytes(minOf(left, READ_BLOCK)); if (k <= 0) { input.readByte(); left-- } else left -= k; vida?.invoke() }; return null }
         val b = ByteArray(len)
-        input.readFully(b)
+        var off = 0
+        while (off < len) { val n = minOf(READ_BLOCK, len - off); input.readFully(b, off, n); off += n; vida?.invoke() }
         return String(b, Charsets.UTF_8)
     }
 }
