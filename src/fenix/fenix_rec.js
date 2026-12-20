@@ -398,14 +398,16 @@ export var fenixRecMixin = {
     return Object.keys(r.pieces).sort(function(a, b) { return _recNums(r.pieces[b]) - _recNums(r.pieces[a]); })[0] || '';
   },
 
-  _askForRecovery(nx, deviceId) {
+  _askForRecovery(nx, deviceId, fresh) {
     var r = this.recovery;
     if (!r || r.done || !deviceId) return;
     var now = Date.now(), n = (r.askN = r.askN || {})[nx] || 0, a0 = (r.ask0 = r.ask0 || {})[nx];
     // #41: antes una sola vez por guardián (r.asked para siempre); ahora se reenvía hasta su compromiso (fqc) o el tope de 30 min
     if (r.asked[nx]) {
       if ((r.fq && (r.fq[_nid(nx)] || r.fq[nx])) || now - a0 >= FQ_RESEND_TOPE) return;
-      var nuevo = r.askedDev && r.askedDev[nx] && r.askedDev[nx] !== deviceId; // enlace nuevo con ese guardián: al instante
+      // enlace nuevo con ese guardián (otro MAC, o un kx recién llegado aunque sea el mismo MAC: c1 del validador): al instante, con 10 s
+      // entre reenvíos para que varios kx seguidos del mismo enlace no lo martillen
+      var nuevo = ((r.askedDev && r.askedDev[nx] && r.askedDev[nx] !== deviceId) || fresh) && now - r.asked[nx] >= 10000;
       if (!nuevo && now - r.asked[nx] < (n < FQ_RESEND_N ? FQ_RESEND_MS : FQ_RESEND_LENTO)) return;
     }
     var pk = e2eMyPublicKey();

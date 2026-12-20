@@ -306,6 +306,7 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.addEventListener('nexo:fenix:aviso', function(e) { _onAviso(e && e.detail); });
   window.addEventListener('nexo:fenix:vetoed', function(e) { _onVetoed(e && e.detail); });
   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
+  window.addEventListener('nexo:fenix:abrir', function() { _renderReqs(); }); // #41: tocar el aviso del sistema trae la tarjeta al frente
   window.addEventListener('nexo:fenix:request', function(e) {
     _onRequest(e && e.detail);
     // #41: con la app en segundo plano el guardián no ve la tarjeta: aviso del sistema (sin secretos, una vez por petición)
