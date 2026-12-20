@@ -161,4 +161,31 @@ class LanHubDozeTest {
         assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "32 s sin nada: cae aunque el ping nunca saliera")
         s.close(); a.stop()
     }
+
+    // CAMBIOS (a) revisora 42287ed: cualquier marco real del par (no el aviso z:1 ni su latido h:0) lo da por despierto: si su z:0 se pierde,
+    // el enlace con tráfico no se queda «dormido» 10 min
+    @Test fun raMarcoRealLoDespierta() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        assertFalse(a.isReady("nxbbbbbbbb"))
+        frame(out, """{"h":0,"ts":1}"""); Thread.sleep(200)
+        assertFalse(a.isReady("nxbbbbbbbb"), "su latido no lo despierta")
+        frame(out, """{"m":"hola"}"""); Thread.sleep(200)
+        assertTrue(a.isReady("nxbbbbbbbb"), "un mensaje suyo sí (z:0 perdido)")
+        s.close(); a.stop()
+    }
+
+    // CAMBIOS (b): carrera al arrancar en 2.º plano: su z:1 llega ANTES de que lo comprobemos → cuenta al comprobarlo (no se pierde)
+    @Test fun rbAvisoAntesDeComprobarCuentaAlComprobar() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") })
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        a.markVerified("nxbbbbbbbb")
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(a.isUp("nxbbbbbbbb") && ra.down.isEmpty(), "comprobado después del aviso: plazo largo")
+        s.close(); a.stop()
+    }
 }
