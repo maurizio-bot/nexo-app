@@ -11,7 +11,7 @@ class NotifGhostTest {
     // 3192: o si nadie escucha internet tras el toque (más casos en NetBgSavedTest.avisoDelToqueFcm)
     @Test fun toqueSinAvisoSalvoQueNoArranqueElServicio() {
         assertFalse(FcmWakePolicy.noticeAfterWake(true, true), "con el servicio arrancado y la escucha de internet, el aviso lo pone el mensaje al llegar")
-        assertTrue(FcmWakePolicy.noticeAfterWake(false, true), "sin servicio no baja nada: aviso neutro para abrir NEXO")
+        assertFalse(FcmWakePolicy.noticeAfterWake(false, true), "#91: sin servicio tampoco hay aviso propio del toque (cero avisos)")
     }
 
     // El aviso de internet en segundo plano de un mensaje de GRUPO cae en el grupo (env.g), no en el chat 1-a-1 del que lo manda
