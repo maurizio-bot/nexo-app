@@ -37,7 +37,8 @@ if (process.argv.includes('--prueba')) {
 }
 const F = require('./freno_ctx');
 const textos = {};
-for (const f of ['CLAUDE.md', 'docs/REVISION.md']) { try { textos[f] = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { /* */ } }
+const _sk = (() => { try { return fs.readdirSync(path.join(ROOT, '.claude/skills')).map((d) => '.claude/skills/' + d + '/SKILL.md'); } catch (e) { return []; } })();
+for (const f of ['CLAUDE.md', 'docs/REVISION.md', ..._sk]) { try { textos[f] = fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { /* */ } }
 fallos.push(...revisar(F, textos));
 if (fallos.length) { console.log('✗ FRENOTOPE:\n' + fallos.join('\n')); process.exit(1); }
 console.log('FRENOTOPE ' + JSON.stringify({ resultado: 'OK' }));
