@@ -97,7 +97,8 @@ class NexoFcmService : FirebaseMessagingService() {
         //    prioridad de FCM da permiso temporal para arrancar un servicio en primer plano desde segundo plano (como
         //    WhatsApp). Defensivo: si el sistema no lo permite, el aviso de abajo igual despierta al dueño.
         var started = false
-        try {
+        if (!FcmWakePolicy.startOnWake(NexoRestartReceiver.userOff(applicationContext ?: this))) nlog("Despierta: Nexbeat apagado por el usuario, no se arranca el servicio")
+        else try {
             val svc = Intent(this, BleService::class.java).putExtra(NetBgHome.EXTRA_FCM, true) // 3192: el motivo, para el registro
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc) else startService(svc)
             started = true

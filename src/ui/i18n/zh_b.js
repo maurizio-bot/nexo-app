@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "自动（推荐）",
   prof_photoq_alta: "高",
   prof_photoq_ahorro: "省流量",
+  vis_off_aviso: "服务已关闭：应用关闭时，在你打开 NEXO 或重新开启前不会收到消息。",
 };

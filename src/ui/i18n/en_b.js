@@ -759,4 +759,5 @@ export default {
   prof_photoq_auto: "Automatic (recommended)",
   prof_photoq_alta: "High",
   prof_photoq_ahorro: "Data saver",
+  vis_off_aviso: "Service off: with the app closed you won't get messages until you open NEXO or turn it on.",
 };

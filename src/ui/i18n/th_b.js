@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "อัตโนมัติ (แนะนำ)",
   prof_photoq_alta: "สูง",
   prof_photoq_ahorro: "ประหยัดข้อมูล",
+  vis_off_aviso: "ปิดบริการอยู่: เมื่อปิดแอป คุณจะไม่ได้รับข้อความจนกว่าจะเปิด NEXO หรือเปิดบริการ",
 };

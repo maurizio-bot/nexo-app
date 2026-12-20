@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Otomatis (disarankan)",
   prof_photoq_alta: "Tinggi",
   prof_photoq_ahorro: "Hemat data",
+  vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka NEXO atau menyalakannya.",
 };

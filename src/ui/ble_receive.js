@@ -6,7 +6,7 @@ import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js'
 import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
 import { parseGroupEnvelope, groupAttachment } from './groups.js';
 import { parseCallSignal } from './calls.js';
-import { parseGroupCallSignal } from './group_call.js';
+import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
@@ -586,6 +586,7 @@ export const BLE_RECEIVE_METHODS = {
           else console.warn('[GCALL] Señal sin cifrar descartada (de ' + senderUUID + ')');
           return;
         }
+        if (isGroupCallEnvelope(msgContent)) { console.warn('[GCALL] Sobre de llamada de grupo no válido descartado (de ' + senderUUID + ')'); return; } // P2·S2 c2: nunca al chat
         // Acción del chat (eliminar para todos): no es un mensaje; la aplica main.js
         var chatAct = _chatKind(msgContent);
         if (chatAct && (chatAct.type === 'nexo_act' || chatAct.type === 'nexo_diag')) isControl = true; // 2974: el diagnóstico automático es de protocolo (lo guarda autodiag.js, no el chat)
