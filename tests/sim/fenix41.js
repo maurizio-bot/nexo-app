@@ -55,6 +55,10 @@ const { importSrc } = require('./srcmod');
     ok('R1_sin_plugin_no_tira', !tiro);
   }
   const ui = fs.readFileSync(path.join(__dirname, '../../src/ui/fenix_aviso_ui.js'), 'utf8');
+  const mch = fs.readFileSync(path.join(__dirname, '../../src/main_chats.js'), 'utf8');
+  ok('R7_tocar_abre_tarjeta', /deviceId === 'nexo_fenix'[^\n]*nexo:fenix:abrir/.test(mch) && /'nexo:fenix:abrir', function\(\) \{ _renderReqs\(\)/.test(ui));
+  const fxs = fs.readFileSync(path.join(__dirname, '../../src/fenix/fenix.js'), 'utf8');
+  ok('R2c1_markPeer_fresco', /_askForRecovery\(nx, deviceId, true\)/.test(fxs));
   ok('R1w_listener', /fenixReqNotify\s*\(/.test(ui) && /from '\.\.\/fenix\/fenix_notif\.js'/.test(ui));
 
   // ---------- R2: reenvío del 'fq' ----------
@@ -75,8 +79,12 @@ const { importSrc } = require('./srcmod');
   ok('R2g2_luego_cada_2min', fqs().length === 6, fqs().length);
   now += 90000; tab._askForRecovery(G1, 'GG:01');
   ok('R2g2_a_los_2min', fqs().length === 7, fqs().length);
-  now += 5000; tab._askForRecovery(G1, 'GG:02'); // enlace nuevo con ese guardián: al instante
+  now += 12000; tab._askForRecovery(G1, 'GG:02'); // enlace nuevo con ese guardián: al instante
   ok('R2g2_enlace_nuevo_al_instante', fqs().length === 8 && fqs()[7].dev === 'GG:02', fqs().length);
+  now += 12000; tab._askForRecovery(G1, 'GG:02', true); // c1: kx nuevo por el MISMO MAC → al instante
+  ok('R2c1_kx_mismo_mac_al_instante', fqs().length === 9, fqs().length);
+  now += 3000; tab._askForRecovery(G1, 'GG:02', true); // otro kx del mismo enlace a los 3 s: no martilla
+  ok('R2c1_sin_martillar', fqs().length === 9, fqs().length);
   for (let i = 0; i < 40; i++) { now += 121000; tab._askForRecovery(G1, 'GG:02'); }
   const tope = fqs().length;
   now += 121000; tab._askForRecovery(G1, 'GG:02');
