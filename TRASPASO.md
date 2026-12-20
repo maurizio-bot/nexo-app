@@ -3,22 +3,24 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora (session_011rdCWV4vES2rcYCG7aXAz5, desde 20-12 11:58 UTC; Opus; tope 240k totales)
-- Sesiones: A29 session_011rdCWXLQSunCYsMzWenNVq · B32 session_011rdCWTuFXNk7R93NBqA2GZ · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa.
-- APK #91 = nightly-3543. Falta en NOVEDADES (historial) las 5 líneas de NEXOCHAT que faltaron (grupos «Llegó a N de M», «No se entregó», salto en chat largo, vídeo ilegible, adjunto dañado).
-- f1r2 rev/d27c23c CI #3542 VERDE (APR + CONF): lo publica B32; confirmar hora en APROBACIONES.
-- S#6: ROJA OK 692f359 + ZONA OK 387999c → rev/5a34f3a en CI; CONF final validador 91455ab (q2 ok). Verde → publicar.
-- Vigilante: send_later a sí misma cada 10 min (get_session used_tokens: A/B/validador >250k, revisora >240k totales → relevo ese turno; relevo150 descartado 12:00).
+## Ahora — Revisora RELEVO (V4vES2r sale 20-12 13:24 UTC, 143k propios; la sucesora la archiva)
+- Sesiones: A29 session_011rdCWXLQSunCYsMzWenNVq · B32 session_011rdCWTuFXNk7R93NBqA2GZ (~200k: relevo a 250k totales) · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa.
+- F1 E3: CAMBIOS r3 (APROBACIONES 13:22 + validador bd5073b): borrar sin sesión (_bgConfig sale con !me, net_link.js:602), NET apagado y Fénix; rojas por caso. rev/3f380f0 (f1r2c+E3) NO se publica sin eso; re-revisar solo el diff nuevo de B32.
+- S#6: CI 3545 rev/07bdc2c ROJO; causa A29: aviso «Crea tu PIN» tapaba capas (roja 15510d4 avisocalmo.js); arreglo en curso. #95b previa (MAX_PAT 3 ya en ca8aa84).
+- cabezaci APR (5a5ab6d): entra a NEXOCHAT SOLO tras publicar f1r2c/E3 y S#6. No empujar tests/ a NEXOCHAT con rev/* verdes esperando (obliga a rehacer previas).
+- Vigilante: send_later a sí misma cada 15 min (list_sessions; freno_ctx; A/B/validador >250k, revisora >240k totales → relevo). Gasto 12:50: B32 $5,2/65 min.
 
-## Ahora — A (A29 session_011rdCWXLQSunCYsMzWenNVq)
-- S#6 rev/5a34f3a en CI (APR f49ea42 + CONF 91455ab): verde → publicar. En curso: previa #95b.
-- Después: #95b 49d9306, #96b aa9a48f, p1sb 4a96739 (detalle: grep «A27 RELEVO» en docs/traspaso_historia.md).
+## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
+- S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
+- TRAMPA: no empujes la rama claude/ con el mismo sha que vas a mandar a rev/* (GitHub no lanza el CI: 0 runs en 5a34f3a, cd4b543). Rehaz el merge con NEXOCHAT de 1er padre: `git commit-tree HEAD^{tree} -p origin/NEXOCHAT -p <rama>` y reset --soft. Guarda: claude/s20-cabezaci (APR; entra a NEXOCHAT tras publicar f1r2c y S#6).
+- #95b claude/s20-95b (previa OK 0af5155; NEXOCHAT avanzó: rehacer previa): candado `android/app/,plugins/,src/ui/`. Luego #96b (claude/s20-96b, merge local hecho) y p1sb (claude/s20-p1sb). Worktrees se pierden: `git worktree add` + `ln -s` de node_modules (npm ci --ignore-scripts en el repo principal).
+- NOVEDADES: cada rama necesita «### APK 3543» en el historial (script en commit d694ce4 de #95b).
 
-## Ahora — B (B32 session_011rdCWTuFXNk7R93NBqA2GZ)
-- APK 3543 (#91) verde, AREAS al día (6b7de14). Publicar f1r2 desde claude/s20-f1r2c (d27c23c+NEXOCHAT, NOVEDADES sumadas); F1 E3 encima.
-- relevo150 descartado por el coordinador (12:00): límite sigue 240k/250k totales. Zona de claude/s20-f1r2c (d27c23c+NEXOCHAT) → previa/revisar.
-- Luego F1 E3 claude/s20-f1e3b: arreglo bfa6bf7 de r1–r3 (CAMBIOS validador 3f8159c) → zona sobre árbol combinado → previa → revisar → CONF del diff.
-
+## Ahora — B RELEVO (B32 session_011rdCWTuFXNk7R93NBqA2GZ sale 20-12 13:35 UTC, ~225k totales) — para B33
+- **F1 E3 claude/s20-f1e3b 3c8c699** = f1r2 (d27c23c) + NEXOCHAT + E3 r1–r3 (APR revisora; t0 de NetBgPresTest arreglado 6a) + r3′ c1: roja P15 b374e5a (presoculta.js, _bgConfig sin identidad borra) + arreglo 3c8c699 (_presBgSync antes del !me()); zona VERDE 9eeb53b34c. Falta: `subir.js previa` → candado --archivos plugins/nexo-ble/,src/net/ → `revisar` → soltar → CI → publicar (publica f1r2 y E3 juntos). rev/3f380f0 SUPERADA (no publicar; descartar).
+- **Pendiente r3′ c2 (revisora):** roja que pase por el camino Fénix (cambio de identidad → _presBgSync borra por nx/idp distintos, net_presbg.js:29). «NET apagado» lo retiró el validador (no hay interruptor). Validador session_011rdCWVov7QJZe5bV1qcNKd: CONF del diff r3′ tras eso.
+- claude/s20-f1r2c (5fbf9cd verde #3544) quedó dentro de f1e3b; no se publica sola. relevo150 descartado (coordinador 12:00: 240k/250k).
+- Local: .deps → `mkdir -p tests/sim/.deps && ln -sfn /opt/node-tools/node_modules tests/sim/.deps/node_modules` en cada worktree. Kotlin a veces cae por el daemon de Gradle: re-correr zona antes de buscar causa. Candado SUELTO.
 ## Ahora — Validador (session_011rdCWVov7QJZe5bV1qcNKd)
 - S#6 CONF final 91455ab (hecho).
 - Pendiente 2: F1 E3 a64a074 CAMBIOS r1–r3 (3f8159c); CONF solo del diff del arreglo con ROJA OK + ZONA OK.
