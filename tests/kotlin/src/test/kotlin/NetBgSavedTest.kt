@@ -187,16 +187,16 @@ class NetBgSavedTest {
     // (d) El toque FCM: sin servicio, o sin nadie que escuche internet (nada guardado / no arrancó), el aviso genérico; si escucha, no
     @Test fun avisoDelToqueFcm() {
         assertFalse(FcmWakePolicy.noticeAfterWake(true, true), "escucha: el aviso lo pone el mensaje al llegar")
-        assertTrue(FcmWakePolicy.noticeAfterWake(true, false), "proceso nuevo sin configuración guardada: aviso genérico")
-        assertTrue(FcmWakePolicy.noticeAfterWake(false, true), "sin servicio no baja nada")
-        assertTrue(FcmWakePolicy.noticeAfterWake(false, false))
+        assertFalse(FcmWakePolicy.noticeAfterWake(true, false), "#91: proceso nuevo sin configuración: cero avisos")
+        assertFalse(FcmWakePolicy.noticeAfterWake(false, true), "#91: sin servicio, cero avisos")
+        assertFalse(FcmWakePolicy.noticeAfterWake(false, false))
         // Los casos tal como los decide NexoFcmService
         fun toque(started: Boolean, step: Start, ok: Boolean) = FcmWakePolicy.noticeAfterWake(started, started && NetBgSaved.listening(step, ok))
         assertFalse(toque(true, Start.APP_ALIVE, false), "app viva (como siempre): sin aviso")
         assertFalse(toque(true, Start.START, true), "proceso muerto con lo guardado: escucha, sin aviso")
-        assertTrue(toque(true, Start.START, false), "no pudo arrancar: aviso")
-        assertTrue(toque(true, Start.NO_CONFIG, false), "nada guardado (antes: sin aviso y sin escuchar)")
-        assertTrue(toque(true, Start.OTHER_ACCOUNT, false))
+        assertFalse(toque(true, Start.START, false), "#91: no pudo arrancar: cero avisos")
+        assertFalse(toque(true, Start.NO_CONFIG, false), "#91: nada guardado: cero avisos")
+        assertFalse(toque(true, Start.OTHER_ACCOUNT, false))
     }
 
     // Lo que se avisa de un sobre nuevo: las mismas reglas con la app viva y sin ella; las ofertas viejas ya no suenan
