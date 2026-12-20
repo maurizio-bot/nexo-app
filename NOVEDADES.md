@@ -1,19 +1,31 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
-
-Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
-que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
-
-- El bloque entre `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
 <es-419>
-- Arreglado: con la pantalla apagada, un contacto por Bluetooth que dejó de responder ya no se queda «conectado» sin fin: se nota en segundos y el mensaje sale por otro camino.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
+- Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
+- Ya no sale el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 </es-419>
+<it-IT>
+- A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
+- Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
+- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
+</it-IT>
+<en-US>
+- With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
+- With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
+- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
+</en-US>
+<pt-BR>
+- Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
+- Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
+- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
+</pt-BR>
+<fr-FR>
+- Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
+- App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
+- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -25,31 +37,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Mejora interna: con la pantalla apagada, la conexión por Bluetooth y los relés de internet detectan antes que el otro dejó de responder (sin cambios visibles).
 - Con la app cerrada o en segundo plano, tus contactos por internet siguen viendo que estás disponible, con un aviso firmado que nadie puede falsificar.
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 </es-419>
 <it-IT>
 - Miglioramento interno: a schermo spento, la connessione Bluetooth e i relay internet rilevano prima che l'altro non risponde più (nessuna modifica visibile).
 - Con l'app chiusa o in background, i tuoi contatti via internet continuano a vedere che sei disponibile, con un avviso firmato che nessuno può falsificare.
+- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
 </it-IT>
 <en-US>
 - Internal improvement: with the screen off, Bluetooth and internet relays notice sooner when the other side stops responding (no visible change).
 - With the app closed or in the background, your internet contacts still see you are available, through a signed notice no one can forge.
+- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
 </en-US>
+<pt-BR>
+- Melhoria interna: com a tela apagada, a conexão por Bluetooth e os relés de internet percebem antes quando o outro parou de responder (sem mudanças visíveis).
+- Com o app fechado ou em segundo plano, seus contatos pela internet continuam vendo que você está disponível, com um aviso assinado que ninguém pode falsificar.
+- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
+</pt-BR>
 <fr-FR>
 - Amélioration interne : écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus (aucun changement visible).
 - App fermée ou en arrière-plan, vos contacts par internet voient toujours que vous êtes disponible, grâce à un avis signé infalsifiable.
+- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
-
-### APK 3541 (20-12-2026)
-<es-419>
-- Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
-- Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
-- Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
-- Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
-- Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
-</es-419>
 
 ### APK 3536 (16-12-2026)
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
