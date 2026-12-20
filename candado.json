@@ -1,15 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "e4291a98-9df6-5d7b-8a5b-dddab566a89f",
-   "tema": "s20-g1",
-   "archivos": [
-    "src/ui/",
-    "tests/sim/",
-    "NOVEDADES.md"
-   ],
-   "at": "2026-12-20T21:29:08.911Z",
-   "vivo": "2026-12-20T21:29:08.911Z"
-  }
- ]
+ "paquetes": []
 }
