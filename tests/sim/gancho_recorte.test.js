@@ -23,7 +23,9 @@ assert.strictEqual(G.manejar({ tool_name: 'Read', tool_input: { command: 'node z
 // ya envuelto no se envuelve dos veces
 assert.strictEqual(run(r.hookSpecificOutput.updatedInput.command), null);
 // código de salida conservado (pipefail) y recorte a 100 líneas
-const fallo = G.recortar('X=zona.js node -e "for(let i=0;i<300;i++)console.log(i);process.exit(3)"');
+const tmpz = fs.mkdtempSync(path.join(require('os').tmpdir(), 'recorte-')); fs.mkdirSync(path.join(tmpz, 'tests/sim'), { recursive: true });
+fs.writeFileSync(path.join(tmpz, 'tests/sim/zona.js'), 'for(let i=0;i<300;i++)console.log(i);process.exit(3)');
+const fallo = G.recortar('cd ' + tmpz + ' && node tests/sim/zona.js');
 assert.ok(fallo);
 const p = spawnSync('bash', ['-c', fallo], { encoding: 'utf8' });
 assert.strictEqual(p.status, 3, 'exit code conservado');
