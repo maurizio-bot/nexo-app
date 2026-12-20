@@ -21,7 +21,8 @@ const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
 // por ruta de Git LFS / Perforce). Lo COMUN lo pueden tocar todos (choques triviales al juntar). El formato viejo { sesion, … } se lee
 // como un paquete con archivos ['*'] (traba todo, como antes).
 const MAX_PAQ = 2, MAX_PAT = 2;
-const COMUNES = [/^NOVEDADES\.md$/, /^tests\/sim\/ci\.js$/, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
+// tests/ comunes (revisora 20-12 11:20): sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones; el choque real lo atrapa el merge
+const COMUNES = [/^NOVEDADES\.md$/, /^tests\//, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
 const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
 const cubre = (pat, f) => { pat = norm(pat); f = norm(f); return pat === '*' || f === pat || (pat.endsWith('/') && f.startsWith(pat)); };
 const solapan = (a, b) => { a = norm(a); b = norm(b); return a === '*' || b === '*' || cubre(a, b) || cubre(b, a) || (a.endsWith('/') && b.endsWith('/') && (a.startsWith(b) || b.startsWith(a))); };
@@ -44,6 +45,8 @@ function leer(root) {
 }
 const caducado = (d, ahora) => !d || !d.vivo || ((ahora || Date.now()) - Date.parse(d.vivo)) > CADUCA_H * 3600000;
 const vivos = (c, ahora) => c.paquetes.filter((p) => !caducado(p, ahora));
+// hora de México (UTC−6, CLAUDE.md) de un ISO: «desde hh:mm» para salir al instante sabiendo de quién es
+const hhmm = (iso) => { const d = new Date(Date.parse(iso) - 6 * 3600e3); return isNaN(d) ? '??:??' : d.toISOString().slice(11, 16) + ' MX'; };
 const desc = (p) => p.sesion.slice(0, 8) + (p.tema ? ' «' + p.tema + '»' : '') + ' [' + (p.archivos || []).join(', ') + ']';
 // ¿Puede esta sesión tocar estos archivos? → null (sí) o el motivo (no). Sin archivos: ¿tiene un paquete vivo?
 function motivoNo(root, sesion, archivos) {
@@ -55,9 +58,11 @@ function motivoNo(root, sesion, archivos) {
   if (!p) {
     const otros = vivos(c);
     return 'no tienes candado de paquete (B7): tómalo con `node tests/sim/candado.js tomar <tema> --archivos a,b` (máx. ' + MAX_PAT + ' patrones, sin solaparse)' +
-      (otros.length ? '; lo tiene otra sesión: ' + otros.map(desc).join(' · ') : '; está libre');
+      (otros.length ? '; ocupado por ' + otros.map((o) => desc(o) + ' desde ' + hhmm(o.at)).join(' · ') : '; está libre');
   }
-  const fuera = (archivos || []).filter((f) => !comun(f) && !(p.archivos || []).some((pat) => cubre(pat, f)));
+  // un archivo común es libre salvo que otro paquete vivo lo nombre (p. ej. quien arregla tests/sim/candado.js lo toma explícito)
+  const deOtro = (f) => vivos(c).some((o) => o.sesion !== sesion && (o.archivos || []).some((pat) => pat !== '*' && cubre(pat, f)));
+  const fuera = (archivos || []).filter((f) => !(p.archivos || []).some((pat) => cubre(pat, f)) && (!comun(f) || deOtro(f)));
   if (fuera.length) return 'estos archivos no son de tu paquete «' + (p.tema || '') + '» [' + (p.archivos || []).join(', ') + ']: ' + fuera.slice(0, 4).join(', ') +
     (fuera.length > 4 ? '…' : '') + ' (amplía con `candado.js tomar <tema> --archivos …` si no los tiene otro)';
   return null;
@@ -77,6 +82,8 @@ function tomar(root, opt) {
   const mio = c.paquetes.find((p) => p.sesion === sesion);
   const archivos = (opt.archivos && opt.archivos.length ? opt.archivos : (mio ? mio.archivos : [])).map(norm).filter(Boolean);
   if (!archivos.length) throw new Error('di qué archivos toca el paquete: `candado.js tomar <tema> --archivos a,b` (archivo o carpeta/)');
+  // revisora 20-12 11:20: «*» trababa TODO el repo durante 40 min de subir.js (A27 parada, #91 sin publicar): solo patrones del paquete
+  if (archivos.includes('*')) throw new Error('«*» traba todo el repo: exige --archivos de tu paquete (archivo o carpeta/, máx. ' + MAX_PAT + ')');
   if (archivos.length > MAX_PAT) throw new Error('máx. ' + MAX_PAT + ' patrones por paquete (dueño 13-12); usa una carpeta/ si son más');
   const otros = c.paquetes.filter((p) => p.sesion !== sesion && (opt.forzar ? false : !caducado(p)));
   if (otros.length >= MAX_PAQ) throw new Error('ya hay ' + otros.length + ' paquetes vivos (máx. ' + MAX_PAQ + '): ' + otros.map(desc).join(' · '));
