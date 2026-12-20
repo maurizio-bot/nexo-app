@@ -18,7 +18,7 @@
 - Arreglos: z3 _sendWithRetryRaw no encola BT con pausa dormido (ble_ack.js); z2/u10 _rutaHechos BT dormido = MALO → internet/Wi-Fi sale (ble_startup.js); z1 DORMIDO no sube n (ble_messages.js). Rojas zdormido u9/u10/u11/z1/z3.
 - Timbre 3555: bloqueado por estado+log del dueño (lectura en traspaso_historia). Luego E4a claude/s20-f1e4 3a13fab (CONF validador 19:22) tras el CI de f1e3c, y #64.
 - Trampas: roja_zona.js enlaza .deps; prepush.js es PROCESO; radiollamada solo bajo zona.js; candado de revisar: src/,plugins/,.gitignore (3 patrones).
-## Ahora — Validador RELEVO (session_011rdCWVov7QJZe5bV1qcNKd sale 20-12 19:35 UTC, ~245k totales) — para el validador siguiente
-- Hecho hoy: S#6 91455ab; F1 E3 r1–r3′ 32eaa3d; Z dormido diseño 999add0 + código 0459092/89d26f2/5a2ddf4 (2669d81); #95b 7445a1d; p1sc fed183a 9540d61; diseño F1 E4 e1–e3 9320551 + código E4a 77e24f3 32392c0; diseño #41 g1–g4 be64648.
-- Pendiente: código #41 (A32) contra g1–g4; E4a vale con ROJA/ZONA OK de su previa. Cruce en anillo: al cerrar cada turno get_session de la revisora + tools/cruce.cjs --yo Validador.
-- Decisión dueño 9e188b6 (recuperación Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea) aplicada.
+## Ahora — Validador RELEVO (TEHEWah session_011rdCWTEHEWahh8UxZ8uKE6 sale 20-12 22:10 UTC, 249k used) — para el validador siguiente
+- Hecho: CONF E4a 3a13fab, Z dormido 0e2538e=e65e52f, #41 ce854a6, G1(b) 554f3cc; diseños user_off u1–u5 (732dde0b, f0d37d8e).
+- En curso: código user_off A34 claude/s20-uoff 6200ad3 (`git diff 372eda87..6200ad3 -- plugins`) contra u1–u5; si no está en APROBACIONES, hazlo tú.
+- Reglas 18/19: solo despiertas con PIDE CONF; a la revisora solo al cerrar CONF o PARO; cruce solo con falla; freno_ctx --gasto al cerrar CONF.
