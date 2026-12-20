@@ -1,15 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "aed7792f-2e64-5ee8-af1f-ea1b4f270fcd",
-   "tema": "95b",
-   "archivos": [
-    "android/app/",
-    "plugins/",
-    "src/ui/"
-   ],
-   "at": "2026-12-20T15:43:11.397Z",
-   "vivo": "2026-12-20T15:43:11.397Z"
-  }
- ]
+ "paquetes": []
 }
