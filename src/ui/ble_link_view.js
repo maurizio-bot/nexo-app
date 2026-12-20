@@ -169,7 +169,8 @@ export var BLE_LINK_VIEW_METHODS = {
     try { if (ack && typeof ack.pauseBleDormido === 'function') ack.pauseBleDormido(nx); } catch (e) {}
     if (!self._resendBackoff) return;
     var bo = self._resendBackoff.get(nx) || { n: 0, until: 0, timer: null }, now = Date.now();
-    bo.n = Math.max(1, bo.n); bo.until = Math.max(bo.until, now + esperaReenvio(bo.n, Math.random())); bo.cam = 'ble'; bo.dormido = true;
+    bo.n = Math.max(1, bo.n); bo.until = Math.max(bo.until, now + esperaReenvio(bo.n, Math.random())); bo.dormido = true;
+    var cam = typeof self._resendCamino === 'function' ? self._resendCamino(nx) : 'sin'; bo.cam = /^ble/.test(cam) ? cam : 'ble'; // CAMBIOS 1: mismo formato que la vuelta
     bo.advAt = now; // d5: el anuncio continuo del dormido (su nativo anuncia) no es señal de vida; sí que REAPAREZCA tras > 30 s sin verlo
     self._resendBackoff.set(nx, bo);
     if (!bo.timer && typeof self._resendPendingMessages === 'function') bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nx); }, bo.until - now + 50);
@@ -191,7 +192,10 @@ export var BLE_LINK_VIEW_METHODS = {
       if (!bo || !bo.dormido) return;
       if (senal === 'adv') { var gap = now - (bo.advAt || 0); bo.advAt = now; if (gap < 30000) return; }
       if (bo.timer) clearTimeout(bo.timer);
-      map.delete(k); n++;
+      n++;
+      // CAMBIOS 3: el anuncio que reaparece y el BT encendido no prueban que su APP conteste → sin espera pero la vuelta es UNA prueba
+      // (n = 1); su app saludando (Peer ready) sí: fuera la espera entera
+      if (senal === 'peer_ready') map.delete(k); else map.set(k, { n: 1, until: 0, timer: null, cam: bo.cam });
       console.log('[BLEInterface] ' + k + ' da señal de vida (' + senal + '): fuera la pausa del Bluetooth, reintento lo pendiente'); // i18n-ok: registro
       if (typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(k); } catch (e) {} }
     };
