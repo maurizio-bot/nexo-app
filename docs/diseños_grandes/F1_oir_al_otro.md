@@ -22,3 +22,14 @@ al plazo, BT sigue); BT apagado (BT cae al instante por evento del adaptador); r
 al volver: revalida primero); dos caminos a la vez (cada uno su plazo; ruteo elige el vivo; caída de uno no baja al otro).
 **Rojas (E1, simulador #64 con reloj falso):** fondo 5 h con timers congelados → al leer, todo vencido y 0 «en línea» falsos; trama autenticada renueva; aviso del par a 100 s no cae a 200–300 s;
 caída en bloque solo con causa común; resume revalida antes de abortar; BT sin plazo → cae; sin autenticar no renueva. Cada etapa siguiente suma su caso al simulador.
+
+## E2 nativo (B27, 20-12) — BT cliente GATT: plazo de silencio por enlace (CONF caminos)
+**Causa raíz (código):** `startKeepAlive` (PluginGatt.kt:312) lanza `readRemoteRssi` cada 10 s pero NUNCA mira si el par contestó (`onReadRemoteRssi` con status≠OK sale sin anotar); un enlace GATT medio muerto
+(par apagado/fuera de alcance sin que el stack lo cierre, supervision timeout largo) queda «conectado» horas → JS lo ve «en línea» (#48, 34 min). Los cortes que SÍ llegan ya se entregan con `evAt` real
+(NexoBlePlugin.kt:293) y el nativo los emite aunque el WebView esté detrás: no hace falta cola nueva; falta que el nativo DECLARE el corte.
+**Competencia:** WebSocket ping/pong con plazo (RFC 6455 §5.5), XEP-0198 ack: keepalive que no se contesta en plazo = enlace muerto.
+**Cambio:** `LinkSilence.kt` (puro, JVM): por mac, `oido(mac, now)` con CUALQUIER lectura RSSI exitosa o trama recibida del par (reloj monotónico `elapsedRealtime`); `vencido(mac, now)` = sin oír > 30 s (3 latidos de 10 s).
+El runnable del keepalive, antes de pedir la siguiente lectura, si `vencido` → `remLog`, `notifyListeners("onDeviceDisconnected", reason="silencio_bt")` + limpieza idéntica a la caída normal (stopKeepAlive, gattClients.remove, close) y la máquina LinkDial decide el redial. Reloj que se congela con el teléfono dormido: se mide con elapsedRealtime y, si el hueco entre dos vueltas del runnable > 3 plazos (Doze), NO se corta (se pide lectura y se da 1 vuelta de gracia: evita falsos cortes al despertar).
+**Amenazas:** nada de cifrado/identidad; solo cierra un enlace propio (no se puede forzar desde fuera salvo bloqueando radio, igual que hoy). **Casos límite:** app cerrada (el nativo corta igual, closedMode no avisa pero limpia); transferencia grande (RX cuenta como oído, no se corta con datos fluyendo); BT apagado (ya cae por el adaptador); dos caminos (solo toca el enlace BT de esa mac); cola acumulada (no se toca).
+**Rojas (JVM `LinkSilenceTest`):** sin oír 31 s → vencido; RSSI ok renueva; RX renueva; hueco Doze (>90 s entre vueltas) da gracia; mac distinta no se mezcla; olvidar al cerrar.
+WL (Wi-Fi Direct) y relés quedan para E2b tras ver esto.
