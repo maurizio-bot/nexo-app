@@ -40,7 +40,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    caminos a la vez) y cada caso aplicable tiene su prueba roja en zona. Sin eso no hay APR. El coordinador las revisa cada hora.
 11. **PAREJA POR APK Y CERO ROJOS (dueño 15-12 13:13 por coordinador, sin excepciones):** (a) y (b) reemplazados por FOCO 13. (c) Ningún rev/* sube
    sin zona local verde de TODAS las pruebas que toca el cambio más las inestables conocidas (PRESENCIA, LANHECHOS, UI4); un rojo en CI
-   cuenta como falla de la revisora. (d) Nadie para: A y B mandan su línea cada turno; la revisora se programa send_later y despierta a
+   cuenta como falla de la revisora. (d) Nadie para (avisos según 18); la revisora se programa send_later y despierta a
    quien lleve > 10 min sin línea. (e) Menos gasto: arranque ligero, lecturas con subagentes sonnet ≤ 25 líneas, sin releer lo aprobado,
    relevo solo al tope (240k totales revisora, 250k A/B).
 12. **PRESUPUESTO (dueño 15-12 13:31 por coordinador):** plan semanal en ~75 %, renueva dom 20-12 02:00 MX: ~0,22 %/h de media
@@ -83,6 +83,18 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    arranque se mide en propios (≤ 60k = ≤ 160k used_tokens). (c) Bloques de TRASPASO mínimos (≤ 5 líneas útiles; lo demás, grep).
    (d) Relevo sin paro: la sucesora se abre ANTES de archivar la saliente; la saliente sigue trabajando en su ítem hasta que la
    sucesora manda «arranque Nk», y solo entonces la revisora la archiva (la revisora saliente se archiva tras pasar los ids).
+18. **MENOS DESPERTARES (dueño 20-12 15:30 MX por coordinador, permanente; medido ≈$15/h con tope $4: cada línea de estado despertaba
+   a la revisora y releía todo su contexto):** (a) A, B y validador escriben a la revisora solo al terminar un ítem (con rev/sha), al
+   trabarse («PARO <motivo>») o en el relevo; nada de estado por turno. (b) El cruce en anillo solo manda mensaje cuando encuentra una
+   falla. (c) Vigilante de la revisora: a lo mucho cada 20 min (send_later ≥ 20). (d) La revisora agrupa: en un turno asigna, revisa y
+   responde todo lo pendiente; no un turno por mensaje.
+19. **RECORTE FÉRREO DEL GASTO (dueño 20-12 15:31 MX por coordinador, permanente; costo = pasos × contexto: B35, 20 pasos a ~200k
+   = 3,6M tokens = $5,27 en un turno):** (a) Pasos mínimos: varios comandos en UNA llamada Bash; nada de pasos sueltos para mirar
+   estado, git status o tails. (b) Lecturas grandes (código, logs de CI, zona) por subagente Explore que devuelve solo el resultado.
+   (c) Zona y CI en segundo plano y UNA consulta al terminar; cero sondeos. (d) Freno de gasto: cada sesión, al cerrar ítem o cada
+   hora, `node tests/sim/freno_ctx.js --gasto --cost <cost_usd> --desde <created_at>` (de su get_session); > $1/h sale ≠0 y avisa a la
+   revisora, que corta su trabajo extra. Total de las 4 sesiones: $4/h. (e) El validador solo despierta con algo que validar.
+   (f) La revisora manda cada hora al coordinador el $/h por sesión.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
@@ -90,8 +102,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 - **Revisora:** revisa con subagente y escribe APROBADO/CAMBIOS en `docs/APROBACIONES.md`; seguridad, cifrado, firmas, puente y caminos
   de red necesitan además CONFIRMADO del validador; textos y UI, solo su APROBADO. Da trabajo al instante a quien no lo tenga, despierta
   a quien lleve > 10 min sin actividad, mira `list_events` (kinds result, ≤ 10) de A y B cada turno y corrige texto en el chat.
-- **Despertador:** A, B y validador terminan CADA turno con send_message de una línea a la revisora: «hecho X / CI Y / sigo con Z /
-  ctx Nk» o «bloqueado por W» (la primera, «arranque Nk»).
+- **Despertador (reemplazado por 18):** A, B y validador escriben a la revisora SOLO al terminar un ítem («hecho X rev/<sha> / ctx Nk»),
+  al trabarse («PARO <motivo>») o en el relevo («arranque Nk»). Nada de estado por turno.
 - **Cruce en anillo (dueño 20-12 13:10 MX, permanente):** revisora → A → B → validador → revisora (ids en la línea «> Anillo:» de
   TRASPASO; cada relevo pone su id ahí en el mismo turno). Al cerrar CADA turno: `get_session` de la siguiente y
   `node tools/cruce.cjs --yo <rol> --status <session_status> --model <model> --ctx <used_tokens> --upd <updated_at> [--pend 0]`

@@ -72,10 +72,28 @@ function evaluarArranque(total) {
     ARRANQUE_MAX / 1000 + 'k (' + FIJOS / 1000 + 'k fijos + ' + ARRANQUE_PROPIOS / 1000 + 'k propios). Di a la revisora qué leíste de más; ella corrige tu bloque de TRASPASO. Desde ya solo lo de tu ítem.' };
   return { nivel: 'ok', total, msg: '' };
 }
-module.exports = { FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
+// FRENO DE GASTO (dueño 20-12 15:31 MX por coordinador): costo = pasos × contexto. Cada sesión pasa su cost_usd y created_at de
+// get_session (`--gasto --cost <usd> --desde <created_at>`); más de $1/h por sesión sale con error (5) y avisa a la revisora, que corta
+// su trabajo extra. Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
+const GASTO_MAX_H = 1;
+function evaluarGasto(cost, desde, ahora) {
+  const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
+  if (!(cost >= 0) || !(h > 0)) return { nivel: 'sin_medida', msg: 'GASTO: sin medida; pasa --cost <cost_usd> --desde <created_at> de get_session.' };
+  const ph = cost / Math.max(h, 0.25); // 15 min mínimos: el arranque no cuenta como hora entera ni dispara por división chica
+  if (ph > GASTO_MAX_H) return { nivel: 'gasto_alto', ph, msg: 'FRENO DE GASTO: $' + ph.toFixed(2) + '/h > $' + GASTO_MAX_H + '/h. Avisa a la revisora; ' +
+    'desde ya: varios comandos en UNA llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una sola consulta.' };
+  return { nivel: 'ok', ph, msg: '' };
+}
+module.exports = { GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
 if (require.main === module) {
   const a = process.argv.slice(2), i = a.indexOf('--ctx'), ri = a.indexOf('--rol');
   const env = Object.assign({}, process.env); if (ri >= 0) env.NEXO_ROL = a[ri + 1];
+  if (a.includes('--gasto')) {
+    const ci = a.indexOf('--cost'), di = a.indexOf('--desde');
+    const q = evaluarGasto(Number(ci >= 0 ? a[ci + 1] : NaN), di >= 0 ? a[di + 1] : '');
+    console.log(q.nivel + (q.ph !== undefined ? ' $' + q.ph.toFixed(2) + '/h' : '') + (q.msg ? ' — ' + q.msg : ''));
+    process.exit(q.nivel === 'ok' ? 0 : 5);
+  }
   if (a.includes('--arranque')) {
     const tot = Number(i >= 0 ? a[i + 1] : env.NEXO_CTX) || tokens(rutaTranscripcion(env, path.resolve(__dirname, '../..')));
     const q = evaluarArranque(tot); console.log(q.nivel + (q.total ? ' ' + Math.round(q.total / 1000) + 'k totales' : '') + (q.msg ? ' — ' + q.msg : ''));
