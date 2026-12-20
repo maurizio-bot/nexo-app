@@ -60,6 +60,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3536 (16-12-2026)
+- Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
+- Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
+- Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
+- Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
+- Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
+
 ### APK 3533 (16-12-2026)
 - Llamadas de grupo: quien colgó o no contestó ya no vuelve a entrar con la llave anterior.
 - Grupos: quien salió no recibe la llave nueva; se rechazan llaves viejas o con fecha futura.
