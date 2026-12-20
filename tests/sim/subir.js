@@ -73,6 +73,12 @@ function empujar(destino, tipo, revHecha, sinCI) {
     // La rama de la revisión ya publicada sobra (su ejecución verde sigue en la API, que es lo que mira sello_ci.js)
     if (revHecha) { try { sh('git push -q origin --delete ' + revHecha); } catch (e) { /* ya no estaba */ } }
     if (sinCI) { console.log('✓ subido a NEXOCHAT sin APK ([skip ci]: no toca la app): ' + sha.slice(0, 7) + '. No hay CI que vigilar.'); process.exit(0); }
+    // Coordinador 20-12 19:08 (rev/cafde09 45 min sin CI: cabeza solo NOVEDADES.md → paths-ignore): comprobar que el CI ARRANCÓ
+    if (tipo === 'revision') {
+      const a = require('./arranque_ci').asegurar({ sha, rama: destino });
+      if (!a.ok) no('el CI de ' + destino + ' no arrancó: ' + a.motivo + ' (mira Actions; no lo des por lanzado)');
+      console.log('✓ CI en marcha: run ' + a.run + ' (' + a.evento + (a.despachado ? ', lanzado a mano: el push no lo disparó' : '') + ')');
+    }
     let f = null; try { f = CA.falta(CA.corridas(), tipo === 'revision' ? 'revision' : 'publicar', null); } catch (e) { /* sin red */ }
     const min = f ? f.media : CA.ESPERA_MIN[tipo === 'revision' ? 'revision' : 'publicar'];
     console.log('✓ ' + (tipo === 'revision' ? 'a revisión en ' + destino + ' (todas las pruebas + APK de prueba; NO publica)' : 'subido a NEXOCHAT') + ': ' + sha.slice(0, 7) +

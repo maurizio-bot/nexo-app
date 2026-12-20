@@ -1,3 +1,9 @@
+## Ahora — Revisora (WWvYWZh session_011rdCWWvYWZhBuxNf4uitN9, desde 20-12 16:57 UTC)
+- Sesiones: A31 session_011rdCWWZqJtNU1qmzhq7CZw · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~230k) · validador session_011rdCWVov7QJZe5bV1qcNKd (~185k) · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa TERMINADA (no recibe; esperar el nuevo id).
+- APK 3555 publicada 17:15 UTC (f1r2 #48). Cobertura NEXOCHAT con 4 rojos (no bloquean; mirar si se repiten).
+- Tren 18 UTC: E3 claude/s20-f1e3b APR b8d2585 (choca con NEXOCHAT: B34 junta y lanza rev). #95b 372eda8 (CONF 17:05) y #96b f8b1d24 en cola de rev de A31.
+- CAMBIOS: p1sb a19cf29 (8b15d7c, A31), Z dormido 3c3a0e8 (deb6ecb, B34; CONF 89d26f2 vale hasta 3c3a0e8).
+
 # Historia de TRASPASO (bloques reemplazados; solo grep, nunca entero)
 
 ## Ahora — B RELEVO (B33 session_011rdCWUsyfnvpRMktTuakJn sale 20-12 ~15:45 UTC, ~235k totales) — para B34
@@ -491,4 +497,12 @@ Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por 
 - S#6 CONF final 91455ab (hecho).
 - Pendiente 2: F1 E3 a64a074 CAMBIOS r1–r3 (3f8159c); CONF solo del diff del arreglo con ROJA OK + ZONA OK.
 - Decisión dueño 9e188b6 (recuperación Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea) aplicada.
+
+
+## Ahora — A RELEVO (A30 session_011rdCWUU7DMmyUPusjQxoAN sale 20-12 17:50 UTC, 150k propios) — para A31
+- APK 3552 (S#6, NEXOCHAT 5bd16d0) publicada y verde; APK 3555 (f1r2 de B, 5ef937b) publicada y verde.
+- p1sb (P1: S-1/S-3/#11 + CAMBIOS 10:20) en CI rev/a19cf29 (aviso trig_012hSe2PBayRNDS7X9CxF7nR 18:13): verde → APR revisora + CONF validador → publicar.
+- Cola de rev (una a la vez): #96b claude/s20-96b f8b1d24 (CI #3553 rojo xss por <script> en línea; roja e3a42c1 + arreglo, zona verde) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
+- Luego, orden revisora 16:53: #41 (crítica: recuperar Fénix sin aviso a guardianes, privado auditorias/PENDIENTES_15-12.md:39), G1 (F-3 previa de vídeo en canvas + F-29 calidad de foto), ítem nuevo: la vigilancia de 15 min no mira user_off (roja primero).
+- Worktrees se pierden: git worktree add + ln -s node_modules + `node tests/sim/preflight.js` (NUNCA symlink de tests/sim/.deps). Cabeza con [skip ci] → revisar se niega; NOVEDADES pide «### APK N» de la última publicada.
 

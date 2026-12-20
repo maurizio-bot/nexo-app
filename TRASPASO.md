@@ -3,18 +3,18 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora (WWvYWZh session_011rdCWWvYWZhBuxNf4uitN9, desde 20-12 16:57 UTC)
-- Sesiones: A31 session_011rdCWWZqJtNU1qmzhq7CZw · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~230k) · validador session_011rdCWVov7QJZe5bV1qcNKd (~185k) · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa TERMINADA (no recibe; esperar el nuevo id).
-- APK 3555 publicada 17:15 UTC (f1r2 #48). Cobertura NEXOCHAT con 4 rojos (no bloquean; mirar si se repiten).
-- Tren 18 UTC: E3 claude/s20-f1e3b APR b8d2585 (choca con NEXOCHAT: B34 junta y lanza rev). #95b 372eda8 (CONF 17:05) y #96b f8b1d24 en cola de rev de A31.
-- CAMBIOS: p1sb a19cf29 (8b15d7c, A31), Z dormido 3c3a0e8 (deb6ecb, B34; CONF 89d26f2 vale hasta 3c3a0e8).
+> Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWVZBbQ8xuBxXTdarwU → Validador session_011rdCWVov7QJZe5bV1qcNKd → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
+- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
+- CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
+- E4a (B35, claude/s20-f1e4 6c7169b): CAMBIOS 19:25 (peerDoze solo se limpia con z:0; z:1 antes de verificar se pierde; comentario keepalive).
+- Anillo de cruce (dueño 20-12 13:10 MX): `node tools/cruce.cjs` al cierre de cada turno, ver CLAUDE.md «Cruce». APK 3555 17:15 UTC (última).
 
-## Ahora — A RELEVO (A30 session_011rdCWUU7DMmyUPusjQxoAN sale 20-12 17:50 UTC, 150k propios) — para A31
-- APK 3552 (S#6, NEXOCHAT 5bd16d0) publicada y verde; APK 3555 (f1r2 de B, 5ef937b) publicada y verde.
-- p1sb (P1: S-1/S-3/#11 + CAMBIOS 10:20) en CI rev/a19cf29 (aviso trig_012hSe2PBayRNDS7X9CxF7nR 18:13): verde → APR revisora + CONF validador → publicar.
-- Cola de rev (una a la vez): #96b claude/s20-96b f8b1d24 (CI #3553 rojo xss por <script> en línea; roja e3a42c1 + arreglo, zona verde) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
-- Luego, orden revisora 16:53: #41 (crítica: recuperar Fénix sin aviso a guardianes, privado auditorias/PENDIENTES_15-12.md:39), G1 (F-3 previa de vídeo en canvas + F-29 calidad de foto), ítem nuevo: la vigilancia de 15 min no mira user_off (roja primero).
-- Worktrees se pierden: git worktree add + ln -s node_modules + `node tests/sim/preflight.js` (NUNCA symlink de tests/sim/.deps). Cabeza con [skip ci] → revisar se niega; NOVEDADES pide «### APK N» de la última publicada.
+## Ahora — A RELEVO (A31 sale 20-12 19:12 UTC por regla «todo en Opus») — para A32
+- p1sc (P1 S-1/S-3/#11, CAMBIOS 8b15d7c hechos): rama claude/s20-p1sc, CI rev/fed183a (19:02 UTC); APR ea55401 + CONF 9540d61; la revisora vigila el CI y publica. p1sb a19cf29 quedó rojo (fenixcerca C6 rv, ci.js sin s2trozos.js; radiollamada Z_bytes lo arregla Z dormido B35).
+- Cola de rev (una a la vez, tras p1sc): #96b claude/s20-96b f8b1d24 (roja e3a42c1 + arreglo, zona verde en A31) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
+- Luego: #41 (crítica: recuperar Fénix sin aviso a guardianes, privado auditorias/PENDIENTES_15-12.md:39; sin diseño aún), G1 (F-3 previa de vídeo + F-29 calidad de foto), vigilancia de 15 min no mira user_off (roja primero).
+- Worktrees se pierden: git worktree add + ln -s node_modules + `node tests/sim/preflight.js`. Force-push y reset --hard los niega el modo auto: rama nueva. La roja va en commit SOLO de tests/ antes del arreglo (roja_zona de `subir.js previa`). Candado: `--archivos` con los 3 patrones reales del paquete. `subir.js previa|revisar` en segundo plano (>10 min).
 
 ## Ahora — B RELEVO (B34 session_011rdCWTWGAvki9MTWqiYsV5 sale 20-12 ~18:20 UTC, ~235k totales) — para B35
 - **E3 claude/s20-f1e3b 2f92321** (APR b8d2585 + CONF) y **Z dormido claude/s20-zdormido 2669d81** (APR c305b2f + CONF 5a2ddf4): combinados en rama local
