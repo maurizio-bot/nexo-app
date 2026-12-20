@@ -28,7 +28,7 @@ ok(/width:100%;height:100%;object-fit:contain/.test(img) && !/100v[wh]/.test(img
 // CI #3553 (xss.js html_sin_script_en_linea): la salida segura NO puede ir en un <script> en línea (la CSP lo bloquea y abre la
 // puerta a scripts inyectados): va en src/assets/nexo_boot.js, como los demás valores de arranque (I-X3).
 const boot = rd('src/assets/nexo_boot.js');
-ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html), 'index.html con <script> en línea (CSP / xss.js)');
+ok(!/<script(?![^>]*\ssrc=)[^>]*>/i.test(html.replace(/<!--[\s\S]*?-->/g, '')), 'index.html con <script> en línea (CSP / xss.js)');
 ok(/getElementById\(['"]splash-native['"]\)/.test(boot) && /\.remove\(\)/.test(boot) && /8000/.test(boot), 'splash sin salida segura (8 s, display:none + remove) en nexo_boot.js');
 (async () => {
   // Render real (Chromium): el index.html real + los CSS reales; #ble-panel y la barra de selección se simulan (los crea el JS).
