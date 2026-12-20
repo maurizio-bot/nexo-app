@@ -10,6 +10,9 @@ const os = require('os');
 const path = require('path');
 
 const FIJOS = 100000, TOPE = { revisora: 140000, trabajo: 150000 }, AVISO_ANTES = 10000;
+// Dueño 20-12 14:59 MX por coordinador (gasto por relevos encadenados: sucesoras arrancaban con 130–172k): una sucesora que pasa
+// ARRANQUE_MAX TOTALES al cerrar su primer turno de trabajo sale con error (4) y la revisora corrige su bloque de TRASPASO.
+const ARRANQUE_MAX = 60000;
 
 function rutaTranscripcion(env, cwd) {
   const id = (env || process.env).CLAUDE_CODE_SESSION_ID; if (!id) return null;
@@ -56,10 +59,21 @@ function medir(o) {
   const t = manual || tokens(o.transcript || rutaTranscripcion(env, o.root));
   return evaluar({ tokens: t, rol: rol(o.root, env) });
 }
-module.exports = { FIJOS, TOPE, AVISO_ANTES, rutaTranscripcion, tokens, rol, evaluar, medir };
+function evaluarArranque(total) {
+  if (!total) return { nivel: 'sin_medida', msg: 'ARRANQUE: sin medida; pasa --ctx <total de get_session>.' };
+  if (total > ARRANQUE_MAX) return { nivel: 'arranque_pesado', total, msg: 'ARRANQUE PESADO: ' + Math.round(total / 1000) + 'k totales > ' +
+    ARRANQUE_MAX / 1000 + 'k. Di a la revisora qué leíste de más; ella corrige tu bloque de TRASPASO. Desde ya solo lo de tu ítem.' };
+  return { nivel: 'ok', total, msg: '' };
+}
+module.exports = { FIJOS, TOPE, AVISO_ANTES, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
 if (require.main === module) {
   const a = process.argv.slice(2), i = a.indexOf('--ctx'), ri = a.indexOf('--rol');
   const env = Object.assign({}, process.env); if (ri >= 0) env.NEXO_ROL = a[ri + 1];
+  if (a.includes('--arranque')) {
+    const tot = Number(i >= 0 ? a[i + 1] : env.NEXO_CTX) || tokens(rutaTranscripcion(env, path.resolve(__dirname, '../..')));
+    const q = evaluarArranque(tot); console.log(q.nivel + (q.total ? ' ' + Math.round(q.total / 1000) + 'k totales' : '') + (q.msg ? ' — ' + q.msg : ''));
+    process.exit(q.nivel === 'ok' ? 0 : 4);
+  }
   const r = medir({ ctx: i >= 0 ? a[i + 1] : 0, env, root: path.resolve(__dirname, '../..') });
   console.log(r.nivel + (r.propios !== undefined ? ' ' + Math.round(r.propios / 1000) + 'k propios' : '') + (r.msg ? ' — ' + r.msg : ''));
   process.exit(r.nivel === 'freno' || r.nivel === 'sin_medida' ? 3 : 0);

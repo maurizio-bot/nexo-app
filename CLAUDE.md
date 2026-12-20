@@ -70,6 +70,11 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    intermedias salvo riesgo que solo se vea en el teléfono (lo decide la revisora). (d) Al cerrar L1–L9: revisión final del diff
    completo + CONF final solo de seguridad + CI + una APK. (e) Por lote cerrado, línea al coordinador: lote, F x/31, S y/26, ctx, $/h.
    (f) Si no alcanza el presupuesto: lista de corte por gravedad; no parar.
+16. **GASTO DE RELEVOS (dueño 20-12 14:59 MX por coordinador, permanente):** todo dentro de $4/h. (a) Bloque de TRASPASO por rol corto
+   (ítem, rama/sha, siguiente paso, pendientes del grupo; sin historia). (b) La sucesora lee solo su bloque y lo que va a tocar.
+   (c) Al cerrar su primer turno: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens>`; > 60k totales = error y la revisora
+   corrige ese bloque. (d) Cero relevos antes del tope (240k/250k); anticipado solo por linaje. (e) Una sesión por papel: la revisora
+   archiva al instante la saliente y toda duplicada. (f) $/h de las sesiones al coordinador cada hora.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
