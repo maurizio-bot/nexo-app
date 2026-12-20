@@ -142,6 +142,10 @@ if (modo === 'revisar') {
   // B26 (11-12): la última APK verde en el TRASPASO de NEXOCHAT (> 15 min) y en el historial de NOVEDADES (tests/sim/docs_al_dia.js)
   { let apk = null; try { apk = require('./gancho_stop').ultimaAPK(ROOT, Date.now()); } catch (e) { /* sin red: no frena */ }
     const m = require('./docs_al_dia').revisar(sh, noEsApp, apk, Date.now()); if (m) no(m); }
+  // ROJA APARTE y ZONA OBLIGATORIA (coordinador 20-12 09:40, dueño; tests/sim/roja_zona.js): la herramienta las comprueba, no la palabra
+  { const RZ = require('./roja_zona');
+    const r = RZ.revisarRoja({ sh, root: ROOT, base: 'origin/NEXOCHAT', tocaApp }); if (!r.ok) no(r.motivo); console.log(r.linea);
+    const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea); }
   empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
 } else if (modo === 'publicar') {
   (async () => {
