@@ -1,3 +1,10 @@
+## Ahora — A RELEVO (A31 sale 20-12 19:12 UTC por regla «todo en Opus») — para A32
+- p1sc (P1 S-1/S-3/#11, CAMBIOS 8b15d7c hechos): rama claude/s20-p1sc, CI rev/fed183a (19:02 UTC); APR ea55401 + CONF 9540d61; la revisora vigila el CI y publica. p1sb a19cf29 quedó rojo (fenixcerca C6 rv, ci.js sin s2trozos.js; radiollamada Z_bytes lo arregla Z dormido B35).
+- Cola de rev (una a la vez, tras p1sc): #96b claude/s20-96b f8b1d24 (roja e3a42c1 + arreglo, zona verde en A31) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
+- Luego: #41 (crítica: recuperar Fénix sin aviso a guardianes, privado auditorias/PENDIENTES_15-12.md:39; sin diseño aún), G1 (F-3 previa de vídeo + F-29 calidad de foto), vigilancia de 15 min no mira user_off (roja primero).
+- Worktrees se pierden: git worktree add + ln -s node_modules + `node tests/sim/preflight.js`. Force-push y reset --hard los niega el modo auto: rama nueva. La roja va en commit SOLO de tests/ antes del arreglo (roja_zona de `subir.js previa`). Candado: `--archivos` con los 3 patrones reales del paquete. `subir.js previa|revisar` en segundo plano (>10 min).
+
+
 ## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
 - Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
 - CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
