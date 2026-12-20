@@ -67,4 +67,25 @@ NetBg ya conectado (sin despertar extra; si Doze lo atrasa, se publica en la sig
 rechazo; vector común JS/Kotlin del texto firmado y del sobre (byte a byte). **Conducta:** conectividad — con la app oculta el par sigue
 contándonos como oídos por NET y no abandona el camino; app muerta (sin FGS) → sin aviso, «no oído» a los 300 s como hoy.
 
+## E4 (#28/#36, B35 20-12 ~19:10 UTC) — WL (socket TCP LAN): «silencio_31_s» de un lado + EOF del otro (CONF caminos)
+**Causa raíz (código, LanHub.kt):** (1) el latido es `Thread.sleep(pingMs)` en un hilo sin WakeLock (:101-109): con la pantalla apagada el SO duerme la CPU del teléfono A y A deja de mandar `h:0`;
+B (despierto) ve 30 s sin nada y cierra «silencio 31 s» (:145, 31 = deadMs + un tick); A al despertar lee EOF («lectura: EOFException»). La gracia por hueco (:140-144) solo protege al que DURMIÓ, no al
+que espera al dormido → la pareja silencio/EOF de #28/#36. (2) `lastRx` solo avanza al completar un marco (:220): un marco grande por Wi-Fi lento no cuenta como vida. (3) `tick` escribe el ping con
+`synchronized(out)` (:84): detrás de una escritura grande se bloquea y deja de vigilar las demás conexiones.
+**Competencia/estándar:** XMPP CSI (XEP-0352: el cliente avisa «inactive» y el servidor relaja) + XEP-0198; MQTT keepalive 1,5× negociado; TCP keepalive (RFC 1122 §4.2.3.6) para enlaces ociosos; WebSocket ping/pong con plazo.
+**Cambio (solo nativo LanHub.kt + gemelo de prueba; JS sin cambios):** (a) CSI propio: al pasar A a pantalla apagada/fondo manda `{"h":3,"z":1}` (y `z:0` al volver); B, para esa conexión, usa plazo
+largo `deadDozeMs` = 10 min en vez de 30 s y deja de exigir pong; el socket lleva `setKeepAlive(true)`; cualquier escritura de B que falle cierra al instante (como hoy). Un par viejo sin `h:3` = conducta de hoy.
+(b) Vida = cualquier byte: `lastRx` se renueva en la lectura por bloques del cuerpo del marco (no solo al terminarlo). (c) El ping usa `tryLock`: si hay escritura en curso no espera (no hace falta: salen bytes)
+y el chequeo de plazos de todas las conexiones va antes de cualquier escritura.
+**Amenazas:** `h:3` solo cuenta tras el saludo verificado del mismo socket (no se acepta antes: un extraño de la red no puede alargar plazos ajenos); 10 min es el tope duro (un par que miente solo retiene
+su propio socket); sin datos nuevos identificables (un marco de 1 byte útil, dentro del TCP ya cifrado de extremo a extremo por la app); sin cambio de cifrado.
+**Casos límite (FOCO 10):** app cerrada/muerta (no hay `z:1`: plazo 30 s de hoy, cae y otro camino sigue); A dormido 1–5 h (plazo largo + keepalive TCP: si el Wi-Fi de A cae, B lo ve por escritura fallida o
+keepalive; lo pendiente sale por BT/NET, que mandan); sin red/Wi-Fi apagado (socket roto → cae); dos caminos (WL dormido no frena a BT/NET: el ruteo de JS ya no lo usa si el ✓ no llega, Z dormido);
+archivo grande (los bytes renuevan: no se corta con datos fluyendo); cola acumulada (al volver, `z:0` y pong; nada se reinicia desde 0).
+**Rojas (JVM `LanHubTest`, reloj falso):** R1 par anuncia z:1, 31 s sin nada → NO cae (hoy cae); R2 z:1 y 10 min+1 s → cae; R3 sin z:1 → cae a 31 s (igual que hoy); R4 h:3 antes del saludo → ignorado;
+R5 marco de 1 MB que llega en 40 s a trozos → no cae (hoy cae); R6 escritura grande en curso → tick no se bloquea y vigila otra conexión.
+**ChatStream (2.ª mitad de E4):** ya retoma archivos desde lo acusado contiguo (`ro`, ble_ack.js:500-512, ble_ack_files.js:455-481); el texto largo empieza de 0 y `_resumeOut` vive en RAM. Va como E4b
+aparte tras medir E4a (no se mezcla: otro archivo y otra prueba).
+
 **E3 r1 (APR revisora 9a8e719 con condiciones):** cert/is2 solo en `_presSigOk`; is2 con dominio propio `NEXO-PRES-SUB-v1|` (no el de `is`); cert con `hasta` ≤ 7 días; `presK` nunca a registros; rojas en tests/sim/presoculta.js (P1–P7) en commit solo-tests.
+

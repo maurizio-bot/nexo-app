@@ -86,7 +86,7 @@ function antepasado(sha, head) {
 // la corrida rev/* más nueva, antepasada de HEAD, cuyo PASO salió verde en el trabajo «tests (parte)»
 function base(head, parte, paso, partes) {
   const runs = (api('repos/' + REPO + '/actions/workflows/build-apk.yml/runs?per_page=40').workflow_runs || [])
-    .filter((r) => /^rev\//.test(r.head_branch) && r.head_sha !== head && r.event === 'push');
+    .filter((r) => /^rev\//.test(r.head_branch) && r.head_sha !== head && (r.event === 'push' || r.event === 'workflow_dispatch')); // arranque_ci: la rev/* lanzada a mano también cuenta
   for (const r of runs) {
     if (r.status !== 'completed' || !antepasado(r.head_sha, head)) continue;
     const jobs = api('repos/' + REPO + '/actions/runs/' + r.id + '/jobs?per_page=50').jobs || [];

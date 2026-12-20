@@ -79,6 +79,12 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   a quien lleve > 10 min sin actividad, mira `list_events` (kinds result, ≤ 10) de A y B cada turno y corrige texto en el chat.
 - **Despertador:** A, B y validador terminan CADA turno con send_message de una línea a la revisora: «hecho X / CI Y / sigo con Z /
   ctx Nk» o «bloqueado por W» (la primera, «arranque Nk»).
+- **Cruce en anillo (dueño 20-12 13:10 MX, permanente):** revisora → A → B → validador → revisora (ids en la línea «> Anillo:» de
+  TRASPASO; cada relevo pone su id ahí en el mismo turno). Al cerrar CADA turno: `get_session` de la siguiente y
+  `node tools/cruce.cjs --yo <rol> --status <session_status> --model <model> --ctx <used_tokens> --upd <updated_at> [--pend 0]`
+  (revisa > 10 min sin avance con pendiente, modelo ≠ Opus, ctx ≥ 240k/250k sin relevo, rev/* sin run de CI, archivada sin sucesora).
+  Sin salida: nada. Con salida: esa línea «CRUCE …» por send_message a la revisora y a la afectada en ese turno; la revisora corrige
+  en su siguiente turno; si la falla es de la revisora, el validador la despierta y, si no responde en 10 min, avisa al coordinador.
 - **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos; 0351a16, coordinador 16-12).
   Medir, nunca estimar: `node tests/sim/freno_ctx.js` (o `--ctx <total>`); el gancho Stop y subir.js frenan ahí. Al tope: TRASPASO al
   día, todo subido, candado suelto; la revisora abre la sucesora con prompt corto (regla «.», pruebas solo zona.js, una A/una B, relevo

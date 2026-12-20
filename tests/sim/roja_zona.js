@@ -46,6 +46,12 @@ function enWorktree(sh, root, commit, fn) {
   try {
     const nm = path.join(root, 'node_modules');
     if (fs.existsSync(nm) && !fs.existsSync(path.join(dir, 'node_modules'))) fs.symlinkSync(nm, path.join(dir, 'node_modules'));
+    // 20-12 (B36, previa f1e3b: «✗ estática undef.js» sin salida): .deps está en .gitignore y el worktree nuevo no lo trae; undef.js
+    // lo requiere. Se enlaza igual que node_modules (nunca se commitea: el enlace absoluto en la carpeta principal se apunta a sí mismo).
+    for (const d of ['tests/sim/.deps', 'tools/.deps']) {
+      const src = path.join(root, d), dst = path.join(dir, d);
+      try { if (fs.existsSync(path.join(src, 'node_modules')) && !fs.existsSync(dst)) fs.symlinkSync(src, dst); } catch (e) { /* sin deps: la estática lo dirá */ }
+    }
     return fn(dir);
   } finally {
     try { sh('git worktree remove --force ' + JSON.stringify(dir)); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); try { sh('git worktree prune'); } catch (x) { /* */ } }
