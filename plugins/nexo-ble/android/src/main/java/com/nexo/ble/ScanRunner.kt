@@ -65,7 +65,7 @@ object ScanRunner {
     }
     @Synchronized fun cancel(who: ScanPlan.Who) { aplica(hub.cancel(who, now())) }
     @Synchronized fun transfer(active: Boolean) { aplica(hub.transferencia(active, now())) }
-    @Synchronized fun btOn() { aplica(hub.btOn(now())) }
+    @Synchronized fun btOn() { aplica(hub.btOn(now())); try { ctx?.let { PendingScan.arm(it, force = true) } } catch (e: Throwable) { } }   // #90 c3: al volver el BT se re-registra el escaneo del sistema
     @Synchronized fun btOff() { scanner = null; handler.removeCallbacks(tickR); aplica(hub.btOff(now())) }
     /** Por qué espera quien pide (para el registro). */
     fun motivo(who: ScanPlan.Who): String = hub.motivo(who == ScanPlan.Who.USUARIO, now())

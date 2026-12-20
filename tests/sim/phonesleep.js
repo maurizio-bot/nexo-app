@@ -99,14 +99,34 @@ const card = (p) => { const c = $(p, '#nexo-sleep-card'); return c ? { cause: c.
   r.S5_una = E.win.document.querySelectorAll('#nexo-sleep-card').length === 1 && (await check(E)) === null;
   click(E, $(E, '#nexo-sleep-later')); await sleep(100);
   r.S5_luego_recientes = await check(E);
-  const keys = ['sleep_why_fgkill', 'sleep_why_frozen', 'sleep_why_resources', 'sleep_why_system', 'sleep_fix_battery', 'sleep_btn_battery', 'sleep_fix_vendor', 'sleep_btn_open', 'sleep_fix_other', 'sleep_btn_later', 'sleep_btn_ok', 'sleep_btn_never', 'sleep_kill_one', 'sleep_kill_many', 'sleep_kill_tip', 'sleep_rec_text', 'sleep_rec_tip'];
+  const keys = ['sleep_why_fgkill', 'sleep_why_frozen', 'sleep_why_resources', 'sleep_why_system', 'sleep_fix_battery', 'sleep_btn_battery', 'sleep_fix_vendor', 'sleep_btn_open', 'sleep_fix_other', 'sleep_btn_later', 'sleep_btn_ok', 'sleep_exact_text', 'sleep_exact_tip', 'sleep_exact_btn', 'sleep_btn_never', 'sleep_kill_one', 'sleep_kill_many', 'sleep_kill_tip', 'sleep_rec_text', 'sleep_rec_tip'];
   const tr = {};
   for (const l of ['es', 'it', 'en', 'pt', 'fr']) tr[l] = fs.readFileSync(path.join(buildDir, 'src/ui/i18n/' + l + '_b.js'), 'utf8');
   r.S5_idiomas = keys.every((k) => Object.keys(tr).every((l) => new RegExp('\\b' + k + ': "').test(tr[l]))) && !VOSEO.test(tr.es) && VOSEO.test('tocá') && !VOSEO.test('toca');
   r.S5_ok = r.S5_primera === 'kill' && r.S5_una && r.S5_luego_recientes === 'recents' && r.S5_idiomas;
 
+  // S6 (#90 e, dueño 20-12): permiso de alarmas exactas: una tarjeta que explica y abre el ajuste; reaparece a los 7 días si falta; «No volver a mostrar» la apaga; sin pedir nada si ya está
+  const F = await boot('F', { battery: true, exactAlarm: false }, []);
+  r.S6_mostro = await check(F);
+  const c6 = card(F); r.S6_tarjeta = c6;
+  click(F, $(F, '#nexo-sleep-go')); await sleep(200);
+  r.S6_abrio = (F.native.alertOpened || []).join(',');
+  click(F, $(F, '#nexo-sleep-later')); await sleep(100);
+  r.S6_no_repite = (await check(F)) === null && !card(F);
+  F.win.localStorage.setItem('nexo_sleep_at_exact', String(NOW - 6 * 24 * H));
+  F.native.alertFix = {}; // sigue sin permiso
+  r.S6_a_los_6_dias = (await check(F)) === null;
+  F.win.localStorage.setItem('nexo_sleep_at_exact', String(NOW - 8 * 24 * H));
+  r.S6_a_los_8_dias = (await check(F)) === 'exact';
+  click(F, $(F, '#nexo-sleep-never')); await sleep(100);
+  F.win.localStorage.setItem('nexo_sleep_at_exact', String(NOW - 30 * 24 * H));
+  r.S6_nunca_mas = (await check(F)) === null && !card(F);
+  const G = await boot('G', { battery: true, exactAlarm: true }, []);
+  r.S6_con_permiso_nada = (await check(G)) === null && !card(G);
+  r.S6_ok = r.S6_mostro === 'exact' && !!c6 && /alarmas exactas/.test(c6.body) && c6.go === 'Permitir alarmas exactas' && r.S6_abrio === 'exactAlarm' && r.S6_no_repite && r.S6_a_los_6_dias && r.S6_a_los_8_dias && r.S6_nunca_mas && r.S6_con_permiso_nada;
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  const ok = r.S1_ok && r.S2_ok && r.S3_ok && r.S4_ok && r.S5_ok && !r.errores.length;
+  const ok = r.S1_ok && r.S2_ok && r.S3_ok && r.S4_ok && r.S5_ok && r.S6_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PHONESLEEP ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_phonesleep.txt'), logs.join('\n'));

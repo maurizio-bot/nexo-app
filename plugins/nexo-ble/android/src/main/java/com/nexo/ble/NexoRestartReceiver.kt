@@ -32,6 +32,8 @@ class NexoRestartReceiver : BroadcastReceiver() {
         private const val KEY_FAILS = "fails"   // fallos seguidos (para no llenar el registro)
         private const val REQ_WATCHDOG = 4700
         private const val REQ_TASK = 4701
+        private const val REQ_EXACT = 4703
+        private const val REQ_SHORT = 4704
 
         private fun configured(ctx: Context): Boolean {
             val f = File(ctx.filesDir, RestartPolicy.NEXO_ID_FILE)
@@ -89,6 +91,27 @@ class NexoRestartReceiver : BroadcastReceiver() {
             } catch (e: Throwable) { Log.w(TAG, "No se pudo programar el reinicio tras quitarla de Recientes: ${e.message}"); return false }
         }
 
+        // #90: alarma a corto plazo por el MISMO receptor (intent explícito, inmutable). exact = setExactAndAllowWhileIdle (solo con permiso) a ~1 s.
+        private fun scheduleSoon(ctx: Context, action: String, req: Int, exact: Boolean, what: String) {
+            try {
+                val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+                val pi = PendingIntent.getBroadcast(ctx, req, Intent(ctx, NexoRestartReceiver::class.java).setAction(action), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                val at = SystemClock.elapsedRealtime() + if (exact) RestartPolicy.TASK_DELAY_MS else RestartPolicy.SHORT_DELAY_MS
+                if (exact) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+                nlog(ctx, "INFO", "Vecino NEXO cerca con la app cerrada: $what")
+            } catch (e: Throwable) { Log.w(TAG, "No se pudo programar $what: ${e.javaClass.simpleName}") }
+        }
+
+        // c1 (validador): tope de 3 despertares por escaneo del sistema en 60 s (un vecino o un anunciante ajeno no mantiene el teléfono despierto)
+        private fun scanWakeOk(ctx: Context): Boolean {
+            val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val hist = (prefs.getString("scan_hist", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
+            if (!RestartPolicy.scanWakeAllowed(hist, now)) { nlog(ctx, "WARN", "Escaneo del sistema: demasiados despertares seguidos, se ignora"); return false }
+            prefs.edit().putString("scan_hist", (hist.filter { now - it < RestartPolicy.TASK_WINDOW_MS } + now).joinToString(",")).apply()
+            return true
+        }
+
         // Resultado de una vuelta: al registro nativo (el MISMO archivo que lee el diagnóstico, compartido con el plugin como en
         // NexoConnection). Una vuelta buena se anota siempre (es una vuelta de verdad) y pone a cero la racha de fallos; un fallo
         // seguido (p. ej. sin la exención de batería, cada 15 min) solo el 1.º, 2.º, 4.º, 8.º… (NetBgBackoff.logFailedTry).
@@ -123,6 +146,9 @@ class NexoRestartReceiver : BroadcastReceiver() {
         val reason = RestartPolicy.reasonOf(intent?.action) ?: return
         val ctx = context.applicationContext ?: context
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
+        // Android solo avisa al CONCEDER el permiso de alarmas exactas (al quitarlo mata la app: se re-arma en el arranque siguiente)
+        if (reason == RestartPolicy.Reason.EXACT_PERMISSION) { if (configured(ctx)) { schedule(ctx); PendingScan.arm(ctx, force = true) }; return }
+        if (reason == RestartPolicy.Reason.BLE_SCAN && !scanWakeOk(ctx)) { schedule(ctx); return }
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
         when (RestartPolicy.step(configured(ctx), alive)) {
             RestartPolicy.Step.STOP -> cancel(ctx)
@@ -131,10 +157,15 @@ class NexoRestartReceiver : BroadcastReceiver() {
             RestartPolicy.Step.START -> {
                 schedule(ctx)
                 val exempt = try { (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(ctx.packageName) == true } catch (e: Throwable) { false }
-                if (RestartPolicy.wakeMode(reason, Build.VERSION.SDK_INT, exempt) == RestartPolicy.Wake.SHORT) {
-                    // sin exención: no se intenta el servicio (Android 12+ lo niega); trabajo corto y se anota para medirlo
-                    noteOutcome(ctx, reason, "sin exención de batería: solo la alarma de vigilancia")
-                } else start(ctx, reason)
+                val canExact = try { Build.VERSION.SDK_INT < 31 || (ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager)?.canScheduleExactAlarms() == true } catch (e: Throwable) { false }
+                when (RestartPolicy.wakeMode(reason, Build.VERSION.SDK_INT, exempt, canExact)) {
+                    RestartPolicy.Wake.SERVICE -> start(ctx, reason)
+                    RestartPolicy.Wake.EXACT -> scheduleSoon(ctx, RestartPolicy.ACTION_BLE_EXACT, REQ_EXACT, true, "alarma exacta (sin exención de batería)")
+                    RestartPolicy.Wake.SHORT -> {
+                        scheduleSoon(ctx, RestartPolicy.ACTION_WATCHDOG, REQ_SHORT, false, "alarma de vigilancia corta")
+                        noteOutcome(ctx, reason, "sin exención de batería ni alarmas exactas: solo ${RestartPolicy.SHORT_DELAY_MS / 1000} s de vigilancia")
+                    }
+                }
                 PendingScan.arm(ctx, force = reason != RestartPolicy.Reason.BLE_SCAN)   // un hallazgo ya entregado no se repite (FIRST_MATCH): re-alta para el siguiente mensaje
             }
         }

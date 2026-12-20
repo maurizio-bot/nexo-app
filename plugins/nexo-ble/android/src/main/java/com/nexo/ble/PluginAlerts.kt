@@ -179,7 +179,7 @@ internal fun NexoBlePlugin.alertSettingsImpl(call: PluginCall) {
     val full = if (Build.VERSION.SDK_INT >= 34) (ctx.getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() ?: true) else true
     val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
     val battery = pm.isIgnoringBatteryOptimizations(ctx.packageName)
-    call.resolve(JSObject().put("notifications", notif).put("fullScreen", full).put("battery", battery)
+    call.resolve(JSObject().put("notifications", notif).put("fullScreen", full).put("battery", battery).put("exactAlarm", if (Build.VERSION.SDK_INT >= 31) (ctx.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).canScheduleExactAlarms() else true)
         .put("wakeOnMessage", MsgNotifier.get(ctx).wakeOnMsg()).put("vendor", Build.MANUFACTURER.lowercase()))
 }
 
@@ -225,6 +225,8 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
             else Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         // 3098: la ficha de la app (Permisos: cámara bloqueada en una videollamada)
         "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
+        // #90 (e): permiso de alarmas exactas (Android 12+)
+        "exactAlarm" -> if (Build.VERSION.SDK_INT >= 31) Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
         // 3225: la categoría del aviso fijo del servicio, para ocultarla (NEXO sigue recibiendo); sin categorías (< 8), los avisos de la app
         "serviceNotice" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)

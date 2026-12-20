@@ -18,6 +18,8 @@ object RestartPolicy {
     // #95 (dueño 20-12): quitar NEXO de Recientes. BleService.onTaskRemoved programa este reinicio (mismo receptor, mismo camino)
     // #90 (b): el sistema entrega aquí los hallazgos del escaneo por PendingIntent (PendingScan), con la app muerta
     const val ACTION_BLE_SCAN = "com.nexo.ble.action.ESCANEO_SISTEMA"
+    const val ACTION_BLE_EXACT = "com.nexo.ble.action.ESCANEO_ALARMA_EXACTA"   // la alarma exacta (~1 s) que arranca el servicio tras un hallazgo
+    const val ACTION_EXACT_STATE = "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"   // solo llega al CONCEDER
     const val ACTION_TASK_REMOVED = "com.nexo.ble.action.QUITADA_RECIENTES"
     // Extra del intent a BleService: por qué vuelve (nombre de Reason). Sin él, es un arranque normal (la app o el toque FCM).
     const val EXTRA_REASON = "nexo_restart_reason"
@@ -28,6 +30,8 @@ object RestartPolicy {
         WATCHDOG("un cierre del sistema (alarma de vigilancia)"),
         TASK_REMOVED("quitarla de Recientes"),
         BLE_SCAN("un vecino NEXO cerca (escaneo del sistema)"),
+        BLE_EXACT("un vecino NEXO cerca (alarma exacta)"),
+        EXACT_PERMISSION("el permiso de alarmas exactas concedido"),
     }
 
     fun reasonOf(action: String?): Reason? = when (action) {
@@ -36,6 +40,8 @@ object RestartPolicy {
         ACTION_WATCHDOG -> Reason.WATCHDOG
         ACTION_TASK_REMOVED -> Reason.TASK_REMOVED
         ACTION_BLE_SCAN -> Reason.BLE_SCAN
+        ACTION_BLE_EXACT -> Reason.BLE_EXACT
+        ACTION_EXACT_STATE -> Reason.EXACT_PERMISSION
         else -> null
     }
     fun reasonByName(name: String?): Reason? = Reason.values().firstOrNull { it.name == name }
@@ -79,8 +85,12 @@ object RestartPolicy {
     fun useExactAlarm(sdk: Int, canExact: Boolean): Boolean = sdk < 31 || canExact
     const val TASK_DELAY_MS = 1_000L
 
-    // #90 d1 (CONF validador): arrancar el servicio desde un aviso de escaneo SOLO con la exención de batería (Android 12+); sin ella
-    // (o si Android lo niega) trabajo corto (repaso de bandeja + alarma de hoy) y se anota. La alarma exacta NO sirve de respaldo.
-    enum class Wake { SERVICE, SHORT }
-    fun wakeMode(reason: Reason, sdk: Int, exempt: Boolean): Wake = if (reason == Reason.BLE_SCAN && sdk >= 31 && !exempt) Wake.SHORT else Wake.SERVICE
+    // #90 d1 (CONF validador): arrancar el servicio desde un hallazgo de escaneo SOLO con la exención de batería (Android 12+). Sin ella:
+    // con el permiso de alarmas exactas, una alarma exacta (~1 s) cuyo disparo SÍ exime el arranque del FGS; sin ninguno, trabajo corto
+    // (alarma de vigilancia en ~30 s) y se anota. c1: tope 3 despertares BLE_SCAN en 60 s.
+    enum class Wake { SERVICE, EXACT, SHORT }
+    const val SHORT_DELAY_MS = 30_000L
+    fun wakeMode(reason: Reason, sdk: Int, exempt: Boolean, canExact: Boolean = false): Wake =
+        if (reason != Reason.BLE_SCAN || sdk < 31 || exempt) Wake.SERVICE else if (canExact) Wake.EXACT else Wake.SHORT
+    fun scanWakeAllowed(history: List<Long>, now: Long): Boolean = taskRestartAllowed(history, now)
 }

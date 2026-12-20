@@ -23,12 +23,45 @@ class PendingScanTest {
         assertTrue(PendingScanPolicy.reArmDue(t - 5 * 60_000, t, false), "vecino quieto + mensaje nuevo: re-alta a los 5 min")
         assertTrue(PendingScanPolicy.reArmDue(t + 1000, t, false), "reloj atrasado: se re-arma")
     }
-    @Test fun d1_sin_exencion_en_android12_no_arranca_servicio() {
-        assertEquals(RestartPolicy.Wake.SHORT, RestartPolicy.wakeMode(RestartPolicy.Reason.BLE_SCAN, 34, false), "d1: sin exención, trabajo corto")
-        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(RestartPolicy.Reason.BLE_SCAN, 34, true))
-        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(RestartPolicy.Reason.BLE_SCAN, 30, false), "antes de Android 12 se puede")
-        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(RestartPolicy.Reason.WATCHDOG, 34, false), "lo demás no cambia")
+    @Test fun d1_matriz_de_despertar_por_escaneo() {
+        val B = RestartPolicy.Reason.BLE_SCAN
+        assertEquals(RestartPolicy.Wake.SHORT, RestartPolicy.wakeMode(B, 34, false, false), "d1: sin exención ni alarma exacta, trabajo corto")
+        assertEquals(RestartPolicy.Wake.EXACT, RestartPolicy.wakeMode(B, 34, false, true), "(e): con permiso exacto, alarma exacta (su disparo exime el FGS)")
+        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(B, 34, true, false), "con exención de batería, servicio directo")
+        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(B, 30, false, false), "antes de Android 12 se puede")
+        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(RestartPolicy.Reason.BLE_EXACT, 34, false, true), "la alarma exacta ya disparó: arranca el servicio")
+        assertEquals(RestartPolicy.Wake.SERVICE, RestartPolicy.wakeMode(RestartPolicy.Reason.WATCHDOG, 34, false, false), "lo demás no cambia")
         assertEquals(RestartPolicy.Reason.BLE_SCAN, RestartPolicy.reasonOf(RestartPolicy.ACTION_BLE_SCAN))
+        assertEquals(RestartPolicy.Reason.BLE_EXACT, RestartPolicy.reasonOf(RestartPolicy.ACTION_BLE_EXACT))
+        assertEquals(RestartPolicy.Reason.EXACT_PERMISSION, RestartPolicy.reasonOf("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"))
+    }
+    @Test fun c1_tope_de_3_despertares_por_escaneo_en_60_s() {
+        val t = 5_000_000L
+        assertTrue(RestartPolicy.scanWakeAllowed(listOf(t - 1000, t - 2000), t))
+        assertFalse(RestartPolicy.scanWakeAllowed(listOf(t - 1000, t - 2000, t - 3000), t), "el 4.º en 60 s se ignora (anunciante ajeno, vecino que parpadea)")
+        assertTrue(RestartPolicy.scanWakeAllowed(listOf(t - 61_000, t - 62_000, t - 63_000), t))
+        val r = ble("NexoRestartReceiver.kt")
+        assertTrue(r.contains("reason == RestartPolicy.Reason.BLE_SCAN && !scanWakeOk(ctx)"), "el receptor aplica el tope antes de despertar")
+    }
+    @Test fun c2_sin_exencion_hay_trabajo_corto_real_y_se_mide() {
+        assertEquals(30_000L, RestartPolicy.SHORT_DELAY_MS)
+        val r = ble("NexoRestartReceiver.kt")
+        assertTrue(r.contains("RestartPolicy.Wake.SHORT ->") && r.contains("scheduleSoon(ctx, RestartPolicy.ACTION_WATCHDOG, REQ_SHORT, false"), "SHORT = alarma de vigilancia en ~30 s")
+        assertTrue(r.contains("noteOutcome(ctx, reason, \"sin exención de batería ni alarmas exactas"), "se anota para medir")
+        assertTrue(r.contains("RestartPolicy.Wake.EXACT -> scheduleSoon(ctx, RestartPolicy.ACTION_BLE_EXACT, REQ_EXACT, true"), "EXACT = setExactAndAllowWhileIdle a ~1 s")
+    }
+    @Test fun c3_realta_al_volver_bt_y_al_conceder_alarmas_exactas() {
+        assertTrue(ble("ScanRunner.kt").contains("fun btOn() { aplica(hub.btOn(now())); try { ctx?.let { PendingScan.arm(it, force = true) } }"), "BT vuelve: re-alta")
+        val r = ble("NexoRestartReceiver.kt")
+        assertTrue(r.contains("reason == RestartPolicy.Reason.EXACT_PERMISSION) { if (configured(ctx)) { schedule(ctx); PendingScan.arm(ctx, force = true) }; return }"), "permiso concedido: re-alta y vigilancia, sin arrancar nada")
+    }
+    @Test fun e_manifiesto_pide_alarmas_exactas_y_oye_su_concesion_sin_exportar() {
+        val man = File(repo(), "android/app/src/main/AndroidManifest.xml").readText()
+        assertTrue(man.contains("android.permission.SCHEDULE_EXACT_ALARM\""), "permiso declarado")
+        assertFalse(man.contains("USE_EXACT_ALARM"), "sin USE_EXACT_ALARM (política de Play: solo reloj/calendario)")
+        assertTrue(man.contains("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"), "re-registro al conceder")
+        val a = ble("PluginAlerts.kt")
+        assertTrue(a.contains("\"exactAlarm\" -> if (Build.VERSION.SDK_INT >= 31) Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg) else null") && a.contains("put(\"exactAlarm\""), "el ajuste se abre y se informa a la app")
     }
     @Test fun d2_d5_un_solo_pendingintent_explicito_sin_conexion() {
         val s = ble("PendingScan.kt")

@@ -75,14 +75,16 @@ class RestartPolicyTest {
             .parse(File(repo(), "android/app/src/main/AndroidManifest.xml"))
         val perms = doc.getElementsByTagName("uses-permission").let { l -> (0 until l.length).map { (l.item(it) as org.w3c.dom.Element).getAttributeNS(ns, "name") } }
         assertTrue("android.permission.RECEIVE_BOOT_COMPLETED" in perms, "falta el permiso de arranque")
-        assertFalse(perms.any { it.endsWith(".SCHEDULE_EXACT_ALARM") || it.endsWith(".USE_EXACT_ALARM") }, "la alarma es inexacta: sin permiso de alarmas exactas")
+        // #90 (e), decisión del dueño 20-12: SÍ se declara SCHEDULE_EXACT_ALARM (el usuario lo concede); USE_EXACT_ALARM no (política de Play)
+        assertTrue("android.permission.SCHEDULE_EXACT_ALARM" in perms, "falta SCHEDULE_EXACT_ALARM (#90 e)")
+        assertFalse(perms.any { it.endsWith(".USE_EXACT_ALARM") }, "USE_EXACT_ALARM solo para reloj/calendario")
         val receivers = doc.getElementsByTagName("receiver").let { l -> (0 until l.length).map { l.item(it) as org.w3c.dom.Element } }
         val rx = receivers.firstOrNull { it.getAttributeNS(ns, "name") == "com.nexo.ble.NexoRestartReceiver" }
         assertNotNull(rx, "falta el receptor NexoRestartReceiver")
         assertEquals("false", rx.getAttributeNS(ns, "exported"), "no exportado: lo llaman el sistema y la alarma de NEXO")
         assertFalse(rx.getAttributeNS(ns, "directBootAware") == "true", "antes de desbloquear los datos siguen cifrados")
         val actions = rx.getElementsByTagName("action").let { l -> (0 until l.length).map { (l.item(it) as org.w3c.dom.Element).getAttributeNS(ns, "name") } }
-        assertEquals(setOf("android.intent.action.BOOT_COMPLETED", "android.intent.action.MY_PACKAGE_REPLACED"), actions.toSet())
+        assertEquals(setOf("android.intent.action.BOOT_COMPLETED", "android.intent.action.MY_PACKAGE_REPLACED", "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"), actions.toSet())
         for (a in actions) assertNotNull(RestartPolicy.reasonOf(a), "el receptor atiende $a")
         // el servicio al que vuelve puede ser de «dispositivo conectado» (lo único que pide al volver)
         val svc = doc.getElementsByTagName("service").let { l -> (0 until l.length).map { l.item(it) as org.w3c.dom.Element } }

@@ -81,9 +81,8 @@ function _card(cause, body, tip, btn, onBtn) {
 function _due(cause) { return _get('nexo_sleep_off_' + cause) !== '1' && _now() - (parseInt(_get('nexo_sleep_at_' + cause) || '0', 10) || 0) >= DAY_MS; }
 
 /** Mira los cierres de hoy y, si toca, muestra UNA tarjeta. Devuelve la causa mostrada ('kill' | 'recents') o null. */
-export function sleepCheck() {
-  var pl = _plugin();
-  if (!pl || typeof pl.getExitReasons !== 'function' || document.getElementById('nexo-sleep-card')) return Promise.resolve(null);
+function _core(pl) {
+  if (typeof pl.getExitReasons !== 'function' || document.getElementById('nexo-sleep-card')) return Promise.resolve(null);
   return exitsInit().then(function(res) {
     var a = analyze(res, _now()), shown = null;
     if (a.kills.length && _due('kill')) {
@@ -105,6 +104,26 @@ export function sleepCheck() {
     }
     return shown;
   }).catch(function() { return null; });
+}
+
+// #90 (e, dueño 20-12): permiso de alarmas exactas (Android 12+). Una tarjeta que explica y abre el ajuste; reaparece cada 7 días mientras falte;
+// «No volver a mostrar» la apaga. No bloquea nada: sin el permiso Nexbeat sigue, solo que el despertar con la app cerrada puede tardar.
+var WEEK_MS = 7 * DAY_MS;
+function _exact(pl) {
+  if (typeof pl.alertSettings !== 'function' || document.getElementById('nexo-sleep-card') || _get('nexo_sleep_off_exact') === '1') return Promise.resolve(null);
+  if (_now() - (parseInt(_get('nexo_sleep_at_exact') || '0', 10) || 0) < WEEK_MS) return Promise.resolve(null);
+  return Promise.resolve(pl.alertSettings()).then(function(s) {
+    if (!s || s.exactAlarm !== false) return null;
+    if (!_card('exact', t('sleep_exact_text', 'Para recibirte con la app cerrada, Nexbeat necesita el permiso de alarmas exactas.'), t('sleep_exact_tip', 'Sin él, un mensaje por Bluetooth puede tardar hasta 15 minutos en despertar a Nexbeat. Actívalo en el ajuste que se abre; no cambia nada más.'), t('sleep_exact_btn', 'Permitir alarmas exactas'), function() { pl.openAlertSetting({ what: 'exactAlarm' }).catch(function() {}); })) return null;
+    _set('nexo_sleep_at_exact', String(_now()));
+    return 'exact';
+  }).catch(function() { return null; });
+}
+
+export function sleepCheck() {
+  var pl = _plugin();
+  if (!pl) return Promise.resolve(null);
+  return _core(pl).then(function(r) { return r || _exact(pl); });
 }
 
 export function phoneSleepInstall() {
