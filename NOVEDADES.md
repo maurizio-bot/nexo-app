@@ -40,6 +40,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
 - Si un contact ne répond plus pendant un moment, l'app utilise moins la radio pour le chercher et vos messages passent par les autres chemins.
+- Recuperar tu cuenta con Fénix es más seguro: un contacto ya no puede rebajar tu protección ni adelantar la hora de su confirmación.
+- La doble palomita ya no aparece antes de que un mensaje largo o un archivo llegue completo y verificado.
+</es-419>
+<it-IT>
+- Recuperare l'account con Fénix è più sicuro: un contatto non può più abbassare la tua protezione né anticipare l'ora della sua conferma.
+- La doppia spunta non compare più prima che un messaggio lungo o un file arrivi completo e verificato.
+</it-IT>
+<en-US>
+- Recovering your account with Fénix is safer: a contact can no longer lower your protection or fake the time of their confirmation.
+- The double check no longer shows before a long message or a file arrives complete and verified.
+</en-US>
+<pt-BR>
+- Recuperar sua conta com o Fénix ficou mais seguro: um contato não pode mais reduzir sua proteção nem adiantar a hora da confirmação.
+- O duplo check não aparece mais antes de uma mensagem longa ou um arquivo chegar completo e verificado.
+</pt-BR>
+<fr-FR>
+- Récupérer ton compte avec Fénix est plus sûr : un contact ne peut plus baisser ta protection ni avancer l'heure de sa confirmation.
+- La double coche n'apparaît plus avant qu'un long message ou un fichier arrive complet et vérifié.
 </fr-FR>
 <!-- /APK -->
 
