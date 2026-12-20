@@ -22,23 +22,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Tu copia en Google ya no se abre con un solo contacto.
+- Recuperar tu cuenta con Fénix es más seguro: un contacto ya no puede rebajar tu protección ni adelantar la hora de su confirmación.
+- La doble palomita ya no aparece antes de que un mensaje largo o un archivo llegue completo y verificado.
 </es-419>
 <it-IT>
-- La copia su Google non si apre più con un solo contatto.
+- Recuperare l'account con Fénix è più sicuro: un contatto non può più abbassare la tua protezione né anticipare l'ora della sua conferma.
+- La doppia spunta non compare più prima che un messaggio lungo o un file arrivi completo e verificato.
 </it-IT>
 <en-US>
-- Your Google backup can no longer be opened by a single contact.
+- Recovering your account with Fénix is safer: a contact can no longer lower your protection or fake the time of their confirmation.
+- The double check no longer shows before a long message or a file arrives complete and verified.
 </en-US>
 <pt-BR>
-- Sua cópia no Google não abre mais com um só contato.
+- Recuperar sua conta com o Fénix ficou mais seguro: um contato não pode mais reduzir sua proteção nem adiantar a hora da confirmação.
+- O duplo check não aparece mais antes de uma mensagem longa ou um arquivo chegar completo e verificado.
 </pt-BR>
 <fr-FR>
-- Ta copie Google ne s’ouvre plus avec un seul contact.
+- Récupérer ton compte avec Fénix est plus sûr : un contact ne peut plus baisser ta protection ni avancer l'heure de sa confirmation.
+- La double coche n'apparaît plus avant qu'un long message ou un fichier arrive complet et vérifié.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3552 (20-12-2026)
+- Tu copia en Google ya no se abre con un solo contacto.
 
 ### APK 3543 (20-12-2026)
 - Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
