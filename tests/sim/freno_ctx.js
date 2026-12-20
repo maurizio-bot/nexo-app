@@ -76,7 +76,11 @@ function evaluarArranque(total) {
 // get_session (`--gasto --cost <usd> --desde <created_at>`); más de $1/h por sesión sale con error (5) y avisa a la revisora: se revisa en qué se
 // fue el gasto y se quita el desperdicio sin frenar el trabajo (dueño 15:41 MX: ni pausas ni ítems dejados). Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
 const GASTO_MAX_H = 1;
+// Prueba del dueño (20-12 17:35 MX por coordinador): $15/h entre las 4 sesiones hasta 21-12 01:00 UTC; luego vuelve a $1/h por sesión
+const PRUEBA_HASTA = Date.parse('2026-12-21T01:00:00Z'), PRUEBA_MAX_H = 15 / 4;
+const topeGasto = (t) => (t < PRUEBA_HASTA ? PRUEBA_MAX_H : GASTO_MAX_H);
 function evaluarGasto(cost, desde, ahora) {
+  const GASTO_MAX_H = topeGasto(ahora || Date.now());
   const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
   if (!(cost >= 0) || !(h > 0)) return { nivel: 'sin_medida', msg: 'GASTO: sin medida; pasa --cost <cost_usd> --desde <created_at> de get_session.' };
   const ph = cost / Math.max(h, 0.25); // 15 min mínimos: el arranque no cuenta como hora entera ni dispara por división chica
