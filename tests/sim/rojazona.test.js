@@ -81,5 +81,28 @@ assert.strictEqual(R.leerZona(1, '✗ ZONA EN ROJO: no hay sello').valida, true)
 assert.strictEqual(R.leerZona(1, '✗ estática tamano.js:\n✗ ZONA EN ROJO').valida, false);
 assert.strictEqual(R.leerZona(1, '✗ Ya corre otra zona (pid 3)').valida, false);
 assert.strictEqual(R.leerZona(0, '✓ ZONA EN VERDE: sellada').ok, true);
+// 4) PREVIA (coordinador 20-12 11:20, opción A): `subir.js previa` SIN candado corre roja+zona y SELLA (huella del árbol de trabajo +
+// HEAD + rama + sha de NEXOCHAT); `subir.js revisar` CON candado solo verifica el sello y empuja (el candado dura segundos, no 40 min).
+{
+  const dirS = fs.mkdtempSync(path.join(os.tmpdir(), 'previa-'));
+  const base = { root: dirS, rama: 'claude/x', head: 'h1', huella: 'u1', nx: 'n1' };
+  assert.ok(/sin previa/.test(R.verSello(base).motivo), 'sin sello se niega');
+  R.sello(base);
+  assert.strictEqual(R.verSello(base).ok, true, 'el mismo árbol vale');
+  const v = (o) => R.verSello(Object.assign({}, base, o));
+  assert.ok(!v({ head: 'h2' }).ok && /HEAD|árbol/.test(v({ head: 'h2' }).motivo), 'otro HEAD no vale');
+  assert.ok(!v({ huella: 'u2' }).ok && /sin commit|árbol/.test(v({ huella: 'u2' }).motivo), 'un cambio sin commit (huella) no vale');
+  assert.ok(!v({ nx: 'n2' }).ok && /rehaz la previa/.test(v({ nx: 'n2' }).motivo), 'NEXOCHAT avanzó: rehacer');
+  assert.ok(!v({ rama: 'claude/y' }).ok && /otra rama/.test(v({ rama: 'claude/y' }).motivo), 'previa de otra rama no vale');
+  fs.rmSync(dirS, { recursive: true, force: true });
+}
+// cableado: previa sella sin candado; revisar verifica el sello y ya no corre roja/zona
+{
+  const iPrev = s.indexOf("modo === 'previa'"), iCand = s.indexOf("require('./candado').motivoNo(");
+  assert.ok(iPrev > 0, 'subir.js tiene modo previa');
+  assert.ok(/verSello\(/.test(s) && s.indexOf('verSello(') < iRev, 'revisar verifica el sello antes de empujar');
+  assert.ok(/R?Z?\.?sello\(/.test(s.slice(iPrev)), 'previa sella');
+  assert.ok(iCand < 0 || /previa/.test(s.slice(Math.max(0, iCand - 300), iCand)), 'previa no pide candado');
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ROJAZONA ' + JSON.stringify({ resultado: 'OK' }));

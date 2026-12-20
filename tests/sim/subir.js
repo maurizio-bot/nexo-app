@@ -29,7 +29,7 @@ const modo = process.argv[2] || '';
 // Freno de contexto (coordinador 15-12 12:03; revisora a ~236k sin freno): ni revisar ni publicar pasado el tope propio
 // (revisora 140k, A/B 150k) ni sin medida (--ctx/NEXO_CTX con el total de get_session si la transcripción no se lee).
 if (/^(revisar|publicar)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
-if (modo && !/^(revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
+if (modo && !/^(previa|revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js previa | revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
 // B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
 // para que B17 de `revisar` deje de pedir que se publique.
 if (modo === 'descartar') {
@@ -59,7 +59,8 @@ if (sueltos.length) no('hay archivos sin seguimiento que entran en las pruebas (
 // 13-12 (candado por paquete): lo que esta rama cambia respecto a NEXOCHAT debe ser de MI paquete o común
 let tocados = []; try { sh('git fetch -q origin NEXOCHAT'); tocados = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { /* sin red: solo se mira que tenga paquete */ }
 // 14-12 (dueño, lote de bloqueos): vuelve B7 por paquete (cbfedf0 lo había quitado el 13-12 13:25).
-const sinCandado = require('./candado').motivoNo(ROOT, null, tocados);
+// PREVIA (coordinador 20-12 11:20): `previa` corre roja+zona SIN candado (40 min sin trabar a nadie); el candado solo para empujar
+const sinCandado = modo === 'previa' ? null : require('./candado').motivoNo(ROOT, null, tocados);
 if (sinCandado) no(sinCandado);
 
 function empujar(destino, tipo, revHecha, sinCI) {
@@ -109,7 +110,7 @@ function revisionesPendientes() {
   return out.filter((r) => !out.some((o) => o !== r && dentro(r.head_sha, o.head_sha)));
 }
 
-if (modo === 'revisar') {
+if (modo === 'revisar' || modo === 'previa') {
   sh('git fetch -q origin NEXOCHAT');
   // FOCO (dueño 14-12, 44 % del plan sin cerrar nada grande): solo se manda a revisar una rama del foco (docs/FOCO.txt en NEXOCHAT,
   // una expresión por línea); lo demás está congelado. Cambiar el foco = editar ese archivo (revisora, por orden del dueño).
@@ -143,9 +144,15 @@ if (modo === 'revisar') {
   { let apk = null; try { apk = require('./gancho_stop').ultimaAPK(ROOT, Date.now()); } catch (e) { /* sin red: no frena */ }
     const m = require('./docs_al_dia').revisar(sh, noEsApp, apk, Date.now()); if (m) no(m); }
   // ROJA APARTE y ZONA OBLIGATORIA (coordinador 20-12 09:40, dueño; tests/sim/roja_zona.js): la herramienta las comprueba, no la palabra
+  // PREVIA: la roja y la zona (≈40 min) corren en `previa`, sin candado, y dejan un sello; `revisar` (con candado) solo lo verifica
   { const RZ = require('./roja_zona');
-    const r = RZ.revisarRoja({ sh, root: ROOT, base: 'origin/NEXOCHAT', tocaApp }); if (!r.ok) no(r.motivo); console.log(r.linea);
-    const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea); }
+    const yo = { root: ROOT, rama: sh('git rev-parse --abbrev-ref HEAD'), head: sh('git rev-parse HEAD'), huella: HU.huella(ROOT), nx: sh('git rev-parse origin/NEXOCHAT') };
+    if (modo === 'previa') {
+      const r = RZ.revisarRoja({ sh, root: ROOT, base: 'origin/NEXOCHAT', tocaApp }); if (!r.ok) no(r.motivo); console.log(r.linea);
+      const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea);
+      RZ.sello(yo); console.log('✓ PREVIA sellada: ahora candado (--archivos de tu paquete) → `subir.js revisar` → soltar'); process.exit(0);
+    }
+    const v = RZ.verSello(yo); if (!v.ok) no(v.motivo); console.log(v.linea); }
   empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
 } else if (modo === 'publicar') {
   (async () => {
