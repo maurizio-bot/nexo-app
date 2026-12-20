@@ -34,7 +34,7 @@ import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosB
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
 import { fenixRecMixin } from './fenix_rec.js';
-import { fenixCarrilMixin, _claseCarril } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
+import { fenixCarrilMixin, _claseCarril, fxPutExtras, fxPutMismaEp } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
 import { cuentaLeer } from './cuenta_datos.js'; // 06-12: el formato de la cuenta, una sola fuente con la copia
@@ -642,13 +642,13 @@ export class Fenix {
     if (cur && cur.pz && p.pz && (Number(p.pz.i) < cur.pz.i || ((cur.pz.kdf === 'argon2id' || fxPinA2(cur.pz.i)) && (p.pz.kdf !== 'argon2id' || !fxPinA2(p.pz.i))))) {
       console.warn('[FENIX] Fragmento de ' + from + ' rechazado (bajaría la protección del PIN)'); return;
     }
-    if (cur && cur.ep === p.ep) return this._putMismaEp(cur, p, from);
+    if (cur && cur.ep === p.ep) return fxPutMismaEp(this, cur, p, from);
     if (cur && cur.ep < p.ep) console.log('[FENIX] ' + from + ': época nueva (v' + p.ep + '): borro lo de la v' + cur.ep); // (y su copia, al guardar)
     if (!cur && Object.keys(this.store.owners).length >= this.cfg.maxOwners) { console.warn('[FENIX] Límite de contactos guardados'); return; }
     this.store.owners[from] = { idx: p.idx, share: p.share, blob: p.blob, bh: p.bh, ep: p.ep, n: p.n, t: p.t,
       // S18 r1 (validador 16-12 06:45): el nombre lo fija el PRIMER depósito; ninguno posterior (época nueva, o pk nueva tras recuperar) lo cambia
       name: cur ? (cur.name || '') : String(p.name || '').substring(0, 40), ts: Date.now(), lastPing: Date.now(), rv: p.rv === 'net' ? 'net' : 'bt' }; // 3137
-    this._putExtras(this.store.owners[from], p);
+    fxPutExtras(this.store.owners[from], p);
     console.log('[FENIX] Guardo el fragmento ' + p.idx + ' de ' + from + ' (copia v' + p.ep + '; no puedo leerlo)');
     await this._saveStore();
   }
