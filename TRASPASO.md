@@ -3,7 +3,7 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWWhhacKKmx6BdmrSLo → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 ## Ahora — Revisora RELEVO (WDmov96 session_011rdCWWDmov96DyTcmZQXjG sale 20-12 19:45 UTC, 156k propios; la sucesora la archiva)
 - Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · B36 session_011rdCWX4HqBNUtQrVZoqiZ2 · validador session_011rdCWTEHEWahh8UxZ8uKE6 (todas Opus).
 - ROJOS: rev/cafde09 (E3+Z dormido): AVISAR arreglado claude/s20-f1e3c 1eb6756 (APR 59e0154 + CONF 898a057/f4035ea); RADIOLLAMADA Z 71838 B ≥ 60000 (tras medio_muerto salen ~45k por calendario/salto ed05): B36 busca causa raíz. rev/fed183a (p1sc): FENIXCERCA C6 (rv no se actualiza; 23900b8 no bastó) + RADIOLLAMADA 62931 B: A32.
