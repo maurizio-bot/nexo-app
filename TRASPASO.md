@@ -3,8 +3,8 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWUrHi8waYqNjCaxXYK → A session_011rdCWT8QH8GbHY487CaYbh → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora RELEVO (UrHi8 session_011rdCWUrHi8waYqNjCaxXYK sale 20-12 21:05 UTC, 155k propios; la sucesora la archiva)
+> Anillo: Revisora session_011rdCWWQunf3k3vSzD1iXCb → A session_011rdCWT8QH8GbHY487CaYbh → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+## Ahora — Revisora WWQun session_011rdCWWQunf3k3vSzD1iXCb (desde 20-12 21:05 UTC; UrHi8 archivada)
 - Sesiones vivas: A33 session_011rdCWT8QH8GbHY487CaYbh · B37 session_011rdCWVmzGjwigaRMf4GrzB · validador session_011rdCWTEHEWahh8UxZ8uKE6 · coordinador session_011rdCWT7YC542QpMxZZ27D7. B36 y A33 duplicada archivadas (orden del dueño).
 - RADIOLLAMADA Z (B37, claude/s20-f1e3c): roja u8 f505834 + arreglo pauseBleDormido (zona verde 7046be0) + rojas u9–u11/z1/z3 y arreglos z1–z3 en zona. Diseño APR revisora + CONF 272f4cae. Falta: ZONA OK → APR del diff → rev/* → tren.
 - Tren en espera de RADIOLLAMADA (APR, y CONF si toca): s20-f1e3c 032d284 · s20-p1sc 86ca93d · #41 s20-41 ce854a6 (APR 4d2f628 + CONF 118933e8) · s20-strip 2e2458b (APR ba81ffd). E4a 3a13fab falta ZONA OK (B37 después).
