@@ -24,6 +24,13 @@
 - **F29 CAMBIOS** cerrado en claude/g15-f10 adbfe64. **#91** claude/s20-91 23d4572 APR.
 - **#95** `claude/s20-95` d423315 (diseño 1d5b9d4 APR+CONF c1–c5): stopWithTask=false, BleService.onTaskRemoved → NexoRestartReceiver (exacta solo con canScheduleExactAlarms, tope 3/60 s), ExitReasons recientes≠forzar, RecientesTest.kt; zona verde. FALTA (c): aviso visible una vez por marca (phone_sleep.js) y pedir APR/CONF del código al diff.
 - Trampas: zona.js lanzada en segundo plano muere al acabar el turno: correrla en primer plano (`timeout 590 node tests/sim/zona.js`); el .js de ci.js necesita `resultado:'OK'` y prefijo TAG; i18n_audit cuenta comentarios en español con paréntesis como textos fijos (tope 24).
+## Ahora — Revisora (session_011rdCWV78RkvpstrVRWJQM2 → sucesora, 20-12 09:35 UTC; 121k propios)
+- OJO linaje 8: esta sesión NO puede send_later ni crear sesiones; relevos y despertadores los abre el coordinador (session_011rdCWTbEpSJ6aBUgNEgbwa).
+- Coordinador 08:57: (1) CI por lote en cuanto queda APR (APK una sola al final); (2) relevo revisora 140k, A/B 150k.
+- Sesiones: A26 session_011rdCWVnpNwZVwyqWUkkRvJ (P1 S1 s20-p1s 06dbf3e: #11+S2r2p1+e1 APR+CONF; faltan e2 S-1, e3 S-3, e4, PoC #6; ahora ROJO común ackespera), B28 (id por el coordinador; F1 E2 claude/s20-f1 82cd335: JUMP_MAX + E2b wakelock FGS tope 30/h, txAck quitado; zona pendiente → APR del diff 5009bf8..82cd335 + CONF), validador session_011rdCWTQZcZRx52P4Hw5qwB.
+- CI: #91 rev/7ee7e0d, #95 rev/dedeb7a, #96 rev/caf1937 ROJOS: común ackespera_unit (btcopias, base NEXOCHAT → A26); #95 además radiollamada; #96 además XSS (P0-4). #90 rev/65990bc en curso. NOVEDADES por rama ya hecho; historial 3536 añadido.
+- F1 E2 LinkSilence ANULADO (9964f08). F1 E1 base e833c2b APR sin conducta (no sale sola).
+
 ## Ahora — Revisora (session_011rdCWTAGt8UgTNV79W4JpE → sucesora, 20-12 08:50 UTC; FRENO 150k)
 - Dueño: plan renovado, trabajar por prioridad (tríos P1→P17; F1→F2→F4…). Reportes al dueño MUY cortos. «En línea» nunca visible (solo palomitas): F1 es interno.
 - Sesiones: A25 session_011rdCWTSELXyN1T3BCSkX4p (P1 S1 Fénix sobre c3dc54b + CAMBIOS p1 de S2 r2; diseño APR+CONF 3156d35; (4) kb_i solo PoC → al dueño si abre sin PIN; sin línea desde 08:14, despertado 08:44), B26 session_011rdCWU9fT5Qes5ZuBoWegR (F1 E1 codificando), validador ÚNICO session_011rdCWTQZcZRx52P4Hw5qwB (WWCa8N y TyrbqpB archivados).
