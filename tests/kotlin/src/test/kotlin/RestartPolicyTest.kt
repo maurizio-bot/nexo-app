@@ -90,7 +90,8 @@ class RestartPolicyTest {
         assertTrue("connectedDevice" in svc.getAttributeNS(ns, "foregroundServiceType").split("|"))
         // la clase existe en el plugin y usa la alarma inexacta
         val src = File(repo(), "plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoRestartReceiver.kt").readText()
-        assertTrue("setAndAllowWhileIdle" in src && "setExact" !in src)
+        // #95 c1: la vigilancia sigue inexacta; la ÚNICA alarma exacta permitida es la de «quitada de Recientes», solo con canScheduleExactAlarms()
+        assertTrue("setAndAllowWhileIdle" in src && "setExact" !in src.replace("setExactAndAllowWhileIdle", "") && "canScheduleExactAlarms" in src)
     }
 
     // «Configurada» mira el MISMO archivo en el que la app guarda el NEXO ID (si alguien lo renombra en la app, esto avisa)

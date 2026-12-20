@@ -15,6 +15,8 @@ object RestartPolicy {
     const val ACTION_UPDATED = "android.intent.action.MY_PACKAGE_REPLACED"
     // La alarma de vigilancia (intent explícito al receptor, que no está exportado: solo la puede mandar NEXO o el sistema)
     const val ACTION_WATCHDOG = "com.nexo.ble.action.VUELVE_SOLA"
+    // #95 (dueño 20-12): quitar NEXO de Recientes. BleService.onTaskRemoved programa este reinicio (mismo receptor, mismo camino)
+    const val ACTION_TASK_REMOVED = "com.nexo.ble.action.QUITADA_RECIENTES"
     // Extra del intent a BleService: por qué vuelve (nombre de Reason). Sin él, es un arranque normal (la app o el toque FCM).
     const val EXTRA_REASON = "nexo_restart_reason"
 
@@ -22,12 +24,14 @@ object RestartPolicy {
         BOOT("un reinicio del teléfono"),
         UPDATE("una actualización de Nexbeat"),
         WATCHDOG("un cierre del sistema (alarma de vigilancia)"),
+        TASK_REMOVED("quitarla de Recientes"),
     }
 
     fun reasonOf(action: String?): Reason? = when (action) {
         ACTION_BOOT -> Reason.BOOT
         ACTION_UPDATED -> Reason.UPDATE
         ACTION_WATCHDOG -> Reason.WATCHDOG
+        ACTION_TASK_REMOVED -> Reason.TASK_REMOVED
         else -> null
     }
     fun reasonByName(name: String?): Reason? = Reason.values().firstOrNull { it.name == name }
@@ -61,4 +65,13 @@ object RestartPolicy {
     val BOOT_FORBIDDEN_TYPES = setOf("dataSync", "camera", "mediaPlayback", "phoneCall", "mediaProjection", "microphone")
     fun fgsTypes(reason: Reason): Set<String> = setOf("connectedDevice")
     fun micAllowed(reason: Reason?): Boolean = reason == null
+
+    // #95 c3: tope anti-bucle del reinicio por «quitada de recientes»: como mucho 3 en 60 s (marcas que matan y reinician sin parar).
+    const val TASK_MAX = 3
+    const val TASK_WINDOW_MS = 60_000L
+    fun taskRestartAllowed(history: List<Long>, now: Long): Boolean = history.count { now - it in 0 until TASK_WINDOW_MS } < TASK_MAX
+    // #95 c1: alarma EXACTA solo con permiso (Android 12+: canScheduleExactAlarms); si no, inexacta y el arranque del FGS puede negarse
+    // (ForegroundServiceStartNotAllowedException, capturada en el receptor: se reintenta con el siguiente toque o la vigilancia)
+    fun useExactAlarm(sdk: Int, canExact: Boolean): Boolean = sdk < 31 || canExact
+    const val TASK_DELAY_MS = 1_000L
 }
