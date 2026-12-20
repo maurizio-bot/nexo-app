@@ -93,7 +93,9 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    estado, git status o tails. (b) Lecturas grandes (código, logs de CI, zona) por subagente Explore que devuelve solo el resultado.
    (c) Zona y CI en segundo plano y UNA consulta al terminar; cero sondeos. (d) Freno de gasto: cada sesión, al cerrar ítem o cada
    hora, `node tests/sim/freno_ctx.js --gasto --cost <cost_usd> --desde <created_at>` (de su get_session); > $1/h sale ≠0 y avisa a la
-   revisora, que corta su trabajo extra. Total de las 4 sesiones: $4/h. (e) El validador solo despierta con algo que validar.
+   revisora: se revisa en qué se fue el gasto y se quita el desperdicio (revisiones repetidas, pasos sueltos, relecturas, sondeos,
+   retrabajo por rojas evitables) SIN frenar el trabajo: ni pausas ni ítems dejados; el ritmo de ítems y APK se mantiene o sube
+   (corrección del dueño 15:41 MX). Total de las 4 sesiones: $4/h. (e) El validador solo despierta con algo que validar.
    (f) La revisora manda cada hora al coordinador el $/h por sesión.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.

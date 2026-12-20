@@ -73,15 +73,15 @@ function evaluarArranque(total) {
   return { nivel: 'ok', total, msg: '' };
 }
 // FRENO DE GASTO (dueño 20-12 15:31 MX por coordinador): costo = pasos × contexto. Cada sesión pasa su cost_usd y created_at de
-// get_session (`--gasto --cost <usd> --desde <created_at>`); más de $1/h por sesión sale con error (5) y avisa a la revisora, que corta
-// su trabajo extra. Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
+// get_session (`--gasto --cost <usd> --desde <created_at>`); más de $1/h por sesión sale con error (5) y avisa a la revisora: se revisa en qué se
+// fue el gasto y se quita el desperdicio sin frenar el trabajo (dueño 15:41 MX: ni pausas ni ítems dejados). Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
 const GASTO_MAX_H = 1;
 function evaluarGasto(cost, desde, ahora) {
   const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
   if (!(cost >= 0) || !(h > 0)) return { nivel: 'sin_medida', msg: 'GASTO: sin medida; pasa --cost <cost_usd> --desde <created_at> de get_session.' };
   const ph = cost / Math.max(h, 0.25); // 15 min mínimos: el arranque no cuenta como hora entera ni dispara por división chica
-  if (ph > GASTO_MAX_H) return { nivel: 'gasto_alto', ph, msg: 'FRENO DE GASTO: $' + ph.toFixed(2) + '/h > $' + GASTO_MAX_H + '/h. Avisa a la revisora; ' +
-    'desde ya: varios comandos en UNA llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una sola consulta.' };
+  if (ph > GASTO_MAX_H) return { nivel: 'gasto_alto', ph, msg: 'FRENO DE GASTO: $' + ph.toFixed(2) + '/h > $' + GASTO_MAX_H + '/h. Avisa a la revisora y revisa en qué se fue el gasto: quita el desperdicio sin frenar el trabajo (ni pausas ni ítems dejados): ' +
+    'varios comandos en UNA llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una sola consulta.' };
   return { nivel: 'ok', ph, msg: '' };
 }
 module.exports = { GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
