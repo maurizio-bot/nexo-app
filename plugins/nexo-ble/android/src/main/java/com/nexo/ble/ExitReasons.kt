@@ -46,6 +46,10 @@ object ExitReasons {
         else -> "motivo $reason"
     }
 
+    /** #95: la razón 10 con «remove task» es quitarla de Recientes (normal, no un problema); sin esa marca, forzar detención. */
+    fun removedFromRecents(reason: Int, desc: String?): Boolean = reason == 10 && desc != null && desc.contains("remove task", ignoreCase = true)
+    fun labelDesc(reason: Int, desc: String?): String = if (removedFromRecents(reason, desc)) "quitada de Recientes" else if (reason == 10) "cerrada por el usuario (forzar detención)" else label(reason)
+
     /** Los que hay que mirar: fallos, congelamientos y falta de memoria (el resto es normal: actualizar, cerrar, el sistema). */
     fun isProblem(reason: Int): Boolean =
         reason == CRASH || reason == CRASH_NATIVE || reason == ANR || reason == LOW_MEMORY ||
