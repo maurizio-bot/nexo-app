@@ -35,7 +35,9 @@ function mp4() { // ftyp, mdat, moov (con ©xyz, modelo y loci en la pista); stc
   const ec = fs.readFileSync(path.join(__dirname, '../../src/ui/estados_compose.js'), 'utf8');
   const pick = ec.slice(ec.indexOf('function _pickVid('), ec.indexOf("vidBtn.addEventListener('click'"));
   r.V4_entrada_real = /estadoVideoLimpio\(/.test(pick) && pick.indexOf('estadoVideoLimpio(') < pick.indexOf('_useVid(') && /_pickVid\(nf, true\)/.test(ec);
-  r.resultado = r.V0_existe && r.V1_galeria_mp4_limpio && r.V2_galeria_no_mp4_a_recodificar && r.V3_editor_tal_cual && r.V4_entrada_real ? 'OK' : 'FALLO';
+  // d1 (revisora, FOCO 0): si no se limpia ni recodifica, solo sale con el «Publicar igual» explícito del usuario (por defecto no)
+  r.V5_crudo_solo_si_acepta = /function _crudoSiQuiere\(/.test(ec) && /window\.confirm\(t\('est_vid_crudo'/.test(ec) && /if \(!ok\) \{[^}]*return; \}/.test(ec) && /if \(chico\) \{ _crudoSiQuiere\(/.test(ec);
+  r.resultado = r.V0_existe && r.V1_galeria_mp4_limpio && r.V2_galeria_no_mp4_a_recodificar && r.V3_editor_tal_cual && r.V4_entrada_real && r.V5_crudo_solo_si_acepta ? 'OK' : 'FALLO';
   console.log('ESTADOVIDLIMPIO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('ESTADOVIDLIMPIO ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });
