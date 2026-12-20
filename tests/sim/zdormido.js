@@ -38,6 +38,11 @@ const { importSrc } = require('./srcmod');
       ok('u1_dormido_arma_espera_de_prueba', !!bo && bo.n >= 1 && bo.dormido === true && bo.until > Date.now() && bo.until - Date.now() <= 120000, JSON.stringify(bo));
       ok('u1_el_flujo_parado_avisa_como_espera', !!sBle.err && /ACK timeout/.test(sBle.err.message), String(sBle.err && sBle.err.message));
       ok('u2_otros_caminos_siguen', sNet.aborted === false && sLan.aborted === false); }
+    // u7 (CONF d1): solo el veredicto nativo «nada se oye» pausa; un corte por otra razón (la app, cámara, identidad; app del par cerrada
+    // con su nativo contestando) NO para el Bluetooth ni arma la espera
+    { const b = mk(), s = mkStream(MAC, 'm7'); b.ackSystem.outgoingStreams.set('m7', s);
+      for (const why of ['app', 'camara', 'identidad']) b._linkLost(NX, why);
+      ok('u7_corte_que_no_es_dormido_no_pausa', s.aborted === false && !b._resendBackoff.get(NX), JSON.stringify(b._st)); }
     // ub: reanudación con pista y espera «dormido» vigente → no se encola; contraprueba: la misma pista sin «dormido» sí (3058, la pista vale)
     { const { ackResume } = await importSrc('ui/ble_ack_resume.js');
       const corre = async (zb) => {
