@@ -24,7 +24,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
 2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
    esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO. **APK juntadas:** ver FOCO 13 (todo lo verde + APR por APK),
    cada una con su zona local verde antes de juntarlas. Nada de trenes grandes.
-3. **Espera de CI: UN send_later de ≥ 15 min** (solo para CI; la zona avisa sola al terminar, ver skill `subir`); ningún turno de sondeo.
+3. **Espera de CI: UN send_later de ≥ 15 min** [candado: tests/sim/gancho_reglas.js] (solo para CI; la zona avisa sola al terminar, ver skill `subir`); ningún turno de sondeo.
 4. **Subagentes (regla única, ver 21):** lectura, búsqueda y logs de CI/zona con `model: haiku` (sonnet si no basta), devuelven ≤ 25–30
    líneas; Kotlin y revisión de diff en Opus. Solo si ahorran contexto.
 5. **Validador solo para la seguridad de 14 y 15.**
@@ -117,7 +117,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    validador revisa solo el diff nuevo desde su último CONF (`node tools/conf_diff.cjs <ítem> <sha>`) [candado: tools/conf_diff.cjs]; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
    combinarse y reusa el veredicto del resto (sello por sha/huella); (3) un sha o huella con CI verde no se relanza (`subir.js revisar` lo
    niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte). (5) Toda regla
-   comprobable lleva la marca «candado» con su script y entra en la tabla de `tests/sim/reglas.test.js` (CI rojo si falta); (2), (3) y el «solo
+   comprobable lleva la marca «candado» con su script y su fila en `docs/CANDADOS.md` (lo vigila `tests/sim/reglas.test.js`; CI rojo si falta); (2), (3) y el «solo
    relanzar tras rojo con commit nuevo» son de A35 (subir.js/zona.js) y se marcan al entrar.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
@@ -127,7 +127,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
   de red necesitan además CONFIRMADO del validador; textos y UI, solo su APROBADO. Da trabajo al instante a quien no lo tenga y despierta
   a quien lleve > 10 min sin actividad (detalle: skill `cruce`).
 - **Cruce en anillo (dueño 20-12 13:10 MX, permanente):** revisora → A → B → validador → revisora; al cerrar cada turno, `tools/cruce.cjs`
-  sobre la siguiente; solo hay mensaje si hay falla. Ver skill `cruce`.
+  sobre la siguiente [candado: tools/cruce.cjs]; solo hay mensaje si hay falla. Ver skill `cruce`.
 - **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos). Medir con `node tests/sim/freno_ctx.js` [candado: tests/sim/freno_ctx.js],
   nunca estimar; antes del tope nadie se releva (`tests/sim/frenotope.js` lo vigila). Procedimiento de relevo: skill `relevo`.
 - **Arranque ligero (meta ≤ 40k al empezar; coordinador 20-12):** CLAUDE.md ya viene cargado; leer SOLO el bloque de tu rol de TRASPASO y
@@ -142,7 +142,8 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
 - **Ciclo:** roja → zona verde → commit → NOVEDADES → candado → `subir.js revisar` → soltar candado → `send_later` ≥ 15 min solo para el CI →
   siguiente pendiente. Verde + APROBADO (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar. Candado solo para
   revisar/publicar. Sin trenes grandes. CI rojo: causa raíz y prueba roja primero, arreglo en commit NUEVO (sin amend). Nada espera en bucle.
-- Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT. No usar `npm run build:web` (borra `dist/`).
+- Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT; rev/*, CI y app solo por subir.js [candado: tests/sim/gancho_push.js];
+  APR de código con «roja <sha7>» y «zona <sha7>» [candado: tests/sim/aprobaciones.js]. No usar `npm run build:web` (borra `dist/`).
   Base estable: build 2882 (`base-estable-2882`); app cerrada + pantalla apagada: 2823 (`base-estable-2823`, no tocar).
 
 ## Diagnósticos
