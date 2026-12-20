@@ -4,11 +4,11 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 ## Ahora — Revisora (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui, desde 20-12 13:20 UTC)
-- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN · B33 session_011rdCWUsyfnvpRMktTuakJn · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Archivadas: V4vES2r, B32, A29 (todo subido).
-- S#6 claude/s20-s6b rev/2cac877 (CI #3547): CAMBIOS 128187b (doble aviso por timer no cancelado; espera sin fin con capa fixed permanente). No publicar hasta re-revisar el commit nuevo de A30.
-- F1 E3 claude/s20-f1e3b: roja r3′ c2 P16 2a2d730 (B33) vista; falta previa (ROJA OK + ZONA OK) → APR r3′ → PIDE CONF validador → revisar → CI → publicar. rev/3f380f0 superada.
-- cabezaci APR (5a5ab6d): entra a NEXOCHAT solo tras publicar f1e3b y S#6.
-- Vigilante: send_later cada 15 min (freno_ctx; A/B/validador >250k, revisora >240k → relevo). Aviso al coordinador por send_message negado por el clasificador 14:14: va por aquí.
+- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN · B34 session_011rdCWTWGAvki9MTWqiYsV5 · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Archivadas: V4vES2r, B32, A29, B33.
+- **APK 3552 publicada y verde** (S#6, NEXOCHAT 5bd16d0, 20-12 ~16:40 UTC). Fuera de la Cola: nada.
+- TREN HORARIO (coordinador 16:42, APROBACIONES 02324eb): cada hora `claude/apk-HH` con todo lo APR (+CONF) y zona verde; una previa + un CI + publicar; aviso de hora al coordinador.
+- Tren 17 UTC: f1r2 = claude/s20-f1r2d (worktree /home/user/wt_f1r2c; APR 2088a7e) → revisar → CI → publicar.
+- #95b CAMBIOS 027bae0 (A30). Z dormido (B34) CONF diseño 999add0, código en zona. f1e3b (E3) espera Z. cabezaci APR 5a5ab6d puede entrar.
 
 ## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
 - S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
