@@ -756,3 +756,5 @@
 
 - 20-12 10:20 UTC revisora UB5fhPa: APROBADO claude/s20-ack ce6e1b6 (A26, rojo común ackespera_unit #91/#95/#96: fecha fija E1_CUTOFF 18-12 en la prueba, conducta SEG-4 correcta; solo tests/ → NEXOCHAT [skip ci]). ZONA OK ce6e1b6. Roja = la propia prueba roja en NEXOCHAT (sin arreglo de app).
 - 20-12 10:20 UTC revisora UB5fhPa: CAMBIOS claude/s20-p1s 41980b3 (P1 S1 e1–e4): subir.js revisar lo niega — e3 9ed6620 trae roja y arreglo juntos (y e2 89112b9 igual). Rehacer como commits «solo prueba» → «arreglo» hasta que salga ROJA OK + ZONA OK.
+- 20-12 10:25 UTC revisora UB5fhPa: APROBADO diseño F1 E3 (claude/s20-f1r, F1_oir_al_otro.md §E3: subllave de presencia P-256 en Keystore certificada por la identidad, is2 solo para presencia). Condiciones: el cert y is2 NO se aceptan en ningún otro verificador (grep de _presSigOk como único consumidor + roja), presK al nativo solo por configure() y nunca a logs/diagnósticos, roja «app muerta → no oído a 300 s». Falta CONF del validador antes del código.
+- 20-12 10:25 UTC revisora UB5fhPa: F1 E2 rehecha en claude/s20-f1r 490ee8d (roja e307604 aparte): espera candado; APR del diff solo con ROJA OK + ZONA OK de subir.js.
