@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "f203d7d4-764f-5236-967c-738346a4fada",
+   "tema": "B34 revisar E3+Z",
+   "archivos": [
+    "src/**",
+    "plugins/**",
+    "tests/**"
+   ],
+   "at": "2026-12-20T18:20:35.829Z",
+   "vivo": "2026-12-20T18:20:35.829Z"
+  }
+ ]
 }
