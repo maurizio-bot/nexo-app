@@ -9,11 +9,11 @@
 - Siguiente tren: strip arreglado (A35, fila dentro de #nexo-msg-menu), P3·S3 c7342d9 (APR+CONF), E4a+F1/#64 claude/s20-f1sim 978c21da (APR+CONF; B38 sube un solo rev/*). P5·S5 diseño APR+CONF (A35 código).
 - Ojo: el freno de subir.js niega `revisar` cerca del tope y la previa es local: que nadie empiece una previa pasado ~230k.
 - Gasto: revisora $7,9 en 1,5 h; A34 $10,5 y B37 $10,3 al salir. Vigilante 20 min; $/h al coordinador cada hora.
-## Ahora — A (A35 session_011rdCWUsX8g3rNDL1EAKjAE desde 20-12 23:02 UTC; zona uoffp2s sobre tren en curso)
-- claude/s20-uoffp2s 1b1d95360 = s20-tren + user_off c049c79 + P2·S2 2c19719 (APR+CONF ambos); zona en curso; NOVEDADES solo es-419 (it/en/pt/fr del tren ya en 500). Verde → candado → `subir.js revisar` → soltar → send_later CI → rev/sha a la revisora.
-- P3·S3 claude/s20-p3s c7342d9 APR+CONF, zona sobre tren de30180: segundo rev/* tras el anterior.
-- P5·S5 (#13+#12) diseño CONF p1–p4 (eb760dd8): corte = E1_CUTOFF_MS en net_pres._presSigOk (!peerPi && !e1Retired) y ble_ack_incoming._srSigned (tras corte false con _why; emparejamiento k '' sigue); roja LAN lv/lw #12. Falta roja y código, rama claude/s20-p5s sobre tren.
-- Zona sobre tren: `git reset --soft origin/claude/s20-tren` en un worktree con node_modules enlazado, zona, y volver al commit.
+## Ahora — A RELEVO (A35 session_011rdCWUsX8g3rNDL1EAKjAE sale 21-12 ~00:00 UTC, ~240k) — para A36
+- P5·S5 claude/s20-p5s 55d28dc sobre tren2: CAMBIOS 9f54a9a → (1) synclink.js:44 sr_dueno_real_reenvia rojo tras corte E1 (contacto proto 2 firmado o NEXO_E1_CUTOFF futuro + afirmar conducta nueva), zona con PREPUSH_SOLO="synclink.js|srvencida.js|presoculta.js|lane1corte.js"; (2) roja en commit aparte. Luego CONF.
+- strip claude/s20-strip2 1efccd6 APR (21fcc8c): entra en el tren siguiente con P3·S3 c7342d9 (zona de P3 sobre tren2 sin hacer).
+- Lote «tren sin repetir» (FOCO 22/23): pieza (c)+(e1) en worktree local claude/s20-relanzar SIN commit (tests/sim/relanzar.js + .test, subir.js revisar niega árbol verde/en curso/rojo, reglas.test TABLA, CLAUDE.md 23 [candado]); falta zona, CANDADOS.md «pendiente A35» → relanzar.js, commit [skip ci]. Rehacer desde la rama si se perdió. Restan (a) bisección, (b)/(d) zona por huella, «sin deps» en zona/roja_zona.
+- Zona sobre tren: worktree con node_modules enlazado; PREPUSH_SOLO="a.js|b.js" fuerza pruebas concretas.
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC)
 - Tren rev/95898c7 (Z f1e3c + lo de la revisora + rojazona.test edfd02e) en CI run 50689900587; aviso trig_01DhBLErbFw1N3zjV72zBFMV 23:06 UTC.
 - E4a claude/s20-f1e4 (3a13fab + tren + NEXOCHAT), APR + CONF, previa VERDE en B37 (ZONA OK b246f89) pero revisar frenado por tope de B37: B38 corre `subir.js previa` y `revisar` (candado src/,plugins/,.gitignore).
