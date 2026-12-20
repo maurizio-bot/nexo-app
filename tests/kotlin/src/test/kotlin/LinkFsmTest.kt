@@ -26,6 +26,7 @@ class LinkFsmTest {
         "subscribed" -> f.subscribed(e.getString(1), e.getString(2), e.getBoolean(3), e.getLong(4))
         "identified" -> f.identified(e.getString(1), e.getString(2), e.getLong(3))
         "heard" -> f.heard(e.getString(1), e.getString(2), e.getLong(3))
+        "txAck" -> f.txAck(e.getString(1))
         "lpIn" -> f.lpIn(e.getString(1), e.getString(2), e.getString(3), e.getBoolean(4), e.getLong(5))
         "lpAck" -> f.lpAck(e.getString(1), e.getString(2), e.getString(3), e.getBoolean(4), e.getLong(5))
         "keys" -> f.keys(e.getLong(1))

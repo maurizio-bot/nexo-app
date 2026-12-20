@@ -87,6 +87,8 @@ class LinkFsm {
     this._setNx(m, n, now);
     return this._step(now);
   }
+  // F1 E2 k1: escritura nuestra salida bien: no gasta gracias por salto (no es «oído»)
+  txAck(mac) { const p = this.peers.get(normMac(mac)); if (p) p.jumps = 0; return []; }
   heard(role, mac, now) {
     const m = normMac(mac), l = this.links.get(linkKey(role, m)); if (l) l.heardAt = now;
     const p = this.peers.get(m); if (p) { p.aliveAt = now; p.fails = 0; p.jumps = 0; }

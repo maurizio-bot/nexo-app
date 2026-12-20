@@ -681,6 +681,25 @@
    ]
   },
   {
+   "nombre": "S23d (#48, F1 E2 k1): plazos siempre 60 s tarde y el par no contesta, pero nuestras escrituras salen bien (envío grande solo de salida): no se gastan gracias, ni un corte",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
+    {"ev":["txAck","AA:AA:AA:AA:AA:02"],"emit":[],"acts":[],"wake":22100},
+    {"ev":["tick",82100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":88100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["txAck","AA:AA:AA:AA:AA:02"],"emit":[],"acts":[],"wake":88100},
+    {"ev":["tick",148100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":154100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["txAck","AA:AA:AA:AA:AA:02"],"emit":[],"acts":[],"wake":154100},
+    {"ev":["tick",214100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":220100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["txAck","AA:AA:AA:AA:AA:02"],"emit":[],"acts":[],"wake":220100},
+    {"ev":["tick",280100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":286100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["txAck","AA:AA:AA:AA:AA:02"],"emit":[],"acts":[],"wake":286100},
+    {"ev":["tick",346100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":352100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}}
+   ]
+  },
+  {
    "nombre": "S14 y build vieja: un enlace que NO llega a verificarse. Sin oír nada en 6 s: se corta («sin_respuesta», p. ej. la copia LE Coded); si se le oye otra cosa pero no contesta la pregunta, se sigue preguntando sin cortar",
    "my": "nxaaaaaaaa",
    "pasos": [

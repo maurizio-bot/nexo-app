@@ -205,6 +205,10 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         return step(now)
     }
 
+    /** F1 E2 k1: una escritura nuestra salió bien (acuse de la capa de enlace, NO del programa del otro): no prueba que su app viva
+     *  (eso solo lo dice OÍR), pero sí que la radio no está dormida: no gasta gracias por salto de reloj (envío grande solo de salida). */
+    @Synchronized fun txAck(mac: String): List<Action> { peers[normMac(mac)]?.jumps = 0; return emptyList() }
+
     /** Llegó un mensaje completo por ese enlace: vive. No avisa (sería ruido): queda en la foto. */
     @Synchronized fun heard(role: String, mac: String, now: Long): List<Action> {
         val m = normMac(mac)

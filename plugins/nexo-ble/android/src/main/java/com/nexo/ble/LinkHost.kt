@@ -49,6 +49,7 @@ object LinkHost {
     fun services(mac: String, ok: Boolean, now: Long) = out(core.services(mac, ok, now), now)
     fun seen(nx: String, mac: String, rssi: Int, coded: Boolean, now: Long) = out(core.seen(nx, mac, rssi, coded, now), now)
     fun heard(role: String, mac: String, now: Long) { core.heard(role, mac, now) }
+    fun txAck(mac: String) { core.txAck(mac) }
     fun btOff(now: Long) = out(core.btOff(now), now)
     fun btOn(now: Long) = out(core.btOn(now), now)
     fun clock(now: Long) = out(core.clock(now), now)
