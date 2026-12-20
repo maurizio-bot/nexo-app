@@ -19,6 +19,7 @@ object LinkConf {
     const val LP_FAILS = 2              // paso 2: `lp` seguidos sin respuesta = medio muerto
     const val DUP_RSSI_DB = 6           // S8: el repetido no cuenta si su señal es más de esto peor que la del callado (vaivén 13-12)
     const val T_JUMP_MS = 10_000L       // paso 2: un plazo que vence con más retraso que esto = NOSOTROS estuvimos congelados (3340): no cuenta
+    const val JUMP_MAX = 3              // #48 (F1 E2): gracias SEGUIDAS por salto sin oír nada; agotadas, el plazo tarde cuenta (en Doze el tick llega siempre tarde)
     const val T_ANON_MS = 400L          // paso 2: un enlace sin identificar espera esto antes de darse por listo (el `lp` firmado del otro llega antes y dice quién es)
     const val T_ID_RETRY_MS = 30_000L   // paso 2: tras fallar la prueba de identidad, no se vuelve a creer esa identidad en este rato (salvo prueba firmada o claves nuevas)
     const val T_CUT_RETRY_MS = 5_000L   // paso 2: si un enlace mandado cortar sigue en las tablas pasado esto, se vuelve a comprobar

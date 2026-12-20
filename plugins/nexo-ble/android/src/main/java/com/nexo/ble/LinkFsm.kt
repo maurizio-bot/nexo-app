@@ -100,7 +100,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     }
     /** Lo que es de la DIRECCIÓN (sus dos papeles comparten radio y el plugin escribe por dirección): la pregunta en vuelo y lo que dijo la última respuesta. */
     private class Peer {
-        var lpId = ""; var lpAt = 0L; var lpNx = ""; var fails = 0
+        var lpId = ""; var lpAt = 0L; var lpNx = ""; var fails = 0; var jumps = 0   // jumps: gracias seguidas por salto de reloj sin oír nada (tope JUMP_MAX, #48)
         var aliveAt = 0L                    // última señal de vida por esa dirección (algo oído o una respuesta)
         val rtts = ArrayList<Long>(); var awake = false; var awakeAt = 0L
         var idFailNx = ""; var idFailAt = 0L
@@ -209,7 +209,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     @Synchronized fun heard(role: String, mac: String, now: Long): List<Action> {
         val m = normMac(mac)
         links[linkKey(role, m)]?.heardAt = now
-        peers[m]?.let { it.aliveAt = now; it.fails = 0 }   // la vida es de la dirección: sus dos papeles comparten radio
+        peers[m]?.let { it.aliveAt = now; it.fails = 0; it.jumps = 0 }   // la vida es de la dirección: sus dos papeles comparten radio
         return emptyList()
     }
 
@@ -236,7 +236,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         val m = normMac(mac); val p = peers[m] ?: return emptyList()
         if (p.lpId.isEmpty() || p.lpId != id || p.cutAt > 0L) return emptyList()
         val rtt = now - p.lpAt; val asked = p.lpNx
-        p.lpId = ""; p.fails = 0; p.aliveAt = now
+        p.lpId = ""; p.fails = 0; p.jumps = 0; p.aliveAt = now
         if (check == "mala" && asked.isNotEmpty()) {
             if (macNx[m] == asked) idFail(m, asked, now)
             return step(now)
@@ -285,9 +285,9 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
                 when {
                     // el plazo venció con mucho retraso: los congelados fuimos nosotros (3340). No cuenta (ni lo que se llevaba contado:
                     // mientras estuvimos parados no pudimos oír nada); se pregunta otra vez
-                    now - due > LinkConf.T_JUMP_MS -> { p.fails = 0; sendLp(m, p, now) }
+                    now - due > LinkConf.T_JUMP_MS && p.jumps < LinkConf.JUMP_MAX -> { p.jumps++; p.fails = 0; sendLp(m, p, now) }
                     // no contestó ESTA pregunta pero se le oyó otra cosa: vive. Si faltaba verificar, `advance` vuelve a preguntar
-                    p.aliveAt > p.lpAt -> { p.lpId = ""; p.fails = 0 }
+                    p.aliveAt > p.lpAt -> { p.lpId = ""; p.fails = 0; p.jumps = 0 }
                     else -> {
                         p.fails++
                         // S8 (traspaso 30-11): con OTRO enlace del mismo contacto ya montado, una pregunta sin respuesta basta: el viejo callado
@@ -381,7 +381,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         if (ls.isEmpty() || cutting(m) || ls.all { it.cut }) return emptyList()
         val p = peers.getOrPut(m) { Peer() }
         countCut(m, why)
-        p.cutAt = now; p.lpId = ""; p.fails = 0
+        p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in ls) { unsetOk(l); l.cut = true }
         out.add(Action.Cut(m, why))
         return step(now)
@@ -462,7 +462,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
         // una conexión de paso legítima, o el único camino mientras llegan las claves).
         if (links.values.any { it.mac != mac && macNx[it.mac] == nx && it.setUp && it.ok && live(it) && peers[it.mac]?.proven == true }) {
             countCut(mac, "identidad")
-            p.cutAt = now; p.lpId = ""; p.fails = 0
+            p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
             for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true }
             out.add(Action.Cut(mac, "identidad"))
             return
@@ -484,7 +484,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
     private fun cut(mac: String, p: Peer, why: String, now: Long) {
         countCut(mac, why)
         val c = contact(nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now
-        p.cutAt = now; p.lpId = ""; p.fails = 0
+        p.cutAt = now; p.lpId = ""; p.fails = 0; p.jumps = 0
         for (l in links.values) if (l.mac == mac) { unsetOk(l); l.cut = true; if (l.role == 'c') c.lastMac = mac }
         out.add(Action.Note(nxOf(mac), mac, why))
         out.add(Action.Cut(mac, why))
@@ -512,7 +512,7 @@ class LinkFsm(myNx: String, private val seed: Long = 0L) {
             val p = peers.getOrPut(m) { Peer() }
             if (p.cutAt > 0L) { if (ls.none { it.connected || it.cut }) p.cutAt = 0L else continue }
             val up = ls.filter { it.setUp }
-            if (up.isEmpty()) { p.lpId = ""; p.fails = 0; continue }
+            if (up.isEmpty()) { p.lpId = ""; p.fails = 0; p.jumps = 0; continue }
             if (p.aliveAt < up.minOf { it.setupAt }) p.aliveAt = up.minOf { it.setupAt }
             if (macNx.containsKey(m) && p.lpId.isEmpty() && (p.reprove || up.any { !it.ok })) sendLp(m, p, now)
         }

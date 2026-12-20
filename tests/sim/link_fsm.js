@@ -11,7 +11,7 @@
 const CONF = {
   MTU_MIN: 23, NEAR_SEEN_MS: 120000, NEAR_DROP_MS: 60000,
   SHORT_LIFE_MS: 60000, CODED_NEAR_MS: 20000,
-  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, DUP_RSSI_DB: 6, T_JUMP_MS: 10000, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
+  T_VERIFY_MS: 6000, T_VERIFY_SLOW_MS: 18000, T_QUIET_MS: 15000, T_DUP_QUIET_MS: 3000, LP_FAILS: 2, DUP_RSSI_DB: 6, T_JUMP_MS: 10000, JUMP_MAX: 3, T_ANON_MS: 400, T_ID_RETRY_MS: 30000, T_CUT_RETRY_MS: 5000, T_AWAKE_MS: 15000, T_AWAKE_STALE_MS: 60000, LP_RTT_N: 5,
 };
 const ORD = { SIN_ENLACE: 0, CONECTANDO: 1, PREPARANDO: 2, VERIFICANDO: 3, LISTO: 4 };
 const SIG0 = 'SIN_ENLACE||0||0||0';
@@ -89,7 +89,7 @@ class LinkFsm {
   }
   heard(role, mac, now) {
     const m = normMac(mac), l = this.links.get(linkKey(role, m)); if (l) l.heardAt = now;
-    const p = this.peers.get(m); if (p) { p.aliveAt = now; p.fails = 0; }
+    const p = this.peers.get(m); if (p) { p.aliveAt = now; p.fails = 0; p.jumps = 0; }
     return [];
   }
   lpIn(role, mac, nx, aw, now) {
@@ -108,7 +108,7 @@ class LinkFsm {
     const m = normMac(mac), p = this.peers.get(m); if (!p) return [];
     if (!p.lpId || p.lpId !== id || p.cutAt > 0) return [];
     const rtt = now - p.lpAt, asked = p.lpNx;
-    p.lpId = ''; p.fails = 0; p.aliveAt = now;
+    p.lpId = ''; p.fails = 0; p.jumps = 0; p.aliveAt = now;
     if (check === 'mala' && asked) {
       if (this.macNx.get(m) === asked) this._idFail(m, asked, now);
       return this._step(now);
@@ -147,8 +147,8 @@ class LinkFsm {
         const due = p.lpAt + this._verifyMs(up);
         if (now < due) continue;
         const anyOk = up.some((l) => l.ok);
-        if (now - due > CONF.T_JUMP_MS) { p.fails = 0; this._sendLp(m, p, now); }
-        else if (p.aliveAt > p.lpAt) { p.lpId = ''; p.fails = 0; }
+        if (now - due > CONF.T_JUMP_MS && (p.jumps || 0) < CONF.JUMP_MAX) { p.jumps = (p.jumps || 0) + 1; p.fails = 0; this._sendLp(m, p, now); }
+        else if (p.aliveAt > p.lpAt) { p.lpId = ''; p.fails = 0; p.jumps = 0; }
         else {
           p.fails++;
           if (!anyOk || p.fails >= CONF.LP_FAILS || this._dupOf(m)) this._cut(m, p, anyOk ? 'medio_muerto' : 'sin_respuesta', now);
@@ -222,7 +222,7 @@ class LinkFsm {
     const m = normMac(mac), ls = [...this.links.values()].filter((l) => l.mac === m);
     if (!ls.length || this._cutting(m) || ls.every((l) => l.cut)) return [];
     const p = this._peer(m);
-    p.cutAt = now; p.lpId = ''; p.fails = 0;
+    p.cutAt = now; p.lpId = ''; p.fails = 0; p.jumps = 0;
     for (const l of ls) { this._unsetOk(l); l.cut = true; }
     this.out.push({ t: 'cut', mac: m, why });
     return this._step(now);
@@ -308,7 +308,7 @@ class LinkFsm {
     // diag. 04-12 13:07 (esperas eternas, punto 5): con OTRO enlace de ese contacto que sí probó serlo, este sobra: se corta al momento
     // (LinkFsm.kt idFail). CONF.ID_FAIL_SIGUE (solo contraprueba): como antes, sigue sin dueño.
     if (!CONF.ID_FAIL_SIGUE && [...this.links.values()].some((l) => l.mac !== mac && this.macNx.get(l.mac) === nx && this._setUp(l) && l.ok && this._live(l) && (this.peers.get(l.mac) || {}).proven)) {
-      p.cutAt = now; p.lpId = ''; p.fails = 0;
+      p.cutAt = now; p.lpId = ''; p.fails = 0; p.jumps = 0;
       for (const l of this.links.values()) if (l.mac === mac) { this._unsetOk(l); l.cut = true; }
       this.out.push({ t: 'cut', mac, why: 'identidad' });
       return;
@@ -322,7 +322,7 @@ class LinkFsm {
   }
   _cut(mac, p, why, now) {
     const c = this._contact(this._nxOf(mac)); c.dropAt = now; c.lostWhy = why; c.lostAt = now;
-    p.cutAt = now; p.lpId = ''; p.fails = 0;
+    p.cutAt = now; p.lpId = ''; p.fails = 0; p.jumps = 0;
     for (const l of this.links.values()) if (l.mac === mac) { this._unsetOk(l); l.cut = true; if (l.role === 'c') c.lastMac = mac; }
     this.out.push({ t: 'note', nx: this._nxOf(mac), mac, what: why });
     this.out.push({ t: 'cut', mac, why });
@@ -348,7 +348,7 @@ class LinkFsm {
       const p = this._peer(m);
       if (p.cutAt > 0) { if (!ls.some((l) => l.connected || l.cut)) p.cutAt = 0; else continue; }
       const up = ls.filter((l) => this._setUp(l));
-      if (!up.length) { p.lpId = ''; p.fails = 0; continue; }
+      if (!up.length) { p.lpId = ''; p.fails = 0; p.jumps = 0; continue; }
       const first = Math.min(...up.map((l) => l.setupAt));
       if (p.aliveAt < first) p.aliveAt = first;
       if (this.macNx.has(m) && !p.lpId && (p.reprove || up.some((l) => !l.ok))) this._sendLp(m, p, now);
