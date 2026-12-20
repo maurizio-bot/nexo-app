@@ -22,6 +22,8 @@ object LinkHost {
     @Volatile var actor: ((LinkCore.Out) -> Unit)? = null
     /** Quien lleva el despertador: recibe los ms que faltan para el siguiente `tick`, o −1 si no hay nada esperando. */
     @Volatile var timer: ((Long) -> Unit)? = null
+    /** F1 E2b: true = hay una `lp` en vuelo (tomar el wakelock con plazo duro); false = soltarlo. */
+    @Volatile var awake: ((Boolean) -> Unit)? = null
     /** Quien guarda la memoria del reconector: se le avisa cuando cambió (un texto pequeño; él decide cuándo escribirlo). */
     @Volatile var saver: ((String) -> Unit)? = null
     private var memSaved = ""
@@ -31,6 +33,7 @@ object LinkHost {
             if (a is LinkCore.Out.Emit) sink?.invoke(core.snap(a.nx, now)) else actor?.invoke(a)
         } catch (e: Throwable) { }
         arm(now)
+        try { awake?.invoke(core.lpInFlight()) } catch (e: Throwable) { } // F1 E2b: CPU despierta solo con una `lp` en vuelo
         saver?.let { sv -> try { val m = core.memSig(now); if (m != memSaved) { memSaved = m; sv(core.memJson(now, System.currentTimeMillis())) } } catch (e: Throwable) { } }
     }
 
