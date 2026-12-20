@@ -16,6 +16,7 @@ const allDelivered = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => x
 
 // tag: prefijo de la línea de resultado; checks: campo → comprobación
 const SCENARIOS = [
+  { name: 'F1 E2 (CAMBIOS 5009bf8, CONF m1–m2): estática sin Gradle: sin txAck en el enlace; lpInFlight + wakelock «nexo:lp» con tope por hora', args: ['lp_estatico.js'], tag: 'LPESTATICO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F16 (L6, 16-12): «llegó a N de M» en grupos — groups.memberStatus (leído/entregado/pendiente, salido fuera, sin st → null), hoja y 18 idiomas', args: ['l6grupolista.js'], tag: 'L6GRUPOLISTA', logs: 'last_logs_l6grupolista.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F20 (A19, 16-12; 3464 F4.3/F4.6): la calidad del vídeo de la llamada baja con el calor y el atasco y sube con histéresis; null/falla de la lectura no apila ni sube solo', args: ['f20vq.js'], tag: 'F20VQ', checks: { resultado: (v) => v === 'OK' } },
   { name: 'textos, archivo y sin conexión', args: ['run.js'], tag: 'RESULTADO', checks: {
