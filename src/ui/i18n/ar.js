@@ -574,6 +574,7 @@ export default {
   prof_net_off: "متوقف",
   est_open_chat: "فتح الدردشة",
   bt_off_hint: "شغّل Bluetooth للتواصل مع الهواتف القريبة. ستبقى متصلًا عبر Internet.",
+  vis_off_aviso: "الخدمة متوقفة: مع إغلاق التطبيق لن تصلك رسائل حتى تفتح NEXO أو تشغّلها.",
   loc_off_hint: "شغّل الموقع في هاتفك للعثور على الهواتف القريبة عبر Bluetooth. ما زلت متصلًا عبر Internet.",
   bt_frozen_note: "Bluetooth لديه لا يستجيب الآن. سنحاول مجددًا لاحقًا؛ رسائلك تواصل طريقها بوسيلة أخرى أو تنتظر.",
   prof_net_ready: "جاهز",

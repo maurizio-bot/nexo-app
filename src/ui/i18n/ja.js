@@ -574,6 +574,7 @@ export default {
   prof_net_off: "オフ",
   est_open_chat: "チャットを開く",
   bt_off_hint: "近くのスマホと話すには Bluetooth をオンにしてください。インターネットでの接続は続いています。",
+  vis_off_aviso: "サービスはオフです：アプリを閉じている間は、NEXO を開くかオンにするまでメッセージを受信しません。",
   loc_off_hint: "Bluetooth で近くのスマホを見つけるには、スマホの位置情報をオンにしてください。インターネットでの接続は続いています。",
   bt_frozen_note: "相手の Bluetooth が現在応答していません。あとで再試行します。メッセージは別の経路で届くか、待機します。",
   prof_net_ready: "準備完了",

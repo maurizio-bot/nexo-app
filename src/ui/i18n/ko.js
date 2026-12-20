@@ -574,6 +574,7 @@ export default {
   prof_net_off: "꺼짐",
   est_open_chat: "채팅 열기",
   bt_off_hint: "근처 휴대전화와 대화하려면 Bluetooth를 켜세요. 인터넷으로는 계속 연결돼 있어요.",
+  vis_off_aviso: "서비스 꺼짐: 앱이 닫혀 있으면 NEXO를 열거나 켜기 전까지 메시지를 받지 못합니다.",
   loc_off_hint: "Bluetooth로 근처 휴대전화를 찾으려면 휴대전화 위치를 켜세요. 인터넷으로는 계속 연결돼 있어요.",
   bt_frozen_note: "지금 상대의 Bluetooth가 응답하지 않아요. 잠시 후 다시 시도할게요. 메시지는 다른 경로로 가거나 대기해요.",
   prof_net_ready: "준비됨",

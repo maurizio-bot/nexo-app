@@ -574,6 +574,7 @@ export default {
   prof_net_off: "naka-off",
   est_open_chat: "Buksan ang chat",
   bt_off_hint: "I-on ang Bluetooth para makausap ang mga teleponong malapit. Nakakonekta ka pa rin sa internet.",
+  vis_off_aviso: "Naka-off ang serbisyo: habang sarado ang app, wala kang matatanggap na mensahe hanggang buksan mo ang NEXO o i-on ito.",
   loc_off_hint: "I-on ang location ng telepono mo para mahanap ang mga teleponong malapit sa Bluetooth. Nakakonekta ka pa rin sa internet.",
   bt_frozen_note: "Hindi tumutugon ang Bluetooth niya ngayon. Susubukan ulit mamaya; tuloy ang mga mensahe mo sa ibang daan o maghihintay.",
   prof_net_ready: "handa",

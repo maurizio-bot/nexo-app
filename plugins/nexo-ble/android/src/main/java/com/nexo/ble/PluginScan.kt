@@ -43,6 +43,11 @@ internal fun NexoBlePlugin.setAdvertisingDataImpl(call: PluginCall) {
     } else if (rk != null) ridKey = null
     remLog("INFO", "ADVERTISING", "NEXO ID set: $nexoId" + if (ridKey != null) (if (System.currentTimeMillis() < ridVisibleUntil) " (visible ${(ridVisibleUntil - System.currentTimeMillis()) / 1000} s)" else " (código rotativo)") else "")
     val ctx = activity.applicationContext
+    // s20-uoff c2 (validador): con Nexbeat apagado por el usuario, fijar el ID no arranca el servicio (lo toma al encenderlo)
+    if (!RestartPolicy.setIdStarts(NexoRestartReceiver.userOff(ctx), BleService.live != null)) {
+        remLog("INFO", "ADVERTISING", "NEXO ID guardado: Nexbeat apagado por el usuario, no se arranca el servicio")
+        call.resolve(JSObject().put("set", true).put("nexoId", nexoId)); return
+    }
     val intent = Intent(ctx, BleService::class.java)
     intent.putExtra("nexo_advertising_id", nexoId)
     putRidExtras(intent)
@@ -58,7 +63,6 @@ internal fun NexoBlePlugin.setAdvertisingDataImpl(call: PluginCall) {
 internal fun NexoBlePlugin.startAdvertisingImpl(call: PluginCall) {
     remLog("INFO", "ADVERTISING", "startAdvertising")
     val ctx = activity.applicationContext
-    NexoRestartReceiver.setUserOff(ctx, false)
     val bluetoothManager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     val adapter = bluetoothManager.adapter
     if (adapter == null || !adapter.isEnabled) {
@@ -69,6 +73,8 @@ internal fun NexoBlePlugin.startAdvertisingImpl(call: PluginCall) {
         call.reject("Permisos BLE no concedidos")
         return
     }
+    // s20-uoff c1 (validador): user_off se borra solo cuando de verdad arranca (BT y permisos ya OK); si no, sigue apagado y con su aviso
+    NexoRestartReceiver.setUserOff(ctx, false)
     autoStartGattServerAndAdvertising()
     call.resolve(JSObject().put("started", true))
 }

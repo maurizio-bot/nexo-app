@@ -574,6 +574,7 @@ export default {
   prof_net_off: "aus",
   est_open_chat: "Chat öffnen",
   bt_off_hint: "Schalte Bluetooth ein, um mit Handys in der Nähe zu sprechen. Über das Internet bleibst du verbunden.",
+  vis_off_aviso: "Dienst aus: Bei geschlossener App erhältst du keine Nachrichten, bis du NEXO öffnest oder ihn einschaltest.",
   loc_off_hint: "Schalte den Standort deines Handys ein, um Handys in der Nähe per Bluetooth zu finden. Über das Internet bist du weiter verbunden.",
   bt_frozen_note: "Das Bluetooth der anderen Person reagiert gerade nicht. Wir versuchen es später erneut; deine Nachrichten gehen anders weiter oder warten.",
   prof_net_ready: "bereit",

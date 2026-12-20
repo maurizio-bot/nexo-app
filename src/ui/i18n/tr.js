@@ -574,6 +574,7 @@ export default {
   prof_net_off: "kapalı",
   est_open_chat: "Sohbeti aç",
   bt_off_hint: "Yakındaki telefonlarla konuşmak için Bluetooth'u açın. İnternet üzerinden bağlı kalırsınız.",
+  vis_off_aviso: "Hizmet kapalı: uygulama kapalıyken NEXO'yu açana veya hizmeti açana kadar mesaj almazsınız.",
   loc_off_hint: "Bluetooth ile yakındaki telefonları bulmak için telefonunuzun konumunu açın. İnternet üzerinden bağlı kalırsınız.",
   bt_frozen_note: "Bluetooth'u şu an yanıt vermiyor. Daha sonra tekrar deneyeceğiz; mesajlarınız başka yoldan gider veya bekler.",
   prof_net_ready: "hazır",
