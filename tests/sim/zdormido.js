@@ -63,6 +63,52 @@ const { importSrc } = require('./srcmod');
     { const fs = require('fs'), path = require('path'), { buildDir } = require('./srcmod');
       const s = fs.readFileSync(path.join(buildDir, 'src/ui/ble_messages.js'), 'utf8').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
       ok('u4_ok_por_rele_no_borra_espera_directa', /run\.relay\b/.test(s) && /if\s*\(\s*run\.relay\b/.test(s), 'falta run.relay en finish'); }
+    // u3 (CONF d4): con el ChatStream DE VERDAD (su abort rechaza con «Abortado»): la pausa rechaza con DORMIDO/«ACK timeout» (pide
+    // espera y no borra la de la prueba: _resendWaitErr), el temporizador global de 60 s no corre en la pausa
+    { const { ChatStream } = await importSrc('ui/chat_stream.js'), { _resendWaitErr } = await importSrc('ui/ble_helpers.js');
+      const b = mk(), s = Object.create(ChatStream.prototype); let err = null, fired = false;
+      Object.assign(s, { msgId: 'm3', deviceId: MAC, _dn: NX, type: 'chat', aborted: false, reject: (e) => { if (!err) err = e; }, globalTimeout: setTimeout(() => { fired = true; }, 60) });
+      b.ackSystem.outgoingStreams.set('m3', s);
+      b._linkLost(NX, 'sin_respuesta');
+      await new Promise((res) => setTimeout(res, 120));
+      ok('u3_pausa_rechaza_como_espera_no_abortado', !!err && err.code === 'DORMIDO' && _resendWaitErr(err) === true, String(err && err.message));
+      ok('u3_pausa_no_cuenta_al_timeout_global', s.aborted === true && fired === false); }
+    // d5 + u6: señales de vida del par quitan la espera «dormido» y dan la vuelta al momento; el anuncio CONTINUO del dormido no
+    // (su nativo anuncia aunque la app duerma: si no, volvía la radiollamada); que REAPAREZCA tras > 30 s, sí
+    { const vida = (senal, prep) => { const b = mk(), rs = []; b._resendPendingMessages = (k) => rs.push(k); b._linkLost(NX, 'medio_muerto');
+        if (prep) prep(b._resendBackoff.get(NX)); const q = b._dormidoVida(senal === 'bt' ? '*' : NX, senal); const bo = b._resendBackoff.get(NX); if (bo && bo.timer) clearTimeout(bo.timer); return { q, bo, rs }; };
+      const pr = vida('peer_ready'), bt = vida('bt'), advC = vida('adv'), advR = vida('adv', (bo) => { bo.advAt = Date.now() - 31000; });
+      ok('d5_peer_ready_quita_espera_y_reintenta', pr.q === 1 && !pr.bo && pr.rs[0] === NX, JSON.stringify(pr));
+      ok('u6_bt_encendido_quita_espera_y_reintenta', bt.q === 1 && !bt.bo && bt.rs[0] === NX, JSON.stringify(bt));
+      ok('d5_anuncio_continuo_no_es_vida', advC.q === 0 && !!advC.bo && advC.rs.length === 0);
+      ok('d5_anuncio_que_reaparece_si', advR.q === 1 && !advR.bo && advR.rs[0] === NX);
+      const fs = require('fs'), path = require('path'), { buildDir } = require('./srcmod'), rd = (f) => fs.readFileSync(path.join(buildDir, 'src/ui/' + f), 'utf8');
+      ok('d5_cableado_peer_ready_adv_bt', /_dormidoVida\(.*'peer_ready'\)/.test(rd('ble_startup.js')) && /_dormidoVida\(nx, 'adv'\)/.test(rd('ble_conn_scan.js')) && /_dormidoVida\('\*', 'bt'\)/.test(rd('ble_connections.js')));
+      // u6 de verdad: _onBtState con «encendido» quita la espera
+      const { BLE_CONNECTION_METHODS } = await importSrc('ui/ble_connections.js');
+      const c = Object.assign({}, BLE_LINK_VIEW_METHODS, BLE_CONNECTION_METHODS, { _resendBackoff: new Map([[NX, { n: 1, until: Date.now() + 60000, dormido: true }]]), _resendPendingMessages: noop, _btIsOff: () => true, _calRestartPending: noop, _flushAllPendingMessages: noop });
+      c._onBtState({ enabled: true });
+      ok('u6_onBtState_encendido_quita_espera', !c._resendBackoff.has(NX)); }
+    // u5 (CONF d5): con cola acumulada, la vuelta tras la pausa es UNA prueba (lo más corto): la espera «dormido» deja n ≥ 1, que es lo
+    // que hace prueba a la vuelta (3058) y la ordena por tamaño
+    { const fs = require('fs'), path = require('path'), { buildDir } = require('./srcmod');
+      const s = fs.readFileSync(path.join(buildDir, 'src/ui/ble_messages.js'), 'utf8');
+      ok('u5_cola_una_prueba_lo_mas_corto', /var probe = !!\(bo && bo\.n >= 1\)/.test(s) && /if \(probe && pending\.length > 1\)[\s\S]{0,300}sort\(function\(a, b\) \{ return sizeOf\(a\) - sizeOf\(b\)/.test(s)); }
+    // u4b (CONF d3): lo ya entregado (✓✓ que llegó por el puente) no se reenvía por Bluetooth; y con la pausa vigente el rescate directo
+    // por Bluetooth de lo que salió por el puente espera a la prueba (no se le manda al dormido)
+    { const { BLE_JUMP_METHODS } = await importSrc('ui/ble_jump_send.js');
+      const corre = async (dormido, status) => {
+        const sent = [], j = Object.assign({}, BLE_LINK_VIEW_METHODS, BLE_JUMP_METHODS, {
+          _resendBackoff: new Map(dormido ? [[NX, { n: 1, until: Date.now() + 60000, dormido: true }]] : []), _roLoaded: true, _roLoadP: Promise.resolve(),
+          _relayedOut: new Map([['r1', { nx: NX, ts: Date.now() }]]), _relayedOutSave: noop, _isMsgInFlight: () => false, _callRadioHold: () => false,
+          ackSystem: { sendWithRetry: (d, t, id) => { sent.push(id); return Promise.resolve(); }, sendChunkedMessage: (d, t, m, id) => { sent.push(id); return Promise.resolve(); }, sendFile: () => Promise.resolve() } });
+        window.vaultLoadMessages = () => Promise.resolve([{ msgId: 'r1', content: 'hola', status: status }]);
+        j._resendRelayedDirect(NX, MAC);
+        await new Promise((res) => setTimeout(res, 50));
+        return sent.length;
+      };
+      const entregado = await corre(false, 'delivered'), pausa = await corre(true, 'sent'), libre = await corre(false, 'sent');
+      ok('u4b_entregado_por_puente_no_se_reenvia_y_pausa_espera', entregado === 0 && pausa === 0 && libre === 1, 'entregado=' + entregado + ' pausa=' + pausa + ' contraprueba=' + libre); }
   } catch (e) { fallos.push('error ' + (e && e.stack)); }
   console.log = olog; console.warn = owarn;
   r.resultado = fallos.length ? 'FALLO' : 'OK'; if (fallos.length) r.fallos = fallos;

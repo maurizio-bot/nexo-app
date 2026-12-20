@@ -192,6 +192,8 @@ export const BLE_JUMP_METHODS = {
     // 2974 (diagnóstico del dueño 13:21: «salió por un puente sin ✓✓: se reenvía directo» ×3 en 1,5 s, cada vez leyendo 35 MB): si el
     // camino directo es Bluetooth y no hay Wi-Fi/internet con el contacto, un archivo que no cabe por Bluetooth no se lee del disco
     var btDev = !!(deviceId && !/^(lan|net)/i.test(String(deviceId)));
+    // Z dormido d2/d3: con el Bluetooth a nx en pausa, el rescate directo por Bluetooth espera a la prueba (o a su señal de vida)
+    if (btDev && typeof self._dormidoActivo === 'function' && self._dormidoActivo(nx)) { console.log('[JUMP] ' + nx + ' dormido: el reenvío directo por Bluetooth espera a la prueba'); return; }
     var better = !!((self.net && typeof self.net.canReach === 'function' && (typeof self._netLlego === 'function' ? self._netLlego(nx) : self.net.canReach(nx))) || (self.lan && typeof self.lan.canReach === 'function' && self.lan.canReach(nx)));
     _vaultLoadMessages(nx).then(function(msgs) {
       return _hydrateAttachments((msgs || []).filter(function(m) {

@@ -170,8 +170,33 @@ export var BLE_LINK_VIEW_METHODS = {
     if (!self._resendBackoff) return;
     var bo = self._resendBackoff.get(nx) || { n: 0, until: 0, timer: null }, now = Date.now();
     bo.n = Math.max(1, bo.n); bo.until = Math.max(bo.until, now + esperaReenvio(bo.n, Math.random())); bo.cam = 'ble'; bo.dormido = true;
+    bo.advAt = now; // d5: el anuncio continuo del dormido (su nativo anuncia) no es señal de vida; sí que REAPAREZCA tras > 30 s sin verlo
     self._resendBackoff.set(nx, bo);
     if (!bo.timer && typeof self._resendPendingMessages === 'function') bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nx); }, bo.until - now + 50);
+  },
+
+  /** ¿El Bluetooth a nx está en pausa por «dormido»? (la espera de la prueba sigue vigente) */
+  _dormidoActivo(nx) {
+    var bo = this._resendBackoff && this._resendBackoff.get(nx);
+    return !!(bo && bo.dormido && bo.until > Date.now());
+  },
+
+  /** Z dormido d5 (CONF): señal de vida del par → fuera la espera y vuelta de pendientes al momento. Señales: 'peer_ready' (su app
+   *  completó el saludo), 'adv' (su anuncio REAPARECE tras > 30 s sin verlo), 'bt' (nuestro Bluetooth se encendió: nx '*' = todos).
+   *  El ACK firmado (ble_ack _applyAck) y el desatasco (resync.js) ya borran la espera. Devuelve cuántas esperas quitó. */
+  _dormidoVida(nx, senal) {
+    var self = this, map = self._resendBackoff, n = 0, now = Date.now();
+    if (!map) return 0;
+    var quita = function(bo, k) {
+      if (!bo || !bo.dormido) return;
+      if (senal === 'adv') { var gap = now - (bo.advAt || 0); bo.advAt = now; if (gap < 30000) return; }
+      if (bo.timer) clearTimeout(bo.timer);
+      map.delete(k); n++;
+      console.log('[BLEInterface] ' + k + ' da señal de vida (' + senal + '): fuera la pausa del Bluetooth, reintento lo pendiente'); // i18n-ok: registro
+      if (typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(k); } catch (e) {} }
+    };
+    if (nx === '*') map.forEach(quita); else if (nx) quita(map.get(nx), nx);
+    return n;
   },
 
   /** El nativo dio por perdido un enlace de ese contacto y dice por qué. El estado lo pone el repaso (`_linkReconcile`) con este motivo. */

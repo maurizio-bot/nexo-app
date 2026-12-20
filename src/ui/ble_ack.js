@@ -191,9 +191,12 @@ export class BleAckSystem {
     self.outgoingStreams.forEach(function(st, id) {
       if (!st || st.aborted || _isLanDevice(st.deviceId) || _isNetDevice(st.deviceId)) return;
       if (_normId(st._dn || self._resolveNexoId(st.deviceId)) !== nx) return;
+      // d4 (u3): el motivo sale ANTES del abort (el abort rechaza con «Abortado», que no pide espera y borraba la de la prueba); el
+      // abort solo para temporizadores (el de 60 s no corre en la pausa) y lo confirmado queda para seguir desde el último ACK
+      var rj = st.reject; st.reject = null;
+      try { if (rj) rj.call(st, Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (e) {}
       st.abort(); n++;
       try { self._dispatchStatus(id, 'pending'); } catch (e) {}
-      try { if (st.reject) st.reject(Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (e) {}
     });
     if (n) console.log('[ChatStream] ' + nx + ' dormido: ' + n + ' envío(s) por Bluetooth en pausa (⏳) hasta que confirme la prueba'); // i18n-ok: registro
     return n;
