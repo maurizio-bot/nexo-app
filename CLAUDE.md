@@ -84,8 +84,11 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
   día, todo subido, candado suelto; la revisora abre la sucesora con prompt corto (regla «.», pruebas solo zona.js, una A/una B, relevo
   a 250k totales medido con freno_ctx.js, despertador, arranque ligero) y archiva la anterior en el MISMO turno. Revisora a 240k
   totales: abre su sucesora, le pasa los ids y se archiva. Antes del tope nadie se releva (`tests/sim/frenotope.js` lo vigila).
-- **Arranque ligero (meta < 40k propios):** leer SOLO este archivo, `git show origin/NEXOCHAT:TRASPASO.md` y las entradas de
-  APROBACIONES posteriores al commit que anota TRASPASO. Cerrar la sesión anterior de la línea «Escrito» si no tiene trabajo sin subir.
+- **Arranque ligero (meta ≤ 40k al empezar; coordinador 20-12):** CLAUDE.md ya viene cargado; leer SOLO el bloque de tu rol
+  (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`; APROBACIONES y docs solo por grep
+  cuando un ítem lo pida. TRASPASO = un bloque por rol (≤ 8 líneas, ≤ 40 en total): cada relevo REEMPLAZA el suyo y lo viejo va a
+  `docs/traspaso_historia.md`. Prompt de sucesora: `docs/prompt_sucesora.md`. Guarda: `tests/sim/arranque_ligero.js` (zona).
+  La revisora comprueba que el relevo esté completo y archiva la saliente en el mismo turno; si no puede, la pasa al coordinador.
 - **Presupuesto de contexto de A y B: ≤ 50k propios por hora (≥ 3 h hasta el relevo a 250k totales).** Medido 14-12 (3 sesiones): crecían
   80–190k/h; 35–38 % era leer código/logs a trozos grandes y releerlos, 13–22 % ediciones con heredoc, 8–22 % mensajes entre sesiones
   (~1,7k cada uno aunque digan una línea), 4–8 % git diff/show completos. Por eso, sin excepción:
@@ -109,7 +112,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 - **Ciclo:** roja antes → zona verde → commit (y push aparte) → NOVEDADES → candado → `subir.js revisar` → soltar candado →
   `send_later` para el aviso del CI (quien no pueda, se lo pide a la revisora) → al instante el siguiente pendiente. Verde + APROBADO
   (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
-- **Candado B7 (`candado.js`, máx. 2 patrones por paquete): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
+- **Candado B7 (`candado.js`, máx. 3 patrones por paquete, dueño 20-12): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
 - **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (todo lo listo, ver FOCO 13); cada ~60–90 min entre APK (si pasa, la revisora anota causa y arreglo).
 - **CI rojo:** causa raíz en ese mismo turno y prueba roja primero, sin parches; se relanza solo tras su causa raíz.
