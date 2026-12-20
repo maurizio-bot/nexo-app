@@ -112,7 +112,7 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 - **Ciclo:** roja antes → zona verde → commit (y push aparte) → NOVEDADES → candado → `subir.js revisar` → soltar candado →
   `send_later` para el aviso del CI (quien no pueda, se lo pide a la revisora) → al instante el siguiente pendiente. Verde + APROBADO
   (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
-- **Candado B7 (`candado.js`, máx. 2 patrones por paquete): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
+- **Candado B7 (`candado.js`, máx. 3 patrones por paquete, dueño 20-12): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
 - **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (todo lo listo, ver FOCO 13); cada ~60–90 min entre APK (si pasa, la revisora anota causa y arreglo).
 - **CI rojo:** causa raíz en ese mismo turno y prueba roja primero, sin parches; se relanza solo tras su causa raíz.
