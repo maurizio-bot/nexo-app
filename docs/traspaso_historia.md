@@ -1,5 +1,11 @@
 # Historia de TRASPASO (bloques reemplazados; solo grep, nunca entero)
 
+## Ahora — A (A29 session_011rdCWXLQSunCYsMzWenNVq, 20-12 13:45 UTC; APK 3543 publicada, en prueba #91)
+- S#6 claude/s20-s6 (local, sin empujar: el push de la rama antes de rev/* deja el CI sin correr): CI #3545 rojo → roja 15510d4 avisocalmo + arreglo c3c6b93 (aviso calmo z1000, también pinviejo) + zonafuera F6c (7664652). Falta: previa → revisar → APR del diff nuevo.
+- #95b previa OK 0af5155 (sin empujar): candado android/app/,plugins/,src/ui/ → revisar tras S#6. cabezaci APR (no entra a NEXOCHAT hasta publicar f1r2c y S#6).
+- Después: #96b aa9a48f (merge NEXOCHAT local 0a9abca), p1sb 4a96739 (detalle: «A27 RELEVO» en docs/traspaso_historia.md).
+
+
 ## Corte 20-12 12:10 UTC (TRASPASO antes de dejarlo en un bloque por rol)
 # TRASPASO — estado actual (reglas: CLAUDE.md; historia: git log y APROBACIONES)
 > ≤ 30 líneas · se reescribe entero · solo lo que no sale de GitHub · vive en NEXOCHAT ([skip ci]).
