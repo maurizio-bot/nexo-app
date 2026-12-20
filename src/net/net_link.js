@@ -54,6 +54,7 @@ import { netPublish } from './net_publish.js';
 import { netOwn } from './net_own.js';
 import { netCal } from './net_cal.js';
 import { netGrp } from './net_grp.js'; // 06-12: un sobre por mensaje de grupo (docs/PRESENCIA_RELES.md condición 7)
+import { netPresBg } from './net_presbg.js'; // F1 E3
 import { netPres, PRES_KIND, PRES_FRESH_MS } from './net_pres.js'; // 06-12: un aviso de presencia por persona (docs/PRESENCIA_RELES.md) // fase 1b: el calendario manda en lo que sale por internet
 
 var REFRESH_QUIET_MS = 30000, REFRESH_GAP_MS = 60000; // 3130: deslizar no vuelve a pedir a un relé que entrega en vivo, y 1 vez/min
@@ -600,6 +601,7 @@ export class NetLink {
   async _bgConfig() {
     var pl = _plugin();
     if (!pl || typeof pl.netBgConfig !== 'function' || !this.me()) return;
+    this._presBgSync().catch(function() {}); // F1 E3: subllave de presencia certificada para el aviso con la app oculta
     var cs = this._netContacts(), list = [];
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
@@ -990,7 +992,7 @@ export class NetLink {
 
 // Reestructuración 15-11: métodos de NetLink repartidos en net_relays.js, net_tor.js, net_wake.js, net_publish.js (y net_own.js, 3151; net_req.js, 3247); se unen a la clase como sus métodos normales.
 function _mixNetLink(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(NetLink.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netGrp); _mixNetLink(netReq);
+_mixNetLink(netRelays); _mixNetLink(netTor); _mixNetLink(netWake); _mixNetLink(netPublish); _mixNetLink(netOwn); _mixNetLink(netCal); _mixNetLink(netPres); _mixNetLink(netPresBg); _mixNetLink(netGrp); _mixNetLink(netReq);
 export function createNet(ble) { return new NetLink(ble); }
 
 // Lo que otros archivos importan de aquí (ahora en net_link_shared.js)
