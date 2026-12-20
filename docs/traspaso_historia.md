@@ -1,4 +1,13 @@
 # Revisora UrHi8 (sale 20-12 21:05 UTC)
+## Ahora — B RELEVO (B36 session_011rdCWX4HqBNUtQrVZoqiZ2 sale 20-12 ~20:50 UTC, ~130k propios) — para B37
+- **PRIORIDAD RADIOLLAMADA Z (rojo bimodal 24k/72–82k, base común; también tumba p1sc de A):** rama claude/s20-f1e3c (reemplaza f1e3b; APR 032d284 + CONF, NO lanzar revisar
+  hasta esto). Causa medida: rescate M10c «va ENTERO» (chat_stream_path._btWholeRescue→ack._sendWithRetryRaw) deja copias en cola nativa + reintento en pendingAcks;
+  pauseBleDormido solo abortaba flujos. Roja u8 f505834 (zdormido.js) + arreglo en ble_ack.js pauseBleDormido (recorre pendingAcks BT no raw: clearTimeout, delete, _dropQueuedText, reject DORMIDO, ⏳).
+  Diseño APR revisora + CONF validador con extras: rojas u9 (tras prueba/ACK sale una vez, dedupe msgId), u10 (net/LAN no espera al BT), u11 (reinicio: ⏳ se reenvía);
+  z1 DORMIDO→⏳ sin contar intento; z2 no tocar espera net/Wi-Fi del mismo msgId; z3 _btWholeRescue/_sendWithRetryRaw miran _dormidoActivo ANTES de encolar; z4 app muerta ⏳ en disco.
+  Reanuda: ble_link_view.js:176 dormido_prueba / :188 vida → ble_messages.js:197 _resendPendingMessages; arranque por _avisar 'arranque'. Zona: PREPUSH_SOLO='zdormido.js|radiollamada.js|avisar.js|fenixcerca.js|auditcaminos.js' + zona normal.
+- Timbre 3555 (llamada con app cerrada no suena): lectura hecha, falta log del dueño (NexoFcmService.kt:108 canListen; NetBgHome 182/204; NetBgPres.tick publicar fuera del try NetBg.kt:635). Luego E4a claude/s20-f1e4 (previa) y #64.
+- Trampas: roja_zona.js (NEXOCHAT) enlaza .deps en su worktree; prepush.js es PROCESO (no vale de roja); radiollamada solo bajo zona.js.
 ## Ahora — Revisora WWQun session_011rdCWWQunf3k3vSzD1iXCb (desde 20-12 21:05 UTC; UrHi8 archivada)
 - Sesiones vivas: A33 session_011rdCWT8QH8GbHY487CaYbh · B37 session_011rdCWVmzGjwigaRMf4GrzB · validador session_011rdCWTEHEWahh8UxZ8uKE6 · coordinador session_011rdCWT7YC542QpMxZZ27D7. B36 y A33 duplicada archivadas (orden del dueño).
 - RADIOLLAMADA Z (B37, claude/s20-f1e3c): roja u8 f505834 + arreglo pauseBleDormido (zona verde 7046be0) + rojas u9–u11/z1/z3 y arreglos z1–z3 en zona. Diseño APR revisora + CONF 272f4cae. Falta: ZONA OK → APR del diff → rev/* → tren.
