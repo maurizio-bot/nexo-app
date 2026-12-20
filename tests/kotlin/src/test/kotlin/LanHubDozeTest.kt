@@ -103,4 +103,59 @@ class LanHubDozeTest {
         assertTrue(waitFor { ra.down.contains("nxdddddddd") }, "la conexión muda de al lado se vigila igual")
         s1.close(); s2.close(); a.stop()
     }
+
+    // R2b (e3 del validador): z:1 repetido cada 5 min sin otro byte no reinicia el tope → cae a los 10 min del último byte real
+    @Test fun r2bAvisoRepetidoNoAlargaElTope() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        t += 5 * 60_000L; frame(out, """{"h":3,"z":1}"""); Thread.sleep(200); a.tick(t, 4_000)
+        assertTrue(a.isUp("nxbbbbbbbb"), "a los 5 min sigue")
+        t += 5 * 60_000L + 1_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "10 min sin byte real: cae aunque repita el aviso")
+        s.close(); a.stop()
+    }
+
+    // R2c (condición 2 de la revisora): el «dormido» es del SOCKET: al reconectar el mismo par por otro socket, plazo normal
+    @Test fun r2cDormidoNoPasaAOtroSocket() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val pa = a.start()
+        val (s1, o1) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(o1, """{"h":3,"z":1}"""); Thread.sleep(200)
+        s1.close(); assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") })
+        val (s2, _) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb"); ra.down.clear()
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "socket nuevo sin aviso: 31 s y cae")
+        s2.close(); a.stop()
+    }
+
+    // R7 (e1 del validador / condición 3 de la revisora): con el par dormido avisado, WL no se ofrece como camino bueno:
+    // la calidad lo da «sin recibir» ≥ 30 s y sin ida y vuelta → lan.js lo marca malo y lo nuevo sale por BT/NET (que llegue manda)
+    @Test fun r7DormidoNoEsCaminoListo() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":2,"ts":${t - 20}}"""); Thread.sleep(200)
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        val q = a.quality().single { it.first == "nxbbbbbbbb" }
+        assertTrue(q.second < 0 && q.third >= 30_000L, "dormido: rtt -1 y sin recibir ≥ deadMs (hoy: rtt y 0 s → «bueno»)")
+        s.close(); a.stop()
+    }
+
+    // R8 (condición 4 de la revisora): aunque tryLock falle vuelta tras vuelta (escritura atascada), el plazo de ESA conexión se vigila
+    @Test fun r8EscrituraAtascadaSinRespuestaCae() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, _) = peer(a.start(), "nxbbbbbbbb") // nunca lee ni contesta
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        Thread({ a.send("nxbbbbbbbb", "y".repeat(16_000_000)) }, "atasco").apply { isDaemon = true }.start()
+        Thread.sleep(500)
+        val done = java.util.concurrent.CountDownLatch(1)
+        Thread({ repeat(8) { t += 4_000; a.tick(t, 4_000) }; done.countDown() }, "tick").apply { isDaemon = true }.start()
+        assertTrue(done.await(3, java.util.concurrent.TimeUnit.SECONDS), "ningún tick se queda esperando")
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "32 s sin nada: cae aunque el ping nunca saliera")
+        s.close(); a.stop()
+    }
 }
