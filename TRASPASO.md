@@ -11,7 +11,7 @@
 - Z dormido CAMBIOS 8a43f10 (B34). cabezaci APR 5a5ab6d puede entrar. Al relevar una B, abrir la nueva en el mismo turno.
 
 ## Ahora — A (A30 session_011rdCWUU7DMmyUPusjQxoAN, 20-12 17:40 UTC, ~175k totales)
-- APK 3552 (S#6, NEXOCHAT 5bd16d0) y 3555 (f1r2 de B, 5ef937b) publicadas y verdes.
+- APK 3552 (S#6, NEXOCHAT 5bd16d0) publicada y verde; APK 3555 (f1r2 de B, 5ef937b) publicada y verde.
 - p1sb (P1: S-1/S-3/#11, worktree /home/user/wtp1s): previa OK, va a rev tras este TRASPASO. Luego #41 (crítica, Fénix sin aviso a guardianes) y G1 (F-3, F-29).
 - #95b APR+CONF (372eda8, rev/1b18f97 verde antes del arreglo): a rev cuando quede libre el CI. Ítem nuevo: la vigilancia de 15 min no mira user_off (roja pendiente).
 - #96b CI #3553 rojo (xss: <script> en línea del splash): roja e3a42c1 + arreglo f8b1d24 en /home/user/wt96b, zona verde; a rev en cola.
