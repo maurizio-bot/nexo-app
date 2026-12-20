@@ -70,7 +70,7 @@ function _hexU8(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o
 /** S #6/S-2 (v4): umbral de W entre los guardianes = max(2, t) (nunca 1 guardián solo), sin pasar de n. n < 2: sin umbral (hace falta el PIN). */
 export function kwUmbral(n, t) { n = Number(n) || 0; return n < 2 ? 1 : Math.min(n, Math.max(2, Number(t) || 2)); }
 /** Reparte W (hex, 32 B) en n partes con umbral kwUmbral (Shamir, GF(2^8), como SLIP-39): [{ i: 1..n, v: hex }]. n = 1: la parte es W misma. */
-export async function kwReparto(Whex, n, t) {
+export function kwReparto(Whex, n, t) {
   if (!/^[0-9a-f]{64}$/.test(Whex || '') || !(n >= 1 && n <= 255)) throw new Error('kw');
   if (n < 2) return [{ i: 1, v: Whex }];
   var sc = new ShardCrypto(); sc.n = n; sc.k = kwUmbral(n, t);

@@ -234,12 +234,15 @@ function _bsConGuardian(B) {
     var fx = B() && B().fenix, r = fx && fx.recovery;
     if (hecho || !r || !r.kbs) return;
     var kbs = []; Object.keys(r.kbs).forEach(function(o) { kbs = kbs.concat(Object.keys(r.kbs[o] || {})); });
-    if (!kbs.length) return;
+    var kws = [], gn = 0; // S #6: partes de W de cerca {i, v, ep} y cuántos guardianes dicen las piezas (para no abrir un v3 de un solo kb con ≥ 2)
+    Object.keys(r.kws || {}).forEach(function(o) { Object.keys(r.kws[o] || {}).forEach(function(k) { var q = k.split('|'); kws.push({ ep: Number(q[0]), i: Number(q[1]), v: r.kws[o][k] }); }); });
+    try { Object.keys(r.pieces || {}).forEach(function(o) { Object.keys(r.pieces[o] || {}).forEach(function(k) { gn = Math.max(gn, Number(r.pieces[o][k].n) || 0); }); }); } catch (e) {}
+    if (!kbs.length && !kws.length) return;
     hecho = true;
     bsMirar().then(function(bs) {
       var info = bs && bs.info;
-      if (!info || !info.candado || !info.candado.kb) { hecho = false; return; }
-      return restaurarDesdeBS(info, { kbs: kbs }).then(function(n) {
+      if (!info || !info.candado || !(info.candado.kb || info.candado.kw)) { hecho = false; return; }
+      return restaurarDesdeBS(info, { kbs: kbs, kws: kws, guardianes: gn }).then(function(n) {
         console.log('[COPIA] Candado de Google abierto con la confirmación de un contacto en persona (' + n + ' contactos)');
         try { fx.cancelRecovery(); } catch (e) {}
         try { window.dispatchEvent(new CustomEvent('nexo:fenix:restored', { detail: { nexoId: info.nx.toUpperCase(), contacts: n } })); } catch (e) {}

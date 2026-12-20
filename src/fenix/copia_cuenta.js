@@ -15,7 +15,7 @@
  */
 import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
 import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
-import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
+import { kwUmbral, llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
 import { fxPinKey, fxPinA2 } from './fenix_regla.js';
 
 var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000, PINVIEJO_MS = 86400000;
@@ -51,8 +51,13 @@ function _candado(bi) {
   // P-21 (decisión D): el PIN con perfil PBKDF2 no cierra lo de Google (se probaría fuera de línea en horas): sin guardianes, como sin
   // candado (lo subido se borra); al poner el PIN nuevo (Argon2id) se reescribe todo
   if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && fxPinA2(pz.i)) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
-  if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && Object.keys(s.nodes || {}).some(function(g) { return !s.nodes[g].lost; })) c.kb = s.kb;
-  return (c.pin || c.kb) ? c : null;
+  var vivos = Object.keys((s && s.nodes) || {}).filter(function(g) { return !s.nodes[g].lost; });
+  if (s && /^[0-9a-f]{64}$/.test(s.kw || '') && s.kws) {
+    // S #6/S-2: con W, la kb de UN guardián ya no cierra lo de Google; W solo cuando ≥ tw guardianes ya tienen su parte de la partición vigente (si no, solo el PIN)
+    var conParte = vivos.filter(function(g) { return s.nodes[g].kwEp === s.kwEp; }).length;
+    if (conParte >= kwUmbral(s.n, s.t) && (s.n >= 2 || c.pin)) c.kw = { W: s.kw, n: s.n, t: s.t, ep: s.kwEp | 0 };
+  } else if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && vivos.length) c.kb = s.kb;
+  return (c.pin || c.kb || c.kw) ? c : null;
 }
 
 // ── Al arrancar la app ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -77,7 +82,9 @@ export async function copiaSync() {
     if (st.nx && st.nx !== acc.nexoId) { console.warn('[COPIA] La copia era de otra cuenta (' + st.nx + '): empiezo de cero'); _st = st = {}; }
     st.nx = acc.nexoId;
     var cd = _candado(_bi), cdH = cd ? await _sha(JSON.stringify(cd)) : '';
-    if (cd && !st.M) st.M = llaveNueva();
+    // S #6 (o1′): M NUEVA al migrar a v4 y en cada partición de W (lo que ya estaba en Google con M vieja + kb de un guardián no abre lo nuevo)
+    var mTag = cd ? (cd.kw ? 'kw' + cd.kw.ep : 'p') : '';
+    if (cd && (!st.M || st.mTag !== mTag)) { st.M = llaveNueva(); st.mTag = mTag; st.bsV = 0; }
     // Prueba destructiva 3248 (N4/A4): L solo vive con candado y es NUEVA (la de antes del candado iba en claro en Google, v1): sin candado se
     // borra; al ponerlo, se estrena una (st.Lc) y lo de Google se reescribe con ella
     // P-21 (v3): L ya no existe; lo escrito en v1/v2 (L en claro) se reescribe una vez en v3 (st.bsV)
@@ -99,17 +106,17 @@ export async function copiaSync() {
     // P-21 D: con el PIN viejo y Google, aviso para cambiarlo como mucho 1 vez al día («Ahora no» = hasta mañana) mientras siga así
     if (_pinViejo(_bi) && copiaNativa().bs && !buscando && !_sinGoogle && Date.now() - (st.pvAt || 0) >= PINVIEJO_MS) {
       var rp = await pl.bsLeer().catch(function() { return null; }); // sin Google no hay vía «PIN + Google» que perder: nada que decir
-      if (rp && rp.disponible) { st.pvAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:pinviejo', { detail: { guardianes: !!(cd && cd.kb) } })); } catch (e3) {} }
+      if (rp && rp.disponible) { st.pvAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:pinviejo', { detail: { guardianes: !!(cd && (cd.kb || cd.kw)) } })); } catch (e3) {} }
       else if (rp && rp.disponible === false) _sinGoogle = true;
     }
     // Google Block Store
-    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== 3)) {
+    if (cd && copiaNativa().bs && !buscando && !_sinGoogle && (hBS !== st.bsHash || st.bsV !== (cd.kw ? 4 : 3))) {
       var r = await pl.bsLeer().catch(function() { return null; });
       if (r && r.disponible) {
         var e = await entradasBS(acc, null, cd, st.M);
         var viejas = Object.keys(r.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k) && !(k in e.entradas); });
         var g = await pl.bsGuardar({ entradas: e.entradas, borrar: viejas }).catch(function(err) { return { ok: false, error: String(err && err.message || err) }; });
-        if (g && g.ok) { st.bsHash = hBS; st.bsV = 3; st.bsAbierta = !e.candado; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
+        if (g && g.ok) { st.bsHash = hBS; st.bsV = cd.kw ? 4 : 3; st.bsAbierta = !e.candado; hecho.google = e.grande ? 'llave' : 'cuenta'; console.log('[COPIA] Google Block Store al día (' + (e.grande ? 'solo la llave: la cuenta no cabe' : e.trozos + ' trozos') + (g.nube ? ', con copia en la nube cifrada de extremo a extremo' : ', solo en este teléfono') + ')'); }
         else console.warn('[COPIA] Block Store no guardó: ' + ((g && g.error) || '?'));
       } else if (r && r.disponible === false) { _sinGoogle = true; console.log('[COPIA] Sin servicios de Google: sin copia en Google (' + (r.error || 'no disponible') + ')'); }
     }
@@ -200,7 +207,9 @@ export async function bsAbrirConCandado(info, cred) {
   var c = {};
   if (cred && cred.pin != null && info.candado.pin) { c.a2 = await fxPinKey(cred.pin, info.candado.pin.s, info.candado.pin.i); if (c.a2) c.a2 = Array.prototype.map.call(c.a2, function(x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }
   if (cred && Array.isArray(cred.kbs)) c.kbs = cred.kbs;
-  if (!c.a2 && !(c.kbs && c.kbs.length)) throw new Error(cred ? 'clave' : 'candado');
+  if (cred && Array.isArray(cred.kws)) c.kws = cred.kws;
+  if (cred && cred.guardianes >= 2) c.guardianes = cred.guardianes;
+  if (!c.a2 && !(c.kbs && c.kbs.length) && !(c.kws && c.kws.length)) throw new Error(cred ? 'clave' : 'candado');
   return bsAbrirCandado(info, c);
 }
 
