@@ -59,13 +59,21 @@ export function gcallMax() { return _gmax(); } // 3216: «Unir» (call_merge.js)
 function _emit(name, detail) { try { window.dispatchEvent(new CustomEvent(name, { detail: detail })); } catch (e) {} }
 function _hex(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 
+// P2·S2 #2 (CONF c2): ¿es un sobre de llamada de grupo (JSON con type nexo_gcall), válido o no? Las entradas descartan el que no sea
+// señal (op/gid desconocido, versión nueva, sin cifrar, dentro de un grupo): nunca se guarda, se muestra ni se responde
+export function isGroupCallEnvelope(content) {
+  if (typeof content !== 'string' || content.indexOf('"nexo_gcall"') < 0) return false;
+  try { var o = JSON.parse(content); return !!o && typeof o === 'object' && o.type === 'nexo_gcall'; } catch (e) { return false; }
+}
+
 export function parseGroupCallSignal(content) {
   if (typeof content !== 'string' || content.indexOf('"nexo_gcall"') < 0) return null;
   try {
     var o = JSON.parse(content);
     if (!o || o.type !== 'nexo_gcall' || typeof o.gid !== 'string' || !/^[a-z0-9]{6,40}$/.test(o.gid)) return null;
     // S6 r3: rekey/rekeyok también son señal (antes se descartaban aquí y la llave nueva nunca llegaba). (3152: «en espera» de #222 —hold/unhold— no pasaba de aquí: llegaba como un mensaje más del chat y el otro nunca lo sabía)
-    if (!/^(invite|offer|accept|leave|end|hold|unhold|rekey|rekeyok)$/.test(o.op || '')) return null;
+    // P2·S2 #2: 'rtc' (voz por relé/internet, :499 → :737) también: antes caía al chat con SDP e IPs
+    if (!/^(invite|offer|accept|leave|end|hold|unhold|rekey|rekeyok|rtc)$/.test(o.op || '')) return null;
     return o;
   } catch (e) { return null; }
 }
@@ -820,6 +828,7 @@ export class GroupCall {
       console.log('[GCALL] ' + nx + ' no contestó: sale de la llamada');
       self._set(null);
       if (gg.roster.size <= 1 || !self._alive(true)) self._finish('empty');
+      else self._rekeyIfMine(); // P2·S2 #4 (CONF c3): conoce la llave VIGENTE (iba en la invitación): rota como cancelar/salir, el menor id vivo
     }, window.NEXO_GCALL_RING_MS || GRING_MS);
   }
 

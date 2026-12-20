@@ -189,16 +189,26 @@ async function forja(P, from, to, by, kind, bytes, seq) { // M («by») cifra co
   // R10 (validador, r2): quien NO CONTESTÓ la invitación también conoce la llave (iba en la invitación): al sacarlo por tiempo se anota g.salio[X]
   // como en una salida; si no, tras otra salida (rekey) entraría con la prevKey.
   const P10 = await call(['A', 'B', 'C']); await speak(P10, ['A', 'B', 'C'], 500);
-  const g10 = P10.A.inst.gc; g10.legs.get(P10.C.nx).state = 'inviting'; P10.A.inst._inviteTimeout(P10.C.nx); await sleep(4400);
+  const g10 = P10.A.inst.gc, k10 = g10.key; g10.legs.get(P10.C.nx).state = 'inviting'; P10.A.inst._inviteTimeout(P10.C.nx); await sleep(4400);
   r.R10_salio_al_no_contestar = !g10.roster.has(P10.C.nx) && g10.salio && g10.salio[P10.C.nx] !== undefined && P10.A.inst._salioConPrev(P10.C.nx);
+  // R11 (#4 P2·S2): quien no contestó conoce la llave VIGENTE (iba en la invitación): «no contestó» rota como cancelar (:271) y salir (:911)
+  await sleep(1500); r.R11_rota_al_no_contestar = g10.key !== k10 && !!g10.keyEp && P10.B.inst.gc && P10.B.inst.gc.key === g10.key;
   hangAll(P10); await sleep(100);
   // R9 (causa raíz agregarvideo 15-12): parseGroupCallSignal descartaba 'rekey'/'rekeyok' (la llave nueva nunca llegaba a onSignal; en la app
   // real llegaban como texto de chat). Deben pasar como señal.
   const { parseGroupCallSignal } = await import('../../src/ui/group_call.js');
   const sg = (op) => parseGroupCallSignal(JSON.stringify({ type: 'nexo_gcall', op: op, gid: 'abc123def' }));
   r.R9_parse_rekey = !!sg('rekey') && !!sg('rekeyok') && !!sg('leave') && !sg('otra');
+  // R12 (#2 P2·S2): 'rtc' (voz por relé/internet, gcp2p) es señal: antes caía al chat con SDP e IPs
+  r.R12_parse_rtc = !!sg('rtc');
+  // R13 (#2 hermano): todo sobre nexo_gcall que no es señal válida (op/gid desconocido) se descarta en las dos entradas, nunca al chat
+  const gcm = await import('../../src/ui/group_call.js'), fs = require('fs'), path = require('path');
+  const env = gcm.isGroupCallEnvelope || (() => false), J = (o) => JSON.stringify(Object.assign({ type: 'nexo_gcall' }, o));
+  const srcR = fs.readFileSync(path.join(__dirname, '../../src/ui/ble_receive.js'), 'utf8'), srcC = fs.readFileSync(path.join(__dirname, '../../src/main_chats.js'), 'utf8');
+  r.R13_sobre_desconocido = env(J({ op: 'otra', gid: 'abc123def' })) && env(J({ op: 'rtc', gid: 'X!' })) && !env('hola') && !env(JSON.stringify({ type: 'nexo_call', op: 'x' }))
+    && /isGroupCallEnvelope\(msgContent\)/.test(srcR) && /isGroupCallEnvelope\(msg\.content\)/.test(srcC);
   r.W1 = r.W1_lk && !r.W1_marca_tras_lk; r.W2 = r.W2_marcado;
-  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada && r.R8_rota_al_cancelar && r.R9_parse_rekey && r.R10_salio_al_no_contestar ? 'OK' : 'FALLO';
+  r.resultado = r.W1 && r.W2 && r.R1 && r.R3 && r.R4 && r.R5_rota && r.R7_antes && r.R7_offer_vieja_descartada && r.R8_rota_al_cancelar && r.R9_parse_rekey && r.R10_salio_al_no_contestar && r.R11_rota_al_no_contestar && r.R12_parse_rtc && r.R13_sobre_desconocido ? 'OK' : 'FALLO';
   hangAll(P); await sleep(150);
   console.log('GCWEAK ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
