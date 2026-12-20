@@ -27,6 +27,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
+- Llamadas de voz de grupo por internet arregladas; sus datos ya no salen en el chat.
+- El aviso de mensajes recientes ya no se repite.
 - Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
 - Si un contacto deja de responder un buen rato, la app gasta menos radio buscándolo y tus mensajes siguen por los otros caminos.
 </es-419>

@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "स्वचालित (सुझाया गया)",
   prof_photoq_alta: "उच्च",
   prof_photoq_ahorro: "डेटा बचत",
+  vis_off_aviso: "सेवा बंद है: ऐप बंद होने पर NEXO खोलने या इसे चालू करने तक आपको संदेश नहीं मिलेंगे।",
 };

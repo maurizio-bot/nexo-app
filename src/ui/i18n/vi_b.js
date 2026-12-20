@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Tự động (khuyên dùng)",
   prof_photoq_alta: "Cao",
   prof_photoq_ahorro: "Tiết kiệm dữ liệu",
+  vis_off_aviso: "Dịch vụ đang tắt: khi đóng ứng dụng bạn sẽ không nhận tin nhắn cho đến khi mở NEXO hoặc bật lại.",
 };

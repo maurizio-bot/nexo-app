@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Awtomatiko (inirerekomenda)",
   prof_photoq_alta: "Mataas",
   prof_photoq_ahorro: "Tipid sa data",
+  vis_off_aviso: "Naka-off ang serbisyo: habang sarado ang app, wala kang matatanggap na mensahe hanggang buksan mo ang NEXO o i-on ito.",
 };
