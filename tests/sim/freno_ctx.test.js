@@ -43,4 +43,10 @@ if (process.argv[2] !== '--solo-modulo') {
   assert.strictEqual(F.evaluarGasto(1.5, '2026-12-20T20:00:00Z', t0 + 3600000).nivel, 'gasto_alto');
   assert.strictEqual(F.evaluarGasto(0.2, '2026-12-20T20:00:00Z', t0 + 60000).nivel, 'ok', '15 min mínimos al arrancar');
   assert.strictEqual(F.evaluarGasto(NaN, '').nivel, 'sin_medida'); }
+// Prueba del dueño 20-12 17:35 MX: $15/h entre las 4 sesiones (= $3,75/h cada una) solo hasta 21-12 01:00 UTC; después vuelve a $1/h
+{ const t = Date.parse('2026-12-21T00:00:00Z');
+  assert.strictEqual(F.evaluarGasto(3.5, '2026-12-20T23:00:00Z', t).nivel, 'ok', 'prueba $15/h: 3,5 $/h pasa');
+  assert.strictEqual(F.evaluarGasto(4, '2026-12-20T23:00:00Z', t).nivel, 'gasto_alto');
+  const d = Date.parse('2026-12-21T02:00:00Z');
+  assert.strictEqual(F.evaluarGasto(3.5, '2026-12-21T01:00:00Z', d).nivel, 'gasto_alto', 'tras 01:00 UTC vuelve a $1/h'); }
 console.log('FRENOCTX ' + JSON.stringify({ resultado: 'OK' }));
