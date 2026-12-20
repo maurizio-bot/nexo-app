@@ -49,4 +49,25 @@ if (process.argv[2] !== '--solo-modulo') {
   assert.strictEqual(F.evaluarGasto(4, '2026-12-20T23:00:00Z', t).nivel, 'gasto_alto');
   const d = Date.parse('2026-12-21T02:00:00Z');
   assert.strictEqual(F.evaluarGasto(3.5, '2026-12-21T01:00:00Z', d).nivel, 'gasto_alto', 'tras 01:00 UTC vuelve a $1/h'); }
+// ARRANQUE CON MODELO (revisora 20-12; dueño: sesión en Sonnet/Haiku = salto): `--arranque` exige `--modelo <session_context.model>`
+// y sale ≠0 si no es Opus/Fable; sin --modelo, también ≠0. Una sola versión en CLAUDE.md y skill relevo: nada de «relevos en sonnet».
+{
+  const { spawnSync } = require('child_process');
+  assert.strictEqual(F.evaluarArranque(120000, 'claude-opus-5-5').nivel, 'ok');
+  assert.strictEqual(F.evaluarArranque(120000, 'fable').nivel, 'ok');
+  assert.strictEqual(F.evaluarArranque(120000, 'claude-sonnet-4-5').nivel, 'modelo');
+  assert.strictEqual(F.evaluarArranque(120000, 'haiku').nivel, 'modelo');
+  assert.strictEqual(F.evaluarArranque(120000, '').nivel, 'sin_modelo');
+  assert.strictEqual(F.evaluarArranque(170000, 'opus').nivel, 'arranque_pesado');
+  const cli = (...a) => spawnSync(process.execPath, [path.join(__dirname, 'freno_ctx.js'), '--arranque', ...a], { encoding: 'utf8' }).status;
+  assert.strictEqual(cli('--ctx', '120000', '--modelo', 'claude-opus-5-5'), 0, 'opus ligero: 0');
+  assert.notStrictEqual(cli('--ctx', '120000'), 0, 'sin --modelo: ≠0');
+  assert.notStrictEqual(cli('--ctx', '120000', '--modelo', 'claude-sonnet-4-5'), 0, 'sonnet: ≠0');
+  const RAIZ = path.join(__dirname, '..', '..');
+  const leer = (f) => fs.readFileSync(path.join(RAIZ, f), 'utf8');
+  for (const f of ['CLAUDE.md', '.claude/skills/relevo/SKILL.md', 'docs/prompt_sucesora.md'])
+    assert.ok(!/(relevos?|sucesoras?|arrancan|A\/B)[^.\n]{0,40}\bsonnet\b/i.test(leer(f)), f + ': dice relevos/sesiones en sonnet (solo Opus/Fable)');
+  for (const f of ['.claude/skills/relevo/SKILL.md', 'docs/prompt_sucesora.md'])
+    assert.ok(/--arranque[^\n]*--modelo/.test(leer(f)), f + ': el comando de arranque debe llevar --modelo <session_context.model>');
+}
 console.log('FRENOCTX ' + JSON.stringify({ resultado: 'OK' }));
