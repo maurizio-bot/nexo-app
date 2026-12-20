@@ -40,6 +40,12 @@ try {
   const cm = sh('git commit-tree ' + tree + (prev ? ' -p ' + prev : '') + ' -m v', w); sh('git push -q -f origin ' + cm + ':refs/heads/' + C.RAMA, w);
   ok('K5_formato_viejo_traba', !!intenta(() => C.tomar(w, { sesion: A, tema: 'puente', archivos: ['src/ui/gcall_mark.js'] })) && C.motivoNo(w, 'sesion-vieja', ['src/net/x.js']) === null);
   sh('git push -q -f origin --delete ' + C.RAMA, w);
+  // K8 (revisora 20-12 11:20): «*» traba TODO el repo (A27 21 min parada, #91 sin publicar): se exige --archivos del paquete
+  ok('K8_estrella_negada', /archivos/.test(intenta(() => C.tomar(w, { sesion: X, tema: 'x', archivos: ['*'] })) || ''));
+  // K9: con el candado de otro, el motivo dice quién y desde qué hora (hh:mm), para salir al instante sin esperar
+  { const eO = intenta(() => C.tomar(w, { sesion: A, tema: 'puente', archivos: ['src/ui/'] }));
+    const m = C.motivoNo(w, X, ['src/ui/a.js']) || '';
+    ok('K9_ocupado_con_hora', !eO && /ocupado por/.test(m) && /desde \d\d:\d\d/.test(m)); C.soltar(w, A); }
   ok('K6_tres_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] })));
 } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 300)); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
