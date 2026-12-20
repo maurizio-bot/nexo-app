@@ -66,3 +66,5 @@ NetBg ya conectado (sin despertar extra; si Doze lo atrasa, se publica en la sig
 **Rojas:** net_pres (JS) «oculta 10 min → el par sigue oyéndonos» (hoy rojo: sin aviso); `is2` con cert de OTRA identidad / vencido / sub ajena →
 rechazo; vector común JS/Kotlin del texto firmado y del sobre (byte a byte). **Conducta:** conectividad — con la app oculta el par sigue
 contándonos como oídos por NET y no abandona el camino; app muerta (sin FGS) → sin aviso, «no oído» a los 300 s como hoy.
+
+**E3 r1 (APR revisora 9a8e719 con condiciones):** cert/is2 solo en `_presSigOk`; is2 con dominio propio `NEXO-PRES-SUB-v1|` (no el de `is`); cert con `hasta` ≤ 7 días; `presK` nunca a registros; rojas en tests/sim/presoculta.js (P1–P7) en commit solo-tests.
