@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "3416346f-2b2f-5033-847e-fea5867186c0",
+   "tema": "F1E3 r3c2",
+   "archivos": [
+    "src/net/net_presbg.js",
+    "src/net/net_link.js",
+    "tests/sim/presoculta.js"
+   ],
+   "at": "2026-12-20T14:15:50.702Z",
+   "vivo": "2026-12-20T14:15:50.702Z"
+  }
+ ]
 }
