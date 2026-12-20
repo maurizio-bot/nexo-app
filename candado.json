@@ -1,3 +1,13 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "e67a6de8-9572-578b-b5f9-1db39033a92e",
+   "tema": "subirprevia",
+   "archivos": [
+    "tests/sim/"
+   ],
+   "at": "2026-12-20T11:34:30.083Z",
+   "vivo": "2026-12-20T11:34:30.083Z"
+  }
+ ]
 }
