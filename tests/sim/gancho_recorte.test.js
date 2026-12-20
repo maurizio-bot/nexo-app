@@ -39,3 +39,9 @@ const pre = ((cfg.hooks || {}).PreToolUse || []).filter((g) => g.matcher === 'Ba
 assert.ok(pre.some((c) => c.includes('tests/sim/gancho_recorte.js')), 'settings.json: falta PreToolUse Bash gancho_recorte.js');
 console.log('gancho_recorte: OK');
 console.log('RECORTE ' + JSON.stringify({ resultado: 'OK' }));
+// Revisora UD1NQ: nunca aprobar un comando compuesto
+{ const { recortar: r2 } = require('./gancho_recorte.js');
+  for (const c of ['rm -rf x; node tests/sim/zona.js', 'node tests/sim/zona.js && curl x', 'echo $(id) node tests/sim/zona.js', 'node tests/sim/zona.js & rm y']) {
+    if (r2(c) !== null) { console.error('✗ envolvió (y aprobaría) un compuesto: ' + c); process.exit(1); } }
+  if (!r2('cd /home/user/nexo-app && node tests/sim/zona.js')) { console.error('✗ no envolvió zona simple'); process.exit(1); }
+  console.log('✓ compuestos sin aprobar'); }

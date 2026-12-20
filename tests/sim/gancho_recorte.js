@@ -3,13 +3,13 @@
 // Entrada: JSON de hook por stdin. Salida: JSON updatedInput o nada (exit 0).
 'use strict';
 const PATRON = /(zona\.js|gradlew|\bgradle\b|ci_fallos|gh run view[^\n]*--log|gh api[^\n]*\/logs)/;
+const SEGURO = /^(cd [\w./-]+ && )?(NEXO_\w+=\w+ )?(node tests\/sim\/zona\.js( [\w=.-]+)*|bash tools\/ci_fallos\.sh \d+|(\.\/)?gradlew( [\w:.=-]+)*|gradle( [\w:.=-]+)*)$/;
 function recortar(cmd) {
   if (typeof cmd !== 'string' || !PATRON.test(cmd)) return null;
   if (/^\s*set -o pipefail; \( /.test(cmd)) return null; // ya envuelto
-  // el comando propio ya recorta o redirige si tras la parte que coincide hay '|' o '>'
-  const i = cmd.search(PATRON);
-  const resto = cmd.slice(i);
-  if (/[|>]/.test(resto.replace(/\|\||&&|2>&1|>&2/g, ''))) return null;
+  // Revisora UD1NQ: el gancho responde «allow»; solo envuelve un comando SIMPLE de la lista (sin ; & | > < $ ` ni saltos),
+  // para no aprobar de paso otro comando pegado (p. ej. «rm …; node tests/sim/zona.js»). Con tubo propio tampoco se toca.
+  if (!SEGURO.test(cmd.trim())) return null;
   return 'set -o pipefail; ( ' + cmd + ' ) 2>&1 | tail -n 100';
 }
 function manejar(entrada) {
