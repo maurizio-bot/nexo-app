@@ -97,6 +97,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    retrabajo por rojas evitables) SIN frenar el trabajo: ni pausas ni ítems dejados; el ritmo de ítems y APK se mantiene o sube
    (corrección del dueño 15:41 MX). Total de las 4 sesiones: $4/h. (e) El validador solo despierta con algo que validar.
    (f) La revisora manda cada hora al coordinador el $/h por sesión.
+20. **LA REVISORA PASA LAS REGLAS (dueño 20-12 16:00 MX, permanente):** toda regla u orden nueva la pasa la revisora ELLA MISMA a A, B
+   y validador en el mismo turno en que la escribe, y vigila que la cumplan. Nunca pide al dueño ni al coordinador que avise a nadie.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
