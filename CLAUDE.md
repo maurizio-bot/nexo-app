@@ -7,7 +7,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, despertador). Aquí solo el «qué».**
 
 ## Siempre
-- **Todo en español**, en silencio. Horas en hora de México (UTC−6). Modelo: solo Fable u Opus.
+- **Todo en español**, en silencio. Horas en hora de México (UTC−6). Modelo: solo Fable u Opus (también relevos;
+  `freno_ctx.js --arranque --modelo` sale ≠0 con otro) [candado: tests/sim/freno_ctx.js].
 - **Nexbeat = TODOS los caminos** (BT, Wi-Fi, Wi-Fi Direct, internet, puente…): nunca cerrar ni recortar caminos; se mide si cada uno
   FUNCIONA para arreglarlo; cambiar de camino solo con causa medida; que el mensaje llegue manda sobre el ahorro.
 - **Lo que el dueño reporta de pruebas reales es un hecho.** Ante una falla: causa raíz y solución robusta; el parche al final y dicho así.
@@ -49,8 +50,8 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    quien lleve > 10 min sin línea. (e) Menos gasto: arranque ligero, lecturas con subagentes (FOCO 4) ≤ 25 líneas, sin releer lo
    aprobado, relevo solo al tope (240k totales revisora, 250k A/B).
 12. **PRESUPUESTO (dueño 15-12 13:31 por coordinador):** plan semanal en ~75 %, renueva dom 20-12 02:00 MX: ~0,22 %/h de media
-   (hoy 1–2 %/h: bajar 4–8×). (a) Pendientes S y F en orden estricto de gravedad: lo más grave hecho primero. (b) Relevos de A y B
-   arrancan en sonnet; revisora y validador en opus; el validador solo trabaja con «PIDE CONF». (c) Revisar solo el diff y sus pruebas;
+   (hoy 1–2 %/h: bajar 4–8×). (a) Pendientes S y F en orden estricto de gravedad: lo más grave hecho primero. (b) Toda sesión (A, B,
+   revisora, validador y relevos) en Opus o Fable (`freno_ctx.js --arranque --modelo`; 20-12: una sola versión); el validador solo trabaja con «PIDE CONF». (c) Revisar solo el diff y sus pruebas;
    nada de archivos completos ni re-revisar lo aprobado; subagentes solo si ahorran contexto (≤ 25 líneas). (d) CI solo con zona verde;
    cero reintentos a ciegas. (e) send_later ≥ 15 min; mensajes entre sesiones de una línea. (f) Cada línea de estado lleva el ctx; el
    coordinador mide el gasto cada hora.
@@ -59,7 +60,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    CI; lista de lotes por gravedad en TRASPASO. (b) Cada APK lleva TODO lo verde + APR (mín. 1 S y 1 F si existen), cada ~60–90 min; no
    se espera pareja. (c) Prohibido sleep/poll en bash dentro del turno: zona en segundo plano (su aviso de fin despierta; sin send_later
    para zona) y send_later ≥ 15 min solo para CI; fin con «.». (d) CONF por lote y solo seguridad, cripto y caminos (UI pura sin
-   caminos no pide); un PIDE CONF por APK. (e) Revisar solo el diff nuevo. (f) Relevos A/B en sonnet, arranque con TRASPASO «Ahora» +
+   caminos no pide); un PIDE CONF por APK. (e) Revisar solo el diff nuevo. (f) Relevos A/B en Opus/Fable, arranque con TRASPASO «Ahora» +
    su lote. (g) Aviso de APK publicada al coordinador: número, ítems, F hechos/31, S hechos/26, ctx. (h) Si no alcanza: lotes
    restantes × costo medio al coordinador; el dueño corta por gravedad. Nada de bajar pruebas ni robustez.
 14. **INTEGRACIÓN Y DISEÑO PRIMERO (dueño 16-12 01:55 UTC por coordinador):** terminar L1–L9 sin rojos ni retrabajo. (a) Todo lote
