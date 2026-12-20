@@ -195,7 +195,8 @@ export var BLE_LINK_VIEW_METHODS = {
       n++;
       // CAMBIOS 3: el anuncio que reaparece y el BT encendido no prueban que su APP conteste → sin espera pero la vuelta es UNA prueba
       // (n = 1); su app saludando (Peer ready) sí: fuera la espera entera
-      if (senal === 'peer_ready') map.delete(k); else map.set(k, { n: 1, until: 0, timer: null, cam: bo.cam });
+      // (CAMBIOS deb6ecb a: sigue «dormido» hasta su ✓, así la prueba que falle se rearma sola; advAt para no repetir por anuncio)
+      if (senal === 'peer_ready') map.delete(k); else map.set(k, { n: 1, until: 0, timer: null, cam: bo.cam, dormido: true, advAt: now });
       console.log('[BLEInterface] ' + k + ' da señal de vida (' + senal + '): fuera la pausa del Bluetooth, reintento lo pendiente'); // i18n-ok: registro
       if (typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(k); } catch (e) {} }
     };

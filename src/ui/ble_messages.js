@@ -257,7 +257,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       else if (run.ok > 0 || ((run.noAck === 0 || run.other > 0) && !((self._resendBackoff.get(nxKey) || {}).dormido))) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n++; b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común
+        b.n = Math.min(b.n + 1, 8); b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común (deb6ecb b: n con tope)
         self._resendBackoff.set(nxKey, b);
         // Z dormido (CAMBIOS 2): la prueba no confirmó → la siguiente se arma sola (sin red ni avisos nadie más despierta la vuelta)
         if (b.dormido && !b.timer) b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, b.until - Date.now() + 50);
