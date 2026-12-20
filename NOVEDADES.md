@@ -45,6 +45,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3555 (20-12-2026)
+- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
+
 ### APK 3552 (20-12-2026)
 - Tu copia en Google ya no se abre con un solo contacto.
 

@@ -1,6 +1,6 @@
 {
  "_": "Fase 2 de Bluetooth: vectores comunes de la máquina del enlace por contacto. Los corren LinkFsmTest.kt (LinkFsm.kt) y tests/sim/linkvec.js (tests/sim/link_fsm.js). Cada paso: ev = [evento, argumentos…] (el último es la hora), emit = contactos avisados (en orden), acts = lo demás que la máquina manda hacer («lp <dirección> <contacto o -> <id>», «cut <dirección> <motivo>»), wake = cuándo quiere que la despierten (0 = nunca), snap = campos de la foto de cada contacto a esa hora (o a «at»); en «lpTarget», ret = lo que devuelve. Se generan con tests/sim/linkvec_gen.js (semilla 0: los id de las preguntas son 00000001, 00000002…).",
- "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_VERIFY_SLOW_MS":18000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"DUP_RSSI_DB":6,"T_JUMP_MS":10000,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
+ "conf": {"MTU_MIN":23,"NEAR_SEEN_MS":120000,"NEAR_DROP_MS":60000,"SHORT_LIFE_MS":60000,"CODED_NEAR_MS":20000,"T_VERIFY_MS":6000,"T_VERIFY_SLOW_MS":18000,"T_QUIET_MS":15000,"T_DUP_QUIET_MS":3000,"LP_FAILS":2,"DUP_RSSI_DB":6,"T_JUMP_MS":10000,"JUMP_MAX":3,"T_ANON_MS":400,"T_ID_RETRY_MS":30000,"T_CUT_RETRY_MS":5000,"T_AWAKE_MS":15000,"T_AWAKE_STALE_MS":60000,"LP_RTT_N":5},
  "campos": ["nx","state","ready","link","role","mac","mtu","mtuExplicit","coded","near","seenAt","rssi","readySince","heardAt","links","all","awake","awakeAt","rttMs","lostWhy","lostAt","idFail"],
  "casos": [
   {
@@ -643,6 +643,41 @@
     {"ev":["tick",3653181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":3659181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["tick",3659181],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":3665181,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true}}},
     {"ev":["tick",3665181],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":3670181,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+   ]
+  },
+  {
+   "nombre": "S23b (#48, F1 E2): en Doze el tick llega SIEMPRE 60 s tarde y el par está muerto: 3 gracias por salto y luego los plazos cuentan → corte medio_muerto (antes: preguntaba para siempre sin cortar)",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
+    {"ev":["tick",82100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":88100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",148100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":154100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",214100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":220100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",280100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":286100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",346100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb medio_muerto","cut aaaaaaaaaa02 medio_muerto"],"wake":351100,"snap":{"nxbbbbbbbb":{"state":"SIN_ENLACE","lostWhy":"medio_muerto"}}}
+   ]
+  },
+  {
+   "nombre": "S23c (#48, F1 E2): plazos siempre 60 s tarde pero el par contesta tras cada pregunta: la respuesta pone las gracias a cero → nunca se corta",
+   "my": "nxaaaaaaaa",
+   "pasos": [
+    {"ev":["sync",[{"mac":"AA:AA:AA:AA:AA:02","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}],[],1000],"emit":["nxbbbbbbbb"],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000001"],"wake":7000},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000001","ok",true,1100],"emit":["nxbbbbbbbb"],"acts":["note aaaaaaaaaa02 nxbbbbbbbb listo"],"wake":16100,"snap":{"nxbbbbbbbb":{"state":"LISTO"}}},
+    {"ev":["tick",16100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000002"],"wake":22100},
+    {"ev":["tick",82100],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000003"],"wake":88100},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000003","ok",true,82180],"emit":[],"acts":[],"wake":97180,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":""}}},
+    {"ev":["tick",97180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000004"],"wake":103180},
+    {"ev":["tick",163180],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000005"],"wake":169180},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000005","ok",true,163260],"emit":[],"acts":[],"wake":178260,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":""}}},
+    {"ev":["tick",178260],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000006"],"wake":184260},
+    {"ev":["tick",244260],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000007"],"wake":250260},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000007","ok",true,244340],"emit":[],"acts":[],"wake":259340,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":""}}},
+    {"ev":["tick",259340],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000008"],"wake":265340},
+    {"ev":["tick",325340],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 00000009"],"wake":331340},
+    {"ev":["lpAck","AA:AA:AA:AA:AA:02","00000009","ok",true,325420],"emit":[],"acts":[],"wake":340420,"snap":{"nxbbbbbbbb":{"state":"LISTO","ready":true,"lostWhy":""}}},
+    {"ev":["tick",340420],"emit":[],"acts":["lp aaaaaaaaaa02 nxbbbbbbbb 0000000a"],"wake":346420}
    ]
   },
   {

@@ -203,7 +203,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
             if (characteristic.uuid == NexoBleSpec.RX_CHARACTERISTIC_UUID) {
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     remLog("WARN", "GATT_CLIENT_CB", "onCharacteristicWrite FAILED $address status=$status")
-                }
+                } // F1 E2 (CAMBIOS 5009bf8): una escritura OK NO entra a LinkFsm (ni oído ni gracias): la de la propia `lp` las reiniciaría
                 mainHandler.post { onWriteDone(macNormLocal) }
             }
         }

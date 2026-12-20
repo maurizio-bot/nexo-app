@@ -76,6 +76,7 @@ internal fun NexoBlePlugin.attachLinkSink() {
     LinkHost.sink = { s -> notifyListenersExt("onContactLink", linkJson(s)) }
     LinkHost.actor = { a -> linkAct(a) }
     LinkHost.timer = { ms -> linkArm(ms) }
+    LinkHost.awake = { on -> lpWakeHold(on) }
     LinkHost.saver = { txt -> linkMemSave(txt) }
     linkMemLoadOnce()
 }

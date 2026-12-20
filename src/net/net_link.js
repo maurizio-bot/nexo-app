@@ -32,6 +32,7 @@
  *   sigue cifrado de extremo a extremo hasta que la app lo recoge.
  * Relés de prueba: window.NEXO_NET_RELAYS. Relé PROPIO (3151): OWN_RELAYS / window.NEXO_OWN_RELAYS (net_own.js).
  */
+import { oidoFresco, OIDO_NET_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
@@ -305,6 +306,11 @@ export class NetLink {
   // archivos y fotos no (filesOk/mailboxFilesOk): quedan ⏳ hasta tener internet propio o un camino directo.
   _realOpenCount() { var n = 0; this.relays.forEach(function(r) { if (r.open && !r.gw) n++; }); return n; }
   gwOnly() { return this._openCount() > 0 && this._realOpenCount() === 0; }
+  // F1 E1: ¿lo oí hace poco, por reloj real? (no por el timer del tick, que el SO congela). Solo lo usa el ORDEN del ruteo (_rutaHechos).
+  oidoAhora(nexoId) {
+    var p = this.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
+    return oidoFresco(rx, now, rx && typeof this._deafMs === 'function' ? this._deafMs(rx, now) : 0, OIDO_NET_MS);
+  }
   canReach(nexoId) {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // 14 E6b: canReach solo dice «llego» (up + pair + relé suyo abierto). La política «este internet es el mismo Bluetooth»
