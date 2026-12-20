@@ -110,7 +110,8 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    bisección por ítem, revierte solo ese y sigue; un rojo nunca frena el tren. (3) Hora fija: a los :40 la revisora junta todo lo de CI
    verde + APR, zona + CI, y publica a la hora en punto; si a los :40 no hay nada nuevo verde, aviso al coordinador y reasigna para la
    hora siguiente. (4) Ítems ≤ 45 min: A y B parten lo más grande en piezas que se prueben solas. (5) Cada hora al coordinador: número de
-   APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`.
+   APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`. PRUEBA (dueño 20-12 17:35 MX): hasta 21-12
+   01:00 UTC el tope de 16/19 es $15/h total ($3,75 por sesión, `freno_ctx.js` ya lo aplica); después vuelve a $4/h.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
