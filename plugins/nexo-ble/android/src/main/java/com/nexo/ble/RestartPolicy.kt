@@ -16,6 +16,8 @@ object RestartPolicy {
     // La alarma de vigilancia (intent explícito al receptor, que no está exportado: solo la puede mandar NEXO o el sistema)
     const val ACTION_WATCHDOG = "com.nexo.ble.action.VUELVE_SOLA"
     // #95 (dueño 20-12): quitar NEXO de Recientes. BleService.onTaskRemoved programa este reinicio (mismo receptor, mismo camino)
+    // #90 (b): el sistema entrega aquí los hallazgos del escaneo por PendingIntent (PendingScan), con la app muerta
+    const val ACTION_BLE_SCAN = "com.nexo.ble.action.ESCANEO_SISTEMA"
     const val ACTION_TASK_REMOVED = "com.nexo.ble.action.QUITADA_RECIENTES"
     // Extra del intent a BleService: por qué vuelve (nombre de Reason). Sin él, es un arranque normal (la app o el toque FCM).
     const val EXTRA_REASON = "nexo_restart_reason"
@@ -25,6 +27,7 @@ object RestartPolicy {
         UPDATE("una actualización de Nexbeat"),
         WATCHDOG("un cierre del sistema (alarma de vigilancia)"),
         TASK_REMOVED("quitarla de Recientes"),
+        BLE_SCAN("un vecino NEXO cerca (escaneo del sistema)"),
     }
 
     fun reasonOf(action: String?): Reason? = when (action) {
@@ -32,6 +35,7 @@ object RestartPolicy {
         ACTION_UPDATED -> Reason.UPDATE
         ACTION_WATCHDOG -> Reason.WATCHDOG
         ACTION_TASK_REMOVED -> Reason.TASK_REMOVED
+        ACTION_BLE_SCAN -> Reason.BLE_SCAN
         else -> null
     }
     fun reasonByName(name: String?): Reason? = Reason.values().firstOrNull { it.name == name }
@@ -74,4 +78,9 @@ object RestartPolicy {
     // (ForegroundServiceStartNotAllowedException, capturada en el receptor: se reintenta con el siguiente toque o la vigilancia)
     fun useExactAlarm(sdk: Int, canExact: Boolean): Boolean = sdk < 31 || canExact
     const val TASK_DELAY_MS = 1_000L
+
+    // #90 d1 (CONF validador): arrancar el servicio desde un aviso de escaneo SOLO con la exención de batería (Android 12+); sin ella
+    // (o si Android lo niega) trabajo corto (repaso de bandeja + alarma de hoy) y se anota. La alarma exacta NO sirve de respaldo.
+    enum class Wake { SERVICE, SHORT }
+    fun wakeMode(reason: Reason, sdk: Int, exempt: Boolean): Wake = if (reason == Reason.BLE_SCAN && sdk >= 31 && !exempt) Wake.SHORT else Wake.SERVICE
 }

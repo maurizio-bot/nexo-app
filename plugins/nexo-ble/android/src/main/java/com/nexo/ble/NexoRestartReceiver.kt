@@ -127,8 +127,16 @@ class NexoRestartReceiver : BroadcastReceiver() {
         when (RestartPolicy.step(configured(ctx), alive)) {
             RestartPolicy.Step.STOP -> cancel(ctx)
             // 3280: NEXO viva: de paso, un repaso de la bandeja de salida (lo que ya está en el buzón de internet se busca por Bluetooth a este ritmo)
-            RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) try { OutboxWake.fired(ctx) } catch (e: Throwable) { } }
-            RestartPolicy.Step.START -> { schedule(ctx); start(ctx, reason) }
+            RestartPolicy.Step.REARM -> { schedule(ctx); PendingScan.arm(ctx, force = false); if (reason == RestartPolicy.Reason.WATCHDOG) try { OutboxWake.fired(ctx) } catch (e: Throwable) { } }
+            RestartPolicy.Step.START -> {
+                schedule(ctx)
+                val exempt = try { (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(ctx.packageName) == true } catch (e: Throwable) { false }
+                if (RestartPolicy.wakeMode(reason, Build.VERSION.SDK_INT, exempt) == RestartPolicy.Wake.SHORT) {
+                    // sin exención: no se intenta el servicio (Android 12+ lo niega); trabajo corto y se anota para medirlo
+                    noteOutcome(ctx, reason, "sin exención de batería: solo la alarma de vigilancia")
+                } else start(ctx, reason)
+                PendingScan.arm(ctx, force = reason != RestartPolicy.Reason.BLE_SCAN)   // un hallazgo ya entregado no se repite (FIRST_MATCH): re-alta para el siguiente mensaje
+            }
         }
     }
 

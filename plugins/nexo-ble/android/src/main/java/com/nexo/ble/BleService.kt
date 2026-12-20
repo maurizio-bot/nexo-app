@@ -187,6 +187,7 @@ class BleService : Service() {
         // La alarma de vigilancia (cada ~15 min) la programa el servicio al arrancar, en cuanto NEXO tiene cuenta (NEXO ID guardado);
         // otra vez cuando la app le da el NEXO ID (cuenta nueva o recuperada con el servicio ya en marcha)
         if (!watchdogArmed || !nexoId.isNullOrEmpty()) watchdogArmed = NexoRestartReceiver.arm(this)
+        PendingScan.arm(this, force = false)   // #90 (b): el sistema entrega los vecinos NEXO aunque el proceso muera (re-arma cada ~5 min)
         // 3192 (#87, dueño 17-11 «Ok» a guardar cifrada la configuración): sin la app viva en este proceso (proceso nuevo: vuelta sola,
         // toque FCM o Android reinició el servicio) el servicio no escuchaba internet: ahora la escucha arranca desde lo guardado y
         // cifrado (NetBgHome; lee archivos y el Keystore: en otro hilo). Con la app viva no hace nada (la maneja ella). Si el servicio no
