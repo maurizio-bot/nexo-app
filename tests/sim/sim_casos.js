@@ -61,6 +61,29 @@ module.exports = [
       return r;
     },
   },
+  {
+    id: 'S4_fondo_net_sin_oir', diag: '#20 (ENL NET vivo ~18 min sin oír con la app en fondo; ruteo eligió net.relay)', lote: 'F1',
+    // A en fondo con el JS congelado (sin tick): B calla sin «me voy»; a los 20 min, al LEER, internet a B no cuenta como camino
+    async run(w, A, B) {
+      const r = {};
+      r.antes_net = (await w.waitFor(() => enLinea(w, A, B) && A.bi._rutaHechos(B.id).net === true, 20000)) !== null;
+      w.offline(B); await w.sleep(300);
+      A.setVis('hidden'); await w.sleep(300);
+      w.reloj.saltar(4 * MIN);
+      r.callado_4min_net_sigue = A.bi._rutaHechos(B.id).net === true; // < 300 s no se da por caído (condición 1 de la revisora)
+      w.reloj.saltar(16 * MIN);
+      r.leer_sin_tick_net_falso = A.bi._rutaHechos(B.id).net === false && A.net.canReach(B.id) === false;
+      w.online(B); B.setVis('visible'); A.setVis('visible');
+      r.vuelve_s = await w.waitFor(() => A.bi._rutaHechos(B.id).net === true, 20000);
+      r.oido_de_nuevo_cuenta = r.vuelve_s !== null;
+      // sin duplicados al cambiar de camino (condición 3): un texto de A tras volver llega UNA vez
+      await w.openChatWith(A, ['B', 'A']); w.sendText(A, 's4 uno'); await w.closeChat(A);
+      const cuenta = async () => (await B.win.vaultLoadMessages(A.id)).filter((m) => !m._own && String(m.content).indexOf('s4 uno') >= 0).length;
+      r.llega_s = await w.waitFor(async () => (await cuenta()) >= 1, 20000); await w.sleep(3000);
+      r.una_sola_vez = (await cuenta()) === 1;
+      return r;
+    },
+  },
   // Pendientes: cada uno nombra el lote que lo pasa a run() con su prueba roja
   { id: 'wifi_apagado_en_vuelo', diag: 'Wi-Fi se apaga con un envío en vuelo (cambio de camino)', lote: 'F2', pendiente: true },
   { id: 'wd_parado_1', diag: '#14 #31 WD parado en 1 % (3536)', lote: 'F2', pendiente: true },
