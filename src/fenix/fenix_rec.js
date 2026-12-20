@@ -614,7 +614,7 @@ export var fenixRecMixin = {
     if (pz) r.pz[o] = pz; else delete r.pz[o];
     var sig = _pzSig(pz), gs = {}, ng = 0;
     Object.keys(pcs).sort(function(a, b) { return ((pcs[a].net ? 1 : 0) - (pcs[b].net ? 1 : 0)) || ((pcs[a].at || 0) - (pcs[b].at || 0)); }).forEach(function(k) {
-      var c = pcs[k]; if (c.net && !(sig && c.pz && _pzSig(c.pz) === sig)) return;
+      var c = pcs[k]; if (c.net) return; // P1 S1 e2 (validador 20-12): la lista de un trozo por internet no manda 'fq' a nadie (claves gratis: fuga y amplificación); solo la de cerca
       (c.gs || []).forEach(function(g) { if (!gs[g] && ng < REC_GS_MAX) { gs[g] = 1; ng++; } });
     });
     if (ng) r.gs[o] = gs; else delete r.gs[o];
