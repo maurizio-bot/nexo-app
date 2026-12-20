@@ -113,7 +113,14 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await closeChat(P.A);
   await sleep(20000); // los envíos se rinden (sin confirmar) y quedan pendientes
   const z0 = bytesToC(), zl0 = logs.length;
-  await sleep(150000);
+  // Traza de Z (B33 20-12, rojo #3548 bimodal 24 k / 72–81 k): bytes a C cada 5 s y, donde sube, qué dijo A de C en ese tramo
+  r.Z_traza = [];
+  for (let k = 0, b0 = z0, l0 = logs.length; k < 30; k++) {
+    await sleep(5000);
+    const b1 = bytesToC(), d = b1 - b0;
+    if (d > 0) r.Z_traza.push((k * 5 + 5) + 's +' + d + ' ' + logs.slice(l0).filter((l) => /\[A\]/.test(l) && (l.indexOf(id('C')) >= 0 || /START msgId|Resume|Reenviando|prueba/.test(l))).slice(0, 4).map((l) => l.slice(l.indexOf('[A]') + 9, l.indexOf('[A]') + 95)).join(' | '));
+    b0 = b1; l0 = logs.length;
+  }
   r.Z_bytes_a_C_150s = bytesToC() - z0;
   const zLogs = logs.slice(zl0);
   r.Z_vueltas = zLogs.filter((l) => /\[A\].*Reenviando \d+ pending para nx/i.test(l) && l.indexOf(id('C')) >= 0).length;
