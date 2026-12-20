@@ -94,6 +94,9 @@ object RestartPolicy {
     fun fgsExempt(plan: TaskPlan): Boolean = plan == TaskPlan.EXACT
     // Al recibir la alarma: si entretanto el usuario lo apagó, no arranca (las demás razones siguen su camino de siempre)
     fun taskReceive(userOff: Boolean, reason: Reason): Boolean = !(userOff && reason == Reason.TASK_REMOVED)
+    // s20-uoff (CONF 732dde0b u1–u4): Nexbeat apagado por el usuario (user_off) no lo arranca NINGÚN aviso (vigilancia de 15 min,
+    // reinicio del teléfono, actualización ni Recientes): STOP = cancela la alarma. Encenderlo (PluginScan setUserOff(false)) la rearma.
+    fun tickPlan(configured: Boolean, userOff: Boolean, alive: Boolean): Step = if (configured && userOff) Step.STOP else step(configured, alive)
     // FGS negado al volver de Recientes: se reintenta por el mismo camino (taskPlan), así que el tope de 3/60 s lo acota
     fun retryOnFgsDenied(reason: Reason): Boolean = reason == Reason.TASK_REMOVED
 }

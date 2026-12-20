@@ -39,7 +39,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         fun setUserOff(ctx: Context, off: Boolean) {
             try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_USER_OFF, off).apply() } catch (e: Throwable) { }
         }
-        private fun userOff(ctx: Context): Boolean = try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_USER_OFF, false) } catch (e: Throwable) { false }
+        fun userOff(ctx: Context): Boolean = try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_USER_OFF, false) } catch (e: Throwable) { false }
 
         private fun configured(ctx: Context): Boolean {
             val f = File(ctx.filesDir, RestartPolicy.NEXO_ID_FILE)
@@ -136,10 +136,9 @@ class NexoRestartReceiver : BroadcastReceiver() {
         val reason = RestartPolicy.reasonOf(intent?.action) ?: return
         val ctx = context.applicationContext ?: context
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
-        if (!RestartPolicy.taskReceive(userOff(ctx), reason)) return
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
-        when (RestartPolicy.step(configured(ctx), alive)) {
-            RestartPolicy.Step.STOP -> cancel(ctx)
+        when (RestartPolicy.tickPlan(configured(ctx), userOff(ctx), alive)) {
+            RestartPolicy.Step.STOP -> { if (configured(ctx) && userOff(ctx)) nlog(ctx, "INFO", "Aviso ${reason.why}: Nexbeat apagado por el usuario, no se arranca"); cancel(ctx) }
             // 3280: NEXO viva: de paso, un repaso de la bandeja de salida (lo que ya está en el buzón de internet se busca por Bluetooth a este ritmo)
             RestartPolicy.Step.REARM -> { schedule(ctx); if (reason == RestartPolicy.Reason.WATCHDOG) try { OutboxWake.fired(ctx) } catch (e: Throwable) { } }
             RestartPolicy.Step.START -> { schedule(ctx); start(ctx, reason) }
