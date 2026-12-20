@@ -1,15 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "1b19835b-d339-55ae-aa49-8c55bcf5aff8",
-   "tema": "f1sim",
-   "archivos": [
-    "src/",
-    "plugins/",
-    ".gitignore"
-   ],
-   "at": "2026-12-20T23:54:50.968Z",
-   "vivo": "2026-12-20T23:54:50.968Z"
-  }
- ]
+ "paquetes": []
 }
