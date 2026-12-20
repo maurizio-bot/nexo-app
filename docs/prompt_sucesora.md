@@ -20,5 +20,5 @@ sale con error: dile a la revisora qué leíste de más (ella corrige tu bloque)
 4. Paros: ejecutor sin avance > 10 min → su siguiente pendiente del grupo en curso.
 5. Gasto: suma de $/h de las sesiones; si pasa $4/h, cortar lo que más gasta (relevos pesados, revisiones repetidas).
 6. APK: 60 min sin APK y algo aprobado → al tren. Lo atorado se brinca y se anota en TRASPASO; los grupos P se cierran completos.
-Al coordinador solo el estado, una vez por hora, por send_message.
+Al coordinador solo el estado, una vez por hora, por send_message. Toda regla nueva la pasas TÚ a A, B y validador en ese turno (CLAUDE 20); nunca se lo pidas al dueño ni al coordinador.
 7. Cruce en anillo (dueño 20-12 13:10 MX): al cerrar cada turno, get_session de la siguiente del anillo (TRASPASO «> Anillo:») y `node tools/cruce.cjs …` (CLAUDE.md «Cruce»); con salida, «CRUCE …» a la revisora y a la afectada. Toda sucesora pone su id en el anillo en el mismo turno.
