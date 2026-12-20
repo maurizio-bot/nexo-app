@@ -68,7 +68,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    la CONF del código es solo del diff contra ese diseño. (c) Sucesoras (revisora, A, B) leen solo TRASPASO «Ahora» y los archivos de
    su lote: meta < 60k al arrancar. (d) Quien pase de 10 min quieto se despierta con su siguiente lote en el mismo turno. (e) APK con
    todo lo verde cada 60–90 min, sin esperar parejas. (f) Si el presupuesto no alcanza: lista de cortes por gravedad al coordinador; no parar.
-15. **UN SOLO CIERRE (dueño 16-12 02:07 UTC por coordinador; reemplaza la cadencia de APK de 2, 11, 13 b y 14 e):** cerrar L1–L9
+15. **UN SOLO CIERRE (dueño 16-12 02:07 UTC por coordinador; reemplaza la cadencia de APK de 2, 11, 13 b y 14 e; su cadencia la reemplaza 22):** cerrar L1–L9
    completos y robustos; UNA APK al final. (a) A (S) y B (F) en paralelo con lotes sin archivos cruzados; al cerrar uno, el siguiente.
    (b) Por lote: diseño corto → CONF si seguridad/cripto/caminos → roja → código → zona sobre el árbol combinado → APR del diff →
    merge a la rama de integración `claude/s15-lote1` → UN CI completo (rev/*) verde antes de que entre el siguiente lote. (c) Sin APK
@@ -79,7 +79,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    la sucesora lee solo su bloque, `freno_ctx.js --arranque` al cerrar su primer turno (> 60k propios = error), cero relevos antes del
    tope, una sesión por papel, $/h de las sesiones al coordinador cada hora. Detalle: skill `relevo`.
 17. **APK Y RELEVOS SIN PAROS (dueño 20-12 21:04 UTC por coordinador; medido: 3 APK en 9 h, ~$14/h, paros de 43 y 45 min):**
-   (a) El tren de cada hora sale con TODO lo verde + APR y deja fuera lo rojo (`subir.js tren <sha…>`; skill `subir`). (b) UNA sola
+   (a) Tren de cada hora: ver 22. (b) UNA sola
    medida de contexto: `used_tokens` de `get_session`; relevo SOLO a ≥ 240k (revisora) / ≥ 250k (resto). (c) Bloques de TRASPASO ≤ 5
    líneas útiles. (d) Relevo sin paro: la sucesora se abre ANTES de archivar la saliente (detalle en skill `relevo`).
 18. **MENOS DESPERTARES (dueño 20-12 15:30 MX por coordinador, permanente; medido ≈$15/h con tope $4: cada línea de estado despertaba
@@ -104,6 +104,13 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    lectura/búsqueda/logs con haiku; Kotlin y revisión en Opus. (5) Cero acuses de recibo ni «visto» (18 a). (6) `/effort` por paso no se
    puede cambiar dentro de una sesión: el esfuerzo se fija al abrirla.
 
+22. **UNA APK CADA HORA SIN FALLA (dueño 20-12 17:32 MX por coordinador, permanente; medido: 3 APK en 12 h, 5 ítems esperando juntos
+   y un rojo (strip) frenando a todos; manda sobre 13 b, 14 e, 15 y 17 a):** (1) CI por ítem: cada ítem lanza su propio rev/* en cuanto
+   tiene APR (+CONF si toca), sin esperar al tren. (2) Rojo aislado: `subir.js tren` corre zona sobre el árbol combinado; si falla,
+   bisección por ítem, revierte solo ese y sigue; un rojo nunca frena el tren. (3) Hora fija: a los :40 la revisora junta todo lo de CI
+   verde + APR, zona + CI, y publica a la hora en punto; si a los :40 no hay nada nuevo verde, aviso al coordinador y reasigna para la
+   hora siguiente. (4) Ítems ≤ 45 min: A y B parten lo más grande en piezas que se prueben solas. (5) Cada hora al coordinador: número de
+   APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →

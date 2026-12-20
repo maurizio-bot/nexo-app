@@ -16,6 +16,7 @@ description: Usar al probar con zona.js, hacer commit, subir una rama rev/* con 
 - **Candado B7 (`candado.js`, máx. 3 patrones por paquete, dueño 20-12): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
 - **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (todo lo listo, ver FOCO 13); cada ~60–90 min entre APK (si pasa, la revisora anota causa y arreglo).
+- **Hora fija (FOCO 22):** rev/* propio por ítem al tener APR(+CONF); a los :40 `subir.js tren <sha…>` con lo verde + APR → zona combinada (rojo: bisección por ítem, fuera solo ese) → CI → publicar a la hora en punto; nada nuevo verde a los :40 → aviso al coordinador y reasignar.
 - **Tren de cada hora (FOCO 17 a, dueño 20-12 21:04 UTC; medido: 3 APK en 9 h, ~$14/h, paros de 43 y 45 min):** sale con TODO lo verde +
   APR y deja fuera lo rojo: `node tests/sim/subir.js tren <sha…>` junta por ítem (CI verde de su rev/* + APR; rojo, sin APR o choque →
   fuera con motivo) y un rojo no frena a los demás.
