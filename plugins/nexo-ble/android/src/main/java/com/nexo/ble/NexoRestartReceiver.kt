@@ -32,6 +32,14 @@ class NexoRestartReceiver : BroadcastReceiver() {
         private const val KEY_FAILS = "fails"   // fallos seguidos (para no llenar el registro)
         private const val REQ_WATCHDOG = 4700
         private const val REQ_TASK = 4701
+        private const val KEY_USER_OFF = "user_off"   // CAMBIOS 16:30 (2): el usuario apagó Nexbeat (botón de visibilidad)
+
+        // Marca explícita: la pone el apagado del usuario (stopAdvertising con user=true, no la pausa de la cámara) y la borra
+        // cualquier encendido. Con ella, quitar NEXO de Recientes no la rearranca.
+        fun setUserOff(ctx: Context, off: Boolean) {
+            try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_USER_OFF, off).apply() } catch (e: Throwable) { }
+        }
+        private fun userOff(ctx: Context): Boolean = try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_USER_OFF, false) } catch (e: Throwable) { false }
 
         private fun configured(ctx: Context): Boolean {
             val f = File(ctx.filesDir, RestartPolicy.NEXO_ID_FILE)
@@ -71,18 +79,23 @@ class NexoRestartReceiver : BroadcastReceiver() {
         // 3 en 60 s (SharedPreferences) para no entrar en bucle. Sin cuenta configurada no hace nada. Devuelve true si se programó.
         fun scheduleAfterTaskRemoved(ctx: Context): Boolean {
             try {
-                if (!configured(ctx)) return false
                 val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val now = System.currentTimeMillis()
                 val hist = (prefs.getString("task_hist", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }
-                if (!RestartPolicy.taskRestartAllowed(hist, now)) { nlog(ctx, "WARN", "Quitada de Recientes: demasiados reinicios seguidos, no se reprograma"); return false }
-                prefs.edit().putString("task_hist", (hist.filter { now - it < RestartPolicy.TASK_WINDOW_MS } + now).joinToString(",")).apply()
                 val am = ctx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+                val canExact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+                val plan = RestartPolicy.taskPlan(configured(ctx), prefs.getBoolean(KEY_USER_OFF, false), hist, now, Build.VERSION.SDK_INT, canExact)
+                when (plan) {
+                    RestartPolicy.TaskPlan.NO_ACCOUNT -> return false
+                    RestartPolicy.TaskPlan.USER_OFF -> { nlog(ctx, "INFO", "Quitada de Recientes: Nexbeat apagado por el usuario, no se rearranca"); return false }
+                    RestartPolicy.TaskPlan.CAPPED -> { nlog(ctx, "WARN", "Quitada de Recientes: demasiados reinicios seguidos, no se reprograma"); return false }
+                    else -> { }
+                }
+                prefs.edit().putString("task_hist", RestartPolicy.taskHistoryAfter(hist, now).joinToString(",")).apply()
                 val i = Intent(ctx, NexoRestartReceiver::class.java).setAction(RestartPolicy.ACTION_TASK_REMOVED)
                 val pi = PendingIntent.getBroadcast(ctx, REQ_TASK, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 val at = SystemClock.elapsedRealtime() + RestartPolicy.TASK_DELAY_MS
-                val canExact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-                if (RestartPolicy.useExactAlarm(Build.VERSION.SDK_INT, canExact)) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
+                if (plan == RestartPolicy.TaskPlan.EXACT) am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
                 else am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi)
                 nlog(ctx, "INFO", "Quitada de Recientes: reinicio programado" + if (canExact) "" else " (sin alarma exacta)")
                 return true
@@ -123,6 +136,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         val reason = RestartPolicy.reasonOf(intent?.action) ?: return
         val ctx = context.applicationContext ?: context
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
+        if (!RestartPolicy.taskReceive(userOff(ctx), reason)) return
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
         when (RestartPolicy.step(configured(ctx), alive)) {
             RestartPolicy.Step.STOP -> cancel(ctx)
@@ -140,6 +154,8 @@ class NexoRestartReceiver : BroadcastReceiver() {
         } catch (e: Throwable) {
             // Android 12+ sin exención: ForegroundServiceStartNotAllowedException
             noteOutcome(ctx, reason, "${e.javaClass.simpleName}: ${e.message}")
+            // CAMBIOS 16:30 (3): al volver de Recientes, reintento por el mismo camino (acotado por el tope de 3 en 60 s)
+            if (RestartPolicy.retryOnFgsDenied(reason)) try { scheduleAfterTaskRemoved(ctx) } catch (t: Throwable) { }
             return
         }
         // El teléfono despierto unos segundos (solo al arrancar, no al reprogramar): el servicio corre DESPUÉS de onReceive (en este

@@ -58,6 +58,7 @@ internal fun NexoBlePlugin.setAdvertisingDataImpl(call: PluginCall) {
 internal fun NexoBlePlugin.startAdvertisingImpl(call: PluginCall) {
     remLog("INFO", "ADVERTISING", "startAdvertising")
     val ctx = activity.applicationContext
+    NexoRestartReceiver.setUserOff(ctx, false)
     val bluetoothManager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
     val adapter = bluetoothManager.adapter
     if (adapter == null || !adapter.isEnabled) {
@@ -338,6 +339,8 @@ internal fun NexoBlePlugin.newAdvertiseCallback(): android.bluetooth.le.Advertis
 
 internal fun NexoBlePlugin.stopAdvertisingImpl(call: PluginCall) {
     val ctx = activity.applicationContext
+    // CAMBIOS #95b 16:30 (2): solo el apagado del usuario (user=true) marca «no rearrancar»; la pausa de la cámara no
+    if (call.getBoolean("user", false) == true) NexoRestartReceiver.setUserOff(ctx, true)
     try {
         isAdvertisingActive = false
         ctx.stopService(Intent(ctx, BleService::class.java))

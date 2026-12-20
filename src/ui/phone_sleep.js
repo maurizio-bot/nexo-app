@@ -94,8 +94,9 @@ export function sleepCheck() {
         return shown;
       });
     }
-    if (a.recents.length && _get('nexo_sleep_off_recents') !== '1') {
-      // #95 (c): UN aviso por marca, una sola vez (no cada día); solo avisa, no bloquea nada
+    if (a.recents.length) {
+      // #95 (c): UN aviso por marca, una sola vez (no cada día); solo avisa, no bloquea nada. Sin marca conocida la clave es
+      // «x»: en un mismo teléfono la marca no cambia, así que basta (CAMBIOS 16:30 (4): sin la clave muerta nexo_sleep_off_recents)
       return Promise.resolve(typeof pl.alertSettings === 'function' ? pl.alertSettings().catch(function() { return null; }) : null).then(function(s) {
         var key = 'nexo_sleep_brand_' + String((s && s.vendor) || 'x').toLowerCase().replace(/[^a-z0-9]/g, '');
         if (_get(key) === '1') return null;

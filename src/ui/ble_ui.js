@@ -145,7 +145,7 @@ export const BLE_UI_METHODS = {
         if (!self.nativePlugin) return Promise.resolve();
         var promise;
         if (self.isAdvertising) {
-          if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {}); else promise = Promise.resolve();
+          if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', { user: true }); else promise = Promise.resolve();
           if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); });
           self.isAdvertising = false;
         } else {
@@ -161,7 +161,7 @@ export const BLE_UI_METHODS = {
     if (!self.nativePlugin) return Promise.resolve();
     var promise;
     if (self.isAdvertising) {
-      if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {});
+      if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', { user: true });
       if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); });
       self.isAdvertising = false;
     } else {
