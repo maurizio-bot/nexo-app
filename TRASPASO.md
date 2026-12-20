@@ -4,12 +4,13 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWUrHi8waYqNjCaxXYK → A session_011rdCWT8QH8GbHY487CaYbh → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora (UrHi8 session_011rdCWUrHi8waYqNjCaxXYK desde 20-12 20:08 UTC; WhhacK la pasa, sin send_later por linaje 8)
-- ROJOS: RADIOLLAMADA bimodal 24k/72–82k (causa común a rev/cafde09 y rev/fed183a) → B36 busca causa raíz (hipótesis: cola nativa a C no se vacía en la pausa del dormido). NADA se relanza hasta su arreglo (cero rojos).
-- Listos y APR, esperan RADIOLLAMADA: s20-f1e3c 032d284 (B36, CONF ok) · s20-p1sc 86ca93d (A32, CONF ok) · E4a 3a13fab (falta ZONA OK).
-- #41 s20-41 560384f (A32): APR f90ec35; CAMBIOS validador c1 (markPeer: mismo MAC no reenvía al instante) + revisora: tocar aviso abre chat 'nexo_fenix' (debe abrir la tarjeta).
-- URGENTES del dueño (20-12 ~20:00): (1) fila de reacciones tapa acciones con mensaje más alto que la pantalla (msg_select.js _placeStrip; no regresión 3518→3555) → A32 primero. (2) llamada entrante sin timbre en 3555 → B36 (ruta FCM→NetBgHome.startWithoutApp→incomingCall; ojo d6e9ab6 NetBg.kt:635 publicar fuera del try). Al dueño se le pidió: app abierta/oculta/cerrada, si sale notificación muda o nada, y log.
-- Lista de pendientes por grupos: privado auditorias/ESTADO_PENDIENTES_20-12.md 1bdc60c, enviada al coordinador. Última APK 3555 17:18 UTC (atrasada por rojos). Sin send_later vivos.
+## Ahora — Revisora RELEVO (UrHi8 session_011rdCWUrHi8waYqNjCaxXYK sale 20-12 21:05 UTC, 155k propios; la sucesora la archiva)
+- Sesiones vivas: A33 session_011rdCWT8QH8GbHY487CaYbh · B37 session_011rdCWVmzGjwigaRMf4GrzB · validador session_011rdCWTEHEWahh8UxZ8uKE6 · coordinador session_011rdCWT7YC542QpMxZZ27D7. B36 y A33 duplicada archivadas (orden del dueño).
+- RADIOLLAMADA Z (B37, claude/s20-f1e3c): roja u8 f505834 + arreglo pauseBleDormido (zona verde 7046be0) + rojas u9–u11/z1/z3 y arreglos z1–z3 en zona. Diseño APR revisora + CONF 272f4cae. Falta: ZONA OK → APR del diff → rev/* → tren.
+- Tren en espera de RADIOLLAMADA (APR, y CONF si toca): s20-f1e3c 032d284 · s20-p1sc 86ca93d · #41 s20-41 ce854a6 (APR 4d2f628 + CONF 118933e8) · s20-strip 2e2458b (APR ba81ffd). E4a 3a13fab falta ZONA OK (B37 después).
+- G1 (A33, claude/s20-g1): diseño OK + CONF 3e57f21a; CAMBIOS (b) 2526daf en 1b2f224 (catch de _sendAhorro → Original; once sin miniatura, hermano WD l.~101). (a) y (c) en zona.
+- Timbre 3555 (llamada sin sonido): sin causa hasta que el dueño dé estado de la app y log. Regla 16 (gasto de relevos) 6459a55: pide a A33/B37 su freno_ctx --arranque.
+- Vigilante: send_later cada 15 min (trig_019z9TNuFqtyoMXeR4Fc8o41 a las 21:10 cae en esta sesión: reprograma el tuyo). $/h al coordinador cada hora.
 ## Ahora — A RELEVO (A32 session_011rdCWVM5pw7rAsz2scvv9u sale 20-12 ~20:30 UTC, 143k propios) — para A33
 - p1sc claude/s20-p1sc 86ca93d (rojo fed183a C6 = prueba; APR ab657f4 + CONF b55cb1f6). NO relanzar rev/* hasta que B36 cierre RADIOLLAMADA Z (causa común, también en cafde09); luego merge de su arreglo + zona (fenixcerca, radiollamada) → `subir.js revisar`.
 - #41 claude/s20-41 ce854a6: APR 4d2f628 + CONF 118933e8 (listo para el tren).
