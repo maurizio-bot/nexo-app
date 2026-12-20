@@ -116,7 +116,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
 23. **NADA SE PRUEBA DOS VECES (dueño 20-12 17:38 MX por coordinador; regla 14-12 reforzada; completa reuso_ci y 22):** (1) el
    validador revisa solo el diff nuevo desde su último CONF (`node tools/conf_diff.cjs <ítem> <sha>`) [candado: tools/conf_diff.cjs]; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
    combinarse y reusa el veredicto del resto (sello por sha/huella); (3) un sha o huella con CI verde no se relanza (`subir.js revisar` lo
-   niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte). (5) Toda regla
+   niega y manda a publicar) [candado: tests/sim/relanzar.js]; (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte). (5) Toda regla
    comprobable lleva la marca «candado» con su script y su fila en `docs/CANDADOS.md` (lo vigila `tests/sim/reglas.test.js`; CI rojo si falta); (2), (3) y el «solo
    relanzar tras rojo con commit nuevo» son de A35 (subir.js/zona.js) y se marcan al entrar.
 ## Roles y sesiones
