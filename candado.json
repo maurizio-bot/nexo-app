@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "aed7792f-2e64-5ee8-af1f-ea1b4f270fcd",
+   "tema": "p1sb",
+   "archivos": [
+    "src/",
+    "tests/",
+    "NOVEDADES.md"
+   ],
+   "at": "2026-12-20T17:47:12.018Z",
+   "vivo": "2026-12-20T17:47:12.018Z"
+  }
+ ]
 }
