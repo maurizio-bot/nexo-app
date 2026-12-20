@@ -29,6 +29,7 @@
  * para no dejar sin cuenta a quien recupera con una copia de antes; cada sincronización lo reescribe en v3.
  */
 import { fxPinA2 } from './fenix_regla.js';
+import { ShardCrypto } from './shard_crypto.js';
 export var FORMATO = 'nexbeat-copia';
 export var ITER = 600000;                 // PBKDF2-SHA256: lo recomendado hoy (OWASP 2023) para SHA-256
 export var BS_TROZO = 3900, BS_TROZOS = 14, BS_MAX = BS_TROZO * BS_TROZOS;
@@ -65,6 +66,38 @@ async function _candadoLlave3(factor, uso, nx) {
 }
 function _cat(a, b) { var o = new Uint8Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; }
 function _hexU8(h) { var o = new Uint8Array(h.length / 2); for (var i = 0; i < o.length; i++) o[i] = parseInt(h.substr(i * 2, 2), 16); return o; }
+
+/** S #6/S-2 (v4): umbral de W entre los guardianes = max(2, t) (nunca 1 guardián solo), sin pasar de n. n < 2: sin umbral (hace falta el PIN). */
+export function kwUmbral(n, t) { n = Number(n) || 0; return n < 2 ? 1 : Math.min(n, Math.max(2, Number(t) || 2)); }
+/** Reparte W (hex, 32 B) en n partes con umbral kwUmbral (Shamir, GF(2^8), como SLIP-39): [{ i: 1..n, v: hex }]. n = 1: la parte es W misma. */
+export function kwReparto(Whex, n, t) {
+  if (!/^[0-9a-f]{64}$/.test(Whex || '') || !(n >= 1 && n <= 255)) throw new Error('kw');
+  if (n < 2) return [{ i: 1, v: Whex }];
+  var sc = new ShardCrypto(); sc.n = n; sc.k = kwUmbral(n, t);
+  return sc.splitSecret(_hexU8(Whex)).map(function(x) { return { i: x.index, v: String(x.value).toLowerCase() }; });
+}
+// W con exactamente tw partes de índices distintos 1..255 de la época vigente (o3′: las de otra ep se descartan ANTES de contar; i = 0 es el secreto: fuera)
+function _kwCombos(partes, ep, tw) {
+  var seen = {}, ok = [];
+  (partes || []).forEach(function(p) {
+    if (!p || p.ep !== ep || !(p.i >= 1 && p.i <= 255) || Math.floor(p.i) !== p.i || !/^[0-9a-f]{64}$/.test(p.v || '') || seen[p.i]) return;
+    seen[p.i] = 1; ok.push(p);
+  });
+  if (ok.length < tw) return [];
+  var out = [], idx = [];
+  (function rec(from) {
+    if (out.length >= 64) return;
+    if (idx.length === tw) { out.push(idx.map(function(k) { return ok[k]; })); return; }
+    for (var k = from; k < ok.length; k++) { idx.push(k); rec(k + 1); idx.pop(); }
+  })(0);
+  return out;
+}
+function _kwW(combo) {
+  if (combo.length === 1) return _hexU8(combo[0].v);
+  var sc = new ShardCrypto();
+  return sc.interpAt(combo.map(function(p) { return { x: p.i, y: _hexU8(p.v) }; }), 0);
+}
+function _kwAad(g, nx) { return _aad('gkw|v4|' + g.n + '|' + g.t + '|' + g.ep, nx); }
 
 /** Llave nueva para la copia (D) o para Block Store (L): 32 bytes aleatorios en base64. */
 export function llaveNueva() { return b64(_rand(32)); }
@@ -115,18 +148,23 @@ export async function entradasBS(acc, L, candado, M) {
   var nx = _nid(acc.nexoId), g = null;
   if (candado && candado.pin && !fxPinA2(candado.pin.i)) { candado = Object.assign({}, candado); delete candado.pin; }
   // Prueba destructiva 3247 (E): ya no se arma la copia ABIERTA (v1: la cuenta con L, y L en claro al lado). Sin candado, nada a Google.
-  if (!(candado && M && (candado.pin || candado.kb))) throw new Error('sin candado: la cuenta no va a Google');
+  var kw = candado && candado.kw; if (kw && kw.n < 2 && !candado.pin) kw = null;
+  if (!(candado && M && (candado.pin || candado.kb || kw))) throw new Error('sin candado: la cuenta no va a Google');
   // Seguridad 07-12 (B): con PIN de Fénix o guardianes, la cuenta va con M y M envuelta con L + (a2 del PIN | K_bt)
-  if (candado && M && (candado.pin || candado.kb)) {
+  if (candado && M && (candado.pin || candado.kb || kw)) {
     g = {};
     if (candado.pin) g.pin = { s: candado.pin.s, i: candado.pin.i, w: await _enc(await _candadoLlave3(_hexU8(candado.pin.a2), 'pin', nx), unb64(M), _aad('gpin', nx)) };
-    if (candado.kb) g.kb = { w: await _enc(await _candadoLlave3(_hexU8(candado.kb), 'kb', nx), unb64(M), _aad('gkb', nx)) };
+    if (kw) { // v4: la vía guardianes pide t partes (Shamir) y NO se envuelve la kb de uno solo; n = 1: W ‖ a2 (PIN Argon2id)
+      var gk = { n: kw.n, t: kwUmbral(kw.n, kw.t), ep: kw.ep | 0 };
+      var kf = kw.n < 2 ? _cat(_hexU8(kw.W), _hexU8(candado.pin.a2)) : _hexU8(kw.W);
+      gk.w = await _enc(await _candadoLlave3(kf, 'kw', nx), unb64(M), _kwAad(gk, nx)); g.kw = gk;
+    } else if (candado.kb) g.kb = { w: await _enc(await _candadoLlave3(_hexU8(candado.kb), 'kb', nx), unb64(M), _aad('gkb', nx)) };
   }
   var box = await _enc(unb64(M), _utf8(JSON.stringify(acc)), _aad('bs2', nx));
   var raw = new Uint8Array(12 + unb64(box.ct).length); raw.set(unb64(box.iv)); raw.set(unb64(box.ct), 12);
   var out = {}, n = 0, grande = raw.length > BS_MAX;
   if (!grande) for (var i = 0; i < raw.length; i += BS_TROZO) out['nexbeat_c' + (n++)] = b64(raw.subarray(i, i + BS_TROZO));
-  out.nexbeat_l = b64(_utf8(JSON.stringify({ v: 3, nx: nx, n: n, grande: grande ? 1 : 0, g: g })));
+  out.nexbeat_l = b64(_utf8(JSON.stringify({ v: g && g.kw ? 4 : 3, nx: nx, n: n, grande: grande ? 1 : 0, g: g })));
   return { entradas: out, trozos: n, grande: grande, candado: true };
 }
 
@@ -135,16 +173,16 @@ export async function leerBS(entradas) {
   if (!entradas || !entradas.nexbeat_l) return null;
   var h;
   try { h = JSON.parse(new TextDecoder().decode(unb64(entradas.nexbeat_l))); } catch (e) { return null; }
-  if (!h || (h.v !== 1 && h.v !== 2 && h.v !== 3) || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || (h.v !== 3 && !h.l)) return null;
+  if (!h || (h.v !== 1 && h.v !== 2 && h.v !== 3 && h.v !== 4) || !/^nx[0-9a-z]{8}$/.test(h.nx || '') || (h.v < 3 && !h.l)) return null;
   var acc = null;
   // Prueba destructiva 3248 (decisión B del dueño): la copia ABIERTA de una versión anterior (v1: la cuenta con L y L en claro al lado) ya
   // NO se abre: quien tuviera la cuenta de Google se llevaba la cuenta de Nexbeat sin preguntar nada. Se recupera con la contraseña de la
   // copia del teléfono o con Fénix (guardianes). Al sincronizar, la app la borra (copia_cuenta.copiaSync).
   if (h.v === 1) return { nx: h.nx, L: null, acc: null, viejo: true };
-  if (h.v === 2 || h.v === 3) {
+  if (h.v >= 2) {
     // Con candado: nada se abre aquí; hace falta el PIN de Fénix o la confirmación de un guardián (bsAbrirCandado). v3 (P-21): sin L
     var g = h.g || {};
-    return { nx: h.nx, L: h.v === 2 ? h.l : null, acc: null, candado: { pin: g.pin ? { s: g.pin.s, i: g.pin.i } : null, kb: !!g.kb }, _g: g, _n: h.n, _e: entradas, _v: h.v };
+    return { nx: h.nx, L: h.v === 2 ? h.l : null, acc: null, candado: { pin: g.pin ? { s: g.pin.s, i: g.pin.i } : null, kb: !!g.kb, kw: g.kw ? { n: g.kw.n, t: g.kw.t, ep: g.kw.ep } : null }, _g: g, _n: h.n, _e: entradas, _v: h.v };
   }
   if (h.n > 0) {
     try {
@@ -166,8 +204,22 @@ export async function bsAbrirCandado(info, cred) {
   var g = (info && info._g) || {}, nx = info && info.nx, M = null, tries = [];
   if (cred && cred.a2 && g.pin) tries.push([_hexU8(cred.a2), 'pin', g.pin.w, 'gpin']);
   ((cred && cred.kbs) || []).forEach(function(kb) { if (g.kb && /^[0-9a-f]{64}$/.test(kb)) tries.push([_hexU8(kb), 'kb', g.kb.w, 'gkb']); });
+  // v3 de UN kb con ≥ 2 guardianes en la lista firmada: higiene, no protección (la migración rota M, o1′): no se intenta
+  if (info && info._v === 3 && cred && cred.guardianes >= 2) tries = tries.filter(function(t) { return t[1] !== 'kb'; });
+  if (info && info._v === 4 && g.kw && cred) {
+    var gk = g.kw, tw = kwUmbral(gk.n, gk.t), aad = _kwAad(gk, nx);
+    if (!(gk.n >= 1 && gk.n <= 255) || gk.t !== tw) throw new Error('clave');
+    var combos = _kwCombos(cred.kws, gk.ep, tw);
+    for (var c = 0; c < combos.length && !M; c++) {
+      if (gk.n < 2 && !cred.a2) break;
+      try {
+        var W = _kwW(combos[c]);
+        M = await _dec(await _candadoLlave3(gk.n < 2 ? _cat(W, _hexU8(cred.a2)) : W, 'kw', nx), gk.w, aad);
+      } catch (e) { M = null; }
+    }
+  }
   for (var i = 0; i < tries.length && !M; i++) {
-    try { M = await _dec(info._v === 3 ? await _candadoLlave3(tries[i][0], tries[i][1], nx) : await _candadoLlave(info.L, tries[i][0], tries[i][1]), tries[i][2], _aad(tries[i][3], nx)); } catch (e) { M = null; }
+    try { M = await _dec(info._v >= 3 ? await _candadoLlave3(tries[i][0], tries[i][1], nx) : await _candadoLlave(info.L, tries[i][0], tries[i][1]), tries[i][2], _aad(tries[i][3], nx)); } catch (e) { M = null; }
   }
   if (!M) throw new Error('clave');
   var acc = null;

@@ -47,6 +47,8 @@ export function fenixPinAsk(title, text, cb, ph) {
   inp.placeholder = ph || t('fx3_pin_ph', '8 a 12 cifras');
   inp.style.cssText = 'width:100%;box-sizing:border-box;margin:10px 0;padding:10px;font-size:18px;letter-spacing:4px;text-align:center;';
   box.querySelector('.nx-ask-text').after(inp);
+  // dueño 20-12 (APROBACIONES 9e188b6): el PIN de Nexbeat recupera la cuenta junto con Google: que no sea el del teléfono
+  if (!ph) { var dist = _el('div', 'nx-ask-text fenix-pin-distinto', t('fx3_pin_distinto', 'Usa un PIN distinto al de desbloqueo de tu teléfono.')); dist.style.fontSize = '13px'; inp.after(dist); }
   try { inp.focus(); } catch (e) {}
 }
 
@@ -83,6 +85,15 @@ export function copiaPinViejoAviso(d) {
     t('fx3_pinviejo_body', 'Tu PIN es de un formato anterior y ya no protege la copia de tu cuenta en Google, así que la hemos quitado de ahí. Pon un PIN nuevo (8 cifras o más) y la copia vuelve sola.') + ' ' + fin, [
       { label: t('fx3_pinviejo_cambiar', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
       { label: t('fx3_pinviejo_luego', 'Ahora no') },
+    ]);
+}
+
+// S #6 opción C (APR + CONF q1–q5): con guardianes que aún no tienen su parte y sin PIN, la copia de Google queda congelada: se pide el PIN
+export function copiaKwPendAviso() {
+  return _ask('nexo-copia-kwpend', t('copia_kw_aviso_t', 'Crea tu PIN de Fénix'),
+    t('copia_kw_aviso', 'Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.'), [
+      { label: t('copia_kw_crear', 'Crear PIN'), primary: true, cls: 'copia-kw-crear', go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
+      { label: t('fx3_pinviejo_luego', 'Ahora no'), cls: 'copia-kw-luego' },
     ]);
 }
 
@@ -258,4 +269,5 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
   window.addEventListener('nexo:fenix:request', function(e) { _onRequest(e && e.detail); });
   window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
+  window.addEventListener('nexo:copia:kwpend', function() { copiaKwPendAviso(); });
 }
