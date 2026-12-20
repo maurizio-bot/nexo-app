@@ -3,12 +3,12 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora (session_011rdCWV4vES2rcYCG7aXAz5, desde 20-12 11:58 UTC; Opus; tope 240k totales)
+## Ahora — Revisora (session_011rdCWV4vES2rcYCG7aXAz5, desde 20-12 11:58 UTC; Opus; tope 240k totales; 13:15 en 127k propios)
 - Sesiones: A29 session_011rdCWXLQSunCYsMzWenNVq · B32 session_011rdCWTuFXNk7R93NBqA2GZ · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa.
-- APK #91 = nightly-3543. Falta en NOVEDADES (historial) las 5 líneas de NEXOCHAT que faltaron (grupos «Llegó a N de M», «No se entregó», salto en chat largo, vídeo ilegible, adjunto dañado).
-- f1r2 rev/d27c23c CI #3542 VERDE (APR + CONF): lo publica B32; confirmar hora en APROBACIONES.
-- S#6: ROJA OK 692f359 + ZONA OK 387999c → rev/5a34f3a en CI; CONF final validador 91455ab (q2 ok). Verde → publicar.
-- Vigilante: send_later a sí misma cada 10 min (get_session used_tokens: A/B/validador >250k, revisora >240k totales → relevo ese turno; relevo150 descartado 12:00).
+- Hecho: arranque ligero (b2c0455), MAX_PAT 3 (ca8aa84, dueño), APR cabezaci (5a5ab6d): entra a NEXOCHAT SOLO tras publicar f1r2c y S#6 (tests/ en NEXOCHAT obliga a rehacer previas).
+- f1r2c: CI 3544 rev/5fbf9cd verde pero publicar negado por ca8aa84 → B32 rehace previa/revisar. S#6: CI 3545 rev/07bdc2c ROJO → A29 causa raíz.
+- Gasto 12:50: B32 $5,2 en 65 min (183k). NOVEDADES historial: faltan 5 líneas de 3543 (A29 las sumó en su previa S#6; comprobar).
+- Vigilante: send_later a sí misma cada 15 min (list_sessions; freno_ctx; A/B/validador >250k, revisora >240k totales → relevo).
 
 ## Ahora — A (A29 session_011rdCWXLQSunCYsMzWenNVq)
 - S#6 rev/5a34f3a en CI (APR f49ea42 + CONF 91455ab): verde → publicar. En curso: previa #95b.
