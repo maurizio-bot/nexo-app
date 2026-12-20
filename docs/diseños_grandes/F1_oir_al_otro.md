@@ -33,3 +33,4 @@ El runnable del keepalive, antes de pedir la siguiente lectura, si `vencido` →
 **Amenazas:** nada de cifrado/identidad; solo cierra un enlace propio (no se puede forzar desde fuera salvo bloqueando radio, igual que hoy). **Casos límite:** app cerrada (el nativo corta igual, closedMode no avisa pero limpia); transferencia grande (RX cuenta como oído, no se corta con datos fluyendo); BT apagado (ya cae por el adaptador); dos caminos (solo toca el enlace BT de esa mac); cola acumulada (no se toca).
 **Rojas (JVM `LinkSilenceTest`):** sin oír 31 s → vencido; RSSI ok renueva; RX renueva; hueco Doze (>90 s entre vueltas) da gracia; mac distinta no se mezcla; olvidar al cerrar.
 WL (Wi-Fi Direct) y relés quedan para E2b tras ver esto.
+**Condición APR revisora:** onCharacteristicWrite OK y onDescriptorWrite OK también cuentan como oído (TX grande sin RX no corta); roja «escritura ok renueva».
