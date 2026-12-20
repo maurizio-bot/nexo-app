@@ -22,18 +22,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 - La app se ve bien en pantallas anchas y tabletas: la columna ya no se corta y el encabezado y la barra mantienen su tamaño.
 </es-419>
 <it-IT>
+- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
 - L'app si vede bene su schermi larghi e tablet: la colonna non viene più tagliata e intestazione e barra restano della stessa dimensione.
 </it-IT>
 <en-US>
+- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
 - The app now looks right on wide screens and tablets: the column is no longer cropped and the header and bar keep their size.
 </en-US>
 <pt-BR>
+- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
 - O app fica bem em telas largas e tablets: a coluna não é mais cortada e o cabeçalho e a barra mantêm o tamanho.
 </pt-BR>
 <fr-FR>
+- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
 - L'appli s'affiche correctement sur grands écrans et tablettes : la colonne n'est plus coupée et l'en-tête et la barre gardent leur taille.
 </fr-FR>
 <!-- /APK -->
