@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "9022efc1-6a59-5249-85a6-4839f6f3ab56",
+   "tema": "B37 revisar s20-f1e3c",
+   "archivos": [
+    "src/ui/ble_ack.js",
+    "src/ui/ble_messages.js",
+    "src/ui/ble_startup.js"
+   ],
+   "at": "2026-12-20T21:23:55.735Z",
+   "vivo": "2026-12-20T21:23:55.735Z"
+  }
+ ]
 }
