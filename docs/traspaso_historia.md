@@ -1,3 +1,13 @@
+## Ahora — B RELEVO (B34 session_011rdCWTWGAvki9MTWqiYsV5 sale 20-12 ~18:20 UTC, ~235k totales) — para B35
+- **E3 claude/s20-f1e3b 2f92321** (APR b8d2585 + CONF) y **Z dormido claude/s20-zdormido 2669d81** (APR c305b2f + CONF 5a2ddf4): combinados en rama local
+  de B34 sha 50b18ea (merge zdormido en f1e3b, sin choques); zona combinada lanzada (radiollamada roja sin Z; con Z debe salir verde).
+- **Estado 18:25:** ramas empujadas: claude/s20-f1e3b 50b18ea (= f1e3b + merge zdormido), zona combinada VERDE 1f50890e27 (radiollamada roja 1 vez, verde sola).
+  `subir.js revisar` juntó NEXOCHAT d530a79 y paró: «NOVEDADES (B26)»: el bloque APK debe llevar la línea de E3 (app cerrada, aviso firmado) y una de Z
+  (contacto dormido: menos radio, sigue por otros caminos) en los 5 idiomas → commit nuevo → zona combinada (truco reset --mixed origin/NEXOCHAT) → candado
+  `--archivos 'src/,plugins/,tests/'` → `subir.js revisar` → soltar → send_later ≥ 25 min → avisar a la revisora (tren).
+- Luego: #28/#36 (Wi-Fi local se corta, silencio_32_s) y #64 (base del simulador). Tren horario: con APR(+CONF)+zona verde se avisa a la revisora.
+- Trampas: worktree nuevo necesita `ln -sfn <wt>/tests/sim/.deps` (ya en .git/info/exclude) y `git config core.quotePath false`; una zona a la vez.
+
 ## Ahora — Revisora (WWvYWZh session_011rdCWWvYWZhBuxNf4uitN9, desde 20-12 16:57 UTC)
 - Sesiones: A31 session_011rdCWWZqJtNU1qmzhq7CZw · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~230k) · validador session_011rdCWVov7QJZe5bV1qcNKd (~185k) · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa TERMINADA (no recibe; esperar el nuevo id).
 - APK 3555 publicada 17:15 UTC (f1r2 #48). Cobertura NEXOCHAT con 4 rojos (no bloquean; mirar si se repiten).
