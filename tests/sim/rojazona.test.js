@@ -36,6 +36,17 @@ const c = (sha, ...files) => ({ sha, files });
   assert.strictEqual(r.ok, false);
 }
 
+// 1b) un revert que anula un commit de la MISMA rama no es arreglo (tren s20-tren2 69d53c9: se quitó el strip con revert y la previa
+//     pedía roja del revert): el par (X, revert de X) se ignora y manda el arreglo anterior con su roja
+{
+  const rv = (sha, de, ...files) => ({ sha, files, revierte: de });
+  const r = R.elegirRoja([c('t1', 'tests/sim/x.js'), c('f1', 'src/x.js'), c('s1', 'src/ui/strip.js'), rv('v1', 's1', 'src/ui/strip.js')], tocaApp);
+  assert.strictEqual(r.ok, true); assert.strictEqual(r.prueba.sha, 't1'); assert.strictEqual(r.arreglo, 'f1');
+  // revert de algo que NO está en la rama: sigue siendo un arreglo y pide su roja
+  const r2 = R.elegirRoja([c('t1', 'tests/sim/x.js'), c('f1', 'src/x.js'), rv('v1', 'zz', 'src/ui/strip.js')], tocaApp);
+  assert.strictEqual(r2.ok, false);
+}
+
 // 2) con git de verdad: revisarRoja corre la prueba en T (zona inyectada) y solo da ROJA OK si FALLA allí
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'rojazona-'));
 const g = (cmd) => execSync(cmd, { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();

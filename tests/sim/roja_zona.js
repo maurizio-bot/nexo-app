@@ -15,7 +15,13 @@ const { spawnSync } = require('child_process');
 const soloPrueba = (files) => files.length > 0 && files.every((f) => /^tests\//.test(f));
 
 // commits: [{ sha, files }] del más viejo al más nuevo (sin merges)
-function elegirRoja(commits, tocaApp) {
+function elegirRoja(todos, tocaApp) {
+  // par (X, revert de X) dentro de la rama: se anulan y no cuentan (tren s20-tren2: el strip quitado con revert)
+  const anulados = new Set();
+  for (const c of todos) if (c.revierte && todos.some((o) => o.sha === c.revierte || (o.sha.startsWith(c.revierte) && c.revierte.length >= 7))) {
+    anulados.add(c.sha); for (const o of todos) if (o.sha === c.revierte || o.sha.startsWith(c.revierte)) anulados.add(o.sha);
+  }
+  const commits = todos.filter((c) => !anulados.has(c.sha));
   const app = commits.map((c, i) => (tocaApp(c.files) ? i : -1)).filter((i) => i >= 0);
   if (!app.length) return { ok: false, motivo: 'ROJA: la rama no trae ningún commit de la app (nada que arreglar)' };
   const f = app[app.length - 1];
@@ -68,7 +74,10 @@ function enWorktree(sh, root, commit, fn) {
 
 function commitsDe(sh, base) {
   return sh('git rev-list --reverse --no-merges ' + base + '..HEAD').split('\n').filter(Boolean)
-    .map((sha) => ({ sha, files: sh('git diff-tree --no-commit-id --name-only -r ' + sha).split('\n').filter(Boolean) }));
+    .map((sha) => {
+      const m = /This reverts commit ([0-9a-f]{7,40})/.exec(sh('git log -1 --format=%B ' + sha));
+      return { sha, files: sh('git diff-tree --no-commit-id --name-only -r ' + sha).split('\n').filter(Boolean), revierte: m ? m[1] : null };
+    });
 }
 
 function revisarRoja({ sh, root, base, tocaApp, correrZona = zonaReal }) {
