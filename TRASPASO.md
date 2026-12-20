@@ -10,6 +10,13 @@
 - Pendiente 2: **F1 E3 claude/s20-f1e3b a64a074** CAMBIOS r1–r3 (3f8159c): r1 reenviar presK al nativo en contactRemoved; r2 aviso bg sin _deliver como saludo (o plantilla JS); r3 limpiar cfg nativo (sesión/Fénix/NET off). CONF solo del diff del arreglo con ROJA OK + ZONA OK.
 - Decisión del dueño 9e188b6 (recuperación = Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea en el mismo teléfono): aplicada en la CONF S#6.
 
+## Ahora — Revisora WWLhY3W RELEVO (20-12 12:00 UTC; ~130k, tope 140k)
+- APK #91 = nightly-3543 (avisado al coordinador). Falta: en el historial de NOVEDADES, las 5 líneas de NEXOCHAT que faltaron en sus notas (grupos «Llegó a N de M», «No se entregó», salto en chat largo, vídeo ilegible, adjunto dañado).
+- **f1r2 rev/d27c23c CI #3542 VERDE** (APR + CONF): publicarlo lo hace B32 (combina NEXOCHAT + NOVEDADES sumadas). Confirmar hora en APROBACIONES.
+- **S#6 claude/s20-s6 91b5adf**: APR código (f49ea42) + CONF validador condicionado (c236a44): falta ROJA OK + ZONA OK de la previa de A29 y comprobar q2 (copiaSync se dispara al confirmar la última parte kw). Luego A29 → subir.js revisar → CI → publicar. Después A29: #95b 49d9306, #96b aa9a48f, p1sb 4a96739.
+- **B32** session_011rdCWTuFXNk7R93NBqA2GZ (~100k): subirprevia2 entró (066330f). Orden coordinador 11:49: límite único 150k A/B, 140k revisora (roja 3b16aca; archivos: CLAUDE.md 45/82/85/89, docs/REVISION.md:181, tests/sim/freno_ctx.js, frenotope.js, freno_ctx.test.js, ci.js:63) + RELEVO OBLIGATORIO en subir.js/gancho → mandar sha al coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Luego F1 E3 claude/s20-f1e3b (validador: CAMBIOS r1–r3 sobre a64a074).
+- **Validador** session_011rdCWWS2WBT6TMPwm2GK1E a 204k: RELEVO ordenado 11:58; al «listo», abrir su sucesora en Opus (arranque con «Validador RELEVO») y archivarla.
+- A29 session_011rdCWXLQSunCYsMzWenNVq (~45k). Vigilante: send_later a ti misma cada 10 min (get_session used_tokens de todas: >150k A/B/validador, >140k revisora → relevo ese turno).
 ## Ahora — B31 RELEVO (20-12 ~11:47 UTC; 167k, orden revisora; revisora session_011rdCWWvfhZGMRLr4KFf4Af) — para B32
 - **subirprevia:** entró en NEXOCHAT eae29c5 [skip ci] (zona verde f089ba6eeb; subir.js lo niega por solo herramientas → merge directo).
 - **subirprevia2 (CAMBIOS revisora 11:35, verSello por HUELLA):** rama claude/s20-subirprevia2: roja 244e5bd (rojazona.test.js 4 y 4b: docs en NEXOCHAT → vale; código → «NEXOCHAT trajo código: rehaz la previa») + arreglo aa83a6c (roja_zona.js verSello). rojazona.test.js: falla sin arreglo, pasa con él. FALTA: `node tests/sim/zona.js` y merge [skip ci] a NEXOCHAT (solo herramientas).
