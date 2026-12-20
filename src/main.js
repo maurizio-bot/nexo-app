@@ -152,6 +152,7 @@ import { installCallsUi } from './ui/calls_ui.js';
 import { installGroupCallUi } from './ui/groupcall_ui.js';
 import { installCalls2Ui } from './ui/calls2_ui.js';
 import { installSearchUi } from './ui/search_ui.js';
+import { installGroupStatusSheet } from './ui/group_estado_ui.js'; // L6 F16: «llegó a N de M» al tocar la palomita de un grupo
 import './ui/keyboard_media.js'; // 3035: GIF y stickers del teclado (NexoWebView.java)
 import { groupSubtitle, installGroupButton, openGroupChat, openGroupMenu, sendGroupText } from './ui/groups_ui.js';
 import { _STATUS_RANK, _statusRank, _canUpgradeStatus, _getDomMessageStatus, _normId, _getCurrentContactId, _chatKind, _plainText, _myNexoId, _contactName, _peerUnderstands, _cut, _msgSummary, _findMessage, _PREVIEW_BY_TYPE } from './ui/chat_format.js';
@@ -509,6 +510,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installCalls2Ui); else installCalls2Ui();
 // Buscar dentro del chat (lupa en la cabecera, barra debajo): rápido de A_LA_PAR, pedido del dueño
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installSearchUi); else installSearchUi();
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installGroupStatusSheet); else installGroupStatusSheet();
 // 3219: opciones del chat al tocar el círculo de la cabecera (buscar, destacados, silenciar) y el altavoz tachado
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatMenu); else installChatMenu();
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installChatInfo); else installChatInfo();

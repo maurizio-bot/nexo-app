@@ -535,6 +535,7 @@ export function _addBLEContact(contact) {
     deviceUUID: uuid,
     name: contact.name || '',
     deviceId: contact.deviceId || null,
+    s9: 1, // S9: contacto nuevo (los anteriores no llevan la marca); nearPk lo pone _nearAddContact si se agregó con prueba de cerca
     addedAt: now,
     lastSeen: now,
     online: true,
@@ -778,6 +779,13 @@ export function _failStatus(err) {
   // 3342 (diag. S24 25-11 14:14, un texto a Roberto ✗ en 9 s): los relés que lo rechazan por límite («banned: rate-limit») tampoco: no salió, queda
   // pendiente y lo retoma el reenvío (con su espera, 3328) por otro relé, otro puente u otro camino
   return (err && (err.code === 'NO_KEY' || err.code === 'NO_CRYPTO' || err.code === 'PEER_ABSENT' || err.code === 'LAN_DOWN' || err.code === 'NET_DOWN' || err.code === 'NET_REJECTED' || /^Rechazado por los relés/.test(String(err.message || '')))) ? 'pending' : 'failed'; // 3343: el código se pierde al pasar por los reintentos (diag. 17:19, «failed» 11 s)
+}
+
+// F15 (dueño 16-12): ✕ «failed» solo al vencer (24 h, envio_estado.js) o si es imposible; todo fallo de envío con reintento por delante
+// queda ⏳ pendiente «Esperando a que lo reciba» (el reenvío lo retoma). IN_MAILBOX = ya en el buzón de internet: enviado.
+export function _esperaStatus(err) {
+  if (err && err.code === 'IN_MAILBOX') return 'sent';
+  return (err && err.imposible === true) ? 'failed' : 'pending';
 }
 
 export function _vaultUpdateMessageStatus(nexoId, msgId, status, opts) {

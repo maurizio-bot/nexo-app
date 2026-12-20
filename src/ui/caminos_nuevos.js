@@ -38,6 +38,7 @@ var RACHA_MS = 30 * 60000, CASTIGO_MAX_MS = 10 * 60000;
 export function castigoMs(code, n) {
   n = n > 0 ? n : 1;
   var crece = function(base) { return Math.min(CASTIGO_MAX_MS, base * Math.pow(3, Math.max(0, n - 1))); };
+  if (code === 'CN_NO_KEY') return 0;                                                                  // S16 c1: sin clave del par aún no es fallo del camino: al llegarla (kx o D1) el siguiente archivo reofrece
   if (code === 'CN_BUSY' || code === 'AW_BUSY' || code === 'HS_BUSY' || code === 'RF_BUSY') return 0;     // aquí ocupado: no es un fallo del camino
   if (code === 'CNP_BUSY') return 30000;                                                                // el otro recibe otra cosa
   if (code === 'CN_NO_ANSWER') return n === 1 ? 0 : crece(60000) / 3;                                    // un acuse perdido no castiga
@@ -109,6 +110,7 @@ export class CaminoNuevo {
   // Envío: resuelve cuando el otro confirma que lo tiene (lo descifró); rechaza (con e.code) si hay que ir por el siguiente camino
   send(deviceId, fileId, data, meta) {
     var self = this, cfg = self.cfg, peer = self._nexoOf(deviceId), t0 = Date.now(), offered = false;
+    if (!(self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer))) return Promise.reject(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece: siguiente camino al instante
     if (!self._tomar('out', fileId)) return Promise.reject(_err(cfg.nombre + ' ocupado', 'CN_BUSY'));
     return new Promise(function(resolve, reject) {
       var st = { deviceId: deviceId, acked: false };
@@ -119,7 +121,9 @@ export class CaminoNuevo {
       st.onCreds = function(c) {
         clearTimeout(offerTimer); clearTimeout(ackTimer);   // `out` sigue con él hasta acabar: el reenvío de pendientes lo ve en vuelo
         var tCreds = Date.now(), sendTimer = null;
-        e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
+        var pkPar = (self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, peer)) || null;
+        if (!pkPar) { fail(_err('sin clave guardada de ' + peer, 'CN_NO_KEY')); return; } // S16 (R-5): sin ella el control valía de cualquier emisor; se sigue por el siguiente camino // i18n-ok
+        e2eOpenControl('ya', peer, _nid(self.ble.localNexoId), c, { fromPub: pkPar, id: fileId, c1: e2ePeerC1(peer) }).then(function(r) { // S2: C1 del par guardado, para esta transferencia
           var cr = r.obj, args = Object.assign({}, cr, { k: cfg.k, deviceId: deviceId, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '' });
           delete args.t;
           return Promise.race([

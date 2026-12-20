@@ -1,6 +1,6 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
-import { NET_MAX_B64_BYTES } from './media_limits.js';
+import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
 import { e2eAvailable, e2eAckTag } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64, e1Retired } from '../vault/e2e_proto.js';
@@ -720,8 +720,8 @@ export class BleAckSystem {
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
           // Ronda 2767: si es que se espera a un camino (Wi-Fi cortado, contacto ausente), pendiente y no "!"
-          var waiting = err && (err.code === 'LAN_DOWN' || err.code === 'PEER_ABSENT' || err.code === 'NO_KEY');
-          if (!entry.quiet) self._dispatchStatus(entry.msgId, waiting ? 'pending' : 'failed');
+          // F15 (dueño 16-12): ✕ solo al vencer (24 h, envio_estado.js); un fallo transitorio con reintento por delante es ⏳ «Esperando a que lo reciba»
+          if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
         }
       });
   }
@@ -747,7 +747,7 @@ export class BleAckSystem {
       entry.reject(Object.assign(new Error(inBox ? 'En el buzón de internet' : 'ACK timeout'), inBox ? { code: 'IN_MAILBOX' } : {})); // i18n-ok: motivo interno
       // 3238 (diagnóstico del dueño 18-11 11:43: dos textos por un puente salían «!» a los ~11 s y luego llegaban ✓✓): sin la confirmación del
       // puente (dst) el mensaje queda EN COLA para el contacto (ble_send.js) y se reintenta: es una espera (⏳), no un fallo
-      if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : (entry.dst ? 'pending' : 'failed'));
+      if (!entry.quiet) this._dispatchStatus(msgId, inBox ? 'sent' : 'pending'); // F15: ✕ solo al vencer; sin acuse sigue ⏳ y el reenvío lo retoma
     }
   }
   processIncomingAck(content, deviceId) {

@@ -179,7 +179,7 @@ export function feHoldSends(c) { return !!(feEnabled() && c && c.feConflict && c
 export function feVetoRank(v) { return v.au === 'lock' ? FE_RANK.lock : FE_RANK.nolock; }
 
 // ¿Aceptar este registro? c = el contacto (su llave actual y su estado Fénix Entorno, c.fe); view = lo que este teléfono sabe:
-// { now, oldSk (llave de firma que YO tengo para la llave actual del contacto), keyOf(g) (la de firma de un guardián que
+// { now, minT, oldSk (llave de firma que YO tengo para la llave actual del contacto), keyOf(g) (la de firma de un guardián que
 // yo conozco, o null) }. → { ok, why, valid, unknown, bad, need, rank }
 export async function feCheckRecord(r, c, view) {
   var out = { ok: false, why: '', valid: 0, unknown: 0, bad: 0, need: 0, rank: FE_RANK.att };
@@ -428,7 +428,7 @@ export class FenixEntorno {
   _view(c, list) {
     var self = this, me = self.me(), nx = _nid(c.nexoId || c.deviceUUID), b = self._bundle(nx);
     var oldSk = (b && b.ik === c.publicKey) ? b.sk : (c.fe && c.fe.prevIk === c.publicKey ? c.fe.prevSk : null);
-    return { now: Date.now(), oldSk: oldSk || null,
+    return { now: Date.now(), minT: Math.max(1, (self.fx && self.fx.cfg && self.fx.cfg.t) || 6), oldSk: oldSk || null,
       keyOf: function(g) {
         if (g === me) return self._mySk();
         var gc = self._find(list, g), gb = gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay ? self._bundle(g) : null;

@@ -161,8 +161,8 @@ const { Mundo } = require('./mundo');
     const porMsg = Object.values(A.toquesPor), total = porMsg.reduce((a, b) => a + b, 0);
     const deg = M.R.toqueDegradado(2, 1) && !M.R.toqueDegradado(1, 1);
     const cr = M.R.nuevo('B'); cr.fcm = { tiene: true, degradado: true }; cr.despierto = 'DORMIDO';
-    r.e31 = { detecta: deg, toques_total: total, mensajes_con_toque: porMsg.length, llamada_toca: M.R.tocar(cr, 'llamada', false), no_primero_no_toca: !M.R.tocar(cr, 'texto', false) };
-    ok('e31_toques_degradados', deg && r.e31.llamada_toca && r.e31.no_primero_no_toca && total / 5 <= 1, JSON.stringify(r.e31));
+    r.e31 = { detecta: deg, toques_total: total, mensajes_con_toque: porMsg.length, llamada_toca: M.R.tocar(cr, 'llamada', false), no_calla_con_degradado: M.R.tocar(cr, 'texto', false) === true };
+    ok('e31_toques_degradados', deg && r.e31.llamada_toca && r.e31.no_calla_con_degradado && total <= Math.ceil((5 * 20000 + 3 * 3600000) / 60000) + 1, JSON.stringify(r.e31)); // F11 (dueño 16-12 07:40): con degradado no se calla, tope 1/min
   }
   // 32 — Contacto nuevo sin anuncio: los míos; al llegar el anuncio, solo los suyos
   {

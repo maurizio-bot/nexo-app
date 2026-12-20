@@ -46,6 +46,22 @@ async function boot(name, native) {
   await w.vaultFlushAll(); await sleep(100);
   r.guardado_tras_descongelar = nA.files.get(FN) === PAY;
 
+  // ===== F31e (L6, 16-12): base64 inválido no se guarda ni queda pendiente; el válido sigue igual =====
+  const FNB = 'nexo_att_malo.b64';
+  const gb = await w.vaultSaveFile(FNB, '@@@ esto no es base64 !!!'.repeat(100)); await sleep(50);
+  r.f31e_invalido_no_guarda = gb === false && !nA.files.has(FNB) && !(await w.vaultLoadFile(FNB));
+  const FNV = 'nexo_att_bueno.b64', PV = 'QUJD'.repeat(40);
+  r.f31e_valido_sigue = (await w.vaultSaveFile(FNV, PV)) === true && nA.files.get(FNV) === PV;
+
+  // F31e ruta de mensaje: payload inválido > 2048 → no queda en línea en el historial, ni archivo, ni pendiente; el mensaje queda «no disponible» (lazyRef)
+  const CIDM = 'nxdur00002', BAD = '###no-base64###'.repeat(300);
+  let avisoInv = 0; w.addEventListener('nexo:vault:attInvalid', () => { avisoInv++; });
+  await w.vaultAppendMessage(CIDM, { msgId: 'msgmalo1', text: 'foto', content: 'foto', timestamp: Date.now(), sender: 'me', status: 'sent', attachmentType: 'image', attachmentPayload: BAD, attachmentMeta: {} });
+  await w.vaultFlushAll(); await sleep(150);
+  const cargados = await w.vaultLoadMessages(CIDM), mm = (cargados || []).find((x) => x.msgId === 'msgmalo1');
+  r.f31e_dbg = mm ? { p: !!mm.attachmentPayload, lr: mm.attachmentMeta && mm.attachmentMeta.lazyRef, ref: mm.attachmentRef, av: avisoInv, f: Array.from(nA.files.keys()).filter((k) => /msgmalo1/.test(k)) } : 'sin mensaje';
+  r.f31e_mensaje_sin_basura = !!mm && !mm.attachmentPayload && !(mm.attachmentMeta && mm.attachmentMeta.lazyRef == null) && !Array.from(nA.files.keys()).some((k) => /^nexo_att_msgmalo1/.test(k)) && avisoInv >= 1;
+
   // ===== #8b: vaultFlushAll vuelca también los contactos (temporizador de 300 ms) =====
   const okSave = w.vaultSaveContact({ nexoId: 'nxdur00001', displayName: 'Durable' });
   await w.vaultFlushAll(); await sleep(50);              // flush INMEDIATO (antes de los 300 ms del debounce)
@@ -77,7 +93,7 @@ async function boot(name, native) {
   r.r2_recuperado_tras_reintento = /durabilidad R2/.test(nA.files.get(MF) || '');
 
   r.errores = logs.filter((l) => /TypeError|undefined is not|is not a function/.test(l)).slice(0, 5);
-  const ok = r.sigue_en_memoria_tras_frozen && r.no_en_disco_durante_frozen && r.guardado_tras_descongelar &&
+  const ok = r.f31e_invalido_no_guarda && r.f31e_valido_sigue && r.f31e_mensaje_sin_basura && r.sigue_en_memoria_tras_frozen && r.no_en_disco_durante_frozen && r.guardado_tras_descongelar &&
     r.contacto_guardado && r.r3_pendiente_antes_de_bg && r.r3_adjunto_volcado_en_bg &&
     r.r2_aviso_no_silencioso && r.r2_no_en_disco_con_fallo && r.r2_recuperado_tras_reintento && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

@@ -49,13 +49,13 @@ export function ponerDespierto(cr, h, now) {
 // B.5.6 Toques degradados: el que recibe compara la prioridad con la que llegó el toque con la pedida. Android baja a «normal» los toques
 // de una app que pide «alta» y no muestra nada al usuario (cupo de FCM): esos toques llegan tarde o nunca despiertan.
 export function toqueDegradado(prio, original) { return Number(original) === 1 && Number(prio) === 2; } // RemoteMessage: 1 = HIGH, 2 = NORMAL
-// ¿Hay que tocar? tipo: 'llamada' | 'texto' | 'archivo'. primeroPendiente: es el 1.er mensaje sin ✓✓ con él. Con toques degradados solo
-// las llamadas y el primer pendiente (cada toque de más gasta su cupo y empeora los siguientes).
+// ¿Hay que tocar? tipo: 'llamada' | 'texto' | 'archivo'. F11 (dueño 16-12): con toques degradados NO se calla nunca (antes solo el primer
+// pendiente); el cupo se cuida con el límite de 1 toque por contacto por minuto de quien manda (net_wake.js, WAKE_DEG_MIN_MS).
 export function tocar(cr, tipo, primeroPendiente) {
   if (!cr || !cr.fcm || !cr.fcm.tiene) return false;
   if (tipo === 'llamada') return true;
   if (cr.despierto === 'APP') return false;
-  return cr.fcm.degradado ? !!primeroPendiente : true;
+  return true;
 }
 
 // Anti-oscilación (B.3.3 y B.3.4): ¿se permite un cambio de camino con este contacto y tipo, por esta causa? forzoso = CAIDA/SIN_AVANCE/

@@ -125,6 +125,7 @@ function _paintBlock(list) {
 
 // El recorrido completo (también lo llama render.js antes de medir el scroll al cargar los anteriores)
 export function chatLayoutNow() {
+  try { window.__nxLayoutRuns = (window.__nxLayoutRuns || 0) + 1; } catch (e) {} // contador solo para pruebas (cuántos recorridos hizo un salto)
   var mc = _mc();
   if (!mc) return;
   _watch(mc);
@@ -162,8 +163,12 @@ export function chatLayoutNow() {
 }
 
 // Una tanda de cambios = un recorrido (en la microtarea siguiente)
+// L6 F30 (16-12): un salto a un mensaje viejo pinta por tandas cediendo el hilo; entre tandas NO se recorre el chat (era el motivo de que
+// tanda a tanda tardara minutos): se retiene el recorrido y se hace UNO al soltar.
+var _hold = false;
+export function chatLayoutHold(on) { _hold = !!on; if (!on) chatLayoutNow(); }
 export function chatLayoutSchedule() {
-  if (_queued) return;
+  if (_hold || _queued) return;
   _queued = true;
   Promise.resolve().then(function() { _queued = false; chatLayoutNow(); });
 }

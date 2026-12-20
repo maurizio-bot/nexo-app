@@ -25,6 +25,8 @@ import { e2eAvailable } from '../vault/e2e_crypto.js';
 import { BLE_STATES, _hasNativeMethod, _normId, _safeNativeCall } from './ble_helpers.js';
 import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
+import { _showToast } from './ble_helpers.js';
+import { t } from './i18n.js';
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
 import { esperaOutbox } from '../core/ruta/calendario.js';
 import { encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
@@ -47,6 +49,25 @@ export function outboxFits(m) {
   if (typeof txt !== 'string' || !txt || txt.length > OUT_TXT_MAX) return false;
   if (txt.charAt(0) === '{') { try { var o = JSON.parse(txt); if (o && (o.type === 'attachment' || o.type === 'nexo_call' || o.type === 'nexo_gcall')) return false; } catch (e) {} }
   return true;
+}
+
+// F11 m1: un solo predicado de «no cabe»: bytes ya decodificados (o el tamaño declarado) por encima del tope del nativo (el 4/3 de outboxFileFits es solo filtro previo)
+export function outboxFileOver(bytes) { return Number(bytes) > OUT_FILE_MAX_BYTES; }
+
+// F11 (dueño 16-12 «OK»): ¿este mensaje propio pendiente es demasiado grande para la bandeja (texto > OUT_TXT_MAX o adjunto > OUT_FILE_MAX_BYTES)?
+// Entonces NO saldrá con la app cerrada: saldrá cuando abra NEXO (pura, para la prueba).
+export function outboxTooBig(m) {
+  if (!m || m._own !== true || m.hidden === true) return false;
+  if (m.status !== 'pending' && m.status !== 'sending') return false;
+  var t0 = m.attachmentType, mm = m.attachmentMeta || {};
+  if (t0 === 'image' || t0 === 'audio' || t0 === 'file' || t0 === 'video') {
+    var size = (typeof m.attachmentPayload === 'string' && m.attachmentPayload.length) ? _b64Bytes(m.attachmentPayload) : (Number(mm.size) || 0);
+    return outboxFileOver(size);
+  }
+  if (m.attachmentRef || m.attachmentPayload || m._bigx) return false;
+  var txt = m.content || m.text || '';
+  if (typeof txt !== 'string' || txt.charAt(0) === '{') return false;
+  return txt.length > OUT_TXT_MAX;
 }
 
 // 3281: ¿este mensaje guardado es un adjunto pequeño que puede ir a la bandeja? (pura: bandejafoto.js). El tamaño de verdad se mira
@@ -190,7 +211,7 @@ export const BLE_OUTBOX_METHODS = {
     return _hydrateAttachments([m]).then(function(l) {
       var h = (l && l[0]) || m, data = h.attachmentPayload;
       var meta = Object.assign({ type: h.attachmentType }, h.attachmentMeta || {});
-      if (typeof data !== 'string' || !data || !blobMailboxEligible(data, meta) || _b64Bytes(data) > OUT_FILE_MAX_BYTES) return skip;
+      if (typeof data !== 'string' || !data || !blobMailboxEligible(data, meta) || outboxFileOver(_b64Bytes(data))) return skip;
       var live = ack._blobRecord(id), staged;
       if (live && live.ptr) staged = Promise.resolve({ ptr: live.ptr, evs: [] });            // ya está en los relés (lo subió la app): solo falta el aviso
       else if (live && live.natPtr && live.rec) staged = Promise.resolve({ ptr: live.natPtr, n: live.rec.ids.length }); // el nativo lo tenía de antes (la app se cerró)
@@ -256,6 +277,10 @@ export const BLE_OUTBOX_METHODS = {
               files++; any = true;
               chain = chain.then(function() { return self._outboxFileItem(nx, id, m); }).then(add);
               return;
+            }
+            if (id && outboxTooBig(m)) { // aviso único por mensaje y sesión (el dueño: este aviso no se calla, pero no se repite por vuelta)
+              var nt = self._outboxBigNoted || (self._outboxBigNoted = new Set());
+              if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras NEXO, no con la app cerrada'), 'info'); } catch (e) {} }
             }
             if (!id || !outboxFits(m)) return;
             if (self._callOut && self._callOut.has(id)) return; // una llamada vieja no debe sonar tarde

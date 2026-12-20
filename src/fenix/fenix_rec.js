@@ -111,10 +111,10 @@ export var fenixRecMixin = {
     var contacts = this._contacts();
     var choices = (only ? [only] : list).map(function(nx) {
       var c = contacts.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
-      return { nx: nx, name: (c && c.name) || owners[nx].name || nx.toUpperCase() };
+      return { nx: nx, name: (c && c.name) || owners[nx].name || '' }; // S18 (s2): solo SU nombre guardado (contacto o el que mandó el dueño al depositar); sin nombre, '' (la tarjeta dice «alguien»), nunca el id
     });
     var direct = fxDirect(deviceId, info);
-    var req = { key: rid, rid0: rid0, from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, nm: String(p.nm || '').substring(0, 40),
+    var req = { key: rid, rid0: rid0, from: from, deviceId: deviceId, pk: p.pk, ts: now, answered: false, net: net, direct: direct, // S18 (P-23): el nombre que escribe quien pide no se guarda ni se muestra (suplantación «Mamá»): la tarjeta dice «teléfono nuevo» y el SAS ata a la persona
       choices: choices, fe: this.ent ? this.ent.reqExtra(p) : null };
     this.requests.set(rid, req);
     console.log('[FENIX] Un teléfono nuevo (' + from + ') pide recuperar una cuenta ' + (net ? 'por internet' : direct ? 'en persona (Bluetooth directo)' : 'de cerca, sin enlace directo') + ': le mando el compromiso del código');
@@ -204,7 +204,7 @@ export var fenixRecMixin = {
   },
   _fqEvent(q) {
     try {
-      window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: q.key, from: q.from, name: q.nm, nmUnverified: true, choices: q.choices, net: q.net, direct: q.direct,
+      window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: q.key, from: q.from, choices: q.choices, net: q.net, direct: q.direct,
         sas: q.sas || null, void: !!q.void, done: !!q.answered } }));
     } catch (e) {}
   },
@@ -395,7 +395,7 @@ export var fenixRecMixin = {
     r.asked[nx] = Date.now();
     r.pk = pk; // S7a: la pk que va en la petición es la que entra en el código
     (r.askedDev = r.askedDev || {})[nx] = deviceId; // seguridad 07-12: a ese enlace se le pide luego evaluar el PIN ('fe')
-    this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk, nm: r.name }, this.ent ? this.ent.askExtra(r) : null)); // 3148
+    this._ctl(deviceId, Object.assign({ type: 'fq', rid: r.rid, pk: pk }, this.ent ? this.ent.askExtra(r) : null)); // 3148
     console.log('[FENIX] Pido ayuda para recuperar a ' + nx);
     this._recoveryEvent('asking');
   },
@@ -413,7 +413,7 @@ export var fenixRecMixin = {
         if (given[g] || g === self.me() || a > 0 || (a < 0 && now + a < NET_RETRY_MS)) return;
         r.askedNet[g] = now;
         r.pk = pk;
-        net.sendFenix(g, { k: 'fq', rid: r.rid, pk: pk, nm: r.name, o: o }).then(function() {
+        net.sendFenix(g, { k: 'fq', rid: r.rid, pk: pk, o: o }).then(function() {
           console.log('[FENIX] Pido por internet a ' + g + ' que confirme la cuenta ' + o);
           self._recoveryEvent('asking');
         }, function(e) { if (r.askedNet[g] === now) r.askedNet[g] = -now; console.warn('[FENIX] Petición por internet a ' + g + ' no salió: ' + (e && e.message) + ' (reintento)'); });

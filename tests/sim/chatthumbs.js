@@ -87,7 +87,7 @@ const dist = path.resolve(process.argv[2], 'dist');
     window.__loads = []; window.__opened = null;
     window.Capacitor.Plugins.NexoBLE.openFile = async (a) => { window.__opened = a; return { opened: true }; };
     const pl = window.Capacitor.Plugins.NexoBLE, o = pl.loadFromFile;
-    pl.loadFromFile = function (a) { window.__loads.push(String((a && a.filename) || '')); return o.apply(pl, arguments); };
+    pl.loadFromFile = function (a) { window.__loads.push(String((a && a.filename) || '')); if (window.__failAtt && /^nexo_att_/.test(String((a && a.filename) || ''))) return Promise.resolve({ exists: false }); return o.apply(pl, arguments); };
   });
   const openChat = async (p) => { await p.evaluate(() => window.dispatchEvent(new CustomEvent('nexo:ble:closeChat', { detail: {} }))); await sleep(400); await click(p, '#main-contacts-list .ble-contact-row'); };
   const bubbles = (p) => p.evaluate(() => Array.from(document.querySelectorAll('#messages-container .msg-content img:not(.video-thumb):not(.file-thumb)')).map((i) => ({ len: (i.src || '').length, full: !!i.dataset.fullRef })));
@@ -145,6 +145,16 @@ const dist = path.resolve(process.argv[2], 'dist');
   r.video_al_tocar = /^blob:/.test(vsrc) && (await A.evaluate(() => window.__loads.filter((f) => /^nexo_att_/.test(f)).length)) === before + 1;
   await A.evaluate(() => window.__nexoCloseMedia && window.__nexoCloseMedia()); await sleep(300);
 
+  // (3b2) L6 F31d: el vídeo ya no se puede leer → aviso visible «Vídeo no disponible» (no abre nada); al volver el archivo, tocar de nuevo reintenta y abre
+  await A.evaluate(() => { window.__failAtt = true; document.querySelectorAll('#messages-container .video-attachment')[1].click(); });
+  await sleep(700);
+  const noDisp = await A.evaluate(() => { const v = document.querySelectorAll('#messages-container .video-attachment')[1]; const l = v && v.querySelector('.video-unavail'); return { aviso: l ? l.textContent : '', visor: !!document.getElementById('fullscreen-media-overlay') }; });
+  r.f31d_aviso = noDisp.aviso; r.f31d_sin_visor = !noDisp.visor;
+  await A.evaluate(() => { window.__failAtt = false; document.querySelectorAll('#messages-container .video-attachment')[1].click(); });
+  await A.waitForFunction(() => { const o = document.getElementById('fullscreen-media-overlay'); return !!(o && o.querySelector('video')); }, null, { timeout: 8000 }).catch(() => {});
+  r.f31d_reintento_abre = await A.evaluate(() => { const o = document.getElementById('fullscreen-media-overlay'); return !!(o && o.querySelector('video')) && !document.querySelectorAll('#messages-container .video-attachment')[1].querySelector('.video-unavail'); });
+  await A.evaluate(() => window.__nexoCloseMedia && window.__nexoCloseMedia()); await sleep(300);
+
   // (3c) tocar la tarjeta de un archivo lo carga entonces y lo abre con el original completo
   const before2 = await A.evaluate(() => window.__loads.filter((f) => /^nexo_att_/.test(f)).length);
   await A.evaluate(() => { const c = Array.from(document.querySelectorAll('#messages-container .file-attachment')).find((x) => /a\.zip/.test(x.textContent)); c.click(); });
@@ -162,7 +172,8 @@ const dist = path.resolve(process.argv[2], 'dist');
 
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 4);
   const keys = ['primera_lee_fotos', 'miniaturas_creadas', 'miniatura_mucho_mas_chica', 'sin_leer_originales', 'burbujas_con_miniatura', 'videos_perezosos', 'video_al_tocar', 'archivos_sin_leer', 'archivo_al_tocar', 'visor_con_original', 'tocar_leyo_original', 'vault_limpio', 'miniatura_se_borra'];
-  const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
+  r.f31d_aviso_ok = /no disponible/i.test(r.f31d_aviso || '');
+  const ok = keys.every((k) => r[k] === true) && r.f31d_aviso_ok && r.f31d_sin_visor === true && r.f31d_reintento_abre === true && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CHATTHUMBS ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_chatthumbs.txt'), logs.join('\n'));

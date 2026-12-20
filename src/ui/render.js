@@ -5,7 +5,7 @@
  */
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { bigTickCap, bigTicksSetApply } from './big_ticks.js';
-import { _b64ToBlob } from './video_tools.js';
+import { _b64ToBlob, _vidNoDisp } from './video_tools.js';
 import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_card.js';
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
 import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
@@ -27,8 +27,9 @@ import { _renderOnceBubble } from './once_bubble.js';   // #94 «ver una vez» (
 import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
+import { histLabel } from './hist_label.js'; // S7
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
-import { chatLayoutNow, chatLayoutSchedule } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
+import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
 import { paintRejected } from './group_reject.js'; // dueño 05-12: «No se entregó» en grupos de solo administradores
 import { _locMapOk } from '../vault/vault_shared.js'; // 3201: la miniatura del mapa de una ubicación (solo imagen en base64)
@@ -128,6 +129,7 @@ export function _updateMessageStorageStatus(messageId, status, contactId) {
 }
 
 export var HISTORY_PAGE = 60;
+function _layoutSoltar() { try { chatLayoutHold(false); } catch (e) {} }
 
 var _bulkOlder = false;
 export var _olderMessages = [], _olderContactId = null, _loadingOlder = false, _suppressAutoScroll = false, _olderArmed = false;
@@ -164,13 +166,23 @@ export async function _loadOlderMessages(count) {
   _loadingOlder = true;
   try {
     var batch = _olderMessages.splice(Math.max(0, _olderMessages.length - (count > 0 ? count : HISTORY_PAGE)));
-    batch = await vaultHydrateAttachments(batch, { preferHd: true, thumbs: true });
-    if (_getCurrentContactId() !== cid) return;
-    var h0 = mc.scrollHeight, t0 = mc.scrollTop;
-    _suppressAutoScroll = true; _bulkOlder = true;
-    try { for (var i = batch.length - 1; i >= 0; i--) { if (isGroupId(cid)) batch[i].groupId = cid; _renderMessage(batch[i], true); } } finally { _bulkOlder = false; }
-    _suppressAutoScroll = false;
-    chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta)
+    var h0 = mc.scrollHeight, t0 = mc.scrollTop, end = batch.length, tandas = end > HISTORY_PAGE;
+    // L6 F30 / P-32b (16-12): un salto a un mensaje muy viejo ya no pinta miles de burbujas en un solo bloqueo: tandas de HISTORY_PAGE
+    // (de la más nueva a la más vieja), cediendo el hilo entre una y otra; el recorrido del chat (separadores/bloques) se hace UNA vez al final
+    if (tandas) chatLayoutHold(true);
+    try {
+      while (end > 0) {
+        var from = Math.max(0, end - HISTORY_PAGE);
+        var part = await vaultHydrateAttachments(batch.slice(from, end), { preferHd: true, thumbs: true });
+        if (_getCurrentContactId() !== cid) return;
+        _suppressAutoScroll = true; _bulkOlder = true;
+        try { for (var i = part.length - 1; i >= 0; i--) { if (isGroupId(cid)) part[i].groupId = cid; _renderMessage(part[i], true); } } finally { _bulkOlder = false; }
+        _suppressAutoScroll = false;
+        end = from;
+        if (end > 0) { mc.scrollTop = t0 + (mc.scrollHeight - h0); await new Promise(function(res) { setTimeout(res, 0); }); if (_getCurrentContactId() !== cid) return; }
+      }
+    } finally { if (tandas) _layoutSoltar(); }
+    if (!tandas) chatLayoutNow(); // 28-11: los separadores de día de lo que se agregó arriba, ANTES de medir (si no, la vista salta); con tandas ya lo hizo el soltar
     mc.scrollTop = t0 + (mc.scrollHeight - h0);
   } catch (e) {
     _suppressAutoScroll = false;
@@ -476,13 +488,14 @@ export function _renderMessage(msg, skipSave) {
           if (!videoWrapper.dataset.lazyRef || videoWrapper.dataset.src) { cb(videoWrapper.dataset.src); return; }
           if (vidWait) { vidWait.push(cb); return; }
           vidWait = [cb]; videoWrapper.dataset.loading = '1'; videoWrapper.style.opacity = '0.6';
+          var malV = videoWrapper.querySelector('.video-unavail'); if (malV) malV.remove(); // reintento: fuera el aviso de la vez anterior
           var fin = function() {
             videoWrapper.style.opacity = ''; delete videoWrapper.dataset.loading;
             var w = vidWait || []; vidWait = null;
             w.forEach(function(f) { f(videoWrapper.dataset.src || ''); });
           };
           vaultLoadFile(videoWrapper.dataset.lazyRef).then(function(b64) {
-            if (!b64) console.warn('[VIDEO] el vídeo ya no está en el teléfono');
+            if (!b64) { console.warn('[VIDEO] el vídeo ya no está en el teléfono'); _vidNoDisp(videoWrapper); }
             else {
               try {
                 var u = URL.createObjectURL(_b64ToBlob(b64, vMime)); _objectURLRegistry.push(u);
@@ -490,7 +503,7 @@ export function _renderMessage(msg, skipSave) {
               } catch (vErr2) { console.warn('[VIDEO] No se pudo preparar el vídeo:', vErr2 && vErr2.message); }
             }
             fin();
-          }).catch(fin);
+          }).catch(function() { _vidNoDisp(videoWrapper); fin(); });
         };
         registerViewerSource(videoWrapper, 'video', vidSrc);
         videoWrapper.onclick = function(e) {
@@ -764,6 +777,8 @@ export function _renderMessage(msg, skipSave) {
       from.appendChild(av);
       from.appendChild(who);
       div.appendChild(from);
+      var hl = histLabel(msg, gs ? function(x) { return gs.memberName(x); } : null); // S7: historial traído por otro miembro, sin verificar
+      if (hl) { var hd = document.createElement('div'); hd.className = 'msg-hist-by'; hd.style.cssText = 'font-size:11px;font-style:italic;color:var(--nx-muted);margin:0 0 2px 4px;'; hd.textContent = hl; div.appendChild(hd); }
     }
     // 3242 (dueño 18-11: «agregar un comentario al sacar una foto, subir una imagen y compartir un archivo»): el comentario va con el
     // adjunto (meta.caption) y se ve debajo, como texto (nunca HTML). En «ver una vez» no se muestra fuera de la vista única.
@@ -934,7 +949,7 @@ export function armSentFallback(msgId, contactId) {
   }, (typeof window.NEXO_SENT_FALLBACK_MS === 'number') ? window.NEXO_SENT_FALLBACK_MS : SENT_FALLBACK_MS);
 }
 
-export function _updateMessageStatus(messageId, status) {
+export function _updateMessageStatus(messageId, status, nuevoIntento) {
   try {
     if (!messageId || !status) return;
     if (status === 'failed' || status === 'delivered' || status === 'read') clearSentFallback(messageId);
@@ -951,7 +966,7 @@ export function _updateMessageStatus(messageId, status) {
     // 24-11 (dueño, 3b-a): la ✓✓ del puntero de un archivo grande que aún no llegó se queda en ✓ hasta que llegue el archivo
     status = bigTickCap(messageId, status);
     var allowPending = status === 'pending' && (current === 'sending' || current === 'queued');
-    if (!allowPending && !_canUpgradeStatus(current, status)) {
+    if (!allowPending && !_canUpgradeStatus(current, status, nuevoIntento)) {
       return;
     }
     statusEl.classList.remove('status-pending', 'status-queued', 'status-sending', 'status-sent', 'status-delivered', 'status-read', 'status-failed', 'nx-pct');

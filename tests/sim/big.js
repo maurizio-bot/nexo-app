@@ -94,7 +94,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
   // 4. Corte a mitad y reintento
   if (!NOROUTE) {
     await sendFile(A, 'corte.zip', 'application/zip', rnd(MB * 1024 * 1024, 9));
-    await wait(() => /Enviando [1-9]/.test(sub(card(A, 'corte.zip', true))), 60);
+    await wait(() => /Enviando (4[1-9]|[5-9][0-9])/.test(sub(card(A, 'corte.zip', true))), 60); // F13a: 0–40 % es preparar; el corte va con bytes ya enviados
     if (WD || L2) B.native.setOffline(true); else B.native.setWifi(null);
     r.tras_corte_A = await wait(() => /Toca para reintentar/.test(sub(card(A, 'corte.zip', true))), 60) ? sub(card(A, 'corte.zip', true)) : sub(card(A, 'corte.zip', true));
     if (WD || L2) B.native.setOffline(false); else { B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start(); }

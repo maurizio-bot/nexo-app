@@ -28,9 +28,9 @@ const { importSrc } = require('./srcmod');
   const buzon = caso({ dst: 'nx1ff9fcf3' }, true);
   r.puente_pendiente = puente.estados.join() === 'pending';
   r.puente_rechaza_para_la_cola = !!puente.rechazo;
-  r.directo_sigue_fallido = directo.estados.join() === 'failed';
+  r.directo_tambien_pending = directo.estados.join() === 'pending'; // F15 (dueño 16-12 07:40): ✕ solo al vencer; lo imposible lo cubre fallatransit.js
   r.buzon_enviado = buzon.estados.join() === 'sent';
-  r.resultado = r.puente_pendiente && r.puente_rechaza_para_la_cola && r.directo_sigue_fallido && r.buzon_enviado ? 'OK' : 'FALLO';
+  r.resultado = r.puente_pendiente && r.puente_rechaza_para_la_cola && r.directo_tambien_pending && r.buzon_enviado ? 'OK' : 'FALLO';
   console.log('ACKPUENTE ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('ACKPUENTE ' + JSON.stringify({ prueba: 'ackpuente', error: String(e && e.stack || e).slice(0, 400), resultado: 'FALLO' })); process.exit(1); });
