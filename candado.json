@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "1b19835b-d339-55ae-aa49-8c55bcf5aff8",
+   "tema": "f1sim",
+   "archivos": [
+    "src/",
+    "tests/"
+   ],
+   "at": "2026-12-20T23:54:42.780Z",
+   "vivo": "2026-12-20T23:54:42.780Z"
+  }
+ ]
 }
