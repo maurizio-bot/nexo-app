@@ -97,7 +97,7 @@ class NetBgPresTest {
         val ks = object : NetBgPres.Keys { override fun subPub() = "MISUB"; override fun firmar(msg: ByteArray): ByteArray? = ByteArray(64) { 7 } }
         NetBgPres.keys = ks; NetBgPres.oculta = true
         val k = Base64.getEncoder().encodeToString(presK); val cert = Base64.getEncoder().encodeToString(ByteArray(64))
-        val t0 = 10_000L; var n = 0
+        val t0 = 1_000_000L; var n = 0  // ≥ EVERY_MS: con last=0 el primer tick ya toca (en la app now es epoch)
         assertTrue(NetBgPres.config(k, "MISUB", cert, 1_000L, t0 + 86400000L, t0))
         NetBgPres.tick(t0, false) { n++; true }
         assertEquals(1, n, "con config válida y app oculta, publica")
