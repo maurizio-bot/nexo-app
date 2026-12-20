@@ -631,3 +631,13 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
     if (!(appInBackground || closedMode)) return false
     return try { outBle().heard(OutboxLan.mac(nx), text) } catch (e: Throwable) { false }
 }
+
+// F1 E3: sin parámetros → la subllave de presencia de este teléfono (Keystore) para que la identidad la certifique; con presK/sub/cert/
+// desde/hasta → el nativo publica el aviso de presencia con la app oculta (NetBgPres). presK solo queda en memoria.
+internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
+    NetBgPres.keys = NetBgPresKs
+    val presK = call.getString("presK")
+    if (presK.isNullOrEmpty()) { call.resolve(JSObject().put("sub", NetBgPresKs.subPub() ?: "")); return }
+    val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
+    call.resolve(JSObject().put("ok", ok))
+}

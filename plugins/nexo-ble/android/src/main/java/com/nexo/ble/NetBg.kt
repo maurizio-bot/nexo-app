@@ -490,7 +490,6 @@ class NetBg(
         synchronized(blobLock) { blobSaved = outbox.chunkFiles().keys.toSet() } // lo cargado ya está guardado
         return n
     }
-
     // 3281: un relé guardó un trozo de un archivo de la bandeja: se sigue con los siguientes y, con todos subidos, sale su aviso
     private fun outboxChunkAccepted(evId: String) {
         val x = outbox.chunkAccepted(evId) ?: return
@@ -633,6 +632,7 @@ class NetBg(
                 }
             }
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now }
+            NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
             synchronized(lock) { if (running && g == gen) try { lock.wait(5000) } catch (e: InterruptedException) { } }
         }
     }
