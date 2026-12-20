@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "9022efc1-6a59-5249-85a6-4839f6f3ab56",
+   "tema": "B37 tren s20-tren",
+   "archivos": [
+    "src/",
+    "plugins/",
+    ".gitignore"
+   ],
+   "at": "2026-12-20T22:40:20.069Z",
+   "vivo": "2026-12-20T22:40:20.069Z"
+  }
+ ]
 }
