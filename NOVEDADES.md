@@ -61,11 +61,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 ## Historial
 
 ### APK 3536 (16-12-2026)
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
+- Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
+- Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
+- Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
+- Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
 
 ### APK 3533 (16-12-2026)
 - Llamadas de grupo: quien colgó o no contestó ya no vuelve a entrar con la llave anterior.
