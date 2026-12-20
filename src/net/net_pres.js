@@ -144,7 +144,29 @@ export const netPres = {
     var st = this.state || {}, m = PRES_SIG_RE.exec(txt);
     var c = (this._netContacts() || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var pub = c && c.publicKey;
-    if (!m) return !(st.peerPi && st.peerPi[nx]);
+    if (!m) {
+      // F1 E3 (diseño APR 9a8e719 + CONF n1–n8, 20-12): con su app OCULTA el aviso lo publica su nativo (NetBg) firmado con una SUBLLAVE de
+      // presencia (Keystore) que su identidad certificó: cert = identidad sobre 'nexo-pres-sub|v1|nx|sub|desde|hasta' (≤ 7 días, atado a su nx y a
+      // su llave ACTUAL: tras Fénix no vale), is2 = subllave sobre el MISMO texto que «is». Solo avisos bg (v:0, bg:1). Anti-rollback: nunca un
+      // cert con «desde» menor que el último aceptado. ÚNICO consumidor de cert/is2 (presoculta.js P11).
+      var m2 = /,"is2":"([A-Za-z0-9+/]{80,90}={0,2})"\}$/.exec(txt);
+      if (!m2) return !(st.peerPi && st.peerPi[nx]);
+      if (!pub) return false;
+      var ok2 = false, o = null, now = Date.now(), pre = txt.slice(0, m2.index) + '}';
+      try { o = JSON.parse(pre); } catch (e) { return false; }
+      var sub = o && o.sub, desde = Number(o && o.desde), hasta = Number(o && o.hasta), dd = st.peerSubD || {};
+      if (!o || o.v !== 0 || o.bg !== 1 || typeof sub !== 'string' || typeof o.cert !== 'string') return false;
+      if (!(hasta > now) || !(desde > 0) || hasta - desde > 7 * 86400000 || desde > now + 600000 || desde < (Number(dd[nx]) || 0)) return false;
+      try {
+        ok2 = p256.verify(_unb64(o.cert), _utf8('nexo-pres-sub|v1|' + nx + '|' + sub + '|' + desde + '|' + hasta), _unb64(pub), { lowS: false }) === true &&
+          p256.verify(_unb64(m2[1]), _utf8(PRES_SIG_TAG + w + '|' + signerPub + '|' + pre), _unb64(sub), { lowS: false }) === true;
+      } catch (e) { ok2 = false; }
+      if (!ok2) return false;
+      (st.peerSubD || (st.peerSubD = {}))[nx] = desde;
+      if (!(st.peerPi && st.peerPi[nx])) (st.peerPi || (st.peerPi = {}))[nx] = 1;
+      this._saveState();
+      return true;
+    }
     if (!pub) return !(st.peerPi && st.peerPi[nx]);
     var ok = false;
     try { ok = p256.verify(_unb64(m[1]), _utf8(PRES_SIG_TAG + w + '|' + signerPub + '|' + txt.slice(0, m.index) + '}'), _unb64(pub), { lowS: false }) === true; } catch (e) { ok = false; }
@@ -161,7 +183,9 @@ export const netPres = {
     if (this.canReach(nx)) return true;
     if (!p || !this.pairs.has(nx) || !this.online() || isBlocked(nx)) return false;
     var rx = p.lastRx || 0, pt = p.presT || 0;
-    if (!rx || !pt || p.presV || !p.presSig || pt < rx || pt - rx > 150000) return false; // «me voy» firmado, más nuevo que lo oído y sin silencio antes
+    // F1 E3 n4: un aviso bg (su nativo, app oculta) reciente es prueba de vida: no se apaga por el silencio de su app
+    var bgVivo = p.presBgT && now - p.presBgT < 300000;
+    if (!rx || !pt || p.presV || !p.presSig || pt < rx || (pt - rx > 150000 && !bgVivo)) return false; // «me voy» firmado, más nuevo que lo oído y sin silencio antes
     if (now - Math.max(rx, pt) >= 24 * 3600000) return false;
     if (p.alcFallaAt && Math.max(rx, p.presV ? pt : 0) <= p.alcFallaAt) return false; // el buzón falló y no llegó nada real suyo después
     return !!(p.fcmToken || this.mailboxOk(nx));
@@ -193,7 +217,7 @@ export const netPres = {
     // viejo de su ventana —p. ej. su «me voy»— repetido por quien lo guardó se aceptaba como nuevo)
     var st = this.state || {}, ptG = st.peerPresT || (st.peerPresT = {});
     if (!(t > Math.max(p.presT || 0, Number(ptG[nx]) || 0))) return; // uno viejo (el relé puede mandar el anterior, o repetido)
-    p.presT = t; p.presV = o.v === 1;
+    p.presT = t; p.presV = o.v === 1; p.presBgT = o.bg === 1 && o.v === 0 ? t : 0; // F1 E3 n4: bg = su nativo con la app oculta
     p.presSig = !!(st.peerPi && st.peerPi[nx]); // P4·F4: ¿su aviso viene FIRMADO por su identidad? (con peerPi, uno sin firma ya se descartó arriba)
     ptG[nx] = t; this._saveState();
     o.h = 1; o.ps = 1; // se lee como un saludo de su app (lo mismo que llevaba), sin contestarlo
