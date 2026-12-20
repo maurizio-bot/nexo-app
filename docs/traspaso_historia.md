@@ -1,5 +1,11 @@
 # Historia de TRASPASO (bloques reemplazados; solo grep, nunca entero)
 
+## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
+- S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
+- TRAMPA: no empujes la rama claude/ con el mismo sha que vas a mandar a rev/* (GitHub no lanza el CI: 0 runs en 5a34f3a, cd4b543). Rehaz el merge con NEXOCHAT de 1er padre: `git commit-tree HEAD^{tree} -p origin/NEXOCHAT -p <rama>` y reset --soft. Guarda: claude/s20-cabezaci (APR; entra a NEXOCHAT tras publicar f1r2c y S#6).
+- #95b claude/s20-95b (previa OK 0af5155; NEXOCHAT avanzó: rehacer previa): candado `android/app/,plugins/,src/ui/`. Luego #96b (claude/s20-96b, merge local hecho) y p1sb (claude/s20-p1sb). Worktrees se pierden: `git worktree add` + `ln -s` de node_modules (npm ci --ignore-scripts en el repo principal).
+- NOVEDADES: cada rama necesita «### APK 3543» en el historial (script en commit d694ce4 de #95b).
+
 ## Ahora — B RELEVO (B32 session_011rdCWTuFXNk7R93NBqA2GZ sale 20-12 13:35 UTC, ~225k totales) — para B33
 - **F1 E3 claude/s20-f1e3b 3c8c699** = f1r2 (d27c23c) + NEXOCHAT + E3 r1–r3 (APR revisora; t0 de NetBgPresTest arreglado 6a) + r3′ c1: roja P15 b374e5a (presoculta.js, _bgConfig sin identidad borra) + arreglo 3c8c699 (_presBgSync antes del !me()); zona VERDE 9eeb53b34c. Falta: `subir.js previa` → candado --archivos plugins/nexo-ble/,src/net/ → `revisar` → soltar → CI → publicar (publica f1r2 y E3 juntos). rev/3f380f0 SUPERADA (no publicar; descartar).
 - **Pendiente r3′ c2 (revisora):** roja que pase por el camino Fénix (cambio de identidad → _presBgSync borra por nx/idp distintos, net_presbg.js:29). «NET apagado» lo retiró el validador (no hay interruptor). Validador session_011rdCWVov7QJZe5bV1qcNKd: CONF del diff r3′ tras eso.
