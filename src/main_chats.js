@@ -5,7 +5,7 @@ import { openGroupChat } from './ui/groups_ui.js';
 import { _clearMessageContainer, _setupBackButton } from './ui/chat_nav.js';
 import { _loadPersistedMessages, _renderMessage, _removeIncomingPlaceholder, _onFileProgress, _updateMessageStatus, _updateMessageStorageStatus } from './ui/render.js';
 import { parseCallSignal } from './ui/calls.js';
-import { parseGroupCallSignal } from './ui/group_call.js';
+import { parseGroupCallSignal, isGroupCallEnvelope } from './ui/group_call.js';
 import { _applyChatAction, _setupMessageActions } from './ui/chat_actions.js';
 import { autoDiagReceived, autoDiagInit, autoDiagAskOnce } from './ui/autodiag.js'; // autoDiagAskOnce: DECISIÓN 1 (01-12), paso del diagnóstico en la bienvenida de la tienda
 import { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT } from './main.js';
@@ -183,6 +183,7 @@ function _handleIncomingMessage(msg) {
     // #128: señal de llamada de GRUPO por el camino de los textos largos (como la 1-a-1)
     var gcsg = !msg.groupId ? parseGroupCallSignal(msg.content) : null;
     if (gcsg) { var bgc = window.bleInterface && window.bleInterface.gcall; if (bgc && msg.e2e === true) bgc.onSignal(msg.senderNexoId || msg.deviceUUID, gcsg); else console.warn('[GCALL] Señal sin cifrar descartada'); return; }
+    if (isGroupCallEnvelope(msg.content)) { console.warn('[GCALL] Sobre de llamada de grupo no válido descartado'); return; } // P2·S2 c2: nunca al chat (también con groupId)
     // Ronda 2758: mensaje de grupo que llegó por el camino de los textos largos (los cortos ya vienen con groupId)
     var bgs = window.bleInterface && window.bleInterface.groups;
     if (!msg.groupId) {
