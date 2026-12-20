@@ -315,7 +315,7 @@ export class NetLink {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // 14 E6b: canReach solo dice «llego» (up + pair + relé suyo abierto). La política «este internet es el mismo Bluetooth»
     // (internetCuenta) es un HECHO que reúne ble_startup._rutaHechos para elegir(); quien decida un camino pregunta a `_netLlego`.
-    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx))) return false;
+    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx) && this.oidoAhora(nx))) return false; // F1 #20: p.up viejo (tick congelado en fondo) no basta: oído por reloj real
     // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
     // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no
     // publica donde él no lee) y no se probaba Bluetooth ni Wi-Fi. Ninguno suyo: no listo y se abre uno de los suyos (_openTheirs,
