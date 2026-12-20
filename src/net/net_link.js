@@ -600,8 +600,8 @@ export class NetLink {
   // sobres de cada pareja (el secreto de la pareja, que no sale del teléfono)
   async _bgConfig() {
     var pl = _plugin();
+    if (pl) this._presBgSync().catch(function() {}); // F1 E3 presencia oculta; antes del !me() (r3′): sin identidad la BORRA
     if (!pl || typeof pl.netBgConfig !== 'function' || !this.me()) return;
-    this._presBgSync().catch(function() {}); // F1 E3: subllave de presencia certificada para el aviso con la app oculta
     var cs = this._netContacts(), list = [];
     for (var i = 0; i < cs.length; i++) {
       var nx = _nid(cs[i].nexoId || cs[i].deviceUUID);
