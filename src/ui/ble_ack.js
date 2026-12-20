@@ -641,7 +641,10 @@ export class BleAckSystem {
   // timing: { t0, seal } para el diagnóstico (cuánto tarda cada texto y en qué)
   _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing, opts) {
     var self = this;
-    var claro = opts && opts.claro;
+    var claro = opts && opts.claro, dnx = _isLanDevice(deviceId) || _isNetDevice(deviceId) || typeof self._resolveNexoId !== 'function' ? '' : _normId(self._resolveNexoId(deviceId));
+    // RADIOLLAMADA Z z3 (CONF 272f4cae): con la pausa «dormido» vigente nada nuevo entra a la cola Bluetooth de ese contacto (rescate
+    // ENTERO, corto): DORMIDO → ⏳, sin contar intento; la prueba (al vencer la pausa) o su señal de vida lo sacan. Internet/Wi-Fi siguen.
+    if (dnx && self.ble && typeof self.ble._dormidoActivo === 'function' && self.ble._dormidoActivo(dnx)) { if (messageId) self._dispatchStatus(messageId, 'pending'); return Promise.reject(Object.assign(new Error('ACK timeout: ' + dnx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } // i18n-ok: registro
     if (!e2eAnyEncrypted(content) && !(claro && CLARO_OK.indexOf(claro) >= 0)) {
       // P-28: nada en claro sale por aquí; se anota (una vez por id) y la promesa se rechaza como NO_CRYPTO (queda ⏳, no ✗ ni colgada)
       var oid = messageId || '?', onx = (typeof self._resolveNexoId === 'function' && self._resolveNexoId(deviceId)) || deviceId;

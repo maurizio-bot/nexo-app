@@ -282,6 +282,9 @@ export const bleStartup = {
     }
     var cal = this.calidad;
     if (cal && typeof cal.malo === 'function') ['lan', 'ble', 'net', 'gw'].forEach(function(c) { if (h[c]) { try { h.malo[c] = !!cal.malo(nx, c === 'gw' ? 'net' : c, { sinPrueba: true }); } catch (e) { _rutaErr(self, 'calidad.malo', e); } } });
+    // RADIOLLAMADA Z z2/u10: con la pausa «dormido» vigente su Bluetooth cuenta como MALO: otro camino listo (internet, Wi-Fi) sale ya;
+    // si es el único, el de siempre (y la vuelta de pendientes espera la prueba)
+    try { if (h.ble && typeof this._dormidoActivo === 'function' && this._dormidoActivo(nx)) h.malo.ble = true; } catch (e) {}
     // F5 e3: «intermedio sostenido» (mi medida) por camino; solo vale para soltarlo si hay una alternativa BUENA y gratis (Wi-Fi o Bluetooth)
     if (cal && typeof cal.interSostenido === 'function') { h.inter = {}; ['lan', 'ble', 'net'].forEach(function(c) { if (h[c]) { try { h.inter[c] = !!cal.interSostenido(nx, c, Date.now()); } catch (e) {} } }); }
     // F5 e3 (APR a0b36db): la alternativa cuenta como «buena» solo con MI rango 'b' medido (sin medida o 'i' reciente no basta)
