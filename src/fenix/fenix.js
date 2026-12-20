@@ -326,7 +326,13 @@ export class Fenix {
       if (!devF && !dev) continue;
       if (node.lost) {
         if (!dev) continue;
-        this._ctlSigned(dev, nx, { type: 'fd', o: this.me() });
+        // P1 S1 e1 (validador 20-12): un guardián que solo estuvo ausente conserva su trozo hasta que la época vigente ya está en t guardianes
+        // (borrarlo antes deja la cuenta irrecuperable); y el fd lleva `hasta` = la época de ese trozo: si el guardián ya tiene una más nueva
+        // (repetido o tardío), _onDelete lo ignora. Sin t confirmados: ni fd ni se quita el nodo (se reintenta en el siguiente ciclo).
+        var dados = Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost && s.nodes[g].ep === s.ep; }).length;
+        if (dados < (s.t || 1)) continue;
+        var fdn = node.ep > 0 && this.opPeers && this.opPeers.has(nx) ? { n: 'hasta:' + node.ep } : {}; // app de antes no entiende `hasta`: va sin él (ya no es guardián)
+        this._ctlSigned(dev, nx, Object.assign({ type: 'fd', o: this.me() }, fdn));
         delete s.nodes[nx];
         console.log('[FENIX] ' + nx + ' volvió tras darse por perdido: le pido que borre su fragmento');
         await this._saveState();
