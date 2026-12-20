@@ -122,6 +122,11 @@ if (modo === 'revisar' || modo === 'previa') {
   // el push, así que la revisión no existe. Ese salto solo va directo a NEXOCHAT (docs/herramientas), nunca en lo que se manda a revisar; ojo:
   // GitHub lo busca en TODO el mensaje de la cabeza, no solo en el título (por eso esta cabeza no lo nombra).
   if (/\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|\*\*\*NO_CI\*\*\*/i.test(sh('git log -1 --format=%B HEAD'))) no('la cabeza lleva [skip ci]: el CI de rev/* no correría. Haz un commit encima sin [skip ci] (NOVEDADES va sin él)');
+  // D6 (20-12, rev/5a34f3a sin CI): la cabeza no puede ser solo-docs ni vacía (paths-ignore evalúa su diff y salta el push entero)
+  { const cab = sh('git diff --name-only HEAD^1 HEAD').split('\n').filter(Boolean);
+    const hs = sh('git rev-parse HEAD'), conSha = sh('git ls-remote origin "refs/heads/*"').split('\n').filter((l) => l.startsWith(hs)).map((l) => l.split('\t')[1]);
+    if (conSha.length) no('el sha ' + hs.slice(0, 7) + ' ya está en origin (' + conSha.slice(0, 2).join(', ') + '): el push de rev/* no traería commits nuevos y GitHub no lanza el CI. Rehaz la cabeza con sha nuevo (git commit-tree HEAD^{tree} -p … ) y no empujes tu rama antes de revisar');
+    if (require('./cabeza_ci').saltaCI(cab)) no('la cabeza (' + (cab.slice(0, 3).join(', ') || 'commit vacío') + ') solo toca docs: el CI de rev/* se saltaría (paths-ignore). Haz el merge con NEXOCHAT de primer padre (git checkout --detach origin/NEXOCHAT && git merge <rama>) o pon encima el commit de código'); }
   // B27 (dueño 11-12, APK 3302 sin nada de la app): revisar = CI completo (~40 min) + APK. Si lo que trae esta rama no toca la app, no
   // ocupa el carril de rev/* ni saca APK: va con [skip ci] directo a NEXOCHAT (gancho_bash.js lo deja pasar así).
   { const trae = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean);

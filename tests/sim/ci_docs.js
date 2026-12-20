@@ -22,10 +22,12 @@ ok(pats.length > 0 && malos.length === 0, 'D3 lo que se salta nunca es código d
 ok(!pats.some((p) => casa('src/ui/ble_relay.js', p) || casa('tests/sim/ci.js', p)), 'D4 código y pruebas siguen lanzando el CI');
 ok(/branches:\s*\[NEXOCHAT, 'rev\/\*\*'\]/.test(pushBloque), 'D5 siguen las ramas NEXOCHAT y rev/**');
 // D6 (20-12, rev/5a34f3a sin CI): rama rev/* NUEVA cuya cabeza es un merge de NEXOCHAT que solo trajo docs → GitHub evalúa
-// paths-ignore con el diff de la cabeza contra su primer padre y salta TODO el push (0 runs). subir.js debe negar esa cabeza.
+// paths-ignore con el diff de la cabeza contra su primer padre y salta TODO el push (0 runs); y si ese sha ya estaba en otra rama de
+// origin (rev/cd4b543: la rama claude/ ya empujada), el push no trae commits nuevos y tampoco corre. subir.js debe negar las dos.
 let CC = null; try { CC = require('./cabeza_ci'); } catch (e) { /* sin módulo: rojo */ }
 ok(!!CC && CC.saltaCI(['TRASPASO.md', 'docs/APROBACIONES.md']) === true, 'D6a cabeza solo-docs: el CI se saltaría');
 ok(!!CC && CC.saltaCI(['docs/a.md', 'src/ui/x.js']) === false, 'D6b cabeza con código: el CI corre');
 ok(!!CC && CC.saltaCI([]) === true, 'D6c cabeza vacía (commit sin archivos): también se salta (todos sus 0 archivos «casan»)');
+ok(!!CC && CC.saltaCI(['src/ui/x.js'], ['claude/s20-s6']) === true, 'D6e el sha ya está en otra rama de origin: el push de rev/* no trae commits nuevos y GitHub no lanza el CI (rev/cd4b543)');
 ok(/cabeza_ci/.test(fs.readFileSync(path.resolve(__dirname, 'subir.js'), 'utf8')), 'D6d subir.js usa cabeza_ci (niega la cabeza solo-docs)');
 process.exit(fallos ? 1 : 0);
