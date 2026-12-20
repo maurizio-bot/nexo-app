@@ -54,6 +54,23 @@ const { importSrc } = require('./srcmod');
   r.K5_M_distinta = Mv !== Mn;
   // K6 compat: v3 de un kb solo se rechaza si la lista tiene ≥2 guardianes (higiene): opción { guardianes: 2 }
   r.K6_v3_con_2_rechazada = await no(abre(vi, { kbs: [kb], guardianes: 2 }));
+  // Revisora 11:28 + opción C (diseño APR + CONF q1–q5, c6baaf0), lógica pura en copia_kw.js:
+  let KQ = null; try { KQ = await importSrc('fenix/copia_kw.js'); } catch (e) { r.sin_copia_kw = String(e.message).substring(0, 60); }
+  const f = (fn) => { try { return fn(); } catch (e) { return false; } };
+  // K7 (2) las partes de W se filtran por el dueño de la copia antes de combinar: una ajena con ep|i válido no tapa la buena
+  r.K7_kws_por_dueno = !!KQ && f(() => { const x = KQ.kwsDeDueno({ nxaaaaaaaa: { '1|1': 'ab'.repeat(32) }, nxbbbbbbbb: { '1|2': 'cd'.repeat(32) } }, 'NXAAAAAAAA'); return x.length === 1 && x[0].i === 1 && x[0].ep === 1 && x[0].v === 'ab'.repeat(32); });
+  // K8 (3) el guardián no pisa su parte con una de época menor
+  r.K8_kw_no_baja_ep = !!KQ && f(() => { const cur = { kw: { i: 1, v: 'ab'.repeat(32), ep: 3 } }; const a = KQ.kwGuardar(cur, { kw: { i: 1, v: 'cd'.repeat(32), ep: 2 } }), b = KQ.kwGuardar(cur, { kw: { i: 2, v: 'ef'.repeat(32), ep: 4 } }); return a.ep === 3 && a.v === 'ab'.repeat(32) && b.ep === 4 && KQ.kwGuardar(null, { kw: { i: 0, v: 'ab'.repeat(32), ep: 1 } }) === null; });
+  // K9 opción C: con W y guardianes vivos, < tw con parte y sin PIN Argon2id → «pendiente» (no se borra ni se sube: la v3 queda congelada);
+  // con PIN → 'pin' (sella ya por PIN + Google); ≥ tw con parte → 'kw'; PBKDF2 viejo = sin PIN (q5)
+  const est = (con, n, t) => ({ kw: 'ab'.repeat(32), kwEp: 2, n, t, nodes: { a: { kwEp: con > 0 ? 2 : 1 }, b: { kwEp: con > 1 ? 2 : 1 }, c: { kwEp: 1 } } });
+  r.K9_pendiente = !!KQ && f(() => KQ.copiaKwEstado(est(1, 3, 2), false) === 'pendiente' && KQ.copiaKwEstado(est(0, 3, 2), false) === 'pendiente');
+  r.K9_con_pin = !!KQ && f(() => KQ.copiaKwEstado(est(1, 3, 2), true) === 'pin');
+  r.K9_completan = !!KQ && f(() => KQ.copiaKwEstado(est(2, 3, 2), false) === 'kw' && KQ.copiaKwEstado(est(2, 3, 2), true) === 'kw');
+  r.K9_sin_guardianes = !!KQ && f(() => KQ.copiaKwEstado({ kw: 'ab'.repeat(32), kwEp: 1, n: 1, t: 1, nodes: {} }, false) === null);
+  // K10 el aviso «crea tu PIN» sale 1 vez; «Ahora no» lo calla 7 días; la línea de Ajustes no se apaga al posponer (q4)
+  const D = 86400000, t0 = 1797000000000;
+  r.K10_aviso = !!KQ && f(() => KQ.kwAvisoToca({}, t0) && !KQ.kwAvisoToca({ pinPideAt: t0 }, t0 + 6 * D) && KQ.kwAvisoToca({ pinPideAt: t0 }, t0 + 7 * D + 1));
   const keys = Object.keys(r).filter((k) => /^K\d/.test(k));
   r.fallan = keys.filter((k) => r[k] !== true);
   r.resultado = r.fallan.length === 0 ? 'OK' : 'FALLO';
