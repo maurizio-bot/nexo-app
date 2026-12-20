@@ -64,6 +64,8 @@ async function _e1Print(packed) {
   return o;
 }
 async function _e1Open(packed, open) {
+  // #11: tras el corte del protocolo 1 no se abre ni se quema la huella (antes quedaba gastada y el paquete no se mostraba)
+  if (e1Retired()) { var er = new Error('Protocolo 1 retirado'); er.code = 'RETIRED'; throw er; }
   var fp = await _e1Print(packed), seen = _e1SeenLoad();
   if ((seen[fp] && Date.now() - seen[fp] < E1_SEEN_MS) || _e1Pend.has(fp)) { var e = new Error('Paquete del protocolo 1 repetido'); e.code = 'DUP'; throw e; }
   _e1Pend.add(fp);

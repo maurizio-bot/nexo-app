@@ -9,6 +9,8 @@
 // Uso: solo por zona.js / CI
 'use strict';
 const { importSrc } = require('./srcmod');
+// la espera del dormido guarda su temporizador (Timeout, circular): en el detalle solo si está armado
+const js = (o) => JSON.stringify(o, (k, v) => (k === 'timer' ? !!v : v));
 
 (async () => {
   const r = { prueba: 'zdormido' }, fallos = [];
@@ -24,7 +26,8 @@ const { importSrc } = require('./srcmod');
     const { BleAckSystem } = await importSrc('ui/ble_ack.js');
     const mkStream = (dev, id) => ({ msgId: id, deviceId: dev, _dn: NX, type: 'chat', aborted: false, abort() { this.aborted = true; }, reject(e) { this.err = e; } });
     const mk = () => {
-      const b = Object.assign({}, BLE_LINK_VIEW_METHODS, { _linkLostNote: new Map(), _linkCtx: () => '', _addCut: noop, _resendBackoff: new Map() });
+      const b = Object.assign({}, BLE_LINK_VIEW_METHODS, { _linkLostNote: new Map(), _linkCtx: () => '', _addCut: noop, _resendBackoff: new Map(),
+        _avisar(k) { return typeof this._resendPendingMessages === 'function' && this._resendPendingMessages(k); } }); // como BLE_MESSAGE_METHODS._avisar (L1)
       const ack = Object.create(BleAckSystem.prototype), st = [];
       Object.assign(ack, { ble: b, outgoingStreams: new Map(), _dispatchStatus: (id, s) => st.push(id + ':' + s), _resolveNexoId: () => NX });
       b.ackSystem = ack; b._st = st; return b;
@@ -34,15 +37,44 @@ const { importSrc } = require('./srcmod');
       b.ackSystem.outgoingStreams.set('m_ble', sBle); b.ackSystem.outgoingStreams.set('m_net', sNet); b.ackSystem.outgoingStreams.set('m_lan', sLan);
       b._linkLost(NX, 'medio_muerto');
       const bo = b._resendBackoff.get(NX);
-      ok('u1_dormido_para_flujo_bluetooth_a_pending', sBle.aborted === true && b._st.includes('m_ble:pending') && !b._st.some((x) => /failed/.test(x)), JSON.stringify(b._st));
-      ok('u1_dormido_arma_espera_de_prueba', !!bo && bo.n >= 1 && bo.dormido === true && bo.until > Date.now() && bo.until - Date.now() <= 120000, JSON.stringify(bo));
+      ok('u1_dormido_para_flujo_bluetooth_a_pending', sBle.aborted === true && b._st.includes('m_ble:pending') && !b._st.some((x) => /failed/.test(x)), js(b._st));
+      ok('u1_dormido_arma_espera_de_prueba', !!bo && bo.n >= 1 && bo.dormido === true && bo.until > Date.now() && bo.until - Date.now() <= 120000, js(bo));
       ok('u1_el_flujo_parado_avisa_como_espera', !!sBle.err && /ACK timeout/.test(sBle.err.message), String(sBle.err && sBle.err.message));
       ok('u2_otros_caminos_siguen', sNet.aborted === false && sLan.aborted === false); }
+    // u8 (rojo rev/cafde09 RADIOLLAMADA Z bimodal 24 k / 72 k, medido 20-12 B36): el texto largo sin ACK en 2 ventanas va ENTERO
+    // (M10c _btWholeRescue → _sendWithRetryRaw): sus copias esperan en la cola NATIVA y su reintento vive en pendingAcks, no en
+    // outgoingStreams. El dormido para también eso: sin reintento, copias sin empezar soltadas (_dropQueuedText), ⏳ (no ✗). Lo
+    // de internet y los acuses/control (raw) siguen.
+    { const b = mk(), drops = [], tm = setTimeout(noop, 60000), errs = {};
+      b._dropQueuedText = (dev, mid) => { drops.push(dev + '|' + mid); return Promise.resolve(1); };
+      const ent = (dev, id, extra) => Object.assign({ msgId: id, deviceId: dev, retries: 1, timer: tm, resolve: noop, reject: (e) => { errs[id] = e; } }, extra || {});
+      b.ackSystem.pendingAcks = new Map([['m_res', ent(MAC, 'm_res', { rescue: true })], ['m_raw', ent(MAC, 'm_raw', { raw: true })], ['m_net', ent('net:' + NX, 'm_net')]]);
+      b._linkLost(NX, 'medio_muerto'); clearTimeout(tm);
+      const pa = b.ackSystem.pendingAcks;
+      ok('u8_dormido_para_rescate_entero', !pa.has('m_res') && drops.includes(MAC + '|m_res') && !!errs.m_res && errs.m_res.code === 'DORMIDO' && b._st.includes('m_res:pending') && !b._st.some((x) => /m_res:failed/.test(x)), js({ drops, st: b._st, err: errs.m_res && errs.m_res.code }));
+      ok('u8_internet_y_control_siguen', pa.has('m_net') && pa.has('m_raw') && !errs.m_net && !errs.m_raw && !drops.some((d) => /m_net|m_raw/.test(d)), js({ drops, keys: [...pa.keys()] })); }
+    // z3 (CONF 272f4cae, causa raíz): lo vaciado no vuelve a entrar mientras dure la pausa: un rescate ENTERO (M10c) o un envío corto
+    // por Bluetooth al dormido que llega DESPUÉS de la pausa no se encola (ni pendingAcks ni nativo) → DORMIDO, ⏳; internet sale.
+    { const b = mk(), nat = [], errs = {};
+      b._sendMessageNative = (dev, txt, id) => { nat.push(dev + '|' + id); return Promise.resolve(); };
+      b.ackSystem.pendingAcks = new Map(); b._dormidoPausa(NX); const bo = b._resendBackoff.get(NX); if (bo && bo.timer) clearTimeout(bo.timer);
+      const s = Object.assign(mkStream(MAC, 'msg1res'), { content: 'cifrado', meta: { seq: 1 }, windowRetryCount: 2,
+        resolve: noop, reject: (e) => { errs.res = e; }, ackSystem: Object.assign(b.ackSystem, { _btWholeFits: () => true }) });
+      const { streamPath } = await importSrc('ui/chat_stream_path.js'); let fue = false;
+      try { fue = streamPath._btWholeRescue.call(s); } catch (e) { errs.x = e; }
+      const pc = b.ackSystem._sendWithRetryRaw(MAC, 'cifrado', 'msg1corto', 2, undefined, undefined, { claro: 'puente' }).catch((e) => { errs.corto = e; });
+      const pn = b.ackSystem._sendWithRetryRaw('net:' + NX, 'cifrado', 'msg1net', 3, undefined, undefined, { claro: 'puente' }).catch((e) => { errs.net = e; });
+      await new Promise((r) => setTimeout(r, 20)); void pc; void pn;
+      const pa = b.ackSystem.pendingAcks;
+      ok('z3_tras_pausa_no_se_encola_por_bluetooth', !pa.has('msg1res') && !pa.has('msg1corto') && !nat.some((x) => x.startsWith(MAC)) && !!errs.corto && errs.corto.code === 'DORMIDO'
+        && (!fue || (!!errs.res && errs.res.code === 'DORMIDO')) && !b._st.some((x) => /failed/.test(x)), js({ nat, pa: [...pa.keys()], st: b._st, e: errs.corto && errs.corto.code, r: errs.res && errs.res.code }));
+      ok('z3_internet_sale_durante_la_pausa', pa.has('msg1net') && !errs.net, js({ pa: [...pa.keys()] }));
+      pa.forEach((e) => clearTimeout(e.timer)); }
     // u7 (CONF d1): solo el veredicto nativo «nada se oye» pausa; un corte por otra razón (la app, cámara, identidad; app del par cerrada
     // con su nativo contestando) NO para el Bluetooth ni arma la espera
     { const b = mk(), s = mkStream(MAC, 'm7'); b.ackSystem.outgoingStreams.set('m7', s);
       for (const why of ['app', 'camara', 'identidad']) b._linkLost(NX, why);
-      ok('u7_corte_que_no_es_dormido_no_pausa', s.aborted === false && !b._resendBackoff.get(NX), JSON.stringify(b._st)); }
+      ok('u7_corte_que_no_es_dormido_no_pausa', s.aborted === false && !b._resendBackoff.get(NX), js(b._st)); }
     // ub: reanudación con pista y espera «dormido» vigente → no se encola; contraprueba: la misma pista sin «dormido» sí (3058, la pista vale)
     { const { ackResume } = await importSrc('ui/ble_ack_resume.js');
       const corre = async (zb) => {
@@ -77,15 +109,15 @@ const { importSrc } = require('./srcmod');
     { const vida = (senal, prep) => { const b = mk(), rs = []; b._resendPendingMessages = (k) => rs.push(k); b._linkLost(NX, 'medio_muerto');
         if (prep) prep(b._resendBackoff.get(NX)); const q = b._dormidoVida(senal === 'bt' ? '*' : NX, senal); const bo = b._resendBackoff.get(NX); if (bo && bo.timer) clearTimeout(bo.timer); return { q, bo, rs }; };
       const pr = vida('peer_ready'), bt = vida('bt'), advC = vida('adv'), advR = vida('adv', (bo) => { bo.advAt = Date.now() - 31000; });
-      ok('d5_peer_ready_quita_espera_y_reintenta', pr.q === 1 && !pr.bo && pr.rs[0] === NX, JSON.stringify(pr));
-      ok('u6_bt_encendido_quita_pausa_y_queda_prueba', bt.q === 1 && !!bt.bo && bt.bo.n === 1 && bt.bo.dormido === true && bt.bo.until === 0 && bt.rs[0] === NX, JSON.stringify(bt)); // CAMBIOS 3
+      ok('d5_peer_ready_quita_espera_y_reintenta', pr.q === 1 && !pr.bo && pr.rs[0] === NX, js(pr));
+      ok('u6_bt_encendido_quita_pausa_y_queda_prueba', bt.q === 1 && !!bt.bo && bt.bo.n === 1 && bt.bo.dormido === true && bt.bo.until === 0 && bt.rs[0] === NX, js(bt)); // CAMBIOS 3
       ok('d5_anuncio_continuo_no_es_vida', advC.q === 0 && !!advC.bo && advC.rs.length === 0);
       ok('d5_anuncio_que_reaparece_quita_pausa_y_queda_prueba', advR.q === 1 && !!advR.bo && advR.bo.n === 1 && advR.bo.dormido === true && advR.bo.until === 0 && advR.rs[0] === NX); // CAMBIOS 3
       // u6 de verdad: _onBtState con «encendido» quita la espera
       const { BLE_CONNECTION_METHODS } = await importSrc('ui/ble_connections.js');
       const c = Object.assign({}, BLE_LINK_VIEW_METHODS, BLE_CONNECTION_METHODS, { _resendBackoff: new Map([[NX, { n: 1, until: Date.now() + 60000, dormido: true }]]), _resendPendingMessages: noop, _btIsOff: () => true, _calRestartPending: noop, _flushAllPendingMessages: noop });
       c._onBtState({ enabled: true });
-      const cb = c._resendBackoff.get(NX); ok('u6_onBtState_encendido_quita_pausa', !!cb && cb.dormido === true && cb.n === 1 && cb.until === 0, JSON.stringify(cb)); }
+      const cb = c._resendBackoff.get(NX); ok('u6_onBtState_encendido_quita_pausa', !!cb && cb.dormido === true && cb.n === 1 && cb.until === 0, js(cb)); }
     // u4b (CONF d3): lo ya entregado (✓✓ que llegó por el puente) no se reenvía por Bluetooth; y con la pausa vigente el rescate directo
     // por Bluetooth de lo que salió por el puente espera a la prueba (no se le manda al dormido)
     { const { BLE_JUMP_METHODS } = await importSrc('ui/ble_jump_send.js');
@@ -138,12 +170,12 @@ const { importSrc } = require('./srcmod');
         const b = mkR({ rele: true, okSend: true }); b._dormidoPausa(NX);
         b._resendPendingMessages(NX); await espera(b); const bo = b._resendBackoff.get(NX); limpia(b);
         ok('c2_rele_no_se_frena', b.sent.some((x) => x.endsWith('@' + RMAC)), 'enviados ' + b.sent.join());
-        ok('u4_ok_por_rele_no_quita_pausa_directa', !!bo && bo.dormido === true, JSON.stringify(bo && { n: bo.n, dormido: bo.dormido })); }
+        ok('u4_ok_por_rele_no_quita_pausa_directa', !!bo && bo.dormido === true, js(bo && { n: bo.n, dormido: bo.dormido })); }
       // C3 + cadencia: la prueba (vencida la espera) no confirma → n sube, la siguiente se ARMA sola (sin red ni avisos) y dentro de 15 → 120 s
       { window.vaultGetPendingMessages = () => Promise.resolve([msg('c3', 'hola')]);
         const b = mkR({ ble: true }); b._resendBackoff.set(NX, { n: 1, until: Date.now() - 1, timer: null, cam: 'ble:' + MAC.toLowerCase().replace(/:/g, ''), dormido: true });
         b._resendPendingMessages(NX); await espera(b); const bo = b._resendBackoff.get(NX), arm = !!(bo && bo.timer), falta = bo ? bo.until - Date.now() : -1; limpia(b);
-        ok('c3_prueba_fallida_rearma_sola', b.sent.length === 1 && !!bo && bo.n === 2 && bo.dormido === true && arm && falta > 0 && falta <= 120000, 'enviados ' + b.sent.join() + ' bo ' + JSON.stringify(bo && { n: bo.n, arm, falta }));
+        ok('c3_prueba_fallida_rearma_sola', b.sent.length === 1 && !!bo && bo.n === 2 && bo.dormido === true && arm && falta > 0 && falta <= 120000, 'enviados ' + b.sent.join() + ' bo ' + js(bo && { n: bo.n, arm, falta }));
         const cad = [1, 2, 3, 4, 5, 6, 7].map((n) => esperaReenvio(n, 0.5));
         ok('cadencia_15_a_120_s', cad[0] >= 10000 && cad[0] <= 20000 && cad.every((v, i) => i === 0 || v >= cad[i - 1]) && Math.max(...cad) <= 120000 && cad[6] >= 100000, cad.join()); }
       // deb6ecb a: tras quitar la pausa por anuncio que reaparece, la prueba que FALLA se rearma sola (sigue «dormido» hasta su ✓)
@@ -151,7 +183,7 @@ const { importSrc } = require('./srcmod');
         const b = mkR({ ble: true }); b._dormidoPausa(NX); b._resendBackoff.get(NX).advAt = Date.now() - 31000; limpia(b);
         b._resendPendingMessages = BLE_MESSAGE_METHODS._resendPendingMessages; b._dormidoVida(NX, 'adv'); await espera(b);
         const bo = b._resendBackoff.get(NX), arm = !!(bo && bo.timer); limpia(b);
-        ok('c4_anuncio_y_prueba_fallida_se_rearma', b.sent.length === 1 && !!bo && bo.n === 2 && bo.dormido === true && arm, 'enviados ' + b.sent.join() + ' ' + JSON.stringify(bo && { n: bo.n, arm })); }
+        ok('c4_anuncio_y_prueba_fallida_se_rearma', b.sent.length === 1 && !!bo && bo.n === 2 && bo.dormido === true && arm, 'enviados ' + b.sent.join() + ' ' + js(bo && { n: bo.n, arm })); }
       // FOCO 10 (deb6ecb c): dormido y el RELÉ saturado («rate-limited»): el mensaje no se pierde ni pasa a ✗, la vuelta se rearma y
       // n queda con tope tras muchas vueltas fallidas
       { window.vaultGetPendingMessages = () => Promise.resolve([msg('c5', 'hola')]);
@@ -162,12 +194,36 @@ const { importSrc } = require('./srcmod');
         for (let i = 0; i < 12; i++) { bo = b._resendBackoff.get(NX); bo.until = Date.now() - 1; bo.cam = 'ble'; b._resendPendingMessages(NX); await espera(b); limpia(b); }
         bo = b._resendBackoff.get(NX); delete window.vaultUpdateMessageStatus;
         ok('c5_rele_saturado_dormido_no_pierde_y_rearma', b.sent.some((x) => x.endsWith('@' + RMAC)) && !st.some((x) => /failed/.test(x)) && arm && !!bo && bo.dormido === true, 'enviados ' + b.sent.length + ' estados ' + st.join() + ' arm ' + arm);
-        ok('c5_n_con_tope', !!bo && bo.n <= 8 && bo.until - Date.now() <= 120000, JSON.stringify(bo && { n: bo.n })); }
+        ok('c5_n_con_tope', !!bo && bo.n <= 8 && bo.until - Date.now() <= 120000, js(bo && { n: bo.n })); }
       // u5: con cola acumulada, la vuelta tras la pausa manda UNA prueba y es lo más corto
       { window.vaultGetPendingMessages = () => Promise.resolve([msg('largo', 'x'.repeat(600)), msg('corto', 'hola'), msg('medio', 'y'.repeat(120))]);
         const b = mkR({ ble: true }); b._resendBackoff.set(NX, { n: 1, until: Date.now() - 1, timer: null, cam: 'ble', dormido: true });
         b._resendPendingMessages(NX); await espera(b); limpia(b);
         ok('u5_cola_una_prueba_lo_mas_corto', b.sent.length === 1 && b.sent[0].startsWith('corto@'), 'enviados ' + b.sent.join()); }
+      // u9 (z1): dormido → señal de vida → sale UNA vez con el MISMO msgId (dos avisos seguidos no duplican); y si la copia que iba en
+      // vuelo sí llegó (su ✓✓ tardío, isDone) no se reenvía
+      { window.vaultGetPendingMessages = () => Promise.resolve([msg('m9', 'hola')]);
+        const b = mkR({ ble: true, okSend: true }); b._dormidoPausa(NX); limpia(b);
+        b._resendPendingMessages(NX); await espera(b); const antes = b.sent.length;
+        b._dormidoVida(NX, 'peer_ready'); b._resendPendingMessages(NX); await espera(b); limpia(b);
+        const b2 = mkR({ ble: true, okSend: true }); b2.ackSystem.isDone = (id) => id === 'm9'; b2._dormidoPausa(NX); limpia(b2);
+        b2._dormidoVida(NX, 'peer_ready'); await espera(b2); b2._resendPendingMessages(NX); await espera(b2); limpia(b2);
+        ok('u9_tras_vida_sale_una_vez_mismo_id', antes === 0 && b.sent.length === 1 && b.sent[0] === 'm9@' + MAC && b2.sent.length === 0, js({ antes, s: b.sent, s2: b2.sent })); }
+      // u10 (z2): con internet listo el dormido del Bluetooth no lo frena: sale ya por internet (no espera al BT)
+      { window.vaultGetPendingMessages = () => Promise.resolve([msg('m10', 'hola')]);
+        const b = mkR({ ble: true }); b.net.canReach = () => true; b._deviceStates.set('net:' + NX, { state: 'ready_to_chat', since: Date.now(), net: true }); b._dormidoPausa(NX);
+        b._resendPendingMessages(NX); await espera(b); limpia(b);
+        ok('u10_internet_no_espera_al_bluetooth', b.sent.length === 1 && !b.sent[0].endsWith('@' + MAC), 'enviados ' + b.sent.join()); }
+      // u11 (z4): app muerta en la pausa → al arrancar (sin estado en memoria) lo ⏳ del disco se reenvía; z1: DORMIDO no es ✗ ni cuenta
+      // como intento (la espera de la pausa queda como estaba, sin subir n)
+      { window.vaultGetPendingMessages = () => Promise.resolve([msg('m11', 'hola')]);
+        const b = mkR({ ble: true, okSend: true }); b._avisar = function(k) { return this._resendPendingMessages(k); }; b._avisar(NX, 'arranque'); await espera(b); limpia(b);
+        const fails = []; window.NEXO_updateMessageStatus = (id, s) => { if (s === 'failed') fails.push(id); };
+        const c = mkR({ ble: true }); c.ackSystem.sendWithRetry = (d, t, id) => { c.sent.push(id + '@' + d); return Promise.reject(Object.assign(new Error('ACK timeout: ' + NX + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); };
+        c._resendBackoff.set(NX, { n: 1, until: Date.now() - 1, timer: null, cam: 'ble', dormido: true });
+        c._resendPendingMessages(NX); await espera(c); const cb = c._resendBackoff.get(NX); limpia(c); delete window.NEXO_updateMessageStatus;
+        ok('u11_arranque_reenvia_lo_pendiente', b.sent.length === 1 && b.sent[0].startsWith('m11@'), 'enviados ' + b.sent.join());
+        ok('z1_dormido_no_es_fallo_ni_intento', c.sent.length === 1 && fails.length === 0 && !!cb && cb.dormido === true && cb.n === 1, js({ s: c.sent, fails, cb: cb && { n: cb.n, d: cb.dormido } })); }
       // ACK firmado aceptado del contacto (_applyAck) quita la pausa «dormido»
       { const ack = Object.create(BleAckSystem.prototype), bm = new Map([[NX, { n: 2, until: Date.now() + 60000, timer: null, dormido: true }]]);
         Object.assign(ack, { ble: { _resendBackoff: bm, _avisar: noop, _resendPendingMessages: noop }, pendingAcks: new Map(), receivedAcks: new Set(), maxReceivedAcks: 100, _dispatchStatus: noop });
@@ -185,6 +241,6 @@ const { importSrc } = require('./srcmod');
   } catch (e) { fallos.push('error ' + (e && e.stack)); }
   console.log = olog; console.warn = owarn;
   r.resultado = fallos.length ? 'FALLO' : 'OK'; if (fallos.length) r.fallos = fallos;
-  console.log('ZDORMIDO ' + JSON.stringify(r));
+  console.log('ZDORMIDO ' + js(r));
   process.exit(fallos.length ? 1 : 0);
 })();

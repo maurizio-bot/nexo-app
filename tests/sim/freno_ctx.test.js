@@ -37,4 +37,10 @@ if (process.argv[2] !== '--solo-modulo') {
   const s = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
   assert.ok(/require\(['"]\.\/freno_ctx['"]\)/.test(s), 'subir.js debe medir con freno_ctx antes de revisar/publicar');
 }
+// Freno de gasto: $1/h por sesión
+{ const t0 = Date.parse('2026-12-20T20:00:00Z');
+  assert.strictEqual(F.evaluarGasto(0.9, '2026-12-20T20:00:00Z', t0 + 3600000).nivel, 'ok');
+  assert.strictEqual(F.evaluarGasto(1.5, '2026-12-20T20:00:00Z', t0 + 3600000).nivel, 'gasto_alto');
+  assert.strictEqual(F.evaluarGasto(0.2, '2026-12-20T20:00:00Z', t0 + 60000).nivel, 'ok', '15 min mínimos al arrancar');
+  assert.strictEqual(F.evaluarGasto(NaN, '').nivel, 'sin_medida'); }
 console.log('FRENOCTX ' + JSON.stringify({ resultado: 'OK' }));

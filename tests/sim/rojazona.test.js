@@ -70,7 +70,7 @@ assert.strictEqual(g('git worktree list').split('\n').length, 1, 'el worktree te
 
 // 3) cableado: subir.js revisar llama a las dos antes de empujar a rev/*, y zona.js acepta --base y --roja
 const s = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
-const iRev = s.indexOf("empujar('rev/'");
+const iRev = s.lastIndexOf("empujar('rev/'"); // el de revisar es el último (tren 20-12: subir.js tren también empuja rev/*)
 assert.ok(/require\(['"]\.\/roja_zona['"]\)/.test(s), 'subir.js debe usar roja_zona');
 assert.ok(s.indexOf('revisarRoja(') > 0 && s.indexOf('revisarRoja(') < iRev, 'ROJA antes de empujar');
 assert.ok(s.indexOf('revisarZona(') > 0 && s.indexOf('revisarZona(') < iRev, 'ZONA antes de empujar');

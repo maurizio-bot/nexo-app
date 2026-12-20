@@ -257,7 +257,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
       else if (run.ok > 0 || ((run.noAck === 0 || run.other > 0) && !((self._resendBackoff.get(nxKey) || {}).dormido))) self._resendBackoff.delete(nxKey);
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
-        b.n = Math.min(b.n + 1, 8); b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común (deb6ecb b: n con tope)
+        // RADIOLLAMADA Z z1: si solo lo frenó la pausa «dormido» (DORMIDO), no cuenta como intento: n igual, la espera sigue armada
+        b.n = run.dorm && !run.noAck && !run.other ? Math.max(1, b.n) : Math.min(b.n + 1, 8); b.until = Date.now() + esperaReenvio(b.n, Math.random()); b.cam = run.cam || 'sin'; // 14 E7b: espera del calendario común (deb6ecb b: n con tope)
         self._resendBackoff.set(nxKey, b);
         // Z dormido (CAMBIOS 2): la prueba no confirmó → la siguiente se arma sola (sin red ni avisos nadie más despierta la vuelta)
         if (b.dormido && !b.timer) b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, b.until - Date.now() + 50);
@@ -696,7 +697,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
             console.warn('[BLEInterface] Pending fallo:', mid, e.message);
             // 3328 (diagnóstico automático de Roberto 3146, 24-11 10:42–10:44: «Rechazado por los relés: rate-limited» cada ~12 s, un sobre
             // nuevo por vuelta): que los relés limiten también pide esperar entre vueltas (15 s → 2 min), como lo que no confirma
-            if (_resendWaitErr(e)) run.noAck++; else run.other++;
+            if (e && e.code === 'DORMIDO') run.dorm = (run.dorm || 0) + 1; else if (_resendWaitErr(e)) run.noAck++; else run.other++; // z1: la pausa no es intento
             if (probeDone()) return;
             // No marcar failed de forma agresiva si es transitorio
             var isTransient = /timeout|abort|network|disconnected|not ready|busy|interrupted|temporary/i.test(e.message || '') || _failStatus(e) !== 'failed'; // 3211: también «ya en el buzón de internet»

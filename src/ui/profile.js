@@ -21,6 +21,7 @@ import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpape
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
 import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js';
 import { t, getLang, setLang, LANGS, langName } from './i18n.js';
+function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
 import { attachNexoUnlockGesture } from './nexo_game.js';
 import { perfSectionHtml, renderPerfSection } from './perf.js';
 import { aparienciaCardHtml, aparienciaWire } from './apariencia.js'; // cola 33: Ajustes → Apariencia
@@ -356,6 +357,10 @@ function _openSettings(fromProfile) {
     card('📳', t('prof_haptics_title', 'Vibración al tocar'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('prof_haptics_sub', 'Un toque corto y nítido al presionar un botón y al enviar. Por defecto sigue el ajuste «Vibración al tocar» de tu teléfono.') + '</div>' +
       '<select id="nexo-haptics-mode" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
       [['system', t('prof_haptics_system', 'Como el sistema (recomendado)')], ['on', t('prof_haptics_on', 'Siempre')], ['off', t('prof_haptics_off', 'Nunca')]].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === hapticMode() ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
+    // G1 (F-29): calidad de las fotos que mando (camera.js _photoTarget lee 'nexo_photo_quality'); por el puente siempre la que cabe
+    card('🖼️', t('prof_photoq_title', 'Calidad de fotos'), '<div class="nx-sub" style="margin-bottom:8px;">' + t('prof_photoq_sub', 'Automática: la mejor que aguanta el camino. Alta gasta más datos; Ahorro, menos.') + '</div>' +
+      '<select id="nexo-photo-quality" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;font-size:16px;background:#111;color:#fff;border:1px solid #2a2a2a;">' +
+      [['auto', t('prof_photoq_auto', 'Automática (recomendada)')], ['alta', t('prof_photoq_alta', 'Alta')], ['ahorro', t('prof_photoq_ahorro', 'Ahorro de datos')]].map(function(o) { return '<option value="' + o[0] + '"' + (o[0] === _photoQ() ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>') +
     // Ronda 2772 (pedido del dueño): ver al otro como en un espejo (con su cámara de delante)
     card('🎥', t('prof_video_calls', 'Videollamadas'), '<label style="display:flex;align-items:center;gap:10px;font-size:14px;"><input type="checkbox" id="nexo-call-mirror"> ' + t('prof_mirror_label', 'Ver al otro como en un espejo (su cámara de delante)') + '</label>' +
       '<div class="nx-sub" style="margin-top:6px;">' + t('prof_mirror_sub', 'Sin espejo lo ves como te vería en persona: un papel con letras se lee bien.') + '</div>') +
@@ -401,6 +406,8 @@ function _openSettings(fromProfile) {
   // NEXO Touch (2968): guardar el modo y hacerlo SENTIR al elegirlo (un «confirm»)
   var hsel = sheet.querySelector('#nexo-haptics-mode');
   if (hsel) hsel.onchange = function() { setHapticMode(hsel.value); haptic('confirm'); };
+  var pqsel = sheet.querySelector('#nexo-photo-quality');
+  if (pqsel) pqsel.onchange = function() { try { if (pqsel.value === 'auto') localStorage.removeItem('nexo_photo_quality'); else localStorage.setItem('nexo_photo_quality', pqsel.value); } catch (e) {} };
   // (Ronda 2810) El gesto secreto de la «N» ya NO vive aquí: el scroll de Ajustes se comía el trazo. Está en Perfil.
   var ta = sheet.querySelector('#nexo-diag-text');
   if (ta) { ta.value = _diagnosticText(); ta.scrollTop = ta.scrollHeight; }

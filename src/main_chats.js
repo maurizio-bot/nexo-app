@@ -110,6 +110,8 @@ function _closeSheetsForChat() {
 
 function _openChatFromNotification(deviceId) {
   try {
+    // #41 (CAMBIOS revisora 20-12): el aviso de una petición de recuperación (Fénix) abre SU tarjeta, no un chat
+    if (deviceId === 'nexo_fenix') { console.log('[NOTIF] Aviso de recuperación tocado: muestro la petición'); window.dispatchEvent(new CustomEvent('nexo:fenix:abrir')); return; }
     if (!window.NEXO.app) return;
     _closeSheetsForChat();
     console.log('[NOTIF] Aviso tocado: abro el chat ' + deviceId);

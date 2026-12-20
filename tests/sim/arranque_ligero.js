@@ -39,10 +39,21 @@ function revisarArranqueClaude(txt) {
   const i = txt.indexOf('**Arranque ligero'); if (i < 0) return ['CLAUDE.md sin regla «Arranque ligero»'];
   return revisarPrompt('CLAUDE.md(arranque)', txt.slice(i, txt.indexOf('\n- **', i + 5) > 0 ? txt.indexOf('\n- **', i + 5) : undefined));
 }
+// La plantilla de sucesora manda medir el arranque (freno_ctx.js --arranque, tope 60k propios = 160k used_tokens)
+function revisarFrenoArranque(txt) { return /freno_ctx\.js --arranque/.test(txt) ? [] : ['docs/prompt_sucesora.md no manda `node tests/sim/freno_ctx.js --arranque` al cerrar el primer turno']; }
+// Los procedimientos movidos de CLAUDE.md a .claude/skills/*/SKILL.md se revisan con las mismas reglas (sin debilitar la guarda)
+function revisarSkills(root) {
+  const d = path.join(root, '.claude/skills'); let n = []; try { n = fs.readdirSync(d); } catch (e) { return ['falta .claude/skills']; }
+  const f = [];
+  for (const k of ['relevo', 'subir', 'cruce']) if (!n.includes(k)) f.push('falta skill ' + k);
+  for (const k of n) { try { f.push(...revisarPrompt('skill:' + k, fs.readFileSync(path.join(d, k, 'SKILL.md'), 'utf8'))); } catch (e) { /* */ } }
+  return f;
+}
 function revisar(root) {
   const lee = (p) => fs.readFileSync(path.join(root, p), 'utf8');
   return [...revisarTraspaso(lee('TRASPASO.md')), ...revisarPrompt('docs/prompt_sucesora.md', lee('docs/prompt_sucesora.md')),
-    ...revisarArranqueClaude(lee('CLAUDE.md'))];
+    ...revisarFrenoArranque(lee('docs/prompt_sucesora.md')),
+    ...revisarArranqueClaude(lee('CLAUDE.md')), ...revisarSkills(root)];
 }
 module.exports = { revisarTraspaso, revisarPrompt, revisar };
 if (require.main === module) {
@@ -57,6 +68,9 @@ if (require.main === module) {
       gitshow_rojo: revisarPrompt('p', 'Lee `git show origin/NEXOCHAT:TRASPASO.md`.').length > 0,
       gitshow_filtro_ok: revisarPrompt('p', 'Lee `git show origin/NEXOCHAT:TRASPASO.md | sed -n 1,9p`; nunca archivos enteros.').length === 0,
       claude_rojo: revisarPrompt('p', 'leer SOLO este archivo y TRASPASO').length > 0,
+      arranque_pesado_rojo: require('./freno_ctx.js').evaluarArranque(161000).nivel === 'arranque_pesado',
+      arranque_ok: require('./freno_ctx.js').evaluarArranque(140000).nivel === 'ok',
+      prompt_sin_freno_arranque_rojo: revisarFrenoArranque('Arranque ligero: lee tu bloque.').length > 0,
     };
     const ok = Object.values(casos).every(Boolean);
     console.log('ARRANQUE_LIGERO_PRUEBA ' + JSON.stringify(casos) + ' ' + (ok ? 'OK' : 'FALLO')); process.exit(ok ? 0 : 1);

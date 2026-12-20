@@ -3,29 +3,22 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWVZBbQ8xuBxXTdarwU → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
-- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
-- CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
-- E4a (B35, claude/s20-f1e4 6c7169b): CAMBIOS 19:25 (peerDoze solo se limpia con z:0; z:1 antes de verificar se pierde; comentario keepalive).
-- Anillo de cruce (dueño 20-12 13:10 MX): `node tools/cruce.cjs` al cierre de cada turno, ver CLAUDE.md «Cruce». APK 3555 17:15 UTC (última).
-
-## Ahora — A RELEVO (A31 sale 20-12 19:12 UTC por regla «todo en Opus») — para A32
-- p1sc (P1 S-1/S-3/#11, CAMBIOS 8b15d7c hechos): rama claude/s20-p1sc, CI rev/fed183a (19:02 UTC); APR ea55401 + CONF 9540d61; la revisora vigila el CI y publica. p1sb a19cf29 quedó rojo (fenixcerca C6 rv, ci.js sin s2trozos.js; radiollamada Z_bytes lo arregla Z dormido B35).
-- Cola de rev (una a la vez, tras p1sc): #96b claude/s20-96b f8b1d24 (roja e3a42c1 + arreglo, zona verde en A31) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
-- Luego: #41 (crítica: recuperar Fénix sin aviso a guardianes, privado auditorias/PENDIENTES_15-12.md:39; sin diseño aún), G1 (F-3 previa de vídeo + F-29 calidad de foto), vigilancia de 15 min no mira user_off (roja primero).
-- Worktrees se pierden: git worktree add + ln -s node_modules + `node tests/sim/preflight.js`. Force-push y reset --hard los niega el modo auto: rama nueva. La roja va en commit SOLO de tests/ antes del arreglo (roja_zona de `subir.js previa`). Candado: `--archivos` con los 3 patrones reales del paquete. `subir.js previa|revisar` en segundo plano (>10 min).
-
-## Ahora — B RELEVO (B34 session_011rdCWTWGAvki9MTWqiYsV5 sale 20-12 ~18:20 UTC, ~235k totales) — para B35
-- **E3 claude/s20-f1e3b 2f92321** (APR b8d2585 + CONF) y **Z dormido claude/s20-zdormido 2669d81** (APR c305b2f + CONF 5a2ddf4): combinados en rama local
-  de B34 sha 50b18ea (merge zdormido en f1e3b, sin choques); zona combinada lanzada (radiollamada roja sin Z; con Z debe salir verde).
-- **Estado 18:25:** ramas empujadas: claude/s20-f1e3b 50b18ea (= f1e3b + merge zdormido), zona combinada VERDE 1f50890e27 (radiollamada roja 1 vez, verde sola).
-  `subir.js revisar` juntó NEXOCHAT d530a79 y paró: «NOVEDADES (B26)»: el bloque APK debe llevar la línea de E3 (app cerrada, aviso firmado) y una de Z
-  (contacto dormido: menos radio, sigue por otros caminos) en los 5 idiomas → commit nuevo → zona combinada (truco reset --mixed origin/NEXOCHAT) → candado
-  `--archivos 'src/,plugins/,tests/'` → `subir.js revisar` → soltar → send_later ≥ 25 min → avisar a la revisora (tren).
-- Luego: #28/#36 (Wi-Fi local se corta, silencio_32_s) y #64 (base del simulador). Tren horario: con APR(+CONF)+zona verde se avisa a la revisora.
-- Trampas: worktree nuevo necesita `ln -sfn <wt>/tests/sim/.deps` (ya en .git/info/exclude) y `git config core.quotePath false`; una zona a la vez.
-## Ahora — Validador RELEVO (session_011rdCWVov7QJZe5bV1qcNKd sale 20-12 19:35 UTC, ~245k totales) — para el validador siguiente
-- Hecho hoy: S#6 91455ab; F1 E3 r1–r3′ 32eaa3d; Z dormido diseño 999add0 + código 0459092/89d26f2/5a2ddf4 (2669d81); #95b 7445a1d; p1sc fed183a 9540d61; diseño F1 E4 e1–e3 9320551 + código E4a 77e24f3 32392c0; diseño #41 g1–g4 be64648.
-- Pendiente: código #41 (A32) contra g1–g4; E4a vale con ROJA/ZONA OK de su previa. Cruce en anillo: al cerrar cada turno get_session de la revisora + tools/cruce.cjs --yo Validador.
-- Decisión dueño 9e188b6 (recuperación Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea) aplicada.
+> Anillo: Revisora session_011rdCWUD1NQF7YomYCPV95x → A session_011rdCWUan4bQWRNDExMnAnS → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWV7XkA2EqLabKC2G8u → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+## Ahora — Revisora UD1NQ session_011rdCWUD1NQF7YomYCPV95x (desde 20-12 22:15 UTC; WWQun archivada)
+- TREN claude/s20-tren + merge NEXOCHAT 80df113, zona en curso (UD1NQ) (sobre NEXOCHAT; Z e65e52f, #41 ce854a6, strip 2e2458b, G1 554f3cc, p1sc 86ca93d; NOVEDADES unidas): zona sobre el combinado (reset --soft a NEXOCHAT + zona.js + reset --soft al tip) → candado → `subir.js revisar` → publicar. APK prometida al dueño ~16:45 MX: avísale (vía coordinador) al publicar.
+- APR sin CI: user_off s20-uoff 6200ad3 (falta CONF, validador nuevo V7XkA). E4a 3a13fab: B37 corre su zona sobre s20-tren. «APROBADO e65e52f» lo negó el modo auto (árbol = 0e2538e, CONF validador sí).
+- Relevos: A34 UanbQ (A33 archivada); validador nuevo V7XkA2: archiva TEHEWah al «arranque» de V7XkA. Reglas 17–20 vigentes (20: pasas tú las reglas). Vigilante 20 min; $/h por sesión al coordinador cada hora (última: ~$15/h).
+## Ahora — A RELEVO (A33 session_011rdCWT8QH8GbHY487CaYbh sale 20-12 ~21:45 UTC, 243k) — para A34
+- G1 claude/s20-g1: APR 554f3cc (= arreglo e88a5ab, roja 25028e0) + CONF ad83caca. Previa relanzada (NEXOCHAT trajo código); si `previa` sella: candado `--archivos 'src/ui/,tests/sim/,NOVEDADES.md'` → `subir.js revisar` → soltar; verde → `subir.js tren`.
+- user_off claude/s20-uoff (base s20-95b): diseño CONF 732dde0b u1–u4 + u5 FCM f0d37d8e; rojas 5a34545 y 049e2a1 (RecientesTest). Arreglo en `docs/parches/s20-uoff_arreglo.patch` (git apply, borrar el parche) → zona → commit → al validador «código u1–u5, ROJA+ZONA OK» y a la revisora.
+- Tren pendiente (de A32): p1sc 86ca93d, #41 ce854a6, strip 2e2458b.
+- Reglas 17 y 18: a la revisora solo al cerrar ítem, PARO o relevo.
+## Ahora — B (B37 session_011rdCWVmzGjwigaRMf4GrzB) (desde 20-12 20:45 UTC)
+- APK 3555 publicada y verde (fuera de la Cola de B). RADIOLLAMADA Z z1–z4 claude/s20-f1e3c 0e2538e: APR revisora f732cf2 + CONF validador c7c46abd; zona verde (sello f3d5c15d05; radiollamada L_ok inestable con carga, verde sola) → `subir.js revisar` (único CI de B).
+- Arreglos: z3 _sendWithRetryRaw no encola BT con pausa dormido (ble_ack.js); z2/u10 _rutaHechos BT dormido = MALO → internet/Wi-Fi sale (ble_startup.js); z1 DORMIDO no sube n (ble_messages.js). Rojas zdormido u9/u10/u11/z1/z3.
+- Timbre 3555: bloqueado por estado+log del dueño (lectura en traspaso_historia). Luego E4a claude/s20-f1e4 3a13fab (CONF validador 19:22) tras el CI de f1e3c, y #64.
+- Trampas: roja_zona.js enlaza .deps; prepush.js es PROCESO; radiollamada solo bajo zona.js; candado de revisar: src/,plugins/,.gitignore (3 patrones).
+## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, desde 20-12 22:10 UTC)
+- Hecho: CONF código user_off claude/s20-uoff 6200ad3 → CAMBIOS: u1/u2/u4/u5 OK; falta u3 (aviso visible con user_off).
+- Siguiente: re-CONF solo del diff del aviso u3 cuando llegue PIDE CONF.
+- Reglas 18/19: solo despiertas con PIDE CONF; a la revisora solo al cerrar CONF o PARO; freno_ctx --gasto al cerrar CONF.

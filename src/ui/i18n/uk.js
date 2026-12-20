@@ -306,6 +306,7 @@ export default {
   call_speaker: "Динамік",
   call_earpiece: "Навушник",
   call_incoming_notif: "📞 Вхідний дзвінок",
+  fenix_req_notif: "🔐 Хтось просить відновити акаунт, який ви захищаєте: відкрийте NEXO і порівняйте код",
   call_btn_call_title: "Дзвінок",
   call_connecting: "З'єднання…",
   call_btn_video_title: "Відеодзвінок",
