@@ -4,10 +4,10 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWWQunf3k3vSzD1iXCb → A session_011rdCWUan4bQWRNDExMnAnS → B session_011rdCWVmzGjwigaRMf4GrzB → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora WWQun session_011rdCWWQunf3k3vSzD1iXCb (desde 20-12 21:05 UTC)
-- Z (B37, claude/s20-f1e3c): falta ZONA OK → APR del diff → rev/*. G1 (A33, claude/s20-g1): CAMBIOS (b) en 1b2f224; (a)(c) en zona.
-- Tren (APR listo): s20-f1e3c 032d284 · s20-p1sc 86ca93d · s20-41 ce854a6 (CONF 118933e8) · s20-strip 2e2458b; E4a 3a13fab sin ZONA OK. Sale con `subir.js tren` (CLAUDE 17).
-- Timbre 3555: sin causa hasta estado+log del dueño. Vigilante send_later 15 min; $/h al coordinador cada hora.
+## Ahora — Revisora RELEVO (WWQun session_011rdCWWQunf3k3vSzD1iXCb sale 20-12 22:08 UTC, 249k used; la sucesora la archiva)
+- TREN claude/s20-tren (sobre NEXOCHAT; Z e65e52f, #41 ce854a6, strip 2e2458b, G1 554f3cc, p1sc 86ca93d; NOVEDADES unidas): zona sobre el combinado (reset --soft a NEXOCHAT + zona.js + reset --soft al tip) → candado → `subir.js revisar` → publicar. APK prometida al dueño ~16:45 MX: avísale (vía coordinador) al publicar.
+- APR sin CI: user_off s20-uoff 6200ad3 (falta CONF, validador nuevo V7XkA). E4a 3a13fab: B37 corre su zona sobre s20-tren. «APROBADO e65e52f» lo negó el modo auto (árbol = 0e2538e, CONF validador sí).
+- Relevos: A34 UanbQ (A33 archivada); validador nuevo V7XkA2: archiva TEHEWah al «arranque» de V7XkA. Reglas 17–20 vigentes (20: pasas tú las reglas). Vigilante 20 min; $/h por sesión al coordinador cada hora (última: ~$15/h).
 ## Ahora — A RELEVO (A33 session_011rdCWT8QH8GbHY487CaYbh sale 20-12 ~21:45 UTC, 243k) — para A34
 - G1 claude/s20-g1: APR 554f3cc (= arreglo e88a5ab, roja 25028e0) + CONF ad83caca. Previa relanzada (NEXOCHAT trajo código); si `previa` sella: candado `--archivos 'src/ui/,tests/sim/,NOVEDADES.md'` → `subir.js revisar` → soltar; verde → `subir.js tren`.
 - user_off claude/s20-uoff (base s20-95b): diseño CONF 732dde0b u1–u4 + u5 FCM f0d37d8e; rojas 5a34545 y 049e2a1 (RecientesTest). Arreglo en `docs/parches/s20-uoff_arreglo.patch` (git apply, borrar el parche) → zona → commit → al validador «código u1–u5, ROJA+ZONA OK» y a la revisora.
