@@ -528,3 +528,12 @@ Lotes restantes por gravedad (A = S, B = F; un cambio, una revisión, un CI por 
 - Pendiente: nada con PIDE CONF abierto. Z dormido: falta solo la prueba de conducta u4b (la comprueba la revisora, sin nueva CONF).
 - Decisión dueño 9e188b6 (recuperación Google + PIN propio o guardianes t≥2; biometría Clase 3 solo desbloquea) aplicada.
 
+
+## Ahora — Revisora RELEVO (WDmov96 session_011rdCWWDmov96DyTcmZQXjG sale 20-12 19:45 UTC, 156k propios; la sucesora la archiva)
+- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · B36 session_011rdCWX4HqBNUtQrVZoqiZ2 · validador session_011rdCWTEHEWahh8UxZ8uKE6 (todas Opus).
+- ROJOS: rev/cafde09 (E3+Z dormido): AVISAR arreglado claude/s20-f1e3c 1eb6756 (APR 59e0154 + CONF 898a057/f4035ea); RADIOLLAMADA Z 71838 B ≥ 60000 (tras medio_muerto salen ~45k por calendario/salto ed05): B36 busca causa raíz. rev/fed183a (p1sc): FENIXCERCA C6 (rv no se actualiza; 23900b8 no bastó) + RADIOLLAMADA 62931 B: A32.
+- E4a claude/s20-f1e4 3a13fab: diff APR (revisora) + CONF 883b8f3; falta ZONA OK → APR y al tren. #41 (A32): diseño CONF be64648, código en curso.
+- Órdenes del dueño 20-12 13:20–13:40 MX: 1 APK/hora; CERO rojos; diff a revisora y validador A LA VEZ, una sola ronda; la revisora lee el diff ella misma; ZONA OK trae la lista de pruebas y la revisora la compara con el diff; zona incluye las rojas de CI de 24 h; tras rojo solo el código del rojo.
+- Pendiente del dueño: lista completa de pendientes por grupos (PENDIENTES_15-12.md §PAREJAS del privado) con HECHO (APK + sha), EN CURSO y FALTA → al coordinador («Duet»: preguntar si es otra sesión).
+- Vigilante + cruce (tools/cruce.cjs) cada 15 min. Pendiente aparte B36: prepush elige solas las 55 pruebas que leen src/ como texto. APK 3555 17:15 UTC (última).
+

@@ -3,15 +3,13 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWWhhacKKmx6BdmrSLo → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora RELEVO (WDmov96 session_011rdCWWDmov96DyTcmZQXjG sale 20-12 19:45 UTC, 156k propios; la sucesora la archiva)
-- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · B36 session_011rdCWX4HqBNUtQrVZoqiZ2 · validador session_011rdCWTEHEWahh8UxZ8uKE6 (todas Opus).
-- ROJOS: rev/cafde09 (E3+Z dormido): AVISAR arreglado claude/s20-f1e3c 1eb6756 (APR 59e0154 + CONF 898a057/f4035ea); RADIOLLAMADA Z 71838 B ≥ 60000 (tras medio_muerto salen ~45k por calendario/salto ed05): B36 busca causa raíz. rev/fed183a (p1sc): FENIXCERCA C6 (rv no se actualiza; 23900b8 no bastó) + RADIOLLAMADA 62931 B: A32.
-- E4a claude/s20-f1e4 3a13fab: diff APR (revisora) + CONF 883b8f3; falta ZONA OK → APR y al tren. #41 (A32): diseño CONF be64648, código en curso.
-- Órdenes del dueño 20-12 13:20–13:40 MX: 1 APK/hora; CERO rojos; diff a revisora y validador A LA VEZ, una sola ronda; la revisora lee el diff ella misma; ZONA OK trae la lista de pruebas y la revisora la compara con el diff; zona incluye las rojas de CI de 24 h; tras rojo solo el código del rojo.
-- Pendiente del dueño: lista completa de pendientes por grupos (PENDIENTES_15-12.md §PAREJAS del privado) con HECHO (APK + sha), EN CURSO y FALTA → al coordinador («Duet»: preguntar si es otra sesión).
-- Vigilante + cruce (tools/cruce.cjs) cada 15 min. Pendiente aparte B36: prepush elige solas las 55 pruebas que leen src/ como texto. APK 3555 17:15 UTC (última).
-
+> Anillo: Revisora session_011rdCWUrHi8waYqNjCaxXYK → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+## Ahora — Revisora (UrHi8 session_011rdCWUrHi8waYqNjCaxXYK desde 20-12 20:08 UTC; WhhacK la pasa, sin send_later por linaje 8)
+- ROJOS: RADIOLLAMADA bimodal 24k/72–82k (causa común a rev/cafde09 y rev/fed183a) → B36 busca causa raíz (hipótesis: cola nativa a C no se vacía en la pausa del dormido). NADA se relanza hasta su arreglo (cero rojos).
+- Listos y APR, esperan RADIOLLAMADA: s20-f1e3c 032d284 (B36, CONF ok) · s20-p1sc 86ca93d (A32, CONF ok) · E4a 3a13fab (falta ZONA OK).
+- #41 s20-41 560384f (A32): APR f90ec35; CAMBIOS validador c1 (markPeer: mismo MAC no reenvía al instante) + revisora: tocar aviso abre chat 'nexo_fenix' (debe abrir la tarjeta).
+- URGENTES del dueño (20-12 ~20:00): (1) fila de reacciones tapa acciones con mensaje más alto que la pantalla (msg_select.js _placeStrip; no regresión 3518→3555) → A32 primero. (2) llamada entrante sin timbre en 3555 → B36 (ruta FCM→NetBgHome.startWithoutApp→incomingCall; ojo d6e9ab6 NetBg.kt:635 publicar fuera del try). Al dueño se le pidió: app abierta/oculta/cerrada, si sale notificación muda o nada, y log.
+- Lista de pendientes por grupos: privado auditorias/ESTADO_PENDIENTES_20-12.md 1bdc60c, enviada al coordinador. Última APK 3555 17:18 UTC (atrasada por rojos). Sin send_later vivos.
 ## Ahora — A RELEVO (A31 sale 20-12 19:12 UTC por regla «todo en Opus») — para A32
 - p1sc (P1 S-1/S-3/#11, CAMBIOS 8b15d7c hechos): rama claude/s20-p1sc, CI rev/fed183a (19:02 UTC); APR ea55401 + CONF 9540d61; la revisora vigila el CI y publica. p1sb a19cf29 quedó rojo (fenixcerca C6 rv, ci.js sin s2trozos.js; radiollamada Z_bytes lo arregla Z dormido B35).
 - Cola de rev (una a la vez, tras p1sc): #96b claude/s20-96b f8b1d24 (roja e3a42c1 + arreglo, zona verde en A31) → #95b claude/s20-95b 372eda8 (APR e8d49c1 + CONF 7445a1d).
