@@ -84,8 +84,9 @@ const card = (p) => { const c = $(p, '#nexo-sleep-card'); return c ? { cause: c.
   click(C, $(C, '#nexo-sleep-later')); await sleep(100); // «Entendido»
   r.S3_no_repite = (await check(C)) === null && !card(C);
   C.win.localStorage.setItem('nexo_sleep_at_recents', String(NOW - 25 * H));
-  r.S3_al_dia_siguiente = (await check(C)) === 'recents';
-  r.S3_ok = r.S3_mostro === 'recents' && !!c3 && /recientes/.test(c3.body) && /deja de recibir/.test(c3.tip) && c3.go === null && r.S3_no_repite && r.S3_al_dia_siguiente;
+  r.S3_al_dia_siguiente = (await check(C)) === null && !card(C); // #95 c: UN aviso por marca, una sola vez (ni al día siguiente)
+  r.S3_marca = C.win.localStorage.getItem('nexo_sleep_brand_x') === '1' || Object.keys(C.win.localStorage).some((k) => /^nexo_sleep_brand_/.test(k));
+  r.S3_ok = r.S3_mostro === 'recents' && !!c3 && /recientes/.test(c3.body) && /deja de recibir/.test(c3.tip) && c3.go === null && r.S3_no_repite && r.S3_al_dia_siguiente && r.S3_marca;
 
   // S4: nada que explicar
   const D = await boot('D', { battery: true }, [ex(1 * H, 4, 'FALLO'), ex(2 * H, 3, 'sin memoria'), ex(3 * H, 16, 'actualización'), ex(4 * H, 13, 'x', { desc: '[ISOLATED NOT NEEDED]' })]);
