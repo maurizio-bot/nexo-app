@@ -120,6 +120,18 @@ const { importSrc } = require('./srcmod');
       net.me = () => null;
       try { await net._bgConfig(); await new Promise((r) => setTimeout(r, 20)); } finally { global.window.Capacitor = ocap; }
       ok('P15_bgConfig_sin_identidad_borra_config_nativa', llam.some((o) => o && o.borrar === true), JSON.stringify(llam).slice(0, 200)); }
+    // P16 (CAMBIOS r3′ c2 revisora): camino Fénix: la identidad cambió (mismo nx, otra idp) y _bgConfig (lo llama Fénix) re-sincroniza:
+    // el nativo BORRA lo certificado con la identidad vieja ANTES de recibir la config nueva (net_presbg.js:29), y la nueva lleva cert nuevo
+    { if (!global.window.crypto || !global.window.crypto.subtle) global.window.crypto = require('crypto').webcrypto;
+      const E = await importSrc('vault/e2e_crypto.js'); await E.initE2E();
+      for (let i = 0; i < 50 && !E.e2eMyPublicKey(); i++) await new Promise((r) => setTimeout(r, 20));
+      const net = mk(), llam = []; const ocap = global.window.Capacitor;
+      global.window.Capacitor = { Plugins: { NexoBLE: { netBgPres: async (o) => { llam.push(o); return { sub: 'S' }; }, netBgConfig: async () => ({}) } } };
+      net.state.presSub = { nx: 'nxa0000001', idp: 'IDP_VIEJA', sub: 'S', desde: 1, hasta: Date.now() + 3 * DIA, cert: 'C_VIEJO' };
+      try { await net._bgConfig(); await new Promise((r) => setTimeout(r, 50)); } finally { global.window.Capacitor = ocap; }
+      const ib = llam.findIndex((o) => o && o.borrar === true), ik = llam.findIndex((o) => o && o.presK);
+      ok('P16_fenix_identidad_nueva_borra_antes_de_config_nueva', !!E.e2eMyPublicKey() && ib >= 0 && ik > ib && llam[ik].cert !== 'C_VIEJO' && net.state.presSub.idp === E.e2eMyPublicKey(),
+        'pub=' + !!E.e2eMyPublicKey() + ' me=' + (net.me && net.me()) + ' ib=' + ib + ' ik=' + ik + ' ' + JSON.stringify(llam).slice(0, 200)); }
     const p6a = await aviso(mk(), { comoIs: 'sub' });
     ok('P6_firma_de_subllave_como_identidad_no', !creido(p6a), 'presT=' + p6a.presT);
     const p6b = await aviso(mk(), { comoIs: 'cert' });
