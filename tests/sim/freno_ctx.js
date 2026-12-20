@@ -77,8 +77,8 @@ function evaluarArranque(total) {
 // fue el gasto y se quita el desperdicio sin frenar el trabajo (dueño 15:41 MX: ni pausas ni ítems dejados). Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
 const GASTO_MAX_H = 1;
 // Prueba del dueño (20-12 17:35 MX por coordinador): $15/h entre las 4 sesiones hasta 21-12 01:00 UTC; luego vuelve a $1/h por sesión
-const PRUEBA_HASTA = Date.parse('2026-12-21T01:00:00Z'), PRUEBA_MAX_H = 15 / 4;
-const topeGasto = (t) => (t < PRUEBA_HASTA ? PRUEBA_MAX_H : GASTO_MAX_H);
+const PRUEBA_DESDE = Date.parse('2026-12-20T23:35:00Z'), PRUEBA_HASTA = Date.parse('2026-12-21T01:00:00Z'), PRUEBA_MAX_H = 15 / 4;
+const topeGasto = (t) => (t >= PRUEBA_DESDE && t < PRUEBA_HASTA ? PRUEBA_MAX_H : GASTO_MAX_H);
 function evaluarGasto(cost, desde, ahora) {
   const GASTO_MAX_H = topeGasto(ahora || Date.now());
   const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
