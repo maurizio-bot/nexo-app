@@ -12,7 +12,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
 - Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
 - Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Recuperar tu cuenta con lo de Google y un contacto de confianza ahora exige que se junten varios de tus contactos; uno solo ya no basta.
+- Tu copia en Google ya no se abre con un solo contacto.
 </es-419>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
@@ -35,7 +35,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Saltare a un messaggio vecchio in una chat lunga non blocca più lo schermo.
 - Se un video non si può leggere dal telefono, la bolla lo dice e puoi riprovare.
 - Un allegato danneggiato non viene più salvato né resta in sospeso per sempre.
-- Recuperare l'account con Google e un contatto di fiducia ora richiede più contatti insieme; uno solo non basta più.
+- La copia su Google non si apre più con un solo contatto.
 </it-IT>
 <en-US>
 - Groups: tap the check mark on your message to see "Delivered to N of M" and to whom.
@@ -43,7 +43,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Jumping to an old message in a long chat no longer freezes the screen.
 - If a video can't be read from the phone, the bubble says so and you can retry.
 - A damaged attachment is no longer saved or left pending forever.
-- Recovering your account with Google plus a trusted contact now needs several of your contacts together; one alone is no longer enough.
+- Your Google backup can no longer be opened by a single contact.
 </en-US>
 <pt-BR>
 - Grupos: ao tocar no visto da sua mensagem você vê «Chegou a N de M» e a quem.
@@ -51,7 +51,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Pular para uma mensagem antiga num chat longo não trava mais a tela.
 - Se um vídeo não puder ser lido do celular, o balão avisa e você pode tentar de novo.
 - Um anexo danificado não é mais salvo nem fica pendente para sempre.
-- Recuperar sua conta com o Google e um contato de confiança agora exige vários contatos juntos; só um não basta mais.
+- Sua cópia no Google não abre mais com um só contato.
 </pt-BR>
 <fr-FR>
 - Groupes : en touchant la coche de ton message tu vois « Arrivé à N sur M » et à qui.
@@ -59,7 +59,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sauter à un vieux message d'une longue discussion ne bloque plus l'écran.
 - Si une vidéo ne peut pas être lue depuis le téléphone, la bulle le dit et tu peux réessayer.
 - Une pièce jointe abîmée n'est plus enregistrée ni laissée en attente pour toujours.
-- Récupérer votre compte avec Google et un contact de confiance demande désormais plusieurs de vos contacts ensemble ; un seul ne suffit plus.
+- Ta copie Google ne s’ouvre plus avec un seul contact.
 </fr-FR>
 <!-- /APK -->
 
