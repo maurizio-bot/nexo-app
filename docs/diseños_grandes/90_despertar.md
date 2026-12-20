@@ -22,3 +22,10 @@ baja con BT off; cupo ScanPlan ≤4/30 s con el hueco) + estática `despertar_bt
 solo en PendingScan; vectores tests/vectores/scan_plan.json ampliados al hueco PENDING, gemelo JS scan_plan.js).
 **Después (otras etapas, otro diseño corto):** (a) FGS no muera (#87), (c) puente FCM sin internet destino, (d) aviso batería (#62), y rojas por
 cada camino restante (RFCOMM/L2CAP/Aware/LAN/hs/Tor) con app cerrada + pantalla apagada (tabla #66).
+**Notas de la revisora (APR 20-12) incorporadas:** (1) Exención FGS: la doc de Android (restricciones de arranque de FGS en segundo plano, API 31+) lista como exentos los
+arranques desde la entrega de un PendingIntent del sistema de cierto tipo; NO se asume para el escaneo BLE: se verifica en teléfono y la prueba roja cubre el negado
+(`ForegroundServiceStartNotAllowedException` capturada → NexoRestartReceiver exacta con permiso, tope 3/60 s; si tampoco, la alarma de hoy). Si la exención no aplica,
+el receptor usa además `setAndAllowWhileIdle` corta y marca «sin exención» en diag. (2) FIRST_MATCH no repite por el mismo vecino quieto: al despertar y al terminar de
+vaciar la cola se da de baja y se re-registra (1 hueco de cupo, ≥ 60 s entre re-registros) y cada 5 min el servicio vivo lo re-arma; así un mensaje nuevo del mismo vecino
+se ve en el siguiente re-registro (cota ≤ 5 min con app cerrada, sin dobles porque el servicio vivo ignora el aviso). Roja: vecino quieto + mensaje nuevo → re-alta.
+(3) Re-alta también en `ACTION_MY_PACKAGE_REPLACED` (tras actualizar la app el registro del sistema se pierde).
