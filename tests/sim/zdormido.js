@@ -24,7 +24,8 @@ const { importSrc } = require('./srcmod');
     const { BleAckSystem } = await importSrc('ui/ble_ack.js');
     const mkStream = (dev, id) => ({ msgId: id, deviceId: dev, _dn: NX, type: 'chat', aborted: false, abort() { this.aborted = true; }, reject(e) { this.err = e; } });
     const mk = () => {
-      const b = Object.assign({}, BLE_LINK_VIEW_METHODS, { _linkLostNote: new Map(), _linkCtx: () => '', _addCut: noop, _resendBackoff: new Map() });
+      const b = Object.assign({}, BLE_LINK_VIEW_METHODS, { _linkLostNote: new Map(), _linkCtx: () => '', _addCut: noop, _resendBackoff: new Map(),
+        _avisar(k) { return typeof this._resendPendingMessages === 'function' && this._resendPendingMessages(k); } }); // como BLE_MESSAGE_METHODS._avisar (L1)
       const ack = Object.create(BleAckSystem.prototype), st = [];
       Object.assign(ack, { ble: b, outgoingStreams: new Map(), _dispatchStatus: (id, s) => st.push(id + ':' + s), _resolveNexoId: () => NX });
       b.ackSystem = ack; b._st = st; return b;

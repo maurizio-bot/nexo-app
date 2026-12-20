@@ -173,7 +173,7 @@ export var BLE_LINK_VIEW_METHODS = {
     var cam = typeof self._resendCamino === 'function' ? self._resendCamino(nx) : 'sin'; bo.cam = /^ble/.test(cam) ? cam : 'ble'; // CAMBIOS 1: mismo formato que la vuelta
     bo.advAt = now; // d5: el anuncio continuo del dormido (su nativo anuncia) no es señal de vida; sí que REAPAREZCA tras > 30 s sin verlo
     self._resendBackoff.set(nx, bo);
-    if (!bo.timer && typeof self._resendPendingMessages === 'function') bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nx); }, bo.until - now + 50);
+    if (!bo.timer && typeof self._avisar === 'function') bo.timer = setTimeout(function() { bo.timer = null; self._avisar(nx, 'dormido_prueba'); }, bo.until - now + 50);
   },
 
   /** ¿El Bluetooth a nx está en pausa por «dormido»? (la espera de la prueba sigue vigente) */
@@ -198,7 +198,7 @@ export var BLE_LINK_VIEW_METHODS = {
       // (CAMBIOS deb6ecb a: sigue «dormido» hasta su ✓, así la prueba que falle se rearma sola; advAt para no repetir por anuncio)
       if (senal === 'peer_ready') map.delete(k); else map.set(k, { n: 1, until: 0, timer: null, cam: bo.cam, dormido: true, advAt: now });
       console.log('[BLEInterface] ' + k + ' da señal de vida (' + senal + '): fuera la pausa del Bluetooth, reintento lo pendiente'); // i18n-ok: registro
-      if (typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(k); } catch (e) {} }
+      if (typeof self._avisar === 'function') { try { self._avisar(k, 'dormido_vida:' + senal); } catch (e) {} }
     };
     if (nx === '*') map.forEach(quita); else if (nx) quita(map.get(nx), nx);
     return n;
