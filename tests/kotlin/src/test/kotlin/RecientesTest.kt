@@ -34,14 +34,52 @@ class RecientesTest {
         assertTrue(ExitReasons.labelDesc(10, "force stop").contains("forzar detención"))
         assertFalse(ExitReasons.isProblem(10), "c4: solo registro, no es un problema")
     }
-    @Test fun manifest_y_servicio_declaran_stopWithTask_y_onTaskRemoved() {
+    @Test fun manifest_declara_stopWithTask_false() {
         val m = File(repo(), "android/app/src/main/AndroidManifest.xml").readText()
         val svc = m.substringAfter("com.nexo.ble.BleService").substringBefore("/>")
         assertTrue(svc.contains("android:stopWithTask=\"false\""), "BleService stopWithTask=false")
-        val src = File(repo(), "plugins/nexo-ble/android/src/main/java/com/nexo/ble/BleService.kt").readText()
-        assertTrue(src.contains("override fun onTaskRemoved") && src.contains("scheduleAfterTaskRemoved"))
-        val rcv = File(repo(), "plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoRestartReceiver.kt").readText()
-        assertTrue(rcv.contains("FLAG_IMMUTABLE") && rcv.contains("setExactAndAllowWhileIdle") && rcv.contains("canScheduleExactAlarms"), "c1")
-        assertTrue(rcv.contains("catch (e: Throwable)") && rcv.contains("ForegroundServiceStartNotAllowedException"), "c5: el FGS negado se captura")
+    }
+    // CAMBIOS 16:30 (3): conducta, no texto. Cuatro «quitar de Recientes» seguidos: 3 reinicios y el 4.º bloqueado (historial real)
+    @Test fun historial_cuatro_seguidos_el_cuarto_bloqueado() {
+        var h = emptyList<Long>(); val t0 = 5_000_000L; val planes = mutableListOf<RestartPolicy.TaskPlan>()
+        for (k in 0 until 4) { val now = t0 + k * 1000L; val p = RestartPolicy.taskPlan(true, false, h, now, 34, true); planes += p
+            if (p == RestartPolicy.TaskPlan.EXACT || p == RestartPolicy.TaskPlan.INEXACT) h = RestartPolicy.taskHistoryAfter(h, now) }
+        assertEquals(listOf(RestartPolicy.TaskPlan.EXACT, RestartPolicy.TaskPlan.EXACT, RestartPolicy.TaskPlan.EXACT, RestartPolicy.TaskPlan.CAPPED), planes)
+    }
+    // FGS negado (Android 12+ sin exención) → se reintenta, pero acotado por el mismo tope: nunca más de 3 en 60 s
+    @Test fun fgs_negado_reintento_acotado() {
+        assertTrue(RestartPolicy.retryOnFgsDenied(RestartPolicy.Reason.TASK_REMOVED))
+        assertFalse(RestartPolicy.retryOnFgsDenied(RestartPolicy.Reason.WATCHDOG), "la vigilancia ya se reprograma sola")
+        var h = emptyList<Long>(); var now = 9_000_000L; var intentos = 0
+        while (intentos < 50) { val p = RestartPolicy.taskPlan(true, false, h, now, 34, false)
+            if (p != RestartPolicy.TaskPlan.INEXACT) break
+            h = RestartPolicy.taskHistoryAfter(h, now); intentos++; now += RestartPolicy.TASK_DELAY_MS }
+        assertEquals(RestartPolicy.TASK_MAX, intentos, "reintentos tras FGS negado acotados al tope")
+    }
+    // Reloj hacia atrás: las marcas «del futuro» cercanas siguen contando (no se salta el tope); las muy lejanas se descartan (no traban)
+    @Test fun reloj_hacia_atras_en_el_tope() {
+        val t = 20_000_000L
+        assertFalse(RestartPolicy.taskRestartAllowed(listOf(t + 10_000, t + 20_000, t + 30_000), t), "reloj atrasado 30 s: el tope sigue")
+        val lejos = listOf(t + 7_200_000, t + 7_201_000, t + 7_202_000)
+        assertTrue(RestartPolicy.taskRestartAllowed(lejos, t), "reloj atrasado 2 h: no traba para siempre")
+        assertEquals(listOf(t), RestartPolicy.taskHistoryAfter(lejos, t), "las marcas lejanas se podan")
+    }
+    // CAMBIOS 16:30 (2): el usuario apagó Nexbeat → quitarla de Recientes NO la rearranca (ni al programar ni al recibir)
+    @Test fun usuario_apago_no_rearranca() {
+        assertEquals(RestartPolicy.TaskPlan.USER_OFF, RestartPolicy.taskPlan(true, true, emptyList(), 1L, 34, true))
+        assertFalse(RestartPolicy.taskReceive(true, RestartPolicy.Reason.TASK_REMOVED))
+        assertTrue(RestartPolicy.taskReceive(false, RestartPolicy.Reason.TASK_REMOVED))
+        assertEquals(RestartPolicy.TaskPlan.NO_ACCOUNT, RestartPolicy.taskPlan(false, false, emptyList(), 1L, 34, true))
+    }
+    // CAMBIOS 16:30 (1): sin SCHEDULE_EXACT_ALARM (llega con #90 e) en Android 12+ va inexacta y sin exención de arranque FGS: el
+    // respaldo es la vigilancia de 15 min. Hoy el manifest no lo declara: la conducta esperada es INEXACT y sin exención.
+    @Test fun sin_permiso_exacto_inexacta_y_respaldo_vigilancia() {
+        val m = File(repo(), "android/app/src/main/AndroidManifest.xml").readText()
+        val tienePermiso = m.contains("SCHEDULE_EXACT_ALARM") || m.contains("USE_EXACT_ALARM")
+        val p = RestartPolicy.taskPlan(true, false, emptyList(), 1L, 34, tienePermiso)
+        assertEquals(if (tienePermiso) RestartPolicy.TaskPlan.EXACT else RestartPolicy.TaskPlan.INEXACT, p)
+        assertFalse(RestartPolicy.fgsExempt(RestartPolicy.TaskPlan.INEXACT), "inexacta: Android no exime el arranque del FGS")
+        assertTrue(RestartPolicy.fgsExempt(RestartPolicy.TaskPlan.EXACT))
+        assertEquals(RestartPolicy.TaskPlan.EXACT, RestartPolicy.taskPlan(true, false, emptyList(), 1L, 30, false), "antes de Android 12 siempre exacta")
     }
 }
