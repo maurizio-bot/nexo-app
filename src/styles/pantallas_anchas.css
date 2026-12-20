@@ -4,6 +4,11 @@
    velos) se anclan a la columna y no a la orilla, sin tocar cada regla. Bajo 600 no existe ninguna regla de este archivo. */
 :root { --nx-col: 480px; }
 @media (min-width: 600px) {
-  html { background: var(--nx-bg, #000); height: 100%; }
+  html { background: var(--nx-bg, #000); height: 100%; overflow: hidden; } /* html recorta: así el overflow del body ya no se propaga y recorta la columna (paneles fuera de pantalla no asoman a los lados) */
   body { width: 100%; max-width: var(--nx-col); height: 100%; margin: 0 auto; transform: translateZ(0); }
+}
+/* Alto compacto en ancho (tablet o teléfono apaisado): cabecera y barra de escribir no se encogen; lo que sobra se desplaza dentro de su lista. */
+@media (min-width: 600px) and (max-height: 480px) {
+  #main-header, #input-area { flex-shrink: 0; }
+  #app { min-height: 0; }
 }
