@@ -1,0 +1,106 @@
+import com.nexo.ble.LanHub
+import java.net.Socket
+import java.io.DataOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.*
+
+// F1 E4 (#28/#36, B35 20-12; docs/diseños_grandes/F1_oir_al_otro.md «E4»): el teléfono con la pantalla apagada deja de latir
+// (Thread.sleep sin WakeLock) y el otro lo cortaba a los 31 s («silencio_31_s») → EOF del dormido al despertar.
+// R1–R6 del diseño, con reloj falso. ROJA ANTES: hoy R1, R5 y R6 fallan.
+class LanHubDozeTest {
+    class Rec : LanHub.Listener {
+        val up = CopyOnWriteArrayList<String>(); val down = CopyOnWriteArrayList<String>()
+        override fun onUp(nx: String) { up.add(nx) }
+        override fun onDown(nx: String) { down.add(nx) }
+        override fun onMessage(nx: String, text: String) {}
+    }
+    private fun waitFor(ms: Long = 5000, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(10) }; return f() }
+    private fun frame(out: DataOutputStream, s: String) { val b = s.toByteArray(); out.writeInt(b.size); out.write(b); out.flush() }
+    private fun peer(port: Int, nx: String): Pair<Socket, DataOutputStream> {
+        val s = Socket("127.0.0.1", port); val out = DataOutputStream(s.getOutputStream()); frame(out, """{"h":1,"nx":"$nx"}"""); return s to out
+    }
+    private fun hub(r: Rec, clock: () -> Long) = LanHub({ "nxaaaaaaaa" }, r, pingMs = 4_000L, deadMs = 30_000L, clock = clock, autoPing = false)
+
+    // R1: el par avisa que se duerme (h:3 z:1) y calla 31 s → NO se corta (hoy: «silencio 31 s»)
+    @Test fun r1DormidoAvisadoNoSeCortaA31s() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(a.isUp("nxbbbbbbbb") && ra.down.isEmpty(), "dormido avisado: plazo largo, no se corta")
+        s.close(); a.stop()
+    }
+
+    // R2: dormido avisado pero 10 min + 1 s sin nada → se corta (tope duro)
+    @Test fun r2DormidoAvisadoTopeDiezMinutos() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        t += 10 * 60_000L + 1_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "pasado el tope de 10 min se corta")
+        s.close(); a.stop()
+    }
+
+    // R3: sin aviso, conducta de hoy (31 s → se corta)
+    @Test fun r3SinAvisoSeCortaComoHoy() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, _) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "sin aviso: 31 s y se corta")
+        s.close(); a.stop()
+    }
+
+    // R4: aviso de una conexión AÚN SIN COMPROBAR no alarga nada (un extraño de la red no retiene sockets)
+    @Test fun r4AvisoSinComprobarSeIgnora() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxcccccccc")
+        assertTrue(waitFor { a.isUp("nxcccccccc") })
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxcccccccc") }, "sin comprobar: el aviso no cuenta")
+        s.close(); a.stop()
+    }
+
+    // R4b: z:0 (despertó) devuelve el plazo normal
+    @Test fun r4bDespiertoVuelveAlPlazoNormal() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); frame(out, """{"h":3,"z":0}"""); Thread.sleep(200)
+        t += 31_000; a.tick(t, 4_000)
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "despierto: plazo de 30 s")
+        s.close(); a.stop()
+    }
+
+    // R5: un marco grande que llega a trozos durante 40 s cuenta como vida (hoy lastRx solo avanza al terminarlo)
+    @Test fun r5MarcoGrandeATrozosEsVida() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        val len = 1_000_000; out.writeInt(len)
+        val part = ByteArray(100_000) { 'x'.code.toByte() }
+        repeat(9) { out.write(part); out.flush(); Thread.sleep(100); t += 4_500; a.tick(t, 4_500) } // 40,5 s con bytes llegando
+        assertTrue(a.isUp("nxbbbbbbbb") && ra.down.isEmpty(), "bytes llegando: no es silencio")
+        s.close(); a.stop()
+    }
+
+    // R6: una escritura grande atascada (el otro no lee) no bloquea el latido: el tick vuelve y vigila las demás conexiones
+    @Test fun r6EscrituraAtascadaNoBloqueaElTick() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val pa = a.start()
+        val (s1, o1) = peer(pa, "nxbbbbbbbb"); val (s2, _) = peer(pa, "nxdddddddd")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") && a.isUp("nxdddddddd") }); a.markVerified("nxbbbbbbbb"); a.markVerified("nxdddddddd")
+        frame(o1, """{"h":3,"z":1}"""); Thread.sleep(200) // b dormido avisado: no se corta y el tick le intenta el ping
+        Thread({ a.send("nxbbbbbbbb", "y".repeat(16_000_000)) }, "atasco").apply { isDaemon = true }.start() // s1 nunca lee
+        Thread.sleep(500)
+        t += 31_000
+        val done = java.util.concurrent.CountDownLatch(1)
+        Thread({ a.tick(t, 4_000); done.countDown() }, "tick").apply { isDaemon = true }.start()
+        assertTrue(done.await(2, java.util.concurrent.TimeUnit.SECONDS), "el tick no se queda esperando la escritura grande")
+        assertTrue(waitFor { ra.down.contains("nxdddddddd") }, "la conexión muda de al lado se vigila igual")
+        s1.close(); s2.close(); a.stop()
+    }
+}
