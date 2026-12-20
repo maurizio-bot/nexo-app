@@ -21,7 +21,10 @@ function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.cl
 // S #6 CI #3545: un aviso que la app saca SOLA (sin que el usuario toque nada) no va encima de lo que esté a la vista: espera a que no
 // haya otra capa fija en pantalla (llamada, «Nuevo grupo», un menú…) y se pone por debajo de las pantallas (z 1000 < 2300…2147483647),
 // así la llamada que entre después queda delante y se puede contestar. Reintenta cada 20 s; uno solo por id.
-var CALMA_MS = 20000, _calmaPend = {};
+// CAMBIOS 14:05: (1) un solo timer por id, cancelado al mostrarse (si no, tras «Ahora no» el timer viejo lo volvía a sacar);
+// (2) capas invisibles o sin toques (opacity 0, pointer-events none) no cuentan, y tras CALMA_TOPE intentos sale igual: va a
+// z 1000, debajo de toda pantalla, así que nunca tapa la llamada; (3) el reintento usa los argumentos de la última llamada.
+var CALMA_MS = 20000, CALMA_TOPE = 6, _calmaPend = {};
 function _otraCapa() {
   var hs = document.body ? document.body.children : [];
   for (var i = 0; i < hs.length; i++) {
@@ -29,6 +32,8 @@ function _otraCapa() {
     try { cs = window.getComputedStyle ? window.getComputedStyle(el) : null; } catch (e) { cs = null; }
     var pos = st.position || (cs && cs.position);
     if (pos !== 'fixed' || el.hidden || st.display === 'none' || (cs && cs.display === 'none') || st.visibility === 'hidden') continue;
+    if (String(st.opacity || (cs && cs.opacity) || '') === '0' || (st.pointerEvents || (cs && cs.pointerEvents)) === 'none') continue;
+    if (cs && cs.visibility === 'hidden') continue;
     if (/translate[XY]?\(\s*-?100%/.test(String(st.transform || (cs && cs.transform) || ''))) continue;
     if (el.getAttribute && el.getAttribute('data-nx-calmo') === '1') continue;
     // solo capas de pantalla completa (una barra o un botón fijo no tapan nada); sin medidas (jsdom) cuenta como completa
@@ -39,10 +44,14 @@ function _otraCapa() {
   return false;
 }
 function _askCalmo(id, title, text, buttons) {
-  if (_otraCapa()) {
-    if (!_calmaPend[id]) { _calmaPend[id] = true; setTimeout(function() { _calmaPend[id] = false; _askCalmo(id, title, text, buttons); }, CALMA_MS); }
+  var p = _calmaPend[id] || (_calmaPend[id] = { t: null, n: 0 });
+  p.args = [title, text, buttons];
+  if (p.n < CALMA_TOPE && _otraCapa()) {
+    if (p.t == null) p.t = setTimeout(function() { p.t = null; p.n++; _askCalmo.apply(null, [id].concat(p.args)); }, CALMA_MS);
     return null;
   }
+  if (p.t != null) clearTimeout(p.t);
+  delete _calmaPend[id];
   var box = _ask(id, title, text, buttons); box.style.zIndex = '1000'; box.setAttribute('data-nx-calmo', '1');
   return box;
 }
