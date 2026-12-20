@@ -52,6 +52,14 @@ function enWorktree(sh, root, commit, fn) {
       const src = path.join(root, d), dst = path.join(dir, d);
       try { if (fs.existsSync(path.join(src, 'node_modules')) && !fs.existsSync(dst)) fs.symlinkSync(src, dst); } catch (e) { /* sin deps: la estática lo dirá */ }
     }
+    // el .gitignore del commit viejo ignora «.deps/» (solo carpetas): sin esto zona.js hace `git add -N` del enlace y git cae con
+    // «Unable to hash tests/sim/.deps». info/exclude es común a todos los worktrees.
+    try {
+      const ex = path.resolve(root, String(sh('git rev-parse --git-common-dir')).trim(), 'info', 'exclude');
+      const txt = fs.existsSync(ex) ? fs.readFileSync(ex, 'utf8') : '';
+      const falta = ['tests/sim/.deps', 'tools/.deps'].filter((l) => !txt.split('\n').includes(l));
+      if (falta.length) { fs.mkdirSync(path.dirname(ex), { recursive: true }); fs.appendFileSync(ex, (txt && !txt.endsWith('\n') ? '\n' : '') + falta.join('\n') + '\n'); }
+    } catch (e) { /* sin exclude: zona.js lo dirá */ }
     return fn(dir);
   } finally {
     try { sh('git worktree remove --force ' + JSON.stringify(dir)); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); try { sh('git worktree prune'); } catch (x) { /* */ } }
