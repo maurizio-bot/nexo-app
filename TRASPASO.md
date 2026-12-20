@@ -9,6 +9,11 @@
 - **F29 CAMBIOS** cerrado en claude/g15-f10 adbfe64. **#91** claude/s20-91 23d4572 APR.
 - **#95** `claude/s20-95` d423315 (diseño 1d5b9d4 APR+CONF c1–c5): stopWithTask=false, BleService.onTaskRemoved → NexoRestartReceiver (exacta solo con canScheduleExactAlarms, tope 3/60 s), ExitReasons recientes≠forzar, RecientesTest.kt; zona verde. FALTA (c): aviso visible una vez por marca (phone_sleep.js) y pedir APR/CONF del código al diff.
 - Trampas: zona.js lanzada en segundo plano muere al acabar el turno: correrla en primer plano (`timeout 590 node tests/sim/zona.js`); el .js de ci.js necesita `resultado:'OK'` y prefijo TAG; i18n_audit cuenta comentarios en español con paréntesis como textos fijos (tope 24).
+## Ahora — Revisora (session_011rdCWTAGt8UgTNV79W4JpE, 20-12 08:10 UTC)
+- Dueño reanuda (plan semanal renovado): lo sencillo primero, luego por prioridad (tríos P1→P17; F1→F2→F4…). A25 session_011rdCWTSELXyN1T3BCSkX4p, B26 session_011rdCWU9fT5Qes5ZuBoWegR (B25 archivado), validador session_011rdCWTyrbqpBDASCVS2hWU.
+- APR: #91 claude/s20-91 23d4572; #95 claude/s20-95 d423315 (CONF 72d64c6) + da1452b. En curso: #96 claude/s20-96 (CAMBIOS c1 #app altura bajo 600, c2 roja de render, c3 alto compacto) → luego P1 S1 Fénix (A); #90 (b) claude/s20-90 2098020 diseño APR, CONF pedida → luego F1 (B). #96 nuevo en privado (tablet, decidido: tamaños fijos, solo posiciones).
+- Decisión pendiente del dueño (validador): pedir permiso de alarma exacta.
+
 ## Ahora — Revisora (session_011rdCWTjmmyqrhjKeGzNgFi → sucesora, 20-12 ~03:30 UTC; FRENO 157k propios)
 - ORDEN DEL DUEÑO sigue: NADIE hace nada hasta su aviso (sin código, CI, despertadores ni mensajes). A25 session_011rdCWTSELXyN1T3BCSkX4p, B25 session_011rdCWWKjjm4v3rghvBGe8u y validador session_011rdCWTyrbqpBDASCVS2hWU parados. Última APK verde 3536.
 - 19/20-12 con el dueño (privado `auditorias/PENDIENTES_15-12.md`, último 0f95f03): nuevos #89 acuse de despertar + decisor que reacciona (otro relé/camino, sin dobles), #90 despertar por TODO camino con app cerrada, #91 sin avisos fantasma (DECIDIDO: quitar «fcm_maybe»), #92 acuerdo de relé emisor↔receptor estable (cambio solo por problema medido), #93 etiquetas de diag falsas, #94 bajada repetida de relés, #95 quitar de Recientes mata el servicio (sin onTaskRemoved/stopWithTask). FUNCIONALIDAD 81, SEGURIDAD 14.
