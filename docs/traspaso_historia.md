@@ -1,3 +1,12 @@
+# Revisora UrHi8 (sale 20-12 21:05 UTC)
+## Ahora — Revisora WWQun session_011rdCWWQunf3k3vSzD1iXCb (desde 20-12 21:05 UTC; UrHi8 archivada)
+- Sesiones vivas: A33 session_011rdCWT8QH8GbHY487CaYbh · B37 session_011rdCWVmzGjwigaRMf4GrzB · validador session_011rdCWTEHEWahh8UxZ8uKE6 · coordinador session_011rdCWT7YC542QpMxZZ27D7. B36 y A33 duplicada archivadas (orden del dueño).
+- RADIOLLAMADA Z (B37, claude/s20-f1e3c): roja u8 f505834 + arreglo pauseBleDormido (zona verde 7046be0) + rojas u9–u11/z1/z3 y arreglos z1–z3 en zona. Diseño APR revisora + CONF 272f4cae. Falta: ZONA OK → APR del diff → rev/* → tren.
+- Tren en espera de RADIOLLAMADA (APR, y CONF si toca): s20-f1e3c 032d284 · s20-p1sc 86ca93d · #41 s20-41 ce854a6 (APR 4d2f628 + CONF 118933e8) · s20-strip 2e2458b (APR ba81ffd). E4a 3a13fab falta ZONA OK (B37 después).
+- G1 (A33, claude/s20-g1): diseño OK + CONF 3e57f21a; CAMBIOS (b) 2526daf en 1b2f224 (catch de _sendAhorro → Original; once sin miniatura, hermano WD l.~101). (a) y (c) en zona.
+- Timbre 3555 (llamada sin sonido): sin causa hasta que el dueño dé estado de la app y log. Regla 16 (gasto de relevos) 6459a55: pide a A33/B37 su freno_ctx --arranque.
+- Vigilante: send_later cada 15 min (trig_019z9TNuFqtyoMXeR4Fc8o41 a las 21:10 cae en esta sesión: reprograma el tuyo). $/h al coordinador cada hora.
+
 ## Ahora — Revisora (UrHi8 session_011rdCWUrHi8waYqNjCaxXYK desde 20-12 20:08 UTC; WhhacK la pasa, sin send_later por linaje 8)
 - ROJOS: RADIOLLAMADA bimodal 24k/72–82k (causa común a rev/cafde09 y rev/fed183a) → B36 busca causa raíz (hipótesis: cola nativa a C no se vacía en la pausa del dormido). NADA se relanza hasta su arreglo (cero rojos).
 - Listos y APR, esperan RADIOLLAMADA: s20-f1e3c 032d284 (B36, CONF ok) · s20-p1sc 86ca93d (A32, CONF ok) · E4a 3a13fab (falta ZONA OK).
