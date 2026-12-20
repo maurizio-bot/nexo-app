@@ -48,6 +48,7 @@ export async function fxPutMismaEp(self, cur, p, from) {
   fxPutExtras(cur, p);
   ['r', 'kb', 'gs', 'pz', 'op', 'vk', 'ros'].forEach(function(k) { if (viejo[k] !== undefined) cur[k] = viejo[k]; });
   if (viejo.pz) { if (viejo.op === undefined) delete cur.op; if (viejo.vk === undefined) delete cur.vk; } // op/vk van con su pz
+  if (p.rv === 'net' || p.rv === 'bt') cur.rv = p.rv; // por dónde llegó la última entrega (cercano/internet): solo informa, no es dato de seguridad
   var kwG = kwGuardar(viejo, p); if (kwG) cur.kw = kwG; // S #6: misma época sin kw previo lo rellena; nunca a una época menor
   Object.assign(cur, x);
   await self._saveStore();
