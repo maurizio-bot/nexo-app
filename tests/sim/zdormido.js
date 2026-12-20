@@ -41,6 +41,18 @@ const js = (o) => JSON.stringify(o, (k, v) => (k === 'timer' ? !!v : v));
       ok('u1_dormido_arma_espera_de_prueba', !!bo && bo.n >= 1 && bo.dormido === true && bo.until > Date.now() && bo.until - Date.now() <= 120000, js(bo));
       ok('u1_el_flujo_parado_avisa_como_espera', !!sBle.err && /ACK timeout/.test(sBle.err.message), String(sBle.err && sBle.err.message));
       ok('u2_otros_caminos_siguen', sNet.aborted === false && sLan.aborted === false); }
+    // u8 (rojo rev/cafde09 RADIOLLAMADA Z bimodal 24 k / 72 k, medido 20-12 B36): el texto largo sin ACK en 2 ventanas va ENTERO
+    // (M10c _btWholeRescue → _sendWithRetryRaw): sus copias esperan en la cola NATIVA y su reintento vive en pendingAcks, no en
+    // outgoingStreams. El dormido para también eso: sin reintento, copias sin empezar soltadas (_dropQueuedText), ⏳ (no ✗). Lo
+    // de internet y los acuses/control (raw) siguen.
+    { const b = mk(), drops = [], tm = setTimeout(noop, 60000), errs = {};
+      b._dropQueuedText = (dev, mid) => { drops.push(dev + '|' + mid); return Promise.resolve(1); };
+      const ent = (dev, id, extra) => Object.assign({ msgId: id, deviceId: dev, retries: 1, timer: tm, resolve: noop, reject: (e) => { errs[id] = e; } }, extra || {});
+      b.ackSystem.pendingAcks = new Map([['m_res', ent(MAC, 'm_res', { rescue: true })], ['m_raw', ent(MAC, 'm_raw', { raw: true })], ['m_net', ent('net:' + NX, 'm_net')]]);
+      b._linkLost(NX, 'medio_muerto'); clearTimeout(tm);
+      const pa = b.ackSystem.pendingAcks;
+      ok('u8_dormido_para_rescate_entero', !pa.has('m_res') && drops.includes(MAC + '|m_res') && !!errs.m_res && errs.m_res.code === 'DORMIDO' && b._st.includes('m_res:pending') && !b._st.some((x) => /m_res:failed/.test(x)), js({ drops, st: b._st, err: errs.m_res && errs.m_res.code }));
+      ok('u8_internet_y_control_siguen', pa.has('m_net') && pa.has('m_raw') && !errs.m_net && !errs.m_raw && !drops.some((d) => /m_net|m_raw/.test(d)), js({ drops, keys: [...pa.keys()] })); }
     // u7 (CONF d1): solo el veredicto nativo «nada se oye» pausa; un corte por otra razón (la app, cámara, identidad; app del par cerrada
     // con su nativo contestando) NO para el Bluetooth ni arma la espera
     { const b = mk(), s = mkStream(MAC, 'm7'); b.ackSystem.outgoingStreams.set('m7', s);
