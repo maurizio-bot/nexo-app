@@ -22,28 +22,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
 - Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
+- Si un contacto deja de responder un buen rato, la app gasta menos radio buscándolo y tus mensajes siguen por los otros caminos.
 </es-419>
 <it-IT>
-- A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
 - Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
+- Se un contatto non risponde per un po', l'app consuma meno radio per cercarlo e i tuoi messaggi proseguono per le altre strade.
 </it-IT>
 <en-US>
-- With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
 - With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
+- If a contact stops responding for a while, the app uses less radio looking for them and your messages keep going by the other routes.
 </en-US>
 <pt-BR>
-- Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
 - Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
+- Se um contato para de responder por um tempo, o app gasta menos rádio procurando por ele e suas mensagens seguem pelos outros caminhos.
 </pt-BR>
 <fr-FR>
-- Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
 - App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
+- Si un contact ne répond plus pendant un moment, l'app utilise moins la radio pour le chercher et vos messages passent par les autres chemins.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3555 (20-12-2026)
+- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
 
 ### APK 3552 (20-12-2026)
 - Tu copia en Google ya no se abre con un solo contacto.
