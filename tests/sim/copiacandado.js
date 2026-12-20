@@ -133,7 +133,7 @@ const PIN = '24681357';
   const idG = nx(G), idB = nx(B);
   r.G1_agrega_B = await addFound(G, 'B'); await closeChat(G);
   r.G1_pin = (await G.bi.fenix.setPin(PIN)) === true;
-  r.G1_v2_s = await waitFor(() => { const h = bsCabecera(telG); return !!(h && h.v === 3 && h.l == null && h.g && h.g.pin && h.g.kb && telG.blockStore.has('nexbeat_c0')); }, 60000);
+  r.G1_v2_s = await waitFor(() => { const h = bsCabecera(telG); return !!(h && h.v === 4 && h.l == null && h.g && h.g.pin && h.g.kw && !h.g.kb && telG.blockStore.has('nexbeat_c0')); }, 60000);
   await sleep(3000);
   // G2: reinstalar
   G.win.close(); desinstalar(radio, nG);
