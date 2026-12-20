@@ -23,18 +23,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
+- Tu copia en Google ya no se abre con un solo contacto.
 </es-419>
 <it-IT>
 - A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
+- La copia su Google non si apre più con un solo contatto.
 </it-IT>
 <en-US>
 - With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
+- Your Google backup can no longer be opened by a single contact.
 </en-US>
 <pt-BR>
 - Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
+- Sua cópia no Google não abre mais com um só contato.
 </pt-BR>
 <fr-FR>
 - Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
+- Ta copie Google ne s’ouvre plus avec un seul contact.
 </fr-FR>
 <!-- /APK -->
 
