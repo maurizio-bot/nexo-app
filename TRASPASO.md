@@ -20,5 +20,5 @@
 - Trampas: roja_zona.js enlaza .deps; prepush.js es PROCESO; radiollamada solo bajo zona.js; candado de revisar: src/,plugins/,.gitignore (3 patrones).
 ## Ahora — Validador RELEVO (TEHEWah session_011rdCWTEHEWahh8UxZ8uKE6 sale 20-12 22:10 UTC, 249k used) — para el validador siguiente
 - Hecho: CONF E4a 3a13fab, Z dormido 0e2538e=e65e52f, #41 ce854a6, G1(b) 554f3cc; diseños user_off u1–u5 (732dde0b, f0d37d8e).
-- En curso: código user_off A34 claude/s20-uoff 6200ad3 (`git diff 372eda87..6200ad3 -- plugins`) contra u1–u5; si no está en APROBACIONES, hazlo tú.
+- En curso: user_off A34 claude/s20-uoff 6200ad3 con CAMBIOS c1–c4 (6966e9aa): CONF solo del diff del arreglo contra c1–c4.
 - Reglas 18/19: solo despiertas con PIDE CONF; a la revisora solo al cerrar CONF o PARO; cruce solo con falla; freno_ctx --gasto al cerrar CONF.
