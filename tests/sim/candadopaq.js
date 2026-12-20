@@ -7,7 +7,7 @@
 //  K3 A con archivos suyos o COMUNES (NOVEDADES.md, tests/sim/ci.js, src/i18n/xx_b.js, docs/…) → sí; con uno de B o de nadie → no
 //  K4 B suelta: su paquete sale, el de A sigue; C ya puede tomar [src/net/]
 //  K5 formato viejo { sesion, … } = un paquete con archivos ['*']: traba a todos los demás (como hoy)
-//  K6 más de 2 patrones → negado
+//  K6 más de 3 patrones → negado (3 sí: dueño 20-12)
 // Uso: node candadopaq.js
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path');
@@ -49,7 +49,11 @@ try {
   // K10 (revisora 20-12 11:20): tests/, docs/ y NOVEDADES.md son comunes (sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones)
   { const eT = intenta(() => C.tomar(w, { sesion: X, tema: 'f1', archivos: ['plugins/nexo-ble/', 'src/net/'] }));
     ok('K10_tests_comunes', !eT && C.motivoNo(w, X, ['plugins/nexo-ble/a.kt', 'src/net/b.js', 'tests/kotlin/src/test/kotlin/C.kt', 'tests/sim/d.js', 'docs/e.md', 'NOVEDADES.md']) === null); C.soltar(w, X); }
-  ok('K6_tres_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js'] })));
+  // K6 (dueño 20-12 12:30 por coordinador, opción a): máx. 3 patrones (#95b: android/app/ + plugins/ + src/ui/); 4 → negado; el solape sigue negado
+  { const e3 = intenta(() => C.tomar(w, { sesion: A, tema: '95b', archivos: ['android/app/', 'plugins/', 'src/ui/'] }));
+    ok('K6_tres_patrones_si', !e3 && C.motivoNo(w, A, ['android/app/x.kt', 'plugins/nexo-ble/y.kt', 'src/ui/z.js']) === null, e3);
+    ok('K6_solape_con_tres_negado', !!intenta(() => C.tomar(w, { sesion: X, tema: 'x', archivos: ['src/ui/a.js'] }))); C.soltar(w, A); }
+  ok('K6_cuatro_patrones_negado', !!intenta(() => C.tomar(w, { sesion: A, tema: 'x', archivos: ['a.js', 'b.js', 'c.js', 'd.js'] })));
 } catch (e) { fallos.push('error ' + String(e && e.stack || e).slice(0, 300)); }
 try { fs.rmSync(tmp, { recursive: true, force: true }); } catch (e) { /* */ }
 // K7 (14-12, cbfedf0 quitó la llamada): subir.js vuelve a negar subir lo que no es de MI paquete ni común (B7 por paquete)
