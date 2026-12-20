@@ -519,8 +519,8 @@ Consolidado: inline + main.css + ble_styles
    position: fixed;
    top: 0;
    left: 0;
-   width: 100vw;
-   height: 100vh;
+   width: 100%; /* #96: % de la ventana (o de la columna ≥600 px), no unidades de pantalla fijas */
+   height: 100%;
    background: #000;
    transform: translateX(-100%);
    transition: transform 0.3s ease;

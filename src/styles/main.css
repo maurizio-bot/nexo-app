@@ -12,8 +12,8 @@ body {
 }
 
 #app {
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100dvh; /* igual que critical.css: no depende de que html/body tengan altura */
   position: relative;
   overflow: hidden;
 }
