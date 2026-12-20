@@ -1,0 +1,78 @@
+// ROJA APARTE y ZONA OBLIGATORIA de `subir.js revisar` (coordinador 20-12 09:40, aprobado por el dueño; prueba: rojazona.test.js).
+// PORQUÉ: el 20-12 rojas y zonas se aceptaron de palabra: CI #91/#95/#96 rojos por lanzarse sin zona sobre el árbol combinado, y una
+// roja (fenixs1put.js) vino en el mismo commit que su arreglo. Ahora lo comprueba la herramienta, no la palabra:
+//  (1) el último commit de la rama que toca la app (el arreglo) va precedido de un commit que SOLO toca tests/ (la prueba), y esa zona
+//      FALLA sobre él → «ROJA OK <sha7> <prueba>»;
+//  (2) la zona de TODO lo de la rama, sobre el árbol ya combinado con NEXOCHAT, sale verde → «ZONA OK <sha7>».
+// Cómo corre la zona sin tocar la carpeta de trabajo: worktree aparte en el commit X, `git reset --soft <base>` (lo de X queda «sin
+// commit») y zona.js de ese árbol, que prueba justo la zona de lo sin commit (funciona con cualquier versión de zona.js).
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const soloPrueba = (files) => files.length > 0 && files.every((f) => /^tests\//.test(f));
+
+// commits: [{ sha, files }] del más viejo al más nuevo (sin merges)
+function elegirRoja(commits, tocaApp) {
+  const app = commits.map((c, i) => (tocaApp(c.files) ? i : -1)).filter((i) => i >= 0);
+  if (!app.length) return { ok: false, motivo: 'ROJA: la rama no trae ningún commit de la app (nada que arreglar)' };
+  const f = app[app.length - 1];
+  const desde = app.length > 1 ? app[app.length - 2] + 1 : 0;
+  for (let i = f - 1; i >= desde; i--) if (soloPrueba(commits[i].files)) return { ok: true, prueba: commits[i], arreglo: commits[f].sha };
+  return { ok: false, motivo: 'ROJA: el arreglo ' + commits[f].sha.slice(0, 7) + ' no va precedido de un commit que SOLO agregue la prueba (tests/): ' +
+    'haz commit de la prueba sola (que falle), luego el arreglo encima' };
+}
+
+// salida de zona.js → { ok, valida }: «valida» = la zona corrió sus pruebas (una roja solo por estáticas u «otra zona» no prueba nada)
+function leerZona(status, txt) {
+  const ok = status === 0 && /ZONA EN VERDE/.test(txt);
+  const valida = ok || (/ZONA EN ROJO/.test(txt) && !/✗ estática/.test(txt));
+  return { ok, valida };
+}
+
+function zonaReal(dir, base) {
+  spawnSync('git', ['reset', '-q', '--soft', base], { cwd: dir });
+  const r = spawnSync(process.execPath, [path.join(dir, 'tests/sim/zona.js')], { cwd: dir, encoding: 'utf8', timeout: 40 * 60e3, maxBuffer: 64e6 });
+  const txt = (r.stdout || '') + (r.stderr || '');
+  console.log(txt.split('\n').filter((l) => /^[✓✗⚠]|falla|FAIL/.test(l)).slice(-12).join('\n'));
+  return leerZona(r.status, txt);
+}
+
+function enWorktree(sh, root, commit, fn) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rojazona-wt-'));
+  sh('git worktree add -q --detach ' + JSON.stringify(dir) + ' ' + commit);
+  try {
+    const nm = path.join(root, 'node_modules');
+    if (fs.existsSync(nm) && !fs.existsSync(path.join(dir, 'node_modules'))) fs.symlinkSync(nm, path.join(dir, 'node_modules'));
+    return fn(dir);
+  } finally {
+    try { sh('git worktree remove --force ' + JSON.stringify(dir)); } catch (e) { fs.rmSync(dir, { recursive: true, force: true }); try { sh('git worktree prune'); } catch (x) { /* */ } }
+  }
+}
+
+function commitsDe(sh, base) {
+  return sh('git rev-list --reverse --no-merges ' + base + '..HEAD').split('\n').filter(Boolean)
+    .map((sha) => ({ sha, files: sh('git diff-tree --no-commit-id --name-only -r ' + sha).split('\n').filter(Boolean) }));
+}
+
+function revisarRoja({ sh, root, base, tocaApp, correrZona = zonaReal }) {
+  const e = elegirRoja(commitsDe(sh, base), tocaApp);
+  if (!e.ok) return e;
+  const T = e.prueba.sha;
+  const nombre = e.prueba.files.map((f) => path.basename(f)).join(',');
+  const z = enWorktree(sh, root, T, (dir) => correrZona(dir, T + '^'));
+  if (z.ok || z.valida === false) return { ok: false, motivo: 'ROJA: la prueba ' + nombre + ' (' + T.slice(0, 7) + ') no falla sobre su commit' +
+    (z.ok ? '' : ' (la zona no llegó a correrla: estáticas u otra zona)') + ': no demuestra el fallo que arregla ' + e.arreglo.slice(0, 7) };
+  return { ok: true, linea: 'ROJA OK ' + T.slice(0, 7) + ' ' + nombre };
+}
+
+function revisarZona({ sh, root, base, correrZona = zonaReal }) {
+  const head = sh('git rev-parse HEAD');
+  const z = enWorktree(sh, root, head, (dir) => correrZona(dir, base));
+  if (!z.ok) return { ok: false, motivo: 'ZONA: zona.js en ROJO sobre el árbol combinado (rama + NEXOCHAT, ' + head.slice(0, 7) + '): arréglalo y repite' };
+  return { ok: true, linea: 'ZONA OK ' + head.slice(0, 7) };
+}
+
+module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba };
