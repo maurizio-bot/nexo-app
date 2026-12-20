@@ -2,8 +2,8 @@
 // PORQUÉ: el 20-12 las rojas y zonas se aceptaron de palabra; los CI #91/#95/#96 salieron rojos (lanzados sin zona sobre el árbol
 // combinado) y la roja fenixs1put.js de e2 vino en el MISMO commit que el arreglo (nadie vio que fallara antes). Ahora la herramienta:
 // (1) exige que el último commit que toca la app vaya precedido de un commit que SOLO toca tests/ y que esa prueba FALLE sobre él
-//     (lo corre: zona.js --roja --base <T^> en un worktree en T) → «ROJA OK <sha> <prueba>»;
-// (2) corre zona.js --base origin/NEXOCHAT sobre el árbol ya combinado antes de empujar a rev/* → «ZONA OK <sha>».
+//     (lo corre: worktree en T, `reset --soft T^` y zona.js, que prueba la zona de lo «sin commit» = la prueba) → «ROJA OK <sha> <prueba>»;
+// (2) igual en un worktree del árbol ya combinado con `reset --soft origin/NEXOCHAT` (zona de TODO lo de la rama) → «ZONA OK <sha>».
 'use strict';
 const fs = require('fs');
 const os = require('os');
@@ -62,7 +62,7 @@ assert.strictEqual(g('git worktree list').split('\n').length, 1, 'el worktree te
 { // ZONA OK sobre el árbol combinado (base = NEXOCHAT) o niega
   let vista = null;
   const z = R.revisarZona({ sh, root: tmp, base: 'base', correrZona: (dir, b) => { vista = [dir, b]; return { ok: true }; } });
-  assert.strictEqual(z.ok, true); assert.deepStrictEqual(vista, [tmp, 'base']);
+  assert.strictEqual(z.ok, true); assert.strictEqual(vista[1], 'base'); assert.notStrictEqual(vista[0], tmp, 'la zona combinada corre en un worktree aparte');
   assert.ok(new RegExp('^ZONA OK ' + g('git rev-parse --short=7 HEAD') + '$').test(z.linea), z.linea);
   const z2 = R.revisarZona({ sh, root: tmp, base: 'base', correrZona: () => ({ ok: false }) });
   assert.strictEqual(z2.ok, false);
@@ -74,7 +74,12 @@ const iRev = s.indexOf("empujar('rev/'");
 assert.ok(/require\(['"]\.\/roja_zona['"]\)/.test(s), 'subir.js debe usar roja_zona');
 assert.ok(s.indexOf('revisarRoja(') > 0 && s.indexOf('revisarRoja(') < iRev, 'ROJA antes de empujar');
 assert.ok(s.indexOf('revisarZona(') > 0 && s.indexOf('revisarZona(') < iRev, 'ZONA antes de empujar');
-const z = fs.readFileSync(path.join(__dirname, 'zona.js'), 'utf8');
-assert.ok(/'--base'/.test(z) && /'--roja'/.test(z), 'zona.js con --base <ref> y --roja');
+assert.strictEqual(g('git worktree list').split('\n').length, 1, 'el worktree temporal de la zona se quita');
+// la corrida real: reset --soft a la base y zona.js; una zona roja SOLO por las estáticas o por «otra zona» no es roja de la prueba
+assert.strictEqual(R.leerZona(1, '✗ ZONA EN ROJO: no hay sello').ok, false);
+assert.strictEqual(R.leerZona(1, '✗ ZONA EN ROJO: no hay sello').valida, true);
+assert.strictEqual(R.leerZona(1, '✗ estática tamano.js:\n✗ ZONA EN ROJO').valida, false);
+assert.strictEqual(R.leerZona(1, '✗ Ya corre otra zona (pid 3)').valida, false);
+assert.strictEqual(R.leerZona(0, '✓ ZONA EN VERDE: sellada').ok, true);
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ROJAZONA ' + JSON.stringify({ resultado: 'OK' }));
