@@ -198,6 +198,17 @@ export class BleAckSystem {
       st.abort(); n++;
       try { self._dispatchStatus(id, 'pending'); } catch (e) {}
     });
+    // rojo RADIOLLAMADA Z bimodal (20-12, medido): el texto que ya iba ENTERO (M10c rescate) o corto no está en outgoingStreams sino en
+    // pendingAcks, con su reintento y sus copias en la cola NATIVA (~38 k a la tablet dormida tras el veredicto). Se para igual: sin
+    // reintento, copias sin empezar soltadas (la que sale termina) y ⏳. Acuses/control (raw) e internet/Wi-Fi siguen.
+    if (self.pendingAcks) self.pendingAcks.forEach(function(e, id) {
+      if (!e || e.raw || _isLanDevice(e.deviceId) || _isNetDevice(e.deviceId)) return;
+      if (_normId(self._resolveNexoId(e.deviceId)) !== nx) return;
+      clearTimeout(e.timer); self.pendingAcks.delete(id); n++;
+      try { if (self.ble && typeof self.ble._dropQueuedText === 'function') self.ble._dropQueuedText(e.deviceId, id); } catch (x) {}
+      try { e.reject(Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (x) {}
+      try { if (!e.quiet) self._dispatchStatus(id, 'pending'); } catch (x) {}
+    });
     if (n) console.log('[ChatStream] ' + nx + ' dormido: ' + n + ' envío(s) por Bluetooth en pausa (⏳) hasta que confirme la prueba'); // i18n-ok: registro
     return n;
   }
