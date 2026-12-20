@@ -23,32 +23,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
-- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 - Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
 </es-419>
 <it-IT>
 - A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
-- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
 - Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
 </it-IT>
 <en-US>
 - With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
-- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
 - With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
 </en-US>
 <pt-BR>
 - Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
-- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
 - Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
 </pt-BR>
 <fr-FR>
 - Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
-- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
 - App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3543 (20-12-2026)
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 
 ### APK 3536 (16-12-2026)
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
