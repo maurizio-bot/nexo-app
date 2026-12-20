@@ -88,6 +88,13 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
    trabarse («PARO <motivo>») o en el relevo; nada de estado por turno. (b) El cruce en anillo solo manda mensaje cuando encuentra una
    falla. (c) Vigilante de la revisora: a lo mucho cada 20 min (send_later ≥ 20). (d) La revisora agrupa: en un turno asigna, revisa y
    responde todo lo pendiente; no un turno por mensaje.
+19. **RECORTE FÉRREO DEL GASTO (dueño 20-12 15:31 MX por coordinador, permanente; costo = pasos × contexto: B35, 20 pasos a ~200k
+   = 3,6M tokens = $5,27 en un turno):** (a) Pasos mínimos: varios comandos en UNA llamada Bash; nada de pasos sueltos para mirar
+   estado, git status o tails. (b) Lecturas grandes (código, logs de CI, zona) por subagente Explore que devuelve solo el resultado.
+   (c) Zona y CI en segundo plano y UNA consulta al terminar; cero sondeos. (d) Freno de gasto: cada sesión, al cerrar ítem o cada
+   hora, `node tests/sim/freno_ctx.js --gasto --cost <cost_usd> --desde <created_at>` (de su get_session); > $1/h sale ≠0 y avisa a la
+   revisora, que corta su trabajo extra. Total de las 4 sesiones: $4/h. (e) El validador solo despierta con algo que validar.
+   (f) La revisora manda cada hora al coordinador el $/h por sesión.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →

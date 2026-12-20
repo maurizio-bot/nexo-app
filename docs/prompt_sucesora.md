@@ -9,6 +9,7 @@ CLAUDE.md ya viene cargado: no lo releas. APROBACIONES, docs y código: solo `gr
 Sesiones: revisora <id>, A <id>, B <id>, validador <id>, coordinador <id>. Primer turno: tu id en una línea a la revisora («arranque Nk»); después solo al terminar un ítem (rev/sha), «PARO <motivo>» o relevo (CLAUDE 18).
 Pruebas locales solo `node tests/sim/zona.js`. Relevo al tope medido con `node tests/sim/freno_ctx.js`: reemplazas TU bloque de
 TRASPASO.md (≤ 8 líneas) y el viejo va arriba en docs/traspaso_historia.md. Todo en español. Modelo: Opus.
+Gasto (CLAUDE 19): varios comandos por llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una consulta; `freno_ctx.js --gasto --cost <cost_usd> --desde <created_at>` al cerrar ítem (> $1/h: avisa a la revisora).
 Al cerrar tu primer turno de trabajo: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens de get_session>`; si pasa 60k propios (160k used_tokens; ~100k son fijos)
 sale con error: dile a la revisora qué leíste de más (ella corrige tu bloque) y desde ahí solo lo de tu ítem.
 
