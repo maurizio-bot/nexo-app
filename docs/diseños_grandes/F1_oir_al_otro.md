@@ -86,3 +86,6 @@ archivo grande (los bytes renuevan: no se corta con datos fluyendo); cola acumul
 R5 marco de 1 MB que llega en 40 s a trozos → no cae (hoy cae); R6 escritura grande en curso → tick no se bloquea y vigila otra conexión.
 **ChatStream (2.ª mitad de E4):** ya retoma archivos desde lo acusado contiguo (`ro`, ble_ack.js:500-512, ble_ack_files.js:455-481); el texto largo empieza de 0 y `_resumeOut` vive en RAM. Va como E4b
 aparte tras medir E4a (no se mezcla: otro archivo y otra prueba).
+
+**E3 r1 (APR revisora 9a8e719 con condiciones):** cert/is2 solo en `_presSigOk`; is2 con dominio propio `NEXO-PRES-SUB-v1|` (no el de `is`); cert con `hasta` ≤ 7 días; `presK` nunca a registros; rojas en tests/sim/presoculta.js (P1–P7) en commit solo-tests.
+
