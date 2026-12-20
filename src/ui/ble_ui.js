@@ -78,6 +78,7 @@ export const BLE_UI_METHODS = {
           if (_hasNativeMethod(self.nativePlugin, 'isAdvertising')) {
             return _safeNativeCall(self.nativePlugin, 'isAdvertising', {}).then(function(adState) {
               self.isAdvertising = adState && adState.isAdvertising === true;
+              self._userOff = !!(adState && adState.userOff === true); // user_off r1: persistido en el nativo, no solo en memoria
               self.updateVisibilityButton();
               self._setupNativeAdvertisingListeners();
             });

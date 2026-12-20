@@ -361,7 +361,8 @@ internal fun NexoBlePlugin.isAdvertisingImpl(call: PluginCall) {
     val ctx = activity.applicationContext
     val manager = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val running = manager.getRunningServices(Integer.MAX_VALUE).any { it.service.className == BleService::class.java.name }
-    call.resolve(JSObject().put("isAdvertising", running))
+    // user_off r1 (revisora): la UI lo toma al reabrir para el aviso (si el arranque no pudo encender, sigue apagado por el usuario)
+    call.resolve(JSObject().put("isAdvertising", running).put("userOff", NexoRestartReceiver.userOff(ctx)))
 }
 
 internal fun NexoBlePlugin.startListeningMessagesImpl(call: PluginCall) {
