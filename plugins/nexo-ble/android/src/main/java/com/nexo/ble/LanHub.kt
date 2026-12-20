@@ -260,7 +260,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     // e3: el aviso no es vida (z:1 repetido no alarga el tope de 10 min desde el último byte real); es por socket (Conn)
                     if (f.startsWith("{\"h\":3,")) {
                         c.lastRx = antes; val z = f.contains("\"z\":1")
-                        if (c.verified) { c.peerDoze = z; if (!z) c.lastRx = clock() } else c.pendingDoze = z
+                        // CAMBIOS 2.ª (3): bajo el candado de la conexión, para no cruzarse con markVerified (pendiente perdido)
+                        synchronized(c) { if (c.verified) { c.peerDoze = z; if (!z) c.lastRx = clock() } else c.pendingDoze = z }
                         continue
                     }
                     if (f.startsWith("{\"h\":2,")) {
@@ -270,7 +271,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
                     }
                     // CAMBIOS (a): un mensaje suyo = despierto (su z:0 se perdió). Ni su latido h:0 ni su pong h:2: el dormido los contesta
                     // desde el nativo con la CPU despertada un instante por el paquete (WifiLock) y luego vuelve a dormir → otra vez 31 s
-                    if (c.peerDoze) c.peerDoze = false
+                    synchronized(c) { c.peerDoze = false; c.pendingDoze = false } // CAMBIOS 2.ª (1): también el pendiente
                     listener.onMessage(nx, f)
                 }
             } catch (e: Exception) {
@@ -317,8 +318,11 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     /** La app comprobó con el cifrado que la conexión es del contacto: ya puede mandar marcos grandes. */
     fun markVerified(nx: String) {
         val c = conns[nx.lowercase()] ?: return
-        val nuevo = !c.verified; c.verified = true
-        if (nuevo && c.pendingDoze) { c.peerDoze = true; c.pendingDoze = false }
+        val nuevo = synchronized(c) {
+            val n = !c.verified; c.verified = true
+            if (n && c.pendingDoze) { c.peerDoze = true; c.pendingDoze = false }
+            n
+        }
         if (nuevo && dozing) Thread({ try { c.write("{\"h\":3,\"z\":1}") } catch (e: Exception) { } }, "nexo-lan-doze").apply { isDaemon = true }.start()
     }
     fun isVerified(nx: String): Boolean = conns[nx.lowercase()]?.verified == true
