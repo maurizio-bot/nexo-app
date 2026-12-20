@@ -222,8 +222,10 @@ const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+M9QDwA
     if (bub) bub.getBoundingClientRect = R(70, 600); if (bar) bar.getBoundingClientRect = R(560, 700); if (hd) hd.getBoundingClientRect = R(0, 60);
     const mc = d.getElementById('messages-container'); if (mc) mc.dispatchEvent(new A.win.Event('scroll'));
     const top = st ? parseInt(st.style.top, 10) : NaN;
-    r.V4_tira = { en_body: !!st && st.parentNode === d.body, dentro_barra: !!(st && st.closest('#nexo-select-bar')), top };
-    r.V4_tira_ok = r.V4_tira.en_body && !r.V4_tira.dentro_barra && top + 50 <= 560 && top >= 66;
+    // 3555 (rojo tren rev/95898c7): la fila es hija directa de #nexo-msg-menu (se va con el menú; fuera del div animado) y nunca
+    // queda encima de las acciones de la barra: lo que manda es dónde se pinta (top), no en qué nodo cuelga
+    r.V4_tira = { en_menu: !!st && !!st.parentNode && st.parentNode.id === 'nexo-msg-menu', top };
+    r.V4_tira_ok = r.V4_tira.en_menu && top + 50 <= 560 && top >= 66;
     sv.forEach(([e, f]) => { if (e) { if (f) e.getBoundingClientRect = f; else delete e.getBoundingClientRect; } });
   }
   await tap(A, 'cv_b3');   // una línea del mismo bloque: solo esa

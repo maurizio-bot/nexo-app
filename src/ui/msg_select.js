@@ -225,9 +225,9 @@ function _single(box, s, msg) {
       rb.addEventListener('click', function(ev) { ev.stopPropagation(); ev.preventDefault(); var cid = s.cid; endSelect(); _reactTo(cid, id, e); });
       strip.appendChild(rb);
     });
-    // 3555 (dueño 20-12): las reacciones van en <body>, no dentro de la barra: un ancestro con transform/filtro (p. ej. la animación nxUp
-    // de nexo_theme.css sobre #nexo-msg-menu > div) convierte su position: fixed en relativa a ese ancestro y la fila caía sobre la barra
-    document.body.appendChild(strip);
+    // 3555 (dueño 20-12): la fila es hija DIRECTA de #nexo-msg-menu (se va con el menú y las pruebas la hallan ahí), fuera del div
+    // animado: el transform de la animación nxUp (nexo_theme.css) es de «#nexo-msg-menu > div», no del menú; su posición la fija _placeStrip
+    box.appendChild(strip);
     _strip = strip;
   } else _strip = null;
 }
