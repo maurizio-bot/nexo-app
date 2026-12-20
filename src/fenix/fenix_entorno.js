@@ -224,7 +224,7 @@ export async function feCheckRecord(r, c, view) {
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
     out.valid++;
     if (live) strong++;
-    if (a.ev.indexOf('pin') >= 0) pinned = true; // el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
+    if (ros[g] && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
   }
   // S2 r1: need nunca sale de r.n ni de lo que diga el registro (lo firma la llave NUEVA, o sea el que pide); r.t solo sube, nunca baja.
   // Sin lista firmada válida por la llave vieja (o vacía) → el t máximo de fxRule (cuentas viejas sin lista vuelven a depositar para bajarlo);
