@@ -1,0 +1,24 @@
+# F1 — Oír al otro: quién está «en línea» por cada camino (diseño B26, 20-12; #51 crítica + #42 #48 #27 #32 #35 #20 #28 #36 #10 + base #64; CONF caminos)
+**Causa raíz (diags 3536 17–18-12, medidos):** el «en línea» de cada camino depende de TIMERS y de la pantalla, y el SO congela los timers en 2.º plano:
+LAN = latido nativo 4 s/corte 30 s (LanHub.kt:24-33, sirve en fondo: único bien); NET = presencia firmada cada 100 s, `_presTick` sale si la pestaña está oculta
+(net_pres.js `_presTick`: `visibilityState==='hidden'` → return) y «en línea» = oído < 150 s evaluado por timer → en fondo NUNCA vence (5 h «en línea» falsas, #42/#20) y a la
+vista vence a ~200–300 s porque la renovación del par (100 s) llega por un relé que ya no leemos o tarde (#27/#32/#35: caídas en bloque al mismo ms); BT sin plazo de silencio
+(chat_stream.js:127-129 lo da arriba siempre; #48 34 min). Los cortes de BT/relés en fondo no se entregan a la capa JS hasta volver al frente (#48).
+**Competencia/estándar:** XMPP/WhatsApp/Signal no inventan presencia por timers: el transporte tiene keepalive con plazo (WebSocket ping/pong RFC 6455 §5.5; XMPP XEP-0198 ack
+de flujo; Matrix sync timeout) y se evalúa contra reloj real; Briar/Bramble usa keepalive por transporte con vencimiento. Cualquier trama autenticada del par cuenta como «oído».
+**Cambio, por etapas (cada una conducta de conectividad; JS puro primero, nativo después):**
+E1 `presence_clock.js` (puro, sin timers): por contacto y camino `heard[camino]=Date.now()` con CUALQUIER trama autenticada (no solo el aviso); `alive(camino)` se evalúa SIEMPRE al
+leer (reloj real) contra plazos por camino (LAN 30 s, NET 3× su intervalo de aviso = 300 s con aviso a 100 s, BT/WL = su latido+2 fallos) → en fondo congelado, al volver vence al instante;
+`revalidate()` en visibilitychange/resume antes de rutear y de abortar nada; caída inmediata (un solo evento por camino, no en bloque salvo causa común real).
+E2 latido de BT/WL por enlace (nativo, no depende de pantalla): GATT/Wi-Fi keepalive con plazo y el nativo entrega los cortes a JS en cola aunque la app esté detrás (#48); relés cerrados en fondo
+cuentan como cerrados en la tabla.
+E3 NET en fondo: el aviso de presencia se publica desde el nativo (NetBg ya vive en el FGS) cada 100 s con la app oculta, o —si el nativo no firma— JS lo hace al despertar por el toque;
+medir antes el intervalo real de aviso del par vs vencimiento local (#32) y a qué relés va (#27) y corregir lectura de «dónde leo» (relé nuevo = re-suscribir sin caer).
+E4 (#28/#36): causa de los EOF/«silencio_31_s» de WL y que el reinicio de ChatStream retome por trozos acusados (no desde 0).
+**Amenazas:** presencia = metadato: no se agrega tráfico nuevo identificable por contacto (el aviso NET ya es un sobre para todos); cualquier trama «autenticada» = ya descifrada y verificada
+(no se acepta una trama sin autenticar como oído: evita suplantar «en línea»); sin cambio de cifrado.
+**Casos límite (FOCO 10):** app cerrada/muerta (sin latido: «sin oír» tras plazo, no «en línea»); fondo 1–5 h con timers congelados (vence al leer); sin red / Wi-Fi apagado en vuelo (LAN/NET caen
+al plazo, BT sigue); BT apagado (BT cae al instante por evento del adaptador); relé saturado o caído (NET no cae si otro relé renueva; si ninguno, plazo); cola acumulada (no se aborta ChatStream
+al volver: revalida primero); dos caminos a la vez (cada uno su plazo; ruteo elige el vivo; caída de uno no baja al otro).
+**Rojas (E1, simulador #64 con reloj falso):** fondo 5 h con timers congelados → al leer, todo vencido y 0 «en línea» falsos; trama autenticada renueva; aviso del par a 100 s no cae a 200–300 s;
+caída en bloque solo con causa común; resume revalida antes de abortar; BT sin plazo → cae; sin autenticar no renueva. Cada etapa siguiente suma su caso al simulador.
