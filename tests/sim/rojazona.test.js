@@ -81,5 +81,46 @@ assert.strictEqual(R.leerZona(1, '✗ ZONA EN ROJO: no hay sello').valida, true)
 assert.strictEqual(R.leerZona(1, '✗ estática tamano.js:\n✗ ZONA EN ROJO').valida, false);
 assert.strictEqual(R.leerZona(1, '✗ Ya corre otra zona (pid 3)').valida, false);
 assert.strictEqual(R.leerZona(0, '✓ ZONA EN VERDE: sellada').ok, true);
+// 4) PREVIA (coordinador 20-12 11:20, opción A): `subir.js previa` SIN candado corre roja+zona y SELLA (huella del árbol de trabajo +
+// HEAD + rama + sha de NEXOCHAT); `subir.js revisar` CON candado solo verifica el sello y empuja (el candado dura segundos, no 40 min).
+{
+  const dirS = fs.mkdtempSync(path.join(os.tmpdir(), 'previa-'));
+  const base = { root: dirS, rama: 'claude/x', head: 'h1', huella: 'u1', nx: 'n1' };
+  assert.ok(/sin previa/.test(R.verSello(base).motivo), 'sin sello se niega');
+  R.sello(base);
+  assert.strictEqual(R.verSello(base).ok, true, 'el mismo árbol vale');
+  const v = (o) => R.verSello(Object.assign({}, base, o));
+  assert.ok(!v({ huella: 'u2' }).ok && /sin commit|árbol/.test(v({ huella: 'u2' }).motivo), 'un cambio sin commit (huella) no vale');
+  // CAMBIOS revisora 11:35: revisar junta NEXOCHAT (que avanza cada pocos minutos con docs [skip ci]) ANTES de verificar → HEAD y nx
+  // cambian siempre. Vale si la HUELLA (que ya excluye docs/ y .md salvo NOVEDADES) del árbol combinado es la sellada; si no, rehacer.
+  assert.strictEqual(v({ head: 'h2', nx: 'n2' }).ok, true, 'NEXOCHAT solo trajo docs (misma huella, otro HEAD y nx): vale');
+  assert.ok(/solo trajo docs/.test(v({ head: 'h2', nx: 'n2' }).linea || ''), 'lo dice: «NEXOCHAT solo trajo docs»');
+  assert.ok(!v({ head: 'h2', nx: 'n2', huella: 'u3' }).ok && /NEXOCHAT trajo código: rehaz la previa/.test(v({ head: 'h2', nx: 'n2', huella: 'u3' }).motivo), 'NEXOCHAT trajo código: rehacer');
+  assert.ok(!v({ rama: 'claude/y' }).ok && /otra rama/.test(v({ rama: 'claude/y' }).motivo), 'previa de otra rama no vale');
+  fs.rmSync(dirS, { recursive: true, force: true });
+}
+// 4b) lo mismo con huella REAL en un repo de prueba: un commit de docs no la cambia; uno de src/ sí
+{
+  const HU = require('./huella'), cp = require('child_process');
+  const dirG = fs.mkdtempSync(path.join(os.tmpdir(), 'previag-')), g = (c) => cp.execSync(c, { cwd: dirG, stdio: 'pipe' });
+  fs.mkdirSync(path.join(dirG, 'src')); fs.mkdirSync(path.join(dirG, 'docs'));
+  fs.writeFileSync(path.join(dirG, 'src/a.js'), '1\n'); fs.writeFileSync(path.join(dirG, 'docs/A.md'), 'a\n');
+  g('git init -q && git -c user.email=t@t -c user.name=t add -A && git -c user.email=t@t -c user.name=t commit -qm a');
+  const b = { root: dirG, rama: 'claude/x', head: 'h1', huella: HU.huella(dirG), nx: 'n1' };
+  R.sello(b);
+  fs.writeFileSync(path.join(dirG, 'docs/A.md'), 'b\n'); g('git -c user.email=t@t -c user.name=t commit -qam docs');
+  assert.strictEqual(R.verSello(Object.assign({}, b, { head: 'h2', nx: 'n2', huella: HU.huella(dirG) })).ok, true, 'commit de docs en NEXOCHAT: vale');
+  fs.writeFileSync(path.join(dirG, 'src/a.js'), '2\n'); g('git -c user.email=t@t -c user.name=t commit -qam src');
+  assert.ok(!R.verSello(Object.assign({}, b, { head: 'h3', nx: 'n3', huella: HU.huella(dirG) })).ok, 'commit de src/ en NEXOCHAT: rehacer');
+  fs.rmSync(dirG, { recursive: true, force: true });
+}
+// cableado: previa sella sin candado; revisar verifica el sello y ya no corre roja/zona
+{
+  const iPrev = s.indexOf("modo === 'previa'"), iCand = s.indexOf("require('./candado').motivoNo(");
+  assert.ok(iPrev > 0, 'subir.js tiene modo previa');
+  assert.ok(/verSello\(/.test(s) && s.indexOf('verSello(') < iRev, 'revisar verifica el sello antes de empujar');
+  assert.ok(/R?Z?\.?sello\(/.test(s.slice(iPrev)), 'previa sella');
+  assert.ok(iCand < 0 || /previa/.test(s.slice(Math.max(0, iCand - 300), iCand)), 'previa no pide candado');
+}
 fs.rmSync(tmp, { recursive: true, force: true });
 console.log('ROJAZONA ' + JSON.stringify({ resultado: 'OK' }));

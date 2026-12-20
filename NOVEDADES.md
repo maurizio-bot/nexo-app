@@ -22,18 +22,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 - El aviso de mensajes recientes tras dejar el teléfono dormir aparece una sola vez, ya no se repite.
 </es-419>
 <it-IT>
+- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
 - L'avviso dei messaggi recenti dopo che il telefono va in stop compare una sola volta, non si ripete più.
 </it-IT>
 <en-US>
+- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
 - The "recent messages" notice after your phone sleeps now appears just once instead of repeating.
 </en-US>
 <pt-BR>
+- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
 - O aviso de mensagens recentes depois que o celular entra em repouso aparece só uma vez, sem se repetir.
 </pt-BR>
 <fr-FR>
+- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
 - L'avis de messages récents après la mise en veille du téléphone n'apparaît plus qu'une seule fois.
 </fr-FR>
 <!-- /APK -->
