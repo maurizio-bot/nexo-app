@@ -746,4 +746,5 @@ export default {
   gst_failed: "Tidak terkirim",
   gst_someone: "Seseorang",
   att_invalid: "Lampiran rusak dan tidak disimpan",
+  vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka NEXO atau menyalakannya.",
 };

@@ -9,7 +9,7 @@ r.A1_toast_al_apagar_en_los_dos_caminos = (src.match(stopRe) || []).length === 2
 r.A2_encender_lo_quita = (src.match(/self\.isAdvertising = true; self\._userOff = false; self\.updateVisibilityButton\(\)/g) || []).length === 2;
 const upd = src.slice(src.indexOf('updateVisibilityButton() {'), src.indexOf('updateScanButton() {'));
 r.A3_visible_mientras_apagado = /!this\.isAdvertising && !!this\._userOff/.test(upd) && /nx-vis-off/.test(upd) && /textContent = off \? _visOffText\(\)/.test(upd);
-const dir = path.join(__dirname, '../../src/ui/i18n'), langs = fs.readdirSync(dir).filter((f) => /^[a-z]{2}\.js$/.test(f));
+const dir = path.join(__dirname, '../../src/ui/i18n'), langs = fs.readdirSync(dir).filter((f) => /^[a-z]{2}_b\.js$/.test(f));
 const falta = langs.filter((f) => !/\n  vis_off_aviso: "[^"]{20,}",/.test(fs.readFileSync(path.join(dir, f), 'utf8')));
 r.A4_texto_18_idiomas = langs.length >= 18 && falta.length === 0; if (falta.length) r.faltan = falta;
 r.resultado = r.A1_toast_al_apagar_en_los_dos_caminos && r.A2_encender_lo_quita && r.A3_visible_mientras_apagado && r.A4_texto_18_idiomas ? 'OK' : 'FALLO';

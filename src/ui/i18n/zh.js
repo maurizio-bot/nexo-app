@@ -574,7 +574,6 @@ export default {
   prof_net_off: "已关闭",
   est_open_chat: "打开聊天",
   bt_off_hint: "打开蓝牙即可与附近的手机通信。你仍可通过互联网保持连接。",
-  vis_off_aviso: "服务已关闭：应用关闭时，在你打开 NEXO 或重新开启前不会收到消息。",
   loc_off_hint: "打开手机的位置信息，才能通过蓝牙找到附近的手机。你仍可通过互联网保持连接。",
   bt_frozen_note: "对方的蓝牙暂时无响应。我们稍后会重试；你的消息会走其他途径发送，或等待发送。",
   prof_net_ready: "就绪",

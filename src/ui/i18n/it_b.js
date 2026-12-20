@@ -746,4 +746,5 @@ export default {
   gst_failed: "Non inviato",
   gst_someone: "Qualcuno",
   att_invalid: "Un allegato era danneggiato e non è stato salvato",
+  vis_off_aviso: "Servizio spento: con l'app chiusa non ricevi messaggi finché non apri NEXO o lo riaccendi.",
 };

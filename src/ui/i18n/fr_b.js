@@ -746,4 +746,5 @@ export default {
   gst_failed: "Non envoyé",
   gst_someone: "Quelqu’un",
   att_invalid: "Une pièce jointe était endommagée et n’a pas été enregistrée",
+  vis_off_aviso: "Service désactivé : app fermée, vous ne recevez pas de messages tant que vous n'ouvrez pas NEXO ou ne le réactivez pas.",
 };

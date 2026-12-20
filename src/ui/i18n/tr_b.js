@@ -746,4 +746,5 @@ export default {
   gst_failed: "Gönderilmedi",
   gst_someone: "Biri",
   att_invalid: "Bir ek bozuktu ve kaydedilmedi",
+  vis_off_aviso: "Hizmet kapalı: uygulama kapalıyken NEXO'yu açana veya hizmeti açana kadar mesaj almazsınız.",
 };

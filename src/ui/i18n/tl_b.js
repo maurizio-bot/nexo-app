@@ -746,4 +746,5 @@ export default {
   gst_failed: "Hindi naipadala",
   gst_someone: "Isang tao",
   att_invalid: "Sira ang isang attachment at hindi na-save",
+  vis_off_aviso: "Naka-off ang serbisyo: habang sarado ang app, wala kang matatanggap na mensahe hanggang buksan mo ang NEXO o i-on ito.",
 };

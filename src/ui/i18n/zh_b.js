@@ -746,4 +746,5 @@ export default {
   gst_failed: "未发送",
   gst_someone: "某人",
   att_invalid: "有一个附件已损坏，未保存",
+  vis_off_aviso: "服务已关闭：应用关闭时，在你打开 NEXO 或重新开启前不会收到消息。",
 };

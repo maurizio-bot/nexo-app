@@ -746,4 +746,5 @@ export default {
   gst_failed: "Chưa gửi được",
   gst_someone: "Ai đó",
   att_invalid: "Một tệp đính kèm bị hỏng nên không được lưu",
+  vis_off_aviso: "Dịch vụ đang tắt: khi đóng ứng dụng bạn sẽ không nhận tin nhắn cho đến khi mở NEXO hoặc bật lại.",
 };

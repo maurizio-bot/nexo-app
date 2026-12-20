@@ -746,4 +746,5 @@ export default {
   gst_failed: "전송되지 않음",
   gst_someone: "누군가",
   att_invalid: "손상된 첨부 파일은 저장되지 않았습니다",
+  vis_off_aviso: "서비스 꺼짐: 앱이 닫혀 있으면 NEXO를 열거나 켜기 전까지 메시지를 받지 못합니다.",
 };

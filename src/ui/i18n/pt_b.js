@@ -746,4 +746,5 @@ export default {
   gst_failed: "Não enviada",
   gst_someone: "Alguém",
   att_invalid: "Um anexo estava danificado e não foi salvo",
+  vis_off_aviso: "Serviço desligado: com o app fechado você não recebe mensagens até abrir o NEXO ou ligá-lo.",
 };

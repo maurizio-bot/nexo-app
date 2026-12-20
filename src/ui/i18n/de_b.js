@@ -746,4 +746,5 @@ export default {
   gst_failed: "Nicht gesendet",
   gst_someone: "Jemand",
   att_invalid: "Ein Anhang war beschädigt und wurde nicht gespeichert",
+  vis_off_aviso: "Dienst aus: Bei geschlossener App erhältst du keine Nachrichten, bis du NEXO öffnest oder ihn einschaltest.",
 };
