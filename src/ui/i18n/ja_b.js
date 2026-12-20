@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "高画質",
   prof_photoq_ahorro: "データ節約",
   vis_off_aviso: "サービスはオフです：アプリを閉じている間は、NEXO を開くかオンにするまでメッセージを受信しません。",
+  est_vid_crudo: "この動画から位置情報と端末モデルを削除できませんでした。含まれている可能性があります。それでも投稿しますか？",
 };

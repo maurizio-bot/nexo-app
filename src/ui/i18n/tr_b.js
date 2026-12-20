@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Yüksek",
   prof_photoq_ahorro: "Veri tasarrufu",
   vis_off_aviso: "Hizmet kapalı: uygulama kapalıyken NEXO'yu açana veya hizmeti açana kadar mesaj almazsınız.",
+  est_vid_crudo: "Bu videodan konum ve telefon modeli kaldırılamadı: içinde olabilir. Yine de paylaşılsın mı?",
 };

@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Haute",
   prof_photoq_ahorro: "Économie de données",
   vis_off_aviso: "Service désactivé : app fermée, vous ne recevez pas de messages tant que vous n'ouvrez pas NEXO ou ne le réactivez pas.",
+  est_vid_crudo: "Impossible de retirer la position et le modèle du téléphone de cette vidéo : elle peut les contenir. La publier quand même ?",
 };

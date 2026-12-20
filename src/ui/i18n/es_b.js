@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Alta",
   prof_photoq_ahorro: "Ahorro de datos",
   vis_off_aviso: "Servicio apagado: con la app cerrada no recibes mensajes hasta que abras NEXO o lo enciendas.",
+  est_vid_crudo: "No se pudo quitar la ubicación ni el modelo del teléfono de este video: puede llevarlos. ¿Publicarlo igual?",
 };

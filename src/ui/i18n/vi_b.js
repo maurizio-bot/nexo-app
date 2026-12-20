@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Cao",
   prof_photoq_ahorro: "Tiết kiệm dữ liệu",
   vis_off_aviso: "Dịch vụ đang tắt: khi đóng ứng dụng bạn sẽ không nhận tin nhắn cho đến khi mở NEXO hoặc bật lại.",
+  est_vid_crudo: "Không xóa được vị trí và mẫu điện thoại khỏi video này: video có thể còn chứa chúng. Vẫn đăng?",
 };
