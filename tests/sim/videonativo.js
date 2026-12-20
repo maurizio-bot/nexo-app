@@ -135,7 +135,7 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
       calls.prev = 0; calls.att = []; calls.sentFile = []; calls.hd = null;
       for (const k of Object.keys(S._hdOutbox)) delete S._hdOutbox[k];
       globalThis.bleInterface = mkBle(o.net !== false, !!o.wd);
-      globalThis.NEXO_makeVideoPreview = (b) => { calls.prev++; return Promise.resolve(prevFn()); };
+      globalThis.NEXO_makeVideoPreview = (b, d, o) => { calls.prev++; calls.prevOpts = o; return Promise.resolve(prevFn()); };
       S.videoSendUse({ _sendAttachment: (kind, b64, meta, opt) => { calls.att.push({ kind, b64, meta, opt }); return 'm1'; }, _handleIncomingMessage() {}, _sendFileFor(c, m, k, b64, meta) { calls.sentFile.push({ b64, meta }); }, _updateMessageStatus() {}, _updateMessageStorageStatus() {} });
       await S._sendVideo(blob, { once: true, duration: 5 }, { cid: 'nxb0000002' });
       await new Promise((res) => setTimeout(res, 80));
@@ -176,6 +176,45 @@ function firstChunkOffset(buf, co) { // [tamaño][tipo][versión][cuenta][entrad
     await new Promise((res) => setTimeout(res, 50));
     const sb = calls.sentFile[0] && Buffer.from(calls.sentFile[0].b64, 'base64');
     r.r2_3_viaBle_limpio = !!sb && !has(sb, '©xyz');
+
+    // ---- G1/F29 (CAMBIOS validador 16-12 18:20): «Ahorro» = SOLO la previa recodificada (sin origP ni HD automático), por la MISMA
+    // ruta: Wi-Fi Direct primero (wdOnly) y, si falla, esa misma previa por _sendFileFor (BT/LAN/internet). Sin previa → Original.
+    const ask = (q) => { globalThis.NEXO_askVideoQuality = () => Promise.resolve(q); };
+    ask('ahorro');
+    await mkRun(orig, { net: true, wd: true }, webm);
+    const g1 = calls.att[0];
+    r.G1_ahorro_previa_wd = calls.prev === 1 && calls.att.length === 1 && !!g1 && g1.meta.wdOnly === true && /webm/.test(g1.meta.mime)
+      && Buffer.from(g1.b64, 'base64').length === 40 * 1024 && !g1.meta.preview && !S._hdOutbox.m1 && typeof (g1.opt && g1.opt.onWdFail) === 'function';
+    // G6 (1b2f224 (2)): «ver una vez» no lleva miniatura ni en Ahorro (la previa trae thumb) ni en el Original por Wi-Fi Direct (3163)
+    r.G6_once_sin_miniatura_ahorro = !!g1 && g1.meta.thumb === null;
+    // G2: Wi-Fi Direct falla → la MISMA previa por _sendFileFor (no se recodifica otra vez, sin HD)
+    calls.sentFile = [];
+    if (g1 && g1.opt && g1.opt.onWdFail) g1.opt.onWdFail('m1');
+    await new Promise((res) => setTimeout(res, 60));
+    const g2 = calls.sentFile[0];
+    r.G2_ahorro_wd_falla_misma_previa = calls.prev === 1 && calls.sentFile.length === 1 && !!g2 && g2.b64 === (g1 && g1.b64) && g2.meta.wdOnly === false && !S._hdOutbox.m1;
+    // G3: sin previa (null) o demasiado largo → el Original de siempre: limpio y por Wi-Fi Direct
+    for (const [k, pf] of [['G3_ahorro_sin_previa_original', () => null], ['G3_ahorro_largo_original', () => ({ tooLong: true, duration: 999 })]]) {
+      await mkRun(orig, { net: true, wd: true }, pf);
+      const o3 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+      r[k] = calls.att.length === 1 && !!o3 && !has(o3, '©xyz') && has(o3, 'MDAT-MUESTRA-UNO') && calls.att[0].meta.wdOnly === true && typeof calls.att[0].opt.onWdFail === 'function';
+    }
+    // G5 (1b2f224 (1)): si Ahorro falla antes de salir (la previa no se puede leer) → el Original de siempre, limpio por Wi-Fi Direct
+    await mkRun(orig, { net: true, wd: true }, () => ({ size: 1000, type: 'video/webm', thumb: 'TH', arrayBuffer() { throw new Error('rota'); } }));
+    const o5 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+    r.G5_ahorro_falla_original = calls.att.length === 1 && !!o5 && has(o5, 'MDAT-MUESTRA-UNO') && !has(o5, '©xyz') && calls.att[0].meta.wdOnly === true;
+    // G4: «Original» (o sin respuesta) sigue igual que hoy: original limpio por Wi-Fi Direct, sin previa
+    ask('original');
+    await mkRun(orig, { net: true, wd: true }, webm);
+    const s4 = calls.att[0] && Buffer.from(calls.att[0].b64, 'base64');
+    r.G4_original_igual = calls.prev === 0 && !!s4 && !has(s4, '©xyz') && calls.att[0].meta.wdOnly === true
+      && calls.att[0].meta.thumb === null; // G6: once → sin miniatura también por Wi-Fi Direct
+    delete globalThis.NEXO_askVideoQuality;
+    // I3 (F-3): el envío pasa opts.onProgress a la previa (para «Preparando vídeo… N %») por Bluetooth y en Ahorro
+    await mkRun(orig, { net: false }, webm);
+    const i3a = !!calls.prevOpts && typeof calls.prevOpts.onProgress === 'function';
+    ask('ahorro'); await mkRun(orig, { net: true, wd: true }, webm); delete globalThis.NEXO_askVideoQuality;
+    r.I3_progreso_pasado = i3a && !!calls.prevOpts && typeof calls.prevOpts.onProgress === 'function';
   }
 
   // ---- nativo: contrato de salida, fallback y contadores ----
