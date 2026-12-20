@@ -22,28 +22,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Tu copia en Google ya no se abre con un solo contacto.
 - La app se ve bien en pantallas anchas y tabletas: la columna ya no se corta y el encabezado y la barra mantienen su tamaño.
 </es-419>
 <it-IT>
-- La copia su Google non si apre più con un solo contatto.
 - L'app si vede bene su schermi larghi e tablet: la colonna non viene più tagliata e intestazione e barra restano della stessa dimensione.
 </it-IT>
 <en-US>
-- Your Google backup can no longer be opened by a single contact.
 - The app now looks right on wide screens and tablets: the column is no longer cropped and the header and bar keep their size.
 </en-US>
 <pt-BR>
-- Sua cópia no Google não abre mais com um só contato.
 - O app fica bem em telas largas e tablets: a coluna não é mais cortada e o cabeçalho e a barra mantêm o tamanho.
 </pt-BR>
 <fr-FR>
-- Ta copie Google ne s’ouvre plus avec un seul contact.
 - L'appli s'affiche correctement sur grands écrans et tablettes : la colonne n'est plus coupée et l'en-tête et la barre gardent leur taille.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3552 (20-12-2026)
+- Tu copia en Google ya no se abre con un solo contacto.
 
 ### APK 3543 (20-12-2026)
 - Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
