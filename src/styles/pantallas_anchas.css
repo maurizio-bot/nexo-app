@@ -1,0 +1,9 @@
+/* #96 (dueño 20-12): pantallas anchas (tablet, plegable, apaisado, multiventana). Los TAMAÑOS no cambian; solo la POSICIÓN:
+   en ancho ≥ 600 dp (clase «medio» de Android) todo va en una columna centrada del ancho de un teléfono grande y el fondo del tema
+   llena los lados. Se hace con el body como bloque contenedor (transform): los position:fixed (hojas, barras, flotantes, paneles,
+   velos) se anclan a la columna y no a la orilla, sin tocar cada regla. Bajo 600 no existe ninguna regla de este archivo. */
+:root { --nx-col: 480px; }
+@media (min-width: 600px) {
+  html { background: var(--nx-bg, #000); height: 100%; }
+  body { width: 100%; max-width: var(--nx-col); height: 100%; margin: 0 auto; transform: translateZ(0); }
+}
