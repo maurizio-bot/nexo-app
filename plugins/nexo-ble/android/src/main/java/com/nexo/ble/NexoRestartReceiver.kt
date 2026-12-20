@@ -148,7 +148,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         CrashLog.install(ctx) // como el toque FCM: el proceso puede nacer aquí, sin pantalla ni servicio
         // Android solo avisa al CONCEDER el permiso de alarmas exactas (al quitarlo mata la app: se re-arma en el arranque siguiente)
         if (reason == RestartPolicy.Reason.EXACT_PERMISSION) { if (configured(ctx)) { schedule(ctx); PendingScan.arm(ctx, force = true) }; return }
-        if (reason == RestartPolicy.Reason.BLE_SCAN && !scanWakeOk(ctx)) { schedule(ctx); return }
+        if ((reason == RestartPolicy.Reason.BLE_SCAN || reason == RestartPolicy.Reason.BLE_EXACT) && !scanWakeOk(ctx)) { schedule(ctx); return }
         val alive = BleService.live != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null
         when (RestartPolicy.step(configured(ctx), alive)) {
             RestartPolicy.Step.STOP -> cancel(ctx)

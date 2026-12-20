@@ -41,7 +41,7 @@ class PendingScanTest {
         assertFalse(RestartPolicy.scanWakeAllowed(listOf(t - 1000, t - 2000, t - 3000), t), "el 4.º en 60 s se ignora (anunciante ajeno, vecino que parpadea)")
         assertTrue(RestartPolicy.scanWakeAllowed(listOf(t - 61_000, t - 62_000, t - 63_000), t))
         val r = ble("NexoRestartReceiver.kt")
-        assertTrue(r.contains("reason == RestartPolicy.Reason.BLE_SCAN && !scanWakeOk(ctx)"), "el receptor aplica el tope antes de despertar")
+        assertTrue(r.contains("(reason == RestartPolicy.Reason.BLE_SCAN || reason == RestartPolicy.Reason.BLE_EXACT) && !scanWakeOk(ctx)"), "f: tope 3/60 s COMPARTIDO por el escaneo y su alarma exacta, antes de despertar")
     }
     @Test fun c2_sin_exencion_hay_trabajo_corto_real_y_se_mide() {
         assertEquals(30_000L, RestartPolicy.SHORT_DELAY_MS)
