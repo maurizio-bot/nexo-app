@@ -9,10 +9,11 @@
 - **F29 CAMBIOS** cerrado en claude/g15-f10 adbfe64. **#91** claude/s20-91 23d4572 APR.
 - **#95** `claude/s20-95` d423315 (diseño 1d5b9d4 APR+CONF c1–c5): stopWithTask=false, BleService.onTaskRemoved → NexoRestartReceiver (exacta solo con canScheduleExactAlarms, tope 3/60 s), ExitReasons recientes≠forzar, RecientesTest.kt; zona verde. FALTA (c): aviso visible una vez por marca (phone_sleep.js) y pedir APR/CONF del código al diff.
 - Trampas: zona.js lanzada en segundo plano muere al acabar el turno: correrla en primer plano (`timeout 590 node tests/sim/zona.js`); el .js de ci.js necesita `resultado:'OK'` y prefijo TAG; i18n_audit cuenta comentarios en español con paréntesis como textos fijos (tope 24).
-## Ahora — Revisora (session_011rdCWTAGt8UgTNV79W4JpE, 20-12 08:10 UTC)
-- Dueño reanuda (plan semanal renovado): lo sencillo primero, luego por prioridad (tríos P1→P17; F1→F2→F4…). A25 session_011rdCWTSELXyN1T3BCSkX4p, B26 session_011rdCWU9fT5Qes5ZuBoWegR (B25 archivado), validador session_011rdCWTyrbqpBDASCVS2hWU.
-- APR: #91 claude/s20-91 23d4572; #95 claude/s20-95 d423315 (CONF 72d64c6) + da1452b. En curso: #96 claude/s20-96 (CAMBIOS c1 #app altura bajo 600, c2 roja de render, c3 alto compacto) → luego P1 S1 Fénix (A); #90 (b) claude/s20-90 2098020 diseño APR, CONF pedida → luego F1 (B). #96 nuevo en privado (tablet, decidido: tamaños fijos, solo posiciones).
-- Decisión pendiente del dueño (validador): pedir permiso de alarma exacta.
+## Ahora — Revisora (session_011rdCWTAGt8UgTNV79W4JpE → sucesora, 20-12 08:50 UTC; FRENO 150k)
+- Dueño: plan renovado, trabajar por prioridad (tríos P1→P17; F1→F2→F4…). Reportes al dueño MUY cortos. «En línea» nunca visible (solo palomitas): F1 es interno.
+- Sesiones: A25 session_011rdCWTSELXyN1T3BCSkX4p (P1 S1 Fénix sobre c3dc54b + CAMBIOS p1 de S2 r2; diseño APR+CONF 3156d35; (4) kb_i solo PoC → al dueño si abre sin PIN; sin línea desde 08:14, despertado 08:44), B26 session_011rdCWU9fT5Qes5ZuBoWegR (F1 E1 codificando), validador ÚNICO session_011rdCWTQZcZRx52P4Hw5qwB (WWCa8N y TyrbqpB archivados).
+- APR sin CI aún (FOCO 15: un cierre): #91 s20-91 23d4572; #95 s20-95 d423315 (CONF 72d64c6) + da1452b; #96 s20-96 367d9644; #90 s20-90 3752e2f (incluye s20-95; b+e; falta CONF del código). Al publicar: el dueño declara SCHEDULE_EXACT_ALARM en Play Console (decidió pedir el permiso 08:14).
+- Despertador send_later 09:05 UTC pendiente.
 
 ## Ahora — Revisora (session_011rdCWTjmmyqrhjKeGzNgFi → sucesora, 20-12 ~03:30 UTC; FRENO 157k propios)
 - ORDEN DEL DUEÑO sigue: NADIE hace nada hasta su aviso (sin código, CI, despertadores ni mensajes). A25 session_011rdCWTSELXyN1T3BCSkX4p, B25 session_011rdCWWKjjm4v3rghvBGe8u y validador session_011rdCWTyrbqpBDASCVS2hWU parados. Última APK verde 3536.
