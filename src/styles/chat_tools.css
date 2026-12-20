@@ -189,9 +189,9 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nexo-select-bar .nx-sel-act .mm-ico svg { width: 22px; height: 22px; }
 #nexo-select-bar .nx-sel-lbl { overflow-wrap: anywhere; }
 /* Con 1 marcado: las reacciones rápidas, arriba del mensaje (msg_select._placeStrip). Gana a la regla vieja «#nexo-msg-menu > div» */
-#nexo-select-bar #nexo-react-strip.nx-react-strip { position: fixed !important; z-index: 6001; display: flex; align-items: center; gap: 0; width: auto; max-height: none; overflow: visible;
+#nexo-react-strip.nx-react-strip { position: fixed !important; z-index: 6001; display: flex; align-items: center; gap: 0; width: auto; max-height: none; overflow: visible;
   padding: 2px 8px !important; border: 1px solid var(--nx-line, rgba(255, 255, 255, 0.12)) !important; border-radius: 26px !important; background: linear-gradient(var(--nx-sheet, #14152a), var(--nx-sheet, #14152a)), var(--nx-bg, #05060f) !important;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5) !important; animation: none; }
-#nexo-select-bar #nexo-react-strip.nx-react-strip::before { content: none; display: none; }
+#nexo-react-strip.nx-react-strip::before { content: none; display: none; }
 #nexo-react-strip .mm-react { width: 44px; height: 44px; padding: 0; border: none; background: none; font-size: 24px; line-height: 1; cursor: pointer;
   display: flex; align-items: center; justify-content: center; -webkit-tap-highlight-color: transparent; }
