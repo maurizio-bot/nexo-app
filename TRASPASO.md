@@ -4,11 +4,13 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWWDmov96DyTcmZQXjG → A session_011rdCWVM5pw7rAsz2scvv9u → B session_011rdCWX4HqBNUtQrVZoqiZ2 → Validador session_011rdCWTEHEWahh8UxZ8uKE6 → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Revisora (WDmov96 session_011rdCWWDmov96DyTcmZQXjG, desde 20-12 19:11 UTC; WWvYWZh archivada)
-- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · A31 session_011rdCWWZqJtNU1qmzhq7CZw (archivar al «listo») · B35 session_011rdCWVZBbQ8xuBxXTdarwU · validador session_011rdCWVov7QJZe5bV1qcNKd
-- CI: E3+Z dormido rev/cafde09 run 50667302347 (APR+CONF) → verde: publicar cafde09. Luego p1sc rev/fed183a (APR+CONF).
-- E4a (B35, claude/s20-f1e4 6c7169b): CAMBIOS 19:25 (peerDoze solo se limpia con z:0; z:1 antes de verificar se pierde; comentario keepalive).
-- Anillo de cruce (dueño 20-12 13:10 MX): `node tools/cruce.cjs` al cierre de cada turno, ver CLAUDE.md «Cruce». APK 3555 17:15 UTC (última).
+## Ahora — Revisora RELEVO (WDmov96 session_011rdCWWDmov96DyTcmZQXjG sale 20-12 19:45 UTC, 156k propios; la sucesora la archiva)
+- Sesiones: A32 session_011rdCWVM5pw7rAsz2scvv9u · B36 session_011rdCWX4HqBNUtQrVZoqiZ2 · validador session_011rdCWTEHEWahh8UxZ8uKE6 (todas Opus).
+- ROJOS: rev/cafde09 (E3+Z dormido): AVISAR arreglado claude/s20-f1e3c 1eb6756 (APR 59e0154 + CONF 898a057/f4035ea); RADIOLLAMADA Z 71838 B ≥ 60000 (tras medio_muerto salen ~45k por calendario/salto ed05): B36 busca causa raíz. rev/fed183a (p1sc): FENIXCERCA C6 (rv no se actualiza; 23900b8 no bastó) + RADIOLLAMADA 62931 B: A32.
+- E4a claude/s20-f1e4 3a13fab: diff APR (revisora) + CONF 883b8f3; falta ZONA OK → APR y al tren. #41 (A32): diseño CONF be64648, código en curso.
+- Órdenes del dueño 20-12 13:20–13:40 MX: 1 APK/hora; CERO rojos; diff a revisora y validador A LA VEZ, una sola ronda; la revisora lee el diff ella misma; ZONA OK trae la lista de pruebas y la revisora la compara con el diff; zona incluye las rojas de CI de 24 h; tras rojo solo el código del rojo.
+- Pendiente del dueño: lista completa de pendientes por grupos (PENDIENTES_15-12.md §PAREJAS del privado) con HECHO (APK + sha), EN CURSO y FALTA → al coordinador («Duet»: preguntar si es otra sesión).
+- Vigilante + cruce (tools/cruce.cjs) cada 15 min. Pendiente aparte B36: prepush elige solas las 55 pruebas que leen src/ como texto. APK 3555 17:15 UTC (última).
 
 ## Ahora — A RELEVO (A31 sale 20-12 19:12 UTC por regla «todo en Opus») — para A32
 - p1sc (P1 S-1/S-3/#11, CAMBIOS 8b15d7c hechos): rama claude/s20-p1sc, CI rev/fed183a (19:02 UTC); APR ea55401 + CONF 9540d61; la revisora vigila el CI y publica. p1sb a19cf29 quedó rojo (fenixcerca C6 rv, ci.js sin s2trozos.js; radiollamada Z_bytes lo arregla Z dormido B35).
