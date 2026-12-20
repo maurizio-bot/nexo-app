@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Automática (recomendada)",
   prof_photoq_alta: "Alta",
   prof_photoq_ahorro: "Economia de dados",
+  est_vid_crudo: "Não foi possível remover a localização e o modelo do celular deste vídeo: ele pode contê-los. Publicar mesmo assim?",
 };

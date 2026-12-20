@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "自动（推荐）",
   prof_photoq_alta: "高",
   prof_photoq_ahorro: "省流量",
+  est_vid_crudo: "无法从该视频中移除位置和手机型号信息：视频可能仍包含它们。仍要发布吗？",
 };

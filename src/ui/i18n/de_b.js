@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Automatisch (empfohlen)",
   prof_photoq_alta: "Hoch",
   prof_photoq_ahorro: "Datensparmodus",
+  est_vid_crudo: "Standort und Handymodell konnten nicht aus diesem Video entfernt werden: Es kann sie enthalten. Trotzdem veröffentlichen?",
 };

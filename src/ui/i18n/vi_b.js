@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Tự động (khuyên dùng)",
   prof_photoq_alta: "Cao",
   prof_photoq_ahorro: "Tiết kiệm dữ liệu",
+  est_vid_crudo: "Không xóa được vị trí và mẫu điện thoại khỏi video này: video có thể còn chứa chúng. Vẫn đăng?",
 };

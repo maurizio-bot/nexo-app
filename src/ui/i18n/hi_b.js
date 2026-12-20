@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "स्वचालित (सुझाया गया)",
   prof_photoq_alta: "उच्च",
   prof_photoq_ahorro: "डेटा बचत",
+  est_vid_crudo: "इस वीडियो से लोकेशन और फ़ोन मॉडल नहीं हटाए जा सके: इसमें वे हो सकते हैं। फिर भी पोस्ट करें?",
 };

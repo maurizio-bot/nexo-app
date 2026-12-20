@@ -759,4 +759,5 @@ export default {
   prof_photoq_auto: "Automatic (recommended)",
   prof_photoq_alta: "High",
   prof_photoq_ahorro: "Data saver",
+  est_vid_crudo: "Couldn't remove the location and phone model from this video: it may contain them. Post it anyway?",
 };

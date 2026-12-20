@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Automatique (recommandée)",
   prof_photoq_alta: "Haute",
   prof_photoq_ahorro: "Économie de données",
+  est_vid_crudo: "Impossible de retirer la position et le modèle du téléphone de cette vidéo : elle peut les contenir. La publier quand même ?",
 };

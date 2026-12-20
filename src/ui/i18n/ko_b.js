@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "자동(권장)",
   prof_photoq_alta: "높음",
   prof_photoq_ahorro: "데이터 절약",
+  est_vid_crudo: "이 동영상에서 위치와 휴대전화 모델을 지우지 못했습니다. 포함되어 있을 수 있습니다. 그래도 게시할까요?",
 };

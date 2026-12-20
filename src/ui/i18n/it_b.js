@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Automatica (consigliata)",
   prof_photoq_alta: "Alta",
   prof_photoq_ahorro: "Risparmio dati",
+  est_vid_crudo: "Non è stato possibile togliere posizione e modello del telefono da questo video: potrebbe contenerli. Pubblicarlo comunque?",
 };

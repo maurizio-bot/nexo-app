@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Awtomatiko (inirerekomenda)",
   prof_photoq_alta: "Mataas",
   prof_photoq_ahorro: "Tipid sa data",
+  est_vid_crudo: "Hindi natanggal ang lokasyon at modelo ng telepono sa video na ito: maaaring nandoon pa. I-post pa rin?",
 };

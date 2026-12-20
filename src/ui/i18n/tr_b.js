@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Otomatik (önerilen)",
   prof_photoq_alta: "Yüksek",
   prof_photoq_ahorro: "Veri tasarrufu",
+  est_vid_crudo: "Bu videodan konum ve telefon modeli kaldırılamadı: içinde olabilir. Yine de paylaşılsın mı?",
 };

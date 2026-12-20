@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "Otomatis (disarankan)",
   prof_photoq_alta: "Tinggi",
   prof_photoq_ahorro: "Hemat data",
+  est_vid_crudo: "Lokasi dan model ponsel tidak bisa dihapus dari video ini: mungkin masih ada. Tetap posting?",
 };

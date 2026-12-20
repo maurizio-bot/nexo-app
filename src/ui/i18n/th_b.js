@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "อัตโนมัติ (แนะนำ)",
   prof_photoq_alta: "สูง",
   prof_photoq_ahorro: "ประหยัดข้อมูล",
+  est_vid_crudo: "ลบตำแหน่งและรุ่นโทรศัพท์ออกจากวิดีโอนี้ไม่ได้ อาจยังมีอยู่ โพสต์ต่อไหม?",
 };

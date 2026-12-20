@@ -760,4 +760,5 @@ export default {
   prof_photoq_auto: "تلقائي (مستحسن)",
   prof_photoq_alta: "عالية",
   prof_photoq_ahorro: "توفير البيانات",
+  est_vid_crudo: "تعذّر حذف الموقع وطراز الهاتف من هذا الفيديو: قد يحتويهما. هل تنشره على أي حال؟",
 };
