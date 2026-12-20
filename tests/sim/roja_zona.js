@@ -75,4 +75,26 @@ function revisarZona({ sh, root, base, correrZona = zonaReal }) {
   return { ok: true, linea: 'ZONA OK ' + head.slice(0, 7) };
 }
 
-module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba };
+// PREVIA (coordinador 20-12 11:20, opción A): `subir.js previa` (sin candado) deja este sello tras ROJA OK + ZONA OK; `subir.js revisar`
+// (con candado, segundos) solo lo verifica. Vale para la MISMA rama y la misma HUELLA del árbol combinado (docs de NEXOCHAT no la cambian).
+const rutaSello = (root) => path.join(root, 'tests/sim/builds/previa.json');
+function sello({ root, rama, head, huella, nx }) {
+  fs.mkdirSync(path.dirname(rutaSello(root)), { recursive: true });
+  fs.writeFileSync(rutaSello(root), JSON.stringify({ rama, head, huella, nx, at: new Date().toISOString() }) + '\n');
+}
+function verSello({ root, rama, head, huella, nx }) {
+  let s = null; try { s = JSON.parse(fs.readFileSync(rutaSello(root), 'utf8')); } catch (e) { /* sin sello */ }
+  const corto = (x) => String(x || '').slice(0, 7);
+  if (!s) return { ok: false, motivo: 'sin previa: corre antes `node tests/sim/subir.js previa` (sin candado)' };
+  if (s.rama !== rama) return { ok: false, motivo: 'la previa es de otra rama (' + s.rama + '): corre `subir.js previa` en esta' };
+  // CAMBIOS revisora 11:35: `revisar` junta NEXOCHAT (que avanza cada pocos minutos con docs [skip ci]) antes de verificar: HEAD y nx
+  // cambian casi siempre. Lo que manda es la HUELLA del árbol combinado (excluye docs/ y .md salvo NOVEDADES), como en `publicar`.
+  if (s.huella !== huella) {
+    if (s.head === head && s.nx === nx) return { ok: false, motivo: 'el árbol de trabajo cambió desde la previa (cambio sin commit): rehaz la previa' };
+    return { ok: false, motivo: (s.nx !== nx ? 'NEXOCHAT trajo código' : 'la rama trajo código') + ': rehaz la previa (' + corto(s.head) + ' → ' + corto(head) + ', NEXOCHAT ' + corto(s.nx) + ' → ' + corto(nx) + ')' };
+  }
+  const solo = s.head !== head || s.nx !== nx ? ' (NEXOCHAT solo trajo docs: misma huella)' : '';
+  return { ok: true, linea: 'PREVIA OK ' + corto(head) + ' sobre NEXOCHAT ' + corto(nx) + solo + ' (' + s.at + ')' };
+}
+
+module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba, sello, verSello, rutaSello };

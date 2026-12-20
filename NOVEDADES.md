@@ -7,7 +7,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: con la pantalla apagada, un contacto por Bluetooth que dejó de responder ya no se queda «conectado» sin fin: se nota en segundos y el mensaje sale por otro camino.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
@@ -23,29 +22,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejora interna: con la pantalla apagada, la conexión por Bluetooth y los relés de internet detectan antes que el otro dejó de responder (sin cambios visibles).
+- Ya no aparece el aviso vacío «Puede haber mensajes nuevos»; solo avisa cuando llega un mensaje de verdad.
 </es-419>
 <it-IT>
-- Miglioramento interno: a schermo spento, la connessione Bluetooth e i relay internet rilevano prima che l'altro non risponde più (nessuna modifica visibile).
+- Non compare più l'avviso vuoto «Potrebbero esserci nuovi messaggi»; avvisa solo quando arriva un messaggio vero.
 </it-IT>
 <en-US>
-- Internal improvement: with the screen off, Bluetooth and internet relays notice sooner when the other side stops responding (no visible change).
+- No more empty "There may be new messages" notification; you're only notified when a real message arrives.
 </en-US>
+<pt-BR>
+- Não aparece mais o aviso vazio «Pode haver novas mensagens»; só avisa quando chega uma mensagem de verdade.
+</pt-BR>
 <fr-FR>
-- Amélioration interne : écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus (aucun changement visible).
+- Plus de notification vide « Il y a peut-être de nouveaux messages » ; tu n'es averti que pour un vrai message.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
-
-### APK 3541 (20-12-2026)
-<es-419>
-- Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
-- Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
-- Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
-- Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
-- Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
-</es-419>
 
 ### APK 3536 (16-12-2026)
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.

@@ -154,7 +154,7 @@ class NetBgSinAppTest {
             val old = NetBg({ _, _, msgId, _, _, _ -> got0.add(msgId) })
             old.start()
             assertFalse(old.running, "sin configuración no arranca")
-            assertTrue(FcmWakePolicy.noticeAfterWake(true, NetBgSaved.listening(Start.NO_CONFIG, false)), "el toque FCM deja el aviso genérico")
+            assertFalse(FcmWakePolicy.noticeAfterWake(true, NetBgSaved.listening(Start.NO_CONFIG, false)), "#91: el toque FCM sin escucha tampoco deja aviso")
             r0 = relay.lines.size
             relay.send(JSONObject().put("send", JSONObject().put("from", A).put("to", B).put("toPk", pkB)
                 .put("p", JSONObject().put("type", "chat").put("msgId", "mreal2").toString())).toString())

@@ -8,5 +8,8 @@ package com.nexo.ble
 // desde lo guardado (NetBgHome.startWithoutApp); canListen = alguien escucha internet tras el toque (la app viva, la escucha que ya
 // estaba o la que acaba de arrancar). Sin servicio, o sin escucha (no hay configuración guardada o no pudo arrancar): el aviso neutro.
 object FcmWakePolicy {
-    fun noticeAfterWake(serviceStarted: Boolean, canListen: Boolean): Boolean = !serviceStarted || !canListen
+    // #91 (dueño 20-12, DECIDIDO): el toque FCM nunca deja aviso propio. «Puede haber mensajes nuevos» era un aviso sin mensaje (fantasma);
+    // si no se pudo escuchar, el mensaje llega al abrir NEXO o por otro camino y su aviso lo pone él. Sin aviso en ningún caso.
+    @Suppress("UNUSED_PARAMETER")
+    fun noticeAfterWake(serviceStarted: Boolean, canListen: Boolean): Boolean = false
 }
