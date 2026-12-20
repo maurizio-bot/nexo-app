@@ -86,7 +86,7 @@ const { importSrc } = require('./srcmod');
       ok('P9_fenix_cert_identidad_anterior_no', !creido(p9), 'presT=' + p9.presT); }
     { const net = mk(), t0 = Date.now() - 10 * MIN; let pe;
       for (let i = 0; i <= 6; i++) pe = await aviso(net, { t: t0 + i * 100000 });
-      pe.lastRx = Date.now() - 11 * MIN;
+      pe.lastRx = Date.now() - 11 * MIN; pe.fcmToken = 'F'.repeat(40);
       const al = typeof net.alcanza === 'function' ? !!net.alcanza(NX) : null;
       ok('P10_bg_10_min_alcanza_y_no_a_la_vista', al === true && pe.presV === false, 'alcanza=' + al + ' presV=' + pe.presV); }
     { const src = fs.readFileSync(path.join(buildDir, 'src', 'net', 'net_pres.js'), 'utf8');
