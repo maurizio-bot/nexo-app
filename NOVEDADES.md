@@ -40,6 +40,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <fr-FR>
 - Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
 - App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
+- Tu copia en Google ya no se abre con un solo contacto.
+</es-419>
+<it-IT>
+- La copia su Google non si apre più con un solo contatto.
+</it-IT>
+<en-US>
+- Your Google backup can no longer be opened by a single contact.
+</en-US>
+<pt-BR>
+- Sua cópia no Google não abre mais com um só contato.
+</pt-BR>
+<fr-FR>
+- Ta copie Google ne s’ouvre plus avec un seul contact.
 </fr-FR>
 <!-- /APK -->
 
