@@ -133,8 +133,14 @@ const PIN = '24681357';
   const idG = nx(G), idB = nx(B);
   r.G1_agrega_B = await addFound(G, 'B'); await closeChat(G);
   r.G1_pin = (await G.bi.fenix.setPin(PIN)) === true;
-  r.G1_v2_s = await waitFor(() => { const h = bsCabecera(telG); return !!(h && h.v === 3 && h.l == null && h.g && h.g.pin && h.g.kb && telG.blockStore.has('nexbeat_c0')); }, 60000);
+  r.G1_v2_s = await waitFor(() => { const h = bsCabecera(telG); return !!(h && h.v === 4 && h.l == null && h.g && h.g.pin && h.g.kw && !h.g.kb && telG.blockStore.has('nexbeat_c0')); }, 60000);
   await sleep(3000);
+  // S #6 o1′ (CONF validador): la app de antes dejó v3 (bsV 3, sin mTag) → al PRIMER arranque tras actualizar, M NUEVA y v4 sin g.kb
+  const stDe = () => { try { return JSON.parse(nG.files.get('nexo_copia.json') || 'null') || {}; } catch (e) { return {}; } };
+  const M0 = stDe().M, lsG = lsDe(G); G.win.close(); nG.destroyActivity(); await sleep(1500);
+  const st0 = stDe(); st0.bsV = 3; delete st0.mTag; nG.files.set('nexo_copia.json', JSON.stringify(st0)); nG.load(); G = boot('G', nG, lsG); await ready(G);
+  r.G1_migra_s = await waitFor(() => { const st = stDe(), h = bsCabecera(telG); return !!(M0 && st.M && st.M !== M0 && st.bsV === 4 && h && h.v === 4 && !h.g.kb); }, 30000);
+  await sleep(2000);
   // G2: reinstalar
   G.win.close(); desinstalar(radio, nG);
   const nG2 = new NativePhone('G2', 'DD:DD:DD:DD:DD:14', Object.assign({}, base, { telefono: telG, bleUngranted: true })); radio.add(nG2); nG2.load();

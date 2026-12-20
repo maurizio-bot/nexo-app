@@ -14,13 +14,14 @@
  * until }. Dueño 07-12: tras cada PIN equivocado se espera 15 min, 30, 1 h, 2 h… (pin_bad/pin_locked traen `until`; el contador va en
  * PINLOCK_FILE y sobrevive a reiniciar la app); el PIN de una copia nueva va con Argon2id (las de PBKDF2 se siguen abriendo).
  */
+import { kwReparto } from './copia_cripto.js';
 import { ShardCrypto } from './shard_crypto.js';
 import { _nextComboIdx, _recWindowOk, fxSas, fxCommit, fxNonceOk } from './fenix_pure.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eSealControl, e2eOpenControl } from '../vault/e2e_proto.js'; // S2: el trozo va en C1 (atado a guardián, teléfono nuevo y hora)
 import { ctlIs } from '../vault/e2e_ctl.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
-import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta } from './fenix_regla.js';
+import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta, FX_RULE } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
@@ -232,6 +233,7 @@ export var fenixRecMixin = {
     if (rec.pz) payload.pz = rec.pz;
     // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
     if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
+    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; // S #6: su parte de W, igual que la kb: solo de cerca
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
     if (req.fe && this.ent) {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
@@ -310,7 +312,7 @@ export var fenixRecMixin = {
   startRecovery(name) {
     var self = this;
     if (self.recovery) return;
-    self.recovery = { rid: _hex(_rand(8)), name: String(name || '').substring(0, 40), asked: {}, askedNet: {}, pieces: {}, kbs: {}, gs: {}, pz: {}, pin: null,
+    self.recovery = { rid: _hex(_rand(8)), name: String(name || '').substring(0, 40), asked: {}, askedNet: {}, pieces: {}, kbs: {}, kws: {}, gs: {}, pz: {}, pin: null,
       startedAt: Date.now(), done: false };
     console.log('[FENIX] Recuperación iniciada: busco contactos cerca');
     self._recoveryEvent('searching');
@@ -375,7 +377,7 @@ export var fenixRecMixin = {
   // (una recuperación hecha a mano —pruebas, versiones anteriores— puede no traer los campos nuevos)
   _recNorm() {
     var r = this.recovery;
-    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'gs', 'pz', 'fq', 'sas', 'rate'].forEach(function(k) { if (!r[k]) r[k] = {}; });
+    if (r) ['asked', 'askedNet', 'pieces', 'kbs', 'kws', 'gs', 'pz', 'fq', 'sas', 'rate'].forEach(function(k) { if (!r[k]) r[k] = {}; });
     // (F3f: candidatos de antes, sin grupo ni «quién»)
     if (r) Object.keys(r.pieces).forEach(function(o) { var pcs = r.pieces[o] || {}; Object.keys(pcs).forEach(function(k) { var c = pcs[k]; if (!c.g) c.g = _recGrupo(c); if (!c.q) c.q = c.sk || ('@' + _nid(c.by)); }); });
     return r;
@@ -514,6 +516,10 @@ export var fenixRecMixin = {
       if (kbG) this._recKb(r, o, kbG);
       this._recKb(r, o, kb);
     }
+    if (!net && p.kw && /^[0-9a-f]{64}$/.test(p.kw.v || '') && p.kw.i >= 1 && p.kw.i <= 255 && p.kw.ep >= 1) {
+      var mw = r.kws[o] = r.kws[o] || {}, kk = p.kw.ep + '|' + p.kw.i; // S #6: partes de W de cerca (índice y época: la prueba exige tw distintas de la vigente)
+      if (Object.keys(mw).length < 40 || kk in mw) mw[kk] = p.kw.v;
+    }
     // R-10: la sal del PIN (pz) y la lista de guardianes (gs) van ATADAS a su pieza (antes eran globales por cuenta: la última pisaba, y
     // una sal ajena gastaba intentos de PIN y la llamada OPRF del guardián; gs sin tope mandaba 'fq' a extraños). _recPzGs elige.
     var c0 = pcs[key];
@@ -635,6 +641,17 @@ export var fenixRecMixin = {
       if (r.gs[o] && r.gs[o][gOut] && r.askedNet[gOut] > 0) r.askedNet[gOut] = 0;
     });
     console.warn('[FENIX] Ya hay ' + REC_MAX_GRUPOS + ' copias distintas (ep, t, n) para ' + o + ': sale ' + sale + ' (' + grupos[sale].f + ' pasadas fallidas) y entra la que trae ' + by);
+  },
+  // S #6/S-2 (o1′): estado de antes sin W: se crea y los guardianes la reciben en su siguiente depósito; hasta que ≥ tw la tengan, lo de Google no usa kb
+  _kwMigrar() {
+    var s = this.state;
+    if (!s || s.r !== FX_RULE || !s.kb || s.kw || !s.n) return;
+    var W = _hex(_rand(32));
+    s.kw = W; s.kws = kwReparto(W, s.n, s.t).map(function(x) { return x.v; }); s.kwEp = (s.kwEp || 0) + 1;
+    Object.keys(s.nodes || {}).forEach(function(g) { s.nodes[g].ep = -1; });
+    console.log('[FENIX] Candado de Google: ' + s.n + ' partes de la llave nueva repartidas entre los guardianes');
+    try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio', { detail: { fenix: 1 } })); } catch (e) {}
+    try { var p = this._saveState(); if (p && p.catch) p.catch(function() {}); } catch (e) {}
   },
   // F3g: kb distintas por cuenta con tope; el valor es cuántas pasadas fallaron con ella (sale la de más; empate: la más nueva)
   _recKb(r, o, kb) {
