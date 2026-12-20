@@ -33,6 +33,7 @@ import { baseCut } from './ble_base.js';
 import { t } from './i18n.js';
 import { diagPeerBuild } from './diag_state.js'; // 02-12: versión del otro en los cortes
 import { btFalla } from './bt_fallos.js';
+import { esperaReenvio } from '../core/ruta/calendario.js'; // Z dormido: la espera de la prueba (15 s → 2 min)
 import { estTxt } from './calidad_live.js'; // P1: estado del otro en los cortes
 import { reglaP3 } from '../core/ruta/elegir.js'; // P3: la regla común (07-12, C1: en el módulo del mando único)
 
@@ -161,6 +162,48 @@ export var BLE_LINK_VIEW_METHODS = {
     return out;
   },
 
+  /** Z dormido (B33 20-12, CONF d1–d5): el BLE a nx se para (ackSystem.pauseBleDormido) y la próxima vuelta de pendientes es UNA prueba a
+   *  15 s → 2 min como mucho (esperaReenvio); la espera es del Bluetooth (cam 'ble'): otro camino listo sale ya (A3, camNuevo). */
+  _dormidoPausa(nx) {
+    var self = this, ack = self.ackSystem;
+    try { if (ack && typeof ack.pauseBleDormido === 'function') ack.pauseBleDormido(nx); } catch (e) {}
+    if (!self._resendBackoff) return;
+    var bo = self._resendBackoff.get(nx) || { n: 0, until: 0, timer: null }, now = Date.now();
+    bo.n = Math.max(1, bo.n); bo.until = Math.max(bo.until, now + esperaReenvio(bo.n, Math.random())); bo.dormido = true;
+    var cam = typeof self._resendCamino === 'function' ? self._resendCamino(nx) : 'sin'; bo.cam = /^ble/.test(cam) ? cam : 'ble'; // CAMBIOS 1: mismo formato que la vuelta
+    bo.advAt = now; // d5: el anuncio continuo del dormido (su nativo anuncia) no es señal de vida; sí que REAPAREZCA tras > 30 s sin verlo
+    self._resendBackoff.set(nx, bo);
+    if (!bo.timer && typeof self._resendPendingMessages === 'function') bo.timer = setTimeout(function() { bo.timer = null; self._resendPendingMessages(nx); }, bo.until - now + 50);
+  },
+
+  /** ¿El Bluetooth a nx está en pausa por «dormido»? (la espera de la prueba sigue vigente) */
+  _dormidoActivo(nx) {
+    var bo = this._resendBackoff && this._resendBackoff.get(nx);
+    return !!(bo && bo.dormido && bo.until > Date.now());
+  },
+
+  /** Z dormido d5 (CONF): señal de vida del par → fuera la espera y vuelta de pendientes al momento. Señales: 'peer_ready' (su app
+   *  completó el saludo), 'adv' (su anuncio REAPARECE tras > 30 s sin verlo), 'bt' (nuestro Bluetooth se encendió: nx '*' = todos).
+   *  El ACK firmado (ble_ack _applyAck) y el desatasco (resync.js) ya borran la espera. Devuelve cuántas esperas quitó. */
+  _dormidoVida(nx, senal) {
+    var self = this, map = self._resendBackoff, n = 0, now = Date.now();
+    if (!map) return 0;
+    var quita = function(bo, k) {
+      if (!bo || !bo.dormido) return;
+      if (senal === 'adv') { var gap = now - (bo.advAt || 0); bo.advAt = now; if (gap < 30000) return; }
+      if (bo.timer) clearTimeout(bo.timer);
+      n++;
+      // CAMBIOS 3: el anuncio que reaparece y el BT encendido no prueban que su APP conteste → sin espera pero la vuelta es UNA prueba
+      // (n = 1); su app saludando (Peer ready) sí: fuera la espera entera
+      // (CAMBIOS deb6ecb a: sigue «dormido» hasta su ✓, así la prueba que falle se rearma sola; advAt para no repetir por anuncio)
+      if (senal === 'peer_ready') map.delete(k); else map.set(k, { n: 1, until: 0, timer: null, cam: bo.cam, dormido: true, advAt: now });
+      console.log('[BLEInterface] ' + k + ' da señal de vida (' + senal + '): fuera la pausa del Bluetooth, reintento lo pendiente'); // i18n-ok: registro
+      if (typeof self._resendPendingMessages === 'function') { try { self._resendPendingMessages(k); } catch (e) {} }
+    };
+    if (nx === '*') map.forEach(quita); else if (nx) quita(map.get(nx), nx);
+    return n;
+  },
+
   /** El nativo dio por perdido un enlace de ese contacto y dice por qué. El estado lo pone el repaso (`_linkReconcile`) con este motivo. */
   _linkLost(nx, why) {
     var isNx = /^nx[0-9a-z]{8}$/.test(nx);
@@ -169,6 +212,7 @@ export var BLE_LINK_VIEW_METHODS = {
     console.warn('[BLEInterface] Enlace ' + nx + ' ' + (LOST_TXT[why] || why) + (isNx ? ' · ' + this._linkCtx(nx) : ''));
     try { if (isNx && typeof this._addCut === 'function') this._addCut(nx); } catch (e) {}
     try { if (isNx) btFalla(this, nx, why); } catch (e) {} // M9b: tipificado (APP_CALLA, SIN_RUTA…)
+    if (isNx && (why === 'medio_muerto' || why === 'sin_respuesta')) this._dormidoPausa(nx); // Z dormido (CONF d1: solo veredicto nativo)
     // Paso 3: un medio muerto suelto ya no es un síntoma (el nativo lo corta, espera y reintenta él). Lo que se cuenta al
     // desarrollador es el CONGELADO (tres en 10 min: `_linkFrozen`), y es informativo: la máquina hizo lo que debía.
     void isNx;
