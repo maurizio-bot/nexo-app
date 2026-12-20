@@ -28,8 +28,8 @@ const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
 const modo = process.argv[2] || '';
 // Freno de contexto (coordinador 15-12 12:03; revisora a ~236k sin freno): ni revisar ni publicar pasado el tope propio
 // (revisora 140k, A/B 150k) ni sin medida (--ctx/NEXO_CTX con el total de get_session si la transcripción no se lee).
-if (/^(revisar|publicar)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
-if (modo && !/^(previa|revisar|publicar|descartar)$/.test(modo)) no('uso: node tests/sim/subir.js previa | revisar | publicar [sha] | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
+if (/^(revisar|publicar|tren)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
+if (modo && !/^(previa|revisar|publicar|descartar|tren)$/.test(modo)) no('uso: node tests/sim/subir.js previa | revisar | publicar [sha] | tren <sha>… | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
 // B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
 // para que B17 de `revisar` deje de pedir que se publique.
 if (modo === 'descartar') {
@@ -87,6 +87,37 @@ function empujar(destino, tipo, revHecha, sinCI) {
     process.exit(0);
   }
   no('git push a ' + destino + ' falló 4 veces');
+}
+// TREN POR ÍTEM (coordinador 20-12: un rojo no bloquea a los demás; lógica pura en tren.js). Entra el sha con rev/<sha7> VERDE + APROBADO
+// en APROBACIONES; se juntan uno a uno (merge --no-ff) sobre origin/NEXOCHAT en copia aparte; lo que choca queda fuera. Empuja a rev/<sha7 del tren>.
+if (modo === 'tren') {
+  const T = require('./tren');
+  const shas = process.argv.slice(3).filter(Boolean);
+  if (!shas.length) no('uso: node tests/sim/subir.js tren <sha1> <sha2> …');
+  sh('git fetch -q origin');
+  let apr = ''; try { apr = sh('git show origin/NEXOCHAT:docs/APROBACIONES.md'); } catch (e) { /* sin archivo: nada con APR */ }
+  const runsDe = SC.runsGh(REPO);
+  (async () => {
+    const entradas = [];
+    for (const x of shas) {
+      let full; try { full = sh('git rev-parse --verify ' + JSON.stringify(x + '^{commit}')); } catch (e) { entradas.push({ sha7: String(x).slice(0, 7), ci: 'sin', apr: false }); continue; }
+      const sha7 = full.slice(0, 7); let ci = 'sin';
+      try { ci = T.estadoCI(await runsDe(full)); } catch (e) { no('no pude preguntar a GitHub por ' + sha7 + ' (' + (e.message || '').split('\n')[0] + ')'); }
+      entradas.push({ sha7, full, ci, apr: T.tieneAPR(apr, sha7) });
+    }
+    const dir = path.join(require('os').tmpdir(), 'nexo-tren-' + process.pid);
+    sh('git worktree add -q --detach ' + JSON.stringify(dir) + ' origin/NEXOCHAT');
+    process.on('exit', () => { try { execSync('git worktree remove --force ' + JSON.stringify(dir), { cwd: MAIN, stdio: 'ignore' }); } catch (e) { /* */ } });
+    ROOT = dir;
+    const porSha = Object.fromEntries(entradas.map((e) => [e.sha7, e.full]));
+    const r = T.armar(entradas, (s7) => {
+      try { sh('git merge -q --no-ff --no-edit ' + porSha[s7]); return true; } catch (e) { try { sh('git merge --abort'); } catch (y) { /* */ } return false; }
+    });
+    console.log(T.lista(r));
+    if (!r.dentro.length) { console.log('✗ TREN VACÍO: ningún ítem entra.'); process.exit(1); }
+    console.log('✓ tren de ' + r.dentro.length + ' ítem(s): ' + sh('git rev-parse --short=7 HEAD'));
+    empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
+  })().catch((e) => no('tren: ' + (e.message || e)));
 }
 // Lo que trae NEXOCHAT desde la base común, solo lo que cuenta (código, pruebas, NOVEDADES)
 // B4: archivos que NO van dentro de la APK. Lo dudoso (scripts/, infra/, push-sender/, raíz) cuenta como app: mejor una APK de más.
@@ -198,7 +229,7 @@ if (modo === 'revisar' || modo === 'previa') {
   if (sinApk) console.log('(no toca la app: ' + cambia.length + ' archivo(s) de pruebas/docs/herramientas → [skip ci], sin APK)');
   empujar('NEXOCHAT', 'publicar', r.run.head_branch, sinApk);
   })();
-} else {
+} else if (modo !== 'tren') {
   // v1 (respaldo): la revisión local completa (prepush.js, sin --base) selló en verde ESTE árbol
   let sello = null; try { sello = JSON.parse(fs.readFileSync(HU.SELLO, 'utf8')); } catch (e) { /* sin sello */ }
   const h = HU.huella(ROOT);
