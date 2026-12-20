@@ -216,7 +216,7 @@ export async function feCheckRecord(r, c, view) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
     seenG[g] = 1;
-    if (a.ts < r.ts - ATT_BEFORE_MS || a.ts > r.ts + ATT_AFTER_MS) { out.bad++; continue; }
+    if (a.ts < r.ts - ATT_BEFORE_MS || a.ts > r.ts + ATT_AFTER_MS || a.ts > now + FUTURE_MS) { out.bad++; continue; } // P1 S1 e3: hora futura no gana a un veto
     var sk = view.keyOf(g) || ros[g];
     if (!sk) { out.unknown++; continue; }
     if (!(await feVerify(sk, a.sig, _attBody(r.nx, r.ep, r.n, r.old.ik, r.nw.ik, r.nw.sk, g, a.ts, a.ev)))) { out.bad++; continue; }
@@ -295,9 +295,9 @@ export async function feCheckYes(y, c, view) {
   out.ok = true; out.why = 'ok';
   return out;
 }
-export function feApplyYes(c, y, mode) {
+export function feApplyYes(c, y, mode, now) {
   var fe = c.fe = c.fe || { ep: 0 };
-  fe.ap = { ep: y.ep, n: y.n, nik: y.nik, nsk: y.nsk, ts: y.ts };
+  fe.ap = { ep: y.ep, n: y.n, nik: y.nik, nsk: y.nsk, ts: Math.min(y.ts, now || Date.now()) }; // P1 S1 e3: como el veto, hora futura = ahora
   if (mode === 'upgraded') fe.rk = FE_RANK.lock;
   return c;
 }

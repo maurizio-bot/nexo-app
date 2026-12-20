@@ -86,6 +86,15 @@ async function phone() {
   const N6 = mkEnt(A, A1, []); await N6.onRestore(acc, [{ by: H, fa: faH }], { fe: nFe });
   cc = mkC(); cc.l.push({ nexoId: H, publicKey: HK.ik }); const res6 = await feCheckRecord(N6.mine, cc.l[0], cc.e._view(cc.l[0], cc.l));
   ok('6_pin_de_no_guardian_no_cuenta', res6.need === 2 && res6.valid < 2 && res6.why === 'too_few', res6);
+  // 8 P1 S1 e3 (validador 20-12): atestación con hora futura (> ahora + 5 min) no cuenta (ganaría a un veto posterior)
+  const dn = Date.now, mas8 = dn() + 8 * 60000; Date.now = () => mas8;
+  const faF = await mkEnt(G, GK, [{ nexoId: A, publicKey: A0.ik }]).attest(A, { pk: A1.ik, fe: nFe }, ['pin']); Date.now = dn;
+  const N8 = mkEnt(A, A1, []); await N8.onRestore(acc, [{ by: G, fa: faF }], { fe: nFe, pinFa: faF });
+  cc = mkC(); const res8 = await feCheckRecord(N8.mine, cc.l[0], cc.e._view(cc.l[0], cc.l));
+  ok('8_att_futura_no_cuenta', res8.valid === 0, res8);
+  // 9 «sí, soy yo» con hora futura: se guarda con la hora de ahora (un veto posterior real le gana)
+  const c9 = { fe: { ep: 0 } }, n9 = dn(); FE.feApplyYes(c9, { ep: 1, n: 'aa', nik: 'x', nsk: 'y', ts: n9 + 4 * 60000 }, 'stored', n9);
+  ok('9_si_futuro_a_ahora', c9.fe.ap.ts <= n9, c9.fe.ap);
   console.log = oL; console.warn = oW;
   process.stdout.write('S2PIN ' + JSON.stringify({ fallos: f, resultado: f.length ? 'FALLO' : 'OK' }) + '\n'); process.exit(f.length ? 1 : 0);
 })().catch((e) => { process.stdout.write('S2PIN FALLO ' + (e && e.stack) + '\n'); process.exit(1); });
