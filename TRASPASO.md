@@ -19,14 +19,15 @@
 - Internet sin contactos para #41 (escribir NEXO ID viejo → fq por buzón): decisión del dueño, fuera del lote (diseño 41_fenix_aviso_guardianes.md).
 - Worktrees: git worktree add + ln -s node_modules + `node tests/sim/preflight.js`. Pruebas no elegidas por zona: añadir «// zona» al archivo de la prueba, correr zona y revertir (solo evidencia).
 
-## Ahora — B RELEVO (B35 session_011rdCWVZBbQ8xuBxXTdarwU sale 20-12 ~19:35 UTC, 161k propios) — para B36
-- **PRIORIDAD rojo rev/cafde09 (AVISAR i_L2):** claude/s20-f1e3b 641ddc5 = roja d65df44 (prepush.js: avisar.js «siempre») + arreglo e47bcbd (ble_link_view.js
-  _dormidoPausa/_dormidoVida por `_avisar` con 'dormido_prueba'/'dormido_vida:<señal>'; mock _avisar en zdormido.js) + merge NEXOCHAT. Causa/hermanos ya a revisora y validador.
-  Falta: `subir.js previa` (falló en worktree por symlink tests/sim/.deps: «Unable to hash» → correrla en /home/user/nexo-app con `git checkout claude/s20-f1e3b`)
-  → ROJA OK d65df44 + ZONA OK a revisora y validador A LA VEZ → candado → `subir.js revisar` (cabeza con código, no solo NOVEDADES) → soltar → send_later ≥ 25 min.
-- **E4a #28/#36 claude/s20-f1e4 3a13fab** (WL dormido avisado h:3, vida por byte, tryLock; LanHubDozeTest R1–R8, Ra–Rd): APR revisora (falta solo ROJA OK 980cf59 + ZONA OK combinada) y
-  CONF 883b8f3. Previa la paré por prioridad: repetirla tras cafde09 (rebase/merge con f1e3b nuevo), mandar ROJA/ZONA OK → entra a la APK siguiente. E4b (ChatStream texto/_resumeOut en RAM) aparte.
-- Luego #64 (base del simulador). Cruce: validador session_011rdCWTEHEWahh8UxZ8uKE6 (`tools/cruce.cjs --yo B`). Trampa: .deps de pruebas no viene en contenedor nuevo (npm install en tests/sim/.deps con package.json).
+## Ahora — B RELEVO (B36 session_011rdCWX4HqBNUtQrVZoqiZ2 sale 20-12 ~20:50 UTC, ~130k propios) — para B37
+- **PRIORIDAD RADIOLLAMADA Z (rojo bimodal 24k/72–82k, base común; también tumba p1sc de A):** rama claude/s20-f1e3c (reemplaza f1e3b; APR 032d284 + CONF, NO lanzar revisar
+  hasta esto). Causa medida: rescate M10c «va ENTERO» (chat_stream_path._btWholeRescue→ack._sendWithRetryRaw) deja copias en cola nativa + reintento en pendingAcks;
+  pauseBleDormido solo abortaba flujos. Roja u8 f505834 (zdormido.js) + arreglo en ble_ack.js pauseBleDormido (recorre pendingAcks BT no raw: clearTimeout, delete, _dropQueuedText, reject DORMIDO, ⏳).
+  Diseño APR revisora + CONF validador con extras: rojas u9 (tras prueba/ACK sale una vez, dedupe msgId), u10 (net/LAN no espera al BT), u11 (reinicio: ⏳ se reenvía);
+  z1 DORMIDO→⏳ sin contar intento; z2 no tocar espera net/Wi-Fi del mismo msgId; z3 _btWholeRescue/_sendWithRetryRaw miran _dormidoActivo ANTES de encolar; z4 app muerta ⏳ en disco.
+  Reanuda: ble_link_view.js:176 dormido_prueba / :188 vida → ble_messages.js:197 _resendPendingMessages; arranque por _avisar 'arranque'. Zona: PREPUSH_SOLO='zdormido.js|radiollamada.js|avisar.js|fenixcerca.js|auditcaminos.js' + zona normal.
+- Timbre 3555 (llamada con app cerrada no suena): lectura hecha, falta log del dueño (NexoFcmService.kt:108 canListen; NetBgHome 182/204; NetBgPres.tick publicar fuera del try NetBg.kt:635). Luego E4a claude/s20-f1e4 (previa) y #64.
+- Trampas: roja_zona.js (NEXOCHAT) enlaza .deps en su worktree; prepush.js es PROCESO (no vale de roja); radiollamada solo bajo zona.js.
 ## Ahora — Validador RELEVO (session_011rdCWVov7QJZe5bV1qcNKd sale 20-12 19:35 UTC, ~245k totales) — para el validador siguiente
 - Hecho hoy: S#6 91455ab; F1 E3 r1–r3′ 32eaa3d; Z dormido diseño 999add0 + código 0459092/89d26f2/5a2ddf4 (2669d81); #95b 7445a1d; p1sc fed183a 9540d61; diseño F1 E4 e1–e3 9320551 + código E4a 77e24f3 32392c0; diseño #41 g1–g4 be64648.
 - Pendiente: código #41 (A32) contra g1–g4; E4a vale con ROJA/ZONA OK de su previa. Cruce en anillo: al cerrar cada turno get_session de la revisora + tools/cruce.cjs --yo Validador.
