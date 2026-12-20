@@ -20,7 +20,7 @@ const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
 // MAX_PAQ sesiones a la vez, cada una con ≤ MAX_PAT patrones (archivo o carpeta/) que no se solapan con los de otra (como los bloqueos
 // por ruta de Git LFS / Perforce). Lo COMUN lo pueden tocar todos (choques triviales al juntar). El formato viejo { sesion, … } se lee
 // como un paquete con archivos ['*'] (traba todo, como antes).
-const MAX_PAQ = 2, MAX_PAT = 2;
+const MAX_PAQ = 2, MAX_PAT = 3; // MAX_PAT 3: dueño 20-12 12:30 por coordinador (#95b android/app/ + plugins/ + src/ui/); el solape sigue negado
 // tests/ comunes (revisora 20-12 11:20): sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones; el choque real lo atrapa el merge
 const COMUNES = [/^NOVEDADES\.md$/, /^tests\//, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
 const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
@@ -84,7 +84,7 @@ function tomar(root, opt) {
   if (!archivos.length) throw new Error('di qué archivos toca el paquete: `candado.js tomar <tema> --archivos a,b` (archivo o carpeta/)');
   // revisora 20-12 11:20: «*» trababa TODO el repo durante 40 min de subir.js (A27 parada, #91 sin publicar): solo patrones del paquete
   if (archivos.includes('*')) throw new Error('«*» traba todo el repo: exige --archivos de tu paquete (archivo o carpeta/, máx. ' + MAX_PAT + ')');
-  if (archivos.length > MAX_PAT) throw new Error('máx. ' + MAX_PAT + ' patrones por paquete (dueño 13-12); usa una carpeta/ si son más');
+  if (archivos.length > MAX_PAT) throw new Error('máx. ' + MAX_PAT + ' patrones por paquete (dueño 13-12; 3 desde 20-12); usa una carpeta/ si son más');
   const otros = c.paquetes.filter((p) => p.sesion !== sesion && (opt.forzar ? false : !caducado(p)));
   if (otros.length >= MAX_PAQ) throw new Error('ya hay ' + otros.length + ' paquetes vivos (máx. ' + MAX_PAQ + '): ' + otros.map(desc).join(' · '));
   const choca = otros.find((p) => (p.archivos || []).some((a) => archivos.some((b) => solapan(a, b))));
