@@ -18,6 +18,44 @@ function _hora(ms) { try { var d = new Date(ms); return ('0' + d.getHours()).sli
 function _el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 
 // El aviso común (nexo_theme.css .nx-ask): al final del body y por encima de todo (ESTANDAR §5.6)
+// S #6 CI #3545: un aviso que la app saca SOLA (sin que el usuario toque nada) no va encima de lo que esté a la vista: espera a que no
+// haya otra capa fija en pantalla (llamada, «Nuevo grupo», un menú…) y se pone por debajo de las pantallas (z 1000 < 2300…2147483647),
+// así la llamada que entre después queda delante y se puede contestar. Reintenta cada 20 s; uno solo por id.
+// CAMBIOS 14:05: (1) un solo timer por id, cancelado al mostrarse (si no, tras «Ahora no» el timer viejo lo volvía a sacar);
+// (2) capas invisibles o sin toques (opacity 0, pointer-events none) no cuentan, y tras CALMA_TOPE intentos sale igual: va a
+// z 1000, debajo de toda pantalla, así que nunca tapa la llamada; (3) el reintento usa los argumentos de la última llamada.
+var CALMA_MS = 20000, CALMA_TOPE = 6, _calmaPend = {};
+function _otraCapa() {
+  var hs = document.body ? document.body.children : [];
+  for (var i = 0; i < hs.length; i++) {
+    var el = hs[i], st = el.style || {}, cs = null;
+    try { cs = window.getComputedStyle ? window.getComputedStyle(el) : null; } catch (e) { cs = null; }
+    var pos = st.position || (cs && cs.position);
+    if (pos !== 'fixed' || el.hidden || st.display === 'none' || (cs && cs.display === 'none') || st.visibility === 'hidden') continue;
+    if (String(st.opacity || (cs && cs.opacity) || '') === '0' || (st.pointerEvents || (cs && cs.pointerEvents)) === 'none') continue;
+    if (cs && cs.visibility === 'hidden') continue;
+    if (/translate[XY]?\(\s*-?100%/.test(String(st.transform || (cs && cs.transform) || ''))) continue;
+    if (el.getAttribute && el.getAttribute('data-nx-calmo') === '1') continue;
+    // solo capas de pantalla completa (una barra o un botón fijo no tapan nada); sin medidas (jsdom) cuenta como completa
+    var r = el.getBoundingClientRect ? el.getBoundingClientRect() : null, W = window.innerWidth || 0, H = window.innerHeight || 0;
+    if (r && r.width > 0 && W > 0 && (r.width < W * 0.9 || r.height < H * 0.9)) continue;
+    return true;
+  }
+  return false;
+}
+function _askCalmo(id, title, text, buttons) {
+  var p = _calmaPend[id] || (_calmaPend[id] = { t: null, n: 0 });
+  p.args = [title, text, buttons];
+  if (p.n < CALMA_TOPE && _otraCapa()) {
+    if (p.t == null) p.t = setTimeout(function() { p.t = null; p.n++; _askCalmo.apply(null, [id].concat(p.args)); }, CALMA_MS);
+    return null;
+  }
+  if (p.t != null) clearTimeout(p.t);
+  delete _calmaPend[id];
+  var box = _ask(id, title, text, buttons); box.style.zIndex = '1000'; box.setAttribute('data-nx-calmo', '1');
+  return box;
+}
+
 function _ask(id, title, text, buttons) {
   var old = document.getElementById(id);
   if (old) old.remove();
@@ -47,6 +85,8 @@ export function fenixPinAsk(title, text, cb, ph) {
   inp.placeholder = ph || t('fx3_pin_ph', '8 a 12 cifras');
   inp.style.cssText = 'width:100%;box-sizing:border-box;margin:10px 0;padding:10px;font-size:18px;letter-spacing:4px;text-align:center;';
   box.querySelector('.nx-ask-text').after(inp);
+  // dueño 20-12 (APROBACIONES 9e188b6): el PIN de Nexbeat recupera la cuenta junto con Google: que no sea el del teléfono
+  if (!ph) { var dist = _el('div', 'nx-ask-text fenix-pin-distinto', t('fx3_pin_distinto', 'Usa un PIN distinto al de desbloqueo de tu teléfono.')); dist.style.fontSize = '13px'; inp.after(dist); }
   try { inp.focus(); } catch (e) {}
 }
 
@@ -79,10 +119,19 @@ export function fenixPinSetup(done) {
 export function copiaPinViejoAviso(d) {
   var fin = (d && d.guardianes) ? t('fx3_pinviejo_g', 'Mientras, puedes recuperar tu cuenta con tus guardianes.')
     : t('fx3_pinviejo_sing', 'Mientras, si cambias de teléfono no podrás recuperar tu cuenta con el PIN.');
-  return _ask('nexo-copia-pinviejo', t('fx3_pinviejo_title', 'Cambia tu PIN de Fénix'),
+  return _askCalmo('nexo-copia-pinviejo', t('fx3_pinviejo_title', 'Cambia tu PIN de Fénix'),
     t('fx3_pinviejo_body', 'Tu PIN es de un formato anterior y ya no protege la copia de tu cuenta en Google, así que la hemos quitado de ahí. Pon un PIN nuevo (8 cifras o más) y la copia vuelve sola.') + ' ' + fin, [
       { label: t('fx3_pinviejo_cambiar', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
       { label: t('fx3_pinviejo_luego', 'Ahora no') },
+    ]);
+}
+
+// S #6 opción C (APR + CONF q1–q5): con guardianes que aún no tienen su parte y sin PIN, la copia de Google queda congelada: se pide el PIN
+export function copiaKwPendAviso() {
+  return _askCalmo('nexo-copia-kwpend', t('copia_kw_aviso_t', 'Crea tu PIN de Fénix'),
+    t('copia_kw_aviso', 'Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.'), [
+      { label: t('copia_kw_crear', 'Crear PIN'), primary: true, cls: 'copia-kw-crear', go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
+      { label: t('fx3_pinviejo_luego', 'Ahora no'), cls: 'copia-kw-luego' },
     ]);
 }
 
@@ -258,4 +307,5 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
   window.addEventListener('nexo:fenix:request', function(e) { _onRequest(e && e.detail); });
   window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
+  window.addEventListener('nexo:copia:kwpend', function() { copiaKwPendAviso(); });
 }

@@ -1,0 +1,491 @@
+diff --git a/src/fenix/copia_cuenta.js b/src/fenix/copia_cuenta.js
+index 2b3d1ac..4e80fe1 100644
+--- a/src/fenix/copia_cuenta.js
++++ b/src/fenix/copia_cuenta.js
+@@ -15,7 +15,8 @@
+  */
+ import { _plugin, _nid, _load, _save, _sha } from './fenix_util.js';
+ import { cuentaSerializar, cuentaEscribir, cuentaValida } from './cuenta_datos.js';
+-import { kwUmbral, llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
++import { llaveNueva, envolverConClave, archivoCopia, leerArchivo, abrirArchivo, entradasBS, leerBS, bsAbrirCandado } from './copia_cripto.js';
++import { copiaKwEstado, kwAvisoToca } from './copia_kw.js'; // S #6 opción C
+ import { fxPinKey, fxPinA2 } from './fenix_regla.js';
+ 
+ var FILE = 'nexo_copia.json', NOMBRE = 'Nexbeat-cuenta.nexbeat', RESET_MS = 7 * 86400000, TICK_MS = 60000, PINVIEJO_MS = 86400000;
+@@ -35,7 +36,9 @@ export function copiaEstado() { var on = !!(_st && _st.on); return { on: on, hay
+   // 3247 (E): hay Google pero la cuenta no va porque no tiene PIN de Fénix ni guardianes (Ajustes dice que primero la proteja)
+   sinCandado: !!(_st && _st.bsHash === 'sin-candado' && !_candado(_bi || window.bleInterface || null)),
+   // P-21 D: PIN de Fénix del formato anterior (PBKDF2): la copia de Google está en pausa hasta cambiarlo (Ajustes lo dice)
+-  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null) }; }
++  pinViejo: !_sinGoogle && copiaNativa().bs && _pinViejo(_bi || window.bleInterface || null),
++  // S #6 opción C: copia de Google congelada (sin actualizar y con protección reducida) hasta crear el PIN o reunir a los guardianes
++  kwPend: !!(_st && _st.kwPend) }; }
+ 
+ // P-21 (decisión D, tarjeta aprobada por el dueño 13-12): ¿el PIN de Fénix es del perfil viejo PBKDF2? Ese PIN ya no cierra lo de Google
+ // (_candado) y la vía «PIN + Google» se pierde sin que el dueño lo sepa: hay que decírselo para que lo cambie (siempre las dos vías)
+@@ -53,9 +56,9 @@ function _candado(bi) {
+   if (pz && /^[0-9a-f]{64}$/.test(pz.kp || '') && /^[0-9a-f]{32}$/.test(pz.s || '') && fxPinA2(pz.i)) c.pin = { s: pz.s, i: pz.i, a2: pz.kp };
+   var vivos = Object.keys((s && s.nodes) || {}).filter(function(g) { return !s.nodes[g].lost; });
+   if (s && /^[0-9a-f]{64}$/.test(s.kw || '') && s.kws) {
+-    // S #6/S-2: con W, la kb de UN guardián ya no cierra lo de Google; W solo cuando ≥ tw guardianes ya tienen su parte de la partición vigente (si no, solo el PIN)
+-    var conParte = vivos.filter(function(g) { return s.nodes[g].kwEp === s.kwEp; }).length;
+-    if (conParte >= kwUmbral(s.n, s.t) && (s.n >= 2 || c.pin)) c.kw = { W: s.kw, n: s.n, t: s.t, ep: s.kwEp | 0 };
++    // S #6/S-2: con W, la kb de UN guardián ya no cierra lo de Google; W solo cuando ≥ tw guardianes ya tienen su parte de la partición vigente
++    // (si no, solo el PIN; sin PIN, «pendiente»: opción C, la v3 se congela, ver copiaSync)
++    if (copiaKwEstado(s, !!c.pin) === 'kw') c.kw = { W: s.kw, n: s.n, t: s.t, ep: s.kwEp | 0 };
+   } else if (s && /^[0-9a-f]{64}$/.test(s.kb || '') && vivos.length) c.kb = s.kb;
+   return (c.pin || c.kb || c.kw) ? c : null;
+ }
+@@ -94,7 +97,13 @@ export async function copiaSync() {
+     // Prueba destructiva 3247 (decisión E del dueño): SIN PIN de Fénix ni guardianes, la cuenta NO sube a Google (antes subía con L en claro
+     // al lado: un teléfono con su cuenta de Google y su bloqueo de pantalla la abría entera sin preguntar nada), y lo que ya hubiera de
+     // antes se BORRA de Block Store. Con PIN o guardianes, con candado (abajo). Las dos vías de recuperar siguen: PIN + Google, guardianes.
+-    if (!cd && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
++    // S #6 opción C (APR + CONF q1–q5): guardianes con W, < tw con su parte y sin PIN → «pendiente»: lo de Google (la v3) se CONGELA (ni se
++    // borra ni se sube nada) y la app pide crear el PIN (1 vez; «Ahora no» = 7 días; Ajustes lo dice siempre). Se sale en el mismo turno en
++    // que haya PIN Argon2id (sella ya por PIN + Google) o ≥ tw partes (v4 con g.kw); un PIN PBKDF2 viejo cuenta como sin PIN (q5)
++    var fxs = _bi.fenix && _bi.fenix.state;
++    st.kwPend = !cd && copiaKwEstado(fxs, false) === 'pendiente';
++    if (st.kwPend && kwAvisoToca(st, Date.now())) { st.pinPideAt = Date.now(); try { window.dispatchEvent(new CustomEvent('nexo:copia:kwpend', { detail: {} })); } catch (e) {} }
++    if (!cd && !st.kwPend && copiaNativa().bs && !buscando && !_sinGoogle && st.bsHash !== 'sin-candado') {
+       var r0 = await pl.bsLeer().catch(function() { return null; });
+       if (r0 && r0.disponible) {
+         var nuestras = Object.keys(r0.entradas || {}).filter(function(k) { return /^nexbeat_/.test(k); });
+diff --git a/src/fenix/copia_kw.js b/src/fenix/copia_kw.js
+new file mode 100644
+index 0000000..a9021d3
+--- /dev/null
++++ b/src/fenix/copia_kw.js
+@@ -0,0 +1,44 @@
++/**
++ * Nexbeat — S #6 / S-2, lógica pura de la vía de los guardianes para lo de Google (revisora 20-12 11:28; opción C del coordinador, diseño
++ * APR + CONF q1–q5 del validador en docs/APROBACIONES.md c6baaf0). Sin estado ni red.
++ *  - copiaKwEstado: con W y guardianes vivos, ¿se sella con W ('kw', ≥ tw con su parte vigente), con el PIN ('pin') o queda «pendiente»
++ *    (< tw con parte y sin PIN Argon2id: la v3 de Google se CONGELA, ni se borra ni se sube, y la app pide crear el PIN)? (q3: solo datos locales)
++ *  - kwAvisoToca: el aviso «crea tu PIN» sale una vez y «Ahora no» lo calla 7 días (la línea de Ajustes no se apaga, q4).
++ *  - kwsDeDueno: las partes de W de cerca SOLO del dueño de la copia (una parte ajena con ep|i válido no tapa la buena).
++ *  - kwGuardar: el guardián no pisa su parte con una de época menor.
++ */
++var HEX64 = /^[0-9a-f]{64}$/;
++export var KW_AVISO_MS = 7 * 86400000;
++function _nid(x) { return String(x || '').trim().toLowerCase(); }
++function _tw(n, t) { n = Number(n) || 0; return n < 2 ? 1 : Math.min(n, Math.max(2, Number(t) || 2)); }
++
++/** s: estado de Fénix del dueño; pin: ¿hay PIN Argon2id? → 'kw' | 'pin' | 'pendiente' | null (sin W o sin guardianes vivos). */
++export function copiaKwEstado(s, pin) {
++  if (!s || !HEX64.test(s.kw || '')) return null;
++  var vivos = Object.keys(s.nodes || {}).filter(function(g) { return !s.nodes[g].lost; });
++  if (!vivos.length) return null;
++  var con = vivos.filter(function(g) { return s.nodes[g].kwEp === s.kwEp; }).length;
++  if (con >= _tw(s.n, s.t) && (s.n >= 2 || pin)) return 'kw';
++  return pin ? 'pin' : 'pendiente';
++}
++
++/** ¿Toca mostrar el aviso «crea tu PIN»? st.pinPideAt = cuándo salió (o se pospuso) por última vez. */
++export function kwAvisoToca(st, now) { var at = Number(st && st.pinPideAt) || 0; return !at || now - at > KW_AVISO_MS; }
++
++/** r.kws ({ dueño: { 'ep|i': v } }) → [{ ep, i, v }] solo del dueño nx. */
++export function kwsDeDueno(rkws, nx) {
++  var m = (rkws || {})[_nid(nx)] || {}, out = [];
++  Object.keys(m).forEach(function(k) {
++    var q = k.split('|'), ep = Number(q[0]), i = Number(q[1]);
++    if (ep >= 1 && Number.isInteger(i) && i >= 1 && i <= 255 && HEX64.test(m[k] || '')) out.push({ ep: ep, i: i, v: m[k] });
++  });
++  return out;
++}
++
++/** La parte de W que guarda el guardián: la nueva (p.kw) si es válida y no de una época menor que la guardada; si no, la de antes. */
++export function kwGuardar(cur, p) {
++  var k = p && p.kw, old = cur && cur.kw;
++  var ok = !!(k && HEX64.test(k.v || '') && Number.isInteger(k.i) && k.i >= 1 && k.i <= 255 && k.ep >= 1);
++  if (ok && !(old && old.ep > k.ep)) return { i: k.i, v: k.v, ep: k.ep };
++  return old && ok ? old : null;
++}
+diff --git a/src/fenix/fenix.js b/src/fenix/fenix.js
+index fc1915a..bda113a 100644
+--- a/src/fenix/fenix.js
++++ b/src/fenix/fenix.js
+@@ -34,7 +34,7 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
+ import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
+ import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
+ import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
+-import { fenixRecMixin } from './fenix_rec.js';
++import { fenixRecMixin } from './fenix_rec.js'; import { kwGuardar } from './copia_kw.js'; // S #6
+ import { fenixCarrilMixin, _claseCarril } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
+ import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
+ import { e2eSign } from '../vault/e2e_crypto.js';
+@@ -642,7 +642,7 @@ export class Fenix {
+     // Fase 3: la parte en persona, la lista de guardianes, la sal del PIN y la lista firmada (para el «No fue él»)
+     var rec = this.store.owners[from];
+     if (p.r === FX_RULE && /^[0-9a-f]{64}$/.test(p.kb || '')) { rec.r = FX_RULE; rec.kb = p.kb; }
+-    if (p.kw && /^[0-9a-f]{64}$/.test(p.kw.v || '') && p.kw.i >= 1 && p.kw.i <= 255 && Math.floor(p.kw.i) === p.kw.i && p.kw.ep >= 1) rec.kw = { i: p.kw.i, v: p.kw.v, ep: p.kw.ep };
++    var kwG = kwGuardar(cur, p); if (kwG) rec.kw = kwG; // S #6: su parte de W (nunca la baja a una época menor que la guardada)
+     if (Array.isArray(p.gs)) rec.gs = p.gs.map(_nid).filter(_isNx).slice(0, 20);
+     if (p.pz && /^[0-9a-f]{32}$/.test(p.pz.s || '') && p.pz.i > 0) rec.pz = { s: p.pz.s, i: Number(p.pz.i) };
+     if (rec.pz && (p.pz.kdf === 'argon2id' || p.pz.kdf === 'pbkdf2')) rec.pz.kdf = p.pz.kdf; // 07-12 (el perfil manda: va en i)
+diff --git a/src/ui/cuenta_inicio.js b/src/ui/cuenta_inicio.js
+index cb37a37..c412136 100644
+--- a/src/ui/cuenta_inicio.js
++++ b/src/ui/cuenta_inicio.js
+@@ -16,6 +16,7 @@
+  * Prueba: tests/sim/copiacuenta.js; candado: tests/sim/copiacandado.js.
+  */
+ import { t } from './i18n.js';
++import { kwsDeDueno } from '../fenix/copia_kw.js'; // S #6
+ import { fenixPinEsperaTexto, fenixPinSetup } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
+ import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
+ 
+@@ -145,7 +146,7 @@ function _candadoPant(p, info, fin, sel) {
+       });
+     };
+   } else p.box.appendChild(msg);
+-  if (c.kb) {
++  if (c.kb || c.kw) { // S #6: en v4 la vía de los guardianes es g.kw
+     var g = _btn('nx-cand-guardian', c.pin ? 'nx-ci-ghost' : 'nx-ci-btn', t('ci_cand_guardian', 'Pedir a un contacto que confirme'));
+     g.onclick = function() { _set(K_FENIX, '1'); _set(K_BS, '1'); _rm(p.ov); fin('fenix'); };
+     p.box.appendChild(g);
+@@ -235,13 +236,13 @@ function _bsConGuardian(B) {
+     if (hecho || !r || !r.kbs) return;
+     var kbs = []; Object.keys(r.kbs).forEach(function(o) { kbs = kbs.concat(Object.keys(r.kbs[o] || {})); });
+     var kws = [], gn = 0; // S #6: partes de W de cerca {i, v, ep} y cuántos guardianes dicen las piezas (para no abrir un v3 de un solo kb con ≥ 2)
+-    Object.keys(r.kws || {}).forEach(function(o) { Object.keys(r.kws[o] || {}).forEach(function(k) { var q = k.split('|'); kws.push({ ep: Number(q[0]), i: Number(q[1]), v: r.kws[o][k] }); }); });
+     try { Object.keys(r.pieces || {}).forEach(function(o) { Object.keys(r.pieces[o] || {}).forEach(function(k) { gn = Math.max(gn, Number(r.pieces[o][k].n) || 0); }); }); } catch (e) {}
+-    if (!kbs.length && !kws.length) return;
++    if (!kbs.length && !Object.keys(r.kws || {}).length) return;
+     hecho = true;
+     bsMirar().then(function(bs) {
+       var info = bs && bs.info;
+       if (!info || !info.candado || !(info.candado.kb || info.candado.kw)) { hecho = false; return; }
++      kws = kwsDeDueno(r.kws, info.nx); // S #6 (revisora 11:28): solo las partes del dueño de la copia (una ajena no tapa la buena)
+       return restaurarDesdeBS(info, { kbs: kbs, kws: kws, guardianes: gn }).then(function(n) {
+         console.log('[COPIA] Candado de Google abierto con la confirmación de un contacto en persona (' + n + ' contactos)');
+         try { fx.cancelRecovery(); } catch (e) {}
+@@ -310,6 +311,15 @@ function _pinViejoLinea(st, rehacer) {
+   b.onclick = function() { fenixPinSetup(function(ok) { if (ok) copiaSync().catch(function() {}).then(function() { if (rehacer) rehacer(); }); }); };
+   row.appendChild(b); st.appendChild(row);
+ }
++// S #6 opción C (q4): mientras la copia de Google esté congelada, Ajustes lo dice siempre (posponer el aviso no apaga esta línea)
++function _kwPendLinea(st, rehacer) {
++  if (!copiaEstado().kwPend) return;
++  var row = document.createElement('div'); row.className = 'nx-sub nexo-copia-kwpend'; row.style.marginTop = '6px';
++  row.textContent = t('copia_kw_aviso', 'Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.') + ' ';
++  var b = document.createElement('button'); b.className = 'nx-btn'; b.textContent = t('copia_kw_crear', 'Crear PIN');
++  b.onclick = function() { fenixPinSetup(function(ok) { if (ok) copiaSync().catch(function() {}).then(function() { if (rehacer) rehacer(); }); }); };
++  row.appendChild(b); st.appendChild(row);
++}
+ export function copiaAjustes(sheet) {
+   var st = sheet && sheet.querySelector('#nexo-copia-status'), box = sheet && sheet.querySelector('#nexo-copia-on');
+   if (!st || !box) return;
+@@ -320,6 +330,7 @@ export function copiaAjustes(sheet) {
+     var gA = e.sinCandado ? ' ' + t('ci_aj_google_proteger', 'Para guardar tu cuenta en Google, primero protégela: pon un PIN de Fénix o elige contactos que la cuiden. Así nadie más puede abrirla.') : '';
+     st.textContent = (msg || (e.perdido ? t('ci_perdida_t', '⚠️ La copia de tu cuenta ya no se actualiza') : e.hay ? t('ci_aj_hay', '✅ Tienes una copia con contraseña en este teléfono; se actualiza sola.') : t('ci_aj_no', 'Aún no tienes una copia con contraseña. Con ella, si reinstalas Nexbeat vuelves en segundos.'))) + gA;
+     _pinViejoLinea(st, function() { pinta(); });
++    _kwPendLinea(st, function() { pinta(); });
+   };
+   pinta();
+   box.onchange = function() {
+diff --git a/src/ui/fenix_aviso_ui.js b/src/ui/fenix_aviso_ui.js
+index 2ed0045..b69b632 100644
+--- a/src/ui/fenix_aviso_ui.js
++++ b/src/ui/fenix_aviso_ui.js
+@@ -47,6 +47,8 @@ export function fenixPinAsk(title, text, cb, ph) {
+   inp.placeholder = ph || t('fx3_pin_ph', '8 a 12 cifras');
+   inp.style.cssText = 'width:100%;box-sizing:border-box;margin:10px 0;padding:10px;font-size:18px;letter-spacing:4px;text-align:center;';
+   box.querySelector('.nx-ask-text').after(inp);
++  // dueño 20-12 (APROBACIONES 9e188b6): el PIN de Nexbeat recupera la cuenta junto con Google: que no sea el del teléfono
++  if (!ph) { var dist = _el('div', 'nx-ask-text fenix-pin-distinto', t('fx3_pin_distinto', 'Usa un PIN distinto al de desbloqueo de tu teléfono.')); dist.style.fontSize = '13px'; inp.after(dist); }
+   try { inp.focus(); } catch (e) {}
+ }
+ 
+@@ -86,6 +88,15 @@ export function copiaPinViejoAviso(d) {
+     ]);
+ }
+ 
++// S #6 opción C (APR + CONF q1–q5): con guardianes que aún no tienen su parte y sin PIN, la copia de Google queda congelada: se pide el PIN
++export function copiaKwPendAviso() {
++  return _ask('nexo-copia-kwpend', t('copia_kw_aviso_t', 'Crea tu PIN de Fénix'),
++    t('copia_kw_aviso', 'Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.'), [
++      { label: t('copia_kw_crear', 'Crear PIN'), primary: true, cls: 'copia-kw-crear', go: function() { fenixPinSetup(function(ok) { if (ok) try { window.dispatchEvent(new CustomEvent('nexo:copia:cambio')); } catch (e) {} }); } },
++      { label: t('fx3_pinviejo_luego', 'Ahora no'), cls: 'copia-kw-luego' },
++    ]);
++}
++
+ function _onAviso(d) {
+   var fx = _fx();
+   if (!fx || !d || !d.rd) return;
+@@ -258,4 +269,5 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
+   window.addEventListener('nexo:fenix:recovery', function(e) { _onRecovery(e && e.detail); _onCode(e && e.detail); });
+   window.addEventListener('nexo:fenix:request', function(e) { _onRequest(e && e.detail); });
+   window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
++  window.addEventListener('nexo:copia:kwpend', function() { copiaKwPendAviso(); });
+ }
+diff --git a/src/ui/i18n/ar_b.js b/src/ui/i18n/ar_b.js
+index 51547c7..9982270 100644
+--- a/src/ui/i18n/ar_b.js
++++ b/src/ui/i18n/ar_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "يجب أن يتكون رمز PIN من 8 إلى 12 رقمًا",
+   fx3_pin_weak: "اختر رمز PIN يصعب تخمينه (بلا تسلسلات أو أرقام مكررة)",
+   fx3_pin_guess: "يبدو رمز PIN هذا كتاريخ أو كتركيبة شائعة جدًا، ومن السهل تخمينه. نوصي بتغييره، لكن القرار لك.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "تغيير PIN",
+   fx3_pin_use: "استخدمه على أي حال",
+   fx3_pin_body: "مع جهة اتصال واحدة، ستحتاج استعادة حسابك إلى جهة الاتصال تلك وجهًا لوجه وإلى رمز PIN هذا. اختر رمزًا ستتذكره (من 8 إلى 12 رقمًا)؛ لا يحفظه Nexbeat.",
+diff --git a/src/ui/i18n/de_b.js b/src/ui/i18n/de_b.js
+index 8ff469a..08226c0 100644
+--- a/src/ui/i18n/de_b.js
++++ b/src/ui/i18n/de_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "Die PIN muss 8 bis 12 Ziffern haben",
+   fx3_pin_weak: "Wähle eine PIN, die schwerer zu erraten ist (keine Zahlenfolgen oder wiederholten Ziffern)",
+   fx3_pin_guess: "Diese PIN sieht wie ein Datum oder eine sehr häufige Kombination aus und ist leicht zu erraten. Wir empfehlen, sie zu ändern – du entscheidest.",
++  fx3_pin_distinto: "Nutze eine andere PIN als die Entsperr-PIN deines Telefons.",
++  copia_kw_aviso: "Deine Google-Kopie ist nicht aktuell und weniger geschützt, bis du deine Fénix-PIN erstellst oder deine Wächter zusammenbringst.",
++  copia_kw_aviso_t: "Erstelle deine Fénix-PIN",
++  copia_kw_crear: "PIN erstellen",
+   fx3_pin_guess_change: "PIN ändern",
+   fx3_pin_use: "Trotzdem verwenden",
+   fx3_pin_body: "Mit nur einem Kontakt braucht die Wiederherstellung deines Kontos diesen Kontakt persönlich UND diese PIN. Wähle eine, die du dir merkst (8 bis 12 Ziffern); Nexbeat speichert sie nicht.",
+diff --git a/src/ui/i18n/en_b.js b/src/ui/i18n/en_b.js
+index 7c2919d..e260df2 100644
+--- a/src/ui/i18n/en_b.js
++++ b/src/ui/i18n/en_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "The PIN must have 8 to 12 digits",
+   fx3_pin_weak: "Pick a PIN that is harder to guess (no sequences or repeated digits)",
+   fx3_pin_guess: "That PIN looks like a date or a very common combination: it is easy to guess. We recommend changing it, but it is your call.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Change PIN",
+   fx3_pin_use: "Use it anyway",
+   fx3_pin_body: "With a single contact, recovering your account will need that contact in person AND this PIN. Choose one you will remember (8 to 12 digits); Nexbeat does not store it.",
+diff --git a/src/ui/i18n/es_b.js b/src/ui/i18n/es_b.js
+index 429a199..fcde5cd 100644
+--- a/src/ui/i18n/es_b.js
++++ b/src/ui/i18n/es_b.js
+@@ -562,6 +562,10 @@ export default {
+   fx3_pin_bad: "El PIN debe tener de 8 a 12 cifras",
+   fx3_pin_weak: "Elige un PIN más difícil de adivinar (no secuencias ni cifras repetidas)",
+   fx3_pin_guess: "Ese PIN parece una fecha o una combinación muy común: es fácil de adivinar. Te recomendamos cambiarlo, pero tú decides.",
++  fx3_pin_distinto: "Usa un PIN distinto al de desbloqueo de tu teléfono.",
++  copia_kw_aviso: "Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.",
++  copia_kw_aviso_t: "Crea tu PIN de Fénix",
++  copia_kw_crear: "Crear PIN",
+   fx3_pin_guess_change: "Cambiar PIN",
+   fx3_pin_use: "Usar de todos modos",
+   fx3_pin_body: "Con un solo contacto, para recuperar tu cuenta hará falta ese contacto en persona Y este PIN. Elige uno que recuerdes (8 a 12 cifras); Nexbeat no lo guarda.",
+diff --git a/src/ui/i18n/fr_b.js b/src/ui/i18n/fr_b.js
+index 09494d7..fb6f8a5 100644
+--- a/src/ui/i18n/fr_b.js
++++ b/src/ui/i18n/fr_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "Le PIN doit comporter de 8 à 12 chiffres",
+   fx3_pin_weak: "Choisis un PIN plus difficile à deviner (pas de suites ni de chiffres répétés)",
+   fx3_pin_guess: "Ce PIN ressemble à une date ou à une combinaison très courante : il est facile à deviner. Nous conseillons de le changer, mais c'est vous qui décidez.",
++  fx3_pin_distinto: "Utilise un PIN différent de celui qui déverrouille ton téléphone.",
++  copia_kw_aviso: "Ta copie Google n’est pas à jour et a une protection réduite jusqu’à ce que tu crées ton PIN Fénix ou réunisses tes gardiens.",
++  copia_kw_aviso_t: "Crée ton PIN Fénix",
++  copia_kw_crear: "Créer le PIN",
+   fx3_pin_guess_change: "Changer le PIN",
+   fx3_pin_use: "Utiliser quand même",
+   fx3_pin_body: "Avec un seul contact, récupérer votre compte demandera ce contact en personne ET ce PIN. Choisissez-en un dont vous vous souviendrez (8 à 12 chiffres) ; Nexbeat ne le garde pas.",
+diff --git a/src/ui/i18n/hi_b.js b/src/ui/i18n/hi_b.js
+index 44ed848..f00107a 100644
+--- a/src/ui/i18n/hi_b.js
++++ b/src/ui/i18n/hi_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN में 8 से 12 अंक होने चाहिए",
+   fx3_pin_weak: "ऐसा PIN चुनें जिसे अनुमान लगाना कठिन हो (क्रमागत या दोहराए गए अंक नहीं)",
+   fx3_pin_guess: "यह PIN किसी तारीख या बहुत आम संयोजन जैसा है, इसे अंदाज़ा लगाना आसान है। हम इसे बदलने की सलाह देते हैं, पर फ़ैसला आपका है।",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "PIN बदलें",
+   fx3_pin_use: "फिर भी उपयोग करें",
+   fx3_pin_body: "सिर्फ़ एक संपर्क होने पर, अकाउंट वापस पाने के लिए वह संपर्क आमने-सामने और यह PIN, दोनों चाहिए होंगे। ऐसा चुनें जो आपको याद रहे (8 से 12 अंक); Nexbeat इसे सेव नहीं करता।",
+diff --git a/src/ui/i18n/id_b.js b/src/ui/i18n/id_b.js
+index 194567e..5565de4 100644
+--- a/src/ui/i18n/id_b.js
++++ b/src/ui/i18n/id_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN harus 8 sampai 12 digit",
+   fx3_pin_weak: "Pilih PIN yang lebih sulit ditebak (bukan urutan atau angka berulang)",
+   fx3_pin_guess: "PIN itu mirip tanggal atau kombinasi yang sangat umum: mudah ditebak. Kami sarankan menggantinya, tetapi keputusan ada di tanganmu.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Ganti PIN",
+   fx3_pin_use: "Tetap gunakan",
+   fx3_pin_body: "Dengan satu kontak saja, memulihkan akun akan memerlukan kontak itu secara langsung DAN PIN ini. Pilih yang akan Anda ingat (8 sampai 12 digit); Nexbeat tidak menyimpannya.",
+diff --git a/src/ui/i18n/it_b.js b/src/ui/i18n/it_b.js
+index 4e46f76..212696d 100644
+--- a/src/ui/i18n/it_b.js
++++ b/src/ui/i18n/it_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "Il PIN deve avere da 8 a 12 cifre",
+   fx3_pin_weak: "Scegli un PIN più difficile da indovinare (niente sequenze né cifre ripetute)",
+   fx3_pin_guess: "Questo PIN sembra una data o una combinazione molto comune: è facile da indovinare. Ti consigliamo di cambiarlo, ma decidi tu.",
++  fx3_pin_distinto: "Usa un PIN diverso da quello di sblocco del telefono.",
++  copia_kw_aviso: "La tua copia su Google non è aggiornata e ha una protezione ridotta finché non crei il PIN di Fénix o riunisci i tuoi guardiani.",
++  copia_kw_aviso_t: "Crea il tuo PIN di Fénix",
++  copia_kw_crear: "Crea PIN",
+   fx3_pin_guess_change: "Cambia PIN",
+   fx3_pin_use: "Usalo comunque",
+   fx3_pin_body: "Con un solo contatto, per recuperare il tuo account serviranno quel contatto di persona E questo PIN. Scegline uno che ricordi (da 8 a 12 cifre); Nexbeat non lo salva.",
+diff --git a/src/ui/i18n/ja_b.js b/src/ui/i18n/ja_b.js
+index f3a811e..63223d6 100644
+--- a/src/ui/i18n/ja_b.js
++++ b/src/ui/i18n/ja_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN は8〜12桁の数字にしてください",
+   fx3_pin_weak: "推測されにくいPINを選んでください（連続した数字や同じ数字の繰り返しは不可）",
+   fx3_pin_guess: "このPINは日付やよくある並びに見え、推測されやすいです。変更をおすすめしますが、決めるのはあなたです。",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "PINを変更",
+   fx3_pin_use: "このまま使う",
+   fx3_pin_body: "連絡先が1人だけの場合、アカウントの復元にはその連絡先の対面確認とこの PIN の両方が必要です。覚えやすいもの（8〜12桁）を選んでください。Nexbeat は保存しません。",
+diff --git a/src/ui/i18n/ko_b.js b/src/ui/i18n/ko_b.js
+index a415d1e..91f625e 100644
+--- a/src/ui/i18n/ko_b.js
++++ b/src/ui/i18n/ko_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN은 8~12자리 숫자여야 해요",
+   fx3_pin_weak: "추측하기 어려운 PIN을 선택하세요 (연속된 숫자나 반복되는 숫자 금지)",
+   fx3_pin_guess: "이 PIN은 날짜나 매우 흔한 조합처럼 보여 추측하기 쉽습니다. 변경을 권장하지만 선택은 당신의 몫입니다.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "PIN 변경",
+   fx3_pin_use: "그대로 사용",
+   fx3_pin_body: "연락처가 한 명뿐이면 계정을 복구할 때 그 연락처와 직접 만나고 이 PIN도 있어야 해요. 기억할 수 있는 PIN을 고르세요 (8~12자리). Nexbeat는 저장하지 않아요.",
+diff --git a/src/ui/i18n/pt_b.js b/src/ui/i18n/pt_b.js
+index 5acb963..5fade66 100644
+--- a/src/ui/i18n/pt_b.js
++++ b/src/ui/i18n/pt_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "O PIN deve ter de 8 a 12 dígitos",
+   fx3_pin_weak: "Escolha um PIN mais difícil de adivinhar (sem sequências nem dígitos repetidos)",
+   fx3_pin_guess: "Esse PIN parece uma data ou uma combinação muito comum: é fácil de adivinhar. Recomendamos trocá-lo, mas a decisão é sua.",
++  fx3_pin_distinto: "Use um PIN diferente do de desbloqueio do seu celular.",
++  copia_kw_aviso: "Sua cópia no Google está desatualizada e com proteção reduzida até você criar seu PIN do Fénix ou reunir seus guardiões.",
++  copia_kw_aviso_t: "Crie seu PIN do Fénix",
++  copia_kw_crear: "Criar PIN",
+   fx3_pin_guess_change: "Trocar PIN",
+   fx3_pin_use: "Usar mesmo assim",
+   fx3_pin_body: "Com um só contato, para recuperar sua conta serão necessários esse contato pessoalmente E este PIN. Escolha um que você lembre (8 a 12 dígitos); o Nexbeat não o guarda.",
+diff --git a/src/ui/i18n/ru_b.js b/src/ui/i18n/ru_b.js
+index 7aed01f..2601e9d 100644
+--- a/src/ui/i18n/ru_b.js
++++ b/src/ui/i18n/ru_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN должен содержать от 8 до 12 цифр",
+   fx3_pin_weak: "Выберите PIN, который труднее угадать (без последовательностей и повторяющихся цифр)",
+   fx3_pin_guess: "Этот PIN похож на дату или очень распространённую комбинацию: его легко угадать. Рекомендуем изменить его, но решать вам.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Изменить PIN",
+   fx3_pin_use: "Всё равно использовать",
+   fx3_pin_body: "С одним контактом для восстановления аккаунта понадобятся этот контакт лично И этот PIN. Выберите такой, который запомните (от 8 до 12 цифр); Nexbeat его не хранит.",
+diff --git a/src/ui/i18n/th_b.js b/src/ui/i18n/th_b.js
+index 6f279a4..e9b5a8f 100644
+--- a/src/ui/i18n/th_b.js
++++ b/src/ui/i18n/th_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN ต้องมี 8 ถึง 12 หลัก",
+   fx3_pin_weak: "เลือก PIN ที่เดายากขึ้น (ไม่ใช้เลขเรียงกันหรือเลขซ้ำ)",
+   fx3_pin_guess: "PIN นี้คล้ายวันที่หรือชุดตัวเลขที่พบบ่อยมาก เดาได้ง่าย เราแนะนำให้เปลี่ยน แต่คุณเป็นผู้ตัดสินใจ",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "เปลี่ยน PIN",
+   fx3_pin_use: "ใช้ต่อไป",
+   fx3_pin_body: "เมื่อมีรายชื่อติดต่อเพียงคนเดียว การกู้คืนบัญชีต้องใช้รายชื่อติดต่อนั้นแบบตัวต่อตัวและ PIN นี้ เลือก PIN ที่คุณจำได้ (8 ถึง 12 หลัก) Nexbeat ไม่เก็บไว้",
+diff --git a/src/ui/i18n/tl_b.js b/src/ui/i18n/tl_b.js
+index 3e680eb..921b5d3 100644
+--- a/src/ui/i18n/tl_b.js
++++ b/src/ui/i18n/tl_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "Dapat 8 hanggang 12 digit ang PIN",
+   fx3_pin_weak: "Pumili ng PIN na mas mahirap hulaan (walang sunod-sunod o paulit-ulit na digit)",
+   fx3_pin_guess: "Mukhang petsa o napakakaraniwang kumbinasyon ang PIN na iyon: madaling hulaan. Inirerekomenda naming palitan ito, pero ikaw ang magpapasya.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Palitan ang PIN",
+   fx3_pin_use: "Gamitin pa rin",
+   fx3_pin_body: "Kapag iisa ang contact, kakailanganin sa pagbawi ng account mo ang contact na iyon nang personal AT ang PIN na ito. Pumili ng maaalala mo (8 hanggang 12 digit); hindi ito sine-save ng Nexbeat.",
+diff --git a/src/ui/i18n/tr_b.js b/src/ui/i18n/tr_b.js
+index 9559bfe..6ee8ac8 100644
+--- a/src/ui/i18n/tr_b.js
++++ b/src/ui/i18n/tr_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN 8 ila 12 haneli olmalı",
+   fx3_pin_weak: "Tahmin etmesi daha zor bir PIN seçin (ardışık veya tekrarlı rakam olmasın)",
+   fx3_pin_guess: "Bu PIN bir tarihe ya da çok yaygın bir kombinasyona benziyor: tahmin etmesi kolay. Değiştirmenizi öneririz ama karar sizin.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "PIN'i değiştir",
+   fx3_pin_use: "Yine de kullan",
+   fx3_pin_body: "Tek bir kişiyle, hesabınızı kurtarmak için o kişinin yüz yüze onayı VE bu PIN gerekir. Hatırlayacağınız bir PIN seçin (8 ila 12 hane); Nexbeat onu saklamaz.",
+diff --git a/src/ui/i18n/uk_b.js b/src/ui/i18n/uk_b.js
+index fb84ce3..3b002ea 100644
+--- a/src/ui/i18n/uk_b.js
++++ b/src/ui/i18n/uk_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN має містити від 8 до 12 цифр",
+   fx3_pin_weak: "Оберіть PIN, який важче вгадати (без послідовностей і повторюваних цифр)",
+   fx3_pin_guess: "Цей PIN схожий на дату або дуже поширену комбінацію: його легко вгадати. Радимо змінити його, але рішення за вами.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Змінити PIN",
+   fx3_pin_use: "Все одно використати",
+   fx3_pin_body: "Якщо контакт лише один, для відновлення облікового запису знадобиться цей контакт особисто І цей PIN. Виберіть такий, що запам'ятаєте (8–12 цифр); Nexbeat його не зберігає.",
+diff --git a/src/ui/i18n/vi_b.js b/src/ui/i18n/vi_b.js
+index e406807..97fc4f8 100644
+--- a/src/ui/i18n/vi_b.js
++++ b/src/ui/i18n/vi_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "Mã PIN phải có từ 8 đến 12 chữ số",
+   fx3_pin_weak: "Chọn mã PIN khó đoán hơn (không dùng dãy số liên tiếp hay số lặp lại)",
+   fx3_pin_guess: "PIN này giống một ngày tháng hoặc một tổ hợp rất phổ biến: dễ bị đoán ra. Chúng tôi khuyên bạn đổi, nhưng quyết định là của bạn.",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "Đổi PIN",
+   fx3_pin_use: "Vẫn dùng",
+   fx3_pin_body: "Với chỉ một liên hệ, khôi phục tài khoản sẽ cần liên hệ đó trực tiếp VÀ mã PIN này. Hãy chọn mã bạn sẽ nhớ (8 đến 12 chữ số); Nexbeat không lưu mã này.",
+diff --git a/src/ui/i18n/zh_b.js b/src/ui/i18n/zh_b.js
+index dcc1093..24c2b7e 100644
+--- a/src/ui/i18n/zh_b.js
++++ b/src/ui/i18n/zh_b.js
+@@ -561,6 +561,10 @@ export default {
+   fx3_pin_bad: "PIN 码须为 8 到 12 位数字",
+   fx3_pin_weak: "请选择更难猜的 PIN（不要连续数字或重复数字）",
+   fx3_pin_guess: "这个 PIN 看起来像日期或非常常见的组合，很容易被猜到。我们建议更换，但由你决定。",
++  fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
++  copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
++  copia_kw_aviso_t: "Create your Fénix PIN",
++  copia_kw_crear: "Create PIN",
+   fx3_pin_guess_change: "更换 PIN",
+   fx3_pin_use: "仍然使用",
+   fx3_pin_body: "只有一位联系人时，恢复账号需要该联系人当面确认，并输入此 PIN 码。请选择一个你记得住的（8 到 12 位数字）；Nexbeat 不会保存它。",
