@@ -93,7 +93,7 @@ class LinkFsmTest {
     @Test fun constantes() {
         val conf = v.getJSONObject("conf")
         val mias = mapOf<String, Long>("MTU_MIN" to LinkConf.MTU_MIN.toLong(), "NEAR_SEEN_MS" to LinkConf.NEAR_SEEN_MS, "NEAR_DROP_MS" to LinkConf.NEAR_DROP_MS, "SHORT_LIFE_MS" to LinkConf.SHORT_LIFE_MS, "CODED_NEAR_MS" to LinkConf.CODED_NEAR_MS,
-            "T_VERIFY_MS" to LinkConf.T_VERIFY_MS, "T_VERIFY_SLOW_MS" to LinkConf.T_VERIFY_SLOW_MS, "T_QUIET_MS" to LinkConf.T_QUIET_MS, "LP_FAILS" to LinkConf.LP_FAILS.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS,
+            "T_VERIFY_MS" to LinkConf.T_VERIFY_MS, "T_VERIFY_SLOW_MS" to LinkConf.T_VERIFY_SLOW_MS, "T_QUIET_MS" to LinkConf.T_QUIET_MS, "LP_FAILS" to LinkConf.LP_FAILS.toLong(), "T_JUMP_MS" to LinkConf.T_JUMP_MS, "JUMP_MAX" to LinkConf.JUMP_MAX.toLong(),
             "T_ANON_MS" to LinkConf.T_ANON_MS, "T_DUP_QUIET_MS" to LinkConf.T_DUP_QUIET_MS, "T_ID_RETRY_MS" to LinkConf.T_ID_RETRY_MS, "T_CUT_RETRY_MS" to LinkConf.T_CUT_RETRY_MS, "T_AWAKE_MS" to LinkConf.T_AWAKE_MS, "T_AWAKE_STALE_MS" to LinkConf.T_AWAKE_STALE_MS,
             "LP_RTT_N" to LinkConf.LP_RTT_N.toLong(), "DUP_RSSI_DB" to LinkConf.DUP_RSSI_DB.toLong())
         assertEquals(mias.keys, conf.keySet(), "las constantes del gemelo y las de LinkConf.kt no son las mismas")
@@ -112,6 +112,28 @@ class LinkFsmTest {
     }
 
     /** Contraprueba de la clave: dos formas de escribir la misma dirección NO crean dos enlaces. */
+    /** S23e (#48, CAMBIOS 5009bf8): el acuse de una escritura NO entra a LinkFsm (ni oído ni gracias): la escritura de la propia `lp`
+     *  reiniciaría las gracias en cada pregunta y el tope nunca llegaría (par con la app congelada y la radio viva = medio muerto). */
+    @Test fun escrituraNoEntraALinkFsm() {
+        val src = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginGatt.kt").readText()
+        val i = src.indexOf("override fun onCharacteristicWrite("); assertTrue(i > 0)
+        val cuerpo = src.substring(i, src.indexOf("override fun ", i + 10))
+        assertFalse(cuerpo.contains("LinkHost."), "onCharacteristicWrite no debe avisar a LinkHost")
+    }
+
+    /** F1 E2b (#48): el wakelock «nexo:lp» se toma solo con una pregunta en vuelo y se suelta con la respuesta o el corte. */
+    @Test fun lpEnVueloParaElWakelock() {
+        val f = LinkFsm("nxaaaaaaaa"); val mac = "AA:AA:AA:AA:AA:02"
+        assertFalse(f.lpInFlight())
+        f.sync(ins(JSONArray("""[{"mac":"$mac","connected":true,"subscribed":true,"mtu":247,"coded":false,"nx":"nxbbbbbbbb"}]""")), emptyList(), 1000)
+        assertTrue(f.lpInFlight(), "al verificar sale una lp: CPU despierta")
+        f.lpAck(mac, "00000001", "ok", true, 1100)
+        assertFalse(f.lpInFlight(), "la respuesta suelta el wakelock")
+        f.tick(16100); assertTrue(f.lpInFlight())
+        f.tick(22100); f.tick(28100)
+        assertFalse(f.lpInFlight(), "par muerto: tras el corte no queda lp en vuelo")
+    }
+
     @Test fun unaClavePorDireccion() {
         val f = LinkFsm("nxaaaaaaaa")
         f.connected("c", "AA:BB:CC:DD:EE:07", 1000); f.connected("c", "aabbccddee07", 1001)

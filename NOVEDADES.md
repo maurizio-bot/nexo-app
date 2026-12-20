@@ -7,6 +7,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Arreglado: con la pantalla apagada, un contacto por Bluetooth que dejó de responder ya no se queda «conectado» sin fin: se nota en segundos y el mensaje sale por otro camino.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
@@ -22,43 +23,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Mejora interna: con la pantalla apagada, la conexión por Bluetooth y los relés de internet detectan antes que el otro dejó de responder (sin cambios visibles).
+</es-419>
+<it-IT>
+- Miglioramento interno: a schermo spento, la connessione Bluetooth e i relay internet rilevano prima che l'altro non risponde più (nessuna modifica visibile).
+</it-IT>
+<en-US>
+- Internal improvement: with the screen off, Bluetooth and internet relays notice sooner when the other side stops responding (no visible change).
+</en-US>
+<fr-FR>
+- Amélioration interne : écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus (aucun changement visible).
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3541 (20-12-2026)
+<es-419>
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.
 - Un mensaje viejo que no salió queda como «No se entregó»; «Intentar ya» lo vuelve a mandar.
 - Saltar a un mensaje viejo de un chat largo ya no traba la pantalla.
 - Si un vídeo no se puede leer del teléfono, la burbuja lo dice y puedes reintentar.
 - Un adjunto dañado ya no se guarda ni queda pendiente para siempre.
 </es-419>
-<it-IT>
-- Gruppi: toccando la spunta del tuo messaggio vedi «Arrivato a N di M» e a chi.
-- Un messaggio vecchio non partito resta «Non consegnato»; «Riprova ora» lo rimanda.
-- Saltare a un messaggio vecchio in una chat lunga non blocca più lo schermo.
-- Se un video non si può leggere dal telefono, la bolla lo dice e puoi riprovare.
-- Un allegato danneggiato non viene più salvato né resta in sospeso per sempre.
-</it-IT>
-<en-US>
-- Groups: tap the check mark on your message to see "Delivered to N of M" and to whom.
-- An old message that didn't go out stays "Not delivered"; "Try now" sends it again.
-- Jumping to an old message in a long chat no longer freezes the screen.
-- If a video can't be read from the phone, the bubble says so and you can retry.
-- A damaged attachment is no longer saved or left pending forever.
-</en-US>
-<pt-BR>
-- Grupos: ao tocar no visto da sua mensagem você vê «Chegou a N de M» e a quem.
-- Uma mensagem antiga que não saiu fica «Não entregue»; «Tentar agora» a reenvia.
-- Pular para uma mensagem antiga num chat longo não trava mais a tela.
-- Se um vídeo não puder ser lido do celular, o balão avisa e você pode tentar de novo.
-- Um anexo danificado não é mais salvo nem fica pendente para sempre.
-</pt-BR>
-<fr-FR>
-- Groupes : en touchant la coche de ton message tu vois « Arrivé à N sur M » et à qui.
-- Un vieux message non parti reste « Non distribué » ; « Réessayer » le renvoie.
-- Sauter à un vieux message d'une longue discussion ne bloque plus l'écran.
-- Si une vidéo ne peut pas être lue depuis le téléphone, la bulle le dit et tu peux réessayer.
-- Une pièce jointe abîmée n'est plus enregistrée ni laissée en attente pour toujours.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3536 (16-12-2026)
 - Grupos: al tocar la palomita de tu mensaje ves «Llegó a N de M» y a quién.

@@ -70,3 +70,36 @@ internal fun NexoBlePlugin.xferAwakeHold(on: Boolean) {
         } catch (e: Exception) { Log.w(TAG, "xferAwakeHold: ${e.message}") }
     }
 }
+
+// ===== F1 E2b (#48, diseño F1_oir_al_otro.md «E2b», CONF validador): con la CPU dormida el reloj del Handler (uptime) no avanza, y
+// el plazo de una pregunta `lp` solo se evaluaba al siguiente despertar, siempre «tarde» (gracia por salto): un par muerto seguía
+// «listo» decenas de minutos. Mientras haya una `lp` en vuelo se mantiene la CPU despierta con plazo DURO (T_VERIFY_SLOW + 2 s, ≤ 20 s)
+// para que el plazo venza a tiempo en el MISMO despertar; se suelta en cuanto no queda ninguna (respuesta ~100 ms, oído o corte).
+// Un lock para todo el proceso (no un campo del plugin): una instancia retirada no deja nada tomado más allá del plazo duro.
+internal object LpWake {
+    const val HOLD_MS = LinkConf.T_VERIFY_SLOW_MS + 2_000L
+    @Volatile var lock: android.os.PowerManager.WakeLock? = null
+    @Volatile var held = false
+    val tope = LpWakeTope()
+    @Volatile var n = 0; @Volatile var negadas = 0; @Volatile var logAt = 0L   // medido (CONF m2): resumen en el registro cada ≥ 10 min
+}
+
+internal fun NexoBlePlugin.lpWakeHold(on: Boolean) {
+    // se toma al PRIMER `lp` en vuelo; solo se vuelve a tomar si su plazo duro ya venció y sigue habiendo `lp` (la cadena acaba en corte)
+    if (on == LpWake.held && (!on || LpWake.lock?.isHeld == true)) return
+    synchronized(LpWake) {
+        val ctx = appCtx ?: return
+        try {
+            val wl = LpWake.lock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:lp").also { it.setReferenceCounted(false); LpWake.lock = it }
+            if (on) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                val ok = LpWake.tope.tomar(now)
+                if (ok) { wl.acquire(LpWake.HOLD_MS); LpWake.n++ } else LpWake.negadas++
+                if (now - LpWake.logAt >= 600_000L) { LpWake.logAt = now; nlog()?.add("INFO", "LINK", "wakelock de lp (≤ ${LpWake.HOLD_MS / 1000} s): ${LpWake.n} tomas, ${LpWake.negadas} negadas por tope ${LpWakeTope.MAX_POR_HORA}/h") }
+                if (!ok) return
+            } else if (wl.isHeld) wl.release()
+            LpWake.held = on
+        } catch (e: Exception) { Log.w(TAG, "lpWakeHold: ${e.message}") }
+    }
+}
