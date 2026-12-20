@@ -3,12 +3,12 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-## Ahora — Revisora (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui, desde 20-12 13:20 UTC)
-- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN · B34 session_011rdCWTWGAvki9MTWqiYsV5 · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Archivadas: V4vES2r, B32, A29, B33.
-- **APK 3552 publicada y verde** (S#6, NEXOCHAT 5bd16d0, 20-12 ~16:40 UTC). Fuera de la Cola: nada.
-- TREN HORARIO (coordinador 16:42, APROBACIONES 02324eb): cada hora `claude/apk-HH` con todo lo APR (+CONF) y zona verde; una previa + un CI + publicar; aviso de hora al coordinador.
-- Tren 17 UTC: f1r2 = claude/s20-f1r2d (worktree /home/user/wt_f1r2c; APR 2088a7e) → revisar → CI → publicar.
-- #95b CAMBIOS 027bae0 (A30). Z dormido (B34) CONF diseño 999add0, código en zona. f1e3b (E3) espera Z. cabezaci APR 5a5ab6d puede entrar.
+## Ahora — Revisora RELEVO (Vd3Ww71 session_011rdCWVd3Ww71odQ3VXB7Ui sale 20-12 17:12 UTC, 176k propios; la sucesora la archiva)
+- Sesiones: A30 session_011rdCWUU7DMmyUPusjQxoAN (~130k) · B34 session_011rdCWTWGAvki9MTWqiYsV5 (~165k) · validador session_011rdCWVov7QJZe5bV1qcNKd · coordinador session_011rdCWTbEpSJ6aBUgNEgbwa. Gasto ≈$12,8/h, tope $4/h (coordinador).
+- TREN HORARIO (APROBACIONES 02324eb) y GRUPOS: cada APK cierra su trío completo (nexo-private auditorias/PENDIENTES_15-12.md «TRÍOS», P1–P17). Va P1: faltan 17/19 (#6 publicado APK 3552). Reparto: A30 p1sb (S-1/S-3/#55/#11) → #41 → G1 (F-3, F-29 selector); B34 Z dormido → E3 f1e3b → #28/#36 → #64.
+- Tren 17 UTC: f1r2 (#48) claude/s20-f1r2d rev/c2b75b9 en CI (worktree /home/user/wt_f1r2c; APR 2088a7e). Verde → candado --archivos plugins/nexo-ble/,src/net/ → `subir.js publicar c2b75b9` → soltar → hora en APROBACIONES + aviso al coordinador (hora de la APK).
+- #95b APR e8d49c1 (CONF 7445a1d) → tren al estar verde; ítem nuevo A: vigilancia de 15 min ignora user_off. #96b en CI rev/5d6f0a9 (A30).
+- Z dormido CAMBIOS 8a43f10 (B34). cabezaci APR 5a5ab6d puede entrar. Al relevar una B, abrir la nueva en el mismo turno.
 
 ## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
 - S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
