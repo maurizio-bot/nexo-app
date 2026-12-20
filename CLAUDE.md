@@ -1,4 +1,4 @@
-**Regla de Maurizio, sin excepciones: revisora, A, B, validador y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Entre sesiones: send_message, commits, TRASPASO.md y docs/APROBACIONES.md. Gancho Stop de silencio en `.claude/settings.json`.**
+**Regla de Maurizio, sin excepciones: revisora, A, B, validador y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Entre sesiones: send_message, commits, TRASPASO.md y docs/APROBACIONES.md. Gancho Stop de silencio en `.claude/settings.json`. [candado: tests/sim/gancho_silencio.js]**
 
 # NEXO / Nexbeat — reglas VIGENTES (lo histórico: `docs/historial/CLAUDE_hasta_14-12.md`, solo con grep si hace falta)
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/nexo-ble`). Sesiones, pruebas y subida: `docs/REVISION.md`;
@@ -7,7 +7,8 @@ lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UN
 contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, despertador). Aquí solo el «qué».**
 
 ## Siempre
-- **Todo en español**, en silencio. Horas en hora de México (UTC−6). Modelo: solo Fable u Opus.
+- **Todo en español**, en silencio. Horas en hora de México (UTC−6). Modelo: solo Fable u Opus (también relevos;
+  `freno_ctx.js --arranque --modelo` sale ≠0 con otro) [candado: tests/sim/freno_ctx.js].
 - **Nexbeat = TODOS los caminos** (BT, Wi-Fi, Wi-Fi Direct, internet, puente…): nunca cerrar ni recortar caminos; se mide si cada uno
   FUNCIONA para arreglarlo; cambiar de camino solo con causa medida; que el mensaje llegue manda sobre el ahorro.
 - **Lo que el dueño reporta de pruebas reales es un hecho.** Ante una falla: causa raíz y solución robusta; el parche al final y dicho así.
@@ -19,11 +20,11 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
 
 ## FOCO (dueño 14-12, 44 % del plan semanal sin cerrar nada grande) — manda sobre todo lo de abajo
 1. **Solo** cerrar 14 y 15 completos y los chicos 8, 9 y 12. Congelado hasta cerrar 14 y 15: 17, sin clave por NET, cola S, mejoras,
-   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
+   refactors, herramientas nuevas (lo ya verde + APROBADO se publica). Guarda [candado: tests/sim/subir.js]: `subir.js revisar` niega ramas fuera de `docs/FOCO.txt` (guardas en `claude/huella-sin-tools`, entran sin rev/* verde esperando).
 2. **Una sola rama EN CI por ejecutor**; mientras corre, el ejecutor sigue programando el siguiente pendiente del FOCO (nunca ocioso
    esperando CI; regla 13-12 16:38). Nada especulativo ni fuera del FOCO. **APK juntadas:** ver FOCO 13 (todo lo verde + APR por APK),
    cada una con su zona local verde antes de juntarlas. Nada de trenes grandes.
-3. **Espera de CI: UN send_later de ≥ 15 min** (solo para CI; la zona avisa sola al terminar, ver skill `subir`); ningún turno de sondeo.
+3. **Espera de CI: UN send_later de ≥ 15 min** [candado: tests/sim/gancho_reglas.js] (solo para CI; la zona avisa sola al terminar, ver skill `subir`); ningún turno de sondeo.
 4. **Subagentes (regla única, ver 21):** lectura, búsqueda y logs de CI/zona con `model: haiku` (sonnet si no basta), devuelven ≤ 25–30
    líneas; Kotlin y revisión de diff en Opus. Solo si ahorran contexto.
 5. **Validador solo para la seguridad de 14 y 15.**
@@ -49,8 +50,8 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    quien lleve > 10 min sin línea. (e) Menos gasto: arranque ligero, lecturas con subagentes (FOCO 4) ≤ 25 líneas, sin releer lo
    aprobado, relevo solo al tope (240k totales revisora, 250k A/B).
 12. **PRESUPUESTO (dueño 15-12 13:31 por coordinador):** plan semanal en ~75 %, renueva dom 20-12 02:00 MX: ~0,22 %/h de media
-   (hoy 1–2 %/h: bajar 4–8×). (a) Pendientes S y F en orden estricto de gravedad: lo más grave hecho primero. (b) Relevos de A y B
-   arrancan en sonnet; revisora y validador en opus; el validador solo trabaja con «PIDE CONF». (c) Revisar solo el diff y sus pruebas;
+   (hoy 1–2 %/h: bajar 4–8×). (a) Pendientes S y F en orden estricto de gravedad: lo más grave hecho primero. (b) Toda sesión (A, B,
+   revisora, validador y relevos) en Opus o Fable (`freno_ctx.js --arranque --modelo`; 20-12: una sola versión); el validador solo trabaja con «PIDE CONF». (c) Revisar solo el diff y sus pruebas;
    nada de archivos completos ni re-revisar lo aprobado; subagentes solo si ahorran contexto (≤ 25 líneas). (d) CI solo con zona verde;
    cero reintentos a ciegas. (e) send_later ≥ 15 min; mensajes entre sesiones de una línea. (f) Cada línea de estado lleva el ctx; el
    coordinador mide el gasto cada hora.
@@ -59,7 +60,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    CI; lista de lotes por gravedad en TRASPASO. (b) Cada APK lleva TODO lo verde + APR (mín. 1 S y 1 F si existen), cada ~60–90 min; no
    se espera pareja. (c) Prohibido sleep/poll en bash dentro del turno: zona en segundo plano (su aviso de fin despierta; sin send_later
    para zona) y send_later ≥ 15 min solo para CI; fin con «.». (d) CONF por lote y solo seguridad, cripto y caminos (UI pura sin
-   caminos no pide); un PIDE CONF por APK. (e) Revisar solo el diff nuevo. (f) Relevos A/B en sonnet, arranque con TRASPASO «Ahora» +
+   caminos no pide); un PIDE CONF por APK. (e) Revisar solo el diff nuevo. (f) Relevos A/B en Opus/Fable, arranque con TRASPASO «Ahora» +
    su lote. (g) Aviso de APK publicada al coordinador: número, ítems, F hechos/31, S hechos/26, ctx. (h) Si no alcanza: lotes
    restantes × costo medio al coordinador; el dueño corta por gravedad. Nada de bajar pruebas ni robustez.
 14. **INTEGRACIÓN Y DISEÑO PRIMERO (dueño 16-12 01:55 UTC por coordinador):** terminar L1–L9 sin rojos ni retrabajo. (a) Todo lote
@@ -100,7 +101,7 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    y validador en el mismo turno en que la escribe, y vigila que la cumplan. Nunca pide al dueño ni al coordinador que avise a nadie.
 21. **GASTO SEGÚN DOCS OFICIALES (dueño 20-12 22:16 UTC por coordinador):** (1) procedimientos en skills (`relevo`, `subir`, `cruce`):
    CLAUDE.md solo el «qué». (2) Zona en segundo plano: su aviso de fin despierta; send_later solo para CI (≥ 15 min). (3) Gancho
-   PreToolUse `tests/sim/gancho_recorte.js` recorta a 100 líneas la salida de zona.js, gradle y logs de CI sin tubo propio. (4) Subagentes:
+   PreToolUse [candado: tests/sim/gancho_recorte.js] recorta a 100 líneas la salida de zona.js, gradle y logs de CI sin tubo propio. (4) Subagentes:
    lectura/búsqueda/logs con haiku; Kotlin y revisión en Opus. (5) Cero acuses de recibo ni «visto» (18 a). (6) `/effort` por paso no se
    puede cambiar dentro de una sesión: el esfuerzo se fija al abrirla.
 
@@ -110,7 +111,14 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
    bisección por ítem, revierte solo ese y sigue; un rojo nunca frena el tren. (3) Hora fija: a los :40 la revisora junta todo lo de CI
    verde + APR, zona + CI, y publica a la hora en punto; si a los :40 no hay nada nuevo verde, aviso al coordinador y reasigna para la
    hora siguiente. (4) Ítems ≤ 45 min: A y B parten lo más grande en piezas que se prueben solas. (5) Cada hora al coordinador: número de
-   APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`.
+   APK (gh api releases), qué llevó, qué quedó fuera y por qué. Procedimiento: skill `subir`. PRUEBA (dueño 20-12 17:35 MX): hasta 21-12
+   01:00 UTC el tope de 16/19 es $15/h total ($3,75 por sesión, `freno_ctx.js` ya lo aplica); después vuelve a $4/h.
+23. **NADA SE PRUEBA DOS VECES (dueño 20-12 17:38 MX por coordinador; regla 14-12 reforzada; completa reuso_ci y 22):** (1) el
+   validador revisa solo el diff nuevo desde su último CONF (`node tools/conf_diff.cjs <ítem> <sha>`) [candado: tools/conf_diff.cjs]; (2) la zona del tren corre solo las pruebas de los ítems cuyo árbol cambió al
+   combinarse y reusa el veredicto del resto (sello por sha/huella); (3) un sha o huella con CI verde no se relanza (`subir.js revisar` lo
+   niega y manda a publicar); (4) tras un rojo solo se reprueba lo rojo y lo que depende de ello (reuso_ci por parte). (5) Toda regla
+   comprobable lleva la marca «candado» con su script y su fila en `docs/CANDADOS.md` (lo vigila `tests/sim/reglas.test.js`; CI rojo si falta); (2), (3) y el «solo
+   relanzar tras rojo con commit nuevo» son de A35 (subir.js/zona.js) y se marcan al entrar.
 ## Roles y sesiones
 - **Una revisora, una A, una B** (nunca dos); validador `session_011rdCWTQZcZRx52P4Hw5qwB`; coordinador = sesión del dueño que manda órdenes.
 - **A = actualizaciones** (chicos/medianos, uno por APK; S-cola de seguridad); **B = grandes** (14 → 17 → 15 → 16: diseño → revisora →
@@ -119,22 +127,23 @@ contexto), `subir` (probar y subir, candado, tren, CI rojo), `cruce` (anillo, de
   de red necesitan además CONFIRMADO del validador; textos y UI, solo su APROBADO. Da trabajo al instante a quien no lo tenga y despierta
   a quien lleve > 10 min sin actividad (detalle: skill `cruce`).
 - **Cruce en anillo (dueño 20-12 13:10 MX, permanente):** revisora → A → B → validador → revisora; al cerrar cada turno, `tools/cruce.cjs`
-  sobre la siguiente; solo hay mensaje si hay falla. Ver skill `cruce`.
-- **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos). Medir con `node tests/sim/freno_ctx.js`,
+  sobre la siguiente [candado: tools/cruce.cjs]; solo hay mensaje si hay falla. Ver skill `cruce`.
+- **Relevo SOLO a 240k TOTALES (revisora) y 250k TOTALES (A/B)** (= 140k/150k propios con ~100k fijos). Medir con `node tests/sim/freno_ctx.js` [candado: tests/sim/freno_ctx.js],
   nunca estimar; antes del tope nadie se releva (`tests/sim/frenotope.js` lo vigila). Procedimiento de relevo: skill `relevo`.
 - **Arranque ligero (meta ≤ 40k al empezar; coordinador 20-12):** CLAUDE.md ya viene cargado; leer SOLO el bloque de tu rol de TRASPASO y
-  `docs/FOCO.txt`; lo demás, por grep. Guarda: `tests/sim/arranque_ligero.js`. Comandos exactos y TRASPASO: skill `relevo`.
+  `docs/FOCO.txt`; lo demás, por grep. Guarda [candado: tests/sim/arranque_ligero.js]. Comandos exactos y TRASPASO: skill `relevo`.
 - **Presupuesto de contexto de A y B: ≤ 50k propios por hora:** subagente para explorar y leer logs, `grep -n` + `sed -n` ≤ 40 líneas,
   Edit mínimo, mensajes de una línea. Los 5 puntos de lectura: skill `relevo`.
 - **Gasto:** máx. 11 % del límite semanal por día; se ahorran tokens, no minutos de CI; nunca parar por ahorrar.
 
 ## Probar y subir (procedimiento completo: skill `subir`)
 - **Pruebas locales SOLO `cd /home/user/nexo-app && node tests/sim/zona.js`** (en segundo plano; corre además las estáticas baratas); el CI de
-  `rev/*` (`subir.js revisar`) corre todo; NEXOCHAT solo publica. Fuera de zona, prepush/ci/fenix salen con error (`tests/sim/solo_ci.js`).
+  `rev/*` (`subir.js revisar`) corre todo; NEXOCHAT solo publica. Fuera de zona, prepush/ci/fenix salen con error [candado: tests/sim/solo_ci.js].
 - **Ciclo:** roja → zona verde → commit → NOVEDADES → candado → `subir.js revisar` → soltar candado → `send_later` ≥ 15 min solo para el CI →
   siguiente pendiente. Verde + APROBADO (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar. Candado solo para
   revisar/publicar. Sin trenes grandes. CI rojo: causa raíz y prueba roja primero, arreglo en commit NUEVO (sin amend). Nada espera en bucle.
-- Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT. No usar `npm run build:web` (borra `dist/`).
+- Solo docs/herramientas que no tocan la app: `[skip ci]` y push directo a NEXOCHAT; rev/*, CI y app solo por subir.js [candado: tests/sim/gancho_push.js];
+  APR de código con «roja <sha7>» y «zona <sha7>» [candado: tests/sim/aprobaciones.js]. No usar `npm run build:web` (borra `dist/`).
   Base estable: build 2882 (`base-estable-2882`); app cerrada + pantalla apagada: 2823 (`base-estable-2823`, no tocar).
 
 ## Diagnósticos

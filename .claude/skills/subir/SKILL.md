@@ -13,6 +13,9 @@ description: Usar al probar con zona.js, hacer commit, subir una rama rev/* con 
   `subir.js revisar` → soltar candado → `send_later` (≥ 15 min) para el aviso del CI (quien no pueda, se lo pide a la revisora) → al
   instante el siguiente pendiente. Verde + APROBADO (+ CONFIRMADO si toca) → candado → `subir.js publicar <sha>` → soltar → hora en
   APROBACIONES; APK verde → TRASPASO y AREAS en ≤ 15 min.
+- **Línea de APR de código (revisora, desde 20-12 23:45 UTC; candado `tests/sim/aprobaciones.js`, el gancho de push la niega sin ellas):**
+  `- DD-MM HH:MM UTC · Revisora <id> · **<ítem> <sha7> (<rama>) · APROBADO.** roja <sha7> · zona <sha7> verde · conducta: <conectividad|seguridad> — <qué cambia>`
+  (roja = commit de la prueba roja ANTES del arreglo; zona = sha cuya zona combinada salió verde). Diseño, CAMBIOS y CONF no la llevan.
 - **Candado B7 (`candado.js`, máx. 3 patrones por paquete, dueño 20-12): se toma SOLO para `subir.js revisar`/`publicar` y se suelta al instante;**
   zona y código en worktree propio sin candado (paro de CI del 14-12 07:19–07:46).
 - **Sin trenes grandes:** cada verde + APROBADO se publica en ese momento (todo lo listo, ver FOCO 13); cada ~60–90 min entre APK (si pasa, la revisora anota causa y arreglo).
