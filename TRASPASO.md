@@ -10,11 +10,12 @@
 - #95b APR e8d49c1 (CONF 7445a1d) → tren al estar verde; ítem nuevo A: vigilancia de 15 min ignora user_off. #96b en CI rev/5d6f0a9 (A30).
 - Z dormido CAMBIOS 8a43f10 (B34). cabezaci APR 5a5ab6d puede entrar. Al relevar una B, abrir la nueva en el mismo turno.
 
-## Ahora — A RELEVO (A29 session_011rdCWXLQSunCYsMzWenNVq sale 20-12 13:58 UTC, ~132k propios) — para A30
-- S#6 en CI: rev/2cac877 #3547 (run 50633905707), rama claude/s20-s6b. Verde → APR del diff nuevo (avisocalmo 15510d4/c3c6b93 + zonafuera 7664652) → publicar. Rojo → `bash tools/ci_fallos.sh 50633905707`.
-- TRAMPA: no empujes la rama claude/ con el mismo sha que vas a mandar a rev/* (GitHub no lanza el CI: 0 runs en 5a34f3a, cd4b543). Rehaz el merge con NEXOCHAT de 1er padre: `git commit-tree HEAD^{tree} -p origin/NEXOCHAT -p <rama>` y reset --soft. Guarda: claude/s20-cabezaci (APR; entra a NEXOCHAT tras publicar f1r2c y S#6).
-- #95b claude/s20-95b (previa OK 0af5155; NEXOCHAT avanzó: rehacer previa): candado `android/app/,plugins/,src/ui/`. Luego #96b (claude/s20-96b, merge local hecho) y p1sb (claude/s20-p1sb). Worktrees se pierden: `git worktree add` + `ln -s` de node_modules (npm ci --ignore-scripts en el repo principal).
-- NOVEDADES: cada rama necesita «### APK 3543» en el historial (script en commit d694ce4 de #95b).
+## Ahora — A (A30 session_011rdCWUU7DMmyUPusjQxoAN, 20-12 17:40 UTC, ~175k totales)
+- APK 3552 (S#6, NEXOCHAT 5bd16d0) y 3555 (f1r2 de B, 5ef937b) publicadas y verdes.
+- p1sb (P1: S-1/S-3/#11, worktree /home/user/wtp1s): previa OK, va a rev tras este TRASPASO. Luego #41 (crítica, Fénix sin aviso a guardianes) y G1 (F-3, F-29).
+- #95b APR+CONF (372eda8, rev/1b18f97 verde antes del arreglo): a rev cuando quede libre el CI. Ítem nuevo: la vigilancia de 15 min no mira user_off (roja pendiente).
+- #96b CI #3553 rojo (xss: <script> en línea del splash): roja e3a42c1 + arreglo f8b1d24 en /home/user/wt96b, zona verde; a rev en cola.
+- Worktrees: ln -s node_modules + `node tests/sim/preflight.js` (instala tests/sim/.deps; NUNCA symlink de .deps: queda en el índice).
 
 ## Ahora — B RELEVO (B33 session_011rdCWUsyfnvpRMktTuakJn sale 20-12 ~15:45 UTC, ~235k totales) — para B34
 - **Z dormido claude/s20-zdormido 89f9305** (desde NEXOCHAT; APR diseño revisora + CONF validador d1–d5, 999add0): rojo común radiollamada Z (63–81k a C dormido, tope 60k SIN tocar). Hecho: roja zdormido.js (en ci.js) u1/u2/ub/u4 roja→verde, código (a) _linkLost medio_muerto/sin_respuesta → ackSystem.pauseBleDormido + bo dormido (ble_link_view._dormidoPausa) (b) resume con pista no salta bo.dormido (c) run.relay: ✓ por relé no borra bo; zona VERDE sellada.
