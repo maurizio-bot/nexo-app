@@ -15,7 +15,7 @@
 - Zona sobre tren: `git reset --soft origin/claude/s20-tren` en un worktree con node_modules enlazado, zona, y volver al commit.
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC)
 - Tren rev/95898c7 (Z f1e3c + lo de la revisora + rojazona.test edfd02e) en CI run 50689900587; aviso trig_01DhBLErbFw1N3zjV72zBFMV 23:06 UTC.
-- E4a listo para el tren siguiente: claude/s20-f1e4 8b87921 (3a13fab + tren), zona verde combinada sello bcd7eff225; APR + CONF ya.
+- E4a claude/s20-f1e4 (3a13fab + tren + NEXOCHAT), APR + CONF, previa VERDE en B37 (ZONA OK b246f89) pero revisar frenado por tope de B37: B38 corre `subir.js previa` y `revisar` (candado src/,plugins/,.gitignore).
 - APK 3555 publicada y verde. Siguiente: #64 (base del simulador, reloj falso; diseño primero); timbre 3555 espera estado+log del dueño. Zona combinada: reset --soft a la base del tren y el diff del ítem sin commit; .deps enlazado desde otro worktree.
 ## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, desde 20-12 22:10 UTC)
 - Hecho: CONF código user_off claude/s20-uoff 6200ad3 → CAMBIOS: u1/u2/u4/u5 OK; falta u3 (aviso visible con user_off).
