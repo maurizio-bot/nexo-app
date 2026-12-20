@@ -77,8 +77,7 @@ export function endSelect() {
   var mc = _container();
   if (mc) mc.removeEventListener('scroll', _placeStrip);
   _bubbles().forEach(function(b) { b.classList.remove('msg-selected'); });
-  _dropStrip();
-  var bar = _bar; _bar = null; _menuEl = null;
+  var bar = _bar; _bar = null; _menuEl = null; _strip = null;
   if (bar && bar.parentNode) bar.remove();
   try { document.body.classList.remove('nx-selecting'); } catch (e) {}
   return true;
@@ -194,7 +193,6 @@ function _render() {
     var acts = _bar.querySelector('.nx-sel-acts');
     if (!acts) return;
     var box = document.createElement('div');
-    _dropStrip();
     if (list.length === 1) _single(box, s, list[0]); else _multi(box, s, list);
     while (acts.firstChild) acts.removeChild(acts.firstChild);
     acts.appendChild(box);
@@ -225,9 +223,7 @@ function _single(box, s, msg) {
       rb.addEventListener('click', function(ev) { ev.stopPropagation(); ev.preventDefault(); var cid = s.cid; endSelect(); _reactTo(cid, id, e); });
       strip.appendChild(rb);
     });
-    // 3555 (dueño 20-12): las reacciones van en <body>, no dentro de la barra: un ancestro con transform/filtro (p. ej. la animación nxUp
-    // de nexo_theme.css sobre #nexo-msg-menu > div) convierte su position: fixed en relativa a ese ancestro y la fila caía sobre la barra
-    document.body.appendChild(strip);
+    box.appendChild(strip);
     _strip = strip;
   } else _strip = null;
 }
@@ -236,6 +232,7 @@ function _single(box, s, msg) {
 function _multi(box, s, list) {
   box.id = 'nexo-select-actions';
   box.className = 'nx-sel-grid';
+  _strip = null;
   if (list.some(function(m) { return _copyable(m).trim() !== ''; })) box.appendChild(_btn(t('chat_copy', '⧉  Copiar'), 'mm-copy', _copy, false, 'nexo-select-copy'));
   if (list.every(_canPick)) box.appendChild(_btn(t('chat_forward', '↪  Reenviar'), 'mm-forward', _forward, false, 'nexo-select-forward'));
   if (list.every(canStar)) {
@@ -245,12 +242,7 @@ function _multi(box, s, list) {
   box.appendChild(_btn(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', _delete, true, 'nexo-select-delete'));
 }
 
-function _dropStrip() {
-  var st = _strip; _strip = null;
-  if (st && st.parentNode) st.remove();
-}
-
-// Las reacciones rápidas, justo arriba del mensaje marcado (o debajo si no cabe arriba); nunca encima de la barra de abajo
+// Las reacciones rápidas, justo arriba del mensaje marcado (o debajo si no cabe arriba)
 function _placeStrip() {
   var st = _strip;
   if (!st || !st.isConnected || !_sel) return;
@@ -260,13 +252,8 @@ function _placeStrip() {
   var vw = (window.innerWidth || 360), w = 6 * 44 + 16;
   var hd = document.getElementById('chat-header'), minTop = 8;
   try { if (hd) minTop = Math.max(8, hd.getBoundingClientRect().bottom + 6); } catch (e) {}
-  var h = 50, maxTop = (window.innerHeight || 640) - h - 6;
-  try { var sr = st.getBoundingClientRect(); if (sr.height > 0) h = sr.height; if (_bar) maxTop = _bar.getBoundingClientRect().top - h - 6; } catch (e) {}
-  var top = r.top - h - 6;
+  var top = r.top - 56;
   if (top < minTop) top = r.bottom + 6;
-  // 3555 (dueño 20-12): debajo del mensaje caía sobre las acciones de la barra; ahora se queda siempre por encima de ella
-  if (top > maxTop) top = Math.max(minTop, Math.min(maxTop, r.top - h - 6));
-  if (top > maxTop) top = maxTop;
   var own = b.classList.contains('own');
   var left = own ? r.right - w : r.left;
   left = Math.max(8, Math.min(vw - w - 8, left));
