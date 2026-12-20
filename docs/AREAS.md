@@ -17,6 +17,7 @@ Paquete = una zona, una idea, ≤ ~1 h, hasta la APK verde. **Costo** ≈ horas 
 solo; **[dueño: …]** se anota en «Esperando al dueño» del TRASPASO y se pasa al siguiente. Al cerrar uno: borrarlo de aquí y mover su
 línea del área a «En prueba»/«Hecho».
 
+**En prueba (APK 3555, 20-12):** f1r2 (B): con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
 **En prueba (APK 3552, 20-12):** S#6 ✅ tu copia en Google ya no se abre con un solo contacto (Shamir, guardianes); avisos «Crea/Cambia tu PIN» esperan calma y van debajo de la llamada.
 **En prueba (APK 3543, 20-12):** #91 ya no sale el aviso vacío «Puede haber mensajes nuevos» (solo con mensaje real).
 
