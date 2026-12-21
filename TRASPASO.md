@@ -3,7 +3,7 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWX4S1gbiXPNEohmkHG → A session_011rdCWV6TWDdT8vQkpYMrRS → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWXnLRKKp9FnymDgVrd → A session_011rdCWV6TWDdT8vQkpYMrRS → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 - APK 3555 publicada y verde (nightly-3555, 20-12); lo publicado fuera de la Cola.
 ## Ahora — Revisora (X4S1 session_011rdCWX4S1gbiXPNEohmkHG, 21-12 01:37 UTC; relevo ~03:20 tras revisar tren4p5)
 - APK: claude/s21-tren4p5 74af9b5 (tren4 + P5·S5 + NEXOCHAT; P3·S3 fuera por rojos #3563 → A38) — su ROJA OK f8af023 ya salió; la sucesora corre `subir.js previa` en su contenedor (el sello es local) → candado → revisar → CI → publicar con «rev/<sha7> conducta: seguridad — …» → número real al coordinador (session_011rdCWT7YC542QpMxZZ27D7 terminó: avisar al dueño por el que abra).
