@@ -1,5 +1,6 @@
 import com.nexo.ble.BigFile
 import com.nexo.ble.BigFin
+import com.nexo.ble.BigHs
 import com.nexo.ble.BigNet
 import com.nexo.ble.BigPipe
 import com.nexo.ble.BigReader
@@ -213,5 +214,42 @@ class BigTailTest {
         assertEquals(BigFin.Fin.ESPERA_H, BigFin.decidir(esperaH = true, h = null, trasRecibir = true))
         assertEquals(BigFin.Fin.NADA, BigFin.decidir(esperaH = true, h = null, trasRecibir = false))
         assertEquals(BigFin.Fin.PONER_H, BigFin.decidir(esperaH = true, h = "aa".repeat(32), trasRecibir = false))
+    }
+
+    // Frío F-7a, hallazgo 1: reintento ya con el .enc entero (sin tail) a un receptor de tubería que aún no tiene el h: confirma con 2
+    // y eso es «llegó todo, falta el h» (false), no «sin confirmación»
+    @Test fun f1_reintentoSinTailConHPendienteNoEsError() {
+        val dir = createTempDir(); val key = BigFile.key("a1".repeat(32)); val data = Random.nextBytes(2 * R + 7)
+        val src = tmp(); val tail = BigTail(BigFile.encLen(data.size.toLong())); cifrar(src, key, "f1", data, tail).join()
+        val pipe = BigPipe(key, tail.len, BigFile.recs(data.size.toLong()), RUN) { null }
+        val dest = File(dir, "f1.enc")
+        val server = ServerSocket(0, 5, InetAddress.getLoopbackAddress())
+        val rx = thread { server.use { s -> s.accept().use { c -> BigNet.receive(c, "f1", "tk", dest, BigFile.MAX_BYTES * 2, pipe = pipe) } } }
+        val r = Socket(InetAddress.getLoopbackAddress(), server.localPort).use { BigNet.send(it, "f1", "tk", src) }
+        rx.join()
+        assertEquals(false, r); assertTrue(BigPipe.esperaH(File(dest.path + ".part")))
+    }
+
+    // Frío F-7a, hallazgo 2: el h que llega por 'bh' (aún sin oferta o sin .part) queda en disco, no solo en memoria: sobrevive a que muera el proceso
+    @Test fun f2_hGuardadoSobreviveAReiniciar() {
+        val dir = createTempDir(); val h = "c3".repeat(32)
+        BigHs(dir).poner("ana", "f2", h)
+        assertEquals(h, BigHs(dir).leer("ana", "f2"), "otro proceso (nuevo BigHs) lo lee")
+        assertEquals(null, BigHs(dir).leer("ana", "otro")); assertEquals(null, BigHs(dir).leer("beto", "f2"))
+        assertFailsWith<Exception> { BigHs(dir).poner("ana", "f3", "no-hex") }
+        BigHs(dir).quitar("ana", "f2"); assertEquals(null, BigHs(dir).leer("ana", "f2"))
+        // lo viejo se barre como los .part (24 h)
+        BigHs(dir).poner("ana", "f4", h); val viejo = dir.listFiles()!!.single { it.name.endsWith(".h") }
+        viejo.setLastModified(System.currentTimeMillis() - BigFile.PART_KEEP_MS - 60000); BigFile.barrer(dir)
+        assertEquals(null, BigHs(dir).leer("ana", "f4"))
+    }
+
+    // Frío F-7a, hallazgo 3: al servir de nuevo con el .part entero esperando su h y el h ya en la oferta (meta) → se pone, no «falta h»
+    @Test fun f3_servirConHPendienteYHEnLaOfertaLoPone() {
+        val h = "d4".repeat(32)
+        assertEquals(BigFin.Servir.PONER_H, BigFin.alServir(esperaH = true, h = h))
+        assertEquals(BigFin.Servir.FALTA_H, BigFin.alServir(esperaH = true, h = null))
+        assertEquals(BigFin.Servir.SEGUIR, BigFin.alServir(esperaH = false, h = h))
+        assertEquals(BigFin.Servir.SEGUIR, BigFin.alServir(esperaH = false, h = null))
     }
 }
