@@ -135,11 +135,25 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await sleep(5000);
 
   // ---- L: llamada A→B por Bluetooth; a mitad de la llamada C vuelve al alcance con 3 pendientes de A ----
-  radio.block(nat.A, nat.C); radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
-  await sleep(4000);
+  // S-13 (intermitente #3592 L_ok=false): si A aún guarda la ruta Jump «C por B» al cortar B↔C (en #3592 la borró 10 s
+  // tarde), los 3 salen «se hizo jump» a B (custodia: ✓ sin ✓✓) y la sincronía del saludo se los da a C en plena llamada.
+  // Se fuerza ese estado siempre: A↔C cortado; con la ruta de C por B puesta, B↔C cortado; cuando A la borra (aviso de B),
+  // se le devuelve tal cual (la ruta vieja de #3592) y los 3 salen por el salto a B, que ya no alcanza a C.
+  radio.block(nat.A, nat.C);
+  const rel = P.A.win.bleInterface.relay;
+  const rutaCporB = () => { const rt = rel.routes.get(id('C')); return !!(rt && rt.via === id('B')); };
+  r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 60000);
+  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
   await openChatWith(P.A, 'C');
+  radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
+  await waitFor(() => !rutaCporB(), 20000);
+  rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() }));
   const largo2 = 'segundo texto largo para la tablet'.repeat(180);
-  for (const t of ['cinco', largo2, 'seis']) { await sendText(P.A, t); await sleep(700); }
+  const lj0 = logs.length;
+  for (const t of ['cinco', largo2, 'seis']) { if (!rutaCporB()) rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() })); await sendText(P.A, t); await sleep(300); }
+  const porJump = () => logs.slice(lj0).filter((l) => /\[A\].*\[RUTA-SOMBRA\].*se hizo jump/.test(l)).length;
+  await waitFor(() => porJump() >= 3, 20000);
+  r.L_por_jump = porJump();
   await closeChat(P.A);
   await sleep(3000);
   await openChatWith(P.A, 'B');
@@ -165,7 +179,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // L: con C de vuelta durante la llamada, lo pendiente para C NO sale por Bluetooth mientras se habla (la 3057 lo manda al
   // momento), la voz sigue llegando (≥ 150 paquetes en ~20 s) y al colgar le llega todo en ≤ 30 s.
   r.Z_ok = r.Z_bytes_a_C_150s < 60000;
-  r.L_ok = typeof r.L_en_llamada_s === 'number' && typeof r.L_enlace_con_C_s === 'number' && r.L_llegan_durante_llamada === 0 && r.L_voz_recibida_B >= 150 && typeof r.L_llegan_tras_colgar_s === 'number' && r.L_llegan_tras_colgar_s <= 30;
+  r.L_ok = typeof r.L_ruta_C_por_B_s === 'number' && r.L_por_jump >= 3 && typeof r.L_en_llamada_s === 'number' && typeof r.L_enlace_con_C_s === 'number' && r.L_llegan_durante_llamada === 0 && r.L_voz_recibida_B >= 150 && typeof r.L_llegan_tras_colgar_s === 'number' && r.L_llegan_tras_colgar_s <= 30;
   r.U_ok = typeof r.U_le_llegan_los_5_s === 'number';
   const ok = r.Z_ok && r.L_ok && r.U_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
