@@ -17,7 +17,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 | S-1 | Trozos/archivo: done(true) solo tras _checkSender | #11 | src/…/ble_ack_resume.js | remitente falso: 0 mostrados y 0 ✓✓ | en vuelo | claude/s20-p1sc rev/fed183a (APR+CONF; CI rojo FENIXCERCA C6 y RADIOLLAMADA al corte) |
 | S-2 | Sucesión Entorno: need desde la regla real | #1 (en #55) | src/fenix/fenix_entorno.js, fenix_regla.js | cuenta con 3 guardianes recupera sin el teléfono perdido | en vuelo | misma rama p1sc |
 | S-3 | kb de guardián no reversible desde un trozo | #6 | src/fenix/fenix_regla.js | — | hecha | APK 3552 |
-| S-4 | Parser rtc de grupo por entrada real | #2 | src/…/group_call.js | señal rtc de grupo no cae al chat ni al vault | verificar | P2·S2 2c19719 con CONF; confirmar en qué APK salió |
+| S-4 | Parser rtc de grupo por entrada real | #2 | src/…/group_call.js | señal rtc de grupo no cae al chat ni al vault | hecha | APK 3566 (roja 131900a + arreglo 2c19719 con APR/CONF, tren 69d53c9 ancestro de 6da702f = fuente de 3566; S-011rd 05:30) |
 | S-5 | Rotar llave si no contestó | #4 | src/…/group_call.js | quien no contestó no entra con la llave vieja | hecha | APK 3533 |
 | S-6 | Cerca sin prueba no apaga el banner S9 | S9 / R-3 | src/…/ble_near_req.js | sin prueba de cerca el banner sigue | verificar | auditoría 19-12 lo da por hecho (ble_near_req.js:159); falta prueba por camino real |
 | S-7 | Clave D1 sin soltar pendientes antes del aviso | D1 «clave molida» (P17) | por definir al reclamar | — | libre | |
