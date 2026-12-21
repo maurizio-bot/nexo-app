@@ -66,12 +66,9 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
-
-// F1 E1/#20: ¿lo oí hace poco, por reloj real? Función de módulo (no método) para que canReach/enGracia no dependan de `this.oidoAhora`.
-function _oidoAhora(self, nexoId) {
-  var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
-  return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS);
-}
+// F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
+function _oidoAhora(self, nexoId) { var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
+  return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS); }
 
 export class NetLink {
   constructor(ble) {
