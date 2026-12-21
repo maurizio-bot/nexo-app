@@ -120,4 +120,4 @@ function verSello({ root, rama, head, huella, nx }) {
   return { ok: true, linea: 'PREVIA OK ' + corto(head) + ' sobre NEXOCHAT ' + corto(nx) + solo + ' (' + s.at + ')' };
 }
 
-module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba, sello, verSello, rutaSello };
+module.exports = { elegirRoja, leerZona, revisarRoja, revisarZona, soloPrueba, sello, verSello, rutaSello, enWorktree, zonaReal };

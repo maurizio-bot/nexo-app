@@ -34,5 +34,19 @@ function estadoCI(runs) {
   if (rs.some((r) => r.status === 'completed' && r.conclusion === 'success')) return 'verde';
   return 'rojo';
 }
+// FOCO 22 (2): rojo aislado. pasa(lista) → true si la zona de NEXOCHAT + esa lista (en ese orden) sale verde (lanzar = rojo).
+// Bisección por prefijos (NEXOCHAT solo se da por verde: ya está publicado): el ítem que enciende el rojo sale y se repite con el
+// resto; con k rojos cuesta ~1 + k·(log2 n + 1) zonas en vez de n. Si el rojo es por combinación, sale el último que lo enciende.
+function aislarRojos(items, pasa) {
+  const ok = (l) => { try { return pasa(l) === true; } catch (e) { return false; } };
+  const dentro = items.slice(), fuera = [];
+  while (dentro.length && !ok(dentro)) {
+    let lo = 0, hi = dentro.length; // ok(prefijo lo) verde, ok(prefijo hi) rojo
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(dentro.slice(0, m))) lo = m; else hi = m; }
+    fuera.push('fuera ' + dentro[hi - 1] + ': rojo en zona del tren (bisección)');
+    dentro.splice(hi - 1, 1);
+  }
+  return { dentro, fuera };
+}
 function lista(r) { return r.dentro.map((s) => 'dentro ' + s).concat(r.fuera).join('\n'); }
-module.exports = { tieneAPR, decidir, armar, estadoCI, lista };
+module.exports = { tieneAPR, decidir, armar, estadoCI, lista, aislarRojos };
