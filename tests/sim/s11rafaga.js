@@ -118,6 +118,33 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.R2_estado = (net2._cal().get(NB + '|' + id2) || {}).estado || null;
   r.R2 = r.R2_estado === 'ENTREGADO';
 
+  // ---------- R5 (frío S-11, 1): el ✓✓ repetido no cierra lo que la sincronía reabrió, ni la entrada de OTRO contacto ----------
+  const net5 = mkNet(), t5 = realNow() - 3600000, id5 = 'msg_' + t5 + '_r5r5r5', NC = 'nxc5c5c5c5';
+  net5.calSale(NB, id5, 10, t5); net5.calGuardado(NB, id5, t5); net5.calAcuse(id5);   // su primer ✓✓: entregado
+  net5.calSincro(NB, [id5], realNow());                                                  // la sincronía demuestra que NO lo tiene
+  net5.calSale(NB, id5, 10, realNow()); net5.calGuardado(NB, id5, realNow());            // se reenvía: guardado otra vez
+  const sys5 = new BleAckSystem({ localNexoId: NA, net: net5 });
+  sys5.receivedAcks.add('ack:' + id5);
+  sys5._applyAck({ type: 'ack', from: NB, msgId: id5 }, id5);                            // el ✓✓ viejo, repetido por un relé
+  const id5b = 'msg_' + t5 + '_r5otro';
+  net5.calSale(NC, id5b, 10, t5); net5.calGuardado(NC, id5b, t5);
+  sys5.receivedAcks.add('ack:' + id5b);
+  sys5._applyAck({ type: 'ack', from: NB, msgId: id5b }, id5b);                          // repetido que dice venir de B, entrada de C
+  await sleep(50);
+  r.R5_datos = { reabierto: (net5._cal().get(NB + '|' + id5) || {}).estado || null, otro: (net5._cal().get(NC + '|' + id5b) || {}).estado || null };
+  r.R5 = r.R5_datos.reabierto === 'GUARDADO' && r.R5_datos.otro === 'GUARDADO';
+  // ---------- R6 (frío S-11, 2): con la app abierta, lo reabierto por la sincronía sale otra vez aunque el chat diga ✓✓ ----------
+  const net6 = mkNet(), t6 = realNow() - 3600000, id6 = 'msg_' + t6 + '_r6r6r6', salen6 = [];
+  net6.send = (nx, p) => { try { salen6.push(JSON.parse(p).msgId); } catch (e) {} return Promise.resolve(true); };
+  net6.calSale(NB, id6, 10, t6, '{"v":1,"type":"chat","msgId":"' + id6 + '"}'); net6.calGuardado(NB, id6, t6); net6.calAcuse(id6);
+  net6.calSincro(NB, [id6], realNow() - 60000);
+  net6.calSale(NB, id6, 10, realNow() - 60000, '{"v":1,"type":"chat","msgId":"' + id6 + '"}'); net6.calGuardado(NB, id6, realNow() - 60000);
+  vault[NB] = [{ msgId: id6, messageId: id6, _own: true, status: 'delivered', content: 'x' }];
+  await Promise.resolve(net6.calContactoApp(NB, realNow()));
+  await sleep(300);
+  r.R6_datos = { estado: (net6._cal().get(NB + '|' + id6) || {}).estado || null, salen6 };
+  r.R6 = r.R6_datos.estado !== 'ENTREGADO' && r.R6_datos.estado !== 'LEIDO';
+
   // ---------- R3: lo caducado y lo que el chat ya tiene con ✓✓ ----------
   const now3 = realNow(), CAD = 7 * DAY;
   const idViejo = 'msg_' + (now3 - CAD - 3 * 3600000) + '_viejo1', idOk = 'msg_' + (now3 - 2 * 3600000) + '_conok1', idNo = 'msg_' + (now3 - 3600000) + '_sinok1';
@@ -146,7 +173,7 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.R4_datos = { permiso: per, estado: (net4b._cal().get(NB + '|' + id4) || {}).estado || null };
   r.R4 = per.ok === false && !!per.entregado && r.R4_datos.estado !== 'GUARDADO';
 
-  r.resultado = ['R1', 'R1b', 'R2', 'R3', 'R4'].every((x) => r[x] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['R1', 'R1b', 'R2', 'R3', 'R4', 'R5', 'R6'].every((x) => r[x] === true) ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.registro = logs.filter((l) => /\[SYNC\]|\[RUTA\]/.test(l)).slice(-12);
   ol('S11RAFAGA ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
