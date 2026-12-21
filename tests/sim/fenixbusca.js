@@ -11,6 +11,8 @@
 //     escaneo propio en marcha no se suelta nada (no se le corta «Agregar» a nadie).
 //  R8 (cond. 3) app muerta a media recuperación → al volver a abrir se retoma sola: la marca de «Ya tengo cuenta» se queda hasta
 //     cancelar o recuperar (antes se borraba al arrancar y la tarjeta desaparecía sin decir nada).
+//  R9 (validador x1) renovar cada 10 s ALARGA el escaneo en marcha (ScanPlan, gemelo scan_plan.js): 2 min de recuperación con un DESEO
+//     pidiendo a la vez = 1 solo arranque; nunca más de 5 en 30 s.
 //  R6 la tarjeta («Ya tengo cuenta») muestra cada estado y sus textos están en los 18 idiomas.
 // Uso: node fenixbusca.js
 'use strict';
@@ -127,6 +129,19 @@ const { importSrc } = require('./srcmod');
   const arr = (ui0.match(/function _fenixArranca[\s\S]*?\n}\n/) || [''])[0];
   ok('R8_marca_se_queda', tras.length > 0 && !/_del\(K_FENIX\)/.test(tras) && /_get\(K_FENIX\) === '1'/.test(tras));
   ok('R8_se_quita_al_cancelar_o_recuperar', (arr.match(/_del\(K_FENIX\)/g) || []).length >= 2 && /state === 'cancelled'\) \{[^\n]*_del\(K_FENIX\)/.test(arr) && /nexo:fenix:restored'[^\n]*_del\(K_FENIX\)/.test(arr));
+
+  // ---------- R9 ----------
+  const { ScanPlan } = require('./scan_plan');
+  const sp = new ScanPlan(() => 0.5), arr9 = [];
+  const haz = (as, t) => { (as || []).forEach((q) => { if (q.t === 'start') { arr9.push(t); sp.started(t); } }); };
+  for (let t = 1000; t <= 121000; t += 1000) {
+    if (t === 1000) haz(sp.request('DESEO', 0, t), t);
+    if ((t - 1000) % 10000 === 0) haz(sp.request('USUARIO', 0, t), t);
+    haz(sp.tick(t), t);
+  }
+  let max30 = 0; arr9.forEach((t0) => { max30 = Math.max(max30, arr9.filter((t) => t >= t0 && t < t0 + 30000).length); });
+  ok('R9_renovar_alarga', arr9.length === 1, JSON.stringify(arr9));
+  ok('R9_cupo', max30 <= 5, max30);
 
   // ---------- R6 ----------
   const ui = fs.readFileSync(path.join(__dirname, '../../src/ui/cuenta_inicio.js'), 'utf8');
