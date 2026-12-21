@@ -220,12 +220,18 @@ internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, tra
  * `sha`) o ya estaba guardado, se pone aquí (se comprueba contra el .part; distinto = borrado) en vez de decir «falta h» para siempre.
  * Devuelve SEGUIR (servir como siempre), FALTA_H, o PONER_H tras lanzar la comprobación en otro hilo (`fin(instalado)` al acabar).
  */
-internal fun NexoBlePlugin.bigServirPendiente(from: String, id: String, recv: File, sha: String?, fin: (Boolean) -> Unit): BigFin.Servir {
-    val hs = BigHs(bigDir())
-    val r = BigFin.alServir(BigPipe.esperaH(File(recv.path + ".part")), sha ?: hs.leer(from, id))
+internal fun NexoBlePlugin.bigServirPendiente(from: String, id: String, recv: File, sha: String?, fin: (BigFin.Puesto, String?) -> Unit): BigFin.Servir {
+    val hs = BigHs(bigDir()); val h = sha ?: hs.leer(from, id)
+    val r = BigFin.alServir(BigPipe.esperaH(File(recv.path + ".part")), h)
     if (r == BigFin.Servir.PONER_H) {
         if (sha != null) synchronized(bigHLock) { hs.poner(from, id, sha) }
-        Thread { val ok = try { bigTerminar(from, id, recv, false) } catch (e: Exception) { bigDone(id, "in", e.message ?: "error"); false }; fin(ok) }.start()
+        Thread {
+            var err: String? = null
+            val ok = try { bigTerminar(from, id, recv, false) } catch (e: Exception) { err = e.message ?: "error"; bigDone(id, "in", err); false }
+            // F-7c (1): otra oferta a la vez pudo instalarlo ya (aquí no queda nada que poner): se mira el destino antes de decir «h distinto»
+            val ex = if (ok || err != null) BigFile.EXISTE_NO else try { BigFile.revisarExistente(bigDir(), id, h) } catch (e: Exception) { BigFile.EXISTE_NO }
+            fin(BigFin.trasPoner(ok, err, ex), err)
+        }.start()
     }
     return r
 }
@@ -311,7 +317,7 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val pipe = try { bigPipeOf(call, from, id, recv) } catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
     // F13a-2: ya llegaron todos sus registros (válidos) y solo falta el h: no se abre canal; la app dice «falta h» y espera la acción 'bh'
-    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { ok -> if (ok) call.resolve(JSObject().put("ya", true).put("have", 0)) else call.reject("h distinto: borrado", "BIG_SHA") }) {
+    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { p, err -> when (p) { BigFin.Puesto.INSTALADO -> call.resolve(JSObject().put("ya", true).put("have", 0)); BigFin.Puesto.SHA -> call.reject("h distinto: borrado", "BIG_SHA"); BigFin.Puesto.ERROR -> call.reject(err ?: "error", "BIG_IO") } }) {
         BigFin.Servir.FALTA_H -> { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
         BigFin.Servir.PONER_H -> return
         BigFin.Servir.SEGUIR -> {}
@@ -392,7 +398,7 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val pipe = try { bigPipeOf(call, from, id, recv) } catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
     // F13a-2: ya llegaron todos sus registros (válidos) y solo falta el h: no se abre canal; la app dice «falta h» y espera la acción 'bh'
-    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { ok -> if (ok) call.resolve(JSObject().put("ya", true).put("have", 0)) else call.reject("h distinto: borrado", "BIG_SHA") }) {
+    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { p, err -> when (p) { BigFin.Puesto.INSTALADO -> call.resolve(JSObject().put("ya", true).put("have", 0)); BigFin.Puesto.SHA -> call.reject("h distinto: borrado", "BIG_SHA"); BigFin.Puesto.ERROR -> call.reject(err ?: "error", "BIG_IO") } }) {
         BigFin.Servir.FALTA_H -> { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
         BigFin.Servir.PONER_H -> return
         BigFin.Servir.SEGUIR -> {}
