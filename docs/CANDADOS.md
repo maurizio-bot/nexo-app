@@ -31,6 +31,7 @@ roja_zona.js); el test las cuenta e imprime. Regla nueva → fila nueva en el mi
 | FOCO 13 lotes por área | TRASPASO | lotes cruzados | sin candado: el corte en lotes es juicio de la revisora | — |
 | FOCO 14 b y FOCO 15: diseño ≤ 1 página al validador; un solo cierre | APROBACIONES | código sin CONF de diseño | sin candado: FOCO 15 (cadencia) lo reemplaza FOCO 22; el diseño previo no se liga a un commit | — |
 | FOCO 16 sucesora > 60k propios al arrancar | `freno_ctx.js --arranque` (≠0) | no correr --arranque | `tests/sim/freno_ctx.js` | `freno_ctx.test.js` |
+| Roles: A y B ≤ 50k propios por hora (60k + 50k/h desde created_at) | `freno_ctx.js --hora` (≠0, sale 6) | no correr --hora | `tests/sim/freno_ctx.js` | `freno_ctx.test.js` |
 | FOCO 17 a y 22 (1–2): tren por ítem, rojo aislado | `subir.js tren` | — | `tests/sim/tren.js` | `tren.test.js` |
 | FOCO 17 c–d: TRASPASO ≤ 5 líneas, sucesora antes de archivar | arranque_ligero.js (bloques) | archivar sin sucesora (lo marca el cruce) | `tests/sim/arranque_ligero.js`, `tools/cruce.cjs` | `arranque_ligero.js`, `cruce.test.js` |
 | FOCO 18 menos despertares (a, b, d) | texto | mensajes de estado | sin candado: send_message es herramienta fuera del repo y su contenido es libre | — |
