@@ -22,6 +22,9 @@ const noHw = process.argv.includes('--sin-contador');
 // --grupo (con --perdidos): los 3 textos que B confirma sin poder leer son de un GRUPO (A y B). La copia de cada miembro se borra
 // del chat de A en cuanto su nativo da ✓✓: el desatasco tiene que rehacerla desde el chat del grupo
 const grp = lost && process.argv.includes('--grupo');
+// --linea-tarde (S-20): la línea «reenvío» de A sale 4 s después de lo suyo, como en la cobertura 3613 (la sincronía de grupo entregó antes
+//  que el desatasco): una foto única de los registros la pierde SIEMPRE; la prueba tiene que esperarla
+const lineaTarde = process.argv.includes('--linea-tarde');
 const TAG = lost ? (grp ? 'DESATASCOGR' : noHw ? 'DESATASCOSC' : 'DESATASCO') : (noWifi ? 'DESYNCBT' : 'DESYNC');
 // --b=<dir_build>: B (el que se reinicia con el cifrado atrasado) con otra build (p. ej. el Nubia aún en una anterior)
 const bArg = process.argv.find((a) => a.startsWith('--b='));
@@ -37,7 +40,10 @@ async function boot(name, native, dir) {
   dir = dir || buildDir;
   native.listeners = new Map();
   const vc = new VirtualConsole();
-  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => {
+    const t = a.map(String).join(' ').substring(0, 250), apunta = () => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + t);
+    if (lineaTarde && name === 'A' && /Desatasco con .*reenvío/.test(t)) setTimeout(apunta, 4000); else apunta();
+  }));
   const dom = new JSDOM(fs.readFileSync(path.join(dir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(dir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
@@ -180,7 +186,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     // S-20 (cobertura 3613, job 156943582345: falla sola en el CI): si la sincronía de grupo descifra los 3 antes que el desatasco,
     //  la línea de reenvío de A sale ~2 s DESPUÉS de que lleguen y la foto la perdía (carrera de la prueba, no de la app): se espera
     const reA = (grp || r.desfase_lo_ve === 'B') ? /\[A\].*Desatasco con .*reenvío [1-9]/ : /\[A\].*Desatasco con .*reenvío [4-9] mensaje/;
-    r.visto_antes_reenviado = (await waitFor(() => logs.slice(mark).some((l) => reA.test(l)), 15000)) !== null;
+    r.visto_antes_reenviado = logs.slice(mark).some((l) => reA.test(l));
     await sleep(3000); // por si llegara alguno repetido
     const msB = await B.win.vaultLoadMessages(idA), msA = await A.win.vaultLoadMessages(idB), msBg = grp ? await B.win.vaultLoadMessages(gid) : msB;
     r.duplicados_B = ['A tras reiniciar B'].filter((t) => msB.filter((m) => m.content === t).length > 1).length +
