@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
+- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
 </es-419>
 <it-IT>
-- File grandi: se lo stesso file arriva due volte insieme, non viene più segnato come danneggiato.
+- Nessun cambiamento visibile: tornando all'app, il telefono si annuncia di nuovo via Bluetooth una sola volta, anche se è lento.
 </it-IT>
 <en-US>
-- Large files: if the same file arrives twice at once, it is no longer marked as damaged.
+- No visible changes: when you return to the app, the phone re-announces itself over Bluetooth only once, even if it is slow.
 </en-US>
 <pt-BR>
-- Arquivos grandes: se o mesmo arquivo chega duas vezes ao mesmo tempo, não é mais marcado como danificado.
+- Sem mudanças visíveis: ao voltar ao app, o telefone se anuncia de novo por Bluetooth uma única vez, mesmo se estiver lento.
 </pt-BR>
 <fr-FR>
-- Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
+- Aucun changement visible : au retour dans l'app, le téléphone s'annonce de nouveau en Bluetooth une seule fois, même s'il est lent.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3628 (21-12-2026)
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 
 ### APK 3624 (21-12-2026)
 - Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
