@@ -16,9 +16,13 @@ const TOOLS_PRUEBAS = new Set(['tools/diag_analyze.cjs', 'tools/diag_reader.cjs'
 const PROCESO = /^\.github\/|^tests\/sim\/(prepush|prepush_estado|zona|zona_mapa|subir|candado|ci_aviso|sello_ci|reuso_ci|cobertura_baja|rev_descartes|es_app|huella|guardas|gancho_[a-z_]+|reanudar|solo_ci|espera|preflight|grafo_imports|docs_al_dia)\.js$/;
 const cuenta = (f) => f && !/^tests\/sim\/builds\//.test(f) && !/^docs\//.test(f) && !(/\.md$/i.test(f) && f !== 'NOVEDADES.md')
   && !(/^tools\//.test(f) && !TOOLS_PRUEBAS.has(f)) && !PROCESO.test(f);
-function huella(root) {
-  root = root || ROOT;
-  const files = execSync('git ls-files -co --exclude-standard', { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(cuenta).sort();
+// 21-12 (dueño): para PUBLICAR solo cuenta la app (lo que entra en la APK, más NOVEDADES.md que va en la release): si NEXOCHAT avanzó
+// solo con pruebas, herramientas, docs o .claude, el verde se publica tal cual (tests/sim/publicar_herramientas.js, PUBHERR).
+const { noEsApp } = require('./es_app');
+const esApp = (f) => !!f && (!noEsApp(f) || f === 'NOVEDADES.md');
+function huella(root, filtro) {
+  root = root || ROOT; filtro = filtro || cuenta;
+  const files = execSync('git ls-files -co --exclude-standard', { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter(filtro).sort();
   const fs = require('fs');
   const vivos = files.filter((f) => fs.existsSync(path.join(root, f)));
   const hs = vivos.length ? execSync('git hash-object --stdin-paths', { cwd: root, input: vivos.join('\n'), encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n') : [];
@@ -28,10 +32,11 @@ function huella(root) {
 }
 // H1 (09-12): la huella de un COMMIT sin carpeta de trabajo (los hash de git ls-tree son los mismos que da hash-object): es la que da
 // huella() en un checkout limpio de ese commit. La usa el CI de NEXOCHAT para saber si su árbol ya salió verde en una revisión en rev/*.
-function huellaDe(root, rev) {
+function huellaDe(root, rev, filtro) {
+  filtro = filtro || cuenta;
   const out = execSync('git ls-tree -r -z ' + rev, { cwd: root || ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
   const fil = out.split('\0').filter(Boolean).map((l) => { const t = l.indexOf('\t'); const m = l.slice(0, t).split(' '); return { f: l.slice(t + 1), tipo: m[1], h: m[2] }; })
-    .filter((x) => x.tipo === 'blob' && cuenta(x.f)).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
+    .filter((x) => x.tipo === 'blob' && filtro(x.f)).sort((a, b) => (a.f < b.f ? -1 : a.f > b.f ? 1 : 0));
   const h = crypto.createHash('sha1');
   fil.forEach((x) => h.update(x.f + ' ' + x.h + '\n'));
   return h.digest('hex');
@@ -42,5 +47,6 @@ function huellaDe(root, rev) {
 const enBuilds = (root, nombre) => { const d = path.join(root || ROOT, 'tests', 'sim', 'builds'); try { require('fs').mkdirSync(d, { recursive: true }); } catch (e) { /* solo lectura */ } return path.join(d, nombre); };
 const ZONA = (root) => enBuilds(root, 'zona_sello.json');
 const SUBIDA = (root) => enBuilds(root, 'subida.json');
-module.exports = { huella, huellaDe, cuenta, ROOT, ZONA, SUBIDA, SELLO: path.join(__dirname, 'builds', 'prepush_sello.json') };
+const huellaApp = (root) => huella(root, esApp), huellaAppDe = (root, rev) => huellaDe(root, rev, esApp);
+module.exports = { huella, huellaDe, huellaApp, huellaAppDe, esApp, cuenta, ROOT, ZONA, SUBIDA, SELLO: path.join(__dirname, 'builds', 'prepush_sello.json') };
 if (require.main === module) console.log(huella());
