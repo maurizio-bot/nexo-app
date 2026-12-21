@@ -325,6 +325,7 @@ const SCENARIOS = [
     tocar_abre_chat: isTrue, tocar_cuenta: (v) => v === 0, tocar_notificacion_quitada: isTrue, repetido_cuenta_una_vez: isTrue,
     nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_notificaciones_pedido: isTrue, errores: isEmpty } },
   { name: 'ID Bluetooth rotativo (no se ve el NEXO ID en el aire)', args: ['rid.js'], tag: 'RID', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'Sin internet: busca por Bluetooth a los contactos sin nada pendiente (F-BTSINRED-a)', args: ['btsinred.js'], tag: 'BTSINRED', checks: { resultado: (v) => v === 'OK' } },
   { name: 'SEGURIDAD 07-12 (rastreo pasivo): el código rotativo v2 sale de un secreto de los contactos — quien solo tiene la clave pública no sigue a A, B lo reconoce y el mensaje llega igual de rápido, y al borrar a D su llave deja de valer', args: ['ridsecreto.js'], tag: 'RIDSECRETO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'SEGURIDAD 07-12 (Wi-Fi local): la marca de A en la red sale de la llave v2 y cambia cada época (un extraño con su clave pública no la reconoce) y B lo vuelve a encontrar por Wi-Fi igual de rápido', args: ['lanmarca.js'], tag: 'LANMARCA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'SEGURIDAD 07-12 (Wi-Fi local): con B de build vieja, A sigue con la marca del día y B lo encuentra (transición)', args: ['lanmarca.js', '--viejo'], tag: 'LANMARCA', checks: { resultado: (v) => v === 'OK' } },
