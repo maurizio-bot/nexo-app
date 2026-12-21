@@ -35,7 +35,7 @@ const { importSrc, buildDir } = require('./srcmod');
   const g = NetLink.prototype.enGracia;
   ok('O4_existe', typeof g === 'function');
   if (typeof g === 'function') {
-    const peers = new Map([[NX, { up: true }]]), pairs = new Set([NX]);
+    const peers = new Map([[NX, { up: true, lastRx: Date.now() }]]), pairs = new Set([NX]);
     const base = { peers, pairs, online: () => false };
     ok('O4_en_gracia_cuenta', g.call(Object.assign({ _downT: 1 }, base), NX) === true);
     ok('O4_sin_gracia_no', g.call(Object.assign({ _downT: null }, base), NX) === false);

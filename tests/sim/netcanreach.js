@@ -16,7 +16,7 @@ const { importSrc } = require('./srcmod');
   net.relays.set('wss://mio', { open: true, ws: {} });
   net.relays.set('wss://suyo-c', { open: true, ws: {} });
   [B, C, D].forEach((x) => net.pairs.set(x, {}));
-  net.peers.set(B, { up: true }); net.peers.set(C, { up: true }); net.peers.set(D, { up: false });
+  net.peers.set(B, { up: true, lastRx: Date.now() }); net.peers.set(C, { up: true, lastRx: Date.now() }); // F1 #20: en línea = oído por reloj real net.peers.set(D, { up: false });
   const reads = { [B]: ['wss://suyo-b'], [C]: ['wss://suyo-c'], [D]: ['wss://suyo-d'] };
   net.peerReads = (nx) => reads[nx] || null;
   const abiertos = [];
