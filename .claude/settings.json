@@ -15,6 +15,26 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__create_session|mcp__claude-code-remote__archive_session",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_relevo.js\"",
+            "timeout": 20
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__claude-code-remote__list_events|mcp__claude-code-remote__get_event",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_sesiones.js\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   },
