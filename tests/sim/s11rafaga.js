@@ -132,19 +132,9 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   sys5._applyAck({ type: 'ack', from: NB, msgId: id5b }, id5b);                          // repetido que dice venir de B, entrada de C
   await sleep(50);
   r.R5_datos = { reabierto: (net5._cal().get(NB + '|' + id5) || {}).estado || null, otro: (net5._cal().get(NC + '|' + id5b) || {}).estado || null };
-  r.R5 = r.R5_datos.reabierto === 'GUARDADO' && r.R5_datos.otro === 'GUARDADO';
-  // ---------- R6 (frío S-11, 2): con la app abierta, lo reabierto por la sincronía sale otra vez aunque el chat diga ✓✓ ----------
-  const net6 = mkNet(), t6 = realNow() - 3600000, id6 = 'msg_' + t6 + '_r6r6r6', salen6 = [];
-  net6.send = (nx, p) => { try { salen6.push(JSON.parse(p).msgId); } catch (e) {} return Promise.resolve(true); };
-  net6.calSale(NB, id6, 10, t6, '{"v":1,"type":"chat","msgId":"' + id6 + '"}'); net6.calGuardado(NB, id6, t6); net6.calAcuse(id6);
-  net6.calSincro(NB, [id6], realNow() - 60000);
-  net6.calSale(NB, id6, 10, realNow() - 60000, '{"v":1,"type":"chat","msgId":"' + id6 + '"}'); net6.calGuardado(NB, id6, realNow() - 60000);
-  vault[NB] = [{ msgId: id6, messageId: id6, _own: true, status: 'delivered', content: 'x' }];
-  await Promise.resolve(net6.calContactoApp(NB, realNow()));
-  await sleep(300);
-  r.R6_datos = { estado: (net6._cal().get(NB + '|' + id6) || {}).estado || null, salen6 };
-  r.R6 = r.R6_datos.estado !== 'ENTREGADO' && r.R6_datos.estado !== 'LEIDO';
-
+  // frío 2.º del arreglo: el ✓✓ del REENVÍO de la sincronía es idéntico al repetido de un relé (firma sin nonce): no se puede tirar,
+  // o lo reabierto quedaría GUARDADO para siempre (bucle). Lo reabierto se cierra; solo se exige que sea de quien lo firmó.
+  r.R5 = r.R5_datos.reabierto === 'ENTREGADO' && r.R5_datos.otro === 'GUARDADO';
   // ---------- R3: lo caducado y lo que el chat ya tiene con ✓✓ ----------
   const now3 = realNow(), CAD = 7 * DAY;
   const idViejo = 'msg_' + (now3 - CAD - 3 * 3600000) + '_viejo1', idOk = 'msg_' + (now3 - 2 * 3600000) + '_conok1', idNo = 'msg_' + (now3 - 3600000) + '_sinok1';
@@ -173,7 +163,7 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.R4_datos = { permiso: per, estado: (net4b._cal().get(NB + '|' + id4) || {}).estado || null };
   r.R4 = per.ok === false && !!per.entregado && r.R4_datos.estado !== 'GUARDADO';
 
-  r.resultado = ['R1', 'R1b', 'R2', 'R3', 'R4', 'R5', 'R6'].every((x) => r[x] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['R1', 'R1b', 'R2', 'R3', 'R4', 'R5'].every((x) => r[x] === true) ? 'OK' : 'FALLO';
   if (r.resultado !== 'OK') r.registro = logs.filter((l) => /\[SYNC\]|\[RUTA\]/.test(l)).slice(-12);
   ol('S11RAFAGA ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
