@@ -65,7 +65,20 @@ class AtRestPerdidaTest {
         val dest = AtRestStore.apartarCifrado(d, 9L)
         assertTrue(File(dest, "nexo_identity.json").exists())
         assertFalse(AtRestStore.hayCifrado(d)); assertTrue(AtRestStore.puedeCrearDek(d))
-        assertFalse(AtRestStore.activado(false, d))
+        // revisión en frío V-2 (h1): tras empezar de nuevo el cifrado SIGUE exigido (si la DEK nueva no se crea, nada en claro)
+        assertTrue(AtRestStore.activado(false, d))
+    }
+
+    @Test fun trasEmpezarDeNuevoSinDekNadaSeEscribeEnClaro() {
+        // h1: «Empezar de nuevo» y la DEK nueva no se crea (Keystore caído) o el proceso sin la app no tiene clave: fail-closed
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { AtRestStore.activado(false, d) }) { k }
+        s.write("nexo_identity.json", "yo")
+        AtRestStore.apartarCifrado(d, 77L)
+        AtRestStore.olvidarVisto(d) // otro proceso o reinicio: solo cuenta lo que hay en disco
+        val sinK = AtRestStore.forApp(d, libro(), { AtRestStore.activado(false, d) }) { null }
+        assertFailsWith<java.io.IOException> { sinK.write("nexo_nuevo.json", "secreto") }
+        assertFalse(File(d, "nexo_nuevo.json").exists())
+        assertTrue(AtRestStore.puedeCrearDek(d), "la DEK nueva se puede crear")
     }
 
     @Test fun empezarDeNuevoSinNadaQueApartarNoFalla() {
