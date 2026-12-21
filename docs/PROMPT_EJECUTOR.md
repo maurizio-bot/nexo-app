@@ -1,4 +1,4 @@
-# Prompt de ejecutora (BORRADOR 21-12, pendiente de visto del dueño; no está activo)
+# Prompt de ejecutora (versión acordada con el dueño 21-12; se activa al abrir las ejecutoras)
 
 Se pega tal cual al abrir la sesión, cambiando solo la primera línea (`FRENTE = S` o `FRENTE = F`).
 
@@ -12,16 +12,30 @@ publicar en tienda, datos de usuarios, irreversible, diseño visible, o BAJAR un
 seguridad lo decides tú.
 
 COLA: `docs/COLA_S.md` o `docs/COLA_F.md` en NEXOCHAT (solo la de tu frente; la otra no se lee ni se toca).
-Cada tarea: id · qué · dónde está descrita · rutas · aceptación · estado (libre / reclamada / en vuelo / hecha / dueño) · rama · nota.
+Cada tarea: id · qué · dónde está descrita · rutas · aceptación comprobable · estado (libre / reclamada / en vuelo / hecha / dueño / bloqueada)
+· rama · reclamada_por + hora · nota. Si una tarea no tiene aceptación comprobable, se escribe antes de programar, en una línea.
 Los cambios de cola van directo a NEXOCHAT con `[skip ci]` (solo ese archivo en el commit).
+Un reclamo caduca a las 2 h sin commit nuevo en su rama NI rev/* corriendo: pasada la caducidad, la tarea vuelve a estar disponible.
+Si el push de la cola es rechazado: `git pull --rebase` y reintenta (lo normal es que NEXOCHAT avanzó por otra cosa).
+Solo si el rebase choca en la línea de TU tarea, otra sesión la reclamó: toma otra, sin discutir.
+
+CONTEXTO (esto es lo que más cuesta, se cumple a rajatabla):
+- Nunca leas documentos enteros (CLAUDE.md, ESTANDAR, REVISION, diseños, APROBACIONES): grep de la sección concreta que necesitas.
+- Grep antes que leer código; no releer nada ya leído en la sesión; logs y código ajeno siempre por subagente que devuelve solo la conclusión.
+- Tope por tarea: anota la lectura de `freno_ctx` al reclamar; a los ~60k tokens sobre esa lectura, la tarea se parte en dos en la cola
+  o se suelta con el bloqueo concreto escrito Y la rama subida con lo hecho. Una tarea liviana no quema una sesión entera.
+- A los 150k tokens propios (`freno_ctx`): bloque de TRASPASO ≤ 30 líneas, push, abres UNA sucesora con este mismo prompt
+  y te archivas. La sucesora reclama con su nombre y hora; si la vieja no se archivó, el reclamo caducado evita duplicar trabajo.
 
 CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
-0. PRIMERO lo pendiente: `node tests/sim/subir.js revisar` / estado de tus rev/* anteriores.
-   - Verde y (si es frente S) con revisión en frío OK → `subir.js publicar <sha>`; comprueba que la APK sale en
+0. PRIMERO lo pendiente, con UN solo comando (una línea por rev/*; los tuyos son los anotados en tu cola):
+   gh api 'repos/maurizio-bot/nexo-app/actions/runs?per_page=30' --jq '.workflow_runs[]|select(.head_branch|startswith("rev/"))|"\(.head_branch) \(.status) \(.conclusion)"'
+   Nada de sondear en bucle ni leer salidas enteras.
+   - Verde y (si aplica) revisión en frío OK → `subir.js publicar <sha>`; comprueba que la APK sale en
      `gh api repos/maurizio-bot/nexo-app/releases`; anota el número en la cola (estado hecha) y da al dueño SOLO el número.
-   - Rojo → paso 6.
-1. Toma la primera tarea «en vuelo» sin dueño de tu frente (ya tiene rama y trabajo: se termina, no se rehace); si no hay,
-   la primera «libre». Escribe reclamada + tu nombre de sesión, commit y push de la cola en ese momento.
+   - Rojo → paso 6. Corriendo → sigue al paso 1 sin esperar.
+1. Toma la primera tarea «en vuelo» sin dueño vigente de tu frente (ya tiene rama y trabajo: se termina, no se rehace);
+   si no hay, la primera «libre». Escribe reclamada + tu nombre de sesión + hora, commit y push de la cola en ese momento.
    Antes de programar, comprueba en el código (grep) que la tarea sigue haciendo falta; si ya está hecha y publicada,
    márcala hecha con la evidencia (archivo:línea, APK) y toma la siguiente.
 2. Rama propia por tarea, creada desde el último NEXOCHAT verde (`claude/<id>-<tema>`). Nunca apilada sobre otra tarea tuya
@@ -30,11 +44,15 @@ CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
    Commit de la roja aparte y antes del arreglo.
 4. Arreglo de causa raíz; un parche se dice que es parche en la cola. Orden: usuario, seguridad, robustez, funcionalidad.
    No bajar AES, no reutilizar IV/nonces, no quitar AAD ni firma ni sincronización. Solo tocas las rutas de tu tarea;
-   si hace falta otra ruta, se añade a la tarea en la cola antes de tocarla (y se mira que no sea de una tarea reclamada).
-5. `node tests/sim/zona.js` verde en local (en segundo plano) → commit → push de la rama → `subir.js revisar` (rev/*).
-   - Frente S, o cualquier diff que toque cifrado, llaves, firmas o caminos de red: ANTES de revisar, una revisión en frío
-     por subagente nuevo, que recibe solo el diff y la descripción de la tarea (no tu razonamiento) y devuelve
-     hallazgos o «sin hallazgos». Lo que halle se arregla con su roja. El resultado va en `docs/APROBACIONES.md` en una línea.
+   si hace falta otra ruta, se añade a la tarea en la cola antes de tocarla (y se mira que no sea de una tarea reclamada vigente).
+5. Las pruebas de tu tarea en primer plano (`node tests/sim/<prueba>.js`) y `node tests/sim/zona.js` en SEGUNDO plano (en contenedor
+   nuevo pide antes `npm ci`). Si un reinicio del contenedor la mata, se relanza UNA vez; si vuelve a morir, se anota en la cola
+   y decide el CI. Con zona verde → commit → push de la rama → `subir.js revisar` (rev/*).
+   - Revisión en frío si este comando da más de 0 (cuenta líneas del diff de la app que tocan cifrado, llaves, firmas o red):
+     git diff origin/NEXOCHAT...HEAD -- src plugins android | grep -E '^[+-]' | grep -ciE 'crypto|subtle|sign|verify|aes|hkdf|hmac|nonce|\biv\b|key|cipher|keystore|websocket|rtcpeer|fetch\(|socket'
+     Subagente nuevo que recibe solo ese diff y la descripción de la tarea (no tu razonamiento) y devuelve hallazgos o
+     «sin hallazgos». Lo que halle se arregla con su roja. El resultado va en la nota de la cola, en una línea.
+   - Cada tarea va en su propio rev/*. Sin trenes.
    - Anota en la cola: rama, sha, rev/*, resumen ≤ 3 líneas. Sin esperar el CI, vuelve al paso 0.
 6. CI rojo de tu tarea: lee el log por subagente (devuelve solo la prueba que falló y por qué). Arreglo de raíz en ≤ 30 min
    con commit nuevo (sin amend), o deja la rama como está, reabre la tarea en la cola con el motivo en una línea y sigue.
@@ -43,17 +61,7 @@ CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
 7. Atorada > 15 min en lo mismo: reduce la tarea (parte en dos en la cola), cambia el enfoque, o suéltala con el bloqueo
    concreto escrito. Nunca girar en silencio ni quedarse parada.
 8. NOVEDADES solo afirma lo que el código hace y la prueba por camino real demuestra.
-9. Contexto: grep antes que leer; no releer; logs y código ajeno por subagente. A los 150k tokens propios (`freno_ctx`):
-   bloque de TRASPASO ≤ 30 líneas, push, abres UNA sucesora con este mismo prompt y te archivas.
-10. Cierre: nada a medias sin anotar en la cola. Lo que el dueño reporta de pruebas reales es un hecho: se explica, no se discute.
+9. Cierre: nada a medias sin anotar en la cola. Lo que el dueño reporta de pruebas reales es un hecho: se explica, no se discute.
 
 Empieza ahora por el paso 0.
 ```
-
-## Qué cambia frente al prompt original del dueño (y por qué)
-1. Revisión en frío del diff solo en seguridad/cifrado/red, por subagente (no una sesión): el original dejaba seguridad sin segunda lectura.
-2. Paso 0 y rama propia desde NEXOCHAT verde: el original no decía quién publica ni evitaba apilar sobre rojo (hoy 68 % de rev/* rojos).
-3. Una cola por frente (`COLA_S.md`, `COLA_F.md`): un solo archivo con dos sesiones repetiría los choques del candado.
-4. Sin ARRANQUE en el prompt: la cola ya está creada; los ganchos nuevos quedan fuera (los vigentes, `gancho_push` y `gancho_recorte`, siguen).
-5. Sin «≤ 50k tokens/hora» (no se puede medir); queda el tope de 150k.
-6. «En vuelo» antes que «libre» y comprobar que la tarea sigue haciendo falta: 9 de las 20 de la lista ya estaban hechas o empezadas.

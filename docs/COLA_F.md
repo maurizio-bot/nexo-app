@@ -1,5 +1,5 @@
-# COLA — frente F (funcional) · BORRADOR 21-12, pendiente de visto del dueño
-Estados: libre · reclamada (por quién) · en vuelo (hay rama y trabajo; se termina, no se rehace) · hecha (APK) · dueño (espera decisión).
+# COLA — frente F (funcional) · 21-12
+Estados: libre · reclamada (se escribe «reclamada <sesión> <hora UTC>»; caduca a las 2 h sin commit ni rev/* corriendo) · bloqueada (con la causa) · en vuelo (hay rama y trabajo; se termina, no se rehace) · hecha (APK) · dueño (espera decisión).
 Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o «F-N»). Estado tomado de `auditorias/ESTADO_PENDIENTES_20-12.md`
 (corte 20-12 13:50 MX) y TRASPASO 21-12 04:42 UTC; «verificar» = comprobar en el código antes de trabajar.
 
