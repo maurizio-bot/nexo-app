@@ -7,6 +7,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 1. Prueba nueva o cambiada: espera a que ocurra el hecho, no un tiempo fijo, y se corre varias veces seguidas antes de publicarla.
 2. Roja en la cobertura: ese mismo día queda como ítem con dueño; se cierra solo con causa conocida, roja determinista y arreglo, nunca con «pasó al repetirla».
 3. Al cerrarla, buscar el mismo defecto en las demás pruebas.
+4. Toda roja es posible fallo de la APP hasta demostrar lo contrario con el registro o el código; si es de la app se arregla la app, no se ablanda la prueba. Al cerrar S-20, S-21, S-13 (L) y S-22: una línea a coordinación (app o prueba · causa · cómo se comprobó · si un usuario lo podía notar).
 
 ## En vuelo que no estaba en la lista del dueño (se cierra primero)
 | id | qué | rama / sha | falta |
