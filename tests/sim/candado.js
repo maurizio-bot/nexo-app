@@ -22,7 +22,7 @@ const yo = () => process.env.CLAUDE_CODE_SESSION_ID || '';
 // como un paquete con archivos ['*'] (traba todo, como antes).
 const MAX_PAQ = 2, MAX_PAT = 3; // MAX_PAT 3: dueño 20-12 12:30 por coordinador (#95b android/app/ + plugins/ + src/ui/); el solape sigue negado
 // tests/ comunes (revisora 20-12 11:20): sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones; el choque real lo atrapa el merge
-const COMUNES = [/^NOVEDADES\.md$/, /^tests\//, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/];
+const COMUNES = [/^NOVEDADES\.md$/, /^tests\//, /^src\/i18n\/[a-z-]+_b\.js$/i, /^docs\//, /^TRASPASO\.md$/, /^\.gitignore$/]; // .gitignore: revisora XEtKe 21-12 (tren4: src/+plugins/+android/ + .gitignore = 4 patrones)
 const norm = (p) => String(p || '').replace(/\\/g, '/').replace(/^\.\//, '');
 const cubre = (pat, f) => { pat = norm(pat); f = norm(f); return pat === '*' || f === pat || (pat.endsWith('/') && f.startsWith(pat)); };
 const solapan = (a, b) => { a = norm(a); b = norm(b); return a === '*' || b === '*' || cubre(a, b) || cubre(b, a) || (a.endsWith('/') && b.endsWith('/') && (a.startsWith(b) || b.startsWith(a))); };
