@@ -4,7 +4,8 @@
 // escribe 5 textos (de más largo a más corto, para que un orden por tamaño se note) y vuelve la red.
 //  O1  todos llegan a B;
 //  O2  B los recibe en el orden en que A los escribió;
-//  O3  entre una llegada y la siguiente pasan al menos GAP_MIN ms (no salen todos de golpe).
+//  (sin ráfaga: ya lo hace JUNTAR, net_link _joinSend: los pendientes al mismo contacto van en uno o pocos sobres, no uno por mensaje;
+//   una pausa entre mensajes chocaría con eso y daría MÁS sobres a los relés. Se mide el orden; los huecos se anotan.)
 // Uso: node colaorden.js <dir_build>
 'use strict';
 'use strict';
@@ -66,7 +67,6 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
 const TAG = 'COLAORDEN';
 const LOGF = path.join(__dirname, 'last_logs_colaorden.txt');
 const PTAG = (p) => 'p=' + p.name + '_';
-const GAP_MIN = 350; // la app espera 500 ms entre pendientes; margen por el reloj de la prueba
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag(PTAG(p))); }
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
@@ -105,8 +105,7 @@ function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p)));
   r.huecos_ms = orden.slice(1).map((t, i) => llegada[t] - llegada[orden[i]]);
   r.O1_todos = r.O1_todos_llegan_s !== null && r.antes_de_volver_en_B === 0;
   r.O2_en_orden = r.O1_todos && orden.every((t, i) => t === T[i]);
-  r.O3_sin_rafaga = r.O1_todos && r.huecos_ms.every((h) => h >= GAP_MIN);
-  const conds = ['O1_todos', 'O2_en_orden', 'O3_sin_rafaga'];
+  const conds = ['O1_todos', 'O2_en_orden'];
   conds.forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
   const okAll = r.en_linea_por_internet_s !== null && conds.every((k) => r[k] === true);

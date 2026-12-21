@@ -66,6 +66,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
+import { tandasEnOrden } from './net_join_orden.js'; // F-11b
 
 export class NetLink {
   constructor(ble) {
@@ -791,16 +792,15 @@ export class NetLink {
   }
   _joinSend(nx, content) {
     var self = this, q = this._joinQ || (this._joinQ = new Map()), g = q.get(nx);
-    if (g && (g.chars + content.length > JOIN_MAX_CHARS || g.items.length >= JOIN_MAX_ITEMS)) { this._joinFlush(nx); g = null; }
+    if (g && g.items.length >= JOIN_MAX_ITEMS * 4) { this._joinFlush(nx); g = null; } // F-11b: lo que no cabe en un sobre va al siguiente en el MISMO vaciado (en orden)
     if (!g) { g = { items: [], chars: 0, timer: setTimeout(function() { self._joinFlush(nx); }, JOIN_WAIT_MS) }; q.set(nx, g); }
     return new Promise(function(resolve, reject) { g.items.push({ content: content, resolve: resolve, reject: reject }); g.chars += content.length; });
   }
   _joinFlush(nx) {
-    var q = this._joinQ, g = q && q.get(nx);
-    if (!g) return;
-    q.delete(nx); clearTimeout(g.timer);
-    var items = g.items, p = items.length === 1 ? this.send(nx, items[0].content, { solo: true }) : this._sendJoined(nx, items.map(function(it) { return it.content; }));
-    p.then(function(v) { items.forEach(function(it) { it.resolve(v); }); }, function(e) { items.forEach(function(it) { it.reject(e); }); });
+    var q = this._joinQ, g = q && q.get(nx), self = this; // F-11b: por hora de escritura y en sobres que salen uno tras otro (net_join_orden.js)
+    if (!g) return; q.delete(nx); clearTimeout(g.timer);
+    tandasEnOrden(g.items, function(c) { return self._newMsgId(c); }, JOIN_MAX_CHARS, JOIN_MAX_ITEMS).reduce(function(prev, tn) { return prev.then(function() {
+      var its = tn.items, p = its.length === 1 ? self.send(nx, its[0].content, { solo: true }) : self._sendJoined(nx, its.map(function(it) { return it.content; })); return p.then(function(v) { its.forEach(function(it) { it.resolve(v); }); }, function(e) { its.forEach(function(it) { it.reject(e); }); }); }); }, Promise.resolve());
   }
   async _sendJoined(nx, contents) {
     var self = this, me = this.me();
