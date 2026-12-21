@@ -1,38 +1,5 @@
 {
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" SessionStart",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" UserPromptSubmit",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_silencio.js\" Stop",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
     "PreToolUse": [
       {
         "matcher": "Bash",
@@ -46,21 +13,6 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_push.js\"",
             "timeout": 15
-          },
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_reglas.js\"",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "mcp__claude-code-remote__send_later",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_reglas.js\"",
-            "timeout": 10
           }
         ]
       }
