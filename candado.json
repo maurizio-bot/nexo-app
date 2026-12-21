@@ -1,15 +1,3 @@
 {
- "paquetes": [
-  {
-   "sesion": "7b49c979-9dbb-547e-a7a8-2cb6efb7faae",
-   "tema": "rev tren4+P5S5+P3S3",
-   "archivos": [
-    "src/",
-    "plugins/",
-    "android/"
-   ],
-   "at": "2026-12-21T02:33:05.484Z",
-   "vivo": "2026-12-21T02:33:32.423Z"
-  }
- ]
+ "paquetes": []
 }
