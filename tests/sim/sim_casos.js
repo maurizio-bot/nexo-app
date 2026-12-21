@@ -73,6 +73,10 @@ module.exports = [
       r.callado_4min_net_sigue = A.bi._rutaHechos(B.id).net === true; // < 300 s no se da por caído (condición 1 de la revisora)
       w.reloj.saltar(16 * MIN);
       r.leer_sin_tick_net_falso = A.bi._rutaHechos(B.id).net === false && A.net.canReach(B.id) === false;
+      // con los relés de A caídos (gracia de reconexión) tampoco se sostiene a quien no se oye (CONF e8b1fd6e; roja que sí corre: prepush elige por ayudante)
+      const on0 = A.net.online, dT0 = A.net._downT; A.net.online = () => false; A.net._downT = dT0 || 1;
+      r.gracia_sin_oir_falsa = A.net.enGracia(B.id) === false;
+      A.net.online = on0; A.net._downT = dT0;
       w.online(B); B.setVis('visible'); A.setVis('visible');
       r.vuelve_s = await w.waitFor(() => A.bi._rutaHechos(B.id).net === true, 20000);
       r.oido_de_nuevo_cuenta = r.vuelve_s !== null;
