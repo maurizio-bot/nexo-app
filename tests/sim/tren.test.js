@@ -31,4 +31,21 @@ assert.deepStrictEqual(r.fuera, ['fuera r2: CI rojo', 'fuera n3: sin APR', 'fuer
 assert.deepStrictEqual(T.armar([{ sha7: 'x', ci: 'verde', apr: true }, { sha7: 'y', ci: 'verde', apr: true }], (s) => { if (s === 'x') throw new Error('boom'); return true; }).dentro, ['y']);
 // nada entra
 assert.strictEqual(T.armar([{ sha7: 'q', ci: 'rojo', apr: true }], () => true).dentro.length, 0);
+// FOCO 22 (2): rojo aislado por bisección. pasa(lista) = zona verde de NEXOCHAT + esa lista; el culpable sale y los demás siguen
+{ const malos = new Set(['c']); const llamadas = [];
+  const pasa = (l) => { llamadas.push(l.join('')); return !l.some((x) => malos.has(x)); };
+  const r = T.aislarRojos(['a', 'b', 'c', 'd', 'e'], pasa);
+  assert.deepStrictEqual(r.dentro, ['a', 'b', 'd', 'e']);
+  assert.deepStrictEqual(r.fuera, ['fuera c: rojo en zona del tren (bisección)']);
+  assert.ok(llamadas.length <= 6, 'bisección, no uno por uno: ' + llamadas.length); }
+// todo verde: una sola zona
+{ let n = 0; const r = T.aislarRojos(['a', 'b'], () => { n++; return true; }); assert.deepStrictEqual(r.dentro, ['a', 'b']); assert.strictEqual(n, 1); }
+// dos rojos: salen los dos; el resto entra
+{ const malos = new Set(['a', 'd']); const r = T.aislarRojos(['a', 'b', 'c', 'd'], (l) => !l.some((x) => malos.has(x)));
+  assert.deepStrictEqual(r.dentro, ['b', 'c']); assert.strictEqual(r.fuera.length, 2); }
+// rojo solo por la COMBINACIÓN (b+d juntos): sale el último que lo enciende y los demás entran
+{ const r = T.aislarRojos(['a', 'b', 'c', 'd'], (l) => !(l.includes('b') && l.includes('d')));
+  assert.deepStrictEqual(r.dentro, ['a', 'b', 'c']); assert.deepStrictEqual(r.fuera, ['fuera d: rojo en zona del tren (bisección)']); }
+// la zona que lanza cuenta como rojo, sin colgar
+{ const r = T.aislarRojos(['a'], () => { throw new Error('x'); }); assert.deepStrictEqual(r.dentro, []); }
 console.log('TREN ' + JSON.stringify({ resultado: 'OK' }));
