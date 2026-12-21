@@ -238,7 +238,8 @@ export const BLE_NEARREQ_METHODS = {
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }
-        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', near: 1, dev: deviceId });
+        // S-6 (frío): pf = llegó con prueba de posesión y la llave no choca con su kx: aceptarla a mano sí es «de cerca»
+        self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'req', near: 1, dev: deviceId, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
       });
       return;
     }
@@ -287,7 +288,7 @@ export const BLE_NEARREQ_METHODS = {
       self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').map(function(x) { return x.id === nx ? Object.assign({}, x, { accPk: pk, accName: name || x.accName || '', accOk: proof ? 1 : 0 }) : x; }));
       console.log('[ADD] ' + nx + ' aceptó, pero su llave «de cerca» (kx) aún no llega: a la bandeja, y se agrega solo si llega con la misma'); // i18n-ok: registro
     }
-    self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'acc', near: 1, dev: deviceId, keepOut: waitKx });
+    self._onNetRequest({ id: nx, pk: pk, name: name, ph: p.ph || '', em: p.em || '', kind: 'acc', near: 1, dev: deviceId, keepOut: waitKx, pf: proof && (!kxp || !kxp.pk || kxp.pk === pk) ? 1 : 0 });
   },
 
   // Llega el kx de un teléfono cercano: si me había aceptado antes de que llegara (ver arriba) y la llave es la misma, agregado
