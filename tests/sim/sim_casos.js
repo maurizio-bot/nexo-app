@@ -92,6 +92,7 @@ module.exports = [
     id: 'S5_aviso_rechazado', diag: '#27 #32 #35 (caídas NET en bloque a 150–200 s en primer plano: un aviso que no sale)', lote: 'F1',
     // el único sobre de presencia de B no sale una vez (los relés dicen que no): B lo reintenta en el siguiente tick y A no lo da por
     // caído. Rechazo continuo: sin ráfaga (CONF c5: un relé que limita no recibe otro aviso antes de 60 s; con «error» espera 15→30→60 s)
+    // causa raíz (diag. 3536 #27/#32/#35): presAt se fijaba antes de publicar y el rechazo se tragaba → ~100 s sin aviso > UP_MS 150 s
     async run(w, A, B) {
       const r = { pasos: [] }, tag = 'p=' + B.name + '_';
       const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
