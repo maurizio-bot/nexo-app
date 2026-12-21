@@ -32,6 +32,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3630 (21-12-2026)
+- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
+
 ### APK 3628 (21-12-2026)
 - Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 
