@@ -7,6 +7,8 @@
 //  R14 el último dueño que suelta → 1 stopScan who 'usuario' (la recuperación sola sigue soltando como en R7 de fenixbusca).
 //  R15 un dueño caducado (pasó la duración que pidió) no retiene: el siguiente que suelta sí para el escaneo.
 //  R16 guarda de fuente: nadie en src/ llama stopScan con who 'usuario' fuera de scan_usuario (los 3 sitios pasan por él).
+//  R13b (revisora) relanzado de «Buscar a…» con otro dueño vivo → solo start; R15b (d1) caducidad = duración pedida, tope 10 min;
+//  R18 (d2) app oculta: la recuperación suelta como hoy y no vuelve a pedir; R19 (d3) el registro no se guarda (arranca vacío).
 //  R17 soltar sin haber pedido, sin otro dueño → se para igual (el «parar» de «Agregar» sobre un escaneo que no apuntó nadie).
 // Uso: node scanusuario.js
 'use strict';

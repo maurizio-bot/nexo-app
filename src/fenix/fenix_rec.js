@@ -23,7 +23,6 @@ import { ctlIs } from '../vault/e2e_ctl.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta, FX_RULE } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
-import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; // s21-fx-dueños: el escaneo del usuario se comparte con «Agregar» y «Buscar a…»
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
@@ -379,7 +378,7 @@ export var fenixRecMixin = {
       var volvio = !!r.btOff; r.btOff = false;
       if (now - (r.scanAt || 0) >= REC_SCAN_MS) {
         r.scanAt = now;
-        scanPedir('recuperar', 0, function() { return pl.startScan({ filtered: true, who: 'usuario' }); })
+        Promise.resolve().then(function() { return pl.startScan({ filtered: true, who: 'usuario' }); })
           .then(function(x) { if (x && x.started === false) console.log('[FENIX] Recuperación: la búsqueda espera (' + (x.motivo || 'turno') + '); el nativo la arranca sola'); })
           .catch(function(e) { console.warn('[FENIX] Recuperación: no se pudo buscar por Bluetooth (' + ((e && e.message) || e) + ')'); });
       }
@@ -403,7 +402,7 @@ export var fenixRecMixin = {
     if (!r || !r.scanAt) return;
     r.scanAt = 0;
     if (!pl || typeof pl.stopScan !== 'function') return;
-    scanSoltar('recuperar', function() { return pl.stopScan({ who: 'usuario' }); }).catch(function() {}); // solo para si no lo tiene pedido otro (s21-fx-dueños)
+    Promise.resolve().then(function() { return pl.stopScan({ who: 'usuario' }); }).catch(function() {});
   },
 
   cancelRecovery() {
