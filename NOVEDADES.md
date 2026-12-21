@@ -51,6 +51,14 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3594 (21-12-2026)
+- Al abrir un chat ya no se reenvía una y otra vez lo que tu contacto ya tiene: menos datos, menos batería y sin ráfagas de mensajes repetidos.
+- Las palomitas de entregado (✓✓) quedan bien aunque llegue una repetida o reinicies el teléfono.
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso.
+
+### APK 3588 (21-12-2026)
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso (salió con el texto de la 3571).
+
 ### APK 3571 (21-12-2026)
 - Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
 - Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
