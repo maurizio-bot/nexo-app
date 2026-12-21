@@ -53,6 +53,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   const real = B.win.vaultAppendMessage, fallos = { falla: 1 };
   B.win.vaultAppendMessage = function(cid, m, own) {
     const t = String((m && (m.content || m.text)) || '');
+    logs.push('[prueba] B guarda ' + JSON.stringify(t.slice(0, 20)) + ' own=' + own);
     if (!own && t === 'tarde') return new Promise((res) => setTimeout(res, 6000)).then(() => real.apply(this, arguments));
     if (!own && fallos[t] > 0) { fallos[t]--; return Promise.resolve(null); }
     return real.apply(this, arguments);
@@ -83,7 +84,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.contactos && r.tarde.ack_s !== null && !r.tarde_ack_antes_de_guardar && !r.falla_ack_antes_de_guardar && r.falla_guardado_al_final && r.falla.ack_s !== null;
   r.resultado = ok ? 'OK' : 'FALLO';
-  console.log('ACKGUARDADO ' + JSON.stringify(r));
+  console.log('ACKGUARDADO ' + JSON.stringify(r)); logs.push('[prueba] ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_acktrasguardar.txt'), logs.join('\n'));
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); fs.writeFileSync(path.join(__dirname, 'last_logs_acktrasguardar.txt'), logs.join('\n')); process.exit(1); });
