@@ -88,6 +88,30 @@ module.exports = [
       return r;
     },
   },
+  {
+    id: 'S5_aviso_rechazado', diag: '#27 #32 #35 (caídas NET en bloque a 150–200 s en primer plano: un aviso que no sale)', lote: 'F1',
+    // el único sobre de presencia de B lo rechazan los relés una vez (ráfaga, límite): B lo reintenta pronto y A no lo da por caído;
+    // con el rechazo continuo, B reintenta sin ráfaga (≥ 2 intentos en 45 s, ≤ 1 por minuto después)
+    async run(w, A, B) {
+      const r = { pasos: [] }, tag = 'p=' + B.name + '_';
+      const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
+      const rechazar = (si) => w.relays.forEach((x) => (si ? x.rejectTag(tag) : x.acceptTag(tag)));
+      r.antes_en_linea = (await w.waitFor(() => enLinea(w, A, B), 15000)) !== null;
+      w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500); // al día: B avisa (t0)
+      w.reloj.saltar(100 * S); rechazar(true); B.net._presTick(); await w.sleep(1500); rechazar(false); // t0+100: rechazado
+      for (let i = 0; i < 4; i++) { w.reloj.saltar(15 * S); B.net._presTick(); await w.sleep(1500); r.pasos.push(enLinea(w, A, B)); } // ticks de 15 s
+      r.un_rechazo_no_tira = r.pasos.every(Boolean);
+      // rechazo continuo 5 min: reintenta pronto y sin ráfaga
+      w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500);
+      w.reloj.saltar(100 * S); rechazar(true); const r0 = rech(), cuenta = []; // le toca avisar y todo se rechaza
+      for (let i = 0; i < 20; i++) { B.net._presTick(); await w.sleep(1000); cuenta.push(rech() - r0); w.reloj.saltar(15 * S); }
+      rechazar(false);
+      r.intentos_45s = cuenta[3]; r.intentos_5min = cuenta[19];
+      r.reintenta_pronto = cuenta[3] >= 2;
+      r.sin_rafaga = cuenta[19] <= 8;
+      return r;
+    },
+  },
   // Pendientes: cada uno nombra el lote que lo pasa a run() con su prueba roja
   { id: 'wifi_apagado_en_vuelo', diag: 'Wi-Fi se apaga con un envío en vuelo (cambio de camino)', lote: 'F2', pendiente: true },
   { id: 'wd_parado_1', diag: '#14 #31 WD parado en 1 % (3536)', lote: 'F2', pendiente: true },
