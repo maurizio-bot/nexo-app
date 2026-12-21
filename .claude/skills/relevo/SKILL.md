@@ -21,6 +21,8 @@ description: Usar al abrir una sesión nueva, al medir contexto (freno_ctx), al 
   (c) Bloques de TRASPASO mínimos (≤ 5 líneas útiles; lo demás, grep). (d) Relevo sin paro: la sucesora se abre ANTES de archivar la
   saliente; la saliente sigue trabajando en su ítem hasta que la sucesora manda «arranque Nk», y solo entonces la revisora la archiva
   (la revisora saliente se archiva tras pasar los ids).
+- **Candado de archivo (coordinador 21-12 01:36):** antes de cada `archive_session`, `get_session` de esa sesión y
+  `node tests/sim/archivar.js --unpushed <external_metadata.unpushed_work> --sesion <id>`; si niega (true o sin dato), esa sesión sube sus ramas primero.
 - Toda sesión y todo relevo en Opus o Fable (Siempre; FOCO 12 b y 13 f, 20-12: una sola versión); arranque con TRASPASO «Ahora» + su lote, meta < 60k al
   arrancar (FOCO 14 c); relevo solo al tope (240k totales revisora, 250k A/B; FOCO 11 e).
 
