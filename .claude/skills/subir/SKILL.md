@@ -2,6 +2,9 @@
 name: subir
 description: Usar al probar con zona.js, hacer commit, subir una rama rev/* con subir.js, tomar el candado, esperar el CI, arreglar un CI rojo, juntar el tren de APK o publicar un verde aprobado.
 ---
+
+> **Vigente desde 21-12 05:25 UTC (dueño): la zona completa NO se corre en local.** En local solo la prueba de la tarea (`node tests/sim/<prueba>.js`: roja antes, verde después); `subir.js revisar` manda directo al CI, que es la única revisión completa. Sin candado, sin APROBADO de revisora, sin trenes: una tarea = un rev/*. Donde el texto de abajo diga otra cosa, manda esta nota y `docs/PROMPT_EJECUTOR.md`.
+
 # Probar y subir (movido de CLAUDE.md, 20-12)
 - **Pruebas locales SOLO `cd /home/user/nexo-app && node tests/sim/zona.js`** (prepush.js, ci.js, fenix.js y pruebas sueltas salen con
   error fuera del CI: `tests/sim/solo_ci.js`). El CI de `rev/*` (`node tests/sim/subir.js revisar`) corre todo; NEXOCHAT solo publica.

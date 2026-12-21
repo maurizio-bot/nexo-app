@@ -54,6 +54,39 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             } catch (e: Throwable) { }
         }
 
+        /** P7·S-4 a (A37, 21-12): ¿hay datos cifrados en reposo en esta carpeta (manifiesto o un archivo NXE)? PORQUÉ: «activado» salía
+         *  solo de la preferencia «dek», que quien escribe los archivos de la app (copia, adb, root) también borra: con el Keystore lanzando
+         *  se leía un claro plantado y get(create) hacía una DEK nueva encima de lo cifrado (todo lo viejo, perdido en silencio). */
+        fun hayCifrado(dir: File): Boolean = try {
+            File(dir, AtRestManifiesto.NOMBRE).exists() || File(dir, AtRestManifiesto.BAK).exists() ||
+                (dir.listFiles() ?: emptyArray()).any { f -> f.isFile && f.name.startsWith("nexo_") && try { magiaNxe(f) } catch (e: Throwable) { false } }
+        } catch (e: Throwable) { true }
+        // la magia «NXE1»/«NXE2» basta (un NXE3 lleva la cabecera NXE2; fileHeadEncrypted lee 16 bytes y un NXE3 pide 25)
+        private fun magiaNxe(f: File): Boolean { if (f.length() < 4) return false
+            val h = ByteArray(4); f.inputStream().use { var n = 0; while (n < 4) { val r = it.read(h, n, 4 - n); if (r < 0) break; n += r } }
+            return h.contentEquals(MAGIC) || h.contentEquals(MAGIC2) }
+        /** Cifrado activado aquí: la preferencia «dek» O datos cifrados en disco (una vez visto, se queda: solo pasa de 0 a 1). */
+        private val vistoCifrado = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+        fun activado(prefDek: Boolean, dir: File): Boolean = prefDek || dir.absolutePath in vistoCifrado || hayCifrado(dir).also { if (it) vistoCifrado.add(dir.absolutePath) }
+        /** P7·S-4 a (v2 validador, (2) revisora): el Keystore que lanza de forma TRANSITORIA (ocupado, servicio reiniciándose) se reintenta
+         *  3 veces con espera corta (≤ 2 s en total) antes de fallar cerrado; una llave invalidada para siempre no se reintenta. */
+        val ESPERAS_KS = longArrayOf(250, 750)
+        fun esPermanente(e: Throwable): Boolean { var c: Throwable? = e; var n = 0
+            while (c != null && n++ < 8) { val k = c.javaClass.simpleName; if (k == "KeyPermanentlyInvalidatedException" || k == "UnrecoverableKeyException") return true; c = c.cause }
+            return false }
+        fun <T> reintentar(esperas: LongArray = ESPERAS_KS, f: () -> T): T {
+            var i = 0
+            while (true) {
+                try { return f() } catch (e: Throwable) {
+                    if (esPermanente(e) || i >= esperas.size) throw e
+                    try { Thread.sleep(esperas[i]) } catch (ie: InterruptedException) { Thread.currentThread().interrupt(); throw e }
+                    i++
+                }
+            }
+        }
+        /** Sin la preferencia «dek»: solo se crea una DEK nueva si no hay nada cifrado (si no, «DEK perdida»: se avisa, no se pisa). */
+        fun puedeCrearDek(dir: File): Boolean = !hayCifrado(dir)
+
         private fun fileHeadEncrypted(f: File): Boolean {
             if (f.length() < MAGIC.size + IV_LEN) return false
             val head = ByteArray(MAGIC.size + IV_LEN)
@@ -614,7 +647,9 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             if (f.exists()) { val o = org.json.JSONObject(f.readText(Charsets.UTF_8))
             o.keys().forEach { k -> m[k] = o.optInt(k, 0) } }
         } catch (e: Throwable) { }
-        // S4 r2 punto 3: el manifiesto (autenticado) manda; borrar el archivo ya no vuelve la cuenta a 0
+        // S4 r2 punto 3: el manifiesto (autenticado) manda; borrar el archivo ya no vuelve la cuenta a 0. P7·S-4 a: con el manifiesto
+        // bien, SOLO manda él (el archivo en claro no puede subir la cuenta y adelantar la cuarentena); el claro es respaldo sin manifiesto
+        if (manifiesto.estado() == AtRestManifiesto.Estado.OK) { m.clear(); m.putAll(manifiesto.intentos()); return m }
         manifiesto.intentos().forEach { (k, v) -> if (v > (m[k] ?: 0)) m[k] = v }
         return m
     }

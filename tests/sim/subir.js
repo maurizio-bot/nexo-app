@@ -203,13 +203,11 @@ if (modo === 'revisar' || modo === 'previa') {
       const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea);
       RZ.sello(yo); console.log('✓ PREVIA sellada: ahora candado (--archivos de tu paquete) → `subir.js revisar` → soltar'); process.exit(0);
     }
-    // 21-12 (dueño): sin sello de este contenedor, `revisar` corre la roja y la zona él mismo
+    // 21-12 05:25 UTC (dueño: «mejor lo mandamos solo a CI y ahorramos tiempo y tenemos el problema real»; hoy 17 de 26 rev/* rojos con
+    // zona local verde): `revisar` ya NO corre roja + zona en local; el CI (12 partes, sin fail-fast) es la única revisión completa.
+    // En local queda solo la prueba de la tarea (roja antes, verde después), a cargo de quien programa. `previa` sigue por si se quiere.
     const v = RZ.verSello(yo);
-    if (v.ok) console.log(v.linea); else {
-      console.log('(sin sello previo: corro roja + zona aquí)');
-      const r = RZ.revisarRoja({ sh, root: ROOT, base: 'origin/NEXOCHAT', tocaApp }); if (!r.ok) no(r.motivo); console.log(r.linea);
-      const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea);
-    } }
+    console.log(v.ok ? v.linea : '(sin previa local: la revisión completa es el CI)'); }
   // FOCO 23 · 3 y (e) (dueño 20-12, «nada se prueba dos veces»): un árbol con CI verde, en curso o rojo en rev/* no se relanza (tests/sim/relanzar.js)
   (async () => {
     let runs = []; try { runs = await require('./relanzar').runsMismoArbol(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub si este árbol ya se probó (' + (e.message || '').split('\n')[0] + ')'); }

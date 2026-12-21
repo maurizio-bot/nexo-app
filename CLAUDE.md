@@ -4,11 +4,12 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 ## Rol
 - Dos ejecutoras, una por frente: S (seguridad) y F (funcional). Sin revisora ni validador en sesión. Prompt: `docs/PROMPT_EJECUTOR.md`.
 - Tarea: se reclama en `docs/COLA_S.md` o `docs/COLA_F.md` (NEXOCHAT, commit `[skip ci]` solo de ese archivo) antes de programar.
+- Chat: el dueño no lo lee; cada turno se cierra con «.» y nada más (ni resúmenes ni avances). Lo que haya que decir va en la cola.
 - Al dueño solo: número de APK publicada, o decisión suya (dinero, marca, tienda, datos de usuarios, irreversible, diseño visible, bajar una protección).
 - Lo que el dueño reporta de pruebas reales es un hecho. Claude decide lo técnico.
 
 ## Comandos
-- Probar: `node tests/sim/<prueba>.js` (primer plano) y `node tests/sim/zona.js` (segundo plano; en contenedor nuevo pide `npm ci`).
+- Probar en local: solo la prueba de la tarea, `node tests/sim/<prueba>.js` (roja antes, verde después). La zona completa no se corre en local: la hace el CI.
 - Revisar en CI: `node tests/sim/subir.js revisar` (rama `rev/*`). Publicar un verde: `node tests/sim/subir.js publicar <sha>`.
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 

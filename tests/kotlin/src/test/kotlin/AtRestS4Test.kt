@@ -314,4 +314,48 @@ class AtRestS4Test {
         println("S4 ancla+escritura crítica ×100: ${(System.nanoTime() - t0) / 100_000}µs/u" + AtRestStore.syncLinea())
         assertEquals("x99", s.read(CLAVE))
     }
+
+    // P7·S-4 pieza a (A37, 21-12): fail-open por preferencias. «Activado» y «se puede crear DEK» salen también del DISCO (manifiesto o
+    // archivo NXE), no solo de la preferencia «dek» que quien escribe los archivos de la app también puede borrar.
+    @Test fun s4aActivadoSaleDelDiscoSinLaPreferencia() {
+        val vacio = tmp(); assertFalse(AtRestStore.activado(false, vacio), "teléfono sin cifrado: sigue en claro")
+        val claro = tmp(); f(claro, "nexo_pins.json").writeText("{}"); assertFalse(AtRestStore.activado(false, claro))
+        val cif = tmp(); f(cif, "nexo_pins.json").writeBytes(AtRestStore.encryptV3(key(), "nexo_pins.json", "p".toByteArray(), 1))
+        assertTrue(AtRestStore.activado(false, cif), "pref «dek» borrada con un NXE en disco: sigue cerrado")
+        val mf = tmp(); f(mf, AtRestManifiesto.NOMBRE).writeBytes(ByteArray(40) { 1 }); assertTrue(AtRestStore.activado(false, mf))
+        assertTrue(AtRestStore.activado(true, vacio))
+    }
+    @Test fun s4aNoSeCreaDekNuevaEncimaDeDatosCifrados() {
+        val cif = tmp(); f(cif, "nexo_groups.json").writeBytes(AtRestStore.encrypt(key(), "g".toByteArray()))
+        assertFalse(AtRestStore.puedeCrearDek(cif), "DEK perdida: no se crea otra encima (se avisa)")
+        assertTrue(AtRestStore.puedeCrearDek(tmp()))
+    }
+    @Test fun s4aIntentosInfladosEnClaroNoAdelantanLaCuarentena() {
+        val d = tmp(); val k = key(); val s = store(d, k, AtRestStore.MemBook().also { it.setClosed() })
+        f(d, "nexo_pins.json").writeBytes(AtRestStore.encrypt(k, "p".toByteArray()))
+        f(d, "nexo_groups.json").writeBytes(AtRestStore.MAGIC + ByteArray(40) { 7 })
+        var r = s.migrate(); assertEquals(1, r.nxe1)
+        assertEquals(AtRestManifiesto.Estado.OK, AtRestManifiesto(d, { AtRestStore.MemBook().also { it.setClosed() } }, { k }).estado())
+        f(d, AtRestStore.INTENTOS).writeText("{\"nexo_groups.json\":99}")
+        r = s.migrate(); assertEquals(0, r.cuarentena, "con el manifiesto bien manda solo la cuenta autenticada")
+    }
+    @Test fun s4aFuenteAtRestKeyUsaElDisco() {
+        val k = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/AtRestKey.kt").readText()
+        assertTrue(Regex("""fun everEnabled[^\n]*AtRestStore\.activado\(""").containsMatchIn(k), "everEnabled = pref O disco (AtRestStore.activado)")
+        assertTrue(k.contains("AtRestStore.puedeCrearDek("), "get(create) no crea DEK nueva con datos cifrados en disco")
+    }
+    // P7·S-4 a, v2 del validador / (2) de la revisora: Keystore que lanza de forma TRANSITORIA → 3 intentos con espera corta (≤ 2 s en
+    // total) antes de fallar cerrado; una llave invalidada para siempre (KeyPermanentlyInvalidated/UnrecoverableKey) no reintenta
+    @Test fun s4aKeystoreTransitorioReintentaYElPermanenteNo() {
+        var n = 0
+        assertEquals(7, AtRestStore.reintentar(longArrayOf(1, 1)) { n++; if (n < 3) throw IllegalStateException("ocupado"); 7 })
+        assertEquals(3, n)
+        n = 0; assertFailsWith<IllegalStateException> { AtRestStore.reintentar(longArrayOf(1, 1)) { n++; throw IllegalStateException("x") } }
+        assertEquals(3, n, "tres intentos y falla cerrado")
+        n = 0; assertFailsWith<java.security.UnrecoverableKeyException> { AtRestStore.reintentar(longArrayOf(1, 1)) { n++; throw java.security.UnrecoverableKeyException("p") } }
+        assertEquals(1, n, "permanente: sin reintento")
+        assertTrue(AtRestStore.ESPERAS_KS.sum() <= 2000, "≤ 2 s en total")
+        val k = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/AtRestKey.kt").readText()
+        assertTrue(Regex("""AtRestStore\.reintentar""").findAll(k).count() >= 4, "marcas v2, cerrado, v3 y la clave van con reintento")
+    }
 }
