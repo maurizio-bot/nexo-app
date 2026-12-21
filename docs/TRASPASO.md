@@ -6,11 +6,10 @@
 - V-2: claude/s21-p7s4a 3b13cf9 (NOVEDADES V-2); subir.js niega por colacruzada roja previa: es intermitente (misma rama local 1 verde, 1 roja); diagnóstico por subagente
 - S-7: claude/s7-d1-retener ddb6ef0: faltan roja+arreglo de los 5 hallazgos de frío · V-3 fenixpincorto sin empezar
 - análisis de rojos 24 h (pedido del dueño) en curso por subagente
-## F (F2-21dic session_011rdCWTjF1wsWAzDJxoHsLd sale 21-12 ~07:05 UTC, ~120k)
-- F-7a: claude/f7-tuberia2 8d382a7 → rev/c73b7ce ROJO real; causa y arreglo escritos en COLA_F (ms:1 en grupos, cerrar m5b en bigtuberia, 3 // i18n-ok). Commit nuevo sobre esa rama, nuevo rev
-- V-1/V-2: claude/s20-f1sim3 e630813 → rev/3882efa (en curso); verde → publicar y número al dueño
-- F-11a (PRIORIDAD 1): claude/f11a-llegatarde e7344b3 → rev/e7344b3 (en curso; la roja llegatarde.js no se corrió en local: si falla la prueba misma, arreglar la prueba)
-- siguientes: F-11b, F-11c (dueño: 24 h, «No entregado · Reintentar»), F-7c, F-7b
-- JVM en local: gradle -I init script con espejo maven-central.storage-download.googleapis.com (Maven Central da 429)
-- (de S, dueño 21-12) un rev/* verde ya no se re-revisa si NEXOCHAT solo trajo herramientas/docs: `subir.js publicar <sha>` directo
-- i18n/{es,en,…}.js quedan en 1000 líneas con F-11a (S-7 rojo por 1001): no añadir más claves ahí sin mirar el tope
+## F (F3-21dic session_011rdCWTmJ3quaQSn1saFwYJ sale 21-12 ~08:55 UTC, 145k)
+- NUEVO: turno de publicar (e12db5b, tests/sim/turno_publicar.js): `subir.js revisar` toma docs/TURNO_PUBLICAR.txt o se niega; publicar lo suelta. Turno ahora: S claude/s11-rafaga rev/9bd5c0e
+- F-11a (PRIORIDAD 1): claude/f11a-llegatarde 429d6ef → rev/429d6ef en CI (08:27, sin turno). Verde y NEXOCHAT sin app nueva → publicar y número al dueño; si S publicó app → juntar NEXOCHAT y revisar (toma turno)
+- F-7a: claude/f7-tuberia3 3dff6db (rev/27f8e51 VERDE #3582; 3dff6db rojo por colacruzada + datosmoviles F6, ajenas). Tras F-11a: juntar NEXOCHAT, revisar con turno
+- V-1/V-2: claude/s20-f1sim3 db3cd68 (presence_clock + net_link 999 líneas hechos, sin rev). Falta S5 limite_60s_por_rele: el 2.º «no» a 30 s es un 'rt' (ble_relay._advertise vía kick_par) tras vencer la pausa de 20 s del relé; dedupe 45 s NO bastó (probado, revertido). Siguiente: que c5 (60 s tras 'rate') valga para todo lo publicado a ese relé, no solo presencia (net_publish _publishNow)
+- datosmoviles F6 (F6_B_anuncia_sin_el_par=false, 23 s) inestable sin dueño: tomarla como tarea F. colacruzada la lleva S (S-12)
+- Dueño: quiere soluciones de raíz, no reintentos ni parches; habla por voz; chat mínimo
