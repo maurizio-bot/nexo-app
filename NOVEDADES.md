@@ -28,40 +28,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
-- Llamadas de voz de grupo por internet arregladas; sus datos ya no salen en el chat.
-- El aviso de mensajes recientes ya no se repite.
-- Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado).
-- Si un contacto deja de responder, la app gasta menos radio buscándolo y tus mensajes siguen por otros caminos.
-- «En línea» por internet más fiel: sin fantasmas ni caídas cada pocos minutos.
+- Arreglado: tras dejar la app un buen rato en segundo plano, ya no ves «en línea» a quien no lo está, y tus mensajes no esperan por un camino de internet que dejó de responder.
+- Arreglado: con la app abierta, tus contactos por internet ya no aparecen y desaparecen cada pocos minutos.
 </es-419>
-<it-IT>
-- Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
-- Se un contatto non risponde per un po', l'app consuma meno radio per cercarlo e i tuoi messaggi proseguono per le altre strade.
-- Recuperare l'account con Fénix è più sicuro: un contatto non può più abbassare la tua protezione né anticipare l'ora della sua conferma.
-- La doppia spunta non compare più prima che un messaggio lungo o un file arrivi completo e verificato.
-</it-IT>
-<en-US>
-- With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
-- If a contact stops responding for a while, the app uses less radio looking for them and your messages keep going by the other routes.
-- Recovering your account with Fénix is safer: a contact can no longer lower your protection or fake the time of their confirmation.
-- The double check no longer shows before a long message or a file arrives complete and verified.
-</en-US>
-<pt-BR>
-- Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
-- Se um contato para de responder por um tempo, o app gasta menos rádio procurando por ele e as mensagens seguem por outros caminhos.
-- Recuperar sua conta com o Fénix ficou mais seguro: um contato não pode mais reduzir sua proteção nem adiantar a hora da confirmação.
-- O duplo check não aparece mais antes de uma mensagem longa ou um arquivo chegar completo e verificado.
-</pt-BR>
-<fr-FR>
-- App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
-- Si un contact ne répond plus pendant un moment, l'app utilise moins la radio pour le chercher et vos messages passent par les autres chemins.
-- Récupérer ton compte avec Fénix est plus sûr : un contact ne peut plus baisser ta protection ni avancer l'heure de sa confirmation.
-- La double coche n'apparaît plus avant qu'un long message ou un fichier arrive complet et vérifié.
-</fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3566 (21-12-2026)
+- Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
+- Llamadas de voz de grupo por internet arregladas; sus datos ya no salen en el chat.
+- El aviso de mensajes recientes ya no se repite.
+- Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
+- Si un contacto deja de responder un buen rato, la app gasta menos radio buscándolo y tus mensajes siguen por los otros caminos.
 
 ### APK 3555 (20-12-2026)
 - Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
