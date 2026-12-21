@@ -6,6 +6,10 @@ import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
+// S-15 (diag. 3588/3592): todo aviso de progreso de salida de un segmento Fénix va marcado kind:'fenix' (el cuadre del diagnóstico
+// solo aparta los marcados; sin marca salían como archivos del usuario «sin chat conocido (1 %)»).
+function _fxK(meta) { return _isFenixMeta(meta) ? { kind: 'fenix' } : null; }
+function _progExtra(meta, cam) { return _isFenixMeta(meta) ? { kind: 'fenix', cam: cam } : { cam: cam }; }
 var RESUME_OUT_TTL_MS = 30 * 60000, RESUME_OUT_MAX = 8, RESUME_OUT_MAX_CHARS = 20000000; // tope por cantidad Y por letras totales guardadas (los más viejos caen primero): memoria acotada // 13-12 (G6): el último intento cortado se recuerda para seguir desde el trozo (uno: hasta ~17 M letras en memoria)
 // 13-12 (archivos grandes por relés): por qué espera ESTE archivo (lo lee la fila, envio_estado.js waitText): fileId → motivo, o null = ya no
 function _notaEspera(fileId, motivo) {
@@ -149,10 +153,10 @@ export const ackFiles = {
     // que es más rápido (l2_fast.fasterThanWd). Si no sale, sigue por aquí mismo: Wi-Fi Direct y, si tampoco, trozos.
     var l2f = self.ble && self.ble.l2Fast;
     if (!planned && l2f && !(self._l2Tried && self._l2Tried.has(fileId)) && l2f.eligible(deviceId, data.length) && l2f.fasterThanWd(deviceId)) return self._sendFileL2OrJS(deviceId, fileId, data, meta, true);
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'WD' });
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'WD'));
     return wd.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       self._dispatchStatus(fileId, 'delivered');
-      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
+      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));
     }, function(err) {
       if (planned) throw planFail((err && err.message) || 'error'); // 3261: de vuelta a internet (lo decide ble_blobs.sendFile)
       // v3.7.1: falló Wi-Fi Direct. Si no cabe por Bluetooth (o es el vídeo original, que la app manda por
@@ -163,7 +167,7 @@ export const ackFiles = {
         var e = new Error('Wi-Fi Direct falló (' + (err && err.message) + ')');
         e.code = 'WD_FAILED';
         try { etapas.para(fileId, 'wd_fallo'); } catch (eE) {} // M1
-        self._dispatchFileProgress(fileId, 0, 1, 'failed', 0);
+        self._dispatchFileProgress(fileId, 0, 1, 'failed', 0, _fxK(meta));
         throw e;
       }
       return self._sendFileL2OrJS(deviceId, fileId, data, meta);
@@ -200,11 +204,11 @@ export const ackFiles = {
     if (running && !running.aborted && running._promise) return running._promise;
     (self._l2Tried || (self._l2Tried = new Set())).add(fileId);
     if (self._l2Tried.size > 200) self._l2Tried.delete(self._l2Tried.values().next().value);
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'BT' });
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'BT'));
     var p = l2.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
-      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
+      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));
     }, function() { self._l2Pending.delete(fileId); return thenBest ? self._sendFileBest(deviceId, fileId, data, meta) : self._sendFileL2OrJS(deviceId, fileId, data, meta); }); // B.2.10: de vuelta aquí (ya probado el canal rápido: el Bluetooth clásico o trozos)
     (self._l2Pending || (self._l2Pending = new Map())).set(fileId, p);
     return p;
@@ -222,11 +226,11 @@ export const ackFiles = {
     sin.add(c); tried.set(fileId, sin);
     if (tried.size > 200) tried.delete(tried.keys().next().value);
     var cam = cn.porCamino(c);
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: cam.cfg.cam });
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, cam.cfg.cam));
     return cam.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
       tried.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
-      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100);
+      self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));
     }, function() {
       var fin = function() { tried.delete(fileId); };   // el siguiente intento (otro reenvío) vuelve a mirar todos los caminos
       return luego().then(function(r) { fin(); return r; }, function(e) { fin(); throw e; });
@@ -265,10 +269,10 @@ export const ackFiles = {
     if (!self._blobOutRunning) self._blobOutRunning = new Map();
     if (self._blobOutRunning.has(fileId)) return self._blobOutRunning.get(fileId);
     var type = (meta && meta.type) || 'file';
-    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, { cam: 'NET' });
+    self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'NET'));
     console.log('[BLOB] ' + fileId + ' (' + type + ', ' + Math.round(data.length * 3 / 4 / 1024) + ' KB) → buzón de archivos: cifro una vez y subo trozos a los relés');
     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
-    var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), { cam: 'NET' }); } }).then(function(res) {
+    var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), _progExtra(meta, 'NET')); } }).then(function(res) {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
       var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);
