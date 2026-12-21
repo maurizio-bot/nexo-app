@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "उनका QR स्कैन करें",
   chat_qr_scan_hint: "इनके दिखाए QR की ओर कैमरा करें: ",
   chat_accept_key: "नई कुंजी स्वीकार करें",
-  chat_accept_net_key: "स्वीकारें और भेजें",
   chat_reject: "अस्वीकार करें",
   chat_first_accept_reject: "पहले इनकी नई कुंजी स्वीकार या अस्वीकार करें: ",
   chat_safety_ok_1: "✔ सुरक्षा नंबर वेरिफ़ाई हुआ: ",

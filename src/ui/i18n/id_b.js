@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Tinggi",
   prof_photoq_ahorro: "Hemat data",
   vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka NEXO atau menyalakannya.",
+  chat_accept_net_key: "Terima dan kirim",
 };

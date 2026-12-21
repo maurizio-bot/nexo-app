@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "高画質",
   prof_photoq_ahorro: "データ節約",
   vis_off_aviso: "サービスはオフです：アプリを閉じている間は、NEXO を開くかオンにするまでメッセージを受信しません。",
+  chat_accept_net_key: "承認して送信",
 };

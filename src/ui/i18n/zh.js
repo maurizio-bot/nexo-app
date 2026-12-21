@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "扫描对方的二维码",
   chat_qr_scan_hint: "对准此人显示的二维码：",
   chat_accept_key: "接受新密钥",
-  chat_accept_net_key: "接受并发送",
   chat_reject: "拒绝",
   chat_first_accept_reject: "请先接受或拒绝此人的新密钥：",
   chat_safety_ok_1: "✔ 安全码已验证：",

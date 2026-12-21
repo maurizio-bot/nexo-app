@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "높음",
   prof_photoq_ahorro: "데이터 절약",
   vis_off_aviso: "서비스 꺼짐: 앱이 닫혀 있으면 NEXO를 열거나 켜기 전까지 메시지를 받지 못합니다.",
+  chat_accept_net_key: "수락하고 보내기",
 };

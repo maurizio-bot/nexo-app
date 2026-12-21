@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "Escanear su QR",
   chat_qr_scan_hint: "Apunta al QR que muestra ",
   chat_accept_key: "Aceptar clave nueva",
-  chat_accept_net_key: "Aceptar y enviar",
   chat_reject: "Rechazar",
   chat_first_accept_reject: "Primero acepta o rechaza la clave nueva de ",
   chat_safety_ok_1: "✔ Número de seguridad verificado: ",

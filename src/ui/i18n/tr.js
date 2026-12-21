@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "QR'ını tara",
   chat_qr_scan_hint: "Şu kişinin gösterdiği QR'a doğrultun: ",
   chat_accept_key: "Yeni anahtarı kabul et",
-  chat_accept_net_key: "Kabul et ve gönder",
   chat_reject: "Reddet",
   chat_first_accept_reject: "Önce şu kişinin yeni anahtarını kabul edin veya reddedin: ",
   chat_safety_ok_1: "✔ Güvenlik numarası doğrulandı: ",

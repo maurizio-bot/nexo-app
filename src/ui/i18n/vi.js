@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "Quét QR của họ",
   chat_qr_scan_hint: "Hướng camera vào mã QR mà người này hiện: ",
   chat_accept_key: "Chấp nhận khóa mới",
-  chat_accept_net_key: "Chấp nhận và gửi",
   chat_reject: "Từ chối",
   chat_first_accept_reject: "Trước tiên hãy chấp nhận hoặc từ chối khóa mới của ",
   chat_safety_ok_1: "✔ Đã xác minh mã số bảo mật: ",

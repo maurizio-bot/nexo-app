@@ -173,7 +173,6 @@ export default {
   chat_scan_qr: "مسح رمز QR الخاص به",
   chat_qr_scan_hint: "وجّه الكاميرا نحو رمز QR الذي يعرضه ",
   chat_accept_key: "قبول المفتاح الجديد",
-  chat_accept_net_key: "قبول وإرسال",
   chat_reject: "رفض",
   chat_first_accept_reject: "اقبل أو ارفض أولًا المفتاح الجديد من ",
   chat_safety_ok_1: "✔ تم التحقق من رقم الأمان: ",
