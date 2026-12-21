@@ -31,7 +31,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
 - Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
 - Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
-- Lo que no salió en 24 horas queda con ✕: tócala e «Intentar ya» si quieres que salga.
+- Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
 </es-419>
 <it-IT>
 - Contatti via internet: «online» non inganna né lampeggia più, e i messaggi non aspettano su un percorso caduto.
