@@ -106,9 +106,12 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // minuto) cuenta como oído y con la máquina cargada caía justo ahí. Uno solo sin oírlo basta para medir P3
   for (let i = 0; i < 10 && (i < 3 || (netA.peers.get(idB) || {}).up); i++) { old(); await netA.tick(); await sleep(300); }
   r.P3_oculta_cae = !(netA.peers.get(idB) || {}).up;
-  // S-22 (cobertura 3621, job 157052470465: P1_sigue_en_linea=false, falla también sola): tras fijar lo viejo, P1 solo salía si B mandaba
-  // algo POR CASUALIDAD en esos 10 s (su aviso de presencia va cada 100 s y no se contesta). Se fuerza siempre: B sin nada pendiente.
-  for (let i = 0; i < 40; i++) { old(); await sleep(500); }
+  // S-22 (cobertura 3621, job 157052470465: P1_sigue_en_linea=false, falla también sola): A manda algo tras su «me voy» (la calidad del
+  // camino) y B lo vuelve a ver en línea; al volver A, B no nota cambio y no le manda nada. Se fuerza siempre ese estado.
+  const netB = B.win.bleInterface.net, idAenB = () => netB.peers.get(idA) || {};
+  for (let i = 0; i < 40 && !idAenB().up; i++) { const pA = idAenB(); pA.lastRx = Date.now(); await netB.tick(); await sleep(250); }
+  r.B_ve_a_A = !!idAenB().up;
+  old();
   const k = logs.length;
   A.setVis('visible');
   await sleep(10000);
