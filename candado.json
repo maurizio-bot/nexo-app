@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "0d4c7d8c-1ddd-5ed7-ac42-bcc0594fbb69",
+   "tema": "fenix",
+   "archivos": [
+    "src/",
+    "plugins/",
+    "android/"
+   ],
+   "at": "2026-12-21T04:24:34.279Z",
+   "vivo": "2026-12-21T04:24:34.279Z"
+  }
+ ]
 }
