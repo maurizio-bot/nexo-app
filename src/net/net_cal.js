@@ -74,14 +74,14 @@ export const netCal = {
     if (r && r.estado === 'EN_CAMINO') { r.estado = 'CREADO'; r.proximoAt = now; r.plazoAt = Infinity; }
   },
   // Llegó su ✓✓ (o leído): fin
-  // S-11 (frío): op.repetido = un ✓✓ ya visto (sin envío que lo espere): solo cierra la entrada de quien lo firmó (op.nx) y nunca la que
-  // la sincronía reabrió (calSincro: el otro DEMOSTRÓ que no lo tiene; un ✓✓ viejo repetido por un relé no es prueba nueva)
+  // S-11 (frío): op.repetido = un ✓✓ ya visto (sin envío que lo espere): solo cierra la entrada de quien lo firmó (op.nx). Lo que la
+  // sincronía reabrió SÍ se cierra: su ✓✓ nuevo es idéntico al viejo repetido (firma sin nonce) y tirarlo dejaba un bucle.
   calAcuse(id, leido, op) {
     var cal = this._cal(), self = this, suf = '|' + id, n = 0, now = Date.now(), rep = !!(op && op.repetido), de = op && op.nx ? _nid(op.nx) : '';
     if (rep && !de) return 0;
     cal.m.forEach(function(r, k) {
       if (!(k.length > suf.length && k.slice(-suf.length) === suf && r.estado !== 'ENTREGADO' && r.estado !== 'LEIDO')) return;
-      if (rep && (r.nx !== de || self._calReabierto(k))) return;
+      if (rep && r.nx !== de) return;
       cal.acuse(k, now, !!leido); self._calX.delete(k); n++;
     });
     if (rep) { if (n) this._calSave(); return n; }
@@ -116,7 +116,7 @@ export const netCal = {
     return Promise.resolve(vl(nx)).then(function(msgs) {
       var ok = {}, n = 0;
       (msgs || []).forEach(function(m) { if (m && m._own === true && (m.status === 'delivered' || m.status === 'read')) ok[m.msgId || m.messageId] = m.status; });
-      guard.forEach(function(k) { var id = k.slice(k.indexOf('|') + 1), r = cal.get(k); if (ok[id] && r && r.estado === 'GUARDADO' && !self._calReabierto(k)) { cal.acuse(k, Date.now(), ok[id] === 'read'); self._calX.delete(k); n++; } });
+      guard.forEach(function(k) { var id = k.slice(k.indexOf('|') + 1), r = cal.get(k); if (ok[id] && r && r.estado === 'GUARDADO') { cal.acuse(k, Date.now(), ok[id] === 'read'); self._calX.delete(k); n++; } });
       if (n) { self._calSave(); console.log('[RUTA] ' + nx + ': ' + n + ' guardado(s) sin ✓✓ en el calendario que el chat ya tiene con ✓✓: cerrados, no salen otra vez'); } // i18n-ok: registro
       return self._calContactoApp(nx, now);
     }, function() { return self._calContactoApp(nx, now); });
@@ -288,7 +288,6 @@ export const netCal = {
   // 02-12 (diag. S23 05:22–05:27, 3205: «ya tiene ✓✓: no se sube otro sobre» para lo que la sincronía reenviaba): la sincronía
   // (ble_sync.js) comprobó con las huellas del otro que NO tiene estos mensajes. Su ✓✓ de antes ya no vale para frenarlos: se olvida
   // su registro y sale UN envío (causa SINCRO). Una vez por mensaje cada 10 min (si la sincronía se repite, no sube otro sobre).
-  _calReabierto(k) { return !!(this._calSinc && this._calSinc.has(k)); },
   calSincro(nx, ids, now) {
     var cal = this._cal(), self = this, n = 0;
     this._calSinc = this._calSinc || new Map();
