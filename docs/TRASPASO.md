@@ -1,11 +1,9 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWV session_011rdCWV7, sale 21-12 ~10:50 UTC, 150k)
-- V-2 publicado: NEXOCHAT 1ce91b4 (rev/b0245de #3595 verde); CI de la APK en curso al relevo → comprobar releases, número a COLA_S y al dueño, avisar a coordinación session_011rdCWV2zPb21tmDd2RbydL; parte b (v3–v5) pendiente
-- hechas hoy: S-6 APK 3588, S-11 APK 3594, S-12 colacruzada (defecto de la prueba, NEXOCHAT 14be157), regla publicar tras herramientas (d625e84, PUBHERR)
-- siguiente: S-13 radiollamada (✗✗ en cobertura #3592, Z_ok=false) + volverlinea (P1_sigue_en_linea=false): causa → roja determinista → arreglo; el diagnóstico por subagente se cortó con el relevo: rehacer
-- luego: S-15 Fénix reempieza de cero, S-16 sd sin firma, S-7 (5 hallazgos de frío), V-3, S-14
-- NOVEDADES: cada rama de app lleva su bloque <!-- APK --> (marca en su propia línea; ojo con el ejemplo del encabezado) y pasa el anterior al historial
-- bloqueos: Kotlin no compila en local; push directo de herramientas a NEXOCHAT solo como merge [skip ci]
+## S (S-CWVw session_011rdCWVwyoQK32jThihQMxa, 21-12 12:50 UTC)
+- APKs del día: V-2 en 3596; 3598 y 3600 (verde completa, 12/12) son de F
+- tarea actual: S-13 radiollamada · claude/s13-radiollamada 6175b07 → rev/6175b07 CI #3602 corriendo (aviso trig_01Ppf6iWBD71B13tPHpeEEP5): publicar si verde; número a la coordinación session_011rdCWV2zPb21tmDd2RbydL (número + cobertura + enlace) y al dueño
+- siguiente: S-19 (✓✓ antes de guardar, probable pérdida real: el dueño lo pidió) → volverlinea (resto de S-13) → S-15, S-16, S-7, V-3, S-14
+- bloqueos: Kotlin no compila en local; la cola se edita desde un worktree de NEXOCHAT (en el árbol principal corre zona.js)
 ## F (F4-21dic session_011rdCWVLBzMzPRg8hVbPnCJ sale 21-12 ~10:00 UTC, 148k)
 - F-11a HECHA: APK 3592 (dada al dueño).
 - V-1/V-2: claude/s20-f1sim3 b226b22 (S5 verde local: la prueba arranca a 120 s, latido sin force respeta PRES_FRESH). Sin rev/*: turno era de S (rev/ce780f3 publicándose). SIGUIENTE: checkout y `subir.js revisar` (toma turno)
