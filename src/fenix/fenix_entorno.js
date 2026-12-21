@@ -34,6 +34,7 @@
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } from '../vault/e2e_ratchet.js';
 import { _recWindowOk } from './fenix_pure.js';
+import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
@@ -197,9 +198,10 @@ export async function feCheckRecord(r, c, view) {
   if (r.nw.ik === r.old.ik || r.nw.sk === r.old.sk) { out.why = 'same_key'; return out; }
   if (!(await feVerify(r.nw.sk, r.sig, _recBody(r)))) { out.why = 'bad_sig'; return out; }
   // Guardianes que puedo comprobar: los míos y los de la lista firmada por la llave vieja (anterior al registro)
-  var ros = {};
+  var ros = {}, rosOk = false; // S2 r1 (validador 09:55): r.n es el NONCE del registro, no un conteo; los guardianes reales salen solo de la lista firmada por la llave vieja
   if (r.ros && r.ros.nx === r.nx && r.ros.old === r.old.ik && _int(r.ros.ts) && r.ros.ts <= r.ts + FUTURE_MS && Array.isArray(r.ros.g) &&
-      await feVerify(view.oldSk, r.ros.sig, _rosBody(r.ros))) r.ros.g.forEach(function(x) { if (_isNx(x[0])) ros[x[0]] = x[1]; });
+      await feVerify(view.oldSk, r.ros.sig, _rosBody(r.ros))) { rosOk = true; r.ros.g.forEach(function(x) { if (_isNx(x[0]) && x[0] !== r.nx) ros[x[0]] = x[1]; }); }
+  var nReal = Object.keys(ros).length;
   // 3149 (revisión): el veto se mide contra la hora de cada ATESTACIÓN (la firma el guardián), no contra la del registro (la pone el
   // teléfono nuevo: rehaciendo el mismo registro con una hora posterior se saltaba el veto, incluso uno con desbloqueo). Una atestación
   // anterior o igual a un veto que gana a su prueba no cuenta: tras un veto hacen falta atestaciones nuevas.
@@ -209,12 +211,12 @@ export async function feCheckRecord(r, c, view) {
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
   if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } } // el «sí» anterior a un veto, aunque ya caducó, no revive
-  var seenG = {}, strong = 0, voided = 0;
+  var seenG = {}, strong = 0, voided = 0, pinned = false;
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
     seenG[g] = 1;
-    if (a.ts < r.ts - ATT_BEFORE_MS || a.ts > r.ts + ATT_AFTER_MS) { out.bad++; continue; }
+    if (a.ts < r.ts - ATT_BEFORE_MS || a.ts > r.ts + ATT_AFTER_MS || a.ts > now + FUTURE_MS) { out.bad++; continue; } // P1 S1 e3: hora futura no gana a un veto
     var sk = view.keyOf(g) || ros[g];
     if (!sk) { out.unknown++; continue; }
     if (!(await feVerify(sk, a.sig, _attBody(r.nx, r.ep, r.n, r.old.ik, r.nw.ik, r.nw.sk, g, a.ts, a.ev)))) { out.bad++; continue; }
@@ -222,8 +224,13 @@ export async function feCheckRecord(r, c, view) {
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
     out.valid++;
     if (live) strong++;
+    if (ros[g] && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
   }
-  out.need = ap ? 1 : Math.max(view.minT || 1, r.t);
+  // S2 r1: need nunca sale de r.n ni de lo que diga el registro (lo firma la llave NUEVA, o sea el que pide); r.t solo sube, nunca baja.
+  // Sin lista firmada válida por la llave vieja (o vacía) → el t máximo de fxRule (cuentas viejas sin lista vuelven a depositar para bajarlo);
+  // un solo guardián real → 1 solo con 'pin' en su atestación, si no 2; con ≥ 2 → fxMinT(nReal, r.t)
+  var tMax = fxRule(10).t;
+  out.need = ap ? 1 : !rosOk || nReal < 1 ? Math.max(tMax, r.t) : nReal === 1 ? Math.max(pinned ? 1 : 2, r.t) : fxMinT(nReal, r.t);
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
@@ -288,9 +295,9 @@ export async function feCheckYes(y, c, view) {
   out.ok = true; out.why = 'ok';
   return out;
 }
-export function feApplyYes(c, y, mode) {
+export function feApplyYes(c, y, mode, now) {
   var fe = c.fe = c.fe || { ep: 0 };
-  fe.ap = { ep: y.ep, n: y.n, nik: y.nik, nsk: y.nsk, ts: y.ts };
+  fe.ap = { ep: y.ep, n: y.n, nik: y.nik, nsk: y.nsk, ts: Math.min(y.ts, now || Date.now()) }; // P1 S1 e3: como el veto, hora futura = ahora
   if (mode === 'upgraded') fe.rk = FE_RANK.lock;
   return c;
 }
@@ -447,7 +454,7 @@ export class FenixEntorno {
     return { n: p.fe.n, nk: p.fe.nk };
   }
   // --- guardián: atestación para el teléfono nuevo (va con su fragmento) ---
-  async attest(owner, req) {
+  async attest(owner, req, evExtra) {
     if (!this.on() || !req || !req.fe || !_B64K.test(req.pk || '')) return null;
     var c = this._find(this._contacts(), _nid(owner));
     if (!c || !c.publicKey || c.publicKey === req.pk) return null;
@@ -456,7 +463,7 @@ export class FenixEntorno {
     // solo atestación, cualquier veto gana)
     // P2·S3: pasado el TTL (7 d) el guardián vuelve a dar fe ante un registro nuevo
     if (c.fe && c.fe.vt && feVetoVivo(c.fe.vt[ep])) { console.warn('[FENIX-E] No doy fe para ' + _nid(owner) + ': su teléfono vetó esta recuperación'); return null; }
-    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: ['sh'] });
+    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: evExtra && evExtra.indexOf('pin') >= 0 ? ['sh', 'pin'] : ['sh'] });
     if (a) console.log('[FENIX-E] Atestación para la cuenta ' + _nid(owner) + ' (época ' + ep + ')');
     return a;
   }
@@ -483,8 +490,14 @@ export class FenixEntorno {
     if (!oldIk || !oldSk || !nwIk || !nwSk || !n) { console.warn('[FENIX-E] Recuperación sin datos para la sucesión: se usa la llave de la copia'); return false; }
     // Las atestaciones de la misma época y llave vieja (la mayoría)
     var groups = {};
+    // S2 r2: si la cuenta abrió con el PIN del guardián, espero (≤ 8 s) su atestación con 'pin' (llega tras la prueba de éxito 'fk');
+    // sin ella sigue el registro normal (need = 2 con un solo guardián: el contacto lo rechaza, falla cerrado)
+    var pw = rec && rec.pinWait;
+    if (pw) { var tm; await Promise.race([pw.p, new Promise(function(r) { tm = setTimeout(r, 8000); })]); clearTimeout(tm); }
+    var pf = rec && rec.pinFa;
     (pieces || []).forEach(function(p) {
       var a = p && p.fa;
+      if (a && pf && pf.g === a.g && pf.n === a.n && pf.old === a.old && pf.ep === a.ep) a = pf; // una atestación por guardián (seenG)
       if (!a || a.n !== n || a.old !== oldIk || !_int(a.ep) || !_isNx(_nid(a.g))) return;
       (groups[a.ep] = groups[a.ep] || []).push(a);
     });

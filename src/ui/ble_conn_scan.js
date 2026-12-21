@@ -78,6 +78,7 @@ export const BLE_CONN_SCAN = {
       this._pairSet(nd, nx); // S4: par + tope 300 (ble_send._pairSet)
     }
     var isContact = _isBLEContact(nexoId);
+    try { if (isContact && typeof this._dormidoVida === 'function') this._dormidoVida(nx, 'adv'); } catch (e) {} // Z dormido d5: reaparece
     if (isContact) {
       nearNote(nx, device.rssi); // 3345 (modo multitud): su señal, para «Buscar a…» (find_near.js)
       var contacts = _getBLEContacts();

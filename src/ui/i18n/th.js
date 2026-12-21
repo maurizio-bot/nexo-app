@@ -306,6 +306,7 @@ export default {
   call_speaker: "ลำโพง",
   call_earpiece: "หูฟัง",
   call_incoming_notif: "📞 สายเรียกเข้า",
+  fenix_req_notif: "🔐 มีคนขอกู้คืนบัญชีที่คุณปกป้อง: เปิด NEXO แล้วเทียบรหัส",
   call_btn_call_title: "โทร",
   call_connecting: "กำลังเชื่อมต่อ…",
   call_btn_video_title: "วิดีโอคอล",

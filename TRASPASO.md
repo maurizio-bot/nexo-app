@@ -3,16 +3,19 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWX4S1gbiXPNEohmkHG → A session_011rdCWWFVkonZry2gwpDU8s → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWXnLRKKp9FnymDgVrd → A session_011rdCWTArc8K4srwvmxubWP → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 - APK 3555 publicada y verde (nightly-3555, 20-12); lo publicado fuera de la Cola.
-## Ahora — Revisora RELEVO (XEtKe session_011rdCWXEtKec98GdgdYv7zK sale 21-12 ~01:45 UTC, ~230k; la sucesora la archiva)
-- TREN claude/s20-tren4 (worktree /home/user/wt-tren4 en contenedor viejo; en el tuyo: worktree con la rama + npm ci): strip 3555 con roja a7f3f56 → arreglo cc3d65e; rev/3bdb614 CI #3561 ROJO: (1) tests 5/12 arranque_ligero ENOENT (cwd tests/sim) → arreglado NEXOCHAT 45ba721; (2) tests 9/12 Fénix R5b_rota_y_realta_s null: diagnóstico (¿inestable o real?) en curso. Siguiente: juntar NEXOCHAT en tren4 (commit nuevo), arreglar Fénix si es real (roja aparte), previa → candado src/,plugins/,android/ → revisar → send_later CI ≥15 → publicar con «rev/<sha7> conducta: …» → número real al coordinador.
-- Tras tren4 en NEXOCHAT: P5·S5 claude/s20-p5s-b 9113d10 (APR b11ba58 + CONF 78b117e) y P3·S3 claude/s20-p3s-b 54e6df2 (APR 389647f + CONF 847) revisan solos (A36). F1 #20 claude/s20-f1sim2 rev/d9d01e3 CI #3562 (APR e1315db + CONF 4b0f069; caerá en 5/12 por arranque_ligero: B39 avisada). Diseño F1 #27/#32/#35 APR 7174e30 + CONF 515cf71 (B39 en código).
-- Lote A «tren sin repetir»: (a) APR faa31e0, (b)/(d) APR 367f104, «sin deps» APR 07dec28 (A36 junta [skip ci]); falta (e2). Candado: .gitignore común (3eea903).
-- Informe $15/h mandado 01:00 (≈$17/h; 0 APK en la prueba). Vuelve tope $4/h. A36 ~205k (relevo cerca), B39 ~95k.
-## Ahora — A (A37 session_011rdCWWFVkonZry2gwpDU8s desde 21-12 02:06 UTC)
-- P5·S5 claude/s20-p5s-b y P3·S3 claude/s20-p3s-b sobre tren4: previas selladas, APR (P5 b11ba58, CONF pedida; P3 APR+CONF). `revisar` cuando tren4 entre a NEXOCHAT (merge NEXOCHAT, previa otra vez si cambia la huella; candado src/net/,src/ui/ble_ack_incoming.js / src/ui/,src/ui/i18n/).
-- Hecho y en NEXOCHAT: freno_ctx --hora (7385af8) y (e2) parte 2 tocaRojo en subir.js revisar (ea97f50, --first-parent). Opcional pendiente: gancho PreToolUse sobre archive_session (archivar.js).
+## Ahora — Revisora (X4S1 session_011rdCWX4S1gbiXPNEohmkHG, 21-12 01:37 UTC; relevo ~03:20 tras revisar tren4p5)
+- APK: claude/s21-tren4p5 74af9b5 (tren4 + P5·S5 + NEXOCHAT; P3·S3 fuera por rojos #3563 → A38) — su ROJA OK f8af023 ya salió; la sucesora corre `subir.js previa` en su contenedor (el sello es local) → candado → revisar → CI → publicar con «rev/<sha7> conducta: seguridad — …» → número real al coordinador (session_011rdCWT7YC542QpMxZZ27D7 terminó: avisar al dueño por el que abra).
+- Fénix (sesión del dueño session_011rdCWUsNCLkQSUPy29mxLd): s21-fx-busca claude/s21-fenix 09f35a4 APR fb84676 (falta CONF del diff 7ec84ee); Fénix corre previa+revisar (si no puede empujar rev/*, lo hace la revisora); NOVEDADES al juntar.
+- A38 session_011rdCWV6TWDdT8vQkpYMrRS: P3·S3 rojos, luego P7·S-4 a1 (APR diseño b2066ca + CONF 277b8d17) claude/s21-p7s4a-wip edf61b4. A37 session_011rdCWWFVkonZry2gwpDU8s por archivar (unpushed true: verificar origin con archivar.js).
+- B40 session_011rdCWV65g6HimNb26CQG1Q: F1 #20/#27 claude/s20-f1sim3 (previa) → APR código + CONF diff.
+- Gasto: X4S1 ~$7,6/h (notificaciones + get_session completos); evitar get_session de otras sesiones salvo archivar.
+## Ahora — A (A39 session_011rdCWTArc8K4srwvmxubWP desde 21-12 04:00 UTC; a2 código 06a8926 en claude/s21-p7s4a, zona tras previas P3·S3 y a1 en curso)
+- P3·S3 rojos #3563: APR 8aba5c7 de d70fb12 (claude/s20-p3s-b, zona 9e55708c47); falta CONF validador → con CONF, `subir.js revisar` de esa rama.
+- P7·S-4 a1: APR d58846e de 3dd49d6 (claude/s21-p7s4a, zona a1e2ce65e7); falta CONF → con CONF, su rev/*.
+- P7·S-4 a2 (diseño APR revisora con ajustes a/b + CONF validador w1–w4, APROBACIONES ~04:00): rojas c920cb2, ac6eb14, 6159f9f en claude/s21-p7s4a; código SIN commit en claude/s21-p7s4a2-wip 42e4715 (`git checkout claude/s21-p7s4a && git stash apply 42e4715` tras fetch) → zona (la última dio rojo solo por tamaño: ya arreglado, claves en *_b.js y métodos en PluginStorage.kt; NexoBlePlugin.kt quedó en 1000) → commit → APR+CONF del diff. Luego b (rotación DEK, v3–v5).
+- tren4p5 74af9b5: SRVENCIDA/PRESOCULTA verdes en mi zona (dcb1f632d8); la revisora repite su previa.
 ## Ahora — B (B40 session_011rdCWV65g6HimNb26CQG1Q, desde 21-12 02:10 UTC; 13529ad re-aplicado como e0774d0, previa corriendo)
 - Rama claude/s20-f1sim3 (limpia: NEXOCHAT + #64 base sim + F1 #20 + F1 #27/#32/#35 + NOVEDADES). DESCARTADA rev/d9d01e3 (f1sim2 arrastraba código viejo: rojo backbtn/acciontemprana).
 - #27/#32/#35: diseño APR 7174e30 + CONF c1–c6 (515cf719); arreglo 13529ad (net_pres.js: presAt solo con OK, reintento 15→30→60 s, latido 70 s, freno 60 s por relé). Para la roja se revirtió (5d18188) y va roja 30f2055 (prepush: «carga el ayudante» exento del tope + S5); falta re-aplicar el arreglo encima: `git cherry-pick -x 13529ad`.

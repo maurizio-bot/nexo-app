@@ -183,6 +183,35 @@ export class BleAckSystem {
     });
     return moved + self._upgradeQueued(nx, lanOk, why); // 3180: y lo que esperaba en la cola del Bluetooth ocupado
   }
+  // Z dormido (B33 20-12, rojo #3548; diseño APR + CONF d1–d5): el NATIVO dio el enlace de nx por medio muerto / sin respuesta → lo que
+  // le va por trozos por BLUETOOTH se para a ⏳ (no ✗, el registro sigue para reanudar desde el último ACK) y la vuelta de pendientes
+  // queda en «prueba». Internet y Wi-Fi local del mismo contacto siguen (no se recorta camino). Antes: ventanas reintentando y reanudando.
+  pauseBleDormido(nx) {
+    var self = this, n = 0;
+    self.outgoingStreams.forEach(function(st, id) {
+      if (!st || st.aborted || _isLanDevice(st.deviceId) || _isNetDevice(st.deviceId)) return;
+      if (_normId(st._dn || self._resolveNexoId(st.deviceId)) !== nx) return;
+      // d4 (u3): el motivo sale ANTES del abort (el abort rechaza con «Abortado», que no pide espera y borraba la de la prueba); el
+      // abort solo para temporizadores (el de 60 s no corre en la pausa) y lo confirmado queda para seguir desde el último ACK
+      var rj = st.reject; st.reject = null;
+      try { if (rj) rj.call(st, Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (e) {}
+      st.abort(); n++;
+      try { self._dispatchStatus(id, 'pending'); } catch (e) {}
+    });
+    // rojo RADIOLLAMADA Z bimodal (20-12, medido): el texto que ya iba ENTERO (M10c rescate) o corto no está en outgoingStreams sino en
+    // pendingAcks, con su reintento y sus copias en la cola NATIVA (~38 k a la tablet dormida tras el veredicto). Se para igual: sin
+    // reintento, copias sin empezar soltadas (la que sale termina) y ⏳. Acuses/control (raw) e internet/Wi-Fi siguen.
+    if (self.pendingAcks) self.pendingAcks.forEach(function(e, id) {
+      if (!e || e.raw || _isLanDevice(e.deviceId) || _isNetDevice(e.deviceId)) return;
+      if (_normId(self._resolveNexoId(e.deviceId)) !== nx) return;
+      clearTimeout(e.timer); self.pendingAcks.delete(id); n++;
+      try { if (self.ble && typeof self.ble._dropQueuedText === 'function') self.ble._dropQueuedText(e.deviceId, id); } catch (x) {}
+      try { e.reject(Object.assign(new Error('ACK timeout: ' + nx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } catch (x) {}
+      try { if (!e.quiet) self._dispatchStatus(id, 'pending'); } catch (x) {}
+    });
+    if (n) console.log('[ChatStream] ' + nx + ' dormido: ' + n + ' envío(s) por Bluetooth en pausa (⏳) hasta que confirme la prueba'); // i18n-ok: registro
+    return n;
+  }
   // 3080: el repaso del vigilante (cada ~6 s) mira los archivos que van por Bluetooth (el camino rápido pudo quedar listo sin
   // aviso, o el Bluetooth se volvió lento a mitad)
   upgradeAll(why) {
@@ -612,7 +641,10 @@ export class BleAckSystem {
   // timing: { t0, seal } para el diagnóstico (cuánto tarda cada texto y en qué)
   _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing, opts) {
     var self = this;
-    var claro = opts && opts.claro;
+    var claro = opts && opts.claro, dnx = _isLanDevice(deviceId) || _isNetDevice(deviceId) || typeof self._resolveNexoId !== 'function' ? '' : _normId(self._resolveNexoId(deviceId));
+    // RADIOLLAMADA Z z3 (CONF 272f4cae): con la pausa «dormido» vigente nada nuevo entra a la cola Bluetooth de ese contacto (rescate
+    // ENTERO, corto): DORMIDO → ⏳, sin contar intento; la prueba (al vencer la pausa) o su señal de vida lo sacan. Internet/Wi-Fi siguen.
+    if (dnx && self.ble && typeof self.ble._dormidoActivo === 'function' && self.ble._dormidoActivo(dnx)) { if (messageId) self._dispatchStatus(messageId, 'pending'); return Promise.reject(Object.assign(new Error('ACK timeout: ' + dnx + ' dormido (Bluetooth en pausa hasta la prueba)'), { code: 'DORMIDO' })); } // i18n-ok: registro
     if (!e2eAnyEncrypted(content) && !(claro && CLARO_OK.indexOf(claro) >= 0)) {
       // P-28: nada en claro sale por aquí; se anota (una vez por id) y la promesa se rechaza como NO_CRYPTO (queda ⏳, no ✗ ni colgada)
       var oid = messageId || '?', onx = (typeof self._resolveNexoId === 'function' && self._resolveNexoId(deviceId)) || deviceId;
