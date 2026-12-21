@@ -7,6 +7,10 @@
 //  R3 app oculta → vuelve al escaneo de 'puente' (el de siempre) y no pide el del usuario.
 //  R4 los eventos dicen cuántos Nexbeat se ven cerca; 20 s sin ver ninguno → 'searching' con lento (la tarjeta dice qué hacer).
 //  R5 sin startScan en el plugin (o plugin que falla) → puente, sin tirar.
+//  R7 (revisora, cond. 1) el escaneo del usuario se SUELTA (stopScan who 'usuario') al cancelar, al terminar y al ocultarse la app; sin
+//     escaneo propio en marcha no se suelta nada (no se le corta «Agregar» a nadie).
+//  R8 (cond. 3) app muerta a media recuperación → al volver a abrir se retoma sola: la marca de «Ya tengo cuenta» se queda hasta
+//     cancelar o recuperar (antes se borraba al arrancar y la tarjeta desaparecía sin decir nada).
 //  R6 la tarjeta («Ya tengo cuenta») muestra cada estado y sus textos están en los 18 idiomas.
 // Uso: node fenixbusca.js
 'use strict';
@@ -27,8 +31,8 @@ const { importSrc } = require('./srcmod');
   const tick = async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
   const mk = (o) => {
     o = o || {};
-    const x = { scans: [], events: [], bt: true };
-    x.pl = o.sinScan ? {} : { startScan: async (a) => { x.scans.push(a); if (o.falla) throw new Error('x'); return { started: true }; }, isBluetoothEnabled: async () => ({ enabled: x.bt }) };
+    const x = { scans: [], stops: [], events: [], bt: true };
+    x.pl = o.sinScan ? {} : { startScan: async (a) => { x.scans.push(a); if (o.falla) throw new Error('x'); return { started: true }; }, isBluetoothEnabled: async () => ({ enabled: x.bt }), stopScan: async (a) => { x.stops.push(a); return {}; } };
     x.relay = { nearby: new Map(), anon: new Map(), puente: 0, transient: new Map(), _scan() { this.puente++; }, _connect() {}, _connectAnon() {}, _isReady() { return false; } };
     x.tab = Object.assign({}, fenixRecMixin, { cfg: { t: 4 }, ble: { relay: x.relay, nativePlugin: x.pl, _identifyNearby() {} }, peers: new Map(), recovery: null, ent: null,
       _readyDevice() { return null; }, _askNetPending() {}, _recoveryEvent(s, e) { x.events.push(Object.assign({ state: s }, e || {})); } });
@@ -98,10 +102,36 @@ const { importSrc } = require('./srcmod');
   ok('R5_fallo_no_tira', !tiro && f.scans.length === 2, f.scans.length);
   f.fin();
 
+  // ---------- R7 ----------
+  const su = (x) => x.stops.filter((q) => q && q.who === 'usuario').length;
+  let g = mk(); g.tab.startRecovery('T'); await tick();
+  g.tab.cancelRecovery(); await tick();
+  ok('R7_cancelar_suelta', su(g) === 1 && g.tab.recovery === null, su(g));
+  let h = mk(); h.tab.startRecovery('T'); await tick();
+  global.document.visibilityState = 'hidden'; now += 4000; await h.vuelta();
+  ok('R7_oculta_suelta', su(h) === 1 && h.relay.puente === 1, su(h) + ' p' + h.relay.puente);
+  now += 4000; await h.vuelta();
+  ok('R7_oculta_una_vez', su(h) === 1, su(h));
+  global.document.visibilityState = 'visible'; h.fin();
+  let k = mk(); k.tab.startRecovery('T'); await tick();
+  k.tab.recovery.done = true; now += 4000; await k.vuelta();
+  ok('R7_terminar_suelta', su(k) === 1, su(k));
+  k.fin();
+  let m = mk(); m.bt = false; m.tab.startRecovery('T'); await tick();
+  m.tab.cancelRecovery(); await tick();
+  ok('R7_sin_escaneo_no_suelta', su(m) === 0, su(m));
+
+  // ---------- R8 ----------
+  const ui0 = fs.readFileSync(path.join(__dirname, '../../src/ui/cuenta_inicio.js'), 'utf8');
+  const tras = (ui0.match(/export function cuentaTrasArrancar[\s\S]*?\n}\n/) || [''])[0];
+  const arr = (ui0.match(/function _fenixArranca[\s\S]*?\n}\n/) || [''])[0];
+  ok('R8_marca_se_queda', tras.length > 0 && !/_del\(K_FENIX\)/.test(tras) && /_get\(K_FENIX\) === '1'/.test(tras));
+  ok('R8_se_quita_al_cancelar_o_recuperar', (arr.match(/_del\(K_FENIX\)/g) || []).length >= 2 && /state === 'cancelled'\) \{[^\n]*_del\(K_FENIX\)/.test(arr) && /nexo:fenix:restored'[^\n]*_del\(K_FENIX\)/.test(arr));
+
   // ---------- R6 ----------
   const ui = fs.readFileSync(path.join(__dirname, '../../src/ui/cuenta_inicio.js'), 'utf8');
   const claves = ['ci_fenix_btoff', 'ci_fenix_nadie', 'ci_fenix_veo', 'ci_fenix_espera'];
-  ok('R6_tarjeta', /state === 'bt_off'/.test(ui) && claves.every((k) => ui.indexOf("'" + k + "'") >= 0) && /btOffAviso\(/.test(ui));
+  ok('R6_tarjeta', /state === 'bt_off'/.test(ui) && /!d\.net/.test(ui) && claves.every((k) => ui.indexOf("'" + k + "'") >= 0) && /btOffAviso\(/.test(ui));
   const dir = path.join(__dirname, '../../src/ui/i18n');
   const faltan = [];
   fs.readdirSync(dir).filter((n) => /_b\.js$/.test(n)).forEach((n) => { const s = fs.readFileSync(path.join(dir, n), 'utf8'); claves.forEach((k) => { if (!new RegExp('^\\s*' + k + ':', 'm').test(s)) faltan.push(n + ':' + k); }); });
