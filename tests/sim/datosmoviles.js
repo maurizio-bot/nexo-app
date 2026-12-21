@@ -266,7 +266,9 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   const parAB = conSonda.length === 2 ? conSonda : null; // repartido: el texto de A a B quedó solo en su par
   const solt = parAB && parAB.every((x) => RELAYS.indexOf(x) >= 0) ? parAB : [RELAYS[2], RELAYS[3]];
   r.F6_par_soltado = solt.map(RN).join(',') + (parAB ? ' (el par de la etiqueta A→B)' : ' (sin reparto)');
-  const cerrar = (u) => { const rl = net(B).relays.get(u); if (!rl) return; rl.retryAt = Date.now() + 9e6; const ws = rl.ws; rl.ws = null; rl.open = false; rl.sub = null; if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} } };
+  // F-DM: soltado = caído de verdad para B (sus conexiones nuevas no abren) hasta que la prueba lo reabre; antes solo retryAt en el
+  // cliente y el relé aceptaba la reapertura con force de _openTheirs (F6_B_anuncia_sin_el_par fallaba al azar)
+  const cerrar = (u) => { (B.native.wsDown = B.native.wsDown || new Set()).add(relNorm(u)); const rl = net(B).relays.get(u); if (!rl) return; rl.retryAt = Date.now() + 9e6; const ws = rl.ws; rl.ws = null; rl.open = false; rl.sub = null; if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} } };
   // F-DM (CI 50755147421: F6_B_anuncia_sin_el_par=false al azar): un par soltado es un par CAÍDO: si B tiene algo para A y la
   // etiqueta B→A cae justo en esos dos, B intenta reabrirlos (ensureRelay con force, bien hecho en la app) pero no deben abrir.
   // Aquí se fuerza ese caso: se sueltan los dos del par B→A, B le escribe a A y en 20 s ninguno de los dos vuelve a estar abierto.
@@ -307,6 +309,7 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   // A se queda sin internet: no reenvía (si no, su reintento por todos los relés lo traería igual)
   shutdown(A); net(A)._publish = function () { return Promise.reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); };
   r.F6_en_segundo_plano_llega = !!(await got(B, idA, t6)());
+  B.native.wsDown = null; // vuelve la red de esos dos (la reapertura de F6 es a propósito)
   B.native.netBgGaps = {}; solt.forEach((u) => { B.native.netBgGaps[u] = Date.now() - 30 * 60000; });
   const reqB6 = B.up.reqs.length;
   // el 3.º se reabre antes de que la app recoja lo de la parte nativa; el 4.º, después
