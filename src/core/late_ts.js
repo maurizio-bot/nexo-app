@@ -7,3 +7,15 @@ export function lateTs(msgId, rxTs) {
   var m = ID_TS_RE.exec(String(msgId || '')), w = m ? Number(m[1]) : 0, rx = Number(rxTs) || Date.now();
   return (w > 0 && rx - w > LATE_MS) ? w : 0;
 }
+
+// F-11c (dueño 21-12 06:39 UTC): lo pendiente de MÁS de 24 h desde que se escribió (la hora del msgId de un mensaje 1-a-1) ya no sale
+// solo: se queda con la ✕ («No entregado» + «Intentar ya») y lo decide el usuario. «Intentar ya» guarda manualAt y le da otras 24 h de reenvío.
+export var VENCE_MS = 24 * 3600 * 1000;
+var OWN_TS_RE = /^msg_?(\d{13})/;
+export function vencido24h(m, now) {
+  if (!m) return false;
+  var x = OWN_TS_RE.exec(String(m.msgId || m.messageId || m.id || '')), w = x ? Number(x[1]) : 0, n = Number(now) || Date.now();
+  if (!(w > 0 && n - w > VENCE_MS)) return false;
+  return !(Number(m.manualAt) > 0 && n - Number(m.manualAt) <= VENCE_MS);
+}
+export function idTs(msgId) { var m = ID_TS_RE.exec(String(msgId || '')); return m ? Number(m[1]) : 0; }

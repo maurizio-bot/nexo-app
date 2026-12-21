@@ -13,6 +13,7 @@
 'use strict';
 
 import { t } from './i18n.js';
+import { idTs } from '../core/late_ts.js'; // F-11c
 import { isGroupId } from './groups.js';
 import { vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js';
 
@@ -139,7 +140,7 @@ function _paintStuck(div, cid, msgId, why) {
   if (meta && !b) {
     var retry = function() { retryNow(cid, msgId); }; // F10: también en grupos
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
-      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
+      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h(), retry, 'nx-env-fail');
       else toggleInfo(div, (_domStatus(div) === 'failed' ? t('envio_retrying', 'No se envió · reintentando…') : t('envio_esperando', 'Esperando a que lo reciba')) + ' · ' + waitText(cid, msgId), retry); // F10: texto del dueño 16-12
     }, dead);
     var st = meta.querySelector('.msg-status');
@@ -151,6 +152,8 @@ function _paintStuck(div, cid, msgId, why) {
   _layout();
 }
 
+// F-11c (dueño 21-12 ~12:39 UTC): 24 h sin salir → la ✕ quieta de 07-12; al tocarla «No entregado · …» con «Intentar ya» (ya no sale solo)
+function _txt24h() { return t('envio_no_entregado', 'No entregado') + ' · ' + t('envio_fail_24h', 'No se pudo enviar en 24 horas'); }
 function _paintDead(div, cid, msgId, why) { _paintStuck(div, cid, msgId, why); }
 
 // Lo llama render.js al dibujar un mensaje propio y en cada cambio de su estado (lo que antes armaba «Reintentar»)
@@ -160,6 +163,9 @@ export function armEnvio(div, cid, msgId, status) {
   if (OK[status]) { _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
   var job = _jobs.get(msgId);
   if (job && job.dead) { _paintDead(div, cid, msgId, job.dead); return; }
+  // F-11c: escrito hace más de 24 h (hora del msgId) y sin cuenta en marcha (p. ej. tras reiniciar): se mira ya, sin esperar los ~30 s
+  var w = idTs(msgId);
+  if (!job && w > 0 && Date.now() - w >= _maxMs()) { _stick(div, cid, msgId); return; }
   var moving = div._nxProgAt && Date.now() - div._nxProgAt < stuckMs();
   if (div._nxStuck || (job && !moving)) { _paintStuck(div, cid, msgId); return; }
   if (status === 'failed') { _stick(div, cid, msgId); return; }
@@ -188,9 +194,10 @@ export function envioProgress(msgId) {
   }
 }
 
-function _stick(div, cid, msgId) {
+// F-11c: las 24 h cuentan desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Intentar ya» (otras 24 h)
+function _stick(div, cid, msgId, fresh) {
   _paintStuck(div, cid, msgId);
-  if (!_jobs.has(msgId)) _start(cid, msgId);
+  if (!_jobs.has(msgId)) _start(cid, msgId, fresh ? 0 : idTs(msgId));
 }
 
 // ---------- el reintento automático (no depende de la pantalla: sigue aunque se salga del chat) ----------
@@ -235,6 +242,7 @@ function _check(msgId, job, last) {
     if (!m && ++job.gone >= 3) { _stop(msgId); return; }       // se borró (tres veces sin encontrarlo: no es que aún no se guardara)
     if (m) job.gone = 0;
     if (m && m.attMissing === true && ++job.miss >= MISS_DEAD) { _die(msgId, job, 'file'); return; }
+    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Intentar ya» dio otras 24 h
     if (last) { _die(msgId, job, '24h'); return; }
     console.log('[ENVIO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
     _send(job.cid, msgId, false);
@@ -277,7 +285,8 @@ function _send(cid, msgId, manual) {
   if (bi && bi.ackSystem && bi.ackSystem._resumeFail) bi.ackSystem._resumeFail.delete(msgId);
   // Automático: la cuenta de lecturas fallidas (attMissN/T0) se queda, así un archivo que ya no está se reconoce al primer intento y no
   // se relee del disco una y otra vez (3038); a mano se borra todo (el usuario decide)
-  var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0 } : { attMissing: false };
+  // F-11c: a mano también manualAt: lo de más de 24 h vuelve a entrar en el reenvío (otras 24 h)
+  var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0, manualAt: Date.now() } : { attMissing: false };
   cleared = cleared.then(function() { return vaultPatchMessage(cid, msgId, patch); }).catch(function() {});
   cleared.then(function() {
     try { if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(cid, 'reintento_manual') : bi._resendPendingMessages(cid)); } catch (e) {}
@@ -292,7 +301,7 @@ export function retryNow(cid, msgId) {
   if (div) { _clearVisual(div); div._nxProgAt = 0; }
   try { if (typeof window.NEXO_updateMessageStatus === 'function') window.NEXO_updateMessageStatus(msgId, 'sending', true); } catch (e) {} // true = intento nuevo: un ✕ vuelve a «enviando» (F31c c1)
   _send(cid, msgId, true);
-  if (div) _stick(div, cid, msgId);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
+  if (div) _stick(div, cid, msgId, true);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
   else _start(cid, msgId);
 }
 
@@ -316,7 +325,7 @@ export function blockEnvio(el, rows) {
       var all = el._nxBlkRows || [];
       var rs = all.filter(function(r) { return typeof r._nxRetryNow === 'function'; });
       var r0 = all[0] || {}, cid = r0._nxCid || '';
-      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas');
+      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h();
       toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-env-fail nx-blk-info' : 'nx-blk-info');
     }, dead);
     var st = meta.querySelector('.nx-blk-status');
