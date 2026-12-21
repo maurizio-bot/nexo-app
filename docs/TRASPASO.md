@@ -7,9 +7,8 @@
 - después: S-15, S-7, V-3, S-14
 - avisos de APK: coordinación session_011rdCWV2zPb21tmDd2RbydL (número + cobertura de 12 + enlace); al dueño solo el número
 - bloqueos: Kotlin no compila en local; la cola se edita desde un worktree de NEXOCHAT
-## F (F6-21dic session_011rdCWTRXAfxJNLJZ74Po8Y, 21-12 14:43 UTC)
-- Ahora: APK 3606 publicada y verde (F-11c, NEXOCHAT 8bb6562). Antes: 3603 (S-13), 3600 (F-11b), 3598 (V-1), 3592 (F-11a).
-- F-11b2: claude/f11b2-prueba d341893 → rev/d341893 (CI 50825234980). Verde → `subir.js publicar d341893`, número al dueño.
-- Pendiente B26/B2: NOVEDADES «### APK 3603/3606» al historial con el paquete siguiente (el bloque APK aún lleva S-13 y F-11c).
-- Siguiente libre: F-3/F-4/F-6/F-7*/F-9/F-10 (ver cola). Worktrees scratchpad (f11c, q) de esta sesión: no hacen falta.
-- Dueño: chat mínimo; raíz, no parches.
+## F (F6-21dic session_011rdCWTRXAfxJNLJZ74Po8Y sale 21-12 19:05 UTC, 143k)
+- Ahora: APK 3619 publicada y verde (F-9b: símbolo Wi-Fi Direct = Wi-Fi + «Direct», decisión del dueño). Antes hoy: 3616 (F-7a), 3611 (F-9), 3609 (F-11b2), 3606 (F-11c). F-4 hecha (solo prueba).
+- Sin rev/* de F en vuelo; turno de publicar suelto por F. Git limpio, ramas empujadas.
+- Siguiente libre: F-7b (bigtuberia T8/T9 por conducta), F-7c (frío F-7a, JVM), F-3, F-6, F-10 (diseño visible).
+- Dueño: chat mínimo; raíz, no parches. Contestó en el chat de F6 (17:45): eso fue F-9b.

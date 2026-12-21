@@ -229,7 +229,7 @@ if (modo === 'revisar' || modo === 'previa') {
         logDe: async (j) => { try { return gh('repos/' + REPO + '/actions/jobs/' + j + '/logs'); } catch (e) { return ''; } }, ciSrc: fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8') });
       if (rp && rp.rojas.length) {
         const mp = require('./cobertura_baja').baja(), cambiados = sh('git diff --name-only ' + rp.sha + '..HEAD').split('\n').filter(Boolean);
-        const t = RLZ.tocaRojo(rp.rojas, cambiados, mp && mp.mapa); if (!t.ok) no(t.motivo + ' [rojo ' + rp.sha.slice(0, 7) + ' #' + rp.run + ']');
+        const t = RLZ.tocaRojo(rp.rojas, cambiados, mp && mp.mapa, (p) => fs.readFileSync(path.join(__dirname, p), 'utf8')); if (!t.ok) no(t.motivo + ' [rojo ' + rp.sha.slice(0, 7) + ' #' + rp.run + ']');
       }
     } catch (e) { console.log('(tocaRojo sin datos: ' + (e.message || '').split('\n')[0] + ' — no niega)'); }
     // TURNO DE PUBLICAR (dueño 21-12; tests/sim/turno_publicar.js): una sola rama candidata a la vez; si es de otra, no se empuja

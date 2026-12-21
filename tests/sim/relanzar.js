@@ -22,13 +22,15 @@ async function runsMismoArbol(root, n, runsDe) {
 // FOCO 23 · 4 (e2, revisora 21-12): tras un rev rojo el arreglo tiene que tocar lo rojo. rojas = archivos de prueba rojos;
 // cambiados = archivos desde el sha rojo; mapa = mapa de cobertura (pruebas[prueba][archivo src]). Sin mapa, sin rojas conocidas o
 // con una roja fuera del mapa: no se niega (mejor dejar pasar que trabar sin datos).
-function tocaRojo(rojas, cambiados, mapa) {
+function tocaRojo(rojas, cambiados, mapa, srcDe) { // srcDe(prueba) → su código: lo que lee por fs (NOVEDADES.md…) no sale en la cobertura JS
   if (!mapa || !mapa.pruebas || !(rojas || []).length) return { ok: true };
   const ch = new Set((cambiados || []).map((f) => String(f).replace(/^\.\//, '')));
   for (const p of rojas) {
     const e = mapa.pruebas[p];
     if (!e) return { ok: true };
     if (ch.has('tests/sim/' + p) || Object.keys(e).some((f) => ch.has(f) || [...ch].some((c) => c.endsWith('/' + f)))) return { ok: true };
+    let src = ''; try { src = srcDe ? String(srcDe(p) || '') : ''; } catch (x) { src = ''; }
+    if (src && [...ch].some((c) => !/\.(js|cjs|mjs|ts)$/.test(c) && src.includes("'" + c.split('/').pop() + "'"))) return { ok: true };
   }
   return { ok: false, motivo: 'el commit nuevo no toca nada de lo que ejecutan las pruebas rojas (' + rojas.join(', ') + '): relanzar así repite el rojo (FOCO 23 · 4); el arreglo va donde está la causa' };
 }

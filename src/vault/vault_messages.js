@@ -449,6 +449,12 @@ async function _doWriteMessages(cid) {
     return false;
   }
 }
+// S-19 (diag. 3600 «PÉRDIDA» con ✓✓): ¿está en el DISCO lo guardado en este chat? (el ✓✓ de un recibido lo espera). Escribe ya; true/false
+export function vaultMessagesDurable(contactNexoId) {
+  var cid = _normId(contactNexoId);
+  if (!cid || (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid))) return Promise.resolve(!!cid);
+  return _writeMessagesFile(cid).then(function(ok) { return ok !== false; }, function() { return false; });
+}
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
 }

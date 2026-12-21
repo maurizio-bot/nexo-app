@@ -99,7 +99,7 @@ import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
   vaultLoadContacts, vaultSaveContacts, vaultSaveContact, vaultNoteRemoveWhy, vaultRemovedLog, vaultLoadMessages, vaultLoadRecent, vaultSaveMessages,
-  vaultAppendMessage, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
+  vaultAppendMessage, vaultMessagesDurable, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
   vaultCreateTransfer, vaultAppendChunk, vaultGetTransfer, vaultCompleteTransfer,
   vaultGetIncompleteTransfers, vaultGetPendingOutgoingTransfers, vaultCreateOutgoingTransfer,
   vaultSetOutgoingChunkAcked, vaultIncrementOutgoingTimeout, vaultRemoveOutgoingTransfer,
@@ -290,8 +290,8 @@ _VIA_ICON.gw = '<svg viewBox="0 0 30 24" width="16" height="13" fill="none" stro
 var _VIA_HELP = { wifi: 'Wi-Fi: conexión rápida por la misma red.', internet: 'Internet: llega por la red aunque estén lejos.', bluetooth: 'Bluetooth: directo con su teléfono, sin internet.',
   jump: 'Salto: tu mensaje viaja por otro teléfono con NEXO.', gw: 'Internet prestado: un NEXO cercano te presta su conexión.' };
 var _VIA_WORD = { wifi: 'Wi-Fi', internet: 'Internet', bluetooth: 'Bluetooth', jump: 'Jump', gw: 'Internet · por puente' };
-// F-9 (dueño 21-12): Wi-Fi Direct = las ondas del Wi-Fi sobre una flecha de ida y vuelta (de teléfono a teléfono, sin router)
-_VIA_ICON.wd = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9a10 10 0 0 1 14 0"/><path d="M8.3 12.2a5.5 5.5 0 0 1 7.4 0"/><path d="M4 18h16M7 15.5 4 18l3 2.5M17 15.5l3 2.5-3 2.5"/></svg>';
+// F-9b (dueño 21-12 ~17:45 UTC): Wi-Fi Direct = el mismo símbolo del Wi-Fi + la palabra «Direct» (se distingue del Wi-Fi normal y del Aware)
+_VIA_ICON.wd = _VIA_ICON.wifi + '<span class="via-wd-txt" style="font-size:10px;font-weight:600;margin-left:2px;vertical-align:middle">Direct</span>'; // i18n-ok: nombre propio
 _VIA_WORD.wd = 'Wi-Fi Direct'; // i18n-ok: nombre propio, como «Bluetooth»
 _VIA_HELP.wd = 'Wi-Fi Direct: el archivo va directo a su teléfono por Wi-Fi, sin router.'; // i18n-ok: como el resto de _VIA_HELP
 // Subtítulo del chat 1:1: {ico, note, html, text}. ico = el símbolo del camino (va entre la foto y el nombre, 24-11); note = lo que queda
@@ -549,6 +549,7 @@ window.shareChatWallpaper = shareChatWallpaper; window.applyChatWallpaper = appl
 window.hasChatWallpaper = hasChatWallpaper; window.hasChatWallpaperFor = hasChatWallpaperFor;
 window.vaultSaveMessages = vaultSaveMessages;
 window.vaultAppendMessage = vaultAppendMessage;
+window.vaultMessagesDurable = vaultMessagesDurable; // S-19: el ✓✓ de un recibido sale cuando está en el disco
 window.vaultDeleteMessage = vaultDeleteMessage; // gancho de pruebas (tests/sim/chatthumbs.js)
 window.vaultUpdateMessageStatus = vaultUpdateMessageStatus;
 window.vaultPatchMessage = vaultPatchMessage; // 3038

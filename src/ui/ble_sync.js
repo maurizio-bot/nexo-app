@@ -237,7 +237,15 @@ export const ackSync = {
     map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === (msg.r ? 'A' : 'B')) cands.push(v); });
     // la firma dice a qué sesión pertenece (cada una con su número al azar)
     var tryNext = function(i) {
-      if (i >= cands.length) { console.warn('[SYNC] «sd» de ' + nx + ' sin firma válida o fuera de tiempo: se ignora'); return; } // i18n-ok: registro
+      if (i >= cands.length) {
+        // S-16b (diag. 3588/3592): sin sesión viva (su «sr» llegó tarde al otro o me reinicié) esa vuelta se perdía: se ignora (sin
+        // sesión no se puede comprobar) y se vuelve a pedir la sincronía desde aquí, como mucho una vez por minuto y contacto
+        var t0 = Date.now(); self._ssRetryAt = self._ssRetryAt || new Map();
+        var again = t0 - (self._ssRetryAt.get(nx) || 0) > 60000 && typeof self.sendSessionSync === 'function';
+        console.warn('[SYNC] «sd» de ' + nx + ' sin firma válida o fuera de tiempo: se ignora' + (again ? ' y se vuelve a pedir' : '')); // i18n-ok: registro
+        if (again) { self._ssRetryAt.set(nx, t0); self.sendSessionSync(deviceId, nx); }
+        return;
+      }
       self._syncVerify(nx, cands[i], msg).then(function(ok) { if (ok) self._syncStep(deviceId, nx, cands[i], msg); else tryNext(i + 1); });
     };
     tryNext(0);
@@ -365,6 +373,8 @@ export const ackSync = {
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
+    // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
+    var flyFps = {}; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -379,7 +389,7 @@ export const ackSync = {
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
-      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
+      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp] && !flyFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
     // S-13 (3058): en llamada, el reenvío por Bluetooth espera a colgar (la radio es de la llamada); al colgar, _afterCallRadio avisa y la sincronía vuelve
     if (send.length && !/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(nx, 'el reenvío de la sincronía')) {

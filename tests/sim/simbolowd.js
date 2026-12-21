@@ -5,6 +5,7 @@
 //  W2  lo mismo en la cabecera de B (tiene abierto el chat de A)
 //  W3  al terminar (B tiene el archivo), los dos vuelven a Bluetooth en pocos segundos
 //  W4  la cabecera no enseña fases ni progreso (ni «%» ni «fase» en el subtítulo ni en el símbolo)
+//  W5  (dueño 21-12 ~17:45 UTC) el símbolo de Wi-Fi Direct = el MISMO símbolo del Wi-Fi + la palabra «Direct» (se distingue del Wi-Fi normal y del Aware)
 // Se comprueba además que el archivo fue de verdad por Wi-Fi Direct (bytes en el simulador, casi nada por Bluetooth).
 // Momento «Wi-Fi Direct en curso» = desde que el nativo de B recibe wifiDirectHost (stats.wdHostCalls) hasta que B tiene el archivo.
 // Uso: node simbolowd.js <dir_build>
@@ -92,7 +93,7 @@ const sinFases = (t) => !/%|fase/i.test(t);
   while (Date.now() - t0 < 240000) {
     if (!enCurso && (nB.stats.wdHostCalls || 0) > host0) enCurso = true;
     textos.push(cabecera(A), cabecera(B));
-    if (enCurso) muestras.push({ ms: Date.now() - t0, a: via(A), b: via(B), turnoA: !!A.win.bleInterface.wifiDirect.turno });
+    if (enCurso) { const ea = A.win.document.getElementById('chat-via-ico'); muestras.push({ ms: Date.now() - t0, a: via(A), b: via(B), turnoA: !!A.win.bleInterface.wifiDirect.turno, htmlA: ea ? ea.innerHTML : '', txtA: ea ? ea.textContent : '' }); }
     if (await has()) { llego = true; break; }
     await sleep(100);
   }
@@ -117,6 +118,12 @@ const sinFases = (t) => !/%|fase/i.test(t);
   r.W3_ok = r.W3_vuelta_s !== null;
   if (!r.W3_ok) fallos.push('W3: tras el archivo no vuelven a bluetooth en 8 s (A=' + r.W3_via_A + ', B=' + r.W3_via_B + ')');
 
+  // W5: el símbolo de Wi-Fi Direct lleva el dibujo del Wi-Fi (el de via «wifi») y la palabra «Direct» a la vista
+  const wifiIco = (A.win.__nexoViaSubtitle && A.win.__nexoViaSubtitle('wifi', 0).ico) || '';
+  const arco = (wifiIco.match(/<path d="[^"]+"/) || [''])[0];
+  const enWd = muestras.filter((m) => m.a === 'wd');
+  r.W5_ok = !!arco && enWd.length > 0 && enWd.every((m) => m.htmlA.indexOf(arco) >= 0 && /\bDirect\b/.test(m.txtA));
+  if (!r.W5_ok) fallos.push('W5: el símbolo de Wi-Fi Direct no es el del Wi-Fi + «Direct» (arco=' + !!arco + ', muestras wd=' + enWd.length + ', texto=' + JSON.stringify(enWd[0] && enWd[0].txtA) + ')');
   // W4: sin fases ni progreso en la cabecera
   const malos = [...new Set(textos.filter((t) => !sinFases(t)))];
   r.W4_ok = malos.length === 0;
