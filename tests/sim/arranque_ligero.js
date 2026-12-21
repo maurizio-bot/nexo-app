@@ -75,7 +75,7 @@ if (require.main === module) {
     const ok = Object.values(casos).every(Boolean);
     console.log('ARRANQUE_LIGERO_PRUEBA ' + JSON.stringify(casos) + ' ' + (ok ? 'OK' : 'FALLO')); process.exit(ok ? 0 : 1);
   }
-  const f = revisar(process.cwd());
+  const f = revisar(path.resolve(__dirname, '../..')); // el CI la corre con cwd tests/sim (ci.js:806): rojo rev/3bdb614 5/12
   if (f.length) { console.log('✗ arranque ligero:\n' + f.slice(0, 10).join('\n')); process.exit(1); }
   console.log('✓ arranque ligero (TRASPASO un bloque por rol, prompts sin lecturas enteras)');
 }

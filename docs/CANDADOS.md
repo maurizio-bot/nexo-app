@@ -31,6 +31,7 @@ roja_zona.js); el test las cuenta e imprime. Regla nueva → fila nueva en el mi
 | FOCO 13 lotes por área | TRASPASO | lotes cruzados | sin candado: el corte en lotes es juicio de la revisora | — |
 | FOCO 14 b y FOCO 15: diseño ≤ 1 página al validador; un solo cierre | APROBACIONES | código sin CONF de diseño | sin candado: FOCO 15 (cadencia) lo reemplaza FOCO 22; el diseño previo no se liga a un commit | — |
 | FOCO 16 sucesora > 60k propios al arrancar | `freno_ctx.js --arranque` (≠0) | no correr --arranque | `tests/sim/freno_ctx.js` | `freno_ctx.test.js` |
+| Roles: A y B ≤ 50k propios por hora (60k + 50k/h desde created_at) | `freno_ctx.js --hora` (≠0, sale 6) | no correr --hora | `tests/sim/freno_ctx.js` | `freno_ctx.test.js` |
 | FOCO 17 a y 22 (1–2): tren por ítem, rojo aislado | `subir.js tren` | — | `tests/sim/tren.js` | `tren.test.js` |
 | FOCO 17 c–d: TRASPASO ≤ 5 líneas, sucesora antes de archivar | arranque_ligero.js (bloques) | archivar sin sucesora (lo marca el cruce) | `tests/sim/arranque_ligero.js`, `tools/cruce.cjs` | `arranque_ligero.js`, `cruce.test.js` |
 | FOCO 18 menos despertares (a, b, d) | texto | mensajes de estado | sin candado: send_message es herramienta fuera del repo y su contenido es libre | — |
@@ -38,11 +39,13 @@ roja_zona.js); el test las cuenta e imprime. Regla nueva → fila nueva en el mi
 | FOCO 19 a–b pasos mínimos, lecturas por subagente | texto | 20 pasos sueltos | sin candado: el número de pasos por turno no lo ve un gancho; lo mide el freno de gasto | — |
 | FOCO 20 la revisora pasa las reglas | texto | pedirlo al dueño | sin candado: es conducta entre sesiones | — |
 | FOCO 21 · 3 recorte de salida de zona/gradle/CI | gancho PreToolUse | tubo propio | `tests/sim/gancho_recorte.js` | `gancho_recorte.test.js` |
+| FOCO 22 · 2 rojo aislado: zona del tren y bisección por ítem (sale solo el culpable) | `subir.js tren` + `tren.aislarRojos` | un rojo frena el tren | `tests/sim/tren.js` | `tren.test.js` |
+| Relevo: no archivar con trabajo sin subir (unpushed_work) | skill relevo | archivar con commits sin push | `tests/sim/archivar.js` | `archivar.test.js` |
 | FOCO 22 · 3–5 hora fija :40 y aviso por hora | texto | saltarse la hora | sin candado: no hay reloj de sesiones en el repo; el cruce marca > 10 min quieto | — |
 | FOCO 22 · 4 ítems ≤ 45 min (y aviso de ítem > 45 min) | texto | ítem largo sin aviso | sin candado: no hay reloj de ítem en el repo; lo vigila la revisora en el cruce | — |
 | FOCO 23 · 1 validador solo el diff desde su CONF | conf_diff | revisar todo | `tools/conf_diff.cjs` | `reglas.test.js` |
 | FOCO 23 · 3–4 no relanzar un árbol con CI verde/en curso; tras rojo solo commit nuevo que cambie el árbol | `subir.js revisar` + relanzar.js; gancho_push niega `gh run rerun` | relanzar con subir.js un sha verde | `tests/sim/relanzar.js` | `relanzar.test.js` |
-| FOCO 23 · 2 zona del tren solo de ítems cuyo árbol cambió; zona por huella y prueba | zona.js / tren.js | repetir pruebas | pendiente A35 (zona.js, tren.js) | — |
+| FOCO 23 · 2 zona del tren solo de ítems cuyo árbol cambió; zona por huella y prueba | caché por huella de prueba (zona_mapa), compartida con la zona del tren (ZONA_CACHE) | repetir pruebas | `tests/sim/zona_mapa.js` | `tren.test.js` |
 | FOCO 23 · 5 toda regla comprobable con candado | este archivo + reglas.test.js | regla sin fila | `tests/sim/reglas.test.js` | `reglas.test.js` |
 | Roles: una revisora, una A, una B | cruce (archivada sin sucesora) | dos sesiones del mismo papel | sin candado: list_sessions está fuera del repo; la revisora archiva duplicadas | — |
 | Roles: APR de código con roja antes y zona verde (desde 20-12 23:45 UTC) | gancho de push + zona estática | APR sin roja ni zona | `tests/sim/aprobaciones.js`, `tests/sim/gancho_push.js` | `aprobaciones.test.js` |

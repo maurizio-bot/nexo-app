@@ -113,6 +113,21 @@ if (modo === 'tren') {
     const r = T.armar(entradas, (s7) => {
       try { sh('git merge -q --no-ff --no-edit ' + porSha[s7]); return true; } catch (e) { try { sh('git merge --abort'); } catch (y) { /* */ } return false; }
     });
+    // FOCO 22 (2): zona sobre el árbol combinado; si sale roja, bisección por ítem (tren.aislarRojos): sale solo el culpable y el tren
+    // sigue con el resto (cada zona en su worktree aparte sobre NEXOCHAT). TREN_SIN_ZONA=1 solo para sus pruebas.
+    if (r.dentro.length && process.env.TREN_SIN_ZONA !== '1') {
+      const RZ = require('./roja_zona');
+      const pasa = (l) => RZ.enWorktree(sh, MAIN, 'origin/NEXOCHAT', (d) => {
+        for (const s7 of l) execSync('git merge -q --no-ff --no-edit ' + porSha[s7], { cwd: d, stdio: 'ignore' });
+        console.log('zona del tren con: ' + (l.join(' ') || '(nada)')); return RZ.zonaReal(d, 'origin/NEXOCHAT', path.join(MAIN, 'tests/sim/builds/zona_cache.json')).ok;
+      });
+      const b = T.aislarRojos(r.dentro, pasa);
+      if (b.baseRoja) no('la zona de NEXOCHAT sola ya sale roja: se arregla NEXOCHAT primero (no se saca a ningún ítem del tren)');
+      if (b.fuera.length) {
+        r.fuera = r.fuera.concat(b.fuera); r.dentro = b.dentro;
+        sh('git reset -q --hard origin/NEXOCHAT'); for (const s7 of r.dentro) sh('git merge -q --no-ff --no-edit ' + porSha[s7]);
+      }
+    }
     console.log(T.lista(r));
     if (!r.dentro.length) { console.log('✗ TREN VACÍO: ningún ítem entra.'); process.exit(1); }
     console.log('✓ tren de ' + r.dentro.length + ' ítem(s): ' + sh('git rev-parse --short=7 HEAD'));
@@ -193,7 +208,18 @@ if (modo === 'revisar' || modo === 'previa') {
   // FOCO 23 · 3 y (e) (dueño 20-12, «nada se prueba dos veces»): un árbol con CI verde, en curso o rojo en rev/* no se relanza (tests/sim/relanzar.js)
   (async () => {
     let runs = []; try { runs = await require('./relanzar').runsMismoArbol(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub si este árbol ya se probó (' + (e.message || '').split('\n')[0] + ')'); }
-    const d = require('./relanzar').decidir(runs); if (!d.ok) no(d.motivo);
+    const RLZ = require('./relanzar'), d = require('./relanzar').decidir(runs); if (!d.ok) no(d.motivo);
+    // FOCO 23 · 4 (e2): tras un rev rojo de esta rama, el commit nuevo tiene que tocar lo que ejecutan las pruebas rojas (sin datos, no niega)
+    try {
+      const gh = (u) => require('child_process').execSync("gh api '" + u + "'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000, maxBuffer: 1 << 28 });
+      const shas = sh('git rev-list --first-parent --max-count=40 origin/NEXOCHAT..HEAD~1 2>/dev/null || true').split('\n').filter(Boolean);
+      const rp = await RLZ.rojoPrevio(shas, { runsDe: SC.runsGh(REPO), jobsDe: async (id) => JSON.parse(gh('repos/' + REPO + '/actions/runs/' + id + '/jobs?per_page=100')).jobs || [],
+        logDe: async (j) => { try { return gh('repos/' + REPO + '/actions/jobs/' + j + '/logs'); } catch (e) { return ''; } }, ciSrc: fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8') });
+      if (rp && rp.rojas.length) {
+        const mp = require('./cobertura_baja').baja(), cambiados = sh('git diff --name-only ' + rp.sha + '..HEAD').split('\n').filter(Boolean);
+        const t = RLZ.tocaRojo(rp.rojas, cambiados, mp && mp.mapa); if (!t.ok) no(t.motivo + ' [rojo ' + rp.sha.slice(0, 7) + ' #' + rp.run + ']');
+      }
+    } catch (e) { console.log('(tocaRojo sin datos: ' + (e.message || '').split('\n')[0] + ' — no niega)'); }
     empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
   })();
 } else if (modo === 'publicar') {

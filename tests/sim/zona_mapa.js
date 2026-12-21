@@ -12,7 +12,9 @@ const { funcionesSrc, funcionesSrcDet, deRangos } = require('./cobertura_mapa');
 
 const SIM = __dirname;
 const ROOT = path.resolve(SIM, '../..');
-const CACHE = path.join(SIM, 'builds', 'zona_cache.json');
+// FOCO 23·2: ZONA_CACHE = caché de otra carpeta (la del tren en worktree aparte usa la de la principal: reusa el veredicto de cada
+// prueba cuyo código no cambió al combinar, por su huella)
+const CACHE = process.env.ZONA_CACHE || path.join(SIM, 'builds', 'zona_cache.json');
 const sh = (c) => execSync(c, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
 const leeRoot = (f) => { try { return fs.readFileSync(path.join(ROOT, f), 'utf8'); } catch (e) { return null; } };
 const sha = (s) => crypto.createHash('sha1').update(s).digest('hex');
