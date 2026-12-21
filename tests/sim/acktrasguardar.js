@@ -1,8 +1,8 @@
 // S-19 (diag. automático nx1e50c95d, 3600 06:26 MX: «[CUADRE] PÉRDIDA comprobada: …c283 no tenía 2 mensajes míos con ✓✓»).
 // El receptor mandaba el ✓✓ ANTES de guardar (ble_receive.js: sendAck y luego _vaultAppendMessage, asíncrono y con los fallos
 // tragados); con un id repetido daba ✓✓ sin mirar si se había guardado. Un ✓✓ de algo que el otro no tiene es una pérdida.
-// Debe pasar: con el guardado de B lento (6 s) el ✓✓ llega a A después de guardarse; con el primer guardado fallido, A no recibe
-// ✓✓ hasta que B lo guarda de verdad (su reenvío lo trae otra vez y esta vez se guarda).
+// Debe pasar: con el disco de B lento (4 s) el ✓✓ llega a A después de estar en el disco; con el disco rechazando, A no recibe
+// ✓✓; cuando el disco vuelve, B lo escribe y entonces sí llega el ✓✓.
 // Uso: node acktrasguardar.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -48,41 +48,41 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   if (A.win.document.getElementById('ble-panel').classList.contains('active')) A.win.bleInterface.togglePanel();
   await openChatWith(A, 'B'); sendText(A, 'hola'); await sleep(2500);
   r.contactos = (await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola'), 30)) !== null;
-  // B guarda despacio ('tarde': el candado del chat ocupado, 6 s) o falla el primer guardado ('falla': devuelve null, como
-  // «Protocol JSON rejected» o un error tragado). Es el almacén real de B, envuelto; el ✓✓ lo manda la app de B como siempre.
-  const real = B.win.vaultAppendMessage, fallos = { falla: 1 };
-  B.win.vaultAppendMessage = function(cid, m, own) {
-    const t = String((m && (m.content || m.text)) || '');
-    logs.push('[prueba] B guarda ' + JSON.stringify(t.slice(0, 20)) + ' own=' + own);
-    if (!own && t === 'tarde') return new Promise((res) => setTimeout(res, 6000)).then(() => real.apply(this, arguments));
-    if (!own && fallos[t] > 0) { fallos[t]--; return Promise.resolve(null); }
-    return real.apply(this, arguments);
-  };
-  const t0 = Date.now();
+  // El DISCO de B (el nativo: saveToFile) escribe despacio ('tarde': 4 s, como el Keystore/almacenamiento ocupado en 2.º plano)
+  // o rechaza las escrituras de mensajes ('falla': «Keystore no disponible», como al bloquearse el teléfono). Lo que solo está en
+  // la memoria de B se pierde si Android mata la app: el ✓✓ no puede salir antes de que el mensaje esté en el disco.
+  const t0 = Date.now(), MSGF = /^nexo_vault_msgs_v2_/;
+  const enDiscoB = (txt) => Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).indexOf(JSON.stringify(txt)) >= 0);
   const estadoEnA = async (txt) => { const m = (await A.win.vaultLoadMessages(idB)).find((x) => x.content === txt); return m && m.status; };
-  const enB = async (txt) => (await B.win.vaultLoadMessages(idA)).some((x) => x.content === txt);
+  const ackEnA = async (txt) => { const st = await estadoEnA(txt); return st === 'delivered' || st === 'read'; };
   const medir = async (txt, s) => {
-    const o = { ack_s: null, guardado_s: null }, t1 = Date.now();
-    while (Date.now() - t1 < s * 1000 && (o.ack_s === null || o.guardado_s === null)) {
-      const st = await estadoEnA(txt);
-      if (o.ack_s === null && (st === 'delivered' || st === 'read')) o.ack_s = Math.round((Date.now() - t1) / 100) / 10;
-      if (o.guardado_s === null && await enB(txt)) o.guardado_s = Math.round((Date.now() - t1) / 100) / 10;
+    const o = { ack_s: null, disco_s: null }, t1 = Date.now();
+    while (Date.now() - t1 < s * 1000 && (o.ack_s === null || o.disco_s === null)) {
+      if (o.ack_s === null && await ackEnA(txt)) o.ack_s = Math.round((Date.now() - t1) / 100) / 10;
+      if (o.disco_s === null && enDiscoB(txt)) o.disco_s = Math.round((Date.now() - t1) / 100) / 10;
       await sleep(100);
     }
     return o;
   };
+  const ioNormal = nB.opts.ioDelay;
+  nB.opts.ioDelay = 4000;
   sendText(A, 'tarde');
-  r.tarde = await medir('tarde', 30);
+  r.tarde = await medir('tarde', 40);
+  nB.opts.ioDelay = ioNormal;
+  nB.failSaves = MSGF;
   sendText(A, 'falla');
-  r.falla = await medir('falla', 120);
-  // ✓✓ nunca antes del guardado (margen: el paso del sondeo); y lo que falló se guarda al final (el ✓✓ no lo da por entregado)
-  const antes = (o) => o.ack_s !== null && (o.guardado_s === null || o.ack_s + 0.3 < o.guardado_s);
-  r.tarde_ack_antes_de_guardar = antes(r.tarde);
-  r.falla_ack_antes_de_guardar = antes(r.falla);
-  r.falla_guardado_al_final = r.falla.guardado_s !== null;
+  await sleep(10000);
+  r.falla_ack_con_disco_roto = await ackEnA('falla');
+  r.falla_en_disco_roto = enDiscoB('falla');
+  nB.failSaves = null; // el Keystore «vuelve»: B reintenta la escritura; el ✓✓ llega cuando está en el disco
+  r.falla = await medir('falla', 90);
+  // ✓✓ nunca antes del disco (margen: el paso del sondeo)
+  const antes = (o) => o.ack_s !== null && (o.disco_s === null || o.ack_s + 0.3 < o.disco_s);
+  r.tarde_ack_antes_de_disco = antes(r.tarde);
+  r.falla_ack_antes_de_disco = antes(r.falla);
   r.duracion_s = Math.round((Date.now() - t0) / 1000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.tarde.ack_s !== null && !r.tarde_ack_antes_de_guardar && !r.falla_ack_antes_de_guardar && r.falla_guardado_al_final && r.falla.ack_s !== null;
+  const ok = r.contactos && r.tarde.ack_s !== null && !r.tarde_ack_antes_de_disco && !r.falla_ack_con_disco_roto && !r.falla_en_disco_roto && !r.falla_ack_antes_de_disco && r.falla.ack_s !== null && r.falla.disco_s !== null;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ACKGUARDADO ' + JSON.stringify(r)); logs.push('[prueba] ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_acktrasguardar.txt'), logs.join('\n'));
