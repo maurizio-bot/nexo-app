@@ -32,4 +32,26 @@ function tocaRojo(rojas, cambiados, mapa) {
   }
   return { ok: false, motivo: 'el commit nuevo no toca nada de lo que ejecutan las pruebas rojas (' + rojas.join(', ') + '): relanzar así repite el rojo (FOCO 23 · 4); el arreglo va donde está la causa' };
 }
-module.exports = { decidir, runsMismoArbol, tocaRojo };
+// e2 parte 2: rojas de un rev rojo, del log de sus trabajos fallidos. ci.js escribe «--- <nombre> (final de la salida) ---» por cada
+// prueba que quedó roja (también sola); el nombre se cruza con ci.js (ciSrc) para sacar su guion (args[0], la clave del mapa).
+function rojasDeLog(log, ciSrc) {
+  const porNombre = new Map(), re = /name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \['([^']+)'/g;
+  let m; while ((m = re.exec(ciSrc || ''))) porNombre.set(m[1].replace(/\\(.)/g, '$1'), m[2]);
+  const out = [], rl = /^(?:.*?Z )?--- (.+) \(final de la salida\) ---\s*$/gm;
+  while ((m = rl.exec(log || ''))) { const g = porNombre.get(m[1]); if (g && !out.includes(g)) out.push(g); }
+  return out;
+}
+// El último rev/* ROJO (por fecha) entre los commits de la rama (shas, sin HEAD) y sus rojas. io = { runsDe(sha), jobsDe(runId),
+// logDe(jobId), ciSrc }. Sin rojo → null.
+async function rojoPrevio(shas, io) {
+  let ult = null;
+  for (const s of shas || []) for (const r of await io.runsDe(s)) {
+    if (!/^rev\//.test(r.head_branch || '') || (r.path && r.path !== FLUJO) || r.status !== 'completed' || r.conclusion !== 'failure') continue;
+    if (!ult || String(r.created_at) > String(ult.created_at)) ult = r;
+  }
+  if (!ult) return null;
+  const rojas = [];
+  for (const j of await io.jobsDe(ult.id)) if (j.conclusion === 'failure') for (const g of rojasDeLog(await io.logDe(j.id), io.ciSrc)) if (!rojas.includes(g)) rojas.push(g);
+  return { sha: ult.head_sha, run: ult.run_number, rojas };
+}
+module.exports = { decidir, runsMismoArbol, tocaRojo, rojasDeLog, rojoPrevio };
