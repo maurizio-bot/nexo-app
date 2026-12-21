@@ -24,4 +24,15 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
 { const sub = require('fs').readFileSync(require('path').join(__dirname, 'subir.js'), 'utf8'), iRev = sub.lastIndexOf("empujar('rev/'");
   const iD = sub.lastIndexOf("require('./relanzar').decidir(");
   assert.ok(iD > 0 && iD < iRev && sub.lastIndexOf("modo === 'revisar'", iD) > 0, 'subir.js revisar debe negar con relanzar.decidir antes de empujar a rev/*'); }
+// FOCO 23 · 4 (e2): tras un rev rojo, el commit nuevo tiene que tocar lo que las pruebas rojas ejecutan (mapa de cobertura) o la
+// prueba misma; sin mapa o sin saber qué salió rojo, no se niega
+{ const RL = require('./relanzar');
+  const mapa = { pruebas: { 'synclink.js': { 'src/ui/ble_ack_incoming.js': [1, 2] }, 'tren.test.js': {} } };
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/ble_ack_incoming.js'], mapa).ok, true, 'toca lo que ejecuta la roja');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['tests/sim/synclink.js'], mapa).ok, true, 'toca la prueba roja');
+  const no = RL.tocaRojo(['synclink.js'], ['src/ui/otra.js', 'docs/x.md'], mapa);
+  assert.strictEqual(no.ok, false); assert.ok(/synclink\.js/.test(no.motivo) && /FOCO 23/.test(no.motivo));
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], null).ok, true, 'sin mapa no niega');
+  assert.strictEqual(RL.tocaRojo([], ['src/ui/otra.js'], mapa).ok, true, 'sin rojas conocidas no niega');
+  assert.strictEqual(RL.tocaRojo(['nueva.js'], ['src/ui/otra.js'], mapa).ok, true, 'roja fuera del mapa no niega'); }
 console.log('RELANZAR ' + JSON.stringify({ resultado: 'OK' }));
