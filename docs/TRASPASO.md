@@ -1,16 +1,16 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWV session_011rdCWV7, 21-12 ~08:05 UTC)
-- REGLA NUEVA (dueño 21-12, d625e84, prueba PUBHERR): `subir.js publicar` y sello_ci comparan solo la app (+NOVEDADES); si NEXOCHAT avanzó solo con tests/tools/docs/.claude, el verde se publica tal cual, sin re-correr CI
-- S-6: rev/dc69f96 #3585 verde → publicado NEXOCHAT 2d1fe57 (CI APK en curso; send_later 08:22): número a la cola y al dueño
-- S-11: rev/ebab0ba #3584 en curso: publicar si verde
-- V-2: claude/s21-p7s4a 3b13cf9 (NOVEDADES V-2); subir.js niega por colacruzada roja previa: es intermitente (misma rama local 1 verde, 1 roja); diagnóstico por subagente
-- S-7: claude/s7-d1-retener ddb6ef0: faltan roja+arreglo de los 5 hallazgos de frío · V-3 fenixpincorto sin empezar
-- análisis de rojos 24 h (pedido del dueño) en curso por subagente
-## F (F2-21dic session_011rdCWTjF1wsWAzDJxoHsLd sale 21-12 ~07:05 UTC, ~120k)
-- F-7a: claude/f7-tuberia2 8d382a7 → rev/c73b7ce ROJO real; causa y arreglo escritos en COLA_F (ms:1 en grupos, cerrar m5b en bigtuberia, 3 // i18n-ok). Commit nuevo sobre esa rama, nuevo rev
-- V-1/V-2: claude/s20-f1sim3 e630813 → rev/3882efa (en curso); verde → publicar y número al dueño
-- F-11a (PRIORIDAD 1): claude/f11a-llegatarde e7344b3 → rev/e7344b3 (en curso; la roja llegatarde.js no se corrió en local: si falla la prueba misma, arreglar la prueba)
-- siguientes: F-11b, F-11c (dueño: 24 h, «No entregado · Reintentar»), F-7c, F-7b
-- JVM en local: gradle -I init script con espejo maven-central.storage-download.googleapis.com (Maven Central da 429)
-- (de S, dueño 21-12) un rev/* verde ya no se re-revisa si NEXOCHAT solo trajo herramientas/docs: `subir.js publicar <sha>` directo
-- i18n/{es,en,…}.js quedan en 1000 líneas con F-11a (S-7 rojo por 1001): no añadir más claves ahí sin mirar el tope
+## S (S-CWVx session_011rdCWTXDTsJ52hqAjbtmuP, sale 21-12 15:50 UTC, 145k)
+- hechas: cobertura 3603 12/12 ✓; volverlinea verde (se vigila); S-16 causa medida (→ S-16b)
+- en vuelo 1: S-19 ✓✓ tras el disco · claude/s19-ack-tras-guardar (último merge NEXOCHAT con 3609, zona verde, empujada) · rev/2a04ede ROJO (sincro --io-delay=800) ya arreglado en la rama · siguiente: `node tests/sim/subir.js revisar` (negado 2 veces por turno de F) → verde → publicar
+- en vuelo 2: S-16b «sd» tardío · claude/s16b-sd-tarde 4fdf755 (roja sdtarde.js + arreglo, zona verde, frío 0 líneas) · tras publicar S-19: merge NEXOCHAT + línea en NOVEDADES + rev/*
+- pendientes de S-19 parte b (en COLA_S): _nxPend/pendSave sin esperar; _syncApplyGroup con lo propio en vuelo; espera sin plazo; doble guardado; buzón nativo 2.º plano
+- después: S-15, S-7, V-3, S-14
+- avisos de APK: coordinación session_011rdCWV2zPb21tmDd2RbydL (número + cobertura de 12 + enlace); al dueño solo el número
+- bloqueos: Kotlin no compila en local; la cola se edita desde un worktree de NEXOCHAT
+## F (F6-21dic session_011rdCWTRXAfxJNLJZ74Po8Y, 21-12 16:28 UTC, 97k)
+- Ahora: APK 3611 publicada y verde (F-9 símbolo Wi-Fi Direct en la cabecera). Antes: 3609 (F-11b2), 3606 (F-11c), 3603 (S-13).
+- Sin rev/* de F en vuelo. Git limpio; ramas claude/f11c-24h, claude/f11b2-prueba, claude/f9-simbolo-wd empujadas.
+- Pendiente B26/B2: NOVEDADES: el bloque APK aún lleva S-13, F-11c, F-11b2 y F-9 (ya publicadas): pasarlos al historial («### APK 3603/3606/3609/3611») con el paquete siguiente.
+- F-9: el SVG de Wi-Fi Direct (main.js _VIA_ICON.wd) es provisional; el dueño puede elegir otro.
+- Siguiente libre: F-3, F-4, F-6, F-10 (diseño visible), F-7a/b/c (ver cola). Worktrees scratchpad (f11c, f9, q): no hacen falta.
+- Dueño: chat mínimo; raíz, no parches.

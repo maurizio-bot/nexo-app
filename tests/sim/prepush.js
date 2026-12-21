@@ -67,6 +67,8 @@ for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'noved
 for (const f of files) if (f === 'avisar.js') add(f, 'lee src/ como texto (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
+// #64 (21-12): un ayudante de pruebas que cambió (sim_casos.js, sim_base.js…) elige a las pruebas que lo cargan (antes: la roja de un caso nuevo no corría nada)
+for (const c of changed.filter((x) => /^tests\/sim\/[^/]+\.js$/.test(x))) { const h = path.basename(c).replace(/\.js$/, ''); for (const f of files) if (text[f].includes("require('./" + h + "')")) add(f, 'carga el ayudante ' + h + ' (cambió)'); }
 
 const srcChanged = changed.filter((c) => /^src\/.*\.(js|ts)$/.test(c));
 // «visible» = estilos, página, idiomas, o un archivo de src que pinta en pantalla (toca el DOM); no basta con estar en src/ui
@@ -135,7 +137,7 @@ if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron c
 const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
 // Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
 // (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
-const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma/.test(r));
+const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma|carga el ayudante/.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
 const dur = (f) => cache.secs[f] || 120;
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +

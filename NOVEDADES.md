@@ -28,33 +28,55 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
-- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
-- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
+- Seguridad de tus mensajes: la doble palomita (✓✓) solo aparece cuando el mensaje ya quedó guardado en el teléfono de tu contacto; si su teléfono no pudo guardarlo, se vuelve a enviar.
+- Mientras un archivo va por Wi-Fi Direct, el símbolo de conexión del chat cambia al de Wi-Fi Direct; al terminar, vuelve al de Bluetooth.
 </es-419>
 <it-IT>
-- Recupera account: ora cerca i tuoi contatti vicini senza pause e ti dice se il Bluetooth è spento, quanti telefoni vede e a quanti ha già chiesto.
-- Se il telefono si riavvia a metà recupero, riprende da solo all'apertura dell'app.
-- Risolto: «Aggiungi», «Cerca…» e il recupero non si interrompono più a vicenda la ricerca Bluetooth.
+- Sicurezza dei messaggi: la doppia spunta (✓✓) appare solo quando il messaggio è già salvato sul telefono del tuo contatto; se non è riuscito a salvarlo, viene rinviato.
+- Mentre un file viaggia via Wi-Fi Direct, il simbolo di connessione della chat diventa quello di Wi-Fi Direct; alla fine torna a Bluetooth.
 </it-IT>
 <en-US>
-- Recover account: it now looks for your nearby contacts without pauses and tells you if Bluetooth is off, how many phones it sees and how many it has already asked.
-- If the phone restarts in the middle of a recovery, it resumes by itself when you open the app.
-- Fixed: "Add", "Find…" and recovery no longer cut off each other's Bluetooth search.
+- Message safety: the double check (✓✓) only appears once the message is saved on your contact's phone; if their phone could not save it, it is sent again.
+- While a file goes over Wi-Fi Direct, the chat connection symbol switches to Wi-Fi Direct; when it ends, it goes back to Bluetooth.
 </en-US>
 <pt-BR>
-- Recuperar conta: agora procura seus contatos próximos sem pausas e avisa se o Bluetooth está desligado, quantos telefones vê e a quantos já perguntou.
-- Se o telefone reiniciar no meio da recuperação, ela continua sozinha ao abrir o app.
-- Corrigido: «Adicionar», «Buscar…» e a recuperação não cortam mais a busca por Bluetooth uns dos outros.
+- Segurança das mensagens: o duplo visto (✓✓) só aparece quando a mensagem já ficou salva no telefone do seu contato; se não deu para salvar, ela é enviada de novo.
+- Enquanto um arquivo vai por Wi-Fi Direct, o símbolo de conexão do chat muda para Wi-Fi Direct; ao terminar, volta ao Bluetooth.
 </pt-BR>
 <fr-FR>
-- Récupérer le compte : la recherche de tes contacts proches se fait sans pauses et t'indique si le Bluetooth est éteint, combien de téléphones elle voit et à combien elle a déjà demandé.
-- Si le téléphone redémarre en pleine récupération, elle reprend seule à l'ouverture de l'app.
-- Corrigé : « Ajouter », « Chercher… » et la récupération ne se coupent plus mutuellement la recherche Bluetooth.
+- Sécurité des messages : la double coche (✓✓) n'apparaît que lorsque le message est enregistré sur le téléphone de ton contact ; s'il n'a pas pu l'enregistrer, il est renvoyé.
+- Pendant qu'un fichier passe par Wi-Fi Direct, le symbole de connexion du chat devient Wi-Fi Direct ; à la fin, il revient à Bluetooth.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3609 (21-12-2026)
+- Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
+
+### APK 3606 (21-12-2026)
+- Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
+
+### APK 3603 (21-12-2026)
+- Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
+
+### APK 3600 (21-12-2026)
+- Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
+- Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
+- Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
+
+### APK 3594 (21-12-2026)
+- Al abrir un chat ya no se reenvía una y otra vez lo que tu contacto ya tiene: menos datos, menos batería y sin ráfagas de mensajes repetidos.
+- Las palomitas de entregado (✓✓) quedan bien aunque llegue una repetida o reinicies el teléfono.
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso.
+
+### APK 3588 (21-12-2026)
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso (salió con el texto de la 3571).
+
+### APK 3571 (21-12-2026)
+- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
+- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
+- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
 
 ### APK 3566 (21-12-2026)
 - Si apagas el servicio, nada lo vuelve a encender y la app te avisa.

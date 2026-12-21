@@ -458,10 +458,13 @@ const _BLE_MESSAGE_METHODS_BASE = {
           try { self.ackSystem.resumeOutgoingTransfers(deviceId); } catch (e) {}
         }
       }
-      // 3058: la prueba es lo más corto (un texto antes que un adjunto)
+      // 3058 + F-11b2 (21-12): la prueba es el texto MÁS VIEJO sin adjunto (no lo más corto: el receptor los recibía desordenados) y
+      // el resto sigue en orden de escritura; si todo lleva adjunto, va primero el más viejo
       if (probe && pending.length > 1) {
-        var sizeOf = function(m) { return (m.attachmentType || m.attachmentRef ? 1e9 : 0) + String(m.content || m.text || '').length; };
-        pending = pending.slice().sort(function(a, b) { return sizeOf(a) - sizeOf(b); });
+        var tsOf = function(m) { return Number(m.timestamp) || 0; };
+        pending = pending.slice().sort(function(a, b) { return tsOf(a) - tsOf(b); });
+        var k = pending.findIndex(function(m) { return !(m.attachmentType || m.attachmentRef); });
+        if (k > 0) pending.unshift(pending.splice(k, 1)[0]);
       }
       // 3058: tras el primero de una vuelta de prueba: confirmado → sigue todo (y lo grande se reanuda); sin confirmar → se para aquí
       var probeDone = function() {

@@ -1,3 +1,4 @@
+import { lateTs, vencido24h } from '../core/late_ts.js'; // F-11a, F-11c
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -326,6 +327,16 @@ var _persistTimers = new Map();
 // («enviando») y la vuelta de reenvío la veía pendiente para siempre (y tras reiniciar la app se mandaba otra vez). Aquí vive cada
 // lista hasta que llega al disco, aunque la caché la suelte; las lecturas la prefieren al archivo.
 var _unsaved = new Map(); // cid → lista aún sin escribir
+// P7·S-4 a2 (CONF validador w3): al volver la clave del cifrado en reposo tras «DEK perdida» (Reintentar o Empezar de nuevo, app_lock
+// avisa con 'nexo:atrest:back'), lo recibido mientras tanto (en memoria, sin escribir: los reintentos de abajo ya se habían rendido)
+// se guarda ya, con la DEK que haya ahora
+export function vaultRetryUnsaved() {
+  var n = 0;
+  _unsaved.forEach(function(list, cid) { var rt = _msgRetry.get(cid); if (rt) { clearTimeout(rt.timer); _msgRetry.delete(cid); } _writeMessagesFile(cid); n++; });
+  if (n) console.log('[VaultManager] cifrado en reposo de vuelta: guardando lo pendiente de ' + n + ' chat(s)'); // i18n-ok: registro
+  return n;
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('nexo:atrest:back', function() { try { vaultRetryUnsaved(); } catch (e) {} });
 var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
 function _persistMessages(contactNexoId, messages, immediate) {
@@ -438,6 +449,12 @@ async function _doWriteMessages(cid) {
     return false;
   }
 }
+// S-19 (diag. 3600 «PÉRDIDA» con ✓✓): ¿está en el DISCO lo guardado en este chat? (el ✓✓ de un recibido lo espera). Escribe ya; true/false
+export function vaultMessagesDurable(contactNexoId) {
+  var cid = _normId(contactNexoId);
+  if (!cid || (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid))) return Promise.resolve(!!cid);
+  return _writeMessagesFile(cid).then(function(ok) { return ok !== false; }, function() { return false; });
+}
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
 }
@@ -533,6 +550,11 @@ async function _appendMessageNow(cid, message) {
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
+    // F-11a (dueño 21-12, diag 3566: 5 audios del 25-11 entraron al final del chat): lo que el emisor tuvo en cola llega tarde. Entra por la
+    // hora en que se ESCRIBIÓ (la del msgId: va en el AAD del cifrado E2E, el relé no la cambia), en su lugar y con la marca «llegó tarde»
+    // (rxTs = cuándo llegó). Solo si es anterior a la llegada en más de LATE_MS; una hora futura (reloj adelantado) no adelanta nada.
+    if (message.late && message.rxTs > 0) { normalized.late = 1; normalized.rxTs = message.rxTs; } // ya colocado por quien lo recibió (ble_receive)
+    else { var lt = lateTs(msgId, normalized.timestamp); if (lt) { normalized.rxTs = normalized.timestamp; normalized.timestamp = lt; normalized.late = 1; } }
   }
   // 3175: acciones de quien lo escribió que llegaron ANTES que el mensaje (vault_early_acts.js): «eliminar para todos» lo deja en
   // blanco ya (ni su texto ni su adjunto llegan al disco); una edición o una reacción se aplican al guardarlo
@@ -915,6 +937,7 @@ export async function vaultGetPendingMessages(contactNexoId) {
   var pending = messages.filter(function(m) {
     if (m._own !== true || !(m.status === 'pending' || m.status === 'failed')) return false;
     if (m.attMissing === true) return false; // 3038: adjunto que no se pudo leer del teléfono: solo se reintenta a mano
+    if (vencido24h(m)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»
     // 3033: copia oculta vieja de un estado (ver estados.staleStatusCopy): no se reenvía
     return !(m.hidden === true && typeof window !== 'undefined' && typeof window.NEXO_staleStatusCopy === 'function' && window.NEXO_staleStatusCopy(m, cid));
   });

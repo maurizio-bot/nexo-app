@@ -80,17 +80,46 @@ object AtRestKey {
 
     /** Seguridad 07-12 (borrado de cuenta): fuera la clave de datos (preferencias nexo_at_rest), la del Keystore que la envuelve y la copia
      *  en memoria. Lo siguiente que se guarde crea una clave nueva (los archivos de la cuenta ya se borraron: nada queda sin poder leerse). */
+    /** P7·S-4 a2 (v1 validador, FOCO 0): «Empezar de nuevo» tras «DEK perdida», SOLO por elección del usuario. Aparta lo viejo
+     *  (AtRestStore.apartarCifrado: no se borra), quita la DEK guardada y las anclas del manifiesto viejo (el apartado ya no manda).
+     *  NO toca las marcas cerrado/v2/v3: un claro plantado nunca se lee. La siguiente escritura crea una DEK nueva (puedeCrearDek ya es true).
+     *  Revisión en frío V-2: (h3) la pérdida se comprueba AQUÍ, bajo el mismo candado que get: si la clave está en memoria o vuelve a
+     *  abrirse (fallo pasajero ya pasado), no se aparta nada; (h2) la DEK envuelta vieja va a la carpeta apartada (dek_vieja) y su llave de
+     *  envoltura NO se borra: la nueva usa otro alias (pref «wrap»), así lo apartado se puede abrir si la pérdida fue pasajera.
+     *  Devuelve la carpeta donde quedó lo viejo. */
+    @Synchronized
+    fun empezarDeNuevo(ctx: Context, ts: Long): java.io.File {
+        if (cached != null) throw Exception("no hay DEK perdida: la clave está abierta")
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val stored = prefs.getString("dek", null)
+        if (stored == null) {
+            if (AtRestStore.puedeCrearDek(ctx.filesDir)) throw Exception("no hay DEK perdida: no hay datos cifrados")
+        } else {
+            val perdida = try { get(ctx, false); false } catch (e: Throwable) { if (e.message?.startsWith("DEK perdida") == true) true else throw e }
+            if (!perdida) throw Exception("no hay DEK perdida: la clave volvió a abrirse")
+        }
+        val viejo = prefs.getString("wrap", ALIAS) ?: ALIAS
+        val dest = AtRestStore.apartarCifrado(ctx.filesDir, ts)
+        java.io.File(dest, "dek_vieja").writeText((stored ?: "") + "\n" + viejo)
+        cached = null
+        if (!prefs.edit().remove("dek").putString("wrap", ALIAS + "_" + ts).commit()) throw Exception("no se pudo guardar la clave")
+        try { soltar { true } } catch (e: Throwable) { }
+        return dest
+    }
+
     @Synchronized
     fun forget(ctx: Context) {
         cached = null
         try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().commit() } catch (e: Throwable) { }
         try { ctx.deleteSharedPreferences(PREFS) } catch (e: Throwable) { }
-        try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) } catch (e: Throwable) { }
+        // h2: todas las llaves de envoltura (la de siempre y las de cada «Empezar de nuevo»: ALIAS_<ts>)
+        try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.let { ks -> ks.aliases().toList().forEach { a -> if (a == ALIAS || a.startsWith(ALIAS + "_")) ks.deleteEntry(a) } } } catch (e: Throwable) { }
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(CLOSED_ALIAS) } catch (e: Throwable) { } // S5: cuenta nueva = sin marca
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V2_ALIAS) } catch (e: Throwable) { } // S5: cuenta nueva = sin marca
         // S4: cuenta nueva = sin v3, sin ancla y sin manifiesto (los archivos de la cuenta ya se borraron con AccountMove.wipe)
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V3_ALIAS) } catch (e: Throwable) { }
         try { soltar { true } } catch (e: Throwable) { }
+        AtRestStore.borrarApartados(ctx.filesDir) // frío 2 (h6): lo apartado es de la cuenta borrada
         for (n in listOf(AtRestManifiesto.NOMBRE, AtRestManifiesto.BAK)) try { java.io.File(ctx.filesDir, n).delete() } catch (e: Throwable) { }
     }
 
@@ -104,17 +133,28 @@ object AtRestKey {
         cached?.let { return it }
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getString("dek", null)
+        var alias = prefs.getString("wrap", ALIAS) ?: ALIAS // h2: tras «Empezar de nuevo», la envoltura nueva tiene otro alias
+        // frío 2 (h5): un alias plantado nunca se usa (generar encima pisaría otra llave del Keystore): falla cerrado sin crear nada
+        if (!AtRestStore.aliasEnvolturaValido(alias, ALIAS)) throw Exception("alias de envoltura no válido")
         if (stored == null && !create) return null
         val ks = AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
+        // frío 2 (h7): sin «dek» y con lo apartado, la DEK nueva no se envuelve con la llave vieja (la de lo apartado se conserva),
+        // aunque «Empezar de nuevo» se quedara a medias antes de guardar el alias nuevo
+        if (stored == null && create && AtRestStore.hayApartado(ctx.filesDir) && AtRestStore.puedeCrearDek(ctx.filesDir) && ks.containsAlias(alias)) {
+            alias = ALIAS + "_" + System.currentTimeMillis()
+            if (!prefs.edit().putString("wrap", alias).commit()) throw Exception("no se pudo guardar la clave")
+        }
         // P7·S-4 a: falta la preferencia pero sigue la llave de envoltura (forget la borra; quien escribe los archivos de la app no puede)
         // y hay datos cifrados en disco = DEK perdida: no se crea otra encima (se perdería todo en silencio); falla cerrado y se avisa
-        if (stored == null && ks.containsAlias(ALIAS) && !AtRestStore.puedeCrearDek(ctx.filesDir)) throw Exception("DEK perdida: hay datos cifrados y falta la clave guardada")
+        // P7·S-4 a2 (revisora, nota a1): también sin la llave de envoltura (se perdieron las dos a la vez): lo cifrado ya no se puede abrir y
+        // antes se creaba otra DEK en silencio; ahora es «DEK perdida» igual y el usuario elige (el aviso lo dice)
+        if (stored == null && !AtRestStore.puedeCrearDek(ctx.filesDir)) throw Exception("DEK perdida: hay datos cifrados y falta la clave guardada")
         // v2: una llave de envoltura invalidada para siempre (huella/PIN del teléfono cambiado, Keystore borrado) = DEK perdida, sin reintento
-        val wrap = (try { AtRestStore.reintentar { ks.getKey(ALIAS, null) as? SecretKey } } catch (e: Throwable) {
+        val wrap = (try { AtRestStore.reintentar { ks.getKey(alias, null) as? SecretKey } } catch (e: Throwable) {
             if (AtRestStore.esPermanente(e)) throw Exception("DEK perdida: la llave del Keystore ya no sirve (${e.javaClass.simpleName})", e) else throw e }) ?: run {
             if (!create) return null
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
-                init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)

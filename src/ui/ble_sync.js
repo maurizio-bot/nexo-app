@@ -35,6 +35,10 @@ var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150
 // suyo» siete veces y nadie se lo mandaba). La espera que crece evita la ráfaga del diag. S23↔S24 3204 (21:36: los mismos 12 textos en
 // cada vuelta, que el otro recibía sin guardar; eso lo cierra de raíz guardar antes de pintar, render.js/chatpinta.js).
 var SYNC_RESEND_FIRST_MS = 60000, SYNC_RESEND_CAP_MS = 30 * 60000, SYNC_RESEND_FORGET_MS = 6 * 3600000;
+// S-11 (dueño 21-12, «al entrar a un chat me llegan de golpe todos los mensajes»): esa espera vivía solo en memoria; al reiniciar la app
+// (o al matarla el sistema) todo lo reenviado volvía a salir en la primera vuelta. Se guarda en el teléfono (solo «contacto|id», cuándo y
+// la espera; nada del contenido), con el mismo tope de 3000 y de edad SYNC_RESEND_FORGET_MS.
+var SYNC_RESENT_KEY = 'nexo_sync_resent', SYNC_RESENT_MAX = 3000;
 // Deslizar = «hasta igual» (dueño 11-12, docs/parches/deslizar_sincronia_11-12.md P1+P6): quien desliza, o recibe un «ss» con p:1 de quien
 // deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
@@ -95,7 +99,41 @@ function _diffKeys(mine, theirs) {
   return Object.keys(keys).map(Number).filter(function(k) { return a[k] !== b[k]; }).sort(function(x, y) { return y - x; });
 }
 
+function _resentLoad() {
+  var m = new Map(), now = Date.now();
+  try {
+    var a = JSON.parse(window.localStorage.getItem(SYNC_RESENT_KEY) || '[]');
+    (Array.isArray(a) ? a : []).slice(-SYNC_RESENT_MAX).forEach(function(x) {
+      if (Array.isArray(x) && typeof x[0] === 'string' && x[1] > 0 && x[1] <= now + 60000 && now - x[1] <= SYNC_RESEND_FORGET_MS) m.set(x[0], { at: Number(x[1]), wait: Math.min(Math.max(Number(x[2]) || SYNC_RESEND_FIRST_MS, SYNC_RESEND_FIRST_MS), SYNC_RESEND_CAP_MS) });
+    });
+  } catch (e) {}
+  return m;
+}
+// S-11: cada lote de huellas «i» dice su número de parte (k) y cuántas son (t). Por internet los relés entregan en cualquier orden: la
+// última parte (e:1) llegaba antes que las otras y se comparaba con la lista a medias (diag. dueño: «el chat difiere» y 100 reenviados
+// que el otro ya tenía, «guardo un texto viejo …: ya estaba», en cada apertura y cada 15 s). Con una build sin k/t, como antes (e:1).
+function _partsDone(st, b) {
+  var t = Number(b.t) || 0, k = Number(b.k);
+  if (!(t > 0) || !(k >= 0) || k >= t) return { ok: !!b.e, dup: false };
+  st.inK = st.inK || {};
+  if (st.inK[k]) return { ok: false, dup: true };
+  st.inK[k] = 1;
+  return { ok: Object.keys(st.inK).length >= t, dup: false };
+}
+// S-11: un día solo se compara si llegaron TODAS sus huellas (las cuenta el resumen por días del paso «d», firmado); si no, ese día
+// espera a la próxima vuelta en vez de reenviar lo que el otro sí tiene (una parte perdida por el camino)
+function _daysWhole(dayList, theirs, dsum) {
+  if (!dsum) return dayList;
+  return dayList.filter(function(d) { var n = dsum[d]; return n == null || (theirs[d] || []).length === n; });
+}
 export const ackSync = {
+  _syncResentMap() { if (!this._syncResent) this._syncResent = _resentLoad(); return this._syncResent; },
+  _syncResentSave() {
+    var m = this._syncResent, out = [];
+    if (!m) return;
+    m.forEach(function(r, k) { out.push([k, r.at, r.wait]); });
+    try { window.localStorage.setItem(SYNC_RESENT_KEY, JSON.stringify(out.slice(-SYNC_RESENT_MAX))); } catch (e) {}
+  },
   // Resumen del chat con `peer` desde `floor` (0 = todo lo guardado)
   // oPeer (opcional): lo más viejo del otro si está cerca del tope → el suelo común se calcula aquí
   // x: versión (S2: con x ≥ 2 entran los adjuntos)
@@ -223,6 +261,8 @@ export const ackSync = {
       }
       if (s === 'd') {
         var q = (b.q || []).map(Number);
+        // S-11: cuántas huellas tiene el otro en cada día (para no comparar un día a medias en el paso «i»)
+        st.dsum = {}; (Array.isArray(b.d) ? b.d : []).forEach(function(x) { var n = Array.isArray(x) ? parseInt(String(x[1]), 10) : NaN; if (n >= 0) st.dsum[Number(x[0])] = n; });
         var mine = _sums(S.items, _day).filter(function(x) { return q.indexOf(_month(x[0] * DAY)) >= 0; });
         if (!msg.r) return self._syncSend(deviceId, nx, sess, 'd', 1, wrap({ q: q, d: mine }));
         var days = _diffKeys(mine, b.d);
@@ -231,14 +271,17 @@ export const ackSync = {
         return self._syncSendIds(deviceId, nx, sess, S, 0, st, c);
       }
       if (s === 'i') {
-        // por partes: se juntan hasta la última (e:1)
+        // por partes: se juntan hasta tenerlas todas (k/t; sin ellos, hasta la última e:1)
+        var pd = _partsDone(st, b);
+        if (pd.dup) return;
         (b.i || []).forEach(function(x) { var k = Number(x[0]); st.inBuf[k] = (st.inBuf[k] || []).concat(x[1] || []); });
-        if (!b.e) return;
-        var theirs = st.inBuf; st.inBuf = {};
-        var dayList = Object.keys(theirs).map(Number);
+        if (!pd.ok) return;
+        var theirs = st.inBuf; st.inBuf = {}; st.inK = {};
+        var dayList = Object.keys(theirs).map(Number), whole = _daysWhole(dayList, theirs, st.dsum);
+        if (whole.length < dayList.length) console.log('[SYNC] ' + nx + ': ' + (dayList.length - whole.length) + ' día(s) con sus huellas a medias: se comparan en la próxima vuelta'); // i18n-ok: registro
         if (!msg.r) { st.days = dayList; self._syncSendIds(deviceId, nx, sess, S, 1, st, c); }
-        if (c) self._syncApplyGroup(nx, c, S, dayList, theirs);
-        else self._syncApply(deviceId, nx, S, dayList, theirs);
+        if (c) self._syncApplyGroup(nx, c, S, whole, theirs);
+        else self._syncApply(deviceId, nx, S, whole, theirs);
       }
     }).catch(function(e) { console.warn('[SYNC] ' + nx + ': ' + (e && e.message)); });
   },
@@ -300,7 +343,7 @@ export const ackSync = {
     });
     if (cur.length || !parts.length) parts.push(cur);
     var p = Promise.resolve();
-    parts.forEach(function(part, k) { p = p.then(function() { var o = { i: part, e: k === parts.length - 1 ? 1 : 0 }; if (c) o.c = c; return self._syncSend(deviceId, nx, sess, 'i', r, o); }); });
+    parts.forEach(function(part, k) { p = p.then(function() { var o = { i: part, e: k === parts.length - 1 ? 1 : 0, k: k, t: parts.length }; if (c) o.c = c; return self._syncSend(deviceId, nx, sess, 'i', r, o); }); });
     return p;
   },
   // 04-12 (diag. S23 3213 21:42: «pendientes 8, el más viejo 47 h» y 6 «guardados sin ✓✓» con el chat IGUAL en los dos): el ✓✓ de esos
@@ -322,6 +365,8 @@ export const ackSync = {
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
+    // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
+    var flyFps = {}; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -336,12 +381,16 @@ export const ackSync = {
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
-      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
+      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp] && !flyFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
+    // S-13 (3058): en llamada, el reenvío por Bluetooth espera a colgar (la radio es de la llamada); al colgar, _afterCallRadio avisa y la sincronía vuelve
+    if (send.length && !/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(nx, 'el reenvío de la sincronía')) {
+      send = []; bi._callHeldSync = bi._callHeldSync || new Map(); bi._callHeldSync.set(nx, function(dev) { self._syncLater(dev || deviceId, nx, 0); }); // al colgar: otra comparación
+    }
     // 02-12 (diag. S23↔S24 3204 21:36–21:40: las dos apps abren el chat y la sincronía corre 3 veces en 3 s; por internet lo reenviado
     // aún no había llegado y cada vuelta lo mandaba OTRA vez y el cuadre contaba la pérdida otra vez, 12+9+7 por 13 reales; ráfaga
     // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
-    var now = Date.now(), recent = self._syncResent || (self._syncResent = new Map());
+    var now = Date.now(), recent = self._syncResentMap();
     recent.forEach(function(r, k) { if (now - r.at > SYNC_RESEND_FORGET_MS) recent.delete(k); });
     var pull = self._syncPulling(nx);
     send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= (pull ? Math.min(r.wait, SYNC_PULL_MIN_MS) : r.wait); });
@@ -351,7 +400,8 @@ export const ackSync = {
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
     // H3: con el deslizar abierto, una vuelta cortada encadena otra comparación (la siguiente ya no cuenta lo recién mandado)
     if (pull) { pull.sent += send.length; if (cut && pull.rounds < SYNC_PULL_ROUNDS - 1) { pull.rounds++; self._syncLater(deviceId, nx, SYNC_PULL_GAP_MS); } }
-    if (recent.size > 3000) recent.delete(recent.keys().next().value);
+    while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
+    if (send.length) self._syncResentSave();
     // 02-12 (diag. S23 05:22, 3205): el otro DEMOSTRÓ que no lo tiene: el calendario de internet no lo frena por su ✓✓ de antes (SINCRO, net_cal.js)
     try { var net = bi && bi.net; if (send.length && net && typeof net.calSincro === 'function') net.calSincro(nx, send.map(function(x) { return x.id; }), now); } catch (eS) {}
     // 02-12 (dueño: avisos de «mensaje nuevo» que al abrir el chat no estaban): lo reenviado por la sincronía es viejo y va CALLADO
@@ -397,7 +447,7 @@ export const ackSync = {
     if (!deviceId || !k || typeof window.vaultLoadMessages !== 'function') return Promise.resolve(0);
     return window.vaultLoadMessages(k).then(function(msgs) {
       var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(k) : null; } catch (e) {}
-      var recent = self._syncResent || (self._syncResent = new Map());
+      var recent = self._syncResentMap();
       var send = (msgs || []).filter(function(m) {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || _isAtt(m) || age > REOF_MAX_MS) return false;
@@ -411,8 +461,14 @@ export const ackSync = {
       send.sort(function(a, b) { return a.ts - b.ts; });
       send = send.slice(0, MAX_RESEND);
       if (!send.length) return 0;
+      // S-13 (3058): en llamada, lo que sale por Bluetooth espera a colgar (sin apuntarlo como reenviado: al colgar vuelve a salir)
+      if (!/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(k, 'el reenvío de la sincronía')) {
+        bi._callHeldSync = bi._callHeldSync || new Map(); bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq); }); // al colgar (_afterCallRadio)
+        return 0;
+      }
       send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
-      if (recent.size > 3000) recent.delete(recent.keys().next().value);
+      while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
+      self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
       if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) bi._quietOut.add(x.id); }); }
       console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
@@ -463,7 +519,7 @@ export const ackSync = {
   // S3 — con las huellas del otro en un grupo (solo lo que escribimos él o yo): le mando lo MÍO que le falta; lo suyo me lo manda él
   _syncApplyGroup(nx, gid, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), send = [], want = 0, now = Date.now();
-    var recent = self._syncResent || (self._syncResent = new Map());
+    var recent = self._syncResentMap();
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -474,6 +530,8 @@ export const ackSync = {
     send.sort(function(a, b) { return a.ts - b.ts; });
     send = send.slice(0, MAX_RESEND);
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+    while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
+    if (send.length) self._syncResentSave();
     console.log('[SYNC] ' + nx + ': grupo ' + gid + ', ' + dayList.length + ' día(s) distintos; le mando ' + send.length + ' que le faltan; me faltan ' + want);
     return send.length ? groupSyncSend(nx, gid, send) : Promise.resolve(0);
   },

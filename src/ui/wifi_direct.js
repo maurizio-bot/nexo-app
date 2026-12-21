@@ -141,6 +141,8 @@ function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 // 3258: medidas del día (usage_stats.js) — solo números; nunca rompen el envío
 function _noteWd(ev, o) { try { if (typeof window !== 'undefined' && typeof window.NEXO_noteWd === 'function') window.NEXO_noteWd(ev, o); } catch (e) {} }
+// F-9: avisa a la cabecera del chat de que empezó o acabó una transferencia por Wi-Fi Direct (no es linkChange: no mueve colas)
+function _avisoCamino() { try { if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function') window.dispatchEvent(new window.CustomEvent('nexo:wd:turno')); } catch (e) {} }
 function _noteConn(ms) { try { if (typeof window !== 'undefined' && typeof window.NEXO_noteConnect === 'function' && ms >= 0) window.NEXO_noteConnect('wifi-direct', ms); } catch (e) {} }
 // 3258: batería y temperatura del teléfono durante una transferencia por Wi-Fi Direct (las dos puntas: quien envía y quien recibe).
 // p0 = muestra al empezar (readPower); al terminar se lee otra y sale una línea. Menos de 5 s no dice nada (un punto de batería no se mide en eso).
@@ -544,17 +546,23 @@ export class WifiDirect {
 
   get busy() { return !!this.turno; }
   set busy(v) { if (!v) this._soltar(this.turno && this.turno.dir, this.turno && this.turno.id); else if (!this.turno) this.turno = { dir: '?', id: null, at: Date.now() }; }
-  _tomar(dir, id) {
+  // F-9 (dueño 21-12): el turno guarda con quién (nx) para que la cabecera del chat cambie su símbolo a Wi-Fi Direct mientras dura
+  _tomar(dir, id, nx) {
     var t = this.turno;
     if (t && !(t.dir === dir && t.id === id)) return false;
-    this.turno = { dir: dir, id: id, at: Date.now() };
+    var nuevo = !t;
+    this.turno = { dir: dir, id: id, at: Date.now(), nx: _nid(nx) };
+    if (nuevo) _avisoCamino();
     return true;
   }
+  // F-9: ¿hay ahora una transferencia por Wi-Fi Direct con nx? (solo para el símbolo; no decide caminos)
+  enCurso(nexoId) { var t = this.turno, nx = _nid(nexoId); return !!(t && nx && t.nx === nx); }
   // Suelta el turno SOLO si es de esa transferencia; avisa a quien esperaba que quedara libre
   _soltar(dir, id) {
     var t = this.turno;
     if (!t || t.dir !== dir || t.id !== id) return false;
     this.turno = null;
+    _avisoCamino();
     if (!this.incoming.size) { var l = this._libres; this._libres = []; l.forEach(function(f) { try { f(); } catch (e) {} }); }
     return true;
   }
@@ -576,7 +584,7 @@ export class WifiDirect {
     var self = this, o = opts || {};
     var peer = o.nx || self._nexoOf(deviceId);
     if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
-    if (!self._tomar('out', fileId)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY')); // 06-12 (hallazgo 10): antes, sin mirar
+    if (!self._tomar('out', fileId, peer)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY')); // 06-12 (hallazgo 10): antes, sin mirar
     var hosted = false;
     var t0 = Date.now();
     var pw = _wdPowerStart();
@@ -647,7 +655,7 @@ export class WifiDirect {
   sendBig(deviceId, fileId, size, grp) { // grp (F-7a): de un grupo, sin ms:1 (su oferta no va sellada en el 1-a-1)
     var self = this, peer = self._nexoOf(deviceId);
     if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
-    if (!self._tomar('out', fileId)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY'));
+    if (!self._tomar('out', fileId, peer)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY'));
     var hosted = false;
     var t0 = Date.now();
     var pw = _wdPowerStart();
@@ -757,7 +765,7 @@ export class WifiDirect {
       var bq = self.ble.bigFiles.saved && (self.ble.bigFiles.saved['~q'] = (self.ble.bigFiles.saved['~q'] && typeof self.ble.bigFiles.saved['~q'] === 'object') ? self.ble.bigFiles.saved['~q'] : {});
       if (bq && !bigCuotaOk(bq, from, id, p.size, Date.now())) { refuse('cuota', 'WDP_QUOTA'); return true; }
     }
-    if (!self._tomar('in', id)) { refuse('ocupado', 'WDP_BUSY'); return true; }
+    if (!self._tomar('in', id, from)) { refuse('ocupado', 'WDP_BUSY'); return true; }
     self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
     self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
     var tH = Date.now();
