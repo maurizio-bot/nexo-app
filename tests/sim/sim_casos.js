@@ -103,6 +103,7 @@ module.exports = [
         // 120 s: el latido sin force respeta el freno de «reciente» (PRES_FRESH_MS, e630813); con 100 s no le tocaba y el 1.er aviso salía en el tick 2
         w.reloj.saltar(120 * S); rechazar(msg); const n0 = noes().length, vistos = () => noes().slice(n0); let texto = null;
         for (let i = 0; i < 20; i++) {
+          B.net._presTick(); await w.waitFor(() => !B.net._presBusy, 15000); // primero el aviso: si el freno de 60 s faltara, saldría ya a los 32 s
           // un «no» a algo que no es aviso entre dos avisos: el que mande la app sola o, si a los 30 s no hubo, un texto que escribe B
           if (escribe && !texto) {
             const v = vistos(), a1 = v.find(esAviso), otro = () => a1 && vistos().find((n) => !esAviso(n) && n.t > a1.t);
@@ -111,7 +112,7 @@ module.exports = [
             }
             texto = otro() || null;
           }
-          B.net._presTick(); await w.waitFor(() => !B.net._presBusy, 15000); w.reloj.saltar(16 * S);
+          w.reloj.saltar(16 * S);
         }
         rechazar(null);
         const todos = vistos(), avisos = todos.filter(esAviso);
