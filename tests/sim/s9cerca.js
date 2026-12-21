@@ -111,6 +111,8 @@ async function boot(name, native) {
   r.N6_ok = r.N6.agregado && r.N6.sinNearPk;
   // N7 (S-6, frío): solicitud de cerca FIRMADA bien (para mí, ID de su llave) sin que yo le pidiera → a la bandeja; aceptada a mano
   // SÍ es de cerca: nearPk = su llave (sin aviso «Agregado sin prueba de cerca»)
+  // como en el teléfono (sin simNearAutoAccept): nada se acepta solo; si no, la batería la agrega sola y nunca llega a la bandeja
+  nA.opts.nearAutoAccept = false; bi._nearAutoP = null;
   const P7 = await llave();
   bi._onNearReq('EE:EE:EE:EE:EE:27', await nq(P7, 'req', me));
   await sleep(900);
@@ -119,6 +121,7 @@ async function boot(name, native) {
   await sleep(600);
   r.N7 = { aBandeja: p7Bandeja, agregado: !!cOf(P7.id), conNearPk: (cOf(P7.id) || {}).nearPk === P7.pk };
   r.N7_ok = r.N7.aBandeja && r.N7.agregado && r.N7.conNearPk;
+  nA.opts.nearAutoAccept = true; bi._nearAutoP = null;
 
   // N4 (revisora 1 / validador n3): el nonce visto se GUARDA: tras «reiniciar» (memoria limpia) el mismo nq repetido no agrega
   const P4 = await llave();
