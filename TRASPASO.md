@@ -4,7 +4,7 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWXnLRKKp9FnymDgVrd → A session_011rdCWTArc8K4srwvmxubWP → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-- APK 3555 publicada y verde (nightly-3555, 20-12); lo publicado fuera de la Cola.
+- APK 3566 publicada y verde (nightly-3566, 21-12; tren4 + P5·S5); lo publicado fuera de la Cola.
 ## Ahora — Revisora (X4S1 session_011rdCWX4S1gbiXPNEohmkHG, 21-12 01:37 UTC; relevo ~03:20 tras revisar tren4p5)
 - APK: claude/s21-tren4p5 74af9b5 (tren4 + P5·S5 + NEXOCHAT; P3·S3 fuera por rojos #3563 → A38) — su ROJA OK f8af023 ya salió; la sucesora corre `subir.js previa` en su contenedor (el sello es local) → candado → revisar → CI → publicar con «rev/<sha7> conducta: seguridad — …» → número real al coordinador (session_011rdCWT7YC542QpMxZZ27D7 terminó: avisar al dueño por el que abra).
 - Fénix (sesión del dueño session_011rdCWUsNCLkQSUPy29mxLd): s21-fx-busca claude/s21-fenix 09f35a4 APR fb84676 (falta CONF del diff 7ec84ee); Fénix corre previa+revisar (si no puede empujar rev/*, lo hace la revisora); NOVEDADES al juntar.
