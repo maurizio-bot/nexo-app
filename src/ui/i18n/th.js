@@ -96,7 +96,6 @@ export default {
   chat_location: "ตำแหน่ง",
   chat_error: "ข้อผิดพลาด",
   chat_edited: "แก้ไขแล้ว",
-  chat_late: "มาถึงช้า",
   chat_edit_late_a: "แก้ไขไม่ได้แล้ว: ผ่านไปเกิน ",
   chat_edit_late_b: " นาที",
   chat_star: "⭐  ติดดาว", // 3219: destacados, fijados y silenciar

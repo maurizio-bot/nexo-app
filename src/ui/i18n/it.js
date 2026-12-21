@@ -96,7 +96,6 @@ export default {
   chat_location: "Posizione",
   chat_error: "Errore",
   chat_edited: "Modificato",
-  chat_late: "Arrivato in ritardo",
   chat_edit_late_a: "Non si può più modificare: sono passati più di ",
   chat_edit_late_b: " minuti",
   chat_star: "⭐  Aggiungi a importanti", // 3219: destacados, fijados y silenciar

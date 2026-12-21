@@ -96,7 +96,6 @@ export default {
   chat_location: "Vị trí",
   chat_error: "Lỗi",
   chat_edited: "Đã sửa",
-  chat_late: "Đến muộn",
   chat_edit_late_a: "Không thể sửa nữa: đã quá ",
   chat_edit_late_b: " phút",
   chat_star: "⭐  Gắn sao", // 3219: destacados, fijados y silenciar

@@ -96,7 +96,6 @@ export default {
   chat_location: "位置",
   chat_error: "错误",
   chat_edited: "已编辑",
-  chat_late: "延迟送达",
   chat_edit_late_a: "无法再编辑：已超过 ",
   chat_edit_late_b: " 分钟",
   chat_star: "⭐  收藏", // 3219: destacados, fijados y silenciar

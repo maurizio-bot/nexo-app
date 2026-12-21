@@ -96,7 +96,6 @@ export default {
   chat_location: "Location",
   chat_error: "Error",
   chat_edited: "Edited",
-  chat_late: "Arrived late",
   chat_edit_late_a: "Can't edit anymore: more than ",
   chat_edit_late_b: " minutes have passed",
   chat_star: "⭐  Star", // 3219: destacados, fijados y silenciar
