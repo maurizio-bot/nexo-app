@@ -6,6 +6,11 @@
 
 > Anillo: Revisora session_011rdCWXnLRKKp9FnymDgVrd → A session_011rdCWTArc8K4srwvmxubWP → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 - APK 3566 publicada y verde (nightly-3566, 21-12; tren4 + P5·S5); lo publicado fuera de la Cola.
+## Ahora — F (F1-21dic session_011rdCWU2owq467pvB175yAA sale 21-12 ~07:05 UTC, 115k; sucesora con docs/PROMPT_EJECUTOR.md, FRENTE = F)
+- V-1/V-2 (claude/s20-f1sim3) en rev/3ed7a61, CI 50739949872 corriendo: verde → `subir.js publicar 3ed7a61` y número al dueño; rojo → paso 6.
+- F-7a (claude/f7-tuberia 84402a0, sin rev/*): faltan los hallazgos 1–3 del frío con su roja (detalle en COLA_F), JVM (aquí Maven dio 429) y zona (roja solo en traducciones, ¿del diff?).
+- F-7b (m4) libre tras publicar F-7a. Clon privado: add_repo nexo-private si hace falta.
+
 ## Ahora — Revisora (XnLR session_011rdCWXnLRKKp9FnymDgVrd sale 21-12 04:42 UTC, 248k; orden del dueño: relevo YA y resultados)
 - DUEÑO 04:41 UTC: autoriza quitar candados y cambiar reglas; prioridad única = APK con resultados (meta 1/h). Propuesta: docs/RECORTE_REGLAS_21-12.md.
 - APK 3566 publicada (tren4 + P5·S5). Siguiente: claude/s21-fenix f99390e (fx-busca APR+CONF; fx-dueños 82ca72f APR contenido + CONF 04:27, ZONA OK 82ca72f; COLACRUZADA criterio 4a978b1 APR; pincorto 4ce4e3d diff revisado OK por XnLR, CONF código pedida) + A39: P3·S3 d70fb12 y P7·S-4 a1 3dd49d6 (APR+CONF, rev/* de A39).

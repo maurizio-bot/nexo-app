@@ -152,8 +152,18 @@ function cutOne(nA, nB, dev) {
   // condición 3 (reanudar, no reempezar): tras pasar a la otra conexión el archivo sigue desde la ventana confirmada; el trozo lógico no
   // cambia (los índices del receptor siguen valiendo) y useLink rehace ventana/escrituras con el MTU del enlace nuevo. Tope: los trozos
   // del archivo más dos ventanas repetidas
-  r.X1_trozos = x1Trozos; r.X1_envios = nBin;
-  r.X1_sin_reempezar = x1Trozos > 0 && nBin <= x1Trozos + 2 * Math.max(1, x1Ventana);
+  r.X1_trozos = x1Trozos; r.X1_envios = nBin; r.X1_ventana = x1Ventana;
+  // 21-12 (rojo CI #3565: 101 envíos con tope 76 + 2×12 = 100, runner cargado): contar envíos NO dice si reempezó (cortando tras el
+  // trozo 2, reempezar de cero cuesta ~80 envíos y pasaba) y sí depende del reloj (los avisos de hueco del receptor, atendidos juntos
+  // 1 s después, repiten trozos que ya iban en camino). Reanudar se mide con sus señales directas: UN solo arranque del flujo en A, el
+  // cambio de enlace dice «desde=sigue» y B lo da por recibido UNA vez. Los reenvíos tienen su cota aparte, que no depende de la carga
+  // (una tormenta como la de la 2995 da cientos): como mucho el doble de los trozos
+  const x1L = (re) => logs.filter((l) => re.test(l)).length;
+  r.X1_arranques = x1L(/\[A\] log: \[ChatStream\] START msgId=colacruzada1 /);
+  r.X1_sigue = x1L(/\[A\] log: .*CAMB ej=uselink .*id=cruzada1 .*desde=sigue/);
+  r.X1_recibidos = x1L(/\[B\] log: \[MAIN\] Archivo recibido via fileComplete: colacruzada1 /);
+  r.X1_sin_reempezar = x1Trozos > 0 && r.X1_arranques === 1 && r.X1_sigue >= 1 && r.X1_recibidos === 1;
+  r.X1_sin_tormenta = x1Trozos > 0 && nBin <= 2 * x1Trozos;
   sinRedial = false;
 
   // X3 (condición 2): dirección CONECTÁNDOSE (cliente en el aire): el nativo no dice «sin enlace» (espera: el Kotlin lo encola hasta la
@@ -175,7 +185,7 @@ function cutOne(nA, nB, dev) {
 
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
+  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X1_sin_tormenta && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_colacruzada.txt'), logs.join('\n'));
   console.log('COLACRUZADA ' + JSON.stringify(r));
