@@ -1,12 +1,16 @@
-# TRASPASO S-011rd → sucesora S (session_011rdCWTFkoJWp7sHTHZiuNp) · 21-12 ~06:10 UTC
-
-## S-11 (ráfaga al abrir el chat; orden del dueño, lo más importante)
-- Rama `claude/s11-rafaga`: roja 804b3bb (tests/sim/s11rafaga.js, tag S11RAFAGA en ci.js) + arreglo 2976b08 → **rev/2976b08 corriendo** (run 50740052112).
-- Prueba local: `node tests/sim/s11rafaga.js` FALLO antes, OK después (R1 sincronía con partes «sd i» desordenadas, R1b reabrir/reiniciar, R2 ✓✓ repetido cierra GUARDADO, R3 caducos y ya-✓✓ sin «un envío más», R4 entregados sobreviven al reinicio).
-- Cambios: ble_sync.js (partes «sd i» con k/t dentro del cuerpo firmado: se esperan todas; día incompleto no se compara; `_syncResent` persistido en localStorage `nexo_sync_resent`, tope 3000/6 h); ble_ack.js:~845 (✓✓ repetido sin envío esperando → solo `ble.net.calAcuse`); net_cal.js (`state.calOk` guardado/recargado hasta CAL_CADUCA_MS, `_calPurga`, `calContactoApp` cierra lo que el chat ya tiene con ✓✓).
-- **FALTA revisión en frío** (el contador da 13: el cuerpo firmado de «sd» cambia). Subagente nuevo con solo `git diff origin/NEXOCHAT...claude/s11-rafaga -- src` + esta descripción; lo que halle, roja + arreglo con commit nuevo.
-- Con rev verde y frío OK → `subir.js publicar 2976b08` (o el sha final) y dar al dueño solo el número de APK.
-- No confirmado en código: el «suelo >1900» del diagnóstico (ambos lados dan el mismo suelo); la causa vista es el desorden de partes «sd i» entre relés. Parte b pendiente: sockets nativos sin pong (WsClient.kt:83/156, NetBg.kt:633) y FCM que no reanima (NetBgHome.kt:291).
-- Diagnóstico completo: privado `diagnosticos/DIAG_21-12_rafaga_al_abrir.md`.
-
-## Resto: ver bloque TRASPASO al final de docs/COLA_S.md (V-0 número de APK, V-2, V-3, S-6 rojo, S-7 frío).
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
+## S
+- tarea: S-11 (prioridad dueño) claude/s11-rafaga ebab0ba → rev/ebab0ba #3584; dos fríos arreglados; publicar si verde
+- S-6: claude/s6-cerca-banner dc69f96 → rev/dc69f96 (run 50753090444); verde antes (#3576, #3580): publicar si verde
+- S-7: claude/s7-d1-retener ddb6ef0 (CI #3570 arreglado, sin rev/*): faltan roja+arreglo de los 5 hallazgos de frío (fila S-7)
+- V-2: claude/s21-p7s4a 8e80a28 #3572 rojo solo por colacruzada (inestable en 7/15 rev/*): merge NEXOCHAT y revisar de nuevo
+- último CI: APK 3571 (V-0) · cada push de herramientas a NEXOCHAT obliga a re-revisar antes de publicar
+- siguiente: publicar S-11 y S-6 en verde; S-7 hallazgos; V-2; V-3 (fenixpincorto)
+- bloqueos: Kotlin no compila en local; en local solo `zona.js <prueba>.js`
+## F (F2-21dic session_011rdCWTjF1wsWAzDJxoHsLd sale 21-12 ~07:05 UTC, ~120k)
+- F-7a: claude/f7-tuberia2 8d382a7 → rev/c73b7ce ROJO real; causa y arreglo escritos en COLA_F (ms:1 en grupos, cerrar m5b en bigtuberia, 3 // i18n-ok). Commit nuevo sobre esa rama, nuevo rev
+- V-1/V-2: claude/s20-f1sim3 e630813 → rev/3882efa (en curso); verde → publicar y número al dueño
+- F-11a (PRIORIDAD 1): claude/f11a-llegatarde e7344b3 → rev/e7344b3 (en curso; la roja llegatarde.js no se corrió en local: si falla la prueba misma, arreglar la prueba)
+- siguientes: F-11b, F-11c (dueño: 24 h, «No entregado · Reintentar»), F-7c, F-7b
+- JVM en local: gradle -I init script con espejo maven-central.storage-download.googleapis.com (Maven Central da 429)
+- i18n/{es,en,…}.js quedan en 1000 líneas con F-11a (S-7 rojo por 1001): no añadir más claves ahí sin mirar el tope
