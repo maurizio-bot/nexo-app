@@ -103,6 +103,12 @@ async function boot(name, native) {
   await sleep(600);
   r.N1.redirigidoNo = !cOf(P3.id);
   r.N1_ok = r.N1.noAgregado && r.N1.aBandeja && r.N1.firmadoAgrega && r.N1.redirigidoNo;
+  // N6 (S-6, R-3): esa solicitud SIN prueba de posesión, aceptada a mano en la bandeja → se agrega (lo eligió la persona) pero NO
+  // como «de cerca»: sin nearPk el chat sigue avisando «Agregado sin prueba de cerca»
+  try { await bi.acceptRequest(P1.id); } catch (e) {}
+  await sleep(600);
+  r.N6 = { agregado: !!cOf(P1.id), sinNearPk: !!cOf(P1.id) && (cOf(P1.id) || {}).nearPk !== M.pk };
+  r.N6_ok = r.N6.agregado && r.N6.sinNearPk;
 
   // N4 (revisora 1 / validador n3): el nonce visto se GUARDA: tras «reiniciar» (memoria limpia) el mismo nq repetido no agrega
   const P4 = await llave();
@@ -133,7 +139,7 @@ async function boot(name, native) {
   r.N5_ok = !!(o5 && o5.to === 'nx3s5s7s9s' && o5.ts && o5.nn && typeof o5.qs === 'string');
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.K1_ok && r.K2_ok && r.K3_ok && r.N1_ok && r.N4_ok && r.N5_ok && !r.errores.length;
+  const ok = r.K1_ok && r.K2_ok && r.K3_ok && r.N1_ok && r.N6_ok && r.N4_ok && r.N5_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('S9CERCA ' + JSON.stringify(r));
   if (!ok) console.log(logs.slice(-30).join('\n'));
