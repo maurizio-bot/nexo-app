@@ -386,7 +386,7 @@ export const BLE_LINK_METHODS = {
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, name || outE.name || '', pk, null);
+      self._nearAddContact(nx, name || outE.name || '', pk, null, true); // la llave se dijo de cerca (outE.pk = kx directo)
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || outE.name || '' });
       return;
     }
@@ -502,7 +502,7 @@ export const BLE_LINK_METHODS = {
     // 3207: llegó de CERCA: se agrega como un teléfono cercano (su dirección y su paquete del kx) y se le contesta por el enlace
     // directo; también por internet si hay (allí, con la misma llave, también queda agregado)
     if (req.near && typeof self._nearAddContact === 'function') {
-      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null));
+      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null, false)); // S-6: en la bandeja con near = llegó SIN prueba de posesión (ble_near_req :240/:281): no apaga el aviso
       _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
       if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
       // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)

@@ -141,7 +141,9 @@ export const BLE_NEARREQ_METHODS = {
     _showToast(t('near_clash', '⚠️ Dos teléfonos cercanos dicen ser {id}: no se agrega a ninguno. Comparad el número de seguridad en persona.').replace(/\{id\}/g, function() { return nx.toUpperCase(); }), 'warn');
   },
 
-  _nearAddContact(nx, name, pk, devId) {
+  // S-6 (R-3): deCerca === true solo si quien llama tiene la prueba de cerca de pk (firma para mí con ID de su llave, o la llave dicha
+  // por kx directo); aceptar a mano una solicitud sin prueba agrega el contacto pero no apaga el aviso «Agregado sin prueba de cerca»
+  _nearAddContact(nx, name, pk, devId, deCerca) {
     var self = this, NX = String(nx).toUpperCase();
     var kxp = self._kxPeers && self._kxPeers.get(nx);
     if (kxp && kxp.cf && !_isBLEContact(NX)) { console.warn('[ADD] ' + nx + ': dos teléfonos dicen ser él: no se agrega'); self._nearClash(nx); return; } // i18n-ok: registro
@@ -157,7 +159,7 @@ export const BLE_NEARREQ_METHODS = {
       if (pk) { var csN = _getBLEContacts(), cN = csN.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cN && cN.pkHearsay && cN.publicKey === pk && kxp && kxp.pk === pk) { delete cN.pkHearsay; delete cN.pkConflict; self._saveContactsNear(csN); } }
       if (kxp && kxp.b2 && kxp.pk === pk && typeof self._notePeerBundle === 'function') self._notePeerBundle(NX, kxp.b2);
       // S9 (dueño 16-12): se guarda la prueba de cerca (la llave que dijo de cerca); sin ella o con otra llave después, el chat avisa
-      if (pk) { var csP = _getBLEContacts(), cP = csP.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cP && cP.publicKey === pk && cP.nearPk !== pk) { cP.nearPk = pk; cP.nearAt = Date.now(); _saveBLEContacts(csP); } }
+      if (pk && deCerca === true) { var csP = _getBLEContacts(), cP = csP.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cP && cP.publicKey === pk && cP.nearPk !== pk) { cP.nearPk = pk; cP.nearAt = Date.now(); _saveBLEContacts(csP); } }
     } catch (e) {}
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
@@ -223,7 +225,7 @@ export const BLE_NEARREQ_METHODS = {
       // ya es mi contacto (me borró, o se repite): le contesto solo
       if (known) {
         var sendAcc = !known.publicKey || known.publicKey === pk;
-        Promise.resolve(keyless && saidNear && proof ? self._nearAddContact(nx, known.name || name, pk, deviceId) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
+        Promise.resolve(keyless && saidNear && proof ? self._nearAddContact(nx, known.name || name, pk, deviceId, true) : null).then(function() { if (sendAcc) self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
         return;
       }
       var mine = self._nearOut(nx);
@@ -232,7 +234,7 @@ export const BLE_NEARREQ_METHODS = {
         // los dos se pidieron a la vez (o el simulador): quedan agregados
         // S9 (validador n1): agregar solo (a la vez o el simulador) pide la prueba de posesión; sin ella, a la bandeja (a mano)
         if (proof && (auto || (mine && (!mine.pk || mine.pk === pk)))) {
-          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
+          Promise.resolve().then(function() { return self._nearAddContact(nx, name, pk, deviceId, true); }).then(function() { self._sendNear(nx, 'acc', deviceId); }).catch(function() {});
           if (mine) _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name });
           return;
         }
@@ -243,7 +245,7 @@ export const BLE_NEARREQ_METHODS = {
     // 'acc': aceptó MI solicitud. Con la misma llave que me dijo de cerca al pedirla → agregado; si no, a la bandeja (confirmar)
     var out = self._nearOut(nx);
     if (known) {
-      if (proof && keyless && (saidNear || (out && out.near && out.pk === pk))) self._nearAddContact(nx, known.name || name || (out && out.name) || '', pk, deviceId);
+      if (proof && keyless && (saidNear || (out && out.near && out.pk === pk))) self._nearAddContact(nx, known.name || name || (out && out.name) || '', pk, deviceId, true);
       return;
     }
     // F24 (16-12): la aceptación trae SU llave, la prueba de que es suya (`_nqProof`: firma para mí, ID = hash de la llave, nonce nuevo) y el nonce
@@ -271,7 +273,7 @@ export const BLE_NEARREQ_METHODS = {
       var trA = self._addTrace && self._addTrace[nx];
       console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca: agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
       if (trA) delete self._addTrace[nx];
-      self._nearAddContact(nx, name || out.name || '', pk, deviceId);
+      self._nearAddContact(nx, name || out.name || '', pk, deviceId, true);
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || out.name || '' });
       _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return name || out.name || nx.toUpperCase(); }), 'info');
       return;
@@ -299,7 +301,7 @@ export const BLE_NEARREQ_METHODS = {
     console.log('[ADD] ' + nx + ' aceptó la solicitud de cerca (su kx llegó después, misma llave): agregado' + (trA ? ' en ' + Math.round((Date.now() - trA.t0) / 100) / 10 + ' s, cortes del enlace en medio ' + trA.cuts : '')); // i18n-ok: registro
     if (trA) delete self._addTrace[nx];
     var nm = out.accName || out.name || kxp.name || '';
-    self._nearAddContact(nx, nm, out.accPk, kxp.deviceId);
+    self._nearAddContact(nx, nm, out.accPk, kxp.deviceId, true);
     _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: nm });
     _showToast(t('near_req_accepted', '✅ {name} aceptó tu solicitud: ya es tu contacto').replace(/\{name\}/g, function() { return nm || nx.toUpperCase(); }), 'info');
   },
