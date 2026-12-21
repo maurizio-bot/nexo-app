@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
+- Al abrir la app desde un aviso o al compartir algo justo al arrancar, la app espera a tener lista tu identidad antes de seguir.
 </es-419>
 <it-IT>
-- File grandi: se lo stesso file arriva due volte insieme, non viene più segnato come danneggiato.
+- Aprendo l'app da una notifica o condividendo qualcosa appena avviata, l'app aspetta che la tua identità sia pronta prima di proseguire.
 </it-IT>
 <en-US>
-- Large files: if the same file arrives twice at once, it is no longer marked as damaged.
+- When you open the app from a notification or share something right at startup, the app waits until your identity is ready before going on.
 </en-US>
 <pt-BR>
-- Arquivos grandes: se o mesmo arquivo chega duas vezes ao mesmo tempo, não é mais marcado como danificado.
+- Ao abrir o app por uma notificação ou compartilhar algo logo ao iniciar, o app espera sua identidade ficar pronta antes de continuar.
 </pt-BR>
 <fr-FR>
-- Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
+- En ouvrant l'app depuis une notification ou en partageant quelque chose juste au démarrage, l'app attend que ton identité soit prête avant de continuer.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3628 (21-12-2026)
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 
 ### APK 3624 (21-12-2026)
 - Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
