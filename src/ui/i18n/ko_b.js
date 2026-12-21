@@ -772,4 +772,5 @@ export default {
   lock_atrest_lost_reset: "처음부터 다시 시작",
   lock_atrest_lost_confirm: "이 휴대폰에 이전에 저장된 내용은 영원히 읽을 수 없게 됩니다(따로 보관되며 저절로 삭제되지 않습니다). 다시 시작할까요?",
   chat_late: "늦게 도착함",
+  envio_no_entregado: "전달되지 않음",
 };

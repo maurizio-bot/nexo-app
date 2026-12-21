@@ -46,6 +46,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3606 (21-12-2026)
+- Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
+
 ### APK 3603 (21-12-2026)
 - Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
 
