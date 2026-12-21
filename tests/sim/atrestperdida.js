@@ -25,6 +25,11 @@ r.N6_no_toca_marcas = !!en && !/CLOSED_ALIAS|V2_ALIAS|V3_ALIAS/.test(en) && /apa
 r.H2_dek_vieja_guardada = !!en && !/deleteEntry\(ALIAS\)/.test(en) && /dek_vieja/.test(en) && /putString\("wrap"/.test(en) && /getString\("wrap", ALIAS\)/.test(key);
 r.H3_perdida_bajo_candado = !!en && /cached != null/.test(en) && /puedeCrearDek\(/.test(en) && /get\(ctx, false\)/.test(en);
 r.H4_sincronizados = /@Synchronized\s*\n\s*fun forget\(/.test(key) && /@Synchronized\s*\n\s*fun empezarDeNuevo\(/.test(key);
+// frío 2 (21-12): h5 la pref «wrap» se valida antes de usarla (no pisa otra llave); h6 forget quita lo apartado; h7 sin «dek» y con lo
+// apartado, la DEK nueva nunca usa la envoltura vieja (alias nuevo aunque empezarDeNuevo se haya quedado a medias)
+r.H5_alias_validado = /aliasEnvolturaValido\(alias, ALIAS\)/.test(key);
+r.H6_forget_quita_apartado = /fun forget\([\s\S]{0,2000}borrarApartados\(ctx\.filesDir\)/.test(key);
+r.H7_alias_nuevo_con_apartado = /stored == null && create && AtRestStore\.hayApartado\(ctx\.filesDir\)/.test(key);
 r.H4_forget_todas_las_envolturas = /fun forget\([\s\S]{0,1500}startsWith\(ALIAS \+ "_"\)/.test(key);
 // app
 r.J1_aviso_con_perdida = /ev && ev\.perdida/.test(al) && /function _avisoPerdida\(/.test(al);

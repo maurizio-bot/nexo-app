@@ -87,4 +87,25 @@ class AtRestPerdidaTest {
         assertNotNull(dest)
         assertTrue(AtRestStore.puedeCrearDek(d))
     }
+
+    @Test fun aliasDeEnvolturaSoloElPropio() {
+        // frío 2 (h5): la pref «wrap» se puede plantar; solo vale el alias propio o el de un «Empezar de nuevo» (nunca pisa otra llave)
+        val base = "nexo_at_rest_wrap_v1"
+        assertTrue(AtRestStore.aliasEnvolturaValido(base, base))
+        assertTrue(AtRestStore.aliasEnvolturaValido(base + "_1734760000000", base))
+        assertFalse(AtRestStore.aliasEnvolturaValido("nexo_fe_veto", base))
+        assertFalse(AtRestStore.aliasEnvolturaValido(base + "_x", base))
+        assertFalse(AtRestStore.aliasEnvolturaValido(base + "_", base))
+    }
+
+    @Test fun borrarCuentaQuitaLoApartado() {
+        // frío 2 (h6): el borrado de cuenta quita también lo apartado (datos y DEK vieja); la cuenta nueva vuelve a empezar sin exigencia
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { true }) { k }
+        s.write("nexo_identity.json", "yo")
+        val dest = AtRestStore.apartarCifrado(d, 5L); File(dest, "dek_vieja").writeText("x")
+        File(d, "otra").mkdirs()
+        AtRestStore.borrarApartados(d); AtRestStore.olvidarVisto(d)
+        assertFalse(dest.exists()); assertTrue(File(d, "otra").exists())
+        assertFalse(AtRestStore.hayApartado(d)); assertFalse(AtRestStore.activado(false, d))
+    }
 }
