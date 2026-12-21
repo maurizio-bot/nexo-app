@@ -30,6 +30,7 @@ const TABLA = [
   ['APR de código con roja y zona', 'tests/sim/aprobaciones.js', 'aprobaciones.test.js'],
   ['CI que no arranca (paths de build-apk.yml)', '.github/workflows/build-apk.yml', 'ci_docs.js'],
   ['Validador solo el diff desde su CONF (23 · 1)', 'tools/conf_diff.cjs', 'reglas.test.js'],
+  ['No relanzar un árbol ya probado: verde → publicar, rojo → commit nuevo (23 · 3, 4)', 'tests/sim/relanzar.js', 'relanzar.test.js'],
 ];
 const ci = leer('tests/sim/ci.js');
 for (const [regla, script, prueba] of TABLA) {
