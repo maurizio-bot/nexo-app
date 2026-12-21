@@ -21,11 +21,16 @@ function revisar(root, n) {
 }
 // v2: commits de los últimos n con la huella de este árbol, del más nuevo al más viejo
 function mismosArbol(root, n) {
-  const h = HU.huella(root);
+  const h = HU.huellaApp(root); // 21-12 (dueño): solo la app; pruebas/herramientas/docs encima no cambian el árbol revisado
   const shas = execSync('git log -n ' + n + ' --format=%H', { cwd: root, encoding: 'utf8' }).split('\n').filter(Boolean);
   const out = [];
-  for (const s of shas) { try { if (HU.huellaDe(root, s) === h) out.push(s); } catch (e) { /* commit fuera de la historia corta */ } }
+  for (const s of shas) { try { if (HU.huellaAppDe(root, s) === h) out.push(s); } catch (e) { /* commit fuera de la historia corta */ } }
   return { huella: h, shas: out };
+}
+// 21-12 (B27 con la huella de la app): ¿este árbol trae la MISMA app que `antes` (el NEXOCHAT anterior al push)? → nada que publicar
+function sinCambioApp(root, antes) {
+  if (!antes || /^0+$/.test(antes)) return false;
+  try { return HU.huellaAppDe(root, antes) === HU.huellaApp(root); } catch (e) { return false; }
 }
 // runsDe(sha) → Promise<[{ head_branch, status, conclusion, path, run_number, html_url }]>
 // → { ok, huella, sha, run, enCurso }  (enCurso: una revisión de este árbol que aún no termina)
@@ -51,11 +56,15 @@ function runsApi(repo, token) {
 function runsGh(repo) {
   return async (sha) => JSON.parse(execSync("gh api 'repos/" + repo + '/actions/runs?head_sha=' + sha + "&per_page=50'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 })).workflow_runs || [];
 }
-module.exports = { revisar, revisionVerde, mismosArbol, runsApi, runsGh, FLUJO };
+module.exports = { revisar, revisionVerde, mismosArbol, sinCambioApp, runsApi, runsGh, FLUJO };
 if (require.main === module) {
   (async () => {
     const n = Number(process.argv[2]) || 40;
     const salida = (k, v) => { if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, k + '=' + v + '\n'); };
+    if (sinCambioApp(HU.ROOT, process.env.ANTES)) {
+      console.log('✓ SIN CAMBIOS DE LA APP respecto al NEXOCHAT anterior (' + String(process.env.ANTES).slice(0, 7) + '): solo pruebas/herramientas/docs → ni pruebas ni APK (B27)');
+      salida('pruebas', 'sinapp'); process.exit(0);
+    }
     let v2 = null, err = '';
     try { v2 = await revisionVerde(HU.ROOT, n, runsApi(process.env.GITHUB_REPOSITORY || 'maurizio-bot/nexo-app', process.env.GITHUB_TOKEN || '')); } catch (e) { err = e.message; }
     if (v2 && v2.ok) {
