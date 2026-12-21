@@ -34,6 +34,9 @@ const FILE_BYTES = 97 * 1024;
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+// F-DM: un relé caído PARA ESE TELÉFONO (native.wsDown): sus conexiones nuevas no abren (como uno caído de verdad)
+class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout(() => { this.readyState = 3; if (this.onerror) this.onerror({}); if (this.onclose) this.onclose({ code: 1006 }); }, 30); } send() { throw new Error('sin red'); } close() {} addEventListener() {} removeEventListener() {} }
+const relNorm = (u) => String(u || '').replace(/\/+$/, '');
 const logs = [], logT = [];
 const T0 = Date.now();
 const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
@@ -64,6 +67,10 @@ async function boot(name, native) {
       native.calls = { push() {}, length: 0, filter() { return []; }, slice() { return []; }, forEach() {}, map() { return []; }, some() { return false; }, find() { return undefined; } };
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       shapeUplink(win, up);
+      const Real = win.WebSocket;
+      const WS = function (u, pr) { if (native.wsDown && native.wsDown.has(relNorm(u))) return new NoNetWS(u); return pr ? new Real(u, pr) : new Real(u); };
+      WS.CONNECTING = 0; WS.OPEN = 1; WS.CLOSING = 2; WS.CLOSED = 3; WS.prototype = Real.prototype;
+      win.WebSocket = WS;
     },
   });
   const win = dom.window;
@@ -260,6 +267,24 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
   const solt = parAB && parAB.every((x) => RELAYS.indexOf(x) >= 0) ? parAB : [RELAYS[2], RELAYS[3]];
   r.F6_par_soltado = solt.map(RN).join(',') + (parAB ? ' (el par de la etiqueta A→B)' : ' (sin reparto)');
   const cerrar = (u) => { const rl = net(B).relays.get(u); if (!rl) return; rl.retryAt = Date.now() + 9e6; const ws = rl.ws; rl.ws = null; rl.open = false; rl.sub = null; if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} } };
+  // F-DM (CI 50755147421: F6_B_anuncia_sin_el_par=false al azar): un par soltado es un par CAÍDO: si B tiene algo para A y la
+  // etiqueta B→A cae justo en esos dos, B intenta reabrirlos (ensureRelay con force, bien hecho en la app) pero no deben abrir.
+  // Aquí se fuerza ese caso: se sueltan los dos del par B→A, B le escribe a A y en 20 s ninguno de los dos vuelve a estar abierto.
+  {
+    const nBA = rel.map((x) => x.events.length);
+    await sendWait(B, A, idA, idB, 'sonda del par de B'); await sleep(800);
+    const deBaA = (e) => (e.tags || []).some((t) => t[0] === 'p' && net(A).inTags && net(A).inTags.has(t[1]));
+    const parBA = RELAYS.filter((u, i) => rel[i].events.slice(nBA[i]).some(deBaA));
+    r.F6_par_BA = parBA.map(RN).join(',');
+    const caeBA = parBA.length === 2 ? parBA : solt;
+    caeBA.forEach(cerrar);
+    sendText(B, 'de B con su par caído');
+    await sleep(20000);
+    r.F6_par_caido_no_reabre = !caeBA.some((u) => { const rl = net(B).relays.get(u); return !!(rl && rl.open); });
+    B.native.wsDown = null;
+    caeBA.forEach((u) => { const rl = net(B).relays.get(u); if (rl) rl.retryAt = 0; }); net(B).tick();
+    await waitFor(settled(B, RELAYS.length), 30000); await sleep(1500);
+  }
   solt.forEach(cerrar);
   r.F6_B_escucha_en_segundo_plano = subs(B).escucha;
   const realNow = A.win.Date.now, viejo = 20 * 60000;
@@ -310,7 +335,7 @@ const settled = (p, n) => () => { const s = subs(p); return s.open === RELAYS.le
     F5: r.F5_al_wifi_llega_s !== null && r.F5_al_wifi_llega_s <= 15,
     // 07-12: desde la 3355 se escuchan TODOS los relés con datos, así que el texto puede llegar ya en segundo plano (mejor: llega antes);
     // si no llegó, al volver tiene que llegar pidiendo desde que se soltaron (lo de siempre)
-    F6: r.F6_nuevo_llega_s !== null && r.F6_B_anuncia_sin_el_par && (!parAB || r.F6_a_otros_relés_en_los_primeros_15_s === 'ninguno') && (r.F6_en_segundo_plano_llega || (r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron)),
+    F6: r.F6_nuevo_llega_s !== null && r.F6_par_caido_no_reabre && r.F6_B_anuncia_sin_el_par && (!parAB || r.F6_a_otros_relés_en_los_primeros_15_s === 'ninguno') && (r.F6_en_segundo_plano_llega || (r.F6_al_volver_llega_s !== null && r.F6_al_volver_llega_s <= 15 && r.F6_dos_pedidos_desde_que_se_soltaron)),
   };
   const ok = r.en_linea_por_internet_s !== null && r.F1_asentado_s !== null && Object.values(r.ahorro).every(Boolean) && Object.values(r.llegan).every(Boolean) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
