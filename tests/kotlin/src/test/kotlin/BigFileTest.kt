@@ -266,6 +266,18 @@ class BigFileTest {
         dir.deleteRecursively()
     }
 
+    // CAMBIOS m2: también .part.run, .part.hpend y el .enc de tubería a medias (con su marca .pipe) que dejó un emisor que murió
+    @Test fun m2_barridoDeRestosDeTuberia() {
+        val dir = kotlin.io.path.createTempDirectory("m2b").toFile(); val ahora = System.currentTimeMillis(); val viejo = ahora - BigFile.PART_KEEP_MS - 60_000
+        val restos = listOf("a.enc.part.run", "a.enc.part.hpend", "e.enc", "e.enc.pipe").map { File(dir, it).apply { writeBytes(ByteArray(4)); setLastModified(viejo) } }
+        val enCurso = listOf("f.enc", "f.enc.pipe").map { File(dir, it).apply { writeBytes(ByteArray(4)) } }
+        val terminado = File(dir, "g.enc").apply { writeBytes(ByteArray(4)); setLastModified(viejo) }
+        assertEquals(4, BigFile.barrer(dir, ahora))
+        restos.forEach { assertFalse(it.exists(), it.name) }
+        enCurso.forEach { assertTrue(it.exists(), "en curso: " + it.name) }; assertTrue(terminado.exists(), "un .enc sin marca no se toca")
+        dir.deleteRecursively()
+    }
+
     // S10 CAMBIOS (revisora 05:08, punto 2): la app murió entre instalar() y anotar 'got': el .enc por id ya está. Con el SHA esperado
     // coincidente = «ya lo tengo» (no se rechaza para siempre); distinto = rechazo sin borrar (v1); sin SHA = como antes (rechazo)
     @Test fun encYaInstaladoSeRepara() {
