@@ -3,16 +3,15 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWX4S1gbiXPNEohmkHG → A session_011rdCWVt8sKiUz9tf2xmLci → B session_011rdCWWiv1NDVBQ6isXLmow → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWX4S1gbiXPNEohmkHG → A session_011rdCWWFVkonZry2gwpDU8s → B session_011rdCWWiv1NDVBQ6isXLmow → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 ## Ahora — Revisora RELEVO (XEtKe session_011rdCWXEtKec98GdgdYv7zK sale 21-12 ~01:45 UTC, ~230k; la sucesora la archiva)
 - TREN claude/s20-tren4 (worktree /home/user/wt-tren4 en contenedor viejo; en el tuyo: worktree con la rama + npm ci): strip 3555 con roja a7f3f56 → arreglo cc3d65e; rev/3bdb614 CI #3561 ROJO: (1) tests 5/12 arranque_ligero ENOENT (cwd tests/sim) → arreglado NEXOCHAT 45ba721; (2) tests 9/12 Fénix R5b_rota_y_realta_s null: diagnóstico (¿inestable o real?) en curso. Siguiente: juntar NEXOCHAT en tren4 (commit nuevo), arreglar Fénix si es real (roja aparte), previa → candado src/,plugins/,android/ → revisar → send_later CI ≥15 → publicar con «rev/<sha7> conducta: …» → número real al coordinador.
 - Tras tren4 en NEXOCHAT: P5·S5 claude/s20-p5s-b 9113d10 (APR b11ba58 + CONF 78b117e) y P3·S3 claude/s20-p3s-b 54e6df2 (APR 389647f + CONF 847) revisan solos (A36). F1 #20 claude/s20-f1sim2 rev/d9d01e3 CI #3562 (APR e1315db + CONF 4b0f069; caerá en 5/12 por arranque_ligero: B39 avisada). Diseño F1 #27/#32/#35 APR 7174e30 + CONF 515cf71 (B39 en código).
 - Lote A «tren sin repetir»: (a) APR faa31e0, (b)/(d) APR 367f104, «sin deps» APR 07dec28 (A36 junta [skip ci]); falta (e2). Candado: .gitignore común (3eea903).
 - Informe $15/h mandado 01:00 (≈$17/h; 0 APK en la prueba). Vuelve tope $4/h. A36 ~205k (relevo cerca), B39 ~95k.
-## Ahora — A (A36 session_011rdCWVt8sKiUz9tf2xmLci desde 21-12 00:20 UTC)
-- P5·S5 claude/s20-p5s-b sobre tren4: roja f8af023 + arreglo 9113d10, previa sellada (ROJA OK, ZONA OK 23ae778), APR b11ba58, CONF pedida. `revisar` cuando tren4 entre a NEXOCHAT (candado src/net/,src/ui/ble_ack_incoming.js).
-- P3·S3 claude/s20-p3s-b sobre tren4 (APR+CONF de c7342d9): ROJA OK 0e61dc9, ZONA OK db5914a; igual, revisar tras tren4.
-- Lote «tren sin repetir»: (a) bisección EN NEXOCHAT 6e3f69f (APR faa31e0). (b)/(d) EN NEXOCHAT (APR 367f104; caché ZONA_CACHE + base roja). «sin deps» EN NEXOCHAT (APR 07dec28). (e2): `revisar` niega tras rev rojo si el commit nuevo no toca archivos del mapa (zona_mapa) de las pruebas rojas; sin mapa no niega.
+## Ahora — A (A37 session_011rdCWWFVkonZry2gwpDU8s desde 21-12 02:06 UTC)
+- P5·S5 claude/s20-p5s-b y P3·S3 claude/s20-p3s-b sobre tren4: previas selladas, APR (P5 b11ba58, CONF pedida; P3 APR+CONF). `revisar` cuando tren4 entre a NEXOCHAT (merge NEXOCHAT, previa otra vez si cambia la huella; candado src/net/,src/ui/ble_ack_incoming.js / src/ui/,src/ui/i18n/).
+- Hecho y en NEXOCHAT: freno_ctx --hora (7385af8) y (e2) parte 2 tocaRojo en subir.js revisar (ea97f50, --first-parent). Opcional pendiente: gancho PreToolUse sobre archive_session (archivar.js).
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
 - Rama claude/s20-f1sim2 5553e52 (nueva desde NEXOCHAT por orden de la revisora; f1sim queda atrás) = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
 - Previa de f1sim2 en curso (roja 0c4454b → arreglo 5553e52).
