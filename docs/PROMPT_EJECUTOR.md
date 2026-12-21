@@ -35,6 +35,12 @@ CONTEXTO (esto es lo que más cuesta, se cumple a rajatabla):
   archive_session si falta algo. Luego abres UNA sucesora con este mismo prompt y te archivas en ese MISMO turno (una sola S y una sola F siempre: el gancho niega una segunda sucesora y no deja cerrar el turno sin archive_session). La sucesora reclama con su nombre
   y hora; si la vieja no se archivó, el reclamo caducado evita duplicar trabajo. Los bloques TRASPASO de las colas ya no se usan.
 
+PRUEBAS (dueño 21-12):
+1. Una prueba nueva o cambiada espera a que ocurra el hecho, no un tiempo fijo, y se corre varias veces seguidas antes de publicarla.
+2. Una roja en la cobertura queda ese mismo día en la cola como ítem con dueño. Se cierra solo con causa conocida, roja determinista
+   y arreglo; nunca con «pasó al repetirla».
+3. Al cerrarla, se busca el mismo defecto en las demás pruebas.
+
 CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
 0. PRIMERO lo pendiente, con UN solo comando (una línea por rev/*; los tuyos son los anotados en tu cola):
    gh api 'repos/maurizio-bot/nexo-app/actions/runs?per_page=30' --jq '.workflow_runs[]|select(.head_branch|startswith("rev/"))|"\(.head_branch) \(.status) \(.conclusion)"'
