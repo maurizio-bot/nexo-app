@@ -95,7 +95,25 @@ export const netCal = {
   },
   // El contacto apareció con su APP abierta (su saludo): lo guardado hace ≥ 8 s sin ✓✓ sale UNA vez más (un sobre nuevo: el relé no
   // reenvía en vivo un evento que ya tenía)
+  // S-11 (dueño 21-12, «al entrar a un chat me llegan de golpe todos los mensajes»; diag. «36 guardado(s) sin ✓✓: un envío más de cada
+  // uno», el más viejo de 10177 min): lo caducado ya no cuenta (_calPurga) y lo que el CHAT ya tiene con ✓✓ (su ✓✓ llegó por otro
+  // camino o antes de reiniciar) se cierra aquí como entregado en vez de salir otra vez.
   calContactoApp(nx, now) {
+    var cal = this._cal(), self = this, guard = [];
+    this._calPurga(now);
+    cal.m.forEach(function(r, k) { if (r.nx === nx && r.estado === 'GUARDADO') guard.push(k); });
+    if (!guard.length) return 0;
+    var vl = typeof window !== 'undefined' && window && typeof window.vaultLoadMessages === 'function' ? window.vaultLoadMessages : null;
+    if (!vl) return this._calContactoApp(nx, now);
+    return Promise.resolve(vl(nx)).then(function(msgs) {
+      var ok = {}, n = 0;
+      (msgs || []).forEach(function(m) { if (m && m._own === true && (m.status === 'delivered' || m.status === 'read')) ok[m.msgId || m.messageId] = m.status; });
+      guard.forEach(function(k) { var id = k.slice(k.indexOf('|') + 1), r = cal.get(k); if (ok[id] && r && r.estado === 'GUARDADO') { cal.acuse(k, Date.now(), ok[id] === 'read'); self._calX.delete(k); n++; } });
+      if (n) { self._calSave(); console.log('[RUTA] ' + nx + ': ' + n + ' guardado(s) sin ✓✓ en el calendario que el chat ya tiene con ✓✓: cerrados, no salen otra vez'); } // i18n-ok: registro
+      return self._calContactoApp(nx, now);
+    }, function() { return self._calContactoApp(nx, now); });
+  },
+  _calContactoApp(nx, now) {
     var cal = this._cal(), self = this;
     var ids = cal.avisar('contacto_app', nx, now, CAL.SIN_ACK_MIN_MS);
     if (!ids.length) return 0;
@@ -287,6 +305,7 @@ export const netCal = {
   // Para el diagnóstico: cuántos guardados sin ✓✓, el más viejo, cuántos sobres repetidos se frenaron y por qué causas salió alguno
   calLine() {
     if (!this._calI) return '';
+    this._calPurga(Date.now());
     var n = 0, old = 0, now = Date.now();
     this._calI.m.forEach(function(r) { if (r.estado === 'GUARDADO') { n++; old = Math.max(old, now - r.guardadoAt); } });
     var c = this._calStats.causas, cs = Object.keys(c).map(function(k) { return k + ' ×' + c[k]; }).join(', ');
@@ -299,6 +318,18 @@ export const netCal = {
     // primero lo ya entregado; luego lo más viejo
     ks.filter(function(k) { var r = cal.m.get(k); return r.estado === 'ENTREGADO' || r.estado === 'LEIDO'; }).concat(ks).slice(0, cal.m.size - CAL_MAX).forEach(function(k) { cal.m.delete(k); self._calX.delete(k); });
   },
+  // S-11: lo GUARDADO hace más de CAL_CADUCA_MS ya caducó en el relé y lo entregado hace más de eso ya no frena nada: fuera del calendario
+  // (antes se recargaba hasta 8 días, se contaba como «sin ✓✓» y recibía «un envío más» al ver al contacto con la app abierta)
+  _calPurga(now) {
+    var cal = this._calI, self = this, n = 0;
+    if (!cal) return 0;
+    cal.m.forEach(function(r, k) {
+      var t = r.estado === 'GUARDADO' ? r.guardadoAt : (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') ? (r.entregadoAt || r.guardadoAt || r.creadoAt) : 0;
+      if (t > 0 && now - t > CAL_CADUCA_MS) { cal.m.delete(k); self._calX.delete(k); n++; }
+    });
+    if (n) this._calSave();
+    return n;
+  },
   // Sobrevive al reinicio: lo GUARDADO sin ✓✓ (id, contacto, cuándo, evento, relé, comprobaciones, si ya gastó su envío «APP», paquete)
   _calSave() {
     if (!this.state || !this._calI) return;
@@ -309,6 +340,11 @@ export const netCal = {
       out.push([k, r.guardadoAt, x.ev || '', (x.urls || []).slice(0, 4), x.chk || 0, r.reenvioApp ? 1 : 0, typeof x.p === 'string' && x.p.length <= 3000 ? x.p : '', (x.rep ? 1 : 0) | (x.amp ? 2 : 0)]);
     });
     this.state.cal = out.slice(-CAL_MAX);
+    // S-11: también lo ENTREGADO/LEÍDO (solo id, contacto, cuándo y si fue leído; hasta CAL_CADUCA_MS): un reenvío tras reiniciar (vuelta de
+    // pendientes, sincronía, nativo) ya no lo vuelve a dejar GUARDADO esperando un ✓✓ que el otro ya dio
+    var ok = [], now = Date.now();
+    this._calI.m.forEach(function(r, k) { if ((r.estado === 'ENTREGADO' || r.estado === 'LEIDO') && r.entregadoAt > 0 && now - r.entregadoAt <= CAL_CADUCA_MS) ok.push([k, r.entregadoAt, r.estado === 'LEIDO' ? 1 : 0]); });
+    this.state.calOk = ok.slice(-CAL_MAX);
     this.state.calResp = this._calI.respaldosGuardables().slice(-CAL_MAX); // 14 E3 (cond. 1): solo id/contacto/seq/respaldoAt, nunca el sobre
     try { this._saveState(); } catch (e) {}
   },
@@ -316,11 +352,20 @@ export const netCal = {
     var list = this.state && Array.isArray(this.state.cal) ? this.state.cal : [], cal = this._calI, self = this, now = Date.now();
     if (this.state && Array.isArray(this.state.calResp)) cal.respaldosCargar(this.state.calResp.filter(function(x) { return x && typeof x.msgId === 'string' && x.msgId.indexOf('|') === 10; }));
     list.forEach(function(a) {
-      if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].indexOf('|') !== 10 || !(a[1] > 0) || now - a[1] > 8 * 86400000) return;
+      if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].indexOf('|') !== 10 || !(a[1] > 0) || now - a[1] > CAL_CADUCA_MS) return; // S-11: lo caducado no vuelve
       var k = a[0], nx = k.slice(0, 10);
       cal.unir([{ msgId: k, ev: 'crear', at: a[1], nx: nx, tipo: 'TEXTO', chars: 0 }, { msgId: k, ev: 'salir', at: a[1], carril: CARRIL }, { msgId: k, ev: 'guardado', at: a[1], carril: CARRIL, donde: { tipo: 'rele', url: (a[3] && a[3][0]) || '' } }]);
       var r = cal.get(k); if (r) r.reenvioApp = a[5] === 1;
       self._calX.set(k, { ev: typeof a[2] === 'string' ? a[2] : '', urls: Array.isArray(a[3]) ? a[3].filter(function(u) { return typeof u === 'string'; }) : [], chk: Number(a[4]) || 0, p: typeof a[6] === 'string' && a[6] ? a[6] : undefined, rep: (a[7] & 1) === 1, amp: (a[7] & 2) === 2 });
+    });
+    // S-11: lo entregado (ver _calSave)
+    (this.state && Array.isArray(this.state.calOk) ? this.state.calOk : []).forEach(function(a) {
+      if (!Array.isArray(a) || typeof a[0] !== 'string' || a[0].indexOf('|') !== 10 || !(a[1] > 0) || now - a[1] > CAL_CADUCA_MS) return;
+      var k = a[0], r0 = cal.get(k);
+      if (r0 && r0.estado === 'GUARDADO') self._calX.delete(k);
+      if (!r0) cal.unir([{ msgId: k, ev: 'crear', at: a[1], nx: k.slice(0, 10), tipo: 'TEXTO', chars: 0 }]);
+      cal.unir([{ msgId: k, ev: a[2] === 1 ? 'leido' : 'acuse', at: a[1] }]);
+      var r = cal.get(k); if (r && !r.entregadoAt) r.entregadoAt = a[1];
     });
   },
 };
