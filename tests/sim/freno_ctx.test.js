@@ -70,4 +70,14 @@ if (process.argv[2] !== '--solo-modulo') {
   for (const f of ['.claude/skills/relevo/SKILL.md', 'docs/prompt_sucesora.md'])
     assert.ok(/--arranque[^\n]*--modelo/.test(leer(f)), f + ': el comando de arranque debe llevar --modelo <session_context.model>');
 }
+// --hora (coordinador 21-12 01:36): el crecimiento de propios se corta también DESPUÉS del arranque: ≤ 60k + 50k por hora
+{ const F = require('./freno_ctx'), t0 = Date.parse('2026-12-21T00:00:00Z');
+  assert.strictEqual(F.evaluarHora(150000, '2026-12-21T00:00:00Z', t0 + 30 * 60e3).nivel, 'ok', '50k propios a la media hora: ok');
+  const alto = F.evaluarHora(200000, '2026-12-21T00:00:00Z', t0 + 30 * 60e3);
+  assert.strictEqual(alto.nivel, 'crece'); assert.ok(/50k/.test(alto.msg) && /subagente/.test(alto.msg));
+  assert.strictEqual(F.evaluarHora(260000, '2026-12-21T00:00:00Z', t0 + 3 * 3600e3).nivel, 'ok', '160k a las 3 h: ok (60k + 150k)');
+  assert.strictEqual(F.evaluarHora(NaN, '', t0).nivel, 'sin_medida');
+  const { spawnSync } = require('child_process');
+  const r = spawnSync(process.execPath, [require('path').join(__dirname, 'freno_ctx.js'), '--hora', '--ctx', '400000', '--desde', new Date(Date.now() - 10 * 60e3).toISOString()], { encoding: 'utf8' });
+  assert.strictEqual(r.status, 6, '--hora por encima del ritmo sale 6'); }
 console.log('FRENOCTX ' + JSON.stringify({ resultado: 'OK' }));
