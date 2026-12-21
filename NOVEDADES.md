@@ -46,6 +46,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3609 (21-12-2026)
+- Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
+
 ### APK 3606 (21-12-2026)
 - Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
 
