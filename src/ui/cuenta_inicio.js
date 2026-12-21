@@ -16,6 +16,7 @@
  * Prueba: tests/sim/copiacuenta.js; candado: tests/sim/copiacandado.js.
  */
 import { t } from './i18n.js';
+import { btOffAviso } from './bt_aviso.js'; // s21: «Recuperar cuenta» con el Bluetooth apagado
 import { kwsDeDueno } from '../fenix/copia_kw.js'; // S #6
 import { fenixPinEsperaTexto, fenixPinSetup } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
 import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
@@ -196,7 +197,9 @@ function _fenix(p, fin, aviso) {
 /** main_chats.js, tras arrancar: Fénix si se pidió en la portada y el aviso de la copia. La copia ya NO se ofrece sola (dueño 07-12). */
 export function cuentaTrasArrancar(bi) {
   var B = function() { return bi || window.bleInterface || null; };
-  if (_get(K_FENIX) === '1') { _del(K_FENIX); setTimeout(function() { _fenixArranca(B()); }, 1500); }
+  // s21 (revisora, cond. 3): la marca se queda hasta cancelar o recuperar: si Android mata la app a media recuperación (el usuario sale a
+  // avisar a su contacto), al volver a abrir se retoma sola con su tarjeta (antes desaparecía sin decir nada)
+  if (_get(K_FENIX) === '1') { setTimeout(function() { _fenixArranca(B()); }, 1500); }
   if (_get(K_BS) === '1') { _del(K_BS); _bsConGuardian(B); }
   window.addEventListener('nexo:copia:perdida', function() { _perdida(); });
 }
@@ -211,19 +214,28 @@ function _fenixArranca(bi) {
   var st = _el('div', 'nx-ci-s', t('ci_fenix_cerca', 'Pide a tus contactos que estén cerca con Nexbeat abierto: les saldrá un aviso para confirmar que eres tú.'));
   var x = _btn('nx-fenix-rec-no', 'nx-ci-ghost', t('ci_cancelar', 'Cancelar'));
   c.append(tt, st, x);
-  x.onclick = function() { try { fx.cancelRecovery(); } catch (e) {} _rm(c); };
+  x.onclick = function() { _del(K_FENIX); try { fx.cancelRecovery(); } catch (e) {} _rm(c); };
   // API de los guardianes (fenix_rec.js): estados searching|asking|progress|need_bt|need_pin|pin_bad|pin_locked|cancelled y nexo:fenix:restored.
   // El PIN lo pide fenix_aviso_ui.js y el reinicio tras recuperar lo hace profile.js: aquí solo se dice en qué va.
   window.addEventListener('nexo:fenix:recovery', function(e) {
     var d = (e && e.detail) || {};
-    if (d.state === 'cancelled') { _rm(c); return; }
+    if (d.state === 'cancelled') { _del(K_FENIX); _rm(c); return; }
     if (d.state === 'need_bt') { st.textContent = t('fx3_need_bt', 'Ya tienes {got} confirmaciones, pero falta una EN PERSONA: acércate a uno de tus contactos con Nexbeat abierto (Bluetooth).').replace('{got}', d.got || 0); return; }
     var espera = fenixPinEsperaTexto(d);
     if (espera) { st.textContent = espera; return; }
     if (d.state === 'need_pin' || d.state === 'pin_bad') { st.textContent = t('fx3_pin_need', 'Esta cuenta tiene un solo contacto: escribe tu PIN de Fénix para terminar.'); return; }
+    // s21 (casos reales #40/#41): la tarjeta dice en qué va la búsqueda y por qué no avanza (fenix_rec.js _recBuscar)
+    if (d.state === 'bt_off') { st.textContent = t('ci_fenix_btoff', 'El Bluetooth está apagado: enciéndelo para que tus contactos cercanos te vean.'); try { btOffAviso(bi || window.bleInterface); } catch (e2) {} return; }
+    if (d.state === 'searching' && !d.got) {
+      st.textContent = d.seen > 0 ? t('ci_fenix_veo', 'Veo {n} Nexbeat cerca: les estoy preguntando…').replace('{n}', d.seen)
+        : d.lento && !d.net ? t('ci_fenix_nadie', 'Todavía no veo ningún Nexbeat cerca. Pide a tu contacto que abra Nexbeat con el Bluetooth encendido y acércate.')
+        : t('ci_fenix_cerca', 'Pide a tus contactos que estén cerca con Nexbeat abierto: les saldrá un aviso para confirmar que eres tú.');
+      return;
+    }
+    if (d.state === 'asking' && !d.got && d.asked > 0) { st.textContent = t('ci_fenix_espera', 'Aviso enviado a {n} cerca: pídeles que abran Nexbeat y confirmen que eres tú.').replace('{n}', d.asked); return; }
     if (d.got) st.textContent = t('ci_fenix_van', 'Confirmaron {got} de {need}.').replace('{got}', d.got).replace('{need}', d.need);
   });
-  window.addEventListener('nexo:fenix:restored', function() { tt.textContent = t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'); st.textContent = ''; x.style.display = 'none'; });
+  window.addEventListener('nexo:fenix:restored', function() { _del(K_FENIX); tt.textContent = t('prof_fenix_restored_toast', '✅ Cuenta recuperada. Reiniciando Nexbeat…'); st.textContent = ''; x.style.display = 'none'; });
   document.body.appendChild(c);
 }
 

@@ -23,6 +23,7 @@ import { ctlIs } from '../vault/e2e_ctl.js';
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta, FX_RULE } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
+import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; // s21-fx-dueños: el escaneo del usuario se comparte con «Agregar» y «Buscar a…»
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
 var NET_BLOB_MAX = 20000;   // por el buzón de internet (eventos de ~60 KB) la copia solo va si es pequeña; la trae el de en persona
@@ -42,6 +43,7 @@ var REC_MAX_POR_CLAVE = 3; // números distintos que trae una misma clave para u
 // ep enorme y t = 200 bloqueaba la recuperación para siempre); la cuenta abierta debe decir el mismo n y t que su grupo. (2) La parte en
 // persona (kb) solo vale de cerca (el que manda solo la pone por Bluetooth directo): por internet se ignora. Topes por cuenta de grupos,
 // de kb y de copias por grupo; con el tope lleno entra el que llega y sale el de más fallos (empate: el más nuevo), como con los trozos.
+var REC_SCAN_MS = 10000, REC_LENTO_MS = 20000; // s21: la búsqueda del usuario se renueva cada 10 s (dura 15); 20 s sin ver a nadie → se dice
 var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
 // R-10 (PAREJAS P1·S1; revisora 08:09 cond. 1, validador 08:15 r1): «≥2 claves distintas» se compra con claves baratas (Sybil), la cercanía
 // no. Tope GLOBAL por cuenta para lo que llega por red de claves nunca vistas de cerca: piezas nuevas por minuto y candidatos vivos; lo de
@@ -327,8 +329,8 @@ export var fenixRecMixin = {
     self._recoveryEvent('searching');
     var relay = self.ble.relay;
     var loop = function() {
-      if (!self.recovery || self.recovery.done) return;
-      if (relay && typeof relay._scan === 'function') relay._scan();
+      if (!self.recovery || self.recovery.done) { self._recSoltar(self.recovery); return; }
+      self._recBuscar(); // s21: escaneo del usuario con la app a la vista (antes siempre 'puente': 4 s cada 30 s)
       // Conectar de paso con los NEXO vistos (de 3 en 3; la relay cierra los que no se usan)
       if (relay && relay.nearby) relay.nearby.forEach(function(n, nx) {
         if (Date.now() - n.ts > 120000) return; // #41: el ya preguntado también (_askForRecovery decide si toca reenviar)
@@ -352,8 +354,61 @@ export var fenixRecMixin = {
     loop();
   },
 
+  // s21 (casos reales #40/#41, dueño 17-12: la tablet reinstalada «no ve a nadie» y la tarjeta no decía nada). La recuperación la pidió
+  // el usuario y tiene la app a la vista: busca como «Agregar» (who 'usuario': ScanPlan lo arranca ya y lo alarga; mismo cupo de
+  // Android), no como el puente (4 s cada 30 s). Con la app oculta, el puente de siempre. Bluetooth apagado → no se pide nada y se
+  // dice ('bt_off'); al encenderse sigue sola. Mientras no se ha preguntado a nadie, 'searching' lleva cuántos Nexbeat se ven cerca
+  // (seen) y, tras REC_LENTO_MS sin ver ninguno, lento: la tarjeta dice qué hacer (cuenta_inicio.js). Prueba: tests/sim/fenixbusca.js
+  _recBuscar() {
+    var self = this, r = self.recovery, ble = self.ble, relay = ble && ble.relay, pl = ble && ble.nativePlugin;
+    if (!r) return;
+    if (r.done) { self._recSoltar(r); return; }
+    var oculta = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    if (oculta) self._recSoltar(r);
+    if (oculta || !pl || typeof pl.startScan !== 'function') { if (relay && typeof relay._scan === 'function') relay._scan(); return; }
+    var mira = typeof pl.isBluetoothEnabled === 'function' ? Promise.resolve().then(function() { return pl.isBluetoothEnabled({}); }).catch(function() { return null; }) : Promise.resolve(null);
+    mira.then(function(st) {
+      if (self.recovery !== r || r.done) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // se ocultó mientras se preguntaba: la siguiente vuelta va por el puente
+      var now = Date.now();
+      if (st && st.enabled === false) {
+        r.scanAt = 0;
+        if (!r.btOff) { r.btOff = true; console.warn('[FENIX] Recuperación: el Bluetooth está apagado; no se puede buscar a los contactos cerca'); self._recoveryEvent('bt_off'); }
+        return;
+      }
+      var volvio = !!r.btOff; r.btOff = false;
+      if (now - (r.scanAt || 0) >= REC_SCAN_MS) {
+        r.scanAt = now;
+        scanPedir('recuperar', 0, function() { return pl.startScan({ filtered: true, who: 'usuario' }); })
+          .then(function(x) { if (x && x.started === false) console.log('[FENIX] Recuperación: la búsqueda espera (' + (x.motivo || 'turno') + '); el nativo la arranca sola'); })
+          .catch(function(e) { console.warn('[FENIX] Recuperación: no se pudo buscar por Bluetooth (' + ((e && e.message) || e) + ')'); });
+      }
+      var seen = 0;
+      [relay && relay.nearby, relay && relay.anon].forEach(function(m) { if (m && m.forEach) m.forEach(function(n) { if (n && now - n.ts <= 120000) seen++; }); });
+      var lento = !seen && now - r.startedAt >= REC_LENTO_MS;
+      if (!volvio && seen === r.seen && lento === !!r.lento) return;
+      if (lento && !r.lento) console.warn('[FENIX] Recuperación: ' + Math.round((now - r.startedAt) / 1000) + ' s buscando y no se ve ningún Nexbeat cerca');
+      r.seen = seen; r.lento = lento;
+      if (!Object.keys(r.asked).length) self._recoveryEvent('searching', lento ? { seen: seen, lento: true } : { seen: seen });
+      else if (volvio) self._recoveryEvent('asking'); // la tarjeta sale de «Bluetooth apagado»
+    });
+  },
+
+  // s21 (revisora, cond. 1): el escaneo que pidió la recuperación se suelta al cancelar, al terminar y al ocultarse la app (ScanPlan
+  // deja de contarlo como petición del usuario). Solo si lo pidió ella (scanAt): no se le corta una búsqueda a «Agregar»
+  // El único cierre de una recuperación lograda: fin del bucle y escaneo suelto en ese momento (revisora 21-12: sin esperar otra vuelta)
+  _recFin(r) { r.done = true; clearTimeout(r.timer); this._recSoltar(r); },
+  _recSoltar(r) {
+    var pl = this.ble && this.ble.nativePlugin;
+    if (!r || !r.scanAt) return;
+    r.scanAt = 0;
+    if (!pl || typeof pl.stopScan !== 'function') return;
+    scanSoltar('recuperar', function() { return pl.stopScan({ who: 'usuario' }); }).catch(function() {}); // solo para si no lo tiene pedido otro (s21-fx-dueños)
+  },
+
   cancelRecovery() {
     if (!this.recovery) return;
+    this._recSoltar(this.recovery);
     clearTimeout(this.recovery.timer);
     clearTimeout(this._plT);
     this.recovery = null;
@@ -788,8 +843,7 @@ export var fenixRecMixin = {
     if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
     if (pz) await this._pinBien();
     if (opEv) this._opExito(o, K, opEv); // el guardián pone sus intentos a cero
-    r.done = true;
-    clearTimeout(r.timer);
+    this._recFin(r);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
     for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));

@@ -11,6 +11,7 @@
  * Datos y cuentas: find_near.js.
  */
 import { t } from './i18n.js';
+import { scanPedir, scanSoltar, scanRelanzar } from '../core/scan_usuario.js';
 import { _normId, _getBLEContacts, _hasNativeMethod, _safeNativeCall, _getInitials } from './ble_helpers.js';
 import { paintAvatar } from './avatar.js';
 import { _getAttachmentPlugins } from './ui_bits.js';
@@ -65,11 +66,14 @@ function _scanTick() {
   // M1c paso B (06-12): se PIDE al único escáner del proceso (who 'usuario', con su duración larga). Si hay uno en marcha entra en él y
   // lo alarga (no se para y se rearranca: antes cada relanzamiento gastaba un arranque del cupo de Android); si no cabe aún, el nativo lo
   // arranca solo en cuanto quepa. Ya no se mira aquí la ventana de 5/30 s: la cuenta el nativo, de todo el proceso.
-  var start = function() { return _safeNativeCall(bi.nativePlugin, 'startScan', { filtered: true, durationMs: FIND_SCAN_MS, who: 'usuario' }); };
+  // s21-fx-dueños: la petición es la misma de «Agregar» y de la recuperación de Fénix (scan_usuario.js): el relanzado no para el
+  // escaneo si otro lo tiene pedido (solo lo alarga) y al soltar solo se para si esta pantalla era la última
+  var que = { filtered: true, durationMs: FIND_SCAN_MS, who: 'usuario' };
+  var pide = function() { return _safeNativeCall(bi.nativePlugin, 'startScan', que); };
   // el mío lleva ya un minuto: se relanza (Android degrada un escaneo largo), como antes; el plan lo cuenta en el cupo como cualquiera
-  var go = _sc.mine && _hasNativeMethod(bi.nativePlugin, 'stopScan') ? _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).then(start, start) : start();
+  var go = _sc.mine && _hasNativeMethod(bi.nativePlugin, 'stopScan') ? scanRelanzar('buscar', FIND_SCAN_MS, function() { return _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }); }, pide) : scanPedir('buscar', FIND_SCAN_MS, pide);
   go.then(function(r) {
-    if (!_sc.want) { _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).catch(function() {}); return; }
+    if (!_sc.want) { scanSoltar('buscar', function() { return _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }); }).catch(function() {}); return; }
     if (r && r.started === false) { _sc.tryAt = now + Math.max(0, Math.min(25000, Number(r.retryInMs) || 0)); return; } // ya está pedido: el nativo lo arranca
     _sc.mine = true; _sc.at = Date.now();
     bi.isScanning = true; bi._autoScanActive = false;
@@ -89,8 +93,9 @@ export function scanRelease() {
   clearInterval(_sc.timer); _sc.timer = null;
   var bi = _bi(), was = _sc.mine;
   _sc.mine = false; _sc.at = 0;
+  if (!was || !bi || !bi.nativePlugin || !_hasNativeMethod(bi.nativePlugin, 'stopScan')) scanSoltar('buscar', function() {}).catch(function() {}); // nada suyo en marcha: solo deja de contar
   if (!was || !bi || !bi.nativePlugin) return;
-  if (_hasNativeMethod(bi.nativePlugin, 'stopScan')) _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }).catch(function() {});
+  if (_hasNativeMethod(bi.nativePlugin, 'stopScan')) scanSoltar('buscar', function() { return _safeNativeCall(bi.nativePlugin, 'stopScan', { who: 'usuario' }); }).catch(function() {});
   bi.isScanning = false;
   if (typeof bi.updateScanButton === 'function') bi.updateScanButton();
 }
