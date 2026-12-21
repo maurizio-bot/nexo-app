@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWV session_011rdCWV7, 21-12 ~08:05 UTC)
-- REGLA NUEVA (dueño 21-12, d625e84, prueba PUBHERR): `subir.js publicar` y sello_ci comparan solo la app (+NOVEDADES); si NEXOCHAT avanzó solo con tests/tools/docs/.claude, el verde se publica tal cual, sin re-correr CI
-- S-6: rev/dc69f96 #3585 verde → publicado NEXOCHAT 2d1fe57 (CI APK en curso; send_later 08:22): número a la cola y al dueño
-- S-11: rev/ebab0ba #3584 en curso: publicar si verde
-- V-2: claude/s21-p7s4a 3b13cf9 (NOVEDADES V-2); subir.js niega por colacruzada roja previa: es intermitente (misma rama local 1 verde, 1 roja); diagnóstico por subagente
-- S-7: claude/s7-d1-retener ddb6ef0: faltan roja+arreglo de los 5 hallazgos de frío · V-3 fenixpincorto sin empezar
-- análisis de rojos 24 h (pedido del dueño) en curso por subagente
+## S (S-CWV session_011rdCWV7, sale 21-12 ~10:50 UTC, 150k)
+- V-2 publicado: NEXOCHAT 1ce91b4 (rev/b0245de #3595 verde); CI de la APK en curso al relevo → comprobar releases, número a COLA_S y al dueño, avisar a coordinación session_011rdCWV2zPb21tmDd2RbydL; parte b (v3–v5) pendiente
+- hechas hoy: S-6 APK 3588, S-11 APK 3594, S-12 colacruzada (defecto de la prueba, NEXOCHAT 14be157), regla publicar tras herramientas (d625e84, PUBHERR)
+- siguiente: S-13 radiollamada (✗✗ en cobertura #3592, Z_ok=false) + volverlinea (P1_sigue_en_linea=false): causa → roja determinista → arreglo; el diagnóstico por subagente se cortó con el relevo: rehacer
+- luego: S-15 Fénix reempieza de cero, S-16 sd sin firma, S-7 (5 hallazgos de frío), V-3, S-14
+- NOVEDADES: cada rama de app lleva su bloque <!-- APK --> (marca en su propia línea; ojo con el ejemplo del encabezado) y pasa el anterior al historial
+- bloqueos: Kotlin no compila en local; push directo de herramientas a NEXOCHAT solo como merge [skip ci]
 ## F (F4-21dic session_011rdCWVLBzMzPRg8hVbPnCJ sale 21-12 ~10:00 UTC, 148k)
 - F-11a HECHA: APK 3592 (dada al dueño).
 - V-1/V-2: claude/s20-f1sim3 b226b22 (S5 verde local: la prueba arranca a 120 s, latido sin force respeta PRES_FRESH). Sin rev/*: turno era de S (rev/ce780f3 publicándose). SIGUIENTE: checkout y `subir.js revisar` (toma turno)

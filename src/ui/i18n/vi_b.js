@@ -765,6 +765,12 @@ export default {
   prof_photoq_alta: "Cao",
   prof_photoq_ahorro: "Tiết kiệm dữ liệu",
   vis_off_aviso: "Dịch vụ đang tắt: khi đóng ứng dụng bạn sẽ không nhận tin nhắn cho đến khi mở NEXO hoặc bật lại.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Không đọc được dữ liệu đã lưu",
+  lock_atrest_lost_body: "Khóa mã hóa dữ liệu đã lưu trên điện thoại này đã bị mất. Cho đến khi bạn chọn, tin nhắn mới vẫn hiển thị nhưng không được lưu trên điện thoại. Bạn có thể thử lại hoặc bắt đầu lại; nếu bắt đầu lại, dữ liệu đã lưu trước đó sẽ không đọc được nữa.",
+  lock_atrest_lost_retry: "Thử lại",
+  lock_atrest_lost_reset: "Bắt đầu lại",
+  lock_atrest_lost_confirm: "Dữ liệu đã lưu trước đó trên điện thoại này sẽ không bao giờ đọc được nữa (được để riêng và không tự xóa). Bắt đầu lại?",
   chat_late: "Đến muộn",
   envio_no_entregado: "Chưa gửi được",
   envio_reintentar: "Thử lại",

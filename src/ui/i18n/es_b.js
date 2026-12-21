@@ -765,6 +765,12 @@ export default {
   prof_photoq_alta: "Alta",
   prof_photoq_ahorro: "Ahorro de datos",
   vis_off_aviso: "Servicio apagado: con la app cerrada no recibes mensajes hasta que abras NEXO o lo enciendas.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "No se pueden leer tus datos guardados",
+  lock_atrest_lost_body: "Se perdió la clave que cifra los datos guardados en este teléfono. Hasta que elijas, los mensajes nuevos se ven pero no se guardan en el teléfono. Puedes reintentar o empezar de nuevo; si empiezas de nuevo, lo guardado antes quedará ilegible.",
+  lock_atrest_lost_retry: "Reintentar",
+  lock_atrest_lost_reset: "Empezar de nuevo",
+  lock_atrest_lost_confirm: "Lo guardado antes en este teléfono quedará ilegible para siempre (se guarda aparte y no se borra solo). ¿Empezar de nuevo?",
   chat_late: "Llegó tarde",
   envio_no_entregado: "No entregado",
   envio_reintentar: "Reintentar",

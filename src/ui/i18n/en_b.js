@@ -764,6 +764,12 @@ export default {
   prof_photoq_alta: "High",
   prof_photoq_ahorro: "Data saver",
   vis_off_aviso: "Service off: with the app closed you won't get messages until you open NEXO or turn it on.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Your saved data can't be read",
+  lock_atrest_lost_body: "The key that encrypts the data saved on this phone was lost. Until you choose, new messages are shown but not saved on the phone. You can retry or start over; if you start over, what was saved before will become unreadable.",
+  lock_atrest_lost_retry: "Retry",
+  lock_atrest_lost_reset: "Start over",
+  lock_atrest_lost_confirm: "What was saved before on this phone will become unreadable forever (it's kept aside and never deleted on its own). Start over?",
   chat_late: "Arrived late",
   envio_no_entregado: "Not delivered",
   envio_reintentar: "Retry",

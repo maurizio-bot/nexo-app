@@ -327,6 +327,16 @@ var _persistTimers = new Map();
 // («enviando») y la vuelta de reenvío la veía pendiente para siempre (y tras reiniciar la app se mandaba otra vez). Aquí vive cada
 // lista hasta que llega al disco, aunque la caché la suelte; las lecturas la prefieren al archivo.
 var _unsaved = new Map(); // cid → lista aún sin escribir
+// P7·S-4 a2 (CONF validador w3): al volver la clave del cifrado en reposo tras «DEK perdida» (Reintentar o Empezar de nuevo, app_lock
+// avisa con 'nexo:atrest:back'), lo recibido mientras tanto (en memoria, sin escribir: los reintentos de abajo ya se habían rendido)
+// se guarda ya, con la DEK que haya ahora
+export function vaultRetryUnsaved() {
+  var n = 0;
+  _unsaved.forEach(function(list, cid) { var rt = _msgRetry.get(cid); if (rt) { clearTimeout(rt.timer); _msgRetry.delete(cid); } _writeMessagesFile(cid); n++; });
+  if (n) console.log('[VaultManager] cifrado en reposo de vuelta: guardando lo pendiente de ' + n + ' chat(s)'); // i18n-ok: registro
+  return n;
+}
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('nexo:atrest:back', function() { try { vaultRetryUnsaved(); } catch (e) {} });
 var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
 function _persistMessages(contactNexoId, messages, immediate) {

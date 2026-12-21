@@ -184,6 +184,7 @@ export function initAppLock(opts) {
     });
     _call('atRestStatus').then(function(r) {
       _atRest = r ? !!r.active : null;
+      if (r && r.perdida) _avisoPerdida(); // P7·S-4 a2: «DEK perdida» al abrir la app
       console.log('[LOCK] Cifrado en reposo: ' + (_atRest === null ? 'sin datos' : _atRest ? 'activo' : 'NO disponible') + (r && r.migration ? '; migración: ' + r.migration : ''));
       // La migración de los archivos de antes va en segundo plano: su resultado, un poco después
       if (r && r.migration === 'en curso') setTimeout(function() { _call('atRestStatus').then(function(r2) { if (r2) console.log('[LOCK] Cifrado en reposo; migración: ' + r2.migration); }); }, 20000);
@@ -201,6 +202,7 @@ export function initAppLock(opts) {
       pl.addListener('onAtRestError', function(ev) {
         console.warn('[LOCK] Cifrado en reposo no disponible: no se guardó ' + ((ev && ev.file) || '?') + ' en claro; se reintenta');
         var first = _atRest !== false; _atRest = false; renderSecuritySection();
+        if (ev && ev.perdida) { _avisoPerdida(); return; } // P7·S-4 a2: no es pasajero, el usuario elige
         if (first && _toast) _toast(t('prof_lock_atrest_off', '⚠️ El cifrado de los datos en este teléfono no está disponible.'));
       });
     } catch (e) {}
@@ -208,6 +210,42 @@ export function initAppLock(opts) {
   if (_pl()) listen(); else setTimeout(listen, 300);
 }
 
+
+// P7·S-4 a2 (A38, 21-12; diseño APR b2066ca + CONF 277b8d17 v1, FOCO 0): «DEK perdida» (falta la clave guardada y hay datos cifrados,
+// o la llave del teléfono quedó invalidada). El nativo sigue cerrado (nada en claro ni clave nueva) hasta que el usuario elige; la
+// mensajería sigue (lo nuevo se ve; no se guarda hasta elegir). Aviso que se queda (no toast) con la causa en texto llano: «Reintentar» o «Empezar de nuevo» (con confirmación:
+// lo de antes queda ilegible; se aparta, no se borra). Uno a la vez; se cierra solo al elegir.
+// w3: lo que llegó mientras tanto (en memoria) se guarda ya (vault_messages escucha 'nexo:atrest:back')
+function _atRestBack() { try { window.dispatchEvent(new CustomEvent('nexo:atrest:back')); } catch (e) {} }
+function _avisoPerdida() {
+  if (typeof document === 'undefined' || document.getElementById('nexo-atrest-lost')) return;
+  console.warn('[LOCK] Cifrado en reposo: DEK perdida; aviso con elección del usuario'); // i18n-ok: registro
+  var o = document.createElement('div'); o.id = 'nexo-atrest-lost'; o.className = 'nx-ask-overlay'; o.setAttribute('role', 'alertdialog');
+  o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px';
+  var c = document.createElement('div'); c.className = 'nx-ask-card';
+  c.style.cssText = 'background:var(--bg-panel,#1e1e1e);color:var(--text,#fff);border-radius:14px;padding:18px;max-width:420px;width:100%';
+  var h = document.createElement('h3'); h.textContent = t('lock_atrest_lost_title', 'No se pueden leer tus datos guardados');
+  var p = document.createElement('p'); p.textContent = t('lock_atrest_lost_body', 'Se perdió la clave que cifra los datos guardados en este teléfono. Hasta que elijas, los mensajes nuevos se ven pero no se guardan en el teléfono. Puedes reintentar o empezar de nuevo; si empiezas de nuevo, lo guardado antes quedará ilegible.');
+  var row = document.createElement('div'); row.className = 'nx-ask-actions';
+  var bR = document.createElement('button'); bR.className = 'nx-btn'; bR.id = 'nexo-atrest-retry'; bR.textContent = t('lock_atrest_lost_retry', 'Reintentar');
+  var bE = document.createElement('button'); bE.className = 'nx-btn nx-btn-primary'; bE.id = 'nexo-atrest-reset'; bE.textContent = t('lock_atrest_lost_reset', 'Empezar de nuevo');
+  var close = function() { try { o.remove(); } catch (e) {} };
+  bR.addEventListener('click', function() {
+    _call('atRestReintentar').then(function(r) {
+      if (r && r.ok) { _atRest = true; close(); renderSecuritySection(); _atRestBack(); }
+      else if (_toast) _toast(t('prof_lock_atrest_off', '⚠️ El cifrado de los datos en este teléfono no está disponible.'));
+    });
+  });
+  bE.addEventListener('click', function() {
+    var ok = false; try { ok = window.confirm(t('lock_atrest_lost_confirm', 'Lo guardado antes en este teléfono quedará ilegible para siempre (se guarda aparte y no se borra solo). ¿Empezar de nuevo?')) === true; } catch (e) { ok = false; }
+    if (!ok) return;
+    _call('atRestEmpezarDeNuevo').then(function(r) {
+      _atRest = !!(r && r.ok); close(); renderSecuritySection(); if (_atRest) _atRestBack();
+    });
+  });
+  row.appendChild(bR); row.appendChild(bE); c.appendChild(h); c.appendChild(p); c.appendChild(row); o.appendChild(c);
+  (document.body || document.documentElement).appendChild(o);
+}
 
 // 3148/3150 (Fénix Entorno, oculto): vetar una recuperación exige un desbloqueo de verdad. Dueño 16-11 (opción 1): el de NEXO si
 // está activado y, si no, el bloqueo de pantalla del teléfono (huella, cara, patrón o PIN del sistema: biometricAuth ya admite el
