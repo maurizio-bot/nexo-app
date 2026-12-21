@@ -56,8 +56,22 @@ function decidir(entrada) {
   return null;
 }
 
+// R12 (dueño 21-12: una sola S y una sola F siempre): abrir la sucesora deja una marca en .git; con la marca, otra sucesora se niega y el
+// turno no termina (Stop) hasta archivar (archive_session la quita). Así la anterior queda archivada en el mismo turno del relevo.
+function marca(cwd) { try { return require('path').join(require('path').resolve(cwd, sh('git rev-parse --git-dir', cwd)), 'nexo_relevo.json'); } catch (e) { return null; } }
+function marcaViva(cwd) { const m = marca(cwd); if (!m) return false; try { return Date.now() - JSON.parse(fs.readFileSync(m, 'utf8')).at < 6 * 3600e3; } catch (e) { return false; } }
 function manejar(entrada) {
-  const no = decidir(entrada);
+  entrada = entrada || {};
+  const cwd = entrada.cwd || process.cwd();
+  if (entrada.hook_event_name === 'Stop') {
+    return marcaViva(cwd) ? { decision: 'block', reason: 'CANDADO DE RELEVO: abriste la sucesora y no te archivaste: archive_session de esta sesión en este mismo turno (una sola S y una sola F).' } : null;
+  }
+  let no = decidir(entrada);
+  if (!no && /create_session$/.test(entrada.tool_name || '') && marcaViva(cwd)) no = 'ya abriste una sucesora en este relevo: no se abre otra (una sola por frente); archívate.';
+  if (!no && HERR.test(entrada.tool_name || '')) {
+    const m = marca(cwd);
+    if (m) { try { if (/create_session$/.test(entrada.tool_name)) fs.writeFileSync(m, JSON.stringify({ at: Date.now() })); else fs.rmSync(m, { force: true }); } catch (e) { /* sin disco: no estorba */ } }
+  }
   if (!no) return null;
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: 'CANDADO DE RELEVO: ' + no } };
 }

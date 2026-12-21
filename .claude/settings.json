@@ -36,6 +36,17 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_relevo.js\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   },
   "permissions": {
