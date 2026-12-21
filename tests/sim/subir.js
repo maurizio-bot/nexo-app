@@ -113,6 +113,21 @@ if (modo === 'tren') {
     const r = T.armar(entradas, (s7) => {
       try { sh('git merge -q --no-ff --no-edit ' + porSha[s7]); return true; } catch (e) { try { sh('git merge --abort'); } catch (y) { /* */ } return false; }
     });
+    // FOCO 22 (2): zona sobre el árbol combinado; si sale roja, bisección por ítem (tren.aislarRojos): sale solo el culpable y el tren
+    // sigue con el resto (cada zona en su worktree aparte sobre NEXOCHAT). TREN_SIN_ZONA=1 solo para sus pruebas.
+    if (r.dentro.length && process.env.TREN_SIN_ZONA !== '1') {
+      const RZ = require('./roja_zona');
+      const pasa = (l) => RZ.enWorktree(sh, MAIN, 'origin/NEXOCHAT', (d) => {
+        for (const s7 of l) execSync('git merge -q --no-ff --no-edit ' + porSha[s7], { cwd: d, stdio: 'ignore' });
+        console.log('zona del tren con: ' + (l.join(' ') || '(nada)')); return RZ.zonaReal(d, 'origin/NEXOCHAT', path.join(MAIN, 'tests/sim/builds/zona_cache.json')).ok;
+      });
+      const b = T.aislarRojos(r.dentro, pasa);
+      if (b.baseRoja) no('la zona de NEXOCHAT sola ya sale roja: se arregla NEXOCHAT primero (no se saca a ningún ítem del tren)');
+      if (b.fuera.length) {
+        r.fuera = r.fuera.concat(b.fuera); r.dentro = b.dentro;
+        sh('git reset -q --hard origin/NEXOCHAT'); for (const s7 of r.dentro) sh('git merge -q --no-ff --no-edit ' + porSha[s7]);
+      }
+    }
     console.log(T.lista(r));
     if (!r.dentro.length) { console.log('✗ TREN VACÍO: ningún ítem entra.'); process.exit(1); }
     console.log('✓ tren de ' + r.dentro.length + ' ítem(s): ' + sh('git rev-parse --short=7 HEAD'));
