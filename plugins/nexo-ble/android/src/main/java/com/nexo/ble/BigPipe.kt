@@ -76,3 +76,18 @@ class BigRecCheck(private val p: BigPipe, private val id: String, from: Long) {
         verified += size; n++; have = 0
     }
 }
+
+/** CAMBIOS m3: lo que decide el final del receptor y «tengo el .enc», sin el plugin (pruebas JVM). */
+object BigFin {
+    enum class Fin { NADA, INSTALAR, ESPERA_H, PONER_H }
+    /** Marca «.enc de tubería a medias»: tras morir el proceso no se da por bueno y la app prepara de nuevo (clave y corrida nuevas, n4). */
+    fun marca(enc: File) = File(enc.path + ".pipe")
+    fun tengo(enc: File, escribiendo: Boolean) = enc.exists() && !escribiendo && !marca(enc).exists()
+    /** Tras recibir (trasRecibir) o al llegar el h: sin h pendiente → instalar solo tras recibir; con h pendiente → ponerlo o esperarlo. */
+    fun decidir(esperaH: Boolean, h: String?, trasRecibir: Boolean): Fin = when {
+        esperaH && h != null -> Fin.PONER_H
+        esperaH -> if (trasRecibir) Fin.ESPERA_H else Fin.NADA
+        trasRecibir -> Fin.INSTALAR
+        else -> Fin.NADA
+    }
+}
