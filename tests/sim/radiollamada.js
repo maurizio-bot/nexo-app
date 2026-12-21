@@ -148,9 +148,11 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   radio.unblock(nat.B, nat.C);
   const rel = P.A.win.bleInterface.relay;
   const rutaCporB = () => { const rt = rel.routes.get(id('C')); return !!(rt && rt.via === id('B')); };
-  r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 60000);
-  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
+  // La ruta se provoca como en la vida real: A escribe a C sin alcanzarla → pide camino → B se conecta con C de paso y contesta
   await openChatWith(P.A, 'C');
+  await sendText(P.A, 'camino');
+  r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 120000); // B puede tener la conexión de paso con C en pausa de 1 min (ble_relay_pass.js)
+  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
   radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
   await waitFor(() => !rutaCporB(), 20000);
   rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() }));
