@@ -25,11 +25,7 @@ import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitu
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
-<<<<<<< HEAD
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
-=======
-import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
->>>>>>> parent of b5c0283 (Escaneo del usuario con dueños: «Agregar», «Buscar a…» y la recuperación de Fénix ya no se cortan la búsqueda entre sí (s21-fx-dueños))
 // s20-uoff u3: texto del aviso de servicio apagado por el usuario (sin vigilancia ni toque FCM, no llegan mensajes con la app cerrada)
 export function _visOffText() { return t('vis_off_aviso', 'Servicio apagado: con la app cerrada no recibes mensajes hasta que abras NEXO o lo enciendas.'); }
 
@@ -517,7 +513,7 @@ export const BLE_UI_METHODS = {
     self._autoScanActive = false; // escaneo del usuario
     self._userScanWanted = Date.now() + 20000;
     // Build 2838: con filtro NEXO siempre (el controlador descarta el ruido de una multitud antes de llegar a la app)
-    return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'usuario' }).then(function(r) {
+    return scanPedir('agregar', 0, function() { return _safeNativeCall(self.nativePlugin, 'startScan', { filtered: true, who: 'usuario' }); }).then(function(r) {
       if (r && r.started === false) {
         if (!(Number(r.retryInMs) > 0)) { try { _showToast(t('scan_unsupported', 'Este teléfono no puede buscar por Bluetooth ahora mismo.'), 'warn'); } catch (e) {} return; }
         var w = Number(r.retryInMs) || 0;
@@ -539,7 +535,7 @@ export const BLE_UI_METHODS = {
     var self = this;
     if (self.isScanning) {
       if (_hasNativeMethod(self.nativePlugin, 'stopScan')) {
-        return _safeNativeCall(self.nativePlugin, 'stopScan', { who: 'usuario' }).then(function() {
+        return scanSoltar('agregar', function() { return _safeNativeCall(self.nativePlugin, 'stopScan', { who: 'usuario' }); }).then(function() { // s21-fx-dueños: no corta a «Buscar a…» ni a la recuperación
           self.isScanning = false;
           self.updateScanButton();
           self.updateStatus();
