@@ -22,19 +22,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
+- Arreglado: tras dejar la app un buen rato en segundo plano, ya no ves «en línea» a quien no lo está, y tus mensajes no esperan por un camino de internet que dejó de responder.
+- Arreglado: con la app abierta, tus contactos por internet ya no aparecen y desaparecen cada pocos minutos.
 </es-419>
 <it-IT>
-- A schermo spento, Bluetooth e relay internet notano prima se l'altro non risponde più.
+- Risolto: dopo aver lasciato l'app a lungo in background, non vedi più «online» chi non lo è, e i tuoi messaggi non aspettano una strada internet che ha smesso di rispondere.
+- Risolto: con l'app aperta, i tuoi contatti via internet non appaiono e scompaiono più ogni pochi minuti.
 </it-IT>
 <en-US>
-- With the screen off, Bluetooth and internet relays notice sooner when the other side stops responding.
+- Fixed: after leaving the app in the background for a while, you no longer see someone as "online" when they are not, and your messages no longer wait on an internet route that stopped responding.
+- Fixed: with the app open, your internet contacts no longer drop off and come back every few minutes.
 </en-US>
 <pt-BR>
-- Com a tela apagada, Bluetooth e relés de internet percebem antes quando o outro parou de responder.
+- Corrigido: depois de deixar o app muito tempo em segundo plano, você não vê mais «online» quem não está, e suas mensagens não esperam por um caminho de internet que parou de responder.
+- Corrigido: com o app aberto, seus contatos pela internet não somem e voltam mais a cada poucos minutos.
 </pt-BR>
 <fr-FR>
-- Écran éteint, le Bluetooth et les relais internet remarquent plus vite que l'autre ne répond plus.
+- Corrigé : après avoir laissé l'app longtemps en arrière-plan, tu ne vois plus « en ligne » quelqu'un qui ne l'est pas, et tes messages n'attendent plus un chemin internet qui ne répond plus.
+- Corrigé : app ouverte, tes contacts par internet ne disparaissent plus et ne reviennent plus toutes les quelques minutes.
 </fr-FR>
 <!-- /APK -->
 
