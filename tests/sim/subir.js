@@ -233,9 +233,10 @@ if (modo === 'revisar' || modo === 'previa') {
   console.log('✓ revisión verde: ' + r.run.head_branch + ' #' + r.run.run_number);
   { const d7 = String(r.run.head_sha || '').slice(0, 7); if (require('./rev_descartes').descartadasRepo(sh).has(d7)) no('rev/' + d7 + ' está DESCARTADA en docs/APROBACIONES.md: no se publica (B17b).'); }
   sh('git fetch -q origin NEXOCHAT');
-  const trae = traeCodigo();
-  if (trae.length) no('NEXOCHAT trae cambios de código desde la base común (' + trae.slice(0, 5).join(', ') + '): `subir.js revisar` otra vez con eso dentro');
-  const h = HU.huella(ROOT), antes = sh('git rev-parse HEAD');
+  // 21-12 (dueño): solo niega si NEXOCHAT trae código de la APP (o NOVEDADES); pruebas/herramientas/docs/.claude se juntan y se publica el verde
+  const trae = sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.esApp);
+  if (trae.length) no('NEXOCHAT trae cambios de código de la app desde la base común (' + trae.slice(0, 5).join(', ') + '): `subir.js revisar` otra vez con eso dentro');
+  const h = HU.huellaApp(ROOT), antes = sh('git rev-parse HEAD');
   // B4 (dueño 10-12): lo que no toca la app (pruebas, docs, herramientas, CI) no genera APK: el commit que llega a NEXOCHAT lleva [skip ci]
   const cambia = sh('git diff --name-only origin/NEXOCHAT HEAD').split('\n').filter(Boolean);
   const sinApk = cambia.length > 0 && cambia.every(noEsApp);
@@ -259,7 +260,7 @@ if (modo === 'revisar' || modo === 'previa') {
   if (alDia) { if (sinApk !== skip) sh('git commit -q --allow-empty -m ' + JSON.stringify(msg)); } else {
     try { sh('git merge -q --no-ff -m ' + JSON.stringify(msg) + ' origin/NEXOCHAT'); } catch (x) { try { sh('git merge --abort'); } catch (y) { /* */ } no('el merge con NEXOCHAT choca'); }
   }
-  if (HU.huella(ROOT) !== h) { sh('git reset -q --hard ' + antes); no('tras juntar NEXOCHAT el árbol ya no es el revisado'); }
+  if (HU.huellaApp(ROOT) !== h) { sh('git reset -q --hard ' + antes); no('tras juntar NEXOCHAT la app ya no es el revisado'); }
   if (sinApk) console.log('(no toca la app: ' + cambia.length + ' archivo(s) de pruebas/docs/herramientas → [skip ci], sin APK)');
   empujar('NEXOCHAT', 'publicar', r.run.head_branch, sinApk);
   })();
