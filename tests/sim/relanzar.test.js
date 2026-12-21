@@ -35,4 +35,24 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
   assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], null).ok, true, 'sin mapa no niega');
   assert.strictEqual(RL.tocaRojo([], ['src/ui/otra.js'], mapa).ok, true, 'sin rojas conocidas no niega');
   assert.strictEqual(RL.tocaRojo(['nueva.js'], ['src/ui/otra.js'], mapa).ok, true, 'roja fuera del mapa no niega'); }
-console.log('RELANZAR ' + JSON.stringify({ resultado: 'OK' }));
+// e2 parte 2: las rojas salen del log del CI («--- <nombre> (final de la salida) ---» de ci.js) → guion de la prueba (args[0] en ci.js)
+{ const RL = require('./relanzar');
+  const src = "  { name: 'uno \\'dos\\' (x)', args: ['synclink.js'], tag: 'S' },\n  { name: 'otra', args: ['lpvida.js', 'S3'], tag: 'L' },\n";
+  const log = '2026 ✗ otra (3 s)\n--- uno \'dos\' (x) (final de la salida) ---\nfoo\n--- otra (final de la salida) ---\n--- desconocida (final de la salida) ---\n';
+  assert.deepStrictEqual(RL.rojasDeLog(log, src), ['synclink.js', 'lpvida.js'], 'rojas del log, sin repetir; las que no están en ci.js no cuentan');
+  assert.deepStrictEqual(RL.rojasDeLog('Todas las pruebas pasaron', src), []);
+  // rojoPrevio: el último rev/* ROJO de los commits de la rama (no el de HEAD) y sus rojas, leídas de los trabajos fallidos
+  (async () => {
+    const runs = { s1: [{ id: 11, head_branch: 'rev/s1', head_sha: 's1', status: 'completed', conclusion: 'failure', run_number: 5, created_at: '2026-12-21T01:00:00Z' }],
+      s2: [{ id: 12, head_branch: 'rev/s2', head_sha: 's2', status: 'completed', conclusion: 'success', run_number: 6, created_at: '2026-12-21T00:00:00Z' }] };
+    const io = { runsDe: async (s) => runs[s] || [], jobsDe: async (id) => (id === 11 ? [{ id: 99, conclusion: 'failure' }, { id: 98, conclusion: 'success' }] : []),
+      logDe: async (j) => (j === 99 ? '--- otra (final de la salida) ---' : ''), ciSrc: src };
+    const r = await RL.rojoPrevio(['s2', 's1'], io);
+    assert.deepStrictEqual(r, { sha: 's1', run: 5, rojas: ['lpvida.js'] });
+    assert.strictEqual(await RL.rojoPrevio(['s2'], io), null, 'sin rojo en la rama → null');
+    // cableado: subir.js revisar usa tocaRojo con rojoPrevio antes de empujar a rev/*
+    const sub = require('fs').readFileSync(require('path').join(__dirname, 'subir.js'), 'utf8'), iRev = sub.lastIndexOf("empujar('rev/'");
+    const iT = sub.lastIndexOf('.tocaRojo('), iP = sub.lastIndexOf('.rojoPrevio(');
+    assert.ok(iP > 0 && iT > iP && iT < iRev, 'subir.js revisar debe negar con relanzar.tocaRojo(rojoPrevio) antes de empujar a rev/*');
+    console.log('RELANZAR ' + JSON.stringify({ resultado: 'OK' }));
+  })().catch((e) => { console.error(e); process.exit(1); }); }
