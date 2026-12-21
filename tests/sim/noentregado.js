@@ -3,6 +3,7 @@
 // «Llegó tarde» (F-11a), nunca al final. Lo de menos de 24 h sí se reenvía solo.
 // Camino real: A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales). A se queda SIN RED,
 // escribe VIEJO (con su reloj 25 h atrás solo al escribirlo: es como si llevara 25 h en cola) y NUEVO (ahora), y vuelve la red.
+// Antes de volver la red, A cierra y vuelve a abrir la app sin red (en la vida real, 25 h: nada sigue en vuelo).
 //  N1  NUEVO llega solo a B;
 //  N2  VIEJO NO llega solo (se espera NUEVO + 25 s);
 //  N3  la burbuja de VIEJO en A dice «No entregado» con el botón «Reintentar» a la vista (sin tocar nada);
@@ -98,6 +99,10 @@ const HORAS25 = 25 * 3600 * 1000;
   try { sendText(A, VIEJO); } finally { A.win.Date.now = realNow; }
   await sleep(1500);
   sendText(A, NUEVO); await sleep(2000);
+  // Como en la vida real (25 h sin red): lo que estaba en vuelo ya no lo está; la app de A se cerró y se vuelve a abrir, aún sin red
+  A.win.close(); A.native.destroyActivity(); await sleep(1500); A.native.load();
+  await boot(A); await openChatWith(A, ['B', 'A']); await sleep(1500);
+  r.A_reabre = true;
   const enB = async (t) => (await B.win.vaultLoadMessages(idA)).find((m) => !m._own && m.content === t) || null;
   online(A);
   r.N1_nuevo_llega_s = await waitFor(async () => !!(await enB(NUEVO)), 90000);
