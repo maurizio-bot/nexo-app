@@ -7,18 +7,25 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
+- Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
 </es-419>
+<it-IT>
+- Sicurezza: se il telefono perde la chiave che cifra i dati salvati, l'app non la cambia più in silenzio: ti avvisa e scegli tra «Riprova» e «Ricomincia».
+- Finché non scegli, i nuovi messaggi si vedono ma non vengono salvati; quanto salvato prima resta da parte e non si cancella da solo.
+</it-IT>
+<en-US>
+- Security: if the phone loses the key that encrypts your saved data, the app no longer replaces it silently: it warns you and you choose "Retry" or "Start over".
+- Until you choose, new messages are shown but not saved; what was saved before is set aside and not deleted on its own.
+</en-US>
+<pt-BR>
+- Segurança: se o telefone perder a chave que cifra seus dados salvos, o app não a troca mais em silêncio: avisa você e você escolhe entre «Tentar de novo» e «Recomeçar».
+- Enquanto você não escolhe, as mensagens novas aparecem mas não são salvas; o que foi salvo antes fica separado e não é apagado sozinho.
+</pt-BR>
+<fr-FR>
+- Sécurité : si le téléphone perd la clé qui chiffre tes données enregistrées, l'app ne la remplace plus en silence : elle te prévient et tu choisis entre « Réessayer » et « Recommencer ».
+- Tant que tu n'as pas choisi, les nouveaux messages s'affichent mais ne sont pas enregistrés ; ce qui était enregistré avant est mis de côté et n'est pas effacé tout seul.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
