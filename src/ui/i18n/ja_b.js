@@ -561,8 +561,6 @@ export default {
   fx3_pin_bad: "PIN は8〜12桁の数字にしてください",
   fx3_pin_weak: "推測されにくいPINを選んでください（連続した数字や同じ数字の繰り返しは不可）",
   fx3_pin_guess: "このPINは日付やよくある並びに見え、推測されやすいです。変更をおすすめしますが、決めるのはあなたです。",
-  fx3_pin_short: "連絡先が1人だけの場合、10桁以上のPINのほうがアカウントをずっと強く守れます。連絡先が預かっているものを誰かが手に入れても、PINを当てるのが100倍難しくなります。長くすることをおすすめしますが、決めるのはあなたです。",
-  fx3_pin_short_g: "10桁以上のPINのほうがアカウントをずっと強く守れます。当てるのが100倍難しくなります。長くすることをおすすめしますが、決めるのはあなたです。",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",

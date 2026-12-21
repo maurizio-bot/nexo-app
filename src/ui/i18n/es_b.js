@@ -562,8 +562,6 @@ export default {
   fx3_pin_bad: "El PIN debe tener de 8 a 12 cifras",
   fx3_pin_weak: "Elige un PIN más difícil de adivinar (no secuencias ni cifras repetidas)",
   fx3_pin_guess: "Ese PIN parece una fecha o una combinación muy común: es fácil de adivinar. Te recomendamos cambiarlo, pero tú decides.",
-  fx3_pin_short: "Con un solo contacto, un PIN de 10 cifras o más protege mucho mejor tu cuenta: si alguien consigue lo que guarda tu contacto, adivinarlo le costaría 100 veces más. Te recomendamos alargarlo, pero tú decides.",
-  fx3_pin_short_g: "Un PIN de 10 cifras o más protege mucho mejor tu cuenta: a quien intente adivinarlo le costaría 100 veces más. Te recomendamos alargarlo, pero tú decides.",
   fx3_pin_distinto: "Usa un PIN distinto al de desbloqueo de tu teléfono.",
   copia_kw_aviso: "Tu copia en Google está sin actualizar y con protección reducida hasta que crees tu PIN de Fénix o reúnas a tus guardianes.",
   copia_kw_aviso_t: "Crea tu PIN de Fénix",

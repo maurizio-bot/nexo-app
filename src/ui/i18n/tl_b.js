@@ -561,8 +561,6 @@ export default {
   fx3_pin_bad: "Dapat 8 hanggang 12 digit ang PIN",
   fx3_pin_weak: "Pumili ng PIN na mas mahirap hulaan (walang sunod-sunod o paulit-ulit na digit)",
   fx3_pin_guess: "Mukhang petsa o napakakaraniwang kumbinasyon ang PIN na iyon: madaling hulaan. Inirerekomenda naming palitan ito, pero ikaw ang magpapasya.",
-  fx3_pin_short: "Kapag iisa lang ang contact, mas protektado ang account mo sa PIN na 10 digit o higit pa: kung may makakuha ng iniingatan ng contact mo, 100 beses na mas mahirap itong hulaan. Inirerekomenda naming habaan ito, pero ikaw ang magpapasya.",
-  fx3_pin_short_g: "Mas protektado ang account mo sa PIN na 10 digit o higit pa: 100 beses na mas mahirap itong hulaan. Inirerekomenda naming habaan ito, pero ikaw ang magpapasya.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",

@@ -561,8 +561,6 @@ export default {
   fx3_pin_bad: "PIN 8 ila 12 haneli olmalı",
   fx3_pin_weak: "Tahmin etmesi daha zor bir PIN seçin (ardışık veya tekrarlı rakam olmasın)",
   fx3_pin_guess: "Bu PIN bir tarihe ya da çok yaygın bir kombinasyona benziyor: tahmin etmesi kolay. Değiştirmenizi öneririz ama karar sizin.",
-  fx3_pin_short: "Tek bir kişiyle, 10 veya daha fazla haneli bir PIN hesabını çok daha iyi korur: biri kişinin sakladığını ele geçirirse, PIN'i tahmin etmesi 100 kat daha zor olur. Uzatmanı öneririz, ama karar senin.",
-  fx3_pin_short_g: "10 veya daha fazla haneli bir PIN hesabını çok daha iyi korur: tahmin etmek 100 kat daha zor olur. Uzatmanı öneririz, ama karar senin.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
