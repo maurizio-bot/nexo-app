@@ -76,13 +76,20 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   r.falla_en_disco_roto = enDiscoB('falla');
   nB.failSaves = null; // el Keystore «vuelve»: B reintenta la escritura; el ✓✓ llega cuando está en el disco
   r.falla = await medir('falla', 90);
+  // Frío 1: un texto con forma de protocolo que el almacén rechaza A PROPÓSITO (null) no es un fallo del disco: se confirma
+  // como antes; sin ✓✓, el emisor lo reenviaría sin fin y B lo procesaría como nuevo cada vez
+  const sinGuardar = () => logs.filter((l) => /\[B\].*sin guardar en el disco/.test(l)).length;
+  const sg0 = sinGuardar();
+  sendText(A, '{"type":"ping","x":1}');
+  await sleep(15000);
+  r.rechazo_sin_ack = sinGuardar() - sg0;
   // ✓✓ nunca antes del disco (margen: el paso del sondeo)
   const antes = (o) => o.ack_s !== null && (o.disco_s === null || o.ack_s + 0.3 < o.disco_s);
   r.tarde_ack_antes_de_disco = antes(r.tarde);
   r.falla_ack_antes_de_disco = antes(r.falla);
   r.duracion_s = Math.round((Date.now() - t0) / 1000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.tarde.ack_s !== null && !r.tarde_ack_antes_de_disco && !r.falla_ack_con_disco_roto && !r.falla_en_disco_roto && !r.falla_ack_antes_de_disco && r.falla.ack_s !== null && r.falla.disco_s !== null;
+  const ok = r.contactos && r.tarde.ack_s !== null && !r.tarde_ack_antes_de_disco && !r.falla_ack_con_disco_roto && !r.falla_en_disco_roto && !r.falla_ack_antes_de_disco && r.falla.ack_s !== null && r.falla.disco_s !== null && r.rechazo_sin_ack === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ACKGUARDADO ' + JSON.stringify(r)); logs.push('[prueba] ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_acktrasguardar.txt'), logs.join('\n'));
