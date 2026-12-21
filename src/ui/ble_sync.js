@@ -381,6 +381,8 @@ export const ackSync = {
       });
       (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
+    // S-13 (3058): en llamada, el reenvío por Bluetooth espera a colgar (la radio es de la llamada); al colgar, _afterCallRadio avisa y la sincronía vuelve
+    if (send.length && !/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(nx, 'el reenvío de la sincronía')) send = [];
     // 02-12 (diag. S23↔S24 3204 21:36–21:40: las dos apps abren el chat y la sincronía corre 3 veces en 3 s; por internet lo reenviado
     // aún no había llegado y cada vuelta lo mandaba OTRA vez y el cuadre contaba la pérdida otra vez, 12+9+7 por 13 reales; ráfaga
     // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
@@ -455,6 +457,8 @@ export const ackSync = {
       send.sort(function(a, b) { return a.ts - b.ts; });
       send = send.slice(0, MAX_RESEND);
       if (!send.length) return 0;
+      // S-13 (3058): en llamada, lo que sale por Bluetooth espera a colgar (sin apuntarlo como reenviado: al colgar vuelve a salir)
+      if (!/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(k, 'el reenvío de la sincronía')) return 0;
       send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
       while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
       self._syncResentSave();
