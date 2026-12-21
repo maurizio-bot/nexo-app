@@ -87,6 +87,12 @@ object BigFile {
         var n = 0
         (dir.listFiles() ?: emptyArray()).forEach { f ->
             if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+            // CAMBIOS m2: .enc de tubería a medias de un emisor que murió (marca .pipe vieja): se van los dos, el .enc nunca queda sin marca
+            if (f.isFile && f.name.endsWith(".enc.pipe") && now - f.lastModified() > PART_KEEP_MS) {
+                val enc = File(f.path.removeSuffix(".pipe"))
+                if (enc.exists() && enc.delete()) n++
+                if (!enc.exists() && f.delete()) n++
+            }
         }
         return n
     }
@@ -269,6 +275,8 @@ object BigNet {
             }
         } catch (e: Exception) { if (got == 0L) { tmp.delete(); BigFile.okFile(tmp).delete() }; throw e }
         if (chk != null && !chk.done) throw Exception("falta el último registro")
+        // CAMBIOS m1: en tubería, un byte más allá del largo sellado (ya llegado) es un emisor que no cumple: nada se confirma
+        if (chk != null && input.available() > 0) { BigPipe.borrar(tmp); throw Exception("datos de más tras el último registro") }
         val hEsperado = sha ?: pipe?.sha?.invoke()
         if (pipe != null && hEsperado == null) {
             AtRestStore.replaceSynced(BigPipe.hPendFile(tmp)) { it.write(byteArrayOf(1)) }

@@ -186,8 +186,7 @@ internal fun NexoBlePlugin.bigDone(id: String, dir: String, error: String?, espe
 internal val bigTails = java.util.concurrent.ConcurrentHashMap<String, BigTail>()
 internal val bigHs = java.util.concurrent.ConcurrentHashMap<String, String>()   // "emisor|id" → h llegado por la meta E2E de actualización
 private val bigHLock = Any()
-/** Marca «.enc de tubería a medias»: tras morir el proceso bigStatus no lo da por bueno y la app prepara de nuevo (clave y corrida nuevas, n4). */
-internal fun pipeMark(enc: File) = File(enc.path + ".pipe")
+internal fun pipeMark(enc: File) = BigFin.marca(enc)
 
 internal fun bigPipeOf(call: PluginCall, from: String, id: String, recv: File): BigPipe? {
     val p = call.getObject("pipe") ?: return null
@@ -203,10 +202,12 @@ internal fun bigPipeOf(call: PluginCall, from: String, id: String, recv: File): 
 internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, trasRecibir: Boolean) {
     val part = File(recv.path + ".part"); val k = "$from|$id"
     synchronized(bigHLock) {
-        if (BigPipe.esperaH(part)) {
-            val h = bigHs.remove(k) ?: run { if (trasRecibir) bigDone(id, "in", null, esperaH = true); return }
-            if (!BigPipe.ponerH(part, recv, h)) { bigDone(id, "in", "h distinto: borrado"); return }
-        } else if (!trasRecibir) return
+        when (BigFin.decidir(BigPipe.esperaH(part), bigHs[k], trasRecibir)) {
+            BigFin.Fin.NADA -> return
+            BigFin.Fin.ESPERA_H -> { bigDone(id, "in", null, esperaH = true); return }
+            BigFin.Fin.PONER_H -> { if (!BigPipe.ponerH(part, recv, bigHs.remove(k)!!)) { bigDone(id, "in", "h distinto: borrado"); return } }
+            BigFin.Fin.INSTALAR -> {}
+        }
         bigHs.remove(k)
     }
     BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null)
@@ -256,7 +257,7 @@ internal fun NexoBlePlugin.bigAppendImpl(call: PluginCall) {
 
 internal fun NexoBlePlugin.bigStatusImpl(call: PluginCall) {
     val f = BigFile.encFile(bigDir(), call.getString("id") ?: "")
-    call.resolve(JSObject().put("have", f.exists() && !bigWriters.containsKey(BigFile.safeId(call.getString("id") ?: "")) && !pipeMark(f).exists()).put("bytes", if (f.exists()) f.length() else 0))
+    call.resolve(JSObject().put("have", BigFin.tengo(f, bigWriters.containsKey(BigFile.safeId(call.getString("id") ?: "")))).put("bytes", if (f.exists()) f.length() else 0))
 }
 
 internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
