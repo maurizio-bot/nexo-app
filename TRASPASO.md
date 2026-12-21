@@ -15,8 +15,8 @@
 - Lote «tren sin repetir» (FOCO 22/23): (c)+(e1) HECHO 908aebd (relanzar.js; CANDADOS fila 23·3–4). Restan (a) bisección por ítem en subir.js tren, (b)/(d) zona por huella y prueba (fila «pendiente A35» 23·2), (e2) tras rojo solo commit que toque la parte roja, «sin deps» en zona/roja_zona.
 - Zona sobre tren: worktree con node_modules enlazado; PREPUSH_SOLO="a.js|b.js" fuerza pruebas concretas.
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
-- Rama claude/s20-f1sim be80b5e = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
-- PARO: previa niega la roja fc7cfb3: en su árbol APROBACIONES línea 857 vieja tumba la estática aprobaciones.js (SIMULADOR S4 sí falla solo = roja buena). Revisora decide: guarda roja_zona («✗✗» valida) o reescribir rama sobre NEXOCHAT.
+- Rama claude/s20-f1sim2 5553e52 (nueva desde NEXOCHAT por orden de la revisora; f1sim queda atrás) = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
+- Previa de f1sim2 en curso (roja 0c4454b → arreglo 5553e52).
 - Tras el PARO: `subir.js previa` → candado src/,plugins/,.gitignore → revisar → soltar; ZONA OK + rev a la revisora (FOCO 22).
 - Siguiente F1: #10 (medición, solo con cambio de conducta); simulador: cada lote pasa su caso pendiente a run().
 ## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, 244k used 21-12 00:06 UTC: relevo al llegar 250k)
