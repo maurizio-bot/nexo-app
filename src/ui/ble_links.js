@@ -386,7 +386,7 @@ export const BLE_LINK_METHODS = {
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, name || outE.name || '', pk, null);
+      self._nearAddContact(nx, name || outE.name || '', pk, null, true); // la llave se dijo de cerca (outE.pk = kx directo)
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || outE.name || '' });
       return;
     }
@@ -434,7 +434,7 @@ export const BLE_LINK_METHODS = {
     var inv = !!(prev && prev.inv && prev.pk === pk) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && !!info.sealed && _secretOk(info.ic, info.is) && takeInviteCode(info.ic, false));
     var inbox = all.filter(function(x) { return x.id !== nx; });
     // 3248 (decisión C): con su firma comprobada (sg) o sin ella (la tarjeta lo dice), y si sabe abrir lo sellado (sl)
-    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',
@@ -502,7 +502,7 @@ export const BLE_LINK_METHODS = {
     // 3207: llegó de CERCA: se agrega como un teléfono cercano (su dirección y su paquete del kx) y se le contesta por el enlace
     // directo; también por internet si hay (allí, con la misma llave, también queda agregado)
     if (req.near && typeof self._nearAddContact === 'function') {
-      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null));
+      var keysP = Promise.resolve(self._nearAddContact(nx, req.name || '', req.pk, req.dev || null, req.pf === 1)); // S-6: solo con prueba de posesión (pf, ble_near_req) apaga el aviso; sin ella, sigue
       _safeDispatchEvent('nexo:ble:reqIncoming', { count: self._reqStore('nexo_req_in').length });
       if (req.acc) { _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: req.name || '' }); return Promise.resolve(); }
       // 14-12 (diag. 3323): guardar → nativo con su llave → aceptar (ver _nearAddContact)
