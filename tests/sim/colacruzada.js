@@ -134,6 +134,18 @@ function cutOne(nA, nB, dev) {
   r.X2_sin_enlace_codigo = x2;
   r.X2_not_connected = x2 === 'NOT_CONNECTED';
 
+  // 21-12 (S-12, intermitente 7/15 en CI): tras T1 sobrevive UNA de las dos cruzadas según una carrera del desempate «repetido»
+  // (ble_relay.js:729): ~50 % la de A-cliente, ~50 % la de servidor. La rama del servidor era la roja. Se FUERZA aquí: si quedó la de
+  // A-cliente, B marca a A (servidor en A) y se corta la de A-cliente → X1 corre siempre con el servidor como único enlace.
+  if (nA.clients.has(norm(nB.address))) {
+    sinRedial = 'cliente';
+    nB._connectClient(nA);
+    await waitFor(() => nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)), 15000);
+    cutOne(nA, nB, nB.address);
+    await waitFor(() => listosB() >= 1, 15000);
+    await sleep(1500);
+  }
+  r.X1_previo_servidor = !nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress));
   // X1: archivo de A a B; tras su primer trozo se corta solo la conexión por la que va
   const F1 = 'colacruzada1', b64 = Buffer.alloc(30000, 7).toString('base64');
   const dev = (typeof biA._resolveDeviceIdForNexoId === 'function' && biA._resolveDeviceIdForNexoId(idB, true)) || nB.address;
@@ -185,7 +197,7 @@ function cutOne(nA, nB, dev) {
 
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X1_sin_tormenta && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
+  const ok = r.emparejados && r.dos_conexiones && r.X1_previo_servidor && r.X1_cortada === 'servidor' && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X1_sin_tormenta && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_colacruzada.txt'), logs.join('\n'));
   console.log('COLACRUZADA ' + JSON.stringify(r));
