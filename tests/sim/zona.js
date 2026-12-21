@@ -10,6 +10,12 @@ const path = require('path');
 const { spawnSync, execSync } = require('child_process');
 const HU = require('./huella');
 const ROOT = path.resolve(__dirname, '../..');
+// ZONA COMPLETA SOLO EN CI (dueño 21-12): en local solo la prueba de la tarea → `node tests/sim/zona.js <prueba>.js` (una sola, nombrada).
+// Sin argumento o con varias, fuera del CI se niega al momento, antes de tocar nada. La revisión completa es el CI de rev/* (subir.js).
+const SOLO = process.argv.slice(2).filter((a) => !a.startsWith('-')).map((a) => path.basename(a));
+const EN_CI = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
+if (!EN_CI && SOLO.length !== 1) { console.log('✗ zona.js completo solo en CI (dueño 21-12). En local, solo la prueba de tu tarea: node tests/sim/zona.js <prueba>.js'); process.exit(1); }
+if (SOLO.length === 1 && !fs.existsSync(path.join(__dirname, SOLO[0]))) { console.log('✗ la prueba ' + SOLO[0] + ' no existe en tests/sim/'); process.exit(1); }
 require('./zona_deps').asegura(ROOT); // «sin deps» (21-12): contenedor nuevo → instala antes, sin rojo falso
 
 const cambios = execSync('git status --porcelain --untracked-files=all', { cwd: ROOT, encoding: 'utf8' }).split('\n')
@@ -24,12 +30,13 @@ const otra = execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map
 if (otra) { console.log('✗ Ya corre otra zona (pid ' + otra[0] + '): una a la vez (B20). Espérala con `node tests/sim/espera.js` y vuelve a correr esta.'); process.exit(1); }
 const h0 = HU.huella(ROOT);
 let ok = true;
-if (cambios.length) {
-  console.log('Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
+if (cambios.length || SOLO.length === 1) {
+  console.log(SOLO.length === 1 ? 'Zona: solo ' + SOLO[0] + ' (' + cambios.length + ' archivo(s) sin commit)' : 'Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
   // TOPE DE 5 MIN (dueño 12-12 20:05: «zona local con tope de 5 min: solo pruebas de los archivos tocados + compileKotlin +
   // compileTestKotlin; el resto lo corre el CI»): pasada la hora ci.js no empieza ninguna prueba más (CI_TOPE_HASTA); van primero las
   // que ejecutan lo cambiado y las rápidas (orden de prepush). Las que quedan sin correr las corre la revisión del CI (rev/*, 12 partes).
   const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || 5) * 60e3) });
+  if (SOLO.length === 1) { env.PREPUSH_SOLO = SOLO[0]; env.PREPUSH_SIN_CACHE = '1'; delete env.CI_TOPE_HASTA; } // la prueba nombrada corre siempre (sin tope)
   const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit', env });
   ok = r.status === 0;
 } else console.log('Zona: sin código cambiado desde el último commit.');
@@ -89,7 +96,7 @@ if (ok && (kotlinTests.length || cambios.some((c) => /\.kt$|^plugins\/.*\/androi
   else if (kotlin === 'error') { console.log('✗ Kotlin NO compila o una prueba JVM falla (arriba los errores).'); ok = false; }
   else console.log('⚠ KOTLIN SIN COMPILAR (Gradle no bajó sus dependencias): el CI lo compila; revisa a mano los tipos y dilo en el commit.');
 }
-if (!ok) { console.log('✗ ZONA EN ROJO: no hay sello; arreglar y volver a correr node tests/sim/zona.js (el commit de código queda negado).'); process.exit(1); }
+if (!ok) { console.log('✗ ZONA EN ROJO: no hay sello; arreglar y volver a correr node tests/sim/zona.js <prueba>.js (el commit de código queda negado).'); process.exit(1); }
 if (HU.huella(ROOT) !== h0) { console.log('✗ El código cambió mientras corrían las pruebas: sin sello; volver a correr node tests/sim/zona.js.'); process.exit(1); }
 fs.mkdirSync(path.dirname(HU.ZONA(ROOT)), { recursive: true });
 fs.writeFileSync(HU.ZONA(ROOT), JSON.stringify(Object.assign({ huella: h0, at: new Date().toISOString(), archivos: cambios.length }, kotlin ? { kotlin } : {})));
