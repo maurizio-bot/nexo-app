@@ -119,6 +119,7 @@ object AtRestKey {
         // S4: cuenta nueva = sin v3, sin ancla y sin manifiesto (los archivos de la cuenta ya se borraron con AccountMove.wipe)
         try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(V3_ALIAS) } catch (e: Throwable) { }
         try { soltar { true } } catch (e: Throwable) { }
+        AtRestStore.borrarApartados(ctx.filesDir) // frío 2 (h6): lo apartado es de la cuenta borrada
         for (n in listOf(AtRestManifiesto.NOMBRE, AtRestManifiesto.BAK)) try { java.io.File(ctx.filesDir, n).delete() } catch (e: Throwable) { }
     }
 
@@ -132,9 +133,17 @@ object AtRestKey {
         cached?.let { return it }
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getString("dek", null)
-        val alias = prefs.getString("wrap", ALIAS) ?: ALIAS // h2: tras «Empezar de nuevo», la envoltura nueva tiene otro alias
+        var alias = prefs.getString("wrap", ALIAS) ?: ALIAS // h2: tras «Empezar de nuevo», la envoltura nueva tiene otro alias
+        // frío 2 (h5): un alias plantado nunca se usa (generar encima pisaría otra llave del Keystore): falla cerrado sin crear nada
+        if (!AtRestStore.aliasEnvolturaValido(alias, ALIAS)) throw Exception("alias de envoltura no válido")
         if (stored == null && !create) return null
         val ks = AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
+        // frío 2 (h7): sin «dek» y con lo apartado, la DEK nueva no se envuelve con la llave vieja (la de lo apartado se conserva),
+        // aunque «Empezar de nuevo» se quedara a medias antes de guardar el alias nuevo
+        if (stored == null && create && AtRestStore.hayApartado(ctx.filesDir) && AtRestStore.puedeCrearDek(ctx.filesDir) && ks.containsAlias(alias)) {
+            alias = ALIAS + "_" + System.currentTimeMillis()
+            if (!prefs.edit().putString("wrap", alias).commit()) throw Exception("no se pudo guardar la clave")
+        }
         // P7·S-4 a: falta la preferencia pero sigue la llave de envoltura (forget la borra; quien escribe los archivos de la app no puede)
         // y hay datos cifrados en disco = DEK perdida: no se crea otra encima (se perdería todo en silencio); falla cerrado y se avisa
         // P7·S-4 a2 (revisora, nota a1): también sin la llave de envoltura (se perdieron las dos a la vez): lo cifrado ya no se puede abrir y

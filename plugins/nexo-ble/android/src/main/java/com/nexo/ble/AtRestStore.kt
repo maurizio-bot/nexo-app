@@ -71,6 +71,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
          *  procesos y tras reiniciar): si la DEK nueva no se crea, o quien escribe no tiene clave, se falla cerrado y nada va en claro. */
         fun activado(prefDek: Boolean, dir: File): Boolean = prefDek || dir.absolutePath in vistoCifrado || (hayCifrado(dir) || hayApartado(dir)).also { if (it) vistoCifrado.add(dir.absolutePath) }
         fun hayApartado(dir: File): Boolean = (dir.listFiles() ?: emptyArray()).any { it.isDirectory && it.name.startsWith("at_rest_perdido_") }
+        /** Frío 2 (h6): borrar la cuenta quita también lo apartado (datos viejos y la DEK envuelta vieja). */
+        fun borrarApartados(dir: File) { (dir.listFiles() ?: emptyArray()).filter { it.isDirectory && it.name.startsWith("at_rest_perdido_") }.forEach { try { it.deleteRecursively() } catch (e: Throwable) { } }; vistoCifrado.remove(dir.absolutePath) }
+        /** Frío 2 (h5): la pref «wrap» se puede plantar; solo vale el alias propio o el de un «Empezar de nuevo» (base_<dígitos>). */
+        fun aliasEnvolturaValido(a: String, base: String): Boolean = a == base || (a.startsWith(base + "_") && a.length > base.length + 1 && a.substring(base.length + 1).all { it in '0'..'9' })
         /** Solo pruebas: lo que vería otro proceso (o la app tras reiniciar), sin lo visto en memoria. */
         fun olvidarVisto(dir: File) { vistoCifrado.remove(dir.absolutePath) }
         /** P7·S-4 a (v2 validador, (2) revisora): el Keystore que lanza de forma TRANSITORIA (ocupado, servicio reiniciándose) se reintenta
