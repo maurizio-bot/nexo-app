@@ -140,8 +140,8 @@ const { importSrc } = require('./srcmod');
     t.forEach((l, i) => {
       if (/^\s*\/\//.test(l)) return;
       // un stopScan/startScan del usuario fuera de scanSoltar/scanPedir (la llamada nativa va DENTRO de la función que se les pasa)
-      if (/stopScan[^\n]*who:\s*'usuario'/.test(l) && !/scanSoltar\(/.test(l)) malos.push(path.relative(SRC, p) + ':' + (i + 1) + ' stop');
-      if (/startScan[^\n]*who:\s*'usuario'/.test(l) && !/scanPedir\(/.test(l)) malos.push(path.relative(SRC, p) + ':' + (i + 1) + ' start');
+      if (/stopScan[^\n]*who:\s*'usuario'/.test(l) && !/scan(Soltar|Relanzar)\(/.test(l)) malos.push(path.relative(SRC, p) + ':' + (i + 1) + ' stop');
+      if (/startScan[^\n]*who:\s*'usuario'/.test(l) && !/scan(Pedir|Relanzar)\(/.test(l)) malos.push(path.relative(SRC, p) + ':' + (i + 1) + ' start');
     });
   });
   anda(SRC);
