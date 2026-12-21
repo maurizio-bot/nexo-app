@@ -176,10 +176,14 @@ function _compose() {
     // 3200: se lee entero al elegirlo (y se avisa si no se deja leer: antes no pasaba nada); la previa sale de esa copia
     // P3·S3 (#3): el de la galería, antes LIMPIO (sin ubicación ni modelo, como el chat); si no se puede limpiar, se recodifica
     if (vt && f.size && f.size <= BIG_MAX) {
+      // P3·S3 (rojo #3563): la copia leída al elegirlo sigue para recodificar o «Publicar igual» (el File de la galería puede
+      // dejar de leerse al segundo: 3200)
+      var copia = null;
       _readBytes(f).then(function(buf) {
+        try { copia = new File([buf], f.name || 'video', { type: vt, lastModified: f.lastModified }); } catch (e) { copia = new Blob([buf], { type: vt }); copia.name = f.name; }
         return estadoVideoLimpio(new Blob([buf], { type: vt }), propio);
       }).then(function(lim) {
-        if (!lim || !lim.blob) { _recode(f, vt, desc, true); return; }
+        if (!lim || !lim.blob) { _recode(copia || f, vt, desc, true); return; }
         var blob = lim.blob;
         return _blobToB64(blob).then(function(b64) {
           _busy(false);
@@ -210,7 +214,7 @@ function _compose() {
     // códec que su WebView no trae), se dice qué hacer y queda en el registro con su tipo, tamaño, duración y código
     _readBytes(f.slice(0, 64)).then(function() {
       var rep = {};
-      return Promise.resolve(mk(f, undefined, { hdTargetBytes: VID_HD_TARGET, report: rep })).then(function(res) {
+      return Promise.resolve(mk(f, undefined, { hdTargetBytes: VID_HD_TARGET, report: rep, anySize: !!chico })).then(function(res) {
         if (!res || res.tooLong || !res.size) {
           _busy(false);
           if (res && res.tooLong) { _toast(t('est_vid_too_long', 'El video es muy largo para un estado')); return; }
