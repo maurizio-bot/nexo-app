@@ -29,18 +29,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
+- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
 </es-419>
 <it-IT>
 - Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
+- Il simbolo di Wi-Fi Direct ora è quello del Wi-Fi con la parola «Direct».
 </it-IT>
 <en-US>
 - If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
+- The Wi-Fi Direct symbol is now the Wi-Fi symbol with the word "Direct".
 </en-US>
 <pt-BR>
 - Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
+- O símbolo do Wi-Fi Direct agora é o do Wi-Fi com a palavra «Direct».
 </pt-BR>
 <fr-FR>
 - Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
+- Le symbole Wi-Fi Direct est maintenant celui du Wi-Fi avec le mot « Direct ».
 </fr-FR>
 <!-- /APK -->
 
