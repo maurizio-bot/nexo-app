@@ -10,6 +10,7 @@
 //  R13b (revisora) relanzado de «Buscar a…» con otro dueño vivo → solo start; R15b (d1) caducidad = duración pedida, tope 10 min;
 //  R18 (d2) app oculta: la recuperación suelta como hoy y no vuelve a pedir; R19 (d3) el registro no se guarda (arranca vacío).
 //  R17 soltar sin haber pedido, sin otro dueño → se para igual (el «parar» de «Agregar» sobre un escaneo que no apuntó nadie).
+// Roja: sin src/core/scan_usuario.js falla en R0 (y con él, antes del arreglo de los tres sitios, en R12–R18).
 // Uso: node scanusuario.js
 'use strict';
 const fs = require('fs');
