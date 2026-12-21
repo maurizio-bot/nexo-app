@@ -86,7 +86,14 @@ object BigFile {
     fun barrer(dir: File, now: Long = System.currentTimeMillis()): Int {
         var n = 0
         (dir.listFiles() ?: emptyArray()).forEach { f ->
-            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend") || f.name.endsWith(".enc.h")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+            // F-7c (2): el h de 'bh' (BigHs, «<destino>.h») no se repite: se queda mientras su recepción siga viva (.part o .part.hpend
+            // de menos de 24 h); se va con ella, en este barrido o en el siguiente
+            if (f.isFile && f.name.endsWith(".enc.h") && now - f.lastModified() > PART_KEEP_MS) {
+                val part = File(f.path.removeSuffix(".h") + ".part")
+                val viva = listOf(part, BigPipe.hPendFile(part)).any { it.exists() && now - it.lastModified() <= PART_KEEP_MS }
+                if (!viva && f.delete()) n++
+            }
             // CAMBIOS m2: .enc de tubería a medias de un emisor que murió (marca .pipe vieja): se van los dos, el .enc nunca queda sin marca
             if (f.isFile && f.name.endsWith(".enc.pipe") && now - f.lastModified() > PART_KEEP_MS) {
                 val enc = File(f.path.removeSuffix(".pipe"))

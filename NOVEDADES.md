@@ -7,18 +7,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 </es-419>
+<it-IT>
+- File grandi: se lo stesso file arriva due volte insieme, non viene più segnato come danneggiato.
+</it-IT>
+<en-US>
+- Large files: if the same file arrives twice at once, it is no longer marked as damaged.
+</en-US>
+<pt-BR>
+- Arquivos grandes: se o mesmo arquivo chega duas vezes ao mesmo tempo, não é mais marcado como danificado.
+</pt-BR>
+<fr-FR>
+- Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -50,6 +52,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3624 (21-12-2026)
+- Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
+
+### APK 3621 (21-12-2026)
+- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
+- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
 
 ### APK 3616 (21-12-2026)
 - Archivos grandes: el progreso del envío ya no vuelve a cero a mitad de camino.
