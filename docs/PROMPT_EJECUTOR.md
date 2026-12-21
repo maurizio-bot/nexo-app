@@ -26,8 +26,14 @@ CONTEXTO (esto es lo que más cuesta, se cumple a rajatabla):
 - Grep antes que leer código; no releer nada ya leído en la sesión; logs y código ajeno siempre por subagente que devuelve solo la conclusión.
 - Tope por tarea: anota la lectura de `freno_ctx` al reclamar; a los ~60k tokens sobre esa lectura, la tarea se parte en dos en la cola
   o se suelta con el bloqueo concreto escrito Y la rama subida con lo hecho. Una tarea liviana no quema una sesión entera.
-- A los 150k tokens propios (`freno_ctx`): bloque de TRASPASO ≤ 30 líneas, push, abres UNA sucesora con este mismo prompt
-  y te archivas. La sucesora reclama con su nombre y hora; si la vieja no se archivó, el reclamo caducado evita duplicar trabajo.
+- ARRANQUE: la sucesora lee SOLO CLAUDE.md, su cola y docs/TRASPASO.md (su sección). Prohibido leer el historial o los registros
+  de la sesión anterior (list_events/get_event: el gancho lo niega); el estado sale de TRASPASO.md, la cola y la lista del CI.
+- RELEVO (dueño 21-12): a los 150k tokens propios (`freno_ctx`), el relevo se hace al cerrar una tarea, no a mitad (tarea en rev/* o
+  soltada con su nota en la cola). Antes: git status limpio y rama empujada, y reescribes TU sección de docs/TRASPASO.md en NEXOCHAT
+  (formato fijo, máx 20 líneas en total, «## S» y «## F»: tarea actual · rama+sha · último CI (run y resultado) · siguiente paso ·
+  bloqueos; se reescribe, no se acumula; commit [skip ci] solo de ese archivo). El gancho gancho_relevo.js niega create_session y
+  archive_session si falta algo. Luego abres UNA sucesora con este mismo prompt y te archivas. La sucesora reclama con su nombre
+  y hora; si la vieja no se archivó, el reclamo caducado evita duplicar trabajo. Los bloques TRASPASO de las colas ya no se usan.
 
 CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
 0. PRIMERO lo pendiente, con UN solo comando (una línea por rev/*; los tuyos son los anotados en tu cola):
@@ -47,7 +53,7 @@ CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
 4. Arreglo de causa raíz; un parche se dice que es parche en la cola. Orden: usuario, seguridad, robustez, funcionalidad.
    No bajar AES, no reutilizar IV/nonces, no quitar AAD ni firma ni sincronización. Solo tocas las rutas de tu tarea;
    si hace falta otra ruta, se añade a la tarea en la cola antes de tocarla (y se mira que no sea de una tarea reclamada vigente).
-5. En local SOLO la prueba de tu tarea, en primer plano (`node tests/sim/<prueba>.js`): roja antes del arreglo, verde después.
+5. En local SOLO la prueba de tu tarea, en primer plano (`node tests/sim/zona.js <prueba>.js` (una sola prueba nombrada; sin argumento zona.js se niega fuera del CI)): roja antes del arreglo, verde después.
    La zona completa NO se corre en local: la revisión completa es el CI (12 partes, cada una termina aunque otra falle).
    Con tu prueba en verde → commit → push de la rama → `subir.js revisar` (rev/*).
    - Revisión en frío si este comando da más de 0 (cuenta líneas del diff de la app que tocan cifrado, llaves, firmas o red):
