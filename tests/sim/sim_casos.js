@@ -116,7 +116,7 @@ module.exports = [
       w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500); // al día: B avisa (t0)
       w.reloj.saltar(100 * S); rechazar('error: momentáneo (prueba)'); B.net._presTick(); await w.sleep(1500); rechazar(null); // t0+100: no sale
       for (let i = 0; i < 4; i++) { w.reloj.saltar(15 * S); B.net._presTick(); await w.sleep(1500); r.pasos.push(enLinea(w, A, B)); } // ticks de 15 s
-      r.un_rechazo_no_tira = r.pasos.every(Boolean);
+      r.un_rechazo_no_tira = r.pasos.length === 4 && r.pasos.every(Boolean); // sin aviso > 150 s, A lo tiraba (diag. 3536)
       const e = await continuo('error: momentáneo (prueba)');
       r.error_intentos_45s = e.c[3]; r.error_intentos_5min = e.c[19];
       r.error_reintenta_pronto = e.c[3] >= 2;
