@@ -18,7 +18,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 | F-4 | Reintento de grupo hasta que todos confirmen | sin id hallado (¿#77?) | src/…/groups.js, ble_send.js | mensaje de grupo se reintenta hasta «llegó a N de N» | libre | |
 | F-5 | Adjunto por puente: reenvío o marca | F-9 / S10 | por definir al reclamar | adjunto que no cruza el puente se reenvía o queda marcado | verificar | F-9 dado por hecho en APK 3490; confirmar adjuntos |
 | F-6 | Foto por BT en trozos binarios y ventana mayor | ítem 13 (F3.3) | plugins/nexo-ble, src/…/big* | foto de 300 KB por BT en mucho menos de 24 s | libre | |
-| F-7 | Archivo grande en streaming, un solo progreso | F-13 (F13a-2 tubería nativa) | plugins/nexo-ble, src/…/big* | el progreso no vuelve a 0 | en vuelo | claude/g15-f13a2 48d0e5d con CAMBIOS (4 menores) sin cerrar; sin dueño |
+| F-7 | Archivo grande en streaming, un solo progreso | F-13 (F13a-2 tubería nativa) | plugins/nexo-ble, src/…/big* | el progreso no vuelve a 0 | en vuelo | claude/g15-f13a2 48d0e5d con CAMBIOS (4 menores) sin cerrar · reclamada F1-21dic 06:10 UTC (freno 57k) |
 | F-8 | ETA y motivo en la tarjeta de relé | F-19 | src/ui/ | — | dueño | 16-12 dijiste «no se tocan F19 y F28»: ¿se levanta? |
 | F-9 | Fases visibles en el montaje de Wi-Fi Direct | F-29 (parte «montaje WD con progreso fijo 1 %») | src/ui/, PluginWifiDirect.kt | el usuario ve la fase, no un 1 % fijo | dueño | figura como «decisión del dueño pendiente» |
 | F-10 | Motivo «sin voz tras NAT» en la baldosa | sin id hallado | src/…/calls.js, src/ui/ | la baldosa dice por qué no hay voz | libre | diseño visible: el texto lo ve el dueño |
