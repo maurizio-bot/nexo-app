@@ -30,22 +30,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
 - Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
+- Mientras un archivo va por Wi-Fi Direct, el símbolo de conexión del chat cambia al de Wi-Fi Direct; al terminar, vuelve al de Bluetooth.
 </es-419>
 <it-IT>
 - Durante una chiamata via Bluetooth, i messaggi in sospeso per un altro contatto aspettano che riattacchi e partono subito dopo, così la voce non si interrompe.
 - Ciò che non parte in 24 ore resta con ✕: toccala e «Riprova ora» se vuoi che parta.
+- Mentre un file viaggia via Wi-Fi Direct, il simbolo di connessione della chat diventa quello di Wi-Fi Direct; alla fine torna a Bluetooth.
 </it-IT>
 <en-US>
 - During a Bluetooth call, pending messages for another contact wait until you hang up and are sent right after, so the voice does not cut out.
 - Anything not sent within 24 hours shows ✕: tap it and "Try now" to send it.
+- While a file goes over Wi-Fi Direct, the chat connection symbol switches to Wi-Fi Direct; when it ends, it goes back to Bluetooth.
 </en-US>
 <pt-BR>
 - Durante uma chamada por Bluetooth, as mensagens pendentes para outro contato esperam você desligar e saem logo depois, para a voz não cortar.
 - Não saiu em 24 h: fica com ✕: toque e «Tentar agora» para enviar.
+- Enquanto um arquivo vai por Wi-Fi Direct, o símbolo de conexão do chat muda para Wi-Fi Direct; ao terminar, volta ao Bluetooth.
 </pt-BR>
 <fr-FR>
 - Pendant un appel Bluetooth, les messages en attente pour un autre contact attendent que tu raccroches et partent juste après, pour que la voix ne coupe pas.
 - Non parti en 24 h : ✕, touche « Essayer maintenant ».
+- Pendant qu'un fichier passe par Wi-Fi Direct, le symbole de connexion du chat devient Wi-Fi Direct ; à la fin, il revient à Bluetooth.
 </fr-FR>
 <!-- /APK -->
 
