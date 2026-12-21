@@ -141,6 +141,20 @@ const { importSrc } = require('./srcmod');
       p.lastRx = Date.now() - 200000; const a = net.oidoAhora(NX);
       p.lastRx = Date.now() - 301000; const b = net.oidoAhora(NX);
       ok('P7_app_muerta_no_oido_a_300_s', a === true && b === false, 'a200=' + a + ' a301=' + b); }
+    // P17 (P5·S5 #13, CONF p1/p3): tras el corte del protocolo 1 (se decide AL RECIBIR), presencia sin firma o de un contacto sin clave
+    // → descartada aunque nunca lo haya visto firmar; antes del corte, como antes; la firmada con su identidad vale tras el corte.
+    { const W = 7, SP = 'ab'.repeat(32), txt = JSON.stringify({ t: Date.now(), v: 1, pv: 2, w: 0 });
+      const firmado = txt.slice(0, -1) + ',"is":"' + sign(idSk, 'NEXO-PRES-ID-v1|' + W + '|' + SP + '|' + txt) + '"}';
+      const sinPi = (pubId) => { const n = mk(pubId); n.state.peerPi = {}; return n; };
+      const nSin = sinPi(); nSin._netContacts = () => [{ nexoId: NX }];
+      global.window.NEXO_E1_CUTOFF = Date.now() - 1000;
+      const d1 = sinPi()._presSigOk(NX, W, SP, txt), d2 = nSin._presSigOk(NX, W, SP, txt), d3 = sinPi()._presSigOk(NX, W, SP, firmado);
+      global.window.NEXO_E1_CUTOFF = Date.now() + DIA;
+      const a1 = sinPi()._presSigOk(NX, W, SP, txt), a2 = nSin._presSigOk(NX, W, SP, txt);
+      delete global.window.NEXO_E1_CUTOFF;
+      ok('P17_corte_sin_firma_descartada', d1 === false && d2 === false, 'sinFirma=' + d1 + ' sinClave=' + d2);
+      ok('P17_corte_firmada_vale', d3 === true, 'firmada=' + d3);
+      ok('P17_antes_del_corte_igual', a1 === true && a2 === true, 'sinFirma=' + a1 + ' sinClave=' + a2); }
   } catch (e) { fallos.push('error ' + (e && e.stack)); }
   console.log = olog; console.warn = owarn;
   r.resultado = fallos.length ? 'FALLO' : 'OK'; if (fallos.length) r.fallos = fallos;

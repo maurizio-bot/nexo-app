@@ -5,6 +5,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { schnorr } from '@noble/curves/secp256k1.js';
 import { p256 } from '@noble/curves/nist.js';
 import { e2eSign } from '../vault/e2e_crypto.js';
+import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): tras el corte del protocolo 1, presencia solo firmada
 import { isBlocked } from '../ui/bloqueo.js';
 // Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
 // teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
@@ -152,7 +153,8 @@ export const netPres = {
       // su llave ACTUAL: tras Fénix no vale), is2 = subllave sobre el MISMO texto que «is». Solo avisos bg (v:0, bg:1). Anti-rollback: nunca un
       // cert con «desde» menor que el último aceptado. ÚNICO consumidor de cert/is2 (presoculta.js P11).
       var m2 = /,"is2":"([A-Za-z0-9+/]{80,90}={0,2})"\}$/.exec(txt);
-      if (!m2) return !(st.peerPi && st.peerPi[nx]);
+      // P5·S5 (#13, CONF p1/p3): sin firma solo antes del corte (builds viejas); se decide al recibir. Solo es presencia: nada se pierde
+      if (!m2) return !e1Retired() && !(st.peerPi && st.peerPi[nx]);
       if (!pub) return false;
       var ok2 = false, o = null, now = Date.now(), pre = txt.slice(0, m2.index) + '}';
       try { o = JSON.parse(pre); } catch (e) { return false; }
@@ -169,7 +171,7 @@ export const netPres = {
       this._saveState();
       return true;
     }
-    if (!pub) return !(st.peerPi && st.peerPi[nx]);
+    if (!pub) return !e1Retired() && !(st.peerPi && st.peerPi[nx]); // P5·S5: sin clave del contacto tras el corte → descartado
     var ok = false;
     try { ok = p256.verify(_unb64(m[1]), _utf8(PRES_SIG_TAG + w + '|' + signerPub + '|' + txt.slice(0, m.index) + '}'), _unb64(pub), { lowS: false }) === true; } catch (e) { ok = false; }
     if (ok && !(st.peerPi && st.peerPi[nx])) { (st.peerPi || (st.peerPi = {}))[nx] = 1; this._saveState(); }
