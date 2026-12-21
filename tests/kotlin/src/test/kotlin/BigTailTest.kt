@@ -244,6 +244,22 @@ class BigTailTest {
         assertEquals(null, BigHs(dir).leer("ana", "f4"))
     }
 
+    // F-7c (2): el .enc.h viejo NO se barre mientras su recepción sigue viva (.part o .part.hpend recientes): si no, el h de 'bh' (que no
+    // se repite) se pierde y el archivo entero queda «incompleto» para siempre. Sin nada vivo, a las 24 h se va como antes.
+    @Test fun f7c_barrerNoQuitaElHConSuRecepcionViva() {
+        val dir = createTempDir(); val h = "e5".repeat(32); val viejo = System.currentTimeMillis() - BigFile.PART_KEEP_MS - 60000
+        val hDe = { id: String -> File(BigFile.recvFile(dir, "ana", id).path + ".h") }
+        BigHs(dir).poner("ana", "p1", h); hDe("p1").setLastModified(viejo)
+        File(BigFile.recvFile(dir, "ana", "p1").path + ".part").writeBytes(ByteArray(10))
+        BigHs(dir).poner("ana", "p2", h); hDe("p2").setLastModified(viejo)
+        BigPipe.hPendFile(File(BigFile.recvFile(dir, "ana", "p2").path + ".part")).writeBytes(ByteArray(1))
+        BigHs(dir).poner("ana", "p3", h); hDe("p3").setLastModified(viejo)
+        BigFile.barrer(dir)
+        assertEquals(h, BigHs(dir).leer("ana", "p1"), "con su .part reciente el h se queda")
+        assertEquals(h, BigHs(dir).leer("ana", "p2"), "con su .part.hpend reciente el h se queda")
+        assertEquals(null, BigHs(dir).leer("ana", "p3"), "sin recepción viva, a las 24 h se barre")
+    }
+
     // Frío F-7a, hallazgo 3: al servir de nuevo con el .part entero esperando su h y el h ya en la oferta (meta) → se pone, no «falta h»
     @Test fun f3_servirConHPendienteYHEnLaOfertaLoPone() {
         val h = "d4".repeat(32)
