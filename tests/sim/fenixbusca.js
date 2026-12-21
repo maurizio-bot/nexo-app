@@ -119,6 +119,27 @@ const { importSrc } = require('./srcmod');
   k.tab.recovery.done = true; now += 4000; await k.vuelta();
   ok('R7_terminar_suelta', su(k) === 1, su(k));
   k.fin();
+  // CAMBIOS de la revisora (21-12): (1) por el camino REAL: al recuperar, _recFin (done + fin del bucle + soltar), sin esperar otra vuelta
+  const srcRec = fs.readFileSync(path.join(__dirname, '../../src/fenix/fenix_rec.js'), 'utf8');
+  let k2 = mk(); k2.tab.startRecovery('T'); await tick();
+  const r2 = k2.tab.recovery; let tiro7 = false;
+  try { k2.tab._recFin(r2); } catch (x) { tiro7 = true; }
+  await tick();
+  ok('R7_recuperar_suelta_ya', !tiro7 && r2.done === true && su(k2) === 1, su(k2));
+  ok('R7_un_solo_cierre', (srcRec.match(/\.done = true/g) || []).length === 1 && /this\._recFin\(r\);/.test(srcRec) && /_recFin\(r\) \{[^}]*_recSoltar\(r\)/.test(srcRec));
+  k2.fin();
+  // (2) la app se oculta mientras se pregunta por el Bluetooth: ya no se pide el escaneo del usuario
+  let n2 = mk(); n2.pl.isBluetoothEnabled = async () => { global.document.visibilityState = 'hidden'; return { enabled: true }; };
+  n2.tab.startRecovery('T'); await tick();
+  ok('R10_oculta_a_medias_no_escanea', n2.scans.length === 0, n2.scans.length);
+  global.document.visibilityState = 'visible'; n2.fin();
+  // (3) vuelve el Bluetooth con contactos ya preguntados: la tarjeta sale de «Bluetooth apagado» con 'asking'
+  let q2 = mk(); q2.tab.startRecovery('T'); await tick();
+  q2.bt = false; now += 4000; await q2.vuelta();
+  q2.tab.recovery.asked = { nxaaaaaaaa: now };
+  const ev0 = q2.events.length; q2.bt = true; now += 4000; await q2.vuelta();
+  ok('R11_vuelve_bt_con_preguntados', q2.events.slice(ev0).some((e) => e.state === 'asking') && !q2.events.slice(ev0).some((e) => e.state === 'searching'), JSON.stringify(q2.events.slice(ev0)));
+  q2.fin();
   let m = mk(); m.bt = false; m.tab.startRecovery('T'); await tick();
   m.tab.cancelRecovery(); await tick();
   ok('R7_sin_escaneo_no_suelta', su(m) === 0, su(m));
