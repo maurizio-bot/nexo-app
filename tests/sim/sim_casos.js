@@ -128,6 +128,39 @@ module.exports = [
       return r;
     },
   },
+  {
+    id: 'S6_aviso_bordes', diag: '#27 revisión en frío del arreglo (c5 sin «me voy», llave nueva descartada, freno del 2.º plano a la vista)', lote: 'F1',
+    // a) todos los relés limitaron hace < 60 s y la app pasa a 2.º plano: el «me voy» sale cuando pasa el minuto (sin tick oculto)
+    // b) un latido en vuelo no se traga el aviso con la llave nueva tras borrar un contacto (el borrado no debe seguir viéndome)
+    // c) el freno de los «me voy» fallidos en 2.º plano no retrasa el primer aviso al volver a la vista
+    async run(w, A, B) {
+      const r = {}, tag = 'p=' + B.name + '_';
+      const rechazar = (msg) => w.relays.forEach((x) => (msg ? x.rejectTag(tag, msg) : x.acceptTag(tag)));
+      const cuenta = () => { let n = 0; const o = B.net._publishOwn, p = B.net._publish;
+        B.net._publishOwn = function(ev) { if (ev && ev.kind === 30078) n++; return o.apply(this, arguments); };
+        B.net._publish = function(ev) { if (ev && ev.kind === 30078) n++; return p.apply(this, arguments); };
+        return { n: () => n, fin: () => { B.net._publishOwn = o; B.net._publish = p; } }; };
+      w.reloj.saltar(200 * S); B.net._presTick(); await w.sleep(1500);
+      // a)
+      B.net.relays.forEach((x) => { x.limitKind = 'rate'; x.limitAt = Date.now() - 58500; });
+      B.setVis('hidden'); await w.sleep(4000);
+      r.me_voy_tras_limite = B.net.state.presV === 0;
+      B.setVis('visible'); w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500);
+      // b)
+      const c = cuenta();
+      const p1 = B.net._presPublish(1, 'latido', true).catch(() => {});
+      B.win.dispatchEvent(new B.win.CustomEvent('nexo:ble:contactRemoved', { detail: { nexoId: 'nx00000000' } }));
+      await p1; await w.sleep(1500); c.fin();
+      r.avisos_con_llave_nueva = c.n();
+      r.llave_nueva_sale = c.n() === 2;
+      // c)
+      B.setVis('hidden'); rechazar('error: momentáneo (prueba)'); await w.sleep(1500);
+      B.net._presPublish(0, 'reintento').catch(() => {}); await w.sleep(1500); rechazar(null);
+      const d = cuenta(); B.setVis('visible'); B.net._presTick(); await w.sleep(1500); d.fin();
+      r.a_la_vista_sin_freno = d.n() >= 1;
+      return r;
+    },
+  },
   // Pendientes: cada uno nombra el lote que lo pasa a run() con su prueba roja
   { id: 'wifi_apagado_en_vuelo', diag: 'Wi-Fi se apaga con un envío en vuelo (cambio de camino)', lote: 'F2', pendiente: true },
   { id: 'wd_parado_1', diag: '#14 #31 WD parado en 1 % (3536)', lote: 'F2', pendiente: true },
