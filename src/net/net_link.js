@@ -341,7 +341,7 @@ export class NetLink {
   enGracia(nexoId) {
     if (!this._downT || this.online()) return false;
     var nx = _nid(nexoId), p = this.peers.get(nx);
-    return !!(p && p.up && this.pairs.has(nx) && this.oidoAhora(nx)); // F1 #20: la gracia tampoco sostiene un p.up viejo sin oír
+    return !!(p && p.up && this.pairs.has(nx));
   }
   _readsOpen(lee) { var self = this; return lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); }); }
   // 06-12 (auditoría, hallazgo 18): a quien está en línea y anunció dónde lee, si no tengo abierto ninguno de SUS relés, abrir uno
