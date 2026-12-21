@@ -7,17 +7,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Los videos de estado elegidos de la galería salen siempre sin la ubicación ni el modelo del teléfono; si no se puede, la app te pregunta antes de publicarlo.
 </es-419>
+<it-IT>
+- I video di stato scelti dalla galleria escono sempre senza posizione né modello del telefono; se non si può, l'app te lo chiede prima di pubblicarli.
+</it-IT>
+<en-US>
+- Status videos picked from the gallery always go out without the location or phone model; if that's not possible, the app asks you before posting.
+</en-US>
+<pt-BR>
+- Os vídeos de status escolhidos da galeria saem sempre sem a localização nem o modelo do telefone; se não der, o app pergunta antes de publicar.
+</pt-BR>
+<fr-FR>
+- Les vidéos de statut choisies dans la galerie partent toujours sans la position ni le modèle du téléphone ; sinon, l'app te demande avant de publier.
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -60,6 +63,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3566 (21-12-2026)
+- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 
 ### APK 3555 (20-12-2026)
 - Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.

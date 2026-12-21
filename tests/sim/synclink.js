@@ -44,9 +44,18 @@ const logs = [];
   r.ss_sin_id_ignorado = (await tryss(macOk, '')) === 0;
   r.ss_wifi_por_su_id = (await tryss('lan:nx0lan0003', 'nx0lan0003')) === 1;
   r.ss_wifi_suplantado_ignorado = (await tryss('lan:nx0lan0003', 'nx0amigo01')) === 0;
+  // P5·S5 (#13): el «sr» sin firma (sin contacto / protocolo 1) solo vale ANTES del corte E1 (18-12); se fija el corte en el futuro
+  win.NEXO_E1_CUTOFF = Date.now() + 86400000;
   r.sr_dueno_real_reenvia = (await tryr(macOk, 'nx0amigo01')) === 1;
   r.sr_suplantado_ignorado = (await tryr(macOk, 'nx0otro002')) === 0;
   r.sr_desconocido_ignorado = (await tryr(macOther, 'nx0amigo01')) === 0;
+  // tras el corte: el mismo «sr» sin firma de un enlace sin contacto ya no hace reenviar; la sincronía se vuelve a pedir (no se corta)
+  win.NEXO_E1_CUTOFF = Date.now() - 1000;
+  { const oAsk = AS.sendSessionSync, asked = []; AS.sendSessionSync = function (d, nx) { asked.push(d + '|' + nx); };
+    const n = await tryr(macOk, 'nx0amigo01'); await sleep(200); AS.sendSessionSync = oAsk;
+    r.sr_corte_sin_contacto_no_reenvia = n === 0;
+    r.sr_corte_sin_contacto_repide = asked.length >= 1 && asked[0] === macOk + '|nx0amigo01'; r.sr_corte_repedidas = asked; }
+  delete win.NEXO_E1_CUTOFF;
   // C-N10 (auditoría 23-11): con un contacto de protocolo 2 el «sr» solo vale firmado con el secreto de la pareja y atado al número del
   // «ss» que mandé por ESE enlace (< 2 min, una vez). La firma «buena» se fabrica aquí con el mismo teléfono haciéndose pasar por el otro
   // (el secreto de pareja es el mismo en los dos lados): A contesta a un «ss» de sí mismo con los NEXO ID cambiados.
@@ -99,7 +108,7 @@ const logs = [];
   r.sr_n10_sin_ss_ignorado = (await trySr(good2)) === 0;            // nadie se lo pidió
   AS._contactOf = oContact;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = Object.keys(r).filter((k) => /^s[sr]_/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
+  const ok = Object.keys(r).filter((k) => /^s[sr]_/.test(k) && k !== 'sr_corte_repedidas').every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SYNCLINK ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
