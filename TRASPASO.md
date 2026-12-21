@@ -3,7 +3,7 @@
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
-> Anillo: Revisora session_011rdCWTwFLTASAHmEJA6nce → A session_011rdCWUsX8g3rNDL1EAKjAE → B session_011rdCWW8pAdyatYDvwhPW7r → Validador session_011rdCWV7XkA2EqLabKC2G8u → Revisora (cada relevo actualiza su id aquí en el mismo turno)
+> Anillo: Revisora session_011rdCWTwFLTASAHmEJA6nce → A session_011rdCWUsX8g3rNDL1EAKjAE → B session_011rdCWW8pAdyatYDvwhPW7r → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 ## Ahora — Revisora (TwFLT session_011rdCWTwFLTASAHmEJA6nce desde 20-12 23:32 UTC; UD1NQ archivada; previa tren2 en curso)
 - TREN claude/s20-tren2 69d53c9 (orden coordinador 23:30: sin strip; Z, #41, G1, p1sc, user_off c049c79, P2·S2 2c19719, todos APR+CONF): falta `subir.js previa` (en checkout de la rama, no detached) → candado → `subir.js revisar` → soltar → send_later CI → al verde línea APROBACIONES «rev/<sha7> conducta: …» + `subir.js publicar` → número real (gh api releases) al coordinador.
 - Siguiente tren: strip arreglado (A35, fila dentro de #nexo-msg-menu), P3·S3 c7342d9 (APR+CONF), E4a+F1/#64 claude/s20-f1sim 978c21da (APR+CONF; B38 sube un solo rev/*). P5·S5 diseño APR+CONF (A35 código).
