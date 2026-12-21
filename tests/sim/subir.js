@@ -212,7 +212,7 @@ if (modo === 'revisar' || modo === 'previa') {
     // FOCO 23 · 4 (e2): tras un rev rojo de esta rama, el commit nuevo tiene que tocar lo que ejecutan las pruebas rojas (sin datos, no niega)
     try {
       const gh = (u) => require('child_process').execSync("gh api '" + u + "'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000, maxBuffer: 1 << 28 });
-      const shas = sh('git rev-list --max-count=40 origin/NEXOCHAT..HEAD~1 2>/dev/null || true').split('\n').filter(Boolean);
+      const shas = sh('git rev-list --first-parent --max-count=40 origin/NEXOCHAT..HEAD~1 2>/dev/null || true').split('\n').filter(Boolean);
       const rp = await RLZ.rojoPrevio(shas, { runsDe: SC.runsGh(REPO), jobsDe: async (id) => JSON.parse(gh('repos/' + REPO + '/actions/runs/' + id + '/jobs?per_page=100')).jobs || [],
         logDe: async (j) => { try { return gh('repos/' + REPO + '/actions/jobs/' + j + '/logs'); } catch (e) { return ''; } }, ciSrc: fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8') });
       if (rp && rp.rojas.length) {
