@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "f0ed2d0d-f4cf-5775-a85d-c7cff075efdc",
+   "tema": "P3·S3 rev",
+   "archivos": [
+    ".gitignore",
+    "NOVEDADES.md",
+    "android/app/src/main/AndroidManifest.xml"
+   ],
+   "at": "2026-12-21T04:22:18.109Z",
+   "vivo": "2026-12-21T04:22:18.109Z"
+  }
+ ]
 }
