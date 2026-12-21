@@ -32,7 +32,7 @@
  *   sigue cifrado de extremo a extremo hasta que la app lo recoge.
  * Relés de prueba: window.NEXO_NET_RELAYS. Relé PROPIO (3151): OWN_RELAYS / window.NEXO_OWN_RELAYS (net_own.js).
  */
-import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
+import { oidoFresco, OIDO_NET_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
@@ -520,9 +520,8 @@ export class NetLink {
       if (!this.state.peerFcm) this.state.peerFcm = {};
       this.state.peerFcm[nx] = o.f; this._saveState();
     }
-    // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón). 21-12 (F1 #20, g1/g2): su reloj adelantado ≤ FUTURO_MS
-    // cuenta como oído ya, guardado tope ahora (como peerRx): sin tope, oidoFresco lo veía «reloj atrás» y canReach daba false hasta su hora
-    if (now - t < UP_MS && t > (peer.lastRx || 0) && t <= now + FUTURO_MS && !(o.ps && o.v !== 1)) { peer.lastRx = Math.min(t, now); peer.wifi = !!o.w; peer.gw = !!o.g; }
+    // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón)
+    if (now - t < UP_MS && t > (peer.lastRx || 0) && !(o.ps && o.v !== 1)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
     // 06-12 (condición 7): ¿su APP está a la vista? (su aviso «a la vista» o un saludo de su app; el de su parte nativa —r— no; «me voy», fuera)
     if (o.h && !o.r && now - t < UP_MS) { if (o.ps && o.v !== 1) { if (t >= (peer.appAt || 0)) peer.appAt = 0; } else if (t > (peer.appAt || 0)) peer.appAt = t; }
     // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)
