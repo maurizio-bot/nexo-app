@@ -19,4 +19,17 @@ async function runsMismoArbol(root, n, runsDe) {
   for (const s of m.shas) out.push(...(await runsDe(s)));
   return out;
 }
-module.exports = { decidir, runsMismoArbol };
+// FOCO 23 · 4 (e2, revisora 21-12): tras un rev rojo el arreglo tiene que tocar lo rojo. rojas = archivos de prueba rojos;
+// cambiados = archivos desde el sha rojo; mapa = mapa de cobertura (pruebas[prueba][archivo src]). Sin mapa, sin rojas conocidas o
+// con una roja fuera del mapa: no se niega (mejor dejar pasar que trabar sin datos).
+function tocaRojo(rojas, cambiados, mapa) {
+  if (!mapa || !mapa.pruebas || !(rojas || []).length) return { ok: true };
+  const ch = new Set((cambiados || []).map((f) => String(f).replace(/^\.\//, '')));
+  for (const p of rojas) {
+    const e = mapa.pruebas[p];
+    if (!e) return { ok: true };
+    if (ch.has('tests/sim/' + p) || Object.keys(e).some((f) => ch.has(f) || [...ch].some((c) => c.endsWith('/' + f)))) return { ok: true };
+  }
+  return { ok: false, motivo: 'el commit nuevo no toca nada de lo que ejecutan las pruebas rojas (' + rojas.join(', ') + '): relanzar así repite el rojo (FOCO 23 · 4); el arreglo va donde está la causa' };
+}
+module.exports = { decidir, runsMismoArbol, tocaRojo };
