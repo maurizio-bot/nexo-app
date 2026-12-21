@@ -7,35 +7,18 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Recuperar cuenta: busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
-- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
-- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
-- Arreglado: tus contactos por internet ya no aparecen y desaparecen, ni salen «en línea» tras un rato en segundo plano sin estarlo.
+- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 </es-419>
-<it-IT>
-- Recupera account: cerca i tuoi contatti vicini senza pause e ti dice se il Bluetooth è spento, quanti telefoni vede e a quanti ha già chiesto.
-- Se il telefono si riavvia a metà recupero, riprende da solo all'apertura dell'app.
-- Risolto: «Aggiungi», «Cerca…» e il recupero non si interrompono più a vicenda la ricerca Bluetooth.
-- Risolto: i contatti via internet non compaiono e scompaiono più, né risultano «in linea» dopo un po' in secondo piano se non lo sono.
-</it-IT>
-<en-US>
-- Recover account: it looks for your nearby contacts without pauses and tells you if Bluetooth is off, how many phones it sees and how many it has asked.
-- If the phone restarts in the middle of a recovery, it resumes by itself when you open the app.
-- Fixed: "Add", "Find…" and recovery no longer cut off each other's Bluetooth search.
-- Fixed: internet contacts no longer appear and disappear, nor show as "online" after a while in the background when they aren't.
-</en-US>
-<pt-BR>
-- Recuperar conta: procura seus contatos próximos sem pausas e avisa se o Bluetooth está desligado, quantos telefones vê e a quantos já perguntou.
-- Se o telefone reiniciar no meio da recuperação, ela continua sozinha ao abrir o app.
-- Corrigido: «Adicionar», «Buscar…» e a recuperação não cortam mais a busca por Bluetooth uns dos outros.
-- Corrigido: contatos pela internet não aparecem e somem mais, nem ficam «online» depois de um tempo em segundo plano sem estar.
-</pt-BR>
-<fr-FR>
-- Récupérer le compte : cherche tes contacts proches sans pauses et t'indique si le Bluetooth est éteint, combien de téléphones elle voit et à combien elle a demandé.
-- Si le téléphone redémarre en pleine récupération, elle reprend seule à l'ouverture de l'app.
-- Corrigé : « Ajouter », « Chercher… » et la récupération ne se coupent plus le Bluetooth.
-- Corrigé : tes contacts par internet n'apparaissent et ne disparaissent plus, ni ne restent « en ligne » à tort après un moment en arrière-plan.
-</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -45,43 +28,17 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
-- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
-- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
 - Arreglado: tras dejar la app un buen rato en segundo plano, ya no ves «en línea» a quien no lo está, y tus mensajes no esperan por un camino de internet que dejó de responder.
 - Arreglado: con la app abierta, tus contactos por internet ya no aparecen y desaparecen cada pocos minutos.
 </es-419>
-<it-IT>
-- Recupera account: ora cerca i tuoi contatti vicini senza pause e ti dice se il Bluetooth è spento, quanti telefoni vede e a quanti ha già chiesto.
-- Se il telefono si riavvia a metà recupero, riprende da solo all'apertura dell'app.
-- Risolto: «Aggiungi», «Cerca…» e il recupero non si interrompono più a vicenda la ricerca Bluetooth.
-- Risolto: dopo aver lasciato l'app a lungo in secondo piano non vedi più «in linea» chi non lo è, e i tuoi messaggi non aspettano una via internet che ha smesso di rispondere.
-- Risolto: con l'app aperta, i tuoi contatti via internet non compaiono e scompaiono più ogni pochi minuti.
-</it-IT>
-<en-US>
-- Recover account: it now looks for your nearby contacts without pauses and tells you if Bluetooth is off, how many phones it sees and how many it has already asked.
-- If the phone restarts in the middle of a recovery, it resumes by itself when you open the app.
-- Fixed: "Add", "Find…" and recovery no longer cut off each other's Bluetooth search.
-- Fixed: after leaving the app in the background for a while, you no longer see "online" for people who aren't, and your messages don't wait on an internet path that stopped answering.
-- Fixed: with the app open, your internet contacts no longer appear and disappear every few minutes.
-</en-US>
-<pt-BR>
-- Recuperar conta: agora procura seus contatos próximos sem pausas e avisa se o Bluetooth está desligado, quantos telefones vê e a quantos já perguntou.
-- Se o telefone reiniciar no meio da recuperação, ela continua sozinha ao abrir o app.
-- Corrigido: «Adicionar», «Buscar…» e a recuperação não cortam mais a busca por Bluetooth uns dos outros.
-- Corrigido: depois de deixar o app um bom tempo em segundo plano, você não vê mais «online» quem não está, e suas mensagens não esperam por um caminho de internet que parou de responder.
-- Corrigido: com o app aberto, seus contatos pela internet não aparecem e somem mais a cada poucos minutos.
-</pt-BR>
-<fr-FR>
-- Récupérer le compte : la recherche de tes contacts proches se fait sans pauses et t'indique si le Bluetooth est éteint, combien de téléphones elle voit et à combien elle a déjà demandé.
-- Si le téléphone redémarre en pleine récupération, elle reprend seule à l'ouverture de l'app.
-- Corrigé : « Ajouter », « Chercher… » et la récupération ne se coupent plus mutuellement la recherche Bluetooth.
-- Corrigé : après avoir laissé l'app un bon moment en arrière-plan, tu ne vois plus « en ligne » quelqu'un qui ne l'est pas, et tes messages n'attendent plus un chemin internet qui ne répond plus.
-- Corrigé : app ouverte, tes contacts par internet n'apparaissent et ne disparaissent plus toutes les quelques minutes.
-</fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3571 (21-12-2026)
+- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
+- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
+- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
 
 ### APK 3566 (21-12-2026)
 - Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
