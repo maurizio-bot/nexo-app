@@ -13,6 +13,7 @@
 'use strict';
 
 import { t } from './i18n.js';
+import { idTs } from '../core/late_ts.js'; // F-11c
 import { isGroupId } from './groups.js';
 import { vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js';
 
@@ -90,21 +91,21 @@ export function waitText(cid, msgId) {
 }
 
 // La línea que explica, bajo la burbuja (tocar otra vez la quita). retry = null: sin «Intentar ya» (grupos)
-export function toggleInfo(div, text, retry, cls) {
+export function toggleInfo(div, text, retry, cls, label) {
   var old = div.querySelector(':scope > .nx-env-info');
   if (old) { old.remove(); return; }
   var box = document.createElement('div');
   box.className = 'nx-env-info' + (cls ? ' ' + cls : '');
   var sp = document.createElement('span'); sp.textContent = text; box.appendChild(sp);
-  if (retry) box.appendChild(_nowBtn(function() { box.remove(); retry(); }));
+  if (retry) box.appendChild(_nowBtn(function() { box.remove(); retry(); }, label));
   box.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   box.addEventListener('click', function(e) { e.stopPropagation(); });
   div.appendChild(box);
 }
-function _nowBtn(fn) {
+function _nowBtn(fn, label) {
   var b = document.createElement('button');
   b.className = 'nx-env-now';
-  b.textContent = t('envio_now', 'Intentar ya');
+  b.textContent = label || t('envio_now', 'Intentar ya');
   b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   b.onclick = function(e) { e.stopPropagation(); e.preventDefault(); fn(); };
   return b;
@@ -146,6 +147,8 @@ function _paintStuck(div, cid, msgId, why) {
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
     // con un motivo propio (archivo grande que espera Tor o Wi-Fi), la línea se ve sin tocar: no es la espera de siempre
     if (!dead && _motivo(msgId) && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, waitText(cid, msgId), retry);
+    // F-11c (dueño 21-12): 24 h sin salir → «No entregado · Reintentar» a la vista, sin tocar (ya no sale solo)
+    if (why === '24h' && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, t('envio_no_entregado', 'No entregado'), retry, 'nx-env-fail', t('envio_reintentar', 'Reintentar'));
   }
   div._nxRetryNow = function() { retryNow(cid, msgId); };
   _layout();
@@ -160,6 +163,9 @@ export function armEnvio(div, cid, msgId, status) {
   if (OK[status]) { _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
   var job = _jobs.get(msgId);
   if (job && job.dead) { _paintDead(div, cid, msgId, job.dead); return; }
+  // F-11c: escrito hace más de 24 h (hora del msgId) y sin cuenta en marcha (p. ej. tras reiniciar): se mira ya, sin esperar los ~30 s
+  var w = idTs(msgId);
+  if (!job && w > 0 && Date.now() - w >= _maxMs()) { _stick(div, cid, msgId); return; }
   var moving = div._nxProgAt && Date.now() - div._nxProgAt < stuckMs();
   if (div._nxStuck || (job && !moving)) { _paintStuck(div, cid, msgId); return; }
   if (status === 'failed') { _stick(div, cid, msgId); return; }
@@ -188,9 +194,10 @@ export function envioProgress(msgId) {
   }
 }
 
-function _stick(div, cid, msgId) {
+// F-11c: las 24 h cuentan desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Reintentar» (otras 24 h)
+function _stick(div, cid, msgId, fresh) {
   _paintStuck(div, cid, msgId);
-  if (!_jobs.has(msgId)) _start(cid, msgId);
+  if (!_jobs.has(msgId)) _start(cid, msgId, fresh ? 0 : idTs(msgId));
 }
 
 // ---------- el reintento automático (no depende de la pantalla: sigue aunque se salga del chat) ----------
@@ -235,6 +242,7 @@ function _check(msgId, job, last) {
     if (!m && ++job.gone >= 3) { _stop(msgId); return; }       // se borró (tres veces sin encontrarlo: no es que aún no se guardara)
     if (m) job.gone = 0;
     if (m && m.attMissing === true && ++job.miss >= MISS_DEAD) { _die(msgId, job, 'file'); return; }
+    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Reintentar» dio otras 24 h
     if (last) { _die(msgId, job, '24h'); return; }
     console.log('[ENVIO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
     _send(job.cid, msgId, false);
@@ -277,7 +285,8 @@ function _send(cid, msgId, manual) {
   if (bi && bi.ackSystem && bi.ackSystem._resumeFail) bi.ackSystem._resumeFail.delete(msgId);
   // Automático: la cuenta de lecturas fallidas (attMissN/T0) se queda, así un archivo que ya no está se reconoce al primer intento y no
   // se relee del disco una y otra vez (3038); a mano se borra todo (el usuario decide)
-  var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0 } : { attMissing: false };
+  // F-11c: a mano también manualAt: lo de más de 24 h vuelve a entrar en el reenvío (otras 24 h)
+  var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0, manualAt: Date.now() } : { attMissing: false };
   cleared = cleared.then(function() { return vaultPatchMessage(cid, msgId, patch); }).catch(function() {});
   cleared.then(function() {
     try { if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(cid, 'reintento_manual') : bi._resendPendingMessages(cid)); } catch (e) {}
@@ -292,7 +301,7 @@ export function retryNow(cid, msgId) {
   if (div) { _clearVisual(div); div._nxProgAt = 0; }
   try { if (typeof window.NEXO_updateMessageStatus === 'function') window.NEXO_updateMessageStatus(msgId, 'sending', true); } catch (e) {} // true = intento nuevo: un ✕ vuelve a «enviando» (F31c c1)
   _send(cid, msgId, true);
-  if (div) _stick(div, cid, msgId);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
+  if (div) _stick(div, cid, msgId, true);   // sigue el envio (y la cuenta automática desde cero) hasta que salga
   else _start(cid, msgId);
 }
 

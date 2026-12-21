@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Экономия трафика",
   vis_off_aviso: "Служба выключена: при закрытом приложении сообщения не приходят, пока вы не откроете NEXO или не включите её.",
   chat_late: "Пришло с опозданием",
+  envio_no_entregado: "Не доставлено",
+  envio_reintentar: "Повторить",
 };

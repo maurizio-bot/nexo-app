@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Veri tasarrufu",
   vis_off_aviso: "Hizmet kapalı: uygulama kapalıyken NEXO'yu açana veya hizmeti açana kadar mesaj almazsınız.",
   chat_late: "Geç ulaştı",
+  envio_no_entregado: "İletilmedi",
+  envio_reintentar: "Tekrar dene",
 };

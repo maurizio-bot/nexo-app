@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Tipid sa data",
   vis_off_aviso: "Naka-off ang serbisyo: habang sarado ang app, wala kang matatanggap na mensahe hanggang buksan mo ang NEXO o i-on ito.",
   chat_late: "Huling dumating",
+  envio_no_entregado: "Hindi naihatid",
+  envio_reintentar: "Subukang muli",
 };

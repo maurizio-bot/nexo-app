@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Hemat data",
   vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka NEXO atau menyalakannya.",
   chat_late: "Terlambat tiba",
+  envio_no_entregado: "Tidak terkirim",
+  envio_reintentar: "Coba lagi",
 };

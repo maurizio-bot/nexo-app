@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "توفير البيانات",
   vis_off_aviso: "الخدمة متوقفة: مع إغلاق التطبيق لن تصلك رسائل حتى تفتح NEXO أو تشغّلها.",
   chat_late: "وصلت متأخرة",
+  envio_no_entregado: "لم يُسلَّم",
+  envio_reintentar: "إعادة المحاولة",
 };

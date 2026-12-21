@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Datensparmodus",
   vis_off_aviso: "Dienst aus: Bei geschlossener App erhältst du keine Nachrichten, bis du NEXO öffnest oder ihn einschaltest.",
   chat_late: "Spät angekommen",
+  envio_no_entregado: "Nicht zugestellt",
+  envio_reintentar: "Erneut versuchen",
 };

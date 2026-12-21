@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "Economia de dados",
   vis_off_aviso: "Serviço desligado: com o app fechado você não recebe mensagens até abrir o NEXO ou ligá-lo.",
   chat_late: "Chegou atrasada",
+  envio_no_entregado: "Não entregue",
+  envio_reintentar: "Tentar de novo",
 };

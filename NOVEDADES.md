@@ -31,26 +31,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al abrir un chat ya no se reenvía una y otra vez lo que tu contacto ya tiene: menos datos, menos batería y sin ráfagas de mensajes repetidos.
 - Las palomitas de entregado (✓✓) quedan bien aunque llegue una repetida o reinicies el teléfono.
 - Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso.
+- Lo que no salió en 24 horas queda «No entregado · Reintentar»: sale solo si lo pides.
 </es-419>
 <it-IT>
 - Aprendo una chat non si rimanda più all'infinito ciò che il tuo contatto ha già: meno dati, meno batteria e niente raffiche di messaggi ripetuti.
 - Le spunte di consegna (✓✓) restano corrette anche se ne arriva una ripetuta o riavvii il telefono.
 - Sicurezza: accettare una richiesta «vicino» senza prova di vicinanza non segna più il contatto come vicino né toglie l'avviso.
+- Ciò che non parte in 24 ore resta «Non consegnato · Riprova»: parte solo se lo chiedi.
 </it-IT>
 <en-US>
 - Opening a chat no longer resends over and over what your contact already has: less data, less battery and no bursts of repeated messages.
 - Delivery ticks (✓✓) stay right even if a repeated one arrives or you restart the phone.
 - Security: accepting a "nearby" request without proof of proximity no longer marks the contact as nearby or removes the warning.
+- Anything not sent within 24 hours shows "Not delivered · Retry": it goes only if you ask.
 </en-US>
 <pt-BR>
 - Ao abrir uma conversa, o app não reenvia mais sem parar o que seu contato já tem: menos dados, menos bateria e sem rajadas de mensagens repetidas.
 - Os vistos de entregue (✓✓) ficam certos mesmo se chegar um repetido ou se você reiniciar o telefone.
 - Segurança: aceitar um pedido de «perto» sem prova de proximidade não marca mais o contato como próximo nem tira o aviso.
+- O que não saiu em 24 horas fica «Não entregue · Tentar de novo»: só sai se você pedir.
 </pt-BR>
 <fr-FR>
 - En ouvrant une discussion, l'app ne renvoie plus en boucle ce que ton contact a déjà : moins de données, moins de batterie et plus de rafales de messages répétés.
 - Les coches de remise (✓✓) restent justes même si une coche répétée arrive ou si tu redémarres le téléphone.
 - Sécurité : accepter une demande « à proximité » sans preuve de proximité ne marque plus le contact comme proche et ne retire plus l'avertissement.
+- Non parti en 24 h : « Non remis · Réessayer », à ta demande.
 </fr-FR>
 <!-- /APK -->
 

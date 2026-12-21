@@ -766,4 +766,6 @@ export default {
   prof_photoq_ahorro: "データ節約",
   vis_off_aviso: "サービスはオフです：アプリを閉じている間は、NEXO を開くかオンにするまでメッセージを受信しません。",
   chat_late: "遅れて届きました",
+  envio_no_entregado: "未配信",
+  envio_reintentar: "再試行",
 };
