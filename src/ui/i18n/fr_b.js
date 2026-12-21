@@ -750,4 +750,10 @@ export default {
   gst_failed: "Non envoyé",
   gst_someone: "Quelqu’un",
   att_invalid: "Une pièce jointe était endommagée et n’a pas été enregistrée",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Impossible de lire tes données enregistrées",
+  lock_atrest_lost_body: "La clé qui chiffre les données enregistrées sur ce téléphone a été perdue. Tant que tu n'as pas choisi, les nouveaux messages s'affichent mais ne sont pas enregistrés sur le téléphone. Tu peux réessayer ou recommencer ; si tu recommences, ce qui était enregistré avant deviendra illisible.",
+  lock_atrest_lost_retry: "Réessayer",
+  lock_atrest_lost_reset: "Recommencer",
+  lock_atrest_lost_confirm: "Ce qui était enregistré avant sur ce téléphone deviendra illisible pour toujours (c'est mis de côté et jamais supprimé tout seul). Recommencer ?",
 };

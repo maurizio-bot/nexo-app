@@ -750,4 +750,10 @@ export default {
   gst_failed: "Não enviada",
   gst_someone: "Alguém",
   att_invalid: "Um anexo estava danificado e não foi salvo",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Não é possível ler seus dados salvos",
+  lock_atrest_lost_body: "A chave que cifra os dados salvos neste telefone foi perdida. Até você escolher, as novas mensagens aparecem mas não são salvas no telefone. Você pode tentar de novo ou recomeçar; se recomeçar, o que estava salvo antes ficará ilegível.",
+  lock_atrest_lost_retry: "Tentar de novo",
+  lock_atrest_lost_reset: "Recomeçar",
+  lock_atrest_lost_confirm: "O que estava salvo antes neste telefone ficará ilegível para sempre (fica guardado à parte e não é apagado sozinho). Recomeçar?",
 };

@@ -750,4 +750,10 @@ export default {
   gst_failed: "Hindi naipadala",
   gst_someone: "Isang tao",
   att_invalid: "Sira ang isang attachment at hindi na-save",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Hindi mabasa ang iyong naka-save na data",
+  lock_atrest_lost_body: "Nawala ang susi na nag-e-encrypt sa data na naka-save sa teleponong ito. Hangga't hindi ka pumipili, nakikita ang mga bagong mensahe pero hindi nase-save sa telepono. Puwede kang sumubok ulit o magsimula muli; kapag nagsimula ka muli, hindi na mababasa ang dating naka-save.",
+  lock_atrest_lost_retry: "Subukan ulit",
+  lock_atrest_lost_reset: "Magsimula muli",
+  lock_atrest_lost_confirm: "Hindi na kailanman mababasa ang dating naka-save sa teleponong ito (itinatabi ito at hindi kusang nabubura). Magsimula muli?",
 };

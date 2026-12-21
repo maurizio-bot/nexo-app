@@ -750,4 +750,10 @@ export default {
   gst_failed: "Tidak terkirim",
   gst_someone: "Seseorang",
   att_invalid: "Lampiran rusak dan tidak disimpan",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Data tersimpanmu tidak bisa dibaca",
+  lock_atrest_lost_body: "Kunci yang mengenkripsi data tersimpan di ponsel ini hilang. Sampai kamu memilih, pesan baru tampil tapi tidak disimpan di ponsel. Kamu bisa mencoba lagi atau mulai dari awal; jika mulai dari awal, data yang tersimpan sebelumnya tidak bisa dibaca lagi.",
+  lock_atrest_lost_retry: "Coba lagi",
+  lock_atrest_lost_reset: "Mulai dari awal",
+  lock_atrest_lost_confirm: "Data yang tersimpan sebelumnya di ponsel ini tidak akan bisa dibaca selamanya (disimpan terpisah dan tidak terhapus sendiri). Mulai dari awal?",
 };

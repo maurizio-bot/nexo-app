@@ -749,4 +749,10 @@ export default {
   gst_failed: "Not sent",
   gst_someone: "Someone",
   att_invalid: "An attachment was damaged and was not saved",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Your saved data can't be read",
+  lock_atrest_lost_body: "The key that encrypts the data saved on this phone was lost. Until you choose, new messages are shown but not saved on the phone. You can retry or start over; if you start over, what was saved before will become unreadable.",
+  lock_atrest_lost_retry: "Retry",
+  lock_atrest_lost_reset: "Start over",
+  lock_atrest_lost_confirm: "What was saved before on this phone will become unreadable forever (it's kept aside and never deleted on its own). Start over?",
 };

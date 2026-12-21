@@ -750,4 +750,10 @@ export default {
   gst_failed: "未发送",
   gst_someone: "某人",
   att_invalid: "有一个附件已损坏，未保存",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "无法读取已保存的数据",
+  lock_atrest_lost_body: "用于加密此手机上已保存数据的密钥已丢失。在你做出选择之前，新消息会显示但不会保存在手机上。你可以重试或重新开始；如果重新开始，之前保存的内容将无法读取。",
+  lock_atrest_lost_retry: "重试",
+  lock_atrest_lost_reset: "重新开始",
+  lock_atrest_lost_confirm: "此手机上之前保存的内容将永远无法读取（会另外存放，不会自动删除）。要重新开始吗？",
 };
