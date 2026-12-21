@@ -1,3 +1,14 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "d755cef6-bedc-5118-b851-3b0f274d157a",
+   "tema": "",
+   "archivos": [
+    "src/fenix/",
+    "src/ui/"
+   ],
+   "at": "2026-12-21T03:30:23.769Z",
+   "vivo": "2026-12-21T03:30:23.769Z"
+  }
+ ]
 }
