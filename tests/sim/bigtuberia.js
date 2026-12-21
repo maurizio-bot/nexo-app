@@ -113,25 +113,27 @@ async function despachoReal() {
   ok('T4_envio_elige_por_par', /!inGroup && typeof bigs\.pipeWith === 'function' && bigs\.pipeWith\(contactId\) \? bigPipeOffer\(file\.size\) : null/.test(sendSrc));
 
   const gq = (id, extra) => Object.assign({ type: 'gq', id: id, size: big.len, via: 'lan', from: NX }, extra || {});
+  const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < (ms || 3000)) { if (fn()) return true; await espera(10); } return false; }; // espera al hecho, no a un tiempo fijo
+  const nuevo = async (fn) => { const n0 = sent.length; fn(); await hasta(() => sent.length > n0); };
   const ultimo = () => sent[sent.length - 1] && sent[sent.length - 1].p;
   // T5
   bf._ofertaDe = () => Promise.resolve(null);
-  calls.length = 0; bf.handle(gq('m5', { ms: 1 }), 'lan:' + NX); await espera(20);
+  calls.length = 0; await nuevo(() => bf.handle(gq('m5', { ms: 1 }), 'lan:' + NX));
   ok('T5_sin_oferta_no_abre_canal', ultimo().type === 'gn' && ultimo().why === 'sin oferta' && !calls.some((c) => c[0] === 'bigServe'), JSON.stringify(ultimo()));
-  calls.length = 0; bf.handle(gq('m5b'), 'lan:' + NX); await espera(20);
+  calls.length = 0; await nuevo(() => bf.handle(gq('m5b'), 'lan:' + NX));
   ok('T5_build_vieja_como_antes', calls.some((c) => c[0] === 'bigServe' && !c[1].pipe && !c[1].sha) && ultimo().type === 'ga');
   bf._done({ id: 'm5b', dir: 'in', ok: false, error: 'prueba' }); // F-7a: cerrar m5b («receiving»); si no, lo siguiente del mismo par da «ocupado»
   // T6
   bf._ofertaDe = () => Promise.resolve(big);
-  calls.length = 0; bf.handle(gq('m6', { ms: 1, size: big.len + 33 }), 'lan:' + NX); await espera(20);
+  calls.length = 0; await nuevo(() => bf.handle(gq('m6', { ms: 1, size: big.len + 33 }), 'lan:' + NX));
   ok('T6_largo_distinto_rechaza', ultimo().type === 'gn' && ultimo().why === 'tamaño' && !calls.some((c) => c[0] === 'bigServe'));
-  calls.length = 0; bf.handle(gq('m6b', { ms: 1 }), 'lan:' + NX); await espera(20);
+  calls.length = 0; await nuevo(() => bf.handle(gq('m6b', { ms: 1 }), 'lan:' + NX));
   const sv = calls.find((c) => c[0] === 'bigServe');
   ok('T6_nativo_recibe_tuberia_sellada', !!sv && sv[1].pipe && sv[1].pipe.key === KEY && sv[1].pipe.len === big.len && sv[1].pipe.recs === 3 && sv[1].pipe.run === big.run && !sv[1].sha && ultimo().type === 'ga');
   bf._done({ id: 'm6b', dir: 'in', ok: false, error: 'prueba' }); // F-7a: idem m6b antes de T7
   // T7
   plugin._serveRes = { falta: 'h', have: 0 };
-  bf.handle(gq('m7', { ms: 1 }), 'lan:' + NX); await espera(20);
+  await nuevo(() => bf.handle(gq('m7', { ms: 1 }), 'lan:' + NX));
   ok('T7_falta_h_sin_canal', ultimo().type === 'gn' && ultimo().why === 'falta h' && (bf.st.m7 || {}).state === 'incompleto');
   plugin._serveRes = null;
   bf._done({ id: 'm8', dir: 'in', ok: true, esperaH: true });
@@ -145,23 +147,23 @@ async function despachoReal() {
   const gnA = (id, why) => bf.handle({ type: 'gn', id: id, why: why, v: 1, from: NX }, 'lan:' + NX);
   plugin.bigStatus = () => Promise.resolve({ have: true, bytes: 4096 });
   const fin = (pr) => pr.then(() => 'ok', (e) => 'error:' + ((e && e.code) || (e && e.message)));
-  const e1 = fin(bf.transfer(NX, 'o1')); await espera(20);
+  const e1 = fin(bf.transfer(NX, 'o1')); await hasta(() => aviso('o1').length > 0);
   gnA('o1', 'falta h');
-  const e1r = await Promise.race([e1, espera(500).then(() => 'colgado')]);
+  const e1r = await Promise.race([e1, espera(3000).then(() => 'colgado')]);
   ok('T8_falta_h_es_entregado', e1r === 'ok' && (bf.st.o1 || {}).state === 'done' && bf.saved.o1 === 'sent' && (aviso('o1')[0] || { p: {} }).p.ms === 1, e1r + ' ' + JSON.stringify(bf.st.o1));
   global.window.NEXO_BIG_WAIT_MS = 60;
-  const e2 = fin(bf.transfer(NX, 'o2')); await espera(20);
+  const e2 = fin(bf.transfer(NX, 'o2')); await hasta(() => aviso('o2').length > 0);
   gnA('o2', 'sin oferta');
-  const e2r = await Promise.race([e2, espera(500).then(() => 'colgado')]);
+  const e2r = await Promise.race([e2, espera(3000).then(() => 'colgado')]);
   const esperando = (bf.st.o2 || {}).state === 'waitwifi';
-  await espera(150); // el reloj de espera vuelve a mandar el aviso solo
+  await hasta(() => aviso('o2').length >= 2); // el reloj de espera vuelve a mandar el aviso solo
   const reintentos = aviso('o2').length;
-  gnA('o2', 'falta h'); await espera(50);
+  gnA('o2', 'falta h'); await hasta(() => (bf.st.o2 || {}).state === 'done');
   ok('T8_sin_oferta_espera_y_reintenta', e2r === 'error:BIG_NO_OFFER' && esperando && reintentos >= 2 && (bf.st.o2 || {}).state === 'done', e2r + ' avisos=' + reintentos + ' ' + JSON.stringify(bf.st.o2));
   delete global.window.NEXO_BIG_WAIT_MS;
   // F-7a: un grande de GRUPO nunca lleva ms:1 (su oferta no va sellada en el 1-a-1): marca en memoria o meta persistida de group_sync
   bf._grp = { o3: 'g1' };
-  const e3 = fin(bf.transfer(NX, 'o3')); await espera(20);
+  const e3 = fin(bf.transfer(NX, 'o3')); await hasta(() => aviso('o3').length > 0);
   const sinMs = !!aviso('o3')[0] && !('ms' in aviso('o3')[0].p);
   gnA('o3', 'falta h'); await e3;
   const wdCalls = [];
