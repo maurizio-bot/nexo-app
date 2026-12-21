@@ -51,7 +51,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sécurité des messages : la double coche (✓✓) n'apparaît que lorsque le message est enregistré sur le téléphone de ton contact ; s'il n'a pas pu l'enregistrer, il est renvoyé.
 - Pendant qu'un fichier passe par Wi-Fi Direct, le symbole de connexion du chat devient Wi-Fi Direct ; à la fin, il revient à Bluetooth.
 - Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
-/fr-FR>
+</fr-FR>
 <!-- /APK -->
 
 ## Historial
