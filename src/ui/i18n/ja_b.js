@@ -761,4 +761,10 @@ export default {
   prof_photoq_alta: "高画質",
   prof_photoq_ahorro: "データ節約",
   vis_off_aviso: "サービスはオフです：アプリを閉じている間は、NEXO を開くかオンにするまでメッセージを受信しません。",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "保存したデータを読み込めません",
+  lock_atrest_lost_body: "この端末に保存されたデータを暗号化している鍵が失われました。選ぶまでの間、新しいメッセージは表示されますが端末には保存されません。再試行するか、最初からやり直せます。やり直すと、以前保存した内容は読めなくなります。",
+  lock_atrest_lost_retry: "再試行",
+  lock_atrest_lost_reset: "最初からやり直す",
+  lock_atrest_lost_confirm: "この端末に以前保存した内容は永久に読めなくなります（別の場所に残され、自動で削除されることはありません）。最初からやり直しますか？",
 };

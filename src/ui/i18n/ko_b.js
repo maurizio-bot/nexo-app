@@ -761,4 +761,10 @@ export default {
   prof_photoq_alta: "높음",
   prof_photoq_ahorro: "데이터 절약",
   vis_off_aviso: "서비스 꺼짐: 앱이 닫혀 있으면 NEXO를 열거나 켜기 전까지 메시지를 받지 못합니다.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "저장된 데이터를 읽을 수 없습니다",
+  lock_atrest_lost_body: "이 휴대폰에 저장된 데이터를 암호화하는 키가 사라졌습니다. 선택하기 전까지 새 메시지는 보이지만 휴대폰에 저장되지 않습니다. 다시 시도하거나 처음부터 다시 시작할 수 있으며, 다시 시작하면 이전에 저장된 내용은 읽을 수 없게 됩니다.",
+  lock_atrest_lost_retry: "다시 시도",
+  lock_atrest_lost_reset: "처음부터 다시 시작",
+  lock_atrest_lost_confirm: "이 휴대폰에 이전에 저장된 내용은 영원히 읽을 수 없게 됩니다(따로 보관되며 저절로 삭제되지 않습니다). 다시 시작할까요?",
 };

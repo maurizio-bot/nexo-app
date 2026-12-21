@@ -86,6 +86,16 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         }
         /** Sin la preferencia «dek»: solo se crea una DEK nueva si no hay nada cifrado (si no, «DEK perdida»: se avisa, no se pisa). */
         fun puedeCrearDek(dir: File): Boolean = !hayCifrado(dir)
+        /** P7·S-4 a2 (v1): «Empezar de nuevo» tras «DEK perdida», solo por elección del usuario. Lo de la bóveda (manifiesto, su respaldo
+         *  y TODOS los nexo_*: cifrados y cualquier claro plantado) se APARTA a filesDir/at_rest_perdido_<ts>/ (no se borra: lo viejo queda
+         *  ilegible sin su DEK, pero no se destruye); después ya no hay cifrado a la vista y se puede crear una DEK nueva. */
+        fun apartarCifrado(dir: File, ts: Long): File {
+            val dest = File(dir, "at_rest_perdido_$ts"); dest.mkdirs()
+            (dir.listFiles() ?: emptyArray()).filter { f -> f.isFile && (f.name.startsWith("nexo_") || f.name == AtRestManifiesto.NOMBRE || f.name == AtRestManifiesto.BAK) }
+                .forEach { f -> val to = File(dest, f.name); if (!f.renameTo(to)) { f.copyTo(to, overwrite = true); f.delete() } }
+            vistoCifrado.remove(dir.absolutePath)
+            return dest
+        }
 
         private fun fileHeadEncrypted(f: File): Boolean {
             if (f.length() < MAGIC.size + IV_LEN) return false

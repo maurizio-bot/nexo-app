@@ -8,12 +8,13 @@ const R = (p) => fs.readFileSync(path.join(__dirname, '../..', p), 'utf8');
 const r = { prueba: 'atrestperdida' };
 const al = R('src/ui/app_lock.js');
 const K = 'plugins/nexo-ble/android/src/main/java/com/nexo/ble/';
-const pl = R(K + 'NexoBlePlugin.kt'), key = R(K + 'AtRestKey.kt'), st = R(K + 'AtRestStore.kt');
+const pl = R(K + 'NexoBlePlugin.kt') + '\n' + R(K + 'PluginStorage.kt'), key = R(K + 'AtRestKey.kt'), st = R(K + 'AtRestStore.kt');
 // nativo
 r.N1_marca_perdida = /atRestPerdida\s*=/.test(pl) && /DEK perdida/.test(pl);
 r.N2_aviso_lleva_perdida = /notifyListeners\("onAtRestError"[^\n]*\.put\("perdida", atRestPerdida\)/.test(pl);
 r.N3_metodos = /@PluginMethod fun atRestEmpezarDeNuevo\(/.test(pl) && /@PluginMethod fun atRestReintentar\(/.test(pl);
-r.N4_solo_si_perdida = /fun atRestEmpezarDeNuevo\([^)]*\)[^\n]*\{[\s\S]{0,400}if \(!atRestPerdida\)/.test(pl);
+// (NexoBlePlugin.kt al tope de tamaño: el cuerpo va en PluginStorage.kt como *Impl)
+r.N4_solo_si_perdida = /fun NexoBlePlugin\.atRestEmpezarDeNuevoImpl\([^)]*\)[^\n]*\{[\s\S]{0,400}if \(!atRestPerdida\)/.test(pl);
 r.N5_aparta_no_borra = /fun apartarCifrado\(/.test(st) && /at_rest_perdido_/.test(st) && /fun empezarDeNuevo\(/.test(key);
 // v1: empezar de nuevo NO borra las marcas cerrado/v2/v3 (un claro plantado nunca se lee)
 const en = (key.match(/fun empezarDeNuevo\([\s\S]*?\n    \}/) || [''])[0];
@@ -25,7 +26,7 @@ r.J3_confirma_empezar = /window\.confirm\(t\('lock_atrest_lost_confirm'/.test(al
 r.J4_estado_al_cargar = /perdida/.test((al.match(/atRestStatus[\s\S]{0,600}/) || [''])[0]);
 // revisora (a2, ajustes a/b): el aviso dice la verdad del fail-closed (lo nuevo se ve pero no se guarda hasta elegir) y que lo
 // apartado no se borra solo; y la pérdida de preferencia + llave a la vez también es «DEK perdida» (antes, DEK nueva en silencio)
-const es = R('src/ui/i18n/es.js');
+const es = R('src/ui/i18n/es_b.js');
 r.J6_texto_veraz = /lock_atrest_lost_body: "[^"]*no se guardan[^"]*"/.test(es) && /lock_atrest_lost_confirm: "[^"]*no se borra[^"]*"/.test(es);
 r.N7_sin_llave_tambien = /if \(stored == null && !AtRestStore\.puedeCrearDek\(ctx\.filesDir\)\) throw Exception\("DEK perdida/.test(key);
 // CONF validador w2–w4: w3 lo recibido durante «perdida» (en memoria, sin escribir) se guarda en cuanto vuelve la clave (Reintentar
@@ -33,13 +34,13 @@ r.N7_sin_llave_tambien = /if \(stored == null && !AtRestStore\.puedeCrearDek\(ct
 const vm = R('src/vault/vault_messages.js');
 r.W3_avisa_vuelta = (al.match(/nexo:atrest:back/g) || []).length >= 2;
 r.W3_guarda_lo_pendiente = /export function vaultRetryUnsaved\(/.test(vm) && /_unsaved\.forEach\([\s\S]{0,300}_writeMessagesFile\(cid\)/.test(vm) && /addEventListener\('nexo:atrest:back'/.test(vm);
-const re = (pl.match(/@PluginMethod fun atRestReintentar\([\s\S]*?\n    \}/) || [''])[0];
+const re = (pl.match(/fun NexoBlePlugin\.atRestReintentarImpl\([\s\S]*?\n\}/) || [''])[0];
 r.W4_reintentar_no_crea_ni_aparta = !!re && !/empezarDeNuevo|apartarCifrado|forget/.test(re);
 r.W2_apartado_fuera = /vistoCifrado\.remove\(dir\.absolutePath\)/.test(st) && /f\.isFile && f\.name\.startsWith\("nexo_"\) && try \{ magiaNxe/.test(st);
 const KEYS = ['lock_atrest_lost_title', 'lock_atrest_lost_body', 'lock_atrest_lost_retry', 'lock_atrest_lost_reset', 'lock_atrest_lost_confirm'];
 const LANGS = fs.readdirSync(path.join(__dirname, '../../src/ui/i18n')).filter((f) => /^[a-z]{2}\.js$/.test(f));
 const faltan = [];
-LANGS.forEach((f) => { const s = R('src/ui/i18n/' + f); KEYS.forEach((k) => { if (!new RegExp('\\b' + k + ':').test(s)) faltan.push(f + ':' + k); }); });
+LANGS.forEach((f) => { const s = R('src/ui/i18n/' + f) + R('src/ui/i18n/' + f.replace('.js', '_b.js')); KEYS.forEach((k) => { if (!new RegExp('\\b' + k + ':').test(s)) faltan.push(f + ':' + k); }); });
 r.idiomas = LANGS.length; r.faltan = faltan.slice(0, 6);
 r.J5_18_idiomas = LANGS.length >= 18 && !faltan.length;
 const ok = Object.keys(r).filter((k) => /^[NJW]\d/.test(k)).every((k) => r[k] === true);

@@ -761,4 +761,10 @@ export default {
   prof_photoq_alta: "Hoch",
   prof_photoq_ahorro: "Datensparmodus",
   vis_off_aviso: "Dienst aus: Bei geschlossener App erhältst du keine Nachrichten, bis du NEXO öffnest oder ihn einschaltest.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Deine gespeicherten Daten können nicht gelesen werden",
+  lock_atrest_lost_body: "Der Schlüssel, der die auf diesem Handy gespeicherten Daten verschlüsselt, ist verloren gegangen. Bis du dich entscheidest, werden neue Nachrichten angezeigt, aber nicht auf dem Handy gespeichert. Du kannst es erneut versuchen oder neu beginnen; wenn du neu beginnst, wird das zuvor Gespeicherte unlesbar.",
+  lock_atrest_lost_retry: "Erneut versuchen",
+  lock_atrest_lost_reset: "Neu beginnen",
+  lock_atrest_lost_confirm: "Das zuvor auf diesem Handy Gespeicherte wird für immer unlesbar (es wird beiseitegelegt und nie von selbst gelöscht). Neu beginnen?",
 };

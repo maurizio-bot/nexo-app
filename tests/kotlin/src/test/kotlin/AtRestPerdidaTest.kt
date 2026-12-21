@@ -20,7 +20,7 @@ class AtRestPerdidaTest {
     private fun libro() = AtRestStore.MemBook().also { it.setClosed(); it.setV2() }
 
     @Test fun perdidaSinEleccionNoCreaDekNiLeeClaro() {
-        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { true }) { k }
         s.write("nexo_identity.json", "yo")
         File(d, "nexo_plantado.json").writeText("{\"claro\":1}")
         assertFalse(AtRestStore.puedeCrearDek(d))
@@ -32,7 +32,7 @@ class AtRestPerdidaTest {
     }
 
     @Test fun empezarDeNuevoApartaTodoYDejaCrearDek() {
-        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { true }) { k }
         s.write("nexo_identity.json", "yo"); s.write("nexo_netbg_x.json", "red")
         File(d, "nexo_plantado.json").writeText("{\"claro\":1}")
         File(d, "otra_cosa.txt").writeText("no es de la bóveda")
@@ -50,7 +50,7 @@ class AtRestPerdidaTest {
 
     @Test fun cuentaNuevaTrasBorrarNoDaPerdida() {
         // w1 (validador): borrar la cuenta (AccountMove.wipe) no deja nada que cuente como cifrado: la cuenta nueva crea su DEK sin «perdida»
-        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { true }) { k }
         s.write("nexo_identity.json", "yo"); s.write("nexo_contacts.json", "[]")
         assertFalse(AtRestStore.puedeCrearDek(d))
         com.nexo.ble.AccountMove.wipe(d, emptySet(), null)
@@ -59,7 +59,7 @@ class AtRestPerdidaTest {
 
     @Test fun lasCarpetaApartadaNoCuentaComoCifrado() {
         // w2: lo apartado (subcarpeta) no vuelve a dar «perdida» ni lo toca migrate (solo mira archivos de arriba)
-        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        val d = tmp(); val k = key(); val s = AtRestStore.forApp(d, libro(), { true }) { k }
         s.write("nexo_identity.json", "yo")
         assertTrue(AtRestStore.activado(false, d))
         val dest = AtRestStore.apartarCifrado(d, 9L)
