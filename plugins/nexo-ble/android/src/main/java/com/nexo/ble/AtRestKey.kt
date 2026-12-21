@@ -25,7 +25,7 @@ object AtRestKey {
 
     /** Seguridad 07-12: ¿se activó ya el cifrado en reposo en este teléfono (existe la clave de datos guardada)? Entonces un fallo de la
      *  clave NO puede acabar en archivos en claro (AtRestStore.mustEncrypt). Solo lee preferencias: barato. */
-    fun everEnabled(ctx: Context): Boolean = try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("dek") } catch (e: Throwable) { true }
+    fun everEnabled(ctx: Context): Boolean = AtRestStore.activado(try { ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("dek") } catch (e: Throwable) { true }, ctx.filesDir)
 
     private const val CLOSED_ALIAS = "nexo_at_rest_closed_v1"
     /** S5/E-4 (condición 5): la marca «cerrado» (AtRestStore.Book) = un alias propio del AndroidKeyStore. PORQUÉ: quien escribe los
@@ -52,12 +52,12 @@ object AtRestKey {
         // S4 r2 (2): marcas FAIL-CLOSED. Si el Keystore lanza, la marca cuenta como puesta (antes catch→false quitaba la prohibición
         // del claro y la anti-bajada) y se anota la causa. «cerrado» solo si el cifrado ya se activó aquí (everEnabled): un teléfono cuyo
         // Keystore nunca funcionó guarda en claro y debe poder leerlo (que el mensaje llegue); con la DEK creada, la DEK tampoco abre.
-        override fun v2(): Boolean = seenV2 || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(V2_ALIAS).also { seenV2 = it } } catch (e: Throwable) { causa("v2", e); true }
+        override fun v2(): Boolean = seenV2 || try { AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(V2_ALIAS) }.also { seenV2 = it } } catch (e: Throwable) { causa("v2", e); true }
         override fun setV2() { marca(V2_ALIAS) }
         @Volatile private var seen = false // solo pasa de 0 a 1: vista una vez, no se vuelve a preguntar al Keystore en cada lectura
-        override fun closed(): Boolean = seen || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(CLOSED_ALIAS).also { seen = it } } catch (e: Throwable) { causa("cerrado", e); everEnabled(ctx) }
+        override fun closed(): Boolean = seen || try { AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(CLOSED_ALIAS) }.also { seen = it } } catch (e: Throwable) { causa("cerrado", e); everEnabled(ctx) }
         @Volatile private var seenV3 = false
-        override fun v3(): Boolean = seenV3 || try { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(V3_ALIAS).also { seenV3 = it } } catch (e: Throwable) { causa("v3", e); true }
+        override fun v3(): Boolean = seenV3 || try { AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.containsAlias(V3_ALIAS) }.also { seenV3 = it } } catch (e: Throwable) { causa("v3", e); true }
         override fun setV3() { marca(V3_ALIAS) }
         // S4 r2 (1): ancla = la G del manifiesto en un alias `nexo_at_rest_g_<G>` (uno vivo; lanza si el Keystore no responde)
         override fun anclas(): List<Long> = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.aliases().toList()
@@ -105,8 +105,13 @@ object AtRestKey {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val stored = prefs.getString("dek", null)
         if (stored == null && !create) return null
-        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        val wrap = (ks.getKey(ALIAS, null) as? SecretKey) ?: run {
+        val ks = AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
+        // P7·S-4 a: falta la preferencia pero sigue la llave de envoltura (forget la borra; quien escribe los archivos de la app no puede)
+        // y hay datos cifrados en disco = DEK perdida: no se crea otra encima (se perdería todo en silencio); falla cerrado y se avisa
+        if (stored == null && ks.containsAlias(ALIAS) && !AtRestStore.puedeCrearDek(ctx.filesDir)) throw Exception("DEK perdida: hay datos cifrados y falta la clave guardada")
+        // v2: una llave de envoltura invalidada para siempre (huella/PIN del teléfono cambiado, Keystore borrado) = DEK perdida, sin reintento
+        val wrap = (try { AtRestStore.reintentar { ks.getKey(ALIAS, null) as? SecretKey } } catch (e: Throwable) {
+            if (AtRestStore.esPermanente(e)) throw Exception("DEK perdida: la llave del Keystore ya no sirve (${e.javaClass.simpleName})", e) else throw e }) ?: run {
             if (!create) return null
             KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
                 init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
