@@ -10,7 +10,7 @@ Sesiones: revisora <id>, A <id>, B <id>, validador <id>, coordinador <id>. Prime
 Pruebas locales solo `node tests/sim/zona.js`. Relevo al tope medido con `node tests/sim/freno_ctx.js`: reemplazas TU bloque de
 TRASPASO.md (≤ 8 líneas) y el viejo va arriba en docs/traspaso_historia.md. Todo en español. Modelo: Opus.
 Gasto (CLAUDE 19): varios comandos por llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una consulta; `freno_ctx.js --gasto --cost <cost_usd> --desde <created_at>` al cerrar ítem (> $1/h: avisa a la revisora).
-Al cerrar tu primer turno de trabajo: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens de get_session>`; si pasa 60k propios (160k used_tokens; ~100k son fijos)
+Al cerrar tu primer turno de trabajo: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens de get_session> --modelo <session_context.model de get_session>` (no Opus/Fable: ≠0); si pasa 60k propios (160k used_tokens; ~100k son fijos)
 sale con error: dile a la revisora qué leíste de más (ella corrige tu bloque) y desde ahí solo lo de tu ítem.
 
 ## Vigilante de la revisora (coordinador 20-12 19:09 UTC, regla permanente; send_later a sí misma cada 20 min como mínimo (CLAUDE 18), en cada disparo; agrupa todo lo pendiente en un turno, sin esperar a nadie)
