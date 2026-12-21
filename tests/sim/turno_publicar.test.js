@@ -48,7 +48,8 @@ try {
   // T6 carrera: S toma primero (con el de F ya libre por rojo); F, con su foto vieja, no pisa
   const rojo = () => run('completed', 'failure', now + 7 * MIN);
   const t6s = T.tomar({ cwd: S, rama: 'claude/s6', rev: 'rev/ddddddd', now: now + 8 * MIN, runDe: rojo });
-  const t6f = T.tomar({ cwd: F, rama: 'claude/f7', rev: 'rev/eeeeeee', now: now + 8 * MIN, runDe: enCI, sinFetch: true });
+  const porRev = (rv) => (rv === 'rev/ccccccc' ? rojo() : enCI()); // la foto vieja de F ve su turno rojo (libre); el de S, en CI
+  const t6f = T.tomar({ cwd: F, rama: 'claude/f7', rev: 'rev/eeeeeee', now: now + 8 * MIN, runDe: porRev, sinFetch: true });
   g(S, 'fetch -q origin');
   ok(t6s.ok && !t6f.ok && /claude\/s6/.test(g(S, 'show origin/NEXOCHAT:' + T.ARCHIVO)), 'T6 carrera: la foto vieja no pisa el turno que otra tomó');
   // T7
