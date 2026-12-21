@@ -32,7 +32,7 @@ CONTEXTO (esto es lo que más cuesta, se cumple a rajatabla):
   soltada con su nota en la cola). Antes: git status limpio y rama empujada, y reescribes TU sección de docs/TRASPASO.md en NEXOCHAT
   (formato fijo, máx 20 líneas en total, «## S» y «## F»: tarea actual · rama+sha · último CI (run y resultado) · siguiente paso ·
   bloqueos; se reescribe, no se acumula; commit [skip ci] solo de ese archivo). El gancho gancho_relevo.js niega create_session y
-  archive_session si falta algo. Luego abres UNA sucesora con este mismo prompt y te archivas. La sucesora reclama con su nombre
+  archive_session si falta algo. Luego abres UNA sucesora con este mismo prompt y te archivas en ese MISMO turno (una sola S y una sola F siempre: el gancho niega una segunda sucesora y no deja cerrar el turno sin archive_session). La sucesora reclama con su nombre
   y hora; si la vieja no se archivó, el reclamo caducado evita duplicar trabajo. Los bloques TRASPASO de las colas ya no se usan.
 
 CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
