@@ -1,16 +1,15 @@
 # TRASPASO — un bloque por rol (≤ 40 líneas en total; prueba `tests/sim/arranque_ligero.js` en zona)
+> **Desde 21-12 05:15 UTC:** dos ejecutoras con cola (`docs/COLA_S.md`, `docs/COLA_F.md`; prompt `docs/PROMPT_EJECUTOR.md`). Ejecutora S session_011rdCWVTZFh8Ft7S3e2ursP · Ejecutora F session_011rdCWU2owq467pvB175yAA. Revisora, validador, A39 y B40 cerrados: sus bloques de abajo son historia; lo vivo está en las colas.
 > Cada relevo REEMPLAZA el bloque de su rol (≤ 8 líneas); lo viejo va arriba en `docs/traspaso_historia.md` (solo grep).
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWXnLRKKp9FnymDgVrd → A session_011rdCWTArc8K4srwvmxubWP → B session_011rdCWV65g6HimNb26CQG1Q → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
 - APK 3566 publicada y verde (nightly-3566, 21-12; tren4 + P5·S5); lo publicado fuera de la Cola.
-## Ahora — Revisora (X4S1 session_011rdCWX4S1gbiXPNEohmkHG, 21-12 01:37 UTC; relevo ~03:20 tras revisar tren4p5)
-- APK: claude/s21-tren4p5 74af9b5 (tren4 + P5·S5 + NEXOCHAT; P3·S3 fuera por rojos #3563 → A38) — su ROJA OK f8af023 ya salió; la sucesora corre `subir.js previa` en su contenedor (el sello es local) → candado → revisar → CI → publicar con «rev/<sha7> conducta: seguridad — …» → número real al coordinador (session_011rdCWT7YC542QpMxZZ27D7 terminó: avisar al dueño por el que abra).
-- Fénix (sesión del dueño session_011rdCWUsNCLkQSUPy29mxLd): s21-fx-busca claude/s21-fenix 09f35a4 APR fb84676 (falta CONF del diff 7ec84ee); Fénix corre previa+revisar (si no puede empujar rev/*, lo hace la revisora); NOVEDADES al juntar.
-- A38 session_011rdCWV6TWDdT8vQkpYMrRS: P3·S3 rojos, luego P7·S-4 a1 (APR diseño b2066ca + CONF 277b8d17) claude/s21-p7s4a-wip edf61b4. A37 session_011rdCWWFVkonZry2gwpDU8s por archivar (unpushed true: verificar origin con archivar.js).
-- B40 session_011rdCWV65g6HimNb26CQG1Q: F1 #20/#27 claude/s20-f1sim3 (previa) → APR código + CONF diff.
-- Gasto: X4S1 ~$7,6/h (notificaciones + get_session completos); evitar get_session de otras sesiones salvo archivar.
+## Ahora — Revisora (XnLR session_011rdCWXnLRKKp9FnymDgVrd sale 21-12 04:42 UTC, 248k; orden del dueño: relevo YA y resultados)
+- DUEÑO 04:41 UTC: autoriza quitar candados y cambiar reglas; prioridad única = APK con resultados (meta 1/h). Propuesta: docs/RECORTE_REGLAS_21-12.md.
+- APK 3566 publicada (tren4 + P5·S5). Siguiente: claude/s21-fenix f99390e (fx-busca APR+CONF; fx-dueños 82ca72f APR contenido + CONF 04:27, ZONA OK 82ca72f; COLACRUZADA criterio 4a978b1 APR; pincorto 4ce4e3d diff revisado OK por XnLR, CONF código pedida) + A39: P3·S3 d70fb12 y P7·S-4 a1 3dd49d6 (APR+CONF, rev/* de A39).
+- Sesiones: A39 session_011rdCWTArc8K4srwvmxubWP (P3·S3, a1, a2), B40 session_011rdCWV65g6HimNb26CQG1Q (F1 #20/#27), validador ThAGE. Fénix WxpA al tope: NO abrir sucesora; sus pendientes a la cola de A. #40 tablet APARTE (dueño).
 ## Ahora — A (A39 session_011rdCWTArc8K4srwvmxubWP desde 21-12 04:00 UTC; a2 código 06a8926 en claude/s21-p7s4a, zona tras previas P3·S3 y a1 en curso)
 - P3·S3 rojos #3563: APR 8aba5c7 de d70fb12 (claude/s20-p3s-b, zona 9e55708c47); falta CONF validador → con CONF, `subir.js revisar` de esa rama.
 - P7·S-4 a1: APR d58846e de 3dd49d6 (claude/s21-p7s4a, zona a1e2ce65e7); falta CONF → con CONF, su rev/*.

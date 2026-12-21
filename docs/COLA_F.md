@@ -1,0 +1,24 @@
+# COLA — frente F (funcional) · 21-12
+Estados: libre · reclamada (se escribe «reclamada <sesión> <hora UTC>»; caduca a las 2 h sin commit ni rev/* corriendo) · bloqueada (con la causa) · en vuelo (hay rama y trabajo; se termina, no se rehace) · hecha (APK) · dueño (espera decisión).
+Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o «F-N»). Estado tomado de `auditorias/ESTADO_PENDIENTES_20-12.md`
+(corte 20-12 13:50 MX) y TRASPASO 21-12 04:42 UTC; «verificar» = comprobar en el código antes de trabajar.
+
+## En vuelo que no estaba en la lista del dueño (se cierra primero)
+| id | qué | rama / sha | falta |
+|---|---|---|---|
+| V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 dff476c (arreglo 914fd72) | zona, rev/* · reclamada F1-21dic 05:14 UTC |
+| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | revisión en frío del diff (toca red), rev/* · reclamada F1-21dic (junto con V-1, misma rama) |
+
+## Lista del dueño
+| id | qué | descrita en | rutas | aceptación | estado | rama / nota |
+|---|---|---|---|---|---|---|
+| F-1 | Espera de sincronía solo tras envío confirmado | F-8 (14 E7a/E7b) | por definir al reclamar | sin envío OK no se arma la espera | verificar | parte en APK 3479; ver qué resta |
+| F-2 | Detección lenta: degradación y medio muerto BLE | ítem 6 de la lista F / #48 | plugins/nexo-ble, src/…/ble_link* | medio muerto se nota en < 27 s; sin vaivén lan/ble | verificar | #48 hecho en APK 3555; restan MTU 23 en 2.º enlace y permanencia |
+| F-3 | Franja de conectados: alta rápida; splash que pinta antes | F-4 (franja) + F-23 (splash) | src/ui/ | contacto que conecta aparece en la franja sin esperar; primer pintado antes | libre | F-4 parcial en APK 3497; F-23 sin empezar |
+| F-4 | Reintento de grupo hasta que todos confirmen | sin id hallado (¿#77?) | src/…/groups.js, ble_send.js | mensaje de grupo se reintenta hasta «llegó a N de N» | libre | |
+| F-5 | Adjunto por puente: reenvío o marca | F-9 / S10 | por definir al reclamar | adjunto que no cruza el puente se reenvía o queda marcado | verificar | F-9 dado por hecho en APK 3490; confirmar adjuntos |
+| F-6 | Foto por BT en trozos binarios y ventana mayor | ítem 13 (F3.3) | plugins/nexo-ble, src/…/big* | foto de 300 KB por BT en mucho menos de 24 s | libre | |
+| F-7 | Archivo grande en streaming, un solo progreso | F-13 (F13a-2 tubería nativa) | plugins/nexo-ble, src/…/big* | el progreso no vuelve a 0 | en vuelo | claude/g15-f13a2 48d0e5d con CAMBIOS (4 menores) sin cerrar; sin dueño |
+| F-8 | ETA y motivo en la tarjeta de relé | F-19 | src/ui/ | — | dueño | 16-12 dijiste «no se tocan F19 y F28»: ¿se levanta? |
+| F-9 | Fases visibles en el montaje de Wi-Fi Direct | F-29 (parte «montaje WD con progreso fijo 1 %») | src/ui/, PluginWifiDirect.kt | el usuario ve la fase, no un 1 % fijo | dueño | figura como «decisión del dueño pendiente» |
+| F-10 | Motivo «sin voz tras NAT» en la baldosa | sin id hallado | src/…/calls.js, src/ui/ | la baldosa dice por qué no hay voz | libre | diseño visible: el texto lo ve el dueño |

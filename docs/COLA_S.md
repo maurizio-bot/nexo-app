@@ -1,0 +1,26 @@
+# COLA — frente S (seguridad) · 21-12
+Estados: libre · reclamada (se escribe «reclamada <sesión> <hora UTC>»; caduca a las 2 h sin commit ni rev/* corriendo) · bloqueada (con la causa) · en vuelo (hay rama y trabajo; se termina, no se rehace) · hecha (APK) · dueño (espera decisión).
+Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o «S-N»). Estado tomado de `auditorias/ESTADO_PENDIENTES_20-12.md`
+(corte 20-12 13:50 MX) y TRASPASO 21-12 04:42 UTC; «verificar» = comprobar en el código antes de trabajar.
+
+## En vuelo que no estaba en la lista del dueño (se cierra primero)
+| id | qué | rama / sha | falta |
+|---|---|---|---|
+| V-0 | Tren de la revisora (Fénix buscar al recuperar, dueños del escaneo, criterio COLACRUZADA, P7·S-4 a1) | claude/s21-apk 5e3ab98 → rev/5e3ab98, CI #3567 corriendo desde 05:10 UTC | paso 0: si sale verde, publicar; si rojo, separar por ítem |
+| V-1 | P7·S-4 a1: Keystore transitorio con reintentos | claude/s21-p7s4a1 b87d946 (va dentro de V-0) | nada si V-0 sale verde |
+| V-2 | P7·S-4 a2: «DEK perdida» con aviso y elección | claude/s21-p7s4a fc4f5f5 (código a233caf, zona verde) | revisión en frío, rev/*; después parte b (rotación de DEK) · reclamada S-011rd 05:15 UTC |
+| V-3 | Fénix: aviso de PIN corto con un solo guardián | claude/s21-fenix 4ce4e3d | la prueba fenixpincorto falla sobre el árbol combinado; sin empezar |
+
+## Lista del dueño
+| id | qué | descrita en | rutas | aceptación | estado | rama / nota |
+|---|---|---|---|---|---|---|
+| S-1 | Trozos/archivo: done(true) solo tras _checkSender | #11 | src/…/ble_ack_resume.js | remitente falso: 0 mostrados y 0 ✓✓ | en vuelo | claude/s20-p1sc rev/fed183a (APR+CONF; CI rojo FENIXCERCA C6 y RADIOLLAMADA al corte) |
+| S-2 | Sucesión Entorno: need desde la regla real | #1 (en #55) | src/fenix/fenix_entorno.js, fenix_regla.js | cuenta con 3 guardianes recupera sin el teléfono perdido | en vuelo | misma rama p1sc |
+| S-3 | kb de guardián no reversible desde un trozo | #6 | src/fenix/fenix_regla.js | — | hecha | APK 3552 |
+| S-4 | Parser rtc de grupo por entrada real | #2 | src/…/group_call.js | señal rtc de grupo no cae al chat ni al vault | verificar | P2·S2 2c19719 con CONF; confirmar en qué APK salió |
+| S-5 | Rotar llave si no contestó | #4 | src/…/group_call.js | quien no contestó no entra con la llave vieja | hecha | APK 3533 |
+| S-6 | Cerca sin prueba no apaga el banner S9 | S9 / R-3 | src/…/ble_near_req.js | sin prueba de cerca el banner sigue | verificar | auditoría 19-12 lo da por hecho (ble_near_req.js:159); falta prueba por camino real |
+| S-7 | Clave D1 sin soltar pendientes antes del aviso | D1 «clave molida» (P17) | por definir al reclamar | — | libre | |
+| S-8 | Ancla pz/gs no quema el PIN | S-1 (R-10) | src/fenix/ | pz/gs sin autenticar no gasta intento de PIN | en vuelo | parte en APK 3533; resto (e1–e4) en p1sc |
+| S-9 | Vídeo de estado limpio, fail-closed | #3 | src/…/estados_compose.js, video_clean.js | vídeo de galería sale sin ubicación ni modelo, o no sale | en vuelo | claude/s20-p3s-b c02bc68; la prueba estadovidlimpio falla sobre NEXOCHAT actual (también sola): hallar causa, commit nuevo, rev/* |
+| S-10 | Boleto FCM revocable | «boleto FCM s2» (P17) | por definir al reclamar | — | libre | |

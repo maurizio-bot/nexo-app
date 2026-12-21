@@ -28,7 +28,7 @@ const no = (m) => { console.log('✗ NO SE SUBE: ' + m); process.exit(1); };
 const modo = process.argv[2] || '';
 // Freno de contexto (coordinador 15-12 12:03; revisora a ~236k sin freno): ni revisar ni publicar pasado el tope propio
 // (revisora 140k, A/B 150k) ni sin medida (--ctx/NEXO_CTX con el total de get_session si la transcripción no se lee).
-if (/^(revisar|publicar|tren)$/.test(modo)) { const fc = require('./freno_ctx').medir({ root: ROOT }); if (fc.nivel === 'freno' || fc.nivel === 'sin_medida') no(fc.msg); if (fc.msg) console.log('⚠ ' + fc.msg); }
+// 21-12 (dueño 04:41 UTC): sin freno de contexto como bloqueo.
 if (modo && !/^(previa|revisar|publicar|descartar|tren)$/.test(modo)) no('uso: node tests/sim/subir.js previa | revisar | publicar [sha] | tren <sha>… | descartar <sha>   (sin argumento: v1 de respaldo con prepush.js)');
 // B17 (10-12, causa medida): `descartar <sha>` borra la rama rev/<sha> de una revisión que ya no se va a publicar (la sustituyó otra),
 // para que B17 de `revisar` deje de pedir que se publique.
@@ -60,13 +60,12 @@ if (sueltos.length) no('hay archivos sin seguimiento que entran en las pruebas (
 let tocados = []; try { sh('git fetch -q origin NEXOCHAT'); tocados = sh('git diff --name-only origin/NEXOCHAT...HEAD').split('\n').filter(Boolean); } catch (e) { /* sin red: solo se mira que tenga paquete */ }
 // 14-12 (dueño, lote de bloqueos): vuelve B7 por paquete (cbfedf0 lo había quitado el 13-12 13:25).
 // PREVIA (coordinador 20-12 11:20): `previa` corre roja+zona SIN candado (40 min sin trabar a nadie); el candado solo para empujar
-const sinCandado = modo === 'previa' ? null : require('./candado').motivoNo(ROOT, null, tocados);
-if (sinCandado) no(sinCandado);
+// 21-12 (dueño): sin candado B7; publica una sola sesión.
+void tocados;
 
 function empujar(destino, tipo, revHecha, sinCI) {
   for (let i = 0; i < 4; i++) {
     try { sh('git push -q origin HEAD:refs/heads/' + destino); } catch (e) { execSync('sleep ' + (2 << i)); continue; }
-    require('./candado').refrescar(ROOT);
     // 08-12 (B4, docs/REVISION.md): lo subido queda anotado; el gancho Stop no deja cerrar el turno sin vigilar su CI
     const sha = sh('git rev-parse HEAD');
     CA.anotar(MAIN, Object.assign({ sha, rama: destino, tipo: tipo === 'revision' ? 'revision' : 'publicar', at: new Date().toISOString() }, sinCI ? { sinCI: true, verde: true } : {}));
@@ -169,7 +168,7 @@ if (modo === 'revisar' || modo === 'previa') {
   let foco = ''; try { foco = sh('git show origin/NEXOCHAT:docs/FOCO.txt'); } catch (e) { /* sin archivo: sin guarda */ }
   const rama = sh('git rev-parse --abbrev-ref HEAD');
   const pats = foco.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
-  if (pats.length && !pats.some((p) => new RegExp(p).test(rama))) no('la rama «' + rama + '» no está en el FOCO (docs/FOCO.txt): congelada hasta cerrar 14 y 15');
+  void pats; void rama; // 21-12 (dueño): sin guarda FOCO.txt
   // [skip ci] en la cabeza (15-12, btcopias rev/b2ec542: su cabeza NOVEDADES lo llevaba y el CI no corrió nunca, 0 runs): GitHub salta TODO
   // el push, así que la revisión no existe. Ese salto solo va directo a NEXOCHAT (docs/herramientas), nunca en lo que se manda a revisar; ojo:
   // GitHub lo busca en TODO el mensaje de la cabeza, no solo en el título (por eso esta cabeza no lo nombra).
@@ -191,10 +190,10 @@ if (modo === 'revisar' || modo === 'previa') {
     console.log('(se juntó NEXOCHAT: ' + sh('git rev-parse --short HEAD') + '; la revisión lo cubre)');
   }
   // B24 (11-12): con la app cambiada, el bloque de NOVEDADES tiene que ser nuevo y ≤ 500 por idioma (tests/sim/novedades_nuevas.js)
-  { const m = require('./novedades_nuevas').revisar(sh, noEsApp); if (m) no(m); }
+  { const m = require('./novedades_nuevas').revisar(sh, noEsApp); if (m) console.log('⚠ B24 (aviso): ' + m); }
   // B26 (11-12): la última APK verde en el TRASPASO de NEXOCHAT (> 15 min) y en el historial de NOVEDADES (tests/sim/docs_al_dia.js)
   { let apk = null; try { apk = require('./gancho_stop').ultimaAPK(ROOT, Date.now()); } catch (e) { /* sin red: no frena */ }
-    const m = require('./docs_al_dia').revisar(sh, noEsApp, apk, Date.now()); if (m) no(m); }
+    const m = require('./docs_al_dia').revisar(sh, noEsApp, apk, Date.now()); if (m) console.log('⚠ B26 (aviso): ' + m); }
   // ROJA APARTE y ZONA OBLIGATORIA (coordinador 20-12 09:40, dueño; tests/sim/roja_zona.js): la herramienta las comprueba, no la palabra
   // PREVIA: la roja y la zona (≈40 min) corren en `previa`, sin candado, y dejan un sello; `revisar` (con candado) solo lo verifica
   { const RZ = require('./roja_zona');
@@ -204,7 +203,13 @@ if (modo === 'revisar' || modo === 'previa') {
       const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea);
       RZ.sello(yo); console.log('✓ PREVIA sellada: ahora candado (--archivos de tu paquete) → `subir.js revisar` → soltar'); process.exit(0);
     }
-    const v = RZ.verSello(yo); if (!v.ok) no(v.motivo); console.log(v.linea); }
+    // 21-12 (dueño): sin sello de este contenedor, `revisar` corre la roja y la zona él mismo
+    const v = RZ.verSello(yo);
+    if (v.ok) console.log(v.linea); else {
+      console.log('(sin sello previo: corro roja + zona aquí)');
+      const r = RZ.revisarRoja({ sh, root: ROOT, base: 'origin/NEXOCHAT', tocaApp }); if (!r.ok) no(r.motivo); console.log(r.linea);
+      const z = RZ.revisarZona({ sh, root: ROOT, base: 'origin/NEXOCHAT' }); if (!z.ok) no(z.motivo); console.log(z.linea);
+    } }
   // FOCO 23 · 3 y (e) (dueño 20-12, «nada se prueba dos veces»): un árbol con CI verde, en curso o rojo en rev/* no se relanza (tests/sim/relanzar.js)
   (async () => {
     let runs = []; try { runs = await require('./relanzar').runsMismoArbol(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub si este árbol ya se probó (' + (e.message || '').split('\n')[0] + ')'); }
@@ -248,7 +253,7 @@ if (modo === 'revisar' || modo === 'previa') {
     let ap = ''; try { ap = sh('git show origin/NEXOCHAT:docs/APROBACIONES.md'); } catch (e) { /* sin archivo */ }
     const re = /conducta:\s*(conectividad|seguridad)\b\s*[—–-]\s*(.{20,})/i;
     const ok = ap.split('\n').some((l) => l.includes(s7) && re.test(l));
-    if (!ok) no('falta en docs/APROBACIONES.md la línea de la revisora con «' + r.run.head_branch + '» y «conducta: conectividad|seguridad — <qué cambia>»: ninguna APK sale sin un cambio de conducta (FOCO 7)');
+    if (!ok) console.log('⚠ (aviso) falta en docs/APROBACIONES.md la línea de la revisora con «' + r.run.head_branch + '» y «conducta: conectividad|seguridad — <qué cambia>»: ninguna APK sale sin un cambio de conducta (FOCO 7)');
   }
   const r7 = antes.slice(0, 7), skip = /\[skip ci\]/.test(sh('git log -1 --format=%B'));
   const msg = sinApk ? 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + '; no toca la app: sin APK) [skip ci]' : 'Publicar ' + r7 + ' (revisado en ' + r.run.head_branch + ')';
