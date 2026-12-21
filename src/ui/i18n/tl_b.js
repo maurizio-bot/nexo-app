@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Hindi na kailanman mababasa ang dating naka-save sa teleponong ito (itinatabi ito at hindi kusang nabubura). Magsimula muli?",
   chat_late: "Huling dumating",
   envio_no_entregado: "Hindi naihatid",
-  envio_reintentar: "Subukang muli",
 };

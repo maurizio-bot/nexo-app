@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Lo guardado antes en este teléfono quedará ilegible para siempre (se guarda aparte y no se borra solo). ¿Empezar de nuevo?",
   chat_late: "Llegó tarde",
   envio_no_entregado: "No entregado",
-  envio_reintentar: "Reintentar",
 };

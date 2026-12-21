@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Das zuvor auf diesem Handy Gespeicherte wird für immer unlesbar (es wird beiseitegelegt und nie von selbst gelöscht). Neu beginnen?",
   chat_late: "Spät angekommen",
   envio_no_entregado: "Nicht zugestellt",
-  envio_reintentar: "Erneut versuchen",
 };

@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Bu telefonda önceden kaydedilenler sonsuza dek okunamaz olacak (ayrı bir yere konur ve kendiliğinden silinmez). Baştan başlansın mı?",
   chat_late: "Geç ulaştı",
   envio_no_entregado: "İletilmedi",
-  envio_reintentar: "Tekrar dene",
 };

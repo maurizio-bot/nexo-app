@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "この端末に以前保存した内容は永久に読めなくなります（別の場所に残され、自動で削除されることはありません）。最初からやり直しますか？",
   chat_late: "遅れて届きました",
   envio_no_entregado: "未配信",
-  envio_reintentar: "再試行",
 };

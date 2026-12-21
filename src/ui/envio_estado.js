@@ -91,21 +91,21 @@ export function waitText(cid, msgId) {
 }
 
 // La línea que explica, bajo la burbuja (tocar otra vez la quita). retry = null: sin «Intentar ya» (grupos)
-export function toggleInfo(div, text, retry, cls, label) {
+export function toggleInfo(div, text, retry, cls) {
   var old = div.querySelector(':scope > .nx-env-info');
   if (old) { old.remove(); return; }
   var box = document.createElement('div');
   box.className = 'nx-env-info' + (cls ? ' ' + cls : '');
   var sp = document.createElement('span'); sp.textContent = text; box.appendChild(sp);
-  if (retry) box.appendChild(_nowBtn(function() { box.remove(); retry(); }, label));
+  if (retry) box.appendChild(_nowBtn(function() { box.remove(); retry(); }));
   box.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   box.addEventListener('click', function(e) { e.stopPropagation(); });
   div.appendChild(box);
 }
-function _nowBtn(fn, label) {
+function _nowBtn(fn) {
   var b = document.createElement('button');
   b.className = 'nx-env-now';
-  b.textContent = label || t('envio_now', 'Intentar ya');
+  b.textContent = t('envio_now', 'Intentar ya');
   b.addEventListener('pointerdown', function(e) { e.stopPropagation(); });
   b.onclick = function(e) { e.stopPropagation(); e.preventDefault(); fn(); };
   return b;
@@ -140,20 +140,20 @@ function _paintStuck(div, cid, msgId, why) {
   if (meta && !b) {
     var retry = function() { retryNow(cid, msgId); }; // F10: también en grupos
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
-      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas'), retry, 'nx-env-fail');
+      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h(), retry, 'nx-env-fail');
       else toggleInfo(div, (_domStatus(div) === 'failed' ? t('envio_retrying', 'No se envió · reintentando…') : t('envio_esperando', 'Esperando a que lo reciba')) + ' · ' + waitText(cid, msgId), retry); // F10: texto del dueño 16-12
     }, dead);
     var st = meta.querySelector('.msg-status');
     if (st && st.nextSibling) meta.insertBefore(b, st.nextSibling); else meta.appendChild(b);
     // con un motivo propio (archivo grande que espera Tor o Wi-Fi), la línea se ve sin tocar: no es la espera de siempre
     if (!dead && _motivo(msgId) && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, waitText(cid, msgId), retry);
-    // F-11c (dueño 21-12): 24 h sin salir → «No entregado · Reintentar» a la vista, sin tocar (ya no sale solo)
-    if (why === '24h' && !div.querySelector(':scope > .nx-env-info')) toggleInfo(div, t('envio_no_entregado', 'No entregado'), retry, 'nx-env-fail', t('envio_reintentar', 'Reintentar'));
   }
   div._nxRetryNow = function() { retryNow(cid, msgId); };
   _layout();
 }
 
+// F-11c (dueño 21-12 ~12:39 UTC): 24 h sin salir → la ✕ quieta de 07-12; al tocarla «No entregado · …» con «Intentar ya» (ya no sale solo)
+function _txt24h() { return t('envio_no_entregado', 'No entregado') + ' · ' + t('envio_fail_24h', 'No se pudo enviar en 24 horas'); }
 function _paintDead(div, cid, msgId, why) { _paintStuck(div, cid, msgId, why); }
 
 // Lo llama render.js al dibujar un mensaje propio y en cada cambio de su estado (lo que antes armaba «Reintentar»)
@@ -194,7 +194,7 @@ export function envioProgress(msgId) {
   }
 }
 
-// F-11c: las 24 h cuentan desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Reintentar» (otras 24 h)
+// F-11c: las 24 h cuentan desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Intentar ya» (otras 24 h)
 function _stick(div, cid, msgId, fresh) {
   _paintStuck(div, cid, msgId);
   if (!_jobs.has(msgId)) _start(cid, msgId, fresh ? 0 : idTs(msgId));
@@ -242,7 +242,7 @@ function _check(msgId, job, last) {
     if (!m && ++job.gone >= 3) { _stop(msgId); return; }       // se borró (tres veces sin encontrarlo: no es que aún no se guardara)
     if (m) job.gone = 0;
     if (m && m.attMissing === true && ++job.miss >= MISS_DEAD) { _die(msgId, job, 'file'); return; }
-    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Reintentar» dio otras 24 h
+    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Intentar ya» dio otras 24 h
     if (last) { _die(msgId, job, '24h'); return; }
     console.log('[ENVIO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
     _send(job.cid, msgId, false);
@@ -325,7 +325,7 @@ export function blockEnvio(el, rows) {
       var all = el._nxBlkRows || [];
       var rs = all.filter(function(r) { return typeof r._nxRetryNow === 'function'; });
       var r0 = all[0] || {}, cid = r0._nxCid || '';
-      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : t('envio_fail_24h', 'No se pudo enviar en 24 horas');
+      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h();
       toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-env-fail nx-blk-info' : 'nx-blk-info');
     }, dead);
     var st = meta.querySelector('.nx-blk-status');

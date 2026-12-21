@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "此手机上之前保存的内容将永远无法读取（会另外存放，不会自动删除）。要重新开始吗？",
   chat_late: "延迟送达",
   envio_no_entregado: "未送达",
-  envio_reintentar: "重试",
 };

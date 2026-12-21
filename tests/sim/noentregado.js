@@ -1,13 +1,13 @@
 // F-11c (dueño 21-12 06:39 UTC, PRIORIDAD 1): lo pendiente de MÁS de 24 h desde que se escribió (la hora del msgId) no sale solo:
-// muestra «No entregado · Reintentar» y solo sale si el usuario toca «Reintentar»; entonces B lo coloca por su hora de escritura con
+// queda con la ✕ quieta (07-12) que al tocarla dice «No entregado» con «Intentar ya», y solo sale si el usuario lo toca; entonces B lo coloca por su hora de escritura con
 // «Llegó tarde» (F-11a), nunca al final. Lo de menos de 24 h sí se reenvía solo.
 // Camino real: A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales). A se queda SIN RED,
 // escribe VIEJO (con su reloj 25 h atrás solo al escribirlo: es como si llevara 25 h en cola) y NUEVO (ahora), y vuelve la red.
 // Antes de volver la red, A cierra y vuelve a abrir la app sin red (en la vida real, 25 h: nada sigue en vuelo).
 //  N1  NUEVO llega solo a B;
 //  N2  VIEJO NO llega solo (se espera NUEVO + 25 s);
-//  N3  la burbuja de VIEJO en A dice «No entregado» con el botón «Reintentar» a la vista (sin tocar nada);
-//  N4  al tocar «Reintentar», VIEJO llega a B, antes que NUEVO en el chat y con la marca .msg-late.
+//  N3  la burbuja de VIEJO en A: ✕ quieta; al tocarla, «No entregado» con «Intentar ya» (dueño 21-12 ~12:39 UTC);
+//  N4  al tocar «Intentar ya», VIEJO llega a B, antes que NUEVO en el chat y con la marca .msg-late.
 // Uso: node noentregado.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -111,9 +111,12 @@ const HORAS25 = 25 * 3600 * 1000;
   r.N2_viejo_no_sale_solo = r.N1_nuevo_llega && !(await enB(VIEJO));
   const bubblesA = () => Array.from(A.win.document.querySelectorAll('#messages-container .message:not(.progress-placeholder)'));
   const bA = () => bubblesA().find((m) => m.textContent.indexOf(VIEJO) >= 0) || null;
-  const boton = () => { const b = bA(); return b ? Array.from(b.querySelectorAll('button')).find((x) => /Reintentar/.test(x.textContent)) || null : null; };
+  const boton = () => { const b = bA(); return b ? Array.from(b.querySelectorAll('.nx-env-fail button')).find((x) => /Intentar ya/.test(x.textContent)) || null : null; };
+  const muerto = !!(bA() && bA().classList.contains('nx-env-dead'));
+  const sinTocar = !!(bA() && !bA().querySelector('.nx-env-info'));
+  click(A.win, bA() && bA().querySelector('.nx-envio')); await sleep(300);
   r.N3_burbuja_A = bA() ? bA().textContent.replace(/\s+/g, ' ').slice(-120) : null;
-  r.N3_no_entregado_y_reintentar = !!(bA() && /No entregado/.test(bA().textContent) && boton());
+  r.N3_cruz_y_no_entregado = muerto && sinTocar && !!(bA() && /No entregado/.test(bA().textContent) && !/Reintentar/.test(bA().textContent) && boton());
   click(A.win, boton());
   r.N4_viejo_llega_s = await waitFor(async () => !!(await enB(VIEJO)), 60000);
   await sleep(1500);
@@ -122,7 +125,7 @@ const HORAS25 = 25 * 3600 * 1000;
   const bV = bubblesB().find((m) => m.textContent.indexOf(VIEJO) >= 0);
   r.N4_orden_B = { viejo: iB(VIEJO), nuevo: iB(NUEVO) };
   r.N4_reintentar_llega_en_su_lugar = r.N4_viejo_llega_s !== null && r.N4_orden_B.viejo >= 0 && r.N4_orden_B.viejo < r.N4_orden_B.nuevo && !!(bV && bV.querySelector('.msg-late'));
-  const conds = ['N1_nuevo_llega', 'N2_viejo_no_sale_solo', 'N3_no_entregado_y_reintentar', 'N4_reintentar_llega_en_su_lugar'];
+  const conds = ['N1_nuevo_llega', 'N2_viejo_no_sale_solo', 'N3_cruz_y_no_entregado', 'N4_reintentar_llega_en_su_lugar'];
   conds.forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
   const okAll = r.en_linea_por_internet_s !== null && conds.every((k) => r[k] === true);

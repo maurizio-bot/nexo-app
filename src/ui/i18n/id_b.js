@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Data yang tersimpan sebelumnya di ponsel ini tidak akan bisa dibaca selamanya (disimpan terpisah dan tidak terhapus sendiri). Mulai dari awal?",
   chat_late: "Terlambat tiba",
   envio_no_entregado: "Tidak terkirim",
-  envio_reintentar: "Coba lagi",
 };

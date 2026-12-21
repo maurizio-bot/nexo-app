@@ -31,31 +31,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
 - Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
 - Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
-- Lo que no salió en 24 horas queda «No entregado · Reintentar»: sale solo si lo pides.
+- Lo que no salió en 24 horas queda con ✕: tócala e «Intentar ya» si quieres que salga.
 </es-419>
 <it-IT>
 - Contatti via internet: «online» non inganna né lampeggia più, e i messaggi non aspettano su un percorso caduto.
 - Sicurezza: se il telefono perde la chiave che cifra i dati salvati, l'app non la cambia più in silenzio: ti avvisa e scegli tra «Riprova» e «Ricomincia».
 - Finché non scegli, i nuovi messaggi si vedono ma non vengono salvati; quanto salvato prima resta da parte e non si cancella da solo.
-- Ciò che non parte in 24 ore resta «Non consegnato · Riprova»: parte solo se lo chiedi.
+- Ciò che non parte in 24 ore resta con ✕: toccala e «Riprova ora» se vuoi che parta.
 </it-IT>
 <en-US>
 - Internet contacts: "online" no longer misleads or flickers, and your messages don't wait on a dead path.
 - Security: if the phone loses the key that encrypts your saved data, the app no longer replaces it silently: it warns you and you choose "Retry" or "Start over".
 - Until you choose, new messages are shown but not saved; what was saved before is set aside and not deleted on its own.
-- Anything not sent within 24 hours shows "Not delivered · Retry": it goes only if you ask.
+- Anything not sent within 24 hours shows ✕: tap it and "Try now" to send it.
 </en-US>
 <pt-BR>
 - Contatos pela internet: «online» não engana nem pisca mais, e suas mensagens não esperam por um caminho caído.
 - Segurança: se o telefone perder a chave que cifra seus dados salvos, o app não a troca mais em silêncio: avisa você e você escolhe entre «Tentar de novo» e «Recomeçar».
 - Enquanto você não escolhe, as mensagens novas aparecem mas não são salvas; o que foi salvo antes fica separado e não é apagado sozinho.
-- Não saiu em 24 h: «Não entregue · Tentar de novo», só se você pedir.
+- Não saiu em 24 h: fica com ✕: toque e «Tentar agora» para enviar.
 </pt-BR>
 <fr-FR>
 - Contacts internet : « en ligne » fiable, messages sans attente inutile.
 - Sécurité : si le téléphone perd la clé qui chiffre tes données enregistrées, l'app ne la remplace plus en silence : elle te prévient et tu choisis entre « Réessayer » et « Recommencer ».
 - Tant que tu n'as pas choisi, les nouveaux messages s'affichent mais ne sont pas enregistrés ; ce qui était enregistré avant est mis de côté et n'est pas effacé tout seul.
-- Non parti en 24 h : « Non remis · Réessayer », à ta demande.
+- Non parti en 24 h : ✕, touche « Essayer maintenant ».
 </fr-FR>
 <!-- /APK -->
 

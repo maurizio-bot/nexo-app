@@ -773,5 +773,4 @@ export default {
   lock_atrest_lost_confirm: "Ce qui était enregistré avant sur ce téléphone deviendra illisible pour toujours (c'est mis de côté et jamais supprimé tout seul). Recommencer ?",
   chat_late: "Arrivé en retard",
   envio_no_entregado: "Non remis",
-  envio_reintentar: "Réessayer",
 };
