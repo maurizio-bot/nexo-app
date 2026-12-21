@@ -1,4 +1,5 @@
 # TRASPASO — un bloque por rol (≤ 40 líneas en total; prueba `tests/sim/arranque_ligero.js` en zona)
+> **Desde 21-12 05:15 UTC:** dos ejecutoras con cola (`docs/COLA_S.md`, `docs/COLA_F.md`; prompt `docs/PROMPT_EJECUTOR.md`). Ejecutora S session_011rdCWVTZFh8Ft7S3e2ursP · Ejecutora F session_011rdCWU2owq467pvB175yAA. Revisora, validador, A39 y B40 cerrados: sus bloques de abajo son historia; lo vivo está en las colas.
 > Cada relevo REEMPLAZA el bloque de su rol (≤ 8 líneas); lo viejo va arriba en `docs/traspaso_historia.md` (solo grep).
 > Arranque de sucesora: SOLO su bloque (`git show origin/NEXOCHAT:TRASPASO.md | sed -n '/^## Ahora — <Rol>/,/^## /p'`) y `docs/FOCO.txt`;
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
