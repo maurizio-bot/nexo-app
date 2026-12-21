@@ -110,7 +110,12 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // camino) y B lo vuelve a ver en línea; al volver A, B no nota cambio y no le manda nada. Se fuerza siempre ese estado.
   const netB = B.win.bleInterface.net, idAenB = () => netB.peers.get(idA) || {};
   for (let i = 0; i < 40 && !idAenB().up; i++) { const pA = idAenB(); pA.lastRx = Date.now(); await netB.tick(); await sleep(250); }
-  r.B_ve_a_A = !!idAenB().up;
+  // y se deja pasar lo que B manda al verlo volver (su calidad del camino, a ~1 s): en 3621 llegó con A aún oculta y se gastó ahí
+  for (let i = 0, rx = 0, callado = Date.now(); i < 80 && Date.now() - callado < 6000; i++) {
+    idAenB().lastRx = Date.now(); const pB = netA.peers.get(idB) || {}; if (pB.lastRx > rx) { rx = pB.lastRx; callado = Date.now(); }
+    old(); rx = Math.max(rx, pB.lastRx || 0); await netA.tick(); await sleep(250);
+  }
+  r.B_ve_a_A = !!idAenB().up; r.A_ve_a_B_antes = !!(netA.peers.get(idB) || {}).up;
   old();
   const k = logs.length;
   A.setVis('visible');
