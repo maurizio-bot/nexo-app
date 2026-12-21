@@ -19,7 +19,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 | S-3 | kb de guardián no reversible desde un trozo | #6 | src/fenix/fenix_regla.js | — | hecha | APK 3552 |
 | S-4 | Parser rtc de grupo por entrada real | #2 | src/…/group_call.js | señal rtc de grupo no cae al chat ni al vault | hecha | APK 3566 (roja 131900a + arreglo 2c19719 con APR/CONF, tren 69d53c9 ancestro de 6da702f = fuente de 3566; S-011rd 05:30) |
 | S-5 | Rotar llave si no contestó | #4 | src/…/group_call.js | quien no contestó no entra con la llave vieja | hecha | APK 3533 |
-| S-6 | Cerca sin prueba no apaga el banner S9 | S9 / R-3 | src/…/ble_near_req.js | sin prueba de cerca el banner sigue | verificar | auditoría 19-12 lo da por hecho (ble_near_req.js:159); falta prueba por camino real |
+| S-6 | Cerca sin prueba no apaga el banner S9 | S9 / R-3 | src/…/ble_near_req.js | sin prueba de cerca el banner sigue | verificar | auditoría 19-12 lo da por hecho (ble_near_req.js:159); falta prueba por camino real · reclamada S-011rd 05:31 UTC |
 | S-7 | Clave D1 sin soltar pendientes antes del aviso | D1 «clave molida» (P17) | por definir al reclamar | — | libre | |
 | S-8 | Ancla pz/gs no quema el PIN | S-1 (R-10) | src/fenix/ | pz/gs sin autenticar no gasta intento de PIN | en vuelo | parte en APK 3533; resto (e1–e4) en p1sc |
 | S-9 | Vídeo de estado limpio, fail-closed | #3 | src/…/estados_compose.js, video_clean.js | vídeo de galería sale sin ubicación ni modelo, o no sale | en vuelo | claude/s20-p3s-b c02bc68; la prueba estadovidlimpio falla sobre NEXOCHAT actual (también sola): hallar causa, commit nuevo, rev/* |
