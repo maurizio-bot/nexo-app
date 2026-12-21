@@ -169,7 +169,11 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     // F13a-2: la tubería también por Wi-Fi Direct (datos de la oferta E2E sellada, como bigServe)
     val bigPipe = if (bigToken == null) null else try { bigPipeOf(call, bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId)) }
         catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
-    if (bigPipe != null && BigPipe.esperaH(File(BigFile.recvFile(bigDir(), bigFrom, transferId).path + ".part"))) { call.reject("falta h", "BIG_FALTA_H"); return }
+    if (bigPipe != null) when (bigServirPendiente(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), bigSha) { ok -> if (ok) call.reject("ya lo tengo", "BIG_HAVE") else call.reject("h distinto: borrado", "BIG_SHA") }) {
+        BigFin.Servir.FALTA_H -> { call.reject("falta h", "BIG_FALTA_H"); return }
+        BigFin.Servir.PONER_H -> return
+        BigFin.Servir.SEGUIR -> {}
+    }
     if (bigToken == null && (token == null || expect <= 0 || expect > WD_MAX_BYTES)) { call.reject("token y tamaño requeridos", "WD_UNAVAILABLE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || !p2pInit() || !wdPermissionGranted()) {
         call.reject("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return

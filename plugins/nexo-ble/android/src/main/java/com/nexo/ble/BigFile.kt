@@ -86,7 +86,7 @@ object BigFile {
     fun barrer(dir: File, now: Long = System.currentTimeMillis()): Int {
         var n = 0
         (dir.listFiles() ?: emptyArray()).forEach { f ->
-            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
+            if (f.isFile && (f.name.endsWith(".part") || f.name.endsWith(".part.ok") || f.name.endsWith(".part.run") || f.name.endsWith(".part.hpend") || f.name.endsWith(".enc.h")) && now - f.lastModified() > PART_KEEP_MS && f.delete()) n++
             // CAMBIOS m2: .enc de tubería a medias de un emisor que murió (marca .pipe vieja): se van los dos, el .enc nunca queda sin marca
             if (f.isFile && f.name.endsWith(".enc.pipe") && now - f.lastModified() > PART_KEEP_MS) {
                 val enc = File(f.path.removeSuffix(".pipe"))
@@ -211,7 +211,7 @@ object BigNet {
         out.flush()
         val ack = rawIn.read()
         if (ack == 1) return true
-        if (tail != null && ack == 2) return false
+        if (ack == 2) return false   // frío F-7a #1: receptor de tubería sin h aún (también en un reintento con el .enc ya entero, sin tail)
         throw Exception("sin confirmación")
     }
 
