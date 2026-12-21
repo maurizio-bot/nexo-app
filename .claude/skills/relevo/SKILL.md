@@ -12,7 +12,7 @@ description: Usar al abrir una sesión nueva, al medir contexto (freno_ctx), al 
   totales: abre su sucesora, le pasa los ids y se archiva. Antes del tope nadie se releva (`tests/sim/frenotope.js` lo vigila).
 - **Gasto de relevos (FOCO 16, dueño 20-12 14:59 MX, permanente; todo dentro de $4/h):** (a) bloque de TRASPASO por rol corto (ítem,
   rama/sha, siguiente paso, pendientes del grupo; sin historia). (b) La sucesora lee solo su bloque y lo que va a tocar. (c) Al cerrar su
-  primer turno: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens>`; > 60k propios (160k used_tokens) = error y la revisora
+  primer turno: `node tests/sim/freno_ctx.js --arranque --ctx <used_tokens> --modelo <session_context.model>` (otro que Opus/Fable o sin --modelo: ≠0, relevo a Opus); > 60k propios (160k used_tokens) = error y la revisora
   corrige ese bloque. (d) Cero relevos antes del tope (240k/250k); anticipado solo por linaje. (e) Una sesión por papel: duplicadas se
   archivan al instante; la saliente, según «Relevos sin paros». (f) $/h de las sesiones al coordinador cada hora.
 - **Relevos sin paros (FOCO 17 b–d, dueño 20-12 21:04 UTC):** (b) UNA sola medida de contexto: `used_tokens` de `get_session`
@@ -21,7 +21,7 @@ description: Usar al abrir una sesión nueva, al medir contexto (freno_ctx), al 
   (c) Bloques de TRASPASO mínimos (≤ 5 líneas útiles; lo demás, grep). (d) Relevo sin paro: la sucesora se abre ANTES de archivar la
   saliente; la saliente sigue trabajando en su ítem hasta que la sucesora manda «arranque Nk», y solo entonces la revisora la archiva
   (la revisora saliente se archiva tras pasar los ids).
-- Relevos A/B arrancan en sonnet; revisora y validador en opus (FOCO 12 b); arranque con TRASPASO «Ahora» + su lote, meta < 60k al
+- Toda sesión y todo relevo en Opus o Fable (Siempre; FOCO 12 b y 13 f, 20-12: una sola versión); arranque con TRASPASO «Ahora» + su lote, meta < 60k al
   arrancar (FOCO 14 c); relevo solo al tope (240k totales revisora, 250k A/B; FOCO 11 e).
 
 ## Arranque ligero

@@ -21,7 +21,7 @@ if (o.siguiente) { console.log((ids[sig] || '?') + ' ' + sig); process.exit(0); 
 const fallas = [];
 const st = String(o.status || '');
 if (/ARCHIVED/i.test(st)) fallas.push('archivada sin sucesora en el anillo');
-if (o.model && !/opus/i.test(o.model)) fallas.push('modelo ' + o.model);
+if (o.model && !/opus|fable/i.test(o.model)) fallas.push('modelo ' + o.model); // CLAUDE.md «Siempre»: solo Opus o Fable
 const tope = sig === 'Revisora' ? 240000 : 250000, ctx = Number(o.ctx || 0);
 if (ctx >= tope) fallas.push('ctx ' + Math.round(ctx / 1000) + 'k ≥ ' + tope / 1000 + 'k sin relevo');
 if (o.upd && o.pend !== '0') {
