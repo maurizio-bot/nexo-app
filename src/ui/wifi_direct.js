@@ -644,7 +644,7 @@ export class WifiDirect {
   }
 
   // Archivo grande ya cifrado en disco (big_file.js): misma negociación; el contenido va de disco a disco
-  sendBig(deviceId, fileId, size) {
+  sendBig(deviceId, fileId, size, grp) { // grp (F-7a): de un grupo, sin ms:1 (su oferta no va sellada en el 1-a-1)
     var self = this, peer = self._nexoOf(deviceId);
     if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
     if (!self._tomar('out', fileId)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY'));
@@ -680,7 +680,7 @@ export class WifiDirect {
         };
         self.out.set(fileId, st);
         hosted = true;
-        self._ctl(deviceId, { type: 'wq', id: fileId, size: size, big: 1, ms: 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        self._ctl(deviceId, { type: 'wq', id: fileId, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
       });
     }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', { dir: 'out', act: Date.now() - t0 }); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
       self._soltar('out', fileId);

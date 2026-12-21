@@ -69,6 +69,13 @@ export function bigBigDe(from, id) {
 }
 // F13a-2: el big de la meta E2E para una oferta 'gq'/'wq'; con esperar (ms:1) se mira cada 0,5 s hasta OFERTA_ESPERA_MS (el mensaje
 // pudo ir por internet y el aviso por Bluetooth). Nunca un mensaje propio. null = no llegó (o build vieja sin ms).
+// F-7a: un grande de GRUPO nunca lleva la oferta sellada en el 1-a-1 (send.js !inGroup): sin ms:1 (si no, el receptor la busca en su
+// chat 1-a-1 y dice «sin oferta» para siempre). Grupo = marca en memoria de group_media o la meta persistida de group_sync (st[id].g).
+export function bigEsDeGrupo(bigs, id) {
+  if (bigs && bigs._grp && bigs._grp[id]) return true;
+  var gs = bigs && bigs.ble && bigs.ble.groups, st = gs && gs.st && gs.st[id];
+  return !!(st && st.g);
+}
 export var OFERTA_ESPERA_MS = 6000;
 export function bigOfertaDe(from, id, esperar, ms) {
   var hasta = Date.now() + (ms == null ? OFERTA_ESPERA_MS : ms);
@@ -295,8 +302,9 @@ export class BigFiles {
       if (self._wait && self._wait[id]) self._set(id, { dir: 'out', total: s.bytes, nx: nx, via: via });
       else self._set(id, { dir: 'out', state: 'sending', bytes: 0, total: s.bytes, nx: nx, via: via, prep: via === 'wd' }); // F29: prep = el grupo de Wi-Fi Direct aún se monta («Preparando Wi-Fi Direct…»); el 1.er progreso lo quita
       console.log('[BIG] Enviando ' + id + ' a ' + nx + ' por ' + ({ lan: 'Wi-Fi', wd: 'Wi-Fi Direct', l2: 'Bluetooth (L2CAP)' })[via] + ' (' + Math.round(s.bytes / 1048576) + ' MB)');
-      if (via === 'wd') return self.ble.wifiDirect.sendBig(self._dev(nx, 'wd'), id, s.bytes).catch(function(e) {
-        if (e && e.code === 'WDP_FALTA_H') return; // F13a-2: ya tiene todo; el h va por 'bh'
+      var grp = bigEsDeGrupo(self, id);
+      if (via === 'wd') return self.ble.wifiDirect.sendBig(self._dev(nx, 'wd'), id, s.bytes, grp).catch(function(e) {
+        if (e && e.code === 'WDP_FALTA_H') return; // F13a-2: ya tiene todo; el h va por 'bh' // i18n-ok
         if (e && e.code === 'WDP_NO_OFFER') e.code = 'BIG_NO_OFFER';
         throw e;
       });
@@ -305,7 +313,7 @@ export class BigFiles {
         self.out.set(id, {
           onNo: function(why) {
             clearTimeout(tmr); self.out.delete(id);
-            if (why === 'falta h') { resolve(); return; } // F13a-2: ya tiene todos los registros válidos; el h va por la acción 'bh'
+            if (why === 'falta h') { resolve(); return; } // F13a-2: ya tiene todos los registros válidos; el h va por la acción 'bh' // i18n-ok
             if (why === 'sin oferta') { reject(Object.assign(new Error('sin oferta aún'), { code: 'BIG_NO_OFFER' })); return; } // i18n-ok: registro
             reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
           onAccept: function(p) {
@@ -318,8 +326,8 @@ export class BigFiles {
             } else pl.bigSendLan({ id: id, nx: nx, port: p.port, token: p.token, from: from }).then(resolve, reject);
           }
         });
-        // ms:1 = la oferta va sellada en el mensaje E2E: sin ella el receptor no acepta (no dice nada de tubería: n1)
-        self._ctl(self._dev(nx, via), { type: 'gq', id: id, size: s.bytes, via: via, ms: 1 }).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
+        // ms:1 = la oferta va sellada en el mensaje E2E: sin ella el receptor no acepta (no dice nada de tubería: n1); grupo: sin ms (F-7a)
+        self._ctl(self._dev(nx, via), Object.assign({ type: 'gq', id: id, size: s.bytes, via: via }, grp ? {} : { ms: 1 })).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
       });
     }).then(function() {
       // El socket confirmó que el otro tiene todos los bytes

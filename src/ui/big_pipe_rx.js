@@ -20,7 +20,7 @@ export function bigOnActH(senderId, act, d) {
   var look = d.lookup || bigBigDe, save = d.save || vaultSetMessageFields, pl = d.plugin || _plugin();
   return Promise.resolve(look(from, id)).catch(function() { return null; }).then(function(r) {
     if (r && r.own) return 'propio';
-    if (r && r.big && r.big.bp !== 1) return 'no es de tubería';
+    if (r && r.big && r.big.bp !== 1) return 'no es de tubería'; // i18n-ok: motivo de registro
     if (r && r.big && r.big.h) return 'ya tenía h';
     var nb = r && r.big ? bigMergeH(r.big, h) : null;
     var guardar = nb ? Promise.resolve(save(from, id, { metaMerge: { big: nb } })).catch(function() {}) : Promise.resolve();
