@@ -368,6 +368,7 @@ export var fenixRecMixin = {
     var mira = typeof pl.isBluetoothEnabled === 'function' ? Promise.resolve().then(function() { return pl.isBluetoothEnabled({}); }).catch(function() { return null; }) : Promise.resolve(null);
     mira.then(function(st) {
       if (self.recovery !== r || r.done) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // se ocultó mientras se preguntaba: la siguiente vuelta va por el puente
       var now = Date.now();
       if (st && st.enabled === false) {
         r.scanAt = 0;
@@ -388,11 +389,14 @@ export var fenixRecMixin = {
       if (lento && !r.lento) console.warn('[FENIX] Recuperación: ' + Math.round((now - r.startedAt) / 1000) + ' s buscando y no se ve ningún Nexbeat cerca');
       r.seen = seen; r.lento = lento;
       if (!Object.keys(r.asked).length) self._recoveryEvent('searching', lento ? { seen: seen, lento: true } : { seen: seen });
+      else if (volvio) self._recoveryEvent('asking'); // la tarjeta sale de «Bluetooth apagado»
     });
   },
 
   // s21 (revisora, cond. 1): el escaneo que pidió la recuperación se suelta al cancelar, al terminar y al ocultarse la app (ScanPlan
   // deja de contarlo como petición del usuario). Solo si lo pidió ella (scanAt): no se le corta una búsqueda a «Agregar»
+  // El único cierre de una recuperación lograda: fin del bucle y escaneo suelto en ese momento (revisora 21-12: sin esperar otra vuelta)
+  _recFin(r) { r.done = true; clearTimeout(r.timer); this._recSoltar(r); },
   _recSoltar(r) {
     var pl = this.ble && this.ble.nativePlugin;
     if (!r || !r.scanAt) return;
@@ -838,8 +842,7 @@ export var fenixRecMixin = {
     if (tries > 1) console.warn('[FENIX] Recuperada con otra combinación de fragmentos (' + tries + ' intentos): alguno venía dañado o era de una copia anterior');
     if (pz) await this._pinBien();
     if (opEv) this._opExito(o, K, opEv); // el guardián pone sus intentos a cero
-    r.done = true;
-    clearTimeout(r.timer);
+    this._recFin(r);
     // Todos los trozos del mismo polinomio (para seguir cuidando la cuenta)
     var shares = [];
     for (var x = 1; x <= got.acc.n; x++) shares.push(_hex(sc.interpAt(pts, x)));
