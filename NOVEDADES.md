@@ -5,7 +5,14 @@
 Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
 que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
 
-- El bloque entre `<!-- APK -->
+- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
 <es-419>
 - Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 </es-419>
@@ -20,34 +27,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </pt-BR>
 <fr-FR>
 - Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
-- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
-- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
-</es-419>
-<it-IT>
-- Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
-- Il simbolo di Wi-Fi Direct ora è quello del Wi-Fi con la parola «Direct».
-</it-IT>
-<en-US>
-- If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
-- The Wi-Fi Direct symbol is now the Wi-Fi symbol with the word "Direct".
-</en-US>
-<pt-BR>
-- Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
-- O símbolo do Wi-Fi Direct agora é o do Wi-Fi com a palavra «Direct».
-</pt-BR>
-<fr-FR>
-- Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
-- Le symbole Wi-Fi Direct est maintenant celui du Wi-Fi avec le mot « Direct ».
 </fr-FR>
 <!-- /APK -->
 
