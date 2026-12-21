@@ -67,6 +67,12 @@ var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITE
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 
+// F1 E1/#20: ¿lo oí hace poco, por reloj real? Función de módulo (no método) para que canReach/enGracia no dependan de `this.oidoAhora`.
+function _oidoAhora(self, nexoId) {
+  var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
+  return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS);
+}
+
 export class NetLink {
   constructor(ble) {
     this.ble = ble;
@@ -308,15 +314,12 @@ export class NetLink {
   _realOpenCount() { var n = 0; this.relays.forEach(function(r) { if (r.open && !r.gw) n++; }); return n; }
   gwOnly() { return this._openCount() > 0 && this._realOpenCount() === 0; }
   // F1 E1: ¿lo oí hace poco, por reloj real? (no por el timer del tick, que el SO congela). Solo lo usa el ORDEN del ruteo (_rutaHechos).
-  oidoAhora(nexoId) {
-    var p = this.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
-    return oidoFresco(rx, now, rx && typeof this._deafMs === 'function' ? this._deafMs(rx, now) : 0, OIDO_NET_MS);
-  }
+  oidoAhora(nexoId) { return _oidoAhora(this, nexoId); }
   canReach(nexoId) {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // 14 E6b: canReach solo dice «llego» (up + pair + relé suyo abierto). La política «este internet es el mismo Bluetooth»
     // (internetCuenta) es un HECHO que reúne ble_startup._rutaHechos para elegir(); quien decida un camino pregunta a `_netLlego`.
-    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx) && this.oidoAhora(nx))) return false; // F1 #20: p.up viejo (tick congelado en fondo) no basta: oído por reloj real
+    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx) && _oidoAhora(this, nx))) return false; // F1 #20: p.up viejo (tick congelado en fondo) no basta: oído por reloj real
     // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
     // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no
     // publica donde él no lee) y no se probaba Bluetooth ni Wi-Fi. Ninguno suyo: no listo y se abre uno de los suyos (_openTheirs,
@@ -341,7 +344,7 @@ export class NetLink {
   enGracia(nexoId) {
     if (!this._downT || this.online()) return false;
     var nx = _nid(nexoId), p = this.peers.get(nx);
-    return !!(p && p.up && this.pairs.has(nx) && this.oidoAhora(nx)); // F1 #20: la gracia tampoco sostiene un p.up viejo sin oír
+    return !!(p && p.up && this.pairs.has(nx) && _oidoAhora(this, nx)); // F1 #20: la gracia tampoco sostiene un p.up viejo sin oír
   }
   _readsOpen(lee) { var self = this; return lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); }); }
   // 06-12 (auditoría, hallazgo 18): a quien está en línea y anunció dónde lee, si no tengo abierto ninguno de SUS relés, abrir uno
