@@ -43,6 +43,8 @@ function aislarRojos(items, pasa) {
   while (dentro.length && !ok(dentro)) {
     let lo = 0, hi = dentro.length; // ok(prefijo lo) verde, ok(prefijo hi) rojo
     while (hi - lo > 1) { const m = (lo + hi) >> 1; if (ok(dentro.slice(0, m))) lo = m; else hi = m; }
+    // el primero sale rojo solo: ¿o es NEXOCHAT sola la roja? (revisora faa31e0) → se dice y no se saca a nadie
+    if (hi === 1 && !fuera.length && !ok([])) return { dentro: items.slice(), fuera: [], baseRoja: true };
     fuera.push('fuera ' + dentro[hi - 1] + ': rojo en zona del tren (bisección)');
     dentro.splice(hi - 1, 1);
   }

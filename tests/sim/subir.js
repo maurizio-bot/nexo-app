@@ -119,9 +119,10 @@ if (modo === 'tren') {
       const RZ = require('./roja_zona');
       const pasa = (l) => RZ.enWorktree(sh, MAIN, 'origin/NEXOCHAT', (d) => {
         for (const s7 of l) execSync('git merge -q --no-ff --no-edit ' + porSha[s7], { cwd: d, stdio: 'ignore' });
-        console.log('zona del tren con: ' + (l.join(' ') || '(nada)')); return RZ.zonaReal(d, 'origin/NEXOCHAT').ok;
+        console.log('zona del tren con: ' + (l.join(' ') || '(nada)')); return RZ.zonaReal(d, 'origin/NEXOCHAT', path.join(MAIN, 'tests/sim/builds/zona_cache.json')).ok;
       });
       const b = T.aislarRojos(r.dentro, pasa);
+      if (b.baseRoja) no('la zona de NEXOCHAT sola ya sale roja: se arregla NEXOCHAT primero (no se saca a ningún ítem del tren)');
       if (b.fuera.length) {
         r.fuera = r.fuera.concat(b.fuera); r.dentro = b.dentro;
         sh('git reset -q --hard origin/NEXOCHAT'); for (const s7 of r.dentro) sh('git merge -q --no-ff --no-edit ' + porSha[s7]);
