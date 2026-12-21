@@ -34,7 +34,10 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
   assert.strictEqual(no.ok, false); assert.ok(/synclink\.js/.test(no.motivo) && /FOCO 23/.test(no.motivo));
   assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], null).ok, true, 'sin mapa no niega');
   assert.strictEqual(RL.tocaRojo([], ['src/ui/otra.js'], mapa).ok, true, 'sin rojas conocidas no niega');
-  assert.strictEqual(RL.tocaRojo(['nueva.js'], ['src/ui/otra.js'], mapa).ok, true, 'roja fuera del mapa no niega'); }
+  assert.strictEqual(RL.tocaRojo(['nueva.js'], ['src/ui/otra.js'], mapa).ok, true, 'roja fuera del mapa no niega');
+  // S-16b (rev/254c3f8 #3614): idiomas5.js lee NOVEDADES.md con fs (no sale en la cobertura JS): tocarlo cuenta
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['NOVEDADES.md'], mapa, () => "fs.readFileSync(path.join(__dirname, '..', '..', 'NOVEDADES.md'))").ok, true, 'toca un archivo que la roja lee por fs');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['docs/x.md'], mapa, () => 'NOVEDADES.md').ok, false, 'leer otro archivo no cuenta'); }
 // e2 parte 2: las rojas salen del log del CI («--- <nombre> (final de la salida) ---» de ci.js) → guion de la prueba (args[0] en ci.js)
 { const RL = require('./relanzar');
   const src = "  { name: 'uno \\'dos\\' (x)', args: ['synclink.js'], tag: 'S' },\n  { name: 'otra', args: ['lpvida.js', 'S3'], tag: 'L' },\n";
