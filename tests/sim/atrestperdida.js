@@ -23,6 +23,11 @@ r.J1_aviso_con_perdida = /ev && ev\.perdida/.test(al) && /function _avisoPerdida
 r.J2_dos_opciones = /atRestReintentar/.test(al) && /atRestEmpezarDeNuevo/.test(al);
 r.J3_confirma_empezar = /window\.confirm\(t\('lock_atrest_lost_confirm'/.test(al);
 r.J4_estado_al_cargar = /perdida/.test((al.match(/atRestStatus[\s\S]{0,600}/) || [''])[0]);
+// revisora (a2, ajustes a/b): el aviso dice la verdad del fail-closed (lo nuevo se ve pero no se guarda hasta elegir) y que lo
+// apartado no se borra solo; y la pérdida de preferencia + llave a la vez también es «DEK perdida» (antes, DEK nueva en silencio)
+const es = R('src/ui/i18n/es.js');
+r.J6_texto_veraz = /lock_atrest_lost_body: "[^"]*no se guardan[^"]*"/.test(es) && /lock_atrest_lost_confirm: "[^"]*no se borra[^"]*"/.test(es);
+r.N7_sin_llave_tambien = /if \(stored == null && !AtRestStore\.puedeCrearDek\(ctx\.filesDir\)\) throw Exception\("DEK perdida/.test(key);
 const KEYS = ['lock_atrest_lost_title', 'lock_atrest_lost_body', 'lock_atrest_lost_retry', 'lock_atrest_lost_reset', 'lock_atrest_lost_confirm'];
 const LANGS = fs.readdirSync(path.join(__dirname, '../../src/ui/i18n')).filter((f) => /^[a-z]{2}\.js$/.test(f));
 const faltan = [];
