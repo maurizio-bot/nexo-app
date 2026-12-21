@@ -1,4 +1,5 @@
 import com.nexo.ble.BigFile
+import com.nexo.ble.BigFin
 import com.nexo.ble.BigNet
 import com.nexo.ble.BigPipe
 import com.nexo.ble.BigReader
@@ -181,5 +182,36 @@ class BigTailTest {
         val tx2 = thread { try { BigNet.send(ack, pout2, "r1", "tk", f, from = BigFile.REC_ENC * 2) } catch (e: Exception) { } finally { pout2.close() } }
         assertTrue(BigNet.receive(pin2, ByteArrayOutputStream(), "r1", "tk", dest, BigFile.MAX_BYTES * 2, pipe = pipeOtro)); tx2.join(2000)
         assertContentEquals(enc, dest.readBytes())
+    }
+
+    // CAMBIOS m1: un byte más allá del largo sellado se rechaza de verdad en receive (antes nunca se leía y se confirmaba)
+    @Test fun m1_byteDeMasTrasElLargoSelladoSeRechaza() {
+        val key = BigFile.key("99".repeat(32)); val data = Random.nextBytes(R + 5)
+        val f = tmp(); val tail = BigTail(BigFile.encLen(data.size.toLong())); cifrar(f, key, "m1", data, tail).join()
+        val enc = f.readBytes(); val h = BigFile.sha256Archivo(f)
+        fun flujo(extra: Int): java.io.ByteArrayInputStream { val b = ByteArrayOutputStream(); java.io.DataOutputStream(b).apply {
+            writeUTF(org.json.JSONObject().put("big", 1).put("id", "m1").put("token", "tk").put("len", enc.size.toLong()).toString()); write(enc); write(ByteArray(extra)); flush() }
+            return java.io.ByteArrayInputStream(b.toByteArray()) }
+        val pipe = BigPipe(key, tail.len, BigFile.recs(data.size.toLong()), RUN) { h }
+        val dir = createTempDir()
+        val ok = BigNet.receive(flujo(0), ByteArrayOutputStream(), "m1", "tk", File(dir, "a.enc"), BigFile.MAX_BYTES * 2, pipe = pipe)
+        assertTrue(ok, "sin bytes de más se entrega")
+        val dest = File(dir, "b.enc"); val out = ByteArrayOutputStream()
+        val mas = try { BigNet.receive(flujo(1), out, "m1", "tk", dest, BigFile.MAX_BYTES * 2, pipe = pipe) } catch (e: Exception) { false }
+        assertFalse(mas, "un byte de más no se confirma"); assertFalse(dest.exists()); assertEquals(0, out.size())
+    }
+
+    // CAMBIOS m3: «tengo el .enc» y el final del receptor en una pieza pura (sin el plugin)
+    @Test fun m3_finPuro() {
+        val dir = createTempDir(); val enc = File(dir, "x.enc").apply { writeBytes(ByteArray(3)) }
+        assertTrue(BigFin.tengo(enc, escribiendo = false))
+        assertFalse(BigFin.tengo(enc, escribiendo = true))
+        BigFin.marca(enc).writeBytes(byteArrayOf(1)); assertFalse(BigFin.tengo(enc, escribiendo = false), "tubería a medias no cuenta")
+        assertFalse(BigFin.tengo(File(dir, "no.enc"), escribiendo = false))
+        assertEquals(BigFin.Fin.NADA, BigFin.decidir(esperaH = false, h = null, trasRecibir = false))
+        assertEquals(BigFin.Fin.INSTALAR, BigFin.decidir(esperaH = false, h = null, trasRecibir = true))
+        assertEquals(BigFin.Fin.ESPERA_H, BigFin.decidir(esperaH = true, h = null, trasRecibir = true))
+        assertEquals(BigFin.Fin.NADA, BigFin.decidir(esperaH = true, h = null, trasRecibir = false))
+        assertEquals(BigFin.Fin.PONER_H, BigFin.decidir(esperaH = true, h = "aa".repeat(32), trasRecibir = false))
     }
 }
