@@ -190,7 +190,12 @@ if (modo === 'revisar' || modo === 'previa') {
       RZ.sello(yo); console.log('✓ PREVIA sellada: ahora candado (--archivos de tu paquete) → `subir.js revisar` → soltar'); process.exit(0);
     }
     const v = RZ.verSello(yo); if (!v.ok) no(v.motivo); console.log(v.linea); }
-  empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
+  // FOCO 23 · 3 y (e) (dueño 20-12, «nada se prueba dos veces»): un árbol con CI verde, en curso o rojo en rev/* no se relanza (tests/sim/relanzar.js)
+  (async () => {
+    let runs = []; try { runs = await require('./relanzar').runsMismoArbol(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub si este árbol ya se probó (' + (e.message || '').split('\n')[0] + ')'); }
+    const d = require('./relanzar').decidir(runs); if (!d.ok) no(d.motivo);
+    empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
+  })();
 } else if (modo === 'publicar') {
   (async () => {
   let r = null;
