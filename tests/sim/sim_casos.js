@@ -98,7 +98,8 @@ module.exports = [
       const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
       const rechazar = (msg) => w.relays.forEach((x) => (msg ? x.rejectTag(tag, msg) : x.acceptTag(tag)));
       const continuo = async (msg) => { // le toca avisar y todo se rechaza durante 285 s (ticks de 15 s)
-        w.reloj.saltar(100 * S); rechazar(msg); const r0 = rech(), c = [];
+        // 120 s: el latido sin force respeta el freno de «reciente» (PRES_FRESH_MS, e630813); con 100 s no le tocaba y el 1.er aviso salía en el tick 2
+        w.reloj.saltar(120 * S); rechazar(msg); const r0 = rech(), c = [];
         for (let i = 0; i < 20; i++) { B.net._presTick(); await w.sleep(1000); c.push(rech() - r0); w.reloj.saltar(15 * S); }
         rechazar(null); // hueco mínimo (reloj falso) entre dos «no» del mismo relé: tick i = i × 15 s
         let gap = Infinity, prev = -1; c.forEach((n, i) => { const d = n - (i ? c[i - 1] : 0); if (d > 1) gap = 0; if (d > 0) { if (prev >= 0) gap = Math.min(gap, (i - prev) * 15 * S); prev = i; } });
