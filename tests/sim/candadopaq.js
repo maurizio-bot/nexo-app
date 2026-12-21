@@ -48,7 +48,7 @@ try {
     ok('K9_ocupado_con_hora', !eO && /ocupado por/.test(m) && /desde \d\d:\d\d/.test(m)); C.soltar(w, A); }
   // K10 (revisora 20-12 11:20): tests/, docs/ y NOVEDADES.md son comunes (sin «*», una rama plugins/ + src/net/ + tests/ cabe en 2 patrones)
   { const eT = intenta(() => C.tomar(w, { sesion: X, tema: 'f1', archivos: ['plugins/nexo-ble/', 'src/net/'] }));
-    ok('K10_tests_comunes', !eT && C.motivoNo(w, X, ['plugins/nexo-ble/a.kt', 'src/net/b.js', 'tests/kotlin/src/test/kotlin/C.kt', 'tests/sim/d.js', 'docs/e.md', 'NOVEDADES.md']) === null); C.soltar(w, X); }
+    ok('K10_tests_comunes', !eT && C.motivoNo(w, X, ['plugins/nexo-ble/a.kt', 'src/net/b.js', 'tests/kotlin/src/test/kotlin/C.kt', 'tests/sim/d.js', 'docs/e.md', 'NOVEDADES.md', '.gitignore']) === null); C.soltar(w, X); }
   // K6 (dueño 20-12 12:30 por coordinador, opción a): máx. 3 patrones (#95b: android/app/ + plugins/ + src/ui/); 4 → negado; el solape sigue negado
   { const e3 = intenta(() => C.tomar(w, { sesion: A, tema: '95b', archivos: ['android/app/', 'plugins/', 'src/ui/'] }));
     ok('K6_tres_patrones_si', !e3 && C.motivoNo(w, A, ['android/app/x.kt', 'plugins/nexo-ble/y.kt', 'src/ui/z.js']) === null, e3);
