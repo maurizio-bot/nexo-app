@@ -6,8 +6,8 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 ## En vuelo que no estaba en la lista del dueño (se cierra primero)
 | id | qué | rama / sha | falta |
 |---|---|---|---|
-| V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 dff476c (arreglo 914fd72) | en vuelo · F2-21dic 06:40 UTC: rev/3ed7a61 ROJO (oscila O4: enGracia llama oidoAhora en un this sin él; e6b, netcanreach N1: canReach falso con pares sin lastRx; traficoreles T4: 38 presencias en 69 min) |
-| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | en vuelo F1-21dic: rev/3ed7a61, zona verde. Revisión en frío: 4 hallazgos. 1 y 4 reales → roja S6 (208ee48) y arreglo db67082 (_presByeLuego, freno v=0). 2 no aplica (la presencia no es pesada). 3 ya pasa por camino real (guarda S6b). c6 = metadatos, aceptable |
+| V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 dff476c (arreglo 914fd72) | en vuelo · F2-21dic 06:40 UTC: rev/3ed7a61 ROJO (4/12) → claude/s20-f1sim3 e630813 → rev/3882efa (CI 50743480313). caf3198: enGracia/canReach con _oidoAhora de módulo; e6b/netcanreach/oscila: par en línea con lastRx (contrato #20). e630813 (V-2): latido de vuelta a 100 s y sin force (solo el reintento lo fuerza): traficoreles T4 daba 38 avisos/69 min. Frío del incremento: 0 líneas de cifrado/red |
+| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | en vuelo · F2-21dic: ver V-1 (misma rama, rev/3882efa). El 70 s de e0774d0 se deshace (tráfico +45 % a relés, T4) |
 
 ## Lista del dueño
 | id | qué | descrita en | rutas | aceptación | estado | rama / nota |
