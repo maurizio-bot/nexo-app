@@ -13,6 +13,8 @@
 //     cancelar o recuperar (antes se borraba al arrancar y la tarjeta desaparecía sin decir nada).
 //  R9 (validador x1) renovar cada 10 s ALARGA el escaneo en marcha (ScanPlan, gemelo scan_plan.js): 2 min de recuperación con un DESEO
 //     pidiendo a la vez = 1 solo arranque; nunca más de 5 en 30 s.
+//  R7b/R10/R11 (CAMBIOS de la revisora) al recuperar se suelta en ese momento (_recFin, único cierre); si la app se oculta mientras se
+//     pregunta por el Bluetooth no se pide el escaneo; al volver el Bluetooth con contactos ya preguntados sale 'asking'.
 //  R6 la tarjeta («Ya tengo cuenta») muestra cada estado y sus textos están en los 18 idiomas.
 // Uso: node fenixbusca.js
 'use strict';
