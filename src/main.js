@@ -99,7 +99,7 @@ import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
   vaultLoadContacts, vaultSaveContacts, vaultSaveContact, vaultNoteRemoveWhy, vaultRemovedLog, vaultLoadMessages, vaultLoadRecent, vaultSaveMessages,
-  vaultAppendMessage, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
+  vaultAppendMessage, vaultMessagesDurable, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
   vaultCreateTransfer, vaultAppendChunk, vaultGetTransfer, vaultCompleteTransfer,
   vaultGetIncompleteTransfers, vaultGetPendingOutgoingTransfers, vaultCreateOutgoingTransfer,
   vaultSetOutgoingChunkAcked, vaultIncrementOutgoingTimeout, vaultRemoveOutgoingTransfer,
@@ -543,6 +543,7 @@ window.shareChatWallpaper = shareChatWallpaper; window.applyChatWallpaper = appl
 window.hasChatWallpaper = hasChatWallpaper; window.hasChatWallpaperFor = hasChatWallpaperFor;
 window.vaultSaveMessages = vaultSaveMessages;
 window.vaultAppendMessage = vaultAppendMessage;
+window.vaultMessagesDurable = vaultMessagesDurable; // S-19: el ✓✓ de un recibido sale cuando está en el disco
 window.vaultDeleteMessage = vaultDeleteMessage; // gancho de pruebas (tests/sim/chatthumbs.js)
 window.vaultUpdateMessageStatus = vaultUpdateMessageStatus;
 window.vaultPatchMessage = vaultPatchMessage; // 3038
