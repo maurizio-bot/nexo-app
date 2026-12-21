@@ -7,18 +7,20 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
-- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
+- Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
 </es-419>
+<it-IT>
+- Nessun cambiamento visibile: miglioria interna dei file grandi (un file ricevuto a metà non perde più la sua verifica dopo un giorno).
+</it-IT>
+<en-US>
+- No visible changes: internal improvement for large files (a half-received file no longer loses its check after a day).
+</en-US>
+<pt-BR>
+- Sem mudanças visíveis: melhoria interna de arquivos grandes (um arquivo recebido pela metade não perde mais sua verificação depois de um dia).
+</pt-BR>
+<fr-FR>
+- Aucun changement visible : amélioration interne des gros fichiers (un fichier reçu à moitié ne perd plus sa vérification au bout d'un jour).
+</fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
@@ -50,6 +52,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- /APK -->
 
 ## Historial
+
+### APK 3621 (21-12-2026)
+- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
+- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
 
 ### APK 3616 (21-12-2026)
 - Archivos grandes: el progreso del envío ya no vuelve a cero a mitad de camino.
