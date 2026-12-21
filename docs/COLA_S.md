@@ -8,7 +8,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 |---|---|---|---|
 | V-0 | Tren de la revisora (Fénix buscar al recuperar, dueños del escaneo, criterio COLACRUZADA, P7·S-4 a1) | claude/s21-apk 5e3ab98 → rev/5e3ab98, CI #3567 corriendo desde 05:10 UTC | paso 0: si sale verde, publicar; si rojo, separar por ítem |
 | V-1 | P7·S-4 a1: Keystore transitorio con reintentos | claude/s21-p7s4a1 b87d946 (va dentro de V-0) | nada si V-0 sale verde |
-| V-2 | P7·S-4 a2: «DEK perdida» con aviso y elección | claude/s21-p7s4a fc4f5f5 (código a233caf, zona verde) | revisión en frío, rev/*; después parte b (rotación de DEK) · reclamada S-011rd 05:15 UTC |
+| V-2 | P7·S-4 a2: «DEK perdida» con aviso y elección | claude/s21-p7s4a fc4f5f5 (código a233caf, zona verde) | revisión en frío (el validador no vio el código; sus condiciones w1–w4: olvidar la cuenta no da «perdida», «Empezar de nuevo» comprobado en nativo, lo recibido se guarda al elegir, Reintentar ≤ 2 s), rev/*; después parte b (v3–v5: kid+época en AAD, manifiesto atómico, DEK vieja a cero) · reclamada S-011rd 05:15 UTC |
 | V-3 | Fénix: aviso de PIN corto con un solo guardián | claude/s21-fenix 4ce4e3d | la prueba fenixpincorto falla sobre el árbol combinado; sin empezar |
 
 ## Lista del dueño

@@ -7,7 +7,7 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 | id | qué | rama / sha | falta |
 |---|---|---|---|
 | V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 dff476c (arreglo 914fd72) | zona, rev/* · reclamada F1-21dic 05:14 UTC |
-| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | revisión en frío del diff (toca red), rev/* · reclamada F1-21dic (junto con V-1, misma rama) |
+| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | zona de dff476c, revisión en frío del diff (toca red; el validador solo vio el diseño, condiciones c1–c6 en APROBACIONES 515cf71), rev/*. Ojo: grandesreles3 (G6) cayó una vez en zona y pasó a la siguiente; no viene de esta rama · reclamada F1-21dic (junto con V-1, misma rama) |
 
 ## Lista del dueño
 | id | qué | descrita en | rutas | aceptación | estado | rama / nota |
