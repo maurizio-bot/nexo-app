@@ -66,7 +66,11 @@ function medir(o) {
   if (!manual && r.nivel === 'freno') r.msg = 'Confirma con get_session: `node tests/sim/freno_ctx.js --ctx <used_tokens>`; releva SOLO si esa cifra da freno. ' + r.msg;
   return r;
 }
-function evaluarArranque(total) {
+// Revisora 20-12 (dueño: sesión en Sonnet/Haiku = salto; «Modelo: solo Fable u Opus»): el arranque exige el modelo de get_session.
+const MODELO_OK = /opus|fable/i;
+function evaluarArranque(total, modelo) {
+  if (!modelo) return { nivel: 'sin_modelo', msg: 'ARRANQUE: falta --modelo <session_context.model de get_session>.' };
+  if (!MODELO_OK.test(String(modelo))) return { nivel: 'modelo', msg: 'MODELO ' + modelo + ': solo Opus o Fable (CLAUDE.md «Siempre»). Avisa a la revisora: relevo a Opus en este turno.' };
   if (!total) return { nivel: 'sin_medida', msg: 'ARRANQUE: sin medida; pasa --ctx <total de get_session>.' };
   if (total > ARRANQUE_MAX) return { nivel: 'arranque_pesado', total, msg: 'ARRANQUE PESADO: ' + Math.round(total / 1000) + 'k totales (used_tokens) > ' +
     ARRANQUE_MAX / 1000 + 'k (' + FIJOS / 1000 + 'k fijos + ' + ARRANQUE_PROPIOS / 1000 + 'k propios). Di a la revisora qué leíste de más; ella corrige tu bloque de TRASPASO. Desde ya solo lo de tu ítem.' };
@@ -76,7 +80,11 @@ function evaluarArranque(total) {
 // get_session (`--gasto --cost <usd> --desde <created_at>`); más de $1/h por sesión sale con error (5) y avisa a la revisora: se revisa en qué se
 // fue el gasto y se quita el desperdicio sin frenar el trabajo (dueño 15:41 MX: ni pausas ni ítems dejados). Total de las 4 sesiones: $4/h. Sin medida no se adivina: error (5) también.
 const GASTO_MAX_H = 1;
+// Prueba del dueño (20-12 17:35 MX por coordinador): $15/h entre las 4 sesiones hasta 21-12 01:00 UTC; luego vuelve a $1/h por sesión
+const PRUEBA_DESDE = Date.parse('2026-12-20T23:35:00Z'), PRUEBA_HASTA = Date.parse('2026-12-21T01:00:00Z'), PRUEBA_MAX_H = 15 / 4;
+const topeGasto = (t) => (t >= PRUEBA_DESDE && t < PRUEBA_HASTA ? PRUEBA_MAX_H : GASTO_MAX_H);
 function evaluarGasto(cost, desde, ahora) {
+  const GASTO_MAX_H = topeGasto(ahora || Date.now());
   const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
   if (!(cost >= 0) || !(h > 0)) return { nivel: 'sin_medida', msg: 'GASTO: sin medida; pasa --cost <cost_usd> --desde <created_at> de get_session.' };
   const ph = cost / Math.max(h, 0.25); // 15 min mínimos: el arranque no cuenta como hora entera ni dispara por división chica
@@ -84,7 +92,7 @@ function evaluarGasto(cost, desde, ahora) {
     'varios comandos en UNA llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una sola consulta.' };
   return { nivel: 'ok', ph, msg: '' };
 }
-module.exports = { GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
+module.exports = { MODELO_OK, GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
 if (require.main === module) {
   const a = process.argv.slice(2), i = a.indexOf('--ctx'), ri = a.indexOf('--rol');
   const env = Object.assign({}, process.env); if (ri >= 0) env.NEXO_ROL = a[ri + 1];
@@ -96,7 +104,7 @@ if (require.main === module) {
   }
   if (a.includes('--arranque')) {
     const tot = Number(i >= 0 ? a[i + 1] : env.NEXO_CTX) || tokens(rutaTranscripcion(env, path.resolve(__dirname, '../..')));
-    const q = evaluarArranque(tot); console.log(q.nivel + (q.total ? ' ' + Math.round(q.total / 1000) + 'k totales' : '') + (q.msg ? ' — ' + q.msg : ''));
+    const mi = a.indexOf('--modelo'); const q = evaluarArranque(tot, mi >= 0 ? a[mi + 1] : ''); console.log(q.nivel + (q.total ? ' ' + Math.round(q.total / 1000) + 'k totales' : '') + (q.msg ? ' — ' + q.msg : ''));
     process.exit(q.nivel === 'ok' ? 0 : 4);
   }
   const r = medir({ ctx: i >= 0 ? a[i + 1] : 0, env, root: path.resolve(__dirname, '../..') });

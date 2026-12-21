@@ -194,8 +194,8 @@ hora; B4 la dejó pasar (nada sin subir, CI vigilado). El «tren» solo cubría 
 
 1. **Leer** solo `TRASPASO.md` (≤ 40 líneas); lo demás con `grep -n` / `sed -n` de lo justo. Nunca documentos grandes enteros.
 2. **Salidas cortas:** `| tail`, `| cut -c1-200`, `grep -c`; las pruebas largas van a un registro y se lee solo lo que tiene `✗`.
-3. **Esperar solo con `node tests/sim/espera.js [--log <registro>]`** (B18): corta en cuanto termina la zona o un CI y dice qué hacer;
-   los bucles de `sleep` se niegan. Mientras la zona corre (no otra zona: B20), se adelanta el paquete siguiente en otra carpeta.
+3. **Nada espera en bucle** (skill `subir`; 20-12 reemplaza B18 «espera.js»): zona en segundo plano y su aviso despierta; el CI, con
+   send_later ≥ 15 min. `tests/sim/gancho_reglas.js` niega sleep > 5 s, bucles, `gh run watch`, espera.js y send_later < 15 min. Mientras la zona corre (no otra zona: B20), se adelanta el paquete siguiente en otra carpeta.
    **Siempre en segundo plano** (`run_in_background`, B23): avisa al terminar y la sesión no queda parada.
    PORQUÉ (10-12): con bucles de 9,5 min el aviso del CI se vio 19 y 13 min tarde, y ~130 de 150 min fueron solo de espera.
 4. **Otras sesiones:** su estado está en GitHub (ramas, CI, TRASPASO), no en su transcripción.
