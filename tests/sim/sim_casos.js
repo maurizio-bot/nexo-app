@@ -154,7 +154,7 @@ module.exports = [
       r.avisos_con_llave_nueva = c.n();
       r.llave_nueva_sale = c.n() === 2;
       // c)
-      B.setVis('hidden'); rechazar('error: momentáneo (prueba)'); await w.sleep(1500);
+      w.reloj.saltar(100 * S); B.setVis('hidden'); rechazar('error: momentáneo (prueba)'); await w.sleep(1500); // al volver ya toca avisar: solo el freno lo impide
       B.net._presPublish(0, 'reintento').catch(() => {}); await w.sleep(1500); rechazar(null);
       const d = cuenta(); B.setVis('visible'); B.net._presTick(); await w.sleep(1500); d.fin();
       r.a_la_vista_sin_freno = d.n() >= 1;
