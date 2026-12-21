@@ -29,18 +29,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
+- Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
 </es-419>
 <it-IT>
 - Durante una chiamata via Bluetooth, i messaggi in sospeso per un altro contatto aspettano che riattacchi e partono subito dopo, così la voce non si interrompe.
+- Via Bluetooth, i messaggi in sospeso arrivano di nuovo nell'ordine in cui li hai scritti.
 </it-IT>
 <en-US>
 - During a Bluetooth call, pending messages for another contact wait until you hang up and are sent right after, so the voice does not cut out.
+- Over Bluetooth, pending messages arrive again in the order you wrote them.
 </en-US>
 <pt-BR>
 - Durante uma chamada por Bluetooth, as mensagens pendentes para outro contato esperam você desligar e saem logo depois, para a voz não cortar.
+- Pelo Bluetooth, as mensagens pendentes voltam a chegar na ordem em que você escreveu.
 </pt-BR>
 <fr-FR>
 - Pendant un appel Bluetooth, les messages en attente pour un autre contact attendent que tu raccroches et partent juste après, pour que la voix ne coupe pas.
+- Par Bluetooth, les messages en attente arrivent de nouveau dans l'ordre où tu les as écrits.
 </fr-FR>
 <!-- /APK -->
 

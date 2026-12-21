@@ -195,11 +195,12 @@ const js = (o) => JSON.stringify(o, (k, v) => (k === 'timer' ? !!v : v));
         bo = b._resendBackoff.get(NX); delete window.vaultUpdateMessageStatus;
         ok('c5_rele_saturado_dormido_no_pierde_y_rearma', b.sent.some((x) => x.endsWith('@' + RMAC)) && !st.some((x) => /failed/.test(x)) && arm && !!bo && bo.dormido === true, 'enviados ' + b.sent.length + ' estados ' + st.join() + ' arm ' + arm);
         ok('c5_n_con_tope', !!bo && bo.n <= 8 && bo.until - Date.now() <= 120000, js(bo && { n: bo.n })); }
-      // u5: con cola acumulada, la vuelta tras la pausa manda UNA prueba y es lo más corto
-      { window.vaultGetPendingMessages = () => Promise.resolve([msg('largo', 'x'.repeat(600)), msg('corto', 'hola'), msg('medio', 'y'.repeat(120))]);
+      // u5: con cola acumulada, la vuelta tras la pausa manda UNA prueba y es el texto más viejo sin adjunto (F-11b2: no lo más corto)
+      { const t0 = Date.now(), at = (m, d, x) => Object.assign(m, { timestamp: t0 - d }, x || {});
+        window.vaultGetPendingMessages = () => Promise.resolve([at(msg('corto', 'hola'), 1000), at(msg('adjunto', 'foto'), 9000, { attachmentType: 'image' }), at(msg('viejo', 'x'.repeat(600)), 5000), at(msg('medio', 'y'.repeat(120)), 3000)]);
         const b = mkR({ ble: true }); b._resendBackoff.set(NX, { n: 1, until: Date.now() - 1, timer: null, cam: 'ble', dormido: true });
         b._resendPendingMessages(NX); await espera(b); limpia(b);
-        ok('u5_cola_una_prueba_lo_mas_corto', b.sent.length === 1 && b.sent[0].startsWith('corto@'), 'enviados ' + b.sent.join()); }
+        ok('u5_cola_una_prueba_la_mas_vieja', b.sent.length === 1 && b.sent[0].startsWith('viejo@'), 'enviados ' + b.sent.join()); }
       // u9 (z1): dormido → señal de vida → sale UNA vez con el MISMO msgId (dos avisos seguidos no duplican); y si la copia que iba en
       // vuelo sí llegó (su ✓✓ tardío, isDone) no se reenvía
       { window.vaultGetPendingMessages = () => Promise.resolve([msg('m9', 'hola')]);
