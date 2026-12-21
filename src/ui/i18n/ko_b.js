@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "높음",
   prof_photoq_ahorro: "데이터 절약",
   vis_off_aviso: "서비스 꺼짐: 앱이 닫혀 있으면 NEXO를 열거나 켜기 전까지 메시지를 받지 못합니다.",
+  est_vid_crudo: "이 동영상에서 위치와 휴대전화 모델을 지우지 못했습니다. 포함되어 있을 수 있습니다. 그래도 게시할까요?",
 };

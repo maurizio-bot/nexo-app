@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "Tinggi",
   prof_photoq_ahorro: "Hemat data",
   vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka NEXO atau menyalakannya.",
+  est_vid_crudo: "Lokasi dan model ponsel tidak bisa dihapus dari video ini: mungkin masih ada. Tetap posting?",
 };

@@ -761,4 +761,5 @@ export default {
   prof_photoq_alta: "高",
   prof_photoq_ahorro: "省流量",
   vis_off_aviso: "服务已关闭：应用关闭时，在你打开 NEXO 或重新开启前不会收到消息。",
+  est_vid_crudo: "无法从该视频中移除位置和手机型号信息：视频可能仍包含它们。仍要发布吗？",
 };

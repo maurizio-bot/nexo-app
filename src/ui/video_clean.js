@@ -154,6 +154,13 @@ export function cleanVideoBlob(blob) {
   }).catch(function() { return null; });
 }
 
+/** P3·S3 (#3, CONF d1–d4): video para un ESTADO. El de nuestro editor (nace del codificador, sin metadatos) va tal cual; el de la
+ *  galería, limpio (sin ubicación ni aparato) o, si no se puede limpiar, { recodificar: true }: el original crudo nunca sale de aquí. */
+export function estadoVideoLimpio(blob, propio) {
+  if (propio) return Promise.resolve({ blob: blob });
+  return cleanVideoBlob(blob).then(function(c) { return c ? { blob: c } : { recodificar: true }; }, function() { return { recodificar: true }; });
+}
+
 /** ¿Cabe el original (en base64) en lo que aguanta el camino y en el tope de vídeo? */
 export function originalFits(size, maxB64, hdMaxB64) {
   var b64 = Math.ceil(size / 3) * 4;
