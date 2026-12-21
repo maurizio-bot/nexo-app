@@ -28,33 +28,41 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
-- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
-- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
+- Al abrir un chat ya no se reenvía una y otra vez lo que tu contacto ya tiene: menos datos, menos batería y sin ráfagas de mensajes repetidos.
+- Las palomitas de entregado (✓✓) quedan bien aunque llegue una repetida o reinicies el teléfono.
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso.
 </es-419>
 <it-IT>
-- Recupera account: ora cerca i tuoi contatti vicini senza pause e ti dice se il Bluetooth è spento, quanti telefoni vede e a quanti ha già chiesto.
-- Se il telefono si riavvia a metà recupero, riprende da solo all'apertura dell'app.
-- Risolto: «Aggiungi», «Cerca…» e il recupero non si interrompono più a vicenda la ricerca Bluetooth.
+- Aprendo una chat non si rimanda più all'infinito ciò che il tuo contatto ha già: meno dati, meno batteria e niente raffiche di messaggi ripetuti.
+- Le spunte di consegna (✓✓) restano corrette anche se ne arriva una ripetuta o riavvii il telefono.
+- Sicurezza: accettare una richiesta «vicino» senza prova di vicinanza non segna più il contatto come vicino né toglie l'avviso.
 </it-IT>
 <en-US>
-- Recover account: it now looks for your nearby contacts without pauses and tells you if Bluetooth is off, how many phones it sees and how many it has already asked.
-- If the phone restarts in the middle of a recovery, it resumes by itself when you open the app.
-- Fixed: "Add", "Find…" and recovery no longer cut off each other's Bluetooth search.
+- Opening a chat no longer resends over and over what your contact already has: less data, less battery and no bursts of repeated messages.
+- Delivery ticks (✓✓) stay right even if a repeated one arrives or you restart the phone.
+- Security: accepting a "nearby" request without proof of proximity no longer marks the contact as nearby or removes the warning.
 </en-US>
 <pt-BR>
-- Recuperar conta: agora procura seus contatos próximos sem pausas e avisa se o Bluetooth está desligado, quantos telefones vê e a quantos já perguntou.
-- Se o telefone reiniciar no meio da recuperação, ela continua sozinha ao abrir o app.
-- Corrigido: «Adicionar», «Buscar…» e a recuperação não cortam mais a busca por Bluetooth uns dos outros.
+- Ao abrir uma conversa, o app não reenvia mais sem parar o que seu contato já tem: menos dados, menos bateria e sem rajadas de mensagens repetidas.
+- Os vistos de entregue (✓✓) ficam certos mesmo se chegar um repetido ou se você reiniciar o telefone.
+- Segurança: aceitar um pedido de «perto» sem prova de proximidade não marca mais o contato como próximo nem tira o aviso.
 </pt-BR>
 <fr-FR>
-- Récupérer le compte : la recherche de tes contacts proches se fait sans pauses et t'indique si le Bluetooth est éteint, combien de téléphones elle voit et à combien elle a déjà demandé.
-- Si le téléphone redémarre en pleine récupération, elle reprend seule à l'ouverture de l'app.
-- Corrigé : « Ajouter », « Chercher… » et la récupération ne se coupent plus mutuellement la recherche Bluetooth.
+- En ouvrant une discussion, l'app ne renvoie plus en boucle ce que ton contact a déjà : moins de données, moins de batterie et plus de rafales de messages répétés.
+- Les coches de remise (✓✓) restent justes même si une coche répétée arrive ou si tu redémarres le téléphone.
+- Sécurité : accepter une demande « à proximité » sans preuve de proximité ne marque plus le contact comme proche et ne retire plus l'avertissement.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3588 (21-12-2026)
+- Seguridad: aceptar una solicitud de «cerca» sin prueba de cercanía ya no marca al contacto como cercano ni quita el aviso (salió con el texto de la 3571).
+
+### APK 3571 (21-12-2026)
+- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
+- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
+- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
 
 ### APK 3566 (21-12-2026)
 - Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
