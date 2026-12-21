@@ -344,4 +344,18 @@ class AtRestS4Test {
         assertTrue(Regex("""fun everEnabled[^\n]*AtRestStore\.activado\(""").containsMatchIn(k), "everEnabled = pref O disco (AtRestStore.activado)")
         assertTrue(k.contains("AtRestStore.puedeCrearDek("), "get(create) no crea DEK nueva con datos cifrados en disco")
     }
+    // P7·S-4 a, v2 del validador / (2) de la revisora: Keystore que lanza de forma TRANSITORIA → 3 intentos con espera corta (≤ 2 s en
+    // total) antes de fallar cerrado; una llave invalidada para siempre (KeyPermanentlyInvalidated/UnrecoverableKey) no reintenta
+    @Test fun s4aKeystoreTransitorioReintentaYElPermanenteNo() {
+        var n = 0
+        assertEquals(7, AtRestStore.reintentar(longArrayOf(1, 1)) { n++; if (n < 3) throw IllegalStateException("ocupado"); 7 })
+        assertEquals(3, n)
+        n = 0; assertFailsWith<IllegalStateException> { AtRestStore.reintentar(longArrayOf(1, 1)) { n++; throw IllegalStateException("x") } }
+        assertEquals(3, n, "tres intentos y falla cerrado")
+        n = 0; assertFailsWith<java.security.UnrecoverableKeyException> { AtRestStore.reintentar(longArrayOf(1, 1)) { n++; throw java.security.UnrecoverableKeyException("p") } }
+        assertEquals(1, n, "permanente: sin reintento")
+        assertTrue(AtRestStore.ESPERAS_KS.sum() <= 2000, "≤ 2 s en total")
+        val k = File("../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/AtRestKey.kt").readText()
+        assertTrue(Regex("""AtRestStore\.reintentar""").findAll(k).count() >= 4, "marcas v2, cerrado, v3 y la clave van con reintento")
+    }
 }
