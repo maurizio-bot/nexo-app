@@ -12,7 +12,7 @@
 ## Ahora — A (A36 session_011rdCWVt8sKiUz9tf2xmLci desde 21-12 00:20 UTC)
 - P5·S5 claude/s20-p5s-b sobre tren4: roja f8af023 + arreglo 9113d10, previa sellada (ROJA OK, ZONA OK 23ae778), APR b11ba58, CONF pedida. `revisar` cuando tren4 entre a NEXOCHAT (candado src/net/,src/ui/ble_ack_incoming.js).
 - P3·S3 claude/s20-p3s-b sobre tren4 (APR+CONF de c7342d9): ROJA OK 0e61dc9, ZONA OK db5914a; igual, revisar tras tren4.
-- Lote «tren sin repetir»: (a) bisección HECHO claude/s21-trenbis d93d828 (roja a4a0088), espera APR. Restan (b)/(d) zona por huella (fila 23·2), (e2) tras rojo solo commit que toque la parte roja.
+- Lote «tren sin repetir»: (a) bisección EN NEXOCHAT 6e3f69f (APR faa31e0). (b)/(d) HECHO claude/s21-trenhuella b773f3a (roja 84c3219; caché ZONA_CACHE + base roja), espera APR. (e2) y «sin deps»: pedida aclaración a la revisora.
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
 - Rama claude/s20-f1sim2 5553e52 (nueva desde NEXOCHAT por orden de la revisora; f1sim queda atrás) = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
 - Previa de f1sim2 en curso (roja 0c4454b → arreglo 5553e52).
