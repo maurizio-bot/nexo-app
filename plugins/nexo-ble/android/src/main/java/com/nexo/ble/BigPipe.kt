@@ -90,4 +90,23 @@ object BigFin {
         trasRecibir -> Fin.INSTALAR
         else -> Fin.NADA
     }
+    enum class Servir { SEGUIR, FALTA_H, PONER_H }
+    /** Frío F-7a #3: al servir otra vez con el `.part` entero esperando su h: con h (oferta/meta o guardado) se pone; sin él, «falta h». */
+    fun alServir(esperaH: Boolean, h: String?): Servir = when { !esperaH -> Servir.SEGUIR; h != null -> Servir.PONER_H; else -> Servir.FALTA_H }
+}
+
+/**
+ * Frío F-7a #2: el h que llega por la acción E2E 'bh' (de ese emisor e id) se guarda en disco junto al archivo de destino (`.enc.h`), no
+ * solo en memoria: si el proceso muere entre el 'bh' y el final de la recepción, no se pierde (la acción no se repite). Lo viejo lo barre
+ * BigFile.barrer a las 24 h, como los `.part`.
+ */
+class BigHs(private val dir: File) {
+    private fun f(from: String, id: String) = File(BigFile.recvFile(dir, from, id).path + ".h")
+    fun poner(from: String, id: String, h: String) {
+        require(HEX64.matches(h)) { "h no válido" }
+        AtRestStore.replaceSynced(f(from, id)) { it.write(h.lowercase().toByteArray(Charsets.US_ASCII)) }
+    }
+    fun leer(from: String, id: String): String? = try { f(from, id).readText().trim().takeIf { HEX64.matches(it) } } catch (e: Exception) { null }
+    fun quitar(from: String, id: String) { f(from, id).delete() }
+    private companion object { val HEX64 = Regex("^[0-9a-fA-F]{64}$") }
 }

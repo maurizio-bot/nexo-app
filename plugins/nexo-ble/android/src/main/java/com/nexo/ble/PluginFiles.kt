@@ -184,13 +184,13 @@ internal fun NexoBlePlugin.bigDone(id: String, dir: String, error: String?, espe
 // Emisor: el .enc se manda mientras se cifra (BigTail: solo registros enteros ya escritos). Receptor: todo lo de la tubería sale de la
 // oferta E2E sellada que pasa la app (BigPipe), nunca de la cabecera en claro; sin h al final queda «incompleto» (.hpend) hasta bigSetH.
 internal val bigTails = java.util.concurrent.ConcurrentHashMap<String, BigTail>()
-internal val bigHs = java.util.concurrent.ConcurrentHashMap<String, String>()   // "emisor|id" → h llegado por la meta E2E de actualización
+// "emisor|id" → h llegado por la acción E2E 'bh': en disco (BigHs, frío F-7a #2), no solo en memoria
 private val bigHLock = Any()
 internal fun pipeMark(enc: File) = BigFin.marca(enc)
 
 internal fun bigPipeOf(call: PluginCall, from: String, id: String, recv: File): BigPipe? {
     val p = call.getObject("pipe") ?: return null
-    val pipe = BigPipe(BigFile.key(p.getString("key") ?: ""), p.getLong("len"), p.getLong("recs"), p.getString("run") ?: "") { bigHs["$from|$id"] }
+    val pipe = BigPipe(BigFile.key(p.getString("key") ?: ""), p.getLong("len"), p.getLong("recs"), p.getString("run") ?: "") { BigHs(recv.parentFile).leer(from, id) }
     val part = File(recv.path + ".part")
     // Otra corrida (el emisor preparó de nuevo): lo que hay no sirve, se dice «tengo 0» para que no reanude encima
     val mismo = try { BigPipe.runFile(part).readText() == pipe.run } catch (e: Exception) { false }
@@ -199,18 +199,35 @@ internal fun bigPipeOf(call: PluginCall, from: String, id: String, recv: File): 
 }
 
 /** Tras recibir (trasRecibir) o al llegar el h: con h y .part entero → se instala; sin h → «incompleto» (esperaH); h distinto → borrado. */
-internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, trasRecibir: Boolean) {
-    val part = File(recv.path + ".part"); val k = "$from|$id"
+internal fun NexoBlePlugin.bigTerminar(from: String, id: String, recv: File, trasRecibir: Boolean): Boolean {
+    val part = File(recv.path + ".part"); val hs = BigHs(bigDir())
     synchronized(bigHLock) {
-        when (BigFin.decidir(BigPipe.esperaH(part), bigHs[k], trasRecibir)) {
-            BigFin.Fin.NADA -> return
-            BigFin.Fin.ESPERA_H -> { bigDone(id, "in", null, esperaH = true); return }
-            BigFin.Fin.PONER_H -> { if (!BigPipe.ponerH(part, recv, bigHs.remove(k)!!)) { bigDone(id, "in", "h distinto: borrado"); return } }
+        val h = hs.leer(from, id)
+        when (BigFin.decidir(BigPipe.esperaH(part), h, trasRecibir)) {
+            BigFin.Fin.NADA -> return false
+            BigFin.Fin.ESPERA_H -> { bigDone(id, "in", null, esperaH = true); return false }
+            BigFin.Fin.PONER_H -> { if (!BigPipe.ponerH(part, recv, h!!)) { hs.quitar(from, id); bigDone(id, "in", "h distinto: borrado"); return false } }
             BigFin.Fin.INSTALAR -> {}
         }
-        bigHs.remove(k)
+        hs.quitar(from, id)
     }
     BigFile.instalar(bigDir(), from, id); bigDone(id, "in", null)
+    return true
+}
+
+/**
+ * Frío F-7a #3: al servir otra vez un archivo de tubería cuyo `.part` ya está entero esperando su h: si el h vino en la oferta (meta E2E,
+ * `sha`) o ya estaba guardado, se pone aquí (se comprueba contra el .part; distinto = borrado) en vez de decir «falta h» para siempre.
+ * Devuelve SEGUIR (servir como siempre), FALTA_H, o PONER_H tras lanzar la comprobación en otro hilo (`fin(instalado)` al acabar).
+ */
+internal fun NexoBlePlugin.bigServirPendiente(from: String, id: String, recv: File, sha: String?, fin: (Boolean) -> Unit): BigFin.Servir {
+    val hs = BigHs(bigDir())
+    val r = BigFin.alServir(BigPipe.esperaH(File(recv.path + ".part")), sha ?: hs.leer(from, id))
+    if (r == BigFin.Servir.PONER_H) {
+        if (sha != null) synchronized(bigHLock) { hs.poner(from, id, sha) }
+        Thread { val ok = try { bigTerminar(from, id, recv, false) } catch (e: Exception) { bigDone(id, "in", e.message ?: "error"); false }; fin(ok) }.start()
+    }
+    return r
 }
 
 internal fun NexoBlePlugin.bigSetHImpl(call: PluginCall) {
@@ -218,7 +235,7 @@ internal fun NexoBlePlugin.bigSetHImpl(call: PluginCall) {
     val h = call.getString("h")?.takeIf { Regex("^[0-9a-fA-F]{64}$").matches(it) }
     if (id.isEmpty() || h == null) { call.reject("id y h requeridos"); return }
     val recv = BigFile.recvFile(bigDir(), from, id)
-    val ahora = synchronized(bigHLock) { bigHs["$from|$id"] = h; BigPipe.esperaH(File(recv.path + ".part")) }
+    val ahora = synchronized(bigHLock) { BigHs(bigDir()).poner(from, id, h); BigPipe.esperaH(File(recv.path + ".part")) }
     call.resolve(JSObject().put("ok", true).put("ahora", ahora))
     if (ahora) Thread { try { bigTerminar(from, id, recv, false) } catch (e: Exception) { bigDone(id, "in", e.message ?: "error") } }.start()
 }
@@ -267,7 +284,7 @@ internal fun NexoBlePlugin.bigDeleteImpl(call: PluginCall) {
     File(BigFile.encFile(bigDir(), id).path + ".part").delete()   // G: lo de un intento cortado, también
     // S10 CAMBIOS (revisora 05:08, punto 5): lo de un intento cortado ahora lleva el nombre nuevo (emisor+id): se borra también SOLO si llega «from» (sin él no se puede nombrar; hoy ningún JS llama a bigDelete: lo barre BigFile.barrer a 24 h)
     val from = BigFile.safeId(call.getString("from") ?: "")
-    if (from.isNotEmpty()) { val rp = File(BigFile.recvFile(bigDir(), from, id).path + ".part"); BigPipe.borrar(rp); bigHs.remove("$from|$id"); BigFile.recvFile(bigDir(), from, id).delete() }
+    if (from.isNotEmpty()) { val rp = File(BigFile.recvFile(bigDir(), from, id).path + ".part"); BigPipe.borrar(rp); BigHs(bigDir()).quitar(from, id); BigFile.recvFile(bigDir(), from, id).delete() }
     BigFile.okFile(File(BigFile.encFile(bigDir(), id).path + ".part")).delete()   // Grande 15 E2: y cuánto de él estaba sincronizado
     call.resolve(JSObject().put("ok", true))
 }
@@ -294,7 +311,11 @@ internal fun NexoBlePlugin.bigServeImpl(call: PluginCall) {
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val pipe = try { bigPipeOf(call, from, id, recv) } catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
     // F13a-2: ya llegaron todos sus registros (válidos) y solo falta el h: no se abre canal; la app dice «falta h» y espera la acción 'bh'
-    if (pipe != null && BigPipe.esperaH(File(recv.path + ".part"))) { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
+    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { ok -> if (ok) call.resolve(JSObject().put("ya", true).put("have", 0)) else call.reject("h distinto: borrado", "BIG_SHA") }) {
+        BigFin.Servir.FALTA_H -> { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
+        BigFin.Servir.PONER_H -> return
+        BigFin.Servir.SEGUIR -> {}
+    }
     try {
         val server = java.net.ServerSocket(0)
         server.soTimeout = 60000
@@ -371,7 +392,11 @@ internal fun NexoBlePlugin.bigServeL2Impl(call: PluginCall) {
     try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
     val pipe = try { bigPipeOf(call, from, id, recv) } catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
     // F13a-2: ya llegaron todos sus registros (válidos) y solo falta el h: no se abre canal; la app dice «falta h» y espera la acción 'bh'
-    if (pipe != null && BigPipe.esperaH(File(recv.path + ".part"))) { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
+    if (pipe != null) when (bigServirPendiente(from, id, recv, sha) { ok -> if (ok) call.resolve(JSObject().put("ya", true).put("have", 0)) else call.reject("h distinto: borrado", "BIG_SHA") }) {
+        BigFin.Servir.FALTA_H -> { call.resolve(JSObject().put("falta", "h").put("have", 0)); return }
+        BigFin.Servir.PONER_H -> return
+        BigFin.Servir.SEGUIR -> {}
+    }
     val adapter = l2Adapter() ?: run { call.reject("L2CAP no disponible (Android 10+ y Bluetooth activo)", "L2_NONE"); return }
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
     try {
