@@ -19,6 +19,7 @@ const SCENARIOS = [
   { name: 'F1 E2 (CAMBIOS 5009bf8, CONF m1–m2): estática sin Gradle: sin txAck en el enlace; lpInFlight + wakelock «nexo:lp» con tope por hora', args: ['lp_estatico.js'], tag: 'LPESTATICO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F16 (L6, 16-12): «llegó a N de M» en grupos — groups.memberStatus (leído/entregado/pendiente, salido fuera, sin st → null), hoja y 18 idiomas', args: ['l6grupolista.js'], tag: 'L6GRUPOLISTA', logs: 'last_logs_l6grupolista.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F20 (A19, 16-12; 3464 F4.3/F4.6): la calidad del vídeo de la llamada baja con el calor y el atasco y sube con histéresis; null/falla de la lectura no apila ni sube solo', args: ['f20vq.js'], tag: 'F20VQ', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-11 (dueño 21-12): un mensaje que estuvo días en cola y llega tarde se coloca por la hora en que se escribió (la del msgId, autenticada por el AAD) y no al final con la de llegada; lleva late=1, rxTs = llegada y la marca «llegó tarde» (.msg-late); uno normal no (contraprueba: al final, sin marca)', args: ['llegatarde.js'], tag: 'LLEGATARDE', logs: 'last_logs_llegatarde.txt', checks: { resultado: (v) => v === 'OK' } },
   { name: 'textos, archivo y sin conexión', args: ['run.js'], tag: 'RESULTADO', checks: {
     corto_llega: isTrue, largo_llega: isTrue, corto_marca_entregado: isTrue, respuesta_B_llega: isTrue,
     archivo_llega_a_B: isTrue, offline_llega_al_volver: isTrue } },
