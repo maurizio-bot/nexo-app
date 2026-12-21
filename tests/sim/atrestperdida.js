@@ -28,13 +28,21 @@ r.J4_estado_al_cargar = /perdida/.test((al.match(/atRestStatus[\s\S]{0,600}/) ||
 const es = R('src/ui/i18n/es.js');
 r.J6_texto_veraz = /lock_atrest_lost_body: "[^"]*no se guardan[^"]*"/.test(es) && /lock_atrest_lost_confirm: "[^"]*no se borra[^"]*"/.test(es);
 r.N7_sin_llave_tambien = /if \(stored == null && !AtRestStore\.puedeCrearDek\(ctx\.filesDir\)\) throw Exception\("DEK perdida/.test(key);
+// CONF validador w2–w4: w3 lo recibido durante «perdida» (en memoria, sin escribir) se guarda en cuanto vuelve la clave (Reintentar
+// o Empezar de nuevo); w4 Reintentar no aparta ni borra nada; w2 la carpeta apartada no cuenta como cifrado y se vacía vistoCifrado
+const vm = R('src/vault/vault_messages.js');
+r.W3_avisa_vuelta = (al.match(/nexo:atrest:back/g) || []).length >= 2;
+r.W3_guarda_lo_pendiente = /export function vaultRetryUnsaved\(/.test(vm) && /_unsaved\.forEach\([\s\S]{0,300}_writeMessagesFile\(cid\)/.test(vm) && /addEventListener\('nexo:atrest:back'/.test(vm);
+const re = (pl.match(/@PluginMethod fun atRestReintentar\([\s\S]*?\n    \}/) || [''])[0];
+r.W4_reintentar_no_crea_ni_aparta = !!re && !/empezarDeNuevo|apartarCifrado|forget/.test(re);
+r.W2_apartado_fuera = /vistoCifrado\.remove\(dir\.absolutePath\)/.test(st) && /f\.isFile && f\.name\.startsWith\("nexo_"\) && try \{ magiaNxe/.test(st);
 const KEYS = ['lock_atrest_lost_title', 'lock_atrest_lost_body', 'lock_atrest_lost_retry', 'lock_atrest_lost_reset', 'lock_atrest_lost_confirm'];
 const LANGS = fs.readdirSync(path.join(__dirname, '../../src/ui/i18n')).filter((f) => /^[a-z]{2}\.js$/.test(f));
 const faltan = [];
 LANGS.forEach((f) => { const s = R('src/ui/i18n/' + f); KEYS.forEach((k) => { if (!new RegExp('\\b' + k + ':').test(s)) faltan.push(f + ':' + k); }); });
 r.idiomas = LANGS.length; r.faltan = faltan.slice(0, 6);
 r.J5_18_idiomas = LANGS.length >= 18 && !faltan.length;
-const ok = Object.keys(r).filter((k) => /^[NJ]\d/.test(k)).every((k) => r[k] === true);
+const ok = Object.keys(r).filter((k) => /^[NJW]\d/.test(k)).every((k) => r[k] === true);
 r.resultado = ok ? 'OK' : 'FALLO';
 console.log('ATRESTPERDIDA ' + JSON.stringify(r));
 process.exit(ok ? 0 : 1);

@@ -48,6 +48,26 @@ class AtRestPerdidaTest {
         assertTrue(AtRestStore.puedeCrearDek(d))
     }
 
+    @Test fun cuentaNuevaTrasBorrarNoDaPerdida() {
+        // w1 (validador): borrar la cuenta (AccountMove.wipe) no deja nada que cuente como cifrado: la cuenta nueva crea su DEK sin «perdida»
+        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        s.write("nexo_identity.json", "yo"); s.write("nexo_contacts.json", "[]")
+        assertFalse(AtRestStore.puedeCrearDek(d))
+        com.nexo.ble.AccountMove.wipe(d, emptySet(), null)
+        assertTrue(AtRestStore.puedeCrearDek(d))
+    }
+
+    @Test fun lasCarpetaApartadaNoCuentaComoCifrado() {
+        // w2: lo apartado (subcarpeta) no vuelve a dar «perdida» ni lo toca migrate (solo mira archivos de arriba)
+        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        s.write("nexo_identity.json", "yo")
+        assertTrue(AtRestStore.activado(false, d))
+        val dest = AtRestStore.apartarCifrado(d, 9L)
+        assertTrue(File(dest, "nexo_identity.json").exists())
+        assertFalse(AtRestStore.hayCifrado(d)); assertTrue(AtRestStore.puedeCrearDek(d))
+        assertFalse(AtRestStore.activado(false, d))
+    }
+
     @Test fun empezarDeNuevoSinNadaQueApartarNoFalla() {
         val d = tmp()
         val dest = AtRestStore.apartarCifrado(d, 5L)
