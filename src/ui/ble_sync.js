@@ -237,7 +237,15 @@ export const ackSync = {
     map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === (msg.r ? 'A' : 'B')) cands.push(v); });
     // la firma dice a qué sesión pertenece (cada una con su número al azar)
     var tryNext = function(i) {
-      if (i >= cands.length) { console.warn('[SYNC] «sd» de ' + nx + ' sin firma válida o fuera de tiempo: se ignora'); return; } // i18n-ok: registro
+      if (i >= cands.length) {
+        // S-16b (diag. 3588/3592): sin sesión viva (su «sr» llegó tarde al otro o me reinicié) esa vuelta se perdía: se ignora (sin
+        // sesión no se puede comprobar) y se vuelve a pedir la sincronía desde aquí, como mucho una vez por minuto y contacto
+        var t0 = Date.now(); self._ssRetryAt = self._ssRetryAt || new Map();
+        var again = t0 - (self._ssRetryAt.get(nx) || 0) > 60000 && typeof self.sendSessionSync === 'function';
+        console.warn('[SYNC] «sd» de ' + nx + ' sin firma válida o fuera de tiempo: se ignora' + (again ? ' y se vuelve a pedir' : '')); // i18n-ok: registro
+        if (again) { self._ssRetryAt.set(nx, t0); self.sendSessionSync(deviceId, nx); }
+        return;
+      }
       self._syncVerify(nx, cands[i], msg).then(function(ok) { if (ok) self._syncStep(deviceId, nx, cands[i], msg); else tryNext(i + 1); });
     };
     tryNext(0);
