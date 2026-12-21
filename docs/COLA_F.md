@@ -6,8 +6,8 @@ Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o 
 ## En vuelo que no estaba en la lista del dueño (se cierra primero)
 | id | qué | rama / sha | falta |
 |---|---|---|---|
-| V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 914fd72 | zona, rev/* |
-| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 e0774d0 (diseño APR+CONF) | revisión en frío del diff (toca red), rev/* |
+| V-1 | F1 #20: saludo con reloj adelantado cuenta como oído | claude/s20-f1sim3 dff476c (arreglo 914fd72) | zona, rev/* |
+| V-2 | F1 #27/#32/#35: presencia NET con OK de relé y reintento | claude/s20-f1sim3 dff476c (arreglo e0774d0) (diseño APR+CONF) | revisión en frío del diff (toca red), rev/* |
 
 ## Lista del dueño
 | id | qué | descrita en | rutas | aceptación | estado | rama / nota |
