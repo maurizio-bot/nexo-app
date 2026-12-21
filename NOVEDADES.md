@@ -5,23 +5,7 @@
 Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
 que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
 
-- El bloque entre `<!-- APK -->
-<es-419>
-- Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
-</es-419>
-<it-IT>
-- Nessun cambiamento visibile: miglioria interna dei file grandi (un file ricevuto a metà non perde più la sua verifica dopo un giorno).
-</it-IT>
-<en-US>
-- No visible changes: internal improvement for large files (a half-received file no longer loses its check after a day).
-</en-US>
-<pt-BR>
-- Sem mudanças visíveis: melhoria interna de arquivos grandes (um arquivo recebido pela metade não perde mais sua verificação depois de um dia).
-</pt-BR>
-<fr-FR>
-- Aucun changement visible : amélioration interne des gros fichiers (un fichier reçu à moitié ne perd plus sa vérification au bout d'un jour).
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
   la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
@@ -30,28 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
-- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 </es-419>
 <it-IT>
-- Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
-- Il simbolo di Wi-Fi Direct ora è quello del Wi-Fi con la parola «Direct».
+- File grandi: se lo stesso file arriva due volte insieme, non viene più segnato come danneggiato.
 </it-IT>
 <en-US>
-- If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
-- The Wi-Fi Direct symbol is now the Wi-Fi symbol with the word "Direct".
+- Large files: if the same file arrives twice at once, it is no longer marked as damaged.
 </en-US>
 <pt-BR>
-- Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
-- O símbolo do Wi-Fi Direct agora é o do Wi-Fi com a palavra «Direct».
+- Arquivos grandes: se o mesmo arquivo chega duas vezes ao mesmo tempo, não é mais marcado como danificado.
 </pt-BR>
 <fr-FR>
-- Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
-- Le symbole Wi-Fi Direct est maintenant celui du Wi-Fi avec le mot « Direct ».
+- Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3624 (21-12-2026)
+- Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
 
 ### APK 3621 (21-12-2026)
 - Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.

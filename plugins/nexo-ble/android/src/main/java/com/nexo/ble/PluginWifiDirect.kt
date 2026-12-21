@@ -169,7 +169,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     // F13a-2: la tubería también por Wi-Fi Direct (datos de la oferta E2E sellada, como bigServe)
     val bigPipe = if (bigToken == null) null else try { bigPipeOf(call, bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId)) }
         catch (e: Exception) { call.reject("oferta de tubería no válida: ${e.message}", "BIG_PIPE"); return }
-    if (bigPipe != null) when (bigServirPendiente(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), bigSha) { ok -> if (ok) call.reject("ya lo tengo", "BIG_HAVE") else call.reject("h distinto: borrado", "BIG_SHA") }) {
+    if (bigPipe != null) when (bigServirPendiente(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), bigSha) { p, err -> when (p) { BigFin.Puesto.INSTALADO -> call.reject("ya lo tengo", "BIG_HAVE"); BigFin.Puesto.SHA -> call.reject("h distinto: borrado", "BIG_SHA"); BigFin.Puesto.ERROR -> call.reject(err ?: "error", "BIG_IO") } }) {
         BigFin.Servir.FALTA_H -> { call.reject("falta h", "BIG_FALTA_H"); return }
         BigFin.Servir.PONER_H -> return
         BigFin.Servir.SEGUIR -> {}

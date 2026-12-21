@@ -244,6 +244,16 @@ class BigTailTest {
         assertEquals(null, BigHs(dir).leer("ana", "f4"))
     }
 
+    // F-7c (1): dos ofertas a la vez sobre el mismo .hpend: la segunda ya no ve nada que poner (la primera instaló) → no es «h distinto»;
+    // una excepción tampoco: sale con su error real. Solo es BIG_SHA si no se instaló y el archivo de destino no cuadra con el h.
+    @Test fun f7c1_trasPonerConcurrenteYExcepcionNoSonSha() {
+        assertEquals(BigFin.Puesto.INSTALADO, BigFin.trasPoner(ok = true, error = null, existente = BigFile.EXISTE_NO))
+        assertEquals(BigFin.Puesto.INSTALADO, BigFin.trasPoner(ok = false, error = null, existente = BigFile.EXISTE_OK), "lo instaló la otra oferta")
+        assertEquals(BigFin.Puesto.ERROR, BigFin.trasPoner(ok = false, error = "disco lleno", existente = BigFile.EXISTE_NO))
+        assertEquals(BigFin.Puesto.SHA, BigFin.trasPoner(ok = false, error = null, existente = BigFile.EXISTE_NO))
+        assertEquals(BigFin.Puesto.SHA, BigFin.trasPoner(ok = false, error = null, existente = BigFile.EXISTE_DISTINTO))
+    }
+
     // F-7c (2): el .enc.h viejo NO se barre mientras su recepción sigue viva (.part o .part.hpend recientes): si no, el h de 'bh' (que no
     // se repite) se pierde y el archivo entero queda «incompleto» para siempre. Sin nada vivo, a las 24 h se va como antes.
     @Test fun f7c_barrerNoQuitaElHConSuRecepcionViva() {

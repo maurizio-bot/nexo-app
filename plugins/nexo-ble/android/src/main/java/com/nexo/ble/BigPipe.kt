@@ -93,6 +93,14 @@ object BigFin {
     enum class Servir { SEGUIR, FALTA_H, PONER_H }
     /** Frío F-7a #3: al servir otra vez con el `.part` entero esperando su h: con h (oferta/meta o guardado) se pone; sin él, «falta h». */
     fun alServir(esperaH: Boolean, h: String?): Servir = when { !esperaH -> Servir.SEGUIR; h != null -> Servir.PONER_H; else -> Servir.FALTA_H }
+    enum class Puesto { INSTALADO, SHA, ERROR }
+    /** F-7c (1): tras PONER_H al servir: sin instalar aquí, si el destino ya cuadra con el h lo instaló otra oferta a la vez; un fallo sale
+     *  con su error real; solo es «h distinto» (BIG_SHA) si no se instaló y el destino no cuadra. `existente` = BigFile.revisarExistente. */
+    fun trasPoner(ok: Boolean, error: String?, existente: Int): Puesto = when {
+        ok || existente == BigFile.EXISTE_OK -> Puesto.INSTALADO
+        error != null -> Puesto.ERROR
+        else -> Puesto.SHA
+    }
 }
 
 /**
