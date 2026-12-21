@@ -115,7 +115,8 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   // E8 (21-12, CI rev/d9d01e3: E7 intermitente): un saludo con su reloj 2 s adelantado (dentro de g1, FUTURO_MS 5 s) cuenta como oído YA:
   //     «oído» se guarda tope ahora (como peerRx); sin tope, oidoFresco ve «reloj atrás» y canReach da false hasta que pase su hora.
   net._deliver(B, { h: 1, t: Date.now() + 2000, w: 1, lr: [R0, S0] });
-  r.E8_adelantado_oido = net.canReach(B) === true;
+  r.E8_adelantado_oido = net.oidoAhora(B) === true;   // el hecho F1 #20 (canReach suma el estado de relés que E7 dejó tocado)
+  r.E8_canReach_info = net.canReach(B);
   r.E8_no_futuro = !(net._peer(B).lastRx > Date.now());
   r.E8 = r.E8_adelantado_oido && r.E8_no_futuro;
 
