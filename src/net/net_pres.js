@@ -21,9 +21,10 @@ export var PRES_KIND = 30078;
 var PRES_WIN_MS = 6 * 3600000;    // la clave de firma rota cada 6 h
 var PRES_TTL_S = 20 * 60;         // caduca en el relé
 export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni se saluda al abrir el chat
-// F1 #27/#32/#35 (diag. 3536: caídas NET en bloque a 150–200 s con la app al frente): cada 70 s (antes 100) para que quepan DOS avisos en
-// los 150 s de «en línea»: uno que no sale ya no tira a todos mis contactos a la vez. Un aviso que no sale se reintenta (PRES_RETRY_MS)
-var PRES_EVERY_MS = 70000;        // a la vista: cuenta como «oído» y «en línea» = oído < 150 s (UP_MS, la regla de siempre)
+// F1 #27/#32/#35 (diag. 3536: caídas NET en bloque a 150–200 s con la app al frente): el aviso solo cuenta con el OK de un relé y uno que
+// no sale se reintenta (PRES_RETRY_MS, ≤ 15 s → ~115 s, dentro de los 150 s de «en línea»). CI rev/3ed7a61 (traficoreles T4): el ritmo
+// sigue en 100 s; bajarlo a 70 s sumaba ~45 % de avisos a los relés sin hacer falta tras el reintento
+var PRES_EVERY_MS = 100000;       // a la vista: cuenta como «oído» y «en línea» = oído < 150 s (UP_MS, la regla de siempre)
 var PRES_RETRY_MS = [15000, 30000, 60000]; // F1 #27 (CONF c3): espera tras un aviso que ningún relé aceptó (sin ráfaga: tope 60 s)
 var PRES_RATE_MS = 60000;         // F1 #27 (CONF c5): un relé que limitó no recibe otro aviso antes de 60 s
 var PRES_AAD = 'NEXO-PRES|';
@@ -185,8 +186,8 @@ export const netPres = {
     var st = this.state || {}, now = Date.now();
     if (this._presNoAntes && now < this._presNoAntes && this._presNoAntesV !== 0) return; // F1 #27: tras un aviso que no salió, espera 15→30→60 s (sin ráfaga)
     clearTimeout(this._presRetryT); // c3: a la vista sale el aviso nuevo, no el «me voy» pendiente
-    // F1 #27: el latido ya decidió que toca (70 s): sin el freno de «reciente» (120 s) que lo estiraba a ~135 s
-    if (st.presV !== 1 || now - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, this._presFallos ? 'reintento' : 'latido', true).catch(function() {});
+    // F1 #27: solo el reintento de un aviso que no salió se salta el freno de «reciente»; el latido normal sigue con él (tráfico de siempre)
+    if (st.presV !== 1 || now - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, this._presFallos ? 'reintento' : 'latido', !!this._presFallos).catch(function() {});
     else if (st.presSig !== this._presSig()) this._presPublish(1, 'cambió lo que digo', true).catch(function() {});
   },
   _presSig() { var b = this._helloFields({}); b.w = this.wifi ? 1 : 0; if (this.gwOnly()) b.g = 1; return JSON.stringify(b); },
