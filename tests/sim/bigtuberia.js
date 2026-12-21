@@ -72,6 +72,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   ok('T5_sin_oferta_no_abre_canal', ultimo().type === 'gn' && ultimo().why === 'sin oferta' && !calls.some((c) => c[0] === 'bigServe'), JSON.stringify(ultimo()));
   calls.length = 0; bf.handle(gq('m5b'), 'lan:' + NX); await espera(20);
   ok('T5_build_vieja_como_antes', calls.some((c) => c[0] === 'bigServe' && !c[1].pipe && !c[1].sha) && ultimo().type === 'ga');
+  bf._done({ id: 'm5b', dir: 'in', ok: false, error: 'prueba' }); // F-7a: cerrar m5b («receiving»); si no, lo siguiente del mismo par da «ocupado»
   // T6
   bf._ofertaDe = () => Promise.resolve(big);
   calls.length = 0; bf.handle(gq('m6', { ms: 1, size: big.len + 33 }), 'lan:' + NX); await espera(20);
@@ -79,6 +80,7 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   calls.length = 0; bf.handle(gq('m6b', { ms: 1 }), 'lan:' + NX); await espera(20);
   const sv = calls.find((c) => c[0] === 'bigServe');
   ok('T6_nativo_recibe_tuberia_sellada', !!sv && sv[1].pipe && sv[1].pipe.key === KEY && sv[1].pipe.len === big.len && sv[1].pipe.recs === 3 && sv[1].pipe.run === big.run && !sv[1].sha && ultimo().type === 'ga');
+  bf._done({ id: 'm6b', dir: 'in', ok: false, error: 'prueba' }); // F-7a: idem m6b antes de T7
   // T7
   plugin._serveRes = { falta: 'h', have: 0 };
   bf.handle(gq('m7', { ms: 1 }), 'lan:' + NX); await espera(20);
@@ -92,7 +94,9 @@ const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   // T8 (emisor): «falta h» resuelve, «sin oferta» espera
   const src = fs.readFileSync(path.join(__dirname, '../../src/ui/big_file.js'), 'utf8');
   ok('T8_falta_h_es_entregado', /if \(why === 'falta h'\) \{ resolve\(\); return; \}/.test(src) && /WDP_FALTA_H'\) return;/.test(src));
-  ok('T8_sin_oferta_espera_y_reintenta', /e\.code === 'BIG_NO_OFFER'\) \{ self\._esperaWifi\(/.test(src) && /type: 'gq', id: id, size: s\.bytes, via: via, ms: 1/.test(src));
+  ok('T8_sin_oferta_espera_y_reintenta', /e\.code === 'BIG_NO_OFFER'\) \{ self\._esperaWifi\(/.test(src) && /type: 'gq', id: id, size: s\.bytes, via: via \}, grp \? \{\} : \{ ms: 1 \}\)/.test(src));
+  // F-7a: un grande de GRUPO nunca lleva ms:1 (su oferta no va sellada en el 1-a-1): marca en memoria o meta persistida de group_sync
+  ok('T8_grupo_sin_ms', B.bigEsDeGrupo({ _grp: { gx: 'g1' } }, 'gx') === true && B.bigEsDeGrupo({ ble: { groups: { st: { gy: { g: 'g1', m: {} } } } } }, 'gy') === true && B.bigEsDeGrupo({ ble: { groups: { st: {} } } }, 'gz') === false && /sendBig\(self\._dev\(nx, 'wd'\), id, s\.bytes, grp\)/.test(src));
 
   // T9
   const saves = []; calls.length = 0;
