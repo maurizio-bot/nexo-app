@@ -96,6 +96,7 @@ export default {
   chat_location: "Геопозиция",
   chat_error: "Ошибка",
   chat_edited: "Изменено",
+  chat_late: "Пришло с опозданием",
   chat_edit_late_a: "Изменить уже нельзя: прошло больше ",
   chat_edit_late_b: " мин.",
   chat_star: "⭐  В избранное", // 3219: destacados, fijados y silenciar

@@ -96,6 +96,7 @@ export default {
   chat_location: "Lokasi",
   chat_error: "Error",
   chat_edited: "Diedit",
+  chat_late: "Terlambat tiba",
   chat_edit_late_a: "Tidak bisa diedit lagi: sudah lewat ",
   chat_edit_late_b: " menit",
   chat_star: "⭐  Bintangi", // 3219: destacados, fijados y silenciar

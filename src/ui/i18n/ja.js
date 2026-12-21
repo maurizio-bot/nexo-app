@@ -96,6 +96,7 @@ export default {
   chat_location: "位置情報",
   chat_error: "エラー",
   chat_edited: "編集済み",
+  chat_late: "遅れて届きました",
   chat_edit_late_a: "編集できません：",
   chat_edit_late_b: "分以上経過しました",
   chat_star: "⭐  スター", // 3219: destacados, fijados y silenciar

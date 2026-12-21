@@ -96,6 +96,7 @@ export default {
   chat_location: "Геопозиція",
   chat_error: "Помилка",
   chat_edited: "Змінено",
+  chat_late: "Надійшло із запізненням",
   chat_edit_late_a: "Редагувати вже не можна: минуло понад ",
   chat_edit_late_b: " хв",
   chat_star: "⭐  Позначити", // 3219: destacados, fijados y silenciar

@@ -96,6 +96,7 @@ export default {
   chat_location: "الموقع",
   chat_error: "خطأ",
   chat_edited: "معدّلة",
+  chat_late: "وصلت متأخرة",
   chat_edit_late_a: "لم يعد التعديل ممكنًا: مرّت أكثر من ",
   chat_edit_late_b: " دقيقة",
   chat_star: "⭐  تمييز بنجمة", // 3219: destacados, fijados y silenciar

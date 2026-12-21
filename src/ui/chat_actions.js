@@ -789,6 +789,16 @@ export function _editForAll(cid, id, newText) {
   }).catch(function() {});
 }
 
+// F-11a: la marca «Llegó tarde» junto a la hora: el mensaje se escribió a esa hora pero llegó después (title = cuándo llegó)
+export function _lateMark(rxTs) {
+  var s = document.createElement('span');
+  s.className = 'msg-late';
+  s.textContent = t('chat_late', 'Llegó tarde');
+  try { if (rxTs > 0) s.title = new Date(rxTs).toLocaleString(); } catch (e) { /* */ }
+  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;font-style:italic;';
+  return s;
+}
+
 // 3195: la marca «Editado» junto a la hora (la usa también render.js al dibujar la burbuja)
 export function _editedMark() {
   var s = document.createElement('span');

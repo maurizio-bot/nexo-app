@@ -96,6 +96,7 @@ export default {
   chat_location: "Konum",
   chat_error: "Hata",
   chat_edited: "Düzenlendi",
+  chat_late: "Geç ulaştı",
   chat_edit_late_a: "Artık düzenlenemez: ",
   chat_edit_late_b: " dakikadan fazla geçti",
   chat_star: "⭐  Yıldızla", // 3219: destacados, fijados y silenciar

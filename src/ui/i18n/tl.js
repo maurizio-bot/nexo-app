@@ -96,6 +96,7 @@ export default {
   chat_location: "Lokasyon",
   chat_error: "Error",
   chat_edited: "Na-edit",
+  chat_late: "Huling dumating",
   chat_edit_late_a: "Hindi na ma-edit: lumipas na ang mahigit ",
   chat_edit_late_b: " minuto",
   chat_star: "⭐  I-star", // 3219: destacados, fijados y silenciar
