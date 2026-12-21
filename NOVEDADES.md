@@ -31,26 +31,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
 - Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
 - Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
+- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
 </es-419>
 <it-IT>
 - Durante una chiamata via Bluetooth, i messaggi in sospeso per un altro contatto aspettano che riattacchi e partono subito dopo, così la voce non si interrompe.
 - Ciò che non parte in 24 ore resta con ✕: toccala e «Riprova ora» se vuoi che parta.
 - Via Bluetooth, i messaggi in sospeso arrivano di nuovo nell'ordine in cui li hai scritti.
+- Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
 </it-IT>
 <en-US>
 - During a Bluetooth call, pending messages for another contact wait until you hang up and are sent right after, so the voice does not cut out.
 - Anything not sent within 24 hours shows ✕: tap it and "Try now" to send it.
 - Over Bluetooth, pending messages arrive again in the order you wrote them.
+- If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
 </en-US>
 <pt-BR>
 - Durante uma chamada por Bluetooth, as mensagens pendentes para outro contato esperam você desligar e saem logo depois, para a voz não cortar.
 - Não saiu em 24 h: fica com ✕: toque e «Tentar agora» para enviar.
 - Pelo Bluetooth, as mensagens pendentes voltam a chegar na ordem em que você escreveu.
+- Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
 </pt-BR>
 <fr-FR>
 - Pendant un appel Bluetooth, les messages en attente pour un autre contact attendent que tu raccroches et partent juste après, pour que la voix ne coupe pas.
 - Non parti en 24 h : ✕, touche « Essayer maintenant ».
 - Par Bluetooth, les messages en attente arrivent de nouveau dans l'ordre où tu les as écrits.
+- Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
 </fr-FR>
 <!-- /APK -->
 
