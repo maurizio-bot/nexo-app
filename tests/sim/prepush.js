@@ -133,7 +133,7 @@ if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron c
 const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
 // Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
 // (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
-const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma/.test(r));
+const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma|carga el ayudante/.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
 const dur = (f) => cache.secs[f] || 120;
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
