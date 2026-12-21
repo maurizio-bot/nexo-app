@@ -765,5 +765,11 @@ export default {
   prof_photoq_alta: "Yüksek",
   prof_photoq_ahorro: "Veri tasarrufu",
   vis_off_aviso: "Hizmet kapalı: uygulama kapalıyken NEXO'yu açana veya hizmeti açana kadar mesaj almazsınız.",
+  // P7·S-4 a2: «DEK perdida» (app_lock.js)
+  lock_atrest_lost_title: "Kayıtlı verilerin okunamıyor",
+  lock_atrest_lost_body: "Bu telefonda kayıtlı verileri şifreleyen anahtar kayboldu. Sen seçene kadar yeni mesajlar görünür ama telefona kaydedilmez. Yeniden deneyebilir veya baştan başlayabilirsin; baştan başlarsan önceden kaydedilenler okunamaz hale gelir.",
+  lock_atrest_lost_retry: "Yeniden dene",
+  lock_atrest_lost_reset: "Baştan başla",
+  lock_atrest_lost_confirm: "Bu telefonda önceden kaydedilenler sonsuza dek okunamaz olacak (ayrı bir yere konur ve kendiliğinden silinmez). Baştan başlansın mı?",
   chat_late: "Geç ulaştı",
 };
