@@ -20,11 +20,7 @@ export var PRES_KIND = 30078;
 var PRES_WIN_MS = 6 * 3600000;    // la clave de firma rota cada 6 h
 var PRES_TTL_S = 20 * 60;         // caduca en el relé
 export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni se saluda al abrir el chat
-// F1 #27/#32/#35 (diag. 3536: caídas NET en bloque a 150–200 s con la app al frente): cada 70 s (antes 100) para que quepan DOS avisos en
-// los 150 s de «en línea»: uno que no sale ya no tira a todos mis contactos a la vez. Un aviso que no sale se reintenta (PRES_RETRY_MS)
-var PRES_EVERY_MS = 70000;        // a la vista: cuenta como «oído» y «en línea» = oído < 150 s (UP_MS, la regla de siempre)
-var PRES_RETRY_MS = [15000, 30000, 60000]; // F1 #27 (CONF c3): espera tras un aviso que ningún relé aceptó (sin ráfaga: tope 60 s)
-var PRES_RATE_MS = 60000;         // F1 #27 (CONF c5): un relé que limitó no recibe otro aviso antes de 60 s
+var PRES_EVERY_MS = 100000;       // a la vista, uno cada 100 s: cuenta como «oído» y «en línea» = oído < 150 s (la regla de siempre)
 var PRES_AAD = 'NEXO-PRES|';
 // SEG-2 (07-12): la llave de presencia es UNA para todos mis contactos (así sale un solo sobre para todos): cualquiera de ellos podía
 // firmar y cifrar un aviso «como si fuera yo» ante los demás (y colarles otro token del toque, otra dirección de Tor, otro «dónde leo»).
@@ -94,39 +90,13 @@ export const netPres = {
     return m;
   },
   // Publica mi aviso. vis: 1 a la vista / 0 me voy. force: publicar aunque el último sea reciente (cambió dónde leo, actualizar)
-  // F1 #27/#32/#35 (CONF c1–c6, APROBACIONES 21-12 01:22): el aviso cuenta como dado SOLO si un relé dijo OK (NIP-20; _publish resuelve con
-  // el primer OK true). Antes presAt se fijaba antes de cifrar y el rechazo se tragaba: un sobre que no salía dejaba ~100 s sin aviso y
-  // todos mis contactos me daban por caído en el mismo ms. Ahora: fallo → presAt/presV/presLr/presSig vuelven a lo ANTERIOR y el siguiente
-  // tick reintenta tras 15→30→60 s (_presNoAntes); el freno anti-doble es _presBusy (dos llamadas a la vez = UN sobre)
-  _presPublish(vis, why, force) {
-    var self = this, v = vis ? 1 : 0;
-    if (this._presBusy) { if (this._presBusy.v !== v) this._presPend = [vis, why, force]; return Promise.resolve(false); } // c1; otro v sale después
-    var busy = this._presBusy = { v: v };
-    return this._presPublish0(vis, why, force).finally(function() {
-      if (self._presBusy === busy) self._presBusy = null;
-      var p = self._presPend; self._presPend = null;
-      if (p) self._presPublish(p[0], p[1], p[2]).catch(function() {});
-    });
-  },
-  async _presPublish0(vis, why, force) {
+  async _presPublish(vis, why, force) {
     var st = this.state || {}, now = Date.now(), v = vis ? 1 : 0;
-    if (!this.online()) return false; // c3: sin red no se reintenta (al volver la red, _helloAll lo publica)
+    if (!this.online()) return false;
     var lr = ''; try { lr = this.myReads().join(','); } catch (e) {}
     if (!force && st.presV === v && st.presLr === lr && now - (st.presAt || 0) < (v ? PRES_FRESH_MS : PRES_EVERY_MS)) return false;
     if (!v && st.presV === 0) return false; // ya dije que me fui
-    var antes = { presAt: st.presAt, presV: st.presV, presLr: st.presLr, presSig: st.presSig };
-    // c5: los relés que limitaron hace < 60 s no reciben este aviso; si son todos, no se manda nada y se espera a que pase el minuto
-    var solo = null, frenados = 0, libreEn = 0;
-    try {
-      var ok = [];
-      this.relays.forEach(function(r, u) {
-        if (!r.open || r.lo || r.fetchOnly) return;
-        var fr = r.limitKind === 'rate' && now - (r.limitAt || 0) < PRES_RATE_MS;
-        if (fr) { frenados++; libreEn = libreEn ? Math.min(libreEn, r.limitAt + PRES_RATE_MS) : r.limitAt + PRES_RATE_MS; } else ok.push(u);
-      });
-      if (frenados) { if (!ok.length) { this._presNoAntes = libreEn; return false; } solo = ok; }
-    } catch (eF) { solo = null; }
-    st.presAt = now; st.presV = v; st.presLr = lr; st.presSig = this._presSig(); this._saveState();
+    st.presAt = now; st.presV = v; st.presLr = lr; st.presSig = this._presSig(); this._saveState(); // antes de cifrar: dos llamadas a la vez no salen dos veces
     var k = this._presKey(), w = _win(now, 0), sg = _signer(k.raw, w);
     var body = { t: now, v: v, pv: 1, w: this.wifi ? 1 : 0 };
     if (this.gwOnly()) body.g = 1;
@@ -138,18 +108,7 @@ export const netPres = {
     var ev = _event(sg.sk, PRES_KIND, [['d', 'nx'], ['expiration', String(Math.floor(now / 1000) + PRES_TTL_S)]], _b64(_cat(iv, ct)));
     this._marcar(ev, 'presencia');
     console.log('[NET] Aviso de presencia (' + (v ? 'a la vista' : 'me voy') + (why ? ', ' + why : '') + '): un sobre para todos mis contactos'); // i18n-ok: registro
-    var self = this;
-    // c5: con relés frenados, solo a los demás (_publish directo: _publishOwn con lista culparía al relé propio)
-    return (solo ? this._publish(ev, solo, null) : this._publishOwn(ev, null, null)).then(function(r) { self._presFallos = 0; self._presNoAntes = 0; return r; }, function(e) {
-      // ningún relé lo aceptó: lo dicho no cuenta como dicho (c1: vuelve lo ANTERIOR, no 0) y se reintenta sin ráfaga
-      if (st.presAt === now) { st.presAt = antes.presAt; st.presV = antes.presV; st.presLr = antes.presLr; st.presSig = antes.presSig; self._saveState(); }
-      var n = self._presFallos = (self._presFallos || 0) + 1, espera = PRES_RETRY_MS[Math.min(n, PRES_RETRY_MS.length) - 1];
-      self._presNoAntes = Date.now() + espera;
-      console.log('[NET] Aviso de presencia no salió (' + String((e && e.message) || e).substring(0, 80) + '): reintento en ' + Math.round(espera / 1000) + ' s'); // i18n-ok: registro
-      // c4: «me voy» con la app oculta no tiene tick: su reintento va en un temporizador (si el sistema congela la app, no sale: nada se bloquea)
-      if (!v) { clearTimeout(self._presRetryT); self._presRetryT = setTimeout(function() { if (self.state && self.state.presV !== 0 && !self._presBusy && typeof document !== 'undefined' && document.visibilityState === 'hidden') self._presPublish(0, 'reintento').catch(function() {}); }, espera); }
-      throw e;
-    });
+    return this._publishOwn(ev, null, null);
   },
   // Al BORRAR un contacto: llave nueva (el borrado no debe seguir viendo cuándo estoy). Los demás la reciben en mi próximo saludo o
   // sobre (presSent se vacía); hasta entonces me ven por los saludos de abrir el chat, como antes.
@@ -174,12 +133,9 @@ export const netPres = {
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
   _presTick() {
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // c3: oculta, el reintento a la vista se cancela
-    var st = this.state || {}, now = Date.now();
-    if (this._presNoAntes && now < this._presNoAntes) return; // F1 #27: tras un aviso que no salió, espera 15→30→60 s (sin ráfaga)
-    clearTimeout(this._presRetryT); // c3: a la vista sale el aviso nuevo, no el «me voy» pendiente
-    // F1 #27: el latido ya decidió que toca (70 s): sin el freno de «reciente» (120 s) que lo estiraba a ~135 s
-    if (st.presV !== 1 || now - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, this._presFallos ? 'reintento' : 'latido', true).catch(function() {});
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    var st = this.state || {};
+    if (st.presV !== 1 || Date.now() - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, 'latido').catch(function() {});
     else if (st.presSig !== this._presSig()) this._presPublish(1, 'cambió lo que digo', true).catch(function() {});
   },
   _presSig() { var b = this._helloFields({}); b.w = this.wifi ? 1 : 0; if (this.gwOnly()) b.g = 1; return JSON.stringify(b); },
