@@ -25,7 +25,7 @@ r.N6_no_toca_marcas = !!en && !/CLOSED_ALIAS|V2_ALIAS|V3_ALIAS/.test(en) && /apa
 r.H2_dek_vieja_guardada = !!en && !/deleteEntry\(ALIAS\)/.test(en) && /dek_vieja/.test(en) && /putString\("wrap"/.test(en) && /getString\("wrap", ALIAS\)/.test(key);
 r.H3_perdida_bajo_candado = !!en && /cached != null/.test(en) && /puedeCrearDek\(/.test(en) && /get\(ctx, false\)/.test(en);
 r.H4_sincronizados = /@Synchronized\s*\n\s*fun forget\(/.test(key) && /@Synchronized\s*\n\s*fun empezarDeNuevo\(/.test(key);
-r.H4_forget_todas_las_envolturas = /fun forget\([\s\S]{0,1500}startsWith\(ALIAS\)/.test(key);
+r.H4_forget_todas_las_envolturas = /fun forget\([\s\S]{0,1500}startsWith\(ALIAS \+ "_"\)/.test(key);
 // app
 r.J1_aviso_con_perdida = /ev && ev\.perdida/.test(al) && /function _avisoPerdida\(/.test(al);
 r.J2_dos_opciones = /atRestReintentar/.test(al) && /atRestEmpezarDeNuevo/.test(al);
@@ -50,7 +50,7 @@ const faltan = [];
 LANGS.forEach((f) => { const s = R('src/ui/i18n/' + f) + R('src/ui/i18n/' + f.replace('.js', '_b.js')); KEYS.forEach((k) => { if (!new RegExp('\\b' + k + ':').test(s)) faltan.push(f + ':' + k); }); });
 r.idiomas = LANGS.length; r.faltan = faltan.slice(0, 6);
 r.J5_18_idiomas = LANGS.length >= 18 && !faltan.length;
-const ok = Object.keys(r).filter((k) => /^[NJW]\d/.test(k)).every((k) => r[k] === true);
+const ok = Object.keys(r).filter((k) => /^[NJWH]\d/.test(k)).every((k) => r[k] === true);
 r.resultado = ok ? 'OK' : 'FALLO';
 console.log('ATRESTPERDIDA ' + JSON.stringify(r));
 process.exit(ok ? 0 : 1);
