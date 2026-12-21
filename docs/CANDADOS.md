@@ -65,3 +65,4 @@ roja_zona.js); el test las cuenta e imprime. Regla nueva → fila nueva en el mi
 | REVISION oro 2–4: paquete chico, roles, esperar hechos | texto | — | sin candado: tamaño de paquete y calidad de una prueba son juicio de revisión | — |
 | REVISION oro 5: sesión corta (topes en propios) | frenotope.js | umbral menor sin «propios» | `tests/sim/frenotope.js` | `frenotope.js` |
 | REVISION estándar 8: regla nueva = revisar choques | texto + esta tabla | dejar dos versiones | sin candado: el choque de sentido entre textos no se detecta por código (sí los ya vistos: sonnet en freno_ctx.test, umbrales en frenotope) | — |
+| Probar y subir: turno de publicar (dueño 21-12): un verde no queda viejo porque la otra ejecutora publicó en medio | `subir.js revisar` toma el turno (docs/TURNO_PUBLICAR.txt en NEXOCHAT, commit atómico) o se niega; `publicar` lo suelta | empujar un rev/* a mano (cerrado por gancho_push) | `tests/sim/turno_publicar.js` | `turno_publicar.test.js` |

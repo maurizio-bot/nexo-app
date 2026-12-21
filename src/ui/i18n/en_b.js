@@ -770,4 +770,5 @@ export default {
   lock_atrest_lost_retry: "Retry",
   lock_atrest_lost_reset: "Start over",
   lock_atrest_lost_confirm: "What was saved before on this phone will become unreadable forever (it's kept aside and never deleted on its own). Start over?",
+  chat_late: "Arrived late",
 };

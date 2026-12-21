@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "ลองใหม่",
   lock_atrest_lost_reset: "เริ่มใหม่",
   lock_atrest_lost_confirm: "ข้อมูลที่บันทึกไว้ก่อนหน้าในโทรศัพท์นี้จะอ่านไม่ได้ตลอดไป (ถูกเก็บแยกไว้และไม่ถูกลบเอง) เริ่มใหม่หรือไม่?",
+  chat_late: "มาถึงช้า",
 };

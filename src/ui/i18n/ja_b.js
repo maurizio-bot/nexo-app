@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "再試行",
   lock_atrest_lost_reset: "最初からやり直す",
   lock_atrest_lost_confirm: "この端末に以前保存した内容は永久に読めなくなります（別の場所に残され、自動で削除されることはありません）。最初からやり直しますか？",
+  chat_late: "遅れて届きました",
 };

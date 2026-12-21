@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "重试",
   lock_atrest_lost_reset: "重新开始",
   lock_atrest_lost_confirm: "此手机上之前保存的内容将永远无法读取（会另外存放，不会自动删除）。要重新开始吗？",
+  chat_late: "延迟送达",
 };

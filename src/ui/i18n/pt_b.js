@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "Tentar de novo",
   lock_atrest_lost_reset: "Recomeçar",
   lock_atrest_lost_confirm: "O que estava salvo antes neste telefone ficará ilegível para sempre (fica guardado à parte e não é apagado sozinho). Recomeçar?",
+  chat_late: "Chegou atrasada",
 };

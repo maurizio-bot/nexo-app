@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "Thử lại",
   lock_atrest_lost_reset: "Bắt đầu lại",
   lock_atrest_lost_confirm: "Dữ liệu đã lưu trước đó trên điện thoại này sẽ không bao giờ đọc được nữa (được để riêng và không tự xóa). Bắt đầu lại?",
+  chat_late: "Đến muộn",
 };

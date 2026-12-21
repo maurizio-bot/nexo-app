@@ -771,4 +771,5 @@ export default {
   lock_atrest_lost_retry: "फिर कोशिश करें",
   lock_atrest_lost_reset: "नए सिरे से शुरू करें",
   lock_atrest_lost_confirm: "इस फ़ोन पर पहले सहेजा डेटा हमेशा के लिए अपठनीय हो जाएगा (इसे अलग रखा जाता है और यह अपने आप नहीं मिटता)। नए सिरे से शुरू करें?",
+  chat_late: "देर से पहुँचा",
 };
