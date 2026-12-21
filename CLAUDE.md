@@ -9,7 +9,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 - Lo que el dueño reporta de pruebas reales es un hecho. Claude decide lo técnico.
 
 ## Comandos
-- Probar: `node tests/sim/<prueba>.js` (primer plano) y `node tests/sim/zona.js` (segundo plano; en contenedor nuevo pide `npm ci`).
+- Probar en local: solo la prueba de la tarea, `node tests/sim/<prueba>.js` (roja antes, verde después). La zona completa no se corre en local: la hace el CI.
 - Revisar en CI: `node tests/sim/subir.js revisar` (rama `rev/*`). Publicar un verde: `node tests/sim/subir.js publicar <sha>`.
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 

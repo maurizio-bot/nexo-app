@@ -47,9 +47,9 @@ CICLO (repetir hasta que no queden tareas libres ni en vuelo de tu frente):
 4. Arreglo de causa raíz; un parche se dice que es parche en la cola. Orden: usuario, seguridad, robustez, funcionalidad.
    No bajar AES, no reutilizar IV/nonces, no quitar AAD ni firma ni sincronización. Solo tocas las rutas de tu tarea;
    si hace falta otra ruta, se añade a la tarea en la cola antes de tocarla (y se mira que no sea de una tarea reclamada vigente).
-5. Las pruebas de tu tarea en primer plano (`node tests/sim/<prueba>.js`) y `node tests/sim/zona.js` en SEGUNDO plano (en contenedor
-   nuevo pide antes `npm ci`). Si un reinicio del contenedor la mata, se relanza UNA vez; si vuelve a morir, se anota en la cola
-   y decide el CI. Con zona verde → commit → push de la rama → `subir.js revisar` (rev/*).
+5. En local SOLO la prueba de tu tarea, en primer plano (`node tests/sim/<prueba>.js`): roja antes del arreglo, verde después.
+   La zona completa NO se corre en local: la revisión completa es el CI (12 partes, cada una termina aunque otra falle).
+   Con tu prueba en verde → commit → push de la rama → `subir.js revisar` (rev/*).
    - Revisión en frío si este comando da más de 0 (cuenta líneas del diff de la app que tocan cifrado, llaves, firmas o red):
      git diff origin/NEXOCHAT...HEAD -- src plugins android | grep -E '^[+-]' | grep -ciE 'crypto|subtle|sign|verify|aes|hkdf|hmac|nonce|\biv\b|key|cipher|keystore|websocket|rtcpeer|fetch\(|socket'
      Subagente nuevo que recibe solo ese diff y la descripción de la tarea (no tu razonamiento) y devuelve hallazgos o
