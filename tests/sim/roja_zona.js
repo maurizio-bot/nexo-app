@@ -48,6 +48,7 @@ function zonaReal(dir, base, cache) {
 }
 
 function enWorktree(sh, root, commit, fn) {
+  require('./zona_deps').asegura(root); // «sin deps»: se instala en la principal y el worktree lo enlaza abajo
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rojazona-wt-'));
   sh('git worktree add -q --detach ' + JSON.stringify(dir) + ' ' + commit);
   try {

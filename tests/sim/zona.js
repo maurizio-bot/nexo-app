@@ -10,6 +10,7 @@ const path = require('path');
 const { spawnSync, execSync } = require('child_process');
 const HU = require('./huella');
 const ROOT = path.resolve(__dirname, '../..');
+require('./zona_deps').asegura(ROOT); // «sin deps» (21-12): contenedor nuevo → instala antes, sin rojo falso
 
 const cambios = execSync('git status --porcelain --untracked-files=all', { cwd: ROOT, encoding: 'utf8' }).split('\n')
   .map((l) => l.slice(3).replace(/^.* -> /, '').trim()).filter(HU.cuenta);
