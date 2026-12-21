@@ -178,11 +178,13 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   r.R3_reinicio_no_borra = cont().n === 1 && fxB().store.owners[idA] && (await fxB()._opCont())[idA].n === 1;
   // vuelve a empezar N con B reiniciado (B confirma otra vez)
   await startN(); unlockN(); unlockB();
+  // 21-12 (rojo CI #3561): el kid se lee ANTES del PIN bueno, como kidR8; leído tras R5, con B rotando y A re-dando de alta en < 0,4 s
+  // (18,8 s → 19,1 s en el log) ya era el kid nuevo y R5b esperaba 150 s un cambio que ya había pasado
+  const kidR4 = (fxA().pz && fxA().pz.op && fxA().pz.op.kid) || '';
   await fxN().recoveryPin('24681357');
   r.R4_bueno_abre = !!gotK && gotK === fxA().state.k;
   r.R5_prueba_pone_a_cero_s = await waitFor(() => cont().n === 0, 5000);
   // P-24: tras la prueba de éxito B rota la llave (la borra); el pingeo le pide a A otra alta con usos completos y A rehace los pedazos
-  const kidR4 = (fxA().pz && fxA().pz.op && fxA().pz.op.kid) || '';
   r.R5b_rota_y_realta_s = await waitFor(() => !!(fxA().pz && fxA().pz.op && fxA().pz.op.kid !== kidR4 && recB() && recB().op === fxA().pz.op.kid && nat.B.keystore.has(alias)), 150000);
   // prueba de éxito falsa
   await startN(); unlockN(); unlockB();
