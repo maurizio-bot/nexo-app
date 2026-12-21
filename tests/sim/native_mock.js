@@ -476,6 +476,10 @@ class NativePhone {
     calls.forEach((fn) => { try { fn(); } catch (e) {} });
     this.setFrozen(false);
   }
+  // F-11b2 (pruebaorden.js): vuelta PERDIDA. Con setLoseRx(true) el nativo recibe y contesta la prueba de vida (el enlace sigue
+  // vivo), pero los mensajes que tocaba subir a la app se PIERDEN: no se entregan después (a diferencia de setFrozen/setProcFrozen,
+  // que los guardan) ni se confirman. Se cuentan en stats.lostRx. Con false vuelve a recibir normal.
+  setLoseRx(on) { this.loseRx = !!on; }
   // Ronda 2772 (informe del dueño: con Wi-Fi, si el otro tiene la pantalla apagada no llegan los mensajes ni los
   // avisos): con la pantalla apagada el teléfono duerme salvo que algo lo mantenga despierto. Dormido, lo que llega
   // espera (como con la app congelada) y los temporizadores del nativo no avanzan (Handler.postDelayed usa un reloj que
@@ -866,6 +870,7 @@ class NativePhone {
         if (Date.now() - (this._kxCardAt.get(mac) || 0) >= 8000) { this._kxCardAt.set(mac, Date.now()); this.stats.nativeKx = (this.stats.nativeKx || 0) + 1; this._sendChunkedOrSingle(mac, this.kxCard); }
       }
       if (isLp) { /* no es un mensaje: ni aviso, ni buzón, ni a la app */ }
+      else if (this.loseRx) this.stats.lostRx = (this.stats.lostRx || 0) + 1; // vuelta perdida (setLoseRx): no llega a la app
       else if (this.closedMode) this._closedReceive(fromAddress, ex.json);
       else { this._bgNotify(ex.json, fromAddress); this.emit('onPayloadReceived', { deviceId: fromAddress, content: ex.json, data: ex.json, source, timestamp: Date.now(), reassembled: true }); }
       buf = ex.rest;
