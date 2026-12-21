@@ -1,0 +1,57 @@
+import com.nexo.ble.AtRestManifiesto
+import com.nexo.ble.AtRestStore
+import java.io.File
+import java.nio.file.Files
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import kotlin.test.*
+
+/**
+ * P7·S-4 a2 (A38, 21-12; diseño APR b2066ca + CONF 277b8d17 v1): «DEK perdida» (falta la preferencia con la DEK pero hay datos
+ * cifrados, o la llave del Keystore quedó invalidada). Mientras el usuario no elige, nada se escribe en claro ni con DEK nueva; al
+ * elegir «Empezar de nuevo» lo viejo se APARTA (no se borra) a una subcarpeta, junto con cualquier claro plantado, y solo entonces
+ * se puede crear una DEK nueva. Las marcas cerrado/v2/v3 no se tocan: un claro plantado nunca se lee.
+ */
+class AtRestPerdidaTest {
+    private fun key(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    private val dirs = mutableListOf<File>()
+    private fun tmp(): File = Files.createTempDirectory("nexo-perdida").toFile().also { dirs.add(it) }
+    @AfterTest fun limpiar() { dirs.forEach { try { it.deleteRecursively() } catch (e: Exception) { } }; dirs.clear() }
+    private fun libro() = AtRestStore.MemBook().also { it.setClosed(); it.setV2() }
+
+    @Test fun perdidaSinEleccionNoCreaDekNiLeeClaro() {
+        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        s.write("nexo_identity.json", "yo")
+        File(d, "nexo_plantado.json").writeText("{\"claro\":1}")
+        assertFalse(AtRestStore.puedeCrearDek(d))
+        // sin DEK (perdida): el claro plantado no se lee y nada se escribe en claro
+        val sinK = AtRestStore.forApp(d, libro(), { true }) { null }
+        assertFailsWith<java.io.IOException> { sinK.read("nexo_plantado.json") }
+        assertFailsWith<java.io.IOException> { sinK.write("nexo_nuevo.json", "secreto") }
+        assertFalse(File(d, "nexo_nuevo.json").exists())
+    }
+
+    @Test fun empezarDeNuevoApartaTodoYDejaCrearDek() {
+        val d = tmp(); val s = AtRestStore.forApp(d, libro(), { true }) { key() }
+        s.write("nexo_identity.json", "yo"); s.write("nexo_netbg_x.json", "red")
+        File(d, "nexo_plantado.json").writeText("{\"claro\":1}")
+        File(d, "otra_cosa.txt").writeText("no es de la bóveda")
+        val antes = d.listFiles()!!.filter { it.isFile && (it.name.startsWith("nexo_") || it.name == AtRestManifiesto.NOMBRE || it.name == AtRestManifiesto.BAK) }.map { it.name }.toSet()
+        val dest = AtRestStore.apartarCifrado(d, 1234L)
+        assertNotNull(dest)
+        assertEquals(File(d, "at_rest_perdido_1234").absolutePath, dest.absolutePath)
+        // todo lo de la bóveda (cifrado, manifiesto y claros plantados) está en la subcarpeta, nada borrado
+        assertEquals(antes, dest.listFiles()!!.map { it.name }.toSet())
+        assertTrue(d.listFiles()!!.none { it.isFile && (it.name.startsWith("nexo_") || it.name == AtRestManifiesto.NOMBRE || it.name == AtRestManifiesto.BAK) })
+        assertTrue(File(d, "otra_cosa.txt").exists())
+        assertFalse(AtRestStore.hayCifrado(d))
+        assertTrue(AtRestStore.puedeCrearDek(d))
+    }
+
+    @Test fun empezarDeNuevoSinNadaQueApartarNoFalla() {
+        val d = tmp()
+        val dest = AtRestStore.apartarCifrado(d, 5L)
+        assertNotNull(dest)
+        assertTrue(AtRestStore.puedeCrearDek(d))
+    }
+}
