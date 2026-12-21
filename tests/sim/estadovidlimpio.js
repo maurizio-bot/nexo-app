@@ -37,7 +37,13 @@ function mp4() { // ftyp, mdat, moov (con ©xyz, modelo y loci en la pista); stc
   r.V4_entrada_real = /estadoVideoLimpio\(/.test(pick) && pick.indexOf('estadoVideoLimpio(') < pick.indexOf('_useVid(') && /_pickVid\(nf, true\)/.test(ec);
   // d1 (revisora, FOCO 0): si no se limpia ni recodifica, solo sale con el «Publicar igual» explícito del usuario (por defecto no)
   r.V5_crudo_solo_si_acepta = /function _crudoSiQuiere\(/.test(ec) && /window\.confirm\(t\('est_vid_crudo'/.test(ec) && /if \(!ok\) \{[^}]*return; \}/.test(ec) && /if \(chico\) \{ _crudoSiQuiere\(/.test(ec);
-  r.resultado = r.V0_existe && r.V1_galeria_mp4_limpio && r.V2_galeria_no_mp4_a_recodificar && r.V3_editor_tal_cual && r.V4_entrada_real && r.V5_crudo_solo_si_acepta ? 'OK' : 'FALLO';
+  // rojo CI #3563: el WebM chico de galería (no se limpia) iba a recodificar y la previa se rechazaba por no ser «≥ 20 % más chica»
+  // → «Publicar igual» → por defecto no salía. Con chico la recodificación vale a cualquier tamaño (anySize, también la nativa), y
+  // recodificar/«Publicar igual» usan la copia leída al elegirlo (el File de galería deja de leerse: 3200), no el File
+  const vt = fs.readFileSync(path.join(__dirname, '../../src/ui/video_tools.js'), 'utf8'), vn = fs.readFileSync(path.join(__dirname, '../../src/ui/video_native.js'), 'utf8');
+  r.V6_chico_recodifica_a_cualquier_tamano = /anySize: !!chico/.test(ec) && /opts\.anySize \|\| out\.size < blob\.size \* 0\.8/.test(vt) && /anySize: !!opts\.anySize/.test(vt) && /lim\.anySize \|\| out\.size < blob\.size \* 0\.8/.test(vn);
+  r.V7_recodifica_la_copia = /_recode\(copia \|\| f, vt, desc, true\)/.test(pick) && /copia = new File\(\[buf\]/.test(pick);
+  r.resultado = r.V0_existe && r.V1_galeria_mp4_limpio && r.V2_galeria_no_mp4_a_recodificar && r.V3_editor_tal_cual && r.V4_entrada_real && r.V5_crudo_solo_si_acepta && r.V6_chico_recodifica_a_cualquier_tamano && r.V7_recodifica_la_copia ? 'OK' : 'FALLO';
   console.log('ESTADOVIDLIMPIO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('ESTADOVIDLIMPIO ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });
