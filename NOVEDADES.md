@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
+- Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
 </es-419>
 <it-IT>
-- Nessun cambiamento visibile: tornando all'app, il telefono si annuncia di nuovo via Bluetooth una sola volta, anche se è lento.
+- Nessun cambiamento visibile: la diagnostica non conta più le copie del backup Fénix tra i tuoi contatti come file incompleti.
 </it-IT>
 <en-US>
-- No visible changes: when you return to the app, the phone re-announces itself over Bluetooth only once, even if it is slow.
+- No visible changes: diagnostics no longer count Fénix backup copies between your contacts as unfinished files.
 </en-US>
 <pt-BR>
-- Sem mudanças visíveis: ao voltar ao app, o telefone se anuncia de novo por Bluetooth uma única vez, mesmo se estiver lento.
+- Sem mudanças visíveis: o diagnóstico não conta mais as cópias do backup Fénix entre seus contatos como arquivos incompletos.
 </pt-BR>
 <fr-FR>
-- Aucun changement visible : au retour dans l'app, le téléphone s'annonce de nouveau en Bluetooth une seule fois, même s'il est lent.
+- Aucun changement visible : le diagnostic ne compte plus les copies de sauvegarde Fénix entre vos contacts comme des fichiers incomplets.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3630 (21-12-2026)
+- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
 
 ### APK 3628 (21-12-2026)
 - Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
