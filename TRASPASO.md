@@ -14,10 +14,11 @@
 - strip claude/s20-strip2 1efccd6 APR (21fcc8c): entra en el tren siguiente con P3·S3 c7342d9 (zona de P3 sobre tren2 sin hacer).
 - Lote «tren sin repetir» (FOCO 22/23): (c)+(e1) HECHO 908aebd (relanzar.js; CANDADOS fila 23·3–4). Restan (a) bisección por ítem en subir.js tren, (b)/(d) zona por huella y prueba (fila «pendiente A35» 23·2), (e2) tras rojo solo commit que toque la parte roja, «sin deps» en zona/roja_zona.
 - Zona sobre tren: worktree con node_modules enlazado; PREPUSH_SOLO="a.js|b.js" fuerza pruebas concretas.
-## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC)
-- Tren rev/95898c7 (Z f1e3c + lo de la revisora + rojazona.test edfd02e) en CI run 50689900587; aviso trig_01DhBLErbFw1N3zjV72zBFMV 23:06 UTC.
-- E4a claude/s20-f1e4 (3a13fab + tren + NEXOCHAT), APR + CONF, previa VERDE en B37 (ZONA OK b246f89) pero revisar frenado por tope de B37: B38 corre `subir.js previa` y `revisar` (candado src/,plugins/,.gitignore).
-- APK 3555 publicada y verde. Siguiente: #64 (base del simulador, reloj falso; diseño primero); timbre 3555 espera estado+log del dueño. Zona combinada: reset --soft a la base del tren y el diff del ítem sin commit; .deps enlazado desde otro worktree.
+## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
+- Rama claude/s20-f1sim be80b5e = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
+- PARO: previa niega la roja fc7cfb3: en su árbol APROBACIONES línea 857 vieja tumba la estática aprobaciones.js (SIMULADOR S4 sí falla solo = roja buena). Revisora decide: guarda roja_zona («✗✗» valida) o reescribir rama sobre NEXOCHAT.
+- Tras el PARO: `subir.js previa` → candado src/,plugins/,.gitignore → revisar → soltar; ZONA OK + rev a la revisora (FOCO 22).
+- Siguiente F1: #10 (medición, solo con cambio de conducta); simulador: cada lote pasa su caso pendiente a run().
 ## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, 244k used 21-12 00:06 UTC: relevo al llegar 250k)
 - Hecho (CONF en APROBACIONES): user_off 1bb1b02+c049c79, P2·S2 2c19719, P3·S3 c7342d9, F1/#64 978c21da, F1 #20 5d24003=cb6bed5.
 - Diseños CONF sin código aún: ninguno. P5·S5 55d28dc CONF OK pero la revisora puso CAMBIOS (synclink sr_dueno_real): re-CONF solo con `node tools/conf_diff.cjs` desde 55d28dc.
