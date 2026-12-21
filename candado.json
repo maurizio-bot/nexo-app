@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "026f3a75-e852-54a6-b763-9547ae91282a",
+   "tema": "P5S5",
+   "archivos": [
+    "src/",
+    "tests/sim/synclink.js",
+    "NOVEDADES.md"
+   ],
+   "at": "2026-12-21T00:47:47.960Z",
+   "vivo": "2026-12-21T00:47:47.960Z"
+  }
+ ]
 }
