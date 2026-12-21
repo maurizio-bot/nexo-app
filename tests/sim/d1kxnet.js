@@ -94,7 +94,15 @@ const { importSrc } = require('./srcmod');
   await new Promise((res) => setTimeout(res, 300));
   const c2 = cR();
   ok('K2_clave_puesta_sin_verificar', !!c2 && c2.publicKey === pkS && c2.kv === 'net' && c2.pkHearsay === 1 && !c2.verified, JSON.stringify(c2));
-  ok('K2b_pendientes_salen_ya', avisos.indexOf(SID + ':kx_listo') >= 0, avisos.join(','));
+  // S-7 (dueño 21-12: decide el código): la 1.ª llave por internet NO suelta lo pendiente sola: queda en espera (netHold) hasta que la
+  // persona la acepta en el chat («Aceptar y enviar») o verifica el número; mientras, no se cifra nada para esa llave
+  ok('K2b_pendientes_esperan_aceptar', avisos.indexOf(SID + ':kx_listo') < 0 && c2.netHold === 1, avisos.join(',') + ' ' + JSON.stringify(c2));
+  const ackH = Object.assign({}, ackKeys, { ble: bleR, _target: () => null, _contactOf: () => cR(), _e1Of: () => null, _resolveNexoId: () => SID });
+  const eH = await Promise.resolve().then(() => ackH._ensurePeerKey('dev-s', SID)).catch((e) => e);
+  ok('K2e_envio_retenido_NO_KEY', !!eH && eH.code === 'NO_KEY', String(eH && (eH.code || eH.message || eH)));
+  bleR.acceptNetKey(SID);
+  await new Promise((res) => setTimeout(res, 100));
+  ok('K2d_aceptar_suelta_pendientes', avisos.indexOf(SID + ':kx_listo') >= 0 && !cR().netHold && cR().pkHearsay === 1, avisos.join(',') + ' ' + JSON.stringify(cR()));
   ok('K2c_contesta_kx', replies.join(',') === SID + ':kx', replies.join(','));
   // cuenta vieja (mi ID no sale de mi clave): no manda nada por el buzón
   const V = Object.assign({}, netReq, { me: () => 'nx01d00000', online: () => true, _publish: async (ev) => { pubR.push(ev); return true; } });
