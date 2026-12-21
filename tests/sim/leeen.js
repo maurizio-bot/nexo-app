@@ -7,6 +7,7 @@
 //  E4  ninguno de los de B abierto: pendiente «en espera» sin mandar nada; un anuncio con relés que no conozco se ignora (como hasta hoy);
 //  E5  sin anuncio: como hasta la 3167 (los míos abiertos sin pausa que no son solo de escucha);
 //  E7  «listo por internet» solo con alguno de SUS relés abierto y sin pausa (si no, se abre uno suyo);
+//  E8  saludo con su reloj adelantado (≤ 5 s): oído al instante, lastRx nunca en el futuro;
 //  E6  la parte nativa recibe lo mismo: lo que escucho (también lo), dónde lee cada contacto y las pausas; y las pausas que pone el nativo
 //      se respetan al volver la app.
 // Uso: node leeen.js [dir_build]
@@ -111,7 +112,14 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   s0.open = true;
   r.E7 = r.E7_con_s0 === true && r.E7_r0_en_pausa === true && r.E7_sin_ninguno === false && r.E7_abre_suyo && r.E7_r0_libre === true;
 
-  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7;
+  // E8 (21-12, CI rev/d9d01e3: E7 intermitente): un saludo con su reloj 2 s adelantado (dentro de g1, FUTURO_MS 5 s) cuenta como oído YA:
+  //     «oído» se guarda tope ahora (como peerRx); sin tope, oidoFresco ve «reloj atrás» y canReach da false hasta que pase su hora.
+  net._deliver(B, { h: 1, t: Date.now() + 2000, w: 1, lr: [R0, S0] });
+  r.E8_adelantado_oido = net.canReach(B) === true;
+  r.E8_no_futuro = !(net._peer(B).lastRx > Date.now());
+  r.E8 = r.E8_adelantado_oido && r.E8_no_futuro;
+
+  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7 && r.E8;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LEEEN ' + JSON.stringify(r));
   try { net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); } catch (e) {}
