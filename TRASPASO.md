@@ -4,10 +4,6 @@
 > APROBACIONES y docs solo con grep cuando un ítem lo pida. Plantilla de prompt: `docs/prompt_sucesora.md`.
 
 > Anillo: Revisora session_011rdCWX4S1gbiXPNEohmkHG → A session_011rdCWVt8sKiUz9tf2xmLci → B session_011rdCWWiv1NDVBQ6isXLmow → Validador session_011rdCWThAGEKPX54PQZz2zg → Revisora (cada relevo actualiza su id aquí en el mismo turno)
-## Ahora — Fénix (sesión nueva del dueño, 21-12 01:47 UTC)
-- Rojo: rev/3bdb614 CI #3561 (run 50705485438) tests 9/12 «Fénix (seguridad 07-12) OPRF», FENIXOPRF R5b_rota_y_realta_s null (tests/sim/fenixoprf.js:186; espera 150 s a que A rote kid y B re-registre). En rev/d9d01e3 la misma prueba pasó: ¿inestable o real? sin reproducir aún.
-- Rama: claude/s20-tren4 01d3ba0 (= tren4 + NEXOCHAT con arreglo arranque_ligero 45ba721). Previa de la revisora corriendo sobre 01d3ba0 (resultado se manda a esta sesión). Log del job: gh api repos/maurizio-bot/nexo-app/actions/jobs/156463969857/logs.
-- Arreglo: roja aparte, commit nuevo en tren4 (sin reescribir), CONF del validador (seguridad); la revisora sube rev/* y publica.
 ## Ahora — Revisora RELEVO (XEtKe session_011rdCWXEtKec98GdgdYv7zK sale 21-12 ~01:45 UTC, ~230k; la sucesora la archiva)
 - TREN claude/s20-tren4 (worktree /home/user/wt-tren4 en contenedor viejo; en el tuyo: worktree con la rama + npm ci): strip 3555 con roja a7f3f56 → arreglo cc3d65e; rev/3bdb614 CI #3561 ROJO: (1) tests 5/12 arranque_ligero ENOENT (cwd tests/sim) → arreglado NEXOCHAT 45ba721; (2) tests 9/12 Fénix R5b_rota_y_realta_s null: diagnóstico (¿inestable o real?) en curso. Siguiente: juntar NEXOCHAT en tren4 (commit nuevo), arreglar Fénix si es real (roja aparte), previa → candado src/,plugins/,android/ → revisar → send_later CI ≥15 → publicar con «rev/<sha7> conducta: …» → número real al coordinador.
 - Tras tren4 en NEXOCHAT: P5·S5 claude/s20-p5s-b 9113d10 (APR b11ba58 + CONF 78b117e) y P3·S3 claude/s20-p3s-b 54e6df2 (APR 389647f + CONF 847) revisan solos (A36). F1 #20 claude/s20-f1sim2 rev/d9d01e3 CI #3562 (APR e1315db + CONF 4b0f069; caerá en 5/12 por arranque_ligero: B39 avisada). Diseño F1 #27/#32/#35 APR 7174e30 + CONF 515cf71 (B39 en código).
