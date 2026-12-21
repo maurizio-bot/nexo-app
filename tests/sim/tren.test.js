@@ -47,5 +47,14 @@ assert.strictEqual(T.armar([{ sha7: 'q', ci: 'rojo', apr: true }], () => true).d
 { const r = T.aislarRojos(['a', 'b', 'c', 'd'], (l) => !(l.includes('b') && l.includes('d')));
   assert.deepStrictEqual(r.dentro, ['a', 'b', 'c']); assert.deepStrictEqual(r.fuera, ['fuera d: rojo en zona del tren (bisección)']); }
 // la zona que lanza cuenta como rojo, sin colgar
-{ const r = T.aislarRojos(['a'], () => { throw new Error('x'); }); assert.deepStrictEqual(r.dentro, []); }
+{ const r = T.aislarRojos(['a'], (l) => { if (l.length) throw new Error('x'); return true; }); assert.deepStrictEqual(r.dentro, []); }
+// NEXOCHAT sola ya roja (revisora faa31e0): el tren lo dice y no saca a nadie
+{ const r = T.aislarRojos(['a', 'b', 'c'], () => false); assert.strictEqual(r.baseRoja, true); assert.deepStrictEqual(r.fuera, []); assert.deepStrictEqual(r.dentro, ['a', 'b', 'c']); }
+// el primero rojo de verdad (NEXOCHAT sola verde): sale solo él
+{ const r = T.aislarRojos(['a', 'b'], (l) => !l.includes('a')); assert.ok(!r.baseRoja); assert.deepStrictEqual(r.dentro, ['b']); }
+// FOCO 23·2: la zona del tren (worktree aparte) usa la caché de veredictos de la principal (ZONA_CACHE): no repite lo ya verde
+{ const out = require('child_process').execFileSync(process.execPath, ['-e', "console.log(require('./zona_mapa').CACHE)"], { cwd: __dirname, env: Object.assign({}, process.env, { ZONA_CACHE: '/tmp/x_cache.json' }), encoding: 'utf8' }).trim();
+  assert.strictEqual(out, '/tmp/x_cache.json');
+  const rz = require('fs').readFileSync(require('path').join(__dirname, 'roja_zona.js'), 'utf8'), sb = require('fs').readFileSync(require('path').join(__dirname, 'subir.js'), 'utf8');
+  assert.ok(/ZONA_CACHE: cache/.test(rz) && /zonaReal\(d, 'origin\/NEXOCHAT', path\.join\(MAIN, 'tests\/sim\/builds\/zona_cache\.json'\)\)/.test(sb), 'subir.js tren pasa la caché de la principal'); }
 console.log('TREN ' + JSON.stringify({ resultado: 'OK' }));
