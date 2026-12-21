@@ -28,39 +28,40 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Recuperar cuenta: ahora busca a tus contactos cercanos sin pausas y te dice si el Bluetooth está apagado, cuántos teléfonos ve y a cuántos ya preguntó.
+- Si el teléfono se reinicia a media recuperación, sigue sola al abrir la app.
+- Arreglado: «Agregar», «Buscar a…» y la recuperación ya no se cortan entre sí la búsqueda por Bluetooth.
+</es-419>
+<it-IT>
+- Recupera account: ora cerca i tuoi contatti vicini senza pause e ti dice se il Bluetooth è spento, quanti telefoni vede e a quanti ha già chiesto.
+- Se il telefono si riavvia a metà recupero, riprende da solo all'apertura dell'app.
+- Risolto: «Aggiungi», «Cerca…» e il recupero non si interrompono più a vicenda la ricerca Bluetooth.
+</it-IT>
+<en-US>
+- Recover account: it now looks for your nearby contacts without pauses and tells you if Bluetooth is off, how many phones it sees and how many it has already asked.
+- If the phone restarts in the middle of a recovery, it resumes by itself when you open the app.
+- Fixed: "Add", "Find…" and recovery no longer cut off each other's Bluetooth search.
+</en-US>
+<pt-BR>
+- Recuperar conta: agora procura seus contatos próximos sem pausas e avisa se o Bluetooth está desligado, quantos telefones vê e a quantos já perguntou.
+- Se o telefone reiniciar no meio da recuperação, ela continua sozinha ao abrir o app.
+- Corrigido: «Adicionar», «Buscar…» e a recuperação não cortam mais a busca por Bluetooth uns dos outros.
+</pt-BR>
+<fr-FR>
+- Récupérer le compte : la recherche de tes contacts proches se fait sans pauses et t'indique si le Bluetooth est éteint, combien de téléphones elle voit et à combien elle a déjà demandé.
+- Si le téléphone redémarre en pleine récupération, elle reprend seule à l'ouverture de l'app.
+- Corrigé : « Ajouter », « Chercher… » et la récupération ne se coupent plus mutuellement la recherche Bluetooth.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3566 (21-12-2026)
 - Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
 - Llamadas de voz de grupo por internet arregladas; sus datos ya no salen en el chat.
 - El aviso de mensajes recientes ya no se repite.
 - Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado, imposible de falsificar).
 - Si un contacto deja de responder un buen rato, la app gasta menos radio buscándolo y tus mensajes siguen por los otros caminos.
-</es-419>
-<it-IT>
-- Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
-- Se un contatto non risponde per un po', l'app consuma meno radio per cercarlo e i tuoi messaggi proseguono per le altre strade.
-- Recuperare l'account con Fénix è più sicuro: un contatto non può più abbassare la tua protezione né anticipare l'ora della sua conferma.
-- La doppia spunta non compare più prima che un messaggio lungo o un file arrivi completo e verificato.
-</it-IT>
-<en-US>
-- With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
-- If a contact stops responding for a while, the app uses less radio looking for them and your messages keep going by the other routes.
-- Recovering your account with Fénix is safer: a contact can no longer lower your protection or fake the time of their confirmation.
-- The double check no longer shows before a long message or a file arrives complete and verified.
-</en-US>
-<pt-BR>
-- Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
-- Se um contato para de responder por um tempo, o app gasta menos rádio procurando por ele e as mensagens seguem por outros caminhos.
-- Recuperar sua conta com o Fénix ficou mais seguro: um contato não pode mais reduzir sua proteção nem adiantar a hora da confirmação.
-- O duplo check não aparece mais antes de uma mensagem longa ou um arquivo chegar completo e verificado.
-</pt-BR>
-<fr-FR>
-- App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
-- Si un contact ne répond plus pendant un moment, l'app utilise moins la radio pour le chercher et vos messages passent par les autres chemins.
-- Récupérer ton compte avec Fénix est plus sûr : un contact ne peut plus baisser ta protection ni avancer l'heure de sa confirmation.
-- La double coche n'apparaît plus avant qu'un long message ou un fichier arrive complet et vérifié.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3555 (20-12-2026)
 - Con la pantalla apagada, Bluetooth y relés de internet notan antes si el otro dejó de responder.
