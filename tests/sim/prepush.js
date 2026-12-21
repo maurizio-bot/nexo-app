@@ -63,6 +63,8 @@ const add = (f, r) => { if (!why.has(f)) why.set(f, new Set()); why.get(f).add(r
 for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'novedades.js' || f === 'undef.js') add(f, 'revisión barata (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
+// #64 (21-12): un ayudante de pruebas que cambió (sim_casos.js, sim_base.js…) elige a las pruebas que lo cargan (antes: la roja de un caso nuevo no corría nada)
+for (const c of changed.filter((x) => /^tests\/sim\/[^/]+\.js$/.test(x))) { const h = path.basename(c).replace(/\.js$/, ''); for (const f of files) if (text[f].includes("require('./" + h + "')")) add(f, 'carga el ayudante ' + h + ' (cambió)'); }
 
 const srcChanged = changed.filter((c) => /^src\/.*\.(js|ts)$/.test(c));
 // «visible» = estilos, página, idiomas, o un archivo de src que pinta en pantalla (toca el DOM); no basta con estar en src/ui
