@@ -97,10 +97,10 @@ module.exports = [
       const r = { pasos: [] }, tag = 'p=' + B.name + '_';
       const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
       const rechazar = (msg) => w.relays.forEach((x) => (msg ? x.rejectTag(tag, msg) : x.acceptTag(tag)));
-      const continuo = async (msg) => { // le toca avisar y todo se rechaza durante 285 s (ticks de 15 s)
+      const continuo = async (msg, escribe) => { // le toca avisar y todo se rechaza durante 285 s (ticks de 15 s)
         // 120 s: el latido sin force respeta el freno de «reciente» (PRES_FRESH_MS, e630813); con 100 s no le tocaba y el 1.er aviso salía en el tick 2
         w.reloj.saltar(120 * S); rechazar(msg); const r0 = rech(), c = [];
-        for (let i = 0; i < 20; i++) { B.net._presTick(); await w.sleep(1000); c.push(rech() - r0); w.reloj.saltar(15 * S); }
+        for (let i = 0; i < 20; i++) { if (escribe && i === 7) w.sendText(B, 's5 mientras limita'); B.net._presTick(); await w.sleep(1000); c.push(rech() - r0); w.reloj.saltar(15 * S); }
         rechazar(null); // hueco mínimo (reloj falso) entre dos «no» del mismo relé: tick i = i × 15 s
         let gap = Infinity, prev = -1; c.forEach((n, i) => { const d = n - (i ? c[i - 1] : 0); if (d > 1) gap = 0; if (d > 0) { if (prev >= 0) gap = Math.min(gap, (i - prev) * 15 * S); prev = i; } });
         // el freno a 60 s desaparece: que el relé vuelva a aceptar sin un aviso viejo en vuelo
@@ -122,7 +122,10 @@ module.exports = [
       r.error_intentos_45s = e.c[3]; r.error_intentos_5min = e.c[19];
       r.error_reintenta_pronto = e.c[3] >= 2;
       r.error_sin_rafaga = e.c[19] <= 8;
-      const t = await continuo('rate-limited: tope (prueba)');
+      // F-64 (CI 3598 y 3621: «no» a los 48 s): con el relé limitando, B además ESCRIBE a A 48 s después de un aviso rechazado (pausa de
+      // 40 s ya vencida: el texto puede salir). Ese «no» es de un texto, no de un aviso: el mínimo de 60 s es entre avisos
+      await w.openChatWith(B, ['A', 'B']); await w.sleep(1500);
+      const t = await continuo('rate-limited: tope (prueba)', true); await w.closeChat(B);
       r.limite_intentos_75s = t.c[5]; r.limite_intentos_5min = t.c[19]; r.limite_hueco_min_s = Math.round(t.gap / 1000);
       r.limite_reintenta = t.c[5] >= 2;
       r.limite_60s_por_rele = t.gap >= 59000;
