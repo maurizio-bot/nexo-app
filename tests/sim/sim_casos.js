@@ -90,25 +90,40 @@ module.exports = [
   },
   {
     id: 'S5_aviso_rechazado', diag: '#27 #32 #35 (caídas NET en bloque a 150–200 s en primer plano: un aviso que no sale)', lote: 'F1',
-    // el único sobre de presencia de B lo rechazan los relés una vez (ráfaga, límite): B lo reintenta pronto y A no lo da por caído;
-    // con el rechazo continuo, B reintenta sin ráfaga (≥ 2 intentos en 45 s, ≤ 1 por minuto después)
+    // el único sobre de presencia de B no sale una vez (los relés dicen que no): B lo reintenta en el siguiente tick y A no lo da por
+    // caído. Rechazo continuo: sin ráfaga (CONF c5: un relé que limita no recibe otro aviso antes de 60 s; con «error» espera 15→30→60 s)
     async run(w, A, B) {
       const r = { pasos: [] }, tag = 'p=' + B.name + '_';
       const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
-      const rechazar = (si) => w.relays.forEach((x) => (si ? x.rejectTag(tag) : x.acceptTag(tag)));
+      const rechazar = (msg) => w.relays.forEach((x) => (msg ? x.rejectTag(tag, msg) : x.acceptTag(tag)));
+      const continuo = async (msg) => { // le toca avisar y todo se rechaza durante 285 s (ticks de 15 s)
+        w.reloj.saltar(100 * S); rechazar(msg); const r0 = rech(), c = [];
+        for (let i = 0; i < 20; i++) { B.net._presTick(); await w.sleep(1000); c.push(rech() - r0); w.reloj.saltar(15 * S); }
+        rechazar(null); // hueco mínimo (reloj falso) entre dos «no» del mismo relé: tick i = i × 15 s
+        let gap = Infinity, prev = -1; c.forEach((n, i) => { const d = n - (i ? c[i - 1] : 0); if (d > 1) gap = 0; if (d > 0) { if (prev >= 0) gap = Math.min(gap, (i - prev) * 15 * S); prev = i; } });
+        // el freno a 60 s desaparece: que el relé vuelva a aceptar sin un aviso viejo en vuelo
+        w.reloj.saltar(120 * S); B.net._presTick(); await w.sleep(1500);
+        return { c, gap };
+      };
       r.antes_en_linea = (await w.waitFor(() => enLinea(w, A, B), 15000)) !== null;
+      // CONF c1: dos avisos pedidos a la vez salen como UN sobre
+      const pub0 = B.net._publishOwn; let nPres = 0;
+      B.net._publishOwn = function(ev) { if (ev && ev.kind === 30078) nPres++; return pub0.apply(this, arguments); };
+      await Promise.all([B.net._presPublish(1, 'a la vez 1', true).catch(() => {}), B.net._presPublish(1, 'a la vez 2', true).catch(() => {})]);
+      await w.sleep(1500); B.net._publishOwn = pub0;
+      r.dos_a_la_vez_un_sobre = nPres === 1;
       w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500); // al día: B avisa (t0)
-      w.reloj.saltar(100 * S); rechazar(true); B.net._presTick(); await w.sleep(1500); rechazar(false); // t0+100: rechazado
+      w.reloj.saltar(100 * S); rechazar('error: momentáneo (prueba)'); B.net._presTick(); await w.sleep(1500); rechazar(null); // t0+100: no sale
       for (let i = 0; i < 4; i++) { w.reloj.saltar(15 * S); B.net._presTick(); await w.sleep(1500); r.pasos.push(enLinea(w, A, B)); } // ticks de 15 s
       r.un_rechazo_no_tira = r.pasos.every(Boolean);
-      // rechazo continuo 5 min: reintenta pronto y sin ráfaga
-      w.reloj.saltar(100 * S); B.net._presTick(); await w.sleep(1500);
-      w.reloj.saltar(100 * S); rechazar(true); const r0 = rech(), cuenta = []; // le toca avisar y todo se rechaza
-      for (let i = 0; i < 20; i++) { B.net._presTick(); await w.sleep(1000); cuenta.push(rech() - r0); w.reloj.saltar(15 * S); }
-      rechazar(false);
-      r.intentos_45s = cuenta[3]; r.intentos_5min = cuenta[19];
-      r.reintenta_pronto = cuenta[3] >= 2;
-      r.sin_rafaga = cuenta[19] <= 8;
+      const e = await continuo('error: momentáneo (prueba)');
+      r.error_intentos_45s = e.c[3]; r.error_intentos_5min = e.c[19];
+      r.error_reintenta_pronto = e.c[3] >= 2;
+      r.error_sin_rafaga = e.c[19] <= 8;
+      const t = await continuo('rate-limited: tope (prueba)');
+      r.limite_intentos_75s = t.c[5]; r.limite_intentos_5min = t.c[19]; r.limite_hueco_min_s = Math.round(t.gap / 1000);
+      r.limite_reintenta = t.c[5] >= 2;
+      r.limite_60s_por_rele = t.gap >= 59000;
       return r;
     },
   },
