@@ -13,3 +13,4 @@
 - V-1/V-2: claude/s20-f1sim3 db3cd68 (presence_clock + net_link 999 líneas hechos, sin rev). Falta S5 limite_60s_por_rele: el 2.º «no» a 30 s es un 'rt' (ble_relay._advertise vía kick_par) tras vencer la pausa de 20 s del relé; dedupe 45 s NO bastó (probado, revertido). Siguiente: que c5 (60 s tras 'rate') valga para todo lo publicado a ese relé, no solo presencia (net_publish _publishNow)
 - datosmoviles F6 (F6_B_anuncia_sin_el_par=false, 23 s) inestable sin dueño: tomarla como tarea F. colacruzada la lleva S (S-12)
 - Dueño: quiere soluciones de raíz, no reintentos ni parches; habla por voz; chat mínimo
+- (de S) diagnóstico del dueño 3588 (nx1n36c283): lo de transporte está en COLA_S fila S-17 (bucle «sin clave pública», red de seguridad ×6, oscilación lan, status=147, relés)

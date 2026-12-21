@@ -1,3 +1,4 @@
+import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
@@ -591,10 +592,13 @@ export const BLE_RECEIVE_METHODS = {
         var chatAct = _chatKind(msgContent);
         if (chatAct && (chatAct.type === 'nexo_act' || chatAct.type === 'nexo_diag')) isControl = true; // 2974: el diagnóstico automático es de protocolo (lo guarda autodiag.js, no el chat)
         if (isControl && chatAct && messageId) self._dropNotif(messageId); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
+        // F-11a: lo que llega tarde (cola del emisor) va por su hora de escritura, en el almacén y en vivo, con la marca «llegó tarde»
+        var rxNow = data.timestamp || Date.now(), rxLate = (!isControl && messageId) ? lateTs(messageId, rxNow) : 0;
+        var rxPlace = rxLate ? { ts: rxLate, late: 1, rxTs: rxNow } : { ts: rxNow, late: undefined, rxTs: undefined };
         if (!isControl && senderUUID) {
           var vaultMsg = {
             messageId: messageId || ('recv_' + Date.now() + '_' + rndId(5)),
-            content: msgContent, _own: false, status: 'delivered', timestamp: data.timestamp || Date.now(),
+            content: msgContent, _own: false, status: 'delivered', timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs,
             senderName: senderName, senderNexoId: senderUUID, seq: msgSeq || 0,
             attachmentType: attachmentData ? attachmentData.attachmentType : null,
             attachmentPayload: attachmentData ? attachmentData.payload : null,
@@ -617,7 +621,7 @@ export const BLE_RECEIVE_METHODS = {
           senderName: senderName,
           senderNexoId: senderUUID,
           seq: msgSeq || 0,
-          timestamp: data.timestamp || Date.now(),
+          timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs, // F-11a: en vivo también en su lugar
           attachmentType: attachmentData ? attachmentData.attachmentType : null,
           attachmentPayload: attachmentData ? attachmentData.payload : null,
           attachmentMeta: attachmentData ? attachmentData.meta : null
