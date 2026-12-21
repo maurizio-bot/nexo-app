@@ -12,4 +12,6 @@ object FcmWakePolicy {
     // si no se pudo escuchar, el mensaje llega al abrir NEXO o por otro camino y su aviso lo pone él. Sin aviso en ningún caso.
     @Suppress("UNUSED_PARAMETER")
     fun noticeAfterWake(serviceStarted: Boolean, canListen: Boolean): Boolean = false
+    // s20-uoff: con Nexbeat apagado por el usuario (user_off) el toque no arranca el servicio; lo pendiente llega al encender o abrir NEXO
+    fun startOnWake(userOff: Boolean): Boolean = !userOff
 }

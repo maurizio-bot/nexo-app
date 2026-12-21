@@ -7,6 +7,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 - El bloque entre `<!-- APK -->
 <es-419>
+- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
+- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
+- Arreglado: avisos de grupo que llegaban vacíos.
+- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
+- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
+- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
 - Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
 - Arreglado: avisos de grupo que llegaban vacíos.
 - Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
@@ -22,24 +28,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Arreglado: tras dejar la app un buen rato en segundo plano, ya no ves «en línea» a quien no lo está, y tus mensajes no esperan por un camino de internet que dejó de responder.
-- Arreglado: con la app abierta, tus contactos por internet ya no aparecen y desaparecen cada pocos minutos.
+- Si apagas el servicio, nada lo vuelve a encender y la app te avisa.
+- Llamadas de voz de grupo por internet arregladas; sus datos ya no salen en el chat.
+- El aviso de mensajes recientes ya no se repite.
+- Con la app cerrada, tus contactos por internet siguen viéndote disponible (aviso firmado).
+- Si un contacto deja de responder, la app gasta menos radio buscándolo y tus mensajes siguen por otros caminos.
+- «En línea» por internet más fiel: sin fantasmas ni caídas cada pocos minutos.
 </es-419>
 <it-IT>
-- Risolto: dopo aver lasciato l'app a lungo in background, non vedi più «online» chi non lo è, e i tuoi messaggi non aspettano una strada internet che ha smesso di rispondere.
-- Risolto: con l'app aperta, i tuoi contatti via internet non appaiono e scompaiono più ogni pochi minuti.
+- Con l'app chiusa, i tuoi contatti via internet ti vedono ancora disponibile (avviso firmato, non falsificabile).
+- Se un contatto non risponde per un po', l'app consuma meno radio per cercarlo e i tuoi messaggi proseguono per le altre strade.
+- Recuperare l'account con Fénix è più sicuro: un contatto non può più abbassare la tua protezione né anticipare l'ora della sua conferma.
+- La doppia spunta non compare più prima che un messaggio lungo o un file arrivi completo e verificato.
 </it-IT>
 <en-US>
-- Fixed: after leaving the app in the background for a while, you no longer see someone as "online" when they are not, and your messages no longer wait on an internet route that stopped responding.
-- Fixed: with the app open, your internet contacts no longer drop off and come back every few minutes.
+- With the app closed, your internet contacts still see you as available (signed notice, impossible to forge).
+- If a contact stops responding for a while, the app uses less radio looking for them and your messages keep going by the other routes.
+- Recovering your account with Fénix is safer: a contact can no longer lower your protection or fake the time of their confirmation.
+- The double check no longer shows before a long message or a file arrives complete and verified.
 </en-US>
 <pt-BR>
-- Corrigido: depois de deixar o app muito tempo em segundo plano, você não vê mais «online» quem não está, e suas mensagens não esperam por um caminho de internet que parou de responder.
-- Corrigido: com o app aberto, seus contatos pela internet não somem e voltam mais a cada poucos minutos.
+- Com o app fechado, seus contatos pela internet continuam vendo você disponível (aviso assinado, impossível de falsificar).
+- Se um contato para de responder por um tempo, o app gasta menos rádio procurando por ele e as mensagens seguem por outros caminhos.
+- Recuperar sua conta com o Fénix ficou mais seguro: um contato não pode mais reduzir sua proteção nem adiantar a hora da confirmação.
+- O duplo check não aparece mais antes de uma mensagem longa ou um arquivo chegar completo e verificado.
 </pt-BR>
 <fr-FR>
-- Corrigé : après avoir laissé l'app longtemps en arrière-plan, tu ne vois plus « en ligne » quelqu'un qui ne l'est pas, et tes messages n'attendent plus un chemin internet qui ne répond plus.
-- Corrigé : app ouverte, tes contacts par internet ne disparaissent plus et ne reviennent plus toutes les quelques minutes.
+- App fermée, vos contacts par internet vous voient toujours disponible (avis signé, infalsifiable).
+- Si un contact ne répond plus pendant un moment, l'app utilise moins la radio pour le chercher et vos messages passent par les autres chemins.
+- Récupérer ton compte avec Fénix est plus sûr : un contact ne peut plus baisser ta protection ni avancer l'heure de sa confirmation.
+- La double coche n'apparaît plus avant qu'un long message ou un fichier arrive complet et vérifié.
 </fr-FR>
 <!-- /APK -->
 

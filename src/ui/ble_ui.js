@@ -26,6 +26,8 @@ import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } f
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
+// s20-uoff u3: texto del aviso de servicio apagado por el usuario (sin vigilancia ni toque FCM, no llegan mensajes con la app cerrada)
+export function _visOffText() { return t('vis_off_aviso', 'Servicio apagado: con la app cerrada no recibes mensajes hasta que abras NEXO o lo enciendas.'); }
 
 // #dueño 08-11 (scan rápido): barritas de señal (como el wifi) para una fila de contacto encontrado — de un vistazo se ve
 // quién está más cerca, SIN mover la lista de lugar (el orden sigue siendo por aparición). Devuelve null si no hay señal.
@@ -76,6 +78,7 @@ export const BLE_UI_METHODS = {
           if (_hasNativeMethod(self.nativePlugin, 'isAdvertising')) {
             return _safeNativeCall(self.nativePlugin, 'isAdvertising', {}).then(function(adState) {
               self.isAdvertising = adState && adState.isAdvertising === true;
+              self._userOff = !!(adState && adState.userOff === true); // user_off r1: persistido en el nativo, no solo en memoria
               self.updateVisibilityButton();
               self._setupNativeAdvertisingListeners();
             });
@@ -92,6 +95,11 @@ export const BLE_UI_METHODS = {
     var btn = this.elements.visibilityBtn;
     if (!btn) return;
     if (this.isAdvertising) btn.classList.add('active'); else btn.classList.remove('active');
+    // s20-uoff u3 (validador c3): apagado por el usuario → ni la vigilancia ni el toque FCM lo reviven: aviso visible mientras siga así (FOCO 0)
+    var off = !this.isAdvertising && !!this._userOff, h = document.getElementById('nx-vis-off');
+    btn.title = off ? _visOffText() : '';
+    if (off && !h && btn.parentNode) { h = document.createElement('div'); h.id = 'nx-vis-off'; h.className = 'nx-vis-off'; h.setAttribute('role', 'status'); h.style.cssText = 'font-size:12px;opacity:.85;padding:4px 8px'; btn.parentNode.insertBefore(h, btn.nextSibling); }
+    if (h) { h.textContent = off ? _visOffText() : ''; h.style.display = off ? '' : 'none'; }
   },
   updateScanButton() {
     var btn = this.elements.scanBtn;
@@ -145,12 +153,12 @@ export const BLE_UI_METHODS = {
         if (!self.nativePlugin) return Promise.resolve();
         var promise;
         if (self.isAdvertising) {
-          if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {}); else promise = Promise.resolve();
-          if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); });
+          if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', { user: true }); else promise = Promise.resolve();
+          if (promise) return promise.then(function() { self.isAdvertising = false; self._userOff = true; self.updateVisibilityButton(); _showToast(_visOffText(), 'warn'); });
           self.isAdvertising = false;
         } else {
           if (_hasNativeMethod(self.nativePlugin, 'startAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'startAdvertising', {}); else promise = Promise.resolve();
-          if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); });
+          if (promise) return promise.then(function() { self.isAdvertising = true; self._userOff = false; self.updateVisibilityButton(); });
           self.isAdvertising = true;
         }
         self.updateVisibilityButton();
@@ -161,12 +169,12 @@ export const BLE_UI_METHODS = {
     if (!self.nativePlugin) return Promise.resolve();
     var promise;
     if (self.isAdvertising) {
-      if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = false; self.updateVisibilityButton(); });
+      if (_hasNativeMethod(self.nativePlugin, 'stopAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'stopAdvertising', { user: true });
+      if (promise) return promise.then(function() { self.isAdvertising = false; self._userOff = true; self.updateVisibilityButton(); _showToast(_visOffText(), 'warn'); });
       self.isAdvertising = false;
     } else {
       if (_hasNativeMethod(self.nativePlugin, 'startAdvertising')) promise = _safeNativeCall(self.nativePlugin, 'startAdvertising', {});
-      if (promise) return promise.then(function() { self.isAdvertising = true; self.updateVisibilityButton(); });
+      if (promise) return promise.then(function() { self.isAdvertising = true; self._userOff = false; self.updateVisibilityButton(); });
       self.isAdvertising = true;
     }
     self.updateVisibilityButton();

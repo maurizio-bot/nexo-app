@@ -28,3 +28,4 @@ tests/kotlin/.kotlin/
 tests/sim/shots_revision/
 /builds/
 /.claude/rol_revisora
+tests/sim/.deps

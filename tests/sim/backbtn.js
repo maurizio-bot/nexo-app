@@ -82,6 +82,8 @@ async function boot(name, native) {
   // A6 (2984): cada sección de Ajustes tiene su PROPIO icono (antes «Idioma» e «Internet» compartían el 🌐)
   var icos = Array.from(doc.querySelectorAll('#nexo-settings-sheet .nx-ico')).map(function(e) { return e.textContent.trim(); });
   r.ajustes_iconos_unicos = icos.length >= 10 && new Set(icos).size === icos.length;
+  // G1 F-29 (tren2 69d53c9): «Calidad de fotos» no repite el 🖼️ de «Fondo de pantalla»
+  r.ajustes_repetidos = icos.filter(function(x, i) { return icos.indexOf(x) !== i; });
   var sr = win.__nexoHandleBack();
   await sleep(150);
   r.ajustes_vuelve_perfil = teniaAjustes && sr === true && !doc.getElementById('nexo-settings-sheet') && !!doc.getElementById('nexo-profile-sheet');
