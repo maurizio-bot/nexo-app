@@ -139,10 +139,12 @@ function cutOne(nA, nB, dev) {
   // A-cliente, B marca a A (servidor en A) y se corta la de A-cliente → X1 corre siempre con el servidor como único enlace.
   if (nA.clients.has(norm(nB.address))) {
     sinRedial = 'cliente';
-    nB._connectClient(nA);
-    await waitFor(() => nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)), 15000);
+    // primero se corta la de A-cliente (sin vuelta a marcar) y DESPUÉS B marca a A: si B marcara con las dos vivas, el desempate
+    // «repetido» podría cerrar la nueva y no quedaría ninguna de servidor (medido: X1_previo_servidor=false)
     cutOne(nA, nB, nB.address);
-    await waitFor(() => listosB() >= 1, 15000);
+    await sleep(500);
+    nB._connectClient(nA);
+    await waitFor(() => nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)) && listosB() >= 1, 20000);
     await sleep(1500);
   }
   r.X1_previo_servidor = !nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress));
