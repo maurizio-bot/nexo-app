@@ -102,6 +102,11 @@ export function fxPinViejoFuera(p, iters, o) {
 }
 // PIN NUEVO: de FX_PIN_MIN a 12 cifras (al recuperar se acepta el de antes, aunque tenga 6)
 export function fxPinOk(pin) { return new RegExp('^[0-9]{' + FX_PIN_MIN + ',12}$').test(String(pin == null ? '' : pin).replace(/\s+/g, '')); }
+// s21-fx-pincorto (resto de S-12/P-21; NIST SP 800-63B: la longitud antes que la complejidad): con UN solo guardián el PIN es el único
+// factor frente a quien tenga el pedazo (el guardián o quien le robe el teléfono): 8 cifras = 1e8 pruebas de Argon2id fuera de línea;
+// 10 cifras, 100 veces más. Solo se AVISA al ponerlo (FOCO 0: la persona decide); setPin y recuperar no miran esto.
+export var FX_PIN_RECO = 10;
+export function fxPinCorto(pin) { var d = String(pin == null ? '' : pin).replace(/\s+/g, ''); return fxPinOk(d) && d.length < FX_PIN_RECO; }
 // S12 (P-21, 15-12; NIST SP 800-63B §5.1.1.2, Signal PIN): un PIN NUEVO no puede ser trivial. SOLO al crear (setPin): al recuperar se acepta
 // el de antes aunque sea débil (fxPinOk). Débil = ≤ 2 cifras distintas, tramo creciente/decreciente (mod 10), bloque repetido o lista corta.
 var FX_PIN_COMUN = ['01012000', '01011980', '01011990', '01012001', '01012010', '01012020', '02022020', '12122012', '10203040', '11112222', '14789630',
