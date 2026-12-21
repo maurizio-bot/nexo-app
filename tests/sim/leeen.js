@@ -125,7 +125,10 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.E8_canReach_info = net.canReach(B);
   r.E8_estado = estado();
   r.E8_no_futuro = !(net._peer(B).lastRx > Date.now());
-  r.E8 = r.E8_adelantado_oido && r.E8_no_futuro;
+  const rxAntes = net._peer(B).lastRx;
+  net._deliver(B, { h: 1, t: Date.now() + 60000, w: 1, lr: [R0, S0] }); // > FUTURO_MS (5 s): no cuenta como oído (g1)
+  r.E8_muy_futuro_no = net._peer(B).lastRx === rxAntes;
+  r.E8 = r.E8_adelantado_oido && r.E8_no_futuro && r.E8_muy_futuro_no;
 
   const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7 && r.E8;
   r.resultado = ok ? 'OK' : 'FALLO';
