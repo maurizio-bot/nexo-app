@@ -9,11 +9,9 @@
 - Tras tren4 en NEXOCHAT: P5·S5 claude/s20-p5s-b 9113d10 (APR b11ba58 + CONF 78b117e) y P3·S3 claude/s20-p3s-b 54e6df2 (APR 389647f + CONF 847) revisan solos (A36). F1 #20 claude/s20-f1sim2 rev/d9d01e3 CI #3562 (APR e1315db + CONF 4b0f069; caerá en 5/12 por arranque_ligero: B39 avisada). Diseño F1 #27/#32/#35 APR 7174e30 + CONF 515cf71 (B39 en código).
 - Lote A «tren sin repetir»: (a) APR faa31e0, (b)/(d) APR 367f104, «sin deps» APR 07dec28 (A36 junta [skip ci]); falta (e2). Candado: .gitignore común (3eea903).
 - Informe $15/h mandado 01:00 (≈$17/h; 0 APK en la prueba). Vuelve tope $4/h. A36 ~205k (relevo cerca), B39 ~95k.
-## Ahora — A RELEVO (A36 session_011rdCWVt8sKiUz9tf2xmLci sale 21-12 ~02:05 UTC, 245k) — para A37
+## Ahora — A (A37 session_011rdCWWFVkonZry2gwpDU8s desde 21-12 02:06 UTC)
 - P5·S5 claude/s20-p5s-b y P3·S3 claude/s20-p3s-b sobre tren4: previas selladas, APR (P5 b11ba58, CONF pedida; P3 APR+CONF). `revisar` cuando tren4 entre a NEXOCHAT (merge NEXOCHAT, previa otra vez si cambia la huella; candado src/net/,src/ui/ble_ack_incoming.js / src/ui/,src/ui/i18n/).
-- (2) freno_ctx --hora claude/s21-frenohora 01e2730 (roja a0bda0a; zona verde): pide APR a la revisora y júntalo con [skip ci].
-- (e2) parte 2: enganchar relanzar.tocaRojo en subir.js revisar (~211, tras relanzar.decidir): rojas = last_logs_*.txt del artefacto registros-pruebas-<run>-parteN del último rev rojo de la rama → tag → prueba (ci.js `logs`); mapa = cobertura_baja.leer(); cambiados = diff sha rojo..HEAD. Opcional: gancho PreToolUse sobre archive_session (archivar.js).
-- Hecho y en NEXOCHAT: bisección del tren, ZONA_CACHE + base roja, «sin deps», tocaRojo, candado de archivo.
+- Hecho y en NEXOCHAT: freno_ctx --hora (7385af8) y (e2) parte 2 tocaRojo en subir.js revisar (ea97f50, --first-parent). Opcional pendiente: gancho PreToolUse sobre archive_session (archivar.js).
 ## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
 - Rama claude/s20-f1sim2 5553e52 (nueva desde NEXOCHAT por orden de la revisora; f1sim queda atrás) = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
 - Previa de f1sim2 en curso (roja 0c4454b → arreglo 5553e52).
