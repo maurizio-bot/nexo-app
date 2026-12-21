@@ -617,6 +617,7 @@ export const BLE_RECEIVE_METHODS = {
             ackSent = true;
             if (!self._rxDurable) self._rxDurable = new Map();
             var rxDone = _vaultAppendMessage(rxCid, vaultMsg, false).then(function(saved) {
+              if (saved == null) return true; // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
               return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid) : !!saved;
             }).then(function(ok) { return ok === true; }, function() { return false; });
             self._rxDurable.set(messageId, rxDone);
