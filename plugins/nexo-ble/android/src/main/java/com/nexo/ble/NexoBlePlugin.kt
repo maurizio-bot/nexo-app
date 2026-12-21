@@ -401,7 +401,7 @@ class NexoBlePlugin : Plugin() {
             pipHeld = false
             if (!appInBackground) { remLog("INFO", "LIFECYCLE", "vuelve de la miniatura de la videollamada: la app nunca estuvo en segundo plano (sin reconectar ni vaciar colas)"); return }
         }
-        appInBackground = false
+        appInBackground = false; NetBgPres.oculta = false
         if (BleService.inCall && !BleService.fgsState.startsWith("micrófono")) {
             callFgs = callForeground(true)
             remLog("INFO", "CALL", "Servicio en llamada al volver a la app: $callFgs")
@@ -422,7 +422,7 @@ class NexoBlePlugin : Plugin() {
             autoStartGattServerAndAdvertising()
         }
         // El JS no tiene @capacitor/app: se le avisa desde aquí para reconectar y vaciar la cola
-        notifyListeners("onAppStateChange", JSObject().put("isActive", true))
+        notifyListeners("onAppStateChange", JSObject().put("isActive", true)); lanHub?.setDozing(false) // F1 E4: al otro, plazo normal
     }
     override fun handleOnPause() {
         super.handleOnPause(); anclarReposo() // S4 r2 punto 1: ancla del manifiesto del cifrado en reposo (PluginStorage)
@@ -453,7 +453,7 @@ class NexoBlePlugin : Plugin() {
     }
     private fun goBackground() {
         remLog("INFO", "LIFECYCLE", "handleOnPause")
-        appInBackground = true
+        appInBackground = true; NetBgPres.oculta = true
         bgSinceMs = System.currentTimeMillis() // 3086: desde cuándo (BgNotifyPolicy)
         energyLog("En segundo plano")
         // La app deja de estar a la vista: la escucha nativa de internet toma el relevo (la app la reconfigura al
@@ -465,7 +465,7 @@ class NexoBlePlugin : Plugin() {
         bgTakeover = Runnable { bgTakeover = null; if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start() } catch (e: Exception) { } }.also { mainHandler.postDelayed(it, 3000) }
         if (BleService.inCall) remLog("INFO", "NETBG", "en llamada: la escucha nativa de internet espera a que se cuelgue (la app recibe)")
         outboxBleTick() // 3269: lo pendiente de la bandeja también por Bluetooth mientras la app no está a la vista
-        notifyListeners("onAppStateChange", JSObject().put("isActive", false))
+        notifyListeners("onAppStateChange", JSObject().put("isActive", false)); lanHub?.setDozing(true) // F1 E4 (#28/#36): sin latido con la CPU dormida, el otro usa el plazo largo
     }
     override fun handleOnDestroy() {
         super.handleOnDestroy(); tcCancelAll() // P3·F3: corta la recodificación de vídeo en curso y borra su caché
@@ -713,6 +713,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
 
     @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
+    @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
     @PluginMethod fun netOutboxDrop(call: PluginCall) = netOutboxDropImpl(call)

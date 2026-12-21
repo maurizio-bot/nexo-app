@@ -78,9 +78,18 @@ if (typeof window !== 'undefined') window.__nexoHideCamera = _hideCameraPreviewO
 // salían a 800 px y 65 % salvo con Wi-Fi Direct/Wi-Fi local. Ahora 1600 px y 82 % (como WhatsApp) si puede ir por un camino rápido
 // (Wi-Fi Direct, misma red Wi-Fi o internet: send.js _photoFast); si el único camino es Bluetooth (~12-16 KB/s), 1280 px y 75 %;
 // 3170b: si solo puede salir por el puente de otro teléfono (send.js _photoBridgeOnly), 800 px y 65 % como antes, que cabe.
+// G1 (F-29, como el HD de WhatsApp): Ajustes «Calidad de fotos» Automática (por defecto: lo de arriba) / Alta (2560 px y 88 % solo por
+// camino rápido) / Ahorro (1024 px y 70 %). Por el puente SIEMPRE 800/65: ahí manda que quepa y llegue, elija lo que elija.
+export var PHOTO_Q_KEY = 'nexo_photo_quality';
+export function photoQualityMode() {
+  try { var m = localStorage.getItem(PHOTO_Q_KEY); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; }
+}
 export function _photoTarget(cid) {
-  if (_photoFast(cid)) return { max: 1600, q: 0.82 };
-  return _photoBridgeOnly && _photoBridgeOnly(cid) ? { max: 800, q: 0.65 } : { max: 1280, q: 0.75 };
+  var fast = _photoFast(cid), m = photoQualityMode();
+  if (!fast && _photoBridgeOnly && _photoBridgeOnly(cid)) return { max: 800, q: 0.65 };
+  if (m === 'ahorro') return { max: 1024, q: 0.7 };
+  if (fast) return m === 'alta' ? { max: 2560, q: 0.88 } : { max: 1600, q: 0.82 };
+  return { max: 1280, q: 0.75 };
 }
 
 export function _videoLimitSec(cid) { return _wdReach(cid) ? 110 : PREVIEW_MAX_SECONDS; }

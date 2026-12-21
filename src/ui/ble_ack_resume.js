@@ -102,7 +102,7 @@ export const ackResume = {
           // reenvío) no recibe reanudaciones en cada evento de enlace (cada ~2,5 s un texto de 37 trozos): primero la prueba de la
           // vuelta de pendientes; en cuanto confirma algo se quita la espera y esto sigue (ble_messages, vuelta de prueba)
           var zb = self.ble && self.ble._resendBackoff && self.ble._resendBackoff.get(cid);
-          if (zb && zb.n >= 1 && !hints.has(cid)) return;
+          if (zb && zb.n >= 1 && (zb.dormido || !hints.has(cid))) return; // Z dormido: con el nativo diciendo «dormido», ni con pista
           self._resumeSeen.add(tx.transferId);
           self._resumeQueue.push({ cid: cid, tx: tx, contactDeviceId: contact.deviceId });
         });
@@ -241,6 +241,9 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Texto largo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         // 07-12 (pérdida de datos): un sobre de grupo con la lista de grupos aún sin leer se guarda en disco ANTES del ✓✓ y se atiende al
         // leerla, también tras reiniciar (groups.keepLate). Antes se confirmaba y solo esperaba en memoria: al cerrar la app, perdido.
+        // #11 (20-12): el ✓✓ solo tras comprobar al emisor (protocolo 1 tras el corte = drop): antes se confirmaba y el emisor creía entregado
+        var v = r.dup ? 'ok' : self._checkSender(from, r);
+        if (v === 'drop') { if (done) done(false); return; }
         var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
         if (!r.dup && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
           var d0 = done; done = null;
@@ -249,8 +252,6 @@ export const ackResume = {
         if (done) done(true);
         if (r.dup) return;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, null, true); };
-        var v = self._checkSender(from, r);
-        if (v === 'drop') return;
         if (v === 'hold') { self._hold(from, go, msgId); return; }
         go();
       }).catch(function(e) {
@@ -345,6 +346,8 @@ export const ackResume = {
       ]).then(function(r) {
         var bk = _blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || '')));
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
+        var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
+        if (v === 'drop') { if (done) done(false); return; }
         if (done) done(true);
         if (r[0].dup) return;
         dm.thumb = r[1] || null;
@@ -354,8 +357,6 @@ export const ackResume = {
         else if (dm.xs) dm.once = true; // no se pudo abrir: por si era «ver una vez», se trata como tal (nunca al revés)
         delete dm.xs;
         var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, null, true); };
-        var v = self._checkSender(from, r[0]);
-        if (v === 'drop') return;
         if (v === 'hold') { self._hold(from, go, fileId); return; }
         go();
       }).catch(function(e) {

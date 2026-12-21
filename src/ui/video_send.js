@@ -11,6 +11,7 @@ import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
 import { vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { videoNeedsAsk, askVideoQuality } from './video_calidad.js'; // F29: selector Original / Ahorro
 import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos desde que empieza
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
@@ -26,6 +27,11 @@ export var _hdOutbox = {};                  // msgId -> { cid, mime, b64 } (emis
 
 export var _hdInFlight = {};
 
+// G1 (F-3): «Preparando vídeo… N %» real mientras el respaldo en canvas recodifica (pct < 0: sin número)
+export function _setOwnPreparingPct(pct) {
+  var c = document.querySelector('#video-preparing .msg-content');
+  if (c) c.textContent = t('media_video_preparing', '🎬 Preparando vídeo…') + (pct >= 0 ? ' ' + pct + ' %' : '');
+}
 export function _showOwnPreparing(show) {
   var container = document.getElementById('messages-container');
   var ph = document.getElementById('video-preparing');
@@ -65,8 +71,38 @@ export function _sendVideo(blob, meta, chat) {
   var tStart = Date.now();
   // v9.9.39: con Wi-Fi Direct el original va directo en segundos (sin previa ni HD aparte)
   // v9.9.42: si Wi-Fi Direct falla, el mismo mensaje sigue como previa + HD por Bluetooth (_videoViaBle)
-  var wdFirst = (_wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES) ? cleanVideoBlob(blob) : Promise.resolve(null);
+  // F29: si Wi-Fi Direct es posible Y el original cabe, se pregunta Original / Ahorro (sin respuesta: Original, lo de siempre); sin Wi-Fi Direct no se pregunta
+  var wdOk = _wdReach(contactId) && Math.ceil(blob.size / 3) * 4 <= WD_MAX_B64_BYTES;
+  // G1 (CAMBIOS validador 16-12 18:20): «Ahorro» = SOLO la previa recodificada (sin origP ni HD), por la MISMA ruta: Wi-Fi Direct
+  // primero y, si falla, esa misma previa por _sendFileFor (BT/LAN/internet). Sin previa (null/largo/error) → el Original de siempre.
+  var askQ = (typeof window.NEXO_askVideoQuality === 'function') ? window.NEXO_askVideoQuality : askVideoQuality;
+  var wdFirst = !wdOk ? Promise.resolve(null)
+    : (videoNeedsAsk({ wdReach: true, fits: true }) ? askQ() : Promise.resolve('original')).then(function(q) {
+      if (q !== 'ahorro') return cleanVideoBlob(blob);
+      return makePreview(blob, meta.duration, { onProgress: _setOwnPreparingPct }).then(function(p) {
+        if (p && !p.tooLong && p.size > 0) return _sendAhorro(p).catch(function(e) { // 1b2f224 (1): si Ahorro falla antes de salir, va el Original
+          console.warn('[VIDEO] Ahorro falló (' + (e && e.message) + '): va el Original');
+          return cleanVideoBlob(blob);
+        });
+        console.log('[VIDEO] Ahorro sin previa (' + (p && p.tooLong ? 'largo' : 'no salió') + '): va el Original');
+        return cleanVideoBlob(blob);
+      }, function() { return cleanVideoBlob(blob); });
+    });
+  function _sendAhorro(p) {
+    var pMime = (p.type || 'video/webm').split(';')[0];
+    return Promise.all([_blobToB64(p), p.thumb ? Promise.resolve(once ? null : p.thumb) : thumbOf(blob)]).then(function(r) {
+      _showOwnPreparing(false);
+      var pm = Object.assign({}, meta, { mime: pMime, format: _videoFormat(pMime), thumb: r[1] || null, wdOnly: true });
+      console.log('[VIDEO] Ahorro: previa ' + Math.round(p.size / 1024) + ' KB por Wi-Fi Direct (respaldo: la misma por los demás caminos)');
+      _sendAttachment('video', r[0], pm, {
+        chat: chat,
+        onWdFail: function(msgId) { _sendFileFor(contactId, msgId, 'video', r[0], Object.assign({}, pm, { wdOnly: false })); }
+      });
+      return 'ahorro';
+    });
+  }
   return wdFirst.then(function(cb) {
+    if (cb === 'ahorro') return;
     // r2 (2): por Wi-Fi Direct solo va el original LIMPIO; si no se pudo limpiar (null) sigue la previa recodificada, nunca el crudo
     if (!cb) return _sendVideoPreviewPath();
     console.log('[VIDEO] Original limpio por Wi-Fi Direct (' + Math.round(cb.size / 1024) + ' KB)');
@@ -94,7 +130,7 @@ export function _sendVideo(blob, meta, chat) {
   var origP = (maxO > MAX_BLE_B64_BYTES && !(gsO && gsO.isGroup(contactId)) && originalFits(blob.size, maxO, MAX_HD_B64_BYTES) && /mp4|quicktime/i.test(mime))
     ? cleanVideoBlob(blob) : Promise.resolve(null);
   return origP.then(function(clean) {
-    if (!clean) return makePreview(blob, meta.duration);
+    if (!clean) return makePreview(blob, meta.duration, { onProgress: _setOwnPreparingPct });
     console.log('[VIDEO] Original limpio por Wi-Fi/internet sin previa (' + Math.round(clean.size / 1024) + ' KB)');
     return Promise.all([_blobToB64(clean), thumbOf(blob)]).then(function(r) {
       _showOwnPreparing(false);

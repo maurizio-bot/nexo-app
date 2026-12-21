@@ -91,10 +91,15 @@ const DAY = 86400000;
   fx.state.nodes.nx00000008 = nodeNet; fx.state.nodes.nx00000009 = nodeBt;
   fx._saveState = async () => {};
   await fx._put('nx00000008', 'dev8', nodeNet); await fx._put('nx00000009', 'dev9', nodeBt);
-  const g = new Fenix({ localNexoId: 'nx0000000g' }); g.cfg = fx.cfg; g._saveStore = async () => {};
-  for (const pl of sent) await g._onPut(pl, 'nx0000000a');
-  r.C6 = { entregas: sent.map((p) => p.rv).join(','), guardado: g.store.owners.nx0000000a && g.store.owners.nx0000000a.rv };
-  r.C6_ok = r.C6.entregas === 'net,bt' && r.C6.guardado === 'bt';
+  // (p1sc S-1: un guardián con un trozo de una época ignora OTRO trozo de esa misma época; cada entrega va a SU guardián, como en la app)
+  const guardado = [];
+  for (const pl of sent) {
+    const g = new Fenix({ localNexoId: 'nx0000000g' }); g.cfg = fx.cfg; g._saveStore = async () => {};
+    await g._onPut(pl, 'nx0000000a');
+    guardado.push(g.store.owners.nx0000000a && g.store.owners.nx0000000a.rv);
+  }
+  r.C6 = { entregas: sent.map((p) => p.rv).join(','), guardado: guardado.join(',') };
+  r.C6_ok = r.C6.entregas === 'net,bt' && r.C6.guardado === 'net,bt';
   Date.now = realNow;
   const ok = r.C1_ok && r.C2_ok && r.C3_ok && r.C4_ok && r.C4_tope_dia && r.C5_ok && r.C6_ok;
   r.resultado = ok ? 'OK' : 'FALLO';
