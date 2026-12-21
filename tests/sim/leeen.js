@@ -7,6 +7,7 @@
 //  E4  ninguno de los de B abierto: pendiente «en espera» sin mandar nada; un anuncio con relés que no conozco se ignora (como hasta hoy);
 //  E5  sin anuncio: como hasta la 3167 (los míos abiertos sin pausa que no son solo de escucha);
 //  E7  «listo por internet» solo con alguno de SUS relés abierto y sin pausa (si no, se abre uno suyo);
+//  E8  saludo con su reloj adelantado (≤ 5 s): oído al instante, lastRx nunca en el futuro;
 //  E6  la parte nativa recibe lo mismo: lo que escucho (también lo), dónde lee cada contacto y las pausas; y las pausas que pone el nativo
 //      se respetan al volver la app.
 // Uso: node leeen.js [dir_build]
@@ -96,7 +97,13 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
 
   // E7 (04-12, CALIDAD_CAMINOS M3): «internet listo» con B solo si tengo abierto (y sin pausa) alguno de los relés que ÉL lee; si no,
   //     el enrutador no debe elegir internet (el sobre quedaría en espera) y se abre uno de los suyos.
+  // 21-12 (E7 intermitente en zona): cada _deliver de E1–E6 lanzaba un tick() real y asíncrono (resuscribe, reescribe p.up, reconecta)
+  //     que se cruzaba con E7; E7 no prueba el tick (_theirsTick va a mano). Sin ticks y con R0 y S0 con ws vivo antes de medir.
+  net.tick = async () => {};
+  for (let i = 0; i < 100 && ![R0, S0].every((u) => { const x = net.relays.get(u); return x && x.open && x.ws; }); i++) await sleep(50);
+  const estado = () => { const p = net._peer(B), l = net.peerReads(B); return { up: p.up, on: net.online(), oido: net.oidoAhora(B), lee: (l || []).length, rw: (l || []).map((u) => { const x = net.relays.get(u); return x ? [!!x.open, !!x.ws] : null; }) }; };
   net._peer(B).up = true; net.pairs.set(B, net.pairs.get(B) || {});
+  r.E7_estado = estado();
   const abiertos = []; net.ensureRelay = (u) => { abiertos.push(u); return Promise.resolve(); };
   const s0 = net.relays.get(S0), r0 = net.relays.get(R0);
   r.E7_con_s0 = net.canReach(B);                 // lee en R0 (en pausa) y S0 (abierto): sí
@@ -111,7 +118,19 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   s0.open = true;
   r.E7 = r.E7_con_s0 === true && r.E7_r0_en_pausa === true && r.E7_sin_ninguno === false && r.E7_abre_suyo && r.E7_r0_libre === true;
 
-  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7;
+  // E8 (21-12, CI rev/d9d01e3: E7 intermitente): un saludo con su reloj 2 s adelantado (dentro de g1, FUTURO_MS 5 s) cuenta como oído YA:
+  //     «oído» se guarda tope ahora (como peerRx); sin tope, oidoFresco ve «reloj atrás» y canReach da false hasta que pase su hora.
+  net._deliver(B, { h: 1, t: Date.now() + 2000, w: 1, lr: [R0, S0] });
+  r.E8_adelantado_oido = net.oidoAhora(B) === true;   // el hecho F1 #20 (canReach suma el estado de relés que E7 dejó tocado)
+  r.E8_canReach_info = net.canReach(B);
+  r.E8_estado = estado();
+  r.E8_no_futuro = !(net._peer(B).lastRx > Date.now());
+  const rxAntes = net._peer(B).lastRx;
+  net._deliver(B, { h: 1, t: Date.now() + 60000, w: 1, lr: [R0, S0] }); // > FUTURO_MS (5 s): no cuenta como oído (g1)
+  r.E8_muy_futuro_no = net._peer(B).lastRx === rxAntes;
+  r.E8 = r.E8_adelantado_oido && r.E8_no_futuro && r.E8_muy_futuro_no;
+
+  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7 && r.E8;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LEEEN ' + JSON.stringify(r));
   try { net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); } catch (e) {}

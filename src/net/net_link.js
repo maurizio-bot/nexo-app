@@ -32,7 +32,7 @@
  *   sigue cifrado de extremo a extremo hasta que la app lo recoge.
  * Relés de prueba: window.NEXO_NET_RELAYS. Relé PROPIO (3151): OWN_RELAYS / window.NEXO_OWN_RELAYS (net_own.js).
  */
-import { oidoFresco, OIDO_NET_MS } from './presence_clock.js';
+import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
@@ -67,6 +67,9 @@ var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITE
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 import { tandasEnOrden } from './net_join_orden.js'; // F-11b
+// F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
+function _oidoAhora(self, nexoId) { var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
+  return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS); }
 
 export class NetLink {
   constructor(ble) {
@@ -268,13 +271,13 @@ export class NetLink {
       // = la red no lo da en línea; si después contesta su nativo, vuelve)
       var ido = p.presT && !p.presV && p.presT >= (p.lastRx || 0);
       var rx0 = p.lastRx || 0, sil = now - rx0 - (rx0 && typeof self._deafMs === 'function' ? self._deafMs(rx0, now) : 0); // a0: sin mis ratos sin relés
-      var up = sil < UP_MS && !ido && (self.online() || !!p.torUp);
+      var up = sil < UP_MS && !ido && (self.online() || !!p.torUp), oidoR = self.oidoAhora(nx); // #64/F1 (#42): las gracias solo para quien se OYÓ por reloj real
       // 30-11 (diag. S24 29-11 noche: al volver a la app todos «fuera de internet» y 1 s después «en línea»): con la app oculta el JS no
       // oye a nadie y su último saludo queda viejo; al volver se les saluda y contestan en segundos. Durante BACK_GRACE_MS no se da por
       // caído a quien estaba en línea si hay relés (sin relés sí: eso es real)
-      if (!up && p.up && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
+      if (!up && p.up && oidoR && self.online() && now - (self._backAt || 0) < BACK_GRACE_MS) up = true;
       // 06-12: se perdieron TODOS los relés hace menos del margen (cambio de red: vuelven en ~1 s): nadie se da por caído aún (_peersDownSoon)
-      if (!up && p.up && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
+      if (!up && p.up && oidoR && !p.torUp && typeof self.reconnecting === 'function' && self.reconnecting()) up = true;
       // Pasó a Wi-Fi estando en línea: lo que esperaba (archivos) puede salir ya
       if (up && p.up && p.wifi && !p.wifiWas && self.wifi && self.ble && typeof self.ble._netUp === 'function') self.ble._netUp(nx);
       p.wifiWas = !!p.wifi;
@@ -309,15 +312,12 @@ export class NetLink {
   _realOpenCount() { var n = 0; this.relays.forEach(function(r) { if (r.open && !r.gw) n++; }); return n; }
   gwOnly() { return this._openCount() > 0 && this._realOpenCount() === 0; }
   // F1 E1: ¿lo oí hace poco, por reloj real? (no por el timer del tick, que el SO congela). Solo lo usa el ORDEN del ruteo (_rutaHechos).
-  oidoAhora(nexoId) {
-    var p = this.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
-    return oidoFresco(rx, now, rx && typeof this._deafMs === 'function' ? this._deafMs(rx, now) : 0, OIDO_NET_MS);
-  }
+  oidoAhora(nexoId) { return _oidoAhora(this, nexoId); }
   canReach(nexoId) {
     var nx = _nid(nexoId), p = this.peers.get(nx);
     // 14 E6b: canReach solo dice «llego» (up + pair + relé suyo abierto). La política «este internet es el mismo Bluetooth»
     // (internetCuenta) es un HECHO que reúne ble_startup._rutaHechos para elegir(); quien decida un camino pregunta a `_netLlego`.
-    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx))) return false;
+    if (!(p && p.up && (this.online() || p.torOk) && this.pairs.has(nx) && _oidoAhora(this, nx))) return false; // F1 #20: p.up viejo (tick congelado en fondo) no basta: oído por reloj real
     // 04-12 (CALIDAD_CAMINOS M3, contrato §A fase 1 «Estado»): con su anuncio de «dónde leo», listo SOLO si tengo abierto y sin pausa
     // alguno de SUS relés. Antes bastaba cualquier relé: el enrutador elegía internet, el sobre quedaba «en espera» (_publishNow no
     // publica donde él no lee) y no se probaba Bluetooth ni Wi-Fi. Ninguno suyo: no listo y se abre uno de los suyos (_openTheirs,
@@ -342,7 +342,7 @@ export class NetLink {
   enGracia(nexoId) {
     if (!this._downT || this.online()) return false;
     var nx = _nid(nexoId), p = this.peers.get(nx);
-    return !!(p && p.up && this.pairs.has(nx));
+    return !!(p && p.up && this.pairs.has(nx) && _oidoAhora(this, nx)); // F1 #20: la gracia tampoco sostiene un p.up viejo sin oír
   }
   _readsOpen(lee) { var self = this; return lee.some(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw && !r.fetchOnly); }); }
   // 06-12 (auditoría, hallazgo 18): a quien está en línea y anunció dónde lee, si no tengo abierto ninguno de SUS relés, abrir uno
@@ -521,8 +521,8 @@ export class NetLink {
       if (!this.state.peerFcm) this.state.peerFcm = {};
       this.state.peerFcm[nx] = o.f; this._saveState();
     }
-    // Solo lo reciente cuenta para "en línea" (lo guardado de hace rato es del buzón)
-    if (now - t < UP_MS && t > (peer.lastRx || 0) && !(o.ps && o.v !== 1)) { peer.lastRx = t; peer.wifi = !!o.w; peer.gw = !!o.g; }
+    // Solo lo reciente cuenta para "en línea" (lo guardado es del buzón). F1 #20 g1/g2: reloj suyo adelantado ≤ FUTURO_MS = oído ya, tope ahora
+    if (now - t < UP_MS && t > (peer.lastRx || 0) && t <= now + FUTURO_MS && !(o.ps && o.v !== 1)) { peer.lastRx = Math.min(t, now); peer.wifi = !!o.w; peer.gw = !!o.g; }
     // 06-12 (condición 7): ¿su APP está a la vista? (su aviso «a la vista» o un saludo de su app; el de su parte nativa —r— no; «me voy», fuera)
     if (o.h && !o.r && now - t < UP_MS) { if (o.ps && o.v !== 1) { if (t >= (peer.appAt || 0)) peer.appAt = 0; } else if (t > (peer.appAt || 0)) peer.appAt = t; }
     // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)

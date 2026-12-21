@@ -82,7 +82,28 @@ internal fun NexoBlePlugin.deleteFileImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.atRestStatusImpl(call: PluginCall) {
-    call.resolve(JSObject().put("active", atRestDataKey() != null).put("migration", atRestMigration).put("sync", AtRestStore.syncLinea()))
+    val act = atRestDataKey() != null // P7·S-4 a2: «perdida» para el aviso con elección al abrir la app
+    call.resolve(JSObject().put("active", act).put("perdida", atRestPerdida).put("migration", atRestMigration).put("sync", AtRestStore.syncLinea()))
+}
+
+// P7·S-4 a2 (v1 validador, FOCO 0): con «DEK perdida» el usuario elige. Reintentar (w4): se vuelve a probar la clave ya, sin apartar ni
+// borrar nada (AtRestKey sigue negando crear una DEK nueva mientras haya cifrado sin su clave).
+internal fun NexoBlePlugin.atRestReintentarImpl(call: PluginCall) {
+    synchronized(this) { atRestFailedAt = 0L }
+    val ok = atRestDataKey() != null
+    call.resolve(JSObject().put("ok", ok).put("perdida", atRestPerdida))
+}
+// Empezar de nuevo (w2: comprobado aquí, solo con «DEK perdida» y por elección explícita): lo viejo se aparta (ilegible, no se borra
+// nunca solo) y se crea una DEK nueva; lo recibido mientras tanto lo guarda la app al volver (w3: 'nexo:atrest:back')
+internal fun NexoBlePlugin.atRestEmpezarDeNuevoImpl(call: PluginCall) {
+    synchronized(this) {
+        if (!atRestPerdida) { call.reject("no hay DEK perdida"); return }
+        val dest = try { AtRestKey.empezarDeNuevo(context, System.currentTimeMillis()) } catch (e: Throwable) { call.reject("no se pudo: ${e.message}"); return }
+        atRestKey = null; atRestFailedAt = 0L; atRestPerdida = false
+        remLog("WARN", "AT_REST", "DEK perdida: el usuario eligió empezar de nuevo; lo viejo quedó apartado en ${dest.name}")
+    }
+    val ok = atRestDataKey() != null
+    call.resolve(JSObject().put("ok", ok))
 }
 
 // Ronda 2803 (pedido del dueño #103): «Face ID opcional». Por defecto exige biometría FUERTE (Clase 3) en API 30+,
