@@ -12,12 +12,11 @@
 ## Ahora — A (A37 session_011rdCWWFVkonZry2gwpDU8s desde 21-12 02:06 UTC)
 - P5·S5 claude/s20-p5s-b y P3·S3 claude/s20-p3s-b sobre tren4: previas selladas, APR (P5 b11ba58, CONF pedida; P3 APR+CONF). `revisar` cuando tren4 entre a NEXOCHAT (merge NEXOCHAT, previa otra vez si cambia la huella; candado src/net/,src/ui/ble_ack_incoming.js / src/ui/,src/ui/i18n/).
 - Hecho y en NEXOCHAT: freno_ctx --hora (7385af8) y (e2) parte 2 tocaRojo en subir.js revisar (ea97f50, --first-parent). Opcional pendiente: gancho PreToolUse sobre archive_session (archivar.js).
-## Ahora — B (B38 session_011rdCWW8pAdyatYDvwhPW7r desde 20-12 23:07 UTC; a 145k, relevo pedido)
-- Rama claude/s20-f1sim2 5553e52 (nueva desde NEXOCHAT por orden de la revisora; f1sim queda atrás) = E4a + F1/#64 (base simulador tests/sim/simulador.js+sim_base.js+sim_casos.js; tick: gracias solo con oidoAhora; APR+CONF) + F1 #20 (canReach 52807fc APR; enGracia cb6bed5 roja fc7cfb3, re-CONF pedida).
-- Previa de f1sim2 en curso (roja 0c4454b → arreglo 5553e52).
-- Tras el PARO: `subir.js previa` → candado src/,plugins/,.gitignore → revisar → soltar; ZONA OK + rev a la revisora (FOCO 22).
-- Siguiente F1: #10 (medición, solo con cambio de conducta); simulador: cada lote pasa su caso pendiente a run().
-- APK 3555 publicada y verde (E2 de F1); timbre 3555 (llamada con app cerrada) espera estado+log del dueño.
+## Ahora — B (B39 session_011rdCWWiv1NDVBQ6isXLmow, 249k: relevo pedido 21-12 02:05 UTC)
+- Rama claude/s20-f1sim3 (limpia: NEXOCHAT + #64 base sim + F1 #20 + F1 #27/#32/#35 + NOVEDADES). DESCARTADA rev/d9d01e3 (f1sim2 arrastraba código viejo: rojo backbtn/acciontemprana).
+- #27/#32/#35: diseño APR 7174e30 + CONF c1–c6 (515cf719); arreglo 13529ad (net_pres.js: presAt solo con OK, reintento 15→30→60 s, latido 70 s, freno 60 s por relé). Para la roja se revirtió (5d18188) y va roja 30f2055 (prepush: «carga el ayudante» exento del tope + S5); falta re-aplicar el arreglo encima: `git cherry-pick -x 13529ad`.
+- Luego: `subir.js previa` → ZONA OK a la revisora → APR código + CONF del diff (`node tools/conf_diff.cjs`) → candado src/,plugins/,tests/ → revisar → soltar → send_later CI.
+- Zona de la roja 30f2055 corría en scratchpad/wroja (ver si S5 cae sin arreglo). P5·S5 (A36) toca net_pres.js en otras funciones: sin choque esperado en el tren.
 ## Ahora — Validador (V7XkA session_011rdCWV7XkA2EqLabKC2G8u, 244k used 21-12 00:06 UTC: relevo al llegar 250k)
 - Hecho (CONF en APROBACIONES): user_off 1bb1b02+c049c79, P2·S2 2c19719, P3·S3 c7342d9, F1/#64 978c21da, F1 #20 5d24003=cb6bed5.
 - Diseños CONF sin código aún: ninguno. P5·S5 55d28dc CONF OK pero la revisora puso CAMBIOS (synclink sr_dueno_real): re-CONF solo con `node tools/conf_diff.cjs` desde 55d28dc.
