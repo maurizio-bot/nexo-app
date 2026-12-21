@@ -5,21 +5,7 @@
 Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
 que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
 
-- El bloque entre `<!-- APK -->
-<es-419>
-- Seguridad: los avisos de «en línea» y la sincronía de chats ahora solo se aceptan firmados por tu contacto (las versiones antiguas sin firma ya no cuentan).
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-- Arreglado: al reconectar por Bluetooth con alguien a tu lado, los mensajes ya no se van por internet sin necesidad.
-- Arreglado: avisos de grupo que llegaban vacíos.
-- Grupos donde solo escriben los administradores: los demás ya no ven la caja de escribir; si alguien escribió antes del cambio, su mensaje dice «No se entregó».
-- Con el Bluetooth apagado, «Buscar» te ofrece encenderlo con un toque y empieza a buscar sola.
-- Si cierras la app justo después de mandar un mensaje o un adjunto a alguien cercano, el respaldo por internet sale igual.
-</es-419>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
 - Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
   la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
@@ -28,28 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
-- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
+- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
 </es-419>
 <it-IT>
-- Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
-- Il simbolo di Wi-Fi Direct ora è quello del Wi-Fi con la parola «Direct».
+- Nessun cambiamento visibile: tornando all'app, il telefono si annuncia di nuovo via Bluetooth una sola volta, anche se è lento.
 </it-IT>
 <en-US>
-- If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
-- The Wi-Fi Direct symbol is now the Wi-Fi symbol with the word "Direct".
+- No visible changes: when you return to the app, the phone re-announces itself over Bluetooth only once, even if it is slow.
 </en-US>
 <pt-BR>
-- Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
-- O símbolo do Wi-Fi Direct agora é o do Wi-Fi com a palavra «Direct».
+- Sem mudanças visíveis: ao voltar ao app, o telefone se anuncia de novo por Bluetooth uma única vez, mesmo se estiver lento.
 </pt-BR>
 <fr-FR>
-- Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
-- Le symbole Wi-Fi Direct est maintenant celui du Wi-Fi avec le mot « Direct ».
+- Aucun changement visible : au retour dans l'app, le téléphone s'annonce de nouveau en Bluetooth une seule fois, même s'il est lent.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3628 (21-12-2026)
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
+
+### APK 3624 (21-12-2026)
+- Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).
+
+### APK 3621 (21-12-2026)
+- Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
+- El símbolo de Wi-Fi Direct ahora es el del Wi-Fi con la palabra «Direct».
 
 ### APK 3616 (21-12-2026)
 - Archivos grandes: el progreso del envío ya no vuelve a cero a mitad de camino.

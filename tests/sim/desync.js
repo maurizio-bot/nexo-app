@@ -177,7 +177,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     // A reenvía su ventana (los 3 perdidos y el «visto antes» que B ya tenía: no debe salir dos veces). 3207: si lo vio B (desfase_lo_ve
     //  'B'), B pide solo lo que no pudo leer y A reenvía esos 3; el «visto antes» no hace falta reenviarlo (lo de abajo sigue
     //  comprobando que quede UNA vez y sin volver a «no leído»)
-    r.visto_antes_reenviado = logs.slice(mark).some((l) => (grp || r.desfase_lo_ve === 'B' ? /\[A\].*Desatasco con .*reenvío [1-9]/ : /\[A\].*Desatasco con .*reenvío [4-9] mensaje/).test(l));
+    // S-20 (cobertura 3613, job 156943582345: falla sola en el CI): si la sincronía de grupo descifra los 3 antes que el desatasco,
+    //  la línea de reenvío de A sale ~2 s DESPUÉS de que lleguen y la foto la perdía (carrera de la prueba, no de la app): se espera
+    const reA = (grp || r.desfase_lo_ve === 'B') ? /\[A\].*Desatasco con .*reenvío [1-9]/ : /\[A\].*Desatasco con .*reenvío [4-9] mensaje/;
+    r.visto_antes_reenviado = (await waitFor(() => logs.slice(mark).some((l) => reA.test(l)), 15000)) !== null;
     await sleep(3000); // por si llegara alguno repetido
     const msB = await B.win.vaultLoadMessages(idA), msA = await A.win.vaultLoadMessages(idB), msBg = grp ? await B.win.vaultLoadMessages(gid) : msB;
     r.duplicados_B = ['A tras reiniciar B'].filter((t) => msB.filter((m) => m.content === t).length > 1).length +
