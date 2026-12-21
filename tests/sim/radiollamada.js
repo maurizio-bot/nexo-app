@@ -135,23 +135,25 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await sleep(5000);
 
   // ---- L: llamada A→B por Bluetooth; a mitad de la llamada C vuelve al alcance con 3 pendientes de A ----
-  // S-13 (intermitente #3592 L_ok=false): si A aún guarda la ruta Jump «C por B» al cortar B↔C, los 3 salen
-  // «se hizo jump» a B (custodia: ✓ sin ✓✓) y luego la sincronía «sr» del saludo se los manda a C en plena llamada.
-  // Se fuerza ese orden siempre: A↔C cortado; con la ruta de C por B puesta y C dormida (B no se los puede dar), los 3
-  // salen por el salto; después B↔C cortado y C despierta.
+  // S-13 (intermitente #3592 L_ok=false): si A aún guarda la ruta Jump «C por B» al cortar B↔C (en #3592 la borró 10 s
+  // tarde), los 3 salen «se hizo jump» a B (custodia: ✓ sin ✓✓) y la sincronía del saludo se los da a C en plena llamada.
+  // Se fuerza ese estado siempre: A↔C cortado; con la ruta de C por B puesta, B↔C cortado; cuando A la borra (aviso de B),
+  // se le devuelve tal cual (la ruta vieja de #3592) y los 3 salen por el salto a B, que ya no alcanza a C.
   radio.block(nat.A, nat.C);
-  const rutaCporB = () => { const rt = P.A.win.bleInterface.relay.routes.get(id('C')); return !!(rt && rt.via === id('B')); };
+  const rel = P.A.win.bleInterface.relay;
+  const rutaCporB = () => { const rt = rel.routes.get(id('C')); return !!(rt && rt.via === id('B')); };
   r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 60000);
-  nat.C.setFrozen(true);
+  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
   await openChatWith(P.A, 'C');
+  radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
+  await waitFor(() => !rutaCporB(), 20000);
+  rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() }));
   const largo2 = 'segundo texto largo para la tablet'.repeat(180);
   const lj0 = logs.length;
-  for (const t of ['cinco', largo2, 'seis']) { await sendText(P.A, t); await sleep(700); }
+  for (const t of ['cinco', largo2, 'seis']) { if (!rutaCporB()) rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() })); await sendText(P.A, t); await sleep(300); }
   const porJump = () => logs.slice(lj0).filter((l) => /\[A\].*\[RUTA-SOMBRA\].*se hizo jump/.test(l)).length;
   await waitFor(() => porJump() >= 3, 20000);
   r.L_por_jump = porJump();
-  radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
-  nat.C.setFrozen(false);
   await closeChat(P.A);
   await sleep(3000);
   await openChatWith(P.A, 'B');
