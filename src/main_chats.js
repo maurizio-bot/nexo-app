@@ -524,7 +524,17 @@ async function initializeNexoApp() {
     try {
       await Promise.race([initPromise, timeoutPromise]);
     } catch (timeoutErr) {}
-    window.NEXO.initialized = true;
+    // F-ROTID (21-12): «listo» se marca cuando el NEXO ID propio ya está (lo lee ble_startup._initNexoId del almacén, aparte); antes se
+    // marcaba sin él y quien esperaba «listo» (abrir desde un aviso, compartir) encontraba localNexoId = null. Sin await: lo demás del
+    // arranque sigue. Tope 5 s: con el almacén sin poder leerse la app se da por lista igual. `initDone` evita el doble arranque (main.js).
+    window.NEXO.initDone = true;
+    (function() {
+      var bi = (window.NEXO.app && window.NEXO.app.bleInterface) || window.bleInterface, hecho = false;
+      var marcar = function() { if (hecho) return; hecho = true; window.NEXO.initialized = true; };
+      if (!bi || bi.localNexoId || bi.isDummyMode || typeof bi._whenLocalId !== 'function') { marcar(); return; } // sin nativo no hay ID que esperar
+      setTimeout(marcar, 5000);
+      bi._whenLocalId().then(marcar, marcar);
+    })();
     startGroupMedia(); // ronda 2764: HD y archivos grandes en grupos (reanudar lo pendiente)
     avatarInit(); // ronda 2765: foto de perfil
     updaterInit(); // 2986: avisa de una versión nueva (solo compilaciones con número; consulta GitHub, público)
