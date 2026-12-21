@@ -92,7 +92,19 @@ function evaluarGasto(cost, desde, ahora) {
     'varios comandos en UNA llamada, lecturas grandes por subagente Explore, zona/CI en segundo plano y una sola consulta.' };
   return { nivel: 'ok', ph, msg: '' };
 }
-module.exports = { MODELO_OK, GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
+// --hora (coordinador 21-12 01:36; prueba en freno_ctx.test.js): no solo el arranque; los propios no crecen más de 50k por hora
+// (presupuesto de A/B, CLAUDE.md «Roles»): tope = 60k de arranque + 50k × horas desde created_at. Por encima sale 6 y se avisa a la
+// revisora: lecturas por subagente, pasos agrupados, nada de relecturas. Uso: --hora --ctx <used_tokens> --desde <created_at>
+const PROPIOS_H = 50000;
+function evaluarHora(total, desde, ahora) {
+  const h = ((ahora || Date.now()) - Date.parse(desde)) / 3600000;
+  if (!(total > 0) || !(h >= 0)) return { nivel: 'sin_medida', msg: 'HORA: sin medida; pasa --ctx <used_tokens> --desde <created_at> de get_session.' };
+  const propios = total - FIJOS, tope = ARRANQUE_PROPIOS + PROPIOS_H * h, k = (n) => Math.round(n / 1000) + 'k';
+  if (propios > tope) return { nivel: 'crece', propios, tope, msg: 'RITMO DE CONTEXTO: ' + k(propios) + ' propios a las ' + h.toFixed(1) + ' h > ' + k(tope) +
+    ' (60k + 50k/h). Avisa a la revisora: lecturas por subagente (≤ 25 líneas), pasos agrupados, nada de relecturas ni archivos completos.' };
+  return { nivel: 'ok', propios, tope, msg: '' };
+}
+module.exports = { evaluarHora, PROPIOS_H, MODELO_OK, GASTO_MAX_H, evaluarGasto, FIJOS, TOPE, AVISO_ANTES, ARRANQUE_PROPIOS, ARRANQUE_MAX, evaluarArranque, rutaTranscripcion, tokens, rol, evaluar, medir };
 if (require.main === module) {
   const a = process.argv.slice(2), i = a.indexOf('--ctx'), ri = a.indexOf('--rol');
   const env = Object.assign({}, process.env); if (ri >= 0) env.NEXO_ROL = a[ri + 1];
@@ -101,6 +113,11 @@ if (require.main === module) {
     const q = evaluarGasto(Number(ci >= 0 ? a[ci + 1] : NaN), di >= 0 ? a[di + 1] : '');
     console.log(q.nivel + (q.ph !== undefined ? ' $' + q.ph.toFixed(2) + '/h' : '') + (q.msg ? ' — ' + q.msg : ''));
     process.exit(q.nivel === 'ok' ? 0 : 5);
+  }
+  if (a.includes('--hora')) {
+    const di = a.indexOf('--desde'); const q = evaluarHora(Number(i >= 0 ? a[i + 1] : NaN), di >= 0 ? a[di + 1] : '');
+    console.log(q.nivel + (q.propios !== undefined ? ' ' + Math.round(q.propios / 1000) + 'k propios (tope ' + Math.round(q.tope / 1000) + 'k)' : '') + (q.msg ? ' — ' + q.msg : ''));
+    process.exit(q.nivel === 'ok' ? 0 : 6);
   }
   if (a.includes('--arranque')) {
     const tot = Number(i >= 0 ? a[i + 1] : env.NEXO_CTX) || tokens(rutaTranscripcion(env, path.resolve(__dirname, '../..')));
