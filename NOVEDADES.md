@@ -30,26 +30,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Seguridad de tus mensajes: la doble palomita (✓✓) solo aparece cuando el mensaje ya quedó guardado en el teléfono de tu contacto; si su teléfono no pudo guardarlo, se vuelve a enviar.
 - Mientras un archivo va por Wi-Fi Direct, el símbolo de conexión del chat cambia al de Wi-Fi Direct; al terminar, vuelve al de Bluetooth.
+- Archivos grandes: el progreso del envío ya no vuelve a cero a mitad de camino.
 - Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
 </es-419>
 <it-IT>
 - Sicurezza dei messaggi: la doppia spunta (✓✓) appare solo quando il messaggio è già salvato sul telefono del tuo contatto; se non è riuscito a salvarlo, viene rinviato.
 - Mentre un file viaggia via Wi-Fi Direct, il simbolo di connessione della chat diventa quello di Wi-Fi Direct; alla fine torna a Bluetooth.
+- File grandi: l'avanzamento dell'invio non torna più a zero a metà strada.
 - Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
 </it-IT>
 <en-US>
 - Message safety: the double check (✓✓) only appears once the message is saved on your contact's phone; if their phone could not save it, it is sent again.
 - While a file goes over Wi-Fi Direct, the chat connection symbol switches to Wi-Fi Direct; when it ends, it goes back to Bluetooth.
+- Large files: send progress no longer jumps back to zero halfway through.
 - If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
 </en-US>
 <pt-BR>
 - Segurança das mensagens: o duplo visto (✓✓) só aparece quando a mensagem já ficou salva no telefone do seu contato; se não deu para salvar, ela é enviada de novo.
 - Enquanto um arquivo vai por Wi-Fi Direct, o símbolo de conexão do chat muda para Wi-Fi Direct; ao terminar, volta ao Bluetooth.
+- Arquivos grandes: o progresso do envio não volta mais a zero no meio do caminho.
 - Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
 </pt-BR>
 <fr-FR>
 - Sécurité des messages : la double coche (✓✓) n'apparaît que lorsque le message est enregistré sur le téléphone de ton contact ; s'il n'a pas pu l'enregistrer, il est renvoyé.
 - Pendant qu'un fichier passe par Wi-Fi Direct, le symbole de connexion du chat devient Wi-Fi Direct ; à la fin, il revient à Bluetooth.
+- Gros fichiers : la progression de l'envoi ne revient plus à zéro en cours de route.
 - Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
 </fr-FR>
 <!-- /APK -->
