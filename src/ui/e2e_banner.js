@@ -120,6 +120,18 @@ export function _renderE2EBanner() {
     }).catch(function() { fp.textContent = ''; delete fp.dataset.shown; });
   };
   b.onclick = showFp;
+  // S-7: su 1.ª clave llegó por internet y lo pendiente espera: «Aceptar y enviar» (sigue sin verificar) o tocar y comparar el número
+  if (!c.pendingKey && c.netHold && c.pkHearsay && c.kv === 'net' && bi && typeof bi.acceptNetKey === 'function') {
+    var rowH = document.createElement('div');
+    rowH.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:8px;';
+    var bH = document.createElement('button');
+    bH.className = 'e2e-accept';
+    bH.textContent = t('chat_accept_net_key', 'Aceptar y enviar');
+    bH.style.cssText = 'padding:7px 12px;border-radius:14px;font-size:12px;cursor:pointer;color:#fff;background:var(--nx-grad);border:none;box-shadow:0 3px 10px rgba(0,200,255,0.35);';
+    bH.onclick = function(ev) { ev.stopPropagation(); bi.acceptNetKey(cid); };
+    rowH.appendChild(bH);
+    b.appendChild(rowH);
+  }
   if (c.pendingKey) {
     showFp();
     var row = document.createElement('div');

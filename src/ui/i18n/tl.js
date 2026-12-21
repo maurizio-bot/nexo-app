@@ -173,6 +173,7 @@ export default {
   chat_scan_qr: "I-scan ang QR niya",
   chat_qr_scan_hint: "Itutok sa QR na ipinapakita ni ",
   chat_accept_key: "Tanggapin ang bagong key",
+  chat_accept_net_key: "Tanggapin at ipadala",
   chat_reject: "Tanggihan",
   chat_first_accept_reject: "Tanggapin o tanggihan muna ang bagong key ni ",
   chat_safety_ok_1: "✔ Verified ang security number: ",

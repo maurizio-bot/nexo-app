@@ -173,6 +173,7 @@ export default {
   chat_scan_qr: "Сканировать его QR",
   chat_qr_scan_hint: "Наведите на QR, который показывает ",
   chat_accept_key: "Принять новый ключ",
+  chat_accept_net_key: "Принять и отправить",
   chat_reject: "Отклонить",
   chat_first_accept_reject: "Сначала примите или отклоните новый ключ от ",
   chat_safety_ok_1: "✔ Код безопасности проверен: ",

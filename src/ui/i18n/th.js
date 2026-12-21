@@ -173,6 +173,7 @@ export default {
   chat_scan_qr: "สแกน QR ของอีกฝ่าย",
   chat_qr_scan_hint: "เล็งไปที่ QR ที่แสดงโดย ",
   chat_accept_key: "ยอมรับคีย์ใหม่",
+  chat_accept_net_key: "ยอมรับและส่ง",
   chat_reject: "ปฏิเสธ",
   chat_first_accept_reject: "ยอมรับหรือปฏิเสธคีย์ใหม่ก่อน จาก ",
   chat_safety_ok_1: "✔ ยืนยันหมายเลขความปลอดภัยแล้ว: ",

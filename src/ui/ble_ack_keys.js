@@ -43,6 +43,13 @@ export const ackKeys = {
         return Promise.reject(ew);
       }
     }
+    // S-7 (21-12): su 1.ª clave llegó por internet sin verificar y la persona aún no la aceptó: no se cifra nada para ella (queda pendiente)
+    var cH = self._contactOf(deviceId, who);
+    if (cH && cH.netHold && cH.pkHearsay && cH.kv === 'net') {
+      var eh = new Error('La clave del contacto llegó por internet sin verificar: acéptala en el chat para enviar');
+      eh.code = 'NO_KEY';
+      return Promise.reject(eh);
+    }
     var k = self._target(deviceId, who);
     if (k) return Promise.resolve(k);
     var c = self._contactOf(deviceId, who);

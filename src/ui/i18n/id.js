@@ -173,6 +173,7 @@ export default {
   chat_scan_qr: "Pindai QR-nya",
   chat_qr_scan_hint: "Arahkan ke QR yang ditampilkan oleh ",
   chat_accept_key: "Terima kunci baru",
+  chat_accept_net_key: "Terima dan kirim",
   chat_reject: "Tolak",
   chat_first_accept_reject: "Terima atau tolak dulu kunci baru dari ",
   chat_safety_ok_1: "✔ Nomor keamanan terverifikasi: ",

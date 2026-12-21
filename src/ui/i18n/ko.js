@@ -173,6 +173,7 @@ export default {
   chat_scan_qr: "상대 QR 스캔",
   chat_qr_scan_hint: "다음 사람이 보여 주는 QR을 비추세요: ",
   chat_accept_key: "새 키 수락",
+  chat_accept_net_key: "수락하고 보내기",
   chat_reject: "거절",
   chat_first_accept_reject: "먼저 새 키를 수락하거나 거절하세요: ",
   chat_safety_ok_1: "✔ 보안 번호 확인됨: ",
