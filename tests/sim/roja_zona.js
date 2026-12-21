@@ -38,9 +38,10 @@ function leerZona(status, txt) {
   return { ok, valida };
 }
 
-function zonaReal(dir, base) {
+function zonaReal(dir, base, cache) {
   spawnSync('git', ['reset', '-q', '--soft', base], { cwd: dir });
-  const r = spawnSync(process.execPath, [path.join(dir, 'tests/sim/zona.js')], { cwd: dir, encoding: 'utf8', timeout: 40 * 60e3, maxBuffer: 64e6 });
+  const env = cache ? Object.assign({}, process.env, { ZONA_CACHE: cache }) : process.env; // FOCO 23·2: caché de veredictos compartida
+  const r = spawnSync(process.execPath, [path.join(dir, 'tests/sim/zona.js')], { cwd: dir, env, encoding: 'utf8', timeout: 40 * 60e3, maxBuffer: 64e6 });
   const txt = (r.stdout || '') + (r.stderr || '');
   console.log(txt.split('\n').filter((l) => /^[✓✗⚠]|falla|FAIL/.test(l)).slice(-12).join('\n'));
   return leerZona(r.status, txt);
