@@ -28,38 +28,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
-- Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
-- Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
+- Seguridad de tus mensajes: la doble palomita (✓✓) solo aparece cuando el mensaje ya quedó guardado en el teléfono de tu contacto; si su teléfono no pudo guardarlo, se vuelve a enviar.
+- Mientras un archivo va por Wi-Fi Direct, el símbolo de conexión del chat cambia al de Wi-Fi Direct; al terminar, vuelve al de Bluetooth.
 - Si tu contacto tarda en responder la sincronía del chat, se vuelve a pedir sola y no se pierde.
 </es-419>
 <it-IT>
-- Durante una chiamata via Bluetooth, i messaggi in sospeso per un altro contatto aspettano che riattacchi e partono subito dopo, così la voce non si interrompe.
-- Ciò che non parte in 24 ore resta con ✕: toccala e «Riprova ora» se vuoi che parta.
-- Via Bluetooth, i messaggi in sospeso arrivano di nuovo nell'ordine in cui li hai scritti.
+- Sicurezza dei messaggi: la doppia spunta (✓✓) appare solo quando il messaggio è già salvato sul telefono del tuo contatto; se non è riuscito a salvarlo, viene rinviato.
+- Mentre un file viaggia via Wi-Fi Direct, il simbolo di connessione della chat diventa quello di Wi-Fi Direct; alla fine torna a Bluetooth.
 - Se il contatto tarda a rispondere alla sincronizzazione della chat, viene richiesta di nuovo da sola.
 </it-IT>
 <en-US>
-- During a Bluetooth call, pending messages for another contact wait until you hang up and are sent right after, so the voice does not cut out.
-- Anything not sent within 24 hours shows ✕: tap it and "Try now" to send it.
-- Over Bluetooth, pending messages arrive again in the order you wrote them.
+- Message safety: the double check (✓✓) only appears once the message is saved on your contact's phone; if their phone could not save it, it is sent again.
+- While a file goes over Wi-Fi Direct, the chat connection symbol switches to Wi-Fi Direct; when it ends, it goes back to Bluetooth.
 - If your contact is slow to answer the chat sync, it is requested again on its own and not lost.
 </en-US>
 <pt-BR>
-- Durante uma chamada por Bluetooth, as mensagens pendentes para outro contato esperam você desligar e saem logo depois, para a voz não cortar.
-- Não saiu em 24 h: fica com ✕: toque e «Tentar agora» para enviar.
-- Pelo Bluetooth, as mensagens pendentes voltam a chegar na ordem em que você escreveu.
+- Segurança das mensagens: o duplo visto (✓✓) só aparece quando a mensagem já ficou salva no telefone do seu contato; se não deu para salvar, ela é enviada de novo.
+- Enquanto um arquivo vai por Wi-Fi Direct, o símbolo de conexão do chat muda para Wi-Fi Direct; ao terminar, volta ao Bluetooth.
 - Se o contato demora a responder a sincronização do chat, ela é pedida de novo sozinha.
 </pt-BR>
 <fr-FR>
-- Pendant un appel Bluetooth, les messages en attente pour un autre contact attendent que tu raccroches et partent juste après, pour que la voix ne coupe pas.
-- Non parti en 24 h : ✕, touche « Essayer maintenant ».
-- Par Bluetooth, les messages en attente arrivent de nouveau dans l'ordre où tu les as écrits.
+- Sécurité des messages : la double coche (✓✓) n'apparaît que lorsque le message est enregistré sur le téléphone de ton contact ; s'il n'a pas pu l'enregistrer, il est renvoyé.
+- Pendant qu'un fichier passe par Wi-Fi Direct, le symbole de connexion du chat devient Wi-Fi Direct ; à la fin, il revient à Bluetooth.
 - Si ton contact tarde à répondre à la synchro du chat, elle est redemandée toute seule.
-</fr-FR>
+/fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3609 (21-12-2026)
+- Por Bluetooth, lo que tenías pendiente vuelve a llegar en el orden en que lo escribiste.
+
+### APK 3606 (21-12-2026)
+- Lo que no salió en 24 horas queda con ✕: tócala y elige «Intentar ya» si quieres que salga.
+
+### APK 3603 (21-12-2026)
+- Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
 
 ### APK 3600 (21-12-2026)
 - Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
