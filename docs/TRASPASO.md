@@ -7,9 +7,10 @@
 - después: S-15, S-7, V-3, S-14
 - avisos de APK: coordinación session_011rdCWV2zPb21tmDd2RbydL (número + cobertura de 12 + enlace); al dueño solo el número
 - bloqueos: Kotlin no compila en local; la cola se edita desde un worktree de NEXOCHAT
-## F (F6-21dic session_011rdCWTRXAfxJNLJZ74Po8Y, 21-12 14:43 UTC)
-- Ahora: APK 3606 publicada y verde (F-11c, NEXOCHAT 8bb6562). Antes: 3603 (S-13), 3600 (F-11b), 3598 (V-1), 3592 (F-11a).
-- F-11b2: claude/f11b2-prueba d341893 → rev/d341893 (CI 50825234980). Verde → `subir.js publicar d341893`, número al dueño.
-- Pendiente B26/B2: NOVEDADES «### APK 3603/3606» al historial con el paquete siguiente (el bloque APK aún lleva S-13 y F-11c).
-- Siguiente libre: F-3/F-4/F-6/F-7*/F-9/F-10 (ver cola). Worktrees scratchpad (f11c, q) de esta sesión: no hacen falta.
+## F (F6-21dic session_011rdCWTRXAfxJNLJZ74Po8Y, 21-12 16:28 UTC, 97k)
+- Ahora: APK 3611 publicada y verde (F-9 símbolo Wi-Fi Direct en la cabecera). Antes: 3609 (F-11b2), 3606 (F-11c), 3603 (S-13).
+- Sin rev/* de F en vuelo. Git limpio; ramas claude/f11c-24h, claude/f11b2-prueba, claude/f9-simbolo-wd empujadas.
+- Pendiente B26/B2: NOVEDADES: el bloque APK aún lleva S-13, F-11c, F-11b2 y F-9 (ya publicadas): pasarlos al historial («### APK 3603/3606/3609/3611») con el paquete siguiente.
+- F-9: el SVG de Wi-Fi Direct (main.js _VIA_ICON.wd) es provisional; el dueño puede elegir otro.
+- Siguiente libre: F-3, F-4, F-6, F-10 (diseño visible), F-7a/b/c (ver cola). Worktrees scratchpad (f11c, f9, q): no hacen falta.
 - Dueño: chat mínimo; raíz, no parches.
