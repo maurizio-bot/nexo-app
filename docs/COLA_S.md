@@ -3,7 +3,7 @@ Estados: libre · reclamada (se escribe «reclamada <sesión> <hora UTC>»; cadu
 Detalle de cada id: privado `auditorias/PENDIENTES_15-12.md` (grep por «#N» o «S-N»). Estado tomado de `auditorias/ESTADO_PENDIENTES_20-12.md`
 (corte 20-12 13:50 MX) y TRASPASO 21-12 04:42 UTC; «verificar» = comprobar en el código antes de trabajar.
 
-**Pruebas (S lo aplica desde 21-12 20:50 UTC; orden del dueño transmitida por coordinación; pasarlo a `docs/PROMPT_EJECUTOR.md` espera el sí del dueño):**
+**Pruebas (S lo aplica desde 21-12 20:50 UTC; 1 a 3 confirmadas por el dueño en el chat de S y puestas en `docs/PROMPT_EJECUTOR.md`; la 4 llegó por coordinación):**
 1. Prueba nueva o cambiada: espera a que ocurra el hecho, no un tiempo fijo, y se corre varias veces seguidas antes de publicarla.
 2. Roja en la cobertura: ese mismo día queda como ítem con dueño; se cierra solo con causa conocida, roja determinista y arreglo, nunca con «pasó al repetirla».
 3. Al cerrarla, buscar el mismo defecto en las demás pruebas.
