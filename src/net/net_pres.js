@@ -125,7 +125,7 @@ export const netPres = {
         var fr = r.limitKind === 'rate' && now - (r.limitAt || 0) < PRES_RATE_MS;
         if (fr) { frenados++; libreEn = libreEn ? Math.min(libreEn, r.limitAt + PRES_RATE_MS) : r.limitAt + PRES_RATE_MS; } else ok.push(u);
       });
-      if (frenados) { if (!ok.length) { this._presNoAntes = libreEn; return false; } solo = ok; }
+      if (frenados) { if (!ok.length) { this._presNoAntes = libreEn; this._presNoAntesV = v; if (!v) this._presByeLuego(libreEn - now + 500); return false; } solo = ok; } // revisión en frío: oculta no hay tick
     } catch (eF) { solo = null; }
     st.presAt = now; st.presV = v; st.presLr = lr; st.presSig = this._presSig(); this._saveState();
     var k = this._presKey(), w = _win(now, 0), sg = _signer(k.raw, w);
@@ -145,10 +145,10 @@ export const netPres = {
       // ningún relé lo aceptó: lo dicho no cuenta como dicho (c1: vuelve lo ANTERIOR, no 0) y se reintenta sin ráfaga
       if (st.presAt === now) { st.presAt = antes.presAt; st.presV = antes.presV; st.presLr = antes.presLr; st.presSig = antes.presSig; self._saveState(); }
       var n = self._presFallos = (self._presFallos || 0) + 1, espera = PRES_RETRY_MS[Math.min(n, PRES_RETRY_MS.length) - 1];
-      self._presNoAntes = Date.now() + espera;
+      self._presNoAntes = Date.now() + espera; self._presNoAntesV = v;
       console.log('[NET] Aviso de presencia no salió (' + String((e && e.message) || e).substring(0, 80) + '): reintento en ' + Math.round(espera / 1000) + ' s'); // i18n-ok: registro
       // c4: «me voy» con la app oculta no tiene tick: su reintento va en un temporizador (si el sistema congela la app, no sale: nada se bloquea)
-      if (!v) { clearTimeout(self._presRetryT); self._presRetryT = setTimeout(function() { if (self.state && self.state.presV !== 0 && !self._presBusy && typeof document !== 'undefined' && document.visibilityState === 'hidden') self._presPublish(0, 'reintento').catch(function() {}); }, espera); }
+      if (!v) self._presByeLuego(espera);
       throw e;
     });
   },
@@ -176,10 +176,14 @@ export const netPres = {
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
+  _presByeLuego(espera) {
+    var self = this; clearTimeout(self._presRetryT);
+    self._presRetryT = setTimeout(function() { if (self.state && self.state.presV !== 0 && !self._presBusy && typeof document !== 'undefined' && document.visibilityState === 'hidden') self._presPublish(0, 'reintento').catch(function() {}); }, Math.max(0, espera));
+  },
   _presTick() {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // c3: oculta, el reintento a la vista se cancela
     var st = this.state || {}, now = Date.now();
-    if (this._presNoAntes && now < this._presNoAntes) return; // F1 #27: tras un aviso que no salió, espera 15→30→60 s (sin ráfaga)
+    if (this._presNoAntes && now < this._presNoAntes && this._presNoAntesV !== 0) return; // F1 #27: tras un aviso que no salió, espera 15→30→60 s (sin ráfaga)
     clearTimeout(this._presRetryT); // c3: a la vista sale el aviso nuevo, no el «me voy» pendiente
     // F1 #27: el latido ya decidió que toca (70 s): sin el freno de «reciente» (120 s) que lo estiraba a ~135 s
     if (st.presV !== 1 || now - (st.presAt || 0) >= PRES_EVERY_MS) this._presPublish(1, this._presFallos ? 'reintento' : 'latido', true).catch(function() {});
