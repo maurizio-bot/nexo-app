@@ -848,7 +848,7 @@ export class BleAckSystem {
       // S-11 (dueño 21-12; diag. «31 guardado(s) sin ✓✓, el más viejo hace 10177 min» con ack ×278/h): el ✓✓ repetido sin envío que
       // lo espere se tiraba sin avisar al calendario de internet; si ese texto volvió a subir a un relé después del primer ✓✓ (reenvío de
       // la sincronía, de pendientes…) quedaba GUARDADO para siempre y recibía «un envío más» cada vez. Solo el ✓✓ (no el «leído», que en un archivo puede ser el de su tarjeta) y solo al calendario.
-      if (this.receivedAcks.has(ackKey) && !entry) { var cnet = this.ble && this.ble.net; if (ack.type === 'ack' && ack.got !== 1 && cnet && typeof cnet.calAcuse === 'function') { try { cnet.calAcuse(ackMsgId, false); } catch (eC) {} } return true; }
+      if (this.receivedAcks.has(ackKey) && !entry) { var cnet = this.ble && this.ble.net; if (ack.type === 'ack' && ack.got !== 1 && cnet && typeof cnet.calAcuse === 'function') { try { cnet.calAcuse(ackMsgId, false, { repetido: true, nx: _normId(ack.from) }); } catch (eC) {} } return true; }
       this.receivedAcks.add(ackKey);
       if (this.receivedAcks.size > this.maxReceivedAcks) {
         var first = this.receivedAcks.values().next().value;
