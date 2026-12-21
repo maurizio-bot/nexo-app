@@ -95,17 +95,32 @@ module.exports = [
     // causa raíz (diag. 3536 #27/#32/#35): presAt se fijaba antes de publicar y el rechazo se tragaba → ~100 s sin aviso > UP_MS 150 s
     async run(w, A, B) {
       const r = { pasos: [] }, tag = 'p=' + B.name + '_';
-      const rech = () => w.relays[0].stats.rejected.filter((x) => x === 'tag').length;
+      // F-64: cada «no» del relé con su hora (reloj falso) y su tipo: el contrato c5 habla de AVISOS (30078); un texto o un acuse que
+      // B manda entre medias (CI 3598 y 3621, a los 48 s) también recibe su «no», y contarlo como aviso daba un hueco falso de 45 s
+      const noes = () => w.relays[0].stats.noes || [], esAviso = (n) => n.k === 30078;
       const rechazar = (msg) => w.relays.forEach((x) => (msg ? x.rejectTag(tag, msg) : x.acceptTag(tag)));
-      const continuo = async (msg, escribe) => { // le toca avisar y todo se rechaza durante 285 s (ticks de 15 s)
+      const continuo = async (msg, escribe) => { // le toca avisar y todo se rechaza durante ~5 min (ticks de 16 s)
         // 120 s: el latido sin force respeta el freno de «reciente» (PRES_FRESH_MS, e630813); con 100 s no le tocaba y el 1.er aviso salía en el tick 2
-        w.reloj.saltar(120 * S); rechazar(msg); const r0 = rech(), c = [];
-        for (let i = 0; i < 20; i++) { if (escribe && i === 7) w.sendText(B, 's5 mientras limita'); B.net._presTick(); await w.sleep(1000); c.push(rech() - r0); w.reloj.saltar(15 * S); }
-        rechazar(null); // hueco mínimo (reloj falso) entre dos «no» del mismo relé: tick i = i × 15 s
-        let gap = Infinity, prev = -1; c.forEach((n, i) => { const d = n - (i ? c[i - 1] : 0); if (d > 1) gap = 0; if (d > 0) { if (prev >= 0) gap = Math.min(gap, (i - prev) * 15 * S); prev = i; } });
+        w.reloj.saltar(120 * S); rechazar(msg); const n0 = noes().length, vistos = () => noes().slice(n0); let texto = null;
+        for (let i = 0; i < 20; i++) {
+          // un «no» a algo que no es aviso entre dos avisos: el que mande la app sola o, si a los 30 s no hubo, un texto que escribe B
+          if (escribe && !texto) {
+            const v = vistos(), a1 = v.find(esAviso), otro = () => a1 && vistos().find((n) => !esAviso(n) && n.t > a1.t);
+            if (a1 && !otro() && Date.now() - a1.t >= 30 * S && ![...B.net.relays.values()].some((x) => B.net.relayCooling(x))) {
+              w.sendText(B, 's5 mientras limita'); await w.waitFor(otro, 15000);
+            }
+            texto = otro() || null;
+          }
+          B.net._presTick(); await w.waitFor(() => !B.net._presBusy, 15000); w.reloj.saltar(16 * S);
+        }
+        rechazar(null);
+        const todos = vistos(), avisos = todos.filter(esAviso);
+        let hueco = Infinity; avisos.forEach((a, i) => { if (i) hueco = Math.min(hueco, a.t - avisos[i - 1].t); });
+        const antes2 = avisos[1] ? todos.filter((n) => n.t < avisos[1].t).pop() : null; // el último «no» antes del 2.º aviso
+        const trasTexto = texto ? avisos.find((a) => a.t > texto.t) : null;
         // el freno a 60 s desaparece: que el relé vuelva a aceptar sin un aviso viejo en vuelo
         w.reloj.saltar(120 * S); B.net._presTick(); await w.sleep(1500);
-        return { c, gap };
+        return { n: avisos.length, hueco, vuelve: antes2 ? avisos[1].t - antes2.t : Infinity, texto: !!texto, trasTexto: trasTexto ? trasTexto.t - texto.t : Infinity };
       };
       r.antes_en_linea = (await w.waitFor(() => enLinea(w, A, B), 15000)) !== null;
       // CONF c1: dos avisos pedidos a la vez salen como UN sobre
@@ -119,16 +134,16 @@ module.exports = [
       for (let i = 0; i < 4; i++) { w.reloj.saltar(15 * S); B.net._presTick(); await w.sleep(1500); r.pasos.push(enLinea(w, A, B)); } // ticks de 15 s
       r.un_rechazo_no_tira = r.pasos.length === 4 && r.pasos.every(Boolean); // sin aviso > 150 s A lo tiraba: caídas en bloque (diag. 3536)
       const e = await continuo('error: momentáneo (prueba)');
-      r.error_intentos_45s = e.c[3]; r.error_intentos_5min = e.c[19];
-      r.error_reintenta_pronto = e.c[3] >= 2;
-      r.error_sin_rafaga = e.c[19] <= 8;
-      // F-64 (CI 3598 y 3621: «no» a los 48 s): con el relé limitando, B además ESCRIBE a A 48 s después de un aviso rechazado (pausa de
-      // 40 s ya vencida: el texto puede salir). Ese «no» es de un texto, no de un aviso: el mínimo de 60 s es entre avisos
-      await w.openChatWith(B, ['A', 'B']); await w.sleep(1500);
+      r.error_intentos_5min = e.n; r.error_vuelve_s = Math.round(e.vuelve / 1000);
+      r.error_reintenta_pronto = e.vuelve <= 50000;
+      r.error_sin_rafaga = e.n <= 8;
+      // F-64: con el relé limitando, B además ESCRIBE a A entre dos avisos (vencida la pausa del relé): ese «no» no es un aviso
+      await w.openChatWith(B, ['A', 'B']);
       const t = await continuo('rate-limited: tope (prueba)', true); await w.closeChat(B);
-      r.limite_intentos_75s = t.c[5]; r.limite_intentos_5min = t.c[19]; r.limite_hueco_min_s = Math.round(t.gap / 1000);
-      r.limite_reintenta = t.c[5] >= 2;
-      r.limite_60s_por_rele = t.gap >= 59000;
+      r.limite_intentos_5min = t.n; r.limite_hueco_min_s = Math.round(t.hueco / 1000); r.limite_vuelve_s = Math.round(t.vuelve / 1000); r.limite_tras_texto_s = Math.round(t.trasTexto / 1000);
+      r.limite_texto_rechazado = t.texto;
+      r.limite_reintenta = t.vuelve <= 80000;
+      r.limite_60s_por_rele = t.hueco >= 59000 && t.trasTexto >= 59000 && t.trasTexto < Infinity;
       return r;
     },
   },
