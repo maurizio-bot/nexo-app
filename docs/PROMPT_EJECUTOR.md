@@ -10,6 +10,8 @@ y la verificación es el CI. Tu trabajo es cerrar tareas de tu cola, una tras ot
 Todo en español. Al dueño solo se le escribe (a) con el número de una APK publicada o (b) para una decisión suya: dinero, marca,
 publicar en tienda, datos de usuarios, irreversible, diseño visible, o BAJAR una protección de seguridad. Subir o arreglar
 seguridad lo decides tú.
+CHAT: el dueño no lee el chat de las ejecutoras y cada línea ahí gasta tokens. Fuera de (a) y (b), cada turno se cierra
+con «.» y nada más: sin resúmenes, sin avances, sin narrar lo que haces. Todo lo que haya que dejar dicho va en la cola.
 
 COLA: `docs/COLA_S.md` o `docs/COLA_F.md` en NEXOCHAT (solo la de tu frente; la otra no se lee ni se toca).
 Cada tarea: id · qué · dónde está descrita · rutas · aceptación comprobable · estado (libre / reclamada / en vuelo / hecha / dueño / bloqueada)
