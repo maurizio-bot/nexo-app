@@ -1,6 +1,7 @@
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
+import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
 // palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
@@ -738,7 +739,9 @@ export const ackIncoming = {
   _srSigned(deviceId, peerNexoId, msg) {
     var nx = _normId(peerNexoId), c = this._contactOf(null, nx);
     // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente se firma y se comprueba con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
-    if (!c || c.proto !== 2) return Promise.resolve(true); // solo protocolo 1 sin firma (validador cond. k3)
+    // P5·S5 (#13, CONF p1/p2): sin firma (sin contacto o protocolo 1) solo ANTES del corte del 1; después, false con el motivo en el
+    // registro (el reintento de la sincronía sigue). El emparejamiento nuevo es protocolo 2 (número k '' de abajo): no se traba
+    if (!c || c.proto !== 2) { if (!e1Retired()) return Promise.resolve(true); msg._why = !c ? 'sin contacto' : 'proto 1 retirado'; return Promise.resolve(false); } // i18n-ok: registro
     if (!c.publicKey) { msg._why = 'sin_clave'; return Promise.resolve(false); }
     var kk = String(c.publicKey).slice(-16); // cond. k2: el número va atado a la clave aceptada del contacto
     // 24-11 (diagnóstico S24 08:41: TODAS las respuestas de Roberto, 3142, «sin firma válida»): el número se guardaba por ENLACE (deviceId)

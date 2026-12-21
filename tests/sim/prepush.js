@@ -60,7 +60,11 @@ const why = new Map(); // archivo de prueba → motivos
 const add = (f, r) => { if (!why.has(f)) why.set(f, new Set()); why.get(f).add(r); };
 
 // A. siempre
-for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'novedades.js' || f === 'undef.js') add(f, 'revisión barata (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
+for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'novedades.js' || f === 'undef.js') add(f, 'revisión barata (siempre)');
+// rojo rev/cafde09 (20-12, B35): avisar.js lee src/ COMO TEXTO (L1–L3: nadie llama `_resendPendingMessages(` sin `_avisar(`), así que ni el
+// grafo de imports ni el mapa de cobertura la ven y su caché no cambiaba con src/: Z dormido metió dos llamadas directas y la zona salió verde.
+// Las pruebas que leen el árbol como texto van siempre (baratas: < 1 s), con caché atada al árbol entero (claveCache) y exentas del tope.
+for (const f of files) if (f === 'avisar.js') add(f, 'lee src/ como texto (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
 

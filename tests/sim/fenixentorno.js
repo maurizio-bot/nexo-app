@@ -414,10 +414,37 @@ const tick = () => new Promise((r) => setTimeout(r, 30));
   r.E19 = { conflicto: hold ? hold(conf) : 'sin_funcion', verificado: hold ? hold(Object.assign({}, conf, { feConflict: 0, verified: A1.ik })) : null, sin_conflicto: hold ? hold({ nexoId: A, publicKey: A1.ik }) : null, apagado: holdOff, adjuntos: guarded('_sendAttachment'), archivos_grandes: guarded('_sendBigFile') };
   r.E19_ok = r.E19.conflicto === true && r.E19.verificado === false && r.E19.sin_conflicto === false && holdOff === false && r.E19.adjuntos && r.E19.archivos_grandes;
 
+  // E21 (S2 r1, validador 09:55, FOCO 0-A): feCheckRecord REAL. `r.n` es el NONCE hex del registro (lo firma la llave NUEVA = el que pide), nunca un
+  // conteo: need sale solo de la lista firmada por la llave vieja; r.t solo sube. Roja antes: r.t=1 + UNA atestación bastaba (Math.max(hex)=NaN → need=r.t).
+  {
+    const nonce = 'ab'.repeat(16), now21 = Date.now();
+    const cA = () => ({ nexoId: A, publicKey: A0.ik, fe: {} });
+    const sks = { [G[0]]: GK[0].sk, [G[1]]: GK[1].sk, [G[2]]: GK[2].sk, [G[3]]: GK[3].sk };
+    const view = (oldSk) => ({ now: now21, oldSk: oldSk === undefined ? A0.sk : oldSk, keyOf: (g) => sks[g] || null });
+    const mkAtt = (i, ev) => feAttest(GK[i].sign, { nx: A, ep: 1, n: nonce, oldIk: A0.ik, nwIk: A1.ik, nwSk: A1.sk, g: G[i], ts: now21, ev: ev || ['sh'] });
+    const mkRos = async (ids, signer) => FE.feRoster((signer || A0).sign, A, A0.ik, ids.map((i) => [G[i], GK[i].sk]), now21);
+    const chk = async (t, nAtt, ros, ev) => {
+      const att = []; for (let i = 0; i < nAtt; i++) att.push(await mkAtt(i, ev));
+      const rec = await feBuildRecord(A1.sign, { nx: A, ep: 1, ts: now21, n: nonce, old: A0, nw: A1, t, att, ros });
+      return feCheckRecord(rec, cA(), view());
+    };
+    const a = await chk(1, 1, null);                                   // (a) r.n hex, sin ros, r.t=1, 1 atestación → too_few
+    const ros5 = await mkRos([0, 1, 2, 3, 3]);                          // (b) lista firmada de 4 distintos (duplicado no suma)
+    const b3 = await chk(1, 3, ros5), b4 = await chk(1, 4, ros5);        //     t=1 y 3 atestaciones → too_few; 4 → ok
+    const ros1 = await mkRos([0]);                                       // (c) lista de 1: sin 'pin' → too_few; con 'pin' → ok
+    const c0 = await chk(1, 1, ros1, ['sh']), c1 = await chk(1, 1, ros1, ['sh', 'pin']);
+    const rosMala = await mkRos([0, 1, 2, 3], A1);                       // (d) lista con firma mala (firmada por la llave NUEVA) = sin lista
+    const d = await chk(1, 3, rosMala);
+    const e = await chk(2, 1, ros1, ['sh', 'pin']);                      // r.t solo sube: t=2 con lista de 1 y 1 atestación → too_few
+    r.E21 = { a: a.why, b3: b3.why, b4: b4.why + ':' + b4.need, c0: c0.why, c1: c1.why, d: d.why + ':' + d.need, e: e.why };
+    r.E21_ok = a.why === 'too_few' && b3.why === 'too_few' && b4.ok === true && b4.need === 4 && c0.why === 'too_few' && c1.ok === true &&
+      d.why === 'too_few' && d.need === 4 && e.why === 'too_few';
+  }
+
   // Higiene: ninguna llave privada en el registro
   r.privadas_en_registro = logs.filter((l) => /"d":"|privJwk|secreto/.test(l)).length;
   console.log = oLog; console.warn = oWarn;
-  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E20b_ok && r.E20c_ok && r.privadas_en_registro === 0;
+  const ok = r.E0_ok && r.E1_ok && r.E2_ok && r.E3_ok && r.E4_ok && r.E5_ok && r.E6_ok && r.E7_ok && r.E8_ok && r.E9_ok && r.E10_ok && r.E11_ok && r.E12_ok && r.E13_ok && r.E14_ok && r.E15_ok && r.E16_ok && r.E17_ok && r.E18_ok && r.E19_ok && r.E20_ok && r.E21_ok && r.E20b_ok && r.E20c_ok && r.privadas_en_registro === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FENIXENTORNO ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

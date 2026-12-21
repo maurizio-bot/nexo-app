@@ -46,6 +46,14 @@ export function fxRule(el) {
   var n = el >= 10 ? 10 : el >= 6 ? 6 : el >= 4 ? 4 : el;
   return { n: n, t: Math.min(n, 4), pin: n === 1, avisoMs: n >= 3 ? FX_AVISO_SHORT : FX_AVISO_LONG, r: FX_RULE };
 }
+// S2 (16-12): mínimo de atestaciones según los guardianes REALES (n del registro y de la lista firmada por la llave vieja; nunca lo que diga un peer
+// ni cfg): piso = t de fxRule(n), nunca 1 con n ≥ 2 (t=1 solo con PIN, n=1); manda r.t si es mayor. Para n≥1 el piso es ≤ n (alcanzable).
+export function fxMinT(n, rt) {
+  n = Math.max(0, Math.floor(Number(n) || 0)); rt = Math.max(1, Math.floor(Number(rt) || 1));
+  if (!n) return rt;
+  var ru = fxRule(n);
+  return Math.max(n >= 2 ? Math.max(2, ru.t) : 1, rt);
+}
 // El aviso tras recuperar, según los trozos de la cuenta recuperada (24 h con 3 o más; 48 h con 1 o 2)
 export function fxAvisoMs(n) { return (Number(n) || 0) >= 3 ? FX_AVISO_SHORT : FX_AVISO_LONG; }
 

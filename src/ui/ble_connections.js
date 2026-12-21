@@ -542,6 +542,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
     if (!on) { self._noteBtOff(); self._dropBtLinks(); return; }
     var wasOff = self._btOffLogged || self._btIsOff();
     self._btOffUntil = 0; self._btOffLogged = false;
+    try { if (typeof self._dormidoVida === 'function') self._dormidoVida('*', 'bt'); } catch (e) {} // Z dormido d5 (u6): BT encendido = otra prueba ya
     if (!wasOff && !self._btScanWanted) return; // con una búsqueda esperando (bt_aviso.js) se sigue aunque no constara «apagado»
     console.log('[BLEInterface] Bluetooth encendido otra vez: busco y reintento lo pendiente'); // i18n-ok: registro para el diagnóstico
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar

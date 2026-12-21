@@ -31,6 +31,10 @@ const { importSrc, buildDir } = require('./srcmod');
   const sinMotivo2 = Object.keys(L2).filter((f) => !new RegExp("_avisar\\([^,()]+, '" + L2[f] + "'").test(src(f)));
   ok('i_L2_sin_llamadas_directas', !directos2.length, directos2.join(','));
   ok('i_L2_avisos_con_motivo', !sinMotivo2.length, sinMotivo2.join(','));
+  // rojo rev/cafde09 (20-12, Z dormido): la pausa (prueba del dormido) y la vida por señal de ble_link_view avisan con motivo propio,
+  // no con `_resendPendingMessages(` directo (i_L2 lo vio solo en el CI: la zona no elegía avisar.js).
+  const lv = src('ui/ble_link_view.js');
+  ok('i_L2_dormido_con_motivo', /_avisar\([^,()]+, 'dormido_prueba'\)/.test(lv) && /_avisar\([^,()]+, 'dormido_vida:' \+ /.test(lv), 'ble_link_view.js');
   // L3 (APROBADO revisora 12:36 cond. 1–6): en todo src/ solo ble_messages.js llama `_resendPendingMessages(` sin `_avisar(` en la misma
   // línea (ternario `typeof x._avisar === 'function' ? x._avisar(…) : …` para objetos ajenos); cada motivo de L3 una sola vez.
   const todos = []; const anda = (d) => { for (const n of fs.readdirSync(path.join(root, 'src', d), { withFileTypes: true })) {

@@ -306,6 +306,7 @@ export default {
   call_speaker: "스피커",
   call_earpiece: "수화기",
   call_incoming_notif: "📞 전화 수신",
+  fenix_req_notif: "🔐 누군가 당신이 보호하는 계정의 복구를 요청합니다: NEXO를 열고 코드를 비교하세요",
   call_btn_call_title: "전화",
   call_connecting: "연결 중…",
   call_btn_video_title: "영상통화",
