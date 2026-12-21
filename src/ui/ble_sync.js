@@ -365,6 +365,8 @@ export const ackSync = {
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
+    // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
+    var flyFps = {}; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -379,7 +381,7 @@ export const ackSync = {
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
-      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
+      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp] && !flyFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
     // S-13 (3058): en llamada, el reenvío por Bluetooth espera a colgar (la radio es de la llamada); al colgar, _afterCallRadio avisa y la sincronía vuelve
     if (send.length && !/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(nx, 'el reenvío de la sincronía')) {
