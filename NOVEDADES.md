@@ -28,33 +28,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
-- Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
-- Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
+- Durante una llamada por Bluetooth, los mensajes pendientes para otro contacto esperan a que cuelgues y salen al colgar, para que la voz no se corte.
 </es-419>
 <it-IT>
-- Contatti via internet: «online» non inganna né lampeggia più, e i messaggi non aspettano su un percorso caduto.
-- Sicurezza: se il telefono perde la chiave che cifra i dati salvati, l'app non la cambia più in silenzio: ti avvisa e scegli tra «Riprova» e «Ricomincia».
-- Finché non scegli, i nuovi messaggi si vedono ma non vengono salvati; quanto salvato prima resta da parte e non si cancella da solo.
+- Durante una chiamata via Bluetooth, i messaggi in sospeso per un altro contatto aspettano che riattacchi e partono subito dopo, così la voce non si interrompe.
 </it-IT>
 <en-US>
-- Internet contacts: "online" no longer misleads or flickers, and your messages don't wait on a dead path.
-- Security: if the phone loses the key that encrypts your saved data, the app no longer replaces it silently: it warns you and you choose "Retry" or "Start over".
-- Until you choose, new messages are shown but not saved; what was saved before is set aside and not deleted on its own.
+- During a Bluetooth call, pending messages for another contact wait until you hang up and are sent right after, so the voice does not cut out.
 </en-US>
 <pt-BR>
-- Contatos pela internet: «online» não engana nem pisca mais, e suas mensagens não esperam por um caminho caído.
-- Segurança: se o telefone perder a chave que cifra seus dados salvos, o app não a troca mais em silêncio: avisa você e você escolhe entre «Tentar de novo» e «Recomeçar».
-- Enquanto você não escolhe, as mensagens novas aparecem mas não são salvas; o que foi salvo antes fica separado e não é apagado sozinho.
+- Durante uma chamada por Bluetooth, as mensagens pendentes para outro contato esperam você desligar e saem logo depois, para a voz não cortar.
 </pt-BR>
 <fr-FR>
-- Contacts internet : « en ligne » fiable, messages sans attente inutile.
-- Sécurité : si le téléphone perd la clé qui chiffre tes données enregistrées, l'app ne la remplace plus en silence : elle te prévient et tu choisis entre « Réessayer » et « Recommencer ».
-- Tant que tu n'as pas choisi, les nouveaux messages s'affichent mais ne sont pas enregistrés ; ce qui était enregistré avant est mis de côté et n'est pas effacé tout seul.
+- Pendant un appel Bluetooth, les messages en attente pour un autre contact attendent que tu raccroches et partent juste après, pour que la voix ne coupe pas.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3600 (21-12-2026)
+- Contactos por internet: «en línea» ya no engaña ni parpadea, y tus mensajes no esperan por un camino caído.
+- Seguridad: si el teléfono pierde la clave que cifra tus datos guardados, la app ya no la cambia en silencio: te avisa y eliges entre «Reintentar» o «Empezar de nuevo».
+- Mientras eliges, los mensajes nuevos se ven pero no se guardan; lo guardado antes queda aparte y no se borra solo.
 
 ### APK 3594 (21-12-2026)
 - Al abrir un chat ya no se reenvía una y otra vez lo que tu contacto ya tiene: menos datos, menos batería y sin ráfagas de mensajes repetidos.
