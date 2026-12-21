@@ -1,3 +1,4 @@
+import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -533,6 +534,11 @@ async function _appendMessageNow(cid, message) {
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
+    // F-11a (dueño 21-12, diag 3566: 5 audios del 25-11 entraron al final del chat): lo que el emisor tuvo en cola llega tarde. Entra por la
+    // hora en que se ESCRIBIÓ (la del msgId: va en el AAD del cifrado E2E, el relé no la cambia), en su lugar y con la marca «llegó tarde»
+    // (rxTs = cuándo llegó). Solo si es anterior a la llegada en más de LATE_MS; una hora futura (reloj adelantado) no adelanta nada.
+    if (message.late && message.rxTs > 0) { normalized.late = 1; normalized.rxTs = message.rxTs; } // ya colocado por quien lo recibió (ble_receive)
+    else { var lt = lateTs(msgId, normalized.timestamp); if (lt) { normalized.rxTs = normalized.timestamp; normalized.timestamp = lt; normalized.late = 1; } }
   }
   // 3175: acciones de quien lo escribió que llegaron ANTES que el mensaje (vault_early_acts.js): «eliminar para todos» lo deja en
   // blanco ya (ni su texto ni su adjunto llegan al disco); una edición o una reacción se aplican al guardarlo
