@@ -1,3 +1,15 @@
 {
- "paquetes": []
+ "paquetes": [
+  {
+   "sesion": "07f31cda-fa0a-548f-a6d9-7daa5d82ae15",
+   "tema": "tren4",
+   "archivos": [
+    "src/ui/msg_select.js",
+    "src/styles/chat_tools.css",
+    "tests/sim/chatvista.js"
+   ],
+   "at": "2026-12-21T00:47:33.650Z",
+   "vivo": "2026-12-21T00:47:33.650Z"
+  }
+ ]
 }
