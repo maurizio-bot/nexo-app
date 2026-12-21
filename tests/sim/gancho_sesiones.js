@@ -20,7 +20,9 @@ function primerMensaje(file) {
   }
   return null;
 }
-const esDeTrabajo = (primero) => typeof primero === 'string' && /^\s*sigue\b/i.test(primero);
+// dueño 21-12: también la ejecutora (su prompt lleva «FRENTE = S|F»): arranca con CLAUDE.md, su cola y docs/TRASPASO.md, nunca con
+// el historial ni los registros de la sesión anterior
+const esDeTrabajo = (primero) => typeof primero === 'string' && (/^\s*sigue\b/i.test(primero) || /\bFRENTE\s*=\s*[SF]\b/.test(primero));
 // K8 (dueño 11-12, huecos_flujo_11-12.md; medido: la de las 14:20 la abrió el dueño desde el teléfono con otro título, tomó el candado y
 // B25 no la vio): la sesión de TRABAJO es la que tiene el candado de código vivo (candado.js), se llame como se llame.
 function tieneCandado(root, sesion) {

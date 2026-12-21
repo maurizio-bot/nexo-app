@@ -77,6 +77,10 @@ try {
   const pr = fs.readFileSync(path.join(RAIZ, 'docs', 'PROMPT_EJECUTOR.md'), 'utf8'), cl = fs.readFileSync(path.join(RAIZ, 'CLAUDE.md'), 'utf8');
   r.R10 = tr.trimEnd().split('\n').length <= 20 && /^## S\b/m.test(tr) && /^## F\b/m.test(tr) && /SOLO CLAUDE\.md, su cola y docs\/TRASPASO\.md/.test(pr) && /docs\/TRASPASO\.md/.test(cl) && /al cerrar una tarea/i.test(pr);
   assert.ok(r.R10, 'R10: docs/TRASPASO.md, PROMPT_EJECUTOR.md o CLAUDE.md sin la regla nueva');
+  // R11: la ejecutora (FRENTE = S|F) no lee transcripciones de la sesión anterior, y el gancho está registrado
+  const GS = require('./gancho_sesiones'), le = { tool_name: 'mcp__claude-code-remote__list_events', transcript_path: transcripcion(t0) };
+  const regS = (st.hooks.PreToolUse || []).some((h) => new RegExp('^(?:' + h.matcher + ')$').test(le.tool_name) && h.hooks.some((x) => /gancho_sesiones\.js/.test(x.command)));
+  r.R11 = !!(GS.decidir(le) && GS.decidir(le).no) && regS; assert.ok(r.R11, 'R11: la ejecutora puede leer la transcripción de la anterior');
   r.resultado = 'OK';
 } catch (e) { r.porque = e.message; }
 console.log('GANCHORELEVO ' + JSON.stringify(r));
