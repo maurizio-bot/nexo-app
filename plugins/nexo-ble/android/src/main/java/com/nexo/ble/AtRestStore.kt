@@ -67,7 +67,12 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             return h.contentEquals(MAGIC) || h.contentEquals(MAGIC2) }
         /** Cifrado activado aquí: la preferencia «dek» O datos cifrados en disco (una vez visto, se queda: solo pasa de 0 a 1). */
         private val vistoCifrado = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
-        fun activado(prefDek: Boolean, dir: File): Boolean = prefDek || dir.absolutePath in vistoCifrado || hayCifrado(dir).also { if (it) vistoCifrado.add(dir.absolutePath) }
+        /** Revisión en frío V-2 (h1): una carpeta apartada tras «Empezar de nuevo» también es «activado» (en disco, vale para todos los
+         *  procesos y tras reiniciar): si la DEK nueva no se crea, o quien escribe no tiene clave, se falla cerrado y nada va en claro. */
+        fun activado(prefDek: Boolean, dir: File): Boolean = prefDek || dir.absolutePath in vistoCifrado || (hayCifrado(dir) || hayApartado(dir)).also { if (it) vistoCifrado.add(dir.absolutePath) }
+        fun hayApartado(dir: File): Boolean = (dir.listFiles() ?: emptyArray()).any { it.isDirectory && it.name.startsWith("at_rest_perdido_") }
+        /** Solo pruebas: lo que vería otro proceso (o la app tras reiniciar), sin lo visto en memoria. */
+        fun olvidarVisto(dir: File) { vistoCifrado.remove(dir.absolutePath) }
         /** P7·S-4 a (v2 validador, (2) revisora): el Keystore que lanza de forma TRANSITORIA (ocupado, servicio reiniciándose) se reintenta
          *  3 veces con espera corta (≤ 2 s en total) antes de fallar cerrado; una llave invalidada para siempre no se reintenta. */
         val ESPERAS_KS = longArrayOf(250, 750)
@@ -93,7 +98,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             val dest = File(dir, "at_rest_perdido_$ts"); dest.mkdirs()
             (dir.listFiles() ?: emptyArray()).filter { f -> f.isFile && (f.name.startsWith("nexo_") || f.name == AtRestManifiesto.NOMBRE || f.name == AtRestManifiesto.BAK) }
                 .forEach { f -> val to = File(dest, f.name); if (!f.renameTo(to)) { f.copyTo(to, overwrite = true); f.delete() } }
-            vistoCifrado.remove(dir.absolutePath)
+            vistoCifrado.add(dir.absolutePath) // h1: sigue exigiendo cifrado (puedeCrearDek mira solo hayCifrado: la DEK nueva se crea)
             return dest
         }
 
