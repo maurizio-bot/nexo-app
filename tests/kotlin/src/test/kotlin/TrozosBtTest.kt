@@ -41,6 +41,23 @@ class TrozosBtTest {
         assertTrue(enteros.isEmpty(), "el 1 ya no está en disco"); llega("aa", ana, "m1", 1, 3)
         assertEquals(1, enteros.size); assertEquals(3, b.trozosDe("m1", ana).size)
     }
+    // La app dice que guardó lo que se le dio (rxGuardado) con otra vez trozos llegando sin ella: lo que se quita ya no está en disco
+    @Test fun laAppQuitaLoSuyoAMedias_noSeConfirmaLoQueYaNoEsta() {
+        llega("aa", ana, "m1", 0, 3); llega("aa", ana, "m1", 1, 3); b.guardaTodo()
+        val marca = b.da().second
+        // congelada otra vez: retoma lo que hay en disco, y entonces llega el «ya lo guardé» de antes
+        val otra = TrozosBt(b::addTrozos, b::trozosDe, { f, m, x, s, y -> b.cabe(f, m, x, s, y) }, { l, j -> salio.add(l to JSONObject(j)) },
+            { l, i -> enteros.add(l + "|" + i.from) }, { _, f -> f() }, { _, _ -> }, { t }, b::vez)
+        fun manda(i: Int) = otra.llega("aa", JSONObject().put("v", 1).put("t", "f").put("m", "m1").put("i", i).put("n", 3).put("a", "a").put("d", "QUJD").toString(),
+            if (i == 0) BgInbox.Info(BgInbox.Kind.NOTIFY_ONLY, ana, "m1", false, "image") else null, i == 0)
+        manda(0); b.guardado(marca); salio.clear()
+        manda(2)
+        assertTrue(enteros.isEmpty(), "0 y 1 ya no están en disco"); assertTrue(salio.none { it.second.has("f") })
+        assertEquals("0", salio.last().second.getString("r"), "pide el primero")
+        manda(0); manda(1); manda(2)
+        assertEquals(1, enteros.size); assertEquals(3, b.trozosDe("m1", ana).size)
+    }
+    private fun BgInbox.guardaTodo() { assertEquals(2, trozosDe("m1", ana).size) }
     private fun BgInbox.guardaVacio() { drain() } // el buzón soltó lo que quedó a medias
     @Test fun laAppSabeQueIntentoEstaEntero() {
         llega("aa", ana, "m1", 0, 2); llega("aa", ana, "m1", 1, 2); llega("aa", ana, "m2", 0, 2); b.add("aa", """{"v":1}""")

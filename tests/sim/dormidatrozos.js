@@ -29,6 +29,12 @@ function instrument(native, pl, who) {
   const oS = pl.saveToFile;
   pl.saveToFile = (a) => { const len = String((a && a.content) || '').length; return oS(a); };
 }
+// Un teléfono lento al abrir (descifrar el archivo le cuesta 3 s): cuando la app dice «ya lo guardé», ¿el archivo está en su disco?
+function lenta(win, native, pl) {
+  const s = win.crypto.subtle, de = s.decrypt.bind(s), g = pl.rxGuardado;
+  s.decrypt = async (a, k, d) => { if ((d.byteLength || 0) > 20000) await sleep(3000); return de(a, k, d); };
+  pl.rxGuardado = (a) => { if (a && a.caja) native.lenta.push(Array.from(native.files.values()).includes(native.espera)); return g(a); };
+}
 async function boot(name, native) {
   native.listeners = new Map();
   const vc = new VirtualConsole();
@@ -37,7 +43,7 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
-      const pl = native.plugin(); instrument(native, pl, name);
+      const pl = native.plugin(); instrument(native, pl, name); if (native.lenta) lenta(win, native, pl);
       win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
     },
   });
@@ -87,7 +93,7 @@ async function caso() {
     if (await waitFor(async () => logs.some((l) => /\[A\] log: \[WIFI\] Conectado con .* por Wi-Fi \(comprobado\)/.test(l)), 60000) === null) return Object.assign(r, { ok: false, error: 'sin Wi-Fi' });
   }
   if (CASO === 'intento') return intento(r, { radio, nA, nB, A, B, idA, idB });
-  if (CASO === 'cerrada') { B.win.close(); nB.destroyActivity(); await sleep(500); }
+  if (CASO === 'cerrada' || CASO === 'lenta') { B.win.close(); nB.destroyActivity(); await sleep(500); }
   else {
     nB.setAppActive(false);
     if (CASO !== 'viva') { nB.setFrozen(true); const bi = B.win.bleInterface; B.win.clearInterval(bi._supervisorTimer); bi._supervisorTimer = null; }
@@ -102,15 +108,16 @@ async function caso() {
   if (CASO === 'wifi') r.por_wifi = (nA.stats.lanOut || 0) > lan0;
   if (CASO === 'viva') { await sleep(3000); r.buzon = (nB.bgInbox || []).length; }
   // Android mata el proceso (lo que esperaba la app congelada se pierde) y A ya no está para reenviar
-  if (CASO !== 'cerrada') { B.win.close(); nB.frozenQ = []; nB.destroyActivity(); nB.setFrozen(false); nB.frozenQ = []; }
+  if (CASO !== 'cerrada' && CASO !== 'lenta') { B.win.close(); nB.frozenQ = []; nB.destroyActivity(); nB.setFrozen(false); nB.frozenQ = []; }
   A.win.close(); nA.setWifi(null); nA.destroyActivity(); nA.radioOff = true; radio.phones = radio.phones.filter((p) => p !== nA);
-  await sleep(1000); nB.setAppActive(true); nB.load(); B = await boot('B', nB);
+  await sleep(1000); if (CASO === 'lenta') { nB.lenta = []; nB.espera = datos.toString('base64'); } nB.setAppActive(true); nB.load(); B = await boot('B', nB);
   const suyos = async () => (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && esArchivo(m));
   r.E2_esta_s = await waitFor(async () => (await suyos()).length > 0, 12000);
+  if (CASO === 'lenta') { await waitFor(() => nB.lenta.length > 0, 20000); r.guardado_al_confirmar = nB.lenta; }
   await sleep(1500); const l = await suyos(); r.E2_copias = l.length;
   r.E2_entero = !!l[0] && (l[0].attachmentPayload || nB.files.get(l[0].attachmentRef)) === datos.toString('base64');
   r.errores = logs.filter((x) => / error: /.test(x) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(x)).slice(0, 5);
-  r.ok = r.E1_entregado_s !== null && r.E2_esta_s !== null && r.E2_copias === 1 && r.E2_entero && !r.errores.length && (CASO !== 'wifi' || r.por_wifi) && (CASO !== 'viva' || r.buzon === 0);
+  r.ok = r.E1_entregado_s !== null && r.E2_esta_s !== null && r.E2_copias === 1 && r.E2_entero && !r.errores.length && (CASO !== 'wifi' || r.por_wifi) && (CASO !== 'viva' || r.buzon === 0) && (CASO !== 'lenta' || (nB.lenta.length > 0 && nB.lenta.every(Boolean)));
   return r;
 }
 // B recibía con la app a la vista y se congela a medias; A se reinicia (intento nuevo, otra marca) y el nativo de B lo guarda y da la ✓✓.
@@ -146,7 +153,7 @@ if (CASO) {
   });
 } else {
   const { spawn } = require('child_process');
-  Promise.all(['cerrada', 'dormida', 'wifi', 'viva', 'intento'].map((c) => new Promise((fin) => {
+  Promise.all(['cerrada', 'dormida', 'wifi', 'viva', 'intento', 'lenta'].map((c) => new Promise((fin) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', () => { const l = sal.split('\n').find((x) => x.startsWith('CASO ')); fin(l ? JSON.parse(l.slice(5)) : { caso: c, ok: false, error: 'sin resultado' }); });
