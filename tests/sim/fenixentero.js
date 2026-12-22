@@ -114,6 +114,9 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   const llave = (x) => { const c = P[x].win.vaultLoadContacts().find((k) => String(k.nexoId).toLowerCase() === idA) || {}; return c.publicKey === pubN; };
   r.acepta_cerca_s = await waitFor(() => llave('B'), 60000); ok.acepta_el_de_cerca = llave('B');
   if (caso === 'a') { r.aceptan_lejos_s = await waitFor(() => ['C', 'D', 'E'].every(llave), 60000); ok.aceptan_los_de_lejos = ['C', 'D', 'E'].every(llave); r.lejos = ['C', 'D', 'E'].filter(llave).join(''); }
+  const ficha = (x) => P[x].win.vaultLoadContacts().find((k) => String(k.nexoId).toLowerCase() === idA) || {};
+  // el mismo registro llega varias veces a la vez (suelto y dentro del aviso): la llave de antes que queda apuntada es la de antes de verdad
+  ok.guardan_la_llave_de_antes = contacts.every((x) => (ficha(x).fe || {}).prevIk === pubA);
   const tiene = async (p, con, t) => (await p.win.vaultLoadMessages(con)).some((m) => m.content === t);
   const manda = async (p, a, t) => { await openChatWith(p, a); await sendText(p, t); await closeChat(p); };
   await manda(N, 'B', 'soy yo B');
@@ -130,9 +133,12 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   click(P[quien].win, P[quien].win.document.querySelector('#nexo-fenix-aviso .fenix-nofue'));
   const fuera = (x) => { const d = json(nat[x], 'nexo_fenix_aviso.json') || {}; return !!(rd && d.rev && d.rev[idA] && d.rev[idA].rd.includes(rd)); };
   r.no_fue_el_s = await waitFor(() => contacts.every(fuera), 60000); r.fuera_en = contacts.filter(fuera).join(''); ok.no_fue_el_llega_a_todos = contacts.every(fuera);
+  // y vuelven a la llave de antes: el rechazo no deja puesta la del teléfono rechazado, y su registro ya no entra otra vez
+  ok.vuelve_la_llave_de_antes = (await waitFor(() => contacts.every((x) => ficha(x).publicKey === pubA), 20000)) !== null;
   ok.N_se_entera = (await waitFor(() => !!((json(nN, 'nexo_fenix_aviso.json') || {}).mine || {}).vetoed, 45000)) !== null;
   await manda(N, 'B', 'tras el no');
   await sleep(6000);
+  ok.y_sigue_la_de_antes = contacts.every((x) => ficha(x).publicKey === pubA);
   ok.B_ya_no_le_acepta = !(await tiene(P.B, idA, 'tras el no'));
 
   r.ok = ok; r.fallan = Object.keys(ok).filter((k) => ok[k] !== true);

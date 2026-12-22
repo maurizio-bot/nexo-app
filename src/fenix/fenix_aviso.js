@@ -112,7 +112,7 @@ export class FenixAviso {
       if (a) {
         var m = this.d.mine, to = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx).concat([m.nx]);
         for (var i = 0; i < to.length; i++) {
-          if (m.done[to[i]]) continue;
+          if (m.done[to[i]] && Date.now() - m.done[to[i]] < 20 * 3600000) continue; // a diario: su buzón solo mira hoy y ayer (quien ya lo vio lo ignora)
           // con el registro solo si va sellado (lleva la lista de guardianes): al contacto con clave, o a mi teléfono anterior con la suya
           var reg = this._miRegistro(), ct = this._contact(to[i]), sella = to[i] === m.nx ? (reg && reg.r.old.ik) : (ct && ct.publicKey);
           try { await net.sendFenix(to[i], { k: 'fa', p: Object.assign({ a: a }, sella ? reg : null) }, sella || undefined); m.done[to[i]] = Date.now(); } catch (e) { break; } // sin red: la próxima vuelta
@@ -125,7 +125,10 @@ export class FenixAviso {
         var o = this.d.out[j];
         for (var k = 0; k < o.to.length; k++) {
           if (o.done[o.to[k]]) continue;
-          try { await net.sendFenix(o.to[k], { k: 'fn', p: { v: o.v } }); o.done[o.to[k]] = Date.now(); } catch (e) { break; }
+          // el registro solo sellado; al teléfono rechazado, con SU llave (ya no es la del contacto)
+          var v1 = o.v, cv = this._contact(o.to[k]), sv = o.to[k] === o.v.o && o.v.r ? o.v.r.nw.ik : (cv && cv.publicKey);
+          if (!sv && v1.r) { v1 = Object.assign({}, v1); delete v1.r; }
+          try { await net.sendFenix(o.to[k], { k: 'fn', p: { v: v1 } }, sv || undefined); o.done[o.to[k]] = Date.now(); } catch (e) { break; }
         }
       }
       if (this.d.out.length) await this._save();
@@ -138,7 +141,7 @@ export class FenixAviso {
     var self = this;
     // SEG-0: el aviso lo firma la llave NUEVA: el registro que la hace buena viene dentro y se mira primero (con sus comprobaciones de
     // siempre), así no importa cuál llegue antes
-    self.init().then(function() { return self._registro(p.type === 'fa' ? p.r : p.v && p.v.r, dev); })
+    self.init().then(function() { return p.type === 'fa' ? self._registro(p.r, dev) : null; })
       .then(function() { return p.type === 'fa' ? self._onAviso(p.a, dev) : self._onVeto(p.v, dev); })
       .catch(function(e) { console.warn('[FENIX] ' + (e && e.message)); });
     return true;
@@ -149,7 +152,17 @@ export class FenixAviso {
     var e = this.fx && this.fx.ent;
     if (r && typeof r === 'object' && e && typeof e.conRegistro === 'function') await e.conRegistro(r, dev);
   }
-  async _onAviso(a, dev) {
+  // SEG-H: ¿la llave de ese registro es la de un teléfono ya rechazado?
+  llaveFuera(nx, ik) { var r = this.d.rev[_nid(nx)]; return !!(r && r.ik && r.ik.indexOf(ik) >= 0); }
+  // Entró su registro: los «No fue él» que esperaban se miran otra vez
+  async trasRegistro(nx) {
+    var l = this.d.vpend[nx] || [];
+    if (!l.length) return;
+    this.d.vpend[nx] = [];
+    for (var i = 0; i < l.length; i++) await this._onVeto(l[i], '');
+  }
+  // nk: la llave de un registro bueno que viene en el mismo paquete (de un «No fue él»: aún no es la del contacto)
+  async _onAviso(a, dev, nk) {
     if (!a || !_isNx(_nid(a.nx)) || typeof a.rs !== 'number' || !(a.rs > 0) || typeof a.ms !== 'number' || !_HEX32.test(a.rd || '') || !_SIG.test(a.sig || '')) return 'shape';
     var nx = _nid(a.nx), now = Date.now();
     if (nx === this.me()) {
@@ -167,10 +180,16 @@ export class FenixAviso {
     if (dev && !/^(net|lan)/i.test(String(dev))) fxRevNoteLink(nx, dev, a.rd); // llegó por un enlace de cerca: ese enlace es el teléfono nuevo
     var cur = this.d.seen[nx];
     if (cur && cur.rd === a.rd) return 'dup';
-    if (!(await _verify(c.publicKey, a.sig, fxAvisoBody(a)))) {
+    var fe = c.fe, ik = '';
+    if (await _verify(c.publicKey, a.sig, fxAvisoBody(a))) ik = fe && fe.st === 'ok' && fe.prevIk !== c.publicKey ? c.publicKey : '';
+    else if (nk && (await _verify(nk, a.sig, fxAvisoBody(a)))) ik = nk;
+    else {
       console.warn('[FENIX] Aviso de recuperación de ' + nx + ' sin firma de su llave de ahora: no se muestra'); return 'bad_sig';
     }
     this.d.seen[nx] = { rs: a.rs, rd: a.rd, at: now, until: now + _clampMs(a.ms), ms: a.ms, sig: a.sig };
+    if (ik) this.d.seen[nx].ik = ik; // la llave que estrenó ese teléfono
+    var rv = this.d.rev[nx];
+    if (rv && rv.rd.indexOf(a.rd) >= 0) { this.d.seen[nx].vetoed = now; await this._save(); await this._llaveRechazada(nx, ik); return 'rechazado'; } // ya se había dicho «No fue él»
     await this._save();
     var guardian = !!(this.fx && this.fx.store && this.fx.store.owners[nx]);
     console.log('[FENIX] ' + nx + ' recuperó su cuenta en otro teléfono' + (guardian ? ' (soy su guardián: puedo decir «No fue él»)' : ''));
@@ -274,12 +293,15 @@ export class FenixAviso {
     // SEG-H: un guardián solo puede rechazar un teléfono que anunció la recuperación. Sin su aviso (ni dentro ni recibido) se guarda y se
     // aplica cuando llegue; antes un identificador inventado dejaba a los dos sin internet
     if (v.k === 'g' && !(s && s.rd === v.rd)) {
-      if (v.a && v.a.rd === v.rd && _nid(v.a.nx) === o) await this._onAviso(v.a, '');
+      if (v.a && v.a.rd === v.rd && _nid(v.a.nx) === o) {
+        var nk = v.r && ent && typeof ent.llaveDe === 'function' && _nid(v.r.nx) === o ? await ent.llaveDe(v.r) : '';
+        await this._onAviso(v.a, '', nk);
+      }
       s = this.d.seen[o];
       if (!(s && s.rd === v.rd)) {
         // uno por guardián (el de otro no lo saca) y solo sus campos
         var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < 7 * 86400000; });
-        ve.push({ o: o, rs: v.rs, rd: v.rd, by: _nid(v.by), ts: v.ts, k: 'g', sig: v.sig, ros: { nx: v.ros.nx, ts: v.ros.ts, g: v.ros.g, cs: v.ros.cs, sig: v.ros.sig } });
+        ve.push({ o: o, rs: v.rs, rd: v.rd, by: _nid(v.by), ts: v.ts, k: 'g', sig: v.sig, ros: { nx: v.ros.nx, ts: v.ros.ts, g: v.ros.g, cs: v.ros.cs, sig: v.ros.sig }, a: v.a, r: v.r && JSON.stringify(v.r).length < 20000 ? v.r : undefined });
         this.d.vpend[o] = ve.slice(-20);
         await this._save();
         return 'sin_aviso';
@@ -289,13 +311,22 @@ export class FenixAviso {
     return (await this._apply(v)) ? 'applied' : 'dup';
   }
 
+  // La llave que estrenó un teléfono rechazado: su registro ya no entra y, si estaba puesta, se vuelve a la de antes
+  async _llaveRechazada(o, ik) {
+    var r = this.d.rev[o], en = this.fx && this.fx.ent;
+    if (!ik || !r) return;
+    if (!r.ik || r.ik.indexOf(ik) < 0) { r.ik = (r.ik || []).concat(ik).slice(-10); await this._save(); }
+    if (en && typeof en.rechazar === 'function') await en.rechazar(o, ik);
+  }
   async _apply(v) {
     var o = _nid(v.o), r = this.d.rev[o] = this.d.rev[o] || { rd: [], at: 0 };
     if (r.rd.indexOf(v.rd) >= 0) return false;
     r.rd.push(v.rd); r.rd = r.rd.slice(-10); r.at = Date.now(); r.by = _nid(v.by);
-    if (this.d.seen[o] && this.d.seen[o].rd === v.rd) this.d.seen[o].vetoed = r.at;
+    var sn = this.d.seen[o], ikF = sn && sn.rd === v.rd ? sn.ik : '';
+    if (sn && sn.rd === v.rd) sn.vetoed = r.at;
     fxRevLoad(this.d.rev);
     await this._save();
+    await this._llaveRechazada(o, ikF);
     try { if (this.ble && this.ble.net && typeof this.ble.net._bgConfig === 'function') this.ble.net._bgConfig(); } catch (e) {}
     var c = this._contact(o), bc = this._contact(r.by);
     console.warn('[FENIX] Ya no confío en el teléfono que recuperó la cuenta de ' + o + ' («No fue él» de ' + r.by + '): no le entrego ni le acepto mensajes');
