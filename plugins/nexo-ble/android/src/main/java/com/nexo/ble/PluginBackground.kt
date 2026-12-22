@@ -178,10 +178,11 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val ctx = appCtx ?: return
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
-    val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info)) // F-37: guardado y confirmado sin la app
+    val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
+    val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
     if (trozo && info.kind == BgInbox.Kind.IGNORE) return
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
-    nlog()?.add("INFO", "BT_CERRADA", "llega por Bluetooth: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
+    nlog()?.add("INFO", "BT_CERRADA", "llega por ${if (lan != null) "Wi-Fi" else "Bluetooth"}: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
     when (info.kind) {
         BgInbox.Kind.MESSAGE -> {
             if (!inbox().add(deviceId, json)) { Log.w("NEXO_REM", "Buzón lleno: mensaje de ${info.from} sin guardar"); return }
@@ -189,12 +190,12 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
             // 3087: el que llama colgó → deja de sonar ya
             if (info.callEnd.isNotEmpty() && MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)) nlog()?.add("INFO", "BT_CERRADA", "${info.from} colgó: la llamada deja de sonar")
             // Ronda 2763: una llamada suena como una llamada del teléfono (aviso con tono, Contestar / Rechazar)
-            if (info.call) callVia(info, deviceId, null)
+            if (info.call) callVia(info, deviceId.takeIf { lan == null }, lan)
             if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId)
             else if (!info.quiet) notifyMessage(ctx, info)
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
-        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId, null); notifyOnly(ctx, info) }
+        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan); notifyOnly(ctx, info) }
         BgInbox.Kind.IGNORE -> {}
     }
 }
@@ -264,6 +265,7 @@ private fun NexoBlePlugin.callVia(info: BgInbox.Info, deviceId: String?, lanNx: 
 }
 
 internal fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info) {
+    porLan(deviceId)?.let { sendDeliveredAckLan(it, info); return } // F-69
     val json = deliveredAckJson(info) ?: return
     sendChunkedOrSingle(normalizeMac(deviceId), deviceId, json)
 }
@@ -310,7 +312,7 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
 // La instancia vieja deja el Bluetooth a la nueva (paso 5: sus enlaces de cliente LISTOS ya los adoptó la nueva; aquí cierra los que
 // quedaron a medias; el servidor y el anuncio siguen en el proceso)
 private fun NexoBlePlugin.endClosedMode() {
-    closedMode = false
+    lanAlAbrir() // F-69: y closedMode = false
     trozosAlAbrir() // F-37
     retired = true
     cleanupAllConnections()

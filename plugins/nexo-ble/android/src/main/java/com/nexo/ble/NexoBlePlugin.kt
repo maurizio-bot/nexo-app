@@ -492,21 +492,21 @@ class NexoBlePlugin : Plugin() {
             callScreen(false, false)
             callFgs = callForeground(false)
         }
-        try { lanStopAll() } catch (e: Exception) {}
+        try { lanAlCerrar() } catch (e: Exception) {} // F-69: el Wi-Fi local sigue recibiendo con la app cerrada
         try { torStopAll() } catch (e: Exception) {}
         // R4 (auditoría 03-11): cerrar los escritores de archivos grandes que quedaron SIN terminar (fuga de descriptor +
         // un .enc a medias por cada id abandonado). bigWriters no se limpiaba al destruir; al cerrar el Activity la UI ya no
         // puede seguir alimentándolos (bigAppend viene del WebView), así que se abortan (cierra el FD y borra el parcial).
         try { if (bigWriters.isNotEmpty()) { remLog("INFO", "FILE_IO", "handleOnDestroy - cerrando ${bigWriters.size} escritor(es) de archivo grande sin terminar"); bigWriters.values.forEach { try { it.abort() } catch (e: Exception) {} }; bigWriters.clear() } } catch (e: Exception) {}
         // Ronda 2758: con permisos y el servidor en marcha, el Bluetooth sigue recibiendo con la app cerrada
-        if (bluetoothGattServer != null && appCtx != null && checkCoreBLEPermissions(appCtx!!)) {
+        if (appCtx != null && (lanHub != null || (bluetoothGattServer != null && checkCoreBLEPermissions(appCtx!!)))) { // F-69: o con el Wi-Fi local en marcha
             try { stopScanInternal() } catch (e: Exception) { }
             closedMode = true
             // paso 5: con la app cerrada esta instancia SIGUE llevando la máquina del enlace (la misma del proceso): los deseos de la
             // app caducan solos (T_WANT_TTL) y la bandeja nativa sigue sumando los suyos
             orphan = this
-            GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
-            remLog("INFO", "LIFECYCLE", "handleOnDestroy - el Bluetooth sigue recibiendo con la app cerrada")
+            if (bluetoothGattServer != null) GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
+            remLog("INFO", "LIFECYCLE", "handleOnDestroy - " + (if (bluetoothGattServer != null) "el Bluetooth" else "") + (if (lanHub != null) (if (bluetoothGattServer != null) " y " else "") + "el Wi-Fi local" else "") + " sigue recibiendo con la app cerrada")
             return
         }
         remLog("INFO", "LIFECYCLE", "handleOnDestroy - limpiando DUAL GATT")

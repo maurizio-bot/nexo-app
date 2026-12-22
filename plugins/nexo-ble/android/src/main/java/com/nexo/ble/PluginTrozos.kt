@@ -12,7 +12,7 @@ private fun NexoBlePlugin.trozosCerrada(): TrozosBt = cerrada.de(this) {
         guarda = { dev, from, l -> buzon.addTrozos(dev, from, l) },
         guardados = buzon::trozosDe,
         cabe = { from, m, marca, suyo, total -> buzon.cabe(from, m, marca, suyo, total) },
-        manda = { dev, json -> sendChunkedOrSingle(normalizeMac(dev), dev, json) },
+        manda = { dev, json -> porLan(dev)?.let { lanManda(it, json) } ?: sendChunkedOrSingle(normalizeMac(dev), dev, json) },
         entero = { dev, info -> sendDeliveredAck(dev, info) },
         luego = hilo::luego,
         log = { nivel, msg -> NexoBlePlugin.nativeLogShared?.add(nivel, "BT_CERRADA", msg) },
@@ -50,7 +50,7 @@ private fun NexoBlePlugin.trozosDormida(): TrozosDormida = dormida.de(this) {
         now = { android.os.SystemClock.elapsedRealtime() }
     ))
 }.decide
-private fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null
+internal fun porLan(link: String): String? = if (link.startsWith("lan:")) link.substring(4) else null
 internal fun NexoBlePlugin.trozoDormida(link: String, json: String, info: BgInbox.Info, sello: Boolean) {
     // por Wi-Fi, solo lo que manda el mismo contacto de esa conexión (como la confirmación, sendDeliveredAckLan)
     val suyo = porLan(link)?.let { it.equals(info.from, true) } ?: true

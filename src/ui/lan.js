@@ -28,7 +28,7 @@
  *   archivos van por ella con el mismo protocolo (cifrado, confirmaciones, reenvíos) que por Bluetooth.
  */
 import { e2eSealText, e2eOpenText, e2eOuterAd, e1Retired } from '../vault/e2e_proto.js';
-import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
+import { e2eMyPublicKey, e2eAckTag } from '../vault/e2e_crypto.js';
 import { lanToken3, ridEpoch, ridEpochSeconds } from './ble_rid.js';
 
 var TICK_MS = 4000;
@@ -122,7 +122,7 @@ export class LanLink {
       if (k3) { if (this._myKey3 !== k3 || this._myEp !== ep || !this._myToken) { this._myToken = await lanToken3(k3, ep); this._myEp = ep; this._myKey3 = k3; this._myDay = day; } }
       else if (this._myDay !== day || !this._myToken || this._myKey3) { this._myToken = await lanToken(myPk, day); this._myDay = day; this._myKey3 = null; this._myEp = null; }
       await this.refreshTokens();
-      var args = { nexoId: me, token: this._myToken, sweep: !!sweep };
+      var args = { nexoId: me, token: this._myToken, sweep: !!sweep, pk: myPk }; // pk (F-69): la marca del día la sigue calculando el nativo con la app cerrada
       if (k3) { args.key = k3; args.epochS = ridEpochSeconds(); }
       var r = await pl.lanStart(args);
       if (r && r.wifi && !this._announced) { this._announced = true; console.log('[WIFI] Buscando contactos en la misma red Wi-Fi'); }
@@ -267,7 +267,7 @@ export class LanLink {
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
-    l.up = true; l.verified = false; l.nonce = null; l.upAt = Date.now(); l.verifyAt = 0;
+    l.up = true; l.verified = false; l.nonce = null; l.retoN = null; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
@@ -368,7 +368,7 @@ export class LanLink {
     var nx = _nid(ev && ev.nx), l = this.links.get(nx), content = (ev && ev.content) || '';
     if (!l) return;
     var o = null;
-    if (content.charAt(0) === '{' && /"type":"l[pvw]"/.test(content)) { try { o = JSON.parse(content); } catch (e) { o = null; } }
+    if (content.charAt(0) === '{' && /"type":"(l[pvw]|or)"/.test(content)) { try { o = JSON.parse(content); } catch (e) { o = null; } }
     if (o && o.type === 'lp') return; // latido de builds anteriores (ahora es nativo)
     var me = _nid(this.ble && this.ble.localNexoId), ack = this.ble && this.ble.ackSystem;
     if (o && o.type === 'lv') {
@@ -389,34 +389,59 @@ export class LanLink {
       }
       return;
     }
+    if (o && o.type === 'or') { await this._retoOk(nx, l, o); return; }
     if (o && o.type === 'lw') {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
-          l.rechecking = 0;
-          l.verified = true;
-          try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
-          var again = l.routable;
-          l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
-          var recMs = this._noteRecovery(nx);
-          if (again) {
-            console.log('[WIFI] Wi-Fi con ' + nx + ' recuperado' + (recMs ? ' en ' + (recMs / 1000).toFixed(1) + ' s' : ''));
-          } else {
-            // 3235 (dueño 18-11: Wi-Fi local «de 0,2 a 88,5 s»): si la comprobación tardó, queda dicho por qué (su app dormida, toque a los
-            // cuántos s, cuántos intentos), para que el diagnóstico diga quién se retrasó
-            var vMs = l.upAt ? Date.now() - l.upAt : 0;
-            console.log('[WIFI] Conectado con ' + nx + ' por Wi-Fi (comprobado)' + (vMs > 8000 ? ' tras ' + (vMs / 1000).toFixed(1) + ' s' + (l.hid ? ' desde que esta app volvió a la vista' : '') + ': ' + (l.woke ? 'su app dormida (toque a los ' + ((l.wokeAt - l.upAt) / 1000).toFixed(1) + ' s)' : 'su app tardó en contestar') : ''));
-            try { if (l.upAt && typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('wifi', Date.now() - l.upAt); } catch (e) {} // 3081
-            if (this.ble && typeof this.ble._lanUp === 'function') this.ble._lanUp(nx);
-          }
+          this._comprobado(nx, l);
         }
       } catch (e) { console.warn('[WIFI] Respuesta de ' + nx + ' ilegible: ' + (e && e.message)); }
       return;
     }
     if (!l.verified) return; // nada más hasta comprobar quién es
     if (this.ble && typeof this.ble._onLanPayload === 'function') this.ble._onLanPayload(nx, content);
+  }
+
+  // La conexión es del contacto: ya es un camino
+  _comprobado(nx, l) {
+    l.rechecking = 0;
+    l.verified = true;
+    try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
+    var again = l.routable;
+    l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
+    var recMs = this._noteRecovery(nx);
+    if (again) {
+      console.log('[WIFI] Wi-Fi con ' + nx + ' recuperado' + (recMs ? ' en ' + (recMs / 1000).toFixed(1) + ' s' : ''));
+    } else {
+      // 3235 (dueño 18-11: Wi-Fi local «de 0,2 a 88,5 s»): si la comprobación tardó, queda dicho por qué (su app dormida, toque a los
+      // cuántos s, cuántos intentos), para que el diagnóstico diga quién se retrasó
+      var vMs = l.upAt ? Date.now() - l.upAt : 0;
+      console.log('[WIFI] Conectado con ' + nx + ' por Wi-Fi (comprobado)' + (vMs > 8000 ? ' tras ' + (vMs / 1000).toFixed(1) + ' s' + (l.hid ? ' desde que esta app volvió a la vista' : '') + ': ' + (l.woke ? 'su app dormida (toque a los ' + ((l.wokeAt - l.upAt) / 1000).toFixed(1) + ' s)' : 'su app tardó en contestar') : ''));
+      try { if (l.upAt && typeof window.NEXO_noteConnect === 'function') window.NEXO_noteConnect('wifi', Date.now() - l.upAt); } catch (e) {} // 3081
+      if (this.ble && typeof this.ble._lanUp === 'function') this.ble._lanUp(nx);
+    }
+  }
+
+  // F-69 (22-12): su nativo contesta el latido pero su app no la comprobación (cerrada, o dormida): se le pregunta al nativo con el reto 3A (el
+  // de la bandeja de salida, OutboxChallenge): devuelve un número al azar firmado con la clave de la pareja, que solo tiene el contacto. Lo que
+  // se mande sigue cifrado de extremo a extremo; con la app cerrada lo guarda, avisa y confirma el nativo.
+  _reto(nx, l) {
+    l.retoN = _rand(); l.retoAt = Date.now();
+    this._raw(nx, { v: 1, type: 'oc', n: l.retoN, from: _nid(this.ble && this.ble.localNexoId) });
+  }
+  async _retoOk(nx, l, o) {
+    var n = l.retoN, me = _nid(this.ble && this.ble.localNexoId), cs = (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : [];
+    if (!n || o.n !== n || _nid(o.from) !== nx || typeof o.a !== 'string' || !o.a || l.verified) return;
+    var c = cs.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.publicKey) return;
+    var a = await e2eAckTag(c.publicKey, 'or|' + n + '|' + nx + '|' + me);
+    if (!a || a !== o.a || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
+    l.retoN = null;
+    console.log('[WIFI] ' + nx + ': su app no contesta, pero su teléfono demostró quién es'); // i18n-ok: registro
+    this._comprobado(nx, l);
   }
 
   async _tick() {
@@ -435,6 +460,7 @@ export class LanLink {
       if (!l.verified) {
         var pq = q[nx], alive = !!(pq && pq.rtt >= 0 && pq.idle < BAD_IDLE_MS); // 2978: su nativo contesta el latido
         if (now - l.upAt > (alive ? VERIFY_ALIVE_LIMIT_MS : VERIFY_LIMIT_MS)) { console.warn('[WIFI] Conexión con "' + nx + '" sin comprobar' + (alive ? ' (su app no contestó en ' + Math.round(VERIFY_ALIVE_LIMIT_MS / 1000) + ' s)' : '') + ': se cierra'); self._giveUp(nx, 'sin comprobar'); return; }
+        if (alive && now - l.upAt > VERIFY_WAKE_MS && now - (l.retoAt || 0) > 10000) self._reto(nx, l); // F-69
         if (now - (l.verifyAt || 0) > 10000) self._verify(nx); // sin respuesta (p. ej. el otro aún no tenía nuestra clave)
         // 2978: conectado por Wi-Fi pero su app no contesta → está dormida: un toque FCM (frenado por par en net_link) la despierta
         if (!l.woke && alive && now - l.upAt > VERIFY_WAKE_MS && self.ble && self.ble.net && typeof self.ble.net.wakeFor === 'function') {
