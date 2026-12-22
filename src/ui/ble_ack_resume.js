@@ -270,7 +270,8 @@ export const ackResume = {
       return;
     }
     // Ronda 2768 (seguridad): sin cifrar y dice ser de un contacto: lo escribió otro (ver ble_messages._prePayload)
-    if (!wasE2e && self._plainFromContact(meta.fr || senderId)) { if (done) done(true); console.warn('[E2E] Texto largo sin cifrar que dice ser de ' + _normId(meta.fr || senderId) + ': descartado'); return; }
+    // SEG-M5 (22-12): ni de un contacto ni de nadie, y SIN confirmarlo: confirmado, su id quedaba como «ya recibido» y el de verdad se perdía
+    if (!wasE2e) { if (done) done(false); console.warn('[E2E] Texto largo sin cifrar que dice ser de ' + _normId(meta.fr || senderId) + ': descartado'); return; }
     // 3177 (prueba de ciudad 17-11): un PUNTERO al buzón de archivos (foto de grupo: su sobre es largo y por Bluetooth llega por trozos)
     // se baja antes de guardarse, igual que por el camino corto (ble_receive._routeBlobPointer). Antes se guardaba la foto rota ('ptr').
     var bi = self.ble, fromP = meta.fr || senderId, midP = msgId || meta.msgId, viaHop = Number(meta.hp) > 0;
@@ -377,7 +378,8 @@ export const ackResume = {
     try {
       var m = meta || {};
       var sender = m.senderNexoId || m.fromNexoId || m.fr || null;
-      if (!wasE2e && self._plainFromContact(sender) && !(m.type === 'fenix' && _fxC1File(data))) { listo(); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
+      // SEG-M5: igual que el texto. De un trozo de recuperación sin cifrar (Fénix), solo con un id de los suyos (fx…), nunca el de un mensaje
+      if (!wasE2e && !(m.type === 'fenix' && /^fx[a-z]?_/.test(String(fileId)) && (!self._plainFromContact(sender) || _fxC1File(data)))) { if (done) done(false); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
       // Fénix: fragmentos y respuestas de recuperación (no son mensajes del chat)
       // 3448 (x2): abierto E2E → el emisor es el de la clave que lo abrió (m.fr primero, como al abrir), nunca otro campo de la cabecera
       if (m.type === 'fenix') { listo(); if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true); return; }
