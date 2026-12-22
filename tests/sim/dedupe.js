@@ -41,7 +41,7 @@ const { importSrc } = require('./srcmod');
   // --- 2) trozo BLE tardío de un msgId ya recibido por otra vía → NO reabre buffer; acusa recibo ---
   {
     const { ack, ble, finalAcks } = mkAck();
-    ble._receivedMessageIds.add('msgY'); // ya llegó entero por internet/Jump/BLE corto
+    ble._receivedMessageIds.add('nxb0000002|msgY'); // ya llegó entero por internet/Jump/BLE corto
     ack._handleIncomingChunk('net:nxb0000002', { m: 'msgY', i: 0, n: 3, d: 'abc', fr: 'nxb0000002' }, 'c', Date.now());
     r.tardio_no_reabre = ack.incomingBuffers.has('msgY') === false;
     r.tardio_acusa = finalAcks.some((f) => f.m === 'msgY');
