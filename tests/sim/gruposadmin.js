@@ -330,6 +330,8 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   r.D_ve_a_B_creador = await wait(() => st(D, gid).cr === id(B), 60);
 
   // 11. Grupo viejo (sin estado): como antes; después, el primer cambio firmado
+  // S-26: con UNION_TARDE=1 el «Se unió» de C sale 2,5 s tarde (máquina cargada, como en las coberturas 3588 y 3630)
+  if (process.env.UNION_TARDE) { const gc = gsOf(C), enviar = gc.sendText; gc.sendText = function (...a) { if (/"gj":1/.test(String(a[1]))) { setTimeout(() => enviar.apply(gc, a), 2500); return null; } return enviar.apply(gc, a); }; }
   const g2 = gsOf(A).create('Viejo', [id(B), id(C)]).id;
   A.win.NEXO_sendGroupText(g2, JSON.stringify({ type: 'nexo_txt', t: '👥 Creó el grupo «Viejo»' }), 'creó');
   r.viejo_en_B = await wait(() => !!gsOf(B).get(g2) && !gsOf(B).get(g2).s, 60);
