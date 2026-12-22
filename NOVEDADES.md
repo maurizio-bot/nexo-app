@@ -41,7 +41,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Sans internet, avec l'app ouverte, Nexbeat cherche tes contacts en Bluetooth et se connecte quand ils sont proches, même sans messages en attente.
 - En ouvrant depuis une notification ou en partageant au démarrage, l'app attend que ton identité soit prête.
 - L'avis de message volumineux s'affiche à l'envoi, plus à l'ouverture ; un long texte non remis après 24 heures n'est plus renvoyé tout seul.
-- Internet : moins de tentatives répétées de la copie en boîte et des serveurs qui ne répondent pas.
+- Internet : moins de tentatives répétées (copie en boîte, serveurs muets).
 </fr-FR>
 <!-- /APK -->
 
