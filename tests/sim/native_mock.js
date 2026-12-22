@@ -541,9 +541,9 @@ class NativePhone {
         else this.stats.serverKept = (this.stats.serverKept || 0) + (this.serverConnected.has(norm(p.initAddress)) ? 1 : 0);
       });
       this.pendingQueue.clear(); this.buffers.clear(); this.writeQ = new Map();
-      const box = this.bgInbox || []; this.bgInbox = [];
+      const box = this._boxTake();
       if (!this.retained) this.retained = new Map();
-      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x) => ({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true })) /* Kotlin 2767: con la hora a la que llegó */));
+      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x, i) => Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true }, this._boxFin(box, i))) /* Kotlin 2767: con la hora a la que llegó */));
       this.stats.closedDelivered = (this.stats.closedDelivered || 0) + box.length;
     }
     // Android reinicia el anuncio al reabrir la app: dirección aleatoria nueva (opts.rotateOnRestart)
@@ -1032,10 +1032,29 @@ class NativePhone {
     if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
     return true;
   }
+  // F-73 (Kotlin LoDado): ¿lo entregado a la app espera en disco a que ella diga que lo guardó? Se lee del Kotlin, como lanGuarda
+  static confirma() {
+    if (NativePhone._confirma === undefined) {
+      const kt = require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8');
+      NativePhone._confirma = /@PluginMethod fun rxGuardado\(/.test(kt);
+    }
+    return NativePhone._confirma;
+  }
+  _boxTake() {
+    const box = (this.bgInbox || []).slice();
+    if (!NativePhone.confirma()) this.bgInbox = [];
+    return box;
+  }
+  _boxFin(box, i) { return NativePhone.confirma() && i === box.length - 1 ? { caja: (this._boxBase || 0) + box.length } : {}; }
+  _rxGuardado(a) {
+    const quita = (lista, base, tok) => { const n = Math.max(0, Math.min((this[lista] || []).length, (Number(tok) || 0) - (this[base] || 0))); if (n) { this[lista] = this[lista].slice(n); this[base] = (this[base] || 0) + n; } };
+    if (a && a.caja) quita('bgInbox', '_boxBase', a.caja);
+    if (a && a.red) quita('netBgInbox', '_netBase', a.red);
+  }
   _frozenDeliver() {
     if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
-    const box = this.bgInbox; this.bgInbox = [];
-    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }));
+    const box = this._boxTake();
+    box.forEach((x, i) => this.emit('onPayloadReceived', Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }, this._boxFin(box, i))));
   }
   _bgNotify(json, fromAddress, lanNx) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
@@ -2413,7 +2432,9 @@ class NativePhone {
       // 3033: lo recibido en segundo plano para la app (la prueba lo pone en self.netBgInbox; NetBg.drainForApp en Kotlin)
       // 3207: solicitudes de contacto de cerca: la batería acepta sola (como antes del cambio); opts.nearAutoAccept === false la apaga
       simNearAutoAccept: wrap('simNearAutoAccept', (c) => { c.resolve({ on: self.opts.nearAutoAccept !== false }); }),
-      netBgDrain: wrap('netBgDrain', (c) => { const ev = self.netBgInbox || [], gaps = self.netBgGaps || {}; self.netBgInbox = []; self.netBgGaps = {}; c.resolve({ events: ev, gaps: gaps }); }), // 3205: gaps = relés que la escucha nativa soltó con datos → desde cuándo
+      netBgDrain: wrap('netBgDrain', (c) => { const ev = (self.netBgInbox || []).slice(), gaps = self.netBgGaps || {}, conf = NativePhone.confirma(); if (!conf) self.netBgInbox = []; self.netBgGaps = {}; c.resolve(Object.assign({ events: ev, gaps: gaps }, conf ? { red: (self._netBase || 0) + ev.length } : {})); }),
+      rxGuardado: wrap('rxGuardado', (c, a) => { self._rxGuardado(a); c.resolve({}); }), // F-73
+      // 3205: gaps = relés que la escucha nativa soltó con datos → desde cuándo
       // 3268 (fase 3, COLA 29; Kotlin NetOutbox + netOutboxSetImpl): la app deja la lista ENTERA de sus textos pendientes ya cifrados
       // (reemplaza a la anterior; lo que no cuadra se salta, como NetOutbox.valid). Subirlos a los relés: netbg_mock.pumpOutbox
       netOutboxSet: wrap('netOutboxSet', (c, a) => {
