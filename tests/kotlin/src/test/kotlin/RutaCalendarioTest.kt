@@ -31,7 +31,7 @@ class RutaCalendarioTest {
     @Test fun sinAckMs() { val a = v.getJSONArray("sinAckMs"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(1), RutaCalendario.sinAckMs(c.getLong(0)), c.toString()) } }
     // Grande 14 E3: el respaldo (red de seguridad de entrega) como paso del calendario
     @Test fun respaldoApunta() { val a = v.getJSONArray("respaldoApunta"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getBoolean(3), RutaCalendario.respaldoApunta(c.getBoolean(0), c.getBoolean(1), c.getBoolean(2)), c.toString()) } }
-    @Test fun respaldoReintentoAt() { val a = v.getJSONArray("respaldoReintentoAt"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(3), RutaCalendario.respaldoReintentoAt(c.getInt(0), c.getLong(1), c.getDouble(2)), c.toString()) } }
+    @Test fun respaldoReintentoAt() { val a = v.getJSONArray("respaldoReintentoAt"); for (i in 0 until a.length()) { val c = a.getJSONArray(i); assertEquals(c.getLong(4), RutaCalendario.respaldoReintentoAt(c.getInt(0), c.getLong(1), c.getDouble(2), c.getInt(3)), c.toString()) } } // F-17 S2: [n, now, r, usados, at]
     @Test fun cabeSobre() { val a = v.getJSONArray("cabeSobre"); for (i in 0 until a.length()) { val c = a.getJSONObject(i); assertEquals(c.getBoolean("out"), RutaCalendario.cabeSobre(longs(c.getJSONArray("salidas")), c.getLong("now")), c.toString()) } }
     @Test fun juntar() {
         val a = v.getJSONArray("juntar")

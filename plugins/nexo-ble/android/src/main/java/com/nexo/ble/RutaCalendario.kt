@@ -49,7 +49,12 @@ object RutaCalendario {
     // Grande 14 E3 (vectores respaldoApunta/respaldoReintentoAt): el respaldo por el buzón a los 10 s sin ✓✓, como paso del calendario
     const val RESPALDO_MS = 10_000L
     fun respaldoApunta(oculto: Boolean, llamada: Boolean, entregado: Boolean): Boolean = !oculto && !llamada && !entregado
-    fun respaldoReintentoAt(n: Int, now: Long, r: Double): Long = now + Math.max(1L, espera(BASE_TEXTO_MS, n, r))
+    // F-17 S2 (= calendario.js respaldoReintentoAt): con `usados` ≥ TOPE_HORA salidas de ese mensaje en la última hora, modo lento; si no,
+    // un suelo que se dobla (RESPALDO_MS, 2×, 4×… tope TECHO_MS) más el azar de siempre. Antes: now + azar(0, 2 s·2^n) → ráfaga
+    fun respaldoReintentoAt(n: Int, now: Long, r: Double, usados: Int): Long {
+        val s = siguienteTrasFallo("TEXTO", n, usados, now, r)
+        return if (s.lento) s.at else s.at + Math.min(TECHO_MS.toDouble(), RESPALDO_MS * Math.pow(2.0, (Math.max(1, n) - 1).toDouble())).toLong()
+    }
     fun cabeSobre(salidas: List<Long>, now: Long): Boolean = salidas.count { now - it < 60_000L } < SOBRES_MIN
     fun juntar(lista: List<Item>): List<List<String>> {
         val out = ArrayList<MutableList<String>>(); val abiertos = HashMap<String, Pair<MutableList<String>, IntArray>>()

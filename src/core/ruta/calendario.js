@@ -54,9 +54,15 @@ export function juntar(lista) {
 }
 
 // 14 E3 (gemelo en RutaCalendario.kt, vectores respaldoApunta/respaldoReintentoAt): ¿se apunta el respaldo? (no ocultos, ni ofertas de
-// llamada, ni lo ya entregado) y cuándo vuelve tras un buzón fallido (espera creciente de texto, al menos 1 ms)
+// llamada, ni lo ya entregado) y cuándo vuelve tras un buzón fallido.
+// F-17 S2 (diagnóstico real: la red de seguridad del MISMO mensaje salió 6 veces en 25 s): antes era now + azar(0, 2 s·2^n), sin suelo
+// ni tope → n = 1..5 cabían en segundos. Ahora, como los textos (siguienteTrasFallo): con `usados` ≥ TOPE_HORA salidas de ese mensaje
+// en la última hora, modo lento (LENTO_MS); si no, un SUELO que se dobla (RESPALDO_MS, 2×, 4×… tope TECHO_MS) más el azar de siempre.
 export function respaldoApunta(oculto, llamada, entregado) { return !oculto && !llamada && !entregado; }
-export function respaldoReintentoAt(n, now, r) { return now + Math.max(1, espera(CAL.BASE_TEXTO_MS, n, r)); }
+export function respaldoReintentoAt(n, now, r, usados) {
+  var s = siguienteTrasFallo('TEXTO', n, usados || 0, now, r);
+  return s.lento ? s.at : s.at + Math.min(CAL.TECHO_MS, CAL.RESPALDO_MS * Math.pow(2, Math.max(1, n || 0) - 1));
+}
 
 // 14 E5b (gemelo en RutaCalendario.kt, vectores esperaNet/esperaBle): las esperas de la bandeja nativa (NetOutbox) hacia los relés y hacia
 // Bluetooth, con los valores de siempre (sin TOPE_HORA ni TECHO) y azar SOLO hacia abajo: espera·(0,9+0,1·r), r ∈ [0,1), mínimo 1 s. Así
@@ -110,6 +116,7 @@ export function Calendario(opts) {
   this.salidas = {};      // nx → [at de sobres] (cupo por contacto)
   this.resp = new Map();  // 14 E3: msgId → { msgId, nx, seq, respaldoAt, n } (respaldo por el buzón pendiente)
   this.respFuera = new Map(); // los que salieron y esperan su resultado (para el reintento si el buzón falla)
+  this.respHecho = new Map(); // F-17 S2: msgId → hora en que su respaldo salió BIEN por el buzón (memoria corta, ≤ RESP_HECHO_MAX)
 }
 Calendario.prototype._d = function(e) { e.por = e.por || this.quien; var k = e.msgId + '|' + e.ev + '|' + e.at + '|' + (e.carril || ''); if (this.vistos[k]) return; this.vistos[k] = 1; this.diario.push(e); };
 
@@ -228,7 +235,7 @@ Calendario.prototype.toques = function(now) {
   return out;
 };
 Calendario.prototype.acuse = function(id, now, leido) {
-  this.resp.delete(id); this.respFuera.delete(id);
+  this.resp.delete(id); this.respFuera.delete(id); this.respHecho.delete(id);
   var r = this.m.get(id); if (!r) return false;
   if (r.estado !== 'LEIDO') { r.estado = leido ? 'LEIDO' : 'ENTREGADO'; r.entregadoAt = r.entregadoAt || now; r.proximoAt = Infinity; r.toqueAt = Infinity; r.plazoAt = Infinity; }
   this._d({ msgId: id, ev: leido ? 'leido' : 'acuse', at: now });
@@ -248,7 +255,7 @@ Calendario.prototype.unir = function(diario) {
     var k = e.msgId + '|' + e.ev + '|' + e.at + '|' + (e.carril || ''); if (self.vistos[k]) return;
     self.vistos[k] = 1; self.diario.push(e); n++;
     // 14 E3: el respaldo que ya hizo el otro ejecutor (o un ✓✓) no se repite aquí
-    if (e.ev === 'respaldo' || e.ev === 'acuse' || e.ev === 'leido') { self.resp.delete(e.msgId); if (e.ev !== 'respaldo') self.respFuera.delete(e.msgId); }
+    if (e.ev === 'respaldo' || e.ev === 'acuse' || e.ev === 'leido') { self.resp.delete(e.msgId); if (e.ev !== 'respaldo') { self.respFuera.delete(e.msgId); self.respHecho.delete(e.msgId); } }
     var r = self.m.get(e.msgId);
     if (e.ev === 'crear' && !r) { r = self.crear({ msgId: e.msgId, nx: e.nx, tipo: e.tipo, chars: e.chars }, e.at); return; }
     if (!r) return;
@@ -274,9 +281,20 @@ Calendario.prototype.respaldo = function(o, now) {
   if (o.tipo === 'ARCHIVO') {
     x.tipo = 'ARCHIVO'; x.espera = Math.max(sinAckMs(o.p90), CAL.RESPALDO_MS); x.iniAt = now; x.respaldoAt = now + x.espera;
     x.total = o.total || 0; x.conf = o.conf || 0; x.hist = [{ at: now, conf: x.conf }];
+  } else {
+    // F-17 S2: su copia ya salió BIEN por el buzón hace poco y un reenvío vuelve a pedirla: no sale otra de inmediato (el buzón ya la
+    // tiene); se apunta para LENTO_MS después de aquella (si sigue sin ✓✓ vuelve a salir: el camino no se cierra, se espacia)
+    var h = this.respHecho.get(o.msgId);
+    if (typeof h === 'number' && now - h < CAL.LENTO_MS && now >= h) x.respaldoAt = Math.max(x.respaldoAt, h + CAL.LENTO_MS);
+    else if (h !== undefined) this.respHecho.delete(o.msgId);
   }
   this.resp.set(o.msgId, x);
   return true;
+};
+var RESP_HECHO_MAX = 300, RESP_SAL_MAX = 8;
+Calendario.prototype._respHecho = function(id, now) {
+  this.respHecho.delete(id); this.respHecho.set(id, now);
+  while (this.respHecho.size > RESP_HECHO_MAX) this.respHecho.delete(this.respHecho.keys().next().value);
 };
 // 14 E4a (cond. 6 del validador 91782cf): el ACK de un flujo de archivo corre el plazo SOLO si mueve lo confirmado, y nunca para siempre:
 // si en la ventana de RESPALDO_VENTANA_MS el ritmo confirmado da un final estimado peor que el del otro camino (`altMs`, lo que tardaría
@@ -313,6 +331,7 @@ Calendario.prototype.respaldos = function(now) {
     if (!cabeSobre(s, now)) return;
     s.push(now); while (s.length > 50) s.shift();
     self.resp.delete(x.msgId); x.fueraAt = now; self.respFuera.set(x.msgId, x);
+    (x.sal || (x.sal = [])).push(now); while (x.sal.length > RESP_SAL_MAX) x.sal.shift(); // F-17 S2: sus salidas, para el tope por hora
     self._d({ msgId: x.msgId, ev: 'respaldo', at: now, nx: x.nx });
     out.push(x.tipo ? { msgId: x.msgId, nx: x.nx, seq: x.seq, tipo: x.tipo } : { msgId: x.msgId, nx: x.nx, seq: x.seq });
   });
@@ -323,12 +342,19 @@ Calendario.prototype.respaldos = function(now) {
 // vivo): devuelve también su hueco del cupo del contacto (antes ocupaba 1 de los SOBRES_MIN de los textos de E3 sin haber salido nada)
 Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
   var x = this.respFuera.get(id);
-  if (!x) { if (ok && this.resp.has(id) && this.resp.get(id).n > 0) this.resp.delete(id); return false; } // bien, pero tarde (ya contado como fallo)
+  if (!x) { // bien, pero tarde (ya contado como fallo)
+    if (ok && this.resp.has(id) && this.resp.get(id).n > 0) { if (!this.resp.get(id).tipo && !sinSobre) this._respHecho(id, now); this.resp.delete(id); }
+    return false;
+  }
   this.respFuera.delete(id);
   // menor de 4eb2f59: lo que no se publicó (sin internet o sin token) devuelve su hueco del cupo del contacto: el cupo cuenta salidas
   if (!ok || sinSobre) { var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1; if (i >= 0) s.splice(i, 1); }
-  if (ok) return true;
-  x.n++; x.respaldoAt = respaldoReintentoAt(x.n, now, this.rnd());
+  if (ok) { if (!x.tipo && !sinSobre) this._respHecho(id, now); return true; }
+  x.n++;
+  // F-17 S2: el texto, con suelo y tope por hora (sus salidas de la última hora). El flujo de ARCHIVO sigue como estaba (aquí «fallo» es
+  // «aún no hay otro camino»: se vuelve a mirar pronto para cambiar de camino en cuanto lo haya; no publica nada)
+  x.respaldoAt = x.tipo ? now + Math.max(1, espera(CAL.BASE_TEXTO_MS, x.n, this.rnd()))
+    : respaldoReintentoAt(x.n, now, this.rnd(), (x.sal || []).filter(function(t) { return now - t < 3600000; }).length);
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
   return true;
@@ -336,15 +362,25 @@ Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
 Calendario.prototype.respaldosGuardables = function() {
   // CAMBIOS (2) a2cf74b: también lo que estaba saliendo (al cargar vuelve a salir: su hora ya pasó)
   // 14 E4a: el de un flujo de archivo no (el flujo vive en memoria; tras reiniciar lo lleva la reanudación de siempre)
-  var out = []; this.resp.forEach(function(x) { if (!x.tipo) out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt }); });
-  this.respFuera.forEach(function(x) { if (!x.tipo) out.push({ msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.fueraAt || x.respaldoAt }); });
+  // F-17 S2: con fallos o salidas previas se guarda también su cuenta (n y las horas de salida: solo números, nunca el sobre), para que
+  // un reinicio a media racha no vuelva a empezar la ráfaga
+  var out = [], g = function(x, at) {
+    var o = { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: at };
+    if (x.n > 0) o.n = x.n;
+    if (x.sal && x.sal.length) o.sal = x.sal.slice();
+    out.push(o);
+  };
+  this.resp.forEach(function(x) { if (!x.tipo) g(x, x.respaldoAt); });
+  this.respFuera.forEach(function(x) { if (!x.tipo) g(x, x.fueraAt || x.respaldoAt); });
   return out;
 };
 Calendario.prototype.respaldosCargar = function(lista) {
   var self = this, n = 0;
   (Array.isArray(lista) ? lista : []).forEach(function(x) {
     if (!x || typeof x.msgId !== 'string' || !x.msgId || typeof x.nx !== 'string' || typeof x.respaldoAt !== 'number' || self.resp.has(x.msgId)) return;
-    self.resp.set(x.msgId, { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt, n: 0 }); n++;
+    var y = { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt, n: typeof x.n === 'number' && x.n > 0 ? Math.min(60, Math.floor(x.n)) : 0 };
+    if (Array.isArray(x.sal)) { y.sal = x.sal.filter(function(t) { return typeof t === 'number' && isFinite(t); }).slice(-RESP_SAL_MAX); if (!y.sal.length) delete y.sal; }
+    self.resp.set(x.msgId, y); n++;
   });
   return n;
 };

@@ -23,7 +23,9 @@ const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   V.toqueAt.forEach(([g, i, w]) => { const t = C.toqueAt(g, i); chk('toqueAt', [g, i], w, t === Infinity ? -1 : t); });
   V.sinAckMs.forEach(([p, w]) => chk('sinAckMs', [p], w, C.sinAckMs(p)));
   (V.respaldoApunta || []).forEach(([o, l, e, w]) => chk('respaldoApunta', [o, l, e], w, C.respaldoApunta(o, l, e)));
-  (V.respaldoReintentoAt || []).forEach(([n, now, rr, w]) => chk('respaldoReintentoAt', [n, now, rr], w, C.respaldoReintentoAt(n, now, rr)));
+  // F-17 S2: [n, now, r, usados, at] (suelo que se dobla + tope por hora); el vector debe traer casos con y sin tope
+  if (!(V.respaldoReintentoAt && V.respaldoReintentoAt.length >= 8 && V.respaldoReintentoAt.every((c) => c.length === 5))) chk('F-17 S2 vectores', [], 'presentes', 'faltan');
+  (V.respaldoReintentoAt || []).forEach(([n, now, rr, u, w]) => chk('respaldoReintentoAt', [n, now, rr, u], w, C.respaldoReintentoAt(n, now, rr, u)));
   V.cabeSobre.forEach((c) => chk('cabeSobre', [c.salidas], c.out, C.cabeSobre(c.salidas, c.now)));
   V.juntar.forEach((c) => chk('juntar', [c.lista.length], c.out, C.juntar(c.lista)));
   V.cupoPorMin.forEach(([l, n, w]) => chk('cupoPorMin', [l, n], w, PU.cupoPorMin(l, n)));
