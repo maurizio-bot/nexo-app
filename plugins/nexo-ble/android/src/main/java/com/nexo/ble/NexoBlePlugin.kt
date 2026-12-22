@@ -713,7 +713,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun biometricAuth(call: PluginCall) = biometricAuthImpl(call)
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
 
-    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
+    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call); @PluginMethod fun rxGuardado(call: PluginCall) = rxGuardadoImpl(call) // F-73
     @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)

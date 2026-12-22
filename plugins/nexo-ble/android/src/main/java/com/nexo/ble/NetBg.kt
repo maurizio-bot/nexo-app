@@ -43,7 +43,7 @@ class NetBg(
     private val onCallEnd: (nx: String, offerId: String) -> Unit = { _, _ -> },
     // 3190 (dueño 17-11: «hay que poner esa notificación: hay un contacto que te quiere agregar»): llegó una solicitud de contacto a
     // MI buzón de solicitudes (descifrada y validada como en la app, de alguien que no es contacto): el que escucha pone el aviso
-    // del teléfono (con su freno, ReqNotifyPolicy). La solicitud no se consume: queda guardada para la app (drainForApp).
+    // del teléfono (con su freno, ReqNotifyPolicy). La solicitud no se consume: queda guardada para la app (daForApp).
     private val onRequest: (req: Req) -> Unit = { },
     // 3192 (#87): ¿esta oferta de llamada ya es vieja? (created_at del evento en ms). Sin la app, una escucha nueva vuelve a leer lo
     // del relé desde lo último que vio la app y no debe hacer sonar ofertas de hace horas (NetBgSaved.callTooOld, el margen de la app).
@@ -295,18 +295,19 @@ class NetBg(
     fun rxForApp(): Map<String, Long> = synchronized(rxAt) { HashMap(rxAt) }
     // 3033 (dueño 12-11: «si me llega un mensaje ya debe quedarse en el chat, no cargarse cuando abro el chat»): lo que se
     // recibió y se avisó en segundo plano se GUARDA aquí (el evento del relé tal cual, cifrado) y la app lo recoge al volver
-    // (drainForApp → netBgDrain) en vez de esperar a reconectar con los relés y pedirlo otra vez (tardaba 17 s o más).
+    // (daForApp → netBgDrain) en vez de esperar a reconectar con los relés y pedirlo otra vez (tardaba 17 s o más).
     private val forApp = ArrayList<String>()
     private var forAppChars = 0L
     // 3336: los trozos de archivo van a disco (NetChunkSpool) y se confirman; la app los recoge aquí con lo demás (primero los trozos)
     @Volatile var spool: NetChunkSpool? = null
     // 03-12: y lo demás (mensajes con su ✓✓ ya dada) también a DISCO (NetForApp): si el proceso muere, no se pierde
     @Volatile var keep: NetForApp? = null; private val acuse = NetAckGate() // F-65: ✓✓ solo con lo completo en disco
-    fun drainForApp(): List<String> {
-        val (chunks, kept) = synchronized(acuse) { acuse.olvida(); Pair(try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }, try { keep?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }) } // F-65: a la vez que se deja de contar
-        if (chunks.isNotEmpty()) log("Internet en segundo plano: ${chunks.size} trozo(s) de archivo guardados sin la app pasan a ella")
-        return chunks + kept + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }
+    fun daForApp(): NetForApp.Tanda { // F-73: dárselo no lo borra del disco; lo borra guardadoForApp, cuando la app lo guardó
+        val (t, k) = synchronized(acuse) { acuse.olvida(); Pair(try { spool?.da() } catch (e: Throwable) { null } ?: Pair(emptyList<String>(), 0L), try { keep?.da() } catch (e: Throwable) { null }) } // F-65: a la vez que se deja de contar
+        if (t.first.isNotEmpty()) log("Internet en segundo plano: ${t.first.size} trozo(s) de archivo guardados sin la app pasan a ella")
+        return NetForApp.Tanda(t.first + (k?.evs ?: emptyList()) + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }, k?.red ?: 0L, t.second)
     }
+    fun guardadoForApp(red: Long, trozos: Long) { try { spool?.guardado(trozos); keep?.guardado(red) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
     private val gapsForApp = HashMap<String, Long>()
@@ -856,7 +857,7 @@ class NetBg(
     }
 
     // 3190: llegó algo a MI buzón de solicitudes. Se abre como en la app (_onReq) y queda guardado para la app: la solicitud NO se
-    // consume aquí, entra en su bandeja al volver (drainForApp). Lo que la app recibió ella misma (a la vista y escuchando su buzón:
+    // consume aquí, entra en su bandeja al volver (daForApp). Lo que la app recibió ella misma (a la vista y escuchando su buzón:
     // antes de reqSince) no vuelve a avisar; de un contacto, tampoco. El resto se avisa (el que escucha pone el aviso con su freno).
     // Al registro: el NEXO ID, nunca el contenido.
     private fun onReqEvent(ev: JSONObject, ts: Long) {

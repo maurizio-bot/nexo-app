@@ -13,10 +13,13 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
     companion object {
         const val FILE = "nexo_netbg_forapp.jsonl"
         /** Lo guardado en [dir] sin necesidad de una escucha viva (la app arranca tras morir el proceso). */
-        fun drainFile(dir: File): List<String> = try { NetForApp(File(dir, FILE)).drain() } catch (e: Throwable) { emptyList() }
+        fun daFile(dir: File): Tanda = try { NetForApp(File(dir, FILE)).da() } catch (e: Throwable) { Tanda(emptyList()) }
+        fun guardadoFile(dir: File, marca: Long) { try { NetForApp(File(dir, FILE)).guardado(marca) } catch (e: Throwable) { } }
         /** Grande 15 (cond. 2): recortes que no se pudieron guardar (el evento quedó en el archivo sin recortar): para el diagnóstico. */
         @Volatile var trimFallos = 0
     }
+    /** F-73: lo que se le da a la app y las marcas con las que dirá que ya lo guardó ([red] = este archivo, [trozos] = NetChunkSpool). */
+    class Tanda(val evs: List<String>, val red: Long = 0, val trozos: Long = 0)
     // Grande 15 (cond. 5 del validador): el cerrojo es del ARCHIVO, no del objeto: drainFile abre otra instancia sobre el mismo archivo
     private val lock: Any get() = AtRestStore.fileLock(file)
 
@@ -37,25 +40,24 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         try { AtRestStore.ensurePlain(file); file.length() + ev.toByteArray(Charsets.UTF_8).size + 1 > maxChars || lines().size >= maxCount } catch (e: Throwable) { true }
     }
 
-    /** Todo lo guardado, en orden, y el archivo queda vacío. */
-    fun drain(): List<String> { synchronized(lock) {
+    /** Todo lo guardado, en orden. F-73: sigue en disco hasta que la app diga que lo guardó (guardado). */
+    fun da(): Tanda = synchronized(lock) {
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
-        if (!file.exists()) return emptyList()
         val out = try { lines() } catch (e: Throwable) { emptyList() }
-        try { file.delete() } catch (e: Throwable) {}
-        return out
-    } }
+        Tanda(out, red = LoDado.marca(file, out.size))
+    }
+    fun guardado(marca: Long) = synchronized(lock) { LoDado.guardado(file, marca) { lines() } }
 
     fun size(): Int = synchronized(lock) { try { AtRestStore.ensurePlain(file); lines().size } catch (e: Throwable) { 0 } }
 
     private fun lines(): List<String> = if (!file.exists()) emptyList() else file.readLines().filter { it.startsWith("{") }
 
     private fun trim() {
-        val l = ArrayList(lines()); var chars = l.sumOf { it.length.toLong() + 1 }
+        val l = ArrayList(lines()); val antes = l.size; var chars = l.sumOf { it.length.toLong() + 1 }
         while (l.isNotEmpty() && (l.size > maxCount || chars > maxChars)) chars -= l.removeAt(0).length + 1
         // Grande 15 E1: escribir → sync → mover → sync de la carpeta; si falla, el archivo sin recortar queda entero (con el evento
         // que llegaba) y se cuenta. Nunca se escribe encima (el «plan B» de antes podía dejarlo a medias con un corte).
         val txt = if (l.isEmpty()) "" else l.joinToString("\n", postfix = "\n")
-        try { AtRestStore.replaceSynced(file) { it.write(txt.toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { trimFallos++ }
+        try { AtRestStore.replaceSynced(file) { it.write(txt.toByteArray(Charsets.UTF_8)) }; LoDado.quitadas(file, antes - l.size) } catch (e: Throwable) { trimFallos++ }
     }
 }

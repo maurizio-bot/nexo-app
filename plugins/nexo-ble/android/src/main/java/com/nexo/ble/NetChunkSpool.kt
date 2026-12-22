@@ -33,6 +33,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         // Un trozo de archivo de la app: {"v":…,"t":"f","m":id,"i":n,"n":total,…}. Los textos largos ('c') no: son pocos y la app
         // los confirma al volver; solo archivos, que es lo que se atasca.
         private const val CAB = "#nxt1 "
+        private val MARCAS = java.util.concurrent.atomic.AtomicLong() // F-73: de todo el proceso (la escucha puede rehacerse)
         private fun crc(b: ByteArray): String = java.lang.Long.toHexString(java.util.zip.CRC32().apply { update(b) }.value)
         /** Lo que se escribe en disco: cabecera (msgId, índice, total, largo y crc32 del evento) + el evento del relé tal cual. */
         fun envolver(f: Frame, ev: String): String { val b = ev.toByteArray(Charsets.UTF_8); return "$CAB${f.msgId} ${f.idx} ${f.total} ${b.size} ${crc(b)}\n$ev" }
@@ -133,15 +134,19 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
     // Lo pendiente de confirmar (trozos guardados sin acuse aún): para el repaso de la escucha, así no espera al siguiente trozo
     fun pendingAcks(): List<Pair<String, String>> = synchronized(lock) { txs.values.filter { it.unacked > 0 }.map { it.unacked = 0; it.nx to ackJson(it.msgId, ranges(it.have), it.total) } }
 
-    // Todo lo guardado para la app (eventos del relé tal cual, en orden de trozo) y se borra
-    fun drain(): List<String> { synchronized(lock) {
+    // F-73: los archivos que se le dieron a la app, por marca: se borran cuando ella dice que lo guardó (guardado), no al dárselos
+    private val dados = LinkedHashMap<Long, List<File>>()
+
+    // Todo lo guardado para la app (eventos del relé tal cual, en orden de trozo) y su marca
+    fun da(): Pair<List<String>, Long> { synchronized(lock) {
         // F-65: de varios intentos del mismo envío, uno solo (mezclados, la app descarta trozos): el completo o, si no hay, el último
         class Intento(val total: Int, val evs: List<String>)
-        val porMsg = LinkedHashMap<String, Intento>()
+        val porMsg = LinkedHashMap<String, Intento>(); val vistos = ArrayList<File>()
         val todos = dir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.lastModified() } ?: emptyList()
         for (d in todos) {
             var m = d.name; var total = 0; val evs = ArrayList<String>()
             d.listFiles()?.mapNotNull { f -> f.name.toIntOrNull()?.let { it to f } }?.sortedBy { it.first }?.forEach { (_, f) ->
+                vistos.add(f)
                 try {
                     val txt = f.readText(); val ev = desenvolver(txt)
                     if (ev == null) AtRestStore.danados.incrementAndGet()
@@ -152,9 +157,19 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
             if (evs.isNotEmpty() && !(prev != null && prev.total > 0 && prev.evs.size == prev.total)) { porMsg.remove(m); porMsg[m] = Intento(total, evs) }
         }
         val out = ArrayList<String>(); porMsg.values.forEach { out.addAll(it.evs) }
-        todos.forEach { it.deleteRecursively() }
-        txs.clear(); bytes = 0
-        return out
+        if (vistos.isEmpty()) return Pair(out, 0L)
+        val marca = MARCAS.incrementAndGet(); dados[marca] = vistos
+        return Pair(out, marca)
+    } }
+
+    /** La app guardó lo que se le dio con [marca] (y antes). Un trozo llegado después se queda. */
+    fun guardado(marca: Long) { synchronized(lock) {
+        val ms = dados.keys.filter { it <= marca }
+        if (ms.isEmpty()) return
+        val dirs = HashSet<File>()
+        ms.forEach { m -> dados.remove(m)?.forEach { f -> f.delete(); f.parentFile?.let { dirs.add(it) } } }
+        dirs.forEach { d -> if (d.listFiles()?.none { it.name.toIntOrNull() != null } != false) d.deleteRecursively(); txs.remove(d.name) }
+        bytes = -1
     } }
 
     fun count(): Int = synchronized(lock) { txs.values.sumOf { it.have.size } }

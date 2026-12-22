@@ -1,7 +1,8 @@
 // S-29 (22-12): el ✓✓ de lo recibido sale cuando está en el disco, venga por el camino que venga. Lo que se guarda al dibujarlo (render.js: textos por
 // trozos y archivos) se apunta aquí, en el mismo registro que usa ble_receive (_rxDurable: id → promesa de true/false), y quien confirma espera.
 
-import { vaultSyncTombs } from '../vault/vault_manager.js';
+import { vaultSyncTombs, vaultFlushAll } from '../vault/vault_manager.js';
+import { rxSavesPending } from './ble_helpers.js';
 
 // Lo atendido que no se guarda en ningún chat (acciones, control de grupo): sus ids, para confirmarlo si vuelve a llegar tras reiniciar la app
 var KEY = 'nexo_rx_prot', _prot = null;
@@ -32,7 +33,7 @@ export function rxApunta(bi, id, p) {
 /** Resultado de guardar id. Si falló: el reenvío entra como nuevo, y se guarda aunque su burbuja ya esté dibujada (render.js mira rxFallo). */
 export function rxMarca(bi, id, ok) {
   if (ok) { if (bi._rxFallo) bi._rxFallo.delete(id); return; }
-  (bi._rxFallo || (bi._rxFallo = new Set())).add(id);
+  (bi._rxFallo || (bi._rxFallo = new Set())).add(id); bi._rxFallos = (bi._rxFallos || 0) + 1;
   if (bi._receivedMessageIds) bi._receivedMessageIds.delete(id);
   console.warn('[ACK] ' + id + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
 }
@@ -42,6 +43,7 @@ export function rxFallo(id, bi) {
 }
 /** done(true) cuando id esté en el disco (o ya, si no es algo que se guarde); done(false) si no se pudo: sin ✓✓, y el reenvío entra como nuevo. */
 export function rxTrasGuardar(bi, id, done) {
+  _atendido(bi, id);
   if (typeof done !== 'function') return;
   var w = bi && bi._rxDurable && bi._rxDurable.get(id);
   if (!w) {
@@ -57,6 +59,7 @@ export function rxTrasGuardar(bi, id, done) {
 /** Llega repetido (su clave ya se gastó) y no se sabe si se guardó: la app pudo morir entre abrirlo y guardarlo. Solo se confirma si está en el chat
  *  (o en un grupo que compartimos); si no, sin ✓✓ y se le pide otra vez con clave nueva. */
 export function rxSiLoTengo(bi, from, id, done) {
+  _atendido(bi, id);
   if (typeof done !== 'function') return;
   if (bi && bi._rxDurable && bi._rxDurable.has(id)) { rxTrasGuardar(bi, id, done); return; }
   if (_protL().indexOf(id) >= 0) { done(true); return; }
@@ -78,4 +81,45 @@ export function rxSiLoTengo(bi, from, id, done) {
       return false;
     });
   }).then(function(ok) { done(ok === true); }, function() { done(false); });
+}
+
+// F-73 (22-12): lo que el nativo recibió por la app (con su ✓✓ dada) sigue en SU disco hasta que la app diga que ya está en el de ella
+// (rxGuardado). Antes lo borraba al dárselo: si la app moría en ese momento, se perdía. rxTandaIni antes de procesar lo que dio;
+// rxTandaFin → true cuando todo está guardado (false: no se confirma y el nativo lo vuelve a dar; lo repetido se descarta por su id).
+var TROZOS_MS = 20000, TANDA_MS = 60000;
+function _atendido(bi, id) { var t = bi && bi._rxTanda; if (t && id) t.atendidos.add(id); }
+export function rxTandaIni(bi) {
+  var t = { trozos: new Map(), atendidos: new Set(), fallos: (bi && bi._rxFallos) || 0 };
+  if (bi) bi._rxTanda = t;
+  return t;
+}
+/** Un paquete de la tanda: si es un trozo, se cuenta (un mensaje que llegó entero en trozos se guarda después de juntarlo: hay que esperarlo). */
+export function rxTandaTrozo(bi, p) {
+  var t = bi && bi._rxTanda;
+  if (!t || typeof p !== 'string' || !/"t":"[cf]"/.test(p)) return;
+  try {
+    var o = JSON.parse(p);
+    if ((o.t !== 'c' && o.t !== 'f') || typeof o.m !== 'string' || !(o.n > 0)) return;
+    var x = t.trozos.get(o.m) || { n: o.n, i: new Set() }; x.i.add(o.i); t.trozos.set(o.m, x);
+  } catch (e) {}
+}
+async function _asentada(bi, t) {
+  for (var ch = null; bi._payloadChain && ch !== bi._payloadChain;) { ch = bi._payloadChain; await ch; }
+  var t0 = Date.now(), falta = function() { return Array.from(t.trozos).some(function(e) { return e[1].i.size >= e[1].n && !t.atendidos.has(e[0]); }); };
+  while (falta() && Date.now() - t0 < TROZOS_MS) await new Promise(function(r) { setTimeout(r, 100); }); // (lo oculto no pasa por ahí: tope)
+  await rxSavesPending();
+  while (bi._rxDurable && bi._rxDurable.size) await Promise.all(Array.from(bi._rxDurable.values()));
+  await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
+  return (bi._rxFallos || 0) === t.fallos;
+}
+export function rxTandaFin(bi, t) {
+  if (!bi) return Promise.resolve(false);
+  var tope; // un guardado que no contesta: sin confirmar
+  return Promise.race([_asentada(bi, t).catch(function() { return false; }), new Promise(function(r) { tope = setTimeout(function() { r(false); }, TANDA_MS); })])
+    .then(function(ok) { clearTimeout(tope); if (bi._rxTanda === t) bi._rxTanda = null; return ok; });
+}
+/** La app guardó lo que el nativo le dio hasta esas marcas. */
+export function rxConfirma(pl, marcas) {
+  if (!pl || typeof pl.rxGuardado !== 'function') return;
+  try { Promise.resolve(pl.rxGuardado(marcas)).catch(function() {}); } catch (e) {}
 }
