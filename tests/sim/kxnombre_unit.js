@@ -1,5 +1,5 @@
 // P6·S10 (P-9, 15-12) — PRUEBA DE UNIDAD «roja antes»: el nombre del teléfono (nm) del kx NO se le dice a un desconocido con «Agregar»
-// cerrado (p. ej. el que Jump conecta «de paso»); sí a contactos, a quien tiene solicitud mía/suya pendiente (enlace, reinstalado) y a todos
+// cerrado (p. ej. el que Jump conecta «de paso»); sí a contactos que lo prueban y a todos
 // con «Agregar» abierto o sin contactos. Antes: _sendKx ponía nm a CUALQUIERA que se conectara (ble_keys.js _kxPacketBase).
 // Uso: node kxnombre_unit.js [dir_build]
 'use strict';
@@ -33,9 +33,9 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
     const B = mk({ _visibleUntil: Date.now() + 60000 });
     chk(B._kxNombreOk('nxextrano1') === true && B._kxNombreOk('') === true, '«Agregar» abierto: todos ven el nombre (fácil de agregar)');
     const C = mk({ _nearOut: (nx) => nx === 'nxenlace01' ? { id: nx } : null });
-    chk(C._kxNombreOk('nxenlace01') === true, 'solicitud mía por enlace: lleva nombre');
+    chk(C._kxNombreOk('nxenlace01') === false, 'solicitud mía pendiente: basta decir ese ID, así que SIN nombre (va en la solicitud)');
     const D = mk({ _reqStore: (k) => k === 'nexo_req_in' ? [{ id: 'nxreinst01' }] : [] });
-    chk(D._kxNombreOk('nxreinst01') === true, 'solicitud suya (contacto que reinstaló): lleva nombre');
+    chk(D._kxNombreOk('nxreinst01') === false, 'solicitud suya: la abre el propio extraño, así que SIN nombre (va en la aceptación)');
     chk(D._kxNombreOk('nxextrano1') === false, 'otro desconocido: sin nombre');
     contactos.length = 0; // sin contactos: visible siempre
     chk(mk()._kxNombreOk('nxextrano1') === true, 'sin contactos: visible (como antes)');
@@ -47,9 +47,9 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'Mu
   const kt = (f) => { try { return fs.readFileSync(path.join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
   const bg = kt('PluginBackground.kt'), rx = kt('PluginRx.kt');
   chk(/fun NexoBlePlugin\.kxNameOk\(json: String\): Boolean \{\s*if \(ackKeys\.isEmpty\(\)\) return false/.test(bg) && /KxProof\.ok\(json/.test(bg), 'nativo: kxNameOk es falso con ackKeys vacío y exige la marca kt (KxProof)');
-  chk(/remove\("bd"\)/.test(bg), 'nativo: kxSinNombre quita también bd (n1)');
+  chk(/remove\("bd"\)/.test(kt('KxProof.kt')), 'nativo: kxSinNombre quita también bd (n1)');
   chk(/pkt\.kt = t/.test(src), 'z1: el kx de pregunta a un contacto lleva kt (marca con la llave de la pareja)');
-  chk(/fun kxSinNombre\(card: String\)[^\n]*remove\("nm"\)/.test(bg), 'nativo: kxSinNombre quita nm');
+  chk(/fun kxSinNombre\(card: String\)[^\n]*KxProof\.sinNombre/.test(bg) && /fun sinNombre\(card: String\)[^\n]*remove\("nm"\)/.test(kt('KxProof.kt')), 'nativo: kxSinNombre quita nm');
   chk(/nativeKx\(deviceId: String, withName: Boolean = false\)/.test(bg) && /if \(withName\) card else kxSinNombre\(card\)/.test(bg), 'nativo: nativeKx manda sin nm salvo withName');
   chk(/nativeKx\(deviceId, kxNameOk\(extraction\.json\)\)/.test(rx), 'nativo: PluginRx pasa kxNameOk a nativeKx');
   console.log('KXNOMBRE ' + JSON.stringify({ prueba: 'kxnombre_unit', resultado: fallos.length ? 'FALLO' : 'OK', fallos }));
