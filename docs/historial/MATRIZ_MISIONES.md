@@ -14,7 +14,7 @@ dice qué hizo y qué pasó. Plan completo: `nexo-private/negocio/SISTEMA_LANZAM
 `fecha y hora (México) · build · teléfonos (de → a) · tipo · camino · condición · resultado · tiempo · nota/diagnóstico`
 
 - **tipo:** texto · foto · audio · vídeo · archivo · ubicación · llamada · videollamada
-- **camino:** Bluetooth · Wi-Fi (misma red) · Wi-Fi Direct · internet · puente (por otro NEXO)
+- **camino:** Bluetooth · Wi-Fi (misma red) · Wi-Fi Direct · internet · puente (por otro Nexbeat)
 - **condición:** app abierta · app oculta · app cerrada · pantalla apagada · tras alejarse y volver · tras apagar/prender Bluetooth
 - **resultado:** ✅ cumplida · ⚠ llegó tarde o hubo que reintentar · ❌ no llegó (con diagnóstico de los dos)
 

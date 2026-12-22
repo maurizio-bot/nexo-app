@@ -1,4 +1,4 @@
-# NEXO — panorama de cada red (para pulir, no solo arreglar)
+# Nexbeat — panorama de cada red (para pulir, no solo arreglar)
 
 > **Estado del documento (03-12):** REFERENCIA (foto del 20-11; no se mantiene) · tipo: estudio · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
@@ -56,7 +56,7 @@ efecto de Wi-Fi Direct sobre el Wi-Fi normal (3258) y por qué se eligió o no W
 
 1. **Preparar (cifrar a disco) un archivo grande: ≈ 5 MB/s.** 153 MB tardan 30–34 s en prepararse y 6–7 s en viajar por Wi-Fi Direct: el usuario espera 5 veces más en la preparación que en el envío. (3258 deja el tiempo en el registro.)
 2. **Bluetooth a ≈ 17 KB/s** para archivos medianos cuando no hay Wi-Fi Direct ni Wi-Fi: ¿se usa L2CAP (más rápido) en esos casos? Por revisar.
-3. **MTU 23** en ciertos enlaces/teléfonos: hay que saltarlo (L2CAP para lo grande, o preferir el enlace donde NEXO es cliente) y contar cuántas veces ocurre por contacto/modelo.
+3. **MTU 23** en ciertos enlaces/teléfonos: hay que saltarlo (L2CAP para lo grande, o preferir el enlace donde Nexbeat es cliente) y contar cuántas veces ocurre por contacto/modelo.
 4. **Repetidos de los relés** (55 % de los eventos): datos y batería gastados sin motivo.
 5. **Medias que engañan**: conexión lista con picos de 74 y 377 s; falta mediana y percentil 90 para ver lo típico y lo peor por separado.
 6. **App del otro congelada por el fabricante**: el nativo ya contesta pings; falta que confirme y reenvíe sin la página.

@@ -37,7 +37,7 @@
     deja de parar a los 6 s y de llevar `_scanStartTimes`/`_scanBlockedUntil`/`_onScanFailed` (lo hace el plan); `ScanCal` sigue eligiendo
     A QUIÉN se busca (o se cambia a DESEO con `cancel`). (3) `BleSinApp`/bandeja oculta → `request(OCULTO, huecoMs=OutboxDial.gapMs)`.
     (4) native_mock: gemelo con `tests/sim/scan_plan.js`. Pruebas: scancupo, scanhold, scancal, btcerca, codedscan, S6/S10/S14/S18, scanplanvec, ScanPlanTest.
-  · ✅ 04-12 ~23:30 (revisión externa de la 3213, aprobada por el dueño): (1) enviar a un NEXO ID sin dirección ya no congela 5 s el hilo
+  · ✅ 04-12 ~23:30 (revisión externa de la 3213, aprobada por el dueño): (1) enviar a un Nexbeat ID sin dirección ya no congela 5 s el hilo
     principal (`PluginBleSend.withMacFor`: dirección aprendida al momento; si no, búsqueda en un hilo aparte, en orden); tipos Android verdes.
     (2) `index.html` sin el `styles.css` que no existía. (3) «Agregar» sin nadie: aviso con Reintentar / Invitar por enlace; (4) quien entró
     con «Seguir sin Bluetooth» ve «solo por ID o enlace» + «Activar Bluetooth» (`add_empty.js`, marca `nexo_bt_skipped`). `agregarvacio.js`

@@ -33,7 +33,7 @@ completo (voz directa-solo, decisión del dueño 31-10), así que el gate de ví
 allí. El grupo por internet (Tor directo) es un punto aparte, para otro bloque (no se tocó `group_call.js`).
 Nota de la prueba real: la ruta era de 2 saltos (JUMP por nx09acdb61) y el intermediario se cayó a mitad
 (ver P7); aun así el código NUNCA intentó enviar vídeo (bloqueado en la línea 273). La imagen real por
-internet la confirma el dueño en los teléfonos (requiere Tor directo entre ambos, que NEXO monta con Wi-Fi).
+internet la confirma el dueño en los teléfonos (requiere Tor directo entre ambos, que Nexbeat monta con Wi-Fi).
 
 ## P2 — (GRAVE, dueño #4) No se despierta al contacto dormido ni se ve el tipo de conexión al abrir el chat — ✅ HECHO (build 2860, 01-11)
 **Evidencia (log):** "No hay evidencia de toque/FCM/wake/doze"; `despertares por mensajes 0`; contactos

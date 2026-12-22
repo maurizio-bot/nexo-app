@@ -11,7 +11,7 @@ la fase 1 y los diagnósticos reales del 28-11 (`nexo-private/diagnosticos/diagn
 | Puente «no pudo abrir la sesión (relé desconocido)» (S24 16:44) | **No** (G2) |
 | BLE a MTU 23 mandando un mensaje largo a 100 B/s en bucle (Redmi 16:36) | **No; «juntar» lo empeora** (C2) |
 | Anuncio «dónde leo» que no se renueva al pasar a datos | **No** (G1) |
-| Enlaces repetidos al mismo contacto | Sí, en la fase 2 (un enlace por contacto, desempate por NEXO ID) |
+| Enlaces repetidos al mismo contacto | Sí, en la fase 2 (un enlace por contacto, desempate por Nexbeat ID) |
 
 ## CRÍTICOS
 **C1. Todos sus relés en pausa = nada sale durante horas.** `destinos()` devuelve `en_pausa` y no publica (`politica_reles.js:93`,

@@ -2,18 +2,18 @@
 
 - **Forma de trabajo (dueño 20-11; su límite SEMANAL es lo que frena, plan Max, no sube a Ultra):** ver CLAUDE.md «GASTO». Leer SOLO este bloque + la
   lista 🔴 de `docs/AREAS.md`; lo demás, con grep. Una sesión = un tema; una APK por tanda; sin reloj de ausencia.
-- **PRINCIPIO (CLAUDE.md):** NEXO = TODOS los caminos; nunca recortar caminos. Wi-Fi Direct: pendiente reproducir «No se pudo crear el grupo» en `tests/sim` y decidir
+- **PRINCIPIO (CLAUDE.md):** Nexbeat = TODOS los caminos; nunca recortar caminos. Wi-Fi Direct: pendiente reproducir «No se pudo crear el grupo» en `tests/sim` y decidir
   con el dueño A (pasar siempre a Wi-Fi Direct con Bluetooth) o B (dejarlo listo y usarlo con tráfico pesado); preferencia de Claude: B.
-- **PUBLICADO:** APK 3111 (3251–3253) y **3113 (20-11 22:05 México): 3254 Bluetooth en el servicio FASE 1** (con NEXO vuelta sola —reinicio, actualización, cierre del sistema,
+- **PUBLICADO:** APK 3111 (3251–3253) y **3113 (20-11 22:05 México): 3254 Bluetooth en el servicio FASE 1** (con Nexbeat vuelta sola —reinicio, actualización, cierre del sistema,
   toque FCM— el servicio anuncia y recibe por Bluetooth sin la app: `SinAppCore.kt` puro con 9 pruebas JVM, `BleSinApp.kt`, `BleService.startSinApp`, relevo en
-  `takeOverFromClosed`; NEXO ID y clave rotativa guardados CIFRADOS en `nexo_ble_sinapp.json`) + 3255 (registro del enlace repetido que vuelve).
-  **PRUEBA DEL DUEÑO PENDIENTE:** reiniciar un teléfono, desbloquearlo SIN abrir NEXO y desde otro cercano SIN internet mandarle un texto: debe sonar el aviso y salir ✓✓;
+  `takeOverFromClosed`; Nexbeat ID y clave rotativa guardados CIFRADOS en `nexo_ble_sinapp.json`) + 3255 (registro del enlace repetido que vuelve).
+  **PRUEBA DEL DUEÑO PENDIENTE:** reiniciar un teléfono, desbloquearlo SIN abrir Nexbeat y desde otro cercano SIN internet mandarle un texto: debe sonar el aviso y salir ✓✓;
   en su diagnóstico: «[BT_SINAPP] Bluetooth sin la app: anunciando y recibiendo». El dueño debe actualizar SU teléfono primero (el filtro de diagnósticos usa su build).
 - **PUBLICADO: APK 3116 (20-11 02:54 México) = 3256–3260** (batería/temperatura en llamadas, enlace repetido, medidas de Wi-Fi Direct, tablero por red `docs/REDES.md`, Wi-Fi Direct en archivos grandes). Las 3114 y 3115
   fallaron SOLO por reglas de estilo (textos fijos 26>25; diccionarios 1.001>1.000 líneas): antes de subir correr `tamano.js` e `i18n_audit.js`. Primer CI donde compila lo nativo nuevo (PluginLog.kt, PluginWifiDirect.kt): OK.
   FALTA: llamadas de GRUPO con batería/temperatura, «cronómetro de actividades», prueba corta del dueño Bluetooth vs Wi-Fi Direct (batería de ambos lados) y primer cuello de botella: preparar archivo grande ≈ 5 MB/s.
 - **PRUEBA DEL DUEÑO (noche del 20-11):** videollamada S24→S23 de 20–30 min con la 3116 en los DOS; en casa con Wi-Fi, más calor que la mañana (13 °C). Referencia WhatsApp (S24 Ultra, mañana): ≈ 0,31 %/min (19 %/h; él estima 25 %/h);
-  su recuerdo de NEXO: 1 % cada ~7 min (0,14 %/min) = entre 1/3 y 1/2 de WhatsApp. El diagnóstico de cada teléfono trae %/h, temperatura máxima y estado térmico: comparar con eso y anotar el ambiente en `docs/AREAS.md`.
+  su recuerdo de Nexbeat: 1 % cada ~7 min (0,14 %/min) = entre 1/3 y 1/2 de WhatsApp. El diagnóstico de cada teléfono trae %/h, temperatura máxima y estado térmico: comparar con eso y anotar el ambiente en `docs/AREAS.md`.
 - **DISEÑO DEL DUEÑO para elegir Wi-Fi Direct (20-11, pendiente de hacer = 3261):** WD NO tiene preferencia sobre internet; entra cuando hay Bluetooth cercano y el Wi-Fi está encendido. Con internet/Wi-Fi y sin enlace Bluetooth:
   escaneo Bluetooth rápido para ver si el contacto está en el radio; si no → seguir por internet/Wi-Fi; si sí → evaluar la velocidad de internet de ESE momento y, si no alcanza, pasar a Bluetooth y luego Wi-Fi Direct. Hallazgo que lo motiva:
   `ble_startup._resolveDeviceIdForNexoId` ordena lan > internet > Bluetooth y WD solo se mira DESPUÉS de elegir Bluetooth (`ble_blobs.sendFile` → `ackSystem.sendFile` → `wd.eligible`): con el contacto en línea por internet (aunque sea lento) un archivo
@@ -24,7 +24,7 @@
 - **21-11 (plan y calendario):** leer `docs/CALENDARIO_Y_ORDEN.md` (hitos, dependencias, decisiones del dueño con fecha), `docs/PLAN_ENTREGA.md` (olas, modelos y esfuerzo) y `docs/COLA.md`. Mañana (domingo 22): Ola 0 (ordenar documentos e inventario único) y luego Ola 1. Una subida con APK por ola. Lo de horas: 30 a 40 por semana como mínimo.
 - **PUBLICADA: APK 3117 (22-11 10:53 México; CI en verde a la primera, también `fotocalidad.js` y `estadovideo.js`, que aquí fallan por el entorno):** lleva 3262–3265,
   16b, 34, 35, 29b y 32. PRUEBAS DEL DUEÑO con la 3117 en
-  el S24 y el S23: (1) con los dos cerca por Bluetooth, cerrar y abrir NEXO en uno: el otro NO debe ver «desconectado» y el texto sale al momento; (2) dejar
+  el S24 y el S23: (1) con los dos cerca por Bluetooth, cerrar y abrir Nexbeat en uno: el otro NO debe ver «desconectado» y el texto sale al momento; (2) dejar
   los dos juntos 10 min y mirar que no salga «enlace repetido» una y otra vez; (3) agregar un contacto nuevo y mandarle con su app en segundo plano: ✓✓.
 - **22-11 (madrugada, sesión Fable + 2 ayudantes Sonnet). LEER ESTO PRIMERO:**
   - **HERRAMIENTA NUEVA: el Kotlin del plugin YA SE COMPILA AQUÍ** (comprobación de tipos, ~40 s): `cd tests/kotlin-android && gradle --no-daemon compileKotlin`
@@ -58,7 +58,7 @@
   - **Ayudantes (subido):** COLA 35 («→ ?» del diagnóstico), 29b (mini de videollamada sin botones al volver; el «se bloquea o cae» NO se reprodujo: pedir diagnóstico),
     COLA 32 (letra grande/anchos: `letragrande.js`, 13 → 2 hallazgos; queda el nombre del chat a 320 px + letra 160 %, hay que tocar `_fitContactName` en `main.js`).
   - **TODO LO NATIVO DE HOY NECESITA PRUEBA REAL DEL DUEÑO** (al final, como él pidió): 3262 (enlaces repetidos entre S24↔Austin/Roberto: que no «vuelvan»), 3263
-    (abrir NEXO con un contacto cerca: el otro no debe ver «desconectado»), 15, 16b.
+    (abrir Nexbeat con un contacto cerca: el otro no debe ver «desconectado»), 15, 16b.
   - **22-11 MAÑANA (tras lanzar la 3117; todo subido con [skip ci]: va en la SIGUIENTE APK). FASE 3 del Bluetooth en el servicio:**
     - **3268 bandeja de salida nativa por INTERNET** (`NetOutbox.kt`, `NetBg.pumpOutbox`, `ble_outbox.js`): al ocultarse, la app deja al nativo sus textos ⏳/«enviando»
       ya cifrados de punta a punta, en el mismo sobre que el envío normal (`_chatEnv`, sacado de `_sendMessageNative`); la escucha de internet los sube SIN la app
@@ -91,9 +91,9 @@
     - **FALLO MÍO DESTAPADO POR LA BATERÍA (22-11):** 3266 guardaba su estado en `net._noNet`, que YA existía como booleano (`net_relays.js`): rompía `tick` y hacía
       creer «sin red». Arreglado (`_noNetSt`). La 3118 llevaba ese fallo: su CI debe fallar en `acuses`, `internetlisto` y `repetidos` y NO publicarse; la buena es la 3119.
     - **3278 AUDIO EN LA MINIATURA (dueño 22-11 13:00: la videollamada en miniatura es para usar OTRA cosa —la misma app, otras, YouTube—; debe seguir voz e imagen sin
-      pausa, las dos cosas sonando a la vez, cada una con su volumen de Android: llamada / multimedia).** Hallado: al tomar OTRA APP el audio, NEXO le quitaba el foco
+      pausa, las dos cosas sonando a la vez, cada una con su volumen de Android: llamada / multimedia).** Hallado: al tomar OTRA APP el audio, Nexbeat le quitaba el foco
       de vuelta (se pausaba el vídeo de la otra) y a la segunda vez la llamada quedaba RETENIDA para siempre (ni voz ni imagen: «la miniatura se pausa»). Ahora SOLO una
-      llamada TELEFÓNICA retiene (`FocusPolicy.kt`: `onLoss` → HOLD/KEEP; `onWatch` mira el modo cada 1 s mientras NEXO está sin foco o retenida; `callHold`/`focusWatch`
+      llamada TELEFÓNICA retiene (`FocusPolicy.kt`: `onLoss` → HOLD/KEEP; `onWatch` mira el modo cada 1 s mientras Nexbeat está sin foco o retenida; `callHold`/`focusWatch`
       en `PluginCalls.kt`); 7 pruebas JVM; `callhold.js` sigue pasando. VOLÚMENES, SIN COMPROBAR: la voz debería regularse con «volumen de llamada»; depende de si la
       página abre el micrófono ANTES que el sonido (`call_media.js`: normalmente sí; si el micrófono tarda, el sonido se monta antes y podría salir por multimedia).
       El diagnóstico lo dice ahora cada minuto: «[CALL] Salida de sonido del teléfono: N por «llamada», M por «multimedia»…» (`callOut`). PRUEBA DEL DUEÑO: videollamada
@@ -101,7 +101,7 @@
     - **APK 3119: LISTA, SIN LANZAR. El dueño pidió (22-11 ~13:00 México) NO lanzarla hasta terminar de platicar: esperar su visto bueno.** Llevará la 3118 +
       `_noNetSt` + 3274 quitado + 3275 + 3276 (fase 4) + 3277 (miniatura). Ya corridas aquí: 38 pruebas cercanas (Bluetooth, Jump, puente, bandeja, miniatura) + 9 de
       muchos teléfonos/grupos, en verde. El lote destapó un fallo de la fase 4, ya corregido: con «Agregar» abierto el gestor frenaba las conexiones de paso en 5 y la
-      rotación del relevo (que suelta al llegar a 6) se paraba: con nueve NEXO cerca el sexto no salía (`addlento.js`). Ahora, con «Agregar» abierto, las de paso las
+      rotación del relevo (que suelta al llegar a 6) se paraba: con nueve Nexbeat cerca el sexto no salía (`addlento.js`). Ahora, con «Agregar» abierto, las de paso las
       reparte el relevo (`_linkAddOpen`). Para lanzar: un commit SIN `[skip ci]` (título «APK: …»). AL PUBLICARSE: pasar el bloque de NOVEDADES al historial y pedir al
       dueño las pruebas (miniatura ↔ app varias veces y con otras apps; bandeja a/b).
     - **3277 MINIATURA A PRUEBA DE AVISOS PERDIDOS (dueño 22-11 tarde, build 3117: capturas con el chat apretado en la ventanita; «varias veces normal ↔ miniatura»;
@@ -125,10 +125,10 @@
     - **Ayudantes integrados:** COLA 30 (fondo de lista/llamada/Perfil/Ajustes con pulsación larga), COLA 33 (Ajustes → Apariencia) + resto de 32 (nombre largo con
       letra grande, botones parejos), COLA 7–11 (mediana y percentiles, fallas por camino, pico de enlaces, cronómetro a la ✓✓, tendencia en `diag_stats`).
       **Diccionarios: SEGUNDA PARTE por idioma (`src/ui/i18n/<idioma>_b.js`): los textos nuevos van ahí** (la primera llegó al tope de 1000 líneas).
-    - PRUEBAS DEL DUEÑO (siguiente APK): (a) modo avión, escribir a alguien, bloquear el teléfono, quitar el modo avión SIN abrir NEXO: debe llegarle y, al abrir, ✓✓;
-      (b) sin internet los dos: escribirle estando lejos, bloquear, acercarse: le llega sin abrir NEXO.
+    - PRUEBAS DEL DUEÑO (siguiente APK): (a) modo avión, escribir a alguien, bloquear el teléfono, quitar el modo avión SIN abrir Nexbeat: debe llegarle y, al abrir, ✓✓;
+      (b) sin internet los dos: escribirle estando lejos, bloquear, acercarse: le llega sin abrir Nexbeat.
   - **SIGUIENTE (en orden):** (1) FASE 4: conexiones a demanda desde el nativo (hoy escribe por enlaces que ya había o que abre el OTRO) y tope de ~7; adjuntos pequeños
-    en la bandeja; (2) modo vagón; (3) 17/18 (llamadas), 22 (avisar del teléfono que mata NEXO), 23–25, 13, 3261 (Wi-Fi Direct por tiempo estimado), 2;
+    en la bandeja; (2) modo vagón; (3) 17/18 (llamadas), 22 (avisar del teléfono que mata Nexbeat), 23–25, 13, 3261 (Wi-Fi Direct por tiempo estimado), 2;
     (4) re-analizar con modelo grande los diagnósticos del 20 y 21-11 apuntados en Haiku; (5) grupos G1–G9. Auditoría de seguridad AL FINAL (una, al repositorio privado).
 - **⚠ ARRANQUE 22-11 (dueño 21-11 noche, MANDA):** leer «DECISIONES DEL DUEÑO 21-11 noche» al inicio de `docs/PLAN_ENTREGA.md`. Resumen: PRIMERO LO FUNCIONAL (Bluetooth, zombis, servicio nativo, Wi-Fi Direct, llamadas) en la sesión principal con Fable; ayudantes con diagnósticos y lo estético (nombre encimado, letra grande, botones parejos); re-revisar con modelo grande lo apuntado/arreglado en Haiku; UNA APK al final tras una revisión propia; auditoría al final; prueba cerrada de Play ≤ 1-12; servidor de paga lo antes posible; iOS después.
 - **Logo: DIRECCIÓN ELEGIDA por el dueño (21-11 noche)** y nombre favorito: detalle y bocetos SOLO en el privado (`negocio/NOMBRE.md`, `negocio/logo_bocetos/`).

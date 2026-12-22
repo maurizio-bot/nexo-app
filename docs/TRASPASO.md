@@ -7,10 +7,10 @@
 - después, en este orden: S-13 (radiollamada, parte L), S-22 (volverlinea), S-25 (descripciones de APK; F ya arregló la explicación de NOVEDADES), S-21b, S-7, V-3, S-14
 - avisos de APK y cierre de rojas: coordinación session_011rdCWV2zPb21tmDd2RbydL (número + cobertura de 12 + enlace; app o prueba, causa, cómo se comprobó, si se nota); al dueño solo el número
 - bloqueos: ninguno. La zona local va de una en una y puede tardar ~8 min: en segundo plano y sin tope corto. La cola se edita desde un worktree de NEXOCHAT
-## F (F8-21dic session_011rdCWVA6mtiz77GTEcxVkD, tope de contexto 21-12 22:30 UTC, 156k propios)
-- Tarea actual: ninguna a medias. Ningún rev/* de F en vuelo, turno de publicar suelto por F.
-- Hechas: F-7c (1) APK 3628 (cobertura 12/12) · F-64 (era la prueba; NEXOCHAT e155eb9, solo pruebas, sin APK; rama claude/f64-aviso b199557). Mirar «#64 SIMULADOR» en la cobertura de la próxima APK.
-- Siguiente: F-ROTID (análisis en su fila, sin código) → F-BTSINRED (decisión del dueño vía coordinación; números de gasto antes de publicar si sale alto) → F-17 → F-18 → F-7c (4)–(8), F-3, F-6.
+## F (F9-21dic session_011rdCWTSpJKiR5X8vKXXemN, tope de contexto 22-12 00:40 UTC, 146k propios)
+- En vuelo 1: F-BTSINRED-a · claude/fbtsinred-a · rev/7d20f89 run 50936240996 corriendo (turno de F) · verde → `subir.js publicar 7d20f89`, APK en releases, cola hecha, línea a coordinación; rojo → `bash tools/ci_fallos.sh 50936240996`.
+- En vuelo 2: F-ROTID · claude/frotid-initialized 993079b (arreglo hecho, verde local) · rev/be080bc ROJO solo por gcp2p (ya arreglada, F-GCP2P). Tras publicar -a: merge NEXOCHAT en la rama (NOVEDADES: su bloque y el anterior al historial con su número) y `subir.js revisar`. La guarda de relanzar no se toca ni se mete relleno.
+- Siguiente: F-BTSINRED-b (rama desde NEXOCHAT ya con -a publicada; detector: net_link.js:242 noNetStep/_noNetSt.since ≥ 12 s con Wi-Fi, _realOpenCount()===0 y relayUrls().length>0; engancharlo en ble_connections._sinInternet) → -c (nativo; números de despertares a coordinación ANTES de publicar) → F-ROTID2 → F-GRANDE → F-17 → F-18.
+- Hechas hoy: F-GCP2P (solo prueba, NEXOCHAT 98af80b). F-NEXBEAT NO es de F (lo hace coordinación).
 - Al cerrar cada una y al publicar: una línea a coordinación (session_011rdCWV2zPb21tmDd2RbydL).
-- Práctica: en local `zona.js <prueba>.js` tarda 4–7 min, en segundo plano, de una en una. `subir.js publicar` puede pedir permiso al dueño. zona.js da «verde» si la prueba cae y pasa al repetirla sola: buscar ✗ e INESTABLE en la salida.
-- Bloqueo: esta sesión no puede abrir sucesora ni programar avisos (tope de cadena de sesiones 8 de 8): la siguiente F la tiene que abrir el dueño.
+- Práctica: zona.js <prueba>.js tarda 3–7 min, en segundo plano y de UNA en una (dos a la vez comparten builds/wip). El aviso nexo:net:change sale ANTES de que net_relays apunte _noNet. A escala del calendario, contar vueltas por el registro «Auto-scan pedido», no por startScan. La cola se edita en un worktree de NEXOCHAT con pull --rebase antes.

@@ -1,8 +1,8 @@
-# NEXO — Entrega con la app CERRADA: cómo lo hace la competencia y qué le falta a NEXO
+# Nexbeat — Entrega con la app CERRADA: cómo lo hace la competencia y qué le falta a Nexbeat
 
 Investigación pedida por el dueño (26-10-2026). Objetivo: entender cómo la competencia logra que lleguen
 **mensajes** (con aviso) y **llamadas/videollamadas** (que suenen a pantalla completa) cuando el teléfono que
-**recibe tiene la app cerrada (deslizada) y la pantalla apagada** — lo que hoy en NEXO sigue abierto (bug #87) y
+**recibe tiene la app cerrada (deslizada) y la pantalla apagada** — lo que hoy en Nexbeat sigue abierto (bug #87) y
 lo que el dueño exige "igual que WhatsApp".
 
 Este documento es **solo investigación**: no toca código. Todo lo afirmado lleva su fuente (URL). Lo que no pude
@@ -21,12 +21,12 @@ verificar en fuente oficial queda marcado como "no confirmado".
 - **(B) Una CONEXIÓN VIVA en el propio teléfono**: la app mantiene un socket abierto 24/7 dentro de un **servicio en
   primer plano** (con aviso permanente), con **exención de batería** y, en Wi-Fi, un **WifiLock** para que Doze no
   mate el socket. **No necesita servidor de push.** (Signal sin Google Play, Molly-FOSS, Briar, Pokey… y **el NetBg de
-  NEXO**).
+  Nexbeat**).
 
 Todo lo demás son variantes de estos dos. Las apps de **malla Bluetooth** (Bridgefy en modo difusión) son un tercer
 grupo solo en apariencia: **no entregan con la app cerrada**, funcionan únicamente en primer plano.
 
-**NEXO ya está en el camino (B)** — su NetBg es exactamente lo mismo que hacen Signal-sin-Google, Briar y Pokey. El
+**Nexbeat ya está en el camino (B)** — su NetBg es exactamente lo mismo que hacen Signal-sin-Google, Briar y Pokey. El
 problema #87 no es que falte "la pieza secreta": es que la conexión viva (B) todavía no es lo bastante robusta para
 sobrevivir a Doze y a los ahorradores de batería de cada marca.
 
@@ -99,7 +99,7 @@ mantiene la conexión abierta en todo momento"*, en contraste con *"el enfoque h
 relés y envía los eventos por Google/Apple/UnifiedPush"*
 ([nostr.at](https://nostr.at/nevent1qqszjeacgu6f7cevtcdr4wdc2yuysjyl55gzlj9yuvhl9y9u7uqw2ag49wekx)).
 
-**La consecuencia para NEXO:** o **hay un push-server** (alguien con un servidor que conoce tu token y vigila los
+**La consecuencia para Nexbeat:** o **hay un push-server** (alguien con un servidor que conoce tu token y vigila los
 relés por ti), **o hay una conexión viva** (tu NetBg). No hay una tercera opción. UnifiedPush **no** es esa tercera
 opción (ver §4): solo cambia *quién* mantiene la conexión viva o *qué* servidor manda el push.
 
@@ -117,7 +117,7 @@ opción (ver §4): solo cambia *quién* mantiene la conexión viva o *qué* serv
 - **Servicios en primer plano (Android 14+).** Hay que **declarar un tipo** en el manifiesto y su permiso; si no, al
   llamar `startForeground()` salta `MissingForegroundServiceTypeException`. Tipos nuevos: `health`, **`remoteMessaging`**,
   `shortService`, `specialUse`, `systemExempted` (además de `dataSync`, `connectedDevice`, etc.). Lo que no encaje,
-  Google empuja a WorkManager. **El NetBg de NEXO encaja en `remoteMessaging` / `connectedDevice` / `dataSync` /
+  Google empuja a WorkManager. **El NetBg de Nexbeat encaja en `remoteMessaging` / `connectedDevice` / `dataSync` /
   `specialUse`.**
   ([Android: tipos de FGS obligatorios](https://developer.android.com/about/versions/14/changes/fgs-types-required),
   [Google Play: FGS y full-screen intent](https://support.google.com/googleplay/android-developer/answer/13392821)).
@@ -128,7 +128,7 @@ opción (ver §4): solo cambia *quién* mantiene la conexión viva o *qué* serv
   - **Full-screen intent.** Desde Android 14 (en vigor el **22-ene-2025** para apps con target 14+), el permiso
     `USE_FULL_SCREEN_INTENT` **solo se concede por defecto a apps de llamada o alarma**; las demás deben pedirlo al
     usuario. Comprobar con `NotificationManager.canUseFullScreenIntent()` y, si falta, abrir
-    `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`. **NEXO es app de llamada**, así que califica (ya se pide en #81/2784).
+    `ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT`. **Nexbeat es app de llamada**, así que califica (ya se pide en #81/2784).
     ([Google Play: FGS y full-screen intent](https://support.google.com/googleplay/android-developer/answer/13392821),
     [proandroiddev: FSI en Android 14/15](https://proandroiddev.com/full-screen-intent-fsi-notifications-in-android-14-15-what-changed-why-its-breaking-and-e5e862a75936)).
   - **CallStyle + ConnectionService.** La plantilla **CallStyle** existe desde Android 12 y da prioridad alta en la
@@ -139,20 +139,20 @@ opción (ver §4): solo cambia *quién* mantiene la conexión viva o *qué* serv
     ([Android: CallStyle](https://developer.android.com/develop/ui/views/notifications/call-style),
     [Android: ConnectionService](https://developer.android.com/reference/android/telecom/ConnectionService),
     [Voximplant: ConnectionService](https://voximplant.com/docs/guides/sdk/connectionservice)).
-  - NEXO ya metió **CallStyle de verdad** en la 2785 (#1) y el permiso full-screen en la 2784 (#81). Lo que falta es
+  - Nexbeat ya metió **CallStyle de verdad** en la 2785 (#1) y el permiso full-screen en la 2784 (#81). Lo que falta es
     que **el nativo dispare esa pantalla al ver una llamada entrante con la app cerrada** (ver §4).
 - **Exención de batería + WifiLock + ahorradores de marca.** La exención ("ignorar optimización de batería") es
   imprescindible para mantener el socket vivo en Doze; el **WifiLock** evita que la radio Wi-Fi se duerma con la
-  pantalla apagada (NEXO ya lo añadió en 2785). Aun así, los **ahorradores de Xiaomi/Samsung/Huawei** pueden matar el
+  pantalla apagada (Nexbeat ya lo añadió en 2785). Aun así, los **ahorradores de Xiaomi/Samsung/Huawei** pueden matar el
   servicio: es el punto más frágil de **(B)** y el motivo de que Signal/Briar insistan tanto en que el usuario ponga la
   app en "Sin restricciones". El dueño ya comprobó que con batería "Sin restricciones" **las llamadas sí entran** →
   confirma que el cuello de botella es la salud del servicio, no el carril de push.
 
 ---
 
-## 4. Qué le falta a NEXO EXACTAMENTE (en orden de impacto y realismo)
+## 4. Qué le falta a Nexbeat EXACTAMENTE (en orden de impacto y realismo)
 
-Punto de partida clave: **NetBg ya ES el modelo (B)**, el mismo que Pokey/Signal-sin-Google/Briar. NEXO no necesita
+Punto de partida clave: **NetBg ya ES el modelo (B)**, el mismo que Pokey/Signal-sin-Google/Briar. Nexbeat no necesita
 "descubrir" nada nuevo; necesita **endurecer (B)** y, opcionalmente, decidir si añade un push (A).
 
 ### 4.1 Lo que SÍ se puede hacer ya, sin servidor ni decisión del dueño
@@ -186,17 +186,17 @@ Punto de partida clave: **NetBg ya ES el modelo (B)**, el mismo que Pokey/Signal
    los relés, baja el **buzón** y avisa de lo que falte. No es instantáneo y **no sirve para llamadas**, pero garantiza
    que los **mensajes** llegan en ≤15 min aunque se haya caído el socket. Barato e implementable ya.
 
-### 4.2 La pregunta del dueño: ¿puede NEXO usar un "push de Nostr" existente, sin montar servidor?
+### 4.2 La pregunta del dueño: ¿puede Nexbeat usar un "push de Nostr" existente, sin montar servidor?
 
-**Respuesta corta: no hay un servicio público listo para usar que sirva a NEXO.** Y con matices importantes:
+**Respuesta corta: no hay un servicio público listo para usar que sirva a Nexbeat.** Y con matices importantes:
 
 - Los "push de Nostr" que existen (el servidor de push de **Amethyst**, **notify.damus.io** de Damus, el servidor de
-  **Pokey**) están atados a los **DMs/eventos estándar de Nostr** y a los **servidores de push de esas apps**. NEXO **no**
+  **Pokey**) están atados a los **DMs/eventos estándar de Nostr** y a los **servidores de push de esas apps**. Nexbeat **no**
   publica eventos estándar: publica **eventos a medida, doblemente cifrados, dirigidos a una etiqueta que cambia cada
   día y firmados con una clave distinta al azar** (por diseño de privacidad, ver `docs/historial/INTERNET.md`). Un servidor de
-  push genérico de Nostr **no puede saber que un evento es "para ti"** — justamente lo que hace a NEXO privado es lo que
+  push genérico de Nostr **no puede saber que un evento es "para ti"** — justamente lo que hace a Nexbeat privado es lo que
   impide que un push ajeno lo reconozca.
-- Por tanto, para tener un push, NEXO necesitaría que **alguien corra un PUENTE** que: conozca un **identificador opaco**
+- Por tanto, para tener un push, Nexbeat necesitaría que **alguien corra un PUENTE** que: conozca un **identificador opaco**
   de tu dispositivo, **se suscriba a los relés**, **calcule tu etiqueta del día** y mande un **aviso sin contenido**
   ("despierta") a tu token FCM/UnifiedPush. **Eso es un servidor.** (Es literalmente el modelo (A) aplicado a Nostr:
   "un bot que rastrea los relés", [nostr.at](https://nostr.at/nevent1qqsq8rw3s5ehdv07yyg9ur27e32d4698tles2u8x4nyz6yp8l7sjl9qn6kv7j)).
@@ -216,7 +216,7 @@ app **ntfy**) recibe los avisos y los reparte a las apps; el contenido suele ir 
 [UnifiedPush FAQ](https://unifiedpush.org/users/faq/),
 [ntfy como distribuidor](https://etke.cc/help/extras/ntfy/)).
 
-**Pero no es un atajo para NEXO**, por tres motivos:
+**Pero no es un atajo para Nexbeat**, por tres motivos:
 1. UnifiedPush **mueve** la conexión viva a la app distribuidora (ntfy mantiene su propio socket + exención de batería)
    **o** a un carril de push — no la elimina.
 2. Sigues necesitando un **puente que vigile los relés por tu etiqueta del día y haga el POST** a tu "topic" de ntfy.
@@ -259,7 +259,7 @@ apagada e incluso con NetBg muerto", como WhatsApp:
 - Montar (o confiar en) un **puente Nostr→push** (UnifiedPush/ntfy propio, o FCM) que vigile los relés con un
   identificador **opaco** del dispositivo y mande un **"wake" sin contenido**. Es un **servidor pequeño**; rompe en parte
   el "cero servidores"; iOS exigiría APNs aparte. **No existe un servicio público listo** para los eventos a medida de
-  NEXO: habría que escribir el puente. Es decisión de **producto y de confianza**, no una implementación rápida.
+  Nexbeat: habría que escribir el puente. Es decisión de **producto y de confianza**, no una implementación rápida.
 - Buena noticia: la privacidad se puede mantener (GiftWrap / token cifrado, como Amethyst y las propuestas NIP-63 /
   MIP-05) para que el puente **no sepa quién eres ni qué dices**, solo "despierta a este dispositivo opaco".
 

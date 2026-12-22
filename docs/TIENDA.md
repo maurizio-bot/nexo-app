@@ -20,11 +20,11 @@ Ninguna condición en el código lo cambia: lo decide Android.
 1. La persona baja Nexbeat de la tienda.
 2. La de GitHub lo detecta (`<queries>` con `com.nexbeat.app` en su manifiesto) y ofrece «Pasar todo a Nexbeat de la tienda».
    La de la tienda, al arrancar por primera vez, ofrece lo mismo («¿Tenías Nexbeat de antes?»).
-3. Con un toque pasa, cifrado y sin salir del teléfono: identidad (**mismo NEXO ID** y claves), contactos y sus claves de pareja,
+3. Con un toque pasa, cifrado y sin salir del teléfono: identidad (**mismo Nexbeat ID** y claves), contactos y sus claves de pareja,
    chats, archivos, grupos, ajustes y estado de Fénix.
 4. Al terminar, la vieja deja de usar la identidad y ofrece desinstalarse (Android siempre pide confirmar con un toque).
 
-Como el NEXO ID es el mismo, los contactos no tienen que volver a agregarse y los chats siguen donde iban. Además, los contactos
+Como el Nexbeat ID es el mismo, los contactos no tienen que volver a agregarse y los chats siguen donde iban. Además, los contactos
 actuales que se pasen pueden contar entre los 12 probadores de la prueba cerrada.
 
 ### Cuidados (seguridad: decisión del dueño)
@@ -34,7 +34,7 @@ actuales que se pasen pueden contar entre los 12 probadores de la prueba cerrada
 - Si el paso se corta a la mitad, la vieja sigue siendo la buena; se puede repetir.
 - Prueba seria (pérdida/duplicado y seguridad): todo llega igual al otro lado; la vieja ya no recibe ni manda.
 
-**Costo estimado:** ~1 día de trabajo más esas pruebas. Sin esto, quien baje la de la tienda empieza de cero (otro NEXO ID, sin chats).
+**Costo estimado:** ~1 día de trabajo más esas pruebas. Sin esto, quien baje la de la tienda empieza de cero (otro Nexbeat ID, sin chats).
 
 ## 2. Matriz de misiones (Puerta 1 del sistema de lanzamiento; plantilla 30-11; original en `docs/historial/MATRIZ_MISIONES.md`)
 Para qué: una función NO está validada porque funcionó una vez. Aquí se apunta cada prueba física del dueño (que es un hecho) para saber
@@ -48,7 +48,7 @@ dice qué hizo y qué pasó. Plan completo: `nexo-private/negocio/SISTEMA_LANZAM
 `fecha y hora (México) · build · teléfonos (de → a) · tipo · camino · condición · resultado · tiempo · nota/diagnóstico`
 
 - **tipo:** texto · foto · audio · vídeo · archivo · ubicación · llamada · videollamada
-- **camino:** Bluetooth · Wi-Fi (misma red) · Wi-Fi Direct · internet · puente (por otro NEXO)
+- **camino:** Bluetooth · Wi-Fi (misma red) · Wi-Fi Direct · internet · puente (por otro Nexbeat)
 - **condición:** app abierta · app oculta · app cerrada · pantalla apagada · tras alejarse y volver · tras apagar/prender Bluetooth
 - **resultado:** ✅ cumplida · ⚠ llegó tarde o hubo que reintentar · ❌ no llegó (con diagnóstico de los dos)
 

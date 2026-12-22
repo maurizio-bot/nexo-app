@@ -1,4 +1,4 @@
-# NEXO — Despertador en Cloudflare Workers (GRATIS, sin tarjeta)
+# Nexbeat — Despertador en Cloudflare Workers (GRATIS, sin tarjeta)
 
 Alternativa a Firebase Functions para quien **no quiere activar Blaze / poner tarjeta**. Hace lo mismo: recibe
 `POST { "to": "<token FCM>" }` y le pide a Firebase (FCM) que despierte ese teléfono. **El despertar lo sigue
@@ -29,7 +29,7 @@ haciendo Firebase**; esto solo se lo pide, firmando con la cuenta de servicio de
    - *(Si diera error al leer la llave, usá base64: en Cloud Shell `base64 -w0 archivo.json` y pegá ESE texto como `SA_B64`. El worker acepta las dos formas.)*
 
 ### 4) Probar (opcional pero recomendado, para confirmar «a la primera»)
-Tomá el `Token FCM:` del diagnóstico de un teléfono (Perfil → Copiar diagnóstico) y, con NEXO **cerrada** en ese teléfono:
+Tomá el `Token FCM:` del diagnóstico de un teléfono (Perfil → Copiar diagnóstico) y, con Nexbeat **cerrada** en ese teléfono:
 ```bash
 curl -X POST https://nexo-wake.TU-SUBDOMINIO.workers.dev \
   -H 'Content-Type: application/json' \

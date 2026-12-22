@@ -1,4 +1,4 @@
-# Puente a internet por un NEXO cercano (idea del dueño, 13-11)
+# Puente a internet por un Nexbeat cercano (idea del dueño, 13-11)
 
 ## La idea (palabras del dueño)
 «Mando un mensaje y no tengo internet: sale por Bluetooth a alguien cercano que sí tiene, ese lo sube al buzón y le
@@ -8,7 +8,7 @@ Y la red: «si el teléfono que hizo de puente ya no está para el regreso, ya n
 menos dos opciones más». La triangulación por ubicación quedó descartada (decisión 13-11, con el dueño):
 - no ayuda a entregar: hace falta alguien a pocos metros, y eso ya lo dice el Bluetooth;
 - habría que mandar la ubicación a teléfonos ajenos;
-- NEXO declara a Google que no usa el Bluetooth para ubicar (`neverForLocation` en el manifiesto).
+- Nexbeat declara a Google que no usa el Bluetooth para ubicar (`neverForLocation` en el manifiesto).
 
 ## Cómo quedó (parte 1, build 3036)
 - **El teléfono sin internet (A) usa al vecino con internet (B) como si fuera un relé más.**
@@ -21,7 +21,7 @@ menos dos opciones más». La triangulación por ubicación quedó descartada (d
   - el saludo dice «en línea»;
   - el «toque» que despierta al contacto también lo pide el puente.
 - **Hasta 3 puentes a la vez**, cada uno a un relé distinto si se puede. Así el mensaje queda en más de un relé.
-- **«Recoge lo mío»:** la respuesta queda en MI buzón de los relés, no en el puente. Cualquier NEXO con internet que
+- **«Recoge lo mío»:** la respuesta queda en MI buzón de los relés, no en el puente. Cualquier Nexbeat con internet que
   esté cerca me la baja, porque la suscripción a mis etiquetas va por él. Si el puente de la ida se fue, otro la recoge.
 - **Un contacto con Bluetooth directo listo** sigue yendo por su Bluetooth, no «por internet» a través del Bluetooth de
   otro (`canReach` en modo puente).
@@ -38,7 +38,7 @@ menos dos opciones más». La triangulación por ubicación quedó descartada (d
 - **Topes:** 40 eventos por minuto por sesión, 1500 por día por teléfono, 4 sesiones a la vez y una por teléfono. Una
   sesión se cierra a los 10 min sin actividad.
 - **Cuándo no presta:** solo con la batería baja (regla de Jump). **Sin interruptor** (dueño 13-11: «si alguien escoge
-  NEXO es para estar comunicado, no para romper esa red»): todo NEXO con internet presta el suyo, con estos topes.
+  Nexbeat es para estar comunicado, no para romper esa red»): todo Nexbeat con internet presta el suyo, con estos topes.
 - **Cuándo funciona:** el que presta tiene que tener la app viva (a la vista o en segundo plano sin congelar). Con la
   app congelada no contesta y A suelta ese puente. El nativo ignora estos paquetes (`BgInbox` → IGNORE).
 
@@ -69,12 +69,12 @@ La pregunta del dueño: «si el teléfono que hace de puente ya no está para el
 
 Lo que se vio al probarlo (contraprueba con la 3042):
 - **La ida ya funcionaba con desconocidos.** Al mandar sin internet, Jump busca camino y se conecta «de paso» con
-  los NEXO cercanos (aunque no sean contactos); la parte 1 les pregunta si tienen internet y el texto sale.
+  los Nexbeat cercanos (aunque no sean contactos); la parte 1 les pregunta si tienen internet y el texto sale.
 - **El regreso no.** Si ese puente se iba y yo no tenía nada pendiente, nadie buscaba otro: la respuesta se quedaba
   en MI buzón de los relés hasta que yo volviera a mandar algo.
 
 Qué hace la 3043 (`gw_link.js`, `_seekStrangers`): sin internet propio y sin ningún vecino conectado que preste el
-suyo, se prueba con NEXO desconocidos cercanos (los 2 de mejor señal; si no hay nadie visto en el último minuto,
+suyo, se prueba con Nexbeat desconocidos cercanos (los 2 de mejor señal; si no hay nadie visto en el último minuto,
 escanea primero):
 - cada 30 s si hay algo mío esperando (Jump buscó camino para un mensaje mío hace menos de 3 min);
 - cada minuto durante 30 min después de usar un puente (espero respuestas);
@@ -88,7 +88,7 @@ desconocido S; S se va, C contesta y otro desconocido T que pasa cerca le recoge
 3042: la respuesta sin S no llega.
 
 **Se deja (por ahora) «puentes que GUARDAN la respuesta»:** con «recoge lo mío» por cualquier puente, la respuesta
-ya espera en los relés (cifrada, solo para mí) y la recoge cualquier NEXO con internet que pase cerca. Guardarla
+ya espera en los relés (cifrada, solo para mí) y la recoge cualquier Nexbeat con internet que pase cerca. Guardarla
 además en el teléfono del puente solo ayudaría si ese mismo teléfono me vuelve a ver SIN internet, y obliga a
 que los puentes guarden mensajes ajenos. Se retoma si las pruebas del dueño lo piden.
 
