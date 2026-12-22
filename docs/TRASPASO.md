@@ -8,11 +8,12 @@
 - «Mensajes destacados» sin marcar lo sin verificar: lo pregunta coordinación, no hacerlo aún
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F12-22dic session_011rdCWWzqUdHFsPvXJqFugv, releva 22-12 ~10:20 UTC)
-- EN CI: rev/1601bb7 (run 51031233428, lanzado 10:13 UTC) = claude/f21-reofrece: Navidad + F-21 p1 + F-25 JS + F-20 3a + F-22 + F-34. NAVIDAD SALE EL 23-12 A MÁS TARDAR (hora de México). Verde → `subir.js publicar 1601bb7`, comprobar la release, número al dueño y línea a coordinación.
-- Si sale rojo: arreglo en commit nuevo. OJO: si el arreglo solo toca pruebas, `subir.js revisar` lo niega («ya salió ROJO»): sello_ci.mismosArbol compara solo la app; no saltárselo, corregir la herramienta con su prueba o avisar a coordinación.
-- NOVEDADES de ese paquete no nombra F-22: al pasarlo al historial, añadir «Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después».
-- Siguiente APK: F-33 lista en claude/f33-auth c9f26613b (falta UN frío del diff, juntar NEXOCHAT, NOVEDADES, revisar); mirar la espera de hasta 120 s de su fila. Su parte nativa (NetBg.kt) queda pendiente.
-- Luego: F-65 (pérdida con ✓✓ dormida; la primera, sin empezar) → F-66 → F-67 (captura al dueño) → F-25 nativo → F-36+F-70 (3 líneas de diseño a coordinación antes) → F-37+F-68 → F-28 → F-29 → D-8+F-72 → F-69, F-71 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto y lo demás. F-65…F-72 salen de la matriz F-35, por lectura: comprobar con la roja.
-- Gasto (dueño 22-12, vía coordinación): sin subagentes salvo logs largos de un CI rojo; un frío por paquete; CI con una sola espera; ítems chicos juntos en una APK.
-- Dueño pendiente: F-20 3b. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD (solo publicar, rojo, bloqueo, permiso negado o relevo).
+## F (F13-22dic session_011rdCWUxsLwgY8fNjsptzHx, releva 22-12 ~11:35 UTC)
+- Publicadas: 3664 (Navidad y su paquete) y 3666 (F-33 JS).
+- LISTO SIN REVISAR: claude/f65-acuse-completo 2c0cd42e1 = F-65 + F-66 + prueba #64 (S5), NEXOCHAT 3666 dentro, NOVEDADES hecho, lectura en frío hecha y sus hallazgos arreglados con roja. Último CI suyo: ninguno. Local verde: NetBgAcuseTest 10, lanack, netbgrx, simulador, bandejagrupo.
+- SIGUIENTE: el turno es de S (rev/a314ef0, claude/seg-ab). Cuando S publique y suelte: juntar NEXOCHAT (su NOVEDADES al historial), `subir.js revisar`, una espera, publicar, número al dueño y línea a coordinación. No lanzar rev/* antes.
+- Mientras: F-67 (llamada perdida sin aviso; sin empezar, sin reclamar): MsgNotifier.kt incomingCall/cancelCallFor/cancelCall y setTimeoutAfter(45000), textos en NativeText.kt (18 idiomas, orden es, it, en, pt, fr…). Aviso nuevo visible: captura al dueño antes de publicar; en rama propia, no en el paquete.
+- Luego: F-25 nativo + F-33 nativo (NetBg.kt toma el OK=false de un AUTH como límite de publicar; NetBg.kt está a 997/1000 líneas) → F-73 (netBgDrain borra antes de que la app guarde) → F-36+F-70 (3 líneas de diseño a coordinación antes) → F-37+F-68 → F-28 → F-29 → D-8+F-72 → F-69, F-71 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Si un rojo se arregla solo con pruebas, `subir.js revisar` lo niega (sello_ci.mismosArbol): corregir la herramienta con su prueba, no saltárselo.
+- Gasto (dueño): sin subagentes salvo logs largos de un rojo; un frío por paquete; una sola espera por CI; relevo a 150k. Dueño pendiente: F-20 3b (no programar sin su OK).
+- Bloqueos: ninguno. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
