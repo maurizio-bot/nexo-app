@@ -160,7 +160,7 @@ export function memberCards(g) {
   var all = vaultLoadContacts() || [];
   return g.members.map(function(nx) {
     var c = all.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !c.publicKey || c.pendingKey) return null;
+    if (!c || !c.publicKey || c.pendingKey || c.netHold) return null; // S-7: ni una clave que yo no he aceptado
     var card = { nexoId: nx.toUpperCase(), name: c.name || '', publicKey: c.publicKey };
     var b2 = ratchetPeerBundle(nx);
     if (b2 && b2.ik === c.publicKey) card.b2 = b2;

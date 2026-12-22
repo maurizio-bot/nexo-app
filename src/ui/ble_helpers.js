@@ -506,6 +506,9 @@ export function _getBLEContacts() {
 
 // S-7: su 1.ª clave llegó por internet, sin verificar, y la persona aún no la aceptó en el chat: no se cifra nada para ella por ningún camino
 export function _netHeld(c) { return !!(c && c.netHold && c.pkHearsay && c.kv === 'net'); }
+export function _netHeldNx(nx) { nx = _normId(nx); return _getBLEContacts().some(function(c) { return c.netHold && _normId(c.nexoId || c.deviceUUID) === nx && _netHeld(c); }); }
+// S-7: rechazada por la persona y sin otra clave aún: el aviso sigue ahí por si fue un error
+export function _netRejected(c) { return !!(c && c.netRej && c.rejectedKey && !c.publicKey && !c.pendingKey); }
 
 export function _saveBLEContacts(contacts) {
   if (window.vaultSaveContacts && typeof window.vaultSaveContacts === 'function') {

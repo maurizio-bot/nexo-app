@@ -584,8 +584,13 @@ export const BLE_KEY_METHODS = {
   acceptNetKey(nexoId) {
     var nx = _normId(nexoId), contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !c.netHold) return false;
-    delete c.netHold;
+    if (!c) return false;
+    if (c.netRej && c.rejectedKey && !c.publicKey) { // la había rechazado y se arrepintió: vuelve, sin verificar
+      c.publicKey = c.rejectedKey; c.pkHearsay = 1; c.kv = 'net';
+      delete c.rejectedKey;
+      this._noteIdKey(nx, c.publicKey);
+    } else if (!c.netHold) return false;
+    delete c.netHold; delete c.netRej;
     _saveBLEContacts(contacts);
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, net: true });
     this._netHoldOff(nx);
@@ -593,6 +598,8 @@ export const BLE_KEY_METHODS = {
   },
   // S-7: se acabó la espera (aceptada, verificada o agregada de cerca): lo pendiente sale ya, una vez
   _netHoldOff(nx) {
+    var held = (this._held || []).filter(function(h) { return h.nx === nx; }); // lo que llegó con esa clave mientras estuvo rechazada
+    if (held.length) { this._held = this._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
     if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0);
   },
   // S-7: la persona rechaza la clave que llegó por internet: se quita y no vuelve por internet ni por un kx cualquiera (sí al agregarlo de cerca)
@@ -601,7 +608,7 @@ export const BLE_KEY_METHODS = {
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.netHold || !c.publicKey) return false;
     var pk = c.publicKey;
-    c.rejectedKey = pk;
+    c.rejectedKey = pk; c.netRej = 1;
     delete c.publicKey; delete c.netHold; delete c.pkHearsay; delete c.pkConflict; delete c.kv; delete c.idk; delete c.proto; delete c.proto2At; delete c.verified;
     _saveBLEContacts(contacts);
     ratchetForget(nx, pk).catch(function() {});

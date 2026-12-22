@@ -9,13 +9,13 @@ import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './q
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
-import { _netHeld } from './ble_helpers.js';
+import { _netHeld, _netRejected } from './ble_helpers.js';
 import { sinPruebaCerca } from './near_proof.js'; // S9
 import { e1SendRetired, e1SendCutoffMs } from '../vault/e2e_proto.js';
 
 
 // S-7: «Aceptar y enviar» / «Rechazar» para la 1.ª clave de un contacto que llegó por internet
-function _filaEspera(bi, nx) {
+function _filaEspera(bi, nx, rechazada) {
   var fila = document.createElement('div');
   fila.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:8px;';
   var boton = function(texto, cls, css, fn) {
@@ -27,7 +27,7 @@ function _filaEspera(bi, nx) {
     fila.appendChild(x);
   };
   boton(t('chat_accept_net_key', 'Aceptar y enviar'), 'e2e-accept', 'background:var(--nx-grad);border:none;box-shadow:0 3px 10px rgba(0,200,255,0.35);', function(n) { bi.acceptNetKey(n); });
-  boton(t('chat_reject', 'Rechazar'), 'e2e-reject', 'background:var(--nx-surface-2);border:1px solid var(--nx-line);', function(n) { bi.rejectNetKey(n); });
+  if (!rechazada) boton(t('chat_reject', 'Rechazar'), 'e2e-reject', 'background:var(--nx-surface-2);border:1px solid var(--nx-line);', function(n) { bi.rejectNetKey(n); });
   return fila;
 }
 
@@ -38,11 +38,11 @@ function _esperanGrupo(b, gid) {
   var cs = vaultLoadContacts() || [];
   g.members.forEach(function(m) {
     var nx = _normId(m), c = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!_netHeld(c) || c.pendingKey) return;
+    if ((!_netHeld(c) || c.pendingKey) && !_netRejected(c)) return;
     var d = document.createElement('div');
     d.style.cssText = 'margin-top:10px;';
     d.textContent = t('chat_e2e_net_1', '⚠️ La clave de ') + (c.name || nx.toUpperCase()) + t('chat_e2e_net_2', ' llegó por internet, SIN verificar (su Nexbeat ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.');
-    d.appendChild(_filaEspera(bi, nx));
+    d.appendChild(_filaEspera(bi, nx, _netRejected(c)));
     b.appendChild(d);
   });
 }
@@ -92,6 +92,7 @@ export function _renderE2EBanner() {
   else if (c.feWarn) txt = t('chat_fe_vetoed', '⚠️ Alguien intentó recuperar la cuenta de {name} en otro teléfono y su teléfono de siempre dijo «no soy yo». Se mantiene la clave de siempre.').replace('{name}', name);
   else if (c.recoveredAt && c.verified !== c.publicKey) txt = t('chat_fe_recovered', '⚠️ {name} recuperó su cuenta en un teléfono nuevo (lo confirmaron sus guardianes) y NO está verificado. Toca y comparen el número de seguridad en persona.').replace('{name}', name);
   else if (c.mergeUnverified && c.verified !== c.publicKey) txt = t('chat_e2e_merged', '⚠️ Este chat se unió con el de {name} anterior (otro Nexbeat ID) y NO está verificado: un impostor puede usar el mismo nombre. Toca y comparen el número de seguridad en persona.').replace('{name}', name); // 3135
+  else if (_netHeld(c) || _netRejected(c)) txt = t('chat_e2e_net_1', '⚠️ La clave de ') + name + t('chat_e2e_net_2', ' llegó por internet, SIN verificar (su Nexbeat ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.'); // S-7: antes que «usa una versión vieja»: esta clave llega sin su paquete
   // SEG-4: sigue en el protocolo 1 (su app es vieja o aún no me dio su paquete del 2): que actualice Nexbeat antes del corte
   else if (c.publicKey && c.proto !== 2) txt = (e1SendRetired() ? t('chat_e2e_proto1_off', '⚠️ {name} usa una versión vieja de Nexbeat. Desde el {fecha} su cifrado anterior ya no se acepta: lo que le escribas espera hasta que actualice Nexbeat.') : t('chat_e2e_proto1', '⚠️ {name} usa una versión vieja de Nexbeat con un cifrado anterior. Pídele que actualice Nexbeat: desde el {fecha} no podrán escribirse hasta que lo haga.')).replace('{name}', name).replace('{fecha}', new Date(e1SendCutoffMs()).toLocaleDateString()); // 3248 (A): la fecha en que se dejó de cifrar con el 1
   else if (c.publicKey && c.verified === c.publicKey) txt = t('chat_e2e_verified', '🔒✔ Cifrado de extremo a extremo. Verificaste el número de seguridad de ') + name + '.';
@@ -156,8 +157,8 @@ export function _renderE2EBanner() {
   };
   b.onclick = showFp;
   // S-7: su 1.ª clave llegó por internet y lo pendiente espera: «Aceptar y enviar» (sigue sin verificar) o tocar y comparar el número
-  if (!c.pendingKey && _netHeld(c) && bi && typeof bi.acceptNetKey === 'function') {
-    b.appendChild(_filaEspera(bi, cid));
+  if ((!c.pendingKey && _netHeld(c) || _netRejected(c)) && bi && typeof bi.acceptNetKey === 'function') {
+    b.appendChild(_filaEspera(bi, cid, _netRejected(c)));
   }
   if (c.pendingKey) {
     showFp();

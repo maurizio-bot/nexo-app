@@ -10,7 +10,7 @@
  * nombre; el teléfono y el correo van ENMASCARADOS, como por internet).
  */
 import { t } from './i18n.js';
-import { _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
+import { _netHeld, _addBLEContact, _getBLEContacts, _saveBLEContacts, _isBLEContact, _normId, _normMac, _safeDispatchEvent, _showToast, _vaultGetOrCreateContact } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 import { e2eMyPublicKey, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // S9: ¿su NEXO ID sale de su llave?
@@ -155,7 +155,7 @@ export const BLE_NEARREQ_METHODS = {
     }
     try {
       // S-7: agregarlo de cerca con la clave que se rechazó por internet es aceptarla a sabiendas
-      if (pk && deCerca === true) { var csR = _getBLEContacts(), cRj = csR.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cRj && !cRj.publicKey && cRj.rejectedKey === pk) { delete cRj.rejectedKey; _saveBLEContacts(csR); } }
+      if (pk && deCerca === true) { var csR = _getBLEContacts(), cRj = csR.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cRj && !cRj.publicKey && cRj.rejectedKey === pk) { delete cRj.rejectedKey; delete cRj.netRej; _saveBLEContacts(csR); if (typeof self._noteSenderKey === 'function') self._noteSenderKey(NX, pk); if (typeof self._netHoldOff === 'function') self._netHoldOff(nx); } }
       if (pk && typeof self._noteSenderKey === 'function') self._noteSenderKey(NX, pk);
       // 8A (23-11): agregarse de cerca, con la misma llave que dijo de cerca, sí confirma una clave que llegó «de oídas»
       if (pk) { var csN = _getBLEContacts(), cN = csN.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }); if (cN && cN.pkHearsay && cN.publicKey === pk && kxp && kxp.pk === pk) { var hN = !!cN.netHold; delete cN.pkHearsay; delete cN.pkConflict; delete cN.netHold; delete cN.kv; self._saveContactsNear(csN); if (hN && typeof self._netHoldOff === 'function') self._netHoldOff(nx); } }
@@ -220,7 +220,7 @@ export const BLE_NEARREQ_METHODS = {
     // 08-12 (APK 3246 en rojo, ridsecreto.js): un contacto que quedó SIN clave (ver ble_receive.js, «sin id») no la recibía nunca por aquí
     // —«ya es mi contacto»— y los dos se quedaban sin poder escribirse. Con la MISMA regla que para uno nuevo (la llave que ese teléfono
     // dijo de cerca en su kx, o la de mi solicitud), su solicitud o su aceptación le ponen la clave. Una clave ya guardada no se toca.
-    var keyless = !!(known && !known.publicKey), saidNear = !!(kxp && kxp.pk === pk);
+    var keyless = !!(known && (!known.publicKey || (_netHeld(known) && known.publicKey === pk))), saidNear = !!(kxp && kxp.pk === pk);
     var agGr = 0; try { agGr = self.groups && typeof self.groups.all === 'function' ? self.groups.all().filter(function(g) { return (g.members || []).indexOf(nx) >= 0; }).length : 0; } catch (x) { /* */ }
     agEtapa(nx, p.k === 'req' ? 'req_llega' : 'acc_llega', 'contacto=' + (known ? (keyless ? 'sin_clave' : 'si') : 'no') + ' grupos_comun=' + agGr + (late ? ' tarde' : '')); // chico 9
     if (p.k === 'req') {
