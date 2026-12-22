@@ -79,6 +79,7 @@ function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEac
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
 // escribe con el reloj atrasado SOLO mientras se escribe y guarda (la hora del msgId): como uno escrito hace rato (llegatarde.js)
 function sendViejo(p, t, haceMs) { const real = p.win.Date.now; p.win.Date.now = function () { return real.call(p.win.Date) - haceMs; }; try { sendText(p, t); } finally { p.win.Date.now = real; } }
+function adelanta(p, ms) { if (!p.realNow) { const D = p.win.Date, f = D.now; p.realNow = () => f.call(D); } p.skew = (p.skew || 0) + ms; p.win.Date.now = () => p.realNow() + p.skew; }
 const MIN = 60000, PLAZO_MS = 10000;
 
 (async () => {
@@ -127,6 +128,9 @@ const MIN = 60000, PLAZO_MS = 10000;
     c.viejos_con_una_palomita_s = await waitFor(() => todos(viejos, async (t) => (await estado(t)) === 'sent'), 30000);
     c.salieron_al_buzon = logs.filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('al buzón de internet') >= 0).length - buz0;
     await sleep(9000); // más que los 8 s del envío «APP» del calendario
+    // A deja de ver a B en línea (> 150 s): si no, su vuelta no siempre trae saludo y el envío «APP» no llega a gastarse (inestable 22-12)
+    adelanta(A, 3 * MIN); adelanta(B, 3 * MIN);
+    await waitFor(() => !enLinea(), 30000);
     online(B);
     c.B_vuelve_s = await waitFor(enLinea, 60000);
     // el único reenvío automático de hoy (una vez por mensaje, al ver a B con la app abierta) sale… y el relé también se lo traga
