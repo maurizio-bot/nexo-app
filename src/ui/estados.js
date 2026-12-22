@@ -15,6 +15,7 @@
 import { _getBLEContacts, _normId, _saveBLEContacts } from './ble_helpers.js';
 import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
+import { storeGuard } from '../vault/carga_segura.js';
 import { vaultDeleteMessage } from '../vault/vault_manager.js';
 import { _b64ToBlob } from './video_tools.js';
 import { t } from './i18n.js';
@@ -112,7 +113,7 @@ export function setStatusPrivacy(m, list) {
     Object.keys(st).forEach(function(sid) { _sendAct(nx, { type: 'nexo_act', act: 'st', sid: sid, del: 1, t: '', ts: Date.now() }); changed = true; });
     _sent[nx] = {};
   });
-  if (changed) _save(SENT_FILE, _sent);
+  if (changed) _saveSent();
   return p;
 }
 function _contactName(nx) { var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(nx); }); return (c && c.name) || String(nx || '').toUpperCase(); }
@@ -150,7 +151,10 @@ function _fromFile(o) {
   var raw = Array.isArray(o.items) ? o.items : [o];
   return raw.map(function(x) { var it = _item(x); if (it && x.lg) it.lg = 1; if (it && x.likes && typeof x.likes === 'object') it.likes = x.likes; if (it && Array.isArray(x.comments)) it.comments = x.comments.slice(-MAX_COMMENTS); return it; }).filter(_active);
 }
-function _saveMine() { _save(MY_FILE, { v: 3, items: _mine.items }); }
+// S-28: sin poder leer estos archivos no se escribe encima; se reintenta y lo de entretanto se une (vault/carga_segura.js)
+var _gMine = storeGuard(MY_FILE, _saveMine), _gSent = storeGuard(SENT_FILE, _saveSent), _gSeen = storeGuard(SEEN_FILE, _saveSeenSoon);
+function _saveMine() { if (!_gMine.hold()) _save(MY_FILE, { v: 3, items: _mine.items }); }
+function _saveSent() { if (!_gSent.hold()) _save(SENT_FILE, _sent); }
 // 3059: lo visto y los me gusta, en disco ({ seen: { nx: { sid: ts } }, liked: { 'nx|sid': ts } })
 var _seenAt = {}, _likedAt = {}, _seenT = null, _seenLoaded = false;
 function _markSeen(nx, sid) {
@@ -173,7 +177,7 @@ function _saveSeenSoon() {
   }, 400);
 }
 function _loadSeen() {
-  return _load(SEEN_FILE).then(function(o) {
+  return _gSeen.load(_pl(), function(o) {
     var sAt = (o && o.seen && typeof o.seen === 'object') ? o.seen : {}, lAt = (o && o.liked && typeof o.liked === 'object') ? o.liked : {};
     Object.keys(sAt).forEach(function(nx) {
       if (!NX_RE.test(nx) || !sAt[nx] || typeof sAt[nx] !== 'object') return;
@@ -258,23 +262,30 @@ export function staleStatusCopy(m, cid) {
   return true;
 }
 function _unmarkSent(nx, sid) {
-  if (_sent[nx] && _sent[nx][sid]) { delete _sent[nx][sid]; _save(SENT_FILE, _sent); }
+  if (_sent[nx] && _sent[nx][sid]) { delete _sent[nx][sid]; _saveSent(); }
 }
+
+function _drenaUnsent() { if (_gMine.ok && _gSent.ok) _unsent.splice(0).forEach(function(p) { _unmarkSent(p[0], p[1]); }); } // 3033: ya leídos los dos
 
 export function estadosInit() {
   if (_started) return;
   _started = true;
-  _mineP = Promise.all([_load(MY_FILE), _load(SENT_FILE), _loadSeen()]).then(function(r) {
-    var disk = _fromFile(r[0]).map(function(it) { it.likes = it.likes || {}; it.comments = it.comments || []; return it; });
+  var mios = _gMine.load(_pl(), function(o) {
+    var disk = _fromFile(o).map(function(it) { it.likes = it.likes || {}; it.comments = it.comments || []; return it; });
     // 3062: uno publicado mientras se leía el disco se suma (no se pierde ni pisa los de antes)
     var added = _mine.items.filter(function(x) { return !disk.some(function(y) { return y.sid === x.sid; }); });
     _mine.items = disk.concat(added);
     if (added.length) _saveMine();
-    if (r[1] && typeof r[1] === 'object') { Object.keys(r[1]).forEach(function(k) { _sent[k] = (r[1][k] && typeof r[1][k] === 'object') ? r[1][k] : {}; }); }
     _loaded = true;
-    _unsent.splice(0).forEach(function(p) { _unmarkSent(p[0], p[1]); }); // 3033
-    _mineP = null;
+    _drenaUnsent();
     _emit('me');   // 3169: la pantalla «Estados» (estados_screen.js) se vuelve a pintar con este aviso
+  });
+  var mandados = _gSent.load(_pl(), function(o) {
+    if (o && typeof o === 'object') Object.keys(o).forEach(function(k) { _sent[k] = Object.assign({}, (o[k] && typeof o[k] === 'object') ? o[k] : {}, _sent[k]); });
+    _drenaUnsent();
+  });
+  _mineP = Promise.all([mios, mandados, _loadSeen()]).then(function() {
+    _mineP = null;
   }).catch(function() { _mineP = null; });
   // Los estados de los contactos que los tienen (ste en el contacto)
   _getBLEContacts().forEach(function(c) {
@@ -356,7 +367,7 @@ export function removeMyStatus(sid) {
     var s = _sent[nx];
     if (s && s[sid]) { delete s[sid]; _sendAct(nx, { type: 'nexo_act', act: 'st', sid: sid, del: 1, t: '', ts: Date.now() }); }
   });
-  _save(SENT_FILE, _sent);
+  _saveSent();
   _emit('me');
   console.log('[ESTADO] Quitado ' + sid + ' (activos ' + _mine.items.length + ')');
   return true;
@@ -366,7 +377,7 @@ export function clearMyStatus() {
   _mine.items.forEach(function(x) { if (x.big) { _media.delete('me|' + x.sid); _delFile(_mediaFile('me', x.sid)); } });
   _mine.items = [];
   _saveMine();
-  var sent = _sent; _sent = {}; _save(SENT_FILE, _sent);
+  var sent = _sent; _sent = {}; _saveSent();
   _contactIds().forEach(function(nx) { if (sent[nx] && Object.keys(sent[nx]).length) _sendAct(nx, { type: 'nexo_act', act: 'st', t: '', ts: Date.now() }); });
   _emit('me');
 }
@@ -395,7 +406,7 @@ export function sendStatusTo(nx, force) {
   var n = 0;
   act.forEach(function(it) { if (force || !s[it.sid]) { if (_broadcastItem(nx, it)) { s[it.sid] = 1; n++; } } });
   Object.keys(s).forEach(function(k) { if (!act.some(function(x) { return x.sid === k; })) delete s[k]; });
-  if (n) _save(SENT_FILE, _sent);
+  if (n) _saveSent();
   return n;
 }
 

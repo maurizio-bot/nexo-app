@@ -15,7 +15,8 @@ import { e2eSign, e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { t } from '../ui/i18n.js';
 import { fxAvisoBody, fxVetoBody, fxRosBody, FX_AVISO_LONG, FX_AVISO_SHORT } from './fenix_regla.js';
 import { fxRevLoad, fxRevNoteLink } from './fenix_rev.js';
-import { _nid, _isNx, _rand, _hex, _utf8, _b64, _unb64, _load, _save } from './fenix_util.js';
+import { _nid, _isNx, _rand, _hex, _utf8, _b64, _unb64, _plugin, _save } from './fenix_util.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 var FILE = 'nexo_fenix_aviso.json';
 var RD_KEY = 'nexo_fenix_rd'; // copia inmediata del rd (el kx puede salir antes de leer el archivo)
@@ -42,6 +43,8 @@ export class FenixAviso {
     this.sent = {};      // (sesión) qué se mandó ya por cada enlace
     this.gate = null;    // pruebas: sustituye al desbloqueo (fx.ent.gate = appLockConfirm)
     this.ready = null;
+    var self = this;
+    this._g = storeGuard(FILE, function() { self._save(); }); // S-28: sin poder leerlo no se escribe encima
     this._timer = null;
   }
   me() { return _nid(this.ble && this.ble.localNexoId); }
@@ -50,16 +53,21 @@ export class FenixAviso {
   init() {
     var self = this;
     if (self.ready) return self.ready;
-    self.ready = _load(FILE).then(function(t) {
-      try { var d = t ? JSON.parse(t) : null; if (d) ['mine', 'seen', 'claims', 'rev', 'out'].forEach(function(k) { if (d[k] != null) self.d[k] = d[k]; }); } catch (e) {}
+    self.ready = self._g.load(_plugin(), function(d) { // (leído tarde: se une con lo apuntado entretanto)
+      if (d && typeof d === 'object') {
+        if (!self.d.mine && d.mine) self.d.mine = d.mine;
+        ['seen', 'claims', 'rev'].forEach(function(k) { if (d[k] && typeof d[k] === 'object') self.d[k] = Object.assign({}, d[k], self.d[k]); });
+        if (Array.isArray(d.out)) self.d.out = d.out.concat(self.d.out);
+      }
       fxRevLoad(self.d.rev);
       if (self.d.mine && self.d.mine.rd) _lsSet(self.d.mine.rd);
+    }).then(function() {
       if (!self._timer) self._timer = setInterval(function() { self._pump(); }, PUMP_MS);
       setTimeout(function() { self._pump(); }, 3000);
     });
     return self.ready;
   }
-  _save() { return _save(FILE, JSON.stringify(this.d)); }
+  _save() { return this._g.hold() ? Promise.resolve() : _save(FILE, JSON.stringify(this.d)); }
 
   // ---------- teléfono nuevo ----------
   myRd() { var rd = (this.d.mine && this.d.mine.rd) || _lsGet(); return /^[0-9a-f]{32}$/.test(rd) ? rd : ''; }

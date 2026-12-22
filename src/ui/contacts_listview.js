@@ -10,6 +10,7 @@
  * Es solo de este teléfono. Se guarda en el vault (nexo_listview.json), como los silenciados.
  */
 import { t } from './i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 import { isMuted, setMuted } from './chat_mute.js';
 import { pistaQuitar, pistaVista } from './pistas.js'; // dueño 01-12: pista de primer uso del gesto de quitar
 
@@ -24,9 +25,10 @@ function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _bi() { return typeof window !== 'undefined' ? window.bleInterface : null; }
 function _redraw() { var bi = _bi(); if (bi && typeof bi.renderContactsList === 'function') { try { bi.renderContactsList(); } catch (e) {} } }
+var _guard = storeGuard(LISTVIEW_FILE, function() { _save(); }); // S-28: sin poder leerlo no se escribe encima
 function _save() {
   var p = _plugin();
-  if (p && typeof p.saveToFile === 'function') {
+  if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
     try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
 }
@@ -96,16 +98,15 @@ export function loadListView() {
   var p = _plugin();
   if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
   try {
-    return Promise.resolve(p.loadFromFile({ filename: LISTVIEW_FILE })).then(function(r) {
-      if (r && r.exists && r.content) {
+    return _guard.load(p, function(d) {
+      if (d) {
         try {
-          var d = JSON.parse(r.content);
-          if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m }; });
-          if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && isFinite(v) && v > 0) _hid[_n(k)] = v; });
+          if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && !_arch[_n(k)] && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m }; });
+          if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && !_hid[_n(k)] && isFinite(v) && v > 0) _hid[_n(k)] = v; });
         } catch (e) {}
       }
       _changed();
-    }).catch(function() {});
+    });
   } catch (e) { return Promise.resolve(); }
 }
 

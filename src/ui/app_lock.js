@@ -13,6 +13,7 @@
  */
 
 import { t } from './i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 var PREFS_FILE = 'nexo_security.json';
 var HINT_KEY = 'nexo_lock_hint';
@@ -41,8 +42,12 @@ function _call(name, args) {
 function _hint(on) { try { if (on) localStorage.setItem(HINT_KEY, '1'); else localStorage.removeItem(HINT_KEY); } catch (e) {} }
 function _hinted() { try { return localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; } }
 
-function _save() {
+// S-28: sin poder leer los ajustes no se escribe encima; se reintenta y manda lo que el usuario cambió entretanto (_mios)
+var _guard = storeGuard(PREFS_FILE, function() { _save(); }), _mios = {};
+function _save(k) {
   _hint(_prefs.lock);
+  if (k && !_guard.ok) _mios[k] = _prefs[k];
+  if (_guard.hold()) return Promise.resolve(null);
   return _call('saveToFile', { filename: PREFS_FILE, content: JSON.stringify({ v: 1, lock: _prefs.lock, lockAfterMs: _prefs.lockAfterMs, secure: _prefs.secure, faceFast: _prefs.faceFast }) });
 }
 
@@ -126,7 +131,7 @@ async function _unlock() {
   if (!st.available) {
     // El teléfono ya no tiene huella ni PIN: no dejar al usuario fuera de su cuenta para siempre
     _prefs.lock = false;
-    await _save();
+    await _save('lock');
     _hideLock();
     _toast(t('prof_lock_disabled_nopin', '🔓 Bloqueo desactivado: el teléfono ya no tiene huella ni PIN'), 4000);
     console.warn('[LOCK] Sin huella ni PIN en el teléfono: bloqueo desactivado');
@@ -161,21 +166,24 @@ export function initAppLock(opts) {
   var load = function() {
     var pl = _pl();
     if (!pl || typeof pl.loadFromFile !== 'function') { _hideLock(); return; }
-    pl.loadFromFile({ filename: PREFS_FILE }).then(function(r) {
-      if (r && r.exists && r.content) {
-        try {
-          var p = JSON.parse(r.content);
-          _prefs.lock = !!p.lock;
-          _prefs.lockAfterMs = AFTER_OPTIONS.some(function(o) { return o.ms === p.lockAfterMs; }) ? p.lockAfterMs : 0;
-          _prefs.secure = !!p.secure;
-          _prefs.faceFast = !!p.faceFast;
-        } catch (e) { console.warn('[LOCK] Preferencias ilegibles'); }
+    var primera = true, tapado = false;
+    _guard.load(pl, function(p) {
+      if (p) {
+        _prefs.lock = !!p.lock;
+        _prefs.lockAfterMs = AFTER_OPTIONS.some(function(o) { return o.ms === p.lockAfterMs; }) ? p.lockAfterMs : 0;
+        _prefs.secure = !!p.secure;
+        _prefs.faceFast = !!p.faceFast;
+        Object.assign(_prefs, _mios);
       }
-    }).catch(function(e) {
-      // Si no se puede leer (p. ej. cifrado no disponible) y había bloqueo, se deja bloqueado
-      console.warn('[LOCK] No se pudieron leer las preferencias: ' + (e && e.message));
-      if (_hinted()) _prefs.lock = true;
+      if (primera) return;
+      // leído tarde: lo que protege, puesto ya (si al abrir no se supo que había bloqueo, se pide ahora)
+      _hint(_prefs.lock); _applySecure(); renderSecuritySection();
+      if (_prefs.lock && !tapado && _mios.lock == null) { _showLock(); if (document.visibilityState !== 'hidden') _unlock(); }
     }).then(function() {
+      primera = false;
+      // Si no se puede leer (p. ej. cifrado no disponible) y había bloqueo, se deja bloqueado
+      if (!_guard.ok && _hinted()) _prefs.lock = true;
+      tapado = _prefs.lock;
       _hint(_prefs.lock);
       _applySecure();
       if (_prefs.lock) { _showLock(); if (document.visibilityState !== 'hidden') _unlock(); }
@@ -305,7 +313,7 @@ export function renderSecuritySection() {
         _say(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'), 3500);
       } else if (!st || !st.available || await _auth(want ? t('prof_lock_auth_on', 'Activar el bloqueo de Nexbeat') : t('prof_lock_auth_off', 'Quitar el bloqueo de Nexbeat'), '')) {
         _prefs.lock = want;
-        await _save();
+        await _save('lock');
         _say(want ? t('prof_lock_on_msg', '🔒 Nexbeat pedirá tu huella') : t('prof_lock_off_msg', '🔓 Bloqueo quitado'), 2500);
         console.log('[LOCK] Bloqueo ' + (want ? 'activado' : 'desactivado'));
       }
@@ -316,19 +324,19 @@ export function renderSecuritySection() {
   };
   after.onchange = function() {
     _prefs.lockAfterMs = Number(after.value) || 0;
-    _save();
+    _save('lockAfterMs');
   };
   if (facefast) facefast.onchange = async function() {
     // #103: el usuario decide activar el rostro rápido (menos seguro: Clase 2 se puede engañar con una foto).
     _prefs.faceFast = facefast.checked;
-    await _save();
+    await _save('faceFast');
     _say(_prefs.faceFast ? t('prof_lock_facefast_on', '🙂 Desbloqueo por rostro activado (menos seguro que la huella)') : t('prof_lock_facefast_off', 'Solo biometría fuerte (huella/rostro seguro)'), 3000);
     console.log('[LOCK] Rostro rápido ' + (_prefs.faceFast ? 'activado' : 'desactivado'));
   };
   secure.onchange = async function() {
     _prefs.secure = secure.checked;
     await _applySecure();   // 16A: si ahora hay un bloqueo o un «ver una vez», sigue puesto hasta que acaben
-    await _save();
+    await _save('secure');
     _say(_prefs.secure ? t('prof_lock_shots_on', '🛡️ Capturas de pantalla bloqueadas') : t('prof_lock_shots_off', 'Capturas de pantalla permitidas'), 2500);
     console.log('[LOCK] Capturas ' + (_prefs.secure ? 'bloqueadas' : 'permitidas'));
   };
