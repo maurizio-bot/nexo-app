@@ -2481,9 +2481,9 @@ class NativePhone {
         const g = m.get(a.id) || []; g.enCurso = true; m.set(a.id, g);
         self.stats.outboxPutMax = Math.max(self.stats.outboxPutMax || 0, (a.ev || []).reduce((n, s) => n + s.length, 0));
         for (let j = 0; j < (a.ev || []).length; j++) { const o = JSON.parse(a.ev[j]); if (o.kind !== 1064 || a.ev[j].length > 70000) return c.resolve({ ok: false }); g[a.i + j] = { id: o.id, ev: a.ev[j] }; }
-        c.resolve({ ok: true });
+        setTimeout(() => c.resolve({ ok: true }), self.opts.outboxPutMs || 0); // un teléfono lento guardando
       }),
-      netOutboxUp: wrap('netOutboxUp', (c, a) => { const x = ((self.outbox && self.outbox.items) || []).find((y) => y.id === a.id); if (x && x.chunks && x.chunks[a.i]) x.chunks[a.i].ok = true; c.resolve({}); }),
+      netOutboxUp: wrap('netOutboxUp', (c, a) => { const x = ((self.outbox && self.outbox.items) || []).find((y) => y.id === a.id); if (x && x.chunks && x.chunks[a.i] && x.chunks[a.i].id === a.ev) x.chunks[a.i].ok = true; c.resolve({}); }),
       netOutboxEv: wrap('netOutboxEv', (c, a) => { const g = (self.bigChunks || new Map()).get(a.id); c.resolve({ ev: (g && g[a.i] && g[a.i].ev) || '' }); }),
       netOutboxDrop: wrap('netOutboxDrop', (c, a) => {
         if (self.bigChunks) self.bigChunks.delete(a.id);
