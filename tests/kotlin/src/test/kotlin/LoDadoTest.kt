@@ -75,4 +75,18 @@ class LoDadoTest {
         s.guardado(s.da().second)
         assertTrue(d.listFiles()!!.isEmpty())
     }
+
+    // hallazgo de la lectura en frío: los primeros trozos los tiene la app (y se borran al confirmar); con los que llegan después este disco
+    // no tiene el archivo entero: la ✓✓ la da la app
+    @Test fun loQueSeLlevoLaAppNoCuentaParaLaEntrega() {
+        val d = tmp(); val s = NetChunkSpool(d)
+        fun f(i: Int) = NetChunkSpool.frameOf("{\"t\":\"f\",\"m\":\"msg123abc\",\"i\":$i,\"n\":3,\"a\":\"x\",\"d\":\"AA\"}")!!
+        s.add("nxaaaaaaaa", f(0), "EV0"); s.listo("nxaaaaaaaa", f(0), "msg123abc")
+        s.add("nxaaaaaaaa", f(1), "EV1")
+        val m = s.da().second
+        s.add("nxaaaaaaaa", f(2), "EV2")
+        assertTrue(!s.listo("nxaaaaaaaa", f(2), ""), "sin ✓✓ nativa: 0 y 1 se van a borrar")
+        s.guardado(m)
+        assertTrue(!s.listo("nxaaaaaaaa", f(2), "msg123abc"))
+    }
 }
