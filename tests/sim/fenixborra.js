@@ -118,6 +118,21 @@ const { importSrc } = require('./srcmod');
   const gE = cruzado && d.f.msgs.segs.find((x) => x.id === cruzado.id);
   ok('E1_no_cuenta_como_entregado', !!gE && d.guarda[cruzado.nx].segs[gE.id] !== gE.blob && gE.holders[cruzado.nx].ok === false, JSON.stringify(gE && gE.holders));
 
+  // ── L: el archivo de un medio no se deja leer una vez → sigue pendiente y no se queda con la llave vieja
+  d = await montar(40);
+  await d.vueltas(8);
+  const pl = global.Capacitor.Plugins.NexoBLE, lee = pl.loadFromFile, gL = d.f.msgs.segs.find((x) => x.med); let fallosL = 1;
+  pl.loadFromFile = async (a) => { if (gL && a.filename === gL.ref && fallosL-- > 0) throw new Error('disco ocupado'); return lee(a); };
+  await d.borrar(G[0]); await d.vueltas(1);
+  pl.loadFromFile = lee;
+  await d.vueltas(1);
+  let abreL = false; try { await d.f._segOpen((await d.f._segKeys()).slice(0, 1), files.get(gL.ref), gL.id); abreL = true; } catch (e) { /* llave vieja */ }
+  ok('L1_medio_sin_leer_se_recifra_despues', abreL);
+  // K: una llave apuntada hace más de 30 días no hace nacer vencida a la nueva
+  const gK = d.f.msgs.segs.find((x) => !x.med); gK.kv = ['vieja']; gK.kvAt = clock - 40 * 24 * HORA; d.red.segs = false;
+  const kK = d.f.state.k; await d.borrar(G[1]); await d.vueltas(1);
+  ok('K1_la_nueva_no_nace_vencida', (await d.f._fxNecesarias([kK])).length === 1, JSON.stringify(gK.kv));
+
   // ── A: segmentos cuya llave ya no existe ──
   d = await montar(40);
   await d.vueltas(8);

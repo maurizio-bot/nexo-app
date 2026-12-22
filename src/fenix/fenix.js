@@ -835,12 +835,12 @@ export class Fenix {
     var hs = this._segsOf(from);
     if (!hs.length || !ping || ping.nx !== from) return;
     var miss = Array.isArray(p.sm) ? p.sm.map(String) : [];
-    var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; });
+    var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; }), bhs = hs.map(function(g) { return g.bh; });
     var ok = typeof p.sp === 'string' && p.sp === await _sha(p.n + '|' + have.map(function(g) { return g.bh; }).join('|'));
     var now = Date.now();
-    hs.forEach(function(g) {
-      var h = g.holders[from];
-      if (ok && miss.indexOf(g.id) < 0) { h.proofAt = now; h.ok = true; } // (probó que tiene el de ahora)
+    hs.forEach(function(g, i) {
+      var h = g.holders[from]; if (!h) return;
+      if (ok && miss.indexOf(g.id) < 0 && g.bh === bhs[i]) { h.proofAt = now; h.ok = true; } // (probó que tiene el de ahora)
       else h.ok = false; // le falta (o no lo prueba): se le vuelve a entregar
     });
     if (typeof p.sp === 'string') console.log('[FENIX] Pingeo: ' + from + ' conserva ' + (ok ? hs.length - miss.length : 0) + ' de ' + hs.length + ' segmentos de mensajes');

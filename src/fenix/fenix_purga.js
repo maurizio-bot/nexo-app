@@ -13,7 +13,7 @@
  * segmentos re-cifrados quedan escritos (archivo y su copia); mientras, ninguna llave anterior se suelta (fenix_archivo._fxPodar).
  * Se mezcla en Fenix.prototype (fenix.js) como fenix_rec.js.
  */
-import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha, _load } from './fenix_util.js';
+import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
 import { fxLeer } from './fenix_archivo.js';
 
 function _escribirOk(name, txt) {
@@ -87,8 +87,11 @@ export var fenixPurgaMixin = {
       var enc = await _subtle().importKey('raw', _unhex(s.k), 'AES-GCM', false, ['encrypt']);
       var segs = (M && M.segs) || [];
       for (var i = 0; i < segs.length; i++) {
-        var g = segs[i], blob = g.med ? await _load(g.ref) : g.blob;
-        if (!blob) { if (g.med && !(await fxLeer(g.ref)).ok) todo = false; continue; } // (no se pudo leer ≠ no está: se queda segPend)
+        var g = segs[i], lee = g.med ? await fxLeer(g.ref) : null, blob = lee ? (lee.ok ? lee.content : null) : g.blob;
+        // No se pudo leer ≠ no está: se reintenta (segPend) hasta 5 vueltas; después no frena a los demás y su llave queda apuntada (30 días)
+        if (lee && !lee.ok) { g.noLee = (g.noLee || 0) + 1; if (g.noLee < 5) todo = false; else this._apuntaKv(g, ids); continue; }
+        if (!blob) continue;
+        if (g.noLee) delete g.noLee;
         var raw = _unb64(blob), aad = _aad(me, 'seg:' + g.id);
         var vigente = false, ajeno = false;
         try { await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: aad }, cur, raw.subarray(12)); vigente = true; } catch (e) { ajeno = !e || e.name !== 'OperationError'; } // (OperationError: no es de la vigente)
@@ -142,14 +145,18 @@ export var fenixPurgaMixin = {
   // los que lo guardan tienen el de ahora (_fxSoltar) o a los 30 días. Es la regla de P-18: «mientras quede un segmento cifrado con ella»
   _segVieja(g, ids) {
     var hs = Object.keys(g.holders || {});
-    if (hs.length) { g.kv = (g.kv || []).concat(ids).filter(function(x, i, a) { return x && a.indexOf(x) === i; }).slice(-9); g.kvAt = g.kvAt || Date.now(); }
+    if (hs.length) this._apuntaKv(g, ids);
     hs.forEach(function(nx) { g.holders[nx].ok = false; });
+  },
+  _apuntaKv(g, ids) {
+    if (g.kv && Date.now() - (g.kvAt || 0) >= KV_MS) { delete g.kv; delete g.kvAt; } // lo vencido no arrastra a las llaves nuevas
+    g.kv = (g.kv || []).concat(ids).filter(function(x, i, a) { return x && a.indexOf(x) === i; }).slice(-9); g.kvAt = g.kvAt || Date.now();
   },
   // El guardián me lo devolvió: lo tiene, y si es el de ahora no hay que mandárselo
   _segVuelve(g, from, bh) {
     var ok = bh === g.bh;
     g.holders[from] = { at: Date.now(), ok: ok, proofAt: Date.now() };
-    if (!ok) { g.kv = (g.kv || []).concat('*').slice(-9); g.kvAt = g.kvAt || Date.now(); }
+    if (!ok) this._apuntaKv(g, ['*']);
   },
   // De las llaves anteriores `ks`, las que aún pueden abrir algo que guarda un guardián
   async _fxNecesarias(ks) {
