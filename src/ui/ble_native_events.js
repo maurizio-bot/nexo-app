@@ -1,6 +1,6 @@
 import { baseLink } from './ble_base.js';
 import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES, _getBLEContacts, _saveBLEContacts, _autoScanUnregister, _safeDispatchEvent, _autoScanRegister, _autoScanStart, _safeNativeCall } from './ble_helpers.js';
-import { CODED_ONLY_MS, CODED_HOLD_MS } from './ble_interface_shared.js';
+import { CODED_ONLY_MS, CODED_HOLD_MS, CODED_NEAR_RSSI, CODED_HOLD_NEAR_MS } from './ble_interface_shared.js';
 // 3203: una ráfaga de desconexiones pide UN solo startAdvertising (ver _kickAdvertising)
 const ADV_KICK_MS = 400, ADV_KICK_MAX_MS = 2000;
 const ADV_KICK_LATE_MS = 100, ADV_KICK_LATE_N = 3; // S-21: el plazo sonó tarde (hilo parado) → se vuelve a esperar, como mucho 3 veces
@@ -85,7 +85,7 @@ export const bleNativeEvents = {
                 if (Date.now() - (self._seen1MTok.get(advTok) || 0) < 20000) return; // apareció por la normal: está cerca
                 self._codedOnly.set(advTok, Date.now()); if (self._codedOnly.size > 300) self._codedOnly.delete(self._codedOnly.keys().next().value);
                 self._onScanFound(Object.assign({}, data, { _codedOk: true }), retried);
-              }, CODED_HOLD_MS));
+              }, typeof data.rssi === 'number' && data.rssi >= CODED_NEAR_RSSI ? CODED_HOLD_NEAR_MS : CODED_HOLD_MS)); // F-17 S4: señal fuerte = cerca → espera más a la normal
             }
             return;
           }
