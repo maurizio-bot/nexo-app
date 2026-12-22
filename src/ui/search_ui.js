@@ -6,6 +6,7 @@
 // cuántos hay más arriba y tocarlo (o Intro) lleva al más reciente de ellos (cargando lo anterior hasta él).
 'use strict';
 
+import { chatVerBusca } from './chat_layout.js';
 import { t } from './i18n.js';
 import { _olderMessages } from './render.js';
 import { _plainText } from './chat_format.js';
@@ -120,6 +121,7 @@ function _apply(q, noScroll) {
       m.classList.add('msg-search-hidden'); m.classList.remove('msg-search-hit');
     }
   }
+  chatVerBusca(); // SEG-F
   var cnt = document.getElementById('nexo-search-count');
   var older = _olderHits(query).length;
   if (cnt) {
@@ -137,6 +139,7 @@ function _clear() {
   if (!c) return;
   var msgs = c.querySelectorAll('.message');
   for (var k = 0; k < msgs.length; k++) { msgs[k].classList.remove('msg-search-hidden'); msgs[k].classList.remove('msg-search-hit'); }
+  chatVerBusca();
 }
 
 // Al abrir o cerrar un chat, la búsqueda se cierra (cada chat empieza limpio).

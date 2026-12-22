@@ -37,7 +37,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3670 (22-12-2026)
+### APK 3674 (22-12-2026)
+- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
+
+### APK 3671 (22-12-2026)
 - Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
 
 ### APK 3669 (22-12-2026)

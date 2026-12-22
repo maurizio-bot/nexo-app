@@ -20,6 +20,7 @@ import { _failStatus } from './ble_helpers.js';
 import { rxTrasGuardar } from './rx_disco.js'; // S-29
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
+import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -279,23 +280,59 @@ export class Groups {
     if (!g || !bi || typeof bi.sendChatMessage !== 'function') return null;
     if (!extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
     msgId = msgId || ('gm' + Date.now() + _rnd(6));
-    var to = (onlyTo || g.members).filter(function(x) { return x !== me; });
-    var envO = { type: 'nexo_grp', g: g.id, n: g.name, m: g.members, i: msgId, c: wire };
+    // SEG-F: la firma del texto (asíncrona); los siguientes de ese grupo esperan su turno y salen en orden
+    // (nombre, miembros y destinatarios quedan fijados aquí: al salir del grupo la lista cambia enseguida y el aviso se descartaba)
+    var foto = { n: g.name, m: g.members.slice(), to: (onlyTo || g.members).slice() };
+    var cola = self._firmando = self._firmando || {}, firma = !extra && grpFirmable(wire);
+    self._abreEstado(g, msgId, foto.to.filter(function(x) { return x !== me; }));
+    if (!firma && !cola[gid]) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); return msgId; }
+    // si la firma tarda, la copia de cada miembro se guarda ya (sin ella): si Android cierra la app en ese rato, se reenvía igual
+    var tarda = setTimeout(function() { self._guardaCopias(g, wire, msgId, foto, cards, extra); }, 150);
+    var p = (cola[gid] || Promise.resolve()).then(function() { return firma ? grpFirmar(gid, msgId, me, Date.now(), wire) : null; }).then(function(f) { clearTimeout(tarda); self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); })
+      .catch(function(e) { clearTimeout(tarda); console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); }).then(function() { if (cola[gid] === p) delete cola[gid]; });
+    cola[gid] = p;
+    return msgId;
+  }
+  _abreEstado(g, msgId, to) {
+    var e = this.st[msgId] = { g: g.id, m: {}, t: Date.now(), k: 1 };
+    to.forEach(function(nx) { e.m[nx] = 'sending'; });
+    return e;
+  }
+  _guardaCopias(g, wire, msgId, foto, cards, extra) {
+    var me = this._me(), env = JSON.stringify(this._sobreTexto(g, wire, msgId, foto, cards, extra));
+    foto.to.forEach(function(nx) {
+      if (nx === me || !window.vaultAppendMessage) return;
+      var wid = msgId + '_' + nx.substring(2);
+      window.vaultAppendMessage(nx, { msgId: wid, messageId: wid, contactNexoId: nx, content: env, _own: true, status: 'sending', timestamp: Date.now(), seq: 0, hidden: true }).catch(function() {});
+    });
+    this._save();
+  }
+  // Lo que lleva el sobre de un mensaje del grupo (sin la firma ni las llaves del sobre único)
+  _sobreTexto(g, wire, msgId, foto, cards, extra) {
+    var envO = { type: 'nexo_grp', g: g.id, n: foto.n, m: foto.m, i: msgId, c: wire };
     if (cards && cards.length) envO.k = cards;
-    if (g.s) { envO.sv = g.s.v; envO.n = g.s.n; if (typeof self._headId === 'function') envO.sh = self._headId(g); }
+    if (g.s) { envO.sv = g.s.v; envO.n = g.s.n; if (typeof this._headId === 'function') envO.sh = this._headId(g); }
     if (extra) Object.keys(extra).forEach(function(k) { if (extra[k] !== undefined) envO[k] = extra[k]; });
     // Auditoría 23-11 (G-L1): la pregunta «mándame tu estado» (q) no lleva el nombre ni la lista de miembros (no le hacen falta a
     // quien contesta y no se filtran si la pregunta va a quien no debía)
     if (envO.q) { delete envO.n; envO.m = []; delete envO.k; }
+    return envO;
+  }
+  _sendNow(gid, wire, msgId, seq, foto, cards, extra, firma) {
+    var self = this, g = self.get(gid), bi = self.ble, me = self._me();
+    if (!g || !bi) return null;
+    var to = foto.to.filter(function(x) { return x !== me; });
+    var envO = self._sobreTexto(g, wire, msgId, foto, cards, extra);
+    if (firma) envO.gf = firma;
     var kid = ''; try { kid = self._sobreFields(g, envO, to); } catch (eK) {} // 06-12: mi llave de remitente del grupo (gk) y gv
     var env = JSON.stringify(envO);
     // Diag. dueño 05-12 («me llegan avisos del grupo y no aparece nada»): lo interno del grupo (pedir/mandar el estado: gs:1, sin
     // texto) no es un mensaje: va oculto (sin aviso ni toque en el otro teléfono), como las reacciones o las ediciones
     var quiet = false;
     try { var wi = JSON.parse(wire); quiet = !!(wi && wi.gs === 1 && !wi.t); } catch (eQ) {}
-    self.st[msgId] = { g: g.id, m: {}, t: Date.now(), k: env.length <= KEEP_MAX_CHARS ? 1 : 0 };
-    if (kid) self.st[msgId].kid = kid;
-    to.forEach(function(nx) { self.st[msgId].m[nx] = 'sending'; });
+    var est = self.st[msgId] || self._abreEstado(g, msgId, to); // (ya abierto en sendText: puede llevar apuntado el vídeo HD)
+    est.k = env.length <= KEEP_MAX_CHARS ? 1 : 0;
+    if (kid) est.kid = kid;
     self._save();
     // 06-12 (condición 7): a los miembros que puede cubrir, UN sobre de grupo por internet; su copia por miembro no sube otro (net.send)
     var seq0 = typeof seq === 'number' ? seq : (typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0), cub = [];
@@ -430,7 +467,7 @@ export class Groups {
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
     _emit('nexo:groups', { id: gid });
-    return { gid: gid, content: env.c };
+    return { gid: gid, content: env.c, gf: grpFirmaForma(env.gf) };
   }
 
   senderOf(wireId) { return this.senders.get(wireId) || null; }

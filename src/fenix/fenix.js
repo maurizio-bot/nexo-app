@@ -669,7 +669,7 @@ export class Fenix {
       o.attachmentMeta = { name: meta.name || '', mime: meta.mime || '', size: meta.size || 0 };
     }
     // 3195: también editTs (la hora de la última edición: gana la más nueva)
-    ['replyTo', 'replyText', 'forwarded', 'deleted', 'edited', 'editTs'].forEach(function(k) { if (m[k] != null && typeof m[k] !== 'object') o[k] = m[k]; });
+    ['replyTo', 'replyText', 'forwarded', 'deleted', 'edited', 'editTs', 'hist', 'histBy', 'histOk'].forEach(function(k) { if (m[k] != null && typeof m[k] !== 'object') o[k] = m[k]; });
     return o;
   }
 
