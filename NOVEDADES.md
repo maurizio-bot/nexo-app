@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
+- Sin internet, con la app abierta, Nexbeat busca por Bluetooth a tus contactos y se conecta en cuanto están cerca, aunque no haya mensajes pendientes.
 </es-419>
 <it-IT>
-- Nessun cambiamento visibile: la diagnostica non conta più le copie del backup Fénix tra i tuoi contatti come file incompleti.
+- Senza internet, con l'app aperta, Nexbeat cerca i tuoi contatti via Bluetooth e si collega appena sono vicini, anche senza messaggi in sospeso.
 </it-IT>
 <en-US>
-- No visible changes: diagnostics no longer count Fénix backup copies between your contacts as unfinished files.
+- With no internet and the app open, Nexbeat looks for your contacts over Bluetooth and connects as soon as they are nearby, even with no pending messages.
 </en-US>
 <pt-BR>
-- Sem mudanças visíveis: o diagnóstico não conta mais as cópias do backup Fénix entre seus contatos como arquivos incompletos.
+- Sem internet, com o app aberto, o Nexbeat procura seus contatos por Bluetooth e se conecta assim que estão por perto, mesmo sem mensagens pendentes.
 </pt-BR>
 <fr-FR>
-- Aucun changement visible : le diagnostic ne compte plus les copies de sauvegarde Fénix entre vos contacts comme des fichiers incomplets.
+- Sans internet, avec l'app ouverte, Nexbeat cherche tes contacts en Bluetooth et se connecte dès qu'ils sont proches, même sans messages en attente.
 </fr-FR>
 <!-- /APK -->
 
