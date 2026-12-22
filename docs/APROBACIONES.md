@@ -895,3 +895,5 @@
 - 21-12 04:40 UTC · Validador ThAGE · **Código s21-fx-pincorto claude/s21-fenix 4ce4e3d (diff 42bd039..4ce4e3d -- src) contra k1–k2 · CONFIRMADO (seguridad)**. **k1** _guardianes = st.n (activa) / eligible / 0; con fxRule t = min(n,4), t = 1 solo con n = 1 (y solo ahí hay PIN), así que «< 2» es justo el caso en que el PIN es el único factor; texto con 1 vs general con 0. **k2** porqué en llano («100 veces más»), «Usar de todos modos» deja decidir (FOCO 0), nada del PIN al registro; setPin/recuperar sin tocar. Vale con ZONA OK y CI rev verde.
 DESCARTADA rev/5a5d47e — S-11 sin NOVEDADES; la sustituye rev/9bd5c0e (S-CWV 21-12 08:23 UTC)
 DESCARTADA rev/2ebee66 — la segunda lectura en frío halló un fallo alto en SEG-H; la sustituye rev/903497d (S-CWVp 22-12 07:58 UTC)
+DESCARTADA rev/681bffe · 22-12 S-22dic-e: movelock.js roja en local (la pregunta del diagnóstico, tapada por Ajustes); la sustituye rev/0625bc4
+DESCARTADA rev/903497d · 22-12 S-22dic-e: roja en movelock.js (parte 4), misma causa; la sustituye rev/0625bc4

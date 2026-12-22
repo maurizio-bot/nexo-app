@@ -47,6 +47,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3659 (22-12-2026)
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
+
 ### APK 3654 (22-12-2026)
 - Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
 - Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.

@@ -1,6 +1,7 @@
 // C-N6 (auditoría 23-11): «Pasar mi cuenta» con el bloqueo de NEXO puesto pide la huella/PIN (un «Aceptar» no basta), y los ganchos
 // de prueba window.NEXO_moveSendTo / NEXO_moveReceive solo existen en compilaciones de desarrollo (sin número de build).
-//  (1) bloqueo puesto + huella cancelada: no se abre el lector del código; (2) con la huella: sí; (3) sin bloqueo: solo «Aceptar»;
+//  (1) bloqueo puesto + huella cancelada: no se abre el lector del código; (2) con la huella: sí; (3) sin el bloqueo de
+//  Nexbeat también la pide (SEG-C, dueño 22-12), y sin bloqueo de pantalla no sigue y lo dice;
 //  (4) APK con número (como la del CI): sin ganchos; desarrollo: con ganchos.
 // Uso: node movelock.js <dir_build>
 'use strict';
@@ -45,7 +46,9 @@ async function tapSend(p) {
   if (!b) { p.win.dispatchEvent(new p.win.CustomEvent('nexo:ui:profile')); await sleep(400); click(p.win, p.win.document.getElementById('nexo-open-settings')); await sleep(400); b = p.win.document.getElementById('nexo-move-send'); }
   if (!b) return null;
   click(p.win, b); await sleep(800);
-  return !!p.win.document.getElementById('qr-scan-overlay');
+  const abierto = p.win.document.getElementById('qr-scan-overlay'), si = !!abierto;
+  if (abierto) abierto.remove(); // (abierto, tapaba lo que la app muestra después)
+  return si;
 }
 
 (async () => {
@@ -65,12 +68,18 @@ async function tapSend(p) {
   // Sin bloqueo y con número de build (como la APK del CI)
   const C = await phone('CI', '3300', false);
   const bc = C.n.stats.bioAsked || 0;
-  r.sin_bloqueo_solo_aceptar = (await tapSend(C)) === true && (C.n.stats.bioAsked || 0) === bc;
+  C.n.bioAnswer = false;
+  r.sin_bloqueo_tambien_la_pide = (await tapSend(C)) === false && (C.n.stats.bioAsked || 0) === bc + 1;
+  C.n.bioAnswer = true;
+  r.sin_bloqueo_con_huella_sigue = (await tapSend(C)) === true && (C.n.stats.bioAsked || 0) === bc + 2;
+  C.win.Capacitor.Plugins.NexoBLE.biometricStatus = async () => ({ available: false }); // teléfono sin huella, patrón ni PIN
+  r.sin_pantalla_bloqueada_no_sigue = (await tapSend(C)) === false;
+  r.lo_dice = /huella o un PIN/.test((C.win.document.querySelector('#nexo-move-screen .move-status') || {}).textContent || '');
   r.apk_sin_ganchos = C.win.NEXO_BUILD === '3300' && C.win.NEXO_moveSendTo === undefined && C.win.NEXO_moveReceive === undefined;
   C.win.close();
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch|getUserMedia|mediaDevices/.test(l)).slice(0, 5);
-  const ok = r.A_desbloqueada && r.boton && r.sin_huella_no_sigue && r.con_huella_sigue && r.dev_con_ganchos && r.sin_bloqueo_solo_aceptar && r.apk_sin_ganchos && r.errores.length === 0;
+  const ok = r.A_desbloqueada && r.boton && r.sin_huella_no_sigue && r.con_huella_sigue && r.dev_con_ganchos && r.sin_bloqueo_tambien_la_pide && r.sin_bloqueo_con_huella_sigue && r.sin_pantalla_bloqueada_no_sigue && r.lo_dice && r.apk_sin_ganchos && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('MOVELOCK ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_movelock.txt'), logs.join('\n'));
