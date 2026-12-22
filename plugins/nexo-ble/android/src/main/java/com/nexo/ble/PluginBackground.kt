@@ -55,13 +55,19 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
 // congelan la app en segundo plano y no avisaba nadie. Ahora el nativo mira lo que llega (Bluetooth o Wi-Fi) y, si
 // a los 4 s la app no ha avisado de ese mensaje, avisa él (sin texto: va cifrado). Mismo msgId = un solo aviso.
 // 3016: lanNx = llegó por Wi-Fi local desde ese NEXO ID (la confirmación vuelve por esa misma conexión)
-internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = null, lanNx: String? = null) {
+// datos: los de un trozo binario (json es entonces su cabecera)
+internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = null, lanNx: String? = null, datos: ByteArray? = null) {
     if (!appInBackground || closedMode) return
     val ctx = appCtx ?: return
     MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) }) // bloqueo (24-11): classify ignora lo de un bloqueado
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
-    if (info.msgId.isEmpty()) return
+    val trozo = TrozosBt.parece(json)
+    if (info.msgId.isEmpty() && !trozo) return
     if (!sealOk(json, info)) { remLog("WARN", "BG", "Mensaje que dice ser de ${info.from} sin su sello de pareja: sin aviso ni ✓✓"); return } // 2A (23-11)
+    if (trozo) (deviceId ?: lanNx?.let { "lan:$it" })?.let { link -> // F-37 parte 2 y F-68: con la app congelada, guardado y confirmado sin ella
+        trozoDormida(link, if (datos != null) TrozosBt.conDatos(json, datos) else json, info, sealGood(json, info))
+    }
+    if (info.msgId.isEmpty()) return
     // 3034 (diagnóstico S24 12-11 17:54, «reenvio_sin_fin» con …db61): una acción OCULTA (estado, foto de perfil, me gusta;
     // marca q:1) que llega con la app en segundo plano/congelada no se avisa, pero tampoco se CONFIRMABA (solo los textos,
     // al avisar, desde 2833) → el otro la reenviaba sin fin hasta que esta app volviera. Ahora se confirma igual, sin aviso
@@ -120,6 +126,7 @@ internal fun NexoBlePlugin.frozenKeep(deviceId: String, json: String, info: BgIn
 internal fun NexoBlePlugin.frozenDeliver() {
     if (!frozenKept || closedMode) return
     frozenKept = false
+    trozosAlVolver() // F-37
     val list = try { inbox().drain() } catch (e: Exception) { emptyList() }
     if (list.isEmpty()) return
     remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")
@@ -235,12 +242,14 @@ internal fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info
 }
 
 // 3016: confirmación de entrega por Wi-Fi local, solo al mismo NEXO que lo mandó por esa conexión (remitente = par)
-private fun NexoBlePlugin.sendDeliveredAckLan(nx: String, info: BgInbox.Info) {
+internal fun NexoBlePlugin.sendDeliveredAckLan(nx: String, info: BgInbox.Info) {
     val peer = nx.lowercase()
     if (peer.isEmpty() || info.from.lowercase() != peer) return
-    val json = deliveredAckJson(info) ?: return
+    lanManda(peer, deliveredAckJson(info) ?: return)
+}
+internal fun NexoBlePlugin.lanManda(nx: String, json: String) {
     val hub = lanHub ?: return
-    lanSendExec.execute { try { hub.send(peer, json) } catch (e: Exception) { } }
+    lanSendExec.execute { try { hub.send(nx, json) } catch (e: Exception) { } }
 }
 
 // La app se abre: la instancia anterior (si siguió recibiendo) se retira y lo guardado se entrega a la app

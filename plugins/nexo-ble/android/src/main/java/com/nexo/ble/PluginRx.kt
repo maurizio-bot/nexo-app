@@ -101,7 +101,7 @@ private fun NexoBlePlugin.processReceivedBytesLocked(deviceId: String, value: By
     if (out.frames.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
     out.frames.forEach { f ->
         if (closedMode) { closedReceive(deviceId, TrozosBt.conDatos(f.header, f.data)); return@forEach }
-        backgroundNotify(f.header, deviceId)
+        backgroundNotify(f.header, deviceId, datos = f.data)
         notifyListeners("onPayloadReceived", JSObject()
             .put("deviceId", deviceId)
             .put("content", f.header)

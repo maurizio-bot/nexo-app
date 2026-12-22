@@ -1,0 +1,54 @@
+package com.nexo.ble
+
+/**
+ * F-37 parte 2 y F-68 (bloque «tres estados»): la app está en segundo plano y llega un trozo de una foto, voz, archivo o texto largo.
+ * Si la app sigue viva lo recibe y lo confirma ella; si el teléfono la congeló, nadie contestaba y el envío se quedaba parado.
+ * Antes de decidir se le pregunta a la web ([pregunta]: una orden mínima que solo contesta si corre de verdad):
+ *  - contesta: es cosa suya, y no se vuelve a preguntar en VALE_MS;
+ *  - no contesta en PLAZO_MS: congelada. Lo que llegó mientras tanto y lo que siga va a [atiende] (TrozosBt: disco y luego confirmar)
+ *    hasta que la web conteste. La app recibe además los mismos trozos al descongelarse; los repetidos los descarta ella.
+ * Equivocarse es inofensivo: guardar de más es un repetido, y lo que falte en disco TrozosBt lo vuelve a pedir.
+ * Sin Android: se prueba en JVM (TrozosDormidaTest).
+ */
+class TrozosDormida(
+    private val pregunta: (viva: () -> Unit) -> Unit,
+    private val luego: (ms: Long, f: () -> Unit) -> Unit,
+    private val atiende: (Trozo) -> Unit,
+    private val log: (msg: String) -> Unit,
+    private val now: () -> Long
+) {
+    class Trozo(val link: String, val json: String, val info: BgInbox.Info, val sello: Boolean)
+    companion object {
+        const val PLAZO_MS = 1500L
+        const val VALE_MS = 2000L
+        const val MAX_COLA = 4_000_000L   // en memoria mientras contesta; lo que no quepa se vuelve a pedir
+    }
+    private var congelada = false
+    private var vivaAt = -VALE_MS - 1
+    private var vuelta = 0
+    private var preguntando = false
+    private val cola = ArrayList<Trozo>(); private var pesa = 0L
+
+    @Synchronized fun llega(t: Trozo) {
+        if (congelada) { atiende(t); return }
+        if (!preguntando && now() - vivaAt in 0..VALE_MS) return
+        if (pesa + t.json.length <= MAX_COLA) { cola.add(t); pesa += t.json.length }
+        if (preguntando) return
+        preguntando = true
+        val v = ++vuelta
+        pregunta { viva() }
+        luego(PLAZO_MS) { vence(v) }
+    }
+    @Synchronized private fun viva() {
+        if (congelada) log("la app vuelve a correr: los trozos que lleguen son cosa suya")
+        congelada = false; preguntando = false; vivaAt = now(); suelta()
+    }
+    @Synchronized private fun vence(v: Int) {
+        if (!preguntando || v != vuelta) return
+        preguntando = false; congelada = true
+        log("la app está congelada: lo que llega en trozos se guarda y se confirma sin ella")
+        val l = cola.toList(); suelta()
+        l.forEach { atiende(it) }
+    }
+    private fun suelta() { cola.clear(); pesa = 0 }
+}
