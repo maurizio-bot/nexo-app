@@ -309,8 +309,14 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             f.parentFile?.mkdirs()
             val n = f.name; val t0 = System.nanoTime()
             java.io.FileOutputStream(f, true).use { out ->
-                ioHook?.invoke("write:$n"); out.write(bytes); out.flush()
-                ioHook?.invoke("sync:$n"); out.fd.sync()
+                val antes = out.channel.size()
+                try {
+                    ioHook?.invoke("write:$n"); out.write(bytes); out.flush()
+                    ioHook?.invoke("sync:$n"); out.fd.sync()
+                } catch (e: Throwable) { // F-37: lo que no se da por guardado no se queda a medias (la línea siguiente se pegaría a ella y se perderían las dos)
+                    try { out.channel.truncate(antes) } catch (x: Throwable) { }
+                    throw e
+                }
             }
             medirSync((System.nanoTime() - t0) / 1_000_000)
         }

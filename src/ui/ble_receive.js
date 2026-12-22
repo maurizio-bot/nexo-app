@@ -1,5 +1,5 @@
 import { rxClave } from '../core/id_autor.js';
-import { rxMarca } from './rx_disco.js'; // S-29
+import { rxMarca, rxTandaCaja, rxTandaFin, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -35,10 +35,12 @@ export const BLE_RECEIVE_METHODS = {
     // v6.2.0: paso previo en orden (cadena de promesas): descifra textos cortos E2E y atiende 'kx'
     this._payloadChain = Promise.resolve();
     this._nativePayloadListener = this.nativePlugin.addListener('onPayloadReceived', function(data) {
+      var tanda = rxTandaCaja(self, data); // F-73
       self._payloadChain = self._payloadChain
         .then(function() { return self._prePayload(data); })
         .then(function(d) { if (d) self._handlePayload(d); })
         .catch(function(e) { console.warn('[BLEInterface] Error procesando paquete:', e && e.message); });
+      if (data && data.caja > 0 && tanda) rxTandaFin(tanda).then(function(ok) { if (ok) rxConfirma(self.nativePlugin, { caja: data.caja }); }); // F-73: el último del buzón
     });
     // #dueño 04-11: el nativo avisa cuando SUELTA un mensaje por un enlace BT muerto/atascado (~6 s sin poder escribir).
     // En vez de seguir martillando el BT, se re-rutea al toque por internet/Wi-Fi (regla «internet antes que un BT muerto»).
@@ -399,7 +401,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (e) {}
         if (isProtocol) {
           if (self.ackSystem) {
-            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp });
+            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true });
             if (fragmentHandled) return;
           }
           // (el ping/pong de la app ya no existe —paso 2 de la fase 2 de Bluetooth: la prueba de vida es del nativo—; uno que
@@ -407,7 +409,7 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         if (self.ackSystem) {
-          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp });
+          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true });
           if (fragmentHandled) return;
         }
         var ctrl = null;

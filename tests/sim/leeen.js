@@ -89,7 +89,13 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   net._netContacts = () => [{ nexoId: B, publicKey: 'x', name: 'B', nt: 1 }];
   net._pair = async () => ({ kraw: new Uint8Array(32) });
   global.window.Capacitor = { Plugins: { NexoBLE: pl } };
+  // F-25 (parte nativa): al relé que la app no iba oyendo se le dice al nativo hasta dónde; al que va en vivo, no (aunque su marca esté atrás)
+  const st0 = [net.state.lastSeen, net.state.seenBy], ra = net.relays.get(R0), rb = net.relays.get(R1), ant = [ra, rb].map((x) => [x.open, x.sub, x.liveSub, x.markOk]);
+  const hace = Date.now() - 600000; net.state.lastSeen = Date.now(); net.state.seenBy = { [R0]: hace, [R1]: hace };
+  ra.open = true; ra.sub = ra.liveSub = 's0'; ra.markOk = true; rb.open = false; rb.sub = rb.liveSub = null;
   await net._bgConfig();
+  r.E6b_marcas = cfg && cfg.sb; r.E6b = !!cfg && JSON.stringify(cfg.sb) === JSON.stringify({ [R1]: hace + 1000 });
+  [ra, rb].forEach((x, i) => { [x.open, x.sub, x.liveSub, x.markOk] = ant[i]; }); [net.state.lastSeen, net.state.seenBy] = st0;
   r.E6_cfg = cfg ? { lo: cfg.lo, lee: cfg.contacts && cfg.contacts[0] && cfg.contacts[0].lee, cool: Object.keys(cfg.cool || {}) } : 'sin llamada';
   await net._drainBg();
   r.E6_pausa_del_nativo = net.relayCooling(net.relays.get(R0));
@@ -130,7 +136,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.E8_muy_futuro_no = net._peer(B).lastRx === rxAntes;
   r.E8 = r.E8_adelantado_oido && r.E8_no_futuro && r.E8_muy_futuro_no;
 
-  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E7 && r.E8;
+  const ok = r.E1 && r.E2 && r.E3 && r.E4 && r.E5 && r.E6 && r.E6b && r.E7 && r.E8;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LEEEN ' + JSON.stringify(r));
   try { net._closeAll(); net.relays.forEach((x) => { x.retryAt = Date.now() + 9e6; }); clearInterval(net._timer); } catch (e) {}

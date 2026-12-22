@@ -128,9 +128,9 @@ function _rnd(n) { return crypto.getRandomValues(new Uint8Array(n)); }
 function _scalar(bytes) { var x = BigInt('0x' + bytesToHex(bytes)) % (N - 1n) + 1n; return hexToBytes(x.toString(16).padStart(64, '0')); }
 
 // Evento Nostr firmado (NIP-01) con la clave sk
-function _event(sk, kind, tags, content) {
+function _event(sk, kind, tags, content, at) {
   var pubkey = bytesToHex(schnorr.getPublicKey(sk));
-  var created_at = Math.floor(Date.now() / 1000);
+  var created_at = at || Math.floor(Date.now() / 1000);
   var id = sha256(_utf8(JSON.stringify([0, pubkey, created_at, kind, tags, content])));
   return { id: bytesToHex(id), pubkey: pubkey, created_at: created_at, kind: kind, tags: tags, content: content, sig: bytesToHex(schnorr.sign(id, sk)) };
 }

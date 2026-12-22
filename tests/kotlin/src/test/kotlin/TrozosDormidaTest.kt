@@ -1,0 +1,41 @@
+import com.nexo.ble.BgInbox
+import com.nexo.ble.TrozosDormida
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+// F-37 parte 2 y F-68: con la app en segundo plano, ¿quién recibe los trozos? La web si corre; el nativo si el teléfono la congeló
+class TrozosDormidaTest {
+    private var t = 1_000L
+    private val hechos = mutableListOf<String>(); private val plazos = mutableListOf<Pair<Long, () -> Unit>>()
+    private var viva: (() -> Unit)? = null; private var preguntas = 0
+    private val d = TrozosDormida(pregunta = { v -> preguntas++; viva = v }, luego = { ms, f -> plazos.add(t + ms to f) }, atiende = { hechos.add(it.json) }, log = {}, now = { t })
+    private val info = BgInbox.Info(BgInbox.Kind.NOTIFY_ONLY, "nx12345678", "m1", false, "image")
+    private fun llega(j: String) = d.llega(TrozosDormida.Trozo("aa", j, info, true))
+    private fun pasa(ms: Long) { t += ms; val l = plazos.filter { it.first <= t }; plazos.removeAll(l); l.forEach { it.second() } }
+
+    @Test fun laAppContesta_esCosaSuya_yNoSePreguntaPorCadaTrozo() {
+        llega("a"); llega("b"); assertEquals(1, preguntas)
+        viva!!(); llega("c"); pasa(1600); llega("d")
+        assertEquals(emptyList<String>(), hechos); assertEquals(1, preguntas)
+        pasa(1000); llega("e"); assertEquals(2, preguntas)
+    }
+    @Test fun congelada_loQueEsperabaYLoQueSigue_enOrden() {
+        llega("a"); llega("b"); assertEquals(emptyList<String>(), hechos)
+        pasa(1500); llega("c")
+        assertEquals(listOf("a", "b", "c"), hechos); assertEquals(1, preguntas)
+    }
+    @Test fun seDescongela_dejaDeAtender_ySiSeVuelveACongelar_seDaCuenta() {
+        llega("a"); pasa(1500); viva!!(); llega("b")
+        assertEquals(listOf("a"), hechos)
+        pasa(2100); llega("c"); pasa(1500)
+        assertEquals(listOf("a", "c"), hechos)
+    }
+    @Test fun elPlazoDeUnaPreguntaYaContestada_noLaDaPorCongelada() {
+        llega("a"); pasa(1000); viva!!(); pasa(2100 - 1600 + 0); llega("b")
+        assertEquals(emptyList<String>(), hechos)
+    }
+    @Test fun loQueEspera_tieneTope() {
+        val g = "x".repeat(1_500_000); repeat(4) { llega(g) }; pasa(1500)
+        assertEquals(2, hechos.size)
+    }
+}

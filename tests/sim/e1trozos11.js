@@ -33,7 +33,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const logs = []; const cw = console.warn; console.warn = (...a) => { logs.push(a.join(' ').slice(0, 150)); };
   const ble = { localNexoId: 'nxaaaaaaa1', _isKnownSender: () => false,
     _checkSender(nx, key, proto) { if (proto !== 2 && !P.e2eAllowsE1(undefined)) return 'drop'; return 'ok'; } };
-  const mk = () => Object.assign(Object.create(ackResume), { ble, _checkSender: (nx, r) => ble._checkSender(nx, r.senderKey, r.proto), _inAd: (from, id) => P.e2eOuterAd(from, ble.localNexoId, id) });
+  const mk = () => Object.assign(Object.create(ackResume), { ble, _whenMyNx: () => Promise.resolve(ble.localNexoId), _checkSender: (nx, r) => ble._checkSender(nx, r.senderKey, r.proto), _inAd: (from, id) => P.e2eOuterAd(from, ble.localNexoId, id) });
   const vistas = () => Object.keys(JSON.parse(localStorage.getItem('nexo_e1_seen') || '{}')).length;
   const corre = async (cual) => {
     const dones = []; const done = (v) => dones.push(v);

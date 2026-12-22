@@ -158,21 +158,61 @@ var STAGE_STALL_MS = 60000, STAGE_RETRY_MS = 5000, STAGE_KEEP_MS = 6 * 3600000, 
 var _stageCache = new Map();
 function _stageSig(b64) { var s = String(b64 || ''); return s.length + ':' + s.substring(0, 48) + ':' + s.substring(s.length - 48); }
 export function _stageResumeInfo(key) { var c = key && _stageCache.get(key); return c ? { done: c.chunks.filter(Boolean).length, total: c.pieces.length } : null; }
+function _stagePurge() { var t = Date.now(); _stageCache.forEach(function(v, k) { if (t - v.at > STAGE_KEEP_MS) _stageCache.delete(k); }); }
+async function _stageNew(net, bytes, sig, ttlSec) {
+  var nowMs = Date.now(), enc = await encryptBlob(bytes);  // 1) cifrar TODO, una vez
+  var pieces = splitChunks(enc.ct, CHUNK_RAW_BYTES);        // 3) partir el cifrado
+  return { sig: sig, enc: enc, hash: await _sha256Hex(enc.ct) /* 2) huella del cifrado */, size: enc.ct.length, pieces: pieces, ca: Math.floor(nowMs / 1000),
+    sk: net.randomKey() /* una clave por blob (permite un solo evento de borrado al confirmar) */, exp: Math.floor(nowMs / 1000) + (ttlSec || BLOB_TTL_SEC),
+    relays: [], chunks: new Array(pieces.length), ids: new Array(pieces.length), minRep: Infinity, at: nowMs };
+}
+// El evento de un trozo: con la hora fija del archivo es siempre el mismo id. st.read: el archivo está en el teléfono (stageFromPtr)
+function _stageEv(net, st, i) {
+  if (st.read) return Promise.resolve(st.read(i)).then(function(ev) {
+    if (!ev || ev.id !== st.want[i] || _eventId(ev) !== st.want[i]) throw Object.assign(new Error('El teléfono ya no tiene el trozo ' + i), { code: 'STAGE_LOST' });
+    return ev;
+  });
+  return Promise.resolve(net.blobEvent(st.sk, _bytesToB64(st.pieces[i]), st.exp, st.ca));
+}
+// F-36: la subida de un archivo que se deja también al teléfono (bandeja de salida), compartida con stageBlob por su resumeKey: mismos trozos
+export async function stagePrepare(net, dataB64, key) {
+  _stagePurge();
+  var sig = _stageSig(dataB64), k = String(key), st = _stageCache.get(k), nowS = Math.floor(Date.now() / 1000);
+  if (!st || st.sig !== sig || st.exp - nowS < STAGE_MIN_LEFT_SEC) {
+    st = await _stageNew(net, _b64ToBytes(dataB64), sig);
+    var otro = _stageCache.get(k); if (otro && otro.sig === sig && otro.exp - nowS >= STAGE_MIN_LEFT_SEC) st = otro; else _stageCache.set(k, st);
+  }
+  return { st: st, n: st.pieces.length, event: function(i) { return _stageEv(net, st, i); } };
+}
+// Los puestos de los trozos de ESE cifrado (ids) que ya están en los relés
+export function stageDone(key, ids) { var st = _stageCache.get(String(key)), out = []; if (st) for (var i = 0; i < ids.length; i++) if (st.chunks[i] && st.chunks[i].id === ids[i]) out.push(i); return out; }
+// F-36: NEXO se cerró con el archivo a medias en el teléfono: se sigue con SUS trozos (ptr = el puntero ya hecho; read(i) = el evento guardado)
+export function stageFromPtr(key, dataB64, ptr, sk, read) {
+  if (_stageCache.has(String(key))) return;
+  _stageCache.set(String(key), { sig: _stageSig(dataB64), enc: { k: _b64ToBytes(ptr.k), nonce: _b64ToBytes(ptr.nonce) }, hash: ptr.hash, size: ptr.size, pieces: ptr.chunks.map(function(c) { return { length: c.n }; }),
+    sk: sk, exp: ptr.expires, relays: [], chunks: new Array(ptr.chunks.length), ids: new Array(ptr.chunks.length), minRep: Infinity, at: Date.now(), read: read, want: ptr.chunks.map(function(c) { return c.id; }) });
+}
+// F-36: trozos que subió el teléfono con la app dormida (done = sus puestos): la app no los repite. relays = donde publica el teléfono
+export function stageAbsorb(key, ptr, done) {
+  var st = _stageCache.get(String(key)); if (!st || !ptr || st.hash !== ptr.hash) return 0;
+  var n = 0;
+  (done || []).forEach(function(i) { var c = ptr.chunks[i]; if (!c || st.chunks[i]) return; st.chunks[i] = { i: i, n: c.n, id: c.id }; st.ids[i] = c.id; n++; });
+  if (n) ptr.relays.forEach(function(u) { if (st.relays.indexOf(u) < 0 && st.relays.length < MAX_POINTER_RELAYS) st.relays.push(u); });
+  return n;
+}
+export function stageForget(key) { _stageCache.delete(String(key)); }
 export async function stageBlob(net, dataB64, opts) {
   var o = opts || {};
   var bytes = _b64ToBytes(dataB64);
   if (bytes.length > MAILBOX_MAX_BYTES) throw Object.assign(new Error('Archivo demasiado grande para el buzón de archivos'), { code: 'BLOB_TOO_BIG' });
   var nowMs = Date.now();
-  _stageCache.forEach(function(v, k) { if (nowMs - v.at > STAGE_KEEP_MS) _stageCache.delete(k); });
+  _stagePurge();
   var rk = o.resumeKey ? String(o.resumeKey) : '', sig = rk ? _stageSig(dataB64) : '', st = rk ? _stageCache.get(rk) : null;
   if (st && (st.sig !== sig || st.exp - Math.floor(nowMs / 1000) < STAGE_MIN_LEFT_SEC)) { _stageCache.delete(rk); st = null; }
   if (!st) {
-    var enc0 = await encryptBlob(bytes);                // 1) cifrar TODO, una vez
-    var pieces0 = splitChunks(enc0.ct, CHUNK_RAW_BYTES); // 3) partir el cifrado
-    st = { sig: sig, enc: enc0, hash: await _sha256Hex(enc0.ct) /* 2) huella del cifrado */, pieces: pieces0,
-      sk: net.randomKey() /* una clave por blob (permite un solo evento de borrado al confirmar) */, exp: Math.floor(nowMs / 1000) + (o.ttlSec || BLOB_TTL_SEC),
-      relays: [], chunks: new Array(pieces0.length), ids: new Array(pieces0.length), minRep: Infinity, at: nowMs };
-    if (rk) _stageCache.set(rk, st);
+    st = await _stageNew(net, bytes, sig, o.ttlSec);
+    // F-36: la bandeja de salida pudo prepararlo mientras tanto: se sigue con el suyo (un archivo se cifra UNA vez)
+    if (rk) { var otro = _stageCache.get(rk); if (otro && otro.sig === sig) st = otro; else _stageCache.set(rk, st); }
   } else {
     console.log('[BLOB] ' + rk + ': sigo la subida desde donde iba (' + st.chunks.filter(Boolean).length + ' de ' + st.pieces.length + ' trozos ya en los relés)'); // i18n-ok: registro
   }
@@ -199,7 +239,7 @@ export async function stageBlob(net, dataB64, opts) {
   };
   var publishTry = async function(i) {
     var tms = tmo();
-    var ev = net.blobEvent(sk, _bytesToB64(pieces[i]), exp);
+    var ev = await _stageEv(net, st, i);
     // 3151: con el relé propio sano, el trozo va SOLO a él (una copia: en datos móviles no se paga el archivo 3 veces, y sin los
     // límites de ritmo de los públicos); si no lo guarda, a los públicos como siempre
     var only = net.blobTargets ? net.blobTargets() : null, ok = [];
@@ -223,6 +263,7 @@ export async function stageBlob(net, dataB64, opts) {
     ids[i] = ev.id;
     if (ok.length < st.minRep) st.minRep = ok.length;
     if (o.onProgress) o.onProgress(i + 1, pieces.length);
+    if (o.onChunk) o.onChunk(i, ev.id);
   };
   // 30-11 (diag. S23 29-11 noche: una foto de 291 KB tardó 59 s detrás del HD de un vídeo de 2,7 MB, con el cupo de los relés «uno cada
   // 2 s»): las subidas se turnaban a la par y lo chico esperaba a lo grande. Ahora una subida cede su turno mientras haya otra en marcha
@@ -242,11 +283,11 @@ export async function stageBlob(net, dataB64, opts) {
   var own = net.ownRelayUrls ? net.ownRelayUrls() : [];
   if (own.length && relays.length > 1) {
     var order = relays.filter(function(u) { return own.indexOf(u) >= 0; }).concat(relays.filter(function(u) { return own.indexOf(u) < 0; }));
-    chunks.forEach(function(c) { c.r = c.r.map(function(x) { return order.indexOf(relays[x]); }); });
+    chunks.forEach(function(c) { if (c.r) c.r = c.r.map(function(x) { return order.indexOf(relays[x]); }); });
     relays = order;
   }
   var pointer = { v: 1, kind: 'file-pointer', alg: 'AES-256-GCM', k: _bytesToB64(enc.k), nonce: _bytesToB64(enc.nonce), hash: hash,
-    size: enc.ct.length, raw: bytes.length, chunk: CHUNK_RAW_BYTES, chunks: chunks, relays: relays, expires: exp };
+    size: st.size, raw: bytes.length, chunk: CHUNK_RAW_BYTES, chunks: chunks, relays: relays, expires: exp };
   if (typeof o.thumb === 'string' && _b64Bytes(o.thumb) <= THUMB_MAX_BYTES) pointer.thumb = o.thumb;
   if (rk) _stageCache.delete(rk); // 3356: subido entero: ya no hace falta recordarlo
   return { pointer: pointer, outRecord: { sk: _bytesToB64(sk), ids: ids, relays: relays, expires: exp }, replication: st.minRep === Infinity ? 0 : st.minRep };

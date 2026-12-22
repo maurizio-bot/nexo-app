@@ -14,6 +14,7 @@ import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
+import { rxTandaPunto } from './rx_disco.js'; // F-73
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 
@@ -677,7 +678,7 @@ export const BLE_KEY_METHODS = {
 
   _quarantine(nexoId, release, id) {
     var nx = _normId(nexoId);
-    this._held = this._held || [];
+    this._held = this._held || []; rxTandaPunto(this, id); // F-73: solo en memoria
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id && h.nx === nx; })) return;
     this._held.push({ nx: nx, release: release, id: id || null, ts: Date.now() });

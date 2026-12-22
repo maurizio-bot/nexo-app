@@ -42,6 +42,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3686 (22-12-2026)
+- Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.
+- Fotos, notas de voz y archivos llegan por Bluetooth con la app dormida o cerrada, y por Wi-Fi local con la app dormida.
+- Los archivos de 1 a 5 MB siguen saliendo por internet con la app cerrada, con Wi-Fi y batería suficiente.
+- Si ocultas el texto de los avisos, ya no dicen «Foto» ni «Nota de voz».
+- Los mensajes nuevos también vibran.
+
 ### APK 3681 (22-12-2026)
 - Cada contacto conectado lleva un aro en su foto: azul por Bluetooth, verde por Wi-Fi y naranja por internet. Ya no hay franja de conectados arriba.
 - Dos fotos seguidas o a la vez por Bluetooth esperan su turno en el canal rápido, en vez de ir por el lento.

@@ -402,7 +402,7 @@ if (typeof document !== 'undefined') {
   // no solo los mensajes. Antes se llamaba a `_flushPendingWrites` (solo mensajes) → si el proceso moría ahí, un mensaje
   // podía quedar apuntando a un adjunto que nunca se escribió. `vaultFlushAll` vuelca mensajes + adjuntos + contactos.
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') vaultFlushAll(); });
-  window.addEventListener('pagehide', function() { vaultFlushAll(); });
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('pagehide', function() { vaultFlushAll(); });
 }
 
 // Para las otras piezas de vault_manager.js
