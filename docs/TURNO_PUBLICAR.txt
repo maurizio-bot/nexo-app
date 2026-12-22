@@ -1,1 +1,1 @@
-claude/f17-respaldo rev/5f29ee7 2026-12-22T06:21:39.815Z
+claude/s28b-otros-almacenes rev/2bdd140 2026-12-22T06:55:40.024Z

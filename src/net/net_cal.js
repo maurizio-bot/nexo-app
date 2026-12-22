@@ -215,7 +215,7 @@ export const netCal = {
       var id = x.msgId.slice(x.msgId.indexOf('|') + 1);
       // 14 E4a: un flujo de archivo lo lleva elegir() sin Bluetooth (ble._respaldoArchivo); false = no hay otro camino: se re-arma
       var p; try { p = x.tipo === 'ARCHIVO' ? (typeof ble._respaldoArchivo === 'function' ? ble._respaldoArchivo(x.nx, id) : false) : ble._respaldoSale(x.nx, id, x.seq); } catch (e) { p = Promise.resolve(false); }
-      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false && ok !== 'sin_red', ok === 'sin_sobre', ok === 'sin_red'); }, function() { fin(x.msgId, false); });
+      Promise.resolve(p).then(function(ok) { fin(x.msgId, ok !== false && ok !== 'sin_red' && ok !== 'sin_token', ok === 'sin_sobre', ok === 'sin_red' ? true : ok === 'sin_token' ? 'token' : false); }, function() { fin(x.msgId, false); });
     });
     if (l.length) this._calSave();
     this._calRespArm(now);
