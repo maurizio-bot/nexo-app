@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
+- Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.
 </es-419>
 <it-IT>
-- Nessun cambiamento visibile: la diagnostica non conta più le copie del backup Fénix tra i tuoi contatti come file incompleti.
+- I testi che dicevano ancora NEXO ora dicono Nexbeat, in tutte le lingue.
 </it-IT>
 <en-US>
-- No visible changes: diagnostics no longer count Fénix backup copies between your contacts as unfinished files.
+- Texts that still said NEXO now say Nexbeat, in every language.
 </en-US>
 <pt-BR>
-- Sem mudanças visíveis: o diagnóstico não conta mais as cópias do backup Fénix entre seus contatos como arquivos incompletos.
+- Os textos que ainda diziam NEXO agora dizem Nexbeat, em todos os idiomas.
 </pt-BR>
 <fr-FR>
-- Aucun changement visible : le diagnostic ne compte plus les copies de sauvegarde Fénix entre vos contacts comme des fichiers incomplets.
+- Les textes qui disaient encore NEXO disent maintenant Nexbeat, dans toutes les langues.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3632 (21-12-2026)
+- Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
 
 ### APK 3630 (21-12-2026)
 - Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
