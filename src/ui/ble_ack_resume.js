@@ -2,6 +2,7 @@ import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_M
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
 function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
+import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 // Bloqueo (24-11): lo largo o un archivo (por trozos) de un contacto bloqueado. 'drop' = bloqueado: no entra y sin ✓✓ (a él se le queda
 // en ✓); 'past' = lo mandó mientras estaba bloqueado y lo reintenta ya desbloqueado: se confirma (que pare) pero no entra; '' = normal.
@@ -226,6 +227,8 @@ export const ackResume = {
         // HUÉRFANA y, sin mensaje con qué compararla, se reanudaba siempre. Una transferencia de un estado sin su mensaje se borra.
         if (!done && !m && !isHd && _isStatusTx(tx)) { console.log('[ESTADO] Transferencia huérfana de un estado para ' + cid + ' (' + tx.transferId + '): se borra sin reanudar'); done = true; }
         if (done && window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
+        // F-GRANDE: un texto largo de más de 24 h (✕ «No entregado», F-11c) no se reanuda solo; se guarda para «Intentar ya» (manualAt)
+        if (!done && m && !isHd && m.hidden !== true && vencido24h(m)) return false;
         return !done;
       });
     });
