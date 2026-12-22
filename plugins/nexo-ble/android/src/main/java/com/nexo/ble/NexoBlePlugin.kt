@@ -99,7 +99,7 @@ class NexoBlePlugin : Plugin() {
         @Volatile internal var live: NexoBlePlugin? = null
         // "Rechazar" en el aviso de llamada (CallDeclineReceiver): con la app viva, la app rechaza ya, cifrado (antes el
         // que llama seguía en "Llamando…" hasta "No contesta"); con la app cerrada queda apuntado para cuando se abra
-        fun declinedFromNotification(tap: CallTap) { live?.onDeclineTapped(tap) }
+        fun declinedFromNotification(tap: CallTap) { live?.onDeclineTapped(tap); NetBgHome.rejectCall(tap) }
         // Build 2882 (parte 2): Telecom (coche/auriculares/reloj/pantalla de bloqueo) pidió COLGAR una llamada activa o
         // saliente (NexoConnection.onDisconnect). Avisar al JS para que termine la llamada NEXO por su lado.
         fun telecomEnded(from: String) { live?.onTelecomEnded(from) }
@@ -712,14 +712,15 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun biometricStatus(call: PluginCall) = biometricStatusImpl(call)
     @PluginMethod fun biometricAuth(call: PluginCall) = biometricAuthImpl(call)
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
-
-    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
+    @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call); @PluginMethod fun rxGuardado(call: PluginCall) = rxGuardadoImpl(call) // F-73
     @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
+    @PluginMethod fun netOutboxPut(call: PluginCall) = netOutboxPutImpl(call)
+    @PluginMethod fun netOutboxUp(call: PluginCall) = netOutboxUpImpl(call)
+    @PluginMethod fun netOutboxEv(call: PluginCall) = netOutboxEvImpl(call)
     @PluginMethod fun netOutboxDrop(call: PluginCall) = netOutboxDropImpl(call)
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
-
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
     @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call) // 3219: chats silenciados (MutedChats)
@@ -982,7 +983,6 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun caminoHost(call: PluginCall) = caminoHostImpl(call)
     @PluginMethod fun caminoSend(call: PluginCall) = caminoSendImpl(call)
     @PluginMethod fun caminoCancel(call: PluginCall) = caminoCancelImpl(call)
-
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
     @PluginMethod fun hapticCaps(call: PluginCall) = hapticCapsImpl(call)
     // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)

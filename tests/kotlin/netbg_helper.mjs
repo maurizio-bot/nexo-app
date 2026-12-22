@@ -116,6 +116,8 @@ if (mode === 'peer') {
         globalThis.window.Capacitor = { Plugins: { NexoBLE: { netBgConfig: async (x) => { got = x; return {}; }, saveToFile: async () => ({}) } } };
         const nl = await realApp(c.me, c.contacts);
         if (c.lastSeen) nl.state.lastSeen = c.lastSeen; // lo último que vio la app (since = eso + 1 s)
+        if (c.vistos) nl._okAt = new Map(Object.entries(c.vistos)); // sobres que la app ya abrió (id → fecha)
+        if (c.seenBy) nl.state.seenBy = c.seenBy; // F-25: hasta dónde oyó la app a cada relé
         await nl._bgConfig();
         const keys = [];
         for (const x of c.contacts) keys.push({ nx: x.nx, key: await e2e.e2eAckKey(x.pk) });
@@ -296,7 +298,7 @@ if (mode === 'multi') {
     if (t === 'STATS') {
       q(async () => say('STATS ' + JSON.stringify(relays.map((r, i) => {
         let subs = 0; if (!down[i]) r.wss.clients.forEach((c) => { subs += c.subs ? c.subs.size : 0; });
-        return { reqs: reqs[i], subs, open: down[i] ? 0 : r.wss.clients.size, conns: r.stats.conns, auths: r.stats.auths };
+        return { reqs: reqs[i], subs, open: down[i] ? 0 : r.wss.clients.size, conns: r.stats.conns, auths: r.stats.auths, tries: r.stats.authTries || 0 };
       }))));
       return;
     }
@@ -304,6 +306,8 @@ if (mode === 'multi') {
     if (t === 'PUBS') { q(async () => say('PUBS ' + JSON.stringify(relays.map((r) => ({ ok: r.stats.published, no: r.stats.rejected.length }))))); return; }
     const o = JSON.parse(t);
     if (o.refuse !== undefined) { q(async () => { const msg = o.msg || null; relays[o.refuse].opts.refuse = msg ? () => msg : undefined; say('REFUSE ' + o.refuse); }); return; }
+    // F-33: ese relé dice «too many auth attempts» a cada identificación durante ms
+    if (o.authlim !== undefined) { q(async () => { relays[o.authlim].castigaAuth(o.ms); say('AUTHLIM ' + o.authlim); }); return; }
     if (o.down !== undefined) { q(async () => { const i = o.down; down[i] = true; await relays[i].stop(); say('DOWN ' + i); }); return; }
     if (o.up !== undefined) { q(async () => { const i = o.up; await relays[i].start(ports[i]); watch(i); down[i] = false; say('UP ' + i); }); return; }
     if (o.send) {
@@ -319,6 +323,7 @@ if (mode === 'multi') {
         try { await nl.send(s.to, s.p); } finally { Date.now = realNow; }
         const on = [];
         for (const i of (s.only || urls.map((u, k) => k))) if (!down[i] && await publishOn(ev, i)) on.push(i);
+        say('EVID ' + ev.id);
         say('PUBLISHED ' + JSON.stringify(on));
       });
       return;

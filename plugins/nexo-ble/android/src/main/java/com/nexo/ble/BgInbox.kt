@@ -137,7 +137,10 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         }
     }
 
-    @Synchronized fun add(deviceId: String, json: String): Boolean {
+    // F-73: el cerrojo es del ARCHIVO (como NetForApp): el servicio sin la app (BleSinApp) y la app abren cada uno el suyo sobre el mismo
+    private val lock: Any get() = AtRestStore.fileLock(file)
+
+    fun add(deviceId: String, json: String): Boolean { synchronized(lock) {
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4 (como NetForApp)
         if (file.exists() && file.length() + json.length > maxBytes) return false
         // Grande 15 E2 (cond. 7 del validador, hermano de NetForApp.add): fsync antes de devolver true; si falla, false (no se da por
@@ -146,7 +149,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
             AtRestStore.appendSynced(file, (JSONObject().put("d", deviceId).put("c", json).put("ts", System.currentTimeMillis()).toString() + "\n").toByteArray(Charsets.UTF_8))
             true
         } catch (e: Throwable) { false }
-    }
+    } }
 
     // F-37: trozos de una foto, un archivo o un texto largo de [from], por lotes y con una sola sincronización (BuzonTrozos). Su tope es
     // menor que el del buzón: un archivo nunca deja sin sitio a los mensajes.
@@ -172,17 +175,16 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
     // Lo guardado: de qué conexión, el paquete y cuándo llegó. entero = trozo de un envío que está completo aquí (F-37)
     data class Item(val deviceId: String, val json: String, val ts: Long, val entero: Boolean = false)
 
-    // Todo lo guardado, en orden, y el buzón queda vacío. Ronda 2767: con la hora a la que llegó (antes se perdía y en
+    // Todo lo guardado, en orden, y su marca. F-73: sigue en disco hasta que la app diga que lo guardó (guardado). Ronda 2767: con la hora a la que llegó (antes se perdía y en
     // el chat todo lo recibido con la app cerrada salía con la hora de abrirla)
-    @Synchronized fun drain(): List<Item> {
+    fun da(): Pair<List<Item>, Long> { synchronized(lock) {
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
-        if (!file.exists()) return emptyList()
-        val out = mutableListOf<Item>()
-        val l = file.readLines(); val (sobra, entero) = BuzonTrozos.mira(l)
+        val out = mutableListOf<Item>(); val l = lineas(); val (sobra, entero) = BuzonTrozos.mira(l)
         l.forEachIndexed { i, line -> if (i !in sobra) try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L), i in entero)) } catch (e: Exception) {} }
-        file.delete()
-        return out
-    }
+        return Pair(out, LoDado.marca(file, l.size))
+    } }
+    fun guardado(marca: Long) = synchronized(lock) { LoDado.guardado(file, marca) { lineas() } }
 
-    @Synchronized fun size(): Int { AtRestStore.ensurePlain(file); return if (file.exists()) file.readLines().count { it.isNotBlank() } else 0 }
+    private fun lineas(): List<String> = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
+    fun size(): Int = synchronized(lock) { AtRestStore.ensurePlain(file); lineas().size }
 }

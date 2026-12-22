@@ -7,12 +7,12 @@
 - V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (la lleva F18-22dic session_011rdCWWiJny49xJWwQNiy6P; F17 archivada 22-12 14:45 UTC)
-- UN paquete listo, sin rev/*: claude/f36-f70-archivos 87eb0349d = F-28 + F-25/F-33 nativo + F-36. Lectura en frío hecha.
-- TURNO DEL CI: rev/c403bca (S) verde y sin publicar a las 14:44 (última APK: 3674); según coordinación no sale aparte: va junta con SEG-M en una APK de S, y el turno siguiente es de F. Cuando S publique: juntar NEXOCHAT (chocan NOVEDADES.md: el bloque de S al historial con su número de APK; y tests/kotlin/build.gradle.kts: dejar CallReject, NetBgRele, BigSpool y NombresWeb), `node tests/sim/zona.js bandejagrande2.js`, `subir.js revisar`, anotar el rev/* en F-28, F-25, F-33 y F-36.
-- F-73 lista, sin rev/*: claude/f73-acuse-disco e7f212f. Lectura en frío hecha y arreglada; zona y Kotlin verdes. Va DESPUÉS del paquete y no apilada: al juntarlos chocan build.gradle.kts (sumar LoDado.kt), PluginBackground.kt, NetBg.kt (998 líneas) y NexoBlePlugin.kt (999; tope 1000). Falta su línea en NOVEDADES.
-- F-73b libre (archivo a medias, por enlace o retenido: solo en memoria de la app). F-70 libre.
-- Siguiente: F-37+F-68 → F-29 → D-8+F-72 → F-69, F-71 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Las pruebas sueltas solo corren por zona.js. Maven da 429 en un contenedor nuevo: repetir Gradle con pausas de 45 s.
-- F17 está en profundidad 8 de 8: no puede crear sesiones ni usar send_later. La sucesora la abre otra sesión.
+## F (F18-22dic session_011rdCWWiJny49xJWwQNiy6P, releva 22-12 a ~145k propios) · sucesora: F19-22dic
+- UNA APK lista, sin rev/*: claude/paquete-f36-f73 bb4bdb1b1 = F-28 + F-25/F-33 + F-36 + F-73, con NOVEDADES. Verdes: guardadonativo, bandejagrande, bandejagrande2, novedades, calls2, Kotlin 827, tipos de Android. (Kotlin corrió antes de juntar dos líneas de net_link.js.)
+- TURNO DEL CI: S (rev/1a8b90c ROJO, visto 15:22; sigue siendo su turno, nada publicado tras la 3674). Cuando S publique: juntar NEXOCHAT (chocará NOVEDADES: el bloque de S al historial con su número), `subir.js revisar`, anotar el rev/* en F-28, F-25, F-36 y F-73.
+- F-71 lista: claude/f71-vibrar 9456aa4cc (falta su línea en NOVEDADES); va en la APK de D-8 + F-72. Al juntar choca solo build.gradle.kts.
+- F-37 parte 1 (app cerrada) hecha: claude/f37-trozos-bt accd49c18 (TrozosBt.kt, PluginTrozos.kt). Faltan: parte 2 = app congelada (PluginBackground.backgroundNotify), parte 3 = Wi-Fi (F-68), prueba de sim (cerrada, llegan trozos, abrir y ver la foto), lectura en frío y NOVEDADES.
+- F-37 va DESPUÉS del paquete. Al juntar chocan BgInbox (en da(): `Pair(soloUltimoIntento(out), marca)`; su add ya usa fileLock), PluginBackground (trozosAlAbrir tras closedMode = false), SinAppCore (dejar callVia y la línea de TrozosBt) y build.gradle.kts.
+- Siguiente: F-29 → D-8+F-72+F-71 (captura al dueño por coordinación) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Una sola zona a la vez (B20). Kotlin entero, solo en /home/user/nexo-app con `bash tests/sim/build.sh wip` antes: en otro worktree falta `ws` y fallan las NetBg* (F-37: toda la batería verde así). Tipos: tests/kotlin-android compileKotlin. Maven 429: pausas de 45 s.
 - Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.

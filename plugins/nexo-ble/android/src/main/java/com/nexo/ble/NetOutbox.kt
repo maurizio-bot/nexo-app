@@ -39,6 +39,8 @@ class NetOutbox {
         var holdUntil = 0L
         /** Fase 1b (29-11, testigo A.7.3): la app lo está subiendo AHORA: este margen (ms) se espera antes de subirlo aquí (un solo ejecutor). */
         var graceMs = 0L
+        /** F-36: más de 1 MB: los trozos están en el disco (BigSpool) y aquí solo sus ids. */
+        var big = false
         fun chunksLeft(): Int = chunks.count { !it.ok }
         var tries = 0
         var nextAt = 0L
@@ -52,7 +54,8 @@ class NetOutbox {
     }
 
     /** 3281: un trozo de un archivo: el evento del relé ya firmado por la app (se sube tal cual) y su id. */
-    class Chunk(val id: String, val ev: String) {
+    /** ev null = de un archivo grande (F-36): se lee del disco al subirlo (own = su mensaje, k = su puesto). */
+    class Chunk(val id: String, val ev: String?, val own: String = "", val k: Int = 0) {
         var ok = false
         var sentAt = 0L
         var tries = 0
@@ -64,6 +67,7 @@ class NetOutbox {
         const val MAX_ITEMS = 100
         // 3281: archivos
         const val MAX_CHUNKS = 26               // 1 MB en trozos de 40 KB (como OUT_FILE_MAX_BYTES de la app)
+        const val MAX_CHUNKS_BIG = 132          // F-36: 5 MB (MAILBOX_MAX_BYTES de la app, el tope del buzón por relés)
         const val MAX_CHUNK_EV = 70_000         // un evento-trozo entero (40 KB en base64 + firma)
         const val MAX_FILE_ITEMS = 4
         const val CHUNK_KIND = 1064             // BLOB_KIND de la app
@@ -98,6 +102,13 @@ class NetOutbox {
             val out = ArrayList<Chunk>()
             for (e in evs) out.add(chunkOf(e) ?: return null)
             return if (out.map { it.id }.toSet().size == out.size) out else null
+        }
+
+        fun idOk(id: String): Boolean = ID.matches(id)
+        /** F-36: los trozos de un archivo grande por sus ids (el contenido ya está en el disco); up = los que ya subió la app. */
+        fun bigOf(own: String, ids: List<String>?, up: Collection<Int> = emptyList()): List<Chunk>? {
+            if (ids == null || ids.isEmpty() || ids.size > MAX_CHUNKS_BIG || !ids.all { HEX64.matches(it) } || ids.toSet().size != ids.size) return null
+            return ids.mapIndexed { k, id -> Chunk(id, null, own, k).also { it.ok = k in up } }
         }
 
         /** Tope del paquete: con el sobre, el cifrado y el base64 tiene que entrar en un evento de relé (NetBg.MAX_CONTENT). */
@@ -152,6 +163,9 @@ class NetOutbox {
     }
 
     private val items = LinkedHashMap<String, Item>()
+    /** F-36: el disco de los archivos grandes (null = no hay: esos los manda la app) y si AHORA conviene subirlos (internet sin medir y batería). */
+    @Volatile var spool: BigSpool? = null
+    @Volatile var bigOk: () -> Boolean = { true }
     /** Mi token del «toque» (va en el sobre de un mensaje nuevo, como hace la app) y la dirección del enviador de toques. */
     @Volatile var myToken = ""; private set
     @Volatile var wakeUrl = ""; private set
@@ -196,7 +210,7 @@ class NetOutbox {
             val x = if (old != null && old.nx == it.nx) old else it
             // 3281: un archivo. «Ya lo tienes» (stub) solo vale si de verdad se tiene; como mucho MAX_FILE_ITEMS a la vez
             if (x === it && it.stub > 0 && it.chunks.isEmpty()) continue
-            if (x.chunks.isNotEmpty()) { if (x.chunks.size > MAX_CHUNKS || files >= MAX_FILE_ITEMS) continue; files++; if (x === it) x.holdUntil = t + FILE_GRACE_MS }
+            if (x.chunks.isNotEmpty()) { if (x.chunks.size > (if (x.big) MAX_CHUNKS_BIG else MAX_CHUNKS) || files >= MAX_FILE_ITEMS) continue; files++; if (x === it) x.holdUntil = t + FILE_GRACE_MS }
             // Fase 1b (testigo): la app lo tiene en vuelo al ocultarse: se le deja terminar (si lo guarda, lo retira; si no, sale aquí)
             if (x === it && it.graceMs > 0) x.nextAt = t + minOf(it.graceMs, TEXT_GRACE_MAX_MS)
             next[it.id] = x
@@ -226,7 +240,7 @@ class NetOutbox {
     @Synchronized fun due(t: Long, expired: ((String) -> Unit)? = null): List<Item> {
         val it = items.values.iterator()
         while (it.hasNext()) { val x = it.next(); if (t - x.addedAt > MAX_AGE_MS) { it.remove(); expired?.invoke(x.id) } }
-        return items.values.filter { x -> x.nextAt <= t && x.chunksLeft() == 0 } // 3281: el aviso de un archivo, solo con todos sus trozos subidos
+        return items.values.filter { x -> x.nextAt <= t && x.chunksLeft() == 0 && !(x.big && x.holdUntil > t) } // 3281: el aviso de un archivo, solo con todos sus trozos subidos
     }
 
     // ---------- 3281: los trozos de los archivos ----------
@@ -234,8 +248,10 @@ class NetOutbox {
     @Synchronized fun chunksDue(t: Long): List<Chunk> {
         var flying = 0
         val out = ArrayList<Chunk>()
-        for (x in items.values) for (c in x.chunks) {
-            if (c.ok || x.holdUntil > t) continue
+        // F-36: lo pequeño primero (no espera detrás de un archivo de 5 MB) y lo grande solo si conviene ahora
+        val big by lazy(LazyThreadSafetyMode.NONE) { try { bigOk() } catch (e: Exception) { false } }
+        for (x in items.values.sortedBy { it.big }) for (c in x.chunks) {
+            if (c.ok || x.holdUntil > t || (x.big && !big)) continue
             if (c.sentAt > 0L && t - c.sentAt < chunkRetryMs(c.tries)) { flying++; continue }
             if (c.tries < CHUNK_MAX_TRIES) out.add(c)
         }
@@ -253,7 +269,21 @@ class NetOutbox {
         x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && t - c.sentAt >= chunkRetryMs(c.tries) }
     }
     /** Lo que hay que tener guardado aparte (id del mensaje → sus eventos-trozo): son grandes y no van en el archivo de la lista. */
-    @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.map { c -> c.ev } }
+    @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
+    @Synchronized fun bigIds(): Set<String> = items.values.filter { it.big }.map { it.id }.toSet()
+    /** F-36: la app subió ese trozo: el nativo no lo repite y, mientras ella siga avanzando, le cede el archivo (un solo ejecutor). ¿Cambió algo? */
+    @Synchronized fun bigUp(id: String, k: Int, ev: String, t: Long): Boolean {
+        val x = items[id]?.takeIf { it.big } ?: return false
+        val c = x.chunks.getOrNull(k)?.takeIf { it.id == ev } ?: return false // de ESTE cifrado, no de uno anterior
+        x.holdUntil = t + FILE_GRACE_MS
+        if (c.ok) return false
+        c.ok = true
+        return true
+    }
+    /** F-36: los puestos ya subidos de un archivo grande (la app sigue con los demás); null si no lo es. */
+    @Synchronized fun bigDone(id: String): List<Int>? = items[id]?.takeIf { it.big }?.chunks?.filter { it.ok }?.map { it.k }
+    /** El evento de ese trozo, de la memoria o del disco. */
+    fun chunkEv(c: Chunk): String? = c.ev ?: spool?.read(c.own, c.k, c.id)
     /** Para la app: cuántos trozos tiene ese archivo y cuántos están ya en los relés. */
     @Synchronized fun chunkState(id: String): Pair<Int, Int> { val x = items[id] ?: return 0 to 0; return x.chunks.size to (x.chunks.size - x.chunksLeft()) }
 
@@ -320,6 +350,7 @@ class NetOutbox {
         .put("items", JSONArray(items.values.map { x ->
             JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)
+                if (x.big) o.put("big", 1)
                 if (x.chunks.isNotEmpty()) o.put("ck", JSONArray(x.chunks.map { c -> JSONArray().put(c.id).put(if (c.ok) 1 else 0) }))
             }
         })).toString()
@@ -340,7 +371,13 @@ class NetOutbox {
                     // 3281: un archivo: sus trozos se leen de donde se guardaron; si faltan o no cuadran con lo apuntado, no se carga
                     // (lo manda la app al abrirse: nunca sale un aviso de un archivo que no se puede terminar de subir)
                     val ck = x.optJSONArray("ck")
-                    if (ck != null && ck.length() > 0) {
+                    if (ck != null && ck.length() > 0 && x.optInt("big") == 1) { // F-36: solo si siguen todos en el disco
+                        val ids = (0 until ck.length()).map { k -> ck.optJSONArray(k)?.optString(0) ?: "" }
+                        val up = (0 until ck.length()).filter { k -> ck.optJSONArray(k)?.optInt(1) == 1 }
+                        val chunks = bigOf(it.id, ids, up) ?: continue
+                        if (spool?.complete(it.id, ids) != true) continue
+                        it.chunks = chunks; it.big = true
+                    } else if (ck != null && ck.length() > 0) {
                         val chunks = chunksOf(try { chunkLoader?.invoke(it.id) } catch (e: Exception) { null }) ?: continue
                         if (chunks.size != ck.length()) continue
                         var same = true

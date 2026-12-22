@@ -1,7 +1,7 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
-import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
@@ -258,7 +258,7 @@ export const ackFiles = {
     if (live && live.ptr) return Promise.resolve(live);
     // 3281: el teléfono (bandeja de salida nativa) lo tenía a su cargo con la app dormida: si ya subió todos los trozos, se sigue con eso
     // (no se vuelve a subir nada); si no, se olvida y lo sube la app de cero
-    if (live && live.natPtr) return self._blobNatTake(fileId, live).then(function(rec) { return rec || self._stageBlobOnce(fileId, data, meta); });
+    if (live && live.natPtr) return self._blobNatTake(fileId, live, data).then(function(rec) { return rec === 'sigue' ? self._stageBlobGo(fileId, data, meta) : (rec || self._stageBlobOnce(fileId, data, meta)); });
     var ref = meta && meta.blobPtr;
     if (pointerReusable(ref)) {
       var recRef = { expires: ref.expires * 1000, rec: null, ptr: ref, to: {}, byRef: true };
@@ -266,18 +266,29 @@ export const ackFiles = {
       console.log('[BLOB] ' + fileId + ' va POR REFERENCIA (el mismo archivo ya está en los relés, huella ' + String(ref.hash).substring(0, 12) + '…): no se vuelve a subir nada');
       return Promise.resolve(recRef);
     }
+    return self._stageBlobGo(fileId, data, meta);
+  },
+  _stageBlobGo(fileId, data, meta) {
+    var self = this, net = self.ble && self.ble.net;
     if (!self._blobOutRunning) self._blobOutRunning = new Map();
     if (self._blobOutRunning.has(fileId)) return self._blobOutRunning.get(fileId);
     var type = (meta && meta.type) || 'file';
     self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'NET'));
     console.log('[BLOB] ' + fileId + ' (' + type + ', ' + Math.round(data.length * 3 / 4 / 1024) + ' KB) → buzón de archivos: cifro una vez y subo trozos a los relés');
     var tUp = Date.now(); // 3081: velocidad de subida al buzón de archivos
-    var p = stageBlob(net, data, { resumeKey: fileId, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), _progExtra(meta, 'NET')); } }).then(function(res) {
+    var p = stageBlob(net, data, { resumeKey: fileId, onChunk: function(i, evId) { if (typeof self.ble._outboxBigUp === 'function') self.ble._outboxBigUp(fileId, i, evId); }, onProgress: function(i, n) { self._dispatchFileProgress(fileId, i, n, 'sending', Math.max(1, Math.round(95 * i / n)), _progExtra(meta, 'NET')); } }).then(function(res) {
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('buzon', 'out', Math.round(data.length * 3 / 4), Date.now() - tUp); } catch (e) {}
       var rec = { expires: res.pointer.expires * 1000, rec: res.outRecord, ptr: res.pointer, to: {} };
       self._blobOut.set(fileId, rec); saveBlobOut(self._blobOut);
       console.log('[BLOB] ' + fileId + ': ' + res.pointer.chunks.length + ' trozos en ' + res.pointer.relays.length + ' relés (réplica mínima ' + res.replication + ')');
       return rec;
+    }).catch(function(e) {
+      if (e && e.code === 'STAGE_LOST') { // F-36: el teléfono perdió un trozo: se olvida lo suyo y el próximo intento lo sube la app de cero
+        stageForget(fileId); var l = self._blobOut && self._blobOut.get(fileId);
+        if (l && l.natPtr && !l.ptr) { self._blobOut.delete(fileId); saveBlobOut(self._blobOut); }
+        if (typeof self.ble._outboxDrop === 'function') self.ble._outboxDrop(fileId, true);
+      }
+      throw e;
     });
     self._blobOutRunning.set(fileId, p);
     var clear = function() { self._blobOutRunning.delete(fileId); };
@@ -286,7 +297,8 @@ export const ackFiles = {
   },
   // 3281: ¿qué hizo el nativo con el archivo que se le dejó (ble_outbox._outboxFileItem)? Resuelve con el registro ya «en los relés»
   // (y, si también dejó el aviso en el buzón, anotado como mandado a ese contacto) o con null (no terminó: se olvida y lo retira).
-  _blobNatTake(fileId, live) {
+  // F-36: de un archivo grande a medias no se tira nada: resuelve con 'sigue' y la app sube solo los trozos que faltan (los mismos).
+  _blobNatTake(fileId, live, data) {
     var self = this, ble = self.ble, pl = ble && ble.nativePlugin;
     var drop = function(why) {
       if (self._blobOut.get(fileId) === live) { self._blobOut.delete(fileId); saveBlobOut(self._blobOut); }
@@ -297,6 +309,12 @@ export const ackFiles = {
     if (!pl || typeof pl.netOutboxList !== 'function') return Promise.resolve(drop('sin bandeja nativa'));
     return Promise.resolve().then(function() { return pl.netOutboxList({}); }).then(function(r) {
       var x = ((r && r.items) || []).filter(function(y) { return y && y.id === fileId; })[0];
+      if (x && x.ui && x.up < x.ck && live.rec && live.natPtr) {
+        stageFromPtr(fileId, data, live.natPtr, _blobB64ToBytes(live.rec.sk), function(i) { return Promise.resolve(pl.netOutboxEv({ id: fileId, i: i })).then(function(q) { return q && q.ev ? JSON.parse(q.ev) : null; }); });
+        stageAbsorb(fileId, live.natPtr, x.ui);
+        console.log('[BLOB] ' + fileId + ': el teléfono subió ' + x.up + ' de ' + x.ck + ' trozos con la app dormida: la app sigue con los demás'); // i18n-ok: registro
+        return 'sigue';
+      }
       if (!x || !(x.ck > 0) || x.up < x.ck) return drop(x ? (x.up + ' de ' + x.ck + ' trozos') : 'ya no lo tiene'); // i18n-ok: registro
       live.ptr = live.natPtr; delete live.natPtr;
       if (x.ok && live.nat) { live.to = live.to || {}; if (!live.to[live.nat]) { live.to[live.nat] = 'sent'; live.at = live.at || {}; live.at[live.nat] = Date.now(); } }
@@ -337,6 +355,7 @@ export const ackFiles = {
     var self = this;
     var live = self._blobRecord(fileId);
     if (live && live.to && live.to[cid]) { console.log('[BLOB] ' + fileId + ' ya está en el buzón de ' + cid + ' (puntero vigente hasta ' + new Date(live.expires).toISOString() + '): no se vuelve a mandar'); return Promise.resolve(); }
+    if (data && self.ble && typeof self.ble._outboxFile === 'function') self.ble._outboxFile(cid, data); // F-36: también al reenviarlo
     return self._stageBlobOnce(fileId, data, meta).then(function(rec) {
       self._rememberBlobPtr(cid, fileId, rec.ptr);
       // 3281: el nativo ya dejó también el aviso en su buzón con la app dormida: ✓ y nada más que mandar
