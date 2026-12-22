@@ -102,6 +102,10 @@ const grpHas = async (p, gid, re) => (await msgsOf(p, gid)).some((m) => re.test(
   await waitFor(() => grpHas(B, gid, /primero de A/), 30000);
   await sendGroup(B, gid, '[H] respuesta de B');
   r.charla_s = await waitFor(() => grpHas(A, gid, /respuesta de B/), 30000);
+  // H2f (SEG-F): otro texto de B que A cambia en su teléfono antes de que C lo pida
+  await sendGroup(B, gid, '[H] segundo de B');
+  await waitFor(() => grpHas(A, gid, /segundo de B/), 30000);
+  { const m = (await msgsOf(A, gid)).find((x) => /segundo de B/.test(String(x.content))); await A.win.vaultSetMessageFields(gid, m.msgId, { content: String(m.content).replace('segundo de B', 'segundo cambiado') }); }
   // 3349 (dueño 26-11: «hay imágenes del historial que no se descargan»): fotos de antes (una chica y una de 150 KB) también deben llegarle a C
   const mkImg = (n, seed) => { const b = Buffer.alloc(n); let x = seed; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = x & 255; } b[0] = 0xff; b[1] = 0xd8; return b.toString('base64'); };
   const IMG1 = mkImg(30000, 11), IMG2 = mkImg(150000, 22);
@@ -157,6 +161,9 @@ const grpHas = async (p, gid, re) => (await msgsOf(p, gid)).some((m) => re.test(
   const ms = await msgsOf(C, gid);
   const deB = ms.find((m) => /respuesta de B/.test(String(m.content)));
   r.H2_de_B = deB ? String(deB.senderNexoId).toLowerCase() === idB : false;
+  // H2f (SEG-F): lo de A y lo de B, firmado por cada uno aunque lo traiga otro; lo cambiado por quien lo trae, no
+  const deA = ms.find((m) => /primero de A/.test(String(m.content))), malo = (await msgsOf(C, gid)).find((m) => /segundo cambiado/.test(String(m.content)));
+  r.H2f_firmado = !!deB && deB.histOk === 1 && !!deA && deA.histOk === 1; r.H2f_cambiado_sin_verificar = !!malo && !malo.histOk;
   r.H2_avisos = nC.notifLog.slice(n2).filter((x) => x.chatId === gid).length;
   const ids = ms.map((m) => m.msgId); r.H2_sin_repetidos = new Set(ids).size === ids.length;
   r.H2_creo_una_vez = ms.filter((m) => /Creó el grupo/.test(String(m.content)) && String(m.msgId).indexOf('gsn') !== 0).length === 1; // (el aviso propio «gsn…» de C es aparte)
@@ -167,7 +174,7 @@ const grpHas = async (p, gid, re) => (await msgsOf(p, gid)).some((m) => re.test(
   r.H2_fotos = (await imgsIn(C)).map((x) => (x === IMG1 ? 'chica' : x === IMG2 ? 'mediana' : x === TH3 ? 'grande_reducida' : x === TH4 ? 'png_reducido' : String(x || 'nada').length));
   r.H2c_png_como_foto = r.H2_fotos.indexOf('png_reducido') >= 0 && !(await grpHas(C, gid, /no incluido[^\n]*1000103065/));
   r.H2_grande_reducida = r.H2_fotos.indexOf('grande_reducida') >= 0 && !(await grpHas(C, gid, /Archivo grande no incluido/));
-  r.H2_ok = r.H2_llega_s !== null && r.H2_fotos_s !== null && r.H2_grande_reducida && r.H2c_png_como_foto && r.H2_de_B && r.H2_avisos === 0 && r.H2_sin_repetidos && r.H2_creo_una_vez && r.H2_boton_se_va && ms.length > before;
+  r.H2_ok = r.H2f_firmado && r.H2f_cambiado_sin_verificar && r.H2_llega_s !== null && r.H2_fotos_s !== null && r.H2_grande_reducida && r.H2c_png_como_foto && r.H2_de_B && r.H2_avisos === 0 && r.H2_sin_repetidos && r.H2_creo_una_vez && r.H2_boton_se_va && ms.length > before;
 
   // ---------- H3: el creador lo cierra ----------
   A.win.NEXO_openGroupSettings(gid); await sleep(400);
