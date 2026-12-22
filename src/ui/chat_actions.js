@@ -706,12 +706,12 @@ export async function _forwardTo(cid, msg, prep, onSettled) {
 export function _refreshChatPreview(cid, msgId) {
   var gsp = window.bleInterface && window.bleInterface.groups;
   if (gsp && gsp.isGroup(cid)) {
-    if (!msgId || typeof gsp.setPreview !== 'function') return Promise.resolve();
+    if (typeof gsp.setPreview !== 'function') return Promise.resolve();
     return vaultLoadMessages(cid).then(function(list) {
       var last = null;
       (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
-      if (!last || (last.msgId || last.messageId) !== msgId || last.deleted || last.attachmentType) return;
-      gsp.setPreview(cid, (last._own ? 'Tú' : gsp.memberName(last.senderNexoId)) + ': ' + _cut(_plainText(last.content), 50));
+      if (!last || (msgId ? (last.msgId || last.messageId) !== msgId : !last.deleted) || (!last.deleted && last.attachmentType)) return; // SEG-M6: eliminado, tampoco en la lista
+      gsp.setPreview(cid, (last._own ? 'Tú' : gsp.memberName(last.senderNexoId)) + ': ' + (last.deleted ? t('chat_msg_deleted', '🚫 Mensaje eliminado') : _cut(_plainText(last.content), 50)));
       var bg = window.bleInterface;
       if (bg && typeof bg.renderContactsList === 'function') bg.renderContactsList();
     }).catch(function() {});

@@ -201,7 +201,7 @@ function _handleIncomingMessage(msg) {
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
         var gpv = gat ? (_PREVIEW_BY_TYPE[gat.attachmentType] || '📎 Archivo') : _cut(_plainText(gr.content), 50);
-        if (!vaultBorradoPorMi(gr.gid, msg.messageId || msg.msgId)) bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
+        if (!vaultBorradoPorMi(gr.gid, msg.messageId || msg.msgId) && !vaultEarlyTombstoned(gr.gid, msg.messageId || msg.msgId, msg.senderNexoId || msg.deviceUUID)) bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
       }
     }
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
@@ -239,7 +239,7 @@ function _handleIncomingMessage(msg) {
     // este mensaje», sin su texto ni su adjunto, sin aviso, sin «no leído» y sin vista previa en la lista (vault_early_acts.js)
     var earlyId = msg.messageId || msg.msgId || '';
     if (!msg._own && earlyId && vaultBorradoPorMi(msg.groupId || senderUUID, earlyId)) return; // S-29: lo borré yo y vuelve a llegar (se perdió su ✓✓): ni burbuja ni vista previa
-    if (!msg.groupId && !msg._own && senderUUID && earlyId && vaultEarlyTombstoned(senderUUID, earlyId)) {
+    if (!msg._own && senderUUID && earlyId && vaultEarlyTombstoned(msg.groupId || senderUUID, earlyId, senderUUID)) { // SEG-M6: también en un grupo
       console.log('[CHAT] Llegó ' + earlyId + ', que ' + _normId(senderUUID) + ' ya había eliminado para todos: en blanco y sin aviso');
       if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId); } catch (e) {} }
       _renderMessage(Object.assign({}, msg, { deleted: true, content: '', text: '', attachmentType: null, attachmentPayload: null, attachmentRef: null, attachmentMeta: null }));
