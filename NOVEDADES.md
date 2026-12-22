@@ -14,23 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
+- Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
 </es-419>
 <it-IT>
-- File grandi: se lo stesso file arriva due volte insieme, non viene più segnato come danneggiato.
+- Nessun cambiamento visibile: la diagnostica non conta più le copie del backup Fénix tra i tuoi contatti come file incompleti.
 </it-IT>
 <en-US>
-- Large files: if the same file arrives twice at once, it is no longer marked as damaged.
+- No visible changes: diagnostics no longer count Fénix backup copies between your contacts as unfinished files.
 </en-US>
 <pt-BR>
-- Arquivos grandes: se o mesmo arquivo chega duas vezes ao mesmo tempo, não é mais marcado como danificado.
+- Sem mudanças visíveis: o diagnóstico não conta mais as cópias do backup Fénix entre seus contatos como arquivos incompletos.
 </pt-BR>
 <fr-FR>
-- Gros fichiers : si le même fichier arrive deux fois en même temps, il n'est plus marqué comme abîmé.
+- Aucun changement visible : le diagnostic ne compte plus les copies de sauvegarde Fénix entre vos contacts comme des fichiers incomplets.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3630 (21-12-2026)
+- Sin cambios visibles: al volver a la app, el teléfono se vuelve a anunciar por Bluetooth una sola vez aunque vaya lento.
+
+### APK 3628 (21-12-2026)
+- Archivos grandes: si llega el mismo archivo dos veces a la vez, ya no se marca como dañado.
 
 ### APK 3624 (21-12-2026)
 - Sin cambios visibles: mejora interna de archivos grandes (un archivo que se recibe a medias ya no pierde su comprobación al pasar un día).

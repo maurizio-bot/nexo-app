@@ -51,8 +51,15 @@ const logs = [];
   otros.forEach((m) => nA.emit('onDeviceDisconnected', { deviceId: m }));
   await sleep(300);
   let t0 = Date.now(); logs.length = 0;
+  // S-21 (CI: cobertura 3613 y rev/f65e388): con la máquina cargada el hilo JS se paraba > 400 ms a mitad de la ráfaga y salían DOS
+  // (el plazo vencido corría antes que las desconexiones aún en cola). El paro se fuerza aquí para que pase siempre, no a veces.
+  let nDesc = 0; const oyentes = nA.listeners.get('onDeviceDisconnected');
+  const ocupa = () => { if (++nDesc === 15) { const h = Date.now() + 600; while (Date.now() < h) { /* hilo ocupado */ } } };
+  oyentes.push(ocupa);
   nA.setFrozen(false); nA.setAppActive(true);
   await sleep(4000);
+  r.paro_forzado = nDesc >= 15;
+  { const iO = oyentes.indexOf(ocupa); if (iO >= 0) oyentes.splice(iO, 1); }
   r.al_volver_startAdvertising = count(t0);
   if (r.al_volver_startAdvertising > 1) { const c = advCalls.filter((t) => t >= t0); r.al_volver_en_ms = c[c.length - 1] - c[0]; }
   r.al_volver_desconexiones_0da5 = logs.filter((l) => /Enlace \? \(0da5\) desconectado/.test(l)).length;
@@ -86,7 +93,7 @@ const logs = [];
   bi.isAdvertising = true;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.al_volver_startAdvertising === 1 && r.al_volver_desconexiones_0da5 === 21 && r.rafaga_startAdvertising === 1 && r.suelta_startAdvertising === 1 &&
+  const ok = r.paro_forzado && r.al_volver_startAdvertising === 1 && r.al_volver_desconexiones_0da5 === 21 && r.rafaga_startAdvertising === 1 && r.suelta_startAdvertising === 1 &&
     r.chorro_startAdvertising >= 2 && r.chorro_startAdvertising <= 4 && r.chorro_ultimo_tras_el_fin && r.ultimo_pedido_gana_startAdvertising === 0 && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ADVRAFAGA ' + JSON.stringify(r));
