@@ -118,7 +118,7 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   let sinNet = true;
   setInterval(() => { if (sinNet) [A, B].forEach((p) => { try { p.win.bleInterface.net.relays.forEach((rl) => { if (!rl.ws) rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }); }, 20);
   [A, B].forEach((p) => { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); });
-  await sleep(500);
+  await sleep(12500); // F-77: lejos lo bastante para que los intentos en marcha (12 s, T_CONNECT_MS) fallen: antes a veces uno seguía vivo al volver y conectaba solo
   radio.unblock(nA, nB);
   try { A.win.bleInterface.openChat(idB); } catch (e) {}
   r.bt_de_nuevo = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB) && !!B.win.bleInterface._bleReadyFor(idA), 60000) !== null;
