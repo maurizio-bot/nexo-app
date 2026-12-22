@@ -14,23 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
+- Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
+- Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
+- Si borras un mensaje de grupo antes de que salga, ya no se envía.
 </es-419>
 <it-IT>
-- Con l'app aperta, i server internet non ci rallentano più a tratti per troppe identificazioni: i messaggi partono senza quelle pause.
+- Le due ✓✓ appaiono solo quando l'altro telefono ha già salvato il messaggio o il file completo, anche con la sua app chiusa.
+- Ciò che scrivi in un gruppo senza connessione parte da solo quando torna internet, anche se chiudi l'app.
+- Se elimini un messaggio di gruppo prima che parta, non viene più inviato.
 </it-IT>
 <en-US>
-- With the app open, internet servers no longer slow us down at times for identifying too often: messages go out without those pauses.
+- The two ✓✓ only appear once the other phone has saved the whole message or file, even with their app closed.
+- What you write in a group while offline is sent by itself when internet returns, even if you close the app.
+- If you delete a group message before it goes out, it is no longer sent.
 </en-US>
 <pt-BR>
-- Com o app aberto, os servidores de internet não nos freiam mais de vez em quando por identificações demais: as mensagens saem sem essas pausas.
+- Os dois ✓✓ só aparecem quando o outro telefone já salvou a mensagem ou o arquivo completo, mesmo com o app dele fechado.
+- O que você escreve em um grupo sem conexão sai sozinho quando a internet volta, mesmo com o app fechado.
+- Se você apagar uma mensagem de grupo antes de sair, ela não é mais enviada.
 </pt-BR>
 <fr-FR>
-- App ouverte, les serveurs internet ne nous freinent plus par moments pour trop d'identifications : les messages partent sans ces pauses.
+- Les deux ✓✓ n'apparaissent que lorsque l'autre téléphone a enregistré le message ou le fichier complet, même app fermée.
+- Ce que vous écrivez dans un groupe hors connexion part tout seul au retour d'internet, même app fermée.
+- Un message de groupe supprimé avant son départ n'est plus envoyé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3666 (22-12-2026)
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 
 ### APK 3664 (22-12-2026)
 - Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
