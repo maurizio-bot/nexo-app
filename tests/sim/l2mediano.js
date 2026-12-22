@@ -10,6 +10,12 @@
 //  dos_seguidas  dos archivos a la vez: el segundo espera su turno en el canal (antes iba en trozos).
 //  cruzadas      los dos se mandan uno a la vez: los dos van por el canal (antes «ocupado» = trozos y 10 min sin canal con ese contacto).
 //  bt_apagado    la app se abrió con el Bluetooth apagado (o sin permiso) y luego se encendió: el canal vale (antes, no en toda la sesión).
+// F-6 revisión en frío (22-12): la espera del turno no puede dejar un archivo peor que sin ella:
+//  cola_falla      tres archivos y el canal no abre: falla el primero y los otros dos van en trozos YA, sin volver a ofrecer.
+//  wifi_en_espera  uno espera turno y aparece el Wi-Fi: cuenta como en vuelo, sale por el Wi-Fi sin esperar y no sale otra vez por el canal.
+//  chico_no_espera uno chico no espera más de lo que tardaría en trozos: llega en trozos mientras el largo sigue en el canal.
+//  corte_y_cola    el canal se corta tras > 30 s mandando y el otro tenía uno esperando: se sigue desde lo que llegó, no en trozos de cero.
+//  enlace_cae      uno espera turno y se cae el Bluetooth: deja la espera al momento (queda para el camino que haya) y llega al volver.
 //  otro_no     el otro no lo tiene (no lo anuncia): ni se ofrece; en trozos como siempre.
 // 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»), los dos con Wi-Fi Direct Y canal rápido:
 //  sin_medidas   sin medidas de hoy → Wi-Fi Direct primero (decisión del 12-11).
@@ -100,6 +106,60 @@ async function caso(nombre, pA, pB) {
     try { A.win.close(); B.win.close(); } catch (e) {}
     return r;
   }
+  if (['cola_falla', 'wifi_en_espera', 'chico_no_espera', 'corte_y_cola', 'enlace_cae'].indexOf(nombre) >= 0) {
+    const pon = async (p, n, k, name) => { const f = bytes(n, k); await pickFile(p, new p.win.File([f], name, { type: 'application/octet-stream' })); return f.toString('base64'); };
+    const idDe = async (name) => ((await A.win.vaultLoadMessages(idB)).find((m) => m.attachmentMeta && m.attachmentMeta.name === name) || {}).msgId;
+    const copias = async (b64) => (await B.win.vaultLoadMessages(idA)).filter((m) => m.attachmentPayload === b64 || (m.attachmentRef && nB.files.get(m.attachmentRef) === b64)).length;
+    const mandando = () => (nA.stats.l2pFrom || []).length > 0, enCola = (l2) => l2.cola.length;
+    if (nombre === 'cola_falla') {
+      const t = [await pon(A, 200000, 13, 'uno.bin'), await pon(A, 200000, 29, 'dos.bin'), await pon(A, 200000, 31, 'tres.bin')];
+      r.dos_esperando = (await waitFor(() => enCola(l2A) === 2, 10000)) !== null;
+      r.llegan_s = []; for (const x of t) r.llegan_s.push(await waitFor(() => has(x), 200000));
+      r.ofertas = offers();
+      chk('dos_esperaban', r.dos_esperando); chk('llegan_los_tres', r.llegan_s.every((x) => x !== null)); chk('una_sola_oferta', r.ofertas === 1);
+    } else if (nombre === 'wifi_en_espera') {
+      const t1 = await pon(A, 400000, 13, 'uno.bin'); chk('uno_en_el_canal', (await waitFor(mandando, 15000)) !== null);
+      const t2 = await pon(A, 400000, 29, 'dos.bin'); chk('dos_espera', (await waitFor(() => enCola(l2A) === 1, 15000)) !== null);
+      const id2 = await idDe('dos.bin'); chk('cuenta_en_vuelo', !!id2 && A.win.bleInterface._isMsgInFlight(id2) === true);
+      nA.setWifi('casa'); nB.setWifi('casa');
+      r.dos_s = await waitFor(() => has(t2), 120000); r.uno_aun_en_el_canal = !(await has(t1)) && l2A.busy;
+      chk('dos_llega_por_wifi_sin_esperar', r.dos_s !== null && r.uno_aun_en_el_canal && nA.stats.lanOutBytes > t2.length);
+      r.uno_s = await waitFor(() => has(t1), 120000); chk('uno_llega', r.uno_s !== null);
+      await waitFor(() => !l2A.busy && !enCola(l2A), 60000);
+      r.ofertas = offers(); r.copias = [await copias(t1), await copias(t2)]; r.bytes_wifi = nA.stats.lanOutBytes; r.bytes_dos = t2.length;
+      chk('nada_sale_dos_veces', r.ofertas === 1 && r.copias.join() === '1,1' && r.bytes_wifi < t2.length * 2);
+      chk('dos_entregado_en_A', (await waitFor(() => /delivered|read/.test(statusA(id2) || ''), 20000)) !== null);
+    } else if (nombre === 'chico_no_espera') {
+      const t1 = await pon(A, 400000, 13, 'uno.bin'); chk('uno_en_el_canal', (await waitFor(mandando, 15000)) !== null);
+      const t2 = await pon(A, 60000, 29, 'dos.bin'); chk('dos_espera', (await waitFor(() => enCola(l2A) === 1, 15000)) !== null);
+      r.dos_s = await waitFor(() => has(t2), 120000); r.uno_aun_en_el_canal = !(await has(t1)) && l2A.busy; r.trozos_dos = chunksOf(await idDe('dos.bin'));
+      chk('dos_llega_en_trozos_antes_que_uno', r.dos_s !== null && r.uno_aun_en_el_canal && r.trozos_dos > 0);
+      r.uno_s = await waitFor(() => has(t1), 120000); chk('uno_llega_por_el_canal', r.uno_s !== null && chunksOf(await idDe('uno.bin')) === 0);
+    } else if (nombre === 'corte_y_cola') {
+      click(B.win, B.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(500);
+      const t0 = Date.now(), t1 = await pon(A, 400000, 13, 'uno.bin'); chk('uno_en_el_canal', (await waitFor(mandando, 15000)) !== null);
+      await waitFor(() => Date.now() - t0 > 15000, 20000);
+      const t2 = await pon(B, 400000, 29, 'dos.bin'); chk('dos_espera_en_B', (await waitFor(() => enCola(l2B) === 1, 15000)) !== null);
+      await waitFor(() => nA._l2CutDone && nB.l2pPartial, 60000); r.corte_s = Math.round((Date.now() - t0) / 1000); r.dos_seguia_esperando = enCola(l2B) === 1 || l2B.busy;
+      r.uno_s = await waitFor(() => has(t1), 200000); r.dos_s = await waitFor(async () => (await A.win.vaultLoadMessages(idB)).some((m) => m.attachmentPayload === t2 || (m.attachmentRef && nA.files.get(m.attachmentRef) === t2)), 200000);
+      r.desde = nA.stats.l2pFrom; r.trozos_uno = chunksOf(await idDe('uno.bin'));
+      chk('llegan_los_dos', r.uno_s !== null && r.dos_s !== null); chk('uno_sigue_desde_lo_que_llego', r.trozos_uno === 0 && r.desde.length === 2 && r.desde[1] > 0);
+    } else {
+      const t1 = await pon(A, 400000, 13, 'uno.bin'); chk('uno_en_el_canal', (await waitFor(mandando, 15000)) !== null);
+      const t2 = await pon(A, 400000, 29, 'dos.bin'); chk('dos_espera', (await waitFor(() => enCola(l2A) === 1, 15000)) !== null);
+      nB.setOffline(true);
+      chk('A_ve_la_caida', (await waitFor(() => !A.win.bleInterface._bleReadyFor(nxB), 30000)) !== null);
+      r.uno_aun_en_el_canal = l2A.busy; r.siguen_esperando = enCola(l2A);
+      chk('deja_la_espera_al_caer', r.uno_aun_en_el_canal && r.siguen_esperando === 0);
+      nB.setOffline(false);
+      r.uno_s = await waitFor(() => has(t1), 240000); r.dos_s = await waitFor(() => has(t2), 240000);
+      chk('llegan_los_dos', r.uno_s !== null && r.dos_s !== null);
+    }
+    r.diag = logs.filter((l) => /\[L2\]/.test(l)).map((l) => l.replace(/ (log|warn): /, ' ').substring(0, 150)).slice(0, 12);
+    r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
+    try { A.win.close(); B.win.close(); } catch (e) {}
+    return r;
+  }
   const x1 = await send(nombre === 'mtu23' ? 15000 : 400000, 13, 'mediano.bin');
   r.mediano_llega_s = x1.s; r.mediano_trozos = chunksOf(x1.id); r.ofertas = offers();
   r.por_canal_A = nA.stats.l2pSends || 0; r.canales_abiertos_B = nB.stats.l2pHosts || 0;
@@ -154,9 +214,11 @@ async function caso(nombre, pA, pB) {
 }
 
 (async () => {
-  const WD = { wifiDirect: true };
+  const WD = { wifiDirect: true }, LAN = ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'];
   const casos = [['rapido', {}, {}], ['cortado', { l2CutAt: 0.6 }, {}], ['mtu23', { mtu23After: true }, {}], ['canal_falla', { l2pFail: true }, {}], ['otro_no', {}, { noL2Payload: true }],
     ['dos_seguidas', {}, {}], ['cruzadas', {}, {}], ['bt_apagado', { l2Apagado: true }, { l2Apagado: true }],
+    ['cola_falla', { l2pFail: true }, {}], ['wifi_en_espera', { l2Bps: 20e3, retain: LAN }, { retain: LAN }], ['chico_no_espera', { l2Bps: 20e3 }, {}],
+    ['corte_y_cola', { l2Bps: 9500, l2CutAt: 0.6 }, {}], ['enlace_cae', { l2Bps: 20e3 }, {}],
     ['sin_medidas', WD, WD], ['mide_mas', Object.assign({ medidas: [800, 100] }, WD), WD], ['mide_menos', Object.assign({ medidas: [100, 800] }, WD), WD],
     ['mide_mas_falla', Object.assign({ medidas: [800, 100], l2pFail: true }, WD), WD]].filter((c) => !solo || c[0] === solo);
   const res = [];
