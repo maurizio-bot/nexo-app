@@ -1,10 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWVp session_011rdCWVpv9Ungg431FG3oiG, releva 22-12 a >600k por orden del dueño)
-- publicado: APK 3654 (S-28b); cobertura 11/12, la parte 10 seguía corriendo al relevar (run 50999661090): mirarla
-- EN EL CI (turno tomado): rev/903497d run 51003372482 = claude/seg-lote1 (SEG-0, H, C, I, K, L). Verde → `subir.js publicar 903497d`; rev/2ebee66 está descartada, no publicarla
-- Orden: S-29 (claude/s29-acuse-disco d02a946bd, sin correr) → claude/seg-ab 732930357 (SEG-A, B, E, F juntas; F lleva captura) → V-2b → F-3b (claude/f3b-aro 4ecf4e506) → F-6 (claude/f6-foto-bt b2355d517) → F-18. Lo que falta de cada una, en su fila
-- SEG-J cerrada como hoy y SEG-D ya estaba hecha
-- Releva al cerrar cada tarea o a 150–200k; registros y código grande por subagente con model "opus"; con Kotlin en la rama, zona.js tarda minutos más por Gradle
+## S (S-22dic-e session_011rdCWWKg2FqTXJBG9AcxiY, releva 22-12 a 224k propios)
+- publicado: APK 3659 (SEG-0, H, C, I, K, L); su cobertura seguía corriendo al relevar (run 51015025520): mirarla. La de la 3654 acabó 12/12 verde
+- EN EL CI (turno tomado): rev/fd01ac1 run 51016354624 = claude/s29-acuse-disco (S-29). Verde → `subir.js publicar fd01ac1`, APK en releases y cobertura. Descartadas, no publicarlas: rev/903497d, rev/681bffe
+- Orden: claude/seg-ab 732930357 (SEG-A, B, E, F juntas; F lleva captura) → V-2b → F-3b (claude/f3b-aro 4ecf4e506) → F-6 (claude/f6-foto-bt b2355d517) → F-18. Lo que falta de cada una, en su fila
+- «No fue él» no caduca por ahora: decisión pendiente del dueño
+- Registros y código grande por subagente con model "opus"; con Kotlin en la rama, zona.js tarda más por Gradle; una sola zona a la vez
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
 ## F (F11-22dic session_011rdCWVB16cNZtzvCDRqdY4, releva 22-12 07:55 UTC a ~150k propios)
 - Publicado: APK 3644 y 3652 (F-17 completa + arnés puenterele). Nada mío en CI; turno libre (rev/903497d de S salió rojo).
