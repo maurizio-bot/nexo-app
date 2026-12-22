@@ -107,8 +107,13 @@ function _generateColor(str) {
   for (var i = 0; i < (str || '').length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
   return colors[Math.abs(hash) % colors.length];
 }
-export async function initVault() {
-  if (_vaultInitDone) return;
+// F-3: se pide al arrancar y otra vez al montar la app; mientras se lee, las dos esperan a la misma lectura
+var _vaultInitP = null;
+export function initVault() {
+  if (_vaultInitDone) return Promise.resolve();
+  return _vaultInitP || (_vaultInitP = _initVault().finally(function() { _vaultInitP = null; }));
+}
+async function _initVault() {
   var plugin = _nativePlugin();
   if (!plugin) {
     _vaultContacts = [];
