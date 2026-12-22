@@ -47,7 +47,7 @@ export function feVetoVivo(vt, now) { return !!vt && (now || Date.now()) - vt.ts
 var FE_FILE = 'nexo_fenix_entorno.json';
 var DEV_KEY = 'nexo_dev_fenix_entorno';
 var MIN = 60000, DAY = 86400000;
-var FUTURE_MS = 5 * MIN, STALE_MS = 30 * DAY, ATT_BEFORE_MS = 2 * DAY, ATT_AFTER_MS = 10 * MIN, VK_SWAP_MS = 48 * 3600000;
+var FUTURE_MS = 5 * MIN, STALE_MS = 30 * DAY, ATT_BEFORE_MS = 2 * DAY, ATT_AFTER_MS = 10 * MIN, VK_SWAP_MS = 48 * 3600000, FS_NET_MS = 6 * DAY;
 export var FE_RANK = { lock: 1, live: 2, nolock: 3, att: 4 };
 
 var _B64K = /^[A-Za-z0-9+/=]{80,100}$/, _SIG = /^[A-Za-z0-9+/=]{40,200}$/, _HEX = /^[0-9a-f]{32}$/;
@@ -333,6 +333,7 @@ export class FenixEntorno {
     this.mine = null;      // teléfono nuevo: mi registro de sucesión (se manda a cada contacto)
     this.out = [];         // teléfono viejo: mis vetos (se mandan a cada contacto)
     this.claims = {};      // teléfono viejo: registros que reclaman mi cuenta (n → registro)
+    this.to = {};          // teléfono nuevo: nexoId → cuándo le mandé el registro por el buzón de internet
     this.sent = {};        // (sesión) nexoId → qué se le mandó ya
     this.gate = null;      // async (título) → { need, ok }: el desbloqueo de NEXO (app_lock.js)
     this.signer = null;    // pruebas: { ik, sk, sign }
@@ -357,8 +358,10 @@ export class FenixEntorno {
     var self = this;
     if (self.ready) return self.ready;
     var pl = _plugin();
+    self._leyendo = true;
     self.ready = (pl && typeof pl.loadFromFile === 'function' ? pl.loadFromFile({ filename: FE_FILE }).catch(function() { return null; }) : Promise.resolve(null)).then(function(r) {
-      try { var d = r && r.exists && r.content ? JSON.parse(r.content) : null; if (d) { self.mine = d.mine || null; self.out = d.out || []; self.claims = d.claims || {}; self.yes = d.yes || []; } } catch (e) {}
+      try { var d = r && r.exists && r.content ? JSON.parse(r.content) : null; if (d) { self.mine = d.mine || null; self.out = d.out || []; self.claims = d.claims || {}; self.yes = d.yes || []; self.to = d.to || {}; } } catch (e) {}
+      self._leyendo = false;
       if (self.on()) self.ensureVk();
     });
     return self.ready;
@@ -366,7 +369,7 @@ export class FenixEntorno {
   _save() {
     var pl = _plugin();
     if (!pl || typeof pl.saveToFile !== 'function') return Promise.resolve();
-    return pl.saveToFile({ filename: FE_FILE, content: JSON.stringify({ v: 1, mine: this.mine, out: this.out, claims: this.claims, yes: this.yes }) }).catch(function() {});
+    return pl.saveToFile({ filename: FE_FILE, content: JSON.stringify({ v: 1, mine: this.mine, out: this.out, claims: this.claims, yes: this.yes, to: this.to }) }).catch(function() {});
   }
   // ---------- fase 2: la llave del veto en el Keystore (FenixVeto.kt) ----------
   _vk() {
@@ -503,8 +506,10 @@ export class FenixEntorno {
     });
     var best = Object.keys(groups).sort(function(x, y) { return groups[y].length - groups[x].length; })[0];
     var ep = best ? Number(best) : 1, att = best ? groups[best] : [];
+    await this.init(); // leído antes de escribir
     this.mine = await feBuildRecord(this._sign.bind(this), { nx: _nid(acc.nexoId), ep: ep, ts: Date.now(), n: n, old: { ik: oldIk, sk: oldSk },
       nw: { ik: nwIk, sk: nwSk }, t: acc.t || 1, att: att, ros: acc.ros || null });
+    this.to = {};
     await this._save();
     console.log('[FENIX-E] Cuenta recuperada con llave NUEVA; registro de sucesión listo (época ' + ep + ', ' + att.length + ' atestaciones)');
     return !!this.mine;
@@ -512,6 +517,8 @@ export class FenixEntorno {
   // --- un contacto conectado: le mando lo pendiente (registro y vetos), una vez por sesión ---
   onPeer(nx, dev) {
     if (!this.on() || !dev) return;
+    // SEG-0: tras reiniciar nadie leía lo guardado hasta que llegaba un paquete de estos: ni el registro ni los vetos salían
+    if (!this.ready || this._leyendo) { var yo = this; this.init().then(function() { yo.onPeer(nx, dev); }); return; }
     var s = this.sent[nx] = this.sent[nx] || {}, self = this;
     if (self.mine && !s.fs) { s.fs = 1; self._send(dev, { type: 'fs', r: self.mine }); }
     var now = Date.now();
@@ -520,6 +527,23 @@ export class FenixEntorno {
     self.yes = self.yes.filter(function(y) { return now - y.ts < STALE_MS; });
     self.yes.forEach(function(y) { if (!s['fy' + y.n]) { s['fy' + y.n] = 1; self._send(dev, { type: 'fy', r: y }); } });
     if (self.vkPub && !s.fw) self._vkAnn().then(function(w) { if (w && !s.fw) { s.fw = 1; self._send(dev, { type: 'fw', r: w }); } });
+  }
+  // SEG-0 (22-12): el registro, también al buzón de internet de cada contacto (sellado con su clave): sin esto el que nunca vuelve a estar
+  // cerca no se enteraba. Los relés lo guardan 7 días: se repite cada 6 mientras el registro vale. Una versión vieja lo ignora (le
+  // llega al conectar). La llama la vuelta de avisos (fenix_aviso.js), antes del aviso
+  async pumpNet() {
+    var net = this.ble && this.ble.net, now = Date.now(), n = 0;
+    if (!this.on() || !net || typeof net.sendFenix !== 'function') return 0;
+    await this.init();
+    if (!this.mine || now - this.mine.ts > STALE_MS) return 0;
+    var to = this._contacts().filter(function(c) { return c && c.publicKey; }).map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
+    for (var i = 0; i < to.length; i++) {
+      if (now - (this.to[to[i]] || 0) < FS_NET_MS) continue;
+      if (typeof net.online === 'function' && !net.online()) break; // sin red: la próxima vuelta
+      try { await net.sendFenix(to[i], { k: 'fs', p: this.mine }); this.to[to[i]] = now; n++; } catch (e) { console.warn('[FENIX-E] Registro por internet a ' + to[i] + ': ' + (e && e.message)); }
+    }
+    if (n) { await this._save(); console.log('[FENIX-E] Registro de sucesión por internet a ' + n + ' contacto(s)'); }
+    return n;
   }
   // --- guardián, tras dar fe (fase 2, punto 2): le pregunto al teléfono de siempre por Bluetooth E internet. → cuántos salieron ---
   async ask(owner, req, fa) {
@@ -562,7 +586,7 @@ export class FenixEntorno {
   handle(p, dev) {
     var self = this;
     if (!self.on()) { console.log('[FENIX-E] ' + (p && p.type) + ' ignorado: Fénix Entorno desactivado'); return true; }
-    if (!_recWindowOk(self._win, Date.now(), 30, 3600000)) { console.warn('[FENIX-E] Demasiados registros: ignoro'); return true; }
+    if (!self._cupo(p.type, p.r, dev)) { console.warn('[FENIX-E] Demasiados «' + p.type + '»: ignoro'); return true; }
     self.init().then(function() {
       if (p.type === 'fs') return self.onRecord(p.r, dev);
       if (p.type === 'fv') return self.onVeto(p.r, dev);
@@ -572,6 +596,21 @@ export class FenixEntorno {
     })
       .catch(function(e) { console.warn('[FENIX-E] ' + (e && e.message)); });
     return true;
+  }
+  // SEG-0: el tope era uno solo (30/h) para todo: con los 'fw' de cada contacto (o con basura de alguien cerca) se tiraban registros y
+  // vetos. Ahora por tipo, cuenta y enlace; lo de quien no es contacto ni es mi cuenta no gasta nada
+  _cupo(tipo, r, dev) {
+    var nx = _nid(r && r.nx), now = Date.now(), w = this._wins = this._wins || new Map();
+    if (!nx || (nx !== this.me() && !this._find(this._contacts(), nx))) return false;
+    var k = tipo + '|' + nx + '|' + String(dev || '').slice(0, 40), l = w.get(k);
+    if (!l) { if (w.size >= 400) w.delete(w.keys().next().value); w.set(k, l = []); }
+    return _recWindowOk(l, now, 10, 3600000) && _recWindowOk(this._win, now, 600, 3600000);
+  }
+  // El registro que viene dentro de un aviso o de un «No fue él» (fenix_aviso.js): las mismas comprobaciones que uno suelto
+  async conRegistro(r, dev) {
+    if (!this.on() || !_recShape(r) || !this._cupo('fs', r, dev)) return '';
+    await this.init();
+    return this.onRecord(r, dev);
   }
   async onRecord(r, dev) {
     if (!this.on() || !r || typeof r !== 'object') return 'off';
