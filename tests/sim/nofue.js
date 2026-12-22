@@ -4,6 +4,7 @@
 //  H3 un guardián, sobre un teléfono del que no hay aviso → no se aplica, y sí cuando llega su aviso;
 //  H4 un guardián con el aviso dentro (aún no me había llegado) → se aplica; H5 un guardián, con el aviso ya visto → se aplica;
 //  H6 una lista de guardianes firmada por otro → nada.
+//  H7 un guardián, meses después, con la hora de aquellos días puesta a mano → nada; H8 el «No fue él» se repite por internet a diario.
 // Uso: node nofue.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -30,6 +31,9 @@ async function persona(nx) {
   e = nuevo(); await e.llega({ type: 'fn', v: await veto(G, rd('d'), ros, await aviso(rd('d'))) }); ok.H4_aviso_dentro = e.fuera(rd('d'));
   e = nuevo(); await e.llega({ type: 'fa', a: await aviso(rd('e')) }); await e.llega({ type: 'fn', v: await veto(G, rd('e'), ros) }); ok.H5_guardian = e.fuera(rd('e')) && V.fxRevHas(D.nx);
   e = nuevo(); await e.llega({ type: 'fa', a: await aviso(rd('f')) }); await e.llega({ type: 'fn', v: await veto(G, rd('f'), await lista(X)) }); ok.H6_lista_ajena = !e.fuera(rd('f'));
+  e = nuevo(); await e.llega({ type: 'fa', a: await aviso(rd('1')) }); e.d.seen[D.nx].at = now - 60 * 86400000;
+  { const v = await veto(G, rd('1'), ros); v.ts = now - 60 * 86400000 + 3600000; v.sig = await G.firma(R.fxVetoBody(v)); await e.llega({ type: 'fn', v }); } ok.H7_meses_despues = !e.fuera(rd('1'));
+  e = nuevo(); { const van = []; e.ble.net = { sendFenix: async (a, b) => { van.push(b.k); } }; const v = await veto(G, rd('2'), ros); e.d.out = [{ v, to: [X.nx], done: { [X.nx]: Date.now() - 25 * 3600000 } }]; await e._pump(); await e._pump(); ok.H8_se_repite_a_diario = van.length === 1; }
   const fallan = Object.keys(ok).filter((k) => !ok[k]);
   lg('NOFUE ' + JSON.stringify({ prueba: 'nofue', ok, fallan, resultado: fallan.length ? 'FALLO' : 'OK' }));
   process.exit(fallan.length ? 1 : 0);
