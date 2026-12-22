@@ -30,7 +30,10 @@ function makeRTC() {
     createDataChannel() { this.dc = new FakeDC(this); return this.dc; }
     createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0 fake-offer ' + this.id }); }
     createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0 fake-answer ' + this.id + ' ' + this.peerId }); }
-    setLocalDescription(d) { this.localDescription = d; setTimeout(() => { this.iceGatheringState = 'complete'; if (this.onicegatheringstatechange) this.onicegatheringstatechange(); }, 50); return Promise.resolve(); }
+    setLocalDescription(d) { this.localDescription = d; setTimeout(() => { this.iceGatheringState = 'complete'; if (this.onicegatheringstatechange) this.onicegatheringstatechange(); }, 50);
+      // F-76: como el de verdad, va dando sus direcciones (una de la red local y otra de internet)
+      setTimeout(() => { ['1 1 udp 2113937151 192.168.1.5 5000 typ host', '2 1 udp 1677729535 189.1.2.3 5000 typ srflx raddr 0.0.0.0 rport 0'].forEach((c) => { if (this.onicecandidate) this.onicecandidate({ candidate: { candidate: 'candidate:' + c, sdpMid: '0', sdpMLineIndex: 0 } }); }); }, 20);
+      return Promise.resolve(); }
     setRemoteDescription(d) {
       const m = /fake-(offer|answer) (\w+)/.exec(d.sdp || '');
       if (!m) return Promise.reject(new Error('sdp'));
@@ -237,8 +240,37 @@ async function unitTrickle() {
   await sleep(3000);
   r.voz_por_reles = B.win.__media.played - p0;
   r.sigue_activa = st(A) === 'active' && st(B) === 'active';
+  // F-76 (a): al no abrir, el registro dice qué direcciones hubo de cada lado (tipos, nunca la IP)
+  const lineaCand = logs.find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || '';
+  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !/189\.1|192\.168/.test(lineaCand);
+  // F-76 (b): un relé que rechaza TODO con un «no» que no es un límite deja de recibir sobres; la voz sigue por el otro
+  r2.opts.refuse = () => 'error: no guardo esto';
+  r.f76_rele_apartado_s = await waitFor(() => [A, B].every((p) => Array.from(p.win.bleInterface.net.relays.values()).some((x) => p.win.bleInterface.net.relayCooling(x))), 15000);
+  await sleep(1000);
+  const no0 = r2.stats.rejected.length, p1 = B.win.__media.played;
+  await sleep(4000);
+  r.f76_rechazos_4s = r2.stats.rejected.length - no0;
+  r.f76_voz_sigue = B.win.__media.played - p1;
+  r2.opts.refuse = null;
+  [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; }));
   await hangup();
   FAKE.block = false;
+  // 2b. F-76 (a): con los relés de siempre EN PAUSA por límite, la señal de la conexión directa llega igual (cambio de red en la llamada)
+  r.llamada2b = await videoCall();
+  await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 30000);
+  [r1, r2].forEach((x) => { x.opts.refuse = () => 'rate-limited: slow down'; });
+  const enPausa = (p) => Array.from(p.win.bleInterface.net.relays.values()).filter((x) => x.open).every((x) => p.win.bleInterface.net.relayCooling(x));
+  typeSend(A, 'uno'); typeSend(B, 'dos');
+  r.f76_en_pausa_s = await waitFor(() => enPausa(A) && enPausa(B), 15000);
+  [r1, r2].forEach((x) => { x.opts.refuse = null; });
+  const cb0 = B.win.bleInterface.calls.p2p.stats.candApplied;
+  nA.emit('onNetChange', { type: 'cellular' });
+  await waitFor(() => !/^p2p:/.test(A.win.bleInterface.calls._link(idB) || ''), 3000);
+  r.f76_directa_en_pausa_s = await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 12000);
+  r.f76_seguian_en_pausa = enPausa(A) && enPausa(B);
+  r.f76_cand_llegan = B.win.bleInterface.calls.p2p.stats.candApplied - cb0;
+  await hangup();
+  [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; }));
   // 3. «Usar Tor siempre» en A (no quiere que vean su IP): sin conexión directa
   A.win.bleInterface.net.state.tor = true;
   const made0 = FAKE.made;
@@ -249,7 +281,8 @@ async function unitTrickle() {
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = unitOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
-    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
+    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
+    r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLP2P ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_callp2p.txt'), logs.join('\n'));
