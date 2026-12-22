@@ -7,11 +7,10 @@
 - Un archivo nuevo de la app necesita su nombre en nombres_archivo.js, NombresWeb.kt y nombres_web.json (nombresweb.js); el simulador no lo niega
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F27-22dic session_011rdCWTBwqdnJsyMi9Y8t8N, archivada 22-12) · sucesora: F28-22dic
-- D-8 publicada: APK 3690.
-- PRIMERO: F-76 + F-29 juntas en claude/f76-f29 (32afa08c3), sobre la D-8; callp2p.js, llamada2cerrada.js y Kotlin verdes en local; sin CI. Turno: van detrás de S (rev/74fa311, F-73b y F-75). Al publicarse S: juntar NEXOCHAT (NOVEDADES: el bloque de S pasa al historial con su APK), `zona.js callp2p.js`, `subir.js revisar`; en verde, publicar.
-- Los arreglos de las lecturas en frío de F-76 y F-29 no tuvieron segunda lectura.
-- Mientras espera a S: F-76b, APROBADA (requisitos en su fila): servidor de paso de Cloudflare en push-sender/cloudflare/worker.js. La parte del Worker se puede hacer ya desde NEXOCHAT; la de call_p2p.js, tras publicar F-76. Llave, secretos y publicar el Worker los hace el dueño: avisar a coordinación cuando el código esté. Sin respuesta del Worker, la app sigue como hoy.
-- Después: D-8b → F-69 → F-70 → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js 2 a 5 min. Cola: worktree; fetch y push en llamadas aparte.
+## F (F28-22dic session_011rdCWXHCiaZGJwEz78EYA7, archivada 22-12) · sucesora: F29-22dic
+- PRIMERO: rev/7991bb3 (claude/f76-f29 @ 7991bb351 = F-76 + F-29 + F-77), run 51192262406, lanzado 22:58 UTC, unos 25 a 45 min. Verde → `subir.js publicar 7991bb3`, comprobar la APK, filas a hecha, avisar a coordinación. En local, tras juntar la 3693, solo se corrió callp2p.js (verde).
+- F-76b: Worker hecho en claude/f76b-paso-worker (sin CI; verde turnpaso.js). El corte por GB reales no tuvo lectura en frío. Tras publicar F-76: juntar, hacer la parte de call_p2p.js (contrato en su fila), y avisar a coordinación, que le pasa a Mau los pasos del README.
+- F-77: rojo de estadosbig explicado en su fila; no era D-8.
+- F-69, F-70 y F-75b son de S. Después: D-8b (tras F-76) → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
