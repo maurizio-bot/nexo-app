@@ -34,7 +34,6 @@ var P2P_RETRY_MS = 60000;   // conexión directa que no se pudo / se cortó: se 
 // aguanta «Reconectando…» hasta RECONNECT_NET_MS; la conexión directa se rehace enseguida (P2P_QUICK_MS) por la red nueva y,
 // mientras, sigue por los relés en cuanto vuelven. Como WhatsApp: un cambio de red no corta la llamada.
 var RECONNECT_NET_MS = 30000;
-var RTC_REINT_MS = 2000, RTC_REINT_MAX = 5; // F-76: repetir una señal de la conexión directa que no salió
 var P2P_QUICK_MS = 3000, P2P_QUICK_MAX = 6;
 
 var DIAG_EVERY_MS = 5000;
@@ -97,7 +96,7 @@ export class Calls {
     // 3156: cambio de red del teléfono (Kotlin watchDefaultNetwork → onNetChange), para la llamada en curso
     try { var plN = _plug(); if (plN && typeof plN.addListener === 'function') plN.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} }); } catch (e) {}
     this.p2p = createCallP2P({
-      signal: function(nx, o) { var c = self.call; if (c && c.nx === nx) self._signalRtc(c, o); },
+      signal: function(nx, o, rep) { var c = self.call; if (c && c.nx === nx) return self._signal(nx, 'rtc', o, rep); }, // F-76: resuelve false si no salió (call_p2p la repite)
       trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
@@ -113,20 +112,6 @@ export class Calls {
       // «Usar Tor siempre» (Ajustes) = no quiero que vean mi IP: sin conexión directa
       privacy: function() { var n = self.ble && self.ble.net; return !!(n && typeof n.torManual === 'function' && n.torManual()); }
     });
-  }
-  // F-76 (dueño 22-12: videollamada sin directa): una oferta, respuesta o candidato que no salió (relés en pausa, sin respuesta) se perdía y
-  // el intento entero moría. Se vuelve a mandar (el MISMO, mismo id: el otro lo cuenta una vez) mientras ese intento siga vivo.
-  _signalRtc(c, o) {
-    var self = this, mid = 'cs' + _hex(6), n = 0, st = this.p2p.stats, p = this.p2p.peers.get(c.nx);
-    var va = function() {
-      return self._signal(c.nx, 'rtc', o, mid).then(function(r) {
-        if (r !== false) return;
-        if (self.call !== c || self.p2p.peers.get(c.nx) !== p || !self.p2p.trying(c.nx) || ++n > RTC_REINT_MAX) { st.sigLost = (st.sigLost || 0) + 1; return; }
-        st.sigRetry = (st.sigRetry || 0) + 1;
-        setTimeout(function() { if (self.call === c && self.p2p.peers.get(c.nx) === p && self.p2p.trying(c.nx)) va(); }, RTC_REINT_MS);
-      });
-    };
-    return va();
   }
   // ¿Probar la conexión directa por internet? (la abre el que llama; el otro contesta su oferta)
   _p2pTick(c) {
@@ -251,11 +236,11 @@ export class Calls {
     _emit(this._ev, this.state());
   }
 
-  _signal(nx, op, extra, conMid) { // conMid (F-76): repetir la misma señal con su id; resuelve false si no salió
+  _signal(nx, op, extra, rep) { // rep (F-76): { mid } para repetir la misma señal con su id; resuelve false si no salió
     var ble = this.ble, c = this.call;
     var o = Object.assign({ type: 'nexo_call', op: op, id: (c && c.id) || (extra && extra.id), ts: Date.now() }, extra || {});
     if (!ble || typeof ble.sendChatMessage !== 'function') return Promise.resolve();
-    var mid = conMid || ('cs' + _hex(6));
+    var mid = (rep && rep.mid) || ('cs' + _hex(6)); if (rep) rep.mid = mid;
     if (op === 'offer') { ble._callOut = ble._callOut || new Set(); ble._callOut.add(mid); if (c) c.offerMid = mid; }
     // 3089 (punto débil: «con la app cerrada el aviso dice "Llamada" también en videollamada»): la oferta de VIDEOllamada lleva por
     // fuera cv:1 (como cl:1), para que el nativo del otro diga «Videollamada entrante» sin poder descifrar la señal

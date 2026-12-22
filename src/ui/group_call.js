@@ -504,7 +504,7 @@ export class GroupCall {
   _p2pGet() {
     var self = this;
     if (!self._p2p) self._p2p = (self.p2pFactory || createCallP2P)({
-      signal: function(nx, o) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l && l.opened && l.state !== 'gone') self._signal(nx, 'rtc', o); },
+      signal: function(nx, o, rep) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l && l.opened && l.state !== 'gone') return self._signal(nx, 'rtc', o, rep); }, // F-76: false = no salió (se repite)
       trickle: function() { return false; }, // sin candidatos sueltos: ellos van dentro de la oferta/respuesta
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var g = self.gc, l = g && g.legs.get(_nid(nx)); if (l) l.p2pOpenAt = Date.now(); }, // el contador de fallos se reinicia solo si estuvo abierta ≥ GP2P_STABLE_MS (CAMBIOS 5: sin bucle abre-cae cada 5 s)
@@ -654,28 +654,28 @@ export class GroupCall {
   // S1b: invite/offer/accept llevan 'lk' = huella de MI llave del tramo con ese destinatario (la señal 1-a-1 va cifrada E2E y
   // autenticada por el sobre del contacto): así el par fija la llave del tramo ANTES de la primera trama, no en banda con la común.
   // Las señales a un mismo par salen en orden (cola por destinatario: esperar la huella no adelanta un 'hold' a su 'accept').
-  _signal(nx, op, extra) {
+  _signal(nx, op, extra, rep) {
     var self = this, g = this.gc, k = _nid(nx);
     self._sq = self._sq || new Map();
     var withLk = g && (op === 'invite' || op === 'offer' || op === 'accept');
     var prev = self._sq.get(k) || Promise.resolve();
     var p = prev.then(function() { return withLk ? self._legKeyFp(k, 300) : ''; }).then(function(fp) {
       var ex = extra || {}; if (fp) ex = Object.assign({}, ex, { lk: fp });
-      return self._signalNow(nx, op, ex, g);
+      return self._signalNow(nx, op, ex, g, rep);
     });
     var tail = p.catch(function() {}); self._sq.set(k, tail);
     tail.then(function() { if (self._sq.get(k) === tail) self._sq.delete(k); });
     return p;
   }
-  _signalNow(nx, op, extra, g) {
+  _signalNow(nx, op, extra, g, rep) {
     var ble = this.ble;
     var o = Object.assign({ type: 'nexo_gcall', op: op, gid: g && g.gid, from: this._nidSelf(), to: _nid(nx), ts: Date.now() }, extra || {});
     if (!ble || typeof ble.sendChatMessage !== 'function') return Promise.resolve();
-    var mid = 'gcs' + _hex(6);
+    var mid = (rep && rep.mid) || ('gcs' + _hex(6)); if (rep) rep.mid = mid;
     // la invitación SÍ avisa (llamada entrante); el resto es señalización silenciosa
     if (op !== 'invite') { ble._quietOut = ble._quietOut || new Set(); ble._quietOut.add(mid); }
     else { ble._callOut = ble._callOut || new Set(); ble._callOut.add(mid); }
-    var p = ble.sendChatMessage(nx, JSON.stringify(o), mid).catch(function(e) { console.warn('[GCALL] señal ' + op + ' no enviada: ' + (e && e.message)); });
+    var p = ble.sendChatMessage(nx, JSON.stringify(o), mid).catch(function(e) { console.warn('[GCALL] señal ' + op + ' no enviada: ' + (e && e.message)); return false; });
     // como en 1-a-1: la invitación también al buzón de relés → despierta al dormido (FCM)
     if (op === 'invite' && ble.net && typeof ble.net.mailboxOk === 'function' && ble.net.mailboxOk(nx) && typeof ble._sendViaNetMailbox === 'function') {
       ble._sendViaNetMailbox(nx, JSON.stringify(o), mid).catch(function() {});

@@ -787,7 +787,7 @@ export class NetLink {
     if (typeof window !== 'undefined' && window.NEXO_NO_JOIN) return false;
     if (!this.state || !this.state.peerJv || !this.state.peerJv[nx]) return false;
     if (this._ttlFor(content) !== TTL_MSG || this._preferTor(opts) || this._torPreferred(nx)) return false;
-    if (this._isCallOffer(content) || /"ce":"cs[0-9a-f]{12}"/.test(content) || /"cs":"gr[0-9a-z]{8}\./.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
+    if (this._isCallOffer(content) || /"g?cs[0-9a-f]{12}"/.test(content.slice(0, 300)) || /"ce":"cs[0-9a-f]{12}"/.test(content) || /"cs":"gr[0-9a-z]{8}\./.test(content) || content.indexOf('nexo_call') >= 0 || content.indexOf('nexo_gcall') >= 0) return false;
     return true;
   }
   _joinSend(nx, content) {
