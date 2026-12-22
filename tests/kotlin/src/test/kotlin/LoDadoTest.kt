@@ -53,6 +53,20 @@ class LoDadoTest {
         k.guardado(m); assertEquals(listOf(ev(2)), k.da().evs)
     }
 
+    // La app se llevó un envío a medias y se congeló; el nativo guardó el resto y dio la ✓✓: al confirmar lo primero no se parte
+    @Test fun loQueSeCompletoDespuesNoSeParte() {
+        val b = BgInbox(File(tmp(), BgInbox.FILE)); val fr = "nxaaaaaaaa"
+        fun t(i: Int) = "{\"v\":1,\"t\":\"f\",\"m\":\"m1\",\"i\":$i,\"n\":3,\"a\":\"x\",\"fr\":\"$fr\"}"
+        b.add("AA", ev(1)); b.addTrozos("AA", fr, listOf(t(0), t(1)))
+        val (_, m) = b.da()
+        b.addTrozos("AA", fr, listOf(t(2)))
+        b.guardado(m)
+        val (l, m2) = b.da()
+        assertEquals(listOf(t(0), t(1), t(2)), l.map { it.json }); assertTrue(l.all { it.entero })
+        b.guardado(m); assertEquals(3, b.da().first.size, "la marca vieja, repetida, tampoco")
+        b.guardado(m2); assertEquals(0, b.size())
+    }
+
     @Test fun buzonDeBluetoothConDosDueños() {
         val f = File(tmp(), BgInbox.FILE); val servicio = BgInbox(f); val app = BgInbox(f)
         servicio.add("AA", ev(1))

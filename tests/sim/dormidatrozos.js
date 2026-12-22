@@ -4,6 +4,7 @@
 //  cerrada  por Bluetooth, B cerrada (proceso vivo);   dormida  por Bluetooth, B en segundo plano y congelada;
 //  wifi     por Wi-Fi local, B congelada;              viva     B en segundo plano sin congelar: lo confirma la app y el buzón queda vacío.
 //  intento  B a medias con la app a la vista, se congela, y A se reinicia y lo manda de nuevo: al volver B vale lo guardado (el intento nuevo).
+//  roto     B lo guardó entero pero la app no lo puede abrir: el buzón no se queda lleno para siempre (se vacía al 3.er arranque, no al 1.º).
 //  E1 A ve ✓✓ con B todavía sin app · E2 Android mata el proceso de B y A se va: al abrir B el archivo está entero, UNA vez.
 // Uso: node dormidatrozos.js <dir_build> [caso]
 'use strict';
@@ -35,6 +36,8 @@ function lenta(win, native, pl) {
   s.decrypt = async (a, k, d) => { if ((d.byteLength || 0) > 20000) await sleep(3000); return de(a, k, d); };
   pl.rxGuardado = (a) => { if (a && a.caja) native.lenta.push(Array.from(native.files.values()).includes(native.espera)); return g(a); };
 }
+// La clave de ese archivo ya no sirve: abrirlo falla siempre
+function rota(win) { const s = win.crypto.subtle, de = s.decrypt.bind(s); s.decrypt = async (a, k, d) => { if ((d.byteLength || 0) > 20000) throw new Error('clave perdida'); return de(a, k, d); }; }
 async function boot(name, native) {
   native.listeners = new Map();
   const vc = new VirtualConsole();
@@ -43,7 +46,7 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
-      const pl = native.plugin(); instrument(native, pl, name); if (native.lenta) lenta(win, native, pl);
+      const pl = native.plugin(); instrument(native, pl, name); if (native.lenta) lenta(win, native, pl); if (native.rota) rota(win);
       win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
     },
   });
@@ -93,7 +96,7 @@ async function caso() {
     if (await waitFor(async () => logs.some((l) => /\[A\] log: \[WIFI\] Conectado con .* por Wi-Fi \(comprobado\)/.test(l)), 60000) === null) return Object.assign(r, { ok: false, error: 'sin Wi-Fi' });
   }
   if (CASO === 'intento') return intento(r, { radio, nA, nB, A, B, idA, idB });
-  if (CASO === 'cerrada' || CASO === 'lenta') { B.win.close(); nB.destroyActivity(); await sleep(500); }
+  if (CASO === 'cerrada' || CASO === 'lenta' || CASO === 'roto') { B.win.close(); nB.destroyActivity(); await sleep(500); }
   else {
     nB.setAppActive(false);
     if (CASO !== 'viva') { nB.setFrozen(true); const bi = B.win.bleInterface; B.win.clearInterval(bi._supervisorTimer); bi._supervisorTimer = null; }
@@ -108,8 +111,18 @@ async function caso() {
   if (CASO === 'wifi') r.por_wifi = (nA.stats.lanOut || 0) > lan0;
   if (CASO === 'viva') { await sleep(3000); r.buzon = (nB.bgInbox || []).length; }
   // Android mata el proceso (lo que esperaba la app congelada se pierde) y A ya no está para reenviar
-  if (CASO !== 'cerrada' && CASO !== 'lenta') { B.win.close(); nB.frozenQ = []; nB.destroyActivity(); nB.setFrozen(false); nB.frozenQ = []; }
+  if (CASO !== 'cerrada' && CASO !== 'lenta' && CASO !== 'roto') { B.win.close(); nB.frozenQ = []; nB.destroyActivity(); nB.setFrozen(false); nB.frozenQ = []; }
   A.win.close(); nA.setWifi(null); nA.destroyActivity(); nA.radioOff = true; radio.phones = radio.phones.filter((p) => p !== nA);
+  if (CASO === 'roto') {
+    nB.rota = true; r.vacio_en = 0; r.antes = (nB.bgInbox || []).length;
+    for (let v = 1; v <= 4 && !r.vacio_en; v++) {
+      nB.setAppActive(true); nB.load(); B = await boot('B', nB);
+      if (await waitFor(() => (nB.bgInbox || []).length === 0, 8000) !== null) r.vacio_en = v;
+      B.win.close(); nB.destroyActivity(); await sleep(500);
+    }
+    r.ok = r.E1_entregado_s !== null && r.antes > 0 && r.vacio_en === 3;
+    return r;
+  }
   await sleep(1000); if (CASO === 'lenta') { nB.lenta = []; nB.espera = datos.toString('base64'); } nB.setAppActive(true); nB.load(); B = await boot('B', nB);
   const suyos = async () => (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && esArchivo(m));
   r.E2_esta_s = await waitFor(async () => (await suyos()).length > 0, 12000);
@@ -153,7 +166,7 @@ if (CASO) {
   });
 } else {
   const { spawn } = require('child_process');
-  Promise.all(['cerrada', 'dormida', 'wifi', 'viva', 'intento', 'lenta'].map((c) => new Promise((fin) => {
+  Promise.all(['cerrada', 'dormida', 'wifi', 'viva', 'intento', 'lenta', 'roto'].map((c) => new Promise((fin) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', () => { const l = sal.split('\n').find((x) => x.startsWith('CASO ')); fin(l ? JSON.parse(l.slice(5)) : { caso: c, ok: false, error: 'sin resultado' }); });
