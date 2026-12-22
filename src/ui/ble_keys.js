@@ -564,7 +564,11 @@ export const BLE_KEY_METHODS = {
       c.rsSeen = rs;
       _saveBLEContacts(contacts);
       console.log('[FENIX] ' + nx + ' recuperó su cuenta: sesiones de cifrado nuevas');
-      ratchetResetPeer(nx, pk).catch(function() {});
+      // SEG-0: solo las sesiones de ANTES de recuperarla. Una que su teléfono nuevo abrió antes de que llegara este aviso (ahora habla antes, por
+      // internet) se borraba, y todo lo que mandaba por ella se tiraba en silencio como repetido. Con llave nueva (Entorno) no hay de antes
+      var fe = c.fe;
+      if (fe && fe.st === 'ok' && fe.prevIk && fe.prevIk !== pk && Math.abs((fe.rts || 0) - rs) < 600000) return;
+      ratchetResetPeer(nx, pk, rs).catch(function() {});
     }).catch(function() {});
   },
 

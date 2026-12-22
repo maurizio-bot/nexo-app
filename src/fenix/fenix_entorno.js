@@ -36,6 +36,7 @@ import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } 
 import { _recWindowOk } from './fenix_pure.js';
 import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
 // numérica feEnabled() era siempre false y el registro de sucesión, la fe de los guardianes y el veto no corrían)
@@ -47,7 +48,7 @@ export function feVetoVivo(vt, now) { return !!vt && (now || Date.now()) - vt.ts
 var FE_FILE = 'nexo_fenix_entorno.json';
 var DEV_KEY = 'nexo_dev_fenix_entorno';
 var MIN = 60000, DAY = 86400000;
-var FUTURE_MS = 5 * MIN, STALE_MS = 30 * DAY, ATT_BEFORE_MS = 2 * DAY, ATT_AFTER_MS = 10 * MIN, VK_SWAP_MS = 48 * 3600000;
+var FUTURE_MS = 5 * MIN, STALE_MS = 30 * DAY, ATT_BEFORE_MS = 2 * DAY, ATT_AFTER_MS = 10 * MIN, VK_SWAP_MS = 48 * 3600000, FS_NET_MS = DAY;
 export var FE_RANK = { lock: 1, live: 2, nolock: 3, att: 4 };
 
 var _B64K = /^[A-Za-z0-9+/=]{80,100}$/, _SIG = /^[A-Za-z0-9+/=]{40,200}$/, _HEX = /^[0-9a-f]{32}$/;
@@ -302,20 +303,22 @@ export function feApplyYes(c, y, mode, now) {
   return c;
 }
 
+// Vuelve a la llave de antes de la sucesión aceptada (veto del teléfono de siempre o «No fue él»)
+export function feRechazar(c, now) {
+  var fe = c.fe, nw = c.publicKey;
+  c.publicKey = fe.prevIk;
+  if (c.pendingKey === fe.prevIk) delete c.pendingKey;
+  c.rejectedKey = nw;
+  delete c.verified; delete c.recoveredAt; delete c.feConflict;
+  fe.st = 'vetoed'; fe.ep = fe.ep - 1; fe.vetoedAt = now;
+  c.feWarn = now;
+}
 export function feApplyVeto(c, v, mode, now) {
   var fe = c.fe = c.fe || { ep: 0 };
   fe.vt = fe.vt || {};
   var old = fe.vt[v.ep], rk = feVetoRank(v), vts = Math.min(v.ts, now || Date.now()); // P2·S3: hora futura = ahora
   if (!old || vts > old.ts || rk < old.rk) fe.vt[v.ep] = { ts: Math.max(vts, (old && old.ts) || 0), rk: Math.min(rk, (old && old.rk) || 9) };
-  if (mode === 'rollback') {
-    var nw = c.publicKey;
-    c.publicKey = fe.prevIk;
-    if (c.pendingKey === fe.prevIk) delete c.pendingKey;
-    c.rejectedKey = nw;
-    delete c.verified; delete c.recoveredAt; delete c.feConflict;
-    fe.st = 'vetoed'; fe.ep = v.ep - 1; fe.vetoedAt = now;
-    c.feWarn = now;
-  } else if (mode === 'warn') c.feWarn = now;
+  if (mode === 'rollback') { fe.ep = v.ep; feRechazar(c, now); } else if (mode === 'warn') c.feWarn = now;
   return c;
 }
 
@@ -333,6 +336,7 @@ export class FenixEntorno {
     this.mine = null;      // teléfono nuevo: mi registro de sucesión (se manda a cada contacto)
     this.out = [];         // teléfono viejo: mis vetos (se mandan a cada contacto)
     this.claims = {};      // teléfono viejo: registros que reclaman mi cuenta (n → registro)
+    this.to = {};          // teléfono nuevo: nexoId → cuándo le mandé el registro por el buzón de internet
     this.sent = {};        // (sesión) nexoId → qué se le mandó ya
     this.gate = null;      // async (título) → { need, ok }: el desbloqueo de NEXO (app_lock.js)
     this.signer = null;    // pruebas: { ik, sk, sign }
@@ -342,6 +346,8 @@ export class FenixEntorno {
     this.vkApi = null;     // pruebas: sustituye al nativo { key(), sign(texto, título) }
     this._win = [];
     this.ready = null;
+    var self = this;
+    this._g = storeGuard(FE_FILE, function() { self._save(); }); // S-28: sin poder leerlo no se escribe encima
     if (_devBuild() && typeof window !== 'undefined') window.nexoDevFenixEntorno = feSetDev;
   }
   on() { return feEnabled(); }
@@ -356,17 +362,23 @@ export class FenixEntorno {
   init() {
     var self = this;
     if (self.ready) return self.ready;
-    var pl = _plugin();
-    self.ready = (pl && typeof pl.loadFromFile === 'function' ? pl.loadFromFile({ filename: FE_FILE }).catch(function() { return null; }) : Promise.resolve(null)).then(function(r) {
-      try { var d = r && r.exists && r.content ? JSON.parse(r.content) : null; if (d) { self.mine = d.mine || null; self.out = d.out || []; self.claims = d.claims || {}; self.yes = d.yes || []; } } catch (e) {}
+    self._leyendo = true;
+    self.ready = self._g.load(_plugin(), function(d) { // (leído tarde: se une con lo apuntado entretanto)
+      if (!d || typeof d !== 'object') return;
+      if (!self.mine) self.mine = d.mine || null;
+      self.out = (d.out || []).concat(self.out); self.yes = (d.yes || []).concat(self.yes);
+      self.claims = Object.assign({}, d.claims, self.claims);
+      self.to = Object.assign({}, d.to, self.to);
+    }).then(function() {
+      self._leyendo = false;
       if (self.on()) self.ensureVk();
     });
     return self.ready;
   }
   _save() {
     var pl = _plugin();
-    if (!pl || typeof pl.saveToFile !== 'function') return Promise.resolve();
-    return pl.saveToFile({ filename: FE_FILE, content: JSON.stringify({ v: 1, mine: this.mine, out: this.out, claims: this.claims, yes: this.yes }) }).catch(function() {});
+    if (!pl || typeof pl.saveToFile !== 'function' || this._g.hold()) return Promise.resolve();
+    return pl.saveToFile({ filename: FE_FILE, content: JSON.stringify({ v: 1, mine: this.mine, out: this.out, claims: this.claims, yes: this.yes, to: this.to }) }).catch(function() {});
   }
   // ---------- fase 2: la llave del veto en el Keystore (FenixVeto.kt) ----------
   _vk() {
@@ -503,8 +515,10 @@ export class FenixEntorno {
     });
     var best = Object.keys(groups).sort(function(x, y) { return groups[y].length - groups[x].length; })[0];
     var ep = best ? Number(best) : 1, att = best ? groups[best] : [];
+    await this.init(); // S-28: leído antes de escribir
     this.mine = await feBuildRecord(this._sign.bind(this), { nx: _nid(acc.nexoId), ep: ep, ts: Date.now(), n: n, old: { ik: oldIk, sk: oldSk },
       nw: { ik: nwIk, sk: nwSk }, t: acc.t || 1, att: att, ros: acc.ros || null });
+    this.to = {};
     await this._save();
     console.log('[FENIX-E] Cuenta recuperada con llave NUEVA; registro de sucesión listo (época ' + ep + ', ' + att.length + ' atestaciones)');
     return !!this.mine;
@@ -512,14 +526,34 @@ export class FenixEntorno {
   // --- un contacto conectado: le mando lo pendiente (registro y vetos), una vez por sesión ---
   onPeer(nx, dev) {
     if (!this.on() || !dev) return;
+    // SEG-0: tras reiniciar nadie leía lo guardado hasta que llegaba un paquete de estos: ni el registro ni los vetos salían
+    if (!this.ready || this._leyendo) { var yo = this; this.init().then(function() { yo.onPeer(nx, dev); }); return; }
     var s = this.sent[nx] = this.sent[nx] || {}, self = this;
-    if (self.mine && !s.fs) { s.fs = 1; self._send(dev, { type: 'fs', r: self.mine }); }
+    if (self.mine && !s.fs && !self._meRechazaron()) { s.fs = 1; self._send(dev, { type: 'fs', r: self.mine }); }
     var now = Date.now();
     self.out = self.out.filter(function(v) { return now - v.ts < STALE_MS; });
     self.out.forEach(function(v) { if (!s['fv' + v.vn]) { s['fv' + v.vn] = 1; self._send(dev, { type: 'fv', r: v }); } });
     self.yes = self.yes.filter(function(y) { return now - y.ts < STALE_MS; });
     self.yes.forEach(function(y) { if (!s['fy' + y.n]) { s['fy' + y.n] = 1; self._send(dev, { type: 'fy', r: y }); } });
     if (self.vkPub && !s.fw) self._vkAnn().then(function(w) { if (w && !s.fw) { s.fw = 1; self._send(dev, { type: 'fw', r: w }); } });
+  }
+  // SEG-0 (22-12): el registro, también al buzón de internet de cada contacto (sellado con su clave): sin esto el que nunca vuelve a estar
+  // cerca no se enteraba. El buzón solo se mira con la etiqueta de hoy y la de ayer: se repite a diario mientras el registro vale (y no si me
+  // rechazaron con «No fue él»). Una versión vieja lo ignora (le
+  // llega al conectar). La llama la vuelta de avisos (fenix_aviso.js), antes del aviso
+  async pumpNet() {
+    var net = this.ble && this.ble.net, now = Date.now(), n = 0;
+    if (!this.on() || !net || typeof net.sendFenix !== 'function') return 0;
+    await this.init();
+    if (!this.mine || now - this.mine.ts > STALE_MS || this._meRechazaron()) return 0;
+    var to = this._contacts().filter(function(c) { return c && c.publicKey; }).map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
+    for (var i = 0; i < to.length; i++) {
+      if (now - (this.to[to[i]] || 0) < FS_NET_MS) continue;
+      if (typeof net.online === 'function' && !net.online()) break; // sin red: la próxima vuelta
+      try { await net.sendFenix(to[i], { k: 'fs', p: this.mine }); this.to[to[i]] = now; n++; } catch (e) { this.to[to[i]] = now - FS_NET_MS + 5 * MIN; /* no en cada vuelta */ console.warn('[FENIX-E] Registro por internet a ' + to[i] + ': ' + (e && e.message)); }
+    }
+    if (n) { await this._save(); console.log('[FENIX-E] Registro de sucesión por internet a ' + n + ' contacto(s)'); }
+    return n;
   }
   // --- guardián, tras dar fe (fase 2, punto 2): le pregunto al teléfono de siempre por Bluetooth E internet. → cuántos salieron ---
   async ask(owner, req, fa) {
@@ -562,7 +596,7 @@ export class FenixEntorno {
   handle(p, dev) {
     var self = this;
     if (!self.on()) { console.log('[FENIX-E] ' + (p && p.type) + ' ignorado: Fénix Entorno desactivado'); return true; }
-    if (!_recWindowOk(self._win, Date.now(), 30, 3600000)) { console.warn('[FENIX-E] Demasiados registros: ignoro'); return true; }
+    if (!self._cupo(p.type, p.r, dev)) { console.warn('[FENIX-E] Demasiados «' + p.type + '»: ignoro'); return true; }
     self.init().then(function() {
       if (p.type === 'fs') return self.onRecord(p.r, dev);
       if (p.type === 'fv') return self.onVeto(p.r, dev);
@@ -573,7 +607,54 @@ export class FenixEntorno {
       .catch(function(e) { console.warn('[FENIX-E] ' + (e && e.message)); });
     return true;
   }
-  async onRecord(r, dev) {
+  // SEG-0: el tope era uno solo (30/h) para todo: con los 'fw' de cada contacto (o con basura de alguien cerca) se tiraban registros y
+  // vetos. Ahora por tipo, cuenta y enlace; lo de quien no es contacto ni es mi cuenta no gasta nada
+  _cupo(tipo, r, dev) {
+    var nx = _nid(r && r.nx), now = Date.now(), w = this._wins = this._wins || new Map();
+    if (!nx || (nx !== this.me() && !this._find(this._contacts(), nx))) return false;
+    var k = tipo + '|' + nx + '|' + String(dev || '').slice(0, 40), l = w.get(k);
+    if (!l) { if (w.size >= 400) w.delete(w.keys().next().value); w.set(k, l = []); }
+    return _recWindowOk(l, now, 10, 3600000) && _recWindowOk(this._win, now, 600, 3600000);
+  }
+  // El registro que viene dentro de un aviso o de un «No fue él» (fenix_aviso.js): las mismas comprobaciones que uno suelto
+  async conRegistro(r, dev) {
+    if (!this.on() || !_recShape(r) || !this._cupo('fs', r, dev)) return '';
+    await this.init();
+    return this.onRecord(r, dev);
+  }
+  // Uno detrás de otro: el mismo registro llega varias veces a la vez (suelto, dentro del aviso y del «No fue él») y, mirándolos a la vez, el
+  // segundo apuntaba como «llave de antes» la nueva: ya no valían ni el veto del teléfono de siempre ni el «No fue él»
+  _enCola(fn) { var p = (this._cola || Promise.resolve()).then(fn, fn); this._cola = p.catch(function() {}); return p; }
+  onRecord(r, dev) { var self = this; return this._enCola(function() { return self._onRecord(r, dev); }); }
+  onVeto(v, dev) { var self = this; return this._enCola(function() { return self._onVeto(v, dev); }); }
+  onYes(y) { var self = this; return this._enCola(function() { return self._onYes(y); }); }
+  _meRechazaron() { var a = this.fx && this.fx.aviso, m = a && a.d && a.d.mine; return !!(m && m.vetoed); }
+  // «No fue él» con el registro dentro (fenix_aviso.js): ¿es bueno? Se mira sin aplicarlo (el rechazo no puede ser lo que ponga la llave
+  // del teléfono rechazado). → su llave nueva o ''
+  async llaveDe(r) {
+    if (!this.on() || !_recShape(r)) return '';
+    await this.init();
+    var list = this._contacts(), c = this._find(list, _nid(r.nx));
+    if (!c) return '';
+    if (c.fe && c.fe.st === 'ok' && c.fe.n === r.n && c.publicKey === r.nw.ik) return r.nw.ik;
+    return (await feCheckRecord(r, c, this._view(c, list))).ok ? r.nw.ik : '';
+  }
+  // El teléfono de esa llave quedó rechazado con «No fue él»: se vuelve a la de antes (salvo que el de siempre dijera «sí, soy yo»)
+  rechazar(nx, ik) {
+    var self = this;
+    return this._enCola(function() {
+      var list = self._contacts(), c = self._find(list, nx), fe = c && c.fe;
+      if (!fe || fe.st !== 'ok' || c.publicKey !== ik || !fe.rec || fe.rec.nw.ik !== ik || !fe.prevIk || fe.prevIk === ik || fe.rk === FE_RANK.lock) return false;
+      feRechazar(c, Date.now());
+      self._saveContacts(list);
+      ratchetForget(nx, ik).catch(function() {});
+      if (self.ble && self.ble._held) self.ble._held = self.ble._held.filter(function(h) { return h.nx !== nx; });
+      console.warn('[FENIX-E] «No fue él»: vuelvo a la llave de antes de ' + nx);
+      _ev('nexo:e2e:key', { nexoId: nx, changed: false, rejected: true, vetoed: true });
+      return true;
+    });
+  }
+  async _onRecord(r, dev) {
     if (!this.on() || !r || typeof r !== 'object') return 'off';
     var nx = _nid(r.nx), me = this.me();
     if (nx && nx === me) {
@@ -589,6 +670,8 @@ export class FenixEntorno {
     }
     var list = this._contacts(), c = this._find(list, nx);
     if (!c) return 'not_contact';
+    var av = this.fx && this.fx.aviso;
+    if (av && typeof av.llaveFuera === 'function' && _recShape(r) && av.llaveFuera(nx, r.nw.ik)) { console.warn('[FENIX-E] Registro de sucesión de ' + nx + ' de un teléfono rechazado con «No fue él»: ignorado'); return 'rechazado'; }
     var view = this._view(c, list), res = await feCheckRecord(r, c, view);
     console.log('[FENIX-E] Registro de sucesión de ' + nx + ' (época ' + r.ep + '): ' + res.why + (res.why === 'too_few' ? ' (' + res.valid + ' de ' + res.need + ', ' + res.unknown + ' desconocidos, ' + res.bad + ' malos)' : ''));
     if (!res.ok) return res.why;
@@ -601,10 +684,12 @@ export class FenixEntorno {
     var held = (ble._held || []).filter(function(h) { return h.nx === nx; });
     if (held.length) { ble._held = ble._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
     _ev('nexo:e2e:key', { nexoId: nx, changed: false, accepted: true, recovered: true });
+    try { if (ble.net && typeof ble.net.tick === 'function') Promise.resolve(ble.net.tick()).catch(function() {}); } catch (e) {} // SEG-0: con la llave nueva cambia su etiqueta de internet: se escucha ya
     if (typeof ble._resendPendingMessages === 'function') { try { (typeof ble._avisar === 'function' ? ble._avisar(nx, 'fenix_registro') : ble._resendPendingMessages(nx)); } catch (e) {} }
+    if (av && typeof av.trasRegistro === 'function') setTimeout(function() { av.trasRegistro(nx).catch(function() {}); }, 0); // un «No fue él» que esperaba este registro
     return 'accepted';
   }
-  async onVeto(v, dev) {
+  async _onVeto(v, dev) {
     if (!this.on() || !v || typeof v !== 'object') return 'off';
     var nx = _nid(v.nx);
     if (nx === this.me()) return 'ignored';
@@ -625,7 +710,7 @@ export class FenixEntorno {
     return res.mode;
   }
   // --- fase 2: «sí, soy yo» del teléfono de siempre ---
-  async onYes(y) {
+  async _onYes(y) {
     if (!this.on() || !y || typeof y !== 'object') return 'off';
     var nx = _nid(y.nx);
     if (nx === this.me()) return 'ignored';

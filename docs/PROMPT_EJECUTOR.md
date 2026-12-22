@@ -28,6 +28,11 @@ CONTEXTO (esto es lo que más cuesta, se cumple a rajatabla):
   o se suelta con el bloqueo concreto escrito Y la rama subida con lo hecho. Una tarea liviana no quema una sesión entera.
 - ARRANQUE: la sucesora lee SOLO CLAUDE.md, su cola y docs/TRASPASO.md (su sección). Prohibido leer el historial o los registros
   de la sesión anterior (list_events/get_event: el gancho lo niega); el estado sale de TRASPASO.md, la cola y la lista del CI.
+- TRASPASO CHICO (dueño 22-12): la cola NO se lee entera (pasa de 40 KB). El TRASPASO dice el orden y los ids; la sucesora lee solo la fila de la
+  tarea que toma (`grep '^| ID ' docs/COLA_X.md | cut -c1-1500`) y nada más hasta cerrarla. El prompt de la sucesora: ≤ 15 líneas, sin pegar
+  registros, diagnósticos ni código; lo que haga falta va como ruta o sha.
+- MODELO (dueño 22-12): todos trabajan con Opus; nadie usa Fable. create_session y todo subagente llevan model: "opus" escrito (si se omite, se
+  hereda el de la sesión).
 - RELEVO (dueño 21-12): a los 150k tokens propios (`freno_ctx`), el relevo se hace al cerrar una tarea, no a mitad (tarea en rev/* o
   soltada con su nota en la cola). Antes: git status limpio y rama empujada, y reescribes TU sección de docs/TRASPASO.md en NEXOCHAT
   (formato fijo, máx 20 líneas en total, «## S» y «## F»: tarea actual · rama+sha · último CI (run y resultado) · siguiente paso ·

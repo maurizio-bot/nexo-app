@@ -127,7 +127,8 @@ export const BLE_RECEIVE_METHODS = {
     // Fénix: pingeo, borrado y petición de recuperación (directos, sin 'to'); 3148: registro de sucesión y veto ('fs'/'fv', ocultos);
     // fase 3 (06-12): aviso «recuperé mi cuenta» ('fa') y «No fue él» ('fn'). sealed = llegó en un sobre de Jump (no es «en persona»)
     // Seguridad 07-12: 'fe'/'fr'/'fk' = PIN de 1 guardián evaluado con su Keystore (fenix_oprf.js)
-    if (/"type":"(f[poqdsvanerk]|fq[crn])"/.test(raw) && self.fenix) { // (S7a: fqc/fqr/fqn, el código de la petición)
+    // SEG-0 (22-12): faltaban 'fc'/'fy'/'fw' (pregunta «¿eres tú?», «sí» y llave del veto) y 'fz' (la fe «con PIN»): se perdían aquí
+    if (/"type":"(f[poqdsvanerkcywz]|fq[crn])"/.test(raw) && self.fenix) { // (S7a: fqc/fqr/fqn, el código de la petición)
       var pf = null;
       try { pf = JSON.parse(raw); } catch (e) {}
       if (pf && !pf.to && self.fenix.handle(pf, data.deviceId, { sealed: !!data.sealed, hp: Number(pf.hp) || 0 })) return Promise.resolve(null);

@@ -84,9 +84,36 @@ export function autoDiagNeedsAsk() {
 // DECISIÓN 1 (01-12): onDone sigue con lo demás al contestar. 05-12 (bienvenida ≤ 40 s, ESTANDAR §1.9 l): ya no se pregunta en el arranque
 // de una instalación nueva, sino después del primer chat (primeros.js `nexbeat_bienvenida`: la fecha de la portada, '0' al terminar).
 function _bienvenidaEnCurso() { var v = Number(_lsGet('nexbeat_bienvenida') || 0); return v > 0 && Date.now() - v < 3 * 86400000; }
+// ¿Hay algo a pantalla completa por encima de la pregunta (z 9500, .nx-ask)? Las de arranque (portada, nombre, bloqueo) no cuentan: al quitarse, la
+// pregunta queda a la vista, como hasta ahora
+function _tapada() {
+  var W = window.innerWidth || 0, H = window.innerHeight || 0;
+  var hay = Array.prototype.find.call(document.body.children, function(e) {
+    var c = window.getComputedStyle(e);
+    if (/^(nexo-diag-ask|splash-native|nexo-name-overlay|nexo-lock|ble-panel|ble-overlay|ble-fab-btn|estados-screen|nexo-est-edge)$/.test(e.id) || c.position !== 'fixed' || c.display === 'none' || c.visibility === 'hidden' || c.opacity === '0' || c.pointerEvents === 'none' || !(parseInt(c.zIndex, 10) > 9500)) return false;
+    var r = e.getBoundingClientRect();
+    if (!r.width && !r.height) return !/translate/.test(c.transform || ''); // (sin medidas: el simulador)
+    return r.left <= W * 0.05 && r.top <= H * 0.1 && r.right >= W * 0.95 && r.bottom >= H * 0.9;
+  });
+  if (hay && _tapaId !== hay.id) { _tapaId = hay.id; console.log('[DIAG] La pregunta espera a que se cierre #' + (hay.id || hay.className)); } // i18n-ok: registro
+  return !!hay;
+}
+var _tapaId = '';
+var _tras = []; // lo que sigue a la pregunta, mientras espera
 export function autoDiagAskOnce(onDone) {
   try {
     if (!autoDiagNeedsAsk() || _bienvenidaEnCurso() || document.getElementById('nexo-diag-ask')) return false;
+    // 22-12 (rojo rev/903497d): con otra pantalla completa por encima (Ajustes, el lector QR…) saldría debajo, sin verse: espera
+    if (_tapada()) {
+      _tras.push(onDone);
+      if (_tras.length === 1) { var iv = setInterval(function() {
+        if (_tapada()) return;
+        clearInterval(iv); var l = _tras.filter(function(f) { return typeof f === 'function'; }); _tras = [];
+        var sigue = function(on) { l.forEach(function(f) { try { f(on); } catch (e) {} }); };
+        if (!autoDiagAskOnce(sigue)) sigue();
+      }, 500); }
+      return true;
+    }
     var ov = document.createElement('div'); ov.id = 'nexo-diag-ask';
     ov.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css): tarjeta, título, texto y dos botones parejos
     var box = document.createElement('div');

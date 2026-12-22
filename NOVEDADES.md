@@ -14,38 +14,48 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
-- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
-- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
-- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
 </es-419>
 <it-IT>
-- Aggiungendo qualcuno che è accanto a te, appare con il suo nome in circa 7 secondi invece di 17.
-- La connessione non salta più continuamente tra Wi-Fi e Bluetooth, nemmeno tornando all'app.
-- Se a un contatto manca la tua chiave, l'app la chiede con pause sempre più lunghe invece di insistere senza sosta.
-- Quando torna internet, la copia in casella e i server vengono ritentati subito.
+- Recuperare l'account funziona anche con contatti lontani, e con un solo contatto più il tuo PIN. Tutti vedono l'avviso, e «Non è stato lui» rifiuta quel telefono.
+- Passare l'account a un altro telefono chiede sempre impronta o PIN.
+- Uno sconosciuto vicino non può più far squillare una chiamata col nome di un contatto.
+- Con «Usa sempre Tor» anche gli aggiornamenti passano da Tor.
 </it-IT>
 <en-US>
-- When you add someone right next to you, they show up by name in about 7 seconds instead of 17.
-- The connection no longer keeps jumping between Wi-Fi and Bluetooth, including when you come back to the app.
-- If a contact is missing your key, the app asks for it with longer and longer pauses instead of nonstop.
-- When internet comes back, the mailbox copy and servers are retried right away.
+- Recovering your account now works with contacts who are far away, and with a single contact plus your PIN. Everyone sees the notice, and “It wasn't them” rejects that phone.
+- Moving your account to another phone always asks for your fingerprint or PIN.
+- A stranger nearby can no longer make a call ring under a contact's name.
+- With “Always use Tor”, updates go through Tor too.
 </en-US>
 <pt-BR>
-- Ao adicionar alguém que está ao lado, a pessoa aparece com o nome em cerca de 7 segundos em vez de 17.
-- A conexão não fica mais pulando entre Wi-Fi e Bluetooth, nem ao voltar para o app.
-- Se um contato não tem sua chave, o app a pede com pausas cada vez maiores em vez de insistir sem parar.
-- Quando a internet volta, a cópia na caixa e os servidores são tentados de novo logo.
+- Recuperar a conta funciona também com contatos distantes, e com um só contato mais o seu PIN. Todos veem o aviso, e “Não foi ele” rejeita aquele celular.
+- Passar a conta para outro celular sempre pede sua digital ou PIN.
+- Um desconhecido por perto não consegue mais fazer tocar uma chamada com o nome de um contato.
+- Com “Usar sempre o Tor”, as atualizações também vão pelo Tor.
 </pt-BR>
 <fr-FR>
-- En ajoutant quelqu'un juste à côté, il apparaît avec son nom en 7 secondes environ au lieu de 17.
-- La connexion ne saute plus sans arrêt entre Wi-Fi et Bluetooth, même en revenant dans l'app.
-- S'il manque ta clé à un contact, l'app la demande avec des pauses de plus en plus longues au lieu d'insister sans fin.
-- Quand internet revient, la copie en boîte et les serveurs sont réessayés aussitôt.
+- Récupérer votre compte marche aussi avec des contacts éloignés, et avec un seul contact plus votre PIN. Tous voient l'avis, et « Ce n'était pas lui » refuse ce téléphone.
+- Transférer le compte demande toujours l'empreinte ou le PIN.
+- Un inconnu proche ne peut plus faire sonner un appel au nom d'un contact.
+- Avec « Toujours utiliser Tor », les mises à jour passent aussi par Tor.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3654 (22-12-2026)
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+
+### APK 3652 (22-12-2026)
+- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
 
 ### APK 3650 (22-12-2026)
 - Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
