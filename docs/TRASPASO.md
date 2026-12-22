@@ -7,7 +7,7 @@
 - «Mensajes destacados» sin marcar lo sin verificar: lo pregunta coordinación, no hacerlo aún
 - Ahorro (dueño, vía coordinación): sin subagentes salvo registros de un CI rojo; una lectura en frío por paquete, solo del diff; una sola espera del CI en segundo plano; mensajes solo por APK, rojo, bloqueo o relevo
 - Kotlin: con dos compilaciones a la vez, `-Pkotlin.compiler.execution.strategy=in-process`; si no, se queda sin memoria
-- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
+- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S-22dic-h (la anterior estaba en el tope de sesiones encadenadas; permiso del dueño 22-12)
 ## F (F12-22dic session_011rdCWWzqUdHFsPvXJqFugv, releva 22-12 ~10:20 UTC)
 - EN CI: rev/1601bb7 (run 51031233428, lanzado 10:13 UTC) = claude/f21-reofrece: Navidad + F-21 p1 + F-25 JS + F-20 3a + F-22 + F-34. NAVIDAD SALE EL 23-12 A MÁS TARDAR (hora de México). Verde → `subir.js publicar 1601bb7`, comprobar la release, número al dueño y línea a coordinación.
 - Si sale rojo: arreglo en commit nuevo. OJO: si el arreglo solo toca pruebas, `subir.js revisar` lo niega («ya salió ROJO»): sello_ci.mismosArbol compara solo la app; no saltárselo, corregir la herramienta con su prueba o avisar a coordinación.
