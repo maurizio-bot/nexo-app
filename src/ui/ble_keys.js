@@ -668,7 +668,9 @@ export const BLE_KEY_METHODS = {
     _vaultLoadMessages(_normId(nexoId)).then(function(msgs) {
       var known = (msgs || []).some(function(m) { return (m.msgId || m.messageId || m.id) === msgId; });
       // bloqueo (24-11): lo que mandó mientras lo tenía bloqueado tampoco se guardó; ya desbloqueado se confirma para que deje de reintentarlo
-      if (known || (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId))) self.ackSystem.sendAck(deviceId, msgId, routeTo);
+      if (known) { // S-29: lo tengo en memoria: ¿y en el disco?
+        Promise.resolve(typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(_normId(nexoId), msgId) : true).then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, msgId, routeTo); }).catch(function() {});
+      } else if (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId)) self.ackSystem.sendAck(deviceId, msgId, routeTo);
     }).catch(function() {});
   },
 
@@ -678,7 +680,7 @@ export const BLE_KEY_METHODS = {
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id; })) return;
     this._held.push({ nx: nx, release: release, id: id || null, ts: Date.now() });
-    if (this._held.length > 50) this._held.shift();
+    if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add(this._held.shift().id); // S-29: sin ✓✓
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
     _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
   },

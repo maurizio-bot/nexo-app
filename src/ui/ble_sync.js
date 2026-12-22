@@ -26,7 +26,9 @@
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
+import { _netId } from './ble_helpers.js';
 import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
+import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
 var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
@@ -44,6 +46,9 @@ var SYNC_RESENT_KEY = 'nexo_sync_resent', SYNC_RESENT_MAX = 3000;
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
 var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000, SYNC_PULL_ROUNDS = 6, SYNC_PULL_GAP_MS = 3000;
 var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
+// F-21 (dueño 22-12): al ✓✓ de uno más nuevo. Lo de hace menos de REOF_ACUSE_MIN_MS puede tener su ✓✓ en camino (sin ráfaga); los ✓✓ de
+// una tanda se juntan REOF_ACUSE_WAIT_MS en UN disparo y entre disparo y disparo al mismo contacto pasan al menos REOF_ACUSE_GAP_MS.
+var REOF_ACUSE_MIN_MS = 10000, REOF_ACUSE_WAIT_MS = 1500, REOF_ACUSE_GAP_MS = 5000, REOF_ACUSE_PASO_MS = 250; // PASO: entre uno y otro por los relés
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 export var SYNC_PTR_FRESH_MS = 10 * 60000; // diag. nx1e50c95d: un puntero en su buzón más viejo que esto no frena el reenvío directo
@@ -447,10 +452,15 @@ export const ackSync = {
   //   · why 'enlace': al quedar listo un enlace DIRECTO 1 a 1 (Bluetooth, Wi-Fi local, Wi-Fi Direct; nunca internet ni puente, ni a
   //     relés), lo de más de REOF_MIN_MS (lo más nuevo aún puede estar llegando por el relé: sin ráfaga) y menos de REOF_MAX_MS;
   //   · why 'sr': la respuesta «sr» (versión sin S1): lo de seq mayor que el último suyo, como siempre (ble_ack_incoming.js).
+  //   · why 'acuse' (F-21, dueño 22-12; prueba reofrece.js): llegó el ✓✓ de uno mío MÁS NUEVO por CUALQUIER camino (internet incluido):
+  //     el otro está recibiendo, así que lo anterior a ese (antesDe = su hora de escritura) que sigue en ✓ sale otra vez por el camino
+  //     que haya, lo más viejo primero. Por los relés abre la compuerta del calendario con la causa ACUSE (net_cal.calAcuseNuevo): hasta
+  //     hoy un ✓ de un relé que no lo entregó solo se reintentaba UNA vez al ver su app abierta (causa APP) y luego nunca. No sale lo de
+  //     más de 24 h (F-11c: eso lo decide el usuario con «Reintentar»), lo borrado ni lo temporal vencido; el otro no duplica (mismo id).
   // REOF_MAX_MS = 7 días: lo mismo que el «sr» de siempre; más viejo, el otro ya lo dio por perdido y la sincronía S1 lo cubre si falta.
   // Lo que ya no vale no sale (5.ª condición, coordinador 15:40): borrado para todos, o temporal vencido (chat_disappear); lo editado
   // sale como está HOY en el almacén.
-  _syncReofrecer(deviceId, nx, why, peerLastSeq) {
+  _syncReofrecer(deviceId, nx, why, peerLastSeq, antesDe) {
     var self = this, bi = self.ble, k = _normId(nx), now = Date.now();
     if (!deviceId || !k || typeof window.vaultLoadMessages !== 'function') return Promise.resolve(0);
     return window.vaultLoadMessages(k).then(function(msgs) {
@@ -460,7 +470,8 @@ export const ackSync = {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || _isAtt(m) || age > REOF_MAX_MS) return false;
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
-        if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_MIN_MS || m.hidden)) return false;
+        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || m.hidden || !(ts < antesDe) || vencido24h(m, now)) return false; }
+        else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_MIN_MS || m.hidden)) return false;
         if (self.isDone && self.isDone(id)) return false;
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) return false;
         var r = recent.get(k + '|' + id);
@@ -471,7 +482,7 @@ export const ackSync = {
       if (!send.length) return 0;
       // S-13 (3058): en llamada, lo que sale por Bluetooth espera a colgar (sin apuntarlo como reenviado: al colgar vuelve a salir)
       if (!/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(k, 'el reenvío de la sincronía')) {
-        bi._callHeldSync = bi._callHeldSync || new Map(); bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq); }); // al colgar (_afterCallRadio)
+        bi._callHeldSync = bi._callHeldSync || new Map(); bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq, antesDe); }); // al colgar (_afterCallRadio)
         return 0;
       }
       send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
@@ -479,18 +490,46 @@ export const ackSync = {
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
       if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) bi._quietOut.add(x.id); }); }
-      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
-      var i = 0;
+      console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
+      var i = 0, porNet = /^net/i.test(String(deviceId));
       var next = function() {
         if (i >= send.length) return;
         var m = send[i++].m, txt = m.content || m.text || '';
         if (!txt) return next();
+        // F-21: por los relés, la compuerta del calendario deja pasar UN sobre más de este (causa ACUSE), justo al salir: los que aún no
+        // salen conservan su registro (la red de seguridad) si la tanda se corta. Por un enlace directo el registro no se toca.
+        if (why === 'acuse' && porNet) { try { if (bi && bi.net && typeof bi.net.calAcuseNuevo === 'function') bi.net.calAcuseNuevo(k, [m.msgId || m.messageId], Date.now()); } catch (eA) {} }
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
-        Promise.resolve(p).then(next, next);
+        Promise.resolve(p).then(seguir, function(e) {
+          // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
+          // el próximo ✓✓. «Ya en el buzón» sí salió.
+          if (why !== 'acuse' || (e && e.code === 'IN_MAILBOX')) return seguir();
+          for (; i < send.length; i++) recent.delete(k + '|' + send[i].id);
+          self._syncResentSave();
+        });
       };
+      var seguir = function() { if (why === 'acuse' && porNet) setTimeout(next, REOF_ACUSE_PASO_MS); else next(); };
       next();
       return send.length;
     }).catch(function() { return 0; });
+  },
+  // F-21 (dueño 22-12: «cuando un mensaje nuevo llega, los anteriores que no llegaron se mandan solos»): el ✓✓ de un texto mío 1 a 1
+  // (ackId, con su hora de escritura) dispara, una vez por tanda de ✓✓ y contacto, el reofrecimiento de lo anterior (why 'acuse').
+  _reofPorAcuse(nx, ackId) {
+    var self = this, k = _normId(nx), ts = _idTs(ackId);
+    if (!k || !ts) return;
+    var mp = self._reofAcuse || (self._reofAcuse = new Map()), e = mp.get(k);
+    if (!e) { e = { ts: 0, at: 0, timer: null }; mp.set(k, e); if (mp.size > 200) mp.delete(mp.keys().next().value); }
+    if (ts > e.ts) e.ts = ts;
+    if (e.timer) return;
+    e.timer = setTimeout(function() {
+      e.timer = null; e.at = Date.now();
+      var bi = self.ble, dev = null, hasta = e.ts; e.ts = 0;
+      // Solo un camino LISTO (_rutaElegir) o, sin ninguno, su buzón de internet: el ✓✓ pudo quedarse guardado en un relé y B ya no estar.
+      // Nunca la dirección Bluetooth guardada (_resolveFallback): no contesta y el mensaje se quedaba en ✓ (frío 22-12, reofrecebuzon.js)
+      try { dev = (bi && typeof bi._rutaElegir === 'function' && bi._rutaElegir(k, 'text').id) || (bi && bi.net && bi.net.mailboxOk(k) ? _netId(k) : null); } catch (eD) {}
+      if (dev) self._syncReofrecer(dev, k, 'acuse', 0, hasta);
+    }, Math.max(REOF_ACUSE_WAIT_MS, e.at + REOF_ACUSE_GAP_MS - Date.now()));
   },
   // S2 — reenvía un adjunto mío que el otro no tiene, con el mismo id: lo de foto/vídeo/audio/archivo por bleInterface.sendFile (elige el
   // camino: Bluetooth, Wi-Fi, Wi-Fi Direct, internet, buzón de archivos o puente; si no hay ninguno queda para la próxima sincronía);

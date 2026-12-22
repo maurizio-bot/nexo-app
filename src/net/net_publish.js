@@ -799,7 +799,10 @@ export const netPublish = {
       timer = setTimeout(function() {
         if (fin) return;
         if (done) { terminar(); return; }
-        done = true; terminar(); self._dropSilent(tSent, 'sin respuesta a un envío', sentTo); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
+        // F-20: un aviso de presencia (kind 30078) sin respuesta por un PUENTE no prueba que el puente esté muerto (uno de una build
+        // anterior lo tira callado: no lo admite): no se reabre su sesión por eso. Los relés propios, como siempre
+        var mudos = ev.kind === 30078 ? sentTo.filter(function(u) { var x = self.relays.get(u); return !(x && x.gw); }) : sentTo;
+        done = true; terminar(); self._dropSilent(tSent, 'sin respuesta a un envío', mudos); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
       }, 12000);
       // 01-12 (diagnóstico S24 05:38): solo se dan por muertos los relés a los que SE MANDÓ este sobre (sentTo). Antes se miraban todos los
       // abiertos y un relé de solo escucha sano (snort, 390/390) callado 12 s —normal: no le llega nada nuevo— se reconectaba cada

@@ -79,6 +79,10 @@ class NostrRelay {
   // F1 #27 (S5): msg opcional = el «no» que contesta (por defecto el de un tope de ritmo); «error: …» no pone al relé en pausa
   rejectTag(tag, msg) { (this._reject = this._reject || new Set()).add(tag); (this._rejectMsg = this._rejectMsg || new Map()).set(tag, msg || ''); }
   acceptTag(tag) { if (this._reject) this._reject.delete(tag); }
+  // F-21 (reofrece.js): relé «que se traga» lo de un teléfono: contesta OK true (el emisor ve su ✓) pero NO lo guarda ni lo reparte
+  // (el «✓ que miente» de un relé real que acepta y tira). noTragaTag lo deshace. origen: id del evento → etiqueta de quien lo publicó.
+  tragaTag(tag) { (this._traga = this._traga || new Set()).add(tag); }
+  noTragaTag(tag) { if (this._traga) this._traga.delete(tag); }
   // 3179 (blobpuente.js): a las conexiones de ese teléfono no se les sirven los trozos del buzón de archivos (kind) — como un
   // puente que no consigue pasarlos —; lo demás, sí. showTag lo deshace.
   hideTag(tag, kind) { (this._hide = this._hide || new Map()).set(tag, kind); }
@@ -176,6 +180,8 @@ class NostrRelay {
           this.events = this.events.filter((x) => !(ids.indexOf(x.id) >= 0 && x.pubkey === ev.pubkey));
           this.stats.deleted = (this.stats.deleted || 0) + (before - this.events.length);
         }
+        (this.origen = this.origen || new Map()).set(ev.id, { tag: ws.tag || '', at: Date.now() });
+        if (this._traga && Array.from(this._traga).some((t) => (ws.tag || '').indexOf(t) >= 0)) { this.stats.tragados = (this.stats.tragados || 0) + 1; send(['OK', ev.id, true, '']); return; }
         if (!this.events.some((x) => x.id === ev.id)) {
           this.events.push(ev); this.stats.published++;
           this.wss.clients.forEach((c) => c.subs && c.subs.forEach((filters, sub) => {
@@ -194,7 +200,12 @@ class NostrRelay {
         if (this.opts.authRequired && !ws.authed.size) { send(['CLOSED', sub, 'auth-required: identifícate para leer mensajes privados']); return; }
         if (this.opts.limitaReq && this._authCastigo()) { this.stats.reqLimited = (this.stats.reqLimited || 0) + 1; ws.subs.delete(sub); send(['CLOSED', sub, 'rate-limited: too many auth attempts']); return; } // F-33: limita sin haber dado reto
         ws.subs.set(sub, filters);
-        const list = this.events.filter((ev) => !this._expired(ev, now) && filters.some((f) => this._match(f, ev)) && this._canRead(ws, ev) && !this._hidden(ws, ev));
+        // F-25 (cursorrele.js): reqLog = cada REQ recibido (quién, cuándo, filtros); y `limit` como NIP-01: los N más recientes de lo guardado
+        (this.reqLog = this.reqLog || []).push({ tag: ws.tag || '', at: Date.now(), filters: filters });
+        const lim = (f) => (this.opts.honraLimit && f && typeof f.limit === 'number' && f.limit >= 0 ? f.limit : Infinity); // solo con opts.honraLimit (las demás pruebas, como siempre)
+        const visible = (ev) => !this._expired(ev, now) && this._canRead(ws, ev) && !this._hidden(ws, ev);
+        const ids = new Set(); filters.forEach((f) => this.events.filter((ev) => visible(ev) && this._match(f, ev)).sort((a, b) => b.created_at - a.created_at).slice(0, lim(f)).forEach((ev) => ids.add(ev.id)));
+        const list = this.events.filter((ev) => ids.has(ev.id));
         list.sort((a, b) => a.created_at - b.created_at).forEach((ev) => { const served = (this.opts.tamper && this.opts.tamper(ev)) || ev; if (served !== ev) this.stats.tampered = (this.stats.tampered || 0) + 1; send(['EVENT', sub, served]); });
         this.stats.reqs = (this.stats.reqs || 0) + 1; if (filters.some((f) => f.ids)) this.stats.reqIds = (this.stats.reqIds || 0) + 1;
         send(['EOSE', sub]);

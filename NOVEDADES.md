@@ -14,45 +14,47 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
-- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
-- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
-- Con «Usar Tor siempre», las actualizaciones también van por Tor.
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 </es-419>
 <it-IT>
-- Recuperare l'account funziona anche con contatti lontani, e con un solo contatto più il tuo PIN. Tutti vedono l'avviso, e «Non è stato lui» rifiuta quel telefono.
-- Passare l'account a un altro telefono chiede sempre impronta o PIN.
-- Uno sconosciuto vicino non può più far squillare una chiamata col nome di un contatto.
-- Con «Usa sempre Tor» anche gli aggiornamenti passano da Tor.
+- Con l'app aperta, i server internet non ci rallentano più a tratti per troppe identificazioni: i messaggi partono senza quelle pause.
 </it-IT>
 <en-US>
-- Recovering your account now works with contacts who are far away, and with a single contact plus your PIN. Everyone sees the notice, and “It wasn't them” rejects that phone.
-- Moving your account to another phone always asks for your fingerprint or PIN.
-- A stranger nearby can no longer make a call ring under a contact's name.
-- With “Always use Tor”, updates go through Tor too.
+- With the app open, internet servers no longer slow us down at times for identifying too often: messages go out without those pauses.
 </en-US>
 <pt-BR>
-- Recuperar a conta funciona também com contatos distantes, e com um só contato mais o seu PIN. Todos veem o aviso, e “Não foi ele” rejeita aquele celular.
-- Passar a conta para outro celular sempre pede sua digital ou PIN.
-- Um desconhecido por perto não consegue mais fazer tocar uma chamada com o nome de um contato.
-- Com “Usar sempre o Tor”, as atualizações também vão pelo Tor.
+- Com o app aberto, os servidores de internet não nos freiam mais de vez em quando por identificações demais: as mensagens saem sem essas pausas.
 </pt-BR>
 <fr-FR>
-- Récupérer votre compte marche aussi avec des contacts éloignés, et avec un seul contact plus votre PIN. Tous voient l'avis, et « Ce n'était pas lui » refuse ce téléphone.
-- Transférer le compte demande toujours l'empreinte ou le PIN.
-- Un inconnu proche ne peut plus faire sonner un appel au nom d'un contact.
-- Avec « Toujours utiliser Tor », les mises à jour passent aussi par Tor.
+- App ouverte, les serveurs internet ne nous freinent plus par moments pour trop d'identifications : les messages partent sans ces pauses.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3664 (22-12-2026)
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
+
+### APK 3661 (22-12-2026)
+- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
+- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
+
+### APK 3659 (22-12-2026)
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
 
 ### APK 3654 (22-12-2026)
 - Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
 - Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 
 ### APK 3652 (22-12-2026)
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos.
 - La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
 - Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
 - Al volver internet, la copia al buzón y los servidores se reintentan enseguida.

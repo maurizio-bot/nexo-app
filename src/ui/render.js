@@ -10,7 +10,7 @@ import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
 import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
 import { _clearMessageContainer } from './chat_nav.js';
-import { _editedMark, _lateMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
+import { rxGuarda, rxFallo } from './rx_disco.js'; import { _editedMark, _lateMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
 import { starMark } from './chat_star.js'; // 3219: la estrellita de un mensaje destacado
 import { _fmtTime } from './file_tools.js';
 import { _msgContactMap } from './chat_state.js';
@@ -107,7 +107,7 @@ export function _saveMessageToStorage(msg, contactId) {
       }
     }
     if (contactId) {
-      vaultAppendMessage(contactId, msg).catch(function(e) {});
+      rxGuarda(contactId, msg, vaultAppendMessage(contactId, msg)); // S-29: quien confirma (✓✓) espera al disco
     }
   } catch (e) {
     console.warn('[MAIN] _saveMessageToStorage error:', e);
@@ -299,7 +299,7 @@ export function _renderMessage(msg, skipSave) {
       else {
         if (msg.status) _updateMessageStatus(msgIdDedup, msg.status);
         // S1 (ble_sync.js): la sincronía lo pidió porque NO está guardado (se perdió con la app abierta): se guarda aunque ya se dibujó
-        try { var saS = window.bleInterface && window.bleInterface.ackSystem; if (!skipSave && !msg._own && saS && saS.syncPlaceIncoming && saS.syncPlaceIncoming(msgIdDedup)) _saveMessageToStorage(msg); } catch (e) {}
+        try { var saS = window.bleInterface && window.bleInterface.ackSystem; if (!skipSave && !msg._own && (rxFallo(msgIdDedup) || (saS && saS.syncPlaceIncoming && saS.syncPlaceIncoming(msgIdDedup)))) _saveMessageToStorage(msg); } catch (e) {}
         return;
       }
     }
