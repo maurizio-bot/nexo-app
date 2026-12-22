@@ -303,9 +303,8 @@ class NetBg(
     // 03-12: y lo demás (mensajes con su ✓✓ ya dada) también a DISCO (NetForApp): si el proceso muere, no se pierde
     @Volatile var keep: NetForApp? = null; private val acuse = NetAckGate() // F-65: ✓✓ solo con lo completo en disco
     fun drainForApp(): List<String> {
-        acuse.olvida(); val chunks = try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
+        val (chunks, kept) = synchronized(acuse) { acuse.olvida(); Pair(try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }, try { keep?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }) } // F-65: a la vez que se deja de contar
         if (chunks.isNotEmpty()) log("Internet en segundo plano: ${chunks.size} trozo(s) de archivo guardados sin la app pasan a ella")
-        val kept = try { keep?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
         return chunks + kept + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }
     }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
@@ -814,11 +813,11 @@ class NetBg(
         val sp = spool
         val fr = if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null
         val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()) } catch (e: Throwable) { null } else null
-        val enDisco = if (ack == null) keepForApp(ev.toString()) else true   // 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
+        val confirma = synchronized(acuse) { val enDisco = if (ack == null) keepForApp(ev.toString()) else true; partsOf(o).map { acuse.toca(c.nx, it.optString("p"), it.optString("n"), enDisco, if (ack != null) sp else null) } } // F-65: qué ids van con ✓✓. 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
         if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
         // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
         // contacto). Antes se leía UN id por sobre: con la app dormida, de los juntados solo el primero habría dado aviso y ✓✓.
-        for (part in partsOf(o)) {
+        for ((np, part) in partsOf(o).withIndex()) {
             // 3268: ¿es la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver)
             if (outbox.size() > 0) NetOutbox.receiptOf(part.optString("p"))?.let { mid ->
                 if (outbox.confirmed(c.nx, mid)) { log("Bandeja de salida: $mid confirmado por ${c.nx} (✓✓)"); outboxChanged() }
@@ -834,7 +833,7 @@ class NetBg(
                 if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
                 else onMessage(c.nx, c.name, n, isCall, groupOf(part.optString("p")), part.optInt("cv") == 1)
             }
-            acuse.toca(c.nx, part.optString("p"), n, enDisco)?.let { publishDeliveryAck(c, it) }
+            confirma[np]?.let { publishDeliveryAck(c, it) }
         }
     }
 
