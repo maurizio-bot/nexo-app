@@ -304,7 +304,7 @@ export const BLE_RECEIVE_METHODS = {
         out.e2eOk = true; // 06-12 (seguridad): descifrado de verdad aquí. `payload.e2e` lo puede poner quien manda: no se mira
         out.content = out.data = JSON.stringify(p);
         // Clave distinta de la conocida: retenido (sin mostrar ni confirmar) hasta que el usuario decida
-        if (v === 'hold') { self._quarantine(sender, function() { self._handlePayload(out); }, p.msgId); return null; }
+        if (v === 'hold') { self._quarantine(sender, function() { self._handlePayload(out); }, p.msgId, { t: 'm', a: [out], sk: r.senderKey }); return null; }
         return out;
       }).catch(function(e) {
         // Reintento de uno ya descifrado (tras reiniciar no queda el texto): confirmarlo si se guardó

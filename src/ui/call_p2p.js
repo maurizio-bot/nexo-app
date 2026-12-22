@@ -26,14 +26,25 @@ var OPEN_MS = 20000;      // si el canal no abre en esto, la red no deja la cone
 var DISC_MS = 4000;       // 3300: «disconnected» que no vuelve en esto = cortada (sin esperar el «failed» de ~30 s)
 var CAND_MAX_LEN = 600;   // P2·F2: un candidato más largo se tira
 var CAND_MAX_N = 40;      // P2·F2: candidatos por intento (los que pasen se tiran)
+var REINT_MS = 2000, REINT_MAX = 5; // F-76: repetir una señal que no salió (relés en pausa) mientras el intento siga vivo
 var MAX_BUFFER = 1000000; // el canal va lleno: se descarta (tiempo real: mejor perder un paquete que acumular retraso)
 
 function _rid() { var s = ''; for (var i = 0; i < 4; i++) s += Math.floor(Math.random() * 65536).toString(36); return s; } // id de intento
+// F-76: qué direcciones hay (tipo y v4/v6; nunca la IP): una vez cada una, de los candidatos sueltos y de las líneas del SDP
+function _anota(p, lado, txt) {
+  var s = p[lado] || (p[lado] = new Map());
+  String(txt || '').split(/\r?\n/).forEach(function(l) {
+    var m = /^(?:a=)?candidate:\S+ \d+ (\S+) \d+ (\S+) (\d+) typ (\w+)/i.exec(l.trim());
+    if (m && s.size < 80) s.set(m[1] + m[2] + m[3] + m[4], m[4] + ' ' + (/\.local$/i.test(m[2]) ? 'oculta' : m[2].indexOf(':') >= 0 ? 'v6' : 'v4') + (/^tcp$/i.test(m[1]) ? ' tcp' : ''));
+  });
+}
+function _cuenta(s) { var n = {}; (s || new Map()).forEach(function(k) { n[k] = (n[k] || 0) + 1; }); return Object.keys(n).sort().map(function(k) { return k + ' ×' + n[k]; }).join(', ') || 'ninguna'; }
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 
 export class CallP2P {
   // opts: { signal(nx, o), onMessage(nx, str), onOpen(nx), onDown(nx, why), privacy(), trickle(nx) }
-  constructor(opts) { this.opts = opts || {}; this.peers = new Map(); this.stats = { opened: 0, failed: 0, candSent: 0, candApplied: 0, candDropped: 0 }; }
+  constructor(opts) { this.opts = opts || {}; this.peers = new Map(); this.antes = new Map(); // antes (F-76): candidatos que llegaron antes que su oferta, por contacto
+     this.stats = { opened: 0, failed: 0, candSent: 0, candApplied: 0, candDropped: 0 }; }
 
   // ¿Se puede intentar? (WebView con WebRTC y sin «Usar Tor siempre»)
   enabled() { return !!_RTC() && !(typeof this.opts.privacy === 'function' && this.opts.privacy()); }
@@ -77,7 +88,10 @@ export class CallP2P {
       this.close(nx);
       var p = this._make(nx, 'answer');
       if (!p) return;
+      _anota(p, 'suyas', o.sdp);
+      var antes = (this.antes.get(nx) || new Map()).get(o.a); this.antes.delete(nx);
       p.tr = o.tr === 1 && typeof o.a === 'string' && o.a.length >= 1 && o.a.length <= 32; p.a = typeof o.a === 'string' && o.a.length <= 32 ? o.a : ''; // solo trickle si el otro lo pide (y trae intento)
+      if (antes && p.tr) for (var i = 0; i < antes.length; i++) { this.stats.candDropped--; this._onCand(nx, { a: p.a, c: antes[i] }); }
       p.pc.ondatachannel = function(ev) { if (self.peers.get(nx) !== p) return; p.dc = ev.channel; self._wire(nx, p, p.dc); };
       p.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, p); }).then(function() { return p.pc.createAnswer(); })
         .then(function(a) { return p.pc.setLocalDescription(a); }).then(function() { return p.tr ? null : self._gathered(p); })
@@ -87,7 +101,7 @@ export class CallP2P {
       var q = this.peers.get(nx);
       if (!q || q.role !== 'offer' || q.answered) return;
       if (typeof o.a === 'string' && o.a !== q.a) return; // respuesta de un intento anterior
-      q.answered = true;
+      q.answered = true; _anota(q, 'suyas', o.sdp);
       if (o.tr !== 1) { q.tr = false; q.outq = []; } // el otro no habla trickle: se queda lo de siempre (sin candidatos sueltos)
       q.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, q); }).catch(function(e) { self._fail(nx, q, 'respuesta del otro: ' + (e && e.message)); });
     }
@@ -120,7 +134,8 @@ export class CallP2P {
     var o = { t: t, sdp: p.pc.localDescription.sdp };
     if (p.a) o.a = p.a;
     if (p.tr) o.tr = 1;
-    this.opts.signal(nx, o);
+    _anota(p, 'mias', o.sdp);
+    this._sig(nx, p, o);
     var q = p.outq || []; p.outq = null; p.sent = true;
     for (var i = 0; i < q.length; i++) this._candSend(nx, p, q[i]);
   }
@@ -137,8 +152,23 @@ export class CallP2P {
   }
   _candSend(nx, p, c) {
     if (!this.enabled() || this.peers.get(nx) !== p || (c && (p.nOut = (p.nOut || 0) + 1) > CAND_MAX_N)) return;
-    this.stats.candSent++;
-    this.opts.signal(nx, { t: 'cand', a: p.a, c: c });
+    this.stats.candSent++; if (c) _anota(p, 'mias', c.candidate);
+    this._sig(nx, p, { t: 'cand', a: p.a, c: c });
+  }
+  // F-76 (dueño 22-12: videollamada sin directa): una oferta, respuesta o candidato que no salió se perdía y el intento entero moría. signal
+  // resuelve false si no salió: se repite la MISMA (rep.mid: mismo id, el otro la cuenta una vez) mientras el intento siga sin abrir.
+  _sig(nx, p, o) {
+    var self = this, rep = {}, n = 0, st = this.stats;
+    var vivo = function() { return self.peers.get(nx) === p && !p.open && self.enabled(); };
+    var va = function() {
+      Promise.resolve(self.opts.signal(nx, o, rep)).then(function(r) {
+        if (r !== false || !vivo()) return;
+        if (++n > REINT_MAX) { st.sigLost = (st.sigLost || 0) + 1; return; }
+        st.sigRetry = (st.sigRetry || 0) + 1;
+        setTimeout(function() { if (vivo()) va(); }, (typeof window !== 'undefined' && window.NEXO_P2P_REINT_MS) || REINT_MS);
+      }).catch(function() {});
+    };
+    va();
   }
   // Ya hay remoteDescription de este intento: se aplican los candidatos que llegaron antes
   _remoteSet(nx, p) {
@@ -153,12 +183,21 @@ export class CallP2P {
   }
   // Candidato del otro: solo de ESTE intento, con trickle y sin Tor; formato y tope; nunca antes de la remoteDescription
   _onCand(nx, o) {
-    var p = this.peers.get(nx), c = o.c;
-    var ok = !!p && p.tr && this.enabled() && typeof o.a === 'string' && o.a === p.a && (c === null || (c && typeof c === 'object' && typeof c.candidate === 'string' &&
+    var p = this.peers.get(nx), c = o.c, suyo = !!p && p.tr && o.a === p.a;
+    var ok = this.enabled() && typeof o.a === 'string' && (c === null || (c && typeof c === 'object' && typeof c.candidate === 'string' &&
       c.candidate.length <= CAND_MAX_LEN && c.candidate.indexOf('candidate:') === 0 && (c.sdpMid == null || (typeof c.sdpMid === 'string' && c.sdpMid.length <= 64)) &&
       (c.sdpMLineIndex == null || (typeof c.sdpMLineIndex === 'number' && c.sdpMLineIndex >= 0 && c.sdpMLineIndex < 16))));
+    if (ok && !suyo) { // F-76: aún sin su oferta (repetida, o el relé los desordenó): se guardan, de los 3 últimos intentos, y se aplican con ella
+      if (c && o.a.length >= 1 && o.a.length <= 32) {
+        var m = this.antes.get(nx) || new Map(); this.antes.set(nx, m);
+        var q0 = m.get(o.a) || []; m.set(o.a, q0); if (q0.length < CAND_MAX_N) q0.push(c);
+        if (m.size > 3) m.delete(m.keys().next().value);
+      }
+      ok = false;
+    }
     if (ok && c && (p.nIn = (p.nIn || 0) + 1) > CAND_MAX_N) ok = false; // (el fin no cuenta)
     if (!ok) { this.stats.candDropped++; return; }
+    if (c) _anota(p, 'suyas', c.candidate);
     if (c === null) return; // fin de candidatos del otro: nada que aplicar
     var cand = { candidate: c.candidate, sdpMid: c.sdpMid == null ? null : c.sdpMid, sdpMLineIndex: c.sdpMLineIndex == null ? null : c.sdpMLineIndex };
     if (p.remote) this._candApply(p, cand); else (p.inq = p.inq || []).push(cand);
@@ -182,6 +221,7 @@ export class CallP2P {
       if (self.peers.get(nx) !== p || p.open) return;
       p.open = true; clearTimeout(p.timer); self.stats.opened++;
       console.log('[P2P] Conexión DIRECTA por internet con ' + nx + ' en ' + ((Date.now() - p.t0) / 1000).toFixed(1) + ' s: voz y vídeo directos');
+      self._diag(nx, p);
       if (typeof self.opts.onOpen === 'function') self.opts.onOpen(nx);
     };
     dc.onclose = function() { if (self.peers.get(nx) === p) self._fail(nx, p, 'se cerró'); };
@@ -194,11 +234,18 @@ export class CallP2P {
     try { if (p.dc.bufferedAmount > MAX_BUFFER) return true; p.dc.send(str); return true; } catch (e) { return false; }
   }
 
+  // F-76: para saber por qué no abre (falta de la señal o red que no la deja): direcciones de cada lado y señales perdidas
+  _diag(nx, p) {
+    var st = this.stats;
+    console.log('[P2P] Direcciones con ' + nx + ' (' + (p.role === 'offer' ? (p.answered ? 'contestó la oferta' : 'la oferta sin respuesta') : 'contesté su oferta') + ') mías: ' + _cuenta(p.mias) + ' · suyas: ' + _cuenta(p.suyas) + ' · señales repetidas ' + (st.sigRetry || 0) + ', perdidas ' + (st.sigLost || 0)); // i18n-ok: diagnóstico
+  }
+
   _fail(nx, p, why) {
     if (this.peers.get(nx) !== p) return;
     var was = p.open;
     this.stats.failed++;
     console.warn('[P2P] ' + (was ? 'Se cortó la conexión directa' : 'Sin conexión directa') + ' con ' + nx + ': ' + why + ' → sigue por los relés');
+    if (!was) this._diag(nx, p);
     this.close(nx);
     if (typeof this.opts.onDown === 'function') this.opts.onDown(nx, why, was);
   }

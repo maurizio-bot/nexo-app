@@ -96,7 +96,7 @@ export class Calls {
     // 3156: cambio de red del teléfono (Kotlin watchDefaultNetwork → onNetChange), para la llamada en curso
     try { var plN = _plug(); if (plN && typeof plN.addListener === 'function') plN.addListener('onNetChange', function(ev) { try { self._onNetChange(ev); } catch (e) {} }); } catch (e) {}
     this.p2p = createCallP2P({
-      signal: function(nx, o) { var c = self.call; if (c && c.nx === nx) self._signal(nx, 'rtc', o); },
+      signal: function(nx, o, rep) { var c = self.call; if (c && c.nx === nx) return self._signal(nx, 'rtc', o, rep); }, // F-76: resuelve false si no salió (call_p2p la repite)
       trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
@@ -223,7 +223,11 @@ export class Calls {
     return !!(c && c.video && c.nx === _nid(nexoId));
   }
   // Cada cuánto una imagen de la cámara: por relés 2 s; por Bluetooth 4 s
-  _camSlideMs(link) { return link && String(link).indexOf('net:') === 0 ? 2000 : 4000; }
+  _camSlideMs(link, nx) {
+    if (!link || String(link).indexOf('net:') !== 0) return 4000;
+    var n = this.ble && this.ble.net; // F-76 (c): sin directa, una por segundo si los relés la aguantan
+    return n && nx && typeof n.relesHolgados === 'function' && n.relesHolgados(nx) ? 1000 : 2000;
+  }
   state() { return this.call ? Object.assign({}, this.call, { key: undefined, cryptoKey: undefined, media: undefined }) : null; }
 
   _set(o) {
@@ -232,11 +236,11 @@ export class Calls {
     _emit(this._ev, this.state());
   }
 
-  _signal(nx, op, extra) {
+  _signal(nx, op, extra, rep) { // rep (F-76): { mid } para repetir la misma señal con su id; resuelve false si no salió
     var ble = this.ble, c = this.call;
     var o = Object.assign({ type: 'nexo_call', op: op, id: (c && c.id) || (extra && extra.id), ts: Date.now() }, extra || {});
     if (!ble || typeof ble.sendChatMessage !== 'function') return Promise.resolve();
-    var mid = 'cs' + _hex(6);
+    var mid = (rep && rep.mid) || ('cs' + _hex(6)); if (rep) rep.mid = mid;
     if (op === 'offer') { ble._callOut = ble._callOut || new Set(); ble._callOut.add(mid); if (c) c.offerMid = mid; }
     // 3089 (punto débil: «con la app cerrada el aviso dice "Llamada" también en videollamada»): la oferta de VIDEOllamada lleva por
     // fuera cv:1 (como cl:1), para que el nativo del otro diga «Videollamada entrante» sin poder descifrar la señal
@@ -247,7 +251,7 @@ export class Calls {
     // el nativo del otro no la puede leer; ahora «colgar» del que llama lleva por fuera el id de su oferta (ce), como la oferta lleva
     // cl:1, y el nativo del otro deja de sonar al momento (BgInbox.callEnd / NetBg). Solo el id: el contenido sigue cifrado.
     if (op === 'end' && c && c.dir === 'out' && c.offerMid) { ble._callEndOut = ble._callEndOut || new Map(); ble._callEndOut.set(mid, c.offerMid); if (ble._callEndOut.size > 50) ble._callEndOut.delete(ble._callEndOut.keys().next().value); }
-    var p = ble.sendChatMessage(nx, JSON.stringify(o), mid).catch(function(e) { console.warn('[CALL] Señal ' + op + ' no enviada: ' + (e && e.message)); });
+    var p = ble.sendChatMessage(nx, JSON.stringify(o), mid).catch(function(e) { console.warn('[CALL] Señal ' + op + ' no enviada: ' + (e && e.message)); return false; });
     // Build 2837 (pedido del dueño): una llamada/videollamada tiene que SONAR aunque el otro esté dormido en ahorro de
     // batería. Además del envío local (Bluetooth/Wi-Fi), la OFERTA se publica YA en el buzón de relés, que dispara el
     // «toque» FCM de alta prioridad (net_link._newMsgId reconoce la oferta). Inmediato (no los ~10 s de la red de
@@ -491,7 +495,7 @@ export class Calls {
         onSlidePacket: function(bytes) { if (self.call === c) self._sendPacket(bytes, 's'); },
         wantSlides: function() { return self.call === c && self._slidesLink(c); },
         wantCamSlides: function() { return self.call === c && self._camSlidesLinkOk(self._link(c.nx), c.nx); },
-        camSlideMs: function() { return self._camSlideMs(self._link(c.nx)); },
+        camSlideMs: function() { return self._camSlideMs(self._link(c.nx), c.nx); },
         // Ronda 2769: la imagen del otro se paró: que mande una completa ('k'); estado de mi cámara y micrófono ('c')
         onNeedKey: function() { if (self.call === c) self._sendPacket(new Uint8Array([1]), 'k'); },
         onState: function(s) {
@@ -520,7 +524,7 @@ export class Calls {
     self.stats = { sent: 0, got: 0, bad: 0 }; // por llamada (el diagnóstico de cada una)
     self._set({ state: 'active', startedAt: c.startedAt });
     if (self.ble && typeof self.ble._holdOthers === 'function') { try { self.ble._holdOthers(self); } catch (e) {} } // #222: la otra llamada, en espera sola
-    if (self.lane === 1) _telecom('active');  // parte 2: la saliente por Telecom pasa a activa (la entrante no pasa por aquí: no-op)
+    if (self.lane === 1) _telecom('active', { to: c.nx });  // parte 2: la saliente por Telecom pasa a activa (la entrante no pasa por aquí: no-op)
     console.log('[CALL] En llamada con ' + c.nx + ' (' + c.id + ')');
     if (c.video && self.lane === 1) _pipActive(true); // videollamada → habilitar la miniatura (PiP) al irse de la app
     if (!c.media) self._makeMedia(c);
@@ -808,7 +812,7 @@ export class Calls {
   _finish(reason, notifyPeer) {
     var self = this, c = self.call;
     if (!c) return;
-    if (self.lane === 1) _telecom('end');  // parte 2 (#220: la segunda llamada no pasa por Telecom): cerrar la llamada Telecom saliente (idempotente; no-op si no había)
+    if (self.lane === 1) _telecom('end', { to: c.nx });  // parte 2 (#220: la segunda llamada no pasa por Telecom): cerrar la llamada Telecom saliente (idempotente; no-op si no había)
     self._markDead(c.id);
     try { if (self.ble && self.ble.calidad) self.ble.calidad.llamadaFin(c.nx); } catch (eQ) {}
     self._dropOffer(c.offerMid);

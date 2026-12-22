@@ -260,7 +260,7 @@ export const ackResume = {
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
-        if (v === 'hold') { self._hold(from, go, msgId); return; }
+        if (v === 'hold') { self._hold(from, go, msgId, { t: 'c', a: [senderId, r.text, meta, deviceId], sk: r.senderKey }); return; }
         go();
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, msgId || meta.msgId, null, false) === 'drop') { if (done) done(false); } else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; }
@@ -370,7 +370,7 @@ export const ackResume = {
         delete dm.xs;
         var fin = done; done = null; // S-29: el ✓✓ final, con el archivo en el disco
         var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, fin, true); };
-        if (v === 'hold') { self._hold(from, go, fileId); return; }
+        if (v === 'hold') { self._hold(from, go, fileId, { t: 'f', a: [r[0].b64, dm], sk: r[0].senderKey }); return; }
         go();
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
