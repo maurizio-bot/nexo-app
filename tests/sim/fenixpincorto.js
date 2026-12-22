@@ -33,7 +33,7 @@ const { importSrc } = require('./srcmod');
   // ---------- C2–C5: la hoja ----------
   const { JSDOM } = require('jsdom');
   const dom = new JSDOM('<!doctype html><body></body>');
-  global.window = global; global.document = dom.window.document;
+  global.window = global; global.document = dom.window.document; global.addEventListener = () => {}; global.removeEventListener = () => {}; global.dispatchEvent = () => true; // (la hoja carga módulos que escuchan eventos)
   const llamadas = []; let estado = { active: true, n: 1, eligible: 1 };
   global.bleInterface = { fenix: { status: () => estado, setPin: async (pin, o) => { llamadas.push({ pin, ok: !!(o && o.ok === true) }); return true; } } };
   const log0 = console.log, registro = []; console.log = (...a) => registro.push(a.join(' ')); console.warn = (...a) => registro.push(a.join(' '));
@@ -97,4 +97,4 @@ const { importSrc } = require('./srcmod');
   const sp = f.slice(f.indexOf('async setPin(pin, o)'), f.indexOf('async setPin(pin, o)') + 700);
   ok('C10_nucleo_no_traba', sp.length > 100 && !/fxPinCorto/.test(sp));
   fin();
-})().catch((e) => { console.log('FENIXPINCORTO ' + JSON.stringify({ prueba: 'fenixpincorto', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) })); process.exit(1); });
+})().catch((e) => { process.stdout.write('FENIXPINCORTO ' + JSON.stringify({ prueba: 'fenixpincorto', resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 500) }) + '\n'); process.exit(1); });
