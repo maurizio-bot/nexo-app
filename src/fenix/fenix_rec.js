@@ -314,7 +314,7 @@ export var fenixRecMixin = {
         return self._openRec(o.d, from).then(function(r) { return r && self._onRecoveryPiece(r.obj, from, { net: true, s: r.s }); });
       }
       // Fénix Entorno fase 2 (07-12): pregunta al teléfono de siempre, su «sí»/veto y el anuncio de su llave del veto
-      if (/^f[cyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
+      if (/^f[scyvw]$/.test(o.k || '') && self.ent && o.p && typeof o.p === 'object') return self.ent.handle({ type: o.k, r: o.p }, 'net:' + from);
       if ((o.k === 'fa' || o.k === 'fn') && self.aviso && o.p && typeof o.p === 'object') return self.aviso.handle(Object.assign({}, o.p, { type: o.k }), 'net:' + from, { net: true, mailbox: true });
     }).catch(function(e) { console.warn('[FENIX] Buzón: ' + (e && e.message)); });
   },
@@ -488,7 +488,8 @@ export var fenixRecMixin = {
         if (given[g] || g === self.me() || a > 0 || (a < 0 && now + a < NET_RETRY_MS)) return;
         r.askedNet[g] = now;
         r.pk = pk;
-        net.sendFenix(g, { k: 'fq', rid: r.rid, pk: pk, o: o }).then(function() {
+        net.sendFenix(g, Object.assign({ k: 'fq', rid: r.rid, pk: pk, o: o }, self.ent ? self.ent.askExtra(r) : null)).then( // SEG-0: con lo del registro, como de cerca (sin eso el guardián no daba fe)
+          function() {
           console.log('[FENIX] Pido por internet a ' + g + ' que confirme la cuenta ' + o);
           self._recoveryEvent('asking');
         }, function(e) { if (r.askedNet[g] === now) r.askedNet[g] = -now; console.warn('[FENIX] Petición por internet a ' + g + ' no salió: ' + (e && e.message) + ' (reintento)'); });
@@ -923,7 +924,7 @@ export var fenixRecMixin = {
     if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
     await this._saveState();
     // Fase 3 punto 5: la cuenta se usa YA; durante 24 h (3+ trozos) o 48 h (1–2) los contactos ven el aviso con «No fue él»
-    if (this.aviso) await this.aviso.onRestored(acc, now, fxAvisoMs(acc.n));
+    if (this.aviso) await this.aviso.onRestored(acc, now, fxAvisoMs(acc.n), keepNew || acc.feOnly ? e2eMyPublicKey() : null);
     try { window.dispatchEvent(new CustomEvent('nexo:fenix:restored', { detail: { nexoId: acc.nexoId, contacts: contacts.length } })); } catch (e) {}
   },
 };
