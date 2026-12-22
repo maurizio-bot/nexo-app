@@ -68,6 +68,17 @@ const LOG = console.log;
   BL.BLE_LINK_METHODS._onNetRequest.call({}, { id: RID, pk: 'x', idk: true, sgOk: false, fr: true, kind: 'req' });
   console.warn = wprev;
   ok('Q10_descarte_por_reloj_con_motivo', wl.some((l) => /firma no vale \(fuera de 7 d.*descartada/.test(l)), wl.join('|'));
+  // SEG-E (req-3): el nombre y los datos van firmados. Quien conozca el ID puede abrir lo que va sin sellar, cambiar el nombre y volver a dejarlo
+  M._sgReset(); got.length = 0;
+  const p11 = await mk(0);
+  await R._onReq(await reenc(p11, (o) => { o.name = 'Mamá'; }));
+  ok('Q11_nombre_cambiado_no_entra', got.length === 0, 'n=' + got.length + ' ' + (got[0] && got[0].name));
+  await R._onReq(p11); ok('Q12_la_buena_entra_con_su_nombre', got.length === 1 && got[0].name === 'Ana' && got[0].sgOk === true, 'n=' + got.length);
+  M._sgReset(); got.length = 0; // (versión de antes: solo la firma req-2; y quien le quite la nueva no deja fuera a la buena)
+  await R._onReq(await reenc(p11, (o) => { delete o.sg3; o.name = 'Otra'; }));
+  ok('Q13_version_de_antes_entra', got.length === 1 && got[0].sgOk === true, 'n=' + got.length);
+  await R._onReq(p11); ok('Q14_la_firmada_entera_corrige_el_nombre', got.length === 2 && got[1].name === 'Ana', 'n=' + got.length);
+  await R._onReq(p11); ok('Q15_y_repetida_se_ignora', got.length === 2, 'n=' + got.length);
   Date.now = real; console.warn = w0; console.log = l0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   LOG('S21REQ ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
