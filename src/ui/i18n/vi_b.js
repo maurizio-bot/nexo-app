@@ -765,6 +765,7 @@ export default {
   prof_photoq_alta: "Cao",
   prof_photoq_ahorro: "Tiết kiệm dữ liệu",
   vis_off_aviso: "Dịch vụ đang tắt: khi đóng ứng dụng bạn sẽ không nhận tin nhắn cho đến khi mở Nexbeat hoặc bật lại.",
+  est_vid_crudo: "Không xóa được vị trí và mẫu điện thoại khỏi video này: video có thể còn chứa chúng. Vẫn đăng?",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "Không đọc được dữ liệu đã lưu",
   lock_atrest_lost_body: "Khóa mã hóa dữ liệu đã lưu trên điện thoại này đã bị mất. Cho đến khi bạn chọn, tin nhắn mới vẫn hiển thị nhưng không được lưu trên điện thoại. Bạn có thể thử lại hoặc bắt đầu lại; nếu bắt đầu lại, dữ liệu đã lưu trước đó sẽ không đọc được nữa.",
