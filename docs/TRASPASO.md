@@ -7,10 +7,10 @@
 - Contenedor nuevo: npm ci en raíz y tests/sim, `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties; Maven puede dar 429: repetir con espera
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F28-22dic session_011rdCWXHCiaZGJwEz78EYA7, archivada 22-12) · sucesora: F29-22dic
-- PRIMERO: rev/7991bb3 (claude/f76-f29 @ 7991bb351 = F-76 + F-29 + F-77), run 51192262406, lanzado 22:58 UTC, unos 25 a 45 min. Verde → `subir.js publicar 7991bb3`, comprobar la APK, filas a hecha, avisar a coordinación. En local, tras juntar la 3693, solo se corrió callp2p.js (verde).
-- F-76b: Worker hecho en claude/f76b-paso-worker (sin CI; verde turnpaso.js). El corte por GB reales no tuvo lectura en frío. Tras publicar F-76: juntar, hacer la parte de call_p2p.js (contrato en su fila), y avisar a coordinación, que le pasa a Mau los pasos del README.
-- F-77: rojo de estadosbig explicado en su fila; no era D-8.
-- F-69, F-70 y F-75b son de S. Después: D-8b (tras F-76) → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree.
+## F (F29-22dic session_011rdCWTS7djon9utHhJjKHA, releva 23-12) · sucesora: F30, la abre coordinación
+- F-76 + F-29 + F-77: 7991bb3 en NEXOCHAT (6b91300). Falta ver su APK en releases (a las 00:05 UTC la última era la 3693) y poner las tres filas en hecha.
+- PRIMERO: F-76b terminada en local, claude/f76b-app @ 23c8efe, sin CI. Cuando coordinación dé el turno (antes va S): juntar NEXOCHAT, callp2p.js y turnpaso.js en verde, `subir.js revisar`. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
+- `subir.js publicar` se le negó a F29 por permiso: el sha verde se manda a coordinación.
+- F-69, F-70 y F-75b son de S. Después: D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree; `git fetch` en comando aparte antes del push. Esta línea de sesiones no puede usar send_later ni create_session.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
