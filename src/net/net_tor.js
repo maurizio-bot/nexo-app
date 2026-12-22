@@ -91,7 +91,12 @@ export const netTor = {
     this.state.tor = !!on; this._saveState();
     var pl = _plugin();
     if (!on && pl && typeof pl.torStop === 'function') { this._torNeeded = false; pl.torStop().catch(function() {}); this.tor.ready = false; this.tor.onion = ''; this.peers.forEach(function(p) { p.torUp = p.torOk = false; }); }
-    else { this.tor.triedAt = 0; this.tick(); }
+    else {
+      this.tor.triedAt = 0;
+      // SEG-L: con Tor ya en marcha (lo pidió una llamada o un archivo) el teléfono no se enteraba de «siempre»: su escucha y el actualizador salían directos
+      if (on && (this.tor.ready || this.tor.starting) && pl && typeof pl.torStart === 'function') Promise.resolve(pl.torStart({ nexoId: this.me(), always: true })).catch(function() {});
+      this.tick();
+    }
     // 13A: al cambiar «Usar Tor siempre», las conexiones a los relés se rehacen por el camino que toca (Tor o directo)
     var self = this;
     this.relays.forEach(function(r, u) { if (!r.gw && r.ws) { try { self._dropDead(u, r, 'cambio de camino (Tor)'); } catch (e) {} } });

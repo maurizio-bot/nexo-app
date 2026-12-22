@@ -57,8 +57,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
                 if (!NX.matches(from)) return null
                 // SEG-I (22-12): sin msgId no hay sello que comprobar. Una llamada suelta (nexo_call / nexo_gcall) nunca viaja así por
                 // Bluetooth (va en un mensaje sellado): no vale de nadie; lo demás, tampoco de un contacto cuya clave tenemos
-                if (mid.isEmpty()) return if (o.optString("type").startsWith("nexo_")) false else if (sign("msg||$from|${me.lowercase()}") == null) null else false
-                val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return null
+                val suelta = o.optString("type").startsWith("nexo_")
+                if (mid.isEmpty()) return if (suelta || sign("msg||$from|${me.lowercase()}") != null) false else null
+                val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return if (suelta) false else null
                 val sl = o.optString("sl")
                 sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8))
             } catch (e: Throwable) { false }
