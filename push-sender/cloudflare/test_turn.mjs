@@ -14,7 +14,7 @@ globalThis.fetch = async (url, init) => {
     cf.push({ url, auth: new Headers(init.headers).get('Authorization'), body: init.body ? JSON.parse(init.body) : null });
     if (cfModo === 'cae') throw new TypeError('sin red');
     if (cfModo === 'mal') return Response.json({ error: 'llave SECRETO-API' }, { status: 401 });
-    if (url.endsWith('/revoke')) return new Response(null, { status: 204 });
+    if (url.endsWith('/revoke')) return new Response(null, { status: cfModo === 'ya' ? 404 : 204 });
     return Response.json({ iceServers: [
       { urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.cloudflare.com:53'] },
       { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turn:turn.cloudflare.com:53?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: 'u/' + (++nU), credential: 'c' + nU }] }, { status: 201 });
@@ -29,7 +29,8 @@ function fakeNs() {
   } };
 }
 const nuevo = (mas) => Object.assign({ SA_B64, WAKE_KEY, WAKE_GUARD: fakeNs(), TURN_KEY_ID: 'llave1', TURN_API_TOKEN: 'SECRETO-API' }, mas);
-const post = async (env, body) => { const r = await worker.fetch(new Request('https://w.test/', { method: 'POST', body: JSON.stringify(body) }), env); const t = await r.text(); return { status: r.status, t, body: JSON.parse(t) }; };
+let espera = 0; const ctx = { waitUntil: () => { espera++; } };
+const post = async (env, body) => { const r = await worker.fetch(new Request('https://w.test/', { method: 'POST', body: JSON.stringify(body) }), env, ctx); const t = await r.text(); return { status: r.status, t, body: JSON.parse(t) }; };
 // Un teléfono consigue su sello y su llave como en la vida real: los recibe por FCM
 async function telefono(env, n) { await post(env, { seal: 'fcm-token-' + n + '-' + 'x'.repeat(140) }); const d = sent.pop().data; return { s: d.s, k: d.k }; }
 async function mac(k, msg) {
@@ -67,10 +68,6 @@ r.tope_por_telefono = cods[0] === 200 && cods.at(-1) === 429 && (await pide(e2, 
 const e3 = nuevo({ TURN_MAX_GB: '10' }), m = [];
 for (let i = 0; i < 6; i++) m.push((await pide(e3, await telefono(e3, 'M' + i))).status);
 r.tope_del_mes = m.join() === '200,200,200,200,429,429';
-// un valor mal puesto o por encima de lo gratis no quita el tope
-const e3b = nuevo({ TURN_MAX_GB: '999999' }); let dadas = 0;
-for (let i = 0; i < 420; i++) if ((await pide(e3b, await telefono(e3b, 'G' + i))).status === 200) dadas++;
-r.tope_no_se_puede_quitar = dadas > 100 && dadas * 2.5 <= 800;
 // 5) al colgar se anula la credencial y se devuelve lo no usado, una sola vez y solo a su dueño
 const e4 = nuevo({ TURN_MAX_GB: '2.5' }), E = await telefono(e4, 'E'), F = await telefono(e4, 'F');
 const u = ((await pide(e4, E)).body.iceServers || []).map((x) => x.username).find(Boolean) || '';
@@ -102,6 +99,32 @@ const e6 = nuevo({ TURN_API_TOKEN: undefined }), H = await telefono(e6, 'H');
 r.sin_secreto_503 = (await pide(e6, H)).status === 503;
 r.sin_guardian_503 = (await pide(Object.assign({}, e6, { TURN_API_TOKEN: 'x', WAKE_GUARD: undefined }), H)).status === 503;
 r.toque_sigue = (await post(e6, { to: H.s })).status === 200;
+// 9) lectura en frío: el valor del tope mal puesto o en 0 CORTA (no lo deja en el máximo)
+r.tope_cero_corta = true;
+for (const v of ['0', '-1', '300 GB', '300,5', '']) { const e = nuevo({ TURN_MAX_GB: v }); if ((await pide(e, await telefono(e, 'Z'))).status !== 503) r.tope_cero_corta = false; }
+// 10) los fallos de Cloudflare no gastan el cupo del día del teléfono
+const e7 = nuevo(), I = await telefono(e7, 'I'); cfModo = 'mal'; for (let i = 0; i < 30; i++) await pide(e7, I); cfModo = 'bien';
+r.fallos_no_gastan_cupo = (await pide(e7, I)).status === 200;
+// 11) reloj adelantado y luego corregido; y pedir y colgar en el mismo segundo
+const e8 = nuevo(), J = await telefono(e8, 'J'); await pide(e8, J, ahora + 500);
+const tsJ = ++reloj, j2 = await pide(e8, J, tsJ), uJ = ((j2.body.iceServers || []).find((x) => x.username) || {}).username || '';
+r.reloj_corregido = j2.status === 200;
+r.colgar_mismo_segundo = (await post(e8, { turnEnd: J.s, ts: tsJ, u: uJ, m: await mac(J.k, 'nexo-turn-e1|' + tsJ + '|' + uJ) })).status === 200;
+// 12) si Cloudflare dice que esa credencial ya no existe, cuenta como anulada; y la petición termina aunque el teléfono corte
+const e9 = nuevo({ TURN_MAX_GB: '2.9' }), L = await telefono(e9, 'L'); espera = 0; await pide(e9, L); r.termina_aunque_corte = espera >= 1;
+cfModo = 'ya'; r.ya_anulada_vale = (await acaba(e9, L, 'u/' + nU)).status === 200; cfModo = 'bien';
+r.ya_anulada_devuelve = (await pide(e9, L)).status === 200;
+// 13) vivas a la vez por teléfono, y cupo del día aunque se vayan anulando
+const e10 = nuevo(), N = await telefono(e10, 'N'); let vivas = 0; for (let i = 0; i < 8; i++) if ((await pide(e10, N)).status === 200) vivas++;
+r.pocas_vivas = vivas === 4;
+const O = await telefono(e10, 'O'); let dia = 0; for (let i = 0; i < 25; i++) { if ((await pide(e10, O)).status !== 200) break; dia++; await acaba(e10, O, 'u/' + nU); }
+r.cupo_del_dia = dia === 20;
+// 14) un día no se lleva el mes (80 GB al día entre todos) y el tope del mes nunca pasa de 800 GB, se ponga lo que se ponga
+const real = Date.now, d0 = Date.UTC(2027, 2, 1, 1); let t = d0; Date.now = () => t;
+const e11 = nuevo({ TURN_MAX_GB: '999999' }), porDia = [];
+for (let d = 0; d < 12; d++) { t = d0 + d * 86400000; let k = 0; for (let i = 0; i < 34; i++) if ((await pide(e11, await telefono(e11, d + 'G' + i), t / 1000)).status === 200) k++; porDia.push(k); }
+Date.now = real;
+r.tope_del_dia = porDia[0] === 32; r.tope_no_se_puede_quitar = porDia.reduce((a, b) => a + b, 0) === 320;
 const ok = Object.values(r).every((v) => v === true);
 console.log('TURN ' + JSON.stringify(Object.assign(r, { resultado: ok ? 'OK' : 'FALLO' })));
 process.exit(ok ? 0 : 1);
