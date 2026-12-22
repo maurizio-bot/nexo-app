@@ -14,28 +14,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
-- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
 </es-419>
 <it-IT>
-- Se il telefono tarda a leggere i dati salvati all'apertura, non si perdono più chat archiviate, avvisi senza testo, impostazioni di blocco e screenshot, i tuoi stati e i vocali ascoltati.
-- Lo stesso per i dati di recupero dell'account: un telefono rifiutato con «Non è stato lui» resta rifiutato.
+- Recuperare l'account funziona anche con contatti lontani, e con un solo contatto più il tuo PIN. Tutti vedono l'avviso, e «Non è stato lui» rifiuta quel telefono.
+- Passare l'account a un altro telefono chiede sempre impronta o PIN.
+- Uno sconosciuto vicino non può più far squillare una chiamata col nome di un contatto.
+- Con «Usa sempre Tor» anche gli aggiornamenti passano da Tor.
 </it-IT>
 <en-US>
-- If the phone is slow to read saved data when the app opens, you no longer lose archived chats, alerts without text, lock and screenshot settings, your statuses or which voice notes you played.
-- Same for account recovery data: a phone rejected with “It wasn't them” stays rejected.
+- Recovering your account now works with contacts who are far away, and with a single contact plus your PIN. Everyone sees the notice, and “It wasn't them” rejects that phone.
+- Moving your account to another phone always asks for your fingerprint or PIN.
+- A stranger nearby can no longer make a call ring under a contact's name.
+- With “Always use Tor”, updates go through Tor too.
 </en-US>
 <pt-BR>
-- Se o celular demora a ler os dados salvos ao abrir o app, você não perde mais conversas arquivadas, avisos sem texto, ajustes de bloqueio e capturas, seus status nem os áudios já ouvidos.
-- O mesmo com os dados de recuperação da conta: um celular rejeitado com “Não foi ele” continua rejeitado.
+- Recuperar a conta funciona também com contatos distantes, e com um só contato mais o seu PIN. Todos veem o aviso, e “Não foi ele” rejeita aquele celular.
+- Passar a conta para outro celular sempre pede sua digital ou PIN.
+- Um desconhecido por perto não consegue mais fazer tocar uma chamada com o nome de um contato.
+- Com “Usar sempre o Tor”, as atualizações também vão pelo Tor.
 </pt-BR>
 <fr-FR>
-- Si le téléphone tarde à lire les données enregistrées à l'ouverture, vous ne perdez plus discussions archivées, alertes sans texte, réglages de verrouillage et de captures, statuts ni vocaux écoutés.
-- Idem pour la récupération du compte : un téléphone refusé avec « Ce n'était pas lui » reste refusé.
+- Récupérer votre compte marche aussi avec des contacts éloignés, et avec un seul contact plus votre PIN. Tous voient l'avis, et « Ce n'était pas lui » refuse ce téléphone.
+- Transférer le compte demande toujours l'empreinte ou le PIN.
+- Un inconnu proche ne peut plus faire sonner un appel au nom d'un contact.
+- Avec « Toujours utiliser Tor », les mises à jour passent aussi par Tor.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3654 (22-12-2026)
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 
 ### APK 3652 (22-12-2026)
 - Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
