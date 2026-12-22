@@ -165,7 +165,7 @@ async function alternar(t, min) { for (let i = 0; i < min; i++) { await advance(
   await advance(15000);
   r.N7_num = { puentes: s7.o.puentes, apartados_antes: s7.o.apartados, reales_abiertos_15s: reales(t).length,
     reintentados_15s: SANOS.filter((u, i) => (t.m.intentos[u] || 0) > s7.o.antes[i]).length };
-  r.N7 = s7.o.puentes === 2 && s7.o.reales === 0 && r.N7_num.reintentados_15s === SANOS.length && r.N7_num.reales_abiertos_15s === SANOS.length;
+  r.N7 = s7.o.puentes === 2 && s7.o.reales === 0 && r.N7_num.reintentados_15s === SANOS.length && r.N7_num.reales_abiertos_15s >= SANOS.length; // los de siempre (y el de reserva, si entró)
   // N8: lo mismo sin aviso de cambio de red
   s7 = await sinInternetConPuentes(NetLink); t = s7.t;
   await advance(20000);
