@@ -6,10 +6,16 @@ const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusL
 const pem = '-----BEGIN PRIVATE KEY-----\n' + Buffer.from(new Uint8Array(await crypto.subtle.exportKey('pkcs8', kp.privateKey))).toString('base64') + '\n-----END PRIVATE KEY-----\n';
 const SA_B64 = JSON.stringify({ client_email: 'x@nexo-7994a.iam.gserviceaccount.com', private_key: pem });
 const WAKE_KEY = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
-const sent = [], cf = []; let cfModo = 'bien', nU = 0;
+const sent = [], cf = [], gql = []; let gb = null; let cfModo = 'bien', nU = 0;
 globalThis.fetch = async (url, init) => {
   url = String(url);
   if (url.includes('oauth2')) return Response.json({ access_token: 'at' });
+  if (url === 'https://api.cloudflare.com/client/v4/graphql') {
+    gql.push({ auth: new Headers(init.headers).get('Authorization'), body: JSON.parse(init.body) });
+    if (gb === 'cae') throw new TypeError('sin red');
+    if (gb === 'error') return Response.json({ data: null, errors: [{ message: 'no autorizado LECTURA' }] });
+    return Response.json({ data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: gb === null ? [] : [{ sum: { egressBytes: gb * 1e9 } }] }] } }, errors: null });
+  }
   if (url.startsWith('https://rtc.live.cloudflare.com/')) {
     cf.push({ url, auth: new Headers(init.headers).get('Authorization'), body: init.body ? JSON.parse(init.body) : null });
     if (cfModo === 'cae') throw new TypeError('sin red');
@@ -125,6 +131,29 @@ const e11 = nuevo({ TURN_MAX_GB: '999999' }), porDia = [];
 for (let d = 0; d < 12; d++) { t = d0 + d * 86400000; let k = 0; for (let i = 0; i < 34; i++) if ((await pide(e11, await telefono(e11, d + 'G' + i), t / 1000)).status === 200) k++; porDia.push(k); }
 Date.now = real;
 r.tope_del_dia = porDia[0] === 32; r.tope_no_se_puede_quitar = porDia.reduce((a, b) => a + b, 0) === 320;
+// 15) corte por consumo REAL (secreto de lectura opcional)
+const lee = { TURN_USAGE_TOKEN: 'LECTURA', TURN_ACCOUNT_ID: 'cuenta1' }, da = async (e, n) => (await pide(e, await telefono(e, n))).status;
+let base = Date.now(); Date.now = () => base; const pasa = (s) => { base += s * 1000; reloj += s; };
+gql.length = 0; await da(nuevo(), 'R0'); r.sin_secreto_no_consulta = gql.length === 0;
+const e12 = nuevo(lee); gb = null; const c0 = await da(e12, 'R1');
+r.consulta_bien_hecha = c0 === 200 && gql.length === 1 && gql[0].auth === 'Bearer LECTURA' && gql[0].body.variables.cuenta === 'cuenta1' && /egressBytes/.test(gql[0].body.query);
+pasa(90); gb = 799; const c1 = await da(e12, 'R2'); pasa(90); gb = 800; const c2 = await da(e12, 'R3');
+r.corta_con_lo_real = c1 === 200 && c2 === 429;
+pasa(90); gb = 'cae'; r.sigue_cortado_si_falla = (await da(e12, 'R4')) === 429;
+pasa(90); gb = 10; r.vuelve_al_bajar = (await da(e12, 'R5')) === 200;
+// sin dato (falla o no autorizado) manda el tope estimado, nunca sin tope
+r.sin_dato_manda_lo_estimado = true;
+for (const g of ['cae', 'error']) { gb = g; const e = nuevo(Object.assign({ TURN_MAX_GB: '5' }, lee)), x = []; for (let i = 0; i < 3; i++) x.push(await da(e, 'S' + i)); if (x.join() !== '200,200,429') r.sin_dato_manda_lo_estimado = false; }
+gb = 1; const e13 = nuevo(Object.assign({ TURN_MAX_GB: '5' }, lee)), y = []; for (let i = 0; i < 3; i++) y.push(await da(e13, 'T' + i));
+r.lo_estimado_sigue_mandando = y.join() === '200,200,429';
+// el reloj del servicio anula también las credenciales VIVAS al llegar al tope; por debajo no toca nada
+const tic = async (e) => { if (worker.scheduled) await worker.scheduled({}, e, ctx); };
+const e14 = nuevo(lee), P = await telefono(e14, 'P'), Q = await telefono(e14, 'Q'); gb = 1; await pide(e14, P); const uP = 'u/' + nU; await pide(e14, Q); const uQ = 'u/' + nU;
+await acaba(e14, P, uP); n = cf.length; pasa(300); await tic(e14); r.reloj_no_toca_por_debajo = cf.length === n;
+pasa(300); gb = 801; cfModo = 'cae'; await tic(e14); cfModo = 'bien'; n = cf.length; pasa(300); await tic(e14);
+r.reloj_anula_las_vivas = cf.length === n + 1 && cf[n].url.endsWith(encodeURIComponent(uQ) + '/revoke');
+n = cf.length; pasa(300); await tic(e14); r.reloj_no_repite = cf.length === n;
+Date.now = real;
 const ok = Object.values(r).every((v) => v === true);
 console.log('TURN ' + JSON.stringify(Object.assign(r, { resultado: ok ? 'OK' : 'FALLO' })));
 process.exit(ok ? 0 : 1);
