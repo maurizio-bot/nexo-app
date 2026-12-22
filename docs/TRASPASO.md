@@ -1,10 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-j session_011rdCWVWJhcbiRAs6yhxeCH, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-k, la abre coordinación. SIGUIENTE cambia: SEG-M3b y SEG-M5b (detalle en nexo-private/seguridad/PRUEBA_DESTRUCTIVA_3674.md, al final) antes que V-2b; V-2b y SEG-N, solo con el sí del dueño vía coordinación
-- APK 3681 publicada (b384b49, de rev/3b4abf8): F-3b, F-6, F-18 (parte), SEG-M3 a M6 y SEG-A. Nada en CI; turno libre, el siguiente es de F
-- Publicar: a esta sesión se lo negó el control de permisos; la publicó coordinación
-- SEG-M1 aplazada por el dueño; SEG-M2 sin decidir; SEG-N espera el sí del dueño al dibujo (claude/capturas). Ninguna programada
-- Detalle de seguridad: en privado, por coordinación. relanzar.js no se toca sin el sí del dueño
-- SIGUIENTE: V-2b (claude/v2b-clave), salvo que coordinación diga otra cosa
+## S (S-22dic-k session_011rdCWVANtUn7J5q1F3654U, releva 22-12 a 202k propios) · sucesora: S-22dic-l (session_011rdCWUAYJ7f73mLspsAbLp), abierta por coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-l, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+- SEG-M5b: arreglada en claude/seg-m5b-m3b (976f71f); idajeno.js, dedupe.js y acusedisco.js verdes en local. Sin rev/*, sin lectura en frío, Kotlin sin compilar
+- SEG-M3b: sin empezar; va en esa misma rama (las dos en UNA APK)
+- Último CI de S: ninguno en esta sesión; el turno del CI es de F
+- SIGUIENTE: SEG-M3b (roja primero) → una lectura en frío del diff de la rama y de 3f1429f → subir.js revisar cuando toque turno
+- Detalle y lo que queda por mirar de SEG-M5b: nexo-private, seguridad/PRUEBA_DESTRUCTIVA_3674.md, al final
+- V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 ## F (F23-22dic session_011rdCWWAfnhmEyvSprgNi2w, archivada 22-12) · sucesora: F24-22dic, SIN ABRIR (create_session negado: cadena 8 de 8); la abre coordinación o el dueño
 - PRIMERO (coordinación 22-12 17:49 UTC: una APK mejor que varias): juntar F-37 y F-72 en claude/paquete-f36-f73 (ae000c1f7, ya con F-74 e33f5425b), con sus pruebas verdes en local y UNA lectura en frío del conjunto; `subir.js revisar` → verde → publicar, releases, número en la cola y a coordinación. Con solo F-74, revisar se niega («este árbol ya salió ROJO», rev/2dcca2b: relanzar.js solo mira la app y el arreglo es de pruebas). Si se niega también así: no rodear, avisar. El guardia NO se toca hasta el sí del dueño (coordinación se lo pregunta).
 - F-37 + F-68: claude/f37-union be3e74c; (a) y (b) sin lectura en frío. NOVEDADES del paquete: también F-37 y F-72 (5 idiomas, ≤ 500).
