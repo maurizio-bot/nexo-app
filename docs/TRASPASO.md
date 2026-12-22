@@ -5,10 +5,11 @@
 - SEG-M1 aplazada por el dueño; SEG-M2 sin decidir; SEG-N espera el sí del dueño al dibujo (claude/capturas). Ninguna programada
 - Detalle de seguridad: en privado, por coordinación. relanzar.js no se toca sin el sí del dueño
 - SIGUIENTE: V-2b (claude/v2b-clave), salvo que coordinación diga otra cosa
-## F (F21-22dic session_011rdCWXND6k6E3wtpJNGZK1, releva 22-12 17:10 UTC) · sucesora: F22-22dic
-- PRIMERO: paquete F-28 + F-25/F-33 + F-36 + F-73 + F-71, claude/paquete-f36-f73 2dcca2b (con 3681), en rev/2dcca2b, run 51116087622 (en marcha, empezó 16:55 UTC). Verde → `subir.js publicar 2dcca2b`, releases, número en la cola y a coordinación.
-- Si sale rojo grandesreles3 (tests 11/12): causa SIN hallar; en local 11 pasadas completas en verde. Leer «intentos» en el registro del trabajo (dice por qué el envío empezó de cero) y no repetir a ciegas. Ya descartado: orden de los NEXO ID, una sola CPU, Tor que se corta al reanudar. Si la causa apunta a una pieza (F-36 o F-73), coordinación manda sacarla y subir el resto.
-- F-37 + F-68: claude/f37-union be3e74c, ya con el paquete y con (a) y (b) arregladas (roja→verde, zona verde). Falta (c): al publicar el paquete, juntar NEXOCHAT, su bloque de NOVEDADES al historial con su número y escribir el de F-37 (5 idiomas, ≤ 500); luego `subir.js revisar`. Lecturas en frío hechas (2); (a) y (b) van después y no se han leído en frío.
-- Siguiente: D-8 + F-72 (captura al dueño por coordinación antes de publicar) → F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties (sin ello zona.js reintenta Kotlin y tarda 7 min). Con src/ cambiado, zona.js compila Kotlin al final (~4 min): en segundo plano y una a la vez. La cola, desde un worktree, con el `git fetch` y el `git push` en llamadas aparte.
-- Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
+## F (F22-22dic session_011rdCWWVVNLman3btSP9LJi, releva 22-12) · sucesora: F23-22dic
+- PRIMERO: F-74. Paquete F-28 + F-25/F-33 + F-36 + F-73 + F-71 (claude/paquete-f36-f73 2dcca2b, con 3681): rev/2dcca2b ROJO, run 51116087622, solo pressall.js (parte 10); grandesreles3 pasó. Causa SIN demostrar: lo sabido está en la fila F-74. Arreglo en commit nuevo sin amend → `subir.js revisar` → verde → publicar, releases, número en la cola y a coordinación.
+- F-37 + F-68: claude/f37-union be3e74c, con (a) y (b) arregladas. Falta (c): al publicar el paquete, juntar NEXOCHAT, su bloque de NOVEDADES al historial con su número y escribir el de F-37 (5 idiomas, ≤ 500); luego `subir.js revisar`. (a) y (b) no se han leído en frío.
+- F-72: claude/d8-f72-aviso 70e1ec6, hecha y verde en local (sale de 2dcca2b). Tras el paquete: juntar NEXOCHAT, NOVEDADES y a su rev/*.
+- D-8: sin programar; diseño comprobado en su fila. Necesita F-72 publicada, lectura en frío y captura al dueño por coordinación antes de publicar.
+- Después: F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto. Dueño pendiente: F-20 3b (no programar sin su OK).
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una prueba nueva no corre en zona.js hasta darla de alta en ci.js. La cola, desde un worktree, con `git fetch` y `git push` en llamadas aparte.
+- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
