@@ -184,7 +184,12 @@ class NostrRelay {
         const sub = m[1], filters = m.slice(2);
         if (this.opts.authRequired && !ws.authed.size) { send(['CLOSED', sub, 'auth-required: identifícate para leer mensajes privados']); return; }
         ws.subs.set(sub, filters);
-        const list = this.events.filter((ev) => !this._expired(ev, now) && filters.some((f) => this._match(f, ev)) && this._canRead(ws, ev) && !this._hidden(ws, ev));
+        // F-25 (cursorrele.js): reqLog = cada REQ recibido (quién, cuándo, filtros); y `limit` como NIP-01: los N más recientes de lo guardado
+        (this.reqLog = this.reqLog || []).push({ tag: ws.tag || '', at: Date.now(), filters: filters });
+        const lim = (f) => (this.opts.honraLimit && f && typeof f.limit === 'number' && f.limit >= 0 ? f.limit : Infinity); // solo con opts.honraLimit (las demás pruebas, como siempre)
+        const visible = (ev) => !this._expired(ev, now) && this._canRead(ws, ev) && !this._hidden(ws, ev);
+        const ids = new Set(); filters.forEach((f) => this.events.filter((ev) => visible(ev) && this._match(f, ev)).sort((a, b) => b.created_at - a.created_at).slice(0, lim(f)).forEach((ev) => ids.add(ev.id)));
+        const list = this.events.filter((ev) => ids.has(ev.id));
         list.sort((a, b) => a.created_at - b.created_at).forEach((ev) => { const served = (this.opts.tamper && this.opts.tamper(ev)) || ev; if (served !== ev) this.stats.tampered = (this.stats.tampered || 0) + 1; send(['EVENT', sub, served]); });
         this.stats.reqs = (this.stats.reqs || 0) + 1; if (filters.some((f) => f.ids)) this.stats.reqIds = (this.stats.reqIds || 0) + 1;
         send(['EOSE', sub]);
