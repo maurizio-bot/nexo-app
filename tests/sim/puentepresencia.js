@@ -6,10 +6,11 @@
 // que A tiene el puente; a media ventana un texto A→C y otro C→A. Se mide por hechos:
 //   P2: nº de veces que A da por muerta la sesión del puente por un envío sin respuesta, y nº de reaperturas de la sesión → 0.
 //   P3: los dos textos cruzan el puente y quedan ✓✓ dentro de la ventana.
-//   P1 (PENDIENTE DE DECISIÓN DEL DUEÑO, NO cuenta para `resultado`): ¿C sigue viendo a A «en línea» (net.peers.get(A).up, lo que pinta
-//       la UI) al final de la ventana, > 150 s después del último mensaje de A? Hoy NO: el aviso de presencia no cruza el puente y C solo
-//       lo ve en línea los 150 s que siguen a un mensaje suyo. Arreglarlo exige ENSANCHAR lo que un prestado puede subir por el internet
-//       del dueño del puente (admitir el kind 30078 con tope): es decisión del dueño. Se informa en p1_*; no se da por verde.
+//   P1 (PENDIENTE DE DECISIÓN DEL DUEÑO, NO cuenta para `resultado`): ¿C oye algún aviso de presencia de A y lo sigue viendo «en línea»
+//       (net.peers.get(A).up, lo que pinta la UI) al final de la ventana? Medido 22-12: C NO oye ningún aviso de A (0: no cruzan el
+//       puente), pero en este escenario lo sigue viendo en línea (93 % de la ventana, también al final) por otra señal que sí cruza
+//       (sobres 1059; p1_c_oyo_a_hace_s dice hace cuánto). Que el aviso cruce exige ENSANCHAR lo que un prestado puede subir por el
+//       internet del dueño del puente (admitir el kind 30078 con tope): es decisión del dueño. Se informa en p1_*; no se da por verde.
 // Uso: node puentepresencia.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -125,6 +126,7 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.p1_c_vio_a_hasta_s = ultimoVisto;
   r.p1_pct_ventana_en_linea = muestras ? Math.round(100 * cVeA / muestras) : 0;
   r.p1_avisos_de_a_oidos_por_c = presT.size;
+  try { const pc = netC.peers.get(idA); r.p1_c_oyo_a_hace_s = pc && pc.lastRx ? Math.round((Date.now() - pc.lastRx) / 1000) : null; r.p1_a_trata_a_c_con_presencia = !!netA._isPv(idC); } catch (e) {}
   r.p1_estado = r.p1_c_ve_a_al_final && r.p1_avisos_de_a_oidos_por_c > 0 ? 'OK' : 'PENDIENTE_DECISION_DUENO';
   r.ventana_s = VENTANA_S;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
