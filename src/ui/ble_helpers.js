@@ -2,7 +2,7 @@ import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
 import { t } from './i18n.js'; // 10-12: hora relativa de la lista de chats
-import { vencido24h } from '../core/late_ts.js'; // F-11c
+import { vencido24h, ocultoEspera } from '../core/late_ts.js'; // F-11c, F-22
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -771,6 +771,7 @@ export function _isResendable(m, cid) {
   // leer del teléfono tras varios intentos queda ✗ con «Reintentar» y ya no entra solo en el reenvío (ni en «pendiente viejo»)
   if (m.attMissing === true) return false;
   if (vencido24h(m)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»
+  if (ocultoEspera(m, typeof cid === 'string' ? cid : '')) return false; // F-22: acción oculta vieja esperando su siguiente intento
   if (m.status === 'pending' || m.status === 'failed') return true;
   // v6.1.9: también adjuntos. Si la transferencia sigue viva, _isMsgInFlight la excluye y
   // ble_ack.sendFile reutiliza la que esté en curso con el mismo id (no se duplica).
