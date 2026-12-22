@@ -20,6 +20,14 @@
 //       {type:'attachment'} con el payload; foto y voz por el buzón de ARCHIVOS; nunca «[adjunto]»
 //  R_l  CAMBIOS (2): lo que estaba saliendo (respFuera) se guarda: tras un reinicio con la publicación a medias vuelve a salir; y una
 //       publicación que no contesta en PLAZO_TEXTO_MS cuenta como fallo (vuelve al reintento, no queda «respaldado para siempre»)
+//  F-17 S2 (diagnóstico real: «red de seguridad» 6 veces en 25 s para el MISMO mensaje):
+//  R_n  buzón que siempre falla, azar al mínimo: ≤ 2 salidas del mismo mensaje en 25 s; tras TOPE_HORA salidas rápidas, la siguiente
+//       espera LENTO_MS (≤ TOPE_HORA + 1 en la primera hora); el camino no se cierra (sigue saliendo, espaciado)
+//  R_o  lo mismo por el camino real (NetLink + `_respaldoSale` de ble_send.js con el buzón rechazando): ≤ 2 sobres al buzón en 25 s
+//  R_p  tras salir BIEN, volver a pedir el respaldo del mismo mensaje no lo saca otra vez antes de LENTO_MS; pasado ese tiempo sin ✓✓
+//       sí vuelve a salir (el camino no se cierra) y con ✓✓ no
+//  R_q  lo mismo por el camino real: `_armDeliverySafetyNet` de un reenvío tras salir bien no manda otro sobre al buzón a los 10 s
+//  R_r  reinicio a media racha de fallos: lo guardado conserva la cuenta (solo números, nunca el sobre) y no vuelve a empezar la ráfaga
 // Uso: node cal_respaldo.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -142,7 +150,84 @@ const { importSrc } = require('./srcmod');
     const p1 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS - 1).length, p2 = c5.respaldos(t0 + T + CAL.PLAZO_TEXTO_MS + CAL.TECHO_MS).length;
     r.R_l_fuera = sal === 2 && l1 === 1 && p1 === 0 && p2 === 1 && c5.diario.some((e) => e.msgId === 'mp' && e.ev === 'respaldo_fallo');
   }
-  r.resultado = Object.keys(r).filter((k) => /^R/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  // ---------- F-17 S2 ----------
+  {
+    const min = () => new Calendario({ rnd: () => 0 }), HORA = 3600000;
+    // Corre el calendario de hecho en hecho (su `proximo()`), con el buzón fallando siempre; devuelve las horas de cada salida
+    const racha = (cal, id, desde, hasta, tope) => {
+      const sal = []; let t = desde;
+      while (t <= hasta && sal.length < tope) {
+        if (cal.respaldos(t).some((x) => x.msgId === id)) { sal.push(t); cal.respaldoResultado(id, false, t); }
+        const nt = cal.proximo(); if (!isFinite(nt)) break;
+        t = Math.max(nt, t + 1);
+      }
+      return sal;
+    };
+    const en = (sal, ms) => sal.filter((t) => t - sal[0] < ms).length;
+    // R_n
+    const cn = min(); cn.respaldo({ msgId: 'n1', nx: 'nxa', seq: 1 }, t0);
+    const sn = racha(cn, 'n1', t0 + T, t0 + T + 3 * HORA, 200);
+    // R_s (F-17 S2): «sin internet o sin token» no publica nada: no gasta el tope por hora (si no, al volver internet la copia al
+    // buzón esperaría hasta 30 min); sigue con la espera creciente de siempre (≤ TECHO_MS + suelo)
+    const cs = min(); cs.respaldo({ msgId: 's1', nx: 'nxa', seq: 1 }, t0);
+    const ss = []; { let t = t0 + T; for (let i = 0; i < 400 && ss.length < 8 && t < t0 + T + 3 * HORA; i++) { if (cs.respaldos(t).some((x) => x.msgId === 's1')) { ss.push(t); cs.respaldoResultado('s1', false, t, false, true); } const nt = cs.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); } }
+    r.R_s_sin_red_no_gasta_tope = ss.length === 8 && ss.every((t, i) => i === 0 || t - ss[i - 1] < CAL.LENTO_MS);
+    r.R_n_25s = sn.length >= 2 && en(sn, 25000) <= 2;
+    r.R_n_hora = sn.length > CAL.TOPE_HORA && sn[CAL.TOPE_HORA] - sn[CAL.TOPE_HORA - 1] >= CAL.LENTO_MS && en(sn, HORA) <= CAL.TOPE_HORA + 1;
+    r.R_n_sigue = sn.length >= CAL.TOPE_HORA + 2 && sn.length <= 3 * (CAL.TOPE_HORA + 2); // sigue saliendo a las 3 h (no se cierra), sin ráfaga
+    r.R_n_num = { en25s: en(sn, 25000), enHora: en(sn, HORA), en3h: sn.length };
+    // R_p
+    const cp = min(); cp.respaldo({ msgId: 'p1', nx: 'nxa', seq: 1 }, t0);
+    const p0 = cp.respaldos(t0 + T).length; cp.respaldoResultado('p1', true, t0 + T + 200);
+    cp.respaldo({ msgId: 'p1', nx: 'nxa', seq: 1 }, t0 + T + 1000);                       // el reenvío vuelve a pedirlo
+    let pAntes = 0; for (let t = t0 + T + 1000; t < t0 + T + 200 + CAL.LENTO_MS; t += 5000) pAntes += cp.respaldos(t).length;
+    const pDesp = cp.respaldos(t0 + T + 200 + CAL.LENTO_MS + T).length;                    // mucho después y sin ✓✓: sí
+    const cp2 = min(); cp2.respaldo({ msgId: 'p2', nx: 'nxa', seq: 1 }, t0); cp2.respaldos(t0 + T); cp2.respaldoResultado('p2', true, t0 + T + 200);
+    cp2.respaldo({ msgId: 'p2', nx: 'nxa', seq: 1 }, t0 + T + 1000); cp2.acuse('p2', t0 + T + 5000);
+    r.R_p_no_repite = p0 === 1 && pAntes === 0;
+    r.R_p_no_cierra = pDesp === 1 && cp2.respaldos(t0 + T + 200 + CAL.LENTO_MS + T).length === 0;
+    // R_r
+    const cr = min(); cr.respaldo({ msgId: 'r1', nx: 'nxa', seq: 1 }, t0);
+    const sr = racha(cr, 'r1', t0 + T, t0 + T + 25000, 2);                                 // dos salidas fallidas y se «reinicia»
+    const gr = JSON.parse(JSON.stringify(cr.respaldosGuardables()));
+    const cr2 = min(); cr2.respaldosCargar(gr);
+    const sr2 = racha(cr2, 'r1', sr[sr.length - 1] + 1, t0 + T + HORA, 200);
+    const todas = sr.concat(sr2);
+    r.R_r_reinicio = sr.length === 2 && gr.length === 1 && Object.keys(gr[0]).every((k) => ['msgId', 'nx', 'seq', 'respaldoAt', 'n', 'sal'].indexOf(k) >= 0)
+      && en(todas, 25000) <= 2 && en(todas, HORA) <= CAL.TOPE_HORA + 1;
+    // R_o y R_q: el camino real (NetLink + ble_send.js) con el reloj de la prueba (el resultado del buzón vuelve con Date.now())
+    if (r.R_h0_api) {
+      const nx = 'nxaaaaaaaa', real = Date.now; let reloj = t0;
+      const turno = async () => { for (let i = 0; i < 6; i++) await new Promise((ok) => setImmediate(ok)); };
+      Date.now = () => reloj;
+      try {
+        const mkBle = (envia) => Object.assign({ net: null, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
+          _sendViaNetMailbox: envia, _resendPendingMessages() {} }, BLE_SEND_METHODS);
+        // R_o: el buzón rechaza siempre
+        const bo = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mo', content: 'SOBRE-O', seq: 2 }]);
+        const no = mk({}, null); no.mailboxOk = () => true; no.ble = mkBle((a, c, id) => { bo.push(reloj); return Promise.reject(new Error('buzón caído')); }); no.ble.net = no;
+        no._cal().rnd = () => 0;
+        no.ble._armDeliverySafetyNet(nx, 'hola', 'mo', 2); clearTimeout(no._calRespT);
+        for (let i = 0; i < 200 && bo.length < 50; i++) {
+          const nt = no._cal().proximo(); if (!isFinite(nt) || nt > t0 + T + HORA) break;
+          reloj = Math.max(nt, reloj + 1); no.calRespaldoTick(reloj); clearTimeout(no._calRespT); await turno(); clearTimeout(no._calRespT);
+        }
+        r.R_o_real_25s = bo.length >= 2 && en(bo, 25000) <= 2 && en(bo, HORA) <= CAL.TOPE_HORA + 1;
+        r.R_o_num = { en25s: en(bo, 25000), enHora: en(bo, HORA) };
+        // R_q: sale bien y un reenvío vuelve a armar la red de seguridad
+        reloj = t0; const bq = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mq', content: 'SOBRE-Q', seq: 3 }]);
+        const nq = mk({}, null); nq.mailboxOk = () => true; nq.ble = mkBle(() => { bq.push(reloj); return Promise.resolve(); }); nq.ble.net = nq;
+        nq._cal().rnd = () => 0;
+        nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);
+        reloj = t0 + T; nq.calRespaldoTick(reloj); clearTimeout(nq._calRespT); await turno(); clearTimeout(nq._calRespT);
+        const q1 = bq.length;
+        reloj += 1000; nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);   // el reenvío del mismo mensaje
+        for (let t = reloj + T; t <= t0 + T + 60000; t += T) { reloj = t; nq.calRespaldoTick(reloj); clearTimeout(nq._calRespT); await turno(); clearTimeout(nq._calRespT); }
+        r.R_q_real_no_repite = q1 === 1 && bq.length === 1;
+      } finally { Date.now = real; }
+    }
+  }
+  r.resultado = Object.keys(r).filter((k) => /^R/.test(k) && !/_num$/.test(k)).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CAL_RESPALDO ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { process.stdout.write('CAL_RESPALDO ' + JSON.stringify({ prueba: 'cal_respaldo', resultado: 'FALLO', error: String(e && e.stack || e) }) + '\n'); process.exit(1); });

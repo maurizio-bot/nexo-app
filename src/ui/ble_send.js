@@ -569,7 +569,7 @@ export const BLE_SEND_METHODS = {
       // confirmación de que despertó»): sin ✓✓ a los ~10 s, el contacto entra al calendario de toques (30 s → 2 m → 8 m…) y
       // sigue ahí aunque parezca alcanzable, mientras lo suyo siga sin confirmar (_tickWakePending)
       if (typeof self._noteWakePending === 'function') self._noteWakePending(nx);
-      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(false); // sin internet/token: vuelve al reintento (cond. 3)
+      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve('sin_red'); // sin internet/token: vuelve al reintento (cond. 3) sin gastar el tope por hora (F-17 S2)
       console.log('[NET] red de seguridad de entrega: ' + msgId + ' sin confirmar por Bluetooth → buzón + toque FCM');
       // 3211 (diagnóstico del HONOR 17-11 16:05): si el mismo mensaje aún espera su confirmación por Bluetooth, el envío por el buzón
       // se quedaba esperando con él (ble_ack._sendWithRetryRaw) y NO salía nada; al agotarse los reintentos, ✗. Ahora sale YA por
