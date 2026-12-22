@@ -350,16 +350,21 @@ Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre, sinRed)
   // menor de 4eb2f59: lo que no se publicó (sin internet o sin token) devuelve su hueco del cupo del contacto: el cupo cuenta salidas
   if (!ok || sinSobre) { var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1; if (i >= 0) s.splice(i, 1); }
   if (ok) { if (!x.tipo && !sinSobre) this._respHecho(id, now); return true; }
-  x.n++;
+  // F-17 S2 (revisión 2): `sinRed` = no se publicó nada: true = sin internet de verdad; 'token' = hay internet pero el contacto no tiene
+  // buzón (puede ser PERMANENTE). Esos intentos de un texto no son fallos del buzón: van en su propia cuenta (nr), que hace crecer la
+  // espera como siempre pero no infla n; el primer fallo REAL (publicó y falló) borra nr y empieza por el suelo corto (n = 1).
+  var noPub = !!sinRed && !x.tipo;
+  if (noPub) x.nr = (x.nr || 0) + 1; else { x.n++; if (x.nr) delete x.nr; }
   if (sinRed && x.sal && x.sal.length) x.sal.pop(); // F-17 S2: sin internet o sin token no se publicó nada: no gasta el tope por hora
   // F-17 S2: el texto, con suelo y tope por hora (sus salidas de la última hora). El flujo de ARCHIVO sigue como estaba (aquí «fallo» es
   // «aún no hay otro camino»: se vuelve a mirar pronto para cambiar de camino en cuanto lo haya; no publica nada)
   x.respaldoAt = x.tipo ? now + Math.max(1, espera(CAL.BASE_TEXTO_MS, x.n, this.rnd()))
-    : respaldoReintentoAt(x.n, now, this.rnd(), (x.sal || []).filter(function(t) { return now - t < 3600000; }).length);
-  // F-17 S2 (revisión): sin red no se publicó nada y el intento es barato: su espera no pasa de SIN_ACK_MAX_MS (60 s, azar incluido);
-  // si no, tras muchos intentos sin internet el suelo llegaba a TECHO_MS y al volver la red la copia tardaba 10–20 min. n sigue contando
-  // (los fallos reales conservan su espera creciente) y el modo lento del tope por hora de lo ya publicado no se acorta.
-  if (sinRed && !x.tipo && (x.sal || []).filter(function(t) { return now - t < 3600000; }).length < CAL.TOPE_HORA) x.respaldoAt = Math.min(x.respaldoAt, now + CAL.SIN_ACK_MAX_MS);
+    : respaldoReintentoAt(x.n + (x.nr || 0), now, this.rnd(), (x.sal || []).filter(function(t) { return now - t < 3600000; }).length);
+  // F-17 S2 (revisión): sin INTERNET no se publicó nada y el intento es barato: su espera no pasa de SIN_ACK_MAX_MS (60 s, azar incluido);
+  // si no, tras muchos intentos sin internet el suelo llegaba a TECHO_MS y al volver la red la copia tardaba 10–20 min. El modo lento del
+  // tope por hora de lo ya publicado no se acorta. Revisión 2: el tope de 60 s es solo de «sin internet» (true); «sin token» ('token')
+  // sigue con la espera creciente hasta TECHO_MS (si no, un contacto sin buzón daba un intento y un guardado por minuto y mensaje, sin fin).
+  if (sinRed === true && !x.tipo && (x.sal || []).filter(function(t) { return now - t < 3600000; }).length < CAL.TOPE_HORA) x.respaldoAt = Math.min(x.respaldoAt, now + CAL.SIN_ACK_MAX_MS);
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
   return true;
@@ -372,6 +377,7 @@ Calendario.prototype.respaldosGuardables = function() {
   var out = [], g = function(x, at) {
     var o = { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: at };
     if (x.n > 0) o.n = x.n;
+    if (x.nr > 0) o.nr = x.nr;
     if (x.sal && x.sal.length) o.sal = x.sal.slice();
     out.push(o);
   };
@@ -384,6 +390,7 @@ Calendario.prototype.respaldosCargar = function(lista) {
   (Array.isArray(lista) ? lista : []).forEach(function(x) {
     if (!x || typeof x.msgId !== 'string' || !x.msgId || typeof x.nx !== 'string' || typeof x.respaldoAt !== 'number' || self.resp.has(x.msgId)) return;
     var y = { msgId: x.msgId, nx: x.nx, seq: x.seq, respaldoAt: x.respaldoAt, n: typeof x.n === 'number' && x.n > 0 ? Math.min(60, Math.floor(x.n)) : 0 };
+    if (typeof x.nr === 'number' && x.nr > 0) y.nr = Math.min(60, Math.floor(x.nr));
     if (Array.isArray(x.sal)) { y.sal = x.sal.filter(function(t) { return typeof t === 'number' && isFinite(t); }).slice(-RESP_SAL_MAX); if (!y.sal.length) delete y.sal; }
     self.resp.set(x.msgId, y); n++;
   });
