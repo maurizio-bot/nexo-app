@@ -166,10 +166,14 @@ function installHold(P) {
   r.A_edita_y_C = await caso('[L3]', [editaA, borraC]);
   r.C_y_A_edita = await caso('[L4]', [borraC, editaA]);
   r.A_y_C_llena = await caso('[L5]', [borraA, llenaC]);
+  // C manda al grupo un mensaje SUYO con el id del de A: no gasta la lápida de A
+  r.A_y_C_mismo_id = await caso('[L7]', [borraA, async function copiaC(m) {
+    await B.win.vaultAppendMessage(gid, { msgId: copiaB(m), content: 'de C', text: 'de C', senderNexoId: idC, timestamp: Date.now(), _own: false });
+    return 1; }]);
   r.solo_C = await caso('[L6]', [borraC]);
   const pasos = (c) => Object.keys(c).filter((k) => /_s$|^paso_/.test(k)).every((k) => c[k] !== null);
   const fuera = (c) => pasos(c) && c.eliminado && !c.contenido && !c.lista;
-  const ok = fuera(r.A_y_luego_C) && fuera(r.C_y_luego_A) && fuera(r.A_y_C_llena) &&
+  const ok = fuera(r.A_y_luego_C) && fuera(r.C_y_luego_A) && fuera(r.A_y_C_llena) && fuera(r.A_y_C_mismo_id) &&
     [r.A_edita_y_C, r.C_y_A_edita].every((c) => pasos(c) && !c.eliminado && c.contenido === 'EDITADO POR A') && pasos(r.solo_C) && !r.solo_C.eliminado && r.solo_C.contenido === '[L6] contenido';
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LAPIDAGRUPO ' + JSON.stringify(r));

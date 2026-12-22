@@ -74,6 +74,12 @@ async function addFound(p, name) {
   r.confirmados_en_falso = ids.filter((id) => conf.has(id) || (ack.completedMessages.get(id) && !ack.completedMessages.get(id).pending));
   r.extrano_agregado = P.A.win.vaultLoadContacts().some((c) => String(c.nexoId).toLowerCase() === EXTR);
   r.guardado = (await P.A.win.vaultLoadMessages(idB)).concat(await P.A.win.vaultLoadMessages(EXTR)).filter((m) => ids.includes(m.msgId || m.messageId || m.id)).map((m) => m.msgId || m.messageId || m.id);
+  // B (contacto de verdad, cifrado) manda una foto de perfil/estado/trozo de Fénix con un id que no es de los suyos: tampoco se confirma
+  const ackB = P.B.win.bleInterface.ackSystem, devA = P.B.win.bleInterface._resolveDeviceIdForNexoId(idA), cif = { msgokcifa: 'avbig', msgokcifg: 'gavbig', msgokcifs: 'stmedia', msgokciff: 'fenix' };
+  const abiertos = new Set(), od = ack._dispatchFileComplete; ack._dispatchFileComplete = function (id, d, m, done, w) { if (w) abiertos.add(id); return od.apply(this, arguments); };
+  for (const id of Object.keys(cif)) { Promise.resolve(ackB.sendFile(devA, id, FOTO, { type: cif[id], name: 'x', mime: 'image/jpeg', to: idA })).catch(() => {}); await wait(() => abiertos.has(id), 20); await sleep(300); }
+  r.cifrados_abiertos = abiertos.size === 4; r.cifrados_confirmados = Object.keys(cif).filter((id) => conf.has(id));
+  ack._dispatchFileComplete = od;
   // El de verdad: B escribe uno largo, se adelanta uno falso con su id, y el de B tiene que entrar igual
   let mudo = true; const oe = nat.A.emit;
   nat.A.emit = function (ev, d) { if (mudo && ev === 'onPayloadReceived' && d && d.deviceId !== M) return; return oe.apply(this, arguments); };
@@ -84,7 +90,7 @@ async function addFound(p, name) {
   manda(porBT, 'c', idV, TXT, idB); await sleep(1000);
   mudo = false;
   r.el_de_verdad_llega = await wait(async () => (await P.A.win.vaultLoadMessages(idB)).some((m) => m.content === largo), 90);
-  const good = r.juntados && !r.confirmados_en_falso.length && !r.extrano_agregado && !r.guardado.length && r.B_lo_tiene && r.el_de_verdad_llega;
+  const good = r.juntados && !r.confirmados_en_falso.length && r.cifrados_abiertos && !r.cifrados_confirmados.length && !r.extrano_agregado && !r.guardado.length && r.B_lo_tiene && r.el_de_verdad_llega;
   r.resultado = good ? 'OK' : 'FALLO';
   console.log('OKFALSO ' + JSON.stringify(r));
   if (process.env.DBG) console.log(logs.slice(-60).join('\n'));

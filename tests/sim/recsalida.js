@@ -21,6 +21,10 @@ global.window = global.window || { dispatchEvent() {} };
   r.W1_ancla_sin_pz_sale = E({ n: Object.assign(c('z', 1, 'x', 5), { pz: undefined }) }, {}, ancla) === 'n';
   r.W1_de_cerca_nunca_sale = E({ a: c('cer', 5, 'falsa', 900), b: c('atk', 5, 'falsa', 800) }, { cer: 1 }, null) === 'b';
   r.W1_solo_red = E({ a: c('c1', 5, 'falsa', 900, false), b: c('c2', 5, 'falsa', 800, false) }, {}, null) === null;
+  // SEG-M3: con varias anclas, si todo lo de red cita la sal de alguna, sale lo más nuevo de la más citada (llena el tope); con pocas, nada
+  const lleno = { real: c('guardianReal', 5, 'real', 1) }; for (let i = 0; i < 63; i++) lleno['f' + i] = c('k' + i, i, 'falsa', 10 + i);
+  r.W2_lleno_de_una_ancla_sale_la_mas_nueva = E(lleno, {}, [ancla, { pz: pz('falsa') }]) === 'f62';
+  r.W2_varias_anclas_sale_la_ajena = E(pcs, {}, [ancla, { pz: pz('otra') }]) === 'a3';
   r.resultado = Object.keys(r).every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('RECSALIDA ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('RECSALIDA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });

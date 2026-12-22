@@ -231,6 +231,14 @@ const { importSrc } = require('./srcmod');
     const x = cR(), quieto = !!x.netHold && !!x.pkHearsay && x.kv === 'net' && !sueltos && avisos.indexOf(SID + ':kx_listo') < 0;
     ok('S2b_a_mano_' + (pf ? 'con_prueba_suelta' : 'sin_prueba_sigue_en_espera'), bandeja.length === 0 && (pf ? !x.netHold && sueltos === 1 : quieto), JSON.stringify(x) + ' sueltos=' + sueltos);
   }
+  // S2c: aceptación por internet de una solicitud mía de cerca: sin firma válida no quita la espera; firmada, sí
+  for (const sgOk of [false, true]) {
+    await enEspera();
+    let sal = [{ id: SID, near: 1, pk: pkS, name: 'S' }];
+    const nc = Object.assign({}, near, BLE_LINK_METHODS, BLE_NEARREQ_METHODS, { _kxPeers: new Map([[SID, { pk: pkS }]]), net: null, _held: [], _reqFlood: () => true, _reqStore: (n) => (n === 'nexo_req_out' ? sal : []), _reqSave: (n, l) => { if (n === 'nexo_req_out') sal = l; } });
+    let e1 = ''; const con = contactos; try { nc._nearAddContact = function (nx, nm, pk, dev, cerca) { r['s2c_cerca_' + sgOk] = cerca; return BLE_NEARREQ_METHODS._nearAddContact.apply(this, arguments); }; contactos = []; const p = nc._onNetRequest({ id: SID, pk: pkS, name: 'S', kind: 'acc', sgOk }); contactos = con; await p; } catch (e) { e1 = String(e && e.message); }
+    ok('S2c_acepta_por_internet_' + (sgOk ? 'firmada' : 'sin_firma'), r['s2c_cerca_' + sgOk] === sgOk, 'cerca=' + r['s2c_cerca_' + sgOk] + ' ' + e1);
+  }
   const cf = Object.assign({}, await enEspera());
   FEN.feApplyRecord(cf, { n: 'n', ep: 1, ts: 1, nw: { ik: pkX } }, { now: 1 });
   ok('S2b_fenix_quita_espera', !cf.netHold);
