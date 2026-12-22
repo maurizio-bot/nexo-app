@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
-- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
+- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
 </es-419>
 <it-IT>
-- Se il telefono tarda a leggere i dati salvati all'apertura, non si perdono più chat archiviate, avvisi senza testo, impostazioni di blocco e screenshot, i tuoi stati e i vocali ascoltati.
-- Lo stesso per i dati di recupero dell'account: un telefono rifiutato con «Non è stato lui» resta rifiutato.
+- La doppia spunta ✓✓ di un messaggio o file arriva quando l'altro telefono lo ha già salvato, non prima.
+- Se l'app si chiude proprio mentre lo riceve o il telefono non riesce a salvarlo, arriva di nuovo da solo e non si perde.
 </it-IT>
 <en-US>
-- If the phone is slow to read saved data when the app opens, you no longer lose archived chats, alerts without text, lock and screenshot settings, your statuses or which voice notes you played.
-- Same for account recovery data: a phone rejected with “It wasn't them” stays rejected.
+- The two ✓✓ on a message or file appear once the other phone has saved it, not before.
+- If the app closes just as it arrives or the phone can't save it, it is delivered again on its own and isn't lost.
 </en-US>
 <pt-BR>
-- Se o celular demora a ler os dados salvos ao abrir o app, você não perde mais conversas arquivadas, avisos sem texto, ajustes de bloqueio e capturas, seus status nem os áudios já ouvidos.
-- O mesmo com os dados de recuperação da conta: um celular rejeitado com “Não foi ele” continua rejeitado.
+- Os dois ✓✓ de uma mensagem ou arquivo aparecem quando o outro celular já o salvou, não antes.
+- Se o app fechar bem na hora de receber ou o celular não conseguir salvar, ele chega de novo sozinho e não se perde.
 </pt-BR>
 <fr-FR>
-- Si le téléphone tarde à lire les données enregistrées à l'ouverture, vous ne perdez plus discussions archivées, alertes sans texte, réglages de verrouillage et de captures, statuts ni vocaux écoutés.
-- Idem pour la récupération du compte : un téléphone refusé avec « Ce n'était pas lui » reste refusé.
+- Les deux ✓✓ d'un message ou d'un fichier s'affichent quand l'autre téléphone l'a enregistré, pas avant.
+- Si l'app se ferme juste à la réception ou si le téléphone ne peut pas l'enregistrer, il arrive à nouveau tout seul et n'est pas perdu.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3654 (22-12-2026)
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 
 ### APK 3652 (22-12-2026)
 - Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.

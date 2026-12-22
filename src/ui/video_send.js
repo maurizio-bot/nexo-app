@@ -7,6 +7,7 @@ import { MAX_BLE_B64_BYTES, MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _maxB64For, _o
 import { cleanVideoBlob, originalFits } from './video_clean.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
 import { _normId } from './chat_format.js';
+import { rxApunta } from './rx_disco.js'; // S-29
 import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
 import { vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
@@ -309,9 +310,12 @@ export function _resumeHdTransfers(cid) {
 // Ronda 2764: el HD de un vídeo de grupo (msgId = la copia 'gm…_xxxxxxxx') va al chat del grupo
 // 3163: un vídeo «ver una vez» conserva la marca con el HD (vaultReplaceAttachment mezcla la meta); si ya se ABRIÓ, el HD que llega
 // tarde se tira (no se guarda: no revive), y un HD «ver una vez» sin su previa no se guarda como vídeo (se vio o se borró)
-export function _applyHdUpgrade(cid, msgId, payload, meta) {
+// rxId (S-29): el id con que llegó el HD; su ✓✓ espera a que esté en el disco
+export function _applyHdUpgrade(cid, msgId, payload, meta, rxId) {
   var mime = (meta.mime || 'video/webm').split(';')[0];
-  (isGroupWire(msgId) ? videoGroupChatOf(cid, msgId) : Promise.resolve(null)).then(function(gid) {
+  var chat = cid, bi = window.bleInterface;
+  var p = (isGroupWire(msgId) ? videoGroupChatOf(cid, msgId) : Promise.resolve(null)).then(function(gid) {
+    chat = gid || cid;
     return vaultReplaceAttachment(gid || cid, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
   }).then(function(ok) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
@@ -328,6 +332,8 @@ export function _applyHdUpgrade(cid, msgId, payload, meta) {
     _swapVideoInBubble(msgId, payload, mime);
     _setHdBadge(msgId, 'HD');
   });
+  if (rxId && bi) rxApunta(bi, rxId, p.then(function() { return window.vaultMessagesDurable(chat, msgId); }));
+  else p.catch(function() {});
 }
 
 export function _swapVideoInBubble(msgId, payload, mime) {

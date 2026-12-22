@@ -251,7 +251,7 @@ export const ackResume = {
         var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
         if (!r.dup && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
           var d0 = done; done = null;
-          gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function() { d0(true); });
+          gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function(ok) { d0(ok === true); }); // S-29: sin guardar, sin ✓✓
         }
         if (r.dup && !rxFallo(msgId || meta.msgId, self.ble)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)

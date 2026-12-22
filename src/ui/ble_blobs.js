@@ -52,7 +52,7 @@ export const BLE_BLOB_METHODS = {
     // S-29: repetido: si aún se está guardando, el ✓✓ espera al disco (antes salía ya, y si Android mataba la app se perdía confirmado)
     if (self._receivedMessageIds.has(messageId)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }); return; }
     var why = validatePointer(att.ptr);
-    if (why) { console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(true); return; }
+    if (why) { console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
     if (!self._blobIn) self._blobIn = new Map();
     if (self._blobIn.has(messageId)) { if (hecho) self._blobIn.get(messageId).hechos.push(hecho); return; } // ya bajando / en cola
     var job = { deviceId: deviceId, senderUUID: senderUUID, messageId: messageId, att: att, data: data, ackTo: ackTo, genv: genv || null, tries: 0, running: false, timer: null, t0: Date.now(), hechos: hecho ? [hecho] : [] };
@@ -103,7 +103,8 @@ export const BLE_BLOB_METHODS = {
     self._blobProgress(j, 100, 'done');
     console.log('[BLOB] ' + j.messageId + ' ' + how + ' (' + Math.round(_blobB64Bytes(b64) / 1024) + ' KB): se guarda y se confirma');
     self._handlePayload(Object.assign({}, j.data, { content: wire, data: wire, reassembled: true, _blobResolved: true }));
-    rxTrasGuardar(self, j.messageId, function(ok) { j.hechos.forEach(function(h) { h(ok); }); });
+    if (!self._receivedMessageIds.has(j.messageId)) j.hechos.forEach(function(h) { h(false); }); // no entró (p. ej. lo bloqueé mientras bajaba)
+    else rxTrasGuardar(self, j.messageId, function(ok) { j.hechos.forEach(function(h) { h(ok); }); });
     self._blobRunQueue();
   },
   _blobRunQueue() {
@@ -124,7 +125,7 @@ export const BLE_BLOB_METHODS = {
       }).catch(function(e) {
         j.running = false;
         var expMs = (j.att.ptr.expires || 0) * 1000;
-        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(true); }); self._blobRunQueue(); return; }
+        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         var wait = _fetchRetryDelay(j.tries);
         // 3179: el intento iba por un puente y mientras tanto volvió el internet PROPIO: se reintenta ya por él (no a su turno)

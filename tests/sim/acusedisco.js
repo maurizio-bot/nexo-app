@@ -6,6 +6,8 @@
 //  ilegible  el Keystore no deja leer ni escribir el chat (teléfono bloqueado): sin ✓✓ hasta que vuelve
 //  adjunto   el mensaje se guarda y el archivo del adjunto no: sin ✓✓ hasta que se guarda
 //  puntero   por internet, el mismo puntero del buzón llega otra vez mientras se guarda: no da ✓✓ antes
+//  otro      el adjunto de un archivo no se puede escribir nunca: los textos que llegan después sí tienen su ✓✓
+//  borrado   guardado, el ✓✓ se pierde, lo borro «para mí» y la app se reinicia: al volver a llegar se confirma y NO reaparece
 // Uso: node acusedisco.js <dir_build> <caso>
 'use strict';
 const fs = require('fs');
@@ -60,7 +62,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   if (caso === 'puntero') { radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'net', 60); }
   // el mensaje de A y su rastro: por su id
   const foto = (n) => { const b = Buffer.alloc(n); let x = 7; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = x & 255; } b[0] = 0xff; b[1] = 0xd8; return b.toString('base64'); };
-  const antes = new Set((await A.win.vaultLoadMessages(idB)).map((m) => m.msgId)), conFoto = ['archivo', 'adjunto', 'puntero'].includes(caso);
+  const antes = new Set((await A.win.vaultLoadMessages(idB)).map((m) => m.msgId)), conFoto = ['archivo', 'adjunto', 'puntero', 'otro'].includes(caso);
   const mio = async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && !m.hidden && !antes.has(m.msgId));
   const enDisco = (id) => {
     if (!Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + id + '"'))) return false;
@@ -68,14 +70,14 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   };
   const lee = MSGF, vuelve = () => { nB.failLoads = nB.failSaves = nB.slowSaves = null; };
   if (caso === 'ilegible') await reabrir(() => { nB.failLoads = nB.failSaves = lee; });
-  else if (caso === 'adjunto') nB.failSaves = ATTF;
+  else if (caso === 'adjunto' || caso === 'otro') nB.failSaves = ATTF;
   else nB.slowSaves = { re: conFoto ? /^nexo_(vault_msgs_v2|att)_/ : MSGF, ms: 5000 };
   if (caso === 'ilegible') await wait(() => A.win.bleInterface.linkOf(idB) !== 'none', 60);
   let repetido = 0;
   if (caso === 'puntero') { const bi = B.win.bleInterface, f0 = bi._blobPointerReceived; // el mismo puntero, otra vez, en cuanto el primero terminó de bajar
     bi._blobPointerReceived = function (...a) { const x = f0.apply(this, a), id = a[2]; if (!repetido) { repetido = 1; (async () => { await wait(() => bi._receivedMessageIds.has(id), 60); await sleep(300); repetido = 2; f0.apply(bi, a); })(); } return x; }; }
   if (conFoto) A.win.NEXO_sendAttachment('image', foto(caso === 'puntero' ? 200000 : 40000), { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB });
-  else sendText(A, (caso === 'largo' || caso === 'muere') ? 'L' + 'argo '.repeat(400) : 'corto ' + caso);
+  else sendText(A, ['largo', 'muere', 'borrado'].includes(caso) ? 'L' + 'argo '.repeat(400) : 'corto ' + caso);
   await wait(async () => !!(await mio()), 20);
   const id = (await mio()).msgId, t1 = Date.now(), seg = () => Math.round((Date.now() - t1) / 100) / 10;
   r.ack_s = r.disco_s = null;
@@ -85,16 +87,31 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     if (r.ack_s === null && m && /delivered|read/.test(m.status)) { r.ack_s = seg(); r.ack_con_disco = d; }
     return r.ack_s !== null && r.disco_s !== null;
   };
+  if (caso === 'otro') { // el archivo sigue sin poder escribirse; el texto de después no lo espera
+    await wait(() => (nB.stats.failedSaves || 0) > 0, 60);
+    sendText(A, 'después');
+    const t = async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.content === 'después');
+    r.texto_s = await wait(async () => { await mira(); const m = await t(); return !!m && /delivered|read/.test(m.status); }, 40);
+    r.ack_con_disco_roto = r.ack_s !== null; vuelve();
+  }
+  if (caso === 'borrado') {
+    r.recibido_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.msgId === id), 60);
+    radio.block(nA, nB); r.disco_s = await wait(() => enDisco(id), 30); r.ack_antes = (await mio()).status; // abierto y camino del disco: el ✓✓ ya no puede salir
+    await B.win.vaultDeleteMessage(idA, id); r.borrado_s = await wait(() => !enDisco(id), 30); r.marca_s = await wait(() => Array.from(nB.files.entries()).some(([f, c]) => /sync_tombs/.test(f) && String(c).includes(id)), 20);
+    await reabrir(vuelve); radio.unblock(nA, nB);
+    r.fin_s = await wait(async () => /delivered|read/.test((await mio()).status), 150);
+    r.reaparece = (await B.win.vaultLoadMessages(idA)).some((m) => m.msgId === id); r.ack_con_disco = !/delivered|read/.test(r.ack_antes);
+  }
   if (caso === 'muere') {
     // ya lo juntó y lo abrió (va camino del disco) y Android mata la app
     r.recibido_s = await wait(async () => (await mira(), (await B.win.vaultLoadMessages(idA)).some((m) => m.msgId === id)), 60);
     await reabrir(vuelve); r.perdido_al_morir = !enDisco(id);
   }
   if (caso === 'ilegible' || caso === 'adjunto') { const f = Date.now() + 15000; while (Date.now() < f) { await mira(); await sleep(200); } r.ack_con_disco_roto = r.ack_s !== null; vuelve(); }
-  r.fin_s = await wait(mira, 150);
+  if (caso !== 'borrado') r.fin_s = await wait(mira, 150);
   if (caso === 'puntero') r.repetido = repetido === 2;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|tras varios reintentos/.test(l)).slice(0, 5);
-  const ok = r.contactos_s !== null && r.fin_s !== null && r.ack_con_disco === true && !r.ack_con_disco_roto && (caso !== 'muere' || r.perdido_al_morir) && (caso !== 'puntero' || r.repetido) && !r.errores.length;
+  const ok = r.contactos_s !== null && r.fin_s !== null && r.ack_con_disco === true && !r.ack_con_disco_roto && (caso !== 'muere' || r.perdido_al_morir) && (caso !== 'puntero' || r.repetido) && (caso !== 'otro' || r.texto_s !== null) && !r.reaparece && (caso !== 'borrado' || (r.borrado_s !== null && r.marca_s !== null)) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ACUSEDISCO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_acusedisco_' + caso + '.txt'), logs.join('\n'));
   process.exit(ok ? 0 : 1);

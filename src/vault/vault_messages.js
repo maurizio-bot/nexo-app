@@ -6,7 +6,7 @@ import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
-import { attSave, attDurable } from './vault_disk.js'; // S-29
+import { attSave, attNota, attOlvida, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -367,7 +367,6 @@ function _writeMessagesFile(cid) {
   tail.then(function() { if (_wChain.get(cid) === tail) _wChain.delete(cid); });
   return p;
 }
-function _save(plugin, filename, content) { return _safeNativeCall(plugin, 'saveToFile', { filename: filename, content: content }); }
 async function _doWriteMessages(cid) {
   var plugin = _nativePlugin();
   var msgs = _msgCache.get(cid) || _unsaved.get(cid); // 3173: aunque la caché lo haya soltado
@@ -445,13 +444,14 @@ async function _doWriteMessages(cid) {
   }
 }
 // S-19 (diag. 3600 «PÉRDIDA» con ✓✓): ¿está en el DISCO lo guardado en este chat? (el ✓✓ de un recibido lo espera). Escribe ya; true/false
-export function vaultMessagesDurable(contactNexoId) {
+// msgId: además, su adjunto
+export function vaultMessagesDurable(contactNexoId, msgId) {
   var cid = _normId(contactNexoId);
   if (!cid) return Promise.resolve(false);
   return _withMsgLock(cid, function() { return null; }).then(function() { // S-29: primero, lo que aún se está apuntando
     if (pendIsBad(cid)) return pendDurable(_nativePlugin(), cid); // S-29: no se puede leer el chat: lo nuevo va a sus pendientes (se daba por guardado sin mirar)
     return (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid)) || _writeMessagesFile(cid);
-  }).then(function(ok) { return ok !== false && attDurable(_nativePlugin(), cid, _pendingAttachments); }).catch(function() { return false; });
+  }).then(function(ok) { return ok !== false && msgDurable(_nativePlugin(), cid, _msgCache.get(cid) || _unsaved.get(cid), msgId, _attFileName, _pendingAttachments); }).catch(function() { return false; });
 }
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
@@ -545,6 +545,7 @@ async function _appendMessageNow(cid, message) {
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
   var existing = existingIdx >= 0 ? messages[existingIdx] : null;
+  if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
@@ -718,7 +719,7 @@ function _deleteMessageFiles(m, msgId) {
   if (!plugin) return;
   var names = {};
   [m && m.attachmentRef, m && m.hdRef, _attFileName(msgId), vaultHdFileName(msgId), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
-  Object.keys(names).forEach(function(n) { _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
+  Object.keys(names).forEach(function(n) { delete _pendingAttachments[n]; attOlvida(n); _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
 }
 // Eliminar para mí: fuera del historial
 export async function vaultDeleteMessage(contactNexoId, msgId) {
@@ -861,7 +862,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
     var m = Object.assign({}, messages[idx]);
     var ref = m.attachmentRef || _attFileName(msgId);
-    vaultSaveFile(ref, payload);
+    attNota(cid, ref, vaultSaveFile(ref, payload));
     m.attachmentRef = ref;
     m.attachmentPayload = null;
     m.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, metaPatch || {});
@@ -989,6 +990,7 @@ function _tombAdd(cid, id, m) {
     if (_tombPut(t, cid, id)) vaultSaveFile(TOMB_FILE, JSON.stringify(t));
   });
 }
+export function vaultBorradoPorMi(cid, id) { cid = _normId(cid); return ((_tombs && _tombs[cid]) || []).concat(_tombsTmp[cid] || []).some(function(x) { return x === id || x.indexOf(id + '|') === 0; }); }
 export function vaultSyncTombs(contactNexoId) {
   var cid = _normId(contactNexoId);
   return _tombsLoad().then(function(t) { return ((t && t[cid]) || []).concat(_tombsTmp[cid] || []); });
