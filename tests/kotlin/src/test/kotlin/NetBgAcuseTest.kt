@@ -17,7 +17,7 @@ import kotlin.test.*
 class NetBgAcuseTest {
     private val kraw = ByteArray(32) { (it * 7 + 3).toByte() }
     private fun tmp(): File = Files.createTempDirectory("acuse").toFile()
-    private fun trozo(t: String, m: String, i: Int, n: Int) = "{\"v\":1,\"t\":\"$t\",\"m\":\"$m\",\"i\":$i,\"n\":$n,\"d\":\"QUJD\"}"
+    private fun trozo(t: String, m: String, i: Int, n: Int, a: String = "aaa") = "{\"v\":1,\"t\":\"$t\",\"m\":\"$m\",\"i\":$i,\"n\":$n,\"d\":\"QUJD\",\"a\":\"$a\"}"
 
     private inner class Banco(keep: NetForApp?, spool: NetChunkSpool? = NetChunkSpool(tmp())) {
         val p: Process = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
@@ -119,5 +119,36 @@ class NetBgAcuseTest {
             b.manda(trozo("f", "medias12", 1, 2)); b.testigo("tst4"); assertTrue(b.hasta { "tst4" in b.acuses() })
             assertFalse("medias12" in b.acuses())
         } finally { b.fin() }
+    }
+
+    // Lectura en frío: otro intento del mismo envío (marca `a` distinta) va cifrado distinto: sus trozos no completan los del anterior
+    @Test fun dosIntentosDeUnArchivoNoSeMezclan() {
+        val b = Banco(NetForApp(File(tmp(), NetForApp.FILE)))
+        try {
+            b.manda(trozo("f", "mezcla12", 0, 3, "aaa"), "mezcla12"); b.manda(trozo("f", "mezcla12", 1, 3, "aaa")); b.manda(trozo("f", "mezcla12", 2, 3, "bbb"))
+            b.testigo("tst5"); assertTrue(b.hasta { "tst5" in b.acuses() })
+            assertFalse("mezcla12" in b.acuses(), "2 trozos de un intento y 1 de otro no son el archivo")
+            b.manda(trozo("f", "mezcla12", 0, 3, "bbb"), "mezcla12"); b.manda(trozo("f", "mezcla12", 1, 3, "bbb"))
+            assertTrue(b.hasta { "mezcla12" in b.acuses() }, "el segundo intento, entero")
+            val app = b.bg.drainForApp().mapNotNull { NetBg.open(kraw, "nxaaaaaaaa", "nxbbbbbbbb", JSONObject(it).getString("content")) }.map { JSONObject(it.getString("p")) }.filter { it.optString("m") == "mezcla12" }
+            assertEquals(listOf("bbb", "bbb", "bbb"), app.map { it.getString("a") }, "a la app, solo el intento completo")
+        } finally { b.fin() }
+    }
+    // Un texto largo con restos de otro intento guardados: la app puede descartar el segundo al recogerlos juntos → lo confirma ella
+    @Test fun textoConRestosDeOtroIntentoLoConfirmaLaApp() {
+        val b = Banco(NetForApp(File(tmp(), NetForApp.FILE)))
+        try {
+            b.manda(trozo("c", "restos12", 0, 2, "aaa"), "restos12"); b.manda(trozo("c", "restos12", 1, 2, "bbb")); b.manda(trozo("c", "restos12", 0, 2, "bbb"), "restos12")
+            b.testigo("tst6"); assertTrue(b.hasta { "tst6" in b.acuses() })
+            assertFalse("restos12" in b.acuses())
+        } finally { b.fin() }
+    }
+    // El proceso muere a medias del archivo: lo de disco cuenta al revivir y, completo, sale la ✓✓
+    @Test fun trasMorirElProcesoElArchivoCompletoSeConfirma() {
+        val d = tmp(); val k = File(tmp(), NetForApp.FILE)
+        val b1 = Banco(NetForApp(k), NetChunkSpool(d))
+        try { b1.manda(trozo("f", "revive12", 0, 2), "revive12"); b1.testigo("tst7") } finally { b1.fin() }
+        val b2 = Banco(NetForApp(k), NetChunkSpool(d))
+        try { b2.manda(trozo("f", "revive12", 1, 2)); assertTrue(b2.hasta { "revive12" in b2.acuses() }) } finally { b2.fin() }
     }
 }
