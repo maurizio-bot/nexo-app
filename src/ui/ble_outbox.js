@@ -98,6 +98,12 @@ export const BLE_OUTBOX_METHODS = {
       // Al arrancar: lo que el nativo guardó de la sesión anterior (la app pudo morir con mensajes en la bandeja). Se miran esos chats y
       // la lista se rehace con lo que SIGUE pendiente (lo entregado, borrado o fallido sale de la bandeja).
       setTimeout(function() { self._outboxAdopt(); }, 8000);
+      // SEG-K (22-12, #79): su clave cambió (la acepté, o por una recuperación): lo que el teléfono tenía ya cifrado para la de antes no lo
+      // podía abrir. Fuera esas copias y se preparan otra vez con la clave de ahora
+      window.addEventListener('nexo:e2e:key', function(e) {
+        var d = e && e.detail;
+        if (d && d.nexoId && (d.accepted || d.vetoed)) self._outboxRekey(d.nexoId);
+      });
       window.addEventListener('nexo:ble:ackStatus', function(e) {
         var d = e && e.detail;
         if (d && d.msgId && (d.status === 'sent' || d.status === 'delivered' || d.status === 'read')) self._outboxDrop(d.msgId);
@@ -116,6 +122,22 @@ export const BLE_OUTBOX_METHODS = {
       var list = (r && Array.isArray(r.items)) ? r.items.filter(function(x) { return x && x.ok && x.okAt > 0; }) : [];
       return list.length ? self.net.calNativo(list) : 0;
     }).catch(function() { return 0; });
+  },
+
+  _outboxRekey(nexoId) {
+    var self = this, pl = self.nativePlugin, nx = _normId(nexoId), ids = [];
+    if (self._outboxPk) self._outboxPk.forEach(function(v, k) { if (v && v.nx === nx) ids.push(k); });
+    // (tras reabrir la app no hay copias en memoria, pero el teléfono puede tener las suyas)
+    var lista = pl && _hasNativeMethod(pl, 'netOutboxList') ? _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
+      ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && ids.indexOf(x.id) < 0) ids.push(x.id); });
+    }).catch(function() {}) : Promise.resolve();
+    return lista.then(function() {
+      if (!ids.length) return 0;
+      ids.forEach(function(id) { self._outboxDrop(id, true); });
+      console.log('[NET] Bandeja de salida: ' + ids.length + ' mensaje(s) para ' + nx + ' se cifran otra vez con su clave de ahora'); // i18n-ok: registro
+      self._outboxNote(nx);
+      return ids.length;
+    });
   },
 
   _outboxAdopt() {
