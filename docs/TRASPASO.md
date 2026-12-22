@@ -11,6 +11,7 @@
 - F-76 + F-29 + F-77: hechas, APK 3695 (6b91300).
 - PRIMERO: F-76b terminada en local, claude/f76b-app @ 23c8efe, sin CI. Cuando coordinación dé el turno (antes va S): juntar NEXOCHAT, callp2p.js y turnpaso.js en verde, `subir.js revisar`. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
 - `subir.js publicar` se le negó a F29 por permiso: el sha verde se manda a coordinación.
-- F-69, F-70 y F-75b son de S. Después: D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- De S: F-69, F-70, F-75b, F-79. Orden de F (coordinación 22-12): F-76b → F-80 → F-78 + F-81 → D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- F-80, posible pérdida real (Mau no recuerda haber borrado): primero que el diagnóstico diga, sin contenido, qué son los 34 mensajes (tipo, fecha, por qué no se guardan) y que el chat no se dé por «igual» hasta saberlo. Datos: nexo-private diagnosticos/DIAG_22-12_3693_agregar_y_sincronia.md (tercera tanda para F-78 y F-81).
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree; `git fetch` en comando aparte antes del push. Esta línea de sesiones no puede usar send_later ni create_session.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
