@@ -102,7 +102,8 @@ if (cob) {
   console.log('Mapa de cobertura: ' + Object.keys(cob.mapa.pruebas).length + ' pruebas, corrida ' + cob.run + ', de hace ' + cob.edadH.toFixed(1) + ' h → elige por función (D no se usa)');
 }
 // D. transporte, solo para lo que el mapa no conoce (15-12: pruebas nuevas fuera del mapa, o TODAS si no hay mapa o es viejo → aviso visible)
-const RF = ZM.respaldoFuera({ scen, mapa: cob && cob.mapa, zoneBt, zoneNet, edadH: cob && cob.edadH,
+// (22-12: con PREPUSH_SOLO la elección no se usa: se salta lo caro, ~4 min de CPU por corrida de una sola prueba)
+const RF = process.env.PREPUSH_SOLO ? { elegidas: [] } : ZM.respaldoFuera({ scen, mapa: cob && cob.mapa, zoneBt, zoneNet, edadH: cob && cob.edadH,
   dinamica: GI.cargaDinamica && ((f) => GI.cargaDinamica(path.join(SIM, f))), srcCambiado: changed.some((c) => /^(src|plugins)\//.test(c)) });
 for (const [f, r] of RF.elegidas) add(f, r);
 if (RF.aviso) console.log(RF.aviso);
@@ -112,7 +113,7 @@ let sel = process.env.PREPUSH_SOLO ? process.env.PREPUSH_SOLO.split('|') : files
 // ZONA P2 — contraprueba (fugas): 4 no elegidas al azar en cada zona y, una vez al día, 10 más; roja ahí = la regla se quedó corta
 const cache = ZM.leeCache();
 const distintos = cob ? ZM.distintosDelMapa(cob.mapa) : null;
-const huellas = {}; for (const f of files) huellas[f] = cob ? ZM.huellaPrueba(f, cob.mapa, distintos) : null;
+const huellas = {}; for (const f of (process.env.PREPUSH_SOLO ? sel : files)) huellas[f] = cob ? ZM.huellaPrueba(f, cob.mapa, distintos) : null;
 const sinCache = process.env.PREPUSH_SIN_CACHE === '1';
 const inestCI = new Set(); try { for (const n of Object.keys(require('./inestables.json').inestables || {})) for (const sc of scen) if (sc.name === n) inestCI.add(sc.file); } catch (e) { /* sin lista */ }
 const rojaReciente = (f) => cache.rojas[f] && Date.now() - Date.parse(cache.rojas[f]) < 7 * 864e5;

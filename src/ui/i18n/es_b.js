@@ -765,6 +765,7 @@ export default {
   prof_photoq_alta: "Alta",
   prof_photoq_ahorro: "Ahorro de datos",
   vis_off_aviso: "Servicio apagado: con la app cerrada no recibes mensajes hasta que abras Nexbeat o lo enciendas.",
+  est_vid_crudo: "No se pudo quitar la ubicación ni el modelo del teléfono de este video: puede llevarlos. ¿Publicarlo igual?",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "No se pueden leer tus datos guardados",
   lock_atrest_lost_body: "Se perdió la clave que cifra los datos guardados en este teléfono. Hasta que elijas, los mensajes nuevos se ven pero no se guardan en el teléfono. Puedes reintentar o empezar de nuevo; si empiezas de nuevo, lo guardado antes quedará ilegible.",
