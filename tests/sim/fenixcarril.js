@@ -103,7 +103,7 @@ const { importSrc, buildDir } = require('./srcmod');
   // G5: tras abrir E2E, el emisor que llega a Fénix es meta.fr (la clave que lo abrió), no senderNexoId
   const { ackResume } = await importSrc('ui/ble_ack_resume.js');
   const got = []; const rs = Object.assign(Object.create(ackResume), { ble: { fenix: { onFile: (id, d, m, f, au) => got.push([f, au]) }, _isKnownSender: () => true } });
-  rs._dispatchFileComplete('fx1', b64({ k: 'put' }), { type: 'fenix', fr: OW, senderNexoId: OTRO }, null, true);
+  rs._dispatchFileComplete('fx_1', b64({ k: 'put' }), { type: 'fenix', fr: OW, senderNexoId: OTRO }, null, true);
   ok('G5_emisor_es_el_de_la_clave', got.length === 1 && got[0][0] === OW && got[0][1] === true, JSON.stringify(got));
 
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
