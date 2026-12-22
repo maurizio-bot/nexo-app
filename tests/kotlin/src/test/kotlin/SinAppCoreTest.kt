@@ -219,4 +219,33 @@ class SinAppCoreTest {
         c.onBytes("aa", bytes(chat))
         assertEquals(0, s.stored.size); assertEquals(0, s.notes.size); assertEquals(0, s.sent.size)
     }
+
+    // F-37: una foto, una nota de voz o un texto largo (en trozos) sin la app: antes solo salía el aviso y el otro tenía que esperar a que se abriera
+    private fun fnv(o: JSONObject): String {
+        var x = listOf(o.get("m"), o.get("i"), o.get("n"), o.get("d"), o.optString("th"), o.optString("fn")).joinToString("|")
+        if (o.has("ro")) x += "|" + o.get("ro") + "|" + o.optString("ra")
+        var h = 0x811c9dc5L
+        for (c in x) h = ((h xor c.code.toLong()) * 0x01000193L) and 0xffffffffL
+        return h.toString(36)
+    }
+    private fun trozo(i: Int, n: Int, m: String = "msg_f1", a: String = "a1", d: String = "QUJD$i", sl: String = "firma(msg|$m|nx12345678|nx00000001)", mas: (JSONObject) -> Unit = {}): String {
+        val o = JSONObject().put("v", 1).put("t", "f").put("m", m).put("i", i).put("n", n).put("d", d).put("a", a)
+        if (i == 0) o.put("fr", "nx12345678").put("tp", "image").put("fn", "foto.jpg").put("fs", 900).put("sl", sl).put("dn", "nx00000001")
+        mas(o); return o.put("k", fnv(o)).toString()
+    }
+    private fun deTipo(s: Sink, k: String, v: String) = s.sent.map { JSONObject(it.second) }.filter { it.optString(k) == v }
+
+    @Test fun archivoEnTrozos_seGuardaEntero_yLuegoSeConfirma() {
+        val s = Sink(); val c = core(s)
+        for (i in 0 until 6) {
+            assertEquals(0, deTipo(s, "type", "ack").size, "sin ✓✓ hasta tenerlo entero")
+            assertTrue(deTipo(s, "t", "ba").none { it.optInt("f") == 1 }, "sin confirmación final a medias")
+            c.onBytes("aa", bytes(trozo(i, 6)))
+        }
+        assertEquals((0 until 6).toList(), s.stored.map { JSONObject(it).getInt("i") }, "los seis trozos, en el buzón")
+        val fin = deTipo(s, "t", "ba").single { it.optInt("f") == 1 }
+        assertEquals("msg_f1", fin.getString("m")); assertEquals("0-5", fin.getString("r")); assertEquals(6, fin.getInt("n"))
+        assertEquals("firma(ack|msg_f1|nx00000001|nx12345678)", deTipo(s, "type", "ack").single().getString("a"))
+        assertEquals(1, s.notes.size, "un solo aviso")
+    }
 }
