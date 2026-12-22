@@ -490,6 +490,9 @@ export const BLE_KEY_METHODS = {
       if (this._fxKnown.size > 200) this._fxKnown.delete(this._fxKnown.keys().next().value);
     }
     if (this.fenix && !noLink) this.fenix.markPeer(nx, deviceId, lvl);
+    // S-15c: por el saludo de internet (sellado para la pareja) también se sabe que tiene Fénix: sin esto, con la app reabierta y sin Bluetooth no
+    // se le probaba ni entregaba nada y a los 7 días se le mandaba todo otra vez
+    else if (this.fenix && c && this.fenix.peers) { this.fenix.peers.add(nx); this.fenix.levels.set(nx, lvl); }
   },
 
   // 3176: el contacto se acaba de crear (agregarlo, su primer mensaje, la tarjeta de un grupo) y su kx con fx ya había llegado:

@@ -29,7 +29,7 @@ import { ShardCrypto } from './shard_crypto.js';
 import { kwReparto } from './copia_cripto.js'; // S #6/S-2: W repartida t-de-n entre los guardianes para el candado de Google
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
-import { fenixPurgaMixin } from './fenix_purga.js'; // S7b · P-22/P-18
+import { fenixPurgaMixin, _pares } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
@@ -340,7 +340,7 @@ export class Fenix {
         await this._saveState();
       } else if (node.ep !== s.ep) {
         if (devF) await this._put(nx, devF, node);
-      } else if (now - (node.lastPing || 0) > this.cfg.pingMs) { // S-15c: también por Wi-Fi o internet: solo por Bluetooth, sin enlace se le daba por perdido a los 7 días y se le mandaba todo otra vez
+      } else if (this._tocaPrueba(node, dev, now)) { // S-15c: también por Wi-Fi o internet: solo por Bluetooth, sin enlace se le daba por perdido a los 7 días y se le mandaba todo otra vez
         this._ping(nx, dev || devF, node);
       }
     }
@@ -486,7 +486,7 @@ export class Fenix {
     var id = 'fx_' + Date.now() + '_' + _hex(_rand(3));
     try {
       await self.ble.ackSystem.sendFile(dev, id, _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (s.nodes[nx] === node) { node.ep = ep; node.kwEp = payload.kw ? payload.kw.ep : 0; node.lastProof = Date.now(); node.lastPing = Date.now(); }
+      if (s.nodes[nx] === node) { node.ep = ep; node.kwEp = payload.kw ? payload.kw.ep : 0; node.lastProof = node.lastPing = Date.now(); if (fxDirect(dev)) node.lastPingBt = node.lastPing; }
       console.log('[FENIX] Fragmento ' + node.idx + ' (copia v' + ep + ') entregado a ' + nx);
       await self._saveState();
     } catch (e) {
@@ -514,8 +514,8 @@ export class Fenix {
 
   _ping(nx, dev, node) {
     var nonce = _hex(_rand(12));
-    var sg = this._segsPrueba(nx).map(function(g) { return g.id; });
-    this.pings.set(nonce, { nx: nx, idx: node.idx, at: node.lastPing = Date.now(), sgs: sg });
+    var hs = this._segsPrueba(nx), sg = hs.map(function(g) { return g.id; }); if (fxDirect(dev)) node.lastPingBt = Date.now();
+    this.pings.set(nonce, { nx: nx, idx: node.idx, at: node.lastPing = Date.now(), sgs: _pares(hs) });
     var pkt = { type: 'fp', n: nonce };
     if (sg.length) pkt.sgs = sg; // fase 2: prueba también de estos segmentos (sgs: «sg» es ahora la firma)
     this._ctlSigned(dev, nx, pkt);
@@ -560,7 +560,7 @@ export class Fenix {
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
       // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
-      if (this.oprfNivel() >= 2) out.oq = await this._opPing(from, fxDirect(deviceId));
+      if (this.oprfNivel() >= 2 && fxDirect(deviceId)) out.oq = await this._opPing(from, fxDirect(deviceId));
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
     if (Array.isArray(p.sgs) && p.sgs.length) {
@@ -748,7 +748,7 @@ export class Fenix {
       if (hs.length && !nodes[nx] && now - Math.max.apply(null, hs.map(function(g) { return g.holders[nx].pingAt || 0; })) > cfg.pingMs) {
         hs.forEach(function(g) { g.holders[nx].pingAt = now; });
         var nonce = _hex(_rand(12)); hs = this._segsPrueba(nx);
-        this.pings.set(nonce, { nx: nx, idx: 0, at: now, segOnly: true, sgs: hs.map(function(g) { return g.id; }) });
+        this.pings.set(nonce, { nx: nx, idx: 0, at: now, segOnly: true, sgs: _pares(hs) });
         this._ctlSigned(dev, nx, { type: 'fp', n: nonce, sgs: hs.map(function(g) { return g.id; }) });
       }
     }
@@ -832,18 +832,17 @@ export class Fenix {
   // Respuesta del pingeo con prueba de segmentos
   async _onSegProof(p, from, ping) {
     if (!ping || ping.nx !== from) return;
-    var hs = this._segsOf(from).filter(function(g) { return !ping.sgs || ping.sgs.indexOf(g.id) >= 0; }); if (!hs.length) return;
-    if (ping.sgs) hs.sort(function(a, b) { return ping.sgs.indexOf(a.id) - ping.sgs.indexOf(b.id); }); // (en el orden en que se preguntó)
+    var pares = ping.sgs || _pares(this._segsOf(from)), de = {}; if (!pares.length) return; // (S-15c: lo que se preguntó y como estaba entonces: si algo cambió mientras, los demás siguen probados)
     var miss = Array.isArray(p.sm) ? p.sm.map(String) : [];
-    var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; }), bhs = hs.map(function(g) { return g.bh; });
-    var ok = typeof p.sp === 'string' && p.sp === await _sha(p.n + '|' + have.map(function(g) { return g.bh; }).join('|'));
-    var now = Date.now();
-    hs.forEach(function(g, i) {
+    var have = pares.filter(function(x) { return miss.indexOf(x.id) < 0; }); pares.forEach(function(x) { de[x.id] = x.bh; });
+    var ok = typeof p.sp === 'string' && p.sp === await _sha(p.n + '|' + have.map(function(x) { return x.bh; }).join('|'));
+    var now = Date.now(), hs = this._segsOf(from).filter(function(g) { return de[g.id] === g.bh; });
+    hs.forEach(function(g) {
       var h = g.holders[from]; if (!h) return;
-      if (ok && miss.indexOf(g.id) < 0 && g.bh === bhs[i]) { h.proofAt = now; h.ok = true; } // (probó que tiene el de ahora)
+      if (ok && miss.indexOf(g.id) < 0) { h.proofAt = now; h.ok = true; } // (probó que tiene el de ahora)
       else h.ok = false; // le falta (o no lo prueba): se le vuelve a entregar
     });
-    if (typeof p.sp === 'string') console.log('[FENIX] Pingeo: ' + from + ' conserva ' + (ok ? hs.length - miss.length : 0) + ' de ' + hs.length + ' segmentos de mensajes');
+    if (typeof p.sp === 'string') console.log('[FENIX] Pingeo: ' + from + ' conserva ' + (ok ? have.length : 0) + ' de ' + pares.length + ' segmentos de mensajes');
     await this._saveMsgs();
   }
 

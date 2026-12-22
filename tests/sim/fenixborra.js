@@ -191,7 +191,7 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
 
   // M4: entre la prueba y su respuesta (por internet puede tardar) sale un medio de la lista y otro se re-cifra: los demás no se reenvían
   const envM4 = d.f._ctlSigned; let cambia = true;
-  d.f._ctlSigned = (dev, nx, m) => { if (cambia && m && m.type === 'fp') { cambia = false; const l = meds(); d.f.msgs.segs.splice(d.f.msgs.segs.indexOf(l[0]), 1); l[1].bh = 'f'.repeat(64); Object.values(l[1].holders).forEach((h) => { h.ok = false; }); } return envM4(dev, nx, m); };
+  d.f._ctlSigned = (dev, nx, m) => { if (cambia && m && m.type === 'fp') { cambia = false; const l = meds(); d.f.msgs.segs.splice(d.f.msgs.segs.indexOf(l[0]), 1); const nb = 'AAAA' + files.get(l[1].ref).slice(4); files.set(l[1].ref, nb); l[1].bh = nodeCrypto.createHash('sha256').update(nb).digest('hex'); d.f._segVieja(l[1], ['*']); } return envM4(dev, nx, m); };
   bytes = 0; Object.keys(van).forEach((k) => delete van[k]); await d.vueltas(48); d.f._ctlSigned = envM4;
   ok('M4_un_cambio_a_mitad_no_reenvia_los_demas', !cambia && Object.keys(van).length <= 1, 'reenviados=' + Object.keys(van).length);
   // M5: app recién abierta y sin Bluetooth: el saludo de internet (sellado para la pareja) basta para saber que tiene Fénix y seguir probando

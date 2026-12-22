@@ -26,6 +26,8 @@ var KV_MS = 30 * 86400000;
 // Huella corta de una llave (para apuntarla sin guardarla)
 function _idsLlave(ks) { return Promise.all((ks || []).map(function(k) { return _sha('NEXO-FENIX|llave|' + k).then(function(h) { return h.slice(0, 16); }); })); }
 
+export function _pares(hs) { return hs.map(function(g) { return { id: g.id, bh: g.bh }; }); }
+
 export var fenixPurgaMixin = {
   // o.unido: el contacto se unió a su NEXO ID nuevo (reinstaló): lo que guardo de él se queda (puede necesitarlo para recuperar)
   async onContactRemoved(nexoId, o) {
@@ -196,10 +198,18 @@ export var fenixPurgaMixin = {
     var usa = this.msgs.segs.reduce(function(a, x) { return a + (x.med && x !== g && (x.ts === g.ts || (x.ts > g.ts && x.holders[nx])) ? x.size || 0 : 0); }, 0); // (los de la misma hora, juntos: el guardián no los distingue)
     return usa + (g.size || 0) <= this.cfg.nodeMedCap;
   },
+  // ¿Toca prueba? Una al día. La de Bluetooth directo lleva su propia cuenta: solo ella devuelve los intentos del PIN. Sin enlace, por Wi-Fi
+  // o internet; ahí un aviso se puede perder: sin respuesta en el día, se repite cada 4 h
+  _tocaPrueba(node, dev, now) {
+    var d = this.cfg.pingMs;
+    if (dev && now - (node.lastPingBt || 0) > d) return true;
+    return now - (node.lastPing || 0) > (now - (node.lastProof || 0) > d ? d / 6 : d);
+  },
   // Los segmentos por los que se pregunta en una prueba: el guardián mira 500 como mucho; con más, la prueba no cuadraba nunca y se mandaba
   // todo otra vez cada día. Se turnan: primero los que llevan más tiempo sin probar
   _segsPrueba(nx) {
-    var hs = this._segsOf(nx), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
+    // (lo re-cifrado que aún no ha recibido no entra: tiene el de antes, no cuadraría y se le mandaría todo; ya está en la fila)
+    var hs = this._segsOf(nx).filter(function(g) { return !g.kv || g.holders[nx].ok; }), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
     return hs.length <= 500 ? hs : hs.sort(function(a, b) { return t(a) - t(b); }).slice(0, 500);
   },
   // Lo que ya no le cabe (llegó algo más nuevo) deja de contarse como suyo. true si cambió algo
