@@ -42,6 +42,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3693 (22-12-2026)
+- Un mensaje retenido porque cambió la clave de un contacto ya no se pierde si se cierra la app: aparece al aceptar la clave.
+- Un mensaje largo o archivo que llegó a medias se completa aunque la app se cierre.
+- Un archivo grande enviado con mala conexión llega completo aunque cierres la app.
+
 ### APK 3690 (22-12-2026)
 - Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».
 - Si ocultas el texto de un chat o usas el bloqueo de la app, el aviso sigue sin mostrarlo.

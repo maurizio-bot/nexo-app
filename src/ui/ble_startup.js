@@ -1,4 +1,5 @@
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
+import { retVuelve } from './rx_retenidos.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
@@ -502,6 +503,7 @@ export const bleStartup = {
       try { window.dispatchEvent(new CustomEvent('nexo:me')); } catch (e) {} // 3218: la cabecera (mi círculo va con el color de mi ID)
       // Ronda 2755: el anuncio (NEXO ID visible o código rotativo) lo decide ble_privacy.js
       self._startPrivacy();
+      retVuelve(self); // F-73b: los mensajes retenidos por cambio de clave
       // 07-12: el NEXO ID guardado y su copia estaban dañados y se creó otro: se le dice CLARO al usuario y queda en el diagnóstico
       var nn = nexoIdNotice();
       if (nn) setTimeout(function() {

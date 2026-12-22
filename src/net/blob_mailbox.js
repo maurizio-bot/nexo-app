@@ -184,8 +184,14 @@ export async function stagePrepare(net, dataB64, key) {
   }
   return { st: st, n: st.pieces.length, event: function(i) { return _stageEv(net, st, i); } };
 }
-// Los puestos de los trozos de ESE cifrado (ids) que ya están en los relés
-export function stageDone(key, ids) { var st = _stageCache.get(String(key)), out = []; if (st) for (var i = 0; i < ids.length; i++) if (st.chunks[i] && st.chunks[i].id === ids[i]) out.push(i); return out; }
+// F-75: ¿alguno de estos relés está entre los del puntero? El otro busca los trozos ahí: uno que solo quedó en un relé de reserva no cuenta
+export function enPuntero(urls, relays) { return !Array.isArray(urls) || !Array.isArray(relays) || urls.some(function(u) { return relays.indexOf(u) >= 0; }); }
+// Los puestos de los trozos de ESE cifrado (ids) que ya están en los relés (con relays: en alguno de esos, los del puntero)
+export function stageDone(key, ids, relays) {
+  var st = _stageCache.get(String(key)), out = [];
+  if (st) ids.forEach(function(id, i) { var c = st.chunks[i]; if (c && c.id === id && enPuntero(c.r && c.r.map(function(x) { return st.relays[x]; }), relays)) out.push(i); });
+  return out;
+}
 // F-36: NEXO se cerró con el archivo a medias en el teléfono: se sigue con SUS trozos (ptr = el puntero ya hecho; read(i) = el evento guardado)
 export function stageFromPtr(key, dataB64, ptr, sk, read) {
   if (_stageCache.has(String(key))) return;
@@ -263,7 +269,7 @@ export async function stageBlob(net, dataB64, opts) {
     ids[i] = ev.id;
     if (ok.length < st.minRep) st.minRep = ok.length;
     if (o.onProgress) o.onProgress(i + 1, pieces.length);
-    if (o.onChunk) o.onChunk(i, ev.id);
+    if (o.onChunk) o.onChunk(i, ev.id, ok);
   };
   // 30-11 (diag. S23 29-11 noche: una foto de 291 KB tardó 59 s detrás del HD de un vídeo de 2,7 MB, con el cupo de los relés «uno cada
   // 2 s»): las subidas se turnaban a la par y lo chico esperaba a lo grande. Ahora una subida cede su turno mientras haya otra en marcha

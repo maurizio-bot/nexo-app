@@ -30,7 +30,7 @@ import { t } from './i18n.js';
 import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
 import { esperaOutbox } from '../core/ruta/calendario.js';
-import { MAILBOX_MAX_BYTES, stagePrepare, stageDone, stageAbsorb, stageForget, encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
+import { MAILBOX_MAX_BYTES, stagePrepare, stageDone, enPuntero, stageAbsorb, stageForget, encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
 
 var OUT_MAX = 100;          // como NetOutbox.MAX_ITEMS
 var OUT_TXT_MAX = 12000;    // caracteres del texto: ya cifrado y en su sobre entra de sobra en un evento de relé (NetOutbox.MAX_P)
@@ -297,10 +297,11 @@ export const BLE_OUTBOX_METHODS = {
     if (this._outboxBigReady) this._outboxBigReady.delete(id);
     if (pl && _hasNativeMethod(pl, 'netOutboxDrop')) _safeNativeCall(pl, 'netOutboxDrop', { id: id }).catch(function() {});
   },
-  // F-36: la app subió el trozo i (evId) de un archivo que también tiene el teléfono: él ya no lo sube
-  _outboxBigUp(id, i, evId) {
+  // F-36: la app subió el trozo i (evId) de un archivo que también tiene el teléfono: él ya no lo sube.
+  // F-75: solo si quedó en un relé que nombra el puntero que mandará él (urls: donde quedó); si no, lo sube también él (el mismo trozo)
+  _outboxBigUp(id, i, evId, urls) {
     var it = this._outboxPk && this._outboxPk.get(id), pl = this.nativePlugin;
-    if (it && it.ids && it.ids[i] === evId && _hasNativeMethod(pl, 'netOutboxUp')) _safeNativeCall(pl, 'netOutboxUp', { id: id, i: i, ev: evId }).catch(function() {});
+    if (it && it.ids && it.ids[i] === evId && enPuntero(urls, it.rl) && _hasNativeMethod(pl, 'netOutboxUp')) _safeNativeCall(pl, 'netOutboxUp', { id: id, i: i, ev: evId }).catch(function() {});
   },
   // relés del puntero: los que la app tiene abiertos ahora (vivos) y luego el resto de la lista (los mismos que usa el nativo)
   _outboxRelays() {
@@ -345,7 +346,7 @@ export const BLE_OUTBOX_METHODS = {
         if (grande && st.rec && (ack._blobRecord(id) || {}).ptr) { self._outboxBigFree(id); return skip; } // la app terminó de subirlo mientras tanto
         return self._outboxItem(nx, id, JSON.stringify(att), h.seq, h.timestamp, null).then(function(it) {
           if (!it || it.skip) return it || skip;
-          if (st.ids) { it.ck = st.ids.length; it.ids = st.ids; } else if (st.evs && st.evs.length) it.ev = st.evs; else if (st.n) it.ck = st.n;
+          if (st.ids) { it.ck = st.ids.length; it.ids = st.ids; it.rl = st.ptr.relays; } else if (st.evs && st.evs.length) it.ev = st.evs; else if (st.n) it.ck = st.n;
           // Apuntado como «a cargo del teléfono» (natPtr, no ptr: aún no está en los relés). Al volver, la app pregunta al nativo antes
           // de subirlo ella (ble_ack_files._blobNatTake); con la ✓✓ se limpia como cualquier otro (_blobCleanup).
           if (st.rec) { ack._blobOut.set(id, { expires: st.ptr.expires * 1000, rec: st.rec, natPtr: st.ptr, nat: nx, to: {} }); saveBlobOut(ack._blobOut); }
@@ -464,7 +465,7 @@ export const BLE_OUTBOX_METHODS = {
       var wire = items.map(function(x) {
         if (x.ev || x.ck) nFiles++;
         var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length } : x;
-        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids) }); // F-36: por dónde va la app
+        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids, x.rl), rl: undefined }); // F-36: por dónde va la app
         // Fase 1b (testigo, contrato A.7.3): un texto que la app está subiendo ahora lleva su margen: el nativo espera a que termine
         try { var h = (!x.ev && !x.ck && typeof self.net.calEnVuelo === 'function') ? self.net.calEnVuelo(x.nx, x.id) : 0; if (h > 0) y = Object.assign({}, y, { h: h }); } catch (e) {}
         return y;
@@ -478,7 +479,7 @@ export const BLE_OUTBOX_METHODS = {
         items.forEach(function(x) { if (fuera(x.id)) { self._outboxBigFree(x.id); sig = sig.split(',').filter(function(y) { return y !== x.id; }).join(','); } });
         self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig;
         if (seekL.length) console.log('[NET] Bandeja de salida: el teléfono busca por Bluetooth a ' + seekL.join(', ') + ' (algo suyo sin ✓✓) aunque NEXO se duerma'); // i18n-ok: registro
-        wire.forEach(function(y) { if (y.ids) stageDone(y.id, y.ids).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i, y.ids[i]); }); }); // F-36: lo que subió la app mientras se entregaba
+        wire.forEach(function(y) { if (y.ids) stageDone(y.id, y.ids, (items.find(function(x) { return x.id === y.id; }) || {}).rl).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i, y.ids[i]); }); }); // F-36: lo que subió la app mientras se entregaba
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);
         var miss = (r && Array.isArray(r.miss)) ? r.miss : [];
         if (miss.length) {
