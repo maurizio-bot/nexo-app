@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWUR session_011rdCWURWTWXzHaABiHj4bg, releva 22-12 a 281k de contexto)
-- En CI (turno tomado): rev/e764f61 run 50985500018 = claude/f3-franja (F-3: contacto recién agregado arriba y parpadeando + inicio más rápido; y S-28: los contactos ya no se guardan vacíos encima). Verde → en esa rama `subir.js publicar e764f61`, comprobar la APK en releases y la cobertura de 12, colas a hecha y aviso con enlace; rojo → commit nuevo ahí
-- Orden (dueño, vía coordinación): S-28 → SEG-0 → aro F-3b (con «Llegó tarde») → SEG-A…F → F-6, F-18, D-1…D-8 → V-2b. Todo está en las colas; el detalle de SEG-*, en nexo-private (add_repo)
-- S-28: tras publicar, mirar el mismo defecto (guardar vacío antes de haber leído) en mensajes, grupos, llaves, estados y fijados
-- F-6: claude/f6-foto-bt 029bc8003, arreglo hecho y l2mediano.js verde local (con dos fotos seguidas, cruzadas y Bluetooth apagado al abrir); falta lectura en frío, NOVEDADES y rev/*. Es el paquete que sigue si SEG-0 se alarga
-- publicado: APK 3647 (S-15c, S-21b), cobertura 12/12
-- útil: empujar a NEXOCHAT desde un worktree aparte, commit en un comando y push en otro; zona.js es una a la vez en todo el equipo; la 1.ª vez en una carpeta nueva compila Kotlin (varios min)
+## S (S-CWTc session_011rdCWTcophC6aayBaNN3H6, releva a S-CWUR 22-12)
+- publicado: APK 3650 (F-3, S-28); cobertura en run 50988670275
+- S-28b: claude/s28b-otros-almacenes (arreglo y hallazgos de la lectura en frío hechos); falta rev/*. SEG-0: claude/seg0-recuperacion, prueba fenixentero.js (casos a y b)
+- Orden vigente (dueño, vía coordinación, para una PRUEBA DESTRUCTIVA): S-28b → SEG-0 + SEG-H → SEG-I → SEG-A…F → SEG-J/K/L → V-2b → aro (F-3b), F-6, F-18 → prueba destructiva → D-1…D-21
+- SEG-H…L: detalle en nexo-private auditorias/HALLAZGOS_ANTES_DE_LA_PRUEBA_22-12.md; pedidos antiguos D-10…D-21 en PEDIDOS_ANTIGUOS_22-12.md (al repo público, sin describir el ataque)
+- F-6: claude/f6-foto-bt 029bc8003, verde local; falta lectura en frío, NOVEDADES y rev/*
+- útil: empujar a NEXOCHAT desde un worktree aparte; zona.js es una a la vez; en el turno de publicar, seguridad pasa delante de F
 - avisos: coordinación session_011rdCWV2zPb21tmDd2RbydL (una línea al arrancar, por APK y por bloqueo)
 ## F (F10-22dic session_011rdCWUDuwLKEquwnUTYRza, releva 22-12 04:00 UTC a ~150k propios)
 - En CI (turno tomado): rev/f20d594 run 50965598625 = claude/fbtsinred-a (NEXOCHAT 3642 + F-BTSINRED-a + F-ROTID + F-GRANDE + F-17 S2/S5, una APK). Verde → `node tests/sim/subir.js publicar f20d594`, release, marcar hechas las 3 filas + nota F-17, número al dueño, línea a coordinación. Rojo → `bash tools/ci_fallos.sh 50965598625` por subagente; arreglo en commit nuevo.
