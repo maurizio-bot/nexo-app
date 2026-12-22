@@ -45,8 +45,9 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     if (info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     if (mutedNotice(info, groupName(info.group) != null)) return // 3219: chat o grupo silenciado: sin aviso
     val chat = info.from.ifEmpty { "nexo_jump" }
-    val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") } // 3122: en el idioma de la app
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
+    AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
+    val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { AvisoTexto.oculto(if (gname != null) info.group else info.from) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
     if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true); return }
     MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true)
 }
@@ -603,6 +604,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
+        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); if (!moveFrozen) NetBgHome.saveAviso(appCtx ?: context, atRest(), it) } // F-72
         call.resolve(JSObject().put("chats", m.size).put("blocked", b.size))
     } catch (e: Exception) { call.reject("lista de silenciados ilegible") }
 }

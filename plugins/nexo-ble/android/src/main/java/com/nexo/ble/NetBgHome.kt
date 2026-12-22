@@ -283,6 +283,7 @@ object NetBgHome {
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
     fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys) }
     fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
+    fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste) = save(ctx) { AvisoTexto.save(st, writer, a) } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
     fun loadMuted(ctx: Context) { try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { } }
     private fun save(ctx: Context, op: () -> Boolean) {
@@ -388,6 +389,7 @@ object NetBgHome {
         NexoBlePlugin.ackKeys.clear()
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
+        AvisoTexto.clear() // F-72
         if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }
     }
 
