@@ -75,10 +75,11 @@ const espera = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now(
   ok('F7_guardada_antes_de_firmar', deId(t2).length === 1 && !JSON.parse(deId(t2)[0].env).gf, deId(t2).length);
   suelta(); await espera(() => deId(t2).length >= 3); delete S.sign;
   ok('F7_sale_firmado', deId(t2).some((x) => !!JSON.parse(x.env).gf));
-  // F8: un texto editado no conserva la firma del texto de antes, aunque llegue otra copia del original
+  // F8: un texto editado por su autor no conserva la firma del texto de antes, aunque llegue otra copia del original; sigue comprobado (la
+  // edición solo entra de quien lo escribió, por su canal cifrado)
   const V = await importSrc('vault/vault_messages.js'), mv = (x) => Object.assign({ msgId: 'gm1797000000000zz1_bbbbbbb2', senderNexoId: autor.nx, content: 'original', hist: 1, histBy: TRAE, histOk: 1, gf: gf4, timestamp: now - H }, x);
   await V.vaultAppendMessage(GID, mv()); let g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_guarda_la_firma', g8.histOk === 1 && !!g8.gf);
   await V.vaultEditMessage(GID, g8.msgId, 'editado', { fromPeer: true, author: autor.nx, ts: now }); await V.vaultAppendMessage(GID, mv());
-  g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_editado_sin_firma', g8.content === 'editado' && !g8.histOk && !g8.gf, [g8.content, g8.histOk]);
+  g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_editado_sin_firma', g8.content === 'editado' && g8.histOk === 1 && !g8.gf, [g8.content, g8.histOk]);
   fin({ fallos, resultado: fallos.length ? 'FALLO' : 'OK' });
 })().catch((e) => fin({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 500) }));
