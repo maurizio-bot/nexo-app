@@ -3,6 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
+import { ocultoIntento } from '../core/late_ts.js'; // F-22
 import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
@@ -194,6 +195,24 @@ const _BLE_MESSAGE_METHODS_BASE = {
     setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) { console.warn('[AVIS] ' + (motivo || '?') + ': ' + ((e && e.message) || e)); } }, retrasoMs);
   },
 
+  // F-22: ¿señal real de vida del contacto? Enlace directo listo (el mismo hecho que usa la vuelta), oído hace poco por internet por reloj real
+  // (net.oidoAhora) o con ruta viva por un vecino (relay.relayHop, anuncios de < 95 s). Salta la espera de lo oculto (late_ts.ocultoEspera).
+  _contactoVivo(nx) {
+    if (this._resendCamino(nx) !== 'sin') return true;
+    if (this.net && typeof this.net.oidoAhora === 'function' && this.net.oidoAhora(nx)) return true;
+    return !!(this.relay && typeof this.relay.relayHop === 'function' && this.relay.relayHop(nx));
+  },
+  // F-22: lo oculto de 24 h a 30 días que esta vuelta no sacó: siguiente intento en 10 min → 1 h → 6 h → 24 h (guardado en el mensaje)
+  _ocultoSinSalir(nx, list) {
+    var n = 0, now = Date.now();
+    (list || []).forEach(function(m) {
+      var p = ocultoIntento(m, now);
+      if (!p || typeof window.vaultPatchMessage !== 'function') return;
+      n++; window.vaultPatchMessage(nx, m.msgId || m.messageId || m.id, p).catch(function() {});
+    });
+    if (n) console.log('[BLEInterface] ' + nx + ': ' + n + ' acción(es) oculta(s) de más de 24 h sin salir: esperan más entre intentos (o a que dé señal)'); // i18n-ok: registro
+  },
+
   _resendPendingMessages(nexoId) {
     var self = this;
     if (!nexoId) return;
@@ -254,6 +273,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var finish = function() {
       if (self._resendRun.get(nxKey) !== run) return;
       self._resendRun.delete(nxKey);
+      self._ocultoSinSalir(nxKey, run.ocultos); // F-22
       if (run.relay && run.ok > 0) { /* Z dormido d3: el ✓ del puente (relé) no borra la espera del camino directo */ }
       // Z dormido: solo un ✓ de su app (ok) quita la pausa; una vuelta sin nada que confirmar (buzón, nada salió) no la borra
       else if (run.ok > 0 || ((run.noAck === 0 || run.other > 0) && !((self._resendBackoff.get(nxKey) || {}).dormido))) self._resendBackoff.delete(nxKey);
@@ -353,6 +373,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       // que vive en memoria. Al reenviarla desde la cola tras reiniciar la app ya no estaba → salía como MENSAJE NUEVO y el
       // otro teléfono avisaba «N mensajes nuevos» que al abrir no existían. Lo guardado como oculto se reenvía callado.
       self._markHiddenQuiet(list);
+      run.ocultos = list.filter(function(m) { return m.hidden === true; }); // F-22: lo que esta vuelta intenta; lo que sale se quita
       if (blocked && blocked.size) {
         // (a) 15-12 (diag 3434): antes, 2 intentos muertos = «falló» para siempre (4 pendientes de 51 h con BT listo). Ahora
         // retroceso 1 → 5 → 30 min (queda ⏳ y se despierta solo al acabar la espera; un cambio de camino la salta) y el final
@@ -505,7 +526,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           var dNow = self._resolveDeviceIdForNexoId(nexoId), sNow = dNow ? self._getDeviceState(dNow) : {};
           if (sNow.state === BLE_STATES.READY_TO_CHAT || sNow.state === BLE_STATES.NOTIFICATIONS_READY) {
             console.log('[JUMP] ' + nxKey + ': ya hay camino directo (' + String(dNow).substring(0, 6) + '…): lo que queda (' + (pending.length - idx + 1) + ') sale por él, no por el puente ' + rh.via); // i18n-ok: registro
-            idx = pending.length; run.again = true; finish(); self._resendBackoff.delete(nxKey);
+            idx = pending.length; run.again = true; run.ocultos = null; finish(); self._resendBackoff.delete(nxKey);
             return;
           }
         }
@@ -688,7 +709,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
           .then(function() {
             console.log('[BLEInterface] Pending OK:', mid);
             if (self._omitidoVisto) delete self._omitidoVisto[mid];
-            run.ok++;
+            run.ok++; run.ocultos = (run.ocultos || []).filter(function(m) { return idOf(m) !== mid; });
             probeDone();
             _vaultUpdateMessageStatus(nexoId, mid, 'sent');
             try {

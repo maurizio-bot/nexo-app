@@ -779,4 +779,7 @@ export default {
   chat_late: "Huling dumating",
   envio_no_entregado: "Hindi naihatid",
   chat_accept_net_key: "Tanggapin at ipadala",
+  nav_titulo: "Maligayang Pasko at Manigong Bagong Taon!",
+  nav_texto: "Nawa'y tulungan ka ng Nexbeat na maging malapit sa mga taong pinakamamahal mo.",
+  nav_ok: "Salamat!",
 };

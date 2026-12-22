@@ -37,6 +37,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3664 (22-12-2026)
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
+
 ### APK 3661 (22-12-2026)
 - Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
 - Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
@@ -52,7 +58,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 
 ### APK 3652 (22-12-2026)
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos.
 - La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
 - Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
 - Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
