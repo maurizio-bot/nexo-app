@@ -84,9 +84,21 @@ export function autoDiagNeedsAsk() {
 // DECISIÓN 1 (01-12): onDone sigue con lo demás al contestar. 05-12 (bienvenida ≤ 40 s, ESTANDAR §1.9 l): ya no se pregunta en el arranque
 // de una instalación nueva, sino después del primer chat (primeros.js `nexbeat_bienvenida`: la fecha de la portada, '0' al terminar).
 function _bienvenidaEnCurso() { var v = Number(_lsGet('nexbeat_bienvenida') || 0); return v > 0 && Date.now() - v < 3 * 86400000; }
+var _tras = []; // lo que sigue a la pregunta, mientras espera
 export function autoDiagAskOnce(onDone) {
   try {
     if (!autoDiagNeedsAsk() || _bienvenidaEnCurso() || document.getElementById('nexo-diag-ask')) return false;
+    // 22-12 (rojo rev/903497d): con el lector o el código QR a pantalla completa saldría debajo, sin verse: espera a que se cierre
+    if (document.querySelector('#qr-scan-overlay,#qr-show-overlay')) {
+      _tras.push(onDone);
+      if (_tras.length === 1) { var iv = setInterval(function() {
+        if (document.querySelector('#qr-scan-overlay,#qr-show-overlay')) return;
+        clearInterval(iv); var l = _tras.filter(function(f) { return typeof f === 'function'; }); _tras = [];
+        var sigue = function(on) { l.forEach(function(f) { try { f(on); } catch (e) {} }); };
+        if (!autoDiagAskOnce(sigue)) sigue();
+      }, 500); }
+      return true;
+    }
     var ov = document.createElement('div'); ov.id = 'nexo-diag-ask';
     ov.className = 'nx-ask'; // B-EST (26-11): el aviso común (nexo_theme.css): tarjeta, título, texto y dos botones parejos
     var box = document.createElement('div');
