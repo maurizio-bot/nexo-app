@@ -777,4 +777,7 @@ export default {
   chat_late: "Пришло с опозданием",
   envio_no_entregado: "Не доставлено",
   chat_accept_net_key: "Принять и отправить",
+  nav_titulo: "С Рождеством и Новым годом!",
+  nav_texto: "Пусть Nexbeat помогает тебе быть рядом с самыми дорогими людьми.",
+  nav_ok: "Спасибо!",
 };

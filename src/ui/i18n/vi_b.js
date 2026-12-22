@@ -777,4 +777,7 @@ export default {
   chat_late: "Đến muộn",
   envio_no_entregado: "Chưa gửi được",
   chat_accept_net_key: "Chấp nhận và gửi",
+  nav_titulo: "Giáng sinh vui vẻ và chúc mừng năm mới!",
+  nav_texto: "Mong Nexbeat giúp bạn luôn gần gũi với những người bạn yêu thương nhất.",
+  nav_ok: "Cảm ơn!",
 };

@@ -777,4 +777,7 @@ export default {
   chat_late: "Terlambat tiba",
   envio_no_entregado: "Tidak terkirim",
   chat_accept_net_key: "Terima dan kirim",
+  nav_titulo: "Selamat Natal dan Tahun Baru!",
+  nav_texto: "Semoga Nexbeat membantumu tetap dekat dengan orang-orang tersayang.",
+  nav_ok: "Terima kasih!",
 };

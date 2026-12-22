@@ -27,6 +27,9 @@ export function pistaVista(id) { return _get(PRE + id) === '1'; }
 /** Lógica PURA: ¿puede salir una pista nueva ahora? (no vista, ninguna a la vista, y pasó el hueco desde la última) */
 export function pistaPuede(vista, hayOtra, desdeUltima, gap) { return !vista && !hayOtra && desdeUltima >= (gap == null ? GAP_MS : gap); }
 
+/** ¿Hay algo encima o la app no está a la vista? (la usa también el saludo de Navidad, navidad.js) */
+export function pistaTapada() { return !!_cur || _blocked(null); }
+
 function _blocked(host) {
   if (typeof document === 'undefined' || !document.body || document.visibilityState === 'hidden') return true;
   if (document.querySelector('#nx-portada, #nx-espera, #nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nx-pri-ask, #nx-pri-toast, #nexo-est-hint, #nexo-settings-sheet, #nexo-profile-sheet')) return true;

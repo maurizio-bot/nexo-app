@@ -777,4 +777,7 @@ export default {
   chat_late: "Llegó tarde",
   envio_no_entregado: "No entregado",
   chat_accept_net_key: "Aceptar y enviar",
+  nav_titulo: "¡Feliz Navidad y próspero Año Nuevo!",
+  nav_texto: "Que Nexbeat te ayude a estar cerca de quienes más quieres.",
+  nav_ok: "¡Gracias!",
 };
