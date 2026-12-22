@@ -14,33 +14,43 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
-- La lista de chats sale antes al abrir la app.
-- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
+- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
 </es-419>
 <it-IT>
-- Ogni contatto che aggiungi (via Bluetooth, con il suo Nexbeat ID, su invito o perché ti ha scritto) appare in cima all'elenco e lampeggia fino al primo messaggio o finché apri la chat.
-- L'elenco delle chat appare prima quando apri l'app.
-- Corretto: nascondere o chiudere l'app appena aperta poteva svuotare l'elenco dei contatti.
+- Aggiungendo qualcuno che è accanto a te, appare con il suo nome in circa 7 secondi invece di 17.
+- La connessione non salta più continuamente tra Wi-Fi e Bluetooth, nemmeno tornando all'app.
+- Se a un contatto manca la tua chiave, l'app la chiede con pause sempre più lunghe invece di insistere senza sosta.
+- Quando torna internet, la copia in casella e i server vengono ritentati subito.
 </it-IT>
 <en-US>
-- Every contact you add (over Bluetooth, by Nexbeat ID, by invitation or because they wrote to you) shows at the top of the list, blinking until the first message or until you open the chat.
-- The chat list appears sooner when you open the app.
-- Fixed: hiding or closing the app right after opening it could empty your contact list.
+- When you add someone right next to you, they show up by name in about 7 seconds instead of 17.
+- The connection no longer keeps jumping between Wi-Fi and Bluetooth, including when you come back to the app.
+- If a contact is missing your key, the app asks for it with longer and longer pauses instead of nonstop.
+- When internet comes back, the mailbox copy and servers are retried right away.
 </en-US>
 <pt-BR>
-- Todo contato que você adiciona (por Bluetooth, pelo Nexbeat ID, por convite ou porque escreveu para você) aparece no topo da lista, piscando até a primeira mensagem ou até você abrir a conversa.
-- A lista de conversas aparece antes ao abrir o app.
-- Corrigido: ocultar ou fechar o app logo após abri-lo podia esvaziar sua lista de contatos.
+- Ao adicionar alguém que está ao lado, a pessoa aparece com o nome em cerca de 7 segundos em vez de 17.
+- A conexão não fica mais pulando entre Wi-Fi e Bluetooth, nem ao voltar para o app.
+- Se um contato não tem sua chave, o app a pede com pausas cada vez maiores em vez de insistir sem parar.
+- Quando a internet volta, a cópia na caixa e os servidores são tentados de novo logo.
 </pt-BR>
 <fr-FR>
-- Tout contact que vous ajoutez (par Bluetooth, par son Nexbeat ID, sur invitation ou parce qu'il vous a écrit) apparaît en haut de la liste et clignote jusqu'au premier message ou à l'ouverture de sa discussion.
-- La liste des discussions s'affiche plus tôt à l'ouverture de l'app.
-- Corrigé : masquer ou fermer l'app juste après l'ouverture pouvait vider votre liste de contacts.
+- En ajoutant quelqu'un juste à côté, il apparaît avec son nom en 7 secondes environ au lieu de 17.
+- La connexion ne saute plus sans arrêt entre Wi-Fi et Bluetooth, même en revenant dans l'app.
+- S'il manque ta clé à un contact, l'app la demande avec des pauses de plus en plus longues au lieu d'insister sans fin.
+- Quand internet revient, la copie en boîte et les serveurs sont réessayés aussitôt.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3650 (22-12-2026)
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
+- La lista de chats sale antes al abrir la app.
+- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
 
 ### APK 3647 (22-12-2026)
 - El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
