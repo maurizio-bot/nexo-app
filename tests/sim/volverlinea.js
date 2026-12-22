@@ -2,6 +2,7 @@
 // (parpadeo). Con la app oculta el JS no oye a nadie y, al volver, el primer repaso los da por caídos por un saludo viejo, antes de
 // que contesten al saludo que se manda al volver. A y B solo por internet; A se oculta 3 min (su último «oí a B» queda viejo) y vuelve:
 //  P1  B no pasa a «fuera de internet» al volver (ni un «ya no está en línea» en 10 s) y sigue en línea;
+//      (S-22: tras rehacer los relés que se quedaron mudos, ≤ 15 s);
 //  P2  si de verdad B se fue (sin internet), A lo nota igual (≤ 30 s tras el margen).
 //  P3  (diag. automático 3226 05-12 16:33: 5 contactos «ya no está en línea» a la vez con la app DETRÁS y «en línea» 1 s después de
 //      volver): con la app oculta la red SÍ lo da por caído si su saludo es viejo (así el envío busca Bluetooth u otro camino; el
@@ -116,10 +117,17 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
     old(); rx = Math.max(rx, pB.lastRx || 0); await netA.tick(); await sleep(250);
   }
   r.B_ve_a_A = !!idAenB().up; r.A_ve_a_B_antes = !!(netA.peers.get(idB) || {}).up;
+  // Antes P1 dependía de que B mandara algo por casualidad en 10 s. Ahora, como en el teléfono: con A oculta su JS no oye (los relés se le
+  // quedan mudos), B sigue dando su aviso de cada 100 s y A, al volver, comprueba los relés, los rehace y lo recoge
+  relays.forEach((x) => x.sleepTag(TAG(A)));
+  netB._presBusy = null; r.B_da_su_aviso = (await netB._presPublish(1, 'latido', true).catch(() => false)) !== false;
+  netA._hiddenAt = Date.now() - 180000;
   old();
+  relays.forEach((x) => x.wakeTag(TAG(A)));
   const k = logs.length;
   A.setVis('visible');
-  await sleep(10000);
+  r.P1_vuelve_s = await waitFor(() => (netA.peers.get(idB) || {}).up, 15000); // comprobar los relés (5 s) + rehacerlos
+  await sleep(5000);
   r.P1_avisos_fuera = logs.slice(k).filter((l) => /\[A\].*ya no está en línea por internet/.test(l)).length;
   r.P1_sigue_en_linea = !!(netA.peers.get(idB) || {}).up;
   // P2: B se va de verdad (sin internet): A lo nota
