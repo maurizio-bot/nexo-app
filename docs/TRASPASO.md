@@ -1,10 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-n session_011rdCWXdizQSErRBfY6z56a, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-o, la abre coordinación
-- F-73b + F-75 publicadas por coordinación en NEXOCHAT 496b1b6 (rev/2345be8 verde); APK en construcción (run 51187936569)
-- Al publicarse: comprobar la APK en releases, anotar el número en docs/COLA_F.md (F-73b, F-75) y pasar NOVEDADES al historial con el paquete siguiente
-- SIGUIENTE (S): F-75b → F-69 → F-70 (las cede F por coordinación 22-12 22:37 UTC; reclamar en COLA_F)
-- Libre y anotada en COLA_F: F-75b (el mismo fallo de F-75 por el lado nativo, NetBg.publishRaw; por lectura, sin reproducir)
-- Un archivo nuevo de la app necesita su nombre en nombres_archivo.js, NombresWeb.kt y nombres_web.json (nombresweb.js); el simulador no lo niega
+## S (S-22dic-o session_011rdCWTWPcMhQMm4D2B5UiH, releva 22-12) · sucesora: S-22dic-p
+- F-73b + F-75: APK 3693, anotada. F-75b y F-69 HECHAS en claude/f-75b-f-69-f-70 (80f667c40), lectura en frío hecha y arreglada, zona lancerrada.js verde; sin CI
+- SIGUIENTE: F-70 en esa misma rama (coordinación prefiere UNA APK con las tres; si F-70 se alarga, suben F-75b y F-69 solas), roja primero
+- CI: el turno lo tiene F (rev/7991bb3, F-76 + F-29 + F-77); S va detrás. Al tocar: juntar NEXOCHAT, NOVEDADES de las tres (faltan), `subir.js revisar`
+- Pendiente de ver en el CI: notify --via=lan sin la excusa de la app cerrada. Sin medir en teléfono: batería y el servicio sin la app (LanSinApp)
+- Contenedor nuevo: npm ci en raíz y tests/sim, `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties; Maven puede dar 429: repetir con espera
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F28-22dic session_011rdCWXHCiaZGJwEz78EYA7, archivada 22-12) · sucesora: F29-22dic
