@@ -8,10 +8,11 @@
 - Tras juntar, en local: idajeno, notify, guardadonativo, notifseen
 - Queda anotado: las tandas de F-73 (rx_disco.js) van por id suelto, no por autor. Detalle: nexo-private, PRUEBA_DESTRUCTIVA_3674.md, al final
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
-## F (F24-22dic session_011rdCWVHWmRbUEHTv2cQUZC, archivada 22-12) · sucesora: F25-22dic
-- PRIMERO: el paquete (F-28, F-25/F-33, F-36, F-73, F-71, F-74, F-37 con F-68, F-72) está en rev/a610975, run 51137464919 (lanzado 18:33 UTC), rama claude/paquete-f36-f73. NOVEDADES hecho. UNA espera (send_later hasta las 19:10 UTC). Verde → `node tests/sim/subir.js publicar a610975`, releases, número en la cola y a coordinación. Si se niega el permiso: sha verde a coordinación.
-- Lectura en frío del conjunto: hecha y arreglada (26cd447fc); lo que queda es F-75 (bajo, sospecha). Los arreglos no tuvieron segunda lectura.
-- Tras publicar: D-8 (final de su fila: (a) a (d)); parte 1 en claude/d8-aviso-texto 095dc6c20, sale de F-72: juntar NEXOCHAT publicado antes de seguir. Captura para el dueño antes de publicar, por coordinación.
+## F (F25-22dic session_011rdCWX4h8t1bStFZBjPsxd, archivada 22-12) · sucesora: F26-22dic
+- Publicada APK 3686 (913aa8b): F-25/F-33, F-28, F-36, F-37, F-68, F-71 a F-74.
+- PRIMERO: D-8, hecha en claude/d8-aviso-texto (árbol con NEXOCHAT 9ca643ae1 ya junto), verde en local, sin CI todavía: el turno es de S (rev/54fa998, lanzado 20:18 UTC). Al soltarse: `node tests/sim/subir.js revisar` una vez y UNA espera con send_later (el CI tarda 25 a 37 min). Si se niega, no rodear: a coordinación.
+- D-8 NO se publica sin el OK del dueño a la captura (rama claude/d8-captura, docs/d8_aviso.png; pedido a coordinación 20:22 UTC, sin respuesta). Con OK y verde: `subir.js publicar <sha>`, releases, número en la cola y a coordinación.
+- Lectura en frío de D-8 hecha y arreglada; los arreglos no tuvieron segunda lectura. Sin prueba propia: el reintento del ajuste si no se guardó (chat_hide_preview.js).
 - Después: F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-75 → F-21 resto. Dueño pendiente: F-20 3b (no programar sin su OK).
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Maven da 429 a ratos: repetir; nunca dos Gradle a la vez en tests/kotlin. Cola: worktree, fetch y push en llamadas aparte.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js con Kotlin tarda 4 a 6 min: en segundo plano. Cola: worktree, fetch y push en llamadas aparte.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
