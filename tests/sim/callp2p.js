@@ -26,7 +26,7 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
 const FAKE = { reg: new Map(), block: false, msgs: 0, made: 0 };
 function makeRTC() {
   return class FakePC {
-    constructor() { this.id = Math.random().toString(36).slice(2, 10); this.iceGatheringState = 'new'; this.connectionState = 'new'; this.localDescription = null; this.dc = null; FAKE.reg.set(this.id, this); FAKE.made++; }
+    constructor(cfg) { this.turn = ((cfg && cfg.iceServers) || []).some((x) => [].concat(x.urls).some((u) => /^turns?:/.test(u)) && x.username && x.credential); this.id = Math.random().toString(36).slice(2, 10); this.iceGatheringState = 'new'; this.connectionState = 'new'; this.localDescription = null; this.dc = null; FAKE.reg.set(this.id, this); FAKE.made++; }
     createDataChannel() { this.dc = new FakeDC(this); return this.dc; }
     createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0 fake-offer ' + this.id }); }
     createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0 fake-answer ' + this.id + ' ' + this.peerId }); }
@@ -38,8 +38,8 @@ function makeRTC() {
       const m = /fake-(offer|answer) (\w+)/.exec(d.sdp || '');
       if (!m) return Promise.reject(new Error('sdp'));
       this.peerId = m[2];
-      if (d.type === 'answer' && !FAKE.block) {
-        const other = FAKE.reg.get(this.peerId);
+      const other = FAKE.reg.get(this.peerId);
+      if (d.type === 'answer' && (!FAKE.block || (other && (this.turn || other.turn)))) { // F-76b: con servidor de paso abre aunque la red cierre la directa
         if (other && this.dc) {
           const theirs = new FakeDC(other); this.dc.peer = theirs; theirs.peer = this.dc;
           setTimeout(() => { if (other.ondatachannel) other.ondatachannel({ channel: theirs }); setTimeout(() => { this.dc.open(); theirs.open(); }, 50); }, 300);
@@ -87,6 +87,22 @@ async function boot(name, native) {
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
   await sleep(800);
   return { name, native, win };
+}
+// F-76b: el servicio de avisos da credenciales del servidor de paso (contrato del Worker: push-sender/cloudflare/worker.js, turnpaso.js)
+const SK = require('crypto').randomBytes(32).toString('base64url'), PASO = { modo: 'bien', pide: [], fin: [], mal: 0 };
+const hmac16 = (m) => require('crypto').createHmac('sha256', Buffer.from(SK, 'base64url')).update(m).digest().subarray(0, 16).toString('base64url');
+function pasoFetch(name) {
+  return (url, init) => {
+    const b = JSON.parse(init.body), res = (status, o) => Promise.resolve({ status, ok: status < 300, json: () => Promise.resolve(o || {}) });
+    if (b.turnEnd) { if (b.turnEnd === 's1.' + name && b.m === hmac16('nexo-turn-e1|' + b.ts + '|' + b.u)) PASO.fin.push(b.u); else PASO.mal++; return res(200, { ok: true }); }
+    if (!b.turn) return res(200, { ok: true });
+    if (b.turn !== 's1.' + name || !Number.isInteger(b.ts) || b.m !== hmac16('nexo-turn-t1|' + b.ts)) { PASO.mal++; return res(403, { error: 'petición no válida' }); }
+    const ahora = Math.floor(Date.now() / 1000) + (PASO.modo === 'hora' ? 5000 : 0);
+    if (Math.abs(b.ts - ahora) > 600) { PASO.horas = (PASO.horas || 0) + 1; return res(403, { error: 'hora', ahora }); }
+    const u = name + PASO.pide.length; PASO.pide.push(u);
+    if (PASO.modo === 'tope') return res(429, { error: 'tope de todos' });
+    return res(200, { ok: true, ttl: 3600, iceServers: [{ urls: ['stun:stun.cloudflare.com:3478'] }, { urls: ['turn:turn.cloudflare.com:3478?transport=udp', 'turns:turn.cloudflare.com:443?transport=tcp'], username: u, credential: 'c' }] });
+  };
 }
 const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
 async function openChatWith(p, name) {
@@ -204,6 +220,17 @@ async function unitTrickle() {
     u.tr_senal_se_repite = n === 3 && ids.join() === 'id1,id1,id1';
     p2p.close(NX); n = 0; p2p.start(NX); await wait(20); p2p.close(NX); const n1 = n; await wait(120);
     u.tr_senal_cerrada_no = n1 === 1 && n === 1; }
+  // 7) F-76b: colgar mientras se piden las credenciales no abre nada y las devuelve; una oferta nueva mientras tanto manda sobre la vieja
+  { pcs = []; let da = null, pedidas = 0; const fin = [], sent = [], down = []; const CR = (n) => ({ u: n, exp: Date.now() + 3600000, iceServers: [{ urls: ['turn:x'], username: n, credential: 'c' }] });
+    const p2p = createCallP2P({ signal(nx, o) { sent.push(o); }, onMessage() {}, trickle: () => true, privacy: () => false, onDown(nx, w, was, paso) { down.push(!!paso); }, turn: { pide: () => { pedidas++; return new Promise((ok) => { da = ok; }); }, fin: (x) => fin.push(x) } });
+    u.tr_paso = typeof p2p.end === 'function';
+    if (u.tr_paso) { p2p.start(NX); await wait(20); pcs[0].connectionState = 'failed'; pcs[0].onconnectionstatechange(); p2p.start(NX); await wait(10);
+    u.tr_paso_pide = pedidas === 1 && pcs.length === 1 && down.join() === 'true' && p2p.trying(NX);
+    p2p.end(NX); da(CR('u1')); await wait(20);
+    u.tr_paso_colgar = pcs.length === 1 && fin.join() === 'u1' && !p2p.trying(NX);
+    sent.length = 0; p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P1', tr: 1, ps: 1 }); p2p.onSignal(NX, { t: 'cand', a: 'P2', c: CAND(71) }); p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P2', tr: 1, ps: 1 }); da(CR('u2')); log.length = 0; await wait(80);
+    u.tr_paso_oferta_nueva = pedidas === 2 && pcs.length === 2 && sent.filter((x) => x.t === 'answer').map((x) => x.a).join() === 'P2' && log.includes('aic:' + CAND(71).candidate);
+    p2p.end(NX); } }
   delete global.window;
   return u;
 }
@@ -299,16 +326,40 @@ async function unitTrickle() {
   r.f76_cand_llegan = B.win.bleInterface.calls.p2p.stats.candApplied - cb0;
   await hangup();
   [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; }));
+  // 2c. F-76b: la red no deja la directa → primero se intenta directa y, al fallar, por el servidor de paso; pasa vídeo de verdad
+  [A, B].forEach((p) => { p.win.fetch = pasoFetch(p.name); p.win.bleInterface.net._wakeSeal({ token: 'tok' + p.name, sealed: 's1.' + p.name, sk: SK }); });
+  FAKE.block = true;
+  const enPaso = () => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || '');
+  r.llamada2c = await videoCall();
+  await waitFor(() => A.win.bleInterface.calls.p2p.trying(idB), 10000);
+  r.paso_primero_directa = PASO.pide.length === 0;
+  r.paso_abre_s = await waitFor(enPaso, 45000);
+  const v2 = B.win.__media.gotV, v2a = A.win.__media.gotV; await sleep(3000);
+  r.paso_video = Math.min(B.win.__media.gotV - v2, A.win.__media.gotV - v2a);
+  r.paso_una_por_telefono = PASO.pide.slice().sort().map((x) => x[0]).join('') === 'AB' && PASO.mal === 0;
+  await hangup();
+  await waitFor(() => PASO.fin.length >= 2, 5000);
+  r.paso_se_devuelve = PASO.fin.slice().sort().join() === PASO.pide.slice().sort().join() && PASO.fin.length === 2;
+  // tope: sigue como hoy por los relés, sin insistir; y con el reloj del teléfono mal, se corrige con la hora del servicio
+  PASO.modo = 'tope'; PASO.pide.length = 0; PASO.fin.length = 0;
+  r.llamada2d = await videoCall();
+  await waitFor(() => PASO.pide.length > 0, 45000); const p2 = B.win.__media.played; await sleep(9000);
+  r.paso_tope_sigue = PASO.pide.length === 1 && B.win.__media.played - p2 >= 5 && st(A) === 'active' && !A.win.bleInterface.calls.p2p.trying(idB);
+  await hangup(); FAKE.block = false; PASO.modo = 'hora';
+  const pideA = async () => { const n = A.win.bleInterface.net; return n.turnPide ? n.turnPide() : undefined; }, cr = await pideA(); r.paso_hora = !!cr && PASO.horas === 1 && cr.iceServers.length === 2;
+  PASO.modo = 'bien'; PASO.pide.length = 0;
   // 3. «Usar Tor siempre» en A (no quiere que vean su IP): sin conexión directa
   A.win.bleInterface.net.state.tor = true;
   const made0 = FAKE.made;
   r.llamada3 = await videoCall();
   await sleep(6000);
+  r.paso_tor_no = PASO.pide.length === 0 && (await pideA()) === null && PASO.pide.length === 0;
   r.tor_sin_directa = FAKE.made === made0 && !/^p2p:/.test(A.win.bleInterface.calls._link(idB) || '');
   await hangup();
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = unitOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
+  const pasoOk = r.llamada2c !== null && r.paso_primero_directa && r.paso_abre_s !== null && r.paso_video >= 8 && r.paso_una_por_telefono && r.paso_se_devuelve && r.llamada2d !== null && r.paso_tope_sigue && r.paso_hora && r.paso_tor_no;
+  const ok = unitOk && pasoOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
     r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_no_junta && r.f76_prio && r.f76_tope && r.f76_presencia_no_cuenta && r.f76_imagen_ms === 1000 && r.f76_imagen_limitado_ms === 2000 && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
     r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
