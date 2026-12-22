@@ -14,31 +14,45 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
-- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
 </es-419>
 <it-IT>
-- Se il telefono tarda a leggere i dati salvati all'apertura, non si perdono più chat archiviate, avvisi senza testo, impostazioni di blocco e screenshot, i tuoi stati e i vocali ascoltati.
-- Lo stesso per i dati di recupero dell'account: un telefono rifiutato con «Non è stato lui» resta rifiutato.
+- Se un messaggio è rimasto con ✓ e uno più recente è arrivato, il precedente viene rinviato da solo e va al suo posto per orario.
+- Con l'app aperta, non si perde più un messaggio perché un server lo consegna più tardi di un altro.
+- Con internet prestato via Bluetooth, la connessione non si interrompe e riapre più da sola.
+- Dal 24 dicembre al 6 gennaio, aprendo l'app appare una volta un saluto di Natale.
 </it-IT>
 <en-US>
-- If the phone is slow to read saved data when the app opens, you no longer lose archived chats, alerts without text, lock and screenshot settings, your statuses or which voice notes you played.
-- Same for account recovery data: a phone rejected with “It wasn't them” stays rejected.
+- If a message was stuck on ✓ and a newer one arrived, the older one is sent again by itself and lands in its place by time.
+- With the app open, a message is no longer lost because one server delivers it later than another.
+- With internet shared over Bluetooth, the connection no longer drops and reopens by itself.
+- From December 24 to January 6, a Christmas greeting appears once when you open the app.
 </en-US>
 <pt-BR>
-- Se o celular demora a ler os dados salvos ao abrir o app, você não perde mais conversas arquivadas, avisos sem texto, ajustes de bloqueio e capturas, seus status nem os áudios já ouvidos.
-- O mesmo com os dados de recuperação da conta: um celular rejeitado com “Não foi ele” continua rejeitado.
+- Se uma mensagem ficou em ✓ e uma mais nova chegou, a anterior é reenviada sozinha e entra no lugar certo pela hora.
+- Com o app aberto, uma mensagem não se perde mais porque um servidor a entrega depois de outro.
+- Com internet emprestada por Bluetooth, a conexão não cai e reabre mais sozinha.
+- De 24 de dezembro a 6 de janeiro, ao abrir o app aparece uma vez uma saudação de Natal.
 </pt-BR>
 <fr-FR>
-- Si le téléphone tarde à lire les données enregistrées à l'ouverture, vous ne perdez plus discussions archivées, alertes sans texte, réglages de verrouillage et de captures, statuts ni vocaux écoutés.
-- Idem pour la récupération du compte : un téléphone refusé avec « Ce n'était pas lui » reste refusé.
+- Si un message est resté sur ✓ et qu'un plus récent est arrivé, l'ancien est renvoyé tout seul et se place selon son heure.
+- App ouverte, un message n'est plus perdu parce qu'un serveur le livre plus tard qu'un autre.
+- Avec internet prêté par Bluetooth, la connexion ne se coupe plus toute seule.
+- Du 24 décembre au 6 janvier, un message de Noël s'affiche une fois à l'ouverture.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
+### APK 3654 (22-12-2026)
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+
 ### APK 3652 (22-12-2026)
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos.
 - La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
 - Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
 - Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
