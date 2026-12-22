@@ -248,12 +248,13 @@ export const BLE_OUTBOX_METHODS = {
 
   // F-36: un archivo de más de 1 MB: los MISMOS trozos que sube la app (stagePrepare, un solo cifrado) pasan al disco del teléfono por tandas,
   // ya al empezar el envío: al ocultarse no daría tiempo (Android congela la página a los pocos segundos).
-  _outboxStageBig(id, dataB64) {
+  _outboxStageBig(id, dataB64, vivo) {
     var self = this, net = self.net, pl = self.nativePlugin;
     if (!_hasNativeMethod(pl, 'netOutboxPut') || (self._outboxNoBig && self._outboxNoBig.has(id))) return Promise.reject(new Error('sin archivos grandes'));
     return stagePrepare(net, dataB64, id).then(function(h) {
       var st = h.st, chunks = [];
       var tanda = function(i) {
+        if (!vivo()) throw new Error('retirado');
         if (i >= h.n) return Promise.resolve();
         var evs = [], w = Promise.resolve();
         for (var j = i; j < Math.min(i + OUT_BIG_BATCH, h.n); j++) (function(k) {
@@ -274,10 +275,32 @@ export const BLE_OUTBOX_METHODS = {
       });
     });
   },
-  // F-36: la app subió el trozo i de un archivo que también tiene el teléfono: él ya no lo sube
-  _outboxBigUp(id, i) {
+  // F-36: la entrega va por su cuenta (tarda: un texto no puede esperar detrás) y al terminar se rehace la lista, ya con él. Si entre tanto
+  // el mensaje salió, se borró o cambió, se corta y el teléfono suelta lo guardado.
+  _outboxBigJob(id, dataB64) {
+    var self = this, jobs = self._outboxBigJobs || (self._outboxBigJobs = new Map()), ready = self._outboxBigReady || (self._outboxBigReady = new Map());
+    if (jobs.has(id)) return;
+    var job = {}, vivo = function() { return jobs.get(id) === job; };
+    jobs.set(id, job);
+    self._outboxStageBig(id, dataB64, vivo).then(function(st) {
+      if (!vivo()) throw new Error('retirado');
+      jobs.delete(id); ready.set(id, st);
+      return self._outboxSync('archivo grande listo');
+    }).catch(function() {
+      if (vivo()) jobs.delete(id);
+      if (!jobs.has(id)) self._outboxBigFree(id);
+    });
+  },
+  // el teléfono suelta los trozos de un archivo que ya no hace falta que tenga
+  _outboxBigFree(id) {
+    var pl = this.nativePlugin;
+    if (this._outboxBigReady) this._outboxBigReady.delete(id);
+    if (pl && _hasNativeMethod(pl, 'netOutboxDrop')) _safeNativeCall(pl, 'netOutboxDrop', { id: id }).catch(function() {});
+  },
+  // F-36: la app subió el trozo i (evId) de un archivo que también tiene el teléfono: él ya no lo sube
+  _outboxBigUp(id, i, evId) {
     var it = this._outboxPk && this._outboxPk.get(id), pl = this.nativePlugin;
-    if (it && it.ids && _hasNativeMethod(pl, 'netOutboxUp')) _safeNativeCall(pl, 'netOutboxUp', { id: id, i: i }).catch(function() {});
+    if (it && it.ids && it.ids[i] === evId && _hasNativeMethod(pl, 'netOutboxUp')) _safeNativeCall(pl, 'netOutboxUp', { id: id, i: i, ev: evId }).catch(function() {});
   },
   // relés del puntero: los que la app tiene abiertos ahora (vivos) y luego el resto de la lista (los mismos que usa el nativo)
   _outboxRelays() {
@@ -308,13 +331,18 @@ export const BLE_OUTBOX_METHODS = {
       var live = ack._blobRecord(id), staged, grande = _b64Bytes(data) > OUT_SMALL_MAX_BYTES;
       if (live && live.ptr) staged = Promise.resolve({ ptr: live.ptr, evs: [] });            // ya está en los relés (lo subió la app): solo falta el aviso
       else if (live && live.natPtr && live.rec) staged = Promise.resolve({ ptr: live.natPtr, n: live.rec.ids.length, ids: grande ? live.rec.ids : null }); // el nativo lo tenía de antes (la app se cerró)
-      else staged = grande ? self._outboxStageBig(id, data) : self._outboxStage(data);
+      else if (grande) {
+        var listo = self._outboxBigReady && self._outboxBigReady.get(id);
+        if (!listo) { self._outboxBigJob(id, data); return skip; }
+        staged = Promise.resolve(listo);
+      } else staged = self._outboxStage(data);
       return staged.then(function(st) {
         var metaWire = Object.assign({}, meta); delete metaWire.to; delete metaWire.dst; delete metaWire.fwd; delete metaWire.blobPtr;
         var att = { type: 'attachment', attachmentType: meta.type || 'file', payload: 'ptr', meta: Object.assign({}, metaWire, { ptr: 1, size: st.ptr.raw }), ptr: st.ptr };
         if (JSON.stringify(att).length > PTR_ONE_MAX && att.meta.thumb) delete att.meta.thumb; // como _sendBlobPointer (3031): el aviso cabe en UN paquete
         if (JSON.stringify(att).length > (grande ? OUT_PTR_BIG : PTR_ONE_MAX)) return skip;
-        if (grande && st.rec && (ack._blobRecord(id) || {}).ptr) return skip; // la app terminó de subirlo mientras tanto
+        if (grande && self._outboxBigReady) self._outboxBigReady.delete(id);
+        if (grande && st.rec && (ack._blobRecord(id) || {}).ptr) { self._outboxBigFree(id); return skip; } // la app terminó de subirlo mientras tanto
         return self._outboxItem(nx, id, JSON.stringify(att), h.seq, h.timestamp, null).then(function(it) {
           if (!it || it.skip) return it || skip;
           if (st.ids) { it.ck = st.ids.length; it.ids = st.ids; } else if (st.evs && st.evs.length) it.ev = st.evs; else if (st.n) it.ck = st.n;
@@ -341,7 +369,8 @@ export const BLE_OUTBOX_METHODS = {
     if (self._outboxBusy) { self._outboxAgain = why || 'otra vez'; return Promise.resolve(0); }
     self._outboxBusy = true;
     var gen = self._outboxGen || 0, viejo = function() { if (gen === (self._outboxGen || 0)) return false; self._outboxSig = ''; self._outboxAgain = 'cambió la clave de un contacto'; return true; }; // SEG-K
-    var items = [], seen = {}, broke = false, files = 0, bigs = 0;
+    var items = [], seen = {}, broke = false, files = 0, bigs = 0, seq0 = self._outboxGoneN || 0;
+    var fuera = function(id) { return !!self._outboxGone && self._outboxGone.get(id) > seq0; }; // F-36: retirado (salió, se borró) mientras se armaba la lista
     var add = function(it) {
       if (!it) { broke = true; return; }  // no se pudo armar (clave aún no lista…): esta vuelta no se toca la lista del nativo
       if (!it.skip && grp[it.id]) { if (deGrupo.length < OUT_MAX) deGrupo.push(it); return; }
@@ -394,6 +423,7 @@ export const BLE_OUTBOX_METHODS = {
       });
     });
     return work.then(function() {
+      items = items.filter(function(x) { return !fuera(x.id); });
       deGrupo.forEach(function(it) { if (items.length < OUT_MAX && !seen[it.id]) { seen[it.id] = 1; items.push(it); } });
       if (broke) { // se reintenta con calma (2 s, 4 s… hasta 1 min; 8 veces): la próxima vez que la app se oculte se vuelve a intentar igual
         self._outboxRetry();
@@ -434,7 +464,7 @@ export const BLE_OUTBOX_METHODS = {
       var wire = items.map(function(x) {
         if (x.ev || x.ck) nFiles++;
         var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length } : x;
-        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id) }); // F-36: por dónde va la app
+        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids) }); // F-36: por dónde va la app
         // Fase 1b (testigo, contrato A.7.3): un texto que la app está subiendo ahora lleva su margen: el nativo espera a que termine
         try { var h = (!x.ev && !x.ck && typeof self.net.calEnVuelo === 'function') ? self.net.calEnVuelo(x.nx, x.id) : 0; if (h > 0) y = Object.assign({}, y, { h: h }); } catch (e) {}
         return y;
@@ -445,9 +475,10 @@ export const BLE_OUTBOX_METHODS = {
       }).then(function(r) {
         // la lista llegó con copias de la clave de antes: fuera del teléfono (él no cambia un paquete que ya tiene) y otra vuelta
         if (viejo()) { if (r) items.forEach(function(x) { self._outboxDrop(x.id, true); }); return 0; }
+        items.forEach(function(x) { if (fuera(x.id)) { self._outboxBigFree(x.id); sig = sig.split(',').filter(function(y) { return y !== x.id; }).join(','); } });
         self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig;
         if (seekL.length) console.log('[NET] Bandeja de salida: el teléfono busca por Bluetooth a ' + seekL.join(', ') + ' (algo suyo sin ✓✓) aunque NEXO se duerma'); // i18n-ok: registro
-        wire.forEach(function(y) { if (y.ids) stageDone(y.id).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i); }); }); // F-36: lo que subió la app mientras se entregaba
+        wire.forEach(function(y) { if (y.ids) stageDone(y.id, y.ids).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i, y.ids[i]); }); }); // F-36: lo que subió la app mientras se entregaba
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);
         var miss = (r && Array.isArray(r.miss)) ? r.miss : [];
         if (miss.length) {
@@ -503,12 +534,16 @@ export const BLE_OUTBOX_METHODS = {
     var self = this, pl = self.nativePlugin;
     if (!id) return;
     var had = !!self._outboxSig && (',' + self._outboxSig + ',').indexOf(',' + id + ',') >= 0;
+    var gone = self._outboxGone || (self._outboxGone = new Map()); gone.set(id, self._outboxGoneN = (self._outboxGoneN || 0) + 1);
+    if (gone.size > 300) gone.delete(gone.keys().next().value);
+    if (self._outboxBigJobs && self._outboxBigJobs.delete(id)) force = true; // F-36: corta la entrega en marcha
+    if (self._outboxBigReady && self._outboxBigReady.delete(id)) force = true;
+    stageForget(id); // F-36: su cifrado ya no hace falta en memoria
     if (!had && !force) return;
     if (self._outboxMiss) self._outboxMiss.delete(id);
     if (self._outboxCedido) self._outboxCedido.delete(id);
     if (had) self._outboxSig = self._outboxSig.split(',').filter(function(x) { return x !== id; }).join(',');
     if (self._outboxPk) self._outboxPk.delete(id);
-    stageForget(id); // F-36: su cifrado ya no hace falta en memoria
     if (pl && _hasNativeMethod(pl, 'netOutboxDrop')) _safeNativeCall(pl, 'netOutboxDrop', { id: id }).catch(function() {});
   }
 };

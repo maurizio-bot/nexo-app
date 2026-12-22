@@ -53,9 +53,10 @@ class BigSpoolTest {
     @Test fun mientrasLaAppAvanzaElNativoLeCedeElArchivo() {
         val o = box(Mem()); var t = 100_000L
         give(o.spool!!, "g_uno1", 1, 30); o.set(listOf(big(o, "g_uno1", 1, 30)), t = t); t += NetOutbox.FILE_GRACE_MS
-        assertTrue(o.bigUp("g_uno1", 0, t)); assertFalse(o.bigUp("g_uno1", 0, t)); assertFalse(o.bigUp("g_uno1", 99, t)); assertFalse(o.bigUp("nadie", 0, t))
+        assertTrue(o.bigUp("g_uno1", 0, hid(1, 0), t)); assertFalse(o.bigUp("g_uno1", 0, hid(1, 0), t)); assertFalse(o.bigUp("g_uno1", 99, hid(1, 99), t)); assertFalse(o.bigUp("nadie", 0, hid(1, 0), t))
+        assertFalse(o.bigUp("g_uno1", 1, hid(7, 1), t), "el trozo de otro cifrado no cuenta como subido")
         assertTrue(o.chunksDue(t).isEmpty())
-        (1 until 30).forEach { o.bigUp("g_uno1", it, t) }
+        (1 until 30).forEach { o.bigUp("g_uno1", it, hid(1, it), t) }
         assertTrue(o.due(t).isEmpty(), "la app acaba de terminar: el aviso es suyo")
         assertEquals(1, o.due(t + NetOutbox.FILE_GRACE_MS).size, "se durmió antes de mandarlo: lo manda el nativo")
         assertEquals((0 until 30).toList(), o.bigDone("g_uno1")); assertNull(o.bigDone("nadie"))
@@ -88,5 +89,22 @@ class BigSpoolTest {
     @Test fun despiertoConTope() {
         val s = BigSpool(Mem()); val t = 10_000_000L
         assertTrue(s.awake(t)); assertTrue(s.awake(t + BigSpool.AWAKE_MS - 1)); assertFalse(s.awake(t + BigSpool.AWAKE_MS)); assertTrue(s.awake(t + BigSpool.AWAKE_EVERY_MS))
+    }
+
+    @Test fun retirarUnoQueAunSeEstaEntregandoBorraSusTrozosYDejaSitio() {
+        val d = Mem(); val bg = com.nexo.ble.NetBg({ _, _, _, _, _, _ -> }); bg.outbox.spool = BigSpool(d)
+        give(bg.outbox.spool!!, "g_uno1", 1, 30); give(bg.outbox.spool!!, "g_dos2", 2, 30)
+        bg.outboxDrop("g_uno1")
+        assertTrue(d.names(BigSpool.prefix("g_uno1")).isEmpty()); assertTrue(give(bg.outbox.spool!!, "g_tres3", 3, 30))
+    }
+
+    @Test fun laAppAbreEnUnProcesoNuevoYSigueDondeIba() {
+        val d = Mem(); val o = box(d); val t = System.currentTimeMillis(); val me = "nxbbbbbbbb"
+        give(o.spool!!, "g_uno1", 1, 40); o.set(listOf(NetOutbox.Item("g_uno1", A, "{\"x\":1}", t).also { it.big = true; it.chunks = NetOutbox.bigOf("g_uno1", (0 until 40).map { i -> hid(1, i) }, listOf(5, 6))!! }), t = t)
+        val s = NetBgSaved.Saved(NetBgSaved.Config(me, emptyList(), 0L, emptyList()), emptyMap(), o.toJson())
+        fun nuevo() = com.nexo.ble.NetBg({ _, _, _, _, _, _ -> }).also { it.outbox.spool = BigSpool(d) }
+        assertEquals(0, NetBgSaved.adopt(nuevo(), s, "nxcccccccc"), "de otra cuenta: no")
+        val bg = nuevo(); assertEquals(1, NetBgSaved.adopt(bg, s, me)); assertEquals(listOf(5, 6), bg.outbox.bigDone("g_uno1"))
+        assertEquals(0, NetBgSaved.adopt(bg, s, me), "ya hay bandeja: no se pisa")
     }
 }

@@ -299,6 +299,21 @@ object NetBgHome {
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */
     fun mayStart(): Boolean = host() == null && shared?.running != true
 
+    @Volatile private var outAdopted = false
+    /** F-36: una vez por proceso, antes de contestar a la app por la bandeja (si no, «ya no lo tiene» y todo empezaba de cero). */
+    internal fun adoptOutbox(app: Context, bg: NetBg) {
+        if (outAdopted) return
+        synchronized(this) {
+            if (outAdopted) return
+            outAdopted = true
+            try {
+                val st = host()?.atRest() ?: store(app)
+                val n = NetBgSaved.adopt(bg, NetBgSaved.load(st), NetBgSaved.accountIdOf(st.read(RestartPolicy.NEXO_ID_FILE))) { id -> NetBgSaved.blobFrom(st.read(NetBgSaved.blobFile(id))) }
+                if (n > 0) log(app, "Bandeja de salida: $n pendiente(s) de antes siguen donde iban")
+            } catch (e: Throwable) { log(app, "Bandeja de salida: no se pudo leer lo guardado (${e.javaClass.simpleName})", "WARN") }
+        }
+    }
+
     /**
      * Arranca la escucha desde lo guardado si no hay app viva en este proceso. Devuelve si alguien escucha internet tras esto (la app,
      * la escucha que ya estaba o la nueva): el toque FCM pone el aviso genérico si no. Lee archivos y el Keystore: fuera del hilo principal.
@@ -328,6 +343,7 @@ object NetBgHome {
             TorRoute.load(app.filesDir)
             if (TorRoute.always) torEnsureForBg(app) { log(app, it) }
             val bg = get(app)
+            outAdopted = true
             NetBgSaved.apply(bg, s) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
             // Las claves del ✓✓ también para el plugin si carga después en este proceso (la app las vuelve a dar al arrancar)
             if (NexoBlePlugin.ackKeys.isEmpty()) NexoBlePlugin.ackKeys.putAll(s.ack)

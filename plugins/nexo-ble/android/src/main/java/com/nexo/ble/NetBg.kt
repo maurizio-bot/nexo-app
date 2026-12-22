@@ -468,8 +468,8 @@ class NetBg(
         if (running) synchronized(lock) { lock.notifyAll() }
         return outbox.size()
     }
-    fun outboxBigUp(id: String, k: Int) { if (outbox.bigUp(id, k, System.currentTimeMillis())) outboxChanged() } // F-36
-    fun outboxDrop(id: String) { if (outbox.drop(id)) outboxChanged() }
+    fun outboxBigUp(id: String, k: Int, ev: String) { if (outbox.bigUp(id, k, ev, System.currentTimeMillis())) outboxChanged() } // F-36
+    fun outboxDrop(id: String) { if (outbox.drop(id)) outboxChanged() else outbox.spool?.delete(id) }
     // 3269: la confirmación (✓✓ o leído) llegó por otro camino (Bluetooth, con la app dormida o cerrada): fuera de la bandeja
     fun outboxConfirmed(nx: String, msgId: String, how: String): Boolean {
         if (!outbox.confirmed(nx, msgId)) return false

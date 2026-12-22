@@ -158,6 +158,7 @@ var STAGE_STALL_MS = 60000, STAGE_RETRY_MS = 5000, STAGE_KEEP_MS = 6 * 3600000, 
 var _stageCache = new Map();
 function _stageSig(b64) { var s = String(b64 || ''); return s.length + ':' + s.substring(0, 48) + ':' + s.substring(s.length - 48); }
 export function _stageResumeInfo(key) { var c = key && _stageCache.get(key); return c ? { done: c.chunks.filter(Boolean).length, total: c.pieces.length } : null; }
+function _stagePurge() { var t = Date.now(); _stageCache.forEach(function(v, k) { if (t - v.at > STAGE_KEEP_MS) _stageCache.delete(k); }); }
 async function _stageNew(net, bytes, sig, ttlSec) {
   var nowMs = Date.now(), enc = await encryptBlob(bytes);  // 1) cifrar TODO, una vez
   var pieces = splitChunks(enc.ct, CHUNK_RAW_BYTES);        // 3) partir el cifrado
@@ -175,6 +176,7 @@ function _stageEv(net, st, i) {
 }
 // F-36: la subida de un archivo que se deja también al teléfono (bandeja de salida), compartida con stageBlob por su resumeKey: mismos trozos
 export async function stagePrepare(net, dataB64, key) {
+  _stagePurge();
   var sig = _stageSig(dataB64), k = String(key), st = _stageCache.get(k), nowS = Math.floor(Date.now() / 1000);
   if (!st || st.sig !== sig || st.exp - nowS < STAGE_MIN_LEFT_SEC) {
     st = await _stageNew(net, _b64ToBytes(dataB64), sig);
@@ -182,8 +184,8 @@ export async function stagePrepare(net, dataB64, key) {
   }
   return { st: st, n: st.pieces.length, event: function(i) { return _stageEv(net, st, i); } };
 }
-// Los puestos de los trozos que ya están en los relés
-export function stageDone(key) { var st = _stageCache.get(String(key)), out = []; if (st) for (var i = 0; i < st.chunks.length; i++) if (st.chunks[i]) out.push(i); return out; }
+// Los puestos de los trozos de ESE cifrado (ids) que ya están en los relés
+export function stageDone(key, ids) { var st = _stageCache.get(String(key)), out = []; if (st) for (var i = 0; i < ids.length; i++) if (st.chunks[i] && st.chunks[i].id === ids[i]) out.push(i); return out; }
 // F-36: NEXO se cerró con el archivo a medias en el teléfono: se sigue con SUS trozos (ptr = el puntero ya hecho; read(i) = el evento guardado)
 export function stageFromPtr(key, dataB64, ptr, sk, read) {
   if (_stageCache.has(String(key))) return;
@@ -204,7 +206,7 @@ export async function stageBlob(net, dataB64, opts) {
   var bytes = _b64ToBytes(dataB64);
   if (bytes.length > MAILBOX_MAX_BYTES) throw Object.assign(new Error('Archivo demasiado grande para el buzón de archivos'), { code: 'BLOB_TOO_BIG' });
   var nowMs = Date.now();
-  _stageCache.forEach(function(v, k) { if (nowMs - v.at > STAGE_KEEP_MS) _stageCache.delete(k); });
+  _stagePurge();
   var rk = o.resumeKey ? String(o.resumeKey) : '', sig = rk ? _stageSig(dataB64) : '', st = rk ? _stageCache.get(rk) : null;
   if (st && (st.sig !== sig || st.exp - Math.floor(nowMs / 1000) < STAGE_MIN_LEFT_SEC)) { _stageCache.delete(rk); st = null; }
   if (!st) {
@@ -261,7 +263,7 @@ export async function stageBlob(net, dataB64, opts) {
     ids[i] = ev.id;
     if (ok.length < st.minRep) st.minRep = ok.length;
     if (o.onProgress) o.onProgress(i + 1, pieces.length);
-    if (o.onChunk) o.onChunk(i);
+    if (o.onChunk) o.onChunk(i, ev.id);
   };
   // 30-11 (diag. S23 29-11 noche: una foto de 291 KB tardó 59 s detrás del HD de un vídeo de 2,7 MB, con el cupo de los relés «uno cada
   // 2 s»): las subidas se turnaban a la par y lo chico esperaba a lo grande. Ahora una subida cede su turno mientras haya otra en marcha

@@ -401,6 +401,7 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
 // ({items:[{id, nx, p, wk}], f, url}; reemplaza a la anterior) para que la escucha de internet los suba aunque la app se duerma, se
 // cierre o Android mate el proceso (NetOutbox). items vacío = nada pendiente. Devuelve cuántos quedaron (n) y cuáles ya aceptó un relé.
 internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
+    outboxAdopted()
     val list = ArrayList<NetOutbox.Item>()
     val now = System.currentTimeMillis()
     try {
@@ -543,7 +544,7 @@ internal fun NexoBlePlugin.outboxHeard(macNorm: String, json: String): Boolean {
 // Lo que el nativo tiene a su cargo (al arrancar la app: para ponerse de acuerdo con lo guardado de la sesión anterior)
 internal fun NexoBlePlugin.netOutboxListImpl(call: PluginCall) {
     val arr = JSArray()
-    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up).also { j -> o.bigDone(id)?.let { l -> j.put("ui", JSArray(l)) } }) } } } catch (e: Exception) { }
+    try { val o = outboxAdopted().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up).also { j -> o.bigDone(id)?.let { l -> j.put("ui", JSArray(l)) } }) } } } catch (e: Exception) { }
     call.resolve(JSObject().put("items", arr))
 }
 

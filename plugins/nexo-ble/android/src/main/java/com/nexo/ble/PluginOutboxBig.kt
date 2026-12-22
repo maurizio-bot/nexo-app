@@ -19,7 +19,7 @@ internal fun NexoBlePlugin.netOutboxPutImpl(call: PluginCall) {
 
 /** La app subió ella el trozo i. */
 internal fun NexoBlePlugin.netOutboxUpImpl(call: PluginCall) {
-    try { netBg().outboxBigUp(call.data.optString("id"), call.data.optInt("i", -1)) } catch (e: Exception) { }
+    try { netBg().outboxBigUp(call.data.optString("id"), call.data.optInt("i", -1), call.data.optString("ev")) } catch (e: Exception) { }
     call.resolve()
 }
 
@@ -30,11 +30,14 @@ internal fun NexoBlePlugin.netOutboxEvImpl(call: PluginCall) {
     call.resolve(JSObject().put("ev", ev))
 }
 
+/** La bandeja, con lo guardado de antes si este proceso acaba de nacer con la app (NetBgHome.adoptOutbox): se sigue donde iba. */
+internal fun NexoBlePlugin.outboxAdopted(): NetBg = netBg().also { NetBgHome.adoptOutbox(appCtx ?: context, it) }
+
 /** El elemento de un archivo grande: entra solo con TODOS sus trozos en disco (si no, sale en miss y la app los vuelve a dar). */
 internal fun NexoBlePlugin.netOutboxBig(item: NetOutbox.Item, ids: JSONArray, up: JSONArray?, ck: Int) {
     item.big = true; item.stub = maxOf(1, ck)
     val o = netBg().outbox; val done = (0 until (up?.length() ?: 0)).map { up!!.optInt(it, -1) }
-    if (o.get(item.id)?.big == true) { done.forEach { netBg().outboxBigUp(item.id, it) }; return } // ya lo tiene, con su avance
+    if (o.get(item.id)?.big == true) { done.forEach { netBg().outboxBigUp(item.id, it, ids.optString(it)) }; return } // ya lo tiene, con su avance
     val l = (0 until minOf(ids.length(), NetOutbox.MAX_CHUNKS_BIG + 1)).map { ids.optString(it) }
     val chunks = NetOutbox.bigOf(item.id, l, done) ?: return
     if (o.spool?.complete(item.id, l) == true) item.chunks = chunks

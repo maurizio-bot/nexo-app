@@ -272,9 +272,9 @@ class NetOutbox {
     @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
     @Synchronized fun bigIds(): Set<String> = items.values.filter { it.big }.map { it.id }.toSet()
     /** F-36: la app subió ese trozo: el nativo no lo repite y, mientras ella siga avanzando, le cede el archivo (un solo ejecutor). ¿Cambió algo? */
-    @Synchronized fun bigUp(id: String, k: Int, t: Long): Boolean {
+    @Synchronized fun bigUp(id: String, k: Int, ev: String, t: Long): Boolean {
         val x = items[id]?.takeIf { it.big } ?: return false
-        val c = x.chunks.getOrNull(k) ?: return false
+        val c = x.chunks.getOrNull(k)?.takeIf { it.id == ev } ?: return false // de ESTE cifrado, no de uno anterior
         x.holdUntil = t + FILE_GRACE_MS
         if (c.ok) return false
         c.ok = true

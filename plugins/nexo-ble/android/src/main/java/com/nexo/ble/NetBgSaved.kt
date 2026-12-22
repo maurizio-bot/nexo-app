@@ -193,6 +193,10 @@ object NetBgSaved {
         bg.outboxLoad(s.out, chunkLoader) // 3268: lo que quedó pendiente de salir (se sube en cuanto haya un relé abierto); 3281: con los trozos de sus archivos
     }
 
+    /** F-36: la app abre en un proceso nuevo: la bandeja guardada, si es de esta cuenta y nadie la cargó ni la llenó ya. Devuelve cuántos. */
+    fun adopt(bg: NetBg, s: Saved?, accountId: String?, chunkLoader: ((String) -> List<String>?)? = null): Int =
+        if (s == null || bg.outbox.size() > 0 || !sameAccount(s.cfg.me, accountId)) 0 else bg.outboxLoad(s.out, chunkLoader)
+
     // ---------- decisiones ----------
     // La cuenta de este teléfono: el NEXO ID guardado por la app (nexo_advertising_id.json: {"nexoId":…}). Lo guardado de la escucha
     // tiene que ser de ESA cuenta (p. ej. tras recuperar otra cuenta con Fénix sin que la app llegara a guardar la nueva configuración).
