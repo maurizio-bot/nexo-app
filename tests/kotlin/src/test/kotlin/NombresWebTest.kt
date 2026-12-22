@@ -49,4 +49,13 @@ class NombresWebTest {
             assertTrue(NombresWeb.enDirectorio(real, d)); assertFalse(NombresWeb.enDirectorio(File(File(d, "sub"), "a.json"), d))
         } finally { d.deleteRecursively() }
     }
+    @Test fun totalPorTipoDeLaSombra() {
+        val cero = NombresWeb.totales(null)
+        assertEquals("lista_negra=0 nativo=0 fuera_tabla=0 enlace=0 fuera_dir=0", cero)
+        val t = NombresWeb.suma(NombresWeb.suma(NombresWeb.suma(null, "nativo"), "fuera_tabla"), "nativo")
+        assertEquals("lista_negra=0 nativo=2 fuera_tabla=1 enlace=0 fuera_dir=0", t)
+        assertEquals(t, NombresWeb.totales(t)) // lo guardado se lee igual
+        assertEquals(t, NombresWeb.suma(t, "nexo_av_nxabcdefgh.json")) // un tipo que no existe (o un nombre) nunca entra
+        assertEquals(cero, NombresWeb.totales("basura x=1 nativo=abc nativo=-4"))
+    }
 }
