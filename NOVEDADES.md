@@ -14,28 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
-- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
+- La lista de chats sale antes al abrir la app.
+- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
 </es-419>
 <it-IT>
-- Il backup Fénix consuma molti meno dati: non rimanda più ai tuoi contatti le foto e i messaggi che già conservano.
-- Se cadono più connessioni insieme, la chat aperta risponde meglio.
+- Ogni contatto che aggiungi (via Bluetooth, con il suo Nexbeat ID, su invito o perché ti ha scritto) appare in cima all'elenco e lampeggia fino al primo messaggio o finché apri la chat.
+- L'elenco delle chat appare prima quando apri l'app.
+- Corretto: nascondere o chiudere l'app appena aperta poteva svuotare l'elenco dei contatti.
 </it-IT>
 <en-US>
-- Fénix backup uses far less data: it no longer resends your contacts the photos and messages they already keep.
-- When several connections drop at once, the open chat responds better.
+- Every contact you add (over Bluetooth, by Nexbeat ID, by invitation or because they wrote to you) shows at the top of the list, blinking until the first message or until you open the chat.
+- The chat list appears sooner when you open the app.
+- Fixed: hiding or closing the app right after opening it could empty your contact list.
 </en-US>
 <pt-BR>
-- O backup Fénix gasta muito menos dados: não reenvia mais aos seus contatos as fotos e mensagens que eles já guardam.
-- Se várias conexões caem ao mesmo tempo, a conversa aberta responde melhor.
+- Todo contato que você adiciona (por Bluetooth, pelo Nexbeat ID, por convite ou porque escreveu para você) aparece no topo da lista, piscando até a primeira mensagem ou até você abrir a conversa.
+- A lista de conversas aparece antes ao abrir o app.
+- Corrigido: ocultar ou fechar o app logo após abri-lo podia esvaziar sua lista de contatos.
 </pt-BR>
 <fr-FR>
-- La sauvegarde Fénix consomme bien moins de données : elle ne renvoie plus à vos contacts les photos et messages qu'ils gardent déjà.
-- Si plusieurs connexions tombent en même temps, la discussion ouverte répond mieux.
+- Tout contact que vous ajoutez (par Bluetooth, par son Nexbeat ID, sur invitation ou parce qu'il vous a écrit) apparaît en haut de la liste et clignote jusqu'au premier message ou à l'ouverture de sa discussion.
+- La liste des discussions s'affiche plus tôt à l'ouverture de l'app.
+- Corrigé : masquer ou fermer l'app juste après l'ouverture pouvait vider votre liste de contacts.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3647 (22-12-2026)
+- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
+- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
 
 ### APK 3644 (22-12-2026)
 - Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.

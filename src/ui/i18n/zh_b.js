@@ -402,6 +402,7 @@ export default {
   lv_archive: "归档",
   lv_unarchive: "取消归档",
   lv_box: "已归档",
+  ct_new_ready: "新联系人 · 可以开始聊天",
   lv_box_title: "已归档 · 无提醒。点按归档箱返回",
   lv_swipe: "从列表中移除",
   lv_swipe_go: "松开即移除",

@@ -402,6 +402,7 @@ export default {
   lv_archive: "أرشفة",
   lv_unarchive: "إلغاء الأرشفة",
   lv_box: "المؤرشفة",
+  ct_new_ready: "جهة اتصال جديدة · جاهزة للمراسلة",
   lv_box_title: "المؤرشفة · دون تنبيهات. انقر الصندوق للعودة",
   lv_swipe: "إزالة من القائمة",
   lv_swipe_go: "أفلت للإزالة",

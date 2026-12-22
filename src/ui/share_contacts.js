@@ -32,9 +32,7 @@ export function _contactsStyles() {
   if (document.getElementById('nexo-share-styles')) return;
   var st = document.createElement('style');
   st.id = 'nexo-share-styles';
-  st.textContent = '@keyframes nexoNewContact{0%,100%{background:rgba(0,200,255,0.05);box-shadow:none}50%{background:rgba(0,200,255,0.25);box-shadow:0 0 12px rgba(0,200,255,0.6)}}' +
-    '.ble-contact-new{animation:nexoNewContact 1.2s ease-in-out infinite;border-radius:12px}' +
-    '.nexo-pick-row{display:flex;align-items:center;gap:12px;padding:12px 8px;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer}' +
+  st.textContent = '.nexo-pick-row{display:flex;align-items:center;gap:12px;padding:12px 8px;border-bottom:1px solid rgba(255,255,255,0.08);cursor:pointer}' +
     '.nexo-pick-row input{width:22px;height:22px;accent-color:#00c8ff;flex-shrink:0}' +
     '.nexo-card-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--nx-line,rgba(255,255,255,0.08))}';
   document.head.appendChild(st);

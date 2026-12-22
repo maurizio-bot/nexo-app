@@ -14,7 +14,7 @@ Consolidado: inline + main.css + ble_styles
    flex-direction: column;
    align-items: center;
    justify-content: center;
-   transition: opacity 0.5s ease, transform 0.5s ease;
+   transition: opacity 0.15s ease, transform 0.15s ease;
    }
    /* Dueño 24-11: en el instante de arranque se ve su imagen (la burbuja hecha de trozos), a lo ancho y centrada sobre negro */
    #splash-img {

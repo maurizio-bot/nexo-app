@@ -402,6 +402,7 @@ export default {
   lv_archive: "Archivieren",
   lv_unarchive: "Dearchivieren",
   lv_box: "Archiviert",
+  ct_new_ready: "Neuer Kontakt · bereit zum Schreiben",
   lv_box_title: "Archiviert · ohne Benachrichtigungen. Tippe auf die Box, um zurückzugehen",
   lv_swipe: "Aus Liste entfernen",
   lv_swipe_go: "Loslassen zum Entfernen",
