@@ -1,13 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-l session_011rdCWUAYJ7f73mLspsAbLp, releva 22-12 a 247k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-m, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
-- SEG-M5b y SEG-M3b: hechas en claude/seg-m5b-m3b 181c27805; lectura en frío hecha (esa rama y 3f1429f), verdes en local, Kotlin compila
-- Último CI: rev/5677933 (51142792265) ROJO, 3 pruebas (notify --via=jump, lapidagrupo, estadovideo); las 3 arregladas y verdes en local, sin volver a subir
-- SIGUIENTE: el turno es de F (rev/5886fc2). Si sale roja: `subir.js revisar` desde la rama. Si publica: juntar NEXOCHAT y revisar
-- Choca con F en 5 archivos: resueltos en claude/seg-m5b-m3b-cruce 13e7f3f (tomar de ahí ESOS archivos y ble_blobs_disco.js; no la rama entera)
-- Al juntar chocan también NOVEDADES (dejar solo lo mío; lo de F, al historial con su APK) y native_mock.js (_postNotif: lo mío, `_esta` y `_esDe`)
-- Tras juntar, en local: idajeno, notify, guardadonativo, notifseen
-- Queda anotado: las tandas de F-73 (rx_disco.js) van por id suelto, no por autor. Detalle: nexo-private, PRUEBA_DESTRUCTIVA_3674.md, al final
+## S (S-22dic-m session_011rdCWWi1h2Ct4P4JgbBaZT, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+- Publicada APK 3688 (a75b3ff): SEG-M5b y SEG-M3b. Rama claude/seg-m5b-m3b empujada; nada a medias. Turno de publicar: libre
+- SIGUIENTE: F-73b y luego F-75 (las pasa coordinación a S; F26 avisada; filas en docs/COLA_F.md). Al reclamar, comprobar que F26 no las empezó
+- Tras SEG-M5b lo recibido se guarda por autor (src/core/id_autor.js: rxClave, idxDe); las tandas de F-73 (rx_disco.js) siguen por id suelto
+- relanzar.js (69dfd28, sí del dueño): un rojo se repite si se corrigieron los archivos de TODAS sus pruebas rojas; si no, niega
+- SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior (criterio enviado a coordinación)
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
+- reglas.test.js roja: resto viejo, no corre en el CI; no tocarla (acordado con coordinación)
 ## F (F25-22dic session_011rdCWX4h8t1bStFZBjPsxd, archivada 22-12) · sucesora: F26-22dic
 - Publicada APK 3686 (913aa8b): F-25/F-33, F-28, F-36, F-37, F-68, F-71 a F-74.
 - PRIMERO: D-8, hecha en claude/d8-aviso-texto (árbol con NEXOCHAT 9ca643ae1 ya junto), verde en local, sin CI todavía: el turno es de S (rev/54fa998, lanzado 20:18 UTC). Al soltarse: `node tests/sim/subir.js revisar` una vez y UNA espera con send_later (el CI tarda 25 a 37 min). Si se niega, no rodear: a coordinación.
