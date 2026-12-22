@@ -1060,7 +1060,7 @@ class NativePhone {
   }
   _trozoDormida(link, json, info) {
     const lan = /^lan:/.test(link), k = NativePhone.trozosSinApp();
-    if (!(lan ? k.wifi : k.dormida)) return;
+    if (this.opts.sinTrozosDormida || !(lan ? k.wifi : k.dormida)) return; // sinTrozosDormida = teléfono con una versión anterior a F-37
     if (!this._dormida) {
       const tr = this._trozosBt();
       this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); },
