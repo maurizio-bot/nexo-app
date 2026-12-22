@@ -26,6 +26,18 @@ const { importSrc } = require('./srcmod');
   const q3 = c2.anotar('nxb', 'ble', { caido: true }, t += 1); r.Q3_caido_al_momento = q3.cambio && q3.rango === 'm';
   const sube = []; for (let i = 0; i < 8; i++) sube.push(c2.anotar('nxb', 'ble', { rssi: -60, rtt: 100 }, t += 5000).cambio); // F-17 S3: al ritmo real (de malo, además 30 s)
   r.Q4_subir_8 = sube.indexOf(true) === 7 && c2.rango('nxb', 'ble') === 'b';
+  // Q4b/Q4c (revisión de F-17 S3): el reloj del sistema retrocede 2 min en plena racha. La espera (30 s para subir de MALO, 8 s para
+  // bajar a MALO) se cuenta desde la lectura del retroceso: no se alarga con lo que retrocedió el reloj.
+  const c4 = new Calidad(); let t4 = 1000000; c4.anotar('nxr', 'lan', { rtt: 50, idle: 1000 }, t4); c4.anotar('nxr', 'lan', { caido: true }, t4 += 5000);
+  for (let i = 0; i < 3; i++) c4.anotar('nxr', 'lan', { rtt: 50, idle: 1000 }, t4 += 5000);
+  t4 -= 120000; const sube4 = []; for (let i = 0; i < 12; i++) sube4.push(c4.anotar('nxr', 'lan', { rtt: 50, idle: 1000 }, t4 += 5000).cambio);
+  r.Q4b_reloj_atras_sube_en_30_s = sube4.indexOf(true) >= 0 && sube4.indexOf(true) <= 7 && c4.rango('nxr', 'lan') === 'b';
+  if (!r.Q4b_reloj_atras_sube_en_30_s) r.q4b_lecturas_hasta_subir = sube4.indexOf(true);
+  const c5 = new Calidad(); let t5 = 1000000; c5.anotar('nxs', 'lan', { rtt: 50, idle: 1000 }, t5);
+  c5.anotar('nxs', 'lan', { rtt: -1, idle: 13000 }, t5 += 5000);
+  t5 -= 120000; const baja5 = []; for (let i = 0; i < 6; i++) baja5.push(c5.anotar('nxs', 'lan', { rtt: -1, idle: 13000 }, t5 += 5000).cambio);
+  r.Q4c_reloj_atras_baja_en_8_s = baja5.indexOf(true) >= 0 && baja5.indexOf(true) <= 2 && c5.rango('nxs', 'lan') === 'm';
+  if (!r.Q4c_reloj_atras_baja_en_8_s) r.q4c_lecturas_hasta_bajar = baja5.indexOf(true);
   r.Q5_lan = [rangoLectura('lan', { rtt: 50, idle: 1000 }), rangoLectura('lan', { rtt: 50, idle: 6000 }), rangoLectura('lan', { rtt: 50, idle: 13000 })].join('') === 'bim';
   r.Q6_llamada = [rangoLectura('llamada', { hueco: 300 }), rangoLectura('llamada', { hueco: 2000 }), rangoLectura('llamada', { hueco: 5000 })].join('') === 'bim'
     && rangoLectura('ble', {}) === null;
