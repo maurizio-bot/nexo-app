@@ -14,23 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Un contacto aparece en la franja de conectados en cuanto se conecta, sin esperar un minuto; un corte breve no lo quita.
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
 - La lista de chats sale antes al abrir la app.
 </es-419>
 <it-IT>
-- Un contatto appare nella striscia dei connessi appena si collega, senza aspettare un minuto; una breve interruzione non lo toglie.
+- Ogni contatto che aggiungi (via Bluetooth, con il suo Nexbeat ID, su invito o perché ti ha scritto) appare in cima all'elenco e lampeggia fino al primo messaggio o finché apri la chat.
 - L'elenco delle chat appare prima quando apri l'app.
 </it-IT>
 <en-US>
-- A contact shows in the connected strip as soon as they connect, with no one-minute wait; a brief drop does not remove them.
+- Every contact you add (over Bluetooth, by Nexbeat ID, by invitation or because they wrote to you) shows at the top of the list, blinking until the first message or until you open the chat.
 - The chat list appears sooner when you open the app.
 </en-US>
 <pt-BR>
-- Um contato aparece na faixa de conectados assim que se conecta, sem esperar um minuto; uma queda breve não o remove.
+- Todo contato que você adiciona (por Bluetooth, pelo Nexbeat ID, por convite ou porque escreveu para você) aparece no topo da lista, piscando até a primeira mensagem ou até você abrir a conversa.
 - A lista de conversas aparece antes ao abrir o app.
 </pt-BR>
 <fr-FR>
-- Un contact apparaît dans le bandeau des connectés dès qu'il se connecte, sans attendre une minute ; une brève coupure ne le retire pas.
+- Tout contact que vous ajoutez (par Bluetooth, par son Nexbeat ID, sur invitation ou parce qu'il vous a écrit) apparaît en haut de la liste et clignote jusqu'au premier message ou à l'ouverture de sa discussion.
 - La liste des discussions s'affiche plus tôt à l'ouverture de l'app.
 </fr-FR>
 <!-- /APK -->
