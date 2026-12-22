@@ -81,6 +81,12 @@ export function pendSave(plugin, cid, list) {
   _chain.set(cid, p.catch(function() {}));
   return p;
 }
+// S-29: ¿está en el disco lo pendiente de este chat? Espera lo que se esté escribiendo y, si algo falló, prueba otra vez ahora
+export function pendDurable(plugin, cid) {
+  if (!plugin) return Promise.resolve(false);
+  if (!_pend.has(cid)) return (_chain.get(cid) || Promise.resolve()).then(function() { return true; });
+  return pendSave(plugin, cid, pendList(cid));
+}
 async function _pendWrite(plugin, cid) {
   if (!_pend.has(cid)) return true; // ya se mezcló con el historial
   try {

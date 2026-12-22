@@ -5,7 +5,8 @@ import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
-import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop } from './vault_msgs_pend.js';
+import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
+import { attSave, attDurable } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -23,7 +24,7 @@ function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
 // Saca el payload grande del mensaje (sin await: no abrir carreras de lectura-escritura del historial)
-function _externalizeAttachment(m, existing) {
+function _externalizeAttachment(m, existing, cid) {
   // 2987: el mensaje dibujado con miniatura (thumbOnly) jamás pisa el original: se descarta la miniatura y se conserva la referencia
   if (m && m.attachmentMeta && (m.attachmentMeta.thumbOnly || m.attachmentMeta.lazyRef)) {
     var mm = Object.assign({}, m.attachmentMeta); delete mm.thumbOnly; delete mm.fullRef; delete mm.lazyRef;
@@ -43,13 +44,7 @@ function _externalizeAttachment(m, existing) {
     }
     var plugin = _nativePlugin();
     _pendingAttachments[ref] = payload;
-    if (plugin) {
-      _safeNativeCall(plugin, 'saveToFile', { filename: ref, content: payload })
-        // Auditoría #6: durante «pasar la cuenta» saveToFile resuelve {frozen:true} SIN escribir → NO darlo por guardado
-        // (si no, se borraría la copia en memoria y el adjunto se perdería si la migración falla). Se mantiene pendiente.
-        .then(function(r) { if (r && r.frozen) return; delete _pendingAttachments[ref]; })
-        .catch(function(e) { console.warn('[VaultManager] No se pudo guardar adjunto', ref, e && e.message); });
-    }
+    if (plugin) attSave(plugin, cid || '', ref, payload, _pendingAttachments);
   }
   m.attachmentRef = ref;
   m.attachmentPayload = null;
@@ -452,8 +447,11 @@ async function _doWriteMessages(cid) {
 // S-19 (diag. 3600 «PÉRDIDA» con ✓✓): ¿está en el DISCO lo guardado en este chat? (el ✓✓ de un recibido lo espera). Escribe ya; true/false
 export function vaultMessagesDurable(contactNexoId) {
   var cid = _normId(contactNexoId);
-  if (!cid || (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid))) return Promise.resolve(!!cid);
-  return _writeMessagesFile(cid).then(function(ok) { return ok !== false; }, function() { return false; });
+  if (!cid) return Promise.resolve(false);
+  return _withMsgLock(cid, function() { return null; }).then(function() { // S-29: primero, lo que aún se está apuntando
+    if (pendIsBad(cid)) return pendDurable(_nativePlugin(), cid); // S-29: no se puede leer el chat: lo nuevo va a sus pendientes (se daba por guardado sin mirar)
+    return (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid)) || _writeMessagesFile(cid);
+  }).then(function(ok) { return ok !== false && attDurable(_nativePlugin(), cid, _pendingAttachments); }).catch(function() { return false; });
 }
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
@@ -563,7 +561,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing);
   }
-  var ext = _externalizeAttachment(normalized, existing);
+  var ext = _externalizeAttachment(normalized, existing, cid);
   if (existing) {
     var merged = Object.assign({}, existing, normalized);
     // 3183 (dueño 17-11, el vivo arriba): la hora de un mensaje es la de su PRIMERA llegada. Un reenvío del mismo mensaje (el

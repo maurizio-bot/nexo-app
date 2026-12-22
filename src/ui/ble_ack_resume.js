@@ -1,3 +1,4 @@
+import { rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
@@ -252,13 +253,14 @@ export const ackResume = {
           var d0 = done; done = null;
           gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function() { d0(true); });
         }
-        if (done) done(true);
-        if (r.dup) return;
-        var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, null, true); };
+        if (r.dup && !(self.ble && self.ble._rxFallo && self.ble._rxFallo.delete(msgId || meta.msgId))) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
+        // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)
+        var fin = done; done = null;
+        var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
         if (v === 'hold') { self._hold(from, go, msgId); return; }
         go();
       }).catch(function(e) {
-        if (e && e.code === 'DUP') { if (done) done(_blockedIn(from, msgId || meta.msgId, null, false) !== 'drop'); return; }
+        if (e && e.code === 'DUP') { if (_blockedIn(from, msgId || meta.msgId, null, false) === 'drop') { if (done) done(false); } else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; }
         console.warn('[E2E] No se pudo descifrar el mensaje ' + msgId + ':', e && e.message);
         // 3069: desatasco (resync.js): apuntarlo para pedirlo otra vez (y, si era de una sesión ya hecha, puede ser un atasco)
         if (typeof window.NEXO_resyncNote === 'function' && e && (e.code === 'DESYNC' || (e.code === 'BAD' && /^E2:[^:.]+\.[^:.]+\.[^:.]+:/.test(content)))) window.NEXO_resyncNote(from, msgId, e.code);
@@ -266,9 +268,8 @@ export const ackResume = {
       });
       return;
     }
-    if (done) done(true);
     // Ronda 2768 (seguridad): sin cifrar y dice ser de un contacto: lo escribió otro (ver ble_messages._prePayload)
-    if (!wasE2e && self._plainFromContact(meta.fr || senderId)) { console.warn('[E2E] Texto largo sin cifrar que dice ser de ' + _normId(meta.fr || senderId) + ': descartado'); return; }
+    if (!wasE2e && self._plainFromContact(meta.fr || senderId)) { if (done) done(true); console.warn('[E2E] Texto largo sin cifrar que dice ser de ' + _normId(meta.fr || senderId) + ': descartado'); return; }
     // 3177 (prueba de ciudad 17-11): un PUNTERO al buzón de archivos (foto de grupo: su sobre es largo y por Bluetooth llega por trozos)
     // se baja antes de guardarse, igual que por el camino corto (ble_receive._routeBlobPointer). Antes se guardaba la foto rota ('ptr').
     var bi = self.ble, fromP = meta.fr || senderId, midP = msgId || meta.msgId, viaHop = Number(meta.hp) > 0;
@@ -276,6 +277,7 @@ export const ackResume = {
       var dataP = { deviceId: deviceId, source: 'ble', timestamp: meta.rxTs || meta.ts || Date.now() };
       if (viaHop) { dataP.viaRelay = true; dataP.relayOrigin = _normId(fromP); }
       if (wasE2e) dataP.e2eOk = true; // 06-12 (seguridad): descifrado aquí de verdad (ble_receive mira esta marca, no la del paquete)
+      if (done) dataP._hecho = done; // S-29: con el archivo ya bajado y guardado (el puntero solo no es «lo tengo»)
       if (bi._routeBlobPointer(deviceId, fromP, midP, content, null, dataP, viaHop ? _normId(fromP) : null)) return;
     }
     try {
@@ -289,6 +291,7 @@ export const ackResume = {
         }
       }));
     } catch (e) {}
+    rxTrasGuardar(bi, midP, done);
   },
   _dispatchStatus(msgId, status) {
     if (msgId && (status === 'delivered' || status === 'read')) {
@@ -351,37 +354,37 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
-        if (done) done(true);
-        if (r[0].dup) return;
+        if (r[0].dup && !(self.ble && self.ble._rxFallo && self.ble._rxFallo.delete(fileId))) { rxTrasGuardar(self.ble, fileId, done); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
         if (r[3]) { try { var xo = JSON.parse(r[3]); _xmApply(dm, xo.xm); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? xo.cp.substring(0, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: String(xo.rp.a || '').substring(0, 40), s: String(xo.rp.s || '').substring(0, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
         else if (dm.xs) dm.once = true; // no se pudo abrir: por si era «ver una vez», se trata como tal (nunca al revés)
         delete dm.xs;
-        var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, null, true); };
+        var fin = done; done = null; // S-29: el ✓✓ final, con el archivo en el disco
+        var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, fin, true); };
         if (v === 'hold') { self._hold(from, go, fileId); return; }
         go();
       }).catch(function(e) {
-        if (e && e.code === 'DUP') { if (done) done(_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) !== 'drop'); return; }
+        if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
         console.warn('[E2E] No se pudo descifrar el archivo ' + fileId + ':', e && e.message);
         if (done) done(false);
       });
       return;
     }
-    if (done) done(true);
+    var listo = function() { if (done) done(true); }; // (lo que no se guarda en el chat: ya)
     try {
       var m = meta || {};
       var sender = m.senderNexoId || m.fromNexoId || m.fr || null;
-      if (!wasE2e && self._plainFromContact(sender) && !(m.type === 'fenix' && _fxC1File(data))) { console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
+      if (!wasE2e && self._plainFromContact(sender) && !(m.type === 'fenix' && _fxC1File(data))) { listo(); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
       // Fénix: fragmentos y respuestas de recuperación (no son mensajes del chat)
       // 3448 (x2): abierto E2E → el emisor es el de la clave que lo abrió (m.fr primero, como al abrir), nunca otro campo de la cabecera
-      if (m.type === 'fenix') { if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true); return; }
+      if (m.type === 'fenix') { listo(); if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true); return; }
       // 3032: la media grande de un ESTADO (la pidió este teléfono con «sm»): a estados.js, nunca al chat
       // 29-11: la foto de perfil en GRANDE de un contacto (la pidió este teléfono con «avg»): a avatar.js, nunca al chat
-      if (m.type === 'gavbig') { try { if (typeof window.NEXO_groupPhotoBigIn === 'function') window.NEXO_groupPhotoBigIn(sender, m, data); } catch (e) {} return; } // 30-11: foto del grupo en grande
-      if (m.type === 'avbig') { try { if (typeof window.NEXO_avatarBigIn === 'function') window.NEXO_avatarBigIn(sender, m, data); } catch (e) {} return; }
-      if (m.type === 'stmedia') { try { if (typeof window.NEXO_statusMediaIn === 'function') window.NEXO_statusMediaIn(sender, m, data); } catch (e) {} return; }
+      if (m.type === 'gavbig') { listo(); try { if (typeof window.NEXO_groupPhotoBigIn === 'function') window.NEXO_groupPhotoBigIn(sender, m, data); } catch (e) {} return; } // 30-11: foto del grupo en grande
+      if (m.type === 'avbig') { listo(); try { if (typeof window.NEXO_avatarBigIn === 'function') window.NEXO_avatarBigIn(sender, m, data); } catch (e) {} return; }
+      if (m.type === 'stmedia') { listo(); try { if (typeof window.NEXO_statusMediaIn === 'function') window.NEXO_statusMediaIn(sender, m, data); } catch (e) {} return; }
       if (self.ble && typeof self.ble._citaResolved === 'function') self.ble._citaResolved(fileId); // Fase D (2972): si había un marcador de cita, se cumplió
       window.dispatchEvent(new CustomEvent('nexo:ble:fileComplete', {
         detail: {
@@ -392,6 +395,7 @@ export const ackResume = {
         }
       }));
     } catch (e) {}
+    rxTrasGuardar(self.ble, fileId, done);
   },
   _startCleanupInterval() {
     var self = this;

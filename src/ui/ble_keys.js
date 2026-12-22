@@ -664,7 +664,9 @@ export const BLE_KEY_METHODS = {
     _vaultLoadMessages(_normId(nexoId)).then(function(msgs) {
       var known = (msgs || []).some(function(m) { return (m.msgId || m.messageId || m.id) === msgId; });
       // bloqueo (24-11): lo que mandó mientras lo tenía bloqueado tampoco se guardó; ya desbloqueado se confirma para que deje de reintentarlo
-      if (known || (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId))) self.ackSystem.sendAck(deviceId, msgId, routeTo);
+      if (known) { // S-29: lo tengo en memoria: ¿y en el disco?
+        Promise.resolve(typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(_normId(nexoId)) : true).then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, msgId, routeTo); }).catch(function() {});
+      } else if (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId)) self.ackSystem.sendAck(deviceId, msgId, routeTo);
     }).catch(function() {});
   },
 
