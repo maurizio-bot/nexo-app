@@ -140,7 +140,9 @@ module.exports = [
       r.error_sin_rafaga = e.n <= 8;
       // F-64: con el relé limitando, B además ESCRIBE a A entre dos avisos (vencida la pausa del relé): ese «no» no es un aviso
       await w.openChatWith(B, ['A', 'B']);
-      const t = await continuo('rate-limited: tope (prueba)', true); await w.closeChat(B);
+      // cobertura 3664 (y 3598/3621): el «no» tarda en volver; la app no puede frenar por un «no» que aún no recibió
+      w.relays.forEach((x) => { x.opts.tardaNo = 400; });
+      const t = await continuo('rate-limited: tope (prueba)', true); await w.closeChat(B); w.relays.forEach((x) => { x.opts.tardaNo = 0; });
       r.limite_intentos_5min = t.n; r.limite_hueco_min_s = Math.round(t.hueco / 1000); r.limite_vuelve_s = Math.round(t.vuelve / 1000); r.limite_tras_texto_s = Math.round(t.trasTexto / 1000);
       r.limite_texto_rechazado = t.texto;
       r.limite_reintenta = t.vuelve <= 80000;
