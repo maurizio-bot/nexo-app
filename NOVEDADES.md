@@ -14,19 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.
+- Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.
+- Quien bloqueas ya no puede despertar tu teléfono.
+- Respaldo Fénix: con un solo contacto, te avisa si tu PIN es corto.
 </es-419>
 <it-IT>
-- I testi che dicevano ancora NEXO ora dicono Nexbeat, in tutte le lingue.
+- Se la chiave di un contatto arriva da internet, i tuoi messaggi aspettano finché tocchi «Accetta e invia» o la rifiuti, anche nei gruppi.
+- Chi blocchi non può più svegliare il tuo telefono.
+- Backup Fénix: con un solo contatto, ti avvisa se il PIN è corto.
 </it-IT>
 <en-US>
-- Texts that still said NEXO now say Nexbeat, in every language.
+- If a contact's key arrives over the internet, your messages wait until you tap “Accept and send” or reject it, in groups too.
+- People you block can no longer wake your phone.
+- Fénix backup: with only one contact, it warns you if your PIN is short.
 </en-US>
 <pt-BR>
-- Os textos que ainda diziam NEXO agora dizem Nexbeat, em todos os idiomas.
+- Se a chave de um contato chega pela internet, suas mensagens esperam até você tocar em «Aceitar e enviar» ou recusá-la, também em grupos.
+- Quem você bloqueia não consegue mais acordar seu celular.
+- Backup Fénix: com um só contato, avisa se o seu PIN é curto.
 </pt-BR>
 <fr-FR>
-- Les textes qui disaient encore NEXO disent maintenant Nexbeat, dans toutes les langues.
+- Si la clé d'un contact arrive par internet, vos messages attendent que vous touchiez « Accepter et envoyer » ou la refusiez, aussi en groupe.
+- Une personne bloquée ne peut plus réveiller votre téléphone.
+- Sauvegarde Fénix : avec un seul contact, elle vous avertit si votre PIN est court.
 </fr-FR>
 <!-- /APK -->
 
