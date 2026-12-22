@@ -1,4 +1,4 @@
-# NEXO — Contratos Fase A + B: entrega offline (buzón de archivos + wake robusto)
+# Nexbeat — Contratos Fase A + B: entrega offline (buzón de archivos + wake robusto)
 
 > **Estado del documento (03-12):** REFERENCIA (hecho; el código lo nombra) · tipo: contrato · índice: `docs/INDICE.md`
 
@@ -24,7 +24,7 @@
 | `THUMB_MAX_BYTES` | **16 KB** | Techo duro de la miniatura dentro del puntero (que una miniatura enorme no lo infle). |
 
 ## 2. Evento de buzón (Nostr)
-- `kind`: el que ya usa NEXO para el buzón de pareja.
+- `kind`: el que ya usa Nexbeat para el buzón de pareja.
 - tag `p`: etiqueta del destinatario (**rota por día**, como hoy).
 - tag `expiration`: `now + BLOB_TTL` (NIP-40).
 - `content`: **sellado E2E** (ratchet de la pareja) = el **puntero** (§3) para archivos.

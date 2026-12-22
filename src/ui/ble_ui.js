@@ -27,7 +27,7 @@ import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWith
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // s20-uoff u3: texto del aviso de servicio apagado por el usuario (sin vigilancia ni toque FCM, no llegan mensajes con la app cerrada)
-export function _visOffText() { return t('vis_off_aviso', 'Servicio apagado: con la app cerrada no recibes mensajes hasta que abras NEXO o lo enciendas.'); }
+export function _visOffText() { return t('vis_off_aviso', 'Servicio apagado: con la app cerrada no recibes mensajes hasta que abras Nexbeat o lo enciendas.'); }
 
 // #dueño 08-11 (scan rápido): barritas de señal (como el wifi) para una fila de contacto encontrado — de un vistazo se ve
 // quién está más cerca, SIN mover la lista de lugar (el orden sigue siendo por aparición). Devuelve null si no hay señal.

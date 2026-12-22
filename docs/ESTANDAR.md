@@ -183,7 +183,7 @@
 > **Qué documento manda (10-12, B11): sesiones, pruebas y subida: `docs/REVISION.md`. Lo demás: este ESTANDAR. CLAUDE.md solo resume y remite.**
 
 1. **Método obligatorio:** reproducir el fallo en `tests/sim` (la prueba «roja antes»), corregir, confirmar con esa prueba y la revisión
-   previa, y solo entonces subir. Respetar la estructura existente (NEXO ID, vault). Cada fallo nuevo entra en `tests/sim/robustez.json`
+   previa, y solo entonces subir. Respetar la estructura existente (Nexbeat ID, vault). Cada fallo nuevo entra en `tests/sim/robustez.json`
    con su prueba; la medición de robustez sale del CI (`node tests/sim/robustez.js`).
 2. **Lo mejor al menor precio (30-11): probar no debe costar más que el cambio.** Siempre compilar web + tipos de Android antes de subir
    (un error ahí tira el CI). UNA prueba por cambio: la que reproduce el fallo; sin contrapruebas ni gemelos de todo (gemelos JS↔Kotlin con
@@ -225,8 +225,8 @@
    silenciados…). Versiones viejas y causas externas (memoria, red, relés caídos…): se apuntan en silencio.
 4. **Diagnóstico completo (28-11):** si para explicar un fallo falta un dato (destinatario, hora, tipo de red, señal…), se anota como
    pendiente de agregar al diagnóstico, no solo se pide otro. PORQUÉ: «no debes tener dudas sobre un diagnóstico».
-5. **Conteo (19-11):** cada diagnóstico se apunta en `nexo-private/diagnosticos/diagnosticos.json` (privado desde 29-11: lleva NEXO ID y
-   horas de personas reales; se clona para apuntar): día y hora de México, NEXO ID, síntoma, categoría, causa. `node tests/sim/diag_stats.js`
+5. **Conteo (19-11):** cada diagnóstico se apunta en `nexo-private/diagnosticos/diagnosticos.json` (privado desde 29-11: lleva Nexbeat ID y
+   horas de personas reales; se clona para apuntar): día y hora de México, Nexbeat ID, síntoma, categoría, causa. `node tests/sim/diag_stats.js`
    da la estadística por día, categoría y causa (¿bajan?, ¿vuelven?).
 6. **Tiempos de conexión (03-12):** cada diagnóstico pasa también por `node tools/tiempos_conexion.cjs <texto>` (registro en
    `nexo-private/diagnosticos/tiempos_conexion.json`; `--resumen` da mediana y peor por camino). PORQUÉ: ver si cada camino tarda más o
@@ -247,7 +247,7 @@
    …). Lo vivo por área: `docs/AREAS.md`. Lo de cada APK: `NOVEDADES.md`; historial de builds: `docs/PROGRESO.md`; lo cumplido o superado:
    `docs/historial/`. Al crear, cerrar o pasar a historia un documento, se cambia su fila en el índice.
 4. **Público vs. privado (15-11):** plan maestro, negocio, auditorías y diagnósticos van en el repositorio PRIVADO `maurizio-bot/nexo-private`
-   y NO deben volver al público (nada de NEXO ID, correos ni nombres de probadores en este repo). Se conecta con `add_repo` y se clona en
+   y NO deben volver al público (nada de Nexbeat ID, correos ni nombres de probadores en este repo). Se conecta con `add_repo` y se clona en
    `/home/user/nexo-private` solo si la tarea lo necesita (`negocio/PLAN.md`: etapas, fechas, meta EDC México feb 2027; el dueño delega en
    Claude el orden y el ritmo).
 5. **Reglas con su porqué** (26-11) y sin duplicados: una regla vive aquí; `CLAUDE.md` solo la nombra si es de cada sesión.

@@ -18,7 +18,7 @@ primarias donde la red del entorno las dejó leer; lo que viene de extractos o n
 
 ## 1. Lo que se confirmó (y lo que no)
 
-### 1a. Nubes de dispositivos reales: no sirven para NEXO
+### 1a. Nubes de dispositivos reales: no sirven para Nexbeat
 - **Ninguna** permite Bluetooth ENTRE dos dispositivos de la misma sesión. BrowserStack lo dice en su FAQ («Bluetooth
   está desactivado por seguridad y estabilidad»); Firebase Test Lab no lo soporta (un ingeniero del equipo, 2023; hay una
   petición abierta de BLE simulado); AWS Device Farm solo deja fijar el estado inicial de las radios; HeadSpin tiene
@@ -38,7 +38,7 @@ primarias donde la red del entorno las dejó leer; lo que viene de extractos o n
 - **Signal**: su integración continua corre en Linux sin dispositivos reales visibles. **Briar**: issues por modelo («no
   pudimos hacerlo fiable»). **bitchat-android** admite que «el comportamiento a nivel radio necesita dispositivos reales».
   **Berty, Bridgefy**: nada publicado. Es decir: **ninguna app P2P offline publica infraestructura de pruebas de campo.
-  Están igual que NEXO.**
+  Están igual que Nexbeat.**
 
 ### 1c. Emuladores con Bluetooth virtual: FUNCIONA (con matices)
 - El emulador de Android trae desde la versión **33.1.4** un controlador Bluetooth virtual (*netsim*, núcleo *rootcanal*).
@@ -68,7 +68,7 @@ primarias donde la red del entorno las dejó leer; lo que viene de extractos o n
 - **Pantalla**: `input keyevent 223` (apagar) / `224` (despertar). **Radios**: `svc bluetooth disable|enable`,
   `svc wifi disable|enable`, `cmd connectivity airplane-mode enable|disable`. **Matar**: `am force-stop <pkg>`.
 - **FCM** (confirmado): desde Android 13 el sistema **degrada** la alta prioridad a las apps cuyos avisos de alta
-  prioridad no terminan en una notificación visible; Firebase mira 7 días por instalación. El «despertador» de NEXO
+  prioridad no terminan en una notificación visible; Firebase mira 7 días por instalación. El «despertador» de Nexbeat
   (data-only, alta prioridad, sin notificación visible) es justo ese patrón. El servicio nativo ya registra con qué
   prioridad llega cada despertar (`prio=…/…` en el registro nativo): hay que mirarlo en los próximos diagnósticos.
 - **Fabricantes**: vivo → Inicio automático + «Consumo alto en segundo plano: no restringir» + candado en Recientes;
@@ -84,20 +84,20 @@ primarias donde la red del entorno las dejó leer; lo que viene de extractos o n
 ### 1e. Cómo recogen diagnósticos las apps serias (privacidad)
 - **Signal**: todo manual («Submit debug log» → gzip → enlace); redacta teléfonos, IDs e IPs; «vitals» semi-automático:
   si detecta un patrón de fallo, muestra un aviso que pide permiso para subir el log (máx. 1 por día). **Element**:
-  agitar el teléfono → informe con confirmación; nunca proactivo. **Briar** (el más parecido a NEXO): tras un fallo,
+  agitar el teléfono → informe con confirmación; nunca proactivo. **Briar** (el más parecido a Nexbeat): tras un fallo,
   informe **cifrado a la clave pública del desarrollador**, guardado en disco y enviado por Tor cuando hay transporte;
   se borra al enviarse. **Telegram**: sin crash reporting en producción. **Crashlytics**: automático por defecto (y pasa
   por Google). **ACRA** (código abierto): silencioso por defecto, cola offline, «solo el primer informe de una excepción
   repetida».
-- **Google Play (Data safety)**: un diagnóstico cifrado hacia el NEXO ID del desarrollador **lo lee el desarrollador**, así
+- **Google Play (Data safety)**: un diagnóstico cifrado hacia el Nexbeat ID del desarrollador **lo lee el desarrollador**, así
   que al publicar en Play hay que declararlo (Crash logs + Diagnostics, opcional, cifrado en tránsito) y reflejarlo en
   la política de privacidad. Sin IDs de dispositivo (IMEI, Android ID).
 
-## 2. El plan para NEXO (en orden de rendimiento por esfuerzo)
+## 2. El plan para Nexbeat (en orden de rendimiento por esfuerzo)
 
 ### Nivel 0 — ya hecho hoy: que el diagnóstico no dependa del probador (2974)
 La app detecta el síntoma (enlace zombi, reintentos agotados, pendiente viejo con camino, error) y manda el diagnóstico
-**cifrado de extremo a extremo al NEXO ID del dueño** como mensaje oculto, con límites (uno cada 2 h, 3 por día, mismo
+**cifrado de extremo a extremo al Nexbeat ID del dueño** como mensaje oculto, con límites (uno cada 2 h, 3 por día, mismo
 síntoma una vez al día), interruptor en Perfil y bandeja «Diagnósticos recibidos» con «Copiar los nuevos». Nada sale a un
 servicio externo (el repositorio es público; el diagnóstico lleva IDs y direcciones de terceros). Detalle: `ESTADO.md`
 (2974) y `src/ui/autodiag.js`. Pendiente del dueño: encendido por defecto (mi recomendación para estas builds de prueba)
@@ -110,7 +110,7 @@ o apagado con pregunta única; y declararlo en Play cuando toque.
    (`locksettings set-disabled true`) y los ajustes de batería como los vaya a usar un usuario real.
 3. `pip install mobly` + instalar `mobly-bundled-snippets` en cada teléfono; un *testbed* con los tres números de serie
    (S24 = A, vivo = B, tablet = T).
-4. En NEXO: que el diagnóstico pueda **escribirse a un archivo** y regenerarse con un `am broadcast` (hoy solo copia al
+4. En Nexbeat: que el diagnóstico pueda **escribirse a un archivo** y regenerarse con un `am broadcast` (hoy solo copia al
    portapapeles) para que el guion lo recoja con `adb pull`. Es un cambio chico.
 5. Guiones que reproducen lo de hoy, con aserciones leyendo `logcat` y el diagnóstico de cada teléfono:
    - «Zombi»: A manda una foto a B; a los 2 s, B `am force-stop com.nexo.app` (o `am freeze` si existe) → en A debe salir
@@ -136,14 +136,14 @@ o apagado con pregunta única; y declararlo en Play cuando toque.
 - Límite honesto: rootcanal no modela velocidad ni congestión de radio. Para eso sigue haciendo falta el nivel 1.
 
 ### Lo que no haría
-- Pagar una nube de dispositivos para probar NEXO entre teléfonos: no tienen Bluetooth entre dispositivos.
-- Mandar diagnósticos a Crashlytics o similares: pasan por Google y el modelo de NEXO es sin servidor y sin terceros.
+- Pagar una nube de dispositivos para probar Nexbeat entre teléfonos: no tienen Bluetooth entre dispositivos.
+- Mandar diagnósticos a Crashlytics o similares: pasan por Google y el modelo de Nexbeat es sin servidor y sin terceros.
 
 ## 3. Siguientes pasos concretos
 1. Probar la 2974 en tus teléfonos (§A.27 de `docs/historial/PRUEBAS_FISICAS_PENDIENTES_2026-11-08.md`).
 2. En el vivo: `adb shell am help | grep freeze` y `adb shell dumpsys activity processes | grep -B2 -A2 sandboxed` para
    confirmar qué se congela.
-3. Si querés el nivel 1, decime y armo: el cambio en NEXO (diagnóstico a archivo + broadcast), el testbed Mobly y los
+3. Si querés el nivel 1, decime y armo: el cambio en Nexbeat (diagnóstico a archivo + broadcast), el testbed Mobly y los
    tres guiones de arriba, listos para correr con tus seriales.
 4. El nivel 2 lo dejaría para después de la Fase E (archivos grandes nativos), salvo que prefieras priorizarlo.
 

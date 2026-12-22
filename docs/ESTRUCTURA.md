@@ -14,7 +14,7 @@ con su texto exacto (comprobado con `tests/sim/same_text.py` en cada paso) y nad
 ## Chat (antes en main.js)
 | Archivo | Qué hace |
 |---|---|
-| `ui/chat_format.js` | NEXO ID normalizado, chat abierto, tipo de mensaje, texto plano y vista previa, nombres, estados |
+| `ui/chat_format.js` | Nexbeat ID normalizado, chat abierto, tipo de mensaje, texto plano y vista previa, nombres, estados |
 | `ui/chat_state.js` | a qué contacto pertenece cada mensaje enviado |
 | `ui/render.js` | dibujar cada burbuja, estados ✓/✓✓, historial por páginas, progreso de archivos que llegan |
 | `ui/send.js` | enviar texto y adjuntos por el mejor camino |
@@ -43,7 +43,7 @@ estados, `openChat`, resolver el camino de cada contacto, cerrar). El resto de m
 clase con `Object.assign(BLEInterface.prototype, …)` (mismo `this`, mismos nombres):
 | Archivo | Métodos |
 |---|---|
-| `ui/ble_helpers.js` | funciones auxiliares (vault de contactos y NEXO ID, ids `lan:`/`net:`, llamadas seguras al plugin, eventos) |
+| `ui/ble_helpers.js` | funciones auxiliares (vault de contactos y Nexbeat ID, ids `lan:`/`net:`, llamadas seguras al plugin, eventos) |
 | `ui/ble_messages.js` | lo que llega (`_prePayload`, `_handlePayload`) y lo que sale (`sendChatMessage`, `sendFile`, pendientes) |
 | `ui/ble_connections.js` | supervisor, pings, reconexión, teléfonos encontrados, esperar enlace listo |
 | `ui/ble_keys.js` | intercambio y cambio de claves, remitente sellado, poscuántico, verificación |
@@ -52,7 +52,7 @@ clase con `Object.assign(BLEInterface.prototype, …)` (mismo `this`, mismos nom
 | `ui/ble_ui.js` | panel, lista de chats, franja de en línea, menú de contacto, insignia |
 | `ui/ble_jump_send.js` | envíos por Jump |
 | `ui/ble_camera_pause.js` | pausa del Bluetooth con la cámara abierta |
-| `ui/ble_privacy.js` | ID rotativo (ronda 2756): qué se anuncia (NEXO ID visible o código) y traducir los códigos de los contactos |
+| `ui/ble_privacy.js` | ID rotativo (ronda 2756): qué se anuncia (Nexbeat ID visible o código) y traducir los códigos de los contactos |
 
 Ronda 2756: `ui/ble_rid.js` (cálculo del código rotativo; igual que `RidToken.kt`) y `ui/big_file.js` (archivos grandes:
 trozos a disco, paso por Wi-Fi / Wi-Fi Direct, estado de la tarjeta; nativo en `BigFile.kt`).

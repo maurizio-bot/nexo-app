@@ -8,7 +8,7 @@ aparte: «lo de las llaves está bien, estamos en fase de testeo».
 
 ## Cómo funciona
 1. Cuando la app manda un diagnóstico automático (síntoma: zombi, reintentos, pendiente viejo, error de código) o el resumen diario de uso, **además**
-   lo cifra para una **llave de diagnóstico aparte** (no es la identidad del dueño) y lo publica en los 4 relés públicos que NEXO ya usa
+   lo cifra para una **llave de diagnóstico aparte** (no es la identidad del dueño) y lo publica en los 4 relés públicos que Nexbeat ya usa
    (`relay.damus.io`, `nos.lol`, `relay.primal.net`, `nostr.mom`). Mismo interruptor que el diagnóstico automático (Perfil → Ajustes): apagado = no sale nada.
 2. Cada envío es un evento Nostr kind 1065 firmado con una clave de **un solo uso** (anónimo), con una etiqueta `nexo-diag-<huella de la pública>` y
    **caducidad de 7 días**. Contenido: base64( modo ‖ pública efímera ‖ nonce ‖ AES-256-GCM ), con ECDH secp256k1 + gzip. Ningún relé puede leerlo.
@@ -21,7 +21,7 @@ aparte: «lo de las llaves está bien, estamos en fase de testeo».
 
 ### Qué trae cada diagnóstico (3020)
 - Sección **ESTADO** arriba: zona horaria; teléfono (pantalla, batería, ahorro, Doze, optimización de batería, red, punto de acceso,
-  relés); por contacto (solo «…» + 4 últimos del NEXO ID): camino actual, enlace Bluetooth y su MTU, internet (Wi-Fi/datos, última vez
+  relés); por contacto (solo «…» + 4 últimos del Nexbeat ID): camino actual, enlace Bluetooth y su MTU, internet (Wi-Fi/datos, última vez
   oído), Wi-Fi local, si se le busca, espera de reenvío y **su build** (la dice en su kx); **línea de tiempo** de los mensajes propios
   recientes (cada estado con su hora y camino; «[LENTO]» si tardó más de 2 min habiendo camino).
 - Líneas repetidas **compactadas** («↳ ×N más iguales hasta HH:MM:SS»): un bucle se ve como bucle.

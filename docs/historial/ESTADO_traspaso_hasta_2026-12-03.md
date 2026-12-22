@@ -361,7 +361,7 @@
   solo en líneas y no pasa de lo alto: `_wrap`/`_fitText`), **stickers** (pack + propios) y **MÚSICA** (dueño eligió A: la foto sale como video
   webm corto, 15/30 s de una canción del teléfono, grabado en tiempo real; `__nxReady` → `_sendVideo` lo manda tal cual sin recodificar).
   Galería y estados (botón «Editar» en la foto del estado) con música; la cámara sin ella. `fotoeditar.js` E11–E15. Dueño: música y videos
-  de OTRAS apps (compartir a NEXO) «lo veremos en otro momento». Revisión previa de todo esto pendiente antes de la APK.
+  de OTRAS apps (compartir a Nexbeat) «lo veremos en otro momento». Revisión previa de todo esto pendiente antes de la APK.
 - **03-12 ~12:40 (sesión ccr-a301d320): SIN «X» EN NINGUNA PANTALLA (dueño) y PUENTE que se cortaba (12 diags 11:48–11:57, vivo
   sin red + S24 puente + tablet, modo concierto al sol):** (a) ✕ ocultas por CSS (`nexo_theme.css`, siguen en el DOM) en buscar, selección,
   responder/editar, editor de fotos, hojas, juego, concierto y buscar; el gesto de atrás (`chat_nav.js`) ahora cierra también «¿Dónde

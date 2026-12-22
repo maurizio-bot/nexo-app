@@ -1,4 +1,4 @@
-# NEXO
+# Nexbeat
 
 Mensajes y llamadas aunque no haya señal.
 

@@ -108,6 +108,8 @@ function pickFile(p, name, b) {
   await sleep(3000); nB.callar = false; // B ya no calla por Bluetooth (el archivo ya debe ir por el Wi-Fi)
   r.llega_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.attachmentType && !m._own && (m.attachmentMeta || {}).name === 'largo.bin'), 120000);
   if (r.llega_s !== null) r.llega_s = Math.round((Date.now() - tCalla) / 100) / 10;
+  // S-20: A apunta «fin» al recibir la confirmación final, después de que B ya tiene el archivo: se espera la línea, no un rato fijo
+  await waitFor(() => logs.slice(mark).some((l) => /\[A\] log: \S+ ARCH .* ev=fin /.test(l)), 15000);
   await sleep(1500);
   const arch = logs.slice(mark).filter((l) => /\[A\] log: \S+ ARCH /.test(l)).map((l) => l.replace(/^.*\[A\] log: /, ''));
   r.lineas = arch.slice(0, 20);

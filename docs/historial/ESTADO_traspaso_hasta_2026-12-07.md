@@ -98,7 +98,7 @@
   antes: bomba de rangos y `ba`/`n` ligados al enlace (`rangobomba`); caché del puente con huella + ack de paso solo por su enlace
   (`puenteveneno`, nativo `OutboxBle`); sello/firma nativos fallan cerrado; cifrado en reposo sin caída a claro + mapa cifrado + borrar
   `nexo_at_rest` con la cuenta; CI falla sin llave; rotación de firma v3 PREPARADA y apagada (`tools/rotar_llave_apk.sh`, la activa el
-  dueño); kx firmado (`kxfirma`); NEXO ID nuevo derivado de la pk (`nexoidclave`); invitación con huella + secreto 128 bits + «¿Lo
+  dueño); kx firmado (`kxfirma`); Nexbeat ID nuevo derivado de la pk (`nexoidclave`); invitación con huella + secreto 128 bits + «¿Lo
   conoces? Deshacer» (punto 6 del privado; `invitacion`) — **republicar `web/i.html`**; Fénix 1 guardián por OPRF en su Keystore
   (`fenixoprf`), candado de Google (`copiacandado`), `fd` a todos al rotar; toque FCM con boletos por contacto (`fcmwake`; **desplegar el
   worker con el Durable Object `WakeGuard`**; `ONLY_TICKETS` cuando no queden APK viejas); presencia firmada; reparto de etiquetas entre
@@ -121,7 +121,7 @@
 - **07-12 México — PAQUETE A SUBIDO a NEXOCHAT (sesión «Ponte al día», rama `ccr-89306846-8b288q`).** Orden del dueño: A → APK
   (revisión `prepush.js` corriendo A LA PAR de la APK; si algo sale rojo, se arregla y se sube otra) → C → APK → auditoría.
   Lleva: integración de `ccr-02e4cf5d-cfdsea` (S2/S3, puntito, estado de envío SIN pulpo: módulo `envio_estado.js`); pérdida de datos
-  A1/A2 + mismo patrón (identidad, ratchet, chats, NEXO ID, grupos, ajustes, secuencia, transferencias, no leídos, nombre); A3 + Fénix
+  A1/A2 + mismo patrón (identidad, ratchet, chats, Nexbeat ID, grupos, ajustes, secuencia, transferencias, no leídos, nombre); A3 + Fénix
   aprobado (PIN 8 cifras con 1 contacto, Argon2id `hash-wasm` y CSP `wasm-unsafe-eval`, esperas crecientes, migración PBKDF2); A4
   (custodia de Jump solo tras guardar) y B5 (`lastSeen` de grupo solo con sobre abierto); MANDO ÚNICO C1 (WD y puente en `elegir()`,
   🔴3 internet prestado al final, gemelo `EstRegla.kt`); buzón: relés del puntero abiertos a la vez (2,7 KB/s); textos honestos (§1.9 b).

@@ -15,7 +15,7 @@ Pedido del dueño (23-10-2026): "implementa wifi normal y la parte de switcheo e
   3. Bluetooth directo (si hay varias conexiones, la de MTU más alto); un archivo de ~110 KB a ~22 MB va por Wi-Fi
      Direct si los dos lo tienen. Archivos grandes (hasta 1 GB, `big_file.js`): Wi-Fi común, Wi-Fi Direct o L2CAP.
   4. Internet con datos móviles en alguno: solo textos (fotos y archivos esperan al Wi-Fi o van por Bluetooth).
-  5. Jump (por otros teléfonos NEXO).
+  5. Jump (por otros teléfonos Nexbeat).
   6. Si no hay ninguno: queda pendiente y sale solo cuando aparece un camino.
 - **Si el Wi-Fi se cae a mitad** (se sale de la red, se apaga el Wi-Fi o el router):
   - textos esperando confirmación y envíos por trozos siguen por Bluetooth donde iban (sin empezar de cero);
@@ -35,7 +35,7 @@ Pedido del dueño (23-10-2026): "implementa wifi normal y la parte de switcheo e
 ## Escaneo de la red (idea del dueño, ronda 2733)
 El anuncio mDNS no siempre llega: muchos routers de operadora, repetidores y redes en malla no dejan pasar ese tráfico
 entre teléfonos, y entonces los dos estaban en el mismo Wi-Fi sin encontrarse. Ahora, además, cada teléfono **pregunta
-a toda la red** "¿hay algún NEXO?" (Kotlin `LanBeacon`, UDP puerto 47824):
+a toda la red** "¿hay algún Nexbeat?" (Kotlin `LanBeacon`, UDP puerto 47824):
 - al conectarse a una red Wi-Fi (aviso de Android), al volver a la app y cada minuto: a la dirección de difusión;
 - al entrar en la red, al volver a la app y cada 5 min, también **dirección por dirección** (hasta 1022 direcciones,
   redes /22 o más pequeñas), por si el router filtra también la difusión.
@@ -53,7 +53,7 @@ servidor propio, Tor o relés públicos. Decidido por el dueño y hecho en la ro
 
 ## Privacidad y seguridad
 - En la red cada teléfono se anuncia (NSD/mDNS, `_nexo._tcp`) con una **marca del día**:
-  SHA-256("nexo-lan|<NEXO ID>|<fecha UTC>") recortada. Solo quien ya conoce el NEXO ID (un contacto) la reconoce; un
+  SHA-256("nexo-lan|<Nexbeat ID>|<fecha UTC>") recortada. Solo quien ya conoce el Nexbeat ID (un contacto) la reconoce; un
   desconocido en la misma red no sabe quién eres, y la marca cambia cada día. Los contactos prueban la de hoy y la de
   ayer.
 - Antes de usar una conexión se **comprueba con el cifrado de extremo a extremo**: `lv` lleva un número al azar

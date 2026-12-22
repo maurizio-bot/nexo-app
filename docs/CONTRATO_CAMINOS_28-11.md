@@ -30,15 +30,15 @@ Lo que es decisión del dueño no se decide aquí: va a la sección E y, mientra
    `src/net/net_link.js:256-260`).
 3. **Cambiar de camino solo con causa**, de una lista cerrada (B.2.4), y cada decisión deja una línea `[RUTA]` (B.7).
 4. **Tres vidas distintas** (A.3): «el camino vive» ≠ «la app del otro contesta» ≠ «el teléfono del otro tiene el mensaje».
-5. **Nada se pierde y nadie se rinde con un texto** (principio de NEXO: todos los caminos). Los topes frenan el ritmo, nunca borran.
+5. **Nada se pierde y nadie se rinde con un texto** (principio de Nexbeat: todos los caminos). Los topes frenan el ritmo, nunca borran.
 6. **Una sola política, dos ejecutores.** La app calcula; el nativo ejecuta un plan ya calculado (A.7). Nunca dos reglas distintas.
 7. **Conservar lo que funciona** (lista en D.1): latido nativo del Wi-Fi, pausas por relé, histéresis 3/8 del Wi-Fi, topes del puente,
    reanudación del buzón, HalfOpenPolicy, ServerFlapPolicy, cupo de enlaces Bluetooth…
 
 ### Glosario corto
-- **Camino**: `lan` (misma Wi-Fi), `net` (internet), `ble` (Bluetooth LE), `wd` (Wi-Fi Direct), `jump` (por otro NEXO).
+- **Camino**: `lan` (misma Wi-Fi), `net` (internet), `ble` (Bluetooth LE), `wd` (Wi-Fi Direct), `jump` (por otro Nexbeat).
 - **Carril**: variante de un camino con capacidades propias: `ble.gatt`, `ble.l2`; `net.relay`, `net.tor`, `net.gw` (internet por un
-  NEXO cercano que presta su internet), `net.own` (relé de NEXO, cuando exista); `jump.ble`, `jump.lan`, `jump.wd`.
+  Nexbeat cercano que presta su internet), `net.own` (relé de Nexbeat, cuando exista); `jump.ble`, `jump.lan`, `jump.wd`.
 - **Envío**: un intento de sacar un mensaje (o una parte) por un carril. **Mensaje**: lo que ve el usuario; tiene un calendario.
 - **Ejecutor**: quien hace los envíos ahora: la app (a la vista o viva) o el nativo (app oculta/cerrada). Uno a la vez (A.7.3).
 
@@ -508,7 +508,7 @@ que el camino esté `OCUPADO`; un relé limitando cuando hay otro suyo libre (se
 - **Sumar caminos para un archivo** (aggregate): exige reanudación cruzada entre caminos ya madura; se revisa tras la fase 5.
 - **Voz/vídeo por Wi-Fi Direct y voz por puente**: WD hoy no tiene canal de flujo ni funciona sin la app; tras la fase 3 se mide.
 - **Wi-Fi Aware y hotspot local**: YA NO quedan fuera; ver B.2.10 (dueño 03-12: se suman, no se espera a la demanda).
-- **Inundación en la malla con espera al azar** (bitchat/Meshtastic): el puente de NEXO es por rutas; con copias ≤ 2 basta hasta
+- **Inundación en la malla con espera al azar** (bitchat/Meshtastic): el puente de Nexbeat es por rutas; con copias ≤ 2 basta hasta
   medir la multitud real (EDC). Si la prueba del vagón muestra rutas que caducan antes de usarse, se reconsidera.
 - **TTL de saltos según vecinos**: se queda `MAX_HOPS 8` fijo.
 
@@ -635,7 +635,7 @@ por internet).
 ### B.5 Internet: relés (modelo NIP-65/NIP-17 adaptado)
 
 1. **Anunciar dónde leo.** Cada teléfono mantiene `misLecturas` (los relés que escucha de verdad, app y nativo la misma lista, hasta 8).
-   Se anuncia **cifrado al contacto** (no en un evento público: NIP-65 público ataría la clave a los relés; NEXO usa claves por par) en:
+   Se anuncia **cifrado al contacto** (no en un evento público: NIP-65 público ataría la clave a los relés; Nexbeat usa claves por par) en:
    el saludo por internet, el `kx` por `lan`/`ble` (como Berty: al estar cerca te digo dónde encontrarme), y el toque cuando cambia.
    Lleva `at` y caduca a las 24 h; si cambia, se reanuncia en ≤ 60 s. **[DUDA de seguridad]** E7.
 2. **Publicar donde el otro lee.** Destinos = `leeEn(él)` ∩ los que puedo abrir sin pausa, ordenados por puntuación; objetivo 2
@@ -653,7 +653,7 @@ por internet).
 7. **Tor directo** (`net.tor`): carril propio con `LISTO` = `torOk`; preferido para vídeo y archivos medianos/grandes lejos si está
    listo; no se arranca solo con M5. Uso automático: E3.
 8. **Internet por puente** (`net.gw`): carril con capacidades recortadas; topes del puente se conservan.
-9. **Relé de NEXO** (`net.own`): carril con las mismas reglas (hoy `OWN_RELAYS` vacío; su organización es aparte, domingo 29-11).
+9. **Relé de Nexbeat** (`net.own`): carril con las mismas reglas (hoy `OWN_RELAYS` vacío; su organización es aparte, domingo 29-11).
 
 ### B.6 Puente (Jump): siguiente teléfono, plan B, custodia
 - **Candidatos**: vecinos `LISTO` con ruta vigente al destino, más vecinos con internet propio (que lo llevan por `net`).
@@ -816,7 +816,7 @@ y 0 `DESCONOCIDO` sin tipificar en una semana de uso real; envíos por mensaje y
 >   concierto), **E6** (aviso discreto a los 3 días sin ✓✓), **E7** (relés anunciados solo cifrado al contacto), **E8** (Wi-Fi Direct
 >   preparado con batería > 30 %): **aprobadas como las recomendé**.
 > - Del plan de Bluetooth: **9** firmar la prueba de vida: sí · **10** contacto que no contesta: pausas de 2 a 10 min · **11** avisar
->   una vez que el teléfono del otro tiene NEXO dormido · **12** juntar pasos chicos en una APK.
+>   una vez que el teléfono del otro tiene Nexbeat dormido · **12** juntar pasos chicos en una APK.
 
 Mientras no conteste, se mantiene lo de hoy (indicado en cada una).
 
@@ -857,7 +857,7 @@ vez de vez en cuando); B — solo cerca como hoy. Prefiero **A** después de la 
 **E7. Anunciar al contacto en qué relés leo** (seguridad: es tuyo).
 - A — Solo cifrado al contacto (saludo/`kx`). Vives: nada; tus contactos saben qué relés usas (ya casi lo saben hoy).
 - B — Además un evento público tipo NIP-65. Vives: contactos nuevos te encuentran antes, pero cualquiera puede ver qué relés usa esa
-  clave. Prefiero **A** (NEXO usa claves por par: B rompería esa separación).
+  clave. Prefiero **A** (Nexbeat usa claves por par: B rompería esa separación).
 
 **E8. Wi-Fi Direct «preparado» en la multitud** (fase 3): A — grupo listo mientras haya contactos cerca con algo pendiente (archivos
 salen al momento; algo de batería y Android puede mostrar el Wi-Fi Direct activo, frecuente en EDC); B — bajo demanda (3–10 s de espera

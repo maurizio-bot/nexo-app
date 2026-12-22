@@ -139,12 +139,20 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // tarde), los 3 salen «se hizo jump» a B (custodia: ✓ sin ✓✓) y la sincronía del saludo se los da a C en plena llamada.
   // Se fuerza ese estado siempre: A↔C cortado; con la ruta de C por B puesta, B↔C cortado; cuando A la borra (aviso de B),
   // se le devuelve tal cual (la ruta vieja de #3592) y los 3 salen por el salto a B, que ya no alcanza a C.
-  radio.block(nat.A, nat.C);
+  // S-13 (cobertura 3619, job 157020082528: L_ruta_C_por_B_s=null, falla también sola): al empezar L nada garantizaba el enlace B↔C;
+  // si B lo perdió con C dormida y nadie le pide un camino, no lo rehace y la ruta «C por B» no sale. Se fuerza siempre ese estado.
+  const enlaceBC = () => { const b = P.B.win.bleInterface; return !!b._bleReadyFor(id('C')) || b.relay._computeNeighbors().has(id('C')); };
+  radio.block(nat.B, nat.C); radio.block(nat.A, nat.C);
+  r.L_sin_enlace_BC_s = await waitFor(() => !enlaceBC(), 30000);
+  await sleep(3000);
+  radio.unblock(nat.B, nat.C);
   const rel = P.A.win.bleInterface.relay;
   const rutaCporB = () => { const rt = rel.routes.get(id('C')); return !!(rt && rt.via === id('B')); };
-  r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 60000);
-  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
+  // La ruta se provoca como en la vida real: A escribe a C sin alcanzarla → pide camino → B se conecta con C de paso y contesta
   await openChatWith(P.A, 'C');
+  await sendText(P.A, 'camino');
+  r.L_ruta_C_por_B_s = await waitFor(rutaCporB, 120000); // B puede tener la conexión de paso con C en pausa de 1 min (ble_relay_pass.js)
+  const rutaVieja = Object.assign({}, rel.routes.get(id('C')));
   radio.block(nat.B, nat.C); // (sin puente por B: C vuelve solo con A)
   await waitFor(() => !rutaCporB(), 20000);
   rel.routes.set(id('C'), Object.assign(rutaVieja, { ts: Date.now() }));

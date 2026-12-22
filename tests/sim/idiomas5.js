@@ -4,6 +4,7 @@
 //  I3  cada idioma tiene TODOS los textos del español (ninguno cae al español por falta);
 //  I4  los avisos del teléfono: al cambiar de idioma y al arrancar, la app le dice al nativo cuál usa (setAppLang);
 //  I5  las novedades: el español siempre; portugués y francés, si están, con lo suyo (dueño 17-11: en desarrollo, solo español).
+//  I6  la marca que ve el usuario es Nexbeat (dueño 22-12): ningún texto de ningún idioma, ni un respaldo t('clave', '…'), dice NEXO.
 // Contraprueba: la 3122 tiene 3 idiomas.
 // Uso: node idiomas5.js [dir_build]
 'use strict';
@@ -52,7 +53,18 @@ global.window = { dispatchEvent: () => true, Capacitor: { Plugins: { NexoBLE: { 
   const nPt = updaterNotesText(block, 'pt'), nFr = updaterNotesText(block, 'fr'), nEs = updaterNotesText(block, 'es');
   // dueño 17-11: en desarrollo, las novedades solo en español; si un idioma está, con lo suyo (no el español copiado)
   r.I5_novedades = nEs.length > 20 && (!/<pt-BR>/.test(block) || (nPt.length > 20 && nPt !== nEs)) && (!/<fr-FR>/.test(block) || (nFr.length > 20 && nFr !== nEs));
-  const ok = r.I1_cinco && r.I2_ok && r.I3_completos && r.I4_ok && r.I5_novedades;
+  // I6: textos de src/ui/i18n (líneas «clave: "texto"») y los respaldos t('clave', 'texto') del resto de la app
+  const SRC = path.resolve(__dirname, '../../src'), dirI = path.join(SRC, 'ui/i18n');
+  r.I6_nexo = [];
+  let textos = 0;
+  for (const f of fs.readdirSync(dirI).filter((x) => x.endsWith('.js'))) for (const l of fs.readFileSync(path.join(dirI, f), 'utf8').split('\n')) {
+    const k = /^\s*(\w+):\s*["'`]/.exec(l); if (!k) continue;
+    textos++; if (/\bNEXO\b/i.test(l)) r.I6_nexo.push(f + ':' + k[1]);
+  }
+  const js = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? js(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
+  for (const f of js(SRC).filter((x) => !x.startsWith(dirI))) for (const m2 of fs.readFileSync(f, 'utf8').matchAll(/\bt\('(\w+)',\s*'((?:[^'\\]|\\.)*)'/g)) if (/\bNEXO\b/i.test(m2[2])) r.I6_nexo.push(path.basename(f) + ':' + m2[1]);
+  r.I6_marca = textos > 1000 && r.I6_nexo.length === 0;
+  const ok = r.I1_cinco && r.I2_ok && r.I3_completos && r.I4_ok && r.I5_novedades && r.I6_marca;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('IDIOMAS5 ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);

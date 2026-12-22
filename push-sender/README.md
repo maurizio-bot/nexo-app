@@ -1,4 +1,4 @@
-# NEXO — Enviador de «toques» (push-sender) · FCM Fase 2
+# Nexbeat — Enviador de «toques» (push-sender) · FCM Fase 2
 
 > **OBSOLETO (SEG-1, 07-12):** la versión de Firebase (`index.js`) ya no se usa ni se publica (contesta 410). El enviador real es
 > el de Cloudflare: `push-sender/cloudflare/` (sello, boletos por contacto, retirada y tope compartido).
@@ -6,7 +6,7 @@
 El **enviador diminuto** del despertador tipo WhatsApp (#87). Es lo ÚNICO que guarda la **llave de Google**
 (cuenta de servicio) y puede pedirle a FCM que **despierte** un teléfono. **Nunca ve el contenido** de los
 mensajes: solo recibe un **token** (la «dirección» de un teléfono) y manda un «toque» de «despierta». El
-mensaje de verdad sigue yendo por el camino normal de NEXO (Bluetooth/Wi-Fi o el buzón del relé), cifrado de
+mensaje de verdad sigue yendo por el camino normal de Nexbeat (Bluetooth/Wi-Fi o el buzón del relé), cifrado de
 punta a punta. Ver `docs/FCM.md`.
 
 Es una **Cloud Function de Firebase**. El uso entra de sobra en el plan gratis (millones de invocaciones/mes),
@@ -26,7 +26,7 @@ así que el coste real ≈ **$0**.
 - **Solo-datos** (sin `notification`): así Android ejecuta `NexoFcmService.onMessageReceived` **aunque la app
   esté cerrada o congelada**. (La consola de Firebase solo manda mensajes de *notificación*, que NO ejecutan
   nuestro código; por eso hace falta este enviador para probar el despertar de verdad.)
-- **Alta prioridad**: le da a NEXO permiso temporal para arrancar su servicio en segundo plano (como WhatsApp).
+- **Alta prioridad**: le da a Nexbeat permiso temporal para arrancar su servicio en segundo plano (como WhatsApp).
 - Si el token está caducado/desregistrado, responde **404** (`gone: true`) para que la app lo descarte.
 
 ---
@@ -67,7 +67,7 @@ curl -X POST https://us-central1-nexo-7994a.cloudfunctions.net/wake \
   -d '{"to":"<PEGA_AQUI_EL_TOKEN_FCM>"}'
 ```
 
-Con NEXO **cerrada**, el teléfono debería despertar y mostrar el aviso «Mensaje nuevo» (lo pone
+Con Nexbeat **cerrada**, el teléfono debería despertar y mostrar el aviso «Mensaje nuevo» (lo pone
 `NexoFcmService`). Eso confirma el camino completo del despertador.
 
 ---
@@ -90,7 +90,7 @@ Con NEXO **cerrada**, el teléfono debería despertar y mostrar el aviso «Mensa
 - `package.json` — dependencias (`firebase-admin`, `firebase-functions`) y runtime Node 20.
 - `firebase.json`, `.firebaserc` — apuntan al proyecto `nexo-7994a`.
 
-Esta carpeta es **independiente**: no entra en la APK ni en el build de NEXO (nada en `src/` la importa).
+Esta carpeta es **independiente**: no entra en la APK ni en el build de Nexbeat (nada en `src/` la importa).
 
 > Si al desplegar alguna versión de `firebase-admin`/`firebase-functions` diera guerra, súbela a la última
 > mayor; el código usa la API modular (`firebase-admin/app`, `firebase-admin/messaging`,
