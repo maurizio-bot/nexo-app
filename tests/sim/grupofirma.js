@@ -61,5 +61,24 @@ const espera = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now(
   await espera(() => sale.length > 0);
   const env = sale.map((x) => { try { return JSON.parse(x.env); } catch (e) { return {}; } }).find((x) => x.type === 'nexo_grp');
   ok('F5_salida_con_la_lista_donde_estoy', !!env && env.m.indexOf(ME) >= 0 && /"gl":1/.test(env.c), env && env.m);
+  // F6: el estado del envío existe al momento (el vídeo HD se apunta justo después de mandar la previa)
+  gs.list.grviejo002 = { id: 'grviejo002', name: 'Dos', members: [ME, autor.nx], createdBy: ME };
+  const t1 = gs.sendText('grviejo002', 'hola'), a1 = gs.sendText('grviejo002', '{"type":"attachment","t":"video"}');
+  ok('F6_estado_al_momento', !!gs.st[t1] && !!gs.st[a1] && gs.st[a1].m[autor.nx] === 'sending', Object.keys(gs.st));
+  if (gs.st[a1]) gs.st[a1].hd = { n: {} };
+  const deId = (id) => sale.filter((x) => { try { return JSON.parse(x.env).i === id; } catch (e) { return false; } });
+  await espera(() => deId(a1).length >= 2); ok('F6_el_hd_sigue_apuntado', !!(gs.st[a1] && gs.st[a1].hd));
+  // F7: con las claves lentas, la copia para cada miembro queda guardada antes de tener la firma (si la app muere, se reenvía)
+  const S = crypto.subtle, firmar = S.sign; let suelta; const puerta = new Promise((r) => { suelta = r; });
+  Object.defineProperty(S, 'sign', { configurable: true, value: async (...a) => { await puerta; return firmar.apply(S, a); } });
+  const t2 = gs.sendText('grviejo002', 'lento'); await espera(() => deId(t2).length > 0, 1000);
+  ok('F7_guardada_antes_de_firmar', deId(t2).length === 1 && !JSON.parse(deId(t2)[0].env).gf, deId(t2).length);
+  suelta(); await espera(() => deId(t2).length >= 3); delete S.sign;
+  ok('F7_sale_firmado', deId(t2).some((x) => !!JSON.parse(x.env).gf));
+  // F8: un texto editado no conserva la firma del texto de antes, aunque llegue otra copia del original
+  const V = await importSrc('vault/vault_messages.js'), mv = (x) => Object.assign({ msgId: 'gm1797000000000zz1_bbbbbbb2', senderNexoId: autor.nx, content: 'original', hist: 1, histBy: TRAE, histOk: 1, gf: gf4, timestamp: now - H }, x);
+  await V.vaultAppendMessage(GID, mv()); let g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_guarda_la_firma', g8.histOk === 1 && !!g8.gf);
+  await V.vaultEditMessage(GID, g8.msgId, 'editado', { fromPeer: true, author: autor.nx, ts: now }); await V.vaultAppendMessage(GID, mv());
+  g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_editado_sin_firma', g8.content === 'editado' && !g8.histOk && !g8.gf, [g8.content, g8.histOk]);
   fin({ fallos, resultado: fallos.length ? 'FALLO' : 'OK' });
 })().catch((e) => fin({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 500) }));

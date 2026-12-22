@@ -90,6 +90,13 @@ const LOG = console.log;
   real2._reqSeen = new Map(); M._sgReset(); // (más tarde, otra vez la copia: no pisa el nombre firmado)
   await R2._onReq(await reenc(p12, (o) => { delete o.sg3; o.name = 'Mamá'; }));
   ok('Q18_la_copia_no_pisa_el_nombre_firmado', JSON.stringify(enBandeja()) === '["Ana"]', JSON.stringify(enBandeja()));
+  // la copia por internet de una solicitud que ya llegó DE CERCA no le quita esa marca (con ella se agrega por el camino de cerca)
+  const cerca = real2._reqStore('nexo_req_in'); cerca[0] = { id: SID, pk: cerca[0].pk, name: 'Ana', near: 1, pf: 1, dev: 'AA:BB', at: Date.now(), sk: null }; real2._reqSave('nexo_req_in', cerca);
+  real2._reqSeen = new Map([[SID, Date.now()]]); M._sgReset(); const p13 = await mk(0);
+  await R2._onReq(p13); real2._reqSave('nexo_req_in', []); real2._reqSeen = new Map(); await R2._onReq(p13); // (frenada, el usuario la rechaza, y al reabrir vuelve del buzón)
+  ok('Q19_la_rechazada_no_reaparece', enBandeja().length === 0, JSON.stringify(enBandeja()));
+  real2._reqSave('nexo_req_in', cerca); real2._reqSeen = new Map(); M._sgReset(); await R2._onReq(p13);
+  const c1 = real2._reqStore('nexo_req_in')[0] || {}; ok('Q20_sigue_siendo_de_cerca', c1.near === 1 && c1.pf === 1 && c1.dev === 'AA:BB', JSON.stringify([c1.near, c1.pf, c1.dev]));
   Date.now = real; console.warn = w0; console.log = l0;
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   LOG('S21REQ ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0);
