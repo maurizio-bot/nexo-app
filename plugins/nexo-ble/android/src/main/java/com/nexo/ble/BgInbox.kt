@@ -25,7 +25,8 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
     enum class Kind { MESSAGE, RECEIPT, NOTIFY_ONLY, IGNORE }
     // 3087: callEnd = id de la oferta que el que llama acaba de colgar (marca ce del sobre); vacío si no es eso
     // 3089: video = la oferta de llamada es de VIDEOllamada (marca cv:1 del sobre, o v:1 en la señal cruda)
-    class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false)
+    class Info(val kind: Kind, val from: String, val msgId: String, val quiet: Boolean, val what: String, val call: Boolean = false, val group: String = "", val callEnd: String = "", val video: Boolean = false,
+        val paquete: String = "") // D-8: el texto cifrado (AvisoDescifra), para que el aviso lo diga
 
     companion object {
         const val FILE = "nexo_bg_inbox.jsonl"
@@ -38,6 +39,10 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         fun endsRinging(ringFrom: String, ringOffer: String, from: String, offer: String): Boolean =
             ringFrom.isNotEmpty() && ringFrom == from.lowercase() && CALL_ID.matches(offer) && (ringOffer.isEmpty() || ringOffer == offer)
         private val GID = Regex("^gr[0-9a-z]{8}$")
+        /** D-8: el texto cifrado (protocolo 2) de un sobre type:chat, o "" (otra cosa, o demasiado largo para un aviso). */
+        fun paqueteDe(o: JSONObject): String = o.optJSONObject("payload")?.takeIf { p -> // de otro que dice ser: la app lo descarta (ble_receive.js)
+            val q = p.optString("senderNexoId"); val f = o.optString("from"); q.isEmpty() || f.isEmpty() || q.trim().equals(f.trim(), true) }?.optString("text")?.takeIf { it.startsWith("E2:") && it.length <= AvisoDescifra.MAX_PACKED } ?: ""
+        fun paqueteDe(p: String): String = if (!p.contains("\"E2:") || SafeJson.reject(p)) "" else try { paqueteDe(JSONObject(p)) } catch (e: Exception) { "" }
         // me: mi NEXO ID (para reconocer lo que llega por Jump); vacío = no se mira
         /**
          * Decisión del dueño 23-11 (2A, auditoría S-A1/T-D3): SELLO DE PAREJA. El mensaje trae `sl` = la firma corta de la pareja de
@@ -105,7 +110,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 // ronda 2763: mensaje de grupo directo: el id del grupo (para el nombre en el aviso)
                 if (to.isEmpty()) return Info(Kind.MESSAGE, from, o.optString("msgId"), o.optInt("q") == 1, "text", o.optInt("cl") == 1,
                     o.optString("g").lowercase().takeIf { GID.matches(it) } ?: "",
-                    o.optString("ce").takeIf { CALL_ID.matches(it) } ?: "", o.optInt("cv") == 1)
+                    o.optString("ce").takeIf { CALL_ID.matches(it) } ?: "", o.optInt("cv") == 1, paqueteDe(o))
                 // #130 (informe del dueño 30-10): una OFERTA de llamada dirigida (to = mi NEXO ID; por net/Jump/FCM)
                 // llevaba la marca cl:1 pero aquí se perdía (what="text", call=false) → salía como aviso de texto, no
                 // como la pantalla de llamada entrante. Ahora se propaga la marca → incomingCall (CallStyle, pantalla

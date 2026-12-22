@@ -110,4 +110,15 @@ class BgInboxTest {
         assertTrue(n in 2..6, "se para al llenarse ($n)")
         assertTrue(f.length() <= 1000 + chat.length + 64)
     }
+
+    /** D-8: el texto cifrado del protocolo 2 va con la clasificación; lo demás (claro, protocolo 1, enorme, roto), vacío. */
+    @Test fun paqueteDelAviso() {
+        fun j(t: String) = """{"type":"chat","from":"nxaaaaaaaa","msgId":"m1","payload":{"text":"$t"}}"""
+        assertEquals("E2:a.0.0:b", BgInbox.classify(j("E2:a.0.0:b")).paquete)
+        for (t in listOf("hola", "E1:a:b", "E2:" + "x".repeat(24000))) assertEquals("", BgInbox.classify(j(t)).paquete)
+        assertEquals("E2:a.0.0:b", BgInbox.paqueteDe(j("E2:a.0.0:b"))); assertEquals("", BgInbox.paqueteDe("{\"E2:"));
+        fun quien(x: String) = """{"type":"chat","from":"nxaaaaaaaa","msgId":"m1","payload":{"text":"E2:a.0.0:b","senderNexoId":"$x"}}"""
+        assertEquals("E2:a.0.0:b", BgInbox.paqueteDe(quien("NXaaaaaaaa"))); assertEquals("", BgInbox.paqueteDe(quien("nxcccccccc")), "la app lo descarta: su texto no se enseña")
+        assertEquals("", BgInbox.paqueteDe(""))
+    }
 }

@@ -512,7 +512,7 @@ class MsgNotifier(private val ctx: Context) {
         // 03-12 (dueño: «solo aparece el primer mensaje… que se vean los que llegan, hasta unos 10»): con 2 o más, el aviso es una
         // conversación con los últimos (hasta 10) en orden; cerrado dice el último. Si la app oculta el contenido, el texto ya viene
         // genérico («Mensaje nuevo»), así que nada se filtra por aquí.
-        val lines = c.lines()
+        val lines = book.lines(chatId)
         if (lines.size > 1) try {
             val me = androidx.core.app.Person.Builder().setName(NativeLang.t(ctx, "me")).build()
             val who = androidx.core.app.Person.Builder().setName(c.name.ifBlank { "Nexbeat" }).apply {

@@ -107,4 +107,12 @@ class UnreadBookTest {
         for (i in 0 until 20) b.add("nxaaaaaaaa", "Ana", "m$i", "")
         assertTrue(b.add("nxaaaaaaaa", "Ana", "m0", ""), "el más antiguo se olvidó (memoria acotada)")
     }
+
+    /** D-8: al ocultar un chat (o bloquear la app) sus textos ya avisados no vuelven a salir en el siguiente aviso; los demás, igual. */
+    @Test fun alOcultarSeBorranSusTextos() {
+        val b = com.nexo.ble.UnreadBook(); b.add("nxa", "Ana", "m1", "privado"); b.add("nxb", "Beto", "m2", "hola")
+        b.ocultar { it == "nxa" }
+        assertEquals("", b.get("nxa")!!.last); assertEquals(listOf(""), b.get("nxa")!!.lines().map { it.second }); assertEquals(1, b.get("nxa")!!.count)
+        assertEquals("hola", b.get("nxb")!!.last)
+    }
 }

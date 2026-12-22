@@ -28,7 +28,7 @@ object AvisoDescifra {
     const val FILE = "nexo_ratchet.json"
     private const val PREFIX = "E2:"
     private const val MAX_SKIP = 1000
-    private const val MAX_PACKED = 24000   // un texto que cabe en un aviso; lo más largo llega en trozos y sale genérico
+    const val MAX_PACKED = 24000   // un texto que cabe en un aviso; lo más largo llega en trozos y sale genérico
     const val MAX_TEXTO = 80               // como `_cut(…, 80)` de la app
 
     /** Texto listo para el aviso o null (aviso genérico). estado = nexo_ratchet.json; clave = la aceptada de ese contacto (base64). */
