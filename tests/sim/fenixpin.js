@@ -353,6 +353,15 @@ const MIN = 60000;
   const cuenta = []; for (let i = 0; i < 4; i++) { await fxN().recoveryPin('24681357'); cuenta.push(lock().n || 0); }
   r.R11_sin_respuesta_no_cuenta = cuenta.join() === '0,0,0,1' && gotK === null;
   fxN()._opPedir = pedir0; await fxN()._pinBien();
+  // SEG-M3b: la falsa de cerca junta sus piezas antes que la buena (que aún espera otra): el PIN bueno no cuenta como malo (con el mismo
+  // tope), y al llegar lo que faltaba abre
+  const media = () => Object.assign({}, piece(true), { n: 2, t: 2 }), cuentaB = [];
+  nuevoN(); await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' }); await fxN()._onRecoveryPiece(media(), idB, { s: pkDeB });
+  await fxN().recoveryPin('24681357'); r.R11_buena_a_medias_no_cuenta = !(lock().n > 0) && last().state !== 'pin_bad' && gotK === null;
+  await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB }); await fxN().recoveryPin('24681357'); r.R11_buena_completa_abre = abrio(); await fxN()._pinBien(); unlock();
+  nuevoN(); await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' }); await fxN()._onRecoveryPiece(media(), idB, { s: pkDeB });
+  for (let i = 0; i < 4; i++) { await fxN().recoveryPin('13579135'); cuentaB.push(lock().n || 0); }
+  r.R11_a_medias_con_tope = cuentaB.join() === '0,0,0,1'; unlock(); await fxN()._pinBien();
   // La respuesta del guardián solo vale por el enlace por el que se le preguntó
   let resp = null; const ctl0 = fxN()._ctl; fxN()._ctl = async () => true;
   fxN()._opPedir('AA:01', { type: 'fe' }, 'r:prueba', false).then((x) => { resp = x; });

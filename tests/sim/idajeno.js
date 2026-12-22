@@ -15,13 +15,13 @@ class DistLoader extends ResourceLoader {
   fetch(url) { const f = path.join(this.dir, decodeURIComponent(new URL(url).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); }
 }
 const logs = [];
-async function boot(name, native) {
+async function boot(name, native, ls) {
   const vc = new VirtualConsole();
   ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${new Date().toISOString().substring(14, 23)} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 250))));
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
-    beforeParse(win) { win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
+    beforeParse(win) { (ls || []).forEach(([k, v]) => win.localStorage.setItem(k, v)); win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; },
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
@@ -61,6 +61,7 @@ const PARTE = process.argv[3] || 'bt';
   const nid = (() => { let k = 0; return () => 'msg' + Date.now() + 'aj' + (k++); })();
   const tiene = (cid, txt, s) => wait(async () => (await lee(cid)).some((m) => !m._own && m.content === txt), s || 12);
   const largo = (t) => t + ' ' + 'z'.repeat(700);
+  const muyLargo = (t) => t + ' ' + 'z'.repeat(6000);
   const foto = (n, mid, t) => { const w = P[n].win.bleInterface; Promise.resolve(w.sendFile(idA, mid, Buffer.from(t + ' ' + 'q'.repeat(6000)).toString('base64'), { type: 'image', name: 'f.jpg', mime: 'image/jpeg', to: idA })).catch(() => {}); };
   const suFoto = async (cid, mid) => { const l = await lee(cid), m = l.find((x) => x.attachmentType === 'image' && String(x.msgId).indexOf(mid) === 0); if (!m) return ''; const b = m.attachmentPayload && m.attachmentPayload.length > 16 ? m.attachmentPayload : m.attachmentRef ? await P.A.win.vaultLoadFile(m.attachmentRef) : ''; return Buffer.from(b || '', 'base64').toString().split(' ')[0]; };
 
@@ -81,6 +82,10 @@ const PARTE = process.argv[3] || 'bt';
   r.foto_B_despues = await wait(async () => (await suFoto(idB, f1)) === 'fotoB1', 20); r.foto_C_sigue = (await suFoto(idC, f1)) === 'fotoC1';
   foto('B', f2, 'fotoB2'); await wait(async () => (await suFoto(idB, f2)) === 'fotoB2', 20); foto('C', f2, 'fotoC2');
   await wait(async () => (await suFoto(idC, f2)) === 'fotoC2', 20); await sleep(500); r.foto_B_antes = (await suFoto(idB, f2)) === 'fotoB2';
+
+  // Al borrar una foto se va también su miniatura con el nombre de antes (solo el id)
+  const mini = 'nexo_thumb_' + f1 + '.b64'; nat.A.files.set(mini, 'bWluaQ==');
+  r.borra_foto = await P.A.win.vaultDeleteMessage(idC, f1); await sleep(500); r.borra_miniatura_vieja = !nat.A.files.has(mini);
 
   // C contesta con el id de un mensaje MÍO de su chat: el mío no cambia
   const mio = nid(); await manda('A', idC, 'esto lo dije yo', mio);
@@ -107,6 +112,15 @@ const PARTE = process.argv[3] || 'bt';
   // B elimina el suyo para todos: se va el de B y queda el de C
   await manda('B', idA, JSON.stringify({ type: 'nexo_act', act: 'del', id: g1, g: gid }), nid()); await sleep(3000);
   r.borra_solo_el_suyo = !(await enG('grupoB1', idB, 1)) && await enG('grupoC1', idC, 1);
+
+  // Dos textos largos con el mismo id mientras A aún no pudo leer sus grupos: los dos esperan en el disco y salen al volver a abrir
+  const g3 = 'gm' + Date.now() + 'aja3', esperan = () => Array.from(nat.A.files.keys()).filter((k) => /^nexo_grpw_/.test(k)).length;
+  bi.groups.loaded = false;
+  gm('C', muyLargo('grupoC3'), g3); await wait(() => esperan() === 1, 15); gm('B', muyLargo('grupoB3'), g3); r.esperan_los_dos = await wait(() => esperan() === 2, 15);
+  const ls = Object.keys(P.A.win.localStorage).map((k) => [k, P.A.win.localStorage.getItem(k)]);
+  P.A.win.close(); nat.A.destroyActivity(); await sleep(1500); nat.A.load(); P.A = await boot('A', nat.A, ls);
+  r.espera_C3 = await enG(muyLargo('grupoC3'), idC); r.espera_B3 = await enG(muyLargo('grupoB3'), idB);
+  r.espera_se_limpia = await wait(() => esperan() === 0, 15);
 
   }
   r.fallan = Object.keys(r).filter((k) => r[k] !== true);
