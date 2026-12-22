@@ -70,6 +70,8 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   A.win.bleInterface.togglePanel();
   if (!paired) { console.log('PUENTERELE ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
   for (const n of ['B', 'C']) { await openChatWith(A, n); sendText(A, 'hola ' + n); await sleep(1500); }
+  // Fase «tarde» (CI 22-12, cobertura 11): en una máquina lenta A lleva > 8 s sin relés ANTES de este punto y ya tiene puente por su cuenta
+  if (process.env.PUENTERELE_FASE === 'tarde') r.tarde_puente_s = await waitFor(() => A.win.bleInterface.net.gw && Array.from(A.win.bleInterface.net.gw.bridges.values()).some((b) => b.sock && b.sock._opened), 30000);
   radio.block(nA, nC); radio.block(nB, nC);
   [B, C].forEach((p) => p.win.bleInterface.net.tick());
   r.b_c_en_linea_s = await waitFor(() => C.win.bleInterface.net.online() && B.win.bleInterface.net.online(), 30000);
