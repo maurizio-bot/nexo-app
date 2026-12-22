@@ -2,7 +2,7 @@
 // guardara: si moría en ese momento, se perdía. Ahora el nativo lo borra cuando la app dice que ya lo guardó (rxGuardado).
 //  R (internet, netBgDrain): B recoge 3 textos y muere sin guardar nada → al abrirse otra vez, sin relés ni A, están en el chat.
 //  C (buzón de Bluetooth/Wi-Fi con la app cerrada): igual, al entregarlos al abrir.
-//  D: muere ya descifrado (su clave se gastó) y sin guardar: se le pide otra vez al otro, aunque tenga su ✓✓.
+//  D: muere ya descifrado (su clave se gastó) y sin guardar: la sincronía con el otro lo trae, aunque tenga su ✓✓.
 //  L: guardados, el disco del nativo queda vacío (no se entregan otra vez) y no hay repetidos en el chat.
 // Uso: node guardadonativo.js <dir_build>
 'use strict';
@@ -35,7 +35,7 @@ function mortal(native, pl) {
     const f = pl[k];
     pl[k] = (...a) => {
       if (vida.muerta) return new Promise(() => {});
-      if (k === 'saveToFile' && vida.alGuardar && vida.alGuardar.test(String((a[0] || {}).filename))) { vida.muerta = true; return new Promise(() => {}); }
+      if (k === 'saveToFile' && vida.alGuardar && vida.alGuardar(String((a[0] || {}).filename), String((a[0] || {}).content))) { vida.muerta = true; return new Promise(() => {}); }
       const r = f(...a);
       if (k === 'netBgDrain' && vida.alRecoger) vida.muerta = true; // ya se lo dieron; aún no guardó nada
       return r;
@@ -145,13 +145,13 @@ const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim())
   r.C_estan_s = await waitFor(estan(cs), 15000);
   r.C_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 15000);
 
-  // D: muere DESPUÉS de descifrarlo (su clave ya se gastó, en disco) y antes de guardarlo: no se puede abrir otra vez, se le pide al otro
+  // D: muere DESPUÉS de descifrarlo (su clave ya se gastó, en disco) y antes de guardarlo: no se puede abrir otra vez, y la sincronía lo trae
   B.win.close(); nB.destroyActivity(); await sleep(1500);
   radio.unblock(nA, nB);
   const buz0 = (nB.bgInbox || []).length;
   sendText(A, 'gastada');
   r.D_en_buzon = await waitFor(() => (nB.bgInbox || []).slice(buz0).some((x) => /"type":"chat"/.test(x.c)), 60000) !== null;
-  nB.moriraAlGuardar = /^nexo_vault_msgs_v2_/;
+  nB.moriraAlGuardar = (f, c) => /^nexo_vault_msgs_v2_/.test(f) && c.includes('gastada'); // ya descifrado: es su texto lo que iba a escribir
   nB.load(); B = await boot('B', nB);
   r.D_murio = await waitFor(() => nB.vida.muerta, 15000) !== null;
   nB.moriraAlGuardar = null; muere(); nB.destroyActivity(); await sleep(300);

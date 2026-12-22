@@ -121,13 +121,13 @@ internal fun NexoBlePlugin.frozenDeliver() {
     if (!frozenKept || closedMode) return
     frozenKept = false
     val (list, marca) = try { inbox().da() } catch (e: Exception) { return }
-    if (list.isEmpty()) return
-    remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")
+    if (list.isNotEmpty()) remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")
     boxToApp(list, marca, "frozen")
 }
 
 // F-73: lo del buzón pasa a la app y sigue en disco; el último lleva la marca (caja) con la que ella dirá que ya lo guardó (rxGuardado)
 private fun NexoBlePlugin.boxToApp(list: List<BgInbox.Item>, marca: Long, source: String) {
+    if (list.isEmpty()) { if (marca > 0) try { inbox().guardado(marca) } catch (e: Exception) { }; return } // solo líneas ilegibles: nada que esperar
     val now = System.currentTimeMillis()
     list.forEachIndexed { i, item ->
         val o = JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)

@@ -126,6 +126,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
     // de sus trozos). Se decide con el disco: también si este proceso murió a medias. Repetido con «n»: el otro no vio la ✓✓, sale otra vez.
     fun listo(nx: String, f: Frame, n: String): Boolean = synchronized(lock) {
         val k = key(nx, f.msgId, f.a); val tx = txs[k] ?: return@synchronized false
+        if (k in enLaApp) return@synchronized false // F-73
         if (n.isNotEmpty() && !tx.aviso) { tx.aviso = true; try { AtRestStore.replaceSynced(File(File(dir, k), AVISO)) { it.write(49) } } catch (e: Exception) { } }
         if (!tx.aviso || tx.have.size < tx.total || (tx.dado && n.isEmpty())) return@synchronized false
         tx.dado = true; true
@@ -136,6 +137,8 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
 
     // F-73: los archivos que se le dieron a la app, por marca: se borran cuando ella dice que lo guardó (guardado), no al dárselos
     private val dados = LinkedHashMap<Long, List<File>>()
+    // …y sus carpetas: con parte del archivo ya en manos de la app (se borrará al confirmar), la ✓✓ la da ella, no este disco
+    private val enLaApp = HashSet<String>()
 
     // Todo lo guardado para la app (eventos del relé tal cual, en orden de trozo) y su marca
     fun da(): Pair<List<String>, Long> { synchronized(lock) {
@@ -158,7 +161,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         }
         val out = ArrayList<String>(); porMsg.values.forEach { out.addAll(it.evs) }
         if (vistos.isEmpty()) return Pair(out, 0L)
-        val marca = MARCAS.incrementAndGet(); dados[marca] = vistos
+        val marca = MARCAS.incrementAndGet(); dados[marca] = vistos; vistos.forEach { v -> v.parentFile?.let { enLaApp.add(it.name) } }
         return Pair(out, marca)
     } }
 
@@ -168,7 +171,7 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         if (ms.isEmpty()) return
         val dirs = HashSet<File>()
         ms.forEach { m -> dados.remove(m)?.forEach { f -> f.delete(); f.parentFile?.let { dirs.add(it) } } }
-        dirs.forEach { d -> if (d.listFiles()?.none { it.name.toIntOrNull() != null } != false) d.deleteRecursively(); txs.remove(d.name) }
+        dirs.forEach { d -> if (d.listFiles()?.none { it.name.toIntOrNull() != null } != false) d.deleteRecursively(); txs.remove(d.name); if (dados.values.none { l -> l.any { it.parentFile == d } }) enLaApp.remove(d.name) }
         bytes = -1
     } }
 

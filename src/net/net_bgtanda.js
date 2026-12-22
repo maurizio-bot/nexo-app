@@ -3,7 +3,7 @@
 // vez que el nativo los dé, entran otra vez.
 import { rxTandaIni, rxTandaFin, rxConfirma } from '../ui/rx_disco.js';
 
-export function tandaIni(net) { return { rx: rxTandaIni(net.ble), ids: [], nuevos: [] }; }
+export function tandaIni(net) { return { rx: rxTandaIni(net.ble, 'red'), ids: [], nuevos: [] }; }
 
 /** ¿Ya visto? Apunta el evento en la tanda. */
 export function tandaVa(net, t, id) {
@@ -18,9 +18,10 @@ export function tandaVa(net, t, id) {
 /** En fila: una segunda recogida trae también lo de la primera si aún no se confirmó, y no puede confirmarlo por ella. */
 export function tandaFin(net, t, pl, res) {
   var marcas = { red: Number(res && res.red) || 0, trozos: Number(res && res.trozos) || 0 };
-  if (!t.ids.length || (!marcas.red && !marcas.trozos)) return Promise.resolve(false);
+  t.rx.abierta = false; // lo que llegue desde aquí ya no es de esta tanda
+  if (!marcas.red && !marcas.trozos) return rxTandaFin(t.rx).then(function() { return false; });
   var sin = net._bgSin || (net._bgSin = new Set());
-  net._bgFila = (net._bgFila || Promise.resolve()).then(function() { return rxTandaFin(net.ble, t.rx); }).then(function(ok) {
+  net._bgFila = (net._bgFila || Promise.resolve()).then(function() { return rxTandaFin(t.rx); }).then(function(ok) {
     if (!ok) {
       t.nuevos.forEach(function(id) { sin.add(id); net.seen.delete(id); });
       console.warn('[NET] Lo recibido en segundo plano no se pudo guardar: el teléfono lo conserva y se vuelve a intentar'); // i18n-ok: registro

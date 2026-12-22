@@ -84,39 +84,61 @@ export function rxSiLoTengo(bi, from, id, done) {
 }
 
 // F-73 (22-12): lo que el nativo recibió por la app (con su ✓✓ dada) sigue en SU disco hasta que la app diga que ya está en el de ella
-// (rxGuardado). Antes lo borraba al dárselo: si la app moría en ese momento, se perdía. rxTandaIni antes de procesar lo que dio;
-// rxTandaFin → true cuando todo está guardado (false: no se confirma y el nativo lo vuelve a dar; lo repetido se descarta por su id).
-var TROZOS_MS = 20000, TANDA_MS = 60000;
-function _atendido(bi, id) { var t = bi && bi._rxTanda; if (t && id) t.atendidos.add(id); }
-export function rxTandaIni(bi) {
-  var t = { trozos: new Map(), atendidos: new Set(), fallos: (bi && bi._rxFallos) || 0 };
-  if (bi) bi._rxTanda = t;
+// (rxGuardado). Antes lo borraba al dárselo: si la app moría en ese momento, se perdía. Una TANDA es lo que dio de una vez (via 'red' =
+// internet, 'caja' = buzón de Bluetooth/Wi-Fi): rxTandaIni antes de procesarla; rxTandaFin → true cuando todo está guardado (false: no se
+// confirma y el nativo lo vuelve a dar; lo repetido se descarta por su id).
+var TROZOS_MS = 20000, TANDA_MS = 60000, VUELTAS = 3;
+var _tandas = new Set();
+function _atendido(bi, id) { if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.atendidos.add(id); }); }
+export function rxTandaIni(bi, via) {
+  var t = { bi: bi, via: via, abierta: true, trozos: new Map(), atendidos: new Set(), fallos: (bi && bi._rxFallos) || 0 };
+  _tandas.add(t);
   return t;
 }
-/** Un paquete de la tanda: si es un trozo, se cuenta (un mensaje que llegó entero en trozos se guarda después de juntarlo: hay que esperarlo). */
-export function rxTandaTrozo(bi, p) {
-  var t = bi && bi._rxTanda;
-  if (!t || typeof p !== 'string' || !/"t":"[cf]"/.test(p)) return;
+function _abierta(bi, via) { var x = null; _tandas.forEach(function(t) { if (t.bi === bi && t.via === via && t.abierta) x = t; }); return x; }
+/** Un paquete de internet: la tanda que se está recogiendo, o null. Un mensaje que llegó entero en trozos se guarda después de juntarlo: se
+ *  cuentan, para esperarlo (los ocultos, q:1, no se guardan en un chat). */
+export function rxTandaRed(bi, p) {
+  var t = _abierta(bi, 'red');
+  if (!t || typeof p !== 'string' || !/"t":"[cf]"/.test(p)) return t;
   try {
     var o = JSON.parse(p);
-    if ((o.t !== 'c' && o.t !== 'f') || typeof o.m !== 'string' || !(o.n > 0)) return;
-    var x = t.trozos.get(o.m) || { n: o.n, i: new Set() }; x.i.add(o.i); t.trozos.set(o.m, x);
+    if ((o.t !== 'c' && o.t !== 'f') || typeof o.m !== 'string' || !(o.n > 0)) return t;
+    var x = t.trozos.get(o.m) || { n: o.n, i: new Set(), q: false };
+    x.i.add(o.i); if (o.q === 1) x.q = true; t.trozos.set(o.m, x);
   } catch (e) {}
+  return t;
 }
-async function _asentada(bi, t) {
+/** Un paquete del buzón del nativo (source closed/frozen): su tanda empieza en el primero y acaba en el que trae la marca (caja). */
+export function rxTandaCaja(bi, data) {
+  if (!data || (data.source !== 'closed' && data.source !== 'frozen')) return null;
+  return _abierta(bi, 'caja') || rxTandaIni(bi, 'caja');
+}
+async function _asentada(t) {
+  var bi = t.bi;
   for (var ch = null; bi._payloadChain && ch !== bi._payloadChain;) { ch = bi._payloadChain; await ch; }
-  var t0 = Date.now(), falta = function() { return Array.from(t.trozos).some(function(e) { return e[1].i.size >= e[1].n && !t.atendidos.has(e[0]); }); };
-  while (falta() && Date.now() - t0 < TROZOS_MS) await new Promise(function(r) { setTimeout(r, 100); }); // (lo oculto no pasa por ahí: tope)
+  var t0 = Date.now(), falta = function() { return Array.from(t.trozos).some(function(e) { return !e[1].q && e[1].i.size >= e[1].n && !t.atendidos.has(e[0]); }); };
+  while (falta() && Date.now() - t0 < TROZOS_MS) await new Promise(function(r) { setTimeout(r, 100); });
+  var duda = falta();
   await rxSavesPending();
   while (bi._rxDurable && bi._rxDurable.size) await Promise.all(Array.from(bi._rxDurable.values()));
   await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
-  return (bi._rxFallos || 0) === t.fallos;
+  if ((bi._rxFallos || 0) !== t.fallos) return false; // el disco falló: nunca se confirma
+  // Sin noticia de si algo se guardó, se vuelve a mirar en la próxima tanda; a la 3.ª se confirma, para que algo
+  // que no va a llegar nunca no llene el disco del nativo (lleno, deja de recibir)
+  var v = bi._rxVueltas || (bi._rxVueltas = {});
+  if (!duda) { v[t.via] = 0; return true; }
+  v[t.via] = (v[t.via] || 0) + 1;
+  if (v[t.via] < VUELTAS) return false;
+  v[t.via] = 0;
+  return true;
 }
-export function rxTandaFin(bi, t) {
-  if (!bi) return Promise.resolve(false);
+export function rxTandaFin(t) {
+  t.abierta = false;
+  if (!t.bi) { _tandas.delete(t); return Promise.resolve(false); }
   var tope; // un guardado que no contesta: sin confirmar
-  return Promise.race([_asentada(bi, t).catch(function() { return false; }), new Promise(function(r) { tope = setTimeout(function() { r(false); }, TANDA_MS); })])
-    .then(function(ok) { clearTimeout(tope); if (bi._rxTanda === t) bi._rxTanda = null; return ok; });
+  return Promise.race([_asentada(t).catch(function() { return false; }), new Promise(function(r) { tope = setTimeout(function() { r(false); }, TANDA_MS); })])
+    .then(function(ok) { clearTimeout(tope); _tandas.delete(t); return ok; });
 }
 /** La app guardó lo que el nativo le dio hasta esas marcas. */
 export function rxConfirma(pl, marcas) {
