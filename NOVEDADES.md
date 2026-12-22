@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
-- La lista de chats sale antes al abrir la app.
-- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 </es-419>
 <it-IT>
-- Ogni contatto che aggiungi (via Bluetooth, con il suo Nexbeat ID, su invito o perché ti ha scritto) appare in cima all'elenco e lampeggia fino al primo messaggio o finché apri la chat.
-- L'elenco delle chat appare prima quando apri l'app.
-- Corretto: nascondere o chiudere l'app appena aperta poteva svuotare l'elenco dei contatti.
+- Se il telefono tarda a leggere i dati salvati all'apertura, non si perdono più chat archiviate, avvisi senza testo, impostazioni di blocco e screenshot, i tuoi stati e i vocali ascoltati.
+- Lo stesso per i dati di recupero dell'account: un telefono rifiutato con «Non è stato lui» resta rifiutato.
 </it-IT>
 <en-US>
-- Every contact you add (over Bluetooth, by Nexbeat ID, by invitation or because they wrote to you) shows at the top of the list, blinking until the first message or until you open the chat.
-- The chat list appears sooner when you open the app.
-- Fixed: hiding or closing the app right after opening it could empty your contact list.
+- If the phone is slow to read saved data when the app opens, you no longer lose archived chats, alerts without text, lock and screenshot settings, your statuses or which voice notes you played.
+- Same for account recovery data: a phone rejected with “It wasn't them” stays rejected.
 </en-US>
 <pt-BR>
-- Todo contato que você adiciona (por Bluetooth, pelo Nexbeat ID, por convite ou porque escreveu para você) aparece no topo da lista, piscando até a primeira mensagem ou até você abrir a conversa.
-- A lista de conversas aparece antes ao abrir o app.
-- Corrigido: ocultar ou fechar o app logo após abri-lo podia esvaziar sua lista de contatos.
+- Se o celular demora a ler os dados salvos ao abrir o app, você não perde mais conversas arquivadas, avisos sem texto, ajustes de bloqueio e capturas, seus status nem os áudios já ouvidos.
+- O mesmo com os dados de recuperação da conta: um celular rejeitado com “Não foi ele” continua rejeitado.
 </pt-BR>
 <fr-FR>
-- Tout contact que vous ajoutez (par Bluetooth, par son Nexbeat ID, sur invitation ou parce qu'il vous a écrit) apparaît en haut de la liste et clignote jusqu'au premier message ou à l'ouverture de sa discussion.
-- La liste des discussions s'affiche plus tôt à l'ouverture de l'app.
-- Corrigé : masquer ou fermer l'app juste après l'ouverture pouvait vider votre liste de contacts.
+- Si le téléphone tarde à lire les données enregistrées à l'ouverture, vous ne perdez plus discussions archivées, alertes sans texte, réglages de verrouillage et de captures, statuts ni vocaux écoutés.
+- Idem pour la récupération du compte : un téléphone refusé avec « Ce n'était pas lui » reste refusé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3650 (22-12-2026)
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
+- La lista de chats sale antes al abrir la app.
+- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
 
 ### APK 3647 (22-12-2026)
 - El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.

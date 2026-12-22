@@ -509,6 +509,7 @@ export class FenixEntorno {
     });
     var best = Object.keys(groups).sort(function(x, y) { return groups[y].length - groups[x].length; })[0];
     var ep = best ? Number(best) : 1, att = best ? groups[best] : [];
+    await this.init(); // S-28: leído antes de escribir
     this.mine = await feBuildRecord(this._sign.bind(this), { nx: _nid(acc.nexoId), ep: ep, ts: Date.now(), n: n, old: { ik: oldIk, sk: oldSk },
       nw: { ik: nwIk, sk: nwSk }, t: acc.t || 1, att: att, ros: acc.ros || null });
     await this._save();

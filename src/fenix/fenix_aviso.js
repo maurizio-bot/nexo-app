@@ -56,7 +56,18 @@ export class FenixAviso {
     self.ready = self._g.load(_plugin(), function(d) { // (leído tarde: se une con lo apuntado entretanto)
       if (d && typeof d === 'object') {
         if (!self.d.mine && d.mine) self.d.mine = d.mine;
-        ['seen', 'claims', 'rev'].forEach(function(k) { if (d[k] && typeof d[k] === 'object') self.d[k] = Object.assign({}, d[k], self.d[k]); });
+        ['seen', 'claims', 'rev'].forEach(function(k) {
+          var de = d[k], ya = self.d[k];
+          if (!de || typeof de !== 'object') return;
+          self.d[k] = Object.assign({}, de, ya);
+          Object.keys(ya).forEach(function(x) {
+            var a = de[x], b = ya[x];
+            if (!a || !b) return;
+            // un teléfono ya rechazado lo sigue estando; un aviso que llegó dos veces no pierde su «No fue él» ni alarga su plazo
+            if (k === 'rev') b.rd = (a.rd || []).filter(function(r) { return b.rd.indexOf(r) < 0; }).concat(b.rd).slice(-10);
+            else if (a.rd === b.rd) self.d[k][x] = Object.assign({}, b, a);
+          });
+        });
         if (Array.isArray(d.out)) self.d.out = d.out.concat(self.d.out);
       }
       fxRevLoad(self.d.rev);

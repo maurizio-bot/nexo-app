@@ -190,7 +190,8 @@ function _loadSeen() {
     if (Object.keys(_seenAt).length || Object.keys(_likedAt).length) _saveSeenSoon();
   });
 }
-function _saveContact(nx) { _save('nexo_status_' + nx + '.json', { v: 3, items: _cache.get(nx) || [] }); }
+var _gCont = {}; // S-28: sin poder leer los de un contacto no se escribe encima
+function _saveContact(nx) { if (!_gCont[nx] || !_gCont[nx].hold()) _save('nexo_status_' + nx + '.json', { v: 3, items: _cache.get(nx) || [] }); }
 function _markSte(nx, has) {
   try {
     var contacts = _getBLEContacts(), i = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
@@ -256,7 +257,7 @@ export function staleStatusCopy(m, cid) {
       vaultDeleteMessage(nx, id).catch(function() {});
       // 3041: y su transferencia guardada (si no, quedaba huérfana y se reanudaba en cada arranque)
       try { if (typeof window !== 'undefined' && typeof window.vaultRemoveOutgoingTransfer === 'function') window.vaultRemoveOutgoingTransfer(nx, id).catch(function() {}); } catch (e) {}
-      if (sid) { if (_loaded) _unmarkSent(nx, sid); else _unsent.push([nx, sid]); }
+      if (sid) { _unsent.push([nx, sid]); _drenaUnsent(); }
     }
   }
   return true;
@@ -265,6 +266,21 @@ function _unmarkSent(nx, sid) {
   if (_sent[nx] && _sent[nx][sid]) { delete _sent[nx][sid]; _saveSent(); }
 }
 
+// S-28: lo que quité (o a quien dejé de permitir verlo) sin saber aún quién lo tenía: la retirada sale al leerlo
+var _quite = {};
+function _retiraTarde() {
+  var cambio = false;
+  Object.keys(_sent).forEach(function(nx) {
+    var si = statusAllowed(nx);
+    Object.keys(_sent[nx]).forEach(function(sid) {
+      if (si && !_quite[sid] && !(_quite['*'] && !_mine.items.some(function(x) { return x.sid === sid; }))) return;
+      delete _sent[nx][sid]; cambio = true;
+      if (_contactIds().indexOf(nx) >= 0) _sendAct(nx, { type: 'nexo_act', act: 'st', sid: sid, del: 1, t: '', ts: Date.now() });
+    });
+  });
+  _quite = {};
+  if (cambio) _saveSent();
+}
 function _drenaUnsent() { if (_gMine.ok && _gSent.ok) _unsent.splice(0).forEach(function(p) { _unmarkSent(p[0], p[1]); }); } // 3033: ya leídos los dos
 
 export function estadosInit() {
@@ -282,6 +298,7 @@ export function estadosInit() {
   });
   var mandados = _gSent.load(_pl(), function(o) {
     if (o && typeof o === 'object') Object.keys(o).forEach(function(k) { _sent[k] = Object.assign({}, (o[k] && typeof o[k] === 'object') ? o[k] : {}, _sent[k]); });
+    _retiraTarde();
     _drenaUnsent();
   });
   _mineP = Promise.all([mios, mandados, _loadSeen()]).then(function() {
@@ -291,7 +308,11 @@ export function estadosInit() {
   _getBLEContacts().forEach(function(c) {
     var nx = _normId(c.nexoId || c.deviceUUID);
     if (!c.ste || !NX_RE.test(nx)) return;
-    _loading.set(nx, _load('nexo_status_' + nx + '.json').then(function(o) { _loading.delete(nx); var l = _fromFile(o); if (l.length) { _cache.set(nx, l); _emit(nx); } }, function() { _loading.delete(nx); }));
+    var g = _gCont[nx] = storeGuard('nexo_status_' + nx + '.json', function() { _saveContact(nx); });
+    _loading.set(nx, g.load(_pl(), function(o) {
+      var ya = _cache.get(nx) || [], l = _fromFile(o).filter(function(x) { return !ya.some(function(y) { return y.sid === x.sid; }); });
+      if (l.length) { _cache.set(nx, l.concat(ya)); _emit(nx); }
+    }).then(function() { _loading.delete(nx); }, function() { _loading.delete(nx); }));
   });
   window.addEventListener('nexo:ble:peerReady', function(e) {
     var nx = _normId(e && e.detail && e.detail.nexoId);
@@ -361,6 +382,7 @@ export function removeMyStatus(sid) {
   var had = _mine.items.some(function(x) { return x.sid === sid; });
   if (!had) return false;
   _mine.items = myStatuses().filter(function(x) { return x.sid !== sid; });
+  if (!_gSent.ok) _quite[sid] = 1;
   _saveMine();
   _media.delete('me|' + sid); _delFile(_mediaFile('me', sid));
   _contactIds().forEach(function(nx) {
@@ -376,6 +398,7 @@ export function removeMyStatus(sid) {
 export function clearMyStatus() {
   _mine.items.forEach(function(x) { if (x.big) { _media.delete('me|' + x.sid); _delFile(_mediaFile('me', x.sid)); } });
   _mine.items = [];
+  if (!_gSent.ok) _quite['*'] = 1;
   _saveMine();
   var sent = _sent; _sent = {}; _saveSent();
   _contactIds().forEach(function(nx) { if (sent[nx] && Object.keys(sent[nx]).length) _sendAct(nx, { type: 'nexo_act', act: 'st', t: '', ts: Date.now() }); });

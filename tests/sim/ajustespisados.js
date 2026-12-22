@@ -241,6 +241,17 @@ const out = (s) => process.stdout.write(s + '\n');
   r.s18 = { archivo: a18 };
   ok.S18 = Object.keys(a18.seen || {}).sort().join() === 'a,b' && !!a18.mine && a18.mine.rd === rd && (a18.out || []).length === 1;
 
+  // S20 un teléfono ya rechazado («No fue él») lo sigue estando aunque, sin poder leer la lista, llegue otro rechazo de la misma cuenta
+  const RV = await imp('fenix/fenix_rev.js'), R1 = '11'.repeat(16), R2 = '22'.repeat(16);
+  disk.set(AF, JSON.stringify({ mine: null, seen: {}, claims: {}, rev: { nxbbbbbbb1: { rd: [R1], at: 1, by: 'nxccccccc1' } }, out: [] })); failOnce.add(AF);
+  const fb = new FA.FenixAviso({ localNexoId: 'nxaaaaaaa1', getBLEContacts: () => [] }, null);
+  await fb.init();
+  await fb._apply({ o: 'nxbbbbbbb1', rd: R2, by: 'nxccccccc1' });
+  await hasta(() => ((((js(AF) || {}).rev || {}).nxbbbbbbb1 || {}).rd || []).length === 2);
+  RV.fxRevNoteLink('nxbbbbbbb1', 'enlace1', R1);
+  r.s20 = { archivo: (((js(AF) || {}).rev || {}).nxbbbbbbb1 || {}).rd };
+  ok.S20 = JSON.stringify((r.s20.archivo || []).slice().sort()) === JSON.stringify([R1, R2]) && RV.fxRevoked('nxbbbbbbb1', 'enlace1') === true;
+
   // S19 notas de voz escuchadas: sin poder leerlo se escribía «todo escuchado hasta ahora» encima, sin tocar nada
   const VH = await imp('ui/voice_heard.js');
   disk.set('nexo_heard.json', JSON.stringify({ since: 1000, ids: { v1: 1 } })); failOnce.add('nexo_heard.json');
