@@ -157,7 +157,11 @@ function _resend(nx, need, since, reply) {
       try { if (bi && bi._chatPrep) bi._chatPrep.delete(id); if (ack && ack._chatPrep) ack._chatPrep.delete(id); } catch (e) {}
       var p1 = (typeof window.vaultRemoveOutgoingTransfer === 'function') ? window.vaultRemoveOutgoingTransfer(nx, id).catch(function() {}) : Promise.resolve();
       // Solo en el almacén (la burbuja sigue con su ✓✓: el usuario no ve nada); el reenvío la deja otra vez en entregado
-      return p1.then(function() { return typeof window.vaultPatchMessage === 'function' ? window.vaultPatchMessage(nx, id, { status: 'pending' }) : null; }).catch(function() {});
+      return p1.then(function() {
+        // S-29: tampoco sigue un archivo desde lo ya cifrado (su clave está gastada allí: lo daría siempre por repetido y nunca llegaría)
+        if (ack && ack._resumeOut) ack._resumeOut.delete(id);
+        return typeof window.vaultBigxOutDrop === 'function' ? window.vaultBigxOutDrop(id) : null;
+      }).catch(function() {}).then(function() { return typeof window.vaultPatchMessage === 'function' ? window.vaultPatchMessage(nx, id, { status: 'pending' }) : null; }).catch(function() {});
     });
     return Promise.all(jobs).then(function() {
       if (bi && bi._resendBackoff) bi._resendBackoff.delete(nx);

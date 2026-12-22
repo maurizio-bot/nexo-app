@@ -1,4 +1,4 @@
-import { rxFallo, rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
+import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
@@ -249,9 +249,10 @@ export const ackResume = {
         var v = r.dup ? 'ok' : self._checkSender(from, r);
         if (v === 'drop') { if (done) done(false); return; }
         var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
-        if (!r.dup && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
+        if ((!r.dup || rxFallo(gmid, self.ble)) && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
           var d0 = done; done = null;
-          gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function(ok) { d0(ok === true); }); // S-29: sin guardar, sin ✓✓
+          rxApunta(self.ble, gmid, gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId })); // S-29: sin guardar, sin ✓✓ (tampoco al repetido)
+          rxTrasGuardar(self.ble, gmid, d0);
         }
         if (r.dup && !rxFallo(msgId || meta.msgId, self.ble)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)

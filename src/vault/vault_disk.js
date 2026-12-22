@@ -22,11 +22,16 @@ export function attNota(cid, ref, p) {
   return p;
 }
 export function attOlvida(ref) { _escr.forEach(function(by) { by.delete(ref); }); } // su mensaje se borró
+// ¿Falta en el disco? La app pudo morir con el mensaje ya guardado y su archivo no. (si no se puede mirar: no se sabe → no falta)
+export function attFalta(plugin, ref, pend) {
+  if (!plugin || typeof plugin.listFiles !== 'function' || ref in pend) return Promise.resolve(false);
+  return _safeNativeCall(plugin, 'listFiles', {}).then(function(r) { return !!(r && Array.isArray(r.files)) && r.files.indexOf(ref) < 0; }, function() { return false; });
+}
 // El adjunto de UN mensaje (otro que no se pueda escribir no deja sin ✓✓ al resto del chat): espera si se está escribiendo; si falló, otra vez
 // (si otro camino ya lo escribió, no está en pend)
 export function attDurable(plugin, cid, ref, pend) {
   var by = _escr.get(cid), p = by && by.get(ref);
-  if (!p) return Promise.resolve(true);
+  if (!p) return ref in pend && plugin ? attSave(plugin, cid, ref, pend[ref], pend) : attFalta(plugin, ref, pend).then(function(f) { return !f; });
   return p.then(function(ok) {
     if (ok) return true;
     if (!(ref in pend)) { by.delete(ref); return true; }
@@ -43,5 +48,6 @@ export function msgDurable(plugin, cid, msgs, msgId, archivo, pend) {
   if (_helado) return false;
   if (!msgId) return true;
   var m = (msgs || []).find(function(x) { return x.msgId === msgId; });
-  return attDurable(plugin, cid, (m && m.attachmentRef) || archivo(msgId), pend);
+  if (m && !m.attachmentRef) return true; // sin archivo aparte
+  return attDurable(plugin, cid, m ? m.attachmentRef : archivo(msgId), pend);
 }

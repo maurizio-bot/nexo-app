@@ -9,6 +9,8 @@ function _protL() { if (!_prot) { try { _prot = JSON.parse(localStorage.getItem(
 function _protNota(id) { var l = _protL(); if (!id || l.indexOf(id) >= 0) return; l.push(id); if (l.length > 300) l.shift(); try { localStorage.setItem(KEY, JSON.stringify(l)); } catch (e) {} }
 function _durable(cid, id) { return typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(cid, id) : true; }
 
+function _pide(nx, id) { if (typeof window.NEXO_resyncNote === 'function') window.NEXO_resyncNote(nx, id, 'DUP'); }
+
 /** msg se está guardando en el chat cid (p = vaultAppendMessage). */
 export function rxGuarda(cid, msg, p) {
   p = Promise.resolve(p);
@@ -46,6 +48,7 @@ export function rxTrasGuardar(bi, id, done) {
     var j = bi && bi._blobIn && bi._blobIn.get(id);
     if (j) { j.hechos.push(done); return; } // solo llegó el puntero: cuando su archivo esté bajado y guardado
     if (bi && (bi._held || []).some(function(h) { return h.id === id; })) { done(false); return; } // retenido (su clave cambió): solo en memoria
+    if (bi && bi._heldFuera && bi._heldFuera.has(id)) { done(false); return; } // …y ya ni eso (había más de 50)
     if (rxFallo(id, bi)) { done(false); return; }
     _protNota(id); done(true); return;
   }
@@ -62,16 +65,16 @@ export function rxSiLoTengo(bi, from, id, done) {
   if (/^gm/.test(String(id)) && gs && typeof gs.all === 'function') gs.all().forEach(function(g) { if (g && (g.members || []).indexOf(nx) >= 0) chats.push(g.id); });
   chats.reduce(function(p, cid) {
     return p.then(function(en) {
-      return en || window.vaultLoadMessages(cid).then(function(l) { var m = (l || []).find(function(x) { return (x.msgId || x.messageId || x.id) === mid; }); return m ? { cid: cid, m: m } : null; }, function() { return null; });
+      return en || window.vaultLoadMessages(cid).then(function(l) { var m = (l || []).find(function(x) { return (x.msgId || x.messageId || x.id) === mid; }); if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
     });
   }, Promise.resolve(null)).then(function(en) {
-    if (en && (!hd || en.m.onceSeen || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return _durable(en.cid, mid);
+    if (en && (!hd || en.m.onceSeen || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
     if (hd) return !en; // sin su previa: se borró, no hay qué mejorar; con ella y sin el HD: que lo mande otra vez
     // lo borré yo (o caducó): lo tuve; pedirlo otra vez lo haría volver al chat
     return Promise.all(chats.map(vaultSyncTombs)).then(function(l) {
       if (l.some(function(t) { return t.some(function(x) { return x === id || String(x).indexOf(id + '|') === 0; }); })) return true;
       console.warn('[ACK] ' + id + ' llega repetido y no está guardado: no se confirma y se pide otra vez'); // i18n-ok: registro
-      if (typeof window.NEXO_resyncNote === 'function') window.NEXO_resyncNote(nx, id, 'DUP');
+      _pide(nx, id);
       return false;
     });
   }).then(function(ok) { done(ok === true); }, function() { done(false); });

@@ -676,7 +676,7 @@ export const BLE_KEY_METHODS = {
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id; })) return;
     this._held.push({ nx: nx, release: release, id: id || null, ts: Date.now() });
-    if (this._held.length > 50) this._held.shift();
+    if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add(this._held.shift().id); // S-29: sin ✓✓
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
     _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
   },

@@ -6,7 +6,7 @@ import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
-import { attSave, attNota, attOlvida, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
+import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -24,7 +24,7 @@ function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
 // Saca el payload grande del mensaje (sin await: no abrir carreras de lectura-escritura del historial)
-function _externalizeAttachment(m, existing, cid) {
+function _externalizeAttachment(m, existing, cid, falta) { // falta (S-29): su archivo no está en el disco: se escribe
   // 2987: el mensaje dibujado con miniatura (thumbOnly) jamás pisa el original: se descarta la miniatura y se conserva la referencia
   if (m && m.attachmentMeta && (m.attachmentMeta.thumbOnly || m.attachmentMeta.lazyRef)) {
     var mm = Object.assign({}, m.attachmentMeta); delete mm.thumbOnly; delete mm.fullRef; delete mm.lazyRef;
@@ -33,7 +33,7 @@ function _externalizeAttachment(m, existing, cid) {
   }
   if (!m || !m.attachmentPayload || typeof m.attachmentPayload !== 'string' || m.attachmentPayload.length <= ATT_INLINE_LIMIT) return false;
   var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(m.msgId);
-  if (!(existing && existing.attachmentRef)) {
+  if (!(existing && existing.attachmentRef) || falta) {
     var payload = m.attachmentPayload;
     if (!_b64Valido(payload)) {
       // F31e (revisora 16-12): ni guardado ni la basura en línea dentro del historial: el adjunto queda «no disponible» (F31d) y se avisa
@@ -562,7 +562,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing);
   }
-  var ext = _externalizeAttachment(normalized, existing, cid);
+  var ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
     var merged = Object.assign({}, existing, normalized);
     // 3183 (dueño 17-11, el vivo arriba): la hora de un mensaje es la de su PRIMERA llegada. Un reenvío del mismo mensaje (el

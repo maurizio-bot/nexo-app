@@ -10,7 +10,7 @@ import { _normId } from './chat_format.js';
 import { rxApunta } from './rx_disco.js'; // S-29
 import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
-import { vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
+import { vaultBorradoPorMi, vaultHdFileName, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReplaceAttachment, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { videoNeedsAsk, askVideoQuality } from './video_calidad.js'; // F29: selector Original / Ahorro
 import { _fixChat } from './chat_actions.js'; // cola 13-12: chat y cita fijos desde que empieza
@@ -321,6 +321,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
     if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return; }
+    if (!ok && isGroupWire(msgId) && bi && bi.groups && bi.groups.all().some(function(g) { return vaultBorradoPorMi(g.id, msgId); })) return; // S-29: borré ese vídeo del grupo
     if (!ok) {
       // Sin la previa guardada: se guarda como vídeo normal
       _handleIncomingMessage({ msgId: msgId, messageId: msgId, attachmentType: 'video', attachmentPayload: payload,
