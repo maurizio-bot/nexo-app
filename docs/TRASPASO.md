@@ -1,10 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-e session_011rdCWWKg2FqTXJBG9AcxiY, releva 22-12 a 224k propios)
-- publicado: APK 3659 (SEG-0, H, C, I, K, L); su cobertura seguía corriendo al relevar (run 51015025520): mirarla. La de la 3654 acabó 12/12 verde
-- EN EL CI (turno tomado): rev/fd01ac1 run 51016354624 = claude/s29-acuse-disco (S-29). Verde → `subir.js publicar fd01ac1`, APK en releases y cobertura. Descartadas, no publicarlas: rev/903497d, rev/681bffe
-- Orden: claude/seg-ab 732930357 (SEG-A, B, E, F juntas; F lleva captura) → V-2b → F-3b (claude/f3b-aro 4ecf4e506) → F-6 (claude/f6-foto-bt b2355d517) → F-18. Lo que falta de cada una, en su fila
-- «No fue él» no caduca por ahora: decisión pendiente del dueño
-- Registros y código grande por subagente con model "opus"; con Kotlin en la rama, zona.js tarda más por Gradle; una sola zona a la vez
+## S (S-22dic-f session_011rdCWWVqxTiEsL2isZG72g, releva 22-12 a 245k totales)
+- Publicado: APK 3661 (S-29). Cobertura de la 3659, 12/12 verde; la de la 3661 (run 51021147181) acababa al relevar: mirarla
+- Nada mío en el CI. rev/6e9ae95 es de F (Navidad): el turno de publicar es suyo hasta que salga
+- SEG-A, B, E y F: claude/seg-ab 5d418d288, hecha y verde en local (dos lecturas en frío corregidas; los avisos de serie, posteriores, sin lectura en frío). Falta: (1) sí del dueño a la captura segf_avisos.png (claude/capturas), lo pasa coordinación; sin él NO se publica; (2) permiso de coordinación para el CI y turno tras Navidad: juntar NEXOCHAT, NOVEDADES (bloque actual al historial con su número), `subir.js revisar`. Si coordinación pide A, B y E antes, separar F
+- Orden: SEG-A/B/E/F → V-2b → F-3b (claude/f3b-aro 4ecf4e506) → F-6 (claude/f6-foto-bt b2355d517) → F-18. Lo que falta, en su fila
+- Negativa del permiso para publicar S-29: la levantó el dueño para ese comando y una vez. Si vuelve a salir, avisar a coordinación y no reintentar
+- Decisión pendiente del dueño: «No fue él» no caduca por ahora
+- Registros y código grande por subagente con model "opus"; una sola zona a la vez; con Kotlin sin commit, zona.js tarda ~2 min más
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
 ## F (F11-22dic session_011rdCWVB16cNZtzvCDRqdY4, releva 22-12 07:55 UTC a ~150k propios)
 - Publicado: APK 3644 y 3652 (F-17 completa + arnés puenterele). Nada mío en CI; turno libre (rev/903497d de S salió rojo).
