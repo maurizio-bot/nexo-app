@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Si tocas «Rechazar» en el aviso de una llamada o videollamada con la app cerrada, a quien llama le aparece enseguida que la rechazaste. Los dos necesitan esta versión.
+- Los archivos de 1 a 5 MB siguen enviándose por internet con la app dormida o cerrada: con Wi-Fi sin límite de datos y batería suficiente.
 </es-419>
 <it-IT>
 - Se tocchi «Rifiuta» nell'avviso di una chiamata o videochiamata con l'app chiusa, chi chiama vede subito che hai rifiutato. Serve questa versione a entrambi.
+- I file da 1 a 5 MB continuano a essere inviati via internet anche con l'app chiusa: con Wi-Fi senza limiti di dati e batteria sufficiente.
 </it-IT>
 <en-US>
 - If you tap “Decline” on a call or video call notification with the app closed, the caller sees right away that you declined. Both of you need this version.
+- Files from 1 to 5 MB keep sending over the internet with the app asleep or closed: on unmetered Wi-Fi and with enough battery.
 </en-US>
 <pt-BR>
 - Se você tocar em «Recusar» no aviso de uma chamada ou videochamada com o app fechado, quem liga vê na hora que você recusou. Os dois precisam desta versão.
+- Arquivos de 1 a 5 MB continuam sendo enviados pela internet com o app fechado: com Wi-Fi sem limite de dados e bateria suficiente.
 </pt-BR>
 <fr-FR>
 - Si vous touchez « Refuser » sur la notification d'un appel ou appel vidéo avec l'app fermée, l'appelant voit aussitôt que vous avez refusé. Cette version est nécessaire des deux côtés.
+- Les fichiers de 1 à 5 Mo continuent de partir par internet même appli fermée : en Wi-Fi sans limite de données et avec assez de batterie.
 </fr-FR>
 <!-- /APK -->
 
