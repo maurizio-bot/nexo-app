@@ -98,6 +98,12 @@ export const BLE_OUTBOX_METHODS = {
       // Al arrancar: lo que el nativo guardó de la sesión anterior (la app pudo morir con mensajes en la bandeja). Se miran esos chats y
       // la lista se rehace con lo que SIGUE pendiente (lo entregado, borrado o fallido sale de la bandeja).
       setTimeout(function() { self._outboxAdopt(); }, 8000);
+      // SEG-K (22-12, #79): su clave cambió (la acepté, o por una recuperación): lo que el teléfono tenía ya cifrado para la de antes no lo
+      // podía abrir. Fuera esas copias y se preparan otra vez con la clave de ahora
+      window.addEventListener('nexo:e2e:key', function(e) {
+        var d = e && e.detail;
+        if (d && d.nexoId && (d.accepted || d.vetoed)) self._outboxRekey(d.nexoId);
+      });
       window.addEventListener('nexo:ble:ackStatus', function(e) {
         var d = e && e.detail;
         if (d && d.msgId && (d.status === 'sent' || d.status === 'delivered' || d.status === 'read')) self._outboxDrop(d.msgId);
@@ -116,6 +122,24 @@ export const BLE_OUTBOX_METHODS = {
       var list = (r && Array.isArray(r.items)) ? r.items.filter(function(x) { return x && x.ok && x.okAt > 0; }) : [];
       return list.length ? self.net.calNativo(list) : 0;
     }).catch(function() { return 0; });
+  },
+
+  _outboxRekey(nexoId) {
+    var self = this, pl = self.nativePlugin, nx = _normId(nexoId), ids = [];
+    self._outboxGen = (self._outboxGen || 0) + 1; // lo que se esté armando o entregando ahora con la clave de antes ya no vale
+    if (self._outboxPk) self._outboxPk.forEach(function(v, k) { if (v && v.nx === nx) ids.push(k); });
+    // (tras reabrir la app no hay copias en memoria, pero el teléfono puede tener las suyas)
+    var lista = pl && _hasNativeMethod(pl, 'netOutboxList') ? _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
+      ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && ids.indexOf(x.id) < 0) ids.push(x.id); });
+    }).catch(function() {}) : Promise.resolve();
+    ids.forEach(function(id) { self._outboxPk.delete(id); });
+    return lista.then(function() {
+      if (!ids.length) return 0;
+      ids.forEach(function(id) { self._outboxDrop(id, true); });
+      console.log('[NET] Bandeja de salida: ' + ids.length + ' mensaje(s) para ' + nx + ' se cifran otra vez con su clave de ahora'); // i18n-ok: registro
+      self._outboxNote(nx);
+      return ids.length;
+    });
   },
 
   _outboxAdopt() {
@@ -151,7 +175,7 @@ export const BLE_OUTBOX_METHODS = {
   // El paquete de un texto para la bandeja: cifrado de punta a punta y en el sobre de siempre. Cada mensaje se cifra UNA vez (se guarda
   // en memoria mientras siga pendiente). enc = ya viene cifrado (un envío en curso); si no, se cifra aquí.
   _outboxItem(nx, id, txt, seq, ts, enc) {
-    var self = this, ack = self.ackSystem;
+    var self = this, ack = self.ackSystem, gen = self._outboxGen || 0;
     var cache = self._outboxPk || (self._outboxPk = new Map());
     if (cache.has(id)) return Promise.resolve(cache.get(id));
     if (!ack || !e2eAvailable()) return Promise.resolve(null);
@@ -169,6 +193,7 @@ export const BLE_OUTBOX_METHODS = {
       var peer = self.net && self.net.peers && self.net.peers.get(nx);
       var mf = ''; try { mf = (self.net && typeof self.net._myWakeFor === 'function' && self.net._myWakeFor(nx)) || ''; } catch (eM) {}
       var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '', mf: mf.indexOf('s2.') === 0 ? mf : '' }; // SEG-1: mi boleto para él
+      if (gen !== (self._outboxGen || 0)) return null; // SEG-K: su clave cambió mientras se cifraba: otra vuelta
       cache.set(id, it);
       return it;
     }).catch(function() { return null; });
@@ -248,6 +273,7 @@ export const BLE_OUTBOX_METHODS = {
     if (!pl || !_hasNativeMethod(pl, 'netOutboxSet') || !self.net) return Promise.resolve(0);
     if (self._outboxBusy) { self._outboxAgain = why || 'otra vez'; return Promise.resolve(0); }
     self._outboxBusy = true;
+    var gen = self._outboxGen || 0, viejo = function() { if (gen === (self._outboxGen || 0)) return false; self._outboxSig = ''; self._outboxAgain = 'cambió la clave de un contacto'; return true; }; // SEG-K
     var items = [], seen = {}, broke = false, files = 0;
     var add = function(it) {
       if (!it) { broke = true; return; }  // no se pudo armar (clave aún no lista…): esta vuelta no se toca la lista del nativo
@@ -341,8 +367,11 @@ export const BLE_OUTBOX_METHODS = {
         return y;
       });
       return rkWork.then(function() {
+        if (viejo()) return null;
         return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '', seek: (typeof window !== 'undefined' && window.NEXO_SIN_SEEK) ? [] : seekL }); // NEXO_SIN_SEEK: contraprueba
       }).then(function(r) {
+        // la lista llegó con copias de la clave de antes: fuera del teléfono (él no cambia un paquete que ya tiene) y otra vuelta
+        if (viejo()) { if (r) items.forEach(function(x) { self._outboxDrop(x.id, true); }); return 0; }
         self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig;
         if (seekL.length) console.log('[NET] Bandeja de salida: el teléfono busca por Bluetooth a ' + seekL.join(', ') + ' (algo suyo sin ✓✓) aunque NEXO se duerma'); // i18n-ok: registro
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);

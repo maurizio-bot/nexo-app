@@ -12,7 +12,7 @@
 import { qrSvg, openQrScanner } from './qr_verify.js';
 import { vaultFlushAll } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
-import { appLockConfirm, lockEnabled } from './app_lock.js';
+import { appLockConfirm } from './app_lock.js';
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -111,12 +111,18 @@ export function sendAccountTo(qrText) {
 
 export function startSendAccount() {
   if (!window.confirm(t('prof_move_send_confirm', 'Pasar tu cuenta a un teléfono nuevo: todo (Nexbeat ID, contactos, chats, fotos, grupos) pasa al otro teléfono y ESTE se queda vacío. Los dos deben estar en el mismo Wi-Fi. ¿Seguir?'))) return Promise.resolve(false);
-  // C-N6 (auditoría 23-11): con el bloqueo de NEXO puesto, pasar la cuenta pide la huella o el PIN (un «Aceptar» no basta: quien
-  // tome el teléfono desbloqueado un momento se llevaría la cuenta entera). Sin huella ni PIN en el teléfono el bloqueo ya se quita
-  // solo al abrir (app_lock.js), así que ahí basta la confirmación.
-  var check = lockEnabled() ? appLockConfirm(t('prof_move_auth', 'Pasar tu cuenta a otro teléfono')) : Promise.resolve({ ok: true });
-  return Promise.resolve(check).then(function(r) {
-    if (!r || !(r.ok || r.none)) { console.log('[MOVE] Pasar la cuenta: sin la huella/PIN, no se sigue'); return false; }
+  // C-N6 (23-11) y SEG-C (dueño 22-12): pasar la cuenta pide SIEMPRE la huella o el PIN del teléfono, esté o no puesto el bloqueo de
+  // Nexbeat (un «Aceptar» no basta: quien tome el teléfono desbloqueado un momento se llevaría la cuenta entera). Sin bloqueo de
+  // pantalla no se pasa: se dice y se pide poner uno.
+  return appLockConfirm(t('prof_move_auth', 'Pasar tu cuenta a otro teléfono')).then(function(r) {
+    if (r && r.none) {
+      console.log('[MOVE] Pasar la cuenta: el teléfono no tiene huella ni PIN, no se sigue');
+      _screen = _overlay();
+      _screen.status(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'));
+      _screen.closable();
+      return false;
+    }
+    if (!r || !r.ok) { console.log('[MOVE] Pasar la cuenta: sin la huella/PIN, no se sigue'); return false; }
     openQrScanner(function(text) { sendAccountTo(text); }, t('prof_move_scan_caption', 'Apunta al código de «Traer mi cuenta» del teléfono nuevo'));
     return true;
   });
