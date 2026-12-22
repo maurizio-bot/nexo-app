@@ -730,7 +730,7 @@ export function _refreshChatPreview(cid, msgId) {
 }
 
 // 3268: un mensaje ⏳ que se borra ya no debe salir: fuera también de la bandeja de salida nativa (ble_outbox.js)
-function _outboxForget(id) { try { var bi = window.bleInterface; if (bi && typeof bi._outboxDrop === 'function') bi._outboxDrop(id, true); } catch (e) {} }
+function _outboxForget(id) { try { var bi = window.bleInterface; if (bi && typeof bi._outboxDrop === 'function') bi._outboxDrop(id, true); if (bi && bi.groups && typeof bi.groups.olvidaEnvio === 'function') bi.groups.olvidaEnvio(id); } catch (e) {} } // F-66: y las copias de un grupo
 
 export function _deleteForMe(cid, id) {
   var el = document.querySelector('.message[data-msg-id="' + id + '"]');

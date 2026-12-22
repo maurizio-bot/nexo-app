@@ -31,6 +31,11 @@ const { importSrc } = require('./srcmod');
   ok('R2_mas_viejo_que_lo_de_la_app_no', lr(E) === now - 10000, String(now - lr(E)));
   ok('R3_en_linea_por_la_regla_de_siempre', now - lr(F) < 150000 && lr(F) > 0);
   r.fallos = fallos;
+  // R4 (F-65, lectura en frío): el nativo borra TODO lo que entrega; lo que pasaba de 600 se tiraba aquí aunque ya tuviera su ✓✓
+  let procesados = 0; net._onEvent = async () => { procesados++; };
+  global.window.Capacitor.Plugins.NexoBLE.netBgDrain = async () => ({ events: Array.from({ length: 900 }, (_, i) => JSON.stringify({ id: 'ev' + i })), gaps: {}, cool: {}, rx: {} });
+  await net._drainBg();
+  ok('R4_todo_lo_recogido_entra', procesados === 900, String(procesados));
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('NETBGRX ' + JSON.stringify(r));
   process.exit(fallos.length ? 1 : 0);

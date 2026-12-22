@@ -172,7 +172,7 @@ class NostrRelay {
         this.stats.events = (this.stats.events || 0) + 1;
         const say = typeof this.opts.refuse === 'function' ? this.opts.refuse(ev, this.stats.events) : null;
         if (say) { this.stats.rejected.push(say); send(['OK', ev.id, false, say]); return; }
-        if (this._reject && Array.from(this._reject).some((t) => (ws.tag || '').indexOf(t) >= 0)) { const t0 = Array.from(this._reject).find((t) => (ws.tag || '').indexOf(t) >= 0); this.stats.rejected.push('tag'); (this.stats.noes = this.stats.noes || []).push({ t: Date.now(), k: ev.kind }); send(['OK', ev.id, false, (this._rejectMsg && this._rejectMsg.get(t0)) || 'rate-limited: tope (prueba)']); return; }
+        if (this._reject && Array.from(this._reject).some((t) => (ws.tag || '').indexOf(t) >= 0)) { const t0 = Array.from(this._reject).find((t) => (ws.tag || '').indexOf(t) >= 0); this.stats.rejected.push('tag'); (this.stats.noes = this.stats.noes || []).push({ t: Date.now(), k: ev.kind }); const no = ['OK', ev.id, false, (this._rejectMsg && this._rejectMsg.get(t0)) || 'rate-limited: tope (prueba)']; if (this.opts.tardaNo) setTimeout(() => send(no), this.opts.tardaNo); else send(no); return; }
         // honorDeletes (3075): como los relés reales (NIP-09), un evento kind 5 borra los eventos que cita (del mismo autor)
         if (this.opts.honorDeletes && ev.kind === 5) {
           const ids = (ev.tags || []).filter((t) => t[0] === 'e').map((t) => t[1]);
