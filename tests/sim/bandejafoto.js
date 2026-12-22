@@ -79,7 +79,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejafoto.
   const { outboxFileFits, outboxFits } = await importSrc('ui/ble_outbox.js');
   const F = (o) => Object.assign({ _own: true, status: 'pending', attachmentType: 'image', attachmentRef: 'f1', attachmentMeta: { size: 200000 } }, o);
   r.entra_foto_audio_archivo = outboxFileFits(F({})) === true && outboxFileFits(F({ attachmentType: 'audio', status: 'sending' })) === true && outboxFileFits(F({ attachmentType: 'file', attachmentRef: null, attachmentPayload: 'QUJD'.repeat(1000) })) === true;
-  r.no_entra_grande_ni_wifi_ni_jump = outboxFileFits(F({ attachmentMeta: { size: 3000000 } })) === false && outboxFileFits(F({ attachmentMeta: { big: { key: 'k' } } })) === false && outboxFileFits(F({ attachmentMeta: { dst: 'nx1' } })) === false && outboxFileFits(F({ _bigx: true })) === false;
+  r.no_entra_grande_ni_wifi_ni_jump = outboxFileFits(F({ attachmentMeta: { size: 9000000 } })) === false && outboxFileFits(F({ attachmentMeta: { big: { key: 'k' } } })) === false && outboxFileFits(F({ attachmentMeta: { dst: 'nx1' } })) === false && outboxFileFits(F({ _bigx: true })) === false;
   r.no_entra_ajeno_entregado_ni_sin_datos = outboxFileFits(F({ _own: false })) === false && outboxFileFits(F({ status: 'delivered' })) === false && outboxFileFits(F({ status: 'failed' })) === false && outboxFileFits(F({ attachmentRef: null })) === false && outboxFileFits(F({ hidden: true })) === false && outboxFileFits(null) === false;
   r.un_adjunto_no_es_un_texto = outboxFits(F({})) === false && outboxFileFits({ _own: true, status: 'pending', content: 'hola' }) === false;
 

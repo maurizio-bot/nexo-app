@@ -76,6 +76,10 @@ const PARTE = process.argv[3] || 'bt';
     }
   }
   via = 'bt';
+  if (PARTE === 'net') { // 51 de quien no es contacto, retenidos en memoria (tope 50): el que salió se sabe perdido por su autor y su id (sin ✓✓)
+    const pk = Buffer.concat([Buffer.from([48, 89]), Buffer.alloc(63, 5)]).toString('base64'); for (let k = 0; k < 51; k++) bi._msgRequest('nxzzzz9999', 'X', pk, () => {}, 'msgret' + k);
+    r.retenidos_50 = (bi._held || []).length === 50; r.el_que_salio = !!bi._heldFuera && bi._heldFuera.has('nxzzzz9999|msgret0');
+  }
   if (PARTE === 'foto') {
   const f1 = nid(), f2 = nid();
   foto('C', f1, 'fotoC1'); await wait(async () => (await suFoto(idC, f1)) === 'fotoC1', 20); foto('B', f1, 'fotoB1');

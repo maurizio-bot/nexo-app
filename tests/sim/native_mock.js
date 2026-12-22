@@ -3,6 +3,7 @@
 // reensamblado de JSON en processReceivedChunk y orden/forma de los eventos.
 'use strict';
 require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
+const { TrozosBt, TrozosDormida, parece, conDatos, enteroDe } = require('./trozos_bt');
 
 const norm = (mac) => String(mac || '').replace(/[:\-.]/g, '').toLowerCase();
 const classify = (id) => {
@@ -454,6 +455,7 @@ class NativePhone {
   screenStopBySystem() { if (this.screenTimer) { clearInterval(this.screenTimer); this.screenTimer = null; this.emit('onScreenShareStopped', {}); } }
   setFrozen(on) {
     this.jsFrozen = !!on;
+    if (!on && this._evalQ) { const l = this._evalQ; this._evalQ = []; l.forEach((f) => f()); } // evaluateJavascript pendientes (F-37)
     if (!on && this.frozenQ) { const q = this.frozenQ; this.frozenQ = []; q.forEach(([e, d]) => this.emit(e, d)); }
   }
   // Paso 2 (fase 2 de Bluetooth): el PROCESO entero congelado (Vivo, Honor, la tablet: «el sistema congeló el proceso; el Bluetooth
@@ -541,9 +543,9 @@ class NativePhone {
         else this.stats.serverKept = (this.stats.serverKept || 0) + (this.serverConnected.has(norm(p.initAddress)) ? 1 : 0);
       });
       this.pendingQueue.clear(); this.buffers.clear(); this.writeQ = new Map();
-      const box = this.bgInbox || []; this.bgInbox = [];
+      const box = this._boxTake(), enteros = enteroDe(box); this._cerrada = null; this._dormida = null;
       if (!this.retained) this.retained = new Map();
-      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x) => ({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true })) /* Kotlin 2767: con la hora a la que llegó */));
+      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x, i) => Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true, entero: enteros.has(x.c) }, this._boxFin(box, i))) /* Kotlin 2767: con la hora a la que llegó */));
       this.stats.closedDelivered = (this.stats.closedDelivered || 0) + box.length;
     }
     // Android reinicia el anuncio al reabrir la app: dirección aleatoria nueva (opts.rotateOnRestart)
@@ -814,8 +816,8 @@ class NativePhone {
       if (out.frames.length) this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now()); // Kotlin PluginRx: un trozo binario entero también es «oír»
       out.frames.forEach((f) => {
         this.stats.binChunksIn = (this.stats.binChunksIn || 0) + 1;
-        if (this.closedMode) { this._closedReceive(fromAddress, f.header); return; }
-        this._bgNotify(f.header, fromAddress);
+        if (this.closedMode) { this._closedReceive(fromAddress, NativePhone.trozosSinApp().cerrada ? conDatos(f.header, f.data) : f.header); return; }
+        this._bgNotify(f.header, fromAddress, undefined, f.data);
         this.emit('onPayloadReceived', { deviceId: fromAddress, content: f.header, data: f.header, bin: f.data.toString('base64'), source, timestamp: Date.now(), reassembled: true });
       });
       if (!out.text) return;
@@ -912,16 +914,20 @@ class NativePhone {
   }
   // MsgNotifier.message + UnreadBook (Kotlin): un aviso por chat; el mismo msgId no avisa dos veces; si ya se avisó en
   // otro chat (el nativo, con quien lo manda) pasa a este (el grupo). flags: { closed, bg }
+  _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
+  _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
   _postNotif(chatId, name, msgId, text, flags) {
     const id = String(chatId || '').toLowerCase(), mid = String(msgId);
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
     if (!this.seenMsgs) this.seenMsgs = new Set();
-    if (flags && (flags.bg || flags.closed) && this.seenMsgs.has(mid) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
-    if (!this.opts.noSeenMsgs) this.seenMsgs.add(mid);
+    // SEG-M5b (Kotlin SeenMsgs.clave): por remitente; lo anotado sin él (de antes) sigue valiendo
+    const de = String((flags && flags.from) || (/^gr/.test(id) ? '' : id)).toLowerCase();
+    if (flags && (flags.bg || flags.closed) && (this.seenMsgs.has(de + '|' + mid) || this.seenMsgs.has(mid)) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
+    if (!this.opts.noSeenMsgs && de) this.seenMsgs.add(de + '|' + mid);
     if (!this.msgChat) this.msgChat = new Map();
     const prev = this.msgChat.get(mid);
-    if (prev && prev !== id) {
+    if (prev && prev !== id && !(this._esNx(prev) && this._esNx(id))) { // UnreadBook: dos contactos con el mismo id son dos mensajes
       const o = this.notifications.get(prev);
       if (o && o.ids.delete(mid) && o.base + o.ids.size <= 0) this.notifications.delete(prev);
     }
@@ -972,6 +978,7 @@ class NativePhone {
   declineFromNotification() {
     const n = this.callNotif; if (!n) return false;
     this._callAtendida(); this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
+    this._callNo(n.from, n.offer);
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { declined: n.from, declinedOffer: n.offer || '' });
     return true;
   }
@@ -989,8 +996,8 @@ class NativePhone {
   _notifyMsg(info, flags) {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
-    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', flags);
-    else this._postNotif(info.from, who, info.msgId, '', flags);
+    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', Object.assign({}, flags, { from: info.from }));
+    else this._postNotif(info.from, who, info.msgId, '', Object.assign({}, flags, { from: info.from }));
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
   // hasta una hora futura (o siempre, 0). Las llamadas nunca. NEXO_OLD_MUTE=1: nativo de antes (sin silenciar, contraprueba)
@@ -1003,6 +1010,14 @@ class NativePhone {
     return on;
   }
   _notifName(nx) { const c = this.netBg && (this.netBg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === nx); return (c && c.name) || 'Nexbeat'; }
+  // F-72 (Kotlin AvisoTexto.oculto en notifyOnly): con el texto oculto (del chat o por el bloqueo de la app) el aviso no dice qué adjunto
+  // es. Se lee del Kotlin: sin eso, el gemelo probaría un nativo que no existe. Sin saber el ajuste: oculto.
+  _what(info) {
+    if (NativePhone._oculta === undefined) NativePhone._oculta = /AvisoTexto\.oculto\(/.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8').split('fun NexoBlePlugin.notifyOnly(')[1] || '').split('\n}')[0]);
+    const chat = info.group && this._groupName(info.group) ? info.group : String(info.from || '').toLowerCase(), a = this.avisos;
+    if (NativePhone._oculta && (!a || a.all || (chat ? a.hid.has(chat) : a.hid.size > 0))) return '';
+    return NativePhone.whatText(info.what);
+  }
   static whatText(w) { return ({ image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Nota de voz', call: '📞 Llamada entrante', text: '' })[w] ?? '📎 Archivo'; }
   // Kotlin 2760 backgroundNotify: app en segundo plano (puede estar congelada): si a los 4 s la app no avisó, avisa el nativo
   // Kotlin 2A (BgInbox.sealCheck): true / false (tenemos su clave y el sello falta o no cuadra) / null (sin clave)
@@ -1028,20 +1043,71 @@ class NativePhone {
     }
     return NativePhone._lanGuarda;
   }
+  // F-37 y F-68 (PluginTrozos.kt): solo si el Kotlin lo hace en cada camino (se lee de él, como lanGuarda)
+  static trozosSinApp() {
+    if (!NativePhone._trozos) {
+      const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
+      const bg = lee('PluginBackground.kt'), tr = lee('PluginTrozos.kt');
+      const dormida = /^\s*trozoDormida\(link, /m.test(bg) && /trozosAlVolver\(\)/.test(bg);
+      NativePhone._trozos = { cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
+    }
+    return NativePhone._trozos;
+  }
+  _trozosBt() {
+    const lan = (l) => (/^lan:/.test(l) ? l.slice(4) : '');
+    return new TrozosBt({
+      guarda: (l, tr) => { this.bgInbox = this.bgInbox || []; tr.forEach((c) => this.bgInbox.push({ d: l, c, t: Date.now() })); },
+      guardados: (m) => (this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === m),
+      manda: (l, j) => { if (lan(l)) this._lanManda(lan(l), j); else this._sendChunkedOrSingle(norm(l), j); },
+      entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); },
+    });
+  }
+  _trozoDormida(link, json, info) {
+    const lan = /^lan:/.test(link), k = NativePhone.trozosSinApp();
+    if (!(lan ? k.wifi : k.dormida)) return;
+    if (!this._dormida) {
+      const tr = this._trozosBt();
+      this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); },
+        (x) => { if (this.appActive === false && !this.closedMode) tr.llega(x.link, x.json, x.info, x.sello); });
+    }
+    const sello = info.kind === 'NOTIFY_ONLY' && this._sealCheck(json, info) === true && (!lan || link.slice(4) === info.from);
+    this._dormida.llega({ link, json, info: info.kind === 'NOTIFY_ONLY' ? info : null, sello });
+  }
   _frozenKeep(dev, json) {
     if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
     return true;
   }
+  // F-73 (Kotlin LoDado): ¿lo entregado a la app espera en disco a que ella diga que lo guardó? Se lee del Kotlin, como lanGuarda
+  static confirma() {
+    if (NativePhone._confirma === undefined) {
+      const kt = require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8');
+      NativePhone._confirma = /@PluginMethod fun rxGuardado\(/.test(kt);
+    }
+    return NativePhone._confirma;
+  }
+  _boxTake() {
+    const box = (this.bgInbox || []).slice();
+    if (!NativePhone.confirma()) this.bgInbox = [];
+    return box;
+  }
+  _boxFin(box, i) { return NativePhone.confirma() && i === box.length - 1 ? { caja: (this._boxBase || 0) + box.length } : {}; }
+  _rxGuardado(a) {
+    const quita = (lista, base, tok) => { const n = Math.max(0, Math.min((this[lista] || []).length, (Number(tok) || 0) - (this[base] || 0))); if (n) { this[lista] = this[lista].slice(n); this[base] = (this[base] || 0) + n; } };
+    if (a && a.caja) quita('bgInbox', '_boxBase', a.caja);
+    if (a && a.red) quita('netBgInbox', '_netBase', a.red);
+  }
   _frozenDeliver() {
     if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
-    const box = this.bgInbox; this.bgInbox = [];
-    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }));
+    const box = this._boxTake(), enteros = enteroDe(box); this._dormida = null;
+    box.forEach((x, i) => this.emit('onPayloadReceived', Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true, entero: enteros.has(x.c) }, this._boxFin(box, i))));
   }
-  _bgNotify(json, fromAddress, lanNx) {
+  _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
-    if (!info.msgId) return;
+    if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
+    if (parece(json)) this._trozoDormida(fromAddress || 'lan:' + lanNx, conDatos(json, datos), info); // F-37 y F-68
+    if (!info.msgId) return;
     // Kotlin 3034: una acción oculta (q:1) no se avisa pero SÍ se confirma (contraprueba: NEXO_OLD_QUIETACK=1, nativo ≤ 3033)
     if (info.quiet) {
       if (info.kind === 'MESSAGE' && info.callEnd) this._callEnded(info.from, info.callEnd); // Kotlin 3087
@@ -1063,10 +1129,10 @@ class NativePhone {
     const silent = chatOpen && bgFor >= 0 && bgFor < 15000;
     if (info.kind !== 'MESSAGE' && info.kind !== 'NOTIFY_ONLY') return;
     // Kotlin 2763: una llamada suena ya (aviso de llamada del teléfono)
-    if (info.call || info.what === 'call') { if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
+    if (info.call || info.what === 'call') { this._callVia(info, fromAddress, lanNx); if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
     this._uptimeTimeout(() => {
       // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
-      const seen = !!(this.msgChat && this.msgChat.has(String(info.msgId))), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(String(info.msgId))) && !process.env.NEXO_OLD_BGONLY;
+      const cl = String(info.from || '').toLowerCase() + '|' + info.msgId, seen = this._esDe(info.msgId, info.from), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(cl)) && !process.env.NEXO_OLD_BGONLY;
       if (this.appActive !== false || this.closedMode || (seen && !(soloAviso && info.kind === 'MESSAGE'))) return;
       if (info.kind === 'MESSAGE') {
         if (!silent && !seen) this._notifyMsg(info, { bg: true });
@@ -1078,9 +1144,9 @@ class NativePhone {
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
-      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true }); }
-      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, NativePhone.whatText(info.what), { bg: true });
-      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(String(info.msgId));
+      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true, from: info.from }); }
+      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true, from: info.from });
+      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(cl);
     }, 4000);
   }
   // #87 (C1, 2777): confirmación de ENTREGA firmada al emisor (el mensaje ya está a salvo aquí). La usan el modo cerrado
@@ -1276,33 +1342,53 @@ class NativePhone {
     if (j) this._sendChunkedOrSingle(norm(fromAddress), j);
   }
   // Kotlin 3016 sendDeliveredAckLan: solo al MISMO teléfono que lo mandó por esa conexión Wi-Fi (remitente = par de la conexión)
-  _sendDeliveredAckLan(nx, info) {
+  // Kotlin F-28 (CallReject): por dónde llegó la oferta que suena; al tocar «Rechazar» sale por ahí la ✓✓ de esa oferta con cr = rechazo firmado
+  _callVia(info, fromAddress, lanNx) { this.callVia = { from: String(info.from || '').toLowerCase(), offer: info.msgId, fromAddress, lanNx }; }
+  _callNo(from, offer) {
+    const v = this.callVia, k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
+    if (!v || v.from !== from || v.offer !== offer || !k || !me) return;
+    const o = JSON.parse(this._deliveredAckJson({ from, msgId: offer }));
+    o.cr = nodeCrypto.createHmac('sha256', k).update('nexo-ack|call_no|' + offer + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64');
+    if (this.callNoFalso) o.cr = o.a; // prueba: alguien pega cr sin la clave
+    if (v.fromAddress) this._sendChunkedOrSingle(norm(v.fromAddress), JSON.stringify(o)); else if (v.lanNx) this._sendDeliveredAckLan(v.lanNx, { from, msgId: offer }, JSON.stringify(o));
+  }
+  _sendDeliveredAckLan(nx, info, json) {
     nx = String(nx || '').toLowerCase();
     if (!nx || String(info.from || '').toLowerCase() !== nx) return;
-    const j = this._deliveredAckJson(info), peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
+    const j = json || this._deliveredAckJson(info);
+    if (j) this._lanManda(nx, j);
+  }
+  _lanManda(nx, j) {
+    const peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
     if (!j || !peer || !from || !this.wifiNet) return;
     setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) { peer._bgNotify(j, null, from); peer.emit('onLanMessage', { nx: from, content: j }); } }, 2);
   }
   _closedReceive(fromAddress, json) {
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
+    if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
+      const solo = info.kind === 'NOTIFY_ONLY';
+      const ya = (this._cerrada = this._cerrada || this._trozosBt()).llega(fromAddress, json, solo ? info : null, solo && this._sealCheck(json, info) === true);
+      if (ya && !solo) return;
+    }
     this.stats.closedRx = (this.stats.closedRx || 0) + 1;
     if (!this.bgInbox) this.bgInbox = [];
     const notify = (text) => {
       if (info.quiet) return;
-      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true });
+      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true, from: info.from });
     };
     if (info.kind === 'MESSAGE') {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
       this._sendDeliveredAck(fromAddress, info);
       if (info.callEnd) this._callEnded(info.from, info.callEnd);
+      if (info.call) this._callVia(info, fromAddress, null);
       if (info.call) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); // Kotlin 3089: video
       else if (!info.quiet) this._notifyMsg(info, { closed: true });
     } else if (info.kind === 'RECEIPT') this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
-    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true });
+    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') { this._callVia(info, fromAddress, null); this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
-    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true }); }
-    else if (info.kind === 'NOTIFY_ONLY') notify(NativePhone.whatText(info.what));
+    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true, from: info.from }); }
+    else if (info.kind === 'NOTIFY_ONLY') notify(this._what(info));
   }
 
   // ---- M1c paso B: el único escáner del proceso (Kotlin ScanRunner + ScanHub + ScanPlan; gemelo tests/sim/scan_hub.js) ----
@@ -2414,7 +2500,9 @@ class NativePhone {
       // 3033: lo recibido en segundo plano para la app (la prueba lo pone en self.netBgInbox; NetBg.drainForApp en Kotlin)
       // 3207: solicitudes de contacto de cerca: la batería acepta sola (como antes del cambio); opts.nearAutoAccept === false la apaga
       simNearAutoAccept: wrap('simNearAutoAccept', (c) => { c.resolve({ on: self.opts.nearAutoAccept !== false }); }),
-      netBgDrain: wrap('netBgDrain', (c) => { const ev = self.netBgInbox || [], gaps = self.netBgGaps || {}; self.netBgInbox = []; self.netBgGaps = {}; c.resolve({ events: ev, gaps: gaps }); }), // 3205: gaps = relés que la escucha nativa soltó con datos → desde cuándo
+      netBgDrain: wrap('netBgDrain', (c) => { const ev = (self.netBgInbox || []).slice(), gaps = self.netBgGaps || {}, conf = NativePhone.confirma(); if (!conf) self.netBgInbox = []; self.netBgGaps = {}; c.resolve(Object.assign({ events: ev, gaps: gaps }, conf ? { red: (self._netBase || 0) + ev.length } : {})); }),
+      rxGuardado: wrap('rxGuardado', (c, a) => { self._rxGuardado(a); c.resolve({}); }), // F-73
+      // 3205: gaps = relés que la escucha nativa soltó con datos → desde cuándo
       // 3268 (fase 3, COLA 29; Kotlin NetOutbox + netOutboxSetImpl): la app deja la lista ENTERA de sus textos pendientes ya cifrados
       // (reemplaza a la anterior; lo que no cuadra se salta, como NetOutbox.valid). Subirlos a los relés: netbg_mock.pumpOutbox
       netOutboxSet: wrap('netOutboxSet', (c, a) => {
@@ -2431,6 +2519,14 @@ class NativePhone {
           const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '' };
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
+            // F-36 (NetOutbox.grandeDe): un archivo grande trae los ids de sus trozos (ya entregados por tandas: netOutboxPut) y cuáles subió ya la app
+            if (Array.isArray(x.ids)) {
+              const g = (self.bigChunks || new Map()).get(x.id);
+              if (!g || x.ids.length !== x.ck || !x.ids.every((id, k) => g[k] && g[k].id === id)) { miss.push(x.id); return null; }
+              if (nFiles >= 4) return null;
+              it.chunks = x.ids.map((id, k) => ({ id, ev: g[k].ev, ok: (x.up || []).includes(k) })); it.big = true; nFiles++; g.enCurso = false;
+              return it;
+            }
             if (!x.ev) { miss.push(x.id); return null; }
             const ch = chunksOf(x.ev);
             if (!ch || nFiles >= 4) return null;
@@ -2446,13 +2542,28 @@ class NativePhone {
         else seekPrev.forEach((v, k) => seek.set(k, v));
         const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
         self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
+        if (self.bigChunks) self.bigChunks.forEach((g, id) => { if (!g.enCurso && !items.some((x) => x.id === id)) self.bigChunks.delete(id); }); // F-36 (NetBgHome.sweepBlobs)
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
         self.outboxCalls = (self.outboxCalls || 0) + 1;
         c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss });
       }),
-      netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length })) }); }),
+      netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length, ui: x.big ? x.chunks.map((k, i) => (k.ok ? i : -1)).filter((i) => i >= 0) : undefined })) }); }),
+      // F-36 (Kotlin netOutboxPut/Up/Ev): los trozos de un archivo grande llegan por tandas y se quedan en el disco del teléfono; la app apunta
+      // los que sube ella y, si vuelve con el proceso muerto a la mitad, lee de aquí los que faltan (los mismos, ya cifrados)
+      netOutboxPut: wrap('netOutboxPut', (c, a) => {
+        if (self.opts.noOutboxBig) return c.resolve({ ok: false });
+        const m = self.bigChunks || (self.bigChunks = new Map());
+        if (!m.has(a.id) && m.size >= 2) return c.resolve({ ok: false, why: 'lleno' });
+        const g = m.get(a.id) || []; g.enCurso = true; m.set(a.id, g);
+        self.stats.outboxPutMax = Math.max(self.stats.outboxPutMax || 0, (a.ev || []).reduce((n, s) => n + s.length, 0));
+        for (let j = 0; j < (a.ev || []).length; j++) { const o = JSON.parse(a.ev[j]); if (o.kind !== 1064 || a.ev[j].length > 70000) return c.resolve({ ok: false }); g[a.i + j] = { id: o.id, ev: a.ev[j] }; }
+        setTimeout(() => c.resolve({ ok: true }), self.opts.outboxPutMs || 0); // un teléfono lento guardando
+      }),
+      netOutboxUp: wrap('netOutboxUp', (c, a) => { const x = ((self.outbox && self.outbox.items) || []).find((y) => y.id === a.id); if (x && x.chunks && x.chunks[a.i] && x.chunks[a.i].id === a.ev) x.chunks[a.i].ok = true; c.resolve({}); }),
+      netOutboxEv: wrap('netOutboxEv', (c, a) => { const g = (self.bigChunks || new Map()).get(a.id); c.resolve({ ev: (g && g[a.i] && g[a.i].ev) || '' }); }),
       netOutboxDrop: wrap('netOutboxDrop', (c, a) => {
+        if (self.bigChunks) self.bigChunks.delete(a.id);
         if (self.outbox) self.outbox.items = self.outbox.items.filter((x) => x.id !== a.id);
         (self.outboxDrops = self.outboxDrops || []).push(a.id);
         c.resolve({});
@@ -2466,6 +2577,7 @@ class NativePhone {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
         }
+        if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())) }; // F-72
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
@@ -2476,7 +2588,8 @@ class NativePhone {
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
       dropMsgNotification: wrap('dropMsgNotification', (c, a) => {
-        const mid = String((a && a.msgId) || ''); if (!self.seenMsgs) self.seenMsgs = new Set(); if (mid) self.seenMsgs.add(mid);
+        const mid = String((a && a.msgId) || ''); if (!self.seenMsgs) self.seenMsgs = new Set(); const df = String((a && a.from) || '').toLowerCase(); if (mid) self.seenMsgs.add(df ? df + '|' + mid : mid);
+        if (df && !self._esDe(mid, df)) return c.resolve({ dropped: false });
         const prev = self.msgChat && self.msgChat.get(mid); let dropped = false;
         if (prev) { self.msgChat.delete(mid); const o = self.notifications.get(prev); if (o && o.ids.delete(mid)) { dropped = true; if (o.base + o.ids.size <= 0) self.notifications.delete(prev); self.notifLog.push({ t: Date.now(), chatId: prev, drop: true, msgId: mid }); } }
         c.resolve({ dropped });

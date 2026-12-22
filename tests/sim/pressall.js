@@ -20,6 +20,9 @@
 // Estados, la foto de Perfil y el aviso de cifrado sin respuesta; :active suelto en las 7 filas de Ajustes). El micrófono (M) ya
 // estaba bien en Chromium. Capturas: PRESS_SHOTS=<carpeta> (durante el toque, a escala 1: las pantallas de llamada, la grabación,
 // el chat y lo que pinte fuera de su contorno).
+//  L  (22-12, F-74) la misma nota de voz y la misma llamada de grupo con una MÁQUINA LENTA simulada (las animaciones arrancan
+//     450 ms tarde y las capturas tardan 300 ms más): el resultado no puede depender de lo rápida que sea la máquina.
+// PRESS_SOLO=<pantallas separadas por coma>: mide solo esas (para diagnosticar; el recorrido es el mismo).
 // Uso: node pressall.js <dir_build> [--inventario]
 'use strict';
 const fs = require('fs');
@@ -33,6 +36,9 @@ const dist = path.join(buildDir, 'dist');
 const INV = process.argv.includes('--inventario');
 const shots = process.env.PRESS_SHOTS ? path.resolve(process.env.PRESS_SHOTS) : '';
 const SHOT_SCREENS = ['llamando', 'entrante', 'llamada_voz', 'videollamada', 'barra_llamada', 'grupo', 'grabando', 'chat'];
+const PANTALLAS = (process.env.PRESS_SOLO || '').split(',').filter(Boolean);
+const LENTA = { nota_voz: 1, grupo: 1 }; // 22-12 (F-74): donde el CI cayó por ir despacio, se mide siempre despacio
+let lenta = false;
 const logs = [];
 const r = { prueba: 'pressall', build: path.basename(buildDir) };
 const fin = (ok) => {
@@ -129,6 +135,15 @@ function pageHelpers(SEL) {
     _n: 0,
     mark(el) { if (!el.dataset.pa) el.dataset.pa = 'p' + (++window.__pa._n); return el.dataset.pa; },
     el(p) { return document.querySelector('[data-pa="' + p + '"]'); },
+    // F-74: el hecho, no un tiempo: lo que se anima al presionar (el hundido, 70 ms, y la onda, 260 ms) ya terminó. Tope 6 s: si no, se mide igual y sale rojo
+    async asentado(p) {
+      const el = window.__pa.el(p); if (!el) return false;
+      const t0 = performance.now(), cuadro = () => new Promise((res) => requestAnimationFrame(res));
+      await cuadro(); await cuadro();
+      const enMarcha = () => el.getAnimations({ subtree: true }).some((a) => (a.pending || a.playState === 'running') && a.effect && a.effect.getComputedTiming().endTime !== Infinity);
+      while (enMarcha() && performance.now() - t0 < 6000) await cuadro();
+      return !enMarcha();
+    },
     // Durante el toque sostenido
     pressed(p) {
       const el = window.__pa.el(p); if (!el) return { error: 'no está' };
@@ -222,7 +237,15 @@ function pageHelpers(SEL) {
   await A.context().grantPermissions(['microphone', 'camera']).catch(() => {});
   await A.evaluate(pageHelpers, PRESS_SELECTOR);
   await cdp.send('DOM.enable'); await cdp.send('CSS.enable');
-  await A.evaluate(() => { window.__paPid = null; document.addEventListener('pointerdown', (e) => { window.__paPid = e.pointerId; }, true); });
+  await A.evaluate(() => { window.__paPid = null; document.addEventListener('pointerdown', (e) => {
+    window.__paPid = e.pointerId;
+    // F-74: medir un botón de una burbuja puede pasar de 500 ms con el dedo puesto, y a los 500 ms la app abre el menú del mensaje (pulsación
+    // larga): tapaba el botón entre las dos capturas (P2) y el menú siguiente ya no se abría (sin «Editar»). Mientras se mide, la burbuja no
+    // recibe ese toque; el motor de press.js escucha antes, en el documento, y sí.
+    if (window.__paMide && e.target.closest && e.target.closest('#messages-container')) e.stopPropagation();
+  }, true); });
+  // L: máquina lenta = el primer cuadro de una animación llega tarde (hasta él, `scale` sigue en 1)
+  await A.evaluate(() => { const an = Element.prototype.animate; Element.prototype.animate = function(k, o) { return an.call(this, k, window.__paTraba && o && typeof o === 'object' ? Object.assign({}, o, { delay: window.__paTraba }) : o); }; });
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: (type === 'touchEnd' || type === 'touchCancel') ? [] : [{ x, y }] });
   const ev = (fn, arg) => A.evaluate(fn, arg);
   const casos = []; // { pantalla, nombre, ... }
@@ -236,8 +259,9 @@ function pageHelpers(SEL) {
       const same = again.find((x) => x.name === c.name);
       if (same) c = same;
     }
+    await ev(() => { window.__paMide = true; });
     await touch('touchStart', c.cx, c.cy);
-    await sleep(300); // la onda ya llenó (260 ms) y el hundido terminó (70 ms)
+    await ev((p) => window.__pa.asentado(p), c.path); // la onda ya llenó y el hundido terminó
     const m = await ev((p) => window.__pa.pressed(p), c.path);
     let fp = null;
     if (m && !m.error && m.presionado && m.onda) {
@@ -249,6 +273,7 @@ function pageHelpers(SEL) {
       if (clip.width > 4 && clip.height > 4) {
         const a = await A.screenshot({ clip, scale: 'css' });
         await ev(([p]) => window.__pa.hideRipple(p, true), [c.path]);
+        if (lenta) await sleep(300);
         const b = await A.screenshot({ clip, scale: 'css' });
         await ev(([p]) => window.__pa.hideRipple(p, false), [c.path]);
         fp = await ev(([a64, b64, gg]) => window.__pa.footprint(a64, b64, gg), [a.toString('base64'), b.toString('base64'), { x: g.x - clip.x, y: g.y - clip.y, w: g.w, h: g.h, r: m.radio_forma * (m.escala || 1) }]);
@@ -277,6 +302,7 @@ function pageHelpers(SEL) {
     const pid = await ev(() => window.__paPid);
     const rel = await ev(([p, id]) => window.__pa.release(p, id), [c.path, pid]);
     await touch('touchCancel');
+    await ev(() => { window.__paMide = false; });
     await sleep(420);
     const caso = { pantalla, nombre: c.name, motor: c.inSel };
     if (!m || m.error) { caso.error = (m && m.error) || 'sin medida'; casos.push(caso); malos.push(caso); return caso; }
@@ -292,10 +318,13 @@ function pageHelpers(SEL) {
     return caso;
   };
   const scan = async (pantalla, root, skip, hold) => {
+    if (PANTALLAS.length && !PANTALLAS.includes(pantalla)) return [];
     await sleep(350);
+    lenta = !!LENTA[pantalla]; await ev((ms) => { window.__paTraba = ms; }, lenta ? 450 : 0);
     const cs = await ev(([a, b]) => window.__pa.cands(a, b), [root || '', skip || '']);
     const res = [];
     for (const c of cs) res.push(await probe(pantalla, c, root, skip, hold));
+    lenta = false; await ev(() => { window.__paTraba = 0; });
     if (INV) res.forEach((x) => console.log(pantalla.padEnd(14), (x.ok ? 'ok ' : 'MAL'), x.nombre.padEnd(46), JSON.stringify({ motor: x.motor, forma: x.forma, redondo: x.redondo, P1: x.P1, P2: x.P2, P3: x.P3, P4: x.P4, P5: x.P5, onda: x.onda, huella: x.huella, pulso: x.pulso, foco: x.foco, onda_sigue: x.onda_sigue, err: x.error })));
     return res;
   };
@@ -328,7 +357,7 @@ function pageHelpers(SEL) {
     const mic = await ev(() => { const b = document.getElementById('send-btn'); const q = b.getBoundingClientRect(); return { mic: b.classList.contains('mic-mode'), cx: q.left + q.width / 2, cy: q.top + q.height / 2, path: window.__pa.mark(b) }; });
     const antes = await ev(() => document.querySelectorAll('#messages-container .message').length);
     await touch('touchStart', mic.cx, mic.cy);
-    await sleep(300);
+    await ev((p) => window.__pa.asentado(p), mic.path);
     const m1 = await ev((p) => window.__pa.pressed(p), mic.path);
     let grabando = false;
     for (let i = 0; i < 30 && !grabando; i++) { await sleep(100); grabando = await ev(() => { const v = document.getElementById('voice-bar'); return !!v && v.style.display !== 'none'; }); }
@@ -470,6 +499,7 @@ function pageHelpers(SEL) {
   await ev(() => { const b = document.querySelector('.nx-set-row'); if (b) b.click(); }); await sleep(700);
   await scan('ajustes_seccion', await ev(() => (document.getElementById('nexo-settings-sheet') ? '#nexo-settings-sheet' : '')));
 
+  malos.forEach((x) => console.log('MALO', JSON.stringify(x))); // F-74: con sus medidas, para saber por qué sin repetirla
   console.log('casos', casos.length, 'malos', malos.length);
   r.casos = casos.length; r.malos = malos.map((x) => x.pantalla + ' ' + x.nombre + ' [' + ['P1', 'P2', 'P3', 'P4', 'P5'].filter((k) => !x[k]).join(',') + (x.error ? ' ' + x.error : '') + ']');
   await browser.close();

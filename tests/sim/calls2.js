@@ -2,6 +2,7 @@
 // alcance de Bluetooth; micrófono falso como en calls.js (un paquete numerado cada 100 ms).
 //  rechazar-cerrada  B con la app cerrada: A llama, B toca "Rechazar" en el aviso. Antes el aviso volvía a sonar con
 //                    cada reenvío de la oferta (9 avisos por una llamada); debe: un aviso y no vuelve a sonar.
+//                    (F-28) y A ve «Rechazada» en ≤ 6 s aunque la app de B esté cerrada.
 //  rechazar-viva     B con la app en segundo plano: "Rechazar" en el aviso llega a la app, que rechaza (cifrado) y A ve
 //                    "Rechazada" al momento (antes seguía en "Llamando…" hasta "No contesta").
 //  contestar-viejo   B con la app cerrada toca "Contestar" en el aviso de una llamada que A ya colgó; A vuelve a llamar
@@ -263,12 +264,20 @@ const CASES = {
     callBtn(A);
     r.suena = await wait(() => !!nB.callNotif, 20);
     await sleep(1500);
+    // F-28 (dueño 22-12): A lo sabe al momento, con el rechazo firmado por el nativo de B (antes, «Llamando…» hasta «No contesta»)
+    r.A_sigue_llamando = st(A) === 'calling';
     r.rechazar = nB.declineFromNotification();
     const t0 = realNow(), again = [];
+    r.A_ve_rechazada_ms = await wait(() => screen(A) === 'Rechazada', 6) ? realNow() - t0 : null;
     for (let i = 0; i < 30; i++) { await sleep(1000); if (nB.callNotif) { again.push(Math.round((realNow() - t0) / 1000)); nB.callNotif = null; } }
     r.vuelve_a_sonar_s = again;
     r.avisos_de_llamada = nB.notifLog.slice(n0).filter((x) => x.call).length;
-    r.ok = r.puede_llamar && r.suena && r.rechazar && !again.length && r.avisos_de_llamada === 1;
+    // un rechazo con la firma mala no corta nada
+    await wait(() => !A.win.bleInterface.calls.call && A.win.bleInterface.calls.canCall(idB), 20);
+    nB.callNoFalso = true; callBtn(A);
+    const suena2 = await wait(() => !!nB.callNotif, 20); await sleep(1000); nB.declineFromNotification(); await sleep(4000);
+    r.falso_ignorado = suena2 && st(A) === 'calling';
+    r.ok = r.A_sigue_llamando && r.A_ve_rechazada_ms !== null && r.falso_ignorado && r.puede_llamar && r.suena && r.rechazar && !again.length && r.avisos_de_llamada === 1;
     return r;
   },
   // 3087 (punto débil de llamadas): B con la app CERRADA; A llama y cuelga mientras a B le suena. Antes el aviso seguía sonando hasta
@@ -328,7 +337,7 @@ const CASES = {
     const t0 = realNow();
     nB.declineFromNotification();
     r.A_ve_rechazada_ms = await wait(() => screen(A) === 'Rechazada', 6) ? realNow() - t0 : null;
-    r.B_sin_llamada = !B.win.bleInterface.calls.call;
+    r.B_sin_llamada = await wait(() => !B.win.bleInterface.calls.call, 3); // (F-28: A ya lo sabe por el nativo antes que la app de B)
     r.ok = r.B_suena && r.aviso && r.A_ve_rechazada_ms !== null && r.B_sin_llamada;
     return r;
   },

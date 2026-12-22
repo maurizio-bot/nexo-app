@@ -598,6 +598,24 @@ export const netRelays = {
     var sem = Date.now() - TTL_MSG * 1000;
     return { from: glob ? Math.min(glob, sem) : sem, lim: SEEN_NEW_LIMIT };
   },
+  // Para la escucha nativa, que pide desde la marca común: los relés que NO iban en vivo y hasta dónde los oí (url → ms). Al que va en vivo no
+  // le falta nada, aunque su marca esté más atrás (solo sube con lo que ÉL entrega)
+  _seenLag(since) {
+    var m = (this.state && this.state.seenBy) || {}, out = {}, self = this;
+    Object.keys(m).forEach(function(u) {
+      var r = self.relays.get(u), at = Number(m[u]) + 1000;
+      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk)) out[u] = at;
+    });
+    return out;
+  },
+  // …y los sobres que ya abrí desde la marca más vieja (los 1000 más nuevos, 16 letras del id: NetBgSaved.VIS): al pedírselos otra vez a ese
+  // relé, el nativo no los avisa como nuevos
+  _seenIds(sb) {
+    var ks = Object.keys(sb), l = []; if (!ks.length || !this._okAt) return l;
+    var desde = Math.min.apply(null, ks.map(function(u) { return sb[u]; })) - 1000;
+    this._okAt.forEach(function(at, id) { if (at >= desde) l.push([at, id]); });
+    return l.sort(function(a, b) { return b[0] - a[0]; }).slice(0, 1000).map(function(x) { return x[1].slice(0, 16); });
+  },
   _seenUp(r, at) {
     if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r)) return; // F-33: en espera no se le pidió todo lo que le toca: la marca no sube
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;

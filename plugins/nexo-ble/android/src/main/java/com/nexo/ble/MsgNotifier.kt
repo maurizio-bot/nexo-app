@@ -19,7 +19,8 @@ import androidx.core.app.NotificationManagerCompat
 // solo se ve "Mensaje nuevo"; sin texto (bloqueo de la app activado o contenido aún cifrado) dice "Mensaje nuevo".
 class MsgNotifier(private val ctx: Context) {
     companion object {
-        const val CHANNEL_ID = "nexo_messages"
+        const val CHANNEL_ID = "nexo_messages_2" // F-71: el 2 vibra (CanalAviso)
+        private const val OLD_CHANNEL_ID = "nexo_messages"
         const val EXTRA_CHAT = "nexo_chat_device_id"
         // Ronda 2765: encender la pantalla con un mensaje nuevo (Perfil → Avisos con la pantalla apagada)
         const val PREFS = "nexo_prefs"
@@ -56,7 +57,8 @@ class MsgNotifier(private val ctx: Context) {
         private const val UPDATE_NOTIF_ID = 3997
         // 3190: solicitudes de contacto (contactRequest): canal propio, destino al tocar (la app abre «Solicitudes para ti») e ids
         // (3900–3963 uno por remitente; 3899 el agrupado; los de mensajes empiezan en 4000)
-        const val REQ_CHANNEL_ID = "nexo_requests"
+        const val REQ_CHANNEL_ID = "nexo_requests_2" // F-71
+        private const val OLD_REQ_CHANNEL_ID = "nexo_requests"
         const val REQ_TARGET = "nexo_requests"
         private const val REQ_GROUP_NOTIF_ID = 3899
         private fun reqNotifId(from: String) = 3900 + (from.lowercase().hashCode() and 0x3f)
@@ -82,12 +84,26 @@ class MsgNotifier(private val ctx: Context) {
 
     init {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(CHANNEL_ID, NativeLang.t(ctx, "ch_messages"), NotificationManager.IMPORTANCE_HIGH)
-            ch.description = NativeLang.t(ctx, "ch_messages_desc")
-            ch.setShowBadge(true)
-            ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
+            avisoChannel(CHANNEL_ID, OLD_CHANNEL_ID, "ch_messages")
             createCallChannel(ctx)
         }
+    }
+
+    // F-71: canal de mensajes o de solicitudes, con vibración; si había uno viejo, el nuevo nace con lo que el usuario cambió en él
+    private fun avisoChannel(id: String, oldId: String, key: String) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        val old = try { nm.getNotificationChannel(oldId) } catch (e: Exception) { null }
+        val n = CanalAviso.nace(old?.let { CanalAviso.Viejo(it.importance, it.sound != null, it.shouldVibrate()) })
+        val ch = NotificationChannel(id, NativeLang.t(ctx, key), n.importance)
+        ch.description = NativeLang.t(ctx, key + "_desc")
+        ch.setShowBadge(old?.canShowBadge() ?: true)
+        if (old != null) { ch.setSound(old.sound, old.audioAttributes); ch.lockscreenVisibility = old.lockscreenVisibility; ch.enableLights(old.shouldShowLights()) }
+        ch.enableVibration(n.vibrates)
+        nm.createNotificationChannel(ch) // si ya existe, Android conserva los ajustes del usuario
+        if (old == null) return
+        val enBarra = try { nm.activeNotifications.map { it.notification.channelId } } catch (e: Exception) { null }
+        if (CanalAviso.borraViejo(enBarra, oldId)) try { nm.deleteNotificationChannel(oldId) } catch (e: Exception) { }
     }
 
     // Canal de llamadas y videollamadas (mismo canal para las dos: el tono vale para ambas). El tono es el que el dueño
@@ -191,9 +207,7 @@ class MsgNotifier(private val ctx: Context) {
     // «Solicitudes para ti» (destino REQ_TARGET, el mismo extra que abre un chat). false = notificaciones desactivadas.
     private fun reqChannel() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val ch = NotificationChannel(REQ_CHANNEL_ID, NativeLang.t(ctx, "ch_requests"), NotificationManager.IMPORTANCE_HIGH)
-        ch.description = NativeLang.t(ctx, "ch_requests_desc")
-        ctx.getSystemService(NotificationManager::class.java)?.createNotificationChannel(ch)
+        avisoChannel(REQ_CHANNEL_ID, OLD_REQ_CHANNEL_ID, "ch_requests")
     }
     private fun reqBuilder(id: Int, text: String): NotificationCompat.Builder? {
         val launch = notifLaunchIntent(ctx) ?: return null

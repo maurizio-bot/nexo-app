@@ -39,7 +39,9 @@ function _call(name, args) {
   if (!pl || typeof pl[name] !== 'function') return Promise.resolve(null);
   return pl[name](args || {}).catch(function(e) { console.warn('[LOCK] ' + name + ': ' + (e && e.message)); return null; });
 }
-function _hint(on) { try { if (on) localStorage.setItem(HINT_KEY, '1'); else localStorage.removeItem(HINT_KEY); } catch (e) {} }
+function _hint(on) { try { if (on) localStorage.setItem(HINT_KEY, '1'); else localStorage.removeItem(HINT_KEY); } catch (e) {}
+  // F-72: ya se sabe (leído o cambiado por el usuario) si hay bloqueo: chat_hide_preview.js se lo dice a la parte nativa
+  if (_guard.ok || on || _mios.lock != null) try { window.dispatchEvent(new CustomEvent('nexo:lock:prefs')); } catch (e) {} }
 function _hinted() { try { return localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; } }
 
 // S-28: sin poder leer los ajustes no se escribe encima; se reintenta y manda lo que el usuario cambió entretanto (_mios)

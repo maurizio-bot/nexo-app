@@ -86,7 +86,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const own = (await A.win.vaultLoadMessages(idB)).find((m) => m._own && m.content === 'primero de A');
   const X = own && (own.msgId || own.messageId);
   r.N1_entregado_s = await waitFor(async () => /delivered|read/.test(((await A.win.vaultLoadMessages(idB)).find((m) => (m.msgId || m.messageId) === X) || {}).status || ''), 20000);
-  r.N1_app_avisa_al_nativo = await waitFor(() => !!(nB.seenMsgs && nB.seenMsgs.has(X)), 10000) !== null;
+  r.N1_app_avisa_al_nativo = await waitFor(() => !!(nB.seenMsgs && nB.seenMsgs.has(String(idA).toLowerCase() + '|' + X)), 10000) !== null;
   // N2: B cerrada; A reenvía el MISMO mensaje (mismo id)
   B.win.close(); nB.destroyActivity(); await sleep(1500);
   const t0 = Date.now();

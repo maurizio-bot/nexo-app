@@ -66,7 +66,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
 import { nexoIdMatchesPk, _netHeldNx } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
-import { tandasEnOrden } from './net_join_orden.js'; // F-11b
+import { tandasEnOrden } from './net_join_orden.js'; import { tandaIni, tandaVa, tandaFin } from './net_bgtanda.js'; // F-11b, F-73
 // F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
 function _oidoAhora(self, nexoId) { var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
   return oidoFresco(rx, now, rx && typeof self._deafMs === 'function' ? self._deafMs(rx, now) : 0, OIDO_NET_MS); }
@@ -461,14 +461,15 @@ export class NetLink {
     var evs = (res && Array.isArray(res.events)) ? res.events : [];
     // 3044 (diagnóstico S24 APK 3033: «500 sobre(s) … entran ya» tras una llamada en segundo plano con la app viva: eran
     // repetidos que la app ya había procesado; _onEvent los descarta, pero el registro los contaba como nuevos)
-    var n = 0, dup = 0;
+    var n = 0, dup = 0, tanda = tandaIni(this);
     for (var i = 0; i < evs.length; i++) { // F-65: todo (antes, 600: el nativo ya borró lo demás y podía tener su ✓✓ dada)
       var ev = null;
       try { ev = typeof evs[i] === 'string' ? JSON.parse(evs[i]) : evs[i]; } catch (e) { ev = null; }
       if (!ev || typeof ev !== 'object') continue;
-      if (typeof ev.id === 'string' && this.seen.has(ev.id)) { dup++; continue; }
+      if (tandaVa(this, tanda, ev.id)) { dup++; continue; }
       try { await this._onEvent(ev); n++; } catch (e) {}
     }
+    tandaFin(this, tanda, pl, res); // F-73: el nativo lo borra cuando está guardado
     if (n) console.log('[NET] ' + n + ' sobre(s) que el teléfono recibió en segundo plano: entran ya (sin esperar a los relés)' + (dup ? '; ' + dup + ' repetido(s) ya vistos' : ''));
     else if (dup) console.log('[NET] Lo recibido en segundo plano ya lo tenía la app: ' + dup + ' repetido(s), nada nuevo');
     return n;
@@ -629,8 +630,8 @@ export class NetLink {
     // Desde justo después de lo último que recogió la app (lo ya visto no vuelve a avisar)
     var since = this.state.lastSeen ? this.state.lastSeen + 1000 : Date.now() - 600000;
     if (sig === this._bgSig && !this._bgSinceDirty) return;
-    this._bgSig = sig; this._bgSinceDirty = false;
-    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt }); } catch (e) {}
+    this._bgSig = sig; this._bgSinceDirty = false; var sb = this._seenLag(since); // F-25: los relés que no iba oyendo, hasta dónde los oí
+    try { await pl.netBgConfig({ me: me, relays: this.relayUrls(), ru: this._repU(), rh: rh, lo: lo, cool: cool, since: since, contacts: list, known: known, reqOut: reqOut, reqSince: reqSince, gwHelp: helperList(), gt: gt, sb: sb, vis: this._seenIds(sb) }); } catch (e) {}
   }
 
   _saveState() {

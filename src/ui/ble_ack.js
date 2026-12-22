@@ -804,7 +804,7 @@ export class BleAckSystem {
         // auditoría 23-11 (C-N8): «ya lo bajé» (got) va dentro de lo firmado: un tercero no se lo puede añadir a una ✓✓ ajena
         return e2eAckTag(c.publicKey, ack.type + (ack.got === 1 ? '+got' : '') + '|' + ackMsgId + '|' + acker + '|' + _normId(me));
       }).then(function(exp) {
-        if (ack.a && exp && _ctEq(String(ack.a), exp)) self._applyAck(ack, ackMsgId);
+        if (ack.a && exp && _ctEq(String(ack.a), exp)) { self._applyAck(ack, ackMsgId); if (ack.cr && self.ble && self.ble._callRejected) return self.ble._callRejected(acker, ackMsgId, String(ack.cr), c.publicKey); }
         else { console.warn('[BleAckSystem] Confirmación sin firma válida de ' + acker + ' (' + ackMsgId + '): ignorada'); noteUnsignedAck(self.ble, acker, c.name || ''); } // 28-11: ¿me perdió? (ack_lostme.js)
       }).catch(function() {});
       return true;

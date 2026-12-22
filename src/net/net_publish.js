@@ -582,7 +582,8 @@ export const netPublish = {
     if (m[0] === 'EVENT' && m[2]) fj.onEvent(m[2]);
     else if (m[0] === 'EOSE' || m[0] === 'CLOSED') fj.done();
   },
-  blobEvent(sk, contentB64, expiresSec) { return _event(sk, BLOB_KIND, [['expiration', String(expiresSec)]], contentB64); },
+  // at (F-36): la hora fija del archivo: el mismo trozo es siempre el mismo evento (mismo id), lo suba la app o el teléfono
+  blobEvent(sk, contentB64, expiresSec, at) { return _event(sk, BLOB_KIND, [['expiration', String(expiresSec)]], contentB64, at); },
   // NIP-09: pedir el borrado de los trozos (firmado con la clave del blob) al confirmar; best-effort (la caducidad es la garantía)
   blobDeleteEvent(sk, ids) { return _event(sk, 5, (ids || []).map(function(id) { return ['e', id]; }), ''); },
   // Conectar a demanda a un relé del puntero que no tengamos (solo wss:// o localhost); resuelve true si quedó abierto

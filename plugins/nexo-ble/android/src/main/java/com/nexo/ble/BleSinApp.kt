@@ -131,6 +131,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     private fun norm(addr: String) = addr.replace(":", "").lowercase()
 
+    private val rxLock by lazy { (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bt-trozos").apply { setReferenceCounted(false) } }
     private val core: SinAppCore = SinAppCore(me, object : SinAppCore.Sink {
         override fun send(link: String, json: String) { enqueue(link, json) }
         override fun store(link: String, json: String): Boolean {
@@ -147,6 +148,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             val dev = devices[link]?.address ?: links.addressOf(link) ?: link
             return try { inbox.add(dev, json) } catch (e: Throwable) { false }
         }
+        override fun storeAll(link: String, from: String, trozos: List<String>): Boolean {
+            try { rxLock.acquire(8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
+            return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
+        }
+        override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
+        override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)
+        override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
             try {
                 val name = if (info.from.isEmpty()) "Nexbeat" else (NetBgHome.peek()?.nameOf(info.from) ?: "Nexbeat")
@@ -155,6 +163,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app") { NetBgHome.groupNameOf(ctx, it) }
             } catch (e: Throwable) { nlog(ctx, "WARN", "aviso sin poner (${e.javaClass.simpleName})") }
         }
+        override fun callVia(info: BgInbox.Info, link: String, reply: (String) -> Unit) = CallReject.cameFrom(info.from, info.msgId, me, link) { handler.post { reply(it) } } // las colas de envío solo se tocan en este hilo
         override fun callEnded(from: String, offer: String) { try { MsgNotifier.get(ctx).cancelCallFor(from, offer) } catch (e: Throwable) { } }
         override fun kxCard(): String? = try { ctx.getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE).getString("kx_card", null) } catch (e: Throwable) { null }
         // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como

@@ -133,7 +133,7 @@ async function measure(pg, native, chat, ms) {
 // La miniatura del chat (2987) con la foto nueva: abrir el chat la crea (lado ≤ 480 px)
 async function thumbOk(pg, native, chat, msgId) {
   await openChat(pg, chat);
-  const name = 'nexo_thumb_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
+  const name = 'nexo_thumb_' + (msgId + '.' + String(chat).toLowerCase()).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
   await waitFor(() => native.files.has(name), 10000);
   const th = native.files.get(name);
   if (!th) return false;

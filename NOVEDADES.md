@@ -14,43 +14,50 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.
+- Fotos, notas de voz y archivos llegan por Bluetooth con la app dormida o cerrada, y por Wi-Fi local con la app dormida.
+- Los archivos de 1 a 5 MB siguen saliendo por internet con la app cerrada, con Wi-Fi y batería suficiente.
+- Si ocultas el texto de los avisos, ya no dicen «Foto» ni «Nota de voz».
+- Los mensajes nuevos también vibran.
+</es-419>
+<it-IT>
+- Se tocchi «Rifiuta» nell'avviso di una chiamata con l'app chiusa, chi chiama lo vede subito. Serve questa versione a entrambi.
+- Foto, note vocali e file arrivano via Bluetooth con l'app inattiva o chiusa, e via Wi-Fi locale con l'app inattiva.
+- I file da 1 a 5 MB continuano a partire via internet con l'app chiusa, con Wi-Fi e batteria sufficiente.
+- Se nascondi il testo degli avvisi, non dicono più «Foto» né «Nota vocale».
+- I nuovi messaggi ora vibrano.
+</it-IT>
+<en-US>
+- If you tap “Decline” on a call notification with the app closed, the caller sees it right away. Both of you need this version.
+- Photos, voice notes and files arrive over Bluetooth with the app asleep or closed, and over local Wi-Fi with the app asleep.
+- Files from 1 to 5 MB keep sending over the internet with the app closed, on Wi-Fi with enough battery.
+- If you hide notification text, it no longer says “Photo” or “Voice note”.
+- New messages now vibrate too.
+</en-US>
+<pt-BR>
+- Se você tocar em «Recusar» no aviso de uma chamada com o app fechado, quem liga vê na hora. Os dois precisam desta versão.
+- Fotos, mensagens de voz e arquivos chegam por Bluetooth com o app inativo ou fechado, e por Wi-Fi local com o app inativo.
+- Arquivos de 1 a 5 MB continuam saindo pela internet com o app fechado, com Wi-Fi e bateria suficiente.
+- Se você oculta o texto dos avisos, eles não dizem mais «Foto» nem «Mensagem de voz».
+- As mensagens novas também vibram.
+</pt-BR>
+<fr-FR>
+- Si vous touchez « Refuser » sur la notification d'un appel avec l'app fermée, l'appelant le voit aussitôt. Version nécessaire des deux côtés.
+- Photos, messages vocaux et fichiers arrivent par Bluetooth app en veille ou fermée, et par Wi-Fi local app en veille.
+- Les fichiers de 1 à 5 Mo partent par internet app fermée, en Wi-Fi avec assez de batterie.
+- Si vous masquez le texte des notifications, elles ne disent plus « Photo » ni « Message vocal ».
+- Les nouveaux messages vibrent.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3681 (22-12-2026)
 - Cada contacto conectado lleva un aro en su foto: azul por Bluetooth, verde por Wi-Fi y naranja por internet. Ya no hay franja de conectados arriba.
 - Dos fotos seguidas o a la vez por Bluetooth esperan su turno en el canal rápido, en vez de ir por el lento.
 - «Editado» y «Llegó tarde» se leen mejor.
 - Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
 - En un grupo, un mensaje eliminado para todos ya no se queda escrito en la lista de chats.
-</es-419>
-<it-IT>
-- Ogni contatto connesso ha un anello sulla foto: blu via Bluetooth, verde via Wi-Fi e arancione via internet. Niente più striscia in alto.
-- Due foto di seguito o insieme via Bluetooth aspettano il loro turno nel canale veloce, invece di usare quello lento.
-- «Modificato» e «Arrivato in ritardo» si leggono meglio.
-- Più sicurezza nei tuoi messaggi, nei gruppi e quando recuperi il tuo account.
-- In un gruppo, un messaggio eliminato per tutti non resta più scritto nella lista delle chat.
-</it-IT>
-<en-US>
-- Each connected contact has a ring on their photo: blue for Bluetooth, green for Wi-Fi and orange for internet. The strip at the top is gone.
-- Two photos in a row or at once over Bluetooth wait their turn on the fast channel instead of using the slow one.
-- “Edited” and “Arrived late” are easier to read.
-- More security in your messages, in groups and when recovering your account.
-- In a group, a message deleted for everyone no longer stays visible in the chat list.
-</en-US>
-<pt-BR>
-- Cada contato conectado tem um anel na foto: azul por Bluetooth, verde por Wi-Fi e laranja por internet. A faixa de conectados no topo saiu.
-- Duas fotos seguidas ou ao mesmo tempo por Bluetooth esperam a vez no canal rápido, em vez de ir pelo lento.
-- “Editada” e “Chegou atrasada” ficaram mais fáceis de ler.
-- Mais segurança nas suas mensagens, nos grupos e ao recuperar sua conta.
-- Num grupo, uma mensagem apagada para todos não fica mais escrita na lista de conversas.
-</pt-BR>
-<fr-FR>
-- Chaque contact connecté a un anneau sur sa photo : bleu en Bluetooth, vert en Wi-Fi, orange par internet. Plus de bande en haut.
-- Deux photos de suite ou en même temps par Bluetooth attendent leur tour sur le canal rapide au lieu du lent.
-- « Modifié » et « Arrivé en retard » se lisent mieux.
-- Plus de sécurité dans vos messages, dans les groupes et lors de la récupération de votre compte.
-- Dans un groupe, un message supprimé pour tous ne reste plus affiché dans la liste des discussions.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3674 (22-12-2026)
 - Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
