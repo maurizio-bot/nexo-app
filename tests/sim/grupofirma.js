@@ -3,6 +3,9 @@
 //  F2 el mismo, con el texto cambiado → «sin verificar».
 //  F3 firmado con una clave que otro miembro me dio a nombre del autor (su ID no sale de ella) → «sin verificar».
 //  F4 lo que llega por la sincronía guarda la firma para poder pasarla.
+//  F9 el mismo mensaje dos veces en lo que trae (el bueno y otro con texto o autor cambiado), en cualquier orden y en dos partes → queda el bueno.
+//  F10 lo guardado «sin verificar» se corrige con la copia comprobada, la del autor en vivo o la de la sincronía; guardarlo otra vez no lo da por bueno.
+//  F11 la copia Fénix conserva la marca.
 //  F5 al salir de un grupo sin estado firmado, el aviso lleva la lista en la que aún estoy (si no, los demás lo descartan).
 // Uso: node grupofirma.js [dir_build]
 'use strict';
@@ -81,5 +84,26 @@ const espera = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now(
   await V.vaultAppendMessage(GID, mv()); let g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_guarda_la_firma', g8.histOk === 1 && !!g8.gf);
   await V.vaultEditMessage(GID, g8.msgId, 'editado', { fromPeer: true, author: autor.nx, ts: now }); await V.vaultAppendMessage(GID, mv());
   g8 = (await V.vaultLoadMessages(GID))[0] || {}; ok('F8_editado_sin_firma', g8.content === 'editado' && g8.histOk === 1 && !g8.gf, [g8.content, g8.histOk]);
+  // F9–F10: con la bóveda de verdad
+  const G2 = 'grfirma002', g2 = Object.assign({}, g, { id: G2, sl: [Object.assign({}, s0, { g: G2 })], s: Object.assign({}, s0, { g: G2 }) }), gsv = window.bleInterface.groups;
+  gsv.get = (x) => (x === GID ? g : x === G2 ? g2 : null); gsv.isGroup = (x) => x === GID || x === G2; gsv.state = (x) => (x === G2 ? g2.s : s0); claves[autor.nx] = autor.pub;
+  window.vaultAppendMessage = V.vaultAppendMessage; window.vaultLoadMessages = V.vaultLoadMessages;
+  const firma2 = async (id, t, x) => ({ s: Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, autor.k, Buffer.from(['nexo-gm-1', G2, id, autor.nx, t, await sha(x)].join('|'), 'utf8'))).toString('base64'), t });
+  const idn = (n) => 'gm' + (now - 6 * H + n * 60e3) + 'dup' + n, ver = async (n) => (await V.vaultLoadMessages(G2)).filter((m) => String(m.msgId).split('_')[0] === idn(n));
+  const bueno = async (n) => ({ i: idn(n), f: autor.nx, ts: hora, c: 'bueno' + n, gf: await firma2(idn(n), hora, 'bueno' + n) }), falso = (n, x) => Object.assign({ i: idn(n), f: autor.nx, ts: hora, c: 'falso' + n }, x);
+  const traen = async (partes) => { delete g2.histGot; await HI.requestHistory(G2); partes.forEach((it, k) => HI.onHistoryReply(TRAE, { g: G2, it, p: k + 1, n: partes.length })); await espera(() => g2.histGot); await espera(() => false, 150); };
+  const bien = (n, l) => ok(n, l.length === 1 && /^bueno/.test(l[0].content) && l[0].histOk === 1 && l[0].senderNexoId === autor.nx && !l[0].attachmentType, l.map((m) => [m.content, m.histOk, m.senderNexoId, m.attachmentType]));
+  await traen([[await bueno(1), falso(1), await bueno(2), falso(2, { f: TRAE }), await bueno(3), falso(3, { at: 'image', ap: 'AAAA' }), falso(4), await bueno(4)]]);
+  bien('F9_texto', await ver(1)); bien('F9_autor', await ver(2)); bien('F9_adjunto', await ver(3)); bien('F9_el_falso_primero', await ver(4));
+  await traen([[await bueno(5)], [falso(5)]]); { const l = await ver(5); ok('F9_dos_partes', l.length >= 1 && l.every((m) => (m.histOk === 1) === /^bueno/.test(m.content)), l.map((m) => [m.content, m.histOk])); }
+  await traen([[falso(6), falso(7), falso(8), falso(9)]]); { const l = await ver(6); ok('F10_antes_sin_verificar', l.length === 1 && l[0].hist === 1 && !l[0].histOk); }
+  await traen([[await bueno(6)]]); bien('F10_otro_historial', await ver(6));
+  const directo = (n) => ({ messageId: idn(n) + '_bbbbbbb2', content: 'bueno' + n, _own: false, status: 'delivered', timestamp: now, senderNexoId: autor.nx, seq: 1 });
+  await V.vaultAppendMessage(G2, Object.assign(directo(7), { directo: 1 })); { const m = (await ver(7))[0] || {}; ok('F10_en_vivo', m.content === 'bueno7' && !m.hist && !m.directo, m); }
+  await V.vaultAppendMessage(G2, directo(8)); { const m = (await ver(8))[0] || {}; ok('F10_guardarlo_otra_vez_no_lo_da_por_bueno', m.hist === 1 && !m.histOk, m); }
+  const j = g2.joinedAt; g2.joinedAt = now - 12 * H; await SY.onGroupSyncItems(autor.nx, { g: G2, it: [{ i: idn(9), f: autor.nx, ts: hora, c: 'bueno9' }] }); g2.joinedAt = j;
+  { const m = (await ver(9))[0] || {}; ok('F10_sincronia', m.content === 'bueno9' && !m.hist, m); }
+  const FX = await importSrc('fenix/fenix.js'), FC = Object.values(FX).find((x) => typeof x === 'function' && x.prototype && x.prototype._slim), sl = FC.prototype._slim(mv({ histOk: undefined }));
+  ok('F11_copia_fenix', sl.hist === 1 && sl.histBy === TRAE && !sl.histOk && FC.prototype._slim(mv()).histOk === 1, sl);
   fin({ fallos, resultado: fallos.length ? 'FALLO' : 'OK' });
 })().catch((e) => fin({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 500) }));

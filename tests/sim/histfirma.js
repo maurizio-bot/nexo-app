@@ -2,7 +2,8 @@
 // «Estos mensajes están sin verificar» antes del primero y «Desde aquí, mensajes verificados» donde vuelven los comprobados. Nada en cada burbuja.
 //  L1 comprobados → sin verificar → comprobados: los dos avisos, en su sitio (captura histfirma.png).
 //  L2 todo comprobado: ningún aviso · L3 un solo mensaje · L4 la serie es lo último: solo el primero · L5 cambio de día dentro de la serie.
-//  L6 al cargar los anteriores · L7 uno que llega tarde dentro y fuera de una serie · L8 al borrar el primero, el último y la serie entera · L9 buscando.
+//  L6 al cargar los anteriores · L7 uno que llega tarde dentro y fuera de una serie · L8 al borrar el primero, el último y la serie entera · L9 buscando: el aviso de cada serie con resultados, y solo ese.
+//  L10 lo que ya estaba de antes de entrar al grupo y no dice de dónde vino: ni «sin verificar» ni «verificados» · L11 llega el bueno con el chat abierto.
 // En cada paso: cada mensaje (los de prueba empiezan por S: sin verificar, V: comprobado) queda en su serie y ningún aviso sobra.
 // Uso: node histfirma.js <dir_build>
 'use strict';
@@ -77,9 +78,25 @@ const out = (r, c) => { console.log('HISTFIRMA ' + JSON.stringify(r)); process.e
   for (let i = 0; i < 40 && (await cuantos()) < 150; i++) { await page.evaluate(() => { const m = document.getElementById('messages-container'); m.scrollTop = 200; m.scrollTop = 0; m.dispatchEvent(new Event('scroll')); }); await sleep(150); const v = await page.evaluate(() => window.HF.ve()); if (v.mal.length) { fallos.push('L6_a_mitad ' + v.mal[0]); break; } }
   if ((await cuantos()) !== 150) fallos.push('L6_no_cargó_todo ' + (await cuantos()));
   await hasta('L6_todo', /^·V{7}\[S\]S{7}\[V\]V{7}/);
-  // L9: buscando, los avisos siguen a la vista (un resultado sin verificar no puede parecer comprobado)
-  await page.evaluate(() => { const m = document.querySelectorAll('#messages-container > .message'); m.forEach((e, i) => { if (i !== 8) e.classList.add('msg-search-hidden'); }); });
-  const vis = await page.evaluate(() => Array.from(document.querySelectorAll('#messages-container > .nx-ver-sep')).every((e) => getComputedStyle(e).display !== 'none')); if (!vis) fallos.push('L9_avisos_ocultos_al_buscar');
+  // L9: buscando (con el buscador del chat), cada resultado sigue bajo el aviso que le toca y no quedan avisos sin resultados
+  const g9 = await grupo('Nueve', [['i1', 'V pan', D, 'c'], ['i2', 'S luz', D + M, 'b'], ['i3', 'V sol', D + 2 * M, 'c'], ['i4', 'S pan', D + 3 * M, 'b'], ['i5', 'V pan', D + 4 * M, 'c'], ['i6', 'S luz', D + 5 * M, 'c']]);
+  await abre(g9); await hasta('L9_antes', '·V[S]S[V]V[S]S[V]V[S]S');
+  const busca = async (q, quiero) => {
+    await page.evaluate((x) => { if (!document.getElementById('nexo-search-input') || !document.getElementById('nexo-search-input').offsetParent) document.getElementById('nexo-search-btn').click(); const i = document.getElementById('nexo-search-input'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, q);
+    let v = ''; const t0 = Date.now();
+    while (Date.now() - t0 < 5000) { v = await page.evaluate(() => Array.from(document.querySelectorAll('#messages-container > .message[data-msg-id], #messages-container > .nx-ver-sep')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.classList.contains('nx-ver-sep') ? (e.dataset.unv === '1' ? '[S]' : '[V]') : (e.querySelector('.msg-content') || e).textContent.trim().slice(0, 1)).join('')); if (v === quiero) return; await sleep(100); }
+    fallos.push('L9 «' + q + '» ' + v + ' ≠ ' + quiero);
+  };
+  await busca('pan', 'V[S]S[V]V'); await busca('luz', '[S]SS'); await busca('sol', 'V'); await busca('nada de nada', ''); await busca('', 'V[S]S[V]V[S]S[V]V[S]S');
+  await page.evaluate(() => document.getElementById('nexo-search-close').click());
+  // L10
+  const g10 = await grupo('Diez', [['j1', 'D viejo', D, 'c'], ['j2', 'S traído', D + M, 'b'], ['j3', 'D viejo también', D + 2 * M, 'c'], ['j4', 'D ya dentro', D + 10 * M, 'c']]);
+  await page.evaluate(([x, t]) => { window.bleInterface.groups.get(x).joinedAt = t; }, [g10, D + 5 * M]);
+  await abre(g10); { let v = null; const t0 = Date.now(); while (Date.now() - t0 < 8000) { v = await page.evaluate(() => window.HF.ve().l); if (v === '·D[S]SD[V]D') break; await sleep(100); } if (v !== '·D[S]SD[V]D') fallos.push('L10 ' + v); }
+  // L11
+  const g11 = await grupo('Once', [['k1', 'V uno', D, 'c'], ['k2', 'S inventado', D + M, 'c']]); await abre(g11); await hasta('L11_antes', '·V[S]S');
+  await page.evaluate(async (x) => { await window.vaultAppendMessage(x, { messageId: 'hfk2_abcdefgh', content: 'V de verdad', _own: false, status: 'read', timestamp: Date.now(), senderNexoId: 'nxcccccccc', seq: 0, groupId: x, directo: 1 }); window.dispatchEvent(new CustomEvent('nexo:vault:messagesLoaded', { detail: { contactId: x, history: 1 } })); }, g11);
+  { let v = ''; const t0 = Date.now(); while (Date.now() - t0 < 8000) { v = await page.evaluate(() => document.getElementById('messages-container').textContent); if (/de verdad/.test(v) && !/inventado|sin verificar/.test(v)) break; await sleep(100); } if (!/de verdad/.test(v) || /inventado|sin verificar/.test(v)) fallos.push('L11 ' + v.slice(-120)); }
   await browser.close();
   out({ fallos, resultado: fallos.length ? 'FALLO' : 'OK' }, fallos.length ? 1 : 0);
 })().catch((e) => out({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) }, 1));
