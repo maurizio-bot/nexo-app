@@ -107,8 +107,13 @@ function _generateColor(str) {
   for (var i = 0; i < (str || '').length; i++) hash = ((hash << 5) - hash) + str.charCodeAt(i);
   return colors[Math.abs(hash) % colors.length];
 }
-export async function initVault() {
-  if (_vaultInitDone) return;
+// F-3: se pide al arrancar y otra vez al montar la app; mientras se lee, las dos esperan a la misma lectura
+var _vaultInitP = null;
+export function initVault() {
+  if (_vaultInitDone) return Promise.resolve();
+  return _vaultInitP || (_vaultInitP = _initVault().finally(function() { _vaultInitP = null; }));
+}
+async function _initVault() {
   var plugin = _nativePlugin();
   if (!plugin) {
     _vaultContacts = [];
@@ -176,12 +181,16 @@ export async function initVault() {
     _vaultContacts = [];
     _vaultLoadFailed = true; // auditoría #7: no pisar el archivo real mientras no se haya podido leer
   }
+  _contactosLeidos = true;
   // 3175: las acciones que esperan a su mensaje (lápidas de «eliminar para todos»), listas antes de que llegue nada
   try { await vaultEarlyReady(); } catch (e) {}
   _vaultInitDone = true;
 }
 var _persistContactsTimer = null;
 var _vaultLoadFailed = false;
+// S-28 (22-12): hasta haber leído el archivo, la lista en memoria está vacía y NO es la del usuario: al ocultar o cerrar la app recién abierta
+// (o al recargarse tras «Ya tengo cuenta») se guardaba esa lista vacía encima de sus contactos
+var _contactosLeidos = false;
  // auditoría #7: si la carga de contactos FALLÓ (plugin/JSON), no sobrescribir el archivo real con []
 function _persistContacts() {
   if (_persistContactsTimer) return;
@@ -198,6 +207,7 @@ function _persistContactsNow() {
   // Auditoría #7: si initVault no pudo LEER los contactos (error del plugin o JSON dañado), la lista en memoria no es
   // de fiar: no se sobrescribe el archivo (así no se pisan los contactos reales con una lista vacía/parcial).
   if (_vaultLoadFailed) { console.warn('[VaultManager] contactos no se guardan: la carga inicial había fallado (archivo conservado)'); return Promise.resolve(); }
+  if (!_contactosLeidos) return Promise.resolve();
   var key = _contactsKey();
   if (key === _savedKey) return Promise.resolve();
   // 01-12: copia aparte de la última lista NO vacía (como mucho 1 por minuto, o ya si cambió cuántos hay); ver initVault

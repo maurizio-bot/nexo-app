@@ -14,38 +14,49 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.
-- Al abrir desde un aviso o compartir al arrancar, la app espera a tener lista tu identidad.
-- El aviso de mensaje grande sale al mandarlo, no al abrir la app; un texto largo sin entregar tras 24 horas ya no se reintenta solo.
-- Internet: menos reintentos repetidos de la copia al buzón y de servidores que no responden.
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 </es-419>
 <it-IT>
-- Senza internet, con l'app aperta, Nexbeat cerca i tuoi contatti via Bluetooth e si collega quando sono vicini, anche senza messaggi in sospeso.
-- Aprendo da una notifica o condividendo all'avvio, l'app aspetta che la tua identità sia pronta.
-- L'avviso di messaggio grande appare all'invio, non all'apertura; un testo lungo non consegnato dopo 24 ore non viene più ritentato da solo.
-- Internet: meno tentativi ripetuti della copia in casella e dei server che non rispondono.
+- Se il telefono tarda a leggere i dati salvati all'apertura, non si perdono più chat archiviate, avvisi senza testo, impostazioni di blocco e screenshot, i tuoi stati e i vocali ascoltati.
+- Lo stesso per i dati di recupero dell'account: un telefono rifiutato con «Non è stato lui» resta rifiutato.
 </it-IT>
 <en-US>
-- With no internet and the app open, Nexbeat looks for your contacts over Bluetooth and connects when they are nearby, even with nothing pending.
-- Opening from a notification or sharing at startup, the app waits until your identity is ready.
-- The large-message notice shows when you send it, not when you open the app; a long text undelivered after 24 hours is no longer retried on its own.
-- Internet: fewer repeated retries of the mailbox copy and of servers that do not respond.
+- If the phone is slow to read saved data when the app opens, you no longer lose archived chats, alerts without text, lock and screenshot settings, your statuses or which voice notes you played.
+- Same for account recovery data: a phone rejected with “It wasn't them” stays rejected.
 </en-US>
 <pt-BR>
-- Sem internet, com o app aberto, o Nexbeat procura seus contatos por Bluetooth e se conecta quando estão perto, mesmo sem mensagens pendentes.
-- Ao abrir por uma notificação ou compartilhar ao iniciar, o app espera sua identidade ficar pronta.
-- O aviso de mensagem grande aparece ao enviá-la, não ao abrir o app; um texto longo não entregue após 24 horas não é mais reenviado sozinho.
-- Internet: menos tentativas repetidas da cópia na caixa e de servidores que não respondem.
+- Se o celular demora a ler os dados salvos ao abrir o app, você não perde mais conversas arquivadas, avisos sem texto, ajustes de bloqueio e capturas, seus status nem os áudios já ouvidos.
+- O mesmo com os dados de recuperação da conta: um celular rejeitado com “Não foi ele” continua rejeitado.
 </pt-BR>
 <fr-FR>
-- Sans internet, avec l'app ouverte, Nexbeat cherche tes contacts en Bluetooth et se connecte quand ils sont proches, même sans messages en attente.
-- En ouvrant depuis une notification ou en partageant au démarrage, l'app attend que ton identité soit prête.
-- L'avis de message volumineux s'affiche à l'envoi, plus à l'ouverture ; un long texte non remis après 24 heures n'est plus renvoyé tout seul.
-- Internet : moins de tentatives répétées (copie en boîte, serveurs muets).
+- Si le téléphone tarde à lire les données enregistrées à l'ouverture, vous ne perdez plus discussions archivées, alertes sans texte, réglages de verrouillage et de captures, statuts ni vocaux écoutés.
+- Idem pour la récupération du compte : un téléphone refusé avec « Ce n'était pas lui » reste refusé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3652 (22-12-2026)
+- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
+
+### APK 3650 (22-12-2026)
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
+- La lista de chats sale antes al abrir la app.
+- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
+
+### APK 3647 (22-12-2026)
+- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
+- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
+
+### APK 3644 (22-12-2026)
+- Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.
+- Al abrir desde un aviso o compartir al arrancar, la app espera a tener lista tu identidad.
+- El aviso de mensaje grande sale al mandarlo, no al abrir la app; un texto largo sin entregar tras 24 horas ya no se reintenta solo.
+- Internet: menos reintentos repetidos de la copia al buzón y de servidores que no responden.
 
 ### APK 3642 (22-12-2026)
 - Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.

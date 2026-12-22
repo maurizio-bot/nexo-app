@@ -94,7 +94,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
-import { portadaGate } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
+import { portadaGate, primeraVez } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
@@ -424,8 +424,10 @@ function _fitContactName() {
   } catch (e) {}
 }
 window.addEventListener('nexo:ble:closeChat', function() { _viaSlot(''); }); // 24-11: el símbolo del camino se va con el chat
+var _repintaT = null;
 ['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat', 'nexo:calidad', 'nexo:wd:turno'].forEach(function(ev) {
-  window.addEventListener(ev, function() { setTimeout(function() { _refreshLinkSubtitle(); _fitContactName(); }, 50); });
+  // S-21b: uno solo por ráfaga (al apagar el Bluetooth se caen muchos enlaces a la vez y cada uno repintaba, ~1 s trabado); lee el estado al pintar: queda el último
+  window.addEventListener(ev, function() { if (!_repintaT) _repintaT = setTimeout(function() { _repintaT = null; _refreshLinkSubtitle(); _fitContactName(); }, 50); });
 });
 // 3140 (dueño 16-11: «como mi pantalla de Contactos»): el círculo de color del contacto (o del grupo) en la cabecera del chat,
 // el mismo de la lista (degradado según el NEXO ID, iniciales y, si tiene, su foto; un grupo nunca lleva foto)
@@ -669,6 +671,8 @@ _nexoOnReady(async function() {
     var permissionsGranted = false;
     try {
       await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
+      // F-3: los contactos se van leyendo mientras contestan los permisos (la lista sale antes). En la primera vez no: puede estar recuperando su cuenta
+      if (!primeraVez() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) initVault().catch(function() {});
       var permPromise = ensureBLEPermissions();
       var permTimeout = new Promise(function(resolve, reject) {
         setTimeout(function() { reject(new Error('PERM_TIMEOUT')); }, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SCAN) ? NEXO_CONFIG.TIMEOUTS.SCAN : 10000);

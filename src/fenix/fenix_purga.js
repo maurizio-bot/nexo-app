@@ -15,6 +15,7 @@
  */
 import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
 import { fxLeer } from './fenix_archivo.js';
+import { fxDirect } from './fenix_regla.js';
 
 function _escribirOk(name, txt) {
   var pl = _plugin();
@@ -25,6 +26,11 @@ function _escribirOk(name, txt) {
 var KV_MS = 30 * 86400000;
 // Huella corta de una llave (para apuntarla sin guardarla)
 function _idsLlave(ks) { return Promise.all((ks || []).map(function(k) { return _sha('NEXO-FENIX|llave|' + k).then(function(h) { return h.slice(0, 16); }); })); }
+
+// El número de una prueba. Si sale por la red lo lleva escrito (va dentro de lo firmado): quien la capture y la repita por Bluetooth no pasa
+// por «el dueño, en persona» ni pone a cero los intentos del PIN
+export function _nPrueba(dev) { return (fxDirect(dev) ? '' : 'red:') + Array.from(_rand(12)).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+export function _pares(hs) { return hs.map(function(g) { return { id: g.id, bh: g.bh }; }); }
 
 export var fenixPurgaMixin = {
   // o.unido: el contacto se unió a su NEXO ID nuevo (reinstaló): lo que guardo de él se queda (puede necesitarlo para recuperar)
@@ -187,6 +193,52 @@ export var fenixPurgaMixin = {
     var viejas = (s.oldKs || []).slice(1);
     if (viejas.length && (await this._fxNecesarias(viejas)).length < viejas.length) await this._saveState();
     if ((s.accKs || 0) > Math.max(1, (s.oldKs || []).length) && s.accHash) { s.accHash = null; await this._saveState(); }
+  },
+
+  // S-15c (los MB: 52,7 y 55,5 MB en un día por Wi-Fi): se guardan hasta medMax de fotos y audios, pero cada guardián acepta nodeMedCap por
+  // contacto y tira lo más viejo: en la prueba diaria decía que le faltaba, se le mandaba otra vez y lo volvía a tirar, todos los días.
+  // A un guardián solo se le cuenta lo que le cabe, lo más nuevo primero; lo demás, a otro que tenga sitio
+  _medCabe(nx, g) {
+    var usa = this.msgs.segs.reduce(function(a, x) { return a + (x.med && x !== g && (x.ts === g.ts || (x.ts > g.ts && x.holders[nx])) ? x.size || 0 : 0); }, 0); // (los de la misma hora, juntos: el guardián no los distingue)
+    return usa + (g.size || 0) <= this.cfg.nodeMedCap;
+  },
+  // ¿Sé que su app tiene Fénix? Lo dice en el kx o en el saludo de internet; con la app reabierta y un Wi-Fi o internet ya comprobado con él,
+  // vale lo guardado en el contacto. Con Bluetooth y sin su kx en esta sesión se le pide, 3 veces como mucho (trae qué PIN y qué borrados entiende)
+  _esPar(nx, camino, bt) {
+    var k = this._kxOp || (this._kxOp = {});
+    if (bt && !this.opPeers.has(nx) && (k[nx] || 0) < 3) { var t0 = (this._kxAsk || {})[nx]; this._askKx(nx, bt); if ((this._kxAsk || {})[nx] !== t0) k[nx] = (k[nx] || 0) + 1; }
+    if (this.peers.has(nx)) return true;
+    var c = /^(lan|net)/i.test(String(camino || '')) && this._contacts().filter(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; })[0];
+    if (!c || !(c.fx > 0)) return false;
+    this.peers.add(nx); this.levels.set(nx, c.fx);
+    return true;
+  },
+  // ¿Toca prueba? Una al día. La de Bluetooth directo lleva su propia cuenta: solo ella devuelve los intentos del PIN. Sin enlace, por Wi-Fi
+  // o internet; ahí un aviso se puede perder: sin respuesta en el día, se repite cada 4 h
+  _tocaPrueba(node, dev, now) {
+    var d = this.cfg.pingMs;
+    if (dev && now - (node.lastPingBt || 0) > d) return true;
+    return now - (node.lastPing || 0) > (now - (node.lastProof || 0) > d ? d / 6 : d);
+  },
+  // Los segmentos por los que se pregunta en una prueba: el guardián mira 500 como mucho; con más, la prueba no cuadraba nunca y se mandaba
+  // todo otra vez cada día. Se turnan: primero los que llevan más tiempo sin probar
+  _segsPrueba(nx) {
+    // (lo que está por entregarse no entra: si tiene el de antes no cuadraría y se le mandaría todo; ya está en la fila)
+    var hs = this._segsOf(nx).filter(function(g) { return g.holders[nx].ok; }), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
+    return hs.length <= 500 ? hs : hs.sort(function(a, b) { return t(a) - t(b); }).slice(0, 500);
+  },
+  // Lo que ya no le cabe (llegó algo más nuevo) deja de contarse como suyo. true si cambió algo
+  _medSobran(nxs) {
+    var self = this, cambio = false;
+    nxs.forEach(function(nx) {
+      var total = 0, corte = -1;
+      self.msgs.segs.filter(function(g) { return g.med && g.holders[nx]; }).sort(function(a, b) { return b.ts - a.ts; }).forEach(function(g) {
+        total += g.size || 0;
+        if (total > self.cfg.nodeMedCap && corte < 0) corte = g.ts;
+      });
+      if (corte >= 0) self.msgs.segs.forEach(function(g) { if (g.med && g.holders[nx] && g.ts <= corte) { delete g.holders[nx]; cambio = true; } });
+    });
+    return cambio;
   },
 
   // S-15c: segmentos que no abren con ninguna llave (versiones de antes de P-18 soltaban la suya). Sus mensajes no volverían a respaldarse

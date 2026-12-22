@@ -549,7 +549,7 @@ export function _forceHideSplash() {
       if (el) {
         el.style.opacity = '0';
         el.style.pointerEvents = 'none';
-        setTimeout(function(element) { return function() { element.remove(); }; }(el), 500);
+        setTimeout(function(element) { return function() { element.remove(); }; }(el), 150);
       }
     }
   } catch (e) {

@@ -547,7 +547,8 @@ export function _addBLEContact(contact) {
     lastSeen: now,
     online: true,
     unreadCount: 0,
-    lastMessage: ''
+    lastMessage: '',
+    isNewShared: true // dueño 22-12: recién agregado (por el camino que sea) = arriba y parpadeando hasta el primer mensaje o abrir su chat
   });
   _saveBLEContacts(contacts);
   _safeDispatchEvent('nexo:ble:contactAdded', { nexoId: uuid }); // 3129: su foto y sus datos se piden de nuevo (avatar.js)

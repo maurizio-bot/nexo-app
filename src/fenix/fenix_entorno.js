@@ -36,6 +36,7 @@ import { ratchetForget, ratchetMySigningKey, ratchetPeerBundle, ratchetSignFe } 
 import { _recWindowOk } from './fenix_pure.js';
 import { fxMinT, fxRule } from './fenix_regla.js';
 import { t } from '../ui/i18n.js';
+import { storeGuard } from '../vault/carga_segura.js';
 
 // P2·S3 (P-19; decisión del dueño 13-12 17:40, APROBADO 08:56): Entorno fase 1 ENCENDIDO para todos (antes apagado: en una APK
 // numérica feEnabled() era siempre false y el registro de sucesión, la fe de los guardianes y el veto no corrían)
@@ -342,6 +343,8 @@ export class FenixEntorno {
     this.vkApi = null;     // pruebas: sustituye al nativo { key(), sign(texto, título) }
     this._win = [];
     this.ready = null;
+    var self = this;
+    this._g = storeGuard(FE_FILE, function() { self._save(); }); // S-28: sin poder leerlo no se escribe encima
     if (_devBuild() && typeof window !== 'undefined') window.nexoDevFenixEntorno = feSetDev;
   }
   on() { return feEnabled(); }
@@ -356,16 +359,19 @@ export class FenixEntorno {
   init() {
     var self = this;
     if (self.ready) return self.ready;
-    var pl = _plugin();
-    self.ready = (pl && typeof pl.loadFromFile === 'function' ? pl.loadFromFile({ filename: FE_FILE }).catch(function() { return null; }) : Promise.resolve(null)).then(function(r) {
-      try { var d = r && r.exists && r.content ? JSON.parse(r.content) : null; if (d) { self.mine = d.mine || null; self.out = d.out || []; self.claims = d.claims || {}; self.yes = d.yes || []; } } catch (e) {}
+    self.ready = self._g.load(_plugin(), function(d) { // (leído tarde: se une con lo apuntado entretanto)
+      if (!d || typeof d !== 'object') return;
+      if (!self.mine) self.mine = d.mine || null;
+      self.out = (d.out || []).concat(self.out); self.yes = (d.yes || []).concat(self.yes);
+      self.claims = Object.assign({}, d.claims, self.claims);
+    }).then(function() {
       if (self.on()) self.ensureVk();
     });
     return self.ready;
   }
   _save() {
     var pl = _plugin();
-    if (!pl || typeof pl.saveToFile !== 'function') return Promise.resolve();
+    if (!pl || typeof pl.saveToFile !== 'function' || this._g.hold()) return Promise.resolve();
     return pl.saveToFile({ filename: FE_FILE, content: JSON.stringify({ v: 1, mine: this.mine, out: this.out, claims: this.claims, yes: this.yes }) }).catch(function() {});
   }
   // ---------- fase 2: la llave del veto en el Keystore (FenixVeto.kt) ----------
@@ -503,6 +509,7 @@ export class FenixEntorno {
     });
     var best = Object.keys(groups).sort(function(x, y) { return groups[y].length - groups[x].length; })[0];
     var ep = best ? Number(best) : 1, att = best ? groups[best] : [];
+    await this.init(); // S-28: leído antes de escribir
     this.mine = await feBuildRecord(this._sign.bind(this), { nx: _nid(acc.nexoId), ep: ep, ts: Date.now(), n: n, old: { ik: oldIk, sk: oldSk },
       nw: { ik: nwIk, sk: nwSk }, t: acc.t || 1, att: att, ros: acc.ros || null });
     await this._save();

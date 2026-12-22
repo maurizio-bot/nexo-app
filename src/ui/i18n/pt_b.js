@@ -402,6 +402,7 @@ export default {
   lv_archive: "Arquivar",
   lv_unarchive: "Desarquivar",
   lv_box: "Arquivados",
+  ct_new_ready: "Novo contato · pronto para conversar",
   lv_box_title: "Arquivados · sem avisos. Toque na caixa para voltar",
   lv_swipe: "Tirar da lista",
   lv_swipe_go: "Solte para tirar",

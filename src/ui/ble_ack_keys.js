@@ -1,7 +1,7 @@
 import { e2eOuterAd, e1SendRetired } from '../vault/e2e_proto.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { _normId, _nxOf } from './ble_ack_shared.js';
-import { _netNx, _netHeld } from './ble_helpers.js'; // D1: con e1 la espera del pedido de clave también cuenta cuando el camino es internet
+import { _netHeld } from './ble_helpers.js'; // S-7: una clave en espera no se usa
 // Métodos de BleAckSystem: con QUÉ clave se cifra a un contacto y el pedido de su clave (kx) cuando falta.
 // Partido 14-12 (prueba TAMAÑO: ble_ack.js pasaba de 1.000 líneas con S2): movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase.
 
@@ -92,7 +92,10 @@ export const ackKeys = {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';
           e.e1 = self._e1Of(self._contactOf(deviceId, who));
-          if (wnx && self.ble && (!e.e1 || _netNx(deviceId)) && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx); // P6c: sin kx hasta que pase la espera (o llegue la clave)
+          // P6c: sin kx hasta que pase la espera (o llegue la clave). F-17 S1: la espera sube SIEMPRE que el pedido acaba sin clave, también con
+          // «e1» por Bluetooth (antes solo por internet, D1): el texto largo, el archivo y la bandeja no pasan por _e1Note (solo el texto corto
+          // en _doSend) y repetían kx + 5 s de sondeo + este registro en cada vuelta. Una línea por espera, no por llamada.
+          if (wnx && self.ble && typeof self.ble._kxWaitBump === 'function') e.kxWait = self.ble._kxWaitBump(wnx);
           console.warn('[E2E] Sin clave pública de ' + (who || self._resolveNexoId(deviceId)) + ': el mensaje queda pendiente');
           return reject(e);
         }

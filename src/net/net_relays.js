@@ -220,7 +220,9 @@ export const netRelays = {
     // F-17 S5: el que NO LLEGA A ABRIR (RELAY_NEVER_FAILS intentos seguidos) nunca sumaba flaps y se reintentaba sin fin: se aparta igual
     // que el inestable (misma espera creciente y misma condición: que queden otros abiertos). El propio y los puentes, como siempre.
     var never = !own && !r.gw && !stableFor && (r.fails || 0) >= RELAY_NEVER_FAILS;
-    if (((r.flapTimes || []).length >= RELAY_FLAP_MAX || never) && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) {
+    // Revisión F-17 S5: para el que no abre, «quedan otros» son relés REALES abiertos (los puentes Bluetooth no: sin internet propio y
+    // con 2 puentes, cada relé real quedaba apartado 5 → 30 min y al volver internet se seguía solo por puentes)
+    if (((r.flapTimes || []).length >= RELAY_FLAP_MAX && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) || (never && this._realOpenCount() >= RELAY_MIN_OTHERS)) {
       var pen = own ? OWN_FLAP_PENALTY_MS : RELAY_FLAP_PENALTY_MS;
       // 01-12 (diag. S24 3190 30-11: nostr.oxtr.dev «lo aparto ~5 min» una y otra vez; DECISIONES_30-11 §6.4, como NetBg.kt): cada
       // vez que se vuelve a apartar sin haber estado estable, la espera se dobla (5, 10, 20 min) hasta 30 min; un rato estable o un
@@ -248,14 +250,14 @@ export const netRelays = {
   // F-17 S5: la vuelta a primer plano reintenta ya todos los relés (como siempre) MENOS el apartado por no abrir, que sigue su espera
   // (antes se le ponía a cero en cada vuelta: un intento por vuelta, sin fin). Con pocos abiertos, también él.
   _retryNow() {
-    var self = this, few = self._openCount() < RELAY_MIN_OTHERS;
+    var self = this, few = self._realOpenCount() < RELAY_MIN_OTHERS; // reales: los puentes no cuentan
     self.relays.forEach(function(r) { if (!few && self._neverOpens(r)) return; r.retryAt = 0; r.backoff = 2000; });
   },
   // F-17 S5: el camino no se recorta: con menos de RELAY_MIN_OTHERS abiertos (en cada latido), al apartado por no abrir le toca pronto
   // (≤ RELAY_OFFLINE_RETRY_MS, no al instante: tras un cambio de red los demás reabren en ~1 s y no hace falta); si falla con pocos
   // abiertos, sigue con el reintento de siempre
   _neverSoon() {
-    var self = this, now = Date.now(); if (self._openCount() >= RELAY_MIN_OTHERS) return;
+    var self = this, now = Date.now(); if (self._realOpenCount() >= RELAY_MIN_OTHERS) return; // reales: los puentes no cuentan
     self.relays.forEach(function(r) { if (self._neverOpens(r) && !r.ws) r.retryAt = Math.min(r.retryAt || 0, now + RELAY_OFFLINE_RETRY_MS); });
   },
   // 3114 (dueño 15-11): con menos de RELAY_TARGET_OPEN relés sanos entre los de siempre y los de reserva en uso, entra el siguiente de
