@@ -14,33 +14,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.
-- Quien bloqueas ya no puede despertar tu teléfono.
-- Respaldo Fénix: con un solo contacto, te avisa si tu PIN es corto.
+- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
 </es-419>
 <it-IT>
-- Se la chiave di un contatto arriva da internet, i tuoi messaggi aspettano finché tocchi «Accetta e invia» o la rifiuti, anche nei gruppi.
-- Chi blocchi non può più svegliare il tuo telefono.
-- Backup Fénix: con un solo contatto, ti avvisa se il PIN è corto.
+- Il backup Fénix consuma molti meno dati: non rimanda più ai tuoi contatti le foto e i messaggi che già conservano.
 </it-IT>
 <en-US>
-- If a contact's key arrives over the internet, your messages wait until you tap “Accept and send” or reject it, in groups too.
-- People you block can no longer wake your phone.
-- Fénix backup: with only one contact, it warns you if your PIN is short.
+- Fénix backup uses far less data: it no longer resends your contacts the photos and messages they already keep.
 </en-US>
 <pt-BR>
-- Se a chave de um contato chega pela internet, suas mensagens esperam até você tocar em «Aceitar e enviar» ou recusá-la, também em grupos.
-- Quem você bloqueia não consegue mais acordar seu celular.
-- Backup Fénix: com um só contato, avisa se o seu PIN é curto.
+- O backup Fénix gasta muito menos dados: não reenvia mais aos seus contatos as fotos e mensagens que eles já guardam.
 </pt-BR>
 <fr-FR>
-- Si la clé d'un contact arrive par internet, vos messages attendent que vous touchiez « Accepter et envoyer » ou la refusiez, aussi en groupe.
-- Une personne bloquée ne peut plus réveiller votre téléphone.
-- Sauvegarde Fénix : avec un seul contact, elle vous avertit si votre PIN est court.
+- La sauvegarde Fénix consomme bien moins de données : elle ne renvoie plus à vos contacts les photos et messages qu'ils gardent déjà.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3642 (22-12-2026)
+- Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.
+- Quien bloqueas ya no puede despertar tu teléfono.
+- Respaldo Fénix: con un solo contacto, te avisa si tu PIN es corto.
 
 ### APK 3640 (22-12-2026)
 - Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.
