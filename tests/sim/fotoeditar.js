@@ -169,7 +169,7 @@ const SRC = path.join(buildDir, 'src');
     /r\.b64 = url\.substring/.test(cam) && /editBtn\.style\.display = r\.type === 'photo'/.test(cam) && zPe > zCam;
   const pk = fs.readFileSync(path.join(SRC, 'ui/pickers.js'), 'utf8'), vs = fs.readFileSync(path.join(SRC, 'ui/video_send.js'), 'utf8'), ec = fs.readFileSync(path.join(SRC, 'ui/estados_compose.js'), 'utf8');
   r.E15 = /\{ music: true \}\);/.test(gr) && /nf\.__nxPhoto/.test(gr) && /file\.__nxReady\) vMeta\.ready = true/.test(pk) && /if \(ready && blob\.size <= MAX_BLE_FILE_BYTES\)/.test(vs) &&
-    /id = 'estado-editar'/.test(ec) && /openPhotoEditor\(src, function\(nf\)/.test(ec) && /_pickVid\(nf\)/.test(ec) && /\}, \{ music: true \}\);/.test(ec) && !/openPhotoEditor\([^)]*music/.test(cam);
+    /id = 'estado-editar'/.test(ec) && /openPhotoEditor\(src, function\(nf\)/.test(ec) && /_pickVid\(nf(, true)?\)/.test(ec) && /\}, \{ music: true \}\);/.test(ec) && !/openPhotoEditor\([^)]*music/.test(cam);
   const ok = Object.keys(r).filter((k) => /^E\d+(_color)?$|^E_sin/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('FOTOEDITAR ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
