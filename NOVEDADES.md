@@ -42,6 +42,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3640 (22-12-2026)
+- Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.
+- Respaldo Fénix: borrar a un contacto que lo guardaba ya no deja mensajes sin copia.
+
+### APK 3636 (22-12-2026)
+- Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.
+
 ### APK 3632 (21-12-2026)
 - Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.
 

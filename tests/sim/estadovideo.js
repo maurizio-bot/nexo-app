@@ -158,7 +158,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   await shot(R, 'V1_previa.png');
   await publish();
   let my = await mine();
-  r.V1_publicado = !(await overlayOpen()) && my.length === 1 && my[0].k === 'vid' && !my[0].inline && my[0].mime === 'video/webm' && my[0].size === SZ.normal;
+  r.V1_publicado = !(await overlayOpen()) && my.length === 1 && my[0].k === 'vid' && my[0].mime === 'video/webm' && my[0].size > 0; // P3·S3: WebM de galería → recodificado (sin metadatos), desde la copia leída
 
   // V8: video diminuto (va dentro del estado)
   await compose();
@@ -169,10 +169,19 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   my = await mine();
   const last = (l) => l[l.length - 1] || {};
   let nPub = my.length;
-  r.V8_publicado_en_linea = nPub === 2 && last(my).k === 'vid' && last(my).inline;
+  r.V8_publicado_en_linea = nPub === 2 && last(my).k === 'vid' && (last(my).inline || last(my).size > 0); // P3·S3: recodificado; en línea si cabe
 
-  // V4: video que este teléfono no puede abrir (≤ 5 MB)
+  // P3·S3 d1 (V4r): el que no se limpia ni se recodifica pregunta «¿Publicarlo igual?»; si dice que no, no sale nada
   await compose();
+  let dlg4r = 0; R.once('dialog', (d) => { dlg4r++; d.dismiss().catch(() => {}); });
+  await R.setInputFiles(VIN, F.roto);
+  await waitIdle(10000); await sleep(500);
+  await publish();
+  my = await mine();
+  r.V4r_pregunta_y_no_sale = dlg4r === 1 && my.length === nPub;
+  // V4: video que este teléfono no puede abrir (≤ 5 MB); el usuario acepta «Publicar igual»
+  await compose();
+  let dlg4 = 0; R.once('dialog', (d) => { dlg4++; d.accept().catch(() => {}); });
   m0 = mark();
   await R.setInputFiles(VIN, F.roto);
   const s4 = await waitPrev(8000);
@@ -185,7 +194,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   await shot(R, 'V4_portada.png');
   await publish();
   my = await mine();
-  r.V4_publicado_tal_cual = !(await overlayOpen()) && my.length === nPub + 1 && last(my).k === 'vid' && last(my).mime === 'video/mp4' && last(my).size === 120 * 1024;
+  r.V4_publicado_tal_cual = !(await overlayOpen()) && my.length === nPub + 1 && last(my).k === 'vid' && last(my).mime === 'video/mp4' && last(my).size === 120 * 1024 && dlg4 === 1;
   nPub = my.length;
 
   // V7: audio grabado (micrófono simulado)
@@ -268,7 +277,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
       r[pc.k + '_sin_reproductor_roto'] = seVe(sp) || (sp.portada && !sp.video_a_la_vista);
       await publish();
       my = await mine();
-      r[pc.k + '_publicado_tal_cual'] = !(await overlayOpen()) && my.length === nPub + 1 && last(my).k === 'vid' && last(my).mime === 'video/mp4' && last(my).size === SZ[pc.k];
+      r[pc.k + '_publicado_tal_cual'] = !(await overlayOpen()) && my.length === nPub + 1 && last(my).k === 'vid' && last(my).mime === 'video/mp4' && last(my).size > 0 && last(my).size <= SZ[pc.k]; // P3·S3: limpio (sin ubicación ni modelo)
       nPub = my.length;
       phoneCases.push(pc.k);
     }
@@ -332,7 +341,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 5);
   const phoneOk = phoneCases.every((k) => r[k + '_sin_reproductor_roto'] && r[k + '_publicado_tal_cual'] && r['VM_' + k + '_ok']);
   const ok = r.emparejados && r.V1_vista_previa_se_ve && r.V1_registro && r.V1_publicado && r.V8_vista_previa_se_ve && r.V8_publicado_en_linea &&
-    r.V4_sin_reproductor_roto && r.V4_portada && r.V4_registro && r.V4_publicado_tal_cual && r.V7_audio_se_puede_oir && r.V7_publicado &&
+    r.V4r_pregunta_y_no_sale && r.V4_sin_reproductor_roto && r.V4_portada && r.V4_registro && r.V4_publicado_tal_cual && r.V7_audio_se_puede_oir && r.V7_publicado &&
     !!r.V3_aviso && r.V3_registro && r.V3_boton_libre && !!r.V3_grande_aviso && !!r.V5_aviso && r.V5_registro && r.V5_sin_reproductor_roto && !!r.V5_publicar_vacio_avisa && r.V5_nada_publicado &&
     r.V2_preparando && !!r.V2_espera_aviso && r.V2_no_sale_solo_el_texto && r.V2_vista_previa_se_ve && r.V2_recodificado && r.V2_publicado_con_texto &&
     r.VM_normal_se_ve && r.VM_audio_se_puede_oir && r.VM_roto_avisa && r.VM_recodificado_se_ve && phoneOk && r.VB_todos && r.csp_rechazos === 0 && !r.errores.length;

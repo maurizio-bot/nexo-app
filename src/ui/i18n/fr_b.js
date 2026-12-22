@@ -767,6 +767,7 @@ export default {
   prof_photoq_alta: "Haute",
   prof_photoq_ahorro: "Économie de données",
   vis_off_aviso: "Service désactivé : app fermée, vous ne recevez pas de messages tant que vous n'ouvrez pas Nexbeat ou ne le réactivez pas.",
+  est_vid_crudo: "Impossible de retirer la position et le modèle du téléphone de cette vidéo : elle peut les contenir. La publier quand même ?",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "Impossible de lire tes données enregistrées",
   lock_atrest_lost_body: "La clé qui chiffre les données enregistrées sur ce téléphone a été perdue. Tant que tu n'as pas choisi, les nouveaux messages s'affichent mais ne sont pas enregistrés sur le téléphone. Tu peux réessayer ou recommencer ; si tu recommences, ce qui était enregistré avant deviendra illisible.",

@@ -49,7 +49,7 @@ export function _hdBpsFor(durSec, targetBytes) {
 export function _makeVideoPreview(blob, knownDuration, opts) {
   opts = opts || {};
   var rep = (opts.report && typeof opts.report === 'object') ? opts.report : (opts.report = {});
-  var lim = { maxSeconds: PREVIEW_MAX_SECONDS, previewSide: PREVIEW_MAX_SIDE, hdSide: HD_MAX_SIDE, hdDirectBytes: HD_DIRECT_MAX_BYTES, hdReencodeBps: HD_REENCODE_BPS, hdTargetBytes: opts.hdTargetBytes || 0 };
+  var lim = { maxSeconds: PREVIEW_MAX_SECONDS, previewSide: PREVIEW_MAX_SIDE, hdSide: HD_MAX_SIDE, hdDirectBytes: HD_DIRECT_MAX_BYTES, hdReencodeBps: HD_REENCODE_BPS, hdTargetBytes: opts.hdTargetBytes || 0, anySize: !!opts.anySize };
   return nativePreview(blob, knownDuration, lim, rep).then(function(n) {
     if (n && n.res) return n.res;
     return _makeVideoPreviewCanvas(blob, knownDuration, opts).then(function(res) {
@@ -150,7 +150,8 @@ function _makeVideoPreviewCanvas(blob, knownDuration, opts) {
           rec.onstop = function() {
             out = new Blob(parts, { type: (rec.mimeType || mime || 'video/webm').split(';')[0] });
             log('Previa ' + cw + 'x' + ch + ' ' + Math.round(out.size / 1024) + ' KB (original ' + Math.round(blob.size / 1024) + ' KB), miniatura ' + (thumb ? 'sí' : 'no'));
-            if (!(out.size > 0 && out.size < blob.size * 0.8)) return finish(null, 'la previa no es más pequeña (' + Math.round(out.size / 1024) + ' KB)');
+            // P3·S3: con opts.anySize (video chico de galería que no se pudo limpiar) vale aunque no sea más chica: sale sin metadatos
+            if (!(out.size > 0 && (opts.anySize || out.size < blob.size * 0.8))) return finish(null, 'la previa no es más pequeña (' + Math.round(out.size / 1024) + ' KB)');
             out.thumb = thumb;
             stopped();
           };

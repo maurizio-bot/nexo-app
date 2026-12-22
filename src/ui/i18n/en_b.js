@@ -766,6 +766,7 @@ export default {
   prof_photoq_alta: "High",
   prof_photoq_ahorro: "Data saver",
   vis_off_aviso: "Service off: with the app closed you won't get messages until you open Nexbeat or turn it on.",
+  est_vid_crudo: "Couldn't remove the location and phone model from this video: it may contain them. Post it anyway?",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "Your saved data can't be read",
   lock_atrest_lost_body: "The key that encrypts the data saved on this phone was lost. Until you choose, new messages are shown but not saved on the phone. You can retry or start over; if you start over, what was saved before will become unreadable.",

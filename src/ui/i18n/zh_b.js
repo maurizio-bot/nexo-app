@@ -767,6 +767,7 @@ export default {
   prof_photoq_alta: "高",
   prof_photoq_ahorro: "省流量",
   vis_off_aviso: "服务已关闭：应用关闭时，在你打开 Nexbeat 或重新开启前不会收到消息。",
+  est_vid_crudo: "无法从该视频中移除位置和手机型号信息：视频可能仍包含它们。仍要发布吗？",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "无法读取已保存的数据",
   lock_atrest_lost_body: "用于加密此手机上已保存数据的密钥已丢失。在你做出选择之前，新消息会显示但不会保存在手机上。你可以重试或重新开始；如果重新开始，之前保存的内容将无法读取。",

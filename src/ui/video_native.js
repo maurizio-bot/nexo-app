@@ -90,7 +90,7 @@ export function nativePreview(blob, knownDuration, lim, rep) {
     return Promise.all([cleanVideoBlob(blobOfB64(prev, 'video/mp4')), o.hd && o.hd.data ? cleanVideoBlob(blobOfB64(o.hd.data, 'video/mp4')) : Promise.resolve(undefined)]).then(function(c) {
       if (!c[0] || c[1] === null) throw { code: 'META_NO_LIMPIA' };
       var out = c[0];
-      if (!(out.size > 0 && out.size < blob.size * 0.8)) throw { code: 'NO_MAS_CHICA' };
+      if (!(out.size > 0 && (lim.anySize || out.size < blob.size * 0.8))) throw { code: 'NO_MAS_CHICA' }; // P3·S3: anySize = chico sin limpiar
       out.thumb = r.thumb || null;
       if (c[1] && c[1].size > 0 && c[1].size < blob.size * 0.9) out.hd = c[1];
       return { res: out };

@@ -97,6 +97,7 @@ export var fenixArchivoMixin = {
       else if (c === 'msgs') { delete roto.msgs; self.msgs = { v: 1, lastTs: Date.now(), recent: [], segs: [], lastSegAt: Date.now() }; }
       else delete roto[c];
     });
+    self._fxMigrarKv(); // S-15c
     if (self.state && self._ks) {
       // S7b · P-18: como mucho 1 anterior. Más solo si algún segmento puede seguir cifrado con ellas (copias de antes del arreglo, o un
       // re-cifrado que no terminó): entonces segPend y se sueltan cuando _segRecifrar los pasa a la llave vigente
@@ -118,16 +119,17 @@ export var fenixArchivoMixin = {
   async _fxGuardar(c) {
     if (this.roto && this.roto[c]) { if (!this._rotoLog) { this._rotoLog = 1; console.warn('[FENIX] ' + c + ' congelado: no se guarda (no se pisa el archivo que no se pudo leer)'); } return false; }
     var o = c === 'pz' ? this.pz : this[c];
-    if (c === 'state' && o && o.k) { this._fxPodar(o); await this._fxLlaves(o); }
+    if (c === 'state' && o && o.k) { this._fxPodar(o, await this._fxNecesarias((o.oldKs || []).slice(1))); await this._fxLlaves(o); }
     return fxGuardarJson(this._fxFiles[c], o, _firma(c, o));
   },
   // S7b · P-18: en el estado, 1 llave anterior (más solo mientras quede un segmento cifrado con ellas: segPend) y, pasado FX_OLDK_TTL
   // desde la rotación, ninguna. Antes se juntaban hasta 8 (16 en el archivo) para siempre: una época vieja comprometida abría todas.
-  _fxPodar(s) {
+  // nec (S-15c): las más viejas que aún abren un segmento guardado por un guardián (el re-cifrado no le ha llegado)
+  _fxPodar(s, nec) {
     if (!s.oldKs || !s.oldKs.length) { delete s.oldKs; delete s.oldAt; return; }
     if (!s.oldAt) s.oldAt = Date.now(); // (estado de antes del arreglo: el plazo empieza ahora)
     var keep = s.segPend ? 8 : Date.now() - s.oldAt > FX_OLDK_TTL ? 0 : 1;
-    if (s.oldKs.length > keep) s.oldKs = s.oldKs.slice(0, keep);
+    if (s.oldKs.length > keep) s.oldKs = s.oldKs.filter(function(k, i) { return i < keep || (keep && nec && nec.indexOf(k) >= 0); }).slice(0, 8);
     if (!s.oldKs.length) { delete s.oldKs; delete s.oldAt; }
   },
   // El archivo de llaves guarda las MISMAS que el estado (la vigente y las anteriores que aún sirven), no un acumulado

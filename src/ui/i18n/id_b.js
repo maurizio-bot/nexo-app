@@ -767,6 +767,7 @@ export default {
   prof_photoq_alta: "Tinggi",
   prof_photoq_ahorro: "Hemat data",
   vis_off_aviso: "Layanan mati: saat aplikasi tertutup Anda tidak menerima pesan sampai membuka Nexbeat atau menyalakannya.",
+  est_vid_crudo: "Lokasi dan model ponsel tidak bisa dihapus dari video ini: mungkin masih ada. Tetap posting?",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "Data tersimpanmu tidak bisa dibaca",
   lock_atrest_lost_body: "Kunci yang mengenkripsi data tersimpan di ponsel ini hilang. Sampai kamu memilih, pesan baru tampil tapi tidak disimpan di ponsel. Kamu bisa mencoba lagi atau mulai dari awal; jika mulai dari awal, data yang tersimpan sebelumnya tidak bisa dibaca lagi.",

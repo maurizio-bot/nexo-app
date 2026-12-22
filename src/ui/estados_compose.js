@@ -2,6 +2,7 @@ import { _overlay, _blobUrl, _b64Of, MAX_LEN, makeStatusImage, _validImg, _bigOf
 import { t } from './i18n.js';
 import { openPhotoEditor } from './photo_edit.js';
 import { _b64ToBlob, _blobToB64, _makeVideoPreview } from './video_tools.js';
+import { estadoVideoLimpio } from './video_clean.js';
 // estados.js — publicar un estado (la ventana «Mi estado»: texto, foto, audio grabado y video elegido).
 // Reestructuración 17-11: movido TAL CUAL desde estados.js (solo declaraciones; lo que se ejecuta al arrancar sigue allí, en su orden).
 // Tipo de un video elegido (si el selector no lo da, por la extensión); '' si no se sabe
@@ -56,7 +57,7 @@ function _compose() {
     var src = picked.file; if (!src) return;
     openPhotoEditor(src, function(nf) {
       if (!o.isConnected) return;
-      if (String(nf.type || '').indexOf('video') === 0) { _pickVid(nf); return; }
+      if (String(nf.type || '').indexOf('video') === 0) { _pickVid(nf, true); return; } // P3·S3 d4: nace de nuestro codificador
       _useImg(nf);
     }, { music: true });
   });
@@ -168,14 +169,22 @@ function _compose() {
     _toast(t('est_vid_read_fail', 'No se pudo leer el video: vuelve a elegirlo'));
   }
   vfin.addEventListener('change', function() { var f = vfin.files && vfin.files[0]; if (f) _pickVid(f); });
-  function _pickVid(f) {
+  function _pickVid(f, propio) {
     var vt = _vidMime(f), desc = (vt || f.type || '?') + ', ' + Math.round(f.size / 1024) + ' KB';
     _busy(true);
-    // 3032: un video de hasta 5 MB va tal cual (sin recomprimir); más grande, se recodifica.
+    // 3032: un video de hasta 5 MB va sin recomprimir; más grande, se recodifica.
     // 3200: se lee entero al elegirlo (y se avisa si no se deja leer: antes no pasaba nada); la previa sale de esa copia
+    // P3·S3 (#3): el de la galería, antes LIMPIO (sin ubicación ni modelo, como el chat); si no se puede limpiar, se recodifica
     if (vt && f.size && f.size <= BIG_MAX) {
+      // P3·S3 (rojo #3563): la copia leída al elegirlo sigue para recodificar o «Publicar igual» (el File de la galería puede
+      // dejar de leerse al segundo: 3200)
+      var copia = null;
       _readBytes(f).then(function(buf) {
-        var blob = new Blob([buf], { type: vt });
+        try { copia = new File([buf], f.name || 'video', { type: vt, lastModified: f.lastModified }); } catch (e) { copia = new Blob([buf], { type: vt }); copia.name = f.name; }
+        return estadoVideoLimpio(new Blob([buf], { type: vt }), propio);
+      }).then(function(lim) {
+        if (!lim || !lim.blob) { _recode(copia || f, vt, desc, true); return; }
+        var blob = lim.blob;
         return _blobToB64(blob).then(function(b64) {
           _busy(false);
           var dv = 'data:' + vt + ';base64,' + b64;
@@ -185,6 +194,19 @@ function _compose() {
       }).catch(function(e) { _busy(false); _readFail(e, desc); });
       return;
     }
+    _recode(f, vt, desc, false);
+  }
+  // P3·S3 d1: el de galería que no se pudo limpiar ni recodificar: aviso visible y decide el usuario (FOCO 0; por defecto, no sale)
+  function _crudoSiQuiere(f, vt, desc) {
+    _busy(false);
+    var ok = false; try { ok = window.confirm(t('est_vid_crudo', 'No se pudo quitar la ubicación ni el modelo del teléfono de este video: puede llevarlos. ¿Publicarlo igual?')) === true; } catch (e) { ok = false; }
+    if (!ok) { console.log('[VIDEO] Estado: video sin limpiar no publicado (' + desc + ')'); return; } // i18n-ok
+    _readBytes(f).then(function(buf) {
+      var blob = new Blob([buf], { type: vt });
+      return _blobToB64(blob).then(function(b64) { var dv = 'data:' + vt + ';base64,' + b64; if (_validVid(dv) || _bigOf(dv)) _useVid(dv, vt, blob, { desc: desc + ' (sin limpiar, aceptado)', name: f.name, size: f.size }); }); // i18n-ok
+    }).catch(function(e) { _readFail(e, desc); });
+  }
+  function _recode(f, vt, desc, chico) {
     var mk = (typeof window.NEXO_makeVideoPreview === 'function') ? window.NEXO_makeVideoPreview : _makeVideoPreview;
     // 3035 (dueño 13-11: videos de otras apps, tipo TikTok): más de 5 MB → se recodifica en 720p con el bitrate justo para
     // caber (VID_HD_TARGET); si ese HD no sale o no cabe, la previa liviana de siempre.
@@ -192,11 +214,12 @@ function _compose() {
     // códec que su WebView no trae), se dice qué hacer y queda en el registro con su tipo, tamaño, duración y código
     _readBytes(f.slice(0, 64)).then(function() {
       var rep = {};
-      return Promise.resolve(mk(f, undefined, { hdTargetBytes: VID_HD_TARGET, report: rep })).then(function(res) {
+      return Promise.resolve(mk(f, undefined, { hdTargetBytes: VID_HD_TARGET, report: rep, anySize: !!chico })).then(function(res) {
         if (!res || res.tooLong || !res.size) {
           _busy(false);
           if (res && res.tooLong) { _toast(t('est_vid_too_long', 'El video es muy largo para un estado')); return; }
           console.warn('[VIDEO] Estado: no se pudo preparar el video elegido (' + desc + ', duración ' + (rep.dur ? Math.round(rep.dur * 10) / 10 + ' s' : 'desconocida') + (rep.code ? ', código ' + rep.code + (rep.msg ? ': ' + rep.msg : '') : '') + '; ' + (rep.why || '?') + ')');
+          if (chico) { _crudoSiQuiere(f, vt, desc); return; }
           _toast(t('est_vid_cant_prepare', 'Este video no se puede preparar en tu teléfono: elige uno más corto o más ligero (máx. 5 MB) y se publicará tal cual.'));
           return;
         }

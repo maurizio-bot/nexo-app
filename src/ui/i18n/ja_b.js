@@ -767,6 +767,7 @@ export default {
   prof_photoq_alta: "高画質",
   prof_photoq_ahorro: "データ節約",
   vis_off_aviso: "サービスはオフです：アプリを閉じている間は、Nexbeat を開くかオンにするまでメッセージを受信しません。",
+  est_vid_crudo: "この動画から位置情報と端末モデルを削除できませんでした。含まれている可能性があります。それでも投稿しますか？",
   // P7·S-4 a2: «DEK perdida» (app_lock.js)
   lock_atrest_lost_title: "保存したデータを読み込めません",
   lock_atrest_lost_body: "この端末に保存されたデータを暗号化している鍵が失われました。選ぶまでの間、新しいメッセージは表示されますが端末には保存されません。再試行するか、最初からやり直せます。やり直すと、以前保存した内容は読めなくなります。",

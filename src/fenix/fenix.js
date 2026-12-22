@@ -319,7 +319,7 @@ export class Fenix {
     if (this._assign(el)) changed = true;
     if (changed) await this._saveState();
     if (s.segPend && !this.roto.msgs) await this._segRecifrar(); // S7b · P-18: tras rotar, los segmentos a la llave vigente
-    if (!this.roto.msgs) await this._msgTick(el); // (los segmentos que no se pudieron leer, intactos hasta poder leerlos)
+    if (!this.roto.msgs) { await this._segRehacer(); await this._fxSoltar(); await this._msgTick(el); } // (los segmentos que no se pudieron leer, intactos hasta poder leerlos)
     // Entregas, pingeos y aviso a los perdidos que vuelven
     var list = Object.keys(s.nodes);
     for (var i = 0; i < list.length; i++) {
@@ -406,7 +406,7 @@ export class Fenix {
       if (!nd.lost) nd.ep = -1;
     });
     // S7b · P-18: solo la llave anterior (las más viejas, solo mientras quede un segmento cifrado con ellas: segPend → _segRecifrar)
-    if (s.k) { s.oldKs = [s.k].concat(s.segPend ? (s.oldKs || []) : []).filter(function(k, i, a) { return a.indexOf(k) === i; }).slice(0, 8); s.oldAt = now; }
+    if (s.k) { s.oldKs = [s.k].concat(s.segPend ? (s.oldKs || []) : await this._fxNecesarias(s.oldKs)).filter(function(k, i, a) { return a.indexOf(k) === i; }).slice(0, 8); s.oldAt = now; }
     if (this.roto.msgs || (this.msgs && this.msgs.segs && this.msgs.segs.length)) s.segPend = true;
     s.op = (tr.pin && this.pz && this.pz.op && this.pz.op.kid) || null; // seguridad 07-12: con qué alta del guardián va K_pin
     if (tr.pin && !this.pz) s.redo = 'falta el PIN de Fénix';
@@ -450,7 +450,7 @@ export class Fenix {
     var nodes = {};
     Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
     acc.nodes = nodes; acc.n = s.n; acc.t = s.t; acc.ts = now;
-    if (s.oldKs && s.oldKs.length) acc.ks = s.oldKs; // fase 3: llaves anteriores (los segmentos de mensajes hechos con ellas se recuperan igual)
+    s.accKs = (s.oldKs || []).length; if (s.accKs) acc.ks = s.oldKs; // fase 3: llaves anteriores (los segmentos de mensajes hechos con ellas se recuperan igual)
     if (this.ent) await this.ent.decorateAccount(acc); // 3148: sin llaves privadas y con la lista de guardianes firmada
     var ep = (s.ep || 0) + 1;
     var key = await _subtle().importKey('raw', _unhex(s.k), 'AES-GCM', false, ['encrypt']);
@@ -586,13 +586,13 @@ export class Fenix {
     // 07-12 (A3): el guardián tiene una copia MÁS NUEVA que la mía (mi estado volvió atrás: su copia de respaldo, o rehecho desde cero):
     // rechazaría para siempre lo que le mando. Salto por encima de su versión y se rehace la copia para todos
     var gep = Number(p.ep) || 0;
-    if (gep > (s.ep || 0) && gep < (s.ep || 0) + 1000000) {
+    var expect = await _sha(p.n + '|' + s.shares[node.idx - 1] + '|' + s.bh); // S-15c: o la MISMA versión con otro contenido (el estado rehecho llegó justo a su número): lo ignoraba para siempre
+    if ((gep > 0 && gep === s.ep && !p.miss && typeof p.pr === 'string' && p.pr !== expect) || (gep > (s.ep || 0) && gep < (s.ep || 0) + 1000000)) {
       console.warn('[FENIX] ' + from + ' tiene la copia v' + gep + ' y yo voy por la v' + s.ep + ': salto a una versión nueva');
       s.ep = gep; s.blob = null; s.accHash = null; node.ep = -1;
       await this._saveState();
       return;
     }
-    var expect = await _sha(p.n + '|' + s.shares[node.idx - 1] + '|' + s.bh);
     if (!p.miss && p.pr === expect) {
       node.lastProof = Date.now();
       console.log('[FENIX] Pingeo: ' + from + ' conserva el fragmento ' + node.idx);
@@ -694,7 +694,7 @@ export class Fenix {
           // Fase 3: el contenido (foto, voz, previa de vídeo, archivo pequeño) va aparte de los textos: cada uno una vez
           // (medDone), de los últimos 30 días; si aún no está en disco, se mira en la próxima vuelta
           if (m.msgId && MED_TYPES[m.attachmentType] && !(m.attachmentMeta && m.attachmentMeta.big) && (m.attachmentRef || m.attachmentPayload) &&
-            !(M.medDone && M.medDone[m.msgId]) && ts > now - 30 * DAY) medFresh.push({ c: cnx, m: m });
+            !(M.medDone && M.medDone[m.msgId]) && (ts > now - 30 * DAY || (M.rehMed && M.rehMed[m.msgId]))) medFresh.push({ c: cnx, m: m });
           if (!m.msgId || ts <= since || recent[m.msgId] || (!m.content && !m.text && !m.attachmentType)) return;
           fresh.push({ c: cnx, m: self._slim(m) });
         });
@@ -755,7 +755,7 @@ export class Fenix {
     }
   }
 
-  async _newSeg(part) {
+  async _newSeg(part, ts) { // ts (S-15c): la hora de lo que lleva, si es de antes (_segRehacer)
     var M = this.msgs, now = Date.now();
     var id = 's' + now.toString(36) + _hex(_rand(3));
     var plain = { v: 1, o: this.me(), id: id, ts: now, items: part };
@@ -764,7 +764,7 @@ export class Fenix {
     var ct = new Uint8Array(await _subtle().encrypt({ name: 'AES-GCM', iv: iv, additionalData: _aad(this.me(), 'seg:' + id) }, key, _utf8(JSON.stringify(plain))));
     var blob = new Uint8Array(12 + ct.length); blob.set(iv); blob.set(ct, 12);
     var b64 = _b64(blob);
-    M.segs.push({ id: id, ts: now, n: part.length, blob: b64, bh: await _sha(b64), holders: {} });
+    M.segs.push({ id: id, ts: ts || now, n: part.length, blob: b64, bh: await _sha(b64), holders: {} }); if (ts) M.segs.sort(function(a, b) { return a.ts - b.ts; });
     var maxTs = Math.max.apply(null, part.map(function(x) { return x.m.timestamp || 0; }));
     M.lastTs = Math.max(M.lastTs || 0, maxTs);
     M.recent = part.filter(function(x) { return (x.m.timestamp || 0) > M.lastTs - 600000; }).map(function(x) { return x.m.msgId; }).concat(M.recent || []).slice(0, 500);
@@ -784,7 +784,7 @@ export class Fenix {
     if (M.medDone[m.msgId]) return false;
     var payload = m.attachmentPayload || (m.attachmentRef ? await vaultLoadFile(m.attachmentRef) : null);
     if (!payload || typeof payload !== 'string' || payload.length <= 4) return false; // aún no está (o es un archivo grande)
-    M.medDone[m.msgId] = now;
+    M.medDone[m.msgId] = now; if (M.rehMed) delete M.rehMed[m.msgId];
     var ids = Object.keys(M.medDone);
     if (ids.length > 6000) ids.sort(function(a, b) { return M.medDone[a] - M.medDone[b]; }).slice(0, ids.length - 5000).forEach(function(k) { delete M.medDone[k]; });
     if (payload.length > cfg.medItemMax) { console.log('[FENIX] ' + m.msgId + ': demasiado grande para respaldarlo (' + Math.round(payload.length / 1024) + ' KB)'); return true; }
@@ -818,7 +818,7 @@ export class Fenix {
     if (g.med) payload.med = 1;
     try {
       await self.ble.ackSystem.sendFile(dev, 'fxs_' + g.id + '_' + _hex(_rand(2)), _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (g.holders[nx]) { g.holders[nx].ok = true; g.holders[nx].proofAt = Date.now(); }
+      if (g.holders[nx]) { g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();
@@ -835,12 +835,12 @@ export class Fenix {
     var hs = this._segsOf(from);
     if (!hs.length || !ping || ping.nx !== from) return;
     var miss = Array.isArray(p.sm) ? p.sm.map(String) : [];
-    var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; });
+    var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; }), bhs = hs.map(function(g) { return g.bh; });
     var ok = typeof p.sp === 'string' && p.sp === await _sha(p.n + '|' + have.map(function(g) { return g.bh; }).join('|'));
     var now = Date.now();
-    hs.forEach(function(g) {
-      var h = g.holders[from];
-      if (ok && miss.indexOf(g.id) < 0) h.proofAt = now;
+    hs.forEach(function(g, i) {
+      var h = g.holders[from]; if (!h) return;
+      if (ok && miss.indexOf(g.id) < 0 && g.bh === bhs[i]) { h.proofAt = now; h.ok = true; } // (probó que tiene el de ahora)
       else h.ok = false; // le falta (o no lo prueba): se le vuelve a entregar
     });
     if (typeof p.sp === 'string') console.log('[FENIX] Pingeo: ' + from + ' conserva ' + (ok ? hs.length - miss.length : 0) + ' de ' + hs.length + ' segmentos de mensajes');
@@ -916,8 +916,8 @@ export class Fenix {
         meds.push(plain);
         var gm = M.segs.filter(function(s) { return s.id === it.id; })[0];
         if (!gm) { await _save(_medFile(it.id), it.blob); gm = { id: it.id, ts: Number(it.ts) || Date.now(), n: 1, med: 1, ref: _medFile(it.id), size: it.blob.length, bh: await _sha(it.blob), holders: {} }; M.segs.push(gm); }
-        gm.holders[from] = { at: Date.now(), ok: true, proofAt: Date.now() };
-        (M.medDone = M.medDone || {})[plain.msgId] = Date.now();
+        this._segVuelve(gm, from, await _sha(it.blob));
+        (M.medDone = M.medDone || {})[plain.msgId] = gm.ts; // (la hora de su segmento: _segMuertos)
         continue;
       }
       if (!plain || plain.id !== it.id || !Array.isArray(plain.items)) continue;
@@ -926,7 +926,7 @@ export class Fenix {
       // Se sigue cuidando: el que lo devolvió lo tiene
       var g = M.segs.filter(function(s) { return s.id === it.id; })[0];
       if (!g) { g = { id: it.id, ts: Number(it.ts) || Date.now(), n: plain.items.length, blob: it.blob, bh: await _sha(it.blob), holders: {} }; M.segs.push(g); }
-      g.holders[from] = { at: Date.now(), ok: true, proofAt: Date.now() };
+      this._segVuelve(g, from, await _sha(it.blob));
       M.lastTs = Math.max(M.lastTs || 0, Math.max.apply(null, plain.items.map(function(x) { return (x.m && x.m.timestamp) || 0; })));
     }
     M.segs.sort(function(a, b) { return a.ts - b.ts; });
