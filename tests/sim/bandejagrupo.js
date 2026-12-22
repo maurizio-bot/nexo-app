@@ -3,6 +3,8 @@
 //  1) Qué entra (pura): la copia de un mensaje de grupo sí; lo interno del grupo (gs), las acciones (nexo_act) y lo oculto 1 a 1, no.
 //  2) A sin internet escribe en el grupo y CIERRA la app: el nativo lo sube → B lo tiene en el grupo SIN que A abra; al abrir A, una copia.
 //  3) Lo del grupo que ya salió con la app abierta no se entrega a la bandeja al ocultarse (no se manda dos veces).
+//  4) Lo borrado antes de salir no sale: fuera de la bandeja y del chat del miembro.
+//  5) Con la bandeja llena de copias de grupo (tope 100) los textos 1 a 1 entran igual.
 // Uso: node bandejagrupo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -108,6 +110,30 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrupo
   r.bandeja_s = await waitFor(() => cola().length === 1, 12000);
   const env = cola().length ? JSON.parse(cola()[0].p) : null;
   r.bandeja_bien = !!env && cola()[0].nx === idB && cola()[0].id === mid + '_' + idB.substring(2) && env.g === gid && !env.q && cola()[0].p.indexOf('GRUPO-') < 0;
+  // 4) lo que se borra antes de salir no sale: ni la copia en la bandeja ni la del chat del miembro
+  A.setActive(true); corta();
+  A.win.NEXO_openGroupChat(gid); await sleep(800);
+  const borrado = A.win.NEXO_sendGroupText(gid, JSON.stringify({ type: 'nexo_txt', t: 'GRUPO-borrado' }), 'x'), copia = borrado + '_' + idB.substring(2);
+  await sleep(1500); A.setActive(false); corta();
+  r.borrado_entra_s = await waitFor(() => cola().some((x) => x.id === copia), 12000);
+  A.setActive(true); corta();
+  const el = A.win.document.querySelector('.message[data-msg-id="' + borrado + '"]');
+  r.abre_grupo = !!el;
+  if (el) el.dispatchEvent(new A.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+  await waitFor(() => A.win.document.querySelector('.mm-del-me'), 5000); click(A.win, A.win.document.querySelector('.mm-del-me'));
+  await sleep(1500); A.setActive(false); corta(); await sleep(2500);
+  r.borrado_del_chat = !(await A.win.vaultLoadMessages(gid)).some((m) => m.msgId === borrado);
+  r.borrado_no_sale = cola().every((x) => x.id !== copia) && !(await A.win.vaultLoadMessages(idB)).some((m) => m.msgId === copia);
+  // 5) un grupo grande no deja fuera los textos 1 a 1: 100 copias de grupo pendientes y, después, un texto a un contacto
+  const muchos = Array.from({ length: 100 }, (_, i) => 'gm' + (1766400000000 + i) + 'abcdef_' + idB.substring(2)), solo = 'solo' + Date.now();
+  for (const id of muchos) await A.win.vaultAppendMessage(idB, { msgId: id, messageId: id, contactNexoId: idB, _own: true, hidden: true, status: 'pending', timestamp: Date.now(), seq: 1, content: JSON.stringify({ type: 'nexo_grp', g: gid, n: 'Familia', m: [], i: id.split('_')[0], c: JSON.stringify(txt) }) });
+  await A.win.vaultAppendMessage(idB, { msgId: solo, messageId: solo, contactNexoId: idB, _own: true, status: 'pending', timestamp: Date.now(), seq: 1, content: 'uno a uno' });
+  A.setActive(true); corta(); await sleep(300); A.setActive(false); corta();
+  r.lleno_s = await waitFor(() => cola().length >= 100, 20000);
+  r.uno_a_uno_dentro = cola().some((x) => x.id === solo);
+  for (const id of muchos.concat(solo)) await A.win.vaultDeleteMessage(idB, id);
+  A.setActive(true); corta(); await sleep(300); A.setActive(false); corta();
+  r.vuelve_a_uno_s = await waitFor(() => cola().length === 1, 15000);
   await sleep(1500);
   A.win.close(); nA.destroyActivity(); await sleep(2000);
   r.contraprueba_B_no_lo_tiene = (await enB('GRUPO-cerrada')) === 0;
@@ -120,8 +146,8 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrupo
   r.una_copia = (await enB('GRUPO-cerrada')) === 1;
   r.contenido_en_registros = logs.filter((l) => /GRUPO-/.test(l)).length;
 
-  r.fallan = ['entra_copia_de_grupo', 'no_entra_lo_demas', 'en_linea_por_internet', 'abierta_no_va_a_la_bandeja', 'sin_internet', 'bandeja_bien', 'contraprueba_B_no_lo_tiene', 'nativo_publica', 'una_copia'].filter((k) => r[k] !== true)
-    .concat(['abierta_llega_s', 'bandeja_s', 'llega_con_A_cerrada_s', 'confirmado_al_abrir_s'].filter((k) => r[k] === null || r[k] === undefined));
+  r.fallan = ['entra_copia_de_grupo', 'no_entra_lo_demas', 'en_linea_por_internet', 'abierta_no_va_a_la_bandeja', 'sin_internet', 'bandeja_bien', 'contraprueba_B_no_lo_tiene', 'nativo_publica', 'una_copia', 'abre_grupo', 'borrado_del_chat', 'borrado_no_sale', 'uno_a_uno_dentro'].filter((k) => r[k] !== true)
+    .concat(['lleno_s', 'vuelve_a_uno_s', 'borrado_entra_s', 'abierta_llega_s', 'bandeja_s', 'llega_con_A_cerrada_s', 'confirmado_al_abrir_s'].filter((k) => r[k] === null || r[k] === undefined));
   if (r.contenido_en_registros) r.fallan.push('contenido_en_registros');
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('BANDEJAGRUPO ' + JSON.stringify(r)); save();
