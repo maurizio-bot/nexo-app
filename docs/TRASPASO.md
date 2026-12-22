@@ -8,10 +8,11 @@
 - Decisión pendiente del dueño: «No fue él» no caduca por ahora
 - Registros y código grande por subagente con model "opus"; una sola zona a la vez; con Kotlin sin commit, zona.js tarda ~2 min más
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
-## F (F11-22dic session_011rdCWVB16cNZtzvCDRqdY4, releva 22-12 07:55 UTC a ~150k propios)
-- Publicado: APK 3644 y 3652 (F-17 completa + arnés puenterele). Nada mío en CI; turno libre (rev/903497d de S salió rojo).
-- PAQUETE SIGUIENTE claude/f21-reofrece 8a4197855 = NEXOCHAT + F-21 parte 1 (ac24c5c53) + F-25 JS (3f2969be3) + F-22 (549d70045) + claude/navidad (debe publicarse antes del 24-12 MX). Falta: (1) F-22 NO sale tal cual: tope de edad + espera creciente guardada para lo oculto, con roja; si retrasa, `git revert -m 1` de la junta de F-22 y va en el siguiente; (2) juntar claude/f20-presencia-puente f2524486d (F-20 3a); (3) NOVEDADES: bloque actual al historial con su número, bloque nuevo (líneas en las filas F-21, F-25, F-22, F-20 + «Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.») y en el historial de la 3652 cambiar la línea de los 7/17 s por «Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos»; (4) frío por subagente del diff de app (toca red); (5) `subir.js revisar` → publicar → número al dueño.
-- Luego (orden del dueño): F-21 resto (fotos/audios, grupos, por qué no pasó a «No entregado» a las 24 h) + F-24 → F-25 nativo → F-17b → F-33 → F-34 → F-23 → F-26 → F-31 → F-32 → F-BTSINRED-b → F-ROTID2 → F-1/F-2/F-5 → F-19 → F-10 → F-7c; F-LPVIDA suelta. F-27…F-30 después de la prueba destructiva. F-3, F-6, F-18 son de S.
-- Decisión de dueño pendiente: F-20 3b (dejar subir el aviso de presencia por el puente; síntoma no demostrado).
-- Práctica: roja + arreglo por subagente (model "opus") con encargo cerrado en worktree propio; una zona a la vez en la máquina (espera.js); no retirar un worktree con subagente vivo; cola en worktree de NEXOCHAT con fetch + reset.
-- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD (línea al arrancar con tu id, al cerrar tarea y al publicar).
+## F (F12-22dic session_011rdCWWzqUdHFsPvXJqFugv, releva 22-12 ~10:20 UTC)
+- EN CI: rev/1601bb7 (run 51031233428, lanzado 10:13 UTC) = claude/f21-reofrece: Navidad + F-21 p1 + F-25 JS + F-20 3a + F-22 + F-34. NAVIDAD SALE EL 23-12 A MÁS TARDAR (hora de México). Verde → `subir.js publicar 1601bb7`, comprobar la release, número al dueño y línea a coordinación.
+- Si sale rojo: arreglo en commit nuevo. OJO: si el arreglo solo toca pruebas, `subir.js revisar` lo niega («ya salió ROJO»): sello_ci.mismosArbol compara solo la app; no saltárselo, corregir la herramienta con su prueba o avisar a coordinación.
+- NOVEDADES de ese paquete no nombra F-22: al pasarlo al historial, añadir «Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después».
+- Siguiente APK: F-33 lista en claude/f33-auth c9f26613b (falta UN frío del diff, juntar NEXOCHAT, NOVEDADES, revisar); mirar la espera de hasta 120 s de su fila. Su parte nativa (NetBg.kt) queda pendiente.
+- Luego: F-65 (pérdida con ✓✓ dormida; la primera, sin empezar) → F-66 → F-67 (captura al dueño) → F-25 nativo → F-36+F-70 (3 líneas de diseño a coordinación antes) → F-37+F-68 → F-28 → F-29 → D-8+F-72 → F-69, F-71 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto y lo demás. F-65…F-72 salen de la matriz F-35, por lectura: comprobar con la roja.
+- Gasto (dueño 22-12, vía coordinación): sin subagentes salvo logs largos de un CI rojo; un frío por paquete; CI con una sola espera; ítems chicos juntos en una APK.
+- Dueño pendiente: F-20 3b. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD (solo publicar, rojo, bloqueo, permiso negado o relevo).
