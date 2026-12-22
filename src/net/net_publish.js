@@ -298,7 +298,7 @@ export const netPublish = {
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del
   // par de una etiqueta caídos (o soltados) esa etiqueta no se escuchaba en ningún lado hasta que volvieran; ahora va a los abiertos.
-  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && r.open); }); },
+  _leoAbiertos() { var self = this; return this.myReads().filter(function(u) { var r = self.relays.get(u); return !!(r && (r.open || self._vuelveYa(r))); }); }, // F-33: el que se reabre por el reparto sigue contando
   _tagsOn(r) {
     var self = this, u = this._repU(), leo = this._leoAbiertos(), hist = this._repHist(), url = r && r.url, p = [], keys = [], sk = this.tagSk || new Map();
     var add = function(tag, split) { if (split && !escuchaEn(tag, u, leo, hist, url)) return; p.push(tag); var k = sk.get(tag); if (k) keys.push(k); };
@@ -799,7 +799,10 @@ export const netPublish = {
       timer = setTimeout(function() {
         if (fin) return;
         if (done) { terminar(); return; }
-        done = true; terminar(); self._dropSilent(tSent, 'sin respuesta a un envío', sentTo); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
+        // F-20: un aviso de presencia (kind 30078) sin respuesta por un PUENTE no prueba que el puente esté muerto (uno de una build
+        // anterior lo tira callado: no lo admite): no se reabre su sesión por eso. Los relés propios, como siempre
+        var mudos = ev.kind === 30078 ? sentTo.filter(function(u) { var x = self.relays.get(u); return !(x && x.gw); }) : sentTo;
+        done = true; terminar(); self._dropSilent(tSent, 'sin respuesta a un envío', mudos); reject(Object.assign(new Error('Los relés no respondieron'), { code: 'NET_DOWN' }));
       }, 12000);
       // 01-12 (diagnóstico S24 05:38): solo se dan por muertos los relés a los que SE MANDÓ este sobre (sentTo). Antes se miraban todos los
       // abiertos y un relé de solo escucha sano (snort, 390/390) callado 12 s —normal: no le llega nada nuevo— se reconectaba cada

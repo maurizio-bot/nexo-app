@@ -24,6 +24,7 @@ if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff
 // 3099: con una transferencia en curso la re-búsqueda de contactos perdidos se aplaza, pero como mucho esto seguido: luego una vuelta
 // Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
 var SCAN_ACK_WAIT_MS = 20000;
+var BT_OFF_MS = 60000;        // con el Bluetooth apagado se vuelve a mirar cada minuto
 var LOOK_GAP_MS = 180000;     // dueño 01-12: la mirada al abrir, como mucho una cada 3 min
 // Escalón 3: «primer mensaje de una plática» = 15 min o más sin hablar con ese contacto
 var FIRST_MSG_GAP_MS = 900000;
@@ -352,19 +353,30 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _calArm(now) {
     var self = this;
     if (!self._scanCal) return;
-    var at = self._scanCal.dueAt();
+    var at = self._scanCal.dueAt(), off = !!self._scanCal.offAt; // F-34: en pausa solo se mira cada minuto si ya se encendió (por si no llegó el aviso)
     if (self._reconnectScanTimer) { clearTimeout(self._reconnectScanTimer); self._reconnectScanTimer = null; }
     if (at === Infinity) return;
-    var ms = now ? 0 : Math.max(0, at - Date.now());
+    var ms = off ? BT_OFF_MS : now ? 0 : Math.max(0, at - Date.now());
     self._reconnectScanTimer = setTimeout(function() { self._reconnectScanTimer = null; self._calTick(); }, Math.max(200, ms));
   },
 
   // Compatibilidad: quien pedía «el bucle de re-búsqueda» ahora solo re-arma el calendario.
   _startReconnectScanLoop() { this._calArm(false); },
 
+  // F-34: antes de gastar una vuelta se pregunta al teléfono si el Bluetooth está encendido; apagado, el calendario queda en pausa
   _calTick() {
-    var self = this, now = Date.now();
+    var self = this;
     if (!self._scanCal) return;
+    if (!_hasNativeMethod(self.nativePlugin, 'isBluetoothEnabled')) { self._scanCal.sigue(Date.now()); self._calVuelta(); return; }
+    _safeNativeCall(self.nativePlugin, 'isBluetoothEnabled', {}).catch(function() { return null; }).then(function(st) {
+      if (st && st.enabled === false) { self._noteBtOff(); self._calArm(false); return; }
+      if (self._scanCal.offAt && st) { self._onBtState({ enabled: true }); return; } // se encendió sin que llegara el aviso: como si llegara
+      self._calVuelta();
+    });
+  },
+
+  _calVuelta() {
+    var self = this, now = Date.now();
     var due = self._scanCal.take(now);
     // Para antes si ya se entregó o el enlace con él está listo
     var check = due.map(function(nx) {
@@ -576,7 +588,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
       console.log('[BLEInterface] Bluetooth apagado: no se busca ni se comprueban enlaces Bluetooth (se vuelve a mirar cada minuto)');
       try { _showToast(t('bt_off_hint', 'Enciende el Bluetooth para hablar con teléfonos cercanos. Por internet sigues conectado.'), 'warn'); } catch (e) {}
     }
-    self._btOffUntil = Date.now() + 60000;
+    self._btOffUntil = Date.now() + BT_OFF_MS;
+    if (self._scanCal) self._scanCal.pausa(Date.now()); // F-34
   },
   // 3082 (btoff.js; dueño 14-11: «el Bluetooth es la emergencia»): el aviso nativo de Bluetooth apagado/encendido
   // (onBluetoothStateChanged) no tenía quien lo escuchara: al volver a encenderlo la app seguía creyéndolo apagado hasta 60 s
@@ -594,10 +607,11 @@ const _BLE_CONNECTION_METHODS_BASE = {
     // el nativo rehace el servidor GATT y el anuncio al encenderse (Kotlin 3072): un momento antes de buscar
     setTimeout(function() {
       // escalón 3: con el Bluetooth apagado lo pendiente ya FALLÓ por Bluetooth: su calendario arranca ya (sin esperar el margen del ✓✓)
-      try { self._calRestartPending('bt'); } catch (e) {}
+      try { if (self._scanCal && self._scanCal.sigue(Date.now())) self._calArm(false); self._calRestartPending('bt'); } catch (e) {} // F-34: y los demás siguen donde iban
       try { self._flushAllPendingMessages(); } catch (e) {}
       // dueño 05-12 (bt_aviso.js): se tocó «Buscar» con el Bluetooth apagado: al encenderse, la búsqueda arranca sola
-      try { if (btBuscarAlEncender(self) && !self.isScanning && typeof self.toggleScan === 'function') self.toggleScan(); } catch (e) {}
+      // F-34: también con «Agregar» abierto. Se PIDE (_startUserScan), no se alterna: si el calendario ya busca, alternar lo apagaba
+      try { if (btBuscarAlEncender(self) || self.elements.panel.classList.contains('active')) self._startUserScan(); } catch (e) {}
     }, 800);
   },
 

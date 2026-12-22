@@ -241,6 +241,7 @@ function _phoneLine(bi) {
   }
   // 3023: Wi-Fi ENCENDIDO o APAGADO (no es lo mismo que «sin red»: Wi-Fi Direct lo necesita encendido) y caminos rápidos propios
   try { var wd = bi && bi.wifiDirect; if (wd && wd.status) parts.push('Wi-Fi ' + (wd.status.wifiOn === false ? 'APAGADO' : wd.status.wifiOn ? 'encendido' : '?') + ' · Wi-Fi Direct ' + (wd.supported && wd.supported() ? 'sí' : 'no')); } catch (e) {}
+  if (bi && bi._btOffLogged) parts.push('Bluetooth APAGADO'); // F-34 // i18n-ok: texto del diagnóstico
   // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada)
   try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') parts.push('Wi-Fi Aware ' + (st.aware ? 'sí' : 'no') + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } catch (e) {}
   try { if (bi && bi.bigFiles) parts.push('Bluetooth L2CAP ' + (bi.bigFiles.l2Ok ? 'sí' : 'no')); } catch (e) {}

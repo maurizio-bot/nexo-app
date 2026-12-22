@@ -37,7 +37,19 @@ var TIMES = scanCalTimes();
 export function ScanCal() {
   this.c = new Map();      // nx → { t0, n (vueltas hechas), why }
   this.netAt = -Infinity;  // último reinicio por cambio de red
+  this.offAt = 0;          // F-34: en pausa desde entonces (Bluetooth apagado); 0 = en marcha
 }
+
+// F-34 (diagnóstico de un S24: «vuelta 4/16» con el Bluetooth apagado): apagado no hay con qué buscar, así que el calendario se para
+// donde iba y no gasta vueltas; al encenderse sigue por ahí (el tiempo apagado no cuenta). sigue() → true si estaba en pausa.
+ScanCal.prototype.pausa = function(now) { if (!this.offAt) this.offAt = now; };
+ScanCal.prototype.sigue = function(now) {
+  var off = this.offAt;
+  if (!off) return false;
+  this.offAt = 0;
+  this.c.forEach(function(e) { e.t0 += Math.max(0, now - Math.max(off, e.t0)); });
+  return true;
+};
 
 // Arranca (o reinicia) el calendario de un contacto. why: 'primer_mensaje' | 'falla' | 'chat' | 'red' | 'pendiente' | 'llamada'.
 ScanCal.prototype.start = function(nx, now, why) {
@@ -79,6 +91,7 @@ ScanCal.prototype.dueAt = function() {
 // Contactos a los que les toca ya; cuenta la vuelta (una por contacto aunque se haya atrasado) y borra los que terminaron.
 ScanCal.prototype.take = function(now) {
   var due = [], self = this;
+  if (self.offAt) return due;
   this.c.forEach(function(e, nx) {
     if (self.nextAt(nx) > now) return;
     due.push(nx);

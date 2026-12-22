@@ -1,4 +1,4 @@
-import { lateTs, vencido24h } from '../core/late_ts.js'; // F-11a, F-11c
+import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; // F-11a, F-11c, F-22
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -936,7 +936,7 @@ export async function vaultGetPendingMessages(contactNexoId) {
   var pending = messages.filter(function(m) {
     if (m._own !== true || !(m.status === 'pending' || m.status === 'failed')) return false;
     if (m.attMissing === true) return false; // 3038: adjunto que no se pudo leer del teléfono: solo se reintenta a mano
-    if (vencido24h(m)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»
+    if (vencido24h(m) || ocultoEspera(m, cid)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»; F-22: oculto en espera
     // 3033: copia oculta vieja de un estado (ver estados.staleStatusCopy): no se reenvía
     return !(m.hidden === true && typeof window !== 'undefined' && typeof window.NEXO_staleStatusCopy === 'function' && window.NEXO_staleStatusCopy(m, cid));
   });

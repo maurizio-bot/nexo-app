@@ -14,28 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
-- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 </es-419>
 <it-IT>
-- La doppia spunta ✓✓ di un messaggio o file arriva quando l'altro telefono lo ha già salvato, non prima.
-- Se l'app si chiude proprio mentre lo riceve o il telefono non riesce a salvarlo, arriva di nuovo da solo e non si perde.
+- Con l'app aperta, i server internet non ci rallentano più a tratti per troppe identificazioni: i messaggi partono senza quelle pause.
 </it-IT>
 <en-US>
-- The two ✓✓ on a message or file appear once the other phone has saved it, not before.
-- If the app closes just as it arrives or the phone can't save it, it is delivered again on its own and isn't lost.
+- With the app open, internet servers no longer slow us down at times for identifying too often: messages go out without those pauses.
 </en-US>
 <pt-BR>
-- Os dois ✓✓ de uma mensagem ou arquivo aparecem quando o outro celular já o salvou, não antes.
-- Se o app fechar bem na hora de receber ou o celular não conseguir salvar, ele chega de novo sozinho e não se perde.
+- Com o app aberto, os servidores de internet não nos freiam mais de vez em quando por identificações demais: as mensagens saem sem essas pausas.
 </pt-BR>
 <fr-FR>
-- Les deux ✓✓ d'un message ou d'un fichier s'affichent quand l'autre téléphone l'a enregistré, pas avant.
-- Si l'app se ferme juste à la réception ou si le téléphone ne peut pas l'enregistrer, il arrive à nouveau tout seul et n'est pas perdu.
+- App ouverte, les serveurs internet ne nous freinent plus par moments pour trop d'identifications : les messages partent sans ces pauses.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3664 (22-12-2026)
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
+
+### APK 3661 (22-12-2026)
+- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
+- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
 
 ### APK 3659 (22-12-2026)
 - Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
@@ -48,7 +54,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
 
 ### APK 3652 (22-12-2026)
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos.
 - La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
 - Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
 - Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
