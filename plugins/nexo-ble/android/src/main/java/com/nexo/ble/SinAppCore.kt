@@ -154,7 +154,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
         if (LinkLp.looksLike(json)) { lp(link, json); return }
         if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
-        if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link, json)
+        if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)
         if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty() &&
@@ -196,16 +196,14 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         sink.send(link, LinkLp.answer(p, me, false, sink.hasKeys()) { nx, fields -> sink.ackSign(nx, fields) })
     }
 
-    private fun kx(link: String, json: String) {
+    private fun kx(link: String) {
         val t = now()
         if (t - (kxSent[link] ?: 0L) < KX_GAP_MS) return
         val card = sink.kxCard()
         if (card.isNullOrEmpty()) return
         kxSent[link] = t
         if (kxSent.size > 200) kxSent.clear()
-        // SEG-B: el nombre del teléfono, solo a quien prueba ser el contacto que dice (kt); a los demás, la tarjeta sin él
-        val prueba = KxProof.ok(json, t) { from, fields -> try { sink.ackSign(from, fields) } catch (e: Throwable) { null } }
-        sink.send(link, if (prueba) card else KxProof.sinNombre(card))
+        sink.send(link, card)
     }
 
     private fun ack(link: String, info: BgInbox.Info) {

@@ -217,7 +217,6 @@ export const BLE_RECEIVE_METHODS = {
       // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
       var kxKey0 = /^nx[0-9a-z]{8}$/i.test(p.from || '') ? self._contactKey(p.from) : null; // S4: la clave que YA tenía (antes de este kx)
       var kxSt = self._kxKeyStep(p, false).catch(function() { return 'bad'; }), kxKey = kxSt;
-      if (kxKey0 && kxKey0 === p.pk) kxSt.then(function(st) { if (st === 'fresh') self._kxProofMark(data.deviceId, p.from); }); // S10 z1: prueba de quién es (firma con la clave guardada, no repetida)
       if (p.from && p.pk && self.fenix && self.fenix.ent) self.fenix.ent.onKx(p.from, p.pk, data.deviceId); // 3148: llave vieja tras una sucesión
       if (p.from && !data.sealed && self.fenix && self.fenix.aviso) self.fenix.aviso.noteKx(p.from, data.deviceId, p.rd); // Fénix fase 3: qué teléfono es
       if (p.from && p.b2) kxKey = kxKey.then(function() { return self._notePeerBundle(p.from, p.b2); }).catch(function() {});
@@ -263,8 +262,7 @@ export const BLE_RECEIVE_METHODS = {
       // (3012: a «solo dime quién eres» —id— se contesta ligero; el completo va al agregar o al escribirse)
       // y a una RESPUESTA ligera (lt) o del nativo con la app dormida (nk) no se le contesta nada: ya se sabe lo que hacía falta
       // (03-12: ni a una respuesta completa, rp: con MTU 23 los dos se contestaban en bucle sin fin; ble_keys.js `_sendKx`)
-      // S10 (nit revisora 19:10): la respuesta espera a la prueba (kxSt, tras _kxProofMark) para que un contacto reciba el nombre
-      if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) kxSt.then(function() { self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true); });
+      if (p.rq || (p.j && !p.lt && !p.nk && !p.rp)) self._sendKx(data.deviceId, false, !!p.rq, !!(p.rq && p.id), true);
       // Seguridad 07-12 (código rotativo v2): tras comprobar la clave (kx firmado), su llave si es contacto aceptado y, si no tiene
       // la mía de ahora, se le manda en un kx ligero (solo si no se le acaba de contestar arriba)
       var answered = !!(p.rq || (p.j && !p.lt && !p.nk && !p.rp)), devR = data.deviceId;

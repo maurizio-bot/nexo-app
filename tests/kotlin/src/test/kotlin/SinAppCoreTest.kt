@@ -1,5 +1,4 @@
 import com.nexo.ble.BgInbox
-import com.nexo.ble.KxProof
 import com.nexo.ble.SinAppCore
 import org.json.JSONObject
 import kotlin.test.Test
@@ -133,21 +132,6 @@ class SinAppCoreTest {
         c.onBytes("aa", bytes(ask))
         assertEquals(3, s.sent.size)
         assertTrue(s.stored.isEmpty())
-    }
-
-    // SEG-B: con la app cerrada, el nombre solo a quien PRUEBA ser el contacto (kt); decir su ID no basta
-    @Test fun kxSinPrueba_vaSinNombre() {
-        KxProof.reset()
-        val s = Sink(); val c = core(s); s.card = """{"type":"kx","from":"nx00000001","pk":"y","nm":"Tel de Ana","bd":"3659"}"""
-        c.onBytes("aa", bytes("""{"v":1,"type":"kx","from":"nx12345678","pk":"x","rq":1}"""))
-        assertEquals(1, s.sent.size)
-        val o = JSONObject(s.sent[0].second)
-        assertTrue(!o.has("nm") && !o.has("bd") && o.getString("pk") == "y", "sin prueba, la tarjeta va sin nombre ni build")
-        val kt = "firma(kx|nx12345678|n1|$t)"
-        c.onBytes("bb", bytes("""{"v":1,"type":"kx","from":"nx12345678","pk":"x","rq":1,"nn":"n1","ts":$t,"kt":"$kt"}"""))
-        assertEquals("Tel de Ana", JSONObject(s.sent[1].second).optString("nm"), "con la prueba, con nombre")
-        c.onBytes("cc", bytes("""{"v":1,"type":"kx","from":"nx12345678","pk":"x","rq":1,"nn":"n1","ts":$t,"kt":"$kt"}"""))
-        assertTrue(!JSONObject(s.sent[2].second).has("nm"), "la prueba repetida no vale")
     }
 
     @Test fun confirmaciones_alBuzon_yPrimerTrozoLargo_soloAviso() {

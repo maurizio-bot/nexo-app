@@ -188,17 +188,7 @@ internal fun NexoBlePlugin.kxFromContact(json: String): Boolean {
     return try { val f = JSONObject(json).optString("from").trim().lowercase(); f.isNotEmpty() && ackKeys.containsKey(f) } catch (e: Exception) { false }
 }
 
-// S10 (P-9, 15-12): el nombre del teléfono (nm) de la tarjeta solo a un contacto con claves cargadas; con ackKeys vacío (sin claves aún)
-// la tarjeta sale igual (pk y firma: lo que Jump necesita) pero SIN nm. La firma cubre from|pk|ts|nonce, no nm: quitarlo no la rompe.
-internal fun NexoBlePlugin.kxNameOk(json: String): Boolean {
-    if (ackKeys.isEmpty()) return false
-    // z1: no basta con que `from` sea un contacto: el pedido debe probarlo con la llave de la pareja (kt), sin repetirse
-    return KxProof.ok(json, System.currentTimeMillis()) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }
-}
-
-internal fun kxSinNombre(card: String): String = KxProof.sinNombre(card)
-
-internal fun NexoBlePlugin.nativeKx(deviceId: String, withName: Boolean = false) {
+internal fun NexoBlePlugin.nativeKx(deviceId: String) {
     try {
         val mac = normalizeMac(deviceId)
         val now = System.currentTimeMillis()
@@ -207,7 +197,7 @@ internal fun NexoBlePlugin.nativeKx(deviceId: String, withName: Boolean = false)
         if (card.isNullOrEmpty()) return
         kxCardSentAt[mac] = now
         if (kxCardSentAt.size > 200) kxCardSentAt.clear()
-        sendChunkedOrSingle(mac, deviceId, if (withName) card else kxSinNombre(card))
+        sendChunkedOrSingle(mac, deviceId, card)
         remLog("INFO", "SEND", "kx nativo (app dormida o cerrada) a $mac")
     } catch (e: Exception) { }
 }
