@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
+- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
 </es-419>
 <it-IT>
 - Il backup Fénix consuma molti meno dati: non rimanda più ai tuoi contatti le foto e i messaggi che già conservano.
+- Se cadono più connessioni insieme, la chat aperta risponde meglio.
 </it-IT>
 <en-US>
 - Fénix backup uses far less data: it no longer resends your contacts the photos and messages they already keep.
+- When several connections drop at once, the open chat responds better.
 </en-US>
 <pt-BR>
 - O backup Fénix gasta muito menos dados: não reenvia mais aos seus contatos as fotos e mensagens que eles já guardam.
+- Se várias conexões caem ao mesmo tempo, a conversa aberta responde melhor.
 </pt-BR>
 <fr-FR>
 - La sauvegarde Fénix consomme bien moins de données : elle ne renvoie plus à vos contacts les photos et messages qu'ils gardent déjà.
+- Si plusieurs connexions tombent en même temps, la discussion ouverte répond mieux.
 </fr-FR>
 <!-- /APK -->
 
