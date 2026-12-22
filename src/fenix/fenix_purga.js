@@ -15,6 +15,7 @@
  */
 import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
 import { fxLeer } from './fenix_archivo.js';
+import { fxDirect } from './fenix_regla.js';
 
 function _escribirOk(name, txt) {
   var pl = _plugin();
@@ -26,6 +27,9 @@ var KV_MS = 30 * 86400000;
 // Huella corta de una llave (para apuntarla sin guardarla)
 function _idsLlave(ks) { return Promise.all((ks || []).map(function(k) { return _sha('NEXO-FENIX|llave|' + k).then(function(h) { return h.slice(0, 16); }); })); }
 
+// El número de una prueba. Si sale por la red lo lleva escrito (va dentro de lo firmado): quien la capture y la repita por Bluetooth no pasa
+// por «el dueño, en persona» ni pone a cero los intentos del PIN
+export function _nPrueba(dev) { return (fxDirect(dev) ? '' : 'red:') + Array.from(_rand(12)).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
 export function _pares(hs) { return hs.map(function(g) { return { id: g.id, bh: g.bh }; }); }
 
 export var fenixPurgaMixin = {
@@ -198,6 +202,16 @@ export var fenixPurgaMixin = {
     var usa = this.msgs.segs.reduce(function(a, x) { return a + (x.med && x !== g && (x.ts === g.ts || (x.ts > g.ts && x.holders[nx])) ? x.size || 0 : 0); }, 0); // (los de la misma hora, juntos: el guardián no los distingue)
     return usa + (g.size || 0) <= this.cfg.nodeMedCap;
   },
+  // ¿Sé que su app tiene Fénix? Lo dice en el kx o en el saludo de internet; con la app reabierta y un Wi-Fi o internet ya comprobado con él,
+  // vale lo guardado en el contacto. Con Bluetooth y sin su kx en esta sesión se le pide una vez (trae qué PIN y qué borrados entiende)
+  _esPar(nx, camino, bt) {
+    if (bt && !this.opPeers.has(nx) && !(this._kxOp || (this._kxOp = {}))[nx]) { this._kxOp[nx] = 1; this._askKx(nx, bt); }
+    if (this.peers.has(nx)) return true;
+    var c = /^(lan|net)/i.test(String(camino || '')) && this._contacts().filter(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; })[0];
+    if (!c || !(c.fx > 0)) return false;
+    this.peers.add(nx); this.levels.set(nx, c.fx);
+    return true;
+  },
   // ¿Toca prueba? Una al día. La de Bluetooth directo lleva su propia cuenta: solo ella devuelve los intentos del PIN. Sin enlace, por Wi-Fi
   // o internet; ahí un aviso se puede perder: sin respuesta en el día, se repite cada 4 h
   _tocaPrueba(node, dev, now) {
@@ -208,8 +222,8 @@ export var fenixPurgaMixin = {
   // Los segmentos por los que se pregunta en una prueba: el guardián mira 500 como mucho; con más, la prueba no cuadraba nunca y se mandaba
   // todo otra vez cada día. Se turnan: primero los que llevan más tiempo sin probar
   _segsPrueba(nx) {
-    // (lo re-cifrado que aún no ha recibido no entra: tiene el de antes, no cuadraría y se le mandaría todo; ya está en la fila)
-    var hs = this._segsOf(nx).filter(function(g) { return !g.kv || g.holders[nx].ok; }), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
+    // (lo que está por entregarse no entra: si tiene el de antes no cuadraría y se le mandaría todo; ya está en la fila)
+    var hs = this._segsOf(nx).filter(function(g) { return g.holders[nx].ok; }), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
     return hs.length <= 500 ? hs : hs.sort(function(a, b) { return t(a) - t(b); }).slice(0, 500);
   },
   // Lo que ya no le cabe (llegó algo más nuevo) deja de contarse como suyo. true si cambió algo

@@ -29,7 +29,7 @@ import { ShardCrypto } from './shard_crypto.js';
 import { kwReparto } from './copia_cripto.js'; // S #6/S-2: W repartida t-de-n entre los guardianes para el candado de Google
 import { fctlSign, fctlOk } from './fenix_ctl.js'; // 6A (23-11)
 import { vaultLoadFile, vaultReplaceAttachment } from '../vault/vault_manager.js';
-import { fenixPurgaMixin, _pares } from './fenix_purga.js'; // S7b · P-22/P-18
+import { fenixPurgaMixin, _pares, _nPrueba } from './fenix_purga.js'; // S7b · P-22/P-18
 import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno (oculto, interruptor de desarrollo)
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
@@ -324,7 +324,7 @@ export class Fenix {
     var list = Object.keys(s.nodes);
     for (var i = 0; i < list.length; i++) {
       var nx = list[i], node = s.nodes[nx], devF = this._devArchivo(nx), dev = this._readyDevice(nx); // devF: el fragmento (archivo); dev: fd/fp (BT)
-      if ((devF || dev) && !this.peers.has(nx)) { this._askKx(nx, devF || dev); continue; }
+      if ((devF || dev) && !this._esPar(nx, devF, dev)) { this._askKx(nx, devF || dev); continue; }
       if (!devF && !dev) continue;
       if (node.lost) {
         if (!dev) continue;
@@ -513,7 +513,7 @@ export class Fenix {
   }
 
   _ping(nx, dev, node) {
-    var nonce = _hex(_rand(12));
+    var nonce = _nPrueba(dev);
     var hs = this._segsPrueba(nx), sg = hs.map(function(g) { return g.id; }); if (fxDirect(dev)) node.lastPingBt = Date.now();
     this.pings.set(nonce, { nx: nx, idx: node.idx, at: node.lastPing = Date.now(), sgs: _pares(hs) });
     var pkt = { type: 'fp', n: nonce };
@@ -560,7 +560,7 @@ export class Fenix {
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
       // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
-      if (this.oprfNivel() >= 2 && fxDirect(deviceId)) out.oq = await this._opPing(from, fxDirect(deviceId));
+      if (this.oprfNivel() >= 2 && fxDirect(deviceId) && !/^red:/.test(p.n || '')) out.oq = await this._opPing(from, true); // (red: hecha para la red y repetida por Bluetooth: no vale)
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
     if (Array.isArray(p.sgs) && p.sgs.length) {
@@ -734,7 +734,7 @@ export class Fenix {
     var nodes = (this.state && this.state.nodes) || {};
     for (var j = 0; j < el2.length; j++) {
       var nx = el2[j], dev = this._devArchivo(nx);
-      if (!dev || !this.peers.has(nx) || (this.levels.get(nx) || 1) < 2) continue;
+      if (!dev || !this._esPar(nx, dev) || (this.levels.get(nx) || 1) < 2) continue;
       // Lentitud en Bluetooth (#dueño 07-11): NO le mando segmentos de respaldo a un custodio con el enlace atascado (ni uno
       // que falló hace poco, ni un Bluetooth muerto sin internet) — un envío Fénix atascado muele la radio minutos y retrasa
       // tus chats. Lo salto esta vuelta; la redundancia (segCopies en otros custodios) cubre el respaldo.
@@ -747,7 +747,7 @@ export class Fenix {
       var hs = this._segsOf(nx);
       if (hs.length && !nodes[nx] && now - Math.max.apply(null, hs.map(function(g) { return g.holders[nx].pingAt || 0; })) > cfg.pingMs) {
         hs.forEach(function(g) { g.holders[nx].pingAt = now; });
-        var nonce = _hex(_rand(12)); hs = this._segsPrueba(nx);
+        var nonce = _nPrueba(dev); hs = this._segsPrueba(nx);
         this.pings.set(nonce, { nx: nx, idx: 0, at: now, segOnly: true, sgs: _pares(hs) });
         this._ctlSigned(dev, nx, { type: 'fp', n: nonce, sgs: hs.map(function(g) { return g.id; }) });
       }
