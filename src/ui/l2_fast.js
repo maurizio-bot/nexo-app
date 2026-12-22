@@ -173,7 +173,7 @@ export class L2Fast {
     while (!self.busy && !self.incoming.size && (o = self.cola.find(function(x) { return !(x.desde > Date.now()); }))) {
       if (ack && typeof ack.isDone === 'function' && ack.isDone(o.id)) { self._quita(o); o.ok(true); continue; }
       if (o.espero && self.ble._bleReadyFor) o.dev = self.ble._bleReadyFor(o.nx) || '';
-      if (!o.dev || !self.eligible(o.dev, o.chars)) { self._fuera(o, 'ya no puede ir por el canal'); continue; }
+      if (!o.dev || !self.eligible(o.dev, o.chars)) { self._fuera(o, 'canal no apto'); continue; }
       self.busy = true; self._quita(o); o.ok(false);
     }
     self.cola.forEach(function(x) { x.espero = true; });
@@ -227,7 +227,7 @@ export class L2Fast {
       }
       self.stats.failed++;
       if (offered) self._ctl(deviceId, { type: 'lx', id: fileId }).catch(function() {});
-      if (peer) { self.failUntil[peer] = Date.now() + FAIL_PAUSE_MS; self.cola.slice().forEach(function(o) { if (o.nx === peer) self._fuera(o, 'el canal falló con él'); }); } // los suyos, en trozos YA
+      if (peer) { self.failUntil[peer] = Date.now() + FAIL_PAUSE_MS; self.cola.slice().forEach(function(o) { if (o.nx === peer) self._fuera(o, 'fallo del canal'); }); } // los suyos, en trozos YA
       self._suelta();
       console.warn('[L2] ' + fileId + ': ' + (e && e.message) + ' → por el camino de siempre (con ' + (peer || '?') + ' no se prueba en 10 min)');
       _note('fail', { why: String((e && e.message) || 'error').substring(0, 40) });
