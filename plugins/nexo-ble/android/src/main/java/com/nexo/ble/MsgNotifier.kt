@@ -37,7 +37,7 @@ class MsgNotifier(private val ctx: Context) {
         // al abrir por el aviso se comprueba que coincide antes de hacer caso a "contestar"/"abrir llamada".
         const val EXTRA_CALL_TOKEN = "nexo_call_token"
         @JvmStatic val callIntentToken: String = java.util.UUID.randomUUID().toString()
-        private const val CALL_NOTIF_ID = 3999
+        private const val CALL_NOTIF_ID = 3999 // F-29: un aviso por llamada que suena, con etiqueta = su contacto (se encuentra aunque el proceso sea otro)
         private const val MISSED_NOTIF_ID = 3998
         // 2995: los avisos de mensaje y de actualización abren la pantalla con una acción PROPIA (no MAIN/LAUNCHER): un intent igual al
         // de arranque del icono puede hacer que Android solo traiga la app al frente SIN entregar los extras (onNewIntent), y entonces
@@ -65,7 +65,10 @@ class MsgNotifier(private val ctx: Context) {
         // Lo que el dueño tocó en el aviso; la app lo recoge al abrirse (NexoBlePlugin.callAction). Ronda 2768: con la
         // oferta a la que se refiere (si no, valía para la siguiente llamada de ese contacto y se contestaba sola)
         @Volatile var pendingAnswer: CallTap? = null
+        // F-29: rechazadas las dos con la app cerrada, el primer rechazo no se pierde
+        @Volatile var pendingDecline2: CallTap? = null
         @Volatile var pendingDecline: CallTap? = null
+            set(v) { pendingDecline2 = if (v == null) null else field?.takeIf { it.from != v.from } ?: pendingDecline2; field = v }
         private const val GROUP = "nexo_msgs"
         private const val TAG = "NexoMsgNotifier"
         @Volatile private var shared: MsgNotifier? = null
@@ -272,7 +275,7 @@ class MsgNotifier(private val ctx: Context) {
     private val ringing = CallMiss()
     fun incomingCall(from: String, name: String, video: Boolean, offerId: String = "") {
         if (!calls.first(from, offerId)) { Log.i(TAG, "Oferta de llamada ya avisada: sin aviso nuevo"); return }
-        ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { postMissed(it) }
+        ringing.ring(from, name, video, offerId, android.os.SystemClock.elapsedRealtime())?.let { quitaAviso(it.from); postMissed(it) }
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas: llamada sin aviso"); return }
         // El aviso CallStyle probado se muestra SIEMPRE (cero regresión si Telecom no está / falla / lo trata raro un
@@ -290,14 +293,16 @@ class MsgNotifier(private val ctx: Context) {
     fun postCallNotification(from: String, name: String, video: Boolean, offerId: String = "") {
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) return
+        if (!suena(from)) return // F-29: ya contestada, rechazada o cortada (el sistema lo pide después de incomingCall): no vuelve a sonar
+        val pc = CallMiss.botones(from) // cada contacto, sus botones: los de otro aviso que siga puesto no cambian de llamada
         val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName) ?: return
         val fl = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
         val pf = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-        val openPi = PendingIntent.getActivity(ctx, 3990, Intent(launch).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
-        val answerPi = PendingIntent.getActivity(ctx, 3991, Intent(launch).putExtra(EXTRA_ANSWER, from).putExtra(EXTRA_CALL_OFFER, offerId).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
-        val declinePi = PendingIntent.getBroadcast(ctx, 3992, Intent(ctx, CallDeclineReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId), pf)
+        val openPi = PendingIntent.getActivity(ctx, pc, Intent(launch).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
+        val answerPi = PendingIntent.getActivity(ctx, pc + 1, Intent(launch).putExtra(EXTRA_ANSWER, from).putExtra(EXTRA_CALL_OFFER, offerId).putExtra(EXTRA_CALL_TOKEN, callIntentToken).addFlags(fl), pf)
+        val declinePi = PendingIntent.getBroadcast(ctx, pc + 2, Intent(ctx, CallDeclineReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId), pf)
         // F-67: a los 45 s el sistema quita el aviso y avisa aquí (aunque el proceso haya muerto): queda «Llamada perdida»
-        val missPi = PendingIntent.getBroadcast(ctx, 3993, Intent(ctx, CallMissReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId)
+        val missPi = PendingIntent.getBroadcast(ctx, pc + 3, Intent(ctx, CallMissReceiver::class.java).putExtra(EXTRA_CALL_FROM, from).putExtra(EXTRA_CALL_OFFER, offerId)
             .putExtra("name", name).putExtra("video", video).putExtra("at", android.os.SystemClock.elapsedRealtime()), pf)
         // Ronda 2785 (#1 del dueño: "solo aparece la notificación, no la pantalla completa con Contestar/Rechazar"):
         // estilo de LLAMADA (CallStyle). Antes era un aviso normal con dos botones; el sistema (sobre todo Samsung One UI
@@ -340,24 +345,24 @@ class MsgNotifier(private val ctx: Context) {
                 .build()
         }
         n.flags = n.flags or Notification.FLAG_INSISTENT // el tono se repite hasta que se atiende
-        try { nm.notify(CALL_NOTIF_ID, n) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
+        try { nm.notify(from.lowercase(), CALL_NOTIF_ID, n) } catch (e: SecurityException) { Log.w(TAG, "Sin permiso de notificaciones") }
         wakeScreen(20000) // por si el sistema no deja la pantalla completa (Android 14: permiso aparte)
     }
 
     // 3087: el que llama colgó (marca ce): si es la llamada que suena, deja de sonar ya (antes, hasta 45 s con la app cerrada)
     fun cancelCallFor(from: String, offerId: String): Boolean {
-        if (!BgInbox.endsRinging(ringing.from, ringing.offer, from, offerId)) return false
-        missedCall(ringing.missed(from))
+        val offer = ringing.offerOf(from) ?: return false
+        if (!BgInbox.endsRinging(from.lowercase(), offer, from, offerId)) return false
+        callMissed(from, "", false, "", false)
         return true
     }
 
-    // F-67: terminó sin atender: fuera el aviso que suena y queda «Llamada perdida» (c null: ya estaba avisada, o no toca)
-    private fun missedCall(c: CallMiss.Call?) { cancelCall(); c?.let { postMissed(it) } }
-    // La app (calls_ui.js) da la llamada por perdida
+    // F-67: terminó sin atender (la app la da por perdida, o colgó el que llama): fuera SU aviso y queda «Llamada perdida» (null: ya avisada,
+    // o no toca). La de otra persona que suene a la vez sigue (F-29)
     fun callMissed(from: String, name: String, video: Boolean, offer: String, hidden: Boolean) {
-        val otra = ringing.from.isNotEmpty() && ringing.from != from.lowercase() // suena la de otra persona: esa sigue
         val c = ringing.missed(from, name, video, offer, hidden)
-        if (otra) c?.let { postMissed(it) } else missedCall(c)
+        if (from.isNotEmpty()) quitaAviso(from)
+        c?.let { postMissed(it) }
     }
     // Se acabó el timbre: el sistema ya quitó el aviso (CallMissReceiver)
     fun callExpired(from: String, name: String, video: Boolean, offer: String, shownMs: Long) { ringing.expired(from, name, video, offer, shownMs)?.let { postMissed(it) } }
@@ -386,11 +391,20 @@ class MsgNotifier(private val ctx: Context) {
         logNative("INFO", "Llamada perdida de …${c.from.takeLast(4)}: aviso puesto")
     }
 
-    fun cancelCall() {
-        ringing.attended()
-        try { NotificationManagerCompat.from(ctx).cancel(CALL_NOTIF_ID) } catch (e: Exception) { }
+    // Contestada o rechazada: fuera su aviso. F-29: solo la de ese contacto (con dos sonando, la otra sigue); sin contacto, todas.
+    fun cancelCall(from: String = "") {
+        ringing.attended(from)
+        quitaAviso(from)
+    }
+    /** ¿Sigue sonando la llamada de ese contacto? */
+    fun suena(from: String): Boolean = ringing.slot(from) >= 0
+    private fun quitaAviso(from: String) {
+        try {
+            if (from.isNotEmpty()) NotificationManagerCompat.from(ctx).cancel(from.lowercase(), CALL_NOTIF_ID)
+            else (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).let { nm -> nm.activeNotifications.filter { it.id == CALL_NOTIF_ID }.forEach { nm.cancel(it.tag, it.id) } }
+        } catch (e: Exception) { }
         // Build 2880: cerrar también la llamada Telecom (si la hubo), para que el sistema suelte el foco de audio.
-        try { CallTelecom.endActive() } catch (e: Throwable) { }
+        try { CallTelecom.end(from) } catch (e: Throwable) { }
     }
 
     // Ronda 2765 (pedido del dueño: con la pantalla apagada, que llegue y se encienda): Android no enciende la pantalla
@@ -583,7 +597,7 @@ class CallDeclineReceiver : BroadcastReceiver() {
         val from = intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) ?: return
         val tap = CallTap(from.lowercase(), System.currentTimeMillis(), intent.getStringExtra(MsgNotifier.EXTRA_CALL_OFFER) ?: "")
         MsgNotifier.pendingDecline = tap
-        MsgNotifier.get(ctx).cancelCall()
+        MsgNotifier.get(ctx).cancelCall(from)
         NexoBlePlugin.declinedFromNotification(tap)
     }
 }

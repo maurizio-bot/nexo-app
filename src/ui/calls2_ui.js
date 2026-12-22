@@ -3,10 +3,10 @@
  * dividida y con sus respectivos botones, con su respectiva cámara… se pueden hacer dos videollamadas o dos llamadas al mismo tiempo
  * y nada más»). La segunda llamada es otra instancia de calls.js (bleInterface.calls2, lane 2, eventos 'nexo:call2'). Su pantalla
  * va en la mitad de abajo cuando la primera sigue (calls_ui.syncCallSplit) y en toda la pantalla cuando se queda sola.
- * Suena dentro de la app (no pasa por la llamada del sistema): Contestar / Rechazar; en curso: Silenciar, Cámara (videollamada),
- * Colgar. Con la app en segundo plano, aviso de mensaje «Llamada de X (estás en otra llamada)».
+ * Contestar / Rechazar; en curso: Silenciar, Cámara (videollamada), Colgar. Con la app en segundo plano o cerrada, el aviso de llamada
+ * del teléfono, en su propio aviso (F-29).
  */
-import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdLabel, holdButton, replyButton, mergeButton } from './calls_ui.js';
+import { callButton, ensureCallStyle, fitCallLabels, syncCallSplit, callCount, holdLabel, holdButton, replyButton, mergeButton, notifyIncoming, clearCallNotif, checkCallAction } from './calls_ui.js';
 import { callingLabel, mergeKey, confNotice, callShownName, callToast } from './call_join_ui.js';
 import { bridgeOf } from './call_bridge.js';
 import { closeCallReply } from './call_reply.js';
@@ -88,7 +88,6 @@ function _render(st) {
     var rnx = st.nx; bt.appendChild(replyButton(rnx, function() { var c = _calls2(); if (c && c.call && c.call.nx === rnx && c.call.state === 'ringing') c.reject(); }));
     var mb0 = mergeButton(true); if (mb0) bt.appendChild(mb0); // 3216 (dueño 17-11): «Unir a esta llamada» = entra a la que tengo
     bt.appendChild(callButton(st.video ? 'cam' : 'phone', t('call2_accept', 'Contestar'), 'call-accept', function() { calls.accept(); }, 'nc-green'));
-    _notifyHidden(st);
   } else if (st.state === 'calling') {
     status.textContent = callingLabel(st, st.video ? t('call_videocalling', 'Videollamada…') : t('call_calling', 'Llamando…'));
     bt.appendChild(callButton('phone', t('call_hangup', 'Colgar'), 'call-hangup', function() { calls.hangup(); }, 'nc-red'));
@@ -105,11 +104,10 @@ function _render(st) {
   fitCallLabels(bt);
 }
 
-// Con la app en segundo plano, la segunda llamada avisa como mensaje (la del sistema la tiene la primera)
-function _notifyHidden(st) {
-  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
-  var pl = _plugin();
-  if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: st.nx, name: _name(st.nx), msgId: 'c2_' + (st.id || ''), text: t('call2_notif', '📞 Llamada (estás en otra llamada)'), count: 1 }).catch(function() {});
+// El aviso del teléfono, como la primera (F-29): suena con Contestar / Rechazar; atendida o cortada, fuera el suyo y solo el suyo
+function _aviso(st) {
+  if (st && st.state === 'ringing') { notifyIncoming(st, t('call2_notif', '📞 Llamada (estás en otra llamada)')); checkCallAction(); }
+  else if (st) clearCallNotif(st.state === 'ended' && st.reason === 'missed' && st.dir === 'in' ? st : null, st.nx);
 }
 
 var _lastCount = '';
@@ -119,7 +117,7 @@ function _onCountChange() { // #222: el botón «En espera» depende de cuántas
 }
 
 export function installCalls2Ui() {
-  window.addEventListener('nexo:call2', function(e) { _render(e && e.detail); _lastCount = callCount() + '|' + mergeKey(); });
+  window.addEventListener('nexo:call2', function(e) { _aviso(e && e.detail); _render(e && e.detail); _lastCount = callCount() + '|' + mergeKey(); });
   window.addEventListener('nexo:call', _onCountChange);
   window.addEventListener('nexo:gcall', _onCountChange);
   window.addEventListener('nexo:callBridge', _onCountChange); // 3217

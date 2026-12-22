@@ -5,8 +5,10 @@
 //  S3 lo mismo en videollamada (A congelada: el mismo aviso del nativo; por Wi-Fi, que cerrada no hay en el simulador), y rechazando la primera desde el aviso: B ve «Rechazada» y la de C sigue sonando y se contesta con video;
 //  S4 A hablando con B y la app oculta: llama C → aviso de LLAMADA (Contestar / Rechazar), no de mensaje; «Contestar» la descuelga y
 //     B pasa a en espera;
-//  S5 igual, «Rechazar»: C ve «Rechazada» y la llamada con B sigue.
-// Uso: node llamada2cerrada.js <dir_build> [--case=cerrada|video|detras]   (S1 y S2 | S3 | S4 y S5; sin --case, los tres a la vez)
+//  S5 igual, «Rechazar»: C ve «Rechazada» y la llamada con B sigue;
+//  S6 A cerrada y sin camino para el rechazo del nativo: rechaza las dos desde el aviso y abre la app → ninguna vuelve a sonar;
+//  S7 suenan a la vez una de grupo (de C) y la de B: «Contestar» en la de B no contesta la de grupo; la de grupo acaba y solo se calla la suya.
+// Uso: node llamada2cerrada.js <dir_build> [--case=cerrada|video|detras|rechazos|grupo]   (S1 y S2 | S3 | S4 y S5 | S6 | S7; sin --case, todos a la vez)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -53,9 +55,9 @@ async function boot(name, native) {
 const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
 const wait = async (fn, s) => { const t0 = Date.now(); while (Date.now() - t0 < s * 1000) { if (await fn()) return true; await sleep(150); } return !!(await fn()); };
 
-// Sin --case: los tres casos a la vez, cada uno en su proceso
+// Sin --case: todos los casos a la vez, cada uno en su proceso
 function todos() {
-  const casos = ['cerrada', 'video', 'detras'], out = { prueba: 'llamada2cerrada', build: path.basename(buildDir) }; let faltan = casos.length, bien = true;
+  const casos = ['cerrada', 'video', 'detras', 'rechazos', 'grupo'], out = { prueba: 'llamada2cerrada', build: path.basename(buildDir) }; let faltan = casos.length, bien = true;
   casos.forEach((c) => {
     const h = require('child_process').spawn(process.execPath, [__filename, buildDir, '--case=' + c], { cwd: __dirname, stdio: ['ignore', 'pipe', 'inherit'] }); let txt = '';
     h.stdout.on('data', (d) => { txt += d; });
@@ -138,7 +140,7 @@ if (!CASO) todos(); else (async () => {
   if (!(await wait(() => ['B', 'C'].every((n) => P[n].win.bleInterface.calls.canVideo(id.A)), 40))) return fin(false, 'sin Wi-Fi para el video');
   oculta(true); nat.A.setFrozen(true); await sleep(500);
   paso('S3_llama_B', await llama('B', true)); paso('S3_suena_B', await wait(() => !!suena('B'), 20));
-  paso('S3_llama_C', await llama('C', true)); paso('S3_suenan_video', await wait(() => suena('B') && suena('C') && suena('B').video && suena('C').video, 20));
+  paso('S3_llama_C', await llama('C', true)); paso('S3_suenan_video', await wait(() => !!(suena('B') && suena('C') && suena('B').video && suena('C').video), 20));
   nat.A.declineFromNotification(id.B);
   paso('S3_B_rechazada', await wait(() => motivo.B === 'rejected', 12));
   paso('S3_C_aun_suena', !!suena('C'));
@@ -146,6 +148,42 @@ if (!CASO) todos(); else (async () => {
   nat.A.setFrozen(false); oculta(false);
   paso('S3_contesta_C', await wait(() => con('A', 'C') === 'active' && con('C', 'A') === 'active', 25));
   paso('S3_con_video', !!((lineas('A').map((x) => x.call).find((x) => x && String(x.nx).toLowerCase() === id.C) || {}).video));
+  return acaba();
+  }
+
+  // S6: las dos rechazadas con la app cerrada; el rechazo del nativo no salió: lo da la app al abrirse
+  if (CASO === 'rechazos') {
+  await cierra(); nat.A._callNo = () => {};
+  paso('S6_llama_B', await llama('B')); paso('S6_llama_C', await llama('C'));
+  paso('S6_suenan', await wait(() => !!(suena('B') && suena('C')), 20));
+  nat.A.declineFromNotification(id.B); nat.A.declineFromNotification(id.C);
+  await abre();
+  paso('S6_C_rechazada', await wait(() => motivo.C === 'rejected', 20));
+  paso('S6_B_rechazada', await wait(() => motivo.B === 'rejected', 8));
+  return acaba();
+  }
+
+  // S7: una de grupo (la pone C; aquí solo su estado) y la de B sonando a la vez
+  if (CASO === 'grupo') {
+  const g = P.A.win.bleInterface.gcall; let si = 0, no = 0;
+  g.state = () => ({ state: 'ringing', host: id.C, gid: 'gr00000001', members: [id.A, id.C], video: false }); g.accept = () => { si++; }; g.reject = () => { no++; };
+  oculta(true); await sleep(300);
+  P.A.win.dispatchEvent(new P.A.win.CustomEvent('nexo:gcallRing', { detail: { from: id.C, gid: 'gr00000001' } }));
+  paso('S7_suena_grupo', await wait(() => !!suena('C'), 5));
+  paso('S7_llama_B', await llama('B')); paso('S7_suena_B', await wait(() => !!suena('B') && con('A', 'B') === 'ringing', 20));
+  nat.A.answerFromNotification(id.B);
+  paso('S7_contesta_B', await wait(() => con('A', 'B') === 'active', 10)); await sleep(1000);
+  paso('S7_grupo_sin_contestar', si === 0 && no === 0 && !!suena('C'));
+  nat.A.declineFromNotification(id.C);
+  paso('S7_rechaza_grupo', await wait(() => no === 1, 3) && si === 0 && con('A', 'B') === 'active');
+  P.B.win.bleInterface.calls.hangup(); await wait(() => !con('A', 'B') && !P.B.win.bleInterface.calls.call, 15);
+  // el aviso del grupo lo puso el nativo y la app ya está a la vista: al acabar el grupo se calla el suyo y no el de B
+  oculta(false); nat.A._incomingCall(id.C, 'C', false, 'gr00000002', {});
+  P.A.win.dispatchEvent(new P.A.win.CustomEvent('nexo:gcallRing', { detail: { from: id.C, gid: 'gr00000002' } }));
+  paso('S7_B_otra_vez', await llama('B')); paso('S7_B_suena', await wait(() => con('A', 'B') === 'ringing', 20));
+  nat.A._incomingCall(id.B, 'B', false, 'csprueba', {});
+  P.A.win.dispatchEvent(new P.A.win.CustomEvent('nexo:gcallEnded', { detail: { why: 'rejected' } })); await sleep(500);
+  paso('S7_se_calla_el_grupo', !suena('C') && !!suena('B'));
   return acaba();
   }
 

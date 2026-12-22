@@ -963,7 +963,8 @@ class NativePhone {
   static avisosLlamada() {
     if (NativePhone._caben === undefined) {
       const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
-      NativePhone._caben = /const val CABEN = 2\b/.test(lee('CallMiss.kt')) && /notify\(CALL_NOTIF_IDS\[/.test(lee('MsgNotifier.kt')) ? 2 : 1;
+      NativePhone._caben = /const val CABEN = 2\b/.test(lee('CallMiss.kt')) && /notify\((CALL_NOTIF_IDS\[|from\.lowercase\(\), CALL_NOTIF_ID, )/.test(lee('MsgNotifier.kt')) ? 2 : 1;
+      NativePhone._dosRechazos = /"declined2"/.test(lee('PluginAlerts.kt'));
     }
     return NativePhone._caben;
   }
@@ -996,7 +997,10 @@ class NativePhone {
   // oferta; "Rechazar" con la app viva se le entrega ya (onCallAction) y sigue apuntado para cuando suene
   declineFromNotification(de) {
     const n = de ? this[this._avisoDe(de)] : this.callNotif; if (!n) return false;
-    this._callAtendida(n.from); this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
+    this._callAtendida(n.from);
+    // Kotlin MsgNotifier.pendingDecline (F-29): el rechazo anterior, de otra persona, no se pierde
+    this.pendingDecline2 = NativePhone.avisosLlamada() > 1 && NativePhone._dosRechazos && this.pendingDecline && this.pendingDecline !== n.from ? { declined2: this.pendingDecline, declinedOffer2: this.pendingDeclineOffer } : null;
+    this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
     this._callNo(n.from, n.offer);
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { declined: n.from, declinedOffer: n.offer || '' });
     return true;
@@ -1362,10 +1366,10 @@ class NativePhone {
   }
   // Kotlin 3016 sendDeliveredAckLan: solo al MISMO teléfono que lo mandó por esa conexión Wi-Fi (remitente = par de la conexión)
   // Kotlin F-28 (CallReject): por dónde llegó la oferta que suena; al tocar «Rechazar» sale por ahí la ✓✓ de esa oferta con cr = rechazo firmado
-  _callVia(info, fromAddress, lanNx) { this.callVia = { from: String(info.from || '').toLowerCase(), offer: info.msgId, fromAddress, lanNx }; }
+  _callVia(info, fromAddress, lanNx) { const f = String(info.from || '').toLowerCase(); (this.callVias = this.callVias || new Map()).set(f + '|' + info.msgId, { fromAddress, lanNx }); } // (una por oferta, como CallReject.vias)
   _callNo(from, offer) {
-    const v = this.callVia, k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
-    if (!v || v.from !== from || v.offer !== offer || !k || !me) return;
+    const v = this.callVias && this.callVias.get(from + '|' + offer), k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
+    if (!v || !k || !me) return;
     const o = JSON.parse(this._deliveredAckJson({ from, msgId: offer }));
     o.cr = nodeCrypto.createHmac('sha256', k).update('nexo-ack|call_no|' + offer + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64');
     if (this.callNoFalso) o.cr = o.a; // prueba: alguien pega cr sin la clave
@@ -2512,6 +2516,7 @@ class NativePhone {
         const o = {};
         if (self.pendingAnswer) { o.answer = self.pendingAnswer; o.answerOffer = self.pendingAnswerOffer || ''; }
         if (self.pendingDecline) { o.declined = self.pendingDecline; o.declinedOffer = self.pendingDeclineOffer || ''; }
+        Object.assign(o, self.pendingDecline2 || {}); self.pendingDecline2 = null;
         self.pendingAnswer = null; self.pendingDecline = null; self.pendingAnswerOffer = ''; self.pendingDeclineOffer = '';
         c.resolve(o);
       }),

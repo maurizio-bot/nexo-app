@@ -66,7 +66,7 @@ class NexoConnection(
                 ctx.startActivity(launch)
                 nl("INFO", "Contestada: se abre NEXO")
             } else nl("WARN", "Contestada pero no se pudo abrir NEXO (sin actividad)")
-            try { MsgNotifier.get(ctx).cancelCall() } catch (e: Throwable) {}
+            try { MsgNotifier.get(ctx).cancelCall(from) } catch (e: Throwable) {}
         } catch (e: Throwable) { nl("WARN", "Contestar falló: ${e.message} (Xiaomi: «ventanas emergentes en segundo plano»)") }
     }
 
@@ -93,7 +93,7 @@ class NexoConnection(
             val tap = CallTap(from.lowercase(), System.currentTimeMillis(), offer)
             MsgNotifier.pendingDecline = tap
             NexoBlePlugin.declinedFromNotification(tap)
-            try { MsgNotifier.get(ctx).cancelCall() } catch (e: Throwable) {}
+            try { MsgNotifier.get(ctx).cancelCall(from) } catch (e: Throwable) {}
         } catch (e: Throwable) {}
         closeCall()
     }
@@ -101,6 +101,6 @@ class NexoConnection(
     /** Cerrar la llamada Telecom (colgar/rechazar/caducar, o cuando NEXO termina la llamada). Idempotente. */
     fun closeCall() {
         try { setDisconnected(DisconnectCause(DisconnectCause.LOCAL)); destroy() } catch (e: Throwable) {}
-        if (CallTelecom.active === this) CallTelecom.active = null
+        CallTelecom.lines.forget(from, this)
     }
 }

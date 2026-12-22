@@ -36,7 +36,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
             if (answer != null) {
                 val offer = intent.getStringExtra(MsgNotifier.EXTRA_CALL_OFFER) ?: ""
                 MsgNotifier.pendingAnswer = CallTap(answer.lowercase(), System.currentTimeMillis(), offer)
-                MsgNotifier.get(activity.applicationContext).cancelCall()
+                MsgNotifier.get(activity.applicationContext).cancelCall(answer)
                 notifyListeners("onCallAction", JSObject().put("answer", answer.lowercase()).put("answerOffer", offer), true)
                 intent.removeExtra(MsgNotifier.EXTRA_ANSWER)
                 intent.removeExtra(MsgNotifier.EXTRA_CALL_OFFER)
@@ -90,7 +90,7 @@ internal fun NexoBlePlugin.clearCallImpl(call: PluginCall) {
     val n = MsgNotifier.get(context)
     if (call.getBoolean("missed", false) == true) n.callMissed(call.getString("chatId") ?: "", call.getString("name") ?: "", call.getBoolean("video", false) == true,
         call.getString("offerId") ?: "", call.getBoolean("hidden", false) == true)
-    else n.cancelCall()
+    else n.cancelCall(call.getString("chatId") ?: "") // F-29: solo la de ese contacto (sin él, todas)
     call.resolve()
 }
 // Ronda 2768: "Rechazar" tocado con la app viva (ver declinedFromNotification). Sigue apuntado (pendingDecline): si la
@@ -124,8 +124,8 @@ internal fun NexoBlePlugin.telecomImpl(call: PluginCall) {
                     ok = CallTelecom.startOutgoing(context, to, name, call.getBoolean("video", false) == true)
                 }
             }
-            "active" -> { CallTelecom.setActive(); ok = true }
-            "end" -> { CallTelecom.endActive(); ok = true }
+            "active" -> { CallTelecom.setActive((call.getString("to") ?: "").lowercase()); ok = true }
+            "end" -> { CallTelecom.end((call.getString("to") ?: "").lowercase()); ok = true }
         }
     } catch (e: Throwable) { Log.w(TAG, "telecom($op): ${e.message}") }
     call.resolve(JSObject().put("ok", ok))
@@ -253,10 +253,12 @@ internal fun NexoBlePlugin.callActionImpl(call: PluginCall) {
     val now = System.currentTimeMillis()
     val a = MsgNotifier.pendingAnswer?.takeIf { now - it.at < 90000 }
     val d = MsgNotifier.pendingDecline?.takeIf { now - it.at < 90000 }
+    val d2 = MsgNotifier.pendingDecline2?.takeIf { now - it.at < 90000 }
     MsgNotifier.pendingAnswer = null; MsgNotifier.pendingDecline = null
     val out = JSObject()
     if (a != null) out.put("answer", a.from).put("answerOffer", a.offer)
     if (d != null) out.put("declined", d.from).put("declinedOffer", d.offer)
+    if (d2 != null) out.put("declined2", d2.from).put("declinedOffer2", d2.offer)
     call.resolve(out)
 }
 

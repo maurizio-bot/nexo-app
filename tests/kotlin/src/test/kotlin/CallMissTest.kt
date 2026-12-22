@@ -11,6 +11,7 @@ import kotlin.test.assertTrue
 class CallMissTest {
     private val a = "nxaaaaaaaa"
     private val c = "nxcccccccc"
+    private val d = "nxdddddddd"
 
     @Test fun cuelgaElQueLlama() {
         val m = CallMiss(); m.ring(a, "Ana", true, "cs1", 0)
@@ -33,10 +34,29 @@ class CallMissTest {
         assertNotNull(CallMiss().expired(a, "Ana", false, "cs1", 45_010), "el proceso murió mientras sonaba: vale lo que trae el aviso")
     }
     @Test fun otraLlamadaOcupaElAviso() {
+        val m = CallMiss(); m.ring(a, "Ana", false, "cs1", 0); m.ring(c, "Carla", false, "cs2", 5_000)
+        assertEquals(a, m.ring(d, "Dani", false, "cs4", 9_000)?.from, "la tercera ocupa el de Ana, la que lleva más tiempo: perdida")
+        assertNull(m.missed(a), "la de Ana ya no suena"); assertEquals(1, m.slot(c)); assertEquals(0, m.slot(d))
+    }
+    @Test fun botonesDeCadaContacto() {
+        assertEquals(CallMiss.botones(a), CallMiss.botones("NXAAAAAAAA")); assertTrue(CallMiss.botones(a) > 0)
+        assertTrue(kotlin.math.abs(CallMiss.botones(a) - CallMiss.botones(c)) >= 4, "sin pisarse")
+    }
+    // F-29: dos a la vez, cada una en su aviso; lo que pasa con una no toca a la otra
+    @Test fun dosALaVez() {
         val m = CallMiss(); m.ring(a, "Ana", false, "cs1", 0)
-        assertEquals(a, m.ring(c, "Carla", false, "cs2", 5_000)?.from, "la de Ana queda perdida")
-        assertNull(m.ring(c, "Carla", false, "cs3", 9_000), "la misma persona insiste: aún está llamando")
-        assertNull(m.missed(a), "la que suena es de Carla")
+        assertNull(m.ring(c, "Carla", true, "cs2", 5_000), "la de Ana sigue sonando, no queda perdida")
+        assertEquals(0, m.slot(a)); assertEquals(1, m.slot("NXCCCCCCCC"))
+        assertNull(m.ring(c, "Carla", true, "cs3", 9_000), "la misma persona insiste: su mismo aviso"); assertEquals(1, m.slot(c)); assertEquals("cs3", m.offerOf(c))
+        m.attended(c)
+        assertEquals(-1, m.slot(c)); assertEquals("cs1", m.offerOf(a), "contestada la de Carla, la de Ana sigue")
+        assertNull(m.missed(c, "Carla", true, "cs3", hidden = true)); assertEquals("Ana", m.missed(a)?.name)
+        m.ring(a, "Ana", false, "cs5", 60_000); m.ring(c, "Carla", false, "cs6", 60_000)
+        assertEquals("cs5", m.expired(a, "Ana", false, "cs5", 45_010)?.offer); assertEquals(1, m.slot(c))
+        assertNull(m.ring(d, "Dani", false, "cs7", 61_000), "en el libre"); assertEquals(0, m.slot(d))
+        m.attended(); assertEquals(-1, m.slot(c)); assertEquals(-1, m.slot(d))
+        m.ring(a, "Ana", false, "cs8", 0); m.ring(c, "Carla", false, "cs9", 0)
+        assertNull(m.ring(d, "Dani", false, "cs10", 46_000), "las viejas ya no sonaban: nada que dar por perdido aquí")
     }
     @Test fun soloLaAppOcultaAvisaSinTimbre() {
         assertNull(CallMiss().missed(a, "Ana", false, "cs1", hidden = false), "app a la vista: ya se vio")

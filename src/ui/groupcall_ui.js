@@ -350,7 +350,14 @@ function _refreshGroupButton() {
 }
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
-function _clearCallNotif() { var pl = _plugin(); if (pl && typeof pl.clearCall === 'function') pl.clearCall().catch(function() {}); }
+// F-29: si a la vez suena una 1-a-1, solo se quita el aviso de la de grupo (el de quien la hizo sonar)
+var _avisoDe = '';
+function _suena1a1() { var b = _bi(); return [b && b.calls, b && b.calls2].some(function(c) { return c && c.call && c.call.state === 'ringing'; }); }
+function _clearCallNotif() {
+  var pl = _plugin(), otra = _suena1a1(), nx = _avisoDe; _avisoDe = '';
+  if (!pl || typeof pl.clearCall !== 'function' || (otra && !nx)) return;
+  pl.clearCall(otra ? { chatId: nx } : {}).catch(function() {});
+}
 
 // #dueño 31-10: una llamada de grupo entrante con la app en segundo plano/pantalla apagada tiene que SONAR y salir a
 // pantalla completa (contestar/rechazar), igual que la 1-a-1. Antes la pantalla de grupo solo aparecía con la app abierta.
@@ -367,6 +374,10 @@ function _notifyGroupIncoming(ring) {
 function _applyGroupCallAction(r) {
   var gc = _gcall(); var st = gc && gc.state ? gc.state() : null;
   if (!st || st.state !== 'ringing') return;
+  // F-29: lo tocado puede ser de una 1-a-1 que suena a la vez (o que aún no llegó a la app): a la de grupo, solo lo suyo
+  var nx = _normId(r && (r.answer || r.declined)), of = (r && (r.answerOffer || r.declinedOffer)) || '', b = _bi();
+  if (nx && of !== st.gid && nx !== _avisoDe && nx !== _normId(st.host)) return;
+  if (of && [b && b.calls, b && b.calls2].some(function(c) { return c && c.call && c.call.offerMid === of; })) return;
   if (r && (r.answer || r.answerOffer)) { try { gc.accept(); } catch (e) {} }
   else if (r && (r.declined || r.declinedOffer)) { try { gc.reject(); } catch (e) {} }
 }
@@ -401,7 +412,7 @@ export function installGroupCallUi() {
   });
   window.addEventListener('nexo:call', _onCountChange);
   window.addEventListener('nexo:call2', _onCountChange);
-  window.addEventListener('nexo:gcallRing', function(e) { _removeEnded(); var gc = _gcall(); _render(gc && gc.state ? gc.state() : null); _notifyGroupIncoming(e && e.detail); });
+  window.addEventListener('nexo:gcallRing', function(e) { _removeEnded(); var gc = _gcall(), s0 = gc && gc.state ? gc.state() : null; _avisoDe = _normId((e && e.detail && e.detail.from) || (s0 && s0.host)); _render(gc && gc.state ? gc.state() : null); _notifyGroupIncoming(e && e.detail); });
   // #130 (dueño 31-10): si se cortó por quedarse sin nadie (empty) y sabemos el chat del grupo, 5 s de «Volver a llamar» y
   // volver a ese chat (como la 1-a-1). Cualquier otro final (colgar, rechazar, no contesta) cierra la pantalla sin más.
   window.addEventListener('nexo:gcallEnded', function(e) {
