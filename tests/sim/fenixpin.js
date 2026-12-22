@@ -188,16 +188,19 @@ const MIN = 60000;
 
   // ---------- F2b: esperas por PIN equivocado (con el PIN nuevo de 8 cifras), en el teléfono nuevo N ----------
   await startN(true);
+  // S-27: «no prueba el PIN» se mide contando los intentos de abrir la copia (ahí corre Argon2id), no con el reloj
+  let intentos = 0; { const f = fxN(), abrir = f._tryRestore; f._tryRestore = function () { intentos++; return abrir.apply(this, arguments); }; }
   await fxN().recoveryPin('13579135');
+  r.F2_malo_si_prueba = intentos >= 1;
   const e1 = last();
   r.F2_malo_espera_15 = e1.state === 'pin_bad' && Math.abs((e1.until || 0) - Date.now() - 15 * MIN) < MIN && lock().n === 1;
   // S-27 (cobertura 3630, job 157174346930): con la máquina cargada, leer la espera del disco tarda más de 80 ms. Se fuerza siempre.
   const fN = fxN(), esperando = fN._pinEsperando;
   fN._pinEsperando = async function () { await sleep(200); return esperando.apply(this, arguments); };
-  t0 = Date.now();
+  intentos = 0;
   const okDurante = await fxN().recoveryPin('24681357');
   fN._pinEsperando = esperando;
-  r.F2_durante_la_espera_no_prueba = okDurante === false && last().state === 'pin_locked' && gotK === null && Date.now() - t0 < 80;
+  r.F2_durante_la_espera_no_prueba = okDurante === false && last().state === 'pin_locked' && gotK === null && intentos === 0;
   // reiniciar N: la espera sigue
   N.win.close(); nat.N.destroyActivity(); await sleep(800); nat.N.load(); N = await boot('N', nat.N); ev.length = 0; listen();
   await startN(true);
