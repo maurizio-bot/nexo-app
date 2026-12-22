@@ -7,12 +7,12 @@
 - V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (la lleva F18-22dic session_011rdCWWiJny49xJWwQNiy6P; F17 archivada 22-12 14:45 UTC)
-- UN paquete listo, sin rev/*: claude/f36-f70-archivos 87eb0349d = F-28 + F-25/F-33 nativo + F-36. Lectura en frío hecha.
-- TURNO DEL CI: rev/c403bca (S) verde y sin publicar a las 14:44 (última APK: 3674); según coordinación no sale aparte: va junta con SEG-M en una APK de S, y el turno siguiente es de F. Cuando S publique: juntar NEXOCHAT (chocan NOVEDADES.md: el bloque de S al historial con su número de APK; y tests/kotlin/build.gradle.kts: dejar CallReject, NetBgRele, BigSpool y NombresWeb), `node tests/sim/zona.js bandejagrande2.js`, `subir.js revisar`, anotar el rev/* en F-28, F-25, F-33 y F-36.
-- F-73 lista, sin rev/*: claude/f73-acuse-disco e7f212f. Lectura en frío hecha y arreglada; zona y Kotlin verdes. Va DESPUÉS del paquete y no apilada: al juntarlos chocan build.gradle.kts (sumar LoDado.kt), PluginBackground.kt, NetBg.kt (998 líneas) y NexoBlePlugin.kt (999; tope 1000). Falta su línea en NOVEDADES.
-- F-73b libre (archivo a medias, por enlace o retenido: solo en memoria de la app). F-70 libre.
-- Siguiente: F-37+F-68 → F-29 → D-8+F-72 → F-69, F-71 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Las pruebas sueltas solo corren por zona.js. Maven da 429 en un contenedor nuevo: repetir Gradle con pausas de 45 s.
-- F17 está en profundidad 8 de 8: no puede crear sesiones ni usar send_later. La sucesora la abre otra sesión.
+## F (F20-22dic session_011rdCWUEvTXKVBqwZ3tffa3, releva 22-12 a ~150k propios) · sucesora: F21-22dic
+- PRIMERO, paquete ROJO: rev/680195a (claude/paquete-f36-f73), run 51100038017, dos pruebas que fallan también solas:
+  · tests 11/12 (job 157792606188): «archivos grandes, G6» (llego_sin_tor=false; no sigue desde el trozo por Tor tras cortarse el Wi-Fi). Causa sin mirar.
+  · tests 7/12 (job 157792606271): «GRANDE 14 E6a1 (un decisor)»: TypeError window.addEventListener is not a function (algo del paquete usa window sin comprobarlo, o la prueba tiene un window corto).
+  Arreglo con commit nuevo en claude/paquete-f36-f73 (sin amend) y otra vez `subir.js revisar`. Mientras tanto el turno del CI no es de S salvo que coordinación lo diga.
+- F-37 + F-68: claude/f37-trozos-bt 817f009; unido con el paquete en claude/f37-union 181bbc8 (NO subir hasta publicar el paquete; al arreglarlo, juntar otra vez). Faltan (a), (b) y (c) del final de su fila.
+- Siguiente: F-29 → D-8+F-72 (captura al dueño por coordinación antes de publicar) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim. zona.js compila Kotlin de Android: nada de gradle a la vez (se queda sin memoria; `-Pkotlin.daemon.jvmargs=-Xmx3g`). La cola se sube desde un worktree de NEXOCHAT, con el `git fetch` en una llamada aparte.
 - Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
