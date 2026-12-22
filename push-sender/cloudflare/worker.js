@@ -163,6 +163,87 @@ async function guard(env, tok, op) {
   if (op.cid && op.ep < (memRevoked.get(tok + '|' + op.cid) || 0)) return { ok: false, why: 'retirado' };
   return rateLimitedMem((op.kind === 'seal' ? 'seal:' : '') + tok) ? { ok: false, why: 'tope' } : { ok: true };
 }
+// F-76b (dueño 22-12): SERVIDOR DE PASO (TURN de Cloudflare) para las llamadas cuya red no deja la conexión directa. Aquí solo se dan
+// credenciales de vida corta; la llamada va cifrada de punta a punta igual que en la directa. Secretos: TURN_KEY_ID y TURN_API_TOKEN.
+//   { turn: <sello s1>, ts, m }       m = HMAC(k, 'nexo-turn-t1|ts')    → { ok, iceServers, ttl }
+//   { turnEnd: <sello s1>, ts, u, m } m = HMAC(k, 'nexo-turn-e1|ts|u')  → al colgar: anula la credencial u y devuelve el tiempo no usado
+// k es la llave de boletos: solo la tiene el teléfono (le llega por FCM). ts (segundos) no se repite y no va a más de TURN_SKEW_S.
+// Topes (Durable Object; sin él no se dan credenciales): por teléfono y día, y uno del mes para todos. El Worker no ve los GB reales:
+// cada credencial RESERVA su hora a TURN_GB_H (vídeo en los dos sentidos) y se deja de dar al llegar a TURN_MAX_GB (nunca más de 800,
+// por debajo de los 1000 gratis). Un cliente manipulado podría gastar más que su reserva: por eso también el tope por teléfono y el margen.
+const TURN_API = 'https://rtc.live.cloudflare.com/v1/turn/keys/';
+const TURN_TTL_S = 3600, TURN_SKEW_S = 600, TURN_DAY_MAX = 20, TURN_GB_H = 2.5, TURN_GB_TOP = 800, TURN_MIN_S = 300;
+const mesDe = (ms) => new Date(ms).toISOString().slice(0, 7);
+/** Topes del servidor de paso. t: 'pide' | 'anota' | 'busca' | 'fin' (objeto del teléfono) · 'reserva' | 'devuelve' (objeto global). */
+export async function turnOp(store, op, now) {
+  now = now || Date.now();
+  if (op.t === 'reserva' || op.t === 'devuelve') {
+    const k = 'm:' + (op.mes || mesDe(now)), v = (await store.get(k)) || 0;
+    if (op.t === 'reserva' && v + op.s > op.max) return { ok: false, why: 'mes' };
+    await store.put(k, op.t === 'reserva' ? v + op.s : Math.max(0, v - op.s));
+    return { ok: true, mes: mesDe(now) };
+  }
+  const creds = ((await store.get('tc')) || []).filter((c) => c.exp > now);
+  if (op.t === 'anota') { creds.push({ u: op.u, exp: now + TURN_TTL_S * 1000, mes: op.mes }); await store.put('tc', creds); return { ok: true }; }
+  if (op.t === 'fin') {
+    const c = creds.find((x) => x.u === op.u); if (!c) return { ok: false };
+    await store.put('tc', creds.filter((x) => x !== c));
+    return { ok: true, mes: c.mes, s: Math.max(0, Math.min(TURN_TTL_S - TURN_MIN_S, Math.floor((c.exp - now) / 1000))) };
+  }
+  // 'pide' y 'busca' traen la hora firmada: cada una vale una vez
+  if (op.ts <= ((await store.get('tts')) || 0)) return { ok: false, why: 'repetida' };
+  await store.put('tts', op.ts);
+  if (op.t === 'busca') return { ok: creds.some((c) => c.u === op.u), why: 'no está' };
+  const dia = new Date(now).toISOString().slice(0, 10), d = (await store.get('td')) || {}, n = d.dia === dia ? d.n : 0;
+  if (n >= TURN_DAY_MAX) return { ok: false, why: 'tope' };
+  await store.put('td', { dia, n: n + 1 });
+  return { ok: true };
+}
+async function turnDo(env, name, op) {
+  const stub = env.WAKE_GUARD.get(env.WAKE_GUARD.idFromName(name));
+  return (await stub.fetch('https://guard/', { method: 'POST', body: JSON.stringify(op) })).json();
+}
+const turnFetch = (env, path, body) => fetch(TURN_API + encodeURIComponent(env.TURN_KEY_ID) + '/credentials/' + path, {
+  method: 'POST', headers: { Authorization: 'Bearer ' + env.TURN_API_TOKEN, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(6000),
+});
+async function turnCreds(env) {
+  try {
+    const r = await turnFetch(env, 'generate-ice-servers', { ttl: TURN_TTL_S }); if (!r.ok) return null;
+    const d = await r.json(), list = Array.isArray(d.iceServers) ? d.iceServers : [d.iceServers];
+    // el puerto 53 lo bloquean los navegadores y solo retrasa la conexión
+    const ice = list.filter(Boolean).map((x) => Object.assign({}, x, { urls: [].concat(x.urls || []).filter((u) => !/:53(\?|$)/.test(u)) })).filter((x) => x.urls.length);
+    const c = ice.find((x) => x.username && x.credential);
+    return c ? { ice, u: String(c.username) } : null;
+  } catch (e) { return null; }
+}
+async function turnReply(env, body) {
+  if (!env || !env.TURN_KEY_ID || !env.TURN_API_TOKEN || !env.WAKE_GUARD) return reply({ error: 'sin servidor de paso' }, { status: 503 });
+  const fin = body.turnEnd !== undefined, ts = Number(body.ts), u = String(body.u || '');
+  const tok = await unsealToken(env, String((fin ? body.turnEnd : body.turn) || ''));
+  const k = tok && validToken(tok) ? await phoneKey(env, tok) : null;
+  const msg = fin ? 'nexo-turn-e1|' + ts + '|' + u : 'nexo-turn-t1|' + ts;
+  if (!k || !Number.isInteger(ts) || u.length > 512 || !sameStr(String(body.m || ''), await macOf(k, msg))) return reply({ error: 'petición no válida' }, { status: 403 });
+  const ahora = Math.floor(Date.now() / 1000);
+  if (Math.abs(ts - ahora) > TURN_SKEW_S) return reply({ error: 'hora', ahora }, { status: 403 }); // reloj del teléfono mal: la app corrige con «ahora»
+  const mio = await tokHash(tok), todos = 'nexo-turn-v1';
+  const g = await turnDo(env, mio, { t: fin ? 'busca' : 'pide', ts, u });
+  if (!g.ok) return g.why === 'repetida' ? reply({ error: 'repetida', ahora }, { status: 403 }) : fin ? reply({ error: 'no está' }, { status: 404 }) : reply({ error: 'tope del teléfono' }, { status: 429 });
+  if (fin) {
+    let r = null; try { r = await turnFetch(env, encodeURIComponent(u) + '/revoke'); } catch (e) {}
+    if (!r || !r.ok) return reply({ error: 'no se pudo anular' }, { status: 502 });
+    const f = await turnDo(env, mio, { t: 'fin', u });
+    if (f.ok) await turnDo(env, todos, { t: 'devuelve', s: f.s, mes: f.mes });
+    return reply({ ok: true });
+  }
+  const pedido = Number(env.TURN_MAX_GB), gb = pedido > 0 ? Math.min(pedido, TURN_GB_TOP) : TURN_GB_TOP;
+  const q = await turnDo(env, todos, { t: 'reserva', s: TURN_TTL_S, max: gb / TURN_GB_H * 3600 });
+  if (!q.ok) return reply({ error: 'tope del mes' }, { status: 429 });
+  const c = await turnCreds(env);
+  if (!c) { await turnDo(env, todos, { t: 'devuelve', s: TURN_TTL_S, mes: q.mes }); return reply({ error: 'servidor de paso no disponible' }, { status: 502 }); }
+  await turnDo(env, mio, { t: 'anota', u: c.u, mes: q.mes });
+  return reply({ ok: true, iceServers: c.ice, ttl: TURN_TTL_S }, { headers: { 'Cache-Control': 'no-store' } });
+}
+
 // El Durable Object: uno por token (por su huella), con su almacenamiento propio. Declarado en wrangler.toml (se crea al publicar).
 export class WakeGuard {
   constructor(state) { this.state = state; }
@@ -170,6 +251,7 @@ export class WakeGuard {
     let op = {}; try { op = await request.json(); } catch (e) {}
     const st = this.state.storage;
     if (op.stats || op.statsGet) return Response.json(await statsOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
+    if (op.t) return Response.json(await turnOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
     return Response.json(await guardOp({ get: (k) => st.get(k), put: (k, v) => st.put(k, v) }, op));
   }
 }
@@ -246,6 +328,7 @@ export default {
     try {
       // 14A: pedir el sello → va SOLO al teléfono dueño del token (nunca en la respuesta). SEG-1: con su llave de boletos (k).
       if (body.stats !== undefined) return reply(await cuenta(env, { statsGet: 1 }));
+      if (body.turn !== undefined || body.turnEnd !== undefined) return await turnReply(env, body);
       if (body.seal !== undefined) {
         const tok = String(body.seal || '').trim();
         if (!validToken(tok)) return reply({ error: 'falta "seal" (token FCM)' }, { status: 400 });
