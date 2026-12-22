@@ -2442,6 +2442,14 @@ class NativePhone {
           const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '' };
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
+            // F-36 (NetOutbox.grandeDe): un archivo grande trae los ids de sus trozos (ya entregados por tandas: netOutboxPut) y cuáles subió ya la app
+            if (Array.isArray(x.ids)) {
+              const g = (self.bigChunks || new Map()).get(x.id);
+              if (!g || x.ids.length !== x.ck || !x.ids.every((id, k) => g[k] && g[k].id === id)) { miss.push(x.id); return null; }
+              if (nFiles >= 4) return null;
+              it.chunks = x.ids.map((id, k) => ({ id, ev: g[k].ev, ok: (x.up || []).includes(k) })); it.big = true; nFiles++;
+              return it;
+            }
             if (!x.ev) { miss.push(x.id); return null; }
             const ch = chunksOf(x.ev);
             if (!ch || nFiles >= 4) return null;
@@ -2462,8 +2470,22 @@ class NativePhone {
         self.outboxCalls = (self.outboxCalls || 0) + 1;
         c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss });
       }),
-      netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length })) }); }),
+      netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length, ui: x.big ? x.chunks.map((k, i) => (k.ok ? i : -1)).filter((i) => i >= 0) : undefined })) }); }),
+      // F-36 (Kotlin netOutboxPut/Up/Ev): los trozos de un archivo grande llegan por tandas y se quedan en el disco del teléfono; la app apunta
+      // los que sube ella y, si vuelve con el proceso muerto a la mitad, lee de aquí los que faltan (los mismos, ya cifrados)
+      netOutboxPut: wrap('netOutboxPut', (c, a) => {
+        if (self.opts.noOutboxBig) return c.resolve({ ok: false });
+        const m = self.bigChunks || (self.bigChunks = new Map());
+        if (!m.has(a.id) && m.size >= 2) return c.resolve({ ok: false, why: 'lleno' });
+        const g = m.get(a.id) || []; m.set(a.id, g);
+        self.stats.outboxPutMax = Math.max(self.stats.outboxPutMax || 0, (a.ev || []).reduce((n, s) => n + s.length, 0));
+        for (let j = 0; j < (a.ev || []).length; j++) { const o = JSON.parse(a.ev[j]); if (o.kind !== 1064 || a.ev[j].length > 70000) return c.resolve({ ok: false }); g[a.i + j] = { id: o.id, ev: a.ev[j] }; }
+        c.resolve({ ok: true });
+      }),
+      netOutboxUp: wrap('netOutboxUp', (c, a) => { const x = ((self.outbox && self.outbox.items) || []).find((y) => y.id === a.id); if (x && x.chunks && x.chunks[a.i]) x.chunks[a.i].ok = true; c.resolve({}); }),
+      netOutboxEv: wrap('netOutboxEv', (c, a) => { const g = (self.bigChunks || new Map()).get(a.id); c.resolve({ ev: (g && g[a.i] && g[a.i].ev) || '' }); }),
       netOutboxDrop: wrap('netOutboxDrop', (c, a) => {
+        if (self.bigChunks) self.bigChunks.delete(a.id);
         if (self.outbox) self.outbox.items = self.outbox.items.filter((x) => x.id !== a.id);
         (self.outboxDrops = self.outboxDrops || []).push(a.id);
         c.resolve({});
