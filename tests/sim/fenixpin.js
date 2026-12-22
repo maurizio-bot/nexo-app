@@ -302,6 +302,39 @@ const MIN = 60000;
   const an = fxN()._recAncla(idA), pzE = fxN()._recPzGs(fxN().recovery, idA);
   r.R10_ancla_con_pz = !!(an && an.pz && an.pz.s === pcR.pz.s && pzE && pzE.s === an.pz.s);
 
+  // ---------- R11 (SEG-M3): una pieza falsa de cerca, llegada antes o después, no gasta el PIN bueno ni las evaluaciones del guardián ----------
+  const pkDeB = (P.A.win.vaultLoadContacts().find((c) => String(c.nexoId).toLowerCase() === idB) || {}).publicKey, X1 = 'nxfa1se111';
+  const nuevoN = () => { fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); }; };
+  const cercaF = (s, op) => Object.assign({}, piece(true), { share: hx(64), kb: hx(64), pz: Object.assign({}, piece(true).pz, { s, op }), gs: Array.from({ length: 20 }, () => 'nx' + hx(8)) });
+  const abrio = () => gotK === fxA().state.k && !!gotK && lock().n === 0;
+  for (const orden of ['despues', 'antes']) {
+    nuevoN();
+    if (orden === 'antes') await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' });
+    await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB });
+    if (orden === 'despues') await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' });
+    await fxN().recoveryPin('13579135'); r['R11_' + orden + '_malo_un_fallo'] = last().state === 'pin_bad' && lock().n === 1 && gotK === null; unlock();
+    await fxN().recoveryPin('24681357'); r['R11_' + orden + '_bueno_abre'] = abrio(); unlock();
+  }
+  // Su guardián falso contesta «bloqueado»: se sigue con la pieza buena
+  const pedir0 = fxN()._opPedir, pedidas = [];
+  fxN()._opPedir = async (dev) => { pedidas.push(dev); return { err: 'bloq' }; };
+  nuevoN(); fxN().recovery.askedDev = { [idB]: 'devB', [X1]: 'devX' };
+  await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB });
+  await fxN()._onRecoveryPiece(cercaF(hx(32), hx(16)), X1, { s: 'claveX' });
+  await fxN().recoveryPin('24681357'); r.R11_guardian_falso_bloqueado_abre = abrio(); unlock();
+  // Quien dice ser B con otra clave no le gasta evaluaciones a B: con el PIN escrito una vez, B recibe UNA, y la de la sal buena
+  nuevoN(); fxN().recovery.askedDev = { [idB]: 'devB' }; pedidas.length = 0;
+  await fxN()._onRecoveryPiece(Object.assign({}, piece(true), { pz: Object.assign({}, piece(true).pz, { op: 'ab'.repeat(8) }) }), idB, { s: pkDeB });
+  for (let i = 0; i < 3; i++) await fxN()._onRecoveryPiece(cercaF(hx(32), 'ab'.repeat(8)), idB, { s: 'claveY' + i });
+  const pzB = fxN().recovery.pz[idA];
+  await fxN().recoveryPin('24681357'); r.R11_guardian_una_evaluacion = pedidas.length === 1 && !!pzB && pzB.s === piece(true).pz.s;
+  fxN()._opPedir = pedir0; unlock();
+  // La lista de guardianes: con 4 piezas falsas de cerca llenándola antes, los de la pieza buena también están
+  nuevoN(); for (let i = 0; i < 4; i++) await fxN()._onRecoveryPiece(cercaF(hx(32)), 'nxfa1se22' + i, { s: 'claveZ' + i });
+  await fxN()._onRecoveryPiece(Object.assign({}, piece(true), { gs: ['nxbueno001', 'nxbueno002'] }), idB, { s: pkDeB });
+  r.R11_gs_buenos_entran = ['nxbueno001', 'nxbueno002'].every((g) => ((fxN().recovery.gs || {})[idA] || {})[g]);
+  await fxN()._pinBien();
+
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);
   r.F4_pide_pin = last().state === 'need_pin';
