@@ -56,6 +56,10 @@ const { importSrc, buildDir } = require('./srcmod');
 
   // F8: sin tipo, solo el Bluetooth listo (aunque el Wi-Fi esté listo)
   const rd0 = (ble) => Fenix.prototype._readyDevice.call({ ble }, NX);
+  // F9 (S-15c, 3.ª lectura en frío): juntos por Bluetooth y además en la misma Wi-Fi (o con internet): el resolvedor da el Wi-Fi, pero el dueño
+  // SÍ está en persona: sin esto la prueba salía por la red y los intentos del PIN no volvían a cero nunca
+  { const mac = 'aabbccddeeff', b9 = { _resolveDeviceIdForNexoId: () => 'lan:' + NX, _bleReadyFor: () => mac, _getDeviceState: () => ({ state: 'ready_to_chat' }) };
+    ok('F9_en_persona_aunque_haya_wifi', rd0(b9) === mac && rd0(Object.assign({}, b9, { _bleReadyFor: () => null })) === null, String(rd0(b9))); }
   ok('F8_sin_tipo_solo_bt', rd0(mkBle(true, false)) === null && rd0(mkBle(true, true)) === MAC, String(rd0(mkBle(true, false))));
 
   // F6 (conducta): enfriamiento por clase de carril
