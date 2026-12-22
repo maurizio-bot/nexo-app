@@ -21,7 +21,7 @@ class SinAppCoreTest {
         override fun kxCard(): String? = card
         override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
         override fun log(level: String, msg: String) {}
-        var antes = emptyList<String>(); override fun saved(msgId: String) = antes // F-37
+        var antes = emptyList<String>(); override fun saved(msgId: String, from: String) = antes // F-37
     }
     private var t = 1_000_000L
     private fun core(s: Sink) = SinAppCore("NX00000001", s) { t }
@@ -304,21 +304,26 @@ class SinAppCoreTest {
         c.onBytes("aa", bytes(trozo(0, 3, m = "msg_ro") { it.put("ro", 500).put("ra", "x") }))
         assertEquals(1, deTipo(s, "t", "n").single().getInt("z"), "sigue algo que aquí no está: de cero")
     }
+    @Test fun buzon_unIntentoCompleto_noSeTiraPorOtroAMedias() {
+        val b = BgInbox(java.io.File.createTempFile("buzon", ".jsonl").apply { delete() })
+        b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2, a = "v"), trozo(1, 2, a = "v"))); b.addTrozos("aa", "nx12345678", listOf(trozo(0, 3, a = "w")))
+        assertEquals(listOf("v", "v"), b.drain().map { JSONObject(it.json).optString("a") })
+    }
     @Test fun buzon_escrituraFallida_noDejaNadaAMedias() {
         val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
         assertTrue(b.add("aa", chat)); val antes = f.length()
         try {
             com.nexo.ble.AtRestStore.ioHook = { if (it.startsWith("sync:")) throw java.io.IOException("disco") }
-            assertFalse(b.addTrozos("aa", listOf(trozo(0, 2)))); assertEquals(antes, f.length(), "lo que no se confirmó no se queda")
+            assertFalse(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2)))); assertEquals(antes, f.length(), "lo que no se confirmó no se queda")
             assertFalse(b.add("aa", chat)); assertEquals(antes, f.length())
         } finally { com.nexo.ble.AtRestStore.ioHook = null }
     }
     @Test fun buzon_soloElUltimoIntento_ySuTopeNoQuitaSitioALosMensajes() {
         val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
-        assertTrue(b.addTrozos("aa", listOf(trozo(0, 3, a = "v"), trozo(1, 3, a = "v")))); assertTrue(b.add("aa", chat))
-        assertTrue(b.addTrozos("aa", listOf(trozo(0, 2, a = "w"), trozo(1, 2, a = "w"))))
-        assertEquals(4, b.trozosDe("msg_f1").size)
-        assertFalse(b.addTrozos("aa", List(140) { "x".repeat(60_000) })); assertTrue(b.add("aa", chat))
+        assertTrue(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 3, a = "v"), trozo(1, 3, a = "v")))); assertTrue(b.add("aa", chat))
+        assertTrue(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2, a = "w"), trozo(1, 2, a = "w"))))
+        assertEquals(4, b.trozosDe("msg_f1", "nx12345678").size)
+        assertFalse(b.addTrozos("aa", "nx12345678", List(140) { "x".repeat(60_000) })); assertTrue(b.add("aa", chat))
         assertEquals(listOf("", "w", "w", ""), b.drain().map { JSONObject(it.json).optString("a") })
     }
 }
