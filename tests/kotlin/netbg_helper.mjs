@@ -116,6 +116,7 @@ if (mode === 'peer') {
         globalThis.window.Capacitor = { Plugins: { NexoBLE: { netBgConfig: async (x) => { got = x; return {}; }, saveToFile: async () => ({}) } } };
         const nl = await realApp(c.me, c.contacts);
         if (c.lastSeen) nl.state.lastSeen = c.lastSeen; // lo último que vio la app (since = eso + 1 s)
+        if (c.vistos) nl._okAt = new Map(Object.entries(c.vistos)); // sobres que la app ya abrió (id → fecha)
         if (c.seenBy) nl.state.seenBy = c.seenBy; // F-25: hasta dónde oyó la app a cada relé
         await nl._bgConfig();
         const keys = [];
@@ -322,6 +323,7 @@ if (mode === 'multi') {
         try { await nl.send(s.to, s.p); } finally { Date.now = realNow; }
         const on = [];
         for (const i of (s.only || urls.map((u, k) => k))) if (!down[i] && await publishOn(ev, i)) on.push(i);
+        say('EVID ' + ev.id);
         say('PUBLISHED ' + JSON.stringify(on));
       });
       return;

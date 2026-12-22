@@ -1,5 +1,7 @@
 import com.nexo.ble.NetBg
+import com.nexo.ble.NetBgRele
 import com.nexo.ble.NetBgSaved
+import com.nexo.ble.WsClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -51,11 +53,12 @@ class NetBgMarcaTest {
         val got = CopyOnWriteArrayList<String>(); val logs = CopyOnWriteArrayList<String>()
         val bg = NetBg({ _, _, msgId, _, _, _ -> got.add(msgId) }, { logs.add(it) })
         // La configuración la da la app real de B (_bgConfig): lastSeen = lo último que vio; seenBy = hasta dónde oyó a cada relé
-        fun arranca(lastSeen: Long, seenBy: JSONObject? = null) {
+        fun arranca(lastSeen: Long, seenBy: JSONObject? = null, vistos: JSONObject? = null) {
             val n0 = peer.lines.size
             val c = JSONObject().put("me", B).put("relays", JSONArray(urls)).put("lastSeen", lastSeen)
                 .put("contacts", JSONArray().put(JSONObject().put("nx", A).put("name", "Ana").put("pk", pkA)))
             if (seenBy != null) c.put("seenBy", seenBy)
+            if (vistos != null) c.put("vistos", vistos)
             peer.send(JSONObject().put("cfg", c).toString())
             val cfg = NetBgSaved.fromApp(JSONObject(peer.await("CFG ", n0))); peer.await("ACK ", n0)
             NetBgSaved.apply(bg, NetBgSaved.Saved(NetBgSaved.configFrom(NetBgSaved.configJson(cfg))!!, HashMap())) // por el disco: como sin la app
@@ -68,6 +71,7 @@ class NetBgMarcaTest {
                 .put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola $id").toString())
             assertEquals(only.size, JSONArray(relay.ask(JSONObject().put("send", o).toString(), "PUBLISHED ")).length(), "publicado $id")
         }
+        fun ultimoId() = relay.lines.last { it.startsWith("EVID ") }.removePrefix("EVID ").trim()
         fun cae(i: Int) { relay.ask("{\"down\":$i}", "DOWN ") }
         fun vuelve(i: Int) { relay.ask("{\"up\":$i}", "UP ") }
         override fun close() { try { bg.stop() } catch (e: Exception) { }; relay.close(); peer.close() }
@@ -102,6 +106,52 @@ class NetBgMarcaTest {
         assertTrue(m.oye(0) && m.oye(1), "escucha los 2")
         assertTrue(waitFor(8000) { "solo0" in m.got }, "la app oyó al 1.º hasta hace 30 min: ${m.got}")
         assertFalse("visto1" in m.got, "al que iba al día no se le pide de más: ${m.got}")
+    }
+
+    // Frío 22-12: lo que la app ya abrió por otro relé no se vuelve a avisar al pedírselo al que iba con retraso (los de grupo no llevan
+    // msgId a la vista: SeenMsgs no los conoce)
+    @Test fun m4_loQueLaAppYaAbrioNoSeRepite() = Mesa().use { m ->
+        val now = System.currentTimeMillis()
+        m.manda("abierto", listOf(0, 1), 600); val id = m.ultimoId()
+        m.manda("solo0", listOf(0), 500)
+        m.arranca(now, JSONObject().put(m.urls[0], now - 1_800_000).put(m.urls[1], now), JSONObject().put(id, now - 600_000))
+        assertTrue(waitFor(15000) { "solo0" in m.got }, "lo que faltaba: ${m.got}"); Thread.sleep(500)
+        assertEquals(listOf("solo0"), m.got.toList(), "lo ya abierto no se avisa otra vez")
+    }
+
+    // ---- NetBgRele a solas (frío 22-12) ----
+    private val LIM = "rate-limited: too many auth attempts"
+    private fun rele(): NetBgRele = NetBgRele("ws://x").also { it.conecta(1000L); it.ws = WsClient("ws://127.0.0.1:1", {}, {}); it.nuevoReto("r1") }
+    private fun NetBgRele.pide() { gapAsked = gapSince >= 0 }
+
+    @Test fun u1_limitePorNoticeSinContestarSeVuelveAFirmar() {
+        val r = rele(); r.firmada("a", "e1", 0); r.firmada("b", "e2", 0)
+        assertTrue(r.authLimita(LIM, 1000)) // un NOTICE: sin id
+        val h = r.authHasta(1000); assertTrue(h > 1000)
+        assertEquals(emptyList(), r.porFirmar(listOf("a", "b"), h - 1), "en el límite, nada")
+        assertTrue(r.repide, "hay que volver"); assertEquals(listOf("a", "b"), r.porFirmar(listOf("a", "b"), h + 1), "pasado, las dos")
+    }
+    @Test fun u2_firmarLasQueFaltabanRecuperaLaMarca() {
+        val r = rele(); r.firmada("a", "e1", 0); r.firmada("b", "e2", 0)
+        r.authContesta("e1", true); r.authLimita(LIM, 1000, "e2"); r.authContesta("e2", false)
+        r.pide(); r.eose() // el relé no dice que falta «b»: contesta vacío
+        r.firmada("b", "e3", 60_000); assertTrue(r.authContesta("e3", true))
+        assertEquals(1000L, r.gapSince, "lo guardado de «b» se pide desde la marca de la conexión")
+        r.pide(); r.eose(); assertEquals(-1L, r.gapSince, "y ya va al día")
+    }
+    @Test fun u3_okDePublicarAntesDelAuthNoPierdeLaMarca() {
+        val r = rele(); r.pide(); r.eose(); r.firmada("a", "e1", 0)
+        r.authed = true // un «OK» a algo publicado
+        assertTrue(r.authContesta("e1", true)); assertEquals(1000L, r.gapSince)
+    }
+    @Test fun u4_okTardioVuelveAPedir() {
+        val r = rele(); r.firmada("a", "e1", 0); r.firmada("b", "e2", 0); r.authContesta("e1", true)
+        assertTrue(r.authTarda(4000)); r.repide = false
+        r.authContesta("e2", true); assertTrue(r.repide, "llegó tarde: se le vuelve a pedir con ella")
+    }
+    @Test fun u5_elLimiteConOtroPrefijoTambienEspera() {
+        val r = rele(); r.firmada("a", "e1", 0); r.authLimita("error: too many auth attempts", 1000, "e1")
+        assertTrue(r.authHasta(1000) > 1000, "sin espera sería un AUTH cada 5 s")
     }
 
     @Test fun f33_limiteDeIdentificarseNoEsDePublicarYVuelve() = Mesa().use { m ->
