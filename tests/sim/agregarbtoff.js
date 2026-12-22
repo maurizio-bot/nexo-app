@@ -41,7 +41,7 @@ const NX = 'nx0llamad1';
   win = new JSDOM(fs.readFileSync(path.join(DIST, 'index.html'), 'utf8'), {
     url: 'https://a.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(w) {
-      w.NEXO_NET_RELAYS = []; w.NEXO_SCAN_CAL_SCALE = 0.01; w.NEXO_AUTODIAG_GAP_MS = 1; w.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(w);
+      w.NEXO_NET_RELAYS = []; w.NEXO_SCAN_CAL_SCALE = 0.05; w.NEXO_AUTODIAG_GAP_MS = 1; w.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(w);
       w.localStorage.setItem('nexo_display_name', 'Ana'); w.localStorage.setItem('nexo_welcome_done', '1');
       const pl = nA.plugin(), orig = pl.startScan;
       pl.startScan = function (a) { return otroFallo ? Promise.reject(new Error(otroFallo)) : orig.call(pl, a); };
@@ -69,7 +69,7 @@ const NX = 'nx0llamad1';
   ok('G1_sin_diagnostico', diagPromesa().length === 0, diagPromesa());
   ok('G1_no_busca', !bi.isScanning);
 
-  // G2: llamada sin enlace → su calendario (a escala 0,01 una vuelta cada 0,3 s)
+  // G2: llamada sin enlace → su calendario (a escala 0,05 una vuelta cada 1,5 s: muy por encima de los 200 ms mínimos de su temporizador)
   bi._markPeerLost(NX, { force: true, why: 'llamada' });
   await hasta(() => vueltas() > 0, 4000);
   ok('G2_en_calendario', vueltas() >= 0);
