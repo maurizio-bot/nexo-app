@@ -79,9 +79,9 @@ cifrada de punta a punta. Solo se dan a quien tiene la llave que llegó por FCM 
 1. **dash.cloudflare.com** → **Realtime** → **TURN Server** → **Create** (nombre `nexbeat`). Da un **Turn Token ID** y un **API Token** (se ve una sola vez).
 2. Publicar: `cd push-sender/cloudflare && npx wrangler deploy`. Hace falta wrangler: sin el Durable Object no se dan credenciales (lleva los topes).
 3. Secretos: `npx wrangler secret put TURN_KEY_ID` (el ID) y `npx wrangler secret put TURN_API_TOKEN` (el token).
-   Opcional: `TURN_MAX_GB`, para bajar el tope del mes (800 si no se pone; nunca más de 800).
-Topes: 20 credenciales por teléfono y día; en el mes, 800 GB **reservados** (2,5 GB por hora de credencial; al colgar se devuelve lo no usado).
-Es una estimación: el Worker no ve los GB reales. Conviene mirar el consumo en el panel de Cloudflare y poner ahí un aviso de gasto.
+   Opcional: `TURN_MAX_GB`, para bajar el tope del mes (800 si no se pone; nunca más de 800). Con `0` se corta el servicio de paso.
+Topes: 20 credenciales por teléfono y día y 4 a la vez; entre todos, 80 GB al día y 800 GB al mes **reservados** (2,5 GB por hora de credencial; al colgar se devuelve lo no usado).
+Es una estimación: el Worker no ve los GB reales y un cliente manipulado puede gastar más de lo reservado. Conviene mirar el consumo en el panel de Cloudflare y poner ahí un aviso de gasto.
 Sin los secretos contesta 503 y todo lo demás sigue igual.
 
 ## Seguridad / antiabuso
