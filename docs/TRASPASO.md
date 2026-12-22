@@ -1,8 +1,8 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
 ## S (S-CWUR session_011rdCWURWTWXzHaABiHj4bg, releva 22-12 a 281k de contexto)
-- En CI (turno tomado): rev/af4a46d run 50982752176 = claude/f3-franja (contacto recién agregado arriba y parpadeando + inicio más rápido). Verde → en esa rama `subir.js publicar af4a46d`; rojo → commit nuevo ahí
+- En CI (turno tomado): rev/e764f61 run 50985500018 = claude/f3-franja (F-3: contacto recién agregado arriba y parpadeando + inicio más rápido; y S-28: los contactos ya no se guardan vacíos encima). Verde → en esa rama `subir.js publicar e764f61`, comprobar la APK en releases y la cobertura de 12, colas a hecha y aviso con enlace; rojo → commit nuevo ahí
 - Orden (dueño, vía coordinación): S-28 → SEG-0 → aro F-3b (con «Llegó tarde») → SEG-A…F → F-6, F-18, D-1…D-8 → V-2b. Todo está en las colas; el detalle de SEG-*, en nexo-private (add_repo)
-- S-28: claude/s28-contactos-vacios, roja 569d5d576 y arreglo; falta unir NEXOCHAT, NOVEDADES (el bloque de F-3 al historial con su número) y rev/*
+- S-28: tras publicar, mirar el mismo defecto (guardar vacío antes de haber leído) en mensajes, grupos, llaves, estados y fijados
 - F-6 a medias: claude/f6-foto-bt (rojas + l2_fast.js con turno en el canal); la prueba l2mediano.js tarda ~5 min
 - publicado: APK 3647 (S-15c, S-21b), cobertura 12/12
 - útil: empujar a NEXOCHAT desde un worktree aparte, commit en un comando y push en otro; zona.js es una a la vez en todo el equipo; la 1.ª vez en una carpeta nueva compila Kotlin (varios min)
