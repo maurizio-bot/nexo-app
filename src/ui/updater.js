@@ -272,7 +272,7 @@ function _renderBanner() {
     }
     var mb = a.size ? ' (' + Math.max(1, Math.round(a.size / 1048576)) + ' MB)' : '';
     var text = _busy ? (t('upd_downloading', 'Descargando…') + (_pct > 0 ? ' ' + _pct + ' %' : ''))
-      : ready ? ('NEXO ' + a.build + ' ' + t('upd_ready', 'descargada'))
+      : ready ? ('Nexbeat ' + a.build + ' ' + t('upd_ready', 'descargada'))
       : (t('upd_new', 'Hay una versión nueva de Nexbeat') + ' (' + a.build + ')' + mb);
     var btnCss = 'background:var(--nx-grad,linear-gradient(135deg,#00c8ff,#a855f7));color:#fff;border:none;border-radius:14px;padding:8px 14px;font-weight:700;box-shadow:0 3px 10px rgba(0,200,255,0.35);';
     var nn = updaterNotesText(a.notes, _lang());

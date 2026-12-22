@@ -312,7 +312,7 @@ if (typeof window !== 'undefined' && !window.__nexoFx3Ui) {
     // #41: con la app en segundo plano el guardián no ve la tarjeta: aviso del sistema (sin secretos, una vez por petición)
     var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
     var hid = typeof document !== 'undefined' && document.visibilityState === 'hidden';
-    fenixReqNotify(e && e.detail, pl, hid, t('fenix_req_notif', '🔐 Alguien pide recuperar una cuenta que proteges: abre NEXO y compara el código'));
+    fenixReqNotify(e && e.detail, pl, hid, t('fenix_req_notif', '🔐 Alguien pide recuperar una cuenta que proteges: abre Nexbeat y compara el código'));
   });
   window.addEventListener('nexo:copia:pinviejo', function(e) { copiaPinViejoAviso(e && e.detail); });
   window.addEventListener('nexo:copia:kwpend', function() { copiaKwPendAviso(); });

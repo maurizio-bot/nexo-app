@@ -3,14 +3,14 @@
 > **Estado del documento (04-12):** HISTORIA · movido a `docs/historial/`; lo vigente está en `docs/PLAN_CAPACIDAD_27-11.md (foto del 27-11)`.
 
 
-Fuentes: NEXO = el código (constante y archivo en `docs/` del inventario de la sesión 27-11); las demás = ayuda oficial, blogs
+Fuentes: Nexbeat = el código (constante y archivo en `docs/` del inventario de la sesión 27-11); las demás = ayuda oficial, blogs
 oficiales y prensa técnica (no se pudieron abrir directo las páginas de Signal, Telegram y Briar: solo sus extractos).
 `?` = sin dato confirmado · `(c)` = dato conocido de antes, no vuelto a comprobar · `—` = no tiene.
 Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 1. Texto
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Largo de un mensaje | ~65 000 (?) | 4096 | largo → adjunto «texto largo» | ? | ? | sin tope en el campo; internet 1 paquete hasta 20 000, más se parte; app cerrada 12 000 |
 | Mensajes guardados por chat | todos | todos (nube) | todos | ? | ? | **2000 (lo más viejo se borra)** |
@@ -31,7 +31,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 2. Archivos y multimedia
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Archivo máximo | 2 GB | 2 GB (4 GB Premium) | 100 MB (c) | fotos (?) | — (solo imágenes) | **1 GB por Wi-Fi/Wi-Fi Direct** · ~40 MB por internet · 5 MB buzón (ausente) · ~2,2 MB por Bluetooth |
 | Fotos a la vez | ~100 (c) | 10 por álbum (c) | ? | ? | ? | 10 |
@@ -48,7 +48,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 3. Llamadas
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Voz y vídeo 1 a 1 | sí | sí | sí | — | — | sí |
 | **Sin internet** | — | — | — | — | — | **sí: voz por Bluetooth o Wi-Fi; vídeo por Wi-Fi** |
@@ -60,7 +60,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 4. Grupos, canales y contactos
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Miembros por grupo | 1024 | 200 000 | 1000 | chat público sin grupos | ? | **32** |
 | Admins y permisos | sí | 50 admins, muy finos | sí | — | solo el creador invita | sí (escribir, agregar, nombre/foto; expulsar y bloquear) |
@@ -76,7 +76,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 5. Estados
 
-| Función | WhatsApp | Telegram | Signal | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | **Nexbeat** |
 |---|---|---|---|---|
 | Duración | 24 h | 6–48 h | 24 h | 24 h, hasta 10 activos |
 | Tipos | texto, foto, vídeo, voz, música | foto, vídeo | foto, vídeo, texto | texto 280, foto, vídeo, audio 60 s, enlace (hasta 5 MB) |
@@ -86,7 +86,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 6. Copia, dispositivos y plataformas
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Copia de seguridad | Drive/iCloud (cifrado opcional) | nube (no hace falta) | cifrada (gratis 100 MiB, pago 100 GB) | ? | — | **Fénix: repartida cifrada entre tus contactos** |
 | Pasar a otro teléfono | sí | inicio de sesión | sí | ? | — | sí (QR por Wi-Fi) |
@@ -97,7 +97,7 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 
 ## 7. Privacidad y seguridad
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Cifrado de extremo a extremo | por defecto | **no por defecto** (solo chats secretos) | por defecto | dice que sí; auditorías lo rompieron | por defecto | por defecto (X3DH + Double Ratchet, tipo Signal) |
 | Servidor central | Meta | Telegram | Signal | — | — | **ninguno propio obligatorio** (relés públicos, Tor opcional) |
@@ -106,9 +106,9 @@ Instagram y TikTok solo como referencia de mensajes (al final).
 | Verificar claves | código/QR | emojis | número/QR | ? | en persona | número/QR |
 | Proxy / Tor | proxy | proxy | proxy | — | Tor | Tor opcional |
 
-## 8. Sin internet (donde NEXO es otra cosa)
+## 8. Sin internet (donde Nexbeat es otra cosa)
 
-| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **NEXO** |
+| Función | WhatsApp | Telegram | Signal | Bridgefy | Briar | **Nexbeat** |
 |---|---|---|---|---|---|---|
 | Bluetooth | — | — | — | sí | sí | sí |
 | Wi-Fi local | — | — | — | ? | sí | sí |

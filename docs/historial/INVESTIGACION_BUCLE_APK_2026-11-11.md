@@ -11,19 +11,19 @@ Si el contenedor se pierde, siguen en: la bandeja «Diagnósticos recibidos» de
 (canal directo kind 1065, ver `docs/historial/CANAL_DIAGNOSTICO.md`).
 
 ## 1. Qué pasó (relato del dueño, fiel)
-1. Un amigo con NEXO le escribió: «me mandaste algo pero no lo puedo ver». El dueño dijo que le mandaba la última versión de pruebas y le
-   envió el APK de NEXO (25,9 MB) por el chat.
+1. Un amigo con Nexbeat le escribió: «me mandaste algo pero no lo puedo ver». El dueño dijo que le mandaba la última versión de pruebas y le
+   envió el APK de Nexbeat (25,9 MB) por el chat.
 2. Aunque el dueño tenía Wi-Fi, el archivo se quedó en ⏳ «esperando» (de los estados esperando / enviado / recibido / leído) y no se movía.
 3. Tocó **«reintentar»** → la app se **cerró** (varias veces; «3 o 4»). La reabrió, reintentó, nada.
 4. Apareció un **mensaje de Android** (texto exacto NO recordado): algo sobre un **conflicto** y si quería **desinstalar**. Pensó que era
    otra app y aceptó desinstalar.
-5. Resultado: Android le **quitó las actualizaciones** de NEXO (volvió a una versión mucho más vieja; el dueño cree que a la primera). Al abrir,
-   NEXO mostró **el recorrido inicial (presentación) desde cero** y luego ofreció la 3001 (la última publicada entonces); la instaló desde
+5. Resultado: Android le **quitó las actualizaciones** de Nexbeat (volvió a una versión mucho más vieja; el dueño cree que a la primera). Al abrir,
+   Nexbeat mostró **el recorrido inicial (presentación) desde cero** y luego ofreció la 3001 (la última publicada entonces); la instaló desde
    la propia app. Desde ahí empezó a mandar los diagnósticos que se analizan aquí.
 6. **11-11 ~03:40–04:05 UTC:** a propósito, para generar diagnósticos, el dueño **volvió a provocarlo** (reenvió el APK a varios contactos
    una y otra vez). Dijo explícitamente que lo hizo adrede y que no hay que tomarlo como emergencia (me adelanté y le mandé pasos de rescate: error mío).
 7. **Dato verificable que tranquiliza:** la huella de identidad es la misma antes y después (`9174 A1CC 09B4 0148 3D99` en b2989, b2993 y b3001),
-   mismo NEXO ID `NX1N36C283` y los mismos 21 contactos: **no se perdió la identidad ni los contactos**. Qué pasó con los mensajes del chat: no comprobado.
+   mismo Nexbeat ID `NX1N36C283` y los mismos 21 contactos: **no se perdió la identidad ni los contactos**. Qué pasó con los mensajes del chat: no comprobado.
    Por qué salió «desde cero» la presentación: **desconocido**.
 
 ## 2. Evidencia en los registros (hora local = UTC−6; el nativo registra en local)
@@ -79,7 +79,7 @@ Preguntas para la sesión profunda: ¿cuál es la raíz común real?; ¿qué par
 **Estado:** 2 frentes completos (camino JS del envío; puente de Capacitor y memoria Java) + sus 2 revisiones independientes hechas por «escépticos»; 5 frentes en curso (almacén y migración, disparadores, máquina de envío, receptor/red, observabilidad). Informes completos SOLO en el contenedor (efímero): `scratchpad/investigacion/` (`01_envio_js.md`, `02_puente_nativo.md`, `*_verificacion.md`, scripts en `01_scripts/`, mediciones JVM en `02_work/resultados.txt`, tabla `00_arranques_y_webview.md`). Nada de esto cambió código.
 
 ### 8.1 El aviso de Android y la presentación «desde cero» (VERIFICADO, salvo el texto exacto del aviso)
-- User-Agent del S24 en los diagnósticos: `Chrome/156.0.8078.50` hasta las 02:47 UTC (build 2998) y `Chrome/140.0.7339.207` desde las 03:42 UTC (build 3001): lo que se desinstaló fueron **las actualizaciones de Android System WebView**, no NEXO. El dueño confirmó que el aviso «era algo parecido a WebView» y que al reproducir después ya no salió (solo el cierre).
+- User-Agent del S24 en los diagnósticos: `Chrome/156.0.8078.50` hasta las 02:47 UTC (build 2998) y `Chrome/140.0.7339.207` desde las 03:42 UTC (build 3001): lo que se desinstaló fueron **las actualizaciones de Android System WebView**, no Nexbeat. El dueño confirmó que el aviso «era algo parecido a WebView» y que al reproducir después ya no salió (solo el cierre).
 - El WebView **borra todos sus datos de la app cuando detecta que su paquete retrocedió de versión** (verificado en la fuente de la 140.0.7339.207): se perdió localStorage/IndexedDB y por eso salió la presentación inicial (`src/auth/onboarding.js` usa localStorage). El almacén nativo (identidad `9174 A1CC…`, 21 contactos, mensajes, pendientes) quedó intacto. Consecuencia de diseño: todo lo que viva solo en el almacenamiento del WebView se pierde si alguien toca el WebView.
 - Por qué Android culpó al WebView (probable): el mensaje gigante del puente se convierte en String Java DENTRO del código del WebView (JNI NewString); si no cabe, Chromium mata el proceso de la app con la traza en sus clases.
 

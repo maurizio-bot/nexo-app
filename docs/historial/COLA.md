@@ -8,14 +8,14 @@ Regla: una sesión = un tema; una APK por tanda; antes de subir `tamano.js`, `i1
    arranque, actualización, alarma ~15 min); fases 2–4 hechas. FALTA: un paquete Jump para OTRO ('to' ≠ yo) que llega al nativo con la
    app dormida/cerrada hoy no recibe custodia ('rk') → el que lo manda reintenta ×8 y queda ⏳ (vivo nx09acdb61, PENDIENTES 14-11).
    Diseño a cerrar al empezar (leer solo esto): `ble_relay.js` cabecera (custodia 'rk', cola, ack de punta a punta) · `SinAppCore.kt`
-   (qué hace hoy con lo que llega) · `NetOutbox.kt` (¿puede subir un paquete ya cifrado para un NEXO que NO es contacto?) · `OutboxBle.kt`.
+   (qué hace hoy con lo que llega) · `NetOutbox.kt` (¿puede subir un paquete ya cifrado para un Nexbeat que NO es contacto?) · `OutboxBle.kt`.
    **HECHO 3315 (23-11, sin APK aún):** el nativo (plugin con la app dormida/cerrada y BleSinApp sin la app) REENVÍA por Bluetooth el paquete
    Jump (chat, sx, ack, read_receipt; 'to' ≠ yo, ≤ 8 saltos) tal cual por el enlace de su destino; sin enlace lo guarda 10 min y sale en
    cuanto ese enlace hable; a un contacto mío solo por enlace comprobado (reto 3A); batería como canRelay. SIN custodia 'rk' (decidido:
    la custodia hace que el emisor suelte la bandeja de internet; sin ella nada queda peor que antes). El destino, sin ruta de vuelta, manda
    su ✓✓ también por el enlace por donde llegó (`ble_ack.js` _sendRouted). Pruebas: `JumpNativeTest` (9) y `jumpdormido.js`.
    Descartado el «por internet» del paso 1: el nativo solo puede sellar para SUS contactos (clave de pareja). FALTA (paso 2): que el nativo
-   conteste 'rq' (¿quién llega a X?) si X tiene enlace con él → **HECHO 3315b** (solo a contactos: el 'rp' lleva mi NEXO ID, regla 12A;
+   conteste 'rq' (¿quién llega a X?) si X tiene enlace con él → **HECHO 3315b** (solo a contactos: el 'rp' lleva mi Nexbeat ID, regla 12A;
    solo último salto, no sigue preguntando). **HECHO 3316 (23-11 noche):** los flujos (textos largos/archivos en trozos con 'dt')
    pasan por el nativo del puente dormido como TUBERÍA hacia el enlace del destino y sus 'ba'/'n' vuelven (por Jump siempre van en trozos
    de texto por GATT: sin binario/L2CAP/WD); lo reenviado no se le pasa a la app; `JumpPipeTest` (10). Revisión del nativo hecha (3315c). Pruebas del dueño al salir: ver ESTADO. **HECHO 3331:** sin el duplicado app viva + nativo (`OutboxBle.appSent`).

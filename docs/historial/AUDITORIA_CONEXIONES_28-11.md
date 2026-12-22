@@ -114,7 +114,7 @@ sistema**: un modelo único de «qué sé de este contacto» y «qué camino uso
 - **Reintentos (AWS):** espera creciente **con azar completo** («Full Jitter») y tope de intentos; sin azar es lo peor.
 - Sin fuente encontrada: reglas publicadas de histéresis o batería para no oscilar (se toman como buena práctica de diseño).
 
-**Lo que NEXO no tiene y los demás sí (lo esencial):** estado y prioridad por contacto (Briar), subida de camino con cierre ordenado
+**Lo que Nexbeat no tiene y los demás sí (lo esencial):** estado y prioridad por contacto (Briar), subida de camino con cierre ordenado
 (Nearby), cambio por calidad medida con modo explícito (Apple), relés de lectura anunciados y publicar en los del otro (Nostr), puntuar
 relés y respetar el «esperar N ms» del relé, bandeja por contacto con un calendario y topes (bitchat), ruta aprendida con plan B
 (Meshtastic), pasarse «dónde encontrarme» al estar cerca (Berty), probabilidad de encuentro para el puente (PRoPHET), vigilar que FCM no

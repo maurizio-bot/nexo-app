@@ -6,7 +6,7 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
 
 | Pregunta | Decisión |
 |---|---|
-| Qué se protege primero | La **cuenta**: NEXO ID, claves de cifrado (identidad y protocolo 2) y contactos con sus claves. Mensajes y archivos, después |
+| Qué se protege primero | La **cuenta**: Nexbeat ID, claves de cifrado (identidad y protocolo 2) y contactos con sus claves. Mensajes y archivos, después |
 | Nodos de confianza | Los **contactos**. Automático: al llegar al mínimo de contactos arranca solo; el usuario no hace nada |
 | Regla de 10 / 20 | Con **10 contactos**, primera copia (10 fragmentos, uno por contacto). Con **20**, segunda copia (cada fragmento en 2 contactos) |
 | Contacto perdido | Si deja de responder al pingeo, se da por perdido y su fragmento se recrea en otro contacto |
@@ -15,7 +15,7 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
 
 ## Cómo funciona
 
-1. **El Sacrificio.** Al tener 10 contactos con NEXO 2714+ (protocolo 2 y `fx:1` en el kx), el teléfono crea la
+1. **El Sacrificio.** Al tener 10 contactos con Nexbeat 2714+ (protocolo 2 y `fx:1` en el kx), el teléfono crea la
    clave maestra K, cifra la cuenta con AES-256-GCM (datos adicionales: dueño y versión) y parte K en 10 trozos
    con Shamir **6 de 10** (`src/fenix/shard_crypto.js`). Cada contacto recibe, cifrado de extremo a extremo
    (protocolo 2), **su trozo de K + la copia cifrada de la cuenta**. Con un trozo no se lee nada: hacen falta 6
@@ -28,11 +28,11 @@ Definición del dueño: `docs/historial/NEXO_CONTEXTO.md`, sección 7. Decisione
    `lostMs` (7 días por defecto; el pingeo solo funciona con el contacto a alcance) → perdido: su trozo se
    entrega a otro contacto que no tenga ninguno. Si el perdido vuelve, se le pide que borre lo suyo (`fd`).
    Cuando cambian los contactos o sus claves, la copia se rehace (versión nueva) y se reenvía.
-4. **El Renacimiento.** En un teléfono nuevo: Perfil → **Recuperar cuenta (Fénix)**. El teléfono busca NEXO
+4. **El Renacimiento.** En un teléfono nuevo: Perfil → **Recuperar cuenta (Fénix)**. El teléfono busca Nexbeat
    cerca, se conecta de paso y pide (`fq`). A cada contacto que guarda trozos le sale "Un teléfono nuevo pide
    recuperar su cuenta: ¿quién es?" con las personas cuyos trozos guarda. Al elegir, envía su trozo y la copia
    cifrados para ese teléfono. Con 6 trozos: K → se descifra la cuenta (la autenticación de AES-GCM comprueba
-   que todo es correcto) → se escriben NEXO ID, identidad, claves del protocolo 2 y contactos → la app se
+   que todo es correcto) → se escriben Nexbeat ID, identidad, claves del protocolo 2 y contactos → la app se
    reinicia como el usuario de siempre. Los contactos reciben un kx con `rs` y empiezan sesiones nuevas del
    protocolo 2 (las anteriores se perdieron con el teléfono).
 
@@ -76,12 +76,12 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    antes que el archivo porque mirarlo no cuesta ningún toque y el archivo sí (el orden a→b del diseño obligaba a abrir el selector
    aunque Google ya tuviera la cuenta). La cuenta se escribe ANTES de arrancar y la app se reinicia (como Fénix: la identidad y el
    protocolo 2 se cargan al abrirse); arranca como el usuario, sin la guía de la primera vez. Con un Kotlin anterior: solo «Empezar».
-2. **Copia en el teléfono (para todos, con o sin Google):** la cuenta (lo mismo que fase 1: NEXO ID, identidad, claves del protocolo
+2. **Copia en el teléfono (para todos, con o sin Google):** la cuenta (lo mismo que fase 1: Nexbeat ID, identidad, claves del protocolo
    2, contactos con sus claves; y el nombre fijado) cifrada con contraseña. HECHO (06-12) y CAMBIADO por el dueño (07-12, abajo):
    archivo `Nexbeat-cuenta.nexbeat` en Documentos/Nexbeat. Para RECUPERAR, el selector de Android (`ACTION_OPEN_DOCUMENT`, sugerido en
    Documentos/Nexbeat, un toque): tras reinstalar, Android 13+ no deja leer un archivo de la instalación anterior sin él. Cifrado (`src/fenix/copia_cripto.js`): la cuenta con una
    llave aleatoria D (AES-256-GCM); D envuelta con la contraseña (PBKDF2-SHA256, 600 000 iteraciones, sal de 16 bytes) y, con Google,
-   también con L (abajo). Datos adicionales: formato, versión, parte, NEXO ID, iteraciones y sal. D se guarda en la app (cifrado en
+   también con L (abajo). Datos adicionales: formato, versión, parte, Nexbeat ID, iteraciones y sal. D se guarda en la app (cifrado en
    reposo) → la copia se REFRESCA sola (contacto nuevo o quitado al momento; claves, cada minuto) sin pedir la contraseña.
    Contraseña de 8 o más. Sobrevive a desinstalar; a un reseteo no (el usuario puede copiarla fuera; y está Fénix). `allowBackup=false` sigue.
    **DECISIÓN DEL DUEÑO (07-12): interruptor y lugar automático.** (a) Ya NO se ofrece sola (antes, con el primer contacto y otra vez a
@@ -102,7 +102,7 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
    instalación tampoco se ve sin el selector.
 3. **Copia en Google Block Store** (solo con servicios de Google; sin ellos el nativo contesta «no disponible» y no pasa nada).
    HECHO (06-12, `PluginCopia.kt`, `play-services-auth-blockstore:16.4.0`): límite real de Google, 16 entradas de 4 KB. DECIDIDO:
-   `nexbeat_l` = llave aleatoria L (+ NEXO ID) y, si cabe (≤ 14 × 3 900 bytes: medido, la cuenta con 1 contacto ocupa ~6,7 KB y cada contacto ~0,22 KB → unos 200 contactos), la cuenta cifrada con L en
+   `nexbeat_l` = llave aleatoria L (+ Nexbeat ID) y, si cabe (≤ 14 × 3 900 bytes: medido, la cuenta con 1 contacto ocupa ~6,7 KB y cada contacto ~0,22 KB → unos 200 contactos), la cuenta cifrada con L en
    `nexbeat_c0…`; si no cabe, solo L, y la copia del teléfono se abre con L sin contraseña (por eso L también envuelve D en el
    archivo). Nube SOLO si va cifrada de extremo a extremo con el bloqueo de pantalla (`isEndToEndEncryptionAvailable` →
    `setShouldBackupToCloud(true)`); si no, solo en el teléfono. Se refresca al cambiar la cuenta; mientras se recupera con Fénix no se
@@ -158,7 +158,7 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   las anteriores) van además en `nexo_fenix_llaves.json`: rehecho desde cero, los segmentos viejos se siguen abriendo. Si un guardián
   contesta el pingeo con una versión más nueva que la del dueño, el dueño salta por encima (antes la rechazaba para siempre).
 - **Por internet:** el teléfono nuevo no es contacto de nadie, así que petición (`fq`) y respuesta (`rec`, cifrada de extremo a
-  extremo para su clave) van por el buzón por NEXO ID de `net_link` (`sendFenix`, `t:'fx'`; el del alta por ID: llega aunque el otro
+  extremo para su clave) van por el buzón por Nexbeat ID de `net_link` (`sendFenix`, `t:'fx'`; el del alta por ID: llega aunque el otro
   no esté en línea, los relés lo guardan 7 días). Orden: primero uno en persona (su respuesta trae K_bt y la lista de guardianes `gs`),
   después se pide a los demás por internet y se sigue buscando de cerca. Por internet la copia solo viaja si es pequeña (la trae el de
   en persona). Confirmar = un toque («Es X» de cerca; «Sí, es X» por internet, con aviso de asegurarse antes).
@@ -184,7 +184,7 @@ dueño: **seguro, pero tan rápido e intuitivo como la primera instalación** (p
   directo: un cómplice cerca del guardián que retransmita por radio (ataque de relé) lo burla, por eso el guardián ve la pantalla y
   confirma a la persona; (4) quien recuperó tiene la clave de identidad: puede leer lo que se mande a esa cuenta por internet (por eso
   internet queda en pausa tras «No fue él») y con una app modificada puede no mandar su `rd` y pasar por el teléfono anterior en un
-  enlace de cerca; separar del todo exige cambiar de llave (Fénix Entorno, oculto); (5) los guardianes conocen los NEXO ID de los
+  enlace de cerca; separar del todo exige cambiar de llave (Fénix Entorno, oculto); (5) los guardianes conocen los Nexbeat ID de los
   contactos del dueño (lista firmada, para poder avisarles); (6) el aviso se ve al abrir Nexbeat (el buzón de internet no se escucha
   con la app cerrada); (7) un «No fue él» no se deshace desde la app (el dueño de verdad habla con sus contactos y recupera otra vez).
 - **Dos fallos de antes que salieron al probar (arreglados):** (a) de cerca, el teléfono nuevo se conectaba «de paso» a los

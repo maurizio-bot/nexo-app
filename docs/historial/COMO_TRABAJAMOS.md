@@ -1,4 +1,4 @@
-# NEXO — Cómo trabajamos: lo que Claude ve y cómo mejorarlo
+# Nexbeat — Cómo trabajamos: lo que Claude ve y cómo mejorarlo
 
 > **Estado del documento (04-12):** HISTORIA · lo vigente se integró en `docs/ESTANDAR.md` (con las contradicciones resueltas en su §9).
 

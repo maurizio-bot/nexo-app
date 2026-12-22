@@ -1,6 +1,6 @@
-# NEXO — Contexto maestro del proyecto
+# Nexbeat — Contexto maestro del proyecto
 
-> Documento de referencia para cualquier sesión de trabajo sobre NEXO. Leerlo **antes** de tocar código.
+> Documento de referencia para cualquier sesión de trabajo sobre Nexbeat. Leerlo **antes** de tocar código.
 > Última revisión del código: rama `NEXOCHAT`, commit `f9f35ab` (16-oct-2026). Verificado contra el código el 19-oct-2026.
 > `f9f35ab` solo cambia `.github/workflows/build-apk.yml`; el código JS y Kotlin es idéntico al de `009ec39` (16-sep-2026).
 > Lo marcado como *(no verificado)* no se pudo comprobar desde el código.
@@ -11,22 +11,22 @@
 
 ---
 
-## 1. Qué es NEXO (visión)
+## 1. Qué es Nexbeat (visión)
 
-NEXO es una **plataforma de comunicación e intercambio cercano**: rápida, directa y útil para la vida cotidiana. Muchas de sus funciones se hacen directamente entre dispositivos cercanos, sin depender de Internet ni de datos móviles.
+Nexbeat es una **plataforma de comunicación e intercambio cercano**: rápida, directa y útil para la vida cotidiana. Muchas de sus funciones se hacen directamente entre dispositivos cercanos, sin depender de Internet ni de datos móviles.
 
 - **Bluetooth es el medio, no el producto.** "Bluetooth es el comienzo. La utilidad es el producto."
-- NEXO **no** se posiciona como "mensajería sin Internet" ni como "la app que funciona por Bluetooth". Debe ser útil **incluso cuando Internet funciona perfectamente**. La falta de Internet es una ventaja adicional, no la única razón para usarla.
+- Nexbeat **no** se posiciona como "mensajería sin Internet" ni como "la app que funciona por Bluetooth". Debe ser útil **incluso cuando Internet funciona perfectamente**. La falta de Internet es una ventaja adicional, no la única razón para usarla.
 - No intenta reemplazar a WhatsApp: busca crear **una categoría de utilidad distinta**.
-- Meta de marca: que cuando alguien piense en las posibilidades de Bluetooth entre teléfonos, piense primero en NEXO.
+- Meta de marca: que cuando alguien piense en las posibilidades de Bluetooth entre teléfonos, piense primero en Nexbeat.
 
 ### Experiencia de usuario
 
 - Uso prácticamente inmediato, sin configuraciones largas. Interfaz atractiva, moderna, intuitiva y más ágil que la mensajería tradicional.
 - Flujo central: **Entrar → buscar → encontrar → agregar → comunicar.**
-  - El FAB es el acceso principal. Al pulsarlo, NEXO busca automáticamente usuarios cercanos y los muestra para agregarlos.
+  - El FAB es el acceso principal. Al pulsarlo, Nexbeat busca automáticamente usuarios cercanos y los muestra para agregarlos.
   - Al agregar un contacto, el usuario queda en su pantalla de contactos, listo para comunicarse.
-- El usuario no debe pensar en la tecnología: "simplemente escribe y envía". NEXO elige el mejor medio disponible.
+- El usuario no debe pensar en la tecnología: "simplemente escribe y envía". Nexbeat elige el mejor medio disponible.
 
 ### Funciones
 
@@ -35,17 +35,17 @@ NEXO es una **plataforma de comunicación e intercambio cercano**: rápida, dire
 3. **Pagos por comunicación directa** entre personas o entre usuario y comercio, sin depender de datos en el momento de la interacción.
 4. **Núcleos**: lugares con concentración natural de usuarios (universidades, escuelas, papelerías, cafeterías, eventos, tiendas). Más usuarios y dispositivos significan más utilidad.
 5. **Multi-medio**: BLE primero; después Wi-Fi y datos, con una experiencia coherente.
-6. **Jump**: la información avanza a través de otros dispositivos NEXO (multi-salto), lo que amplía el alcance.
+6. **Jump**: la información avanza a través de otros dispositivos Nexbeat (multi-salto), lo que amplía el alcance.
 7. **Fénix**: etapa posterior de esa infraestructura; una red más resistente y dinámica que aprovecha los dispositivos disponibles. Diseño detallado en la sección 7.
 
 ### Caso de uso emblema
 
-**Estudiante → Papelería**: envía un PDF por NEXO → la papelería lo recibe → lo imprime → después se realiza el pago.
-"No necesito datos para mandarte el archivo. Te lo mando por Nexo."
+**Estudiante → Papelería**: envía un PDF por Nexbeat → la papelería lo recibe → lo imprime → después se realiza el pago.
+"No necesito datos para mandarte el archivo. Te lo mando por Nexbeat."
 
 ### Orden de construcción (acordado)
 
-1. Primero hacer que NEXO sea una **certeza técnica**: BLE, archivos y el **YAML** (el workflow de build `.github/workflows/build-apk.yml`) completamente robustos.
+1. Primero hacer que Nexbeat sea una **certeza técnica**: BLE, archivos y el **YAML** (el workflow de build `.github/workflows/build-apk.yml`) completamente robustos.
 2. Después, construir encima: núcleos, Jump/Fénix, Wi-Fi/datos y pagos.
 
 > "YAML" = el pipeline de GitHub Actions que compila el APK. Ver la sección 4, "CI / YAML".
@@ -212,7 +212,7 @@ El nativo negocia MTU 512 (~509 bytes útiles por paquete), es decir, se está u
 
 > **Estado: planeado (roadmap, Fase 3).** Es la definición que dio Maurizio. El código vivo no implementa nada de esto; ver "Qué hay hoy en el código" más abajo.
 
-Sistema de seguridad y persistencia para que la información crítica de NEXO **nunca se pierda**, sea **ilegible para terceros** y se **reconstruya sola** cuando caen nodos. "Mientras exista un camino de conectividad, la información siempre podrá resurgir de sus cenizas."
+Sistema de seguridad y persistencia para que la información crítica de Nexbeat **nunca se pierda**, sea **ilegible para terceros** y se **reconstruya sola** cuando caen nodos. "Mientras exista un camino de conectividad, la información siempre podrá resurgir de sus cenizas."
 
 1. **Blindaje y fragmentación ("El Sacrificio")**
    - Cifrado fuerte del archivo, vinculado a la **clave maestra** del usuario, antes de moverlo.
@@ -226,7 +226,7 @@ Sistema de seguridad y persistencia para que la información crítica de NEXO **
    - Si un nodo no responde, se identifica qué fragmentos tenía.
    - **Self-healing**: se clona el fragmento desde su gemelo y se aloja en otro nodo de confianza, para volver a 2x antes de un segundo fallo.
 4. **Reconstrucción ("El Renacimiento")**
-   - Solo el usuario autorizado puede iniciar la reunión ("Llamada al Nexo").
+   - Solo el usuario autorizado puede iniciar la reunión ("Llamada al Nexbeat").
    - Se piden los fragmentos a los nodos activos, se verifican con **firmas digitales** y se ensamblan en orden.
    - Con el archivo cifrado completo, se descifra con la clave maestra.
 
@@ -239,7 +239,7 @@ Sistema de seguridad y persistencia para que la información crítica de NEXO **
 
 ### Respuestas del dueño (22-oct) y fase 1 implementada (build 2715)
 
-Ver `docs/FENIX.md`. Resumen: se protege primero la **cuenta** (NEXO ID, claves, contactos); los nodos son los
+Ver `docs/FENIX.md`. Resumen: se protege primero la **cuenta** (Nexbeat ID, claves, contactos); los nodos son los
 **contactos**, automático al llegar a **10** (1.ª copia) y **20** (2.ª copia); contacto que no responde al
 pingeo → perdido → su fragmento pasa a otro; la **huella no puede recuperar** la clave en un teléfono nuevo
 (Android no la entrega), así que la clave maestra se parte entre los contactos (6 de 10) y para recuperar
@@ -249,14 +249,14 @@ para proteger la clave en el teléfono (fase 3 de seguridad).
 ### Preguntas abiertas (las de abajo quedan respondidas por lo anterior salvo 5 —pingeo fuera de alcance— y 8)
 
 1. **"2x" y la regla de 20.** Si siempre debe haber al menos dos copias de cada fragmento, ¿qué añade la copia espejo al llegar a 20 nodos? ¿Por debajo de 20 hay una sola copia, o el espejo sería una tercera?
-2. **¿Qué cuenta para los 20?** ¿Nodos de confianza de un usuario, de la red NEXO entera, de un núcleo, o fragmentos por archivo?
+2. **¿Qué cuenta para los 20?** ¿Nodos de confianza de un usuario, de la red Nexbeat entera, de un núcleo, o fragmentos por archivo?
 3. **"Clave maestra".** ¿Es la contraseña del usuario (derivada con PBKDF2, como en `crypto_vault.js`), una clave aleatoria guardada en el teléfono, o la identidad de cifrado (Signal) ya existente? Si se pierde junto con el teléfono, los fragmentos no se pueden descifrar: ¿el Shamir de guardianes de `src/fenix/` sería su respaldo?
-4. **Nodos de Confianza.** ¿Quién los autoriza: contactos, dispositivos propios, servidores de NEXO? ¿Aceptan guardar datos ajenos (espacio, batería)?
+4. **Nodos de Confianza.** ¿Quién los autoriza: contactos, dispositivos propios, servidores de Nexbeat? ¿Aceptan guardar datos ajenos (espacio, batería)?
 5. **Pingeo diario sin Internet.** ¿Quién hace el ping (el teléfono del dueño, que puede estar apagado, o los nodos entre sí)? ¿Cómo se llega a un nodo fuera de alcance Bluetooth: Jump o Internet? Con ping diario, una caída se detecta hasta 24 h después, no "inmediatamente".
 6. **Firmas digitales.** ¿Quién firma cada fragmento (el dueño al crearlo) y con qué clave?
 7. **Qué se protege.** ¿Archivos, mensajes, la identidad y las claves, o todo? Hoy el código solo respalda una clave.
 8. **Relación con la visión (sección 1, punto 7).** Allí Fénix aparece como "una red más resistente y dinámica". Esta definición lo describe como almacenamiento resistente. ¿Son lo mismo o dos capas?
-9. **"Grado militar".** Falta concretar el algoritmo (por coherencia, AES-256-GCM como el resto de NEXO).
+9. **"Grado militar".** Falta concretar el algoritmo (por coherencia, AES-256-GCM como el resto de Nexbeat).
 
 ---
 
@@ -278,5 +278,5 @@ para proteger la clave en el teléfono (fase 3 de seguridad).
 - **Pendiente antes de instalar el siguiente nightly:**
   1. Corregir `content` / `message` (ver sección 5, hallazgo A) o revertir ese cambio.
   2. Subir el secret `DEBUG_KEYSTORE_BASE64` y reemplazar `build-apk.yml`. *(19-oct: `build-apk.yml` ya se reemplazó en `f9f35ab`; el secret no se pudo verificar.)*
-  3. Hacer un respaldo de NEXO antes del cambio de firma: la primera instalación firmada con la llave fija exige desinstalar la versión actual, y eso borra NXID, contactos y mensajes.
+  3. Hacer un respaldo de Nexbeat antes del cambio de firma: la primera instalación firmada con la llave fija exige desinstalar la versión actual, y eso borra NXID, contactos y mensajes.
 - **Pruebas pendientes para mañana:** descargar y probar la nueva APK en el S24 Ultra con otro teléfono. Verificar ticks, cola de pendientes tras reconectar y envío de una foto.

@@ -493,7 +493,7 @@ export class BleAckSystem {
       var rej = st.reject; st.reject = null;
       st.abort();
       self.outgoingStreams.delete(id);
-      if (st.type === 'file') self._dispatchFileProgress(id, 0, 1, videoWd ? 'failed' : 'sending', 0);
+      if (st.type === 'file') self._dispatchFileProgress(id, 0, 1, videoWd ? 'failed' : 'sending', 0, st.meta && st.meta.type === 'fenix' ? { kind: 'fenix' } : null); // S-15: Fénix marcado
       if (rej) rej(e);
     });
   }

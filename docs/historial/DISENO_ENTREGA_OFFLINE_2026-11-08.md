@@ -1,14 +1,14 @@
-# NEXO — Diseño: entrega eficiente y robusta (offline + fan-out + reenvío)
+# Nexbeat — Diseño: entrega eficiente y robusta (offline + fan-out + reenvío)
 
 **BORRADOR v2 (consolidado)** — ideas del dueño + optimizaciones y endurecimiento de Claude. 08-11-2026. **Sin código todavía.** Para revisión del dueño y del Claude del teléfono.
 
 ## 1. El problema (qué falla hoy)
 - Un archivo a un contacto **OFFLINE** no llega: queda ⏳ en el teléfono del que envía; solo se intenta despertar al otro **al abrir su chat**, no por lo pendiente; y los relés solo aceptan ~60 KB, así que los archivos **no tienen buzón**.
-- **Fan-out (a varios / grupos):** hoy NEXO cifra y sube **una vez por destinatario** → a 15 personas = 15 cifrados + 15 copias + 15 subidas. Con N grande + archivo grande → puede **crashear** (memoria, como #2941) o **trabarse** (todo a la vez, como #2887).
+- **Fan-out (a varios / grupos):** hoy Nexbeat cifra y sube **una vez por destinatario** → a 15 personas = 15 cifrados + 15 copias + 15 subidas. Con N grande + archivo grande → puede **crashear** (memoria, como #2941) o **trabarse** (todo a la vez, como #2887).
 - **Reenvío:** reenviar un archivo ya enviado **re-sube de cero** (no reusa nada).
 
 ## 2. Qué hace un server (WhatsApp) — y qué YA tenemos
-Un server hace 3 cosas: **guarda** el cifrado en un buzón, **toca** el teléfono (FCM/APNs) para despertarlo, y el otro **se baja** lo guardado. NEXO ya lo replica **para texto, sin server propio**: buzón = relés Nostr (de terceros, siempre prendidos); toque = FCM (`net_link._wake`). Falta para **archivos** y falta **optimizar el fan-out/reenvío**.
+Un server hace 3 cosas: **guarda** el cifrado en un buzón, **toca** el teléfono (FCM/APNs) para despertarlo, y el otro **se baja** lo guardado. Nexbeat ya lo replica **para texto, sin server propio**: buzón = relés Nostr (de terceros, siempre prendidos); toque = FCM (`net_link._wake`). Falta para **archivos** y falta **optimizar el fan-out/reenvío**.
 
 ## 3. Principios (del dueño)
 1. **Funcional > seguro, pero seguro hasta cierto punto.** De nada sirve seguro si no funciona.

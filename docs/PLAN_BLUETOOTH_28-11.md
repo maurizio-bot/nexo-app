@@ -25,15 +25,15 @@ sirva de verdad** y para decir **cómo está**:
 
 | Pieza | Dónde vive hoy |
 |---|---|
-| Escaneo (cuándo, cuánto, filtro NEXO, ventana 5/30 s de Android, multitud) | JS `ble_conn_scan.js`, `ble_connections.js` (bucle de re-búsqueda), `ble_relay.js` `_scan`; Kotlin `PluginScan.kt`, `ScanBook.kt`, `PluginBackground.kt` (`outboxDialStep`), `BleSinApp.kt` |
-| Anuncio y código rotativo (NEXO ID visible / código por época, LE Coded) | Kotlin `BleService.kt`, `RidToken.kt`, `AdvertisedId.kt`; JS `ble_privacy.js` (`_ridFound`), `ble_rid.js` |
+| Escaneo (cuándo, cuánto, filtro Nexbeat, ventana 5/30 s de Android, multitud) | JS `ble_conn_scan.js`, `ble_connections.js` (bucle de re-búsqueda), `ble_relay.js` `_scan`; Kotlin `PluginScan.kt`, `ScanBook.kt`, `PluginBackground.kt` (`outboxDialStep`), `BleSinApp.kt` |
+| Anuncio y código rotativo (Nexbeat ID visible / código por época, LE Coded) | Kotlin `BleService.kt`, `RidToken.kt`, `AdvertisedId.kt`; JS `ble_privacy.js` (`_ridFound`), `ble_rid.js` |
 | Conexión GATT como cliente (conectar, servicios, MTU, suscripción) | Kotlin `PluginGatt.kt`, `SinAppLinks.kt` (sin la app), `PluginBackground.kt` (bandeja) |
 | Conexión GATT como servidor (entrantes, suscripción del otro, MTU del otro, cortar de verdad) | Kotlin `GattServerHost.kt`, `PluginBtState.kt` (callback), `BleSinApp.kt` (callback sin la app), `HalfOpenPolicy.kt`, `ServerFlapPolicy.kt` |
 | Cola de escritura (una en vuelo, prioridad, reintento, atasco) | Kotlin `PluginBleSend.kt`, `WriteRetry.kt`, `WritePacing.kt` |
 | Prueba de vida (ping/pong) y «zombi» | JS `ble_connections.js` (vigilante), `ble_receive.js` (pong); Kotlin `PluginBackground.kt` `nativePong`, `SinAppCore.kt` `pong` |
 | Reconexión | JS `ble_connections.js` (`_attemptAutoReconnect`, bucle de re-búsqueda); Kotlin `PluginGatt.kt` `startAutoReconnect` |
 | Tope de enlaces y prioridades | JS `ble_linkmgr.js`; Kotlin `OutboxDial.kt` (`MAX_CLIENT_LINKS`) |
-| Enlaces de paso con NEXO anónimos (saber quién es, Jump) | JS `ble_relay.js` (`_connectAnon`, `_connect`, `transient`), `ble_relay_anon.js`, `ble_relay_pass.js` |
+| Enlaces de paso con Nexbeat anónimos (saber quién es, Jump) | JS `ble_relay.js` (`_connectAnon`, `_connect`, `transient`), `ble_relay_anon.js`, `ble_relay_pass.js` |
 | LE Coded (largo alcance) | Kotlin `BleService.kt` (conjunto de anuncio), `PluginScan.kt` (`scanSettings`, `connectLe`); JS `ble_native_events.js` (copia de largo alcance) |
 | Bluetooth con la app oculta, dormida o cerrada | Kotlin `PluginRx.kt`, `PluginBackground.kt`, `OutboxDial.kt`, `SinAppLinks.kt`, `BleSinApp.kt`, `SinAppCore.kt` |
 | Bluetooth apagado / encendido | Kotlin `PluginBtState.kt` 36–58; JS `ble_connections.js` `_onBtState`, `_dropBtLinks` |
@@ -66,7 +66,7 @@ Cada pieza sigue, aunque cambie de sitio (casi todo pasa a una sola clase nativa
 | B7 | **Cola de escritura**: una en vuelo por enlace, siguiente al confirmar Android, prioridad a texto/control sobre trozos de archivo, un mensaje entra entero o no entra, reintento escalonado del 201, vaciar y cerrar un enlace atascado | `PluginBleSend.kt` 112–210, `WritePacing.kt`, `WriteRetry.kt`, `closeStuckLink` en `PluginGatt.kt` 484–507 | Medido y probado (JVM). El cierre por atasco pasa a ser un evento de la máquina (`ATASCADO`). |
 | B8 | **Reensamblado defensivo** (tope de bytes, mensaje cortado se descarta al empezar otro) | `PluginRx.kt` 108–200 | Probado en diagnósticos reales (3059). |
 | B9 | **Pong nativo** (contesta el ping aunque el JS duerma), solo a contactos (12A) | `PluginBackground.kt` 175–188, `SinAppCore.kt` 171–178 | Es la semilla de la prueba de vida nativa (§5.2). Se generaliza: contesta siempre el nativo. |
-| B10 | **Escaneo filtrado por fabricante NEXO** y avisos en tandas para multitud | `PluginScan.kt` 98–103, 187–239; `ScanBook.kt` | Palanca n.º 1 en un concierto (2838, 23-11). |
+| B10 | **Escaneo filtrado por fabricante Nexbeat** y avisos en tandas para multitud | `PluginScan.kt` 98–103, 187–239; `ScanBook.kt` | Palanca n.º 1 en un concierto (2838, 23-11). |
 | B11 | **Respeto del límite de Android (5 arranques / 30 s)** con un hueco reservado al usuario, y recetas por código de `onScanFailed` | `ble_conn_scan.js` 68–99, 104–142 | Correcto; solo cambia de dueño (al nativo, para contar también los escaneos del nativo). |
 | B12 | **Código rotativo** por época y reconocimiento de contactos con su clave | `BleService.kt` 65–77, 284–290; `RidToken.kt`; `OutboxRid`; `ble_privacy.js` 264–300 | Privacidad y reconocimiento sin conectar. |
 | B13 | **Regla de la copia LE Coded**: si al mismo código se le vio por 1M hace < 20 s, no se conecta por la copia; si solo llega por Coded, se espera 3 s | `ble_native_events.js` 54–86 (`CODED_HOLD_MS` 3 s, `CODED_ONLY_MS` 60 s) | Bien pensada (3009/3012). Se completa con la verificación (§5.1): el caso del 26-11 08:30 fue una conexión que ya estaba abierta. |
@@ -156,7 +156,7 @@ Nativo `startAutoReconnect` (10 intentos, Equal Jitter 3→30 s, `PluginGatt.kt`
 **M10 — Los repetidos se crean y luego se cierran [confirmado].**
 Nada impide abrir un segundo enlace con el mismo contacto: el escaneo solo lo evita si hay otro «listo» con MTU > 23
 (`ble_conn_scan.js` 193–205); el puente de paso conecta a anónimos que resultan ser contactos (diag. 23-11 08:27); la copia Coded se
-conecta antes de verse la normal (26-11 08:30). Después el desempate necesita un acuerdo entre teléfonos (decide el NEXO ID menor; el
+conecta antes de verse la normal (26-11 08:30). Después el desempate necesita un acuerdo entre teléfonos (decide el Nexbeat ID menor; el
 mayor espera 3 min, `ble_helpers.js` 222–250). Diagnósticos «enlace_abre_cierra»: 18-11 (×4), 19-11 14:23 y 14:56, 19-11 22:22, 20-11
 11:00/11:10/11:52/12:33, 23-11 08:27.
 
@@ -300,7 +300,7 @@ Estado global aparte: `BT_APAGADO` (con el Bluetooth apagado ningún contacto sa
 
 **«Listo» de verdad** = existe un enlace `link` del contacto que cumple TODO:
 1. ACL conectado según Android.
-2. Si `c:`: servicios descubiertos con el servicio NEXO, MTU intercambiado (aviso `onMtuChanged`; si no contesta en 2 s se acepta y se
+2. Si `c:`: servicios descubiertos con el servicio Nexbeat, MTU intercambiado (aviso `onMtuChanged`; si no contesta en 2 s se acepta y se
    apunta `mtu = 23` explícito) y **nuestra** suscripción confirmada (`onDescriptorWrite` con éxito).
    Si `s:`: el otro escribió el CCCD (suscrito) y su MTU está apuntado (`onMtuChanged`; si no llegó, 23 explícito).
 3. **Verificado**: un `lp` (§5.2) fue y volvió **por ese mismo enlace** con identidad del contacto (y firma, si §8 P1 = A).
@@ -310,9 +310,9 @@ medias: nunca llegan a `LISTO`.
 
 **Un enlace por contacto.** Cuando un contacto llega a `LISTO` por `L`, cualquier otro enlace suyo que no esté `LISTO` se corta (los dos
 papeles de esa dirección, §5.3). Si por carrera hay dos `LISTO` (los dos teléfonos se llamaron a la vez), se queda el enlace cuyo
-**cliente es el teléfono de NEXO ID menor** y el otro se corta; los dos teléfonos calculan lo mismo con lo mismo. (Esta regla, la 3027,
+**cliente es el teléfono de Nexbeat ID menor** y el otro se corta; los dos teléfonos calculan lo mismo con lo mismo. (Esta regla, la 3027,
 se abandonó en la 3327 porque el enlace elegido podía ser uno viejo tras volver la app; con «listo = verificado» un enlace viejo nunca
-es `LISTO`, así que la objeción ya no aplica.) Para no crear la carrera: el de NEXO ID **mayor** no llama si ve al menor y no tiene
+es `LISTO`, así que la objeción ya no aplica.) Para no crear la carrera: el de Nexbeat ID **mayor** no llama si ve al menor y no tiene
 prisa; con prisa (pendientes, chat abierto, «Agregar») espera `T_YIELD` = 3 s + azar(0–1 s) a que entre la llamada del menor y, si no
 entra, llama él.
 
@@ -343,7 +343,7 @@ entra, llama él.
 | `SIN_ENLACE` | `VISTO` y hay `QUIERO` | (misma regla que la primera fila) | |
 | `CONECTANDO` | `CONECTADO(link)` | `PREPARANDO` | cliente: prioridad alta, 2M (no en Coded), `discoverServices` |
 | `CONECTANDO` | `CAIDA` / plazo `T_CONNECT` (12 s) | `EN_PAUSA` | `memory.fail(nx, 'conexión')`; `Cut` (por si quedó algo) |
-| `CONECTANDO` | `CONECTADO(s:…)` del mismo contacto | `PREPARANDO` (por el entrante) | `Cut(c:…)` en curso si soy el NEXO ID mayor; si soy el menor sigo con el mío y el entrante espera su verificación |
+| `CONECTANDO` | `CONECTADO(s:…)` del mismo contacto | `PREPARANDO` (por el entrante) | `Cut(c:…)` en curso si soy el Nexbeat ID mayor; si soy el menor sigo con el mío y el entrante espera su verificación |
 | `PREPARANDO` | `SIN_SERVICIO` | `EN_PAUSA` | `memory.noService(nx)` (B16); `Cut` |
 | `PREPARANDO` | MTU + suscripción completos (fila «listo» 1–2) | `VERIFICANDO` | `SendLp(link)` (cliente) / esperar `lp` (servidor) |
 | `PREPARANDO` | plazo `T_SETUP` (6 s) / `A_MEDIAS` | `EN_PAUSA` | `memory.fail(nx, 'a medias')`; `Cut` ambos papeles |
@@ -372,7 +372,7 @@ Tres niveles, cada uno con su medida:
 | Nivel | Qué prueba | Cómo se mide |
 |---|---|---|
 | Radio | el enlace físico existe | estado ACL de Android + `readRemoteRssi` del keepalive (`PluginGatt.kt` 348–371, se queda cada 10 s y da el RSSI) |
-| Proceso del otro | su NEXO nativo recibe, procesa y contesta por este enlace | **`lp`** (ping de enlace), contestado SIEMPRE por el nativo |
+| Proceso del otro | su Nexbeat nativo recibe, procesa y contesta por este enlace | **`lp`** (ping de enlace), contestado SIEMPRE por el nativo |
 | App del otro | su JS está despierto | bandera `aw` dentro de la respuesta del `lp` |
 
 **Paquete `lp`** (JSON corto, < 120 bytes, cabe en un trozo con MTU 23 partido en 5–6):
@@ -414,7 +414,7 @@ API de la app que queda: `setLinkWants`, `dropLink({nx, why})`, `getLinkSnapshot
 hacer; parado si no) recorre los contactos en `SIN_ENLACE` con `QUIERO`, ordenados por prioridad y luego por antigüedad del deseo, y
 lanza como mucho **un `Connect` en el aire a la vez** (Android abre de uno en uno; B: «paso libre» de la 3284 queda implícito: el de más
 prioridad va primero). Condiciones: `near`, sin espera pendiente (`memory.nextAt(nx) ≤ now` o `manual`), `LinkCap.plan(...)` permite (si
-pide desalojar, primero `Cut` al desalojado), y no soy el NEXO ID mayor dentro de `T_YIELD` (§5.1). Un intento sin prisa (`CERCA`/`PASO`)
+pide desalojar, primero `Cut` al desalojado), y no soy el Nexbeat ID mayor dentro de `T_YIELD` (§5.1). Un intento sin prisa (`CERCA`/`PASO`)
 que lleva > 1,5 s en el aire cede ante un `PENDIENTE` nuevo (se corta y vuelve a la cola sin contar fallo).
 
 **Memoria y espera (`LinkMemory`)**, por contacto:
@@ -444,7 +444,7 @@ entrantes de un contacto con prioridad baja que pasan del tope se cortan con `li
 
 Un solo escáner (`ScanPlan` puro + `LinkHost`), que cuenta **todos** los arranques del proceso en la ventana de 30 s (máximo 4; el 5.º
 hueco, reservado a lo que pide el usuario). Un escaneo en marcha sirve a todos los que lo pidieron (no se reinicia; se alarga hasta el
-mayor de los plazos pedidos). Siempre filtrado por fabricante NEXO salvo «Agregar» con la app a la vista (como hoy).
+mayor de los plazos pedidos). Siempre filtrado por fabricante Nexbeat salvo «Agregar» con la app a la vista (como hoy).
 
 | Quién pide | Cuándo | Cuánto | Ritmo |
 |---|---|---|---|
@@ -551,10 +551,10 @@ innecesarios; **rep** = segundos con enlace repetido; **esc** = arranques de esc
 | S4 | S3 y luego B se descongela y escribe (evidencia de vida) | sale de `CONGELADO` y `LISTO` | tL desde la evidencia < 5 s |
 | S5 | **MTU 23** (B no acepta MTU) | `LISTO` con `mtu 23`, `quality: lento`; trozos de 20 bytes; sin cortes ni reconexiones para «mejorar» | rpm = 0; cortes = 0 |
 | S6 | **Caída real y vuelta**: B se aleja 60 s y vuelve | `SIN_ENLACE` (`near` 60 s, luego false); al volver a verse, reconecta | tL desde que se ve < 4 s; intentos durante la ausencia ≤ 3 (solo mientras `near`) |
-| S7 | **Dos enlaces al mismo contacto**: A y B se llaman a la vez | queda uno (el del cliente de NEXO ID menor) en los dos teléfonos | rep < 3 s; cortes = 0 (el cierre del segundo no cuenta: no llegó a `LISTO`, o es el desempate de dos `LISTO`) |
+| S7 | **Dos enlaces al mismo contacto**: A y B se llaman a la vez | queda uno (el del cliente de Nexbeat ID menor) en los dos teléfonos | rep < 3 s; cortes = 0 (el cierre del segundo no cuenta: no llegó a `LISTO`, o es el desempate de dos `LISTO`) |
 | S8 | **Enlace a medias**: el servidor de B se rehace con el enlace de A abierto (sin suscripción) | B corta en ≤ 6 s (B3); A reconecta y verifica | tL < 10 s desde el corte; pérdidas = 0 |
 | S9 | **Vuelta a la app** (A 20 min detrás con enlaces `LISTO`) | ningún corte ni reconexión; la app lee el estado y no repite `kx` | cortes = 0; rpm = 0; tiempo hasta que la app ve `ready` < 300 ms |
-| S10 | **Multitud con tope**: A entre 10 contactos dormidos cerca + 200 NEXO anónimos; llega C con un pendiente | 6 enlaces como mucho; C consigue enlace desalojando a uno «por cercanía» | tL de C < 10 s desde que se le ve; esc ≤ 4; enlaces ≤ 6 |
+| S10 | **Multitud con tope**: A entre 10 contactos dormidos cerca + 200 Nexbeat anónimos; llega C con un pendiente | 6 enlaces como mucho; C consigue enlace desalojando a uno «por cercanía» | tL de C < 10 s desde que se le ve; esc ≤ 4; enlaces ≤ 6 |
 | S11 | **Servidor zombi**: A es servidor de B y B congela su proceso | A detecta por `lp` (no depende de que B sea cliente), corta los dos papeles, memoria como S3 | igual que S3 |
 | S12 | **Caso de la tablet** (diag. 27-11 21:41): enlace recuperado medio muerto que se rehace y cae cada ~30 s | tras ≤ 3 ciclos, `CONGELADO`; en 10 min ≤ 3 conexiones (hoy > 14) | rpm ≤ 0,3; pérdidas = 0 |
 | S13 | **Caso del Vivo** (diag. 19-11 04:38 y 27-11 05:17): proceso congelado 4 h, MTU 23, texto pendiente sin otro camino | `CONGELADO` con pausas crecientes (≤ 7 intentos en 4 h); al descongelarse, el texto sale en < 10 s | intentos en 4 h ≤ 7; tL tras descongelar < 10 s |
@@ -594,7 +594,7 @@ propio con `[skip ci]` (para poder ubicar un fallo), la batería completa al fin
    todo lo que DECIDE (reconectores, vigilantes, desempates, topes, compuertas); los campos de fontanería se quedan donde están.
 3. **`lp`/`lpa` (P1 = A, firmado):** lo contesta SIEMPRE el nativo (app a la vista, oculta, cerrada o sin app). Firma `t` =
    `ackTag(clave de pareja, "lp|<id>|<fr>|<para>")` (y `"lpa|<id>|<fr>|<para>|<aw>"`) cuando hay clave de pareja con ese contacto.
-   A quien NO es contacto se le contesta sin `fr` ni `aw` (12A: mi NEXO ID solo a un contacto): prueba que el proceso vive y nada más.
+   A quien NO es contacto se le contesta sin `fr` ni `aw` (12A: mi Nexbeat ID solo a un contacto): prueba que el proceso vive y nada más.
    - Enlace de un contacto CON clave de pareja: `LISTO` solo con la ida y vuelta firmada y válida. Si la respuesta llega sin firma o
      con firma mala, el enlace NO cuenta como de ese contacto: se queda anónimo (`a:<mac>`, sirve para `kx`/solicitudes, que rehacen
      las claves) y la memoria apunta un fallo «identidad». No se corta por eso (no cerrar caminos).
@@ -678,7 +678,7 @@ Pruebas: S1, S9, S5, S22; vectores de estado; para el dueño: abrir/cerrar la ap
 > `sin_respuesta`) y donde apunta `identidad`; quitar `_attemptAutoReconnect`, `startAutoReconnect`, `_lastPongTime` y el síntoma «zombi»
 > (→ «congelado»). Pruebas: `lpvida.js` (S2, S3, S8, S11, S14, S20, S23, VUELTA, DEDUP), `linkvista.js` V9–V15, `linkvec.js`.
 > **Cabos que dejó el paso 2 (del informe del ayudante; mirarlos en los pasos 3 y 5):** (a) `BleSinApp` no llama a `LinkHost.setMy`: en un
-> proceso arrancado sin la app, el nativo no sabe su NEXO ID hasta que el JS lo dice (contesta anónimo y el otro, si tiene clave, apunta
+> proceso arrancado sin la app, el nativo no sabe su Nexbeat ID hasta que el JS lo dice (contesta anónimo y el otro, si tiene clave, apunta
 > `identidad` 30 s; se arregla con nuestra siguiente pregunta firmada). (b) `linkArm` usa `Handler.postDelayed` (tiempo de CPU despierta):
 > con el teléfono dormido el despertador se retrasa; por eso `getLinkSnapshot` llama a `linkTick()`. (c) Si el cliente aún negocia MTU, el
 > `lp` va a `pendingMessageQueue` y sale después sin prioridad. (d) Con solo papel servidor, `cutBothRoles` no avisa con motivo (la app lo
@@ -725,11 +725,11 @@ Riesgo: dejar sin prueba de vida a una build vieja: aceptado (regla del 14-11: s
 > medias» nunca se llegaba a CONGELADO. (2) **«Vida corta» NO congela** (cuenta como un fallo más: la espera crece): un enlace que
 > VERIFICÓ y cae es radio o distancia, no un proceso que no contesta; con la regla del plan dos teléfonos en el borde del alcance se
 > congelaban 10 min LOS DOS a la vez (`vivoarriba.js` lo reprodujo). **Decisión a confirmar por el dueño/Fable principal.**
-> (3) **El de NEXO ID mayor sin prisa no «no llama»:** espera el triple (9–12 s) y llama él (no cerrar ese camino). (4) **Regla nueva
+> (3) **El de Nexbeat ID mayor sin prisa no «no llama»:** espera el triple (9–12 s) y llama él (no cerrar ese camino). (4) **Regla nueva
 > «se fue y volvió»** (`T_BACK` 20 s): a quien se dejó de ver ≥ 20 s y se le ve otra vez, si lo último que falló fue la conexión, se
 > le llama YA sin esperar lo sorteado; sin ella volver a casa podía tardar hasta 60 s (5 min sin prisa) en reconectar. (5) Tras una
 > caída limpia el primer reintento sale con azar ≤ 2 s (`T_REDIAL`). (6) **Un enlace por contacto** se aplica solo cuando el enlace
-> PREFERIDO (el que abrió el NEXO ID menor) ya está listo; si todos los abrí yo, decido yo; mientras, no se corta ninguno (cortar «el
+> PREFERIDO (el que abrió el Nexbeat ID menor) ya está listo; si todos los abrí yo, decido yo; mientras, no se corta ninguno (cortar «el
 > que aún no está listo» desde los dos lados dejaba a los dos sin enlace). (7) `dropLink('a:<dirección>')` corta ESA dirección sea de
 > quien sea (la conexión de paso que resultó ser de un contacto ya enlazado). (8) `linkSeen` existe porque el nativo solo reconoce
 > los códigos rotativos de contactos con algo en la bandeja; con la app a la vista quien reconoce es la app. (9) Regla Coded mínima
@@ -822,7 +822,7 @@ leerlos: van cifrados).
 - **B:** sin firma, como hoy el pong. Lo que vives: igual en el día a día; un atacante cerca podría hacer que un mensaje tarde (de vez en
   cuando, solo con alguien malicioso al lado).
 
-**P2 — Cuánto esperar con un contacto cuyo teléfono congela NEXO** (Vivo, Honor, la tablet). Mientras tanto el mensaje va por
+**P2 — Cuánto esperar con un contacto cuyo teléfono congela Nexbeat** (Vivo, Honor, la tablet). Mientras tanto el mensaje va por
 internet/toque si hay; si no hay, espera.
 - **A (prefiero):** pausas de 10 → 20 → 40 → 60 min, y antes si da señal de vida o si abres su chat. Lo que vives: el Bluetooth deja de
   abrirse y cerrarse (frecuente con esos teléfonos), menos batería; sin internet, un mensaje a ese contacto puede esperar hasta que su
@@ -830,8 +830,8 @@ internet/toque si hay; si no hay, espera.
 - **B:** pausas de 2 → 5 → 10 min. Lo que vives: algo más rápido en ese caso raro sin internet, a cambio de más intentos y batería todo
   el día con esos contactos cerca.
 
-**P3 — ¿Decirle al usuario que el teléfono del otro está durmiendo NEXO?** Con el estado `CONGELADO` la app sabe que el sistema del otro
-congela NEXO (ajuste de batería suyo).
+**P3 — ¿Decirle al usuario que el teléfono del otro está durmiendo Nexbeat?** Con el estado `CONGELADO` la app sabe que el sistema del otro
+congela Nexbeat (ajuste de batería suyo).
 - **A (prefiero):** una línea discreta en su chat («El teléfono de X está dormido; sus mensajes llegan cuando despierte o por
   internet»), sin decir marca ni ajuste. Lo que vives: entiendes por qué tarda; una sola vez por racha.
 - **B:** no decir nada (solo en el diagnóstico). Lo que vives: igual que hoy.

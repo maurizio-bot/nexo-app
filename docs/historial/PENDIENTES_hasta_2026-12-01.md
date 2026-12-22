@@ -1,6 +1,6 @@
 # PENDIENTES.md completo hasta el 01-12-2026 (archivado al ordenar los documentos; lo vivo está en docs/AREAS.md)
 
-# NEXO — Lo que falta (lista viva)
+# Nexbeat — Lo que falta (lista viva)
 
 > **Desde el 16-11 lo vigente está ordenado por área en `docs/AREAS.md` (seguridad y negocio en el privado); esta lista queda como historial.**
 > Lo nuevo se anota en `docs/AREAS.md`, en su área y con su peso, y se recalcula el % de la tabla.
@@ -29,7 +29,7 @@ ofreció; foto de perfil en grande al tocarla.
   apenas más claro, esquinas redondeadas, separación). PORQUÉ (dueño): se ve mejor y más ordenado. Aviso honesto: cada fila ocupa ~8 px más,
   caben ~1 chat menos por pantalla; propuesta: tarjeta sutil (radio 14, rgba(255,255,255,0.04), 6 px entre filas) y medirlo a 360 px.
 - **En un grupo, tocar el nombre de un miembro** (sobre su mensaje o en la lista de miembros) → ventana con la TARJETA del contacto: foto,
-  nombre, NEXO ID; botones «Mensaje», «Llamar», «Info»; si no es contacto mío, «Agregar» (manda la solicitud con la clave que viene en el grupo;
+  nombre, Nexbeat ID; botones «Mensaje», «Llamar», «Info»; si no es contacto mío, «Agregar» (manda la solicitud con la clave que viene en el grupo;
   si no la hay, por kx dirigido). Como WhatsApp. Aprobado como idea por el dueño («¿qué te parece?» → recomendado: sí).
 
 ## 🆕 27-11 tarde — dueño: tocar la FOTO de la cabecera del chat/grupo = VER la foto (y cambiarla), NADA MÁS — **HECHO 27-11 noche (propuesta B, subido)**
@@ -106,7 +106,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   video_send ↔ file_card ↔ media_limits…), y main ↔ main_chats, net_link ↔ gw_link, vault_messages ↔ vault_contacts ↔ vault_big ↔
   vault_transfers; partir ble_ack.js (923 líneas) en protocolo / emisor / receptor / ventana / reintento / reanudar / estado; el Vault es una
   base de datos casera sobre JSON (leer → cambiar → escribir con cachés y candados): deuda a vigilar, no cambiar mientras esté estable.
-- **Ajustes:** Perfil (foto, nombre, NEXO ID) y Ajustes en 6 secciones (Privacidad, Avisos, Llamadas, Conexión, Cuenta, Diagnóstico) con lo
+- **Ajustes:** Perfil (foto, nombre, Nexbeat ID) y Ajustes en 6 secciones (Privacidad, Avisos, Llamadas, Conexión, Cuenta, Diagnóstico) con lo
   avanzado oculto. Bienvenida: enseñar 3 gestos clave (visible la primera vez, gesto rápido después). Estética: «menos efectos, más identidad».
 - **Plan de lanzamiento y posicionamiento:** en el privado, `negocio/REVISION_EXTERNA_2026-11-19.md`.
 - **Producto (decide el dueño):** menú + en dos filas (Cámara/Galería/Archivo arriba); enseñar Estados la primera vez; nombre cambiable con
@@ -125,7 +125,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Idea del dueño (19-11): romper el tope de ~7 conexiones.** Lo que se encuentra al escanear queda en la lista SIN conectarse (ya es así
   para desconocidos); se conecta solo al usarlo. Llevarlo a los contactos: un grupo de pocas conexiones abiertas (las de uso reciente) y el
   resto a demanda (conectar ~0,5–2 s al mandar y soltar al quedar quieto). Lo pequeño (contador, presencia) por anuncios, sin conexión.
-- **Modo vagón (dueño 19-11, para redes):** contador de NEXO cerca por anuncios (sin conectar ni identificar), saludo solo con nombre de pila
+- **Modo vagón (dueño 19-11, para redes):** contador de Nexbeat cerca por anuncios (sin conectar ni identificar), saludo solo con nombre de pila
   y solo entre quienes lo activaron, el otro acepta. Después del punto anterior.
 
 ## 🆕 18-11 05:00 — diagnósticos del S23 (Carii), del A05 de Italia y resúmenes diarios
@@ -165,9 +165,9 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - ✅ **3223** deslizar para contestar desde la parte izquierda de un mensaje recibido (cerraba el chat) y basura del Tetris que se
   perdía al llegar desordenada por internet. ✅ **3224** nota de voz pendiente → buzón de archivos (llegó a los 17 min). Ver PROGRESO.
 - **Aviso fijo «NEXO · Listo para recibir mensajes y llamadas» (Jhonnatan, Xiaomi, 22:16):** es el aviso del servicio que mantiene a
-  NEXO recibiendo con la app cerrada; Android lo exige mientras el servicio corre (WhatsApp no lo necesita porque usa el servidor de
+  Nexbeat recibiendo con la app cerrada; Android lo exige mientras el servicio corre (WhatsApp no lo necesita porque usa el servidor de
   Google). La 3165 lo dejó al mínimo (plegado, callado, al final, oculto en bloqueo); en Xiaomi sale igual. Se puede ocultar: mantener
-  pulsado → apagar esa categoría («Servicio»); NEXO sigue funcionando. ✅ **3225** (dueño: «sí»): botón «Ocultar» en Ajustes que abre
+  pulsado → apagar esa categoría («Servicio»); Nexbeat sigue funcionando. ✅ **3225** (dueño: «sí»): botón «Ocultar» en Ajustes que abre
   directo esa categoría.
 - **Diagnóstico automático S23 21:39 «zombi» con Yaelito (los dos en 3091):** dos enlaces Bluetooth (5d5b… saliente, 6a15… entrante).
   A las 21:39:09 el desempate cerró el ENTRANTE (el único que seguía recibiendo: RX 21:38:49 y 21:39:09) y se quedó con el saliente,
@@ -176,12 +176,12 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   el enlace que está recibiendo si el que se queda lleva > 15 s callado.
 - **Diagnóstico automático de Marcos (SM-A556E, 3090) «par:zombi» pedido por Roberto, 21:49:** (1) el MISMO diagnóstico (03:49 UTC)
   llegó 3 veces (03:56, 04:24 y 04:28 UTC): el canal de diagnósticos lo reenvía; revisar que se marque como entregado. HECHO en 3240: la bandeja no guarda dos veces el mismo (contacto + hora de salida + síntoma). (2) El teléfono
-  se reinició a las 20:47 y NEXO volvió SOLO con la escucha de internet («Internet sin la app»); el Bluetooth (servidor y anuncio) no
+  se reinició a las 20:47 y Nexbeat volvió SOLO con la escucha de internet («Internet sin la app»); el Bluetooth (servidor y anuncio) no
   arrancó hasta que abrió la app a las 21:49: una hora sin Bluetooth (Roberto lo veía «zombi»). Revisar el arranque tras reinicio
   (¿Android no deja arrancar el servicio de Bluetooth desde el arranque?). (3) Su Wi-Fi y sus datos se alternan cada 1–2 min
   (21:34–21:48): relés que caen y vuelven; la escucha lo maneja.
 - **Yaelito (Xiaomi 2312DRA50G, 3081→3091) «no le llegaban los mensajes»:** su registro nativo calla del 17-11 00:39 («sin memoria:
-  Android la cerró») a las 21:23 (abrió la app y se actualizó): ~21 h sin NEXO vivo, ni el servicio ni los toques. En Xiaomi suele ser
+  Android la cerró») a las 21:23 (abrió la app y se actualizó): ~21 h sin Nexbeat vivo, ni el servicio ni los toques. En Xiaomi suele ser
   «Inicio automático» apagado o la limpieza al deslizar en recientes (SwipeUpClean ×7 el 16-11). Pedirle que revise Inicio automático
   y batería «Sin restricciones». Al abrir, todo entró en 1 s.
 
@@ -196,7 +196,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   usar un proveedor de mapas (costo, decide el dueño).
 - Pregunta abierta: reacciones y «eliminar para todos» en grupos (hoy solo en el propio teléfono).
 - **3199, 3200 y 3201 INTEGRADOS (17-11 10:00).** Para el dueño, sobre el mapa (3201): la política de uso de las teselas de
-  `tile.openstreetmap.org` pide permiso de su equipo de operaciones para una app que se distribuye y un User-Agent que diga NEXO (el
+  `tile.openstreetmap.org` pide permiso de su equipo de operaciones para una app que se distribuye y un User-Agent que diga Nexbeat (el
   WebView manda uno genérico). Para las pruebas con pocos teléfonos el riesgo es bajo; antes de Google Play: pedir permiso a OSM o
   pasar a un proveedor (MapTiler, Stadia…; costo) — decide el dueño. La URL está en una sola constante (`TILE_URL`).
 - Diagnóstico de Roberto (= Motorola edge 40 neo, nx0g6ef54e, 3087, 09:32): (1) a las 08:33 publicó un video de estado de 1,7 MB y lo
@@ -232,8 +232,8 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   causa principal de lo repetido (ver arriba). Marcos tenía la 3043 a las 14:30 (ya actualizó a la 3090 a las 14:41).
 - HONOR 14:20 (pedido por Marcos, «zombi»): recién actualizado (14:14) y con la **optimización de batería ACTIVA y el segundo plano
   NO permitido** («ENERGIA … segundo plano permitido NO, fabricante HONOR»); a las 12:28 el gestor de batería de HONOR (PowerGenie
-  «smartopt clean») cerró NEXO a la fuerza. La app mostró el aviso de batería a las 14:13 y no se aceptó → al dueño: aceptar el aviso
-  o en el HONOR Ajustes → Aplicaciones → Inicio de aplicaciones → NEXO en manual con todo permitido.
+  «smartopt clean») cerró Nexbeat a la fuerza. La app mostró el aviso de batería a las 14:13 y no se aceptó → al dueño: aceptar el aviso
+  o en el HONOR Ajustes → Aplicaciones → Inicio de aplicaciones → Nexbeat en manual con todo permitido.
 - nx…5928 (3069/3077, versión vieja): resumen del 15-11 con 55,6 MB (Wi-Fi 36,2 · datos 19,4) para 36 mensajes, 3 fotos y 5 audios
   en 7 min a la vista: otra muestra del gasto de datos de arriba. Debe actualizar.
 - Marcos 16:13 (copiado a mano): **2,6 MB bajados de los relés en el primer minuto tras abrir, 528 de 546 eventos repetidos** (97 %;
@@ -279,7 +279,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   CUIDADO = círculo 52 px rojo #ef4444 (colgar, eliminar). Muestra: `docs/estilo_botones_muestra.html`. Las clases las deja listas
   3218 (cabecera); la pasada por toda la app va después de 3217/3218.
 - **Diagnósticos pegados 17-11 18:15 (México)** (Roberto 14:49, Marcos 16:13 y 17:25, dueño 17:14 y 17:25, HONOR 17:05):
-  · Marcos 16:13 (ya en la 3090): «Confirmación sin firma válida de nx1n36c283» ×6 a las 16:13:41.675, ANTES de cargar su NEXO ID
+  · Marcos 16:13 (ya en la 3090): «Confirmación sin firma válida de nx1n36c283» ×6 a las 16:13:41.675, ANTES de cargar su Nexbeat ID
     (41.710) → **arreglado en 3215** (ackarranque.js). Era la causa de las «sin firma válida» (no claves viejas).
   · Marcos 17:25 / dueño 17:25 (zombi): Marcos con 11 % de batería y la app en segundo plano; el dueño lo tenía por Wi-Fi local y
     todo entregado/leído: sin efecto para el usuario. Al arrancar Marcos, 4 avisos «MTU 23» que a 1 s eran 517 → 3214 los calla.
@@ -292,12 +292,12 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
     Bluetooth y EMPEZÓ DE CERO (165 trozos) y se rindió a las 2 ventanas. Mejor: seguir por el camino que avanzaba.
   · **Para el dueño (seguridad, no se toca sin él):** una confirmación con «from» que no es un contacto (p. ej. «unknown») se
     acepta sin firma (compatibilidad de la auditoría C1). Con 3215 las nuestras ya no salen así; cerrarlo del todo es decisión suya.
-- Dueño S24 (3091) 16:59: 298,8 MB de NEXO hoy; en 43 min desde abrir, 7,8 MB de relés con 1883 de 2028 eventos repetidos (93 %);
+- Dueño S24 (3091) 16:59: 298,8 MB de Nexbeat hoy; en 43 min desde abrir, 7,8 MB de relés con 1883 de 2028 eventos repetidos (93 %);
   7 vueltas a la app de 16:16 a 16:58 (cada una vuelve a pedir 10 min a cada relé, 25 contactos) → 3212. Zhelowsky (3086, la 3090 ya
   descargada sin instalar; Motorola sin segundo plano): su ✓✓ del pedido de diagnóstico (msg…r2052km1s) llegaba «sin firma válida» y el
   S24 lo reenvió 25 min. **Investigar «confirmación sin firma válida»** (Zhelowsky→HONOR/S24, dueño→Marcos): ackTag (BT) y ackMac (NetBg)
   firman igual; sospecha: clave de pareja vieja en uno de los dos (e2eAckKey(c.publicKey) con la llave antigua del otro). Mirar cuando
-  Zhelowsky actualice. Revisado 17-11 18:05 (México): descartado que sea la forma de escribir los NEXO ID (la parte nativa y la app
+  Zhelowsky actualice. Revisado 17-11 18:05 (México): descartado que sea la forma de escribir los Nexbeat ID (la parte nativa y la app
   usan minúsculas y los mismos campos «ack|msgId|yo|contacto») y descartado que la parte nativa guarde claves viejas (setAckKeys
   reemplaza todo el mapa y lo guarda cifrado igual). Queda solo que los dos teléfonos tengan distinta clave pública del otro (uno
   reinstaló o cambió de llave): eso se ve en el diagnóstico de los DOS lados del mismo momento.
@@ -328,26 +328,26 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   se está subiendo al buzón. → **ARREGLADO en 3197** (pendiente menor: hueco breve en Wi-Fi Direct; el reenvío usa trozos y no el buzón con el
   contacto solo por relés).
 
-## 🆕 17-11 04:55 — #87: NEXO muere con una actualización de WebView (o de NEXO, o un reinicio) y NO vuelve sola
+## 🆕 17-11 04:55 — #87: Nexbeat muere con una actualización de WebView (o de Nexbeat, o un reinicio) y NO vuelve sola
 - Diagnósticos de la tableta SM-T220 (3075) y del S24 (3082), dueño 17-11: la tableta con SOLO la pantalla apagada. A las 23:56 Google
-  Play actualizó Android System WebView → Android mató a NEXO («stop com.google.android.webview due to installPackageLI»; el S24 vio
+  Play actualizó Android System WebView → Android mató a Nexbeat («stop com.google.android.webview due to installPackageLI»; el S24 vio
   caer el Wi-Fi con ella a las 23:56:35). Nada la revivió hasta que el dueño la abrió a las 04:46 (registro nativo vacío 23:07 → 04:46):
   ~5 h sin recibir. En la tableta también el 15-11 07:41. `START_STICKY` no basta; no hay receptor de reinicio/actualización ni
   alarma de vigilancia; solo un toque FCM la revive, y solo si alguien tiene algo pendiente para ella.
-- **3189 + 3192 INTEGRADOS (17-11 07:00)**; prueba del dueño: reiniciar la tableta SIN abrir NEXO (no «forzar detención»: eso la deja parada hasta abrirla) y mandarle un mensaje desde el S24: debe llegar el aviso y el ✓✓, y en el diagnóstico «Internet sin la app: escuchando…» y «[VUELVE]». Antes: **3189 hecho y EN ESPERA** (commit 9dc2113f en el worktree `/home/user/wtvuelta`, sin integrar): NEXO vuelve sola tras
+- **3189 + 3192 INTEGRADOS (17-11 07:00)**; prueba del dueño: reiniciar la tableta SIN abrir Nexbeat (no «forzar detención»: eso la deja parada hasta abrirla) y mandarle un mensaje desde el S24: debe llegar el aviso y el ✓✓, y en el diagnóstico «Internet sin la app: escuchando…» y «[VUELVE]». Antes: **3189 hecho y EN ESPERA** (commit 9dc2113f en el worktree `/home/user/wtvuelta`, sin integrar): Nexbeat vuelve sola tras
   MY_PACKAGE_REPLACED, BOOT_COMPLETED y una alarma de vigilancia cada ~15 min; anota «[VUELVE] NEXO vuelve sola tras …». Kotlin 183/183;
   compilado contra la API 36 (sin SDK de Android aquí: el CI lo confirma). **Pero el servicio solo NO recibe nada** en un proceso nuevo
   (sin WebView): el servidor GATT y NetBg solo los crea el plugin, y la configuración de NetBg (relés, claves de pareja) y las claves del
   ✓✓ viven en memoria. Lo mismo con el toque FCM de hoy: arranca el servicio, no baja nada y además NO avisa
   (`FcmWakePolicy.noticeAfterWake(true)` = sin aviso). **Dueño 17-11 06:30: «Ok»** → en curso **3192** (worktree `/home/user/wtheadless`, con 3189 encima de HEAD). Era la pregunta (toca cifrado): guardar esa configuración cifrada en
   reposo (AtRestStore, como los contactos y el ratchet) para que el servicio arranque NetBg solo (~100–150 líneas). Mientras: el toque
-  FCM con el proceso muerto debería poner el aviso genérico. Prueba del dueño cuando salga: reiniciar la tableta SIN abrir NEXO y mandarle
+  FCM con el proceso muerto debería poner el aviso genérico. Prueba del dueño cuando salga: reiniciar la tableta SIN abrir Nexbeat y mandarle
   un mensaje desde el S24.
 - Del mismo diagnóstico: **3187** (wtzombi) el S24 tardó 104 s en dar el zombi porque cada vuelta a la app ponía la cuenta a 0 (y el
   aviso decía «2 pings» con un límite real de 4); **3188** (hecho, 0fd9bb18) el registro nativo anota si un relé vuelve a abrir.
 
 ## 🆕 17-11 00:05 — estudio de límites para EDC hecho (`docs/EDC_LIMITES.md`): espera orden del dueño
-- Se traba la interfaz antes que la memoria: con 500 NEXO alrededor el lag sube a 2,5 s y con 1000 la app se cuelga; culpa casi toda de
+- Se traba la interfaz antes que la memoria: con 500 Nexbeat alrededor el lag sube a 2,5 s y con 1000 la app se cuelga; culpa casi toda de
   redibujar «Agregar» con cada aviso del escaneo. Los contactos no tienen prioridad: con 10 contactos dormidos alrededor, otro contacto
   no conecta nunca. Un chat guarda 2000 mensajes y borra lo viejo SIN avisar. Con 5000 contactos, volver a la app congela 38 s.
 - 9 cambios recomendados por importancia (1: «Agregar» con freno, horas; 2: gestor de enlaces con prioridad de contactos, 1–2 días; 3:
@@ -366,7 +366,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Noche de pruebas con teléfonos reales (Idea de Claude): estacionada.** El dueño solo tiene 3 (S24, vivo, tablet; el S23 no es suyo) y un
   cargador; en la misma habitación y el mismo Wi-Fi aporta poco, y pide no meter código de prueba en una actualización ahora («vamos bien»).
   Con distancia real (Jump, alcance) sí le convencería.
-- **Estudio de límites para EDC (idea del dueño, en simulación, sin tocar la app):** escaneo con cientos de NEXO cerca (saturar el
+- **Estudio de límites para EDC (idea del dueño, en simulación, sin tocar la app):** escaneo con cientos de Nexbeat cerca (saturar el
   Bluetooth), escaneo por distancia/intensidad de señal con tope, conexiones masivas, número máximo de contactos, tamaño máximo de un chat,
   todos los chats llenos y cuánta memoria ocupa. Medir, encontrar dónde se rompe y proponer límites. Siguiente subagente libre.
 - **El vivo siempre arriba en Contactos** (dueño): subagente en curso (3183, worktree wtorden).
@@ -389,7 +389,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Gestos:** deslizar para cancelar una nota de voz; deslizar de izquierda a derecha sobre un mensaje = responder (hoy falla a
   veces) y la cita aparece en la barra de escribir como en «Responder» del menú.
 - **Invitar con un motivo fuerte:** pendiente de propuestas.
-- **iPhone y relés propios:** esperan a que NEXO dé ingresos (MacBook y servidores son gasto del dueño).
+- **iPhone y relés propios:** esperan a que Nexbeat dé ingresos (MacBook y servidores son gasto del dueño).
 
 ## 🆕 16-11 03:17 — diagnóstico automático S24 3069 «zombi» con Yaelito (3070) + resúmenes viejos
 - **3139 hecho (rama, APK 3071):** dos enlaces Bluetooth S24↔Yaelito y cada teléfono cerró uno distinto (el S24 por el MTU que creía ver,
@@ -415,7 +415,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 
 ## 🆕 15-11 noche — hecho en la rama para la APK 3071 (3134–3136, sin publicar)
 - **3134** tono «tuuu» de la llamada saliente puesto por el teléfono (Kotlin `ringback`, ToneGenerator por el canal de llamada);
-  lo que hace Telecom con la llamada (aviso, contestar y si se abrió NEXO, rechazar, colgar, por dónde suena) al registro nativo del
+  lo que hace Telecom con la llamada (aviso, contestar y si se abrió Nexbeat, rechazar, colgar, por dónde suena) al registro nativo del
   diagnóstico; Xiaomi/Redmi/Poco: el aviso pide también «Ventanas emergentes en segundo plano». **Falta:** compilar el nativo (CI) y la
   prueba del dueño: oír el tono al llamar; y un diagnóstico de Jhonnatan tras contestar con manos libres.
 - **3135** «¿es el mismo teléfono, reinstalado?»: avisa del impostor, segunda confirmación y chat unido en rojo «sin verificar».
@@ -435,7 +435,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Dueño: «vi un video de alguien a quien le entraron al WhatsApp y pedían dinero… ese tipo de cosas no quiero que puedan pasar»**.
   Ya protegido: sin número ni código SMS que robar; sin sesiones web; pasar la cuenta pide los dos teléfonos en el mismo Wi-Fi + QR del
   viejo; clave cambiada = mensajes retenidos + aviso rojo «puede ser un impostor». **HUECO encontrado:** el aviso de «¿es el mismo
-  teléfono, reinstalado?» (3018, `_offerReinstallMerge`) une un NEXO ID NUEVO con el MISMO NOMBRE al chat del contacto viejo si el
+  teléfono, reinstalado?» (3018, `_offerReinstallMerge`) une un Nexbeat ID NUEVO con el MISMO NOMBRE al chat del contacto viejo si el
   usuario dice que sí → un impostor con el nombre de tu amigo hereda su chat. Plan: (1) la pregunta advierte del impostor, por defecto
   «No», y pide verificar (llamada o número de seguridad en persona); (2) unido = «sin verificar» en rojo hasta verificarlo; (3) solicitud
   o contacto nuevo con el nombre de uno que ya tienes → aviso «es otro teléfono»; (4) cobro/petición de dinero de un contacto sin
@@ -483,7 +483,7 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Idiomas portugués (Brasil) y francés:** tabla de textos partida por idioma; avisos del teléfono (nativo) en el idioma de la app
   (hoy siempre en español); NOVEDADES en 5 idiomas.
 - **Enlace de invitación (dueño 15-11, WhatsApp y TikTok):** en «Agregar contacto», «Invitar a NEXO» con accesos a WhatsApp, TikTok y
-  «Más» (menú de compartir del teléfono); sin leer la agenda. El enlace lleva NEXO ID + código de comprobación (de un uso / caduca).
+  «Más» (menú de compartir del teléfono); sin leer la agenda. El enlace lleva Nexbeat ID + código de comprobación (de un uso / caduca).
   **Aprobado por el dueño (15-11: «tu ajuste me parece bien, hazlo de esa forma»)**; va después de los idiomas. Falta su decisión de la
   página web del enlace (gratis en GitHub, pública, o dominio propio); la parte de la app se hace igual, con la dirección configurable.
 - **De la revisión del análisis de Grok (dueño: «agrega esos 5 puntos»):**
@@ -498,19 +498,19 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
   adivine nada por su tamaño); y los tres de antes: comprobar la identidad en la Wi-Fi (nativo), «Rechazar» firmado y confirmaciones
   firmadas.
 - **Difusión:** `nexo-private/negocio/DIFUSION.md` (cómo invitar, qué decir y qué no, qué falta antes de una difusión amplia).
-- **Batería real de NEXO (captura del dueño, S24, 15-11 01:18, recién puesta la APK 3061):** NEXO 0,2 % de un 3 % del teléfono en el
+- **Batería real de Nexbeat (captura del dueño, S24, 15-11 01:18, recién puesta la APK 3061):** Nexbeat 0,2 % de un 3 % del teléfono en el
   día (Claude 1,1 %, Instagram 0,8 %); 21 min de uso (2 a la vista, 19 detrás); 0 activaciones, 0 min de bloqueo de suspensión, CPU
   < 1 min; 11 búsquedas Bluetooth; **62.528 paquetes por Wi-Fi** (gran parte, la descarga de la APK; el resto, a vigilar). Es la línea
   base para la meta «un día entero de batería». Siguientes: (a) la misma pantalla al final del día; (b) el martes salió en naranja
-  «Problema detectado en aplicación»: ver qué app fue; (c) **datos que usa NEXO en el diagnóstico** (bytes por Wi-Fi y datos móviles,
+  «Problema detectado en aplicación»: ver qué app fue; (c) **datos que usa Nexbeat en el diagnóstico** (bytes por Wi-Fi y datos móviles,
   con la cuenta de Android de la propia app; nativo, después de partir NexoBlePlugin.kt).
-- **NEXO «se bloqueó más de 10 veces en la última semana» (Samsung, captura del dueño del martes 10-11; la barra naranja) — causa
+- **Nexbeat «se bloqueó más de 10 veces en la última semana» (Samsung, captura del dueño del martes 10-11; la barra naranja) — causa
   CONOCIDA y arreglada (el dueño lo recordó):** fue el bucle del APK de 25 MB (reenvíos que se sumaban hasta cerrar la app; 10-11, 2994;
   `docs/historial/INVESTIGACION_BUCLE_APK_2026-11-11.md`): arreglado en la 2995 (de a uno), 3004 (registro de salientes) y 3005–3007 (seguir donde
   iba, trozos en disco). Evidencia: de miércoles a sábado Samsung ya no marca problemas (barras azules). Sigue pendiente, sin urgencia,
   la «build forense» de entonces: cierres de la app y su motivo en el diagnóstico (`getHistoricalProcessExitReasons`, error guardado al
   caer), para confirmarlo con datos y porque Google Play mide los cierres (por encima de ~1 % baja la visibilidad); va con el nativo,
-  tras partir NexoBlePlugin.kt. Ese 10-11: NEXO 8,4 % del día (WhatsApp 17,1 %), 1 h 11 min a la vista y 10 h 48 min detrás, CPU
+  tras partir NexoBlePlugin.kt. Ese 10-11: Nexbeat 8,4 % del día (WhatsApp 17,1 %), 1 h 11 min a la vista y 10 h 48 min detrás, CPU
   33 min, 14 min de bloqueo de suspensión, 364 búsquedas Bluetooth, 2,1 millones de paquetes por Wi-Fi y 41.717 por datos.
 
 ## 🆕 15-11 (dos llamadas a la vez, pedido del dueño tras probar la 3057)
@@ -533,8 +533,8 @@ miembros, fondo, salir). Se quita la rueda del grupo. Un «›» pequeño junto 
 - **Diagnósticos 22:12–22:21 (S24 3054, Xiaomi 3046→3055, Honor 3032→3055; S23 sigue en la 3048):** (1) **3097**: en la videollamada
   por Wi-Fi con el Xiaomi, lo del S23 (solo por Bluetooth) esperó 4,5 min a colgar («la radio es de la llamada»); ahora el
   Bluetooth solo se aparta si la llamada va por Bluetooth (`llamadawifi.js`). (2) **3098**: en 4 videollamadas el S24 nunca vio al
-  Honor: su cámara de NEXO bloqueada («NotAllowedError» ×3 → solo voz); ahora el aviso lo dice y se toca para abrir los permisos
-  (`camdenied.js`). Al dueño: en el Honor, Ajustes → Apps → NEXO → Permisos → Cámara, y batería sin restricciones (tiene el ahorro
+  Honor: su cámara de Nexbeat bloqueada («NotAllowedError» ×3 → solo voz); ahora el aviso lo dice y se toca para abrir los permisos
+  (`camdenied.js`). Al dueño: en el Honor, Ajustes → Apps → Nexbeat → Permisos → Cámara, y batería sin restricciones (tiene el ahorro
   activo y «segundo plano permitido NO»: la app se cerraba al salir, 16:11 y 16:18). (3) **Pregunta al dueño:** una llamada de
   GRUPO quedó abierta 4 min en el S24 (16:15:38–16:19:43, «gcsc…» a nx16386482 y nx0ed4a8be) tras colgar con el Xiaomi: ¿agregó a
   alguien? Si nadie contesta, ¿debió cerrarse sola antes? (4) Menor: tras un corte del Wi-Fi local el registro dice «sigue por
@@ -609,7 +609,7 @@ Orden: (1) Bluetooth solo a quien está cerca · (2) Wi-Fi ↔ datos al instante
   automático «desatasco_bucle» (`desatascobucle.js`). No se hace el reinicio a ciegas desde el que manda (podría causar el atasco)
   ni avisos para versiones viejas (regla del dueño 14-11). Texto original: avisar y prevenir atascos: si un contacto con enlace sano no confirma lo tuyo pero sí lo demás (el vivo del
   08:09), pedir el desatasco desde el que manda sin esperar al otro y avisar al usuario («el teléfono de X no puede leer tus mensajes:
-  que actualice NEXO»), y avisar de contactos con versión vieja (no se sabe su versión: «build ?»).
+  que actualice Nexbeat»), y avisar de contactos con versión vieja (no se sabe su versión: «build ?»).
 
 ## 🆕 14-11 (orden de trabajo acordado con el dueño: caminos) — 1, 2 y 3 hechos (3079–3081), 4 PREPARADO, falta su OK
 Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Bluetooth pasa al camino rápido al quedar listo (3080) ·
@@ -671,21 +671,21 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
   arreglado en la 3048.
 
 ## 🆕 13-11 (prueba del dueño: puente a internet con «solo Bluetooth», S24 3047 17:42–17:44) — DUEÑO ELIGIÓ A (+ búsqueda)
-- **Decisión del dueño (13-11):** «la opción A está bien: cualquier NEXO, esté dormido o no, tiene que servir de puente. Lo que falta
+- **Decisión del dueño (13-11):** «la opción A está bien: cualquier Nexbeat, esté dormido o no, tiene que servir de puente. Lo que falta
   es que el vivo fue la única opción: si el vivo u otro no sirve, se tiene que buscar otro, y así sucesivamente hasta encontrar un
-  puente válido». Plan: **3072 (JS)** búsqueda en cadena — candidatos = TODO NEXO cercano (contactos con enlace, contactos cerca SIN
+  puente válido». Plan: **3072 (JS)** búsqueda en cadena — candidatos = TODO Nexbeat cercano (contactos con enlace, contactos cerca SIN
   enlace —hoy no se preguntan: `_seekStrangers` excluye contactos y `_neighbors` solo ve enlaces abiertos—, desconocidos y anónimos),
   por señal; quien no contesta en pocos segundos o dice «no» → el siguiente, sin esperar el latido; los de Bluetooth roto
   (no_service) al final; cada paso en el diagnóstico («[GW] Pregunto a … / no contesta → pruebo con …»). **3073+ (nativo)**: el que
   presta con la app dormida contesta y hace de puente desde el nativo (NetBg ya tiene los relés abiertos en segundo plano).
-- Hecho real del 17:42: en esos 2 min solo se veían 2 NEXO (vivo y Motorola); el Motorola se intentó 7 veces (Bluetooth sin NEXO).
+- Hecho real del 17:42: en esos 2 min solo se veían 2 Nexbeat (vivo y Motorola); el Motorola se intentó 7 veces (Bluetooth sin Nexbeat).
 - Nada se perdió: los 9 textos al S23 escritos sin internet esperaron y salieron al volver el Wi-Fi (17:44:53, ✓✓ 17:44:55).
 - El puente no se armó porque ningún vecino podía prestar internet: el vivo (nx09acdb61, enlace BT listo) recibió 3 preguntas
   (17:42:46, 17:43:23, 17:44:23: los envíos de 48 bytes) y no contestó: su app estaba dormida (tampoco contestó la comprobación
-  Wi-Fi en 180 s; el vivo congela el JS) y no se le veía internet. El Motorola (nx0g6ef54e, con datos) no muestra el servicio NEXO
+  Wi-Fi en 180 s; el vivo congela el JS) y no se le veía internet. El Motorola (nx0g6ef54e, con datos) no muestra el servicio Nexbeat
   por Bluetooth («sin servicio» 7 veces, el mismo fallo que vio el Honor) → no se le puede hablar por BT.
 - Propuesto al dueño: (A) que el NATIVO del que presta (NetBg ya tiene los relés abiertos en segundo plano) haga de puente sin
-  despertar la app; (B) dejarlo así (presta solo quien tiene NEXO abierto). Grande: nativo + JS + prueba física.
+  despertar la app; (B) dejarlo así (presta solo quien tiene Nexbeat abierto). Grande: nativo + JS + prueba física.
 - Pequeño (para la 3072): con internet caído, `sendChatMessage` forzaba `connectToDevice('net:…')` (el nativo lo ve como
   «netnx…» y no hace nada; 8 veces en 2 min): no forzar conexión Bluetooth para un destino `net:`.
 - Motorola: **causa CONFIRMADA y arreglada en 3072** con sus diagnósticos automáticos viejos (3041 11:42, 3044 14:42): «Bluetooth
@@ -774,7 +774,7 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
   escrituras en disco (la app los descarta al volver: `seen`; desde la 3045 el registro lo dice). Plan: no arrancar NetBg con
   `BleService.inCall`; al colgar en segundo plano, la app reconfigura `since` (`_bgConfig`) y entonces arranca NetBg (si no,
   bajaría otra vez toda la llamada). Sin prueba posible en el simulador (no modela NetBg): hacerlo con prueba física.
-- **Vivo y Honor congelan NEXO en segundo plano** (Vivo «oído hace 1105 s» con el Wi-Fi local vivo; Honor «segundo plano permitido
+- **Vivo y Honor congelan Nexbeat en segundo plano** (Vivo «oído hace 1105 s» con el Wi-Fi local vivo; Honor «segundo plano permitido
   NO»): ajustes del dueño en cada teléfono (`docs/PRUEBAS_FISICAS.md` §0.5 y §0.9).
 
 ## 🆕 12-11 (diagnósticos S24, S23, Redmi y HONOR con la 3014) — en curso
@@ -790,11 +790,11 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
 - Plan (cuando el dueño lo pida): dividirlos por partes SIN cambiar lo que hacen (mover, no reescribir), uno por build, con la batería
   completa antes y después. Mientras tanto: no hacerlos crecer sin necesidad; lo nuevo, en archivos aparte (como `diag_state.js`).
 
-## 🔎 «Agregar»: todo NEXO cercano al instante (3012) y foto de perfil equivocada (dueño 11-11) — en prueba del dueño
+## 🔎 «Agregar»: todo Nexbeat cercano al instante (3012) y foto de perfil equivocada (dueño 11-11) — en prueba del dueño
 - **Hecho (3012 y 3014):** detalle en `ESTADO.md` («Build actual»). Prueba: `tests/sim/addlento.js`. Desde la 3014 (dueño 12-11, opción A) NO hay filas sin
   nombre: una línea «Buscando… N teléfonos NEXO cerca» y cada teléfono sale con su nombre al contestar (las pruebas (1) y (3) de abajo cambian: no hay «+» sobre uno sin identificar).
 - **Dueño 12-11 (con la 3012):** «parece funcionar mucho mejor el Bluetooth».
-- **Falta del dueño (pruebas cortas):** (1) con varios teléfonos con NEXO cerca, abrir «Agregar»: deben salir todos enseguida (primero
+- **Falta del dueño (pruebas cortas):** (1) con varios teléfonos con Nexbeat cerca, abrir «Agregar»: deben salir todos enseguida (primero
   «NEXO cercano · identificando…», luego su nombre); (2) uno de ellos con la app en segundo plano o cerrada **y con la 3012**: también
   sale con su nombre; (3) tocar «+» en una fila «identificando…»: se agrega sola al contestar; (4) cerrar y reabrir «Agregar»: salen al instante.
 - **Foto de perfil copiada — ARREGLADO en 3028 (dueño 12-11: «hay otros contactos con mi misma foto de perfil»):** el registro del Motorola mostró
@@ -806,8 +806,8 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
   teléfono con la 3012 (línea `[AVATAR] Este teléfono tiene foto de perfil propia (…, puesta: …)`). Mientras: Perfil → «Quitar foto» en ese teléfono.
 - **Límite conocido:** un teléfono con una versión anterior a la 3012 y la app dormida no puede decir quién es: queda como
   «NEXO cercano · no responde todavía» hasta que despierte (o se actualice).
-- **Para decidir más adelante (privacidad):** desde la 3012 el teléfono dice quién es (NEXO ID, nombre del teléfono y clave pública) a
-  cualquier NEXO que se conecte y lo pregunte, TAMBIÉN con la app dormida o cerrada (antes solo con la app despierta). Es lo que pide la
+- **Para decidir más adelante (privacidad):** desde la 3012 el teléfono dice quién es (Nexbeat ID, nombre del teléfono y clave pública) a
+  cualquier Nexbeat que se conecte y lo pregunte, TAMBIÉN con la app dormida o cerrada (antes solo con la app despierta). Es lo que pide la
   regla «todos salen al instante»; el código rotativo sigue protegiendo de quien solo escucha. Si algún día se quiere un modo
   «no aparecer en Agregar de desconocidos», es un interruptor sobre `setKxCard`.
 
@@ -822,7 +822,7 @@ Orden: 1) Bluetooth solo de emergencia (3079) · 2) un archivo que va por Blueto
 - **Foto de perfil:** el dueño no sabe si alguien puso esa foto en ese teléfono → esperar su diagnóstico con la 3012.
 - **Avisos sin mensaje (3012):** falta que el dueño confirme que ya no salen (necesita la 3012 en el teléfono que RECIBE el aviso).
 
-## 🖐️ NEXO Touch — el «feel» de los botones (dueño 09-11: «algo de calidad… que el user diga: wow») — ✅ base en 2968, a afinar con su prueba
+## 🖐️ Nexbeat Touch — el «feel» de los botones (dueño 09-11: «algo de calidad… que el user diga: wow») — ✅ base en 2968, a afinar con su prueba
 Propuesta e investigación: `docs/historial/FEEDBACK_TOQUE_PROPUESTA_2026-11-09.md`. Decisión del dueño: «pon lo que creas mejor y lo tomamos como
 base; después de las pruebas lo vamos ajustando» → se implementaron las 5 recomendaciones: tick al presionar en todos los
 botones; confirm en 5 momentos de verdad (mensaje enviado, nota de voz grabada, foto tomada, solicitud aceptada, llamada
@@ -844,7 +844,7 @@ visibles + área 56; ajuste «Vibración al tocar» en Perfil → Ajustes (como 
   local funciona (síntoma → bandeja → copiar). Dio para tres arreglos reales (2976: `netoffline.js`, `fenixstuck.js`). El síntoma en sí era
   un falso positivo de `linkOf` (ya corregido): el escaneo de pendientes viejos solo cuenta contactos EN LÍNEA de verdad.
 - ✅ **2974:** la app manda sola el diagnóstico al detectar un síntoma (enlace zombi, reintentos agotados, pendiente > 30 min con
-  camino, error de código), cifrado de extremo a extremo al NEXO ID del dueño (`DIAG_DEV_NX`, `src/ui/autodiag.js`) como mensaje
+  camino, error de código), cifrado de extremo a extremo al Nexbeat ID del dueño (`DIAG_DEV_NX`, `src/ui/autodiag.js`) como mensaje
   oculto de protocolo; límites 1 cada 2 h, 3/día, mismo síntoma 1 vez/24 h; interruptor + «últimos envíos» (✓ al confirmarse) en
   Perfil; bandeja «Diagnósticos recibidos» con «Copiar los nuevos» en el teléfono del dueño. Sin servicios externos (repo público).
 - ✅ **Decidido (10-11, «el sentido por defecto») y hecho en la 2991:** encendido por defecto en las builds de prueba; para externos / Google Play la compilación fija `window.NEXO_DIAG_DEFAULT='ask'` (apagado + pregunta única «Aceptar / Ahora no»). Falta poner esa marca en el index.html de la compilación de externos. Al publicar en Play: declarar «Crash logs + Diagnostics» en Data safety y en
@@ -861,7 +861,7 @@ automático de punta a punta y que las actualizaciones sean automáticas. Orden:
 1. ✅ **Actualizador automático — HECHO en la 2986, falta la prueba del dueño en el S24** (lo que más le gustó al dueño). La app consulta si hay una versión nueva en los lanzamientos
    `nightly-N` de GitHub, descarga el APK y lo instala (ya tiene el permiso de instalar y el flujo verifica la firma; Android
    rechaza una actualización con otra llave). La primera vez pide un toque; en Android 12 o posterior las siguientes podrían ir
-   sin preguntar si NEXO queda como instalador, **a probar en el S24 (Android 16)**. Solo para el APK de probadores: la versión de
+   sin preguntar si Nexbeat queda como instalador, **a probar en el S24 (Android 16)**. Solo para el APK de probadores: la versión de
    Google Play no puede llevar ese permiso y se actualiza por Play (la prueba cerrada de Play actualiza sola). Aviso: los
    teléfonos que no lo tengan deben actualizarse a mano una última vez.
 2. ✅ **Resumen diario por tiempo a la bandeja — HECHO en la 2989; llegan (14-11 22:05: nx1e50c95d en la 3048, día 13: 47 enviados, 45 con ✓✓, 28 leídos, 49 recibidos, 4 de 5 chats; nx126df3f4 en la 3032, día 12: 12 recibidos y nada enviado; los dos con versiones viejas)** (aunque no haya fallos): versión, mensajes enviados y recibidos, cuántos
@@ -875,13 +875,13 @@ automático de punta a punta y que las actualizaciones sean automáticas. Orden:
    entorno; tarea programada que lee, descifra, analiza y deja un informe. **Visto bueno del dueño (10-11):** «lo de las llaves
    está bien, estamos en fase de testeo». Se pedirá la aprobación del entorno en el momento.
 4. **Insignia en Perfil** cuando llega un diagnóstico nuevo (cola de pulido A3).
-5. **El poco uso es el problema de fondo:** más telemetría lo mide, no lo cura. Hace falta que NEXO tenga una razón de uso
+5. **El poco uso es el problema de fondo:** más telemetría lo mide, no lo cura. Hace falta que Nexbeat tenga una razón de uso
    cotidiano para la gente (ver `CONVERSACION_ESTRATEGIA_2026-11-10.md`).
 7. **Marca «Nexo» (dueño 10-11: «sí»):** búsqueda rápida: hay un registro de marca «NEXO» (Nexo Inc., EE. UU., reg. 8226908, abril de 2026, clases 9/36/42 → software) y una app financiera «Nexo» en Google Play. Riesgo real antes de publicar en tienda: decidir si se cambia el nombre público (el NEXO ID interno puede quedar). No es dictamen legal; consultar a un abogado de marcas.
 8. **Logo y sonidos (dueño 10-11: «sí»):** desplegar los elegidos (ver sección Logo y sonidos más abajo, #111) tras la 2995.
 9. **Seguridad de la auditoría (dueño 10-11: «sí», luz verde):** seguir el orden propuesto (SEC-2 y autenticar control H3/M5/M6 …) tras la 2995.
 12. ✅ **(a) y (b) HECHOS en la 3008 (pong nativo; texto troceado a app congelada → ⏳).** **Hallazgos de la primera lectura real del canal (11-11):** (a) **zombi falso con la app del otro dormida:** el ping Bluetooth lo contesta solo el JS (no hay pong nativo), así que un enlace vivo con la app del otro dormida siempre da «zombi»; arreglo: pong nativo en Kotlin, o que el supervisor no dé zombi mientras el latido nativo diga vivo (como la 2978 con Wi-Fi). (b) ✅ **texto sobre un Bluetooth que el nativo ya descartó** — HECHO en la 3002 (`_textOnDeadBle`; `textdead.js`): se rinde y queda ⏳. **Falta:** el texto de grupo a una app dormida SIN Bluetooth marcado muerto (diagnóstico b2987, `gm…_1e29ab2f`) sigue con 8 reintentos y ✗: ver si debe quedar ⏳ cuando el contacto no contesta nada. (c) ✅ el barrido «pendiente viejo» ya no cuenta archivos grandes que esperan Wi-Fi/internet (3001).
-13. ✅ **3004 (11-11): causa encontrada y arreglada en JS** (registro de salientes reescrito entero por el puente → muerte sin rastro + bucle; ver `docs/historial/INVESTIGACION_BUCLE_APK_2026-11-11.md` §8). **Falta:** prueba del dueño en el S24 con el APK de 25 MB; build forense (`getHistoricalProcessExitReasons` + manejador de excepciones + `Runtime.maxMemory()`); envío de archivos grandes por internet desde disco (generalizar `BigFile.kt`); por qué el receptor no confirmaba trozos por internet; `openFile`/`saveToGallery` también pasan el archivo entero por el puente. El dueño NO quiere bajar el tope por internet (40 MB). Detalle original: **Bucle de reinicios al enviar un APK de 25 MB (dueño 11-11, reproducido a propósito; diagnósticos 03:42–04:02 UTC, build 3001):** el dueño reenvió el APK a 3 contactos de internet: ⏳ «esperando» (por diseño: 35 MB base64 no caben por Bluetooth y el otro estaba ausente → cita), al «reintentar» la app se cerró varias veces y Android mostró un aviso de «conflicto, ¿desinstalar?» (texto no recuperado; el dueño desinstaló y la app volvió «desde cero» con la presentación, pero conservó identidad `9174 A1CC…`, NEXO ID y 21 contactos). Registro: la app reinicia cada 8–12 s; antes de cada reinicio aparece «XFER Despierto para una transferencia grande por internet» y `sendFile START … bytes(b64)=35376265 to=net:…` cuando el contacto está «en línea por internet». ✅ 3003: tormenta de escaneos (`resumescan.js`) y enfriamiento del adjunto sin datos. **Falta (3004):** (a) freno anti-bucle: si la app arranca ≥3 veces en pocos minutos, no reanudar envíos grandes 5 min; (b) registrar en el diagnóstico el motivo del cierre (`ActivityManager.getHistoricalProcessExitReasons`: memoria/error/ANR) para dejar de deducir; (c) aviso claro «muy grande para internet; se envía cuando estén cerca»; (d) **decisión del dueño** sobre el tope por internet (hoy `NET_MAX_B64_BYTES` = 56 MB b64 ≈ 40 MB, pedido 01-11): A bajarlo a ~12 MB (recomendada), B dejarlo y solo frenar el bucle, C envío nativo de disco a disco sin pasar por la memoria (trabajo grande). **Sin explicar:** por qué el adjunto de 25 MB sale «sin datos» tras reiniciar y por qué NEXO apareció «desde cero» (no se recuperó el texto del aviso de Android). **3005 (11-11):** primera prueba real de la 3004 sin cierre; el envío por relés se paraba porque el receptor deja de confirmar → receptor guarda 30 min + sondeo de 1 trozo/min (`netsilence.js`). **Queda (decisión del dueño):** guardar los trozos en disco en los dos lados para seguir donde iba aunque pase más de 30 min o se reinicie el que envía (como `BigFile.kt` por Wi-Fi); prueba entre los dos teléfonos del dueño con el receptor despierto y dormido para saber si el corte es el receptor dormido o los relés. **3007 (11-11):** hecho el (a) que aprobó el dueño (seguir donde iba aunque se reinicie la app o pase > 30 min; `bigresume.js`). **Queda:** prueba real entre los dos teléfonos del dueño en Wi-Fi distintos (receptor despierto y dormido); la 3009 propuesta: zombi falso con la app dormida (12a), Bluetooth apagado sin insistir (6), texto de grupo a app dormida → ⏳ (12b).
+13. ✅ **3004 (11-11): causa encontrada y arreglada en JS** (registro de salientes reescrito entero por el puente → muerte sin rastro + bucle; ver `docs/historial/INVESTIGACION_BUCLE_APK_2026-11-11.md` §8). **Falta:** prueba del dueño en el S24 con el APK de 25 MB; build forense (`getHistoricalProcessExitReasons` + manejador de excepciones + `Runtime.maxMemory()`); envío de archivos grandes por internet desde disco (generalizar `BigFile.kt`); por qué el receptor no confirmaba trozos por internet; `openFile`/`saveToGallery` también pasan el archivo entero por el puente. El dueño NO quiere bajar el tope por internet (40 MB). Detalle original: **Bucle de reinicios al enviar un APK de 25 MB (dueño 11-11, reproducido a propósito; diagnósticos 03:42–04:02 UTC, build 3001):** el dueño reenvió el APK a 3 contactos de internet: ⏳ «esperando» (por diseño: 35 MB base64 no caben por Bluetooth y el otro estaba ausente → cita), al «reintentar» la app se cerró varias veces y Android mostró un aviso de «conflicto, ¿desinstalar?» (texto no recuperado; el dueño desinstaló y la app volvió «desde cero» con la presentación, pero conservó identidad `9174 A1CC…`, Nexbeat ID y 21 contactos). Registro: la app reinicia cada 8–12 s; antes de cada reinicio aparece «XFER Despierto para una transferencia grande por internet» y `sendFile START … bytes(b64)=35376265 to=net:…` cuando el contacto está «en línea por internet». ✅ 3003: tormenta de escaneos (`resumescan.js`) y enfriamiento del adjunto sin datos. **Falta (3004):** (a) freno anti-bucle: si la app arranca ≥3 veces en pocos minutos, no reanudar envíos grandes 5 min; (b) registrar en el diagnóstico el motivo del cierre (`ActivityManager.getHistoricalProcessExitReasons`: memoria/error/ANR) para dejar de deducir; (c) aviso claro «muy grande para internet; se envía cuando estén cerca»; (d) **decisión del dueño** sobre el tope por internet (hoy `NET_MAX_B64_BYTES` = 56 MB b64 ≈ 40 MB, pedido 01-11): A bajarlo a ~12 MB (recomendada), B dejarlo y solo frenar el bucle, C envío nativo de disco a disco sin pasar por la memoria (trabajo grande). **Sin explicar:** por qué el adjunto de 25 MB sale «sin datos» tras reiniciar y por qué Nexbeat apareció «desde cero» (no se recuperó el texto del aviso de Android). **3005 (11-11):** primera prueba real de la 3004 sin cierre; el envío por relés se paraba porque el receptor deja de confirmar → receptor guarda 30 min + sondeo de 1 trozo/min (`netsilence.js`). **Queda (decisión del dueño):** guardar los trozos en disco en los dos lados para seguir donde iba aunque pase más de 30 min o se reinicie el que envía (como `BigFile.kt` por Wi-Fi); prueba entre los dos teléfonos del dueño con el receptor despierto y dormido para saber si el corte es el receptor dormido o los relés. **3007 (11-11):** hecho el (a) que aprobó el dueño (seguir donde iba aunque se reinicie la app o pase > 30 min; `bigresume.js`). **Queda:** prueba real entre los dos teléfonos del dueño en Wi-Fi distintos (receptor despierto y dormido); la 3009 propuesta: zombi falso con la app dormida (12a), Bluetooth apagado sin insistir (6), texto de grupo a app dormida → ⏳ (12b).
 11. **(CAUSA ENCONTRADA por el dueño: reenvió el APK a 10 contactos; arreglado en 2995 con envío de a uno — queda (a): no marcar ✗ un adjunto que falta al reiniciar) App reiniciada durante el envío de un APK de 25 MB a dos contactos de internet (diagnóstico S24 build 2994, 10-11 12:46):** a las 12:45:20 empezó `sendFile` (35 MB en base64, 2212 trozos) a `net:nx13c1b0fe` y a las 12:46:11 otro igual a `nx10b6f4ac`; a las 12:46:35 la app arrancó de nuevo (sesión nueva, sin cierre limpio visible; sospecha: memoria del WebView con dos cargas de 35 MB). Tras el reinicio el segundo archivo «no se pudo leer del teléfono» y `ble_messages.js` (~l.1389) lo marca `failed` (✗) y repite el aviso en cada reenvío. Ideas: (a) no marcar ✗ un adjunto cuyo archivo aún se está escribiendo/falta: dejarlo ⏳ y reintentar con tope; (b) medir memoria al enviar 25 MB a varios contactos a la vez (cola de uno en uno); (c) buscar en `nexo_vault_outgoing_v2` si el adjunto quedó a medio escribir.
 10. **Archivo grande a tablet dormida (diagnóstico 10-11 18:22):** `msg1794210332358l0kys` 2077 min pendiente: no cabe por Bluetooth y la tablet no contesta por Wi-Fi («su app no contesta»); ver cita/espera.
 6. ✅ **(HECHO en la 2995, `btoff.js`; marcado el 11-11)** **Bluetooth apagado: dejar de insistir y avisar** (diagnóstico del dueño 10-11 17:49, teléfono Nubia, build 2984): con «Bluetooth desactivado» la app repite «Re-búsqueda»/«Auto-scan fallo» y llega a dar un «zombi» de un enlace que no existe por Bluetooth (genera diagnósticos de ruido). Debería saltarse el escaneo y los pings BLE y mostrar «Enciende Bluetooth» una vez. Además ese teléfono tiene las notificaciones denegadas (no verá ni mensajes ni el aviso de actualización) y está en la 2984 (sin actualizador: instalar a mano la 2993+ una vez).
@@ -1001,7 +1001,7 @@ regla «NEXO ID menor manda offer», voz por control `{type:'vf', c:<id tramo>, 
      (onFrame devuelve false si el tramo no es suyo → cae a calls; los ids de grupo llevan `~`, los 1-a-1 no) y las señales
      `parseGroupCallSignal` a `gcall.onSignal` (solo si e2e, como `parseCallSignal` en las líneas 446-449; y el `main.js:518`);
      botón «Llamar al grupo» en la cabecera del chat de grupo (`groups_ui.js`/`calls_ui.js` `_installButton`); pantalla de
-     grupo nueva `groupcall_ui.js` (estilo NEXO de `calls_ui.js`, lista de participantes, nexo:gcall/nexo:gcallRing/nexo:gcallEnded);
+     grupo nueva `groupcall_ui.js` (estilo Nexbeat de `calls_ui.js`, lista de participantes, nexo:gcall/nexo:gcallRing/nexo:gcallEnded);
      tono de entrada reusando el de `calls_ui.js`. Ampliar `gcall.js`/añadir prueba del cableado (una señal por el enrutado real
      llega a onSignal; iniciar desde la UI emite invites). Textos ya traducibles (claves `grp_call_*` en i18n.js).
   2. ✅ **Medios reales (2847):** hecho — `call_group_media.js` sobre `call_media.js`: UNA captura compartida → difunde a
@@ -1180,12 +1180,12 @@ tamaño, 3 buscar un entretenimiento para pegar un user a la pantalla».
   (envoltorio `{type:'nexo_sticker', s:'<id>'}` por el camino de texto, cifrado); dibujo = SVG estático
   del repo (mapa congelado en `stickers.js`, como `_VIA_ICON`) → **sin bytes del emisor → sin XSS**, sin
   base64, sin vault. 10 stickers (feliz, risa, guiño, triste, sorpresa, corazón, estrella, fuego, ok, logo
-  NEXO); se ven grandes y SIN burbuja (`:has(.msg-sticker)`); entran por el 7.º ítem del menú de adjuntar
+  Nexbeat); se ven grandes y SIN burbuja (`:has(.msg-sticker)`); entran por el 7.º ítem del menú de adjuntar
   (🙂) → hoja de rejilla. Id desconocido → 🎟️ (nunca bytes crudos). Prueba `tests/sim/stickers.js`;
   batería **79/79**. APK **nightly-2829** publicada (sha256 `63715560…`). **Falta del dueño:** confirmar en el teléfono.
 - ✅ **(3) Entretenimiento para «pegar» al usuario — build 2830: TRES EN RAYA (1.ª entrega de juegos de 2
   jugadores en el chat).** Recomendación: juegos de 2 jugadores, que es lo que mejor encaja con lo P2P/sin
-  servidor de NEXO y da un motivo social para volver. Tres en raya entre dos contactos sobre el canal E2E
+  servidor de Nexbeat y da un motivo social para volver. Tres en raya entre dos contactos sobre el canal E2E
   que ya existe, como acción oculta del protocolo (`nexo_act act:'game', g:'ttt'`), **asíncrono** (la
   jugada llega cuando el otro vuelve). Robusto: tablero completo por jugada (idempotente) + validación
   estricta al recibir (sin trampa/desorden). `src/ui/ttt.js` + overlay 3×3 + 8º ítem 🎮 del menú + atrás
@@ -1261,7 +1261,7 @@ de vuelta que confirme la entrega, para que el que manda SÍ o SÍ reciba retroa
 - ✅ **A1 (notificación con heads-up/contenido) — VERIFICADO, ya estaba en código.** El aviso de mensaje usa canal de
   importancia ALTA + prioridad alta + título = nombre del remitente + heads-up; el contenido se oculta a propósito
   (E2E/privacidad). Sin cambio. Si se ve «solo el iconito»: canal viejo (reinstalar) o ajustes del fabricante. (#89)
-- ✅ **Entrega con ahorro de batería (2836, prioridad del dueño «como WhatsApp siempre llega»).** Revisado: NEXO ya
+- ✅ **Entrega con ahorro de batería (2836, prioridad del dueño «como WhatsApp siempre llega»).** Revisado: Nexbeat ya
   despierta al contacto dormido cuando hay internet (buzón de relés + «toque» FCM solo-datos de ALTA prioridad que
   atraviesa Doze/ahorro; el receptor arranca el foreground service). Hueco cerrado: un envío por Bluetooth no confirmado
   en ~10 s cae ADEMÁS al buzón → FCM (`_armDeliverySafetyNet`). Prueba `wakebt.js`. ⚠️ La rama «BLE con internet» (que el
@@ -1277,7 +1277,7 @@ de vuelta que confirme la entrega, para que el que manda SÍ o SÍ reciba retroa
   ampliada (oferta por el buzón → toque con el token). ⚠️ Que el teléfono dormido **suene** de verdad lo confirma el dueño.
 - ✅ **Archivo a contacto OFFLINE por internet (reporte del dueño 30-10 con diagnóstico) — #124, build 2840.** Con el
   diagnóstico de los teléfonos quedó claro: el contacto estaba **apagado** (sin Bluetooth/Wi-Fi/Jump y offline por
-  internet) y NEXO storm-retransmitía hasta fallar. Causa raíz (`ble_ack.js` `_linkUp()`): por internet miraba
+  internet) y Nexbeat storm-retransmitía hasta fallar. Causa raíz (`ble_ack.js` `_linkUp()`): por internet miraba
   `net.online()` («¿tengo yo internet?») en vez de `net.canReach(nx)` («¿está el contacto en línea?», como ya hace
   Wi-Fi). Arreglado: `_linkUp()` por internet usa `canReach(nx)` → ausente = enlace «caído» → la ventana ESPERA sin
   tormenta; store-and-forward (buzón + `resumeOutgoingTransfers` al reconectar); el tope global marca 'pending' (⏳), no
@@ -1317,8 +1317,8 @@ de vuelta que confirme la entrega, para que el que manda SÍ o SÍ reciba retroa
     roto: solo envía a `ready_to_chat`, y el backoff `no_service` 2813/2814 los pausa; el caso que quedaba era el MTU-23
     «ready».) Reproducir primero en `tests/sim` el caso MTU 23 + cola llena.
 - ✅ **Escaneo robusto a escala + recuperación de fallos (build 2838) (pedido del dueño 30-10, «rápido y robusto en poca
-  señal, lejanía, interferencia, ahorro de batería… y un concierto con miles de NEXO escaneando»).** HECHO en JS (filtro
-  NEXO siempre activo + compuerta global 5/30 s + recuperación ante onScanFailed), probado con VOPR + batería 84/84.
+  señal, lejanía, interferencia, ahorro de batería… y un concierto con miles de Nexbeat escaneando»).** HECHO en JS (filtro
+  Nexbeat siempre activo + compuerta global 5/30 s + recuperación ante onScanFailed), probado con VOPR + batería 84/84.
   Falta la parte nativa (2839, abajo) y la confirmación del dueño en los teléfonos. Revisado el código real:
   YA robusto en largo alcance (LE Coded PHY), señal débil (MIN_RSSI −95 permisivo), dedup+debounce, backoff no_service
   (2821) y vigilante tolerante (2814). HUECOS a cerrar: (1) `onScanFailed` (ble_interface.js:495) no recupera — falta
@@ -1335,11 +1335,11 @@ de vuelta que confirme la entrega, para que el que manda SÍ o SÍ reciba retroa
   más áreas. Con semilla fija inyecta
   fallos reproducibles (caídas, pérdida/reorden de paquetes, congelados, desfase de reloj, tormentas de escaneo,
   particiones) y comprueba invariantes duros (sin pérdida ni duplicados, entrega eventual, sin ANR, memoria/CPU
-  acotadas); al fallar, imprime la semilla para re-ejecutar idéntico. El **concierto con miles de NEXO** es un escenario
+  acotadas); al fallar, imprime la semilla para re-ejecutar idéntico. El **concierto con miles de Nexbeat** es un escenario
   del VOPR. El dueño autorizó arrancar.
 - 🔜 **Escaneo — endurecimiento NATIVO (2839, no simulable; CI-compila + prueba del dueño).** Lo que el filtro siempre
   activo (2838) no cubre y vive en Kotlin: dedup O(1) (Map por MAC en vez del `scanResults.none{}` lineal O(n²)) + tope/
-  LRU+TTL de la tabla «visto» (hoy sin límite) para CPU/memoria acotadas con miles de NEXO; **modo de escaneo adaptativo**
+  LRU+TTL de la tabla «visto» (hoy sin límite) para CPU/memoria acotadas con miles de Nexbeat; **modo de escaneo adaptativo**
   (LOW_LATENCY solo en primer plano con pantalla encendida; BALANCED/LOW_POWER en segundo plano/ahorro, que Android fuerza
   igual); `MATCH_MODE_STICKY` por defecto en densidad; reinicio del escaneo cada ~25 min (un escaneo largo degrada solo a
   OPPORTUNISTIC). El filtro siempre activo (2838) ya acota el flood en origen, así que esto es el caso extremo.
@@ -1364,7 +1364,7 @@ El dueño pidió trabajar autónomo por los pendientes, «cerrar algunos de form
 - 💡 **Idea del dueño para #87 (app dormida): latido/ping mutuo entre contactos para mantenerse despiertos.** Honesto: por **internet** no despierta a un teléfono que Android ya congeló (Doze) sin un servidor de avisos (rompe el no-servidor); por **Bluetooth con contactos CERCA sí** ayuda (Android deja que la señal BT despierte la app un momento, como con las llamadas). Propuesta: **latido/despertar por Bluetooth entre cercanos** (lógica + prueba en sim; el efecto real del sueño solo se ve en los teléfonos → falta el «Copiar diagnóstico» de los dos). **Pendiente de que el dueño diga si arranco.**
 - ⏳ **Logo y sonidos — mandados al dueño para que JUZGUE, sin desplegar (es muy exigente con la marca, rechazó un logo 2 veces).** Sonidos: 3 tonos originales (mensaje/llamada/videollamada), estéreo, campana de cristal, motivo de marca común. Logo: 2 tomas limpias (B = N cuya diagonal une dos nodos = «nexo», recomendada; C = N pura). Al elegir → pulir + generar todo el juego de iconos + cablear sonidos (res/raw + Kotlin + Web Audio). **2834 (pedido del dueño):** se puso un **logo PROVISIONAL** mientras elige el definitivo — cuadro negro #000 con burbuja cian (#19E0FF) y «N» blanca (icono adaptativo); y el **icono de aviso** de la barra de estado pasó a uno propio (burbuja + «N», opción 1 que eligió). Falta el definitivo (este reemplaza solo el adaptativo; los PNG legacy siguen viejos).
 - ✅ **Reorganizar Perfil + Ajustes (2807) — HECHO.** Perfil (identidad) separado del menú **⚙️ Ajustes** (seguridad, avisos, llamadas, internet, diagnóstico, cuenta); el **gesto de la «N» ya vive en Ajustes**. Una sola hoja a la vez. Pruebas actualizadas, batería 69/69.
-- ✅ **Rendimiento de NEXO (2808) — HECHO.** Sección **⚡ Rendimiento** en Ajustes que mide y muestra en vivo: latencia (ping ida y vuelta), contactos en línea, mensajes entregados y %, tiempo de confirmación de entrega y de transferencia. Pasivo (escucha eventos ya existentes + reusa el RTT del supervisor). `src/ui/perf.js` + prueba `tests/sim/perfmetrics.js`. Batería 70/70.
+- ✅ **Rendimiento de Nexbeat (2808) — HECHO.** Sección **⚡ Rendimiento** en Ajustes que mide y muestra en vivo: latencia (ping ida y vuelta), contactos en línea, mensajes entregados y %, tiempo de confirmación de entrega y de transferencia. Pasivo (escucha eventos ya existentes + reusa el RTT del supervisor). `src/ui/perf.js` + prueba `tests/sim/perfmetrics.js`. Batería 70/70.
 - ▶️ **Pendiente del dueño (sin desplegar hasta su OK): logo (B/C) y sonidos.** Al elegir → pulir + generar iconos + cablear sonidos.
 - 🔒 **Campaña de seguridad/robustez (orden del dueño: al final):**
   - ✅ **P0-4 (XSS) — HECHO (2809).** Confirmado que todo el contenido del remitente se pinta como texto; vigilante `tests/sim/xss.js` + CSP endurecida. Batería 71/71.
@@ -1388,9 +1388,9 @@ El dueño pidió trabajar autónomo por los pendientes, «cerrar algunos de form
   - **Lado nativo (con cuidado). El dueño eligió (02-11) empezar por (b) ConnectionService, en PARALELO a lo que hay (tener las dos vías) y «lo funcional primero, monetización después»:**
     - (b) **ConnectionService/Telecom autogestionado (tipo WhatsApp/Signal)** — **incrementos 1 (2880) y 2 (2882) HECHOS; compilan en CI ✓.**
       - **1 (entrante, 2880):** `CallTelecom` + `NexoConnectionService` + `NexoConnection` + `MANAGE_OWN_CALLS`/servicio en el manifest. La entrante se presenta como llamada REAL; el aviso CallStyle probado se muestra SIEMPRE (cero regresión si Telecom falla). Contestar/rechazar reusan el camino de siempre.
-      - **2 (saliente + colgar desde el sistema, 2882):** la llamada que YO hago también por Telecom (`CallTelecom.startOutgoing`→`placeCall`; `NexoConnectionService.onCreateOutgoingConnection`; `setDialing`→`setActive`) → convivencia con una llamada del teléfono, mandos del coche/auriculares/reloj, foco de audio. Una llamada activa o saliente se puede COLGAR desde el sistema (`NexoConnection.onDisconnect` distingue sonando=rechazar [parte 1] de activa/saliente=`NexoBlePlugin.telecomEnded`→evento `onTelecomEnd`→`calls.hangup()`). `calls.js` avisa del ciclo de vida (`telecom` op `out`/`active`/`end`). ADITIVO + respaldo: si Telecom no está o falla (`isOutgoingCallPermitted` false, OEM raro), NEXO llama EXACTO que antes (todo try/catch; la llamada no depende de esto). NO toca el audio probado (`callAudio`) ni el camino de la entrante. Prueba `tests/sim/telecom.js` (out→active→end, video:true, respaldo sin grabar).
+      - **2 (saliente + colgar desde el sistema, 2882):** la llamada que YO hago también por Telecom (`CallTelecom.startOutgoing`→`placeCall`; `NexoConnectionService.onCreateOutgoingConnection`; `setDialing`→`setActive`) → convivencia con una llamada del teléfono, mandos del coche/auriculares/reloj, foco de audio. Una llamada activa o saliente se puede COLGAR desde el sistema (`NexoConnection.onDisconnect` distingue sonando=rechazar [parte 1] de activa/saliente=`NexoBlePlugin.telecomEnded`→evento `onTelecomEnd`→`calls.hangup()`). `calls.js` avisa del ciclo de vida (`telecom` op `out`/`active`/`end`). ADITIVO + respaldo: si Telecom no está o falla (`isOutgoingCallPermitted` false, OEM raro), Nexbeat llama EXACTO que antes (todo try/catch; la llamada no depende de esto). NO toca el audio probado (`callAudio`) ni el camino de la entrante. Prueba `tests/sim/telecom.js` (out→active→end, video:true, respaldo sin grabar).
       - **No verificable aquí (sin SDK Android)** → se confirma compilando en CI + prueba del dueño en los teléfonos (que la saliente aparezca en el coche y se pueda colgar desde ahí).
-      - **Falta incremento 3:** enrutado FINO de audio (Bluetooth/altavoz/auricular como dispositivo de la llamada, coordinado con la media de NEXO — toca el `callAudio` probado, hay que validarlo en teléfono) + mantener la ENTRANTE viva por Telecom durante la llamada activa (hoy la parte 1 la cierra al contestar) + pulir fabricantes. Es GRATIS (parte de Android) y privado (self-managed no entra en el registro de llamadas).
+      - **Falta incremento 3:** enrutado FINO de audio (Bluetooth/altavoz/auricular como dispositivo de la llamada, coordinado con la media de Nexbeat — toca el `callAudio` probado, hay que validarlo en teléfono) + mantener la ENTRANTE viva por Telecom durante la llamada activa (hoy la parte 1 la cierra al contestar) + pulir fabricantes. Es GRATIS (parte de Android) y privado (self-managed no entra en el registro de llamadas).
     - (a) **despertar-al-llamar robusto = memoria de rechazos + reenvío** (nativo: recordar ofertas ya rechazadas para no re-sonar; el re-ofrecer regresó a #2768 y se revirtió → necesita memoria nativa de rechazos). *Pendiente; se hará si el dueño lo pide tras (b).*
     - (c) **pacing 2b** — ✅ **prioridad en la cola nativa HECHA (build 2899).** Texto/control/ACK (vía `sendMessage`, ALTA
       prioridad) salta por delante de los trozos de archivo (vía `sendBinary`, BAJA) ya encolados, sin mover el item en
@@ -1402,8 +1402,8 @@ El dueño pidió trabajar autónomo por los pendientes, «cerrar algunos de form
       - **Fondo de pantalla elegible** para la LISTA de contactos y para los CHATS (como WhatsApp). ✅ **HECHO en la 2889** (incremento 1, local): Ajustes → «Fondo de pantalla» → elegir foto para la lista y para los chats; se reduce (lado mayor 1280, JPEG), se guarda cifrada (`nexo_wp_list.json`/`nexo_wp_chat.json`) y se pinta como fondo de `#app` con un oscurecido para que se lea el texto; al abrir un chat se pone el de chats y al volver el de la lista (independientes); sin fondo queda negro liso. `src/ui/wallpaper.js` + Ajustes (`profile.js`) + prueba `tests/sim/fondo.js`.
       - ✅ **Fondo POR chat concreto + COMPARTIR — HECHO en la 2890.** El dueño eligió **(1) opción A** (se elige desde la cabecera del chat, botón 🖼️) y **(2) compartido, con opción a compartir** (al cambiar el fondo de un chat podés tocar «Compartir» y se lo manda al otro, no automático). El fondo propio del chat manda sobre el global de chats; compartir va como acción oculta cifrada E2E (`nexo_act act:'wp'`, como la foto de perfil, imagen reducida ≤~0,5 MB) y el otro lo aplica SOLO a ese chat. `src/ui/wallpaper.js` (fondo por chat + botón de cabecera + hoja), `chat_actions.js` (recibo), prueba `tests/sim/fondo2.js` (2 teléfonos: precedencia, compartir E2E recibido sin mensaje visible, guardado por contacto, rechazo de lo que no es imagen).
       - ✅ **Burbuja de texto: borde/relleno — HECHO en la 2886** (radio 20→14px, padding 9×13→10×14). Ya no recorta.
-      - **Interfaz de toma de FOTO y VÍDEO: rediseñar** — se ve antigua y distinta al resto de la app; igualarla al estilo NEXO (controles, colores, botón de captura, cambiar cámara, flash, revisión). **Siguiente de interfaz.**
-    - **Monetización (OnlyFans/NEXO Plus): el dueño dijo «primero lo funcional, monetización después».** Mi opinión (02-11): empezar por NEXO Plus + suscripción/propinas a canales de creador (usa los cobros ya hechos); OnlyFans/adulto = fase final que exige socio de pagos para adultos + verificación de edad + moderación obligatoria; anti-bypass = llave-por-pago (contenido cifrado, llave al confirmar pago) + ver-una-vez + FLAG_SECURE + marca de agua por suscriptor (la filtración con otra cámara no la para nadie). Pendiente escribir en `PLAN_NEGOCIO.md`.
+      - **Interfaz de toma de FOTO y VÍDEO: rediseñar** — se ve antigua y distinta al resto de la app; igualarla al estilo Nexbeat (controles, colores, botón de captura, cambiar cámara, flash, revisión). **Siguiente de interfaz.**
+    - **Monetización (OnlyFans/NEXO Plus): el dueño dijo «primero lo funcional, monetización después».** Mi opinión (02-11): empezar por Nexbeat Plus + suscripción/propinas a canales de creador (usa los cobros ya hechos); OnlyFans/adulto = fase final que exige socio de pagos para adultos + verificación de edad + moderación obligatoria; anti-bypass = llave-por-pago (contenido cifrado, llave al confirmar pago) + ver-una-vez + FLAG_SECURE + marca de agua por suscriptor (la filtración con otra cámara no la para nadie). Pendiente escribir en `PLAN_NEGOCIO.md`.
 - **Archivos grandes + llamadas + videollamadas «siempre»** (incluido por internet). Archivos grandes por internet ya van (Tor ~22 MB). Llamada/videollamada por internet (#3) NO está y es dura (media en tiempo real sobre Tor/relés, quizá requiere TURN=servidor) — investigar y ser honesto. (#99)
 - **Avisos de mala señal** (calidad de enlace). (#102)
 - **Contacto**: tocar la FOTO → verla grande; tocar el NOMBRE → entrar al chat. (#100)
@@ -1431,7 +1431,7 @@ Siguen dependiendo del dueño: pagos con saldo real/recargas (socio/proveedor #1
 seguridad mejoró: 8 arreglos + 16 pruebas, batería 51/51, Kotlin 87/87; ver `nexo-private/seguridad/AUDITORIA.md` y §0c). Con la 2777
 (fase 2, C1 arreglado): **42,1** — las confirmaciones (✓✓) ya van firmadas con la pareja (un punto débil grave menos,
 una prueba más), batería 52/52, Kotlin 90/90. Informe del dueño: 2778 (llamadas: menos ruido, pantalla al entrar llamada,
-contestar deslizando) y 2779 (alta por ID: agregar a alguien lejano con su NEXO ID + solicitudes aceptar/eliminar; batería
+contestar deslizando) y 2779 (alta por ID: agregar a alguien lejano con su Nexbeat ID + solicitudes aceptar/eliminar; batería
 53/53). Con la 2780 (informe del dueño: las fotos/archivos a un contacto lejano no llegaban): fotos y archivos medianos
 (~6 MB) ahora SIEMPRE se pueden mandar por internet (buzón de los relés o Tor), botón «Reintentar» a los 30 s y reenvío
 solo al volver la conexión; batería 53/53, índice **41,4** (baja de 42,1 al apuntar el bug del Wi-Fi→internet del dueño como punto débil grave abierto; no es regresión). Con la 2781 (informe del dueño: notas de voz): al grabar o al entrar una
@@ -1441,7 +1441,7 @@ batería 54/54, índice **41,7**. Con la 2782 (pedido del dueño): **editar un m
 **gestos** (deslizar la burbuja izq/der para responder, deslizar el chat abajo para cerrar, pellizco/doble toque para
 ampliar la foto), **palomitas iguales** en todas las redes (enviado ✓, entregado y leído ✓✓) y **micrófono** más
 silencioso (gate −34 dB); `palomitas.js` + `chatactions.js` ampliada; batería 56/56, índice **42** (baja 0,3: se registró
-como punto débil GRAVE el bug de la app cerrada del dueño; no es regresión). Con la 2784 (informe del dueño, todo JS): **#81** llamadas/videollamadas a pantalla completa en Android 14 — se pide el permiso al arrancar (sin él la llamada entra solo como aviso, sin Contestar/Rechazar); zoom de foto limitado al borde; franja de conectados sin parpadeo (histéresis 60 s); «Copiar diagnóstico» de la última hora. Batería 56/56, índice 42. El dueño confirmó que con la batería «Sin restricciones» las llamadas ya entran (faltaba la pantalla completa, ya en #81) pero los mensajes aún NO llegan con la app cerrada. Con la 2785 (NATIVO, las dos prioridades del dueño): **#1** la llamada entrante usa ahora `CallStyle` de verdad (pantalla de llamada real con Contestar/Rechazar grandes, en vez de un aviso normal que Samsung/Android 14 bajaba a aviso pequeño); **#87** WifiLock (FULL_HIGH_PERF) mientras NetBg escucha en segundo plano/cerrada (Android duerme la radio Wi-Fi con la pantalla apagada y tira el socket del relé) + **registro nativo persistente** (`NativeLog`) que ahora SÍ muestra en «Copiar diagnóstico» qué hizo el nativo con la app cerrada (antes el diagnóstico se armaba en el WebView, muerto con la app cerrada, y el hueco salía vacío). Batería 56/56, Kotlin 95/95 (+5 de `NativeLogTest`). **#87 sigue ABIERTO**: nativo, no reproducible en el simulador; a confirmar con el nuevo diagnóstico de los dos teléfonos (probar: app cerrada + pantalla apagada, mandar un mensaje, esperar ~2 min, abrir, copiar diagnóstico de los dos). #1 a confirmar con el permiso de pantalla completa concedido. Con la 2786 (informe del dueño: «que permita el envío de archivos grandes cuando hay internet; otra vez no mandó nada ni avisó si es por dimensiones»): el tope por internet pasa a ser **según el camino** — por los **relés** los medianos (~6 MB), por **Tor DIRECTO** también los **grandes (~22 MB)** (`_torDirect` en `media_limits.js`); y si un archivo no cabe por el camino de ahora **siempre sale un aviso claro** (tope + salida: activar Tor en Perfil o el contacto en el mismo Wi-Fi / Wi-Fi Direct / cerca), nunca más «no manda nada ni avisa»; además el **vídeo** que no se podía preparar antes fallaba en silencio y ahora avisa. Pruebas nuevas `tests/sim/bignet.js` (relés y Tor) en la batería. Con la 2787 (el dueño pidió avanzar «todos, uno a la vez, del más rápido al más complejo»): **Pagos Fase 1** — adjunto **"Cobro"** (💵) en el chat: importe, moneda, concepto y «cómo te pagan» (alias/CBU, enlace/QR de Mercado Pago/PayPal o efectivo); NEXO **nunca toca el dinero** (mensajería de cobros, sin licencia ni servidor); tarjeta con «Copiar datos»/«Abrir enlace», cifrada, por cualquier red. `src/ui/cobro.js` + prueba `tests/sim/cobro.js` en la batería (tag COBRO). Índice sin cambio (es una funcionalidad nueva, no un modo de fallo del catálogo). Con la 2788 (auditoría, lo seguro primero): **F9** — NEXO ya solo usa relés de internet **cifrados** (`wss://`); los en claro (`ws://`) quedan vetados salvo a loopback (pruebas/relé propio), porque por uno en claro un espía vería las etiquetas de tu buzón (`net_link.js` `relayUrls`+`_relaySafe`; prueba `relaytls.js`). Índice 42,1 → **42,5**. **Ojo: la APK de la 2788 NO se publicó** — el job «tests» de CI falló por un flake de `misroute.js` (la prueba, de enrutado BLE/Jump, no aislaba la red: jsdom trae `WebSocket` y `relayUrls()` caía a relés PÚBLICOS reales; en CI conectaban y el archivo «ausente» volvía «entregado»). El código F9 sí quedó en `NEXOCHAT`. La 2789 corrigió **dos detalles del dueño** —palomitas (entregado ✓✓ gris vs. leído ✓✓ azul; regresión mía de la 2783, era el color) y la **pantalla que se encendía con cada mensaje** (`wakeOnMsg()` por defecto false; regresión mía de la 2765; las llamadas siguen encendiéndola)— e intentó arreglar el flake con un stub de `WebSocket` en `misroute.js`, pero fue **INSUFICIENTE**: otra prueba volvió a conectar a relés reales y **la APK 2789 TAMPOCO se publicó**. Con la **2790** el arreglo de RAÍZ: el repliegue de F9 (`return safe.length ? safe : DEFAULT_RELAYS`) convertía la lista vacía del simulador (`NEXO_NET_RELAYS=[]`) en los relés PÚBLICOS reales; ahora `relayUrls()` respeta una lista vacía explícita como «sin relés» (se mantiene F9: una lista solo-en-claro cae a los `wss://` por defecto; producción no fija la variable → sin cambio). Revertido el stub; `relaytls.js` gana aserciones que fijan esto para siempre. La 2790 lleva TODO lo de la 2789 + F9 y por fin publica APK; índice sin cambio (42,5). El **○+«Reintentar»** (acuse que no vuelve) y el **#87** no se reproducen en el simulador → esperan el diagnóstico del dueño. El **○+«Reintentar»** (acuse que no vuelve) y el **#87** no se reproducen en el simulador → esperan el diagnóstico del dueño. **Siguiente (plan «todos, uno a la vez»): 2b) el RESTO de la auditoría (M5/M6 autenticar control, H3/H4) — toca el núcleo del protocolo (enlaces/nombres/sincronización), solo verificable en el simulador → hacerlo con cuidado y que el dueño lo pruebe en los teléfonos antes de confiarlo; 3) Stream (el más grande; además está «SIN DECIDIR»: sí/no y solo-cercanos/con-servidor). El #87 (endurecer NetBg) se intercala apenas lleguen los diagnósticos de los dos teléfonos (nativo; sin ellos no se puede medir). El bug GRAVE de
+como punto débil GRAVE el bug de la app cerrada del dueño; no es regresión). Con la 2784 (informe del dueño, todo JS): **#81** llamadas/videollamadas a pantalla completa en Android 14 — se pide el permiso al arrancar (sin él la llamada entra solo como aviso, sin Contestar/Rechazar); zoom de foto limitado al borde; franja de conectados sin parpadeo (histéresis 60 s); «Copiar diagnóstico» de la última hora. Batería 56/56, índice 42. El dueño confirmó que con la batería «Sin restricciones» las llamadas ya entran (faltaba la pantalla completa, ya en #81) pero los mensajes aún NO llegan con la app cerrada. Con la 2785 (NATIVO, las dos prioridades del dueño): **#1** la llamada entrante usa ahora `CallStyle` de verdad (pantalla de llamada real con Contestar/Rechazar grandes, en vez de un aviso normal que Samsung/Android 14 bajaba a aviso pequeño); **#87** WifiLock (FULL_HIGH_PERF) mientras NetBg escucha en segundo plano/cerrada (Android duerme la radio Wi-Fi con la pantalla apagada y tira el socket del relé) + **registro nativo persistente** (`NativeLog`) que ahora SÍ muestra en «Copiar diagnóstico» qué hizo el nativo con la app cerrada (antes el diagnóstico se armaba en el WebView, muerto con la app cerrada, y el hueco salía vacío). Batería 56/56, Kotlin 95/95 (+5 de `NativeLogTest`). **#87 sigue ABIERTO**: nativo, no reproducible en el simulador; a confirmar con el nuevo diagnóstico de los dos teléfonos (probar: app cerrada + pantalla apagada, mandar un mensaje, esperar ~2 min, abrir, copiar diagnóstico de los dos). #1 a confirmar con el permiso de pantalla completa concedido. Con la 2786 (informe del dueño: «que permita el envío de archivos grandes cuando hay internet; otra vez no mandó nada ni avisó si es por dimensiones»): el tope por internet pasa a ser **según el camino** — por los **relés** los medianos (~6 MB), por **Tor DIRECTO** también los **grandes (~22 MB)** (`_torDirect` en `media_limits.js`); y si un archivo no cabe por el camino de ahora **siempre sale un aviso claro** (tope + salida: activar Tor en Perfil o el contacto en el mismo Wi-Fi / Wi-Fi Direct / cerca), nunca más «no manda nada ni avisa»; además el **vídeo** que no se podía preparar antes fallaba en silencio y ahora avisa. Pruebas nuevas `tests/sim/bignet.js` (relés y Tor) en la batería. Con la 2787 (el dueño pidió avanzar «todos, uno a la vez, del más rápido al más complejo»): **Pagos Fase 1** — adjunto **"Cobro"** (💵) en el chat: importe, moneda, concepto y «cómo te pagan» (alias/CBU, enlace/QR de Mercado Pago/PayPal o efectivo); Nexbeat **nunca toca el dinero** (mensajería de cobros, sin licencia ni servidor); tarjeta con «Copiar datos»/«Abrir enlace», cifrada, por cualquier red. `src/ui/cobro.js` + prueba `tests/sim/cobro.js` en la batería (tag COBRO). Índice sin cambio (es una funcionalidad nueva, no un modo de fallo del catálogo). Con la 2788 (auditoría, lo seguro primero): **F9** — Nexbeat ya solo usa relés de internet **cifrados** (`wss://`); los en claro (`ws://`) quedan vetados salvo a loopback (pruebas/relé propio), porque por uno en claro un espía vería las etiquetas de tu buzón (`net_link.js` `relayUrls`+`_relaySafe`; prueba `relaytls.js`). Índice 42,1 → **42,5**. **Ojo: la APK de la 2788 NO se publicó** — el job «tests» de CI falló por un flake de `misroute.js` (la prueba, de enrutado BLE/Jump, no aislaba la red: jsdom trae `WebSocket` y `relayUrls()` caía a relés PÚBLICOS reales; en CI conectaban y el archivo «ausente» volvía «entregado»). El código F9 sí quedó en `NEXOCHAT`. La 2789 corrigió **dos detalles del dueño** —palomitas (entregado ✓✓ gris vs. leído ✓✓ azul; regresión mía de la 2783, era el color) y la **pantalla que se encendía con cada mensaje** (`wakeOnMsg()` por defecto false; regresión mía de la 2765; las llamadas siguen encendiéndola)— e intentó arreglar el flake con un stub de `WebSocket` en `misroute.js`, pero fue **INSUFICIENTE**: otra prueba volvió a conectar a relés reales y **la APK 2789 TAMPOCO se publicó**. Con la **2790** el arreglo de RAÍZ: el repliegue de F9 (`return safe.length ? safe : DEFAULT_RELAYS`) convertía la lista vacía del simulador (`NEXO_NET_RELAYS=[]`) en los relés PÚBLICOS reales; ahora `relayUrls()` respeta una lista vacía explícita como «sin relés» (se mantiene F9: una lista solo-en-claro cae a los `wss://` por defecto; producción no fija la variable → sin cambio). Revertido el stub; `relaytls.js` gana aserciones que fijan esto para siempre. La 2790 lleva TODO lo de la 2789 + F9 y por fin publica APK; índice sin cambio (42,5). El **○+«Reintentar»** (acuse que no vuelve) y el **#87** no se reproducen en el simulador → esperan el diagnóstico del dueño. El **○+«Reintentar»** (acuse que no vuelve) y el **#87** no se reproducen en el simulador → esperan el diagnóstico del dueño. **Siguiente (plan «todos, uno a la vez»): 2b) el RESTO de la auditoría (M5/M6 autenticar control, H3/H4) — toca el núcleo del protocolo (enlaces/nombres/sincronización), solo verificable en el simulador → hacerlo con cuidado y que el dueño lo pruebe en los teléfonos antes de confiarlo; 3) Stream (el más grande; además está «SIN DECIDIR»: sí/no y solo-cercanos/con-servidor). El #87 (endurecer NetBg) se intercala apenas lleguen los diagnósticos de los dos teléfonos (nativo; sin ellos no se puede medir). El bug GRAVE de
 APP CERRADA (#87)** — con la app deslizada + pantalla apagada no llegan mensajes ni avisos (ni Wi-Fi ni internet) hasta
 abrir; es nativo (la recepción vive en el proceso del WebView: al cerrar se apaga el LAN, y Doze duerme el proceso sin
 WifiLock ni exención de batería), no reproducible en el simulador → falta el **diagnóstico de los dos teléfonos**. Después:
@@ -1454,7 +1454,7 @@ núcleos); y terminar la auditoría (H3, H4, M5, M6, F6–F9). El permiso de pan
 Lo que más falta ya no es código nuevo, sino confirmar en el mundo real lo que existe. En orden de importancia:
 1. **Confirmar en teléfonos** (3–4 distintos, uno barato o viejo) lo pendiente de §1, empezando por la 2773. Es lo que
    más fiabilidad da (y el índice: de 44 a ~65).
-2. **Medir la batería**: 24 h con NEXO en segundo plano frente a WhatsApp, y recortar lo que sobre (el latido del Wi-Fi
+2. **Medir la batería**: 24 h con Nexbeat en segundo plano frente a WhatsApp, y recortar lo que sobre (el latido del Wi-Fi
    despierta al otro teléfono cada 4 s; búsquedas Bluetooth). Hoy no se sabe cuánto gasta.
 3. **Muchos teléfonos a la vez**: todo se ha probado con 2–3; los núcleos son decenas. Simular 20 teléfonos virtuales
    (conexiones, búsquedas, Jump) y luego probar con 5–6 reales.
@@ -1462,7 +1462,7 @@ Lo que más falta ya no es código nuevo, sino confirmar en el mundo real lo que
 5. **Google Play**: target 36 (§3), política de privacidad, declarar los permisos (servicio en primer plano, micrófono,
    pantalla completa, batería), empresa y marca (`PLAN_NEGOCIO.md` §6–8).
 6. **Núcleos y cobros**: perfil de negocio, cola de impresión de la papelería y "Cobros" sin licencia
-   (`PLAN_NEGOCIO.md` §4–5, después de la consulta legal). Es lo que distingue a NEXO y lo que daría ingresos.
+   (`PLAN_NEGOCIO.md` §4–5, después de la consulta legal). Es lo que distingue a Nexbeat y lo que daría ingresos.
 7. **iPhone**, después de un piloto que funcione en un núcleo.
 8. **Frente a WhatsApp**: buscar en los chats, "Tu nombre" en Perfil (decisión, §6 punto 4), llamadas en grupo, estados.
 - Técnico ya anotado: revisión 2 (`ROBUSTEZ.md` §6), meter en la batería las 18 pruebas de fuera, voz por un Bluetooth
@@ -1522,20 +1522,20 @@ Pedida por el dueño ("no hay que inventar nada, ya existe"). Conclusión con fu
 Para recibir con la app CERRADA solo hay dos caminos: **(A) un PUSH por servidor/puente** (FCM/APNs/UnifiedPush: alguien
 con un servidor encendido conoce tu token y te "despierta"; es lo de WhatsApp/Signal-Play/Telegram) o **(B) una CONEXIÓN
 VIVA** en el teléfono (servicio en primer plano + socket + exención de batería + WifiLock; es lo de Signal-sin-Google,
-Briar, Pokey y **el NetBg de NEXO**). **NEXO ya va por (B), el correcto para un P2P sin servidores.** El #87 no es que
+Briar, Pokey y **el NetBg de Nexbeat**). **Nexbeat ya va por (B), el correcto para un P2P sin servidores.** El #87 no es que
 falte una pieza secreta: es que (B) todavía no sobrevive bien a Doze ni a los ahorradores de cada marca (Vivo/Xiaomi
 matan la app; el dueño ya vio que con batería "Sin restricciones" las llamadas SÍ entran → el cuello es la salud del
-servicio, no un push). **No hay un push de Nostr aprovechable** listo: los eventos de NEXO son a medida y doblemente
+servicio, no un push). **No hay un push de Nostr aprovechable** listo: los eventos de Nexbeat son a medida y doblemente
 cifrados, ningún push-server genérico sabe que son "para ti"; tener push exigiría que ALGUIEN corra un puente
 Nostr→FCM/UnifiedPush = un servidor (decisión del dueño; rompe en parte el "cero servidores"; iOS necesitaría APNs).
-Límite honesto: **"exactamente como WhatsApp" (que suene tras horas dormido) necesita push (A)**; sin push, NEXO queda
+Límite honesto: **"exactamente como WhatsApp" (que suene tras horas dormido) necesita push (A)**; sin push, Nexbeat queda
 como Briar/Signal-sin-Google (va con batería exenta y la app sin matar, pero es "lo mejor posible", no garantizado).
 Plan sin servidor (orden de impacto), a cerrar con el diagnóstico de los dos teléfonos en 2785:
 1. **Endurecer NetBg / modelo B** (ataca el #87): tipo de foreground service de Android 14, `START_STICKY` + reinicio en
    `onTaskRemoved` + `BOOT_COMPLETED`, websocket con reconexión/keepalive/re-auth NIP-42; guía de batería por marca.
 2. **Llamada entrante con app cerrada SIN push** — ✅ **HECHO (2841, #130, informe del dueño 30-10)**: el relé ya traía
    la oferta con la marca `cl:1`, pero el clasificador de la app cerrada (`BgInbox.classify`) la PERDÍA en los dos
-   caminos DIRIGIDOS (`to` = mi NEXO ID por internet/Jump/FCM, y troceada con `dt` = mi NEXO ID) → salía como aviso de
+   caminos DIRIGIDOS (`to` = mi Nexbeat ID por internet/Jump/FCM, y troceada con `dt` = mi Nexbeat ID) → salía como aviso de
    TEXTO, no como la pantalla de llamada entrante que enciende el teléfono (el diagnóstico del que recibe mostró
    `NOTIFY_ONLY ... (msgId cs4...)`). Ahora los dos caminos propagan la marca → `what="call"` → `incomingCall`
    (CallStyle/#1, pantalla completa). Prueba Kotlin `BgInboxTest` ampliada. Lo confirma el dueño en los teléfonos. El
@@ -1578,16 +1578,16 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
   ellos (en cualquier app). Diagnóstico de los dos (`[CALL] Al colgar: … filtros: …, cancelador de eco …`). (4)
   **Escaneo**: "Agregar" con la tablet y los dos teléfonos (el dueño no lo ha probado desde la 2765).
 - **2771** (revisión, parte 4: interfaz): (1) "Agregar" (botón redondo): salen tus contactos y los teléfonos cerca;
-  escribir en el buscador un nombre o parte del NEXO ID los filtra. (2) En la lista, ⋮ de un contacto → "Cambiar
+  escribir en el buscador un nombre o parte del Nexbeat ID los filtra. (2) En la lista, ⋮ de un contacto → "Cambiar
   nombre": se abre su chat con el nombre listo para escribir; el nombre nuevo se queda. (3) Perfil: tus iniciales y
   "Tus contactos te ven como «…»". (4) Quitar el permiso del micrófono y grabar una nota de voz: el aviso dice "Permiso
   de micrófono denegado" y dónde darlo. Decir cualquier texto raro, cortado o en inglés que se vea.
 - **2770** (llamadas con la pantalla bloqueada): (1) en una llamada de voz y en una videollamada, bloquear la pantalla
   con el botón 30 s y luego ir a otra app 30 s: el otro debe seguir oyendo todo el rato (diagnóstico: `en segundo plano:
-  micrófono`); en la videollamada la imagen se para mientras (el otro ve tu foto) y vuelve al regresar a NEXO. (2) Con música o un vídeo sonando en otra app, hacer o recibir una llamada: se para y vuelve al colgar.
-  (3) En una llamada con el teléfono en la oreja, cerrar NEXO (quitarla de recientes): al tapar el sensor ya no se apaga
-  la pantalla y la música vuelve. (4) Recibir una llamada con NEXO abierto y el teléfono en silencio (no suena), en
-  vibración (solo vibra) y normal (suena); y con NEXO en segundo plano: suena solo el aviso del sistema, una vez.
+  micrófono`); en la videollamada la imagen se para mientras (el otro ve tu foto) y vuelve al regresar a Nexbeat. (2) Con música o un vídeo sonando en otra app, hacer o recibir una llamada: se para y vuelve al colgar.
+  (3) En una llamada con el teléfono en la oreja, cerrar Nexbeat (quitarla de recientes): al tapar el sensor ya no se apaga
+  la pantalla y la música vuelve. (4) Recibir una llamada con Nexbeat abierto y el teléfono en silencio (no suena), en
+  vibración (solo vibra) y normal (suena); y con Nexbeat en segundo plano: suena solo el aviso del sistema, una vez.
 - **2769** (videollamada robusta; informe del dueño: el S24 a veces salía sin cámara, negro en el Vivo y no se le oía):
   (1) varias videollamadas Vivo ↔ S24 seguidas (colgar y volver a llamar enseguida; contestar con la app en segundo
   plano y con la pantalla bloqueada): imagen y voz en los dos. Si falla, sin apagar ni encender nada, decir qué se ve
@@ -1599,13 +1599,13 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
 - **2768** (revisión, parte 3: llamadas): (1) con la app del otro cerrada (quitada de recientes), llamarle y que toque
   "Rechazar": su teléfono suena una sola vez (antes volvía a sonar cada pocos segundos). (2) Con su app en segundo
   plano, "Rechazar" en el aviso: en el que llama sale "Rechazada" al momento. (3) Llamarse los dos a la vez: quedan en
-  llamada. (4) Videollamada con el permiso de cámara quitado (Ajustes → Apps → NEXO → Permisos): sigue con voz. (5) En
+  llamada. (4) Videollamada con el permiso de cámara quitado (Ajustes → Apps → Nexbeat → Permisos): sigue con voz. (5) En
   una videollamada, girar la cámara y colgar: se apaga la luz de la cámara. (6) Llamada por Wi-Fi y apagar el Wi-Fi de
   uno: la voz sigue por Bluetooth. (7) Llamada de 1–2 min con la pantalla apagada (el teléfono en la oreja, sin tocarlo):
   decir si el otro dejó de oír (riesgo de Android 11+; en el diagnóstico `[CALL]`, el micrófono a 0 %). Diagnóstico de
   los dos teléfonos.
 - **2767** (revisión, parte 2: mensajes y archivos): con el otro teléfono lejos (o con su Bluetooth apagado), escribir
-  varios textos cortos y largos y grabar una nota de voz; cerrar NEXO (quitarla de recientes) y volver a abrirla; acercar
+  varios textos cortos y largos y grabar una nota de voz; cerrar Nexbeat (quitarla de recientes) y volver a abrirla; acercar
   el otro teléfono: todo debe llegar una sola vez, legible, en el orden en que se escribió y como nota de voz (no
   "[adjunto]"); ninguna burbuja debe pasar a "!" al rato. Un vídeo o archivo grande por Bluetooth debe avanzar hasta el
   final aunque tarde más de 10 min.
@@ -1622,7 +1622,7 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
   todos) y un archivo grande (con los demás en el mismo Wi-Fi).
 - **2763** (la 2762 no llegó a salir): llamada y videollamada (que se oigan los dos; diagnóstico `[CALL]` de los dos
   teléfonos), pantalla de llamada nueva (girar cámara, imagen propia arrastrable), llamada entrante con tono y
-  Contestar / Rechazar (también con la app cerrada), estilo NEXO en toda la app, avisos de grupo con su nombre,
+  Contestar / Rechazar (también con la app cerrada), estilo Nexbeat en toda la app, avisos de grupo con su nombre,
   pasar la cuenta a un teléfono nuevo (mismo Wi-Fi).
 - **2761**: fotos por Bluetooth entre los dos teléfonos (sin Wi-Fi ni internet), que el enlace no se rehaga cada ~30 s
   (diagnóstico de los dos: líneas `Enlace … desconectado` / `sin respuesta a 2 pings`), Wi-Fi sin brincar, avisos con
@@ -1648,12 +1648,12 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
 - **Videollamadas**: hechas en la 2758 (mismo Wi-Fi). Falta: por Wi-Fi Direct (hoy su enlace es por transferencia,
   no continuo), probar en teléfonos. Cámara trasera: hecho (botón Girar, 2762).
 - **Pagos**: investigación en `nexo-private/negocio/PAGOS_PROPUESTA.md` (regla de oro: lo que exige licencia es CUSTODIAR el dinero; si
-  NEXO nunca toca fondos, es "mensajería de cobros" sin licencia). **Fase 1 HECHA en la 2787**: el adjunto **"Cobro"**
+  Nexbeat nunca toca fondos, es "mensajería de cobros" sin licencia). **Fase 1 HECHA en la 2787**: el adjunto **"Cobro"**
   en el menú (💵) — importe, moneda, concepto y "cómo te pagan" (alias/CBU, enlace/QR de Mercado Pago/PayPal, o
   efectivo); viaja cifrado como cualquier mensaje (Bluetooth/Wi-Fi/Jump/internet); tarjeta en el chat con "Copiar datos"
-  y "Abrir enlace"; NEXO nunca toca el dinero (`src/ui/cobro.js`, prueba `tests/sim/cobro.js`). **Falta**: Fase 2 "un
+  y "Abrir enlace"; Nexbeat nunca toca el dinero (`src/ui/cobro.js`, prueba `tests/sim/cobro.js`). **Falta**: Fase 2 "un
   toque" con proveedor licenciado (Mercado Pago/PayPal, comercios) y, si el volumen lo justifica, "tipo PayPal" con un
-  socio con licencia (NEXO como proveedor técnico). Marca: no "NEXO Pay". **Pendiente de limpieza antes de la tienda**:
+  socio con licencia (Nexbeat como proveedor técnico). Marca: no "Nexbeat Pay". **Pendiente de limpieza antes de la tienda**:
   borrar el prototipo viejo y MUERTO de "payment/transfer" con firma inventada en `src/app/nexo_app.js` (sin UI que lo
   dispare hoy; no choca con el tipo nuevo 'cobro'). Asesoría legal del flujo (ver `PAGOS_PROPUESTA.md` §4) antes de la
   Fase 2.
@@ -1726,7 +1726,7 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
   pantalla apagada; que el despierto mande menos latidos cuando el otro está en segundo plano (hace falta avisarlo sin
   romper las versiones anteriores).
 - **Google Play (de la investigación del 25-10)**: desde el 31-08-2026 las apps nuevas y actualizaciones en Play deben
-  apuntar a Android 16 (target 36; prórroga posible hasta el 1-11-2026); NEXO apunta a 34. Pasar a 36 antes de subir a
+  apuntar a Android 16 (target 36; prórroga posible hasta el 1-11-2026); Nexbeat apunta a 34. Pasar a 36 antes de subir a
   Play (cambios de comportamiento que revisar). Además, desde 2027 Android exigirá desarrolladores verificados también
   para instalar APK fuera de Play (ya en Brasil, Indonesia, Singapur y Tailandia desde el 30-09-2026).
 
@@ -1735,7 +1735,7 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
 2. ~~Internet: punto de encuentro~~ — decidido el 23-10: relés públicos + Tor, sin servidor propio por ahora
    (ronda 2739). Queda abierto si más adelante se quiere un servidor propio.
 3. Pagos: modelo y país. Propuesta en `nexo-private/negocio/PLAN_NEGOCIO.md` (25-10), con las decisiones de su §8: país, ¿código
-   abierto?, empresa, nombre del módulo de pagos, precio de NEXO Plus.
+   abierto?, empresa, nombre del módulo de pagos, precio de Nexbeat Plus.
 4. iPhone: ¿cuenta de Apple?
 5. ~~Identificador Bluetooth rotativo~~ — decidido el 24-10 ("empieza por el 4"): hecho en la ronda 2756 con la
    propuesta (ver §5 punto 4). La opción "Ayudar a la red" no hizo falta como interruptor: el código rotativo ya es
@@ -1746,7 +1746,7 @@ cerrado — en cuyo caso el #87 de mensajes ya está, y solo queda la llamada ce
 7. **"Rechazar" con la app cerrada** (revisión de llamadas, 2768): la parte nativa no tiene las claves (están en la
    app), así que no puede mandar nada cifrado. Opciones: (1) solo deja de sonar en este teléfono y el que llama ve "No
    contesta" a los 45 s; nada sale sin cifrar. (2) Aviso al momento sin cifrar: el que llama ve "Rechazada" enseguida,
-   pero un teléfono cercano con un NEXO modificado podría hacer que sus llamadas salgan "Rechazada". (3) Aviso al
+   pero un teléfono cercano con un Nexbeat modificado podría hacer que sus llamadas salgan "Rechazada". (3) Aviso al
    momento firmado: con la app abierta, cada pareja de contactos se pasa (cifrada) una clave pequeña solo para estos
    avisos y la parte nativa la usa sin abrir la app; nadie lo puede falsificar y sirve también para que el aviso deje
    de sonar en cuanto el otro cuelga de verdad. Es más trabajo (una build más). Propuesta: la (3); mientras
@@ -1761,10 +1761,10 @@ De lo más simple a lo más complejo. Estado:
    falla, no hay APK. Ya encontró un fallo real (Jump + internet, ver ronda 2744).
 3. ✅ (2744) Emojis y acentos: llegan idénticos; la vista previa ya no parte emojis.
 4. ✅ (2756) ID Bluetooth rotativo: en el aire, un código que cambia cada 15 min y que solo reconocen los contactos
-   (sale de su clave pública); ni NEXO ID ni nombre del teléfono. El NEXO ID solo con "Agregar" abierto (5 min) o sin
-   contactos todavía: **para agregarse cerca, los dos abren "Agregar"**. Jump y Fénix conectan de paso con los NEXO
+   (sale de su clave pública); ni Nexbeat ID ni nombre del teléfono. El Nexbeat ID solo con "Agregar" abierto (5 min) o sin
+   contactos todavía: **para agregarse cerca, los dos abren "Agregar"**. Jump y Fénix conectan de paso con los Nexbeat
    "anónimos" y saben quién es cada uno al conectar; quien busca camino manda los códigos del destino ('dk').
-   Límites (honestos): quien se conecta a tu teléfono sí recibe tu NEXO ID (lo necesitan Jump y Fénix); el Wi-Fi
+   Límites (honestos): quien se conecta a tu teléfono sí recibe tu Nexbeat ID (lo necesitan Jump y Fénix); el Wi-Fi
    local sigue usando la marca del día sacada del NEXO ID; Android cambia la dirección Bluetooth por su cuenta (no
    siempre a la vez que el código); una build anterior no reconoce el código (nosotros sí nos conectamos con ella).
 5. ✅ (2749) AGP 9.4.0 / Gradle 9.6.0 / Kotlin 2.2.20 / compileSdk 37.1 y Tor 0.4.9.14 (targetSdk sigue en 34).
@@ -1783,7 +1783,7 @@ De lo más simple a lo más complejo. Estado:
    (2758) archivos grandes por Bluetooth L2CAP sin Wi-Fi; fase 2: fotos, vídeo HD y archivos medianos por L2CAP.
 14. Grupos ✅ (2758): textos, fotos, audio, ubicación y archivos de hasta ~1 MB; HD de vídeo y archivos grandes ✅
    (2764). 15. Varios dispositivos: decidido por el dueño el 24-10 → **opción A primero: pasar la cuenta a un teléfono nuevo**
-   (QR en el nuevo, el viejo lo escanea y le pasa por Wi-Fi/L2CAP, cifrado, NEXO ID, claves, contactos, historial,
+   (QR en el nuevo, el viejo lo escanea y le pasa por Wi-Fi/L2CAP, cifrado, Nexbeat ID, claves, contactos, historial,
    fotos y grupos; el viejo se desactiva). La B (varios dispositivos activos a la vez) queda para más adelante.
    ✅ A hecha en la 2759 (Perfil → Cambiar de teléfono; mismo Wi-Fi). Falta: probar en teléfonos; sin Wi-Fi común. 16. Llamadas de voz ✅ (2758, fase 1: con el
    contacto cerca o en el mismo Wi-Fi; suena como una llamada del teléfono, también con la app cerrada: 2763). 17. Videollamadas ✅ (2758, mismo Wi-Fi).
@@ -1823,7 +1823,7 @@ mejoras donde se vea la oportunidad. Método: cada fallo se reproduce en el simu
    - Si se perdió la confirmación final de un archivo, al reconectar se manda entero otra vez (el receptor solo
      recuerda 60 s lo recibido) y sale otra notificación.
 3. **Llamadas y videollamadas** — hecha en la 2768 (ver PROGRESO, "Ronda 2768"): 14 fallos, arreglados 13, entre ellos
-   el de seguridad (un teléfono cercano con un NEXO modificado podía hacerse pasar por un contacto en textos, archivos y
+   el de seguridad (un teléfono cercano con un Nexbeat modificado podía hacerse pasar por un contacto en textos, archivos y
    llamadas). **2769** (informe del dueño: videollamada Vivo ↔ S24 a veces sin cámara, negra y sin voz): cámara y
    micrófono con reintentos y vigilante, codificadores y decodificadores que se rehacen, foto y motivo en vez de negro,
    avisos de los dos, sin micrófono la llamada sigue, pantalla encendida en llamada y sensor de proximidad (ver
@@ -1836,7 +1836,7 @@ mejoras donde se vea la oportunidad. Método: cada fallo se reproduce en el simu
    micrófono con la pantalla bloqueada, el foco de audio y el tono según el modo del teléfono de la 2770; la decisión
    §4.7. Puntos débiles sin fallo visto todavía:
    - Con la app cerrada, si el que llama cuelga, el aviso sigue sonando hasta 45 s (lo arreglaría la opción (3) de §4.7).
-   - Con la app cerrada, el aviso dice siempre "Llamada" (también en videollamada) y el nombre sale "NEXO" si el nativo no
+   - Con la app cerrada, el aviso dice siempre "Llamada" (también en videollamada) y el nombre sale "Nexbeat" si el nativo no
      lo conoce.
    - La identidad de una conexión aún se deduce de lo que dice el paquete (el arreglo de la 2768 cubre lo que llega sin
      cifrar diciendo ser de un contacto; las confirmaciones y el `ni` siguen sin firmar, ver punto 1).
@@ -1865,11 +1865,11 @@ El puntero de un vídeo a un contacto ausente lleva la miniatura (~24 KB) y sale
 - **Retraso de 6,5 min en el ✓✓ de Yael por internet** con su app cerrada: sin causa (su registro empieza a las 21:23).
 - **DESPERTADOR (prioridad, dueño 18-11):** en ningún diagnóstico recibido aparece «Despierta recibido» (Katy: registro completo de
   4 h sin él, con toques enviados). Comprobar el enviador (`nexo-wake…workers.dev`, del dueño: panel de Cloudflare / clave de
-  Google) con la 3245, que anota la respuesta del enviador; y que NEXO vuelva sola tras reiniciar el teléfono en Honor/Xiaomi.
+  Google) con la 3245, que anota la respuesta del enviador; y que Nexbeat vuelva sola tras reiniciar el teléfono en Honor/Xiaomi.
 - **Avisos silenciados por el teléfono (dueño 19-11 00:14, Vivo Y03, build 3105):** el aviso de mensaje con la pantalla apagada
-  sí salió (la pantalla se encendió) pero el Vivo lo puso en «Silenciadas»: Ajustes → NEXO → «Notificación silenciosa» ACTIVA,
+  sí salió (la pantalla se encendió) pero el Vivo lo puso en «Silenciadas»: Ajustes → Nexbeat → «Notificación silenciosa» ACTIVA,
   sin «Pantalla de bloqueo» ni «Emergente». Al apagar ese ajuste el aviso apareció al instante: causa confirmada (ajuste del Vivo,
-  no de NEXO). Idea propuesta al dueño (pendiente de su sí): detectar que el sistema baja la importancia del canal «Mensajes» y
+  no de Nexbeat). Idea propuesta al dueño (pendiente de su sí): detectar que el sistema baja la importancia del canal «Mensajes» y
   mostrar «Tu teléfono silencia los avisos de NEXO» con botón al ajuste. Falta saber si Vivo lo trae activado por defecto en apps nuevas.
 - **Adjunto pendiente que no se reenvía (diagnóstico auto 20-11 05:06, build 3116):** archivo de 25,9 MB a Giacomo (nx1a4471d8), 9,6 días ⏳. Al reenviar con el contacto en línea: «se cargan 1 adjunto(s) del disco» y a la vez «Adjunto pendiente sin sus datos (aún no se lee del teléfono): queda ⏳ y se reintenta» → sospecha de carrera (reenvía antes de que acabe la lectura del disco) y que el reintento no vuelve a disparar. Reproducir en tests/sim.
 - **Enlace que sobrevive al reinicio (3.er caso, S24→Vivo 20-11 05:05 tras actualizar):** ~300 escrituras `status=201`, 6 s sin salir, mensaje descartado, re-ruteo, el enlace cae a los 30 s. Refuerza PRIORIDAD 1 (servidor/enlaces nativos no deben quedar a medias al reabrir la app).

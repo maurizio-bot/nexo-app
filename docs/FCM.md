@@ -1,8 +1,8 @@
-# NEXO — Despertador tipo WhatsApp (FCM) para cerrar el #87
+# Nexbeat — Despertador tipo WhatsApp (FCM) para cerrar el #87
 
 > **Estado del documento (03-12):** VIGENTE · tipo: diseño · prioridad 🟠 · índice: `docs/INDICE.md`
 
-**Objetivo:** que NEXO reciba mensajes y llamadas **aunque esté cerrada** y el fabricante (Vivo, Samsung…)
+**Objetivo:** que Nexbeat reciba mensajes y llamadas **aunque esté cerrada** y el fabricante (Vivo, Samsung…)
 la congele — como WhatsApp — **sin perder la privacidad** (sin servidores que vean el contenido).
 
 El dueño autorizó armarlo (28-10: «sí armalo»).
@@ -10,13 +10,13 @@ El dueño autorizó armarlo (28-10: «sí armalo»).
 ## Principio (lo que lo hace privado)
 
 WhatsApp no se mantiene despierta: la despierta **Google (FCM)**, un canal del sistema que Android nunca
-apaga. NEXO hará lo mismo, pero **por Google solo pasa un «toque» de "despierta", nunca el mensaje**:
+apaga. Nexbeat hará lo mismo, pero **por Google solo pasa un «toque» de "despierta", nunca el mensaje**:
 
-1. Mandas un mensaje/foto → va por el **camino normal** de NEXO (Wi-Fi/Bluetooth, o al **buzón del relé** si el
+1. Mandas un mensaje/foto → va por el **camino normal** de Nexbeat (Wi-Fi/Bluetooth, o al **buzón del relé** si el
    otro no está) — **cifrado de punta a punta, como ahora**.
-2. Además, NEXO pide que se mande un **"despierta al teléfono X"** por FCM (≤ unos bytes, sin contenido).
-3. Google **despierta NEXO** en el otro teléfono (aunque esté cerrado/congelado).
-4. NEXO, ya despierto, **baja el mensaje del camino normal** (el buzón ya cifrado) y lo muestra.
+2. Además, Nexbeat pide que se mande un **"despierta al teléfono X"** por FCM (≤ unos bytes, sin contenido).
+3. Google **despierta Nexbeat** en el otro teléfono (aunque esté cerrado/congelado).
+4. Nexbeat, ya despierto, **baja el mensaje del camino normal** (el buzón ya cifrado) y lo muestra.
 
 Google solo ve «este teléfono recibió un toque». **Jamás el contenido.** El cifrado E2E no cambia.
 
@@ -25,7 +25,7 @@ Google solo ve «este teléfono recibió un toque». **Jamás el contenido.** El
 1. **App que RECIBE** (cada teléfono):
    - Al abrir, pide su **token FCM** (SDK de Firebase).
    - Comparte ese token con sus contactos (en el intercambio de claves / buzón), para que puedan despertarlo.
-   - `FirebaseMessagingService`: al llegar un "despierta", arranca el servicio de NEXO y busca lo pendiente en
+   - `FirebaseMessagingService`: al llegar un "despierta", arranca el servicio de Nexbeat y busca lo pendiente en
      el buzón (la vía nativa `NetBg` que ya existe) y muestra el aviso.
 
 2. **App que ENVÍA** (cada teléfono):
@@ -53,12 +53,12 @@ Google solo ve «este teléfono recibió un toque». **Jamás el contenido.** El
 - **Fase 0 — proyecto Firebase (SOLO el dueño; su cuenta Google).** Crear el proyecto + registrar la app
   `com.nexo.app` → bajar **`google-services.json`**. (Más adelante, una **llave de service account** para el
   enviador.) *Yo no puedo crear cuentas Google; esto va atado a la cuenta del dueño (llaves, continuidad).*
-- **Fase 1 — RECIBIR** (necesita `google-services.json`): SDK de FCM en el Android de NEXO (`com.nexo.app`),
+- **Fase 1 — RECIBIR** (necesita `google-services.json`): SDK de FCM en el Android de Nexbeat (`com.nexo.app`),
   obtener el token y `FirebaseMessagingService` que despierta y busca en el buzón. Prueba: mandar un "despierta"
-  de prueba (desde la consola de Firebase o el enviador) y ver que NEXO cerrado se despierta y baja el mensaje.
+  de prueba (desde la consola de Firebase o el enviador) y ver que Nexbeat cerrado se despierta y baja el mensaje.
 - **Fase 2 — ENVIAR** (necesita la llave del service account + desplegar): intercambio del token FCM entre
   contactos (en el kx/relé), el enviador (Cloud Function) y disparar el "despierta" al mandar a un contacto
-  offline. La plomería de NEXO (intercambio de token, disparo al postear al buzón, dedup) se valida en
+  offline. La plomería de Nexbeat (intercambio de token, disparo al postear al buzón, dedup) se valida en
   `tests/sim` con un FCM de mentira; el push real se prueba en los dos teléfonos.
 
 ## Qué necesito del dueño (Fase 0, una sola vez, ~10 min)
@@ -81,7 +81,7 @@ Con el `google-services.json` ya engancho el SDK de FCM en el Android y probamos
   en `plugins/nexo-ble`, `NexoFcmService` (arranca el servicio y avisa al llegar el toque; token en `onNewToken`),
   registrado en el manifest, y `NexoBlePlugin.load` apunta el token en el diagnóstico. No se puede simular: se
   compiló antes en una rama de prueba (`workflow_dispatch`, APK artifact OK) para no romper la nightly de NEXOCHAT;
-  Firebase + AGP 9 compiló a la primera. **Falta la prueba en el teléfono:** instalar, abrir NEXO, copiar
+  Firebase + AGP 9 compiló a la primera. **Falta la prueba en el teléfono:** instalar, abrir Nexbeat, copiar
   diagnóstico (línea `Token FCM: …`) y mandar un «toque» de prueba a ese token (consola de Firebase o `curl`) para
   ver que el Vivo cerrado despierta.
   - Nota técnica: el despertar REAL (que corra `onMessageReceived` con la app cerrada) necesita un mensaje
@@ -110,7 +110,7 @@ Con el `google-services.json` ya engancho el SDK de FCM en el Android y probamos
 - ✅ **G1 (arreglado 2820):** `startForeground` al despertar por FCM podía lanzar excepción en Android 12+/14+ y
   **cuelgar el proceso**; ahora va protegido (reintenta sin tipo y, si no, `stopSelf`). Se confirma en el teléfono.
 - **SEC-3 (03-11): endurecido de forma proporcionada.** Primero, el daño real: un «toque» solo DESPIERTA al teléfono
-  (arranca NEXO, que busca en el buzón cifrado y muestra lo que haya o se vuelve a dormir). Un toque espurio → el teléfono
+  (arranca Nexbeat, que busca en el buzón cifrado y muestra lo que haya o se vuelve a dormir). Un toque espurio → el teléfono
   despierta, no encuentra nada y se duerme. O sea: el único daño del spam de toques es **batería** (NO una filtración ni un
   mensaje falso: el contenido siempre viene E2E del buzón, autenticado). Con eso en mente:
   - ✅ **Token fuera del diagnóstico (build 2898).** `NexoFcmService.onNewToken` y `NexoBlePlugin.logFcmToken` ya **no**

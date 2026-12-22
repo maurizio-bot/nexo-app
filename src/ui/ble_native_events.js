@@ -3,6 +3,7 @@ import { _hasNativeMethod, _normMac, _normId, _getContactByDeviceId, BLE_STATES,
 import { CODED_ONLY_MS, CODED_HOLD_MS } from './ble_interface_shared.js';
 // 3203: una ráfaga de desconexiones pide UN solo startAdvertising (ver _kickAdvertising)
 const ADV_KICK_MS = 400, ADV_KICK_MAX_MS = 2000;
+const ADV_KICK_LATE_MS = 100, ADV_KICK_LATE_N = 3; // S-21: el plazo sonó tarde (hilo parado) → se vuelve a esperar, como mucho 3 veces
 // Métodos de BLEInterface: AVISOS DEL NATIVO: escaneo (lo que se encuentra), servidor listo, conexiones y desconexiones, estado de cada teléfono.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_interface.js, que los une a la clase (como métodos normales).
 function _rdy(s) { return s === BLE_STATES.READY_TO_CHAT || s === BLE_STATES.NOTIFICATIONS_READY; }
@@ -255,10 +256,14 @@ export const bleNativeEvents = {
     var self = this, now = Date.now();
     var k = self._advKick || (self._advKick = { first: now, t: null });
     if (k.t) clearTimeout(k.t);
+    var ms = Math.max(0, Math.min(ADV_KICK_MS, k.first + ADV_KICK_MAX_MS - now));
     k.t = setTimeout(function() {
+      // S-21: si el hilo estuvo parado, este plazo vencido corre ANTES que las desconexiones aún en cola: se espera otra vez para
+      // que entren en el mismo pedido (salían dos). El pedido no se pierde: a la 3.ª sale igual.
+      if ((k.late || 0) < ADV_KICK_LATE_N && Date.now() - now - ms >= ADV_KICK_LATE_MS) { k.late = (k.late || 0) + 1; k.first = Date.now(); k.t = null; self._kickAdvertising(); return; }
       self._advKick = null;
       if (self.isAdvertising && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'startAdvertising')) _safeNativeCall(self.nativePlugin, 'startAdvertising', {}).catch(function() {});
-    }, Math.max(0, Math.min(ADV_KICK_MS, k.first + ADV_KICK_MAX_MS - now)));
+    }, ms);
   },
 
   _setupNativeStateListeners() {

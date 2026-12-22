@@ -57,7 +57,7 @@ PORQUÉ de la pendiente del RSSI: es lo que deja «verlo venir» (alejarse) ante
 - Mensaje de control `q` por el camino que aún va (y copia por internet si lo hay): `{c: carril, r: 'b'|'i'|'m', alt: [caminos que
   YO tengo ahora: lan, net, p2p, wd, gw, jump]}`, firmado como el `lp`. Se manda al cambiar de rango (tras la histéresis), no periódico.
 - El otro contesta con su `q` (sus rangos y sus `alt`). Los dos calculan la MISMA alternativa con `elegir()` sobre los hechos de los
-  dos; si empatan, decide el NEXO ID menor (la regla de la llamada de grupo).
+  dos; si empatan, decide el Nexbeat ID menor (la regla de la llamada de grupo).
 - Sin alternativa: aviso a los dos de la mala conexión (ver la pregunta al dueño, abajo).
 - E2 vive en la app (avisa con la app abierta y en llamada); el gemelo en Kotlin para la app dormida va con E3.
 
