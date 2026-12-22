@@ -31,15 +31,48 @@ function _pulpito() {
     '<circle cx="600" cy="-215" r="92" fill="#fff"/><rect x="-480" y="-85" width="960" height="175" rx="87" fill="#fff"/></g></svg>';
 }
 
+// Fondo de la tarjeta (dueño 22-12): arbolito con luces, copos de nieve y confeti que caen despacio. Solo dibujo (nada se puede tocar);
+// con «reducir movimiento» se quedan quietos. Las posiciones son fijas para que se vea igual en todos.
+function _arbol() {
+  var luz = function(x, y, c, d) { return '<circle class="nv-luz" cx="' + x + '" cy="' + y + '" r="4" fill="' + c + '" style="animation-delay:' + d + 's"/>'; };
+  return '<svg class="nv-arbol" viewBox="0 0 160 220" aria-hidden="true"><rect x="70" y="182" width="20" height="30" rx="3" fill="#6b4226"/>' +
+    '<path d="M80 92 L146 186 Q80 204 14 186Z" fill="#12633c"/><path d="M80 56 L132 138 Q80 153 28 138Z" fill="#17774a"/><path d="M80 22 L116 92 Q80 104 44 92Z" fill="#1d8c58"/>' +
+    '<path d="M46 90 Q82 108 112 84 M30 135 Q86 158 128 130 M18 182 Q90 206 140 176" fill="none" stroke="#ffe08a" stroke-opacity=".55" stroke-width="2.5"/>' +
+    luz(62, 97, '#ff5d5d', 0) + luz(96, 95, '#5fd8ff', 0.5) + luz(48, 143, '#ffd34d', 0.9) + luz(82, 148, '#c58bff', 0.3) + luz(112, 139, '#ff5d5d', 1.2) +
+    luz(36, 188, '#5fd8ff', 0.7) + luz(70, 196, '#ffd34d', 0.2) + luz(104, 194, '#ff5d5d', 1) + luz(130, 183, '#c58bff', 0.6) +
+    '<path d="M80 2 L85 15 L99 16 L88 25 L92 38 L80 30 L68 38 L72 25 L61 16 L75 15Z" fill="#ffd34d"/></svg>';
+}
+function _cae() {
+  var h = '', COL = ['#ffd34d', '#ff5d5d', '#5fd8ff', '#c58bff', '#4ade80', '#ff8ad4'];
+  for (var i = 0; i < 16; i++) { // copos: de izquierda a derecha repartidos (37 no divide a 100)
+    var t1 = 7 + (i * 5) % 6, z = 9 + (i * 7) % 11;
+    h += '<i class="nv-copo" style="left:' + ((i * 37 + 4) % 97) + '%;font-size:' + z + 'px;opacity:' + (0.45 + (i % 4) * 0.14).toFixed(2) + ';animation-duration:' + t1 + 's;animation-delay:-' + ((i * 2.3) % t1).toFixed(1) + 's">\u2744\ufe0e</i>';
+  }
+  for (var k = 0; k < 20; k++) {
+    var t2 = 5 + (k * 3) % 5;
+    h += '<i class="nv-conf" style="left:' + ((k * 29 + 9) % 98) + '%;background:' + COL[k % COL.length] + ';width:' + (5 + k % 3) + 'px;height:' + (8 + (k * 2) % 5) + 'px;border-radius:' + (k % 4 === 0 ? '50%' : '2px') + ';animation-duration:' + t2 + 's;animation-delay:-' + ((k * 1.7) % t2).toFixed(1) + 's"></i>';
+  }
+  return h;
+}
+
 function _estilo() {
   if (document.getElementById('nx-navidad-styles')) return;
   var s = document.createElement('style'); s.id = 'nx-navidad-styles';
   s.textContent = '#nx-navidad{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.66);animation:nxNavIn .3s ease both;}' +
     '#nx-navidad .nv-caja{width:100%;max-width:330px;padding:26px 22px 20px;border-radius:26px;text-align:center;color:#fff;background:linear-gradient(160deg,#141a2c,#1d1436);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 60px rgba(0,0,0,.55);}' +
+    '#nx-navidad .nv-caja{position:relative;overflow:hidden;}#nx-navidad .nv-caja>*{position:relative;z-index:1;}' +
+    '#nx-navidad .nv-fondo{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);}#nx-navidad .nx-pulpo-svg{margin-left:-46px;}' + // sobre el texto casi no se ven: se lee bien
+   
+    '#nx-navidad .nv-arbol{position:absolute;right:-14px;top:26px;width:150px;height:206px;opacity:.85;}' +
+    '#nx-navidad .nv-fondo i{position:absolute;top:-24px;font-style:normal;line-height:1;color:#fff;animation:nxNavCae linear infinite;}#nx-navidad .nv-conf{opacity:.8;animation-name:nxNavConf!important;}' +
+    '#nx-navidad .nv-luz{animation:nxNavLuz 1.6s ease-in-out infinite;}' +
+    '@keyframes nxNavCae{from{transform:translate(0,0) rotate(0)}50%{transform:translate(14px,260px) rotate(120deg)}to{transform:translate(-6px,540px) rotate(240deg)}}' +
+    '@keyframes nxNavConf{from{transform:translate(0,0) rotate(0) rotateX(0)}to{transform:translate(18px,540px) rotate(420deg) rotateX(720deg)}}' +
+    '@keyframes nxNavLuz{50%{opacity:.35}}' +
     '#nx-navidad h2{margin:12px 0 8px;font-size:22px;line-height:1.25;font-weight:700;color:#fff;}' +
     '#nx-navidad p{margin:0 0 18px;font-size:15px;line-height:1.5;color:rgba(255,255,255,.86);}' +
     '#nx-navidad button{min-height:48px;width:100%;border:0;border-radius:24px;font-size:16px;font-weight:600;color:#fff;background:linear-gradient(135deg,#00c8ff,#a855f7);}' +
-    '#nx-navidad.out{opacity:0;transition:opacity .22s;}@keyframes nxNavIn{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){#nx-navidad{animation:none}}';
+    '#nx-navidad.out{opacity:0;transition:opacity .22s;}@keyframes nxNavIn{from{opacity:0}to{opacity:1}}@media (prefers-reduced-motion:reduce){#nx-navidad,#nx-navidad .nv-luz{animation:none}#nx-navidad .nv-fondo i{animation-play-state:paused}}';
   document.head.appendChild(s);
 }
 
@@ -47,7 +80,7 @@ function _mostrar() {
   _estilo();
   var o = document.createElement('div'); o.id = 'nx-navidad';
   o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'nx-navidad-t');
-  var c = document.createElement('div'); c.className = 'nv-caja'; c.innerHTML = _pulpito();
+  var c = document.createElement('div'); c.className = 'nv-caja'; c.innerHTML = '<div class="nv-fondo" aria-hidden="true">' + _arbol() + _cae() + '</div>' + _pulpito();
   var h = document.createElement('h2'); h.id = 'nx-navidad-t'; h.textContent = t('nav_titulo', '¡Feliz Navidad y próspero Año Nuevo!');
   var p = document.createElement('p'); p.textContent = t('nav_texto', 'Que Nexbeat te ayude a estar cerca de quienes más quieres.');
   var b = document.createElement('button'); b.type = 'button'; b.textContent = t('nav_ok', '¡Gracias!');
