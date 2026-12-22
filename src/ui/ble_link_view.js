@@ -147,6 +147,7 @@ export var BLE_LINK_VIEW_METHODS = {
     // S4 (seguridad 3341, N10): la ÚNICA forma de que una dirección pase a ser de un contacto con clave: que la pruebe (lp firmado)
     if (/^nx[0-9a-z]{8}$/.test(nx)) links.forEach(function(e) { if (e.proven && e.state === 'LISTO') self._linkProof(self._linkRawId(e.mac), nx, 'probado'); });
     links.forEach(function(e) { if (e.state === 'LISTO') self._linkGain(e, nx, !!seeded); });
+    _safeDispatchEvent('nexo:camino', { nexoId: nx }); // F-3b: el aro de su foto (aro_camino.js)
     if (!seeded) { clearTimeout(this._linkRecT); this._linkRecT = setTimeout(function() { self._linkReconcile(false); }, RECONCILE_MS); }
   },
 

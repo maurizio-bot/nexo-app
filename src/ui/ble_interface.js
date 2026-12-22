@@ -334,7 +334,7 @@ export class BLEInterface {
           contact.unreadCount = 0;
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === uuid; });
-          if (idx >= 0) { contacts[idx].unreadCount = 0; contacts[idx].isNewShared = false; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
+          if (idx >= 0) { contacts[idx].unreadCount = 0; contacts[idx].isNewShared = false; _saveBLEContacts(contacts); self.renderContactsList(); }
         }
         _safeDispatchEvent('nexo:unread', { nexoId: uuid, count: 0 });
         var state = self._getDeviceState(deviceId);

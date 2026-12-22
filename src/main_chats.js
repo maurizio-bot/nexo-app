@@ -554,7 +554,7 @@ async function initializeNexoApp() {
     wallpaperInit(); // ronda 2889: fondo de pantalla (lista + chats)
     estadosInit(); // ronda 2799: Estados (Stream fase 1)
     estadosScreenInit(); // 3169 (dueño 17-11): los estados en su propia pantalla, deslizando Contactos hacia la izquierda
-    window.addEventListener('nexo:avatar', function() { var b = window.bleInterface; if (b) { try { b.renderContactsList(); b.renderOnlineStrip(); } catch (e) {} } });
+    window.addEventListener('nexo:avatar', function() { var b = window.bleInterface; if (b) { try { b.renderContactsList(); } catch (e) {} } });
     clearTimeout(SAFETY_TIMEOUT);
     try {
       if (window.NEXO.app && window.NEXO.app.bleInterface) {

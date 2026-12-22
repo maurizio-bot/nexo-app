@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "일치하는 연락처가 없어요",
   add_by_id: "Nexbeat ID로 추가 (멀리 있는 사람)",
   add: "추가",
-  online_now: "지금 온라인",
   your_contacts: "내 연락처",
   ph_addid: "NX……… (상대의 Nexbeat ID)",
   requests_for_you: "받은 요청",

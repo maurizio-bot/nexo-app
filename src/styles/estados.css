@@ -95,7 +95,7 @@ video.nx-est-media.nx-est-wait { opacity: 0; }
   border: 2px solid #000; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 15px; font-weight: 800; line-height: 1; }
 .nx-est-pullind { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 104px); z-index: 4; color: #fff !important;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7); pointer-events: none; }
-/* Contactos: la lista solo hace scroll vertical con el dedo; lo de lado es el gesto hacia Estados (la tira «en línea» sigue igual) */
+/* Contactos: la lista solo hace scroll vertical con el dedo; lo de lado es el gesto hacia Estados */
 #main-contacts-list { touch-action: pan-y; }
 /* El botón redondo de agregar contactos es de Contactos: en Estados (y mientras se arrastra hacia allá) no está */
 body.nx-est-on #ble-fab-btn, body.nx-est-drag #ble-fab-btn { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.18s ease !important; }

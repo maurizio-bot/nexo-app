@@ -149,7 +149,7 @@ export const bleNativeEvents = {
         if (peerUUID) {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });
-          if (idx >= 0) { contacts[idx].online = true; contacts[idx].lastSeen = Date.now(); contacts[idx].deviceId = deviceId; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
+          if (idx >= 0) { contacts[idx].online = true; contacts[idx].lastSeen = Date.now(); contacts[idx].deviceId = deviceId; _saveBLEContacts(contacts); } // F-3b: su fila la repinta aro_camino.js, no la lista entera
           _autoScanUnregister(peerUUID);
         }
         _safeDispatchEvent('nexo:ble:deviceConnected', { deviceId: deviceId, deviceUUID: peerUUID, name: displayName });
@@ -235,12 +235,13 @@ export const bleNativeEvents = {
         if (peerUUID) {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });
-          if (idx >= 0) { contacts[idx].online = false; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
+          if (idx >= 0) { contacts[idx].online = false; _saveBLEContacts(contacts); }
           // (paso 3: la racha de «sin servicio» y su pausa las lleva el nativo —LinkMemory, regla B16—; la app las lee en la foto)
           self._markPeerLost(peerUUID);
           _autoScanRegister(peerUUID);
           _autoScanStart();
         } else if (lostNx && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(lostNx))) self._markPeerLost(lostNx); // sin otro enlace listo con él: si tiene algo pendiente, se le busca ya
+        if (self.l2Fast) self.l2Fast.sinEnlace(); // F-6: lo que esperaba turno en el canal rápido con él
         if (self.relay) self.relay.onLinkChange();
         _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: peerUUID });
         if (self.isAdvertising) self._kickAdvertising(); // 3203: agrupado (una ráfaga de desconexiones = un solo startAdvertising)

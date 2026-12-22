@@ -779,6 +779,7 @@ export default {
   chat_late: "Spät angekommen",
   envio_no_entregado: "Nicht zugestellt",
   chat_accept_net_key: "Akzeptieren und senden",
+  aro_via: "Verbindung: {via}",
   nav_titulo: "Frohe Weihnachten und ein gutes neues Jahr!",
   nav_texto: "Möge Nexbeat dir helfen, den Menschen nah zu sein, die du am meisten liebst.",
   nav_ok: "Danke!",

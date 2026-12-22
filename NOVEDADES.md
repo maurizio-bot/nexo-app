@@ -14,22 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Cada contacto conectado lleva un aro en su foto: azul por Bluetooth, verde por Wi-Fi y naranja por internet. Ya no hay franja de conectados arriba.
+- Dos fotos seguidas o a la vez por Bluetooth esperan su turno en el canal rápido, en vez de ir por el lento.
+- «Editado» y «Llegó tarde» se leen mejor.
 - Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
 - En un grupo, un mensaje eliminado para todos ya no se queda escrito en la lista de chats.
 </es-419>
 <it-IT>
+- Ogni contatto connesso ha un anello sulla foto: blu via Bluetooth, verde via Wi-Fi e arancione via internet. Niente più striscia in alto.
+- Due foto di seguito o insieme via Bluetooth aspettano il loro turno nel canale veloce, invece di usare quello lento.
+- «Modificato» e «Arrivato in ritardo» si leggono meglio.
 - Più sicurezza nei tuoi messaggi, nei gruppi e quando recuperi il tuo account.
 - In un gruppo, un messaggio eliminato per tutti non resta più scritto nella lista delle chat.
 </it-IT>
 <en-US>
+- Each connected contact has a ring on their photo: blue for Bluetooth, green for Wi-Fi and orange for internet. The strip at the top is gone.
+- Two photos in a row or at once over Bluetooth wait their turn on the fast channel instead of using the slow one.
+- “Edited” and “Arrived late” are easier to read.
 - More security in your messages, in groups and when recovering your account.
 - In a group, a message deleted for everyone no longer stays visible in the chat list.
 </en-US>
 <pt-BR>
+- Cada contato conectado tem um anel na foto: azul por Bluetooth, verde por Wi-Fi e laranja por internet. A faixa de conectados no topo saiu.
+- Duas fotos seguidas ou ao mesmo tempo por Bluetooth esperam a vez no canal rápido, em vez de ir pelo lento.
+- “Editada” e “Chegou atrasada” ficaram mais fáceis de ler.
 - Mais segurança nas suas mensagens, nos grupos e ao recuperar sua conta.
 - Num grupo, uma mensagem apagada para todos não fica mais escrita na lista de conversas.
 </pt-BR>
 <fr-FR>
+- Chaque contact connecté a un anneau sur sa photo : bleu en Bluetooth, vert en Wi-Fi, orange par internet. Plus de bande en haut.
+- Deux photos de suite ou en même temps par Bluetooth attendent leur tour sur le canal rapide au lieu du lent.
+- « Modifié » et « Arrivé en retard » se lisent mieux.
 - Plus de sécurité dans vos messages, dans les groupes et lors de la récupération de votre compte.
 - Dans un groupe, un message supprimé pour tous ne reste plus affiché dans la liste des discussions.
 </fr-FR>
