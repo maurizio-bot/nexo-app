@@ -13,6 +13,12 @@
 //      sigue intentando como siempre (≥ 2 intentos en 5 min);
 //  N5  un cambio de red real le da UNA oportunidad nueva (1 intento en el minuto siguiente), no otra ráfaga;
 //  N6  si el relé revive, vuelve a usarse solo: abierto en ≤ 6 min desde que se apartó (sin tocar nada).
+//  N7  (revisión) los PUENTES Bluetooth no cuentan como «quedan abiertos de sobra»: sin internet propio y con 2 puentes abiertos, los
+//      relés reales fallan 20 min; vuelve internet (cambio de red) → todos los reales se reintentan y abren en ≤ 15 s (hoy: apartados
+//      5 → 30 min, y ni el cambio de red ni el latido los adelantan);
+//  N8  lo mismo sin aviso de cambio de red (la señal vuelve sola): algún relé real abierto en ≤ 20 s.
+//      Los puentes de N7/N8 son entradas `gw` en net.relays montadas como lo hace gw_link.js (_addBridge: r.gw, r.realUrl, r.factory y
+//      _connect), con un socket simulado que abre; GwLink real (Bluetooth) no corre en esta prueba.
 // Imprime RELENUNCAABRE {json}. Uso: node relenuncaabre.js [dir_build]
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -67,13 +73,13 @@ function mundo() {
   return m;
 }
 
-async function telefono(NetLink, base, reserva) {
+async function telefono(NetLink, base, reserva, caidos) {
   timers = [];
   const doc = { visibilityState: 'visible', _l: [], addEventListener(ev, fn) { if (ev === 'visibilitychange') this._l.push(fn); } };
   global.document = doc;
   global.window = { NEXO_NET_RELAYS: base.slice(), NEXO_SPARE_RELAYS: reserva.slice(), addEventListener() {}, dispatchEvent() {} };
   global.CustomEvent = function (n, o) { this.type = n; this.detail = o && o.detail; };
-  const m = mundo();
+  const m = mundo(); (caidos || []).forEach((u) => m.caidos.add(u));
   const contactos = [{ nexoId: 'nxb0000002', nt: 1, publicKey: 'pk', lastSeen: NOW }];
   const net = new NetLink({ localNexoId: 'nxa0000001', getBLEContacts: () => contactos });
   net._newSocket = m.socket;
@@ -86,6 +92,22 @@ async function telefono(NetLink, base, reserva) {
   const vis = (v) => { doc.visibilityState = v; doc._l.forEach((fn) => { try { fn(); } catch (e) {} }); };
   const abiertos = () => [...net.relays.entries()].filter(([, r]) => r.open).map(([u]) => u);
   return { net, m, vis, abiertos };
+}
+// un puente Bluetooth abierto (entrada `gw` de net.relays, como gw_link.js)
+function puente(t, nx) {
+  const key = 'gw:' + nx, r = t.net.relays.get(key) || { backoff: 2000, waits: new Map() };
+  r.gw = nx; r.realUrl = 'wss://p.example'; r.factory = () => t.m.socket(key); r.retryAt = 0;
+  t.net.relays.set(key, r); t.net._connect(key);
+}
+const reales = (t) => [...t.net.relays.entries()].filter(([, x]) => x.open && !x.gw).map(([u]) => u);
+async function sinInternetConPuentes(NetLink) {
+  const t = await telefono(NetLink, SANOS, [RESERVA], SANOS.concat(RESERVA));
+  puente(t, 'nxp0000001'); puente(t, 'nxp0000002');
+  await advance(20 * 60000);
+  const o = { puentes: t.abiertos().filter((u) => /^gw:/.test(u)).length, reales: reales(t).length,
+    apartados: [...t.net.relays.values()].filter((x) => !x.gw && x._sidelined).length, antes: SANOS.map((u) => t.m.intentos[u] || 0) };
+  t.m.caidos.clear(); // vuelve internet
+  return { t, o };
 }
 // la app va a 2.º plano y vuelve cada 30 s durante `min` minutos
 async function alternar(t, min) { for (let i = 0; i < min; i++) { await advance(30000); t.vis('hidden'); await advance(30000); t.vis('visible'); } }
@@ -137,8 +159,21 @@ async function alternar(t, min) { for (let i = 0; i < min; i++) { await advance(
   r.revive_abre_s = abre;
   r.N6 = abre != null && abre <= 360;
 
+  // N7: sin internet propio + 2 puentes; vuelve internet con cambio de red
+  let s7 = await sinInternetConPuentes(NetLink); t = s7.t;
+  t.net._onNetChange({ type: 'cell', prev: 'wifi' });
+  await advance(15000);
+  r.N7_num = { puentes: s7.o.puentes, apartados_antes: s7.o.apartados, reales_abiertos_15s: reales(t).length,
+    reintentados_15s: SANOS.filter((u, i) => (t.m.intentos[u] || 0) > s7.o.antes[i]).length };
+  r.N7 = s7.o.puentes === 2 && s7.o.reales === 0 && r.N7_num.reintentados_15s === SANOS.length && r.N7_num.reales_abiertos_15s === SANOS.length;
+  // N8: lo mismo sin aviso de cambio de red
+  s7 = await sinInternetConPuentes(NetLink); t = s7.t;
+  await advance(20000);
+  r.N8_num = { puentes: s7.o.puentes, apartados_antes: s7.o.apartados, reales_abiertos_20s: reales(t).length };
+  r.N8 = s7.o.puentes === 2 && s7.o.reales === 0 && r.N8_num.reales_abiertos_20s >= 1;
+
   Date.now = realNow;
-  r.resultado = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('RELENUNCAABRE ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('RELENUNCAABRE {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });
