@@ -135,7 +135,7 @@ export class Calls {
     else this._signal(c.nx, 'rtc', { t: 'again' });
   }
   _markDead(id) { var now = Date.now(), d = this._dead; d.set(id, now); d.forEach(function(t, k) { if (now - t > DEAD_MS) d.delete(k); }); }
-  _ignored(nx, why) { _emit('nexo:callIgnored', { nx: nx, why: why }); }
+  _ignored(nx, why, o, mid) { _emit('nexo:callIgnored', { nx: nx, why: why, video: !!(o && o.v === 1), offerMid: mid || '' }); }
   // Ronda 2768: la oferta de una llamada que terminó no sigue saliendo (en cola, a medias o reintentándose). Antes podía
   // llegar más tarde, incluso tras reiniciar la app: "Llamada perdida" y un "Mensaje nuevo" que no existía
   _dropOffer(mid) {
@@ -735,7 +735,7 @@ export class Calls {
     var self = this, nx = _nid(fromNexoId), c = self.call;
     if (o.op === 'offer') {
       if (self._dead.has(o.id)) { self._ignored(nx, 'terminada'); return; } // ya terminó (el 'end' llegó antes)
-      if (Date.now() - (o.ts || 0) > OFFER_MAX_AGE_MS) { self._log(nx, 'missed', 0, false); self._ignored(nx, 'vieja'); return; }
+      if (Date.now() - (o.ts || 0) > OFFER_MAX_AGE_MS) { self._log(nx, 'missed', 0, false); self._ignored(nx, 'vieja', o, mid); return; }
       if (c && c.id === o.id) return;
       // Los dos se llaman a la vez: gana el id menor; el otro deja la suya y contesta la que gana
       if (c && c.nx === nx && c.dir === 'out' && c.state === 'calling') {
@@ -748,7 +748,7 @@ export class Calls {
       }
       // Del mismo contacto con otra llamada en curso: el otro la dejó (p.ej. reinició la app): fuera la vieja
       if (c && c.nx === nx) { self._finish(c.state === 'active' ? 'lost' : 'missed', false); c = null; }
-      if (c) { self._signal(nx, 'busy', { id: o.id }); self._log(nx, 'missed', 0, false); self._ignored(nx, 'ocupado'); return; }
+      if (c) { self._signal(nx, 'busy', { id: o.id }); self._log(nx, 'missed', 0, false); self._ignored(nx, 'ocupado', o, mid); return; }
       if (typeof o.k !== 'string' || !/^[0-9a-f]{64}$/.test(o.k)) return;
       self.call = { id: o.id, nx: nx, dir: 'in', state: 'ringing', key: o.k, createdAt: Date.now(), sendSeq: 0, vSeq: 0, lastRx: 0, peerCodecs: o.co || 'ulaw', video: o.v === 1, offerMid: mid || '' };
       self._importKey(o.k).then(function(k) { if (self.call && self.call.id === o.id) self.call.cryptoKey = k; });
@@ -828,7 +828,7 @@ export class Calls {
     if (self.ble && typeof self.ble._afterCallRadio === 'function') { try { self.ble._afterCallRadio(); } catch (e) {} } // 3058: sale lo que esperó a colgar
     if (self.ble && typeof self.ble._resumeLoneCall === 'function') { try { self.ble._resumeLoneCall(); } catch (e) {} } // #222: la que quedó en espera vuelve
     console.log('[CALL] Fin (' + reason + ', ' + secs + ' s; voz enviada ' + self.stats.sent + ', recibida ' + self.stats.got + ')');
-    _emit(self._ev, { id: c.id, nx: c.nx, dir: c.dir, state: 'ended', reason: reason, seconds: secs, video: !!c.video, bridged: brEnd });
+    _emit(self._ev, { id: c.id, nx: c.nx, dir: c.dir, state: 'ended', reason: reason, seconds: secs, video: !!c.video, offerMid: c.offerMid || '', bridged: brEnd });
     self._log(c.nx, reason, secs, c.dir === 'out', c.video);
   }
 

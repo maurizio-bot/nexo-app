@@ -814,7 +814,11 @@ function _notifyIncoming(st) {
 }
 var _callNotif = false;
 function _lockScreenDone() { var pl = _plugin(); if (pl && typeof pl.callScreenDone === 'function') pl.callScreenDone().catch(function() {}); }
-function _clearCallNotif() { var pl = _plugin(); if (pl && typeof pl.clearCall === 'function') pl.clearCall().catch(function() {}); _callNotif = false; }
+// lost (F-67): {nx, video, offerMid} de una entrante que nadie atendió → el nativo deja «Llamada perdida»
+function _clearCallNotif(lost) {
+  var pl = _plugin(); _callNotif = false;
+  if (pl && typeof pl.clearCall === 'function') pl.clearCall(lost ? { missed: true, chatId: lost.nx, name: _name(lost.nx), video: !!lost.video, offerId: lost.offerMid || '', hidden: document.visibilityState === 'hidden' } : {}).catch(function() {});
+}
 
 // Ronda 2763: lo que se tocó en el aviso de llamada (Contestar / Rechazar) se aplica a la llamada que está sonando.
 // Ronda 2768: solo si es la misma oferta (si el nativo la dice): lo tocado en el aviso de una llamada ya colgada no
@@ -945,7 +949,7 @@ export function installCallsUi() {
     var st = e && e.detail;
     if (st && (st.state === 'active' || st.state === 'calling')) _releaseChatCamera();
     if (st && st.state === 'ringing') { _notifyIncoming(st); _checkCallAction(); }
-    else _clearCallNotif(); // contestada, colgada, perdida…: fuera el aviso que suena
+    else _clearCallNotif(st && st.state === 'ended' && st.reason === 'missed' && st.dir === 'in' ? st : null); // contestada, colgada, perdida…: fuera el aviso que suena
     // Ronda 2765: acabó la llamada: si la app se abrió encima de la pantalla de bloqueo por ella, vuelve detrás
     if (!st || (st.state === 'ended' && st.reason !== 'upgrade' && st.reason !== 'merged')) _lockScreenDone(); // (#224: la que pasa a grupo sigue; 3216: y la que se une)
     _render(st);
@@ -959,7 +963,7 @@ export function installCallsUi() {
   setTimeout(function() { var c = _calls(); if (!c || !c.call) _lockScreenDone(); }, 8000);
   // Ronda 2768: una oferta que no suena (ocupado, vieja, ya terminada, cruce): fuera el aviso nativo que ya sonaba y, sin
   // llamada, la app vuelve detrás de la pantalla de bloqueo (antes seguía sonando y NEXO se veía sin desbloquear)
-  window.addEventListener('nexo:callIgnored', function() { var c = _calls(); if (!c || !c.call || c.call.state !== 'ringing') _clearCallNotif(); if (!c || !c.call) _lockScreenDone(); });
+  window.addEventListener('nexo:callIgnored', function(e) { var c = _calls(), d = e && e.detail; if (!c || !c.call || c.call.state !== 'ringing') _clearCallNotif(d && (d.why === 'vieja' || d.why === 'ocupado') ? d : null); if (!c || !c.call) _lockScreenDone(); });
   // Ronda 2768: abierta por un aviso de llamada que ya no existe: a los 15 s sin llamada, detrás del bloqueo y se descarta
   // lo que quedara de "Contestar"/"Rechazar" (si no, la siguiente llamada de ese contacto se contestaba sola)
   var _orphanCheck = function() { setTimeout(function() { var c = _calls(); if (c && c.call) return; _lockScreenDone(); var pl = _plugin(); if (pl && typeof pl.callAction === 'function') pl.callAction().catch(function() {}); }, 15000); };

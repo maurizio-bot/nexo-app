@@ -32,6 +32,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3671 (22-12-2026)
+- Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
+
 ### APK 3669 (22-12-2026)
 - Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
 - Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
