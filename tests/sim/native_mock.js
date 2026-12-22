@@ -912,17 +912,18 @@ class NativePhone {
   }
   // MsgNotifier.message + UnreadBook (Kotlin): un aviso por chat; el mismo msgId no avisa dos veces; si ya se avisó en
   // otro chat (el nativo, con quien lo manda) pasa a este (el grupo). flags: { closed, bg }
+  _esta(s, mid, de) { return !!s && (de ? s.has(de + '|' + mid) || s.has(mid) : [...s].some((x) => x === mid || x.endsWith('|' + mid))); } // SeenMsgs.esta
   _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
-  _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
+  _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!from || !this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
   _postNotif(chatId, name, msgId, text, flags) {
     const id = String(chatId || '').toLowerCase(), mid = String(msgId);
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
     if (!this.seenMsgs) this.seenMsgs = new Set();
     // SEG-M5b (Kotlin SeenMsgs.clave): por remitente; lo anotado sin él (de antes) sigue valiendo
-    const de = String((flags && flags.from) || (/^gr/.test(id) ? '' : id)).toLowerCase();
-    if (flags && (flags.bg || flags.closed) && (this.seenMsgs.has(de + '|' + mid) || this.seenMsgs.has(mid)) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
-    if (!this.opts.noSeenMsgs && de) this.seenMsgs.add(de + '|' + mid);
+    const de = String((flags && flags.from) || (/^gr|^nexo_jump$/.test(id) ? '' : id)).toLowerCase(), sinDe = /^gr/.test(id) && !(flags && flags.from);
+    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, mid, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
+    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + mid : mid);
     if (!this.msgChat) this.msgChat = new Map();
     const prev = this.msgChat.get(mid);
     if (prev && prev !== id && !(this._esNx(prev) && this._esNx(id))) { // UnreadBook: dos contactos con el mismo id son dos mensajes
@@ -1070,7 +1071,7 @@ class NativePhone {
     if (info.call || info.what === 'call') { if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
     this._uptimeTimeout(() => {
       // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
-      const cl = String(info.from || '').toLowerCase() + '|' + info.msgId, seen = this._esDe(info.msgId, info.from), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(cl)) && !process.env.NEXO_OLD_BGONLY;
+      const cl = (info.from ? String(info.from).toLowerCase() + '|' : '') + info.msgId, seen = this._esDe(info.msgId, info.from), soloAviso = seen && this._esta(this.bgOnlyIds, String(info.msgId), String(info.from || '').toLowerCase()) && !process.env.NEXO_OLD_BGONLY;
       if (this.appActive !== false || this.closedMode || (seen && !(soloAviso && info.kind === 'MESSAGE'))) return;
       if (info.kind === 'MESSAGE') {
         if (!silent && !seen) this._notifyMsg(info, { bg: true });

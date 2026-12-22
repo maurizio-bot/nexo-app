@@ -286,13 +286,15 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   // ---- VM: «verlo yo» (Mis estados → ▶ Ver) ----
   const sids = await R.evaluate(() => (window.NEXO_myStatuses() || []).map((x) => x.sid));
   await R.evaluate(() => { const o = document.getElementById('estado-overlay'); if (o) o.remove(); if (typeof window.NEXO_openMyStatuses === 'function') window.NEXO_openMyStatuses(); }); await sleep(500);
+  // El aviso de «no se puede reproducir» sale con el evento error, que llega DESPUÉS de que el vídeo tenga ya su error: aquí, 600 ms más tarde siempre
+  await R.evaluate(() => window.addEventListener('error', (e) => { const m = e.target; if (e.isTrusted && m && m.tagName === 'VIDEO' && m.closest('.estado-mio')) { e.stopImmediatePropagation(); setTimeout(() => m.dispatchEvent(new Event('error')), 600); } }, true));
   const myCard = async (sid, ms) => {
     await R.evaluate((id) => { const b = document.querySelector('.estado-mio[data-sid="' + id + '"] .estado-ver'); if (b) b.click(); }, sid);
     let st = null;
     for (let i = 0; i < ms / 200; i++) {
       st = await R.evaluate((id) => { const c = document.querySelector('.estado-mio[data-sid="' + id + '"]'); if (!c) return null; const m = c.querySelector('.estado-mio-media'), note = c.querySelector('.estado-no-se-ve');
         return { tag: m ? m.tagName.toLowerCase() : '', vis: !!m && getComputedStyle(m).display !== 'none', src: m ? (m.getAttribute('src') || '').substring(0, 5) : '', error: m && m.error ? m.error.code : null, listo: m ? m.readyState : -1, aviso: note ? note.textContent : '' }; }, sid);
-      if (st && (st.aviso || (st.vis && (st.listo >= 1 || st.error)))) break;
+      if (st && (st.aviso || (st.vis && st.listo >= 1 && !st.error))) break; // con error, hasta que salga el aviso
       await sleep(200);
     }
     return st;
@@ -302,7 +304,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   const playOrNote = (s) => okMedia(s, 'video') || noteOk(s, /no puede reproducir este video/);
   const vm1 = await myCard(sids[0], 8000); r.VM_normal = vm1; r.VM_normal_se_ve = okMedia(vm1, 'video');
   const vm7 = await myCard(sids[3], 8000); r.VM_audio_se_puede_oir = okMedia(vm7, 'audio');
-  const vm4 = await myCard(sids[2], 8000); r.VM_roto_avisa = noteOk(vm4, /Tu teléfono no puede reproducir este video/);
+  const vm4 = await myCard(sids[2], 8000); r.VM_roto = vm4; r.VM_roto_avisa = noteOk(vm4, /Tu teléfono no puede reproducir este video/);
   const vm2 = await myCard(sids[4], 8000); r.VM_recodificado_se_ve = okMedia(vm2, 'video');
   for (let i = 0; i < phoneCases.length; i++) { const sm = await myCard(sids[5 + i], 8000); r['VM_' + phoneCases[i]] = sm; r['VM_' + phoneCases[i] + '_ok'] = playOrNote(sm); }
   await shot(R, 'VM_mis_estados.png');
@@ -322,7 +324,7 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
     return { pos: (document.getElementById('estado-pos') || {}).textContent || '', cargando: !!document.getElementById('estado-cargando'), tag: m ? m.tagName.toLowerCase() : '',
       vis: !!m && (m.tagName === 'AUDIO' ? m.style.display !== 'none' : getComputedStyle(m).display !== 'none'), src: m ? (m.getAttribute('src') || '').substring(0, 5) : '', error: m && m.error ? m.error.code : null, listo: m ? m.readyState : -1, aviso: note ? note.textContent : '' };
   });
-  const waitView = async (ms) => { let s = null; for (let i = 0; i < ms / 250; i++) { s = await viewState(); if (s && !s.cargando && (s.aviso || (s.vis && (s.listo >= 1 || s.error)))) break; await sleep(250); } await sleep(300); return viewState(); };
+  const waitView = async (ms) => { let s = null; for (let i = 0; i < ms / 250; i++) { s = await viewState(); if (s && !s.cargando && (s.aviso || (s.vis && s.listo >= 1 && !s.error))) break; await sleep(250); } await sleep(300); return viewState(); };
   const next = () => B.evaluate(() => window.__nexoEstGo(0, 1));
   const plan = [['normal', (s) => okMedia(s, 'video')], ['diminuto', (s) => okMedia(s, 'video')], ['roto', (s) => noteOk(s, /Tu teléfono no puede reproducir este video/)],
     ['audio', (s) => okMedia(s, 'audio')], ['recodificado', (s) => okMedia(s, 'video')]].concat(phoneCases.map((k) => [k, playOrNote]));

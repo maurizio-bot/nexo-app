@@ -48,7 +48,7 @@ class UnreadBookTest {
         b.add("nxaaaaaaaa", "Ana", "g1", ""); b.add("nxaaaaaaaa", "Ana", "m2", "")
         assertTrue(b.hasMsg("g1")); assertFalse(b.hasMsg("zz"))
         // SEG-M5b: otro contacto con el mismo id: su aviso no cuenta como el mío ni me lo quita
-        val s = UnreadBook(); assertTrue(s.add("nxaaaa0001", "C", "x1", "tapa")); assertFalse(s.esDe("x1", "nxbbbb0002")); assertTrue(s.esDe("x1", "nxaaaa0001"))
+        val s = UnreadBook(); assertTrue(s.add("nxaaaa0001", "C", "x1", "tapa")); assertFalse(s.esDe("x1", "nxbbbb0002")); assertTrue(s.esDe("x1", "nxaaaa0001")); assertTrue(s.esDe("x1", "")) // por Jump, sin remitente
         assertTrue(s.takeFromOthers("nxbbbb0002", "x1").isEmpty()); assertTrue(s.add("nxbbbb0002", "B", "x1", "")); assertEquals(1, s.get("nxaaaa0001")!!.count)
         assertEquals(listOf("nxaaaaaaaa"), b.takeFromOthers("grabcdefgh", "g1"))
         assertTrue(b.add("grabcdefgh", "Familia", "g1", "Ana: hola"))

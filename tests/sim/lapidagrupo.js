@@ -151,9 +151,10 @@ function installHold(P) {
     for (const p of pasos) c['paso_' + p.name] = await p(m);
     await sleep(500);
     holdB.release(tk);
-    c.entra_s = await waitFor(async () => !!(await byId(B, gid, copiaB(m))), 20000);
+    const deA = async () => (await msgsOf(B, gid)).find((y) => (y.msgId === copiaB(m) || y.msgId === copiaB(m) + '.' + idA) && String(y.senderNexoId).toLowerCase() === idA) || null; // SEG-M5b: si su id ya es de otro, entra con el de aquí
+    c.entra_s = await waitFor(async () => !!(await deA()), 20000);
     await sleep(1200);
-    const x = (await byId(B, gid, copiaB(m))) || {};
+    const x = (await deA()) || {};
     c.eliminado = !!x.deleted; c.contenido = String(x.content || ''); c.lista = String((B.win.bleInterface.groups.get(gid) || {}).lastMessage || '').indexOf(tk) >= 0;
     return c;
   }

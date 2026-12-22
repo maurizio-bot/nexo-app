@@ -49,7 +49,7 @@ class UnreadBook(private val maxSeen: Int = 3000) {
     // SEG-M5b: el aviso de ese id ¿es de [from] (su chat, o el de un grupo)? Uno de OTRO contacto con el mismo id no cuenta
     @Synchronized fun esDe(msgId: String, from: String): Boolean {
         val c = msgChat[msgId] ?: return false
-        return !esNx(c) || c == from.lowercase()
+        return from.isEmpty() || !esNx(c) || c == from.lowercase() // (por Jump no se sabe de quién es: basta el id)
     }
     private fun esNx(c: String) = c.length == 10 && c.startsWith("nx")
 

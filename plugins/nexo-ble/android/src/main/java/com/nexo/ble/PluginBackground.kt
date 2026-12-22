@@ -89,7 +89,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
         // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
         // el otro no veía nunca la ✓✓ de su texto largo hasta que esta app abría.
         val seen = MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)
-        val soloAviso = seen && synchronized(bgOnlyIds) { SeenMsgs.clave(info.from, info.msgId) in bgOnlyIds }
+        val soloAviso = seen && synchronized(bgOnlyIds) { SeenMsgs.esta(bgOnlyIds, info.msgId, info.from) }
         if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) return@postDelayed
         if (info.kind == BgInbox.Kind.MESSAGE) {
             if (!silent && !seen) notifyMessage(ctx, info)

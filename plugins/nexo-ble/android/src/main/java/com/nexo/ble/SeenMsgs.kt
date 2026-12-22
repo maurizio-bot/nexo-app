@@ -29,7 +29,9 @@ object SeenMsgs {
 
     // SEG-M5b: el id lo elige quien manda: «ya está» vale para lo de ESE remitente (lo anotado sin remitente, de antes, sigue valiendo)
     fun clave(from: String, id: String): String = if (from.isEmpty()) id else from.lowercase() + "|" + id
-    fun has(ctx: Context, id: String, from: String): Boolean = has(ctx, clave(from, id)) || has(ctx, id)
+    // Por Jump no se sabe quién manda (from vacío): ahí basta el id, lo haya anotado quien lo haya anotado
+    fun esta(s: Collection<String>, id: String, from: String): Boolean = if (from.isEmpty()) s.any { it == id || it.endsWith("|$id") } else clave(from, id) in s || id in s
+    @Synchronized fun has(ctx: Context, id: String, from: String): Boolean = id.isNotEmpty() && esta(load(ctx), id, from)
 
     @Synchronized
     fun add(ctx: Context, ids: Collection<String>) {
