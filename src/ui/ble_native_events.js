@@ -241,6 +241,7 @@ export const bleNativeEvents = {
           _autoScanRegister(peerUUID);
           _autoScanStart();
         } else if (lostNx && !(typeof self._bleReadyFor === 'function' && self._bleReadyFor(lostNx))) self._markPeerLost(lostNx); // sin otro enlace listo con él: si tiene algo pendiente, se le busca ya
+        if (self.l2Fast) self.l2Fast.sinEnlace(); // F-6: lo que esperaba turno en el canal rápido con él
         if (self.relay) self.relay.onLinkChange();
         _safeDispatchEvent('nexo:ble:deviceDisconnected', { deviceId: deviceId, deviceUUID: peerUUID });
         if (self.isAdvertising) self._kickAdvertising(); // 3203: agrupado (una ráfaga de desconexiones = un solo startAdvertising)

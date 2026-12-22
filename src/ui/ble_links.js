@@ -151,6 +151,7 @@ export const BLE_LINK_METHODS = {
       if (key !== nd && now - (fresh.get(key) || 0) < BLE_DROP_OLD_MS) return; // un enlace recién listo no carga con la soltada de otro
       if (_normId(self._macToNexoId.get(key)) === nx) { self._bleDeadUntil.set(key, until); self._bleDeadStrikes.set(key, { n: n, at: now }); }
     });
+    if (this.l2Fast) this.l2Fast.sinEnlace(); // F-6
     // CAMINOS §6 (apuntado 4, 07-12; btotroenlace.js): el destino lo decide elegir() con el orden de cada tipo (_relinkPorTipo), entre
     // los caminos LISTOS que no estén marcados: internet, Wi-Fi u OTRO enlace Bluetooth del contacto recién listo (antes solo
     // internet/Wi-Fi: lo del enlace muerto quedaba colgado de él con un Bluetooth bueno al lado). Sin otro camino, no se mueve nada.
