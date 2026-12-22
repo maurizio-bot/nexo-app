@@ -151,4 +151,15 @@ class NetBgAcuseTest {
         val b2 = Banco(NetForApp(k), NetChunkSpool(d))
         try { b2.manda(trozo("f", "revive12", 1, 2)); assertTrue(b2.hasta { "revive12" in b2.acuses() }) } finally { b2.fin() }
     }
+
+    /** D-8: un mensaje avisa por onSobre con su sobre entero (de ahí sale el texto); una llamada, por el camino de siempre. */
+    @Test fun elSobreLlegaAlAviso() {
+        val b = Banco(NetForApp(File(tmp(), NetForApp.FILE))); val sobres = CopyOnWriteArrayList<String>()
+        b.bg.onSobre = { nx, _, id, _, _, p -> sobres.add("$nx|$id|" + com.nexo.ble.BgInbox.paqueteDe(p)) }
+        try {
+            b.manda("{\"type\":\"chat\",\"msgId\":\"d8a\",\"payload\":{\"text\":\"E2:a.0.0:b\"}}", "d8a")
+            assertTrue(b.hasta { sobres.isNotEmpty() }, "sin aviso"); assertEquals(listOf("nxaaaaaaaa|d8a|E2:a.0.0:b"), sobres.toList())
+            assertTrue(b.avisos.isEmpty(), "un solo aviso: ${b.avisos}")
+        } finally { b.fin() }
+    }
 }

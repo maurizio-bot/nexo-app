@@ -160,7 +160,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 val name = if (info.from.isEmpty()) "Nexbeat" else (NetBgHome.peek()?.nameOf(info.from) ?: "Nexbeat")
                 if (info.call || info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, name, info.video, info.msgId); return }
                 if (info.from.isEmpty()) { MsgNotifier.get(ctx).message("nexo_jump", "Nexbeat", info.msgId, "", true); return }
-                NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app") { NetBgHome.groupNameOf(ctx, it) }
+                NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app", paquete = info.paquete) { NetBgHome.groupNameOf(ctx, it) }
             } catch (e: Throwable) { nlog(ctx, "WARN", "aviso sin poner (${e.javaClass.simpleName})") }
         }
         override fun callVia(info: BgInbox.Info, link: String, reply: (String) -> Unit) = CallReject.cameFrom(info.from, info.msgId, me, link) { handler.post { reply(it) } } // las colas de envío solo se tocan en este hilo

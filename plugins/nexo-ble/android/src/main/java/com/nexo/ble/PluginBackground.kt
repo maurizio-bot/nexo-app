@@ -373,7 +373,7 @@ internal fun NexoBlePlugin.netBg(): NetBg = NetBgHome.get(appCtx ?: context)
 
 // Lo que NetBg oyó con la app viva (abierta, en segundo plano o cerrada con el proceso vivo). El aviso, con las mismas reglas y textos
 // que sin la app: NetBgHome.notifyMessage (antes estaba aquí dentro).
-internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean) {
+internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, paquete: String = "") {
     // Ronda 2774 (el dueño: con la pantalla apagada no llegan por Wi-Fi/internet): al recibir por internet en segundo
     // plano se renueva el wakelock (rxWake), igual que por Bluetooth y Wi-Fi, para que dé tiempo a avisar antes de que
     // el teléfono vuelva a dormir.
@@ -382,7 +382,7 @@ internal fun NexoBlePlugin.netBgOnMessage(nx: String, name: String, msgId: Strin
     // BgNotifyPolicy): lo está leyendo y la app lo muestra al volver. Pasado ese margen (pantalla apagada) avisa como siempre.
     // Las llamadas suenan igual (perder una es peor que un aviso de más; la app no la duplica).
     val silent = !closedMode && BgNotifyPolicy.silentFor(activeChatNx, nx, group, System.currentTimeMillis() - bgSinceMs)
-    NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, isCall, group, video, silent) { groupName(it) }
+    NetBgHome.notifyMessage(appCtx ?: context, nx, name, msgId, isCall, group, video, silent, paquete = paquete) { groupName(it) }
 }
 
 // 3190: el aviso de una solicitud de contacto (con su freno) está en NetBgHome.requestNotify (3192: también sin la app)
@@ -604,8 +604,9 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
-        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); if (!moveFrozen) NetBgHome.saveAviso(appCtx ?: context, atRest(), it) } // F-72
-        call.resolve(JSObject().put("chats", m.size).put("blocked", b.size))
+        var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar
+        AvisoTexto.fromApp(call.getObject("avisos"))?.let { AvisoTexto.set(it); MsgNotifier.get(appCtx ?: context).book.ocultar(AvisoTexto::oculto); avisos = !moveFrozen && NetBgHome.saveAviso(appCtx ?: context, atRest(), it) }
+        call.resolve(JSObject().put("chats", m.size).put("blocked", b.size).put("avisos", avisos))
     } catch (e: Exception) { call.reject("lista de silenciados ilegible") }
 }
 

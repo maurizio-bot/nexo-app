@@ -42,6 +42,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3690 (22-12-2026)
+- Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».
+- Si ocultas el texto de un chat o usas el bloqueo de la app, el aviso sigue sin mostrarlo.
+
 ### APK 3688 (22-12-2026)
 - Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
 - Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
