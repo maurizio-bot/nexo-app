@@ -388,7 +388,7 @@ export class NetLink {
     return this.online() && this._netContacts().some(function(c) { return _nid(c.nexoId || c.deviceUUID) === nx; });
   }
 
-  async _onEvent(ev) {
+  async _onEvent(ev, src) { // src (F-25): el relé que lo entregó, si vino de uno
     if (!ev || typeof ev.id !== 'string' || this.seen.has(ev.id)) return;
     if (!netEventValid(ev)) { this._badSig = (this._badSig || 0) + 1; if (this._badSig <= 3 || this._badSig % 50 === 0) console.warn('[NET] Evento con id o firma inválidos: descartado (' + this._badSig + ')'); return; }
     this.seen.set(ev.id, Date.now());
@@ -398,7 +398,7 @@ export class NetLink {
     var p = (ev.tags || []).filter(function(t) { return t && t[0] === 'p'; }).map(function(t) { return t[1]; });
     var nx = null;
     for (var i = 0; i < p.length && !nx; i++) nx = this.inTags.get(p[i]) || null;
-    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev, this.grpTagFrom ? this.grpTagFrom.get(p[gi - 1]) : ''); return; } } // 06-12: sobre de un grupo mío
+    if (!nx && this.grpTags) { var gid0 = null; for (var gi = 0; gi < p.length && !gid0; gi++) gid0 = this.grpTags.get(p[gi]) || null; if (gid0) { await this._onGrpEv(gid0, ev, this.grpTagFrom ? this.grpTagFrom.get(p[gi - 1]) : '', src); return; } } // 06-12: sobre de un grupo mío
     if (!nx) {
       // Alta por ID (ronda 2779): ¿va dirigido a mi buzón de solicitudes? (req = me quieren agregar; acc = aceptaron la mía)
       if (p.some(function(x) { return self._isReqTag(x); })) await this._onReq(ev.content);
@@ -410,8 +410,7 @@ export class NetLink {
     // reenvía un sobre cambiándole la fecha— podía ponerlo en el futuro y envenenar lastSeen → el filtro `since` saltaba
     // al futuro y el teléfono dejaba de recibir CUALQUIER mensaje por internet, para siempre. Se acota a «ahora» (igual
     // que el Estado con fecha futura, EST1).
-    var at = Math.min((Number(ev.created_at) || 0) * 1000, Date.now());
-    if (at > (this.state.lastSeen || 0)) { this.state.lastSeen = at; this._saveState(); }
+    this._seenEv(src, ev); // F-25: sube la marca común y la del relé que lo entregó (net_relays.js), siempre acotada a «ahora»
     this._deliver(nx, o);
   }
 
