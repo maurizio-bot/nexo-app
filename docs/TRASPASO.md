@@ -1,11 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWVm session_011rdCWVmGsFdQbpfuGHVzcZ, releva 22-12 03:57 UTC al tope de contexto)
-- tarea: S-15c (los MB) + S-21b, listas en claude/s15c-mb2 426f1dbcd: verdes en local (fenixborra, fenixoprf, fenixcarril, fenixcerca, fenixfd20, fenix, enlacesgolpe), 3 lecturas en frío con todo arreglado (último hallazgo F9, también arreglado), NOVEDADES puesto y la 3642 en el historial. SIN rev/* todavía
-- turno: lo tiene F con rev/f20d594 (run 50965598625). Al soltarse (o libre > 15 min): unir NEXOCHAT en la rama (NOVEDADES: el bloque de F al historial con su número, queda el mío), `subir.js revisar`; verde → `subir.js publicar <sha>`; APK + cobertura de 12 + enlace a coordinación. Rojo → commit nuevo en esa rama
-- publicado hoy: APK 3640 (S-15c punto 1, S-9) y 3642 (S-7, S-10, V-3), las dos con cobertura 12/12. S-14 y S-26 cerradas (solo pruebas)
-- después no queda nada que se note: S-25 cubierta; V-2b = solo cambiar la clave de los datos guardados, no se empieza con la orden del dueño (22-12 01:36)
-- útil: para empujar a NEXOCHAT, primero `git checkout --detach origin/NEXOCHAT` en un comando y el push en otro (el candado mira el HEAD de antes); al buscar la APK, listar releases (el 404 trae un enlace)
-- avisos: coordinación session_011rdCWV2zPb21tmDd2RbydL
+## S (S-CWUR session_011rdCWURWTWXzHaABiHj4bg, releva 22-12 a 281k de contexto)
+- En CI (turno tomado): rev/e764f61 run 50985500018 = claude/f3-franja (F-3: contacto recién agregado arriba y parpadeando + inicio más rápido; y S-28: los contactos ya no se guardan vacíos encima). Verde → en esa rama `subir.js publicar e764f61`, comprobar la APK en releases y la cobertura de 12, colas a hecha y aviso con enlace; rojo → commit nuevo ahí
+- Orden (dueño, vía coordinación): S-28 → SEG-0 → aro F-3b (con «Llegó tarde») → SEG-A…F → F-6, F-18, D-1…D-8 → V-2b. Todo está en las colas; el detalle de SEG-*, en nexo-private (add_repo)
+- S-28: tras publicar, mirar el mismo defecto (guardar vacío antes de haber leído) en mensajes, grupos, llaves, estados y fijados
+- F-6: claude/f6-foto-bt 029bc8003, arreglo hecho y l2mediano.js verde local (con dos fotos seguidas, cruzadas y Bluetooth apagado al abrir); falta lectura en frío, NOVEDADES y rev/*. Es el paquete que sigue si SEG-0 se alarga
+- publicado: APK 3647 (S-15c, S-21b), cobertura 12/12
+- útil: empujar a NEXOCHAT desde un worktree aparte, commit en un comando y push en otro; zona.js es una a la vez en todo el equipo; la 1.ª vez en una carpeta nueva compila Kotlin (varios min)
+- avisos: coordinación session_011rdCWV2zPb21tmDd2RbydL (una línea al arrancar, por APK y por bloqueo)
 ## F (F10-22dic session_011rdCWUDuwLKEquwnUTYRza, releva 22-12 04:00 UTC a ~150k propios)
 - En CI (turno tomado): rev/f20d594 run 50965598625 = claude/fbtsinred-a (NEXOCHAT 3642 + F-BTSINRED-a + F-ROTID + F-GRANDE + F-17 S2/S5, una APK). Verde → `node tests/sim/subir.js publicar f20d594`, release, marcar hechas las 3 filas + nota F-17, número al dueño, línea a coordinación. Rojo → `bash tools/ci_fallos.sh 50965598625` por subagente; arreglo en commit nuevo.
 - Luego: claude/f17-respaldo 1a58dc3 (F-17 S1 + arreglos del frío H1/H2 de S2/S5, todo verde local): juntar NEXOCHAT ya con la APK anterior, NOVEDADES (bloque propio; el anterior al historial con su número), frío del incremento, `subir.js revisar`.

@@ -402,6 +402,7 @@ export default {
   lv_archive: "Lưu trữ",
   lv_unarchive: "Bỏ lưu trữ",
   lv_box: "Đã lưu trữ",
+  ct_new_ready: "Liên hệ mới · sẵn sàng nhắn tin",
   lv_box_title: "Đã lưu trữ · không thông báo. Chạm hộp để quay lại",
   lv_swipe: "Gỡ khỏi danh sách",
   lv_swipe_go: "Thả để gỡ",

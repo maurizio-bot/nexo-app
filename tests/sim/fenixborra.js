@@ -155,6 +155,89 @@ const { importSrc } = require('./srcmod');
   for (const g of d.f.msgs.segs.filter((x) => !x.med)) { try { (await d.f._segOpen(keys, g.blob, g.id)).items.forEach((x) => { veces[x.m.msgId] = (veces[x.m.msgId] || 0) + 1; }); } catch (e) { /* no abre */ } }
   ok('A4_sin_repetir', Object.keys(veces).length === 66 && Object.values(veces).every((v) => v === 1), JSON.stringify({ distintos: Object.keys(veces).length, repetidos: Object.values(veces).filter((v) => v > 1).length }));
 
+  // ── M: los MB del dueño (52,7 y 55,5 MB en un día, todo por Wi-Fi) ── él guarda hasta 30 MB de fotos y audios y cada guardián solo 20 por
+  // contacto: el guardián tiraba lo más viejo, en la prueba diaria decía que le faltaba, se le mandaba otra vez y lo volvía a tirar, cada día.
+  // Y con el guardián solo por Wi-Fi o internet (sin enlace Bluetooth, _readyDevice nulo) la prueba diaria no se le mandaba nunca: a los 7 días se le
+  // daba por perdido y se le mandaba TODO otra vez. Guardianes de verdad (su _onSeg con el tope y su _onPing), con los topes a escala
+  global.NEXO_FENIX_TEST = { medMax: 30000, nodeMedCap: 20000 };
+  Date.now = () => (clock += 1); // el reloj avanza (cada foto con su hora, como en el teléfono)
+  d = await montar(0);
+  for (const g of G.slice(2)) await d.borrar(g);
+  const nodos = {};
+  G.slice(0, 2).forEach((g) => { const n = F.createFenix({ localNexoId: g, _foreground: false, getBLEContacts: () => [{ nexoId: ME, publicKey: 'pk', proto: 2, fx: 3 }] });
+    n.store = { owners: {}, segs: {}, media: {} }; n._saveStore = async () => {}; n._opPing = async () => null; nodos[g] = n; });
+  let bytes = 0; const enviar = d.ble.ackSystem.sendFile;
+  d.ble.ackSystem.sendFile = async (dev, id, b64, o) => { const p = JSON.parse(Buffer.from(b64, 'base64').toString()), nx = String(dev).replace(/^[a-z]+:/, ''); if (p.k === 'seg') { bytes += b64.length; await nodos[nx]._onSeg(p, ME); } return enviar(dev, id, b64, o); };
+  d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp' && nodos[nx]) { nodos[nx]._ctl = (x, out) => { d.f._onPong(out, nx, false).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); }; nodos[nx]._onPing(m, ME, dev).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); } };
+  for (let i = 0; i < 26; i++) d.hist[G[0]].push(d.msg('f' + i, clock - (30 - i) * 60000, { content: '', attachmentType: 'image', attachmentPayload: 'A'.repeat(500), attachmentMeta: { name: i + '.jpg', mime: 'image/jpeg', size: 375 } }));
+  await d.vueltas(110);
+  const meds = () => d.f.msgs.segs.filter((g) => g.med), pesan = meds().reduce((a, g) => a + g.size, 0);
+  r.M_medios = meds().length; r.M_pesan = pesan;
+  d.f.cfg.medMax = pesan; const tope = Math.floor(pesan * 2 / 3); G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = tope; }); d.f.cfg.nodeMedCap = tope;
+  d.hist[G[0]].push(d.msg('fnueva', clock, { content: '', attachmentType: 'image', attachmentPayload: 'B'.repeat(500), attachmentMeta: { name: 'n.jpg', mime: 'image/jpeg', size: 375 } }));
+  await d.vueltas(24 * 4); // se asienta (el cambio de tope se nota en la prueba diaria)
+  bytes = 0; r.M_dias = []; const van = {}; const e2 = d.ble.ackSystem.sendFile; d.ble.ackSystem.sendFile = async (dev, id, b, o) => { if (/^fxs_/.test(id)) van[id.split('_')[1]] = (van[id.split('_')[1]] || 0) + 1; return e2(dev, id, b, o); };
+for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.push(bytes - b0); } // 10 días: más que el plazo de «perdido» (7)
+  ok('M1_en_calma_no_reenvia_nada', meds().length > 10 && bytes === 0, 'por día=' + r.M_dias.join(',') + ' medios=' + meds().length);
+  const nueva = meds().slice().sort((a, b) => b.ts - a.ts)[0];
+  ok('M2_lo_mas_nuevo_si_esta_guardado', G.slice(0, 2).every((g) => !!(nodos[g].store.segs[ME] || {})[nueva.id]) && G.slice(0, 2).every((g) => Object.keys(nodos[g].store.segs[ME]).filter((id) => /^d/.test(id)).length >= 10), JSON.stringify(G.slice(0, 2).map((g) => Object.keys((nodos[g].store.segs || {})[ME] || {}).length)));
+  delete global.NEXO_FENIX_TEST;
+  // M3: más de 500 piezas (muchas notas de voz): el guardián solo mira 500 por prueba; la prueba no cuadraba nunca y se mandaba todo cada día
+  d.f.cfg.medMax = d.f.cfg.nodeMedCap = 1e9; G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = 1e9; });
+  for (let i = 0; i < 600; i++) { const m = d.msg('v' + i, clock - (700 - i) * 60000, { content: '', attachmentType: 'audio', attachmentPayload: 'CCCCCCCC', attachmentMeta: { name: i + '.webm', mime: 'audio/webm', size: 6 } }); d.hist[G[0]].push(m); await d.f._newMed(G[0], m); }
+  for (const g of meds()) for (const nx of G.slice(0, 2)) if (!(g.holders[nx] || {}).ok) { await nodos[nx]._onSeg({ v: 1, k: 'seg', o: ME, id: g.id, ts: g.ts, med: 1, bh: g.bh, blob: files.get(g.ref) }, ME); g.holders[nx] = { at: clock, ok: true, proofAt: clock }; }
+  await d.vueltas(24); bytes = 0; await d.vueltas(24 * 9); // más que el plazo de «perdido»
+  ok('M3_mas_de_500_piezas_tampoco', meds().length > 600 && bytes === 0, 'bytes=' + bytes + ' medios=' + meds().length);
+
+  // M4: entre la prueba y su respuesta (por internet puede tardar) sale un medio de la lista y otro se re-cifra: los demás no se reenvían
+  const envM4 = d.f._ctlSigned; let cambia = true;
+  d.f._ctlSigned = (dev, nx, m) => { if (cambia && m && m.type === 'fp') { cambia = false; const l = meds(); d.f.msgs.segs.splice(d.f.msgs.segs.indexOf(l[0]), 1); const nb = 'AAAA' + files.get(l[1].ref).slice(4); files.set(l[1].ref, nb); l[1].bh = nodeCrypto.createHash('sha256').update(nb).digest('hex'); d.f._segVieja(l[1], ['*']); } return envM4(dev, nx, m); };
+  bytes = 0; Object.keys(van).forEach((k) => delete van[k]); await d.vueltas(48); d.f._ctlSigned = envM4;
+  ok('M4_un_cambio_a_mitad_no_reenvia_los_demas', !cambia && Object.keys(van).length <= 1, 'reenviados=' + Object.keys(van).length);
+  // M5: app recién abierta y sin Bluetooth: el saludo de internet (sellado para la pareja) basta para saber que tiene Fénix y seguir probando
+  const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js');
+  global.vaultLoadContacts = () => [{ nexoId: G[0], publicKey: 'pk', proto: 2, fx: 3 }]; global.vaultSaveContacts = () => {};
+  d.f.peers.clear(); d.f.levels.clear();
+  const kb = Object.assign({}, BLE_KEY_METHODS, { fenix: d.f, _noteMediaCaps() {} });
+  kb._noteNetCaps(G[0], 3, '', 0); kb._noteNetCaps(G[4], 3, '', 0);
+  ok('M5_saludo_de_internet_basta', d.f.peers.has(G[0]) && d.f.levels.get(G[0]) === 3 && !d.f.peers.has(G[4]), JSON.stringify([...d.f.peers]));
+  // M6: probar por internet no le quita el turno a la prueba en persona (por Bluetooth: devuelve los intentos del PIN)
+  const fps = []; d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp') fps.push(dev); };
+  d.f.peers.add(G[0]); d.f.peers.add(G[1]); d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = d.f.state.nodes[G[0]].lastPingBt = 0;
+  await d.vueltas(1); const porRed = fps.length;
+  d.f._readyDevice = (nx) => (nx === G[0] ? 'aa:bb:cc:dd:ee:ff' : null); await d.vueltas(1);
+  ok('M6_en_persona_tiene_su_turno', porRed >= 1 && fps.includes('aa:bb:cc:dd:ee:ff'), JSON.stringify(fps));
+  // M7: por internet el guardián no devuelve los intentos del PIN ni rota la llave (solo en persona), pero sí dice qué llave tiene (M7b: si ya no
+  // sirve, el dueño se entera aunque no se vean por Bluetooth; fenixpin24 S1, S2 y S6 lo miden con la llave de verdad)
+  let toca = 0; const n7 = nodos[G[0]]; n7.oprfNivel = () => 2; n7._opPing = async (_de, enPersona) => { if (enPersona) toca++; return 'k7'; }; let ult7 = null; n7._ctl = (_d, o) => { ult7 = o; }; n7.store.owners[ME] = { ep: 1, share: 's', bh: 'b' };
+  await n7._onPing({ n: 'x' }, ME, 'net:' + ME); const t7 = toca, oq7 = ult7 && ult7.oq; await n7._onPing({ n: 'x' }, ME, 'aa:bb:cc:dd:ee:ff');
+  ok('M7_llave_del_pin_solo_en_persona', t7 === 0 && toca === 1, 'red=' + t7 + ' bt=' + toca);
+  ok('M7b_por_internet_dice_su_llave', oq7 === 'k7', JSON.stringify(ult7));
+
+  // M8: una prueba mandada por la red y repetida por Bluetooth (quien la capture) no pasa por «en persona»: lo dice su propio número, firmado
+  const porRedN = []; d.f._readyDevice = () => null; d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp') porRedN.push(m); };
+  d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = 0; await d.vueltas(1); toca = 0;
+  if (porRedN[0]) await n7._onPing(porRedN[0], ME, 'aa:bb:cc:dd:ee:ff');
+  ok('M8_repetida_por_bluetooth_no_es_en_persona', porRedN.length > 0 && toca === 0, 'pruebas=' + porRedN.length + ' tocadas=' + toca);
+  // M9: app reabierta y solo el mismo Wi-Fi (sin saludo de internet ni Bluetooth): basta con lo que ya se sabe de ese contacto
+  d.f.peers.clear(); d.f.levels.clear(); porRedN.length = 0; const dA = d.f._devArchivo; d.f._devArchivo = (nx) => (dA(nx) ? 'lan:' + nx : null);
+  d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = 0; await d.vueltas(1);
+  ok('M9_solo_wifi_tras_reabrir', porRedN.length > 0, 'pruebas=' + porRedN.length);
+  // M10: lo que está por entregarse no entra en la prueba (con otra versión en el guardián no cuadraba y se mandaba todo)
+  const g10 = d.f.msgs.segs.find((g) => g.holders[G[0]] && g.holders[G[0]].ok); g10.holders[G[0]].ok = false; delete g10.kv;
+  ok('M10_lo_pendiente_no_se_pregunta', !!g10 && !d.f._segsPrueba(G[0]).includes(g10));
+  // M11: «tu llave del PIN ya no está» por la red (por el Wi-Fi local alguien en medio puede cambiarlo) no baja el PIN a «sin el guardián»: el dueño
+  // conserva su alta y le pregunta en persona en cuanto se vean; por Bluetooth sí la da por perdida y la rehace
+  const op11 = { g: G[0], x: 'ab'.repeat(32), kid: '0123456789abcdef', at: clock }, pz11 = d.f.pz; d.f.pz = Object.assign({}, pz11, { op: op11 }); d.f._savePin = async () => {};
+  const responde = async (n, dev) => { d.f.pings.set(n, { nx: G[0], idx: d.f.state.nodes[G[0]].idx, at: clock }); d.f.handle({ type: 'fo', from: G[0], n, oq: '' }, dev); for (let i = 0; i < 200 && d.f.pings.has(n); i++) await new Promise((z) => setImmediate(z)); await new Promise((z) => setTimeout(z, 20)); };
+  { const nd = d.f.state.nodes[G[0]]; nd.lastPingBt = nd.lastPing = nd.lastProof = clock; } await responde('red:' + 'a1'.repeat(12), 'lan:' + G[0]);
+  ok('M11_por_la_red_no_baja_el_pin', !!d.f.pz.op && d.f.pz.op.kid === op11.kid, JSON.stringify(d.f.pz.op || null));
+  ok('M11_le_toca_prueba_en_persona', d.f._tocaPrueba(d.f.state.nodes[G[0]], 'aa:bb:cc:dd:ee:ff', clock) === true, 'lastPingBt=' + d.f.state.nodes[G[0]].lastPingBt);
+  d.f.pz.op = op11; await responde('red:' + 'b2'.repeat(12), 'aa:bb:cc:dd:ee:ff');
+  ok('M11_numero_de_la_red_por_bluetooth_tampoco', !!d.f.pz.op, JSON.stringify(d.f.pz.op || null));
+  d.f.pz.op = op11; await responde('c3'.repeat(12), 'aa:bb:cc:dd:ee:ff');
+  ok('M11_en_persona_si_la_rehace', !d.f.pz.op, JSON.stringify(d.f.pz.op || null)); d.f.pz = pz11;
+
   Date.now = realNow;
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
