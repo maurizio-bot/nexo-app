@@ -220,13 +220,17 @@ if (modo === 'revisar' || modo === 'previa') {
   // FOCO 23 · 3 y (e) (dueño 20-12, «nada se prueba dos veces»): un árbol con CI verde, en curso o rojo en rev/* no se relanza (tests/sim/relanzar.js)
   (async () => {
     let runs = []; try { runs = await require('./relanzar').runsMismoArbol(ROOT, 40, SC.runsGh(REPO)); } catch (e) { no('no pude preguntar a GitHub si este árbol ya se probó (' + (e.message || '').split('\n')[0] + ')'); }
-    const RLZ = require('./relanzar'), d = require('./relanzar').decidir(runs); if (!d.ok) no(d.motivo);
+    const RLZ = require('./relanzar'), gh = (u) => require('child_process').execSync("gh api '" + u + "'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000, maxBuffer: 1 << 28 });
+    const io = { runsDe: SC.runsGh(REPO), jobsDe: async (id) => JSON.parse(gh('repos/' + REPO + '/actions/runs/' + id + '/jobs?per_page=100')).jobs || [],
+      logDe: async (j) => { try { return gh('repos/' + REPO + '/actions/jobs/' + j + '/logs'); } catch (e) { return ''; } }, ciSrc: fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8') };
+    // Dueño 22-12: este árbol en rojo se repite solo si desde ese rojo se corrigieron los archivos de TODAS sus pruebas rojas (sin datos, niega)
+    let rojo = null, cambiados0 = [];
+    try { rojo = await RLZ.rojoPrevio(SC.mismosArbol(ROOT, 40).shas, io); if (rojo) cambiados0 = sh('git diff --name-only ' + rojo.sha + '..HEAD').split('\n').filter(Boolean); } catch (e) { rojo = null; }
+    const d = require('./relanzar').decidir(runs, rojo, cambiados0); if (!d.ok) no(d.motivo);
     // FOCO 23 · 4 (e2): tras un rev rojo de esta rama, el commit nuevo tiene que tocar lo que ejecutan las pruebas rojas (sin datos, no niega)
     try {
-      const gh = (u) => require('child_process').execSync("gh api '" + u + "'", { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 60000, maxBuffer: 1 << 28 });
       const shas = sh('git rev-list --first-parent --max-count=40 origin/NEXOCHAT..HEAD~1 2>/dev/null || true').split('\n').filter(Boolean);
-      const rp = await RLZ.rojoPrevio(shas, { runsDe: SC.runsGh(REPO), jobsDe: async (id) => JSON.parse(gh('repos/' + REPO + '/actions/runs/' + id + '/jobs?per_page=100')).jobs || [],
-        logDe: async (j) => { try { return gh('repos/' + REPO + '/actions/jobs/' + j + '/logs'); } catch (e) { return ''; } }, ciSrc: fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8') });
+      const rp = await RLZ.rojoPrevio(shas, io);
       if (rp && rp.rojas.length) {
         const mp = require('./cobertura_baja').baja(), cambiados = sh('git diff --name-only ' + rp.sha + '..HEAD').split('\n').filter(Boolean);
         const t = RLZ.tocaRojo(rp.rojas, cambiados, mp && mp.mapa, (p) => fs.readFileSync(path.join(__dirname, p), 'utf8')); if (!t.ok) no(t.motivo + ' [rojo ' + rp.sha.slice(0, 7) + ' #' + rp.run + ']');

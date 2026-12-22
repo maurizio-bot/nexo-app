@@ -1,1 +1,1 @@
-claude/seg-m5b-m3b rev/5677933 2026-12-22T18:58:01.395Z
+claude/paquete-f36-f73 rev/5886fc2 2026-12-22T19:27:06.466Z
