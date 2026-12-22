@@ -3,7 +3,7 @@
 - En CI (turno tomado): rev/e764f61 run 50985500018 = claude/f3-franja (F-3: contacto recién agregado arriba y parpadeando + inicio más rápido; y S-28: los contactos ya no se guardan vacíos encima). Verde → en esa rama `subir.js publicar e764f61`, comprobar la APK en releases y la cobertura de 12, colas a hecha y aviso con enlace; rojo → commit nuevo ahí
 - Orden (dueño, vía coordinación): S-28 → SEG-0 → aro F-3b (con «Llegó tarde») → SEG-A…F → F-6, F-18, D-1…D-8 → V-2b. Todo está en las colas; el detalle de SEG-*, en nexo-private (add_repo)
 - S-28: tras publicar, mirar el mismo defecto (guardar vacío antes de haber leído) en mensajes, grupos, llaves, estados y fijados
-- F-6 a medias: claude/f6-foto-bt (rojas + l2_fast.js con turno en el canal); la prueba l2mediano.js tarda ~5 min
+- F-6: claude/f6-foto-bt 029bc8003, arreglo hecho y l2mediano.js verde local (con dos fotos seguidas, cruzadas y Bluetooth apagado al abrir); falta lectura en frío, NOVEDADES y rev/*. Es el paquete que sigue si SEG-0 se alarga
 - publicado: APK 3647 (S-15c, S-21b), cobertura 12/12
 - útil: empujar a NEXOCHAT desde un worktree aparte, commit en un comando y push en otro; zona.js es una a la vez en todo el equipo; la 1.ª vez en una carpeta nueva compila Kotlin (varios min)
 - avisos: coordinación session_011rdCWV2zPb21tmDd2RbydL (una línea al arrancar, por APK y por bloqueo)
