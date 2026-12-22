@@ -290,9 +290,10 @@ export const BLE_OUTBOX_METHODS = {
     var items = [], seen = {}, broke = false, files = 0;
     var add = function(it) {
       if (!it) { broke = true; return; }  // no se pudo armar (clave aún no lista…): esta vuelta no se toca la lista del nativo
+      if (!it.skip && grp[it.id]) { if (deGrupo.length < OUT_MAX) deGrupo.push(it); return; }
       if (!it.skip && !seen[it.id] && items.length < OUT_MAX) { seen[it.id] = 1; items.push(it); }
     };
-    var work = Promise.resolve();
+    var work = Promise.resolve(), grp = {}, deGrupo = []; // F-66: las copias de grupo, al final: un grupo grande no deja fuera los textos 1 a 1 (tope OUT_MAX)
     var netNx = {}, cand = {}, pubs = {}, seek = {}, tNow = Date.now();
     // 3269: cualquier contacto con clave (no solo los de internet): por Bluetooth el nativo no necesita nada más; por internet solo
     // sube lo de quienes tienen secreto de pareja (los demás esperan en la bandeja)
@@ -329,7 +330,7 @@ export const BLE_OUTBOX_METHODS = {
             if (self._quietOut && self._quietOut.has(id)) return;
             any = true;
             var gid = m.hidden === true ? outboxGrpOf(m) : ''; // F-66: el grupo va por fuera del sobre (_chatEnv), también tras reabrir la app
-            if (gid) { self._groupOut = self._groupOut || new Map(); if (!self._groupOut.has(id)) self._groupOut.set(id, gid); }
+            if (gid) { self._groupOut = self._groupOut || new Map(); if (!self._groupOut.has(id)) self._groupOut.set(id, gid); if (self._groupOut.size > 500) self._groupOut.delete(self._groupOut.keys().next().value); grp[id] = 1; }
             chain = chain.then(function() { return self._outboxItem(nx, id, m.content || m.text || '', m.seq, m.timestamp, null); }).then(add);
           });
           if (!any && self._outboxNx) self._outboxNx.delete(nx);
@@ -338,6 +339,7 @@ export const BLE_OUTBOX_METHODS = {
       });
     });
     return work.then(function() {
+      deGrupo.forEach(function(it) { if (items.length < OUT_MAX && !seen[it.id]) { seen[it.id] = 1; items.push(it); } });
       if (broke) { // se reintenta con calma (2 s, 4 s… hasta 1 min; 8 veces): la próxima vez que la app se oculte se vuelve a intentar igual
         self._outboxRetry();
         return items.length;
