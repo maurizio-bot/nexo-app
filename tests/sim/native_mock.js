@@ -507,6 +507,7 @@ class NativePhone {
   setAppActive(active) {
     if (!active && this.appActive !== false) this.bgSince = Date.now(); // Kotlin 3086 (bgSinceMs)
     this.appActive = !!active;
+    if (active) this._frozenDeliver();
     if (this.opts.appStateEvents) this.emit('onAppStateChange', { isActive: !!active });
   }
 
@@ -1006,6 +1007,25 @@ class NativePhone {
     if (!ok) { this.stats.sealRejected = (this.stats.sealRejected || 0) + 1; this._remLog('WARN', 'BG', 'Mensaje que dice ser de ' + from + ' sin su sello de pareja: descartado'); }
     return ok;
   }
+  // F-65 (Kotlin frozenKeep/frozenDeliver, por Wi-Fi): se guarda ANTES de la ✓✓ solo si el Kotlin lo hace (se lee de él: sin eso, el gemelo
+  // probaría un nativo que no existe). Vuelve a la app al estar a la vista o al abrirse otra vez (load).
+  static lanGuarda() {
+    if (NativePhone._lanGuarda === undefined) {
+      const kt = require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8');
+      const l = kt.split('\n').filter((x) => /sendDeliveredAckLan\(lanNx/.test(x));
+      NativePhone._lanGuarda = l.length === 2 && l.every((x) => /frozenKeep\("lan:\$/.test(x));
+    }
+    return NativePhone._lanGuarda;
+  }
+  _frozenKeep(dev, json) {
+    if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
+    return true;
+  }
+  _frozenDeliver() {
+    if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
+    const box = this.bgInbox; this.bgInbox = [];
+    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }));
+  }
   _bgNotify(json, fromAddress, lanNx) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
@@ -1017,7 +1037,7 @@ class NativePhone {
       if (info.kind === 'MESSAGE' && !info.call && process.env.NEXO_OLD_QUIETACK !== '1') this._uptimeTimeout(() => {
         if (this.appActive !== false || this.closedMode) return;
         if (fromAddress) this._sendDeliveredAck(fromAddress, info);
-        else if (lanNx) this._sendDeliveredAckLan(lanNx, info);
+        else if (lanNx && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);
       }, 4000);
       return;
     }
@@ -1043,7 +1063,7 @@ class NativePhone {
         // también la confirmación de ENTREGA firmada, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
         // 3016: si llegó por Wi-Fi local (lanNx), la confirmación vuelve por esa misma conexión Wi-Fi
         if (fromAddress) this._sendDeliveredAck(fromAddress, info);
-        else if (lanNx && !process.env.NEXO_OLD_LANACK) this._sendDeliveredAckLan(lanNx, info);   // contraprueba: NEXO_OLD_LANACK=1 (nativo ≤ 3015)
+        else if (lanNx && !process.env.NEXO_OLD_LANACK && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);   // contraprueba: NEXO_OLD_LANACK=1 (nativo ≤ 3015)
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
