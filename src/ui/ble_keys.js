@@ -598,7 +598,9 @@ export const BLE_KEY_METHODS = {
   },
   // S-7: se acabó la espera (aceptada, verificada o agregada de cerca): lo pendiente sale ya, una vez
   _netHoldOff(nx) {
-    var held = (this._held || []).filter(function(h) { return h.nx === nx; }); // lo que llegó con esa clave mientras estuvo rechazada
+    // lo que llegó con esa clave mientras estuvo rechazada; con OTRA clave aún sin aceptar no se suelta nada (podría ser de un impostor)
+    var otra = _getBLEContacts().some(function(c) { return c.pendingKey && _normId(c.nexoId || c.deviceUUID) === nx; });
+    var held = otra ? [] : (this._held || []).filter(function(h) { return h.nx === nx; });
     if (held.length) { this._held = this._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
     if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0);
   },

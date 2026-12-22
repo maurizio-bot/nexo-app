@@ -177,7 +177,10 @@ export const netPres = {
     // S-10: al bloquear, su boleto del toque se retira igual que al borrar (seguía pudiendo despertar este teléfono); al desbloquear recibe otro
     window.addEventListener('nexo:block', function(e) {
       var d = (e && e.detail) || {};
-      if (d.blocked && typeof self.wakeRevoke === 'function') { try { self.wakeRevoke(d.id); } catch (eB) {} }
+      if (!d.blocked || typeof self.wakeRevoke !== 'function') return;
+      try { self.wakeRevoke(d.id); } catch (eB) {}
+      var pk = self.ble && self.ble._outboxPk; // lo ya preparado para él llevaba el boleto retirado: se prepara de nuevo si se desbloquea
+      if (pk && typeof pk.forEach === 'function') pk.forEach(function(it, id) { if (it && _nid(it.nx) === _nid(d.id)) pk.delete(id); });
     });
   },
   // Del latido: a la vista, uno cada 100 s
