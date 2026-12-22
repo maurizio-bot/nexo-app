@@ -15,7 +15,8 @@ private fun NexoBlePlugin.trozosCerrada(): TrozosBt = cerrada.de(this) {
         manda = { dev, json -> sendChunkedOrSingle(normalizeMac(dev), dev, json) },
         entero = { dev, info -> sendDeliveredAck(dev, info) },
         luego = hilo::luego,
-        log = { nivel, msg -> NexoBlePlugin.nativeLogShared?.add(nivel, "BT_CERRADA", msg) }
+        log = { nivel, msg -> NexoBlePlugin.nativeLogShared?.add(nivel, "BT_CERRADA", msg) },
+        vez = buzon::vez
     )
 }
 /** true = era un trozo y quedó atendido (guardado o contestado); false = sigue como antes (solo aviso, o nada). */
@@ -37,7 +38,8 @@ private fun NexoBlePlugin.trozosDormida(): TrozosDormida = dormida.de(this) {
         manda = { link, json -> porLan(link)?.let { lanManda(it, json) } ?: sendChunkedOrSingle(normalizeMac(link), link, json) },
         entero = { link, info -> porLan(link)?.let { sendDeliveredAckLan(it, info) } ?: sendDeliveredAck(link, info) },
         luego = hilo::luego,
-        log = { nivel, msg -> remLog(nivel, "BG", msg) }
+        log = { nivel, msg -> remLog(nivel, "BG", msg) },
+        vez = buzon::vez
     )
     Dormida(trozos, TrozosDormida(
         pregunta = { viva -> mainHandler.post { try { bridge?.webView?.evaluateJavascript("1") { hilo.luego(0) { viva() } } } catch (e: Throwable) { } } },

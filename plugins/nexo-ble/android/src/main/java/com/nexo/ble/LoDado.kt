@@ -18,6 +18,9 @@ internal object LoDado {
     /** Marca de lo que se da ahora: [n] líneas, todas las que hay. */
     fun marca(f: File, n: Int): Long = (quitadas[k(f)] ?: 0L) + n
 
+    /** Cambia cada vez que se quita algo del principio: quien recuerde lo que había en el archivo (TrozosBt) lo mira otra vez. */
+    fun vez(f: File): Long = quitadas[k(f)] ?: 0L
+
     /** Se quitaron [n] líneas del principio por otra razón (el tope). */
     fun quitadas(f: File, n: Int) { if (n > 0) quitadas.merge(k(f), n.toLong(), Long::plus) }
 

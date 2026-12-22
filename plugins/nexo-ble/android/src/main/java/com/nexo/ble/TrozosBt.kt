@@ -22,7 +22,8 @@ class TrozosBt(
     private val entero: (link: String, info: BgInbox.Info) -> Unit,
     private val luego: (ms: Long, f: () -> Unit) -> Unit,
     private val log: (level: String, msg: String) -> Unit,
-    private val now: () -> Long = { System.currentTimeMillis() }
+    private val now: () -> Long = { System.currentTimeMillis() },
+    private val vez: () -> Long = { 0L } // cambia cuando la app dice que ya guardó lo que se le dio y eso se quita del buzón (BgInbox.vez)
 ) {
     companion object {
         const val LOTE = 4                 // como ACK_EVERY de la app
@@ -84,6 +85,14 @@ class TrozosBt(
 
     private fun <V> acota(m: LinkedHashMap<String, V>, max: Int) { while (m.size > max) m.remove(m.keys.first()) }
 
+    // La app congelada otra vez puede confirmar tarde lo que se le dio antes (rxGuardado): lo que se quitó ya no está en disco, y con ello
+    // no se confirma nada. Se olvida lo apuntado (no lo ya entero) y se vuelve a mirar el disco con el primer trozo.
+    private var vezVista = vez()
+    private fun cambio(): Boolean {
+        val v = vez(); if (v == vezVista) return false
+        vezVista = v; abiertos.clear(); mirados.clear(); return true
+    }
+
     private var cerrado = false
     /** La app va a recoger el buzón: espera a lo que se esté guardando y desde aquí ni guarda ni confirma nada (se quedaría en disco sin que nadie lo recoja). */
     @Synchronized fun cierra() { cerrado = true; abiertos.clear() }
@@ -98,6 +107,7 @@ class TrozosBt(
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
         if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO || o.optString("dt").isNotEmpty()) return false
         val a = o.optString("a")
+        cambio()
         // callado desde hace mucho: el buzón pudo soltar lo suyo (BuzonTrozos.CADUCA_MS); si vuelve, se mira el disco otra vez
         abiertos.values.filter { now() - it.oido > OLVIDA_MS }.forEach { val k = clave(it.info.from, it.m); abiertos.remove(k); mirados.remove(k + "|" + it.a + "|" + it.n) }
         if (i == 0) {
@@ -180,6 +190,7 @@ class TrozosBt(
             }
             e.cola.keys.forEach { e.hay.set(it) }; e.cola.clear()
         }
+        if (cambio()) { pidePrimero(e.link, e.m); return } // se quitó algo mientras tanto: lo suyo puede ya no estar entero
         if (e.hay.cardinality() == e.n) { termina(e); return }
         ba(e.link, e.m, e.n, e.hay)
         val tope = e.hay.length()

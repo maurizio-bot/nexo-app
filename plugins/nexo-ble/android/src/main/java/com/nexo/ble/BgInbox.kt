@@ -183,6 +183,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         l.forEachIndexed { i, line -> if (i !in sobra) try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L), i in entero)) } catch (e: Exception) {} }
         return Pair(out, LoDado.marca(file, l.size))
     } }
+    fun vez(): Long = LoDado.vez(file)
     fun guardado(marca: Long) = synchronized(lock) { LoDado.guardado(file, marca) { lineas() } }
 
     private fun lineas(): List<String> = if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList()
