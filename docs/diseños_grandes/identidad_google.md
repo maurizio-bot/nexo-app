@@ -3,14 +3,14 @@ Estado: DISEÑO (sin código). Entra después de cerrar 14 y 15 (FOCO). Lo revis
 Fuera de este plan: teléfono (Android no entrega número verificado; decidido por el dueño).
 
 ## 1. Causa / objetivo
-- Hoy el NEXO ID sale de la llave pública (`nexoIdMatchesPk`): prueba que la llave es la del ID, pero NO que el ID sea «la persona
+- Hoy el Nexbeat ID sale de la llave pública (`nexoIdMatchesPk`): prueba que la llave es la del ID, pero NO que el ID sea «la persona
   que creo». Quien recibe una solicitud de contacto no tiene cómo saber a quién pertenece la llave (SEC-2: suplantación en la
   primera presentación; en el grep de `docs/` solo aparece SEC-2 como etiqueta, sin diseño previo: lo existente es «sin verificar»
   en `PUENTE_LLAMADA.md` y el aviso con QR de `ui/e2e_banner.js`).
-- Objetivo: amarrar un correo reconocible a la llave NEXO con una prueba que cualquiera verifique SIN servidor propio, sin
+- Objetivo: amarrar un correo reconocible a la llave Nexbeat con una prueba que cualquiera verifique SIN servidor propio, sin
   directorio enumerable y con el correo visible solo si el usuario quiere. Cierra SEC-2 si el usuario reconoce el correo.
 - Decidido por el dueño: al instalar, Credential Manager «Iniciar sesión con Google» (un toque) + BiometricPrompt
-  BIOMETRIC_STRONG|DEVICE_CREDENTIAL (rostro débil no). El `nonce` del ID token = hash de la llave pública NEXO (amarra correo↔llave).
+  BIOMETRIC_STRONG|DEVICE_CREDENTIAL (rostro débil no). El `nonce` del ID token = hash de la llave pública Nexbeat (amarra correo↔llave).
 
 ## 2. Competencia (fuentes)
 - Signal: usernames sin directorio enumerable, hay que conocer el nombre exacto; QR/enlace reiniciable; sigue exigiendo teléfono
@@ -20,7 +20,7 @@ Fuera de este plan: teléfono (Android no entrega número verificado; decidido p
 - Threema: rojo (llave bajada del servidor / ID escrito a mano), naranja (ID emparejado con teléfono/correo de la libreta,
   verificado por el servidor), verde (QR escaneado en persona). https://threema.com/faq/levels_expl ·
   https://threema.com/faq/qr_code_expl · https://threema.com/assets/documents/cryptography_whitepaper.pdf.
-  Lección: tres niveles visibles; el nivel solo sube con prueba. Diferencia: Threema confía en SU servidor; NEXO usa la firma de Google.
+  Lección: tres niveles visibles; el nivel solo sube con prueba. Diferencia: Threema confía en SU servidor; Nexbeat usa la firma de Google.
 - WhatsApp: Key Transparency (directorio auditable AKD, auditado por Cloudflare) como verificación automática de un solo usuario;
   el código de seguridad manual sigue siendo el respaldo sin servidores. https://engineering.fb.com/2023/04/13/security/whatsapp-key-transparency/ ·
   https://blog.cloudflare.com/key-transparency. Lección: lo automático complementa, no sustituye, la comparación en persona.
@@ -35,8 +35,8 @@ Fuera de este plan: teléfono (Android no entrega número verificado; decidido p
 
 ## 3. Diseño
 ### 3.1 Instalación (un solo flujo, opcional y saltable)
-1. Se genera la llave NEXO (ya existe). `nonce = SHA-256("nexo-id-v1" ‖ llave pública)` en base64url.
-2. Credential Manager con opción Google ID (`nonce` fijado, `aud` = client id de NEXO, scopes mínimos openid+email).
+1. Se genera la llave Nexbeat (ya existe). `nonce = SHA-256("nexo-id-v1" ‖ llave pública)` en base64url.
+2. Credential Manager con opción Google ID (`nonce` fijado, `aud` = client id de Nexbeat, scopes mínimos openid+email).
 3. BiometricPrompt BIOMETRIC_STRONG|DEVICE_CREDENTIAL confirma que el dueño del teléfono autoriza el amarre; sin biometría fuerte
    cae a PIN/patrón del dispositivo; sin nada de eso no se amarra (se queda en rojo).
 4. La app verifica su propio token (misma rutina del §3.3) y lo guarda cifrado en el almacén de llaves; NO sube nada a servidor propio.
@@ -51,7 +51,7 @@ Fuera de este plan: teléfono (Android no entrega número verificado; decidido p
   {email, email_verified, kid, iat, hash(token)} y no reenvía el token a terceros (no es transferible: el nonce lo ata a la llave).
 ### 3.3 Verificación (receptor)
 Orden obligatorio: (1) JWT bien formado, alg=RS256, `kid` presente; (2) firma con JWKS de Google; (3) `iss` ∈ {accounts.google.com,
-https://accounts.google.com}; (4) `aud` = client id de NEXO; (5) `email_verified=true`; (6) `nonce` = hash de la llave que usó
+https://accounts.google.com}; (4) `aud` = client id de Nexbeat; (5) `email_verified=true`; (6) `nonce` = hash de la llave que usó
 ESA solicitud (si no coincide, rojo y aviso: es el control que tapa la suplantación); (7) `iat` ≤ ahora+tolerancia (futuro = rechazo)
 y `iat` ≥ fecha de instalación de la llave no se exige. `exp` NO se usa para decidir: el token prueba el amarre en el instante de
 emisión; sí se registra para mostrar «verificado hace N».
@@ -62,7 +62,7 @@ Resultado: nivel NARANJA con el correo mostrado; el usuario decide si reconoce e
   (amarillo claro, NO naranja): se guarda el token y se verifica al volver internet (o por un puente con internet).
 - Rotación que ya retiró el `kid` de un token viejo: si Google ya no publica esa llave, no se puede verificar; el emisor renueva su
   token en silencio (Credential Manager) cada ~30 días con internet y reenvía el nuevo por el canal cifrado. Receptor guarda el
-  último verificado; si el siguiente no verifica, conserva el nivel mientras la llave NEXO no cambie y marca «a renovar».
+  último verificado; si el siguiente no verifica, conserva el nivel mientras la llave Nexbeat no cambie y marca «a renovar».
 - Un token que verificó una vez no se «des-verifica» por expirar ni por rotación posterior; solo por cambio de llave o revocación.
 ### 3.5 Niveles visibles (d) y código en persona (e)
 - ROJO sin verificar · AMARILLO pendiente de verificar (opcional, transitorio) · NARANJA correo verificado por Google ·
@@ -78,11 +78,11 @@ Resultado: nivel NARANJA con el correo mostrado; el usuario decide si reconoce e
   aviso «el correo ahora apunta a OTRA llave», el verde en persona no se hereda, y los contactos con verde NO se rebajan solos.
 - Revocación: no hay lista central. El dueño publica un mensaje firmado «revoco llave X» (con la llave vieja si la tiene); sin la
   llave vieja, el contacto puede borrar el amarre manualmente. «Quitar correo» borra el token local y manda revocación a contactos.
-- Privacidad con Google: al instalar, Google ve el inicio de sesión con el client id de NEXO (sabe que la cuenta usa NEXO; es
+- Privacidad con Google: al instalar, Google ve el inicio de sesión con el client id de Nexbeat (sabe que la cuenta usa Nexbeat; es
   inevitable con este diseño). Después NO hay llamadas a Google por mensaje ni por contacto: solo la bajada de JWKS (pública, sin identidad).
 
 ## 4. Decisiones abiertas para el dueño
-1. Aceptar que Google sabe que la cuenta usa NEXO (client id en `aud`) y ve el inicio de sesión: ¿es aceptable para la marca?
+1. Aceptar que Google sabe que la cuenta usa Nexbeat (client id en `aud`) y ve el inicio de sesión: ¿es aceptable para la marca?
 2. ¿La identidad Google es opcional siempre, o obligatoria para activar algo (grupos grandes, puente)? Recomendado: opcional.
 3. Texto de consentimiento y qué ve el contacto (solo correo vs correo + nombre).
 4. Si el correo es de Workspace de una empresa: ¿se permite? (la empresa puede revocar/cambiar la cuenta).

@@ -1,8 +1,8 @@
-# Relé propio de NEXO (servidor Nostr de pago) — qué tiene que aceptar
+# Relé propio de Nexbeat (servidor Nostr de pago) — qué tiene que aceptar
 
 > **Estado del documento (03-12):** REFERENCIA · tipo: diseño · ⏸ espera ingresos · área: `docs/CAMINOS.md` · índice: `docs/INDICE.md`
 
-Decisión del dueño (16-11): NEXO tendrá **su propio servidor de relé** (un servidor alquilado con un relé Nostr, *strfry*, detrás
+Decisión del dueño (16-11): Nexbeat tendrá **su propio servidor de relé** (un servidor alquilado con un relé Nostr, *strfry*, detrás
 de TLS) para que mensajes y archivos vayan tan rápido como en WhatsApp. Los relés públicos quedan solo de respaldo.
 
 **Estado (build 3151):** la app ya está lista, el servidor aún no existe. `OWN_RELAYS` (en `src/net/net_link_shared.js`) está
@@ -21,7 +21,7 @@ Este documento es público: no lleva claves, contraseñas ni direcciones privada
   certificado (Let's Encrypt) pasando el WebSocket.
 - Se pueden poner varios (`OWN_RELAYS` es una lista); todos se tratan como «propios».
 
-## 2. Eventos que publica NEXO
+## 2. Eventos que publica Nexbeat
 
 Cada evento lo firma una **clave al azar de un solo uso** (salvo los trozos de un mismo archivo, que comparten la clave de ese
 archivo): el relé no puede saber qué teléfono lo mandó. Por eso **no sirve limitar ni filtrar por `pubkey`**; los límites tienen que
@@ -49,7 +49,7 @@ anti-DoS (`MAX_CHUNK_BYTES` 64 KB en el puntero, `MAX_RELAY_FRAME` 300 000 carac
 
 ### Caducidad (NIP-40) y borrado (NIP-09)
 
-- **NIP-40 es obligatorio:** el relé no debe servir eventos caducados y debe borrarlos (es la garantía de limpieza: nada de NEXO
+- **NIP-40 es obligatorio:** el relé no debe servir eventos caducados y debe borrarlos (es la garantía de limpieza: nada de Nexbeat
   dura más de 7 días). strfry declara NIP-40 entre los que soporta; comprobarlo en la versión instalada.
 - **NIP-09 recomendado:** el kind 5 borra los trozos citados del mismo `pubkey`. Si no se aplica, igual caducan a los 7 días.
 - Con relojes de teléfono adelantados, un `events.rejectEventsNewerThanSeconds` muy bajo rechazaría sus eventos: dejarlo en
@@ -90,7 +90,7 @@ a los públicos). Almacenamiento: lo que los usuarios mandan en 7 días como muc
 
 ## 5. Política de escritura sugerida (strfry `relay.writePolicy.plugin`)
 
-Aceptar **solo** la forma de los eventos de NEXO; rechazar el resto (así el servidor de pago no sirve de relé gratis para otros).
+Aceptar **solo** la forma de los eventos de Nexbeat; rechazar el resto (así el servidor de pago no sirve de relé gratis para otros).
 Ejemplo en Node (protocolo de plugins de strfry: una línea JSON por evento en la entrada, una respuesta por línea en la salida).
 **No está probado contra strfry en este repositorio**: probarlo en el servidor antes de abrirlo.
 
@@ -180,9 +180,9 @@ servidor, los dos vuelven a él en ~1 s (como mucho ~10 s: el reintento) y lo si
   `docs/DEPLOYMENT.md` (dependencias de ese documento, que incluye las de Perl que pide golpe), lo deja en `127.0.0.1:7777` con
   `db = /var/lib/strfry/`, `realIpHeader = x-forwarded-for` y la política `infra/servidor/nexo-policy.py`; Caddy delante (TLS
   automático, `wss://`), cortafuegos (22/80/443) y 2 GB de memoria de intercambio para compilar.
-- La política es la del §5 pasada a Python (no hace falta instalar Node): forma exacta de los eventos de NEXO, caducidad ≤ 7 días
+- La política es la del §5 pasada a Python (no hace falta instalar Node): forma exacta de los eventos de Nexbeat, caducidad ≤ 7 días
   (+1 h) y **100 eventos/s por IP con ráfaga de 400** (subido de 30/120: en datos móviles muchos usuarios comparten IP).
-  Probada aquí con eventos de muestra (acepta los de NEXO, rechaza kind 1, forma mala, caducidad de 30 días, 60 001 caracteres;
+  Probada aquí con eventos de muestra (acepta los de Nexbeat, rechaza kind 1, forma mala, caducidad de 30 días, 60 001 caracteres;
   en una ráfaga de 500 desde una IP acepta 401).
 - Se actualiza sola: un temporizador trae `nexo-policy.py` de la rama NEXOCHAT cada 6 h y solo la cambia si es Python válido
   (strfry la recarga al cambiar). No lleva contraseñas ni claves.

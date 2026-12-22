@@ -56,7 +56,7 @@
   con un enlace BT LISTO (517) desde las 23:50:13. (1) Al tocar «+», `_addNewDevice` (`ble_conn_scan.js`) hace `_linkSeenTell` con la
   dirección del anuncio «Agregar» (otra MAC del mismo teléfono: 40:7C…/53:36…) y `_wantLink` manual: el nativo apunta ahí al contacto y,
   como el enlace de antes aún no tiene dueño probado, LLAMA otra vez → 2.º enlace MTU 23 → MTU_MINIMA + SIN_AVANCE → ble→ninguno
-  (S24 cliente / Vivo servidor). Arreglo: con enlace listo a ese NEXO ID, no apuntar otra dirección (en `_linkSeenTell`, también desde
+  (S24 cliente / Vivo servidor). Arreglo: con enlace listo a ese Nexbeat ID, no apuntar otra dirección (en `_linkSeenTell`, también desde
   el escaneo) y mandar solicitud y kx por el enlace listo. (2) Hermano: solicitudes cruzadas; el Vivo agrega al S24 (23:50:42) antes que
   el S24 al Vivo (23:51:00); su prueba de vida `lp` sale como «no probó ser él» (INVALIDO, idFail en `LinkFsm.kt`) en vez de «sin clave»
   → el enlace bueno queda sin dueño y `LinkDial` vuelve a llamar (23:50:52). Falta prueba roja: el simulador tiene UNA dirección por

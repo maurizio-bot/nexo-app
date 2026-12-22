@@ -1,6 +1,6 @@
 **Regla de Maurizio, sin excepciones: revisora, A, B, validador y cada relevo terminan TODOS los turnos solo con «.». Nada de texto en el chat (ni avances, ni resúmenes, ni preguntas); solo se escribe si Maurizio pregunta directamente. Entre sesiones: send_message, commits, TRASPASO.md y docs/APROBACIONES.md. Gancho Stop de silencio en `.claude/settings.json`. [candado: tests/sim/gancho_silencio.js]**
 
-# NEXO / Nexbeat — reglas VIGENTES (lo histórico: `docs/historial/CLAUDE_hasta_14-12.md`, solo con grep si hace falta)
+# Nexbeat — reglas VIGENTES (lo histórico: `docs/historial/CLAUDE_hasta_14-12.md`, solo con grep si hace falta)
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/nexo-ble`). Sesiones, pruebas y subida: `docs/REVISION.md`;
 lo demás: `docs/ESTANDAR.md`. Si algo choca, gana lo más reciente y se deja UNA sola versión (revisar choques antes de aplicar una regla nueva).
 **Procedimientos (el «cómo») en skills de proyecto `.claude/skills/<nombre>/SKILL.md`: `relevo` (relevo, arranque ligero, presupuesto de

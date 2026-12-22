@@ -1,4 +1,4 @@
-# Novedades de NEXO
+# Novedades de Nexbeat
 
 > **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
 
@@ -277,13 +277,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Deslizar en un chat trae al momento lo que le falte a cualquiera de los dos, aunque sean muchos mensajes.
 
 ### APK 3318 (12-12-2026)
-- «Agregar» muestra al instante a quien tiene NEXO cerca, también si el teléfono ya estaba buscando.
+- «Agregar» muestra al instante a quien tiene Nexbeat cerca, también si el teléfono ya estaba buscando.
 
 ### APK 3315 (12-12-2026)
 - Sin cambios visibles: el diagnóstico ya no confunde la pausa de la cámara con un cambio de camino y dice a quién iba cada mensaje que sigue sin ✓✓.
 
 ### APK 3313 (12-12-2026)
-- Cámara: si sales de la cámara del teléfono sin tomar foto, vuelves directo al chat (antes se abría la cámara de NEXO y se cortaba un momento el Bluetooth con tu contacto).
+- Cámara: si sales de la cámara del teléfono sin tomar foto, vuelves directo al chat (antes se abría la cámara de Nexbeat y se cortaba un momento el Bluetooth con tu contacto).
 
 ### APK 3311 (12-12-2026)
 - Mejorado: cuando todos los caminos con un contacto van mal, los mensajes salen por el de siempre en vez de saltar de uno a otro; y el Bluetooth que acaba de volver ya no se descarta si es el único camino.
@@ -438,7 +438,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Arreglos y mejoras de conexión por Bluetooth.
 
 ### APK 3212 (03-12-2026)
-- Arreglado: un mensaje recibido con la app cerrada podía perderse si el teléfono cerraba NEXO antes de abrirla.
+- Arreglado: un mensaje recibido con la app cerrada podía perderse si el teléfono cerraba Nexbeat antes de abrirla.
 - Menos avisos falsos de «cambio de camino» cuando el que cambia de red eres tú.
 - El diagnóstico automático respeta lo que elegiste al empezar (con o sin nombres).
 - Editar fotos más a la vista: un lápiz en cada foto antes de mandarla, y ahora también en las fotos de la cámara.
@@ -536,10 +536,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3170 (27-11-2026)
 - Por internet, tus mensajes van a los servidores donde tu contacto los lee: ya no se marcan ✓ si él no los va a recibir.
-- Con la app cerrada, NEXO escucha los mismos servidores que abierta y respeta cuando uno pide esperar (menos bloqueos).
+- Con la app cerrada, Nexbeat escucha los mismos servidores que abierta y respeta cuando uno pide esperar (menos bloqueos).
 - Al poner tu foto de perfil o la del grupo, ahora la ajustas tú (mover, acercar o alejar) y se ve más nítida.
 - En los grupos ya puedes eliminar para todos un mensaje tuyo.
-- Si un contacto ya no te tiene agregado, NEXO te lo avisa.
+- Si un contacto ya no te tiene agregado, Nexbeat te lo avisa.
 
 ### APK 3167 (28-11-2026)
 - Responde con nota de voz, foto o archivo.
@@ -557,7 +557,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - El botón de Estados es una flecha y te enseña el gesto.
 
 ### APK 3160 (26-11-2026)
-- Si un servidor de internet pone límite, NEXO deja de insistirle y usa otros: tus mensajes ya no se quedan con «!».
+- Si un servidor de internet pone límite, Nexbeat deja de insistirle y usa otros: tus mensajes ya no se quedan con «!».
 - Las notas de voz en un grupo se suben una sola vez.
 - Fondo del grupo: el que elijas es solo para ti; compartirlo es opcional.
 - Al traer los mensajes anteriores de un grupo, también llegan las fotos grandes.
@@ -575,15 +575,15 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3156 (25-11-2026)
 - Tocar la foto de un grupo en la lista de chats la abre en grande, como la de un contacto.
-- Internet prestado más estable: no se suelta al volver a NEXO y cambia de servidor solo si uno falla.
+- Internet prestado más estable: no se suelta al volver a Nexbeat y cambia de servidor solo si uno falla.
 - Un mensaje rechazado por los servidores queda pendiente y sale solo, sin marcarse como fallido.
 
 ### APK 3155 (25-11-2026)
-- Sin Wi-Fi ni datos, el internet prestado de un NEXO cercano se conecta en segundos.
+- Sin Wi-Fi ni datos, el internet prestado de un Nexbeat cercano se conecta en segundos.
 - Un mensaje que los servidores rechazan queda pendiente y sale solo, en vez de fallar.
-- Archivos que llegan con NEXO dormida no se atoran; un archivo grande ya no vuelve a empezar.
+- Archivos que llegan con Nexbeat dormida no se atoran; un archivo grande ya no vuelve a empezar.
 - Archivo grande a un grupo con alguien sin Wi-Fi: espera y se manda solo.
-- Menos desconexiones falsas al volver a NEXO.
+- Menos desconexiones falsas al volver a Nexbeat.
 
 ### APK 3154 (25-11-2026)
 - Logo nuevo.
@@ -591,7 +591,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Videollamada: zoom con dos dedos solo sobre la imagen del otro, los botones siempre vuelven al tocar y la ventanita muestra solo la llamada.
 - La llamada suena desde el primer segundo y una actualización espera a que cuelgues.
 - Archivo grande con el Wi-Fi del otro apagado: espera y se manda solo.
-- Lo que llega con NEXO dormida queda guardado aunque el teléfono la cierre.
+- Lo que llega con Nexbeat dormida queda guardado aunque el teléfono la cierre.
 
 ### APK 3153 (25-11-2026)
 - Grupos: al agregarte te llega una invitación para aceptar o rechazar.
@@ -602,12 +602,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Bloquear contacto (en su chat, la lista o su perfil): no te llegan sus mensajes, llamadas ni estados y no ve tu foto. No se le avisa; en grupos se le sigue viendo.
 - Arriba del chat, el símbolo de la conexión junto al nombre.
 - Una respuesta a medias ya no pasa a otro chat.
-- Al volver a NEXO, un enlace Bluetooth muerto se rehace antes.
+- Al volver a Nexbeat, un enlace Bluetooth muerto se rehace antes.
 - Menú de un mensaje más compacto.
 
 ### APK 3148 (24-11-2026)
-- Bluetooth más firme con quien tienes cerca: al volver a abrir NEXO ya no se queda colgado un enlace viejo; los dos teléfonos se ponen de acuerdo en cuál conservar.
-- Si los servidores de internet piden ir más despacio, NEXO espera un poco antes de reintentar en vez de insistir.
+- Bluetooth más firme con quien tienes cerca: al volver a abrir Nexbeat ya no se queda colgado un enlace viejo; los dos teléfonos se ponen de acuerdo en cuál conservar.
+- Si los servidores de internet piden ir más despacio, Nexbeat espera un poco antes de reintentar en vez de insistir.
 - Mensajes fijados: un toque en la franja te lleva al mensaje y pasa al siguiente fijado; mantén pulsado para quitarlo.
 
 ### APK 3146 (24-11-2026)
@@ -616,7 +616,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3127 (23-11-2026)
 <es-419>
-- Sin internet, un teléfono NEXO cercano pasa tus mensajes, textos largos y archivos aunque tenga la app dormida o cerrada, y la confirmación de entrega vuelve por el mismo camino.
+- Sin internet, un teléfono Nexbeat cercano pasa tus mensajes, textos largos y archivos aunque tenga la app dormida o cerrada, y la confirmación de entrega vuelve por el mismo camino.
 </es-419>
 
 ### APK 3125 (23-11-2026)
@@ -643,7 +643,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 ### APK 3121 (23-11-2026)
 <es-419>
 - Grupos: al crear eliges «Todos participan» o «Personalizado» (quién escribe, agrega y edita). Los cambios ya no se pierden si dos los hacen a la vez.
-- NEXO te avisa si tu teléfono tiene sus avisos apagados, sin sonido o en «No molestar».
+- Nexbeat te avisa si tu teléfono tiene sus avisos apagados, sin sonido o en «No molestar».
 - Con mucha gente cerca (metro, conciertos) busca mejor y conecta primero con quien tiene un mensaje tuyo esperando.
 - Archivos medianos más rápidos por Bluetooth.
 - El enlace de invitación ya abre su página.
@@ -652,8 +652,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3119 (22-11-2026)
 <es-419>
-- Lo que quedó en espera (mensajes, fotos, notas de voz) sale solo al volver el internet, aunque NEXO esté cerrada o el teléfono bloqueado.
-- Sin internet: si tu contacto aparece cerca por Bluetooth, le llega sin abrir NEXO, incluso tras reiniciar el teléfono.
+- Lo que quedó en espera (mensajes, fotos, notas de voz) sale solo al volver el internet, aunque Nexbeat esté cerrada o el teléfono bloqueado.
+- Sin internet: si tu contacto aparece cerca por Bluetooth, le llega sin abrir Nexbeat, incluso tras reiniciar el teléfono.
 - Ajustes → Apariencia: color y estilo de tus burbujas y tipo de letra.
 - Fondo propio en chats, llamadas, Perfil y Ajustes: deja el dedo en un espacio libre.
 - Miniatura de videollamada: sigue con otras apps y ya no sale sin videollamada.
@@ -661,7 +661,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3117 (22-11-2026)
 <es-419>
-- Abrir NEXO ya no corta el Bluetooth con tus contactos cercanos.
+- Abrir Nexbeat ya no corta el Bluetooth con tus contactos cercanos.
 - Menos enlaces Bluetooth repetidos o atascados: los mensajes de cerca salen más seguido a la primera.
 - Las ✓✓ llegan a tiempo también con contactos recién agregados.
 - Deslizar para actualizar ya no salta al desplazar la lista de contactos.
@@ -679,7 +679,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3113 (20-11-2026)
 <es-419>
-- NEXO sigue recibiendo por Bluetooth aunque el teléfono la cierre o se reinicie: los mensajes de quien está cerca te llegan y te avisan sin abrir la app.
+- Nexbeat sigue recibiendo por Bluetooth aunque el teléfono la cierre o se reinicie: los mensajes de quien está cerca te llegan y te avisan sin abrir la app.
 </es-419>
 
 ### APK 3111 (19-11-2026)
@@ -689,7 +689,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3109 (19-11-2026)
 <es-419>
-- Al abrir NEXO, los contactos cercanos siguen conectados por Bluetooth sin cortes.
+- Al abrir Nexbeat, los contactos cercanos siguen conectados por Bluetooth sin cortes.
 </es-419>
 
 ### APK 3108 (19-11-2026)
@@ -705,13 +705,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3106 (19-11-2026)
 <es-419>
-- Si el ahorro de batería frena a NEXO en el teléfono de un contacto, lo verás en su chat para pedirle que lo active.
-- Si te llegan mensajes tarde por el ahorro de batería, NEXO te avisa y te ayuda a arreglarlo en un toque.
+- Si el ahorro de batería frena a Nexbeat en el teléfono de un contacto, lo verás en su chat para pedirle que lo active.
+- Si te llegan mensajes tarde por el ahorro de batería, Nexbeat te avisa y te ayuda a arreglarlo en un toque.
 </es-419>
 
 ### APK 3105 (18-11-2026)
 <es-419>
-- En teléfonos Honor, el botón para permitir el inicio automático de NEXO ya abre la pantalla correcta.
+- En teléfonos Honor, el botón para permitir el inicio automático de Nexbeat ya abre la pantalla correcta.
 - Mejoras internas para que los mensajes despierten a un teléfono que estuvo apagado o sin red.
 </es-419>
 
@@ -770,27 +770,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### Bloque anterior sin número (quedó suelto fuera del historial; rescatado el 18-11-2026)
 <es-419>
-- Para agregar a alguien cercano ahora se le manda una solicitud: aparece en su lista para aceptar o eliminar, como con el NEXO ID. Al aceptarla, quedan agregados los dos.
+- Para agregar a alguien cercano ahora se le manda una solicitud: aparece en su lista para aceptar o eliminar, como con el Nexbeat ID. Al aceptarla, quedan agregados los dos.
 - Si la descarga de una actualización se corta por la red, se reintenta sola.
 - Ya no llegan avisos de mensajes que nadie mandó: las copias de respaldo y los estados viajan sin avisar.
 </es-419>
 <it-IT>
-- Per aggiungere qualcuno vicino ora gli si manda una richiesta: compare nella sua lista per accettare o eliminare, come con il NEXO ID. Quando accetta, siete aggiunti tutti e due.
+- Per aggiungere qualcuno vicino ora gli si manda una richiesta: compare nella sua lista per accettare o eliminare, come con il Nexbeat ID. Quando accetta, siete aggiunti tutti e due.
 - Se il download di un aggiornamento si interrompe per la rete, riprova da solo.
 - Non arrivano più avvisi di messaggi che nessuno ha mandato: le copie di sicurezza e gli stati viaggiano senza avvisare.
 </it-IT>
 <en-US>
-- Adding someone nearby now sends them a request: it shows in their list to accept or delete, like with the NEXO ID. Once they accept, you are both added.
+- Adding someone nearby now sends them a request: it shows in their list to accept or delete, like with the Nexbeat ID. Once they accept, you are both added.
 - If an update download is cut off by the network, it retries on its own.
 - No more alerts for messages nobody sent: backup copies and statuses now travel silently.
 </en-US>
 <pt-BR>
-- Para adicionar alguém por perto agora é enviada uma solicitação: aparece na lista da pessoa para aceitar ou excluir, como com o NEXO ID. Ao aceitar, os dois ficam adicionados.
+- Para adicionar alguém por perto agora é enviada uma solicitação: aparece na lista da pessoa para aceitar ou excluir, como com o Nexbeat ID. Ao aceitar, os dois ficam adicionados.
 - Se o download de uma atualização cair por causa da rede, ele tenta de novo sozinho.
 - Não chegam mais avisos de mensagens que ninguém mandou: as cópias de segurança e os status viajam sem avisar.
 </pt-BR>
 <fr-FR>
-- Pour ajouter quelqu'un à proximité, une demande lui est maintenant envoyée : elle apparaît dans sa liste pour accepter ou supprimer, comme avec le NEXO ID. Une fois acceptée, vous êtes ajoutés tous les deux.
+- Pour ajouter quelqu'un à proximité, une demande lui est maintenant envoyée : elle apparaît dans sa liste pour accepter ou supprimer, comme avec le Nexbeat ID. Une fois acceptée, vous êtes ajoutés tous les deux.
 - Si le téléchargement d'une mise à jour est coupé par le réseau, il réessaie tout seul.
 - Plus d'alertes pour des messages que personne n'a envoyés : les copies de sauvegarde et les statuts voyagent sans prévenir.
 </fr-FR>
@@ -798,29 +798,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 ### APK 3091 (17-11-2026)
 <es-419>
 - Ahora puedes elegir varios mensajes y reenviarlos juntos: mantén pulsado uno, toca «Seleccionar» y marca los demás.
-- Con datos móviles, al abrir NEXO con Wi-Fi llegan todos los mensajes que quedaron pendientes mientras estaba en segundo plano.
+- Con datos móviles, al abrir Nexbeat con Wi-Fi llegan todos los mensajes que quedaron pendientes mientras estaba en segundo plano.
 </es-419>
 <it-IT>
 - Ora puoi scegliere più messaggi e inoltrarli insieme: tienine premuto uno, tocca «Seleziona» e segna gli altri.
-- Con i dati mobili, aprendo NEXO col Wi-Fi arrivano tutti i messaggi rimasti in sospeso mentre era in secondo piano.
+- Con i dati mobili, aprendo Nexbeat col Wi-Fi arrivano tutti i messaggi rimasti in sospeso mentre era in secondo piano.
 </it-IT>
 <en-US>
 - You can now pick several messages and forward them together: long-press one, tap «Select» and mark the rest.
-- On mobile data, opening NEXO on Wi-Fi now brings every message left pending while it was in the background.
+- On mobile data, opening Nexbeat on Wi-Fi now brings every message left pending while it was in the background.
 </en-US>
 <pt-BR>
 - Agora você pode escolher várias mensagens e encaminhá-las juntas: mantenha uma pressionada, toque em «Selecionar» e marque as outras.
-- Com dados móveis, ao abrir o NEXO no Wi-Fi chegam todas as mensagens que ficaram pendentes enquanto ele estava em segundo plano.
+- Com dados móveis, ao abrir o Nexbeat no Wi-Fi chegam todas as mensagens que ficaram pendentes enquanto ele estava em segundo plano.
 </pt-BR>
 <fr-FR>
 - Vous pouvez maintenant choisir plusieurs messages et les transférer ensemble : appui long sur l'un, « Sélectionner », puis cochez les autres.
-- Avec les données mobiles, en ouvrant NEXO en Wi-Fi, tous les messages restés en attente pendant qu'il était en arrière-plan arrivent.
+- Avec les données mobiles, en ouvrant Nexbeat en Wi-Fi, tous les messages restés en attente pendant qu'il était en arrière-plan arrivent.
 </fr-FR>
 
 ### APK 3090 (17-11-2026)
 <es-419>
 - Ya puedes editar un mensaje de texto que enviaste (hasta 15 minutos), también en grupos: mantenlo pulsado y toca «Editar».
-- Nueva lupa en Contactos para buscar por nombre o NEXO ID.
+- Nueva lupa en Contactos para buscar por nombre o Nexbeat ID.
 - Las fotos y notas de voz ya no se envían dos veces: gastas menos datos.
 - Los videos y audios de los estados ya se ven y se escuchan.
 - La ubicación que mandas lleva una miniatura del mapa.
@@ -828,7 +828,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </es-419>
 <it-IT>
 - Ora puoi modificare un messaggio di testo inviato (entro 15 minuti), anche nei gruppi: tienilo premuto e tocca «Modifica».
-- Nuova lente in Contatti per cercare per nome o NEXO ID.
+- Nuova lente in Contatti per cercare per nome o Nexbeat ID.
 - Foto e vocali non vengono più inviati due volte: consumi meno dati.
 - Video e audio degli stati ora si vedono e si sentono.
 - La posizione che invii mostra una miniatura della mappa.
@@ -836,7 +836,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </it-IT>
 <en-US>
 - You can now edit a text message you sent (within 15 minutes), in groups too: long-press it and tap «Edit».
-- New search button in Contacts to find people by name or NEXO ID.
+- New search button in Contacts to find people by name or Nexbeat ID.
 - Photos and voice notes are no longer sent twice, so you use less data.
 - Status videos and audio now play (before, they didn't).
 - Locations you send now include a small map preview.
@@ -844,7 +844,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </en-US>
 <pt-BR>
 - Agora você pode editar uma mensagem de texto enviada (até 15 minutos), também em grupos: mantenha pressionada e toque em «Editar».
-- Nova lupa em Contatos para buscar por nome ou NEXO ID.
+- Nova lupa em Contatos para buscar por nome ou Nexbeat ID.
 - Fotos e áudios não são mais enviados duas vezes: você gasta menos dados.
 - Vídeos e áudios dos status agora são reproduzidos.
 - A localização que você envia mostra uma miniatura do mapa.
@@ -852,7 +852,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 </pt-BR>
 <fr-FR>
 - Vous pouvez maintenant modifier un message texte envoyé (jusqu'à 15 minutes), aussi dans les groupes : appui long puis «Modifier».
-- Nouvelle loupe dans Contacts pour chercher par nom ou NEXO ID.
+- Nouvelle loupe dans Contacts pour chercher par nom ou Nexbeat ID.
 - Les photos et vocaux ne sont plus envoyés deux fois : vous consommez moins de données.
 - Les vidéos et audios des statuts se lisent enfin.
 - La position que vous envoyez montre un aperçu de la carte.
@@ -861,73 +861,73 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3087 (17-11-2026)
 <es-419>
-- Si Android cierra NEXO (por una actualización o al reiniciar), vuelve sola y sigue recibiendo mensajes por internet sin que la abras.
-- Con datos móviles NEXO gasta menos datos y tus fotos y notas de voz salen más rápido.
+- Si Android cierra Nexbeat (por una actualización o al reiniciar), vuelve sola y sigue recibiendo mensajes por internet sin que la abras.
+- Con datos móviles Nexbeat gasta menos datos y tus fotos y notas de voz salen más rápido.
 </es-419>
 <it-IT>
-- Se Android chiude NEXO (per un aggiornamento o al riavvio), si riapre da sola e continua a ricevere messaggi via internet senza aprirla.
-- Con i dati mobili NEXO consuma meno dati e foto e vocali partono più in fretta.
+- Se Android chiude Nexbeat (per un aggiornamento o al riavvio), si riapre da sola e continua a ricevere messaggi via internet senza aprirla.
+- Con i dati mobili Nexbeat consuma meno dati e foto e vocali partono più in fretta.
 - I pulsanti delle richieste di contatto ora sono in italiano.
 </it-IT>
 <en-US>
-- If Android closes NEXO (after an update or a restart), it comes back on its own and keeps receiving messages over the internet without opening it.
-- On mobile data NEXO uses less data and your photos and voice notes go out faster.
+- If Android closes Nexbeat (after an update or a restart), it comes back on its own and keeps receiving messages over the internet without opening it.
+- On mobile data Nexbeat uses less data and your photos and voice notes go out faster.
 - Contact request buttons are now in English.
 </en-US>
 <pt-BR>
-- Se o Android fechar o NEXO (por uma atualização ou ao reiniciar), ele volta sozinho e continua recebendo mensagens pela internet sem você abrir.
-- Com dados móveis o NEXO gasta menos dados e suas fotos e áudios saem mais rápido.
+- Se o Android fechar o Nexbeat (por uma atualização ou ao reiniciar), ele volta sozinho e continua recebendo mensagens pela internet sem você abrir.
+- Com dados móveis o Nexbeat gasta menos dados e suas fotos e áudios saem mais rápido.
 - Os botões das solicitações de contato agora estão em português.
 </pt-BR>
 <fr-FR>
-- Si Android ferme NEXO (après une mise à jour ou un redémarrage), il revient tout seul et continue de recevoir les messages par internet sans l'ouvrir.
-- Avec les données mobiles, NEXO consomme moins et vos photos et vocaux partent plus vite.
+- Si Android ferme Nexbeat (après une mise à jour ou un redémarrage), il revient tout seul et continue de recevoir les messages par internet sans l'ouvrir.
+- Avec les données mobiles, Nexbeat consomme moins et vos photos et vocaux partent plus vite.
 - Les boutons des demandes de contact sont maintenant en français.
 </fr-FR>
 
 ### APK 3086 (17-11-2026)
 <es-419>
-- Te llega una notificación cuando alguien quiere agregarte como contacto, aunque NEXO esté en segundo plano.
-- NEXO se da cuenta antes cuando un contacto cercano deja de responder y lo busca por otro camino.
+- Te llega una notificación cuando alguien quiere agregarte como contacto, aunque Nexbeat esté en segundo plano.
+- Nexbeat se da cuenta antes cuando un contacto cercano deja de responder y lo busca por otro camino.
 </es-419>
 <it-IT>
-- Ricevi una notifica quando qualcuno vuole aggiungerti come contatto, anche con NEXO in background.
-- NEXO si accorge prima quando un contatto vicino smette di rispondere e lo cerca per un'altra strada.
+- Ricevi una notifica quando qualcuno vuole aggiungerti come contatto, anche con Nexbeat in background.
+- Nexbeat si accorge prima quando un contatto vicino smette di rispondere e lo cerca per un'altra strada.
 - Nelle chiamate i pulsanti non vengono più tagliati: ora dicono «Video» e «Vivavoce».
 </it-IT>
 <en-US>
-- You get a notification when someone wants to add you as a contact, even with NEXO in the background.
-- NEXO notices sooner when a nearby contact stops responding and reaches them another way.
+- You get a notification when someone wants to add you as a contact, even with Nexbeat in the background.
+- Nexbeat notices sooner when a nearby contact stops responding and reaches them another way.
 </en-US>
 <pt-BR>
-- Você recebe uma notificação quando alguém quer te adicionar como contato, mesmo com o NEXO em segundo plano.
-- O NEXO percebe antes quando um contato próximo para de responder e o procura por outro caminho.
+- Você recebe uma notificação quando alguém quer te adicionar como contato, mesmo com o Nexbeat em segundo plano.
+- O Nexbeat percebe antes quando um contato próximo para de responder e o procura por outro caminho.
 </pt-BR>
 <fr-FR>
-- Vous recevez une notification quand quelqu'un veut vous ajouter comme contact, même avec NEXO en arrière-plan.
-- NEXO remarque plus vite quand un contact proche ne répond plus et le joint autrement.
+- Vous recevez une notification quand quelqu'un veut vous ajouter comme contact, même avec Nexbeat en arrière-plan.
+- Nexbeat remarque plus vite quand un contact proche ne répond plus et le joint autrement.
 </fr-FR>
 
 ### APK 3085 (17-11-2026)
 <es-419>
 - Al grabar una nota de voz, los botones de borrar y enviar ya no se cortan.
-- Con muchos NEXO cerca, la app va más ligera y tus contactos se conectan antes.
+- Con muchos Nexbeat cerca, la app va más ligera y tus contactos se conectan antes.
 </es-419>
 <it-IT>
 - Mentre registri un vocale, i pulsanti per eliminare e inviare non vengono più tagliati.
-- Con tanti NEXO vicini, l'app è più leggera e i tuoi contatti si collegano prima.
+- Con tanti Nexbeat vicini, l'app è più leggera e i tuoi contatti si collegano prima.
 </it-IT>
 <en-US>
 - While recording a voice note, the delete and send buttons are no longer cut off.
-- With many NEXO users nearby, the app runs lighter and your contacts connect sooner.
+- With many Nexbeat users nearby, the app runs lighter and your contacts connect sooner.
 </en-US>
 <pt-BR>
 - Ao gravar um áudio, os botões de apagar e enviar não ficam mais cortados.
-- Com muitos NEXO por perto, o app fica mais leve e seus contatos se conectam antes.
+- Com muitos Nexbeat por perto, o app fica mais leve e seus contatos se conectam antes.
 </pt-BR>
 <fr-FR>
 - Pendant l'enregistrement d'un vocal, les boutons supprimer et envoyer ne sont plus coupés.
-- Avec beaucoup de NEXO autour, l'app est plus légère et vos contacts se connectent plus vite.
+- Avec beaucoup de Nexbeat autour, l'app est plus légère et vos contacts se connectent plus vite.
 </fr-FR>
 
 ### APK 3084 (17-11-2026)
@@ -940,28 +940,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK 3082 (16-11-2026)
 - Los mensajes que ya llegaron ya no se quedan como pendientes ni se vuelven a mandar al abrir la app.
-- Con datos móviles lentos, NEXO se da cuenta antes y tus mensajes salen más rápido.
+- Con datos móviles lentos, Nexbeat se da cuenta antes y tus mensajes salen más rápido.
 
 ### APK 3081 (16-11-2026)
 - Fotos más nítidas: se mandan a mayor tamaño y calidad, sobre todo por Wi-Fi e internet.
-- «Cámara» abre la cámara de tu teléfono: fotos con toda su calidad y modo noche. Si sales sin tomar foto, puedes grabar video con la de NEXO.
+- «Cámara» abre la cámara de tu teléfono: fotos con toda su calidad y modo noche. Si sales sin tomar foto, puedes grabar video con la de Nexbeat.
 - Ya no te llegan avisos del chat que tienes abierto.
 
 ### APK 3080 (16-11-2026)
 - Los estados ahora tienen su propia pantalla: desliza Contactos hacia la izquierda para verlos.
 
 ### APK 3079 (16-11-2026; la 3078 se paró en las pruebas: esta la lleva)
-- Bluetooth más estable: si dos teléfonos quedan conectados dos veces, NEXO cierra la conexión sobrante y se queda con la más rápida.
+- Bluetooth más estable: si dos teléfonos quedan conectados dos veces, Nexbeat cierra la conexión sobrante y se queda con la más rápida.
 
 ### APK 3077 (16-11-2026; la 3076 se paró en las pruebas: esta la lleva)
 - Desliza entre las fotos y videos de un chat; para salir, desliza arriba o abajo.
 - Al mandar fotos o videos, toca el ojo de los que quieras que se vean una sola vez.
-- Toca un enlace de TikTok, Instagram, Facebook o YouTube y se abre en su app; comparte a NEXO desde «Compartir».
-- El aviso fijo de NEXO ya no tapa tus mensajes.
+- Toca un enlace de TikTok, Instagram, Facebook o YouTube y se abre en su app; comparte a Nexbeat desde «Compartir».
+- El aviso fijo de Nexbeat ya no tapa tus mensajes.
 - Arreglado: guardar videos en la galería, el «leído» al abrir desde el aviso y letras cortadas en las burbujas.
 
 ### APK 3075 (16-11-2026; la 3074 se paró en las pruebas: esta la lleva)
-- Al abrir un chat, NEXO prepara el camino para que tu mensaje salga al instante.
+- Al abrir un chat, Nexbeat prepara el camino para que tu mensaje salga al instante.
 - Los emojis solos se ven grandes y sin burbuja.
 - Si las notificaciones están apagadas, te avisamos y te llevamos a activarlas.
 - Agregar a alguien a una videollamada ya no corta el video; con doble toque agrandas a uno.
@@ -977,7 +977,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Ajustes por secciones y el mismo estilo limpio en toda la app, también en las llamadas.
 
 ### APK 3070 (16-11-2026)
-- Invita a tus amigos a NEXO con un enlace por WhatsApp, TikTok o donde quieras: al tocarlo te agregan.
+- Invita a tus amigos a Nexbeat con un enlace por WhatsApp, TikTok o donde quieras: al tocarlo te agregan.
 - Si borras un contacto y lo vuelves a agregar, ves su foto de perfil de ahora, no una vieja.
 - Al guardar una foto o un vídeo en tu galería, el botón se pone verde y te dice dónde quedó.
 - Deslizar para actualizar gasta muchos menos datos.
@@ -993,17 +993,17 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Un mensaje largo que pasa por el teléfono de otro contacto ya no se queda reenviándose si ese teléfono está dormido: busca otro camino.
 
 ### APK 3067 (15-11-2026)
-- Si mandas un archivo a alguien con la app dormida, NEXO la despierta y espera a que conteste, sin gastar batería reenviándolo.
+- Si mandas un archivo a alguien con la app dormida, Nexbeat la despierta y espera a que conteste, sin gastar batería reenviándolo.
 
 ### APK 3066 (15-11-2026)
-- NEXO ya está en portugués y en francés.
+- Nexbeat ya está en portugués y en francés.
 - Los avisos del teléfono (mensajes, llamadas, actualizaciones) salen en el idioma de la app.
-- El diagnóstico registra si la app se cierra y por qué, y cuántos datos usa NEXO, para arreglar fallos más rápido.
+- El diagnóstico registra si la app se cierra y por qué, y cuántos datos usa Nexbeat, para arreglar fallos más rápido.
 - Mejoras internas para que la app sea más estable y fácil de mantener.
 
 ### APK 3065 (15-11-2026; la 3062 y la 3064 se cancelaron al construirse: esta las lleva juntas)
 - Si un servidor de internet falla, la app usa otro de reserva en segundos, sin que lo notes.
-- El diagnóstico muestra el nombre de cada contacto y cuánta batería gasta el teléfono con NEXO, para encontrar fallos más rápido.
+- El diagnóstico muestra el nombre de cada contacto y cuánta batería gasta el teléfono con Nexbeat, para encontrar fallos más rápido.
 - Mejoras internas para que la app sea más estable y fácil de mantener.
 
 ### APK 3061 (15-11-2026)
@@ -1025,8 +1025,8 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Llamada normal y de grupo a la vez: la pantalla se divide en dos, cada una con sus botones.
 
 ### APK 3058 (15-11-2026)
-- Mientras recibes algo grande por Bluetooth, NEXO sigue buscando a los contactos que se alejaron.
+- Mientras recibes algo grande por Bluetooth, Nexbeat sigue buscando a los contactos que se alejaron.
 
 ### APK 3057 (14-11-2026)
 - Una llamada por Wi-Fi ya no frena lo que va por Bluetooth a otros contactos.
-- Si la cámara está bloqueada en una videollamada, el aviso se toca y abre los permisos de NEXO.
+- Si la cámara está bloqueada en una videollamada, el aviso se toca y abre los permisos de Nexbeat.

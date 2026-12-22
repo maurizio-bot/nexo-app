@@ -1,4 +1,4 @@
-# NEXO — Cola de pulido (tareas pequeñas para cuando el dueño no está)
+# Nexbeat — Cola de pulido (tareas pequeñas para cuando el dueño no está)
 
 Pedido del dueño (10-11-2026): «empezar a revisar pendientes para afinar la aplicación y limpiar pequeños detalles más
 estéticos; cosas que me puedas dejar como actividades cuando no tengo tiempo de atenderte». Esta lista es esa cola.

@@ -2,16 +2,16 @@
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 - **Forma de trabajo:** CLAUDE.md «GASTO» (leer SOLO este bloque + 🔴 de `docs/AREAS.md`; lo demás con grep). Detalle de lo hecho del 20 al 22-11 (fases, 3254–3278):
-  `docs/historial/ESTADO_traspaso_hasta_2026-11-22b.md` (grep por número). PRINCIPIO: NEXO = todos los caminos; nunca recortar caminos.
+  `docs/historial/ESTADO_traspaso_hasta_2026-11-22b.md` (grep por número). PRINCIPIO: Nexbeat = todos los caminos; nunca recortar caminos.
 - **🚀 APK 3119 LANZADA (22-11 16:16 México, orden del dueño: «sube 3119 a ver cómo sale»):** commit «APK: …» SIN `[skip ci]`; el CI tarda ~85 min (listo ~17:45).
   Si el CI falla: mirar primero `estadovideo.js` (`hevc_sin_reproductor_roto`, falla también en este contenedor con builds viejas). Tras publicarla: pasar el bloque
   de NOVEDADES al historial con su número y archivar este bloque. Antes de lanzar se le sumaron los pendientes de abajo (todo con `[skip ci]`).
   Lleva ya: 3266–3273 (bandeja de salida nativa por internet y Bluetooth, el nativo abre enlaces, Wi-Fi sin internet, Wi-Fi Direct por tiempo estimado, Apariencia,
-  fondos, medición), `_noNetSt` (el fallo que tumbó el CI de la 3118, NO publicada), 3274 QUITADO (era un error), 3275, **3276 fase 4** (+3277b «Agregar» con 9 NEXO
+  fondos, medición), `_noNetSt` (el fallo que tumbó el CI de la 3118, NO publicada), 3274 QUITADO (era un error), 3275, **3276 fase 4** (+3277b «Agregar» con 9 Nexbeat
   cerca), **3277 miniatura** (call_pip.js: estado desde la verdad del nativo, sim `miniaturas.js`), **3278 audio** (solo una llamada TELEFÓNICA retiene la llamada
-  NEXO; otra app con sonido no la pausa ni pierde el audio: `FocusPolicy.kt`, 7 JVM; `callOut` al diagnóstico). Pasadas aquí: 41 escenarios cercanos + 9 de muchos
+  Nexbeat; otra app con sonido no la pausa ni pierde el audio: `FocusPolicy.kt`, 7 JVM; `callOut` al diagnóstico). Pasadas aquí: 41 escenarios cercanos + 9 de muchos
   teléfonos/grupos, JVM, `kotlin-android`, `MainActivity` con stubs. Última PUBLICADA: **3117** (22-11 10:53 México).
-  **REMATES DE LA FASE 3 (22-11 tarde, sesión nueva; pendiente 1 CERRADO):** **3279** el nativo no reconocía al contacto al buscarlo (comparaba el NEXO ID y
+  **REMATES DE LA FASE 3 (22-11 tarde, sesión nueva; pendiente 1 CERRADO):** **3279** el nativo no reconocía al contacto al buscarlo (comparaba el Nexbeat ID y
   el otro anuncia su código rotativo: en teléfonos reales la 3271 NUNCA abría el enlace; la sim no lo veía) → la app deja con la bandeja la clave de los
   códigos de quien tiene algo pendiente (`OutboxRid.kt`). **3280** `BleSinApp` (servicio sin la app) busca y abre el enlace (`SinAppLinks.kt`, cliente GATT
   mínimo) + DESPERTADOR (`OutboxWake.kt`: alarma inexacta para el próximo escaneo mientras algo no tenga otro camino; lo ya aceptado por un relé se busca con
@@ -33,26 +33,26 @@
   (7) revisión, APK y auditoría final. Ayudantes en paralelo (worktree, sin cruzar archivos): A grupos G1–G9 (Opus), B Google Play código (Sonnet),
   C aviso «tu teléfono silencia NEXO» (Sonnet), D icono final + COLA 31 (Sonnet), E menores (Haiku/Sonnet). AÚN NO LANZADOS: se lanzan al empezar la sesión
   siguiente (tras revisar el CI de la 3119). Del dueño: A/B 31, ritmo de búsqueda, Kinway, paquete, cuenta de Play, privacidad, 12 probadores.
-- **PRUEBAS DEL DUEÑO con la 3119:** (a) modo avión, escribir, bloquear, quitar modo avión SIN abrir NEXO → llega y ✓✓; (b) sin internet los dos, escribir lejos,
-  bloquear, acercarse → llega sin abrir NEXO; (c) videollamada → miniatura ↔ app varias veces, Ajustes y otras apps: sin chat en la ventanita, la mini responde;
+- **PRUEBAS DEL DUEÑO con la 3119:** (a) modo avión, escribir, bloquear, quitar modo avión SIN abrir Nexbeat → llega y ✓✓; (b) sin internet los dos, escribir lejos,
+  bloquear, acercarse → llega sin abrir Nexbeat; (c) videollamada → miniatura ↔ app varias veces, Ajustes y otras apps: sin chat en la ventanita, la mini responde;
   (d) en miniatura YouTube con sonido: suenan las dos, la imagen sigue; teclas = voz (volumen de llamada), multimedia = el vídeo; «Copiar diagnóstico» al terminar
   (buscar «[CALL] Salida de sonido», «[CALL] Miniatura», «LIFECYCLE»); (c2) tras una videollamada y también con una llamada de VOZ en curso: en un chat,
   deslizar hacia arriba → la app va a segundo plano, SIN miniatura («[PIP] marca … quitada»); (e) fase 4 con mucha gente cerca; (f) mandar una FOTO y bloquear el teléfono en el acto
-  (y otra en modo avión → bloquear → quitar modo avión): llega sin abrir NEXO («Bandeja de salida: … trozo(s) ya están en los relés sin la app»); (g) escribir
-  sin internet a alguien lejos, REINICIAR el teléfono, desbloquear SIN abrir NEXO y acercarse al otro (los dos bloqueados): llega («[BT_SINAPP] Bandeja de
+  (y otra en modo avión → bloquear → quitar modo avión): llega sin abrir Nexbeat («Bandeja de salida: … trozo(s) ya están en los relés sin la app»); (g) escribir
+  sin internet a alguien lejos, REINICIAR el teléfono, desbloquear SIN abrir Nexbeat y acercarse al otro (los dos bloqueados): llega («[BT_SINAPP] Bandeja de
   salida: hay mensajes pendientes … abre el enlace»). DECISIÓN tomada por Claude (el dueño puede cambiarla): lo que YA está en el buzón de internet se busca
   por Bluetooth con calma (hasta cada hora) para no gastar batería días con un contacto apagado; lo que no tiene otro camino, seguido y con despertador.
 - **LOGO Y NOMBRE (solo en el privado `nexo-private/negocio/NOMBRE.md`):** ⭐ LOGO ELEGIDO (22-11 tarde, tras 8 rondas): la «1b» ORIGINAL de la ronda 7 (una
   burbuja cuyo contorno son 4 tramos de los colores del chat = un mensaje hecho de 4 caminos). Siguiente (cuando toque): icono final (adaptativo de Android + aviso +
   tienda 512 px) conservando su aspecto; solo quitar el bulto de la cola y enseñarle antes/después. NOMBRE: ⭐ «sigue con KINWAY» (dueño 22-11 tarde; nombre de
-  trabajo: falta IMPI —KIN y KINGWAY, clases 9/38—, dominios y redes; lo consulta una persona; la app sigue diciendo NEXO hasta que él lo pida). Antes de la prueba cerrada (≤ 1-12): fijar el identificador de paquete (hoy `com.nexo.app`).
+  trabajo: falta IMPI —KIN y KINGWAY, clases 9/38—, dominios y redes; lo consulta una persona; la app sigue diciendo Nexbeat hasta que él lo pida). Antes de la prueba cerrada (≤ 1-12): fijar el identificador de paquete (hoy `com.nexo.app`).
 - **Herramientas:** `CI_ONLY='a.js|b.js|texto' node ci.js builds/wip` (varios con «|», por archivo si acaba en .js). `MainActivity` se compila con stubs mínimos de
   Capacitor contra `android-all-16-robolectric` (~/.gradle). Sin avisos programados activos.
 - **3283 (después de lanzar la 3119; va en la SIGUIENTE APK):** falso «enlace_abre_cierra» del S24 con el vivo (diagnóstico 22-11 14:56): con «Enlace ?» la marca de
   enlace listo no se borraba y cada reintento contaba como caída. Arreglado (`ble_native_events.js`), `noservice.js` caso 7. (La tablet A7 tenía la 3105: el dueño ya
   la actualizó a la 3117; su diagnóstico descartado era de la versión vieja, no un fallo.)
 - **Diagnósticos:** solo los de la última build (3117); se apuntan en `docs/diagnosticos.json` (`node tests/sim/diag_stats.js`). Abiertos de la app: mensaje atorado durante una
-  videollamada (S23→S24 21:28), datos repetidos al abrir en frío, enlace repetido; costumbres del teléfono: quitar NEXO de recientes corta la recepción (Cari), Honor/Vivo congelan la app.
+  videollamada (S23→S24 21:28), datos repetidos al abrir en frío, enlace repetido; costumbres del teléfono: quitar Nexbeat de recientes corta la recepción (Cari), Honor/Vivo congelan la app.
 - **Nombres:** dueño = S24 (nx1n36c283) · Cari = S23 Ultra (nx1e50c95d) · Roberto = Motorola (nx0g6ef54e) · Austin = Honor (nx1905c1ee) · Marcos (nx01992876) · Zhelowsky (nx0x4029e6) ·
   Yael = Redmi (nx16386482) · Katy = Honor (nx126df3f4) · Vivo Y03 (nx09acdb61) · tablet A7 Lite (nx1e29ab2f).
 - **Reglas vivas:** español, breve, horas de México; reproducir en `tests/sim` antes de arreglar; NOVEDADES solo en español; el Kotlin no se compila aquí (lo compila el CI, ~85 min):

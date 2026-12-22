@@ -5,8 +5,8 @@
 Herramientas: `tests/sim/multitud.js` y `tests/sim/capacidad.js` (Chromium, CPU ×4 más lenta; no van en ci.js). Build b3181.
 Supuestos de Android ajustables: 7 enlaces máximo, conexiones de una en una, 15 s para que falle una conexión.
 
-## A. Multitud (NEXO alrededor de A; B es un contacto que entra en medio)
-| NEXO | avisos/s | CPU | lag p95 / máx | B enlace listo | B mensaje entregado |
+## A. Multitud (Nexbeat alrededor de A; B es un contacto que entra en medio)
+| Nexbeat | avisos/s | CPU | lag p95 / máx | B enlace listo | B mensaje entregado |
 |---|---|---|---|---|---|
 | 0 | 1 | 5 % | 3 ms / 24 ms | 2,5 s | 2,8 s |
 | 50 | 18 | 8 % | 4 ms / 43 ms | 2,3 s | 2,8 s |
@@ -14,13 +14,13 @@ Supuestos de Android ajustables: 7 enlaces máximo, conexiones de una en una, 15
 | 500 | 207 | 64 % | 0,4 s / 2,5 s | 12 s (49 s fuera de la multitud) | 13 s |
 | 1000 | 627 | saturada | 45 s / 45 s | no conecta en 120 s | 144 s |
 - **Lo que traba:** `renderNewDeviceBar` (`ble_ui.js` ~796, llamada desde `onDeviceFound` en `ble_connections.js` 768/776): redibuja la
-  lista de «Agregar» con cada aviso de un NEXO con su ID visible, aunque el panel esté cerrado, y recorre toda la libreta por fila:
+  lista de «Agregar» con cada aviso de un Nexbeat con su ID visible, aunque el panel esté cerrado, y recorre toda la libreta por fila:
   90–98 % del tiempo de JS.
 - **Sin prioridad de contactos** (`_autoConnectGATT`, `ble_connections.js` ~880): con 10 contactos dormidos alrededor, B no conecta
   nunca (7 enlaces ocupados; 222 intentos rechazados en 2 min). Las conexiones de paso (Jump, puente: `gw_link.js` prueba 2 desconocidos
   cada 30 s) se llevan huecos antes que los contactos. Un contacto dormido no suelta su enlace (su nativo contesta los pings).
 - Todos con ID visible (usuarios nuevos): con 200, lag de 42 s; con 500 la página se cuelga (cola de avisos +1,9 MB/s).
-- Radio (estimación, sin medir): con anuncio a máxima frecuencia + potencia alta + largo alcance, ~200 NEXO en alcance mutuo → ~4 % de
+- Radio (estimación, sin medir): con anuncio a máxima frecuencia + potencia alta + largo alcance, ~200 Nexbeat en alcance mutuo → ~4 % de
   anuncios sin choque; ~500 → 0,03 %. Con 1 anuncio/s y sin largo alcance, a 1000 llegaría ~47 %.
 
 ## B. Capacidad
@@ -52,12 +52,12 @@ abierto > reciente; soltar a un contacto inactivo a los ~2 min en multitud.
 3. Índice de pendientes por contacto en vez de leer historiales completos (medio, vault).
    **HECHO 07-12** (`vault_pend_idx.js`; prueba `pendidx.js`: 300 contactos, al volver 1758 → 0 lecturas; roto o > 24 h, lee todo).
 4. Escaneo en Kotlin: mapa en vez de búsqueda lineal, sin logcat por anuncio, podar `seen*`, escritura agrupada de `nxidToMacMap`.
-   **HECHO 23-11** (`ScanBook.kt`: un mapa con tope 1200 que olvida lo menos reciente; `scanResults` fuera; mapa NEXO ID ↔ dirección
+   **HECHO 23-11** (`ScanBook.kt`: un mapa con tope 1200 que olvida lo menos reciente; `scanResults` fuera; mapa Nexbeat ID ↔ dirección
    con tope 1500 y guardado cada 5 s; también el escaneo del servicio sin la app). Falta medirlo en teléfono entre mucha gente.
 5. Avisos de escaneo agrupados en el nativo (uno por segundo).
    **HECHO 23-11**: hasta 12 avisos/s van sueltos (en casa nada cambia); con más, una tanda cada 0,5 s (`onDevicesFound`), los más
    cercanos primero; un contacto con algo esperando sale siempre al momento. Pruebas: `ScanBookTest` (JVM) y `escaneotanda.js`.
-6. «Modo multitud» de radio: menos frecuencia, sin largo alcance y menos potencia con > ~100 NEXO (probar en campo).
+6. «Modo multitud» de radio: menos frecuencia, sin largo alcance y menos potencia con > ~100 Nexbeat (probar en campo).
 7. Lista de contactos por partes; guardar solo lo que cambia.
    **HECHO 07-12** (`contacts_chunks.js`: 60 filas de una vez —o las que ya había bajado el usuario— y el resto al acercarse al final;
    la libreta no se escribe si es igual a lo último guardado). Prueba `listapartes.js` (2000 contactos: 1002 → 43 ms; 3 escrituras sin

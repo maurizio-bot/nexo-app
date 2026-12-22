@@ -12,7 +12,7 @@ prueba cerrada. FALTA medirlo en campo con dos teléfonos (líneas `[CC]`) (el p
 Decisiones técnicas tomadas por Claude: lo que el buscado escribe desde su aviso va al chat del GRUPO (no privado: el otro puede no ser
 su contacto); «Pídeles que te busquen» = acción 'call' a los del modo; un 'seek' de quien no está en el modo se ignora.
 Antes de programar más, leer esto entero. Si algo no está aquí, se pregunta al dueño.
-Meta: EDC México (feb 2027). Es lo que diferencia a NEXO: tiene que funcionar perfecto la primera vez que alguien lo usa en un concierto.
+Meta: EDC México (feb 2027). Es lo que diferencia a Nexbeat: tiene que funcionar perfecto la primera vez que alguien lo usa en un concierto.
 
 ## Por qué (lección del 25-11)
 La 3345 («Buscar a X entre la gente» en el menú de CUALQUIER chat) se hizo sin consultar y tiene tres fallos de fondo:
@@ -53,7 +53,7 @@ separan → abre el grupo → toca al amigo → «Buscar» → de lejos: distanc
   con la app cerrada y el teléfono en el bolsillo (el servicio nativo sigue anunciando). Durante la búsqueda, el buscado anuncia más seguido.
 - **De lejos: GPS del buscado, que su teléfono manda SOLO** cada ~15 s mientras lo buscan. **Pieza grande que falta: en el NATIVO**
   (el buscado tendrá la app congelada; hoy la ubicación solo la manda la app abierta). Cifrada, solo a quien lo busca, solo durante la búsqueda.
-- **Camino:** internet si hay; en un concierto los datos se saturan, así que también por saltos entre teléfonos NEXO (Jump).
+- **Camino:** internet si hay; en un concierto los datos se saturan, así que también por saltos entre teléfonos Nexbeat (Jump).
 - **Fin al encontrarse:** «muy cerca» sostenido ~10 s en los dos lados.
 - **Batería:** solo los 20 min de búsqueda suben Bluetooth y GPS; fuera de la búsqueda el grupo no gasta nada.
 - **Fase 2 (en vez de triangulación):** si OTRO miembro del mismo grupo (nunca desconocidos) ve al buscado por Bluetooth, cuenta como

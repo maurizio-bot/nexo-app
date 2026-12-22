@@ -1,4 +1,4 @@
-# 📌 ESTADO ACTUAL DE NEXO — LEER ESTO PRIMERO
+# 📌 ESTADO ACTUAL DE Nexbeat — LEER ESTO PRIMERO
 
 > **Estado del documento (04-12):** VIGENTE · tipo: estado (bloque TRASPASO = lo inmediato) · índice: `docs/INDICE.md`
 

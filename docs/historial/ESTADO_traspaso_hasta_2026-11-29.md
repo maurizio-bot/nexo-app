@@ -90,7 +90,7 @@
   (100 B/s, «incompleto descartado» en bucle) → otro camino; (5) anuncio «dónde leo» no se renueva al pasar a datos móviles; (6) enlaces
   repetidos (los dos conectan a la vez). Detalle en `nexo-private/diagnosticos/diagnosticos.json` (28-11 15:24–16:44). Dueño: falta decidir sacar
   `nexo-private/diagnosticos/diagnosticos.json` del repo público. Límite semanal se reinicia 29-11 02:00 México: lo grande después.
-- **28-11 México (Opus) — NEXO → NEXBEAT EN TODA LA APP (dueño: «hazlo de una vez») + APK con todo lo acumulado.** Cambiado lo que ve el
+- **28-11 México (Opus) — Nexbeat → NEXBEAT EN TODA LA APP (dueño: «hazlo de una vez») + APK con todo lo acumulado.** Cambiado lo que ve el
   usuario: valores de i18n (5 idiomas), fallbacks de t(), `app_name`, textos nativos (`NativeText.kt`, títulos de avisos, nombre de la
   cuenta de llamadas, carpeta de la galería `Pictures|Movies|Download/Nexbeat`), `index.html`, guía (portada con la imagen de meteoritos,
   «Siempre conectados, por cualquier camino.», sin botón en la portada) y `web/i.html` (republicada). NO cambiado a propósito: paquete
@@ -101,7 +101,7 @@
 - **28-11 México (Opus) — WEB y LOGO (pedido del dueño). OJO: nombre y logo DECIDIDOS están en el PRIVADO** (`negocio/NOMBRE.md`,
   `RUTA_LANZAMIENTO.md` A3, `icono_everbeat_final/`): nombre **Nexbeat** (26-11, lema «Todos para uno», «Nexbeat ID»), icono **F** (burbuja +
   órbita azul→violeta + latido naranja #ff2301). `web/index.html` (portada) ya dice Nexbeat; `web/privacidad.html` = copia de
-  `sitio_nexbeat/index.html` (falta `[CORREO]` del dueño); `web/i.html` con estilo y logo F (texto aún NEXO); `web/logo.png` y
+  `sitio_nexbeat/index.html` (falta `[CORREO]` del dueño); `web/i.html` con estilo y logo F (texto aún Nexbeat); `web/logo.png` y
   `src/assets/nexo_logo.png` (logo de la guía) = icono F. **PUBLICADA en gh-pages 28-11 07:44 México** (portada con fondo de meteoritos `web/fondo.jpg`; falta `[CORREO]` en la política). Arranque (`nexo_splash.jpg`,
   `ic_splash_logo`): sigue la burbuja de trozos que el dueño eligió el 24-11 (no tocado: preguntar). Cambio de nombre DENTRO de la app:
   según NOMBRE.md va en la versión de tienda (A4); preguntado al dueño si lo adelanta.
@@ -161,7 +161,7 @@
   sin registro nativo ni sesión anterior: ahora espera 15 s (`autodiag.js` BOOT_WAIT_MS; `diagplus.js` D4b). NOVEDADES no hace falta (interno).
 - **27-11 noche (Opus): ENCARGO DEL 27-11 tarde HECHO Y SUBIDO a NEXOCHAT (APK siguiente a la 3170; revisar su CI en una sesión nueva).**
   1. Cabecera «propuesta B»: foto = visor (`chat_info.js` `openPhotoView`; grupo con «Cambiar/Quitar foto» si puede editar); nombre › =
-     «Información» (`openChatInfo`: 1-a-1 con nombre editable, NEXO ID y opciones del chat; grupo = `openGroupSettings(gid,{title,extra})`
+     «Información» (`openChatInfo`: 1-a-1 con nombre editable, Nexbeat ID y opciones del chat; grupo = `openGroupSettings(gid,{title,extra})`
      con las opciones del chat arriba). Sin rueda (`refreshGroupGear` solo la quita). El bloque del nombre (`#chat-contact-info`) es el
      botón; el `<textarea>` queda de solo lectura. «Cambiar nombre» del ⋮ abre «Información» con el campo listo. Prueba `cabecerachat.js`.
   2. Tarjetas en la lista (`nexo_theme.css`: fondo 4 %, aro 1 px, radio 14, 6 px): a 360 px caben 8 filas (antes 9). Prueba `tarjetaslista.js`.
@@ -195,7 +195,7 @@
   red de seguridad +10 s y ventanas ×8 por internet); puntuación de relés; cupo que baja a la mitad 1 h tras un límite; toques FCM degradados.
 - **PREGUNTAS DEL DUEÑO SIN RESPONDER (página de privacidad de Nexbeat, de la sesión cerrada del 26-11):** (1) correo público de contacto
   (uno solo para la app); (2) crear repo público `nexbeat` en GitHub (luego Settings → Pages → `main`/raíz) y avisar para subir la página;
-  (3) ¿pasar `nexo-private/diagnosticos/diagnosticos.json` (con NEXO ID) al repo privado? Recomendado: sí (la política dice que se guardan en privado).
+  (3) ¿pasar `nexo-private/diagnosticos/diagnosticos.json` (con Nexbeat ID) al repo privado? Recomendado: sí (la política dice que se guardan en privado).
 - **DECISIÓN DEL DUEÑO 28-11 ~07:00 México — CONEXIONES SÓLIDAS, UNA A LA VEZ** (tras `docs/historial/AUDITORIA_CONEXIONES_28-11.md`: las 4 áreas
   «parchado/frágil»). Orden aprobado: (0) contrato común de los caminos + diseño del cambio entre caminos EN PAPEL
   (`docs/CONTRATO_CAMINOS_28-11.md`, en curso) → (1) internet → (2) Bluetooth (`docs/PLAN_BLUETOOTH_28-11.md`, en curso) → (3) Wi-Fi
@@ -247,7 +247,7 @@
   **NO SE SUBIÓ APK: la verificación del paso 3 encontró dos fallos REALES sin cerrar** (regla del dueño: nada a medias; sigue
   valiendo la APK 3185). Todo lo hecho está en la rama, cada cosa en su commit `[skip ci]`.
   - **ABIERTO 1 — «tormenta de repetidos» (`resumeciego.js`, falla ~1 de cada 2 corridas; en la batería pasaba de suerte):** A y B
-    enlazados, la app de B DORMIDA (`setFrozen`, su nativo vivo) y A con el NEXO ID menor. A abre su enlace de cliente con B; B no
+    enlazados, la app de B DORMIDA (`setFrozen`, su nativo vivo) y A con el Nexbeat ID menor. A abre su enlace de cliente con B; B no
     lo cuenta como enlace de A y, pasado `T_YIELD`, llama él; A corta esa llamada por «repetido»; B vuelve a llamar cada 5–10 s sin
     fin y los textos de A no llegan ni 90 s después de despertar B. Es el caso del Vivo/tablet. Visto: el nativo de B recibe la
     pregunta `lp` de A con `prueba=SIN_CLAVE` (B con 0 claves de pareja en su nativo en esa prueba); probé a contar esa pregunta
@@ -262,7 +262,7 @@
   - **Hecho y comprobado (se queda):** paso 5 (app cerrada = misma máquina; al abrir la app se ADOPTAN los enlaces de cliente listos:
     `RelayGattCallback`, `adoptClientLink(sFrom)`, `SinAppLinks.handOver`; `clientesigue.js` con contraprueba; NO hecho: `BleSinApp` no
     corre `LinkHost`; la adopción NO está probada en teléfono); el deseo de paso que no se retiraba (`ble_link_view.js`, `passfar.js`);
-    el puente pregunta a los NEXO de paso en cuanto quedan listos (`gw_link.js`); vídeo que salía DOS veces (`main_chats.js`,
+    el puente pregunta a los Nexbeat de paso en cuanto quedan listos (`gw_link.js`); vídeo que salía DOS veces (`main_chats.js`,
     `hddoble.js`); `NOVEDADES.md` escrito; diagnósticos del 29-11 apuntados en el privado.
   - **Pruebas que fallaban por la propia prueba (arregladas):** guarda de capas; `blobdup`, `blobe2e` y `estadosbig` (tras
     `_closeAll()` el cierre de cada relé repone su reintento a ~2 s y el teléfono vuelve solo a internet: **41 pruebas usan ese

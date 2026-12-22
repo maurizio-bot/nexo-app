@@ -13,17 +13,17 @@
   contenido** y la **interacción** con gente nueva. Esta guía es la propuesta base para eso.
 
 ## 1. La idea en una frase
-**En NEXO, el contenido no sería el destino; sería la puerta de entrada a una conversación.**
+**En Nexbeat, el contenido no sería el destino; sería la puerta de entrada a una conversación.**
 
 - Red social tradicional: publicas → la gente mira → deja un comentario → quizá alguien responde.
-- NEXO: publicas → la gente mira → **entra a una sala relacionada con esa publicación** → conversa directamente con otras personas
+- Nexbeat: publicas → la gente mira → **entra a una sala relacionada con esa publicación** → conversa directamente con otras personas
   interesadas en lo mismo.
 
 ## 2. ¿Es original?
 - **Threads — Live Chats:** permite descubrir conversaciones públicas dentro de comunidades y encontrar chats en publicaciones del feed
   (mensajes, fotos, vídeos, enlaces).
 - **Discord:** conversaciones (hilos) asociadas a mensajes, pero dentro de canales y comunidades.
-- **Diferencia de NEXO:** la sala sería **el mecanismo principal de interacción** de cada publicación, no una función adicional escondida
+- **Diferencia de Nexbeat:** la sala sería **el mecanismo principal de interacción** de cada publicación, no una función adicional escondida
   dentro de una comunidad. Una foto o un vídeo es directamente la entrada a una conversación colectiva.
 
 ## 3. Ejemplo
@@ -59,14 +59,14 @@ publicación da el primer punto de interés y la sala lo convierte en conversaci
 | Demasiadas personas hablando | Respuestas a mensajes, moderadores, bloqueo y control del ritmo. |
 | Abuso o acoso | Solicitud de entrada opcional, reportes, expulsión y límites para usuarios nuevos. |
 
-- Una sala pública recibe mensajes de **desconocidos**: **no hereda** los permisos de los chats privados de NEXO.
+- Una sala pública recibe mensajes de **desconocidos**: **no hereda** los permisos de los chats privados de Nexbeat.
 - **Camino:** el descubrimiento y las salas públicas globales necesitan distribución por **internet**. La propuesta no las ata a
   Bluetooth; la mensajería cercana sigue aparte. *(Nota de Claude, por el principio «Nexbeat = todos los caminos», CLAUDE.md: al
   diseñarlo, ver si una sala de una publicación hecha cerca, como un concierto, puede ir también por los caminos cercanos. Lo decide
   el dueño.)*
 
 ## 6. Segunda pantalla
-Se mantiene la idea original de los dos accesos de arriba: **NEXO · Estados | Feeds**.
+Se mantiene la idea original de los dos accesos de arriba: **Nexbeat · Estados | Feeds**.
 - **Estados:** lo que ya existe: publicaciones de tus contactos, con su navegación actual. **No se cambia.**
 - **Feeds:** contenido público de personas que no necesariamente conoces; cada publicación puede llevar a su propia sala.
 - Las dos zonas de tap pueden ser discretas, pero **no invisibles**: el usuario debe descubrir que existen.
@@ -79,7 +79,7 @@ Idea con potencial. Resuelve dos problemas a la vez:
 **Ciclo de crecimiento:** alguien publica → otros lo descubren → entran a la sala → conversan y se conocen → crean nuevas publicaciones
 y atraen a más gente.
 
-**División del producto:** NEXO tendría una pantalla para hablar con quienes conoces y otra para **conocer a quienes todavía no
+**División del producto:** Nexbeat tendría una pantalla para hablar con quienes conoces y otra para **conocer a quienes todavía no
 conoces**. Es fácil de entender, tiene sentido comercial y amplía la identidad de la app.
 
 **Línea de producto:** *Feeds públicos conectados a salas de conversación individuales por publicación*. No es una copia de Threads ni

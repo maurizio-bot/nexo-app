@@ -6,7 +6,7 @@
   (1) Jump elegía a B de puente por internet → 5 reintentos por camino muerto (~9 s); (2) `relay._connect` daba a B por «ya enlazado» (era
   su enlace por internet) y no abría el Bluetooth; (3) el GW esperaba 8 s + latido para buscar/preguntar. **Arreglo (commit e2001c1, rama ccr-d6377727-pco1dd; zona VERDE 322; aún NO en NEXOCHAT):**
   `ble_relay`: puente por internet solo si `net.canReach` (no toca el directo) y «ya enlazado» = por radio; `gw_link.realLost`: corte nuevo =
-  ronda nueva, conecta YA con los NEXO cercanos (cuenta como la búsqueda), pregunta al quedar listo (peerReady). Wi-Fi Direct del puente
+  ronda nueva, conecta YA con los Nexbeat cercanos (cuenta como la búsqueda), pregunta al quedar listo (peerReady). Wi-Fi Direct del puente
   partido a `gw_wd.js` (gw_link pasaba de 1.000). Medido: 4,3–15,4 s (antes 16–24 las lentas). **QUEDA (siguiente tema):** ~1 de 2 corridas
   ~14–15 s porque la PRIMERA llamada Bluetooth a B no conecta en 12 s (LinkDial corta «conexion» a T_CONNECT_MS y la 2.ª entra al momento):
   mirar en `link_dial.js`/`native_mock.js` por qué esa llamada no llega a B (¿una a la vez y la de C, lejos, ocupa el turno?). Ojo de la
@@ -127,8 +127,8 @@ Lo anterior, con el detalle de cada arreglo: `docs/historial/ESTADO_traspaso_has
   antes de cada uno); los 4 textos `fe_claim_me`, `fe_yes_auth`, `fe_yes_nolock`, `fe_hold_send` APROBADOS tal cual.
   **08-12 México — ARREGLOS DE LA PRUEBA DESTRUCTIVA 3247: YA EN NEXOCHAT (APK 3248).** Gancho traído (merge de `ccr-79da8006-mm5wq0`). Zonas 1–6 con «roja antes» (detalle por zona en los commits y
   en `robustez.json` área auditoria): historial estricto (opaco, nunca pisa); fallido no pasa a ✓; pintado que falla se reintenta;
-  A (cifrado de no contacto → solicitudes), firmas atadas al NEXO ID (`nexoIdMatchesPk`), nonces kx persistentes, B PARCIAL (solicitud
-  y Fénix sellados a quien van; una `req` por NEXO ID pelado no se puede sellar sin directorio ID→clave); C (sin cifrado no sale:
+  A (cifrado de no contacto → solicitudes), firmas atadas al Nexbeat ID (`nexoIdMatchesPk`), nonces kx persistentes, B PARCIAL (solicitud
+  y Fénix sellados a quien van; una `req` por Nexbeat ID pelado no se puede sellar sin directorio ID→clave); C (sin cifrado no sale:
   `NO_CRYPTO` → pendiente); `rndId`; D (desde 08-12 PIN corto/PBKDF2 solo vía OPRF; sin regla v1; sin K_bt no abre); E (sin PIN ni
   guardianes nada va a Google y se borra la copia abierta); nativo: `RxScan` incremental + candado por MAC, `WifiShared` (un WifiLock
   con dueños), `addKeys.clear()`; voiceRate. Pruebas: chatilegible C7–C9, chatpinta C2–C3, fallidoenviado, identidad3247,
