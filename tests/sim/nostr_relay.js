@@ -192,6 +192,7 @@ class NostrRelay {
       } else if (m[0] === 'REQ') {
         const sub = m[1], filters = m.slice(2);
         if (this.opts.authRequired && !ws.authed.size) { send(['CLOSED', sub, 'auth-required: identifícate para leer mensajes privados']); return; }
+        if (this.opts.limitaReq && this._authCastigo()) { this.stats.reqLimited = (this.stats.reqLimited || 0) + 1; ws.subs.delete(sub); send(['CLOSED', sub, 'rate-limited: too many auth attempts']); return; } // F-33: limita sin haber dado reto
         ws.subs.set(sub, filters);
         const list = this.events.filter((ev) => !this._expired(ev, now) && filters.some((f) => this._match(f, ev)) && this._canRead(ws, ev) && !this._hidden(ws, ev));
         list.sort((a, b) => a.created_at - b.created_at).forEach((ev) => { const served = (this.opts.tamper && this.opts.tamper(ev)) || ev; if (served !== ev) this.stats.tampered = (this.stats.tampered || 0) + 1; send(['EVENT', sub, served]); });
