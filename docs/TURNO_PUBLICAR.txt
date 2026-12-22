@@ -1,1 +1,1 @@
-claude/f3b-f6-f18 rev/c403bca 2026-12-22T13:46:32.927Z
+claude/seg-m5-m3 rev/17fbe98 2026-12-22T14:51:02.354Z
