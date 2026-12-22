@@ -107,7 +107,8 @@ export const ackIncoming = {
     // _receivedMessageIds). No reabrir un reensamblado BLE con trozos tardíos que nunca completaría: acusar recibo (que el
     // emisor pare) y salir. Cubre el orden «internet antes, trozos BLE después»; el buffer ya a medias lo cierra dropAssembly.
     if (self.ble && self.ble._receivedMessageIds && self.ble._receivedMessageIds.has(msgId)) {
-      self._sendFinalAck(deviceId, msgId, total);
+      var rxW = self.ble._rxDurable && self.ble._rxDurable.get(msgId); // S-29: aún se está guardando: espera al disco
+      if (rxW) rxW.then(function(ok) { if (ok) self._sendFinalAck(deviceId, msgId, total); }); else self._sendFinalAck(deviceId, msgId, total);
       return;
     }
     var buf = self.incomingBuffers.get(msgId);

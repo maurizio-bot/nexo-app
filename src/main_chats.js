@@ -1,4 +1,4 @@
-import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned } from './vault/vault_manager.js';
+import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
 import { isGroupId, parseGroupEnvelope, groupAttachment } from './ui/groups.js';
 import { openGroupChat } from './ui/groups_ui.js';
@@ -200,7 +200,7 @@ function _handleIncomingMessage(msg) {
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
         var gpv = gat ? (_PREVIEW_BY_TYPE[gat.attachmentType] || '📎 Archivo') : _cut(_plainText(gr.content), 50);
-        bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
+        if (!vaultBorradoPorMi(gr.gid, msg.messageId || msg.msgId)) bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
       }
     }
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
@@ -237,6 +237,7 @@ function _handleIncomingMessage(msg) {
     // 3175 (prueba de ciudad 17-11): quien lo mandó ya lo ELIMINÓ PARA TODOS (su acción llegó antes que el mensaje): queda «Se eliminó
     // este mensaje», sin su texto ni su adjunto, sin aviso, sin «no leído» y sin vista previa en la lista (vault_early_acts.js)
     var earlyId = msg.messageId || msg.msgId || '';
+    if (!msg._own && earlyId && vaultBorradoPorMi(msg.groupId || senderUUID, earlyId)) return; // S-29: lo borré yo y vuelve a llegar (se perdió su ✓✓): ni burbuja ni vista previa
     if (!msg.groupId && !msg._own && senderUUID && earlyId && vaultEarlyTombstoned(senderUUID, earlyId)) {
       console.log('[CHAT] Llegó ' + earlyId + ', que ' + _normId(senderUUID) + ' ya había eliminado para todos: en blanco y sin aviso');
       if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId); } catch (e) {} }
@@ -324,6 +325,7 @@ function _registerCriticalListeners() {
         _handleIncomingMessage(e.detail);
       }
     });
+    vaultSyncTombs('').catch(function() {}); // lo borrado por mí, leído ya (vaultBorradoPorMi mira sin esperar)
     window.addEventListener('nexo:ble:fileComplete', function(e) {
       try {
         var d = e.detail || {};
@@ -333,10 +335,11 @@ function _registerCriticalListeners() {
         }
         var meta = d.meta || {};
         if (meta.hdFor) {
-          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta);
+          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta, d.fileId);
           return;
         }
         _removeIncomingPlaceholder(d.fileId);
+        if (vaultBorradoPorMi(meta.g || meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, d.fileId)) return; // S-29
         _noteContactMessage(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.type || meta.tp || 'file', Date.now(), d.fileId); // 3183: con su id
         console.log('[MAIN] Archivo recibido via fileComplete:', d.fileId, 'type=', meta.type, 'fr=', meta.fr, 'len=', (d.data || '').length);
         var senderId = meta.senderNexoId || meta.fromNexoId || meta.fromId || meta.fr || d.senderNexoId || null;

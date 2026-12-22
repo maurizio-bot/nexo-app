@@ -455,7 +455,7 @@ export const BLE_LINK_METHODS = {
     self._held = self._held || [];
     if (!(msgId && self._held.some(function(h) { return h.id === msgId; }))) {
       self._held.push({ nx: nx, release: release, id: msgId || null, ts: Date.now(), req: 1 });
-      if (self._held.length > 50) self._held.shift();
+      if (self._held.length > 50) (self._heldFuera || (self._heldFuera = new Set())).add(self._held.shift().id); // S-29: sin ✓✓
     }
     if (!prev) {
       all.unshift({ id: nx, pk: pk, name: String(name || '').replace(/[<>]/g, '').substring(0, 40), ph: '', em: '', at: Date.now(), acc: false, inv: false, near: 0, dev: '', msg: 1 });
