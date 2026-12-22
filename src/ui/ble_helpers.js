@@ -504,6 +504,9 @@ export function _getBLEContacts() {
   return [];
 }
 
+// S-7: su 1.ª clave llegó por internet, sin verificar, y la persona aún no la aceptó en el chat: no se cifra nada para ella por ningún camino
+export function _netHeld(c) { return !!(c && c.netHold && c.pkHearsay && c.kv === 'net'); }
+
 export function _saveBLEContacts(contacts) {
   if (window.vaultSaveContacts && typeof window.vaultSaveContacts === 'function') {
     window.vaultSaveContacts(contacts);

@@ -234,7 +234,8 @@ const { importSrc } = require('./srcmod');
   global.document = { getElementById: (id) => (id === 'messages-container' ? mcN : id === 'e2e-banner' ? ban : null), createElement: () => nodo(), addEventListener() {}, querySelector: () => null, querySelectorAll: () => [], documentElement: nodo(), body: nodo() };
   const botones = (n, cls) => n.hijos.reduce((a, h) => a.concat(h.className === cls ? [h] : [], botones(h, cls)), []);
   const GID = 'gr12345678', BN = await importSrc('ui/e2e_banner.js'), GR = await importSrc('ui/groups.js'), CF = await importSrc('ui/chat_format.js');
-  const pinta = (id) => { ban = null; mcN.hijos.length = 0; window.NEXO = { app: { activeContact: { nexoId: id } } }; window.bleInterface = bleR; BN._renderE2EBanner(); ban = mcN.hijos[0] || null; return ban; };
+  const VC = await importSrc('vault/vault_contacts.js');
+  const pinta = (id) => { VC.vaultSaveContacts(contactos); ban = null; mcN.hijos.length = 0; window.NEXO = { app: { activeContact: { nexoId: id } } }; window.bleInterface = bleR; BN._renderE2EBanner(); ban = mcN.hijos[0] || null; return ban; };
   await enEspera();
   bleR.groups = { get: () => ({ id: GID, name: 'G', members: [RID, SID] }), list: {} };
   r.gid_ok = GR.isGroupId(GID); void CF;
@@ -251,7 +252,7 @@ const { importSrc } = require('./srcmod');
   // S4: en espera, la vuelta de reenvío no intenta nada (sale por el hecho: aceptar)
   await enEspera();
   let lee = 0; const vm = window.vaultLoadMessages; window.vaultLoadMessages = async () => { lee++; return []; };
-  const reB = Object.assign({}, BLE_MESSAGE_METHODS, { ackSystem: Object.assign({}, ackS, { flushReceipts() {} }), _kxWaitOf: () => null, getBLEContacts: () => contactos, _resendCamino: () => 'net' });
+  const reB = Object.assign({}, BLE_MESSAGE_METHODS, { ackSystem: Object.assign({}, ackS, { flushReceipts() {} }), _kxWaitOf: () => null, _getDeviceState: () => null, _resolveDeviceIdForNexoId: () => 'net:' + SID, getBLEContacts: () => contactos, _resendCamino: () => 'net' });
   try { reB._resendPendingMessages(SID); } catch (e) { r.s4_err = String(e && e.message); }
   await new Promise((res) => setTimeout(res, 100));
   const lee0 = lee; bleR.acceptNetKey(SID);

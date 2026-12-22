@@ -348,6 +348,7 @@ export const BLE_KEY_METHODS = {
       return true;
     }
     if (!c.publicKey) {
+      if (c.rejectedKey === pk) return false; // S-7: la persona la rechazó (rejectNetKey)
       c.publicKey = pk;
       this._noteIdKey(nx, pk);
       console.log('[E2E] Clave de ' + nx + ' guardada');
@@ -587,7 +588,25 @@ export const BLE_KEY_METHODS = {
     delete c.netHold;
     _saveBLEContacts(contacts);
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, net: true });
-    if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else this._avisar(nx, 'kx_listo', 0);
+    this._netHoldOff(nx);
+    return true;
+  },
+  // S-7: se acabó la espera (aceptada, verificada o agregada de cerca): lo pendiente sale ya, una vez
+  _netHoldOff(nx) {
+    if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0);
+  },
+  // S-7: la persona rechaza la clave que llegó por internet: se quita y no vuelve por internet ni por un kx cualquiera (sí al agregarlo de cerca)
+  rejectNetKey(nexoId) {
+    var nx = _normId(nexoId), contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.netHold || !c.publicKey) return false;
+    var pk = c.publicKey;
+    c.rejectedKey = pk;
+    delete c.publicKey; delete c.netHold; delete c.pkHearsay; delete c.pkConflict; delete c.kv; delete c.idk; delete c.proto; delete c.proto2At; delete c.verified;
+    _saveBLEContacts(contacts);
+    ratchetForget(nx, pk).catch(function() {});
+    console.warn('[E2E] Clave de ' + nx + ' llegada por internet: rechazada por el usuario');
+    _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, rejected: true });
     return true;
   },
   _kxGot(nexoId) {
@@ -656,7 +675,7 @@ export const BLE_KEY_METHODS = {
     if (on) { var hold = !!c.netHold; delete c.netHold; c.verified = c.publicKey; delete c.kv; delete c.pkHearsay; delete c.pkConflict; delete c.mergeUnverified; delete c.feConflict; delete c.feWarn; } else delete c.verified; // 3148: y los avisos de Fénix Entorno // 3135: y la de «unido por el nombre» // H3: verificar el número de seguridad confirma la clave «de oídas»
     _saveBLEContacts(contacts);
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, verified: !!on });
-    if (on && hold) { if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0); } // S-7: verificada = se suelta lo pendiente
+    if (on && hold) this._netHoldOff(nx); // S-7: verificada = se suelta lo pendiente
     return true;
   },
 
@@ -675,7 +694,7 @@ export const BLE_KEY_METHODS = {
     c.keyAcceptedAt = Date.now();
     // Identidad nueva: protocolo, verificación y paquete de claves empiezan de cero
     var pb = c.pendingBundle;
-    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; delete c.kv; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
+    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; delete c.netHold; delete c.kv; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
     // Ya anunció el protocolo 2 con esta clave: desde ya (lo pendiente no debe salir con el 1)
     if (pb && pb.ik === c.publicKey) { c.proto = 2; c.proto2At = Date.now(); }
     delete c.idk;

@@ -3,7 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
-import { BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
+import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
 import { BLE_RECEIVE_METHODS } from './ble_receive.js';
 import { BLE_SEND_METHODS } from './ble_send.js';
@@ -203,6 +203,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
     // listo, clave, chat abierto…) y cada vuelta mandaba su lista sin mirar las demás: un texto largo salía varias veces
     // a la vez. Si ya hay una en marcha (con avances en los últimos 30 s), se repite al acabar
     var nxKey = _normId(nexoId);
+    // S-7: su clave llegó por internet y espera «Aceptar y enviar»: sin vueltas hasta ese hecho (acceptNetKey / setContactVerified)
+    if (_netHeld(_getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nxKey; }))) return;
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro

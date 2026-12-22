@@ -9,9 +9,43 @@ import { safetyQrPayload, checkSafetyQr, showSafetyQr, openQrScanner } from './q
 import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { _netHeld } from './ble_helpers.js';
 import { sinPruebaCerca } from './near_proof.js'; // S9
 import { e1SendRetired, e1SendCutoffMs } from '../vault/e2e_proto.js';
 
+
+// S-7: «Aceptar y enviar» / «Rechazar» para la 1.ª clave de un contacto que llegó por internet
+function _filaEspera(bi, nx) {
+  var fila = document.createElement('div');
+  fila.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:8px;';
+  var boton = function(texto, cls, css, fn) {
+    var x = document.createElement('button');
+    x.className = cls;
+    x.textContent = texto;
+    x.style.cssText = 'padding:7px 12px;border-radius:14px;font-size:12px;cursor:pointer;color:#fff;' + css;
+    x.onclick = function(ev) { ev.stopPropagation(); fn(nx); _renderE2EBanner(); };
+    fila.appendChild(x);
+  };
+  boton(t('chat_accept_net_key', 'Aceptar y enviar'), 'e2e-accept', 'background:var(--nx-grad);border:none;box-shadow:0 3px 10px rgba(0,200,255,0.35);', function(n) { bi.acceptNetKey(n); });
+  boton(t('chat_reject', 'Rechazar'), 'e2e-reject', 'background:var(--nx-surface-2);border:1px solid var(--nx-line);', function(n) { bi.rejectNetKey(n); });
+  return fila;
+}
+
+// S-7: en un grupo, cada miembro cuya clave espera (sin esto lo suyo se quedaba ⏳ sin decir por qué ni dónde aceptarla)
+function _esperanGrupo(b, gid) {
+  var bi = window.bleInterface, g = bi && bi.groups && typeof bi.groups.get === 'function' ? bi.groups.get(gid) : null;
+  if (!g || !Array.isArray(g.members) || typeof bi.acceptNetKey !== 'function') return;
+  var cs = vaultLoadContacts() || [];
+  g.members.forEach(function(m) {
+    var nx = _normId(m), c = cs.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!_netHeld(c) || c.pendingKey) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'margin-top:10px;';
+    d.textContent = t('chat_e2e_net_1', '⚠️ La clave de ') + (c.name || nx.toUpperCase()) + t('chat_e2e_net_2', ' llegó por internet, SIN verificar (su Nexbeat ID la respalda solo en parte). Toca y comparen el número de seguridad en persona para confirmar que es de verdad quien dice ser.');
+    d.appendChild(_filaEspera(bi, nx));
+    b.appendChild(d);
+  });
+}
 
 // v9.9.36: aviso de cifrado al principio del chat (pulsar: huellas para comparar en persona)
 export function _renderE2EBanner() {
@@ -34,6 +68,7 @@ export function _renderE2EBanner() {
     b.onclick = null; b.removeAttribute('role');
     b.classList.remove('e2e-warn');
     b.textContent = t('chat_e2e_group', '🔒 Mensajes del grupo cifrados de extremo a extremo: cada mensaje va cifrado para cada persona del grupo.');
+    _esperanGrupo(b, cid);
     return;
   }
   // 3148 (Fénix Entorno, oculto): cuenta recuperada sin verificar, veto del teléfono de siempre o las dos llaves hablando → rojo
@@ -121,16 +156,8 @@ export function _renderE2EBanner() {
   };
   b.onclick = showFp;
   // S-7: su 1.ª clave llegó por internet y lo pendiente espera: «Aceptar y enviar» (sigue sin verificar) o tocar y comparar el número
-  if (!c.pendingKey && c.netHold && c.pkHearsay && c.kv === 'net' && bi && typeof bi.acceptNetKey === 'function') {
-    var rowH = document.createElement('div');
-    rowH.style.cssText = 'display:flex;gap:8px;justify-content:center;margin-top:8px;';
-    var bH = document.createElement('button');
-    bH.className = 'e2e-accept';
-    bH.textContent = t('chat_accept_net_key', 'Aceptar y enviar');
-    bH.style.cssText = 'padding:7px 12px;border-radius:14px;font-size:12px;cursor:pointer;color:#fff;background:var(--nx-grad);border:none;box-shadow:0 3px 10px rgba(0,200,255,0.35);';
-    bH.onclick = function(ev) { ev.stopPropagation(); bi.acceptNetKey(cid); };
-    rowH.appendChild(bH);
-    b.appendChild(rowH);
+  if (!c.pendingKey && _netHeld(c) && bi && typeof bi.acceptNetKey === 'function') {
+    b.appendChild(_filaEspera(bi, cid));
   }
   if (c.pendingKey) {
     showFp();

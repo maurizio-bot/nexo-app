@@ -731,11 +731,11 @@ export class BleAckSystem {
         // reenvío espera (15 s → 2 min, _resendWaitErr). Es una espera, no un fallo.
         // P6 (diag. 3266/3283): sin su paquete del protocolo 2 no hay nada que reintentar (cada intento era un kx a los relés + 5 s): queda ⏳ y
         // espera el HECHO (llega su paquete → _markProto2 lo saca). Se le toca una vez (Fase A) para que su app despierte y conteste.
-        if (err && err.code === 'NO_KEY' && err.e1) {
+        if (err && err.code === 'NO_KEY' && (err.e1 || err.netHold)) { // S-7: retenido hasta aceptar: tampoco se reintenta por reloj
           self.pendingAcks.delete(entry.msgId);
           entry.reject(err);
           if (!entry.quiet) self._dispatchStatus(entry.msgId, 'pending');
-          if (self.ble && typeof self.ble._e1Note === 'function') self.ble._e1Note(err.e1);
+          if (err.e1 && self.ble && typeof self.ble._e1Note === 'function') self.ble._e1Note(err.e1);
           return;
         }
         if (_relayLimited(err)) {
