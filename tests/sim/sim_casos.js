@@ -111,6 +111,10 @@ module.exports = [
               w.sendText(B, 's5 mientras limita'); await w.waitFor(otro, 15000);
             }
             texto = otro() || null;
+            // el «no» lo cuenta el relé al decirlo; la app, al recibirlo: el reloj no salta hasta que ELLA lo tiene (cobertura 3598, 3621 y
+            // 3664: saltaba con el «no» en vuelo y el aviso siguiente salía a los 32 s sin que la app supiera aún del límite)
+            const puerto = ':' + w.relays[0].wss.address().port;
+            if (texto) r.limite_app_enterada = (await w.waitFor(() => [...B.net.relays].some(([u, x]) => u.indexOf(puerto) >= 0 && (x.limitAt || 0) >= texto.t), 15000)) !== null;
           }
           w.reloj.saltar(16 * S);
         }
