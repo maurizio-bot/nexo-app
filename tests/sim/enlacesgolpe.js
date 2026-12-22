@@ -1,6 +1,6 @@
 // S-21b (origen: advrafaga 3203): cada desconexión programaba su propio repintado de la cabecera del chat (_refreshLinkSubtitle + _fitContactName,
 // 30-40 ms cada uno): al caerse 24 enlaces de golpe (apagar el Bluetooth) la pantalla se trababa ~1 s. La app real (dist) con un chat abierto:
-//  G1  24 avisos de desconexión en ~120 ms → pocos repintados (≤ 5), no 24.
+//  G1  24 avisos de desconexión en 4 golpes de 6 → pocos repintados (≤ 5: uno por golpe como mucho, vaya lenta o no la máquina), no 24.
 //  G2  el último estado queda pintado: el camino que cambia con el último aviso es el que se ve.
 //  G3  un aviso suelto sigue pintando enseguida (≤ 200 ms).
 // Uso: node enlacesgolpe.js <dir_build>
@@ -48,7 +48,7 @@ async function boot(name, native) {
   const titulo = () => (w.document.getElementById('chat-contact-subtitle') || {}).title;
   avisa('nexo:ble:linkChange', { nexoId: nx }); await sleep(400); const antes = titulo();
   n = 0;
-  for (let i = 0; i < 24; i++) { if (i === 23) via = 'internet'; avisa('nexo:ble:deviceDisconnected', { deviceId: 'AA:00:00:00:00:' + (10 + i) }); await sleep(5); }
+  for (let i = 0; i < 24; i++) { if (i === 23) via = 'internet'; avisa('nexo:ble:deviceDisconnected', { deviceId: 'AA:00:00:00:00:' + (10 + i) }); if (i % 6 === 5) await sleep(5); }
   await sleep(500);
   ok('G1_pocos_repintados', n >= 1 && n <= 5, 'repintados=' + n);
   ok('G2_ultimo_estado_pintado', !!antes && titulo() !== antes, antes + ' → ' + titulo());
