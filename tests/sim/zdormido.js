@@ -195,6 +195,21 @@ const js = (o) => JSON.stringify(o, (k, v) => (k === 'timer' ? !!v : v));
         bo = b._resendBackoff.get(NX); delete window.vaultUpdateMessageStatus;
         ok('c5_rele_saturado_dormido_no_pierde_y_rearma', b.sent.some((x) => x.endsWith('@' + RMAC)) && !st.some((x) => /failed/.test(x)) && arm && !!bo && bo.dormido === true, 'enviados ' + b.sent.length + ' estados ' + st.join() + ' arm ' + arm);
         ok('c5_n_con_tope', !!bo && bo.n <= 8 && bo.until - Date.now() <= 120000, js(bo && { n: bo.n })); }
+      // F-18 (diag. 3598: «reenvio_sin_fin … 0 sin confirmar, 3 vueltas»): dormido y SIN nada pendiente, la vuelta no se repite sola cada 2 min
+      // para siempre ni cuenta como fallo; con pendientes que no confirman, el síntoma sale una sola vez por racha y con cuántos faltan
+      { const sint = [], de = window.dispatchEvent; window.dispatchEvent = (e) => { if (e && e.type === 'nexo:diag:symptom' && e.detail.kind === 'reenvio_sin_fin') sint.push(e.detail.info); return true; };
+        const vueltas = async (b, n) => { let arm = 0; for (let i = 0; i < n; i++) { const bo = b._resendBackoff.get(NX); if (bo) bo.until = Date.now() - 1; b._resendPendingMessages(NX); await espera(b); const d = b._resendBackoff.get(NX); if (d && d.timer) { arm++; clearTimeout(d.timer); d.timer = null; } } return arm; };
+        window.vaultGetPendingMessages = () => Promise.resolve([]);
+        const b = mkR({ ble: true }); b._dormidoPausa(NX); limpia(b); b._resendBackoff.get(NX).timer = null;
+        const arm = await vueltas(b, 5), bo = b._resendBackoff.get(NX);
+        ok('f18_sin_pendientes_no_se_rearma_ni_cuenta', arm === 0 && sint.length === 0 && !!bo && bo.dormido === true && bo.n === 1, js({ arm, sint, n: bo && bo.n, d: bo && bo.dormido }));
+        window.vaultGetPendingMessages = () => Promise.resolve([msg('f18', 'hola')]);
+        const arm2 = await vueltas(b, 6);
+        ok('f18_con_pendientes_un_solo_sintoma', arm2 === 6 && sint.length === 1 && / 1 sin confirmar/.test(sint[0]), js({ arm2, sint }));
+        // la pausa rechaza (DORMIDO) con n ya en 3: no es otra vuelta fallida, el síntoma no se repite
+        sint.length = 0; const c = mkR({ ble: true }); c.ackSystem.sendWithRetry = () => Promise.reject(Object.assign(new Error('ACK timeout: dormido'), { code: 'DORMIDO' }));
+        c._resendBackoff.set(NX, { n: 3, until: 0, timer: null, cam: 'ble', dormido: true }); await vueltas(c, 3);
+        ok('f18_pausa_no_repite_sintoma', sint.length === 0, js(sint)); window.dispatchEvent = de; }
       // u5: con cola acumulada, la vuelta tras la pausa manda UNA prueba y es el texto más viejo sin adjunto (F-11b2: no lo más corto)
       { const t0 = Date.now(), at = (m, d, x) => Object.assign(m, { timestamp: t0 - d }, x || {});
         window.vaultGetPendingMessages = () => Promise.resolve([at(msg('corto', 'hola'), 1000), at(msg('adjunto', 'foto'), 9000, { attachmentType: 'image' }), at(msg('viejo', 'x'.repeat(600)), 5000), at(msg('medio', 'y'.repeat(120)), 3000)]);
