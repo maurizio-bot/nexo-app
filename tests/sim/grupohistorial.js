@@ -105,7 +105,7 @@ const grpHas = async (p, gid, re) => (await msgsOf(p, gid)).some((m) => re.test(
   // H2f (SEG-F): otro texto de B que A cambia en su teléfono antes de que C lo pida
   await sendGroup(B, gid, '[H] segundo de B');
   await waitFor(() => grpHas(A, gid, /segundo de B/), 30000);
-  { const m = (await msgsOf(A, gid)).find((x) => /segundo de B/.test(String(x.content))); await A.win.vaultSetMessageFields(gid, m.msgId, { content: String(m.content).replace('segundo de B', 'segundo cambiado') }); }
+  { const m = (await msgsOf(A, gid)).find((x) => /segundo de B/.test(String(x.content))); await A.win.vaultPatchMessage(gid, m.msgId, { content: String(m.content).replace('segundo de B', 'segundo cambiado') }); }
   // 3349 (dueño 26-11: «hay imágenes del historial que no se descargan»): fotos de antes (una chica y una de 150 KB) también deben llegarle a C
   const mkImg = (n, seed) => { const b = Buffer.alloc(n); let x = seed; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = x & 255; } b[0] = 0xff; b[1] = 0xd8; return b.toString('base64'); };
   const IMG1 = mkImg(30000, 11), IMG2 = mkImg(150000, 22);
