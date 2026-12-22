@@ -25,11 +25,29 @@ class CallRejectTest {
     }
     @Test fun saleSoloPorDondeLlegoEsaOferta() {
         val out = ArrayList<String>()
-        CallReject.cameFrom(ana, "cs1", yo) { out.add(it) }
+        CallReject.cameFrom(ana, "cs1", yo, "bt:1") { out.add(it) }
         CallReject.send(ana, "cs2") { _, f -> NetBg.ackMac(k, f) }; CallReject.send("nxcccccccc", "cs1") { _, f -> NetBg.ackMac(k, f) }
         assertEquals(0, out.size, "otra oferta u otra persona: nada")
         CallReject.send("NXAAAAAAAA", "cs1") { _, f -> NetBg.ackMac(k, f) }; CallReject.send(ana, "cs1") { _, f -> NetBg.ackMac(k, f) }
         assertEquals(1, out.size, "una vez")
+    }
+    // Lectura en frío: otra oferta, o la misma repetida por otro enlace (quizá de un tercero que la captó), no le quita el camino a la buena
+    @Test fun variasOfertasYEnlaces() {
+        val out = ArrayList<String>()
+        CallReject.cameFrom(ana, "cs3", yo, "bt:1") { out.add("bt1") }; CallReject.cameFrom(ana, "cs3", yo, "bt:1") { out.add("bt1") }
+        CallReject.cameFrom(ana, "cs3", yo, "lan") { out.add("lan") }
+        CallReject.cameFrom("nxcccccccc", "cs4", yo, "bt:2") { out.add("bt2") }
+        for (i in 0..9) CallReject.cameFrom(ana, "cs3", yo, "x$i") { out.add("x") }
+        CallReject.send(ana, "cs3") { _, f -> NetBg.ackMac(k, f) }
+        assertEquals(listOf("bt1", "lan"), out.take(2)); assertTrue(out.size <= CallReject.MAX_LINKS, "acotado: $out")
+        out.clear(); CallReject.send("nxcccccccc", "cs4") { _, f -> NetBg.ackMac(k, f) }
+        assertEquals(listOf("bt2"), out)
+    }
+    // Lectura en frío: sin un relé abierto en ese momento se perdía; se insiste mientras el otro aún llama
+    @Test fun insisteMientrasNoHayRele() {
+        var n = 0; var ms = 0L
+        assertTrue(CallReject.insist({ ms += it }) { ++n == 4 }); assertEquals(4, n)
+        n = 0; ms = 0; assertFalse(CallReject.insist({ ms += it }) { n++; false }); assertTrue(ms in 15_000..45_000, "acotado: $ms ms")
     }
     @Test fun porInternetSaleEnSuSobre() {
         val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()

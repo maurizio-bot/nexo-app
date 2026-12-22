@@ -155,6 +155,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
                 NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app") { NetBgHome.groupNameOf(ctx, it) }
             } catch (e: Throwable) { nlog(ctx, "WARN", "aviso sin poner (${e.javaClass.simpleName})") }
         }
+        override fun callVia(info: BgInbox.Info, link: String, reply: (String) -> Unit) = CallReject.cameFrom(info.from, info.msgId, me, link) { handler.post { reply(it) } } // las colas de envío solo se tocan en este hilo
         override fun callEnded(from: String, offer: String) { try { MsgNotifier.get(ctx).cancelCallFor(from, offer) } catch (e: Throwable) { } }
         override fun kxCard(): String? = try { ctx.getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE).getString("kx_card", null) } catch (e: Throwable) { null }
         // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como

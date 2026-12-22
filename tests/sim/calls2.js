@@ -304,7 +304,7 @@ const CASES = {
     const t0 = realNow();
     nB.declineFromNotification();
     r.A_ve_rechazada_ms = await wait(() => screen(A) === 'Rechazada', 6) ? realNow() - t0 : null;
-    r.B_sin_llamada = !B.win.bleInterface.calls.call;
+    r.B_sin_llamada = await wait(() => !B.win.bleInterface.calls.call, 3); // (F-28: A ya lo sabe por el nativo antes que la app de B)
     r.ok = r.B_suena && r.aviso && r.A_ve_rechazada_ms !== null && r.B_sin_llamada;
     return r;
   },

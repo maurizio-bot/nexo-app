@@ -99,7 +99,7 @@ class NexoBlePlugin : Plugin() {
         @Volatile internal var live: NexoBlePlugin? = null
         // "Rechazar" en el aviso de llamada (CallDeclineReceiver): con la app viva, la app rechaza ya, cifrado (antes el
         // que llama seguía en "Llamando…" hasta "No contesta"); con la app cerrada queda apuntado para cuando se abra
-        fun declinedFromNotification(tap: CallTap) { live?.onDeclineTapped(tap) }
+        fun declinedFromNotification(tap: CallTap) { live?.onDeclineTapped(tap); NetBgHome.rejectCall(tap) }
         // Build 2882 (parte 2): Telecom (coche/auriculares/reloj/pantalla de bloqueo) pidió COLGAR una llamada activa o
         // saliente (NexoConnection.onDisconnect). Avisar al JS para que termine la llamada NEXO por su lado.
         fun telecomEnded(from: String) { live?.onTelecomEnded(from) }

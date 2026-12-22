@@ -251,6 +251,12 @@ object NetBgHome {
         }
     }
 
+    /** F-28: «Rechazar» en el aviso: el que llama lo sabe ya, aunque la app esté cerrada o congelada (viva, manda además su señal cifrada). */
+    fun rejectCall(tap: CallTap) = Thread {
+        try { CallReject.send(tap.from, tap.offer) { nx, f -> NexoBlePlugin.ackKeys[nx]?.let { NexoBlePlugin.ackTag(it, f) } } } catch (e: Throwable) { Log.w("NetBgHome", "rechazo sin salir por el enlace (${e.javaClass.simpleName})") }
+        try { if (tap.offer.isNotEmpty()) CallReject.insist { peek()?.rejectCall(tap.from, tap.offer) == true } } catch (e: Throwable) { Log.w("NetBgHome", "rechazo sin salir por internet (${e.javaClass.simpleName})") }
+    }.start()
+
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
     fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys) }
