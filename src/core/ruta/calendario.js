@@ -356,6 +356,10 @@ Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre, sinRed)
   // «aún no hay otro camino»: se vuelve a mirar pronto para cambiar de camino en cuanto lo haya; no publica nada)
   x.respaldoAt = x.tipo ? now + Math.max(1, espera(CAL.BASE_TEXTO_MS, x.n, this.rnd()))
     : respaldoReintentoAt(x.n, now, this.rnd(), (x.sal || []).filter(function(t) { return now - t < 3600000; }).length);
+  // F-17 S2 (revisión): sin red no se publicó nada y el intento es barato: su espera no pasa de SIN_ACK_MAX_MS (60 s, azar incluido);
+  // si no, tras muchos intentos sin internet el suelo llegaba a TECHO_MS y al volver la red la copia tardaba 10–20 min. n sigue contando
+  // (los fallos reales conservan su espera creciente) y el modo lento del tope por hora de lo ya publicado no se acorta.
+  if (sinRed && !x.tipo && (x.sal || []).filter(function(t) { return now - t < 3600000; }).length < CAL.TOPE_HORA) x.respaldoAt = Math.min(x.respaldoAt, now + CAL.SIN_ACK_MAX_MS);
   this.resp.set(id, x);
   this._d({ msgId: id, ev: 'respaldo_fallo', at: now, n: x.n });
   return true;
