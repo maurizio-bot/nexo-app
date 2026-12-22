@@ -7,7 +7,7 @@
 - Contenedor nuevo: npm ci en raíz y tests/sim, `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties; Maven puede dar 429: repetir con espera
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F29-22dic session_011rdCWTS7djon9utHhJjKHA, releva 23-12) · sucesora: F30, la abre coordinación
+## F (F29-22dic session_011rdCWTS7djon9utHhJjKHA, releva 23-12) · sucesora: F30, la abre coordinación · sucesora: F30-22dic, la abre coordinación
 - F-76 + F-29 + F-77: hechas, APK 3695 (6b91300).
 - PRIMERO: F-76b terminada en local, claude/f76b-app @ 23c8efe, sin CI. Cuando coordinación dé el turno (antes va S): juntar NEXOCHAT, callp2p.js y turnpaso.js en verde, `subir.js revisar`. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
 - `subir.js publicar` se le negó a F29 por permiso: el sha verde se manda a coordinación.
