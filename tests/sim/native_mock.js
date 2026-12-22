@@ -507,6 +507,7 @@ class NativePhone {
   setAppActive(active) {
     if (!active && this.appActive !== false) this.bgSince = Date.now(); // Kotlin 3086 (bgSinceMs)
     this.appActive = !!active;
+    if (active) this._frozenDeliver();
     if (this.opts.appStateEvents) this.emit('onAppStateChange', { isActive: !!active });
   }
 
@@ -943,15 +944,26 @@ class NativePhone {
     if (!this.callSeen) this.callSeen = new Map();
     for (const [k, t] of this.callSeen) if (now - t > 120000) this.callSeen.delete(k);
     if (offerId) { const k = f + '|' + offerId, seen = this.callSeen.has(k); this.callSeen.set(k, now); if (seen) return; }
-    this.callNotif = { from: f, video: !!video, offer: offerId || '' }; this._wake();
+    const antes = this.callNotif; if (antes && antes.from !== f) this._missedCall(antes); // F-67: otra llamada ocupa el aviso → la de antes queda perdida
+    const cn = this.callNotif = { from: f, name, video: !!video, offer: offerId || '' }; this._wake();
+    // Kotlin MsgNotifier: setTimeoutAfter(45000) → deleteIntent → «Llamada perdida» (F-67; el sistema, aunque la app esté cerrada)
+    const tt = setTimeout(() => { if (this.callNotif === cn) { this.callNotif = null; this._missedCall(cn); } }, this.callRingMs || 45000); if (tt.unref) tt.unref();
     this.notifLog.push(Object.assign({ t: now, chatId: f, name, text: '📞 Llamada entrante', call: true, offer: offerId || '' }, flags || {}));
   }
+  // Kotlin F-67 (CallMiss + MsgNotifier.postMissed): aviso «Llamada perdida», uno por contacto y una vez por oferta
+  _missedCall(c) {
+    this.missed = this.missed || new Map(); this.missTold = this.missTold || new Set();
+    const k = c.from + '|' + c.offer; if (c.offer && this.missTold.has(k)) return; if (c.offer) this.missTold.add(k);
+    this.missed.set(c.from, { name: c.name, video: !!c.video }); this.notifLog.push({ t: Date.now(), chatId: c.from, name: c.name, missedCall: true, video: !!c.video });
+  }
+  // Kotlin MsgNotifier.cancelCall: contestada o rechazada (nunca «perdida»)
+  _callAtendida() { const n = this.callNotif; this.callNotif = null; if (n && n.offer) (this.missTold = this.missTold || new Set()).add(n.from + '|' + n.offer); }
   // Kotlin 3087 (MsgNotifier.cancelCallFor / BgInbox.endsRinging): «colgar» del que llama (ce = id de su oferta) quita el aviso de
   // llamada que suena, si es de ese remitente y de esa oferta
   _callEnded(from, offerId) {
     const n = this.callNotif, f = String(from || '').toLowerCase();
     if (!n || n.from !== f || (n.offer && offerId && n.offer !== offerId)) return false;
-    this.callNotif = null; this.callEndedAt = Date.now();
+    this.callNotif = null; this.callEndedAt = Date.now(); this._missedCall(n);
     this.notifLog.push({ t: Date.now(), chatId: f, callEnd: true, offer: offerId || '' });
     return true;
   }
@@ -959,14 +971,14 @@ class NativePhone {
   // oferta; "Rechazar" con la app viva se le entrega ya (onCallAction) y sigue apuntado para cuando suene
   declineFromNotification() {
     const n = this.callNotif; if (!n) return false;
-    this.callNotif = null; this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
+    this._callAtendida(); this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
     this._callNo(n.from, n.offer);
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { declined: n.from, declinedOffer: n.offer || '' });
     return true;
   }
   answerFromNotification() {
     const n = this.callNotif; if (!n) return false;
-    this.callNotif = null; this.pendingAnswer = n.from; this.pendingAnswerOffer = n.offer || ''; this.overLock = true;
+    this._callAtendida(); this.pendingAnswer = n.from; this.pendingAnswerOffer = n.offer || ''; this.overLock = true;
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { answer: n.from, answerOffer: n.offer || '' });
     return true;
   }
@@ -1007,6 +1019,25 @@ class NativePhone {
     if (!ok) { this.stats.sealRejected = (this.stats.sealRejected || 0) + 1; this._remLog('WARN', 'BG', 'Mensaje que dice ser de ' + from + ' sin su sello de pareja: descartado'); }
     return ok;
   }
+  // F-65 (Kotlin frozenKeep/frozenDeliver, por Wi-Fi): se guarda ANTES de la ✓✓ solo si el Kotlin lo hace (se lee de él: sin eso, el gemelo
+  // probaría un nativo que no existe). Vuelve a la app al estar a la vista o al abrirse otra vez (load).
+  static lanGuarda() {
+    if (NativePhone._lanGuarda === undefined) {
+      const kt = require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8');
+      const l = kt.split('\n').filter((x) => /sendDeliveredAckLan\(lanNx/.test(x));
+      NativePhone._lanGuarda = l.length === 2 && l.every((x) => /frozenKeep\("lan:\$/.test(x));
+    }
+    return NativePhone._lanGuarda;
+  }
+  _frozenKeep(dev, json) {
+    if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
+    return true;
+  }
+  _frozenDeliver() {
+    if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
+    const box = this.bgInbox; this.bgInbox = [];
+    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }));
+  }
   _bgNotify(json, fromAddress, lanNx) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
@@ -1018,7 +1049,7 @@ class NativePhone {
       if (info.kind === 'MESSAGE' && !info.call && process.env.NEXO_OLD_QUIETACK !== '1') this._uptimeTimeout(() => {
         if (this.appActive !== false || this.closedMode) return;
         if (fromAddress) this._sendDeliveredAck(fromAddress, info);
-        else if (lanNx) this._sendDeliveredAckLan(lanNx, info);
+        else if (lanNx && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);
       }, 4000);
       return;
     }
@@ -1044,7 +1075,7 @@ class NativePhone {
         // también la confirmación de ENTREGA firmada, para que el emisor vea el ✓✓ sin esperar a que la app vuelva.
         // 3016: si llegó por Wi-Fi local (lanNx), la confirmación vuelve por esa misma conexión Wi-Fi
         if (fromAddress) this._sendDeliveredAck(fromAddress, info);
-        else if (lanNx && !process.env.NEXO_OLD_LANACK) this._sendDeliveredAckLan(lanNx, info);   // contraprueba: NEXO_OLD_LANACK=1 (nativo ≤ 3015)
+        else if (lanNx && !process.env.NEXO_OLD_LANACK && this._frozenKeep('lan:' + lanNx, json)) this._sendDeliveredAckLan(lanNx, info);   // contraprueba: NEXO_OLD_LANACK=1 (nativo ≤ 3015)
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
@@ -2349,7 +2380,12 @@ class NativePhone {
       }),
       // Ronda 2763 (MsgNotifier.incomingCall): aviso de llamada con tono; Contestar / Rechazar quedan en pendingAnswer / pendingDecline
       notifyCall: wrap('notifyCall', (c, a) => { self._incomingCall(a.chatId, a.name, !!a.video, a.offerId || '', {}); c.resolve({}); }),
-      clearCall: wrap('clearCall', (c) => { self.callNotif = null; c.resolve({}); }),
+      clearCall: wrap('clearCall', (c, a) => {
+        const n = self.callNotif, f = String((a && a.chatId) || '').toLowerCase();
+        if (!a || !a.missed) self._callAtendida();
+        else { if (!n || n.from === f) self.callNotif = null; if (n && n.from === f) self._missedCall(n); else if (a.hidden && f) self._missedCall({ from: f, name: a.name, video: !!a.video, offer: a.offerId || '' }); }
+        c.resolve({});
+      }),
       // Kotlin 2765: avisos con la pantalla apagada (opts.alerts = { notifications, fullScreen, battery } para empezar sin
       // algún permiso; "Arreglar" lo concede como si el usuario lo aceptara en los ajustes)
       alertSettings: wrap('alertSettings', (c) => { const a = Object.assign({ notifications: true, fullScreen: true, battery: true }, self.opts.alerts || {}, self.alertFix || {}); c.resolve(Object.assign({}, a, { wakeOnMessage: self.wakeOnMsg !== false, vendor: self.opts.vendor || '' })); }), // (2772: fabricante)
@@ -2456,7 +2492,7 @@ class NativePhone {
         if (prev) { self.msgChat.delete(mid); const o = self.notifications.get(prev); if (o && o.ids.delete(mid)) { dropped = true; if (o.base + o.ids.size <= 0) self.notifications.delete(prev); self.notifLog.push({ t: Date.now(), chatId: prev, drop: true, msgId: mid }); } }
         c.resolve({ dropped });
       }),
-      clearChatNotification: wrap('clearChatNotification', (c, a) => { self.notifications.delete(String(a.chatId || '').toLowerCase()); c.resolve({}); }),
+      clearChatNotification: wrap('clearChatNotification', (c, a) => { const f = String(a.chatId || '').toLowerCase(); self.notifications.delete(f); if (self.missed) self.missed.delete(f); c.resolve({}); }),
       syncUnread: wrap('syncUnread', (c, a) => {
         const want = new Map((a.chats || []).map((x) => [String(x.chatId).toLowerCase(), x.count || 0]));
         for (const [id, n] of self.notifications) { const k = want.get(id) || 0; if (!k) self.notifications.delete(id); else { n.base = k; n.ids.clear(); } }

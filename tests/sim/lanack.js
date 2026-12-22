@@ -4,7 +4,8 @@
 // A y B emparejados, en la misma Wi-Fi (comprobada); B en segundo plano y CONGELADA; A manda 2 textos cortos (salen por Wi-Fi):
 //  W1  los dos quedan ENTREGADOS (✓✓) con B todavía congelada (confirmación nativa por Wi-Fi);
 //  W2  A no los vuelve a reenviar (≤ 1 vuelta de reenvío en 60 s);
-//  W3  B despierta → tiene los dos, cada uno UNA vez.
+//  W3  B despierta → tiene los dos, cada uno UNA vez;
+//  W4  (F-65) otro texto con B congelada recibe su ✓✓; Android mata el proceso de B y A se va: al abrir B, el texto está (una vez).
 // Uso: node lanack.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -76,7 +77,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: null })), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: null }));
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
-  const A = await boot('A', nA); const B = await boot('B', nB);
+  const A = await boot('A', nA); let B = await boot('B', nB);
   const idB = B.win.bleInterface.localNexoId.toLowerCase(), idA = A.win.bleInterface.localNexoId.toLowerCase();
   A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
   if (!paired) { console.log('LANACK ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
@@ -104,8 +105,17 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.W3_llegan_s = await waitFor(async () => { const ms = await B.win.vaultLoadMessages(idA); return [t1, t2].every((t) => ms.some((m) => !m._own && m.content === t)); }, 60000);
   await sleep(2000);
   { const ms = await B.win.vaultLoadMessages(idA); r.W3_copias = [t1, t2].map((t) => ms.filter((m) => !m._own && m.content === t).length); }
+  // W4: ✓✓ dada con B congelada y el proceso de B muere antes de descongelarse; A ya no está (no puede reenviar)
+  nB.setAppActive(false); nB.setFrozen(true);
+  const t3 = 'tercero y muere'; sendText(A, t3);
+  r.W4_entregado_s = await waitFor(async () => /delivered|read/.test(String(await st(t3))), 30000);
+  B.win.close(); nB.frozenQ = []; nB.destroyActivity(); nB.setFrozen(false); nB.frozenQ = [];
+  A.win.close(); nA.setWifi(null); nA.destroyActivity(); nA.radioOff = true; radio.phones = radio.phones.filter ? radio.phones.filter((p) => p !== nA) : radio.phones;
+  await sleep(1000); nB.setAppActive(true); nB.load(); B = await boot('B', nB);
+  r.W4_esta_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some((m) => !m._own && m.content === t3), 15000);
+  await sleep(1000); r.W4_copias = (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && m.content === t3).length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.wifi_comprobado_s !== null && r.por_wifi && r.W1_entregados_s !== null && r.W2_vueltas <= 1 && r.W3_llegan_s !== null && r.W3_copias.every((n) => n === 1) && !r.errores.length;
+  const ok = r.wifi_comprobado_s !== null && r.por_wifi && r.W1_entregados_s !== null && r.W2_vueltas <= 1 && r.W3_llegan_s !== null && r.W3_copias.every((n) => n === 1) && r.W4_entregado_s !== null && r.W4_esta_s !== null && r.W4_copias === 1 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LANACK ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_lanack.txt'), logs.join('\n'));

@@ -85,6 +85,14 @@ internal fun NexoBlePlugin.notifyCallImpl(call: PluginCall) {
     MsgNotifier.get(context).incomingCall(from, call.getString("name") ?: "Nexbeat", call.getBoolean("video", false) == true, call.getString("offerId") ?: "")
     call.resolve()
 }
+// Fuera el aviso que suena. missed (F-67): nadie la atendió → queda «Llamada perdida» (hidden: la app está oculta)
+internal fun NexoBlePlugin.clearCallImpl(call: PluginCall) {
+    val n = MsgNotifier.get(context)
+    if (call.getBoolean("missed", false) == true) n.callMissed(call.getString("chatId") ?: "", call.getString("name") ?: "", call.getBoolean("video", false) == true,
+        call.getString("offerId") ?: "", call.getBoolean("hidden", false) == true)
+    else n.cancelCall()
+    call.resolve()
+}
 // Ronda 2768: "Rechazar" tocado con la app viva (ver declinedFromNotification). Sigue apuntado (pendingDecline): si la
 // app aún no tenía la llamada sonando (oferta a medias, app congelada), lo recoge al sonar; va atado a esa oferta
 internal fun NexoBlePlugin.onDeclineTapped(tap: CallTap) {

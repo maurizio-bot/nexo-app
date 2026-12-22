@@ -295,6 +295,39 @@ const CASES = {
     r.ok = r.puede_llamar && r.suena && r.deja_de_sonar_s !== null && r.deja_de_sonar_s <= 5;
     return r;
   },
+  // F-67 (22-12, «como un WhatsApp»): una llamada que nadie atiende deja el aviso «Llamada perdida» (B oculta o cerrada; cuelga A o se
+  // acaba el timbre). Rechazada: ninguno. Se va al abrir ese chat. Antes el aviso desaparecía y no quedaba nada.
+  async 'perdida'() {
+    const { nB, A, B, idA, idB, hide } = await setup(), r = {};
+    const perdidas = () => nB.notifLog.filter((x) => x.missedCall && x.chatId === idA).length, hay = () => !!(nB.missed && nB.missed.has(idA));
+    const libres = () => wait(() => !A.win.bleInterface.calls.call && !B.win.bleInterface.calls.call && A.win.bleInterface.calls.canCall(idB), 30);
+    const suena = async () => { await libres(); callBtn(A); return wait(() => !!nB.callNotif && st(B) === 'ringing', 20); };
+    hide(B, true); await sleep(1000);
+    r.oculta_suena = await suena();
+    A.win.bleInterface.calls.hangup();
+    r.oculta_cuelga = await wait(() => hay() && !nB.callNotif, 10) && perdidas() === 1;
+    r.con_nombre = !!(hay() && nB.missed.get(idA).name);
+    await nB.plugin().clearChatNotification({ chatId: idA });
+    r.se_va_al_abrir_el_chat = !hay();
+    r.rechazada_suena = await suena();
+    nB.declineFromNotification();
+    await wait(() => !B.win.bleInterface.calls.call, 10); await sleep(1500);
+    r.rechazada_sin_aviso = perdidas() === 1 && !hay();
+    // sonó con la app a la vista (sin aviso del teléfono) y se ocultó antes de que A colgara
+    hide(B, false); await libres(); callBtn(A);
+    r.a_la_vista_suena = await wait(() => st(B) === 'ringing', 20);
+    hide(B, true); await sleep(500); A.win.bleInterface.calls.hangup();
+    r.ocultada_sonando = await wait(() => perdidas() === 2, 10);
+    await libres(); await closeApp(B); nB.callRingMs = 6000;
+    r.puede_llamar = await wait(() => A.win.bleInterface.calls.canCall(idB), 30);
+    callBtn(A);
+    r.cerrada_suena = await wait(() => !!nB.callNotif, 20);
+    r.cerrada_se_acaba_el_timbre = await wait(() => perdidas() === 3 && !nB.callNotif, 15);
+    A.win.bleInterface.calls.hangup(); await sleep(3000);
+    r.una_sola_por_llamada = perdidas() === 3;
+    r.ok = Object.keys(r).every((k) => r[k] === true);
+    return r;
+  },
   async 'rechazar-viva'() {
     const { nB, A, B, hide } = await setup();
     hide(B, true); await sleep(1000);

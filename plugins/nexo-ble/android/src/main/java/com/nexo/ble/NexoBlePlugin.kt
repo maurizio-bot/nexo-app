@@ -727,7 +727,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun notifyCall(call: PluginCall) = notifyCallImpl(call)
 
     @PluginMethod
-    fun clearCall(call: PluginCall) { MsgNotifier.get(context).cancelCall(); call.resolve() }
+    fun clearCall(call: PluginCall) = clearCallImpl(call)
 
     @PluginMethod fun telecom(call: PluginCall) = telecomImpl(call)
 

@@ -72,7 +72,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
         if (info.kind == BgInbox.Kind.MESSAGE && !info.call) mainHandler.postDelayed({
             if (!appInBackground) return@postDelayed
             if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
-            else if (lanNx != null) sendDeliveredAckLan(lanNx, info)
+            else if (lanNx != null) { if (frozenKeep("lan:$lanNx", json, info)) sendDeliveredAckLan(lanNx, info) }
         }, BG_NOTIFY_DELAY_MS)
         return
     }
@@ -99,7 +99,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // 3016 (diagnóstico S23 del dueño 12-11): por Wi-Fi local NO se confirmaba («esa vía confirma por su cuenta»
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
             if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
-            else if (lanNx != null) sendDeliveredAckLan(lanNx, info)
+            else if (lanNx != null) { if (frozenKeep("lan:$lanNx", json, info)) sendDeliveredAckLan(lanNx, info) }
         } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(info.msgId); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
 }
@@ -108,6 +108,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
 // del WebView (memoria): si Android mataba el proceso antes de descongelarla, el mensaje se perdía con el emisor viendo ✓✓. Ahora
 // se guarda ANTES en el buzón en disco (el mismo de la app cerrada); se entrega a la app al volver (handleOnResume) o al abrirse
 // de nuevo (takeOverFromClosed), y lo que ya tenía lo descarta el cifrado como repetido. Con el buzón lleno no hay ✓✓ (el otro reintenta).
+// F-65 (22-12): también lo que llega por Wi-Fi (deviceId «lan:<NEXO ID>», como lo nombra la app); antes se confirmaba sin guardar.
 internal fun NexoBlePlugin.frozenKeep(deviceId: String, json: String, info: BgInbox.Info): Boolean {
     val ok = try { inbox().add(deviceId, json) } catch (e: Exception) { false }
     if (!ok) remLog("WARN", "BG", "Buzón lleno: mensaje de ${info.from} con la app congelada sin guardar (sin ✓✓: el otro reintenta)")

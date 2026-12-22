@@ -14,23 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
+- Si tocas «Rechazar» en el aviso de una llamada o videollamada con la app cerrada, a quien llama le aparece enseguida que la rechazaste. Los dos necesitan esta versión.
 </es-419>
 <it-IT>
-- Con l'app aperta, i server internet non ci rallentano più a tratti per troppe identificazioni: i messaggi partono senza quelle pause.
+- Se tocchi «Rifiuta» nell'avviso di una chiamata o videochiamata con l'app chiusa, chi chiama vede subito che hai rifiutato. Serve questa versione a entrambi.
 </it-IT>
 <en-US>
-- With the app open, internet servers no longer slow us down at times for identifying too often: messages go out without those pauses.
+- If you tap “Decline” on a call or video call notification with the app closed, the caller sees right away that you declined. Both of you need this version.
 </en-US>
 <pt-BR>
-- Com o app aberto, os servidores de internet não nos freiam mais de vez em quando por identificações demais: as mensagens saem sem essas pausas.
+- Se você tocar em «Recusar» no aviso de uma chamada ou videochamada com o app fechado, quem liga vê na hora que você recusou. Os dois precisam desta versão.
 </pt-BR>
 <fr-FR>
-- App ouverte, les serveurs internet ne nous freinent plus par moments pour trop d'identifications : les messages partent sans ces pauses.
+- Si vous touchez « Refuser » sur la notification d'un appel ou appel vidéo avec l'app fermée, l'appelant voit aussitôt que vous avez refusé. Cette version est nécessaire des deux côtés.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3670 (22-12-2026)
+- Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
+
+### APK 3669 (22-12-2026)
+- Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
+- Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
+- Si borras un mensaje de grupo antes de que salga, ya no se envía.
+
+### APK 3666 (22-12-2026)
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 
 ### APK 3664 (22-12-2026)
 - Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
