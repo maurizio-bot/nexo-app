@@ -1,4 +1,4 @@
-import { rxTrasGuardar } from './rx_disco.js'; // S-29
+import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
@@ -52,11 +52,12 @@ export const BLE_BLOB_METHODS = {
     // S-29: repetido: si aún se está guardando, el ✓✓ espera al disco (antes salía ya, y si Android mataba la app se perdía confirmado)
     if (self._receivedMessageIds.has(messageId)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }); return; }
     var why = validatePointer(att.ptr);
-    if (why) { console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
+    if (why) { ptrQuita(self, messageId); console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
     if (!self._blobIn) self._blobIn = new Map();
-    if (self._blobIn.has(messageId)) { if (hecho) self._blobIn.get(messageId).hechos.push(hecho); return; } // ya bajando / en cola
+    if (self._blobIn.has(messageId)) { rxTandaEspera(self, self._blobIn.get(messageId).enDisco); if (hecho) self._blobIn.get(messageId).hechos.push(hecho); return; } // ya bajando / en cola
     var job = { deviceId: deviceId, senderUUID: senderUUID, messageId: messageId, att: att, data: data, ackTo: ackTo, genv: genv || null, tries: 0, running: false, timer: null, t0: Date.now(), hechos: hecho ? [hecho] : [] };
     self._blobIn.set(messageId, job);
+    job.enDisco = ptrGuarda(self, job); rxTandaEspera(self, job.enDisco); // F-73: hasta estar en disco, el nativo lo conserva
     self._blobProgress(job, 0, 'receiving'); // dueño 23-11: el aviso llegaba antes que el audio; en el chat ya se ve «Recibiendo audio… 0 %»
     console.log('[BLOB] Puntero de ' + senderUUID + (genv ? ' (grupo ' + genv.g + ')' : '') + ' (' + att.attachmentType + ', ' + att.ptr.chunks.length + ' trozos, ' + Math.round(att.ptr.raw / 1024) + ' KB): bajo del buzón de archivos');
     self._blobRunQueue();
@@ -103,8 +104,8 @@ export const BLE_BLOB_METHODS = {
     self._blobProgress(j, 100, 'done');
     console.log('[BLOB] ' + j.messageId + ' ' + how + ' (' + Math.round(_blobB64Bytes(b64) / 1024) + ' KB): se guarda y se confirma');
     self._handlePayload(Object.assign({}, j.data, { content: wire, data: wire, reassembled: true, _blobResolved: true }));
-    if (!self._receivedMessageIds.has(j.messageId)) j.hechos.forEach(function(h) { h(false); }); // no entró (p. ej. lo bloqueé mientras bajaba)
-    else rxTrasGuardar(self, j.messageId, function(ok) { j.hechos.forEach(function(h) { h(ok); }); });
+    if (!self._receivedMessageIds.has(j.messageId)) { ptrQuita(self, j.messageId); j.hechos.forEach(function(h) { h(false); }); } // no entró (p. ej. lo bloqueé mientras bajaba)
+    else rxTrasGuardar(self, j.messageId, function(ok) { if (ok) ptrQuita(self, j.messageId); j.hechos.forEach(function(h) { h(ok); }); });
     self._blobRunQueue();
   },
   _blobRunQueue() {
@@ -125,8 +126,8 @@ export const BLE_BLOB_METHODS = {
       }).catch(function(e) {
         j.running = false;
         var expMs = (j.att.ptr.expires || 0) * 1000;
-        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
-        if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
+        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); ptrQuita(self, j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
+        if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); ptrQuita(self, j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         var wait = _fetchRetryDelay(j.tries);
         // 3179: el intento iba por un puente y mientras tanto volvió el internet PROPIO: se reintenta ya por él (no a su turno)
         if (viaGw && self.net && typeof self.net._realOpenCount === 'function' && self.net._realOpenCount() > 0) wait = 1000;
@@ -232,6 +233,7 @@ export const BLE_BLOB_METHODS = {
   // Volvió internet / un relé: reintentar ya lo que esperaba su turno
   _blobRetryNow() {
     var self = this;
+    ptrVuelve(self);
     if (!self._blobIn || !self._blobIn.size) return;
     self._blobIn.forEach(function(j) { if (j.timer) { clearTimeout(j.timer); j.timer = null; } });
     self._blobRunQueue();

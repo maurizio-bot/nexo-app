@@ -131,6 +131,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     private fun norm(addr: String) = addr.replace(":", "").lowercase()
 
+    private val rxLock by lazy { (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bt-trozos").apply { setReferenceCounted(false) } }
     private val core: SinAppCore = SinAppCore(me, object : SinAppCore.Sink {
         override fun send(link: String, json: String) { enqueue(link, json) }
         override fun store(link: String, json: String): Boolean {
@@ -147,6 +148,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             val dev = devices[link]?.address ?: links.addressOf(link) ?: link
             return try { inbox.add(dev, json) } catch (e: Throwable) { false }
         }
+        override fun storeAll(link: String, from: String, trozos: List<String>): Boolean {
+            try { rxLock.acquire(8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
+            return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
+        }
+        override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
+        override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)
+        override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
             try {
                 val name = if (info.from.isEmpty()) "Nexbeat" else (NetBgHome.peek()?.nameOf(info.from) ?: "Nexbeat")

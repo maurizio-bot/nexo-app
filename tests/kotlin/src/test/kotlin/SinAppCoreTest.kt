@@ -21,6 +21,7 @@ class SinAppCoreTest {
         override fun kxCard(): String? = card
         override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
         override fun log(level: String, msg: String) {}
+        var antes = emptyList<String>(); override fun saved(msgId: String, from: String) = antes // F-37
     }
     private var t = 1_000_000L
     private fun core(s: Sink) = SinAppCore("NX00000001", s) { t }
@@ -218,5 +219,111 @@ class SinAppCoreTest {
         val s = Sink(); s.broken = true; val c = core(s)
         c.onBytes("aa", bytes(chat))
         assertEquals(0, s.stored.size); assertEquals(0, s.notes.size); assertEquals(0, s.sent.size)
+    }
+
+    // F-37: una foto, una nota de voz o un texto largo (en trozos) sin la app: antes solo salía el aviso y el otro tenía que esperar a que se abriera
+    private fun fnv(o: JSONObject): String {
+        var x = listOf(o.get("m"), o.get("i"), o.get("n"), o.get("d"), o.optString("th"), o.optString("fn")).joinToString("|")
+        if (o.has("ro")) x += "|" + o.get("ro") + "|" + o.optString("ra")
+        var h = 0x811c9dc5L
+        for (c in x) h = ((h xor c.code.toLong()) * 0x01000193L) and 0xffffffffL
+        return h.toString(36)
+    }
+    private fun trozo(i: Int, n: Int, m: String = "msg_f1", a: String = "a1", d: String = "QUJD$i", sl: String = "firma(msg|$m|nx12345678|nx00000001)", mas: (JSONObject) -> Unit = {}): String {
+        val o = JSONObject().put("v", 1).put("t", "f").put("m", m).put("i", i).put("n", n).put("d", d).put("a", a)
+        if (i == 0) o.put("fr", "nx12345678").put("tp", "image").put("fn", "foto.jpg").put("fs", 900).put("sl", sl).put("dn", "nx00000001")
+        mas(o); return o.put("k", fnv(o)).toString()
+    }
+    private fun deTipo(s: Sink, k: String, v: String) = s.sent.map { JSONObject(it.second) }.filter { it.optString(k) == v }
+
+    @Test fun archivoEnTrozos_seGuardaEntero_yLuegoSeConfirma() {
+        val s = Sink(); val c = core(s)
+        for (i in 0 until 6) {
+            assertEquals(0, deTipo(s, "type", "ack").size, "sin ✓✓ hasta tenerlo entero")
+            assertTrue(deTipo(s, "t", "ba").none { it.optInt("f") == 1 }, "sin confirmación final a medias")
+            c.onBytes("aa", bytes(trozo(i, 6)))
+        }
+        assertEquals((0 until 6).toList(), s.stored.map { JSONObject(it).getInt("i") }, "los seis trozos, en el buzón")
+        val fin = deTipo(s, "t", "ba").single { it.optInt("f") == 1 }
+        assertEquals("msg_f1", fin.getString("m")); assertEquals("0-5", fin.getString("r")); assertEquals(6, fin.getInt("n"))
+        assertEquals("firma(ack|msg_f1|nx00000001|nx12345678)", deTipo(s, "type", "ack").single().getString("a"))
+        assertEquals(1, s.notes.size, "un solo aviso")
+    }
+
+    @Test fun trozoPerdidoODanado_sePide_yNoSeConfirma() {
+        val s = Sink(); val c = core(s)
+        c.onBytes("aa", bytes(trozo(0, 4))); c.onBytes("aa", bytes(trozo(2, 4)))
+        assertEquals("1", deTipo(s, "t", "n").last().getString("r"), "el hueco")
+        assertEquals("0,2", deTipo(s, "t", "ba").last().getString("r"))
+        c.onBytes("aa", bytes(trozo(1, 4).replace("QUJD1", "QUJDx")))
+        assertEquals("1", deTipo(s, "t", "n").last().getString("r")); assertEquals(2, s.stored.size, "el dañado no se guarda")
+        c.onBytes("aa", bytes(trozo(1, 4))); c.onBytes("aa", bytes(trozo(3, 4)))
+        assertEquals(1, deTipo(s, "type", "ack").size)
+        c.onBytes("aa", bytes(trozo(3, 4))) // repetido: el otro no oyó el final
+        assertEquals(2, deTipo(s, "t", "ba").count { it.optInt("f") == 1 }); assertEquals(4, s.stored.size)
+    }
+    @Test fun binario_llevaSusDatos() {
+        val s = Sink(); val c = core(s); c.onBytes("aa", bytes(trozo(0, 2)))
+        val h = JSONObject(trozo(1, 2, d = "QUJDRA==")).apply { remove("d") }.toString()
+        val hb = bytes(h); val d = bytes("ABCD")
+        c.onBytes("aa", byteArrayOf(com.nexo.ble.BinFrame.MARK, (hb.size shr 8).toByte(), hb.size.toByte(), 0, 0, 0, d.size.toByte()) + hb + d)
+        assertEquals("QUJDRA==", JSONObject(s.stored[1]).getString("d")); assertEquals(1, deTipo(s, "type", "ack").size)
+    }
+    @Test fun sinSello_oConBuzonLleno_noSeConfirmaNada() {
+        for (caso in listOf("malo", "sinClave", "lleno")) {
+            val s = Sink(); val c = core(s); s.key = caso != "sinClave"; s.full = caso == "lleno"
+            for (i in 0 until 3) c.onBytes("aa", bytes(trozo(i, 3, sl = if (caso == "malo") "otro" else "firma(msg|msg_f1|nx12345678|nx00000001)")))
+            assertEquals(0, s.stored.size, caso); assertEquals(0, deTipo(s, "type", "ack").size, caso); assertEquals(0, deTipo(s, "t", "ba").size, caso)
+        }
+    }
+    @Test fun elProcesoMurioAMedias_sigueDondeIba() {
+        val s = Sink(); s.antes = listOf(trozo(0, 4), trozo(1, 4), trozo(2, 4, a = "viejo")); val c = core(s)
+        c.onBytes("aa", bytes(trozo(2, 4)))
+        assertEquals("0", deTipo(s, "t", "n").single().getString("r"), "pide el primero para saber de quién es")
+        c.onBytes("aa", bytes(trozo(0, 4)))
+        assertEquals("0-1", deTipo(s, "t", "ba").last().getString("r"), "lo del disco cuenta; lo de otro intento, no")
+        c.onBytes("aa", bytes(trozo(2, 4))); c.onBytes("aa", bytes(trozo(3, 4)))
+        assertEquals(listOf(2, 3), s.stored.map { JSONObject(it).getInt("i") }); assertEquals(1, deTipo(s, "type", "ack").size)
+    }
+    @Test fun cambiaDeEnlaceAMedias_pideElPrimeroPorElNuevo() {
+        val s = Sink(); val c = core(s)
+        c.onBytes("aa", bytes(trozo(0, 3))); c.onBytes("bb", bytes(trozo(1, 3)))
+        assertEquals(0, deTipo(s, "t", "n").size, "el primero sigue vivo: no se pide nada por el otro")
+        t += 2000; c.onBytes("bb", bytes(trozo(1, 3)))
+        assertEquals("0", deTipo(s, "t", "n").single().getString("r")); assertEquals("bb", s.sent.last().first)
+        for (i in 0 until 3) c.onBytes("bb", bytes(trozo(i, 3)))
+        assertEquals(1, deTipo(s, "type", "ack").size); assertEquals(3, s.stored.size)
+        // y si lo que sigue es otro intento cuyo primer trozo se perdió, también se pide
+        c.onBytes("aa", bytes(trozo(0, 3, m = "msg_f2"))); t += 2000; c.onBytes("aa", bytes(trozo(1, 3, m = "msg_f2", a = "a2")))
+        assertEquals("msg_f2", deTipo(s, "t", "n").last().getString("m")); assertEquals("0", deTipo(s, "t", "n").last().getString("r"))
+    }
+    @Test fun loQueNoCabe_soloAvisa() {
+        val s = Sink(); val c = core(s)
+        c.onBytes("aa", bytes(trozo(0, 50_000))); c.onBytes("aa", bytes(trozo(1, 50_000)))
+        assertEquals(0, s.stored.size); assertEquals(1, s.notes.size); assertEquals(0, s.sent.size)
+        c.onBytes("aa", bytes(trozo(0, 3, m = "msg_ro") { it.put("ro", 500).put("ra", "x") }))
+        assertEquals(1, deTipo(s, "t", "n").single().getInt("z"), "sigue algo que aquí no está: de cero")
+    }
+    @Test fun buzon_unIntentoCompleto_noSeTiraPorOtroAMedias() {
+        val b = BgInbox(java.io.File.createTempFile("buzon", ".jsonl").apply { delete() })
+        b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2, a = "v"), trozo(1, 2, a = "v"))); b.addTrozos("aa", "nx12345678", listOf(trozo(0, 3, a = "w")))
+        assertEquals(listOf("v", "v"), b.drain().map { JSONObject(it.json).optString("a") })
+    }
+    @Test fun buzon_escrituraFallida_noDejaNadaAMedias() {
+        val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
+        assertTrue(b.add("aa", chat)); val antes = f.length()
+        try {
+            com.nexo.ble.AtRestStore.ioHook = { if (it.startsWith("sync:")) throw java.io.IOException("disco") }
+            assertFalse(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2)))); assertEquals(antes, f.length(), "lo que no se confirmó no se queda")
+            assertFalse(b.add("aa", chat)); assertEquals(antes, f.length())
+        } finally { com.nexo.ble.AtRestStore.ioHook = null }
+    }
+    @Test fun buzon_soloElUltimoIntento_ySuTopeNoQuitaSitioALosMensajes() {
+        val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
+        assertTrue(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 3, a = "v"), trozo(1, 3, a = "v")))); assertTrue(b.add("aa", chat))
+        assertTrue(b.addTrozos("aa", "nx12345678", listOf(trozo(0, 2, a = "w"), trozo(1, 2, a = "w"))))
+        assertEquals(4, b.trozosDe("msg_f1", "nx12345678").size)
+        assertFalse(b.addTrozos("aa", "nx12345678", List(140) { "x".repeat(60_000) })); assertTrue(b.add("aa", chat))
+        assertEquals(listOf("", "w", "w", ""), b.drain().map { JSONObject(it.json).optString("a") })
     }
 }

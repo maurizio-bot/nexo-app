@@ -3,6 +3,7 @@
 // reensamblado de JSON en processReceivedChunk y orden/forma de los eventos.
 'use strict';
 require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
+const { TrozosBt, TrozosDormida, parece, conDatos, enteroDe } = require('./trozos_bt');
 
 const norm = (mac) => String(mac || '').replace(/[:\-.]/g, '').toLowerCase();
 const classify = (id) => {
@@ -454,6 +455,7 @@ class NativePhone {
   screenStopBySystem() { if (this.screenTimer) { clearInterval(this.screenTimer); this.screenTimer = null; this.emit('onScreenShareStopped', {}); } }
   setFrozen(on) {
     this.jsFrozen = !!on;
+    if (!on && this._evalQ) { const l = this._evalQ; this._evalQ = []; l.forEach((f) => f()); } // evaluateJavascript pendientes (F-37)
     if (!on && this.frozenQ) { const q = this.frozenQ; this.frozenQ = []; q.forEach(([e, d]) => this.emit(e, d)); }
   }
   // Paso 2 (fase 2 de Bluetooth): el PROCESO entero congelado (Vivo, Honor, la tablet: «el sistema congeló el proceso; el Bluetooth
@@ -541,9 +543,9 @@ class NativePhone {
         else this.stats.serverKept = (this.stats.serverKept || 0) + (this.serverConnected.has(norm(p.initAddress)) ? 1 : 0);
       });
       this.pendingQueue.clear(); this.buffers.clear(); this.writeQ = new Map();
-      const box = this._boxTake();
+      const box = this._boxTake(), enteros = enteroDe(box); this._cerrada = null; this._dormida = null;
       if (!this.retained) this.retained = new Map();
-      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x, i) => Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true }, this._boxFin(box, i))) /* Kotlin 2767: con la hora a la que llegó */));
+      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x, i) => Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true, entero: enteros.has(x.c) }, this._boxFin(box, i))) /* Kotlin 2767: con la hora a la que llegó */));
       this.stats.closedDelivered = (this.stats.closedDelivered || 0) + box.length;
     }
     // Android reinicia el anuncio al reabrir la app: dirección aleatoria nueva (opts.rotateOnRestart)
@@ -814,8 +816,8 @@ class NativePhone {
       if (out.frames.length) this.linkFsm.heard(source === 'gatt_server' ? 's' : 'c', mac, Date.now()); // Kotlin PluginRx: un trozo binario entero también es «oír»
       out.frames.forEach((f) => {
         this.stats.binChunksIn = (this.stats.binChunksIn || 0) + 1;
-        if (this.closedMode) { this._closedReceive(fromAddress, f.header); return; }
-        this._bgNotify(f.header, fromAddress);
+        if (this.closedMode) { this._closedReceive(fromAddress, NativePhone.trozosSinApp().cerrada ? conDatos(f.header, f.data) : f.header); return; }
+        this._bgNotify(f.header, fromAddress, undefined, f.data);
         this.emit('onPayloadReceived', { deviceId: fromAddress, content: f.header, data: f.header, bin: f.data.toString('base64'), source, timestamp: Date.now(), reassembled: true });
       });
       if (!out.text) return;
@@ -1037,6 +1039,36 @@ class NativePhone {
     }
     return NativePhone._lanGuarda;
   }
+  // F-37 y F-68 (PluginTrozos.kt): solo si el Kotlin lo hace en cada camino (se lee de él, como lanGuarda)
+  static trozosSinApp() {
+    if (!NativePhone._trozos) {
+      const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
+      const bg = lee('PluginBackground.kt'), tr = lee('PluginTrozos.kt');
+      const dormida = /^\s*trozoDormida\(link, /m.test(bg) && /trozosAlVolver\(\)/.test(bg);
+      NativePhone._trozos = { cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
+    }
+    return NativePhone._trozos;
+  }
+  _trozosBt() {
+    const lan = (l) => (/^lan:/.test(l) ? l.slice(4) : '');
+    return new TrozosBt({
+      guarda: (l, tr) => { this.bgInbox = this.bgInbox || []; tr.forEach((c) => this.bgInbox.push({ d: l, c, t: Date.now() })); },
+      guardados: (m) => (this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === m),
+      manda: (l, j) => { if (lan(l)) this._lanManda(lan(l), j); else this._sendChunkedOrSingle(norm(l), j); },
+      entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); },
+    });
+  }
+  _trozoDormida(link, json, info) {
+    const lan = /^lan:/.test(link), k = NativePhone.trozosSinApp();
+    if (this.opts.sinTrozosDormida || !(lan ? k.wifi : k.dormida)) return; // sinTrozosDormida = teléfono con una versión anterior a F-37
+    if (!this._dormida) {
+      const tr = this._trozosBt();
+      this._dormida = new TrozosDormida((viva) => { if (this.jsFrozen) (this._evalQ = this._evalQ || []).push(viva); else setTimeout(viva, 1); },
+        (x) => { if (this.appActive === false && !this.closedMode) tr.llega(x.link, x.json, x.info, x.sello); });
+    }
+    const sello = info.kind === 'NOTIFY_ONLY' && this._sealCheck(json, info) === true && (!lan || link.slice(4) === info.from);
+    this._dormida.llega({ link, json, info: info.kind === 'NOTIFY_ONLY' ? info : null, sello });
+  }
   _frozenKeep(dev, json) {
     if (NativePhone.lanGuarda()) (this.bgInbox = this.bgInbox || []).push({ d: dev, c: json, t: Date.now() });
     return true;
@@ -1062,14 +1094,16 @@ class NativePhone {
   }
   _frozenDeliver() {
     if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
-    const box = this._boxTake();
-    box.forEach((x, i) => this.emit('onPayloadReceived', Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }, this._boxFin(box, i))));
+    const box = this._boxTake(), enteros = enteroDe(box); this._dormida = null;
+    box.forEach((x, i) => this.emit('onPayloadReceived', Object.assign({ deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true, entero: enteros.has(x.c) }, this._boxFin(box, i))));
   }
-  _bgNotify(json, fromAddress, lanNx) {
+  _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
-    if (!info.msgId) return;
+    if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
+    if (parece(json)) this._trozoDormida(fromAddress || 'lan:' + lanNx, conDatos(json, datos), info); // F-37 y F-68
+    if (!info.msgId) return;
     // Kotlin 3034: una acción oculta (q:1) no se avisa pero SÍ se confirma (contraprueba: NEXO_OLD_QUIETACK=1, nativo ≤ 3033)
     if (info.quiet) {
       if (info.kind === 'MESSAGE' && info.callEnd) this._callEnded(info.from, info.callEnd); // Kotlin 3087
@@ -1317,13 +1351,22 @@ class NativePhone {
   _sendDeliveredAckLan(nx, info, json) {
     nx = String(nx || '').toLowerCase();
     if (!nx || String(info.from || '').toLowerCase() !== nx) return;
-    const j = json || this._deliveredAckJson(info), peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
+    const j = json || this._deliveredAckJson(info);
+    if (j) this._lanManda(nx, j);
+  }
+  _lanManda(nx, j) {
+    const peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
     if (!j || !peer || !from || !this.wifiNet) return;
     setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) { peer._bgNotify(j, null, from); peer.emit('onLanMessage', { nx: from, content: j }); } }, 2);
   }
   _closedReceive(fromAddress, json) {
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
+    if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
+      const solo = info.kind === 'NOTIFY_ONLY';
+      const ya = (this._cerrada = this._cerrada || this._trozosBt()).llega(fromAddress, json, solo ? info : null, solo && this._sealCheck(json, info) === true);
+      if (ya && !solo) return;
+    }
     this.stats.closedRx = (this.stats.closedRx || 0) + 1;
     if (!this.bgInbox) this.bgInbox = [];
     const notify = (text) => {

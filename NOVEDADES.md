@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tocas «Rechazar» en el aviso de una llamada o videollamada con la app cerrada, a quien llama le aparece enseguida que la rechazaste. Los dos necesitan esta versión.
-- Los archivos de 1 a 5 MB siguen enviándose por internet con la app dormida o cerrada: con Wi-Fi sin límite de datos y batería suficiente.
-- Lo que recibes con la app dormida ya no se pierde si el teléfono la cierra justo al abrirla.
+- Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.
+- Fotos, notas de voz y archivos llegan por Bluetooth con la app dormida o cerrada, y por Wi-Fi local con la app dormida.
+- Los archivos de 1 a 5 MB siguen saliendo por internet con la app cerrada, con Wi-Fi y batería suficiente.
+- Si ocultas el texto de los avisos, ya no dicen «Foto» ni «Nota de voz».
 - Los mensajes nuevos también vibran.
 </es-419>
 <it-IT>
-- Se tocchi «Rifiuta» nell'avviso di una chiamata o videochiamata con l'app chiusa, chi chiama vede subito che hai rifiutato. Serve questa versione a entrambi.
-- I file da 1 a 5 MB continuano a essere inviati via internet anche con l'app chiusa: con Wi-Fi senza limiti di dati e batteria sufficiente.
-- Ciò che ricevi con l'app inattiva non si perde più se il telefono la chiude proprio mentre la apri.
+- Se tocchi «Rifiuta» nell'avviso di una chiamata con l'app chiusa, chi chiama lo vede subito. Serve questa versione a entrambi.
+- Foto, note vocali e file arrivano via Bluetooth con l'app inattiva o chiusa, e via Wi-Fi locale con l'app inattiva.
+- I file da 1 a 5 MB continuano a partire via internet con l'app chiusa, con Wi-Fi e batteria sufficiente.
+- Se nascondi il testo degli avvisi, non dicono più «Foto» né «Nota vocale».
 - I nuovi messaggi ora vibrano.
 </it-IT>
 <en-US>
-- If you tap “Decline” on a call or video call notification with the app closed, the caller sees right away that you declined. Both of you need this version.
-- Files from 1 to 5 MB keep sending over the internet with the app asleep or closed: on unmetered Wi-Fi and with enough battery.
-- What you receive while the app is asleep is no longer lost if the phone closes it just as you open it.
+- If you tap “Decline” on a call notification with the app closed, the caller sees it right away. Both of you need this version.
+- Photos, voice notes and files arrive over Bluetooth with the app asleep or closed, and over local Wi-Fi with the app asleep.
+- Files from 1 to 5 MB keep sending over the internet with the app closed, on Wi-Fi with enough battery.
+- If you hide notification text, it no longer says “Photo” or “Voice note”.
 - New messages now vibrate too.
 </en-US>
 <pt-BR>
-- Se você tocar em «Recusar» no aviso de uma chamada ou videochamada com o app fechado, quem liga vê na hora que você recusou. Os dois precisam desta versão.
-- Arquivos de 1 a 5 MB continuam sendo enviados pela internet com o app fechado: com Wi-Fi sem limite de dados e bateria suficiente.
-- O que você recebe com o app inativo não se perde mais se o celular o fechar bem na hora de abrir.
+- Se você tocar em «Recusar» no aviso de uma chamada com o app fechado, quem liga vê na hora. Os dois precisam desta versão.
+- Fotos, mensagens de voz e arquivos chegam por Bluetooth com o app inativo ou fechado, e por Wi-Fi local com o app inativo.
+- Arquivos de 1 a 5 MB continuam saindo pela internet com o app fechado, com Wi-Fi e bateria suficiente.
+- Se você oculta o texto dos avisos, eles não dizem mais «Foto» nem «Mensagem de voz».
 - As mensagens novas também vibram.
 </pt-BR>
 <fr-FR>
-- Si vous touchez « Refuser » sur la notification d'un appel ou appel vidéo avec l'app fermée, l'appelant voit aussitôt que vous avez refusé. Cette version est nécessaire des deux côtés.
-- Les fichiers de 1 à 5 Mo continuent de partir par internet même appli fermée : en Wi-Fi sans limite de données et avec assez de batterie.
-- Ce que vous recevez quand l'app est en veille n'est plus perdu si le téléphone la ferme juste à l'ouverture.
+- Si vous touchez « Refuser » sur la notification d'un appel avec l'app fermée, l'appelant le voit aussitôt. Version nécessaire des deux côtés.
+- Photos, messages vocaux et fichiers arrivent par Bluetooth app en veille ou fermée, et par Wi-Fi local app en veille.
+- Les fichiers de 1 à 5 Mo partent par internet app fermée, en Wi-Fi avec assez de batterie.
+- Si vous masquez le texte des notifications, elles ne disent plus « Photo » ni « Message vocal ».
 - Les nouveaux messages vibrent.
 </fr-FR>
 <!-- /APK -->

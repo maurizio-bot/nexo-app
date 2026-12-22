@@ -3,6 +3,7 @@
 //  R (internet, netBgDrain): B recoge 3 textos y muere sin guardar nada → al abrirse otra vez, sin relés ni A, están en el chat.
 //  C (buzón de Bluetooth/Wi-Fi con la app cerrada): igual, al entregarlos al abrir.
 //  D: muere ya descifrado (su clave se gastó) y sin guardar: la sincronía con el otro lo trae, aunque tenga su ✓✓.
+//  P: solo llegó el puntero de un archivo del buzón de relés y no se puede bajar; el nativo lo suelta y la app muere: al volver los relés, el archivo llega.
 //  L: guardados, el disco del nativo queda vacío (no se entregan otra vez) y no hay repetidos en el chat.
 // Uso: node guardadonativo.js <dir_build>
 'use strict';
@@ -114,12 +115,18 @@ const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim())
   setVisible(B, false); shutdown(B);
   const netB = B.win.bleInterface.net; netB._connect = function () {};
   await sleep(1000);
+  const juntaEv = (a, b) => { const v = new Set(), l = []; r1.events.slice(a).concat(r2.events.slice(b)).forEach((e) => { if (e && e.kind !== 1064 && !v.has(e.id)) { v.add(e.id); l.push(JSON.stringify(e)); } }); return l; };
   const k1 = r1.events.length, k2 = r2.events.length, rs = ['uno', 'dos', 'tres'];
   for (const t of rs) { sendText(A, t); await sleep(1500); }
   await sleep(2000);
   const ids = new Set(), evs = [];
   r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !ids.has(e.id)) { ids.add(e.id); evs.push(JSON.stringify(e)); } });
   r.R_eventos = evs.length;
+  const p1 = r1.events.length, p2 = r2.events.length, archivo = Buffer.alloc(60000, 7);
+  pickFile(A, 'puntero.bin', archivo);
+  r.P_subido = await waitFor(() => r1.events.slice(p1).some((e) => e.kind === 1064), 20000) !== null;
+  await sleep(3000);
+  const evP = juntaEv(p1, p2); r.P_eventos = evP.length;
   await r1.stop(); await r2.stop();
   nB.netBgInbox = evs;
   nB.vida.alRecoger = true;
@@ -129,6 +136,19 @@ const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim())
   nB.load(); B = await boot('B', nB);
   r.R_estan_s = await waitFor(estan(rs), 20000);
   r.L_vacio_s = await waitFor(() => (nB.netBgInbox || []).length === 0, 20000);
+
+  // P: el puntero, sin relés de donde bajarlo
+  const esP = (m) => !m._own && (m.attachmentMeta || {}).name === 'puntero.bin';
+  setVisible(B, false); await sleep(500);
+  nB.netBgInbox = evP.slice(); setVisible(B, true);
+  r.P_llego = await waitFor(() => logs.some((l) => /\[B\] log: \[BLOB\] Puntero de/.test(l)), 15000) !== null;
+  r.P_soltado_s = await waitFor(() => (nB.netBgInbox || []).length === 0, 25000); // el nativo ya no lo tiene
+  muere(); nB.destroyActivity(); await sleep(300);
+  await r1.start(Number(RELAYS[0].split(':').pop())); await r2.start(Number(RELAYS[1].split(':').pop())); // los relés vuelven
+  nB.load(); B = await boot('B', nB);
+  r.P_esta_s = await waitFor(async () => (await B.win.vaultLoadMessages(idA)).some(esP), 60000);
+  r.P_limpio_s = await waitFor(() => nB.files.get('nexo_pend_ptr.json') === '{}', 15000);
+  await r1.stop(); await r2.stop();
 
   // C: app cerrada, dos textos por Bluetooth al buzón; la app se abre, se los dan y muere sin guardar nada
   const cs = ['cerrada uno', 'cerrada dos'];
@@ -158,13 +178,13 @@ const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim())
   nB.load(); B = await boot('B', nB);
   r.D_esta_s = await waitFor(estan(['gastada']), 90000);
   r.D_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 20000);
-  const fin = await chat();
+  const fin = (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && !esP(m)).map((m) => String(m.content).trim());
   r.L_repetidos = fin.length - new Set(fin).size;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = r.hola_s !== null && r.C_enlace_s !== null && r.C_en_buzon && r.C_estan_s !== null && r.C_vacio_s !== null && r.internet_s !== null && r.antes_s !== null && r.R_eventos > 0 && r.R_recogio &&
-    r.R_estan_s !== null && r.L_vacio_s !== null && r.D_en_buzon && r.D_murio && r.D_esta_s !== null && r.L_repetidos === 0 && !r.errores.length;
+    r.R_estan_s !== null && r.L_vacio_s !== null && r.D_en_buzon && r.D_murio && r.D_esta_s !== null && r.L_repetidos === 0 && r.P_subido && r.P_llego && r.P_soltado_s !== null && r.P_esta_s !== null && r.P_limpio_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('GUARDADONATIVO ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_guardadonativo.txt'), logs.join('\n'));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_guardadonativo.txt'), logs.concat('RES ' + JSON.stringify(r)).join('\n'));
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('GUARDADONATIVO ' + JSON.stringify({ prueba: 'guardadonativo', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_guardadonativo.txt'), logs.join('\n')); process.exit(1); });

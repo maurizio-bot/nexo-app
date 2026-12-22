@@ -6,6 +6,9 @@
 // largos (1 500 y 8 000 caracteres):
 //  C1  A ve la ✓✓ de los dos con B dormido (≤ 75 s), sin que B abra NEXO;
 //  C2  B abre NEXO: los dos están en su chat, una sola vez cada uno.
+// 22-12 (F-37): el nativo dormido de ahora guarda y confirma también los TROZOS. Se prueban los dos teléfonos:
+//  ahora     B con F-37: los trozos se confirman, no hace falta mandar nada entero;
+//  anterior  B sin actualizar (sinTrozosDormida): sigue valiendo el rescate, el texto va ENTERO una vez.
 // Contraprueba: la build de antes (texto en trozos): con B dormido no hay ✓✓.
 // Uso: node btlargo.js <dir_build>
 'use strict';
@@ -58,15 +61,16 @@ async function addFound(p, name) {
   return !!add;
 }
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(200); } return null; }
-(async () => {
-  const r = { prueba: 'btlargo', build: path.basename(buildDir) };
+async function corre(caso) {
+  const r = { caso };
+  logs.length = 0;
   const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base));
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { sinTrozosDormida: caso === 'anterior' }));
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
   const A = await boot('A', nA), B = await boot('B', nB);
   const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
-  if (!paired) { console.log('BTLARGO ' + JSON.stringify({ prueba: 'btlargo', resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
+  if (!paired) return Object.assign(r, { resultado: 'FALLO', error: 'no empareja' });
   await openChatWith(A, 'B'); sendText(A, 'hola B'); await sleep(3000);
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(3000);
   r.enlace = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB), 60000) !== null;
@@ -88,9 +92,30 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const msB = await B.win.vaultLoadMessages(idA);
   r.copias_en_b = textos.map((t) => msB.filter((m) => m.content === t).length);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.enlace && r.C1_dos_acuses_s !== null && r.entero >= 1 && r.C2_en_b_s !== null && r.copias_en_b.every((c) => c === 1) && !r.errores.length;
+  const ok = r.enlace && r.C1_dos_acuses_s !== null && (caso === 'anterior' ? r.entero >= 1 : r.entero === 0) && r.C2_en_b_s !== null && r.copias_en_b.every((c) => c === 1) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
-  console.log('BTLARGO ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_btlargo.txt'), logs.join('\n'));
+  todo.push('== ' + caso, ...logs);
+  A.win.close(); B.win.close();
+  return r;
+}
+// Cada caso en su proceso, a la vez: nada compartido entre los dos pares de teléfonos y la prueba tarda la mitad
+const CASO = process.argv[3], todo = [];
+(async () => {
+  if (CASO) {
+    const r = await corre(CASO);
+    fs.writeFileSync(path.join(__dirname, 'last_logs_btlargo_' + CASO + '.txt'), todo.concat(todo.length ? [] : logs).join('\n'));
+    fs.writeSync(1, 'CASO ' + JSON.stringify(r) + '\n');
+    process.exit(0);
+  }
+  const casos = await Promise.all(['ahora', 'anterior'].map((caso) => new Promise((fin) => {
+    require('child_process').execFile(process.execPath, [__filename, buildDir, caso], { maxBuffer: 1 << 26 }, (e, out, err) => {
+      const l = String(out).split('\n').find((x) => x.startsWith('CASO '));
+      fin(l ? JSON.parse(l.slice(5)) : { caso, resultado: 'FALLO', errores: [String(err || (e && e.message)).slice(0, 300)] });
+    });
+  })));
+  const logsDe = (c) => { const f = path.join(__dirname, 'last_logs_btlargo_' + c + '.txt'); try { const t = fs.readFileSync(f, 'utf8'); fs.unlinkSync(f); return t; } catch (e) { return ''; } };
+  fs.writeFileSync(path.join(__dirname, 'last_logs_btlargo.txt'), casos.map((c) => logsDe(c.caso)).join('\n'));
+  const ok = casos.every((c) => c.resultado === 'OK');
+  console.log('BTLARGO ' + JSON.stringify({ prueba: 'btlargo', build: path.basename(buildDir), casos, errores: casos.flatMap((c) => c.errores || [c.error]), resultado: ok ? 'OK' : 'FALLO' }));
   process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('BTLARGO ' + JSON.stringify({ prueba: 'btlargo', resultado: 'FALLO', error: String(e && e.message) })); console.error(e); fs.writeFileSync(path.join(__dirname, 'last_logs_btlargo.txt'), logs.join('\n')); process.exit(1); });

@@ -1,18 +1,17 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-i session_011rdCWWyboiP68fzbzc9Wio, releva 22-12 13:55 UTC a ~150k propios) · sucesora: S-22dic-j, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
-- EN CI: rev/c403bca (run 51073365607), F-3b + F-6 + F-18, rama claude/f3b-f6-f18. Verde → `subir.js publicar c403bca`, comprobar la APK en releases, marcar las 3 filas (están en COLA_F) y avisar a F (session_011rdCWXcogvqrkqC1zSVTac) de que el turno queda libre. La anterior, rev/8dfc618, cayó solo por i18n_audit.js (textos fijos), ya corregido
-- El dueño aprobó el aro de F-3b (22-12, vía coordinación)
-- APK 3674 publicada: SEG-A (etapa 1, en sombra), SEG-E y SEG-F. SEG-B cerrada: riesgo aceptado por el dueño (rama guardada en claude/seg-b)
-- SIGUIENTE: prueba destructiva de la 3674, filas SEG-M1…M6 de COLA_S; detalle SOLO en nexo-private/seguridad/PRUEBA_DESTRUCTIVA_3674.md (add_repo). Orden: M5 y M6, luego M4 y M3, las cuatro en una APK si caben; roja por el camino real primero. M1 y M2: solo mirar el código y mandar a coordinación 3 líneas de diseño de cada una; las decide el dueño. Sin empezar ninguna
-- V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
-- NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
-- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F20-22dic session_011rdCWUEvTXKVBqwZ3tffa3, releva 22-12 a ~150k propios) · sucesora: F21-22dic
-- PRIMERO, paquete ROJO: rev/680195a (claude/paquete-f36-f73), run 51100038017, dos pruebas que fallan también solas:
-  · tests 11/12 (job 157792606188): «archivos grandes, G6» (llego_sin_tor=false; no sigue desde el trozo por Tor tras cortarse el Wi-Fi). Causa sin mirar.
-  · tests 7/12 (job 157792606271): «GRANDE 14 E6a1 (un decisor)»: TypeError window.addEventListener is not a function (algo del paquete usa window sin comprobarlo, o la prueba tiene un window corto).
-  Arreglo con commit nuevo en claude/paquete-f36-f73 (sin amend) y otra vez `subir.js revisar`. Mientras tanto el turno del CI no es de S salvo que coordinación lo diga.
-- F-37 + F-68: claude/f37-trozos-bt 817f009; unido con el paquete en claude/f37-union 181bbc8 (NO subir hasta publicar el paquete; al arreglarlo, juntar otra vez). Faltan (a), (b) y (c) del final de su fila.
-- Siguiente: F-29 → D-8+F-72 (captura al dueño por coordinación antes de publicar) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim. zona.js compila Kotlin de Android: nada de gradle a la vez (se queda sin memoria; `-Pkotlin.daemon.jvmargs=-Xmx3g`). La cola se sube desde un worktree de NEXOCHAT, con el `git fetch` en una llamada aparte.
-- Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
+## S (S-22dic-l session_011rdCWUAYJ7f73mLspsAbLp, releva 22-12 a 247k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-m, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+- SEG-M5b y SEG-M3b: hechas en claude/seg-m5b-m3b 181c27805; lectura en frío hecha (esa rama y 3f1429f), verdes en local, Kotlin compila
+- Último CI: rev/5677933 (51142792265) ROJO, 3 pruebas (notify --via=jump, lapidagrupo, estadovideo); las 3 arregladas y verdes en local, sin volver a subir
+- SIGUIENTE: el turno es de F (rev/5886fc2). Si sale roja: `subir.js revisar` desde la rama. Si publica: juntar NEXOCHAT y revisar
+- Choca con F en 5 archivos: resueltos en claude/seg-m5b-m3b-cruce 13e7f3f (tomar de ahí ESOS archivos y ble_blobs_disco.js; no la rama entera)
+- Al juntar chocan también NOVEDADES (dejar solo lo mío; lo de F, al historial con su APK) y native_mock.js (_postNotif: lo mío, `_esta` y `_esDe`)
+- Tras juntar, en local: idajeno, notify, guardadonativo, notifseen
+- Queda anotado: las tandas de F-73 (rx_disco.js) van por id suelto, no por autor. Detalle: nexo-private, PRUEBA_DESTRUCTIVA_3674.md, al final
+- V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
+## F (F24-22dic session_011rdCWVHWmRbUEHTv2cQUZC, archivada 22-12) · sucesora: F25-22dic
+- PRIMERO: el paquete (F-28, F-25/F-33, F-36, F-73, F-71, F-74, F-37 con F-68, F-72) está en rev/a610975, run 51137464919 (lanzado 18:33 UTC), rama claude/paquete-f36-f73. NOVEDADES hecho. UNA espera (send_later hasta las 19:10 UTC). Verde → `node tests/sim/subir.js publicar a610975`, releases, número en la cola y a coordinación. Si se niega el permiso: sha verde a coordinación.
+- Lectura en frío del conjunto: hecha y arreglada (26cd447fc); lo que queda es F-75 (bajo, sospecha). Los arreglos no tuvieron segunda lectura.
+- Tras publicar: D-8 (final de su fila: (a) a (d)); parte 1 en claude/d8-aviso-texto 095dc6c20, sale de F-72: juntar NEXOCHAT publicado antes de seguir. Captura para el dueño antes de publicar, por coordinación.
+- Después: F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-75 → F-21 resto. Dueño pendiente: F-20 3b (no programar sin su OK).
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Maven da 429 a ratos: repetir; nunca dos Gradle a la vez en tests/kotlin. Cola: worktree, fetch y push en llamadas aparte.
+- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.

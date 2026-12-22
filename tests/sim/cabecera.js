@@ -203,7 +203,8 @@ const R1 = (x) => Math.round(x);
     const c = await center(sel);
     if (!c) return null;
     await touch('touchStart', c.x, c.y);
-    await sleep(140);
+    // F-74 (como pressall.js): el hundido empieza con el primer cuadro, que en una máquina lenta llega tarde; se espera a que se vea, no 140 ms
+    for (let i = 0; i < 100 && !(await ev((s) => parseFloat(getComputedStyle(document.querySelector(s)).scale) < 1, sel)); i++) await sleep(50);
     const st = await ev((s) => { const b = document.querySelector(s); const sc = (el) => { const v = getComputedStyle(el).scale; return v === 'none' ? 1 : parseFloat(v); }; return { pressable: b.classList.contains('nx-pressable'), pressed: b.classList.contains('is-pressed'), onda: !!b.querySelector('.nx-ripple'), escala: sc(b) }; }, sel);
     await touch('touchCancel');
     await sleep(400);
