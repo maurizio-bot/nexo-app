@@ -17,47 +17,62 @@ internal class NetBgRele(val url: String) {
     val sentT = ArrayDeque<Long>(); val okT = ArrayDeque<Long>(); @Volatile var cupo: RelayPolicy.Cupo? = null
 
     @Volatile var gapSince = -1L; @Volatile var gapAsked = false
-    private var gapConn = -1L // la marca con la que empezó esta conexión: un EOSE de antes de identificarse no vale
-    /** Se cayó o se soltó: lo suyo queda por pedir. Con margen, porque otro relé pudo entregar algo más nuevo antes de que él diera lo suyo. */
-    @Synchronized fun deja(since: Long, piso: Long) { if (gapSince < 0) gapSince = maxOf(since - MARGEN_MS, minOf(piso, since)); gapAsked = false }
+    // La marca con la que empezó esta conexión (o este cambio de etiquetas): vale hasta que se le pidió con TODAS aceptadas. Un relé que
+    // contesta «no hay más» sin decir que falta identificarse borraba gapSince antes de tiempo.
+    private var gapConn = -1L
+    /** Se cayó, se soltó o cambiaron sus etiquetas: lo suyo queda por pedir. Con margen, porque otro relé pudo entregar algo más nuevo antes. */
+    @Synchronized fun deja(since: Long, piso: Long) {
+        if (gapSince < 0) gapSince = maxOf(since - MARGEN_MS, minOf(piso, since))
+        gapConn = if (gapConn < 0) gapSince else minOf(gapConn, gapSince); gapAsked = false
+    }
     @Synchronized fun conecta(since: Long) {
         if (gapSince < 0) gapSince = since
         gapAsked = false; gapConn = gapSince; authed = false; openedAt = 0L
-        reto = ""; repide = false; firmadas.clear(); authIds.clear()
+        reto = ""; repide = false; firmadas.clear(); pend.clear(); pubDe.clear()
     }
     @Synchronized fun debe(desde: Long) { gapSince = if (gapSince < 0) desde else minOf(gapSince, desde); gapAsked = false }
-    @Synchronized fun eose() { if (gapAsked && ws != null) { gapAsked = false; gapSince = -1L } }
-    @Synchronized fun olvida() { gapSince = -1L; gapAsked = false }
+    @Synchronized fun eose() {
+        if (!gapAsked || ws == null) return
+        gapAsked = false; gapSince = -1L
+        if (reto.isNotEmpty() && authed && pend.isEmpty() && !repide) gapConn = -1L
+    }
+    @Synchronized fun olvida() { gapSince = -1L; gapConn = -1L; gapAsked = false }
 
-    /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas o hubo un límite); con un límite en marcha, espera. */
+    /** Toca firmarle lo que falte y volver a pedirle (cambiaron las etiquetas, hubo un límite o contestó tarde); con un límite en marcha, espera. */
     @Volatile var repide = false
     var reto = ""; private set
-    private val firmadas = HashSet<String>(); private val authIds = HashMap<String, String>() // sin contestar: id del AUTH → etiqueta
-    /** Un reto distinto deja sin valor lo firmado con el anterior. */
-    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; firmadas.clear(); authIds.clear() } }
+    private val firmadas = HashSet<String>()               // etiquetas firmadas aquí (sin las que el relé rechazó por límite)
+    private val pend = HashSet<String>()                   // AUTH sin contestar
+    private val pubDe = LinkedHashMap<String, String>()    // cada AUTH de esta conexión → su etiqueta
+    private var authAt = 0L
     private var authLim: RelayPolicy.Pause? = null
-    fun authHasta(now: Long): Long = authLim?.hasta?.takeIf { it > now } ?: 0L
+    /** Un reto distinto deja sin valor lo firmado con el anterior. */
+    @Synchronized fun nuevoReto(c: String) { if (c != reto) { reto = c; firmadas.clear(); pend.clear() } }
+    @Synchronized fun authHasta(now: Long): Long = authLim?.hasta?.takeIf { it > now } ?: 0L
     /** De estas etiquetas, las que aún no se firmaron en esta conexión (con un límite en marcha, ninguna). */
     @Synchronized fun porFirmar(pubs: Collection<String>, now: Long): List<String> =
         if (reto.isEmpty() || authHasta(now) > 0) emptyList() else pubs.filter { it !in firmadas }.take(MAX_AUTH)
-    @Synchronized fun firmada(pub: String, evId: String, now: Long) { firmadas.add(pub); authIds[evId] = pub; authAt = now }
-    private var authAt = 0L
-    /** Aceptó alguna y no contesta a las demás: se le pide ya con las que valen. */
-    @Synchronized fun authTarda(now: Long): Boolean = (authed && authIds.isNotEmpty() && now - authAt > 3000).also { if (it) { authVistos.addAll(authIds.keys); authIds.clear() } }
-    @Synchronized fun esAuth(evId: String) = evId in authIds || evId in authVistos
+    @Synchronized fun firmada(pub: String, evId: String, now: Long) { firmadas.add(pub); pend.add(evId); pubDe[evId] = pub; authAt = now; if (pubDe.size > 400) pubDe.remove(pubDe.keys.first()) }
+    /** Aceptó alguna y no contesta a las demás: se le pide ya con las que valen (las que lleguen tarde, vuelven a pedir). */
+    @Synchronized fun authTarda(now: Long): Boolean = (authed && pend.isNotEmpty() && now - authAt > 3000).also { if (it) pend.clear() }
+    @Synchronized fun esAuth(evId: String) = evId in pubDe
     /** Respuesta a una identificación mía. true = ya contestó a todas y alguna valió: toca (volver a) pedirle lo suyo. */
     @Synchronized fun authContesta(evId: String, ok: Boolean): Boolean {
-        if (authIds.remove(evId) == null) return false
-        authVistos.add(evId); if (authVistos.size > 200) authVistos.remove(authVistos.first())
-        if (ok && !authed) { authed = true; if (gapConn >= 0) { gapSince = if (gapSince < 0) gapConn else minOf(gapSince, gapConn); gapAsked = false } }
-        return authIds.isEmpty() && authed
+        val pub = pubDe[evId] ?: return false
+        val aTiempo = pend.remove(evId)
+        if (ok) { authed = true; firmadas.add(pub); if (gapConn >= 0) debe(gapConn) }
+        if (!aTiempo) { if (ok) repide = true; return false } // el bucle junta las tardías en una sola petición
+        return pend.isEmpty() && authed
     }
-    private val authVistos = LinkedHashSet<String>()
-    /** El relé limita la identificación. evId = el AUTH que rechazó: esa etiqueta se vuelve a firmar cuando pase. true = límite nuevo. */
+    /** El relé limita la identificación (evId = el AUTH que rechazó; "" = NOTICE o CLOSED): esa y las que no contestó se firman otra vez
+     *  cuando pase. true = límite nuevo. */
     @Synchronized fun authLimita(msg: String, now: Long, evId: String = ""): Boolean {
-        authIds[evId]?.let { firmadas.remove(it); repide = true }
+        val otra = (if (evId.isEmpty()) pend.toList() else listOf(evId)).mapNotNull { pubDe[it] }
+        if (otra.isNotEmpty()) { firmadas.removeAll(otra.toSet()); repide = true }
+        if (evId.isEmpty()) pend.clear()
         if (authHasta(now) > 0) return false
-        authLim = RelayPolicy.note(authLim, msg, now) ?: return false
+        // con cualquier prefijo («error: too many auth…» no lo reconoce la política): sin espera sería un AUTH en cada vuelta
+        authLim = RelayPolicy.note(authLim, msg, now) ?: RelayPolicy.note(authLim, "rate-limited: too many auth attempts", now) ?: return false
         return true
     }
 

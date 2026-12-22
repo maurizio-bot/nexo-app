@@ -251,7 +251,7 @@ class NetBg(
     @Volatile private var me = ""
     @Volatile private var torWaitLogAt = 0L // 13A: «espero a Tor» al registro como mucho una vez por minuto
     @Volatile private var contacts: List<Contact> = emptyList()
-    @Volatile private var since = 0L; @Volatile private var sincePiso = 0L // lo de antes ya lo vio la app
+    @Volatile private var since = 0L; @Volatile private var sincePiso = 0L; @Volatile private var vistosApp: Set<String> = emptySet() // lo de antes, y estos sobres (NetBgSaved.VIS), ya los vio la app
     // 3190: para el aviso de una solicitud: todos mis contactos (NEXO ID → nombre; también los que no van por internet), los IDs a
     // los que YO mandé una solicitud (su «acc» es «aceptó tu solicitud») y desde cuándo la app ya no escucha su buzón (lo de antes
     // lo recibió ella con la app a la vista: sin aviso doble)
@@ -379,15 +379,15 @@ class NetBg(
     @Volatile var repHist: List<List<String>> = emptyList(); private set // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (la app)
     fun configure(me: String, relayUrls: List<String>, since: Long, list: List<Contact>, known: Map<String, String> = emptyMap(), reqOut: Set<String> = emptySet(), reqSince: Long = 0L,
                   lo: List<String> = emptyList(), cool: Map<String, RelayPolicy.Pause> = emptyMap(), gtags: Map<String, NetBgGrp.Tag> = emptyMap(), ru: List<String> = emptyList(),
-                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap()) {
+                  rh: List<List<String>> = emptyList(), sb: Map<String, Long> = emptyMap(), vis: Set<String> = emptySet()) {
         synchronized(lock) {
             this.repU = ru; this.repHist = rh
             // 3204: otra cuenta: lo pendiente de pedir a los relés soltados era de la anterior
-            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida() }; gapsForApp.clear() }
+            if (me.lowercase() != this.me) { relays.values.forEach { it.olvida() }; gapsForApp.clear(); sincePiso = 0L }
             this.me = me.lowercase(); this.contacts = list
             this.known = known; this.reqOut = reqOut; this.reqSince = reqSince; this.gtags = gtags
             if (since > this.since) this.since = since
-            sincePiso = this.since
+            sincePiso = maxOf(sincePiso, since); vistosApp = vis
             // 3204: en el ORDEN que manda la app (con datos se escuchan los primeros sanos de la lista): se rehace el mapa en ese orden,
             // con los mismos relés (conexión, esperas y lo pendiente); los que ya no están se cierran
             val old = LinkedHashMap(relays); relays.clear()
@@ -605,7 +605,7 @@ class NetBg(
                 val r = list[i]
                 // tras el cambio de día, o si se le debe lo de cuando no se le oía: se vuelve a pedir (mismo id: reemplaza)
                 // F-33: antes se firma lo que falte (o todo, tras un límite de identificación, cuando pase): lo pedido sin firmar lo cierra el relé
-                if (changed) r.repide = true
+                if (changed) { r.repide = true; r.deja(since, sincePiso) }
                 val tarda = r.authTarda(now)
                 if (r.authHasta(now) > 0) continue
                 if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
@@ -680,8 +680,8 @@ class NetBg(
                 // caída: ni cuenta fallos ni retrasa el siguiente intento ni va al registro
                 if (self == null || r.ws !== self) return@WsClient
                 val now = System.currentTimeMillis()
+                r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía); antes de soltarla, que el bucle no reabra sin la marca
                 r.ws = null
-                r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía)
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
                 r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
                 r.retryAt = now + NetBgBackoff.conJitter(NetBgBackoff.retryDelayMs(r.fails), Math.random()) // F6 r1: sin ráfaga
@@ -763,10 +763,9 @@ class NetBg(
 
     // NIP-42: se firma el reto del relé con las claves de mis etiquetas (no con el NEXO ID); cuántas se firmaron
     private fun auth(r: NetBgRele): Int {
-        val now = System.currentTimeMillis()
-        val keys = r.porFirmar(pubsFor(r.url), now).mapNotNull { p -> synchronized(lock) { tagSkByPub[p] }?.let { Pair(p, it) } }
-        // todas apuntadas antes de mandar la primera: su respuesta no puede parecer la última
-        val evs = keys.map { (p, sk) -> event(sk, 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } }
+        val now = System.currentTimeMillis(); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
+        // elegir y apuntar, de una vez (el bucle y el que lee coinciden), y todas antes de mandar la primera: su respuesta no parece la última
+        val evs = synchronized(r) { r.porFirmar(mine.filter { it in sks }, now).map { p -> event(sks.getValue(p), 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } } }
         evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
         return evs.size
     }
@@ -776,7 +775,7 @@ class NetBg(
     }
 
     private fun onEvent(ev: JSONObject) {
-        val id = ev.optString("id")
+        val id = ev.optString("id"); if (id.take(NetBgSaved.VIS) in vistosApp) return
         synchronized(seen) { if (!seen.add(id)) return; if (seen.size > 3000) seen.remove(seen.first()) }
         val ts = ev.optLong("created_at") * 1000
         val tgs = ev.optJSONArray("tags") ?: return
