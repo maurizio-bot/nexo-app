@@ -29,7 +29,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         /** F-37: varios trozos de un envío, de una vez (TrozosBt). */
         fun storeAll(link: String, from: String, trozos: List<String>): Boolean = trozos.all { store(link, it) }
         fun saved(msgId: String, from: String): List<String> = emptyList()
-        fun fits(from: String, msgId: String, suyo: Long, total: Long): Boolean = true
+        fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = true
         fun later(ms: Long, f: () -> Unit) = f()
         /** Aviso al usuario. only = solo aviso (no quedó guardado: el otro lo reenvía). */
         fun notify(info: BgInbox.Info, only: Boolean)
@@ -95,7 +95,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private val bin = BinAssembler()
-    private val trozos = TrozosBt({ l, q, x -> sink.storeAll(l, q, x) }, { m, q -> sink.saved(m, q) }, { q, m, s, x -> sink.fits(q, m, s, x) }, { l, j -> sink.send(l, j) },
+    private val trozos = TrozosBt({ l, q, x -> sink.storeAll(l, q, x) }, { m, q -> sink.saved(m, q) }, { q, m, a, s, x -> sink.fits(q, m, a, s, x) }, { l, j -> sink.send(l, j) },
         { l, i -> received++; ack(l, i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
     private val buffers = HashMap<String, StringBuilder>()
     private val since = HashMap<String, Long>()

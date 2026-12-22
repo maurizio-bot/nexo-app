@@ -133,7 +133,7 @@ internal fun NexoBlePlugin.frozenDeliver() {
     val now = System.currentTimeMillis()
     list.forEach { item ->
         notifyListeners("onPayloadReceived", JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)
-            .put("source", "frozen").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true), true)
+            .put("source", "frozen").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true).put("entero", item.entero), true)
     }
 }
 
@@ -280,7 +280,7 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
     val now = System.currentTimeMillis()
     list.forEach { item ->
         notifyListeners("onPayloadReceived", JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)
-            .put("source", "closed").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true), true)
+            .put("source", "closed").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true).put("entero", item.entero), true)
     }
 }
 

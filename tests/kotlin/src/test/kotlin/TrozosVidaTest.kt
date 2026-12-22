@@ -29,7 +29,7 @@ class TrozosVidaTest {
     }
     @Test fun alRecogerElBuzon_loQueQuedabaEnMemoria_niSeGuardaNiSeConfirma() {
         val guardado = mutableListOf<String>(); val salio = mutableListOf<String>(); val plazos = mutableListOf<() -> Unit>()
-        val tr = TrozosBt({ _, _, l -> guardado.addAll(l) }, { _, _ -> emptyList() }, { _, _, _, _ -> true }, { _, j -> salio.add(j) }, { _, _ -> salio.add("fin") }, { _, f -> plazos.add(f) }, { _, _ -> }, { 1_000L })
+        val tr = TrozosBt({ _, _, l -> guardado.addAll(l) }, { _, _ -> emptyList() }, { _, _, _, _, _ -> true }, { _, j -> salio.add(j) }, { _, _ -> salio.add("fin") }, { _, f -> plazos.add(f) }, { _, _ -> }, { 1_000L })
         val o = { i: Int -> JSONObject().put("v", 1).put("t", "f").put("m", "m1").put("i", i).put("n", 3).put("d", "QUJD").toString() }
         assertTrue(tr.llega("aa", o(0), BgInbox.Info(BgInbox.Kind.NOTIFY_ONLY, "nx12345678", "m1", false, "image"), true))
         assertEquals(1, plazos.size); tr.cierra(); plazos.forEach { it() }

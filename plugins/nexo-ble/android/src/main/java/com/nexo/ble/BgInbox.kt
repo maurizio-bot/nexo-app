@@ -164,13 +164,13 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
             try { JSONObject(l).takeIf { it.optString("f") == from }?.getString("c")?.takeIf { JSONObject(it).optString("m") == msgId } } catch (e: Exception) { null } }.toList() }
     }
     /** ¿Hay sitio para empezar ese envío? (BuzonTrozos.cabe) */
-    fun cabe(from: String, msgId: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {
+    fun cabe(from: String, msgId: String, marca: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {
         AtRestStore.ensurePlain(file)
-        BuzonTrozos.cabe(file, if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList(), from, msgId, suyo, total, ahora)
+        BuzonTrozos.cabe(file, if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList(), from, msgId, marca, suyo, total, ahora)
     }
 
-    // Lo guardado: de qué conexión, el paquete y cuándo llegó
-    data class Item(val deviceId: String, val json: String, val ts: Long)
+    // Lo guardado: de qué conexión, el paquete y cuándo llegó. entero = trozo de un envío que está completo aquí (F-37)
+    data class Item(val deviceId: String, val json: String, val ts: Long, val entero: Boolean = false)
 
     // Todo lo guardado, en orden, y el buzón queda vacío. Ronda 2767: con la hora a la que llegó (antes se perdía y en
     // el chat todo lo recibido con la app cerrada salía con la hora de abrirla)
@@ -178,8 +178,8 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
         if (!file.exists()) return emptyList()
         val out = mutableListOf<Item>()
-        val l = file.readLines(); val sobra = BuzonTrozos.sobran(l)
-        l.forEachIndexed { i, line -> if (i !in sobra) try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L))) } catch (e: Exception) {} }
+        val l = file.readLines(); val (sobra, entero) = BuzonTrozos.mira(l)
+        l.forEachIndexed { i, line -> if (i !in sobra) try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L), i in entero)) } catch (e: Exception) {} }
         file.delete()
         return out
     }

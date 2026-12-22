@@ -54,7 +54,7 @@ export const ackIncoming = {
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
-        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.source);
+        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero);
         return true;
       }
       if (type === 'fm' || type === 'fd') {
@@ -67,9 +67,9 @@ export const ackIncoming = {
     }
   },
   // rxTs: cuándo llegó este trozo (con la app cerrada, cuándo lo guardó la parte nativa)
-  // fuente: 'closed' / 'frozen' = el nativo lo guardó sin la app y YA lo confirmó (F-37): no se puede descartar esperando un reenvío
-  _handleIncomingChunk(deviceId, msg, type, rxTs, fuente) {
-    var self = this, guardado = fuente === 'closed' || fuente === 'frozen';
+  // guardado: el nativo lo tiene ENTERO en su buzón y ya lo confirmó (F-37): no se puede descartar esperando un reenvío
+  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado) {
+    var self = this;
     var msgId = msg.m || msg.msgId;
     var idx = (typeof msg.i === 'number') ? msg.i : msg.idx;
     var total = (typeof msg.n === 'number') ? msg.n : msg.total;

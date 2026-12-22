@@ -59,4 +59,10 @@ class TrozosDormida {
     setTimeout(() => { if (this.preguntando !== v) return; this.preguntando = null; this.congelada = true; const l = this.cola; this.cola = []; l.forEach((x) => this.atiende(x)); }, PLAZO_MS);
   }
 }
-module.exports = { TrozosBt, TrozosDormida, parece, conDatos };
+// Los trozos de los envíos que están enteros en el buzón (BuzonTrozos.mira)
+function enteroDe(box) {
+  const g = new Map(), de = (c) => { if (!parece(c)) return null; const o = JSON.parse(c); return o.m + '|' + (o.a || '') + '|' + o.n; };
+  box.forEach((x) => { const k = de(x.c); if (k) g.set(k, (g.get(k) || new Set()).add(JSON.parse(x.c).i)); });
+  return new Set(box.map((x) => x.c).filter((c) => { const k = de(c); return k && g.get(k).size === JSON.parse(c).n; }));
+}
+module.exports = { enteroDe, TrozosBt, TrozosDormida, parece, conDatos };

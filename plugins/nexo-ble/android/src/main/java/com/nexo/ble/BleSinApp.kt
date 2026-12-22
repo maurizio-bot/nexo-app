@@ -153,7 +153,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
         override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
-        override fun fits(from: String, msgId: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, suyo, total)
+        override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)
         override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
             try {

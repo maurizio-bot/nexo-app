@@ -11,7 +11,7 @@ private fun NexoBlePlugin.trozosCerrada(): TrozosBt = cerrada.de(this) {
     TrozosBt(
         guarda = { dev, from, l -> buzon.addTrozos(dev, from, l) },
         guardados = buzon::trozosDe,
-        cabe = { from, m, suyo, total -> buzon.cabe(from, m, suyo, total) },
+        cabe = { from, m, marca, suyo, total -> buzon.cabe(from, m, marca, suyo, total) },
         manda = { dev, json -> sendChunkedOrSingle(normalizeMac(dev), dev, json) },
         entero = { dev, info -> sendDeliveredAck(dev, info) },
         luego = hilo::luego,
@@ -20,7 +20,7 @@ private fun NexoBlePlugin.trozosCerrada(): TrozosBt = cerrada.de(this) {
 }
 /** true = era un trozo y quedó atendido (guardado o contestado); false = sigue como antes (solo aviso, o nada). */
 internal fun NexoBlePlugin.trozoCerrada(dev: String, json: String, info: BgInbox.Info, sello: Boolean): Boolean =
-    TrozosBt.parece(json) && trozosCerrada().llega(dev, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, sello)
+    TrozosBt.parece(json) && trozosCerrada().also { if (!closedMode) it.cierra() /* la app se abrió entretanto: ya recogió el buzón */ }.llega(dev, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, sello)
 /** La app se abre y va a recoger el buzón: lo que siga llegando ya es suyo, y nada se guarda después de recogerlo. */
 internal fun trozosAlAbrir() { cerrada.suelta()?.cierra(); trozosAlVolver() }
 
@@ -33,7 +33,7 @@ private fun NexoBlePlugin.trozosDormida(): TrozosDormida = dormida.de(this) {
     val trozos = TrozosBt(
         guarda = { link, from, l -> buzon.addTrozos(link, from, l).also { if (it) frozenKept = true } }, // se entrega al volver (frozenDeliver) o al abrirse
         guardados = buzon::trozosDe,
-        cabe = { from, m, suyo, total -> buzon.cabe(from, m, suyo, total) },
+        cabe = { from, m, marca, suyo, total -> buzon.cabe(from, m, marca, suyo, total) },
         manda = { link, json -> porLan(link)?.let { lanManda(it, json) } ?: sendChunkedOrSingle(normalizeMac(link), link, json) },
         entero = { link, info -> porLan(link)?.let { sendDeliveredAckLan(it, info) } ?: sendDeliveredAck(link, info) },
         luego = hilo::luego,

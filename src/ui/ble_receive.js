@@ -398,7 +398,7 @@ export const BLE_RECEIVE_METHODS = {
         } catch (e) {}
         if (isProtocol) {
           if (self.ackSystem) {
-            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, source: data.source });
+            var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: trimmedContent, ts: data.timestamp, entero: data.entero === true });
             if (fragmentHandled) return;
           }
           // (el ping/pong de la app ya no existe —paso 2 de la fase 2 de Bluetooth: la prueba de vida es del nativo—; uno que
@@ -406,7 +406,7 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         if (self.ackSystem) {
-          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, source: data.source });
+          var fragmentHandled = self.ackSystem.processIncomingFragment({ deviceId: deviceId, content: content, ts: data.timestamp, entero: data.entero === true });
           if (fragmentHandled) return;
         }
         var ctrl = null;

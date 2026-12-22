@@ -18,20 +18,20 @@ class BuzonTrozosTest {
 
     @Test fun cadaRemitente_suParte_yElBuzonEntero() {
         llena(ana, "m1", 80, 81) // 4,8 M
-        assertFalse(b.cabe(ana, "m2", 2_000_000, 2_000_000), "Ana ya ocupa lo suyo"); assertTrue(b.cabe(leo, "m3", 2_000_000, 2_000_000), "a Leo no le quita el sitio")
-        assertFalse(b.cabe(leo, "m3", 2_000_000, 4_000_000), "cuenta lo que falta por llegar de los que ya empezaron")
-        assertFalse(b.cabe(leo, "m3", TrozosBt.MAX_REMITENTE + 1, TrozosBt.MAX_REMITENTE + 1))
+        assertFalse(b.cabe(ana, "m2", "nuevo", 2_000_000, 2_000_000), "Ana ya ocupa lo suyo"); assertTrue(b.cabe(leo, "m3", "nuevo", 2_000_000, 2_000_000), "a Leo no le quita el sitio")
+        assertFalse(b.cabe(leo, "m3", "nuevo", 2_000_000, 4_000_000), "cuenta lo que falta por llegar de los que ya empezaron")
+        assertFalse(b.cabe(leo, "m3", "nuevo", TrozosBt.MAX_REMITENTE + 1, TrozosBt.MAX_REMITENTE + 1))
     }
     @Test fun loQueQuedoAMedias_caduca_yElIntentoAnteriorDejaSitio_sinMoverLaCuenta() {
         llena(ana, "viejo", 80, 81); assertTrue(b.add("aa", """{"m":"texto","i":0}""")); val n = b.size()
-        assertTrue(b.cabe(ana, "viejo", 5_000_000, 5_000_000), "el mismo envío, otro intento: lo de antes ya no sirve")
+        assertTrue(b.cabe(ana, "viejo", "nuevo", 5_000_000, 5_000_000), "el mismo envío, otro intento: lo de antes ya no sirve")
         assertEquals(n, b.size(), "las líneas se cuentan igual: es la marca de lo entregado"); assertTrue(f.length() < 10_000)
         assertEquals(listOf("texto0"), sale())
-        llena(ana, "m1", 80, 81); assertFalse(b.cabe(ana, "m2", 3_000_000, 3_000_000))
-        assertTrue(b.cabe(ana, "m2", 3_000_000, 3_000_000, System.currentTimeMillis() + 25 * 3600_000L), "un día sin nada nuevo")
+        llena(ana, "m1", 80, 81); assertFalse(b.cabe(ana, "m2", "nuevo", 3_000_000, 3_000_000))
+        assertTrue(b.cabe(ana, "m2", "nuevo", 3_000_000, 3_000_000, System.currentTimeMillis() + 25 * 3600_000L), "un día sin nada nuevo")
     }
     @Test fun loEntero_noCaduca() {
-        llena(ana, "m1", 80, 80); assertFalse(b.cabe(ana, "m1", 3_000_000, 3_000_000, System.currentTimeMillis() + 99 * 3600_000L)); assertEquals(80, b.drain().size)
+        llena(ana, "m1", 80, 80); assertFalse(b.cabe(ana, "m1", "nuevo", 3_000_000, 3_000_000, System.currentTimeMillis() + 99 * 3600_000L)); assertEquals(80, b.drain().size)
     }
     @Test fun elMismoIdDeOtro_noTapaElSuyo() {
         b.addTrozos("aa", ana, listOf(tr("m1", 0, 2, "v"), tr("m1", 1, 2, "v"))); b.addTrozos("bb", leo, listOf(tr("m1", 0, 1, "z")))

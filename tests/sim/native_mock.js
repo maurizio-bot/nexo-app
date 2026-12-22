@@ -3,7 +3,7 @@
 // reensamblado de JSON en processReceivedChunk y orden/forma de los eventos.
 'use strict';
 require('./solo_ci'); // dueño 14-12: fuera del CI solo vía zona.js
-const { TrozosBt, TrozosDormida, parece, conDatos } = require('./trozos_bt');
+const { TrozosBt, TrozosDormida, parece, conDatos, enteroDe } = require('./trozos_bt');
 
 const norm = (mac) => String(mac || '').replace(/[:\-.]/g, '').toLowerCase();
 const classify = (id) => {
@@ -543,9 +543,9 @@ class NativePhone {
         else this.stats.serverKept = (this.stats.serverKept || 0) + (this.serverConnected.has(norm(p.initAddress)) ? 1 : 0);
       });
       this.pendingQueue.clear(); this.buffers.clear(); this.writeQ = new Map();
-      const box = this.bgInbox || []; this.bgInbox = []; this._cerrada = null; this._dormida = null;
+      const box = this.bgInbox || [], enteros = enteroDe(box); this.bgInbox = []; this._cerrada = null; this._dormida = null;
       if (!this.retained) this.retained = new Map();
-      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x) => ({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true })) /* Kotlin 2767: con la hora a la que llegó */));
+      if (box.length) this.retained.set('onPayloadReceived', (this.retained.get('onPayloadReceived') || []).concat(box.map((x) => ({ deviceId: x.d, content: x.c, data: x.c, source: 'closed', timestamp: x.t || Date.now(), reassembled: true, entero: enteros.has(x.c) })) /* Kotlin 2767: con la hora a la que llegó */));
       this.stats.closedDelivered = (this.stats.closedDelivered || 0) + box.length;
     }
     // Android reinicia el anuncio al reabrir la app: dirección aleatoria nueva (opts.rotateOnRestart)
@@ -1066,8 +1066,8 @@ class NativePhone {
   }
   _frozenDeliver() {
     if (this.closedMode || !this.bgInbox || !this.bgInbox.length) return;
-    const box = this.bgInbox; this.bgInbox = []; this._dormida = null;
-    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true }));
+    const box = this.bgInbox, enteros = enteroDe(box); this.bgInbox = []; this._dormida = null;
+    box.forEach((x) => this.emit('onPayloadReceived', { deviceId: x.d, content: x.c, data: x.c, source: 'frozen', timestamp: x.t, reassembled: true, entero: enteros.has(x.c) }));
   }
   _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;

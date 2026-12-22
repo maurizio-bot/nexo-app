@@ -34,17 +34,18 @@ internal object BuzonTrozos {
         return out.values.toList()
     }
 
-    /** De cada envío la app recibe UN intento (no mezcla dos): el último entero; si ninguno lo está, el último que avanzó. Las líneas de los demás. */
-    fun sobran(lineas: List<String>): Set<Int> = intentos(lineas).groupBy { it.from + "|" + it.m }.values.filter { it.size > 1 }.flatMap { l ->
+    /** De cada envío la app recibe UN intento (no mezcla dos): el último entero; si ninguno lo está, el último que avanzó. Devuelve
+     *  las líneas de los demás y las de los envíos enteros. */
+    fun mira(lineas: List<String>): Pair<Set<Int>, Set<Int>> { val todos = intentos(lineas); return Pair(todos.groupBy { it.from + "|" + it.m }.values.filter { it.size > 1 }.flatMap { l ->
         val vale = l.filter { it.completo }.maxByOrNull { it.lineas.last() } ?: l.maxByOrNull { it.lineas.last() }
         l.filter { it !== vale }.flatMap { it.lineas }
-    }.toSet()
+    }.toSet(), todos.filter { it.completo }.flatMap { it.lineas }.toSet()) }
 
     /**
      * ¿Cabe un envío nuevo? [suyo]/[total] = lo que le falta por guardar a ese remitente / a todos, con este incluido. Si no cabe se
-     * vacía lo que ya no sirve: lo que quedó a medias hace más de un día y los intentos a medias anteriores de este mismo envío.
+     * vacía lo que ya no sirve: lo que quedó a medias hace más de un día y los intentos a medias anteriores de este mismo envío (no el de [marca], que es el que pregunta).
      */
-    fun cabe(file: File, lineas: List<String>, from: String, m: String, suyo: Long, total: Long, ahora: Long): Boolean {
+    fun cabe(file: File, lineas: List<String>, from: String, m: String, marca: String, suyo: Long, total: Long, ahora: Long): Boolean {
         if (suyo > TrozosBt.MAX_REMITENTE || total > TrozosBt.MAX_EN_BUZON) return false
         val l = intentos(lineas)
         fun entra(fuera: List<Intento>): Boolean {
@@ -52,7 +53,7 @@ internal object BuzonTrozos {
             return file.length() - libre + total <= TrozosBt.MAX_EN_BUZON && l.filter { it.from == from && it !in fuera }.sumOf { it.bytes } + suyo <= TrozosBt.MAX_REMITENTE
         }
         if (entra(emptyList())) return true
-        val fuera = l.filter { !it.completo && (ahora - it.ts > CADUCA_MS || (it.from == from && it.m == m)) }
+        val fuera = l.filter { !it.completo && (ahora - it.ts > CADUCA_MS || (it.from == from && it.m == m)) && !(it.from == from && it.m == m && it.marca == marca) }
         if (fuera.isEmpty() || !entra(fuera)) return false
         val quita = fuera.flatMap { it.lineas }.toSet()
         return try {
