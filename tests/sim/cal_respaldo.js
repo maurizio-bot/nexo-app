@@ -237,6 +237,39 @@ const { importSrc } = require('./srcmod');
         reloj += 1000; nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);   // el reenvío del mismo mensaje
         for (let t = reloj + T; t <= t0 + T + 60000; t += T) { reloj = t; nq.calRespaldoTick(reloj); clearTimeout(nq._calRespT); await turno(); clearTimeout(nq._calRespT); }
         r.R_q_real_no_repite = q1 === 1 && bq.length === 1;
+        // R_u (F-17 S2, revisión 2): «sin token del buzón» (hay internet, pero el contacto no tiene buzón: mailboxOk falso) puede ser
+        // PERMANENTE: no es «sin internet». Su reintento sigue con la espera creciente de siempre (10 s, 20, 40… hasta 10–20 min), no
+        // cada ≤ 60 s sin fin (un intento + un guardado por minuto y por mensaje). Camino real: NetLink (net_cal) + ble_send.js.
+        reloj = t0; const bu = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5 }]);
+        const nu = mk({}, null); nu.mailboxOk = () => false; nu.online = () => true; nu.ble = mkBle(() => Promise.resolve()); nu.ble.net = nu;
+        nu.ble._noteWakePending = () => { bu.push(reloj); };                                 // cada intento del respaldo pasa por aquí
+        nu._cal().rnd = () => 0;
+        nu.ble._armDeliverySafetyNet(nx, 'hola', 'mu', 5); clearTimeout(nu._calRespT);
+        for (let i = 0; i < 400 && bu.length < 200; i++) {
+          const nt = nu._cal().proximo(); if (!isFinite(nt) || nt > t0 + T + HORA) break;
+          reloj = Math.max(nt, reloj + 1); nu.calRespaldoTick(reloj); clearTimeout(nu._calRespT); await turno(); clearTimeout(nu._calRespT);
+        }
+        r.R_u_num = { en10min: en(bu, 600000), enHora: en(bu, HORA) };
+        r.R_u_sin_token_espera_creciente = bu.length >= 3 && en(bu, 600000) <= 7 && en(bu, HORA) <= 12; // 10+20+40+80+160+320 s > 10 min → 6–7; sigue (no se cierra)
+        // R_v: sin internet de verdad 10 vueltas (espera corta, R_t), vuelve la red y el buzón rechaza el primer intento: ese es el PRIMER
+        // fallo real y su reintento llega por el suelo corto (10 s + azar), no a 10–20 min (los intentos sin red no cuentan como fallos)
+        for (const az of [0, 0.999]) {
+          reloj = t0; const iv = [], bv = []; let red = false; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6 }]);
+          const nv = mk({}, null); nv.online = () => red; nv.mailboxOk = () => red;
+          nv.ble = mkBle(() => { bv.push(reloj); return Promise.reject(new Error('buzón caído')); }); nv.ble.net = nv;
+          nv.ble._noteWakePending = () => { iv.push(reloj); };
+          nv._cal().rnd = () => az;
+          nv.ble._armDeliverySafetyNet(nx, 'hola', 'mv', 6); clearTimeout(nv._calRespT);
+          for (let i = 0; i < 400 && bv.length < 1; i++) {
+            if (iv.length >= 10) red = true;                                                // tras 10 intentos sin red, vuelve internet
+            const nt = nv._cal().proximo(); if (!isFinite(nt) || nt > t0 + T + 6 * HORA) break;
+            reloj = Math.max(nt, reloj + 1); nv.calRespaldoTick(reloj); clearTimeout(nv._calRespT); await turno(); clearTimeout(nv._calRespT);
+          }
+          const sig = nv._cal().proximo() - (bv[0] || 0);
+          const k = az ? 'azar' : 'min';
+          (r.R_v_num = r.R_v_num || {})[k + '_s'] = Math.round(sig / 1000);
+          r['R_v_vuelve_la_red_suelo_corto_' + k] = iv.length === 11 && bv.length === 1 && sig > 0 && sig <= 30000;
+        }
       } finally { Date.now = real; }
     }
   }
