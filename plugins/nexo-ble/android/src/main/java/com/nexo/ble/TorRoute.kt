@@ -53,6 +53,14 @@ object TorRoute {
         return s
     }
 
+    // SEG-L (22-12): una conexión HTTP(S) por el camino que toca. Con «Usar Tor siempre» sale por su SOCKS (el nombre lo resuelve Tor: con un
+    // proxy SOCKS el HttpURLConnection de Android no lo resuelve aquí) y, si Tor no llega en waitMs, lanza WaitTor: nunca directo
+    fun abrir(url: String, waitMs: Long): java.net.HttpURLConnection {
+        val via = awaitRoute(waitMs).getOrThrow()
+        val u = java.net.URL(url)
+        return (if (via != null) u.openConnection(via) else u.openConnection()) as java.net.HttpURLConnection
+    }
+
     // TLS sobre una conexión ya abierta, con SNI y comprobación del nombre del certificado
     fun tls(raw: Socket, host: String, port: Int): SSLSocket {
         val ssl = (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true) as SSLSocket

@@ -76,6 +76,9 @@ export function cuentaContactosRecuperados(acc, now, o) {
     if (typeof rid.k === 'string' && /^[0-9a-f]{64}$/.test(rid.k)) { x.rk2 = rid.k; if (typeof rid.g === 'number') x.rk2g = rid.g; }
     if (rid.v === 1) x.r2 = 1;
     return Object.assign(x, { nexoId: _nid(c.nexoId), deviceUUID: _nid(c.nexoId), name: String(c.name || '').slice(0, 60), publicKey: c.publicKey || '', proto: c.proto || undefined, proto2At: c.proto2At || undefined,
+      // SEG-0 (22-12): la copia no guarda si el contacto entiende internet (nt) y sin eso no se escucha su etiqueta: con los de lejos no había
+      // camino hasta volver a verlos por Bluetooth. Toda app lo entiende desde la 6.13
+      nt: c.publicKey ? 1 : undefined,
       fx: c.fx || undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
   });
 }

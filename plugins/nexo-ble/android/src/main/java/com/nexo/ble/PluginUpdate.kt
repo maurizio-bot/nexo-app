@@ -21,6 +21,13 @@ import org.json.JSONObject
 // plugin), la descarga en curso sigue en su hilo y no se empieza otra.
 internal object UpdDownload { @Volatile var build: Int = 0 }
 
+// SEG-L (decisión 13A): con «Usar Tor siempre», buscar y bajar la actualización también sale por Tor (antes iba directo a GitHub)
+private fun NexoBlePlugin.updAbrir(url: String): java.net.HttpURLConnection {
+    if (TorRoute.always) torEnsureForBg(context) { remLog("INFO", "UPDATE", it) }
+    return TorRoute.abrir(url, 120_000L)
+}
+private fun updMasPlazo() = if (TorRoute.always) 30_000 else 0
+
 // 2985 (pedido del dueño 10-11: «actualizaciones automáticas»). Solo para el APK de probadores (la versión de Google Play se
 // actualiza por Play). La lógica de decisión vive en UpdateSpec (pura, probada en JVM). updateCheck consulta los lanzamientos
 // públicos del repositorio; updateInstall descarga el APK (solo https y hosts de GitHub, con tope de tamaño) y lo abre en el
@@ -30,8 +37,8 @@ internal fun NexoBlePlugin.updateCheckImpl(call: PluginCall) {
     Thread {
         var c: java.net.HttpURLConnection? = null
         try {
-            c = (java.net.URL("https://api.github.com/repos/maurizio-bot/nexo-app/releases?per_page=8").openConnection() as java.net.HttpURLConnection).apply {
-                connectTimeout = 10_000; readTimeout = 15_000
+            c = updAbrir("https://api.github.com/repos/maurizio-bot/nexo-app/releases?per_page=8").apply {
+                connectTimeout = 10_000 + updMasPlazo(); readTimeout = 15_000 + updMasPlazo()
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "NEXO-updater")
             }
@@ -114,8 +121,8 @@ internal fun NexoBlePlugin.updateInstallImpl(call: PluginCall) {
             var url = url0 as String
             var hops = 0
             while (true) {
-                c = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 15_000; readTimeout = 30_000; instanceFollowRedirects = false
+                c = updAbrir(url).apply {
+                    connectTimeout = 15_000 + updMasPlazo(); readTimeout = 30_000 + updMasPlazo(); instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "NEXO-updater")
                 }
                 val code = c.responseCode
