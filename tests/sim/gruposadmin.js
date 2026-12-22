@@ -335,7 +335,10 @@ const check = (p, sel) => { const cb = q(p, sel); if (cb) { cb.checked = true; c
   const g2 = gsOf(A).create('Viejo', [id(B), id(C)]).id;
   A.win.NEXO_sendGroupText(g2, JSON.stringify({ type: 'nexo_txt', t: '👥 Creó el grupo «Viejo»' }), 'creó');
   r.viejo_en_B = await wait(() => !!gsOf(B).get(g2) && !gsOf(B).get(g2).s, 60);
-  await sleep(2000); // 24-11: que lleguen antes los «Se unió al grupo» de B y C (en un grupo viejo el nombre del último sobre manda)
+  // S-26: en un grupo viejo el nombre del último sobre manda (groups.js _receive): antes de renombrar tienen que haber llegado los «Se unió»
+  // de B y C; se espera a verlos guardados (antes, 2 s fijos: con la máquina cargada el de C llegaba después y devolvía el nombre «Viejo»)
+  const unidos = async (p) => (await p.win.vaultLoadMessages(g2)).filter((m) => /Se unió al grupo/.test(m.content || '')).length;
+  r.viejo_se_unieron = await wait(async () => (await unidos(A)) >= 2 && (await unidos(B)) >= 1, 60);
   gsOf(B).rename(g2, 'Viejo renombrado'); await sleep(1000);
   r.viejo_B_abre = await openChatWith(B, '👥 Viejo renombrado');
   await sendText(B, 'hola viejo'); await sleep(300); await closeChat(B);
