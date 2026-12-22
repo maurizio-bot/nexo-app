@@ -586,7 +586,9 @@ export const netRelays = {
     if (!st.seenBy) { var m0 = st.seenBy = {}; if (glob) { this.relayUrls().forEach(function(u) { m0[u] = glob; }); this.relays.forEach(function(x, u) { if (!x.gw) m0[u] = glob; }); } this._saveState(); }
     var mk = Number(st.seenBy[r.url]) || 0;
     if (mk > 0) return { from: glob ? Math.min(mk, glob) : mk, lim: 0 };
-    return { from: Date.now() - TTL_MSG * 1000, lim: SEEN_NEW_LIMIT }; // nunca escuchado: lo que pueda guardar para mí (7 días), acotado
+    // nunca escuchado: lo que pueda guardar para mí (7 días), acotado; con el reloj adelantado, nunca después de lo último visto (sería pedir «desde el futuro»)
+    var sem = Date.now() - TTL_MSG * 1000;
+    return { from: glob ? Math.min(glob, sem) : sem, lim: SEEN_NEW_LIMIT };
   },
   _seenUp(r, at) {
     if (!r || !r.url || r.gw || !(at > 0)) return;

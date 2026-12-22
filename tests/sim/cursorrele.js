@@ -13,6 +13,8 @@
 //  R3  sin avalancha: lo que R2 le sirve a B en esa petición está acotado, y la petición no va más atrás de lo que B dejó de oírle
 //      (más el margen), no «toda la semana»;
 //  R4  un relé al día no vuelve a pedir lo viejo: al reconectar R1, B le pide desde lo último que R1 le dio − margen (≤ 10 min).
+//  R5  (lectura en frío 22-12) con el reloj de B adelantado 9 días, a un relé sin marca propia no se le pide «desde el futuro» (no daría
+//      ni lo guardado ni lo nuevo): desde no más tarde que lo último visto de verdad.
 // Contraprueba (sin el arreglo): R1 y R2 fallan (B pide a R2 desde después de V1). Uso: node cursorrele.js <dir_build>
 const fs = require('fs');
 const path = require('path');
@@ -161,6 +163,15 @@ const MIN = 60000, SALTO_MIN = 20;
   await sleep(3000);
   r.copias_tras_reconectar = [(await enB(V1)).length, (await enB(N1)).length];
 
+  // R5: reloj de B 9 días adelante y R2 como relé nunca escuchado (sin marca): se cae y vuelve
+  adelanta(B, 9 * 24 * 60 * MIN);
+  const tF = Date.now(), net5 = B.win.bleInterface.net;
+  delete net5.state.seenBy[Object.keys(net5.state.seenBy).find((u) => u.indexOf(new URL(RELAYS[1]).port) >= 0)];
+  r2.wss.clients.forEach((c) => { if ((c.tag || '').indexOf(PTAG(B)) >= 0) c.terminate(); });
+  await waitFor(() => { try { net5.tick(); } catch (e) {} return pideB(r2, tF + 200).length >= 1; }, 150000);
+  const q5 = pideB(r2, tF + 200)[0] || null;
+  r.R5_since_menos_fecha_N1_s = q5 ? q5.since - cN : null;
+
   const pre = r.en_linea_por_internet_s !== null && r.V1_una_palomita_s !== null && r.N1_una_palomita_s !== null && r.pre_R1_no_tiene_lo_de_V1 && r.N1_llega_por_R1_s !== null && r.pre_B_no_tiene_V1 && r.pre_B_no_pidio_a_R2 && r.B_pide_a_R2_s !== null;
   r.pre = pre;
   r.R1_viejo_llega_al_abrir_su_rele = pre && r.V1_llega_s !== null;
@@ -169,7 +180,8 @@ const MIN = 60000, SALTO_MIN = 20;
   // «cuando B dejó de oír a R2» − margen máximo (10 min) − holgura; nunca «desde hace días»
   r.R3_sin_avalancha = pre && q2 !== null && r.R2_sirvio !== null && r.R2_sirvio <= 40 && r.R2_since_menos_fecha_V1_s >= -(600 + 120);
   r.R4_rele_al_dia_no_repide_lo_viejo = pre && q1 !== null && r.R1_fecha_N1_menos_since_s <= 600 + 60 && r.R1_fecha_N1_menos_since_s >= 0;
-  const conds = ['R1_viejo_llega_al_abrir_su_rele', 'R2_una_vez_y_en_su_lugar', 'R3_sin_avalancha', 'R4_rele_al_dia_no_repide_lo_viejo'];
+  r.R5_reloj_adelantado_no_pide_futuro = pre && q5 !== null && r.R5_since_menos_fecha_N1_s <= 0;
+  const conds = ['R1_viejo_llega_al_abrir_su_rele', 'R2_una_vez_y_en_su_lugar', 'R3_sin_avalancha', 'R4_rele_al_dia_no_repide_lo_viejo', 'R5_reloj_adelantado_no_pide_futuro'];
   conds.forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
   return fin(conds.every((k) => r[k] === true));

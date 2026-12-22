@@ -26,6 +26,7 @@
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
+import { _netId } from './ble_helpers.js';
 import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
 
@@ -47,7 +48,7 @@ var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000, SYNC_PULL_ROUNDS = 6
 var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
 // F-21 (dueño 22-12): al ✓✓ de uno más nuevo. Lo de hace menos de REOF_ACUSE_MIN_MS puede tener su ✓✓ en camino (sin ráfaga); los ✓✓ de
 // una tanda se juntan REOF_ACUSE_WAIT_MS en UN disparo y entre disparo y disparo al mismo contacto pasan al menos REOF_ACUSE_GAP_MS.
-var REOF_ACUSE_MIN_MS = 10000, REOF_ACUSE_WAIT_MS = 1500, REOF_ACUSE_GAP_MS = 5000;
+var REOF_ACUSE_MIN_MS = 10000, REOF_ACUSE_WAIT_MS = 1500, REOF_ACUSE_GAP_MS = 5000, REOF_ACUSE_PASO_MS = 250; // PASO: entre uno y otro por los relés
 var LOST_RECENT_MS = 48 * 3600000; // pérdida «reciente» = alarma; más vieja = se recupera callada (diag_cuadre.js)
 var OWN_OK = { sent: 1, delivered: 1, read: 1 };
 export var SYNC_PTR_FRESH_MS = 10 * 60000; // diag. nx1e50c95d: un puntero en su buzón más viejo que esto no frena el reenvío directo
@@ -489,17 +490,25 @@ export const ackSync = {
       self._syncResentSave();
       // callado si es viejo (el otro no avisa «mensaje nuevo» por algo de hace rato); lo recién escrito que el «sr» reenvía, como siempre
       if (bi) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { if (now - x.ts >= REOF_MIN_MS) bi._quietOut.add(x.id); }); }
-      // F-21: por los relés, la compuerta del calendario deja pasar UN sobre más de cada uno (causa ACUSE)
-      if (why === 'acuse') { try { var netA = bi && bi.net; if (netA && typeof netA.calAcuseNuevo === 'function') netA.calAcuseNuevo(k, send.map(function(x) { return x.id; }), now); } catch (eA) {} }
       console.log('[SYNC] ' + k + ': ' + send.length + ' mío(s) con ✓ sin ✓✓ salen otra vez por ' + (why === 'sr' ? 'la sincronía «sr»' : why === 'acuse' ? 'el ✓✓ de uno más nuevo' : 'el enlace directo') + ' (' + String(deviceId).slice(0, 4) + '…)'); // i18n-ok: registro
-      var i = 0;
+      var i = 0, porNet = /^net/i.test(String(deviceId));
       var next = function() {
         if (i >= send.length) return;
         var m = send[i++].m, txt = m.content || m.text || '';
         if (!txt) return next();
+        // F-21: por los relés, la compuerta del calendario deja pasar UN sobre más de este (causa ACUSE), justo al salir: los que aún no
+        // salen conservan su registro (la red de seguridad) si la tanda se corta. Por un enlace directo el registro no se toca.
+        if (why === 'acuse' && porNet) { try { if (bi && bi.net && typeof bi.net.calAcuseNuevo === 'function') bi.net.calAcuseNuevo(k, [m.msgId || m.messageId], Date.now()); } catch (eA) {} }
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
-        Promise.resolve(p).then(next, next);
+        Promise.resolve(p).then(seguir, function(e) {
+          // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
+          // el próximo ✓✓. «Ya en el buzón» sí salió.
+          if (why !== 'acuse' || (e && e.code === 'IN_MAILBOX')) return seguir();
+          for (; i < send.length; i++) recent.delete(k + '|' + send[i].id);
+          self._syncResentSave();
+        });
       };
+      var seguir = function() { if (why === 'acuse' && porNet) setTimeout(next, REOF_ACUSE_PASO_MS); else next(); };
       next();
       return send.length;
     }).catch(function() { return 0; });
@@ -516,7 +525,9 @@ export const ackSync = {
     e.timer = setTimeout(function() {
       e.timer = null; e.at = Date.now();
       var bi = self.ble, dev = null, hasta = e.ts; e.ts = 0;
-      try { dev = bi && typeof bi._resolveDeviceIdForNexoId === 'function' ? bi._resolveDeviceIdForNexoId(k) : null; } catch (eD) {}
+      // Solo un camino LISTO (_rutaElegir) o, sin ninguno, su buzón de internet: el ✓✓ pudo quedarse guardado en un relé y B ya no estar.
+      // Nunca la dirección Bluetooth guardada (_resolveFallback): no contesta y el mensaje se quedaba en ✓ (frío 22-12, reofrecebuzon.js)
+      try { dev = (bi && typeof bi._rutaElegir === 'function' && bi._rutaElegir(k, 'text').id) || (bi && bi.net && bi.net.mailboxOk(k) ? _netId(k) : null); } catch (eD) {}
       if (dev) self._syncReofrecer(dev, k, 'acuse', 0, hasta);
     }, Math.max(REOF_ACUSE_WAIT_MS, e.at + REOF_ACUSE_GAP_MS - Date.now()));
   },
