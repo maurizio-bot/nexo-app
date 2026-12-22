@@ -34,8 +34,8 @@ export function _visOffText() { return t('vis_off_aviso', 'Servicio apagado: con
 // P4·F4 (15-12): el subtítulo de la lista dice POR DÓNDE se le alcanza (Wi-Fi · Internet · Bluetooth · Jump), no «En línea»/«Sin conexión» de
 // presencia (que con el «me voy» del contacto daba «sin conexión» aunque el buzón le siga entregando). Sin ningún camino: «Sin conexión».
 var _VIA_KEY = { wifi: ['st_via_wifi', 'Wi-Fi'], internet: ['st_via_internet', 'Internet'], bluetooth: ['st_via_bt', 'Bluetooth'], jump: ['st_jump', 'Por Jump'] };
-function _viasLista(nx) {
-  var off = t('st_offline', 'Sin conexión');
+function _viasLista(nx, nuevo) {
+  var off = nuevo ? t('ct_new_ready', 'Nuevo contacto · listo para escribir') : t('st_offline', 'Sin conexión'); // (uno nuevo ya conectado: por dónde, como todos)
   try {
     var bi = window.bleInterface, v = bi && typeof bi.viasOf === 'function' ? bi.viasOf(nx) : [];
     var w = v.filter(function(x) { return _VIA_KEY[x]; }).map(function(x) { return x === 'wifi' ? t('st_via_wifi', 'Wi-Fi') : x === 'internet' ? t('st_via_internet', 'Internet') : x === 'bluetooth' ? t('st_via_bt', 'Bluetooth') : t('st_jump', 'Por Jump'); });
@@ -740,7 +740,7 @@ export const BLE_UI_METHODS = {
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
       var initials = _getInitials(contact.name);
       var gradClass = _getGradientForUUID(uuid);
-      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? t('ct_new_ready', 'Nuevo contacto · listo para escribir') : _viasLista(uuid));
+      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || _viasLista(uuid, contact.isNewShared);
       var timeStr = _formatTime(contact.lastMessageAt);
       var unread = unreadN(contact.unreadCount);
       var row = document.createElement('div');
