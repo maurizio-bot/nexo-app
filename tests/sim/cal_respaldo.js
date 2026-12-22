@@ -172,6 +172,19 @@ const { importSrc } = require('./srcmod');
     const cs = min(); cs.respaldo({ msgId: 's1', nx: 'nxa', seq: 1 }, t0);
     const ss = []; { let t = t0 + T; for (let i = 0; i < 400 && ss.length < 8 && t < t0 + T + 3 * HORA; i++) { if (cs.respaldos(t).some((x) => x.msgId === 's1')) { ss.push(t); cs.respaldoResultado('s1', false, t, false, true); } const nt = cs.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); } }
     r.R_s_sin_red_no_gasta_tope = ss.length === 8 && ss.every((t, i) => i === 0 || t - ss[i - 1] < CAL.LENTO_MS);
+    // R_t (F-17 S2, revisión): sin red el hueco del tope se devuelve, pero la espera seguía doblándose (suelo hasta TECHO_MS = 10 min):
+    // tras muchos intentos sin internet, al volver la red la copia al buzón tardaba 10–20 min. Sin red (no se publica nada, el intento
+    // es barato) la espera no pasa de SIN_ACK_MAX_MS (60 s), con azar incluido. El tope por hora de lo SÍ publicado se respeta.
+    const sinRed = (rnd) => { const c = new Calendario({ rnd }); c.respaldo({ msgId: 't1', nx: 'nxa', seq: 1 }, t0); const o = []; let t = t0 + T;
+      for (let i = 0; i < 400 && o.length < 11 && t < t0 + T + 6 * HORA; i++) { if (c.respaldos(t).some((x) => x.msgId === 't1')) { o.push(t); c.respaldoResultado('t1', false, t, false, true); } const nt = c.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); }
+      return o.slice(1).map((x, i) => x - o[i]); };
+    const g0 = sinRed(() => 0), g1 = sinRed(() => 0.999);
+    r.R_t_num = { hueco_max_s: Math.round(Math.max.apply(null, g0) / 1000), hueco_max_azar_s: Math.round(Math.max.apply(null, g1) / 1000) };
+    r.R_t_sin_red_espera_corta = g0.length === 10 && g1.length === 10 && g0.concat(g1).every((g) => g <= CAL.SIN_ACK_MAX_MS);
+    const ct = min(); ct.respaldo({ msgId: 't2', nx: 'nxa', seq: 1 }, t0);
+    const st = racha(ct, 't2', t0 + T, t0 + T + HORA, CAL.TOPE_HORA);                     // TOPE_HORA salidas publicadas y fallidas
+    let t4 = ct.proximo(); const o4 = ct.respaldos(t4).length; ct.respaldoResultado('t2', false, t4, false, true); // la siguiente, sin red
+    r.R_t_tope_hora_se_respeta = st.length === CAL.TOPE_HORA && o4 === 1 && ct.proximo() - t4 >= CAL.LENTO_MS - HORA / 2 && ct.proximo() - st[0] >= HORA - 1;
     r.R_n_25s = sn.length >= 2 && en(sn, 25000) <= 2;
     r.R_n_hora = sn.length > CAL.TOPE_HORA && sn[CAL.TOPE_HORA] - sn[CAL.TOPE_HORA - 1] >= CAL.LENTO_MS && en(sn, HORA) <= CAL.TOPE_HORA + 1;
     r.R_n_sigue = sn.length >= CAL.TOPE_HORA + 2 && sn.length <= 3 * (CAL.TOPE_HORA + 2); // sigue saliendo a las 3 h (no se cierra), sin ráfaga
@@ -224,6 +237,39 @@ const { importSrc } = require('./srcmod');
         reloj += 1000; nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);   // el reenvío del mismo mensaje
         for (let t = reloj + T; t <= t0 + T + 60000; t += T) { reloj = t; nq.calRespaldoTick(reloj); clearTimeout(nq._calRespT); await turno(); clearTimeout(nq._calRespT); }
         r.R_q_real_no_repite = q1 === 1 && bq.length === 1;
+        // R_u (F-17 S2, revisión 2): «sin token del buzón» (hay internet, pero el contacto no tiene buzón: mailboxOk falso) puede ser
+        // PERMANENTE: no es «sin internet». Su reintento sigue con la espera creciente de siempre (10 s, 20, 40… hasta 10–20 min), no
+        // cada ≤ 60 s sin fin (un intento + un guardado por minuto y por mensaje). Camino real: NetLink (net_cal) + ble_send.js.
+        reloj = t0; const bu = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5 }]);
+        const nu = mk({}, null); nu.mailboxOk = () => false; nu.online = () => true; nu.ble = mkBle(() => Promise.resolve()); nu.ble.net = nu;
+        nu.ble._noteWakePending = () => { bu.push(reloj); };                                 // cada intento del respaldo pasa por aquí
+        nu._cal().rnd = () => 0;
+        nu.ble._armDeliverySafetyNet(nx, 'hola', 'mu', 5); clearTimeout(nu._calRespT);
+        for (let i = 0; i < 400 && bu.length < 200; i++) {
+          const nt = nu._cal().proximo(); if (!isFinite(nt) || nt > t0 + T + HORA) break;
+          reloj = Math.max(nt, reloj + 1); nu.calRespaldoTick(reloj); clearTimeout(nu._calRespT); await turno(); clearTimeout(nu._calRespT);
+        }
+        r.R_u_num = { en10min: en(bu, 600000), enHora: en(bu, HORA) };
+        r.R_u_sin_token_espera_creciente = bu.length >= 3 && en(bu, 600000) <= 7 && en(bu, HORA) <= 12; // 10+20+40+80+160+320 s > 10 min → 6–7; sigue (no se cierra)
+        // R_v: sin internet de verdad 10 vueltas (espera corta, R_t), vuelve la red y el buzón rechaza el primer intento: ese es el PRIMER
+        // fallo real y su reintento llega por el suelo corto (10 s + azar), no a 10–20 min (los intentos sin red no cuentan como fallos)
+        for (const az of [0, 0.999]) {
+          reloj = t0; const iv = [], bv = []; let red = false; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6 }]);
+          const nv = mk({}, null); nv.online = () => red; nv.mailboxOk = () => red;
+          nv.ble = mkBle(() => { bv.push(reloj); return Promise.reject(new Error('buzón caído')); }); nv.ble.net = nv;
+          nv.ble._noteWakePending = () => { iv.push(reloj); };
+          nv._cal().rnd = () => az;
+          nv.ble._armDeliverySafetyNet(nx, 'hola', 'mv', 6); clearTimeout(nv._calRespT);
+          for (let i = 0; i < 400 && bv.length < 1; i++) {
+            if (iv.length >= 10) red = true;                                                // tras 10 intentos sin red, vuelve internet
+            const nt = nv._cal().proximo(); if (!isFinite(nt) || nt > t0 + T + 6 * HORA) break;
+            reloj = Math.max(nt, reloj + 1); nv.calRespaldoTick(reloj); clearTimeout(nv._calRespT); await turno(); clearTimeout(nv._calRespT);
+          }
+          const sig = nv._cal().proximo() - (bv[0] || 0);
+          const k = az ? 'azar' : 'min';
+          (r.R_v_num = r.R_v_num || {})[k + '_s'] = Math.round(sig / 1000);
+          r['R_v_vuelve_la_red_suelo_corto_' + k] = iv.length === 11 && bv.length === 1 && sig > 0 && sig <= 30000;
+        }
       } finally { Date.now = real; }
     }
   }

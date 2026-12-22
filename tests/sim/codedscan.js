@@ -111,7 +111,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   if (lastB) {
     soloLargo = true;                       // B «lejos»: su dirección normal ya no se ve
     if (bi._seen1MTok) bi._seen1MTok.clear();
-    bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:03', coded: true, rssi: -50 }));
+    bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:03', coded: true, rssi: -90 })); // F-17 S4: lejos de verdad = señal débil (con señal fuerte espera 12 s: codedcerca.js)
     await sleep(600);
     // S4 (P-6, diseño APROBADO + CONFIRMADO 13-12): el anuncio de un contacto CON clave ya no escribe el mapa (eso lo hace la prueba
     // de pareja); «se usa» = se le dice al nativo «lo vi aquí» (_linkSeenTell), que lo llama y lo prueba por esa dirección
@@ -120,7 +120,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     await sleep(3200);
     r.L2_procesada = usada(/7c:?0d:?ed:?00:?00:?03/i);
     // ya confirmado «solo por largo alcance»: la siguiente vista se usa sin esperar
-    bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:04', coded: true, rssi: -50 }));
+    bi._onScanFound(Object.assign({}, lastB, { deviceId: '7C:0D:ED:00:00:04', coded: true, rssi: -90 }));
     await sleep(300);
     r.L2_siguiente_sin_espera = usada(/7c:?0d:?ed:?00:?00:?04/i);
     soloLargo = false;

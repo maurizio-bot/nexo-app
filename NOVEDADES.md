@@ -37,6 +37,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3652 (22-12-2026)
+- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
+
 ### APK 3650 (22-12-2026)
 - Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
 - La lista de chats sale antes al abrir la app.
