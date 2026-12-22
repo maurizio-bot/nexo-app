@@ -196,6 +196,7 @@ function _handleIncomingMessage(msg) {
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
         msg.groupId = gr.gid; msg.content = gr.content;
+        if (gr.gf && !groupAttachment(gr.content)) msg.gf = gr.gf; // SEG-F
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
         var gpv = gat ? (_PREVIEW_BY_TYPE[gat.attachmentType] || '📎 Archivo') : _cut(_plainText(gr.content), 50);

@@ -743,6 +743,7 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Sin conexión",
   grp_hist_by: "Historial traído por {name}, sin verificar",
+  grp_hist_by_ok: "Historial traído por {name}, firmado por quien lo escribió",
   req_name_unv: "Nombre sin comprobar",
   chat_e2e_nonear: "⚠️ Agregado sin prueba de cerca: nadie comprobó en persona que {name} sea quien dice. Toca y comparen el número de seguridad.",
   outbox_saldra_abrir: "Es grande: saldrá cuando abras Nexbeat, no con la app cerrada",

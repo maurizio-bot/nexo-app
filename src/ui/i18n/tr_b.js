@@ -742,6 +742,7 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Çevrimdışı",
   grp_hist_by: "Geçmişi {name} getirdi, doğrulanmadı",
+  grp_hist_by_ok: "Geçmişi {name} getirdi, yazan kişi imzaladı",
   req_name_unv: "Ad doğrulanmadı",
   chat_e2e_nonear: "⚠️ Yakınlık kanıtı olmadan eklendi: {name} kişisinin söylediği kişi olduğunu kimse yüz yüze doğrulamadı. Dokunun ve güvenlik numarasını karşılaştırın.",
   envio_retrying: "Gönderilmedi · yeniden deneniyor…",

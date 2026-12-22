@@ -19,6 +19,7 @@ import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js
 import { _failStatus } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
+import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -277,8 +278,23 @@ export class Groups {
     if (!g || !bi || typeof bi.sendChatMessage !== 'function') return null;
     if (!extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
     msgId = msgId || ('gm' + Date.now() + _rnd(6));
+    // SEG-F: la firma del texto (asíncrona); los siguientes de ese grupo esperan su turno y salen en orden
+    var cola = self._firmando = self._firmando || {};
+    if (!extra && grpFirmable(wire)) {
+      cola[gid] = (cola[gid] || Promise.resolve()).then(function() { return grpFirmar(gid, msgId, me, Date.now(), wire); }).then(function(f) { self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra, f); });
+      cola[gid] = cola[gid].catch(function(e) { console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); });
+      return msgId;
+    }
+    if (cola[gid]) cola[gid] = cola[gid].then(function() { self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra); }).catch(function() {});
+    else self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra);
+    return msgId;
+  }
+  _sendNow(gid, wire, msgId, seq, onlyTo, cards, extra, firma) {
+    var self = this, g = self.get(gid), bi = self.ble, me = self._me();
+    if (!g || !bi) return null;
     var to = (onlyTo || g.members).filter(function(x) { return x !== me; });
     var envO = { type: 'nexo_grp', g: g.id, n: g.name, m: g.members, i: msgId, c: wire };
+    if (firma) envO.gf = firma;
     if (cards && cards.length) envO.k = cards;
     if (g.s) { envO.sv = g.s.v; envO.n = g.s.n; if (typeof self._headId === 'function') envO.sh = self._headId(g); }
     if (extra) Object.keys(extra).forEach(function(k) { if (extra[k] !== undefined) envO[k] = extra[k]; });
@@ -414,7 +430,7 @@ export class Groups {
     if (wireId) { this.senders.set(wireId, nx); if (this.senders.size > 500) this.senders.delete(this.senders.keys().next().value); }
     this._save();
     _emit('nexo:groups', { id: gid });
-    return { gid: gid, content: env.c };
+    return { gid: gid, content: env.c, gf: grpFirmaForma(env.gf) };
   }
 
   senderOf(wireId) { return this.senders.get(wireId) || null; }

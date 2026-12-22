@@ -742,6 +742,7 @@ export default {
   st_via_bt: "Bluetooth",
   st_offline: "Offline",
   grp_hist_by: "Riwayat dibawa oleh {name}, belum diverifikasi",
+  grp_hist_by_ok: "Riwayat dibawa oleh {name}, ditandatangani penulisnya",
   req_name_unv: "Nama belum diverifikasi",
   chat_e2e_nonear: "⚠️ Ditambahkan tanpa bukti kedekatan: belum ada yang memeriksa langsung bahwa {name} benar orangnya. Ketuk dan bandingkan nomor keamanan.",
   envio_retrying: "Belum terkirim · mencoba lagi…",

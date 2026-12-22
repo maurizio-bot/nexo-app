@@ -10,11 +10,12 @@
  * - No viajan los avisos que cada teléfono se pone a sí mismo (ids «gsn…»: «Te agregaron al grupo», «Nuevo en el grupo: …»).
  * - Quien lo recibe lo guarda en el chat del grupo con el id que tendría (id del grupo + mis 8 letras: no se repite lo que ya tengo),
  *   marcado hist:1 (y de quién vino), sin avisos ni «no leídos». Solo de un miembro del grupo y para un grupo en el que estoy.
- * Aviso de seguridad (para la auditoría final): el historial lo manda UN miembro; no hay firma por mensaje, así que ese miembro podría
- * inventar lo que otro dijo antes de que yo entrara (como cualquier copia de un historial). Se marca de quién vino.
+ * Seguridad (SEG-F, 22-12): los textos viajan con la firma de quien los escribió (gf, group_firma.js) y aquí se comprueba (histOk:1). Lo que
+ * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: se marca «sin verificar».
  */
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
+import { grpFirmaForma, grpFirmable, grpFirmaOk, grpFirmar } from './group_firma.js'; // SEG-F
 import { gsWriteOk } from './group_roles.js'; // S3: el historial pasa por el filtro único de escritura (estado de SU hora)
 
 var DAY = 86400000;
@@ -118,8 +119,14 @@ export function onHistoryQuery(from, act) {
         else { o.at = null; o.am = null; o.c = '📎 ' + t('grp_hist_big', 'Archivo grande no incluido en el historial') + ((m.attachmentMeta && m.attachmentMeta.name) ? ': ' + String(m.attachmentMeta.name).substring(0, 80) : ''); }
       }
       if (o.c.length > HIST_PART) o.c = o.c.substring(0, 2000);
+      if (!o.at && !m._own) o.gf = grpFirmaForma(m.gf);
       return o;
     }).filter(function(o) { return NX_RE.test(o.f); });
+    // SEG-F: lo mío lo firmo ahora (en mi teléfono no se guarda la firma de lo que mando)
+    return items.reduce(function(p, o) {
+      return p.then(function() { return o.f === me && !o.at && grpFirmable(o.c) ? grpFirmar(gid, o.i, me, o.ts, o.c).then(function(f) { if (f) o.gf = f; }) : null; });
+    }, Promise.resolve()).then(function() { return items; });
+  }).then(function(items) {
     // en partes de ~250 KB
     var parts = [], cur = [], size = 0;
     items.forEach(function(o) { var l = JSON.stringify(o).length; if (cur.length && size + l > HIST_PART) { parts.push(cur); cur = []; size = 0; } cur.push(o); size += l; });
@@ -214,6 +221,7 @@ export function onHistoryReply(from, act) {
       var vm = { messageId: _base(o.i) + mine8, content: o.c, _own: false, status: 'read', timestamp: Number(o.ts),
         senderName: gs.memberName(f), senderNexoId: f, seq: 0, hist: 1, histBy: nx, groupId: gid,
         attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: _wireMeta(o.am) };
+      if (!vm.attachmentType && grpFirmaOk(o.gf, gid, o.i, f, o.ts, o.c, typeof gs._keyOf === 'function' ? gs._keyOf(f) : null)) { vm.histOk = 1; vm.gf = grpFirmaForma(o.gf); }
       have[_base(o.i)] = 1;
       chain = chain.then(function() { return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null; }).catch(function() {});
     });
