@@ -778,6 +778,7 @@ export default {
   chat_late: "늦게 도착함",
   envio_no_entregado: "전달되지 않음",
   chat_accept_net_key: "수락하고 보내기",
+  aro_via: "연결: {via}",
   nav_titulo: "메리 크리스마스, 새해 복 많이 받으세요!",
   nav_texto: "Nexbeat가 소중한 사람들과 가까이 지내는 데 도움이 되길 바랍니다.",
   nav_ok: "고마워요!",

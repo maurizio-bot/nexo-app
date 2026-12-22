@@ -149,7 +149,7 @@ export const bleNativeEvents = {
         if (peerUUID) {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });
-          if (idx >= 0) { contacts[idx].online = true; contacts[idx].lastSeen = Date.now(); contacts[idx].deviceId = deviceId; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
+          if (idx >= 0) { contacts[idx].online = true; contacts[idx].lastSeen = Date.now(); contacts[idx].deviceId = deviceId; _saveBLEContacts(contacts); } // F-3b: su fila la repinta aro_camino.js, no la lista entera
           _autoScanUnregister(peerUUID);
         }
         _safeDispatchEvent('nexo:ble:deviceConnected', { deviceId: deviceId, deviceUUID: peerUUID, name: displayName });
@@ -235,7 +235,7 @@ export const bleNativeEvents = {
         if (peerUUID) {
           var contacts = _getBLEContacts();
           var idx = contacts.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(peerUUID); });
-          if (idx >= 0) { contacts[idx].online = false; _saveBLEContacts(contacts); self.renderContactsList(); self.renderOnlineStrip(); }
+          if (idx >= 0) { contacts[idx].online = false; _saveBLEContacts(contacts); }
           // (paso 3: la racha de «sin servicio» y su pausa las lleva el nativo —LinkMemory, regla B16—; la app las lee en la foto)
           self._markPeerLost(peerUUID);
           _autoScanRegister(peerUUID);

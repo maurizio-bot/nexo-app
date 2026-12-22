@@ -187,7 +187,7 @@ const PROF = () => {
   window.__prof = {};
   const wrap = (obj, name, label) => { const f = obj && obj[name]; if (typeof f !== 'function') return; obj[name] = function () { const t = performance.now(); try { return f.apply(this, arguments); } finally { const p = window.__prof[label] || (window.__prof[label] = { n: 0, ms: 0 }); p.n++; p.ms += performance.now() - t; } }; };
   wrap(bi, '_onScanFound', '_onScanFound'); wrap(bi, 'onDeviceFound', 'onDeviceFound'); wrap(bi, 'renderNewDeviceBar', 'renderNewDeviceBar');
-  wrap(bi, '_renderContactsListNow', 'renderContactsList'); wrap(bi, 'renderOnlineStrip', 'renderOnlineStrip'); wrap(bi, 'updateBadge', 'updateBadge');
+  wrap(bi, '_renderContactsListNow', 'renderContactsList'); wrap(bi, 'updateBadge', 'updateBadge');
   wrap(bi, 'renderPanelLists', 'renderPanelLists'); wrap(r, 'noteAnon', 'relay.noteAnon'); wrap(r, 'noteSeen', 'relay.noteSeen'); wrap(bi, '_identifyNearby', '_identifyNearby');
   return true;
 };

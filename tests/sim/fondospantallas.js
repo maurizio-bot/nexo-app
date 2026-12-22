@@ -3,7 +3,7 @@
 // o Ajustes abre el MISMO menú del fondo (elegir foto / quitar). Un archivo por pantalla (lista: nexo_wp_list.json; el resto:
 // nexo_wp_s_<pantalla>.json). Booteando la app de verdad en jsdom (un teléfono, sin red). La pantalla de llamada se simula con
 // el mismo HTML que crea calls_ui._screen (para no montar una llamada entera: eso lo cubren calls*.js).
-//  (1) sobre fondo vacío abre el menú, en cada pantalla      (2) sobre fila / botón / tarjeta / avatar / tira de estados NO
+//  (1) sobre fondo vacío abre el menú, en cada pantalla      (2) sobre fila / botón / tarjeta / avatar NO
 //  (3) con movimiento del dedo NO, ni si se suelta antes     (4) elegir foto la pinta SOLO en esa pantalla y la guarda en SU archivo
 //  (5) tras reiniciar la app sigue puesta                    (6) «quitar» la quita (pantalla y archivo)
 //  (7) el fondo del chat de siempre sigue igual (gesto en #messages-container, nexo_wp_c_<id>.json)
@@ -87,16 +87,12 @@ const wpOf = (el) => (el && el.getAttribute('data-nexo-wp')) || '';
   const view = d.getElementById('contacts-view');
   const row = d.createElement('div'); row.className = 'ble-contact-row'; row.innerHTML = '<div class="ble-contact-avatar">AB</div><div class="ble-contact-info"><div class="ble-contact-name">Ana</div></div>';
   list.appendChild(row);
-  const strip = d.getElementById('main-contacts-online-strip');
-  const stripItem = d.createElement('div'); stripItem.className = 'ble-online-item'; strip.appendChild(stripItem);
 
   // (1)(2)(3) LISTA
   await hold(w, view);              r.lista_vacio_abre = sheetOpen(w); closeSheet(w);
   await hold(w, list);              r.lista_vacio2_abre = sheetOpen(w); closeSheet(w);
   await hold(w, row);               r.lista_fila_no = !sheetOpen(w);
   await hold(w, row.querySelector('.ble-contact-avatar')); r.lista_avatar_no = !sheetOpen(w);
-  await hold(w, stripItem);         r.lista_tira_no = !sheetOpen(w);
-  await hold(w, strip);             r.lista_tira_fondo_no = !sheetOpen(w);
   await hold(w, d.getElementById('main-header')); r.lista_cabecera_no = !sheetOpen(w);
   await hold(w, view, { moveTo: 40 }); r.lista_mueve_no = !sheetOpen(w);
   await hold(w, view, { releaseEarly: true }); r.lista_suelta_antes_no = !sheetOpen(w);

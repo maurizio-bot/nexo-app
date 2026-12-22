@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "Tidak ada kontak yang cocok",
   add_by_id: "Tambah lewat Nexbeat ID (jauh)",
   add: "Tambah",
-  online_now: "Online sekarang",
   your_contacts: "Kontak Anda",
   ph_addid: "NX……… (Nexbeat ID-nya)",
   requests_for_you: "Permintaan untuk Anda",

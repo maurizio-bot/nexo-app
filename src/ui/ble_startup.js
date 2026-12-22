@@ -149,7 +149,6 @@ export const bleStartup = {
     this.elements.panel.classList.remove('active');
     this.elements.overlay.classList.remove('active');
     this.renderContactsList();
-    this.renderOnlineStrip();
     // escalón 3 (dueño 30-11): abrir la app NO es buscar a nadie (gastaba un cupo de los 5/30 s); solo se reanudan los
     // calendarios de quien sigue en falla (abajo, a los 7 s)
     setTimeout(function() { self._flushAllPendingMessages(); }, 3000);
@@ -645,7 +644,7 @@ export const bleStartup = {
           try {
             self._foreground = !!(state && state.isActive); // regla del dueño (07-11): usuario primero; primer plano → Fénix/fondo en pausa
             if (state && state.isActive === true) {
-              self.renderContactsList(); self.renderOnlineStrip();
+              self.renderContactsList();
               // escalón 3: volver a primer plano no es buscar a nadie; los calendarios en falla siguen solos
               setTimeout(function() { try { self._calArm(false); } catch (e) {} }, 500);
               if (!self.isAdvertising && self.nativePlugin && _hasNativeMethod(self.nativePlugin, 'startAdvertising')) {
@@ -666,7 +665,7 @@ export const bleStartup = {
     self._lastResumeAt = now;
     if (self.isDummyMode || !self.nativePlugin) return;
     console.log('[BLEInterface] App de vuelta en primer plano (' + source + ')');
-    try { self.renderContactsList(); self.renderOnlineStrip(); } catch (e) {}
+    try { self.renderContactsList(); } catch (e) {}
     // paso 1: ni se borran los estados «viejos» ni se «recuperan»: se pide la foto al nativo y lo que él tiene listo sigue listo
     self._linkSnapshotLoad();
     // Conexiones que siguieron vivas: reenviar lo nuestro. La comparación («ss») NO sale de aquí (M3b, 03-12): la hace

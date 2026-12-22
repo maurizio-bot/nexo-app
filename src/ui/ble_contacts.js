@@ -183,7 +183,6 @@ export const BLE_CONTACT_METHODS = {
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
       this.renderContactsList();
       this.renderNewDeviceBar();
-      this.renderOnlineStrip();
     } catch (e) {}
   },
 

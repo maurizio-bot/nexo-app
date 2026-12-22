@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "Không có liên hệ phù hợp",
   add_by_id: "Thêm bằng Nexbeat ID (ở xa)",
   add: "Thêm",
-  online_now: "Đang trực tuyến",
   your_contacts: "Liên hệ của bạn",
   ph_addid: "NX……… (Nexbeat ID của họ)",
   requests_for_you: "Lời mời gửi bạn",

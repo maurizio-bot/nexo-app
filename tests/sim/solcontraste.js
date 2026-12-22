@@ -28,7 +28,7 @@ const opts = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
 function scan() {
   const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
   const parse = (s) => { const m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)/.exec(s || ''); return m ? [+m[1], +m[2], +m[3], m[4] === undefined ? 1 : +m[4]] : null; };
-  const keep = '.message.own, .emoji-jumbo, .msg-sticker, .nx-btn-p, .send-btn, #ble-fab-btn, .ble-unread-badge, .nx-btn-primary, .ble-contact-avatar, .ble-online-avatar, .nx-person-av, .chat-contact-avatar'; // lo que no cambia: como en oscuro
+  const keep = '.message.own, .emoji-jumbo, .msg-sticker, .nx-btn-p, .send-btn, #ble-fab-btn, .ble-unread-badge, .nx-btn-primary, .ble-contact-avatar, .nx-person-av, .chat-contact-avatar'; // lo que no cambia: como en oscuro
   const bgOf = (el) => {
     // capas de fondo de abajo arriba: se mezclan los colores semitransparentes; un degradado o una imagen = no se sabe (se salta)
     const layers = [];

@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "Контакты не найдены",
   add_by_id: "Добавить по Nexbeat ID (издалека)",
   add: "Добавить",
-  online_now: "Сейчас в сети",
   your_contacts: "Ваши контакты",
   ph_addid: "NX……… (его Nexbeat ID)",
   requests_for_you: "Запросы для вас",
