@@ -10,13 +10,14 @@ import java.util.BitSet
  * en disco, la confirmación final (f:1) y la ✓✓ firmada. Al abrir, la app recoge los trozos en orden como si acabaran de llegar.
  *  - Nada se confirma antes de estar en disco: se guarda por lotes (LOTE trozos o ESPERA_MS) con una sola sincronización.
  *  - Solo de un contacto con su sello de pareja bueno en el primer trozo; los demás, por el mismo enlace y con la misma marca de intento.
- *  - Topes: MAX_UNO por envío, MAX_ABIERTOS a medias por remitente, y el del buzón. Lo que no cabe entero no se empieza (solo aviso).
+ *  - Topes: MAX_UNO por envío, MAX_ABIERTOS a medias y MAX_REMITENTE por remitente, y el del buzón (se mira antes de empezar). Lo que no cabe entero no se empieza (solo aviso).
  *  - Con el proceso muerto a medias se sigue por lo que quedó en el buzón ([guardados]).
  * Sin Android: se prueba en JVM (SinAppCoreTest). Lo usan el servicio sin la app (SinAppCore) y la app cerrada (closedReceive).
  */
 class TrozosBt(
-    private val guarda: (link: String, trozos: List<String>) -> Boolean,
-    private val guardados: (msgId: String) -> List<String>,
+    private val guarda: (link: String, from: String, trozos: List<String>) -> Boolean,
+    private val guardados: (msgId: String, from: String) -> List<String>,
+    private val cabe: (from: String, msgId: String, suyo: Long, total: Long) -> Boolean,
     private val manda: (link: String, json: String) -> Unit,
     private val entero: (link: String, info: BgInbox.Info) -> Unit,
     private val luego: (ms: Long, f: () -> Unit) -> Unit,
@@ -32,6 +33,8 @@ class TrozosBt(
         const val MAX_UNO = 6_000_000L     // el tope de la app por Bluetooth es 3,1 M de caracteres más la cabecera de cada trozo
         const val MAX_ABIERTOS = 4
         const val MAX_EN_BUZON = 8_000_000L
+        const val MAX_REMITENTE = 6_000_000L // de uno solo: al resto siempre le queda sitio
+        const val CABECERA = 260L // de más por trozo en el buzón
 
         /** ¿Es un trozo de la app ('c' texto largo, 'f' archivo)? Barato: antes de analizar el JSON. */
         fun parece(json: String): Boolean = json.length < MAX_TROZO + 40_000 && (json.contains("\"t\":\"f\"") || json.contains("\"t\":\"c\""))
@@ -66,7 +69,8 @@ class TrozosBt(
     private class Envio(val m: String, val a: String, val n: Int, var link: String, val info: BgInbox.Info) {
         val hay = BitSet(n)                       // en disco
         val cola = LinkedHashMap<Int, String>()   // recibido, aún sin guardar
-        var huecosAt = 0L; var oido = 0L; var espera = false
+        var huecosAt = 0L; var oido = 0L; var espera = false; var porTrozo = 0L
+        fun falta() = (n - hay.cardinality()) * porTrozo
         fun tiene(i: Int) = hay.get(i) || cola.containsKey(i)
     }
     private val abiertos = LinkedHashMap<String, Envio>()
@@ -101,11 +105,12 @@ class TrozosBt(
             if (e == null) {
                 // sigue un intento que se cortó por otro camino (ro): aquí no está lo de antes → que empiece de cero
                 if (o.optInt("ro") != 0) { manda(link, JSONObject().put("v", 2).put("t", "n").put("m", m).put("r", "0").put("bf", 1).put("z", 1).toString()); return true }
-                if (abiertos.values.count { it.info.from == info.from && it.m != m && now() - it.oido < 60_000 } >= MAX_ABIERTOS || json.length + (n - 1L) * (d.length + 200L) > MAX_UNO) {
+                if (abiertos.values.count { it.info.from == info.from && it.m != m && now() - it.oido < 60_000 } >= MAX_ABIERTOS || !haySitio(m, info.from, n * (d.length + CABECERA))) {
                     log("INFO", "$m de ${info.from}: no cabe sin la app ($n trozos); solo aviso"); noCupo(m); return false
                 }
                 e = Envio(m, a, n, link, info)
             }
+            if (e.porTrozo == 0L) e.porTrozo = d.length + CABECERA
             fuera.remove(m); e.link = link; abiertos.remove(m); abiertos[m] = e; acota(abiertos, 24)
             if (e.hay.cardinality() == n) { termina(e); return true }
         }
@@ -129,6 +134,12 @@ class TrozosBt(
         return true
     }
 
+    // Lo que ocupará, más lo que falta por llegar de los que ya empezaron
+    private fun haySitio(m: String, from: String, bytes: Long): Boolean {
+        if (bytes > MAX_UNO) return false
+        val otros = abiertos.values.filter { it.m != m && now() - it.oido < 60_000 }
+        return try { cabe(from, m, bytes + otros.filter { it.info.from == from }.sumOf { it.falta() }, bytes + otros.sumOf { it.falta() }) } catch (x: Throwable) { false }
+    }
     private fun pidePrimero(link: String, m: String) {
         if (now() - (pedidoAt[m] ?: 0L) <= HUECOS_MS) return
         pedidoAt[m] = now(); acota(pedidoAt, 100); nack(link, m, "0")
@@ -140,7 +151,7 @@ class TrozosBt(
         if (mirados.put(m, true) != null) return null
         acota(mirados, 200)
         val e = Envio(m, a, n, link, info)
-        for (j in try { guardados(m) } catch (x: Throwable) { emptyList() }) try {
+        for (j in try { guardados(m, info.from) } catch (x: Throwable) { emptyList() }) try {
             val o = JSONObject(j); val i = o.optInt("i", -1)
             if (o.optString("a") == a && o.optInt("n") == n && i in 0 until n) e.hay.set(i)
         } catch (x: Throwable) { }
@@ -149,7 +160,7 @@ class TrozosBt(
 
     private fun vuelca(e: Envio) {
         if (e.cola.isNotEmpty()) {
-            if (!try { guarda(e.link, e.cola.values.toList()) } catch (x: Throwable) { false }) {
+            if (!try { guarda(e.link, e.info.from, e.cola.values.toList()) } catch (x: Throwable) { false }) {
                 e.cola.clear(); log("WARN", "buzón lleno: ${e.m} de ${e.info.from} se queda a medias (el otro lo reintenta)"); return // sin confirmar
             }
             e.cola.keys.forEach { e.hay.set(it) }; e.cola.clear()

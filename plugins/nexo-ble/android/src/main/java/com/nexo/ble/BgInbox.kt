@@ -148,26 +148,25 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         } catch (e: Throwable) { false }
     }
 
-    // F-37: trozos de una foto, un archivo o un texto largo, por lotes y con una sola sincronización. Su tope es menor que el del buzón:
-    // un archivo nunca deja sin sitio a los mensajes.
-    fun addTrozos(deviceId: String, trozos: List<String>): Boolean { synchronized(AtRestStore.fileLock(file)) {
+    // F-37: trozos de una foto, un archivo o un texto largo de [from], por lotes y con una sola sincronización (BuzonTrozos). Su tope es
+    // menor que el del buzón: un archivo nunca deja sin sitio a los mensajes.
+    fun addTrozos(deviceId: String, from: String, trozos: List<String>): Boolean { synchronized(AtRestStore.fileLock(file)) {
         AtRestStore.ensurePlain(file)
         val t = System.currentTimeMillis()
-        val txt = trozos.joinToString("") { JSONObject().put("d", deviceId).put("c", it).put("ts", t).toString() + "\n" }
-        if ((if (file.exists()) file.length() else 0L) + txt.length > TrozosBt.MAX_EN_BUZON) return false
-        return try { AtRestStore.appendSynced(file, txt.toByteArray(Charsets.UTF_8)); true } catch (e: Throwable) { false }
+        val b = trozos.joinToString("") { BuzonTrozos.linea(deviceId, from, it, t) + "\n" }.toByteArray(Charsets.UTF_8)
+        if ((if (file.exists()) file.length() else 0L) + b.size > TrozosBt.MAX_EN_BUZON) return false
+        return try { AtRestStore.appendSynced(file, b); true } catch (e: Throwable) { false }
     } }
-    /** Los trozos de ese envío que ya están en el buzón (el proceso murió a medias). */
-    fun trozosDe(msgId: String): List<String> = synchronized(AtRestStore.fileLock(file)) {
+    /** Los trozos de ese envío de [from] que ya están en el buzón (el proceso murió a medias). */
+    fun trozosDe(msgId: String, from: String): List<String> = synchronized(AtRestStore.fileLock(file)) {
         AtRestStore.ensurePlain(file)
-        if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l -> try { JSONObject(l).getString("c") } catch (e: Exception) { null } }
-            .filter { TrozosBt.parece(it) && try { JSONObject(it).optString("m") == msgId } catch (e: Exception) { false } }.toList() }
+        if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l ->
+            try { JSONObject(l).takeIf { it.optString("f") == from }?.getString("c")?.takeIf { JSONObject(it).optString("m") == msgId } } catch (e: Exception) { null } }.toList() }
     }
-    // F-37: de un envío que empezó de nuevo (otra marca «a»), solo el último intento: la app no mezcla dos y podría quedarse con el cortado
-    private fun soloUltimoIntento(l: List<Item>): List<Item> {
-        val de = l.map { if (!TrozosBt.parece(it.json)) null else try { JSONObject(it.json).let { o -> Pair(o.optString("m"), o.optString("a") + "|" + o.optInt("n")) } } catch (e: Exception) { null } }
-        val ultimo = HashMap<String, String>(); de.forEach { if (it != null) ultimo[it.first] = it.second }
-        return l.filterIndexed { i, _ -> de[i].let { it == null || ultimo[it.first] == it.second } }
+    /** ¿Hay sitio para empezar ese envío? (BuzonTrozos.cabe) */
+    fun cabe(from: String, msgId: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        BuzonTrozos.cabe(file, if (file.exists()) file.readLines().filter { it.isNotBlank() } else emptyList(), from, msgId, suyo, total, ahora)
     }
 
     // Lo guardado: de qué conexión, el paquete y cuándo llegó
@@ -179,9 +178,10 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra
         if (!file.exists()) return emptyList()
         val out = mutableListOf<Item>()
-        file.readLines().forEach { line -> try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L))) } catch (e: Exception) {} }
+        val l = file.readLines(); val sobra = BuzonTrozos.sobran(l)
+        l.forEachIndexed { i, line -> if (i !in sobra) try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L))) } catch (e: Exception) {} }
         file.delete()
-        return soloUltimoIntento(out)
+        return out
     }
 
     @Synchronized fun size(): Int { AtRestStore.ensurePlain(file); return if (file.exists()) file.readLines().count { it.isNotBlank() } else 0 }

@@ -9,8 +9,9 @@ private val hilo = HiloTrozos()
 private fun NexoBlePlugin.trozosCerrada(): TrozosBt = cerrada.de(this) {
     val buzon = BgInbox(File((appCtx ?: activity.applicationContext).filesDir, BgInbox.FILE))
     TrozosBt(
-        guarda = { dev, l -> buzon.addTrozos(dev, l) },
-        guardados = { m -> buzon.trozosDe(m) },
+        guarda = { dev, from, l -> buzon.addTrozos(dev, from, l) },
+        guardados = buzon::trozosDe,
+        cabe = { from, m, suyo, total -> buzon.cabe(from, m, suyo, total) },
         manda = { dev, json -> sendChunkedOrSingle(normalizeMac(dev), dev, json) },
         entero = { dev, info -> sendDeliveredAck(dev, info) },
         luego = hilo::luego,
@@ -30,8 +31,9 @@ private val dormida = PorDueno<Dormida>()
 private fun NexoBlePlugin.trozosDormida(): TrozosDormida = dormida.de(this) {
     val buzon = BgInbox(File((appCtx ?: activity.applicationContext).filesDir, BgInbox.FILE))
     val trozos = TrozosBt(
-        guarda = { link, l -> buzon.addTrozos(link, l).also { if (it) frozenKept = true } }, // se entrega al volver (frozenDeliver) o al abrirse
-        guardados = { m -> buzon.trozosDe(m) },
+        guarda = { link, from, l -> buzon.addTrozos(link, from, l).also { if (it) frozenKept = true } }, // se entrega al volver (frozenDeliver) o al abrirse
+        guardados = buzon::trozosDe,
+        cabe = { from, m, suyo, total -> buzon.cabe(from, m, suyo, total) },
         manda = { link, json -> porLan(link)?.let { lanManda(it, json) } ?: sendChunkedOrSingle(normalizeMac(link), link, json) },
         entero = { link, info -> porLan(link)?.let { sendDeliveredAckLan(it, info) } ?: sendDeliveredAck(link, info) },
         luego = hilo::luego,

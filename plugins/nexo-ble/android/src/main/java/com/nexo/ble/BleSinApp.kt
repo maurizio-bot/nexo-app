@@ -148,11 +148,12 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
             val dev = devices[link]?.address ?: links.addressOf(link) ?: link
             return try { inbox.add(dev, json) } catch (e: Throwable) { false }
         }
-        override fun storeAll(link: String, trozos: List<String>): Boolean {
+        override fun storeAll(link: String, from: String, trozos: List<String>): Boolean {
             try { rxLock.acquire(8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
-            return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, trozos)
+            return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
-        override fun saved(msgId: String): List<String> = inbox.trozosDe(msgId)
+        override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
+        override fun fits(from: String, msgId: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, suyo, total)
         override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
             try {
