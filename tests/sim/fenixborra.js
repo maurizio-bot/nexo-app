@@ -207,10 +207,12 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   await d.vueltas(1); const porRed = fps.length;
   d.f._readyDevice = (nx) => (nx === G[0] ? 'aa:bb:cc:dd:ee:ff' : null); await d.vueltas(1);
   ok('M6_en_persona_tiene_su_turno', porRed >= 1 && fps.includes('aa:bb:cc:dd:ee:ff'), JSON.stringify(fps));
-  // M7: por internet el guardián no toca la llave del PIN (solo en persona)
-  let toca = 0; const n7 = nodos[G[0]]; n7.oprfNivel = () => 2; n7._opPing = async () => { toca++; return ''; }; n7._ctl = () => {}; n7.store.owners[ME] = { ep: 1, share: 's', bh: 'b' };
-  await n7._onPing({ n: 'x' }, ME, 'net:' + ME); const t7 = toca; await n7._onPing({ n: 'x' }, ME, 'aa:bb:cc:dd:ee:ff');
+  // M7: por internet el guardián no devuelve los intentos del PIN ni rota la llave (solo en persona), pero sí dice qué llave tiene (M7b: si ya no
+  // sirve, el dueño se entera aunque no se vean por Bluetooth; fenixpin24 S1, S2 y S6 lo miden con la llave de verdad)
+  let toca = 0; const n7 = nodos[G[0]]; n7.oprfNivel = () => 2; n7._opPing = async (_de, enPersona) => { if (enPersona) toca++; return 'k7'; }; let ult7 = null; n7._ctl = (_d, o) => { ult7 = o; }; n7.store.owners[ME] = { ep: 1, share: 's', bh: 'b' };
+  await n7._onPing({ n: 'x' }, ME, 'net:' + ME); const t7 = toca, oq7 = ult7 && ult7.oq; await n7._onPing({ n: 'x' }, ME, 'aa:bb:cc:dd:ee:ff');
   ok('M7_llave_del_pin_solo_en_persona', t7 === 0 && toca === 1, 'red=' + t7 + ' bt=' + toca);
+  ok('M7b_por_internet_dice_su_llave', oq7 === 'k7', JSON.stringify(ult7));
 
   // M8: una prueba mandada por la red y repetida por Bluetooth (quien la capture) no pasa por «en persona»: lo dice su propio número, firmado
   const porRedN = []; d.f._readyDevice = () => null; d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp') porRedN.push(m); };

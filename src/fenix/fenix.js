@@ -560,7 +560,7 @@ export class Fenix {
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
       // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
-      if (this.oprfNivel() >= 2 && fxDirect(deviceId) && !/^red:/.test(p.n || '')) out.oq = await this._opPing(from, true); // (red: hecha para la red y repetida por Bluetooth: no vale)
+      if (this.oprfNivel() >= 2) out.oq = await this._opPing(from, fxDirect(deviceId) && !/^red:/.test(p.n || '')); // (red: hecha para la red y repetida por Bluetooth: no vale como en persona; por la red solo dice qué llave tiene)
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
     if (Array.isArray(p.sgs) && p.sgs.length) {
