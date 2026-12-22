@@ -16,7 +16,7 @@ const base = { readsContentFallback: true, retain: ['onPayloadReceived'], closeO
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('no existe ' + f)); } }
 const logs = [];
-async function boot(flag) {
+async function boot(flag, alAbrir) {
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', base);
   radio.add(nA); nA.load();
@@ -28,6 +28,7 @@ async function boot(flag) {
   });
   const win = dom.window;
   for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  if (alAbrir) return Object.assign(win, { nA });
   await sleep(7500);   // la pregunta sale a los ~6 s
   return win;
 }
@@ -64,8 +65,22 @@ async function boot(flag) {
   // (5) S6 P-31 (dueño 13-12): la APK de GitHub (build numérica) también pregunta antes de mandar nada
   w = await boot('github');
   r.github_pregunta = !!w.document.getElementById('nexo-diag-ask') && w.__nexoAutoDiag.enabled() === false && w.__nexoAutoDiag.report('zombi', 'prueba5') === 'apagado';
+  // (6) 22-12 (rojo rev/903497d): con el lector de QR abierto (Ajustes → «Pasar mi cuenta») la pregunta no sale tapada: espera a que se cierre
+  w = await boot('github', true);
+  const $ = (id) => w.document.getElementById(id), toca = (el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  const espera = async (c, ms) => { for (const f = Date.now() + ms; Date.now() < f;) { if (c()) return true; await sleep(50); } return !!c(); };
+  w.nA.bioAnswer = true; w.confirm = () => true;
+  for (let k = 0; k < 6 && !$('nexo-move-send'); k++) { // recién abierta, la pantalla puede no estar lista: se repite el toque
+    w.dispatchEvent(new w.CustomEvent('nexo:ui:profile')); if (!(await espera(() => $('nexo-open-settings'), 400))) continue;
+    toca($('nexo-open-settings')); await espera(() => $('nexo-move-send'), 600);
+  }
+  r.boton_mudanza = !!$('nexo-move-send'); toca($('nexo-move-send'));
+  r.lector_abierto = await espera(() => $('qr-scan-overlay'), 3000) && !$('nexo-diag-ask');
+  r.no_sale_tapada = !(await espera(() => $('nexo-diag-ask'), 8000)) && !!$('qr-scan-overlay');
+  if ($('qr-scan-overlay')) toca(Array.from($('qr-scan-overlay').querySelectorAll('button')).pop());
+  r.sale_al_cerrar = await espera(() => !$('qr-scan-overlay'), 2000) && await espera(() => $('nexo-diag-ask'), 5000);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const keys = ['gancho', 'defecto_encendido', 'defecto_sin_pregunta', 'ask_pregunta', 'ask_apagado_mientras', 'aceptar_enciende', 'aceptar_no_repite', 'no_deja_apagado', 'no_no_repite', 'no_repite_a_7_dias', 'no_segundo_nunca', 'a_mano_no_pregunta', 'github_pregunta', 'tienda_pregunta'];
+  const keys = ['gancho', 'defecto_encendido', 'defecto_sin_pregunta', 'ask_pregunta', 'ask_apagado_mientras', 'aceptar_enciende', 'aceptar_no_repite', 'no_deja_apagado', 'no_no_repite', 'no_repite_a_7_dias', 'no_segundo_nunca', 'a_mano_no_pregunta', 'github_pregunta', 'tienda_pregunta', 'lector_abierto', 'no_sale_tapada', 'sale_al_cerrar'];
   const ok = keys.every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGASK ' + JSON.stringify(r));
