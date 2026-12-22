@@ -64,7 +64,13 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   [nA, nB, nC].forEach((n) => { radio.add(n); n.load(); });
   const A = await boot('A', nA, true), B = await boot('B', nB), C = await boot('C', nC);
   const id = (p) => p.win.bleInterface.localNexoId.toLowerCase();
-  const idA = id(A), idC = id(C);
+  const idA = id(A), idB = id(B), idC = id(C);
+  // El relé que B ofrece primero no le abre la sesión (lo castigó por límite): la PRIMERA apertura que A le pide, falla.
+  // Se pone YA, antes de emparejar: en una máquina lenta A busca puente por su cuenta (8 s sin relés) antes del «sin red» de abajo y la
+  // primera apertura llegaba sin el rechazo puesto (CI 22-12)
+  const gwB = B.win.bleInterface.net.gw; let refused = 0;
+  const oOpen = gwB._srvOpen.bind(gwB);
+  gwB._srvOpen = function(from, dev, p) { if (!refused) { refused++; this._tx(dev, { op: 'k', s: p.s, ok: 0, why: 'no conecta' }); return; } return oOpen(from, dev, p); };
   A.win.bleInterface.togglePanel();
   const paired = (await addFound(A, 'B')) && (await addFound(A, 'C'));
   A.win.bleInterface.togglePanel();
@@ -75,30 +81,28 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   radio.block(nA, nC); radio.block(nB, nC);
   [B, C].forEach((p) => p.win.bleInterface.net.tick());
   r.b_c_en_linea_s = await waitFor(() => C.win.bleInterface.net.online() && B.win.bleInterface.net.online(), 30000);
-  // El relé que B ofrece primero no le abre la sesión (lo castigó por límite): la PRIMERA apertura que A le pide, falla
-  const gwB = B.win.bleInterface.net.gw; let refused = 0;
-  const oOpen = gwB._srvOpen.bind(gwB);
-  gwB._srvOpen = function(from, dev, p) { if (!refused) { refused++; this._tx(dev, { op: 'k', s: p.s, ok: 0, why: 'no conecta' }); return; } return oOpen(from, dev, p); };
   // A: sin ninguna red (el sistema avisa «sin red»)
   const netA = A.win.bleInterface.net;
+  // el puente de B se lee FRESCO cada vez (por su nx): al rechazar, la app lo borra y crea otro objeto; y bridges[0] puede ser C
+  const brB = () => (netA.gw && netA.gw.bridges.get(idB)) || null;
   nA.emit('onNetChange', { type: 'none', prev: 'wifi' });
   const t0 = Date.now();
-  r.puente_listo_s = await waitFor(() => netA.gw && netA.gw.bridges.size >= 1 && Array.from(netA.gw.bridges.values()).some((b) => b.sock && b.sock._opened), 90000);
+  r.puente_listo_s = await waitFor(() => { const b = brB(); return !!(b && b.sock && b.sock._opened); }, 90000);
   r.rechazos = refused;
   await openChatWith(A, 'C'); sendText(A, 'por el puente');
   r.llega_s = await waitFor(async () => (await C.win.vaultLoadMessages(idA)).some((m) => !m._own && String(m.content).trim() === 'por el puente'), 60000);
   // 3344: la sesión por el puente se cae enseguida dos veces seguidas (el relé no contesta lo mío) → la siguiente va a otro relé
-  const br = netA.gw && Array.from(netA.gw.bridges.values())[0];
-  const url0 = br && br.url;
+  const url0 = brB() && brB().url;
   let prev = null;
-  for (let k = 0; k < 3 && br; k++) {
-    await waitFor(() => br.sock && br.sock !== prev && br.sock._opened && !br.sock._closed, 60000);
-    prev = br.sock;
-    if (br.url !== url0) break;
-    try { br.sock._end(); } catch (e) {}
+  for (let k = 0; k < 3 && brB(); k++) {
+    await waitFor(() => { const b = brB(); return !!(b && b.sock && b.sock !== prev && b.sock._opened && !b.sock._closed); }, 60000);
+    const b = brB(); if (!b) break;
+    prev = b.sock;
+    if (b.url !== url0) break;
+    try { b.sock._end(); } catch (e) {}
     await sleep(500);
   }
-  r.cambia_de_rele = await waitFor(() => br && br.url !== url0 && br.sock && br.sock._opened, 90000);
+  r.cambia_de_rele = await waitFor(() => { const b = brB(); return !!(b && b.url !== url0 && b.sock && b.sock._opened); }, 90000);
   // por el relé nuevo A vuelve a oír a C (le contesta el saludo por internet)
   const mark = logs.length;
   await openChatWith(A, 'C');
