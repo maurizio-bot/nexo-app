@@ -9,6 +9,8 @@ import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: 
 var SINCE_MARGIN_MIN_S = 120, SINCE_MARGIN_MAX_S = 600, LAG_KEEP_MS = 12 * 3600000;
 // 17: freno de resync (volver a pedir a los relés lo reciente cuando un envío no recibe confirmación)
 var RESYNC_MIN_GAP_MS = 15000, RESYNC_MAX_BACK_MS = 120000;
+// F-25: a un relé sin marca propia (nunca escuchado) se le pide la ventana que dura un mensaje (7 días), como mucho estos sobres (los más recientes)
+var SEEN_NEW_LIMIT = 300, SEEN_MAX_URLS = 40;
 // 06-12: margen ante la caída de TODOS los relés (ver _peersDownSoon). Relés listos tras un cambio de red en los diagnósticos reales del
 // 03–05-12: 0,2–1,0 s y una vez 4,7 s. Perilla de prueba: window.NEXO_PEERS_DOWN_GRACE_MS.
 var PEERS_DOWN_GRACE_DEF_MS = 5000;
@@ -440,8 +442,9 @@ export const netRelays = {
     if (r.subP) { this._send(r, ['CLOSE', r.subP]); r.subP = null; }
     // 3151: con el relé propio sano, este público solo publica (net_own.js). 3193: con datos móviles, tampoco escucha si no es de los 2
     if (!this._subWanted(r)) { r.sub = null; this._cellUnread(r); return; }
+    var prevLive = !!r.sub && r.liveSub === r.sub;
     r.sub = 'nx' + bytesToHex(_rnd(6));
-    var from = this.state.lastSeen || (Date.now() - 2 * 86400000);
+    var full0 = this._seenFrom(r), from = full0.from; // F-25: desde la marca de ESTE relé (antes, una marca común a todos)
     // 3193: un relé que no se escuchó con datos móviles, al volver a escucharlo con Wi-Fi, desde que se dejó de escuchar (lo que un
     // contacto dejó solo en él mientras tanto, p. ej. si a él no le abrían los 2 que yo escuchaba). Con datos, lo de siempre.
     var gap = (this._unread && r.url && !(fromMs > 0)) ? this._unread.get(r.url) : undefined;   // 17: un resync no gasta el hueco pendiente
@@ -460,7 +463,11 @@ export const netRelays = {
     // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
     if (!on.p.length && !pf) { r.sub = null; return; }
-    var req = on.p.length ? ['REQ', r.sub, { kinds: [KIND], '#p': on.p, since: since }] : ['REQ', r.sub]; // 06-12: y las de mis grupos
+    var isResync = typeof fromMs === 'number' && fromMs > 0, f0 = { kinds: [KIND], '#p': on.p, since: since };
+    if (full0.lim && !isResync) f0.limit = full0.lim;
+    // F-25: ¿el fin de lo guardado (EOSE) de ESTA petición deja al relé al día? La completa, sí; un resync (solo lo reciente), si la anterior ya iba en vivo
+    r.markOk = on.p.length > 0 && (isResync ? !!r.markOk && prevLive : true); r.pendAt = 0;
+    var req = on.p.length ? ['REQ', r.sub, f0] : ['REQ', r.sub]; // 06-12: y las de mis grupos
     // 06-12 (puente2 en rojo: «vuelta sin S» no llegaba nunca): un PUENTE solo deja subir REQ de UN filtro (gw_link.gwAllowUp) y tiraba
     // entera la de dos: en cuanto sabía la presencia de un contacto, quien sale por un puente no recibía NADA. Por un puente, la presencia
     // va en su propia suscripción (un puente anterior la rechaza sola y los mensajes siguen llegando)
@@ -480,13 +487,14 @@ export const netRelays = {
     var as = pf ? pf.authors.join(',') : '', added = on.p.filter(function(t) { return !old.has(t); }), kept = on.p.filter(function(t) { return old.has(t); });
     if (!added.length && kept.length === old.size && as === r.subAs) return true; // nada cambió en este relé
     if (!on.p.length) return false;
-    var full = Math.max(0, Math.floor((this.state.lastSeen || (Date.now() - 2 * 86400000)) / 1000) - this._sinceMarginS());
+    var full0 = this._seenFrom(r), full = Math.max(0, Math.floor(full0.from / 1000) - this._sinceMarginS()); // F-25: la marca de este relé
     var recent = Math.max(full, (r.subAtS || 0) - 10);
+    r.markOk = !!r.markOk && r.liveSub === r.sub; r.pendAt = 0; // F-25: lo que ya escuchaba se pide solo desde hace poco: al día solo si iba en vivo
     this._send(r, ['CLOSE', r.sub]);
     r.sub = 'nx' + bytesToHex(_rnd(6));
     var req = ['REQ', r.sub];
     if (kept.length) req.push({ kinds: [KIND], '#p': kept, since: recent });
-    if (added.length) req.push({ kinds: [KIND], '#p': added, since: full });
+    if (added.length) req.push(full0.lim ? { kinds: [KIND], '#p': added, since: full, limit: full0.lim } : { kinds: [KIND], '#p': added, since: full });
     if (pf) req.push(as === r.subAs ? Object.assign({}, pf, { since: Math.max(pf.since, (r.subAtS || 0) - 10) }) : pf);
     this._send(r, req);
     r.subPs = on.p.slice(); r.subAs = as; r.subAtS = Math.floor(Date.now() / 1000);
@@ -563,6 +571,50 @@ export const netRelays = {
     return this.relayUrls().filter(function(u) { var r = self.relays.get(u); return !!(r && r.open && r.ws && !r.gw) && (!skip || skip.indexOf(u) < 0); }).slice(0, n);
   },
 
+  // ---------- F-25 (dueño 22-12; auditoría P-10): «visto hasta» POR RELÉ ----------
+  // HECHO: un texto que un contacto dejó con el otro sin conexión no llegó nunca, aunque los nuevos sí. CAUSA: a cada relé se le pedía
+  // desde UNA marca común (state.lastSeen − margen), que sube con lo que entrega CUALQUIER relé: el relé que abría después de que otro
+  // ya había entregado algo más nuevo recibía un `since` posterior a lo que solo él guardaba. Ahora state.seenBy[url] = hasta qué fecha
+  // ESTE relé me dio todo lo suyo, y sube solo con (a) un sobre que ÉL entregó y abrió bien (o repetido de uno ya abierto), ya en vivo;
+  // (b) su fin de lo guardado (EOSE) de una petición que lo deja al día: entonces vale la marca común (me dio todo lo que tenía desde su
+  // marca). A medias de lo guardado NO sube (pendAt): si la conexión cae ahí, se vuelve a pedir desde donde estaba. state.lastSeen sigue
+  // siendo la marca común (la escucha nativa, _bgConfig). Un puente (gw) no lleva marca propia: como siempre.
+  _seenFrom(r) {
+    var st = this.state || (this.state = {}), glob = st.lastSeen || 0;
+    if (!r || !r.url || r.gw) return { from: glob || (Date.now() - 2 * 86400000), lim: 0 };
+    // Primera vez con esta versión: los relés de hoy heredan la marca común (lo de siempre, sin volver a bajar nada)
+    if (!st.seenBy) { var m0 = st.seenBy = {}; if (glob) { this.relayUrls().forEach(function(u) { m0[u] = glob; }); this.relays.forEach(function(x, u) { if (!x.gw) m0[u] = glob; }); } this._saveState(); }
+    var mk = Number(st.seenBy[r.url]) || 0;
+    if (mk > 0) return { from: glob ? Math.min(mk, glob) : mk, lim: 0 };
+    // nunca escuchado: lo que pueda guardar para mí (7 días), acotado; con el reloj adelantado, nunca después de lo último visto (sería pedir «desde el futuro»)
+    var sem = Date.now() - TTL_MSG * 1000;
+    return { from: glob ? Math.min(glob, sem) : sem, lim: SEEN_NEW_LIMIT };
+  },
+  _seenUp(r, at) {
+    if (!r || !r.url || r.gw || !(at > 0)) return;
+    var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
+    at = Math.min(at, Date.now());
+    if (at <= (Number(m[r.url]) || 0)) return;
+    m[r.url] = at;
+    if (Object.keys(m).length > SEEN_MAX_URLS) Object.keys(m).forEach(function(u) { if (!self.relays.has(u)) delete m[u]; });
+    this._saveState();
+  },
+  // Lo entregó este relé: en vivo y al día sube ya; a medias de lo guardado espera a su EOSE
+  _seenRel(r, at) {
+    if (!r || !r.url || r.gw || !r.sub || !r.markOk) return;
+    if (r.liveSub === r.sub) this._seenUp(r, at); else if (at > (r.pendAt || 0)) r.pendAt = at;
+  },
+  _seenEose(r) { if (r && r.markOk) this._seenUp(r, Math.max(r.pendAt || 0, (this.state && this.state.lastSeen) || 0)); if (r) r.pendAt = 0; },
+  // Un sobre que se abrió bien (1 a 1 o de grupo): su fecha, nunca más allá de «ahora» (SEC-1), sube la marca común y la del relé (src)
+  _seenEv(src, ev) {
+    var at = Math.min((Number(ev && ev.created_at) || 0) * 1000, Date.now());
+    if (!(at > 0)) return;
+    if (at > (this.state.lastSeen || 0)) { this.state.lastSeen = at; this._saveState(); }
+    var ok = this._okAt || (this._okAt = new Map());
+    if (typeof ev.id === 'string') { ok.set(ev.id, at); if (ok.size > 4000) { var n = 0; ok.forEach(function(v, k) { if (n++ < 1000) ok.delete(k); }); } }
+    this._seenRel(src, at);
+  },
+
   // 3212 (diagnóstico de Marcos 17-11 16:13: 2,6 MB en el primer minuto tras abrir, 528 de 546 eventos repetidos): al (re)suscribir un
   // relé se pedía desde «lo último visto − 10 min» (margen fijo para relojes desfasados): cada vez que se abre la app (la escucha
   // nativa ya entregó eso) o cambia la red, cada relé volvía a mandar 10 min de todo. Ahora el margen es el desfase que de verdad se
@@ -627,8 +679,8 @@ export const netRelays = {
     if ((m[0] === 'EOSE' || m[0] === 'CLOSED') && typeof m[1] === 'string' && m[1].indexOf('pb') === 0) { r.probeOkAt = Date.now(); return; }
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
-    else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); this._onEvent(m[2]); }
-    else if (m[0] === 'EOSE' && m[1] === r.sub) { r.liveSub = r.sub; if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
+    else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
+    else if (m[0] === 'EOSE' && m[1] === r.sub) { r.liveSub = r.sub; this._seenEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
       r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
       // 3348: un «no» por límite o castigo pone al relé en pausa para publicar, aunque nadie espere ya esa respuesta (otro relé dijo OK

@@ -779,4 +779,7 @@ export default {
   envio_no_entregado: "未送达",
   chat_accept_net_key: "接受并发送",
   aro_via: "连接方式：{via}",
+  nav_titulo: "圣诞快乐，新年快乐！",
+  nav_texto: "愿 Nexbeat 帮你与最爱的人保持亲近。",
+  nav_ok: "谢谢！",
 };

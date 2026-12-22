@@ -779,4 +779,7 @@ export default {
   envio_no_entregado: "Не доставлено",
   chat_accept_net_key: "Прийняти й надіслати",
   aro_via: "З'єднання: {via}",
+  nav_titulo: "Веселого Різдва та щасливого Нового року!",
+  nav_texto: "Нехай Nexbeat допомагає тобі бути поруч із найдорожчими людьми.",
+  nav_ok: "Дякую!",
 };

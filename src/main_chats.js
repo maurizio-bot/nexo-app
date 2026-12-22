@@ -1,4 +1,4 @@
-import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned } from './vault/vault_manager.js';
+import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
 import { isGroupId, parseGroupEnvelope, groupAttachment } from './ui/groups.js';
 import { openGroupChat } from './ui/groups_ui.js';
@@ -22,6 +22,7 @@ import { createAckSystem } from './ui/ble_ack.js';
 import { loadDisplayName, applyDisplayName } from './ui/display_name.js';
 import { welcomeSeen } from './ui/welcome_guide.js';
 import { guiaInstall } from './ui/guia_chat.js';
+import { navidadArrancar } from './ui/navidad.js'; // dueño 22-12: saludo del 24-12 al 6-1, una vez
 import { copiaInstalar } from './fenix/copia_cuenta.js';
 import { cuentaTrasArrancar } from './ui/cuenta_inicio.js';
 import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bienvenidaEnCurso, bienvenidaTermina } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
@@ -169,7 +170,7 @@ function _handleIncomingMessage(msg) {
               protoCheck.type === 'file_resume' || protoCheck.type === 'ack' ||
               protoCheck.type === 'read_receipt' || protoCheck.type === 'ping' || protoCheck.type === 'kx' ||
               protoCheck.type === 'rt' || protoCheck.type === 'rk' || protoCheck.type === 'rq' || protoCheck.type === 'rp' ||
-              /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(protoCheck.type || '') || /^f[poqd]$/.test(protoCheck.type || '') ||
+              /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(protoCheck.type || '') || /^(f[poqdsvanerkcywz]|fq[crn])$/.test(protoCheck.type || '') ||
               protoCheck.type === 'pong' ||
               protoCheck.t === 'c' || protoCheck.t === 'f' || protoCheck.t === 'n' ||
               protoCheck.t === 'a' || protoCheck.t === 'ba' || protoCheck.t === 'ss' || protoCheck.t === 'sr' || protoCheck.t === 'sd') {
@@ -199,7 +200,7 @@ function _handleIncomingMessage(msg) {
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
         var gpv = gat ? (_PREVIEW_BY_TYPE[gat.attachmentType] || '📎 Archivo') : _cut(_plainText(gr.content), 50);
-        bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
+        if (!vaultBorradoPorMi(gr.gid, msg.messageId || msg.msgId)) bgs.noteMessage(gr.gid, bgs.memberName(msg.senderNexoId) + ': ' + gpv, msg.timestamp || Date.now());
       }
     }
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
@@ -236,6 +237,7 @@ function _handleIncomingMessage(msg) {
     // 3175 (prueba de ciudad 17-11): quien lo mandó ya lo ELIMINÓ PARA TODOS (su acción llegó antes que el mensaje): queda «Se eliminó
     // este mensaje», sin su texto ni su adjunto, sin aviso, sin «no leído» y sin vista previa en la lista (vault_early_acts.js)
     var earlyId = msg.messageId || msg.msgId || '';
+    if (!msg._own && earlyId && vaultBorradoPorMi(msg.groupId || senderUUID, earlyId)) return; // S-29: lo borré yo y vuelve a llegar (se perdió su ✓✓): ni burbuja ni vista previa
     if (!msg.groupId && !msg._own && senderUUID && earlyId && vaultEarlyTombstoned(senderUUID, earlyId)) {
       console.log('[CHAT] Llegó ' + earlyId + ', que ' + _normId(senderUUID) + ' ya había eliminado para todos: en blanco y sin aviso');
       if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId); } catch (e) {} }
@@ -323,6 +325,7 @@ function _registerCriticalListeners() {
         _handleIncomingMessage(e.detail);
       }
     });
+    vaultSyncTombs('').catch(function() {}); // lo borrado por mí, leído ya (vaultBorradoPorMi mira sin esperar)
     window.addEventListener('nexo:ble:fileComplete', function(e) {
       try {
         var d = e.detail || {};
@@ -332,10 +335,11 @@ function _registerCriticalListeners() {
         }
         var meta = d.meta || {};
         if (meta.hdFor) {
-          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta);
+          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta, d.fileId);
           return;
         }
         _removeIncomingPlaceholder(d.fileId);
+        if (vaultBorradoPorMi(meta.g || meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, d.fileId)) return; // S-29
         _noteContactMessage(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.type || meta.tp || 'file', Date.now(), d.fileId); // 3183: con su id
         console.log('[MAIN] Archivo recibido via fileComplete:', d.fileId, 'type=', meta.type, 'fr=', meta.fr, 'len=', (d.data || '').length);
         var senderId = meta.senderNexoId || meta.fromNexoId || meta.fromId || meta.fr || d.senderNexoId || null;
@@ -484,6 +488,7 @@ async function initializeNexoApp() {
     // perfiles falsos). Si ya está fijado, nameGate pasa de largo (y aplica el nombre). Luego la guía y el aviso de batería.
     // DOC2 #4 (29-11): en la PRIMERA vez (vino de la portada) los avisos no se piden aquí sino tras el primer mensaje que manda
     // («¿Te aviso cuando X te conteste?»); y tras el nombre, si llegó por la invitación de un amigo, «X te está esperando» (primeros.js).
+    try { navidadArrancar(); } catch (e) { console.warn('[NAVIDAD] ' + (e && e.message)); }
     primerosInstall(); guiaInstall(); // dueño 05-12: la guía interactiva salta lo que el usuario ya hizo de verdad
     // Fénix fase 3 (06-12): copia de la cuenta (teléfono con contraseña y Google Block Store), al día sola; la oferta, fuera de un chat
     // y pasada la bienvenida; Fénix si se pidió en la portada («Ya tengo cuenta» sin copia)

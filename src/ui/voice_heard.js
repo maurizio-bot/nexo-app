@@ -5,6 +5,7 @@
  * { since, ids: { msgId: 1 } }. Lo recibido ANTES de que existiera esto cuenta como escuchado (si no, todo el historial saldría «sin
  * escuchar»). Tope de ids recordados (los más viejos salen: un audio viejo ya no importa).
  */
+import { storeGuard } from '../vault/carga_segura.js';
 export var HEARD_FILE = 'nexo_heard.json';
 var MAX_IDS = 3000;
 var _st = null;            // { since, ids }
@@ -16,9 +17,9 @@ export function loadHeard() {
   if (_loading) return _loading;
   var p = _plugin();
   _loading = (p && typeof p.loadFromFile === 'function'
-    ? Promise.resolve(p.loadFromFile({ filename: HEARD_FILE })).then(function(r) {
-        try { var d = r && r.exists && r.content ? JSON.parse(r.content) : null; if (d && typeof d.since === 'number' && d.ids && typeof d.ids === 'object') _st = { since: d.since, ids: d.ids }; } catch (e) {}
-      }).catch(function() {})
+    ? new Promise(function(listo) { // S-28: si no se pudo leer, se espera (antes: «primera vez», y se escribía encima)
+        storeGuard(HEARD_FILE, _save).load(p, function(d) { if (d && typeof d.since === 'number' && d.ids && typeof d.ids === 'object') _st = { since: d.since, ids: d.ids }; listo(); });
+      })
     : Promise.resolve()).then(function() {
       if (!_st) { _st = { since: Date.now(), ids: {} }; _save(); } // primera vez: todo lo de antes, escuchado
       return _st;

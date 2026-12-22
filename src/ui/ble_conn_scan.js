@@ -2,9 +2,14 @@ import { baseCut } from './ble_base.js';
 import { _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isBLEContact, _getBLEContacts, _isGenericName, _saveBLEContacts, _showToast, _niceName } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { nearNote } from './find_near.js';
+import { btOffAviso } from './bt_aviso.js';
 import { agEtapa, agTiene, agCorto } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // Métodos de BLE_CONNECTION_METHODS: búsqueda de contactos conocidos, ventanas de escaneo, teléfonos encontrados y conexión GATT automática.
 // Reestructuración 23-11: movidos TAL CUAL desde ble_connections.js, que los une en BLE_CONNECTION_METHODS.
+
+// ¿El nativo rechazó porque el Bluetooth está apagado?
+function _esBtApagado(e) { return /desactivad|disabled|turned off|not enabled|bluetooth.*off/i.test(String((e && e.message) || '')); }
+
 export const BLE_CONN_SCAN = {
 
   // M1c paso B (06-12; CALIDAD_CAMINOS M1c, plan 28-11 paso 4): la app ya NO decide los escaneos. Aquí solo se PIDE al único escáner del
@@ -33,6 +38,7 @@ export const BLE_CONN_SCAN = {
       .then(function(r) {
         if (self._btOffLogged) { console.log('[BLEInterface] Bluetooth encendido otra vez'); }
         self._btOffUntil = 0; self._btOffLogged = false;
+        if (self._scanCal && self._scanCal.sigue(Date.now())) self._calArm(false); // F-34
         if (r && r.started === false) {
           if (r.motivo === 'transferencia') console.log('[BLEInterface] Búsqueda aplazada: transferencia en curso; el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro
           else console.log('[BLEInterface] Búsqueda en espera (' + (r.motivo || 'turno') + '): el nativo la arranca en ' + Math.round((Number(r.retryInMs) || 0) / 1000) + ' s'); // i18n-ok: registro
@@ -41,9 +47,20 @@ export const BLE_CONN_SCAN = {
         self._scanOn(true);
         return r;
       }).catch(function(e) {
-        if (/desactivad|disabled|turned off|not enabled|bluetooth.*off/i.test(String((e && e.message) || ''))) { self._noteBtOff(); return; }
+        if (_esBtApagado(e)) { self._noteBtOff(); return; }
         console.warn('[BLEInterface] Auto-scan fallo:', e && e.message);
       });
+  },
+
+  // F-34 (diagnóstico de un S24): el nativo rechazó la búsqueda del usuario («Agregar», «Buscar», «Reintentar»). Con el Bluetooth
+  // apagado no es un error: sale el aviso de siempre (bt_aviso.js) y al encenderse busca sola. Cualquier otro fallo sigue su camino
+  // (se relanza): tiene que llegar al diagnóstico.
+  _userScanFallo(e) {
+    if (!_esBtApagado(e)) throw e;
+    this._userScanWanted = 0;
+    this._scanOn(false);
+    this._noteBtOff();
+    btOffAviso(this);
   },
 
   // El escaneo del proceso arrancó o paró (nativo: onScanState / onScanStopped; o la respuesta de startScan): el botón y «buscando».

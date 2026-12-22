@@ -779,4 +779,7 @@ export default {
   envio_no_entregado: "Non remis",
   chat_accept_net_key: "Accepter et envoyer",
   aro_via: "Connexion : {via}",
+  nav_titulo: "Joyeux Noël et bonne année !",
+  nav_texto: "Que Nexbeat t'aide à rester proche de ceux que tu aimes le plus.",
+  nav_ok: "Merci !",
 };

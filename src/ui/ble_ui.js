@@ -520,7 +520,7 @@ export const BLE_UI_METHODS = {
       // Ronda 2766: el nativo avisa al parar (onScanStopped); si no avisa (versión anterior), se da por parada igual
       clearTimeout(self._userScanTimer);
       self._userScanTimer = setTimeout(function() { if (self.isScanning && !self._autoScanActive) { self.isScanning = false; self.updateScanButton(); } }, 16000);
-    });
+    }).catch(function(e) { self._userScanFallo(e); }); // F-34: Bluetooth apagado → el aviso de siempre
   },
 
   _executeToggleScan() {
@@ -553,8 +553,8 @@ export const BLE_UI_METHODS = {
         if (!permsReady) return Promise.resolve();
         return self._executeToggleScan();
       }).catch(function(err) {
-        self.isScanning = false;
-        self.updateScanButton();
+        self._scanOn(false); // el botón también
+        console.warn('[BLEInterface] «Buscar» falló: ' + (err && err.message)); // i18n-ok: registro (F-34: no callarlo)
       });
     } else { permsReady = true; }
     if (!permsReady) return Promise.resolve();

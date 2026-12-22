@@ -779,4 +779,7 @@ export default {
   envio_no_entregado: "ส่งไม่ถึง",
   chat_accept_net_key: "ยอมรับและส่ง",
   aro_via: "การเชื่อมต่อ: {via}",
+  nav_titulo: "สุขสันต์วันคริสต์มาสและสวัสดีปีใหม่!",
+  nav_texto: "ขอให้ Nexbeat ช่วยให้คุณใกล้ชิดกับคนที่คุณรักที่สุด",
+  nav_ok: "ขอบคุณ!",
 };

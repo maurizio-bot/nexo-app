@@ -855,6 +855,8 @@ export class BleAckSystem {
         this.receivedAcks.delete(first);
       }
       var status = ack.type === 'read_receipt' ? 'read' : 'delivered';
+      // F-21 (dueño 22-12): el ✓✓ de uno mío prueba que el otro está recibiendo: lo anterior a ese que sigue en ✓ se reofrece (ble_sync.js)
+      if (status === 'delivered' && ack.got !== 1 && !nbHit && bnx && typeof this._reofPorAcuse === 'function') { try { this._reofPorAcuse(bnx, ackMsgId); } catch (eRf) {} }
       // 3096: el ✓✓ de un texto que aún va en trozos (lo da el nativo del otro con su app dormida): sin reenvíos rápidos (ver PEER_SAFE_*)
       var osSafe = this.outgoingStreams && this.outgoingStreams.get(ackMsgId);
       if (osSafe && !osSafe.aborted && osSafe.type === 'chat' && !osSafe.peerSafeAt) {

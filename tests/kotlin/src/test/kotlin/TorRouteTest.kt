@@ -58,6 +58,27 @@ class TorRouteTest {
         h.close(); tor.server.close()
     }
 
+    // SEG-L (22-12): el actualizador (y lo que abra una conexión HTTP) con «Usar Tor siempre»: espera a Tor y sale por él, nunca directo
+    @Test fun httpConTorSiempreNuncaDirecto() {
+        val directas = java.util.concurrent.atomic.AtomicInteger()
+        val h = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+        Thread { while (!h.isClosed) try { val c = h.accept(); directas.incrementAndGet(); c.use { x -> val i = x.getInputStream().bufferedReader(); while (i.readLine()?.isNotEmpty() == true) {}; x.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok".toByteArray()) } } catch (e: Exception) {} }.apply { isDaemon = true }.start()
+        val url = "http://127.0.0.1:${h.localPort}/x"
+        try {
+            TorRoute.always = false; TorRoute.proxy = null
+            assertEquals(200, TorRoute.abrir(url, 100).responseCode, "sin Tor siempre: directo, como antes")
+            assertEquals(1, directas.get())
+            TorRoute.always = true
+            assertFailsWith<TorRoute.WaitTor> { TorRoute.abrir(url, 300).responseCode }
+            assertEquals(1, directas.get(), "Tor aún no está: no sale")
+            val tor = FakeTor(); TorRoute.proxy = tor.proxy
+            try { TorRoute.abrir(url, 300).apply { connectTimeout = 3000; readTimeout = 3000 }.responseCode } catch (e: java.io.IOException) { }
+            assertTrue(tor.asked.isNotEmpty(), "pasa por el SOCKS de Tor")
+            assertEquals(1, directas.get(), "y no por fuera")
+            tor.server.close()
+        } finally { TorRoute.always = false; TorRoute.proxy = null; h.close() }
+    }
+
     @Test fun toqueSoloAlEnviador() {
         assertTrue(TorRoute.wakeUrlOk("https://${TorRoute.WAKE_HOST}"))
         assertTrue(TorRoute.wakeUrlOk("https://${TorRoute.WAKE_HOST}/wake"))

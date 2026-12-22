@@ -14,38 +14,58 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
-- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
-- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
-- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
 </es-419>
 <it-IT>
-- Aggiungendo qualcuno che è accanto a te, appare con il suo nome in circa 7 secondi invece di 17.
-- La connessione non salta più continuamente tra Wi-Fi e Bluetooth, nemmeno tornando all'app.
-- Se a un contatto manca la tua chiave, l'app la chiede con pause sempre più lunghe invece di insistere senza sosta.
-- Quando torna internet, la copia in casella e i server vengono ritentati subito.
+- Se un messaggio è rimasto con ✓ e uno più recente è arrivato, il precedente viene rinviato da solo e va al suo posto per orario.
+- Con l'app aperta, non si perde più un messaggio perché un server lo consegna più tardi di un altro.
+- Con internet prestato via Bluetooth, la connessione non si interrompe e riapre più da sola.
+- Dal 24 dicembre al 6 gennaio, aprendo l'app appare una volta un saluto di Natale.
 </it-IT>
 <en-US>
-- When you add someone right next to you, they show up by name in about 7 seconds instead of 17.
-- The connection no longer keeps jumping between Wi-Fi and Bluetooth, including when you come back to the app.
-- If a contact is missing your key, the app asks for it with longer and longer pauses instead of nonstop.
-- When internet comes back, the mailbox copy and servers are retried right away.
+- If a message was stuck on ✓ and a newer one arrived, the older one is sent again by itself and lands in its place by time.
+- With the app open, a message is no longer lost because one server delivers it later than another.
+- With internet shared over Bluetooth, the connection no longer drops and reopens by itself.
+- From December 24 to January 6, a Christmas greeting appears once when you open the app.
 </en-US>
 <pt-BR>
-- Ao adicionar alguém que está ao lado, a pessoa aparece com o nome em cerca de 7 segundos em vez de 17.
-- A conexão não fica mais pulando entre Wi-Fi e Bluetooth, nem ao voltar para o app.
-- Se um contato não tem sua chave, o app a pede com pausas cada vez maiores em vez de insistir sem parar.
-- Quando a internet volta, a cópia na caixa e os servidores são tentados de novo logo.
+- Se uma mensagem ficou em ✓ e uma mais nova chegou, a anterior é reenviada sozinha e entra no lugar certo pela hora.
+- Com o app aberto, uma mensagem não se perde mais porque um servidor a entrega depois de outro.
+- Com internet emprestada por Bluetooth, a conexão não cai e reabre mais sozinha.
+- De 24 de dezembro a 6 de janeiro, ao abrir o app aparece uma vez uma saudação de Natal.
 </pt-BR>
 <fr-FR>
-- En ajoutant quelqu'un juste à côté, il apparaît avec son nom en 7 secondes environ au lieu de 17.
-- La connexion ne saute plus sans arrêt entre Wi-Fi et Bluetooth, même en revenant dans l'app.
-- S'il manque ta clé à un contact, l'app la demande avec des pauses de plus en plus longues au lieu d'insister sans fin.
-- Quand internet revient, la copie en boîte et les serveurs sont réessayés aussitôt.
+- Si un message est resté sur ✓ et qu'un plus récent est arrivé, l'ancien est renvoyé tout seul et se place selon son heure.
+- App ouverte, un message n'est plus perdu parce qu'un serveur le livre plus tard qu'un autre.
+- Avec internet prêté par Bluetooth, la connexion ne se coupe plus toute seule.
+- Du 24 décembre au 6 janvier, un message de Noël s'affiche une fois à l'ouverture.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3661 (22-12-2026)
+- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
+- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
+
+### APK 3659 (22-12-2026)
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
+
+### APK 3654 (22-12-2026)
+- Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
+- Lo mismo con los datos de recuperación de tu cuenta: un teléfono rechazado con «No fue él» sigue rechazado.
+
+### APK 3652 (22-12-2026)
+- Arreglado: a veces, al agregar a alguien pegado a ti, tardaba 17 segundos.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
 
 ### APK 3650 (22-12-2026)
 - Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
