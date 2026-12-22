@@ -167,6 +167,11 @@ const { importSrc } = require('./srcmod');
     // R_n
     const cn = min(); cn.respaldo({ msgId: 'n1', nx: 'nxa', seq: 1 }, t0);
     const sn = racha(cn, 'n1', t0 + T, t0 + T + 3 * HORA, 200);
+    // R_s (F-17 S2): «sin internet o sin token» no publica nada: no gasta el tope por hora (si no, al volver internet la copia al
+    // buzón esperaría hasta 30 min); sigue con la espera creciente de siempre (≤ TECHO_MS + suelo)
+    const cs = min(); cs.respaldo({ msgId: 's1', nx: 'nxa', seq: 1 }, t0);
+    const ss = []; { let t = t0 + T; for (let i = 0; i < 400 && ss.length < 8 && t < t0 + T + 3 * HORA; i++) { if (cs.respaldos(t).some((x) => x.msgId === 's1')) { ss.push(t); cs.respaldoResultado('s1', false, t, false, true); } const nt = cs.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); } }
+    r.R_s_sin_red_no_gasta_tope = ss.length === 8 && ss.every((t, i) => i === 0 || t - ss[i - 1] < CAL.LENTO_MS);
     r.R_n_25s = sn.length >= 2 && en(sn, 25000) <= 2;
     r.R_n_hora = sn.length > CAL.TOPE_HORA && sn[CAL.TOPE_HORA] - sn[CAL.TOPE_HORA - 1] >= CAL.LENTO_MS && en(sn, HORA) <= CAL.TOPE_HORA + 1;
     r.R_n_sigue = sn.length >= CAL.TOPE_HORA + 2 && sn.length <= 3 * (CAL.TOPE_HORA + 2); // sigue saliendo a las 3 h (no se cierra), sin ráfaga
