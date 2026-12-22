@@ -98,6 +98,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     if (ack && ack.outgoingStreams && ack.outgoingStreams.has(msgId)) return true;
     if (ack && ack.preparing && ack.preparing.has(msgId)) return true;
     if (ack && ack._chatPrep && ack._chatPrep.has(msgId)) return true;
+    if (ack && ack._l2Pending && ack._l2Pending.has(msgId)) return true; // F-6: en el canal rápido del Bluetooth, o esperando su turno
     if (this.wifiDirect && this.wifiDirect.out.has(msgId)) return true;
     if (this.caminos && this.caminos.enVuelo(msgId)) return true; // B.2.10: ofrecido por un camino nuevo (Aware, punto de acceso, RFCOMM)
     // 3050 (medición de caminos): subiéndose al buzón de archivos (por un puente son decenas de segundos). Antes el reenvío de

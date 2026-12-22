@@ -34,6 +34,7 @@ var FAIL_PAUSE_MS = 10 * 60000;          // tras un fallo, con ese contacto se v
 // F-6 (22-12): por qué una foto acababa en trozos (~24 s) teniendo los dos el canal: con el canal ocupado (otra foto, o las dos a la vez)
 // iba en trozos por la misma radio y, si el ocupado era el otro, 10 min sin canal con él. Ahora espera su turno, con tope.
 var TURNO_MS = 30000;                    // lo que un archivo espera a que se libere el canal (aquí o en el otro) antes de ir en trozos
+var GATT_CPMS = 17;                      // letras por ms en trozos con un MTU sano (300 KB ≈ 400000 letras ≈ 24 s)
 var MIRA_MS = 5000;                      // ¿puede este teléfono? se vuelve a mirar como mucho cada tanto (Bluetooth apagado o sin permiso al abrir)
 var HOST_BACKSTOP_MS = 30000;            // quien recibe: si el nativo no avisa, se libera solo
 export var ACK_WAIT_MS = 20000;          // T-E1: lo que quien recibe tiene el canal abierto esperando a descifrarlo (nativo: L2_ACK_WAIT_MS)
@@ -135,33 +136,53 @@ export class L2Fast {
   // Resuelve cuando el otro lo tiene; rechaza si hay que ir por el camino de siempre.
   // M10d (03-12): si el canal se cortó YA MANDANDO (no al abrirlo), se reintenta una vez al momento y quien recibe dice cuánto ya tiene
   // ('la' con `have`): sale solo el resto. Antes un archivo cortado al 80 % volvía a empezar, y en trozos a ~17 KB/s.
-  // F-6: primero, su turno; si el otro está ocupado (recibiendo, o mandándonos una a la vez) se suelta el canal un momento y se vuelve a pedir
+  // F-6: primero, su turno; si el otro está ocupado (recibiendo, o mandándonos una a la vez) se suelta el canal un momento y se vuelve a pedir.
+  // Mientras espera está en `cola` (también entre intento e intento) y se puede sacar: `mover` (apareció el Wi-Fi), `sinEnlace`, fallo de ese contacto
   send(deviceId, fileId, data, meta) {
-    var self = this, hasta = Date.now() + TURNO_MS;
+    var self = this, nx = self._nexoOf(deviceId), tope = self._topeMs(deviceId, data.length);
+    var o = { id: fileId, nx: nx, dev: deviceId, chars: data.length, hasta: Date.now() + tope };
     var va = function() {
-      return self._turno(hasta).then(function() { return self._send(deviceId, fileId, data, meta); }).catch(function(e) {
+      return self._turno(o).then(function(ya) { return ya ? undefined : self._send(o.dev, fileId, data, meta, o.corte); }).catch(function(e) {
         if (!e || e.code !== 'L2_OCUPADO' || e.sinTurno) throw e;
+        if (e.corte && !o.corte) { o.corte = true; o.hasta = Date.now() + tope; } // ya mandó una parte: plazo nuevo para seguir desde ahí
         // el de NEXO ID mayor espera más: si se mandan a la vez, no vuelven a chocar
-        var ms = (_nid(self.ble.localNexoId) > self._nexoOf(deviceId) ? 1500 : 300) + Math.floor(Math.random() * 300);
-        if (Date.now() + ms > hasta) throw e;
-        return new Promise(function(r) { setTimeout(r, ms); }).then(va);
+        o.desde = Date.now() + (_nid(self.ble.localNexoId) > nx ? 1500 : 300) + Math.floor(Math.random() * 300);
+        if (o.desde > o.hasta) throw e;
+        return va();
       });
     };
     return va();
   }
-  _turno(hasta) {
+  // Nunca se espera más de lo que tardaría en trozos (a MTU mínimo son decenas de segundos: el tope)
+  _topeMs(deviceId, chars) { return this._minChars(deviceId) < L2P_MIN_CHARS ? TURNO_MS : Math.min(TURNO_MS, Math.round(chars / GATT_CPMS)); }
+  // Resuelve con el canal tomado (o con true: ya se entregó por otro camino, nada que mandar)
+  _turno(o) {
     var self = this;
     return new Promise(function(resolve, reject) {
-      var o = { ok: function() { clearTimeout(tm); resolve(); } };
-      var tm = setTimeout(function() {
-        var i = self.cola.indexOf(o); if (i >= 0) self.cola.splice(i, 1);
-        var e = new Error('canal ocupado'); e.code = 'L2_OCUPADO'; e.sinTurno = true; reject(e);
-      }, Math.max(0, hasta - Date.now()));
-      self.cola.push(o); self._siguiente();
+      o.ok = resolve; o.no = reject;
+      o.tm = setTimeout(function() { self._fuera(o, 'canal ocupado'); }, Math.max(0, o.hasta - Date.now()));
+      if (o.desde) { o.tm2 = setTimeout(function() { self._siguiente(); }, o.desde - Date.now() + 5); self.cola.unshift(o); } else self.cola.push(o); // el que ya tuvo turno, delante
+      self._siguiente();
     });
   }
-  _siguiente() { if (this.busy || this.incoming.size || !this.cola.length) return; this.busy = true; this.cola.shift().ok(); }
+  _quita(o) { var i = this.cola.indexOf(o); clearTimeout(o.tm); clearTimeout(o.tm2); if (i >= 0) this.cola.splice(i, 1); return i >= 0; }
+  _fuera(o, why, dest) { if (!this._quita(o)) return; var e = new Error(why); e.code = 'L2_OCUPADO'; e.sinTurno = true; if (dest) e.dest = dest; o.no(e); }
+  // Le toca al primero que pueda AHORA: lo que valía al ponerse en la cola pudo cambiar (entregado, contacto en pausa, enlace caído o con otra dirección)
+  _siguiente() {
+    var self = this, ack = self.ble && self.ble.ackSystem, o;
+    while (!self.busy && !self.incoming.size && (o = self.cola.find(function(x) { return !(x.desde > Date.now()); }))) {
+      if (ack && typeof ack.isDone === 'function' && ack.isDone(o.id)) { self._quita(o); o.ok(true); continue; }
+      if (o.espero && self.ble._bleReadyFor) o.dev = self.ble._bleReadyFor(o.nx) || '';
+      if (!o.dev || !self.eligible(o.dev, o.chars)) { self._fuera(o, 'ya no puede ir por el canal'); continue; }
+      self.busy = true; self._quita(o); o.ok(false);
+    }
+    self.cola.forEach(function(x) { x.espero = true; });
+  }
   _suelta() { var self = this; self.busy = false; setTimeout(function() { self._siguiente(); }, 0); }
+  // Lo que ESPERA turno de ese contacto (o ese archivo) sale ya por `dest`; lo que ya se está mandando no se toca. Devuelve cuántos
+  mover(sel, dest) { var self = this, l = self.cola.filter(function(o) { return o.nx === sel || o.id === sel; }); l.forEach(function(o) { self._fuera(o, 'sale por ' + dest, dest); }); return l.length; }
+  // Se cayó un Bluetooth: los que esperaban y ya no tienen enlace dejan la espera (los lleva el camino que haya)
+  sinEnlace() { var self = this; self.cola.slice().forEach(function(o) { if (!self.ble._bleReadyFor(o.nx)) self._fuera(o, 'sin enlace'); }); }
 
   _send(deviceId, fileId, data, meta, _retry) {
     var self = this, peer = self._nexoOf(deviceId), offered = false, t0 = Date.now(), accepted = false;
@@ -197,17 +218,17 @@ export class L2Fast {
       _note('ok', { chars: data.length, ms: ms });
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('l2', 'out', Math.round(data.length * 3 / 4), ms, deviceId); } catch (e) {}
     }, function(e) {
-      if (e && e.code === 'L2_OCUPADO') { self._suelta(); throw e; } // no es un fallo del canal: ni se cuenta ni se castiga al contacto
+      if (e && e.code === 'L2_OCUPADO') { e.corte = !!_retry; self._suelta(); throw e; } // no es un fallo del canal: ni se cuenta ni se castiga al contacto
       // M10d: cortado ya mandando y es el primer intento → otra vez al momento (quien recibe guardó lo que llegó)
       if (accepted && !_retry && e && e.code === 'L2_CUT') {
         console.warn('[L2] ' + fileId + ': el canal se cortó mandando (' + (e && e.message) + '): reintento al momento desde lo que ya llegó'); // i18n-ok: registro
         _note('retry', {});
         return self._send(deviceId, fileId, data, meta, true);
       }
-      self._suelta();
       self.stats.failed++;
       if (offered) self._ctl(deviceId, { type: 'lx', id: fileId }).catch(function() {});
-      if (peer) self.failUntil[peer] = Date.now() + FAIL_PAUSE_MS;
+      if (peer) { self.failUntil[peer] = Date.now() + FAIL_PAUSE_MS; self.cola.slice().forEach(function(o) { if (o.nx === peer) self._fuera(o, 'el canal falló con él'); }); } // los suyos, en trozos YA
+      self._suelta();
       console.warn('[L2] ' + fileId + ': ' + (e && e.message) + ' → por el camino de siempre (con ' + (peer || '?') + ' no se prueba en 10 min)');
       _note('fail', { why: String((e && e.message) || 'error').substring(0, 40) });
       throw e;
@@ -239,15 +260,16 @@ export class L2Fast {
     if (!from || self._nexoOf(deviceId) !== from) { no('enlace'); return true; }
     self.busy = true;
     // T-L1: el canal solo acepta a quien traiga este token en la cabecera (va en 'la' por el enlace del contacto)
-    var tk = _token();
+    var tk = _token(), puesto = false;
     _plugin().l2PayloadHost({ transferId: id, size: p.size, token: tk }).then(function(r) {
       if (!r || !(r.psm > 0)) throw new Error('sin canal');
       var timer = setTimeout(function() { if (self.incoming.has(id)) { self._nativeCancel(id); self._free(id); } }, HOST_BACKSTOP_MS + Math.round(p.size / L2_BACKSTOP_BPMS));
-      self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), timer: timer });
+      self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), timer: timer }); puesto = true;
       var la = { type: 'la', id: id, psm: r.psm, tk: tk };
       if (r.have > 0) la.have = r.have; // M10d: lo que ya llegó de un intento cortado
       return self._ctl(deviceId, la);
     }).catch(function(e) {
+      if (puesto && !self.incoming.has(id)) return; // ya terminó (llegó o se canceló): el canal puede ser de otro
       self._nativeCancel(id); self._free(id);
       console.warn('[L2] No puedo recibir ' + id + ' por el canal rápido: ' + (e && e.message));
       no((e && e.message) || 'error');

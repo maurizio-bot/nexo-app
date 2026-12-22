@@ -61,6 +61,9 @@ export const ackFiles = {
   },
   _sendFileBest(deviceId, fileId, data, meta) {
     var self = this, wd = self.ble && self.ble.wifiDirect;
+    // F-6: ya va (o espera turno) por el canal rápido: es ese mismo envío. Si espera y ahora hay Wi-Fi, sale por él (nunca los dos a la vez)
+    var pL2 = self._l2Pending && self._l2Pending.get(fileId);
+    if (pL2 && pL2.nx === _normId(self._resolveNexoId(deviceId))) { if (_isLanDevice(deviceId)) self.ble.l2Fast.mover(fileId, deviceId); return pL2; }
     // #dueño 07-11 (REGLA ÚNICA de caminos, en el ÚNICO embudo por el que pasan TODOS los envíos de archivo): un archivo
     // PESADO (> tope de Bluetooth) nunca se arrastra por Bluetooth si hay algo mejor. Aunque el que llama ya haya resuelto
     // un enlace Bluetooth sin pedir «preferir internet» (p. ej. el reintento de pendientes, _resendPendingMessages, que
@@ -209,7 +212,8 @@ export const ackFiles = {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
       self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));
-    }, function() { self._l2Pending.delete(fileId); return thenBest ? self._sendFileBest(deviceId, fileId, data, meta) : self._sendFileL2OrJS(deviceId, fileId, data, meta); }); // B.2.10: de vuelta aquí (ya probado el canal rápido: el Bluetooth clásico o trozos)
+    }, function(e) { self._l2Pending.delete(fileId); return (e && e.dest) ? self._sendFileBest(e.dest, fileId, data, meta) : thenBest ? self._sendFileBest(deviceId, fileId, data, meta) : self._sendFileL2OrJS(deviceId, fileId, data, meta); }); // B.2.10: de vuelta aquí (ya probado el canal rápido: el Bluetooth clásico o trozos)
+    p.nx = l2._nexoOf(deviceId);
     (self._l2Pending || (self._l2Pending = new Map())).set(fileId, p);
     return p;
   },
@@ -541,7 +545,9 @@ export const ackFiles = {
   // lo de Jump/puente ni los respaldos Fénix; por internet, con las mismas reglas que _sendFileBest). Devuelve cuántos salieron.
   _upgradeQueued(nx, lanOk, why) {
     var self = this, ble = self.ble, net = ble && ble.net, moved = 0;
-    if (!self._fileStartQueue || !self._fileStartQueue.size) return 0;
+    // F-6: también lo que espera turno en el canal rápido (solo al Wi-Fi: internet no le gana al canal, y si no le toca vuelve a esta cola)
+    if (lanOk && ble.l2Fast) moved += ble.l2Fast.mover(nx, 'lan:' + nx);
+    if (!self._fileStartQueue || !self._fileStartQueue.size) return moved;
     Array.from(self._fileStartQueue.entries()).forEach(function(kv) {
       var id = kv[0], it = kv[1], len = String(it.data || '').length;
       if (_isNetDevice(it.deviceId) || _isLanDevice(it.deviceId)) return;
