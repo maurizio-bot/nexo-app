@@ -1009,7 +1009,7 @@ class NativePhone {
   _what(info) {
     if (NativePhone._oculta === undefined) NativePhone._oculta = /AvisoTexto\.oculto\(/.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/PluginBackground.kt'), 'utf8').split('fun NexoBlePlugin.notifyOnly(')[1] || '').split('\n}')[0]);
     const chat = info.group && this._groupName(info.group) ? info.group : String(info.from || '').toLowerCase(), a = this.avisos;
-    if (NativePhone._oculta && (!a || a.all || a.hid.has(chat))) return '';
+    if (NativePhone._oculta && (!a || a.all || (chat ? a.hid.has(chat) : a.hid.size > 0))) return '';
     return NativePhone.whatText(info.what);
   }
   static whatText(w) { return ({ image: '📷 Foto', video: '🎥 Vídeo', audio: '🎤 Nota de voz', call: '📞 Llamada entrante', text: '' })[w] ?? '📎 Archivo'; }

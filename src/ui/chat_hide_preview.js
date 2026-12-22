@@ -2,18 +2,29 @@
 // («Mensaje nuevo», sin vista previa); los demás chats no cambian. Se guarda por NEXO ID en el mismo almacén que los fijados
 // (archivo del vault vía plugin). El interruptor global (bloqueo de la app) sigue mandando: ver main.js → hidePreview.
 import { storeGuard } from '../vault/carga_segura.js';
+import { lockEnabled } from './app_lock.js';
 export var HIDE_PREVIEW_FILE = 'nexo_hide_preview.json';
 var _set = null;
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _all() { if (!_set) _set = new Set(); return _set; }
 
+// F-72: los avisos que pone la parte nativa (app congelada o cerrada) cumplen lo mismo (AvisoTexto.kt). Se le da al cambiar y al arrancar,
+// cuando ya se leyeron las dos cosas (esta lista y el bloqueo de la app): antes vale lo que ella tiene guardado.
+var _bloqueoLeido = false;
+function _pushNative() {
+  var p = _plugin();
+  if (!p || typeof p.setMutedChats !== 'function' || !_bloqueoLeido || !_guard || !_guard.ok) return;
+  try { Promise.resolve(p.setMutedChats({ avisos: { all: lockEnabled(), hid: Array.from(_all()) } })).catch(function() {}); } catch (e) {}
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:lock:prefs', function() { _bloqueoLeido = true; _pushNative(); });
+
 export function isPreviewHidden(chatId) { var id = _n(chatId); return !!id && _all().has(id); }
 
 export function setPreviewHidden(chatId, on) {
   var id = _n(chatId); if (!id) return false;
   if (on) _all().add(id); else _all().delete(id);
-  _save();
+  _save(); _pushNative();
   return !!on;
 }
 var _guard = null; // S-28: sin poder leerlo no se escribe encima (vault/carga_segura.js)
@@ -31,7 +42,7 @@ export function loadHidePreview() {
   var p = _plugin();
   if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
   try {
-    return _g().load(p, function(d) { if (d && Array.isArray(d.hidden)) d.hidden.forEach(function(x) { _all().add(_n(x)); }); });
+    return _g().load(p, function(d) { if (d && Array.isArray(d.hidden)) d.hidden.forEach(function(x) { _all().add(_n(x)); }); _pushNative(); });
   } catch (e) { return Promise.resolve(); }
 }
 export function _resetForTest() { _set = null; _guard = null; }
