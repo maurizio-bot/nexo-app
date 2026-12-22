@@ -1,4 +1,4 @@
-import { lateTs, vencido24h } from '../core/late_ts.js'; import { histCampos } from '../core/firma_forma.js'; // F-11a, F-11c · SEG-F
+import { lateTs, vencido24h } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado } from '../core/firma_forma.js'; // F-11a, F-11c · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -562,9 +562,9 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing);
   }
-  var ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
+  var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
-    var merged = Object.assign({}, existing, normalized);
+    merged = Object.assign({}, existing, normalized);
     // 3183 (dueño 17-11, el vivo arriba): la hora de un mensaje es la de su PRIMERA llegada. Un reenvío del mismo mensaje (el
     // otro no se enteró de la confirmación, un desatasco) no lo pasa al final del chat ni cuenta como mensaje nuevo en la lista.
     if (existing.timestamp > 0) merged.timestamp = existing.timestamp;
@@ -601,7 +601,7 @@ async function _appendMessageNow(cid, message) {
     messages[existingIdx] = merged;
   }
   else { messages.push(normalized); _usageNote('msg', cid, normalized); }
-  _persistMessages(cid, messages, !existing);
+  sinFirmaSiEditado(merged || normalized); _persistMessages(cid, messages, !existing); // SEG-F
   if (early) {
     var ev = Object.assign({ cid: cid, msgId: msgId }, early);
     setTimeout(function() { try { window.dispatchEvent(new CustomEvent('nexo:vault:earlyActs', { detail: ev })); } catch (e) {} }, 0);
@@ -817,7 +817,7 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
     var c = _editedContent(m.content || '', newText);
     var upd = { content: c, text: c, edited: true };
     if (ts) upd.editTs = ts;
-    messages[idx] = Object.assign({}, m, upd); delete messages[idx].gf; delete messages[idx].histOk; // SEG-F: la firma era del texto de antes
+    messages[idx] = sinFirmaSiEditado(Object.assign({}, m, upd)); // SEG-F
     _persistMessages(cid, messages);
     return true;
   });

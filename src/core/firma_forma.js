@@ -7,3 +7,5 @@ export function histCampos(m, n) {
   if (m.hist && /^nx[0-9a-z]{8}$/.test(String(m.histBy || ''))) { n.hist = 1; n.histBy = String(m.histBy); if (m.histOk === 1) n.histOk = 1; }
   var gf = grpFirmaForma(m.gf); if (gf) n.gf = gf;
 }
+/** La firma era del texto de antes: un mensaje editado no la conserva. */
+export function sinFirmaSiEditado(m) { if (m.edited) { delete m.gf; delete m.histOk; } return m; }
