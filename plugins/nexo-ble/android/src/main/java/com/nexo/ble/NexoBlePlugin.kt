@@ -475,7 +475,7 @@ class NexoBlePlugin : Plugin() {
         bgTakeover?.let { mainHandler.removeCallbacks(it) }; bgTakeover = null
         try { if (netBgShared?.running != true) wifiLockHold(false) } catch (e: Exception) { }
         lightStop()
-        if (live === this) live = null
+        if (live === this) live = null; trozosAlVolver() // F-37: lo de la app dormida era de esta ventana
         BleService.pipVideo = false // 3277: sin ventana no hay videollamada que pasar a la miniatura
         unwatchDefaultNetwork() // 3085
         activeChatNx = "" // 3172: con la app cerrada no hay chat abierto: lo que llegue (Bluetooth o internet) avisa siempre

@@ -124,9 +124,9 @@ internal fun NexoBlePlugin.frozenKeep(deviceId: String, json: String, info: BgIn
 
 // 3333: la app vuelve al primer plano: lo guardado mientras estaba congelada se le entrega (lo repetido lo descarta el cifrado)
 internal fun NexoBlePlugin.frozenDeliver() {
+    trozosAlVolver() // F-37: antes de mirar si hay algo guardado, para no dejar nada detrás
     if (!frozenKept || closedMode) return
     frozenKept = false
-    trozosAlVolver() // F-37
     val list = try { inbox().drain() } catch (e: Exception) { emptyList() }
     if (list.isEmpty()) return
     remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")

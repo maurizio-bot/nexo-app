@@ -77,11 +77,16 @@ class TrozosBt(
 
     private fun <V> acota(m: LinkedHashMap<String, V>, max: Int) { while (m.size > max) m.remove(m.keys.first()) }
 
+    private var cerrado = false
+    /** La app va a recoger el buzón: espera a lo que se esté guardando y desde aquí ni guarda ni confirma nada (se quedaría en disco sin que nadie lo recoja). */
+    @Synchronized fun cierra() { cerrado = true; abiertos.clear() }
+
     /**
      * Un trozo que llega por [link]. [info] = lo que dice BgInbox.classify del trozo 0 (con el sello ya comprobado: [sello] true), o null.
      * Devuelve true si lo recibió (o lo contestó) y false si no es suyo: sigue el camino de siempre (solo aviso, o nada).
      */
     @Synchronized fun llega(link: String, json: String, info: BgInbox.Info?, sello: Boolean): Boolean {
+        if (cerrado) return false
         val o = try { JSONObject(json) } catch (e: Throwable) { return false }
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
         if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO || o.optString("dt").isNotEmpty()) return false
@@ -108,10 +113,14 @@ class TrozosBt(
         if (e == null) {
             hechos[m]?.let { if (it == n) ba(link, m, it, null) }
             // falta el primero (el proceso murió, o se perdió): se pide; con él se sabe de quién es y se retoma lo guardado
-            if (!hechos.containsKey(m) && !fuera.containsKey(m) && now() - (pedidoAt[m] ?: 0L) > HUECOS_MS) { pedidoAt[m] = now(); acota(pedidoAt, 100); nack(link, m, "0") }
+            if (!hechos.containsKey(m) && !fuera.containsKey(m)) pidePrimero(link, m)
             return true
         }
-        if (e.link != link || e.a != a || e.n != n) return true
+        if (e.link != link || e.a != a || e.n != n) {
+            // sigue por otro enlace, o es un intento nuevo cuyo primer trozo se perdió: con el anterior callado, se pide el primero por aquí
+            if (now() - e.oido > HUECOS_MS) pidePrimero(link, m)
+            return true
+        }
         e.oido = now()
         if (o.has("k") && o.optString("k") != suma(o)) { nack(link, m, "$i"); return true }
         if (!e.tiene(i)) e.cola[i] = json
@@ -120,6 +129,10 @@ class TrozosBt(
         return true
     }
 
+    private fun pidePrimero(link: String, m: String) {
+        if (now() - (pedidoAt[m] ?: 0L) <= HUECOS_MS) return
+        pedidoAt[m] = now(); acota(pedidoAt, 100); nack(link, m, "0")
+    }
     // El primer trozo no se aceptó (no cabe, sin sello, bloqueado): los demás se dejan pasar sin pedir nada
     private fun noCupo(m: String) { fuera[m] = true; acota(fuera, 100) }
 

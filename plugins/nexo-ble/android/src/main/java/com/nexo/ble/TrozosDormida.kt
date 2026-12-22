@@ -52,3 +52,24 @@ class TrozosDormida(
     }
     private fun suelta() { cola.clear(); pesa = 0 }
 }
+
+/** Lo que atiende los trozos es de UNA instancia del plugin (la de la vieja se quedaría con sus enlaces y su web ya cerrados). */
+class PorDueno<T : Any> {
+    private var dueno: Any? = null; private var valor: T? = null
+    @Synchronized fun de(d: Any, crea: () -> T): T {
+        valor?.let { if (dueno === d) return it }
+        return crea().also { dueno = d; valor = it }
+    }
+    /** Lo olvida y lo devuelve (para cerrarlo). */
+    @Synchronized fun suelta(): T? = valor.also { valor = null; dueno = null }
+}
+
+/** Los plazos de los trozos, en su propio hilo: guardarlos espera al disco (fsync) y en el principal congelaría la app. Se crea al usarse. */
+class HiloTrozos {
+    private val ex by lazy {
+        java.util.concurrent.ScheduledThreadPoolExecutor(1) { r -> Thread(r, "nexo-trozos").apply { isDaemon = true } }.apply {
+            setKeepAliveTime(30, java.util.concurrent.TimeUnit.SECONDS); allowCoreThreadTimeOut(true)
+        }
+    }
+    fun luego(ms: Long, f: () -> Unit) { ex.schedule({ try { f() } catch (e: Throwable) { } }, ms, java.util.concurrent.TimeUnit.MILLISECONDS) }
+}
