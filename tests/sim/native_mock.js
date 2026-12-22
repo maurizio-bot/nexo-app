@@ -914,16 +914,21 @@ class NativePhone {
   }
   // MsgNotifier.message + UnreadBook (Kotlin): un aviso por chat; el mismo msgId no avisa dos veces; si ya se avisó en
   // otro chat (el nativo, con quien lo manda) pasa a este (el grupo). flags: { closed, bg }
+  _esta(s, mid, de) { return !!s && (de ? s.has(de + '|' + mid) || s.has(mid) : [...s].some((x) => x === mid || x.endsWith('|' + mid))); } // SeenMsgs.esta
+  _esNx(c) { return String(c).length === 10 && String(c).startsWith('nx'); }
+  _esDe(mid, from) { const c = this.msgChat && this.msgChat.get(String(mid)); return !!c && (!from || !this._esNx(c) || c === String(from || '').toLowerCase()); } // UnreadBook.esDe
   _postNotif(chatId, name, msgId, text, flags) {
     const id = String(chatId || '').toLowerCase(), mid = String(msgId);
     // Kotlin 3008 (SeenMsgs + MsgNotifier.message dedupe): los avisos que da el NATIVO (app cerrada o en segundo plano) no avisan
     // de un mensaje que el teléfono ya tiene (reenvío); todos los ids avisados quedan apuntados
     if (!this.seenMsgs) this.seenMsgs = new Set();
-    if (flags && (flags.bg || flags.closed) && this.seenMsgs.has(mid) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
-    if (!this.opts.noSeenMsgs) this.seenMsgs.add(mid);
+    // SEG-M5b (Kotlin SeenMsgs.clave): por remitente; lo anotado sin él (de antes) sigue valiendo
+    const de = String((flags && flags.from) || (/^gr|^nexo_jump$/.test(id) ? '' : id)).toLowerCase(), sinDe = /^gr/.test(id) && !(flags && flags.from);
+    if (flags && (flags.bg || flags.closed) && this._esta(this.seenMsgs, mid, de) && !this.opts.noSeenMsgs) { this.seenSkips = (this.seenSkips || 0) + 1; const o = this.notifications.get(id); return o ? o.base + o.ids.size : 0; }
+    if (!this.opts.noSeenMsgs && !sinDe) this.seenMsgs.add(de ? de + '|' + mid : mid);
     if (!this.msgChat) this.msgChat = new Map();
     const prev = this.msgChat.get(mid);
-    if (prev && prev !== id) {
+    if (prev && prev !== id && !(this._esNx(prev) && this._esNx(id))) { // UnreadBook: dos contactos con el mismo id son dos mensajes
       const o = this.notifications.get(prev);
       if (o && o.ids.delete(mid) && o.base + o.ids.size <= 0) this.notifications.delete(prev);
     }
@@ -992,8 +997,8 @@ class NativePhone {
   _notifyMsg(info, flags) {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
-    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', flags);
-    else this._postNotif(info.from, who, info.msgId, this._textoAviso(info), flags);
+    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', Object.assign({}, flags, { from: info.from }));
+    else this._postNotif(info.from, who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
   }
   // D-8 (Kotlin AvisoLector en notifyMessage): el texto del mensaje, si se puede abrir y su chat no lo oculta. Se lee del Kotlin, como _what
   _textoAviso(info) {
@@ -1135,7 +1140,7 @@ class NativePhone {
     if (info.call || info.what === 'call') { this._callVia(info, fromAddress, lanNx); if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
     this._uptimeTimeout(() => {
       // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
-      const seen = !!(this.msgChat && this.msgChat.has(String(info.msgId))), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(String(info.msgId))) && !process.env.NEXO_OLD_BGONLY;
+      const cl = (info.from ? String(info.from).toLowerCase() + '|' : '') + info.msgId, seen = this._esDe(info.msgId, info.from), soloAviso = seen && this._esta(this.bgOnlyIds, String(info.msgId), String(info.from || '').toLowerCase()) && !process.env.NEXO_OLD_BGONLY;
       if (this.appActive !== false || this.closedMode || (seen && !(soloAviso && info.kind === 'MESSAGE'))) return;
       if (info.kind === 'MESSAGE') {
         if (!silent && !seen) this._notifyMsg(info, { bg: true });
@@ -1147,9 +1152,9 @@ class NativePhone {
       }
       else if (silent) { /* 3086: chat abierto en un parpadeo: sin aviso */ }
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
-      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true }); }
-      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true });
-      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(String(info.msgId));
+      else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true, from: info.from }); }
+      else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true, from: info.from });
+      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(cl);
     }, 4000);
   }
   // #87 (C1, 2777): confirmación de ENTREGA firmada al emisor (el mensaje ya está a salvo aquí). La usan el modo cerrado
@@ -1378,7 +1383,7 @@ class NativePhone {
     if (!this.bgInbox) this.bgInbox = [];
     const notify = (text) => {
       if (info.quiet) return;
-      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true });
+      this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, text, { closed: true, from: info.from });
     };
     if (info.kind === 'MESSAGE') {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
@@ -1390,7 +1395,7 @@ class NativePhone {
     } else if (info.kind === 'RECEIPT') this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
     else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') { this._callVia(info, fromAddress, null); this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
-    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true }); }
+    else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true, from: info.from }); }
     else if (info.kind === 'NOTIFY_ONLY') notify(this._what(info));
   }
 
@@ -2591,7 +2596,8 @@ class NativePhone {
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita
       dropMsgNotification: wrap('dropMsgNotification', (c, a) => {
-        const mid = String((a && a.msgId) || ''); if (!self.seenMsgs) self.seenMsgs = new Set(); if (mid) self.seenMsgs.add(mid);
+        const mid = String((a && a.msgId) || ''); if (!self.seenMsgs) self.seenMsgs = new Set(); const df = String((a && a.from) || '').toLowerCase(); if (mid) self.seenMsgs.add(df ? df + '|' + mid : mid);
+        if (df && !self._esDe(mid, df)) return c.resolve({ dropped: false });
         const prev = self.msgChat && self.msgChat.get(mid); let dropped = false;
         if (prev) { self.msgChat.delete(mid); const o = self.notifications.get(prev); if (o && o.ids.delete(mid)) { dropped = true; if (o.base + o.ids.size <= 0) self.notifications.delete(prev); self.notifLog.push({ t: Date.now(), chatId: prev, drop: true, msgId: mid }); } }
         c.resolve({ dropped });

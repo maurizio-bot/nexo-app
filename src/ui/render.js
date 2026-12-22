@@ -10,7 +10,7 @@ import { _buildFileCard, _ensureVideoThumb, _openFullscreenMedia } from './file_
 import { registerViewerSource } from './media_swipe.js';   // 3159: deslizar entre las fotos y vídeos del chat en el visor
 import { _canUpgradeStatus, _chatKind, _getCurrentContactId, _getDomMessageStatus, _normId } from './chat_format.js';
 import { _clearMessageContainer } from './chat_nav.js';
-import { rxGuarda, rxFallo } from './rx_disco.js'; import { _editedMark, _lateMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
+import { idEnPantalla, anotaDibujado } from '../core/id_autor.js'; import { rxGuarda, rxFallo } from './rx_disco.js'; import { _editedMark, _lateMark, _fillTextBubble, _renderReactions, _renderedMessageIds, _replyQuoteEl, _validRp } from './chat_actions.js';
 import { starMark } from './chat_star.js'; // 3219: la estrellita de un mensaje destacado
 import { _fmtTime } from './file_tools.js';
 import { _msgContactMap } from './chat_state.js';
@@ -292,6 +292,10 @@ export function _renderMessage(msg, skipSave) {
     if (msg.hidden) return; // v9.9.45: acciones del chat (eliminar para todos) guardadas para reenviarse
     // Ronda 2758: las copias propias de acciones y de mensajes de grupo tampoco (guardadas antes sin la marca)
     if (msg._own && typeof msg.content === 'string' && /^\{"type":"nexo_(act|grp)"/.test(msg.content)) return;
+    // SEG-M5b: lo de otro chat se guarda sin marcar su id como dibujado en este; y si en este el id ya es de otro, va con el suyo de aquí
+    var rCid = msg._own ? '' : _normId(msg.groupId || msg.senderNexoId || msg.from || msg.sender || ''), rAct = _normId(_getCurrentContactId() || '');
+    if (rCid && rCid !== rAct) { if (!skipSave) _saveMessageToStorage(msg); return; }
+    if (msgIdDedup && !msg._own && !skipSave) msgIdDedup = idEnPantalla(msg, msgIdDedup, rCid);
     if (msgIdDedup && _renderedMessageIds.has(msgIdDedup)) {
       // Fase D (2972): la burbuja de un marcador de cita («esperando el archivo») se reemplaza cuando llega el archivo de verdad
       var citaCard = (msg.attachmentPayload || (typeof msg.content === 'string' && msg.content.indexOf('"cita"') < 0)) ? document.querySelector('.message[data-msg-id="' + msgIdDedup + '"] .file-attachment[data-cita="1"]') : null;
@@ -300,29 +304,17 @@ export function _renderMessage(msg, skipSave) {
       else {
         if (msg.status) _updateMessageStatus(msgIdDedup, msg.status);
         // S1 (ble_sync.js): la sincronía lo pidió porque NO está guardado (se perdió con la app abierta): se guarda aunque ya se dibujó
-        try { var saS = window.bleInterface && window.bleInterface.ackSystem; if (!skipSave && !msg._own && (rxFallo(msgIdDedup) || (saS && saS.syncPlaceIncoming && saS.syncPlaceIncoming(msgIdDedup)))) _saveMessageToStorage(msg); } catch (e) {}
+        try { var saS = window.bleInterface && window.bleInterface.ackSystem; if (!skipSave && !msg._own && (rxFallo(msgIdDedup, null, msg.senderNexoId || rCid) || (saS && saS.syncPlaceIncoming && saS.syncPlaceIncoming(msgIdDedup)))) _saveMessageToStorage(msg); } catch (e) {}
         return;
       }
     }
-    if (msgIdDedup) _renderedMessageIds.add(msgIdDedup);
+    if (msgIdDedup) { _renderedMessageIds.add(msgIdDedup); anotaDibujado(msg, msgIdDedup); }
 
     if (msg.type === 'ack' || msg.ackType || (msg.content && typeof msg.content === 'string' && msg.content.indexOf('"type":"ack"') !== -1)) {
       console.warn('[MAIN] ACK filtrado en renderMessage:', msg.msgId || msg.messageId || msg.id || '');
       return;
     }
-    if (!msg._own) {
-      var activeId = _getCurrentContactId();
-      // Ronda 2758: un mensaje de grupo va al chat del grupo
-      var senderId = msg.groupId || msg.senderNexoId || msg.from || msg.sender || '';
-      if (activeId && senderId && _normId(activeId) !== _normId(senderId)) {
-        if (!skipSave) _saveMessageToStorage(msg);
-        return;
-      }
-      if (!activeId) {
-        if (!skipSave) _saveMessageToStorage(msg);
-        return;
-      }
-    }
+    if (!msg._own && !rAct) { if (!skipSave) _saveMessageToStorage(msg); return; } // (lo de otro chat, arriba)
     var container = document.getElementById('messages-container');
     if (!container) { if (!skipSave) _saveMessageToStorage(msg); return; } // 02-12: sin contenedor tampoco se pierde
     var msgId = msg.msgId || msg.messageId || msg.id || '';

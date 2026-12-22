@@ -21,12 +21,12 @@ const { importSrc } = require('./srcmod');
   self._blobPointerReceived('net:nxaaaaaaaa', 'nxaaaaaaaa', 'msg_audio_1', { attachmentType: 'audio', ptr, meta: { mime: 'audio/mp4' } }, { timestamp: 1 }, null, null);
   const first = ev[0] || {};
   r.aviso_al_momento = first.direction === 'in' && first.fileId === 'msg_audio_1' && first.senderNexoId === 'nxaaaaaaaa' && first.fileType === 'audio' && first.status === 'receiving' && first.percent === 0;
-  r.encolado = runs === 1 && self._blobIn.has('msg_audio_1');
+  r.encolado = runs === 1 && self._blobIn.has('nxaaaaaaaa|msg_audio_1');
   // de grupo: el chat del aviso es el del grupo
   self._blobPointerReceived('net:nxbbbbbbbb', 'nxbbbbbbbb', 'msg_g_1', { attachmentType: 'image', ptr, meta: {} }, { timestamp: 1 }, null, { g: 'grpzzzz', t: 'nexo_grp' });
   r.grupo_en_su_chat = (ev[1] || {}).senderNexoId === 'grpzzzz';
   // progreso y final: _blobProgress con 'done' quita la burbuja
-  const j = self._blobIn.get('msg_audio_1');
+  const j = self._blobIn.get('nxaaaaaaaa|msg_audio_1');
   self._blobProgress(j, 50, 'receiving'); self._blobProgress(j, 100, 'done');
   r.progreso_y_fin = ev[2].percent === 50 && ev[3].status === 'done';
   // la burbuja del chat se quita con 'done' (render.js)

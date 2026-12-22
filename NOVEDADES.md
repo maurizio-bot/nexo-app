@@ -37,6 +37,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3688 (22-12-2026)
+- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
+- Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
+- Al borrar una foto recibida se borra también su miniatura.
+
 ### APK 3686 (22-12-2026)
 - Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.
 - Fotos, notas de voz y archivos llegan por Bluetooth con la app dormida o cerrada, y por Wi-Fi local con la app dormida.

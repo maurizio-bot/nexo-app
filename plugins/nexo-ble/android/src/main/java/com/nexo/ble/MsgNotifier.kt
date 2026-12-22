@@ -249,9 +249,11 @@ class MsgNotifier(private val ctx: Context) {
 
     // 3008: dedupe = true en los avisos que da el NATIVO con la app cerrada (internet/Bluetooth): si el mensaje ya estaba en el
     // teléfono (SeenMsgs), es un reenvío de algo que ya llegó → sin aviso. Los que pide la app (notifyMessage) ya vienen filtrados.
-    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false): Int {
-        if (dedupe && SeenMsgs.has(ctx, msgId)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
-        try { SeenMsgs.add(ctx, listOf(msgId)) } catch (e: Exception) { }
+    fun message(chatId: String, name: String, msgId: String, text: String, dedupe: Boolean = false, from: String = ""): Int {
+        if (dedupe && SeenMsgs.has(ctx, msgId, from)) { Log.i(TAG, "Sin aviso: el mensaje ya estaba en el teléfono (reenvío)"); return book.get(chatId)?.count ?: 0 }
+        // SEG-M5b: con quien lo manda; un aviso de la app para un grupo no lo trae (la app ya lo anotó: markMsgsSeen)
+        val de = from.ifEmpty { if (chatId == "nexo_jump") "" else chatId }
+        if (from.isNotEmpty() || !chatId.startsWith("gr", true)) try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(de, msgId))) } catch (e: Exception) { }
         // Ronda 2760: si ya se avisó en otro chat (el nativo, con quien lo manda), pasa a este (el grupo)
         book.takeFromOthers(chatId, msgId).forEach { other ->
             if (book.get(other) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(other)) } catch (e: Exception) { }
@@ -438,9 +440,10 @@ class MsgNotifier(private val ctx: Context) {
     // 06-12: la app dice que este msgId no era un mensaje (control/oculto, ya descifrado): no vuelve a avisar (SeenMsgs: el aviso que
     // el nativo da a los 4 s con el JS dormido tampoco sale) y se quita de su chat: sin mensajes que mostrar, el aviso se va; si
     // quedan otros, se actualiza sin sonar. true si había aviso de ese msgId.
-    fun drop(msgId: String): Boolean {
+    fun drop(msgId: String, from: String = ""): Boolean {
         if (msgId.isEmpty()) return false
-        try { SeenMsgs.add(ctx, listOf(msgId)) } catch (e: Exception) { }
+        try { SeenMsgs.add(ctx, listOf(SeenMsgs.clave(from, msgId))) } catch (e: Exception) { }
+        if (from.isNotEmpty() && !book.esDe(msgId, from)) return false
         val chat = book.drop(msgId) ?: return false
         if (book.get(chat) == null) try { NotificationManagerCompat.from(ctx).cancel(notifId(chat)) } catch (e: Exception) { }
         else post(chat, alert = false)

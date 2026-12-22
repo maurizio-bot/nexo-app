@@ -311,7 +311,7 @@ export function _resumeHdTransfers(cid) {
 // 3163: un vídeo «ver una vez» conserva la marca con el HD (vaultReplaceAttachment mezcla la meta); si ya se ABRIÓ, el HD que llega
 // tarde se tira (no se guarda: no revive), y un HD «ver una vez» sin su previa no se guarda como vídeo (se vio o se borró)
 // rxId (S-29): el id con que llegó el HD; su ✓✓ espera a que esté en el disco
-export function _applyHdUpgrade(cid, msgId, payload, meta, rxId) {
+export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
   var mime = (meta.mime || 'video/webm').split(';')[0];
   var chat = cid, bi = window.bleInterface;
   var p = (isGroupWire(msgId) ? videoGroupChatOf(cid, msgId) : Promise.resolve(null)).then(function(gid) {
@@ -333,7 +333,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId) {
     _swapVideoInBubble(msgId, payload, mime);
     _setHdBadge(msgId, 'HD');
   });
-  if (rxId && bi) rxApunta(bi, rxId, p.then(function() { return window.vaultMessagesDurable(chat, msgId); }));
+  if (rxId && bi) rxApunta(bi, rxId, p.then(function() { return window.vaultMessagesDurable(chat, msgId); }), de);
   else p.catch(function() {});
 }
 

@@ -1,6 +1,7 @@
 // S-29 (22-12): el ✓✓ de lo recibido sale cuando está en el disco, venga por el camino que venga. Lo que se guarda al dibujarlo (render.js: textos por
 // trozos y archivos) se apunta aquí, en el mismo registro que usa ble_receive (_rxDurable: id → promesa de true/false), y quien confirma espera.
 
+import { rxClave, idxDe } from '../core/id_autor.js';
 import { vaultSyncTombs, vaultFlushAll } from '../vault/vault_manager.js';
 import { rxSavesPending } from './ble_helpers.js';
 
@@ -17,41 +18,43 @@ export function rxGuarda(cid, msg, p) {
   p = Promise.resolve(p);
   var bi = typeof window !== 'undefined' ? window.bleInterface : null, id = msg && (msg.msgId || msg.messageId);
   if (!bi || !id || msg._own) { p.catch(function() {}); return; }
-  if (bi._rxDurable && bi._rxDurable.has(id)) { p.catch(function() {}); return; }
+  var de = msg.senderNexoId || msg.from || msg.sender || cid;
+  if (bi._rxDurable && bi._rxDurable.has(rxClave(de, id))) { p.catch(function() {}); return; }
   rxApunta(bi, id, p.then(function(saved) {
-    return saved == null ? true : _durable(cid, id); // null: rechazado a propósito (forma de protocolo): se confirma como siempre
-  }));
+    return saved == null ? true : _durable(cid, saved.msgId || id); // null: rechazado a propósito (forma de protocolo): se confirma como siempre
+  }), de);
 }
 /** p: promesa de true cuando id esté en el disco. */
-export function rxApunta(bi, id, p) {
-  var m = bi._rxDurable || (bi._rxDurable = new Map());
-  if (bi._rxFallo) bi._rxFallo.delete(id); // se está guardando otra vez
+export function rxApunta(bi, id, p, de) {
+  var m = bi._rxDurable || (bi._rxDurable = new Map()), k = rxClave(de, id);
+  if (bi._rxFallo) bi._rxFallo.delete(k); // se está guardando otra vez
   var q = p.then(function(ok) { return ok === true; }, function() { return false; });
-  m.set(id, q);
-  q.then(function(ok) { if (m.get(id) === q) m.delete(id); rxMarca(bi, id, ok); });
+  m.set(k, q);
+  q.then(function(ok) { if (m.get(k) === q) m.delete(k); rxMarca(bi, id, ok, de); });
 }
 /** Resultado de guardar id. Si falló: el reenvío entra como nuevo, y se guarda aunque su burbuja ya esté dibujada (render.js mira rxFallo). */
-export function rxMarca(bi, id, ok) {
-  if (ok) { if (bi._rxFallo) bi._rxFallo.delete(id); return; }
-  (bi._rxFallo || (bi._rxFallo = new Set())).add(id); bi._rxFallos = (bi._rxFallos || 0) + 1;
-  if (bi._receivedMessageIds) bi._receivedMessageIds.delete(id);
+export function rxMarca(bi, id, ok, de) {
+  var k = rxClave(de, id);
+  if (ok) { if (bi._rxFallo) bi._rxFallo.delete(k); return; }
+  (bi._rxFallo || (bi._rxFallo = new Set())).add(k); bi._rxFallos = (bi._rxFallos || 0) + 1;
+  if (bi._receivedMessageIds) bi._receivedMessageIds.delete(k);
   console.warn('[ACK] ' + id + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
 }
-export function rxFallo(id, bi) {
+export function rxFallo(id, bi, de) {
   bi = bi || (typeof window !== 'undefined' ? window.bleInterface : null);
-  return !!(id && bi && bi._rxFallo && bi._rxFallo.has(id));
+  return !!(id && bi && bi._rxFallo && bi._rxFallo.has(rxClave(de, id)));
 }
 /** done(true) cuando id esté en el disco (o ya, si no es algo que se guarde); done(false) si no se pudo: sin ✓✓, y el reenvío entra como nuevo. */
-export function rxTrasGuardar(bi, id, done) {
+export function rxTrasGuardar(bi, id, done, de) {
   _atendido(bi, id);
   if (typeof done !== 'function') return;
-  var w = bi && bi._rxDurable && bi._rxDurable.get(id);
+  var k = rxClave(de, id), w = bi && bi._rxDurable && bi._rxDurable.get(k);
   if (!w) {
-    var j = bi && bi._blobIn && bi._blobIn.get(id);
+    var j = bi && bi._blobIn && bi._blobIn.get(k);
     if (j) { rxTandaEspera(bi, j.enDisco); j.hechos.push(done); return; } // solo llegó el puntero: cuando su archivo esté bajado y guardado
-    if (_retenido(bi, id)) { rxTandaPunto(bi, id); done(false); return; } // retenido (su clave cambió): solo en memoria, o ya ni eso (había más de 50)
-    if (rxFallo(id, bi)) { done(false); return; }
-    _protNota(id); done(true); return;
+    if (_retenido(bi, id, k)) { rxTandaPunto(bi, id); done(false); return; } // retenido (su clave cambió): solo en memoria, o ya ni eso (había más de 50)
+    if (rxFallo(id, bi, de)) { done(false); return; }
+    _protNota(k); done(true); return;
   }
   w.then(done);
 }
@@ -60,21 +63,23 @@ export function rxTrasGuardar(bi, id, done) {
 export function rxSiLoTengo(bi, from, id, done) {
   _atendido(bi, id);
   if (typeof done !== 'function') return;
-  if (bi && ((bi._rxDurable && bi._rxDurable.has(id)) || (bi._blobIn && bi._blobIn.has(id)) || _retenido(bi, id))) { rxTrasGuardar(bi, id, done); return; }
-  if (_protL().indexOf(id) >= 0) { done(true); return; }
+  var rk = rxClave(from, id);
+  if (bi && ((bi._rxDurable && bi._rxDurable.has(rk)) || (bi._blobIn && bi._blobIn.has(rk)) || _retenido(bi, id, rk))) { rxTrasGuardar(bi, id, done, from); return; }
+  if (_protL().indexOf(rk) >= 0 || _protL().indexOf(id) >= 0) { done(true); return; }
   var nx = String(from || '').toLowerCase().trim(), chats = [nx], gs = bi && bi.groups;
   var hd = /_hd$/.test(String(id)), mid = hd ? String(id).slice(0, -3) : id; // el vídeo en HD mejora el mensaje de su previa: no tiene uno suyo
   if (/^gm/.test(String(id)) && gs && typeof gs.all === 'function') gs.all().forEach(function(g) { if (g && (g.members || []).indexOf(nx) >= 0) chats.push(g.id); });
   chats.reduce(function(p, cid) {
     return p.then(function(en) {
-      return en || window.vaultLoadMessages(cid).then(function(l) { var m = (l || []).find(function(x) { return (x.msgId || x.messageId || x.id) === mid; }); if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
+      return en || window.vaultLoadMessages(cid).then(function(l) { var m = (l || [])[idxDe(l || [], mid, nx)]; if (m && (m._own || (cid !== nx && m.senderNexoId && String(m.senderNexoId).toLowerCase() !== nx && !m.hist))) m = null; // SEG-M5b: uno de otro con su id no es el suyo
+      if (m && !m.attachmentRef && !m.attachmentPayload && !m.deleted && String(m.content).indexOf('"payload":"cita"') >= 0) m = null; return m ? { cid: cid, m: m } : null; }, function() { return null; });
     });
   }, Promise.resolve(null)).then(function(en) {
-    if (en && (!hd || en.m.onceSeen || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
+    if (en && (!hd || en.m.onceSeen || en.m.deleted || (en.m.attachmentMeta || {}).hd)) return Promise.resolve(_durable(en.cid, en.m.msgId || mid)).then(function(ok) { if (!ok && !hd) _pide(nx, id); return ok; });
     if (hd) return !en; // sin su previa: se borró, no hay qué mejorar; con ella y sin el HD: que lo mande otra vez
     // lo borré yo (o caducó): lo tuve; pedirlo otra vez lo haría volver al chat
     return Promise.all(chats.map(vaultSyncTombs)).then(function(l) {
-      if (l.some(function(t) { return t.some(function(x) { return x === id || String(x).indexOf(id + '|') === 0; }); })) return true;
+      if (l.some(function(t) { return t.some(function(x) { return x === id || x === id + '|' + nx || (String(x).indexOf(id + '|') === 0 && !/\|(~|nx[0-9a-z]{8})$/.test(x)); }); })) return true;
       console.warn('[ACK] ' + id + ' llega repetido y no está guardado: no se confirma y se pide otra vez'); // i18n-ok: registro
       _pide(nx, id);
       return false;
@@ -95,7 +100,12 @@ export function rxTandaListo(bi, id, ok) { if (ok) _atendido(bi, id); else if (i
 export function rxTandaEspera(bi, p) { if (p) _tandas.forEach(function(t) { if (t.bi === bi) t.esperas.push(p); }); }
 /** De id solo hay algo en memoria (retenido: su clave cambió): si la app muere, se pierde. */
 export function rxTandaPunto(bi, id) { if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.puntos.add(id); }); }
-function _retenido(bi, id) { return !!(bi && ((bi._held || []).some(function(h) { return h.id === id; }) || (bi._heldFuera && bi._heldFuera.has(id)))); }
+// k: de su autor (rxClave); sin ella, de quien sea
+function _retenido(bi, id, k) {
+  if (!bi) return false;
+  var es = function(x) { return k ? x === k : x.slice(x.indexOf('|') + 1) === id; };
+  return (bi._held || []).some(function(h) { return es(rxClave(h.nx, h.id)); }) || Array.from(bi._heldFuera || []).some(es);
+}
 // Vueltas sin confirmar, por vía. En disco: el buzón de la app cerrada se da una sola vez por arranque, y en memoria nunca llegaba a la 3.ª
 var KEY_V = 'nexo_rx_vueltas';
 function _vueltas(via, n) {

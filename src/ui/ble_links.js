@@ -8,7 +8,7 @@ import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
-import { btFalla } from './bt_fallos.js';
+import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { rxTandaRed } from './rx_disco.js'; // F-73
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -464,9 +464,9 @@ export const BLE_LINK_METHODS = {
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }
     self._held = self._held || [];
-    if (!(msgId && self._held.some(function(h) { return h.id === msgId; }))) {
+    if (!(msgId && self._held.some(function(h) { return h.id === msgId && h.nx === nx; }))) {
       self._held.push({ nx: nx, release: release, id: msgId || null, ts: Date.now(), req: 1 });
-      if (self._held.length > 50) (self._heldFuera || (self._heldFuera = new Set())).add(self._held.shift().id); // S-29: sin ✓✓
+      if (self._held.length > 50) (self._heldFuera || (self._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(self._held.shift())); // S-29: sin ✓✓
     }
     if (!prev) {
       all.unshift({ id: nx, pk: pk, name: String(name || '').replace(/[<>]/g, '').substring(0, 40), ph: '', em: '', at: Date.now(), acc: false, inv: false, near: 0, dev: '', msg: 1 });

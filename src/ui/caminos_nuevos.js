@@ -16,6 +16,7 @@
  *   A → B  'yx' { k, id }                    A no pudo: B desmonta ya
  * Si algo falla, el archivo sigue por el siguiente camino de elegir() (Wi-Fi Direct, canal rápido, trozos): nunca se queda sin mandar.
  */
+import { _deQuien } from '../core/id_autor.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { elegir } from '../core/ruta/elegir.js';
@@ -230,7 +231,7 @@ export class CaminoNuevo {
     var called = false;
     ack._dispatchFileComplete(id, ev.data, m, function(ok) {
       if (called) return; called = true;
-      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, expireAt: Date.now() + 600000 }); // si llega también por otro camino, se descarta
+      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, de: _deQuien(m), expireAt: Date.now() + 600000 }); // si llega también por otro camino, se descarta
       if (!ok) console.warn(cfg.tag + ' ' + id + ': llegó pero no se pudo descifrar: sin confirmar (quien envía sigue por otro camino)'); // i18n-ok: registro
       self._nativeAck(id, ok);
     });

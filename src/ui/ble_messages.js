@@ -3,6 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
+import { rxClave } from '../core/id_autor.js';
 import { ocultoIntento } from '../core/late_ts.js'; // F-22
 import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
 import { MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES } from '../net/blob_mailbox.js';
@@ -66,10 +67,10 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // 3008 (dueño 11-11: «me llegan notificaciones y luego entro y no hay mensajes nuevos»): avisar al nativo de los mensajes YA
   // recibidos con la app abierta, para que si el otro teléfono reenvía alguno (un envío que en su lado seguía pendiente) con esta app
   // cerrada, no salga «Mensaje nuevo» (SeenMsgs.kt). Por tandas, cada 3 s como mucho.
-  _noteSeen(id) {
+  _noteSeen(id, de) { // SEG-M5b: con su autor («nx…|id»)
     var self = this;
     if (!id || !_hasNativeMethod(self.nativePlugin, 'markMsgsSeen')) return;
-    (self._seenQ = self._seenQ || []).push(String(id));
+    (self._seenQ = self._seenQ || []).push(rxClave(de, id));
     if (self._seenT) return;
     self._seenT = setTimeout(function() {
       self._seenT = null;
@@ -82,9 +83,9 @@ const _BLE_MESSAGE_METHODS_BASE = {
   // «mándame el estado» del grupo de builds ≤ 3224, que iba con la marca de mensaje nuevo) no es un mensaje: si el nativo ya avisó
   // «mensaje nuevo» por él (app cerrada o dormida), se quita ese aviso y no cuenta como no leído; si aún no avisó (los 4 s de
   // respaldo con la app en segundo plano), ya no avisará. Al momento, no por tandas como _noteSeen: el aviso de respaldo sale a los 4 s.
-  _dropNotif(id) {
+  _dropNotif(id, de) {
     if (!id || !_hasNativeMethod(this.nativePlugin, 'dropMsgNotification')) return;
-    _safeNativeCall(this.nativePlugin, 'dropMsgNotification', { msgId: String(id) }).then(function(r) {
+    _safeNativeCall(this.nativePlugin, 'dropMsgNotification', { msgId: String(id), from: _normId(de || '') }).then(function(r) {
       if (r && r.dropped) console.log('[NOTIF] Aviso quitado: el sobre ' + id + ' era de control, no un mensaje'); // i18n-ok: registro
     }).catch(function() {});
   },

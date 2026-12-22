@@ -1,3 +1,4 @@
+import { idCable } from '../core/id_autor.js';
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
@@ -915,6 +916,7 @@ export class BleAckSystem {
   // clave) para que el emisor pueda comprobar que es de verdad. `a` es un campo más: los contactos antiguos lo ignoran.
   // 3178: resuelve true si SALIÓ (ver _rcptNote); si no, queda apuntada y se reintenta por el camino que haya.
   _sendReceipt(type, deviceId, msgId, routeTo, extra, waited) {
+    msgId = idCable(msgId); // SEG-M5b
     var self = this;
     // 3215: al arrancar, una confirmación antes de tener el NEXO ID propio salía como «unknown» y con la firma de «unknown»: se espera
     if (!waited && !(this.ble && this.ble.localNexoId)) return this._whenMyNx().then(function() { return self._sendReceipt(type, deviceId, msgId, routeTo, extra, true); });

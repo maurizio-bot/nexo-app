@@ -76,7 +76,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   if (caso === 'ilegible') await wait(() => A.win.bleInterface.linkOf(idB) !== 'none', 60);
   let repetido = 0;
   if (caso === 'puntero') { const bi = B.win.bleInterface, f0 = bi._blobPointerReceived; // el mismo puntero, otra vez, en cuanto el primero terminó de bajar
-    bi._blobPointerReceived = function (...a) { const x = f0.apply(this, a), id = a[2]; if (!repetido) { repetido = 1; (async () => { await wait(() => bi._receivedMessageIds.has(id), 60); await sleep(300); repetido = 2; f0.apply(bi, a); })(); } return x; }; }
+    bi._blobPointerReceived = function (...a) { const x = f0.apply(this, a), id = a[2]; if (!repetido) { repetido = 1; (async () => { await wait(() => [...bi._receivedMessageIds].some((k) => k.endsWith('|' + id)), 60); await sleep(300); repetido = 2; f0.apply(bi, a); })(); } return x; }; }
   if (conFoto) A.win.NEXO_sendAttachment('image', foto(caso === 'puntero' ? 200000 : 40000), { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB });
   else sendText(A, ['largo', 'muere', 'borrado'].includes(caso) ? 'L' + 'argo '.repeat(400) : 'corto ' + caso);
   await wait(async () => !!(await mio()), 20);

@@ -792,7 +792,9 @@ export var fenixRecMixin = {
       v.orden = !sg ? todos : todos.filter(function(x) { var n = {}; x.pcs.forEach(function(p) { if (!(p.pz && _pzSig(p.pz) !== sg)) n[p.idx] = 1; }); return Object.keys(n).length >= x.t; });
       return v.orden.length > 0;
     });
-    if (vias.length > REC_ANCLAS) vias = this._recTopeAnclas(vias);
+    var antes = vias; if (vias.length > REC_ANCLAS) vias = this._recTopeAnclas(vias);
+    // SEG-M3b: ¿alguien trajo de cerca OTRA sal que aún no llega a t? Entonces un fallo no dice que el PIN sea malo (la buena puede ser esa)
+    var aMedias = this._recAnclas(o).some(function(a) { var s = _pzSig(a.pz); return !antes.some(function(v) { return _pzSig(v.pz) === s; }); });
     if (!vias.length) { console.log('[FENIX] Aún faltan fragmentos con la sal del PIN buena'); return; } // i18n-ok: registro
     var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
     if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
@@ -869,8 +871,8 @@ export var fenixRecMixin = {
     }
     // SEG-M3: el guardián de una pieza buena no contestó (o pide esperar): no se sabe si el PIN era malo → no cuenta. Con tope guardado en el
     // disco (REC_SIN_RESP hasta que uno abra), para que nadie evite así la espera por PIN equivocado
-    if (!got && pz && sinResp && (await this._pinGratis())) {
-      r.pin = null;
+    if (!got && pz && (sinResp || aMedias) && (await this._pinGratis())) {
+      r.pin = null; sinResp = sinResp || {};
       this._recoveryEvent(sinResp.err === 'espera' ? 'pin_locked' : 'need_bt', sinResp.until ? { until: sinResp.until } : null);
       return;
     }

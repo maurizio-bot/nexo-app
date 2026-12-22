@@ -3,6 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
+import { idCable } from '../core/id_autor.js';
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
 import { guiaAviso } from './guia_chat.js';
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
@@ -845,7 +846,7 @@ export function _reactTo(cid, msgId, emoji) {
     var me = _myNexoId();
     var cur = (m.reactions && m.reactions[me]) || '';
     var next = (cur === emoji) ? '' : emoji;            // el mismo otra vez = quitar
-    if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: msgId, e: next }), '', true);
+    if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: idCable(msgId), e: next }), '', true);
     vaultReactMessage(cid, msgId, me, next).then(function() { _rerenderReactions(cid, msgId); });
     if (next) guiaAviso('reaccionar'); // ya sabe reaccionar: la guía se salta ese paso
   });
@@ -939,7 +940,7 @@ export function _applyChatAction(senderId, act) {
       if (r === 'stale') { console.log('[CHAT] Edición de ' + mide + ' más vieja o repetida: se queda la más nueva'); return; }
       if (r !== true) return;
       console.log('[CHAT] ' + who + ' editó ' + mide);
-      if (_normId(_getCurrentContactId()) === cide) _rerenderEdited(cide, mide);
+      if (_normId(_getCurrentContactId()) === cide) { _rerenderEdited(cide, mide); _rerenderEdited(cide, mide + '.' + who); }
       return _refreshChatPreview(cide, mide);
     }).catch(function() {});
     return;
@@ -967,7 +968,7 @@ export function _applyChatAction(senderId, act) {
     if (r === 'author') { console.warn('[CHAT] Eliminado de ' + midd + ' descartado: ' + whod + ' no lo escribió (suplantación)'); return; }
     if (r !== true) return;
     console.log('[CHAT] ' + whod + ' eliminó un mensaje para todos');
-    if (_normId(_getCurrentContactId()) === cid) _findMessage(cid, midd).then(function(m) { if (m) _rerenderBlank(midd, m); });
+    if (_normId(_getCurrentContactId()) === cid) [midd, midd + '.' + whod].forEach(function(x) { _findMessage(cid, x).then(function(m) { if (m && m.deleted) _rerenderBlank(x, m); }); }); // SEG-M5b
     return _refreshChatPreview(cid);
   }).catch(function() {});
 }

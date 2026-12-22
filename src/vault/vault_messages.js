@@ -1,4 +1,4 @@
-import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
+import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -32,7 +32,7 @@ function _externalizeAttachment(m, existing, cid, falta) { // falta (S-29): su a
     return false;
   }
   if (!m || !m.attachmentPayload || typeof m.attachmentPayload !== 'string' || m.attachmentPayload.length <= ATT_INLINE_LIMIT) return false;
-  var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(m.msgId);
+  var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(idArchivo(m));
   if (!(existing && existing.attachmentRef) || falta) {
     var payload = m.attachmentPayload;
     if (!_b64Valido(payload)) {
@@ -64,9 +64,9 @@ export async function vaultHydrateAttachments(messages, opts) {
     if (!m || !ref || (m.attachmentPayload && ref === m.attachmentRef)) { out.push(m); continue; }
     var copy = Object.assign({}, m);
     // 2987: FOTO (no «ver una vez») al dibujar el chat → solo su miniatura; el original se carga al tocarla (render.js)
-    var wantThumb = !!(opts && opts.thumbs) && m.attachmentType === 'image' && ref === m.attachmentRef && !(m.attachmentMeta && m.attachmentMeta.once) && !_thumbFailed[vaultThumbFileName(m.msgId || m.messageId || m.id)];
+    var wantThumb = !!(opts && opts.thumbs) && m.attachmentType === 'image' && ref === m.attachmentRef && !(m.attachmentMeta && m.attachmentMeta.once) && !_thumbFailed[vaultThumbFileName(idArchivo(m))];
     if (wantThumb) {
-      var th = await _thumbLoad(vaultThumbFileName(m.msgId || m.messageId || m.id));
+      var th = await _thumbLoad(vaultThumbFileName(idArchivo(m)));
       if (th) { copy.attachmentPayload = th; copy.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, { thumbOnly: true, fullRef: ref }); out.push(copy); continue; }
     }
     if (ref === m.hdRef && m.hdMime) copy.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, { mime: m.hdMime });
@@ -95,7 +95,7 @@ export async function vaultHydrateAttachments(messages, opts) {
         if (r && r.exists && r.content) copy.attachmentPayload = r.content;
       } catch (e) {}
     }
-    if (wantThumb && copy.attachmentPayload) _thumbCreate(m.msgId || m.messageId || m.id, copy.attachmentPayload, (m.attachmentMeta && m.attachmentMeta.format) || 'jpeg');
+    if (wantThumb && copy.attachmentPayload) _thumbCreate(idArchivo(m), copy.attachmentPayload, (m.attachmentMeta && m.attachmentMeta.format) || 'jpeg');
     out.push(copy);
   }
   return out;
@@ -545,7 +545,8 @@ async function _appendMessageNow(cid, message) {
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
   var existing = existingIdx >= 0 ? messages[existingIdx] : null, cambia = null, choque = histChoque(existing, normalized, message.directo === 1); if (choque === 'queda') return existing; if (choque === 'cambia') { cambia = existing; existing = null; } // SEG-F
-  if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
+  if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId, normalized.senderNexoId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
+  var ajeno = idEnLista(messages, existing, normalized, cid); /* SEG-M5b: ese id ya es de otro en este chat: entra aparte, con su id de aquí */ if (ajeno) { msgId = message.msgId = message.messageId = ajeno; _gone.delete(ajeno); existingIdx = idxDe(messages, ajeno); existing = messages[existingIdx] || null; if (!existing && vaultBorradoPorMi(cid, ajeno)) return null; }
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
@@ -560,7 +561,7 @@ async function _appendMessageNow(cid, message) {
   var early = null;
   if (!normalized._own) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
-    early = vaultEarlyApply(cid, normalized, existing);
+    early = vaultEarlyApply(cid, normalized, existing); if (ajeno) normalized.msgId = normalized.messageId = ajeno;
   }
   var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
@@ -715,10 +716,9 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
 
 // v2.3.6: archivos de un mensaje (adjunto y HD)
 function _deleteMessageFiles(m, msgId) {
-  var plugin = _nativePlugin();
+  var plugin = _nativePlugin(), suyo = idArchivo(m, msgId); // SEG-M5b: sus archivos, no los de otro con ese id
   if (!plugin) return;
-  var names = {};
-  [m && m.attachmentRef, m && m.hdRef, _attFileName(msgId), vaultHdFileName(msgId), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
+  var names = {}; [m && m.attachmentRef, m && m.hdRef, _attFileName(suyo), vaultHdFileName(suyo), vaultThumbFileName(suyo), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
   Object.keys(names).forEach(function(n) { delete _pendingAttachments[n]; attOlvida(n); _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
 }
 // Eliminar para mí: fuera del historial
@@ -748,7 +748,7 @@ export async function vaultBlankMessage(contactNexoId, msgId, fromPeer, author) 
   var cid = _normId(contactNexoId);
   return _withMsgLock(cid, async function() {
     var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
-    var idx = messages.findIndex(function(m) { return (m.msgId || m.messageId) === msgId; });
+    var idx = idxDe(messages, msgId, fromPeer ? author || cid : ''); // SEG-M5b: el de quien lo pide
     if (idx < 0) {
       if (!fromPeer) return false;
       await vaultEarlyReady();
@@ -756,7 +756,7 @@ export async function vaultBlankMessage(contactNexoId, msgId, fromPeer, author) 
     }
     var m = messages[idx];
     if (fromPeer && (m._own || m.deleted)) return false;
-    if (fromPeer && _GID_RE.test(cid) && (!author || _normId(m.senderNexoId) !== _normId(author))) return 'author';
+    if (fromPeer && _GID_RE.test(cid) && (!author || _normId(m.senderNexoId) !== _normId(author))) { if (author) { await vaultEarlyReady(); vaultEarlyQueue(cid, msgId, 'del', null, author); } return 'author'; } msgId = m.msgId || msgId; // SEG-M5b: el suyo con ese id puede no haber llegado
     messages[idx] = Object.assign({}, m, { deleted: true, content: '', attachmentType: null, attachmentPayload: null,
       attachmentRef: null, attachmentMeta: null, hdRef: null, hdStatus: null });
     _persistMessages(cid, messages);
@@ -803,7 +803,7 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
   var cid = _normId(contactNexoId), author = o.author ? _normId(o.author) : '';
   return _withMsgLock(cid, async function() {
     var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
-    var idx = messages.findIndex(function(m) { return (m.msgId || m.messageId) === msgId; });
+    var idx = idxDe(messages, msgId, o.fromPeer ? author || cid : ''); // SEG-M5b
     if (idx < 0) {
       if (!o.fromPeer) return false;
       await vaultEarlyReady();
@@ -861,7 +861,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     // 3175: tampoco uno que el otro eliminó para todos (antes o después de llegar): el HD que llega tarde se tira
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
     var m = Object.assign({}, messages[idx]);
-    var ref = m.attachmentRef || _attFileName(msgId);
+    var ref = m.attachmentRef || _attFileName(idArchivo(m, msgId));
     attNota(cid, ref, vaultSaveFile(ref, payload));
     m.attachmentRef = ref;
     m.attachmentPayload = null;
@@ -990,7 +990,7 @@ function _tombAdd(cid, id, m) {
     if (_tombPut(t, cid, id)) vaultSaveFile(TOMB_FILE, JSON.stringify(t));
   });
 }
-export function vaultBorradoPorMi(cid, id) { cid = _normId(cid); return ((_tombs && _tombs[cid]) || []).concat(_tombsTmp[cid] || []).some(function(x) { return x === id || x.indexOf(id + '|') === 0; }); }
+export function vaultBorradoPorMi(cid, id, autor) { var de = _normId(autor || ''); cid = _normId(cid); return ((_tombs && _tombs[cid]) || []).concat(_tombsTmp[cid] || []).some(function(x) { return x === id || (x.indexOf(id + '|') === 0 && (!de || x === id + '|' + de || x === id + '|')); }); }
 export function vaultSyncTombs(contactNexoId) {
   var cid = _normId(contactNexoId);
   return _tombsLoad().then(function(t) { return ((t && t[cid]) || []).concat(_tombsTmp[cid] || []); });

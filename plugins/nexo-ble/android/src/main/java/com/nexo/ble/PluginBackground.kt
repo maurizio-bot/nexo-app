@@ -48,8 +48,8 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
     val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
-    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true); return }
-    MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true)
+    if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true, info.from); return }
+    MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true, info.from)
 }
 
 // Ronda 2760: con la app en segundo plano el aviso lo da la app (notify.js), pero algunos teléfonos (Vivo del dueño)
@@ -95,8 +95,8 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
         // M10c (03-12): un aviso ya dado por un TROZO de ese mensaje (solo-aviso, sin texto) no frena el mensaje ENTERO que llega luego
         // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
         // el otro no veía nunca la ✓✓ de su texto largo hasta que esta app abría.
-        val seen = MsgNotifier.get(ctx).book.hasMsg(info.msgId)
-        val soloAviso = seen && synchronized(bgOnlyIds) { info.msgId in bgOnlyIds }
+        val seen = MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)
+        val soloAviso = seen && synchronized(bgOnlyIds) { SeenMsgs.esta(bgOnlyIds, info.msgId, info.from) }
         if (!appInBackground || (seen && !(soloAviso && info.kind == BgInbox.Kind.MESSAGE))) return@postDelayed
         if (info.kind == BgInbox.Kind.MESSAGE) {
             if (!silent && !seen) notifyMessage(ctx, info)
@@ -107,7 +107,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
             // era falso con el JS congelado) y el emisor reenviaba sin fin; ahora vuelve por la misma conexión Wi-Fi.
             if (deviceId != null) { if (frozenKeep(deviceId, json, info)) sendDeliveredAck(deviceId, info) }
             else if (lanNx != null) { if (frozenKeep("lan:$lanNx", json, info)) sendDeliveredAckLan(lanNx, info) }
-        } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(info.msgId); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
+        } else if (!silent) { notifyOnly(ctx, info); synchronized(bgOnlyIds) { bgOnlyIds.add(SeenMsgs.clave(info.from, info.msgId)); if (bgOnlyIds.size > 200) bgOnlyIds.remove(bgOnlyIds.first()) } }
     }, BG_NOTIFY_DELAY_MS)
 }
 
