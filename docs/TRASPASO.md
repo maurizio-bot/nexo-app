@@ -8,7 +8,7 @@
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F29-22dic session_011rdCWTS7djon9utHhJjKHA, releva 23-12) · sucesora: F30, la abre coordinación
-- F-76 + F-29 + F-77: 7991bb3 en NEXOCHAT (6b91300). Falta ver su APK en releases (a las 00:05 UTC la última era la 3693) y poner las tres filas en hecha.
+- F-76 + F-29 + F-77: hechas, APK 3695 (6b91300).
 - PRIMERO: F-76b terminada en local, claude/f76b-app @ 23c8efe, sin CI. Cuando coordinación dé el turno (antes va S): juntar NEXOCHAT, callp2p.js y turnpaso.js en verde, `subir.js revisar`. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
 - `subir.js publicar` se le negó a F29 por permiso: el sha verde se manda a coordinación.
 - F-69, F-70 y F-75b son de S. Después: D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
