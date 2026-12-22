@@ -80,8 +80,16 @@ cifrada de punta a punta. Solo se dan a quien tiene la llave que llegó por FCM 
 2. Publicar: `cd push-sender/cloudflare && npx wrangler deploy`. Hace falta wrangler: sin el Durable Object no se dan credenciales (lleva los topes).
 3. Secretos: `npx wrangler secret put TURN_KEY_ID` (el ID) y `npx wrangler secret put TURN_API_TOKEN` (el token).
    Opcional: `TURN_MAX_GB`, para bajar el tope del mes (800 si no se pone; nunca más de 800). Con `0` se corta el servicio de paso.
+4. **Corte por consumo real** (opcional, recomendado): **My Profile** → **API Tokens** → **Create Token** → **Create Custom Token**, con UN solo
+   permiso: **Account** · **Account Analytics** · **Read**, y en **Account Resources** solo esta cuenta. No deja cambiar nada ni ver llamadas.
+   `npx wrangler secret put TURN_USAGE_TOKEN` (ese token) y `npx wrangler secret put TURN_ACCOUNT_ID` (el **Account ID**, en Workers & Pages).
+   Comprobar: `npx wrangler tail`, y que al hacer una llamada por el servidor de paso NO salga «No se pudo leer el consumo real».
+   Con esto, al llegar los GB reales de los últimos 31 días al tope (800) no se dan más credenciales y se anulan las que estén en uso.
+   Retraso: Cloudflare dice que el consumo aparece en unos 30 segundos; el servicio lo mira como mucho cada minuto al pedir una credencial y cada
+   5 minutos por su cuenta. Los 200 GB hasta los 1000 gratis son el margen para ese retraso. Los 1000 son compartidos con el SFU de Cloudflare (no se usa).
+   Si falta o la consulta falla, manda el último dato leído y siempre el tope estimado de abajo.
 Topes: 20 credenciales por teléfono y día y 4 a la vez; entre todos, 80 GB al día y 800 GB al mes **reservados** (2,5 GB por hora de credencial; al colgar se devuelve lo no usado).
-Es una estimación: el Worker no ve los GB reales y un cliente manipulado puede gastar más de lo reservado. Conviene mirar el consumo en el panel de Cloudflare y poner ahí un aviso de gasto.
+Es una estimación: un cliente manipulado puede gastar más de lo reservado, y eso solo lo corta el paso 4. Conviene mirar el consumo en el panel de Cloudflare y poner ahí un aviso de gasto.
 Sin los secretos contesta 503 y todo lo demás sigue igual.
 
 ## Seguridad / antiabuso

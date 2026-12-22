@@ -17,6 +17,10 @@ class_name = "WakeGuard"
 tag = "v1-wake-guard"
 new_sqlite_classes = ["WakeGuard"]
 
+# F-76b (22-12): cada 5 min, si el servidor de paso llegó a su tope de GB, se anulan las credenciales vivas (plan gratis).
+[triggers]
+crons = ["*/5 * * * *"]
+
 # ONLY_TICKETS = "1" (echo 1 | npx wrangler secret put ONLY_TICKETS): solo valen boletos por contacto (s2.…); el sello general (s1.…) y
 # el token crudo se rechazan. CUÁNDO: cuando ya no quede en uso ninguna APK anterior a los boletos (los teléfonos con APK vieja reparten
 # su s1 a sus contactos y, con esto activo, nadie podría despertarlos). Antes de activarlo, mirar en los diagnósticos que todos los
