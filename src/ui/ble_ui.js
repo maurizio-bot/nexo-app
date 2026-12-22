@@ -594,18 +594,19 @@ export const BLE_UI_METHODS = {
     var contacts = _getBLEContacts();
     var now = Date.now();
     var STRIP_MS = (typeof window !== 'undefined' && Number(window.NEXO_STRIP_MS)) || 60000;
-    // Ronda 2784 (pedido del dueño): la franja de conectados NO parpadea: se quita solo si lleva >=60s sin conexión, así que
-    // un corte breve (p. ej. tras 15s en línea) no lo hace desaparecer. F-3 (22-12): entra en cuanto conecta (antes, a los 60s).
+    // Ronda 2784 (pedido del dueño): la franja de conectados NO parpadea. Un contacto entra solo si lleva >=60s en
+    // línea y se quita solo si lleva >=60s sin conexión (histéresis): se ignora cualquier cambio de estado que dure
+    // menos de 60s, así que un corte breve (p. ej. tras 15s en línea) no lo hace desaparecer.
     var deb = this._stripDeb || (this._stripDeb = {});
     var onlineContacts = contacts.filter(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
       var live = !!c.online && (now - (c.lastSeen || 0)) < 60000;
-      var s = deb[nx] || (deb[nx] = { on: false, deadSince: live ? 0 : now });
-      if (live) { s.deadSince = 0; s.on = true; }
-      else { if (!s.deadSince) s.deadSince = now; if (s.on && now - s.deadSince >= STRIP_MS) s.on = false; }
+      var s = deb[nx] || (deb[nx] = { on: false, liveSince: live ? now : 0, deadSince: live ? 0 : now });
+      if (live) { if (!s.liveSince) s.liveSince = now; s.deadSince = 0; if (!s.on && now - s.liveSince >= STRIP_MS) s.on = true; }
+      else { if (!s.deadSince) s.deadSince = now; s.liveSince = 0; if (s.on && now - s.deadSince >= STRIP_MS) s.on = false; }
       return s.on;
     });
-    // Re-evaluar cada 10s para que las transiciones (quitarse al cruzar el minuto) se cumplan sin un evento nuevo
+    // Re-evaluar cada 10s para que las transiciones (aparecer/quitarse al cruzar el minuto) se cumplan sin un evento nuevo
     if (!this._stripTimer && typeof setInterval === 'function') this._stripTimer = setInterval(function() { try { self.renderOnlineStrip(); } catch (e) {} }, 10000);
     if (onlineContacts.length === 0) { strip.style.display = 'none'; return; }
     strip.style.display = 'flex';
@@ -722,7 +723,7 @@ export const BLE_UI_METHODS = {
       var aPinned = pinned.indexOf(_normId(a.nexoId || a.deviceUUID)) >= 0 ? 1 : 0;
       var bPinned = pinned.indexOf(_normId(b.nexoId || b.deviceUUID)) >= 0 ? 1 : 0;
       if (aPinned !== bPinned) return bPinned - aPinned;
-      // v6.1.11: recién agregados desde una tarjeta compartida, arriba hasta abrir su chat
+      // v6.1.11: recién agregados (dueño 22-12: por cualquier camino), arriba hasta abrir su chat o el primer mensaje
       // #dueño 08-11 (hueco del 2955): solo flota «nuevo» si NO tiene NINGÚN mensaje. Un contacto que ya cruzó un mensaje
       // (lastMessageAt>0) nunca flota, aunque le haya quedado la marca isNewShared vieja de una build anterior (donde solo
       // se limpiaba al ABRIR el chat) — por eso vivo Y03 (06:44) salía clavado arriba de Galaxy («Ahora») en la 2965.
@@ -739,7 +740,7 @@ export const BLE_UI_METHODS = {
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
       var initials = _getInitials(contact.name);
       var gradClass = _getGradientForUUID(uuid);
-      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? 'Nuevo contacto · listo para escribir' : _viasLista(uuid));
+      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || (contact.isNewShared ? t('ct_new_ready', 'Nuevo contacto · listo para escribir') : _viasLista(uuid));
       var timeStr = _formatTime(contact.lastMessageAt);
       var unread = unreadN(contact.unreadCount);
       var row = document.createElement('div');

@@ -402,6 +402,7 @@ export default {
   lv_archive: "보관",
   lv_unarchive: "보관 해제",
   lv_box: "보관함",
+  ct_new_ready: "새 연락처 · 대화할 수 있어요",
   lv_box_title: "보관함 · 알림 없음. 상자를 탭하면 돌아가요",
   lv_swipe: "목록에서 삭제",
   lv_swipe_go: "놓으면 삭제",

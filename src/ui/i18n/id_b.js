@@ -402,6 +402,7 @@ export default {
   lv_archive: "Arsipkan",
   lv_unarchive: "Keluarkan dari arsip",
   lv_box: "Diarsipkan",
+  ct_new_ready: "Kontak baru · siap mengobrol",
   lv_box_title: "Diarsipkan · tanpa notifikasi. Ketuk kotak untuk kembali",
   lv_swipe: "Hapus dari daftar",
   lv_swipe_go: "Lepas untuk menghapus",

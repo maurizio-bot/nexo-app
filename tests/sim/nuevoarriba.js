@@ -36,7 +36,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
-  const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  const [A, B] = await Promise.all([boot('A', nA, (win) => { win.NEXO_FORCE_LANG = 'en'; }), boot('B', nB)]);
   const w = A.win, bi = w.bleInterface, idA = bi.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const de = (p, nx) => p.win.bleInterface.getContacts().find((c) => (c.nexoId || c.deviceUUID || '').toLowerCase() === nx);
   const filas = (p) => Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).map((x) => ({ n: (x.querySelector('.ble-contact-name') || {}).textContent, nuevo: x.classList.contains('ble-contact-new'), t: x.textContent }));
@@ -65,7 +65,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   ok('N8_abrir_el_chat_lo_quita', (await sin('B')) && !(de(A, idB) || {}).isNewShared);
 
   // N2: solicitud por NEXO ID que llega por internet y acepto a mano
-  bi._onNetRequest({ id: 'nxpedid002', pk: await pk(), name: 'Pide', kind: 'req' });
+  bi._onNetRequest({ id: 'nxpedid002', pk: await pk(), name: 'Pide', kind: 'req', sgOk: true });
   await acepta('nxpedid002');
   ok('N2_solicitud_aceptada', await primera('Pide'), JSON.stringify(filas(A)).slice(0, 300));
   // N3: mi solicitud con el código de su invitación: su «sí» lo agrega
@@ -90,7 +90,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   ok('N7_fijado_sigue_primero', !!fijar && await wait(() => { const f = pr(); return f[0].n === 'Viejo' && f[1] && f[1].nuevo === true; }, 6), 'fijar=' + !!fijar + ' ' + JSON.stringify(pr()).slice(0, 200));
   // N11: idioma
   const debajo = fila(A, 'Pide').t || '';
-  ok('N11_texto_en_su_idioma', /^en/i.test(w.navigator.language) ? /New contact/.test(debajo) && !/Nuevo contacto/.test(debajo) : /contacto/.test(debajo), w.navigator.language + ' ' + debajo.slice(0, 80));
+  ok('N11_texto_en_su_idioma', /New contact/.test(debajo) && !/Nuevo contacto/.test(debajo), debajo.slice(0, 80));
   // N6: recuperado por Fénix / la copia
   global.window = global.window || global;
   const CD = await require('./srcmod').importSrc('fenix/cuenta_datos.js').catch((e) => ({ err: String(e) }));

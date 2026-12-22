@@ -402,6 +402,7 @@ export default {
   lv_archive: "Arşivle",
   lv_unarchive: "Arşivden çıkar",
   lv_box: "Arşivlenmiş",
+  ct_new_ready: "Yeni kişi · yazmaya hazır",
   lv_box_title: "Arşivlenmiş · uyarı yok. Geri dönmek için kutuya dokunun",
   lv_swipe: "Listeden kaldır",
   lv_swipe_go: "Kaldırmak için bırakın",
