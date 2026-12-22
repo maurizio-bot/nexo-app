@@ -10,7 +10,7 @@
  * relés en cuanto hay uno abierto e insiste hasta la ✓✓ (NetOutbox.kt). El nativo no ve el contenido ni tiene las claves del mensaje.
  * Al volver, la app sigue como siempre (un repetido no hace daño: el que recibe descarta por msgId y vuelve a confirmar).
  *
- * Entra: texto propio visible, ⏳ pendiente o a medio enviar, de un contacto con el que hay internet (clave de pareja). No entra (lo
+ * Entra: texto propio visible (y la copia por miembro de un texto de grupo, F-66), ⏳ pendiente o a medio enviar, de un contacto con el que hay internet (clave de pareja). No entra (lo
  * sigue mandando la app): llamadas, acciones ocultas y textos de más de OUT_TXT_MAX caracteres.
  *
  * 3281 (dueño 21-11: una foto de 201 KB estuvo 4,5 h ⏳ con internet en el servicio y llegó en 44 s al reabrir NEXO): también las FOTOS,
@@ -42,9 +42,22 @@ var OUT_FILES_MAX = 4;                // a la vez en la bandeja (NetOutbox.MAX_F
 var OUT_SEEK_MS = 24 * 3600000;       // esperas eternas: a quién pedir al nativo que busque (seek): algo suyo sin ✓✓ de hace menos de un día
 var OUT_PTR_RELAYS = 5;               // relés que nombra el puntero (el que recibe los abre a demanda: pocos y los más probables)
 
-// ¿Este mensaje guardado es un texto que puede ir a la bandeja? (pura: bandeja.js)
+// F-66 (22-12): la copia para UN miembro de un mensaje de grupo va oculta en su chat (groups.sendText) y no salía hasta volver a abrir la app.
+// Devuelve el id del grupo si es la copia de un MENSAJE; '' si es otra cosa oculta: lo interno del grupo (gs, q), una acción o una llamada
+// (eso lo sigue mandando la app: el nativo del otro avisaría «mensaje nuevo» de algo que no lo es).
+export function outboxGrpOf(m) {
+  if (!m || !/^gm[0-9a-z]+_[0-9a-z]{8}$/.test(String(m.msgId || m.messageId || m.id || ''))) return '';
+  try {
+    var o = JSON.parse(m.content || ''), w = null;
+    if (o.type !== 'nexo_grp' || typeof o.g !== 'string' || typeof o.c !== 'string' || !o.c || o.q) return '';
+    if (o.c.charAt(0) === '{') { try { w = JSON.parse(o.c); } catch (e2) {} }
+    return w && (/^nexo_(act|call|gcall)$/.test(w.type) || (w.gs === 1 && !w.t)) ? '' : o.g;
+  } catch (e) { return ''; }
+}
+
+// ¿Este mensaje guardado es un texto que puede ir a la bandeja? (pura: bandeja.js, bandejagrupo.js)
 export function outboxFits(m) {
-  if (!m || m._own !== true || m.hidden === true) return false;
+  if (!m || m._own !== true || (m.hidden === true && !outboxGrpOf(m))) return false;
   if (m.status !== 'pending' && m.status !== 'sending') return false;
   if (m.attachmentType || m.attachmentRef || m.attachmentPayload || m._bigx) return false;
   var txt = m.content || m.text || '';
@@ -315,6 +328,8 @@ export const BLE_OUTBOX_METHODS = {
             if (self._callOut && self._callOut.has(id)) return; // una llamada vieja no debe sonar tarde
             if (self._quietOut && self._quietOut.has(id)) return;
             any = true;
+            var gid = m.hidden === true ? outboxGrpOf(m) : ''; // F-66: el grupo va por fuera del sobre (_chatEnv), también tras reabrir la app
+            if (gid) { self._groupOut = self._groupOut || new Map(); if (!self._groupOut.has(id)) self._groupOut.set(id, gid); }
             chain = chain.then(function() { return self._outboxItem(nx, id, m.content || m.text || '', m.seq, m.timestamp, null); }).then(add);
           });
           if (!any && self._outboxNx) self._outboxNx.delete(nx);
