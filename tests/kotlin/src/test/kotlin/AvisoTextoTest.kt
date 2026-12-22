@@ -32,4 +32,14 @@ class AvisoTextoTest {
         val ids = (0 until 900).map { "nx" + it.toString().padStart(8, '0') }
         AvisoTexto.set(app(JSONObject().put("all", false).put("hid", org.json.JSONArray(ids)).toString())); assertTrue(ids.all { AvisoTexto.oculto(it) })
     }
+
+    /** D-8: con qué clave se puede abrir el texto de cada contacto, y mi NEXO ID; sin saberlo o mal formado, nada (aviso genérico). */
+    @Test fun clavesDeLosContactos() {
+        assertEquals("", AvisoTexto.clave(A)); assertEquals("", AvisoTexto.yo)
+        val t = AvisoTexto.json(app("""{"all":false,"hid":[],"yo":"${B.uppercase()}","k":{"$A":"BKe+/=","$G":"x","raro":"y","$B":""}}"""))
+        AvisoTexto.ensureLoaded { t }
+        assertEquals("BKe+/=", AvisoTexto.clave(A.uppercase())); assertEquals(B, AvisoTexto.yo)
+        assertEquals("", AvisoTexto.clave(G)); assertEquals("", AvisoTexto.clave("raro")); assertEquals("", AvisoTexto.clave(B))
+        AvisoTexto.set(app("""{"all":false,"hid":[],"yo":"<x>"}""")); assertEquals("", AvisoTexto.clave(A)); assertEquals("", AvisoTexto.yo)
+    }
 }

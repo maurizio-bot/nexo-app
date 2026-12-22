@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
-- Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
-- Al borrar una foto recibida se borra también su miniatura.
+- Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».
+- Si ocultas el texto de un chat o usas el bloqueo de la app, el aviso sigue sin mostrarlo.
 </es-419>
 <it-IT>
-- Più sicurezza nei tuoi messaggi, nei gruppi e quando recuperi il tuo account.
-- Un messaggio lungo di gruppo che arriva proprio all'apertura dell'app non si perde più.
-- Eliminando una foto ricevuta si elimina anche la sua miniatura.
+- Con l'app chiusa o inattiva, l'avviso mostra il testo del messaggio, non solo «Nuovo messaggio».
+- Se nascondi il testo di una chat o usi il blocco dell'app, l'avviso continua a non mostrarlo.
 </it-IT>
 <en-US>
-- More security in your messages, in groups and when recovering your account.
-- A long group message that arrives just as the app opens is no longer lost.
-- Deleting a received photo also deletes its thumbnail.
+- With the app closed or asleep, the notification now shows the message text, not just “New message”.
+- If you hide a chat’s text or use app lock, the notification still won’t show it.
 </en-US>
 <pt-BR>
-- Mais segurança nas suas mensagens, nos grupos e ao recuperar sua conta.
-- Uma mensagem longa de grupo que chega bem na hora de abrir o app não se perde mais.
-- Ao apagar uma foto recebida, a miniatura dela também é apagada.
+- Com o app fechado ou inativo, o aviso já mostra o texto da mensagem, não só «Nova mensagem».
+- Se você oculta o texto de uma conversa ou usa o bloqueio do app, o aviso continua sem mostrá-lo.
 </pt-BR>
 <fr-FR>
-- Plus de sécurité dans vos messages, dans les groupes et lors de la récupération de votre compte.
-- Un long message de groupe reçu juste à l'ouverture de l'app ne se perd plus.
-- Supprimer une photo reçue supprime aussi sa miniature.
+- App fermée ou en veille, la notification affiche le texte du message, plus seulement « Nouveau message ».
+- Si vous masquez le texte d'un chat ou verrouillez l'app, la notification ne l'affiche toujours pas.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3688 (22-12-2026)
+- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
+- Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
+- Al borrar una foto recibida se borra también su miniatura.
 
 ### APK 3686 (22-12-2026)
 - Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.

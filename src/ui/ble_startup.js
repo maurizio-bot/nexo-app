@@ -2,6 +2,7 @@ import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCount
 import { e2eAckKey } from '../vault/e2e_crypto.js';
 import { nexoIdNotice, nexoIdNoticeDone, _vaultLoadMessages, _isResendable } from './ble_helpers.js';
 import { _showInfoToast } from './toast.js';
+import { pushAvisosSiCambio } from './chat_hide_preview.js';
 import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
@@ -552,6 +553,7 @@ export const bleStartup = {
   // contactos (alta, clave, borrado; ver _saveBLEContacts) y, antes de mandar una aceptación, se espera a que el nativo las tenga
   // (_pushKeysNow). El repaso queda solo de red de seguridad.
   _pushAckKeysIfChanged() {
+    pushAvisosSiCambio(); // D-8
     var sig = this._ackKeysSig();
     if (!this._ackKeysBusy && sig === (this._ackKeysPushed || '')) { this._pushAddKeysIfChanged(); return false; }
     if (this._ackKeysQueued) return false; // la que espera en fila relee los contactos al correr

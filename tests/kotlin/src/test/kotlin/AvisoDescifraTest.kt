@@ -1,0 +1,41 @@
+import com.nexo.ble.AvisoDescifra
+import org.json.JSONObject
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+/** D-8: el texto del mensaje en el aviso con la app cerrada. Vectores del e2e_ratchet.js de verdad (tests/vectores/aviso_descifra.gen.cjs). */
+class AvisoDescifraTest {
+    private val v = JSONObject(File("../vectores/aviso_descifra.json").readText())
+    private val de = v.getString("de"); private val para = v.getString("para"); private val clave = v.getString("clave")
+    private val casos = v.getJSONArray("casos").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+    private fun abre(c: JSONObject, from: String = de, id: String = c.getString("id"), k: String = clave, packed: String = c.getString("packed"), est: String = c.getString("estado")) =
+        AvisoDescifra.texto(est, from, para, id, packed, k)
+    private val bueno = casos.first { it.getString("nombre") == "misma cadena" }
+
+    @Test fun `D1 cada caso da su texto o el aviso de siempre`() {
+        for (c in casos) assertEquals(if (c.isNull("texto")) null else c.getString("texto"), abre(c), c.getString("nombre"))
+    }
+    @Test fun `D2 el estado se puede leer las veces que haga falta con el mismo resultado`() { repeat(3) { assertEquals("cuarto", abre(bueno)) } }
+    @Test fun `D3 sesion de otra clave que la aceptada, sin clave o sin estado - generico`() {
+        assertNull(abre(bueno, k = v.getString("otra"))); assertNull(abre(bueno, k = "")); assertNull(AvisoDescifra.texto(null, de, para, "m4", bueno.getString("packed"), clave))
+    }
+    @Test fun `D4 otro id, otro remitente o el paquete tocado - generico`() {
+        assertNotNull(abre(bueno)); assertNull(abre(bueno, id = "m9")); assertNull(abre(bueno, from = "nxcccccccc"))
+        val p = bueno.getString("packed"); val i = p.lastIndexOf(':') + 5
+        assertNull(abre(bueno, packed = p.substring(0, i) + (if (p[i] == 'A') 'B' else 'A') + p.substring(i + 1)))
+        assertNull(abre(bueno, packed = p.replaceFirst(".", ".x"))); assertNull(abre(bueno, packed = "E1:a:b")); assertNull(abre(bueno, est = "{roto"))
+    }
+    @Test fun `D5 demasiados saltados o una clave que no es de la curva - generico`() {
+        val p = bueno.getString("packed").split(':'); val f = p[1].split('.')
+        assertNull(abre(bueno, packed = "E2:${f[0]}.${f[1]}.5000:${p[2]}"))
+        val mala = java.util.Base64.getEncoder().encodeToString(ByteArray(65) { if (it == 0) 4 else 7 })
+        assertNull(abre(bueno, packed = "E2:$mala.0.0:${p[2]}"))
+    }
+    @Test fun `D6 lo que no es un texto no se ensena`() {
+        assertNull(AvisoDescifra.visible("""{"type":"nexo_grp","g":"gr1","c":"hola"}""")); assertNull(AvisoDescifra.visible("  ")); assertNull(AvisoDescifra.visible("""{"type":"nexo_txt","t":5}"""))
+        assertEquals("{hola}", AvisoDescifra.visible("{hola}"))
+    }
+}

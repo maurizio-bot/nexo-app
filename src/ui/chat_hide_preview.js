@@ -3,6 +3,7 @@
 // (archivo del vault vía plugin). El interruptor global (bloqueo de la app) sigue mandando: ver main.js → hidePreview.
 import { storeGuard } from '../vault/carga_segura.js';
 import { lockEnabled } from './app_lock.js';
+import { _getBLEContacts, _normId } from './ble_helpers.js';
 export var HIDE_PREVIEW_FILE = 'nexo_hide_preview.json';
 var _set = null;
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -11,11 +12,25 @@ function _all() { if (!_set) _set = new Set(); return _set; }
 
 // F-72: los avisos que pone la parte nativa (app congelada o cerrada) cumplen lo mismo (AvisoTexto.kt). Se le da al cambiar y al arrancar,
 // cuando ya se leyeron las dos cosas (esta lista y el bloqueo de la app): antes vale lo que ella tiene guardado.
-var _bloqueoLeido = false;
-function _pushNative() {
+var _bloqueoLeido = false, _dado = '';
+// D-8: la clave en uso de cada contacto (el nativo solo abre el texto de un mensaje cifrado con ella) y mi NEXO ID. Con una clave nueva
+// por aceptar, retenida o en conflicto no va: su aviso sale genérico.
+function _claves() {
+  var k = {};
+  (_getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey && !c.pendingKey && !c.netHold && !c.pkConflict) k[nx] = c.publicKey; });
+  return k;
+}
+/** Se llama también al cambiar los contactos (ble_startup._pushAckKeysIfChanged): solo va al nativo si cambió algo. */
+export function pushAvisosSiCambio() { _pushNative(true); }
+function _pushNative(siCambio) {
   var p = _plugin();
   if (!p || typeof p.setMutedChats !== 'function' || !_bloqueoLeido || !_guard || !_guard.ok) return;
-  try { Promise.resolve(p.setMutedChats({ avisos: { all: lockEnabled(), hid: Array.from(_all()) } })).catch(function() {}); } catch (e) {}
+  try {
+    var bi = window.bleInterface, a = { all: lockEnabled(), hid: Array.from(_all()), yo: _n(bi && bi.localNexoId), k: _claves() }, sig = JSON.stringify(a);
+    if (siCambio === true && sig === _dado) return;
+    _dado = sig;
+    Promise.resolve(p.setMutedChats({ avisos: a })).then(function(r) { if (r && r.avisos === false && _dado === sig) _dado = ''; }, function() { if (_dado === sig) _dado = ''; }); // sin guardar: otra vez en el próximo repaso
+  } catch (e) {}
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:lock:prefs', function() { _bloqueoLeido = true; _pushNative(); });
 

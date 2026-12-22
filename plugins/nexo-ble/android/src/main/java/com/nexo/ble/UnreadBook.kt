@@ -110,6 +110,11 @@ class UnreadBook(private val maxSeen: Int = 3000) {
         return Pair(remove, update)
     }
 
+    /** D-8: al ocultar un chat (o bloquear la app), sus textos ya avisados no vuelven a salir con el siguiente aviso. */
+    @Synchronized fun ocultar(oculto: (String) -> Boolean) {
+        for ((id, c) in chats) if (oculto(id)) { c.last = ""; for (e in c.recent.entries) e.setValue(Pair(e.value.first, "")) }
+    }
+    @Synchronized fun lines(chatId: String): List<Pair<Long, String>> = chats[chatId.lowercase()]?.lines() ?: emptyList()
     @Synchronized fun get(chatId: String): Chat? = chats[chatId.lowercase()]
     @Synchronized fun total(): Int = chats.values.sumOf { it.count }
     @Synchronized fun chatIds(): List<String> = chats.keys.toList()
