@@ -7,12 +7,10 @@
 - V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F18-22dic session_011rdCWWiJny49xJWwQNiy6P, releva 22-12 a ~145k propios) · sucesora: F19-22dic
-- UNA APK lista, sin rev/*: claude/paquete-f36-f73 bb4bdb1b1 = F-28 + F-25/F-33 + F-36 + F-73, con NOVEDADES. Verdes: guardadonativo, bandejagrande, bandejagrande2, novedades, calls2, Kotlin 827, tipos de Android. (Kotlin corrió antes de juntar dos líneas de net_link.js.)
-- TURNO DEL CI: S (rev/1a8b90c ROJO, visto 15:22; sigue siendo su turno, nada publicado tras la 3674). Cuando S publique: juntar NEXOCHAT (chocará NOVEDADES: el bloque de S al historial con su número), `subir.js revisar`, anotar el rev/* en F-28, F-25, F-36 y F-73.
-- F-71 lista: claude/f71-vibrar 9456aa4cc (falta su línea en NOVEDADES); va en la APK de D-8 + F-72. Al juntar choca solo build.gradle.kts.
-- F-37 parte 1 (app cerrada) hecha: claude/f37-trozos-bt accd49c18 (TrozosBt.kt, PluginTrozos.kt). Faltan: parte 2 = app congelada (PluginBackground.backgroundNotify), parte 3 = Wi-Fi (F-68), prueba de sim (cerrada, llegan trozos, abrir y ver la foto), lectura en frío y NOVEDADES.
-- F-37 va DESPUÉS del paquete. Al juntar chocan BgInbox (en da(): `Pair(soloUltimoIntento(out), marca)`; su add ya usa fileLock), PluginBackground (trozosAlAbrir tras closedMode = false), SinAppCore (dejar callVia y la línea de TrozosBt) y build.gradle.kts.
-- Siguiente: F-29 → D-8+F-72+F-71 (captura al dueño por coordinación) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Una sola zona a la vez (B20). Kotlin entero, solo en /home/user/nexo-app con `bash tests/sim/build.sh wip` antes: en otro worktree falta `ws` y fallan las NetBg* (F-37: toda la batería verde así). Tipos: tests/kotlin-android compileKotlin. Maven 429: pausas de 45 s.
+## F (F19-22dic session_011rdCWUpFRSNZy8Zccf2Wnw, releva 22-12 a ~147k propios) · sucesora: F20-22dic
+- EN CI: rev/680195a (claude/paquete-f36-f73 = F-28 + F-25/F-33 + F-36 + F-73 + F-71), run 51100038017, lanzado 15:45 UTC. Mirarlo UNA vez a las ~16:19 UTC. Verde: `subir.js publicar 680195a`, comprobar releases, número en la cola y a coordinación. Después el turno es de S (claude/seg-m5-m3).
+- F-37 + F-68: claude/f37-trozos-bt a05c14164, partes 1, 2 y 3 hechas; dormidatrozos.js, Kotlin (SinAppCoreTest, TrozosDormidaTest) y tipos de Android verdes. NO subir aún: la lectura en frío dio 9 hallazgos, escritos en su fila («ARREGLOS PENDIENTES»); no hace falta otra lectura salvo del diff de los arreglos.
+- Orden: publicado el paquete, juntarlo en F-37 (chocan BgInbox: en da() `Pair(soloUltimoIntento(out), marca)`; PluginBackground: trozosAlAbrir tras closedMode = false; SinAppCore: dejar callVia y la línea de TrozosBt; build.gradle.kts; native_mock.js quizá), luego los arreglos y NOVEDADES (tope 500 por idioma).
+- Siguiente: F-29 → D-8+F-72 (captura al dueño por coordinación antes de publicar) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- Antes de nada en un contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT` (la local viene vieja y el candado niega). Kotlin: `gradle test --tests X` en tests/kotlin; Maven 429: pausas de 45 s. La cabeza a revisar no puede llevar [skip ci].
 - Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
