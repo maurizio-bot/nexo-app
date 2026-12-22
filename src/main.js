@@ -424,8 +424,10 @@ function _fitContactName() {
   } catch (e) {}
 }
 window.addEventListener('nexo:ble:closeChat', function() { _viaSlot(''); }); // 24-11: el símbolo del camino se va con el chat
+var _repintaT = null;
 ['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat', 'nexo:calidad', 'nexo:wd:turno'].forEach(function(ev) {
-  window.addEventListener(ev, function() { setTimeout(function() { _refreshLinkSubtitle(); _fitContactName(); }, 50); });
+  // S-21b: uno solo por ráfaga (al apagar el Bluetooth se caen muchos enlaces a la vez y cada uno repintaba, ~1 s trabado); lee el estado al pintar: queda el último
+  window.addEventListener(ev, function() { if (!_repintaT) _repintaT = setTimeout(function() { _repintaT = null; _refreshLinkSubtitle(); _fitContactName(); }, 50); });
 });
 // 3140 (dueño 16-11: «como mi pantalla de Contactos»): el círculo de color del contacto (o del grupo) en la cabecera del chat,
 // el mismo de la lista (degradado según el NEXO ID, iniciales y, si tiene, su foto; un grupo nunca lleva foto)
