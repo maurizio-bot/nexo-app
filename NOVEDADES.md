@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
-- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
+- Un contacto aparece en la franja de conectados en cuanto se conecta, sin esperar un minuto; un corte breve no lo quita.
+- La lista de chats sale antes al abrir la app.
 </es-419>
 <it-IT>
-- Il backup Fénix consuma molti meno dati: non rimanda più ai tuoi contatti le foto e i messaggi che già conservano.
-- Se cadono più connessioni insieme, la chat aperta risponde meglio.
+- Un contatto appare nella striscia dei connessi appena si collega, senza aspettare un minuto; una breve interruzione non lo toglie.
+- L'elenco delle chat appare prima quando apri l'app.
 </it-IT>
 <en-US>
-- Fénix backup uses far less data: it no longer resends your contacts the photos and messages they already keep.
-- When several connections drop at once, the open chat responds better.
+- A contact shows in the connected strip as soon as they connect, with no one-minute wait; a brief drop does not remove them.
+- The chat list appears sooner when you open the app.
 </en-US>
 <pt-BR>
-- O backup Fénix gasta muito menos dados: não reenvia mais aos seus contatos as fotos e mensagens que eles já guardam.
-- Se várias conexões caem ao mesmo tempo, a conversa aberta responde melhor.
+- Um contato aparece na faixa de conectados assim que se conecta, sem esperar um minuto; uma queda breve não o remove.
+- A lista de conversas aparece antes ao abrir o app.
 </pt-BR>
 <fr-FR>
-- La sauvegarde Fénix consomme bien moins de données : elle ne renvoie plus à vos contacts les photos et messages qu'ils gardent déjà.
-- Si plusieurs connexions tombent en même temps, la discussion ouverte répond mieux.
+- Un contact apparaît dans le bandeau des connectés dès qu'il se connecte, sans attendre une minute ; une brève coupure ne le retire pas.
+- La liste des discussions s'affiche plus tôt à l'ouverture de l'app.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3647 (22-12-2026)
+- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
+- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
 
 ### APK 3644 (22-12-2026)
 - Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.
