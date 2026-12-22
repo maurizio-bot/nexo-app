@@ -143,6 +143,11 @@ private fun NexoBlePlugin.sealOk(json: String, info: BgInbox.Info): Boolean {
     val me = nexoAdvertisingId ?: return true
     return BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } != false
 }
+// F-37: para guardar trozos sin la app, el sello tiene que cuadrar de verdad (sin clave no basta)
+private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
+    val me = nexoAdvertisingId ?: return false
+    return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
+}
 
 // Lo que llega con la app cerrada: al buzón, confirmación de entrega y notificación (ver BgInbox)
 internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
@@ -150,6 +155,8 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val ctx = appCtx ?: return
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
+    val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info)) // F-37: guardado y confirmado sin la app
+    if (trozo && info.kind == BgInbox.Kind.IGNORE) return
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
     nlog()?.add("INFO", "BT_CERRADA", "llega por Bluetooth: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
     when (info.kind) {
@@ -222,7 +229,7 @@ private fun NexoBlePlugin.deliveredAckJson(info: BgInbox.Info): String? {
     return ackObj.toString()
 }
 
-private fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info) {
+internal fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info) {
     val json = deliveredAckJson(info) ?: return
     sendChunkedOrSingle(normalizeMac(deviceId), deviceId, json)
 }
@@ -272,6 +279,7 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
 // quedaron a medias; el servidor y el anuncio siguen en el proceso)
 private fun NexoBlePlugin.endClosedMode() {
     closedMode = false
+    trozosAlAbrir() // F-37
     retired = true
     cleanupAllConnections()
     try { unregisterServerReceivers() } catch (e: Exception) { }

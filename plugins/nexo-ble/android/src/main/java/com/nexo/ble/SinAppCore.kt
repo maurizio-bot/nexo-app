@@ -15,7 +15,8 @@ import org.json.JSONObject
  *  - contesta la prueba de vida del enlace (`lp` → `lpa` con `aw:0`: no hay app; fase 2 de Bluetooth, paso 2; antes el pong del ping
  *    del vigilante, 3009) y «quién soy» (kx con rq:1 → tarjeta guardada, 3012);
  *  - un mensaje entero: al buzón (BgInbox, lo recoge la app al abrir), confirmación de entrega firmada (✓✓) y aviso;
- *  - confirmaciones: al buzón; primer trozo de algo largo o lo que llega por Jump para mí: solo aviso (el otro lo reenvía al abrir).
+ *  - lo que llega en trozos (foto, voz, archivo, texto largo): al buzón, confirmado trozo a trozo (TrozosBt, F-37);
+ *  - confirmaciones: al buzón; lo que llega por Jump para mí: solo aviso (el otro lo reenvía al abrir).
  * Sin Android: se prueba en JVM (SinAppCoreTest). El servidor GATT y los avisos de verdad están en BleSinApp.
  */
 class SinAppCore(private val me: String, private val sink: Sink, private val now: () -> Long = { System.currentTimeMillis() }) {
@@ -25,6 +26,10 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun send(link: String, json: String)
         /** Guarda en el buzón; false = lleno. */
         fun store(link: String, json: String): Boolean
+        /** F-37: varios trozos de un envío, de una vez (TrozosBt). */
+        fun storeAll(link: String, trozos: List<String>): Boolean = trozos.all { store(link, it) }
+        fun saved(msgId: String): List<String> = emptyList()
+        fun later(ms: Long, f: () -> Unit) = f()
         /** Aviso al usuario. only = solo aviso (no quedó guardado: el otro lo reenvía). */
         fun notify(info: BgInbox.Info, only: Boolean)
         /** El que llamaba colgó: que deje de sonar. */
@@ -89,6 +94,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private val bin = BinAssembler()
+    private val trozos = TrozosBt({ l, x -> sink.storeAll(l, x) }, { sink.saved(it) }, { l, j -> sink.send(l, j) },
+        { l, i -> received++; ack(l, i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
     private val buffers = HashMap<String, StringBuilder>()
     private val since = HashMap<String, Long>()
     private val lastChunk = HashMap<String, Long>()
@@ -118,7 +125,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     @Synchronized fun onBytes(link: String, value: ByteArray) {
         vida.heard(link) // M5b: oír algo por el enlace = vive
         val out = bin.feed(link, value, now())
-        out.frames.forEach { handle(link, it.header) }
+        out.frames.forEach { handle(link, TrozosBt.conDatos(it.header, it.data)) }
         val text = out.text ?: return
         onChunk(link, String(text, Charsets.UTF_8))
     }
@@ -157,10 +164,12 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)
-        if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty() &&
-            BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } == false) {
+        val sello = if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty())
+            BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } else null
+        if (sello == false) {
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return
         }
+        if (TrozosBt.parece(json)) trozos.llega(link, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, sello == true) // F-37
         when (info.kind) {
             BgInbox.Kind.MESSAGE -> {
                 if (!sink.store(link, json)) { sink.log("WARN", "buzón lleno: mensaje de ${info.from} sin guardar"); return }

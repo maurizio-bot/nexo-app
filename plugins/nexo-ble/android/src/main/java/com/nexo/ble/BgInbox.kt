@@ -21,7 +21,7 @@ import org.json.JSONObject
  * Al abrir la app, el buzón se entrega en orden como si acabara de llegar (la app descifra y quita repetidos).
  * Sin dependencias de Android: se prueba en JVM (BgInboxTest).
  */
-class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
+class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + TrozosBt.MAX_EN_BUZON) {
     enum class Kind { MESSAGE, RECEIPT, NOTIFY_ONLY, IGNORE }
     // 3087: callEnd = id de la oferta que el que llama acaba de colgar (marca ce del sobre); vacío si no es eso
     // 3089: video = la oferta de llamada es de VIDEOllamada (marca cv:1 del sobre, o v:1 en la señal cruda)
@@ -148,6 +148,28 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
         } catch (e: Throwable) { false }
     }
 
+    // F-37: trozos de una foto, un archivo o un texto largo, por lotes y con una sola sincronización. Su tope es menor que el del buzón:
+    // un archivo nunca deja sin sitio a los mensajes.
+    fun addTrozos(deviceId: String, trozos: List<String>): Boolean { synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        val t = System.currentTimeMillis()
+        val txt = trozos.joinToString("") { JSONObject().put("d", deviceId).put("c", it).put("ts", t).toString() + "\n" }
+        if ((if (file.exists()) file.length() else 0L) + txt.length > TrozosBt.MAX_EN_BUZON) return false
+        return try { AtRestStore.appendSynced(file, txt.toByteArray(Charsets.UTF_8)); true } catch (e: Throwable) { false }
+    } }
+    /** Los trozos de ese envío que ya están en el buzón (el proceso murió a medias). */
+    fun trozosDe(msgId: String): List<String> = synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l -> try { JSONObject(l).getString("c") } catch (e: Exception) { null } }
+            .filter { TrozosBt.parece(it) && try { JSONObject(it).optString("m") == msgId } catch (e: Exception) { false } }.toList() }
+    }
+    // F-37: de un envío que empezó de nuevo (otra marca «a»), solo el último intento: la app no mezcla dos y podría quedarse con el cortado
+    private fun soloUltimoIntento(l: List<Item>): List<Item> {
+        val de = l.map { if (!TrozosBt.parece(it.json)) null else try { JSONObject(it.json).let { o -> Pair(o.optString("m"), o.optString("a") + "|" + o.optInt("n")) } } catch (e: Exception) { null } }
+        val ultimo = HashMap<String, String>(); de.forEach { if (it != null) ultimo[it.first] = it.second }
+        return l.filterIndexed { i, _ -> de[i].let { it == null || ultimo[it.first] == it.second } }
+    }
+
     // Lo guardado: de qué conexión, el paquete y cuándo llegó
     data class Item(val deviceId: String, val json: String, val ts: Long)
 
@@ -159,7 +181,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000) {
         val out = mutableListOf<Item>()
         file.readLines().forEach { line -> try { val o = JSONObject(line); out.add(Item(o.getString("d"), o.getString("c"), o.optLong("ts", 0L))) } catch (e: Exception) {} }
         file.delete()
-        return out
+        return soloUltimoIntento(out)
     }
 
     @Synchronized fun size(): Int { AtRestStore.ensurePlain(file); return if (file.exists()) file.readLines().count { it.isNotBlank() } else 0 }
