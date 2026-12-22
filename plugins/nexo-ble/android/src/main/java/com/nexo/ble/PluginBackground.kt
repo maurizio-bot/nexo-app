@@ -120,14 +120,29 @@ internal fun NexoBlePlugin.frozenKeep(deviceId: String, json: String, info: BgIn
 internal fun NexoBlePlugin.frozenDeliver() {
     if (!frozenKept || closedMode) return
     frozenKept = false
-    val list = try { inbox().drain() } catch (e: Exception) { emptyList() }
-    if (list.isEmpty()) return
-    remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")
+    val (list, marca) = try { inbox().da() } catch (e: Exception) { return }
+    if (list.isNotEmpty()) remLog("INFO", "BG", "Con la app congelada se guardaron ${list.size} mensaje(s) con ✓✓ nativa: se entregan a la app")
+    boxToApp(list, marca, "frozen")
+}
+
+// F-73: lo del buzón pasa a la app y sigue en disco; el último lleva la marca (caja) con la que ella dirá que ya lo guardó (rxGuardado)
+private fun NexoBlePlugin.boxToApp(list: List<BgInbox.Item>, marca: Long, source: String) {
+    if (list.isEmpty()) { if (marca > 0) try { inbox().guardado(marca) } catch (e: Exception) { }; return } // solo líneas ilegibles: nada que esperar
     val now = System.currentTimeMillis()
-    list.forEach { item ->
-        notifyListeners("onPayloadReceived", JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)
-            .put("source", "frozen").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true), true)
+    list.forEachIndexed { i, item ->
+        val o = JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)
+            .put("source", source).put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true)
+        if (i == list.size - 1) o.put("caja", marca)
+        notifyListeners("onPayloadReceived", o, true)
     }
+}
+
+// F-73: la app ya tiene en su disco lo que se le dio hasta esas marcas (caja: buzón de Bluetooth/Wi-Fi; red y trozos: internet): se quita
+internal fun NexoBlePlugin.rxGuardadoImpl(call: PluginCall) {
+    val caja = call.data.optLong("caja", 0L); val red = call.data.optLong("red", 0L); val trozos = call.data.optLong("trozos", 0L)
+    try { if (caja > 0) inbox().guardado(caja) } catch (e: Exception) { remLog("WARN", "BG", "Buzón: no se pudo quitar lo ya guardado (${e.message})") }
+    if (red > 0 || trozos > 0) netBgShared?.guardadoForApp(red, trozos) ?: NetForApp.guardadoFile((appCtx ?: activity.applicationContext).filesDir, red)
+    call.resolve()
 }
 
 // 3334: un toque FCM con la app viva (oculta o a la vista): que la app compruebe sus relés y vuelva a pedir lo pendiente
@@ -270,13 +285,9 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
     // instancia SIN cerrarse y con sus enlaces: antes se cerraba y se abría otro, y cada vez que el usuario abría NEXO se cortaba el
     // Bluetooth con todos sus contactos cercanos (o quedaban enlaces a medias)
     try { if (bluetoothGattServer != null) adoptGattServer("la app se abre") } catch (e: Throwable) { }
-    val list = try { inbox().drain() } catch (e: Exception) { emptyList() }
+    val (list, marca) = try { inbox().da() } catch (e: Exception) { Pair(emptyList<BgInbox.Item>(), 0L) }
     if (list.isNotEmpty()) remLog("INFO", "FILE_IO", "Con la app cerrada llegaron ${list.size} mensaje(s)/confirmación(es) por Bluetooth")
-    val now = System.currentTimeMillis()
-    list.forEach { item ->
-        notifyListeners("onPayloadReceived", JSObject().put("deviceId", item.deviceId).put("content", item.json).put("data", item.json)
-            .put("source", "closed").put("timestamp", if (item.ts in 1..now) item.ts else now).put("reassembled", true), true)
-    }
+    boxToApp(list, marca, "closed")
 }
 
 // La instancia vieja deja el Bluetooth a la nueva (paso 5: sus enlaces de cliente LISTOS ya los adoptó la nueva; aquí cierra los que
@@ -375,12 +386,12 @@ internal fun NexoBlePlugin.netBgConfigImpl(call: PluginCall) {
 }
 
 // 3033: lo que la escucha de internet en segundo plano recibió (eventos del relé, cifrados) para que la app lo procese
-// al volver sin esperar a los relés (ver NetBg.drainForApp)
+// al volver sin esperar a los relés (ver NetBg.daForApp)
 internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     // 03-12: sin escucha viva (el proceso murió y la app arranca en frío) lo guardado en disco se recoge igual
-    val list = try { netBgShared?.drainForApp() ?: NetForApp.drainFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { emptyList<String>() }
+    val tanda = try { netBgShared?.daForApp() ?: NetForApp.daFile((appCtx ?: activity.applicationContext).filesDir) } catch (e: Exception) { NetForApp.Tanda(emptyList()) }
     val arr = JSArray()
-    for (s in list) arr.put(s)
+    for (s in tanda.evs) arr.put(s)
     // 3205: y los relés que soltó con datos móviles sin pedirles aún lo suyo (url → desde cuándo, ms): se lo pide la app (net_relays._bgGaps)
     val gaps = JSObject()
     try { netBgShared?.drainGapsForApp()?.forEach { (u, at) -> gaps.put(u, at) } } catch (e: Exception) { }
@@ -394,7 +405,7 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
     val sent = JSObject(); val cupo = JSObject()
     try { netBgShared?.sentForApp()?.forEach { (u, l) -> val a = JSArray(); l.forEach { a.put(it) }; sent.put(u, a) } } catch (e: Exception) { }
     try { netBgShared?.cupoForApp()?.forEach { (u, c) -> cupo.put(u, JSObject().put("cap", c.cap).put("at", c.at)) } } catch (e: Exception) { }
-    call.resolve(JSObject().put("events", arr).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo))
+    call.resolve(JSObject().put("events", arr).put("gaps", gaps).put("cool", cool).put("rx", rx).put("sent", sent).put("cupo", cupo).put("red", tanda.red).put("trozos", tanda.trozos))
 }
 
 // 3268 (PRIORIDAD 1, fase 3; COLA 29): la app da la lista ENTERA de sus textos pendientes ya cifrados de punta a punta
