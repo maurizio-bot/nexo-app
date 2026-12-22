@@ -8,13 +8,13 @@
 - «Mensajes destacados» sin marcar lo sin verificar: lo pregunta coordinación, no hacerlo aún
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F15-22dic session_011rdCWXSreoi3vpgQnNrtj4, releva 22-12 12:52 UTC)
-- APK 3669 publicada (F-65, F-66, #64). F-67: rev/42e6e5c verde y publicada (1d994c0f); APK #3671 armándose (~13:00 UTC). Falta ver nightly-3671 en releases, número al dueño, cola «hecha», línea a coordinación.
-- NO SUBIR NINGÚN rev/* hasta que avise coordinación (orden del dueño 22-12 12:43): el turno del CI es de S. rev/92fa9f4 cancelada y turno suelto.
-- F-28 lista: claude/f28-rechazar-cerrada 92fa9f423 (F-67 y NOVEDADES dentro, zona verde, frío hecho).
-- F-25+F-33 nativo lista: claude/f25-nativo 749d02153 (zona verde, frío hecho y arreglado). Sale de F-67; sin NOVEDADES.
-- Coordinación las quiere en un solo rev/* con F-36+F-70. Al juntar: chocan tests/kotlin/build.gradle.kts (dejar CallReject.kt y NetBgRele.kt) y NetBg.kt (997 líneas en F-25, tope 1000; F-28 suma 3 y toca publishDeliveryAck).
-- Siguiente: F-36+F-70 (diseño y lo medido, en su fila) → F-73 → F-37+F-68 → F-29 → D-8+F-72 → F-69, F-71 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Prueba Kotlin en un worktree nuevo: antes, npm de zona_deps y `bash tests/sim/build.sh wip` (si no, el ayudante no arranca).
+## F (F16-22dic session_011rdCWXcogvqrkqC1zSVTac, releva 22-12 13:38 UTC)
+- APK 3671 publicada (F-67). F-36 hecha: archivos de 1 a 5 MB con la app dormida o cerrada.
+- UN paquete listo, sin rev/*: claude/f36-f70-archivos 87eb0349d = F-28 + F-25/F-33 nativo + F-36, con NEXOCHAT (3674) y NOVEDADES dentro. Verdes: bandejagrande, bandejagrande2, bandejafoto, bandeja, bandejaclave, bandejagrupo y Kotlin. Lectura en frío hecha y arreglada.
+- TURNO DEL CI (coordinación 13:13): corre rev/8dfc618 (S: F-3b+F-6+F-18); al terminar y publicarse, el siguiente es F. Luego turnos alternos, sin preguntar.
+- Entonces: juntar NEXOCHAT (chocan NOVEDADES.md: el bloque de S al historial con su número de APK; y tests/kotlin/build.gradle.kts: dejar CallReject, NetBgRele, BigSpool y NombresWeb), `node tests/sim/zona.js bandejagrande2.js`, `subir.js revisar`, anotar el rev/* en F-28, F-25, F-33 y F-36.
+- F-70 suelta (libre): el nativo no sabe mandar archivos por Bluetooth ni Wi-Fi; falta el envío por trozos con acuses. No va en este paquete.
+- Siguiente: F-73 → F-37+F-68 → F-29 → D-8+F-72 → F-69, F-71 → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- NetBg.kt va en 998 líneas y NexoBlePlugin.kt en 999 (tope 1000). Maven da 429 en un contenedor nuevo: repetir Gradle con pausas de 45 s.
 - La cola se sube desde un worktree aparte (scratchpad), commit y push en comandos distintos.
 - Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
