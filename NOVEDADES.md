@@ -14,33 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
-- Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
-- Si borras un mensaje de grupo antes de que salga, ya no se envía.
+- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
 </es-419>
 <it-IT>
-- Le due ✓✓ appaiono solo quando l'altro telefono ha già salvato il messaggio o il file completo, anche con la sua app chiusa.
-- Ciò che scrivi in un gruppo senza connessione parte da solo quando torna internet, anche se chiudi l'app.
-- Se elimini un messaggio di gruppo prima che parta, non viene più inviato.
+- Quando entri in un gruppo e recuperi i messaggi precedenti, un avviso indica quali non sono verificati e da dove riprendono quelli verificati.
 </it-IT>
 <en-US>
-- The two ✓✓ only appear once the other phone has saved the whole message or file, even with their app closed.
-- What you write in a group while offline is sent by itself when internet returns, even if you close the app.
-- If you delete a group message before it goes out, it is no longer sent.
+- When you join a group and bring in earlier messages, a notice shows which ones are unverified and where the verified ones resume.
 </en-US>
 <pt-BR>
-- Os dois ✓✓ só aparecem quando o outro telefone já salvou a mensagem ou o arquivo completo, mesmo com o app dele fechado.
-- O que você escreve em um grupo sem conexão sai sozinho quando a internet volta, mesmo com o app fechado.
-- Se você apagar uma mensagem de grupo antes de sair, ela não é mais enviada.
+- Ao entrar num grupo e trazer as mensagens anteriores, um aviso mostra quais não foram verificadas e onde voltam as verificadas.
 </pt-BR>
 <fr-FR>
-- Les deux ✓✓ n'apparaissent que lorsque l'autre téléphone a enregistré le message ou le fichier complet, même app fermée.
-- Ce que vous écrivez dans un groupe hors connexion part tout seul au retour d'internet, même app fermée.
-- Un message de groupe supprimé avant son départ n'est plus envoyé.
+- En rejoignant un groupe et en récupérant les anciens messages, un avis indique lesquels ne sont pas vérifiés et où reprennent les messages vérifiés.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3671 (22-12-2026)
+- Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
+
+### APK 3669 (22-12-2026)
+- Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
+- Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
+- Si borras un mensaje de grupo antes de que salga, ya no se envía.
 
 ### APK 3666 (22-12-2026)
 - Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.

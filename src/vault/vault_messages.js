@@ -1,4 +1,4 @@
-import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; // F-11a, F-11c, F-22
+import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -539,12 +539,12 @@ async function _appendMessageNow(cid, message) {
   };
   // Ronda 2758: copia oculta (acciones del chat, copias de los mensajes de grupo para cada miembro): se guarda para
   // reenviarse pero no se dibuja (antes se perdía la marca al guardar y al reabrir el chat salía como texto)
-  if (message.hidden) normalized.hidden = true;
+  if (message.hidden) normalized.hidden = true; histCampos(message, normalized); // SEG-F: de quién vino un mensaje del historial y la firma de su autor
   var existingIdx = messages.findIndex(function(m) { return m.msgId === normalized.msgId; });
   // 02-12 (diag. S23↔S24 3204: textos viejos que la sincronía reenviaba y que el S24 recibía pero no guardaba): un recibido de hace
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
-  var existing = existingIdx >= 0 ? messages[existingIdx] : null;
+  var existing = existingIdx >= 0 ? messages[existingIdx] : null, cambia = null, choque = histChoque(existing, normalized, message.directo === 1); if (choque === 'queda') return existing; if (choque === 'cambia') { cambia = existing; existing = null; } // SEG-F
   if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
@@ -562,9 +562,9 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing);
   }
-  var ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
+  var merged = null, ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
-    var merged = Object.assign({}, existing, normalized);
+    merged = Object.assign({}, existing, normalized);
     // 3183 (dueño 17-11, el vivo arriba): la hora de un mensaje es la de su PRIMERA llegada. Un reenvío del mismo mensaje (el
     // otro no se enteró de la confirmación, un desatasco) no lo pasa al final del chat ni cuenta como mensaje nuevo en la lista.
     if (existing.timestamp > 0) merged.timestamp = existing.timestamp;
@@ -599,9 +599,9 @@ async function _appendMessageNow(cid, message) {
       if (existing.editTs) merged.editTs = existing.editTs;
     }
     messages[existingIdx] = merged;
-  }
+  } else if (cambia) histCoser(messages, normalized, cambia, function(m) { _deleteMessageFiles(m, msgId); }); // SEG-F
   else { messages.push(normalized); _usageNote('msg', cid, normalized); }
-  _persistMessages(cid, messages, !existing);
+  sinFirmaSiEditado(merged || normalized); _persistMessages(cid, messages, !existing); // SEG-F
   if (early) {
     var ev = Object.assign({ cid: cid, msgId: msgId }, early);
     setTimeout(function() { try { window.dispatchEvent(new CustomEvent('nexo:vault:earlyActs', { detail: ev })); } catch (e) {} }, 0);
@@ -817,7 +817,7 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
     var c = _editedContent(m.content || '', newText);
     var upd = { content: c, text: c, edited: true };
     if (ts) upd.editTs = ts;
-    messages[idx] = Object.assign({}, m, upd);
+    messages[idx] = sinFirmaSiEditado(Object.assign({}, m, upd)); // SEG-F
     _persistMessages(cid, messages);
     return true;
   });

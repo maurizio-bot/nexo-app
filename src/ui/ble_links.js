@@ -383,7 +383,10 @@ export const BLE_LINK_METHODS = {
       if (!((_p3 && _p3.pk === pk) || (_o3 && (_o3.k === pk || _o3.pk === pk)))) { console.warn('[REQ] ' + nx + ' sin firma válida y sin esa clave guardada: descartada'); return; }
     }
     // Anti-IA: frenar una inundación de solicitudes antes de tocar nada (buzón, avisos). El exceso se descarta en silencio.
-    if (!self._reqFlood(nx, isMyAcc)) return;
+    // SEG-E: la firmada entera (n3) que corrige una copia sin esa firma de la MISMA solicitud no cuenta para el freno (pasa una vez)
+    var _p0 = self._reqStore('nexo_req_in').find(function(x) { return x.id === nx; }), corrige = !!(info.n3 && info.sgOk && _p0 && !_p0.n3 && _p0.pk === pk && _p0.sk && Number(_p0.sk.ts) === Number(info.ts));
+    // (frenada: solo queda por ver si trae el nombre firmado que le falta a la copia de la bandeja; si no, vista, para que no vuelva tras rechazarla)
+    if (!corrige && !self._reqFlood(nx, isMyAcc)) return info.n3 && _p0 && !_p0.near && !_p0.n3 && _p0.pk === pk ? false : undefined;
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
@@ -435,7 +438,12 @@ export const BLE_LINK_METHODS = {
     var inv = !!(prev && prev.inv && prev.pk === pk) || (!isMyAcc && info.kind === 'req' && !!(info && info.ic) && !!info.sealed && _secretOk(info.ic, info.is) && takeInviteCode(info.ic, false));
     var inbox = all.filter(function(x) { return x.id !== nx; });
     // 3248 (decisión C): con su firma comprobada (sg) o sin ella (la tarjeta lo dice), y si sabe abrir lo sellado (sl)
-    inbox.unshift({ id: nx, pk: pk, name: name, ph: (info && info.ph) || '', em: (info && info.em) || '', at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
+    // SEG-E: el nombre y los datos que ya vinieron firmados no los cambia una copia sin esa firma
+    var n3 = info && info.n3 ? 1 : 0, ph = (info && info.ph) || '', em = (info && info.em) || '';
+    if (!n3 && !(info && info.near) && prev && prev.n3 && prev.pk === pk) { n3 = 1; name = prev.name; ph = prev.ph; em = prev.em; }
+    // la copia por internet de una que llegó de cerca no le quita esa marca (aceptarla sigue siendo «de cerca»)
+    if (!(info && info.near) && prev && prev.near && prev.pk === pk) info = Object.assign({}, info, { near: 1, pf: prev.pf, dev: prev.dev });
+    inbox.unshift({ id: nx, pk: pk, name: name, n3: n3, ph: ph, em: em, at: Date.now(), acc: isMyAcc, inv: inv, near: info && info.near ? 1 : 0, pf: info && info.near && info.pf === 1 ? 1 : 0, dev: (info && info.near && info.dev) || '', // 3207: near = llegó de cerca
       sg: info && info.sgOk ? 1 : 0, sl: info && info.sl ? 1 : 0, ic: inv && info.ic ? info.ic : ((prev && prev.ic) || ''),
       // S8: si llegó sellada y lo firmado, para volver a comprobarlo al aceptar (reqSigCheck)
       sealed: info && info.sealed ? 1 : 0, sgv: info && info.sgOk && typeof info.sgv === 'string' ? info.sgv : '',

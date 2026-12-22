@@ -27,7 +27,7 @@ import { _renderOnceBubble } from './once_bubble.js';   // #94 «ver una vez» (
 import { vaultAppendMessage, vaultChatUnreadable, vaultHydrateAttachments, vaultLoadFile, vaultLoadMessages, vaultLoadRecent, vaultUpdateMessageStatus } from '../vault/vault_manager.js';
 import { _showInfoToast } from './ui_bits.js';
 import { t } from './i18n.js';
-import { histLabel } from './hist_label.js'; // S7
+import { dudaDe, dudaFuera } from './hist_duda.js'; // SEG-F
 import { isUnheard, loadHeard, markHeard } from './voice_heard.js'; // dueño 23-11: notas de voz recibidas sin escuchar
 import { chatLayoutNow, chatLayoutSchedule, chatLayoutHold } from './chat_layout.js'; // 28-11 (dueño): separadores de día y burbujas juntas (solo pantalla)
 import { armEnvio, envioProgress, setEnvioLayout } from './envio_estado.js'; // dueño 07-12: el envio en vez de «Reintentar»
@@ -295,7 +295,8 @@ export function _renderMessage(msg, skipSave) {
     if (msgIdDedup && _renderedMessageIds.has(msgIdDedup)) {
       // Fase D (2972): la burbuja de un marcador de cita («esperando el archivo») se reemplaza cuando llega el archivo de verdad
       var citaCard = (msg.attachmentPayload || (typeof msg.content === 'string' && msg.content.indexOf('"cita"') < 0)) ? document.querySelector('.message[data-msg-id="' + msgIdDedup + '"] .file-attachment[data-cita="1"]') : null;
-      if (citaCard) { var oldBubble = citaCard.closest('.message'); if (oldBubble) oldBubble.remove(); _renderedMessageIds.delete(msgIdDedup); }
+      if (!citaCard && dudaFuera(msg, msgIdDedup, skipSave)) _renderedMessageIds.delete(msgIdDedup); // SEG-F
+      else if (citaCard) { var oldBubble = citaCard.closest('.message'); if (oldBubble) oldBubble.remove(); _renderedMessageIds.delete(msgIdDedup); }
       else {
         if (msg.status) _updateMessageStatus(msgIdDedup, msg.status);
         // S1 (ble_sync.js): la sincronía lo pidió porque NO está guardado (se perdió con la app abierta): se guarda aunque ya se dibujó
@@ -377,6 +378,7 @@ export function _renderMessage(msg, skipSave) {
     div.className = 'message ' + (isOwn ? 'own' : 'other');
     if (isOwn) div.classList.add('status-' + (msg.status || 'pending'));
     div.dataset.msgId = msgId;
+    if (!isOwn && dudaDe(msg)) div.dataset.nxUnv = dudaDe(msg); // SEG-F: del historial y sin comprobar: los avisos de serie los pone chat_layout.js
     div.dataset.timestamp = msg.timestamp || Date.now();
     div.dataset.seq = (typeof msg.seq === 'number') ? msg.seq : 0;
     // 28-11 (dueño, burbujas juntas): de quién es (en un grupo, cada miembro; en 1-a-1 basta propio/del otro)
@@ -777,8 +779,6 @@ export function _renderMessage(msg, skipSave) {
       from.appendChild(av);
       from.appendChild(who);
       div.appendChild(from);
-      var hl = histLabel(msg, gs ? function(x) { return gs.memberName(x); } : null); // S7: historial traído por otro miembro, sin verificar
-      if (hl) { var hd = document.createElement('div'); hd.className = 'msg-hist-by'; hd.style.cssText = 'font-size:11px;font-style:italic;color:var(--nx-muted);margin:0 0 2px 4px;'; hd.textContent = hl; div.appendChild(hd); }
     }
     // 3242 (dueño 18-11: «agregar un comentario al sacar una foto, subir una imagen y compartir un archivo»): el comentario va con el
     // adjunto (meta.caption) y se ve debajo, como texto (nunca HTML). En «ver una vez» no se muestra fuera de la vista única.

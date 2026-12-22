@@ -75,6 +75,32 @@ function _makeSep(dk) {
   return s;
 }
 
+// SEG-F (dueño 22-12): lo del historial de un grupo que no se pudo comprobar va entre dos avisos centrados, uno por serie (no uno por mensaje):
+// delante del primero sin verificar y delante del primero verificado que le sigue. Se decide aquí, sobre lo dibujado, para que ningún
+// mensaje quede fuera de su serie al cargar los anteriores, llegar uno tarde o borrarse otro.
+function _makeVer(unv) {
+  var s = document.createElement('div');
+  s.className = 'nx-ver-sep';
+  s.setAttribute('role', 'separator');
+  s.dataset.unv = unv ? '1' : '0';
+  var sp = document.createElement('span');
+  sp.textContent = unv ? t('grp_hist_unv', 'Estos mensajes están sin verificar') : t('grp_hist_ver', 'Desde aquí, mensajes verificados');
+  s.appendChild(sp);
+  return s;
+}
+/** Buscando en el chat: solo el aviso que hace falta para los resultados a la vista (ninguno suelto; ningún resultado sin el suyo). */
+export function chatVerBusca() {
+  var mc = _mc(); if (!mc) return;
+  var pend = null, visto = '0';
+  Array.prototype.forEach.call(mc.children, function(c) {
+    if (_isVer(c)) { c.classList.add('nx-ver-off'); pend = c; return; }
+    if (!_real(c) || c.classList.contains('msg-search-hidden') || !pend) return;
+    if (pend.dataset.unv !== visto) { pend.classList.remove('nx-ver-off'); visto = pend.dataset.unv; }
+    pend = null;
+  });
+}
+function _isVer(e) { return !!(e && e.classList && e.classList.contains('nx-ver-sep')); }
+
 function _statusOf(el) {
   var s = el.querySelector('.msg-meta .msg-status[data-msg-id]');
   var m = s && String(s.className || '').match(/status-(pending|queued|sending|sent|delivered|read|failed)\b/);
@@ -132,14 +158,21 @@ export function chatLayoutNow() {
   _busy = true;
   try {
     var kids = Array.prototype.slice.call(mc.children);
-    var keep = [], blocks = [], cur = null, prev = null, prevDay = null, now = Date.now();
+    var keep = [], blocks = [], cur = null, prev = null, prevDay = null, prevUnv = false, now = Date.now();
     for (var i = 0; i < kids.length; i++) {
       var el = kids[i];
       if (!_real(el)) continue;
       var ts = parseInt(el.dataset.timestamp, 10) || 0, dk = dayKey(ts);
+      var unv = el.dataset.nxUnv === '?' ? prevUnv : el.dataset.nxUnv === '1', ver = null; // «?»: no se sabe; sigue como iba, sin aviso propio
+      if (unv !== prevUnv) {
+        ver = el.previousElementSibling;
+        if (!(_isVer(ver) && ver.dataset.unv === (unv ? '1' : '0'))) { ver = _makeVer(unv); mc.insertBefore(ver, el); }
+        keep.push(ver);
+        prevUnv = unv; prev = null;         // y corta el bloque
+      }
       if (dk !== prevDay) {
-        var sep = el.previousElementSibling;
-        if (!(sep && sep.classList.contains('nx-day-sep') && sep.dataset.day === dk)) { sep = _makeSep(dk); mc.insertBefore(sep, el); }
+        var antes = ver || el, sep = antes.previousElementSibling;   // el día, encima del aviso
+        if (!(sep && sep.classList.contains('nx-day-sep') && sep.dataset.day === dk)) { sep = _makeSep(dk); mc.insertBefore(sep, antes); }
         var lb = dayLabel(ts, now);
         if (sep.firstChild.textContent !== lb) sep.firstChild.textContent = lb;
         keep.push(sep);
@@ -150,9 +183,10 @@ export function chatLayoutNow() {
       prev = el;
     }
     Array.prototype.slice.call(mc.children).forEach(function(c) {
-      if (c.classList && c.classList.contains('nx-day-sep') && keep.indexOf(c) < 0) c.remove();
+      if (c.classList && (c.classList.contains('nx-day-sep') || _isVer(c)) && keep.indexOf(c) < 0) c.remove();
     });
     blocks.forEach(_paintBlock);
+    chatVerBusca();
   } catch (e) {
     console.warn('[CHAT] chat_layout:', e && e.message);
   } finally {
