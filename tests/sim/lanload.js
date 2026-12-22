@@ -110,6 +110,9 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
   plA.lanStatus = oStatus;
   await sleep(10500); // el aviso «cq» de «bueno otra vez» tiene un tope de uno cada 10 s por camino (calidad_live CQ_GAP_MS)
   await ticks(10);
+  // F-17 S3: de MALO no se sube antes de 30 s de buena racha (calidad.js HOLD_SUBIR_MS): se espera al HECHO (lecturas normales de 5 s)
+  r.no_sube_antes_de_30_s = calMalo();
+  await waitFor(() => !calMalo() && !(link() && link().degraded), 60000);
   r.buena_otra_vez = !(link() && link().degraded) && !calMalo();
   r.archivo2_llega_s = await waitFor(() => hasFile(B, idA, b2), 240000);
   // ===== (3) contraprueba: SIN transferencia, ida y vuelta de 2 s → malo (calidad) y degradado (lan) a la vez =====
@@ -126,7 +129,7 @@ const malaSenal = () => logs.filter((l) => /\[A\].*Señal Wi-Fi mala con/.test(l
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const nums = ['emparejados_s', 'wifi_s', 'flujo1_por_wifi', 'archivo1_llega_s', 'flujo2_por_wifi', 'archivo2_llega_s'];
-  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.racha_corta_no_malo && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && r.calidad_carga_no_malo && r.calidad_sin_recibir_malo && r.sin_carga_rtt_alto_malo && !r.errores.length;
+  const ok = nums.every((k) => typeof r[k] === 'number') && r.carga_no_degrada && r.racha_corta_no_malo && r.sin_recibir_si_degrada && r.grande_sigue_en_wifi && r.grande_no_quedo_pendiente && r.buena_otra_vez && r.no_sube_antes_de_30_s && r.calidad_carga_no_malo && r.calidad_sin_recibir_malo && r.sin_carga_rtt_alto_malo && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('LANLOAD ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_lanload.txt'), logs.join('\n'));

@@ -1,6 +1,6 @@
 // E1 del cambio de caminos por calidad (docs/CAMBIO_CAMINOS_PLAN.md §1–§2; DECISIONES_30-11 §7): de las señales medidas en cada
 // camino con un contacto sale un RANGO — 'b' bueno · 'i' intermedio · 'm' malo — con anti-brincos (3 lecturas para bajar a
-// intermedio, 2 para bajar a malo, 8 para subir; contrato B.3). PURO: sin reloj, sin red, sin estado global (el reloj entra como
+// intermedio, 2 para bajar a malo, 8 para subir; contrato B.3; de malo, además 30 s de buena racha). PURO: sin reloj, sin red, sin estado global (el reloj entra como
 // `now`). En E1 solo se CALCULA y se anota en el diagnóstico (`[CALIDAD]`) para afinar los umbrales con datos reales; en E2 el
 // cambio de rango avisa al otro teléfono, y en E3 prepara y cambia de camino.
 //
@@ -17,6 +17,10 @@ export const HISTERESIS = Object.freeze({ BAJAR_INTER: 3, BAJAR_MALO: 2, SUBIR: 
 // (a)(5) 15-12 (diag 3448: lan MALO↔bueno en 10 s): bajar a MALO en Wi-Fi o internet exige ADEMÁS que la mala racha dure HOLD_MALO_MS
 // (amortiguación, RFC 2439): un hueco de pocos segundos no mueve el camino. Solo retrasa BAJAR (tope: estos segundos); subir no cambia.
 export const HOLD_MALO_MS = Object.freeze({ lan: 8000, net: 8000 });
+// F-17 S3 (diag 3592: el camino sube y baja varias veces en pocos minutos): subir DESDE MALO pide ADEMÁS que la buena racha dure
+// HOLD_SUBIR_MS. Las 8 lecturas solas no bastan: la ráfaga de 1 s (calidad_live, aviso «cq» del otro) las junta en ~8 s con una sola
+// medida repetida. Al ritmo normal (8 lecturas a 5 s = 35 s) no cambia nada. Solo retrasa SUBIR de malo (tope: estos segundos).
+export const HOLD_SUBIR_MS = Object.freeze({ ble: 30000, lan: 30000 });
 var ORDEN = { b: 0, i: 1, m: 2 };
 
 function _n(x) { return typeof x === 'number' && isFinite(x); }
@@ -74,6 +78,7 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   var hace = baja ? (lec === 'm' ? HISTERESIS.BAJAR_MALO : HISTERESIS.BAJAR_INTER) : HISTERESIS.SUBIR;
   if (e.racha < hace) return { rango: e.rango, cambio: false };
   if (baja && lec === 'm' && HOLD_MALO_MS[carril] && _n(now) && _n(e.candDesde) && now - e.candDesde < HOLD_MALO_MS[carril]) return { rango: e.rango, cambio: false };
+  if (!baja && e.rango === 'm' && HOLD_SUBIR_MS[carril] && _n(now) && _n(e.candDesde) && now - e.candDesde < HOLD_SUBIR_MS[carril]) return { rango: e.rango, cambio: false };
   var de = e.rango; e.rango = lec; e.cand = null; e.racha = 0; e.at = now;
   return { rango: lec, cambio: true, de: de };
 };

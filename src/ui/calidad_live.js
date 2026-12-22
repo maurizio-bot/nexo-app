@@ -19,6 +19,9 @@ var TICK_MS = 5000, RESUMEN_MS = 60000, RSSI_VIGENTE_MS = 30000;
 // «el mismo que se cayó» y vale como cualquiera. Sin otro camino, la prueba no frena nada (elegir() usa el Bluetooth aunque sea malo).
 var PRUEBA_SIN_RSSI_MS = 30000, PRUEBA_MAX_MS = 600000;
 
+// F-17 S3 (diag 3592): al VOLVER a la app (aviso de visibilidad o temporizadores que llevaban > 2 lecturas parados) el latido del Wi-Fi
+// aún no contestó: durante VUELTA_GRACIA_MS una lectura sin ida y vuelta medida (rtt −1) es el dato de antes de irse y no cuenta.
+var VUELTA_GRACIA_MS = 15000;
 var LAN_CAIDO_HOLD_MS = 5000; // (a)(5) 15-12: hueco del Wi-Fi que aún no es caída
 function _nid(x) { return String(x || '').trim().toLowerCase(); }
 function _fmt(carril, s) {
@@ -501,6 +504,9 @@ CalidadLive.prototype._acelerar = function(nx, carril, now) {
 CalidadLive.prototype.tick = function(now) {
   var ble = this.ble, self = this, vistos = {};
   try { this._estCambio(now); } catch (e) {} // P2
+  if (this._tickAt && now - this._tickAt > 2 * TICK_MS) this._despertoAt = now; // el JS estuvo parado (app detrás)
+  this._tickAt = now;
+  var vueltaAt = Math.max((ble.net && ble.net._backAt) || 0, this._despertoAt || 0), recienVuelto = vueltaAt > 0 && now >= vueltaAt && now - vueltaAt < VUELTA_GRACIA_MS;
   // Bluetooth: solo con el enlace LISTO; si estaba medido y ya no lo está → caído (una vez) y se olvida
   try {
     if (ble._linkView) ble._linkView.forEach(function(s, nx) {
@@ -547,7 +553,12 @@ CalidadLive.prototype.tick = function(now) {
       nx = _nid(nx); var q = lan.quality(nx);
       // 06-12 (hallazgo 2): la señal FILTRADA de lan.js (sin la ida y vuelta inflada por un archivo en vuelo, 2975): una sola medida
       var sg = typeof lan.senal === 'function' ? lan.senal(nx) : null;
-      if (q && q.up) { conLan[nx] = 1; self._anotar(nx, 'lan', sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle }, now); }
+      if (q && q.up) {
+        conLan[nx] = 1;
+        var sl = sg ? { rtt: sg.rtt, idle: sg.idle } : { rtt: q.rtt, idle: q.idle };
+        if (recienVuelto && !(sl.rtt >= 0)) return; // F-17 S3: recién vuelto y sin latido nuevo: no es una lectura
+        self._anotar(nx, 'lan', sl, now);
+      }
     });
     this.c.foto().forEach(function(f) {
       // (a)(5) 15-12 (diag 3448): un parpadeo de unos segundos del enlace Wi-Fi no es «caído»: se espera LAN_CAIDO_HOLD_MS (tope) antes

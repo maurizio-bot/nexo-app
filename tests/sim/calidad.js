@@ -24,7 +24,7 @@ const { importSrc } = require('./srcmod');
   c2.anotar('nxb', 'ble', { rssi: -70 }, t += 1); const p = c2.anotar('nxb', 'ble', { rssi: -95 }, t += 1); const p2 = c2.anotar('nxb', 'ble', { rssi: -70 }, t += 1);
   r.Q2_pico_suelto = !p.cambio && !p2.cambio && c2.rango('nxb', 'ble') === 'b';
   const q3 = c2.anotar('nxb', 'ble', { caido: true }, t += 1); r.Q3_caido_al_momento = q3.cambio && q3.rango === 'm';
-  const sube = []; for (let i = 0; i < 8; i++) sube.push(c2.anotar('nxb', 'ble', { rssi: -60, rtt: 100 }, t += 1).cambio);
+  const sube = []; for (let i = 0; i < 8; i++) sube.push(c2.anotar('nxb', 'ble', { rssi: -60, rtt: 100 }, t += 5000).cambio); // F-17 S3: al ritmo real (de malo, además 30 s)
   r.Q4_subir_8 = sube.indexOf(true) === 7 && c2.rango('nxb', 'ble') === 'b';
   r.Q5_lan = [rangoLectura('lan', { rtt: 50, idle: 1000 }), rangoLectura('lan', { rtt: 50, idle: 6000 }), rangoLectura('lan', { rtt: 50, idle: 13000 })].join('') === 'bim';
   r.Q6_llamada = [rangoLectura('llamada', { hueco: 300 }), rangoLectura('llamada', { hueco: 2000 }), rangoLectura('llamada', { hueco: 5000 })].join('') === 'bim'
