@@ -189,6 +189,11 @@ class SinAppCoreTest {
         val sinClave = Sink().also { it.key = false }
         core(sinClave).onBytes("L1", bytes("""{"type":"nexo_call","op":"offer","id":"cl123","from":"nx87654321"}"""))
         assertEquals(0, sinClave.notes.size, "una oferta suelta nunca es de verdad, tampoco de un desconocido")
+        for (id in listOf(""""msgId":"a"""", """"m":"a"""")) {
+            val conId = Sink().also { it.key = false }
+            core(conId).onBytes("L1", bytes("""{"type":"nexo_call","op":"offer","id":"cl123",$id,"from":"nx87654321"}"""))
+            assertEquals(0, conId.notes.size, "ni poniéndole un id: $id")
+        }
         // la de verdad sigue sonando: mensaje con su sello
         val bien = Sink()
         core(bien).onBytes("L1", bytes("""{"type":"chat","msgId":"m1","from":"nx87654321","cl":1,"payload":"x","sl":"firma(msg|m1|nx87654321|nx00000001)"}"""))

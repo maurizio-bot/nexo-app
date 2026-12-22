@@ -2,7 +2,8 @@
 // chat). La copia cifrada con la clave de antes no se queda en la bandeja del teléfono, y el mensaje se vuelve a cifrar para la nueva.
 //  K1 la bandeja tiene el mensaje; K2 al aceptar la clave nueva esa copia ya no está; K3 el mensaje sigue pendiente en el chat (no se pierde) y sale
 //     cifrado para la nueva cuando ese teléfono salude.
-// Uso: node bandejaclave.js <dir_build>
+//  Con «vuelo»: la clave cambia mientras la app está dejando la lista en el teléfono (la vuelta ya llevaba la copia vieja).
+// Uso: node bandejaclave.js <dir_build> [vuelo]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -72,14 +73,18 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejaclave
   bi.net.relays.forEach((rl) => { try { if (rl.ws) rl.ws.close(); } catch (e) {} rl.open = false; rl.ws = null; rl.retryAt = Date.now() + 9e6; });
   await sleep(500);
   sendText(A, 'pendiente K'); await sleep(1500);
+  const vuelo = process.argv[3] === 'vuelo', pl = A.win.Capacitor.Plugins.NexoBLE, set0 = pl.netOutboxSet; r.vuelo = vuelo;
+  let suelta = null, retenido = null;
+  if (vuelo) pl.netOutboxSet = async (a) => { const x = ((a && a.items) || []).find((y) => y.nx === idB); if (x && !retenido) { retenido = x; await new Promise((ok2) => { suelta = ok2; }); } return set0.call(pl, a); };
   A.setActive(false);
   const item = () => ((nA.outbox && nA.outbox.items) || []).find((x) => x.nx === idB);
-  await waitFor(() => !!item(), 15000);
-  const viejo = item(); ok.K1_en_la_bandeja = !!par && !!viejo;
-  A.setActive(true);
+  await waitFor(() => !!item() || !!retenido, 15000);
+  const viejo = item() || retenido; ok.K1_en_la_bandeja = !!par && !!viejo;
+  if (!vuelo) A.setActive(true);
   const pkC = JSON.parse(nC.files.get('nexo_e2e_identity.json')).pub;
   bi._noteSenderKey(idB, pkC); // lo que hace el saludo de ese teléfono
   bi.acceptContactKey(idB);    // el botón «Aceptar» de su chat
+  if (vuelo) { await sleep(600); suelta(); await sleep(3000); } // la lista vieja llega al teléfono después del cambio
   const fuera = await waitFor(() => { const x = item(); return !x || x.p !== (viejo || {}).p; }, 8000);
   ok.K2_la_copia_vieja_no_sigue = fuera !== null;
   const m = (await A.win.vaultLoadMessages(idB)).find((x) => x.content === 'pendiente K');
