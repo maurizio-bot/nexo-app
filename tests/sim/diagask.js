@@ -86,4 +86,4 @@ async function boot(flag, alAbrir) {
   console.log('DIAGASK ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_diagask.txt'), logs.join('\n'));
   process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('DIAGASK ' + JSON.stringify({ prueba: 'diagask', resultado: 'FALLO', error: String(e && e.message) })); process.exit(1); });
+})().catch((e) => { console.log('DIAGASK ' + JSON.stringify({ prueba: 'diagask', resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 400), espera: logs.filter((l) => /La pregunta espera/.test(l)) })); process.exit(1); });
