@@ -196,7 +196,7 @@ internal fun NexoBlePlugin.kxNameOk(json: String): Boolean {
     return KxProof.ok(json, System.currentTimeMillis()) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }
 }
 
-internal fun kxSinNombre(card: String): String = try { JSONObject(card).apply { remove("nm"); remove("bd") }.toString() } catch (e: Exception) { card }
+internal fun kxSinNombre(card: String): String = KxProof.sinNombre(card)
 
 internal fun NexoBlePlugin.nativeKx(deviceId: String, withName: Boolean = false) {
     try {

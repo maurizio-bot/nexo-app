@@ -218,12 +218,16 @@ export function onHistoryReply(from, act) {
     var chain = Promise.resolve();
     add.forEach(function(o) {
       var f = _n(o.f);
-      var vm = { messageId: _base(o.i) + mine8, content: o.c, _own: false, status: 'read', timestamp: Number(o.ts),
+      chain = chain.then(function() { return typeof o.at === 'string' ? false : grpFirmaOk(o.gf, gid, o.i, f, o.ts, o.c, typeof gs._keyOf === 'function' ? gs._keyOf(f) : null, !!(gs._keyOf && gs._keyOf(f, null, true))); }).then(function(fok) {
+      // la hora buena es la firmada (quien lo trae podría moverla); si a esa hora no podía escribir, queda «sin verificar»
+      var fts = fok ? Number(o.gf.t) : 0; if (fts && !(fts > min && fts <= now + 60000 && gsWriteOk(g, f, fts, 'hist', now))) fts = 0;
+      var vm = { messageId: _base(o.i) + mine8, content: o.c, _own: false, status: 'read', timestamp: fts || Number(o.ts),
         senderName: gs.memberName(f), senderNexoId: f, seq: 0, hist: 1, histBy: nx, groupId: gid,
         attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: _wireMeta(o.am) };
-      if (!vm.attachmentType && grpFirmaOk(o.gf, gid, o.i, f, o.ts, o.c, typeof gs._keyOf === 'function' ? gs._keyOf(f) : null)) { vm.histOk = 1; vm.gf = grpFirmaForma(o.gf); }
+      if (fts) { vm.histOk = 1; vm.gf = grpFirmaForma(o.gf); }
+      return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null;
+      }).catch(function() {});
       have[_base(o.i)] = 1;
-      chain = chain.then(function() { return window.vaultAppendMessage ? window.vaultAppendMessage(gid, vm) : null; }).catch(function() {});
     });
     if (fuera) console.warn('[GROUP] Historial de ' + gid + ' de ' + nx + ': ' + fuera + ' mensaje(s) descartados (autor sin permiso de escribir a esa hora, no miembro, o posterior a mi entrada)'); // i18n-ok: registro
     return chain.then(function() { return add.length; });

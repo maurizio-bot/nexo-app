@@ -1,4 +1,4 @@
-import { lateTs, vencido24h } from '../core/late_ts.js'; // F-11a, F-11c
+import { lateTs, vencido24h } from '../core/late_ts.js'; import { histCampos } from '../core/firma_forma.js'; // F-11a, F-11c · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -541,7 +541,7 @@ async function _appendMessageNow(cid, message) {
   };
   // Ronda 2758: copia oculta (acciones del chat, copias de los mensajes de grupo para cada miembro): se guarda para
   // reenviarse pero no se dibuja (antes se perdía la marca al guardar y al reabrir el chat salía como texto)
-  if (message.hidden) normalized.hidden = true;
+  if (message.hidden) normalized.hidden = true; histCampos(message, normalized); // SEG-F: de quién vino un mensaje del historial y la firma de su autor
   var existingIdx = messages.findIndex(function(m) { return m.msgId === normalized.msgId; });
   // 02-12 (diag. S23↔S24 3204: textos viejos que la sincronía reenviaba y que el S24 recibía pero no guardaba): un recibido de hace
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
@@ -818,7 +818,7 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
     var c = _editedContent(m.content || '', newText);
     var upd = { content: c, text: c, edited: true };
     if (ts) upd.editTs = ts;
-    messages[idx] = Object.assign({}, m, upd);
+    messages[idx] = Object.assign({}, m, upd); delete messages[idx].gf; delete messages[idx].histOk; // SEG-F: la firma era del texto de antes
     _persistMessages(cid, messages);
     return true;
   });

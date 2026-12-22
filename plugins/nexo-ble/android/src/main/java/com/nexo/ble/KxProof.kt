@@ -28,5 +28,8 @@ internal object KxProof {
         }
     } catch (e: Exception) { false }
 
+    /** La tarjeta sin el nombre del teléfono ni la build. La firma cubre from|pk|ts|nonce: quitarlos no la rompe. */
+    fun sinNombre(card: String): String = try { JSONObject(card).apply { remove("nm"); remove("bd") }.toString() } catch (e: Exception) { card }
+
     fun reset() { synchronized(vistos) { vistos.clear() } }
 }

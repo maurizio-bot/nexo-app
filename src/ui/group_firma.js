@@ -1,12 +1,14 @@
 // SEG-F (22-12): cada TEXTO que se manda a un grupo lleva la firma de quien lo escribió (sobre el grupo, el id, la hora y el texto). Quien lo
 // recibe la guarda con el mensaje y, si un miembro nuevo le pide el historial, se la pasa: así comprueba que el que lo trae no lo inventó ni lo
 // cambió. Sin firma (versiones de antes, adjuntos, texto editado) sigue «sin verificar». Las de un miembro sin clave conocida, también.
-import { p256 } from '@noble/curves/nist.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { e2eSign } from '../vault/e2e_crypto.js';
+import { nexoIdMatchesPk } from './ble_helpers.js';
+import { grpFirmaForma } from '../core/firma_forma.js';
+export { grpFirmaForma };
 
-var SIG_RE = /^[A-Za-z0-9+/]{86}==$/, DIA = 86400000;
+var DIA = 86400000, TOPE_MS = 1500;
 function _n(x) { return (x || '').toString().toLowerCase().trim(); }
 function _base(id) { return String(id || '').replace(/_[0-9a-z]{8}$/, ''); }
 function _b64(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
@@ -17,15 +19,18 @@ function _cuerpo(gid, id, nx, ts, texto) {
 }
 /** ¿Se firma? Los textos de verdad (no adjuntos, ni lo interno del grupo). */
 export function grpFirmable(wire) { return typeof wire === 'string' && wire.length > 0 && !/^\{"type":"(attachment|nexo_act)"/.test(wire) && !/"gs":1/.test(wire.slice(0, 60)); }
-/** Mi firma: { s, t } o null. */
+/** Mi firma: { s, t } o null. Con tope: si las claves tardan en estar listas, el mensaje sale sin ella antes que quedarse sin guardar. */
 export async function grpFirmar(gid, id, me, ts, texto) {
-  try { var sg = await e2eSign(_cuerpo(gid, id, me, ts, texto)); return sg ? { s: _b64(sg), t: Number(ts) } : null; } catch (e) { return null; }
+  try { var sg = await Promise.race([e2eSign(_cuerpo(gid, id, me, ts, texto)), new Promise(function(r) { setTimeout(function() { r(null); }, TOPE_MS); })]); return sg ? { s: _b64(sg), t: Number(ts) } : null; } catch (e) { return null; }
 }
-/** Lo que llega: solo la forma ({ s, t } o undefined); se comprueba al traer un historial, con la clave de quien dice haberlo escrito. */
-export function grpFirmaForma(f) { return f && typeof f.s === 'string' && SIG_RE.test(f.s) && Number(f.t) > 0 ? { s: f.s, t: Number(f.t) } : undefined; }
-/** ¿Lo escribió nx? ts = la hora que dice quien lo trae: como mucho a un día de la firmada (llegó tarde). */
-export function grpFirmaOk(f, gid, id, nx, ts, texto, pub) {
+/** ¿Lo escribió nx? ts = la hora que dice quien lo trae: como mucho a un día de la firmada (llegó tarde). segura = la clave no es «de oídas»;
+ *  si lo es (me la dio otro miembro, que podría haber puesto la suya), el ID de quien escribió tiene que salir de ella. */
+export async function grpFirmaOk(f, gid, id, nx, ts, texto, pub, segura) {
   f = grpFirmaForma(f);
   if (!f || !pub || Math.abs(Number(ts) - f.t) > DIA) return false;
-  try { return p256.verify(_unb64(f.s), _cuerpo(gid, id, nx, f.t, texto), _unb64(pub), { lowS: false }) === true; } catch (e) { return false; }
+  try {
+    if (!segura && !(await nexoIdMatchesPk(_n(nx), pub))) return false;
+    var k = await crypto.subtle.importKey('raw', _unb64(pub), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return (await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, _unb64(f.s), _cuerpo(gid, id, nx, f.t, texto))) === true;
+  } catch (e) { return false; }
 }

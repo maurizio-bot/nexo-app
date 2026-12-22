@@ -68,8 +68,8 @@ export const BLE_KEY_METHODS = {
     return pkt;
   },
 
-  // S10 (P-9, 15-12): el nombre del teléfono (nm) solo se le dice a quien ya es contacto, a quien tiene una solicitud mía o suya pendiente
-  // (enlace/cerca/reinstalado) o a cualquiera mientras «Agregar» está abierto (o sin contactos: `_isVisible`). A un desconocido con «Agregar»
+  // S10 (P-9, 15-12): el nombre del teléfono (nm) solo se le dice a quien ya es contacto y lo prueba,
+  // o a cualquiera mientras «Agregar» está abierto (o sin contactos: `_isVisible`). A un desconocido con «Agregar»
   // cerrado (p. ej. Jump «de paso») le va el kx firmado SIN nm: pk y firma siguen (lo que Jump/identify necesitan), solo no se regala el nombre.
   // S10 z1 (validador 18:10): «es contacto» NO se decide por el ID que el otro dice (peerNx sale de _macToNexoId, que un kx ajeno puede
   // apuntar): hace falta la PRUEBA de esa dirección (_kxProofOk = un kx suyo, firmado con la clave GUARDADA del contacto y no repetido).
@@ -86,12 +86,9 @@ export const BLE_KEY_METHODS = {
     var self = this, nx = _normId(peerNx || '');
     if (typeof self._isVisible === 'function' && self._isVisible()) return true;
     if (!nx) return false;
-    if (_getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; })) return self._kxProofOk(deviceId, nx);
-    try {
-      if (typeof self._nearOut === 'function' && self._nearOut(nx)) return true;
-      if (typeof self._reqStore === 'function' && self._reqStore('nexo_req_in').some(function(x) { return x.id === nx; })) return true;
-    } catch (e) { /* sin almacén: no se regala */ }
-    return false;
+    // SEG-B: solo un contacto que lo prueba. Una solicitud pendiente ya no basta: la abre el propio extraño, o dice ser quien espero; el nombre
+    // va en la solicitud y en la aceptación, que es donde hace falta
+    return _getBLEContacts().some(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) && self._kxProofOk(deviceId, nx);
   },
 
   // lite (3012): kx «ligero» (~300 letras en vez de ~2300) para preguntar o decir quién es al escanear: sin el paquete de

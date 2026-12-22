@@ -279,21 +279,23 @@ export class Groups {
     if (!extra && typeof self.canWrite === 'function' && g.s && !self.canWrite(gid)) { console.warn('[GROUP] No sale el mensaje a ' + gid + ': sin permiso para escribir'); return null; }
     msgId = msgId || ('gm' + Date.now() + _rnd(6));
     // SEG-F: la firma del texto (asíncrona); los siguientes de ese grupo esperan su turno y salen en orden
+    // (nombre, miembros y destinatarios quedan fijados aquí: al salir del grupo la lista cambia enseguida y el aviso se descartaba)
+    var foto = { n: g.name, m: g.members.slice(), to: (onlyTo || g.members).slice() };
     var cola = self._firmando = self._firmando || {};
     if (!extra && grpFirmable(wire)) {
-      cola[gid] = (cola[gid] || Promise.resolve()).then(function() { return grpFirmar(gid, msgId, me, Date.now(), wire); }).then(function(f) { self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra, f); });
+      cola[gid] = (cola[gid] || Promise.resolve()).then(function() { return grpFirmar(gid, msgId, me, Date.now(), wire); }).then(function(f) { self._sendNow(gid, wire, msgId, seq, foto, cards, extra, f); });
       cola[gid] = cola[gid].catch(function(e) { console.warn('[GROUP] ' + msgId + ': ' + (e && e.message)); });
       return msgId;
     }
-    if (cola[gid]) cola[gid] = cola[gid].then(function() { self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra); }).catch(function() {});
-    else self._sendNow(gid, wire, msgId, seq, onlyTo, cards, extra);
+    if (cola[gid]) cola[gid] = cola[gid].then(function() { self._sendNow(gid, wire, msgId, seq, foto, cards, extra); }).catch(function() {});
+    else self._sendNow(gid, wire, msgId, seq, foto, cards, extra);
     return msgId;
   }
-  _sendNow(gid, wire, msgId, seq, onlyTo, cards, extra, firma) {
+  _sendNow(gid, wire, msgId, seq, foto, cards, extra, firma) {
     var self = this, g = self.get(gid), bi = self.ble, me = self._me();
     if (!g || !bi) return null;
-    var to = (onlyTo || g.members).filter(function(x) { return x !== me; });
-    var envO = { type: 'nexo_grp', g: g.id, n: g.name, m: g.members, i: msgId, c: wire };
+    var to = foto.to.filter(function(x) { return x !== me; });
+    var envO = { type: 'nexo_grp', g: g.id, n: foto.n, m: foto.m, i: msgId, c: wire };
     if (firma) envO.gf = firma;
     if (cards && cards.length) envO.k = cards;
     if (g.s) { envO.sv = g.s.v; envO.n = g.s.n; if (typeof self._headId === 'function') envO.sh = self._headId(g); }
