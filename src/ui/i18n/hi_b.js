@@ -778,4 +778,5 @@ export default {
   chat_late: "देर से पहुँचा",
   envio_no_entregado: "डिलीवर नहीं हुआ",
   chat_accept_net_key: "स्वीकारें और भेजें",
+  aro_via: "कनेक्शन: {via}",
 };

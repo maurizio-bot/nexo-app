@@ -778,4 +778,5 @@ export default {
   chat_late: "Huling dumating",
   envio_no_entregado: "Hindi naihatid",
   chat_accept_net_key: "Tanggapin at ipadala",
+  aro_via: "Koneksyon: {via}",
 };

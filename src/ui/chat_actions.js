@@ -796,7 +796,7 @@ export function _lateMark(rxTs) {
   s.className = 'msg-late';
   s.textContent = t('chat_late', 'Llegó tarde');
   try { if (rxTs > 0) s.title = new Date(rxTs).toLocaleString(); } catch (e) { /* */ }
-  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;font-style:italic;';
+  s.style.cssText = 'font-size:11px;margin:0 5px;font-style:italic;';
   return s;
 }
 
@@ -805,7 +805,7 @@ export function _editedMark() {
   var s = document.createElement('span');
   s.className = 'msg-edited';
   s.textContent = t('chat_edited', 'Editado');
-  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;';
+  s.style.cssText = 'font-size:11px;margin:0 5px;';
   return s;
 }
 

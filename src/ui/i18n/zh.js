@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "没有匹配的联系人",
   add_by_id: "通过 Nexbeat ID 添加（远距离）",
   add: "添加",
-  online_now: "当前在线",
   your_contacts: "你的联系人",
   ph_addid: "NX………（对方的 Nexbeat ID）",
   requests_for_you: "好友请求",

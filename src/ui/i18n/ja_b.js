@@ -778,4 +778,5 @@ export default {
   chat_late: "遅れて届きました",
   envio_no_entregado: "未配信",
   chat_accept_net_key: "承認して送信",
+  aro_via: "接続: {via}",
 };

@@ -778,4 +778,5 @@ export default {
   chat_late: "Đến muộn",
   envio_no_entregado: "Chưa gửi được",
   chat_accept_net_key: "Chấp nhận và gửi",
+  aro_via: "Kết nối: {via}",
 };

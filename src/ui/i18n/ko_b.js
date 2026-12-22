@@ -778,4 +778,5 @@ export default {
   chat_late: "늦게 도착함",
   envio_no_entregado: "전달되지 않음",
   chat_accept_net_key: "수락하고 보내기",
+  aro_via: "연결: {via}",
 };

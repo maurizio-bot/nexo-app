@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "कोई संपर्क नहीं मिला",
   add_by_id: "Nexbeat ID से जोड़ें (दूर वाले)",
   add: "जोड़ें",
-  online_now: "अभी ऑनलाइन",
   your_contacts: "आपके संपर्क",
   ph_addid: "NX……… (उनकी Nexbeat ID)",
   requests_for_you: "आपके लिए रिक्वेस्ट",

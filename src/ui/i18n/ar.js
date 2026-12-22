@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "لا توجد جهات اتصال مطابقة",
   add_by_id: "الإضافة عبر Nexbeat ID (عن بُعد)",
   add: "إضافة",
-  online_now: "متصل الآن",
   your_contacts: "جهات اتصالك",
   ph_addid: "NX……… (الـ Nexbeat ID الخاص به)",
   requests_for_you: "طلبات لك",

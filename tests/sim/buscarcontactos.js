@@ -6,16 +6,16 @@
 //      de press.js (se hunde: is-pressed); área de toque ≥ 44 px (la suya y la de Perfil y Grupo); aria-label y title en el idioma;
 //      al tocarla sale el campo con el teclado puesto (foco), «Buscar por nombre o NEXO ID» y la ✕.
 //  B1  «jose» encuentra José, María José y Joselyn (sin distinguir acentos ni mayúsculas; «JOSÉ» igual), en el MISMO orden que la
-//      lista completa (último arriba) y con sus no leídos; buscando, la tira «en línea» y el aviso de solicitudes no salen (al
-//      cerrar, vuelven).
+//      lista completa (último arriba) y con sus no leídos; buscando, el aviso de solicitudes no sale (al
+//      cerrar, vuelve).
 //  B2  un trozo del NEXO ID sin «NX» (en mayúsculas), con «nx» (minúsculas) y con «Nx » y espacio: solo ese contacto.
 //  B3  el grupo por su nombre («perez»).
 //  B4  algo que no existe: ninguna fila y «Ningún contacto coincide» (no el aviso de «Aún no tienes contactos»).
 //  R   el filtro aguanta un redibujo: forzado, un mensaje nuevo de alguien que NO coincide (no aparece), uno de alguien que sí (sube
-//      arriba con su no leído) y alguien que se conecta (la tira sigue escondida mientras se busca).
+//      arriba con su no leído) y alguien que se conecta.
 //  D   deslizar para actualizar sigue funcionando con el buscador abierto («[ACTUALIZAR]» en el registro), sin abrir un chat.
 //  C   la ✕ (responde al dedo como la lupa; al soltar, cierra) y el atrás de Android (__nexoHandleBack) cierran: campo vacío, barra
-//      fuera, lista completa (31) y la tira y el aviso de nuevo; con todo cerrado, atrás ya no hace nada (false).
+//      fuera, lista completa (31) y el aviso de nuevo; con todo cerrado, atrás ya no hace nada (false).
 //  T   tocar un resultado (contacto y grupo) abre su chat y el buscador se cierra; al volver, la lista completa.
 //  I   5 idiomas (es, it, en, pt, fr): textos nuevos en los 5, distintos del español, sin voseo; en la app, aria-label, campo, ✕ y
 //      «ningún contacto» en su idioma; a 360 px (y 320) la cabecera no se desborda: título entero, botones dentro y sin pisarse.
@@ -102,10 +102,8 @@ function pageHelpers() {
     },
     state() {
       const bar = document.getElementById('nexo-contacts-search-bar'), inp = document.getElementById('nexo-contacts-search-input');
-      const strip = document.getElementById('main-contacts-online-strip');
       return {
         bar: this.vis(bar) && !!inp && (inp.value !== '' || document.activeElement === inp), value: inp ? inp.value : null, foco: !!inp && document.activeElement === inp,
-        strip: !!strip && getComputedStyle(strip).display !== 'none', stripItems: strip ? strip.children.length : 0,
         nomatch: this.vis(document.getElementById('main-contacts-nomatch')) ? document.getElementById('main-contacts-nomatch').textContent : null,
         vacio: this.vis(document.getElementById('main-contacts-empty-msg')),
         banner: !!document.getElementById('ble-req-banner'),
@@ -228,19 +226,17 @@ function pageHelpers() {
   check('L_lista_igual_al_abrir', same(await names(), full));
 
   // ---------- B1: «jose» (y «JOSÉ») ----------
-  // dos contactos «en línea» (la tira) y una solicitud pendiente (el aviso): buscando no salen
+  // dos contactos «en línea» y una solicitud pendiente (el aviso): buscando no sale
   await ev(() => {
-    window.NEXO_STRIP_MS = 1;
     const cs = window.vaultLoadContacts();
     cs.forEach((c) => { if (c.name === 'Ana' || c.name === 'José Martínez') { c.online = true; c.lastSeen = Date.now(); } });
     window.vaultSaveContacts(cs);
     const bi = window.bleInterface;
     localStorage.setItem('nexo_req_in', JSON.stringify([{ id: 'nx00req196', name: 'Alguien', at: Date.now() }]));
     bi._renderContactsListNow();
-    bi.renderOnlineStrip(); setTimeout(() => bi.renderOnlineStrip(), 30);
   });
   await sleep(300);
-  { const s1 = await st(); r.B1_tira_antes = s1.strip; r.B1_aviso_antes = s1.banner; }
+  { const s1 = await st(); r.B1_aviso_antes = s1.banner; }
   await A.keyboard.type('jose', { delay: 60 });
   const expJose = expect('jose');
   r.B1_esperado = expJose;
@@ -250,7 +246,7 @@ function pageHelpers() {
   check('B1_jose', r.B1_ms !== null && expJose.length === 3 && expJose.every((n) => /Jos[eé]/.test(n)), JSON.stringify(rJose.map((x) => x.name)));
   check('B1_no_leidos', rJose.every((x) => x.unread === ((byName[x.name] || {}).unreadCount || 0)), JSON.stringify(rJose));
   const sJ = await st();
-  check('B1_tira_y_aviso_escondidos', r.B1_tira_antes === true && r.B1_aviso_antes === true && sJ.strip === false && sJ.banner === false && sJ.foco, JSON.stringify({ antes: [r.B1_tira_antes, r.B1_aviso_antes], ahora: [sJ.strip, sJ.banner] }));
+  check('B1_aviso_escondido', r.B1_aviso_antes === true && sJ.banner === false && sJ.foco, JSON.stringify({ antes: r.B1_aviso_antes, ahora: sJ.banner }));
   if (shots) await A.screenshot({ path: path.join(shots, r.build + '_jose.png'), clip: { x: 0, y: 0, width: 360, height: 420 }, scale: 'css' });
   await typeQ('JOSÉ');
   r.B1_mayus_ms = await waitFor(async () => same(await names(), expJose), 2000);
@@ -301,7 +297,7 @@ function pageHelpers() {
     const cs = window.vaultLoadContacts();
     cs.forEach((c) => { if (c.name === 'Carla') { c.online = true; c.lastSeen = Date.now(); } });
     window.vaultSaveContacts(cs);
-    window.bleInterface.renderContactsList(); window.bleInterface.renderOnlineStrip();
+    window.bleInterface.renderContactsList();
   });
   await sleep(800);
   const fullR = ['Joselyn Ortiz', 'Beto'].concat(full.filter((n) => n !== 'Joselyn Ortiz' && n !== 'Beto'));
@@ -310,7 +306,7 @@ function pageHelpers() {
   const sR = await st();
   check('R_forzado', same(r.R_forzado, expJose), JSON.stringify(r.R_forzado));
   check('R_mensaje_nuevo', same(r.R_mensajes.map((x) => x.name), expR) && r.R_mensajes[0].name === 'Joselyn Ortiz' && r.R_mensajes[0].unread === 2 && !r.R_mensajes.some((x) => x.name === 'Beto'), JSON.stringify(r.R_mensajes));
-  check('R_conexion', same(r.R_conexion, expR) && sR.strip === false && sR.bar && sR.value === 'jose', JSON.stringify({ filas: r.R_conexion, tira: sR.strip }));
+  check('R_conexion', same(r.R_conexion, expR) && sR.bar && sR.value === 'jose', JSON.stringify({ filas: r.R_conexion }));
 
   // ---------- D: deslizar para actualizar con el buscador abierto ----------
   await typeQ('a');
@@ -331,16 +327,15 @@ function pageHelpers() {
   check('D_deslizar_actualiza', dms !== null && !sD.chat && sD.bar && sD.value === 'a' && same(await names(), expA), JSON.stringify(r.D));
 
   // ---------- C: la ✕ y el atrás ----------
-  await ev(() => { const cs = window.vaultLoadContacts(); cs.forEach((c) => { if (c.online) c.lastSeen = Date.now(); }); window.vaultSaveContacts(cs); window.bleInterface.renderOnlineStrip(); });
   // 03-12 (dueño: «no quiero "x" en ninguna pantalla»): la ✕ no se ve; se cierra con el gesto de atrás
   r.C_x_oculta = await ev(() => !window.__bc.vis(document.getElementById('nexo-contacts-search-close')));
   await ev(() => window.__nexoHandleBack());
   await sleep(650);
   const sX = await st();
   const fullAfterX = await names();
-  r.C_x = { bar: sX.bar, value: sX.value, filas: fullAfterX.length, tira: sX.strip, aviso: sX.banner, nomatch: sX.nomatch };
+  r.C_x = { bar: sX.bar, value: sX.value, filas: fullAfterX.length, aviso: sX.banner, nomatch: sX.nomatch };
   check('C_x_oculta', r.C_x_oculta === true);
-  check('C_x_cierra', !sX.bar && sX.value === '' && same(fullAfterX, fullR) && sX.strip === true && sX.banner === true && !sX.nomatch, JSON.stringify(r.C_x));
+  check('C_x_cierra', !sX.bar && sX.value === '' && same(fullAfterX, fullR) && sX.banner === true && !sX.nomatch, JSON.stringify(r.C_x));
   await tap('#nexo-contacts-search-input');
   r.C_reabre_foco = (await st()).foco;
   await A.keyboard.type('jose', { delay: 40 });

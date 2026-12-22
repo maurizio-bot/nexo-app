@@ -778,4 +778,5 @@ export default {
   chat_late: "Надійшло із запізненням",
   envio_no_entregado: "Не доставлено",
   chat_accept_net_key: "Прийняти й надіслати",
+  aro_via: "З'єднання: {via}",
 };

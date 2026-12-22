@@ -778,4 +778,5 @@ export default {
   chat_late: "延迟送达",
   envio_no_entregado: "未送达",
   chat_accept_net_key: "接受并发送",
+  aro_via: "连接方式：{via}",
 };

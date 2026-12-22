@@ -515,7 +515,7 @@ export const BLE_RECEIVE_METHODS = {
             var contacts2 = _getBLEContacts();
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
             // S4 (P-6): «en línea» y su dirección solo si esta dirección ya es SUYA (probada); un paquete de control lo puede repetir otro
-            if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
+            if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); }
             _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
           }
         }

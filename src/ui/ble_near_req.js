@@ -166,7 +166,6 @@ export const BLE_NEARREQ_METHODS = {
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
     if (typeof self.renderContactsList === 'function') self.renderContactsList();
-    if (typeof self.renderOnlineStrip === 'function') self.renderOnlineStrip();
     // el kx completo (paquete del protocolo 2) para que el cifrado quede listo ya
     var dev = devId || (kxp && kxp.deviceId);
     // 14-12 (diag. 3323): la promesa se cumple cuando el nativo ya tiene su llave de pareja: quien acepta contesta DESPUÉS (guardar →

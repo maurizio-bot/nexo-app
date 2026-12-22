@@ -778,4 +778,5 @@ export default {
   chat_late: "وصلت متأخرة",
   envio_no_entregado: "لم يُسلَّم",
   chat_accept_net_key: "قبول وإرسال",
+  aro_via: "الاتصال: {via}",
 };

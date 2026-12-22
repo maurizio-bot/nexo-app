@@ -84,7 +84,7 @@ body::before {
 #nexo-hdr-av { width: 38px; height: 38px; min-width: 38px; font-size: 14px; font-weight: 700; box-shadow: none; pointer-events: none; }
 #nexo-hdr-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15.5px; font-weight: 700; letter-spacing: -0.1px; line-height: 1.25; pointer-events: none; }
 /* La barra del buscador, justo debajo de la cabecera (no se desliza con la lista): el campo como el de «Agregar» y la ✕ redonda de
-   42 px debajo de Grupo. Buscando, la tira «en línea» se esconde (solo los resultados); sin nada, «Ningún contacto coincide». */
+   42 px debajo de Grupo. Buscando, solo los resultados; sin nada, «Ningún contacto coincide». */
 #nexo-contacts-search-bar { display: none; align-items: center; gap: 10px; padding: 0 14px 8px 16px; flex-shrink: 0; }
 #nexo-contacts-search-bar.nx-cs-open { display: flex; }
 body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
@@ -121,10 +121,8 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
   align-items: center; gap: 14px; max-width: 92vw; padding: 10px 10px 10px 16px; border-radius: 14px; background: rgba(28, 32, 48, 0.97); color: #fff;
   font-size: 14px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45); }
 #nx-lv-undo button { border: none; background: transparent; color: #00c8ff; font-weight: 700; font-size: 14px; padding: 8px 10px; cursor: pointer; }
-#contacts-view.nx-cs-filtering #main-contacts-online-strip { display: none !important; }
 #main-contacts-nomatch { text-align: center; color: var(--nx-muted); font-size: 15px; line-height: 1.5; padding: 40px 24px; }
 
-#main-contacts-online-strip { border-bottom: none !important; }
 /* #dueño 05-11: padding-bottom amplio para que el ÚLTIMO contacto se pueda subir por encima del botón flotante
    (bottom:80 + 56 de alto) y su ⋮ no quede tapado/difícil de tocar. */
 #main-contacts-list { padding: 6px 10px 150px !important; }
@@ -140,16 +138,22 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 #main-contacts-list .ble-contact-row { background: rgba(255, 255, 255, 0.04); border: 1px solid var(--nx-line); border-radius: 14px; margin: 0 0 6px; }
 #main-contacts-list .ble-contact-row.is-pressed { background: var(--nx-surface-2) !important; }
 .ble-contact-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.35); }
+/* F-3b (dueño 22-12): aro del camino en la foto de la lista (aro_camino.js), separado de la foto; sólido y quieto (lo que parpadea en
+   celeste es la fila de un contacto nuevo; el aro de Estados —celeste o blanco— vive en su pantalla) */
+#main-contacts-list .ble-contact-avatar[data-aro] { box-shadow: 0 0 0 2px var(--aro-hueco, var(--nx-bg)), 0 0 0 5px var(--aro); }
+.ble-contact-avatar[data-aro="bluetooth"] { --aro: #3b82f6; }
+.ble-contact-avatar[data-aro="wifi"] { --aro: #22c55e; }
+.ble-contact-avatar[data-aro="internet"] { --aro: #ff9f1c; }
+/* al sol, más oscuros: se ven sobre el fondo claro (la foto conserva sus variables de siempre: el hueco se dice aquí) */
+html.nx-sol .ble-contact-avatar[data-aro] { --aro-hueco: #e8e8e8; }
+html.nx-sol .ble-contact-avatar[data-aro="bluetooth"] { --aro: #1d4ed8; }
+html.nx-sol .ble-contact-avatar[data-aro="wifi"] { --aro: #15803d; }
+html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #e06c00; }
 .ble-contact-name { font-size: 15.5px !important; letter-spacing: 0.1px; }
 .ble-contact-msg { color: var(--nx-muted) !important; }
 .ble-contact-time { color: var(--nx-muted) !important; }
 .ble-unread-badge { background: var(--nx-grad) !important; color: #fff !important; box-shadow: 0 3px 10px rgba(0, 200, 255, 0.35); }
 .ble-divider { background: transparent !important; }
-.ble-online-avatar { box-shadow: 0 0 0 2px var(--nx-bg), 0 0 0 4px var(--nx-cyan); border: none !important; }
-/* 3140 (zona 6): tira «en línea» sin el aro con naranja ni el punto verde (el aro celeste ya dice «en línea»); nombre gris suave */
-.ble-online-avatar::before { display: none !important; }
-.ble-online-dot { display: none !important; }
-.ble-online-name { color: var(--nx-muted) !important; font-size: 11px !important; }
 #main-contacts-empty-msg, .ble-empty { color: var(--nx-muted) !important; }
 
 #ble-fab-btn { background: var(--nx-grad) !important; box-shadow: 0 10px 30px rgba(0, 200, 255, 0.35), 0 4px 12px rgba(168, 85, 247, 0.35) !important; border: none !important; }
@@ -209,11 +213,12 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
   background: rgba(255, 255, 255, 0.08) !important; border: 1px solid var(--nx-line) !important;
   border-bottom-left-radius: 6px !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
 }
-.msg-time { color: rgba(255, 255, 255, 0.55) !important; }
-.message.other .msg-time { color: var(--nx-muted) !important; }
+/* F-3b (dueño 22-12): «Llegó tarde» y «Editado», con el mismo color que la hora */
+.msg-time, .msg-late, .msg-edited { color: rgba(255, 255, 255, 0.55) !important; }
+.message.other .msg-time, .message.other .msg-late, .message.other .msg-edited { color: var(--nx-muted) !important; }
 /* Revisión visual 28-11: en la burbuja propia (degradado celeste→morado) la hora al 55 % y el ✓✓ «entregado» gris casi no se leían
    (contraste ~1.5); ahora los mismos valores que Apariencia ya usa con texto blanco (apariencia.js: hora 0.7, entregado 0.75). */
-.message.own .msg-time { color: rgba(255, 255, 255, 0.7) !important; }
+.message.own .msg-time, .message.own .msg-late, .message.own .msg-edited { color: rgba(255, 255, 255, 0.7) !important; }
 /* Emoji grande (pedido del dueño 29-10): un mensaje de 1–3 emojis sueltos se muestra SIN burbuja (ni fondo ni sombra ni
    borde). Gana a .message.own/.other por mayor especificidad (:has) + !important. El tamaño lo pone critical.css. */
 .message.own:has(.msg-text.emoji-jumbo), .message.other:has(.msg-text.emoji-jumbo),
@@ -701,7 +706,7 @@ input, textarea { text-overflow: ellipsis; }
    burbujas propias y la letra quedan exactamente como antes. Las variables --burbuja-* las calcula apariencia.js (contraste incluido). */
 html.nx-bub-custom .message.own { background: linear-gradient(135deg, var(--burbuja-1), var(--burbuja-2)) !important; color: var(--burbuja-txt); }
 html.nx-bub-glass .message.own { background: linear-gradient(135deg, var(--burbuja-1a), var(--burbuja-2a)) !important; border-color: var(--burbuja-borde) !important; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
-html.nx-bub-custom .message.own .msg-time { color: var(--burbuja-hora) !important; }
+html.nx-bub-custom .message.own .msg-time, html.nx-bub-custom .message.own .msg-late, html.nx-bub-custom .message.own .msg-edited { color: var(--burbuja-hora) !important; }
 html.nx-bub-custom .message.own .msg-status.status-pending { color: var(--burbuja-pend) !important; }
 html.nx-bub-custom .message.own .msg-status.status-sent, html.nx-bub-custom .message.own .msg-status.status-delivered { color: var(--burbuja-ent) !important; text-shadow: none !important; }
 html.nx-bub-custom .message.own .msg-status.status-read { color: var(--burbuja-leido) !important; text-shadow: none !important; }

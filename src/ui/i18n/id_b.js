@@ -778,4 +778,5 @@ export default {
   chat_late: "Terlambat tiba",
   envio_no_entregado: "Tidak terkirim",
   chat_accept_net_key: "Terima dan kirim",
+  aro_via: "Koneksi: {via}",
 };

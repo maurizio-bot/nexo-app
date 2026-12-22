@@ -86,8 +86,8 @@ export const BLE_CONN_SCAN = {
         return _normId(c.nexoId || c.deviceUUID) === nx;
       });
       // 3345 (EDC, docs/EDC_LIMITES.md «ver a un contacto en el escaneo guarda toda la libreta»): con la pantalla de buscar el escaneo
-      // no para y cada contacto cercano avisa cada segundo. La libreta se guarda y la lista se repinta solo si algo cambia (deja de
-      // estar en línea, otra dirección, otro nombre) o cada 15 s (lo «en línea» mira el último minuto)
+      // no para y cada contacto cercano avisa cada segundo. La libreta se guarda solo si algo cambia (deja de estar en línea, otra
+      // dirección, otro nombre) o cada 15 s; la lista se repinta solo si cambia su nombre (F-3b: el camino lo pinta aro_camino.js)
       var c0 = idx >= 0 ? contacts[idx] : null;
       var fixName = !!(c0 && device.name && !_isGenericName(device.name) && _isGenericName(c0.name));
       // S4 (P-6): «en línea» y la dirección en la libreta solo si esta dirección ya es SUYA (probada o la de siempre); un anuncio con su
@@ -101,10 +101,7 @@ export const BLE_CONN_SCAN = {
         if (fixName) c0.name = device.name;
         _saveBLEContacts(contacts);
       }
-      if (changed) {
-        this.renderContactsList();
-        this.renderOnlineStrip();
-      }
+      if (changed && (fixName || !c0)) this.renderContactsList();
       // Fase 2 de Bluetooth, paso 3: aquí la app decidía si conectaba con el contacto recién visto (¿ya hay otro enlace bueno?, ¿se
       // acaba de cerrar por repetido?, ¿lo cortó el otro?…). Ya no decide: el nativo sabe que se le quiere (lista de deseos) y que
       // está cerca (`linkSeen`, en ble_native_events `_onScanFound`), y llama él con UNA regla.
@@ -180,7 +177,6 @@ export const BLE_CONN_SCAN = {
     this.foundDevices.delete(deviceId);
     this.renderNewDeviceBar();
     this.renderContactsList();
-    this.renderOnlineStrip();
     // 14-12: CERRAR «Agregar», no alternarlo: también se agrega con él cerrado (primeros pasos, permiso de Bluetooth 50 ms después) y
     // togglePanel() lo abría sin que nadie lo pidiera, encima de lo que estuviera a la vista
     if (this.elements.panel && this.elements.panel.classList.contains('active')) this.togglePanel();

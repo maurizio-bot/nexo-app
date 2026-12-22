@@ -778,4 +778,5 @@ export default {
   chat_late: "มาถึงช้า",
   envio_no_entregado: "ส่งไม่ถึง",
   chat_accept_net_key: "ยอมรับและส่ง",
+  aro_via: "การเชื่อมต่อ: {via}",
 };

@@ -778,4 +778,5 @@ export default {
   chat_late: "Chegou atrasada",
   envio_no_entregado: "Não entregue",
   chat_accept_net_key: "Aceitar e enviar",
+  aro_via: "Conexão: {via}",
 };

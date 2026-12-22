@@ -778,4 +778,5 @@ export default {
   chat_late: "Geç ulaştı",
   envio_no_entregado: "İletilmedi",
   chat_accept_net_key: "Kabul et ve gönder",
+  aro_via: "Bağlantı: {via}",
 };
