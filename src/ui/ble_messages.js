@@ -278,6 +278,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
       if (run.relay && run.ok > 0) { /* Z dormido d3: el ✓ del puente (relé) no borra la espera del camino directo */ }
       // Z dormido: solo un ✓ de su app (ok) quita la pausa; una vuelta sin nada que confirmar (buzón, nada salió) no la borra
       else if (run.ok > 0 || ((run.noAck === 0 || run.other > 0) && !((self._resendBackoff.get(nxKey) || {}).dormido))) self._resendBackoff.delete(nxKey);
+      else if (run.nada) { /* F-18: dormido y sin nada pendiente: la marca sigue (lo próximo empieza por UNA prueba), sin otra vuelta ni contar fallo */ }
       else {
         var b = self._resendBackoff.get(nxKey) || { n: 0, until: 0, timer: null };
         // RADIOLLAMADA Z z1: si solo lo frenó la pausa «dormido» (DORMIDO), no cuenta como intento: n igual, la espera sigue armada
@@ -285,8 +286,8 @@ const _BLE_MESSAGE_METHODS_BASE = {
         self._resendBackoff.set(nxKey, b);
         // Z dormido (CAMBIOS 2): la prueba no confirmó → la siguiente se arma sola (sin red ni avisos nadie más despierta la vuelta)
         if (b.dormido && !b.timer) b.timer = setTimeout(function() { b.timer = null; self._resendPendingMessages(nexoId); }, b.until - Date.now() + 50);
-        // 3020: síntoma para el diagnóstico automático (una vez por racha: al llegar a la 3.ª vuelta sin confirmar)
-        if (b.n === 3) _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, 3 vueltas' });
+        // 3020: síntoma para el diagnóstico automático (una vez por racha: desde la 3.ª vuelta, si algo salió y no se confirmó)
+        if (b.n >= 3 && run.noAck > 0 && !b.dicho) { b.dicho = true; _safeDispatchEvent('nexo:diag:symptom', { kind: 'reenvio_sin_fin', info: nxKey + ' ' + run.noAck + ' sin confirmar, ' + b.n + ' vueltas' }); }
       }
       if (run.again) setTimeout(function() { self._resendPendingMessages(nexoId); }, 300);
     };
@@ -369,6 +370,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
         });
         list = list.filter(function(m) { return yaHecho.indexOf(m) < 0; });
       }
+      run.nada = (pr[0] || []).length === yaHecho.length; // F-18
       // 3033 (dueño 12-11: «me aparecieron nueve mensajes nuevos y no vi ninguno»): una acción OCULTA (estado, foto de perfil,
       // me gusta, reacción, borrar…) va «callada» (sin aviso ni toque en el otro teléfono) solo si su id está en _quietOut,
       // que vive en memoria. Al reenviarla desde la cola tras reiniciar la app ya no estaba → salía como MENSAJE NUEVO y el
