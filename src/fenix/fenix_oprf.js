@@ -327,9 +327,9 @@ export var fenixOprfMixin = {
 
   // ---------- teléfono nuevo ----------
   // → { kp } (K_pin) | { err, until }
-  async _opRecuperar(o, a2) {
-    // R-10 (CAMBIOS 08:53, 5): el mismo guardián en persona cuya sal se usa (_recAncla, fenix_rec.js)
-    var r = this.recovery, an = this._recAncla(o), by = (an && an.by) || '';
+  async _opRecuperar(o, a2, via) {
+    // R-10 (CAMBIOS 08:53, 5): el mismo guardián en persona cuya sal se usa (via: una de _recAnclas, fenix_rec.js)
+    var r = this.recovery, an = via || this._recAncla(o), by = (an && an.by) || '';
     var dev = by && r.askedDev && r.askedDev[by];
     if (!dev) return { err: 'sin_guardian' };
     var cg = fxOprfCegar(a2, o);
