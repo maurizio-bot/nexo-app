@@ -5,7 +5,7 @@
 - SEG-M1 aplazada por el dueño; SEG-M2 sin decidir; SEG-N espera el sí del dueño al dibujo (claude/capturas). Ninguna programada
 - Detalle de seguridad: en privado, por coordinación. relanzar.js no se toca sin el sí del dueño
 - SIGUIENTE: V-2b (claude/v2b-clave), salvo que coordinación diga otra cosa
-## F (F23-22dic session_011rdCWWAfnhmEyvSprgNi2w, releva 22-12) · sucesora: F24-22dic
+## F (F23-22dic session_011rdCWWAfnhmEyvSprgNi2w, releva 22-12) · sucesora: F24-22dic · sucesora: F24-22dic, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
 - PRIMERO (coordinación 22-12 17:49 UTC: una APK mejor que varias): juntar F-37 y F-72 en claude/paquete-f36-f73 (ae000c1f7, ya con F-74 e33f5425b), con sus pruebas verdes en local y UNA lectura en frío del conjunto; `subir.js revisar` → verde → publicar, releases, número en la cola y a coordinación. Con solo F-74, revisar se niega («este árbol ya salió ROJO», rev/2dcca2b: relanzar.js solo mira la app y el arreglo es de pruebas). Si se niega también así: no rodear, avisar. El guardia NO se toca hasta el sí del dueño (coordinación se lo pregunta).
 - F-37 + F-68: claude/f37-union be3e74c; (a) y (b) sin lectura en frío. NOVEDADES del paquete: también F-37 y F-72 (5 idiomas, ≤ 500).
 - F-72: claude/d8-f72-aviso 70e1ec6, hecha y verde en local (sale de 2dcca2b).
