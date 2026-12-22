@@ -14,23 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
+- Cada contacto conectado lleva un aro en su foto: azul por Bluetooth, verde por Wi-Fi y naranja por internet. Ya no hay franja de conectados arriba.
+- Dos fotos seguidas o a la vez por Bluetooth esperan su turno en el canal rápido, en vez de ir por el lento.
+- «Editado» y «Llegó tarde» se leen mejor.
 </es-419>
 <it-IT>
-- Quando entri in un gruppo e recuperi i messaggi precedenti, un avviso indica quali non sono verificati e da dove riprendono quelli verificati.
+- Ogni contatto connesso ha un anello sulla foto: blu via Bluetooth, verde via Wi-Fi e arancione via internet. Non c'è più la striscia dei connessi in alto.
+- Due foto di seguito o insieme via Bluetooth aspettano il loro turno nel canale veloce, invece di usare quello lento.
+- «Modificato» e «Arrivato in ritardo» si leggono meglio.
 </it-IT>
 <en-US>
-- When you join a group and bring in earlier messages, a notice shows which ones are unverified and where the verified ones resume.
+- Each connected contact has a ring on their photo: blue for Bluetooth, green for Wi-Fi and orange for internet. The strip of connected people at the top is gone.
+- Two photos in a row or at once over Bluetooth wait their turn on the fast channel instead of using the slow one.
+- “Edited” and “Arrived late” are easier to read.
 </en-US>
 <pt-BR>
-- Ao entrar num grupo e trazer as mensagens anteriores, um aviso mostra quais não foram verificadas e onde voltam as verificadas.
+- Cada contato conectado tem um anel na foto: azul por Bluetooth, verde por Wi-Fi e laranja por internet. A faixa de conectados no topo saiu.
+- Duas fotos seguidas ou ao mesmo tempo por Bluetooth esperam a vez no canal rápido, em vez de ir pelo lento.
+- “Editada” e “Chegou atrasada” ficaram mais fáceis de ler.
 </pt-BR>
 <fr-FR>
-- En rejoignant un groupe et en récupérant les anciens messages, un avis indique lesquels ne sont pas vérifiés et où reprennent les messages vérifiés.
+- Chaque contact connecté a un anneau sur sa photo : bleu en Bluetooth, vert en Wi-Fi, orange par internet. La bande des connectés en haut disparaît.
+- Deux photos de suite ou en même temps par Bluetooth attendent leur tour sur le canal rapide au lieu du lent.
+- « Modifié » et « Arrivé en retard » se lisent mieux.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3674 (22-12-2026)
+- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
 
 ### APK 3671 (22-12-2026)
 - Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
