@@ -84,11 +84,10 @@ class NetBgDatosPoliticaTest {
     @Test fun desdeCuandoPedirAlVolverAlWifi() {
         val now = 1_800_000_000_000L
         val since = now - 60_000L
-        assertEquals(since, NetBg.subSince(since, -1L, false, now), "nada pendiente: el since común")
-        assertEquals(now - 3_600_000L, NetBg.subSince(since, now - 3_600_000L, false, now), "con Wi-Fi: desde que se soltó")
-        assertEquals(since, NetBg.subSince(since, now - 3_600_000L, true, now), "con datos lo pendiente espera al Wi-Fi")
-        assertEquals(since, NetBg.subSince(since, now - 10_000L, false, now), "nunca más tarde que el since común")
-        assertEquals(now - NetBg.TTL_MSG_MS, NetBg.subSince(since, now - 30L * 86_400_000L, false, now), "no más atrás de lo que dura un mensaje")
+        assertEquals(since, NetBg.subSince(since, -1L, now), "nada pendiente: el since común")
+        assertEquals(now - 3_600_000L, NetBg.subSince(since, now - 3_600_000L, now), "desde que se dejó de oír (F-25: también con datos)")
+        assertEquals(since, NetBg.subSince(since, now - 10_000L, now), "nunca más tarde que el since común")
+        assertEquals(now - NetBg.TTL_MSG_MS, NetBg.subSince(since, now - 30L * 86_400_000L, now), "no más atrás de lo que dura un mensaje")
         assertEquals("relay.damus.io", NetBg.host("wss://relay.damus.io/"))
         assertEquals("127.0.0.1:4567", NetBg.host("ws://127.0.0.1:4567"))
     }

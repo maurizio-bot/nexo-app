@@ -598,6 +598,16 @@ export const netRelays = {
     var sem = Date.now() - TTL_MSG * 1000;
     return { from: glob ? Math.min(glob, sem) : sem, lim: SEEN_NEW_LIMIT };
   },
+  // Para la escucha nativa, que pide desde la marca común: los relés que NO iban en vivo y hasta dónde los oí (url → ms). Al que va en vivo no
+  // le falta nada, aunque su marca esté más atrás (solo sube con lo que ÉL entrega)
+  _seenLag(since) {
+    var m = (this.state && this.state.seenBy) || {}, out = {}, self = this;
+    Object.keys(m).forEach(function(u) {
+      var r = self.relays.get(u), at = Number(m[u]) + 1000;
+      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk)) out[u] = at;
+    });
+    return out;
+  },
   _seenUp(r, at) {
     if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r)) return; // F-33: en espera no se le pidió todo lo que le toca: la marca no sube
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
