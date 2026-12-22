@@ -302,6 +302,20 @@ export const netCal = {
     if (n) this._calSave();
     return n;
   },
+  // F-21 (dueño 22-12; prueba reofrece.js): llegó el ✓✓ de un mensaje MÁS NUEVO al mismo contacto: está recibiendo, y estos (ids,
+  // elegidos y frenados por ble_sync._syncReofrecer 'acuse': espera creciente 1 → 30 min por mensaje) siguen GUARDADOS sin ✓✓. Se olvida
+  // su registro para que salga UN sobre más de cada uno (causa ACUSE); al aceptarlo un relé vuelven a quedar GUARDADOS.
+  calAcuseNuevo(nx, ids, now) {
+    var cal = this._cal(), self = this, n = 0;
+    (ids || []).forEach(function(id) {
+      var k = self._calKey(nx, id), r = cal.get(k);
+      if (!r || r.estado !== 'GUARDADO') return;
+      cal.m.delete(k); self._calX.delete(k);
+      var st = self._calStats; st.causas.ACUSE = (st.causas.ACUSE || 0) + 1; n++;
+    });
+    if (n) this._calSave();
+    return n;
+  },
   // Una línea al registro (con freno) cuando la compuerta para un sobre repetido
   _calFreno(nx, id, per) {
     var st = this._calStats; st.frenados++;

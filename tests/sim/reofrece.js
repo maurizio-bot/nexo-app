@@ -122,7 +122,7 @@ const MIN = 60000, PLAZO_MS = 10000;
     // A ya no tiene enlace vivo con B (como en el diagnóstico real: «sin camino»): lo que escriba va al buzón de internet (se comprueba)
     const buz0 = logs.filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('al buzón de internet') >= 0).length;
     relays.forEach((x) => x.tragaTag(PTAG(A)));
-    const app0 = causas().APP || 0;
+    const app0 = causas().APP || 0, acu0 = causas().ACUSE || 0;
     for (let i = 0; i < viejos.length; i++) { sendViejo(A, viejos[i], (hace0 - i) * MIN); await sleep(1200); }
     c.viejos_con_una_palomita_s = await waitFor(() => todos(viejos, async (t) => (await estado(t)) === 'sent'), 30000);
     c.salieron_al_buzon = logs.filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('al buzón de internet') >= 0).length - buz0;
@@ -151,6 +151,7 @@ const MIN = 60000, PLAZO_MS = 10000;
     c.copias_en_B = viejos.map((t) => lB.filter((x) => !x._own && x.content === t).length);
     c.copias_burbuja = viejos.map(nBurb);
     c.causas = causas();
+    c.reofrecidos_por_acuse = (c.causas.ACUSE || 0) - acu0; // sobres que la compuerta dejó salir por el ✓✓ del nuevo: uno por viejo
     c.pre = c.salieron_al_buzon === viejos.length && c.viejos_con_una_palomita_s !== null && c.B_vuelve_s !== null && c.envio_APP_gastado_s !== null && c.pre_sigue_en_una_palomita && c.pre_B_no_los_tiene && c.nuevo_doble_palomita_s !== null;
     r[nom] = c;
     return c;
@@ -164,19 +165,21 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.R3_viejo_antes_que_el_nuevo = c1.pre && c1.horas_en_B_en_orden && c1.burbujas_en_orden;
   r.R4_una_sola_vez = c1.pre && c1.copias_en_B[0] === 1 && c1.copias_burbuja[0] === 1;
   // otro ✓✓ nuevo: lo ya reofrecido no sale otra vez
-  const tN2 = Date.now();
+  const tN2 = Date.now(), acuN2 = causas().ACUSE || 0;
   sendText(A, N2);
   r.N2_doble_palomita_s = await waitFor(async () => ok2(await estado(N2)), 30000);
   await sleep(6000);
   r.eventos_de_A_tras_N2 = evDeA(tN2);
   r.copias_V1_tras_N2 = (await enB(V1)).length;
-  r.R5_sin_rafaga = c1.pre && r.N2_doble_palomita_s !== null && c1.eventos_de_A_en_10s <= 1 + 4 && r.eventos_de_A_tras_N2 <= 1 + 4 && r.copias_V1_tras_N2 === 1;
+  r.reofrecidos_tras_N2 = (causas().ACUSE || 0) - acuN2;
+  // HECHOS: un sobre por viejo (ni más ni menos) y ninguno más con el ✓✓ siguiente; los EVENT de A (con saludos, acuses y sincronía) acotados
+  r.R5_sin_rafaga = c1.pre && r.N2_doble_palomita_s !== null && c1.reofrecidos_por_acuse === 1 && r.reofrecidos_tras_N2 === 0 && c1.eventos_de_A_en_10s <= 1 + 10 && r.eventos_de_A_tras_N2 <= 1 + 10 && r.copias_V1_tras_N2 === 1;
 
   // CASO 2: tres viejos, en orden de escritura
   const W = ['W1 primero de tres', 'W2 segundo de tres', 'W3 tercero de tres'], N3 = 'N3 nuevo tras los tres';
   const c2 = await caso('caso2', W, N3, 20);
   r.R6_tres_viejos_en_orden = c2.pre && c2.viejos_llegan_s !== null && c2.viejos_doble_palomita_s !== null && c2.horas_en_B_en_orden && c2.burbujas_en_orden &&
-    c2.copias_en_B.every((n) => n === 1) && c2.copias_burbuja.every((n) => n === 1) && c2.eventos_de_A_en_10s <= 3 + 4;
+    c2.copias_en_B.every((n) => n === 1) && c2.copias_burbuja.every((n) => n === 1) && c2.reofrecidos_por_acuse === 3 && c2.eventos_de_A_en_10s <= 3 + 10;
 
   // CASO 3: «acuse perdido». B recibe D1 pero su acuse no llega a A (el relé se traga lo que publica B); luego uno nuevo con ✓✓
   const D1 = 'D1 este si te llego pero tu acuse no', N4 = 'N4 nuevo tras el acuse perdido';
