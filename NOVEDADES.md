@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
+- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
+- En un grupo, un mensaje eliminado para todos ya no se queda escrito en la lista de chats.
 </es-419>
 <it-IT>
-- Quando entri in un gruppo e recuperi i messaggi precedenti, un avviso indica quali non sono verificati e da dove riprendono quelli verificati.
+- Più sicurezza nei tuoi messaggi, nei gruppi e quando recuperi il tuo account.
+- In un gruppo, un messaggio eliminato per tutti non resta più scritto nella lista delle chat.
 </it-IT>
 <en-US>
-- When you join a group and bring in earlier messages, a notice shows which ones are unverified and where the verified ones resume.
+- More security in your messages, in groups and when recovering your account.
+- In a group, a message deleted for everyone no longer stays visible in the chat list.
 </en-US>
 <pt-BR>
-- Ao entrar num grupo e trazer as mensagens anteriores, um aviso mostra quais não foram verificadas e onde voltam as verificadas.
+- Mais segurança nas suas mensagens, nos grupos e ao recuperar sua conta.
+- Num grupo, uma mensagem apagada para todos não fica mais escrita na lista de conversas.
 </pt-BR>
 <fr-FR>
-- En rejoignant un groupe et en récupérant les anciens messages, un avis indique lesquels ne sont pas vérifiés et où reprennent les messages vérifiés.
+- Plus de sécurité dans vos messages, dans les groupes et lors de la récupération de votre compte.
+- Dans un groupe, un message supprimé pour tous ne reste plus affiché dans la liste des discussions.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3674 (22-12-2026)
+- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
 
 ### APK 3671 (22-12-2026)
 - Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
