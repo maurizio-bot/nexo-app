@@ -111,6 +111,27 @@ const s1 = (ms) => Math.round(ms / 100) / 10;
   await vuelta('G1', true);
   await vuelta('G2', false);
 
+  // ===== G3 (revisión de F-17 S3): la app DETRÁS con los temporizadores frenados (una lectura cada 12 s, sostenido, sin volver nunca)
+  // y el Wi-Fi mudo (sin latido, 13 s sin oír). La gracia de «recién vuelto» es UNA ventana de 15 s por vuelta: no se renueva en cada
+  // lectura lenta. El Wi-Fi mudo tiene que acabar en MALO y el camino dejarlo (antes: ninguna lectura contaba y no bajaba nunca).
+  ok('G3_estable_antes', (await estable()) !== null, 'camino=' + camA());
+  {
+    const t3 = Date.now(), n3 = nTick; let ciclos = 0;
+    A.visible(false); sinLatido(); A.congelar();
+    while (ciclos < 10 && !logA(reMalo, t3)) {            // HECHO esperado: A mide MALO; tope 10 lecturas lentas (~2 min)
+      await sleep(12000);                                  // estímulo: el hueco entre lecturas con la app detrás (más de 2 ticks)
+      A.descongelar(); ciclos++;                           // corren los temporizadores atrasados (una lectura) y se vuelve a frenar
+      await wait(() => !!logA(reMalo, t3), 0.4);
+      A.congelar();
+    }
+    const baja3 = logA(reMalo, t3);
+    r.G3_lecturas_lentas = ciclos; r.G3_lecturas = nTick - n3; r.G3_baja_a_malo_s = baja3 ? s1(baja3.t - t3) : null;
+    conLatido(); A.descongelar(); A.visible(true);
+    ok('G3_wifi_mudo_con_lecturas_lentas_baja_a_malo', !!baja3 && r.G3_baja_a_malo_s <= 90, baja3 ? 'bajó a los ' + r.G3_baja_a_malo_s + ' s' : 'no bajó en ' + ciclos + ' lecturas lentas (' + s1(Date.now() - t3) + ' s)');
+    r.G3_camino_deja_wifi_s = await wait(() => !!logA(reCamBaja, t3), 30);
+    ok('G3_camino_deja_el_wifi_mudo', r.G3_camino_deja_wifi_s !== null, 'camino=' + camA());
+  }
+
   // ===== T: el Wi-Fi malo de verdad (ida y vuelta de 2 s) baja a MALO; al mejorar, no sube antes de 30 s =====
   ok('T_estable_antes', (await estable()) !== null, 'camino=' + camA());
   const tT = Date.now();
