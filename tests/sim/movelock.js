@@ -46,7 +46,9 @@ async function tapSend(p) {
   if (!b) { p.win.dispatchEvent(new p.win.CustomEvent('nexo:ui:profile')); await sleep(400); click(p.win, p.win.document.getElementById('nexo-open-settings')); await sleep(400); b = p.win.document.getElementById('nexo-move-send'); }
   if (!b) return null;
   click(p.win, b); await sleep(800);
-  return !!p.win.document.getElementById('qr-scan-overlay');
+  const abierto = p.win.document.getElementById('qr-scan-overlay'), si = !!abierto;
+  if (abierto) abierto.remove(); // (abierto, tapaba lo que la app muestra después)
+  return si;
 }
 
 (async () => {
