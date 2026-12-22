@@ -37,9 +37,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3666 (22-12-2026)
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
+
 ### APK 3664 (22-12-2026)
 - Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
 - Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después.
 - Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
 - Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
 
