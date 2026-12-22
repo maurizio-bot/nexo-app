@@ -21,7 +21,7 @@ const { importSrc } = require('./srcmod');
   r.detras_solo_con_otro_carril = P.netDetras(true, false, true) === true && P.netDetras(true, false, false) === false && P.netDetras(true, true, true) === false && P.netDetras(false, false, true) === false;
   // F1 no agrega ni cambia texto/íconos de presencia (dueño 20-12)
   r.sin_texto_visible = !/presence_clock[\s\S]{0,40}(t\(|i18n)/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src/net/presence_clock.js'), 'utf8'));
-  r.oidoAhora_en_net_link = /oidoAhora\(nexoId\)[\s\S]{0,200}oidoFresco\(rx, now/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src/net/net_link.js'), 'utf8'));
+  r.oidoAhora_en_net_link = /oidoAhora\((?:self, )?nexoId\)[\s\S]{0,200}oidoFresco\(rx, now/.test(fs.readFileSync(path.join(__dirname, '..', '..', 'src/net/net_link.js'), 'utf8'));
   const ok = Object.keys(r).filter((k) => typeof r[k] === 'boolean').every((k) => r[k]);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PRESENCECLOCK ' + JSON.stringify(r));

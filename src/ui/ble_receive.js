@@ -1,3 +1,4 @@
+import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
 import { e2eOpenAnon } from '../vault/e2e_crypto.js';
@@ -252,7 +253,7 @@ export const BLE_RECEIVE_METHODS = {
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '')) { if (p.ss) self._sxHops.add(_normId(p.from)); else self._sxHops.delete(_normId(p.from)); }
       if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk) self.wifiDirect.notePeerWifi(p.from, !p.wo); } // 01-12: wo = su Wi-Fi apagado
       else if (self.wifiDirect) self.wifiDirect.unmarkPeer(p.from); // ya no lo anuncia (p.ej. sin permiso)
-      if (self.bigFiles) { if (p.bg) self.bigFiles.markPeer(p.from); else self.bigFiles.unmarkPeer(p.from); self.bigFiles.markL2(p.from, !!p.l2); } if (self.l2Fast) self.l2Fast.markPeer(p.from, !!p.l2p); // archivos grandes (2756; L2CAP 2758)
+      if (self.bigFiles) { if (p.bg) self.bigFiles.markPeer(p.from); else self.bigFiles.unmarkPeer(p.from); self.bigFiles.markL2(p.from, !!p.l2); if (!p.nk) self.bigFiles.markPipe(p.from, !!p.bp); } if (self.l2Fast) self.l2Fast.markPeer(p.from, !!p.l2p); // archivos grandes (2756; L2CAP 2758)
       if (self.caminos && !p.nk) self.caminos.onKx(p); // B.2.10: qué caminos nuevos tiene (aw / hs / rf); el del nativo con la app dormida (nk) no dice nada nuevo
       // Responder con el nuestro (cada lado sabe así que el otro entiende Jump; máx. 1 cada 15 s)
       // (3012: a «solo dime quién eres» —id— se contesta ligero; el completo va al agregar o al escribirse)
@@ -546,7 +547,9 @@ export const BLE_RECEIVE_METHODS = {
         var ackExtra = data && data._blobResolved ? { got: 1 } : null;
         if (messageId && self._receivedMessageIds.has(messageId) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId); // S1
         if (messageId && self._receivedMessageIds.has(messageId)) {
-          if (!isControl && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
+          // S-19: el repetido de algo que aún se está guardando espera al disco; si falló, no hay ✓✓ (el próximo reenvío lo guarda)
+          var rxW = self._rxDurable && self._rxDurable.get(messageId);
+          if (!isControl && self.ackSystem) { if (rxW) rxW.then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }); else self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }
           if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
           if (!isControl && senderUUID && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
           return;
@@ -558,8 +561,12 @@ export const BLE_RECEIVE_METHODS = {
             var first = self._receivedMessageIds.values().next().value;
             self._receivedMessageIds.delete(first);
           }
-          if (!isControl && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
         }
+        // S-19 (diag. 3600: «PÉRDIDA comprobada» de mensajes con ✓✓): el ✓✓ dice «lo tengo». Antes salía aquí, ANTES de guardar: con el
+        // disco lento o fallando (Keystore en 2.º plano) el otro lo daba por entregado y Android, al matar la app, se lo llevaba.
+        // Lo que se guarda en el chat da su ✓✓ cuando está en el disco (más abajo); lo que no se guarda (señales), ya.
+        var ackSent = false, ackNow = function() { if (ackSent) return; ackSent = true; if (!isControl0 && messageId && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); };
+        var isControl0 = isControl;
         var attachmentData = null;
         if (ctrl && ctrl.payload && ctrl.payload.attachment) attachmentData = ctrl.payload.attachment;
         var msgContent = attachmentData ? JSON.stringify(attachmentData) : content;
@@ -567,7 +574,7 @@ export const BLE_RECEIVE_METHODS = {
         var grp = null, genv = !attachmentData ? parseGroupEnvelope(msgContent) : null;
         if (genv) {
           grp = senderUUID && self.groups ? self.groups.receive(genv, senderUUID, messageId) : null;
-          if (!grp) { if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
+          if (!grp) { ackNow(); if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
           msgContent = grp.content;
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)
         }
@@ -575,6 +582,7 @@ export const BLE_RECEIVE_METHODS = {
         var csig = !grp && !attachmentData ? parseCallSignal(msgContent) : null;
         // Ronda 2768: solo señales que llegaron cifradas de extremo a extremo (una sin cifrar la puede escribir cualquiera)
         if (csig) {
+          ackNow();
           if (self.calls && senderUUID && data.e2eOk === true) self._callSignal(senderUUID, csig, messageId);
           else console.warn('[CALL] Señal sin cifrar descartada (de ' + senderUUID + ')');
           return;
@@ -582,28 +590,49 @@ export const BLE_RECEIVE_METHODS = {
         // #128: señal de llamada de GRUPO (como la 1-a-1: solo si llegó cifrada E2E; ni se guarda ni se muestra)
         var gsig = !grp && !attachmentData ? parseGroupCallSignal(msgContent) : null;
         if (gsig) {
+          ackNow();
           if (self.gcall && senderUUID && data.e2eOk === true) self.gcall.onSignal(senderUUID, gsig);
           else console.warn('[GCALL] Señal sin cifrar descartada (de ' + senderUUID + ')');
           return;
         }
-        if (isGroupCallEnvelope(msgContent)) { console.warn('[GCALL] Sobre de llamada de grupo no válido descartado (de ' + senderUUID + ')'); return; } // P2·S2 c2: nunca al chat
+        if (isGroupCallEnvelope(msgContent)) { ackNow(); console.warn('[GCALL] Sobre de llamada de grupo no válido descartado (de ' + senderUUID + ')'); return; } // P2·S2 c2: nunca al chat
         // Acción del chat (eliminar para todos): no es un mensaje; la aplica main.js
         var chatAct = _chatKind(msgContent);
         if (chatAct && (chatAct.type === 'nexo_act' || chatAct.type === 'nexo_diag')) isControl = true; // 2974: el diagnóstico automático es de protocolo (lo guarda autodiag.js, no el chat)
         if (isControl && chatAct && messageId) self._dropNotif(messageId); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
+        // F-11a: lo que llega tarde (cola del emisor) va por su hora de escritura, en el almacén y en vivo, con la marca «llegó tarde»
+        var rxNow = data.timestamp || Date.now(), rxLate = (!isControl && messageId) ? lateTs(messageId, rxNow) : 0;
+        var rxPlace = rxLate ? { ts: rxLate, late: 1, rxTs: rxNow } : { ts: rxNow, late: undefined, rxTs: undefined };
         if (!isControl && senderUUID) {
           var vaultMsg = {
             messageId: messageId || ('recv_' + Date.now() + '_' + rndId(5)),
-            content: msgContent, _own: false, status: 'delivered', timestamp: data.timestamp || Date.now(),
+            content: msgContent, _own: false, status: 'delivered', timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs,
             senderName: senderName, senderNexoId: senderUUID, seq: msgSeq || 0,
             attachmentType: attachmentData ? attachmentData.attachmentType : null,
             attachmentPayload: attachmentData ? attachmentData.payload : null,
             attachmentMeta: attachmentData ? attachmentData.meta : null
           };
-          _vaultAppendMessage(grp ? grp.gid : senderUUID, vaultMsg, false);
+          var rxCid = grp ? grp.gid : senderUUID;
+          if (messageId && !ackSent && !isControl0 && self.ackSystem) {
+            ackSent = true;
+            if (!self._rxDurable) self._rxDurable = new Map();
+            var rxDone = _vaultAppendMessage(rxCid, vaultMsg, false).then(function(saved) {
+              if (saved == null) return true; // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
+              return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid) : !!saved;
+            }).then(function(ok) { return ok === true; }, function() { return false; });
+            self._rxDurable.set(messageId, rxDone);
+            rxDone.then(function(ok) {
+              if (self._rxDurable.get(messageId) === rxDone) self._rxDurable.delete(messageId);
+              if (ok) { self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); return; }
+              // no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
+              self._receivedMessageIds.delete(messageId);
+              console.warn('[ACK] ' + messageId + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
+            });
+          } else _vaultAppendMessage(rxCid, vaultMsg, false);
           if (typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(grp ? grp.gid : senderUUID), _rxVia(deviceId), false, !!attachmentData); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
           if (!grp) self._citaResolved(messageId); // Fase D: si era el archivo de una cita, el marcador se cumplió
         }
+        ackNow();
         // v6.14.0: el contador de no leídos lo lleva notify.js (todas las vías: texto largo, fotos, archivos…)
         var pv = _messagePreview(content, attachmentData && attachmentData.attachmentType);
         if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
@@ -617,7 +646,7 @@ export const BLE_RECEIVE_METHODS = {
           senderName: senderName,
           senderNexoId: senderUUID,
           seq: msgSeq || 0,
-          timestamp: data.timestamp || Date.now(),
+          timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs, // F-11a: en vivo también en su lugar
           attachmentType: attachmentData ? attachmentData.attachmentType : null,
           attachmentPayload: attachmentData ? attachmentData.payload : null,
           attachmentMeta: attachmentData ? attachmentData.meta : null

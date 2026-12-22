@@ -649,11 +649,12 @@ class NexoBlePlugin : Plugin() {
     // Clave de datos (AES-256) aleatoria, guardada envuelta (AES-GCM) con una clave del Android Keystore que no
     // sale del chip; en memoria solo mientras la app corre. Sin requisito de huella: los mensajes deben poder
     // guardarse con la app bloqueada o en segundo plano.
-    @Volatile private var atRestKey: SecretKey? = null
+    @Volatile internal var atRestKey: SecretKey? = null
     // Seguridad 07-12: antes un fallo dejaba la clave «no disponible» para TODO el proceso (y se guardaba en claro). Ahora se reintenta
     // pasado AT_REST_RETRY_MS (un Keystore que tarda tras reiniciar el teléfono vuelve solo) y, mientras, no se escribe en claro.
-    @Volatile private var atRestFailedAt = 0L
+    @Volatile internal var atRestFailedAt = 0L
     @Volatile private var atRestWarnAt = 0L
+    @Volatile internal var atRestPerdida = false // P7·S-4 a2
     @Volatile internal var atRestMigration = "en curso"
     private var atRestStore: AtRestStore? = null
 
@@ -677,10 +678,11 @@ class NexoBlePlugin : Plugin() {
             val key = AtRestKey.get(context, create = true) ?: throw Exception("sin clave")
             atRestKey = key
             if (atRestFailedAt != 0L) remLog("INFO", "AT_REST", "Clave de cifrado en reposo disponible otra vez")
-            atRestFailedAt = 0L
+            atRestFailedAt = 0L; atRestPerdida = false
             key
         } catch (e: Exception) {
             atRestFailedAt = System.currentTimeMillis()
+            atRestPerdida = (e.message ?: "").startsWith("DEK perdida") // P7·S-4 a2: no vuelve sola; la app avisa y el usuario elige
             remLog("WARN", "AT_REST", "Clave de cifrado en reposo no disponible: ${e.message}")
             null
         }
@@ -694,7 +696,7 @@ class NexoBlePlugin : Plugin() {
         atRestWarnAt = now
         val cat = AtRestStore.categoria(name)
         remLog("WARN", "AT_REST", if (plain) "Sin clave de cifrado (nunca la hubo): guardado EN CLARO ($cat)" else "Sin clave de cifrado: no se guarda en claro ($cat); se reintentará")
-        try { notifyListeners("onAtRestError", JSObject().put("file", name).put("plain", plain).put("ts", now)) } catch (e: Throwable) { }
+        try { notifyListeners("onAtRestError", JSObject().put("file", name).put("plain", plain).put("ts", now).put("perdida", atRestPerdida)) } catch (e: Throwable) { }
     }
 
     // 07-12 (borrado de cuenta): fuera la clave del cifrado en reposo; lo siguiente que se guarde crea una nueva
@@ -705,11 +707,10 @@ class NexoBlePlugin : Plugin() {
     }
 
     @PluginMethod fun atRestStatus(call: PluginCall) = atRestStatusImpl(call)
+    @PluginMethod fun atRestReintentar(call: PluginCall) = atRestReintentarImpl(call); @PluginMethod fun atRestEmpezarDeNuevo(call: PluginCall) = atRestEmpezarDeNuevoImpl(call) // P7·S-4 a2
 
     @PluginMethod fun biometricStatus(call: PluginCall) = biometricStatusImpl(call)
-
     @PluginMethod fun biometricAuth(call: PluginCall) = biometricAuthImpl(call)
-
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
 
     @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
@@ -927,6 +928,7 @@ class NexoBlePlugin : Plugin() {
 
     @PluginMethod fun bigSendL2(call: PluginCall) = bigSendL2Impl(call)
     @PluginMethod fun bigCancel(call: PluginCall) = bigCancelImpl(call)   // G (11-12)
+    @PluginMethod fun bigSetH(call: PluginCall) = bigSetHImpl(call)   // F13a-2: llega el h de un archivo de tubería
     // 3288 (COLA 14): archivos MEDIANOS (en memoria) por el mismo canal L2CAP
     @PluginMethod fun l2PayloadHost(call: PluginCall) = l2PayloadHostImpl(call)
     @PluginMethod fun l2PayloadSend(call: PluginCall) = l2PayloadSendImpl(call)

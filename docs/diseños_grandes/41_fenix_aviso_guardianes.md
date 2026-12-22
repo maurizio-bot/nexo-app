@@ -20,12 +20,12 @@ No hay diagnóstico de esa prueba en el privado: la causa se mide con los regist
 - Registros `[FENIX]` en cada descarte de ambos lados (motivo, sin pk), para el próximo diagnóstico real.
 
 **Internet sin contactos (Nexbeat):** hoy imposible por diseño: la tablet no sabe quiénes son sus guardianes hasta que uno en
-persona le da la lista (r.gs). Publicar «busco a mis guardianes» en el relé sin saber el NEXO ID filtraría quién se recupera.
-Propuesta aparte tras F1 (net_*): el usuario escribe su NEXO ID viejo (opcional) → `fq` por buzón a quien guarde esa cuenta
+persona le da la lista (r.gs). Publicar «busco a mis guardianes» en el relé sin saber el Nexbeat ID filtraría quién se recupera.
+Propuesta aparte tras F1 (net_*): el usuario escribe su Nexbeat ID viejo (opcional) → `fq` por buzón a quien guarde esa cuenta
 (`o`). Pide decisión (diseño visible + seguridad): va al coordinador, no entra en este lote.
 
 **Amenazas:** (a) spam de notificaciones por desconocidos → la notificación solo sale tras el anti-spam existente (5/h) y para
-quien de verdad guarda cuentas; (b) fuga en la notificación → no lleva pk, código ni NEXO ID de la tablet; (c) reenvío del `fq`
+quien de verdad guarda cuentas; (b) fuga en la notificación → no lleva pk, código ni Nexbeat ID de la tablet; (c) reenvío del `fq`
 no abre nada nuevo: mismo rid+pk = repetida.
 
 **Rojas (tests/sim/fenix41.js):** R1 guardián con petición válida → `notifyMessage` llamado 1 vez (repetida → 0 más);

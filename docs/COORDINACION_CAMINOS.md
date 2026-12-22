@@ -15,7 +15,7 @@ aquí. PORQUÉ: el tiempo de espera no se pierde y cada escalón llega a código
 ## 1. Lo que ya se intercambia hoy (no se rehace: se amplía)
 | Dato | Mensaje | Por dónde | Cuándo | Dónde está |
 |---|---|---|---|---|
-| Quién soy (NEXO ID o código rotativo de 10 caracteres) | anuncio Bluetooth (datos de fabricante) | aire, sin conectar; también largo alcance LE Coded | siempre | `BleService.kt` ~301–323, `RidToken.kt` |
+| Quién soy (Nexbeat ID o código rotativo de 10 caracteres) | anuncio Bluetooth (datos de fabricante) | aire, sin conectar; también largo alcance LE Coded | siempre | `BleService.kt` ~301–323, `RidToken.kt` |
 | Mi app está despierta o dormida | `aw` en el latido del enlace | enlace Bluetooth (lo contesta el nativo) | cada latido | `ble_link_view.js` ~88, `LinkHost` |
 | Rango de calidad (bueno/intermedio/malo) y qué caminos tengo con él | `cq` `{c, r, alt, re}` (E2) | TODOS los caminos que haya | al cambiar de rango; ≤ 1 cada 10 s por camino salvo al caer a malo | `calidad_live.js` ~111, `ble_receive.js` ~83 |
 | Alternativa común | `alternativa()`: orden fijo lan > ble > p2p > net > wd > gw sobre lo que tienen LOS DOS | — (se calcula igual en los dos) | — | `calidad_live.js` |
@@ -59,7 +59,7 @@ Cada teléfono calcula con SUS datos y los del otro, con la MISMA regla, como ya
 - el otro **dormido** → solo caminos que su nativo atiende (Bluetooth de la bandeja, Wi-Fi local nativo, internet con toque);
 - **batería baja** de cualquiera → evitar Wi-Fi Direct y ser puente salvo que no haya otra cosa;
 - el otro con **internet prestado** → preferir Bluetooth → puente → Wi-Fi local antes que internet doble salto (AREAS 🔴3);
-- **empate** → manda la elección del NEXO ID menor (regla fija, nadie pregunta);
+- **empate** → manda la elección del Nexbeat ID menor (regla fija, nadie pregunta);
 - **anti-vaivén:** solo se cambia por una causa de la lista cerrada (contrato §B.2.4) y con los datos vigentes (≤ 5 min).
 Negociar de verdad (pregunta y respuesta) solo cuando NO hay alternativa común (situación S9): se avisa a los dos.
 

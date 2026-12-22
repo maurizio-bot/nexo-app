@@ -50,6 +50,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/NEXOCHAT'
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ANTES: ${{ github.event.before }}
         run: node tests/sim/sello_ci.js 40
 
   # Pruebas antes de publicar: si alguna falla, no se compila ni se publica la APK

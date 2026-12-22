@@ -212,7 +212,8 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   r.F3_B_en_persona = btYes;
   r.F3_por_internet = net3.join('');
   r.F3_recuperada_s = nN.files.get('nexo_fenix.json') ? Math.round((Date.now() - tF3) / 1000) : null;
-  r.F3_B_dio_kbt = logs.some((l) => /\[B\].*enviado al teléfono nuevo \(con la parte en persona\)/.test(l));
+  // S-20: B lo apunta cuando le confirman el envío, que puede ser después de que N ya haya restaurado: se espera
+  r.F3_B_dio_kbt = (await waitFor(() => logs.some((l) => /\[B\].*enviado al teléfono nuevo \(con la parte en persona\)/.test(l)), 15000)) !== null;
   r.F3_no_pidio_a_B_por_internet = !logs.slice(logF3).some((l) => l.indexOf('[N]') >= 0 && l.indexOf('Pido por internet a ' + id('B')) >= 0);
   await sleep(3000);
   N.win.close(); nN.destroyActivity(); await sleep(1500); nN.load(); N = await boot('N', nN); await sleep(3000);

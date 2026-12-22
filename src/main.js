@@ -99,7 +99,7 @@ import { createAckSystem } from './ui/ble_ack.js';
 import {
   initVault,
   vaultLoadContacts, vaultSaveContacts, vaultSaveContact, vaultNoteRemoveWhy, vaultRemovedLog, vaultLoadMessages, vaultLoadRecent, vaultSaveMessages,
-  vaultAppendMessage, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
+  vaultAppendMessage, vaultMessagesDurable, vaultUpdateMessageStatus, vaultPatchMessage, vaultGetOrCreateContact, vaultFindContactByNexoId,
   vaultCreateTransfer, vaultAppendChunk, vaultGetTransfer, vaultCompleteTransfer,
   vaultGetIncompleteTransfers, vaultGetPendingOutgoingTransfers, vaultCreateOutgoingTransfer,
   vaultSetOutgoingChunkAcked, vaultIncrementOutgoingTimeout, vaultRemoveOutgoingTransfer,
@@ -290,6 +290,10 @@ _VIA_ICON.gw = '<svg viewBox="0 0 30 24" width="16" height="13" fill="none" stro
 var _VIA_HELP = { wifi: 'Wi-Fi: conexión rápida por la misma red.', internet: 'Internet: llega por la red aunque estén lejos.', bluetooth: 'Bluetooth: directo con su teléfono, sin internet.',
   jump: 'Salto: tu mensaje viaja por otro teléfono con NEXO.', gw: 'Internet prestado: un NEXO cercano te presta su conexión.' };
 var _VIA_WORD = { wifi: 'Wi-Fi', internet: 'Internet', bluetooth: 'Bluetooth', jump: 'Jump', gw: 'Internet · por puente' };
+// F-9b (dueño 21-12 ~17:45 UTC): Wi-Fi Direct = el mismo símbolo del Wi-Fi + la palabra «Direct» (se distingue del Wi-Fi normal y del Aware)
+_VIA_ICON.wd = _VIA_ICON.wifi + '<span class="via-wd-txt" style="font-size:10px;font-weight:600;margin-left:2px;vertical-align:middle">Direct</span>'; // i18n-ok: nombre propio
+_VIA_WORD.wd = 'Wi-Fi Direct'; // i18n-ok: nombre propio, como «Bluetooth»
+_VIA_HELP.wd = 'Wi-Fi Direct: el archivo va directo a su teléfono por Wi-Fi, sin router.'; // i18n-ok: como el resto de _VIA_HELP
 // Subtítulo del chat 1:1: {ico, note, html, text}. ico = el símbolo del camino (va entre la foto y el nombre, 24-11); note = lo que queda
 // escrito debajo del nombre (señal débil, «Conectando…»); sin «En línea» (dueño 24-11: el símbolo ya lo dice). text = en palabras
 // (tooltip accesible). html = ico + note (gancho de pruebas). mtu<60 por Bluetooth marca «señal débil» (ronda 2798).
@@ -344,6 +348,8 @@ function _refreshLinkSubtitle() {
   // P2: sin enlace todavía pero despertando al contacto → «Conectando…» (al formarse el enlace, el via real manda)
   if (via === 'none' && typeof bi.isWaking === 'function' && bi.isWaking(cid)) via = 'waking';
   if (via === 'internet' && bi.net && typeof bi.net.gwOnly === 'function' && bi.net.gwOnly()) via = 'gw'; // parte 3 del puente
+  // F-9 (dueño 21-12): mientras un archivo va por Wi-Fi Direct con este contacto, el símbolo es el de Wi-Fi Direct (al acabar, vuelve)
+  if (via !== 'wifi' && bi.wifiDirect && typeof bi.wifiDirect.enCurso === 'function' && bi.wifiDirect.enCurso(cid)) via = 'wd';
   var mtu = (via === 'bluetooth' && typeof bi.getMtu === 'function' && bi._activeChatDeviceId) ? bi.getMtu(bi._activeChatDeviceId) : 0;
   var r = _subtitleFor(via, mtu);
   // E2 cambio de caminos (calidad_live.js): ningún camino bueno con él → «Señal débil · preparando otro camino» / «· sin otro camino»
@@ -418,7 +424,7 @@ function _fitContactName() {
   } catch (e) {}
 }
 window.addEventListener('nexo:ble:closeChat', function() { _viaSlot(''); }); // 24-11: el símbolo del camino se va con el chat
-['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat', 'nexo:calidad'].forEach(function(ev) {
+['nexo:ble:linkChange', 'nexo:ble:deviceDisconnected', 'nexo:ble:openChat', 'nexo:calidad', 'nexo:wd:turno'].forEach(function(ev) {
   window.addEventListener(ev, function() { setTimeout(function() { _refreshLinkSubtitle(); _fitContactName(); }, 50); });
 });
 // 3140 (dueño 16-11: «como mi pantalla de Contactos»): el círculo de color del contacto (o del grupo) en la cabecera del chat,
@@ -543,6 +549,7 @@ window.shareChatWallpaper = shareChatWallpaper; window.applyChatWallpaper = appl
 window.hasChatWallpaper = hasChatWallpaper; window.hasChatWallpaperFor = hasChatWallpaperFor;
 window.vaultSaveMessages = vaultSaveMessages;
 window.vaultAppendMessage = vaultAppendMessage;
+window.vaultMessagesDurable = vaultMessagesDurable; // S-19: el ✓✓ de un recibido sale cuando está en el disco
 window.vaultDeleteMessage = vaultDeleteMessage; // gancho de pruebas (tests/sim/chatthumbs.js)
 window.vaultUpdateMessageStatus = vaultUpdateMessageStatus;
 window.vaultPatchMessage = vaultPatchMessage; // 3038

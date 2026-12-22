@@ -38,7 +38,7 @@ const { importSrc, buildDir } = require('./srcmod');
     const NX = 'nxaaaaaaaa';
     const mk = (o) => {
       const net = Object.create(NL.prototype);
-      Object.assign(net, { peers: new Map([[NX, { up: true }]]), pairs: new Set([NX]), relays: new Map([['r', { open: true, ws: {}, gw: !!o.gwOnly }]]),
+      Object.assign(net, { peers: new Map([[NX, { up: true, lastRx: Date.now() }]]), pairs: new Set([NX]), relays: new Map([['r', { open: true, ws: {}, gw: !!o.gwOnly }]]),
         gw: { servingBt: () => !!o.sirvo }, peerReads: () => null, ble: null });
       net.has = () => true; net.pairs.has = () => true;
       const ble = Object.assign(Object.create(BS), { net, lan: null, _bleReadyFor: () => (o.bt ? 'AA:BB' : null), calidad: { estDe: () => ({ i: o.i }), malo: (n, c) => !!(o.malo && o.malo[c]) },

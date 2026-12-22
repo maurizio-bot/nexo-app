@@ -57,7 +57,7 @@ temperatura del puente en 10 min de llamada de 3 y de 5, voz por Bluetooth de 40
   pre-pedida**: al caer el puente, el receptor le pide a la reserva en su estado 'c' (un viaje más); medido ~600–700 ms con 5.
   Falta medir el peor caso con 9 (gcpuente9).
 - **Etapa 2 (pendiente):** marca por emisor (punto 7) con llave de par por ECDH entre identidades; claves de no-contactos aceptadas
-  si su NEXO ID sale de la clave (`nexoIdMatchesPk`), o presentadas por el creador; sin llave → voz «sin verificar» en la fila
+  si su Nexbeat ID sale de la clave (`nexoIdMatchesPk`), o presentadas por el creador; sin llave → voz «sin verificar» en la fila
   (APROBACIONES 13-12 06:17). Video por Wi-Fi vía puente (punto 6). Tope 9 por Wi-Fi; por BLE, dinámico según la prueba real.
 - **CAMBIOS del coordinador (13-12 06:52 y 07:10; gcpuente9 C1–C9; pendiente de APROBADO):** causa raíz común: el receptor confiaba
   en lo que dice el TRAMO (puente) y no en lo autenticado por el ORIGEN, y «quién no me oye» salía de mis oídos.

@@ -676,7 +676,7 @@ export class FenixEntorno {
     setTimeout(function() {
       var me = false, notMe = false;
       try { me = window.confirm(t('fe_claim_me', 'Otro teléfono está recuperando tu cuenta de Nexbeat. ¿Eres tú? Toca Aceptar si eres tú (se te pedirá el desbloqueo).')); } catch (e) {}
-      if (!me) { try { notMe = window.confirm(t('fe_claim_q', 'Otro teléfono está recuperando tu cuenta de NEXO. Si NO eres tú, toca Aceptar para impedirlo (se te pedirá el desbloqueo de NEXO o el de tu teléfono).')); } catch (e) {} }
+      if (!me) { try { notMe = window.confirm(t('fe_claim_q', 'Otro teléfono está recuperando tu cuenta de Nexbeat. Si NO eres tú, toca Aceptar para impedirlo (se te pedirá el desbloqueo de Nexbeat o el de tu teléfono).')); } catch (e) {} }
       self._asking = false;
       var nolock = function(key, txt) { return function(res) { if (res === 'no_lock') { try { window.alert(t(key, txt)); } catch (e) {} } }; };
       if (me) self.approve(n).then(nolock('fe_yes_nolock', 'Para confirmarlo, tu teléfono necesita un bloqueo de pantalla (huella, cara, patrón o PIN). Ponlo en los ajustes del teléfono.'));

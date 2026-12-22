@@ -68,10 +68,20 @@ try {
   sh('git push -q -u origin claude/z', w);
   r.R8 = !corre(ARCH, { transcript_path: transcripcion(t0) }).niega && !corre('mcp__claude-code-remote__send_message').niega;
   assert.ok(r.R8, 'R8: rama empujada debía pasar y send_message no se toca');
+  // R12 (dueño 21-12, una sola S y una sola F): tras abrir la sucesora, una segunda sucesora se niega y la sesión no puede terminar el
+  // turno (Stop) sin archivarse; al archivarse, el turno termina
+  const trR = transcripcion(t0);
+  const stop = () => { const q = spawnSync(process.execPath, [GANCHO], { input: JSON.stringify({ hook_event_name: 'Stop', cwd: w, transcript_path: trR }), encoding: 'utf8', timeout: 30000 }); let j = null; try { j = JSON.parse(q.stdout || 'null'); } catch (e) { j = null; } return !!(j && j.decision === 'block') || q.status === 2; };
+  const stop0 = stop();
+  const crea1 = corre(CREA, { transcript_path: trR }).niega, crea2 = corre(CREA, { transcript_path: trR }).niega, stop1 = stop();
+  const arch = corre(ARCH, { transcript_path: trR }).niega, stop2 = stop();
+  r.R12 = { stop0, crea1, crea2, stop1, arch, stop2 };
+  assert.ok(!stop0 && !crea1 && crea2 && stop1 && !arch && !stop2, 'R12: sucesora única y archivo en el mismo turno ' + JSON.stringify(r.R12));
   // R9: registrado en .claude/settings.json para create_session y archive_session
   const st = JSON.parse(fs.readFileSync(path.join(RAIZ, '.claude', 'settings.json'), 'utf8'));
   const reg = (tool) => (st.hooks.PreToolUse || []).some((h) => new RegExp('^(?:' + h.matcher + ')$').test(tool) && h.hooks.some((x) => /tests\/sim\/gancho_relevo\.js/.test(x.command)));
-  r.R9 = reg(CREA) && reg(ARCH); assert.ok(r.R9, 'R9: gancho_relevo.js no está registrado para create_session y archive_session');
+  r.R9 = reg(CREA) && reg(ARCH);
+  r.R9 = r.R9 && (st.hooks.Stop || []).some((h) => h.hooks.some((x) => /tests\/sim\/gancho_relevo\.js/.test(x.command))); assert.ok(r.R9, 'R9: gancho_relevo.js no está registrado para create_session y archive_session');
   // R10: el repo trae docs/TRASPASO.md en formato fijo y el prompt y CLAUDE.md mandan leer SOLO CLAUDE.md, cola y TRASPASO.md
   const tr = fs.readFileSync(path.join(RAIZ, 'docs', 'TRASPASO.md'), 'utf8');
   const pr = fs.readFileSync(path.join(RAIZ, 'docs', 'PROMPT_EJECUTOR.md'), 'utf8'), cl = fs.readFileSync(path.join(RAIZ, 'CLAUDE.md'), 'utf8');

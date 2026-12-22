@@ -1,7 +1,7 @@
 # Diag automático 3302 · 11-12 17:58 · cambio_camino c95d «ble→ninguno→ble ×3 · 45 s» — causa raíz (sesión de diagnóstico, sin tocar código)
 
 **Qué pasó:** el dueño probó «atrás» en la cámara del teléfono 4 veces en 45 s (17:57:48–17:58:31). Cada «salió sin tomar foto»
-abre la cámara de NEXO en vídeo (`camera.js` `_handleCamera` 'cancelada' → `_openNexoCamera('video')`), que llama
+abre la cámara de Nexbeat en vídeo (`camera.js` `_handleCamera` 'cancelada' → `_openNexoCamera('video')`), que llama
 `pauseBLEForCamera` (`ble_camera_pause.js`): corta **a propósito** el enlace con c95d (el contacto del mismo chat); al cerrarla,
 `resumeBLEAfterCamera` lo rehace en 0,4 s. 3 pausas = 6 cambios ble↔ninguno → el síntoma. No es un fallo del Bluetooth.
 
@@ -17,7 +17,7 @@ abre la cámara de NEXO en vídeo (`camera.js` `_handleCamera` 'cancelada' → `
    Robusto: reconocer también la MAC que la pausa soltó (`_cameraBlePausedDevices` guardadas aparte) durante ~3 s tras reanudar.
 
 ## Pregunta abierta (no tocar sin medir)
-Por qué la cámara de NEXO necesita cortar los enlaces conectados (no hay porqué escrito en `docs/`). Si fue por choque de radio o
+Por qué la cámara de Nexbeat necesita cortar los enlaces conectados (no hay porqué escrito en `docs/`). Si fue por choque de radio o
 memoria en algún teléfono, bastaría parar escaneo y anuncio y dejar el enlace del chat: medirlo antes en el S24/Vivo.
 
 Vecinos ya conocidos: «Sin clave» dbfe cada 5 s = P6/P6b (cola d). Apuntado en el privado (`diagnosticos.json`, a47533e).

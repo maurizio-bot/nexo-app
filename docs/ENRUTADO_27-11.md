@@ -18,7 +18,7 @@ dónde está el otro. Tampoco hay que autolimitarse (escuchar solo 2 relés con 
    internet (lo avisa en el saludo y en el toque).
 2. **Elegir por lugar:** misma Wi-Fi → Wi-Fi local (respaldo: Wi-Fi Direct archivos / Bluetooth textos). Cerca sin Wi-Fi común → internet
    si los dos tienen, Wi-Fi Direct lo grande, Bluetooth si no hay internet. Lejos → SOLO variantes de internet: relés que él escucha →
-   Tor directo → puente por NEXO cercano (si yo no tengo internet) → relé de NEXO (cuando exista). Nunca Bluetooth/WD a uno lejano.
+   Tor directo → puente por Nexbeat cercano (si yo no tengo internet) → relé de Nexbeat (cuando exista). Nunca Bluetooth/WD a uno lejano.
 3. **Cambiar solo con causa:** enlace caído (evento real); despierto y sin ✓✓ en ~3× su tiempo típico por ese camino; relé que rechaza o
    limita → otro relé que él escuche (no otro tipo de camino); aparece uno mejor → se pasa con ~30 s estable y nunca a mitad de archivo.
    NO se cambia por un pico ni porque el otro está dormido (dormido = toque y esperar).
@@ -34,4 +34,4 @@ dónde está el otro. Tampoco hay que autolimitarse (escuchar solo 2 relés con 
 Caso 21:53 (lejos, internet, relés limitando), misma Wi-Fi con corte breve, contacto dormido, entrar a la Wi-Fi a mitad de archivo,
 y el de las 23:33 (pendientes al volver a la app: cuántos sobres salen). Medir: llega, solo cambia con causa, cuántos envíos gasta.
 
-Relé de NEXO: el dueño lo quiere; organizarlo el domingo 29-11 después de lo fuerte (opciones de servidor con costo mensual).
+Relé de Nexbeat: el dueño lo quiere; organizarlo el domingo 29-11 después de lo fuerte (opciones de servidor con costo mensual).

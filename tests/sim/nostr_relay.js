@@ -62,7 +62,8 @@ class NostrRelay {
   wakeTag(tag) { if (this._asleep) this._asleep.delete(tag); }
   // 3178 (acuses.js): los EVENT que manda un teléfono se RECHAZAN (OK false, como el tope de un puente o un relé que limita)
   // aunque sigue recibiendo lo suyo: su confirmación no sale. acceptTag lo deshace.
-  rejectTag(tag) { (this._reject = this._reject || new Set()).add(tag); }
+  // F1 #27 (S5): msg opcional = el «no» que contesta (por defecto el de un tope de ritmo); «error: …» no pone al relé en pausa
+  rejectTag(tag, msg) { (this._reject = this._reject || new Set()).add(tag); (this._rejectMsg = this._rejectMsg || new Map()).set(tag, msg || ''); }
   acceptTag(tag) { if (this._reject) this._reject.delete(tag); }
   // 3179 (blobpuente.js): a las conexiones de ese teléfono no se les sirven los trozos del buzón de archivos (kind) — como un
   // puente que no consigue pasarlos —; lo demás, sí. showTag lo deshace.
@@ -152,7 +153,7 @@ class NostrRelay {
         this.stats.events = (this.stats.events || 0) + 1;
         const say = typeof this.opts.refuse === 'function' ? this.opts.refuse(ev, this.stats.events) : null;
         if (say) { this.stats.rejected.push(say); send(['OK', ev.id, false, say]); return; }
-        if (this._reject && Array.from(this._reject).some((t) => (ws.tag || '').indexOf(t) >= 0)) { this.stats.rejected.push('tag'); send(['OK', ev.id, false, 'rate-limited: tope (prueba)']); return; }
+        if (this._reject && Array.from(this._reject).some((t) => (ws.tag || '').indexOf(t) >= 0)) { const t0 = Array.from(this._reject).find((t) => (ws.tag || '').indexOf(t) >= 0); this.stats.rejected.push('tag'); (this.stats.noes = this.stats.noes || []).push({ t: Date.now(), k: ev.kind }); send(['OK', ev.id, false, (this._rejectMsg && this._rejectMsg.get(t0)) || 'rate-limited: tope (prueba)']); return; }
         // honorDeletes (3075): como los relés reales (NIP-09), un evento kind 5 borra los eventos que cita (del mismo autor)
         if (this.opts.honorDeletes && ev.kind === 5) {
           const ids = (ev.tags || []).filter((t) => t[0] === 'e').map((t) => t[1]);

@@ -66,7 +66,9 @@ function cutOne(nA, nB, dev) {
 
 (async () => {
   const radio = new Radio();
-  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
+  // F-BTSINRED-a (22-12, rev/7d20f89 ✗✗): el azar de la espera de A para volver a marcar se puede fijar (COLACRUZADA_AZAR, o al forzar la rama)
+  let azarA = null; const azarEnv = process.env.COLACRUZADA_AZAR;
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, opts, { linkAzar: () => (azarA !== null ? azarA : Math.random()) })), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
   const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
   const biA = A.win.bleInterface;
@@ -88,10 +90,14 @@ function cutOne(nA, nB, dev) {
   r.dos_conexiones = (await waitFor(() => nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)), 45000)) !== null;
   await sleep(1500);
   // esa conexión no vuelve mientras dura X1 (Android 133 al rehacerla): el archivo solo puede seguir por la otra, que está viva
-  let sinRedial = false; const oDial = nA._dial.bind(nA);
-  nA._dial = function (mac, call) { if (sinRedial && norm(mac) === norm(nB.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); return; } return oDial.apply(null, arguments); };
+  let sinRedial = null, tragadas = 0; const oDial = nA._dial.bind(nA);
+  nA._dial = function (mac, call) { if (sinRedial === 'cliente' && norm(mac) === norm(nB.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); else tragadas++; return; } return oDial.apply(null, arguments); };
   const oCC = nA._connectClient.bind(nA);
-  nA._connectClient = function (peer) { if (sinRedial && peer === nB) return; return oCC.apply(null, arguments); };
+  nA._connectClient = function (peer) { if (sinRedial === 'cliente' && peer === nB) return; return oCC.apply(null, arguments); };
+  // S-12: la vuelta a marcar se bloquea en el sentido que de verdad se cortó (servidor en A = B marcando a A)
+  const oDialB = nB._dial.bind(nB), oCCB = nB._connectClient.bind(nB);
+  nB._dial = function (mac, call) { if (sinRedial === 'servidor' && norm(mac) === norm(nA.address)) { if (call && call.reject) call.reject('GATT 133', 'CONNECT_FAILED'); return; } return oDialB.apply(null, arguments); };
+  nB._connectClient = function (peer) { if (sinRedial === 'servidor' && peer === nA) return; return oCCB.apply(null, arguments); };
   const listosB = () => { let n = 0; biA._deviceStates.forEach((st, k) => { if (!/^(lan|net)nx/.test(k) && (st.state === 'ready_to_chat' || st.state === 'notifications_ready') && String(biA._macToNexoId.get(k) || '').toLowerCase() === idB) n++; }); return n; };
   // T1 (condición 5): un TEXTO dirigido a la dirección de una de las dos conexiones cruzadas que ya cayó (la app de uno cierra la
   // repetida; el texto se había resuelto a ella justo antes), con la otra conexión viva, sale por la viva en < 5 s (antes: «pendiente» en
@@ -134,6 +140,25 @@ function cutOne(nA, nB, dev) {
   r.X2_sin_enlace_codigo = x2;
   r.X2_not_connected = x2 === 'NOT_CONNECTED';
 
+  // 21-12 (S-12, intermitente 7/15 en CI): tras T1 sobrevive UNA de las dos cruzadas según una carrera del desempate «repetido»
+  // (ble_relay.js:729): ~50 % la de A-cliente, ~50 % la de servidor. La rama del servidor era la roja. Se FUERZA aquí: si quedó la de
+  // A-cliente, B marca a A (servidor en A) y se corta la de A-cliente → X1 corre siempre con el servidor como único enlace.
+  if (nA.clients.has(norm(nB.address))) {
+    sinRedial = 'cliente'; r.X1_forzada = true;
+    // espera larga y fija de A (~2 s) para volver a marcar: B enlaza antes (0,5 s + conexión) y A no gasta la llamada en el hueco
+    azarA = (azarEnv !== undefined && azarEnv !== '') ? Number(azarEnv) : 0.999;
+    // primero se corta la de A-cliente (sin vuelta a marcar) y DESPUÉS B marca a A: si B marcara con las dos vivas, el desempate
+    // «repetido» podría cerrar la nueva y no quedaría ninguna de servidor (medido: X1_previo_servidor=false)
+    cutOne(nA, nB, nB.address);
+    await sleep(500);
+    nB._connectClient(nA);
+    await waitFor(() => nA.serverConnected.has(norm(nB.initAddress)) && nA.serverNotif.get(norm(nB.initAddress)) && listosB() >= 1, 20000);
+    await sleep(1500);
+  }
+  // una llamada de A a B tragada en el hueco del forzado (sin enlace ~0,8 s) deja a la máquina de A con la llamada «fallida» y sin
+  // volver a marcar hasta otro escaneo: X1 se quedaba sin camino (rev/7d20f89). El forzado no debe gastar esa llamada.
+  r.X1_tragadas = tragadas; r.X1_forzado_limpio = tragadas === 0;
+  r.X1_previo_servidor = !nA.clients.has(norm(nB.address)) && nA.serverConnected.has(norm(nB.initAddress));
   // X1: archivo de A a B; tras su primer trozo se corta solo la conexión por la que va
   const F1 = 'colacruzada1', b64 = Buffer.alloc(30000, 7).toString('base64');
   const dev = (typeof biA._resolveDeviceIdForNexoId === 'function' && biA._resolveDeviceIdForNexoId(idB, true)) || nB.address;
@@ -141,7 +166,7 @@ function cutOne(nA, nB, dev) {
   let cortada = null;
   let nBin = 0;
   let x1Trozos = 0, x1Ventana = 0;
-  A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) { nBin++; const st = AS.outgoingStreams && AS.outgoingStreams.get(F1); if (st && !x1Trozos) { x1Trozos = (st.chunks || []).length; x1Ventana = st.windowSize || 0; } const p = oSB.apply(this, arguments); if (nBin === 2 && !cortada) { cortada = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = true; } return p; };
+  A.win.Capacitor.Plugins.NexoBLE.sendBinary = function (o) { nBin++; const st = AS.outgoingStreams && AS.outgoingStreams.get(F1); if (st && !x1Trozos) { x1Trozos = (st.chunks || []).length; x1Ventana = st.windowSize || 0; } const p = oSB.apply(this, arguments); if (nBin === 2 && !cortada) { cortada = cutOne(nA, nB, o.deviceId) || 'ninguna'; sinRedial = cortada; } return p; };
   const t0 = Date.now();
   try { const p = AS.sendFile(dev, F1, b64, { type: 'file', to: idB, name: 'x.bin', size: 30000 }); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   r.X1_seg = await waitFor(() => hasB(F1), 20000);
@@ -164,7 +189,7 @@ function cutOne(nA, nB, dev) {
   r.X1_recibidos = x1L(/\[B\] log: \[MAIN\] Archivo recibido via fileComplete: colacruzada1 /);
   r.X1_sin_reempezar = x1Trozos > 0 && r.X1_arranques === 1 && r.X1_sigue >= 1 && r.X1_recibidos === 1;
   r.X1_sin_tormenta = x1Trozos > 0 && nBin <= 2 * x1Trozos;
-  sinRedial = false;
+  sinRedial = null;
 
   // X3 (condición 2): dirección CONECTÁNDOSE (cliente en el aire): el nativo no dice «sin enlace» (espera: el Kotlin lo encola hasta la
   // puesta en marcha; el simulador, BLE_BUSY = contrapresión, que no gasta reintentos ni baja el contacto). sendMessage lo deja pendiente.
@@ -185,7 +210,7 @@ function cutOne(nA, nB, dev) {
 
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.emparejados && r.dos_conexiones && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X1_sin_tormenta && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
+  const ok = r.emparejados && r.dos_conexiones && r.X1_previo_servidor && r.X1_forzado_limpio && r.X1_cortada === 'servidor' && r.X1_llega_en_20s && r.X1_sin_reempezar && r.X1_sin_tormenta && r.X2_not_connected && r.X3_espera && r.X4_not_connected && r.T1_llega_en_5s && r.C1_espera_y_llega && r.C1_mismo_enlace && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_colacruzada.txt'), logs.join('\n'));
   console.log('COLACRUZADA ' + JSON.stringify(r));

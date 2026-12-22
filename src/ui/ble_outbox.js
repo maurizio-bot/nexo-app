@@ -280,7 +280,7 @@ export const BLE_OUTBOX_METHODS = {
             }
             if (id && outboxTooBig(m)) { // aviso único por mensaje y sesión (el dueño: este aviso no se calla, pero no se repite por vuelta)
               var nt = self._outboxBigNoted || (self._outboxBigNoted = new Set());
-              if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras NEXO, no con la app cerrada'), 'info'); } catch (e) {} }
+              if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras Nexbeat, no con la app cerrada'), 'info'); } catch (e) {} }
             }
             if (!id || !outboxFits(m)) return;
             if (self._callOut && self._callOut.has(id)) return; // una llamada vieja no debe sonar tarde

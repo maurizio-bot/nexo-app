@@ -2,7 +2,7 @@
 
 ### TRASPASO (empezar una sesión limpia desde aquí; MÁXIMO ~60 líneas: lo viejo pasa a `docs/historial/`)
 - **Forma de trabajo:** CLAUDE.md «GASTO» (leer SOLO este bloque + 🔴 de `docs/AREAS.md`; lo demás con grep). Lo anterior, con todo el detalle de 3266–3283:
-  `docs/historial/ESTADO_traspaso_hasta_2026-11-22c.md` (y `…-22b.md`, `…-22.md`). PRINCIPIO: NEXO = todos los caminos; nunca recortar caminos.
+  `docs/historial/ESTADO_traspaso_hasta_2026-11-22c.md` (y `…-22b.md`, `…-22.md`). PRINCIPIO: Nexbeat = todos los caminos; nunca recortar caminos.
 - **✅ APK 3119 PUBLICADA (22-11 17:41 México; CI en verde a la primera).** Lleva 3266–3282: bandeja de salida nativa por internet y Bluetooth (3268–3271),
   código rotativo en el nativo (3279), el servicio sin la app abre enlaces + despertador (3280), fotos/archivos ≤ 1 MB en la bandeja (3281), fase 4 de enlaces
   (3276), miniatura (3277, 3282), audio con otras apps (3278), Apariencia, fondos, Wi-Fi Direct por tiempo estimado. Sus novedades ya están en el historial.
@@ -44,12 +44,12 @@
     «suena» o «NO suena: motivo» (canal apagado / sin sonido, «No molestar», teléfono en silencio o vibración, el sistema no lo publicó) con la
     pantalla encendida o apagada (`MsgNotifier.logAlert`, `SilencedPolicy.alertVerdict`, línea `[AVISO]` que el diagnóstico conserva). Si vuelve
     a pasar, el diagnóstico lo explica. PRUEBA DEL DUEÑO: app cerrada + pantalla apagada, que otro le escriba; si no suena, «Copiar diagnóstico».
-  - **3284 MODO VAGÓN / MULTITUD (pendiente 2, parte de la app HECHA):** `multitud.js` puesta al día (+ `--b-dormido`). Con la fase 4, entre 200/500/1000 NEXO el
-    contacto DESPIERTO con pendientes enlaza en 1,1–1,6 s; lag p95 22/27/50 ms. Hueco hallado: contacto DORMIDO entre 500 NEXO → 33–50 s. Causas: el gestor no
+  - **3284 MODO VAGÓN / MULTITUD (pendiente 2, parte de la app HECHA):** `multitud.js` puesta al día (+ `--b-dormido`). Con la fase 4, entre 200/500/1000 Nexbeat el
+    contacto DESPIERTO con pendientes enlaza en 1,1–1,6 s; lag p95 22/27/50 ms. Hueco hallado: contacto DORMIDO entre 500 Nexbeat → 33–50 s. Causas: el gestor no
     sabía que tenía un mensaje esperando (ahora `_linkPendNow`: lo mandado en la sesión sin confirmar) y su conexión hacía cola tras intentos sin prisa (ahora
     «paso libre»: `_connYield`/`_linkGo` en `ble_linkmgr.js`). Queda en ~9 s enlace / ~13 s entrega. **23-11: multitud en el NATIVO, HECHO** (EDC_LIMITES cambios 4–5):
     `ScanBook.kt` (lo que el escaneo recuerda, con tope; avisos a la app EN TANDA cuando hay muchos —`onDevicesFound`, `_onScanBatch`—, un contacto
-    con algo esperando sale al momento), sin logcat por anuncio, mapa NEXO ID ↔ dirección con tope y guardado cada 5 s, también en `BleSinApp`.
+    con algo esperando sale al momento), sin logcat por anuncio, mapa Nexbeat ID ↔ dirección con tope y guardado cada 5 s, también en `BleSinApp`.
     Pruebas: `ScanBookTest` (9), `escaneotanda.js`. Tipos del plugin comprobados (`tests/kotlin-android`). FALTA: medirlo en teléfono entre mucha gente
     y el «modo multitud» de radio (cambio 6, necesita prueba de campo).
 - **RAMAS DE AYUDANTES SIN JUNTAR:**
@@ -77,7 +77,7 @@
 - **✅ HECHO lo 🔴 del dueño 23-11 08:30 (`[skip ci]`, va en la APK única):** **3302** GRUPOS: la ruedita de ajustes no existía en el chat
   del grupo (solo en los ⋮ de la lista): ahora arriba a la derecha (`refreshGroupGear`, `group_panel.js`), para todos los miembros; tocar a
   un miembro en Ajustes abre su chat si es contacto o, si no, hoja «Agregar» (solicitud). `gruposadmin.js` 1b (6 casos nuevos, todo OK).
-  **3303** sondeo «de paso» (diag. S24 08:27): al identificarse, la dirección → NEXO ID se recuerda 15 min y no se vuelve a sondear; si era
+  **3303** sondeo «de paso» (diag. S24 08:27): al identificarse, la dirección → Nexbeat ID se recuerda 15 min y no se vuelve a sondear; si era
   un contacto ya enlazado por otra dirección, esa conexión se cierra al momento (`ble_relay_anon.js`). `anondup.js` (antes FALLO, ahora OK).
   PRUEBAS DEL DUEÑO: crear grupo → ruedita arriba a la derecha → tocar un miembro; S24 cerca de Alex: sin «enlace repetido» cada 1–2 min.
   Sigue la tanda 2 desde (d).
@@ -106,11 +106,11 @@
   tiraba los tramos cruzados): ahora sí (`onFar`/`farExt`, `call_voice_fx` con solapes). `voicefx.js` eco_grupo 3,7 → 18,1 dB. Falta oírlo en teléfonos. (d) ✅ **24 CERRADO SIN CAMBIO (23-11):** lo repetido de hoy es la copia de cada relé escuchado (diag. 3116: 2,3 MB en 4,4 h por Wi-Fi, 68 % repetido = 1 de cada N relés): es la redundancia que hace que el mensaje llegue (principio: no recortar caminos); con datos ya son 2 (3193). El pico de 4,4 MB al abrir en frío (3108) era de antes del margen 3212/3249. Tope de trozos en el NATIVO: comprobado, no hace falta (el nativo no junta trozos de la app; sus búferes ya tienen tope: 8 MB/enlace, 2 MB sin app, 64 KB por trozo binario, 4 MB canal rápido). (e) ✅ **31 HECHO y JUNTADO** (ayudante): `LinkPreview.kt` + `PluginLinkPreview.kt`, `link_preview.js`, `link_logos.js`, `vistaprevia.js`, `LinkPreviewTest`. Tor bajo demanda solo para esto (no toca «Usar Tor siempre»), un circuito por vista previa, solo https, imagen ≤ 64 KB recomprimida, aviso con punycode/redirección. DUEÑO 23-11: vista previa para TODOS los sitios, solo de mensajes propios o de contactos (`vistaprevia.js` P10). Falta: logos oficiales antes de publicar. (f) ✅ **14A HECHO (dueño «Ok» 23-11), 3308:** toque SELLADO. El teléfono pide su sello (POST {seal}) y el enviador se lo manda SOLO a él por FCM (`NexoFcmService` lo guarda; `getFcmToken` da `sealed`); a los contactos va el sello, no el token (`net_wake._wakeSeal`). Enviador: `worker.js` (`test_seal.mjs` 12 casos; `fcmwake.js` +4). FALTA EL DUEÑO: publicar `worker.js` + secreto `WAKE_KEY` (pasos en `push-sender/cloudflare/README.md` §14A); más adelante `ONLY_SEALED=1`. Sin publicarlo todo sigue como antes (sin sello). (g) ✅ **N10 HECHO:** el «sr» va firmado con la clave de pareja y atado al número al azar del «ss» (`ble_ack_incoming.js` `_srSigned`; `synclink.js` +8 casos, contraprueba falla). (h) ✅ **HECHO:** `ble_connections.js` 999 → 624 + `ble_conn_scan.js` 385 (46/46 piezas idénticas); quitadas 28 funciones exportadas sin uso (~430 líneas), 3 Kotlin y 33 textos ×5 idiomas (los otros 15 de los «48» SÍ se usan en `index.html`). (i) ✅ revisión final hecha (arreglado: Tor de la vista previa podía quedar enlazado dos veces y no soltarse), NOVEDADES escritas (3123 al historial) y APK SUBIDA al CI 23-11 12:52 (3309). AVISO PROGRAMADO: «Revisar CI de la APK 3309» a las 14:22 México (llega a esta sesión).
 - **SIGUIENTE, sesión principal (Fable), en orden:** (6) llamadas 17/18 → (7) eco 25 + relés/batería 24 → revisión, UNA APK y
   auditoría final. Plan con modelo por actividad: `docs/COLA.md` al principio. Para targetSdk 36 hace falta teléfono con Android 15/16 (borde a borde, «atrás»).
-- **PRUEBAS DEL DUEÑO con la 3119 (ya publicada):** (a) modo avión, escribir, bloquear, quitar modo avión SIN abrir NEXO → llega y ✓✓; (b) sin internet los dos,
-  escribir lejos, bloquear, acercarse → llega sin abrir NEXO; (c) videollamada → miniatura ↔ app varias veces: sin chat en la ventanita, la mini responde;
+- **PRUEBAS DEL DUEÑO con la 3119 (ya publicada):** (a) modo avión, escribir, bloquear, quitar modo avión SIN abrir Nexbeat → llega y ✓✓; (b) sin internet los dos,
+  escribir lejos, bloquear, acercarse → llega sin abrir Nexbeat; (c) videollamada → miniatura ↔ app varias veces: sin chat en la ventanita, la mini responde;
   (c2) tras una videollamada y con una llamada de VOZ: en un chat, deslizar hacia arriba → segundo plano, SIN miniatura; (d) en miniatura YouTube con sonido:
   suenan las dos; (e) fase 4 con mucha gente cerca; (f) mandar una FOTO y bloquear en el acto (y otra en modo avión → bloquear → quitar modo avión): llega sin
-  abrir NEXO; (g) escribir sin internet a alguien lejos, REINICIAR, desbloquear SIN abrir NEXO y acercarse (los dos bloqueados): llega. «Copiar diagnóstico» al
+  abrir Nexbeat; (g) escribir sin internet a alguien lejos, REINICIAR, desbloquear SIN abrir Nexbeat y acercarse (los dos bloqueados): llega. «Copiar diagnóstico» al
   terminar (buscar «Bandeja de salida», «[BT_SINAPP]», «[CALL] Miniatura», «[PIP]»).
 - **Herramientas:** `CI_ONLY='a.js|b.js|texto' node ci.js builds/wip`; `tests/kotlin-android` (tipos) y `tests/kotlin` (JVM); `multitud.js` (Chromium, no va en el
   CI). Ayudantes: copia aparte con `git worktree add /home/user/wt/<n> -b ayudante-<n> NEXOCHAT` + enlaces a `tests/sim/node_modules` y `.deps`. `estadovideo.js`

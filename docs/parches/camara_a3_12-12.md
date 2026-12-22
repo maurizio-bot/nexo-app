@@ -1,6 +1,6 @@
 # a3 Cámara (dueño 12-12 00:0x) — medición de código antes de tocar (relleno R2, sesión de trabajo)
 
-**Pedido:** «atrás» en la cámara del teléfono → vuelve al CHAT (hoy abre la de NEXO en vídeo); el vídeo se graba con los botones de
+**Pedido:** «atrás» en la cámara del teléfono → vuelve al CHAT (hoy abre la de Nexbeat en vídeo); el vídeo se graba con los botones de
 la cámara del teléfono y vuelve a «Antes de enviar».
 
 ## Lo que hay (src/ui/camera.js:536 `_handleCamera`)
@@ -9,7 +9,7 @@ la cámara del teléfono y vuelve a «Antes de enviar».
 - La mayoría de cámaras abiertas con `ACTION_IMAGE_CAPTURE` esconden el botón de vídeo: el dueño no puede grabar desde ahí.
 
 ## Arreglo propuesto (robusto)
-1. Parte «atrás» (S, solo JS): `'cancelada'` → no abrir nada (queda el chat). `'error'` sigue cayendo a la cámara de NEXO en foto
+1. Parte «atrás» (S, solo JS): `'cancelada'` → no abrir nada (queda el chat). `'error'` sigue cayendo a la cámara de Nexbeat en foto
    (camino de reserva: Nexbeat = todos los caminos). Prueba roja antes: `_handleCamera` con `getPhoto` que rechaza «User cancelled» →
    hoy abre el overlay de vídeo; después, ninguno.
 2. Vídeo del teléfono (M, Kotlin + JS): método nativo nuevo en un `Plugin*.kt` (NexoBlePlugin.kt está en 1000 líneas) que lanza

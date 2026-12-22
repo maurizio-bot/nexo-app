@@ -2,6 +2,7 @@
 // (parpadeo). Con la app oculta el JS no oye a nadie y, al volver, el primer repaso los da por caídos por un saludo viejo, antes de
 // que contesten al saludo que se manda al volver. A y B solo por internet; A se oculta 3 min (su último «oí a B» queda viejo) y vuelve:
 //  P1  B no pasa a «fuera de internet» al volver (ni un «ya no está en línea» en 10 s) y sigue en línea;
+//      (S-22: tras rehacer los relés que se quedaron mudos, ≤ 15 s);
 //  P2  si de verdad B se fue (sin internet), A lo nota igual (≤ 30 s tras el margen).
 //  P3  (diag. automático 3226 05-12 16:33: 5 contactos «ya no está en línea» a la vez con la app DETRÁS y «en línea» 1 s después de
 //      volver): con la app oculta la red SÍ lo da por caído si su saludo es viejo (así el envío busca Bluetooth u otro camino; el
@@ -106,9 +107,27 @@ function online(p) { p.noNet = false; relays.forEach((r) => r.wakeTag(TAG(p))); 
   // minuto) cuenta como oído y con la máquina cargada caía justo ahí. Uno solo sin oírlo basta para medir P3
   for (let i = 0; i < 10 && (i < 3 || (netA.peers.get(idB) || {}).up); i++) { old(); await netA.tick(); await sleep(300); }
   r.P3_oculta_cae = !(netA.peers.get(idB) || {}).up;
+  // S-22 (cobertura 3621, job 157052470465: P1_sigue_en_linea=false, falla también sola): A manda algo tras su «me voy» (la calidad del
+  // camino) y B lo vuelve a ver en línea; al volver A, B no nota cambio y no le manda nada. Se fuerza siempre ese estado.
+  const netB = B.win.bleInterface.net, idAenB = () => netB.peers.get(idA) || {};
+  for (let i = 0; i < 40 && !idAenB().up; i++) { const pA = idAenB(); pA.lastRx = Date.now(); await netB.tick(); await sleep(250); }
+  // y se deja pasar lo que B manda al verlo volver (su calidad del camino, a ~1 s): en 3621 llegó con A aún oculta y se gastó ahí
+  for (let i = 0, rx = 0, callado = Date.now(); i < 80 && Date.now() - callado < 6000; i++) {
+    idAenB().lastRx = Date.now(); const pB = netA.peers.get(idB) || {}; if (pB.lastRx > rx) { rx = pB.lastRx; callado = Date.now(); }
+    old(); rx = Math.max(rx, pB.lastRx || 0); await netA.tick(); await sleep(250);
+  }
+  r.B_ve_a_A = !!idAenB().up; r.A_ve_a_B_antes = !!(netA.peers.get(idB) || {}).up;
+  // Antes P1 dependía de que B mandara algo por casualidad en 10 s. Ahora, como en el teléfono: con A oculta su JS no oye (los relés se le
+  // quedan mudos), B sigue dando su aviso de cada 100 s y A, al volver, comprueba los relés, los rehace y lo recoge
+  relays.forEach((x) => x.sleepTag(TAG(A)));
+  netB._presBusy = null; r.B_da_su_aviso = (await netB._presPublish(1, 'latido', true).catch(() => false)) !== false;
+  netA._hiddenAt = Date.now() - 180000;
+  old();
+  relays.forEach((x) => x.wakeTag(TAG(A)));
   const k = logs.length;
   A.setVis('visible');
-  await sleep(10000);
+  r.P1_vuelve_s = await waitFor(() => (netA.peers.get(idB) || {}).up, 15000); // comprobar los relés (5 s) + rehacerlos
+  await sleep(5000);
   r.P1_avisos_fuera = logs.slice(k).filter((l) => /\[A\].*ya no está en línea por internet/.test(l)).length;
   r.P1_sigue_en_linea = !!(netA.peers.get(idB) || {}).up;
   // P2: B se va de verdad (sin internet): A lo nota

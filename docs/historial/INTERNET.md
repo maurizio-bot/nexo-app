@@ -9,18 +9,18 @@ eligió: **relés públicos (opción 3) y Tor (opción 2)**, sin servidor propio
 
 ## Fase 1: relés públicos (Nostr) — `src/net/net_link.js`
 - **Qué son**: servidores públicos del protocolo Nostr (relay.damus.io, nos.lol, relay.primal.net, nostr.mom). Guardan y
-  reparten "eventos" por WebSocket; cualquiera puede usarlos y no son de NEXO. Se usan los cuatro a la vez.
+  reparten "eventos" por WebSocket; cualquiera puede usarlos y no son de Nexbeat. Se usan los cuatro a la vez.
 - **Privacidad**:
   - Para cada pareja de contactos hay un secreto que solo ellos dos calculan (ECDH de sus claves de identidad).
   - Todo va cifrado con él (AES-256-GCM) y encima va el cifrado de extremo a extremo de siempre. El relé no ve el
-    texto, ni el tipo de mensaje, ni los NEXO IDs.
+    texto, ni el tipo de mensaje, ni los Nexbeat IDs.
   - Cada evento va dirigido a una **etiqueta que cambia cada día** y que solo esa pareja sabe calcular. El relé no sabe
     quién es quién ni quién habla con quién, y no puede enlazar dos días distintos.
   - Cada evento lo firma una **clave distinta al azar**: no se puede saber que dos eventos son del mismo teléfono.
   - **Sí ve**: la dirección IP de cada teléfono y cuándo se conecta. Con Tor (fase 2) los mensajes de la pareja ya no
     pasan por los relés y el contacto no ve la IP del otro; los saludos y el buzón siguen yendo a los relés.
   - Los relés que piden identificarse para leer mensajes privados (NIP-42) se atienden con la clave de la etiqueta
-    del día, no con el NEXO ID.
+    del día, no con el Nexbeat ID.
 - **Buzón**: los eventos quedan guardados en los relés (caducan: textos y confirmaciones 7 días, trozos de archivos
   1 día). Si el otro tiene la app cerrada, lo recoge al abrirla (pide lo nuevo desde la última vez). El emisor ve
   ✓ cuando un relé lo guardó y ✓✓ cuando el otro confirma.
@@ -76,7 +76,7 @@ eligió: **relés públicos (opción 3) y Tor (opción 2)**, sin servidor propio
   mensaje nuevo que se ve (texto, primer trozo de un texto largo, foto, archivo). Saludos, confirmaciones, trozos
   siguientes, el HD de un vídeo y las acciones (borrar para todos) no llevan marca. Los relés no la ven (va cifrada).
 - **Qué recibe la parte nativa** (`netBgConfig`, al pasar la app a segundo plano y cuando cambian los contactos): su
-  NEXO ID, los relés, desde cuándo leer y, por contacto, su nombre y el secreto de la pareja (el mismo que ya usa la
+  Nexbeat ID, los relés, desde cuándo leer y, por contacto, su nombre y el secreto de la pareja (el mismo que ya usa la
   app; no sale del teléfono y no se guarda en disco). Con eso calcula las etiquetas del día (también al cambiar de
   día), se identifica ante los relés (NIP-42, firma Schnorr propia: `Secp256k1.kt`) y abre solo el sobre exterior.
 - **Al volver a la app**: la escucha nativa se para; la app recoge los mensajes, los cuenta y sus contadores mandan

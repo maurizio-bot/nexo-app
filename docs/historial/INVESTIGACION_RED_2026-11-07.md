@@ -1,4 +1,4 @@
-# Investigación red NEXO: escaneo, conexión y envío (mensajes/imágenes/archivos) vs estado del arte
+# Investigación red Nexbeat: escaneo, conexión y envío (mensajes/imágenes/archivos) vs estado del arte
 
 Fecha: 2026-11-07 · Builds ~2942/2943 · Método: 5 investigaciones en paralelo (3 de internet con fuentes citadas + 2 mapas del código real con `archivo:línea`). Objetivo del dueño: **igualar o superar a las apps de mensajería actuales, con resultados reales y evidentes.** Honestidad primero: se distingue lo que da ganancia de *cliente* (copiable sin servidor) de lo que depende de *servidor/CDN* (no copiable en P2P puro).
 
@@ -6,11 +6,11 @@ Fecha: 2026-11-07 · Builds ~2942/2943 · Método: 5 investigaciones en paralelo
 
 ## 0. Veredicto en una frase
 
-NEXO **no está atrás**: en varias cosas ya hace lo que recomienda el estado del arte (multi-camino con preferencia Wi-Fi→internet→Bluetooth, envío grande cede la radio al chat, acuses firmados, guardia anti-DoS de JSON, Double Ratchet + poscuántico, store-and-forward por relés). Lo que lo frena no es la arquitectura: son **una decena de huecos concretos** en el borde nativo (reconexión, escaneo a escala, cola de operaciones Bluetooth) y en la consolidación de caminos. Casi todos son de **estabilidad y velocidad percibida**, que es exactamente lo que el dueño sufre. Abajo están priorizados con evidencia de código y de fuente.
+Nexbeat **no está atrás**: en varias cosas ya hace lo que recomienda el estado del arte (multi-camino con preferencia Wi-Fi→internet→Bluetooth, envío grande cede la radio al chat, acuses firmados, guardia anti-DoS de JSON, Double Ratchet + poscuántico, store-and-forward por relés). Lo que lo frena no es la arquitectura: son **una decena de huecos concretos** en el borde nativo (reconexión, escaneo a escala, cola de operaciones Bluetooth) y en la consolidación de caminos. Casi todos son de **estabilidad y velocidad percibida**, que es exactamente lo que el dueño sufre. Abajo están priorizados con evidencia de código y de fuente.
 
 ---
 
-## 1. Lo que NEXO YA hace bien (para no romperlo y para saber dónde estamos)
+## 1. Lo que Nexbeat YA hace bien (para no romperlo y para saber dónde estamos)
 
 Confirmado en el código:
 
@@ -23,7 +23,7 @@ Confirmado en el código:
 7. **Fiabilidad de aplicación por encima del transporte**: IDs por mensaje + ventana + ACK/NACK de huecos reales + resume + block-ack + outbox persistente + optimistic UI. Es el "hilo común" de Briar/Berty/Bitchat/Ditto.
 8. **Store-and-forward serverless** por relés (buzón de internet) + FCM despertador: el equivalente al "Briar Mailbox" para el receptor ausente.
 9. **Cripto de núcleo fuerte**: Double Ratchet (Signal) + AAD que liga emisor/destino/id + poscuántico ML-KEM-768. Por delante de casi toda app de malla.
-10. **Throttle de escaneo que respeta el límite de Android** (`ble_connections.js:391-411`, ventana 4/30 s) y maneja `SCAN_FAILED_TOO_FREQUENTLY`. Muchas apps fallan justo acá; NEXO no.
+10. **Throttle de escaneo que respeta el límite de Android** (`ble_connections.js:391-411`, ventana 4/30 s) y maneja `SCAN_FAILED_TOO_FREQUENTLY`. Muchas apps fallan justo acá; Nexbeat no.
 
 Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de rediseño.
 
@@ -36,7 +36,7 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 - Para descubrir rápido: `SCAN_MODE_LOW_LATENCY` + **`MATCH_MODE_AGGRESSIVE`** + **`ScanFilter` descargado al hardware** (obligatorio en segundo plano; ahorra CPU/batería) + **`CALLBACK_TYPE_FIRST_MATCH`** para no inundarse. Anuncio conectable en `LOW_LATENCY` (~100 ms) con UUID en los 31 bytes.
 - **Multitud (concierto)**: la tasa de colisión sube a 0.22-0.33 con 2-14 anunciantes; mitigar con **escaneo PASIVO** (el activo añade scan-requests y congestiona), `FIRST_MATCH`+`MATCH_LOST`, **jitter** entre anuncios, y Coded PHY **solo para alcance, no para densidad** (ocupa 2-8× más aire). (PMC6983080; capture effect HAL; BeaconZone.)
 
-### Qué hace NEXO hoy
+### Qué hace Nexbeat hoy
 - Nativo: **siempre `SCAN_MODE_LOW_LATENCY`** (`NexoBlePlugin.kt:2210`); **sin `ScanFilter` por defecto** — solo filtra si el JS pasa `filtered=true` (`:2143-2147`); auto-stop a los 15 s (hay que re-armar); `MIN_RSSI=-95`; **sin `MATCH_MODE_AGGRESSIVE` ni `FIRST_MATCH`**; sin escaneo oportunista.
 - JS: ventana global 4/30 s (bien), auto-scan con `filtered=true` (bien), maneja `TOO_FREQUENTLY` (bien). Pero el **escaneo de usuario** y la resolución NXID→MAC no siempre filtran.
 - **Punto grave de rendimiento** (`NexoBlePlugin.kt:529-569,560-564`): al mandar a un contacto cuyo código rotativo no está en caché, hace un **escaneo BLOQUEANTE de hasta 5 s en el hilo principal** (`quickScanForNexoId` con `CountDownLatch`), alcanzable desde `sendMessage`/`connectToDevice` → **la app se congela hasta 5 s al enviar**.
@@ -59,7 +59,7 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 - **~7 conexiones** simultáneas (`GATT_MAX_PHY_CHANNEL`); planear **4-6 fiables**; a la 8ª con `autoConnect=true` el stack puede colgarse.
 - `CONNECTION_PRIORITY_HIGH` solo durante ráfagas, volver a `BALANCED` (lo dice el propio doc oficial) para no fundir batería.
 
-### Qué hace NEXO hoy
+### Qué hace Nexbeat hoy
 - `connectGatt(..., TRANSPORT_LE)` (bien), timeout 15 s, **`requestConnectionPriority(HIGH)` una vez, nunca lo baja** (`:1486`).
 - `gatt.close()` en desconexión (bien, `:1465`).
 - **Sin manejo por código**: 133/8/19/147 van todos al **mismo branch genérico** (`:1450-1469`) → un 133 persistente **quema los 10 reintentos**, y un 19 (el par colgó) **spamea reconexión**.
@@ -85,7 +85,7 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 - **El acelerón real para bulk es saltar a Wi-Fi**: Wi-Fi Direct 20-50 Mbps medido (teórico 250), Wi-Fi Aware 100-250+ Mbps. Patrón AirDrop/Quick Share/Nearby: **BLE descubre y arranca, Wi-Fi transporta el grueso.** A ~1 Mbps de BLE, **50 MB = 7-8 min**.
 - Verificar **2M PHY y DLE en runtime** (`onPhyUpdate`): pedir 2M **no garantiza** que se use; sin DLE un MTU grande se fragmenta a PDUs de 27 y se pierde casi toda la ganancia.
 
-### Qué hace NEXO hoy
+### Qué hace Nexbeat hoy
 - BLE con escritura-sin-respuesta + notificaciones (óptimo). Troceo por MTU. **L2CAP CoC implementado** (`bigSendL2`/`bigServeL2`, `NexoBlePlugin.kt:3772-3835`) — comentado como "más lento que Wi-Fi" (correcto según la evidencia).
 - **Wi-Fi Direct implementado** pero **el grupo se arma y se derriba en CADA transferencia** (`wdTearDown` tras cada envío, `:3950-3959`); el "grupo caliente" persistente (`WdWarm.kt`) es **andamiaje sin cablear**. → cada media paga ~3-6 s de formar grupo.
 - **No se verifica 2M/DLE** explícitamente (`setPreferredPhy(2M)` sin chequear `onPhyUpdate`).
@@ -106,7 +106,7 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 - **FEC/RaptorQ**: **solo gana en 1→N (difusión/grupo), canal de un sentido, o "mando y me voy"**. En 1→1 sobre BLE **no vale** (el enlace ya retransmite gratis; el decode de FEC cuesta CPU en gama baja). (RFC 6330; Nordic; AWS.)
 - **NO copiable (servidor/CDN):** descarga paralela por rangos desde N datacenters, retención 45 días, store-and-forward a receptor ausente (→ equivalente serverless = relay/mailbox).
 
-### Qué hace NEXO hoy
+### Qué hace Nexbeat hoy
 - Troceo + ventana (`FILE_WINDOW_SIZE=12`) + **block-ack cada 4** + **NACK solo de huecos reales** + **check por chunk (FNV)** + **resume** por registro de vault. Bien encaminado.
 - **Recibos sent/delivered/read** (y hoy arreglé que 'pending'/esperando se vea — 2940). Optimistic UI + outbox persistente (`send.js`). Bien.
 - **Vídeo**: previa 240p + HD automático (tareas #2/#3); **miniatura (poster) del vídeo** se manda.
@@ -123,8 +123,8 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 
 ## 6. SEGURIDAD (lecciones de las apps de malla)
 
-- **Bridgefy (2 papers académicos)**: sin autenticar broadcast, padding-oracle, y un **DoS "zip bomb" que colgaba toda la malla** porque reenviaban antes de parsear. **NEXO ya está cubierto** del DoS (SafeJson/BinFrame validan tamaño antes de parsear) y de la falsificación de acuses (C1). Bien.
-- **Pendiente real (de la propia auditoría de NEXO):**
+- **Bridgefy (2 papers académicos)**: sin autenticar broadcast, padding-oracle, y un **DoS "zip bomb" que colgaba toda la malla** porque reenviaban antes de parsear. **Nexbeat ya está cubierto** del DoS (SafeJson/BinFrame validan tamaño antes de parsear) y de la falsificación de acuses (C1). Bien.
+- **Pendiente real (de la propia auditoría de Nexbeat):**
   - **S-1 (medio). E1 legado sin AAD** (`e2e_crypto.js:138-143`): replay/duplicación de un contacto aún en protocolo 1. **Acción:** forzar migración a protocolo 2 o añadir AAD a E1.
   - **S-2 (medio-alto). H3**: tarjetas de contacto fijan claves **sin verificar** el número de seguridad; en creación de grupo un miembro podría fijar la clave de un tercero. **Acción:** marcar esas claves "de oídas"/pendientes hasta el número de seguridad. (El envenenamiento por reescritura de lista de grupo, C2, YA se cerró.)
   - **S-3 (bajo, verificar). Jump/relé**: confirmar que valida tamaño/estructura **antes** de reenviar (lección Bridgefy) — probablemente sí (SafeJson), pero conviene una prueba explícita de "no reenviar basura/bomba".
@@ -178,9 +178,9 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 
 ## 9. Honestidad sobre "igualar o superar a las apps actuales"
 
-- **Donde NEXO ya gana:** privacidad (sin servidor, sin CDN que vea nada), funcionamiento sin internet, cripto (Double Ratchet + poscuántico), y store-and-forward propio.
-- **Donde una app con servidor es intrínsecamente más rápida y NEXO no puede copiar:** descarga paralela de N datacenters, retención larga, entrega instantánea a alguien ausente. En P2P el emisor **es** la única fuente. Eso no se "arregla", se compensa con relés/mailbox y con que el camino rápido (Wi-Fi) se use bien.
-- **Donde NEXO puede ponerse a la par y es lo que más se siente:** que el envío **no se trabe** (Tanda 1), que la imagen **aparezca al instante** (BlurHash), que mandar media **no pague el arranque de Wi-Fi cada vez** (grupo caliente), y que **nada pesado toque Bluetooth** si hay algo mejor (ya hecho, 2943).
+- **Donde Nexbeat ya gana:** privacidad (sin servidor, sin CDN que vea nada), funcionamiento sin internet, cripto (Double Ratchet + poscuántico), y store-and-forward propio.
+- **Donde una app con servidor es intrínsecamente más rápida y Nexbeat no puede copiar:** descarga paralela de N datacenters, retención larga, entrega instantánea a alguien ausente. En P2P el emisor **es** la única fuente. Eso no se "arregla", se compensa con relés/mailbox y con que el camino rápido (Wi-Fi) se use bien.
+- **Donde Nexbeat puede ponerse a la par y es lo que más se siente:** que el envío **no se trabe** (Tanda 1), que la imagen **aparezca al instante** (BlurHash), que mandar media **no pague el arranque de Wi-Fi cada vez** (grupo caliente), y que **nada pesado toque Bluetooth** si hay algo mejor (ya hecho, 2943).
 
 ---
 
@@ -190,6 +190,6 @@ Conclusión: la base es sólida. Las mejoras de abajo son **de borde**, no de re
 - Transferencia fiable: RFC 6330 (RaptorQ), RFC 2018 (SACK), RFC 6817 (LEDBAT), tus.io (resume), BitTorrent v2 BEP 52 (Merkle), FastCDC, rsync.
 - Media/apps: WhatsApp Security Whitepaper, Telegram API files, Signal (tus/adjuntos), BlurHash, FFmpeg faststart.
 - Malla/P2P: Briar/Bramble, Bridgefy (2 papers de seguridad), Berty, Jami (DHT+ICE), Bitchat (BLE+Nostr), Nearby Connections (eval HAL).
-- Código NEXO: mapa nativo (`plugins/nexo-ble/android/.../*.kt`) y JS (`src/ui/ble_*.js`, `src/net/net_link.js`, `src/ui/ble_ack.js`) con `archivo:línea` en las investigaciones internas de esta sesión.
+- Código Nexbeat: mapa nativo (`plugins/nexo-ble/android/.../*.kt`) y JS (`src/ui/ble_*.js`, `src/net/net_link.js`, `src/ui/ble_ack.js`) con `archivo:línea` en las investigaciones internas de esta sesión.
 
 > Nota de método: las 3 investigaciones de internet se hicieron con búsqueda (la red de la sesión bloquea la descarga directa de muchos dominios). Las cifras de estándares (RFC/docs oficiales) son fiables; los bitrates concretos de WhatsApp/Telegram y los números de L2CAP en Android conviene confirmarlos con un benchmark propio en los teléfonos del dueño antes de usarlos como base de decisión.

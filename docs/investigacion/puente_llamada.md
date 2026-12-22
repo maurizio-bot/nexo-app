@@ -23,7 +23,7 @@ Pregunta: cuando dos participantes no se oyen directo, ¿cómo se reenvía su vo
 - **BitChat:** voz **push‑to‑talk** (medio dúplex), no llamada. AAC‑LC 16 kHz a 24 kbps, tramas de 64 ms, 1–2 tramas por paquete <210 B para caber en una trama BLE; búfer de 350 ms; sin retransmisión; ~470 ms boca‑oído a 1 salto, +10–40 ms por salto. Fuente: [BitChat PTT](https://instagit.com/permissionlesstech/bitchat/how-does-push-to-talk-voice-work-over-bitchat-mesh-network.md).
 - **Briar / Bridgefy:** sin llamadas de voz en tiempo real (texto, foros, adjuntos). BLE da "decenas a pocos cientos de kbps", "inútil para video". Fuente: [Mesh Networking for Mortals, cap. 10](https://cloudstreet-dev.github.io/Mesh-Networking-for-Mortals/ch10-briar-bitchat.html).
 - **Serval:** voz 1‑a‑1 sobre malla Wi‑Fi si hay ruta activa; sin grupos documentados; proyecto prácticamente detenido. Fuente: [Wikipedia Serval](https://en.wikipedia.org/wiki/Serval_Project).
-- **Conclusión del bloque:** **ningún competidor de malla (Briar, Bridgefy, BitChat, Serval) tiene llamada grupal dúplex con puente y failover.** Lo probado en producción para grupos es SFU (servidor). NEXO tiene que combinar SFU (reenvío selectivo y suscripción) con técnicas de enrutamiento ad hoc. Esto es oportunidad y riesgo: no hay implementación móvil que copiar tal cual.
+- **Conclusión del bloque:** **ningún competidor de malla (Briar, Bridgefy, BitChat, Serval) tiene llamada grupal dúplex con puente y failover.** Lo probado en producción para grupos es SFU (servidor). Nexbeat tiene que combinar SFU (reenvío selectivo y suscripción) con técnicas de enrutamiento ad hoc. Esto es oportunidad y riesgo: no hay implementación móvil que copiar tal cual.
 
 ### 1.3 Enrutamiento ad hoc y reparación rápida
 - **OLSR (RFC 3626):** cada nodo publica sus vecinos en HELLO; con eso cada uno conoce su vecindario a 2 saltos y elige **MPR**: el subconjunto mínimo de vecinos que cubre a todos los vecinos a 2 saltos. Heurística: primero los que son única vía a algún nodo, luego el de mayor *willingness* que aún aporte cobertura; *willingness* NEVER = nunca relé. Se recalcula al cambiar el vecindario. Fuente: [RFC 3626 §8.3.1](https://www.rfc-editor.org/rfc/rfc3626.html).
@@ -43,7 +43,7 @@ Pregunta: cuando dos participantes no se oyen directo, ¿cómo se reenvía su vo
 
 ### 1.5 Autenticación de origen
 - **SFrame (RFC 9605):** clave por emisor (KID) → el que reenvía no lee el medio y el receptor sabe de quién es; ~22 B por trama. Pero **§7.2: con claves simétricas cualquier miembro puede enviar medio que parezca de otro**; SFrame no lo evita (haría falta firma). Fuente: [RFC 9605](https://www.rfc-editor.org/rfc/rfc9605.html).
-- En NEXO el puente **es participante**: tiene la clave y puede descifrar y, con claves de grupo, falsificar. Opciones probadas para autenticar origen frente a un miembro: firma por paquete (Ed25519 64 B a 50 pps ≈ 25 kbps, más que el audio: inviable en BLE), **TESLA** (RFC 4082 / RFC 4383, revelación diferida de claves, requiere reloj aproximado y retrasa la verificación un intervalo) o **MAC por pareja** (el emisor añade una etiqueta corta por cada receptor; viable solo con grupos pequeños). Fuentes: [RFC 4082](https://www.rfc-editor.org/rfc/rfc4082.html), [RFC 4383](https://www.rfc-editor.org/rfc/rfc4383.html).
+- En Nexbeat el puente **es participante**: tiene la clave y puede descifrar y, con claves de grupo, falsificar. Opciones probadas para autenticar origen frente a un miembro: firma por paquete (Ed25519 64 B a 50 pps ≈ 25 kbps, más que el audio: inviable en BLE), **TESLA** (RFC 4082 / RFC 4383, revelación diferida de claves, requiere reloj aproximado y retrasa la verificación un intervalo) o **MAC por pareja** (el emisor añade una etiqueta corta por cada receptor; viable solo con grupos pequeños). Fuentes: [RFC 4082](https://www.rfc-editor.org/rfc/rfc4082.html), [RFC 4383](https://www.rfc-editor.org/rfc/rfc4383.html).
 
 ---
 
@@ -85,7 +85,7 @@ Diseño: elección determinista sin líder; cada uno publica a quién oye y q (0
 6. **Vuelta del principal: no revertir mientras la reserva va bien.** `docs/PUENTE_LLAMADA.md` condición 5 vuelve al principal en cuanto llega su latido (+1 s de solape). Lo probado es volver solo si la reserva empeora o tras un periodo estable (decenas de segundos), como el "wait‑to‑restore" de la protección de redes y la histéresis de Babel (suavizado ~4 s). Evita ir y venir si el principal parpadea.
 7. **Video: no por BLE; L1T3 o simulcast por Wi‑Fi.** El hardware Android solo hace capas temporales; el puente baja fps tirando capas sin recodificar. Bajar resolución exige simulcast (más batería). Tope por q = qué capas reenvía, no recodificar.
 8. **Audio por BLE: tramas largas.** Empaquetar 40–60 ms por paquete (BitChat: 64 ms, <210 B) para bajar overhead de cabeceras y MAC; reenviar solo a quien habla (DTX + detección de voz), como hacen los SFU.
-9. **Autenticación de origen: ser honestos con el límite.** Clave por emisor tipo SFrame con rotación al entrar/salir (modelo Signal) protege de quien no está en la llamada, pero el puente puede falsificar a otro (RFC 9605 §7.2). Para cerrarlo: MAC corto por pareja (con 9 personas: 8 etiquetas de 4 B = 32 B por paquete; a 60 ms ≈ 4 kbps) o TESLA. Recomiendo MAC por pareja, porque NEXO ya tiene canal por pareja para repartir claves y el grupo es pequeño.
+9. **Autenticación de origen: ser honestos con el límite.** Clave por emisor tipo SFrame con rotación al entrar/salir (modelo Signal) protege de quien no está en la llamada, pero el puente puede falsificar a otro (RFC 9605 §7.2). Para cerrarlo: MAC corto por pareja (con 9 personas: 8 etiquetas de 4 B = 32 B por paquete; a 60 ms ≈ 4 kbps) o TESLA. Recomiendo MAC por pareja, porque Nexbeat ya tiene canal por pareja para repartir claves y el grupo es pequeño.
 10. **Un solo decisor de caminos.** La elección del transporte de cada tramo (puente↔receptor) debe pasar por `elegir()`, no por lógica propia de llamadas (contexto §12–13 ya marca el problema de varios decisores).
 
 ---
@@ -126,7 +126,7 @@ En teléfonos reales:
 ---
 
 ## 6. Riesgos
-- **No hay referencia móvil probada** de llamada grupal dúplex en malla con failover: lo probado es SFU con servidor. NEXO combina piezas probadas, pero la combinación es nueva; hay que medir en teléfonos.
+- **No hay referencia móvil probada** de llamada grupal dúplex en malla con failover: lo probado es SFU con servidor. Nexbeat combina piezas probadas, pero la combinación es nueva; hay que medir en teléfonos.
 - **BLE:** capacidad real baja y variable; con varios hablantes reenviados puede saturar. Mitigar con solo‑quien‑habla, tramas largas y nada de video.
 - **Batería y calor del puente:** reenviar mucho calienta; q debe bajar con batería/temperatura y el tope de pares debe cumplirse.
 - **Autenticación:** sin MAC por pareja o TESLA, un participante‑puente puede falsificar audio de otro. Documentarlo si se pospone.

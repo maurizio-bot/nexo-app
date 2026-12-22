@@ -35,6 +35,7 @@ import { pollOnAction } from './poll.js'; // 3361: encuestas
 import { onHistoryQuery, onHistoryReply } from './group_history.js'; // historial para los nuevos del grupo (24-11)
 import { gsWriteOk } from './group_roles.js'; // S3 (E-5): edición, fijar y temporales de grupo pasan por el filtro único de escritura
 import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
+import { bigOnActH } from './big_pipe_rx.js'; // F13a-2: llega el h de un archivo grande mandado mientras se cifraba
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _renderMessage, _sendAttachment, _sendTextTo;
@@ -789,6 +790,16 @@ export function _editForAll(cid, id, newText) {
   }).catch(function() {});
 }
 
+// F-11a: la marca «Llegó tarde» junto a la hora: el mensaje se escribió a esa hora pero llegó después (title = cuándo llegó)
+export function _lateMark(rxTs) {
+  var s = document.createElement('span');
+  s.className = 'msg-late';
+  s.textContent = t('chat_late', 'Llegó tarde');
+  try { if (rxTs > 0) s.title = new Date(rxTs).toLocaleString(); } catch (e) { /* */ }
+  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;font-style:italic;';
+  return s;
+}
+
 // 3195: la marca «Editado» junto a la hora (la usa también render.js al dibujar la burbuja)
 export function _editedMark() {
   var s = document.createElement('span');
@@ -875,6 +886,7 @@ export function _renderReactions(msgEl, reactions, isOwn) {
 
 // Recibido: el contacto eliminó para todos uno de SUS mensajes
 export function _applyChatAction(senderId, act) {
+  if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
   if (act && act.act === 'av') { applyAvatar(senderId, act); return; } // ronda 2765: foto de perfil (avatar.js)
   if (act && act.act === 'e2e') { if (typeof window.NEXO_resyncOnAct === 'function') window.NEXO_resyncOnAct(senderId, act); return; } // 3067/3069: desatasco del cifrado (resync.js)
   if (act && act.act === 'wp') { applyChatWallpaper(senderId, act); return; } // ronda 2890: fondo de chat compartido (wallpaper.js)
