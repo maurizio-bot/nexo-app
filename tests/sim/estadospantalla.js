@@ -9,8 +9,8 @@
 //  E4  tocar el círculo de B lleva a su estado (sin ventana aparte: sigue en Estados); el aro pasa a «visto»
 //  E5  deslizar hacia abajo en Estados actualiza («[ACTUALIZAR] Deslizar») y no cambia de pantalla
 //  E6  deslizar → vuelve a Contactos (y vuelve el botón de agregar); el «atrás» de Android en Estados vuelve; sin nada abierto, false
-//  E7  deslizar vertical en Contactos hace scroll y no cambia; un gesto que empieza a 10 px del borde derecho no abre Estados; deslizar
-//      de lado en la tira «en línea» la mueve a ella y no abre Estados; en el chat, deslizar ← no abre Estados
+//  E7  deslizar vertical en Contactos hace scroll y no cambia; un gesto que empieza a 10 px del borde derecho no abre Estados;
+//      en el chat, deslizar ← no abre Estados
 //  E8  tocar el nombre en el visor abre el chat y se ve (Estados se quita)
 //  E10 (26-11) estados nuevos → destello en el borde derecho; se va al primer toque; no vuelve por los mismos
 //  E9  el aviso «Desliza a la izquierda…» sale la primera vez, se va al primer toque, y tras reiniciar no vuelve a salir
@@ -168,7 +168,7 @@ const fin = (ok) => {
   r.E6_atras_vuelve = abierta2 && back2 === true && enContactos(s);
   r.E6_atras_sin_nada_false = (await A.evaluate(() => window.__nexoHandleBack())) === false;
 
-  // E7: vertical = scroll; borde derecho; tira «en línea»; en el chat
+  // E7: vertical = scroll; borde derecho; en el chat
   await A.evaluate(() => { const d = document.createElement('div'); d.id = 't-alto'; d.style.height = '2400px'; document.getElementById('main-contacts-list').appendChild(d); });
   await swipe(200, 620, 180, 240, 300); await sleep(600);
   const scrolled = await A.evaluate(() => Math.max(document.getElementById('contacts-view').scrollTop, document.getElementById('main-contacts-list').scrollTop));
@@ -179,23 +179,6 @@ const fin = (ok) => {
   await sleep(300);
   await swipe(W - 10, CY, 60, CY, 200); await sleep(500);
   r.E7_borde_derecho_no = enContactos(await st());
-  // la tira «en línea» se desliza de lado (aquí se le pone contenido ancho para que tenga por dónde): la tira se mueve y Estados no se abre
-  // (26-11: si «en línea» se redibuja justo en ese momento, borra el contenido ancho y el desliz cae en el vacío: se vuelve a armar y a intentar, hasta 3 veces)
-  let strip = null, stripX = 0;
-  for (let k = 0; k < 3 && stripX <= 50; k++) {
-    strip = await A.evaluate(() => {
-      const e = document.getElementById('main-contacts-online-strip'); if (!e) return null;
-      if (!document.getElementById('t-ancho')) { const d = document.createElement('div'); d.id = 't-ancho'; d.style.cssText = 'width:1600px;height:70px;flex-shrink:0;'; e.appendChild(d); }
-      e.style.display = 'flex'; e.scrollLeft = 0;
-      const q = e.getBoundingClientRect(); return { y: q.top + q.height / 2 };
-    });
-    if (!strip) break;
-    await swipe(270, strip.y, 60, strip.y, 200); await sleep(500);
-    stripX = await A.evaluate(() => { const e = document.getElementById('main-contacts-online-strip'); return e ? e.scrollLeft : 0; });
-  }
-  await A.evaluate(() => { const d = document.getElementById('t-ancho'); if (d) d.remove(); const e = document.getElementById('main-contacts-online-strip'); if (e) { e.scrollLeft = 0; e.style.display = ''; } });
-  r.tira_scroll_px = stripX;
-  r.E7_tira_en_linea_no = !!strip && stripX > 50 && enContactos(await st());
   await A.evaluate(() => { const row = document.querySelector('#main-contacts-list .ble-contact-row'); if (row) row.click(); }); await sleep(900);
   await swipe(280, CY, 60, CY, 200); await sleep(500);
   s = await st();
@@ -221,7 +204,7 @@ const fin = (ok) => {
 
   const ok = ['E1_contactos_sin_estados', 'E2_sigue_al_dedo', 'E2_corto_vuelve', 'E3_abre_estados', 'E3_sin_boton_agregar', 'E3_contenido', 'E4_tocar_abre_visor', 'E4_atras_cierra_visor', 'E4_aro_visto',
     'E5_abajo_actualiza', 'E5_abajo_no_cambia', 'E6_derecha_vuelve', 'E6_atras_vuelve', 'E6_atras_sin_nada_false', 'E7_vertical_es_scroll', 'E7_borde_derecho_no', 'E7_chat_no_abre_estados',
-    'E7_tira_en_linea_no', 'E8_nombre_abre_chat_visible', 'E9_aviso_sale', 'E9_aviso_se_va_al_tocar', 'E9_aviso_no_segunda', 'E10_destello_sale', 'E10_se_va_al_tocar', 'E11_sin_boton', 'E10_no_vuelve_por_los_mismos'].every((k) => r[k] === true) && r.preparado;
+    'E8_nombre_abre_chat_visible', 'E9_aviso_sale', 'E9_aviso_se_va_al_tocar', 'E9_aviso_no_segunda', 'E10_destello_sale', 'E10_se_va_al_tocar', 'E11_sin_boton', 'E10_no_vuelve_por_los_mismos'].every((k) => r[k] === true) && r.preparado;
   fin(ok);
   await browser.close();
   process.exit(ok ? 0 : 1);

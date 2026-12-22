@@ -13,8 +13,16 @@ import java.io.File
 object NombresWeb {
     const val MAX_LARGO = 160
 
-    /** Sombra (I3 E1): operaciones que la lista blanca habría negado desde que arrancó el proceso. */
-    val sombraNegados = java.util.concurrent.atomic.AtomicLong()
+    /** Sombra (I3 E1): tipos de operación que la lista blanca habría negado, y su total «tipo=n tipo=n …» (se guarda y sale en el diagnóstico;
+     *  solo estos tipos, nunca un nombre de archivo). */
+    val TIPOS: List<String> = listOf("lista_negra", "nativo", "fuera_tabla", "enlace", "fuera_dir")
+    fun totales(guardado: String?): String {
+        val m = HashMap<String, Long>()
+        (guardado ?: "").split(' ').forEach { p -> val i = p.indexOf('='); if (i > 0) p.substring(i + 1).toLongOrNull()?.let { if (it >= 0) m[p.substring(0, i)] = it } }
+        return TIPOS.joinToString(" ") { it + "=" + (m[it] ?: 0L) }
+    }
+    fun suma(guardado: String?, tipo: String): String =
+        totales(guardado).split(' ').joinToString(" ") { p -> if (p.startsWith("$tipo=")) tipo + "=" + (p.substring(tipo.length + 1).toLong() + 1) else p }
 
     /** UNA regex por plantilla; ninguna regla general se aplica como segunda comprobación. */
     val TABLA: List<Pair<String, String>> = listOf(

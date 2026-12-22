@@ -47,6 +47,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3681 (22-12-2026)
+- Cada contacto conectado lleva un aro en su foto: azul por Bluetooth, verde por Wi-Fi y naranja por internet. Ya no hay franja de conectados arriba.
+- Dos fotos seguidas o a la vez por Bluetooth esperan su turno en el canal rápido, en vez de ir por el lento.
+- «Editado» y «Llegó tarde» se leen mejor.
+- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
+- En un grupo, un mensaje eliminado para todos ya no se queda escrito en la lista de chats.
+
 ### APK 3674 (22-12-2026)
 - Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
 

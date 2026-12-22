@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "Eşleşen kişi yok",
   add_by_id: "Nexbeat ID ile ekle (uzaktaki)",
   add: "Ekle",
-  online_now: "Şu an çevrimiçi",
   your_contacts: "Kişileriniz",
   ph_addid: "NX……… (onun Nexbeat ID'si)",
   requests_for_you: "Size gelen istekler",

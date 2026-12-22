@@ -1,6 +1,6 @@
 /**
  * NEXO — Interfaz de la pantalla de contactos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752,
- * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, franja de en línea, menú de cada contacto,
+ * sin cambios): panel, botones de visibilidad y búsqueda, lista de chats, menú de cada contacto,
  * barra de teléfonos nuevos, insignia y estado.
  */
 import { paintInParts } from './contacts_chunks.js';
@@ -14,6 +14,7 @@ import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie /
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
+import { aroFila } from './aro_camino.js'; // F-3b: aro del camino en la foto
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
@@ -129,12 +130,9 @@ export const BLE_UI_METHODS = {
   // aquí solo los teléfonos NUEVOS que aparecen al escanear, que salen abajo en #ble-new-device (renderNewDeviceBar).
   // Esto invierte la ronda 2771 (que los metía aquí). Queda una pista en el área principal.
   renderPanelLists() {
-    var strip = this.elements.onlineStrip, list = this.elements.contactsList;
+    var list = this.elements.contactsList;
     if (!list) return;
-    var onlineLabel = document.getElementById('ble-online-label');
     var contactsLabel = document.getElementById('ble-contacts-label');
-    if (strip) { strip.style.display = 'none'; strip.innerHTML = ''; }
-    if (onlineLabel) onlineLabel.style.display = 'none';
     if (contactsLabel) contactsLabel.style.display = 'none';
     list.innerHTML = '';
     var hint = document.createElement('div');
@@ -223,8 +221,6 @@ export const BLE_UI_METHODS = {
       '<div class="ble-section-label">' + t('requests_for_you', 'Solicitudes para ti') + '</div>' +
       '<div id="ble-requests-list" style="padding:0 6px 6px;"></div>' +
       '</div>' +
-      '<div id="ble-online-label" class="ble-section-label">' + t('online_now', 'En línea ahora') + '</div>' +
-      '<div id="ble-online-strip" class="ble-online-strip"></div>' +
       '<div id="ble-contacts-label" class="ble-section-label">' + t('your_contacts', 'Tus contactos') + '</div>' +
       '<div class="ble-search-bar">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>' +
@@ -272,14 +268,12 @@ export const BLE_UI_METHODS = {
     this.elements.visibilityBtn = document.getElementById('ble-visibility-btn');
     this.elements.scanBtn = document.getElementById('ble-scan-btn');
     this.elements.contactsList = document.getElementById('ble-contacts-list');
-    this.elements.onlineStrip = document.getElementById('ble-online-strip');
     this.elements.newDeviceBar = document.getElementById('ble-new-device');
     this.elements.newDeviceName = document.getElementById('ble-new-device-name');
     this.elements.addBtn = document.getElementById('ble-add-btn');
     this.elements.statusBar = document.getElementById('ble-status-bar');
     this.elements.statusText = document.getElementById('ble-status-text');
     this.elements.mainContactsList = document.getElementById('main-contacts-list');
-    this.elements.mainOnlineStrip = document.getElementById('main-contacts-online-strip');
     this.elements.mainEmptyMsg = document.getElementById('main-contacts-empty-msg');
     var fabBtn = document.createElement('button');
     fabBtn.id = 'ble-fab-btn';
@@ -444,7 +438,6 @@ export const BLE_UI_METHODS = {
       if (self.elements.panel) self.elements.panel.classList.remove('active');
       if (self.elements.overlay) self.elements.overlay.classList.remove('active');
       self.renderContactsList();
-      self.renderOnlineStrip();
     });
     window.addEventListener('nexo:ble:openChat', function() {
       if (self.elements.fabBtn) self.elements.fabBtn.style.display = 'none';
@@ -469,7 +462,6 @@ export const BLE_UI_METHODS = {
       var si = document.getElementById('ble-search-input');
       if (si) si.value = '';
       this.renderContactsList();
-      this.renderOnlineStrip();
       this.renderPanelLists();
       this.renderNewDeviceBar();
       this.renderRequests(); // ronda 2779: solicitudes de alta por ID pendientes
@@ -549,7 +541,6 @@ export const BLE_UI_METHODS = {
       self.foundDevices.clear();
       self.renderContactsList();
       self.renderNewDeviceBar();
-      self.renderOnlineStrip();
       return self._userScanRequest();
     }
   },
@@ -584,45 +575,6 @@ export const BLE_UI_METHODS = {
         }).catch(function() { return self._doToggleScan(); });
     }
     return self._doToggleScan();
-  },
-
-  renderOnlineStrip() {
-    var self = this;
-    var strip = this.elements.mainOnlineStrip;
-    if (!strip) return;
-    strip.innerHTML = '';
-    var contacts = _getBLEContacts();
-    var now = Date.now();
-    var STRIP_MS = (typeof window !== 'undefined' && Number(window.NEXO_STRIP_MS)) || 60000;
-    // Ronda 2784 (pedido del dueño): la franja de conectados NO parpadea. Un contacto entra solo si lleva >=60s en
-    // línea y se quita solo si lleva >=60s sin conexión (histéresis): se ignora cualquier cambio de estado que dure
-    // menos de 60s, así que un corte breve (p. ej. tras 15s en línea) no lo hace desaparecer.
-    var deb = this._stripDeb || (this._stripDeb = {});
-    var onlineContacts = contacts.filter(function(c) {
-      var nx = _normId(c.nexoId || c.deviceUUID);
-      var live = !!c.online && (now - (c.lastSeen || 0)) < 60000;
-      var s = deb[nx] || (deb[nx] = { on: false, liveSince: live ? now : 0, deadSince: live ? 0 : now });
-      if (live) { if (!s.liveSince) s.liveSince = now; s.deadSince = 0; if (!s.on && now - s.liveSince >= STRIP_MS) s.on = true; }
-      else { if (!s.deadSince) s.deadSince = now; s.liveSince = 0; if (s.on && now - s.deadSince >= STRIP_MS) s.on = false; }
-      return s.on;
-    });
-    // Re-evaluar cada 10s para que las transiciones (aparecer/quitarse al cruzar el minuto) se cumplan sin un evento nuevo
-    if (!this._stripTimer && typeof setInterval === 'function') this._stripTimer = setInterval(function() { try { self.renderOnlineStrip(); } catch (e) {} }, 10000);
-    if (onlineContacts.length === 0) { strip.style.display = 'none'; return; }
-    strip.style.display = 'flex';
-    onlineContacts.forEach(function(contact) {
-      var uuid = _normId(contact.nexoId || contact.deviceUUID);
-      var item = document.createElement('div');
-      item.className = 'ble-online-item';
-      var initials = _getInitials(contact.name);
-      var gradClass = _getGradientForUUID(uuid);
-      item.innerHTML = '<div class="ble-online-avatar ' + gradClass + '"><span></span><div class="ble-online-dot"></div></div><span class="ble-online-name"></span>';
-      item.querySelector('.ble-online-avatar span').textContent = initials;
-      paintAvatar(item.querySelector('.ble-online-avatar'), uuid, item.querySelector('.ble-online-avatar span')); // ronda 2765: foto de perfil
-      item.querySelector('.ble-online-name').textContent = contact.name || '';
-      item.addEventListener('click', function() { self.openChat(uuid); });
-      strip.appendChild(item);
-    });
   },
 
   // Ronda 2779: bandeja de solicitudes de contacto por ID (aceptar / eliminar). Se oculta si no hay ninguna.
@@ -702,7 +654,6 @@ export const BLE_UI_METHODS = {
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
       if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba
       if (this.elements.mainEmptyMsg && !_lvAll) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
-      this.renderOnlineStrip();
       return;
     }
     if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible');
@@ -770,6 +721,8 @@ export const BLE_UI_METHODS = {
       var msgDiv = document.createElement('div'); msgDiv.className = 'ble-contact-msg'; msgDiv.textContent = lastMsg;
       info.appendChild(nameDiv); info.appendChild(msgDiv);
       row.appendChild(info);
+      // F-3b: aro del camino en la foto; al cambiar de camino se repinta solo esta fila (también el «por dónde», si no hay último mensaje)
+      if (!contact.isGroup) aroFila(row, avatar, uuid, contact.lastMessage ? null : function() { var v = _viasLista(uuid, contact.isNewShared); if (msgDiv.textContent !== v) msgDiv.textContent = v; });
       var meta = metaRow(document, timeStr, unread); // S24: sin innerHTML
       row.appendChild(meta);
       attachRowSwipe(row, uuid); // dueño 01-12: de izquierda a derecha = quitar de la lista hasta el próximo mensaje
@@ -782,7 +735,6 @@ export const BLE_UI_METHODS = {
         list.appendChild(divider);
       }
     }, self);
-    this.renderOnlineStrip();
     if (this.elements.panel && this.elements.panel.classList.contains('active')) this.renderPanelLists();
   },
 

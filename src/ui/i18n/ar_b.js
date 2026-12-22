@@ -779,6 +779,7 @@ export default {
   chat_late: "وصلت متأخرة",
   envio_no_entregado: "لم يُسلَّم",
   chat_accept_net_key: "قبول وإرسال",
+  aro_via: "الاتصال: {via}",
   nav_titulo: "عيد ميلاد مجيد وسنة جديدة سعيدة!",
   nav_texto: "نتمنى أن يساعدك Nexbeat على البقاء قريبًا ممن تحبهم أكثر.",
   nav_ok: "شكرًا!",

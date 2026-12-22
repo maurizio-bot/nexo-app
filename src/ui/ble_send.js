@@ -27,7 +27,7 @@ export const BLE_SEND_METHODS = {
     c.name = name;
     _saveBLEContacts(contacts);
     console.log('[ADD] Nombre de ' + nx + ' recibido (' + Array.from(String(name)).length + ' letras)'); // S6 (E-6): el registro no escribe nombres, se anonimiza en el origen // i18n-ok: registro
-    this.renderContactsList(); this.renderOnlineStrip();
+    this.renderContactsList();
   },
 
   // ===== Ronda 2764: cada conexión, de quien es de verdad =====

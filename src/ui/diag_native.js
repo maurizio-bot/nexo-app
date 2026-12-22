@@ -2,7 +2,7 @@
 // 150 líneas, y los latidos del Bluetooth (4 líneas cada 18 s) empujaban fuera justo lo que hacía falta: si llegó el toque
 // (FCM), si NEXO volvió sola, cuándo empezó a escuchar internet sin la app. Ahora, de lo anterior a esas 150 líneas, se
 // conservan las líneas clave (despertares, arranques, red y sobres), hasta 60.
-var NAT_TAIL = 150, NAT_KEY_MAX = 60;
+var NAT_TAIL = 150, NAT_KEY_MAX = 60, NAT_ALM_MAX = 10;
 var NAT_KEY = /\[(FCM|VUELVE|AUTO_START|FILE_IO|AVISO)\]|\[CC\]|\[LIFECYCLE\] load|Internet sin la app|escuchando \d+ contacto|sobre de |Red por defecto|No se pudo|\[WARN\]\[NET\]/;
 // S6 cond. 4: solo las líneas desde `corte` (epoch ms). La línea nativa empieza con «MM-dd HH:mm:ss» en hora local y sin año: se toma
 // el año de hoy (o el anterior si quedaría en el futuro). Una línea sin hora sigue a la de antes; antes de la primera con hora, fuera.
@@ -16,6 +16,16 @@ export function nativeDesde(log, corte, ahora) {
     }
     return dentro;
   }).join('\n');
+}
+// SEG-A (sombra): cuánto habría negado la lista de nombres, por tipo. Siempre sale: con 0 lo dice, y si el nativo no lo cuenta, «sin dato»
+// (que no se confunda con 0). Solo pasan los tipos conocidos, nunca un nombre de archivo.
+var ALM_TIPOS = ['lista_negra', 'nativo', 'fuera_tabla', 'enlace', 'fuera_dir'];
+export function almacenDiagText(txt) {
+  var v = {}, s = typeof txt === 'string' ? txt : '';
+  s.split(' ').forEach(function(p) { var m = /^([a-z_]+)=([0-9]{1,15})$/.exec(p); if (m) v[m[1]] = Number(m[2]); });
+  var tipos = ALM_TIPOS.filter(function(k) { return k in v; });
+  if (!v.desde || !tipos.length) return 'Almacén en sombra: sin dato\n'; // i18n-ok: diagnóstico
+  return 'Almacén en sombra, se negarían desde ' + new Date(v.desde).toISOString().slice(0, 10) + ': ' + tipos.map(function(k) { return k + '=' + v[k]; }).join(' ') + '\n'; // i18n-ok: diagnóstico
 }
 export function nativeDiagText(log) {
   if (!log) return '';
@@ -32,7 +42,10 @@ export function nativeDiagText(log) {
     head = 'Teléfonos sin identificar que entran y salen (frenados 5 min cada vez): ' + tails.map(function(k) { return '…' + k + ' ×' + flap[k].n + ' frenos (' + flap[k].a.trim() + ' → ' + flap[k].z.trim() + ')'; }).join('; ') + ' · ' + (n0 - lines.length) + ' líneas quitadas\n'; // i18n-ok: diagnóstico
   }
   var tail = lines.slice(-NAT_TAIL);
-  var old = lines.slice(0, Math.max(0, lines.length - NAT_TAIL)).filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
+  var antes = lines.slice(0, Math.max(0, lines.length - NAT_TAIL)), clave = antes.filter(function(l) { return NAT_KEY.test(l); }).slice(-NAT_KEY_MAX);
+  // SEG-A: las [ALMACEN] se conservan con su propio tope, sin quitarle sitio a las demás
+  var alm = antes.filter(function(l) { return /\[ALMACEN\]/.test(l); }).slice(-NAT_ALM_MAX);
+  var old = antes.filter(function(l) { return clave.indexOf(l) >= 0 || alm.indexOf(l) >= 0; });
   return '\n===== REGISTRO NATIVO (segundo plano / app cerrada) =====\n' +
     head +
     (old.length ? '--- antes: solo despertares, arranques, red y mensajes ---\n' + old.join('\n') + '\n--- últimas líneas ---\n' : '') + // i18n-ok: diagnóstico

@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "Walang tugmang contact",
   add_by_id: "Magdagdag gamit ang Nexbeat ID (malayo)",
   add: "Idagdag",
-  online_now: "Online ngayon",
   your_contacts: "Mga contact mo",
   ph_addid: "NX……… (Nexbeat ID niya)",
   requests_for_you: "Mga request para sa iyo",

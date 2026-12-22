@@ -441,7 +441,7 @@ export const ackIncoming = {
     // v3.11.0: remitente sellado: abrir antes de seguir
     if (String(buf.meta.fr || '').indexOf('sx:') === 0) {
       self._unsealFrom(buf).then(function() {
-        if (buf.meta.badSeal) { finalAck(true); return; }
+        if (buf.meta.badSeal) { finalAck(false); return; } // SEG-M5: no se sabe de quién es ni se guardó: sin confirmar
         self._finishAssembly(buf, deviceId, buf.meta.fr, msgId, assembled, finalAck);
       }, function() { finalAck(false); });
       return;

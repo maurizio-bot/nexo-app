@@ -779,6 +779,7 @@ export default {
   chat_late: "देर से पहुँचा",
   envio_no_entregado: "डिलीवर नहीं हुआ",
   chat_accept_net_key: "स्वीकारें और भेजें",
+  aro_via: "कनेक्शन: {via}",
   nav_titulo: "क्रिसमस और नए साल की हार्दिक शुभकामनाएँ!",
   nav_texto: "Nexbeat आपको अपने सबसे प्यारे लोगों के करीब रहने में मदद करे।",
   nav_ok: "धन्यवाद!",

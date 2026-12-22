@@ -706,12 +706,12 @@ export async function _forwardTo(cid, msg, prep, onSettled) {
 export function _refreshChatPreview(cid, msgId) {
   var gsp = window.bleInterface && window.bleInterface.groups;
   if (gsp && gsp.isGroup(cid)) {
-    if (!msgId || typeof gsp.setPreview !== 'function') return Promise.resolve();
+    if (typeof gsp.setPreview !== 'function') return Promise.resolve();
     return vaultLoadMessages(cid).then(function(list) {
       var last = null;
       (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });
-      if (!last || (last.msgId || last.messageId) !== msgId || last.deleted || last.attachmentType) return;
-      gsp.setPreview(cid, (last._own ? 'Tú' : gsp.memberName(last.senderNexoId)) + ': ' + _cut(_plainText(last.content), 50));
+      if (!last || (msgId ? (last.msgId || last.messageId) !== msgId : !last.deleted) || (!last.deleted && last.attachmentType)) return; // SEG-M6: eliminado, tampoco en la lista
+      gsp.setPreview(cid, (last._own ? 'Tú' : gsp.memberName(last.senderNexoId)) + ': ' + (last.deleted ? t('chat_msg_deleted', '🚫 Mensaje eliminado') : _cut(_plainText(last.content), 50)));
       var bg = window.bleInterface;
       if (bg && typeof bg.renderContactsList === 'function') bg.renderContactsList();
     }).catch(function() {});
@@ -796,7 +796,7 @@ export function _lateMark(rxTs) {
   s.className = 'msg-late';
   s.textContent = t('chat_late', 'Llegó tarde');
   try { if (rxTs > 0) s.title = new Date(rxTs).toLocaleString(); } catch (e) { /* */ }
-  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;font-style:italic;';
+  s.style.cssText = 'font-size:11px;margin:0 5px;font-style:italic;';
   return s;
 }
 
@@ -805,7 +805,7 @@ export function _editedMark() {
   var s = document.createElement('span');
   s.className = 'msg-edited';
   s.textContent = t('chat_edited', 'Editado');
-  s.style.cssText = 'opacity:0.6;font-size:11px;margin:0 5px;';
+  s.style.cssText = 'font-size:11px;margin:0 5px;';
   return s;
 }
 

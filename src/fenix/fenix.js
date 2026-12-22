@@ -537,7 +537,7 @@ export class Fenix {
       });
       if (p.type === 'fo') return self._onPong(p, from, fxDirect(deviceId));
       if (p.type === 'fe') return self._onOprfEval(p, from, deviceId, info); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
-      if (p.type === 'fr') return self._onOprfResp(p);
+      if (p.type === 'fr') return self._onOprfResp(p, deviceId);
       if (p.type === 'fk') return self._onOprfProof(p, deviceId);
       if (p.type === 'fz') return self._onPinAtt(p, deviceId);
       if (p.type === 'fq' && p.m) return self._onSegsRequest(from, deviceId);

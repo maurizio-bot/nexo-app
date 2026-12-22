@@ -72,7 +72,7 @@ global.window = { dispatchEvent(ev) { if (ev && ev.type === 'nexo:lang') lastLan
   store = {}; navLang = 'en-US'; m._resetForTest();
   r.zona1_en = m.t('nav_contactos') === 'Contacts' && m.t('add_contacts') === 'Add contacts' && m.t('st_online', 'En línea') === 'Online';
   store = {}; navLang = 'it-IT'; m._resetForTest();
-  r.zona1_it = m.t('nav_contactos') === 'Contatti' && m.t('online_now') === 'Online adesso';
+  r.zona1_it = m.t('nav_contactos') === 'Contatti' && m.t('your_contacts') === 'I tuoi contatti';
   store = {}; navLang = 'es-ES'; m._resetForTest();
   r.zona1_es = m.t('nav_contactos') === 'Chats' && m.t('cam_foto') === 'FOTO';
 

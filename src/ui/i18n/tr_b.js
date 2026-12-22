@@ -779,6 +779,7 @@ export default {
   chat_late: "Geç ulaştı",
   envio_no_entregado: "İletilmedi",
   chat_accept_net_key: "Kabul et ve gönder",
+  aro_via: "Bağlantı: {via}",
   nav_titulo: "Mutlu Noeller ve mutlu yıllar!",
   nav_texto: "Nexbeat, en sevdiklerine yakın olmana yardım etsin.",
   nav_ok: "Teşekkürler!",
