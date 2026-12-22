@@ -73,7 +73,9 @@ internal fun NexoBlePlugin.readNativeLogImpl(call: PluginCall) {
         val log = nlog()
         val content = log?.read() ?: ""
         if (call.getData().optBoolean("clear", false)) log?.clear()
-        call.resolve(JSObject().put("content", content))
+        val r = JSObject().put("content", content)
+        try { r.put("almacen", almacenTotales()) } catch (e: Exception) { /* sin dato: el diagnóstico lo dice */ }
+        call.resolve(r)
     } catch (e: Exception) { call.resolve(JSObject().put("content", "")) }
 }
 
