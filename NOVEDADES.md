@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
-- Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
-- Al borrar una foto recibida se borra también su miniatura.
+- Un mensaje retenido porque cambió la clave de un contacto ya no se pierde si se cierra la app: aparece al aceptar la clave.
+- Un mensaje largo o archivo que llegó a medias se completa aunque la app se cierre.
+- Un archivo grande enviado con mala conexión llega completo aunque cierres la app.
 </es-419>
 <it-IT>
-- Più sicurezza nei tuoi messaggi, nei gruppi e quando recuperi il tuo account.
-- Un messaggio lungo di gruppo che arriva proprio all'apertura dell'app non si perde più.
-- Eliminando una foto ricevuta si elimina anche la sua miniatura.
+- Un messaggio trattenuto perché è cambiata la chiave di un contatto non si perde più se l'app si chiude: appare quando accetti la chiave.
+- Un messaggio lungo o un file arrivato a metà si completa anche se l'app si chiude.
+- Un file grande inviato con una cattiva connessione arriva completo anche se chiudi l'app.
 </it-IT>
 <en-US>
-- More security in your messages, in groups and when recovering your account.
-- A long group message that arrives just as the app opens is no longer lost.
-- Deleting a received photo also deletes its thumbnail.
+- A message held because a contact's key changed is no longer lost if the app closes: it appears when you accept the key.
+- A long message or file that arrived halfway is completed even if the app closes.
+- A large file sent on a poor connection arrives complete even if you close the app.
 </en-US>
 <pt-BR>
-- Mais segurança nas suas mensagens, nos grupos e ao recuperar sua conta.
-- Uma mensagem longa de grupo que chega bem na hora de abrir o app não se perde mais.
-- Ao apagar uma foto recebida, a miniatura dela também é apagada.
+- Uma mensagem retida porque a chave de um contato mudou não se perde mais se o app fechar: ela aparece ao aceitar a chave.
+- Uma mensagem longa ou arquivo que chegou pela metade se completa mesmo se o app fechar.
+- Um arquivo grande enviado com conexão ruim chega completo mesmo se você fechar o app.
 </pt-BR>
 <fr-FR>
-- Plus de sécurité dans vos messages, dans les groupes et lors de la récupération de votre compte.
-- Un long message de groupe reçu juste à l'ouverture de l'app ne se perd plus.
-- Supprimer une photo reçue supprime aussi sa miniature.
+- Un message retenu car la clé d'un contact a changé ne se perd plus si l'app se ferme : il apparaît quand vous acceptez la clé.
+- Un long message ou un fichier arrivé à moitié se complète même si l'app se ferme.
+- Un gros fichier envoyé avec une mauvaise connexion arrive complet même si vous fermez l'app.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3688 (22-12-2026)
+- Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.
+- Un mensaje largo de grupo que llega justo al abrir la app ya no se pierde.
+- Al borrar una foto recibida se borra también su miniatura.
 
 ### APK 3686 (22-12-2026)
 - Si tocas «Rechazar» en el aviso de una llamada con la app cerrada, quien llama lo ve enseguida. Los dos necesitan esta versión.
