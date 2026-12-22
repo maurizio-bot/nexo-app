@@ -272,6 +272,11 @@ const { importSrc } = require('./srcmod');
   ok('S7b_no_se_reparte_en_tarjetas', GU.memberCards({ members: [SID] }).length === 0);
   delete global.document;
   // S4: en espera, la vuelta de reenvío no intenta nada (sale por el hecho: aceptar)
+  // S8: agregarlo de cerca con la clave en espera no suelta lo retenido de OTRA clave aún sin aceptar
+  Object.assign(await enEspera(), { pendingKey: pkX }); let otra = 0;
+  near._held = [{ nx: SID, release() { otra++; } }];
+  try { near._nearAddContact(SID, 'S', pkS, null, true); } catch (e) { r.s8_err = String(e && e.message); }
+  ok('S8_no_suelta_lo_de_otra_clave', !cR().netHold && cR().pendingKey === pkX && otra === 0 && near._held.length === 1, 'soltados=' + otra);
   await enEspera();
   let lee = 0; const vm = window.vaultLoadMessages; window.vaultLoadMessages = async () => { lee++; return []; };
   const reB = Object.assign({}, BLE_MESSAGE_METHODS, { ackSystem: Object.assign({}, ackS, { flushReceipts() {} }), _kxWaitOf: () => null, _getDeviceState: () => null, _resolveDeviceIdForNexoId: () => 'net:' + SID, getBLEContacts: () => contactos, _resendCamino: () => 'net' });

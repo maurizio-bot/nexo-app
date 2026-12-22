@@ -309,6 +309,7 @@ function installFetchSpy(win) {
   // bloqueado no recibe otro, y al desbloquear recibe uno nuevo que sí vale
   const storeQ = new Map(), stQ = { get: async (k) => storeQ.get(k), put: async (k, v) => { storeQ.set(k, v); } };
   const nQ = callsB.length;
+  const caja = B.win.bleInterface._outboxPk || (B.win.bleInterface._outboxPk = new Map()); caja.set('msg_s10', { id: 'msg_s10', nx: idA, p: 'x', mf: tkB });
   B.win.__nexoBlock.set(idA, true);
   await waitFor(() => callsB.slice(nQ).some((c) => c.body && c.body.revoke), 10000);
   const rq = (callsB.slice(nQ).find((c) => c.body && c.body.revoke) || {}).body || {};
@@ -316,6 +317,7 @@ function installFetchSpy(win) {
   if (macQ) await W.guardOp(stQ, { op: 'revoke', cid: rq.cid, ep: rq.ep });
   r.bloquear_retira_boleto = macQ && (await W.guardOp(stQ, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false;
   await netB._wakeTicketWarm(idA);
+  r.bandeja_sin_boleto_retirado = !caja.has('msg_s10');
   r.bloqueado_sin_boleto_nuevo = !netB._helloFields({}, idA).f;
   B.win.__nexoBlock.set(idA, false);
   await netB._wakeTicketWarm(idA);
@@ -340,7 +342,7 @@ function installFetchSpy(win) {
     r.lastSeen_acotado_a_ahora && r.frame_enorme_no_procesado &&
     r.sello_pedido_una_vez && r.sello_adoptado_s !== null && r.A_recibe_sello_s !== null && r.toque_con_sello &&
     r.A_recibe_boleto_s !== null && r.boleto_abre_al_token_de_B && r.presencia_sin_sello_general && r.toque_con_boleto && r.borrar_retira_boleto &&
-    r.bloquear_retira_boleto && r.bloqueado_sin_boleto_nuevo && r.desbloqueado_boleto_nuevo_vale &&
+    r.bloquear_retira_boleto && r.bandeja_sin_boleto_retirado && r.bloqueado_sin_boleto_nuevo && r.desbloqueado_boleto_nuevo_vale &&
     !r.errores.length;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('FCMWAKE ' + JSON.stringify(r));
