@@ -17,7 +17,7 @@
  */
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus } from './ble_helpers.js';
-import { rxTrasGuardar } from './rx_disco.js'; // S-29
+import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
@@ -31,7 +31,7 @@ var LOAD_RETRY_MS = [1000, 2000, 5000, 10000, 30000, 60000];
 var LATE_KEY = 'nexo_groups_late';
 function _lateIds() { try { var a = JSON.parse(localStorage.getItem(LATE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.stringify(a.slice(-300))); else localStorage.removeItem(LATE_KEY); } catch (e) {} }
-function _lateFile(id) { return 'nexo_grpw_' + String(id).replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 80) + '.json'; }
+function _lateFile(id) { return 'nexo_grpw_' + String(id).replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json'; }
 var GID_RE = /^gr[0-9a-z]{8}$/;
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var MAX_MEMBERS = 32;
@@ -114,8 +114,9 @@ export class Groups {
     if (this._loadRes) { this._loadRes(); this._loadRes = null; }
   }
   // Guarda en disco un sobre (texto largo ya descifrado) ANTES de confirmarlo → promesa de true si quedó guardado
-  keepLate(id, entry) {
-    var pl = _plugin();
+  // SEG-M5b: con su autor («nx…|id», rxClave): dos autores con el mismo id no se pisan (lo guardado por una versión de antes, solo con el id, se atiende igual)
+  keepLate(mid, entry) {
+    var pl = _plugin(), id = mid && rxClave((entry.m && entry.m.fr) || entry.s, mid);
     if (!id || !pl || typeof pl.saveToFile !== 'function') return Promise.resolve(false);
     return Promise.resolve(pl.saveToFile({ filename: _lateFile(id), content: JSON.stringify(entry) })).then(function() {
       var a = _lateIds(); if (a.indexOf(id) < 0) { a.push(id); _lateSet(a); }
@@ -125,14 +126,16 @@ export class Groups {
   // Al leer la lista: los guardados a la espera (de esta sesión ya están en _later: solo se borran; de antes de reiniciar: se atienden)
   _lateReplay(done) {
     var pl = _plugin(), ack = this.ble && this.ble.ackSystem;
-    if (!pl || typeof pl.loadFromFile !== 'function') return;
+    if (!pl || typeof pl.loadFromFile !== 'function' || !_lateIds().length) return;
+    if (!this._me()) { var self = this; setTimeout(function() { self._lateReplay(done); }, 300); return; } // sin saber aún quién soy, receive los descarta (y se borraban)
     _lateIds().forEach(function(id) {
+      var mid = String(id).replace(/^[^|]*\|/, '');
       Promise.resolve(pl.loadFromFile({ filename: _lateFile(id) })).then(function(r) {
         var lateDe = ''; try { var le = JSON.parse(r.content); lateDe = (le.m && le.m.fr) || le.s || ''; } catch (x) {}
         if (done.indexOf(id) < 0 && r && r.exists && r.content && ack && typeof ack._dispatchChunkedMessageComplete === 'function') {
-          try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, id, null, true); } catch (x) {}
+          try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, mid, null, true); } catch (x) {}
         }
-        setTimeout(function() { rxTrasGuardar(ack && ack.ble, id, function(ok) { // S-29: se borra con lo suyo ya en el chat; si no, para el próximo arranque
+        setTimeout(function() { rxTrasGuardar(ack && ack.ble, mid, function(ok) { // S-29: se borra con lo suyo ya en el chat; si no, para el próximo arranque
           if (!ok) return;
           _lateSet(_lateIds().filter(function(x) { return x !== id; }));
           if (typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});

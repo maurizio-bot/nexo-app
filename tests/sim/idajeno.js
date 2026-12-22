@@ -115,17 +115,20 @@ const PARTE = process.argv[3] || 'bt';
 
   // Dos textos largos con el mismo id mientras A aún no pudo leer sus grupos: los dos esperan en el disco y salen al volver a abrir
   const g3 = 'gm' + Date.now() + 'aja3', esperan = () => Array.from(nat.A.files.keys()).filter((k) => /^nexo_grpw_/.test(k)).length;
-  bi.groups.loaded = false;
-  gm('C', muyLargo('grupoC3'), g3); await wait(() => esperan() === 1, 15); gm('B', muyLargo('grupoB3'), g3); r.esperan_los_dos = await wait(() => esperan() === 2, 15);
-  const ls = Object.keys(P.A.win.localStorage).map((k) => [k, P.A.win.localStorage.getItem(k)]);
-  P.A.win.close(); nat.A.destroyActivity(); await sleep(1500); nat.A.load(); P.A = await boot('A', nat.A, ls);
+  const reabre = async () => { const ls = Object.keys(P.A.win.localStorage).map((k) => [k, P.A.win.localStorage.getItem(k)]); P.A.win.close(); nat.A.moveFrozen = false; nat.A.restartWanted = false; nat.A.destroyActivity(); await sleep(1500); nat.A.load(); P.A = await boot('A', nat.A, ls); };
+  nat.A.failLoads = /^nexo_groups/; await reabre();
+  const enlace = (n) => wait(() => { const b = P[n].win.bleInterface; return b.connectedDevices && b.connectedDevices.size > 0; }, 30); r.enlaces = [await enlace('B'), await enlace('C')].every(Boolean);
+  gm('C', muyLargo('grupoC3'), g3); r.espera_uno = await wait(() => esperan() === 1, 40); gm('B', muyLargo('grupoB3'), g3); r.esperan_los_dos = await wait(() => esperan() === 2, 40);
+  nat.A.failLoads = null; await reabre();
   r.espera_C3 = await enG(muyLargo('grupoC3'), idC); r.espera_B3 = await enG(muyLargo('grupoB3'), idB);
+  if (!r.espera_B3) console.log('EN_A ' + JSON.stringify((await lee(gid)).slice(-4).map((m) => [m.msgId, m.senderNexoId, m.attachmentType, String(m.content).length, String(m.content).substring(0, 60)])));
   r.espera_se_limpia = await wait(() => esperan() === 0, 15);
 
   }
   r.fallan = Object.keys(r).filter((k) => r[k] !== true);
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('IDAJENO_' + PARTE.toUpperCase() + ' ' + JSON.stringify(r));
+  if (process.env.DBGF) fs.writeFileSync(process.env.DBGF + PARTE, logs.join('\n'));
   if (process.env.DBG) console.log(logs.filter((l) => /\[A\]/.test(l)).slice(-80).join('\n'));
   process.exit(0);
 })().catch((e) => { console.error('FALLO:', e.stack); process.exit(1); });

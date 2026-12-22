@@ -718,7 +718,7 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
 function _deleteMessageFiles(m, msgId) {
   var plugin = _nativePlugin(), suyo = idArchivo(m, msgId); // SEG-M5b: sus archivos, no los de otro con ese id
   if (!plugin) return;
-  var names = {}; [m && m.attachmentRef, m && m.hdRef, _attFileName(suyo), vaultHdFileName(suyo), vaultThumbFileName(suyo)].forEach(function(n) { if (n) names[n] = true; });
+  var names = {}; [m && m.attachmentRef, m && m.hdRef, _attFileName(suyo), vaultHdFileName(suyo), vaultThumbFileName(suyo), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
   Object.keys(names).forEach(function(n) { delete _pendingAttachments[n]; attOlvida(n); _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
 }
 // Eliminar para mí: fuera del historial
