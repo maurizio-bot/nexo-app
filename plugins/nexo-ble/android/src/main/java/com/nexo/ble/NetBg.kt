@@ -289,7 +289,7 @@ class NetBg(
     private val forApp = ArrayList<String>()
     private var forAppChars = 0L
     // 3336: los trozos de archivo van a disco (NetChunkSpool) y se confirman; la app los recoge aquí con lo demás (primero los trozos)
-    @Volatile var spool: NetChunkSpool? = null
+    @Volatile var spool: NetChunkSpool? = null; /** F-36: un archivo grande avanza (seguir despierto un rato, con tope) */ @Volatile var onBigStep: () -> Unit = {}
     // 03-12: y lo demás (mensajes con su ✓✓ ya dada) también a DISCO (NetForApp): si el proceso muere, no se pierde
     @Volatile var keep: NetForApp? = null; private val acuse = NetAckGate() // F-65: ✓✓ solo con lo completo en disco
     fun drainForApp(): List<String> {
@@ -453,7 +453,7 @@ class NetBg(
         try {
             val now = outbox.chunkFiles()
             for (id in blobSaved) if (id !in now) onBlob(id, null)
-            for ((id, evs) in now) if (id !in blobSaved) onBlob(id, JSONArray(evs).toString())
+            for ((id, evs) in now) if (id !in blobSaved && evs.isNotEmpty()) onBlob(id, JSONArray(evs).toString()) // (vacío = grande: ya está en BigSpool)
             blobSaved = now.keys.toSet()
         } catch (e: Throwable) { }
     }
@@ -468,6 +468,7 @@ class NetBg(
         if (running) synchronized(lock) { lock.notifyAll() }
         return outbox.size()
     }
+    fun outboxBigUp(id: String, k: Int) { if (outbox.bigUp(id, k, System.currentTimeMillis())) outboxChanged() } // F-36
     fun outboxDrop(id: String) { if (outbox.drop(id)) outboxChanged() }
     // 3269: la confirmación (✓✓ o leído) llegó por otro camino (Bluetooth, con la app dormida o cerrada): fuera de la bandeja
     fun outboxConfirmed(nx: String, msgId: String, how: String): Boolean {
@@ -485,7 +486,7 @@ class NetBg(
     // 3281: un relé guardó un trozo de un archivo de la bandeja: se sigue con los siguientes y, con todos subidos, sale su aviso
     private fun outboxChunkAccepted(evId: String) {
         val x = outbox.chunkAccepted(evId) ?: return
-        val (n, done) = outbox.chunkState(x.id)
+        val (n, done) = outbox.chunkState(x.id); if (x.big) try { onBigStep() } catch (e: Throwable) { }
         if (done == n) log("Bandeja de salida: ${x.id} para ${x.nx}: sus $n trozo(s) ya están en los relés sin la app; sale el aviso para que lo baje")
         outboxChanged()
         try { pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { }
@@ -507,7 +508,7 @@ class NetBg(
     private fun pumpOutboxLocked(now: Long) {
         if (outbox.size() == 0) return
         var changed = false
-        for (c in outbox.chunksDue(now)) { if (!running || !publishRaw(c.ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
+        for (c in outbox.chunksDue(now)) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
             outbox.drop(x.id); changed = true
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")

@@ -414,8 +414,9 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
                 item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)
-                val ev = o.optJSONArray("ev")
-                if (ev != null && ev.length() > 0) {
+                val ev = o.optJSONArray("ev"); val ids = o.optJSONArray("ids")
+                if (ids != null) netOutboxBig(item, ids, o.optJSONArray("up"), o.optInt("ck", 0)) // F-36: más de 1 MB
+                else if (ev != null && ev.length() > 0) {
                     item.chunks = NetOutbox.chunksOf((0 until minOf(ev.length(), NetOutbox.MAX_CHUNKS + 1)).map { ev.optString(it) }) ?: continue
                 } else item.stub = o.optInt("ck", 0).coerceAtLeast(0)
                 list.add(item)
@@ -447,6 +448,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     val have = JSArray(); val miss = JSArray()
     val files = bg.outbox.chunkFiles().keys
     files.forEach { have.put(it) }
+    list.forEach { if (it.big && it.id in files) bg.outbox.spool?.taken(it.id) }
     list.forEach { if (it.stub > 0 && it.id !in files) miss.put(it.id) }
     try { appCtx?.let { NetBgHome.sweepBlobs(it, files) } } catch (e: Exception) { }
     call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss))
@@ -541,7 +543,7 @@ internal fun NexoBlePlugin.outboxHeard(macNorm: String, json: String): Boolean {
 // Lo que el nativo tiene a su cargo (al arrancar la app: para ponerse de acuerdo con lo guardado de la sesión anterior)
 internal fun NexoBlePlugin.netOutboxListImpl(call: PluginCall) {
     val arr = JSArray()
-    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up)) } } } catch (e: Exception) { }
+    try { val o = netBg().outbox; o.ids().forEach { id -> o.get(id)?.let { val (ck, up) = o.chunkState(id); arr.put(JSObject().put("id", it.id).put("nx", it.nx).put("ok", it.okAt > 0).put("okAt", it.okAt).put("ck", ck).put("up", up).also { j -> o.bigDone(id)?.let { l -> j.put("ui", JSArray(l)) } }) } } } catch (e: Exception) { }
     call.resolve(JSObject().put("items", arr))
 }
 

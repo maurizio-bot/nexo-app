@@ -248,6 +248,7 @@ export const BLE_BLOB_METHODS = {
         var uuid = _normId(deviceUUID);
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         if (!base64Data) { reject(new Error('base64Data vacio')); return; }
+        if (typeof self._outboxFile === 'function') self._outboxFile(uuid, base64Data);
         // 3197: al buzón de archivos, si aplica; desde que lo toma lo marca su subida (_blobOutRunning)
         var toBlob = function(online) { var v = self._fileToBlobMailbox(uuid, fileId, base64Data, meta, online); if (v) held(); return v; };
 

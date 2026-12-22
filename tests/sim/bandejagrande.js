@@ -33,6 +33,7 @@ async function boot(name, native) {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously',
     resources: new DistLoader(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      try { Object.keys(native.ls || {}).forEach((k) => win.localStorage.setItem(k, native.ls[k])); } catch (e) {} // el del teléfono sigue tras cerrar y reabrir (en jsdom cada ventana empieza vacía)
       win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis });
       Object.defineProperty(win.document, 'hidden', { configurable: true, get: () => vis === 'hidden' });
@@ -67,6 +68,7 @@ async function sendFile(p, name, bytes) {
   fin.dispatchEvent(new p.win.Event('change'));
   return b;
 }
+function cierra(p) { const ls = {}; for (let i = 0; i < p.win.localStorage.length; i++) { const k = p.win.localStorage.key(i); ls[k] = p.win.localStorage.getItem(k); } p.native.ls = ls; p.win.close(); }
 const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrande.txt'), logs.join('\n'));
 
 (async () => {
@@ -105,7 +107,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrand
   const cutNet = (p) => { const net = p.win.bleInterface.net; net.relays.forEach((rl) => { try { if (rl.ws) rl.ws.close(); } catch (e) {} }); return sleep(400).then(() => { net.relays.forEach((rl) => { rl.open = false; rl.ws = null; rl.retryAt = Date.now() + 9e6; }); }); };
   const holdNet = (p) => { p.win.bleInterface.net.relays.forEach((rl) => { if (!rl.open) rl.retryAt = Date.now() + 9e6; }); };
   // trozos DISTINTOS vistos por los relés (aunque se borren al confirmar): si algo se cifra otra vez, salen ids de más
-  const vistos = new Set(); [r1, r2].forEach((rl) => { rl.opts.refuse = (e) => { if (e && e.kind === 1064) vistos.add(e.id); return null; }; });
+  const vistos = new Set(); let deApp = new Set(); [r1, r2].forEach((rl) => { rl.opts.refuse = (e) => { if (e && e.kind === 1064) { vistos.add(e.id); deApp.add(e.id); } return null; }; });
   const enBandeja = (id) => nA.outbox && nA.outbox.items.find((x) => x.id === id && x.chunks && x.chunks.length > 0);
   const N = (bytes) => Math.ceil((bytes + 16) / 40960);
 
@@ -125,7 +127,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrand
   ok('d_por_tandas', nA.stats.outboxPutMax > 0 && nA.stats.outboxPutMax < 700000);
   const m1 = await pumpOutbox(nA, { soloTrozos: 20 });
   ok('d_a_medias_sin_aviso', m1.trozos === 20 && m1.a_medias.includes(id1) && m1.publicados.length === 0 && (await got(f1)) === 0);
-  A.win.close(); nA.destroyActivity(); // NEXO se cierra a la mitad
+  cierra(A); nA.destroyActivity(); // NEXO se cierra a la mitad
   const f = await pumpOutbox(nA);
   ok('d_nativo_termina', f.trozos === N(G1) - 20 && f.publicados.includes(id1));
   num('d_llega_identico_s', await waitFor(async () => (await got(f1)) === 1, 90000));
@@ -144,7 +146,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrand
   const G2 = 1500000, f2 = await sendFile(A, 'grande_dos.bin', G2), id2 = await ownId('grande_dos.bin');
   num('r_app_a_medias_s', await waitFor(() => cortado, 60000));
   num('r_bandeja_s', await waitFor(() => { const x = enBandeja(id2); return !!x && x.chunks.filter((k) => k.ok).length === 10; }, 30000));
-  A.setActive(false); A.win.close(); nA.destroyActivity();
+  A.setActive(false); cierra(A); nA.destroyActivity();
   const p2 = await pumpOutbox(nA);
   ok('r_nativo_solo_lo_que_falta', p2.trozos === N(G2) - 10 && p2.publicados.includes(id2));
   num('r_llega_s', await waitFor(async () => (await got(f2)) === 1, 90000));
@@ -160,10 +162,9 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejagrand
   num('v_bandeja_s', await waitFor(() => !!enBandeja(id3), 30000));
   const p3 = await pumpOutbox(nA, { soloTrozos: 12 });
   ok('v_a_medias', p3.trozos === 12 && (await got(f3)) === 0);
-  A.win.close(); nA.destroyActivity(); nA.load(); A = await boot('A', nA); A.setActive(true);
-  let deApp = new Set(); const netA = A.win.bleInterface.net, pe3 = netA.publishEach;
-  netA.publishEach = function (ev) { if (ev && ev.kind === 1064) deApp.add(ev.id); return pe3.apply(this, arguments); };
-  netA.tick();
+  cierra(A); nA.destroyActivity(); nA.load();
+  deApp = new Set(); // desde aquí solo sube la app (empieza ya durante el arranque)
+  A = await boot('A', nA); A.setActive(true); A.win.bleInterface.net.tick();
   num('v_llega_s', await waitFor(async () => (await got(f3)) === 1, 120000));
   num('v_confirmado_s', await confirmado('grande_tres.bin'));
   r.v_de_la_app = deApp.size; ok('v_app_solo_lo_que_falta', deApp.size === N(G3) - 12 && vistos.size === N(G3));

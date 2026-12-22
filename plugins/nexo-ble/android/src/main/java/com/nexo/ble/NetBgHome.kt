@@ -69,7 +69,7 @@ object NetBgHome {
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
         { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app) },
-        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)) } } // 3336; 03-12 keep
+        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     private fun loadTor(app: Context) = TorRoute.load(app.filesDir) // 13A: «Usar Tor siempre» guardado (la escucha sale por Tor o espera)
 
     // 3270 (COLA 27 sin la app; como PluginLan.reportNoInternetImpl con la app): el Wi-Fi no da internet → se le dice a Android para que
@@ -102,17 +102,39 @@ object NetBgHome {
         save(ctx) {
             synchronized(outLock) {
                 val st = p?.atRest() ?: store(ctx); val name = NetBgSaved.blobFile(id)
-                if (json == null) st.delete(name) else { st.write(name, json); true }
+                if (json == null) { st.delete(name); shared?.outbox?.spool?.delete(id); true } else { st.write(name, json); true }
             }
         }
     }
+    // F-36: los archivos de más de 1 MB: sus trozos en disco (cifrados en reposo), solo por internet sin medir y con batería, y despierto con tope
+    private fun bigFiles(app: Context, bg: NetBg) {
+        fun st() = host()?.atRest() ?: store(app)
+        val sp = BigSpool(object : BigSpool.Disk {
+            override fun write(name: String, text: String) { if (host()?.moveFrozen == true) throw IllegalStateException("pasando la cuenta"); st().write(name, text) }
+            override fun read(name: String): String? = st().read(name)
+            override fun delete(name: String) { st().delete(name) }
+            override fun names(prefix: String): List<String> = (app.filesDir.list() ?: emptyArray()).filter { it.startsWith(prefix) }.map { AtRestStore.tmpBase(it) ?: it }.distinct()
+        })
+        bg.outbox.spool = sp
+        bg.outbox.bigOk = { relayPowerOk(app) && unmetered(app) }
+        bg.onBigStep = { if (sp.awake(System.currentTimeMillis())) rxWake(app) }
+    }
+    /** ¿El internet de ahora no se mide? Lo dice Android (un Wi-Fi que es el punto de acceso de otro teléfono sí se mide); sin saberlo, se espera. */
+    private fun unmetered(ctx: Context): Boolean = try {
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        caps != null && (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
+            (android.os.Build.VERSION.SDK_INT >= 30 && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_TEMPORARILY_NOT_METERED)))
+    } catch (e: Throwable) { false }
+
     /** Trozos guardados que ya no son de nada de la bandeja (el proceso murió entre un paso y otro): fuera. */
     internal fun sweepBlobs(ctx: Context, keepIds: Set<String>) {
         val keep = keepIds.map { NetBgSaved.blobFile(it) }.toSet()
+        val keepBig = (keepIds + (shared?.outbox?.spool?.arriving(System.currentTimeMillis()) ?: emptySet())).map { BigSpool.prefix(it) } // F-36
         save(ctx) {
             synchronized(outLock) {
                 var n = 0
-                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && (AtRestStore.tmpBase(f.name) ?: f.name) !in keep && f.delete()) n++ } } catch (e: Throwable) { }
+                try { (ctx.filesDir.listFiles() ?: emptyArray()).forEach { f -> if (f.isFile && f.name.startsWith(NetBgSaved.BLOB_PREFIX) && (AtRestStore.tmpBase(f.name) ?: f.name) !in keep && keepBig.none { p -> f.name.startsWith(p) } && f.delete()) n++ } } catch (e: Throwable) { }
                 n > 0
             }
         }

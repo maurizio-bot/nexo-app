@@ -712,14 +712,15 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun biometricStatus(call: PluginCall) = biometricStatusImpl(call)
     @PluginMethod fun biometricAuth(call: PluginCall) = biometricAuthImpl(call)
     @PluginMethod fun netBgConfig(call: PluginCall) = netBgConfigImpl(call)
-
     @PluginMethod fun netBgDrain(call: PluginCall) = netBgDrainImpl(call)
     @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
+    @PluginMethod fun netOutboxPut(call: PluginCall) = netOutboxPutImpl(call)
+    @PluginMethod fun netOutboxUp(call: PluginCall) = netOutboxUpImpl(call)
+    @PluginMethod fun netOutboxEv(call: PluginCall) = netOutboxEvImpl(call)
     @PluginMethod fun netOutboxDrop(call: PluginCall) = netOutboxDropImpl(call)
     @PluginMethod fun netOutboxList(call: PluginCall) = netOutboxListImpl(call)
-
     @PluginMethod fun setAckKeys(call: PluginCall) = setAckKeysImpl(call)
     @PluginMethod fun setAddKeys(call: PluginCall) = setAddKeysImpl(call) // diag. 3232: agregados de cerca en curso (solo prueba de vida)
     @PluginMethod fun setMutedChats(call: PluginCall) = setMutedChatsImpl(call) // 3219: chats silenciados (MutedChats)
@@ -982,7 +983,6 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun caminoHost(call: PluginCall) = caminoHostImpl(call)
     @PluginMethod fun caminoSend(call: PluginCall) = caminoSendImpl(call)
     @PluginMethod fun caminoCancel(call: PluginCall) = caminoCancelImpl(call)
-
     @PluginMethod fun haptic(call: PluginCall) = hapticImpl(call)
     @PluginMethod fun hapticCaps(call: PluginCall) = hapticCapsImpl(call)
     // M2 (paquete multimedia): foto JPEG → AVIF (PluginAvif.kt)

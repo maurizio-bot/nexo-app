@@ -2447,7 +2447,7 @@ class NativePhone {
               const g = (self.bigChunks || new Map()).get(x.id);
               if (!g || x.ids.length !== x.ck || !x.ids.every((id, k) => g[k] && g[k].id === id)) { miss.push(x.id); return null; }
               if (nFiles >= 4) return null;
-              it.chunks = x.ids.map((id, k) => ({ id, ev: g[k].ev, ok: (x.up || []).includes(k) })); it.big = true; nFiles++;
+              it.chunks = x.ids.map((id, k) => ({ id, ev: g[k].ev, ok: (x.up || []).includes(k) })); it.big = true; nFiles++; g.enCurso = false;
               return it;
             }
             if (!x.ev) { miss.push(x.id); return null; }
@@ -2465,6 +2465,7 @@ class NativePhone {
         else seekPrev.forEach((v, k) => seek.set(k, v));
         const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
         self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
+        if (self.bigChunks) self.bigChunks.forEach((g, id) => { if (!g.enCurso && !items.some((x) => x.id === id)) self.bigChunks.delete(id); }); // F-36 (NetBgHome.sweepBlobs)
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
         self.outboxCalls = (self.outboxCalls || 0) + 1;
@@ -2477,7 +2478,7 @@ class NativePhone {
         if (self.opts.noOutboxBig) return c.resolve({ ok: false });
         const m = self.bigChunks || (self.bigChunks = new Map());
         if (!m.has(a.id) && m.size >= 2) return c.resolve({ ok: false, why: 'lleno' });
-        const g = m.get(a.id) || []; m.set(a.id, g);
+        const g = m.get(a.id) || []; g.enCurso = true; m.set(a.id, g);
         self.stats.outboxPutMax = Math.max(self.stats.outboxPutMax || 0, (a.ev || []).reduce((n, s) => n + s.length, 0));
         for (let j = 0; j < (a.ev || []).length; j++) { const o = JSON.parse(a.ev[j]); if (o.kind !== 1064 || a.ev[j].length > 70000) return c.resolve({ ok: false }); g[a.i + j] = { id: o.id, ev: a.ev[j] }; }
         c.resolve({ ok: true });
