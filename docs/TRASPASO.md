@@ -7,7 +7,7 @@
 - V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F17-22dic session_011rdCWUtnXrzgfWC8nPjiZt, releva 22-12 14:20 UTC)
+## F (F17-22dic session_011rdCWUtnXrzgfWC8nPjiZt, releva 22-12 14:20 UTC) · sucesora: F18-22dic, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD, permiso del dueño 22-12) · rev/c403bca no se publica aparte: va junta con SEG-M en una APK de S; el turno siguiente es de F
 - UN paquete listo, sin rev/*: claude/f36-f70-archivos 87eb0349d = F-28 + F-25/F-33 nativo + F-36. Lectura en frío hecha.
 - TURNO DEL CI: rev/c403bca (S) verde 14:08, sin publicar a las 14:18. Cuando S publique: juntar NEXOCHAT (chocan NOVEDADES.md: el bloque de S al historial con su número de APK; y tests/kotlin/build.gradle.kts: dejar CallReject, NetBgRele, BigSpool y NombresWeb), `node tests/sim/zona.js bandejagrande2.js`, `subir.js revisar`, anotar el rev/* en F-28, F-25, F-33 y F-36.
 - F-73 lista, sin rev/*: claude/f73-acuse-disco e7f212f. Lectura en frío hecha y arreglada; zona y Kotlin verdes. Va DESPUÉS del paquete y no apilada: al juntarlos chocan build.gradle.kts (sumar LoDado.kt), PluginBackground.kt, NetBg.kt (998 líneas) y NexoBlePlugin.kt (999; tope 1000). Falta su línea en NOVEDADES.
