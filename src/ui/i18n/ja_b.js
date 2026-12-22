@@ -402,6 +402,7 @@ export default {
   lv_archive: "アーカイブ",
   lv_unarchive: "アーカイブ解除",
   lv_box: "アーカイブ",
+  ct_new_ready: "新しい連絡先 · メッセージを送れます",
   lv_box_title: "アーカイブ · 通知なし。ボックスをタップで戻る",
   lv_swipe: "リストから削除",
   lv_swipe_go: "離して削除",

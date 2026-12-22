@@ -415,7 +415,7 @@ export const BLE_LINK_METHODS = {
     // quien forje la 'acc' con ella no puede leer nada) o la 'acc' viene FIRMADA por esa clave con un ID que sale de ella (info.sgOk,
     // net_link). El código de la invitación viajó por un canal que no es nuestro (WhatsApp…): sin eso va a la bandeja (a mano).
     if (isMyAcc && !wrongKey && outE && outE.ic && info.ic === outE.ic && ((outE.k && outE.k === pk) || info.sgOk)) {
-      self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null, { quiet: true });
+      self.addSharedContacts([{ nexoId: nx, name: name || '', publicKey: pk, nt: 1 }], null);
       self._reqSave('nexo_req_in', self._reqStore('nexo_req_in').filter(function(x) { return x.id !== nx; }));
       if (self.net) self.net.greet();
       console.log('[INVITE] ' + nx + ' aceptó con el código de su invitación: agregado');
@@ -491,7 +491,7 @@ export const BLE_LINK_METHODS = {
     if (req.inv && req.ic && !takeInviteCode(req.ic, true)) req = Object.assign({}, req, { inv: false, ic: '' });
     // 7A (23-11): «te escribió»: se agrega (la clave vino de él mismo, cifrando su mensaje) y aparece lo que mandó
     if (req.msg) {
-      self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk }], null, { quiet: true });
+      self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk }], null);
       self._reqSave('nexo_req_in', inbox.filter(function(x) { return x.id !== nx; }));
       var heldM = (self._held || []).filter(function(h) { return h.nx === nx; });
       self._held = (self._held || []).filter(function(h) { return h.nx !== nx; });
@@ -513,7 +513,7 @@ export const BLE_LINK_METHODS = {
         return self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { ph: maskPhone(_mpn.phone), em: maskEmail(_mpn.email) }).catch(function() {});
       });
     }
-    self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk, nt: 1 }], null, { quiet: true });
+    self.addSharedContacts([{ nexoId: nx, name: req.name || '', publicKey: req.pk, nt: 1 }], null);
     self._reqSave('nexo_req_in', inbox.filter(function(x) { return x.id !== nx; }));
     self._reqSave('nexo_req_out', self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; })); // ya agregado: su solicitud saliente, cerrada
     if (self.net) self.net.greet();

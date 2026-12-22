@@ -14,28 +14,47 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
-- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
+- Al agregar a alguien que está al lado, aparece con su nombre en unos 7 segundos en vez de 17.
+- La conexión ya no salta entre Wi-Fi y Bluetooth a cada rato, tampoco al volver a la app.
+- Si a un contacto le falta tu clave, la app la pide con pausas cada vez más largas en vez de insistir sin parar.
+- Al volver internet, la copia al buzón y los servidores se reintentan enseguida.
 </es-419>
 <it-IT>
-- Il backup Fénix consuma molti meno dati: non rimanda più ai tuoi contatti le foto e i messaggi che già conservano.
-- Se cadono più connessioni insieme, la chat aperta risponde meglio.
+- Aggiungendo qualcuno che è accanto a te, appare con il suo nome in circa 7 secondi invece di 17.
+- La connessione non salta più continuamente tra Wi-Fi e Bluetooth, nemmeno tornando all'app.
+- Se a un contatto manca la tua chiave, l'app la chiede con pause sempre più lunghe invece di insistere senza sosta.
+- Quando torna internet, la copia in casella e i server vengono ritentati subito.
 </it-IT>
 <en-US>
-- Fénix backup uses far less data: it no longer resends your contacts the photos and messages they already keep.
-- When several connections drop at once, the open chat responds better.
+- When you add someone right next to you, they show up by name in about 7 seconds instead of 17.
+- The connection no longer keeps jumping between Wi-Fi and Bluetooth, including when you come back to the app.
+- If a contact is missing your key, the app asks for it with longer and longer pauses instead of nonstop.
+- When internet comes back, the mailbox copy and servers are retried right away.
 </en-US>
 <pt-BR>
-- O backup Fénix gasta muito menos dados: não reenvia mais aos seus contatos as fotos e mensagens que eles já guardam.
-- Se várias conexões caem ao mesmo tempo, a conversa aberta responde melhor.
+- Ao adicionar alguém que está ao lado, a pessoa aparece com o nome em cerca de 7 segundos em vez de 17.
+- A conexão não fica mais pulando entre Wi-Fi e Bluetooth, nem ao voltar para o app.
+- Se um contato não tem sua chave, o app a pede com pausas cada vez maiores em vez de insistir sem parar.
+- Quando a internet volta, a cópia na caixa e os servidores são tentados de novo logo.
 </pt-BR>
 <fr-FR>
-- La sauvegarde Fénix consomme bien moins de données : elle ne renvoie plus à vos contacts les photos et messages qu'ils gardent déjà.
-- Si plusieurs connexions tombent en même temps, la discussion ouverte répond mieux.
+- En ajoutant quelqu'un juste à côté, il apparaît avec son nom en 7 secondes environ au lieu de 17.
+- La connexion ne saute plus sans arrêt entre Wi-Fi et Bluetooth, même en revenant dans l'app.
+- S'il manque ta clé à un contact, l'app la demande avec des pauses de plus en plus longues au lieu d'insister sans fin.
+- Quand internet revient, la copie en boîte et les serveurs sont réessayés aussitôt.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3650 (22-12-2026)
+- Todo contacto que agregas (por Bluetooth, por su Nexbeat ID, por invitación o porque te escribió) sale arriba de la lista y parpadeando hasta el primer mensaje o hasta que abras su chat.
+- La lista de chats sale antes al abrir la app.
+- Arreglado: ocultar o cerrar la app recién abierta podía vaciar tu lista de contactos.
+
+### APK 3647 (22-12-2026)
+- El respaldo Fénix gasta muchos menos datos: ya no vuelve a mandar a tus contactos las fotos y mensajes que ya guardan.
+- Si se cortan varias conexiones a la vez, el chat abierto responde mejor.
 
 ### APK 3644 (22-12-2026)
 - Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.

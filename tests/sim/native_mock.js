@@ -319,7 +319,7 @@ class NativePhone {
       if (viejo) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); self.emit('onDeviceDisconnected', { deviceId: raw, reason: 'status 133' }); }, ms); return; }
       const clC = { state: 'connecting', peer: null, addr: raw, rxReady: false, coded: true };
       self.clients.set(mac, clC);
-      setTimeout(() => { if (self.clients.get(mac) !== clC) return; self.clients.delete(mac); self.emit('onDeviceDisconnected', { deviceId: raw, status: 133 }); }, ms);
+      setTimeout(() => { if (self.clients.get(mac) !== clC) return; self.clients.delete(mac); self.emit('onDeviceDisconnected', { deviceId: raw, status: self.opts.codedFailStatus || 133 }); }, ms); // F-17 S4: 147 del diagnóstico real
       return;
     }
     if (peer) { peer.stats.connectsIn = (peer.stats.connectsIn || 0) + 1; } // 3024: cuántas veces intentan conectar con este teléfono
@@ -1359,7 +1359,7 @@ class NativePhone {
             if (!self.kViejo && !self._noMach() && self.outbox && self.outbox.items && self.outbox.items.length) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
             if (p.opts.codedCopy && !self.opts.noCodedScan) {
               scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
-              if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), 350); // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
+              if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), p.opts.codedLeadMs || 350); // F-17 S4: codedLeadMs = la normal tarda más en llegar // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
             } else scanEmit(ev);
           });
           // Build 2838: RUIDO de multitud (anunciantes NO-NEXO: pulseras, beacons, otros teléfonos). El filtro del

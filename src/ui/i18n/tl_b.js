@@ -402,6 +402,7 @@ export default {
   lv_archive: "I-archive",
   lv_unarchive: "I-unarchive",
   lv_box: "Naka-archive",
+  ct_new_ready: "Bagong contact · puwede nang mag-chat",
   lv_box_title: "Naka-archive · walang alerto. I-tap ang kahon para bumalik",
   lv_swipe: "Alisin sa listahan",
   lv_swipe_go: "Bitawan para alisin",
