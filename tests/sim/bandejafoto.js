@@ -128,6 +128,7 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejafoto.
     return fin();
   }
   r.d_trozos = it1 ? it1.chunks.length : 0;
+  r.d_dice_reles_puntero = !!it1 && Array.isArray(it1.rl) && it1.rl.length > 0 && it1.rl.every((u) => /^wss?:/.test(u)); // F-75b
   r.d_trozos_cuadran = !!it1 && it1.chunks.length === Math.ceil((201000 + 16) / 40960);
   r.d_aviso_cifrado = !!it1 && it1.p.indexOf('file-pointer') < 0 && it1.p.indexOf('foto_dormida') < 0 && (() => { try { const e = JSON.parse(it1.p); return e.type === 'chat' && e.msgId === id1 && e.dn === idB; } catch (e) { return false; } })();
   const crudo = foto.toString('base64').substring(0, 200);

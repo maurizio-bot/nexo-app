@@ -444,6 +444,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
                 item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)
+                item.rl = NetOutbox.relesDe(o.optJSONArray("rl")) // F-75b: los relés que nombra su puntero
                 val ev = o.optJSONArray("ev"); val ids = o.optJSONArray("ids")
                 if (ids != null) netOutboxBig(item, ids, o.optJSONArray("up"), o.optInt("ck", 0)) // F-36: más de 1 MB
                 else if (ev != null && ev.length() > 0) {

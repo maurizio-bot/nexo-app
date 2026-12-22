@@ -346,7 +346,8 @@ export const BLE_OUTBOX_METHODS = {
         if (grande && st.rec && (ack._blobRecord(id) || {}).ptr) { self._outboxBigFree(id); return skip; } // la app terminó de subirlo mientras tanto
         return self._outboxItem(nx, id, JSON.stringify(att), h.seq, h.timestamp, null).then(function(it) {
           if (!it || it.skip) return it || skip;
-          if (st.ids) { it.ck = st.ids.length; it.ids = st.ids; it.rl = st.ptr.relays; } else if (st.evs && st.evs.length) it.ev = st.evs; else if (st.n) it.ck = st.n;
+          if (st.ids) { it.ck = st.ids.length; it.ids = st.ids; } else if (st.evs && st.evs.length) it.ev = st.evs; else if (st.n) it.ck = st.n;
+          if (it.ck || it.ev) it.rl = st.ptr.relays; // F-75b: el nativo da un trozo por subido solo si quedó en un relé del puntero
           // Apuntado como «a cargo del teléfono» (natPtr, no ptr: aún no está en los relés). Al volver, la app pregunta al nativo antes
           // de subirlo ella (ble_ack_files._blobNatTake); con la ✓✓ se limpia como cualquier otro (_blobCleanup).
           if (st.rec) { ack._blobOut.set(id, { expires: st.ptr.expires * 1000, rec: st.rec, natPtr: st.ptr, nat: nx, to: {} }); saveBlobOut(ack._blobOut); }
@@ -464,8 +465,8 @@ export const BLE_OUTBOX_METHODS = {
       var have = self._outboxHave || (self._outboxHave = new Set()), nFiles = 0;
       var wire = items.map(function(x) {
         if (x.ev || x.ck) nFiles++;
-        var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length } : x;
-        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids, x.rl), rl: undefined }); // F-36: por dónde va la app
+        var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length, rl: x.rl } : x;
+        if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids, x.rl) }); // F-36: por dónde va la app
         // Fase 1b (testigo, contrato A.7.3): un texto que la app está subiendo ahora lleva su margen: el nativo espera a que termine
         try { var h = (!x.ev && !x.ck && typeof self.net.calEnVuelo === 'function') ? self.net.calEnVuelo(x.nx, x.id) : 0; if (h > 0) y = Object.assign({}, y, { h: h }); } catch (e) {}
         return y;

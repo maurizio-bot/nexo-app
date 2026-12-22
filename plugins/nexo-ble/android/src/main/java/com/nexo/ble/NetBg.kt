@@ -485,8 +485,8 @@ class NetBg(
         return n
     }
     // 3281: un relé guardó un trozo de un archivo de la bandeja: se sigue con los siguientes y, con todos subidos, sale su aviso
-    private fun outboxChunkAccepted(evId: String) {
-        val x = outbox.chunkAccepted(evId) ?: return
+    private fun outboxChunkAccepted(evId: String, url: String) {
+        val x = outbox.chunkAccepted(evId, url) ?: return
         val (n, done) = outbox.chunkState(x.id); if (x.big) try { onBigStep() } catch (e: Throwable) { }
         if (done == n) log("Bandeja de salida: ${x.id} para ${x.nx}: sus $n trozo(s) ya están en los relés sin la app; sale el aviso para que lo baje")
         outboxChanged()
@@ -495,8 +495,8 @@ class NetBg(
     // El evento ya viene firmado por la app: va tal cual, a 3 relés abiertos como mucho (la réplica de la app)
     private fun publishRaw(ev: String, expectId: String): Boolean {
         if (!blobChunkOk(ev, expectId)) { log("Bandeja de salida: un trozo guardado no cuadra con su huella ($expectId): no se sube"); return false }
-        val open = targetRelays(null, false).take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos)
-        if (open.isEmpty()) return false
+        val rl = outbox.relesDeTrozo(expectId); val open = targetRelays(null, false).sortedBy { it.url !in rl }.take(3) // fase 1: no a los que están en pausa ni a los de solo escucha (02-12: ni a los llenos). F-75b: primero los de su puntero
+        if (open.isEmpty() || (rl.isNotEmpty() && open[0].url !in rl)) return false
         val frame = "[\"EVENT\",$ev]"
         var sent = false
         for (r in open) try { if (r.ws?.send(frame) == true) { sent = true; synchronized(r.sentT) { r.sentT.addLast(System.currentTimeMillis()) } } } catch (e: Exception) {}
@@ -509,7 +509,7 @@ class NetBg(
     private fun pumpOutboxLocked(now: Long) {
         if (outbox.size() == 0) return
         var changed = false
-        for (c in outbox.chunksDue(now)) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
+        for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
             outbox.drop(x.id); changed = true
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")
@@ -754,7 +754,7 @@ class NetBg(
                     log("Relé ${host(r.url)} limita («${m.optString(3).take(90)}»): en pausa ${(p.hasta - p.at) / 1000} s para publicar (${p.n}.ª vez), también para la app")
                 }
                 copiaRespuesta(r, m.optString(1), m.optBoolean(2)) // 06-12: 2 copias (un «no» deja sitio a la reserva)
-                if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1)) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
+                if (m.optBoolean(2)) { outboxAccepted(m.optString(1)); outboxChunkAccepted(m.optString(1), r.url) } // 3268: ¿era uno de la bandeja de salida? 3281: ¿o un trozo de un archivo suyo?
                 if (deAuth) { if (r.authContesta(m.optString(1), m.optBoolean(2))) subscribe(r) } else if (!r.authed && m.optBoolean(2)) { r.authed = true; subscribe(r) }
             }
             "EVENT" -> if (m.optString(1) == SUB) onEvent(m.optJSONObject(2) ?: return)

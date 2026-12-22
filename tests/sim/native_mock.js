@@ -2524,7 +2524,7 @@ class NativePhone {
         const items = (a.items || []).filter(validItem).slice(0, 100).map((x) => {
           const old = prev.find((y) => y.id === x.id && y.nx === x.nx);
           if (old) { if (old.chunks) nFiles++; return old; }
-          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '' };
+          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
             // F-36 (NetOutbox.grandeDe): un archivo grande trae los ids de sus trozos (ya entregados por tandas: netOutboxPut) y cuáles subió ya la app

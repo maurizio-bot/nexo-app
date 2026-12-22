@@ -42,6 +42,8 @@ class NetOutbox {
         /** F-36: más de 1 MB: los trozos están en el disco (BigSpool) y aquí solo sus ids. */
         var big = false
         fun chunksLeft(): Int = chunks.count { !it.ok }
+        /** F-75b: los relés que nombra su puntero: el otro busca ahí los trozos y uno guardado en otro no cuenta (vacío = la app no lo dijo). */
+        var rl: List<String> = emptyList()
         var tries = 0
         var nextAt = 0L
         /** Cuándo lo aceptó un relé (0 = aún no): desde ahí está a salvo en el buzón y solo se insiste de tarde en tarde. */
@@ -104,6 +106,8 @@ class NetOutbox {
             return if (out.map { it.id }.toSet().size == out.size) out else null
         }
 
+        /** F-75b: los relés del puntero que da la app (o lo guardado): nunca se confía. */
+        fun relesDe(a: JSONArray?): List<String> = (0 until minOf(a?.length() ?: 0, 8)).map { a!!.optString(it) }.filter { it.length < 200 && (it.startsWith("wss://") || it.startsWith("ws://")) }
         fun idOk(id: String): Boolean = ID.matches(id)
         /** F-36: los trozos de un archivo grande por sus ids (el contenido ya está en el disco); up = los que ya subió la app. */
         fun bigOf(own: String, ids: List<String>?, up: Collection<Int> = emptyList()): List<Chunk>? {
@@ -208,6 +212,7 @@ class NetOutbox {
             if (!valid(it.id, it.nx, it.p) || next.containsKey(it.id)) continue
             val old = items[it.id]
             val x = if (old != null && old.nx == it.nx) old else it
+            if (x !== it && x.rl.isEmpty() && x.p == it.p) x.rl = it.rl // F-75b: uno guardado por la versión anterior
             // 3281: un archivo. «Ya lo tienes» (stub) solo vale si de verdad se tiene; como mucho MAX_FILE_ITEMS a la vez
             if (x === it && it.stub > 0 && it.chunks.isEmpty()) continue
             if (x.chunks.isNotEmpty()) { if (x.chunks.size > (if (x.big) MAX_CHUNKS_BIG else MAX_CHUNKS) || files >= MAX_FILE_ITEMS) continue; files++; if (x === it) x.holdUntil = t + FILE_GRACE_MS }
@@ -244,8 +249,9 @@ class NetOutbox {
     }
 
     // ---------- 3281: los trozos de los archivos ----------
-    /** Trozos que toca subir ahora (sin respuesta del relé y fuera de plazo), sin pasar de CHUNK_WINDOW en vuelo a la vez. */
-    @Synchronized fun chunksDue(t: Long): List<Chunk> {
+    /** Trozos que toca subir ahora (sin respuesta del relé y fuera de plazo), sin pasar de CHUNK_WINDOW en vuelo a la vez.
+     *  F-75b: con [abiertos] (los relés a los que se puede publicar), el que no tiene ninguno de su puntero espera sin tapar a los demás. */
+    @Synchronized fun chunksDue(t: Long, abiertos: Set<String>? = null): List<Chunk> {
         var flying = 0
         val out = ArrayList<Chunk>()
         // F-36: lo pequeño primero (no espera detrás de un archivo de 5 MB) y lo grande solo si conviene ahora
@@ -253,15 +259,17 @@ class NetOutbox {
         for (x in items.values.sortedBy { it.big }) for (c in x.chunks) {
             if (c.ok || x.holdUntil > t || (x.big && !big)) continue
             if (c.sentAt > 0L && t - c.sentAt < chunkRetryMs(c.tries)) { flying++; continue }
-            if (c.tries < CHUNK_MAX_TRIES) out.add(c)
+            if (c.tries < CHUNK_MAX_TRIES && (abiertos == null || x.rl.isEmpty() || x.rl.any { it in abiertos })) out.add(c)
         }
         return out.take(maxOf(0, CHUNK_WINDOW - flying))
     }
+    @Synchronized fun relesDeTrozo(id: String): List<String> = items.values.firstOrNull { x -> x.chunks.any { it.id == id } }?.rl ?: emptyList()
     @Synchronized fun chunkSent(c: Chunk, t: Long) { c.sentAt = t; c.tries++ }
-    /** Un relé guardó ese trozo. Devuelve su archivo si es la PRIMERA vez que se guarda ese trozo (para seguir con el siguiente). */
-    @Synchronized fun chunkAccepted(evId: String): Item? {
+    /** Un relé guardó ese trozo. Devuelve su archivo si es la PRIMERA vez que se guarda ese trozo (para seguir con el siguiente).
+     *  F-75b: solo cuenta en un relé de su puntero. */
+    @Synchronized fun chunkAccepted(evId: String, url: String = ""): Item? {
         if (evId.isEmpty()) return null
-        for (x in items.values) for (c in x.chunks) if (c.id == evId) { if (c.ok) return null; c.ok = true; if (x.chunksLeft() == 0) x.nextAt = 0L; return x }
+        for (x in items.values) for (c in x.chunks) if (c.id == evId) { if (c.ok || (x.rl.isNotEmpty() && url !in x.rl)) return null; c.ok = true; if (x.chunksLeft() == 0) x.nextAt = 0L; return x }
         return null
     }
     /** Archivos con un trozo que ningún relé guardó tras todos los intentos: no pueden salir desde aquí (los manda la app al abrirse). */
@@ -351,6 +359,7 @@ class NetOutbox {
             JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)
                 if (x.big) o.put("big", 1)
+                if (x.rl.isNotEmpty()) o.put("rl", JSONArray(x.rl))
                 if (x.chunks.isNotEmpty()) o.put("ck", JSONArray(x.chunks.map { c -> JSONArray().put(c.id).put(if (c.ok) 1 else 0) }))
             }
         })).toString()
@@ -366,6 +375,7 @@ class NetOutbox {
                 for (i in 0 until a.length()) {
                     val x = a.optJSONObject(i) ?: continue
                     val it = Item(x.optString("id"), x.optString("nx").lowercase(), x.optString("p"), x.optLong("at", t), x.optString("wk"), x.optString("mf"))
+                    it.rl = relesDe(x.optJSONArray("rl"))
                     val ok = x.optLong("ok", 0L)
                     if (ok > 0) { it.okAt = ok; it.tries = 1; it.woke = true; it.nextAt = maxOf(t, ok + RutaCalendario.esperaNet(1, true, rnd())) }
                     // 3281: un archivo: sus trozos se leen de donde se guardaron; si faltan o no cuadran con lo apuntado, no se carga
