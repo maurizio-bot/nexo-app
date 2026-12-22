@@ -189,6 +189,33 @@ export var fenixPurgaMixin = {
     if ((s.accKs || 0) > Math.max(1, (s.oldKs || []).length) && s.accHash) { s.accHash = null; await this._saveState(); }
   },
 
+  // S-15c (los MB: 52,7 y 55,5 MB en un día por Wi-Fi): se guardan hasta medMax de fotos y audios, pero cada guardián acepta nodeMedCap por
+  // contacto y tira lo más viejo: en la prueba diaria decía que le faltaba, se le mandaba otra vez y lo volvía a tirar, todos los días.
+  // A un guardián solo se le cuenta lo que le cabe, lo más nuevo primero; lo demás, a otro que tenga sitio
+  _medCabe(nx, g) {
+    var usa = this.msgs.segs.reduce(function(a, x) { return a + (x.med && x !== g && (x.ts === g.ts || (x.ts > g.ts && x.holders[nx])) ? x.size || 0 : 0); }, 0); // (los de la misma hora, juntos: el guardián no los distingue)
+    return usa + (g.size || 0) <= this.cfg.nodeMedCap;
+  },
+  // Los segmentos por los que se pregunta en una prueba: el guardián mira 500 como mucho; con más, la prueba no cuadraba nunca y se mandaba
+  // todo otra vez cada día. Se turnan: primero los que llevan más tiempo sin probar
+  _segsPrueba(nx) {
+    var hs = this._segsOf(nx), t = function(g) { var h = g.holders[nx]; return Math.max(h.proofAt || 0, h.at || 0); };
+    return hs.length <= 500 ? hs : hs.sort(function(a, b) { return t(a) - t(b); }).slice(0, 500);
+  },
+  // Lo que ya no le cabe (llegó algo más nuevo) deja de contarse como suyo. true si cambió algo
+  _medSobran(nxs) {
+    var self = this, cambio = false;
+    nxs.forEach(function(nx) {
+      var total = 0, corte = -1;
+      self.msgs.segs.filter(function(g) { return g.med && g.holders[nx]; }).sort(function(a, b) { return b.ts - a.ts; }).forEach(function(g) {
+        total += g.size || 0;
+        if (total > self.cfg.nodeMedCap && corte < 0) corte = g.ts;
+      });
+      if (corte >= 0) self.msgs.segs.forEach(function(g) { if (g.med && g.holders[nx] && g.ts <= corte) { delete g.holders[nx]; cambio = true; } });
+    });
+    return cambio;
+  },
+
   // S-15c: segmentos que no abren con ninguna llave (versiones de antes de P-18 soltaban la suya). Sus mensajes no volverían a respaldarse
   // (lastTs ya pasó por ellos): se apunta desde cuándo rehacer (M.rehacer) y qué medios (medDone lleva la hora de su segmento)
   _segMuertos(muertos) {

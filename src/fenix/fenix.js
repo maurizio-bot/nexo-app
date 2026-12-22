@@ -340,8 +340,8 @@ export class Fenix {
         await this._saveState();
       } else if (node.ep !== s.ep) {
         if (devF) await this._put(nx, devF, node);
-      } else if (dev && now - (node.lastPing || 0) > this.cfg.pingMs) {
-        this._ping(nx, dev, node);
+      } else if (now - (node.lastPing || 0) > this.cfg.pingMs) { // S-15c: también por Wi-Fi o internet: solo por Bluetooth, sin enlace se le daba por perdido a los 7 días y se le mandaba todo otra vez
+        this._ping(nx, dev || devF, node);
       }
     }
     await this._fdViejos(s);
@@ -514,10 +514,9 @@ export class Fenix {
 
   _ping(nx, dev, node) {
     var nonce = _hex(_rand(12));
-    this.pings.set(nonce, { nx: nx, idx: node.idx, at: Date.now() });
-    node.lastPing = Date.now();
+    var sg = this._segsPrueba(nx).map(function(g) { return g.id; });
+    this.pings.set(nonce, { nx: nx, idx: node.idx, at: node.lastPing = Date.now(), sgs: sg });
     var pkt = { type: 'fp', n: nonce };
-    var sg = this._segsOf(nx).map(function(g) { return g.id; });
     if (sg.length) pkt.sgs = sg; // fase 2: prueba también de estos segmentos (sgs: «sg» es ahora la firma)
     this._ctlSigned(dev, nx, pkt);
   }
@@ -724,13 +723,13 @@ export class Fenix {
         if (pool.indexOf(nx) < 0 || now - last > cfg.lostMs) { delete g.holders[nx]; changed = true; console.warn('[FENIX] Segmento ' + g.id + ': ' + nx + ' perdido, pasa a otro contacto'); }
       });
       while (Object.keys(g.holders).length < cfg.segCopies) {
-        var cand = pool.filter(function(nx) { return !g.holders[nx]; }).sort(function(a, b) { return (load[a] || 0) - (load[b] || 0); })[0];
+        var cand = pool.filter(function(nx) { return !g.holders[nx] && (!g.med || self._medCabe(nx, g)); }).sort(function(a, b) { return (load[a] || 0) - (load[b] || 0); })[0];
         if (!cand) break;
         g.holders[cand] = { at: now, ok: false };
         load[cand]++; changed = true;
       }
     });
-    if (changed) await this._saveMsgs();
+    if (this._medSobran(el3) || changed) await this._saveMsgs();
     // 3. Entregas y pingeo de los que solo guardan segmentos (los del fragmento de la cuenta ya tienen pingeo)
     var nodes = (this.state && this.state.nodes) || {};
     for (var j = 0; j < el2.length; j++) {
@@ -748,8 +747,8 @@ export class Fenix {
       var hs = this._segsOf(nx);
       if (hs.length && !nodes[nx] && now - Math.max.apply(null, hs.map(function(g) { return g.holders[nx].pingAt || 0; })) > cfg.pingMs) {
         hs.forEach(function(g) { g.holders[nx].pingAt = now; });
-        var nonce = _hex(_rand(12));
-        this.pings.set(nonce, { nx: nx, idx: 0, at: now, segOnly: true });
+        var nonce = _hex(_rand(12)); hs = this._segsPrueba(nx);
+        this.pings.set(nonce, { nx: nx, idx: 0, at: now, segOnly: true, sgs: hs.map(function(g) { return g.id; }) });
         this._ctlSigned(dev, nx, { type: 'fp', n: nonce, sgs: hs.map(function(g) { return g.id; }) });
       }
     }
@@ -832,8 +831,9 @@ export class Fenix {
 
   // Respuesta del pingeo con prueba de segmentos
   async _onSegProof(p, from, ping) {
-    var hs = this._segsOf(from);
-    if (!hs.length || !ping || ping.nx !== from) return;
+    if (!ping || ping.nx !== from) return;
+    var hs = this._segsOf(from).filter(function(g) { return !ping.sgs || ping.sgs.indexOf(g.id) >= 0; }); if (!hs.length) return;
+    if (ping.sgs) hs.sort(function(a, b) { return ping.sgs.indexOf(a.id) - ping.sgs.indexOf(b.id); }); // (en el orden en que se preguntó)
     var miss = Array.isArray(p.sm) ? p.sm.map(String) : [];
     var have = hs.filter(function(g) { return miss.indexOf(g.id) < 0; }), bhs = hs.map(function(g) { return g.bh; });
     var ok = typeof p.sp === 'string' && p.sp === await _sha(p.n + '|' + have.map(function(g) { return g.bh; }).join('|'));

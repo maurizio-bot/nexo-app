@@ -184,7 +184,7 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   delete global.NEXO_FENIX_TEST;
   // M3: más de 500 piezas (muchas notas de voz): el guardián solo mira 500 por prueba; la prueba no cuadraba nunca y se mandaba todo cada día
   d.f.cfg.medMax = d.f.cfg.nodeMedCap = 1e9; G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = 1e9; });
-  for (let i = 0; i < 600; i++) { const m = d.msg('v' + i, clock - 3600000 + i, { content: '', attachmentType: 'audio', attachmentPayload: 'CCCCCCCC', attachmentMeta: { name: i + '.webm', mime: 'audio/webm', size: 6 } }); d.hist[G[0]].push(m); await d.f._newMed(G[0], m); }
+  for (let i = 0; i < 600; i++) { const m = d.msg('v' + i, clock - (700 - i) * 60000, { content: '', attachmentType: 'audio', attachmentPayload: 'CCCCCCCC', attachmentMeta: { name: i + '.webm', mime: 'audio/webm', size: 6 } }); d.hist[G[0]].push(m); await d.f._newMed(G[0], m); }
   for (const g of meds()) for (const nx of G.slice(0, 2)) if (!(g.holders[nx] || {}).ok) { await nodos[nx]._onSeg({ v: 1, k: 'seg', o: ME, id: g.id, ts: g.ts, med: 1, bh: g.bh, blob: files.get(g.ref) }, ME); g.holders[nx] = { at: clock, ok: true, proofAt: clock }; }
   await d.vueltas(24); bytes = 0; await d.vueltas(24 * 9); // más que el plazo de «perdido»
   ok('M3_mas_de_500_piezas_tampoco', meds().length > 600 && bytes === 0, 'bytes=' + bytes + ' medios=' + meds().length);
