@@ -14,28 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.
-- Respaldo Fénix: borrar a un contacto que lo guardaba ya no deja mensajes sin copia.
+- Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.
+- Quien bloqueas ya no puede despertar tu teléfono.
+- Respaldo Fénix: con un solo contacto, te avisa si tu PIN es corto.
 </es-419>
 <it-IT>
-- I video della galleria che pubblichi come stato escono senza posizione né modello del telefono.
-- Backup Fénix: eliminare un contatto che lo custodiva non lascia più messaggi senza copia.
+- Se la chiave di un contatto arriva da internet, i tuoi messaggi aspettano finché tocchi «Accetta e invia» o la rifiuti, anche nei gruppi.
+- Chi blocchi non può più svegliare il tuo telefono.
+- Backup Fénix: con un solo contatto, ti avvisa se il PIN è corto.
 </it-IT>
 <en-US>
-- Gallery videos you post as a status no longer include your location or phone model.
-- Fénix backup: deleting a contact who kept it no longer leaves messages without a copy.
+- If a contact's key arrives over the internet, your messages wait until you tap “Accept and send” or reject it, in groups too.
+- People you block can no longer wake your phone.
+- Fénix backup: with only one contact, it warns you if your PIN is short.
 </en-US>
 <pt-BR>
-- Os vídeos da galeria que você publica como status saem sem a localização nem o modelo do celular.
-- Backup Fénix: apagar um contato que o guardava não deixa mais mensagens sem cópia.
+- Se a chave de um contato chega pela internet, suas mensagens esperam até você tocar em «Aceitar e enviar» ou recusá-la, também em grupos.
+- Quem você bloqueia não consegue mais acordar seu celular.
+- Backup Fénix: com um só contato, avisa se o seu PIN é curto.
 </pt-BR>
 <fr-FR>
-- Les vidéos de la galerie publiées en statut partent sans votre position ni le modèle du téléphone.
-- Sauvegarde Fénix : supprimer un contact qui la gardait ne laisse plus de messages sans copie.
+- Si la clé d'un contact arrive par internet, vos messages attendent que vous touchiez « Accepter et envoyer » ou la refusiez, aussi en groupe.
+- Une personne bloquée ne peut plus réveiller votre téléphone.
+- Sauvegarde Fénix : avec un seul contact, elle vous avertit si votre PIN est court.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3640 (22-12-2026)
+- Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.
+- Respaldo Fénix: borrar a un contacto que lo guardaba ya no deja mensajes sin copia.
 
 ### APK 3636 (22-12-2026)
 - Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.

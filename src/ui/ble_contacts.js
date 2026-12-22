@@ -99,7 +99,8 @@ export const BLE_CONTACT_METHODS = {
         // H3 (07-11): una clave que llega «de oídas» (tarjeta compartida o cartas de un grupo, sharedBy≠null) entra SIN
         // VERIFICAR: se usa igual (no rompe «compartir contacto»), pero queda marcada pkHearsay para avisar en el banner y
         // empujar a comparar el número de seguridad. Se confirma sola cuando el propio contacto conecta directo (_noteSenderKey).
-        if (!cur.publicKey && c && typeof c.publicKey === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(c.publicKey)) { cur.publicKey = c.publicKey; if (_normId(sharedBy)) cur.pkHearsay = 1; keyFilled = true; }
+        if (!cur.publicKey && c && typeof c.publicKey === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(c.publicKey) && c.publicKey !== cur.rejectedKey) { // S-7: la que la persona rechazó no vuelve en una tarjeta
+          cur.publicKey = c.publicKey; if (_normId(sharedBy)) cur.pkHearsay = 1; keyFilled = true; }
         // Auditoría 23-11 (G-K1): llega OTRA clave «de oídas» distinta de la «de oídas» que ya tenía: una de las dos es falsa (alguien la
         // plantó en una tarjeta o un grupo). No se cambia ninguna; se marca el conflicto y los estados de grupo firmados por él no se
         // aceptan con esa clave hasta comparar el número de seguridad o conectar directo.

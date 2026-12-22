@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "PIN має містити від 8 до 12 цифр",
   fx3_pin_weak: "Оберіть PIN, який важче вгадати (без послідовностей і повторюваних цифр)",
   fx3_pin_guess: "Цей PIN схожий на дату або дуже поширену комбінацію: його легко вгадати. Радимо змінити його, але рішення за вами.",
+  fx3_pin_short: "З одним контактом PIN із 10 і більше цифр захищає акаунт значно краще: якщо хтось отримає те, що зберігає ваш контакт, підібрати PIN буде у 100 разів важче. Радимо зробити його довшим, але вирішуєте ви.",
+  fx3_pin_short_g: "PIN із 10 і більше цифр захищає акаунт значно краще: підібрати його буде у 100 разів важче. Радимо зробити його довшим, але вирішуєте ви.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "Збережене раніше на цьому телефоні стане нечитабельним назавжди (воно відкладається окремо й саме не видаляється). Почати спочатку?",
   chat_late: "Надійшло із запізненням",
   envio_no_entregado: "Не доставлено",
+  chat_accept_net_key: "Прийняти й надіслати",
 };

@@ -292,12 +292,13 @@ export const BLE_KEY_METHODS = {
     // se pisa con la de internet (la directa vale más)
     if (c.rejectedKey === pk || (c.pendingKey && !c.pendingKv)) return false;
     if (!c.publicKey) {
-      c.publicKey = pk; c.pkHearsay = 1; c.kv = 'net';
+      // S-7 (21-12, dueño: «decide el código»): queda EN ESPERA (netHold): lo pendiente no sale cifrado para una clave sin verificar
+      // hasta que la persona la acepta en el chat («Aceptar y enviar», acceptNetKey) o verifica el número (setContactVerified)
+      c.publicKey = pk; c.pkHearsay = 1; c.kv = 'net'; c.netHold = 1;
       this._noteIdKey(nx, pk);
-      console.log('[E2E] Clave de ' + nx + ' guardada por internet (sin verificar)');
+      console.log('[E2E] Clave de ' + nx + ' guardada por internet (sin verificar, en espera de aceptar)');
       _saveBLEContacts(contacts);
       _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, net: true });
-      this._kxGot(nx);
       return true;
     }
     if (c.pendingKey !== pk) {
@@ -347,6 +348,7 @@ export const BLE_KEY_METHODS = {
       return true;
     }
     if (!c.publicKey) {
+      if (c.rejectedKey === pk) return false; // S-7: la persona la rechazó (rejectNetKey)
       c.publicKey = pk;
       this._noteIdKey(nx, pk);
       console.log('[E2E] Clave de ' + nx + ' guardada');
@@ -581,6 +583,44 @@ export const BLE_KEY_METHODS = {
     this._kxWait.set(nx, w0); return w0.until;
   },
   // P6c: llegó su clave o su paquete (el hecho): fuera la espera del pedido de clave y lo pendiente sale ya, una vez (no por un reloj)
+  // S-7: la persona acepta en el chat la clave que llegó por internet: se envía lo pendiente (sigue «sin verificar» hasta comparar el número)
+  acceptNetKey(nexoId) {
+    var nx = _normId(nexoId), contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c) return false;
+    if (c.netRej && c.rejectedKey && !c.publicKey) { // la había rechazado y se arrepintió: vuelve, sin verificar
+      c.publicKey = c.rejectedKey; c.pkHearsay = 1; c.kv = 'net';
+      delete c.rejectedKey;
+      this._noteIdKey(nx, c.publicKey);
+    } else if (!c.netHold) return false;
+    delete c.netHold; delete c.netRej;
+    _saveBLEContacts(contacts);
+    _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, net: true });
+    this._netHoldOff(nx);
+    return true;
+  },
+  // S-7: se acabó la espera (aceptada, verificada o agregada de cerca): lo pendiente sale ya, una vez
+  _netHoldOff(nx) {
+    // lo que llegó con esa clave mientras estuvo rechazada; con OTRA clave aún sin aceptar no se suelta nada (podría ser de un impostor)
+    var otra = _getBLEContacts().some(function(c) { return c.pendingKey && _normId(c.nexoId || c.deviceUUID) === nx; });
+    var held = otra ? [] : (this._held || []).filter(function(h) { return h.nx === nx; });
+    if (held.length) { this._held = this._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
+    if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0);
+  },
+  // S-7: la persona rechaza la clave que llegó por internet: se quita y no vuelve por internet ni por un kx cualquiera (sí al agregarlo de cerca)
+  rejectNetKey(nexoId) {
+    var nx = _normId(nexoId), contacts = _getBLEContacts();
+    var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c || !c.netHold || !c.publicKey) return false;
+    var pk = c.publicKey;
+    c.rejectedKey = pk; c.netRej = 1;
+    delete c.publicKey; delete c.netHold; delete c.pkHearsay; delete c.pkConflict; delete c.kv; delete c.idk; delete c.proto; delete c.proto2At; delete c.verified;
+    _saveBLEContacts(contacts);
+    ratchetForget(nx, pk).catch(function() {});
+    console.warn('[E2E] Clave de ' + nx + ' llegada por internet: rechazada por el usuario');
+    _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, rejected: true });
+    return true;
+  },
   _kxGot(nexoId) {
     var nx = _normId(nexoId), w = nx && this._kxWait && this._kxWait.get(nx);
     if (!w) return;
@@ -644,9 +684,10 @@ export const BLE_KEY_METHODS = {
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey || c.pendingKey) return false;
-    if (on) { c.verified = c.publicKey; delete c.kv; delete c.pkHearsay; delete c.pkConflict; delete c.mergeUnverified; delete c.feConflict; delete c.feWarn; } else delete c.verified; // 3148: y los avisos de Fénix Entorno // 3135: y la de «unido por el nombre» // H3: verificar el número de seguridad confirma la clave «de oídas»
+    if (on) { var hold = !!c.netHold; delete c.netHold; c.verified = c.publicKey; delete c.kv; delete c.pkHearsay; delete c.pkConflict; delete c.mergeUnverified; delete c.feConflict; delete c.feWarn; } else delete c.verified; // 3148: y los avisos de Fénix Entorno // 3135: y la de «unido por el nombre» // H3: verificar el número de seguridad confirma la clave «de oídas»
     _saveBLEContacts(contacts);
     _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, verified: !!on });
+    if (on && hold) this._netHoldOff(nx); // S-7: verificada = se suelta lo pendiente
     return true;
   },
 
@@ -665,7 +706,7 @@ export const BLE_KEY_METHODS = {
     c.keyAcceptedAt = Date.now();
     // Identidad nueva: protocolo, verificación y paquete de claves empiezan de cero
     var pb = c.pendingBundle;
-    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; delete c.kv; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
+    delete c.pendingBundle; delete c.proto; delete c.proto2At; delete c.verified; delete c.pkHearsay; delete c.pkConflict; delete c.netHold; delete c.kv; // H3: la clave nueva aceptada llegó directa del contacto (ya no es «de oídas»)
     // Ya anunció el protocolo 2 con esta clave: desde ya (lo pendiente no debe salir con el 1)
     if (pb && pb.ik === c.publicKey) { c.proto = 2; c.proto2At = Date.now(); }
     delete c.idk;

@@ -305,14 +305,32 @@ function installFetchSpy(win) {
   sendText(A, 'tercero: despierta a B con su boleto');
   await waitFor(() => calls.slice(nW2).some((c) => c.body && c.body.to === tkB), 15000);
   r.toque_con_boleto = calls.slice(nW2).some((c) => c.body && c.body.to === tkB) && !calls.slice(nW2).some((c) => c.body && (c.body.to === S2 || c.body.to === TOKB));
+  // S-10: al BLOQUEAR, su boleto se retira igual (antes solo al borrar: el bloqueado seguía pudiendo despertar el teléfono); mientras está
+  // bloqueado no recibe otro, y al desbloquear recibe uno nuevo que sí vale
+  const storeQ = new Map(), stQ = { get: async (k) => storeQ.get(k), put: async (k, v) => { storeQ.set(k, v); } };
+  const nQ = callsB.length;
+  const caja = B.win.bleInterface._outboxPk || (B.win.bleInterface._outboxPk = new Map()); caja.set('msg_s10', { id: 'msg_s10', nx: idA, p: 'x', mf: tkB });
+  B.win.__nexoBlock.set(idA, true);
+  await waitFor(() => callsB.slice(nQ).some((c) => c.body && c.body.revoke), 10000);
+  const rq = (callsB.slice(nQ).find((c) => c.body && c.body.revoke) || {}).body || {};
+  const macQ = rq.revoke === S2 && rq.cid === abierto.cid && rq.ep === 1 && rq.m === await W.revokeMac(K2, rq.cid, 1);
+  if (macQ) await W.guardOp(stQ, { op: 'revoke', cid: rq.cid, ep: rq.ep });
+  r.bloquear_retira_boleto = macQ && (await W.guardOp(stQ, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false;
+  await netB._wakeTicketWarm(idA);
+  r.bandeja_sin_boleto_retirado = !caja.has('msg_s10');
+  r.bloqueado_sin_boleto_nuevo = !netB._helloFields({}, idA).f;
+  B.win.__nexoBlock.set(idA, false);
+  await netB._wakeTicketWarm(idA);
+  const tkN = await W.openTicket(wenv, netB._helloFields({}, idA).f || '');
+  r.desbloqueado_boleto_nuevo_vale = !!tkN && tkN.ep === 1 && (await W.guardOp(stQ, { kind: 'wake', cid: tkN.cid, ep: tkN.ep })).ok !== false;
   const nR = callsB.length;
   B.win.bleInterface.removeContact(idA, 'prueba SEG-1');
   await waitFor(() => callsB.slice(nR).some((c) => c.body && c.body.revoke), 10000);
   const rv = (callsB.slice(nR).find((c) => c.body && c.body.revoke) || {}).body || {};
   const store = new Map(), st = { get: async (k) => store.get(k), put: async (k, v) => { store.set(k, v); } };
-  const macOk = rv.revoke === S2 && rv.cid === abierto.cid && rv.ep === 1 && rv.m === await W.revokeMac(K2, rv.cid, 1);
+  const macOk = rv.revoke === S2 && rv.cid === abierto.cid && rv.ep === 2 && rv.m === await W.revokeMac(K2, rv.cid, 2);
   if (macOk) await W.guardOp(st, { op: 'revoke', cid: rv.cid, ep: rv.ep });
-  r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 0 })).ok === false && netB._wakeEp(idA) === 1;
+  r.borrar_retira_boleto = macOk && (await W.guardOp(st, { kind: 'wake', cid: abierto.cid, ep: 1 })).ok === false && netB._wakeEp(idA) === 2;
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar|TypeError|undefined is not/.test(l)).slice(0, 4);
   const ok = r.S11_token_nuevo_no_espera_6h && r.S11_tope_20s_reintenta && r.S11_caido_no_marca && r.S11_reintenta_hasta_2xx && r.S11_tras_2xx_no_repite && r.A_tiene_su_token && r.B_tiene_su_token && r.intercambio_token_s !== null &&
     r.S11_sin_sello_fcmToken_vacio && r.S11_crudo_no_se_comparte && r.A_conoce_sello_de_B && r.B_conoce_sello_de_A && r.sello_de_B_guardado &&
@@ -324,6 +342,7 @@ function installFetchSpy(win) {
     r.lastSeen_acotado_a_ahora && r.frame_enorme_no_procesado &&
     r.sello_pedido_una_vez && r.sello_adoptado_s !== null && r.A_recibe_sello_s !== null && r.toque_con_sello &&
     r.A_recibe_boleto_s !== null && r.boleto_abre_al_token_de_B && r.presencia_sin_sello_general && r.toque_con_boleto && r.borrar_retira_boleto &&
+    r.bloquear_retira_boleto && r.bandeja_sin_boleto_retirado && r.bloqueado_sin_boleto_nuevo && r.desbloqueado_boleto_nuevo_vale &&
     !r.errores.length;
   r.resultado = ok ? 'OK' : 'FAIL';
   console.log('FCMWAKE ' + JSON.stringify(r));

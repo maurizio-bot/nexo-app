@@ -88,9 +88,9 @@ export function _handleShareContacts() {
       cb.checked = !!chosen[id];
       cb.onchange = function() {
         if (cb.checked) {
-          chosen[id] = { nexoId: id.toUpperCase(), name: c.name || '', publicKey: c.publicKey || '' };
+          chosen[id] = { nexoId: id.toUpperCase(), name: c.name || '', publicKey: (c.netHold ? '' : c.publicKey) || '' }; // S-7: sin la clave que yo no he aceptado
           // v9.9.41: su paquete de claves del protocolo 2 (si es de su clave aceptada)
-          var b2 = c.publicKey && !c.pendingKey ? ratchetPeerBundle(id) : null;
+          var b2 = c.publicKey && !c.pendingKey && !c.netHold ? ratchetPeerBundle(id) : null;
           if (b2 && b2.ik === c.publicKey) chosen[id].b2 = b2;
           if (c.ss && c.publicKey && !c.pendingKey) chosen[id].ss = 1; // v9.9.49: entiende el remitente sellado
           if (c.nt && c.publicKey && !c.pendingKey) chosen[id].nt = 1; // v9.9.51: e internet por relés

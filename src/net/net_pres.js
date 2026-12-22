@@ -7,6 +7,7 @@ import { p256 } from '@noble/curves/nist.js';
 import { e2eSign } from '../vault/e2e_crypto.js';
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): tras el corte del protocolo 1, presencia solo firmada
 import { isBlocked } from '../ui/bloqueo.js';
+import { _netHeldNx } from '../ui/ble_helpers.js';
 // Métodos de NetLink: AVISO DE PRESENCIA (docs/PRESENCIA_RELES.md, aprobado por el dueño 06-12; diag. S24 3229: 465 saludos/h de un
 // teléfono, relés «too many gift wraps», textos 173 s «en espera»). Antes «estoy en línea» era UN saludo por contacto (a todos al
 // volver, cada minuto a los en línea y contestando cada saludo): los sobres crecían con la lista. Ahora es UN aviso por persona:
@@ -64,7 +65,7 @@ export const netPres = {
       body.pv = 1; body.pi = 1; // SEG-2: «mis avisos de presencia van firmados» (solo en sobres de pareja: no se puede falsificar)
       var theirs = st.peerPres && st.peerPres[nx];
       if (theirs) body.hp = _kid(_unb64(theirs));
-      if (hello || sent[nx] !== k.kid) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
+      if ((hello || sent[nx] !== k.kid) && !_netHeldNx(nx)) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
     } catch (e) {}
   },
   // Lo de presencia que llega en un sobre de a uno (de _deliver)
@@ -172,6 +173,14 @@ export const netPres = {
       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
+    });
+    // S-10: al bloquear, su boleto del toque se retira igual que al borrar (seguía pudiendo despertar este teléfono); al desbloquear recibe otro
+    window.addEventListener('nexo:block', function(e) {
+      var d = (e && e.detail) || {};
+      if (!d.blocked || typeof self.wakeRevoke !== 'function') return;
+      try { self.wakeRevoke(d.id); } catch (eB) {}
+      var pk = self.ble && self.ble._outboxPk; // lo ya preparado para él llevaba el boleto retirado: se prepara de nuevo si se desbloquea
+      if (pk && typeof pk.forEach === 'function') pk.forEach(function(it, id) { if (it && _nid(it.nx) === _nid(d.id)) pk.delete(id); });
     });
   },
   // Del latido: a la vista, uno cada 100 s

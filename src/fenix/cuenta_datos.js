@@ -19,7 +19,8 @@ var NAME_FILE = 'nexo_display_name.json';
 /** Los contactos de la cuenta, como van en la copia (Fénix y la copia del teléfono): ordenados por NEXO ID. */
 export function cuentaContactos(list) {
   return (list || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); }).map(function(c) {
-    return { nexoId: _nid(c.nexoId || c.deviceUUID), name: c.name || '', publicKey: c.publicKey || '', proto: c.proto || 0,
+    // S-7: una clave de internet aún sin aceptar no se guarda (al recuperar volvería como aceptada): se pide otra vez
+    return { nexoId: _nid(c.nexoId || c.deviceUUID), name: c.name || '', publicKey: (c.netHold ? '' : c.publicKey) || '', proto: (c.netHold ? 0 : c.proto) || 0,
       proto2At: c.proto2At || 0, fx: c.fx || 0, verified: c.verified || null, addedAt: c.addedAt || 0, rid: _ridDe(c) };
   }).sort(function(a, b) { return a.nexoId < b.nexoId ? -1 : 1; });
 }
