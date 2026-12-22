@@ -82,12 +82,13 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
 
     /** Estado actual (cacheado por fecha+tamaño de los dos archivos). Lanza IOException si el Keystore no responde (falla cerrado). */
     fun vista(): Triple<Datos, Estado, Long> {
-        val key = keyProvider() ?: throw IOException("cifrado no disponible")
+        var key = keyProvider() ?: throw IOException("cifrado no disponible")
         val fi = firma()
         cache?.let { if (it.firma == fi) return Triple(it.datos, it.estado, it.ancla) }
         val anclas = try { book().anclas() } catch (e: Throwable) { throw IOException("REPOSO ancla ilegible: ${e.javaClass.simpleName}") }
         val ancla = anclas.maxOrNull() ?: 0L
-        val p = abrir(key, NOMBRE); val b = abrir(key, BAK)
+        var p = abrir(key, NOMBRE); var b = abrir(key, BAK)
+        if (p == null || b == null) keyProvider()?.let { k2 -> if (k2 !== key) { key = k2; p = abrir(key, NOMBRE); b = abrir(key, BAK) } } // V-2b: cambió la clave entre medias
         // r2 punto 2 + validador v1 (13:10): con DOS o más alias vivos hubo una caída entre crear el alias G' y publicar G' (el viejo aún no
         // se soltó): vale G ≥ el segundo mayor (el manifiesto puede ir varias escrituras no críticas por delante del alias viejo). Con UNO
         // solo, G ≥ ancla; menos es un manifiesto restaurado (rollback).
@@ -121,6 +122,11 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
     private fun <T> cerrado(bloque: () -> T): T = synchronized(AtRestStore.fileLock(File(dir, CERROJO))) {
         RandomAccessFile(File(dir, CERROJO), "rw").use { raf -> raf.channel.lock().use { bloque() } }
     }
+
+    /** V-2b: nada escribe ni borra mientras corre [f]. */
+    fun parado(f: () -> Unit) = cerrado { f() }
+    /** V-2b: las DOS copias se abren con [k] (la clave que va a quedar sola). */
+    fun comprobar(k: SecretKey) { for (n in listOf(NOMBRE, BAK)) if (abrir(k, n) == null) throw IOException("manifiesto: una copia no abre con la clave nueva") }
 
     private fun escribible(): Pair<Datos, Long> {
         cache = null

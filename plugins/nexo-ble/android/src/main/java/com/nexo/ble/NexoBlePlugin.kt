@@ -649,7 +649,7 @@ class NexoBlePlugin : Plugin() {
     // Clave de datos (AES-256) aleatoria, guardada envuelta (AES-GCM) con una clave del Android Keystore que no
     // sale del chip; en memoria solo mientras la app corre. Sin requisito de huella: los mensajes deben poder
     // guardarse con la app bloqueada o en segundo plano.
-    @Volatile internal var atRestKey: SecretKey? = null
+    // V-2b: la clave en memoria es solo la de AtRestKey (una copia aquí seguiría siendo la vieja tras un cambio de clave)
     // Seguridad 07-12: antes un fallo dejaba la clave «no disponible» para TODO el proceso (y se guardaba en claro). Ahora se reintenta
     // pasado AT_REST_RETRY_MS (un Keystore que tarda tras reiniciar el teléfono vuelve solo) y, mientras, no se escribe en claro.
     @Volatile internal var atRestFailedAt = 0L
@@ -671,12 +671,11 @@ class NexoBlePlugin : Plugin() {
 
     @Synchronized
     internal fun atRestDataKey(): SecretKey? {
-        atRestKey?.let { return it }
+        AtRestKey.enMemoria()?.let { atRestFailedAt = 0L; atRestPerdida = false; return it }
         if (atRestFailedAt != 0L && System.currentTimeMillis() - atRestFailedAt < AT_REST_RETRY_MS) return null
         // 3192: la clave en sí la da AtRestKey (movida tal cual desde aquí; también la usa la escucha de internet sin la app)
         return try {
             val key = AtRestKey.get(context, create = true) ?: throw Exception("sin clave")
-            atRestKey = key
             if (atRestFailedAt != 0L) remLog("INFO", "AT_REST", "Clave de cifrado en reposo disponible otra vez")
             atRestFailedAt = 0L; atRestPerdida = false
             key
@@ -702,7 +701,7 @@ class NexoBlePlugin : Plugin() {
     // 07-12 (borrado de cuenta): fuera la clave del cifrado en reposo; lo siguiente que se guarde crea una nueva
     @Synchronized
     internal fun atRestForget() {
-        atRestKey = null; atRestFailedAt = 0L
+        atRestFailedAt = 0L
         AtRestKey.forget(context)
     }
 

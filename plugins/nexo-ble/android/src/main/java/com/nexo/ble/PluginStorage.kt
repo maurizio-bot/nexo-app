@@ -35,6 +35,9 @@ internal fun NexoBlePlugin.atRestStartup(t0: Long) {
     val nunca = if (AtRestKey.everEnabled(context)) "" else " sin_clave_nunca"
     atRestMigration = if (atRestDataKey() != null) "${r.cifrados} archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms); ${r.linea()}" else "sin clave$nunca"
     remLog(if (r.enClaro.isNotEmpty()) "WARN" else "INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible$nunca")
+    // V-2b: después de migrar, en este mismo hilo de fondo; pasando la cuenta a otro teléfono, no
+    if (atRestDataKey() != null && !moveFrozen) { val c = AtRestKey.rotacion(context, atRest()).rotar(System.currentTimeMillis())
+        atRestMigration += "; $c"; remLog(if (c.contains("a medias")) "WARN" else "INFO", "AT_REST", c) }
 }
 
 // S5/I2: un cifrado que no abre (manipulado, de otro archivo, llave desconocida) = «dañado»: se apunta (solo la categoría) y no se borra.
@@ -99,7 +102,7 @@ internal fun NexoBlePlugin.atRestEmpezarDeNuevoImpl(call: PluginCall) {
     synchronized(this) {
         if (!atRestPerdida) { call.reject("no hay DEK perdida"); return }
         val dest = try { AtRestKey.empezarDeNuevo(context, System.currentTimeMillis()) } catch (e: Throwable) { call.reject("no se pudo: ${e.message}"); return }
-        atRestKey = null; atRestFailedAt = 0L; atRestPerdida = false
+        atRestFailedAt = 0L; atRestPerdida = false
         remLog("WARN", "AT_REST", "DEK perdida: el usuario eligió empezar de nuevo; lo viejo quedó apartado en ${dest.name}")
     }
     val ok = atRestDataKey() != null

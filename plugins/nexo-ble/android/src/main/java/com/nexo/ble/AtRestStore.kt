@@ -158,6 +158,11 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             return javax.crypto.spec.SecretKeySpec(hmac(prk, "nexo-at-rest-v2|$cat".toByteArray(Charsets.UTF_8) + byteArrayOf(1)), "AES")
         }
 
+        /** V-2b: qué número de clave escribe [k] y qué clave abre el número [kid] (una SecretKey sola es la 1, como siempre). */
+        fun kidDe(k: SecretKey): Int = (k as? Llavero)?.kid ?: KID.toInt()
+        fun llave(k: SecretKey, kid: Int): SecretKey = (if (k is Llavero) k.de(kid) else k.takeIf { kid == KID.toInt() }) ?: throw LlaveDesconocida(kid)
+        class LlaveDesconocida(kid: Int) : IOException("llave $kid desconocida")
+
         private fun aad2(name: String, kid: Byte) = "NXE2|$name|${kid.toInt() and 0xff}".toByteArray(Charsets.UTF_8)
 
         /** S5 (CAMBIOS del validador 24d8fb7): la ÚNICA forma de armar el almacén fuera de las pruebas. Antes cada proceso (plugin,
@@ -211,10 +216,11 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             val iv = ByteArray(IV_LEN).also { rnd.nextBytes(it) }
             val c = Cipher.getInstance("AES/GCM/NoPadding")
             c.init(Cipher.ENCRYPT_MODE, subKey(dek, categoria(name)), GCMParameterSpec(TAG_BITS, iv))
-            c.updateAAD(aad3(name, KID.toInt(), epoca))
+            val kid = kidDe(dek)
+            c.updateAAD(aad3(name, kid, epoca))
             val ct = c.doFinal(plain)
             val out = ByteArray(V3_HEAD + ct.size)
-            System.arraycopy(MAGIC2, 0, out, 0, 4); out[4] = (KID.toInt() or V3_BIT).toByte()
+            System.arraycopy(MAGIC2, 0, out, 0, 4); out[4] = (kid or V3_BIT).toByte()
             java.nio.ByteBuffer.wrap(out, 5, 8).putLong(epoca)
             System.arraycopy(iv, 0, out, 13, IV_LEN)
             System.arraycopy(ct, 0, out, V3_HEAD, ct.size)
@@ -222,10 +228,9 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         }
         fun decryptV3(dek: SecretKey, name: String, data: ByteArray): ByteArray {
             if (!isV3(data)) throw IOException("no es NXE3")
-            val kid = data[4].toInt() and 0x7f
-            if (kid != KID.toInt()) throw IOException("llave $kid desconocida")
+            val kid = data[4].toInt() and 0x7f; val k = llave(dek, kid)
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, subKey(dek, categoria(name)), GCMParameterSpec(TAG_BITS, data, 13, IV_LEN))
+            c.init(Cipher.DECRYPT_MODE, subKey(k, categoria(name)), GCMParameterSpec(TAG_BITS, data, 13, IV_LEN))
             c.updateAAD(aad3(name, kid, epocaDe(data)))
             return c.doFinal(data, V3_HEAD, data.size - V3_HEAD)
         }
@@ -235,7 +240,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             val kid = data[4]
             if (kid != KID) throw IOException("llave $kid desconocida")
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, subKey(dek, categoria(name)), GCMParameterSpec(TAG_BITS, data, 5, IV_LEN))
+            c.init(Cipher.DECRYPT_MODE, subKey(llave(dek, KID.toInt()), categoria(name)), GCMParameterSpec(TAG_BITS, data, 5, IV_LEN))
             c.updateAAD(aad2(name, kid))
             return c.doFinal(data, V2_HEAD, data.size - V2_HEAD)
         }
@@ -257,7 +262,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         fun decrypt(key: SecretKey, data: ByteArray): ByteArray {
             if (!isV1(data)) throw IOException("no es un archivo cifrado")
             val c = Cipher.getInstance("AES/GCM/NoPadding")
-            c.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, data, MAGIC.size, IV_LEN))
+            c.init(Cipher.DECRYPT_MODE, llave(key, KID.toInt()), GCMParameterSpec(TAG_BITS, data, MAGIC.size, IV_LEN))
             c.updateAAD(MAGIC)
             return c.doFinal(data, MAGIC.size + IV_LEN, data.size - MAGIC.size - IV_LEN)
         }
@@ -465,7 +470,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 if (key == null && name !in skip) try { onPlain(name) } catch (e: Throwable) { }
             } else {
                 val plano = text.toByteArray(Charsets.UTF_8)
-                manifiesto.escribir(name, critico(name)) { e -> writeAtomic(f, encryptV3(key, name, plano, e)) }
+                manifiesto.escribir(name, critico(name)) { e -> writeAtomic(f, encryptV3(claveYa(), name, plano, e)) } // V-2b: la clave, dentro del cerrojo
             }
         }
     }
@@ -503,6 +508,10 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("$name en NXE2 con la marca v3 o en el manifiesto: vuelta atrás, no se lee") }
         val key = keyProvider() ?: throw IOException("cifrado no disponible")
         val texto = try { String(if (isV3(b)) decryptV3(key, name, b) else if (isV2(b)) decryptV2(key, name, b) else decrypt(key, b), Charsets.UTF_8) }
+        catch (e: LlaveDesconocida) {
+            // V-2b: el cambio de clave acabó entre leer el archivo y pedir la clave: en disco ya está con la nueva
+            if (reintento && !synchronized(lockFor(f)) { if (f.exists()) f.readBytes() else ByteArray(0) }.contentEquals(b)) return leer(name, false)
+            try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: ${e.message}") }
         catch (e: Exception) { try { onDamaged(name) } catch (x: Throwable) { }; throw IOException("no se pudo descifrar $name: ${e.message}") }
         if (isV3(b)) {
             // S4: época menor que la del manifiesto = archivo viejo copiado encima («manipulado», como un tag malo); +1 = caída a medias
@@ -630,7 +639,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                     val b = f.readBytes()
                     if (!isV2(b)) return@synchronized
                     val plano = decryptV2(key, f.name, b)
-                    manifiesto.escribir(f.name, critico(f.name)) { e -> writeAtomic(f, encryptV3(key, f.name, plano, e)) }
+                    manifiesto.escribir(f.name, critico(f.name)) { e -> writeAtomic(f, encryptV3(claveYa(), f.name, plano, e)) }
                     nxe3++
                 }
             } catch (t: Throwable) { nxe2++; causas.add("NXE3: " + t.javaClass.simpleName + (t.message?.let { ": " + it.take(40) } ?: "")) }
@@ -650,6 +659,68 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
         // (n == 0 y v2 desde el principio: lo que esta vuelta pasó de NXE1 a NXE2 aún no es NXE3; sube en la siguiente)
         if (!v3 && v2 && v2Ya && n == 0 && cerradoYa && enClaro.isEmpty() && nxe1 == 0 && nxe2 == 0 && mf == AtRestManifiesto.Estado.OK) try { book.setV3() } catch (e: Throwable) { causas.add("marca v3: no se pudo poner") }
         return Resultado(n, enClaro, causas, huerfanos, cerradoYa, v2Ya, nxe1, cuarentena, try { book.v3() } catch (e: Throwable) { false }, nxe2, nxe3, mf.name.lowercase())
+    }
+
+    private fun claveYa(): SecretKey = keyProvider() ?: throw IOException("cifrado no disponible")
+
+    // ===== V-2b: cambio de la clave de datos (AtRestRotacion) =====
+    private fun kidDeCabeza(h: ByteArray): Int = if (isV3(h)) h[4].toInt() and 0x7f else -1
+    /** Todo lo cifrado de la carpeta (menos el manifiesto y lo apartado) y lo que el manifiesto da por vivo; lo primero, las claves. */
+    internal fun cifrados(): List<String> {
+        val s = LinkedHashSet<String>()
+        (dir.listFiles() ?: throw IOException("carpeta ilegible")).filter { it.isFile && tmpBase(it.name) == null && !it.name.endsWith(CUARENTENA) && !it.name.startsWith(AtRestManifiesto.NOMBRE) }
+            .forEach { f -> val h = readHead(f); if (h.size >= 4 && (h.copyOf(4).contentEquals(MAGIC) || h.copyOf(4).contentEquals(MAGIC2))) s.add(f.name) }
+        manifiesto.vista().first.f.forEach { (n, e) -> if (e > 0 && n !in s && file(n).exists()) s.add(n) }
+        return s.sortedBy { if (critico(it)) 0 else 1 }
+    }
+    /** ¿Se puede empezar? null = sí; si no, por qué. Todo tiene que estar en NXE3 y abrirse con la clave de ahora. */
+    internal fun listaParaCambio(): String? {
+        if (!book.v3()) return "sin marca v3"
+        if (manifiesto.estado() != AtRestManifiesto.Estado.OK) return "manifiesto"
+        return try { comprobarTodo(null); null } catch (e: Throwable) { e.javaClass.simpleName + ": " + (e.message ?: "").take(40) }
+    }
+    /** Pasa [name] a la clave vigente. true = se volvió a escribir; false = ya iba con ella o ya no está. Lo nuevo se comprueba ANTES de poner. */
+    internal fun recifrar(name: String): Boolean {
+        val f = file(name)
+        return synchronized(lockFor(f)) {
+            if (!f.exists() || kidDeCabeza(readHead(f)) == kidDe(claveYa())) return@synchronized false
+            if (libre() < f.length() * 2 + (1L shl 20)) throw IOException("sin espacio")
+            val plano = abrirV3(claveYa(), f)
+            manifiesto.escribir(name, critico(name)) { e ->
+                val k = claveYa(); val b = encryptV3(k, name, plano, e)
+                if (!decryptV3((k as? Llavero)?.sola() ?: k, name, b).contentEquals(plano)) throw IOException("comprobación fallida")
+                writeAtomic(f, b); syncDir(f.parentFile)
+            }
+            true
+        }
+    }
+    private fun abrirV3(k: SecretKey, f: File): ByteArray {
+        val name = f.relativeTo(dir).path; val b = f.readBytes(); val p = decryptV3(k, name, b)
+        if (manifiesto.veredicto(name, epocaDe(b)) == AtRestManifiesto.Veredicto.VIEJO) throw IOException("época vieja")
+        return p
+    }
+    /** El manifiesto (las dos copias) y la prueba de la clave (KCV), con la vigente. */
+    internal fun manifiestoConLaVigente() = guardarKcv(kcv(claveYa()))
+    internal fun conEscriturasParadas(f: () -> Unit) = manifiesto.parado(f)
+    private fun huella(f: File): String = java.nio.file.Files.readAttributes(f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).let { "${it.fileKey()}:${it.lastModifiedTime()}:${it.size()}" }
+    /** Abre todo SOLO con la clave vigente (lanza si algo no abre). Con [antes], lo que no cambió desde entonces no se vuelve a abrir. */
+    internal fun comprobarTodo(antes: AtRestRotacion.Visto?): AtRestRotacion.Visto {
+        val k0 = claveYa(); val k = (k0 as? Llavero)?.sola() ?: k0; val kid = kidDe(k); val m = HashMap<String, String>()
+        if (antes != null && antes.kid != kid) throw IOException("otra clave")
+        for (n in cifrados()) {
+            // Sin el cerrojo del archivo: con las escrituras paradas, quien escribe lo tiene y espera al del manifiesto (se bloquearían). Cada
+            // archivo se cambia por renombrado: si cambia entre la huella y la lectura, la huella ya no coincide y se vuelve a abrir.
+            val f = file(n); var intento = 0
+            while (f.exists()) {
+                try {
+                    val h = huella(f)
+                    if (antes == null || antes.huellas[n] != h) abrirV3(k, f)
+                    m[n] = h; break
+                } catch (e: Exception) { if (++intento >= 3) { if (f.exists()) throw e else break }; Thread.sleep(20L * intento) } // lo estaban escribiendo o borrando
+            }
+        }
+        manifiesto.comprobar(k)
+        return AtRestRotacion.Visto(kid, m)
     }
 
     private fun leerKcv(): String? = manifiesto.kcv() ?: leerKcvArchivo()
@@ -689,7 +760,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     private fun transcode(key: SecretKey, src: File, dst: File, fromV1: Boolean): ByteArray {
         val iv = ByteArray(IV_LEN).also { rnd.nextBytes(it) }
         val enc = Cipher.getInstance("AES/GCM/NoPadding")
-        enc.init(Cipher.ENCRYPT_MODE, subKey(key, categoria(src.name)), GCMParameterSpec(TAG_BITS, iv))
+        enc.init(Cipher.ENCRYPT_MODE, subKey(llave(key, KID.toInt()), categoria(src.name)), GCMParameterSpec(TAG_BITS, iv))
         enc.updateAAD(aad2(src.name, KID))
         val md = sha256()
         val buf = ByteArray(65536)
@@ -699,7 +770,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
                 val head = ByteArray(MAGIC.size + IV_LEN); var k = 0
                 while (k < head.size) { val r = inp.read(head, k, head.size - k); if (r < 0) throw IOException("corto"); k += r }
                 if (!isV1(head)) throw IOException("no es NXE1")
-                dec = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, head, MAGIC.size, IV_LEN)); updateAAD(MAGIC) }
+                dec = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, llave(key, KID.toInt()), GCMParameterSpec(TAG_BITS, head, MAGIC.size, IV_LEN)); updateAAD(MAGIC) }
             }
             java.io.FileOutputStream(dst).use { out ->
                 out.write(MAGIC2); out.write(byteArrayOf(KID)); out.write(iv)
@@ -727,7 +798,7 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
             var n = 0
             while (n < head.size) { val r = inp.read(head, n, head.size - n); if (r < 0) throw IOException("corto"); n += r }
             if (!isV2(head) || head[4] != KID) throw IOException("no es NXE2")
-            c.init(Cipher.DECRYPT_MODE, subKey(key, categoria(name)), GCMParameterSpec(TAG_BITS, head, 5, IV_LEN))
+            c.init(Cipher.DECRYPT_MODE, subKey(llave(key, KID.toInt()), categoria(name)), GCMParameterSpec(TAG_BITS, head, 5, IV_LEN))
             c.updateAAD(aad2(name, KID))
             while (true) {
                 val r = inp.read(buf); if (r < 0) break
