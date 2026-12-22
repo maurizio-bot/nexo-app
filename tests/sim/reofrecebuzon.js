@@ -153,6 +153,8 @@ const MIN = 60000;
   for (let i = 0; i < W.length; i++) { sendViejo(A, W[i], (20 - i) * MIN); await sleep(1200); }
   c2.viejos_una_palomita_s = await waitFor(() => todos(W, async (t) => (await estado(t)) === 'sent'), 30000);
   await sleep(9000);
+  adelanta(A, 3 * MIN); adelanta(B, 3 * MIN); // A deja de ver a B en línea: al volver, su saludo gasta el envío «APP»
+  c2.A_lo_ve_ausente_s = await waitFor(() => !enLinea(), 30000);
   online(B);
   c2.B_vuelve_s = await waitFor(enLinea, 90000);
   c2.envio_APP_gastado_s = await waitFor(() => (causas().APP || 0) - app0 >= W.length, 90000);
