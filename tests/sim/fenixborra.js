@@ -81,10 +81,20 @@ const { importSrc } = require('./srcmod');
   let rec = await d.recuperar();
   ok('B0_respaldo_completo_antes', d.faltan(rec).length === 0, 'faltan=' + d.faltan(rec).length + ' ks=' + rec.ks);
   d.red.segs = false;
-  await d.borrar(G[0]); await d.vueltas(2);
+  // Dos que no sean los únicos que guardan un mismo segmento (si lo fueran, no quedaría copia de él hasta la próxima entrega)
+  const par = [[0, 1], [0, 2], [1, 2]].map((x) => x.map((i) => G[i])).find((x) => d.f.msgs.segs.every((g) => Object.keys(g.holders).some((nx) => !x.includes(nx))));
+  ok('B0_pareja', !!par);
+  // los que quedan fallan una prueba (ok = false) pero SÍ tienen sus segmentos
+  for (const g of G.slice(0, 5)) await d.f._onSegProof({ n: 'x', sp: 'mal' }, g, { nx: g });
+  const vieja = JSON.parse(JSON.stringify(d.guarda));
+  await d.borrar(par[0]); await d.vueltas(2);
   rec = await d.recuperar();
   ok('B1_borrado_uno', d.faltan(rec).length === 0, 'faltan=' + d.faltan(rec).length);
-  await d.borrar(G[1]); await d.vueltas(2);
+  // R: uno devuelve el segmento de antes: no cuenta como que ya tiene el re-cifrado
+  const gR = d.f.msgs.segs.find((x) => !x.med), hR = Object.keys(gR.holders).find((nx) => vieja[nx].segs[gR.id]);
+  await d.f._onSegsBack({ o: ME, list: [{ id: gR.id, blob: vieja[hR].segs[gR.id], ts: gR.ts }] }, hR);
+  ok('R1_devuelto_viejo_no_es_el_nuevo', gR.holders[hR].ok === false, JSON.stringify(gR.holders));
+  await d.borrar(par[1]); await d.vueltas(2);
   rec = await d.recuperar();
   ok('B2_borrados_dos_seguidos', d.faltan(rec).length === 0, 'faltan=' + d.faltan(rec).length + ' de 42, segmentos sin abrir=' + rec.sinAbrir);
   d.red.segs = true;
@@ -93,6 +103,12 @@ const { importSrc } = require('./srcmod');
   ok('C1_entregados_abren_todos', d.faltan(rec).length === 0 && rec.sinAbrir === 0, 'faltan=' + d.faltan(rec).length + ' sinAbrir=' + rec.sinAbrir);
   const kf = JSON.parse(files.get(A.KEYS_FILE) || '{}').ks || [];
   ok('C2_suelta_las_viejas', (d.f.state.oldKs || []).length <= 1 && kf.length <= 2 && rec.ks <= 1, JSON.stringify({ estado: (d.f.state.oldKs || []).length, archivo: kf.length, cuenta: rec.ks }));
+
+  // M: datos de la versión de antes con entregas pendientes → al cargar se conservan las llaves hasta entregarlas
+  const m0 = JSON.parse(JSON.stringify(d.f.msgs)), s0 = JSON.parse(JSON.stringify(d.f.state)); delete m0.kvM; s0.oldKs = [nodeCrypto.randomBytes(32).toString('hex')];
+  Object.values(m0.segs[0].holders)[0].ok = false;
+  const fm = F.createFenix(d.ble); fm.roto = {}; fm._fxCargar({ state: { st: 'ok', v: s0 }, msgs: { st: 'ok', v: m0 } }, fm._fxFiles);
+  ok('M1_pendiente_de_antes_conserva_llave', typeof fm._fxNecesarias === 'function' && (await fm._fxNecesarias(s0.oldKs)).length === 1 && fm.state.segPend === true, '');
 
   // ── E: el re-cifrado cae en medio de una entrega ──
   d = await montar(40);
