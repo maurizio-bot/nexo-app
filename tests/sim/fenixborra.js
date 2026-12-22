@@ -189,6 +189,29 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   await d.vueltas(24); bytes = 0; await d.vueltas(24 * 9); // más que el plazo de «perdido»
   ok('M3_mas_de_500_piezas_tampoco', meds().length > 600 && bytes === 0, 'bytes=' + bytes + ' medios=' + meds().length);
 
+  // M4: entre la prueba y su respuesta (por internet puede tardar) sale un medio de la lista y otro se re-cifra: los demás no se reenvían
+  const envM4 = d.f._ctlSigned; let cambia = true;
+  d.f._ctlSigned = (dev, nx, m) => { if (cambia && m && m.type === 'fp') { cambia = false; const l = meds(); d.f.msgs.segs.splice(d.f.msgs.segs.indexOf(l[0]), 1); l[1].bh = 'f'.repeat(64); Object.values(l[1].holders).forEach((h) => { h.ok = false; }); } return envM4(dev, nx, m); };
+  bytes = 0; Object.keys(van).forEach((k) => delete van[k]); await d.vueltas(48); d.f._ctlSigned = envM4;
+  ok('M4_un_cambio_a_mitad_no_reenvia_los_demas', !cambia && Object.keys(van).length <= 1, 'reenviados=' + Object.keys(van).length);
+  // M5: app recién abierta y sin Bluetooth: el saludo de internet (sellado para la pareja) basta para saber que tiene Fénix y seguir probando
+  const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js');
+  global.vaultLoadContacts = () => [{ nexoId: G[0], publicKey: 'pk', proto: 2, fx: 3 }]; global.vaultSaveContacts = () => {};
+  d.f.peers.clear(); d.f.levels.clear();
+  const kb = Object.assign({}, BLE_KEY_METHODS, { fenix: d.f, _noteMediaCaps() {} });
+  kb._noteNetCaps(G[0], 3, '', 0); kb._noteNetCaps(G[4], 3, '', 0);
+  ok('M5_saludo_de_internet_basta', d.f.peers.has(G[0]) && d.f.levels.get(G[0]) === 3 && !d.f.peers.has(G[4]), JSON.stringify([...d.f.peers]));
+  // M6: probar por internet no le quita el turno a la prueba en persona (por Bluetooth: devuelve los intentos del PIN)
+  const fps = []; d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp') fps.push(dev); };
+  d.f.peers.add(G[0]); d.f.peers.add(G[1]); d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = d.f.state.nodes[G[0]].lastPingBt = 0;
+  await d.vueltas(1); const porRed = fps.length;
+  d.f._readyDevice = (nx) => (nx === G[0] ? 'aa:bb:cc:dd:ee:ff' : null); await d.vueltas(1);
+  ok('M6_en_persona_tiene_su_turno', porRed >= 1 && fps.includes('aa:bb:cc:dd:ee:ff'), JSON.stringify(fps));
+  // M7: por internet el guardián no toca la llave del PIN (solo en persona)
+  let toca = 0; const n7 = nodos[G[0]]; n7.oprfNivel = () => 2; n7._opPing = async () => { toca++; return ''; }; n7._ctl = () => {}; n7.store.owners[ME] = { ep: 1, share: 's', bh: 'b' };
+  await n7._onPing({ n: 'x' }, ME, 'net:' + ME); const t7 = toca; await n7._onPing({ n: 'x' }, ME, 'aa:bb:cc:dd:ee:ff');
+  ok('M7_llave_del_pin_solo_en_persona', t7 === 0 && toca === 1, 'red=' + t7 + ' bt=' + toca);
+
   Date.now = realNow;
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
