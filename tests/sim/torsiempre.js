@@ -77,7 +77,14 @@ const WS = require('ws');
   const wf = on.wakeFetch();
   const res = typeof wf === 'function' ? await wf('https://nexo-wake.maurizioamistani.workers.dev', { body: '{"to":"x"}' }) : null;
   r.toque_por_tor = !!res && res.status === 200 && calls.some((c) => c[0] === 'torConnect' && /^https:\/\/nexo-wake/.test(c[1]));
-  const ok = r.apagado_directo && r.apagado_toque_normal && r.espera_sin_directo && r.pide_tor_always && r.por_tor_abre && r.por_tor_torconnect && r.publica_por_tor && r.otro_lo_baja && r.baja_por_tor && r.toque_por_tor;
+  // la casilla se marca con Tor ya en marcha (lo pidió una llamada): el teléfono también se entera (si no, el actualizador y la escucha sin
+  // la app seguían saliendo directos)
+  const dem = mk('nxc0000003', false); dem.tick = async () => dem._torTick(); dem.wifi = true;
+  dem.tor.ready = true; dem.tor.onion = 'abc.onion';
+  const n0 = calls.length;
+  dem.setTor(true); await sleep(50);
+  r.marcada_con_tor_en_marcha = calls.slice(n0).some((c) => c[0] === 'torStart' && c[1].always === true);
+  const ok = r.marcada_con_tor_en_marcha && r.apagado_directo && r.apagado_toque_normal && r.espera_sin_directo && r.pide_tor_always && r.por_tor_abre && r.por_tor_torconnect && r.publica_por_tor && r.otro_lo_baja && r.baja_por_tor && r.toque_por_tor;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('TORSIEMPRE ' + JSON.stringify(r));
   socks.forEach((w) => { try { w.terminate(); } catch (e) {} });

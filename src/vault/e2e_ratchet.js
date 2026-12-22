@@ -692,13 +692,13 @@ export function ratchetResync(nexoId, why) {
 }
 
 // El contacto recuperó su cuenta con Fénix (misma identidad, sesiones perdidas con su teléfono): se borran las
-// sesiones con él; el próximo mensaje empieza una nueva (X3DH) con su paquete de claves
-export function ratchetResetPeer(nexoId, ik) {
+// sesiones con él (con antesDe, solo las de antes de esa hora: las nuevas ya son con el teléfono nuevo); el próximo mensaje empieza una nueva (X3DH) con su paquete de claves
+export function ratchetResetPeer(nexoId, ik, antesDe) {
   return _serial(async function() {
     await ratchetInit();
     var nx = _nid(nexoId);
     if (!_store || !_store.sessions[nx]) return;
-    _store.sessions[nx] = _store.sessions[nx].filter(function(s) { return s.rik !== ik; });
+    _store.sessions[nx] = _store.sessions[nx].filter(function(s) { return s.rik !== ik || (antesDe > 0 && s.created >= antesDe); });
     await _save();
   });
 }

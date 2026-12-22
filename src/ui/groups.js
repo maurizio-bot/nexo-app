@@ -17,6 +17,7 @@
  */
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
 import { _failStatus } from './ble_helpers.js';
+import { rxTrasGuardar } from './rx_disco.js'; // S-29
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
@@ -129,10 +130,11 @@ export class Groups {
         if (done.indexOf(id) < 0 && r && r.exists && r.content && ack && typeof ack._dispatchChunkedMessageComplete === 'function') {
           try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, id, null, true); } catch (x) {}
         }
-        setTimeout(function() {
+        setTimeout(function() { rxTrasGuardar(ack && ack.ble, id, function(ok) { // S-29: se borra con lo suyo ya en el chat; si no, para el próximo arranque
+          if (!ok) return;
           _lateSet(_lateIds().filter(function(x) { return x !== id; }));
           if (typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});
-        }, 3000);
+        }); }, 3000);
       }, function() {}); // no se pudo leer: queda para el próximo arranque
     });
   }

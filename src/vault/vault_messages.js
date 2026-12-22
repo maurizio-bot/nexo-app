@@ -1,11 +1,12 @@
-import { lateTs, vencido24h } from '../core/late_ts.js'; // F-11a, F-11c
+import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; // F-11a, F-11c, F-22
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
 import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
-import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop } from './vault_msgs_pend.js';
+import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
+import { attSave, attNota, attOlvida, attFalta, msgDurable, discoSave as _save } from './vault_disk.js'; // S-29
 // vault_manager.js — MENSAJES y adjuntos: cargar, guardar, estados, editar, borrar, miniaturas.
 // Reestructuración 15-11: movido TAL CUAL desde vault_manager.js (que lo sigue exportando).
 // v2.3.0: los adjuntos grandes van en su propio archivo (nexo_att_<msgId>.b64) y el historial guarda
@@ -23,7 +24,7 @@ function _attFileName(msgId) {
   return 'nexo_att_' + String(msgId).replace(/[^A-Za-z0-9_-]/g, '_') + '.b64';
 }
 // Saca el payload grande del mensaje (sin await: no abrir carreras de lectura-escritura del historial)
-function _externalizeAttachment(m, existing) {
+function _externalizeAttachment(m, existing, cid, falta) { // falta (S-29): su archivo no está en el disco: se escribe
   // 2987: el mensaje dibujado con miniatura (thumbOnly) jamás pisa el original: se descarta la miniatura y se conserva la referencia
   if (m && m.attachmentMeta && (m.attachmentMeta.thumbOnly || m.attachmentMeta.lazyRef)) {
     var mm = Object.assign({}, m.attachmentMeta); delete mm.thumbOnly; delete mm.fullRef; delete mm.lazyRef;
@@ -32,7 +33,7 @@ function _externalizeAttachment(m, existing) {
   }
   if (!m || !m.attachmentPayload || typeof m.attachmentPayload !== 'string' || m.attachmentPayload.length <= ATT_INLINE_LIMIT) return false;
   var ref = (existing && existing.attachmentRef) || m.attachmentRef || _attFileName(m.msgId);
-  if (!(existing && existing.attachmentRef)) {
+  if (!(existing && existing.attachmentRef) || falta) {
     var payload = m.attachmentPayload;
     if (!_b64Valido(payload)) {
       // F31e (revisora 16-12): ni guardado ni la basura en línea dentro del historial: el adjunto queda «no disponible» (F31d) y se avisa
@@ -43,13 +44,7 @@ function _externalizeAttachment(m, existing) {
     }
     var plugin = _nativePlugin();
     _pendingAttachments[ref] = payload;
-    if (plugin) {
-      _safeNativeCall(plugin, 'saveToFile', { filename: ref, content: payload })
-        // Auditoría #6: durante «pasar la cuenta» saveToFile resuelve {frozen:true} SIN escribir → NO darlo por guardado
-        // (si no, se borraría la copia en memoria y el adjunto se perdería si la migración falla). Se mantiene pendiente.
-        .then(function(r) { if (r && r.frozen) return; delete _pendingAttachments[ref]; })
-        .catch(function(e) { console.warn('[VaultManager] No se pudo guardar adjunto', ref, e && e.message); });
-    }
+    if (plugin) attSave(plugin, cid || '', ref, payload, _pendingAttachments);
   }
   m.attachmentRef = ref;
   m.attachmentPayload = null;
@@ -372,7 +367,6 @@ function _writeMessagesFile(cid) {
   tail.then(function() { if (_wChain.get(cid) === tail) _wChain.delete(cid); });
   return p;
 }
-function _save(plugin, filename, content) { return _safeNativeCall(plugin, 'saveToFile', { filename: filename, content: content }); }
 async function _doWriteMessages(cid) {
   var plugin = _nativePlugin();
   var msgs = _msgCache.get(cid) || _unsaved.get(cid); // 3173: aunque la caché lo haya soltado
@@ -450,10 +444,14 @@ async function _doWriteMessages(cid) {
   }
 }
 // S-19 (diag. 3600 «PÉRDIDA» con ✓✓): ¿está en el DISCO lo guardado en este chat? (el ✓✓ de un recibido lo espera). Escribe ya; true/false
-export function vaultMessagesDurable(contactNexoId) {
+// msgId: además, su adjunto
+export function vaultMessagesDurable(contactNexoId, msgId) {
   var cid = _normId(contactNexoId);
-  if (!cid || (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid))) return Promise.resolve(!!cid);
-  return _writeMessagesFile(cid).then(function(ok) { return ok !== false; }, function() { return false; });
+  if (!cid) return Promise.resolve(false);
+  return _withMsgLock(cid, function() { return null; }).then(function() { // S-29: primero, lo que aún se está apuntando
+    if (pendIsBad(cid)) return pendDurable(_nativePlugin(), cid); // S-29: no se puede leer el chat: lo nuevo va a sus pendientes (se daba por guardado sin mirar)
+    return (!_unsaved.has(cid) && !_persistTimers.has(cid) && !_wChain.has(cid)) || _writeMessagesFile(cid);
+  }).then(function(ok) { return ok !== false && msgDurable(_nativePlugin(), cid, _msgCache.get(cid) || _unsaved.get(cid), msgId, _attFileName, _pendingAttachments); }).catch(function() { return false; });
 }
 function _flushPendingWrites() {
   return Promise.all(Array.from(_persistTimers.keys()).map(_writeMessagesFile));
@@ -495,7 +493,7 @@ function _isProtocolPayload(txt) {
     var p = JSON.parse(trimmed);
     if (p.type === 'chat_meta' || p.type === 'chat_chunk' || p.type === 'file_meta' ||
         p.type === 'file_chunk' || p.type === 'file_resume' || p.type === 'ack' ||
-        p.type === 'read_receipt' || p.type === 'ping' || p.type === 'pong' || p.type === 'kx' || p.type === 'rt' || p.type === 'rk' || p.type === 'rq' || p.type === 'rp' || /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(p.type || '') || /^f[poqd]$/.test(p.type || '') ||
+        p.type === 'read_receipt' || p.type === 'ping' || p.type === 'pong' || p.type === 'kx' || p.type === 'rt' || p.type === 'rk' || p.type === 'rq' || p.type === 'rp' || /^(w[qanfxsk]|l[qanx]|y[qankx])$/.test(p.type || '') || /^(f[poqdsvanerkcywz]|fq[crn])$/.test(p.type || '') ||
         p.type === 'block_ack') return true;
     if (p.t === 'c' || p.t === 'f' || p.t === 'n' || p.t === 'a' || p.t === 'ss' || p.t === 'sr' || p.t === 'sd') return true;
   } catch(e) {}
@@ -547,6 +545,7 @@ async function _appendMessageNow(cid, message) {
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
   var existing = existingIdx >= 0 ? messages[existingIdx] : null;
+  if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
     try { var sa = window.bleInterface && window.bleInterface.ackSystem, wantTs = sa && typeof sa.syncPlaceIncoming === 'function' ? sa.syncPlaceIncoming(msgId) : 0; if (wantTs) normalized.timestamp = wantTs; } catch (e) {}
@@ -563,7 +562,7 @@ async function _appendMessageNow(cid, message) {
     if (!vaultEarlyLoaded()) await vaultEarlyReady();
     early = vaultEarlyApply(cid, normalized, existing);
   }
-  var ext = _externalizeAttachment(normalized, existing);
+  var ext = _externalizeAttachment(normalized, existing, cid, !!(existing && existing.attachmentRef && !existing._own && normalized.attachmentPayload) && await attFalta(_nativePlugin(), existing.attachmentRef, _pendingAttachments));
   if (existing) {
     var merged = Object.assign({}, existing, normalized);
     // 3183 (dueño 17-11, el vivo arriba): la hora de un mensaje es la de su PRIMERA llegada. Un reenvío del mismo mensaje (el
@@ -720,7 +719,7 @@ function _deleteMessageFiles(m, msgId) {
   if (!plugin) return;
   var names = {};
   [m && m.attachmentRef, m && m.hdRef, _attFileName(msgId), vaultHdFileName(msgId), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
-  Object.keys(names).forEach(function(n) { _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
+  Object.keys(names).forEach(function(n) { delete _pendingAttachments[n]; attOlvida(n); _safeNativeCall(plugin, 'deleteFile', { filename: n }).catch(function() {}); });
 }
 // Eliminar para mí: fuera del historial
 export async function vaultDeleteMessage(contactNexoId, msgId) {
@@ -863,7 +862,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
     if (messages[idx].deleted && !messages[idx]._own) return 'deleted';
     var m = Object.assign({}, messages[idx]);
     var ref = m.attachmentRef || _attFileName(msgId);
-    vaultSaveFile(ref, payload);
+    attNota(cid, ref, vaultSaveFile(ref, payload));
     m.attachmentRef = ref;
     m.attachmentPayload = null;
     m.attachmentMeta = Object.assign({}, m.attachmentMeta || {}, metaPatch || {});
@@ -937,7 +936,7 @@ export async function vaultGetPendingMessages(contactNexoId) {
   var pending = messages.filter(function(m) {
     if (m._own !== true || !(m.status === 'pending' || m.status === 'failed')) return false;
     if (m.attMissing === true) return false; // 3038: adjunto que no se pudo leer del teléfono: solo se reintenta a mano
-    if (vencido24h(m)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»
+    if (vencido24h(m) || ocultoEspera(m, cid)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»; F-22: oculto en espera
     // 3033: copia oculta vieja de un estado (ver estados.staleStatusCopy): no se reenvía
     return !(m.hidden === true && typeof window !== 'undefined' && typeof window.NEXO_staleStatusCopy === 'function' && window.NEXO_staleStatusCopy(m, cid));
   });
@@ -991,6 +990,7 @@ function _tombAdd(cid, id, m) {
     if (_tombPut(t, cid, id)) vaultSaveFile(TOMB_FILE, JSON.stringify(t));
   });
 }
+export function vaultBorradoPorMi(cid, id) { cid = _normId(cid); return ((_tombs && _tombs[cid]) || []).concat(_tombsTmp[cid] || []).some(function(x) { return x === id || x.indexOf(id + '|') === 0; }); }
 export function vaultSyncTombs(contactNexoId) {
   var cid = _normId(contactNexoId);
   return _tombsLoad().then(function(t) { return ((t && t[cid]) || []).concat(_tombsTmp[cid] || []); });

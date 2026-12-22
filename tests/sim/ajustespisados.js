@@ -10,15 +10,19 @@
 //     leerlo tarde se avisa con lo guardado (gana el mayor);
 //  S8 no leídos de los avisos · S10 transferencias que llegan · S11 transferencias que salen · S12 acciones que llegan antes que su
 //     mensaje (lápidas de «eliminar para todos»): la lectura falla, hay un cambio, y al reintentar el archivo tiene lo de antes + lo nuevo;
+//  S13 archivados · S14 ocultar el texto en los avisos · S15 capturas bloqueadas · S16 mis estados · S17 y S18 recuperación (Entorno y aviso)
+//     · S19 notas de voz escuchadas (S-28, 22-12): lo mismo;
 //  S9 nombre: sin poder leer el archivo no se pisa el nombre FIJADO; al leerlo, manda el fijado.
 // Uso: node ajustespisados.js [dir_build]
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { JSDOM } = require('jsdom');
 const { buildDir } = require('./srcmod');
 
 const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+const hasta = async (c, ms = 4000) => { const t = Date.now(); while (Date.now() - t < ms) { let v = false; try { v = c(); } catch (e) {} if (v) return true; await sleep(20); } return false; };
 const out = (s) => process.stdout.write(s + '\n');
 (async () => {
   const r = { prueba: 'ajustespisados' }, ok = {};
@@ -33,6 +37,7 @@ const out = (s) => process.stdout.write(s + '\n');
   };
   const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'https://nexo.test/' });
   const w = dom.window;
+  w.__nexoNoHeardBoot = true;
   w.Capacitor = { Plugins: { NexoBLE: plugin } }; w.NEXO = { app: {} };
   global.window = w; global.document = w.document; global.localStorage = w.localStorage; global.CustomEvent = w.CustomEvent;
   global.HTMLElement = w.HTMLElement;
@@ -164,6 +169,97 @@ const out = (s) => process.stdout.write(s + '\n');
   const e12 = Object.keys(((js('nexo_early_acts.json') || {}).w) || {}).sort();
   r.s12 = { archivo: e12 };
   ok.S12 = JSON.stringify(e12) === JSON.stringify(['nxaaaaaaa1|msg_0001', 'nxaaaaaaa1|msg_0002']);
+
+  // S-28 (22-12), los que quedaban con el mismo defecto: la lectura falla al arrancar, hay un cambio, y al reintentar el archivo tiene todo
+  // S13 archivados y quitados de la lista
+  const LV = await imp('ui/contacts_listview.js');
+  disk.set('nexo_listview.json', JSON.stringify({ archived: { nxaaaaaaa1: { at: 5, m: false } }, hidden: {} })); failOnce.add('nexo_listview.json');
+  await LV.loadListView();
+  LV.setArchived('nxaaaaaaa2', true);
+  await hasta(() => LV.isArchived('nxaaaaaaa1') && Object.keys((js('nexo_listview.json') || {}).archived || {}).length === 2);
+  r.s13 = { archivo: Object.keys((js('nexo_listview.json') || {}).archived || {}).sort() };
+  ok.S13 = JSON.stringify(r.s13.archivo) === JSON.stringify(['nxaaaaaaa1', 'nxaaaaaaa2']) && LV.isArchived('nxaaaaaaa1');
+
+  // S14 «Ocultar el texto en los avisos» por chat
+  const HP = await imp('ui/chat_hide_preview.js');
+  disk.set(HP.HIDE_PREVIEW_FILE, JSON.stringify({ hidden: ['nxaaaaaaa1'] })); failOnce.add(HP.HIDE_PREVIEW_FILE);
+  await HP.loadHidePreview();
+  HP.setPreviewHidden('nxaaaaaaa2', true);
+  await hasta(() => ((js(HP.HIDE_PREVIEW_FILE) || {}).hidden || []).length === 2);
+  r.s14 = { archivo: ((js(HP.HIDE_PREVIEW_FILE) || {}).hidden || []).slice().sort() };
+  ok.S14 = JSON.stringify(r.s14.archivo) === JSON.stringify(['nxaaaaaaa1', 'nxaaaaaaa2']) && HP.isPreviewHidden('nxaaaaaaa1');
+
+  // S15 seguridad: capturas bloqueadas. Al poder leerlo se bloquean, y un cambio de otro ajuste hecho antes no las quita del archivo
+  const LK = await imp('ui/app_lock.js');
+  w.document.body.innerHTML = '<div id="nexo-sec-msg"></div><div id="nexo-sec-atrest"></div><input type="checkbox" id="nexo-sec-lock"><select id="nexo-sec-after"><option value="0"></option><option value="60000"></option></select><div id="nexo-sec-after-row"></div><input type="checkbox" id="nexo-sec-secure"><input type="checkbox" id="nexo-sec-facefast"><div id="nexo-sec-facefast-row"></div>';
+  let capturas = null; plugin.setSecureScreen = (o) => { capturas = o.on; return Promise.resolve({}); };
+  disk.set('nexo_security.json', JSON.stringify({ v: 1, lock: false, lockAfterMs: 0, secure: true, faceFast: false })); failOnce.add('nexo_security.json');
+  LK.initAppLock({});
+  await sleep(100);
+  LK.renderSecuritySection();
+  const ff = w.document.getElementById('nexo-sec-facefast');
+  r.s15 = { hay_interruptor: typeof ff.onchange === 'function' };
+  ff.checked = true; if (ff.onchange) await ff.onchange();
+  await hasta(() => capturas === true && (js('nexo_security.json') || {}).faceFast === true);
+  Object.assign(r.s15, { capturas_bloqueadas: capturas, archivo: js('nexo_security.json') });
+  ok.S15 = capturas === true && r.s15.archivo.secure === true && r.s15.archivo.faceFast === true;
+
+  // S16 mis estados
+  const ES = await imp('ui/estados.js');
+  disk.set('nexo_status_me.json', JSON.stringify({ v: 3, items: [{ sid: 'stviejo01', t: 'el de antes', ts: Date.now() - 60000, likes: {}, comments: [] }] }));
+  const MY = (fs.readFileSync(path.join(buildDir, 'src/ui/estados.js'), 'utf8').match(/MY_FILE = '([^']+)'/) || [])[1];
+  if (MY !== 'nexo_status_me.json') { disk.set(MY, disk.get('nexo_status_me.json')); disk.delete('nexo_status_me.json'); }
+  failOnce.add(MY);
+  ES.estadosInit();
+  await sleep(100);
+  ES.addMyStatus('el nuevo');
+  await hasta(() => ((js(MY) || {}).items || []).length === 2);
+  r.s16 = { archivo: ((js(MY) || {}).items || []).map((x) => x.t).sort() };
+  ok.S16 = JSON.stringify(r.s16.archivo) === JSON.stringify(['el de antes', 'el nuevo']) && ES.myStatuses().length === 2;
+
+  // S17 recuperación (Entorno): lo apuntado de mi cuenta
+  const FE = await imp('fenix/fenix_entorno.js');
+  const FF = 'nexo_fenix_entorno.json';
+  disk.set(FF, JSON.stringify({ v: 1, mine: { n: 'mio' }, out: [{ n: 'veto1' }], claims: { n1: { n: 'n1' } }, yes: [{ n: 'si1' }] })); failOnce.add(FF);
+  const fe = new FE.FenixEntorno({ localNexoId: 'nxaaaaaaa1', getBLEContacts: () => [] }, null);
+  await fe.init();
+  fe.claims.n2 = { n: 'n2' }; await fe._save();
+  await hasta(() => Object.keys((js(FF) || {}).claims || {}).length === 2);
+  const a17 = js(FF) || {};
+  r.s17 = { archivo: a17 };
+  ok.S17 = Object.keys(a17.claims || {}).sort().join() === 'n1,n2' && !!a17.mine && a17.mine.n === 'mio' && (a17.out || []).length === 1 && (a17.yes || []).length === 1 && !!fe.claims.n1;
+
+  // S18 recuperación (aviso a los guardianes)
+  const FA = await imp('fenix/fenix_aviso.js');
+  const AF = 'nexo_fenix_aviso.json', rd = 'ab'.repeat(16);
+  disk.set(AF, JSON.stringify({ mine: { nx: 'nxaaaaaaa1', rd: rd, done: {} }, seen: { a: 1 }, claims: {}, rev: {}, out: [{ n: 'x' }] })); failOnce.add(AF);
+  const fa = new FA.FenixAviso({ localNexoId: 'nxaaaaaaa1', getBLEContacts: () => [] }, null);
+  await fa.init();
+  fa.d.seen.b = 2; await fa._save();
+  await hasta(() => Object.keys((js(AF) || {}).seen || {}).length === 2);
+  const a18 = js(AF) || {};
+  r.s18 = { archivo: a18 };
+  ok.S18 = Object.keys(a18.seen || {}).sort().join() === 'a,b' && !!a18.mine && a18.mine.rd === rd && (a18.out || []).length === 1;
+
+  // S20 un teléfono ya rechazado («No fue él») lo sigue estando aunque, sin poder leer la lista, llegue otro rechazo de la misma cuenta
+  const RV = await imp('fenix/fenix_rev.js'), R1 = '11'.repeat(16), R2 = '22'.repeat(16);
+  disk.set(AF, JSON.stringify({ mine: null, seen: {}, claims: {}, rev: { nxbbbbbbb1: { rd: [R1], at: 1, by: 'nxccccccc1' } }, out: [] })); failOnce.add(AF);
+  const fb = new FA.FenixAviso({ localNexoId: 'nxaaaaaaa1', getBLEContacts: () => [] }, null);
+  await fb.init();
+  await fb._apply({ o: 'nxbbbbbbb1', rd: R2, by: 'nxccccccc1' });
+  await hasta(() => ((((js(AF) || {}).rev || {}).nxbbbbbbb1 || {}).rd || []).length === 2);
+  RV.fxRevNoteLink('nxbbbbbbb1', 'enlace1', R1);
+  r.s20 = { archivo: (((js(AF) || {}).rev || {}).nxbbbbbbb1 || {}).rd };
+  ok.S20 = JSON.stringify((r.s20.archivo || []).slice().sort()) === JSON.stringify([R1, R2]) && RV.fxRevoked('nxbbbbbbb1', 'enlace1') === true;
+
+  // S19 notas de voz escuchadas: sin poder leerlo se escribía «todo escuchado hasta ahora» encima, sin tocar nada
+  const VH = await imp('ui/voice_heard.js');
+  disk.set('nexo_heard.json', JSON.stringify({ since: 1000, ids: { v1: 1 } })); failOnce.add('nexo_heard.json');
+  VH._heardReset(null); VH.loadHeard(); VH.markHeard('v2');
+  await hasta(() => { const h = js('nexo_heard.json') || {}; return h.since === 1000 && h.ids && h.ids.v2; });
+  const a19 = js('nexo_heard.json') || {};
+  r.s19 = { archivo: a19 };
+  ok.S19 = a19.since === 1000 && !!a19.ids.v1 && !!a19.ids.v2 && VH.isUnheard('v3', 2000);
 
   r.ok = ok;
   r.resultado = Object.values(ok).every(Boolean) ? 'OK' : 'FALLO';

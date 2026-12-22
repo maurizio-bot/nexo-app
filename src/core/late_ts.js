@@ -12,10 +12,48 @@ export function lateTs(msgId, rxTs) {
 // solo: se queda con la ✕ («No entregado» + «Intentar ya») y lo decide el usuario. «Intentar ya» guarda manualAt y le da otras 24 h de reenvío.
 export var VENCE_MS = 24 * 3600 * 1000;
 var OWN_TS_RE = /^msg_?(\d{13})/;
+export var OCULTO_TOPE_MS = 30 * VENCE_MS; // F-22: edad a la que lo oculto deja de reenviarse solo
+var PENDIENTE = { pending: 1, failed: 1, sending: 1, queued: 1 }, _topeDicho = new Set();
+function _idDe(m) { return String(m.msgId || m.messageId || m.id || ''); }
 export function vencido24h(m, now) {
   if (!m) return false;
-  var x = OWN_TS_RE.exec(String(m.msgId || m.messageId || m.id || '')), w = x ? Number(x[1]) : 0, n = Number(now) || Date.now();
+  var x = OWN_TS_RE.exec(_idDe(m)), w = x ? Number(x[1]) : 0, n = Number(now) || Date.now();
+  // F-22: una acción OCULTA (eliminar para todos, editar, reaccionar…) no tiene burbuja donde poner la ✕: no caduca a las 24 h (dejaba de
+  // salir sin aviso y el otro conservaba lo borrado), sino a los 30 días, y mientras espera cada vez más entre intentos (ocultoEspera). Las
+  // copias viejas de estados las corta staleStatusCopy. Las copias de mensajes de GRUPO (id gm…) son mensajes que el otro lee: como siempre.
+  if (m.hidden === true) {
+    if (!(w > 0 && n - w > OCULTO_TOPE_MS)) return false;
+    if (PENDIENTE[m.status] && !_topeDicho.has(_idDe(m))) { _topeDicho.add(_idDe(m)); console.log('[BLEInterface] ' + _idDe(m) + ': acción oculta de más de 30 días sin entregar: ya no se reenvía sola (sigue guardada)'); } // i18n-ok: registro
+    return true;
+  }
   if (!(w > 0 && n - w > VENCE_MS)) return false;
   return !(Number(m.manualAt) > 0 && n - Number(m.manualAt) <= VENCE_MS);
 }
 export function idTs(msgId) { var m = ID_TS_RE.exec(String(msgId || '')); return m ? Number(m[1]) : 0; }
+
+// F-22 (teléfonos con ~10 contactos ausentes desde hace semanas): lo oculto de entre 24 h y 30 días, tras cada vuelta que no lo saca, espera
+// 10 min → 1 h → 6 h → 24 h. Contador y hora del último intento van en el propio mensaje (ocultoN / ocultoT0): sobreviven a cerrar la app.
+export var OCULTO_ESPERAS_MS = [10 * 60000, 3600000, 6 * 3600000, 24 * 3600000];
+var RELOJ_MS = 60000; // una hora guardada más adelante que esto es de un reloj que se cambió: se ignora
+function _ocultoViejo(m, n) {
+  var x = m && m.hidden === true ? OWN_TS_RE.exec(_idDe(m)) : null, edad = x ? n - Number(x[1]) : 0;
+  return edad > VENCE_MS && edad <= OCULTO_TOPE_MS;
+}
+function _enPlazo(m, n) {
+  var k = Number(m.ocultoN) || 0, t0 = Number(m.ocultoT0) || 0;
+  return k > 0 && t0 > 0 && t0 <= n + RELOJ_MS && n - t0 < OCULTO_ESPERAS_MS[Math.min(k, OCULTO_ESPERAS_MS.length) - 1];
+}
+// ¿Está esperando ahora (no se reenvía ni cuenta como pendiente)? Con el contacto dando señal de vida (bleInterface._contactoVivo), no.
+export function ocultoEspera(m, nx, now) {
+  var n = Number(now) || Date.now();
+  if (!_ocultoViejo(m, n) || !_enPlazo(m, n)) return false;
+  try { var bi = typeof window !== 'undefined' && window.bleInterface; if (nx && bi && typeof bi._contactoVivo === 'function' && bi._contactoVivo(nx)) return false; } catch (e) {}
+  return true;
+}
+// Tras una vuelta que no lo sacó: qué guardar en el mensaje (null = nada: no es de estos, o la espera en curso aún vale: intentos seguidos
+// con el contacto presente no la alargan)
+export function ocultoIntento(m, now) {
+  var n = Number(now) || Date.now();
+  if (!_ocultoViejo(m, n) || _enPlazo(m, n)) return null;
+  return { ocultoN: Math.min((Number(m.ocultoN) || 0) + 1, OCULTO_ESPERAS_MS.length), ocultoT0: n };
+}
