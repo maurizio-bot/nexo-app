@@ -65,7 +65,7 @@ var PROBE_MS = 20000;         // 3147: saludo al abrir el chat / al escribir, co
 // Fase 1b (29-11): juntar paquetes ligeros en un sobre (contrato B.4.3). El sobre juntado queda por debajo de lo «pesado» (4000 car. cifrados).
 var JOIN_WAIT_MS = 40, JOIN_ITEM_MAX = 1500, JOIN_MAX_CHARS = 2600, JOIN_MAX_ITEMS = 12, JOIN_RX_MAX = 40;
 import { netReq, _FX_OPEN } from './net_req.js'; // 3247: el buzón de solicitudes (sendRequest, _onReq) va en net_req.js
-import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
+import { nexoIdMatchesPk, _netHeldNx } from '../ui/ble_helpers.js'; // S8: llave oída/de la bandeja solo si el ID sale de ella
 import { tandasEnOrden } from './net_join_orden.js'; // F-11b
 // F1 E1/#20: ¿oído hace poco, por reloj real? De módulo (no método): canReach/enGracia no dependen de `this.oidoAhora`.
 function _oidoAhora(self, nexoId) { var p = self.peers && self.peers.get(_nid(nexoId)), now = Date.now(), rx = p && p.lastRx || 0;
@@ -836,7 +836,7 @@ export class NetLink {
   // aún no hay boletos (enviador viejo): con boletos, cada contacto recibe el suyo en el saludo, en cada mensaje nuevo y en el primer
   // sobre de cada periodo (_presFields), nunca el general (no se podría retirar a uno solo).
   _helloFields(body, nx) {
-    if (this.tor.ready && this.tor.onion) { body.o = this.tor.onion; body.op = this.tor.port; }
+    if (this.tor.ready && this.tor.onion && !(nx && _netHeldNx(nx))) { body.o = this.tor.onion; body.op = this.tor.port; }
     if (this.fcmToken) { if (nx) body.f = this._myWakeFor(nx); else if (!this._wakeK) body.f = this.fcmToken; }
     if (this._ownHealthy()) body.ro = 1;
     var tsH = this._repH(); if (tsH) body.ts = tsH; // SEG-3: escucho repartido con esta lista común (publícame en el par de relés de cada etiqueta)

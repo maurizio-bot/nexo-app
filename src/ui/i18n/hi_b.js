@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "PIN में 8 से 12 अंक होने चाहिए",
   fx3_pin_weak: "ऐसा PIN चुनें जिसे अनुमान लगाना कठिन हो (क्रमागत या दोहराए गए अंक नहीं)",
   fx3_pin_guess: "यह PIN किसी तारीख या बहुत आम संयोजन जैसा है, इसे अंदाज़ा लगाना आसान है। हम इसे बदलने की सलाह देते हैं, पर फ़ैसला आपका है।",
+  fx3_pin_short: "केवल एक संपर्क होने पर, 10 या अधिक अंकों का PIN आपके खाते की कहीं बेहतर सुरक्षा करता है: अगर किसी को वह मिल जाए जो आपका संपर्क रखता है, तो PIN का अनुमान लगाना 100 गुना कठिन होगा। हम इसे लंबा करने की सलाह देते हैं, पर फ़ैसला आपका है।",
+  fx3_pin_short_g: "10 या अधिक अंकों का PIN आपके खाते की कहीं बेहतर सुरक्षा करता है: इसका अनुमान लगाना 100 गुना कठिन होगा। हम इसे लंबा करने की सलाह देते हैं, पर फ़ैसला आपका है।",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "इस फ़ोन पर पहले सहेजा डेटा हमेशा के लिए अपठनीय हो जाएगा (इसे अलग रखा जाता है और यह अपने आप नहीं मिटता)। नए सिरे से शुरू करें?",
   chat_late: "देर से पहुँचा",
   envio_no_entregado: "डिलीवर नहीं हुआ",
+  chat_accept_net_key: "स्वीकारें और भेजें",
 };

@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "PIN ต้องมี 8 ถึง 12 หลัก",
   fx3_pin_weak: "เลือก PIN ที่เดายากขึ้น (ไม่ใช้เลขเรียงกันหรือเลขซ้ำ)",
   fx3_pin_guess: "PIN นี้คล้ายวันที่หรือชุดตัวเลขที่พบบ่อยมาก เดาได้ง่าย เราแนะนำให้เปลี่ยน แต่คุณเป็นผู้ตัดสินใจ",
+  fx3_pin_short: "เมื่อมีผู้ติดต่อเพียงคนเดียว PIN ตั้งแต่ 10 หลักขึ้นไปจะปกป้องบัญชีของคุณได้ดีกว่ามาก: หากมีใครได้สิ่งที่ผู้ติดต่อของคุณเก็บไว้ การเดา PIN จะยากขึ้น 100 เท่า เราแนะนำให้ตั้งให้ยาวขึ้น แต่คุณเป็นผู้ตัดสินใจ",
+  fx3_pin_short_g: "PIN ตั้งแต่ 10 หลักขึ้นไปจะปกป้องบัญชีของคุณได้ดีกว่ามาก: การเดาจะยากขึ้น 100 เท่า เราแนะนำให้ตั้งให้ยาวขึ้น แต่คุณเป็นผู้ตัดสินใจ",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "ข้อมูลที่บันทึกไว้ก่อนหน้าในโทรศัพท์นี้จะอ่านไม่ได้ตลอดไป (ถูกเก็บแยกไว้และไม่ถูกลบเอง) เริ่มใหม่หรือไม่?",
   chat_late: "มาถึงช้า",
   envio_no_entregado: "ส่งไม่ถึง",
+  chat_accept_net_key: "ยอมรับและส่ง",
 };

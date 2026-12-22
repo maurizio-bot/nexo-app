@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "The PIN must have 8 to 12 digits",
   fx3_pin_weak: "Pick a PIN that is harder to guess (no sequences or repeated digits)",
   fx3_pin_guess: "That PIN looks like a date or a very common combination: it is easy to guess. We recommend changing it, but it is your call.",
+  fx3_pin_short: "With only one contact, a PIN of 10 digits or more protects your account much better: if someone gets what your contact keeps, guessing it would take 100 times longer. We recommend making it longer, but it is your call.",
+  fx3_pin_short_g: "A PIN of 10 digits or more protects your account much better: guessing it would take 100 times longer. We recommend making it longer, but it is your call.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -773,4 +775,5 @@ export default {
   lock_atrest_lost_confirm: "What was saved before on this phone will become unreadable forever (it's kept aside and never deleted on its own). Start over?",
   chat_late: "Arrived late",
   envio_no_entregado: "Not delivered",
+  chat_accept_net_key: "Accept and send",
 };

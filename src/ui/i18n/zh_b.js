@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "PIN 码须为 8 到 12 位数字",
   fx3_pin_weak: "请选择更难猜的 PIN（不要连续数字或重复数字）",
   fx3_pin_guess: "这个 PIN 看起来像日期或非常常见的组合，很容易被猜到。我们建议更换，但由你决定。",
+  fx3_pin_short: "只有一位联系人时，10 位或更长的 PIN 能更好地保护你的账号：即使有人拿到你的联系人保管的内容，猜中 PIN 的难度也会高出 100 倍。建议加长，但由你决定。",
+  fx3_pin_short_g: "10 位或更长的 PIN 能更好地保护你的账号：猜中它的难度会高出 100 倍。建议加长，但由你决定。",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "此手机上之前保存的内容将永远无法读取（会另外存放，不会自动删除）。要重新开始吗？",
   chat_late: "延迟送达",
   envio_no_entregado: "未送达",
+  chat_accept_net_key: "接受并发送",
 };

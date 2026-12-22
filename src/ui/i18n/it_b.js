@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "Il PIN deve avere da 8 a 12 cifre",
   fx3_pin_weak: "Scegli un PIN più difficile da indovinare (niente sequenze né cifre ripetute)",
   fx3_pin_guess: "Questo PIN sembra una data o una combinazione molto comune: è facile da indovinare. Ti consigliamo di cambiarlo, ma decidi tu.",
+  fx3_pin_short: "Con un solo contatto, un PIN di 10 cifre o più protegge molto meglio il tuo account: se qualcuno ottiene ciò che custodisce il tuo contatto, indovinarlo gli costerebbe 100 volte di più. Ti consigliamo di allungarlo, ma decidi tu.",
+  fx3_pin_short_g: "Un PIN di 10 cifre o più protegge molto meglio il tuo account: a chi prova a indovinarlo costerebbe 100 volte di più. Ti consigliamo di allungarlo, ma decidi tu.",
   fx3_pin_distinto: "Usa un PIN diverso da quello di sblocco del telefono.",
   copia_kw_aviso: "La tua copia su Google non è aggiornata e ha una protezione ridotta finché non crei il PIN di Fénix o riunisci i tuoi guardiani.",
   copia_kw_aviso_t: "Crea il tuo PIN di Fénix",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "Ciò che era salvato prima su questo telefono diventerà illeggibile per sempre (viene messo da parte e non si cancella da solo). Ricominciare?",
   chat_late: "Arrivato in ritardo",
   envio_no_entregado: "Non consegnato",
+  chat_accept_net_key: "Accetta e invia",
 };

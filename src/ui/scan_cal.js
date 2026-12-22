@@ -15,7 +15,11 @@
 export const SCAN_CAL_FAST_MS = 30000;          // cada 30 s…
 export const SCAN_CAL_FAST_FOR_MS = 300000;     // …los primeros 5 min
 export const SCAN_CAL_NET_RESTART_MS = 300000;  // un cambio de red reinicia como mucho una vez cada 5 min
-export const SCAN_CAL_TAIL_MS = 300000;         // (esperas eternas, 04-12: pasadas las vueltas, una cada 5 min; ya no se usa)
+export const SCAN_CAL_TAIL_MS = 300000;         // sin internet (F-BTSINRED, dueño 21-12): pasadas las vueltas rápidas, una cada 5 min sin parada
+// F-BTSINRED-a (dueño 21-12): SIN INTERNET el Bluetooth es el único camino: se busca a los contactos aunque no haya nada pendiente.
+// UNA entrada común (no una por contacto: con N contactos desfasados se multiplicarían los escaneos), why 'sin_red':
+// cada 30 s los primeros 5 min (10 vueltas) y luego una cada 5 min, sin parada. La quita ble_connections al volver internet.
+export const SCAN_CAL_NONET = '*sinred';
 export const SCAN_CAL_MAX_MS = 1800000;         // dueño 06-12: el calendario termina a los 30 min
 // Perilla de prueba: window.NEXO_SCAN_CAL_SCALE (multiplica todas las esperas: 0,01 = la hora del calendario en 36 s)
 function _k() { try { var s = typeof window !== 'undefined' && Number(window.NEXO_SCAN_CAL_SCALE); return s > 0 ? s : 1; } catch (e) { return 1; } }
@@ -60,6 +64,7 @@ ScanCal.prototype.active = function() { return Array.from(this.c.keys()); };
 ScanCal.prototype.nextAt = function(nx) {
   var e = this.c.get(nx), k = _k();
   if (!e) return Infinity;
+  if (e.why === 'sin_red') { var f = SCAN_CAL_FAST_FOR_MS / SCAN_CAL_FAST_MS; return e.t0 + (e.n < f ? e.n * SCAN_CAL_FAST_MS : (f - 1) * SCAN_CAL_FAST_MS + (e.n - f + 1) * SCAN_CAL_TAIL_MS) * k; }
   if (e.n < TIMES.length) return e.t0 + TIMES[e.n] * k;
   return Infinity;
 };
@@ -86,6 +91,6 @@ ScanCal.prototype.take = function(now) {
 // Para el diagnóstico: «nx: vuelta 3/20 (falla)».
 ScanCal.prototype.describe = function() {
   var out = [];
-  this.c.forEach(function(e, nx) { out.push(nx + ': vuelta ' + e.n + '/' + TIMES.length + ' (' + e.why + ')'); });
+  this.c.forEach(function(e, nx) { out.push(nx + ': vuelta ' + e.n + (e.why === 'sin_red' ? '' : '/' + TIMES.length) + ' (' + e.why + ')'); });
   return out.join(', ');
 };

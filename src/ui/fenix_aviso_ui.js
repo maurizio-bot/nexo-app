@@ -9,7 +9,7 @@
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
-import { fxPinOk, fxPinTrivial, fxPinAdivinable } from '../fenix/fenix_regla.js';
+import { fxPinOk, fxPinTrivial, fxPinAdivinable, fxPinCorto } from '../fenix/fenix_regla.js';
 import { _showInfoToast } from './ui_bits.js';
 import { fenixReqNotify } from '../fenix/fenix_notif.js';
 
@@ -97,6 +97,10 @@ function _poner(fx, pin, o, done) {
     if (done) done(ok);
   });
 }
+// Guardianes de la cuenta: los de la regla activa o, sin activar, los contactos que valen; 0 = no se sabe
+function _guardianes(fx) {
+  try { var st = fx.status(); return Math.max(0, Math.floor(Number(st && (st.active ? st.n : st.eligible)) || 0)); } catch (e) { return 0; }
+}
 // Ajustes → Fénix: poner o cambiar el PIN (solo cuenta con 1 contacto; se puede dejar puesto antes)
 export function fenixPinSetup(done) {
   var fx = _fx();
@@ -107,6 +111,16 @@ export function fenixPinSetup(done) {
       _ask('nexo-fenix-pin-guess', t('fx3_pin_title', '🔑 PIN de Fénix'), t('fx3_pin_guess', 'Ese PIN parece una fecha o una combinación muy común: es fácil de adivinar. Te recomendamos cambiarlo, pero tú decides.'), [
         { label: t('fx3_pin_guess_change', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(done); } },
         { label: t('fx3_pin_use', 'Usar de todos modos'), cls: 'fenix-pin-use', go: function() { _poner(fx, pin, { ok: true }, done); } },
+      ]);
+      return;
+    }
+    // s21-fx-pincorto (resto de S-12/P-21): con un solo guardián (o si aún no se sabe cuántos habrá) un PIN de menos de 10 cifras se
+    // avisa y la persona decide; con 2 o más el PIN no es el único factor y no se avisa. Nada del PIN va al registro
+    var cuantos = _guardianes(fx);
+    if (cuantos < 2 && fxPinOk(pin) && !fxPinTrivial(pin) && fxPinCorto(pin)) {
+      _ask('nexo-fenix-pin-short', t('fx3_pin_title', '🔑 PIN de Fénix'), cuantos === 1 ? t('fx3_pin_short', 'Con un solo contacto, un PIN de 10 cifras o más protege mucho mejor tu cuenta: si alguien consigue lo que guarda tu contacto, adivinarlo le costaría 100 veces más. Te recomendamos alargarlo, pero tú decides.') : t('fx3_pin_short_g', 'Un PIN de 10 cifras o más protege mucho mejor tu cuenta: a quien intente adivinarlo le costaría 100 veces más. Te recomendamos alargarlo, pero tú decides.'), [
+        { label: t('fx3_pin_guess_change', 'Cambiar PIN'), primary: true, go: function() { fenixPinSetup(done); } },
+        { label: t('fx3_pin_use', 'Usar de todos modos'), cls: 'fenix-pin-use', go: function() { _poner(fx, pin, null, done); } },
       ]);
       return;
     }

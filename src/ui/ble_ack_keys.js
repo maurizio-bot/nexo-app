@@ -1,8 +1,16 @@
 import { e2eOuterAd, e1SendRetired } from '../vault/e2e_proto.js';
 import { ratchetCanEncrypt } from '../vault/e2e_ratchet.js';
 import { _normId, _nxOf } from './ble_ack_shared.js';
+import { _netHeld } from './ble_helpers.js'; // S-7: una clave en espera no se usa
 // Métodos de BleAckSystem: con QUÉ clave se cifra a un contacto y el pedido de su clave (kx) cuando falta.
 // Partido 14-12 (prueba TAMAÑO: ble_ack.js pasaba de 1.000 líneas con S2): movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase.
+
+// S-7: error interno de un envío retenido (queda ⏳ hasta «Aceptar y enviar»)
+function _eHeld() {
+  var e = new Error('La clave del contacto llegó por internet sin verificar: acéptala en el chat para enviar'); // i18n-ok: error interno (code NO_KEY)
+  e.code = 'NO_KEY'; e.netHold = 1;
+  return e;
+}
 
 export const ackKeys = {
   // Clave para cifrar a este contacto (null si no hay). Decisión del dueño 23-11 (5A, auditoría C-N4): con una clave NUEVA pendiente de
@@ -11,13 +19,13 @@ export const ackKeys = {
   // aceptar la clave nueva se le vuelve a mandar con ella (acceptContactKey → _resendPendingMessages).
   _peerKey(deviceId, dst) {
     var c = this._contactOf(deviceId, dst);
-    return (c && c.publicKey) ? c.publicKey : null;
+    return (c && c.publicKey && !_netHeld(c)) ? c.publicKey : null; // S-7: tampoco credenciales de Wi-Fi para una clave en espera
   },
   // Con qué cifrar para este contacto: { nx, key, proto } o null. Con protocolo 2 hace falta su paquete de
   // claves (o una sesión); nunca se vuelve al 1 con quien ya tiene el 2.
   _target(deviceId, dst) {
     var c = this._contactOf(deviceId, dst);
-    if (!c || !c.publicKey) return null; // 5A: con una clave pendiente, se cifra con la aceptada
+    if (!c || !c.publicKey || _netHeld(c)) return null; // S-7 // 5A: con una clave pendiente, se cifra con la aceptada
     var nx = _normId(c.nexoId || c.deviceUUID);
     if (c.proto === 2) return ratchetCanEncrypt(nx, c.publicKey) ? { nx: nx, key: c.publicKey, proto: 2 } : null;
     if (e1SendRetired()) return null; // SEG-4 / 3248 (A): ya no se cifra con el 1: se pide su paquete del 2 (kx) y, sin él, queda ⏳
@@ -42,6 +50,8 @@ export const ackKeys = {
         return Promise.reject(ew);
       }
     }
+    // S-7 (21-12): su 1.ª clave llegó por internet sin verificar y la persona aún no la aceptó: no se cifra nada para ella (queda pendiente)
+    if (_netHeld(self._contactOf(deviceId, who))) return Promise.reject(_eHeld());
     var k = self._target(deviceId, who);
     if (k) return Promise.resolve(k);
     var c = self._contactOf(deviceId, who);
@@ -77,6 +87,7 @@ export const ackKeys = {
       (function poll() {
         var key = self._target(deviceId, who);
         if (key) return resolve(key);
+        if (_netHeld(self._contactOf(deviceId, who))) return reject(_eHeld()); // S-7: llegó mientras se esperaba, pero por internet
         if (Date.now() - t0 > 5000) {
           var e = new Error('Sin clave de cifrado del contacto');
           e.code = 'NO_KEY';

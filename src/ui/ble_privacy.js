@@ -3,7 +3,7 @@ import { t } from './i18n.js';
 import { initE2E, e2eMyPublicKey, e2eIdentityDH } from '../vault/e2e_crypto.js';
 import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: la llave v2 va en C1
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
-import { _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
+import { _netHeld, _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
 import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
@@ -309,7 +309,7 @@ export const BLE_PRIVACY_METHODS = {
     var self = this, nx = _normId(peerNx);
     if ((typeof window !== 'undefined' && window.NEXO_RID_V1_ONLY) || !nx) return Promise.resolve({});
     var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c || !c.publicKey || c.pendingKey) return Promise.resolve({});
+    if (!c || !c.publicKey || c.pendingKey || _netHeld(c)) return Promise.resolve({}); // S-7
     var g = ridMyState().g;
     return self._ridMyKey2().then(function(k) {
       if (!k) return {};
@@ -390,7 +390,7 @@ export const BLE_PRIVACY_METHODS = {
     self._macToNexoId.forEach(function(nx, mac) {
       var n = _normId(nx), st = self._getDeviceState ? self._getDeviceState(mac) : null;
       if (sent[n] || !want(n) || !(st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready'))) return;
-      if (!_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === n && c.publicKey && !c.pendingKey; })) return;
+      if (!_getBLEContacts().some(function(c) { return _normId(c.nexoId || c.deviceUUID) === n && c.publicKey && !c.pendingKey && !_netHeld(c); })) return;
       sent[n] = 1; self._sendKx(mac, false, true, true);
     });
   },

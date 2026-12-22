@@ -8,7 +8,7 @@ import { BLE_STATES, _getBLEContacts, _showToast, _netNx, _lanNx, _getContactByD
 import { noteHelp as _gwNoteHelp } from '../net/gw_helpers.js';
 import { BLE_CONN_SCAN } from './ble_conn_scan.js';
 import { baseTick } from './ble_base.js';
-import { ScanCal } from './scan_cal.js';
+import { ScanCal, SCAN_CAL_NONET, SCAN_CAL_NET_RESTART_MS } from './scan_cal.js';
 import { btBuscarAlEncender } from './bt_aviso.js';
 
 // 03-12 (robustez.json «escaneo»): en Android 8–11 sin la ubicación encendida el Bluetooth no encuentra a nadie y no se avisaba. Lo avisa
@@ -49,9 +49,13 @@ const _BLE_CONNECTION_METHODS_BASE = {
         var nx = _normId(d.contactId || c.nexoId || c.deviceUUID);
         if (/^nx[0-9a-z]{8}$/.test(nx)) { try { self._calCheckFail(nx, 'chat'); } catch (er) {} }
       });
+      window.addEventListener('nexo:ble:contactAdded', function() { try { self._calNoNet('contacto'); } catch (er) {} }); // F-BTSINRED-a: el primer contacto, ya sin internet
+      // F-BTSINRED-a: el navegador también avisa de quedarse sin red (el aviso nativo no da el primer valor)
+      ['online', 'offline'].forEach(function(ev) { window.addEventListener(ev, function() { try { self._calNoNet(ev); } catch (er) {} }); });
       window.addEventListener('nexo:net:change', function(e) {
         var tp = e && e.detail && e.detail.type;
         try { self._calRestartPending(tp === 'none' ? 'sin_red' : 'red'); } catch (er) {}
+        setTimeout(function() { try { self._calNoNet('red'); } catch (er) {} }, 0); // el aviso sale antes de que net_relays apunte su estado (_noNet)
         // D1: con red otra vez, los contactos sin clave se piden por el buzón (cuando los relés abran; cada uno con su tope de 10 min)
         if (tp !== 'none' && typeof self._netKeyAskAll === 'function') setTimeout(function() { try { self._netKeyAskAll(); } catch (er) {} }, 8000);
       });
@@ -301,6 +305,43 @@ const _BLE_CONNECTION_METHODS_BASE = {
     this._calArm(true);
   },
 
+  // F-BTSINRED-a (dueño 21-12): ¿el teléfono está sin internet? (aviso «sin red» del sistema o navigator.onLine falso)
+  _sinInternet() {
+    var n = this.net;
+    if (n && typeof n._offlineNow === 'function') return !!n._offlineNow();
+    return !!(n && n._noNet) || (typeof navigator !== 'undefined' && navigator.onLine === false);
+  },
+
+  // Contactos sin enlace Bluetooth listo
+  _calSinEnlace() {
+    var self = this;
+    return (_getBLEContacts() || []).map(function(c) { return _normId(c.nexoId || c.deviceUUID); }).filter(function(nx) {
+      if (!nx) return false;
+      var dev = self._resolveDeviceIdForNexoId(nx), st = dev ? self._getDeviceState(dev).state : null;
+      return st !== BLE_STATES.READY_TO_CHAT && st !== BLE_STATES.NOTIFICATIONS_READY;
+    });
+  },
+
+  // Sin internet: arranca la entrada común del calendario (aunque no haya nada pendiente); con internet: la quita.
+  // Una red que parpadea no reinicia la ráfaga de 30 s: si volvió a faltar antes de 5 min, sigue donde iba.
+  _calNoNet(why) {
+    var self = this;
+    if (self.isDummyMode || !self.nativePlugin) return;
+    if (!self._scanCal) self._scanCal = new ScanCal();
+    var cal = self._scanCal, now = Date.now(), has = cal.has(SCAN_CAL_NONET);
+    if (!self._sinInternet()) {
+      if (has) { self._calNoNetPrev = { e: cal.c.get(SCAN_CAL_NONET), at: now }; self._calStop(SCAN_CAL_NONET, 'volvió internet'); }
+      return;
+    }
+    if (has) return;
+    if (!(_getBLEContacts() || []).length) return; // sin contactos no hay a quién buscar
+    var k = (typeof window !== 'undefined' && Number(window.NEXO_SCAN_CAL_SCALE)) || 1, prev = self._calNoNetPrev;
+    if (prev && prev.e && now - prev.at < SCAN_CAL_NET_RESTART_MS * k) { cal.c.set(SCAN_CAL_NONET, prev.e); console.log('[BLEInterface] Sin internet otra vez: la búsqueda de contactos sigue donde iba (' + why + ')'); } // i18n-ok: registro para el diagnóstico
+    else { cal.start(SCAN_CAL_NONET, now, 'sin_red'); console.log('[BLEInterface] Sin internet: búsqueda de contactos por Bluetooth arrancada (' + why + ')'); } // i18n-ok: registro para el diagnóstico
+    self._calNoNetPrev = null;
+    self._calArm(true);
+  },
+
   _calStop(nx, why) {
     if (!this._scanCal || !this._scanCal.has(nx)) return;
     this._scanCal.stop(nx);
@@ -327,6 +368,10 @@ const _BLE_CONNECTION_METHODS_BASE = {
     var due = self._scanCal.take(now);
     // Para antes si ya se entregó o el enlace con él está listo
     var check = due.map(function(nx) {
+      if (nx === SCAN_CAL_NONET) { // F-BTSINRED-a: la entrada común de «sin internet»
+        if (!self._sinInternet()) { self._calStop(nx, 'volvió internet'); return Promise.resolve(null); }
+        return Promise.resolve(self._calSinEnlace().length ? nx : null); // todos conectados: no hay a quién buscar (la entrada sigue)
+      }
       var dev = self._resolveDeviceIdForNexoId(nx);
       var st = dev ? self._getDeviceState(dev).state : null;
       if (st === BLE_STATES.READY_TO_CHAT || st === BLE_STATES.NOTIFICATIONS_READY) { self._calStop(nx, 'enlace listo'); return Promise.resolve(null); }
@@ -425,6 +470,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // Además se reanudan los calendarios de los contactos que siguen en falla.
   _startPresenceSearch(ms) {
     this._calRestartPending('reanudar');
+    this._calNoNet('abrir');
     this._lookAround('abrir');
   },
 
