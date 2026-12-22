@@ -695,7 +695,8 @@ export const netRelays = {
     var self = this; if (r.holdT) return; // ya hay uno: al sonar se vuelve a mirar
     r.holdT = setTimeout(function() {
       r.holdT = null;
-      if (self.relays.get(url) !== r || !r.open || !self._enEspera(r) || !r.challenge) return;
+      if (self.relays.get(url) !== r || !r.open || !self._enEspera(r)) return;
+      if (!r.challenge) { self._authSuelta(r); r.needSub = false; self._subscribe(r); return; } // sin reto no hay nada que firmar: se le vuelve a pedir (antes, sordo)
       var s = r.sub; self._auth(url, r, r.challenge);
       if (r.open && !self._enEspera(r) && r.sub === s && !r.needSub) self._subscribe(r, 0, true);
     }, Math.max(50, at - Date.now()));
@@ -703,11 +704,12 @@ export const netRelays = {
   },
   // El relé dijo «too many auth attempts» (a un AUTH, a un EVENT, en un NOTICE o al cerrar la suscripción)
   _authLimite(url, r, msg) {
-    if (this._authNoHasta(r)) return; // el mismo límite
-    var st = anotarLimite(r.authLim || null, msg, Date.now()); if (!st) return;
-    r.authLim = st;
-    console.log('[NET] Relé ' + _relayHost(r.realUrl || url) + ' limita la identificación («' + String(msg || '').substring(0, 90) + '»): ni me identifico ni lo reabro en ' + Math.round((st.hasta - Date.now()) / 1000) + ' s (' + st.n + '.ª vez); los demás siguen'); // i18n-ok: registro
-    if (r.ws) { this._authEspera(r); this._authReloj(url, r, st.hasta + 500); }
+    if (!this._authNoHasta(r)) { // si no, el mismo límite (quizá en otra conexión, que también espera)
+      var st = anotarLimite(r.authLim || null, msg, Date.now()); if (!st) return;
+      r.authLim = st;
+      console.log('[NET] Relé ' + _relayHost(r.realUrl || url) + ' limita la identificación («' + String(msg || '').substring(0, 90) + '»): ni me identifico ni lo reabro en ' + Math.round((st.hasta - Date.now()) / 1000) + ' s (' + st.n + '.ª vez); los demás siguen'); // i18n-ok: registro
+    }
+    if (r.ws) { this._authEspera(r); this._authReloj(url, r, r.authLim.hasta + 500); }
   },
   _authFin(r) { r.authed = r.authOk.size > 0; if (r.needSub && r.authed) { r.needSub = false; this._subscribe(r); } }, // sin ninguna aceptada no se vuelve a pedir (era un bucle REQ → CLOSED)
   _auth(url, r, challenge) {
