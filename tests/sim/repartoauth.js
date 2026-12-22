@@ -25,6 +25,7 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   const U = []; for (const x of relays) U.push(await x.start());
   global.window = { NEXO_NET_RELAYS: U, NEXO_SPARE_RELAYS: [] };
   const { NetLink } = await importSrc('net/net_link.js');
+  const S = await importSrc('net/net_link_shared.js');
   const { repartoDe } = await importSrc('core/ruta/reparto.js');
   const A = 'nxa0000001', B = 'nxb0000002', E = 'nxe0000005', F = 'nxf0000006', ruido = [1, 2, 3, 4, 5].map((i) => 'nxc000000' + i);
   const pares = {}; // la misma clave de pareja en los dos lados (lo que da e2eIdentityDH)
@@ -68,20 +69,21 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   r.A_conexiones = conns().map((n, i) => n - c0[i]); r.A_auth = auths().map((n, i) => n - a0[i]); r.A_limites = limites() - l0;
   r.A_envios = await Promise.all(envios);
   r.A1 = r.arranque_ms !== null && r.A_conexiones.every((n) => n <= 3) && r.A_auth.every((n) => n <= 50) && r.A_limites === 0;
-  r.A3 = (await hasta(() => [5, 15, 25, 35].every((i) => llegados.has(B + '|B' + i)), 60000)) !== null;
-  r.A4 = (await hasta(() => llegados.has(E + '|E12'), 60000)) !== null;
-  r.A_calma_ms = await hasta(() => U.every((u, i) => suyas(i)), 150000); // como mucho la espera mínima más larga
+  const p = r.A1 ? 1 : 0.1; // en rojo no hace falta esperar los topes enteros
+  r.A3 = (await hasta(() => [5, 15, 25, 35].every((i) => llegados.has(B + '|B' + i)), 60000 * p)) !== null;
+  r.A4 = (await hasta(() => llegados.has(E + '|E12'), 60000 * p)) !== null;
+  r.A_calma_ms = await hasta(() => U.every((u, i) => suyas(i)), 150000 * p); // como mucho la espera mínima más larga
   r.A2_firmas_juntas = juntas;
   r.A2 = juntas === 0 && r.A_calma_ms !== null;
 
   // --- L: un relé del par de la etiqueta de hoy de F limita la identificación y cierra; al otro del par no llega lo de F ---
   relays.forEach((x) => { x.opts.authLimit = null; x._authNo = null; });
-  const tagF = net._tag(pares[F], A, Math.floor(Date.now() / 86400000)).pub, par = repartoDe(tagF, U).map((u) => U.indexOf(u)), X = par[0], otros = [0, 1, 2, 3].filter((i) => i !== X);
+  const tagF = net._tag(pares[F], A, S._day(0)).pub, par = repartoDe(tagF, U).map((u) => U.indexOf(u)), X = par[0], otros = [0, 1, 2, 3].filter((i) => i !== X);
   net.relays.get(U[X]).coolUntil = 0; net.relays.get(U[X]).limitKind = '';
   relays[X].castigaAuth(12000, true); // dura menos que la primera pausa (20 s)
   const lx = relays[X].stats.authLimited || 0;
   lista.push(contacto(F, pares[F].pub)); await net.tick();      // etiqueta nueva → AUTH → «too many auth attempts»
-  r.L_avisa_ms = await hasta(() => (relays[X].stats.authLimited || 0) > lx, 130000);
+  r.L_avisa_ms = await hasta(() => (relays[X].stats.authLimited || 0) > lx, 130000 * p);
   if (r.L_avisa_ms !== null) relays[X].castigaAuth(12000, true);
   await hasta(() => !Array.from(relays[X].wss.clients).some((w) => w.authed.size), 3000); await sleep(200);
   const cx = conns()[X], ax = auths()[X];
@@ -97,7 +99,7 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   r.L1 = r.L_avisa_ms !== null && quieto.every((q) => q === '0,0');
   r.L_B = await deB('BL');
   r.L2 = r.L_B === 'ok' && (await hasta(() => llegados.has(B + '|BL'), 20000)) !== null && !net.relayCooling(net.relays.get(U[X])) && otros.every((i) => net.relays.get(U[i]).open);
-  r.L3_ms = await hasta(() => llegados.has(F + '|F1') && suyas(X), 150000);
+  r.L3_ms = await hasta(() => llegados.has(F + '|F1') && suyas(X), 150000 * p);
   r.L3 = r.L_solo_en_X && r.L3_ms !== null;
 
   clearInterval(reloj);
