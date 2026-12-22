@@ -226,6 +226,17 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   // M10: lo que está por entregarse no entra en la prueba (con otra versión en el guardián no cuadraba y se mandaba todo)
   const g10 = d.f.msgs.segs.find((g) => g.holders[G[0]] && g.holders[G[0]].ok); g10.holders[G[0]].ok = false; delete g10.kv;
   ok('M10_lo_pendiente_no_se_pregunta', !!g10 && !d.f._segsPrueba(G[0]).includes(g10));
+  // M11: «tu llave del PIN ya no está» por la red (por el Wi-Fi local alguien en medio puede cambiarlo) no baja el PIN a «sin el guardián»: el dueño
+  // conserva su alta y le pregunta en persona en cuanto se vean; por Bluetooth sí la da por perdida y la rehace
+  const op11 = { g: G[0], x: 'ab'.repeat(32), kid: '0123456789abcdef', at: clock }, pz11 = d.f.pz; d.f.pz = Object.assign({}, pz11, { op: op11 }); d.f._savePin = async () => {};
+  const responde = async (n, dev) => { d.f.pings.set(n, { nx: G[0], idx: d.f.state.nodes[G[0]].idx, at: clock }); d.f.handle({ type: 'fo', from: G[0], n, oq: '' }, dev); for (let i = 0; i < 200 && d.f.pings.has(n); i++) await new Promise((z) => setImmediate(z)); await new Promise((z) => setTimeout(z, 20)); };
+  d.f.state.nodes[G[0]].lastPingBt = clock; await responde('red:' + 'a1'.repeat(12), 'lan:' + G[0]);
+  ok('M11_por_la_red_no_baja_el_pin', !!d.f.pz.op && d.f.pz.op.kid === op11.kid, JSON.stringify(d.f.pz.op || null));
+  ok('M11_le_toca_prueba_en_persona', d.f._tocaPrueba(d.f.state.nodes[G[0]], 'aa:bb:cc:dd:ee:ff', clock) === true, 'lastPingBt=' + d.f.state.nodes[G[0]].lastPingBt);
+  d.f.pz.op = op11; await responde('red:' + 'b2'.repeat(12), 'aa:bb:cc:dd:ee:ff');
+  ok('M11_numero_de_la_red_por_bluetooth_tampoco', !!d.f.pz.op, JSON.stringify(d.f.pz.op || null));
+  d.f.pz.op = op11; await responde('c3'.repeat(12), 'aa:bb:cc:dd:ee:ff');
+  ok('M11_en_persona_si_la_rehace', !d.f.pz.op, JSON.stringify(d.f.pz.op || null)); d.f.pz = pz11;
 
   Date.now = realNow;
   r.fallos = fallos;
