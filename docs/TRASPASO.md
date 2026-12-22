@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-l session_011rdCWUAYJ7f73mLspsAbLp, releva 22-12 a 247k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+## S (S-22dic-l session_011rdCWUAYJ7f73mLspsAbLp, releva 22-12 a 247k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-m, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
 - SEG-M5b y SEG-M3b: hechas en claude/seg-m5b-m3b 181c27805; lectura en frío hecha (esa rama y 3f1429f), verdes en local, Kotlin compila
 - Último CI: rev/5677933 (51142792265) ROJO, 3 pruebas (notify --via=jump, lapidagrupo, estadovideo); las 3 arregladas y verdes en local, sin volver a subir
 - SIGUIENTE: el turno es de F (rev/5886fc2). Si sale roja: `subir.js revisar` desde la rama. Si publica: juntar NEXOCHAT y revisar
