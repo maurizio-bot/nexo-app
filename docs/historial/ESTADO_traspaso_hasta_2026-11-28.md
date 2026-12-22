@@ -47,7 +47,7 @@
      mantén presionado el fondo para cambiarlo o compartirlo».
   7. **Plan aprobado 27-11 (dueño): enrutado por contacto con causa** (dónde está el otro, ✓✓ medido por camino, despierto/dormido, dónde
      escucha), reenvíos con UN calendario y cupo por relé, quitar «2 relés con datos», Fénix parado con la app a la vista. Diag. S24 23:33
-     (3161) lo confirma: 2 textos pendientes ×8 ventanas + 6 de puente ×5 → damus «banned». Relé de NEXO: organizar el domingo 29-11.
+     (3161) lo confirma: 2 textos pendientes ×8 ventanas + 6 de puente ×5 → damus «banned». Relé de Nexbeat: organizar el domingo 29-11.
      **Diseño completo: `docs/ENRUTADO_27-11.md` (leerlo entero, es corto). SIGUIENTE SESIÓN: empezar por ahí (reenvíos y Fénix primero).**
   5. **Zombi de la tablet (nx1e29ab2f):** enlace BT medio muerto que se rehace y cae cada ~30 s >7 min (área 3). Sin pérdida de mensajes.
 - **SIGUIENTE SESIÓN (27-11 ~21:50 México, cerrada por contexto al 25 %):** 1) revisar el CI de la **APK 3161** (commit e810a05 en
@@ -109,12 +109,12 @@
 - **MODO CONCIERTO (25-11 noche): DISEÑO ACORDADO CON EL DUEÑO, SIN EMPEZAR** → `docs/MODO_CONCIERTO.md` (leerlo antes de tocar nada).
   Lo de 3345 (`find_ui.js`, `find_near.js`, «Buscar a X» en el menú de cualquier chat) está en la rama SIN APK y NO debe salir así: se
   reutiliza dentro del modo concierto según ese documento. Lo grande (nativo) después del reinicio semanal (dueño: 76 % el miércoles).
-- **APK 3156 PUBLICADA (25-11 19:57 México; CI en verde a la primera)** = foto del grupo en la lista se abre en grande (`grupofoto.js`) · **3343** el puente no se suelta al volver a la app (gracia 8 s) y rechazo de relés por texto = pendiente · **3344** relé del puente que se cae enseguida 2 veces → otro relé por el mismo puente (`puenterele.js`). PRUEBA: sin Wi-Fi ni datos, salir y volver a NEXO: el internet prestado sigue.
+- **APK 3156 PUBLICADA (25-11 19:57 México; CI en verde a la primera)** = foto del grupo en la lista se abre en grande (`grupofoto.js`) · **3343** el puente no se suelta al volver a la app (gracia 8 s) y rechazo de relés por texto = pendiente · **3344** relé del puente que se cae enseguida 2 veces → otro relé por el mismo puente (`puenterele.js`). PRUEBA: sin Wi-Fi ni datos, salir y volver a Nexbeat: el internet prestado sigue.
 - **APK 3155 PUBLICADA (25-11 16:00 México; CI en verde a la primera)** = 3336 (trozos de archivo a disco con la app congelada) · 3337 (grupos esperan Wi-Fi) · 3338 · 3339 ·
   **3340** ping de antes de congelarse no rehace un enlace sano (`pingcongelado.js`) · **3341** archivo grande por Wi-Fi local sobre la red de un
   grupo de Wi-Fi Direct: no se monta otro grupo encima (`wdsobregrupo.js`) ni se desmonta mientras va (nativo `BigLanBusy`) · **3342** internet
   prestado: sin red, puente a los 1,5 s; relé que no abre → otro por el mismo puente al momento (`puenterele.js` 33 s → 3 s); NET_REJECTED =
-  pendiente · tienda: diagnóstico pregunta antes. PRUEBAS DEL DUEÑO: sin Wi-Fi ni datos con NEXO cerca, mandar texto: sale en segundos.
+  pendiente · tienda: diagnóstico pregunta antes. PRUEBAS DEL DUEÑO: sin Wi-Fi ni datos con Nexbeat cerca, mandar texto: sale en segundos.
 - **APK 3154 PUBLICADA (25-11 9:05 México; nightly-3154; CI en verde a la primera) (tanda «Bluetooth nativo + logo + pendientes», Opus alto)** = logo B2 + Wi-Fi Direct híbrido (f7fbfbb7) + **3333** con la
   app CONGELADA el nativo guarda en el buzón en disco (`frozenKeep`) ANTES de su ✓✓ y lo entrega al volver (`frozenDeliver` en handleOnResume)
   o al reabrir: antes, si Android mataba el proceso, se perdía con ✓✓ · **3334** toque FCM con la app viva → `onWakeTouch` → la app
@@ -139,7 +139,7 @@
   dueño: «¿qué es lo primero que quieres que una persona logre con NEXO cuando no hay señal?» (encontrar a su grupo / aviso rápido a todos /
   pedir ayuda). Después: lista de pruebas físicas cortas, una por una. Plazo 7-dic de la cuenta de Google Play detenido: falta el nombre.
 - **Forma de trabajo:** CLAUDE.md «GASTO» (leer SOLO este bloque + 🔴 de `docs/AREAS.md`; lo demás con grep). Todo el detalle de 3266–3311:
-  `docs/historial/ESTADO_traspaso_hasta_2026-11-23.md` (y los anteriores). PRINCIPIO: NEXO = todos los caminos; nunca recortar caminos.
+  `docs/historial/ESTADO_traspaso_hasta_2026-11-23.md` (y los anteriores). PRINCIPIO: Nexbeat = todos los caminos; nunca recortar caminos.
 - **APK 3125 PUBLICADA (23-11 15:55 México; build 3314)** = 3309 (vista previa real por Tor, toque sellado 14A, «sr» firmado N10,
   limpieza) + 3310–3313. NOVEDADES: 3125 y 3123 ya en el historial (el bloque de la 3123 había quedado pegado y salió también en la
   descripción de la 3125); el de la próxima APK lleva texto provisional. Sin avisos programados activos.
@@ -183,15 +183,15 @@
   JVM `BlockedContactsTest`, tipos Android OK. Límite honesto: de cerca por Bluetooth el enlace sigue (hace de puente) y él puede verme «cerca».
   NOVEDADES: bloque limpio (estaba pegado con los anteriores y la descripción de la APK salía con todo). Siguiente: subir la APK con esto.
 - **APK 3148 PUBLICADA (24-11 12:50 México; nightly-3148) = 3327 + 3328 + 3329.** 3327 = ACUERDO EXPLÍCITO de enlaces repetidos (🔴 1, zombis S24↔Roberto/Alex/
-  Zhelowsky): decide SOLO el de NEXO ID menor y se queda el enlace MÁS RECIENTE (el de después de volver la app); el mayor no cierra
+  Zhelowsky): decide SOLO el de Nexbeat ID menor y se queda el enlace MÁS RECIENTE (el de después de volver la app); el mayor no cierra
   (salvo todos muertos o el menor > 3 min sin hacerlo); lo que el menor cerró hace < 10 min no gana por «nuevo» (sin vaivén); el chat
   abierto no frena al que decide; quitado el freno 3257 (el mayor ya puede abrir un cliente nuevo para salir de un servidor viejo).
   Pruebas: `bledup.js`, `dupserver.js` (rehecha) y vecinas OK. 3328 = con los relés limitando («rate-limited») el reenvío de pendientes
-  espera 15 s → 2 min (`reenviolimite.js`). 3329 (dueño 24-11): franja del fijado: un toque salta y pasa al siguiente; pulsación larga = «Quitar» (`fijarmsg.js`). PRUEBA DEL DUEÑO: S24 con Roberto/Alex cerca, salir y volver a NEXO varias veces → sin
+  espera 15 s → 2 min (`reenviolimite.js`). 3329 (dueño 24-11): franja del fijado: un toque salta y pasa al siguiente; pulsación larga = «Quitar» (`fijarmsg.js`). PRUEBA DEL DUEÑO: S24 con Roberto/Alex cerca, salir y volver a Nexbeat varias veces → sin
   «zombi» automático. Siguiente: (2) pruebas del dueño de la 3146; (3) logo A/B/C; (4) auditoría final (una).
 - **APK 3146 PUBLICADA (24-11 10:25 México; nightly-3146; AAB nexo-tienda-1.0.0-3146 ✓, 16 KB OK)** = 3142 + 3324 Tor nunca se apaga
   (cierres SIGABRT del S24), 3325 enlace del puente no «muerto», 3326 sincronía firmada con varios números, pulido (esfera del audio con
-  el color de la burbuja, menú del fijado arriba, menú «+» compacto con pestañita). NOMBRE: el dueño se queda con NEXO (compañeros);
+  el color de la burbuja, menú del fijado arriba, menú «+» compacto con pestañita). NOMBRE: el dueño se queda con Nexbeat (compañeros);
   «NEXO Chat» se ve libre (falta IMPI). Zombi S24↔Roberto (desempate a MTU 23) → con el Bluetooth en el servicio nativo (🔴 1).
 - **APK 3142 PUBLICADA (24-11 05:15 México; nightly-3142)** = 3317–3323 + Play (1.0.0, AAB «nexo-tienda-1.0.0-3142.aab» ✓, 16 KB OK)
   + fijados, hover, «Recibiendo…», notas de voz, menú «+», arranque con la imagen del dueño. Variantes de logo (A/B/C) dadas al dueño:
@@ -218,7 +218,7 @@
   privacidad, 12 probadores, teléfono Android 15/16; (4) Kinway: IMPI, dominios, redes; (5) Wi-Fi Direct: DECIDIDO 25-11 el híbrido (ver `docs/COLA.md` 3), ya no es A/B.
 - **PRUEBAS DEL DUEÑO pendientes:** 3123 (arranque y nº de build, mensaje con la app del otro cerrada y sin internet, «Solicitudes», «ver una vez»
   sin captura, grupos/ruedita, S24 cerca de Alex sin «enlace repetido»); 3309 (vista previa de un contacto y de quien no lo es, aviso al abrir
-  un dominio raro, que NEXO siga despertando con la app cerrada); tarjeta «silencia» en Honor/Vivo/Motorola; canal rápido L2CAP; WD «cancelar».
+  un dominio raro, que Nexbeat siga despertando con la app cerrada); tarjeta «silencia» en Honor/Vivo/Motorola; canal rápido L2CAP; WD «cancelar».
 - **SIGUIENTE:** `docs/COLA.md` (ORDENADA 23-11 13:45; lo viejo en `docs/historial/COLA_hasta_2026-11-23.md`). Los fallos menores (A) ya
   estaban hechos (15, 27, 28, 34, 35, 36) o se hicieron hoy (13, 25 imagen propia). Queda: (1) LO GRANDE con Fable tras el reinicio semanal:
   Bluetooth entero en el servicio nativo = puente con la app dormida + que vuelva sola (🔴 1); (2) Wi-Fi Direct real; (3) llamadas: datos por

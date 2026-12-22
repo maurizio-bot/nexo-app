@@ -24,11 +24,11 @@ tiene el dueño con sus teléfonos.
    sin haber dado valor aún. Mejor pedirlo al primer contacto agregado o con el primer mensaje.
 
 ## Comparativa (según lo que sé de cada una)
-| | NEXO | WhatsApp | Signal | Telegram | Briar / Bridgefy / Berty (sin internet) |
+| | Nexbeat | WhatsApp | Signal | Telegram | Briar / Bridgefy / Berty (sin internet) |
 |---|---|---|---|---|---|
 | Sin internet (Bluetooth/Wi-Fi) | **Sí, y se combina con internet** | No | No | No | Sí (Briar Bluetooth/Wi-Fi; Bridgefy Bluetooth) |
 | Cifrado extremo a extremo | Sí | Sí | Sí, referencia | Solo chats secretos | Sí |
-| Cuenta sin número de teléfono | **Sí (NEXO ID)** | No | Parcial (usuario) | Sí (usuario) | Sí |
+| Cuenta sin número de teléfono | **Sí (Nexbeat ID)** | No | Parcial (usuario) | Sí (usuario) | Sí |
 | Llamadas/videollamadas, grupos, estados | Sí, aún en pulido | Muy pulido | Pulido | Muy pulido | Poco o nada |
 | Archivos grandes sin internet | Sí (Wi-Fi local/Wi-Fi Direct) | n/a | n/a | n/a | Limitado |
 | Pulido, estabilidad, escala | **Aún le falta** | Muy alto | Alto | Alto | Medio |
@@ -38,10 +38,10 @@ tiene el dueño con sus teléfonos.
 - **Gente:** su valor aparece cuando los dos lo tienen; sin eso el primer minuto es una lista vacía. Invitar fácil (ya hay enlace/WhatsApp) es clave.
 - Respaldo/historial en la nube y multidispositivo (WhatsApp/Telegram); versión de escritorio.
 - Búsqueda dentro de chats, fijar mensajes y administración fina de grupos al nivel de Telegram (confirmar qué ya existe).
-- Pruebas de campo: las apps grandes funcionan en cualquier teléfono; NEXO depende del ahorro de batería de cada marca (se ve en los diagnósticos).
+- Pruebas de campo: las apps grandes funcionan en cualquier teléfono; Nexbeat depende del ahorro de batería de cada marca (se ve en los diagnósticos).
 
 ## Lo que me sirvió
-Para quedarme sin señal (vagón, EDC, apagón) NEXO es la única de la tabla que combina caminos en una sola app con cuenta sin teléfono: ese es
+Para quedarme sin señal (vagón, EDC, apagón) Nexbeat es la única de la tabla que combina caminos en una sola app con cuenta sin teléfono: ese es
 su espacio. Para el resto del día WhatsApp/Signal/Telegram ganan por pulido y por tener a todos.
 
 ## Segunda y tercera revisión externa (IA del dueño, 26-11, sobre la nightly 3156) — comprobado en el código

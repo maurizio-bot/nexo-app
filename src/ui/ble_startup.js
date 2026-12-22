@@ -507,7 +507,7 @@ export const bleStartup = {
       if (nn) setTimeout(function() {
         console.warn('[BLEInterface] AVISO: NEXO ID nuevo ' + nn.nx + ' (' + nn.why + ')'); // i18n-ok: registro
         try { window.dispatchEvent(new CustomEvent('nexo:diag:symptom', { detail: { kind: 'nexoid_nuevo', info: nn.nx + ' ' + nn.why } })); } catch (e) {}
-        try { _showInfoToast(t('nexoid_new_damaged', 'No se pudo leer tu NEXO ID (estaba dañado) y se creó uno nuevo: tus contactos te verán como alguien nuevo. Si tenías copia de tu cuenta, puedes recuperarla.'), 12000); } catch (e) {}
+        try { _showInfoToast(t('nexoid_new_damaged', 'No se pudo leer tu Nexbeat ID (estaba dañado) y se creó uno nuevo: tus contactos te verán como alguien nuevo. Si tenías copia de tu cuenta, puedes recuperarla.'), 12000); } catch (e) {}
         nexoIdNoticeDone();
       }, 4000);
       return nexoId;

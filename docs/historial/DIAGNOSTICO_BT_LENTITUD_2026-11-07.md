@@ -1,4 +1,4 @@
-# NEXO — Diagnóstico: lentitud en Bluetooth (dueño, 07-11-2026)
+# Nexbeat — Diagnóstico: lentitud en Bluetooth (dueño, 07-11-2026)
 
 Fuente: diagnóstico del teléfono del dueño `NX1N36C283` (Samsung SM-S928B = S24 Ultra, Android 16),
 copiado 2026-11-07T21:41. Síntoma reportado: **con los dos teléfonos conectados por Bluetooth a <3 m, los
@@ -34,7 +34,7 @@ Prueba, del propio registro:
      `App de vuelta en primer plano`), y cada vuelta dispara `Re-búsqueda de contactos [11 ids]` + re-encola
      todo (`Resume: …`). Mucho escaneo/encolado compitiendo por la radio.
 
-3. **Varias conexiones a la vez, incluso al MISMO NEXO.**
+3. **Varias conexiones a la vez, incluso al MISMO Nexbeat.**
    - 4 enlaces activos (`Supervisor: … 7C:10:15:4B:37:52, 44:CB:74:FB:2D:D6, 63:31:45:F0:73:71,
      6E:D5:AB:4C:66:A1`).
    - Los 4 resuelven al MISMO contacto `nx1e50c95d` (`Conexión existente recuperada al arrancar: <MAC>
@@ -55,7 +55,7 @@ congestión por Fénix + el enlace atascado.
 2. **Enlace atascado = soltar rápido y re-rutear.** Un contacto cuya cola de escritura está llena de forma
    repetida (`onWriteDropped`) se marca congestionado y sus segmentos Fénix van por internet o se aplazan, en
    vez de reintentar por BT durante minutos. (Enlaza con «internet antes que un BT muerto».)
-3. **Dedup de conexiones al mismo NEXO.** No mantener 4 enlaces GATT a una sola persona (juntar las
+3. **Dedup de conexiones al mismo Nexbeat.** No mantener 4 enlaces GATT a una sola persona (juntar las
    direcciones rotativas).
 
 ## Relación con pendientes existentes
@@ -82,5 +82,5 @@ congestión por Fénix + el enlace atascado.
   agotan reintentos y muestran «reintentar». Arreglarlo bien probablemente pide un cambio mayor (mandar el
   archivo cifrado **entero** a un relé/buzón y que el otro lo baje, en vez de trozo a trozo con ACK por
   ventana). Queda para una ronda aparte, con cuidado.
-- **Plan punto 3 (dedup de conexiones al mismo NEXO por el ID rotativo):** sigue pendiente, delicado, después
+- **Plan punto 3 (dedup de conexiones al mismo Nexbeat por el ID rotativo):** sigue pendiente, delicado, después
   de la prueba física del dueño.

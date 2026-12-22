@@ -1,4 +1,4 @@
-# NEXO — Estado del proyecto
+# Nexbeat — Estado del proyecto
 
 > **Estado del documento (04-12):** HISTÓRICO (historial de builds; se busca con grep) · índice: `docs/INDICE.md`
 
@@ -21,7 +21,7 @@
 Mensajería P2P por BLE sin servidores. Identidad `NX` + 8 caracteres (`_generateNexoId` en
 `ble_interface.js`, guardada en `nexo_advertising_id.json`; mapas `_nexoIdToMac`/`_macToNexoId` con ID en
 minúscula y MAC sin ":"). Cada teléfono es servidor GATT (servicio `0000abcd`, RX `abce`, TX `abcf`) y
-cliente; anuncia el NEXO ID en manufacturer data. Chat con estados (pendiente → enviado → entregado →
+cliente; anuncia el Nexbeat ID en manufacturer data. Chat con estados (pendiente → enviado → entregado →
 leído), cola de reenvío, sincronización por `seq`, adjuntos (foto 480 px, vídeo, archivo ≤ ~2,1 MB, voz,
 ubicación) y persistencia JSON (`saveToFile`/`loadFromFile`; adjuntos en `nexo_att_<msgId>.b64`).
 

@@ -11,7 +11,7 @@
 - Signal: servidor de prekeys, la clave se pide por la red cuando no hay sesión.
 - Briar: sin esto, solo cara a cara.
 
-En NEXO el NEXO ID ya sale de la clave (`nexoIdMatchesPk`), así que la clave se autentica sola, sin TOFU.
+En Nexbeat el Nexbeat ID ya sale de la clave (`nexoIdMatchesPk`), así que la clave se autentica sola, sin TOFU.
 
 **Diseño (solo tipos abiertos ya previstos; modelo: Fénix `fq/fa/fn`, `net_link.js:850-870`):**
 1. **Emisor.** Si `_ensurePeerKey` no tiene clave y el contacto tiene `nt` o NET está listo, publica `kq` (pido tu clave) + `kx` (mi pk) en el buzón de solicitudes del destinatario:
@@ -31,7 +31,7 @@ En NEXO el NEXO ID ya sale de la clave (`nexoIdMatchesPk`), así que la clave se
 **Rojas (tests/sim, junto a p6csinclave.js):**
 - solo-NET sin clave ⇒ `kq` + `kx` publicados en el reqTag del destinatario;
 - contacto sin clave + `kx` válido ⇒ clave puesta y pendientes enviados;
-- pk que no da el NEXO ID, firma mala o no-contacto ⇒ se ignora y no crea solicitud;
+- pk que no da el Nexbeat ID, firma mala o no-contacto ⇒ se ignora y no crea solicitud;
 - `kx` frente a una clave ya puesta ⇒ se ignora;
 - con e1 ⇒ ≤ 1 aviso/min.
 

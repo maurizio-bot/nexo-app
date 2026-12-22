@@ -10,7 +10,7 @@ Análisis externo de la APK 3294 (0–10; media simple de 5 dimensiones):
 
 | | Robustez | Funcionalidad | Calidad | Seguridad | UX | **Media** |
 |---|---|---|---|---|---|---|
-| **NEXO 3294** | 6,0 | 8,5 | 6,5 | 5,8 | 6,7 | **6,7** |
+| **Nexbeat 3294** | 6,0 | 8,5 | 6,5 | 5,8 | 6,7 | **6,7** |
 | 4.º SimpleX | 8,5 | 8,2 | 8,7 | 9,5 | 8,0 | 8,6 |
 | 3.º Telegram | 9,5 | 9,8 | 9,5 | 7,2 | 9,5 | 9,1 |
 | **Meta 1 (pasar a SimpleX)** | 8,5 | 8,7 | 8,5 | 9,0 | 8,5 | **≥ 8,7** |

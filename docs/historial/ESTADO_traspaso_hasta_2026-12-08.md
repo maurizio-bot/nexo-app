@@ -3,7 +3,7 @@
 - **08-12 ~05:20 México — «Revisión de sesiones y documento» (session_011rdCWXCr2gTJ4XMaGLa3yb) = COORDINADORA y ÚNICA que toca código
   (tiene el candado B7). EMPEZAR AQUÍ.** Dueño aprobó B7 y B8 («si realmente limitan los errores, las aplicas»): hechos en la rama
   `ccr-2432ef57-qhs7tm` (9bd5f5c) = 7f02 + bloqueos 6c46b34 + segunda APK bd30 + B7 (`tests/sim/candado.js`, rama `candado-codigo`)
-  + B8 (trabajo `sello` del CI, `sello_ci.js`) + FENIX3 arreglada (carrera: su arranque no esperaba al NEXO ID). Revisión completa
+  + B8 (trabajo `sello` del CI, `sello_ci.js`) + FENIX3 arreglada (carrera: su arranque no esperaba al Nexbeat ID). Revisión completa
   corriendo desde ~05:20. La sesión «Arreglos 3247 textos y APK» sube SOLA la 7f02 si su vuelta sale verde (se le pidió); luego
   esta sube la integración con `subir.js`. Al abrir sesión nueva con código: `node tests/sim/candado.js` (quién lo tiene).
 - **08-12 ~05:10 México — «Sesiones abiertas management» (cerrada por límite). EMPEZAR AQUÍ. UNA sola sesión toca código.**

@@ -1,4 +1,4 @@
-# NEXO — Pruebas físicas pendientes (08-11-2026)
+# Nexbeat — Pruebas físicas pendientes (08-11-2026)
 
 Lo que sigue hay que probarlo en los DOS teléfonos reales: el simulador comprueba la lógica, pero el
 Bluetooth, las llamadas, el pase de cuenta y lo nativo solo se ven de verdad en el teléfono. Cada build de
@@ -18,7 +18,7 @@ marco con ✅ lo confirmado; el resto sigue pendiente de tu prueba (sobre todo l
    siguen, el canal cifrado se re-establece solo, y no aparecen errores de descifrado. Es el arreglo más
    delicado del informe de seguridad, por eso conviene probarlo bien.
 
-2. **2949 — agregar por número (hombre en el medio silencioso).** Agregá un contacto por su número NEXO.
+2. **2949 — agregar por número (hombre en el medio silencioso).** Agregá un contacto por su número Nexbeat.
    Cuando el otro acepte tu solicitud, en TU teléfono debe aparecer «aceptó tu solicitud — confirmá» y recién
    al tocar «Confirmar» se agrega. Antes se agregaba solo. Al confirmar, comparen el número de seguridad.
 
@@ -107,7 +107,7 @@ marco con ✅ lo confirmado; el resto sigue pendiente de tu prueba (sobre todo l
     propia, pantalla por pantalla.
 
 17. **2965 — la notificación NUNCA avisa del chat que tenés abierto.** Con el chat de X abierto, que X te mande varios
-    mensajes (también si NEXO se va un instante a segundo plano y vuelve): no debe aparecer ni la notificación ni el
+    mensajes (también si Nexbeat se va un instante a segundo plano y vuelve): no debe aparecer ni la notificación ni el
     contador de ESE chat. De otro contacto, sí.
 
 18. **2966 — orden de la lista por el más reciente.** Agregá un contacto desde una tarjeta compartida o un grupo SIN
@@ -126,7 +126,7 @@ marco con ✅ lo confirmado; el resto sigue pendiente de tu prueba (sobre todo l
     Archivo, Ubicación, Contacto y Sticker, y **ya no** «Cobro». (El código sigue; se vuelve a mostrar cuando haya algo
     sólido.)
 
-21. **2968 — NEXO Touch: cómo se SIENTEN los botones (tu pedido 09-11).** Es la prueba del «wow»: tocá botones por toda la
+21. **2968 — Nexbeat Touch: cómo se SIENTEN los botones (tu pedido 09-11).** Es la prueba del «wow»: tocá botones por toda la
     app (enviar, el «+», atrás, llamar, perfil, filas de contactos, el menú de adjuntar, stickers). Fijate en tres cosas:
     (a) **el toque entra a la primera** (enviar/micro y adjuntar ahora miden 44 y su área invisible llega a 56 hacia el
     borde; probá rozar el borde de la pantalla al lado de «enviar»); (b) **se siente un tick corto y nítido al apoyar el
@@ -141,10 +141,10 @@ marco con ✅ lo confirmado; el resto sigue pendiente de tu prueba (sobre todo l
     Cámara, Galería, Archivo, Ubicación / Contacto, Stickers, Juegos, Buscar— cada uno con su círculo de color y su nombre.
 
 22. **2969 — Fase B de la entrega offline: un ARCHIVO llega a un teléfono APAGADO (tu «Arrancá la Fase B»).** Con los dos
-    teléfonos SOLO por internet (Bluetooth apagado o lejos; Wi-Fi o datos): **apagá del todo el vivo** (o cerrá NEXO y dejalo
+    teléfonos SOLO por internet (Bluetooth apagado o lejos; Wi-Fi o datos): **apagá del todo el vivo** (o cerrá Nexbeat y dejalo
     así). Desde el S24 mandale una **foto o un archivo de hasta 5 MB** (un PDF, una foto de la galería). En el S24 la burbuja
     tiene que pasar a **✓ en segundos** (antes se quedaba ⏳ «esperando» hasta que coincidieran). Esperá unos minutos con el
-    vivo apagado; podés hasta cerrar NEXO en el S24 (que quede claro que nadie lo está esperando). Encendé el vivo y abrí NEXO:
+    vivo apagado; podés hasta cerrar Nexbeat en el S24 (que quede claro que nadie lo está esperando). Encendé el vivo y abrí Nexbeat:
     el archivo tiene que **aparecer entero** en el chat (abrilo: la foto se ve, el PDF abre) y en el S24 la burbuja pasa a
     **✓✓** cuando vuelva a tener internet. Probalo también al revés (S24 apagado, el vivo manda) y con una foto de la cámara.
     Si algo falla: Perfil → Copiar diagnóstico en los dos y buscá líneas `[BLOB]`. Límite honesto: hasta 5 MB; más grande
@@ -211,7 +211,7 @@ marco con ✅ lo confirmado; el resto sigue pendiente de tu prueba (sobre todo l
     internet) y que esté APAGADO o sin la app abierta: abrí su chat. El subtítulo ya NO debe decir «Internet»: debe decir «Conectando…»
     (lo está tocando) o nada. Mandale una foto: queda ⏳ y en tu diagnóstico tiene que aparecer «[WAKE] toque a nx… (intento 1, por
     pendientes)» y después intentos 2, 3… con más espera entre uno y otro (antes no salía ninguno). Cuando ese contacto abra la app,
-    la foto le llega sola. (b) Arranque en frío: cerrá NEXO del todo (deslizala de Recientes), con el vivo o la tablet cerca por
+    la foto le llega sola. (b) Arranque en frío: cerrá Nexbeat del todo (deslizala de Recientes), con el vivo o la tablet cerca por
     Bluetooth, y abrila con la pantalla encendida. En el diagnóstico de los primeros 2 minutos NO tiene que haber «sendFile START
     … type=fenix» mientras estés en pantalla (antes salían dos respaldos Fénix a los 2 s de abrir). Dejala en segundo plano un
     rato: ahí sí pueden salir. (c) Si en tu S24 el diagnóstico muestra «Write fallo para … descartado entero» para un contacto, en las
@@ -257,7 +257,7 @@ hacerlos con cuidado y validarlos contra tu prueba, en vez de arriesgar la base 
 
 ## C. Operativo — esto es tuyo, no es código
 
-1. **Contra una copia falsa de NEXO:** publicar la huella oficial de la app y que la gente instale solo desde
+1. **Contra una copia falsa de Nexbeat:** publicar la huella oficial de la app y que la gente instale solo desde
    la fuente oficial.
 
 2. **Contra un ataque al servidor que arma la app (GitHub):** activar el segundo factor en tu cuenta, proteger

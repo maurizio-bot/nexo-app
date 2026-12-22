@@ -1,4 +1,4 @@
-# NEXO / Nexbeat — reglas vigentes (dueño 21-12 04:41 UTC: «resultados»; lo anterior: `docs/historial/CLAUDE_hasta_21-12.md`)
+# Nexbeat — reglas vigentes (dueño 21-12 04:41 UTC: «resultados»; lo anterior: `docs/historial/CLAUDE_hasta_21-12.md`)
 App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/nexo-ble`). Procedimientos: skills `subir` y `relevo`.
 
 ## Producto

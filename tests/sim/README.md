@@ -112,7 +112,7 @@ con otra build (p. ej. `builds/93dd9ad`, la 2728, sin remitente sellado). Remite
 
 `qr.js` (Chromium, `pw_harness`): número de seguridad por QR con una cámara falsa
 (`--use-file-for-fake-video-capture`: un vídeo y4m generado del QR que muestra A). B lo escanea con el lector de la
-app: correcto → verificado; con otro número (impostor), de otro contacto o algo que no es de NEXO → aviso, sin
+app: correcto → verificado; con otro número (impostor), de otro contacto o algo que no es de Nexbeat → aviso, sin
 verificar.
 
 `wifidirect.js`: Wi-Fi Direct simulado (`opts.wifiDirect`, ~2 MB/s; `opts.wdFail` hace fallar la unión al
@@ -131,13 +131,13 @@ GPS no responde y se usa la posición por red), `--gps=timeout` y `--gps=off` (a
 no se veía nada).
 `--b-no-wd`: B sin Wi-Fi Direct (todo como antes).
 
-`impostor.js`: M se hace pasar por B ante A (mismo NEXO ID, otra clave). A no debe mostrar su mensaje ni
+`impostor.js`: M se hace pasar por B ante A (mismo Nexbeat ID, otra clave). A no debe mostrar su mensaje ni
 enviarle nada; aviso con Aceptar/Rechazar; al rechazar, lo pendiente llega al B real.
 
 `fenix.js` (Protocolo Fénix, `docs/FENIX.md`; umbrales reducidos con `window.NEXO_FENIX_TEST`): A agrega 5
 contactos; al llegar al mínimo reparte solo sus fragmentos (nadie los puede leer ni aparecen en los chats);
 pingeo; E desaparece → perdido → su fragmento pasa a F; E vuelve → lo borra. Luego A pierde el teléfono: N
-pide recuperar, 3 contactos confirman en su pantalla, N vuelve con NEXO ID, identidad y contactos de A y sigue
+pide recuperar, 3 contactos confirman en su pantalla, N vuelve con Nexbeat ID, identidad y contactos de A y sigue
 hablando cifrado con B (sesiones nuevas, sin aviso de clave). `--mirror`: 2 copias de cada fragmento.
 Fase 2: antes de perder el teléfono A escribe a C y D; sus mensajes van en segmentos (cada uno en 2 contactos, sin
 texto legible en sus archivos), pingeo de segmentos, y tras recuperar N recibe el historial (`historial_recuperado`).
@@ -179,7 +179,7 @@ A y B se encuentran y van por Wi-Fi sin Bluetooth; al volver a la red se reconec
 `net.js` (A en el Wi-Fi de casa, B en el de la oficina: módems distintos, sin Bluetooth; impostor X): internet por
 relés públicos con un relé Nostr local (`nostr_relay.js`: NIP-01, caducidad NIP-40, identificación NIP-42, firma y id
 comprobados, límite de 64 KB). Comprueba: en línea por internet, textos, texto largo y foto sin Bluetooth, que los relés
-no ven nada (ni texto ni NEXO IDs), una clave distinta por evento, buzón (B cerrado: ✓ al guardarse, llega al volver,
+no ven nada (ni texto ni Nexbeat IDs), una clave distinta por evento, buzón (B cerrado: ✓ al guardarse, llega al volver,
 ✓✓), con datos móviles solo textos (la foto espera al Wi-Fi) y que no salga contenido en los registros. `--tor`: los
 dos con Tor (modelo de `native_mock.js`: `torBootMs`, `torLatency`, `torBps`, `noTor`): se pasan la .onion en el saludo
 cifrado, todo va por Tor (0 eventos a los relés durante el envío) y el impostor que conoce la .onion es expulsado.
@@ -225,7 +225,7 @@ Estudio EDC de límites (dueño 17-11; no están en `ci.js`: son largas y miden,
 ×4 y SIN internet (`NEXO_NET_RELAYS = []`; con `pw_harness` a secas la app sale a los relés públicos reales).
 `multitud.js <build> [--n=200] [--vis=0.2] [--flap=0.2] [--cerca=3] [--libreta=20] [--fase=40] [--agregar=30]
 [--max-links=7] [--serie=1] [--conn-ms=800] [--fallo-ms=15000] [--scan-s=15] [--multitud-b=1] [--vueltas=3]`: A (app real)
-en medio de N NEXO desconocidos («fantasmas» en Node: anuncian NEXO ID visible o código rotativo de clave real, RSSI −40…−100
+en medio de N Nexbeat desconocidos («fantasmas» en Node: anuncian Nexbeat ID visible o código rotativo de clave real, RSSI −40…−100
 variable, una parte aparece y desaparece; su app duerme: el nativo contesta «quién soy» y los pings). El escaneo los entrega
 como el Kotlin (uno por dispositivo y segundo, fuera los de RSSI < −95, 15 s por escaneo). Modelo de Android ajustable: tope
 de enlaces por teléfono, conexiones salientes en serie, 15 s para fallar con quien no está. Fases: reposo en la multitud

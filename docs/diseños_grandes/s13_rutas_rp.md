@@ -7,7 +7,7 @@ autenticado y con seqno), Briar/Bridgefy (sin rutas: inundación). **Ninguna fir
 **Cambio (sin cerrar ningún camino):** (1) `rp` solo se acepta si hay discovery pendiente con ese `id` y `p.dst === disc.dst`, y `from` es el vecino al que se
 mandó/reenvió ese rq (se apunta en `disc.asked`); si no, se descarta SIN guardar nada (hoy guarda y luego reenvía). Un rp legítimo siempre responde a un rq que pasó por
 este teléfono (builds viejas incluidas: no cambia su formato); si el rq caducó, el rp tardío se pierde y se vuelve a descubrir (cae a discover, como hoy).
-(2) cada rp consume su discovery (una vez por vecino consultado) y tope de rp/min por vecino. (3) `rt`: el anuncio de `r:{nx:hops}` no puede nombrar mi propio NEXO ID ni
+(2) cada rp consume su discovery (una vez por vecino consultado) y tope de rp/min por vecino. (3) `rt`: el anuncio de `r:{nx:hops}` no puede nombrar mi propio Nexbeat ID ni
 traer hops < 1, y el vecino que lo manda queda como `via` solo si es vecino listo (ya); se mantiene el castigo `_rtPenal`. **Firma de rt/rp: NO** (decisión de
 diseño a confirmar por la revisora: costo BLE alto, autenticidad ya viene de la prueba de vida firmada del enlace 3248 y la ruta falsa se castiga al fallar).
 **Casos límite:** app cerrada (ruta solo en JS; el nativo no enruta); cola acumulada (rp tardío tras caducar el rq → se redescubre, el mensaje queda en la cola);
