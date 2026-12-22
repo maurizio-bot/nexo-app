@@ -25,7 +25,7 @@ function _pulpito() {
   return '<svg class="nx-pulpo-svg" viewBox="-40 -520 2150 2300" width="186" height="199" aria-hidden="true">' +
     '<defs><linearGradient id="nxnav" gradientUnits="userSpaceOnUse" x1="-62" y1="-62" x2="1985" y2="1985"><stop offset="0" stop-color="#00e0ff"/><stop offset=".5" stop-color="#3b6bff"/><stop offset="1" stop-color="#7a2cff"/></linearGradient>' +
     '<clipPath id="nxnavc"><path d="M-40 520 L260 420 L1180 160 L1180 60 L2200 60 L2200 1800 L-40 1800Z"/></clipPath></defs>' +
-    '<g clip-path="url(#nxnavc)"><path fill="url(#nxnav)" fill-rule="evenodd" d="' + PULPO + '"/></g>' +
+    '<circle cx="880" cy="598" r="105" fill="#0e1220"/><circle cx="1101" cy="552" r="72" fill="#0e1220"/><g clip-path="url(#nxnavc)"><path fill="url(#nxnav)" fill-rule="evenodd" d="' + PULPO + '"/></g>' +
     '<g class="nx-gorro" transform="translate(720 290) rotate(-16)"><path d="M-420 -30 C-400 -330 -230 -640 90 -650 C330 -655 520 -520 590 -270 C480 -370 370 -390 270 -350 C370 -250 410 -140 420 -30Z" fill="#e5383b"/>' +
     '<path d="M270 -350 C370 -250 410 -140 420 -30 L300 -30 C300 -150 270 -260 190 -330Z" fill="#b9252b"/>' +
     '<circle cx="600" cy="-215" r="92" fill="#fff"/><rect x="-480" y="-85" width="960" height="175" rx="87" fill="#fff"/></g></svg>';
@@ -61,9 +61,10 @@ function _estilo() {
   s.textContent = '#nx-navidad{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.66);animation:nxNavIn .3s ease both;}' +
     '#nx-navidad .nv-caja{width:100%;max-width:330px;padding:26px 22px 20px;border-radius:26px;text-align:center;color:#fff;background:linear-gradient(160deg,#141a2c,#1d1436);border:1px solid rgba(255,255,255,.14);box-shadow:0 18px 60px rgba(0,0,0,.55);}' +
     '#nx-navidad .nv-caja{position:relative;overflow:hidden;}#nx-navidad .nv-caja>*{position:relative;z-index:1;}' +
-    '#nx-navidad .nv-fondo{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);}#nx-navidad .nx-pulpo-svg{margin-left:-46px;}' + // sobre el texto casi no se ven: se lee bien
+    '#nx-navidad .nv-fondo{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;-webkit-mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);mask-image:linear-gradient(#000 50%,rgba(0,0,0,.22) 60%);}' + // sobre el texto casi no se ven: se lee bien
    
-    '#nx-navidad .nv-arbol{position:absolute;right:-14px;top:26px;width:150px;height:206px;opacity:.85;}' +
+    '#nx-navidad .nv-escena{position:relative;width:266px;max-width:100%;height:194px;margin:0 auto;}#nx-navidad .nv-escena .nx-pulpo-svg{position:absolute;left:0;top:0;width:176px;height:188px;}' + // pulpo y árbol, juntos y centrados
+    '#nx-navidad .nv-arbol{position:absolute;right:0;bottom:4px;width:124px;height:171px;}' +
     '#nx-navidad .nv-fondo i{position:absolute;top:-24px;font-style:normal;line-height:1;color:#fff;animation:nxNavCae linear infinite;}#nx-navidad .nv-conf{opacity:.8;animation-name:nxNavConf!important;}' +
     '#nx-navidad .nv-luz{animation:nxNavLuz 1.6s ease-in-out infinite;}' +
     '@keyframes nxNavCae{from{transform:translate(0,0) rotate(0)}50%{transform:translate(14px,260px) rotate(120deg)}to{transform:translate(-6px,540px) rotate(240deg)}}' +
@@ -80,7 +81,7 @@ function _mostrar() {
   _estilo();
   var o = document.createElement('div'); o.id = 'nx-navidad';
   o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); o.setAttribute('aria-labelledby', 'nx-navidad-t');
-  var c = document.createElement('div'); c.className = 'nv-caja'; c.innerHTML = '<div class="nv-fondo" aria-hidden="true">' + _arbol() + _cae() + '</div>' + _pulpito();
+  var c = document.createElement('div'); c.className = 'nv-caja'; c.innerHTML = '<div class="nv-fondo" aria-hidden="true">' + _cae() + '</div><div class="nv-escena">' + _arbol() + _pulpito() + '</div>';
   var h = document.createElement('h2'); h.id = 'nx-navidad-t'; h.textContent = t('nav_titulo', '¡Feliz Navidad y próspero Año Nuevo!');
   var p = document.createElement('p'); p.textContent = t('nav_texto', 'Que Nexbeat te ayude a estar cerca de quienes más quieres.');
   var b = document.createElement('button'); b.type = 'button'; b.textContent = t('nav_ok', '¡Gracias!');
