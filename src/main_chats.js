@@ -1,3 +1,4 @@
+import { rxClave } from './core/id_autor.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
 import { isGroupId, parseGroupEnvelope, groupAttachment } from './ui/groups.js';
@@ -193,7 +194,7 @@ function _handleIncomingMessage(msg) {
       var genv = parseGroupEnvelope(msg.content);
       if (genv) {
         // 07-12 (pérdida de datos): con la lista de grupos aún sin leer, se atiende al leerla (antes rehacía el grupo de cero o se perdía)
-        if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(msg.messageId || msg.msgId, function() { _handleIncomingMessage(msg); }); return; }
+        if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(rxClave(msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId), function() { _handleIncomingMessage(msg); }); return; }
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
         msg.groupId = gr.gid; msg.content = gr.content; msg.directo = 1; // SEG-F: de su autor, por su canal
@@ -209,7 +210,7 @@ function _handleIncomingMessage(msg) {
     if (chatAct && chatAct.type === 'nexo_act') {
       _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct);
       // 06-12: una acción (builds viejas, sin la marca de callado) no es un mensaje: fuera el aviso nativo que pudo dar
-      try { var bdn = window.bleInterface; if (bdn && typeof bdn._dropNotif === 'function') bdn._dropNotif(msg.messageId || msg.msgId); } catch (eDn) {}
+      try { var bdn = window.bleInterface; if (bdn && typeof bdn._dropNotif === 'function') bdn._dropNotif(msg.messageId || msg.msgId, msg.senderNexoId || msg.deviceUUID); } catch (eDn) {}
       return;
     }
     // 2974: diagnóstico automático de un probador: a la bandeja de Perfil, nunca al chat
@@ -241,7 +242,7 @@ function _handleIncomingMessage(msg) {
     if (!msg._own && earlyId && vaultBorradoPorMi(msg.groupId || senderUUID, earlyId)) return; // S-29: lo borré yo y vuelve a llegar (se perdió su ✓✓): ni burbuja ni vista previa
     if (!msg._own && senderUUID && earlyId && vaultEarlyTombstoned(msg.groupId || senderUUID, earlyId, senderUUID)) { // SEG-M6: también en un grupo
       console.log('[CHAT] Llegó ' + earlyId + ', que ' + _normId(senderUUID) + ' ya había eliminado para todos: en blanco y sin aviso');
-      if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId); } catch (e) {} }
+      if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
       _renderMessage(Object.assign({}, msg, { deleted: true, content: '', text: '', attachmentType: null, attachmentPayload: null, attachmentRef: null, attachmentMeta: null }));
       return;
     }
@@ -254,7 +255,7 @@ function _handleIncomingMessage(msg) {
     }
     // 3012 (dueño 11-11: avisos sin mensaje): el nativo sabe que ESTE mensaje ya está en el teléfono (también los largos y los
     // archivos, que no pasan por ble_messages): si el otro lo reenvía con esta app cerrada, no sale «Mensaje nuevo»
-    if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId); } catch (e) {} }
+    if (bi && typeof bi._noteSeen === 'function' && msg.msgId) { try { bi._noteSeen(msg.msgId, senderUUID); } catch (e) {} }
     _renderMessage(msg);
     if (window.NEXO.app && typeof window.NEXO.app.onMessage === 'function') {
       try { window.NEXO.app.onMessage(msg); } catch (omErr) {}
@@ -336,7 +337,7 @@ function _registerCriticalListeners() {
         }
         var meta = d.meta || {};
         if (meta.hdFor) {
-          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta, d.fileId);
+          _applyHdUpgrade(meta.senderNexoId || meta.fromNexoId || meta.fr || d.senderNexoId, meta.hdFor, d.data, meta, d.fileId, meta.fr || d.senderNexoId);
           return;
         }
         _removeIncomingPlaceholder(d.fileId);

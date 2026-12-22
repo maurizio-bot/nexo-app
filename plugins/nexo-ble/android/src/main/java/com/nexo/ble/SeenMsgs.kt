@@ -27,6 +27,10 @@ object SeenMsgs {
     @Synchronized
     fun has(ctx: Context, id: String): Boolean = id.isNotEmpty() && load(ctx).contains(id)
 
+    // SEG-M5b: el id lo elige quien manda: «ya está» vale para lo de ESE remitente (lo anotado sin remitente, de antes, sigue valiendo)
+    fun clave(from: String, id: String): String = if (from.isEmpty()) id else from.lowercase() + "|" + id
+    fun has(ctx: Context, id: String, from: String): Boolean = has(ctx, clave(from, id)) || has(ctx, id)
+
     @Synchronized
     fun add(ctx: Context, ids: Collection<String>) {
         val s = load(ctx)

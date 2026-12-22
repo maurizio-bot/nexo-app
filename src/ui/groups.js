@@ -128,6 +128,7 @@ export class Groups {
     if (!pl || typeof pl.loadFromFile !== 'function') return;
     _lateIds().forEach(function(id) {
       Promise.resolve(pl.loadFromFile({ filename: _lateFile(id) })).then(function(r) {
+        var lateDe = ''; try { var le = JSON.parse(r.content); lateDe = (le.m && le.m.fr) || le.s || ''; } catch (x) {}
         if (done.indexOf(id) < 0 && r && r.exists && r.content && ack && typeof ack._dispatchChunkedMessageComplete === 'function') {
           try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, id, null, true); } catch (x) {}
         }
@@ -135,7 +136,7 @@ export class Groups {
           if (!ok) return;
           _lateSet(_lateIds().filter(function(x) { return x !== id; }));
           if (typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});
-        }); }, 3000);
+        }, lateDe); }, 3000);
       }, function() {}); // no se pudo leer: queda para el próximo arranque
     });
   }
@@ -418,7 +419,7 @@ export class Groups {
   // largos (main_chats) y el del puntero, y los tres pasan por receive.
   receive(env, from, wireId) {
     var r = this._receive(env, from, wireId);
-    if (!r && wireId && this.ble && typeof this.ble._dropNotif === 'function') { try { this.ble._dropNotif(wireId); } catch (eD) {} }
+    if (!r && wireId && this.ble && typeof this.ble._dropNotif === 'function') { try { this.ble._dropNotif(wireId, from); } catch (eD) {} }
     return r;
   }
   _receive(env, from, wireId) {

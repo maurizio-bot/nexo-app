@@ -1,3 +1,4 @@
+import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
@@ -38,6 +39,11 @@ function _calidadPerdida(self, deviceId, senderId, frac) {
   } catch (e) {}
 }
 
+// De quién es un trozo: lo que dice el primero o, sin decirlo, el contacto de ese enlace
+function _rxQuien(ack, from, deviceId) {
+  if (from) return _deQuien({ fr: from });
+  var b = ack.ble; try { return _deQuien({ fr: (b && typeof b._resolveNexoId === 'function' && b._resolveNexoId(deviceId)) || '' }); } catch (e) { return ''; }
+}
 export const ackIncoming = {
   processIncomingFragment(dataObj) {
     try {
@@ -78,7 +84,7 @@ export const ackIncoming = {
     if (!msgId || !Number.isInteger(idx) || !Number.isInteger(total)) return; // revisión 24-11: enteros (no 1.5, NaN ni Infinity)
     if (data != null && typeof data !== 'string') return;                    // revisión 24-11: el trozo es texto
     if (data && data.length > MAX_CHUNK_CHARS) return;                        // revisión 24-11: ningún trozo legítimo es tan grande
-    if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(String(msgId))) return; // auditoría 23-11 (I-X1): id elegido por quien manda
+    if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(String(msgId)) || idDeAqui(msgId)) return; // auditoría 23-11 (I-X1): id elegido por quien manda
     if (total <= 0 || idx < 0 || idx >= total) return;
     // Robustez (auditoría 2804): un 'n' (total) desproporcionado haría que el block-ack / NACK recorrieran miles de
     // millones de índices en el hilo principal (congelación de la interfaz → ANR). Por encima de MAX_CHUNKS es un
@@ -92,8 +98,11 @@ export const ackIncoming = {
       if (!self.completedMessages.get(msgId)) self._sendNack(deviceId, msgId, [idx]);
       return;
     }
-    if (!self.incomingBuffers.has(msgId) && self.completedMessages.get(msgId) && typeof self.syncBypassDedup === 'function') self.syncBypassDedup(msgId); // S1
-    var completed = self.completedMessages.get(msgId);
+    if (!self.incomingBuffers.has(msgId) && self.completedMessages.get(msgId) && typeof self.syncBypassDedup === 'function') self.syncBypassDedup(msgId, self.completedMessages.get(msgId).de); // S1
+    // SEG-M5b: «ya lo tengo» vale para lo de ESE autor. Solo el primer trozo dice de quién es: de los demás, sin reensamblado abierto, se
+    // sabe por el enlace; si tampoco, se le pide el primero (abajo, «missing»)
+    var completed = self.completedMessages.get(msgId), quien = _rxQuien(self, from, deviceId);
+    if (completed && completed.de && !completed.relayDev && completed.de !== quien && !(completed.dev && self._sameLinkPeer(completed.dev, deviceId) && !/^nx/.test(quien))) completed = null;
     // Seguridad 07-12: un flujo de paso (Jump) ya completo solo se da por repetido si vuelve por el mismo enlace; otro teléfono con el
     // mismo msgId (en claro) se recibe entero y el puente compara su huella (ble_relay_seen.js): antes un falso adelantado hacía que al
     // real se le diera la custodia sin guardarlo
@@ -106,8 +115,8 @@ export const ackIncoming = {
     // P6 (dueño 01-11): el MISMO mensaje ya llegó ENTERO por otro camino (internet/Jump/BLE corto; dedup central
     // _receivedMessageIds). No reabrir un reensamblado BLE con trozos tardíos que nunca completaría: acusar recibo (que el
     // emisor pare) y salir. Cubre el orden «internet antes, trozos BLE después»; el buffer ya a medias lo cierra dropAssembly.
-    if (self.ble && self.ble._receivedMessageIds && self.ble._receivedMessageIds.has(msgId)) {
-      var rxW = self.ble._rxDurable && self.ble._rxDurable.get(msgId); // S-29: aún se está guardando: espera al disco
+    if (self.ble && self.ble._receivedMessageIds && self.ble._receivedMessageIds.has(rxClave(quien, msgId))) {
+      var rxW = self.ble._rxDurable && self.ble._rxDurable.get(rxClave(quien, msgId)); // S-29: aún se está guardando: espera al disco
       if (rxW) rxW.then(function(ok) { if (ok) self._sendFinalAck(deviceId, msgId, total); }); else self._sendFinalAck(deviceId, msgId, total);
       return;
     }
@@ -426,10 +435,11 @@ export const ackIncoming = {
     // Ronda 2767 (revisión): la confirmación final sale cuando ya se ha podido descifrar. Antes salía al juntar los
     // trozos: si no se podía descifrar, se perdía y el emisor lo daba por entregado. Mientras se descifra, los trozos
     // repetidos no se confirman; si no se puede, se olvida y el emisor lo reintenta (o lo marca como no enviado)
-    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null };
+    var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null, dev: deviceId, de: _deQuien(buf.meta) };
     self.completedMessages.set(msgId, entry);
     var finalAck = function(ok) {
-      if (self.completedMessages.get(msgId) !== entry) return;
+      var ahora = self.completedMessages.get(msgId);
+      if (ahora !== entry) { if (ok && ahora && ahora.de !== entry.de) self._sendFinalAck(deviceId, msgId, buf.total); return; } // (otro autor con ese id)
       if (!ok) { self.completedMessages.delete(msgId); return; }
       entry.pending = false;
       self._sendFinalAck(deviceId, msgId, buf.total);
@@ -441,6 +451,7 @@ export const ackIncoming = {
     // v3.11.0: remitente sellado: abrir antes de seguir
     if (String(buf.meta.fr || '').indexOf('sx:') === 0) {
       self._unsealFrom(buf).then(function() {
+        entry.de = _deQuien(buf.meta);
         if (buf.meta.badSeal) { finalAck(false); return; } // SEG-M5: no se sabe de quién es ni se guardó: sin confirmar
         self._finishAssembly(buf, deviceId, buf.meta.fr, msgId, assembled, finalAck);
       }, function() { finalAck(false); });

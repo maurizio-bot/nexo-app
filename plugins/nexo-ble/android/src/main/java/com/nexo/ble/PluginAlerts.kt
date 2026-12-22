@@ -301,7 +301,7 @@ internal fun NexoBlePlugin.setActiveChatImpl(call: PluginCall) {
 // 06-12: el sobre de este msgId resultó de control/oculto al descifrarlo: fuera su aviso nativo y no cuenta como no leído
 internal fun NexoBlePlugin.dropMsgNotificationImpl(call: PluginCall) {
     val msgId = call.getString("msgId") ?: run { call.reject("falta msgId"); return }
-    val had = MsgNotifier.get(context).drop(msgId)
+    val had = MsgNotifier.get(context).drop(msgId, call.getString("from") ?: "")
     call.resolve(JSObject().put("dropped", had))
 }
 

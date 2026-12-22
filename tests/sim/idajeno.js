@@ -61,7 +61,7 @@ const PARTE = process.argv[3] || 'bt';
   const nid = (() => { let k = 0; return () => 'msg' + Date.now() + 'aj' + (k++); })();
   const tiene = (cid, txt, s) => wait(async () => (await lee(cid)).some((m) => !m._own && m.content === txt), s || 12);
   const largo = (t) => t + ' ' + 'z'.repeat(700);
-  const foto = (n, mid, t) => { const w = P[n].win.bleInterface; Promise.resolve(w.sendFile(w._resolveDeviceIdForNexoId(idA), mid, Buffer.from(t + ' ' + 'q'.repeat(6000)).toString('base64'), { type: 'image', name: 'f.jpg', mime: 'image/jpeg', to: idA })).catch(() => {}); };
+  const foto = (n, mid, t) => { const w = P[n].win.bleInterface; Promise.resolve(w.sendFile(idA, mid, Buffer.from(t + ' ' + 'q'.repeat(6000)).toString('base64'), { type: 'image', name: 'f.jpg', mime: 'image/jpeg', to: idA })).catch(() => {}); };
   const suFoto = async (cid, mid) => { const l = await lee(cid), m = l.find((x) => x.attachmentType === 'image' && String(x.msgId).indexOf(mid) === 0); if (!m) return ''; const b = m.attachmentPayload && m.attachmentPayload.length > 16 ? m.attachmentPayload : m.attachmentRef ? await P.A.win.vaultLoadFile(m.attachmentRef) : ''; return Buffer.from(b || '', 'base64').toString().split(' ')[0]; };
 
   for (const v of ['bt', 'net', 'lan'].filter((x) => x === PARTE)) {
@@ -91,18 +91,21 @@ const PARTE = process.argv[3] || 'bt';
   }
   // Grupo: C se adelanta con el id de un mensaje de B, y después repite el de otro que ya estaba
   if (PARTE === 'grupo') {
+  NS.forEach((n) => { const w = P[n].win; w.addEventListener('nexo:groups:invite', (e) => setTimeout(() => { try { w.bleInterface.groups.acceptInvite(e.detail.id); } catch (x) {} }, 50)); });
   const gid = bi.groups.create('Tres', [idB, idC]).id;
-  r.grupo = await wait(() => ['B', 'C'].every((n) => P[n].win.bleInterface.groups.isGroup(gid)), 60);
+  bi.groups.sendText(gid, 'hola grupo');
+  r.grupo = await wait(() => ['B', 'C'].every((n) => { const g = P[n].win.bleInterface.groups.get(gid); return g && !g.invited && !g.pending; }), 20); await sleep(1500);
+  if (!r.grupo) { console.log('IDAJENO_GRUPO ' + JSON.stringify({ resultado: 'FALLO', error: 'sin grupo', r })); if (process.env.DBG) console.log(logs.filter((l) => /GROUP|GRUPO/i.test(l)).slice(-20).join('\n')); process.exit(0); }
   const gm = (n, t, mid) => { try { return Promise.resolve(P[n].win.bleInterface.groups.sendText(gid, t, mid, null, [idA])).catch(() => {}); } catch (e) { return null; } };
   const enG = (t, de, s) => wait(async () => (await lee(gid)).some((m) => m.content === t && String(m.senderNexoId).toLowerCase() === de), s || 15);
-  const g1 = 'gm' + nid(), g2 = 'gm' + nid();
-  await openChatWith(P.A, 'Tres');
+  const g1 = 'gm' + Date.now() + 'aja1', g2 = 'gm' + Date.now() + 'aja2';
+  r.abre_grupo = await openChatWith(P.A, '👥 Tres');
   gm('C', 'grupoC1', g1); r.grupo_C1 = await enG('grupoC1', idC); gm('B', 'grupoB1', g1); r.grupo_B1 = await enG('grupoB1', idB);
   gm('B', 'grupoB2', g2); r.grupo_B2 = await enG('grupoB2', idB); gm('C', 'grupoC2', g2); r.grupo_C2 = await enG('grupoC2', idC); r.grupo_B2_sigue = await enG('grupoB2', idB, 2); r.grupo_C1_sigue = await enG('grupoC1', idC, 2);
   const enPantalla = () => Array.from(P.A.win.document.querySelectorAll('#messages-container .message')).map((e) => e.textContent).join('|');
   r.se_ven_los_dos = await wait(() => ['grupoC1', 'grupoB1', 'grupoB2', 'grupoC2'].every((t) => enPantalla().includes(t)), 10);
   // B elimina el suyo para todos: se va el de B y queda el de C
-  P.A.win.dispatchEvent && await P.A.win.vaultBlankMessage(gid, g1, true, idB);
+  await manda('B', idA, JSON.stringify({ type: 'nexo_act', act: 'del', id: g1, g: gid }), nid()); await sleep(3000);
   r.borra_solo_el_suyo = !(await enG('grupoB1', idB, 1)) && await enG('grupoC1', idC, 1);
 
   }

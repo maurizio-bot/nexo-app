@@ -462,7 +462,7 @@ export const BLE_LINK_METHODS = {
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }
     self._held = self._held || [];
-    if (!(msgId && self._held.some(function(h) { return h.id === msgId; }))) {
+    if (!(msgId && self._held.some(function(h) { return h.id === msgId && h.nx === nx; }))) {
       self._held.push({ nx: nx, release: release, id: msgId || null, ts: Date.now(), req: 1 });
       if (self._held.length > 50) (self._heldFuera || (self._heldFuera = new Set())).add(self._held.shift().id); // S-29: sin ✓✓
     }

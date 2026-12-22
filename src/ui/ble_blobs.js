@@ -1,3 +1,4 @@
+import { rxClave } from '../core/id_autor.js';
 import { rxTrasGuardar } from './rx_disco.js'; // S-29
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
 import { pointerReusable, blobMailboxEligible, validatePointer, loadBlobSeen, _b64Bytes as _blobB64Bytes, saveBlobSeen, MAX_CONCURRENT as BLOB_MAX_CONCURRENT, fetchBlob, _fetchRetryDelay, loadCitaOut, loadCitaIn, MAILBOX_MAX_BYTES as BLOB_MAILBOX_MAX_BYTES, saveCitaOut, validateCita, saveCitaIn } from '../net/blob_mailbox.js';
@@ -48,15 +49,15 @@ export const BLE_BLOB_METHODS = {
   // bajada falla, reintento con freno (30 s → 2 m → 8 m → 30 m…) hasta que caduque; máximo BLOB_MAX_CONCURRENT bajadas a la vez.
   _blobPointerReceived(deviceId, senderUUID, messageId, att, data, ackTo, genv) {
     var self = this;
-    var hecho = data && data._hecho;
+    var hecho = data && data._hecho, k = rxClave(senderUUID, messageId); // SEG-M5b
     // S-29: repetido: si aún se está guardando, el ✓✓ espera al disco (antes salía ya, y si Android mataba la app se perdía confirmado)
-    if (self._receivedMessageIds.has(messageId)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }); return; }
+    if (self._receivedMessageIds.has(k)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }, senderUUID); return; }
     var why = validatePointer(att.ptr);
     if (why) { console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
     if (!self._blobIn) self._blobIn = new Map();
-    if (self._blobIn.has(messageId)) { if (hecho) self._blobIn.get(messageId).hechos.push(hecho); return; } // ya bajando / en cola
-    var job = { deviceId: deviceId, senderUUID: senderUUID, messageId: messageId, att: att, data: data, ackTo: ackTo, genv: genv || null, tries: 0, running: false, timer: null, t0: Date.now(), hechos: hecho ? [hecho] : [] };
-    self._blobIn.set(messageId, job);
+    if (self._blobIn.has(k)) { if (hecho) self._blobIn.get(k).hechos.push(hecho); return; } // ya bajando / en cola
+    var job = { k: k, deviceId: deviceId, senderUUID: senderUUID, messageId: messageId, att: att, data: data, ackTo: ackTo, genv: genv || null, tries: 0, running: false, timer: null, t0: Date.now(), hechos: hecho ? [hecho] : [] };
+    self._blobIn.set(k, job);
     self._blobProgress(job, 0, 'receiving'); // dueño 23-11: el aviso llegaba antes que el audio; en el chat ya se ve «Recibiendo audio… 0 %»
     console.log('[BLOB] Puntero de ' + senderUUID + (genv ? ' (grupo ' + genv.g + ')' : '') + ' (' + att.attachmentType + ', ' + att.ptr.chunks.length + ' trozos, ' + Math.round(att.ptr.raw / 1024) + ' KB): bajo del buzón de archivos');
     self._blobRunQueue();
@@ -85,7 +86,7 @@ export const BLE_BLOB_METHODS = {
   },
   _blobComplete(j, b64, how) {
     var self = this;
-    self._blobIn.delete(j.messageId);
+    self._blobIn.delete(j.k);
     // 3081: velocidad de bajada del buzón de archivos. 3232 (resúmenes del 17-11: «recibidos» a 0,3–3 KB/s de media y «enviados» a
     // 40–160): se medía desde que llegó el aviso, con la cola, los reintentos (30 s, 2 min, 8 min…) y la app dormida dentro. Ahora la
     // velocidad es la de la bajada que funcionó; la espera y los intentos van al registro aparte.
@@ -103,8 +104,8 @@ export const BLE_BLOB_METHODS = {
     self._blobProgress(j, 100, 'done');
     console.log('[BLOB] ' + j.messageId + ' ' + how + ' (' + Math.round(_blobB64Bytes(b64) / 1024) + ' KB): se guarda y se confirma');
     self._handlePayload(Object.assign({}, j.data, { content: wire, data: wire, reassembled: true, _blobResolved: true }));
-    if (!self._receivedMessageIds.has(j.messageId)) j.hechos.forEach(function(h) { h(false); }); // no entró (p. ej. lo bloqueé mientras bajaba)
-    else rxTrasGuardar(self, j.messageId, function(ok) { j.hechos.forEach(function(h) { h(ok); }); });
+    if (!self._receivedMessageIds.has(j.k)) j.hechos.forEach(function(h) { h(false); }); // no entró (p. ej. lo bloqueé mientras bajaba)
+    else rxTrasGuardar(self, j.messageId, function(ok) { j.hechos.forEach(function(h) { h(ok); }); }, j.senderUUID);
     self._blobRunQueue();
   },
   _blobRunQueue() {
@@ -125,8 +126,8 @@ export const BLE_BLOB_METHODS = {
       }).catch(function(e) {
         j.running = false;
         var expMs = (j.att.ptr.expires || 0) * 1000;
-        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
-        if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.messageId); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
+        if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
+        if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         var wait = _fetchRetryDelay(j.tries);
         // 3179: el intento iba por un puente y mientras tanto volvió el internet PROPIO: se reintenta ya por él (no a su turno)
         if (viaGw && self.net && typeof self.net._realOpenCount === 'function' && self.net._realOpenCount() > 0) wait = 1000;
@@ -178,8 +179,8 @@ export const BLE_BLOB_METHODS = {
     var self = this, why = validateCita(att.cita);
     if (self.ackSystem && messageId) self.ackSystem.sendAck(deviceId, messageId, ackTo);
     if (why) { console.warn('[CITA] aviso de ' + senderUUID + ' rechazado (' + why + ')'); return; }
-    if (messageId && self._receivedMessageIds.has(messageId)) return;
-    if (messageId) self._receivedMessageIds.add(messageId);
+    if (messageId && self._receivedMessageIds.has(rxClave(senderUUID, messageId))) return;
+    if (messageId) self._receivedMessageIds.add(rxClave(senderUUID, messageId));
     var fileId = att.cita.id, nx = _normId(senderUUID), inMap = self._citaInMap();
     if (inMap.has(fileId)) { self._citaReply(nx, fileId); return; }
     inMap.set(fileId, { from: nx, bytes: att.cita.bytes, at: Date.now() }); saveCitaIn(inMap);

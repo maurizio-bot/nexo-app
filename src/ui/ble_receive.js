@@ -1,3 +1,4 @@
+import { rxClave } from '../core/id_autor.js';
 import { rxMarca } from './rx_disco.js'; // S-29
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
@@ -341,7 +342,7 @@ export const BLE_RECEIVE_METHODS = {
       var genvP = parseGroupEnvelope(content), gatt = genvP ? blobPointerIn(genvP.c) : null;
       if (gatt) {
         // 07-12: con la lista de grupos aún sin leer, se atiende al leerla (como en _handlePayload)
-        if (self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function') { self.groups.whenLoaded(messageId, function() { self._routeBlobPointer(deviceId, senderUUID, messageId, content, ctrl, data, ackTo); }); return true; }
+        if (self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function') { self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._routeBlobPointer(deviceId, senderUUID, messageId, content, ctrl, data, ackTo); }); return true; }
         var grpP = self.groups ? self.groups.receive(genvP, senderUUID, messageId) : null;
         if (!grpP) { console.warn('[GROUP] Sobre de grupo con puntero descartado (de ' + senderUUID + ')'); if (data && data._hecho) data._hecho(true); return true; }
         self._blobPointerReceived(deviceId, senderUUID, messageId, gatt, data, ackTo, genvP);
@@ -525,7 +526,7 @@ export const BLE_RECEIVE_METHODS = {
         // 07-12 (pérdida de datos): con la lista de grupos aún sin leer (groups.js), un sobre de grupo no se puede validar ni guardar en su
         // grupo (antes se descartaba o rehacía el grupo de cero): se atiende al leerla, sin ✓✓ todavía (si tarda, quien lo manda reintenta)
         if (!isControl && messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function' && String(content).indexOf('"nexo_grp"') >= 0) {
-          self.groups.whenLoaded(messageId, function() { self._handlePayload(data); });
+          self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
           return;
         }
         var ackTo = data.viaRelay ? data.relayOrigin : null;
@@ -548,18 +549,19 @@ export const BLE_RECEIVE_METHODS = {
         if (messageId && self.ackSystem && typeof self.ackSystem.dropAssembly === 'function') self.ackSystem.dropAssembly(messageId);
         // 3075: el ✓✓ de un adjunto que llegó por el buzón de archivos dice «ya lo bajé» (got): solo así el otro borra sus trozos
         var ackExtra = data && data._blobResolved ? { got: 1 } : null;
-        if (messageId && self._receivedMessageIds.has(messageId) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId); // S1
-        if (messageId && self._receivedMessageIds.has(messageId)) {
+        var rxK = rxClave(senderUUID, messageId); // SEG-M5b: lo ya recibido va por autor
+        if (messageId && self._receivedMessageIds.has(rxK) && !isControl && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId, senderUUID); // S1
+        if (messageId && self._receivedMessageIds.has(rxK)) {
           // S-19: el repetido de algo que aún se está guardando espera al disco; si falló, no hay ✓✓ (el próximo reenvío lo guarda)
-          var rxW = self._rxDurable && self._rxDurable.get(messageId);
+          var rxW = self._rxDurable && self._rxDurable.get(rxK);
           if (!isControl && self.ackSystem) { if (rxW) rxW.then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }); else self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); }
           if (!isControl && senderUUID && typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(senderUUID), _rxVia(deviceId), true, false); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
           if (!isControl && senderUUID && typeof window.NEXO_anom === 'function') { try { window.NEXO_anom({ tipo: 'DUP', nx: _normId(senderUUID), id: messageId }); } catch (eD) {} } // D1: ANOM dup (tope 1 cada 5 min)
           return;
         }
         if (messageId) {
-          self._receivedMessageIds.add(messageId);
-          if (!isControl) self._noteSeen(messageId);   // 3008: el nativo ya no avisa de un reenvío de este mensaje con la app cerrada
+          self._receivedMessageIds.add(rxK);
+          if (!isControl) self._noteSeen(messageId, senderUUID);   // 3008: el nativo ya no avisa de un reenvío de este mensaje con la app cerrada
           if (self._receivedMessageIds.size > self._maxMessageIds) {
             var first = self._receivedMessageIds.values().next().value;
             self._receivedMessageIds.delete(first);
@@ -602,7 +604,7 @@ export const BLE_RECEIVE_METHODS = {
         // Acción del chat (eliminar para todos): no es un mensaje; la aplica main.js
         var chatAct = _chatKind(msgContent);
         if (chatAct && (chatAct.type === 'nexo_act' || chatAct.type === 'nexo_diag')) isControl = true; // 2974: el diagnóstico automático es de protocolo (lo guarda autodiag.js, no el chat)
-        if (isControl && chatAct && messageId) self._dropNotif(messageId); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
+        if (isControl && chatAct && messageId) self._dropNotif(messageId, senderUUID); // 06-12: acción del chat sin la marca de callado (builds viejas): sin aviso
         // F-11a: lo que llega tarde (cola del emisor) va por su hora de escritura, en el almacén y en vivo, con la marca «llegó tarde»
         var rxNow = data.timestamp || Date.now(), rxLate = (!isControl && messageId) ? lateTs(messageId, rxNow) : 0;
         var rxPlace = rxLate ? { ts: rxLate, late: 1, rxTs: rxNow } : { ts: rxNow, late: undefined, rxTs: undefined };
@@ -623,12 +625,12 @@ export const BLE_RECEIVE_METHODS = {
             if (!self._rxDurable) self._rxDurable = new Map();
             var rxDone = _vaultAppendMessage(rxCid, vaultMsg, false).then(function(saved) {
               if (saved == null) return true; // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
-              return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid, messageId) : !!saved;
+              return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid, saved.msgId || messageId) : !!saved;
             }).then(function(ok) { return ok === true; }, function() { return false; });
-            self._rxDurable.set(messageId, rxDone);
+            self._rxDurable.set(rxK, rxDone);
             rxDone.then(function(ok) {
-              if (self._rxDurable.get(messageId) === rxDone) self._rxDurable.delete(messageId);
-              rxMarca(self, messageId, ok); // si no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
+              if (self._rxDurable.get(rxK) === rxDone) self._rxDurable.delete(rxK);
+              rxMarca(self, messageId, ok, senderUUID); // si no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
               if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
             });
           } else _vaultAppendMessage(rxCid, vaultMsg, false);

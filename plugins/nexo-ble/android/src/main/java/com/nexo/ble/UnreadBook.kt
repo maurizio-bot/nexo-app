@@ -46,6 +46,13 @@ class UnreadBook(private val maxSeen: Int = 3000) {
 
     @Synchronized fun hasMsg(msgId: String): Boolean = msgChat.containsKey(msgId)
 
+    // SEG-M5b: el aviso de ese id ¿es de [from] (su chat, o el de un grupo)? Uno de OTRO contacto con el mismo id no cuenta
+    @Synchronized fun esDe(msgId: String, from: String): Boolean {
+        val c = msgChat[msgId] ?: return false
+        return !esNx(c) || c == from.lowercase()
+    }
+    private fun esNx(c: String) = c.length == 10 && c.startsWith("nx")
+
     // Ronda 2763: el aviso nativo ya salió en este chat ("Mensaje nuevo") y la app sabe qué es (📷 Foto…): cambia el
     // texto sin contar otra vez. true si cambió (hay que actualizar el aviso, sin sonar)
     @Synchronized fun refreshText(chatId: String, msgId: String, text: String): Boolean {
@@ -62,7 +69,7 @@ class UnreadBook(private val maxSeen: Int = 3000) {
     @Synchronized fun takeFromOthers(chatId: String, msgId: String): List<String> {
         val id = chatId.lowercase()
         val prev = msgChat[msgId] ?: return emptyList()
-        if (prev == id) return emptyList()
+        if (prev == id || (esNx(prev) && esNx(id))) return emptyList() // SEG-M5b: dos contactos con el mismo id son dos mensajes
         val c = chats[prev] ?: return emptyList()
         if (!c.ids.remove(msgId)) return emptyList()
         c.recent.remove(msgId)

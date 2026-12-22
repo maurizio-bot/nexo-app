@@ -19,6 +19,7 @@
  * v1.4 (ronda 2756): archivos grandes (big_file.js): 'wq' con big:1; el receptor abre el socket con un token (va en
  *       las credenciales cifradas) y lo recibido va a disco (BigFile.kt), no a la app; el emisor manda desde el disco.
  */
+import { _deQuien } from '../core/id_autor.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
 import { t } from './i18n.js';
@@ -905,7 +906,7 @@ export class WifiDirect {
     ack._dispatchFileComplete(id, ev.data, m, function(ok) {
       if (called) return; called = true;
       // Como un flujo terminado: si luego llega también por Bluetooth, se descarta (solo si se pudo leer: si no, los trozos sí valen)
-      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, expireAt: Date.now() + 600000 });
+      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, de: _deQuien(m), expireAt: Date.now() + 600000 });
       self._nativeAck(id, ok);
       if (ok) self._ctl(inc.deviceId, { type: 'wf', id: id }).catch(function() {});
       else console.warn('[WIFI-DIRECT] ' + id + ': llegó pero no se pudo descifrar: sin confirmar (quien envía sigue por Bluetooth)');

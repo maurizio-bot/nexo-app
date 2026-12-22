@@ -1,3 +1,4 @@
+import { idDeAqui } from '../core/id_autor.js';
 import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
@@ -477,7 +478,7 @@ export function _loadDeviceUUID() {
 
 // Auditoría 23-11 (I-X1): un id de mensaje recibido solo vale con letras, números y _ . : - (hasta 80): lo elige quien manda y
 // acaba en atributos y selectores de la burbuja.
-export function _msgIdOk(id) { return typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(id); }
+export function _msgIdOk(id) { return typeof id === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(id) && !idDeAqui(id); }
 
 export function _normId(id) {
   return (id || '').toString().toLowerCase().trim();

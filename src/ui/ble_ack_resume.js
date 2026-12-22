@@ -251,12 +251,12 @@ export const ackResume = {
         var v = r.dup ? 'ok' : self._checkSender(from, r);
         if (v === 'drop') { if (done) done(false); return; }
         var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
-        if ((!r.dup || rxFallo(gmid, self.ble)) && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
+        if ((!r.dup || rxFallo(gmid, self.ble, from)) && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && String(r.text || '').indexOf('"nexo_grp"') >= 0) {
           var d0 = done; done = null;
-          rxApunta(self.ble, gmid, gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId })); // S-29: sin guardar, sin ✓✓ (tampoco al repetido)
-          rxTrasGuardar(self.ble, gmid, d0);
+          rxApunta(self.ble, gmid, gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }), from); // S-29: sin guardar, sin ✓✓ (tampoco al repetido)
+          rxTrasGuardar(self.ble, gmid, d0, from);
         }
-        if (r.dup && !rxFallo(msgId || meta.msgId, self.ble)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
+        if (r.dup && !rxFallo(msgId || meta.msgId, self.ble, from)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done, from); return; } // (el que no se pudo guardar entra otra vez)
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
@@ -295,7 +295,7 @@ export const ackResume = {
         }
       }));
     } catch (e) {}
-    rxTrasGuardar(bi, midP, done);
+    rxTrasGuardar(bi, midP, done, fromP);
   },
   _dispatchStatus(msgId, status) {
     if (msgId && (status === 'delivered' || status === 'read')) {
@@ -359,7 +359,7 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
-        if (r[0].dup && !rxFallo(fileId, self.ble)) { rxTrasGuardar(self.ble, fileId, done); return; }
+        if (r[0].dup && !rxFallo(fileId, self.ble, from)) { rxTrasGuardar(self.ble, fileId, done, from); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
@@ -401,7 +401,7 @@ export const ackResume = {
         }
       }));
     } catch (e) {}
-    rxTrasGuardar(self.ble, fileId, done);
+    rxTrasGuardar(self.ble, fileId, done, meta && (meta.fr || meta.senderNexoId || meta.fromNexoId));
   },
   _startCleanupInterval() {
     var self = this;

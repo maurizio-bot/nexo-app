@@ -325,8 +325,8 @@ class NexoBlePlugin : Plugin() {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group)
         if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
-        if (gname != null) MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: " + NativeLang.t(ctx, "msg_new") else "", true)
-        else MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, "", true)
+        if (gname != null) MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: " + NativeLang.t(ctx, "msg_new") else "", true, info.from)
+        else MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, "", true, info.from)
     }
 
     // 3012 (regla del dueño 11-11): un teléfono con «Agregar» abierto pregunta «quién eres» (kx con rq:1) a los NEXO cercanos

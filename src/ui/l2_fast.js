@@ -18,6 +18,7 @@
  * nunca se queda sin mandar por culpa de este atajo.
  * El contenido ya va cifrado de punta a punta; el canal no añade ni quita seguridad (como el de los archivos grandes).
  */
+import { _deQuien } from '../core/id_autor.js';
 import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { elegir, l2BeatsWd, L2_WD_MARGIN } from '../core/ruta/elegir.js'; // 07-12 (C1): canal rápido o Wi-Fi Direct lo decide el mando único
 
@@ -316,7 +317,7 @@ export class L2Fast {
     ack._dispatchFileComplete(id, ev.data, m, function(ok) {
       if (called) return; called = true;
       // Como un flujo terminado: si luego llega también en trozos, se descarta (solo si se pudo leer: si no, los trozos sí valen)
-      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, expireAt: Date.now() + 600000 });
+      if (ok && ack.completedMessages) ack.completedMessages.set(id, { total: 1, de: _deQuien(m), expireAt: Date.now() + 600000 });
       if (!ok) console.warn('[L2] ' + id + ': llegó pero no se pudo descifrar: sin confirmar (quien envía sigue por trozos)');
       self._nativeAck(id, ok);
     });

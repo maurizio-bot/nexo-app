@@ -23,6 +23,7 @@
 //     chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id. Lo de un tercero, al sincronizar con él.
 //     Grupos iguales → no se vuelven a comparar con él en GRP_EQ_MS; distintos o no, no más de una vez por GRP_GAP_MS.
 // Fuera (siguen en el plan): lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido), adjuntos de grupo de más de GSY_ATT_MAX.
+import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
@@ -586,13 +587,13 @@ export const ackSync = {
   _syncWantFp(fp, day) { this._syncWantFps = this._syncWantFps || new Map(); this._syncWantFps.set(fp, day); if (this._syncWantFps.size > 3000) this._syncWantFps.delete(this._syncWantFps.keys().next().value); },
   // Lo que la sincronía pidió se deja pasar UNA vez aunque este teléfono recuerde haberlo recibido (en esta sesión): si lo pidió es
   // porque NO está guardado (se perdió con la app abierta). Sin esto el receptor lo confirmaba como repetido y no lo guardaba.
-  syncBypassDedup(msgId) {
+  syncBypassDedup(msgId, de) {
     if (!msgId || !this.syncPlaceIncoming(msgId)) return false;
     this._syncBypassed = this._syncBypassed || new Set();
-    if (this._syncBypassed.has(msgId)) return false;
-    this._syncBypassed.add(msgId); if (this._syncBypassed.size > 500) this._syncBypassed.delete(this._syncBypassed.values().next().value);
+    if (this._syncBypassed.has(rxClave(de, msgId))) return false;
+    this._syncBypassed.add(rxClave(de, msgId)); if (this._syncBypassed.size > 500) this._syncBypassed.delete(this._syncBypassed.values().next().value);
     this.completedMessages.delete(msgId);
-    if (this.ble && this.ble._receivedMessageIds) this.ble._receivedMessageIds.delete(msgId);
+    if (this.ble && this.ble._receivedMessageIds) this.ble._receivedMessageIds.delete(rxClave(de, msgId));
     console.log('[SYNC] ' + msgId + ': lo pedí porque me faltaba; entra aunque ya lo hubiera recibido antes');
     return true;
   },
