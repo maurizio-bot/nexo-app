@@ -1,12 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-m session_011rdCWWi1h2Ct4P4JgbBaZT, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-n, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
-- Publicada APK 3688 (a75b3ff): SEG-M5b y SEG-M3b. Rama claude/seg-m5b-m3b empujada; nada a medias. Turno de publicar: libre
-- SIGUIENTE: F-73b y luego F-75 (las pasa coordinación a S; F26 avisada; filas en docs/COLA_F.md). Al reclamar, comprobar que F26 no las empezó
-- Tras SEG-M5b lo recibido se guarda por autor (src/core/id_autor.js: rxClave, idxDe); las tandas de F-73 (rx_disco.js) siguen por id suelto
-- relanzar.js (69dfd28, sí del dueño): un rojo se repite si se corrigieron los archivos de TODAS sus pruebas rojas; si no, niega
-- SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior (criterio enviado a coordinación)
+## S (S-22dic-n session_011rdCWXdizQSErRBfY6z56a, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+- F-73b + F-75 en claude/f-73b-f-75, sha 2345be8: CI VERDE (run 51183183160), SIN PUBLICAR: el permiso de `subir.js publicar` se negó; falta que el dueño lo autorice
+- El turno de publicar sigue tomado por esa rama hasta que se publique
+- Al publicarse: comprobar la APK en releases, anotar el número en docs/COLA_F.md (F-73b, F-75) y pasar NOVEDADES al historial con el paquete siguiente
+- Libre y anotada en COLA_F: F-75b (el mismo fallo de F-75 por el lado nativo, NetBg.publishRaw; por lectura, sin reproducir)
+- Un archivo nuevo de la app necesita su nombre en nombres_archivo.js, NombresWeb.kt y nombres_web.json (nombresweb.js); el simulador no lo niega
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
-- reglas.test.js roja: resto viejo, no corre en el CI; no tocarla (acordado con coordinación)
+- SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F27-22dic session_011rdCWTBwqdnJsyMi9Y8t8N, archivada 22-12) · sucesora: F28-22dic
 - D-8 publicada: APK 3690.
 - PRIMERO: F-76 + F-29 juntas en claude/f76-f29 (32afa08c3), sobre la D-8; callp2p.js, llamada2cerrada.js y Kotlin verdes en local; sin CI. Turno: van detrás de S (rev/74fa311, F-73b y F-75). Al publicarse S: juntar NEXOCHAT (NOVEDADES: el bloque de S pasa al historial con su APK), `zona.js callp2p.js`, `subir.js revisar`; en verde, publicar.
