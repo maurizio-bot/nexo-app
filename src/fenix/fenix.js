@@ -125,7 +125,7 @@ export class Fenix {
   _readyDevice(nx, tipo) {
     var ble = this.ble;
     if (!ble || typeof ble._resolveDeviceIdForNexoId !== 'function') return null;
-    if (tipo !== 'archivo') { var d0 = null; try { d0 = ble._resolveDeviceIdForNexoId(nx); } catch (e) { d0 = null; } var s0 = d0 && !/^(lan|net|wd|gw)/i.test(String(d0)) && ble._getDeviceState(d0); return (s0 && (s0.state === 'ready_to_chat' || s0.state === 'notifications_ready')) ? d0 : null; }
+    if (tipo !== 'archivo') { var d0 = null; try { d0 = ble._resolveDeviceIdForNexoId(nx); } catch (e) { d0 = null; } var s0 = d0 && !/^(lan|net|wd|gw)/i.test(String(d0)) && ble._getDeviceState(d0); if (s0 && (s0.state === 'ready_to_chat' || s0.state === 'notifications_ready')) return d0; try { return (typeof ble._bleReadyFor === 'function' && ble._bleReadyFor(nx)) || null; } catch (e) { return null; } } // S-15c: con Wi-Fi o internet el resolvedor no da el Bluetooth aunque esté listo
     // 3448 (diag 17:55): con el tipo del envío ('archivo': segmentos y fragmentos son archivos), como lo demás; un Wi-Fi local o internet
     // LISTO con él (_caminoListo) vale igual que el Bluetooth (el envío va sellado E2E antes de elegir camino: ble_ack.sendFile).
     // Antes se preguntaba sin tipo y solo valía un enlace Bluetooth: un custodio con BT sin confirmar se martillaba aunque hubiera Wi-Fi.

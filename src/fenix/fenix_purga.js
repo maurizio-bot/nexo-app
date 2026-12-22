@@ -203,9 +203,10 @@ export var fenixPurgaMixin = {
     return usa + (g.size || 0) <= this.cfg.nodeMedCap;
   },
   // ¿Sé que su app tiene Fénix? Lo dice en el kx o en el saludo de internet; con la app reabierta y un Wi-Fi o internet ya comprobado con él,
-  // vale lo guardado en el contacto. Con Bluetooth y sin su kx en esta sesión se le pide una vez (trae qué PIN y qué borrados entiende)
+  // vale lo guardado en el contacto. Con Bluetooth y sin su kx en esta sesión se le pide, 3 veces como mucho (trae qué PIN y qué borrados entiende)
   _esPar(nx, camino, bt) {
-    if (bt && !this.opPeers.has(nx) && !(this._kxOp || (this._kxOp = {}))[nx]) { this._kxOp[nx] = 1; this._askKx(nx, bt); }
+    var k = this._kxOp || (this._kxOp = {});
+    if (bt && !this.opPeers.has(nx) && (k[nx] || 0) < 3) { var t0 = (this._kxAsk || {})[nx]; this._askKx(nx, bt); if ((this._kxAsk || {})[nx] !== t0) k[nx] = (k[nx] || 0) + 1; }
     if (this.peers.has(nx)) return true;
     var c = /^(lan|net)/i.test(String(camino || '')) && this._contacts().filter(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; })[0];
     if (!c || !(c.fx > 0)) return false;
