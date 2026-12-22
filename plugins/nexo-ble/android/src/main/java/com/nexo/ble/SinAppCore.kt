@@ -29,6 +29,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun notify(info: BgInbox.Info, only: Boolean)
         /** El que llamaba colgó: que deje de sonar. */
         fun callEnded(from: String, offer: String)
+        /** F-28: suena una llamada que llegó por este enlace; [reply] escribe por él (CallReject). */
+        fun callVia(info: BgInbox.Info, link: String, reply: (String) -> Unit) {}
         /** La tarjeta «quién soy» que dejó la app (datos públicos) o null. */
         fun kxCard(): String?
         /** 12A (23-11): ¿el nativo tiene ya las claves de pareja de los contactos? (sin ellas no se sabe quién es contacto) */
@@ -161,6 +163,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
             BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } == false) {
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return
         }
+        if (info.kind != BgInbox.Kind.IGNORE && (info.call || info.what == "call")) sink.callVia(info, link) { sink.send(link, it) }
         when (info.kind) {
             BgInbox.Kind.MESSAGE -> {
                 if (!sink.store(link, json)) { sink.log("WARN", "buzón lleno: mensaje de ${info.from} sin guardar"); return }

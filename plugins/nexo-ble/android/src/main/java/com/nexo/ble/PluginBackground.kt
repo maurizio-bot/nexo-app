@@ -83,7 +83,7 @@ internal fun NexoBlePlugin.backgroundNotify(json: String, deviceId: String? = nu
     val silent = BgNotifyPolicy.silentFor(activeChatNx, info.from, info.group, System.currentTimeMillis() - bgSinceMs)
     if (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY) return
     // Llamada: suena ya (si la app está viva también la avisa: es el mismo aviso, no sale dos veces)
-    if (info.call || info.what == "call") { if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
+    if (info.call || info.what == "call") { callVia(info, deviceId, lanNx); if (!silent) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId); return }
     mainHandler.postDelayed({
         // M10c (03-12): un aviso ya dado por un TROZO de ese mensaje (solo-aviso, sin texto) no frena el mensaje ENTERO que llega luego
         // (el rescate de chat_stream_path._btWholeRescue): se guarda y se confirma sin avisar otra vez. Antes «ya avisado» lo tiraba y
@@ -159,11 +159,12 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
             // 3087: el que llama colgó → deja de sonar ya
             if (info.callEnd.isNotEmpty() && MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)) nlog()?.add("INFO", "BT_CERRADA", "${info.from} colgó: la llamada deja de sonar")
             // Ronda 2763: una llamada suena como una llamada del teléfono (aviso con tono, Contestar / Rechazar)
+            if (info.call) callVia(info, deviceId, null)
             if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId)
             else if (!info.quiet) notifyMessage(ctx, info)
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
-        BgInbox.Kind.NOTIFY_ONLY -> notifyOnly(ctx, info)
+        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId, null); notifyOnly(ctx, info) }
         BgInbox.Kind.IGNORE -> {}
     }
 }
@@ -220,6 +221,16 @@ private fun NexoBlePlugin.deliveredAckJson(info: BgInbox.Info): String? {
     val k = ackKeys[info.from]
     if (k != null) ackObj.put("a", ackTag(k, "ack|${info.msgId}|$me|${info.from}"))
     return ackObj.toString()
+}
+
+// F-28: por dónde llegó la oferta que suena, para contestar «Rechazar» por ahí (por Wi-Fi, solo al mismo NEXO de esa conexión)
+private fun NexoBlePlugin.callVia(info: BgInbox.Info, deviceId: String?, lanNx: String?) {
+    val nx = lanNx?.lowercase()
+    if (deviceId == null && nx != info.from.lowercase()) return
+    CallReject.cameFrom(info.from, info.msgId, nexoAdvertisingId ?: "", deviceId ?: "lan") { json ->
+        if (deviceId != null) sendChunkedOrSingle(normalizeMac(deviceId), deviceId, json)
+        else lanHub?.let { hub -> lanSendExec.execute { try { hub.send(nx!!, json) } catch (e: Exception) { } } }
+    }
 }
 
 private fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info) {

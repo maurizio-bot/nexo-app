@@ -972,6 +972,7 @@ class NativePhone {
   declineFromNotification() {
     const n = this.callNotif; if (!n) return false;
     this._callAtendida(); this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
+    this._callNo(n.from, n.offer);
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { declined: n.from, declinedOffer: n.offer || '' });
     return true;
   }
@@ -1063,7 +1064,7 @@ class NativePhone {
     const silent = chatOpen && bgFor >= 0 && bgFor < 15000;
     if (info.kind !== 'MESSAGE' && info.kind !== 'NOTIFY_ONLY') return;
     // Kotlin 2763: una llamada suena ya (aviso de llamada del teléfono)
-    if (info.call || info.what === 'call') { if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
+    if (info.call || info.what === 'call') { this._callVia(info, fromAddress, lanNx); if (!silent) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { bg: true }); return; }
     this._uptimeTimeout(() => {
       // Kotlin M10c (03-12): ya avisado por un TROZO (solo aviso) no frena el mensaje ENTERO que llega luego: se confirma sin avisar otra vez
       const seen = !!(this.msgChat && this.msgChat.has(String(info.msgId))), soloAviso = seen && !!(this.bgOnlyIds && this.bgOnlyIds.has(String(info.msgId))) && !process.env.NEXO_OLD_BGONLY;
@@ -1276,10 +1277,20 @@ class NativePhone {
     if (j) this._sendChunkedOrSingle(norm(fromAddress), j);
   }
   // Kotlin 3016 sendDeliveredAckLan: solo al MISMO teléfono que lo mandó por esa conexión Wi-Fi (remitente = par de la conexión)
-  _sendDeliveredAckLan(nx, info) {
+  // Kotlin F-28 (CallReject): por dónde llegó la oferta que suena; al tocar «Rechazar» sale por ahí la ✓✓ de esa oferta con cr = rechazo firmado
+  _callVia(info, fromAddress, lanNx) { this.callVia = { from: String(info.from || '').toLowerCase(), offer: info.msgId, fromAddress, lanNx }; }
+  _callNo(from, offer) {
+    const v = this.callVia, k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
+    if (!v || v.from !== from || v.offer !== offer || !k || !me) return;
+    const o = JSON.parse(this._deliveredAckJson({ from, msgId: offer }));
+    o.cr = nodeCrypto.createHmac('sha256', k).update('nexo-ack|call_no|' + offer + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64');
+    if (this.callNoFalso) o.cr = o.a; // prueba: alguien pega cr sin la clave
+    if (v.fromAddress) this._sendChunkedOrSingle(norm(v.fromAddress), JSON.stringify(o)); else if (v.lanNx) this._sendDeliveredAckLan(v.lanNx, { from, msgId: offer }, JSON.stringify(o));
+  }
+  _sendDeliveredAckLan(nx, info, json) {
     nx = String(nx || '').toLowerCase();
     if (!nx || String(info.from || '').toLowerCase() !== nx) return;
-    const j = this._deliveredAckJson(info), peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
+    const j = json || this._deliveredAckJson(info), peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
     if (!j || !peer || !from || !this.wifiNet) return;
     setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) { peer._bgNotify(j, null, from); peer.emit('onLanMessage', { nx: from, content: j }); } }, 2);
   }
@@ -1296,10 +1307,11 @@ class NativePhone {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
       this._sendDeliveredAck(fromAddress, info);
       if (info.callEnd) this._callEnded(info.from, info.callEnd);
+      if (info.call) this._callVia(info, fromAddress, null);
       if (info.call) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); // Kotlin 3089: video
       else if (!info.quiet) this._notifyMsg(info, { closed: true });
     } else if (info.kind === 'RECEIPT') this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
-    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true });
+    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') { this._callVia(info, fromAddress, null); this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
     else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = NativePhone.whatText(info.what); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY') notify(NativePhone.whatText(info.what));

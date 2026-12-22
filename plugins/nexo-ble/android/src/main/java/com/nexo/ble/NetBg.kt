@@ -878,15 +878,15 @@ class NetBg(
     // El «leído» sigue siendo cosa de la app (al abrir el chat), como pidió el dueño.
     // 3204: por las conexiones abiertas: con datos móviles son solo los 2 relés escuchados (los demás están soltados, sin conexión), los
     // mismos primeros sanos de la lista que escucha el otro teléfono si también va con datos
-    private fun publishDeliveryAck(c: Contact, msgId: String) {
+    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() }?.let { publishDeliveryAck(it, offer, true) } ?: false
+    private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false): Boolean {
         try {
             val now = System.currentTimeMillis()
-            val ack = JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now)
-            ackKeys[c.nx]?.let { ack.put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) }
-            val body = JSONObject().put("t", now).put("w", 0).put("p", ack.toString())
-            if (publishSealed(c, body, 7 * 86400L))   // TTL_MSG en la app (net_link._ttlFor de un ack)
-                log("Internet en segundo plano: confirmación de entrega (✓✓) a $msgId de ${c.nx}")
-        } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)") }
+            val ack = if (no) CallReject.payload(me, c.nx, msgId, now) { f -> ackKeys[c.nx]?.let { ackMac(it, f) } } ?: return false
+            else JSONObject().put("v", 1).put("type", "ack").put("msgId", msgId).put("from", me).put("ts", now).apply { ackKeys[c.nx]?.let { put("a", ackMac(it, "ack|$msgId|$me|${c.nx}")) } }.toString()
+            if (!publishSealed(c, JSONObject().put("t", now).put("w", 0).put("p", ack), 7 * 86400L)) return false   // TTL_MSG en la app (net_link._ttlFor de un ack)
+            log("Internet en segundo plano: ${if (no) "llamada rechazada" else "confirmación de entrega (✓✓)"} a $msgId de ${c.nx}"); return true
+        } catch (e: Exception) { log("Internet en segundo plano: no se pudo confirmar la entrega ($e)"); return false }
     }
 
     // 3336: acuse de bloque ('ba') de los trozos guardados en disco, en el mismo sobre que la app (ble_ack_incoming._sendBlockAck)

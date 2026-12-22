@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
+- Si tocas «Rechazar» en el aviso de una llamada o videollamada con la app cerrada, a quien llama le aparece enseguida que la rechazaste. Los dos necesitan esta versión.
 </es-419>
 <it-IT>
-- Se non rispondi a una chiamata o videochiamata, resta l'avviso «Chiamata persa» con il nome di chi ha chiamato. Toccandolo si apre la sua chat.
+- Se tocchi «Rifiuta» nell'avviso di una chiamata o videochiamata con l'app chiusa, chi chiama vede subito che hai rifiutato. Serve questa versione a entrambi.
 </it-IT>
 <en-US>
-- If you don't answer a call or video call, a “Missed call” notification stays with the caller's name. Tap it to open their chat.
+- If you tap “Decline” on a call or video call notification with the app closed, the caller sees right away that you declined. Both of you need this version.
 </en-US>
 <pt-BR>
-- Se você não atender uma chamada ou videochamada, fica o aviso «Chamada perdida» com o nome de quem ligou. Ao tocar, abre a conversa.
+- Se você tocar em «Recusar» no aviso de uma chamada ou videochamada com o app fechado, quem liga vê na hora que você recusou. Os dois precisam desta versão.
 </pt-BR>
 <fr-FR>
-- Si vous ne répondez pas à un appel ou appel vidéo, une notification « Appel manqué » reste avec le nom de l'appelant. Touchez-la pour ouvrir sa discussion.
+- Si vous touchez « Refuser » sur la notification d'un appel ou appel vidéo avec l'app fermée, l'appelant voit aussitôt que vous avez refusé. Cette version est nécessaire des deux côtés.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3670 (22-12-2026)
+- Si no contestas una llamada o videollamada, queda el aviso «Llamada perdida» con el nombre de quien llamó. Al tocarlo se abre su chat.
 
 ### APK 3669 (22-12-2026)
 - Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.

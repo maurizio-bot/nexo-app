@@ -1,4 +1,5 @@
 import { _normId, _isGroupCopy, _groupCopyGid } from './ble_helpers.js';
+import { e2eAckTag } from '../vault/e2e_crypto.js';
 // Métodos de BLE_MESSAGE_METHODS: LLAMADAS: cuántas hay, en espera, a qué línea va cada señal, la radio durante una llamada.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_messages.js, que los une en BLE_MESSAGE_METHODS.
 export const BLE_CALLROUTE_METHODS = {
@@ -10,6 +11,15 @@ export const BLE_CALLROUTE_METHODS = {
   // Bluetooth es de la llamada: lo de fondo que iría por Bluetooth (reenvío de pendientes, reanudaciones, custodias Jump, Fénix)
   // espera a colgar y entonces sale. Lo nuevo que escribe el usuario y las señales de la llamada salen como siempre; lo que
   // va por Wi-Fi o internet no espera.
+  // F-28: «Rechazar» con la app del otro cerrada: su nativo lo firma (cr) dentro de la ✓✓ de ESTA oferta mía (CallReject.kt). La ✓✓ ya
+  // viene comprobada (ble_ack); cr lleva su propia firma: sin ella no se corta nada
+  _callRejected(nx, offerMid, cr, publicKey) {
+    var lanes = [this.calls, this.calls2];
+    return e2eAckTag(publicKey, 'call_no|' + offerMid + '|' + _normId(nx) + '|' + _normId(this.localNexoId)).then(function(no) {
+      if (!no || cr !== no) return;
+      lanes.forEach(function(l) { var c = l && l.call; if (c && c.dir === 'out' && c.state === 'calling' && c.offerMid === offerMid && _normId(c.nx) === _normId(nx)) l._finish('rejected', false); });
+    });
+  },
   _callBusy() { return !!((this.calls && this.calls.call) || (this.calls2 && this.calls2.call) || (this.gcall && this.gcall.gc)); },
   // #222 (dueño 15-11: «contestar y poder pausar la otra en automático y poderla revisar manualmente»): las llamadas a la vez
   // (1-a-1 primera, 1-a-1 segunda, grupo; máximo 2). Al empezar a hablar en una, las demás en curso pasan a EN ESPERA; al colgar,
