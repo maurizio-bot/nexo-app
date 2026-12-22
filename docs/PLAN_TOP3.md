@@ -1,9 +1,9 @@
 # PLAN TOP 3 — de 6,7 a más de 9,1 (pendientes ordenados por prioridad y tamaño)
 
-> **Estado (11-12-2026, 23:10 México):** VIGENTE · encargo del dueño a la revisora: «organiza todas las implementaciones por tamaño y
-> prioridad; objetivo: llegar al 3.er lugar». Manda sobre el «Orden de trabajo» de `docs/AREAS.md` para **el orden**; el detalle de cada
-> punto sigue en AREAS, ESPERAS_CAMINOS y el privado. Lo mantiene la revisora (`docs/REVISORA.md`); la sesión de trabajo toma de aquí
-> al acabar la Cola de su TRASPASO.
+> **Estado (22-12-2026):** REFERENCIA. Sus fechas (P0 hasta el 13-12) ya pasaron y el «congelar funciones nuevas» lo levantó el dueño el
+> 22-12 para las funciones de uso diario (menciones, notas, carpetas…). El orden vigente: `docs/COLA_S.md`, `docs/COLA_F.md` y
+> «Orden de trabajo» de `docs/AREAS.md`. Comprobado en el código el 22-12: filas 1, 2 (I1) y 3 HECHAS; 4 y 7 en parte; 8 (I3) y 9 sin terminar;
+> 15 (letra), 22 (iPhone) y la parte R8 de la 23 sin código. Las notas (6,7…) son de la APK 3294: no se han vuelto a medir.
 
 ## 1. Dónde estamos y adónde vamos
 Análisis externo de la APK 3294 (0–10; media simple de 5 dimensiones):
