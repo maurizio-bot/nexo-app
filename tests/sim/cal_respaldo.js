@@ -172,6 +172,19 @@ const { importSrc } = require('./srcmod');
     const cs = min(); cs.respaldo({ msgId: 's1', nx: 'nxa', seq: 1 }, t0);
     const ss = []; { let t = t0 + T; for (let i = 0; i < 400 && ss.length < 8 && t < t0 + T + 3 * HORA; i++) { if (cs.respaldos(t).some((x) => x.msgId === 's1')) { ss.push(t); cs.respaldoResultado('s1', false, t, false, true); } const nt = cs.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); } }
     r.R_s_sin_red_no_gasta_tope = ss.length === 8 && ss.every((t, i) => i === 0 || t - ss[i - 1] < CAL.LENTO_MS);
+    // R_t (F-17 S2, revisión): sin red el hueco del tope se devuelve, pero la espera seguía doblándose (suelo hasta TECHO_MS = 10 min):
+    // tras muchos intentos sin internet, al volver la red la copia al buzón tardaba 10–20 min. Sin red (no se publica nada, el intento
+    // es barato) la espera no pasa de SIN_ACK_MAX_MS (60 s), con azar incluido. El tope por hora de lo SÍ publicado se respeta.
+    const sinRed = (rnd) => { const c = new Calendario({ rnd }); c.respaldo({ msgId: 't1', nx: 'nxa', seq: 1 }, t0); const o = []; let t = t0 + T;
+      for (let i = 0; i < 400 && o.length < 11 && t < t0 + T + 6 * HORA; i++) { if (c.respaldos(t).some((x) => x.msgId === 't1')) { o.push(t); c.respaldoResultado('t1', false, t, false, true); } const nt = c.proximo(); if (!isFinite(nt)) break; t = Math.max(nt, t + 1); }
+      return o.slice(1).map((x, i) => x - o[i]); };
+    const g0 = sinRed(() => 0), g1 = sinRed(() => 0.999);
+    r.R_t_num = { hueco_max_s: Math.round(Math.max.apply(null, g0) / 1000), hueco_max_azar_s: Math.round(Math.max.apply(null, g1) / 1000) };
+    r.R_t_sin_red_espera_corta = g0.length === 10 && g1.length === 10 && g0.concat(g1).every((g) => g <= CAL.SIN_ACK_MAX_MS);
+    const ct = min(); ct.respaldo({ msgId: 't2', nx: 'nxa', seq: 1 }, t0);
+    const st = racha(ct, 't2', t0 + T, t0 + T + HORA, CAL.TOPE_HORA);                     // TOPE_HORA salidas publicadas y fallidas
+    let t4 = ct.proximo(); const o4 = ct.respaldos(t4).length; ct.respaldoResultado('t2', false, t4, false, true); // la siguiente, sin red
+    r.R_t_tope_hora_se_respeta = st.length === CAL.TOPE_HORA && o4 === 1 && ct.proximo() - t4 >= CAL.LENTO_MS - HORA / 2 && ct.proximo() - st[0] >= HORA - 1;
     r.R_n_25s = sn.length >= 2 && en(sn, 25000) <= 2;
     r.R_n_hora = sn.length > CAL.TOPE_HORA && sn[CAL.TOPE_HORA] - sn[CAL.TOPE_HORA - 1] >= CAL.LENTO_MS && en(sn, HORA) <= CAL.TOPE_HORA + 1;
     r.R_n_sigue = sn.length >= CAL.TOPE_HORA + 2 && sn.length <= 3 * (CAL.TOPE_HORA + 2); // sigue saliendo a las 3 h (no se cierra), sin ráfaga
