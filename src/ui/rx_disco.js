@@ -151,7 +151,7 @@ function _medias(t) {
   Object.keys(v).forEach(function(id) { if (!(now - v[id] < 3 * MEDIAS_MS)) delete v[id]; });
   t.trozos.forEach(function(x, id) {
     if (x.q || x.i.size >= x.n || t.atendidos.has(id) || t.fallidos.has(id)) { delete v[id]; return; }
-    if (!v[id]) v[id] = now;
+    if (!v[id] || v[id] > now) v[id] = now;
     if (now - v[id] < MEDIAS_MS) n++;
   });
   if (JSON.stringify(v) !== s0) { try { localStorage.setItem(KEY_M, JSON.stringify(v)); } catch (e) {} }

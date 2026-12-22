@@ -14,7 +14,7 @@ import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
-import { rxTandaPunto, rxTandaEspera } from './rx_disco.js'; import { retGuarda, retSueltos } from './rx_retenidos.js'; // F-73, F-73b
+import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retGuarda, retSueltos, retSuelto } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 
@@ -682,8 +682,9 @@ export const BLE_KEY_METHODS = {
     this._held = this._held || []; rxTandaPunto(this, id); // F-73: solo en memoria, hasta que quede en disco
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id && h.nx === nx; })) return;
-    this._held.push({ nx: nx, release: release, id: id || null, ts: Date.now() });
-    rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function() { return true; })); // sin sitio: como antes (rxTandaPunto)
+    var self = this;
+    this._held.push({ nx: nx, release: function() { retSuelto(self, nx, id); release(); }, id: id || null, ts: Date.now() });
+    rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function(ok) { if (ok) rxTandaListo(self, id, true); return true; })); // sin sitio: como antes (rxTandaPunto)
     if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(this._held.shift())); // S-29: sin ✓✓
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
     _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });
