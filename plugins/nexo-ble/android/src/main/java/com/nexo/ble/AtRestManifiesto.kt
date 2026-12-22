@@ -123,6 +123,11 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
         RandomAccessFile(File(dir, CERROJO), "rw").use { raf -> raf.channel.lock().use { bloque() } }
     }
 
+    /** V-2b: un borrado que se cortó entre la lápida y el archivo se acaba aquí (read() ya no lo lee). [epoca] abre el archivo y da su época. */
+    fun acabarBorrado(name: String, epoca: () -> Long): Boolean = (vista().first.f[name] ?: 0L).let { it < 0 && vista().second == Estado.OK } && cerrado {
+        cache = null; val m = vista().first.f[name] ?: 0L
+        m < 0 && epoca() <= -m && File(dir, name).delete()
+    }
     /** V-2b: nada escribe ni borra mientras corre [f]. */
     fun parado(f: () -> Unit) = cerrado { f() }
     /** V-2b: las DOS copias se abren con [k] (la clave que va a quedar sola). */
@@ -161,7 +166,8 @@ class AtRestManifiesto(private val dir: File, private val book: () -> AtRestStor
     }
 
     /** Escritura de un archivo: [escribe] recibe la época nueva y deja el archivo en disco; luego se publica el manifiesto. */
-    fun escribir(name: String, critico: Boolean, escribe: (Long) -> Unit) = cerrado {
+    fun escribir(name: String, critico: Boolean, si: () -> Boolean = { true }, escribe: (Long) -> Unit): Unit = cerrado {
+        if (!si()) return@cerrado
         val (d, ancla) = escribible()
         val e = Math.abs(d.f[name] ?: 0L) + 1
         escribe(e)

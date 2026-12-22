@@ -665,37 +665,48 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
 
     // ===== V-2b: cambio de la clave de datos (AtRestRotacion) =====
     private fun kidDeCabeza(h: ByteArray): Int = if (isV3(h)) h[4].toInt() and 0x7f else -1
-    /** Todo lo cifrado de la carpeta (menos el manifiesto y lo apartado) y lo que el manifiesto da por vivo; lo primero, las claves. */
-    internal fun cifrados(): List<String> {
-        val s = LinkedHashSet<String>()
-        (dir.listFiles() ?: throw IOException("carpeta ilegible")).filter { it.isFile && tmpBase(it.name) == null && !it.name.endsWith(CUARENTENA) && !it.name.startsWith(AtRestManifiesto.NOMBRE) }
-            .forEach { f -> val h = readHead(f); if (h.size >= 4 && (h.copyOf(4).contentEquals(MAGIC) || h.copyOf(4).contentEquals(MAGIC2))) s.add(f.name) }
-        manifiesto.vista().first.f.forEach { (n, e) -> if (e > 0 && n !in s && file(n).exists()) s.add(n) }
-        return s.sortedBy { if (critico(it)) 0 else 1 }
+    fun kidVigente(): Int = kidDe(claveYa())
+    internal fun conLasDos(): Boolean = (claveYa() as? Llavero)?.aMedias == true
+    internal fun algunoCon(kid: Int): Boolean = (dir.listFiles() ?: throw IOException("carpeta ilegible")).any { it.isFile && kidDeCabeza(readHead(it)) == kid }
+    private fun conMagia(f: File): Boolean { val h = readHead(f); return h.size >= 4 && (h.copyOf(4).contentEquals(MAGIC) || h.copyOf(4).contentEquals(MAGIC2)) }
+    /** TODO lo cifrado que hay en el disco (no lo que dice el manifiesto), con cualquier nombre y en subcarpetas: también temporales, .nxe y
+     *  cuarentena, que si no abren impiden quitar la clave vieja. Fuera solo el manifiesto (se comprueba aparte) y lo apartado por «Empezar de
+     *  nuevo» (va con su propia clave, que se conserva). Primero, las claves. */
+    internal fun cifrados(visto: AtRestRotacion.Visto? = null): List<String> {
+        if (dir.listFiles() == null) throw IOException("carpeta ilegible")
+        return dir.walkTopDown().onEnter { it == dir || !it.name.startsWith("at_rest_perdido_") }.onFail { _, e -> throw e }
+            .filter { it.isFile && !(it.parentFile == dir && (it.name == AtRestManifiesto.NOMBRE || it.name == AtRestManifiesto.BAK)) }
+            .filter { f -> try { visto?.huellas?.get(nombreDe(f)).let { h -> h != null && h == huella(f) } || conMagia(f) } catch (e: IOException) { if (f.exists()) throw e else false } }
+            .map { nombreDe(it) }.sortedBy { if (critico(it)) 0 else 1 }.toList()
     }
-    /** ¿Se puede empezar? null = sí; si no, por qué. Todo tiene que estar en NXE3 y abrirse con la clave de ahora. */
-    internal fun listaParaCambio(): String? {
-        if (!book.v3()) return "sin marca v3"
-        if (manifiesto.estado() != AtRestManifiesto.Estado.OK) return "manifiesto"
-        return try { comprobarTodo(null); null } catch (e: Throwable) { e.javaClass.simpleName + ": " + (e.message ?: "").take(40) }
-    }
-    /** Pasa [name] a la clave vigente. true = se volvió a escribir; false = ya iba con ella o ya no está. Lo nuevo se comprueba ANTES de poner. */
+    private fun nombreDe(f: File) = f.relativeTo(dir).path
+    /** ¿Se puede empezar? null = sí; si no, por qué. */
+    internal fun listaParaCambio(): String? = if (!book.v3()) "sin marca v3" else if (manifiesto.estado() != AtRestManifiesto.Estado.OK) "manifiesto" else null
+    /** Pasa [name] a la clave vigente. true = se volvió a escribir; false = ya iba con ella o ya no está. Lo nuevo se comprueba ANTES de poner.
+     *  Todo dentro del cerrojo del manifiesto: quien borra la cuenta también lo toma y no puede colarse entre leer y escribir. */
     internal fun recifrar(name: String): Boolean {
         val f = file(name)
         return synchronized(lockFor(f)) {
             if (!f.exists() || kidDeCabeza(readHead(f)) == kidDe(claveYa())) return@synchronized false
-            if (libre() < f.length() * 2 + (1L shl 20)) throw IOException("sin espacio")
-            val plano = abrirV3(claveYa(), f)
-            manifiesto.escribir(name, critico(name)) { e ->
-                val k = claveYa(); val b = encryptV3(k, name, plano, e)
-                if (!decryptV3((k as? Llavero)?.sola() ?: k, name, b).contentEquals(plano)) throw IOException("comprobación fallida")
-                writeAtomic(f, b); syncDir(f.parentFile)
+            if (tmpBase(name) != null) { // abandonado (nadie tarda un día en escribir) y con la clave vieja: nunca llegó a ser el archivo
+                abrirV3(claveYa(), f); if (System.currentTimeMillis() - f.lastModified() > AtRestCaja.DIA && f.delete()) return@synchronized false
+                throw IOException("temporal")
             }
-            true
+            if (manifiesto.acabarBorrado(name) { val b = f.readBytes(); decryptV3(claveYa(), name, b); epocaDe(b) }) return@synchronized false
+            if (libre() < f.length() * 2 + (1L shl 20)) throw IOException("sin espacio")
+            var hecho = false
+            manifiesto.escribir(name, critico(name), { f.exists() }) { e ->
+                val k = claveYa(); val plano = abrirV3(k, f); val b = encryptV3(k, name, plano, e)
+                if (!decryptV3((k as? Llavero)?.sola() ?: k, name, b).contentEquals(plano)) throw IOException("comprobación fallida")
+                writeAtomic(f, b); syncDir(f.parentFile); hecho = true
+            }
+            hecho
         }
     }
     private fun abrirV3(k: SecretKey, f: File): ByteArray {
-        val name = f.relativeTo(dir).path; val b = f.readBytes(); val p = decryptV3(k, name, b)
+        val name = nombreDe(f); val b = f.readBytes()
+        tmpBase(name)?.let { return decryptV3(k, if (it.startsWith(AtRestManifiesto.NOMBRE)) AtRestManifiesto.NOMBRE else it, b) } // una escritura sin acabar: no manda sobre nada, basta con saber qué es
+        val p = decryptV3(k, name, b)
         if (manifiesto.veredicto(name, epocaDe(b)) == AtRestManifiesto.Veredicto.VIEJO) throw IOException("época vieja")
         return p
     }
@@ -704,10 +715,11 @@ class AtRestStore(private val dir: File, private val keyProvider: () -> SecretKe
     internal fun conEscriturasParadas(f: () -> Unit) = manifiesto.parado(f)
     private fun huella(f: File): String = java.nio.file.Files.readAttributes(f.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).let { "${it.fileKey()}:${it.lastModifiedTime()}:${it.size()}" }
     /** Abre todo SOLO con la clave vigente (lanza si algo no abre). Con [antes], lo que no cambió desde entonces no se vuelve a abrir. */
-    internal fun comprobarTodo(antes: AtRestRotacion.Visto?): AtRestRotacion.Visto {
+    internal fun comprobarTodo(antes: AtRestRotacion.Visto?, cada: () -> Unit): AtRestRotacion.Visto {
         val k0 = claveYa(); val k = (k0 as? Llavero)?.sola() ?: k0; val kid = kidDe(k); val m = HashMap<String, String>()
         if (antes != null && antes.kid != kid) throw IOException("otra clave")
-        for (n in cifrados()) {
+        for (n in cifrados(antes)) {
+            cada()
             // Sin el cerrojo del archivo: con las escrituras paradas, quien escribe lo tiene y espera al del manifiesto (se bloquearían). Cada
             // archivo se cambia por renombrado: si cambia entre la huella y la lectura, la huella ya no coincide y se vuelve a abrir.
             val f = file(n); var intento = 0

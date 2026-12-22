@@ -23,15 +23,14 @@ object AtRestKey {
     @Volatile private var cached: SecretKey? = null
     /** La clave ya abierta, si la hay (V-2b: quien la use la pide cada vez; guardarse una copia sería seguir con la vieja tras cambiarla). */
     fun enMemoria(): SecretKey? = cached
-    /** V-2b: lo que en las preferencias va con la clave (número, fecha, cambio en curso); una clave nueva empieza sin ello. */
-    private val DE_LA_CLAVE = listOf("kid", "dek_ts", "dek_n", "kid_n", "wrap_n", "wrap_v")
-
     private fun caja(ctx: Context) = AtRestCaja(object : AtRestCaja.Prefs {
         private val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         override fun leer(k: String): String? = p.getString(k, null)
         override fun guardar(cambios: Map<String, String?>) {
-            val e = p.edit(); cambios.forEach { (k, v) -> if (v == null) e.remove(k) else e.putString(k, v) }
-            if (!e.commit()) throw java.io.IOException("no se pudo guardar la clave")
+            val antes = cambios.keys.associateWith { p.getString(it, null) }
+            fun pon(m: Map<String, String?>) = p.edit().also { e -> m.forEach { (k, v) -> if (v == null) e.remove(k) else e.putString(k, v) } }
+            // commit() cambia la memoria aunque el disco falle: se deshace, o el resto de la app seguiría como si estuviera guardado
+            if (!pon(cambios).commit()) { pon(antes).apply(); throw java.io.IOException("no se pudo guardar la clave") }
         }
     }, object : AtRestCaja.Chip {
         private fun ks() = AtRestStore.reintentar { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
@@ -57,7 +56,16 @@ object AtRestKey {
         c.init(Cipher.DECRYPT_MODE, wrap, GCMParameterSpec(128, blob, 0, 12)); return c.doFinal(blob, 12, blob.size - 12) }
 
     /** V-2b: cambio de la clave de datos (AtRestRotacion), para la app al arrancar. */
-    fun rotacion(ctx: Context, st: AtRestStore) = AtRestRotacion(st, { caja(ctx) }, { synchronized(this) { cached = null; get(ctx, create = false) } })
+    fun rotacion(ctx: Context, st: AtRestStore) = AtRestRotacion(st, { caja(ctx) }) {
+        // la de memoria solo se cambia si la nueva lectura salió bien (con un Keystore ocupado se sigue con la que había)
+        synchronized(this) { if (ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("dek")) cached = probada(caja(ctx).abrir()) }
+    }
+    /** Autoprueba antes de usarla. */
+    private fun probada(key: Llavero): Llavero {
+        val probe = "nexo-at-rest-probe".toByteArray()
+        if (!AtRestStore.decrypt(key.vigente, AtRestStore.encrypt(key.vigente, probe)).contentEquals(probe)) throw Exception("autoprueba fallida")
+        return key
+    }
 
     /** Seguridad 07-12: ¿se activó ya el cifrado en reposo en este teléfono (existe la clave de datos guardada)? Entonces un fallo de la
      *  clave NO puede acabar en archivos en claro (AtRestStore.mustEncrypt). Solo lee preferencias: barato. */
@@ -139,7 +147,7 @@ object AtRestKey {
         // V-2b: con un cambio de clave a medias, también la nueva y su llave
         java.io.File(dest, "dek_vieja").writeText((stored ?: "") + "\n" + viejo + (prefs.getString("dek_n", null)?.let { "\n" + it + "\n" + prefs.getString("wrap_n", "") } ?: ""))
         cached = null
-        if (!prefs.edit().remove("dek").also { e -> DE_LA_CLAVE.forEach { e.remove(it) } }.putString("wrap", ALIAS + "_" + ts).commit()) throw Exception("no se pudo guardar la clave")
+        if (!prefs.edit().remove("dek").also { e -> AtRestCaja.DE_LA_CLAVE.forEach { e.remove(it) } }.putString("wrap", ALIAS + "_" + ts).commit()) throw Exception("no se pudo guardar la clave")
         try { soltar { true } } catch (e: Throwable) { }
         return dest
     }
@@ -186,23 +194,14 @@ object AtRestKey {
         // P7·S-4 a2 (revisora, nota a1): también sin la llave de envoltura (se perdieron las dos a la vez): lo cifrado ya no se puede abrir y
         // antes se creaba otra DEK en silencio; ahora es «DEK perdida» igual y el usuario elige (el aviso lo dice)
         if (stored == null && !AtRestStore.puedeCrearDek(ctx.filesDir)) throw Exception("DEK perdida: hay datos cifrados y falta la clave guardada")
-        // v2: una llave de envoltura invalidada para siempre (huella/PIN del teléfono cambiado, Keystore borrado) = DEK perdida, sin reintento
-        val wrap = (try { AtRestStore.reintentar { ks.getKey(alias, null) as? SecretKey } } catch (e: Throwable) {
-            if (AtRestStore.esPermanente(e)) throw Exception("DEK perdida: la llave del Keystore ya no sirve (${e.javaClass.simpleName})", e) else throw e }) ?: run {
-            // V-2b: hay clave guardada y falta su llave (p. ej. una copia de antes de cambiarla): crear otra con el mismo nombre no la abre
-            if (stored != null) throw Exception("DEK perdida: falta la llave del Keystore")
-            if (!create) return null
-            crearEnvoltura(alias)
-        }
-        val dek: ByteArray = if (stored == null) {
+        if (stored == null) {
+            val wrap = AtRestStore.reintentar { ks.getKey(alias, null) as? SecretKey } ?: crearEnvoltura(alias)
             val k = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
-            if (!prefs.edit().also { e -> DE_LA_CLAVE.forEach { e.remove(it) } }.putString("dek", envolver(wrap, k)).putString("dek_ts", System.currentTimeMillis().toString()).commit()) throw Exception("no se pudo guardar la clave")
-            k
-        } else abrir(wrap, stored)
-        val key = caja(ctx).llavero(dek) // V-2b: con su número y, a mitad de un cambio de clave, la nueva y la anterior
-        // Autoprueba antes de usarla
-        val probe = "nexo-at-rest-probe".toByteArray()
-        if (!AtRestStore.decrypt(key.vigente, AtRestStore.encrypt(key.vigente, probe)).contentEquals(probe)) throw Exception("autoprueba fallida")
+            if (!prefs.edit().also { e -> AtRestCaja.DE_LA_CLAVE.forEach { e.remove(it) } }.putString("dek", envolver(wrap, k)).putString("dek_ts", System.currentTimeMillis().toString()).commit()) throw Exception("no se pudo guardar la clave")
+        }
+        // v2: una llave de envoltura invalidada para siempre (huella/PIN del teléfono cambiado, Keystore borrado) = DEK perdida, sin reintento.
+        // V-2b: con su número y, a mitad de un cambio, las dos. Si falta la llave no se crea otra con el mismo nombre: no abriría lo guardado
+        val key = probada(caja(ctx).abrir())
         cached = key
         return key
     }

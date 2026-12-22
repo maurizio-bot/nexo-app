@@ -17,6 +17,12 @@ private fun NexoBlePlugin.moveEvent(name: String, o: JSObject) = notifyListeners
 // (AccountMove.WIPE_PREFS). Las preferencias se vacían por la API (clear+commit) y luego se borra el archivo: el proceso sigue
 // vivo tras pasar la cuenta (solo se rehace la pantalla) y una copia en memoria volvería a escribir lo de antes.
 private fun NexoBlePlugin.wipeAccountHere(): Int {
+    // V-2b: con las escrituras paradas (un cambio de clave a mitad volvería a poner un archivo recién borrado); si el cerrojo falla, se borra igual
+    var n = -1
+    try { atRest().conEscriturasParadas { n = borrarCuentaAqui() } } catch (e: Throwable) { if (n < 0) n = borrarCuentaAqui() }
+    return n
+}
+private fun NexoBlePlugin.borrarCuentaAqui(): Int {
     val n = AccountMove.wipe(context.filesDir, moveSkip, bigDir(), context.cacheDir)
     for (p in AccountMove.WIPE_PREFS) {
         try { context.getSharedPreferences(p, android.content.Context.MODE_PRIVATE).edit().clear().commit() } catch (e: Exception) {}

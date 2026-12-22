@@ -36,7 +36,7 @@ internal fun NexoBlePlugin.atRestStartup(t0: Long) {
     atRestMigration = if (atRestDataKey() != null) "${r.cifrados} archivo(s) cifrados ahora (${System.currentTimeMillis() - t0} ms); ${r.linea()}" else "sin clave$nunca"
     remLog(if (r.enClaro.isNotEmpty()) "WARN" else "INFO", "AT_REST", if (atRestDataKey() != null) "Cifrado en reposo activo; $atRestMigration" else "Cifrado en reposo NO disponible$nunca")
     // V-2b: después de migrar, en este mismo hilo de fondo; pasando la cuenta a otro teléfono, no
-    if (atRestDataKey() != null && !moveFrozen) { val c = AtRestKey.rotacion(context, atRest()).rotar(System.currentTimeMillis())
+    if (atRestDataKey() != null && !moveFrozen) { val c = AtRestKey.rotacion(context, atRest()).also { it.puede = { !moveFrozen && !BleService.inCall && !BlePerfil.hayActividad() && relayPowerOk(context) } }.rotar(System.currentTimeMillis())
         atRestMigration += "; $c"; remLog(if (c.contains("a medias")) "WARN" else "INFO", "AT_REST", c) }
 }
 
