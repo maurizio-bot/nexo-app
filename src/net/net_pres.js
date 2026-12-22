@@ -173,6 +173,11 @@ export const netPres = {
       console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
       if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
     });
+    // S-10: al bloquear, su boleto del toque se retira igual que al borrar (seguía pudiendo despertar este teléfono); al desbloquear recibe otro
+    window.addEventListener('nexo:block', function(e) {
+      var d = (e && e.detail) || {};
+      if (d.blocked && typeof self.wakeRevoke === 'function') { try { self.wakeRevoke(d.id); } catch (eB) {} }
+    });
   },
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y

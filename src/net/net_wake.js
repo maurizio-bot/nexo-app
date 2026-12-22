@@ -1,4 +1,5 @@
 import { wakePost } from './wake_post.js';
+import { isBlocked } from '../ui/bloqueo.js';
 import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, WAKE_DEG_MIN_MS, XFER_WAKE_MIN_MS, _plugin } from './net_link_shared.js';
 // Métodos de NetLink: DESPERTAR: el toque (FCM) a un teléfono dormido y mantenerlo despierto en una transferencia.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -76,6 +77,7 @@ export const netWake = {
   // enviador viejo), el sello general como antes: nunca se deja de poder despertar. Lo calcula _wakeTicketWarm (los envíos lo esperan).
   _myWakeFor(nx) {
     nx = _nid(nx);
+    if (isBlocked(nx)) return ''; // S-10: a un bloqueado, ninguno
     var c = this._wkTk && this._wkTk.get(nx), p = Math.floor(Date.now() / 1000 / TK_PERIOD_S), ep = this._wakeEp(nx);
     if (c && c.p === p && c.ep === ep) return c.t;
     if (this._wakeK) this._wakeTicketWarm(nx).catch(function() {});
@@ -113,7 +115,7 @@ export const netWake = {
     var q = st.wakeRvQ || (st.wakeRvQ = {}); q[nx] = e[nx];
     if (this._wkTk) this._wkTk.delete(nx);
     if (typeof this._saveState === 'function') this._saveState();
-    console.log('[NET] Contacto borrado: su boleto del toque se retira'); // i18n-ok: registro
+    console.log('[NET] Contacto borrado o bloqueado: su boleto del toque se retira'); // i18n-ok: registro
     this._wakeRevokeFlush();
   },
   _wakeRevokeFlush() {
