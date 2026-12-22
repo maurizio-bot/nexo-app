@@ -29,6 +29,10 @@ var _w = Object.create(null);
 var _loaded = false, _loading = null, _saveT = null;
 
 function _key(cid, msgId) { return _normId(cid) + '|' + String(msgId); }
+// SEG-M6 (22-12): en un GRUPO, lo que espera va aparte por quien lo manda ('cid|msgId|quien'): lo de otro miembro ni pisa ni desaloja lo del
+// autor. (Lo guardado sin quién por una versión anterior se sigue leyendo.) _cupo: de quién es el sitio que ocupa cada uno.
+function _keyDe(cid, msgId, who) { return _key(cid, msgId) + (GID_RE.test(_normId(cid)) && who ? '|' + _normId(who) : ''); }
+function _cupo(k) { var p = k.split('|'); return GID_RE.test(p[0]) && p.length > 2 ? p[0] + '|' + p[p.length - 1] : p[0]; }
 
 export function vaultEarlyLoaded() { return _loaded; }
 
@@ -80,10 +84,15 @@ function _prune(now) {
   keys.forEach(function(k) { if (!_w[k] || now - (_w[k].t || 0) > KEEP_MS) { delete _w[k]; changed = true; } });
   keys = Object.keys(_w).sort(function(a, b) { return (_w[a].t || 0) - (_w[b].t || 0); }); // lo más viejo primero
   var perChat = Object.create(null);
-  keys.forEach(function(k) { var c = k.split('|')[0]; perChat[c] = (perChat[c] || 0) + 1; });
-  keys.forEach(function(k) { var c = k.split('|')[0]; if (perChat[c] > MAX_CHAT) { perChat[c]--; delete _w[k]; changed = true; } });
+  keys.forEach(function(k) { var c = _cupo(k); perChat[c] = (perChat[c] || 0) + 1; });
+  keys.forEach(function(k) { var c = _cupo(k); if (perChat[c] > MAX_CHAT) { perChat[c]--; delete _w[k]; changed = true; } });
   keys = Object.keys(_w).sort(function(a, b) { return (_w[a].t || 0) - (_w[b].t || 0); });
-  while (keys.length > MAX_ALL) { delete _w[keys.shift()]; changed = true; }
+  while (keys.length > MAX_ALL) { // SEG-M6: sale lo más viejo de quien más ocupa (antes, lo más viejo de cualquiera)
+    var n = Object.create(null), top = '';
+    keys.forEach(function(k) { var c = _cupo(k); n[c] = (n[c] || 0) + 1; if (!top || n[c] > n[top]) top = c; });
+    var i = keys.findIndex(function(k) { return _cupo(k) === top; });
+    delete _w[keys[i]]; keys.splice(i, 1); changed = true;
+  }
   return changed;
 }
 
@@ -92,7 +101,7 @@ function _prune(now) {
 // la 3195, edición); ts: hora de la edición en el teléfono que la manda (3195)
 export function vaultEarlyQueue(cid, msgId, kind, value, who, ts) {
   if (!cid || !msgId) return false;
-  var k = _key(cid, msgId), now = Date.now();
+  var k = _keyDe(cid, msgId, who), now = Date.now();
   var w = _w[k] || { t: now };
   if (kind === 'del') { w = { t: w.t || now, d: 1 }; if (who) w.da = _normId(who); } // 28-11: en un grupo, quién lo pidió (solo vale si lo escribió él)
   else if (w.d) return true; // ya eliminado para todos: nada más que hacer
@@ -115,21 +124,37 @@ export function vaultEarlyQueue(cid, msgId, kind, value, who, ts) {
 }
 
 // ¿El que lo escribió ya lo eliminó para todos? (sin esperar: lo usan la llegada del mensaje y su aviso)
-export function vaultEarlyTombstoned(cid, msgId) {
+// who (SEG-M6): en un grupo, quien escribió el mensaje: solo vale lo que pidió él
+export function vaultEarlyTombstoned(cid, msgId, who) {
   if (!cid || !msgId) return false;
-  var w = _w[_key(cid, msgId)];
-  return !!(w && w.d && Date.now() - (w.t || 0) <= KEEP_MS);
+  var g = GID_RE.test(_normId(cid)), a = _normId(who || '');
+  if (g && !a) return false;
+  return [_key(cid, msgId), _keyDe(cid, msgId, a)].some(function(k) { var w = _w[k]; return !!(w && w.d && (!g || !w.da || w.da === a) && Date.now() - (w.t || 0) <= KEEP_MS); });
+}
+
+// SEG-M6: lo que espera a un mensaje de un grupo, ya sabiendo quién lo escribió: de «eliminar» y «editar» solo lo del autor; reacciones, todas
+function _juntaGrupo(cid, msgId, autor) {
+  var k = _key(cid, msgId), out = null, now = Date.now();
+  Object.keys(_w).forEach(function(x) {
+    if (x !== k && x.indexOf(k + '|') !== 0) return;
+    var w = _w[x], suyo = x === k || x === k + '|' + autor;
+    if (!w || now - (w.t || 0) > KEEP_MS) return;
+    out = out || { t: now };
+    if (suyo && w.d && (!w.da || w.da === autor)) out.d = 1;
+    if (suyo && w.eb && w.eb[autor] && !((((out.eb || {})[autor] || {}).t || 0) > (w.eb[autor].t || 0))) { out.eb = {}; out.eb[autor] = w.eb[autor]; }
+    if (w.r) out.r = Object.assign(out.r || {}, w.r);
+  });
+  return out;
 }
 
 // Al guardarse un mensaje RECIBIDO (n: el mensaje normalizado; existing: la copia que ya había, si había): aplica lo que
 // esperaba. Cambia n. Devuelve { del, edit, react } con lo aplicado, o null.
 export function vaultEarlyApply(cid, n, existing) {
   if (!n || !n.msgId) return null;
-  var k = _key(cid, n.msgId), w = _w[k];
+  var k = _key(cid, n.msgId), w = _w[k], enGrupo = GID_RE.test(_normId(cid));
+  if (enGrupo) w = _juntaGrupo(cid, n.msgId, _normId(n.senderNexoId));
   if (!w) return null;
   if (Date.now() - (w.t || 0) > KEEP_MS) { delete _w[k]; _saveSoon(); return null; }
-  // 28-11 (eliminar para todos en grupos): en un grupo solo vale si lo pidió quien escribió el mensaje (otro miembro no puede borrarlo)
-  if (w.d && w.da && GID_RE.test(_normId(cid)) && _normId(n.senderNexoId) !== w.da) { delete w.d; delete w.da; }
   if (w.d) {
     n.deleted = true; n.content = ''; n.text = '';
     n.attachmentType = null; n.attachmentPayload = null; n.attachmentRef = null; n.attachmentMeta = null;
@@ -149,7 +174,9 @@ export function vaultEarlyApply(cid, n, existing) {
     Object.keys(w.r).forEach(function(who) { if (w.r[who]) rs[who] = w.r[who]; else delete rs[who]; });
     n.reactions = rs; out.react = 1;
   }
-  delete _w[k]; // aplicadas: una copia que llegue después no las repite (la reacción pudo cambiar entretanto)
+  delete _w[k]; if (enGrupo) Object.keys(_w).forEach(function(x) { // SEG-M6: de otros solo se gasta la reacción; su «eliminar» o «editar» sigue (este mensaje pudo traer un id ajeno)
+    if (x === k + '|' + author) delete _w[x]; else if (x.indexOf(k + '|') === 0) { delete _w[x].r; if (!_w[x].d && !_w[x].eb) delete _w[x]; }
+  }); // aplicadas: una copia que llegue después no las repite (la reacción pudo cambiar entretanto)
   _saveSoon();
   return (out.edit || out.react) ? out : null;
 }

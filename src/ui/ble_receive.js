@@ -520,7 +520,7 @@ export const BLE_RECEIVE_METHODS = {
             var contacts2 = _getBLEContacts();
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
             // S4 (P-6): «en línea» y su dirección solo si esta dirección ya es SUYA (probada); un paquete de control lo puede repetir otro
-            if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); self.renderContactsList(); self.renderOnlineStrip(); }
+            if (idx2 >= 0 && !data.viaRelay && _normId(self._macToNexoId.get(_normMac(deviceId)) || '') === _normId(senderUUID)) { contacts2[idx2].online = true; contacts2[idx2].lastSeen = Date.now(); contacts2[idx2].deviceId = deviceId; _saveBLEContacts(contacts2); }
             _vaultGetOrCreateContact(senderUUID, senderName, self.connectedDevices.get(deviceId) && self.connectedDevices.get(deviceId).name);
           }
         }
@@ -640,7 +640,7 @@ export const BLE_RECEIVE_METHODS = {
         ackNow();
         // v6.14.0: el contador de no leídos lo lleva notify.js (todas las vías: texto largo, fotos, archivos…)
         var pv = _messagePreview(content, attachmentData && attachmentData.attachmentType);
-        if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl && !vaultBorradoPorMi(grp.gid, messageId)) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
+        if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl && !vaultBorradoPorMi(grp.gid, messageId) && !vaultEarlyTombstoned(grp.gid, messageId, senderUUID)) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
         else if (senderUUID && !isControl && pv !== null && !vaultEarlyTombstoned(senderUUID, messageId) && !vaultBorradoPorMi(senderUUID, messageId)) self.noteContactMessage(senderUUID, pv, data.timestamp || Date.now(), messageId); // 3183: con su id (un reenvío no lo sube); 3175: lo eliminado para todos antes de llegar no pone su texto en la lista
         _safeDispatchEvent('nexo:ble:messageReceived', {
           groupId: grp ? grp.gid : undefined, directo: grp ? 1 : undefined, gf: grp && !attachmentData ? grp.gf : undefined,

@@ -35,6 +35,7 @@ import { fxPinEspera, fxPinFalta, fxDirect } from './fenix_regla.js';
 import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
 import { _nid, _isNx, _rand, _hex, _unhex, _plugin } from './fenix_util.js';
 
+function _macDe(d) { return String(d || '').replace(/[^0-9a-z]/gi, '').toLowerCase(); }
 export var FX_OPRF_MAX = 10;             // intentos contados seguidos (sin prueba de éxito) antes de bloquear
 // P-24: usos de la llave en el chip (setMaxUsageCount, KeyMint API 31+). El contador del archivo lo puede reponer quien escribe los
 // archivos (root, copia repuesta); el del chip no. +1 porque el alta del dueño es UNA evaluación con la MISMA llave (de ella sale su x):
@@ -266,9 +267,11 @@ export var fenixOprfMixin = {
   },
 
   // ---------- respuestas ('fr') para quien preguntó ----------
-  _onOprfResp(p) {
+  // SEG-M3: solo por el enlace por el que se preguntó (el rid lo conoce cualquier guardián al que se le pidió)
+  _onOprfResp(p, deviceId) {
     var key = p.n ? 'n:' + p.n : 'r:' + p.rid, w = this._opWait && this._opWait.get(key);
     if (!w) return;
+    if (_macDe(w.dev) !== _macDe(deviceId)) { console.warn('[FENIX] PIN con el guardián: respuesta por otro enlace que el preguntado: no vale'); return; }
     this._opWait.delete(key); clearTimeout(w.t); w.res(p);
   },
   _opPedir(dev, pkt, key, signed, nx) {
@@ -276,7 +279,7 @@ export var fenixOprfMixin = {
     self._opWait = self._opWait || new Map();
     return new Promise(function(res) {
       var t = setTimeout(function() { self._opWait.delete(key); res({ err: 'tiempo' }); }, WAIT_MS);
-      self._opWait.set(key, { res: res, t: t });
+      self._opWait.set(key, { res: res, t: t, dev: dev });
       if (signed) self._ctlSigned(dev, nx, pkt); else self._ctl(dev, pkt);
     });
   },
@@ -327,9 +330,9 @@ export var fenixOprfMixin = {
 
   // ---------- teléfono nuevo ----------
   // → { kp } (K_pin) | { err, until }
-  async _opRecuperar(o, a2) {
-    // R-10 (CAMBIOS 08:53, 5): el mismo guardián en persona cuya sal se usa (_recAncla, fenix_rec.js)
-    var r = this.recovery, an = this._recAncla(o), by = (an && an.by) || '';
+  async _opRecuperar(o, a2, via) {
+    // R-10 (CAMBIOS 08:53, 5): el mismo guardián en persona cuya sal se usa (via: una de _recAnclas, fenix_rec.js)
+    var r = this.recovery, an = via || this._recAncla(o), by = (an && an.by) || '';
     var dev = by && r.askedDev && r.askedDev[by];
     if (!dev) return { err: 'sin_guardian' };
     var cg = fxOprfCegar(a2, o);

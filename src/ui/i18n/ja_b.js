@@ -779,6 +779,7 @@ export default {
   chat_late: "遅れて届きました",
   envio_no_entregado: "未配信",
   chat_accept_net_key: "承認して送信",
+  aro_via: "接続: {via}",
   nav_titulo: "メリークリスマス、そして良いお年を！",
   nav_texto: "Nexbeatが、大切な人たちとのつながりを支えられますように。",
   nav_ok: "ありがとう！",

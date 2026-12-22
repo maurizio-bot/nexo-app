@@ -396,6 +396,7 @@ CalidadLive.prototype._finPrueba = function(nx, por) {
   if (!this._prueba || !this._prueba.has(nx)) return;
   this._prueba.delete(nx);
   console.log('[CALIDAD] ' + nx + ' ble de vuelta tras caerse: ' + por); // i18n-ok: registro
+  try { if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent !== 'undefined') window.dispatchEvent(new CustomEvent('nexo:camino', { detail: { nexoId: nx } })); } catch (e) {} // F-3b: el Bluetooth pasa a ser el de mandar
 };
 CalidadLive.prototype._enlaceDesde = function(nx, carril) {
   var ble = this.ble, key = null;

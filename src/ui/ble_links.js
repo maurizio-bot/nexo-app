@@ -152,6 +152,7 @@ export const BLE_LINK_METHODS = {
       if (key !== nd && now - (fresh.get(key) || 0) < BLE_DROP_OLD_MS) return; // un enlace recién listo no carga con la soltada de otro
       if (_normId(self._macToNexoId.get(key)) === nx) { self._bleDeadUntil.set(key, until); self._bleDeadStrikes.set(key, { n: n, at: now }); }
     });
+    if (this.l2Fast) this.l2Fast.sinEnlace(); // F-6
     // CAMINOS §6 (apuntado 4, 07-12; btotroenlace.js): el destino lo decide elegir() con el orden de cada tipo (_relinkPorTipo), entre
     // los caminos LISTOS que no estén marcados: internet, Wi-Fi u OTRO enlace Bluetooth del contacto recién listo (antes solo
     // internet/Wi-Fi: lo del enlace muerto quedaba colgado de él con un Bluetooth bueno al lado). Sin otro camino, no se mueve nada.
@@ -391,7 +392,7 @@ export const BLE_LINK_METHODS = {
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, name || outE.name || '', pk, null, true); // la llave se dijo de cerca (outE.pk = kx directo)
+      self._nearAddContact(nx, name || outE.name || '', pk, null, info.sgOk === true); // la llave se dijo de cerca (outE.pk = kx directo); SEG-M4: y la aceptación viene firmada con ella
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || outE.name || '' });
       return;
     }

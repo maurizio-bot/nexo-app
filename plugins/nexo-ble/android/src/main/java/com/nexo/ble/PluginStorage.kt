@@ -42,12 +42,24 @@ internal fun NexoBlePlugin.atRestDamaged(name: String) = remLog("WARN", "AT_REST
 
 // I3 E1 (SOMBRA, sin cambiar la conducta): mide qué habría negado la lista blanca de nombres (NombresWeb) y lo anota en el registro nativo
 // SIN el nombre (puede llevar un NEXO ID): solo el tipo. E2 niega cuando los diagnósticos de usuarios muestren 0.
+// El total por tipo se guarda (un reinicio no lo pone a cero): almacenTotales() sale en el diagnóstico, también cuando es 0.
+private fun NexoBlePlugin.almacenPrefs() = context.getSharedPreferences("nexo_almacen_sombra", android.content.Context.MODE_PRIVATE)
+private fun NexoBlePlugin.almacenSuma(tipo: String) = synchronized(NombresWeb) {
+    val p = almacenPrefs(); almacenDesde()
+    p.edit().putString("n", NombresWeb.suma(p.getString("n", null), tipo)).apply()
+}
+private fun NexoBlePlugin.almacenDesde(): Long {
+    val p = almacenPrefs(); val d = p.getLong("desde", 0L)
+    if (d > 0L) return d
+    val now = System.currentTimeMillis(); p.edit().putLong("desde", now).apply(); return now
+}
+internal fun NexoBlePlugin.almacenTotales(): String = synchronized(NombresWeb) { "desde=" + almacenDesde() + " " + NombresWeb.totales(almacenPrefs().getString("n", null)) }
 private fun NexoBlePlugin.almacenSombra(op: String, filename: String) {
     try {
         val f = File(context.filesDir, filename)
         val tipo = NombresWeb.motivo(filename)
             ?: if (NombresWeb.esEnlace(f)) "enlace" else if (!NombresWeb.enDirectorio(f, context.filesDir)) "fuera_dir" else null
-        if (tipo != null) { NombresWeb.sombraNegados.incrementAndGet(); remLog("WARN", "ALMACEN", "negado=$tipo op=$op") }
+        if (tipo != null) { almacenSuma(tipo); remLog("WARN", "ALMACEN", "negado=$tipo op=$op") }
     } catch (e: Throwable) { /* la sombra nunca estorba */ }
 }
 

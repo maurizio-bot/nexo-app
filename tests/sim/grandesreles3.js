@@ -69,7 +69,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
   const r = { prueba: 'grandesreles3', build: path.basename(buildDir) }, fallos = [];
   const ok = (k, v, info) => { r[k] = v; if (v !== true) fallos.push(k + (info != null ? ' ' + String(info).slice(0, 200) : '')); };
-  const fin = () => { r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK'; try { fs.writeFileSync(path.join(__dirname, 'last_logs_grandesreles3.txt'), logs.join('\n')); } catch (e) {} console.log('GRANDESRELES3 ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0); };
+  // cómo decidió cada intento (seguir o de cero), a la vista en el registro del CI
+  const fin = () => { if (fallos.length) r.intentos = logs.filter((l) => /resume=|Desatasco|no caben por|para seguir donde iba|quiere seguir desde|sigue por otro camino|llega otro intento|sendFile FAIL|vuelve a empezar|conectado por Tor/.test(l)).map((l) => l.replace(/fileId=\S+|msg\d\w+/g, '').slice(0, 130)); r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK'; try { fs.writeFileSync(path.join(__dirname, 'last_logs_grandesreles3.txt'), logs.join('\n')); } catch (e) {} console.log('GRANDESRELES3 ' + JSON.stringify(r)); process.exit(fallos.length ? 1 : 0); };
   A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
   if (!paired) { fallos.push('no empareja'); fin(); }
   await openChatWith(A, 'B'); sendText(A, 'hola B'); await sleep(2000);

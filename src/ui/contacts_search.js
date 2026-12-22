@@ -159,7 +159,7 @@ export function installContactSearch(bi) {
     inp.addEventListener('blur', function() { if (!inp.value) _open = false; });
   }
   if (bar && document.querySelectorAll('#main-contacts-list .ble-contact-row').length <= BIG_LIST) { try { applyHitAreas(document); } catch (e) {} }
-  // al abrir un chat (tocar un resultado, la tira «en línea», un aviso…) lo escrito se borra: al volver, la lista completa
+  // al abrir un chat (tocar un resultado, un aviso…) lo escrito se borra: al volver, la lista completa
   window.addEventListener('nexo:ble:openChat', function() { closeContactSearch(true); });
   window.__nexoCloseContactSearch = function() { return closeContactSearch(); };
   window.NEXO_contactSearch = { open: openContactSearch, close: closeContactSearch, query: contactSearchQuery, match: _csMatch, parse: _csQuery }; // pruebas

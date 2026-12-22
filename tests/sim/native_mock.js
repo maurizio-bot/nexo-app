@@ -2107,7 +2107,7 @@ class NativePhone {
       // Kotlin 3277 pipState: la verdad sobre la miniatura (self.pipNow: true/false; sin definir = nativo sin esa respuesta, como antes)
       pipState: wrap('pipState', (c) => c.resolve(typeof self.pipNow === 'boolean' ? { pip: self.pipNow, wanted: self.pipVideo === true } : {})),
       ringback: wrap('ringback', (c, a) => { self.ringbackOn = a.on === true; (self.ringbackLog = self.ringbackLog || []).push(a.on === true); c.resolve({ on: a.on === true }); }),
-      l2Info: wrap('l2Info', (c) => c.resolve({ ok: !self.opts.noL2, sdk: self.opts.noL2 ? 28 : 33, payload: !self.opts.noL2 && !self.opts.noL2Payload })),
+      l2Info: wrap('l2Info', (c) => c.resolve({ ok: !self.opts.noL2 && !self.opts.l2Apagado /* como el Kotlin: con el Bluetooth apagado o sin permiso, no */, sdk: self.opts.noL2 ? 28 : 33, payload: !self.opts.noL2 && !self.opts.noL2Payload })),
       bigServeL2: wrap('bigServeL2', (c, a) => {
         if (self.opts.noL2) return c.reject('L2CAP no disponible (Android 10+ y Bluetooth activo)', 'L2_NONE');
         if (!a.id || String(a.token || '').length < 16) return c.reject('id y token requeridos');
@@ -2129,7 +2129,7 @@ class NativePhone {
         // M10d: lo que ya llegó de este archivo en un intento cortado (PayloadNet.Partials, 10 min)
         const part = self.l2pPartial && self.l2pPartial.get(a.transferId);
         c.resolve(part && Date.now() - part.at < 600000 ? { psm, have: part.data.length } : { psm, have: 0 });
-        setTimeout(() => { const s = self.radio.l2pServers.get(psm); if (s && s.id === a.transferId) { self.radio.l2pServers.delete(psm); self.emit('onL2PayloadReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 15000);
+        setTimeout(() => { const s = self.radio.l2pServers.get(psm); if (s && s.id === a.transferId && !s.conn /* PayloadNet.serve: los 15 s son para que conecten, no para mandar */) { self.radio.l2pServers.delete(psm); self.emit('onL2PayloadReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 15000);
       }),
       l2PayloadSend: wrap('l2PayloadSend', (c, a) => {
         if (self.opts.noL2) return c.reject('L2CAP no disponible', 'L2_NONE');
@@ -2146,6 +2146,7 @@ class NativePhone {
         // M10d: `from` = el otro ya tiene esos bytes (PayloadNet.head lo exige ≤ lo guardado; si no, conexión ajena)
         const from = Math.max(0, Number(a.from) || 0), part = peer.l2pPartial && peer.l2pPartial.get(a.transferId);
         if (from > 0 && (!part || part.data.length < from || part.data.slice(0, from) !== data.slice(0, from))) { self.stats.l2pBadFrom = (self.stats.l2pBadFrom || 0) + 1; return setTimeout(() => c.reject('Envío fallido: sin confirmación', 'L2_SEND'), 1500); }
+        srv.conn = true;
         self.stats.l2pSentBytes = (self.stats.l2pSentBytes || 0) + (data.length - from); self.stats.l2pFrom = (self.stats.l2pFrom || []).concat([from]);
         const ms = 300 + Math.round((data.length - from) / ((self.opts.l2Bps || 1e6) / 1000));
         // opts.l2CutAt (0–1, una vez): el canal se corta a esa fracción ya mandando; quien recibe guarda lo que llegó

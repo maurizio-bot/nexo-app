@@ -443,7 +443,7 @@ export function clearScreenWallpaper(key) {
 // Lo que NO es «espacio libre»: mensajes, filas, botones, campos, avatares, la tira de estados, tarjetas, cabecera y barras.
 var NOT_FREE = '.message, button, a, input, textarea, select, label, img, video, canvas, svg, [role="button"], .msg-media, ' +
   '.nx-card, .nx-set-row, .nx-btn, .nx-link, .nx-av, .nx-page-title, ' +
-  '.ble-contact-row, .ble-contact-menu, .contacts-online-strip, .ble-online-item, .ble-found-row, #main-header, .ble-bottom-nav, ' +
+  '.ble-contact-row, .ble-contact-menu, .ble-found-row, #main-header, .ble-bottom-nav, ' +
   '.nc-btn, .nc-pip, .call-buttons, .nc-av-wrap, .nc-pill, .nc-min, .nc-warnbar, .call-name, .call-status, .call-note';
 // ¿A qué pantalla pertenece el toque? ('' = a ninguna con fondo propio; el chat va por su propio gesto)
 function _screenOf(target) {

@@ -35,7 +35,6 @@ export default {
   contacts_no_match: "一致する連絡先はありません",
   add_by_id: "Nexbeat ID で追加（遠くの相手）",
   add: "追加",
-  online_now: "オンライン中",
   your_contacts: "あなたの連絡先",
   ph_addid: "NX………（相手の Nexbeat ID）",
   requests_for_you: "あなたへのリクエスト",

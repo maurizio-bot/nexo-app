@@ -87,11 +87,11 @@ export function closeEstadosScreen() { if (!_open) return false; _settle(false);
 
 // ---------- El gesto ----------
 function _pt(e) { var p = e.touches && e.touches[0]; return (p && typeof p.clientX === 'number' && typeof p.clientY === 'number') ? p : null; }
-// ¿Contactos está a la vista y el dedo empezó en él? (no en la tira «en línea», que se desliza de lado, ni con algo abierto encima)
+// ¿Contactos está a la vista y el dedo empezó en él? (sin nada abierto encima)
 function _fromList(e) {
   var b = document.body, tg = e.target, bp = document.getElementById('ble-panel');
   if (_open || !b || b.classList.contains('chat-view-active') || !tg || !tg.closest) return false;
-  if (!tg.closest('#contacts-view, #main-header') || tg.closest('#main-contacts-online-strip, input, textarea')) return false;
+  if (!tg.closest('#contacts-view, #main-header') || tg.closest('input, textarea')) return false;
   if (document.querySelector('.ble-contact-menu') || (bp && bp.classList.contains('active'))) return false;
   return true;
 }

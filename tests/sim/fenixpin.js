@@ -302,6 +302,65 @@ const MIN = 60000;
   const an = fxN()._recAncla(idA), pzE = fxN()._recPzGs(fxN().recovery, idA);
   r.R10_ancla_con_pz = !!(an && an.pz && an.pz.s === pcR.pz.s && pzE && pzE.s === an.pz.s);
 
+  // ---------- R11 (SEG-M3): una pieza falsa de cerca, llegada antes o después, no gasta el PIN bueno ni las evaluaciones del guardián ----------
+  const pkDeB = (P.A.win.vaultLoadContacts().find((c) => String(c.nexoId).toLowerCase() === idB) || {}).publicKey, X1 = 'nxfa1se111';
+  const idDe = async (pk) => { const h = require('crypto').createHash('sha256').update('NEXO-ID-v1|' + pk).digest(); let v = 0n, o = ''; for (let i = 0; i < 6; i++) v = (v << 8n) | BigInt(h[i]); for (let k = 0; k < 8; k++) { o = '0123456789abcdefghijklmnopqrstuvwxyz'[Number(v % 36n)] + o; v /= 36n; } return 'nx' + o; };
+  const nuevoN = () => { fxN().cancelRecovery(); fxN().startRecovery('Nuevo'); gotK = null; fxN()._restore = async (acc, K) => { gotK = Buffer.from(K).toString('hex'); }; };
+  const cercaF = (s, op) => Object.assign({}, piece(true), { share: hx(64), kb: hx(64), pz: Object.assign({}, piece(true).pz, { s, op }), gs: Array.from({ length: 20 }, () => 'nx' + hx(8)) });
+  const abrio = () => gotK === fxA().state.k && !!gotK && lock().n === 0;
+  for (const orden of ['despues', 'antes']) {
+    nuevoN();
+    if (orden === 'antes') await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' });
+    await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB });
+    if (orden === 'despues') await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' });
+    await fxN().recoveryPin('13579135'); r['R11_' + orden + '_malo_un_fallo'] = last().state === 'pin_bad' && lock().n === 1 && gotK === null; unlock();
+    await fxN().recoveryPin('24681357'); r['R11_' + orden + '_bueno_abre'] = abrio(); unlock();
+  }
+  // Su guardián falso contesta «bloqueado»: se sigue con la pieza buena
+  const pedir0 = fxN()._opPedir, pedidas = [];
+  fxN()._opPedir = async (dev) => { pedidas.push(dev); return { err: 'bloq' }; };
+  nuevoN(); fxN().recovery.askedDev = { [idB]: 'devB', [X1]: 'devX' };
+  await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB });
+  await fxN()._onRecoveryPiece(cercaF(hx(32), hx(16)), X1, { s: 'claveX' });
+  await fxN().recoveryPin('24681357'); r.R11_guardian_falso_bloqueado_abre = abrio(); unlock();
+  // Quien dice ser B con otra clave no le gasta evaluaciones a B: con el PIN escrito una vez, B recibe UNA, y la de la sal buena
+  nuevoN(); fxN().recovery.askedDev = { [idB]: 'devB' }; pedidas.length = 0;
+  await fxN()._onRecoveryPiece(Object.assign({}, piece(true), { pz: Object.assign({}, piece(true).pz, { op: 'ab'.repeat(8) }) }), idB, { s: pkDeB });
+  for (let i = 0; i < 3; i++) await fxN()._onRecoveryPiece(cercaF(hx(32), 'ab'.repeat(8)), idB, { s: 'claveY' + i });
+  const pzB = fxN().recovery.pz[idA];
+  await fxN().recoveryPin('24681357'); r.R11_guardian_una_evaluacion = pedidas.length === 1 && !!pzB && pzB.s === piece(true).pz.s;
+  fxN()._opPedir = pedir0; unlock();
+  // La lista de guardianes: con 4 piezas falsas de cerca llenándola antes, los de la pieza buena también están
+  nuevoN(); for (let i = 0; i < 4; i++) await fxN()._onRecoveryPiece(cercaF(hx(32)), 'nxfa1se22' + i, { s: 'claveZ' + i });
+  await fxN()._onRecoveryPiece(Object.assign({}, piece(true), { gs: ['nxbueno001', 'nxbueno002'] }), idB, { s: pkDeB });
+  r.R11_gs_buenos_entran = ['nxbueno001', 'nxbueno002'].every((g) => ((fxN().recovery.gs || {})[idA] || {})[g]);
+  // (revisión en frío) 4 falsas de cerca de quien sí prueba su ID, que no llegan a t: no ocupan el sitio de la buena
+  const atk = []; for (let i = 0; i < 5; i++) { const k = Buffer.from('atacante' + i + hx(8)).toString('base64'); atk.push({ k, id: await idDe(k) }); }
+  nuevoN(); for (let i = 0; i < 4; i++) await fxN()._onRecoveryPiece(Object.assign(cercaF(hx(32)), { n: 3, t: 3 }), atk[i].id, { s: atk[i].k });
+  await fxN()._onRecoveryPiece(piece(true), idB, { s: pkDeB });
+  await fxN().recoveryPin('24681357'); r.R11_incompletas_no_tapan = abrio(); await fxN()._pinBien();
+  // La buena es de un guardián de los de antes (su ID no sale de su clave) y 5 falsas sí lo prueban y se renuevan tras cada fallo: al 2.º intento abre
+  nuevoN(); const cinco = atk.map(() => cercaF(hx(32)));
+  const mandan = async () => { for (let i = 0; i < 5; i++) await fxN()._onRecoveryPiece(cinco[i], atk[i].id, { s: atk[i].k }); };
+  await mandan(); await fxN()._onRecoveryPiece(piece(true), idB, { s: 'claveVieja' });
+  await fxN().recoveryPin('24681357'); unlock(); await mandan();
+  await fxN().recoveryPin('24681357'); r.R11_la_que_falla_pasa_atras = gotK === fxA().state.k && !!gotK; await fxN()._pinBien();
+  // El guardián de la buena no contesta y una falsa sin guardián sí se prueba: no cuenta como PIN malo (con tope: a la 4.ª, sí)
+  fxN()._opPedir = async () => ({ err: 'tiempo' });
+  nuevoN(); fxN().recovery.askedDev = { [idB]: 'devB' };
+  await fxN()._onRecoveryPiece(Object.assign({}, piece(true), { pz: Object.assign({}, piece(true).pz, { op: 'ab'.repeat(8) }) }), idB, { s: pkDeB });
+  await fxN()._onRecoveryPiece(cercaF(hx(32)), X1, { s: 'claveX' });
+  const cuenta = []; for (let i = 0; i < 4; i++) { await fxN().recoveryPin('24681357'); cuenta.push(lock().n || 0); }
+  r.R11_sin_respuesta_no_cuenta = cuenta.join() === '0,0,0,1' && gotK === null;
+  fxN()._opPedir = pedir0; await fxN()._pinBien();
+  // La respuesta del guardián solo vale por el enlace por el que se le preguntó
+  let resp = null; const ctl0 = fxN()._ctl; fxN()._ctl = async () => true;
+  fxN()._opPedir('AA:01', { type: 'fe' }, 'r:prueba', false).then((x) => { resp = x; });
+  fxN()._onOprfResp({ type: 'fr', rid: 'prueba', x: 'falsa' }, 'AA:02'); await sleep(50); const antes = resp;
+  fxN()._onOprfResp({ type: 'fr', rid: 'prueba', x: 'buena' }, 'AA:01'); await sleep(50);
+  r.R11_respuesta_de_otro_no_vale = antes === null && !!resp && resp.x === 'buena'; fxN()._ctl = ctl0;
+  await fxN()._pinBien();
+
   // ---------- F4: guardián con la app de antes (solo s e i) ----------
   await startN(true);
   r.F4_pide_pin = last().state === 'need_pin';
