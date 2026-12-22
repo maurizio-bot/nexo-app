@@ -228,7 +228,7 @@ export const ackResume = {
         if (!done && !m && !isHd && _isStatusTx(tx)) { console.log('[ESTADO] Transferencia huérfana de un estado para ' + cid + ' (' + tx.transferId + '): se borra sin reanudar'); done = true; }
         if (done && window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
         // F-GRANDE: un texto largo de más de 24 h (✕ «No entregado», F-11c) no se reanuda solo; se guarda para «Intentar ya» (manualAt)
-        if (!done && m && !isHd && m.hidden !== true && vencido24h(m)) return false;
+        if (!done && m && !isHd && vencido24h(m)) return false; // F-22: lo oculto, a los 30 días
         return !done;
       });
     });
