@@ -162,9 +162,21 @@ async function forjaP2P(P, from, to, by, kind, bytes, seq, via) { // M cifra con
     r.R2_repeticion = heard(P, 'C', 'A').length - b4 === 0; }
   // R3: ráfaga de 5000 paquetes por el canal directo A→C en 1 s: se descarta el exceso sin descifrar y la llamada sigue
   { const lc = P.A.inst.gc.legs.get(P.C.nx); const bad = { type: 'vf', c: lc.id, s: 5, d: Buffer.from(crypto.getRandomValues(new Uint8Array(60))).toString('base64') };
+    // F-GCP2P (22-12, roja del CI 50923467897): el tope de la app cuenta por segundo de reloj (group_call.js _rateOk: 400 por segundo
+    // y camino) y esta prueba lanzaba la ráfaga en cualquier punto del segundo y hablaba enseguida: según dónde cayera, la voz de A
+    // compartía segundo con la ráfaga (cupo ya gastado) y de los 1500 ms solo se oía el final. Ahora espera a los HECHOS: la ráfaga
+    // sale al empezar un segundo (entera en una ventana: se descartan 4600 justos) y A habla cuando la ventana siguiente ya empezó.
+    // Contraprueba: GCP2P_R3_FASE=<ms dentro del segundo> lanza la ráfaga ahí y habla enseguida, como antes.
+    const fase = process.env.GCP2P_R3_FASE != null && process.env.GCP2P_R3_FASE !== '' ? Number(process.env.GCP2P_R3_FASE) : null;
+    const f0 = fase == null ? 0 : fase; while ((((Date.now() % 1000) - f0) + 1000) % 1000 > 10) await sleep(1);
+    const s0 = Math.floor(Date.now() / 1000), d0 = (P.C.inst.gc.rateDrop || 0);
     for (let i = 0; i < 5000; i++) { bad.s = 700000 + i; registry[P.C.nx].onFrame(bad, 'p2p:' + P.A.nx); }
-    const drop = (P.C.inst.gc.rateDrop || 0); clear(P); await speak(P, ['A'], 1500); await sleep(100);
-    r.R3_rafaga_descartada = drop >= 4000 && heard(P, 'C', 'A').length >= 10; }
+    const drop = (P.C.inst.gc.rateDrop || 0);
+    const m3 = { descartados: drop - d0, rafaga_ms: Date.now() - s0 * 1000 - f0 };
+    if (fase == null) while (Math.floor(Date.now() / 1000) === s0) await sleep(2);
+    clear(P); await speak(P, ['A'], 1500); await sleep(100);
+    m3.oidos = heard(P, 'C', 'A').length; console.log('GCP2P_R3 ' + JSON.stringify(m3)); // medidas, fuera del veredicto (que exige todo true)
+    r.R3_rafaga_descartada = drop >= 4000 && m3.oidos >= 10; }
   hangAll(P); await sleep(200);
   // c1: sin canal E2E 1-a-1 con el par (no son contactos) NO se abre conexión directa; una señal 'rtc' de un tramo no abierto se ignora
   P = await call(['A', 'B', 'C'], [['B', 'C']]); await sleep(3500);
