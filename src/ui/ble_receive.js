@@ -1,3 +1,4 @@
+import { rxMarca } from './rx_disco.js'; // S-29
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -8,6 +9,7 @@ import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
 import { parseGroupEnvelope, groupAttachment } from './groups.js';
 import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
+import { vaultBorradoPorMi } from '../vault/vault_manager.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
@@ -343,7 +345,7 @@ export const BLE_RECEIVE_METHODS = {
         // 07-12: con la lista de grupos aún sin leer, se atiende al leerla (como en _handlePayload)
         if (self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function') { self.groups.whenLoaded(messageId, function() { self._routeBlobPointer(deviceId, senderUUID, messageId, content, ctrl, data, ackTo); }); return true; }
         var grpP = self.groups ? self.groups.receive(genvP, senderUUID, messageId) : null;
-        if (!grpP) { console.warn('[GROUP] Sobre de grupo con puntero descartado (de ' + senderUUID + ')'); return true; }
+        if (!grpP) { console.warn('[GROUP] Sobre de grupo con puntero descartado (de ' + senderUUID + ')'); if (data && data._hecho) data._hecho(true); return true; }
         self._blobPointerReceived(deviceId, senderUUID, messageId, gatt, data, ackTo, genvP);
         return true;
       }
@@ -622,15 +624,13 @@ export const BLE_RECEIVE_METHODS = {
             if (!self._rxDurable) self._rxDurable = new Map();
             var rxDone = _vaultAppendMessage(rxCid, vaultMsg, false).then(function(saved) {
               if (saved == null) return true; // rechazado a propósito (forma de protocolo) o sin almacén: se confirma como siempre
-              return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid) : !!saved;
+              return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(rxCid, messageId) : !!saved;
             }).then(function(ok) { return ok === true; }, function() { return false; });
             self._rxDurable.set(messageId, rxDone);
             rxDone.then(function(ok) {
               if (self._rxDurable.get(messageId) === rxDone) self._rxDurable.delete(messageId);
-              if (ok) { self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); return; }
-              // no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
-              self._receivedMessageIds.delete(messageId);
-              console.warn('[ACK] ' + messageId + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
+              rxMarca(self, messageId, ok); // si no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
+              if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
             });
           } else _vaultAppendMessage(rxCid, vaultMsg, false);
           if (typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(grp ? grp.gid : senderUUID), _rxVia(deviceId), false, !!attachmentData); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)
@@ -639,8 +639,8 @@ export const BLE_RECEIVE_METHODS = {
         ackNow();
         // v6.14.0: el contador de no leídos lo lleva notify.js (todas las vías: texto largo, fotos, archivos…)
         var pv = _messagePreview(content, attachmentData && attachmentData.attachmentType);
-        if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
-        else if (senderUUID && !isControl && pv !== null && !vaultEarlyTombstoned(senderUUID, messageId)) self.noteContactMessage(senderUUID, pv, data.timestamp || Date.now(), messageId); // 3183: con su id (un reenvío no lo sube); 3175: lo eliminado para todos antes de llegar no pone su texto en la lista
+        if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl && !vaultBorradoPorMi(grp.gid, messageId)) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
+        else if (senderUUID && !isControl && pv !== null && !vaultEarlyTombstoned(senderUUID, messageId) && !vaultBorradoPorMi(senderUUID, messageId)) self.noteContactMessage(senderUUID, pv, data.timestamp || Date.now(), messageId); // 3183: con su id (un reenvío no lo sube); 3175: lo eliminado para todos antes de llegar no pone su texto en la lista
         _safeDispatchEvent('nexo:ble:messageReceived', {
           groupId: grp ? grp.gid : undefined, gf: grp && !attachmentData ? grp.gf : undefined,
           deviceId: deviceId,

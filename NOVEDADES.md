@@ -14,38 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
-- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
-- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
-- Con «Usar Tor siempre», las actualizaciones también van por Tor.
+- Al entrar a un grupo y traer los mensajes anteriores, cada texto dice si va firmado por quien lo escribió o si está sin verificar.
+- El nombre de tu teléfono ya no se le dice por Bluetooth a un desconocido que esté cerca, tampoco con la app cerrada. Con «Agregar» abierto sí, para que te encuentren.
 </es-419>
 <it-IT>
-- Recuperare l'account funziona anche con contatti lontani, e con un solo contatto più il tuo PIN. Tutti vedono l'avviso, e «Non è stato lui» rifiuta quel telefono.
-- Passare l'account a un altro telefono chiede sempre impronta o PIN.
-- Uno sconosciuto vicino non può più far squillare una chiamata col nome di un contatto.
-- Con «Usa sempre Tor» anche gli aggiornamenti passano da Tor.
+- Quando entri in un gruppo e recuperi i messaggi precedenti, ogni testo indica se è firmato da chi l'ha scritto o se non è verificato.
+- Il nome del tuo telefono non viene più detto via Bluetooth a uno sconosciuto vicino, nemmeno ad app chiusa. Con «Aggiungi» aperto sì, così ti trovano.
 </it-IT>
 <en-US>
-- Recovering your account now works with contacts who are far away, and with a single contact plus your PIN. Everyone sees the notice, and “It wasn't them” rejects that phone.
-- Moving your account to another phone always asks for your fingerprint or PIN.
-- A stranger nearby can no longer make a call ring under a contact's name.
-- With “Always use Tor”, updates go through Tor too.
+- When you join a group and bring in earlier messages, each text says whether it is signed by whoever wrote it or unverified.
+- Your phone's name is no longer told over Bluetooth to a stranger nearby, even with the app closed. With “Add” open it is, so people can find you.
 </en-US>
 <pt-BR>
-- Recuperar a conta funciona também com contatos distantes, e com um só contato mais o seu PIN. Todos veem o aviso, e “Não foi ele” rejeita aquele celular.
-- Passar a conta para outro celular sempre pede sua digital ou PIN.
-- Um desconhecido por perto não consegue mais fazer tocar uma chamada com o nome de um contato.
-- Com “Usar sempre o Tor”, as atualizações também vão pelo Tor.
+- Ao entrar num grupo e trazer as mensagens anteriores, cada texto diz se está assinado por quem o escreveu ou sem verificar.
+- O nome do seu celular não é mais dito por Bluetooth a um desconhecido por perto, nem com o app fechado. Com “Adicionar” aberto sim, para que encontrem você.
 </pt-BR>
 <fr-FR>
-- Récupérer votre compte marche aussi avec des contacts éloignés, et avec un seul contact plus votre PIN. Tous voient l'avis, et « Ce n'était pas lui » refuse ce téléphone.
-- Transférer le compte demande toujours l'empreinte ou le PIN.
-- Un inconnu proche ne peut plus faire sonner un appel au nom d'un contact.
-- Avec « Toujours utiliser Tor », les mises à jour passent aussi par Tor.
+- En rejoignant un groupe et en récupérant les anciens messages, chaque texte indique s'il est signé par son auteur ou non vérifié.
+- Le nom de votre téléphone n'est plus donné par Bluetooth à un inconnu proche, même app fermée. Avec « Ajouter » ouvert, si, pour qu'on vous trouve.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3661 (22-12-2026)
+- Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.
+- Si la app se cierra justo al recibirlo o el teléfono no puede guardarlo, vuelve a llegar solo y no se pierde.
+
+### APK 3659 (22-12-2026)
+- Recuperar tu cuenta funciona también con contactos que están lejos, y con un solo contacto más tu PIN. Todos ven el aviso, y «No fue él» rechaza ese teléfono.
+- Pasar tu cuenta a otro teléfono pide siempre tu huella o tu PIN.
+- Un desconocido cerca ya no puede hacer sonar una llamada con el nombre de un contacto.
+- Con «Usar Tor siempre», las actualizaciones también van por Tor.
 
 ### APK 3654 (22-12-2026)
 - Si el teléfono tarda en poder leer lo guardado al abrir la app, ya no se pierden tus chats archivados, los avisos sin texto, los ajustes de bloqueo y capturas, tus estados ni las notas de voz escuchadas.
