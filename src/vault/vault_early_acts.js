@@ -174,7 +174,9 @@ export function vaultEarlyApply(cid, n, existing) {
     Object.keys(w.r).forEach(function(who) { if (w.r[who]) rs[who] = w.r[who]; else delete rs[who]; });
     n.reactions = rs; out.react = 1;
   }
-  delete _w[k]; if (enGrupo) Object.keys(_w).forEach(function(x) { if (x.indexOf(k + '|') === 0) delete _w[x]; }); // aplicadas: una copia que llegue después no las repite (la reacción pudo cambiar entretanto)
+  delete _w[k]; if (enGrupo) Object.keys(_w).forEach(function(x) { // SEG-M6: de otros solo se gasta la reacción; su «eliminar» o «editar» sigue (este mensaje pudo traer un id ajeno)
+    if (x === k + '|' + author) delete _w[x]; else if (x.indexOf(k + '|') === 0) { delete _w[x].r; if (!_w[x].d && !_w[x].eb) delete _w[x]; }
+  }); // aplicadas: una copia que llegue después no las repite (la reacción pudo cambiar entretanto)
   _saveSoon();
   return (out.edit || out.react) ? out : null;
 }

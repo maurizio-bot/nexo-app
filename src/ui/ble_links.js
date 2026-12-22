@@ -389,7 +389,7 @@ export const BLE_LINK_METHODS = {
     // 3207: aceptó por internet una solicitud que le mandé DE CERCA, con la misma llave que me dijo de cerca → agregado (dueño 17-11)
     var outE = out.find(function(x) { return x.id === nx; });
     if (isMyAcc && outE && outE.near && outE.pk && outE.pk === pk && typeof self._nearAddContact === 'function') {
-      self._nearAddContact(nx, name || outE.name || '', pk, null, true); // la llave se dijo de cerca (outE.pk = kx directo)
+      self._nearAddContact(nx, name || outE.name || '', pk, null, info.sgOk === true); // la llave se dijo de cerca (outE.pk = kx directo); SEG-M4: y la aceptación viene firmada con ella
       _safeDispatchEvent('nexo:ble:reqAccepted', { id: nx, name: name || outE.name || '' });
       return;
     }

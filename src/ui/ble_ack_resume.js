@@ -2,6 +2,8 @@ import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; /
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
+// SEG-M5: lo que no es un mensaje del chat lleva su propio id; con otro (el de un mensaje) no vale ni se confirma, tampoco cifrado
+var _ID_TIPO = { fenix: /^fx[a-z]?_/, gavbig: /^gvb/, avbig: /^avb/, stmedia: /^stm/ };
 function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
 import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
@@ -342,7 +344,8 @@ export const ackResume = {
   },
   // wasE2e: ronda 2768, el archivo ya viene descifrado
   _dispatchFileComplete(fileId, data, meta, done, wasE2e) {
-    var self = this;
+    var self = this, idT = _ID_TIPO[(meta && meta.type) || ''];
+    if (idT && !idT.test(String(fileId))) { if (done) done(false); console.warn('[E2E] Archivo de tipo ' + meta.type + ' con un id que no es de los suyos: descartado'); return; }
     if (e2eAnyEncrypted(data)) {
       var dm = Object.assign({}, meta || {});
       var from = dm.fr || dm.senderNexoId || dm.fromNexoId;
@@ -379,7 +382,7 @@ export const ackResume = {
       var m = meta || {};
       var sender = m.senderNexoId || m.fromNexoId || m.fr || null;
       // SEG-M5: igual que el texto. De un trozo de recuperación sin cifrar (Fénix), solo con un id de los suyos (fx…), nunca el de un mensaje
-      if (!wasE2e && !(m.type === 'fenix' && /^fx[a-z]?_/.test(String(fileId)) && (!self._plainFromContact(sender) || _fxC1File(data)))) { if (done) done(false); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
+      if (!wasE2e && !(m.type === 'fenix' && (!self._plainFromContact(sender) || _fxC1File(data)))) { if (done) done(false); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
       // Fénix: fragmentos y respuestas de recuperación (no son mensajes del chat)
       // 3448 (x2): abierto E2E → el emisor es el de la clave que lo abrió (m.fr primero, como al abrir), nunca otro campo de la cabecera
       if (m.type === 'fenix') { listo(); if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true); return; }

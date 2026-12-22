@@ -49,7 +49,7 @@ var REC_MAX_GRUPOS = 4, REC_MAX_KB = 12, REC_MAX_BLOBS = 3;
 // R-10 (PAREJAS P1·S1; revisora 08:09 cond. 1, validador 08:15 r1): «≥2 claves distintas» se compra con claves baratas (Sybil), la cercanía
 // no. Tope GLOBAL por cuenta para lo que llega por red de claves nunca vistas de cerca: piezas nuevas por minuto y candidatos vivos; lo de
 // cerca (Bluetooth directo) entra siempre (si el tope está lleno sale el candidato por red más nuevo de una clave no vista de cerca)
-var REC_NET_MIN = 30, REC_VIVOS = 64, REC_GS_MAX = 64, REC_ANCLAS = 4;
+var REC_NET_MIN = 30, REC_VIVOS = 64, REC_GS_MAX = 64, REC_ANCLAS = 4, REC_SIN_RESP = 3;
 // CAMBIOS revisora 08:53: (2) como mucho REC_DUENOS cuentas a la vez; (3) cuota por clave y copia cifrada (blob) con tope y base64 válido
 var REC_DUENOS = 4, REC_POR_CLAVE_MIN = 10, REC_BLOB_MAX = 131072, REC_RATEQ_MAX = 256; // 96 KB en base64 = 4·⌈98304/3⌉
 function _blobOk(b) { return b == null || b === '' || (typeof b === 'string' && b.length <= REC_BLOB_MAX && /^[A-Za-z0-9+/]*={0,2}$/.test(b)); }
@@ -67,6 +67,12 @@ export function recElegirSalida(pcs, deCerca, ancla) {
     var b = sal && pcs[sal];
     if (!b || (c.at || 0) > (b.at || 0) || ((c.at || 0) === (b.at || 0) && (c.f || 0) > (b.f || 0))) sal = k;
   });
+  // SEG-M3: todo lo de red cita la sal de alguna ancla (una puede ser falsa): sale lo más nuevo de la que llena más de medio tope
+  if (!sal && asg.length > 1) {
+    var red = ks.filter(function(k) { return pcs[k].net && !deCerca[pcs[k].q] && pcs[k].pz; }), n = {}, mas = '';
+    red.forEach(function(k) { var s = _pzSig(pcs[k].pz); n[s] = (n[s] || 0) + 1; if (!mas || n[s] > n[mas]) mas = s; });
+    if (mas && n[mas] > REC_VIVOS / 2) red.forEach(function(k) { if (_pzSig(pcs[k].pz) === mas && (!sal || (pcs[k].at || 0) > (pcs[sal].at || 0))) sal = k; });
+  }
   return sal;
 }
 function _recGrupo(p) { return p.ep + '|' + p.t + '|' + p.n; }
@@ -586,7 +592,7 @@ export var fenixRecMixin = {
     // F3g: la parte en persona solo de cerca; por internet se ignora (no quita el aviso need_bt ni multiplica las llaves a probar)
     var kb = !net && /^[0-9a-f]{64}$/.test(p.kb || '') ? p.kb : '';
     if (p.kb && net) console.warn('[FENIX] Un fragmento de ' + o + ' por internet trae «la parte en persona»: no cuenta (solo vale de cerca)');
-    pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, g: grupo, by: from, sk: sk, q: quien, fa: p.fa || null, r: p.r || 1, net: net, kb: !!kb, idOk: idOk, at: r._at, f: (pcs[key] && pcs[key].f) || 0, gf: (pcs[key] && pcs[key].gf) || 0 };
+    pcs[key] = { idx: p.idx, share: p.share, blob: p.blob || null, ep: p.ep, n: p.n, t: p.t, g: grupo, by: from, sk: sk, q: quien, fa: p.fa || null, r: p.r || 1, net: net, kb: !!kb, idOk: idOk, at: r._at, f: (pcs[key] && pcs[key].f) || 0, gf: (pcs[key] && pcs[key].gf) || 0, pf: (pcs[key] && pcs[key].pf) || 0 };
     if (kb) {
       // S7b · P-25: desde ahora cada guardián tiene su kb (fxKbGuardian, atada a su trozo); un guardián con copia de antes, la común
       var kbG = await fxKbGuardian(kb, o, p.idx, p.share);
@@ -664,16 +670,22 @@ export var fenixRecMixin = {
   // CAMBIOS 09:03 (d): solo piezas en persona CON sal (pz): la misma ancla para la sal y para la OPRF (antes una kb nueva sin pz
   // dejaba la sal a los votos y la OPRF a otro guardián)
   // SEG-M3 (22-12): antes mandaba UNA, la más reciente: una falsa de cerca llegada después gastaba el PIN bueno y las evaluaciones del
-  // guardián. Ahora son varias (tope REC_ANCLAS) y _tryRestore1 las prueba en el mismo intento. Orden: primero la de quien prueba su NEXO ID
-  // (la clave que la selló), luego la que menos veces falló, luego la que llegó antes. Quien dice ser un guardián que ya lo probó, con otra
+  // guardián. Ahora son varias (tope REC_ANCLAS, sobre las que pueden llegar a t) y _tryRestore1 las prueba en el mismo intento. Orden: primero la
+  // que menos veces falló, luego la de quien prueba su NEXO ID (la clave que la selló), luego la que llegó antes. Un guardián de los de antes
+  // (ID al azar) no lo puede probar: con el tope lleno se le guarda un sitio (_recTopeAnclas). Quien dice ser un guardián que ya lo probó, con otra
   // clave, no cuenta.
   _recAnclas(o) {
     var pcs = (this.recovery && this.recovery.pieces[o]) || {}, probado = {}, vistas = {};
     var l = Object.keys(pcs).map(function(k) { return pcs[k]; }).filter(function(c) { return c.kb && !c.net && c.pz; });
     l.forEach(function(c) { if (c.idOk) probado[_nid(c.by)] = 1; });
     return l.filter(function(c) { return c.idOk || !probado[_nid(c.by)]; })
-      .sort(function(a, b) { return ((b.idOk ? 1 : 0) - (a.idOk ? 1 : 0)) || ((a.pf || 0) - (b.pf || 0)) || ((a.at || 0) - (b.at || 0)); })
-      .filter(function(c) { var s = _pzSig(c.pz) + (c.pz.op ? '|' + _nid(c.by) : ''); if (vistas[s]) return false; vistas[s] = 1; return true; }).slice(0, REC_ANCLAS);
+      .sort(function(a, b) { return ((a.pf || 0) - (b.pf || 0)) || ((b.idOk ? 1 : 0) - (a.idOk ? 1 : 0)) || ((a.at || 0) - (b.at || 0)); })
+      .filter(function(c) { var s = _pzSig(c.pz) + (c.pz.op ? '|' + _nid(c.by) : ''); if (vistas[s]) return false; vistas[s] = 1; return true; });
+  },
+  _recTopeAnclas(l) {
+    var top = l.slice(0, REC_ANCLAS), otra = l.slice(REC_ANCLAS).find(function(v) { return !v.a.idOk; });
+    if (otra && top.every(function(v) { return v.a.idOk; })) top[REC_ANCLAS - 1] = otra;
+    return top;
   },
   _recAncla(o) { return this._recAnclas(o)[0] || null; },
   _recOmitido(o, idx, motivo, clave) {
@@ -780,6 +792,7 @@ export var fenixRecMixin = {
       v.orden = !sg ? todos : todos.filter(function(x) { var n = {}; x.pcs.forEach(function(p) { if (!(p.pz && _pzSig(p.pz) !== sg)) n[p.idx] = 1; }); return Object.keys(n).length >= x.t; });
       return v.orden.length > 0;
     });
+    if (vias.length > REC_ANCLAS) vias = this._recTopeAnclas(vias);
     if (!vias.length) { console.log('[FENIX] Aún faltan fragmentos con la sal del PIN buena'); return; } // i18n-ok: registro
     var v2 = orden.some(function(x) { return x.pcs.some(function(p) { return p.r >= 2; }); });
     if (!kbs.length) { console.log('[FENIX] Hay fragmentos suficientes pero falta la confirmación EN PERSONA (Bluetooth): sin ella la cuenta no se abre' + (v2 ? '' : ' (copia de la regla vieja: desde la 3247 tampoco sin ella)')); this._recoveryEvent('need_bt'); return; } // 3247 (D)
@@ -801,7 +814,7 @@ export var fenixRecMixin = {
       }
       return null;
     };
-    var tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null, cand = null, list = null, pick = null, sinCopia = 0, pinTxt = r.pin, opMal = null, probadas = 0, hasta = 0, nOrden = 0;
+    var tries = 0, MAX_TRIES = 300, got = null, pts = null, K = null, cand = null, list = null, pick = null, sinCopia = 0, pinTxt = r.pin, opMal = null, sinResp = null, probadas = 0, hasta = 0, nOrden = 0;
     for (var vi = 0; vi < vias.length && !got; vi++) {
     var via = vias[vi]; pz = via.pz; pzS = _pzSig(pz); orden = via.orden; kp = a2 = opEv = null; tries = 0;
     if (pz) {
@@ -812,7 +825,7 @@ export var fenixRecMixin = {
         // Seguridad 07-12: el PIN pasa por el Keystore del guardián, que cuenta el intento (fenix_oprf.js)
         opEv = await this._opRecuperar(o, a2, via.a);
         if (this.recovery !== r || r.done) return;
-        if (!opEv.kp) { console.warn('[FENIX] PIN con el guardián: no evaluó (' + opEv.err + ')'); if (!opMal || opMal.err === 'pin_bad') opMal = opEv; continue; }
+        if (!opEv.kp) { console.warn('[FENIX] PIN con el guardián: no evaluó (' + opEv.err + ')'); if (!opMal || opMal.err === 'pin_bad') opMal = opEv; if (via.a && via.a.idOk && opEv.err !== 'bloq') sinResp = opEv; continue; }
         kp = opEv.kp; hasta = Math.max(hasta, opEv.until || 0);
       }
       probadas++;
@@ -852,6 +865,13 @@ export var fenixRecMixin = {
     if (!got && pz && !probadas) { // ninguna sal se pudo probar: no gasta el intento de aquí
       r.pin = null; opMal = opMal || {};
       this._recoveryEvent(opMal.err === 'pin_bad' ? 'pin_bad' : opMal.err === 'bloq' ? 'pin_blocked' : opMal.err === 'espera' ? 'pin_locked' : 'need_bt', opMal.until ? { until: opMal.until } : null);
+      return;
+    }
+    // SEG-M3: el guardián de una pieza buena no contestó (o pide esperar): no se sabe si el PIN era malo → no cuenta. Con tope guardado en el
+    // disco (REC_SIN_RESP hasta que uno abra), para que nadie evite así la espera por PIN equivocado
+    if (!got && pz && sinResp && (await this._pinGratis())) {
+      r.pin = null;
+      this._recoveryEvent(sinResp.err === 'espera' ? 'pin_locked' : 'need_bt', sinResp.until ? { until: sinResp.until } : null);
       return;
     }
     if (!got && sinCopia === nOrden) { console.log('[FENIX] Aún no tengo la copia cifrada (la trae un contacto en persona)'); return; }
@@ -910,9 +930,16 @@ export var fenixRecMixin = {
     this._pinLuego(lk.until);
     return lk.until - now + Date.now();
   },
+  async _pinGratis() {
+    var lk = await this._pinCandado();
+    if ((Number(lk.g) || 0) >= REC_SIN_RESP) return false;
+    lk.g = (Number(lk.g) || 0) + 1; this._pl = lk;
+    await fxGuardarJson(PINLOCK_FILE, lk, String(lk.n || 0));
+    return true;
+  },
   async _pinBien() {
     var lk = await this._pinCandado();
-    if (!lk.n && !lk.until) return;
+    if (!lk.n && !lk.until && !lk.g) return;
     this._pl = { n: 0, until: 0, seen: Math.max(Date.now(), Number(lk.seen) || 0) };
     await fxGuardarJson(PINLOCK_FILE, this._pl, '0');
   },
