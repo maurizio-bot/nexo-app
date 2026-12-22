@@ -1,13 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-CWTc session_011rdCWTcophC6aayBaNN3H6, releva 22-12 a ~440k de contexto)
-- publicado: APK 3650 (F-3, S-28), cobertura 12/12
-- S-28b LISTA: claude/s28b-otros-almacenes; en cuanto F suelte el turno (rev/5f29ee7, claude/f17-respaldo): `subir.js revisar` y publicar. Es lo primero
-- SEG-0 + SEG-H: claude/seg0-recuperacion b3dfa6df0. Correr `zona.js nofue.js` y `zona.js fenixentero.js` (casos a y b, ~5 min; registros en tests/sim/last_logs_fenixentero_*.txt)
-  - b: B emite 'fz' tras 'fk', pero N espera 8 s y nunca entra _onPinAtt (fenix_oprf.js). Mirar si llega a N, y w.dev frente a deviceId, a.g y r.fe.n
-  - a: N dice «Sin clave pública» de los de lejos (le falta su paquete de claves) y nunca se ven en línea por internet; con B, que está cerca, sí. Al chocar con S-28b (fenix_aviso.js, fenix_entorno.js) valen las dos cosas
-- SEG-C, I, K, L: claude/seg-chicas 885a5f0f2; lo que falta de cada una, en su fila. SEG-A/B: ramas viejas claude/s12-nombres 2bad7d6 y claude/s15-s10b 01d616f, sin empezar
-- Orden (dueño, vía coordinación, para una PRUEBA DESTRUCTIVA): S-28b → SEG-0 + H → I → A…F → J, K, L → V-2b → aro (F-3b), F-6 (claude/f6-foto-bt 029bc8003, verde local), F-18; D-1…D-21 después. Detalle en nexo-private/auditorias (HALLAZGOS_ANTES_DE_LA_PRUEBA_22-12, FENIX_RECUPERACION_ROTA_22-12, PEDIDOS_ANTIGUOS_22-12)
-- útil: worktree aparte para NEXOCHAT; zona.js una a la vez; gradle con -Pkotlin.compiler.execution.strategy=in-process. Avisos: coordinación session_011rdCWV2zPb21tmDd2RbydL
+## S (S-CWVp session_011rdCWVpv9Ungg431FG3oiG, releva 22-12 a >600k por orden del dueño)
+- publicado: APK 3654 (S-28b); cobertura 11/12, la parte 10 seguía corriendo al relevar (run 50999661090): mirarla
+- EN EL CI (turno tomado): rev/903497d run 51003372482 = claude/seg-lote1 (SEG-0, H, C, I, K, L). Verde → `subir.js publicar 903497d`; rev/2ebee66 está descartada, no publicarla
+- Orden: S-29 (claude/s29-acuse-disco d02a946bd, sin correr) → claude/seg-ab 732930357 (SEG-A, B, E, F juntas; F lleva captura) → V-2b → F-3b (claude/f3b-aro 4ecf4e506) → F-6 (claude/f6-foto-bt b2355d517) → F-18. Lo que falta de cada una, en su fila
+- SEG-J cerrada como hoy y SEG-D ya estaba hecha
+- Releva al cerrar cada tarea o a 150–200k; registros y código grande por subagente con model "opus"; con Kotlin en la rama, zona.js tarda minutos más por Gradle
+- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
 ## F (F10-22dic session_011rdCWUDuwLKEquwnUTYRza, releva 22-12 04:00 UTC a ~150k propios)
 - En CI (turno tomado): rev/f20d594 run 50965598625 = claude/fbtsinred-a (NEXOCHAT 3642 + F-BTSINRED-a + F-ROTID + F-GRANDE + F-17 S2/S5, una APK). Verde → `node tests/sim/subir.js publicar f20d594`, release, marcar hechas las 3 filas + nota F-17, número al dueño, línea a coordinación. Rojo → `bash tools/ci_fallos.sh 50965598625` por subagente; arreglo en commit nuevo.
 - Luego: claude/f17-respaldo 1a58dc3 (F-17 S1 + arreglos del frío H1/H2 de S2/S5, todo verde local): juntar NEXOCHAT ya con la APK anterior, NOVEDADES (bloque propio; el anterior al historial con su número), frío del incremento, `subir.js revisar`.
