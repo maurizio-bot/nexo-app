@@ -100,13 +100,15 @@ export class Calls {
       trickle: function(nx) { var c = self.call; return !!(c && c.nx === nx && c.peerTr); }, // P2·F2: el otro anunció tr en su 'ring'
       onMessage: function(nx, str) { var pk = null; try { pk = JSON.parse(str); } catch (e) {} if (pk && pk.type === 'vf') self.onFrame(pk, 'p2p:' + nx); },
       onOpen: function(nx) { var c = self.call; if (c && c.nx === nx) { c.p2pOk = true; self._set({ direct: true }); } },
-      onDown: function(nx, why, was) {
+      // F-76b: servidor de paso, solo en la llamada de dos (en grupo no: cada tramo gastaría el suyo)
+      turn: { pide: function() { var n = self.ble && self.ble.net; return n && typeof n.turnPide === 'function' ? n.turnPide() : null; }, fin: function(u) { var n = self.ble && self.ble.net; if (n && typeof n.turnFin === 'function') n.turnFin(u); } },
+      onDown: function(nx, why, was, paso) {
         var c = self.call; if (!c || c.nx !== nx) return;
         c.p2pOk = false;
         // 3156: se cortó una que funcionaba (o la llamada está en apuros): otra vez enseguida, unas pocas veces; si nunca abrió, al minuto
         if (was) c.netTrouble = true;
         var quick = (was || c.netTrouble) && (c.p2pQuick = (c.p2pQuick || 0) + 1) <= P2P_QUICK_MAX;
-        c.p2pRetryAt = Date.now() + (quick ? P2P_QUICK_MS : P2P_RETRY_MS);
+        c.p2pRetryAt = Date.now() + (quick || paso ? P2P_QUICK_MS : P2P_RETRY_MS); // paso: ya mismo, con el servidor de paso
         self._set({ direct: false });
       },
       // «Usar Tor siempre» (Ajustes) = no quiero que vean mi IP: sin conexión directa
@@ -820,7 +822,7 @@ export class Calls {
     if (self.lane === 1) _pipActive(false); // llamada terminada → ya no entrar en miniatura
     if (c.screen) this._screenStop(c, 'colgó'); // 13-11: la captura de pantalla no sigue tras colgar
     if (notifyPeer) self._signal(c.nx, 'end');
-    if (self.p2p) self.p2p.close(c.nx); // la conexión directa es de esta llamada
+    if (self.p2p) self.p2p.end(c.nx); // la conexión directa (y su servidor de paso) es de esta llamada
     var secs = c.startedAt ? Math.round((Date.now() - c.startedAt) / 1000) : 0;
     if (c.startedAt) try { self._diag(c, 'Al colgar (' + secs + ' s)'); } catch (e) {}
     if (c.startedAt) try { callPowerEnd(c, secs); } catch (e) {} // 3256

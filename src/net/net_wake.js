@@ -141,6 +141,37 @@ export const netWake = {
     })).then(function() { self._rvBusy = false; if (typeof self._saveState === 'function') self._saveState(); }, function() { self._rvBusy = false; });
   },
 
+  // F-76b: credenciales de 1 h del servidor de paso (contrato: push-sender/cloudflare/worker.js). Prueba que es un teléfono de la app con la
+  // llave de boletos. Resuelve { u, exp, iceServers } o null (sin sello, sin red, tope, servicio sin configurar, «Usar Tor siempre»).
+  async turnPide() {
+    var k = this._wakeK, sealed = this.fcmToken, url = this.senderUrl(), dif = 0;
+    if (!k || !url || typeof sealed !== 'string' || sealed.indexOf('s1.') !== 0 || typeof fetch !== 'function') return null;
+    try {
+      for (var i = 0; i < 2; i++) {
+        if (this.torAlways()) return null;
+        var ts = Math.floor(Date.now() / 1000) + dif + i, m = await _hmac16(k, 'nexo-turn-t1|' + ts);
+        var res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ turn: sealed, ts: ts, m: m }) });
+        var d = await res.json().catch(function() { return {}; });
+        if (res.status === 403 && Number.isInteger(d.ahora)) { dif = d.ahora - Math.floor(Date.now() / 1000); continue; } // reloj del teléfono mal, o dos en el mismo segundo
+        if (res.status !== 200 || !Array.isArray(d.iceServers)) return null;
+        var ice = d.iceServers.slice(0, 6).filter(function(s) { return s && [].concat(s.urls || []).length && [].concat(s.urls).every(function(x) { return /^(stun|turns?):/.test(x); }); });
+        var c = ice.find(function(s) { return s.username && s.credential; });
+        return c ? { u: String(c.username), exp: Date.now() + (Number(d.ttl) || 0) * 1000, iceServers: ice } : null;
+      }
+    } catch (e) { console.log('[NET] Servidor de paso: no contestó (' + (e && e.message) + ')'); } // i18n-ok: registro
+    return null;
+  },
+  // Al colgar: la credencial u se anula y el tiempo no usado vuelve al tope (si no sale, caduca sola en 1 h)
+  async turnFin(u) {
+    var k = this._wakeK, sealed = this.fcmToken, url = this.senderUrl();
+    var f = (typeof this.wakeFetch === 'function' && this.wakeFetch()) || (typeof fetch === 'function' ? fetch : null);
+    if (!k || !url || !f || typeof sealed !== 'string' || sealed.indexOf('s1.') !== 0) return;
+    try {
+      var ts = Math.floor(Date.now() / 1000), m = await _hmac16(k, 'nexo-turn-e1|' + ts + '|' + u);
+      await f(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify({ turnEnd: sealed, ts: ts, u: u, m: m }) });
+    } catch (e) {}
+  },
+
   // FCM «despertador» (#87, Fase 2): URL del enviador (Cloud Function del dueño). Por defecto la estándar del proyecto;
   // se puede cambiar (setSender) si el despliegue da otra. Vacía = despertador apagado (no se piden toques).
   // Fase 1 (contrato B.5.6): ¿los toques de ESTE teléfono llegan degradados? (lo mide el nativo al recibirlos). Se anuncia en el saludo (td).

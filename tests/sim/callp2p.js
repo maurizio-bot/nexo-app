@@ -228,7 +228,7 @@ async function unitTrickle() {
     u.tr_paso_pide = pedidas === 1 && pcs.length === 1 && down.join() === 'true' && p2p.trying(NX);
     p2p.end(NX); da(CR('u1')); await wait(20);
     u.tr_paso_colgar = pcs.length === 1 && fin.join() === 'u1' && !p2p.trying(NX);
-    sent.length = 0; p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P1', tr: 1, ps: 1 }); p2p.onSignal(NX, { t: 'cand', a: 'P2', c: CAND(71) }); p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P2', tr: 1, ps: 1 }); da(CR('u2')); log.length = 0; await wait(80);
+    sent.length = 0; p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P1', tr: 1, ps: 1 }); p2p.onSignal(NX, { t: 'cand', a: 'P2', c: CAND(71) }); p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'P2', tr: 1, ps: 1 }); await wait(5); log.length = 0; da(CR('u2')); await wait(80);
     u.tr_paso_oferta_nueva = pedidas === 2 && pcs.length === 2 && sent.filter((x) => x.t === 'answer').map((x) => x.a).join() === 'P2' && log.includes('aic:' + CAND(71).candidate);
     p2p.end(NX); } }
   delete global.window;
@@ -343,8 +343,9 @@ async function unitTrickle() {
   // tope: sigue como hoy por los relés, sin insistir; y con el reloj del teléfono mal, se corrige con la hora del servicio
   PASO.modo = 'tope'; PASO.pide.length = 0; PASO.fin.length = 0;
   r.llamada2d = await videoCall();
-  await waitFor(() => PASO.pide.length > 0, 45000); const p2 = B.win.__media.played; await sleep(9000);
-  r.paso_tope_sigue = PASO.pide.length === 1 && B.win.__media.played - p2 >= 5 && st(A) === 'active' && !A.win.bleInterface.calls.p2p.trying(idB);
+  const pA = () => A.win.bleInterface.calls.p2p.peers.get(idB); await waitFor(() => !!pA(), 10000); { const pc = pA().pc; pc.connectionState = 'failed'; pc.onconnectionstatechange(); } // la red dice que no enseguida
+  await waitFor(() => PASO.pide.length > 0, 15000); const p2 = B.win.__media.played; await sleep(9000);
+  r.paso_tope_sigue = PASO.pide.length === 1 && B.win.__media.played - p2 >= 5 && st(A) === 'active' && st(B) === 'active';
   await hangup(); FAKE.block = false; PASO.modo = 'hora';
   const pideA = async () => { const n = A.win.bleInterface.net; return n.turnPide ? n.turnPide() : undefined; }, cr = await pideA(); r.paso_hora = !!cr && PASO.horas === 1 && cr.iceServers.length === 2;
   PASO.modo = 'bien'; PASO.pide.length = 0;
