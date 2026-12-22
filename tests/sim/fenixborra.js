@@ -157,8 +157,10 @@ const { importSrc } = require('./srcmod');
 
   // ── M: los MB del dueño (52,7 y 55,5 MB en un día, todo por Wi-Fi) ── él guarda hasta 30 MB de fotos y audios y cada guardián solo 20 por
   // contacto: el guardián tiraba lo más viejo, en la prueba diaria decía que le faltaba, se le mandaba otra vez y lo volvía a tirar, cada día.
-  // Guardianes de verdad (su _onSeg con el tope y su _onPing), con los topes a escala
+  // Y con el guardián solo por Wi-Fi o internet (sin enlace Bluetooth, _readyDevice nulo) la prueba diaria no se le mandaba nunca: a los 7 días se le
+  // daba por perdido y se le mandaba TODO otra vez. Guardianes de verdad (su _onSeg con el tope y su _onPing), con los topes a escala
   global.NEXO_FENIX_TEST = { medMax: 30000, nodeMedCap: 20000 };
+  Date.now = () => (clock += 1); // el reloj avanza (cada foto con su hora, como en el teléfono)
   d = await montar(0);
   for (const g of G.slice(2)) await d.borrar(g);
   const nodos = {};
@@ -173,13 +175,19 @@ const { importSrc } = require('./srcmod');
   r.M_medios = meds().length; r.M_pesan = pesan;
   d.f.cfg.medMax = pesan; const tope = Math.floor(pesan * 2 / 3); G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = tope; }); d.f.cfg.nodeMedCap = tope;
   d.hist[G[0]].push(d.msg('fnueva', clock, { content: '', attachmentType: 'image', attachmentPayload: 'B'.repeat(500), attachmentMeta: { name: 'n.jpg', mime: 'image/jpeg', size: 375 } }));
-  await d.vueltas(60); // se asienta
-  bytes = 0; await d.vueltas(24 * 5);
-  r.M_bytes_5_dias = bytes;
-  ok('M1_en_calma_no_reenvia_nada', meds().length > 10 && bytes === 0, 'bytes en 5 días=' + bytes + ' medios=' + meds().length);
+  await d.vueltas(24 * 4); // se asienta (el cambio de tope se nota en la prueba diaria)
+  bytes = 0; r.M_dias = []; const van = {}; const e2 = d.ble.ackSystem.sendFile; d.ble.ackSystem.sendFile = async (dev, id, b, o) => { if (/^fxs_/.test(id)) van[id.split('_')[1]] = (van[id.split('_')[1]] || 0) + 1; return e2(dev, id, b, o); };
+for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.push(bytes - b0); } // 10 días: más que el plazo de «perdido» (7)
+  ok('M1_en_calma_no_reenvia_nada', meds().length > 10 && bytes === 0, 'por día=' + r.M_dias.join(',') + ' medios=' + meds().length);
   const nueva = meds().slice().sort((a, b) => b.ts - a.ts)[0];
   ok('M2_lo_mas_nuevo_si_esta_guardado', G.slice(0, 2).every((g) => !!(nodos[g].store.segs[ME] || {})[nueva.id]) && G.slice(0, 2).every((g) => Object.keys(nodos[g].store.segs[ME]).filter((id) => /^d/.test(id)).length >= 10), JSON.stringify(G.slice(0, 2).map((g) => Object.keys((nodos[g].store.segs || {})[ME] || {}).length)));
   delete global.NEXO_FENIX_TEST;
+  // M3: más de 500 piezas (muchas notas de voz): el guardián solo mira 500 por prueba; la prueba no cuadraba nunca y se mandaba todo cada día
+  d.f.cfg.medMax = d.f.cfg.nodeMedCap = 1e9; G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = 1e9; });
+  for (let i = 0; i < 600; i++) { const m = d.msg('v' + i, clock - 3600000 + i, { content: '', attachmentType: 'audio', attachmentPayload: 'CCCCCCCC', attachmentMeta: { name: i + '.webm', mime: 'audio/webm', size: 6 } }); d.hist[G[0]].push(m); await d.f._newMed(G[0], m); }
+  for (const g of meds()) for (const nx of G.slice(0, 2)) if (!(g.holders[nx] || {}).ok) { await nodos[nx]._onSeg({ v: 1, k: 'seg', o: ME, id: g.id, ts: g.ts, med: 1, bh: g.bh, blob: files.get(g.ref) }, ME); g.holders[nx] = { at: clock, ok: true, proofAt: clock }; }
+  await d.vueltas(24); bytes = 0; await d.vueltas(24 * 9); // más que el plazo de «perdido»
+  ok('M3_mas_de_500_piezas_tampoco', meds().length > 600 && bytes === 0, 'bytes=' + bytes + ' medios=' + meds().length);
 
   Date.now = realNow;
   r.fallos = fallos;
