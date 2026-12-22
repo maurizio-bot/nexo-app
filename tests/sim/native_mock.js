@@ -902,7 +902,7 @@ class NativePhone {
     me = String(me || '').toLowerCase(); const mine = NX.test(me);
     if (mine && NX.test(String(o.dn || '').toLowerCase()) && String(o.dn).toLowerCase() !== me) return { kind: 'IGNORE' }; // Kotlin 2764
     const what = () => (o.t === 'c' ? (o.cl === 1 ? 'call' : 'text') : (o.tp || 'file'));
-    if (o.type === 'chat' && o.msgId && NX.test(from) && !o.to) return { kind: 'MESSAGE', from, msgId: o.msgId, quiet: o.q === 1, call: o.cl === 1, callEnd: /^cs[0-9a-f]{12}$/.test(String(o.ce || '')) ? o.ce : '', video: o.cv === 1, group: /^gr[0-9a-z]{8}$/.test(String(o.g || '').toLowerCase()) ? String(o.g).toLowerCase() : '' };
+    if (o.type === 'chat' && o.msgId && NX.test(from) && !o.to) return { kind: 'MESSAGE', paquete: String((o.payload && o.payload.text) || ''), from, msgId: o.msgId, quiet: o.q === 1, call: o.cl === 1, callEnd: /^cs[0-9a-f]{12}$/.test(String(o.ce || '')) ? o.ce : '', video: o.cv === 1, group: /^gr[0-9a-z]{8}$/.test(String(o.g || '').toLowerCase()) ? String(o.g).toLowerCase() : '' };
     if (mine && o.type === 'chat' && o.msgId && NX.test(from) && String(o.to).toLowerCase() === me) return { kind: 'NOTIFY_ONLY', from, msgId: o.msgId, quiet: o.q === 1, what: 'text' };
     // 3012 (BgInbox.kt): un sobre sellado con id al azar («sx…»: confirmación, clave) no avisa; con q:1 (acción oculta) tampoco. NEXO_OLD_SX=1: nativo de antes (contraprueba)
     if (mine && o.type === 'sx' && o.msgId && String(o.to).toLowerCase() === me) { if (process.env.NEXO_OLD_SX !== '1' && String(o.msgId).indexOf('sx') === 0) return { kind: 'IGNORE', from: '', msgId: '' }; return { kind: 'NOTIFY_ONLY', from: '', msgId: o.msgId, quiet: process.env.NEXO_OLD_SX !== '1' && o.q === 1, what: 'text' }; }
@@ -993,7 +993,14 @@ class NativePhone {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
     if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', flags);
-    else this._postNotif(info.from, who, info.msgId, '', flags);
+    else this._postNotif(info.from, who, info.msgId, this._textoAviso(info), flags);
+  }
+  // D-8 (Kotlin AvisoLector en notifyMessage): el texto del mensaje, si se puede abrir y su chat no lo oculta. Se lee del Kotlin, como _what
+  _textoAviso(info) {
+    if (NativePhone._lector === undefined) NativePhone._lector = /AvisoLector\.conTexto\(/.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8').split('internal fun notifyMessage(')[1] || '').split('\n    }')[0]);
+    const a = this.avisos, nx = String(info.from || '').toLowerCase();
+    if (!NativePhone._lector || info.group || !info.paquete || !a || a.all || a.hid.has(nx) || !a.yo || !(a.k || {})[nx]) return '';
+    return require('./aviso_descifra').texto(this.files.get('nexo_ratchet.json'), nx, a.yo, info.msgId, info.paquete, a.k[nx]) || '';
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
   // hasta una hora futura (o siempre, 0). Las llamadas nunca. NEXO_OLD_MUTE=1: nativo de antes (sin silenciar, contraprueba)
@@ -2573,7 +2580,7 @@ class NativePhone {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;
           a.chats.forEach((x) => { const id = String((x && x.id) || '').toLowerCase(), u = Number(x && x.until); if (/^(nx|gr)[0-9a-z]{8}$/.test(id) && isFinite(u) && u >= 0) self.muted.set(id, u); });
         }
-        if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())) }; // F-72
+        if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
