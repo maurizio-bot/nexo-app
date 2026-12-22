@@ -586,13 +586,13 @@ export class Fenix {
     // 07-12 (A3): el guardián tiene una copia MÁS NUEVA que la mía (mi estado volvió atrás: su copia de respaldo, o rehecho desde cero):
     // rechazaría para siempre lo que le mando. Salto por encima de su versión y se rehace la copia para todos
     var gep = Number(p.ep) || 0;
-    if (gep > (s.ep || 0) && gep < (s.ep || 0) + 1000000) {
+    var expect = await _sha(p.n + '|' + s.shares[node.idx - 1] + '|' + s.bh); // S-15c: o la MISMA versión con otro contenido (el estado rehecho llegó justo a su número): lo ignoraba para siempre
+    if ((gep > 0 && gep === s.ep && !p.miss && typeof p.pr === 'string' && p.pr !== expect) || (gep > (s.ep || 0) && gep < (s.ep || 0) + 1000000)) {
       console.warn('[FENIX] ' + from + ' tiene la copia v' + gep + ' y yo voy por la v' + s.ep + ': salto a una versión nueva');
       s.ep = gep; s.blob = null; s.accHash = null; node.ep = -1;
       await this._saveState();
       return;
     }
-    var expect = await _sha(p.n + '|' + s.shares[node.idx - 1] + '|' + s.bh);
     if (!p.miss && p.pr === expect) {
       node.lastProof = Date.now();
       console.log('[FENIX] Pingeo: ' + from + ' conserva el fragmento ' + node.idx);
