@@ -1,6 +1,7 @@
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
+import { rxTandaListo } from './rx_disco.js'; // F-37
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
 import { SYNC_X } from './ble_sync.js'; // S2/S3 (07-12): versión de la sincronía
 import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía arranca después de que entre lo recibido
@@ -101,7 +102,7 @@ export const ackIncoming = {
     if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
-      if (!completed.pending) self._sendFinalAck(deviceId, msgId, total);
+      if (!completed.pending) { rxTandaListo(self.ble, msgId, true); self._sendFinalAck(deviceId, msgId, total); }
       return;
     }
     // P6 (dueño 01-11): el MISMO mensaje ya llegó ENTERO por otro camino (internet/Jump/BLE corto; dedup central
@@ -109,6 +110,7 @@ export const ackIncoming = {
     // emisor pare) y salir. Cubre el orden «internet antes, trozos BLE después»; el buffer ya a medias lo cierra dropAssembly.
     if (self.ble && self.ble._receivedMessageIds && self.ble._receivedMessageIds.has(msgId)) {
       var rxW = self.ble._rxDurable && self.ble._rxDurable.get(msgId); // S-29: aún se está guardando: espera al disco
+      rxTandaListo(self.ble, msgId, true);
       if (rxW) rxW.then(function(ok) { if (ok) self._sendFinalAck(deviceId, msgId, total); }); else self._sendFinalAck(deviceId, msgId, total);
       return;
     }
@@ -430,6 +432,7 @@ export const ackIncoming = {
     var entry = { total: buf.total, expireAt: Date.now() + COMPLETED_TTL_MS, pending: true, relayDev: (buf.meta && buf.meta.dst) ? deviceId : null };
     self.completedMessages.set(msgId, entry);
     var finalAck = function(ok) {
+      rxTandaListo(self.ble, msgId, ok === true); // F-37
       if (self.completedMessages.get(msgId) !== entry) return;
       if (!ok) { self.completedMessages.delete(msgId); return; }
       entry.pending = false;

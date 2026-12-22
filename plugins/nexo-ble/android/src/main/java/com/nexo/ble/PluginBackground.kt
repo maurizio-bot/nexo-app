@@ -47,7 +47,7 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     val chat = info.from.ifEmpty { "nexo_jump" }
     val gname = groupName(info.group) // ronda 2763: de un grupo, en el chat del grupo con su nombre
     AvisoTexto.ensureLoaded { atRest().read(AvisoTexto.FILE) }
-    val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { AvisoTexto.oculto(if (gname != null) info.group else info.from) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
+    val what = when (info.what) { "image" -> NativeLang.t(ctx, "msg_photo"); "video" -> NativeLang.t(ctx, "msg_video"); "audio" -> NativeLang.t(ctx, "msg_voice"); "call" -> NativeLang.t(ctx, "call_in"); "text" -> ""; else -> NativeLang.t(ctx, "msg_file") }.takeUnless { (AvisoTexto.oculto(if (gname != null) info.group else info.from) || (gname == null && info.group.isNotEmpty() && AvisoTexto.oculto(info.group))) } ?: "" // 3122: en el idioma de la app; F-72: con el texto oculto, genérico
     if (gname != null) { val who = netBgShared?.nameOf(info.from); MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: ${what.ifEmpty { NativeLang.t(ctx, "msg_new") }}" else what, true); return }
     MsgNotifier.get(ctx).message(chat, if (info.from.isEmpty()) "Nexbeat" else netBgShared?.nameOf(info.from) ?: "Nexbeat", info.msgId, what, true)
 }

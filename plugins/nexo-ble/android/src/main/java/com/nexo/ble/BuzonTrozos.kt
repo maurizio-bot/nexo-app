@@ -41,6 +41,11 @@ internal object BuzonTrozos {
         l.filter { it !== vale }.flatMap { it.lineas }
     }.toSet(), todos.filter { it.completo }.flatMap { it.lineas }.toSet()) }
 
+    /** La app guardó las [n] primeras líneas: ¿hasta dónde se pueden quitar? Un envío que se le dio a medias y después se completó aquí (con
+     *  su ✓✓) no se parte: ella solo lo tiene en memoria. Se queda entero, y lo de detrás, para la próxima vez. */
+    fun sinPartir(lineas: List<String>, n: Int): Int = if (n <= 0 || n >= lineas.size) n else
+        intentos(lineas).filter { it.completo && it.lineas.first() < n && it.lineas.last() >= n }.minOfOrNull { it.lineas.first() } ?: n
+
     /**
      * ¿Cabe un envío nuevo? [suyo]/[total] = lo que le falta por guardar a ese remitente / a todos, con este incluido. Si no cabe se
      * vacía lo que ya no sirve: lo que quedó a medias hace más de un día y los intentos a medias anteriores de este mismo envío (no el de [marca], que es el que pregunta).

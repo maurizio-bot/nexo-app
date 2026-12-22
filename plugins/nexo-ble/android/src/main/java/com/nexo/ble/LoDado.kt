@@ -24,10 +24,10 @@ internal object LoDado {
     /** Se quitaron [n] líneas del principio por otra razón (el tope). */
     fun quitadas(f: File, n: Int) { if (n > 0) quitadas.merge(k(f), n.toLong(), Long::plus) }
 
-    /** La app guardó hasta [marca]: se quitan del principio. Si no se puede escribir, se queda todo (se le dará otra vez). */
-    fun guardado(f: File, marca: Long, lineas: () -> List<String>) {
+    /** La app guardó hasta [marca]: se quitan del principio. [hasta] puede dejar la marca más atrás. Si no se puede escribir, se queda todo (se le dará otra vez). */
+    fun guardado(f: File, marca: Long, hasta: (List<String>, Int) -> Int = { _, n -> n }, lineas: () -> List<String>) {
         if (!f.exists()) return
-        val l = lineas(); val n = (marca - (quitadas[k(f)] ?: 0L)).coerceIn(0L, l.size.toLong()).toInt()
+        val l = lineas(); val n = hasta(l, (marca - (quitadas[k(f)] ?: 0L)).coerceIn(0L, l.size.toLong()).toInt())
         if (n == 0) return
         val quedan = l.drop(n)
         if (quedan.isEmpty()) { if (!f.delete()) return }

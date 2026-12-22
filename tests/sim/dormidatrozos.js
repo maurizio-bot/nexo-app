@@ -45,7 +45,7 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
-      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win); (native.ls || []).forEach(([k, v]) => win.localStorage.setItem(k, v)); // como en el teléfono: sigue al reabrir
       const pl = native.plugin(); instrument(native, pl, name); if (native.lenta) lenta(win, native, pl); if (native.rota) rota(win);
       win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
     },
@@ -118,6 +118,7 @@ async function caso() {
     for (let v = 1; v <= 4 && !r.vacio_en; v++) {
       nB.setAppActive(true); nB.load(); B = await boot('B', nB);
       if (await waitFor(() => (nB.bgInbox || []).length === 0, 8000) !== null) r.vacio_en = v;
+      nB.ls = Object.keys(B.win.localStorage).map((k) => [k, B.win.localStorage.getItem(k)]);
       B.win.close(); nB.destroyActivity(); await sleep(500);
     }
     r.ok = r.E1_entregado_s !== null && r.antes > 0 && r.vacio_en === 3;

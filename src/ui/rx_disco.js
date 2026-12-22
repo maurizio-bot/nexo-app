@@ -48,9 +48,8 @@ export function rxTrasGuardar(bi, id, done) {
   var w = bi && bi._rxDurable && bi._rxDurable.get(id);
   if (!w) {
     var j = bi && bi._blobIn && bi._blobIn.get(id);
-    if (j) { j.hechos.push(done); return; } // solo llegó el puntero: cuando su archivo esté bajado y guardado
-    if (bi && (bi._held || []).some(function(h) { return h.id === id; })) { done(false); return; } // retenido (su clave cambió): solo en memoria
-    if (bi && bi._heldFuera && bi._heldFuera.has(id)) { done(false); return; } // …y ya ni eso (había más de 50)
+    if (j) { rxTandaEspera(bi, j.enDisco); j.hechos.push(done); return; } // solo llegó el puntero: cuando su archivo esté bajado y guardado
+    if (_retenido(bi, id)) { rxTandaPunto(bi, id); done(false); return; } // retenido (su clave cambió): solo en memoria, o ya ni eso (había más de 50)
     if (rxFallo(id, bi)) { done(false); return; }
     _protNota(id); done(true); return;
   }
@@ -61,7 +60,7 @@ export function rxTrasGuardar(bi, id, done) {
 export function rxSiLoTengo(bi, from, id, done) {
   _atendido(bi, id);
   if (typeof done !== 'function') return;
-  if (bi && bi._rxDurable && bi._rxDurable.has(id)) { rxTrasGuardar(bi, id, done); return; }
+  if (bi && ((bi._rxDurable && bi._rxDurable.has(id)) || (bi._blobIn && bi._blobIn.has(id)) || _retenido(bi, id))) { rxTrasGuardar(bi, id, done); return; }
   if (_protL().indexOf(id) >= 0) { done(true); return; }
   var nx = String(from || '').toLowerCase().trim(), chats = [nx], gs = bi && bi.groups;
   var hd = /_hd$/.test(String(id)), mid = hd ? String(id).slice(0, -3) : id; // el vídeo en HD mejora el mensaje de su previa: no tiene uno suyo
@@ -90,8 +89,22 @@ export function rxSiLoTengo(bi, from, id, done) {
 var TROZOS_MS = 20000, TANDA_MS = 60000, VUELTAS = 3;
 var _tandas = new Set();
 function _atendido(bi, id) { if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.atendidos.add(id); }); }
+/** El envío id (en trozos) ya se procesó: ok = guardado o no hay nada que guardar; si no, no se pudo abrir (no se espera más, pero no se confirma aún). */
+export function rxTandaListo(bi, id, ok) { if (ok) _atendido(bi, id); else if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.fallidos.add(id); }); }
+/** La tanda no se confirma sin esto (p: promesa de true) en el disco: el puntero de un archivo por bajar. */
+export function rxTandaEspera(bi, p) { if (p) _tandas.forEach(function(t) { if (t.bi === bi) t.esperas.push(p); }); }
+/** De id solo hay algo en memoria (retenido: su clave cambió): si la app muere, se pierde. */
+export function rxTandaPunto(bi, id) { if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.puntos.add(id); }); }
+function _retenido(bi, id) { return !!(bi && ((bi._held || []).some(function(h) { return h.id === id; }) || (bi._heldFuera && bi._heldFuera.has(id)))); }
+// Vueltas sin confirmar, por vía. En disco: el buzón de la app cerrada se da una sola vez por arranque, y en memoria nunca llegaba a la 3.ª
+var KEY_V = 'nexo_rx_vueltas';
+function _vueltas(via, n) {
+  var v = {}; try { v = JSON.parse(localStorage.getItem(KEY_V)) || {}; } catch (e) {}
+  if (n !== undefined && (v[via] || 0) !== n) { v[via] = n; try { localStorage.setItem(KEY_V, JSON.stringify(v)); } catch (e) {} }
+  return v[via] || 0;
+}
 export function rxTandaIni(bi, via) {
-  var t = { bi: bi, via: via, abierta: true, trozos: new Map(), atendidos: new Set(), fallos: (bi && bi._rxFallos) || 0 };
+  var t = { bi: bi, via: via, abierta: true, trozos: new Map(), atendidos: new Set(), fallidos: new Set(), puntos: new Set(), esperas: [], fallos: (bi && bi._rxFallos) || 0 };
   _tandas.add(t);
   return t;
 }
@@ -120,21 +133,24 @@ export function rxTandaCaja(bi, data) {
 async function _asentada(t) {
   var bi = t.bi;
   for (var ch = null; bi._payloadChain && ch !== bi._payloadChain;) { ch = bi._payloadChain; await ch; }
-  var t0 = Date.now(), falta = function() { return Array.from(t.trozos).some(function(e) { return !e[1].q && e[1].i.size >= e[1].n && !t.atendidos.has(e[0]); }); };
+  var t0 = Date.now(), falta = function() { return Array.from(t.trozos).some(function(e) { return !e[1].q && e[1].i.size >= e[1].n && !t.atendidos.has(e[0]) && !t.fallidos.has(e[0]); }); };
   while (falta() && Date.now() - t0 < TROZOS_MS) await new Promise(function(r) { setTimeout(r, 100); });
-  var duda = falta();
+  var duda = falta() || Array.from(t.fallidos).some(function(id) { return t.trozos.has(id) && !t.atendidos.has(id); });
+  if ((await Promise.all(t.esperas)).some(function(ok) { return ok !== true; })) duda = true;
   await rxSavesPending();
   while (bi._rxDurable && bi._rxDurable.size) await Promise.all(Array.from(bi._rxDurable.values()));
   await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
   if ((bi._rxFallos || 0) !== t.fallos) return false; // el disco falló: nunca se confirma
   // Sin noticia de si algo se guardó, se vuelve a mirar en la próxima tanda; a la 3.ª se confirma, para que algo
   // que no va a llegar nunca no llene el disco del nativo (lleno, deja de recibir)
-  var v = bi._rxVueltas || (bi._rxVueltas = {});
-  if (!duda) { v[t.via] = 0; return true; }
-  v[t.via] = (v[t.via] || 0) + 1;
-  if (v[t.via] < VUELTAS) return false;
-  v[t.via] = 0;
-  return true;
+  var solo = Array.from(t.puntos).some(function(id) { return _retenido(bi, id); }), una = bi._rxUna || (bi._rxUna = {});
+  if (!duda && !solo) { _vueltas(t.via, 0); return true; }
+  // lo que solo está en memoria cuenta una vez por arranque: mientras la app vive, sigue ahí
+  if (!duda && una[t.via]) return false;
+  una[t.via] = true;
+  var v = _vueltas(t.via) + 1;
+  _vueltas(t.via, v < VUELTAS ? v : 0);
+  return v >= VUELTAS;
 }
 export function rxTandaFin(t) {
   t.abierta = false;
