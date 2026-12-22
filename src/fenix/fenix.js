@@ -535,7 +535,7 @@ export class Fenix {
         if (!ok) { console.warn('[FENIX] «' + p.type + '» de ' + from + ' sin su firma: ignorado'); return; }
         return p.type === 'fp' ? self._onPing(p, from, deviceId) : self._onDelete(from, p);
       });
-      if (p.type === 'fo') return self._onPong(p, from);
+      if (p.type === 'fo') return self._onPong(p, from, fxDirect(deviceId));
       if (p.type === 'fe') return self._onOprfEval(p, from, deviceId, info); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
       if (p.type === 'fr') return self._onOprfResp(p);
       if (p.type === 'fk') return self._onOprfProof(p, deviceId);
@@ -573,13 +573,13 @@ export class Fenix {
     this._saveStore();
   }
 
-  async _onPong(p, from) {
+  async _onPong(p, from, directo) {
     var s = this.state, ping = this.pings.get(p.n);
     if (!s || !ping || ping.nx !== from) return;
     this.pings.delete(p.n);
     await this._onSegProof(p, from, ping);
     if (ping.segOnly) return;
-    await this._opPong(p, from);
+    await this._opPong(p, from, directo && !/^red:/.test(p.n));
     var node = s.nodes[from];
     if (!node) return;
     // 07-12 (A3): el guardián tiene una copia MÁS NUEVA que la mía (mi estado volvió atrás: su copia de respaldo, o rehecho desde cero):

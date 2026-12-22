@@ -314,9 +314,12 @@ export var fenixOprfMixin = {
     return true;
   },
   // pingeo: el guardián dice qué llave tiene para mí; si ya no es la del alta (borró datos, reinstaló), hay que volver a darla de alta
-  async _opPong(p, from) {
+  // Por la red (enPersona falso) no se da por perdida: el Wi-Fi local no cifra este aviso y sin Bluetooth no se puede dar de alta otra vez, así que
+  // el PIN quedaría sin guardián. Se le pregunta en persona en cuanto haya Bluetooth
+  async _opPong(p, from, enPersona) {
     var pz = this.pz;
     if (!pz || !pz.op || pz.op.g !== from || typeof p.oq !== 'string' || p.oq === pz.op.kid) return;
+    if (!enPersona) { var nd = this.state && this.state.nodes[from]; if (nd) nd.lastPingBt = 0; return; }
     console.warn('[FENIX] PIN con el guardián: ' + from + ' ya no tiene la llave del alta; la doy de alta otra vez');
     delete pz.op; this._opLast = 0;
     await this._savePin();

@@ -168,7 +168,7 @@ const { importSrc } = require('./srcmod');
     n.store = { owners: {}, segs: {}, media: {} }; n._saveStore = async () => {}; n._opPing = async () => null; nodos[g] = n; });
   let bytes = 0; const enviar = d.ble.ackSystem.sendFile;
   d.ble.ackSystem.sendFile = async (dev, id, b64, o) => { const p = JSON.parse(Buffer.from(b64, 'base64').toString()), nx = String(dev).replace(/^[a-z]+:/, ''); if (p.k === 'seg') { bytes += b64.length; await nodos[nx]._onSeg(p, ME); } return enviar(dev, id, b64, o); };
-  d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp' && nodos[nx]) { nodos[nx]._ctl = (x, out) => { d.f._onPong(out, nx).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); }; nodos[nx]._onPing(m, ME, dev).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); } };
+  d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp' && nodos[nx]) { nodos[nx]._ctl = (x, out) => { d.f._onPong(out, nx, false).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); }; nodos[nx]._onPing(m, ME, dev).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); } };
   for (let i = 0; i < 26; i++) d.hist[G[0]].push(d.msg('f' + i, clock - (30 - i) * 60000, { content: '', attachmentType: 'image', attachmentPayload: 'A'.repeat(500), attachmentMeta: { name: i + '.jpg', mime: 'image/jpeg', size: 375 } }));
   await d.vueltas(110);
   const meds = () => d.f.msgs.segs.filter((g) => g.med), pesan = meds().reduce((a, g) => a + g.size, 0);
@@ -230,7 +230,7 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   // conserva su alta y le pregunta en persona en cuanto se vean; por Bluetooth sí la da por perdida y la rehace
   const op11 = { g: G[0], x: 'ab'.repeat(32), kid: '0123456789abcdef', at: clock }, pz11 = d.f.pz; d.f.pz = Object.assign({}, pz11, { op: op11 }); d.f._savePin = async () => {};
   const responde = async (n, dev) => { d.f.pings.set(n, { nx: G[0], idx: d.f.state.nodes[G[0]].idx, at: clock }); d.f.handle({ type: 'fo', from: G[0], n, oq: '' }, dev); for (let i = 0; i < 200 && d.f.pings.has(n); i++) await new Promise((z) => setImmediate(z)); await new Promise((z) => setTimeout(z, 20)); };
-  d.f.state.nodes[G[0]].lastPingBt = clock; await responde('red:' + 'a1'.repeat(12), 'lan:' + G[0]);
+  { const nd = d.f.state.nodes[G[0]]; nd.lastPingBt = nd.lastPing = nd.lastProof = clock; } await responde('red:' + 'a1'.repeat(12), 'lan:' + G[0]);
   ok('M11_por_la_red_no_baja_el_pin', !!d.f.pz.op && d.f.pz.op.kid === op11.kid, JSON.stringify(d.f.pz.op || null));
   ok('M11_le_toca_prueba_en_persona', d.f._tocaPrueba(d.f.state.nodes[G[0]], 'aa:bb:cc:dd:ee:ff', clock) === true, 'lastPingBt=' + d.f.state.nodes[G[0]].lastPingBt);
   d.f.pz.op = op11; await responde('red:' + 'b2'.repeat(12), 'aa:bb:cc:dd:ee:ff');
