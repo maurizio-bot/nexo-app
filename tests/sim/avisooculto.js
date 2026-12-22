@@ -112,6 +112,9 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
   r.O3 = await avisoDeVoz();
   vis.B = 'visible'; nB.setAppActive(true); nB.load(); B = await boot('B', nB);
   await openChat(A, idB); typeSend(A, 'otra vez'); r.O4_enlace_s = await waitFor(() => has(B, idA, 'otra vez'), 30000); await closeChat(A); // el enlace ya volvió
+  // y la nota de voz de O3 (a medias con la app cerrada) ya entró: van de una en una, y con B congelada otra vez taparía a la de O4
+  const voces = async () => (await msgsOf(B, idA)).filter((m) => m.attachmentType === 'audio').length;
+  r.O4_voz_de_O3_s = await waitFor(async () => (await voces()) >= 3, 60000);
   r.O4_menu = await menu('hidetext');
   r.O4_bloqueo = await bloqueo(true);
   r.O4 = await congelada();
