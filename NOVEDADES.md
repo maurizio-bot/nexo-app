@@ -14,38 +14,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
-- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
-- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
-- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
+- Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 </es-419>
 <it-IT>
-- Se un messaggio è rimasto con ✓ e uno più recente è arrivato, il precedente viene rinviato da solo e va al suo posto per orario.
-- Con l'app aperta, non si perde più un messaggio perché un server lo consegna più tardi di un altro.
-- Con internet prestato via Bluetooth, la connessione non si interrompe e riapre più da sola.
-- Dal 24 dicembre al 6 gennaio, aprendo l'app appare una volta un saluto di Natale.
+- Con l'app aperta, i server internet non ci rallentano più a tratti per troppe identificazioni: i messaggi partono senza quelle pause.
 </it-IT>
 <en-US>
-- If a message was stuck on ✓ and a newer one arrived, the older one is sent again by itself and lands in its place by time.
-- With the app open, a message is no longer lost because one server delivers it later than another.
-- With internet shared over Bluetooth, the connection no longer drops and reopens by itself.
-- From December 24 to January 6, a Christmas greeting appears once when you open the app.
+- With the app open, internet servers no longer slow us down at times for identifying too often: messages go out without those pauses.
 </en-US>
 <pt-BR>
-- Se uma mensagem ficou em ✓ e uma mais nova chegou, a anterior é reenviada sozinha e entra no lugar certo pela hora.
-- Com o app aberto, uma mensagem não se perde mais porque um servidor a entrega depois de outro.
-- Com internet emprestada por Bluetooth, a conexão não cai e reabre mais sozinha.
-- De 24 de dezembro a 6 de janeiro, ao abrir o app aparece uma vez uma saudação de Natal.
+- Com o app aberto, os servidores de internet não nos freiam mais de vez em quando por identificações demais: as mensagens saem sem essas pausas.
 </pt-BR>
 <fr-FR>
-- Si un message est resté sur ✓ et qu'un plus récent est arrivé, l'ancien est renvoyé tout seul et se place selon son heure.
-- App ouverte, un message n'est plus perdu parce qu'un serveur le livre plus tard qu'un autre.
-- Avec internet prêté par Bluetooth, la connexion ne se coupe plus toute seule.
-- Du 24 décembre au 6 janvier, un message de Noël s'affiche une fois à l'ouverture.
+- App ouverte, les serveurs internet ne nous freinent plus par moments pour trop d'identifications : les messages partent sans ces pauses.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3664 (22-12-2026)
+- Si un mensaje se quedó en ✓ y uno más nuevo sí llegó, el anterior se vuelve a mandar solo y entra en su lugar por hora.
+- Con la app abierta, ya no se pierde un mensaje porque un servidor lo entregue más tarde que otro.
+- Eliminar para todos, editar y reaccionar le llegan al otro aunque vuelva días después.
+- Con internet prestado por Bluetooth, la conexión ya no se corta y reabre sola.
+- Del 24 de diciembre al 6 de enero, al abrir la app sale una vez un saludo de Navidad.
 
 ### APK 3661 (22-12-2026)
 - Los dos ✓✓ de un mensaje o archivo salen cuando el otro teléfono ya lo tiene guardado, no antes.

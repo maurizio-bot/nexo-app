@@ -2,6 +2,7 @@ import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
+import { anotarLimite } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
 import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -17,6 +18,9 @@ var PEERS_DOWN_GRACE_DEF_MS = 5000;
 // F-17 S5 (diagnóstico real: nostr.bg y wellorder «no abrió (intento N seguido)» sin fin): tantos intentos SEGUIDOS sin llegar a abrir
 // = relé que no abre: se aparta como el inestable (5 → 30 min) si quedan RELAY_MIN_OTHERS abiertos. 3, como RELAY_FLAP_MAX.
 var RELAY_NEVER_FAILS = 3;
+// F-33: cambios de reparto → una reconexión por relé: la primera al segundo (junta los seguidos) y luego 30, 60, 120 s entre una y otra (≤ el
+// margen mínimo del `since`); sin ninguna en 10 min vuelve a empezar. AUTH_LIM: el aviso de demasiadas identificaciones.
+var REP_JUNTA_MS = 1000, REP_MIN_MS = 30000, REP_MAX_MS = 120000, REP_CALMA_MS = 600000, REP_VUELVE_MS = 10000, AUTH_LIM = /too many auth/i;
 function _peersGrace() { var v = typeof window !== 'undefined' && window && window.NEXO_PEERS_DOWN_GRACE_MS; return typeof v === 'number' && v >= 0 ? v : PEERS_DOWN_GRACE_DEF_MS; }
 // 3249 (diagnósticos 19-11: Vivo 05:12 «Un sobre llegó 17565 s después de su hora: margen al reconectar 600 s», S24 05:23 «429 s»): lo que se
 // quedó parado en la conexión mientras ESTA app estaba congelada (pantalla apagada, el sistema la detuvo) se procesaba al volver como si
@@ -63,6 +67,8 @@ export const netRelays = {
     var self = this, r = self.relays.get(url) || { backoff: 2000, waits: new Map() };
     self.relays.set(url, r);
     r.url = url; // 3151: para saber qué suscripción le toca (net_own.js)
+    // F-33: limitó la identificación: no se reabre hasta que pase, salvo que sea el único camino (se vuelve a mirar en cada latido)
+    if (!r.gw && self._authNoHasta(r) && self._realOpenCount()) { r.retryAt = Math.min(self._authNoHasta(r), Date.now() + 15000); return; }
     var ws;
     // 3081: desde cuándo se intenta tener internet. 3185 (AREAS «medición engañosa»: Yaelito 15-11, «internet listo» de media 90 s y
     // hasta 452 s): sin red en el teléfono (aviso «sin red» del sistema o navigator.onLine falso) no corre el reloj: no es lentitud de NEXO.
@@ -72,7 +78,7 @@ export const netRelays = {
     // 13A: con «Usar Tor siempre» el relé se abre por Tor (_newSocket); si Tor aún no está, null: se espera (nunca directo)
     try { ws = r.factory ? r.factory() : (typeof self._newSocket === 'function' ? self._newSocket(url) : new WebSocket(url)); } catch (e) { r.retryAt = Date.now() + r.backoff; return; }
     if (!ws) { r.ws = null; r.open = false; r.torWait = true; r.retryAt = Date.now() + 3000; return; }
-    r.ws = ws; r.open = false;
+    r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {
       r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; this._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
@@ -458,8 +464,10 @@ export const netRelays = {
       if (r.resyncAtS) since = Math.max(since, r.resyncAtS - 10);
       r.resyncAtS = Math.floor(Date.now() / 1000);
     }
+    // F-33: tras una espera, desde que empezó (hasta su EOSE)
+    if (r.repFrom && !this._enEspera(r)) { since = Math.min(since, Math.max(0, Math.floor(Math.max(r.repFrom, Date.now() - TTL_MSG * 1000) / 1000) - this._sinceMarginS())); r.repSub = r.sub; }
     // SEG-3 (07-12): en este relé, solo las etiquetas que le tocan (src/core/ruta/reparto.js); antes, TODAS en cada relé
-    var on = this._tagsOn(r);
+    var on = this._tagsConn(r);
     // 06-12 (docs/PRESENCIA_RELES.md): y los avisos de presencia de mis contactos (por firmante; reemplazables: el relé da el último)
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
     if (!on.p.length && !pf) { r.sub = null; return; }
@@ -481,8 +489,8 @@ export const netRelays = {
   // se toca; si cambió, lo que ya escuchaba se pide solo desde la suscripción anterior (10 s de margen) y lo NUEVO, con su historial
   // de siempre. true = hecho; false = suscripción completa (sin una anterior, o por un puente, que solo deja un filtro).
   _subDelta(r) {
-    if (!r.sub || !r.subPs || r.gw || r.subP || !r.open || !r.ws || !this._subWanted(r)) return false;
-    var on = this._tagsOn(r), old = new Set(r.subPs);
+    if (!r.sub || !r.subPs || r.gw || r.subP || !r.open || !r.ws || !this._subWanted(r) || (r.repFrom && !this._enEspera(r))) return false;
+    var on = this._tagsConn(r), old = new Set(r.subPs);
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
     var as = pf ? pf.authors.join(',') : '', added = on.p.filter(function(t) { return !old.has(t); }), kept = on.p.filter(function(t) { return old.has(t); });
     if (!added.length && kept.length === old.size && as === r.subAs) return true; // nada cambió en este relé
@@ -591,7 +599,7 @@ export const netRelays = {
     return { from: glob ? Math.min(glob, sem) : sem, lim: SEEN_NEW_LIMIT };
   },
   _seenUp(r, at) {
-    if (!r || !r.url || r.gw || !(at > 0)) return;
+    if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r)) return; // F-33: en espera no se le pidió todo lo que le toca: la marca no sube
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
     at = Math.min(at, Date.now());
     if (at <= (Number(m[r.url]) || 0)) return;
@@ -677,6 +685,7 @@ export const netRelays = {
     }
     // (b)9: la respuesta a la pregunta mínima de un envío (sub «pb…») prueba que lo que YO mando llega; rxAt solo prueba que recibo
     if ((m[0] === 'EOSE' || m[0] === 'CLOSED') && typeof m[1] === 'string' && m[1].indexOf('pb') === 0) { r.probeOkAt = Date.now(); return; }
+    if (m[0] === 'EOSE' && r.repSub && m[1] === r.repSub) { r.repFrom = 0; r.repSub = null; } // F-33: lo de la espera ya entró
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
@@ -685,39 +694,108 @@ export const netRelays = {
       r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
       // 3348: un «no» por límite o castigo pone al relé en pausa para publicar, aunque nadie espere ya esa respuesta (otro relé dijo OK
       // antes): si no, se le seguía mandando todo y cada sobre era otra infracción. No por la respuesta a una identificación (NIP-42).
-      if (m[2] === false && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayLimitNote === 'function') this._relayLimitNote(url, r, m[3], m[1]);
+      var limA = m[2] === false && AUTH_LIM.test(String(m[3] || '')); // F-33: por identificarse de más, no por publicar
+      if (limA) this._authLimite(url, r, m[3]);
+      else if (m[2] === false && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayLimitNote === 'function') this._relayLimitNote(url, r, m[3], m[1]);
       // Fase 1 (republicar el mismo evento): «duplicate: ya lo tengo» = guardado, aunque algún relé lo diga con OK false (NIP-01)
       var okD = !!m[2] || /^duplicate:/i.test(String(m[3] || ''));
       if (okD) r._sinOkN = 0; // (b)9: confirma: se acaba la racha «sin OK»
       var tardio = !!(r._sinOkIds && r._sinOkIds.delete(m[1])); // (b)9: ya contado como «sin OK» (no se cuenta dos veces)
-      if (!tardio && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
+      if (!tardio && !limA && !(r.authIds && r.authIds.has(m[1])) && typeof this._relayScore === 'function') this._relayScore(url, r, okD, m[3]); // fase 1 B.5.3: puntuar
       if (typeof this._relayResult === 'function') this._relayResult(r.realUrl || url, m[1], okD, m[3]); // dueño 06-12: conteo real para el diagnóstico
       var fn = r.waits.get(m[1]); if (fn) { r.waits.delete(m[1]); fn(okD, m[3]); }
     }
     else if (m[0] === 'AUTH' && typeof m[1] === 'string') { r.challenge = m[1]; this._auth(url, r, m[1]); }
+    else if (m[0] === 'NOTICE') { if (AUTH_LIM.test(String(m[1] || ''))) this._authLimite(url, r, m[1]); }
     else if (m[0] === 'CLOSED' && m[1] === r.sub) {
       // Algunos relés piden identificarse (NIP-42) para leer mensajes privados: tras hacerlo, se vuelve a pedir
-      if (/^auth-required/.test(String(m[2] || ''))) { r.sub = null; if (r.authed) this._subscribe(r); else r.needSub = true; }
+      var noA = AUTH_LIM.test(String(m[2] || '')), esp; if (noA) this._authLimite(url, r, m[2]);
+      if (noA || /^auth-required/.test(String(m[2] || ''))) {
+        r.sub = null; esp = this._enEspera(r) ? r.hold : null; if (esp) esp.p = [];
+        if (r.authed && !(esp && esp.cerrada)) { if (esp) esp.cerrada = true; this._subscribe(r); } else r.needSub = true; // en espera, una vez y solo con las aceptadas
+      }
     }
   },
 
   // NIP-42: el relé pide demostrar quién lee: se firma su reto con las claves de mis etiquetas
-  _auth(url, r, challenge) {
-    var self = this;
-    var on = self._tagsOn(r), keys = on.keys.slice(0, 40), pending = keys.length; // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
-    // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
-    if (r.authWs && r.authWs === r.ws && r.authP && Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0; })) {
-      r.authWs = null; r.authP = null; self._dropDead(url, r, 'reparto'); return;
+  // F-33 (diagnóstico de un S24: nos.lol y nostr.mom «rate-limited: too many auth attempts» y 20–40 s sin publicar). CAUSA: cada cambio de
+  // reparto que quitaba una etiqueta cerraba y abría la conexión al momento, y cada cambio, además, volvía a firmar con TODAS las claves
+  // (≤ 40). Ahora: (1) en una conexión cada clave se firma una vez; (2) si sobra alguna (SEG-3: conexión nueva, el relé no suma las de
+  // antes), los cambios seguidos se juntan en UNA reconexión: a REP_JUNTA_MS la primera y luego con espera creciente por relé; (3) el aviso
+  // del relé es un límite de IDENTIFICACIÓN: ni AUTH ni conexión nueva en él hasta que pase. Mientras espera (r.hold) esa conexión sigue
+  // oyendo lo que ya oía y no se le enseña NINGUNA etiqueta nueva (ni firma ni REQ: las ligaría a las de antes); al soltarla se le pide lo
+  // nuevo desde que empezó la espera (r.repFrom): no se pierde nada.
+  _enEspera(r) { return !!(r && r.hold && r.ws && r.hold.ws === r.ws); },
+  _authNoHasta(r) { var h = (r && r.authLim && r.authLim.hasta) || 0; return h > Date.now() ? h : 0; },
+  // Reabriéndose por el reparto: vuelve en ~1 s, sigue contando como «dónde leo» (si no, los demás relés cambiaban de etiquetas y reconectaban también)
+  _vuelveYa(r) { return !!(r && r.ws && r.repAt && Date.now() - r.repAt < REP_VUELVE_MS); },
+  // Las etiquetas que se le piden a ESTA conexión: las que le tocan o, en espera, las que ya oía y las que ya firmó
+  _tagsConn(r) {
+    var on = this._tagsOn(r); if (!this._enEspera(r)) return on;
+    var p = new Set(r.hold.p); (r.authOk || []).forEach(function(t) { p.add(t); });
+    return { p: Array.from(p), keys: on.keys };
+  },
+  _authEspera(r) {
+    if (!this._enEspera(r)) {
+      r.hold = { ws: r.ws, at: Date.now(), p: r.sub ? (r.subPs || Array.from(r.authP || [])).slice() : [] };
+      r.repSub = null; if (!r.repFrom) r.repFrom = this._seenFrom(r).from; // desde la marca de ESTE relé (F-25)
     }
-    if (r.authWs !== r.ws) { r.authWs = r.ws; r.authP = new Set(); }
-    on.p.forEach(function(p) { if (self.tagSk && self.tagSk.get(p) && keys.indexOf(self.tagSk.get(p)) >= 0) r.authP.add(p); });
+    return r.hold;
+  },
+  _authSuelta(r) { r.hold = null; clearTimeout(r.holdT); r.holdT = null; },
+  _authReloj(url, r, at) {
+    var self = this; if (r.holdT) return; // ya hay uno: al sonar se vuelve a mirar
+    r.holdT = setTimeout(function() {
+      r.holdT = null;
+      if (self.relays.get(url) !== r || !r.open || !self._enEspera(r)) return;
+      if (!r.challenge) { self._authSuelta(r); r.needSub = false; self._subscribe(r); return; } // sin reto no hay nada que firmar: se le vuelve a pedir (antes, sordo)
+      var s = r.sub; self._auth(url, r, r.challenge);
+      if (r.open && !self._enEspera(r) && r.sub === s && !r.needSub) self._subscribe(r, 0, true);
+    }, Math.max(50, at - Date.now()));
+    if (r.holdT && r.holdT.unref) r.holdT.unref();
+  },
+  // El relé dijo «too many auth attempts» (a un AUTH, a un EVENT, en un NOTICE o al cerrar la suscripción)
+  _authLimite(url, r, msg) {
+    if (!this._authNoHasta(r)) { // si no, el mismo límite (quizá en otra conexión, que también espera)
+      var st = anotarLimite(r.authLim || null, msg, Date.now()); if (!st) return;
+      r.authLim = st;
+      console.log('[NET] Relé ' + _relayHost(r.realUrl || url) + ' limita la identificación («' + String(msg || '').substring(0, 90) + '»): ni me identifico ni lo reabro en ' + Math.round((st.hasta - Date.now()) / 1000) + ' s (' + st.n + '.ª vez); los demás siguen'); // i18n-ok: registro
+    }
+    if (r.ws) { this._authEspera(r); this._authReloj(url, r, r.authLim.hasta + 500); }
+  },
+  _authFin(r) { r.authed = r.authOk.size > 0; if (r.needSub && r.authed) { r.needSub = false; this._subscribe(r); } }, // sin ninguna aceptada no se vuelve a pedir (era un bucle REQ → CLOSED)
+  _auth(url, r, challenge) {
+    var self = this, ws = r.ws; if (!ws) return;
+    var on = self._tagsOn(r), now = Date.now(), lim = self._authNoHasta(r); // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
+    if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); }
+    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
+    // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
+    var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0; });
+    if (sobran || lim) {
+      var h = self._authEspera(r), toca = lim ? lim + 500 : 0;
+      if (sobran) {
+        if (r.repAt && now - r.repAt >= REP_CALMA_MS) r.repN = 0;
+        toca = Math.max(toca, h.at + REP_JUNTA_MS, r.repN ? r.repAt + Math.min(REP_MIN_MS * Math.pow(2, r.repN - 1), REP_MAX_MS) : 0);
+      }
+      if (now < toca) { self._authReloj(url, r, toca); return; }
+      self._authSuelta(r); r.repN = (r.repN || 0) + 1; r.repAt = now;
+      self._dropDead(url, r, 'reparto'); return;
+    }
+    self._authSuelta(r);
+    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).slice(0, 40).filter(function(p) { return !r.authIn.has(p); }), pending = firmar.length;
+    if (!pending) { self._authFin(r); return; }
     r.authed = false;
-    keys.forEach(function(sk) {
-      var ev = _event(sk, 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad
+    firmar.forEach(function(p) {
+      var ev = _event(self.tagSk.get(p), 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad
       if (!r.authIds) r.authIds = new Set();
       if (r.authIds.size > 200) r.authIds.clear();
       r.authIds.add(ev.id); // 3348: su «no» no es un límite
-      r.waits.set(ev.id, function() { if (--pending === 0) { r.authed = true; if (r.needSub) { r.needSub = false; self._subscribe(r); } } });
+      r.authP.add(p); r.authIn.add(p);
+      r.waits.set(ev.id, function(ok) {
+        if (r.ws !== ws || r.authCh !== challenge) return;
+        if (ok) r.authOk.add(p); else r.authIn.delete(p); // la rechazada se firma otra vez cuando toque
+        if (--pending === 0) self._authFin(r);
+      });
       self._send(r, ['AUTH', ev]);
     });
   },
