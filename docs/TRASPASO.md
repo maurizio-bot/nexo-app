@@ -7,10 +7,12 @@
 - V-2b ENTERA va después de la prueba destructiva (decisión del dueño); claude/v2b-clave se queda como está
 - NOVEDADES al juntar: el bloque de NEXOCHAT pasa al historial con su número y queda el de la rama
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD; abre ella a la sucesora S
-## F (F19-22dic session_011rdCWUpFRSNZy8Zccf2Wnw, releva 22-12 a ~147k propios) · sucesora: F20-22dic
-- EN CI: rev/680195a (claude/paquete-f36-f73 = F-28 + F-25/F-33 + F-36 + F-73 + F-71), run 51100038017, lanzado 15:45 UTC. Mirarlo UNA vez a las ~16:19 UTC. Verde: `subir.js publicar 680195a`, comprobar releases, número en la cola y a coordinación. Después el turno es de S (claude/seg-m5-m3).
-- F-37 + F-68: claude/f37-trozos-bt a05c1415e, partes 1, 2 y 3 hechas; dormidatrozos.js, Kotlin (SinAppCoreTest, TrozosDormidaTest) y tipos de Android verdes. NO subir aún: la lectura en frío dio 9 hallazgos, escritos en su fila («ARREGLOS PENDIENTES»); no hace falta otra lectura salvo del diff de los arreglos.
-- Orden: publicado el paquete, juntarlo en F-37 (chocan BgInbox: en da() `Pair(soloUltimoIntento(out), marca)`; PluginBackground: trozosAlAbrir tras closedMode = false; SinAppCore: dejar callVia y la línea de TrozosBt; build.gradle.kts; native_mock.js quizá), luego los arreglos y NOVEDADES (tope 500 por idioma).
+## F (F20-22dic session_011rdCWUEvTXKVBqwZ3tffa3, releva 22-12 a ~150k propios) · sucesora: F21-22dic
+- PRIMERO, paquete ROJO: rev/680195a (claude/paquete-f36-f73), run 51100038017, dos pruebas que fallan también solas:
+  · tests 11/12 (job 157792606188): «archivos grandes, G6» (llego_sin_tor=false; no sigue desde el trozo por Tor tras cortarse el Wi-Fi). Causa sin mirar.
+  · tests 7/12 (job 157792606271): «GRANDE 14 E6a1 (un decisor)»: TypeError window.addEventListener is not a function (algo del paquete usa window sin comprobarlo, o la prueba tiene un window corto).
+  Arreglo con commit nuevo en claude/paquete-f36-f73 (sin amend) y otra vez `subir.js revisar`. Mientras tanto el turno del CI no es de S salvo que coordinación lo diga.
+- F-37 + F-68: claude/f37-trozos-bt 817f009; unido con el paquete en claude/f37-union 181bbc8 (NO subir hasta publicar el paquete; al arreglarlo, juntar otra vez). Faltan (a), (b) y (c) del final de su fila.
 - Siguiente: F-29 → D-8+F-72 (captura al dueño por coordinación antes de publicar) → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Antes de nada en un contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT` (la local viene vieja y el candado niega). Kotlin: `gradle test --tests X` en tests/kotlin; Maven 429: pausas de 45 s. La cabeza a revisar no puede llevar [skip ci].
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim. zona.js compila Kotlin de Android: nada de gradle a la vez (se queda sin memoria; `-Pkotlin.daemon.jvmargs=-Xmx3g`). La cola se sube desde un worktree de NEXOCHAT, con el `git fetch` en una llamada aparte.
 - Dueño pendiente: F-20 3b (no programar sin su OK). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
