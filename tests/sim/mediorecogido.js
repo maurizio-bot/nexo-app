@@ -4,7 +4,9 @@
 //    ni A) está entero. Y mientras falta el resto, el nativo no borra su mitad.
 //  H (Bluetooth, app cerrada): un mensaje retenido porque la clave de A cambió: tras cerrar y abrir la app dos veces, al aceptar la clave
 //    aparece, una sola vez; tras aceptar no queda nada en el archivo de retenidos. J: otro retenido, clave RECHAZADA: se borra y no aparece.
-// Uso: node mediorecogido.js <dir_build> [M|H|J]  (sin caso: los tres a la vez, un proceso cada uno)
+//  K: 53 retenidos (en memoria caben 50): al aceptar aparecen todos. F: la 1.ª lectura del disco falla al arrancar. L: retenido y se borra el contacto:
+//    no queda en el disco.
+// Uso: node mediorecogido.js <dir_build> [M|H|J|K|F|L]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -37,6 +39,7 @@ function mortal(native, pl) {
     pl[k] = (...a) => {
       if (vida.muerta) return new Promise(() => {});
       if (k === 'saveToFile' && vida.alGuardar && vida.alGuardar(String((a[0] || {}).filename), String((a[0] || {}).content))) { vida.muerta = true; return new Promise(() => {}); }
+      if (k === 'loadFromFile' && native.fallaLeer > 0 && (a[0] || {}).filename === 'nexo_retenidos.json') { native.fallaLeer--; return Promise.reject(new Error('disco ocupado')); }
       const r = f(...a);
       if (k === 'netBgDrain' && vida.alRecoger) vida.muerta = true; // ya se lo dieron; aún no guardó nada
       return r;
@@ -146,18 +149,18 @@ function caso() {
   const otraClave = async () => { const cs = B.win.vaultLoadContacts(), c = cs.find((x) => String(x.nexoId).toLowerCase() === idA); const kp = await B.win.crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     c.publicKey = Buffer.from(await B.win.crypto.subtle.exportKey('spki', kp.publicKey)).toString('base64'); delete c.pendingKey; B.win.vaultSaveContacts(cs); await sleep(1500); };
   const enDisco = () => { const f = nB.files.get('nexo_retenidos.json'); return f === undefined || f === '{}'; };
-  const retiene = async (texto) => {
+  const retiene = async (...textos) => {
     await r1.stop(); await r2.stop(); // solo por Bluetooth
     radio.unblock(nA, nB);
     const enl = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'bluetooth', 90000);
     await otraClave();
     B.win.close(); nB.destroyActivity(); await sleep(1500);
     const n0 = (nB.bgInbox || []).length;
-    sendText(A, texto);
-    const buz = await waitFor(() => (nB.bgInbox || []).slice(n0).some((x) => /"type":"chat"/.test(x.c)), 60000);
+    for (const t of textos) { sendText(A, t); await sleep(textos.length > 1 ? 400 : 0); }
+    const buz = await waitFor(() => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)).length >= textos.length, 60000 + textos.length * 1500);
     radio.block(nA, nB);
     await reabre();
-    const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) === 1, 20000);
+    const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) >= Math.min(50, textos.length), 20000);
     await sleep(4000);
     return enl !== null && buz !== null && ret !== null && !enDisco();
   };
@@ -182,10 +185,34 @@ function caso() {
   await mata(); await reabre(); await sleep(4000);
   r.J_no_se_ve = !(await chat()).includes('rechazada') && B.win.bleInterface.heldCount(idA) === 0;
   }
+  if (CASO === 'K') {
+  const ks = Array.from({ length: 53 }, (_, i) => 'retenida ' + i);
+  r.K_retenidos = await retiene(...ks);
+  r.K_buzon_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 30000);
+  r.K_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
+  r.K_estan_s = await waitFor(estan(ks), 20000);
+  { const l = await chat(); r.K_faltan = ks.filter((t) => !l.includes(t)); }
+  r.K_limpio_s = await waitFor(enDisco, 15000);
+  }
+  if (CASO === 'F') {
+  r.F_retenido = await retiene('tras fallo');
+  await mata(); nB.fallaLeer = 1; await reabre();
+  r.F_vuelve_s = await waitFor(() => B.win.bleInterface.heldCount(idA) === 1, 20000);
+  r.F_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
+  r.F_esta_s = await waitFor(estan(['tras fallo']), 15000);
+  }
+  if (CASO === 'L') {
+  r.L_retenido = await retiene('de un borrado');
+  B.win.bleInterface.removeContact(idA, 'prueba');
+  r.L_limpio_s = await waitFor(enDisco, 15000);
+  }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
     H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
+    K: () => r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
+    F: () => r.F_retenido && r.F_acepta,
+    L: () => r.L_retenido,
     J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,
   })[CASO]() && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
@@ -196,7 +223,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['M', 'H', 'J'].map((c) => new Promise((res) => {
+  Promise.all(['M', 'H', 'J', 'K', 'F', 'L'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('MEDIORECOGIDO ')); let o = null; try { o = JSON.parse(l.slice(14)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
