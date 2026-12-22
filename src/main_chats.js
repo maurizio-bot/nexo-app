@@ -195,7 +195,7 @@ function _handleIncomingMessage(msg) {
         if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(msg.messageId || msg.msgId, function() { _handleIncomingMessage(msg); }); return; }
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
-        msg.groupId = gr.gid; msg.content = gr.content;
+        msg.groupId = gr.gid; msg.content = gr.content; msg.directo = 1; // SEG-F: de su autor, por su canal
         if (gr.gf && !groupAttachment(gr.content)) msg.gf = gr.gf; // SEG-F
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }

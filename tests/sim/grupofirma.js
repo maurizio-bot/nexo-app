@@ -95,7 +95,7 @@ const espera = async (fn, ms = 5000) => { const t = Date.now(); while (Date.now(
   const bien = (n, l) => ok(n, l.length === 1 && /^bueno/.test(l[0].content) && l[0].histOk === 1 && l[0].senderNexoId === autor.nx && !l[0].attachmentType, l.map((m) => [m.content, m.histOk, m.senderNexoId, m.attachmentType]));
   await traen([[await bueno(1), falso(1), await bueno(2), falso(2, { f: TRAE }), await bueno(3), falso(3, { at: 'image', ap: 'AAAA' }), falso(4), await bueno(4)]]);
   bien('F9_texto', await ver(1)); bien('F9_autor', await ver(2)); bien('F9_adjunto', await ver(3)); bien('F9_el_falso_primero', await ver(4));
-  await traen([[await bueno(5)], [falso(5)]]); { const l = await ver(5); ok('F9_dos_partes', l.length >= 1 && l.every((m) => (m.histOk === 1) === /^bueno/.test(m.content)), l.map((m) => [m.content, m.histOk])); }
+  await traen([[await bueno(5)], [falso(5)]]); { const l = await ver(5); ok('F9_dos_partes', l.length === 1 && (l[0].histOk === 1) === /^bueno/.test(l[0].content), l.map((m) => [m.content, m.histOk])); }
   await traen([[falso(6), falso(7), falso(8), falso(9)]]); { const l = await ver(6); ok('F10_antes_sin_verificar', l.length === 1 && l[0].hist === 1 && !l[0].histOk); }
   await traen([[await bueno(6)]]); bien('F10_otro_historial', await ver(6));
   const directo = (n) => ({ messageId: idn(n) + '_bbbbbbb2', content: 'bueno' + n, _own: false, status: 'delivered', timestamp: now, senderNexoId: autor.nx, seq: 1 });

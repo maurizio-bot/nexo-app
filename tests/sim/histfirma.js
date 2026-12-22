@@ -82,7 +82,7 @@ const out = (r, c) => { console.log('HISTFIRMA ' + JSON.stringify(r)); process.e
   const g9 = await grupo('Nueve', [['i1', 'V pan', D, 'c'], ['i2', 'S luz', D + M, 'b'], ['i3', 'V sol', D + 2 * M, 'c'], ['i4', 'S pan', D + 3 * M, 'b'], ['i5', 'V pan', D + 4 * M, 'c'], ['i6', 'S luz', D + 5 * M, 'c']]);
   await abre(g9); await hasta('L9_antes', '·V[S]S[V]V[S]S[V]V[S]S');
   const busca = async (q, quiero) => {
-    await page.evaluate((x) => { if (!document.getElementById('nexo-search-input') || !document.getElementById('nexo-search-input').offsetParent) document.getElementById('nexo-search-btn').click(); const i = document.getElementById('nexo-search-input'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, q);
+    await page.evaluate((x) => { const b = document.createElement('i'); if (!window.HF.b) { window.HF.b = 1; (document.querySelector('[data-type="search"]') || b).click(); } const i = document.getElementById('nexo-search-input'); i.value = x; i.dispatchEvent(new Event('input', { bubbles: true })); }, q);
     let v = ''; const t0 = Date.now();
     while (Date.now() - t0 < 5000) { v = await page.evaluate(() => Array.from(document.querySelectorAll('#messages-container > .message[data-msg-id], #messages-container > .nx-ver-sep')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.classList.contains('nx-ver-sep') ? (e.dataset.unv === '1' ? '[S]' : '[V]') : (e.querySelector('.msg-content') || e).textContent.trim().slice(0, 1)).join('')); if (v === quiero) return; await sleep(100); }
     fallos.push('L9 «' + q + '» ' + v + ' ≠ ' + quiero);

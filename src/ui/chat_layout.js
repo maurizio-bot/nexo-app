@@ -88,6 +88,17 @@ function _makeVer(unv) {
   s.appendChild(sp);
   return s;
 }
+/** Buscando en el chat: solo el aviso que hace falta para los resultados a la vista (ninguno suelto; ningún resultado sin el suyo). */
+export function chatVerBusca() {
+  var mc = _mc(); if (!mc) return;
+  var pend = null, visto = '0';
+  Array.prototype.forEach.call(mc.children, function(c) {
+    if (_isVer(c)) { c.classList.add('nx-ver-off'); pend = c; return; }
+    if (!_real(c) || c.classList.contains('msg-search-hidden') || !pend) return;
+    if (pend.dataset.unv !== visto) { pend.classList.remove('nx-ver-off'); visto = pend.dataset.unv; }
+    pend = null;
+  });
+}
 function _isVer(e) { return !!(e && e.classList && e.classList.contains('nx-ver-sep')); }
 
 function _statusOf(el) {
@@ -152,7 +163,7 @@ export function chatLayoutNow() {
       var el = kids[i];
       if (!_real(el)) continue;
       var ts = parseInt(el.dataset.timestamp, 10) || 0, dk = dayKey(ts);
-      var unv = el.dataset.nxUnv === '1', ver = null;
+      var unv = el.dataset.nxUnv === '?' ? prevUnv : el.dataset.nxUnv === '1', ver = null; // «?»: no se sabe; sigue como iba, sin aviso propio
       if (unv !== prevUnv) {
         ver = el.previousElementSibling;
         if (!(_isVer(ver) && ver.dataset.unv === (unv ? '1' : '0'))) { ver = _makeVer(unv); mc.insertBefore(ver, el); }
@@ -175,6 +186,7 @@ export function chatLayoutNow() {
       if (c.classList && (c.classList.contains('nx-day-sep') || _isVer(c)) && keep.indexOf(c) < 0) c.remove();
     });
     blocks.forEach(_paintBlock);
+    chatVerBusca();
   } catch (e) {
     console.warn('[CHAT] chat_layout:', e && e.message);
   } finally {

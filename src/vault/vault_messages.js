@@ -1,4 +1,4 @@
-import { lateTs, vencido24h } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado } from '../core/firma_forma.js'; // F-11a, F-11c · SEG-F
+import { lateTs, vencido24h } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
@@ -544,7 +544,7 @@ async function _appendMessageNow(cid, message) {
   // 02-12 (diag. S23↔S24 3204: textos viejos que la sincronía reenviaba y que el S24 recibía pero no guardaba): un recibido de hace
   // más de un día se apunta al guardarse, para ver en el diagnóstico si llega aquí y con qué resultado
   try { var mTs = /^msg_?(\d{13})/.exec(msgId); if (!normalized._own && mTs && Date.now() - Number(mTs[1]) > 86400000) console.log('[SYNC] guardo un texto viejo de ' + cid + ' (' + msgId + '): ' + (existingIdx >= 0 ? 'ya estaba' : 'nuevo') + ', total ' + messages.length); } catch (eL) {} // i18n-ok: registro
-  var existing = existingIdx >= 0 ? messages[existingIdx] : null;
+  var existing = existingIdx >= 0 ? messages[existingIdx] : null, cambia = null, choque = histChoque(existing, normalized, message.directo === 1); if (choque === 'queda') return existing; if (choque === 'cambia') { cambia = existing; existing = null; } // SEG-F
   if (!existing && !normalized._own) { await _tombsLoad(); if (vaultBorradoPorMi(cid, msgId)) { console.log('[CHAT] ' + msgId + ' vuelve a llegar y lo borré: se confirma y no vuelve al chat'); return null; } } // S-29 (i18n-ok: registro)
   // S1 (sincronía por tramos): un mensaje que la sincronía pidió porque faltaba entra con la hora de quien lo escribió (en su lugar)
   if (!existing && !normalized._own) {
@@ -599,7 +599,7 @@ async function _appendMessageNow(cid, message) {
       if (existing.editTs) merged.editTs = existing.editTs;
     }
     messages[existingIdx] = merged;
-  }
+  } else if (cambia) histCoser(messages, normalized, cambia, function(m) { _deleteMessageFiles(m, msgId); }); // SEG-F
   else { messages.push(normalized); _usageNote('msg', cid, normalized); }
   sinFirmaSiEditado(merged || normalized); _persistMessages(cid, messages, !existing); // SEG-F
   if (early) {

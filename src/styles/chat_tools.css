@@ -127,7 +127,8 @@ body:has(#nx-grp-hist) #e2e-banner { margin-top: 48px !important; }
 #messages-container .nx-day-sep span, #messages-container .nx-ver-sep span { display: inline-block; padding: 3px 11px; border-radius: 10px; font-size: 11.5px; line-height: 1.4; font-weight: 600;
   color: var(--nx-muted, #9aa0b4); background: rgba(255, 255, 255, 0.07); }
 #messages-container:has(.msg-search-hidden) .nx-day-sep { display: none; }  /* buscando en el chat: solo los resultados */
-/* SEG-F: «sin verificar» / «verificados» (historial de grupo): como el día; buscando NO se ocultan, para que un resultado no parezca comprobado */
+/* SEG-F: «sin verificar» / «verificados» (historial de grupo): como el día; buscando queda el de cada serie con resultados (chatVerBusca) */
+#messages-container .nx-ver-off { display: none; }
 #messages-container .nx-ver-sep { text-align: center; max-width: 86%; }
 
 /* Burbujas juntas: varias líneas (cada una su mensaje) que se ven como UNA burbuja. El ancho igual y el degradado continuo los pone

@@ -617,6 +617,7 @@ export const BLE_RECEIVE_METHODS = {
             attachmentPayload: attachmentData ? attachmentData.payload : null,
             attachmentMeta: attachmentData ? attachmentData.meta : null
           };
+          if (grp) vaultMsg.directo = 1; // SEG-F: de su autor, por su canal
           if (grp && grp.gf && !attachmentData) vaultMsg.gf = grp.gf; // SEG-F: la firma de quien lo escribió
           var rxCid = grp ? grp.gid : senderUUID;
           if (messageId && !ackSent && !isControl0 && self.ackSystem) {
@@ -642,7 +643,7 @@ export const BLE_RECEIVE_METHODS = {
         if (grp) { var gpv = _messagePreview(msgContent, attachmentData && attachmentData.attachmentType); if (gpv !== null && !isControl && !vaultBorradoPorMi(grp.gid, messageId)) self.groups.noteMessage(grp.gid, self.groups.memberName(senderUUID) + ': ' + gpv, data.timestamp || Date.now()); }
         else if (senderUUID && !isControl && pv !== null && !vaultEarlyTombstoned(senderUUID, messageId) && !vaultBorradoPorMi(senderUUID, messageId)) self.noteContactMessage(senderUUID, pv, data.timestamp || Date.now(), messageId); // 3183: con su id (un reenvío no lo sube); 3175: lo eliminado para todos antes de llegar no pone su texto en la lista
         _safeDispatchEvent('nexo:ble:messageReceived', {
-          groupId: grp ? grp.gid : undefined, gf: grp && !attachmentData ? grp.gf : undefined,
+          groupId: grp ? grp.gid : undefined, directo: grp ? 1 : undefined, gf: grp && !attachmentData ? grp.gf : undefined,
           deviceId: deviceId,
           deviceUUID: senderUUID,
           content: msgContent,

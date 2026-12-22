@@ -13,6 +13,7 @@
  * Seguridad (SEG-F, 22-12): los textos viajan con la firma de quien los escribió (gf, group_firma.js) y aquí se comprueba (histOk:1). Lo que
  * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: va «sin verificar» (avisos de serie de chat_layout.js).
  */
+import { histCorregible } from '../core/firma_forma.js';
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
 import { grpFirmaForma, grpFirmable, grpFirmaOk, grpFirmar } from './group_firma.js'; // SEG-F
@@ -210,7 +211,7 @@ export function onHistoryReply(from, act) {
   var load = window.vaultLoadMessages ? window.vaultLoadMessages(gid) : Promise.resolve([]);
   Promise.resolve(load).then(function(list) {
     var have = {};
-    (list || []).forEach(function(m) { have[_base(m.msgId || m.messageId)] = 1; });
+    (list || []).forEach(function(m) { if (!histCorregible(m)) have[_base(m.msgId || m.messageId)] = 1; }); // (lo que está sin verificar se corrige si ahora viene comprobado)
     var add = act.it.filter(function(o) {
       return o && ID_RE.test(String(o.i || '')) && NX_RE.test(_n(o.f)) && _n(o.f) !== me && typeof o.c === 'string' && o.c.length <= HIST_PART && // nunca «míos»: no los escribí yo
         Number(o.ts) > min && Number(o.ts) <= now + 60000 && !have[_base(o.i)] && _histOk(o);
