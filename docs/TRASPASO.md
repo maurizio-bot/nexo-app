@@ -7,11 +7,10 @@
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior (criterio enviado a coordinación)
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - reglas.test.js roja: resto viejo, no corre en el CI; no tocarla (acordado con coordinación)
-## F (F25-22dic session_011rdCWX4h8t1bStFZBjPsxd, archivada 22-12) · sucesora: F26-22dic
-- Publicada APK 3686 (913aa8b): F-25/F-33, F-28, F-36, F-37, F-68, F-71 a F-74.
-- PRIMERO: D-8, hecha en claude/d8-aviso-texto (árbol con NEXOCHAT 9ca643ae1 ya junto), verde en local, sin CI todavía: el turno es de S (rev/54fa998, lanzado 20:18 UTC). Al soltarse: `node tests/sim/subir.js revisar` una vez y UNA espera con send_later (el CI tarda 25 a 37 min). Si se niega, no rodear: a coordinación.
-- D-8 NO se publica sin el OK del dueño a la captura (rama claude/d8-captura, docs/d8_aviso.png; pedido a coordinación 20:22 UTC, sin respuesta). Con OK y verde: `subir.js publicar <sha>`, releases, número en la cola y a coordinación.
-- Lectura en frío de D-8 hecha y arreglada; los arreglos no tuvieron segunda lectura. Sin prueba propia: el reintento del ajuste si no se guardó (chat_hide_preview.js).
-- Después: F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-75 → F-21 resto. Dueño pendiente: F-20 3b (no programar sin su OK).
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js con Kotlin tarda 4 a 6 min: en segundo plano. Cola: worktree, fetch y push en llamadas aparte.
+## F (F26-22dic session_011rdCWXNnpDDmhRpx4uTtf1, archivada 22-12) · sucesora: F27-22dic
+- PRIMERO: D-8 en el CI: rev/fa9abd4, run 51169531568, lanzado 21:04 UTC (tarda 25 a 37 min). UNA espera con send_later. Captura APROBADA por el dueño (vía coordinación). En verde: `node tests/sim/subir.js publicar fa9abd4` desde claude/d8-aviso-texto, releases, número en la cola y a coordinación.
+- Mientras: F-76 (ALTA; lo leído está en su fila, sin código ni rama).
+- F-29 hecha en claude/f29-segunda-llamada (f18208a04), verde en local con Kotlin, sin CI. Publicada D-8: juntar NEXOCHAT (choca en MsgNotifier, native_mock y NOVEDADES: el bloque de D-8 pasa al historial), `zona.js llamada2cerrada.js`, `subir.js revisar`. Los arreglos de su lectura en frío no tuvieron segunda lectura.
+- Después: D-8b → F-69 → F-70 → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera, lo dijo el dueño) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto. F-73b y F-75 son de S. F-76b espera al dueño.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js con Kotlin: 4 a 6 min, en segundo plano. Cola: worktree; fetch y push en llamadas aparte. El privado se añade con add_repo.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
