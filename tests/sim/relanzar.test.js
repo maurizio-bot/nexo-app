@@ -53,9 +53,29 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
     const r = await RL.rojoPrevio(['s2', 's1'], io);
     assert.deepStrictEqual(r, { sha: 's1', run: 5, rojas: ['lpvida.js'] });
     assert.strictEqual(await RL.rojoPrevio(['s2'], io), null, 'sin rojo en la rama → null');
+    // Dueño 22-12: el mismo árbol en rojo se puede repetir SOLO si se corrigieron los archivos de TODAS las pruebas que fallaron
+    { const t1 = 'tests/sim/synclink.js', t2 = 'tests/sim/lpvida.js', rojo = run({ conclusion: 'failure', run_number: 5 }), dos = { sha: 's1', run: 5, rojas: ['synclink.js', 'lpvida.js'] };
+      assert.deepStrictEqual(RL.decidir([rojo], dos, [t1, t2, 'docs/x.md']), { ok: true }, 'todas las rojas corregidas: deja');
+      const falta = RL.decidir([rojo], dos, [t1]);
+      assert.ok(!falta.ok && /ROJO/.test(falta.motivo) && /lpvida\.js/.test(falta.motivo) && !/synclink/.test(falta.motivo), 'falta una: niega y dice cuál');
+      assert.strictEqual(RL.decidir([rojo], dos, []).ok, false, 'sin cambios: niega');
+      assert.strictEqual(RL.decidir([rojo], dos, ['otra/' + t1, t2 + '.bak']).ok, false, 'otro archivo parecido no cuenta');
+      assert.strictEqual(RL.decidir([rojo], null, [t1, t2]).ok, false, 'sin datos del rojo: niega');
+      assert.strictEqual(RL.decidir([rojo], { sha: 's1', run: 5, rojas: [] }, [t1, t2]).ok, false, 'rojas desconocidas: niega');
+      assert.strictEqual(RL.decidir([rojo], Object.assign({ desconocidas: true }, dos), [t1, t2]).ok, false, 'alguna roja sin identificar: niega');
+      assert.strictEqual(RL.decidir([rojo, run({ conclusion: 'timed_out', run_number: 6 })], dos, [t1, t2]).ok, false, 'las rojas son de una revisión anterior a la última roja: niega');
+      assert.ok(/CI verde/.test(RL.decidir([rojo, run({ run_number: 8 })], dos, [t1, t2]).motivo), 'con verde: publicar, como siempre');
+      assert.ok(/en curso/.test(RL.decidir([rojo, run({ status: 'in_progress', conclusion: null })], dos, [t1, t2]).motivo), 'en curso: esperar, como siempre'); }
+    // rojoPrevio avisa si no pudo identificar todas las rojas: nombre que no está en ci.js, trabajo rojo sin nombres (o sin registro) o cortado
+    for (const [jobs, log2] of [[[{ id: 99, conclusion: 'failure' }], '--- otra (final de la salida) ---\n--- desconocida (final de la salida) ---'],
+      [[{ id: 99, conclusion: 'failure' }, { id: 97, conclusion: 'failure' }], '--- otra (final de la salida) ---'], [[{ id: 99, conclusion: 'failure' }, { id: 96, conclusion: 'timed_out' }], '--- otra (final de la salida) ---']]) {
+      const x = await RL.rojoPrevio(['s1'], Object.assign({}, io, { jobsDe: async () => jobs, logDe: async (j) => (j === 99 ? log2 : '') }));
+      assert.strictEqual(x.desconocidas, true, 'rojas sin identificar: ' + JSON.stringify(jobs)); assert.deepStrictEqual(x.rojas, ['lpvida.js']); }
     // cableado: subir.js revisar usa tocaRojo con rojoPrevio antes de empujar a rev/*
     const sub = require('fs').readFileSync(require('path').join(__dirname, 'subir.js'), 'utf8'), iRev = sub.lastIndexOf("empujar('rev/'");
     const iT = sub.lastIndexOf('.tocaRojo('), iP = sub.lastIndexOf('.rojoPrevio(');
     assert.ok(iP > 0 && iT > iP && iT < iRev, 'subir.js revisar debe negar con relanzar.tocaRojo(rojoPrevio) antes de empujar a rev/*');
+    // cableado: decidir recibe el rojo de ESTE árbol y lo cambiado desde él
+    assert.ok(/\.decidir\(runs, rojo, cambiados0\)/.test(sub), 'subir.js revisar debe dar a decidir el rojo de este árbol y lo cambiado desde él');
     console.log('RELANZAR ' + JSON.stringify({ resultado: 'OK' }));
   })().catch((e) => { console.error(e); process.exit(1); }); }
