@@ -212,6 +212,19 @@ for (let q = 0; q < 10; q++) { const b0 = bytes; await d.vueltas(24); r.M_dias.p
   await n7._onPing({ n: 'x' }, ME, 'net:' + ME); const t7 = toca; await n7._onPing({ n: 'x' }, ME, 'aa:bb:cc:dd:ee:ff');
   ok('M7_llave_del_pin_solo_en_persona', t7 === 0 && toca === 1, 'red=' + t7 + ' bt=' + toca);
 
+  // M8: una prueba mandada por la red y repetida por Bluetooth (quien la capture) no pasa por «en persona»: lo dice su propio número, firmado
+  const porRedN = []; d.f._readyDevice = () => null; d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp') porRedN.push(m); };
+  d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = 0; await d.vueltas(1); toca = 0;
+  if (porRedN[0]) await n7._onPing(porRedN[0], ME, 'aa:bb:cc:dd:ee:ff');
+  ok('M8_repetida_por_bluetooth_no_es_en_persona', porRedN.length > 0 && toca === 0, 'pruebas=' + porRedN.length + ' tocadas=' + toca);
+  // M9: app reabierta y solo el mismo Wi-Fi (sin saludo de internet ni Bluetooth): basta con lo que ya se sabe de ese contacto
+  d.f.peers.clear(); d.f.levels.clear(); porRedN.length = 0; const dA = d.f._devArchivo; d.f._devArchivo = (nx) => (dA(nx) ? 'lan:' + nx : null);
+  d.f.state.nodes[G[0]].lastProof = clock - 25 * HORA; d.f.state.nodes[G[0]].lastPing = 0; await d.vueltas(1);
+  ok('M9_solo_wifi_tras_reabrir', porRedN.length > 0, 'pruebas=' + porRedN.length);
+  // M10: lo que está por entregarse no entra en la prueba (con otra versión en el guardián no cuadraba y se mandaba todo)
+  const g10 = d.f.msgs.segs.find((g) => g.holders[G[0]] && g.holders[G[0]].ok); g10.holders[G[0]].ok = false; delete g10.kv;
+  ok('M10_lo_pendiente_no_se_pregunta', !!g10 && !d.f._segsPrueba(G[0]).includes(g10));
+
   Date.now = realNow;
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
