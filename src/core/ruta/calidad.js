@@ -73,6 +73,7 @@ Calidad.prototype.anotar = function(nx, carril, senales, now) {
   e.s = senales;
   if (lec === e.rango) { e.cand = null; e.racha = 0; return { rango: e.rango, cambio: false }; }
   if (lec !== e.cand) { e.cand = lec; e.racha = 0; e.candDesde = now; }
+  if (_n(now) && _n(e.candDesde) && now < e.candDesde) e.candDesde = now; // el reloj del sistema retrocedió: la espera se cuenta desde aquí (no se alarga lo que retrocedió)
   e.racha++;
   var baja = ORDEN[lec] > ORDEN[e.rango];
   var hace = baja ? (lec === 'm' ? HISTERESIS.BAJAR_MALO : HISTERESIS.BAJAR_INTER) : HISTERESIS.SUBIR;
