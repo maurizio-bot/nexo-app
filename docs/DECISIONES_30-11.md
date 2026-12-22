@@ -27,6 +27,12 @@
    de red, Bluetooth encendido, alguien nuevo en la lista seek del nativo); con prisa (nada aceptado por un relé) la bandeja nativa
    sigue sin tope. Costo aceptado: si el otro vuelve anunciándose sin que haya ocasión nueva, no se le ve hasta la siguiente
    ocasión (o hasta que él conecte). Pruebas: `scancal` C1, `esperas` E1 (contraprueba `--antes --var para`), `SinAppDialTest`.
+   **DECISIÓN DEL DUEÑO 21-12 (vía coordinación, F-BTSINRED): SIN INTERNET se busca por Bluetooth a los contactos aunque no haya nada
+   pendiente, y no se para a los 30 min** (cambia, solo sin internet, los puntos 4–6). Parte a (app a la vista, 22-12): UNA entrada
+   común del calendario (`scan_cal.js` SCAN_CAL_NONET, no una por contacto): 30 s × 10 y luego una vuelta cada 5 min mientras siga
+   sin internet y haya algún contacto sin enlace; se quita al volver internet; una red que parpadea no reinicia la ráfaga (5 min).
+   Gasto: 21 vueltas la 1.ª hora y 12/h después (antes, sin pendientes: 0). Con internet, igual que antes. Prueba: `btsinred`.
+   Faltan: Wi-Fi sin salida (F-BTSINRED-b) y app oculta/cerrada (F-BTSINRED-c).
 6. Fuera de eso, nada (ni «re-búsqueda + presencia» cada 15 s: el diagnóstico del S23 30-11 la muestra con la lista VACÍA `[]`,
    también con la app oculta: 83 escaneos en ~1 h).
 PORQUÉ: el Bluetooth es el camino de respaldo y el de cercanía; recibir no necesita escanear (anuncio + servidor GATT). Parar a la

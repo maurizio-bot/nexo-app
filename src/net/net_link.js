@@ -140,7 +140,7 @@ export class NetLink {
       if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); try { self._presPublish(0, 'me voy').catch(function() {}); } catch (e) {} }
       if (document.visibilityState === 'visible') {
         // Tras un rato en segundo plano las conexiones pueden haberse caído: reconectar ya (sin esperar la pausa)
-        self.relays.forEach(function(r) { r.retryAt = 0; r.backoff = 2000; });
+        self._retryNow(); // F-17 S5: menos el apartado por no abrir (net_relays.js)
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
@@ -244,7 +244,7 @@ export class NetLink {
     }
     // 3190: también sin contactos por internet (alguien nuevo): lo recibido en segundo plano puede ser una solicitud a mi buzón
     if (self._drainPending && (self.inTags.size || self.reqTags.size)) { self._drainPending = false; self._drainBg(); }
-    self._spareCheck(); // 3114: ¿falta algún relé sano? → uno de reserva
+    self._neverSoon(); self._spareCheck(); // 3114: ¿falta algún relé sano? → uno de reserva (F-17 S5: con pocos abiertos, el apartado por no abrir pronto)
     self._ownSync(); // 3151: suscripciones según el relé propio (sin propio no hace nada)
     var urls = self.relayUrls();
     // 02-12 (diag. vivo 3205 00:07–00:28: sin red en el teléfono, cada relé se reintentó 70 veces en 20 min, uno cada 15 s, con la app

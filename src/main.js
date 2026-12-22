@@ -687,7 +687,7 @@ _nexoOnReady(async function() {
     }
     window.addEventListener('nexo-permissions-granted', async function(e) {
       try {
-        if (!window.NEXO.initialized) {
+        if (!window.NEXO.initialized && !window.NEXO.initDone) {
           var source = (e && e.detail && e.detail.source) ? e.detail.source : 'event';
           _hidePermissionOverlay();
           await initializeNexoApp();

@@ -27,6 +27,7 @@ import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
+import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
 import { esperaOutbox } from '../core/ruta/calendario.js';
 import { encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
@@ -35,6 +36,7 @@ var OUT_MAX = 100;          // como NetOutbox.MAX_ITEMS
 var OUT_TXT_MAX = 12000;    // caracteres del texto: ya cifrado y en su sobre entra de sobra en un evento de relé (NetOutbox.MAX_P)
 var OUT_P_MAX = 40000;      // NetOutbox.MAX_P
 var OUT_SOON_MS = 400;
+var OUT_T0 = Date.now(); // F-GRANDE: arranque de esta sesión: el aviso «Es grande» solo sale por lo escrito después (al mandarlo), nunca al abrir la app
 var OUT_FILE_MAX_BYTES = 1024 * 1024; // 3281: archivo que el nativo puede terminar de subir (26 trozos de 40 KB: NetOutbox.MAX_CHUNKS)
 var OUT_FILES_MAX = 4;                // a la vez en la bandeja (NetOutbox.MAX_FILE_ITEMS)
 var OUT_SEEK_MS = 24 * 3600000;       // esperas eternas: a quién pedir al nativo que busque (seek): algo suyo sin ✓✓ de hace menos de un día
@@ -272,13 +274,14 @@ export const BLE_OUTBOX_METHODS = {
             // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h; el Bluetooth solo lo encontró al
             // abrir la app): algo mío aún sin ✓✓ de hace menos de un día (en su buzón, o que no cabe en la bandeja) → que el nativo lo busque
             if (m && m._own === true && m.hidden !== true && (m.status === 'sent' || m.status === 'pending' || m.status === 'sending') && tNow - (Number(m.timestamp) || 0) < OUT_SEEK_MS) seek[nx] = 1;
+            if (vencido24h(m)) return; // F-GRANDE: lo de más de 24 h (✕ «No entregado», F-11c) no va a la bandeja ni avisa: lo decide el usuario
             // 3281: un adjunto pequeño pendiente: el nativo termina de subirlo
             if (id && files < OUT_FILES_MAX && outboxFileFits(m)) {
               files++; any = true;
               chain = chain.then(function() { return self._outboxFileItem(nx, id, m); }).then(add);
               return;
             }
-            if (id && outboxTooBig(m)) { // aviso único por mensaje y sesión (el dueño: este aviso no se calla, pero no se repite por vuelta)
+            if (id && outboxTooBig(m) && (Number(m.timestamp) || 0) >= OUT_T0) { // aviso único por mensaje y sesión (el dueño: este aviso no se calla, pero no se repite por vuelta)
               var nt = self._outboxBigNoted || (self._outboxBigNoted = new Set());
               if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras Nexbeat, no con la app cerrada'), 'info'); } catch (e) {} }
             }

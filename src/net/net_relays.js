@@ -12,6 +12,9 @@ var RESYNC_MIN_GAP_MS = 15000, RESYNC_MAX_BACK_MS = 120000;
 // 06-12: margen ante la caída de TODOS los relés (ver _peersDownSoon). Relés listos tras un cambio de red en los diagnósticos reales del
 // 03–05-12: 0,2–1,0 s y una vez 4,7 s. Perilla de prueba: window.NEXO_PEERS_DOWN_GRACE_MS.
 var PEERS_DOWN_GRACE_DEF_MS = 5000;
+// F-17 S5 (diagnóstico real: nostr.bg y wellorder «no abrió (intento N seguido)» sin fin): tantos intentos SEGUIDOS sin llegar a abrir
+// = relé que no abre: se aparta como el inestable (5 → 30 min) si quedan RELAY_MIN_OTHERS abiertos. 3, como RELAY_FLAP_MAX.
+var RELAY_NEVER_FAILS = 3;
 function _peersGrace() { var v = typeof window !== 'undefined' && window && window.NEXO_PEERS_DOWN_GRACE_MS; return typeof v === 'number' && v >= 0 ? v : PEERS_DOWN_GRACE_DEF_MS; }
 // 3249 (diagnósticos 19-11: Vivo 05:12 «Un sobre llegó 17565 s después de su hora: margen al reconectar 600 s», S24 05:23 «429 s»): lo que se
 // quedó parado en la conexión mientras ESTA app estaba congelada (pantalla apagada, el sistema la detuvo) se procesaba al volver como si
@@ -109,7 +112,7 @@ export const netRelays = {
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false;
       // P5: decide el retraso (reintento normal con backoff, o apartar el relé si flapea y quedan otros)
       var delay = self._noteRelayClose(r, url, stableFor);
-      if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (se cae sin parar)'); r._sidelinedLog = true; } }
+      if (r._sidelined) { if (!r._sidelinedLog) { console.log('[NET] Relé inestable ' + _relayHost(url) + ': lo aparto ~' + Math.round(delay / 60000) + ' min (' + (self._neverOpens(r) ? 'no abre: ' + r.fails + ' intentos seguidos' : 'se cae sin parar') + ')'); r._sidelinedLog = true; } }
       else { r._sidelinedLog = false; }
       // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna
       // línea que dijera por qué): cuándo se cerró o no llegó a abrir y cuándo se reintenta (una línea por relé cada minuto como mucho)
@@ -212,7 +215,10 @@ export const netRelays = {
       r.flapTimes = []; r.sideN = 0; // estuvo estable: no arrastrar flaps antiguos
     }
     var own = this._isOwn(url); // 3151: el relé propio se aparta menos y se reintenta más seguido (es el camino rápido)
-    if ((r.flapTimes || []).length >= RELAY_FLAP_MAX && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) {
+    // F-17 S5: el que NO LLEGA A ABRIR (RELAY_NEVER_FAILS intentos seguidos) nunca sumaba flaps y se reintentaba sin fin: se aparta igual
+    // que el inestable (misma espera creciente y misma condición: que queden otros abiertos). El propio y los puentes, como siempre.
+    var never = !own && !r.gw && !stableFor && (r.fails || 0) >= RELAY_NEVER_FAILS;
+    if (((r.flapTimes || []).length >= RELAY_FLAP_MAX || never) && this._openRelaysExcept(url) >= RELAY_MIN_OTHERS) {
       var pen = own ? OWN_FLAP_PENALTY_MS : RELAY_FLAP_PENALTY_MS;
       // 01-12 (diag. S24 3190 30-11: nostr.oxtr.dev «lo aparto ~5 min» una y otra vez; DECISIONES_30-11 §6.4, como NetBg.kt): cada
       // vez que se vuelve a apartar sin haber estado estable, la espera se dobla (5, 10, 20 min) hasta 30 min; un rato estable o un
@@ -234,6 +240,21 @@ export const netRelays = {
     r.retryAt = Math.max(now + delay, r.retryAt > now ? r.retryAt : 0);
     r.backoff = Math.min(r.backoff * 2, own ? OWN_RETRY_MAX_MS : 120000);
     return delay;
+  },
+  // F-17 S5: apartado por no abrir (y no por caerse sin parar: ese abrió, fails = 0)
+  _neverOpens(r) { return !!(r && r._sidelined && !r.open && (r.fails || 0) >= RELAY_NEVER_FAILS); },
+  // F-17 S5: la vuelta a primer plano reintenta ya todos los relés (como siempre) MENOS el apartado por no abrir, que sigue su espera
+  // (antes se le ponía a cero en cada vuelta: un intento por vuelta, sin fin). Con pocos abiertos, también él.
+  _retryNow() {
+    var self = this, few = self._openCount() < RELAY_MIN_OTHERS;
+    self.relays.forEach(function(r) { if (!few && self._neverOpens(r)) return; r.retryAt = 0; r.backoff = 2000; });
+  },
+  // F-17 S5: el camino no se recorta: con menos de RELAY_MIN_OTHERS abiertos (en cada latido), al apartado por no abrir le toca pronto
+  // (≤ RELAY_OFFLINE_RETRY_MS, no al instante: tras un cambio de red los demás reabren en ~1 s y no hace falta); si falla con pocos
+  // abiertos, sigue con el reintento de siempre
+  _neverSoon() {
+    var self = this, now = Date.now(); if (self._openCount() >= RELAY_MIN_OTHERS) return;
+    self.relays.forEach(function(r) { if (self._neverOpens(r) && !r.ws) r.retryAt = Math.min(r.retryAt || 0, now + RELAY_OFFLINE_RETRY_MS); });
   },
   // 3114 (dueño 15-11): con menos de RELAY_TARGET_OPEN relés sanos entre los de siempre y los de reserva en uso, entra el siguiente de
   // reserva (en orden fijo). Solo si hay internet: algún relé abierto o, si caen TODOS los de siempre, la red dice que hay conexión
@@ -355,7 +376,10 @@ export const netRelays = {
     self._netChangeAt = Date.now(); self._ownNetAt = self._netChangeAt; // 03-12: la caída es MÍA (calidad_live no la cuenta como cambio de camino del otro)
     self.relays.forEach(function(r, u) {
       if (r.gw) return;   // los puentes Bluetooth no dependen de la red del teléfono
-      r.fails = 0; r.sideN = 0; // 3114: los fallos de la red vieja no cuentan para la reserva (01-12: ni el apartado creciente)
+      r.sideN = 0; // 01-12: el apartado creciente vuelve a empezar con la red nueva
+      // F-17 S5: al que no abría, la red nueva le da UN intento (lo adelanta _neverSoon en el latido), no otra ráfaga: sus fallos siguen contando
+      if (self._neverOpens(r)) { if (r.ws) self._dropDead(u, r, 'cambio de red'); return; }
+      r.fails = 0; // 3114: los fallos de la red vieja no cuentan para la reserva
       if (r.ws) self._dropDead(u, r, 'cambio de red');
       else { r.retryAt = 0; r.backoff = 2000; }
     });
@@ -367,7 +391,7 @@ export const netRelays = {
     self.relays.forEach(function(r, u) {
       if (r.gw) return;
       if (r.ws) self._dropDead(u, r, 'cambio de costo');
-      else { r.retryAt = 0; r.backoff = 2000; }
+      else if (!self._neverOpens(r)) { r.retryAt = 0; r.backoff = 2000; } // F-17 S5: el apartado por no abrir sigue su espera
     });
     self.tick();
   },
