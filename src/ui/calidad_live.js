@@ -504,7 +504,11 @@ CalidadLive.prototype._acelerar = function(nx, carril, now) {
 CalidadLive.prototype.tick = function(now) {
   var ble = this.ble, self = this, vistos = {};
   try { this._estCambio(now); } catch (e) {} // P2
-  if (this._tickAt && now - this._tickAt > 2 * TICK_MS) this._despertoAt = now; // el JS estuvo parado (app detrás)
+  // el JS estuvo parado (app detrás). UNA ventana de gracia por vuelta: si las lecturas SIGUEN llegando lentas (temporizadores frenados,
+  // sostenido) no es otra vuelta y no se renueva; si no, un Wi-Fi mudo con la app detrás no contaría nunca (revisión de F-17 S3).
+  var lento = !!this._tickAt && now - this._tickAt > 2 * TICK_MS;
+  if (lento && !this._tickLento) this._despertoAt = now;
+  this._tickLento = lento;
   this._tickAt = now;
   var vueltaAt = Math.max((ble.net && ble.net._backAt) || 0, this._despertoAt || 0), recienVuelto = vueltaAt > 0 && now >= vueltaAt && now - vueltaAt < VUELTA_GRACIA_MS;
   // Bluetooth: solo con el enlace LISTO; si estaba medido y ya no lo está → caído (una vez) y se olvida
