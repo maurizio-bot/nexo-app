@@ -29,6 +29,15 @@ var CAND_MAX_N = 40;      // P2·F2: candidatos por intento (los que pasen se ti
 var MAX_BUFFER = 1000000; // el canal va lleno: se descarta (tiempo real: mejor perder un paquete que acumular retraso)
 
 function _rid() { var s = ''; for (var i = 0; i < 4; i++) s += Math.floor(Math.random() * 65536).toString(36); return s; } // id de intento
+// F-76: qué direcciones hay (tipo y v4/v6; nunca la IP): una vez cada una, de los candidatos sueltos y de las líneas del SDP
+function _anota(p, lado, txt) {
+  var s = p[lado] || (p[lado] = new Map());
+  String(txt || '').split(/\r?\n/).forEach(function(l) {
+    var m = /^(?:a=)?candidate:\S+ \d+ (\S+) \d+ (\S+) (\d+) typ (\w+)/i.exec(l.trim());
+    if (m && s.size < 80) s.set(m[1] + m[2] + m[3] + m[4], m[4] + ' ' + (/\.local$/i.test(m[2]) ? 'oculta' : m[2].indexOf(':') >= 0 ? 'v6' : 'v4') + (/^tcp$/i.test(m[1]) ? ' tcp' : ''));
+  });
+}
+function _cuenta(s) { var n = {}; (s || new Map()).forEach(function(k) { n[k] = (n[k] || 0) + 1; }); return Object.keys(n).sort().map(function(k) { return k + ' ×' + n[k]; }).join(', ') || 'ninguna'; }
 function _RTC() { return (typeof window !== 'undefined' && window.RTCPeerConnection) || null; }
 
 export class CallP2P {
@@ -77,6 +86,7 @@ export class CallP2P {
       this.close(nx);
       var p = this._make(nx, 'answer');
       if (!p) return;
+      _anota(p, 'suyas', o.sdp);
       p.tr = o.tr === 1 && typeof o.a === 'string' && o.a.length >= 1 && o.a.length <= 32; p.a = typeof o.a === 'string' && o.a.length <= 32 ? o.a : ''; // solo trickle si el otro lo pide (y trae intento)
       p.pc.ondatachannel = function(ev) { if (self.peers.get(nx) !== p) return; p.dc = ev.channel; self._wire(nx, p, p.dc); };
       p.pc.setRemoteDescription({ type: 'offer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, p); }).then(function() { return p.pc.createAnswer(); })
@@ -87,7 +97,7 @@ export class CallP2P {
       var q = this.peers.get(nx);
       if (!q || q.role !== 'offer' || q.answered) return;
       if (typeof o.a === 'string' && o.a !== q.a) return; // respuesta de un intento anterior
-      q.answered = true;
+      q.answered = true; _anota(q, 'suyas', o.sdp);
       if (o.tr !== 1) { q.tr = false; q.outq = []; } // el otro no habla trickle: se queda lo de siempre (sin candidatos sueltos)
       q.pc.setRemoteDescription({ type: 'answer', sdp: o.sdp }).then(function() { return self._remoteSet(nx, q); }).catch(function(e) { self._fail(nx, q, 'respuesta del otro: ' + (e && e.message)); });
     }
@@ -120,6 +130,7 @@ export class CallP2P {
     var o = { t: t, sdp: p.pc.localDescription.sdp };
     if (p.a) o.a = p.a;
     if (p.tr) o.tr = 1;
+    _anota(p, 'mias', o.sdp);
     this.opts.signal(nx, o);
     var q = p.outq || []; p.outq = null; p.sent = true;
     for (var i = 0; i < q.length; i++) this._candSend(nx, p, q[i]);
@@ -137,7 +148,7 @@ export class CallP2P {
   }
   _candSend(nx, p, c) {
     if (!this.enabled() || this.peers.get(nx) !== p || (c && (p.nOut = (p.nOut || 0) + 1) > CAND_MAX_N)) return;
-    this.stats.candSent++;
+    this.stats.candSent++; if (c) _anota(p, 'mias', c.candidate);
     this.opts.signal(nx, { t: 'cand', a: p.a, c: c });
   }
   // Ya hay remoteDescription de este intento: se aplican los candidatos que llegaron antes
@@ -159,6 +170,7 @@ export class CallP2P {
       (c.sdpMLineIndex == null || (typeof c.sdpMLineIndex === 'number' && c.sdpMLineIndex >= 0 && c.sdpMLineIndex < 16))));
     if (ok && c && (p.nIn = (p.nIn || 0) + 1) > CAND_MAX_N) ok = false; // (el fin no cuenta)
     if (!ok) { this.stats.candDropped++; return; }
+    if (c) _anota(p, 'suyas', c.candidate);
     if (c === null) return; // fin de candidatos del otro: nada que aplicar
     var cand = { candidate: c.candidate, sdpMid: c.sdpMid == null ? null : c.sdpMid, sdpMLineIndex: c.sdpMLineIndex == null ? null : c.sdpMLineIndex };
     if (p.remote) this._candApply(p, cand); else (p.inq = p.inq || []).push(cand);
@@ -182,6 +194,7 @@ export class CallP2P {
       if (self.peers.get(nx) !== p || p.open) return;
       p.open = true; clearTimeout(p.timer); self.stats.opened++;
       console.log('[P2P] Conexión DIRECTA por internet con ' + nx + ' en ' + ((Date.now() - p.t0) / 1000).toFixed(1) + ' s: voz y vídeo directos');
+      self._diag(nx, p);
       if (typeof self.opts.onOpen === 'function') self.opts.onOpen(nx);
     };
     dc.onclose = function() { if (self.peers.get(nx) === p) self._fail(nx, p, 'se cerró'); };
@@ -194,11 +207,18 @@ export class CallP2P {
     try { if (p.dc.bufferedAmount > MAX_BUFFER) return true; p.dc.send(str); return true; } catch (e) { return false; }
   }
 
+  // F-76: para saber por qué no abre (falta de la señal o red que no la deja): direcciones de cada lado y señales perdidas
+  _diag(nx, p) {
+    var st = this.stats;
+    console.log('[P2P] Direcciones con ' + nx + ' (' + (p.role === 'offer' ? (p.answered ? 'contestó la oferta' : 'la oferta sin respuesta') : 'contesté su oferta') + ') mías: ' + _cuenta(p.mias) + ' · suyas: ' + _cuenta(p.suyas) + ' · señales repetidas ' + (st.sigRetry || 0) + ', perdidas ' + (st.sigLost || 0)); // i18n-ok: diagnóstico
+  }
+
   _fail(nx, p, why) {
     if (this.peers.get(nx) !== p) return;
     var was = p.open;
     this.stats.failed++;
     console.warn('[P2P] ' + (was ? 'Se cortó la conexión directa' : 'Sin conexión directa') + ' con ' + nx + ': ' + why + ' → sigue por los relés');
+    if (!was) this._diag(nx, p);
     this.close(nx);
     if (typeof this.opts.onDown === 'function') this.opts.onDown(nx, why, was);
   }

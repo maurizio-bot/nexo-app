@@ -243,6 +243,9 @@ async function unitTrickle() {
   // F-76 (a): al no abrir, el registro dice qué direcciones hubo de cada lado (tipos, nunca la IP)
   const lineaCand = logs.find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || '';
   r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !/189\.1|192\.168/.test(lineaCand);
+  // F-76 (c): sin directa y con los relés holgados, una imagen por segundo (tras un límite, cada 2 s: más abajo)
+  const cadaMs = () => A.win.bleInterface.calls._camSlideMs('net:' + idB, idB);
+  r.f76_imagen_ms = cadaMs();
   // F-76 (b): un relé que rechaza TODO con un «no» que no es un límite deja de recibir sobres; la voz sigue por el otro
   r2.opts.refuse = () => 'error: no guardo esto';
   r.f76_rele_apartado_s = await waitFor(() => [A, B].every((p) => Array.from(p.win.bleInterface.net.relays.values()).some((x) => p.win.bleInterface.net.relayCooling(x))), 15000);
@@ -263,6 +266,7 @@ async function unitTrickle() {
   typeSend(A, 'uno'); typeSend(B, 'dos');
   r.f76_en_pausa_s = await waitFor(() => enPausa(A) && enPausa(B), 15000);
   [r1, r2].forEach((x) => { x.opts.refuse = null; });
+  r.f76_imagen_limitado_ms = cadaMs();
   const cb0 = B.win.bleInterface.calls.p2p.stats.candApplied;
   nA.emit('onNetChange', { type: 'cellular' });
   await waitFor(() => !/^p2p:/.test(A.win.bleInterface.calls._link(idB) || ''), 3000);
@@ -281,7 +285,7 @@ async function unitTrickle() {
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = unitOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
-    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
+    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_imagen_ms === 1000 && r.f76_imagen_limitado_ms === 2000 && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
     r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLP2P ' + JSON.stringify(r));
