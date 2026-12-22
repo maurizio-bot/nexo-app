@@ -22,6 +22,9 @@ var FILE = 'nexo_fenix_aviso.json';
 var RD_KEY = 'nexo_fenix_rd'; // copia inmediata del rd (el kx puede salir antes de leer el archivo)
 function _lsGet() { try { return (typeof localStorage !== 'undefined' && localStorage.getItem(RD_KEY)) || ''; } catch (e) { return ''; } }
 function _lsSet(v) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(RD_KEY, v); } catch (e) {} }
+// SEG-H: cuánto después de MI aviso vale el «No fue él» de un guardián, por mi reloj (la hora de dentro la pone él: con una de entonces lo podía decir
+// meses después y devolver al contacto a la llave de un teléfono robado). El aviso dura 48 h; lo demás, para lo que tarde en llegar por el buzón
+var VETO_MAX_MS = 8 * 86400000, OUT_MS = 30 * 86400000, REPITE_MS = 20 * 3600000;
 var SLACK = 3600000, FUTURE = 600000, PUMP_MS = 30000;
 var _HEX32 = /^[0-9a-f]{32}$/, _SIG = /^[A-Za-z0-9+/=]{40,200}$/, _PK = /^[A-Za-z0-9+/=]{80,100}$/;
 
@@ -135,7 +138,7 @@ export class FenixAviso {
       if (a) {
         var m = this.d.mine, to = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx).concat([m.nx]);
         for (var i = 0; i < to.length; i++) {
-          if (m.done[to[i]] && Date.now() - m.done[to[i]] < 20 * 3600000) continue; // a diario: su buzón solo mira hoy y ayer (quien ya lo vio lo ignora)
+          if (m.done[to[i]] && Date.now() - m.done[to[i]] < REPITE_MS) continue; // a diario: su buzón solo mira hoy y ayer (quien ya lo vio lo ignora)
           // con el registro solo si va sellado (lleva la lista de guardianes): al contacto con clave, o a mi teléfono anterior con la suya
           var reg = this._miRegistro(), ct = this._contact(to[i]), sella = to[i] === m.nx ? (reg && reg.r.old.ik) : (ct && ct.publicKey);
           try { await net.sendFenix(to[i], { k: 'fa', p: Object.assign({ a: a }, sella ? reg : null) }, sella || undefined); m.done[to[i]] = Date.now(); } catch (e) { break; } // sin red: la próxima vuelta
@@ -143,11 +146,11 @@ export class FenixAviso {
         await this._save();
       }
       var now = Date.now();
-      this.d.out = this.d.out.filter(function(o) { return now - o.v.ts < 7 * 86400000; });
+      this.d.out = this.d.out.filter(function(o) { return now - o.v.ts < OUT_MS; });
       for (var j = 0; j < this.d.out.length; j++) {
         var o = this.d.out[j];
         for (var k = 0; k < o.to.length; k++) {
-          if (o.done[o.to[k]]) continue;
+          if (o.done[o.to[k]] && now - o.done[o.to[k]] < REPITE_MS) continue; // a diario, como el registro que frena: el buzón solo mira hoy y ayer
           // el registro solo sellado; al teléfono rechazado, con SU llave (ya no es la del contacto)
           var v1 = o.v, cv = this._contact(o.to[k]), sv = o.to[k] === o.v.o && o.v.r ? o.v.r.nw.ik : (cv && cv.publicKey);
           if (!sv && v1.r) { v1 = Object.assign({}, v1); delete v1.r; }
@@ -204,7 +207,7 @@ export class FenixAviso {
     var cur = this.d.seen[nx];
     if (cur && cur.rd === a.rd) return 'dup';
     var fe = c.fe, ik = '';
-    if (await _verify(c.publicKey, a.sig, fxAvisoBody(a))) ik = fe && fe.st === 'ok' && fe.prevIk !== c.publicKey ? c.publicKey : '';
+    if (await _verify(c.publicKey, a.sig, fxAvisoBody(a))) ik = fe && fe.st === 'ok' && fe.rec && fe.rec.nw.ik === c.publicKey ? c.publicKey : ''; // (la que puso su registro, no una aceptada a mano)
     else if (nk && (await _verify(nk, a.sig, fxAvisoBody(a)))) ik = nk;
     else {
       console.warn('[FENIX] Aviso de recuperación de ' + nx + ' sin firma de su llave de ahora: no se muestra'); return 'bad_sig';
@@ -300,6 +303,9 @@ export class FenixAviso {
         var hit = ros.g.find(function(x) { return Array.isArray(x) && _nid(x[0]) === by; });
         if (hit) key = gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay ? gc.publicKey : hit[1];
       }
+      // un guardián que el dueño ya había quitado: con la lista vieja no vale (la del registro es la última que firmó)
+      var rr = fe && fe.st === 'ok' && fe.rec && fe.rec.ros;
+      if (key && rr && Array.isArray(rr.g) && Number(ros.ts) < Number(rr.ts) - 86400000 && !rr.g.some(function(x) { return Array.isArray(x) && _nid(x[0]) === by; })) key = null;
       if (!key) return 'unknown_guardian';
     }
     if (!(await _verify(key, v.sig, fxVetoBody(v)))) { console.warn('[FENIX] «No fue él» de ' + v.by + ' sin firma válida: ignorado'); return 'bad_sig'; }
@@ -330,6 +336,7 @@ export class FenixAviso {
         return 'sin_aviso';
       }
     }
+    if (v.k === 'g' && s && s.rd === v.rd && now - s.at > VETO_MAX_MS) return 'late';
     if (s && s.rd === v.rd ? v.ts > s.at + FX_AVISO_LONG + SLACK : now - v.ts > FX_AVISO_LONG + SLACK) return 'late';
     return (await this._apply(v)) ? 'applied' : 'dup';
   }

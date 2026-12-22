@@ -644,7 +644,7 @@ export class FenixEntorno {
     var self = this;
     return this._enCola(function() {
       var list = self._contacts(), c = self._find(list, nx), fe = c && c.fe;
-      if (!fe || fe.st !== 'ok' || c.publicKey !== ik || !fe.prevIk || fe.prevIk === ik || fe.rk === FE_RANK.lock) return false;
+      if (!fe || fe.st !== 'ok' || c.publicKey !== ik || !fe.rec || fe.rec.nw.ik !== ik || !fe.prevIk || fe.prevIk === ik || fe.rk === FE_RANK.lock) return false;
       feRechazar(c, Date.now());
       self._saveContacts(list);
       ratchetForget(nx, ik).catch(function() {});
