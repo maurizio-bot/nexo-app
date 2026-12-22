@@ -462,7 +462,7 @@ export class NetLink {
     // 3044 (diagnóstico S24 APK 3033: «500 sobre(s) … entran ya» tras una llamada en segundo plano con la app viva: eran
     // repetidos que la app ya había procesado; _onEvent los descarta, pero el registro los contaba como nuevos)
     var n = 0, dup = 0;
-    for (var i = 0; i < evs.length && i < 600; i++) {
+    for (var i = 0; i < evs.length; i++) { // F-65: todo (antes, 600: el nativo ya borró lo demás y podía tener su ✓✓ dada)
       var ev = null;
       try { ev = typeof evs[i] === 'string' ? JSON.parse(evs[i]) : evs[i]; } catch (e) { ev = null; }
       if (!ev || typeof ev !== 'object') continue;

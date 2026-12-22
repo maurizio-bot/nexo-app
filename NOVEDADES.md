@@ -32,6 +32,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3669 (22-12-2026)
+- Los dos ✓✓ solo aparecen cuando el otro teléfono ya guardó el mensaje o el archivo completo, también con su app cerrada.
+- Lo que escribes en un grupo sin conexión sale solo al volver internet, aunque cierres la app.
+- Si borras un mensaje de grupo antes de que salga, ya no se envía.
+
 ### APK 3666 (22-12-2026)
 - Con la app abierta, los servidores de internet ya no nos frenan a ratos por identificarnos demasiadas veces: los mensajes salen sin esas pausas.
 

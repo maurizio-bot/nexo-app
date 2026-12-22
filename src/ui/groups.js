@@ -359,6 +359,20 @@ export class Groups {
     return msgId;
   }
 
+  // F-66 (lectura en frío): borro un mensaje de grupo que aún no salió para alguien: su copia tampoco sale después (ni la bandeja del
+  // teléfono con la app cerrada, ni la cola de reenvío al volver). Lo que ya salió (✓ o más) no se toca.
+  olvidaEnvio(msgId) {
+    var self = this, st = self.st[msgId], n = 0;
+    if (!st || !st.m) return 0;
+    Object.keys(st.m).forEach(function(nx) {
+      if ((STATUS_RANK[st.m[nx]] || 0) >= STATUS_RANK.sent) return;
+      var wid = msgId + '_' + nx.substring(2); n++;
+      if (self.ble && typeof self.ble._outboxDrop === 'function') self.ble._outboxDrop(wid, true);
+      vaultDeleteMessage(nx, wid).catch(function() {});
+    });
+    return n;
+  }
+
   // Estado de la copia de un miembro → estado de la burbuja del grupo (el menor de todos)
   _onMemberStatus(wid, status) {
     var mm = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/.exec(String(wid || ''));
