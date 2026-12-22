@@ -32,6 +32,11 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         } catch (e: Throwable) { false }
     } }
 
+    /** F-65: ¿no cabe [ev]? Guardarlo sacaría lo más viejo, que ya tiene su ✓✓ dada (se perdía): la escucha no lo guarda ni lo confirma. */
+    fun lleno(ev: String): Boolean = synchronized(lock) {
+        try { AtRestStore.ensurePlain(file); file.length() + ev.toByteArray(Charsets.UTF_8).size + 1 > maxChars || lines().size >= maxCount } catch (e: Throwable) { true }
+    }
+
     /** Todo lo guardado, en orden, y el archivo queda vacío. */
     fun drain(): List<String> { synchronized(lock) {
         AtRestStore.ensurePlain(file)   // diag. nx126df3f4: cifrado por una build anterior → se descifra (o se aparta), no se borra

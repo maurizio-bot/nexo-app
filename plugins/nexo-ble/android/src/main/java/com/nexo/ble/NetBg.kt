@@ -301,9 +301,9 @@ class NetBg(
     // 3336: los trozos de archivo van a disco (NetChunkSpool) y se confirman; la app los recoge aquí con lo demás (primero los trozos)
     @Volatile var spool: NetChunkSpool? = null
     // 03-12: y lo demás (mensajes con su ✓✓ ya dada) también a DISCO (NetForApp): si el proceso muere, no se pierde
-    @Volatile var keep: NetForApp? = null
+    @Volatile var keep: NetForApp? = null; private val acuse = NetAckGate() // F-65: ✓✓ solo con lo completo en disco
     fun drainForApp(): List<String> {
-        val chunks = try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
+        acuse.olvida(); val chunks = try { spool?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
         if (chunks.isNotEmpty()) log("Internet en segundo plano: ${chunks.size} trozo(s) de archivo guardados sin la app pasan a ella")
         val kept = try { keep?.drain() ?: emptyList() } catch (e: Throwable) { emptyList<String>() }
         return chunks + kept + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }
@@ -370,9 +370,9 @@ class NetBg(
             else -> "sin relé libre: espero"
         })
     }
-    private fun keepForApp(ev: String) {
-        if (keep?.add(ev) == true) return   // 03-12: a disco antes de la ✓✓ (si no se pudo, en memoria como antes)
-        keepInRam(ev)
+    // true = en disco (03-12: antes de la ✓✓). F-65: lleno o sin poder escribir → en memoria y false: no se confirma ni saca lo confirmado
+    private fun keepForApp(ev: String): Boolean {
+        val k = keep; if (k == null || k.lleno(ev) || !k.add(ev)) { keepInRam(ev); return k == null } else return true
     }
     private fun keepInRam(ev: String) = synchronized(forApp) {
         forApp.add(ev); forAppChars += ev.length
@@ -814,9 +814,8 @@ class NetBg(
         val sp = spool
         val fr = if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null
         val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()) } catch (e: Throwable) { null } else null
-        if (ack == null) keepForApp(ev.toString())   // 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
-        else if (ack.isNotEmpty()) publishBlockAck(c, ack, fr!!)
-        // 3268: ¿es la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver)
+        val enDisco = if (ack == null) keepForApp(ev.toString()) else true   // 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
+        if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
         // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
         // contacto). Antes se leía UN id por sobre: con la app dormida, de los juntados solo el primero habría dado aviso y ✓✓.
         for (part in partsOf(o)) {
@@ -834,8 +833,8 @@ class NetBg(
                 // 3192: una oferta vieja (p. ej. leída otra vez por la escucha sin la app tras morir el proceso) ya no suena
                 if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
                 else onMessage(c.nx, c.name, n, isCall, groupOf(part.optString("p")), part.optInt("cv") == 1)
-                publishDeliveryAck(c, n)
             }
+            acuse.toca(c.nx, part.optString("p"), n, enDisco)?.let { publishDeliveryAck(c, it) }
         }
     }
 
