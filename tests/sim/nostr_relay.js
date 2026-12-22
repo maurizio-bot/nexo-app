@@ -65,6 +65,10 @@ class NostrRelay {
   // F1 #27 (S5): msg opcional = el «no» que contesta (por defecto el de un tope de ritmo); «error: …» no pone al relé en pausa
   rejectTag(tag, msg) { (this._reject = this._reject || new Set()).add(tag); (this._rejectMsg = this._rejectMsg || new Map()).set(tag, msg || ''); }
   acceptTag(tag) { if (this._reject) this._reject.delete(tag); }
+  // F-21 (reofrece.js): relé «que se traga» lo de un teléfono: contesta OK true (el emisor ve su ✓) pero NO lo guarda ni lo reparte
+  // (el «✓ que miente» de un relé real que acepta y tira). noTragaTag lo deshace. origen: id del evento → etiqueta de quien lo publicó.
+  tragaTag(tag) { (this._traga = this._traga || new Set()).add(tag); }
+  noTragaTag(tag) { if (this._traga) this._traga.delete(tag); }
   // 3179 (blobpuente.js): a las conexiones de ese teléfono no se les sirven los trozos del buzón de archivos (kind) — como un
   // puente que no consigue pasarlos —; lo demás, sí. showTag lo deshace.
   hideTag(tag, kind) { (this._hide = this._hide || new Map()).set(tag, kind); }
@@ -161,6 +165,8 @@ class NostrRelay {
           this.events = this.events.filter((x) => !(ids.indexOf(x.id) >= 0 && x.pubkey === ev.pubkey));
           this.stats.deleted = (this.stats.deleted || 0) + (before - this.events.length);
         }
+        (this.origen = this.origen || new Map()).set(ev.id, { tag: ws.tag || '', at: Date.now() });
+        if (this._traga && Array.from(this._traga).some((t) => (ws.tag || '').indexOf(t) >= 0)) { this.stats.tragados = (this.stats.tragados || 0) + 1; send(['OK', ev.id, true, '']); return; }
         if (!this.events.some((x) => x.id === ev.id)) {
           this.events.push(ev); this.stats.published++;
           this.wss.clients.forEach((c) => c.subs && c.subs.forEach((filters, sub) => {
