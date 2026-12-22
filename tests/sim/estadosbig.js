@@ -120,7 +120,9 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   [A, B].forEach((p) => { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); });
   await sleep(12500); // F-77: lejos lo bastante para que los intentos en marcha (12 s, T_CONNECT_MS) fallen: antes a veces uno seguía vivo al volver y conectaba solo
   radio.unblock(nA, nB);
-  try { A.win.bleInterface.openChat(idB); } catch (e) {}
+  // F-77: tras un intento fallido la app no vuelve a buscar por Bluetooth hasta que hay algo que entregar (el calendario; ahorro de
+  // batería). Abrir el chat no busca: se le escribe, como haría la persona.
+  await openChatWith(A, 'B'); sendText(A, 'ya volviste');
   r.bt_de_nuevo = await waitFor(() => !!A.win.bleInterface._bleReadyFor(idB) && !!B.win.bleInterface._bleReadyFor(idA), 60000) !== null;
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:closeChat', { detail: {} }));
   const VID = mk('video/mp4', 700, 9);
