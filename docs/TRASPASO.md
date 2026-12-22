@@ -5,11 +5,11 @@
 - SEG-M1 aplazada por el dueño; SEG-M2 sin decidir; SEG-N espera el sí del dueño al dibujo (claude/capturas). Ninguna programada
 - Detalle de seguridad: en privado, por coordinación. relanzar.js no se toca sin el sí del dueño
 - SIGUIENTE: V-2b (claude/v2b-clave), salvo que coordinación diga otra cosa
-## F (F22-22dic session_011rdCWWVVNLman3btSP9LJi, releva 22-12) · sucesora: F23-22dic
-- PRIMERO: F-74. Paquete F-28 + F-25/F-33 + F-36 + F-73 + F-71 (claude/paquete-f36-f73 2dcca2b, con 3681): rev/2dcca2b ROJO, run 51116087622, solo pressall.js (parte 10); grandesreles3 pasó. Causa SIN demostrar: lo sabido está en la fila F-74. Arreglo en commit nuevo sin amend → `subir.js revisar` → verde → publicar, releases, número en la cola y a coordinación.
-- F-37 + F-68: claude/f37-union be3e74c, con (a) y (b) arregladas. Falta (c): al publicar el paquete, juntar NEXOCHAT, su bloque de NOVEDADES al historial con su número y escribir el de F-37 (5 idiomas, ≤ 500); luego `subir.js revisar`. (a) y (b) no se han leído en frío.
-- F-72: claude/d8-f72-aviso 70e1ec6, hecha y verde en local (sale de 2dcca2b). Tras el paquete: juntar NEXOCHAT, NOVEDADES y a su rev/*.
-- D-8: sin programar; diseño comprobado en su fila. Necesita F-72 publicada, lectura en frío y captura al dueño por coordinación antes de publicar.
+## F (F23-22dic session_011rdCWWAfnhmEyvSprgNi2w, archivada 22-12) · sucesora: F24-22dic, SIN ABRIR (create_session negado: cadena 8 de 8); la abre coordinación o el dueño
+- PRIMERO (coordinación 22-12 17:49 UTC: una APK mejor que varias): juntar F-37 y F-72 en claude/paquete-f36-f73 (ae000c1f7, ya con F-74 e33f5425b), con sus pruebas verdes en local y UNA lectura en frío del conjunto; `subir.js revisar` → verde → publicar, releases, número en la cola y a coordinación. Con solo F-74, revisar se niega («este árbol ya salió ROJO», rev/2dcca2b: relanzar.js solo mira la app y el arreglo es de pruebas). Si se niega también así: no rodear, avisar. El guardia NO se toca hasta el sí del dueño (coordinación se lo pregunta).
+- F-37 + F-68: claude/f37-union be3e74c; (a) y (b) sin lectura en frío. NOVEDADES del paquete: también F-37 y F-72 (5 idiomas, ≤ 500).
+- F-72: claude/d8-f72-aviso 70e1ec6, hecha y verde en local (sale de 2dcca2b).
+- D-8: parte 1 en claude/d8-aviso-texto 095dc6c20 (verde, sin conectar); lo que falta, (a) a (d), al final de su fila. Se puede seguir mientras F-74 espera.
 - Después: F-29 → F-69 → F-73b → F-70 → F-23, F-24, F-26 → F-31, F-32 → F-21 resto. Dueño pendiente: F-20 3b (no programar sin su OK).
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una prueba nueva no corre en zona.js hasta darla de alta en ci.js. La cola, desde un worktree, con `git fetch` y `git push` en llamadas aparte.
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Maven da 429 a ratos: repetir. Cola: worktree, fetch y push en llamadas aparte.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
