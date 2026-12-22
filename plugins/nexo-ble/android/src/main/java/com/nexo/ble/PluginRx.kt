@@ -100,8 +100,8 @@ private fun NexoBlePlugin.processReceivedBytesLocked(deviceId: String, value: By
     // paso 2: un trozo binario entero también es «oír» al otro por ese enlace (un archivo que llega no deja el enlace «callado»)
     if (out.frames.isNotEmpty()) LinkHost.heard(if (source == "gatt_server") "s" else "c", normalizeMac(deviceId), linkNow())
     out.frames.forEach { f ->
-        if (closedMode) { closedReceive(deviceId, f.header); return@forEach }
-        backgroundNotify(f.header, deviceId)
+        if (closedMode) { closedReceive(deviceId, TrozosBt.conDatos(f.header, f.data)); return@forEach }
+        backgroundNotify(f.header, deviceId, datos = f.data)
         notifyListeners("onPayloadReceived", JSObject()
             .put("deviceId", deviceId)
             .put("content", f.header)

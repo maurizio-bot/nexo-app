@@ -99,7 +99,9 @@ function _abierta(bi, via) { var x = null; _tandas.forEach(function(t) { if (t.b
 /** Un paquete de internet: la tanda que se está recogiendo, o null. Un mensaje que llegó entero en trozos se guarda después de juntarlo: se
  *  cuentan, para esperarlo (los ocultos, q:1, no se guardan en un chat). */
 export function rxTandaRed(bi, p) {
-  var t = _abierta(bi, 'red');
+  return _cuenta(_abierta(bi, 'red'), p);
+}
+function _cuenta(t, p) {
   if (!t || typeof p !== 'string' || !/"t":"[cf]"/.test(p)) return t;
   try {
     var o = JSON.parse(p);
@@ -112,7 +114,8 @@ export function rxTandaRed(bi, p) {
 /** Un paquete del buzón del nativo (source closed/frozen): su tanda empieza en el primero y acaba en el que trae la marca (caja). */
 export function rxTandaCaja(bi, data) {
   if (!data || (data.source !== 'closed' && data.source !== 'frozen')) return null;
-  return _abierta(bi, 'caja') || rxTandaIni(bi, 'caja');
+  var t = _abierta(bi, 'caja') || rxTandaIni(bi, 'caja');
+  return data.entero === true ? _cuenta(t, data.content) : t; // F-37: un archivo que el nativo tenía entero (con su ✓✓): hasta tenerlo guardado no se confirma
 }
 async function _asentada(t) {
   var bi = t.bi;

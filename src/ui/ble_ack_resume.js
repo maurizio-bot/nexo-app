@@ -242,7 +242,7 @@ export const ackResume = {
     var self = this;
     if (e2eAnyEncrypted(content)) {
       var from = meta.fr || senderId;
-      e2eOpenText(from, content, self._inAd(from, msgId)).then(function(r) {
+      self._whenMyNx().then(function() { return e2eOpenText(from, content, self._inAd(from, msgId)); }).then(function(r) { // F-37: ver _dispatchFileComplete
         var bk = _blockedIn(from, msgId || meta.msgId, r.dup ? null : r.text, false);
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Texto largo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         // 07-12 (pérdida de datos): un sobre de grupo con la lista de grupos aún sin leer se guarda en disco ANTES del ✓✓ y se atiende al
@@ -349,12 +349,14 @@ export const ackResume = {
     if (e2eAnyEncrypted(data)) {
       var dm = Object.assign({}, meta || {});
       var from = dm.fr || dm.senderNexoId || dm.fromNexoId;
-      Promise.all([
+      // F-37: recién abierta, lo guardado sin la app llega antes que el NEXO ID propio, que va en la comprobación del cifrado: sin
+      // esperarlo no se abría y se perdía, con la ✓✓ ya dada
+      self._whenMyNx().then(function() { return Promise.all([
         e2eOpenToB64(from, data, self._inAd(from, fileId)),
         e2eAnyEncrypted(dm.thumb) ? e2eOpenToB64(from, dm.thumb, self._inAd(from, fileId + '#t')).then(function(t) { return t.b64; }, function() { return null; }) : dm.thumb,
         e2eAnyEncrypted(dm.name) ? e2eOpenText(from, dm.name, self._inAd(from, fileId + '#n')).then(function(t) { return t.text; }, function() { return null; }) : dm.name,
         e2eAnyEncrypted(dm.xs) ? e2eOpenText(from, dm.xs, self._inAd(from, fileId + '#x')).then(function(t) { return t.text; }, function() { return null; }) : null
-      ]).then(function(r) {
+      ]); }).then(function(r) {
         var bk = _blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || '')));
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓

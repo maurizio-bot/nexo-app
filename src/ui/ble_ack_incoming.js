@@ -54,7 +54,7 @@ export const ackIncoming = {
       if (type === 'sr') { this._handleSessionSyncResponse(deviceId, msg); return true; }
       if (type === 'sd') { this._handleSyncDiff(deviceId, msg); return true; } // S1: sincronía por tramos (ble_sync.js)
       if (type === 'c' || type === 'f') {
-        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts);
+        this._handleIncomingChunk(deviceId, msg, type, dataObj.ts, dataObj.entero);
         return true;
       }
       if (type === 'fm' || type === 'fd') {
@@ -67,7 +67,8 @@ export const ackIncoming = {
     }
   },
   // rxTs: cuándo llegó este trozo (con la app cerrada, cuándo lo guardó la parte nativa)
-  _handleIncomingChunk(deviceId, msg, type, rxTs) {
+  // guardado: el nativo lo tiene ENTERO en su buzón y ya lo confirmó (F-37): no se puede descartar esperando un reenvío
+  _handleIncomingChunk(deviceId, msg, type, rxTs, guardado) {
     var self = this;
     var msgId = msg.m || msg.msgId;
     var idx = (typeof msg.i === 'number') ? msg.i : msg.idx;
@@ -132,7 +133,7 @@ export const ackIncoming = {
     // Ronda 2767: otro intento del mismo mensaje (marca 'a' distinta: cifrado otra vez, distinto). Sus trozos no se
     // mezclan con los del anterior (antes salía ilegible y se perdía): si el anterior está parado, se empieza de nuevo
     if (buf && (msg.a || '') !== (buf.a || '')) {
-      if (Date.now() - (buf.lastActivity || 0) < 4000 && msg.rs !== 1) return;
+      if (Date.now() - (buf.lastActivity || 0) < 4000 && msg.rs !== 1 && !guardado) return;
       // M1b: un trozo que NO es el primero del intento nuevo no tira lo que tengo (el primero puede decir «sigue desde»): se pide el primero
       if (idx !== 0 && buf.received > 0) {
         if (!buf._nack0At || Date.now() - buf._nack0At > NACK_INTERVAL_MS) { buf._nack0At = Date.now(); self._sendNack(deviceId, msgId, [0]); }
@@ -150,7 +151,7 @@ export const ackIncoming = {
     // trozos y no se completaba nunca); si los dos siguen activos, se sigue con el primero
     if (buf && buf.total !== total) {
       // 3080: rs:1 = el emisor dejó el intento anterior a propósito (cambio de camino): no hay dos envíos vivos, se empieza ya
-      if (Date.now() - (buf.lastActivity || 0) < 4000 && msg.rs !== 1) return;
+      if (Date.now() - (buf.lastActivity || 0) < 4000 && msg.rs !== 1 && !guardado) return;
       console.warn('[BleAckSystem] ' + msgId + ' llega troceado distinto (' + buf.total + ' → ' + total + ' trozos): se empieza de nuevo');
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       self.incomingBuffers.delete(msgId);
