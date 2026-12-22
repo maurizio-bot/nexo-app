@@ -80,6 +80,13 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_lancerrada.t
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await waitFor(async () => (await A.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola A'), 20000);
   num('wifi_s', await waitFor(() => A.win.bleInterface.linkOf(idB) === 'wifi' && B.win.bleInterface.linkOf(idA) === 'wifi', 60000));
   radio.block(nA, nB);
+  // 0) la app de B a la vista pero sin poder leer la comprobación (desfase de cifrado): su nativo contesta el reto, pero ella tiraría lo que llegue
+  // por ahí: el Wi-Fi NO cuenta como camino
+  const lanB = B.win.bleInterface.lan, om = lanB._onMessage;
+  nA.setWifi(null); await sleep(9000); lanB._onMessage = function () { return Promise.resolve(); };
+  nA.setWifi('casa'); ok('app_viva_sin_comprobar_no_es_camino', (await waitFor(() => A.win.bleInterface.linkOf(idB) === 'wifi', 14000)) === null);
+  lanB._onMessage = om;
+  num('comprobada_s', await waitFor(() => A.win.bleInterface.linkOf(idB) === 'wifi' && B.win.bleInterface.linkOf(idA) === 'wifi', 40000));
   await closeChat(B); setVisible(B, false); await sleep(500);
   B.win.close(); nB.destroyActivity(); await sleep(1500);
 

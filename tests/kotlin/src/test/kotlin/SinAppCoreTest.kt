@@ -340,6 +340,7 @@ class SinAppCoreTest {
         // el reto se contesta por el mismo enlace
         c.onJson("lan:nx12345678", """{"v":1,"type":"oc","n":"${"ab".repeat(12)}","from":"nx12345678"}""")
         assertEquals("firma(or|${"ab".repeat(12)}|nx00000001|nx12345678)", JSONObject(s.sent.single().second).getString("a"))
+        assertEquals("firma(ors|${"ab".repeat(12)}|nx00000001|nx12345678)", JSONObject(s.sent.single().second).getString("s"), "y que aquí recibe el nativo")
         // sin el sello de la pareja, nada
         s.sent.clear(); c.onJson("lan:nx12345678", chat.replace("firma(", "otra("))
         assertEquals(2, s.stored.size); assertTrue(s.sent.isEmpty())

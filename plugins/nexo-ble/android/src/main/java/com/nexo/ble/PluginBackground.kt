@@ -671,7 +671,7 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
     // el reto 3A de la bandeja de un contacto que llega por Wi-Fi: lo contesta el nativo (la app puede estar dormida)
     if (text.length < 400 && text.contains("\"type\":\"oc\"")) {
         val me = nexoAdvertisingId ?: return true
-        OutboxChallenge.answer(text, me) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
+        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
             val hub = lanHub ?: return true
             lanSendExec.execute { try { hub.send(nx.lowercase(), a) } catch (e: Exception) { } }
         }

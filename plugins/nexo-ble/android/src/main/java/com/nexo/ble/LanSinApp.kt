@@ -31,8 +31,8 @@ class LanSinApp(private val ctx: Context, private val me: String, private val s:
         override fun onMessage(nx: String, text: String) = host.text(nx, text)
         override fun onLog(level: String, message: String) = host.log(level, "Wi-Fi local sin la app: $message")
     }, clock = { android.os.SystemClock.elapsedRealtime() },
-        // sin claves todavía no se sabe quién es contacto (como PluginLan, 12A)
-        knows = { n -> if (NexoBlePlugin.ackKeys.isEmpty()) null else NexoBlePlugin.ackKeys.containsKey(n.lowercase()) })
+        // mientras no estén cargadas las claves no se sabe quién es contacto: no se saluda a nadie (12A); el otro vuelve a intentarlo
+        knows = { n -> NexoBlePlugin.ackKeys.containsKey(n.lowercase()) })
     private val beacon = LanBeacon(object : LanBeacon.Listener { override fun onPeer(token: String, host: String, port: Int) {} })
     private val envia = Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-lan-sinapp").apply { isDaemon = true } }
     private var red: ConnectivityManager.NetworkCallback? = null

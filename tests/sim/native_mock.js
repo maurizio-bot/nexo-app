@@ -607,14 +607,14 @@ class NativePhone {
   }
   // Un mensaje que llega por el Wi-Fi local (PluginLan onMessage): el reto lo contesta siempre el nativo; con la app cerrada, lanCerrada
   _lanLlega(from, content) {
-    if (content.length < 400 && content.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(content); if (a) this._lanManda(from, a); return; }
+    if (content.length < 400 && content.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(content, this.appActive === false || this.closedMode); if (a) this._lanManda(from, a); return; }
     if (this.closedMode) { this._closedReceive('lan:' + from, content); return; }
     this._bgNotify(content, null, from); this.emit('onLanMessage', { nx: from, content });
   }
-  _retoResp(json) {
+  _retoResp(json, sinApp) {
     try {
       const o = JSON.parse(json), from = String(o.from || '').toLowerCase(), me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(from);
-      if (o.type === 'oc' && /^[0-9a-f]{16,64}$/.test(o.n || '') && k && me) return JSON.stringify({ v: 1, type: 'or', n: o.n, from: me, a: nodeCrypto.createHmac('sha256', k).update('nexo-ack|or|' + o.n + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64') });
+      if (o.type === 'oc' && /^[0-9a-f]{16,64}$/.test(o.n || '') && k && me) { const f = (q) => nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + q + '|' + o.n + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64'), r = { v: 1, type: 'or', n: o.n, from: me, a: f('or') }; if (sinApp) r.s = f('ors'); return JSON.stringify(r); }
     } catch (e) {}
     return null;
   }

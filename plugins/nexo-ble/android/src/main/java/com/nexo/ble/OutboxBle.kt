@@ -190,7 +190,7 @@ class OutboxBle(
      * E3 dormida (02-12): un enlace que SOLO dice ser de ese contacto (una conexión de Wi-Fi local que la app no llegó a comprobar): se
      * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
      */
-    @Synchronized fun claim(mac: String, nx: String) { learn(mac, nx.trim().lowercase()) }
+    @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac) /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
     /** El enlace se cerró. */
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
@@ -554,11 +554,11 @@ class OutboxBle(
 /** 3A: el reto antes de entregar sin la app (lo que se firma y quién contesta). */
 object OutboxChallenge {
     /** La respuesta a un reto {type:'oc', n, from}: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). */
-    fun answer(json: String, me: String, sign: (String, String) -> String?): String? = try {
+    fun answer(json: String, me: String, sinApp: Boolean = false, sign: (String, String) -> String?): String? = try {
         val o = JSONObject(json)
         val n = o.optString("n"); val from = o.optString("from").trim().lowercase()
         if (o.optString("type") != "oc" || !Regex("^[0-9a-f]{16,64}$").matches(n) || !Regex("^nx[0-9a-z]{8}$").matches(from)) null
-        else sign(from, "or|$n|${me.lowercase()}|$from")?.let { JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", me.lowercase()).put("a", it).toString() }
+        else sign(from, "or|$n|${me.lowercase()}|$from")?.let { JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", me.lowercase()).put("a", it).also { o2 -> if (sinApp) sign(from, "ors|$n|${me.lowercase()}|$from")?.let { b -> o2.put("s", b) } }.toString() } // s (F-69): además, firmado, que aquí recibe el nativo (app cerrada o dormida)
     } catch (e: Exception) { null }
 }
 

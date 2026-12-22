@@ -267,7 +267,7 @@ export class LanLink {
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
-    l.up = true; l.verified = false; l.nonce = null; l.retoN = null; l.upAt = Date.now(); l.verifyAt = 0;
+    l.up = true; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
@@ -428,17 +428,18 @@ export class LanLink {
   // F-69 (22-12): su nativo contesta el latido pero su app no la comprobación (cerrada, o dormida): se le pregunta al nativo con el reto 3A (el
   // de la bandeja de salida, OutboxChallenge): devuelve un número al azar firmado con la clave de la pareja, que solo tiene el contacto. Lo que
   // se mande sigue cifrado de extremo a extremo; con la app cerrada lo guarda, avisa y confirma el nativo.
+  // Solo vale si además firma («s») que allí recibe el nativo: con la app a la vista y sin comprobar, ella tiraría lo que llegue por aquí.
   _reto(nx, l) {
     l.retoN = _rand(); l.retoAt = Date.now();
     this._raw(nx, { v: 1, type: 'oc', n: l.retoN, from: _nid(this.ble && this.ble.localNexoId) });
   }
   async _retoOk(nx, l, o) {
     var n = l.retoN, me = _nid(this.ble && this.ble.localNexoId), cs = (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : [];
-    if (!n || o.n !== n || _nid(o.from) !== nx || typeof o.a !== 'string' || !o.a || l.verified) return;
+    if (!n || o.n !== n || _nid(o.from) !== nx || typeof o.s !== 'string' || !o.s || l.verified) return;
     var c = cs.find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey) return;
-    var a = await e2eAckTag(c.publicKey, 'or|' + n + '|' + nx + '|' + me);
-    if (!a || a !== o.a || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
+    var a = await e2eAckTag(c.publicKey, 'ors|' + n + '|' + nx + '|' + me);
+    if (!a || a !== o.s || l.retoN !== n || !l.up || l.verified || this.links.get(nx) !== l) return;
     l.retoN = null;
     console.log('[WIFI] ' + nx + ': su app no contesta, pero su teléfono demostró quién es'); // i18n-ok: registro
     this._comprobado(nx, l);

@@ -166,6 +166,16 @@ class OutboxBleTest {
         o.closed(lan); assertNull(o.nxOf(lan))
     }
 
+    // F-69 (lectura en frío): otra conexión que saluda con el mismo NEXO ID sustituye a la comprobada sin que esta avise: tiene que pasar su propio reto
+    @Test fun otraConexionWifiConElMismoNombreNoHeredaLoComprobado() {
+        val (_, f, o) = rig("msg_1"); val lan = com.nexo.ble.OutboxLan.mac(A)
+        f.ready.add(lan); o.claim(lan, A); o.pump(); o.heard(lan, answer(f, lan, A, keyA))
+        assertEquals(1, f.sent.size)
+        o.claim(lan, A); f.clock += 600_000L; o.pump()
+        assertEquals(1, f.sent.size, "sin contestar el reto no recibe nada"); assertEquals(2, f.challenges.size)
+        o.heard(lan, answer(f, lan, A, keyA)); assertEquals(2, f.sent.size)
+    }
+
     // Seguridad 07-12: si leer la clave de pareja FALLA, no cuenta como «no es mi contacto» (sin reto): se pide el reto y sin respuesta
     // válida no sale nada
     @Test fun claveQueFalla_noSeSaltaElReto() {

@@ -272,9 +272,13 @@ private fun NexoBlePlugin.lanWatchWifi() {
 // F-69 (22-12): con la app cerrada y el proceso vivo, el Wi-Fi local sigue como el Bluetooth: las conexiones, el puerto y la marca se quedan (antes
 // se paraba todo y sin Bluetooth ni internet no llegaba nada, ni sonaba una llamada); solo se deja de buscar, que era para la app.
 internal fun NexoBlePlugin.lanAlCerrar() {
-    if (lanHub == null || appCtx == null) { lanStopAll(); return }
+    // otra ventana ya abierta (se reabrió antes de destruirse esta): el Wi-Fi local es suyo
+    if (lanHub == null || appCtx == null || NexoBlePlugin.live != null) { lanStopAll(); return }
     nsdDisc?.let { try { nsdManager?.stopServiceDiscovery(it) } catch (e: Exception) {} }
     nsdDisc = null; nsdResolveQueue.clear()
+    // el anuncio mDNS lleva la marca de ahora y sin la app nadie la rota: fuera (LanBeacon contesta con la suya, que sí rota)
+    nsdReg?.let { try { nsdManager?.unregisterService(it) } catch (e: Exception) {} }
+    nsdReg = null
 }
 private val cerradaLock = Any()
 /** Lo que llega por Wi-Fi con la app cerrada (como closedReceive por Bluetooth). false = la app no está cerrada: sigue como siempre. */
