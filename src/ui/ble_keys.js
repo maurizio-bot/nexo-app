@@ -14,7 +14,7 @@ import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
 import { isBlocked, msgWhileBlocked } from './bloqueo.js';
-import { rxTandaPunto } from './rx_disco.js'; // F-73
+import { rxTandaPunto, rxTandaEspera } from './rx_disco.js'; import { retGuarda, retSueltos } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
 
@@ -610,7 +610,7 @@ export const BLE_KEY_METHODS = {
     // lo que llegó con esa clave mientras estuvo rechazada; con OTRA clave aún sin aceptar no se suelta nada (podría ser de un impostor)
     var otra = _getBLEContacts().some(function(c) { return c.pendingKey && _normId(c.nexoId || c.deviceUUID) === nx; });
     var held = otra ? [] : (this._held || []).filter(function(h) { return h.nx === nx; });
-    if (held.length) { this._held = this._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); }
+    if (held.length) { this._held = this._held.filter(function(h) { return h.nx !== nx; }); held.forEach(function(h) { try { h.release(); } catch (e) {} }); retSueltos(this, nx); }
     if (this._kxWait && this._kxWait.get(nx)) this._kxGot(nx); else if (typeof this._avisar === 'function') this._avisar(nx, 'kx_listo', 0);
   },
   // S-7: la persona rechaza la clave que llegó por internet: se quita y no vuelve por internet ni por un kx cualquiera (sí al agregarlo de cerca)
@@ -676,12 +676,14 @@ export const BLE_KEY_METHODS = {
     }).catch(function() {});
   },
 
-  _quarantine(nexoId, release, id) {
+  // rec: lo mismo que hace release, para guardarlo en disco (F-73b, rx_retenidos.js)
+  _quarantine(nexoId, release, id, rec) {
     var nx = _normId(nexoId);
-    this._held = this._held || []; rxTandaPunto(this, id); // F-73: solo en memoria
+    this._held = this._held || []; rxTandaPunto(this, id); // F-73: solo en memoria, hasta que quede en disco
     // Un reintento del mismo mensaje no cuenta dos veces
     if (id && this._held.some(function(h) { return h.id === id && h.nx === nx; })) return;
     this._held.push({ nx: nx, release: release, id: id || null, ts: Date.now() });
+    rxTandaEspera(this, retGuarda(this, nx, id, rec).then(function() { return true; })); // sin sitio: como antes (rxTandaPunto)
     if (this._held.length > 50) (this._heldFuera || (this._heldFuera = new Set())).add((function(h) { return rxClave(h.nx, h.id); })(this._held.shift())); // S-29: sin ✓✓
     console.warn('[E2E] Mensaje de ' + nx + ' retenido: clave cambiada sin aceptar');
     _safeDispatchEvent('nexo:e2e:held', { nexoId: nx, count: this.heldCount(nx) });

@@ -101,9 +101,11 @@ export function rxTandaEspera(bi, p) { if (p) _tandas.forEach(function(t) { if (
 /** De id solo hay algo en memoria (retenido: su clave cambió): si la app muere, se pierde. */
 export function rxTandaPunto(bi, id) { if (id) _tandas.forEach(function(t) { if (t.bi === bi) t.puntos.add(id); }); }
 // k: de su autor (rxClave); sin ella, de quien sea
-function _retenido(bi, id, k) {
+// sinDisco: solo los que no están guardados en rx_retenidos.js (F-73b)
+function _retenido(bi, id, k, sinDisco) {
   if (!bi) return false;
-  var es = function(x) { return k ? x === k : x.slice(x.indexOf('|') + 1) === id; };
+  var disco = (sinDisco && bi._heldDisco) || new Set();
+  var es = function(x) { return !disco.has(x) && (k ? x === k : x.slice(x.indexOf('|') + 1) === id); };
   return (bi._held || []).some(function(h) { return es(rxClave(h.nx, h.id)); }) || Array.from(bi._heldFuera || []).some(es);
 }
 // Vueltas sin confirmar, por vía. En disco: el buzón de la app cerrada se da una sola vez por arranque, y en memoria nunca llegaba a la 3.ª
@@ -140,6 +142,21 @@ export function rxTandaCaja(bi, data) {
   var t = _abierta(bi, 'caja') || rxTandaIni(bi, 'caja');
   return data.entero === true ? _cuenta(t, data.content) : t; // F-37: un archivo que el nativo tenía entero (con su ✓✓): hasta tenerlo guardado no se confirma
 }
+// Envíos de la tanda a los que les faltan trozos, con menos de un día desde la primera vez que se dieron (en disco: la cuenta sigue al reabrir)
+var KEY_M = 'nexo_rx_medias', MEDIAS_MS = 24 * 3600 * 1000;
+function _medias(t) {
+  var v = {}, now = Date.now(), n = 0;
+  try { v = JSON.parse(localStorage.getItem(KEY_M)) || {}; } catch (e) {}
+  var s0 = JSON.stringify(v);
+  Object.keys(v).forEach(function(id) { if (!(now - v[id] < 3 * MEDIAS_MS)) delete v[id]; });
+  t.trozos.forEach(function(x, id) {
+    if (x.q || x.i.size >= x.n || t.atendidos.has(id) || t.fallidos.has(id)) { delete v[id]; return; }
+    if (!v[id]) v[id] = now;
+    if (now - v[id] < MEDIAS_MS) n++;
+  });
+  if (JSON.stringify(v) !== s0) { try { localStorage.setItem(KEY_M, JSON.stringify(v)); } catch (e) {} }
+  return n > 0;
+}
 async function _asentada(t) {
   var bi = t.bi;
   for (var ch = null; bi._payloadChain && ch !== bi._payloadChain;) { ch = bi._payloadChain; await ch; }
@@ -151,9 +168,11 @@ async function _asentada(t) {
   while (bi._rxDurable && bi._rxDurable.size) await Promise.all(Array.from(bi._rxDurable.values()));
   await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
   if ((bi._rxFallos || 0) !== t.fallos) return false; // el disco falló: nunca se confirma
+  // F-73b: medio envío en trozos (el resto no ha llegado) está solo en la memoria de la app: el nativo conserva su parte, como mucho un día
+  if (_medias(t)) return false;
   // Sin noticia de si algo se guardó, se vuelve a mirar en la próxima tanda; a la 3.ª se confirma, para que algo
   // que no va a llegar nunca no llene el disco del nativo (lleno, deja de recibir)
-  var solo = Array.from(t.puntos).some(function(id) { return _retenido(bi, id); }), una = bi._rxUna || (bi._rxUna = {});
+  var solo = Array.from(t.puntos).some(function(id) { return _retenido(bi, id, null, true); }), una = bi._rxUna || (bi._rxUna = {});
   if (!duda && !solo) { _vueltas(t.via, 0); return true; }
   // lo que solo está en memoria cuenta una vez por arranque: mientras la app vive, sigue ahí
   if (!duda && una[t.via]) return false;

@@ -546,8 +546,8 @@ export class BleAckSystem {
     if (this.ble && typeof this.ble._checkSender === 'function') return this.ble._checkSender(nexoId, r.senderKey, r.proto);
     return 'ok';
   }
-  _hold(nexoId, release, id) {
-    if (this.ble && typeof this.ble._quarantine === 'function') this.ble._quarantine(nexoId, release, id);
+  _hold(nexoId, release, id, rec) {
+    if (this.ble && typeof this.ble._quarantine === 'function') this.ble._quarantine(nexoId, release, id, rec);
   }
   // opts.dst: destino final (Jump) si deviceId es un puente
   sendWithRetry(deviceId, content, messageId, seq, opts) {
