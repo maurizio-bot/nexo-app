@@ -340,7 +340,7 @@ Calendario.prototype.respaldos = function(now) {
 // Resultado del buzón (cond. 3): bien → listo; mal → vuelve al reintento normal (espera creciente de texto) y queda en el diario
 // `sinSobre` (CAMBIOS (C) 843c17b): bien SIN sobre por el buzón (ya entregado, o el archivo siguió por el Wi-Fi local/internet en
 // vivo): devuelve también su hueco del cupo del contacto (antes ocupaba 1 de los SOBRES_MIN de los textos de E3 sin haber salido nada)
-Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
+Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre, sinRed) {
   var x = this.respFuera.get(id);
   if (!x) { // bien, pero tarde (ya contado como fallo)
     if (ok && this.resp.has(id) && this.resp.get(id).n > 0) { if (!this.resp.get(id).tipo && !sinSobre) this._respHecho(id, now); this.resp.delete(id); }
@@ -351,6 +351,7 @@ Calendario.prototype.respaldoResultado = function(id, ok, now, sinSobre) {
   if (!ok || sinSobre) { var s = this.salidas[x.nx], i = s ? s.lastIndexOf(x.fueraAt) : -1; if (i >= 0) s.splice(i, 1); }
   if (ok) { if (!x.tipo && !sinSobre) this._respHecho(id, now); return true; }
   x.n++;
+  if (sinRed && x.sal && x.sal.length) x.sal.pop(); // F-17 S2: sin internet o sin token no se publicó nada: no gasta el tope por hora
   // F-17 S2: el texto, con suelo y tope por hora (sus salidas de la última hora). El flujo de ARCHIVO sigue como estaba (aquí «fallo» es
   // «aún no hay otro camino»: se vuelve a mirar pronto para cambiar de camino en cuanto lo haya; no publica nada)
   x.respaldoAt = x.tipo ? now + Math.max(1, espera(CAL.BASE_TEXTO_MS, x.n, this.rnd()))
