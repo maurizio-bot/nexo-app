@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.
+- Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.
+- Respaldo Fénix: borrar a un contacto que lo guardaba ya no deja mensajes sin copia.
 </es-419>
 <it-IT>
-- I testi che dicevano ancora NEXO ora dicono Nexbeat, in tutte le lingue.
+- I video della galleria che pubblichi come stato escono senza posizione né modello del telefono.
+- Backup Fénix: eliminare un contatto che lo custodiva non lascia più messaggi senza copia.
 </it-IT>
 <en-US>
-- Texts that still said NEXO now say Nexbeat, in every language.
+- Gallery videos you post as a status no longer include your location or phone model.
+- Fénix backup: deleting a contact who kept it no longer leaves messages without a copy.
 </en-US>
 <pt-BR>
-- Os textos que ainda diziam NEXO agora dizem Nexbeat, em todos os idiomas.
+- Os vídeos da galeria que você publica como status saem sem a localização nem o modelo do celular.
+- Backup Fénix: apagar um contato que o guardava não deixa mais mensagens sem cópia.
 </pt-BR>
 <fr-FR>
-- Les textes qui disaient encore NEXO disent maintenant Nexbeat, dans toutes les langues.
+- Les vidéos de la galerie publiées en statut partent sans votre position ni le modèle du téléphone.
+- Sauvegarde Fénix : supprimer un contact qui la gardait ne laisse plus de messages sans copie.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3636 (22-12-2026)
+- Los textos que todavía decían NEXO ahora dicen Nexbeat, en todos los idiomas.
 
 ### APK 3632 (21-12-2026)
 - Sin cambios visibles: el diagnóstico ya no cuenta las copias del respaldo Fénix entre tus contactos como archivos a medias.

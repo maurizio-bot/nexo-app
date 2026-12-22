@@ -13,13 +13,18 @@
  * segmentos re-cifrados quedan escritos (archivo y su copia); mientras, ninguna llave anterior se suelta (fenix_archivo._fxPodar).
  * Se mezcla en Fenix.prototype (fenix.js) como fenix_rec.js.
  */
-import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha, _load } from './fenix_util.js';
+import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
+import { fxLeer } from './fenix_archivo.js';
 
 function _escribirOk(name, txt) {
   var pl = _plugin();
   if (!pl || typeof pl.saveToFile !== 'function') return Promise.resolve(false);
   return pl.saveToFile({ filename: name, content: txt }).then(function() { return true; }, function() { return false; });
 }
+
+var KV_MS = 30 * 86400000;
+// Huella corta de una llave (para apuntarla sin guardarla)
+function _idsLlave(ks) { return Promise.all((ks || []).map(function(k) { return _sha('NEXO-FENIX|llave|' + k).then(function(h) { return h.slice(0, 16); }); })); }
 
 export var fenixPurgaMixin = {
   // o.unido: el contacto se unió a su NEXO ID nuevo (reinstaló): lo que guardo de él se queda (puede necesitarlo para recuperar)
@@ -77,43 +82,53 @@ export var fenixPurgaMixin = {
     if (this._recifrando) return false;
     this._recifrando = true;
     try {
-      var keys = await this._segKeys(), cur = keys[0], viejas = keys.slice(1), hechos = 0, med = [];
+      var keys = await this._segKeys(), cur = keys[0], viejas = keys.slice(1), hechos = 0, med = [], muertos = [], todo = true;
+      var ids = await _idsLlave((s.oldKs || []).filter(function(k) { return /^[0-9a-f]{64}$/.test(k || ''); })); // (mismo orden que viejas)
       var enc = await _subtle().importKey('raw', _unhex(s.k), 'AES-GCM', false, ['encrypt']);
       var segs = (M && M.segs) || [];
       for (var i = 0; i < segs.length; i++) {
-        var g = segs[i], blob = g.med ? await _load(g.ref) : g.blob;
+        var g = segs[i], lee = g.med ? await fxLeer(g.ref) : null, blob = lee ? (lee.ok ? lee.content : null) : g.blob;
+        // No se pudo leer ≠ no está: se reintenta (segPend) hasta 5 vueltas; después no frena a los demás y su llave queda apuntada (30 días)
+        if (lee && !lee.ok) { g.noLee = (g.noLee || 0) + 1; if (g.noLee < 5) todo = false; else this._apuntaKv(g, ids); continue; }
         if (!blob) continue;
+        if (g.noLee) delete g.noLee;
         var raw = _unb64(blob), aad = _aad(me, 'seg:' + g.id);
-        var vigente = false;
-        try { await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: aad }, cur, raw.subarray(12)); vigente = true; } catch (e) { /* no es de la vigente */ }
+        var vigente = false, ajeno = false;
+        try { await _subtle().decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: aad }, cur, raw.subarray(12)); vigente = true; } catch (e) { ajeno = !e || e.name !== 'OperationError'; } // (OperationError: no es de la vigente)
         if (vigente) {
           // 14-12 (CAMBIOS de la revisora): un medio ya re-cifrado cuyo msgs no llegó a guardarse (la app murió entre su archivo y
           // _fxGuardarConCopia) queda con su bh viejo y los guardianes con ok = true: nadie les reenviaría la copia nueva y se quedarían con
           // la de la llave vieja. Como segPend sigue hasta guardar msgs, esta vuelta lo repara: bh del archivo y a reenviar
           if (g.med) {
             var bhA = await _sha(blob);
-            if (bhA !== g.bh) { g.bh = bhA; g.size = blob.length; hechos++; Object.keys(g.holders || {}).forEach(function(h) { g.holders[h].ok = false; }); }
+            if (bhA !== g.bh) { g.bh = bhA; g.size = blob.length; hechos++; self._segVieja(g, ids); }
           }
           continue;
         }
-        var plain;
-        try { plain = await this._segOpen(viejas, blob, g.id); } catch (e) { console.warn('[FENIX] Segmento ' + g.id + ': no abre con ninguna llave; no se re-cifra'); continue; }
+        var plain = null, con = -1;
+        for (var v = 0; v < viejas.length && con < 0; v++) {
+          try { plain = await this._segOpen([viejas[v]], blob, g.id); con = v; } catch (e) { if (!e || e.name !== 'OperationError') ajeno = true; }
+        }
+        // Sin llave que lo abra: nunca se recuperaría con él. Fuera, y lo suyo se respalda otra vez con el historial (_segRehacer)
+        if (con < 0) { if (!ajeno && _isNx(me)) muertos.push(g); console.warn('[FENIX] Segmento ' + g.id + ': no abre con ninguna llave; no se re-cifra'); continue; }
+        var de = (await _sha(blob)) === g.bh ? [ids[con]] : ids; // (otra huella: el guardián puede tener uno aún más viejo)
         var iv = _rand(12), ct = new Uint8Array(await _subtle().encrypt({ name: 'AES-GCM', iv: iv, additionalData: aad }, enc, _utf8(JSON.stringify(plain))));
         var nb = new Uint8Array(12 + ct.length); nb.set(iv); nb.set(ct, 12);
         var b64 = _b64(nb), bh = await _sha(b64);
-        if (g.med) { med.push({ g: g, b64: b64, bh: bh }); continue; }
+        if (g.med) { med.push({ g: g, b64: b64, bh: bh, ids: de }); continue; }
         g.blob = b64; g.bh = bh; hechos++;
-        Object.keys(g.holders || {}).forEach(function(h) { g.holders[h].ok = false; }); // los que lo guardan reciben el nuevo
+        self._segVieja(g, de); // los que lo guardan reciben el nuevo
       }
       // Los medios, en su archivo (el viejo y el nuevo abren mientras segPend: la llave vieja sigue)
-      var todo = true;
       for (var j = 0; j < med.length; j++) {
         if (!(await _escribirOk(med[j].g.ref, med[j].b64))) { todo = false; continue; }
         med[j].g.bh = med[j].bh; med[j].g.size = med[j].b64.length; hechos++;
-        Object.keys(med[j].g.holders || {}).forEach(function(h) { med[j].g.holders[h].ok = false; });
+        self._segVieja(med[j].g, med[j].ids);
       }
+      if (muertos.length) this._segMuertos(muertos);
       // Solo con los segmentos escritos (archivo Y su copia) se suelta la llave vieja; si la app muere antes, al volver siguen abriendo
       if (M && !(await this._fxGuardarConCopia('msgs'))) { console.warn('[FENIX] Re-cifrado de segmentos: no se pudo guardar; conservo las llaves anteriores y reintento'); return false; }
+      muertos.forEach(function(g) { if (g.med && g.ref) _del(g.ref); }); // (ya apuntado en el disco lo que hay que rehacer)
       if (!todo) return false;
       if (this.resetMark && this.resetMark()) return true; // recién recuperada: aún vuelven segmentos de los guardianes (se queda segPend)
       s.segPend = false;
@@ -121,5 +136,112 @@ export var fenixPurgaMixin = {
       await self._saveState();
       return true;
     } finally { this._recifrando = false; }
+  },
+
+  // S-15c: g cambió de llave aquí, pero quien lo guarda puede seguir con el de antes: se apunta en g.kv con qué llave (su huella, no la
+  // llave; '*' = no se sabe cuál, cualquiera de las anteriores). Mientras quede apuntada, esa llave no se suelta (_fxNecesarias): borrar a
+  // dos guardianes seguidos dejaba a los que quedan con segmentos de hace dos épocas y la cuenta traía solo la anterior. Va en el segmento y no
+  // en cada guardián: ok = false no quiere decir que no tenga nada (falló la prueba o se perdió el aviso de entrega). Se borra cuando todos
+  // los que lo guardan tienen el de ahora (_fxSoltar) o a los 30 días. Es la regla de P-18: «mientras quede un segmento cifrado con ella»
+  _segVieja(g, ids) {
+    var hs = Object.keys(g.holders || {});
+    if (hs.length) this._apuntaKv(g, ids);
+    hs.forEach(function(nx) { g.holders[nx].ok = false; });
+  },
+  _apuntaKv(g, ids) {
+    if (g.kv && Date.now() - (g.kvAt || 0) >= KV_MS) { delete g.kv; delete g.kvAt; } // lo vencido no arrastra a las llaves nuevas
+    g.kv = (g.kv || []).concat(ids).filter(function(x, i, a) { return x && a.indexOf(x) === i; }).slice(-9); g.kvAt = g.kvAt || Date.now();
+  },
+  // El guardián me lo devolvió: lo tiene, y si es el de ahora no hay que mandárselo
+  _segVuelve(g, from, bh) {
+    var ok = bh === g.bh;
+    g.holders[from] = { at: Date.now(), ok: ok, proofAt: Date.now() };
+    if (!ok) this._apuntaKv(g, ['*']);
+  },
+  // De las llaves anteriores `ks`, las que aún pueden abrir algo que guarda un guardián
+  async _fxNecesarias(ks) {
+    var usa = {}, hay = false, now = Date.now();
+    ((this.msgs && this.msgs.segs) || []).forEach(function(g) { if (g.kv && now - (g.kvAt || 0) < KV_MS) g.kv.forEach(function(x) { usa[x] = hay = true; }); });
+    if (!hay || !ks || !ks.length) return [];
+    if (usa['*']) return ks.slice();
+    var ids = await _idsLlave(ks);
+    return ks.filter(function(k, i) { return usa[ids[i]]; });
+  },
+  // Al cargar lo de una versión de antes (sin g.kv), una vez: lo que falta por entregar puede estar con cualquier llave anterior, y se
+  // revisan todos los segmentos (segPend) por si alguno ya no abre
+  _fxMigrarKv() {
+    var M = this.msgs, s = this.state;
+    if (!M || !s || M.kvM || (this.roto && (this.roto.msgs || this.roto.state))) return;
+    M.kvM = 1;
+    (M.segs || []).forEach(function(g) { if (!g.kv && Object.keys(g.holders || {}).some(function(nx) { return !g.holders[nx].ok; })) { g.kv = ['*']; g.kvAt = Date.now(); } });
+    if ((M.segs || []).length) s.segPend = true;
+  },
+  // Cada vuelta: en cuanto los guardianes tienen lo re-cifrado, las llaves de más salen del estado, de su archivo y de la cuenta (copia nueva)
+  async _fxSoltar() {
+    var s = this.state;
+    if (!s || s.segPend || (this.roto && this.roto.msgs)) return;
+    ((this.msgs && this.msgs.segs) || []).forEach(function(g) {
+      var hs = Object.keys(g.holders || {});
+      if (g.kv && hs.length && hs.every(function(nx) { return g.holders[nx].ok; })) { delete g.kv; delete g.kvAt; }
+    });
+    var viejas = (s.oldKs || []).slice(1);
+    if (viejas.length && (await this._fxNecesarias(viejas)).length < viejas.length) await this._saveState();
+    if ((s.accKs || 0) > Math.max(1, (s.oldKs || []).length) && s.accHash) { s.accHash = null; await this._saveState(); }
+  },
+
+  // S-15c: segmentos que no abren con ninguna llave (versiones de antes de P-18 soltaban la suya). Sus mensajes no volverían a respaldarse
+  // (lastTs ya pasó por ellos): se apunta desde cuándo rehacer (M.rehacer) y qué medios (medDone lleva la hora de su segmento)
+  _segMuertos(muertos) {
+    var M = this.msgs, desde = Infinity;
+    muertos.forEach(function(g) {
+      if (g.med) {
+        Object.keys(M.medDone || {}).forEach(function(id) { if (M.medDone[id] === g.ts) { delete M.medDone[id]; (M.rehMed = M.rehMed || {})[id] = 1; } });
+        return;
+      }
+      // Lo suyo es posterior al segmento de antes (con un día de margen; lo que ya esté en otro no se repite)
+      var prev = M.segs.reduce(function(a, x) { return !x.med && x.ts < g.ts - 60000 ? Math.max(a, x.ts) : a; }, 0);
+      desde = Math.min(desde, Math.max(0, prev - 86400000));
+    });
+    M.segs = M.segs.filter(function(g) { return muertos.indexOf(g) < 0; });
+    if (desde < Infinity) M.rehacer = { a: M.rehacer ? Math.min(M.rehacer.a, desde) : desde, at: Date.now() };
+    if (M.rehacer || M.rehMed) M.checkedAt = 0;
+    console.warn('[FENIX] ' + muertos.length + ' segmento(s) ya no abren con ninguna llave: respaldo otra vez lo suyo con el historial de este teléfono');
+  },
+  // Lo ya respaldado antes (hasta lastTs) que no está en ningún segmento que abra → segmentos nuevos, con su hora (al límite msgsMax sale lo
+  // más antiguo). Si un chat no se pudo leer entero, queda pendiente para la próxima (30 días como mucho)
+  async _segRehacer() {
+    var M = this.msgs, self = this, now = Date.now();
+    if (!M || !M.rehacer || !this.state || this.state.segPend || typeof window.vaultLoadMessages !== 'function' || now - (M.rehacer.visto || 0) < this.cfg.rebuildMs) return;
+    M.rehacer.visto = now;
+    var keys = await this._segKeys(), ya = {}, recent = {}, since = Math.max(0, (M.lastTs || 0) - 600000), faltan = [], entero = true, i;
+    (M.recent || []).forEach(function(id) { recent[id] = true; });
+    for (i = 0; i < M.segs.length; i++) {
+      if (M.segs[i].med) continue;
+      try { (await this._segOpen(keys, M.segs[i].blob, M.segs[i].id)).items.forEach(function(x) { if (x && x.m) ya[x.m.msgId] = true; }); } catch (e) { /* lo verá _segRecifrar */ }
+    }
+    var contacts = this._contacts();
+    for (i = 0; i < contacts.length; i++) {
+      var cnx = _nid(contacts[i].nexoId || contacts[i].deviceUUID);
+      if (!_isNx(cnx)) continue;
+      var list = await window.vaultLoadMessages(cnx);
+      if (list._nxPend) entero = false;
+      list.forEach(function(m) {
+        var ts = m.timestamp || 0;
+        if (!m.msgId || ya[m.msgId] || ts < M.rehacer.a || (ts > since && !recent[m.msgId]) || (!m.content && !m.text && !m.attachmentType)) return; // (lo nuevo, en _msgTick)
+        ya[m.msgId] = true; faltan.push({ c: cnx, m: self._slim(m) });
+      });
+    }
+    faltan.sort(function(a, b) { return b.m.timestamp - a.m.timestamp; }); // de lo más nuevo a lo más viejo, sin pasar de lo que cabe
+    var part = [], size = 2, total = 0, n = 0, antes = M.lastSegAt;
+    for (i = 0; i <= faltan.length; i++) {
+      var len = i < faltan.length ? JSON.stringify(faltan[i]).length + 1 : 0;
+      if (part.length && (!len || size + len >= this.cfg.segBytes)) { await this._newSeg(part.reverse(), Math.min(now, part[part.length - 1].m.timestamp) || now); n += part.length; total += size; part = []; size = 2; }
+      if (!len || total > this.cfg.msgsMax * 0.7) break;
+      part.push(faltan[i]); size += len;
+    }
+    M.lastSegAt = antes;
+    if (entero || now - M.rehacer.at > 30 * 86400000) delete M.rehacer;
+    await this._saveMsgs();
+    console.log('[FENIX] Respaldo rehecho: ' + n + ' mensaje(s) que habían quedado sin copia' + (entero ? '' : ' (falta un chat que no se pudo leer entero: lo reintento)'));
   },
 };
