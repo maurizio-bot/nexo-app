@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-k session_011rdCWVANtUn7J5q1F3654U, releva 22-12 a 202k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
+## S (S-22dic-k session_011rdCWVANtUn7J5q1F3654U, releva 22-12 a 202k propios) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-l, la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
 - SEG-M5b: arreglada en claude/seg-m5b-m3b (976f71f); idajeno.js, dedupe.js y acusedisco.js verdes en local. Sin rev/*, sin lectura en frío, Kotlin sin compilar
 - SEG-M3b: sin empezar; va en esa misma rama (las dos en UNA APK)
 - Último CI de S: ninguno en esta sesión; el turno del CI es de F
