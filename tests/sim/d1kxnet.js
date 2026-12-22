@@ -248,6 +248,28 @@ const { importSrc } = require('./srcmod');
   const cRe = cR();
   bleR._noteSenderKey(SID, pkS); bleR._noteNetKey(SID, pkS);
   ok('S5_rechazar_quita_la_llave_y_no_vuelve', reC.length === 1 && cRe.rejectedKey === pkS && !cRe.netHold && !cR().publicKey, 'botones=' + reC.length + ' ' + JSON.stringify(cR()));
+  // S5b: una tarjeta (de grupo o compartida) tampoco trae de vuelta la rechazada; «Aceptar y enviar» deshace un rechazo por error y suelta lo retenido
+  const { BLE_CONTACT_METHODS } = await importSrc('ui/ble_contacts.js');
+  const addSh = Object.assign({}, BLE_CONTACT_METHODS, bleR, { localNexoId: RID, _markPeerLost() {}, renderContactsList() {} });
+  try { addSh.addSharedContacts([{ nexoId: SID, name: 'S', publicKey: pkS }], 'nx5r0000zz', { quiet: true }); } catch (e) { r.s5b_err = String(e && e.message); }
+  ok('S5b_tarjeta_no_trae_la_rechazada', !cR().publicKey, JSON.stringify(cR()));
+  let soltados = 0; bleR._held = [{ nx: SID, release() { soltados++; } }]; avisos.length = 0;
+  const bU = pinta(SID), acU = bU ? botones(bU, 'e2e-accept') : [];
+  if (acU[0]) acU[0].onclick({ stopPropagation() {} });
+  ok('S5c_rechazo_se_deshace', acU.length === 1 && cR().publicKey === pkS && cR().pkHearsay === 1 && !cR().netHold && !cR().rejectedKey && soltados === 1 && avisos.length > 0, 'botones=' + acU.length + ' soltados=' + soltados + ' ' + JSON.stringify(cR()));
+  // S6: el aviso dice que la clave no está verificada (llega sin su paquete del protocolo 2: salía «usa una versión vieja»)
+  await enEspera();
+  ok('S6_aviso_dice_sin_verificar', /llegó por internet, SIN verificar/.test((pinta(SID) || {}).textContent || ''), String((ban && ban.textContent) || '').slice(0, 120));
+  // S7: ni mi boleto del toque, ni mi llave de presencia, ni mi dirección Tor van a una clave en espera; aceptada, sí. Tampoco la reparto en tarjetas
+  const { netWake } = await importSrc('net/net_wake.js'), { netPres } = await importSrc('net/net_pres.js'), NL = await importSrc('net/net_link.js');
+  const nl = Object.assign(Object.create(NL.NetLink.prototype), { state: {}, fcmToken: 's1.' + 'Q'.repeat(60), tor: { ready: true, onion: 'x.onion', port: 1 }, _ownHealthy: () => false, _repH: () => null, _noAbren: () => [], myReads: () => [], _readsVersion: () => 0, _saveState() {}, me: () => RID });
+  void netWake; void netPres;
+  const sale = () => { const b1 = {}; nl._helloFields(b1, SID); nl._presFields(SID, b1, true); return b1; };
+  const b7 = sale(); bleR.acceptNetKey(SID); const b7b = sale();
+  ok('S7_saludo_sin_credenciales', !b7.f && !b7.pk && !b7.o && !!b7b.f && !!b7b.pk && !!b7b.o, JSON.stringify([!!b7.f, !!b7.pk, !!b7.o, !!b7b.f, !!b7b.pk, !!b7b.o]));
+  await enEspera(); VC.vaultSaveContacts(contactos);
+  const GU = await importSrc('ui/groups_ui.js');
+  ok('S7b_no_se_reparte_en_tarjetas', GU.memberCards({ members: [SID] }).length === 0);
   delete global.document;
   // S4: en espera, la vuelta de reenvío no intenta nada (sale por el hecho: aceptar)
   await enEspera();
