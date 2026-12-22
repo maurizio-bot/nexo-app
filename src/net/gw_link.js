@@ -99,6 +99,11 @@ function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, ''
 function _today() { return new Date().toISOString().substring(0, 10); }
 function _disabled() { return typeof window !== 'undefined' && window.NEXO_GW === false; }
 
+// F-20: id de un EVENT que sube (para contestarle «no» sin subirlo); '' si no es un EVENT con id de 64 hex o es demasiado grande
+function _evId(str) {
+  if (typeof str !== 'string' || str.length > SRV_UP_MAX) return '';
+  try { var m = JSON.parse(str); return Array.isArray(m) && m[0] === 'EVENT' && m[1] && typeof m[1].id === 'string' && /^[0-9a-f]{64}$/.test(m[1].id) ? m[1].id : ''; } catch (e) { return ''; }
+}
 // ¿Este frame NIP-01 puede subir por el puente? (lo que A le pide al relé a través de B)
 export function gwAllowUp(str) {
   if (typeof str !== 'string' || str.length > SRV_UP_MAX) return '';
@@ -767,7 +772,14 @@ export class GwLink {
     if (!this._sameLink(s.dev, dev)) { this.stats.rejected++; return; } // T-G1: por la sesión solo habla su enlace
     s.dev = dev; s.rxAt = Date.now();
     var kind = gwAllowUp(p.d);
-    if (!kind) { this.stats.rejected++; return; }
+    if (!kind) {
+      this.stats.rejected++;
+      // F-20: lo que el puente NO admite (p. ej. el aviso de presencia, kind 30078) sigue sin subir, pero se CONTESTA como un relé
+      // («no»): antes se tiraba callado y el prestado esperaba 12 s, daba la sesión por muerta y la reabría con cada reintento
+      var nid = _evId(p.d);
+      if (nid) this._tx(s.dev, { op: 'e', s: s.sid, d: JSON.stringify(['OK', nid, false, 'invalid: no admitido por el puente (solo mensajes y archivos)']) });
+      return;
+    }
     if (kind === 'REQ' && p.b === 1) { s.wd = true; this._bulkMark(s, p.d); } // lo pide «por Wi-Fi Direct»: ahora sí puede
     else if (kind === 'CLOSE' && s.bulk.size) { try { this._bulkEnd(s, JSON.parse(p.d)[1], true); } catch (e) {} }
     // 3323: quien no me ha ayudado solo pasa textos (ni trozos de archivo ni eventos grandes)
