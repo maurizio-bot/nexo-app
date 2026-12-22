@@ -6,6 +6,10 @@
 //              se queda esperando (cancelar) y con ese contacto no se vuelve a probar en un rato (el segundo va directo en trozos).
 //  mtu23       COLA 13: enlace a MTU 23 (Vivo Y03, Katy): también el chico (15 KB) va por el canal (en trozos de 20 B tardaría mucho).
 //  cortado     M10d: el canal se corta al 60 % ya mandando: se reintenta al momento y sale SOLO lo que faltaba (quien recibe guardó lo que llegó).
+// F-6 (22-12), por qué una foto acababa yendo por el camino lento (GATT) teniendo los dos el canal rápido:
+//  dos_seguidas  dos archivos a la vez: el segundo espera su turno en el canal (antes iba en trozos).
+//  cruzadas      los dos se mandan uno a la vez: los dos van por el canal (antes «ocupado» = trozos y 10 min sin canal con ese contacto).
+//  bt_apagado    la app se abrió con el Bluetooth apagado (o sin permiso) y luego se encendió: el canal vale (antes, no en toda la sesión).
 //  otro_no     el otro no lo tiene (no lo anuncia): ni se ofrece; en trozos como siempre.
 // 3289 (dueño 23-11: «ok solo si me aseguras que es más rápido»), los dos con Wi-Fi Direct Y canal rápido:
 //  sin_medidas   sin medidas de hoy → Wi-Fi Direct primero (decisión del 12-11).
@@ -52,6 +56,7 @@ async function caso(nombre, pA, pB) {
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, pA)), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, pB));
   radio.add(nA); radio.add(nB); nA.load(); nB.load();
   const [A, B] = await Promise.all([boot('A', nA), boot('B', nB)]);
+  nA.opts.l2Apagado = nB.opts.l2Apagado = false; // (bt_apagado: aquí la persona enciende el Bluetooth)
   A.win.bleInterface.togglePanel();
   let add = null;
   for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = A.win.document.querySelector('#ble-new-device > div button'); if (!add && !A.win.bleInterface.isScanning) click(A.win, A.win.document.getElementById('ble-scan-btn')); }
@@ -77,6 +82,24 @@ async function caso(nombre, pA, pB) {
   const statusA = (mid) => { const s = A.win.document.querySelector('.message[data-msg-id="' + mid + '"] .msg-status'); return s ? s.className.replace('msg-status status-', '') : null; };
   const r = { caso: nombre, A_lo_tiene: l2A.supported(), B_lo_anuncia: l2A.peers.has(nxB) };
   const mal = [], chk = (k, v) => { if (!v) mal.push(k); };
+  if (nombre === 'dos_seguidas' || nombre === 'cruzadas') {
+    const cruz = nombre === 'cruzadas';
+    if (cruz) { click(B.win, B.win.document.querySelector('#main-contacts-list .ble-contact-row')); await sleep(500); }
+    const f1 = bytes(400000, 13), f2 = bytes(400000, 29), hasEn = async (p, n, id, b64) => (await p.win.vaultLoadMessages(id)).some((m) => m.attachmentPayload === b64 || (m.attachmentRef && n.files.get(m.attachmentRef) === b64));
+    const t1 = f1.toString('base64'), t2 = f2.toString('base64'), O = cruz ? B : A;
+    await Promise.all([pickFile(A, new A.win.File([f1], 'uno.bin', { type: 'application/octet-stream' })), cruz ? pickFile(B, new B.win.File([f2], 'dos.bin', { type: 'application/octet-stream' })) : sleep(400).then(() => pickFile(O, new O.win.File([f2], 'dos.bin', { type: 'application/octet-stream' })))]);
+    r.uno_s = await waitFor(() => has(t1), 120000); r.dos_s = await waitFor(() => (cruz ? hasEn(A, nA, idB, t2) : has(t2)), 120000);
+    r.por_canal = [nA.stats.l2pSends || 0, nB.stats.l2pSends || 0];
+    const ids = [].concat(await A.win.vaultLoadMessages(idB), await B.win.vaultLoadMessages(idA)).filter((m) => m.attachmentType).map((m) => m.msgId);
+    r.trozos = Array.from(new Set(ids)).reduce((n, id) => n + chunksOf(id), 0);
+    chk('llegan_los_dos', r.uno_s !== null && r.dos_s !== null);
+    chk('los_dos_por_el_canal', r.trozos === 0 && (cruz ? r.por_canal[0] === 1 && r.por_canal[1] === 1 : r.por_canal[0] === 2));
+    chk('nadie_castigado', !Object.keys(l2A.failUntil).length && !Object.keys(l2B.failUntil).length);
+    r.diag = logs.filter((l) => /\[L2\]/.test(l)).map((l) => l.replace(/ (log|warn): /, ' ').substring(0, 150)).slice(0, 10);
+    r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
+    try { A.win.close(); B.win.close(); } catch (e) {}
+    return r;
+  }
   const x1 = await send(nombre === 'mtu23' ? 15000 : 400000, 13, 'mediano.bin');
   r.mediano_llega_s = x1.s; r.mediano_trozos = chunksOf(x1.id); r.ofertas = offers();
   r.por_canal_A = nA.stats.l2pSends || 0; r.canales_abiertos_B = nB.stats.l2pHosts || 0;
@@ -90,6 +113,9 @@ async function caso(nombre, pA, pB) {
     if (nombre === 'mide_mas') chk('va_por_el_canal_rapido', porL2 && r.mediano_trozos === 0);
     else if (nombre === 'mide_mas_falla') chk('falla_el_canal_y_va_por_wifi_direct', r.ofertas === 1 && porWd && r.mediano_trozos === 0);
     else chk('va_por_wifi_direct', porWd && r.ofertas === 0);
+  } else if (nombre === 'bt_apagado') {
+    chk('los_dos_lo_tienen', l2A.supported() && l2B.supported() && l2A.peers.has(nxB));
+    chk('fue_por_el_canal', r.por_canal_A === 1 && r.mediano_trozos === 0);
   } else if (nombre === 'rapido') {
     chk('los_dos_lo_tienen', r.A_lo_tiene && r.B_lo_anuncia);
     chk('fue_por_el_canal', r.por_canal_A === 1 && r.mediano_trozos === 0);
@@ -130,6 +156,7 @@ async function caso(nombre, pA, pB) {
 (async () => {
   const WD = { wifiDirect: true };
   const casos = [['rapido', {}, {}], ['cortado', { l2CutAt: 0.6 }, {}], ['mtu23', { mtu23After: true }, {}], ['canal_falla', { l2pFail: true }, {}], ['otro_no', {}, { noL2Payload: true }],
+    ['dos_seguidas', {}, {}], ['cruzadas', {}, {}], ['bt_apagado', { l2Apagado: true }, { l2Apagado: true }],
     ['sin_medidas', WD, WD], ['mide_mas', Object.assign({ medidas: [800, 100] }, WD), WD], ['mide_menos', Object.assign({ medidas: [100, 800] }, WD), WD],
     ['mide_mas_falla', Object.assign({ medidas: [800, 100], l2pFail: true }, WD), WD]].filter((c) => !solo || c[0] === solo);
   const res = [];

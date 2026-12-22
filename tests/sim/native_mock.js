@@ -2002,7 +2002,7 @@ class NativePhone {
       // Kotlin 3277 pipState: la verdad sobre la miniatura (self.pipNow: true/false; sin definir = nativo sin esa respuesta, como antes)
       pipState: wrap('pipState', (c) => c.resolve(typeof self.pipNow === 'boolean' ? { pip: self.pipNow, wanted: self.pipVideo === true } : {})),
       ringback: wrap('ringback', (c, a) => { self.ringbackOn = a.on === true; (self.ringbackLog = self.ringbackLog || []).push(a.on === true); c.resolve({ on: a.on === true }); }),
-      l2Info: wrap('l2Info', (c) => c.resolve({ ok: !self.opts.noL2, sdk: self.opts.noL2 ? 28 : 33, payload: !self.opts.noL2 && !self.opts.noL2Payload })),
+      l2Info: wrap('l2Info', (c) => c.resolve({ ok: !self.opts.noL2 && !self.opts.l2Apagado /* como el Kotlin: con el Bluetooth apagado o sin permiso, no */, sdk: self.opts.noL2 ? 28 : 33, payload: !self.opts.noL2 && !self.opts.noL2Payload })),
       bigServeL2: wrap('bigServeL2', (c, a) => {
         if (self.opts.noL2) return c.reject('L2CAP no disponible (Android 10+ y Bluetooth activo)', 'L2_NONE');
         if (!a.id || String(a.token || '').length < 16) return c.reject('id y token requeridos');
