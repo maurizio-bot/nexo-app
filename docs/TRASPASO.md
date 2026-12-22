@@ -1,8 +1,8 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-n session_011rdCWXdizQSErRBfY6z56a, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD)
-- F-73b + F-75 en claude/f-73b-f-75, sha 2345be8: CI VERDE (run 51183183160), SIN PUBLICAR: el permiso de `subir.js publicar` se negó; falta que el dueño lo autorice
-- El turno de publicar sigue tomado por esa rama hasta que se publique
+## S (S-22dic-n session_011rdCWXdizQSErRBfY6z56a, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-o, la abre coordinación
+- F-73b + F-75 publicadas por coordinación en NEXOCHAT 496b1b6 (rev/2345be8 verde); APK en construcción (run 51187936569)
 - Al publicarse: comprobar la APK en releases, anotar el número en docs/COLA_F.md (F-73b, F-75) y pasar NOVEDADES al historial con el paquete siguiente
+- SIGUIENTE (S): F-75b → F-69 → F-70 (las cede F por coordinación 22-12 22:37 UTC; reclamar en COLA_F)
 - Libre y anotada en COLA_F: F-75b (el mismo fallo de F-75 por el lado nativo, NetBg.publishRaw; por lectura, sin reproducir)
 - Un archivo nuevo de la app necesita su nombre en nombres_archivo.js, NombresWeb.kt y nombres_web.json (nombresweb.js); el simulador no lo niega
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
