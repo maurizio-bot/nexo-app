@@ -524,7 +524,7 @@ export class Calls {
     self.stats = { sent: 0, got: 0, bad: 0 }; // por llamada (el diagnóstico de cada una)
     self._set({ state: 'active', startedAt: c.startedAt });
     if (self.ble && typeof self.ble._holdOthers === 'function') { try { self.ble._holdOthers(self); } catch (e) {} } // #222: la otra llamada, en espera sola
-    if (self.lane === 1) _telecom('active');  // parte 2: la saliente por Telecom pasa a activa (la entrante no pasa por aquí: no-op)
+    if (self.lane === 1) _telecom('active', { to: c.nx });  // parte 2: la saliente por Telecom pasa a activa (la entrante no pasa por aquí: no-op)
     console.log('[CALL] En llamada con ' + c.nx + ' (' + c.id + ')');
     if (c.video && self.lane === 1) _pipActive(true); // videollamada → habilitar la miniatura (PiP) al irse de la app
     if (!c.media) self._makeMedia(c);
@@ -812,7 +812,7 @@ export class Calls {
   _finish(reason, notifyPeer) {
     var self = this, c = self.call;
     if (!c) return;
-    if (self.lane === 1) _telecom('end');  // parte 2 (#220: la segunda llamada no pasa por Telecom): cerrar la llamada Telecom saliente (idempotente; no-op si no había)
+    if (self.lane === 1) _telecom('end', { to: c.nx });  // parte 2 (#220: la segunda llamada no pasa por Telecom): cerrar la llamada Telecom saliente (idempotente; no-op si no había)
     self._markDead(c.id);
     try { if (self.ble && self.ble.calidad) self.ble.calidad.llamadaFin(c.nx); } catch (eQ) {}
     self._dropOffer(c.offerMid);

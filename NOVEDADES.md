@@ -14,28 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».
-- Si ocultas el texto de un chat o usas el bloqueo de la app, el aviso sigue sin mostrarlo.
+- Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.
+- Si estás en una llamada con la app en segundo plano, la segunda llamada o videollamada llega con «Contestar» y «Rechazar».
+- En una videollamada por internet se logra más veces la conexión directa; si no se puede, las imágenes llegan más seguidas.
 </es-419>
 <it-IT>
-- Con l'app chiusa o inattiva, l'avviso mostra il testo del messaggio, non solo «Nuovo messaggio».
-- Se nascondi il testo di una chat o usi il blocco dell'app, l'avviso continua a non mostrarlo.
+- Con l'app chiusa, se ti chiamano in due, squillano entrambe: rispondi a quella che vuoi e l'altra continua a squillare.
+- Se sei in chiamata con l'app in background, la seconda chiamata o videochiamata arriva con «Rispondi» e «Rifiuta».
+- Nelle videochiamate via internet la connessione diretta riesce più spesso; se non è possibile, le immagini arrivano più spesso.
 </it-IT>
 <en-US>
-- With the app closed or asleep, the notification now shows the message text, not just “New message”.
-- If you hide a chat’s text or use app lock, the notification still won’t show it.
+- With the app closed, if two people call you, both calls ring: answer the one you want and the other keeps ringing.
+- If you’re on a call with the app in the background, a second call or video call shows “Answer” and “Decline”.
+- Internet video calls get a direct connection more often; when that isn’t possible, images arrive more often.
 </en-US>
 <pt-BR>
-- Com o app fechado ou inativo, o aviso já mostra o texto da mensagem, não só «Nova mensagem».
-- Se você oculta o texto de uma conversa ou usa o bloqueio do app, o aviso continua sem mostrá-lo.
+- Com o app fechado, se duas pessoas ligarem, as duas chamadas tocam: atenda a que quiser e a outra continua tocando.
+- Se você está em chamada com o app em segundo plano, a segunda chamada ou videochamada chega com «Atender» e «Recusar».
+- Na videochamada pela internet, a conexão direta funciona mais vezes; se não for possível, as imagens chegam com mais frequência.
 </pt-BR>
 <fr-FR>
-- App fermée ou en veille, la notification affiche le texte du message, plus seulement « Nouveau message ».
-- Si vous masquez le texte d'un chat ou verrouillez l'app, la notification ne l'affiche toujours pas.
+- App fermée, si deux personnes vous appellent, les deux appels sonnent : répondez à celui de votre choix, l'autre continue de sonner.
+- Si vous êtes en appel avec l'app en arrière-plan, le deuxième appel (audio ou vidéo) arrive avec « Répondre » et « Refuser ».
+- En appel vidéo par internet, la connexion directe réussit plus souvent ; sinon, les images arrivent plus souvent.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3690 (22-12-2026)
+- Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».
+- Si ocultas el texto de un chat o usas el bloqueo de la app, el aviso sigue sin mostrarlo.
 
 ### APK 3688 (22-12-2026)
 - Más seguridad en tus mensajes, en los grupos y al recuperar tu cuenta.

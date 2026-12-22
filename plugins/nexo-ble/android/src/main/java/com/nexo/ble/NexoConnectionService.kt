@@ -21,6 +21,8 @@ class NexoConnectionService : ConnectionService() {
         val name = inner?.getString(CallTelecom.EX_NAME) ?: "Nexbeat"
         val video = inner?.getBoolean(CallTelecom.EX_VIDEO) ?: false
         val offer = inner?.getString(CallTelecom.EX_OFFER) ?: ""
+        // F-29: atendida o cortada mientras el sistema la registraba: no se abre (nadie la cerraría)
+        if (!MsgNotifier.get(ctx).suena(from)) { Log.i("NexoConnSvc", "Entrante ya terminada: no se registra"); return Connection.createCanceledConnection() }
         val conn = NexoConnection(ctx, from, name, video, offer)
         try {
             conn.connectionProperties = Connection.PROPERTY_SELF_MANAGED
@@ -28,7 +30,7 @@ class NexoConnectionService : ConnectionService() {
             conn.setCallerDisplayName(name.ifBlank { "Nexbeat" }, TelecomManager.PRESENTATION_ALLOWED)
             conn.setRinging()
         } catch (e: Throwable) { Log.w("NexoConnSvc", "config conn: ${e.message}") }
-        CallTelecom.active = conn
+        CallTelecom.lines.put(from, conn)
         Log.i("NexoConnSvc", "Conexión entrante creada")
         return conn
     }
@@ -49,14 +51,14 @@ class NexoConnectionService : ConnectionService() {
             conn.setCallerDisplayName(name.ifBlank { "Nexbeat" }, TelecomManager.PRESENTATION_ALLOWED)
             conn.setDialing()
         } catch (e: Throwable) { Log.w("NexoConnSvc", "config conn saliente: ${e.message}") }
-        CallTelecom.active = conn
+        CallTelecom.lines.put(to, conn)
         Log.i("NexoConnSvc", "Conexión saliente creada")
         return conn
     }
 
     override fun onCreateOutgoingConnectionFailed(handle: PhoneAccountHandle?, request: ConnectionRequest?) {
-        // Telecom rechazó la saliente: no pasa nada, NEXO llama por su camino de siempre.
-        CallTelecom.active = null
+        // Telecom rechazó la saliente: no pasa nada, NEXO llama por su camino de siempre (F-29: no se creó
+        // ninguna conexión, así que no hay nada que soltar; la otra llamada sigue registrada).
     }
 
     override fun onCreateIncomingConnectionFailed(handle: PhoneAccountHandle?, request: ConnectionRequest?) {
@@ -69,6 +71,5 @@ class NexoConnectionService : ConnectionService() {
                 inner.getBoolean(CallTelecom.EX_VIDEO), inner.getString(CallTelecom.EX_OFFER) ?: ""
             )
         } catch (e: Throwable) {}
-        CallTelecom.active = null
     }
 }
