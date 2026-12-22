@@ -155,6 +155,32 @@ const { importSrc } = require('./srcmod');
   for (const g of d.f.msgs.segs.filter((x) => !x.med)) { try { (await d.f._segOpen(keys, g.blob, g.id)).items.forEach((x) => { veces[x.m.msgId] = (veces[x.m.msgId] || 0) + 1; }); } catch (e) { /* no abre */ } }
   ok('A4_sin_repetir', Object.keys(veces).length === 66 && Object.values(veces).every((v) => v === 1), JSON.stringify({ distintos: Object.keys(veces).length, repetidos: Object.values(veces).filter((v) => v > 1).length }));
 
+  // ── M: los MB del dueño (52,7 y 55,5 MB en un día, todo por Wi-Fi) ── él guarda hasta 30 MB de fotos y audios y cada guardián solo 20 por
+  // contacto: el guardián tiraba lo más viejo, en la prueba diaria decía que le faltaba, se le mandaba otra vez y lo volvía a tirar, cada día.
+  // Guardianes de verdad (su _onSeg con el tope y su _onPing), con los topes a escala
+  global.NEXO_FENIX_TEST = { medMax: 30000, nodeMedCap: 20000 };
+  d = await montar(0);
+  for (const g of G.slice(2)) await d.borrar(g);
+  const nodos = {};
+  G.slice(0, 2).forEach((g) => { const n = F.createFenix({ localNexoId: g, _foreground: false, getBLEContacts: () => [{ nexoId: ME, publicKey: 'pk', proto: 2, fx: 3 }] });
+    n.store = { owners: {}, segs: {}, media: {} }; n._saveStore = async () => {}; n._opPing = async () => null; nodos[g] = n; });
+  let bytes = 0; const enviar = d.ble.ackSystem.sendFile;
+  d.ble.ackSystem.sendFile = async (dev, id, b64, o) => { const p = JSON.parse(Buffer.from(b64, 'base64').toString()), nx = String(dev).replace(/^[a-z]+:/, ''); if (p.k === 'seg') { bytes += b64.length; await nodos[nx]._onSeg(p, ME); } return enviar(dev, id, b64, o); };
+  d.f._ctlSigned = (dev, nx, m) => { if (m && m.type === 'fp' && nodos[nx]) { nodos[nx]._ctl = (x, out) => { d.f._onPong(out, nx).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); }; nodos[nx]._onPing(m, ME, dev).catch((e) => { r.m_err = String(e && e.stack || e).slice(0, 300); }); } };
+  for (let i = 0; i < 26; i++) d.hist[G[0]].push(d.msg('f' + i, clock - (30 - i) * 60000, { content: '', attachmentType: 'image', attachmentPayload: 'A'.repeat(500), attachmentMeta: { name: i + '.jpg', mime: 'image/jpeg', size: 375 } }));
+  await d.vueltas(110);
+  const meds = () => d.f.msgs.segs.filter((g) => g.med), pesan = meds().reduce((a, g) => a + g.size, 0);
+  r.M_medios = meds().length; r.M_pesan = pesan;
+  d.f.cfg.medMax = pesan; const tope = Math.floor(pesan * 2 / 3); G.slice(0, 2).forEach((g) => { nodos[g].cfg.nodeMedCap = tope; }); d.f.cfg.nodeMedCap = tope;
+  d.hist[G[0]].push(d.msg('fnueva', clock, { content: '', attachmentType: 'image', attachmentPayload: 'B'.repeat(500), attachmentMeta: { name: 'n.jpg', mime: 'image/jpeg', size: 375 } }));
+  await d.vueltas(60); // se asienta
+  bytes = 0; await d.vueltas(24 * 5);
+  r.M_bytes_5_dias = bytes;
+  ok('M1_en_calma_no_reenvia_nada', meds().length > 10 && bytes === 0, 'bytes en 5 días=' + bytes + ' medios=' + meds().length);
+  const nueva = meds().slice().sort((a, b) => b.ts - a.ts)[0];
+  ok('M2_lo_mas_nuevo_si_esta_guardado', G.slice(0, 2).every((g) => !!(nodos[g].store.segs[ME] || {})[nueva.id]) && G.slice(0, 2).every((g) => Object.keys(nodos[g].store.segs[ME]).filter((id) => /^d/.test(id)).length >= 10), JSON.stringify(G.slice(0, 2).map((g) => Object.keys((nodos[g].store.segs || {})[ME] || {}).length)));
+  delete global.NEXO_FENIX_TEST;
+
   Date.now = realNow;
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
