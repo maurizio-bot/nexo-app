@@ -14,23 +14,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al entrar a un grupo y traer los mensajes anteriores, cada texto dice si va firmado por quien lo escribió o si está sin verificar.
+- Al entrar a un grupo y traer los mensajes anteriores, un aviso te dice cuáles están sin verificar y desde dónde vuelven los verificados.
 - El nombre de tu teléfono ya no se le dice por Bluetooth a un desconocido que esté cerca, tampoco con la app cerrada. Con «Agregar» abierto sí, para que te encuentren.
 </es-419>
 <it-IT>
-- Quando entri in un gruppo e recuperi i messaggi precedenti, ogni testo indica se è firmato da chi l'ha scritto o se non è verificato.
+- Quando entri in un gruppo e recuperi i messaggi precedenti, un avviso indica quali non sono verificati e da dove riprendono quelli verificati.
 - Il nome del tuo telefono non viene più detto via Bluetooth a uno sconosciuto vicino, nemmeno ad app chiusa. Con «Aggiungi» aperto sì, così ti trovano.
 </it-IT>
 <en-US>
-- When you join a group and bring in earlier messages, each text says whether it is signed by whoever wrote it or unverified.
+- When you join a group and bring in earlier messages, a notice shows which ones are unverified and where the verified ones resume.
 - Your phone's name is no longer told over Bluetooth to a stranger nearby, even with the app closed. With “Add” open it is, so people can find you.
 </en-US>
 <pt-BR>
-- Ao entrar num grupo e trazer as mensagens anteriores, cada texto diz se está assinado por quem o escreveu ou sem verificar.
+- Ao entrar num grupo e trazer as mensagens anteriores, um aviso mostra quais não foram verificadas e onde voltam as verificadas.
 - O nome do seu celular não é mais dito por Bluetooth a um desconhecido por perto, nem com o app fechado. Com “Adicionar” aberto sim, para que encontrem você.
 </pt-BR>
 <fr-FR>
-- En rejoignant un groupe et en récupérant les anciens messages, chaque texte indique s'il est signé par son auteur ou non vérifié.
+- En rejoignant un groupe et en récupérant les anciens messages, un avis indique lesquels ne sont pas vérifiés et où reprennent les messages vérifiés.
 - Le nom de votre téléphone n'est plus donné par Bluetooth à un inconnu proche, même app fermée. Avec « Ajouter » ouvert, si, pour qu'on vous trouve.
 </fr-FR>
 <!-- /APK -->

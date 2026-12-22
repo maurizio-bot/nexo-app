@@ -11,7 +11,7 @@
  * - Quien lo recibe lo guarda en el chat del grupo con el id que tendría (id del grupo + mis 8 letras: no se repite lo que ya tengo),
  *   marcado hist:1 (y de quién vino), sin avisos ni «no leídos». Solo de un miembro del grupo y para un grupo en el que estoy.
  * Seguridad (SEG-F, 22-12): los textos viajan con la firma de quien los escribió (gf, group_firma.js) y aquí se comprueba (histOk:1). Lo que
- * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: se marca «sin verificar».
+ * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: va «sin verificar» (avisos de serie de chat_layout.js).
  */
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
