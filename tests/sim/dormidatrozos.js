@@ -3,6 +3,7 @@
 // Un caso por proceso:
 //  cerrada  por Bluetooth, B cerrada (proceso vivo);   dormida  por Bluetooth, B en segundo plano y congelada;
 //  wifi     por Wi-Fi local, B congelada;              viva     B en segundo plano sin congelar: lo confirma la app y el buzón queda vacío.
+//  intento  B a medias con la app a la vista, se congela, y A se reinicia y lo manda de nuevo: al volver B vale lo guardado (el intento nuevo).
 //  E1 A ve ✓✓ con B todavía sin app · E2 Android mata el proceso de B y A se va: al abrir B el archivo está entero, UNA vez.
 // Uso: node dormidatrozos.js <dir_build> [caso]
 'use strict';
@@ -85,6 +86,7 @@ async function caso() {
     nA.setWifi('casa'); nB.setWifi('casa');
     if (await waitFor(async () => logs.some((l) => /\[A\] log: \[WIFI\] Conectado con .* por Wi-Fi \(comprobado\)/.test(l)), 60000) === null) return Object.assign(r, { ok: false, error: 'sin Wi-Fi' });
   }
+  if (CASO === 'intento') return intento(r, { radio, nA, nB, A, B, idA, idB });
   if (CASO === 'cerrada') { B.win.close(); nB.destroyActivity(); await sleep(500); }
   else {
     nB.setAppActive(false);
@@ -111,6 +113,32 @@ async function caso() {
   r.ok = r.E1_entregado_s !== null && r.E2_esta_s !== null && r.E2_copias === 1 && r.E2_entero && !r.errores.length && (CASO !== 'wifi' || r.por_wifi) && (CASO !== 'viva' || r.buzon === 0);
   return r;
 }
+// B recibía con la app a la vista y se congela a medias; A se reinicia (intento nuevo, otra marca) y el nativo de B lo guarda y da la ✓✓.
+// Al descongelarse, B procesa primero lo que esperaba del intento viejo: lo guardado del nuevo no se puede descartar por eso.
+async function intento(r, { radio, nA, nB, A, B, idA, idB }) {
+  const datos = Buffer.alloc(TAM); for (let i = 0; i < datos.length; i++) datos[i] = (i * 31 + (i >> 8) * 7) & 255;
+  const buzon = () => B.win.bleInterface.ackSystem.incomingBuffers;
+  pickFile(A, NOMBRE, datos);
+  const medias = () => { let n = 0; buzon().forEach((b) => { n = Math.max(n, b.received); }); return n; };
+  let empezo = false; for (let i = 0; i < 4000 && !(empezo = medias() >= 2); i++) await sleep(5);
+  if (!empezo) return Object.assign(r, { ok: false, error: 'no empezó' });
+  nB.setAppActive(false); nB.setFrozen(true);
+  for (let i = 0; i < 600 && !(nB.frozenQ || []).length; i++) await sleep(5);
+  r.viejo = medias();
+  A.win.close(); nA.destroyActivity(); await sleep(1000);
+  nA.load(); A = await boot('A', nA);
+  const esArchivo = (m) => !!m.attachmentType && (m.attachmentMeta || {}).name === NOMBRE;
+  r.E1_entregado_s = await waitFor(async () => { const m = (await A.win.vaultLoadMessages(idB)).find((x) => x._own && esArchivo(x)); return !!m && /delivered|read/.test(String(m.status)); }, 60000);
+  A.win.close(); nA.destroyActivity(); nA.radioOff = true; radio.phones = radio.phones.filter((p) => p !== nA);
+  r.buzon = (nB.bgInbox || []).length;
+  nB.setFrozen(false); nB.setAppActive(true);
+  const suyos = async () => (await B.win.vaultLoadMessages(idA)).filter((m) => !m._own && esArchivo(m));
+  r.E2_esta_s = await waitFor(async () => (await suyos()).length > 0, 12000);
+  const l = await suyos(); r.E2_copias = l.length;
+  r.E2_entero = !!l[0] && (l[0].attachmentPayload || nB.files.get(l[0].attachmentRef)) === datos.toString('base64');
+  r.ok = r.E1_entregado_s !== null && r.buzon > 0 && r.E2_copias === 1 && r.E2_entero;
+  return r;
+}
 if (CASO) {
   caso().catch((e) => ({ caso: CASO, ok: false, error: String((e && e.stack) || e).slice(0, 300) })).then((r) => {
     fs.writeFileSync(path.join(__dirname, 'last_logs_dormidatrozos_' + CASO + '.txt'), logs.join('\n'));
@@ -118,7 +146,7 @@ if (CASO) {
   });
 } else {
   const { spawn } = require('child_process');
-  Promise.all(['cerrada', 'dormida', 'wifi', 'viva'].map((c) => new Promise((fin) => {
+  Promise.all(['cerrada', 'dormida', 'wifi', 'viva', 'intento'].map((c) => new Promise((fin) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', () => { const l = sal.split('\n').find((x) => x.startsWith('CASO ')); fin(l ? JSON.parse(l.slice(5)) : { caso: c, ok: false, error: 'sin resultado' }); });

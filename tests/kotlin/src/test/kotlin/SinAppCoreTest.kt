@@ -285,12 +285,33 @@ class SinAppCoreTest {
         c.onBytes("aa", bytes(trozo(2, 4))); c.onBytes("aa", bytes(trozo(3, 4)))
         assertEquals(listOf(2, 3), s.stored.map { JSONObject(it).getInt("i") }); assertEquals(1, deTipo(s, "type", "ack").size)
     }
+    @Test fun cambiaDeEnlaceAMedias_pideElPrimeroPorElNuevo() {
+        val s = Sink(); val c = core(s)
+        c.onBytes("aa", bytes(trozo(0, 3))); c.onBytes("bb", bytes(trozo(1, 3)))
+        assertEquals(0, deTipo(s, "t", "n").size, "el primero sigue vivo: no se pide nada por el otro")
+        t += 2000; c.onBytes("bb", bytes(trozo(1, 3)))
+        assertEquals("0", deTipo(s, "t", "n").single().getString("r")); assertEquals("bb", s.sent.last().first)
+        for (i in 0 until 3) c.onBytes("bb", bytes(trozo(i, 3)))
+        assertEquals(1, deTipo(s, "type", "ack").size); assertEquals(3, s.stored.size)
+        // y si lo que sigue es otro intento cuyo primer trozo se perdió, también se pide
+        c.onBytes("aa", bytes(trozo(0, 3, m = "msg_f2"))); t += 2000; c.onBytes("aa", bytes(trozo(1, 3, m = "msg_f2", a = "a2")))
+        assertEquals("msg_f2", deTipo(s, "t", "n").last().getString("m")); assertEquals("0", deTipo(s, "t", "n").last().getString("r"))
+    }
     @Test fun loQueNoCabe_soloAvisa() {
         val s = Sink(); val c = core(s)
         c.onBytes("aa", bytes(trozo(0, 50_000))); c.onBytes("aa", bytes(trozo(1, 50_000)))
         assertEquals(0, s.stored.size); assertEquals(1, s.notes.size); assertEquals(0, s.sent.size)
         c.onBytes("aa", bytes(trozo(0, 3, m = "msg_ro") { it.put("ro", 500).put("ra", "x") }))
         assertEquals(1, deTipo(s, "t", "n").single().getInt("z"), "sigue algo que aquí no está: de cero")
+    }
+    @Test fun buzon_escrituraFallida_noDejaNadaAMedias() {
+        val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
+        assertTrue(b.add("aa", chat)); val antes = f.length()
+        try {
+            com.nexo.ble.AtRestStore.ioHook = { if (it.startsWith("sync:")) throw java.io.IOException("disco") }
+            assertFalse(b.addTrozos("aa", listOf(trozo(0, 2)))); assertEquals(antes, f.length(), "lo que no se confirmó no se queda")
+            assertFalse(b.add("aa", chat)); assertEquals(antes, f.length())
+        } finally { com.nexo.ble.AtRestStore.ioHook = null }
     }
     @Test fun buzon_soloElUltimoIntento_ySuTopeNoQuitaSitioALosMensajes() {
         val f = java.io.File.createTempFile("buzon", ".jsonl").apply { delete() }; val b = BgInbox(f)
