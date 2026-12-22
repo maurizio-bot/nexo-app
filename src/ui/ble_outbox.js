@@ -22,7 +22,7 @@
  */
 import { e2eAnyEncrypted, e2eSealText } from '../vault/e2e_proto.js';
 import { e2eAvailable } from '../vault/e2e_crypto.js';
-import { BLE_STATES, _hasNativeMethod, _normId, _safeNativeCall } from './ble_helpers.js';
+import { _netHeld, BLE_STATES, _hasNativeMethod, _normId, _safeNativeCall } from './ble_helpers.js';
 import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
@@ -258,7 +258,7 @@ export const BLE_OUTBOX_METHODS = {
     // 3269: cualquier contacto con clave (no solo los de internet): por Bluetooth el nativo no necesita nada más; por internet solo
     // sube lo de quienes tienen secreto de pareja (los demás esperan en la bandeja)
     var rk2s = {}; // seguridad 07-12: su llave v2 del código rotativo (si me la dio)
-    try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; if (/^[0-9a-f]{64}$/.test(c.rk2 || '')) rk2s[nx] = c.rk2; } }); } catch (e) {}
+    try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && !_netHeld(c) && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; if (/^[0-9a-f]{64}$/.test(c.rk2 || '')) rk2s[nx] = c.rk2; } }); } catch (e) {}
     // De qué chats mirar: a quién se le mandó algo en esta sesión (_msgDest) y los que tienen pendientes sin camino (_outboxNote). No
     // se lee el historial de todos los contactos cada vez que la app se oculta.
     try { if (self._msgDest) self._msgDest.forEach(function(nx) { if (netNx[nx]) cand[nx] = 1; }); } catch (e) {}

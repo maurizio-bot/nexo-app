@@ -166,6 +166,11 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   const cont = () => ((json(nat.B, 'nexo_fenix_oprf.json') || {})[idA]) || {};
   const unlockN = () => { if (fxN()._pl) { fxN()._pl.until = Date.now() - 1000; fxN()._pl.seen = 0; } };
   const unlockB = () => { const c = fxB()._opc && fxB()._opc[idA]; if (c) { c.until = Date.now() - 1000; c.seen = 0; } };
+  // S-14: A está al lado de B y su pingeo (cada 6 s) pone la cuenta a cero, como debe; con la máquina cargada caía a mitad de R2–R4 o de R6–R7
+  // y daba una roja falsa. Mientras N prueba PINs, A está lejos; vuelve donde la prueba lo espera (R5b y R8)
+  let lejos = false; const pingA = fxA()._ping;
+  fxA()._ping = function (...a) { return lejos ? undefined : pingA.apply(this, a); };
+  lejos = true;
   await startN();
   r.R0_pide_pin = last().state === 'need_pin';
   await fxN().recoveryPin('24681350');
@@ -174,6 +179,7 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   const evalAntes = nat.B.oprfStats.evaluadas;
   await fxN().recoveryPin('24681357');
   r.R2_en_espera_B_no_evalua = last().state === 'pin_locked' && nat.B.oprfStats.evaluadas === evalAntes && gotK === null;
+  if (process.env.LENTA) await sleep(9000); // S-14: máquina cargada: pasa el plazo del pingeo de A (6 s) a mitad de la recuperación
   await restartB(); enlazar();
   r.R3_reinicio_no_borra = cont().n === 1 && fxB().store.owners[idA] && (await fxB()._opCont())[idA].n === 1;
   // vuelve a empezar N con B reiniciado (B confirma otra vez)
@@ -184,8 +190,10 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   await fxN().recoveryPin('24681357');
   r.R4_bueno_abre = !!gotK && gotK === fxA().state.k;
   r.R5_prueba_pone_a_cero_s = await waitFor(() => cont().n === 0, 5000);
+  lejos = false;
   // P-24: tras la prueba de éxito B rota la llave (la borra); el pingeo le pide a A otra alta con usos completos y A rehace los pedazos
   r.R5b_rota_y_realta_s = await waitFor(() => !!(fxA().pz && fxA().pz.op && fxA().pz.op.kid !== kidR4 && recB() && recB().op === fxA().pz.op.kid && nat.B.keystore.has(alias)), 150000);
+  lejos = true;
   // prueba de éxito falsa
   await startN(); unlockN(); unlockB();
   await fxN().recoveryPin('24681351');
@@ -194,12 +202,14 @@ const hexU8 = (h) => new Uint8Array(Buffer.from(h, 'hex'));
   await fxB().handle({ v: 1, type: 'fk', from: idN, rid, o: idA, pr: 'ab'.repeat(32) }, macN, {}); await sleep(200);
   r.R6_prueba_falsa_no = nF === 1 && cont().n === 1 && !!req;
   // 10 fallos → bloqueo
+  if (process.env.LENTA) await sleep(9000);
   if (fxB()._opc && fxB()._opc[idA]) { fxB()._opc[idA].n = 9; unlockB(); await fxB()._opGuardar(); }
   await startN(); unlockN();
   await fxN().recoveryPin('24681352');
   unlockN(); unlockB();
   await fxN().recoveryPin('24681357');
   r.R7_bloqueo = cont().n === 10 && last().state === 'pin_blocked' && gotK === null;
+  lejos = false;
   // A con B en persona (pingeo firmado por Bluetooth directo) → a cero
   const kidR8 = (fxA().pz && fxA().pz.op && fxA().pz.op.kid) || '';
   r.R8_dueno_en_persona_s = await waitFor(() => cont().n === 0, 40000);

@@ -14,33 +14,43 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin internet, con la app abierta, Nexbeat busca por Bluetooth a tus contactos y se conecta en cuanto están cerca, aunque no haya mensajes pendientes.
-- Al abrir la app desde un aviso o al compartir algo justo al arrancar, la app espera a tener lista tu identidad antes de seguir.
-- El aviso de mensaje grande sale al mandarlo, no al abrir la app. Un texto largo sin entregar tras 24 horas ya no se reintenta solo.
+- Sin internet, con la app abierta, Nexbeat busca a tus contactos por Bluetooth y se conecta cuando están cerca, aunque no haya mensajes pendientes.
+- Al abrir desde un aviso o compartir al arrancar, la app espera a tener lista tu identidad.
+- El aviso de mensaje grande sale al mandarlo, no al abrir la app; un texto largo sin entregar tras 24 horas ya no se reintenta solo.
+- Internet: menos reintentos repetidos de la copia al buzón y de servidores que no responden.
 </es-419>
 <it-IT>
-- Senza internet, con l'app aperta, Nexbeat cerca i tuoi contatti via Bluetooth e si collega appena sono vicini, anche senza messaggi in sospeso.
-- Aprendo l'app da una notifica o condividendo qualcosa appena avviata, l'app aspetta che la tua identità sia pronta prima di proseguire.
-- L'avviso di messaggio grande appare all'invio, non all'apertura dell'app. Un testo lungo non consegnato dopo 24 ore non viene più ritentato da solo.
+- Senza internet, con l'app aperta, Nexbeat cerca i tuoi contatti via Bluetooth e si collega quando sono vicini, anche senza messaggi in sospeso.
+- Aprendo da una notifica o condividendo all'avvio, l'app aspetta che la tua identità sia pronta.
+- L'avviso di messaggio grande appare all'invio, non all'apertura; un testo lungo non consegnato dopo 24 ore non viene più ritentato da solo.
+- Internet: meno tentativi ripetuti della copia in casella e dei server che non rispondono.
 </it-IT>
 <en-US>
-- With no internet and the app open, Nexbeat looks for your contacts over Bluetooth and connects as soon as they are nearby, even with no pending messages.
-- When you open the app from a notification or share something right at startup, the app waits until your identity is ready before going on.
-- The large-message notice now shows when you send it, not when you open the app. A long text not delivered after 24 hours is no longer retried on its own.
+- With no internet and the app open, Nexbeat looks for your contacts over Bluetooth and connects when they are nearby, even with nothing pending.
+- Opening from a notification or sharing at startup, the app waits until your identity is ready.
+- The large-message notice shows when you send it, not when you open the app; a long text undelivered after 24 hours is no longer retried on its own.
+- Internet: fewer repeated retries of the mailbox copy and of servers that do not respond.
 </en-US>
 <pt-BR>
-- Sem internet, com o app aberto, o Nexbeat procura seus contatos por Bluetooth e se conecta assim que estão por perto, mesmo sem mensagens pendentes.
-- Ao abrir o app por uma notificação ou compartilhar algo logo ao iniciar, o app espera sua identidade ficar pronta antes de continuar.
-- O aviso de mensagem grande aparece ao enviá-la, não ao abrir o app. Um texto longo não entregue após 24 horas não é mais reenviado sozinho.
+- Sem internet, com o app aberto, o Nexbeat procura seus contatos por Bluetooth e se conecta quando estão perto, mesmo sem mensagens pendentes.
+- Ao abrir por uma notificação ou compartilhar ao iniciar, o app espera sua identidade ficar pronta.
+- O aviso de mensagem grande aparece ao enviá-la, não ao abrir o app; um texto longo não entregue após 24 horas não é mais reenviado sozinho.
+- Internet: menos tentativas repetidas da cópia na caixa e de servidores que não respondem.
 </pt-BR>
 <fr-FR>
-- Sans internet, avec l'app ouverte, Nexbeat cherche tes contacts en Bluetooth et se connecte dès qu'ils sont proches, même sans messages en attente.
-- En ouvrant l'app depuis une notification ou en partageant quelque chose juste au démarrage, l'app attend que ton identité soit prête avant de continuer.
-- L'avis de message volumineux s'affiche à l'envoi, plus à l'ouverture de l'app. Un long texte non remis après 24 heures n'est plus renvoyé tout seul.
+- Sans internet, avec l'app ouverte, Nexbeat cherche tes contacts en Bluetooth et se connecte quand ils sont proches, même sans messages en attente.
+- En ouvrant depuis une notification ou en partageant au démarrage, l'app attend que ton identité soit prête.
+- L'avis de message volumineux s'affiche à l'envoi, plus à l'ouverture ; un long texte non remis après 24 heures n'est plus renvoyé tout seul.
+- Internet : moins de tentatives répétées de la copie en boîte et des serveurs qui ne répondent pas.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3642 (22-12-2026)
+- Si la clave de un contacto llega por internet, tus mensajes esperan hasta que toques «Aceptar y enviar» o la rechaces, también en grupos.
+- Quien bloqueas ya no puede despertar tu teléfono.
+- Respaldo Fénix: con un solo contacto, te avisa si tu PIN es corto.
 
 ### APK 3640 (22-12-2026)
 - Los videos de tu galería que publiques como estado salen sin la ubicación ni el modelo de tu teléfono.

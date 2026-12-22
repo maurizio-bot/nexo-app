@@ -205,7 +205,7 @@ export class Fenix {
   // ---------- dueño ----------
   _eligible() {
     var list = this._contacts().filter(function(c) {
-      return c && c.publicKey && !c.pendingKey && c.proto === 2 && c.fx && _isNx(_nid(c.nexoId || c.deviceUUID));
+      return c && c.publicKey && !c.pendingKey && !c.netHold && c.proto === 2 && c.fx && _isNx(_nid(c.nexoId || c.deviceUUID));
     });
     return _fenixRank(list, this.close, Date.now(), this.cfg); // 3137: cercanos (Bluetooth) primero
   }

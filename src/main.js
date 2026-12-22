@@ -721,8 +721,8 @@ _nexoOnReady(async function() {
 
 
 window.addEventListener('nexo:e2e:key', function(e) {
-  var d = (e && e.detail) || {};
-  if (d.nexoId && d.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner();
+  var d = (e && e.detail) || {}, cur = _normId(_getCurrentContactId());
+  if (d.nexoId && (d.nexoId === cur || isGroupId(cur))) _renderE2EBanner(); // S-7: en un grupo, el aviso de un miembro cuya clave espera
 });
 window.addEventListener('nexo:e2e:held', function(e) {
   var d = (e && e.detail) || {};

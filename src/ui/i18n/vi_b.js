@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "Mã PIN phải có từ 8 đến 12 chữ số",
   fx3_pin_weak: "Chọn mã PIN khó đoán hơn (không dùng dãy số liên tiếp hay số lặp lại)",
   fx3_pin_guess: "PIN này giống một ngày tháng hoặc một tổ hợp rất phổ biến: dễ bị đoán ra. Chúng tôi khuyên bạn đổi, nhưng quyết định là của bạn.",
+  fx3_pin_short: "Khi chỉ có một liên hệ, mã PIN từ 10 chữ số trở lên bảo vệ tài khoản của bạn tốt hơn nhiều: nếu ai đó lấy được thứ liên hệ của bạn đang giữ, việc đoán mã sẽ khó hơn 100 lần. Chúng tôi khuyên bạn nên đặt mã dài hơn, nhưng bạn là người quyết định.",
+  fx3_pin_short_g: "Mã PIN từ 10 chữ số trở lên bảo vệ tài khoản của bạn tốt hơn nhiều: việc đoán mã sẽ khó hơn 100 lần. Chúng tôi khuyên bạn nên đặt mã dài hơn, nhưng bạn là người quyết định.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "Dữ liệu đã lưu trước đó trên điện thoại này sẽ không bao giờ đọc được nữa (được để riêng và không tự xóa). Bắt đầu lại?",
   chat_late: "Đến muộn",
   envio_no_entregado: "Chưa gửi được",
+  chat_accept_net_key: "Chấp nhận và gửi",
 };

@@ -561,6 +561,8 @@ export default {
   fx3_pin_bad: "يجب أن يتكون رمز PIN من 8 إلى 12 رقمًا",
   fx3_pin_weak: "اختر رمز PIN يصعب تخمينه (بلا تسلسلات أو أرقام مكررة)",
   fx3_pin_guess: "يبدو رمز PIN هذا كتاريخ أو كتركيبة شائعة جدًا، ومن السهل تخمينه. نوصي بتغييره، لكن القرار لك.",
+  fx3_pin_short: "مع جهة اتصال واحدة فقط، رمز PIN من 10 أرقام أو أكثر يحمي حسابك بشكل أفضل بكثير: إذا حصل أحد على ما تحفظه جهة اتصالك، فسيكون تخمينه أصعب 100 مرة. ننصحك بإطالته، لكن القرار لك.",
+  fx3_pin_short_g: "رمز PIN من 10 أرقام أو أكثر يحمي حسابك بشكل أفضل بكثير: سيكون تخمينه أصعب 100 مرة. ننصحك بإطالته، لكن القرار لك.",
   fx3_pin_distinto: "Use a PIN different from your phone's unlock PIN.",
   copia_kw_aviso: "Your Google backup is not up to date and has reduced protection until you create your Fénix PIN or gather your guardians.",
   copia_kw_aviso_t: "Create your Fénix PIN",
@@ -774,4 +776,5 @@ export default {
   lock_atrest_lost_confirm: "ستصبح البيانات المحفوظة سابقًا على هذا الهاتف غير قابلة للقراءة إلى الأبد (تُحفظ جانبًا ولا تُحذف من تلقاء نفسها). هل تبدأ من جديد؟",
   chat_late: "وصلت متأخرة",
   envio_no_entregado: "لم يُسلَّم",
+  chat_accept_net_key: "قبول وإرسال",
 };
