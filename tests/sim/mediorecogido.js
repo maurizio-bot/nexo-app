@@ -1,0 +1,208 @@
+// F-73b (22-12): lo recibido con la app dormida o cerrada que en la app solo estaba en MEMORIA se daba por guardado, el nativo lo borraba, y si la
+// app moría se perdía.
+//  M (internet): el nativo guardó medio envío en trozos; la app lo recoge y muere; llega el resto con la app dormida → al abrirla (sin relés
+//    ni A) está entero. Y mientras falta el resto, el nativo no borra su mitad.
+//  H (Bluetooth, app cerrada): un mensaje retenido porque la clave de A cambió: tras cerrar y abrir la app dos veces, al aceptar la clave
+//    aparece, una sola vez; tras aceptar no queda nada en el archivo de retenidos. J: otro retenido, clave RECHAZADA: se borra y no aparece.
+// Uso: node mediorecogido.js <dir_build> [M|H|J]  (sin caso: los tres a la vez, un proceso cada uno)
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
+const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
+const { NostrRelay } = require('./nostr_relay');
+const { importSrc } = require('./srcmod');
+
+const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+const CASO = process.argv[3];
+let RELAYS = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
+const logs = [];
+const T0 = Date.now();
+const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's';
+function instrument(native, pl, who) {
+  native.calls = { push() {}, length: 0, filter() { return []; }, slice() { return []; }, forEach() {}, map() { return []; }, some() { return false; }, find() { return undefined; } };
+  if (who !== 'A') return;
+  const oS = pl.saveToFile;
+  pl.saveToFile = (a) => { const len = String((a && a.content) || '').length; return oS(a); };
+}
+// La app muere en un punto exacto: desde ahí nada de lo que pida al nativo se hace (ni guardar ni confirmar)
+function mortal(native, pl) {
+  const vida = native.vida = { muerta: false, alGuardar: native.moriraAlGuardar };
+  Object.keys(pl).forEach((k) => {
+    if (typeof pl[k] !== 'function') return;
+    const f = pl[k];
+    pl[k] = (...a) => {
+      if (vida.muerta) return new Promise(() => {});
+      if (k === 'saveToFile' && vida.alGuardar && vida.alGuardar(String((a[0] || {}).filename), String((a[0] || {}).content))) { vida.muerta = true; return new Promise(() => {}); }
+      const r = f(...a);
+      if (k === 'netBgDrain' && vida.alRecoger) vida.muerta = true; // ya se lo dieron; aún no guardó nada
+      return r;
+    };
+  });
+}
+async function boot(name, native) {
+  native.listeners = new Map();
+  const vc = new VirtualConsole();
+  ['log', 'warn', 'error'].forEach((l) => vc.on(l, (...a) => logs.push(`${ts()} [${name}] ${l}: ` + a.map(String).join(' ').substring(0, 260))));
+  const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
+    url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.NEXO_NET_RELAYS = RELAYS; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      const pl = native.plugin(); instrument(native, pl, name); mortal(native, pl);
+      win.Capacitor = { Plugins: { NexoBLE: pl } }; win.HTMLElement.prototype.scrollTo = function () {};
+    },
+  });
+  const win = dom.window;
+  for (let i = 0; i < 100 && !(win.NEXO && win.NEXO.initialized); i++) await sleep(100);
+  await sleep(800);
+  return { name, native, win };
+}
+const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
+async function openChatWith(p, name) {
+  let row; for (let i = 0; i < 200 && !row; i++) { row = Array.from(p.win.document.querySelectorAll('#main-contacts-list .ble-contact-row')).find((r) => (r.querySelector('.ble-contact-name') || {}).textContent === name); if (!row) await sleep(100); }
+  click(p.win, row); await sleep(500); return !!row;
+}
+function sendText(p, t) { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); click(p.win, p.win.document.getElementById('send-btn')); }
+function pickFile(p, name, b) {
+  click(p.win, p.win.document.querySelector('.attach-menu-item[data-type="file"]'));
+  const fin = Array.from(p.win.document.querySelectorAll('input[type=file]')).pop();
+  Object.defineProperty(fin, 'files', { configurable: true, value: [new p.win.File([b], name, { type: 'application/octet-stream' })] });
+  fin.dispatchEvent(new p.win.Event('change'));
+}
+async function addFound(p, name) {
+  let add = null;
+  const find = () => { const row = Array.from(p.win.document.querySelectorAll('#ble-new-device > div')).find((d) => (d.querySelector('span') || {}).textContent === name); return row && row.querySelector('button'); };
+  for (let i = 0; i < 400 && !add; i++) { await sleep(100); add = find(); if (!add && !p.win.bleInterface.isScanning) click(p.win, p.win.document.getElementById('ble-scan-btn')); }
+  click(p.win, add); await sleep(2000);
+  return !!add;
+}
+async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; await sleep(250); } return null; }
+function setVisible(p, vis) {
+  const d = p.win.document; p._vis = vis ? 'visible' : 'hidden';
+  if (!p._visDef) { Object.defineProperty(d, 'visibilityState', { configurable: true, get: () => p._vis }); Object.defineProperty(d, 'hidden', { configurable: true, get: () => p._vis === 'hidden' }); p._visDef = true; }
+  d.dispatchEvent(new p.win.Event('visibilitychange'));
+}
+function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} }
+async function freshB(B) { const net = B.win.bleInterface.net; net._closeAll(); await sleep(300); net.relays.forEach((rl) => { rl.retryAt = 0; }); await net.tick(); return waitFor(() => net._openCount() === RELAYS.length, 20000); }
+
+const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim());
+if (CASO) caso(); else todos();
+function caso() {
+(async () => {
+  const r = { prueba: 'mediorecogido', caso: CASO, build: path.basename(buildDir) };
+  const r1 = new NostrRelay(), r2 = new NostrRelay();
+  RELAYS = [await r1.start(), await r2.start()];
+  const radio = new Radio();
+  const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' })), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina' }));
+  [nA, nB].forEach((n) => { radio.add(n); n.load(); });
+  const A = await boot('A', nA); let B = await boot('B', nB);
+  const idA = A.win.bleInterface.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
+  A.win.bleInterface.togglePanel(); const paired = await addFound(A, 'B'); A.win.bleInterface.togglePanel();
+  if (!paired) throw new Error('no empareja');
+  const chat = async () => TXT(await B.win.vaultLoadMessages(idA));
+  const estan = (ts) => async () => { const l = await chat(); return ts.every((t) => l.includes(t)); };
+  const muere = () => { nB.vida.muerta = true; B.win.close(); nB.retained = new Map(); };
+  const clona = () => { const f = new Map(); nB.files.forEach((v, k) => f.set(k, v)); return f; };
+  const reabre = async () => { nB.load(); B = await boot('B', nB); };
+  const mata = async () => { muere(); nB.destroyActivity(); await sleep(300); };
+  await openChatWith(A, 'B'); sendText(A, 'hola B'); r.hola_s = await waitFor(estan(['hola B']), 30000);
+  await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(2000);
+
+  if (CASO === 'M') {
+  // M: por internet, en trozos. B lo recibe entero una vez solo para que A saque todos sus trozos; su disco vuelve a como estaba antes
+  radio.block(nA, nB);
+  [A, B].forEach((p) => { p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); });
+  r.internet_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000);
+  sendText(A, 'antes'); r.antes_s = await waitFor(estan(['antes']), 30000);
+  await sleep(3000);
+  const disco = clona(), k1 = r1.events.length, k2 = r2.events.length;
+  const largo = 'L' + Array.from({ length: 45000 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz0123456789'[((i * 7919) ^ (i >> 3)) % 36]).join('');
+  sendText(A, largo);
+  r.M_sale_s = await waitFor(estan([largo]), 60000);
+  const vistos = new Set(), evs = [], aB = B.win.bleInterface.net;
+  r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); } });
+  // los trozos de A, por lo que B abre de cada sobre
+  const trozos = [];
+  for (const e of evs) { const o = await aB._open(idA, e.content).catch(() => null); const p = o && typeof o.p === 'string' ? o.p : ''; if (/"t":"[cf]"/.test(p)) trozos.push({ i: JSON.parse(p).i, n: JSON.parse(p).n, ev: JSON.stringify(e) }); }
+  trozos.sort((a, b) => a.i - b.i);
+  r.M_trozos = new Set(trozos.map((t) => t.i)).size; r.M_total = trozos.length ? trozos[0].n : 0;
+  shutdown(A); await r1.stop(); await r2.stop();
+  await mata(); nB.files = disco;
+  const mitad = Math.floor(r.M_total / 2);
+  nB.netBgInbox = trozos.filter((t) => t.i < mitad).map((t) => t.ev); nB._netBase = 0;
+  await reabre();
+  await sleep(6000);
+  r.M_mitad_en_nativo = (nB.netBgInbox || []).length > 0;
+  await mata();
+  nB.netBgInbox = (nB.netBgInbox || []).concat(trozos.filter((t) => t.i >= mitad).map((t) => t.ev));
+  await reabre();
+  r.M_esta_s = await waitFor(estan([largo]), 20000);
+  r.M_vacio_s = await waitFor(() => (nB.netBgInbox || []).length === 0, 25000);
+
+  }
+  const otraClave = async () => { const cs = B.win.vaultLoadContacts(), c = cs.find((x) => String(x.nexoId).toLowerCase() === idA); const kp = await B.win.crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+    c.publicKey = Buffer.from(await B.win.crypto.subtle.exportKey('spki', kp.publicKey)).toString('base64'); delete c.pendingKey; B.win.vaultSaveContacts(cs); await sleep(1500); };
+  const enDisco = () => { const f = nB.files.get('nexo_retenidos.json'); return f === undefined || f === '{}'; };
+  const retiene = async (texto) => {
+    await r1.stop(); await r2.stop(); // solo por Bluetooth
+    radio.unblock(nA, nB);
+    const enl = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'bluetooth', 90000);
+    await otraClave();
+    B.win.close(); nB.destroyActivity(); await sleep(1500);
+    const n0 = (nB.bgInbox || []).length;
+    sendText(A, texto);
+    const buz = await waitFor(() => (nB.bgInbox || []).slice(n0).some((x) => /"type":"chat"/.test(x.c)), 60000);
+    radio.block(nA, nB);
+    await reabre();
+    const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) === 1, 20000);
+    await sleep(4000);
+    return enl !== null && buz !== null && ret !== null && !enDisco();
+  };
+  // H: retenido por cambio de clave
+  if (CASO === 'H') {
+  r.H_retenido = await retiene('retenida');
+  for (let i = 0; i < 2; i++) { await mata(); await reabre(); await sleep(5000); }
+  r.H_sigue_retenido = B.win.bleInterface.heldCount(idA);
+  r.H_no_se_ve = !(await chat()).includes('retenida');
+  r.H_buzon_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 10000);
+  r.H_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
+  r.H_esta_s = await waitFor(estan(['retenida']), 15000);
+  r.H_limpio_s = await waitFor(enDisco, 15000);
+  await mata(); await reabre(); await sleep(4000);
+  r.H_veces = (await chat()).filter((t) => t === 'retenida').length;
+  }
+  if (CASO === 'J') {
+  r.J_retenido = await retiene('rechazada');
+  await mata(); await reabre(); await sleep(4000);
+  r.J_rechaza = B.win.bleInterface.rejectContactKey(idA) === true;
+  r.J_limpio_s = await waitFor(enDisco, 15000);
+  await mata(); await reabre(); await sleep(4000);
+  r.J_no_se_ve = !(await chat()).includes('rechazada') && B.win.bleInterface.heldCount(idA) === 0;
+  }
+  r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
+  const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
+    M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
+    H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
+    J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,
+  })[CASO]() && !r.errores.length;
+  r.resultado = ok ? 'OK' : 'FALLO';
+  console.log('MEDIORECOGIDO ' + JSON.stringify(r));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_mediorecogido_' + CASO + '.txt'), logs.concat('RES ' + JSON.stringify(r)).join('\n'));
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.log('MEDIORECOGIDO ' + JSON.stringify({ prueba: 'mediorecogido', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); console.error(e && e.stack); fs.writeFileSync(path.join(__dirname, 'last_logs_mediorecogido_' + CASO + '.txt'), logs.join('\n')); process.exit(1); });
+}
+function todos() {
+  const { spawn } = require('child_process');
+  Promise.all(['M', 'H', 'J'].map((c) => new Promise((res) => {
+    let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
+    p.stdout.on('data', (d) => { sal += d; });
+    p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('MEDIORECOGIDO ')); let o = null; try { o = JSON.parse(l.slice(14)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });
+  }))).then((casos) => {
+    const ok = casos.every((c) => c.ok);
+    console.log('MEDIORECOGIDO ' + JSON.stringify({ prueba: 'mediorecogido', build: path.basename(buildDir), casos, resultado: ok ? 'OK' : 'FALLO' }));
+    process.exit(ok ? 0 : 1);
+  });
+}
