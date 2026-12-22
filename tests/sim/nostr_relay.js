@@ -10,6 +10,9 @@
 //         un servidor lejano o cargado), rateLimit { perSec, burst } (eventos que acepta por conexión; los de más: OK false
 //         «rate-limited»), bwBps (bytes por segundo por conexión, en cada sentido; lo que pasa se encola en orden).
 //         stats.bytesOut / bytesIn: lo que mandó y recibió.
+//         F-33 (repartoauth.js): authLimit { max, winMs, castigoMs } = tope de IDENTIFICACIONES como nos.lol y nostr.mom: con más de max AUTH
+//         en winMs (de todas las conexiones: cuenta la dirección), durante castigoMs dice «rate-limited: too many auth attempts» a cada AUTH
+//         y a cada EVENT; cada AUTH de más lo alarga. castigaAuth(ms, cierra) lo provoca a mano; onAuth(ws, pubkey): cada AUTH que llega.
 'use strict';
 const path = require('path');
 const WebSocket = require('ws');
@@ -44,6 +47,17 @@ class NostrRelay {
   stop() { clearInterval(this._ruido); if (this.wss) this.wss.clients.forEach((c) => c.terminate()); return new Promise((r) => (this.wss ? this.wss.close(() => r()) : r())); }
   // Cortar las conexiones de un "teléfono" (pruebas): los clientes se reconectan solos
   dropAll() { this.wss.clients.forEach((c) => c.terminate()); }
+  castigaAuth(ms, cierra) { this._authNo = { hasta: Date.now() + ms, cierra: !!cierra }; }
+  _authCastigo() { return !!(this._authNo && this._authNo.hasta > Date.now()); }
+  _authCuenta(ws) { // true = este AUTH no se acepta
+    const now = Date.now(), L = this.opts.authLimit;
+    this.stats.authTries = (this.stats.authTries || 0) + 1;
+    if (this._authCastigo()) { this.stats.authLimited = (this.stats.authLimited || 0) + 1; if (L) this._authNo.hasta = Math.max(this._authNo.hasta, now + L.castigoMs); if (this._authNo.cierra) setTimeout(() => ws.close(), this.opts.latencyMs + 20); return true; }
+    if (!L) return false;
+    this._authT = (this._authT || []).filter((t) => now - t < L.winMs); this._authT.push(now);
+    if (this._authT.length <= L.max) return false;
+    this.castigaAuth(L.castigoMs); this.stats.authLimited = (this.stats.authLimited || 0) + 1; return true;
+  }
   // Conexiones MUDAS (pruebas, diagnóstico S24 3010): las que ya están abiertas siguen abiertas pero el relé no lee ni manda
   // nada por ellas — como una conexión muerta tras un rato en segundo plano, que el teléfono aún cree abierta. Las nuevas van bien.
   // (b)9: conexión «medio cerrada» de las que abiertas ahora: lo que el cliente MANDA ya no llega (ni EVENT ni REQ: sin OK ni EOSE), pero
@@ -148,6 +162,7 @@ class NostrRelay {
         const bad = this._valid(ev);
         if (bad) { this.stats.rejected.push(bad); send(['OK', ev && ev.id, false, bad]); return; }
         if (this._expired(ev, now)) { send(['OK', ev.id, false, 'invalid: expired']); return; }
+        if (this._authCastigo()) { this.stats.rejected.push('auth'); send(['OK', ev.id, false, 'rate-limited: too many auth attempts']); return; } // F-33
         if (!allow()) { send(['OK', ev.id, false, 'rate-limited: slow down']); return; }
         // 3348 (relelimita.js): un «no» con el texto que se quiera (castigo, web of trust…); se cuenta cada EVENT que llega
         this.stats.events = (this.stats.events || 0) + 1;
@@ -186,6 +201,8 @@ class NostrRelay {
         ws.subs.delete(m[1]);
       } else if (m[0] === 'AUTH') {
         const ev = m[1], bad = this._valid(ev);
+        if (this.opts.onAuth) this.opts.onAuth(ws, ev && ev.pubkey);
+        if (this._authCuenta(ws)) { send(['OK', ev && ev.id, false, 'rate-limited: too many auth attempts']); return; } // F-33
         const tags = (ev && ev.tags) || [];
         const okCh = tags.some((t) => t[0] === 'challenge' && t[1] === ws.challenge);
         if (!bad && ev.kind === 22242 && okCh) { ws.authed.add(ev.pubkey); this.stats.auths++; send(['OK', ev.id, true, '']); }
