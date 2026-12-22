@@ -39,7 +39,10 @@ async function boot(name, address, radio) {
 // Espera al HECHO; true si ocurrió antes de `max` ms
 async function hasta(cond, max) { const t = Date.now(); for (;;) { let v = false; try { v = await cond(); } catch (e) {} if (v) return true; if (Date.now() - t > max) return false; await sleep(50); } }
 const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { bubbles: true }));
-const scans = (p) => p.native.calls.filter((c) => c.name === 'startScan').length;
+// Vueltas de búsqueda que pide la app (una línea por vuelta). A escala 0,02 varias vueltas caen dentro de un mismo escaneo nativo
+// (~6 s reales), así que los arranques del nativo (startScan) no sirven para contarlas; a escala real van a ≥ 30 s y cada una es un escaneo.
+const scans = (p) => logs.filter((l) => l.indexOf('[' + p.name + '] log: [BLEInterface] Auto-scan pedido (') >= 0).length;
+const nativos = (p) => p.native.calls.filter((c) => c.name === 'startScan').length;
 const enlace = (p, nx) => { const dev = p.bi._resolveDeviceIdForNexoId(nx); const st = dev ? p.bi._getDeviceState(dev).state : null; return st === 'ready_to_chat' || st === 'notifications_ready'; };
 
 (async () => {
@@ -67,10 +70,11 @@ const enlace = (p, nx) => { const dev = p.bi._resolveDeviceIdForNexoId(nx); cons
   r.S1_escaneos_con_internet = scans(A) - s;
 
   // S2: sin red
-  s = scans(A); A.native.setNetwork('none');
+  s = scans(A); const n2 = nativos(A); A.native.setNetwork('none');
   const t2 = Date.now();
   await sleep(5 * 30000 * K + 600);
   r.S2_vueltas_primeros_2min30 = scans(A) - s;
+  r.S2_escaneos_nativos = nativos(A) - n2;
   // S3: pasados los 30 min
   await sleep(Math.max(0, t2 + 1900000 * K - Date.now()));
   s = scans(A); await sleep(720000 * K);
@@ -91,8 +95,8 @@ const enlace = (p, nx) => { const dev = p.bi._resolveDeviceIdForNexoId(nx); cons
   r.S6_escaneos_al_volver_internet = scans(A) - s;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
-  const ok = r.S0_contactos && r.S0_nada_pendiente && r.S1_enlace_perdido && r.S1_escaneos_con_internet <= 1 && r.S2_vueltas_primeros_2min30 >= 5 &&
-    r.S3_vueltas_en_12min_tras_30min >= 2 && r.S3_nada_pendiente && r.S4_conectan_solos && r.S5_escaneos_con_todos_conectados === 0 && r.S6_enlace_perdido && r.S6_escaneos_al_volver_internet <= 1;
+  const ok = r.S0_contactos && r.S0_nada_pendiente && r.S1_enlace_perdido && r.S1_escaneos_con_internet <= 1 && r.S2_vueltas_primeros_2min30 >= 5 && r.S2_vueltas_primeros_2min30 <= 7 && r.S2_escaneos_nativos >= 1 &&
+    r.S3_vueltas_en_12min_tras_30min >= 2 && r.S3_vueltas_en_12min_tras_30min <= 3 && r.S3_nada_pendiente && r.S4_conectan_solos && r.S5_escaneos_con_todos_conectados === 0 && r.S6_enlace_perdido && r.S6_escaneos_al_volver_internet <= 1;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BTSINRED ' + JSON.stringify(r));
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_btsinred.txt'), logs.join('\n'));
