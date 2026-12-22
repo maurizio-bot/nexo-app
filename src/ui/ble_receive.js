@@ -1,3 +1,4 @@
+import { rxMarca } from './rx_disco.js'; // S-29
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -623,10 +624,8 @@ export const BLE_RECEIVE_METHODS = {
             self._rxDurable.set(messageId, rxDone);
             rxDone.then(function(ok) {
               if (self._rxDurable.get(messageId) === rxDone) self._rxDurable.delete(messageId);
-              if (ok) { self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra); return; }
-              // no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
-              self._receivedMessageIds.delete(messageId);
-              console.warn('[ACK] ' + messageId + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
+              rxMarca(self, messageId, ok); // si no quedó en el disco: sin ✓✓, y el reenvío del emisor se trata como nuevo (se guarda otra vez)
+              if (ok) self.ackSystem.sendAck(deviceId, messageId, ackTo, ackExtra);
             });
           } else _vaultAppendMessage(rxCid, vaultMsg, false);
           if (typeof window.NEXO_cuadreRx === 'function') { try { window.NEXO_cuadreRx(_normId(grp ? grp.gid : senderUUID), _rxVia(deviceId), false, !!attachmentData); } catch (eC) {} } // 01-12: cuadre (diag_cuadre.js)

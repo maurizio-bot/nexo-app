@@ -8,22 +8,31 @@ export function rxGuarda(cid, msg, p) {
   if (!bi || !id || msg._own) { p.catch(function() {}); return; }
   var m = bi._rxDurable || (bi._rxDurable = new Map());
   if (m.has(id)) { p.catch(function() {}); return; }
+  if (bi._rxFallo) bi._rxFallo.delete(id); // se está guardando otra vez
   var q = p.then(function(saved) {
     if (saved == null) return true; // rechazado a propósito (forma de protocolo): se confirma como siempre
     return saved && typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(cid) : !!saved;
   }).then(function(ok) { return ok === true; }, function() { return false; });
   m.set(id, q);
-  q.then(function() { if (m.get(id) === q) m.delete(id); });
+  q.then(function(ok) { if (m.get(id) === q) m.delete(id); rxMarca(bi, id, ok); });
+}
+/** Resultado de guardar id. Si falló: el reenvío entra como nuevo, y se guarda aunque su burbuja ya esté dibujada (render.js mira rxFallo). */
+export function rxMarca(bi, id, ok) {
+  if (ok) { if (bi._rxFallo) bi._rxFallo.delete(id); return; }
+  (bi._rxFallo || (bi._rxFallo = new Set())).add(id);
+  if (bi._receivedMessageIds) bi._receivedMessageIds.delete(id);
+  console.warn('[ACK] ' + id + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); // i18n-ok: registro
+}
+export function rxFallo(id, bi) {
+  bi = bi || (typeof window !== 'undefined' ? window.bleInterface : null);
+  return !!(id && bi && bi._rxFallo && bi._rxFallo.has(id));
 }
 /** done(true) cuando id esté en el disco (o ya, si no es algo que se guarde); done(false) si no se pudo: sin ✓✓, y el reenvío entra como nuevo. */
 export function rxTrasGuardar(bi, id, done) {
   if (typeof done !== 'function') return;
   var w = bi && bi._rxDurable && bi._rxDurable.get(id);
-  if (!w) { done(true); return; }
-  w.then(function(ok) {
-    if (!ok) { (bi._rxFallo || (bi._rxFallo = new Set())).add(id); if (bi._receivedMessageIds) bi._receivedMessageIds.delete(id); console.warn('[ACK] ' + id + ' sin guardar en el disco: no se confirma (el reenvío lo guarda)'); } // i18n-ok: registro
-    done(ok);
-  });
+  if (!w) { done(!rxFallo(id, bi)); return; }
+  w.then(done);
 }
 /** Llega repetido (su clave ya se gastó) y no se sabe si se guardó: la app pudo morir entre abrirlo y guardarlo. Solo se confirma si está en el chat
  *  (o en un grupo que compartimos); si no, sin ✓✓ y se le pide otra vez con clave nueva. */

@@ -1,4 +1,4 @@
-import { rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
+import { rxFallo, rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
@@ -253,7 +253,7 @@ export const ackResume = {
           var d0 = done; done = null;
           gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId }).then(function() { d0(true); });
         }
-        if (r.dup && !(self.ble && self.ble._rxFallo && self.ble._rxFallo.delete(msgId || meta.msgId))) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
+        if (r.dup && !rxFallo(msgId || meta.msgId, self.ble)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done); return; } // (el que no se pudo guardar entra otra vez)
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
@@ -354,7 +354,7 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
-        if (r[0].dup && !(self.ble && self.ble._rxFallo && self.ble._rxFallo.delete(fileId))) { rxTrasGuardar(self.ble, fileId, done); return; }
+        if (r[0].dup && !rxFallo(fileId, self.ble)) { rxTrasGuardar(self.ble, fileId, done); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
