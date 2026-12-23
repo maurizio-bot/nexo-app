@@ -23,7 +23,7 @@ const ts = () => String(((Date.now() - T0) / 1000).toFixed(1)).padStart(6) + 's'
 class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout(() => { this.readyState = 3; if (this.onerror) this.onerror({}); if (this.onclose) this.onclose({}); }, 30); } send() { throw new Error('sin red'); } close() {} }
 // RTCPeerConnection falso: los dos teléfonos del proceso se encuentran por un registro común. FAKE.block = la red no deja la
 // conexión directa (nunca abre); FAKE.msgs cuenta lo que pasa por el canal directo
-const FAKE = { reg: new Map(), block: false, msgs: 0, made: 0 };
+const FAKE = { reg: new Map(), block: false, msgs: 0, made: 0, candMs: 20 }; // candMs: lo que tarda en dar sus direcciones
 function makeRTC() {
   return class FakePC {
     constructor(cfg) { this.turn = ((cfg && cfg.iceServers) || []).some((x) => [].concat(x.urls).some((u) => /^turns?:/.test(u)) && x.username && x.credential); this.id = Math.random().toString(36).slice(2, 10); this.iceGatheringState = 'new'; this.connectionState = 'new'; this.localDescription = null; this.dc = null; FAKE.reg.set(this.id, this); FAKE.made++; }
@@ -32,7 +32,7 @@ function makeRTC() {
     createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0 fake-answer ' + this.id + ' ' + this.peerId }); }
     setLocalDescription(d) { this.localDescription = d; setTimeout(() => { this.iceGatheringState = 'complete'; if (this.onicegatheringstatechange) this.onicegatheringstatechange(); }, 50);
       // F-76: como el de verdad, va dando sus direcciones (una de la red local y otra de internet)
-      setTimeout(() => { ['1 1 udp 2113937151 192.168.1.5 5000 typ host', '2 1 udp 1677729535 189.1.2.3 5000 typ srflx raddr 0.0.0.0 rport 0'].forEach((c) => { if (this.onicecandidate) this.onicecandidate({ candidate: { candidate: 'candidate:' + c, sdpMid: '0', sdpMLineIndex: 0 } }); }); }, 20);
+      setTimeout(() => { ['1 1 udp 2113937151 192.168.1.5 5000 typ host', '2 1 udp 1677729535 189.1.2.3 5000 typ srflx raddr 0.0.0.0 rport 0'].forEach((c) => { if (this.onicecandidate) this.onicecandidate({ candidate: { candidate: 'candidate:' + c, sdpMid: '0', sdpMLineIndex: 0 } }); }); }, FAKE.candMs);
       return Promise.resolve(); }
     setRemoteDescription(d) {
       const m = /fake-(offer|answer) (\w+)/.exec(d.sdp || '');
@@ -274,6 +274,7 @@ async function unitTrickle() {
   }
   async function hangup() { A.win.bleInterface.calls.hangup(); await waitFor(() => !A.win.bleInterface.calls.call && !B.win.bleInterface.calls.call, 15000); await sleep(1500); }
   // 1. videollamada por internet: se abre la conexión DIRECTA y el vídeo va por ahí (antes: por relés sin vídeo)
+  FAKE.candMs = 1500; // en la primera, la conexión abre antes de tener las direcciones (en el CI, con carga): su línea del registro sale a medias
   r.llamada1 = await videoCall();
   r.directa_s = await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 30000);
   const v0 = B.win.__media.gotV, m0 = FAKE.msgs;
@@ -284,7 +285,7 @@ async function unitTrickle() {
   await hangup();
   r.cierra_al_colgar = FAKE.reg.size === 0;
   // 2. la red no deja la conexión directa: sigue por los relés (voz) sin quedarse colgada
-  FAKE.block = true;
+  FAKE.block = true; FAKE.candMs = 20; const l2 = logs.length;
   r.llamada2 = await videoCall();
   r.sin_directa_aviso_s = await waitFor(() => logs.some((l) => /\[A\].*\[P2P\] Sin conexión directa/.test(l)), 40000);
   const p0 = B.win.__media.played;
@@ -292,8 +293,8 @@ async function unitTrickle() {
   r.voz_por_reles = B.win.__media.played - p0;
   r.sigue_activa = st(A) === 'active' && st(B) === 'active';
   // F-76 (a): al no abrir, el registro dice qué direcciones hubo de cada lado (tipos, nunca la IP)
-  const lineaCand = logs.find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || '';
-  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !/189\.1|192\.168/.test(lineaCand);
+  const lineaCand = logs.slice(l2).find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || ''; // la de esta llamada, no la de la primera
+  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !logs.some((l) => /\[P2P\] Direcciones/.test(l) && /189\.1|192\.168/.test(l));
   // F-76 (c): sin directa y con los relés holgados, una imagen por segundo (tras un límite, cada 2 s: más abajo)
   const cadaMs = () => A.win.bleInterface.calls._camSlideMs('net:' + idB, idB);
   r.f76_imagen_ms = cadaMs();
