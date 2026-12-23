@@ -33,10 +33,10 @@ object CallTelecom {
     const val EX_OFFER = "nx_offer"
     private const val RING_MS = 46000L  // red de seguridad: cerrar la llamada Telecom si nadie la atiende (> timbre 45 s)
 
-    @Volatile var active: NexoConnection? = null
+    val lines = CallLines<NexoConnection> { it.closeCall() } // F-29: una por contacto (hasta dos llamadas a la vez)
     @Volatile private var registered = false
     private val main = Handler(Looper.getMainLooper())
-    private var endTimer: Runnable? = null
+    private val endTimers = java.util.concurrent.ConcurrentHashMap<String, Runnable>()
 
     private fun handle(ctx: Context): PhoneAccountHandle =
         PhoneAccountHandle(ComponentName(ctx.applicationContext, NexoConnectionService::class.java), "nexo_self")
@@ -75,18 +75,21 @@ object CallTelecom {
                 putBundle(TelecomManager.EXTRA_INCOMING_CALL_EXTRAS, inner)
             }
             tm.addNewIncomingCall(h, extras)
-            armEndTimer()
+            armEndTimer(from)
             true
         } catch (e: Throwable) { Log.w(TAG, "addNewIncomingCall falló (sigue el aviso normal): ${e.message}"); false }
     }
 
-    private fun armEndTimer() {
-        cancelEndTimer()
-        val r = Runnable { endActive() }
-        endTimer = r
+    private fun armEndTimer(from: String) {
+        cancelEndTimer(from)
+        val r = Runnable { end(from) }
+        endTimers[from.lowercase()] = r
         main.postDelayed(r, RING_MS)
     }
-    private fun cancelEndTimer() { endTimer?.let { try { main.removeCallbacks(it) } catch (e: Throwable) {} }; endTimer = null }
+    private fun cancelEndTimer(from: String) {
+        val k = if (from.isEmpty()) endTimers.keys.toList() else listOf(from.lowercase())
+        k.forEach { endTimers.remove(it)?.let { r -> try { main.removeCallbacks(r) } catch (e: Throwable) {} } }
+    }
 
     /**
      * Build 2882 (parte 2): llamada SALIENTE por Telecom (self-managed), igual que la entrante pero al revés. Presenta la
@@ -117,16 +120,14 @@ object CallTelecom {
     }
 
     /** NEXO dice que la llamada ya está en curso (el otro contestó / se enlazó): pasar la conexión Telecom a activa. */
-    fun setActive() {
-        cancelEndTimer()
-        active?.let { try { it.setActive() } catch (e: Throwable) {} }
+    fun setActive(from: String) {
+        cancelEndTimer(from)
+        (if (from.isEmpty()) lines.all() else listOfNotNull(lines.get(from))).forEach { try { it.setActive() } catch (e: Throwable) {} }
     }
 
-    /** Cierra la llamada Telecom activa (al colgar/rechazar/caducar o cuando NEXO cierra la llamada). Idempotente. */
-    fun endActive() {
-        cancelEndTimer()
-        val c = active
-        active = null
-        if (c != null) try { c.closeCall() } catch (e: Throwable) {}
+    /** Cierra la llamada Telecom de ese contacto (al colgar/rechazar/caducar o cuando NEXO cierra la llamada); sin contacto, todas. Idempotente. */
+    fun end(from: String = "") {
+        cancelEndTimer(from)
+        lines.end(from)
     }
 }

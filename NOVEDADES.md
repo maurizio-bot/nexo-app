@@ -14,33 +14,43 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Un mensaje retenido porque cambió la clave de un contacto ya no se pierde si se cierra la app: aparece al aceptar la clave.
-- Un mensaje largo o archivo que llegó a medias se completa aunque la app se cierre.
-- Un archivo grande enviado con mala conexión llega completo aunque cierres la app.
+- Sin internet, fotos, notas de voz y archivos de hasta 1 MB salen por Bluetooth o Wi-Fi local aunque cierres la app. También los textos muy largos.
+- Con la app cerrada, los mensajes y las llamadas también llegan por la red Wi-Fi local, sin internet.
+- Un archivo enviado con la app cerrada solo se avisa cuando de verdad se puede descargar.
 </es-419>
 <it-IT>
-- Un messaggio trattenuto perché è cambiata la chiave di un contatto non si perde più se l'app si chiude: appare quando accetti la chiave.
-- Un messaggio lungo o un file arrivato a metà si completa anche se l'app si chiude.
-- Un file grande inviato con una cattiva connessione arriva completo anche se chiudi l'app.
+- Senza internet, foto, note vocali e file fino a 1 MB partono via Bluetooth o Wi-Fi locale anche con l'app chiusa. Anche i testi molto lunghi.
+- Con l'app chiusa, messaggi e chiamate arrivano anche dalla rete Wi-Fi locale, senza internet.
+- Un file inviato con l'app chiusa viene annunciato solo quando si può davvero scaricare.
 </it-IT>
 <en-US>
-- A message held because a contact's key changed is no longer lost if the app closes: it appears when you accept the key.
-- A long message or file that arrived halfway is completed even if the app closes.
-- A large file sent on a poor connection arrives complete even if you close the app.
+- Without internet, photos, voice notes and files up to 1 MB are sent over Bluetooth or local Wi-Fi even with the app closed. Very long texts too.
+- With the app closed, messages and calls also arrive over the local Wi-Fi network, without internet.
+- A file sent with the app closed is only announced once it can really be downloaded.
 </en-US>
 <pt-BR>
-- Uma mensagem retida porque a chave de um contato mudou não se perde mais se o app fechar: ela aparece ao aceitar a chave.
-- Uma mensagem longa ou arquivo que chegou pela metade se completa mesmo se o app fechar.
-- Um arquivo grande enviado com conexão ruim chega completo mesmo se você fechar o app.
+- Sem internet, fotos, áudios e arquivos de até 1 MB saem por Bluetooth ou Wi-Fi local mesmo com o app fechado. Textos muito longos também.
+- Com o app fechado, mensagens e chamadas também chegam pela rede Wi-Fi local, sem internet.
+- Um arquivo enviado com o app fechado só é avisado quando realmente pode ser baixado.
 </pt-BR>
 <fr-FR>
-- Un message retenu car la clé d'un contact a changé ne se perd plus si l'app se ferme : il apparaît quand vous acceptez la clé.
-- Un long message ou un fichier arrivé à moitié se complète même si l'app se ferme.
-- Un gros fichier envoyé avec une mauvaise connexion arrive complet même si vous fermez l'app.
+- Sans internet, photos, messages vocaux et fichiers jusqu'à 1 Mo partent par Bluetooth ou Wi-Fi local même app fermée. Les textes très longs aussi.
+- App fermée, messages et appels arrivent aussi par le réseau Wi-Fi local, sans internet.
+- Un fichier envoyé app fermée n'est annoncé que lorsqu'il peut vraiment être téléchargé.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3695 (22-12-2026)
+- Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.
+- Si estás en una llamada con la app en segundo plano, la segunda llamada o videollamada llega con «Contestar» y «Rechazar».
+- En una videollamada por internet se logra más veces la conexión directa; si no se puede, las imágenes llegan más seguidas.
+
+### APK 3693 (22-12-2026)
+- Un mensaje retenido porque cambió la clave de un contacto ya no se pierde si se cierra la app: aparece al aceptar la clave.
+- Un mensaje largo o archivo que llegó a medias se completa aunque la app se cierre.
+- Un archivo grande enviado con mala conexión llega completo aunque cierres la app.
 
 ### APK 3690 (22-12-2026)
 - Con la app cerrada o dormida, el aviso ya muestra el texto del mensaje, no solo «Mensaje nuevo».

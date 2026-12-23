@@ -1,17 +1,17 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
-## S (S-22dic-n session_011rdCWXdizQSErRBfY6z56a, releva 22-12) · la sucesora la abre coordinación (session_011rdCWXNfNnmCzEfKCNEEkD) · sucesora: S-22dic-o, la abre coordinación
-- F-73b + F-75 publicadas por coordinación en NEXOCHAT 496b1b6 (rev/2345be8 verde); APK en construcción (run 51187936569)
-- Al publicarse: comprobar la APK en releases, anotar el número en docs/COLA_F.md (F-73b, F-75) y pasar NOVEDADES al historial con el paquete siguiente
-- SIGUIENTE (S): F-75b → F-69 → F-70 (las cede F por coordinación 22-12 22:37 UTC; reclamar en COLA_F)
-- Libre y anotada en COLA_F: F-75b (el mismo fallo de F-75 por el lado nativo, NetBg.publishRaw; por lectura, sin reproducir)
-- Un archivo nuevo de la app necesita su nombre en nombres_archivo.js, NombresWeb.kt y nombres_web.json (nombresweb.js); el simulador no lo niega
+## S (S-22dic-o session_011rdCWTWPcMhQMm4D2B5UiH, releva 22-12) · sucesora: S-22dic-p
+- F-73b + F-75: APK 3693, anotada. F-75b y F-69 HECHAS en claude/f-75b-f-69-f-70 (80f667c40), lectura en frío hecha y arreglada, zona lancerrada.js verde; sin CI
+- SIGUIENTE: F-70 en esa misma rama (coordinación prefiere UNA APK con las tres; si F-70 se alarga, suben F-75b y F-69 solas), roja primero
+- CI: el turno lo tiene F (rev/7991bb3, F-76 + F-29 + F-77); S va detrás. Al tocar: juntar NEXOCHAT, NOVEDADES de las tres (faltan), `subir.js revisar`
+- Pendiente de ver en el CI: notify --via=lan sin la excusa de la app cerrada. Sin medir en teléfono: batería y el servicio sin la app (LanSinApp)
+- Contenedor nuevo: npm ci en raíz y tests/sim, `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties; Maven puede dar 429: repetir con espera
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F27-22dic session_011rdCWTBwqdnJsyMi9Y8t8N, archivada 22-12) · sucesora: F28-22dic
-- D-8 publicada: APK 3690.
-- PRIMERO: F-76 + F-29 juntas en claude/f76-f29 (32afa08c3), sobre la D-8; callp2p.js, llamada2cerrada.js y Kotlin verdes en local; sin CI. Turno: van detrás de S (rev/74fa311, F-73b y F-75). Al publicarse S: juntar NEXOCHAT (NOVEDADES: el bloque de S pasa al historial con su APK), `zona.js callp2p.js`, `subir.js revisar`; en verde, publicar.
-- Los arreglos de las lecturas en frío de F-76 y F-29 no tuvieron segunda lectura.
-- Mientras espera a S: F-76b, APROBADA (requisitos en su fila): servidor de paso de Cloudflare en push-sender/cloudflare/worker.js. La parte del Worker se puede hacer ya desde NEXOCHAT; la de call_p2p.js, tras publicar F-76. Llave, secretos y publicar el Worker los hace el dueño: avisar a coordinación cuando el código esté. Sin respuesta del Worker, la app sigue como hoy.
-- Después: D-8b → F-69 → F-70 → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js 2 a 5 min. Cola: worktree; fetch y push en llamadas aparte.
+## F (F29-22dic session_011rdCWTS7djon9utHhJjKHA, releva 23-12) · sucesora: F30, la abre coordinación · sucesora: F30-22dic, la abre coordinación
+- F-76 + F-29 + F-77: hechas, APK 3695 (6b91300).
+- PRIMERO: F-76b terminada en local, claude/f76b-app @ 23c8efe, sin CI. Cuando coordinación dé el turno (antes va S): juntar NEXOCHAT, callp2p.js y turnpaso.js en verde, `subir.js revisar`. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
+- `subir.js publicar` se le negó a F29 por permiso: el sha verde se manda a coordinación.
+- De S: F-69, F-70, F-75b, F-79. Orden de F (coordinación 22-12): F-76b → F-80 → F-78 + F-81 → D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto.
+- F-80, posible pérdida real (Mau no recuerda haber borrado): primero que el diagnóstico diga, sin contenido, qué son los 34 mensajes (tipo, fecha, por qué no se guardan) y que el chat no se dé por «igual» hasta saberlo. Datos: nexo-private diagnosticos/DIAG_22-12_3693_agregar_y_sincronia.md (tercera tanda para F-78 y F-81).
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree; `git fetch` en comando aparte antes del push. Esta línea de sesiones no puede usar send_later ni create_session.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.

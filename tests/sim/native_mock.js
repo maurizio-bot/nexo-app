@@ -968,10 +968,11 @@ class NativePhone {
     if (!this.callSeen) this.callSeen = new Map();
     for (const [k, t] of this.callSeen) if (now - t > 120000) this.callSeen.delete(k);
     if (offerId) { const k = f + '|' + offerId, seen = this.callSeen.has(k); this.callSeen.set(k, now); if (seen) return; }
-    const antes = this.callNotif; if (antes && antes.from !== f) this._missedCall(antes); // F-67: otra llamada ocupa el aviso → la de antes queda perdida
-    const cn = this.callNotif = { from: f, name, video: !!video, offer: offerId || '' }; this._wake();
+    const cn = { from: f, name, video: !!video, offer: offerId || '', at: now }, k = this._huecoAviso(f);
+    const antes = this[k]; if (antes && antes.from !== f) this._missedCall(antes); // F-67: otra llamada ocupa el aviso → la de antes queda perdida
+    this[k] = cn; this._wake();
     // Kotlin MsgNotifier: setTimeoutAfter(45000) → deleteIntent → «Llamada perdida» (F-67; el sistema, aunque la app esté cerrada)
-    const tt = setTimeout(() => { if (this.callNotif === cn) { this.callNotif = null; this._missedCall(cn); } }, this.callRingMs || 45000); if (tt.unref) tt.unref();
+    const tt = setTimeout(() => { const h = this._avisoDe(cn.from); if (h && this[h] === cn) { this[h] = null; this._missedCall(cn); } }, this.callRingMs || 45000); if (tt.unref) tt.unref();
     this.notifLog.push(Object.assign({ t: now, chatId: f, name, text: '📞 Llamada entrante', call: true, offer: offerId || '' }, flags || {}));
   }
   // Kotlin F-67 (CallMiss + MsgNotifier.postMissed): aviso «Llamada perdida», uno por contacto y una vez por oferta
@@ -980,29 +981,55 @@ class NativePhone {
     const k = c.from + '|' + c.offer; if (c.offer && this.missTold.has(k)) return; if (c.offer) this.missTold.add(k);
     this.missed.set(c.from, { name: c.name, video: !!c.video }); this.notifLog.push({ t: Date.now(), chatId: c.from, name: c.name, missedCall: true, video: !!c.video });
   }
-  // Kotlin MsgNotifier.cancelCall: contestada o rechazada (nunca «perdida»)
-  _callAtendida() { const n = this.callNotif; this.callNotif = null; if (n && n.offer) (this.missTold = this.missTold || new Set()).add(n.from + '|' + n.offer); }
+  // F-29 (CallMiss.CABEN): cuántas llamadas suenan a la vez en los avisos del teléfono; se lee del Kotlin (1 = el de antes)
+  static avisosLlamada() {
+    if (NativePhone._caben === undefined) {
+      const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
+      NativePhone._caben = /const val CABEN = 2\b/.test(lee('CallMiss.kt')) && /notify\((CALL_NOTIF_IDS\[|from\.lowercase\(\), CALL_NOTIF_ID, )/.test(lee('MsgNotifier.kt')) ? 2 : 1;
+      NativePhone._dosRechazos = /"declined2"/.test(lee('PluginAlerts.kt'));
+    }
+    return NativePhone._caben;
+  }
+  // El aviso donde suena la llamada de f (callNotif o callNotif2), o null
+  _avisoDe(f) { return this.callNotif && this.callNotif.from === f ? 'callNotif' : this.callNotif2 && this.callNotif2.from === f ? 'callNotif2' : null; }
+  // Kotlin CallMiss.ring: el suyo, uno libre o el de la que lleva más tiempo sonando
+  _huecoAviso(f) {
+    const h = this._avisoDe(f); if (h) return h;
+    if (!this.callNotif || NativePhone.avisosLlamada() < 2) return 'callNotif';
+    return !this.callNotif2 || this.callNotif2.at < this.callNotif.at ? 'callNotif2' : 'callNotif';
+  }
+  // Kotlin MsgNotifier.cancelCall: contestada o rechazada (nunca «perdida»); de: solo la de ese contacto (F-29; el nativo de antes, la que hubiera)
+  _callAtendida(de) {
+    const f = String(de || '').toLowerCase();
+    (f && NativePhone.avisosLlamada() > 1 ? [this._avisoDe(f)] : ['callNotif', 'callNotif2']).forEach((h) => {
+      const n = h && this[h]; if (!n) return; this[h] = null;
+      if (n.offer) (this.missTold = this.missTold || new Set()).add(n.from + '|' + n.offer);
+    });
+  }
   // Kotlin 3087 (MsgNotifier.cancelCallFor / BgInbox.endsRinging): «colgar» del que llama (ce = id de su oferta) quita el aviso de
   // llamada que suena, si es de ese remitente y de esa oferta
   _callEnded(from, offerId) {
-    const n = this.callNotif, f = String(from || '').toLowerCase();
+    const f = String(from || '').toLowerCase(), h = this._avisoDe(f), n = h && this[h];
     if (!n || n.from !== f || (n.offer && offerId && n.offer !== offerId)) return false;
-    this.callNotif = null; this.callEndedAt = Date.now(); this._missedCall(n);
+    this[h] = null; this.callEndedAt = Date.now(); this._missedCall(n);
     this.notifLog.push({ t: Date.now(), chatId: f, callEnd: true, offer: offerId || '' });
     return true;
   }
   // Lo que el dueño toca en el aviso de llamada (Kotlin: CallDeclineReceiver / intent de Contestar). Ronda 2768: con la
   // oferta; "Rechazar" con la app viva se le entrega ya (onCallAction) y sigue apuntado para cuando suene
-  declineFromNotification() {
-    const n = this.callNotif; if (!n) return false;
-    this._callAtendida(); this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
+  declineFromNotification(de) {
+    const n = de ? this[this._avisoDe(de)] : this.callNotif; if (!n) return false;
+    this._callAtendida(n.from);
+    // Kotlin MsgNotifier.pendingDecline (F-29): el rechazo anterior, de otra persona, no se pierde
+    this.pendingDecline2 = NativePhone.avisosLlamada() > 1 && NativePhone._dosRechazos && this.pendingDecline && this.pendingDecline !== n.from ? { declined2: this.pendingDecline, declinedOffer2: this.pendingDeclineOffer } : null;
+    this.pendingDecline = n.from; this.pendingDeclineOffer = n.offer || '';
     this._callNo(n.from, n.offer);
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { declined: n.from, declinedOffer: n.offer || '' });
     return true;
   }
-  answerFromNotification() {
-    const n = this.callNotif; if (!n) return false;
-    this._callAtendida(); this.pendingAnswer = n.from; this.pendingAnswerOffer = n.offer || ''; this.overLock = true;
+  answerFromNotification(de) {
+    const n = de ? this[this._avisoDe(de)] : this.callNotif; if (!n) return false;
+    this._callAtendida(n.from); this.pendingAnswer = n.from; this.pendingAnswerOffer = n.offer || ''; this.overLock = true;
     if (!this.closedMode && !this.destroyed) this.emit('onCallAction', { answer: n.from, answerOffer: n.offer || '' });
     return true;
   }
@@ -1371,10 +1398,10 @@ class NativePhone {
   }
   // Kotlin 3016 sendDeliveredAckLan: solo al MISMO teléfono que lo mandó por esa conexión Wi-Fi (remitente = par de la conexión)
   // Kotlin F-28 (CallReject): por dónde llegó la oferta que suena; al tocar «Rechazar» sale por ahí la ✓✓ de esa oferta con cr = rechazo firmado
-  _callVia(info, fromAddress, lanNx) { this.callVia = { from: String(info.from || '').toLowerCase(), offer: info.msgId, fromAddress, lanNx }; }
+  _callVia(info, fromAddress, lanNx) { const f = String(info.from || '').toLowerCase(); (this.callVias = this.callVias || new Map()).set(f + '|' + info.msgId, { fromAddress, lanNx }); } // (una por oferta, como CallReject.vias)
   _callNo(from, offer) {
-    const v = this.callVia, k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
-    if (!v || v.from !== from || v.offer !== offer || !k || !me) return;
+    const v = this.callVias && this.callVias.get(from + '|' + offer), k = this.ackKeys && this.ackKeys.get(from), me = String(this.advertisingId || '').toLowerCase();
+    if (!v || !k || !me) return;
     const o = JSON.parse(this._deliveredAckJson({ from, msgId: offer }));
     o.cr = nodeCrypto.createHmac('sha256', k).update('nexo-ack|call_no|' + offer + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64');
     if (this.callNoFalso) o.cr = o.a; // prueba: alguien pega cr sin la clave
@@ -2484,9 +2511,9 @@ class NativePhone {
       // Ronda 2763 (MsgNotifier.incomingCall): aviso de llamada con tono; Contestar / Rechazar quedan en pendingAnswer / pendingDecline
       notifyCall: wrap('notifyCall', (c, a) => { self._incomingCall(a.chatId, a.name, !!a.video, a.offerId || '', {}); c.resolve({}); }),
       clearCall: wrap('clearCall', (c, a) => {
-        const n = self.callNotif, f = String((a && a.chatId) || '').toLowerCase();
-        if (!a || !a.missed) self._callAtendida();
-        else { if (!n || n.from === f) self.callNotif = null; if (n && n.from === f) self._missedCall(n); else if (a.hidden && f) self._missedCall({ from: f, name: a.name, video: !!a.video, offer: a.offerId || '' }); }
+        const f = String((a && a.chatId) || '').toLowerCase(), h = self._avisoDe(f), n = h && self[h];
+        if (!a || !a.missed) self._callAtendida(f);
+        else { if (h) self[h] = null; if (n) self._missedCall(n); else if (a.hidden && f) self._missedCall({ from: f, name: a.name, video: !!a.video, offer: a.offerId || '' }); }
         c.resolve({});
       }),
       // Kotlin 2765: avisos con la pantalla apagada (opts.alerts = { notifications, fullScreen, battery } para empezar sin
@@ -2521,6 +2548,7 @@ class NativePhone {
         const o = {};
         if (self.pendingAnswer) { o.answer = self.pendingAnswer; o.answerOffer = self.pendingAnswerOffer || ''; }
         if (self.pendingDecline) { o.declined = self.pendingDecline; o.declinedOffer = self.pendingDeclineOffer || ''; }
+        Object.assign(o, self.pendingDecline2 || {}); self.pendingDecline2 = null;
         self.pendingAnswer = null; self.pendingDecline = null; self.pendingAnswerOffer = ''; self.pendingDeclineOffer = '';
         c.resolve(o);
       }),

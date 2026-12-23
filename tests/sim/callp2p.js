@@ -30,7 +30,10 @@ function makeRTC() {
     createDataChannel() { this.dc = new FakeDC(this); return this.dc; }
     createOffer() { return Promise.resolve({ type: 'offer', sdp: 'v=0 fake-offer ' + this.id }); }
     createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'v=0 fake-answer ' + this.id + ' ' + this.peerId }); }
-    setLocalDescription(d) { this.localDescription = d; setTimeout(() => { this.iceGatheringState = 'complete'; if (this.onicegatheringstatechange) this.onicegatheringstatechange(); }, 50); return Promise.resolve(); }
+    setLocalDescription(d) { this.localDescription = d; setTimeout(() => { this.iceGatheringState = 'complete'; if (this.onicegatheringstatechange) this.onicegatheringstatechange(); }, 50);
+      // F-76: como el de verdad, va dando sus direcciones (una de la red local y otra de internet)
+      setTimeout(() => { ['1 1 udp 2113937151 192.168.1.5 5000 typ host', '2 1 udp 1677729535 189.1.2.3 5000 typ srflx raddr 0.0.0.0 rport 0'].forEach((c) => { if (this.onicecandidate) this.onicecandidate({ candidate: { candidate: 'candidate:' + c, sdpMid: '0', sdpMLineIndex: 0 } }); }); }, 20);
+      return Promise.resolve(); }
     setRemoteDescription(d) {
       const m = /fake-(offer|answer) (\w+)/.exec(d.sdp || '');
       if (!m) return Promise.reject(new Error('sdp'));
@@ -189,6 +192,18 @@ async function unitTrickle() {
     p2p.close(NX);
     const t2 = mk(true, { on: true }); t2.p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'Z', tr: 1 }); t2.p2p.onSignal(NX, { t: 'cand', a: 'Z', c: CAND(1) }); await wait(60);
     u.tr_tor_oferta_ignorada = t2.sent.length === 0 && pcs.length === 1; }
+  // 5) F-76 (lectura en frío): los candidatos que llegan ANTES que su oferta (se repitió, o el relé los desordena) se aplican con ella; los de otro intento, no
+  { pcs = []; log.length = 0; const { p2p } = mk(true);
+    p2p.onSignal(NX, { t: 'cand', a: 'NUEVO', c: CAND(61) }); p2p.onSignal(NX, { t: 'cand', a: 'OTRO', c: CAND(62) }); p2p.onSignal(NX, { t: 'cand', a: 'NUEVO', c: CAND(63) });
+    p2p.onSignal(NX, { t: 'offer', sdp: 'v=0 o', a: 'NUEVO', tr: 1 }); await wait(80);
+    u.tr_cand_antes_oferta = log.join('|') === 'srd:offer|aic:' + CAND(61).candidate + '|aic:' + CAND(63).candidate;
+    p2p.close(NX); }
+  // 6) F-76: una señal que no salió (signal resuelve false) se repite con el MISMO id mientras el intento siga vivo; cerrado, no
+  { pcs = []; let n = 0; const ids = []; const p2p = createCallP2P({ signal(nx, o, rep) { n++; if (rep) { rep.mid = rep.mid || 'id' + n; ids.push(rep.mid); } return Promise.resolve(n < 3 ? false : undefined); }, onMessage() {}, trickle: () => true, privacy: () => false });
+    global.window.NEXO_P2P_REINT_MS = 40; p2p.start(NX); await wait(200);
+    u.tr_senal_se_repite = n === 3 && ids.join() === 'id1,id1,id1';
+    p2p.close(NX); n = 0; p2p.start(NX); await wait(20); p2p.close(NX); const n1 = n; await wait(120);
+    u.tr_senal_cerrada_no = n1 === 1 && n === 1; }
   delete global.window;
   return u;
 }
@@ -212,6 +227,18 @@ async function unitTrickle() {
   radio.block(nA, nB);
   [A, B].forEach((p) => { p.win.__noNet = false; p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); });
   r.por_internet_s = await waitFor(() => A.win.bleInterface.calls.canVideo(idB) && B.win.bleInterface.calls.canVideo(idA) && /^net/.test(A.win.bleInterface.calls._link(idB) || ''), 60000);
+  // F-76 (lectura en frío): la señal de llamada (también de grupo) no se junta con otros y lleva su prioridad; respeta el tope de un relé si hay otro
+  // libre; un «no» a lo que no es un mensaje (presencia) no cuenta para apartar al relé
+  { const n = A.win.bleInterface.net, now = Date.now(), L = Array.from(n.relays.values()).filter((x) => x.open), sob = (m) => '{"type":"chat","msgId":"' + m + '","c":"x"}';
+    n.state.peerJv = n.state.peerJv || {}; const jv = n.state.peerJv[idB]; n.state.peerJv[idB] = jv || 1;
+    r.f76_no_junta = n._joinable(idB, sob('msg_1'), {}) === true && n._joinable(idB, sob('cs0123456789ab'), {}) === false && n._joinable(idB, sob('gcs0123456789ab'), {}) === false;
+    if (!jv) delete n.state.peerJv[idB];
+    r.f76_prio = ['cs', 'gcs'].every((k) => n._prioPaquete(idB, sob(k + '0123456789ab'), null, 'x') === 'llamada');
+    const cap0 = n._relayCap; n._relayCap = (u) => (u === L[0].url ? 1 : 0); const t0 = L[0]._sentT; L[0]._sentT = [now, now];
+    r.f76_tope = L.length === 2 && n._dropFull(L, now, 'llamada').length === 1 && n._dropFull([L[0]], now, 'llamada').length === 1 && n._dropFull([L[0]], now, 'alta').length === 0;
+    n._relayCap = cap0; L[0]._sentT = t0;
+    for (let i = 0; i < 15; i++) n._relayNoSeguido(L[0].url, L[0], 'error: kind', 'presencia' + i);
+    r.f76_presencia_no_cuenta = !n.relayCooling(L[0]); L[0]._noN = 0; L[0]._noVez = 0; L[0].coolUntil = 0; L[0].limitKind = ''; }
   async function videoCall() {
     click(A.win, A.win.document.getElementById('nexo-video-btn'));
     await waitFor(() => st(B) === 'ringing', 30000);
@@ -237,8 +264,41 @@ async function unitTrickle() {
   await sleep(3000);
   r.voz_por_reles = B.win.__media.played - p0;
   r.sigue_activa = st(A) === 'active' && st(B) === 'active';
+  // F-76 (a): al no abrir, el registro dice qué direcciones hubo de cada lado (tipos, nunca la IP)
+  const lineaCand = logs.find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || '';
+  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !/189\.1|192\.168/.test(lineaCand);
+  // F-76 (c): sin directa y con los relés holgados, una imagen por segundo (tras un límite, cada 2 s: más abajo)
+  const cadaMs = () => A.win.bleInterface.calls._camSlideMs('net:' + idB, idB);
+  r.f76_imagen_ms = cadaMs();
+  // F-76 (b): un relé que rechaza TODO con un «no» que no es un límite deja de recibir sobres; la voz sigue por el otro
+  r2.opts.refuse = () => 'error: no guardo esto';
+  r.f76_rele_apartado_s = await waitFor(() => [A, B].every((p) => Array.from(p.win.bleInterface.net.relays.values()).some((x) => p.win.bleInterface.net.relayCooling(x))), 15000);
+  await sleep(1000);
+  const no0 = r2.stats.rejected.length, p1 = B.win.__media.played;
+  await sleep(4000);
+  r.f76_rechazos_4s = r2.stats.rejected.length - no0;
+  r.f76_voz_sigue = B.win.__media.played - p1;
+  r2.opts.refuse = null;
+  [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; }));
   await hangup();
   FAKE.block = false;
+  // 2b. F-76 (a): con los relés de siempre EN PAUSA por límite, la señal de la conexión directa llega igual (cambio de red en la llamada)
+  r.llamada2b = await videoCall();
+  await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 30000);
+  [r1, r2].forEach((x) => { x.opts.refuse = () => 'rate-limited: slow down'; });
+  const enPausa = (p) => Array.from(p.win.bleInterface.net.relays.values()).filter((x) => x.open).every((x) => p.win.bleInterface.net.relayCooling(x));
+  typeSend(A, 'uno'); typeSend(B, 'dos');
+  r.f76_en_pausa_s = await waitFor(() => enPausa(A) && enPausa(B), 15000);
+  [r1, r2].forEach((x) => { x.opts.refuse = null; });
+  r.f76_imagen_limitado_ms = cadaMs();
+  const cb0 = B.win.bleInterface.calls.p2p.stats.candApplied;
+  nA.emit('onNetChange', { type: 'cellular' });
+  await waitFor(() => !/^p2p:/.test(A.win.bleInterface.calls._link(idB) || ''), 3000);
+  r.f76_directa_en_pausa_s = await waitFor(() => /^p2p:/.test(A.win.bleInterface.calls._link(idB) || '') && /^p2p:/.test(B.win.bleInterface.calls._link(idA) || ''), 12000);
+  r.f76_seguian_en_pausa = enPausa(A) && enPausa(B);
+  r.f76_cand_llegan = B.win.bleInterface.calls.p2p.stats.candApplied - cb0;
+  await hangup();
+  [A, B].forEach((p) => p.win.bleInterface.net.relays.forEach((x) => { x.coolUntil = 0; }));
   // 3. «Usar Tor siempre» en A (no quiere que vean su IP): sin conexión directa
   A.win.bleInterface.net.state.tor = true;
   const made0 = FAKE.made;
@@ -249,7 +309,8 @@ async function unitTrickle() {
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = unitOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
-    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
+    r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_no_junta && r.f76_prio && r.f76_tope && r.f76_presencia_no_cuenta && r.f76_imagen_ms === 1000 && r.f76_imagen_limitado_ms === 2000 && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
+    r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CALLP2P ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_callp2p.txt'), logs.join('\n'));
