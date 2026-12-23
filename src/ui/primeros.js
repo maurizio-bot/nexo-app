@@ -247,10 +247,10 @@ function _showEspera() {
         return new Promise(function(res) { setTimeout(res, 3000); }).then(attempt);
       });
     };
-    attempt().then(function() {
+    attempt().then(function(res) {
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
       if (done) return;
-      sub.textContent = t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
+      sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
       go.disabled = false; go.textContent = t('pri_ir_chats', 'Ir a mis chats');
       go.onclick = function() { close(); };
     }).catch(function(err) {

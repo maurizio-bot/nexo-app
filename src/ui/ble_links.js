@@ -9,6 +9,7 @@ import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
+import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
 import { rxTandaRed } from './rx_disco.js'; // F-73
 import { _rutaErr } from './ble_startup.js'; // 06-12 (auditoría, hallazgo 15)
@@ -332,7 +333,8 @@ export const BLE_LINK_METHODS = {
     return true;
   },
 
-  // Mandar una solicitud de contacto a un NEXO ID. Devuelve una promesa (error legible si falla).
+  // Mandar una solicitud de contacto a un NEXO ID. Devuelve una promesa (error legible si falla): true, o con una cuenta vieja
+  // { cerca: 'va' (sale por el camino de cerca) | 'falta' (hay que acercarse) } (F-79)
   // Seguridad 07-12 (punto 2): x = «cifras de su clave.cifras del secreto» de un enlace nuevo (parseInvite): la solicitud va SELLADA con su
   // clave, lleva el secreto y queda apuntado que solo vale su «sí» con ESA clave (_onNetRequest)
   addByNexoId(id, inviteCode, x) {
@@ -353,7 +355,12 @@ export const BLE_LINK_METHODS = {
       out.unshift(ent);
       self._reqSave('nexo_req_out', out);
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
-      return true;
+      // F-79: con una cuenta vieja el otro no puede comprobarla y la descarta: si su teléfono se ve ahora, sale de cerca; si no, se dice
+      return cuentaVieja(self.localNexoId).then(function(vieja) {
+        if (!vieja) return true;
+        var dev = self.foundDevices && self.foundDevices.get(nx);
+        return { cerca: dev && Date.now() - (dev.lastSeen || 0) < 60000 && self._cercaPendiente(nx.toUpperCase(), dev) ? 'va' : 'falta' };
+      });
     });
   },
 

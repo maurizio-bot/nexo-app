@@ -390,6 +390,8 @@ export default {
   name_gate_warn2: "✍️ <b>Nama asli Anda, nama yang dikenal orang.</b> Nama ini tetap, jadi kontakmu selalu mengenalimu.",
   chat_e2e_encrypted2: "🔒 Hanya {name} dan Anda yang bisa membaca pesan ini. Ketuk untuk verifikasi.",
   chat_e2e_waiting2: "⏳ Menghubungkan ke {name}… pesan Anda akan dikirim terlindungi begitu terhubung.",
+  vieja_req: "Permintaan dikirim ke {id}, tetapi mungkin tidak sampai: akun Anda dari versi sebelumnya. Dekati orang itu dan buka “Tambah” di kedua ponsel: permintaan akan sampai sendiri.",
+  vieja_chat: "⏳ Belum bisa terhubung ke {name}. Dekati orang itu dan buka “Tambah” di kedua ponsel: yang Anda tulis menunggu dan akan dikirim terlindungi.",
   est_de: "dari",
   est_via_direct: "Meminta langsung ke ponselnya",
   est_via_net: "Mengunduh lewat internet",

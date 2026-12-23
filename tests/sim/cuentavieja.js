@@ -1,9 +1,9 @@
 // F-79 (dueño, diagnósticos de la 3693, 22-12): contacto nuevo o vuelto a agregar que se queda sin clave. Causa: la solicitud POR INTERNET
 // de una cuenta vieja (su Nexbeat ID, al azar, no sale de su clave) no se puede comprobar y el otro la descarta (regla S8: correcta, no se
-// toca). Quien agregaba veía «Solicitud enviada» y esperaba para siempre. Ahora se le dice que se acerque y, en cuanto los dos se ven de
+// toca). Quien agregaba veía «Solicitud enviada» y esperaba para siempre. Ahora se le dice que se acerque y, al abrir los dos «Agregar» de
 // cerca, la solicitud sale sola por ese camino, que sí llega a la bandeja. A = cuenta vieja; B y C = cuentas nuevas; por la pantalla real.
 //  V1 A (vieja) agrega a B por su ID: la nota dice que puede no llegarle y que se acerque; a B no le llega (la regla sigue en pie);
-//  V2 A y B se acercan: la solicitud entra SOLA en la bandeja de B, B la acepta y los dos quedan con la clave del otro;
+//  V2 A y B se acercan y abren «Agregar»: la solicitud entra SOLA en la bandeja de B, B la acepta y los dos quedan con la clave del otro;
 //  V3 el enlace de C traía OTRA clave que la del teléfono que dice ser C: de cerca no se le manda nada y no queda agregado;
 //  V4 el chat de A con un contacto sin clave dice que hay que acercarse; control: en una cuenta nueva (C) nota y chat son los de siempre.
 // Uso: node cuentavieja.js <dir_build>
@@ -47,6 +47,8 @@ async function agregar(p, texto) {
   await waitFor(() => note.textContent && !/Enviando/.test(note.textContent), 15000);
   return note.textContent;
 }
+// lo que la nota pide: los dos se acercan y abren «Agregar»
+function seAcercan(radio, p, q) { radio.unblock(p.native, q.native); [p, q].forEach((x) => { if (!x.win.document.getElementById('ble-panel').classList.contains('active')) x.bi.togglePanel(); }); }
 async function avisoChat(p, id) {
   try { await p.bi.openChat(id); } catch (e) {}
   await waitFor(() => (p.win.document.querySelector('#e2e-banner .e2e-text') || {}).textContent, 6000);
@@ -92,14 +94,15 @@ async function avisoChat(p, id) {
   A.bi._invX = { id: idC.toUpperCase(), code: 'ABCDEFGH', x };
   await agregar(A, idC.toUpperCase() + '-ABCDEFGH');
   r.V3_con_clave = (A.bi._reqStore('nexo_req_out').find((o) => o.id === idC) || {}).k === inv.extra(x).pk;
-  radio.unblock(nA, nC);
+  seAcercan(radio, A, C);
   r.V3_se_vieron = await waitFor(() => A.bi._kxPeers && A.bi._kxPeers.get(idC) && A.bi._kxPeers.get(idC).pk, 40000);
   await sleep(4000);
   r.V3_ok = r.V3_x_vale && r.V3_con_clave && r.V3_se_vieron !== null && !enBandeja(C, idA) && !contacto(A, idC);
   radio.block(nA, nC);
 
   // V2: A y B se acercan
-  radio.unblock(nA, nB);
+  A.bi.togglePanel(); // (lo cierra y lo vuelve a abrir ya con B)
+  seAcercan(radio, A, B);
   r.V2_en_bandeja_s = await waitFor(() => enBandeja(B, idA), 60000);
   if (r.V2_en_bandeja_s !== null) await B.bi.acceptRequest(idA);
   r.V2_con_clave_s = await waitFor(() => (contacto(A, idB) || {}).publicKey && (contacto(B, idA) || {}).publicKey, 40000);
