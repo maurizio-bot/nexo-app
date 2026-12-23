@@ -1,6 +1,6 @@
 import { Calendario, CAL } from '../core/ruta/calendario.js';
 import { _relayHost, _nid } from './net_link_shared.js';
-import { VENCE_MS } from '../core/late_ts.js';
+import { sinAcuseVencido } from '../core/late_ts.js';
 // Fase 1b (29-11, contrato B.4 y D.3 1b): EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET. Métodos de NetLink (se unen a la clase).
 //
 // PORQUÉ (auditoría 28-11 §4 y caso 23:33 del 27-11: 2 textos pendientes y volver a la app 8 veces = ~70 sobres; los relés contestaban
@@ -17,7 +17,7 @@ import { VENCE_MS } from '../core/late_ts.js';
 // Los toques que despiertan al que duerme siguen como siempre (net_wake). Otros caminos (Bluetooth, Wi-Fi local, Tor directo) no pasan
 // por aquí: no se cierra ningún camino. Lo que el nativo subió con la app oculta se une al volver (su bandeja dice cuándo lo guardó).
 // Lo decide el calendario puro (src/core/ruta/calendario.js); aquí solo se le cuentan los hechos y se guarda para sobrevivir al reinicio.
-var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_REINTENTA_MS = VENCE_MS, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
+var CAL_MAX = 300, CAL_P_MAX = 6000, CAL_CADUCA_MS = 7 * 86400000 - 3600000, CAL_CHECK_MS = [600000, 3600000, 21600000], CAL_CHECK_RELAYS = 3;
 var CARRIL = 'net.relay', CAL_AUSENTE_MS = 24 * 3600000, REP_ULTIMO_MS = 180000, REP_OIDO_MS = 120000; // calReparto
 export const netCal = {
   _cal() {
@@ -115,9 +115,10 @@ export const netCal = {
     var vl = typeof window !== 'undefined' && window && typeof window.vaultLoadMessages === 'function' ? window.vaultLoadMessages : null;
     if (!vl) return this._calContactoApp(nx, now);
     return Promise.resolve(vl(nx)).then(function(msgs) {
-      var ok = {}, n = 0;
-      (msgs || []).forEach(function(m) { if (m && m._own === true && (m.status === 'delivered' || m.status === 'read')) ok[m.msgId || m.messageId] = m.status; });
-      guard.forEach(function(k) { var id = k.slice(k.indexOf('|') + 1), r = cal.get(k); if (ok[id] && r && r.estado === 'GUARDADO') { cal.acuse(k, Date.now(), ok[id] === 'read'); self._calX.delete(k); n++; } });
+      var ok = {}, n = 0, v = 0, viejo = {};
+      (msgs || []).forEach(function(m) { if (m && m._own === true && (m.status === 'delivered' || m.status === 'read')) ok[m.msgId || m.messageId] = m.status; else if (sinAcuseVencido(m, now)) viejo[m.msgId || m.messageId] = 1; });
+      guard.forEach(function(k) { var id = k.slice(k.indexOf('|') + 1), r = cal.get(k); if (ok[id] && r && r.estado === 'GUARDADO') { cal.acuse(k, Date.now(), ok[id] === 'read'); self._calX.delete(k); n++; } else if (viejo[id]) { cal.m.delete(k); self._calX.delete(k); v++; } }); // F-80b (regla 6): con ✓ hace más de 3 días y sin ✓✓, no se sube más (lo oculto y las copias de grupo, sí)
+      if (v && !n) self._calSave();
       if (n) { self._calSave(); console.log('[RUTA] ' + nx + ': ' + n + ' guardado(s) sin ✓✓ en el calendario que el chat ya tiene con ✓✓: cerrados, no salen otra vez'); } // i18n-ok: registro
       return self._calContactoApp(nx, now);
     }, function() { return self._calContactoApp(nx, now); });
@@ -341,15 +342,14 @@ export const netCal = {
     // primero lo ya entregado; luego lo más viejo
     ks.filter(function(k) { var r = cal.m.get(k); return r.estado === 'ENTREGADO' || r.estado === 'LEIDO'; }).concat(ks).slice(0, cal.m.size - CAL_MAX).forEach(function(k) { cal.m.delete(k); self._calX.delete(k); });
   },
-  // F-80b (regla 6, dueño 23-12): lo GUARDADO hace más de 3 días ya no se vuelve a subir (el relé lo guarda 7: si el otro lo lee, su ✓✓ vale igual).
-  // S-11:  lo entregado hace más de eso ya no frena nada: fuera del calendario
+  // S-11: lo GUARDADO hace más de CAL_CADUCA_MS ya caducó en el relé y lo entregado hace más de eso ya no frena nada: fuera del calendario
   // (antes se recargaba hasta 8 días, se contaba como «sin ✓✓» y recibía «un envío más» al ver al contacto con la app abierta)
   _calPurga(now) {
     var cal = this._calI, self = this, n = 0;
     if (!cal) return 0;
     cal.m.forEach(function(r, k) {
       var t = r.estado === 'GUARDADO' ? r.guardadoAt : (r.estado === 'ENTREGADO' || r.estado === 'LEIDO') ? (r.entregadoAt || r.guardadoAt || r.creadoAt) : 0;
-      if (t > 0 && now - t > (r.estado === 'GUARDADO' ? CAL_REINTENTA_MS : CAL_CADUCA_MS)) { cal.m.delete(k); self._calX.delete(k); n++; }
+      if (t > 0 && now - t > CAL_CADUCA_MS) { cal.m.delete(k); self._calX.delete(k); n++; }
     });
     if (n) this._calSave();
     return n;

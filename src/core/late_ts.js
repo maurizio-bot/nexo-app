@@ -10,7 +10,8 @@ export function lateTs(msgId, rxTs) {
 
 // F-11c (dueño 21-12) y F-80b (dueño 23-12, regla 6): lo mío sin entregar se reintenta solo 3 DÍAS desde que se escribió (la hora del msgId); un
 // ARCHIVO 1 a 1, 24 h. Después se queda con la ✕ («No entregado» + «Intentar ya») y lo decide el usuario: «Intentar ya» guarda manualAt y le da
-// otro plazo igual. La copia de un mensaje de grupo para un miembro (gm…, antes sin plazo): 3 días; lo interno del grupo (gs, acciones), como siempre.
+// otro plazo igual. La copia de un mensaje de grupo para un miembro (gm…) sigue SIN plazo: la burbuja del grupo
+// queda en ✓ en cuanto le llega a uno, y al que falta se le perdería sin que nadie lo viera.
 export var VENCE_MS = 3 * 24 * 3600 * 1000, VENCE_ARCHIVO_MS = 24 * 3600 * 1000;
 var DIA_MS = 24 * 3600 * 1000;
 var OWN_TS_RE = /^msg_?(\d{13})/;
@@ -22,16 +23,7 @@ export function esArchivo(m) {
   if (m.attachmentType || m.attachmentRef || m.attachmentPayload) return true;
   return typeof m.content === 'string' && m.content.charAt(0) === '{' && /"type":"attachment"/.test(m.content.slice(0, 400));
 }
-export function plazoDe(m) { return esArchivo(m) && !/^gm/.test(_idDe(m)) ? VENCE_ARCHIVO_MS : VENCE_MS; }
-// Copia para un miembro de algo que SE LEE en el grupo (no una acción, un cambio del grupo ni su estado: eso no tiene burbuja donde decirlo)
-function _grupoLegible(m) {
-  try {
-    var e = JSON.parse(m.content), c = e && e.c, o = null;
-    if (!e || e.type !== 'nexo_grp' || e.s || e.sp || e.q || typeof c !== 'string') return false;
-    if (c.charAt(0) === '{') { try { o = JSON.parse(c); } catch (x) {} }
-    return !(o && (o.gs === 1 || o.gl === 1 || o.type === 'nexo_act'));
-  } catch (x) { return false; }
-}
+export function plazoDe(m) { return esArchivo(m) ? VENCE_ARCHIVO_MS : VENCE_MS; }
 function _manualVale(m, n, plazo) { return Number(m.manualAt) > 0 && n - Number(m.manualAt) <= plazo; }
 /** Un mensaje mío que ya salió (✓) y en 3 días no tuvo ✓✓: no se manda más y en el chat se ve como no enviado. Su estado guardado NO cambia: si
  *  llega su ✓✓ (el buzón lo guarda 7 días), pasa a entregado como cualquiera */
@@ -47,7 +39,6 @@ export function vencido(m, now) {
   // salir sin aviso y el otro conservaba lo borrado), sino a los 30 días, y mientras espera cada vez más entre intentos (ocultoEspera). Las
   // copias viejas de estados las corta staleStatusCopy. Las copias de mensajes de GRUPO (id gm…) son mensajes que el otro lee: como siempre.
   if (m.hidden === true) {
-    if (/^gm\d{13}/.test(_idDe(m))) return n - idTs(_idDe(m)) > VENCE_MS && !_manualVale(m, n, VENCE_MS) && _grupoLegible(m);
     if (!(w > 0 && n - w > OCULTO_TOPE_MS)) return false;
     if (PENDIENTE[m.status] && !_topeDicho.has(_idDe(m))) { _topeDicho.add(_idDe(m)); console.log('[BLEInterface] ' + _idDe(m) + ': acción oculta de más de 30 días sin entregar: ya no se reenvía sola (sigue guardada)'); } // i18n-ok: registro
     return true;

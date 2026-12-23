@@ -60,6 +60,7 @@ const MIN = 60000, H = 3600000, DAY = 86400000;
   corta = ''; corre += H; A.aperturaNueva(true);
   const b2 = [await pide()]; r.B2_acabo = await hasta(() => logs.some((l) => /le reenvío 1 mío/.test(l)), 3000);
   for (let k = 0; k < 4; k++) { corre += 3 * MIN; b2.push(await pide()); }
+  if (!r.B2_acabo) r.B2_dice = logs.filter((l) => /SYNC|rror/.test(l)).slice(-8).map((l) => l.slice(0, 160));
   r.B2_pedidas = b2; r.B2 = r.B2_acabo && b2.join() === '1,0,0,0,0';
   // B3: cada minuto durante 4 h
   contesta = false; corre += H; A.aperturaNueva(true);

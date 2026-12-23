@@ -924,7 +924,7 @@ export async function vaultPatchMessage(contactNexoId, msgId, patch) {
     var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
     var idx = messages.findIndex(function(m) { return (m.msgId || m.messageId || m.id) === msgId; });
     if (idx < 0) return false;
-    messages[idx] = Object.assign({}, messages[idx], patch);
+    messages[idx] = Object.assign({}, messages[idx], typeof patch === 'function' ? patch(messages[idx]) : patch);
     _persistMessages(cid, messages);
     return true;
   });

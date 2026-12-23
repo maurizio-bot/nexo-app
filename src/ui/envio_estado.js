@@ -280,9 +280,9 @@ function _sendGroup(cid, msgId, manual) {
   Object.keys(st.m || {}).forEach(function(nx) {
     var s = st.m[nx];
     if (s === 'delivered' || s === 'read' || (g.members || []).indexOf(nx) < 0) return;
-    var wid = msgId + '_' + nx.substring(2), listo = manual ? vaultPatchMessage(nx, wid, { manualAt: Date.now() }).catch(function() {}) : Promise.resolve(); // F-80b: a mano, otro plazo
+    var wid = msgId + '_' + nx.substring(2);
     try { if (bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(nx, wid); } catch (e) {}
-    listo.then(function() { try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual_grupo'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {} });
+    try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual_grupo'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
   });
 }
 function _send(cid, msgId, manual) {
@@ -302,10 +302,8 @@ function _send(cid, msgId, manual) {
   // F-11c: a mano también manualAt: lo que pasó su plazo vuelve a entrar en el reenvío (otro plazo igual)
   var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0, manualAt: Date.now() } : { attMissing: false };
   // F-80b: a mano, lo que salió (✓) y en 3 días no tuvo ✓✓ vuelve a pendiente: si no, ninguna vuelta lo tomaría
-  cleared = cleared.then(function() { return manual ? vaultLoadMessages(cid) : null; }).then(function(l) {
-    if (sinAcuseVencido((l || []).find(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; }))) patch.status = 'pending';
-    return vaultPatchMessage(cid, msgId, patch);
-  }).catch(function() {});
+  // (se decide con el mensaje ya tomado: un ✓✓ que entra a la vez no se pisa)
+  cleared = cleared.then(function() { return vaultPatchMessage(cid, msgId, function(m) { return manual && sinAcuseVencido(m) ? Object.assign({ status: 'pending' }, patch) : patch; }); }).catch(function() {});
   cleared.then(function() {
     try { if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(cid, 'reintento_manual') : bi._resendPendingMessages(cid)); } catch (e) {}
     try { if (bi && bi.ackSystem && typeof bi.ackSystem.resumeOutgoingTransfers === 'function') bi.ackSystem.resumeOutgoingTransfers(); } catch (e) {}

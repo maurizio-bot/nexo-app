@@ -11,9 +11,12 @@
  *  5. Un archivo solo si quedó a medias y es de las últimas 24 h.
  */
 import { syncFp } from '../core/sync_fp.js';
+import { sinAcuseVencido } from '../core/late_ts.js';
 
 export var CUPO = 100 * 1024;
-var DIA = 86400000, REINTENTO_MS = 60000, INTENTOS = 3, SEGUIDAS_MS = 2000, CUPO_ESPERA_MS = 10000;
+var DIA = 86400000, INTENTOS = 3, SEGUIDAS_MS = 2000, CUPO_ESPERA_MS = 30000;
+// Sin respuesta (su app duerme, el camino se cayó): se vuelve a pedir a 1, 1 y 10 min y luego cada hora. A MEDIAS: contestó, pero un paso se perdió
+var ESPERAS_MS = [60000, 60000, 600000, 3600000], MEDIAS_MS = 120000;
 var SC_KEY = 'nexo_sync_sincubrir', SC_FPS = 2000, SC_CONT = 100;
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 /** Bytes en UTF-8 de un texto */
@@ -37,19 +40,32 @@ export const syncApertura = {
   // La app se abrió, volvió a primer plano o la persona pidió actualizar: todos los contactos quedan por comparar y el cupo, entero
   aperturaNueva(aMano) {
     var now = Date.now(), a = this._apEstado();
-    if (!aMano && a.oida && now - a.at < SEGUIDAS_MS) return false; // el aviso nativo y el de la vista web, juntos
+    if (!aMano && a.oida && now >= a.at && now - a.at < SEGUIDAS_MS) return false; // el aviso nativo y el de la vista web, juntos
     this._ap = { at: now, por: {}, oida: 1 };
     this._cupoPon(CUPO);
     return true;
   },
-  // ¿Le toca compararse solo? No con la app oculta, ni si ya se comparó en esta apertura. Sin respuesta (camino que se cayó): hasta 3 veces
+  // ¿Le toca compararse solo? No con la app oculta, ni si ya se comparó en esta apertura. Lo que se cortó a medias se repite, hasta INTENTOS en total
   leToca(nexoId) {
     if (typeof document !== 'undefined' && document.hidden) return false;
     var e = this._apEstado().por[_nid(nexoId)];
-    return !e || (!e.ok && e.n < INTENTOS && Date.now() - e.at >= REINTENTO_MS);
+    if (!e) return true;
+    var va = Math.abs(Date.now() - (e.medias || e.at)); // (abs: un reloj atrasado no lo deja esperando para siempre)
+    if (e.ok) return !!e.medias && e.n < INTENTOS && va >= MEDIAS_MS;
+    return va >= ESPERAS_MS[Math.min(Math.max(e.n, 1), ESPERAS_MS.length) - 1];
   },
   // Aún no se ha comparado en esta apertura (la respuesta llegó vencida: se puede volver a pedir)
-  apFalta(nexoId) { var e = this._apEstado().por[_nid(nexoId)]; return !e || !e.ok; },
+  apFalta(nexoId) { var e = this._apEstado().por[_nid(nexoId)]; return !e || !e.ok || !!e.medias; },
+  // Contestó y los chats difieren: hasta que acaben los pasos, a medias
+  _apMedias(nexoId) { var e = this._apEstado().por[_nid(nexoId)]; if (e) e.medias = Date.now(); },
+  _apFin(nexoId) { var e = this._apEstado().por[_nid(nexoId)]; if (e) delete e.medias; },
+  // Cuántos míos con ✓ y sin ✓✓ pasaron su plazo (se ven como no enviados): una línea por contacto y arranque, sin avisos
+  apViejos(nexoId, msgs) {
+    var d = this._apDicho || (this._apDicho = {}), nx = _nid(nexoId), n = 0;
+    if (d[nx]) return;
+    d[nx] = 1; (msgs || []).forEach(function(m) { if (sinAcuseVencido(m)) n++; });
+    if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) con ✓ y sin ✓✓ de más de 3 días: se ven como no enviados y ya no se reintentan solos'); // i18n-ok: registro
+  },
   // La persona deslizó en este chat: se compara ya (o en cuanto tenga camino), con su propio cupo
   apManual(nexoId, hayCamino) { delete this._apEstado().por[_nid(nexoId)]; if (hayCamino) this._apPide(nexoId); this._cupoPon(CUPO); },
   _apPide(nexoId) { var p = this._apEstado().por, nx = _nid(nexoId), e = p[nx] || (p[nx] = { n: 0 }); e.n++; e.at = Date.now(); },
