@@ -1,4 +1,4 @@
-# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí)
+# TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S (S-22dic-o session_011rdCWTWPcMhQMm4D2B5UiH, releva 22-12) · sucesora: S-22dic-p
 - F-73b + F-75: APK 3693, anotada. F-75b y F-69 HECHAS en claude/f-75b-f-69-f-70 (80f667c40), lectura en frío hecha y arreglada, zona lancerrada.js verde; sin CI
 - SIGUIENTE: F-70 en esa misma rama (coordinación prefiere UNA APK con las tres; si F-70 se alarga, suben F-75b y F-69 solas), roja primero
