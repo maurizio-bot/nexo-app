@@ -217,6 +217,9 @@ function apuntaLinea(cache, linea, porNombre, clave, ahora) {
 
 // huella de lo que ejecuta una prueba: su archivo, los ayudantes del simulador, lo que no es JS de src (estilos, página) y, de cada
 // archivo de src que tocó, su nivel superior + el texto de las funciones que ejecutó (si el archivo no es el que midió el mapa: entero)
+// 23-12: cada archivo se analizaba otra vez por CADA prueba que lo toca (725 × ~300): más de 5 min de CPU antes de la primera prueba
+const yaVistas = new Map();
+const fnsDe = (t) => { let f = yaVistas.get(t); if (!f) yaVistas.set(t, f = funcionesSrc(t)); return f; };
 function huellaPrueba(prueba, mapa, distintos) {
   const entrada = mapa && mapa.pruebas[prueba];
   if (!entrada || !distintos) return null;
@@ -230,7 +233,7 @@ function huellaPrueba(prueba, mapa, distintos) {
     h.update('\0' + f + '\0');
     if (t === null) { h.update('(borrado)'); continue; }
     if (distintos.has(f)) { h.update(t); continue; }
-    let fns; try { fns = funcionesSrc(t); } catch (e) { h.update(t); continue; }
+    let fns; try { fns = fnsDe(t); } catch (e) { h.update(t); continue; }
     const lineas = t.split('\n');
     const texto = (fn) => lineas.slice(fn.ini - 1, fn.fin).join('\n');
     // nivel superior = el archivo con TODAS las funciones de primer nivel en blanco
