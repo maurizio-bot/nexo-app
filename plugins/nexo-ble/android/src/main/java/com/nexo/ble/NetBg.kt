@@ -290,7 +290,7 @@ class NetBg(
         if (t.first.isNotEmpty()) log("Internet en segundo plano: ${t.first.size} trozo(s) de archivo guardados sin la app pasan a ella")
         return NetForApp.Tanda(t.first + (k?.evs ?: emptyList()) + synchronized(forApp) { val l = ArrayList(forApp); forApp.clear(); forAppChars = 0; l }, k?.red ?: 0L, t.second)
     }
-    fun guardadoForApp(red: Long, trozos: Long) { try { spool?.guardado(trozos); keep?.guardado(red) } catch (e: Throwable) { } }
+    fun guardadoForApp(red: Long, trozos: Long, quedan: Set<String> = emptySet()) { try { spool?.guardado(trozos, quedan); keep?.guardado(red, quedan) } catch (e: Throwable) { } }
     // 3205: los relés soltados con datos a los que aún no se les pidió lo suyo (url → desde cuándo, ms) pasan a la app al volver ella
     // (netBgDrain): stop() los guarda aquí antes de olvidarlos, y los que sigan pendientes al recoger (si recoge antes de parar) también.
     private val gapsForApp = HashMap<String, Long>()

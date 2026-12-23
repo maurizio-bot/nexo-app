@@ -1225,7 +1225,8 @@ class NativePhone {
   }
   _boxFin(box, i) { return NativePhone.confirma() && i === box.length - 1 ? { caja: (this._boxBase || 0) + box.length } : {}; }
   _rxGuardado(a) {
-    const quita = (lista, base, tok) => { const n = Math.max(0, Math.min((this[lista] || []).length, (Number(tok) || 0) - (this[base] || 0))); if (n) { this[lista] = this[lista].slice(n); this[base] = (this[base] || 0) + n; } };
+    const quedan = new Set((a && a.quedan) || []), sigue = (e) => { try { return quedan.has(JSON.parse(e).id); } catch (x) { return false; } }; // F-125 (LoDado: salvo)
+    const quita = (lista, base, tok) => { const n = Math.max(0, Math.min((this[lista] || []).length, (Number(tok) || 0) - (this[base] || 0))); if (n) { const antes = this[lista].length; this[lista] = (quedan.size && lista === 'netBgInbox' ? this[lista].slice(0, n).filter(sigue) : []).concat(this[lista].slice(n)); this[base] = (this[base] || 0) + antes - this[lista].length; } };
     if (a && a.caja) quita('bgInbox', '_boxBase', a.caja);
     if (a && a.red) quita('netBgInbox', '_netBase', a.red);
   }

@@ -216,6 +216,9 @@ object NetBgSaved {
     // Qué hacer al arrancar el servicio o al llegar un toque FCM. appAlive = el plugin vive en este proceso (la app abierta, en segundo
     // plano o cerrada con el proceso vivo, ronda 2758): la escucha la maneja ella. running = la escucha ya está en marcha en este proceso
     // (una sola por proceso: NetBgHome). Lo guardado se lee solo si hace falta (lazy).
+    /** ¿Escucha internet la app? [viva] = su ventana existe; [cerrada] = la ventana ya no, pero el plugin sigue atendiendo Bluetooth/Wi-Fi.
+     *  F-125: solo a la vista o en llamada. Cerrada u oculta escucha el nativo: si no está en marcha, se arranca (antes «ya escucha la app»). */
+    fun appEscucha(viva: Boolean, cerrada: Boolean, oculta: Boolean, enLlamada: Boolean): Boolean = viva && !cerrada && (!oculta || enLlamada)
     enum class Start { APP_ALIVE, ALREADY, NO_CONFIG, OTHER_ACCOUNT, START }
     fun startStep(appAlive: Boolean, running: Boolean, saved: () -> Config?, accountId: () -> String?): Start {
         if (appAlive) return Start.APP_ALIVE

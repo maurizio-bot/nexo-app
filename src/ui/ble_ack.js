@@ -537,7 +537,7 @@ export class BleAckSystem {
     var mid = messageId || _newMsgId();
     // Ronda 2766: a quién va (el 'dn' del paquete), fijado desde ya para este id
     if (_nxOf(to) && !dst && self.ble) { self.ble._msgDest = self.ble._msgDest || new Map(); self.ble._msgDest.set(mid, _nxOf(to)); }
-    if (!e2eAvailable() || e2eAnyEncrypted(content)) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst);
+    if (!e2eAvailable() || e2eAnyEncrypted(content)) return self._sendWithRetryRaw(deviceId, content, mid, seq, dst, undefined, opts);
     // Ronda 2767: si ya se está mandando (cifrándose o esperando su confirmación), se espera con ese envío
     if (self._chatPrep.has(mid)) return self._chatPrep.get(mid);
     // P-28 (seguridad): mismo id ya pendiente (crudo o no) = se espera con SU promesa; nunca se vuelve a entrar a Raw con el texto en
@@ -547,7 +547,7 @@ export class BleAckSystem {
     var t0 = Date.now();
     var p = self._preparingFor(mid, self._ensurePeerKey(deviceId, dst, to)
       .then(function(t) { return e2eSealText(t, content, self._outAd(t, mid)); }))
-      .then(function(enc) { return self._sendWithRetryRaw(deviceId, enc, mid, seq, dst, { t0: t0, seal: Date.now() - t0 }); });
+      .then(function(enc) { return self._sendWithRetryRaw(deviceId, enc, mid, seq, dst, { t0: t0, seal: Date.now() - t0 }, opts); });
     self._chatPrep.set(mid, p);
     var clear = function() { if (self._chatPrep.get(mid) === p) self._chatPrep.delete(mid); };
     p.then(clear, clear);
@@ -615,7 +615,7 @@ export class BleAckSystem {
   //  - kx / ack / control sync (ble_ack.js ~843-872, ble_sync.js, ble_links.js) NO usan Raw: van directo por _sendMessageNative con su
   //    propio sellado de control (e2eSealControl); sendWithRetry sella cualquier texto en claro antes de llegar aquí.
   //  - sendRawWithRetry (Jump: ble_relay.js:530) NO llama a Raw: reenvía un paquete ajeno tal cual (_sendRawNative), con su propia entrada.
-  // opts: { claro: 'puente' }
+  // opts: { claro: 'puente', maxRetries, ackMinMs } (F-122: por un puente, pocos reintentos y nunca antes de ackMinMs)
   // timing: { t0, seal } para el diagnóstico (cuánto tarda cada texto y en qué)
   _sendWithRetryRaw(deviceId, content, messageId, seq, dst, timing, opts) {
     var self = this;
@@ -642,6 +642,8 @@ export class BleAckSystem {
         resolve: resolve, reject: reject, retries: 0, timer: null, sentAt: Date.now(),
         t0: (timing && timing.t0) || Date.now(), seal: (timing && timing.seal) || 0, outMs: 0
       };
+      if (opts && typeof opts.maxRetries === 'number') entry.maxRetries = opts.maxRetries;
+      if (opts && opts.ackMinMs > 0) entry.ackMinMs = opts.ackMinMs;
       self.pendingAcks.set(msgId, entry);
     });
     entry._promise = pr; // P-28: quien llegue con el mismo id se espera con esta promesa
@@ -659,7 +661,7 @@ export class BleAckSystem {
     }
     var delay = entry.ackWaitMs || SHORT_MSG_BACKOFF_DELAYS[Math.min(entry.retries, SHORT_MSG_BACKOFF_DELAYS.length - 1)];
     // 02-12: por Bluetooth, nunca menos que lo que de verdad tarda el acuse en volver por ESE enlace (aprendido, _btRttNote)
-    if (!entry.ackWaitMs && !entry.raw) delay = Math.max(delay, this._btAckWait(entry.deviceId));
+    if (!entry.ackWaitMs && !entry.raw) delay = Math.max(delay, entry.ackMinMs || 0, this._btAckWait(entry.deviceId));
     var maxR = typeof entry.maxRetries === 'number' ? entry.maxRetries : self.maxRetries;
     var sendP = entry.raw ? self.ble._sendRawNative(entry.deviceId, entry.content)
       : self.ble._sendMessageNative(entry.deviceId, entry.content, entry.msgId, undefined, entry.dst);
@@ -933,7 +935,12 @@ export class BleAckSystem {
     };
     // v3.11.0: en sobre sellado para el destino si lo entiende (el puente no ve de quién es la confirmación)
     if (relay && this.ble && typeof this.ble._sealObj === 'function') {
-      this.ble._sealObj(obj.to, obj).then(function(o) { relay.sendRouted(o); back(o); }).catch(function() { relay.sendRouted(obj); back(obj); });
+      // F-120: vino por un enlace de paso: vuelve por él, sellada, sin buscar otra vez el camino
+      var paso = typeof relay.esPaso === 'function' && fallbackDeviceId && relay.esPaso(fallbackDeviceId) && !relay.nextHop(obj.to);
+      (paso ? this.ble._sealString(obj.to, JSON.stringify(obj), null).then(function(s) { return JSON.parse(s); }) : this.ble._sealObj(obj.to, obj)).then(function(o) {
+        if (paso && relay.pasoResponde(fallbackDeviceId, o, obj.msgId, function() { relay.sendRouted(o); })) return;
+        relay.sendRouted(o); back(o);
+      }).catch(function() { relay.sendRouted(obj); back(obj); });
       return;
     }
     if (relay) { relay.sendRouted(obj); back(obj); return; }
