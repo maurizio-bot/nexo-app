@@ -1,6 +1,7 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isQuietHidden, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { sinAcuseVencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
@@ -597,11 +598,13 @@ export const BLE_SEND_METHODS = {
       // tras un reinicio no queda el texto en memoria: el de la cola de salida persistida (vault) por su msgId, al BUZÓN (cond. 1; CAMBIOS
       // (1) a2cf74b: no `_resendPendingMessages`, que lo mandaría por el mismo Bluetooth que no confirmó). Ya no pendiente = nada que hacer
       if (typeof txt !== 'string') {
-        var gp = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx) : null;
-        if (!gp) return Promise.resolve(false);
-        return Promise.resolve(gp).then(function(l) {
+        // F-119: se lee el chat del almacén que la app expone. ANTES pedía una lista de «pendientes» que main.js no expone (siempre «no se
+        // pudo») y que además deja fuera lo que sigue «enviando», que es como queda un texto que Bluetooth no confirma
+        return Promise.resolve(_vaultLoadMessages(nx)).then(function(l) {
           var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0];
-          if (!m) return true;
+          if (!m) return !(l && l._nxPend); // el chat aún no se pudo leer del disco: se reintenta, no se da por hecho
+          // lo reenviable, y lo que solo tiene el ✓ de un camino local; lo entregado, borrado o vencido, no
+          if (m.deleted || !(_isResendable(m, nx) || (m._own === true && m.status === 'sent' && !m.attMissing && !_isQuietHidden(m) && !sinAcuseVencido(m)))) return true;
           var q = m.seq !== undefined ? m.seq : seq;
           var bien = function() { return true; }, mal = function() { return false; };
           // CAMBIOS 2280284: un ADJUNTO se guarda como «[adjunto]» con el dato aparte: se arma su sobre como lo hace el reenvío de
