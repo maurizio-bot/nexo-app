@@ -21,7 +21,7 @@ class AvisoTrozos(private val now: () -> Long = { System.currentTimeMillis() }) 
                 if (o.optString("t") != "c" || o.optInt("ro") != 0 || n !in 1..TrozosBt.MAX_TROZOS || i !in 0 until n) continue
                 g.getOrPut(o.optString("a") + "|" + n) { HashMap() }[i] = o.optString("d")
             } catch (e: Exception) { }
-            for ((k, m) in g) { val n = k.substringAfterLast('|').toInt(); if (m.size == n && m.values.sumOf { it.length } <= AvisoDescifra.MAX_PACKED) return (0 until n).joinToString("") { m[it]!! } }
+            for ((k, m) in g) { val n = k.substringAfterLast('|').toInt(); if (m.size == n && m.values.sumOf { it.length } <= AvisoDescifra.MAX_LARGO) return (0 until n).joinToString("") { m[it]!! } }
             return null
         }
     }
@@ -43,7 +43,7 @@ class AvisoTrozos(private val now: () -> Long = { System.currentTimeMillis() }) 
         e.at = now(); if (i == 0) e.grupo = NetBg.groupOf(p)
         if (e.l.put(i, p) == null) e.letras += p.length
         if (e.l.size == n) return junta(e.l.values.toList())?.let { Entero(m, e.grupo, it) }
-        if (e.letras > AvisoDescifra.MAX_PACKED) return null // demasiado largo: su aviso se queda como está
+        if (e.letras > AvisoDescifra.MAX_LARGO) return null // demasiado largo: su aviso se queda como está
         abiertos[k] = e; while (abiertos.size > MAX_ABIERTOS) abiertos.remove(abiertos.keys.first())
         return null
     }
