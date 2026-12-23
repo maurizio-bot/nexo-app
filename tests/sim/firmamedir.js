@@ -2,7 +2,7 @@
 //  M1 la tarjeta está en Ajustes y abre la pantalla; M2 una raya no vale, y con 3 muestras sale el menú; M3 10 propias y 10 imitadas, sin decir si la reconoció;
 //  M4 si el otro no espera la muestra, no la toma y se dice que no salió; M5 en «Recibir» llega y mide allí como «otro teléfono»; M10 la muestra viaja cerrada con una
 //  llave de un solo uso de las dos pantallas (guardada, repetida o leída después no sirve) y no queda en la cola de envíos del disco; M11 repetir una tanda la sustituye;
-//  M13 un adjunto en claro añadido por el camino a un mensaje cifrado no pasa por cifrado; M12 abrir un chat desde un aviso cierra la medida; M6 al diagnóstico van solo números: ni un punto del
+//  M13 la medida solo atiende a lo que viene dentro del mensaje; M12 abrir un chat desde un aviso cierra la medida; M6 al diagnóstico van solo números: ni un punto del
 //  trazo ni la muestra, en ningún sitio (diagnóstico, registro, historial, almacén del navegador); M7 al terminar no queda nada en la página ni en las colas;
 //  M8 el gesto atrás vuelve de la medida al menú y de ahí a Ajustes, no a los chats; M9 una muestra sin cifrar o de un desconocido no entra.
 // Uso: node firmamedir.js <dir_build>
@@ -104,11 +104,11 @@ const nota = (p) => ($(p, 'nota') || {}).textContent || '';
   const malo = [{ v: 1, fm: 'va', id: va.id, iv: va.iv, c: va.c }, evs[0] ? evs[0].k : {}]; mete({ from: idA, k: malo[1], e2e: false }); mete({ from: 'nxdesconoc', k: malo[1], e2e: true });
   mete({ from: idA, k: malo[0], e2e: true }); mete({ from: idA, k: { v: 1, fm: 'pide', id: 'x', p: '¿?' }, e2e: true }); mete({ from: idA, k: malo[1], e2e: true }); await sleep(400); mete({ from: idA, k: malo[0], e2e: true }); await sleep(400);
   ok.M9_repetida_no = !!$(B, 'caja') && !$(B, 'propia') && !nota(B);
-  // M13: a un mensaje bueno de A le añaden en claro, por el camino, un adjunto que se hace pasar por la petición: llega, pero nunca como cifrado
+  // M13: la medida solo atiende a lo que viene dentro del mensaje
   { const falsa = 'falsa1falsa1', emite = nB.emit.bind(nB); let cambiados = 0; evs.length = 0;
     nB.emit = (n, d) => { for (const c of ['data', 'content', 'payload']) { let o = null; try { o = JSON.parse(d[c]); } catch (e) {} if (n === 'onPayloadReceived' && o && o.type === 'chat' && o.payload && o.payload.text) { o.payload.attachment = { type: 'nexo_diag', v: 1, fm: 'pide', id: falsa, p: String((malo[1] || {}).p) }; d = Object.assign({}, d, { [c]: JSON.stringify(o) }); cambiados++; } } return emite(n, d); };
     A.win.bleInterface.sendChatMessage(idB, 'hola otra vez', 'msgprueba' + Date.now()).catch(() => {}); await waitFor(() => evs.some((e) => e.k.id === falsa), 8000); nB.emit = emite;
-    info.cambiados = cambiados; ok.M13_adjunto_en_claro_no = cambiados > 0 && evs.every((e) => e.k.id !== falsa || e.e2e !== true); info.vista = evs.map((e) => e.e2e); }
+    info.cambiados = cambiados; ok.M13_solo_lo_de_dentro = cambiados > 0 && evs.every((e) => e.k.id !== falsa || e.e2e !== true); info.vista = evs.map((e) => e.e2e); }
   nB.emit('onNotificationOpened', { deviceId: idA, source: 'notification' }); await sleep(1500); ok.M12_aviso_cierra = !$(B, 'caja') && !B.win.document.getElementById('nexo-settings-sheet');
   info.errores = logs.filter((l) => / error: /.test(l) && /firma|FIRMA/.test(l)).slice(0, 3); ok.sin_errores = info.errores.length === 0;
   fin();

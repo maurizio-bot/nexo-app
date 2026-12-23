@@ -32,6 +32,16 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3738 (23-12-2026)
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
+- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
+
+### APK 3736 (23-12-2026)
+- Mejoras de seguridad en los mensajes y los miembros de los grupos.
+
+### APK 3733 (23-12-2026)
+- Mejoras de seguridad al recibir mensajes y fotos.
+
 ### APK 3730 (23-12-2026)
 - Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
 - Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
