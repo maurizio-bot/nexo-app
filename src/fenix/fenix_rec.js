@@ -93,6 +93,7 @@ var FQ_COMMIT_TRIES = 3, FQ_COMMIT_WAIT = 1000; // 14-12: el compromiso (fqc) qu
 // 30 min desde la primera; un enlace NUEVO con ese guardián reenvía al instante. Un enlace BT que se cae no deja al guardián sin enterarse
 var FQ_RESEND_MS = 30000, FQ_RESEND_N = 6, FQ_RESEND_LENTO = 120000, FQ_RESEND_TOPE = 1800000;
 var REC_WIN_TOTAL = 30; // g3: el anti-spam (5/h) es por remitente; este tope global solo frena NEXO ID inventados a montones
+var FQ_MALOS = 3;            // SEG-M2: códigos equivocados antes de cerrar la petición
 var FQ_TTL = 600000;        // S7a: una petición sin contestar vale 10 min (comparar el código, o dictarlo por teléfono)
 var PINLOCK_FILE = 'nexo_fenix_pinlock.json'; // 07-12: PIN equivocados seguidos y hasta cuándo esperar { n, until, seen }
 
@@ -100,11 +101,11 @@ export var fenixRecMixin = {
   // ---------- recuperación: lado del contacto (guardián) ----------
   // S7a (seguridad 3341, fq/H4): antes ganaba la PRIMERA petición («una a la vez»), su pk no se ataba a nadie y el trozo iba cifrado a
   // esa pk: un atacante cerca que pedía 1 s antes que la víctima se lo llevaba. Ahora cada petición se ata a quien está delante con un
-  // código de 6 cifras que el guardián compara con el del teléfono nuevo, en el orden de Bluetooth SSP «Numeric Comparison» / ZRTP:
+  // código de 6 cifras que el guardián escribe leyéndolo del teléfono nuevo, en el orden de Bluetooth SSP «Numeric Comparison» / ZRTP:
   // (1) fq {rid, pk} → la pk queda FIJA; (2) fqc {rid, c}: solo el compromiso de Ng (16 bytes al azar POR petición); (3) el teléfono
   // nuevo manda su azar fqr {rid, nn}; (4) fqn {rid, ng} revela Ng; (5) SAS = fxSas(Ng, Nn, rid, pk, guardián) en las dos puntas.
   // Nadie elige su azar después de ver el del otro: quien se pone en medio solo acierta el código por azar (1 en 10^6, tope 5/hora).
-  // Varias peticiones a la vez se ven todas, cada una con su código; el trozo solo sale con «El código coincide» y a ESA pk.
+  // Varias peticiones a la vez se ven todas, cada una con su código; el trozo solo sale si el guardián escribe ese código, y a ESA pk.
   _onRecoveryRequest(p, from, deviceId, info) {
     var owners = this.store.owners, list = Object.keys(owners);
     var net = !!(info && info.net), rid0 = String(p.rid || '');
@@ -224,25 +225,35 @@ export var fenixRecMixin = {
   _fqEvent(q) {
     try {
       window.dispatchEvent(new CustomEvent('nexo:fenix:request', { detail: { rid: q.key, from: q.from, choices: q.choices, net: q.net, direct: q.direct,
-        sas: q.sas || null, void: !!q.void, done: !!q.answered } }));
+        code: !!q.sas, void: !!q.void, done: !!q.answered } })); // SEG-M2: el código no sale de aquí; el guardián lo escribe
     } catch (e) {}
   },
 
-  // El usuario tocó «El código coincide» (coincide === true) en la cuenta ownerNx, o lo rechazó (null / sin coincidir)
-  async answerRecovery(rid, ownerNx, coincide) {
+  // El usuario ESCRIBIÓ el código del teléfono nuevo para la cuenta ownerNx (SEG-M2, dueño 23-12: un botón se toca sin mirar), o la
+  // rechazó (ownerNx null). → true | false | 'mal' (código equivocado: puede reintentar; a la FQ_MALOS.ª la petición se cierra)
+  async answerRecovery(rid, ownerNx, codigo) {
     var req = this.requests.get(rid);
     if (!req || req.answered) return false;
     var o = _nid(ownerNx), rec = o && this.store.owners[o];
-    if (!rec || coincide !== true) {
+    if (!rec) {
       req.answered = true; req.o = '';
-      console.log('[FENIX] Petición de recuperación rechazada por el usuario' + (rec ? ' (el código no coincide)' : ''));
+      console.log('[FENIX] Petición de recuperación rechazada por el usuario');
       this._fqEvent(req);
       return false;
     }
-    // Sin código comparado no sale nada; tampoco si caducó o si otra pendiente tiene el mismo código
+    // Sin código escrito no sale nada; tampoco si caducó o si otra pendiente tiene el mismo código
     this._fqDup();
     if (!req.sas || req.void || Date.now() - req.ts > FQ_TTL) { console.warn('[FENIX] Petición ' + rid + ' sin código válido: no se envía nada'); return false; }
+    if (typeof codigo !== 'string' || codigo.replace(/\D/g, '') !== req.sas) {
+      req.malos = (req.malos || 0) + 1;
+      console.warn('[FENIX] Petición ' + rid + ': el código escrito no es (' + req.malos + ' de ' + FQ_MALOS + ')');
+      if (req.malos < FQ_MALOS) return 'mal';
+      req.answered = true; req.o = '';
+      this._fqEvent(req);
+      return false;
+    }
     req.answered = true;
+    this._fqEvent(req); // la tarjeta se cierra ya (el envío puede tardar)
     req.o = o; // seguridad 07-12: solo para esta cuenta se evalúa luego el PIN con mi Keystore ('fe', fenix_oprf.js)
     rid = this._fqMain(req);
     var payload = { v: 1, k: 'rec', o: o, ep: rec.ep, n: rec.n, t: rec.t, idx: rec.idx, share: rec.share, bh: rec.bh, by: this.me() };

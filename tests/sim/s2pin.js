@@ -43,7 +43,7 @@ async function phone() {
   let sent = [], g = mkGuard(sent, ent); g.requests.set('rq1', mkReq());
   await g._onOprfProof(fk(good), DEV);
   const fz = sent[0] && sent[0].p;
-  ok('1_emite_fz_con_pin', sent.length === 1 && fz.type === 'fz' && fz.fa && fz.fa.ev.join() === 'sh,pin' && sent[0].d === DEV, sent);
+  ok('1_emite_fz_con_pin', sent.length === 1 && fz.type === 'fz' && fz.fa && fz.fa.ev.join() === 'sh,pin,cp' && sent[0].d === DEV, sent);
   // 2
   sent = []; g = mkGuard(sent, ent); g.requests.set('rq1', mkReq());
   await g._onOprfProof(fk('ff'.repeat(32)), DEV); ok('2a_fk_falsa_nada', sent.length === 0, sent);

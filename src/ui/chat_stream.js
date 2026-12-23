@@ -717,6 +717,7 @@ ChatStream.prototype._onWindowTimeout = function() {
     // 3353: texto por internet que un relé ya guardó entero (lo de esta ventana): NO se reenvía la ventana ni se gasta reintento. Un solo
     // calendario: toque al otro y revisar en 15 → 30 → 60 → 120 s; a los NET_STORED_WAIT_MAX_MS queda ⏳ (la cola de pendientes no lo
     // republica mientras el relé lo guarde: solo toque). Si el otro pide lo que le falta (NACK) o confirma, sigue lo de siempre.
+    self._netAMedias(); // F-111
     if (self._netWindowStored()) {
       var nowW = Date.now();
       if (!self._storedSince) self._storedSince = nowW;
@@ -963,7 +964,7 @@ ChatStream.prototype._finish = function() {
 };
 ChatStream.prototype.abort = function() {
   console.log('[ChatStream] abort msgId=' + this.msgId);
-  this.aborted = true;
+  this.aborted = true; this._netCorteAMedias(); // F-111
   if (this.timer) clearTimeout(this.timer);
   if (this.globalTimeout) clearTimeout(this.globalTimeout);
   if (this._windowResolve) {
