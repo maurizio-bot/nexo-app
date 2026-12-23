@@ -1,0 +1,122 @@
+// SEG-M2 parte 1 (regla final del dueño 23-12, en el repo privado): recuperar la cuenta con guardianes a distancia.
+//  E  el guardián ESCRIBE el código del teléfono nuevo en la tarjeta real; la app no se lo enseña ni lo lleva en el evento, y no hay botón que
+//     lo dé por bueno. E1 aviso «llámale tú»; E2 sin código a la vista; E3 un «sí» sin código (el botón de antes) no entrega nada; E4 un
+//     código equivocado no entrega y deja reintentar; E5 el bueno entrega; E6 a la 3.ª mala la petición se cierra y ya ni el bueno vale.
+//  F  «No fue él» sigue vivo después de entrar: F1 el guardián lo dice 20 días después y F2 otro contacto lo acepta; F3 pasados 31, no;
+//     F4 el aviso sigue saliendo a diario para el guardián que estuvo días sin abrir la app; F5 lleva cuándo se recuperó.
+//  V  el teléfono de siempre (Entorno): V1 cerró la pregunta y su «No fui yo» sigue en la lista de avisos; V2 al tocarlo sale el veto.
+//  M  un guardián malo no deja fuera al dueño para siempre: M1 su primer «no» frena; M2 al volver con llave nueva se quita la pausa de internet;
+//     M3 su segundo «no» ya no frena si otros 2 guardianes de la lista dieron fe EN PERSONA después del primero; M4 sin ellos, sí frena;
+//     M5 el «no» de OTRO guardián sí frena; M6 el teléfono rechazado sigue fuera.
+// Uso: node escribecodigo.js
+'use strict';
+const nodeCrypto = require('crypto');
+const { JSDOM } = require('jsdom');
+const { importSrc } = require('./srcmod');
+const subtle = globalThis.crypto.subtle, b64 = (u) => Buffer.from(u).toString('base64'), espera = (ms) => new Promise((r) => setTimeout(r, ms));
+const DIA = 86400000;
+async function persona(nx) {
+  const k = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  return { nx, pk: b64(await subtle.exportKey('raw', k.publicKey)), firma: async (t) => b64(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, k.privateKey, new TextEncoder().encode(t))) };
+}
+(async () => {
+  const lg = console.log; console.log = () => {}; console.warn = () => {};
+  const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/', pretendToBeVisual: true }), w = dom.window;
+  const eventos = [], realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
+  global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage;
+  Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
+  ['nexo:fenix:request', 'nexo:fenix:aviso', 'nexo:fenix:vetoed'].forEach((n) => w.addEventListener(n, (e) => eventos.push({ n, d: e.detail })));
+  const ok = {}, info = {};
+  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), P = await importSrc('fenix/fenix_pure.js'), R = await importSrc('fenix/fenix_regla.js');
+  const { FenixAviso } = await importSrc('fenix/fenix_aviso.js'), V = await importSrc('fenix/fenix_rev.js'), FE = await importSrc('fenix/fenix_entorno.js');
+  const E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
+  await importSrc('ui/fenix_aviso_ui.js');
+
+  // ---------- E: la tarjeta real del guardián con el motor real ----------
+  const DUENO = 'nxaaaaaaaa', YO = 'nxgggggggg', NUEVO = 'nxcccccccc';
+  const PK = b64(await subtle.exportKey('raw', (await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits'])).publicKey));
+  const peticion = async (rid) => {
+    const ctl = [], out = [];
+    const g = Object.assign({}, fenixRecMixin, { store: { owners: { [DUENO]: { name: 'Ana', ep: 1, n: 2, t: 2, idx: 1, share: 'c2hhcmU=', bh: 'aa', blob: 'x' } } }, cfg: {}, requests: new Map(), ent: null,
+      me: () => YO, _contacts: () => [{ nexoId: DUENO, name: 'Ana' }], ble: { net: { sendFenix: async (to, o) => { (o.k === 'rec' ? out : ctl).push(o); } } } });
+    w.bleInterface = { fenix: g };
+    g._onRecoveryRequest({ k: 'fq', rid, pk: PK, o: DUENO }, NUEVO, 'net:' + NUEVO, { net: true });
+    await espera(60);
+    const nn = b64(nodeCrypto.randomBytes(16));
+    await g._onRecoveryCommitReply({ rid, nn }, NUEVO, 'net:' + NUEVO, { net: true }); await espera(60);
+    const fqn = ctl.find((o) => o.k === 'fqn');
+    return { g, out, key: rid + ':n', sas: await P.fxSas(fqn.ng, nn, rid, PK, YO) }; // el código, como lo calcula el teléfono nuevo
+  };
+  const tarjeta = (key) => w.document.querySelector('#nexo-fenix-ask .fenix-req[data-rid="' + key + '"]');
+  const escribe = async (key, cod) => { const c = tarjeta(key), i = c && c.querySelector('input.fenix-codigo'), b = c && c.querySelector('.fenix-yes'); if (!i || !b) return false;
+    i.value = cod; i.dispatchEvent(new w.Event('input', { bubbles: true })); b.click(); await espera(150); return true; };
+  const malo = (s) => String((Number(s) + 1) % 1000000).padStart(6, '0');
+  let q = await peticion('e1'), c = tarjeta(q.key), txt = (c && c.textContent) || '';
+  ok.E1_llamale_tu = /No confíes en quien te llamó: llámale tú a su número de siempre/.test(txt);
+  const ev = JSON.stringify(eventos.filter((e) => e.n === 'nexo:fenix:request').map((e) => e.d));
+  ok.E2_no_ensena_el_codigo = !!c && txt.replace(/\s/g, '').indexOf(q.sas) < 0 && ev.indexOf(q.sas) < 0;
+  { const b = c && c.querySelector('.fenix-yes'); if (b) b.click(); await espera(100); await q.g.answerRecovery(q.key, DUENO, true).catch(() => {}); await espera(100); }
+  ok.E3_boton_sin_codigo_no_entrega = q.out.length === 0;
+  q = await peticion('e4');
+  const e4 = await escribe(q.key, malo(q.sas)); ok.E4_equivocado_no_entrega_y_reintenta = e4 && q.out.length === 0 && !!tarjeta(q.key) && /no es/i.test(tarjeta(q.key).textContent);
+  await escribe(q.key, q.sas.slice(0, 3) + ' ' + q.sas.slice(3)); ok.E5_el_bueno_entrega = q.out.length === 1 && !tarjeta(q.key);
+  q = await peticion('e6');
+  for (let i = 0; i < 3; i++) await escribe(q.key, malo(q.sas));
+  const cerrada = !tarjeta(q.key); await q.g.answerRecovery(q.key, DUENO, q.sas).catch(() => {});
+  ok.E6_a_la_tercera_se_cierra = e4 && cerrada && q.out.length === 0;
+
+  // ---------- F: «No fue él» después de entrar ----------
+  const D = await persona('nxduenno01'), G = await persona('nxguarda01'), G2 = await persona('nxguarda02'), G3 = await persona('nxguarda03'), H = await persona('nxguarda04');
+  const YOG = 'nxyosoyyo1', miPk = E2E.e2eMyPublicKey(), hex = (ch) => ch.repeat(32);
+  const lista = async () => { const ros = { nx: D.nx, ts: Date.now() - 9e6, g: [G, G2, G3, H].map((p) => [p.nx, p.pk]).concat([[YOG, miPk]]), cs: [G.nx] }; ros.sig = await D.firma(R.fxRosBody(ros)); return ros; };
+  const ros = await lista();
+  const aviso = async (id, quien) => { const a = { nx: D.nx, rs: Date.now() - 60000, rd: id, ms: DIA }; a.sig = await (quien || D).firma(R.fxAvisoBody(a)); return a; };
+  const noFue = async (g, id) => { const v = { o: D.nx, rs: Date.now() - 60000, rd: id, by: g.nx, ts: Date.now(), k: 'g', ros }; v.sig = await g.firma(R.fxVetoBody(v)); return v; };
+  const movil = (contacto) => { const cs = [contacto || { nexoId: D.nx, publicKey: D.pk, name: 'Ana' }].concat([G, G2, G3, H].map((p) => ({ nexoId: p.nx, publicKey: p.pk, name: p.nx })));
+    const e = new FenixAviso({ localNexoId: YOG, getBLEContacts: () => cs }, { store: { owners: { [D.nx]: { ros } } } }); e.cs = cs;
+    e.llega = async (p) => { e.handle(p, 'net:x'); await espera(150); }; e.fuera = (id) => ((e.d.rev[D.nx] || {}).rd || []).includes(id); return e; };
+  let e = movil(); eventos.length = 0; await e.llega({ type: 'fa', a: await aviso(hex('a')) });
+  const av = eventos.find((x) => x.n === 'nexo:fenix:aviso'), caja = w.document.getElementById('nexo-fenix-aviso');
+  ok.F5_dice_cuando = !!av && av.d.rs > 0 && !!caja && /Fue el \d\d:\d\d/.test(caja.textContent);
+  salto = 20 * DIA; const enLista = e.list().some((x) => x.rd === hex('a') && x.canVeto);
+  info.F1 = await e.veto(D.nx, hex('a')); ok.F1_guardian_a_los_20_dias = enLista && info.F1 === 'sent' && e.fuera(hex('a'));
+  salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('b')) }); salto = 20 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('b')) }); ok.F2_otro_lo_acepta_a_los_20 = e.fuera(hex('b'));
+  salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('c')) }); salto = 31 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('c')) }); ok.F3_a_los_31_no = !e.fuera(hex('c'));
+  salto = 0;
+  { const van = [], n = new FenixAviso({ localNexoId: YOG, getBLEContacts: () => [{ nexoId: G.nx, publicKey: G.pk }], net: { sendFenix: async (a, o) => { van.push(a + o.k); } } }, { store: { owners: {} } });
+    await n.onRestored({ nexoId: YOG, contacts: [] }, Date.now(), DIA, miPk); await n._pump(); const uno = van.filter((x) => x === G.nx + 'fa').length;
+    salto = 6 * DIA; await n._pump(); ok.F4_sigue_avisando_a_los_6_dias = uno === 1 && van.filter((x) => x === G.nx + 'fa').length === 2; salto = 0; }
+
+  // ---------- V: el teléfono de siempre con Entorno ----------
+  { const ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); ent.ready = Promise.resolve(); let vetado = null; ent.veto = async (n) => { vetado = n; return 'sent:lock'; };
+    const n1 = hex('9'); ent.claims[n1] = { v: 1, k: 'fs', nx: YOG, ep: 1, n: n1, ts: Date.now() - DIA, at: Date.now() - DIA, nw: { ik: 'x', sk: 'y' } };
+    const a = new FenixAviso({ localNexoId: YOG, getBLEContacts: () => [] }, { store: { owners: {} }, ent }), fila = a.list().find((x) => x.self && x.canVeto);
+    ok.V1_no_fui_yo_sigue_en_la_lista = !!fila; info.V2 = fila ? await a.veto(YOG, fila.rd) : ''; ok.V2_sale_el_veto = info.V2 === 'sent' && vetado === n1; }
+
+  // ---------- M: un guardián malo ----------
+  // El contacto acepta con su registro una llave nueva (N2) en la que dieron fe los de `cerca` en persona
+  const caso = async (malo2, cerca) => {
+    const N1 = await persona('x'), N2 = await persona('x'), con = { nexoId: D.nx, publicKey: N1.pk, name: 'Ana', fe: { ep: 1, st: 'ok', prevIk: D.pk, prevSk: D.pk, rec: { nw: { ik: N1.pk }, ros } } };
+    const m = movil(con); m.fx.ent = { rechazar: async () => { con.publicKey = D.pk; con.fe.st = 'vetoed'; }, on: () => true, conRegistro: async () => {} };
+    await m.llega({ type: 'fa', a: await aviso(hex('d'), N1) }); await m.llega({ type: 'fn', v: await noFue(H, hex('d')) });
+    const frena = m.fuera(hex('d')) && V.fxRevHas(D.nx) && con.publicKey === D.pk; await espera(20);
+    // vuelve con otra recuperación: lo que hace el registro aceptado (feCheckRecord de verdad y feApplyRecord)
+    const at = []; for (const g of [G, G2, G3]) at.push(await FE.feAttest(g.firma, { nx: D.nx, ep: 2, n: hex('7'), oldIk: D.pk, nwIk: N2.pk, nwSk: N2.pk, g: g.nx, ts: Date.now(), ev: cerca.includes(g) ? ['sh', 'cp'] : ['sh'] }));
+    at.push(await FE.feAttest(H.firma, { nx: D.nx, ep: 2, n: hex('7'), oldIk: D.pk, nwIk: N2.pk, nwSk: N2.pk, g: H.nx, ts: Date.now(), ev: ['sh'] }));
+    const ros2 = await FE.feRoster(D.firma, D.nx, D.pk, [G, G2, G3, H].map((p) => [p.nx, p.pk]), Date.now() - 9e6);
+    const rec = await FE.feBuildRecord(N2.firma, { nx: D.nx, ep: 2, ts: Date.now(), n: hex('7'), old: { ik: D.pk, sk: D.pk }, nw: { ik: N2.pk, sk: N2.pk }, t: 4, att: at, ros: ros2 });
+    const res = await FE.feCheckRecord(rec, con, { now: Date.now(), oldSk: D.pk, keyOf: () => null });
+    if (!res.ok) return { error: res.why };
+    FE.feApplyRecord(con, rec, { prevIk: D.pk, prevSk: D.pk, now: Date.now(), rank: res.rank, cerca: res.cerca });
+    await m.trasRegistro(D.nx); const pausa = V.fxRevHas(D.nx);
+    await m.llega({ type: 'fa', a: await aviso(hex('e'), N2) }); await m.llega({ type: 'fn', v: await noFue(malo2, hex('e')) });
+    return { frena, pausa, otra: m.fuera(hex('e')), viejo: m.fuera(hex('d')) && m.llaveFuera(D.nx, N1.pk) };
+  };
+  const m1 = await caso(H, [G, G2]), m2 = await caso(H, [G]), m3 = await caso(G3, [G, G2]); Object.assign(info, { m1, m2, m3 });
+  ok.M1_el_primero_frena = m1.frena === true; ok.M2_llave_nueva_quita_la_pausa = m1.pausa === false; ok.M3_el_segundo_no_frena = m1.otra === false;
+  ok.M4_sin_dos_en_persona_frena = m2.otra === true; ok.M5_otro_guardian_si_frena = m3.otra === true; ok.M6_el_rechazado_sigue_fuera = m1.viejo === true;
+
+  const fallan = Object.keys(ok).filter((k) => ok[k] !== true);
+  lg('ESCRIBECODIGO ' + JSON.stringify({ prueba: 'escribecodigo', ok, info, fallan, resultado: fallan.length ? 'FALLO' : 'OK' }));
+  process.exit(fallan.length ? 1 : 0);
+})().catch((e) => { process.stdout.write('ESCRIBECODIGO ' + JSON.stringify({ resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 700) }) + '\n'); process.exit(1); });
