@@ -54,6 +54,7 @@ export function miosPide(ack, deviceId, nx, sess, S, dayList, theirs) {
   dayList.forEach(function(d) { (theirs[d] || []).forEach(function(fp) { if (typeof fp === 'string' && !tengo[fp]) faltan.push(fp); }); });
   if (!faltan.length) return Promise.resolve(0);
   return miosPerdidos(nx, faltan).then(function(l) {
+    sess.mios = l.length; // F-80b: él puede cubrir esto (aunque ahora no toque pedirlo)
     var now = Date.now(), q = l.filter(function(fp) { var p = _ped().get(nx + '|' + fp); return !p || now - p.at >= p.w || p.at > now + 60000; }).slice(0, PIDE_MAX);
     if (!q.length) return 0;
     console.log('[SYNC] ' + nx + ': perdí ' + l.length + ' texto(s) míos que él sí tiene: le pido ' + q.length); // i18n-ok: registro

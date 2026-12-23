@@ -707,10 +707,14 @@ export const ackIncoming = {
         // cerca del tope; entran en la firma. El que pidió compara y, si difiere, sigue con «sd» firmados atados a este número.
         // S2/S3 (07-12): si el que pide sabe comparar archivos y grupos (x:2) y yo también, el resumen los cuenta y x va en la firma
         var sx = Number(msg.x) >= SYNC_X ? SYNC_X : 0;
-        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o, sx).catch(function() { return null; }) : Promise.resolve(null);
+        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o, sx).then(function(S0) {
+          // F-80b: si los dos tenemos la misma lista de lo que nadie puede mandar, el total va sin eso y la respuesta (firmada) lo dice
+          var sc = msg.u && S0.sc && S0.sc.h === msg.u ? S0.sc : null;
+          return !sc ? S0 : self._syncSummary(peerNexoId, 0, msg.o, sx, sc.set).then(function(S1) { S1.sc0 = sc; return S1; });
+        }).catch(function() { return null; }) : Promise.resolve(null);
         sumP.then(function(S) {
           var extra = '';
-          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx); }
+          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } if (S.sc0) { resp.u = S.sc0.h; extra += '|u' + resp.u; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx, S.sc0); }
           e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId) + extra).then(function(a) { if (a) resp.a = a; send(); }, send);
         });
       }).catch(function(){});
@@ -729,13 +733,14 @@ export const ackIncoming = {
         var rx = _normId(peerNexoId), t0 = Date.now();
         if (msg._why === 'repetida') { console.log('[BleAckSystem] Respuesta de sincronía de ' + rx + ' repetida (ese pedido ya se contestó y se usó): se ignora'); return null; } // i18n-ok: registro
         self._ssRetryAt = self._ssRetryAt || new Map();
-        if (t0 - (self._ssRetryAt.get(rx) || 0) > 60000) {
+        if (t0 - (self._ssRetryAt.get(rx) || 0) > 60000 && self.apFalta(rx)) { // F-80b: si en esta apertura ya se comparó, no
           self._ssRetryAt.set(rx, t0);
           console.warn('[BleAckSystem] Respuesta de sincronía de ' + rx + ' sin firma válida o vencida' + (msg._why ? ' (' + msg._why + ')' : '') + ': se ignora y se vuelve a pedir'); // i18n-ok: registro
           self.sendSessionSync(deviceId, peerNexoId);
         }
         return null;
       }
+      self._apHecha(peerNexoId); // F-80b: comparado en esta apertura
       if (msg._n) self._syncStart(deviceId, peerNexoId, msg._n, msg); // S1: compara los dos chats por tramos (ble_sync.js)
       return true;
     }).then(function(ok2) {
@@ -782,7 +787,7 @@ export const ackIncoming = {
     if (!want) { var used = this._ssUsed && this._ssUsed.get(nx); msg._why = used && used.indexOf(n) >= 0 ? 'repetida' : 'vencida o desconocida'; return Promise.resolve(false); }
     if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
     var self = this;
-    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
+    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') + (msg.u ? '|u' + msg.u : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
     return this._whenMyNx().then(function(me) {
       return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
     }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (!ok) { msg._why = 'firma que no cuadra'; return false; } // i18n-ok
@@ -819,7 +824,7 @@ export const ackIncoming = {
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         _ssSave(self);
         var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
-        if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
+        if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; if (S1.sc) ssObj.u = S1.sc.h; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual
         var payload = JSON.stringify(ssObj);
         if (self.ble && self.ble._sendMessageNative) {

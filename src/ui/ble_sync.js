@@ -32,6 +32,7 @@ import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './gr
 import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
 import { syncFp } from '../core/sync_fp.js';
 import { miosAnota, miosPide, miosDa } from './sync_mios.js'; // F-24: lo mío que perdí yo
+import { syncApertura, CUPO, archivoAMedias, eligeCupo } from './sync_apertura.js'; // F-80b
 import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
@@ -48,7 +49,7 @@ var SYNC_RESENT_KEY = 'nexo_sync_resent', SYNC_RESENT_MAX = 3000;
 // Deslizar = «hasta igual» (dueño 11-12, docs/parches/deslizar_sincronia_11-12.md P1+P6): quien desliza, o recibe un «ss» con p:1 de quien
 // deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
-var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000, SYNC_PULL_ROUNDS = 6, SYNC_PULL_GAP_MS = 3000;
+var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000;
 var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
 // F-21 (dueño 22-12): al ✓✓ de uno más nuevo. Lo de hace menos de REOF_ACUSE_MIN_MS puede tener su ✓✓ en camino (sin ráfaga); los ✓✓ de
 // una tanda se juntan REOF_ACUSE_WAIT_MS en UN disparo y entre disparo y disparo al mismo contacto pasan al menos REOF_ACUSE_GAP_MS.
@@ -138,7 +139,14 @@ function _daysWhole(dayList, theirs, dsum) {
   if (!dsum) return dayList;
   return dayList.filter(function(d) { var n = dsum[d]; return n == null || (theirs[d] || []).length === n; });
 }
-export const ackSync = {
+// F-80b (regla 3): ¿lo tengo y lo puedo mandar? Mío, con contenido; un archivo, solo a medias y de las últimas 24 h
+function _puede(x) {
+  var m = x && x.m;
+  if (!m || m._own !== true || m.deleted) return false;
+  if (_isAtt(m)) return !_attNoSale(m) && archivoAMedias(m, x.ts, Date.now());
+  return !!(m.content || m.text);
+}
+export const ackSync = Object.assign({
   _syncResentMap() { if (!this._syncResent) this._syncResent = _resentLoad(); return this._syncResent; },
   _syncResentSave() {
     var m = this._syncResent, out = [];
@@ -149,7 +157,8 @@ export const ackSync = {
   // Resumen del chat con `peer` desde `floor` (0 = todo lo guardado)
   // oPeer (opcional): lo más viejo del otro si está cerca del tope → el suelo común se calcula aquí
   // x: versión (S2: con x ≥ 2 entran los adjuntos)
-  _syncSummary(peer, floor, oPeer, x) {
+  // ex (F-80b): huellas que nadie puede cubrir, acordadas por los dos: fuera de la comparación
+  _syncSummary(peer, floor, oPeer, x, ex) {
     var self = this, nx = _normId(peer);
     return Promise.all([window.vaultLoadMessages ? window.vaultLoadMessages(nx) : Promise.resolve([]), vaultSyncTombs(nx).catch(function() { return []; })])
       .then(function(r) {
@@ -157,7 +166,9 @@ export const ackSync = {
         if (!(r[0] && r[0]._nxPend)) miosAnota(nx, all, _isAtt); // F-24: la huella de lo que escribí, aparte
         if (oPeer != null) floor = self._syncFloor(oPeer, own);
         var items = floor ? all.filter(function(x) { return x.ts >= floor; }) : all;
-        return { items: items, own: own, floor: floor || 0, z: _sum(items), raw: r[0] };
+        var sc = self.sinCubrir(nx, all, _puede);
+        if (ex) items = items.filter(function(x) { return !ex[x.fp]; });
+        return { items: items, own: own, floor: floor || 0, z: _sum(items), raw: r[0], sc: sc };
       });
   },
   // Suelo común: si alguno de los dos está cerca del tope, se compara desde lo más viejo que guardan LOS DOS (+1 día de margen)
@@ -195,17 +206,17 @@ export const ackSync = {
     // la vuelta del calendario. Terminada sin reenvíos no estorba; y la pedida que choca con una de verdad en marcha se repite al acabar.
     var left = 0;
     map.forEach(function(v, k) { if (k.indexOf(nx + '|') === 0 && v.role === 'A' && !v.done && Date.now() - v.at < SYNC_BUSY_MS) { busy = true; left = Math.max(left, SYNC_BUSY_MS - (Date.now() - v.at)); } });
-    if (busy) { self._syncLater(deviceId, nx, left); return; } // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
+    if (busy) { if (self._syncPulling(nx)) self._syncLater(deviceId, nx, left); return; } // F-80b: solo se repite la pedida a mano; // ya hay una comparación en marcha con él (se pide la sincronía varias veces al conectar)
     var x = Number(srMsg.x) >= SYNC_X ? SYNC_X : 0; // S2/S3: los dos saben (va firmado en el «sr»)
-    self._syncSummary(nx, 0, srMsg.o, x).then(function(S) {
+    var sc0 = srMsg.u ? self.sinCubrir(nx, null, _puede) : null, ex = sc0 && sc0.h === srMsg.u ? sc0.set : null;
+    if (srMsg.u && !ex) { self._syncLater(deviceId, nx, 0); return; } // la lista cambió entre el pedido y la respuesta: el total no se puede comparar
+    self._syncSummary(nx, 0, srMsg.o, x, ex).then(function(S) {
       floor = S.floor;
-      var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {}, x: x, sc: {} };
+      var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {}, x: x, sc: {}, ex: ex, sc0: ex ? sc0 : null };
       // S3: los grupos en común se comparan aparte (aunque el 1 a 1 esté igual)
       if (x >= SYNC_X) self._syncGroupsStart(deviceId, nx, sess);
-      // 02-12: se recuerda si quedó igual (por internet, un chat ya igual no se vuelve a comparar cada 15 s: chat_nav._syncWith)
-      self._syncEqAt = self._syncEqAt || {};
-      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items, deviceId); self._syncDifNota(nx, null); self._syncPullDone(nx, true); return; }
-      delete self._syncEqAt[nx];
+      if (S.z === srMsg.z) { console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + (ex ? ', sin contar ' + sc0.l.length + ' que ninguno puede mandar' : '') + ')'); // i18n-ok: registro
+        self._syncHasIt(nx, S.items, deviceId); if (!ex) self._syncDifNota(nx, null); self._syncPullDone(nx, true); return; }
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses');
       // 03-12 (diag. S23↔S24 3208 22:29, syncsuelo.mjs): mi suelo va en el primer «sd». B fijó el suyo con lo más viejo que dije en
@@ -237,9 +248,9 @@ export const ackSync = {
     t[nx] = setTimeout(function() { delete t[nx]; try { self.sendSessionSync(deviceId, nx); } catch (e) {} }, Math.max(0, left) + 500);
   },
   // Lado que contestó (B): guarda la sesión de ese «ss» para aceptar sus «sd»
-  _syncAnswered(deviceId, peer, n, floor, x) {
+  _syncAnswered(deviceId, peer, n, floor, x, sc0) {
     if (!n) return;
-    this._syncSess().set(_normId(peer) + '|' + n, { n: n, role: 'B', dev: deviceId, floor: floor, at: Date.now(), inBuf: {}, x: Number(x) >= SYNC_X ? SYNC_X : 0, sc: {} });
+    this._syncSess().set(_normId(peer) + '|' + n, { n: n, role: 'B', dev: deviceId, floor: floor, at: Date.now(), inBuf: {}, x: Number(x) >= SYNC_X ? SYNC_X : 0, sc: {}, ex: sc0 ? sc0.set : null, sc0: sc0 || null });
   },
   _handleSyncDiff(deviceId, msg) {
     var self = this, peer = msg && (msg.fr || msg.from);
@@ -268,17 +279,25 @@ export const ackSync = {
     sess.at = Date.now(); sess.dev = deviceId;
     if (s === 'q') return miosDa(nx, b, _isAtt).catch(function() {}); // F-24: me pide textos suyos que perdió
     if (s === 'g') return self._syncGroupsStep(deviceId, nx, sess, msg);
+    // F-80b (regla 3): los dos llegaron a la MISMA lista de lo que nadie puede cubrir → se guarda (primero quien contestó, luego quien pidió)
+    if (s === 'u') {
+      if (!sess.prop || b.h !== sess.prop.h) return;
+      self._scGuarda(nx, sess.prop.l);
+      console.log('[SYNC] ' + nx + ': ' + sess.prop.l.length + ' mensaje(s) que ninguno de los dos puede mandar: ya no cuentan como diferencia'); // i18n-ok: registro
+      if (!msg.r) return self._syncSend(deviceId, nx, sess, 'u', 1, { h: sess.prop.h });
+      return;
+    }
     // S3: c = el grupo de este «sd» (solo uno que ya pasó por la etapa g de esta sesión); sin c, el chat 1 a 1
     var c = b.c ? String(b.c) : '', st = sess;
     if (c) { st = sess.sc && sess.sc[c]; if (!GID_RE.test(c) || !st) return; st.inBuf = st.inBuf || {}; }
     var wrap = function(o) { if (c) o.c = c; return o; };
     if (!c && s === 'm' && !msg.r && Number(b.f) > (sess.floor || 0)) sess.floor = Number(b.f); // 03-12: el suelo común = el mayor
-    (c ? self._syncGroupSummary(nx, c, st.since) : self._syncSummary(nx, sess.floor, undefined, sess.x)).then(function(S) {
+    (c ? self._syncGroupSummary(nx, c, st.since) : self._syncSummary(nx, sess.floor, undefined, sess.x, sess.ex)).then(function(S) {
       if (s === 'm' && !msg.r) return self._syncSend(deviceId, nx, sess, 'm', 1, wrap({ m: _sums(S.items, _month) }));
       if (s === 'm' && msg.r) {
         var months = _diffKeys(_sums(S.items, _month), b.m).slice(0, 6);
         // 03-12: desde el suelo común los meses coinciden = el chat es igual (el total del «sr» se contó con el suelo de B)
-        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); self._syncDifNota(nx, null); self._syncPullDone(nx, true); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
+        if (!months.length) { if (!c) { sess.done = true; if (!sess.ex) self._syncDifNota(nx, null); self._syncPullDone(nx, true); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
         return self._syncSend(deviceId, nx, sess, 'd', 0, wrap({ q: months, d: _sums(S.items, _day).filter(function(x) { return months.indexOf(_month(x[0] * DAY)) >= 0; }) }));
       }
       if (s === 'd') {
@@ -290,20 +309,36 @@ export const ackSync = {
         var days = _diffKeys(mine, b.d);
         if (!days.length) { if (!c) sess.done = true; return; }
         st.days = days;
-        return self._syncSendIds(deviceId, nx, sess, S, 0, st, c);
+        // F-80b (regla 4): cuánto texto puedo recuperar todavía en esta apertura; el otro no me manda más que eso
+        return self._cupoToma(st).then(function(q) { return self._syncSendIds(deviceId, nx, sess, S, 0, st, c, { mx: q }); });
       }
       if (s === 'i') {
         // por partes: se juntan hasta tenerlas todas (k/t; sin ellos, hasta la última e:1)
         var pd = _partsDone(st, b);
         if (pd.dup) return;
         (b.i || []).forEach(function(x) { var k = Number(x[0]); st.inBuf[k] = (st.inBuf[k] || []).concat(x[1] || []); });
+        if (typeof b.mx === 'number' && b.mx >= 0) st.mx = Math.min(CUPO, b.mx);
+        if (typeof b.nb === 'number' && b.nb >= 0) { st.nb = Math.min(CUPO, b.nb); st.ns = Number(b.ns) || 0; }
         if (!pd.ok) return;
         var theirs = st.inBuf; st.inBuf = {}; st.inK = {};
         var dayList = Object.keys(theirs).map(Number), whole = _daysWhole(dayList, theirs, st.dsum);
         if (whole.length < dayList.length) console.log('[SYNC] ' + nx + ': ' + (dayList.length - whole.length) + ' día(s) con sus huellas a medias: se comparan en la próxima vuelta'); // i18n-ok: registro
-        if (!msg.r) { st.days = dayList; self._syncSendIds(deviceId, nx, sess, S, 1, st, c); }
-        if (c) self._syncApplyGroup(nx, c, S, whole, theirs);
-        else { self._syncApply(deviceId, nx, S, whole, theirs); return miosPide(self, deviceId, nx, sess, S, whole, theirs); }
+        if (!msg.r) st.days = dayList;
+        // F-80b: quien contesta dice cuánto manda (nb) y cuánto PODRÍA mandar (ns, 0 = nada suyo cubre la diferencia); quien pidió descuenta y usa lo que quede
+        if (msg.r) self._cupoGasta(st, st.nb || 0);
+        var cupo = msg.r ? (st.toma ? st.cupo : CUPO) : (st.mx == null ? CUPO : st.mx);
+        var alSaber = function(nb, ns) {
+          st.mio = ns;
+          if (!msg.r) return self._syncSendIds(deviceId, nx, sess, S, 1, st, c, { nb: nb, ns: ns });
+          self._cupoGasta(st, nb); if (st.suelta) st.suelta();
+        };
+        if (c) return self._syncApplyGroup(nx, c, S, whole, theirs, cupo, alSaber);
+        self._syncApply(deviceId, nx, S, whole, theirs, cupo, alSaber);
+        return miosPide(self, deviceId, nx, sess, S, whole, theirs).then(function() {
+          if (st.mio || sess.mios || whole.length < dayList.length) return;
+          self._scPropon(sess, whole, theirs, S);
+          if (msg.r && st.ns === 0) return self._syncSend(deviceId, nx, sess, 'u', 0, { h: sess.prop.h });
+        });
       }
     }).catch(function(e) { console.warn('[SYNC] ' + nx + ': ' + (e && e.message)); });
   },
@@ -350,7 +385,7 @@ export const ackSync = {
       });
   },
   // Huellas de los días distintos (lo más reciente primero; como mucho MAX_FPS por sincronía; por partes de IDS_PER_PKT)
-  _syncSendIds(deviceId, nx, sess, S, r, st, c) {
+  _syncSendIds(deviceId, nx, sess, S, r, st, c, mas) {
     var self = this, g = _groupBy(S.items, _day), parts = [], cur = [], n = 0, total = 0;
     ((st || sess).days || []).forEach(function(d) {
       var fps = (g[d] || []).map(function(x) { return x.fp; });
@@ -365,7 +400,7 @@ export const ackSync = {
     });
     if (cur.length || !parts.length) parts.push(cur);
     var p = Promise.resolve();
-    parts.forEach(function(part, k) { p = p.then(function() { var o = { i: part, e: k === parts.length - 1 ? 1 : 0, k: k, t: parts.length }; if (c) o.c = c; return self._syncSend(deviceId, nx, sess, 'i', r, o); }); });
+    parts.forEach(function(part, k) { p = p.then(function() { var o = { i: part, e: k === parts.length - 1 ? 1 : 0, k: k, t: parts.length }; if (c) o.c = c; if (mas) Object.assign(o, mas); return self._syncSend(deviceId, nx, sess, 'i', r, o); }); });
     return p;
   },
   // 04-12 (diag. S23 3213 21:42: «pendientes 8, el más viejo 47 h» y 6 «guardados sin ✓✓» con el chat IGUAL en los dos): el ✓✓ de esos
@@ -376,7 +411,7 @@ export const ackSync = {
   // Un adjunto NO: su huella prueba el mensaje, no el archivo (S-29: el otro guardó el mensaje y murió antes de escribir la foto; con un ✓✓ falso ya
   // no se le mandaba nunca). Se le ofrece otra vez (_syncReofrecer «tiene», espera creciente): si lo tenía contesta su ✓✓, si no, lo recibe.
   _syncHasIt(nx, items, deviceId) {
-    var self = this, n = 0, adj = {}, na = 0, falta = 0, k = _normId(nx), now = Date.now();
+    var self = this, n = 0, adj = {}, luego = {}, na = 0, falta = 0, k = _normId(nx), now = Date.now();
     (items || []).forEach(function(x) {
       var m = x && x.m;
       if (!m || m._own !== true || m.status !== 'sent') return;
@@ -386,14 +421,14 @@ export const ackSync = {
         // recién salido (o su aviso recién dejado en el buzón): su ✓✓ puede venir en camino; se vuelve a comparar en un momento
         var rec = typeof self._blobRecord === 'function' ? self._blobRecord(x.id) : null;
         var edad = Math.abs(now - Math.max(Number(x.ts) || 0, Number(rec && rec.at && rec.at[k]) || 0));
-        if (edad < REOF_ACUSE_MIN_MS) falta = Math.max(falta, REOF_ACUSE_MIN_MS - edad); else { adj[x.id] = 1; na++; }
+        if (edad < REOF_ACUSE_MIN_MS) { falta = Math.max(falta, REOF_ACUSE_MIN_MS - edad); luego[x.id] = 1; } else { adj[x.id] = 1; na++; }
         return;
       }
       try { self._dispatchStatus(x.id, 'delivered'); n++; } catch (e) {}
     });
     if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin ✓✓ que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓');
     if (na && deviceId) self._syncReofrecer(deviceId, nx, 'tiene', 0, 0, adj);
-    if (falta && deviceId) self._syncLater(deviceId, nx, falta);
+    if (falta && deviceId) setTimeout(function() { self._syncReofrecer(deviceId, nx, 'tiene', 0, 0, luego); }, falta + 500); // F-80b: sin comparar otra vez
     return n;
   },
   // F-80: la última explicación de lo que difiere (null = iguales) va al cuadre del diagnóstico, que la guarda (sobrevive al reinicio)
@@ -413,8 +448,9 @@ export const ackSync = {
     if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin salir que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓'); // i18n-ok: registro
   },
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
-  _syncApply(deviceId, nx, S, dayList, theirs) {
-    var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], tiene = [], want = 0, now0 = Date.now();
+  // cupo (F-80b): bytes de texto que se pueden recuperar; alSaber(nb, ns): lo que sale y lo que se podría mandar, antes de mandarlo
+  _syncApply(deviceId, nx, S, dayList, theirs, cupo, alSaber) {
+    var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], tiene = [], want = 0, puedo = 0, now0 = Date.now();
     // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
     var flyFps = {}, faltan = 0, faltanFps = []; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
     // F-80: ni lo mío guardado aquí que no entra en la comparación (fallido, pendiente) ni lo oculto: no es «suyo que me falta»
@@ -425,7 +461,8 @@ export const ackSync = {
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
         if (have[x.fp]) { if (x.m && x.m._own === true) tiene.push(x); return; }
-        if (!x.m || x.m._own !== true) return;
+        if (!_puede(x)) return; // F-80b (reglas 3 y 5)
+        puedo++;
         // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
         // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
         // si ya no está en curso, lo manda esta sincronía. Antes los dos se cedían el trabajo y nadie lo mandaba.
@@ -447,12 +484,13 @@ export const ackSync = {
     recent.forEach(function(r, k) { if (now - r.at > SYNC_RESEND_FORGET_MS) recent.delete(k); });
     var pull = self._syncPulling(nx), enEspera = {}; send.forEach(function(x) { if (recent.has(nx + '|' + x.id)) enEspera[x.id] = 1; });
     send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= (pull ? Math.min(r.wait, SYNC_PULL_MIN_MS) : r.wait); });
-    send.sort(function(a, b) { return a.ts - b.ts; });
-    var cut = send.length > MAX_RESEND;
-    send = send.slice(0, MAX_RESEND);
+    // F-80b (regla 4): lo más reciente primero, hasta el cupo de texto (antes, hasta 100 mensajes por vuelta, lo más viejo primero)
+    var el = eligeCupo(send, cupo == null ? CUPO : cupo, _isAtt);
+    if (el.send.length < send.length) console.log('[SYNC] ' + nx + ': ' + (send.length - el.send.length) + ' texto(s) pasan del cupo de esta apertura: con «actualizar» o al volver a abrir'); // i18n-ok: registro
+    send = el.send;
+    if (alSaber) alSaber(el.nb, puedo);
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
-    // H3: con el deslizar abierto, una vuelta cortada encadena otra comparación (la siguiente ya no cuenta lo recién mandado)
-    if (pull) { pull.sent += send.length; if (cut && pull.rounds < SYNC_PULL_ROUNDS - 1) { pull.rounds++; self._syncLater(deviceId, nx, SYNC_PULL_GAP_MS); } }
+    if (pull) pull.sent += send.length;
     while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
     if (send.length) self._syncResentSave();
     // 02-12 (diag. S23 05:22, 3205): el otro DEMOSTRÓ que no lo tiene: el calendario de internet no lo frena por su ✓✓ de antes (SINCRO, net_cal.js)
@@ -657,18 +695,18 @@ export const ackSync = {
     }).catch(function() { return false; });
   },
   // S3 — con las huellas del otro en un grupo (solo lo que escribimos él o yo): le mando lo MÍO que le falta; lo suyo me lo manda él
-  _syncApplyGroup(nx, gid, S, dayList, theirs) {
+  _syncApplyGroup(nx, gid, S, dayList, theirs, cupo, alSaber) {
     var self = this, mineByDay = _groupBy(S.items, _day), send = [], want = 0, now = Date.now();
     var recent = self._syncResentMap();
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
-      (mineByDay[d] || []).forEach(function(x) { mineFps[x.fp] = 1; if (!have[x.fp] && x.m) send.push(x); });
+      (mineByDay[d] || []).forEach(function(x) { mineFps[x.fp] = 1; if (!have[x.fp] && x.m && !(_isAtt(x.m) && now - x.ts >= DAY)) send.push(x); });
       (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp]) want++; });
     });
     send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= r.wait; });
-    send.sort(function(a, b) { return a.ts - b.ts; });
-    send = send.slice(0, MAX_RESEND);
+    var ns = send.length, el = eligeCupo(send, cupo == null ? CUPO : cupo, _isAtt); send = el.send;
+    if (alSaber) alSaber(el.nb, ns);
     send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
     while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
     if (send.length) self._syncResentSave();
@@ -695,4 +733,4 @@ export const ackSync = {
     var fp = syncFp(msgId), d = w.get(fp);
     return (d != null && _day(ts) === d) ? ts : 0; // (no se borra: lo piden la pantalla y el almacén; el mapa tiene tope)
   },
-};
+}, syncApertura);
