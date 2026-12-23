@@ -161,7 +161,6 @@ export const netPres = {
   // sobre (presSent se vacía); hasta entonces me ven por los saludos de abrir el chat, como antes.
   _presInit() {
     var self = this;
-    if (!self._abrioAt) self._abrioAt = Date.now(); // F-87: abierta de cero
     if (self._presEv || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     self._presEv = true;
     window.addEventListener('nexo:ble:contactRemoved', function(e) {
@@ -190,7 +189,7 @@ export const netPres = {
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
-  // F-87: ¿se abrió la app hace < 30 s y ya dije «a la vista»? Entonces volver a abrir no manda nada
+  // F-87: ¿se VOLVIÓ a la app hace < 30 s (abierta de cero no cuenta: irse entonces lo dice al momento, presenciae2e E2) y ya dije «a la vista»? Entonces volver a abrir no manda nada
   _presReciente() { var d = Date.now() - (this._abrioAt || 0); return !!this.state && this.state.presV === 1 && d >= 0 && d < PRES_JUNTA_MS; },
   // Al irme de una visita de menos de 30 s, el «me voy» espera a que se cumplan (si vuelvo antes no sale ninguno de los dos; si Android
   // congela la app, lo dice el nativo, NetBgPres). Tras una visita más larga sale al momento, como siempre
