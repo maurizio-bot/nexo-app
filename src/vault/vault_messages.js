@@ -1,8 +1,8 @@
-import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido24h, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
+import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { lateTs, vencido, ocultoEspera } from '../core/late_ts.js'; import { histCampos, sinFirmaSiEditado, histChoque, histCoser } from '../core/firma_forma.js'; // F-11a, F-11c, F-22 · SEG-F
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
-import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js'; import { miosQuita } from './vault_mios.js';
+import { vaultBigxBorra } from './vault_big.js'; import { miosQuita } from './vault_mios.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
@@ -716,6 +716,7 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
 
 // v2.3.6: archivos de un mensaje (adjunto y HD)
 function _deleteMessageFiles(m, msgId) {
+  vaultBigxBorra(msgId, !!(m && m._own)).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
   var plugin = _nativePlugin(), suyo = idArchivo(m, msgId); // SEG-M5b: sus archivos, no los de otro con ese id
   if (!plugin) return;
   var names = {}; [m && m.attachmentRef, m && m.hdRef, _attFileName(suyo), vaultHdFileName(suyo), vaultThumbFileName(suyo), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
@@ -735,7 +736,6 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     _noteGone(msgId); if (m._own) miosQuita(cid, msgId); // 3173; F-24: lo mío borrado no vuelve
     if (!m.hidden) _tombAdd(cid, msgId, m); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
     _deleteMessageFiles(m, msgId);
-    vaultBigxOutDrop(msgId).catch(function() {}); vaultBigxInDrop(msgId).catch(function() {}); // 3007
     return true;
   });
 }
@@ -924,7 +924,7 @@ export async function vaultPatchMessage(contactNexoId, msgId, patch) {
     var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
     var idx = messages.findIndex(function(m) { return (m.msgId || m.messageId || m.id) === msgId; });
     if (idx < 0) return false;
-    messages[idx] = Object.assign({}, messages[idx], patch);
+    messages[idx] = Object.assign({}, messages[idx], typeof patch === 'function' ? patch(messages[idx]) : patch);
     _persistMessages(cid, messages);
     return true;
   });
@@ -936,7 +936,7 @@ export async function vaultGetPendingMessages(contactNexoId) {
   var pending = messages.filter(function(m) {
     if (m._own !== true || !(m.status === 'pending' || m.status === 'failed')) return false;
     if (m.attMissing === true) return false; // 3038: adjunto que no se pudo leer del teléfono: solo se reintenta a mano
-    if (vencido24h(m) || ocultoEspera(m, cid)) return false; // F-11c: más de 24 h desde que se escribió: solo con «Reintentar»; F-22: oculto en espera
+    if (vencido(m) || ocultoEspera(m, cid)) return false; // F-11c/F-80b: pasó su plazo (texto 3 días, archivo 24 h): solo con «Intentar ya»; F-22: oculto en espera
     // 3033: copia oculta vieja de un estado (ver estados.staleStatusCopy): no se reenvía
     return !(m.hidden === true && typeof window !== 'undefined' && typeof window.NEXO_staleStatusCopy === 'function' && window.NEXO_staleStatusCopy(m, cid));
   });

@@ -98,6 +98,10 @@ const base = (id) => String(id || '').replace(/_[0-9a-z]{8}$/, '');
   await sleep(3000);
   // (2) las pérdidas
   const fA = ((await photosOf(P.B, idA))[0] || {}).msgId, fB = ((await photosOf(P.A, idB))[0] || {}).msgId;
+  // F-80b (regla 5, dueño 23-12): un archivo ya entregado no se vuelve a mandar solo; sí el que quedó a medias en las últimas 24 h: las dos fotos están
+  // en ✓ (sin ✓✓) en el teléfono de quien las mandó
+  const aMedias = async (p, cid, f) => p.win.vaultSaveMessages(cid, (await msgsOf(p, cid)).map((m) => (m.msgId === f ? Object.assign({}, m, { status: 'sent' }) : m)));
+  await aMedias(P.A, idB, fA); await aMedias(P.B, idA, fB);
   r.fotoA_estado = ((await msgsOf(P.A, idB)).find((m) => m.msgId === fA) || {}).status;
   await P.B.win.vaultSaveMessages(idA, (await msgsOf(P.B, idA)).filter((m) => m.msgId !== fA));
   await P.A.win.vaultSaveMessages(idB, (await msgsOf(P.A, idB)).filter((m) => m.msgId !== fB));

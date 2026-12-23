@@ -619,7 +619,7 @@ export class Fenix {
   onFile(fileId, b64, meta, fromId, auth) {
     var self = this;
     var from = _nid(fromId);
-    self.init().then(function() {
+    return self.init().then(function() { // (F-82: termina con lo recibido ya guardado)
       var p = _b64Json(b64);
       if (p && (p.k === 'put' || p.k === 'seg')) { var no = self._guardaOk(from, auth, p); if (no) { console.warn('[FENIX] ' + (p.k === 'put' ? 'Fragmento' : 'Segmento') + ' de ' + from + ' descartado sin guardar (' + no + ')'); return; } }
       // El tipo va dentro del contenido cifrado (la cabecera del flujo solo lleva campos conocidos)
@@ -627,7 +627,7 @@ export class Fenix {
       // S2: el trozo por Bluetooth llega como { c1: sobre C1 } (antes en el protocolo 1, forjable); uno sin sobre se descarta
       if (p && typeof p.c1 === 'string') return self._openRec(p.c1, from).then(function(r) { return r && r.obj && r.obj.k === 'rec' && self._onRecoveryPiece(r.obj, from, { s: r.s }); });
       if (p && p.k === 'rec') { console.warn('[FENIX] Trozo de ' + from + ' sin sobre C1: descartado'); return; }
-      if (p && p.k === 'seg') return self._onSeg(p, from);
+      if (p && p.k === 'seg') return self._onSeg(p, from, fileId);
       if (p && p.k === 'segs') return self._onSegsBack(p, from);
     }).catch(function(e) { console.warn('[FENIX] Archivo no válido: ' + (e && e.message)); });
   }
@@ -816,8 +816,8 @@ export class Fenix {
     var payload = { v: 1, k: 'seg', o: self.me(), id: g.id, ts: g.ts, blob: blob, bh: g.bh };
     if (g.med) payload.med = 1;
     try {
-      await self.ble.ackSystem.sendFile(dev, 'fxs_' + g.id + '_' + _hex(_rand(2)), _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (g.holders[nx]) { g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
+      await self.ble.ackSystem.sendFile(dev, await self._idEnvio(nx, g), _jsonB64(payload), { type: 'fenix', fx: 'put' });
+      if (g.holders[nx]) { delete g.holders[nx].fid; g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();
@@ -847,7 +847,7 @@ export class Fenix {
   }
 
   // ---------- fase 2: mensajes (nodo) ----------
-  async _onSeg(p, from) {
+  async _onSeg(p, from, fid) { // fid (F-82): con qué envío llegó (tieneEnvio)
     var med = p && p.med === 1;
     var okId = med ? /^d[0-9a-z]{6,20}$/ : /^s[0-9a-z]{6,20}$/;
     var maxLen = med ? Math.ceil(this.cfg.medItemMax * 1.5) + 4096 : this.cfg.segBytes * 3;
@@ -864,7 +864,7 @@ export class Fenix {
       await _save(ref, p.blob);
       mine[p.id] = { ref: ref, size: p.blob.length, bh: await _sha(p.blob), ts: Number(p.ts) || Date.now() };
     } else mine[p.id] = { blob: p.blob, bh: await _sha(p.blob), ts: Number(p.ts) || Date.now() };
-    // Límite por contacto (textos y medios por separado): fuera los más antiguos
+    if (fid) mine[p.id].f = String(fid); // Límite por contacto (textos y medios por separado): fuera los más antiguos
     var ids = Object.keys(mine).filter(function(id) { return !!mine[id].ref === med; }).sort(function(a, b) { return mine[a].ts - mine[b].ts; });
     var sz = function(id) { return med ? (mine[id].size || 0) : mine[id].blob.length; };
     var total = ids.reduce(function(a, id) { return a + sz(id); }, 0), cap = med ? this.cfg.nodeMedCap : this.cfg.nodeSegCap;

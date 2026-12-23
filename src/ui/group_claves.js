@@ -16,7 +16,7 @@
 import { _failStatus, _getBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { parseGroupEnvelope } from './groups.js';
-import { vencido24h } from '../core/late_ts.js';
+import { vencido } from '../core/late_ts.js';
 import { ratchetCanEncrypt, ratchetInit } from '../vault/e2e_ratchet.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -255,7 +255,7 @@ export var groupClavesMethods = {
       return _hydrateAttachments((l || []).filter(function(m) {
         var id = String(m.msgId || m.messageId);
         if (m.hidden !== true || m._own !== true || !COPIA_RE.test(id) || bi._isMsgInFlight(id)) return false;
-        return ya ? SIN_SALIR[m.status] === 1 && !m.attMissing && !vencido24h(m) : m.status === 'sending' || m.status === 'queued' ? !vencido24h(m) : _isResendable(m, nx);
+        return ya ? SIN_SALIR[m.status] === 1 && !m.attMissing && !vencido(m) : m.status === 'sending' || m.status === 'queued' ? !vencido(m) : _isResendable(m, nx);
       }).sort(function(a, b) { return (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0); }));
     }).then(function(l) {
       var ok = 0, mal = 0;

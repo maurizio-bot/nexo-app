@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
@@ -539,6 +539,32 @@ export const ackFiles = {
     var tot = 0; mR.forEach(function(v) { tot += String(v.content || '').length; });
     while (mR.size > 1 && (mR.size > RESUME_OUT_MAX || tot > RESUME_OUT_MAX_CHARS)) { var k0 = mR.keys().next().value; tot -= String((mR.get(k0) || {}).content || '').length; mR.delete(k0); }
   },
+  // F-82: el otro ya lo tiene todo y aun así no lo confirma (dos veces): no puede abrir ESE sellado (p. ej. reinstaló). Lo guardado se tira y
+  // el siguiente intento se sella de nuevo; sin esto se repetiría lo mismo hasta caducar (48 h)
+  _bigxNoAbre(fileId, st, guardado) {
+    if (!guardado || !st || !(st.total > 0) || st.total - st.windowStart > ACK_EVERY) return false; // (los últimos pueden quedar sin su confirmación suelta)
+    var m = this._bigxFin || (this._bigxFin = new Map()), n = (m.get(fileId) || 0) + 1;
+    if (n < 2) { m.set(fileId, n); if (m.size > 50) m.delete(m.keys().next().value); return false; }
+    m.delete(fileId); if (this._resumeOut) this._resumeOut.delete(fileId); // tampoco desde la memoria
+    console.warn('[BleAckSystem] ' + fileId + ': recibido entero y sin confirmar dos veces: se vuelve a sellar'); // i18n-ok: registro
+    try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {}
+    return true;
+  },
+  // F-82: sesión nueva con nx: nada sellado con la de antes sigue, ni en curso ni desde la memoria (el HD de un vídeo o una copia de grupo no van
+  // en la lista de mensajes que se reenvían). Lo que se corta queda pendiente y vuelve a salir, sellado de nuevo
+  bigxSesionNueva(nx) {
+    var self = this, k = _normId(nx);
+    self.outgoingStreams.forEach(function(st, id) {
+      if (!st || st.type !== 'file' || (st.meta && (st.meta.fwd || st.meta.dst)) || _normId(self._resolveNexoId(st.deviceId)) !== k) return;
+      var rej = st.reject; st.reject = null; st.abort(); self.outgoingStreams.delete(id);
+      if (rej) rej(Object.assign(new Error('Sesión nueva: queda pendiente'), { code: 'PEER_ABSENT' })); // i18n-ok: registro
+    });
+    var olvida = function() { if (self._resumeOut) self._resumeOut.forEach(function(r, id) { if (_normId(r && r.nx) === k) self._resumeOut.delete(id); }); };
+    olvida(); return new Promise(function(ok) { setTimeout(function() { olvida(); ok(); }, 0); }); // (el corte de arriba apunta lo suyo un instante después)
+  },
+  // F-82: seguir desde la memoria («sigue desde aquí») es un intento nuevo: nunca con la marca de lo guardado en el disco (el otro creería que es
+  // el mismo intento, no miraría desde dónde sigue y se quedaría solo con el final)
+  _sinMarca(meta) { var m = Object.assign({}, meta || {}); delete m._att; delete m._bigxResumed; return m; },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
     // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
@@ -549,6 +575,8 @@ export const ackFiles = {
     // Lo guardado va sellado para SU destinatario: solo sigue si este envío va al mismo nx (coordinador 13-12 13:45; si el mismo id sale a
     // otro —sincronía de grupo, otro llamador— se empieza de cero con lo suyo).
     var prevR = self._resumeOut && self._resumeOut.get(fileId), roff = 0, rAtt = '', causaR = prevR ? 'sin_condicion' : 'sin_registro';
+    // F-82: el intento cortado es el mismo que está guardado en el disco: va entero con su marca y el otro salta lo que ya tiene
+    if (prevR && meta && meta._att && meta._att === prevR.att) { self._resumeOut.delete(fileId); prevR = null; causaR = 'en_disco'; }
     if (prevR) {
       self._resumeOut.delete(fileId);
       var sinPuente = !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta);
@@ -556,7 +584,7 @@ export const ackFiles = {
       causaR = !sinPuente ? 'puente_o_fenix' : (!prevR.nx || !nxR || prevR.nx !== nxR) ? 'otro_contacto' : (Date.now() - prevR.at >= RESUME_OUT_TTL_MS) ? 'vencido' : !(prevR.off > 0 && prevR.off < prevR.content.length) ? 'fuera_de_rango' : (typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) ? 'ok' : 'par_no_sigue';
       if (sinPuente && prevR.nx && nxR && prevR.nx === nxR && Date.now() - prevR.at < RESUME_OUT_TTL_MS && prevR.off > 0 && prevR.off < prevR.content.length &&
           typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) {
-        base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att;
+        base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att; meta = self._sinMarca(meta);
       }
     }
     console.log('[BleAckSystem] sendFile resume=' + (roff ? 'ro' : 'cero') + ' causa=' + causaR + ' fileId=' + fileId); // G6: cada decisión de seguir o empezar de cero deja su causa
@@ -568,7 +596,7 @@ export const ackFiles = {
     if (roff) { stream._roff = roff; stream._ra = rAtt; stream._restart = true; } // rs:1: el otro suelta ya la espera del intento anterior
     self.outgoingStreams.set(fileId, stream);
     // 3007: archivo grande del usuario por internet → se guarda (cifrado) para poder seguir donde iba; se borra al entregarse
-    var bigx = _isNetDevice(deviceId) && base64Data.length >= BIGX_MIN_CHARS && _bigxUserId(fileId) && !(meta && meta.fwd) && typeof window !== 'undefined' && typeof window.vaultBigxOutPut === 'function';
+    var bigx = _isNetDevice(deviceId) && base64Data.length >= _bigxMinChars(fileId) && !(meta && meta.fwd) && typeof window !== 'undefined' && typeof window.vaultBigxOutPut === 'function';
     if (bigx && !finalMeta._bigxResumed) {
       var metaX = Object.assign({}, meta || {}); delete metaX._att; delete metaX._bigxResumed; delete metaX._noBigx;
       try { window.vaultBigxOutPut(fileId, { att: stream.att, cid: self._resolveNexoId(deviceId), meta: metaX }, base64Data).catch(function() {}); } catch (e) {}
@@ -576,7 +604,8 @@ export const ackFiles = {
     stream._promise = stream.start();
     stream._promise.then(function() {
       self.outgoingStreams.delete(fileId);
-      if (bigx || finalMeta._bigxResumed) { try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {} }
+      // F-82: también si se entregó por otro camino (Wi-Fi, Bluetooth): lo guardado para internet ya sobra
+      if (bigx || finalMeta._bigxResumed || (typeof window !== 'undefined' && typeof window.vaultBigxOutHas === 'function' && window.vaultBigxOutHas(fileId))) { try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {} }
       if (self._resumeOut) self._resumeOut.delete(fileId); // G6: entregado: nada que seguir
       console.log('[BleAckSystem] sendFile OK fileId=' + fileId);
       if (_isNetDevice(deviceId)) { try { self._grandeLimpiar(self._resolveNexoId(deviceId)); } catch (e) {} } // F14 c3: entregado: ni marca ni temporizador de la espera grande
@@ -584,10 +613,11 @@ export const ackFiles = {
       self._pumpFileQueue();
     }).catch(function(err) {
       self.outgoingStreams.delete(fileId);
+      var resella = self._bigxNoAbre(fileId, stream, bigx || finalMeta._bigxResumed); // F-82
       // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, el último) para seguir desde ahí al reenviarlo
       try {
         var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
-        if (offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
+        if (!resella && offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
           var mR = self._resumeOut || (self._resumeOut = new Map());
           mR.delete(fileId); mR.set(fileId, { content: base64Data, att: stream.att, off: offF, at: Date.now(), nx: self._resolveNexoId(deviceId) || '' });
           while (mR.size > RESUME_OUT_MAX) mR.delete(mR.keys().next().value);

@@ -316,6 +316,7 @@ function _registerCriticalListeners() {
         console.warn('[MAIN] peerReady handler error:', err.message);
       }
     });
+    window.addEventListener('nexo:hd:reanuda', function(e) { var nx = _normId(e && e.detail && e.detail.nexoId); if (nx) setTimeout(function() { _resumeHdTransfers(nx); }, 1000); }); // F-82
     window.addEventListener('nexo:ble:deviceDisconnected', function(e) {
       if (e && e.detail && e.detail.deviceId) {
         var nid = e.detail.nexoId || e.detail.deviceId;

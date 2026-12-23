@@ -389,7 +389,9 @@ ChatStream.prototype._sendWindow = function() {
     self._windowResolve = resolve;
     self._windowReject = reject;
     self._windowStartAtSend = self.windowStart;
-    self._windowEndAtSend = Math.min(self.windowStart + self.windowSize, self.total);
+    // F-82: al seguir un envío guardado no se sabe qué tiene ya el otro: va primero UN trozo y su confirmación dice desde dónde (antes, 12 repetidos)
+    var tanteo = !!(self.meta && self.meta._bigxResumed) && !self._tanteado; self._tanteado = true;
+    self._windowEndAtSend = Math.min(self.windowStart + (tanteo ? 1 : self.windowSize), self.total);
     var end = self._windowEndAtSend;
     var myStart = self._windowStartAtSend;
     function sendNext(idx) {
