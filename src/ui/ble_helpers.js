@@ -140,7 +140,7 @@ function _rndBytes(n) {
   else for (var i = 0; i < n; i++) u[i] = Math.floor(Math.random() * 256); // i18n-ok: sin WebCrypto (no pasa en Android)
   return u;
 }
-function _b36x8(bytes) {
+export function _b36x8(bytes) {
   var v = 0n;
   for (var i = 0; i < 6; i++) v = (v << 8n) | BigInt(bytes[i]);
   var s = '';

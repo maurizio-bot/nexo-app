@@ -22,6 +22,7 @@ import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
 import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
+import { groupTarjetasMethods } from './group_tarjetas.js';
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -570,5 +571,6 @@ export class Groups {
 if (typeof groupAdminMethods !== 'undefined') Object.assign(Groups.prototype, groupAdminMethods);
 if (typeof groupSobreMethods !== 'undefined') Object.assign(Groups.prototype, groupSobreMethods);
 if (typeof groupClavesMethods !== 'undefined') Object.assign(Groups.prototype, groupClavesMethods); // F-84
+if (typeof groupTarjetasMethods !== 'undefined') Object.assign(Groups.prototype, groupTarjetasMethods);
 
 export function createGroups(ble) { return new Groups(ble); }

@@ -5,6 +5,7 @@
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
+import { apuntaTarjeta, daSuId, mejorTarjeta, sumaTarjeta } from './group_tarjetas.js';
 
 
 // 3183: el último mensaje que el usuario VE en un chat (sin copias ocultas ni acciones/diagnósticos, que no tienen vista previa)
@@ -88,9 +89,9 @@ export const BLE_CONTACT_METHODS = {
   // opts.quiet (ronda 2758, miembros de un grupo): sin resaltarlos como "nuevo contacto"
   addSharedContacts(list, sharedBy, opts) {
     var self = this;
-    var res = { added: [], existing: [] }, keyFilled = false, bundles = [], addedIds = [];
+    var res = { added: [], existing: [] }, keyFilled = false, bundles = [], addedIds = [], cambiadas = [];
     var me = _normId(self.localNexoId);
-    var contacts = _getBLEContacts();
+    var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
     (Array.isArray(list) ? list.slice(0, 500) : []).forEach(function(c) { // 2805: tope anti-DoS (lista enorme de un contacto)
       var id = String((c && c.nexoId) || '').trim();
       if (!/^NX[0-9A-Z]{8}$/i.test(id)) return;
@@ -98,12 +99,27 @@ export const BLE_CONTACT_METHODS = {
       if (nx === me) return;
       var name = _cut(String((c && c.name) || '').replace(/[<>]/g, '').trim(), 40) || id.toUpperCase();
       var cur = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      // Miembro de un grupo mío que no es contacto: su clave ya la tiene el grupo. Una tarjeta con otra no la cambia (salvo que sea la que da su ID)
+      var mb = por && !cur ? self.miembroDe(nx) : null;
+      if (mb && c.publicKey && mb.publicKey !== c.publicKey && !(daSuId(nx, c.publicKey) && !daSuId(nx, mb.publicKey))) {
+        console.warn('[BLEInterface] ' + nx + ': tarjeta con otra clave que la que tiene el grupo: se queda la del grupo'); // i18n-ok: registro
+        if (opts && opts.quiet) return;
+        c = { nexoId: id, name: c.name, publicKey: mb.publicKey, nt: mb.nt, ss: mb.ss };
+      }
       if (cur) {
         // H3 (07-11): una clave que llega «de oídas» (tarjeta compartida o cartas de un grupo, sharedBy≠null) entra SIN
         // VERIFICAR: se usa igual (no rompe «compartir contacto»), pero queda marcada pkHearsay para avisar en el banner y
         // empujar a comparar el número de seguridad. Se confirma sola cuando el propio contacto conecta directo (_noteSenderKey).
         if (!cur.publicKey && c && typeof c.publicKey === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(c.publicKey) && c.publicKey !== cur.rejectedKey) { // S-7: la que la persona rechazó no vuelve en una tarjeta
-          cur.publicKey = c.publicKey; if (_normId(sharedBy)) cur.pkHearsay = 1; keyFilled = true; }
+          cur.publicKey = c.publicKey; if (por) { cur.pkHearsay = 1; apuntaTarjeta(cur, nx, por); } keyFilled = true; }
+        else if (por && c && c.publicKey && c.publicKey === cur.publicKey) { if (sumaTarjeta(cur, por)) keyFilled = true; }
+        // la que da su NEXO ID ocupa el sitio de otra «de oídas» que no lo da (sin conversación todavía)
+        else if (por && c && typeof c.publicKey === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(c.publicKey) && c.publicKey !== cur.publicKey && mejorTarjeta(cur, nx, c.publicKey)) {
+          cur.publicKey = c.publicKey; apuntaTarjeta(cur, nx, por);
+          delete cur.pkConflict; delete cur.idk; delete cur.proto; delete cur.proto2At;
+          keyFilled = true; cambiadas.push(nx);
+          console.log('[BLEInterface] ' + nx + ': queda la clave que da su NEXO ID'); // i18n-ok: registro
+        }
         // Auditoría 23-11 (G-K1): llega OTRA clave «de oídas» distinta de la «de oídas» que ya tenía: una de las dos es falsa (alguien la
         // plantó en una tarjeta o un grupo). No se cambia ninguna; se marca el conflicto y los estados de grupo firmados por él no se
         // aceptan con esa clave hasta comparar el número de seguridad o conectar directo.
@@ -116,19 +132,22 @@ export const BLE_CONTACT_METHODS = {
         return;
       }
       var pk = (c && typeof c.publicKey === 'string' && /^[A-Za-z0-9+/=]{80,100}$/.test(c.publicKey)) ? c.publicKey : '';
-      contacts.push({
+      var nuevo = {
         nexoId: nx, deviceUUID: nx, name: name, deviceId: null, addedAt: Date.now(), lastSeen: 0,
         online: false, unreadCount: 0, lastMessage: '', isNewShared: !(opts && opts.quiet), sharedBy: _normId(sharedBy) || null,
         publicKey: pk, ss: pk && c.ss ? 1 : undefined, // v6.11.1: así el primer mensaje ya puede ir sellado
         nt: pk && c.nt ? 1 : undefined, // v6.13.0: y por internet
         s9: pk && _normId(sharedBy) ? undefined : 1, // 23-12: agregado por internet (solicitud, invitación, «te escribió») o en una tarjeta sin clave: el chat dice que falta verificarlo (near_proof.js); no frena nada
         pkHearsay: (pk && _normId(sharedBy)) ? 1 : undefined // H3 (07-11): clave «de oídas» (tarjeta/grupo) → sin verificar hasta contacto directo o número de seguridad
-      });
+      };
+      if (pk && por) apuntaTarjeta(nuevo, nx, por);
+      contacts.push(nuevo);
       if (pk && c.b2) bundles.push([nx, c.b2]);
       res.added.push(name); addedIds.push(nx);
       self._markPeerLost(nx);
     });
     if (keyFilled && !res.added.length) _saveBLEContacts(contacts);
+    cambiadas.forEach(function(nx) { _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false }); });
     if (res.added.length) {
       _saveBLEContacts(contacts);
       addedIds.forEach(function(nx) { _safeDispatchEvent('nexo:ble:contactAdded', { nexoId: nx }); }); // 3129: foto y datos de nuevo

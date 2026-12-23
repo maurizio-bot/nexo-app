@@ -68,7 +68,16 @@ export var groupAdminMethods = {
     if (mk) return strict && mk.pkHearsay ? null : mk.publicKey;
     return (cards && this._cardKeys && this._cardKeys[nx]) || null;
   },
-  _verify(s, cards, strict) { var k = this._keyOf(s.by, cards, strict); var ok = !!k && gsVerify(s, k); if (!ok) console.warn('[GROUP] Estado v' + s.v + ' de ' + s.g + ' firmado por ' + s.by + ': firma ' + (k ? 'no válida' : 'sin clave para comprobarla')); return ok; },
+  _verify(s, cards, strict) {
+    var k = this._keyOf(s.by, cards, strict);
+    // al entrar (cards) valen las de quien me trae; después, una clave que no da el NEXO ID necesita el respaldo del grupo (group_tarjetas.js)
+    if (k && !cards && typeof this._respaldada === 'function' && !this._respaldada(this.list[s.g], s.by, k)) {
+      console.warn('[GROUP] Estado v' + s.v + ' de ' + s.g + ' firmado por ' + s.by + ': su clave aún sin respaldo del grupo, la pido'); // i18n-ok: registro
+      if (typeof this.pideClavesPronto === 'function') this.pideClavesPronto();
+      return false;
+    }
+    var ok = !!k && gsVerify(s, k); if (!ok) console.warn('[GROUP] Estado v' + s.v + ' de ' + s.g + ' firmado por ' + s.by + ': firma ' + (k ? 'no válida' : 'sin clave para comprobarla')); return ok;
+  },
   // Huella entera de mi estado (la que lleva en p el cambio siguiente) y su principio (viaja en cada sobre: sh)
   stateId(gid) { var g = this.get(gid); return g && g.s ? gsId(g.s) : ''; },
   _headId(g) { return g && g.s ? gsId(g.s).substring(0, SH_LEN) : undefined; },
@@ -340,7 +349,7 @@ export var groupAdminMethods = {
       if (!g) g = this.list[gid] = { id: gid, name: top.n, members: top.m.slice(), createdBy: top.cr || top.by, createdAt: Date.now(), lastMessageAt: 0, unreadCount: 0 };
       var impl = oldLate ? gsImplicit(g) : null;
       g.sl = [top]; g.s = top;
-      g.pend = 0; g.kicked = false; g.left = false;
+      g.pend = 0; g.kicked = false; g.left = false; g.via = _nid(from);
       if (joinOut && top.by !== me && typeof this._invited === 'function') this._invited(g, top.by);
       applied.push(oldLate ? { prev: impl, next: top } : { prev: prev, next: top, join: true });
       gap = false;

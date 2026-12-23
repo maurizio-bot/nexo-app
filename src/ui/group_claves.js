@@ -56,7 +56,7 @@ export var groupClavesMethods = {
     var nx = _nid(c && (c.nexoId || c.deviceUUID));
     if (!this.loaded || !NX_RE.test(nx) || !c.publicKey || c.proto !== 2 || c.pendingKey || c.pkConflict || _netHeld(c) || !this._comparte(nx)) return false;
     var r = { nexoId: nx, deviceUUID: nx, miembro: 1, publicKey: c.publicKey, proto: 2, addedAt: Date.now() };
-    ['proto2At', 'nt', 'ss', 'c1', 'idk', 'pkHearsay'].forEach(function(k) { if (c[k] !== undefined) r[k] = c[k]; });
+    ['proto2At', 'nt', 'ss', 'c1', 'idk', 'pkHearsay', 'pkDuda', 'pkPor'].forEach(function(k) { if (c[k] !== undefined) r[k] = c[k]; });
     (this.mk = this.mk || {})[nx] = r;
     this._guardaClaves();
     return true;
@@ -70,7 +70,8 @@ export var groupClavesMethods = {
   // ---- pedirla ----
   _faltan(g) {
     var self = this, me = this._me();
-    return (g.s ? g.s.m : (g.members || [])).map(_nid).filter(function(nx) { return nx !== me && NX_RE.test(nx) && !_contacto(nx) && !self._sirve(nx); });
+    return (g.s ? g.s.m : (g.members || [])).map(_nid).filter(function(nx) { return nx !== me && NX_RE.test(nx) && !_contacto(nx) && !self._sirve(nx); })
+      .concat(typeof this._sinRespaldo === 'function' ? this._sinRespaldo(g) : []);
   },
   _conClave(nx) {
     var c = _contacto(nx);
@@ -132,6 +133,7 @@ export var groupClavesMethods = {
         Promise.resolve(self.ble && self.ble._notePeerBundle ? self.ble._notePeerBundle(nx, b2) : false).then(function(ok) { if (ok) self.claveLista(nx, true); });
         return;
       }
+      if (NX_RE.test(nx) && nx !== me && nx !== from && (_contacto(nx) || {}).pkDuda && self._isMember(g, nx) && self.ble) { self.ble.addSharedContacts([c], from, { quiet: true }); return; } // contacto con una clave sin respaldo: otra tarjeta la confirma o la mejora
       if (!NX_RE.test(nx) || !falta(nx) || typeof pk !== 'string' || !PK_RE.test(pk) || !b2 || b2.ik !== pk) return;
       self._guardaClave(nx, pk, { nt: c.nt ? 1 : undefined, ss: c.ss ? 1 : undefined, por: from }, b2, falta);
     });
