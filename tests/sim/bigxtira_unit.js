@@ -8,6 +8,7 @@
 //  T9 cortado y reenviado sin cerrar la app: lo del disco y lo de la memoria no se mezclan (misma marca = va entero y el otro salta lo que tiene;
 //     otra marca = sigue desde donde iba, con marca nueva), tampoco al cambiar de camino; T10 un contacto no llena él solo lo guardado a la
 //     entrada, lo caducado se suelta al llegar al tope y lo de uno no lo pisa otro; T11 la contestación «ok» no corta lo ya sellado con la nueva.
+//  T12 (T-GR3) lo recibido por internet ya guardado en el disco cuenta como recibido: si el envío sigue por otro camino desde ahí, no se pide de cero.
 // Uso: node bigxtira_unit.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -51,6 +52,18 @@ const { importSrc } = require('./srcmod');
   s.sendFile = P.sendFile.bind(s);
   await s.sendFile('net:' + B, 'msg5_hd', 'E2:claro', {}).catch(() => {}); await s.sendFile('net:' + A, 'msg5_hd', 'E2:claro', {}).catch(() => {});
   r.T5 = sale[0] === 'net:' + B + ' sellado-msg5_hd' && !sale.some((x) => x === 'net:' + A + ' sellado-msg5_hd');
+  // T12: 70 trozos por internet (el primer bloque, ya en el disco) y el intento siguiente sigue desde el 65
+  Object.assign(win, { vaultBigxInPutBlock: V.vaultBigxInPutBlock, vaultBigxInGetBlock: V.vaultBigxInGetBlock, vaultBigxInDrop: V.vaultBigxInDrop });
+  const { _chunkCheck: ck } = await importSrc('ui/ble_ack_shared.js'), nk = [], y12 = Object.assign(Object.create(P), { ble: { _receivedMessageIds: new Set() }, incomingBuffers: new Map(), completedMessages: new Map(), _bigxIn: new Map(), _resolveNexoId: (d) => String(d).replace('net:', ''),
+    _sendNack: (d, id, l, z) => nk.push([l.length, !!z]), _sendBlockAck() {}, _reportIncomingProgress() {} });
+  const id12 = 'msg1200001', T = Array.from({ length: 200 }, (_, i) => String.fromCharCode(65 + i % 26).repeat(100)), tz = (o) => { o.k = ck(o); y12._handleIncomingChunk('net:' + B, o, 'f'); };
+  for (let i = 0; i < 70; i++) tz(Object.assign({ v: 2, t: 'f', m: id12, i, n: 200, d: T[i], a: 'uno' }, i ? {} : { fr: B, tp: 'file' }));
+  for (let i = 0; i < 100 && y12.incomingBuffers.get(id12).chunks.get(0) !== null; i++) await esp();
+  const enDisco = y12.incomingBuffers.get(id12).chunks.get(0) === null, resto = T.join('').slice(6500);
+  tz({ v: 2, t: 'f', m: id12, i: 0, n: 3, d: resto.slice(0, 5000), a: 'dos', fr: B, tp: 'file', ro: 6500, ra: 'uno', rs: 1 });
+  for (let i = 0; i < 100 && !nk.length && (y12.incomingBuffers.get(id12) || {}).a !== 'dos'; i++) await esp();
+  const b12 = y12.incomingBuffers.get(id12) || {}; r.t12 = { enDisco, nk, a: b12.a, pre: (b12.pre || '').length }; r.T12 = enDisco && !nk.length && b12.a === 'dos' && b12.pre === T.join('').slice(0, 6500);
+  if (b12.assemblyTimer) clearTimeout(b12.assemblyTimer);
   // T9: _startFileStream y _restartStream de verdad (el flujo es el de verdad; no llega a salir: sin enlace)
   const y9 = Object.assign(Object.create(P), { ble: { getMtu: () => 0, getBLEContacts: () => [{ nexoId: B, md: 7 }] }, outgoingStreams: new Map(), _resumeOut: new Map(), _resolveNexoId: (d) => String(d).replace('net:', ''), _dispatchStatus() {}, _pumpFileQueue() {} });
   const sal = 'S'.repeat(40000), m9 = { _att: 'dis', _bigxResumed: true, type: 'file' }, corta = (id, att, meta) => {
@@ -75,6 +88,6 @@ const { importSrc } = require('./srcmod');
   Object.assign(win, { vaultLoadMessages: async () => [], vaultBigxOutDropDe: async (n) => { cor.push(n); return 1; }, bleInterface: { ackSystem: { bigxSesionNueva: async () => {} } } });
   R.resyncOnAct(A, { st: 'rst', need: [], since: 1 }); await esp(); R.resyncOnAct(A, { st: 'ok', need: ['msg1'] }); await esp();
   r.T11 = cor.join() === A && av.some((e) => e.type === 'nexo:hd:reanuda' && e.detail.nexoId === A);
-  const ok = r.T9 && r.T10 && r.T11 && r.T1 && r.T2 && r.T3 && r.T4 && r.T5 && r.T6 && r.T7 && r.T8; r.resultado = ok ? 'OK' : 'FALLO'; if (!ok) r.sale = sale;
+  const ok = r.T12 && r.T9 && r.T10 && r.T11 && r.T1 && r.T2 && r.T3 && r.T4 && r.T5 && r.T6 && r.T7 && r.T8; r.resultado = ok ? 'OK' : 'FALLO'; if (!ok) r.sale = sale;
   console.log('BIGXTIRA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('BIGXTIRA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });
