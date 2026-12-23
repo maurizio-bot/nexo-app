@@ -58,7 +58,7 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   ok('F1_sin_acuse', ea.code === 'WD_NO_ACK' && castigo(wa) <= 0, ea.code + ' s=' + castigo(wa));
   // F2 aceptó («wk») y las credenciales no llegaron: otro código y castigo desde la 1.ª
   const wc = mk(); const pc = falla(wc.send(MAC, 'fc', 'x'.repeat(50000), {}, { offerMs: 300 }));
-  for (let i = 0; i < 50 && !wc.out.get('fc'); i++) await espera(5);
+  for (let i = 0; i < 50 && !sent.some((x) => x.type === 'wq' && x.id === 'fc'); i++) await espera(5); // el otro solo acepta una oferta que ya salió (F-89: el archivo está «en vuelo» desde antes)
   wc.handle({ type: 'wk', id: 'fc', from: NX }, MAC); const ec = await pc;
   ok('F2_sin_credenciales', ec.code === 'WD_NO_CREDS' && castigo(wc) >= 55 && castigo(wc) <= 60, ec.code + ' s=' + castigo(wc));
   // F3 builds anteriores: el código y el texto viejos siguen valiendo
