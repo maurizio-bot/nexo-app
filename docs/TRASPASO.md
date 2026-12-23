@@ -1,10 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-23dic-n, releva 23-12, tope de contexto) · sucesora: S-23dic-o
-- Sin nada de S en CI. DECISIÓN DEL DUEÑO 23-12: la pregunta, la pantalla 12 y la firma salen JUNTAS; no va a rev/* sin aviso de coordinación
+- Sin nada de S en CI. DUEÑO 23-12: la pregunta, la pantalla 12 y la firma salen JUNTAS; las doce pantallas de la parte 3, APROBADAS: se programan como segm2_parte3_firma.png y segm2_parte3_pasar.png (nexo-private seguridad/capturas); si algo cambia, captura a coordinación. No va a rev/* sin su aviso. Medir la firma: sí a una pantalla de prueba en el diagnóstico, solo números, sin mandar el trazo
 - SEG-M2: claude/segm2-pregunta @ 521b122, NEXOCHAT dentro. Verdes en local: preguntafrio, preguntapuerta, preguntapantalla, pregunta, movelock, btcopias, move, firmatrazo. FALTA la parte 3: lista (a) a (g) y lo que hay por mirar, en el último bloque de nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md. Empezar por (a) guardar y repartir la firma, y (b) comprobarla en el guardián
 - Lectura en frío pendiente: la puerta y los arreglos L23/L24 (diff 60bd600..521b122, src). Textos nuevos fxp_* solo en español: 18 idiomas al final
-- LISTAS para la siguiente APK de quien suba: claude/seg-pin-guardar @ e3fa61c (seguridad, corta) y claude/f32-medir @ a9d8ac0 (diagnóstico, no saca APK sola). Falta juntar NEXOCHAT y --cambio. Pregunté a coordinación con quién van
-- F-32 parte 2 espera un resumen diario del teléfono de Mau con la línea «Nexbeat en segundo plano». F-88 y F-85 paso 2, sus números. F-31b y resto de F-92 al final. V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí
+- claude/seg-pin-guardar y claude/f32-medir las junta y sube B (F44-23dic, session_011rdCWWfiXJzXLDu74QE5R1) con F-40 + F-41: no tocarlas. F-32 pasa a B. Después de SEG-M2 + SEG-N: F-90 + F-91 (columna A de docs/TANDAS.md)
+- F-88 y F-85 paso 2 esperan números del teléfono de Mau. V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí
 - Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js, de una en una y en segundo plano. Prueba nueva: en ci.js o corren 0. fenix.js 999, fenix_rec.js 998 y net_link.js 997 líneas (tope 1000)
 ## F = B y C en TANDAS (F43-23dic, releva 23-12 12:42 UTC, tope de contexto) · sucesora: F44-23dic
 - PUBLICADA: APK 3724 (SEG-M2 parte 1). En camino: 3726 (F-111, 917afd2eb). EN CI: rev/76b4828 (run 51332407010) = F-114; verde → la publica coordinación
