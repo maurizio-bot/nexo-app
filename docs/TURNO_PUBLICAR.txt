@@ -1,1 +1,1 @@
-claude/tren-f87-op rev/90c5bd3 2026-12-23T09:19:42.263Z
+claude/tren-f87-op rev/ba73883 2026-12-23T09:50:14.202Z
