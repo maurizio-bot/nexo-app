@@ -23,7 +23,7 @@ import { ctlIs } from '../vault/e2e_ctl.js';
 import { nexoIdMatchesPk } from '../ui/ble_helpers.js'; // SEG-M3
 import { _nid, _isNx, _subtle, _rand, _hex, _unhex, _b64, _unb64, _jsonB64, _b64Json, _aad, _save } from './fenix_util.js';
 import { fxDirect, fxKeyCandidates, fxKbGuardian, fxPinKey, fxAvisoMs, fxPinA2, fxPinEspera, fxPinFalta, FX_RULE } from './fenix_regla.js';
-import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js';
+import { fxLeerJson, fxGuardarJson } from './fenix_archivo.js'; import { pgEnPersona, PG_VIVE_MS } from './fenix_pregunta.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; // s21-fx-dueños: el escaneo del usuario se comparte con «Agregar» y «Buscar a…»
 import { cuentaEscribirLlaves, cuentaContactosRecuperados } from './cuenta_datos.js'; // 06-12: una sola fuente con la copia
 
@@ -220,7 +220,7 @@ export var fenixRecMixin = {
   // Las de hace más de 1 h se olvidan (el tope ya las contó); las respondidas se quedan ese rato para el PIN con el guardián ('fe')
   _fqPrune(now) {
     var self = this;
-    Array.from(this.requests.keys()).forEach(function(k) { var q = self.requests.get(k); if (q && now - q.ts > 3600000) self.requests.delete(k); });
+    Array.from(this.requests.keys()).forEach(function(k) { var q = self.requests.get(k); if (q && now - q.ts > (q.pgEsp && !q.pgOk ? PG_VIVE_MS : 3600000)) self.requests.delete(k); });
   },
   _fqEvent(q) {
     try {
@@ -255,14 +255,16 @@ export var fenixRecMixin = {
     req.answered = true;
     this._fqEvent(req); // la tarjeta se cierra ya (el envío puede tardar)
     req.o = o; // seguridad 07-12: solo para esta cuenta se evalúa luego el PIN con mi Keystore ('fe', fenix_oprf.js)
-    rid = this._fqMain(req);
+    this._fqMain(req); try { if (await this._pgPide(req, rec)) return 'pregunta'; } catch (e) { req.answered = false; console.warn('[FENIX] La pregunta personal no salió: ' + (e && e.message)); return false; }
+    return this._fqEntrega(req); },
+  // Código escrito (y su pregunta contestada, si la tiene y es a distancia): sale el trozo
+  async _fqEntrega(req) {
+    var o = req.o, rec = this.store.owners[o], rid = req.key; if (!rec) return false;
     var payload = { v: 1, k: 'rec', o: o, ep: rec.ep, n: rec.n, t: rec.t, idx: rec.idx, share: rec.share, bh: rec.bh, by: this.me() };
-    if (rec.r) payload.r = rec.r;
-    if (rec.gs) payload.gs = rec.gs;
-    if (rec.pz) payload.pz = rec.pz;
+    ['r', 'gs', 'pz'].forEach(function(k) { if (rec[k]) payload[k] = rec[k]; });
     // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
     if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
-    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; // S #6: su parte de W, igual que la kb: solo de cerca
+    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; if (req.direct && !req.net) payload.pgp = pgEnPersona(rec); // S #6: su parte de W, igual que la kb: solo de cerca
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
     if (req.fe && this.ent) {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
@@ -271,10 +273,9 @@ export var fenixRecMixin = {
     // S2 (seguridad 3341, E-2): antes en el protocolo 1 (cualquiera que supiera la pública del teléfono nuevo le metía trozos, o le
     // devolvía uno suyo). Ahora en C1: solo lo abre ese teléfono, prueba qué clave lo selló y no se repite
     var sealed = await e2eSealControl('rec', this.me(), _nid(req.from), req.pk, payload);
-    var data = sealed;
     if (req.net) {
       try {
-        await this.ble.net.sendFenix(req.from, { k: 'rec', d: data }, req.pk); // 3247: sellado con la clave del teléfono nuevo
+        await this.ble.net.sendFenix(req.from, { k: 'rec', d: sealed }, req.pk); // 3247: sellado con la clave del teléfono nuevo
         console.log('[FENIX] Fragmento ' + rec.idx + ' de ' + o + ' enviado al teléfono nuevo por internet (sin la parte en persona)');
         return true;
       } catch (e) { req.answered = false; console.warn('[FENIX] Envío por internet al teléfono nuevo fallido: ' + (e && e.message)); return false; }
@@ -325,7 +326,7 @@ export var fenixRecMixin = {
     self.init().then(function() {
       if (o.k === 'fq') return self._onRecoveryRequest(o, from, 'net:' + from, { net: true });
       // S7a: el código de la petición por internet, en el mismo orden que de cerca (llegan sellados: net_req descarta lo demás)
-      if (o.k === 'fqc') return self._onRecoveryCommit(o, from, 'net:' + from, { net: true });
+      if (o.k === 'fqp') return self._onPregunta(o, from, 'net:' + from, { net: true }); if (o.k === 'fqc') return self._onRecoveryCommit(o, from, 'net:' + from, { net: true });
       if (o.k === 'fqr') return self._onRecoveryCommitReply(o, from, 'net:' + from, { net: true });
       if (o.k === 'fqn') return self._onRecoveryNonce(o, from, { net: true });
       if (o.k === 'rec' && typeof o.d === 'string' && o.d.length < 120000 && self.recovery) {
@@ -567,8 +568,7 @@ export var fenixRecMixin = {
     // mismo número renueva el suyo; otra clave no lo pisa) y _tryRestore1 prueba combinaciones; lo que no reconstruye lo descartan AES-GCM
     // y la pública de identidad. (Lo de fuera solo entra por onNet / onFile, que abren el sobre y pasan la clave; sin ella es interna.)
     var sk = (info && typeof info.s === 'string' && info.s) || null;
-    var by = _nid(from);
-    var o = _nid(p.o);
+    var by = _nid(from), o = _nid(p.o);
     var net = !!(info && info.net);
     var idOk = !net && !!sk && (await nexoIdMatchesPk(by, sk)); // SEG-M3: su NEXO ID sale de la clave que selló la pieza
     if (this.recovery !== r || r.done) return;
@@ -622,6 +622,7 @@ export var fenixRecMixin = {
     this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
+    this._pgLlego(r, by); if (!net) this._pgPimientas(r, o, p.pgp);
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);
@@ -987,7 +988,7 @@ export var fenixRecMixin = {
     // dura la marca de recuperada, ninguna llave anterior se suelta
     if (this.state.oldKs && this.state.oldKs.length) { this.state.segPend = true; this.state.oldAt = now; }
     if (this.roto) { delete this.roto.state; delete this.roto.pz; } // 07-12: la cuenta recuperada sustituye a lo que no se podía leer
-    if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
+    this._pgHeredar(this.state, this.recovery); if (keys.pz) { this.pz = keys.pz; await this._savePin(); }
     await this._saveState();
     // Fase 3 punto 5: la cuenta se usa YA; durante 24 h (3+ trozos) o 48 h (1–2) los contactos ven el aviso con «No fue él»
     if (this.aviso) await this.aviso.onRestored(acc, now, fxAvisoMs(acc.n), keepNew || acc.feOnly ? e2eMyPublicKey() : null);

@@ -50,6 +50,7 @@ export const BLE_KEY_METHODS = {
     var pkt = { v: 1, type: 'kx', from: self.localNexoId, pk: pk, j: 1 };
     pkt.fx = 3; // Fénix: 1 = la cuenta; 2 = también los mensajes (segmentos); 3 = también fotos y archivos (2757)
     pkt.fo = (self.fenix && typeof self.fenix.oprfNivel === 'function') ? self.fenix.oprfNivel() : 1; // seguridad 07-12: 1 = entiende 'fe'/'fr'/'fk' y 'fd' con hasta; 2 = PIN con su Keystore (OPRF)
+    pkt.pg = 1; // SEG-M2: entiende la pregunta personal al recuperar una cuenta (fenix_pregunta.js)
     pkt.ss = 1; // entiende el remitente sellado (sobres 'sx' por Jump)
     pkt.c1 = 1; // S2: los paquetes de control van en C1 (e2e_ctl.js); firmado aparte en 'kf' (_kxSign)
     pkt.nt = 1; // v6.13.0: internet por relés públicos

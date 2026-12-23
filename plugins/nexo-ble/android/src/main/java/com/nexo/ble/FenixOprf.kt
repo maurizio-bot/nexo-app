@@ -38,7 +38,7 @@ import javax.crypto.KeyAgreement
 // La cuenta de intentos la lleva el JS en su almacén cifrado en reposo (saveToFile → AtRestStore); el tope de verdad, los usos de la
 // llave en KeyMint. La privada nunca se devuelve.
 private const val KS = "AndroidKeyStore"
-private val ALIAS_OK = Regex("^nexo_fx_oprf_nx[0-9a-z]{8}$")
+private val ALIAS_OK = Regex("^nexo_fx_oprf_nx[0-9a-z]{8}(_p)?$")
 
 private fun hex(b: ByteArray): String = b.joinToString("") { "%02x".format(it) }
 private fun unhex(s: String): ByteArray = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }

@@ -133,7 +133,7 @@ export const BLE_RECEIVE_METHODS = {
     // fase 3 (06-12): aviso «recuperé mi cuenta» ('fa') y «No fue él» ('fn'). sealed = llegó en un sobre de Jump (no es «en persona»)
     // Seguridad 07-12: 'fe'/'fr'/'fk' = PIN de 1 guardián evaluado con su Keystore (fenix_oprf.js)
     // SEG-0 (22-12): faltaban 'fc'/'fy'/'fw' (pregunta «¿eres tú?», «sí» y llave del veto) y 'fz' (la fe «con PIN»): se perdían aquí
-    if (/"type":"(f[poqdsvanerkcywz]|fq[crn])"/.test(raw) && self.fenix) { // (S7a: fqc/fqr/fqn, el código de la petición)
+    if (/"type":"(f[poqdsvanerkcywz]|fq[crnp])"/.test(raw) && self.fenix) { // (S7a: fqc/fqr/fqn, el código de la petición)
       var pf = null;
       try { pf = JSON.parse(raw); } catch (e) {}
       if (pf && !pf.to && self.fenix.handle(pf, data.deviceId, { sealed: !!data.sealed, hp: Number(pf.hp) || 0 })) return Promise.resolve(null);
@@ -246,7 +246,7 @@ export const BLE_RECEIVE_METHODS = {
         self.onDeviceFound({ id: data.deviceId, name: typeof p.nm === 'string' ? p.nm.substring(0, 40) : '', rssi: -60, nexoId: String(p.from).toUpperCase(), kx: true }); // 3184: kx = dijo quién es (se dibuja al momento)
       if (p.from && p.rs) self._noteRestored(p.from, p.pk, p.rs, p.rsg);
       if (p.fx && p.from) self._noteFenixPeer(p.from, data.deviceId, Number(p.fx) || 1);
-      if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo); // seguridad 07-12
+      if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo); if (p.pg && p.from && self.fenix && self.fenix.notaPg) self.fenix.notaPg(p.from, p.pg); // seguridad 07-12
       if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
       if (p.nt && p.from) self._noteNetPeer(p.from);
