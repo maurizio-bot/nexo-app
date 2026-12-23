@@ -109,9 +109,12 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejarele.
   num('preparado_s', await waitFor(() => !!enBandeja(id), 30000));
   // 2) vuelve el internet, pero los de siempre no contestan a A: sube 10 trozos por el de reserva y NEXO se cierra
   const net = A.win.bleInterface.net, pe = net.publishEach, con = net._connect; let nApp = 0, cortado = false;
+  // F-117: uno de los de siempre vuelve a conectar justo antes (en la cobertura pasaba por la carrera; aquí, siempre)
+  { const x = net.relays.get(RELAYS[1]); x.retryAt = 0; con.call(net, RELAYS[1]); num('uno_vuelve_s', await waitFor(() => x.open, 10000)); }
   net.publishEach = function (ev) { if (ev && ev.kind === 1064) { if (nApp >= 10) { cortado = true; return new Promise(() => {}); } nApp++; } return pe.apply(this, arguments); };
   net._connect = function (u) { if (RELAYS.indexOf(u) >= 0) { const x = net.relays.get(u); if (x) { x.fails = 99; x.retryAt = Date.now() + 9e6; } return undefined; } return con.apply(this, arguments); };
-  net.relays.forEach((x, u) => { if (RELAYS.indexOf(u) >= 0) x.fails = 99; });
+  net.relays.forEach((x, u) => { if (RELAYS.indexOf(u) >= 0) { x.fails = 99; try { if (x.ws) x.ws.close(); } catch (e) {} } }); // F-117: también el que ya estaba abierto o abriéndose
+  num('cerrados_s', await waitFor(() => RELAYS.every((u) => { const x = net.relays.get(u); return !x || (!x.open && !x.ws); }), 10000));
   A.setActive(true);
   for (let i = 0; i < 60 && !cortado; i++) { net._spareCheck(); net.tick(); await sleep(1000); }
   ok('app_sube_por_reserva', cortado && trozosDe(r3).size === 10 && trozosDe(r1).size === 0 && trozosDe(r2).size === 0);
