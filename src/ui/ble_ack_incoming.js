@@ -142,7 +142,7 @@ export const ackIncoming = {
       if (pre0 !== null && msg.ro <= pre0.length) carry = pre0.substring(0, msg.ro);
       else {
         console.warn('[BleAckSystem] ' + msgId + ': quiere seguir desde ' + Math.round((Number(msg.ro) || 0) / 1365) + ' KB pero no tengo eso de corrido: que empiece de cero');
-        if (buf) { if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer); if (buf.ackTimer) clearTimeout(buf.ackTimer); self.incomingBuffers.delete(msgId); self._bigxForget(msgId); }
+        if (buf) { if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer); if (buf.ackTimer) clearTimeout(buf.ackTimer); self.incomingBuffers.delete(msgId); self._bigxForget(msgId, deviceId); }
         self._sendNack(deviceId, msgId, [0], true);
         return;
       }
@@ -160,7 +160,7 @@ export const ackIncoming = {
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       if (buf.ackTimer) clearTimeout(buf.ackTimer);
       self.incomingBuffers.delete(msgId);
-      self._bigxForget(msgId);   // 3007: lo guardado era de otro intento
+      self._bigxForget(msgId, deviceId);   // 3007: lo guardado era de otro intento
       buf = null;
     }
     // Ronda 2758: el mismo mensaje llega por otro camino troceado distinto (el puente Jump lo empezó y se cortó, y el
@@ -172,7 +172,7 @@ export const ackIncoming = {
       console.warn('[BleAckSystem] ' + msgId + ' llega troceado distinto (' + buf.total + ' → ' + total + ' trozos): se empieza de nuevo');
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       self.incomingBuffers.delete(msgId);
-      self._bigxForget(msgId);   // 3007
+      self._bigxForget(msgId, deviceId);   // 3007
       buf = null;
     }
     if (!buf && idx !== 0) {
@@ -257,7 +257,7 @@ export const ackIncoming = {
         if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
         if (buf.ackTimer) clearTimeout(buf.ackTimer);
         self.incomingBuffers.delete(msgId);
-        self._bigxForget(msgId);
+        self._bigxForget(msgId, deviceId);
         return;
       }
       buf.chunks.set(idx, data || '');
@@ -304,7 +304,10 @@ export const ackIncoming = {
       } else if (n < 20) setTimeout(function() { self._bigxLoadIndex(n + 1); }, 500);   // main.js aún no lo expuso
     } catch (e) {}
   },
-  _bigxForget(msgId) {
+  // de (enlace): lo tira ese contacto; lo guardado de OTRO no se toca
+  _bigxAjeno(rec, de) { var nx = de ? _normId(this._resolveNexoId(de)) : ''; return !!(rec && rec.from && nx && _normId(rec.from) !== nx); },
+  _bigxForget(msgId, de) {
+    if (de && this._bigxAjeno(this._bigxIn.get(msgId), de)) return false;
     var had = this._bigxIn.has(msgId);
     this._bigxIn.delete(msgId);
     try { if (typeof window !== 'undefined' && typeof window.vaultBigxInDrop === 'function') window.vaultBigxInDrop(msgId).catch(function() {}); } catch (e) {}
@@ -313,7 +316,7 @@ export const ackIncoming = {
   // Rehace el buffer de un archivo grande a medias desde lo guardado (sus bloques quedan como «en el teléfono»: valor null)
   _bigxRestore(deviceId, msgId, msg, total) {
     var self = this, rec = self._bigxIn.get(msgId);
-    if (!rec) return null;
+    if (!rec || self._bigxAjeno(rec, deviceId)) return null;
     if (rec.a !== (msg.a || '') || rec.total !== total) {
       console.log('[BleAckSystem] ' + msgId + ': llega otro intento del archivo grande: lo guardado de antes no sirve, se empieza de nuevo');
       self._bigxForget(msgId);
@@ -358,7 +361,7 @@ export const ackIncoming = {
       buf.diskBlocks.add(k);
       for (var j = s0; j < e0; j++) { var cj = buf.chunks.get(j); if (typeof cj === 'string') { buf.mem = Math.max(0, (buf.mem || 0) - cj.length); buf.chunks.set(j, null); } }
       var rec = self._bigxIn.get(msgId);
-      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, blocks: [] }; self._bigxIn.set(msgId, rec); }
+      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
       if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
     }, function() { buf._bigxSaving.delete(k); });
   },

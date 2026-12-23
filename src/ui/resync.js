@@ -32,6 +32,7 @@ var _timer = {};     // nx → temporizador del aviso
 var _rstAt = {};     // nx → hora del último aviso mandado
 var _badT = {};      // nx → temporizador del «abrir sesión nueva» por no poder leer
 var _gotRst = {};    // nx → hora del último aviso recibido de él
+var _cortado = {};   // nx → cuándo se cortó lo sellado con la sesión de antes (F-82)
 // 3126 (atascos, PLAN etapa 1; dueño 15-11: «sigue con los atascos»): un desatasco que se REPITE con el mismo contacto (avisos
 // mandados o recibidos) LOOP_N veces en LOOP_MS no se está arreglando solo: queda en el diagnóstico y manda un diagnóstico
 // automático («desatasco_bucle») para verlo con datos. No cambia nada del cifrado ni del desatasco.
@@ -109,7 +110,7 @@ function _onResync(e) {
   // Sin esperar a que lo pida: lo mío desde la última vez que leí algo suyo puede no haberle llegado legible (su nativo lo confirma
   // con ✓✓ antes de poder leerlo). Va ya por la sesión nueva; si ya lo tenía, lo reconoce por el id y no lo duplica. Sirve
   // también si su build es anterior y no sabe pedirlo.
-  if (d.why !== 'recordatorio') _resend(nx, [], _since[nx] || (Date.now() - 10 * 60000), false);
+  if (d.why !== 'recordatorio') _resend(nx, [], _since[nx] || (Date.now() - 10 * 60000), false, true);
 }
 
 // Pasos 4 y 5, del lado que recibe el aviso
@@ -126,10 +127,11 @@ export function resyncOnAct(senderId, act) {
   _noteLoop(nx, 'me pide');
   if (_badT[nx]) { clearTimeout(_badT[nx]); _badT[nx] = null; }
   var need = Array.isArray(act.need) ? act.need.slice(0, NEED_MAX).map(String) : [];
-  _resend(nx, need, Number(act.since) || 0, true);
+  _resend(nx, need, Number(act.since) || 0, true, true);
 }
 
-function _resend(nx, need, since, reply) {
+// nueva: acaba de cambiar la sesión (en la contestación «ok» ya no: lo que va en curso está sellado con la nueva)
+function _resend(nx, need, since, reply, nueva) {
   var bi = window.bleInterface;
   if (typeof window.vaultLoadMessages !== 'function') return;
   window.vaultLoadMessages(nx).then(function(msgs) {
@@ -164,11 +166,14 @@ function _resend(nx, need, since, reply) {
       }).catch(function() {}).then(function() { return typeof window.vaultPatchMessage === 'function' ? window.vaultPatchMessage(nx, id, { status: 'pending' }) : null; }).catch(function() {});
     });
     // F-82: y lo demás que quedó a medias para él (el HD de un vídeo, el respaldo): sellado con la sesión retirada, no lo abriría
-    if (typeof window.vaultBigxOutDropDe === 'function') jobs.push((ack && typeof ack.bigxSesionNueva === 'function' ? ack.bigxSesionNueva(nx) : Promise.resolve()).then(function() { return window.vaultBigxOutDropDe(nx); }).catch(function() {}));
+    if (nueva && Date.now() - (_cortado[nx] || 0) < 30000) nueva = false; // los dos lados avisan a la vez: una sola vez
+    if (nueva) _cortado[nx] = Date.now();
+    if (nueva && typeof window.vaultBigxOutDropDe === 'function') jobs.push((ack && typeof ack.bigxSesionNueva === 'function' ? ack.bigxSesionNueva(nx) : Promise.resolve()).then(function() { return window.vaultBigxOutDropDe(nx); }).catch(function() {}));
     return Promise.all(jobs).then(function() {
       if (bi && bi._resendBackoff) bi._resendBackoff.delete(nx);
       // Paso 5: reenviar (cifra otra vez desde lo guardado: ya con la sesión nueva)
       if (pick.length && bi && typeof bi._resendPendingMessages === 'function') { try { (typeof bi._avisar === 'function' ? bi._avisar(nx, 'resync') : bi._resendPendingMessages(nx)); } catch (e) {} }
+      if (nueva) window.dispatchEvent(new CustomEvent('nexo:hd:reanuda', { detail: { nexoId: nx } })); // F-82: el HD que se cortó sale otra vez, sellado de nuevo
       console.log('[E2E] Desatasco con ' + nx + ': reenvío ' + pick.length + ' mensaje(s) (' + need.length + ' pedidos' + (since ? ', y lo mío desde ' + new Date(since).toISOString().substring(11, 19) : '') + ')');
       if (reply) {
         // «Listo»: también le pido lo que yo no pude leer de él (si había algo apuntado)

@@ -562,6 +562,9 @@ export const ackFiles = {
     var olvida = function() { if (self._resumeOut) self._resumeOut.forEach(function(r, id) { if (_normId(r && r.nx) === k) self._resumeOut.delete(id); }); };
     olvida(); return new Promise(function(ok) { setTimeout(function() { olvida(); ok(); }, 0); }); // (el corte de arriba apunta lo suyo un instante después)
   },
+  // F-82: seguir desde la memoria («sigue desde aquí») es un intento nuevo: nunca con la marca de lo guardado en el disco (el otro creería que es
+  // el mismo intento, no miraría desde dónde sigue y se quedaría solo con el final)
+  _sinMarca(meta) { var m = Object.assign({}, meta || {}); delete m._att; delete m._bigxResumed; return m; },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
     // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
@@ -572,6 +575,8 @@ export const ackFiles = {
     // Lo guardado va sellado para SU destinatario: solo sigue si este envío va al mismo nx (coordinador 13-12 13:45; si el mismo id sale a
     // otro —sincronía de grupo, otro llamador— se empieza de cero con lo suyo).
     var prevR = self._resumeOut && self._resumeOut.get(fileId), roff = 0, rAtt = '', causaR = prevR ? 'sin_condicion' : 'sin_registro';
+    // F-82: el intento cortado es el mismo que está guardado en el disco: va entero con su marca y el otro salta lo que ya tiene
+    if (prevR && meta && meta._att && meta._att === prevR.att) { self._resumeOut.delete(fileId); prevR = null; causaR = 'en_disco'; }
     if (prevR) {
       self._resumeOut.delete(fileId);
       var sinPuente = !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta);
@@ -579,7 +584,7 @@ export const ackFiles = {
       causaR = !sinPuente ? 'puente_o_fenix' : (!prevR.nx || !nxR || prevR.nx !== nxR) ? 'otro_contacto' : (Date.now() - prevR.at >= RESUME_OUT_TTL_MS) ? 'vencido' : !(prevR.off > 0 && prevR.off < prevR.content.length) ? 'fuera_de_rango' : (typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) ? 'ok' : 'par_no_sigue';
       if (sinPuente && prevR.nx && nxR && prevR.nx === nxR && Date.now() - prevR.at < RESUME_OUT_TTL_MS && prevR.off > 0 && prevR.off < prevR.content.length &&
           typeof self._peerResumes === 'function' && self._peerResumes({ meta: meta || {}, deviceId: deviceId })) {
-        base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att;
+        base64Data = prevR.content; roff = prevR.off; rAtt = prevR.att; meta = self._sinMarca(meta);
       }
     }
     console.log('[BleAckSystem] sendFile resume=' + (roff ? 'ro' : 'cero') + ' causa=' + causaR + ' fileId=' + fileId); // G6: cada decisión de seguir o empezar de cero deja su causa

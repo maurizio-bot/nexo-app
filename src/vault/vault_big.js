@@ -86,7 +86,8 @@ var BIGX_OUT_INDEX = 'nexo_bigx_out.json', BIGX_IN_INDEX = 'nexo_bigx_in.json';
 // adjuntos de respaldo («fxs_») por sentido (los más viejos salen; si alguno seguía, esos trozos se vuelven a pedir)
 var BIGX_OUT_MAX = 150000000, BIGX_FX_MAX = 12;
 // A la entrada el tope es de cada contacto (uno no echa lo de los demás) y hay otro para todo junto: lo que no cabe se queda en memoria, con sus topes
-var BIGX_FX_DE = 4, BIGX_IN_MAX = 400000000;
+var BIGX_FX_DE = 4, BIGX_IN_MAX = 400000000, BIGX_IN_DE = 200000000; // (BIGX_IN_DE: de un mismo contacto)
+function _bigxPeso(m, de) { return Object.keys(m).reduce(function(a, v) { return a + (de === undefined || m[v].from === de ? (m[v].len || 0) : 0); }, 0); }
 function _bigxFxTope(m, menos, de) { return Object.keys(m).filter(function(k) { return /^fxs_/.test(k) && k !== menos && (de === undefined || m[k].from === de); }).sort(function(a, b) { return (m[b].t || 0) - (m[a].t || 0); }).slice((de === undefined ? BIGX_FX_MAX : BIGX_FX_DE) - 1); }
 var _bigx = { out: null, inn: null, loading: null };
 var _bigxQ = Promise.resolve();
@@ -190,10 +191,15 @@ export function vaultBigxInPutBlock(id, k, chunks, info) {
   return vaultBigxInit().then(function() { return _bigxSerial(async function() {
     if (!_bigx.inn) return false;
     var rec = _bigx.inn[id];
+    if (rec && rec.from && info.from && rec.from !== info.from) return false; // lo a medias de uno no lo pisa otro con el mismo id
     if (rec && (rec.a !== info.a || rec.total !== info.total)) { delete _bigx.inn[id]; _bigxDropInFiles(id, rec); rec = null; }
     var pl = _nativePlugin(); if (!pl) return false;
     var peso = chunks.reduce(function(a, c) { return a + String(c).length; }, 0);
-    if (Object.keys(_bigx.inn).reduce(function(a, v) { return a + (_bigx.inn[v].len || 0); }, 0) + peso > BIGX_IN_MAX) return false;
+    var noCabe = function() { return _bigxPeso(_bigx.inn) + peso > BIGX_IN_MAX || _bigxPeso(_bigx.inn, info.from || '') + peso > BIGX_IN_DE; };
+    if (noCabe()) { // lo caducado se suelta también con la app abierta
+      Object.keys(_bigx.inn).forEach(function(v) { if (v !== id && !(Date.now() - (_bigx.inn[v].t || 0) < BIGX_TTL_MS)) { _bigxDropInFiles(v, _bigx.inn[v]); delete _bigx.inn[v]; } });
+      if (noCabe()) return false;
+    }
     var r = await _safeNativeCall(pl, 'saveToFile', { filename: bigxBlockName(id, k), content: JSON.stringify(chunks) }).catch(function() { return { frozen: true }; });
     if (r && r.frozen) return false;
     if (!_bigx.inn[id] && /^fxs_/.test(id)) _bigxFxTope(_bigx.inn, id, info.from || '').forEach(function(v) { _bigxDropInFiles(v, _bigx.inn[v]); delete _bigx.inn[v]; });

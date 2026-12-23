@@ -492,7 +492,7 @@ export class BleAckSystem {
     var off = (!fromZero && st.type === 'file' && typeof st.ackedChars === 'function' && self._peerResumes(st)) ? st.ackedChars() : 0;
     if (off >= String(st.content || '').length) off = 0; _notaCamb(self, { ej: 'restart', id: id, st: st, de: st.deviceId, a: next, causa: causa || (fromZero ? 'sin_lo_previo' : '?'), desde: off ? 'ro' : 'cero' }); // Grande 17 E1
     console.log('[ChatStream] ' + id + ': sus trozos no caben por el enlace nuevo: ' + (off ? 'sigue desde el ' + Math.floor(off * 100 / String(st.content).length) + ' % (' + Math.round(off / 1365) + ' KB ya los tiene el otro) con trozos a su medida' : 'se vuelve a empezar con trozos a su medida'));
-    var ns = new ChatStream(self, next, id, st.content, st.meta, st.type);
+    var ns = new ChatStream(self, next, id, st.content, st.meta && st.meta._att ? self._sinMarca(st.meta) : st.meta, st.type);
     if (off) { ns._roff = off; ns._ra = st.att; }
     ns._restart = true; // 3080: su primer trozo lleva rs:1 → el receptor suelta YA lo del intento anterior (no espera 4 s)
     self.outgoingStreams.set(id, ns);
