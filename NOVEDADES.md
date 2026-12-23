@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
-- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
+- Si estás en un Wi-Fi que no tiene internet, los mensajes siguen llegando y saliendo por tus datos móviles sin esperar a que el teléfono cambie solo. Cuando el Wi-Fi vuelve a tener internet, la app regresa a él.
 </es-419>
 <it-IT>
-- Quando invii un file con Wi-Fi Direct, se l'altro telefono non riesce a prepararlo lo dice e il file continua per un'altra via, invece di restare in attesa senza motivo.
-- Quando un messaggio passa per telefoni vicini, si insiste meno con chi non risponde e il suo turno va a un altro.
+- Se sei su un Wi-Fi senza internet, i messaggi continuano ad arrivare e partire con i tuoi dati mobili, senza aspettare che il telefono cambi da solo. Quando il Wi-Fi ha di nuovo internet, l'app torna a usarlo.
 </it-IT>
 <en-US>
-- When you send a file over Wi-Fi Direct, if the other phone can't set it up it says so and the file goes another way, instead of waiting for no reason.
-- When a message travels through nearby phones, one that doesn't answer is retried less and its turn goes to another.
+- If you are on a Wi-Fi with no internet, messages keep coming and going over your mobile data, without waiting for the phone to switch on its own. When the Wi-Fi has internet again, the app goes back to it.
 </en-US>
 <pt-BR>
-- Ao enviar um arquivo por Wi-Fi Direct, se o outro telefone não conseguir prepará-lo, ele avisa e o arquivo segue por outro caminho, em vez de ficar esperando sem motivo.
-- Quando uma mensagem passa por telefones próximos, insiste-se menos com quem não responde e a vez vai para outro.
+- Se você estiver em um Wi-Fi sem internet, as mensagens continuam chegando e saindo pelos seus dados móveis, sem esperar que o telefone mude sozinho. Quando o Wi-Fi volta a ter internet, o app retorna a ele.
 </pt-BR>
 <fr-FR>
-- Quand vous envoyez un fichier par Wi-Fi Direct, si l'autre téléphone ne peut pas le préparer, il le dit et le fichier passe par un autre chemin, au lieu d'attendre sans raison.
-- Quand un message passe par des téléphones proches, on insiste moins auprès de celui qui ne répond pas et son tour va à un autre.
+- Si vous êtes sur un Wi-Fi sans internet, les messages continuent d'arriver et de partir par vos données mobiles, sans attendre que le téléphone change tout seul. Quand le Wi-Fi retrouve internet, l'app y revient.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3712 (23-12-2026)
+- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
+- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
 
 ### APK 3710 (23-12-2026)
 - Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
