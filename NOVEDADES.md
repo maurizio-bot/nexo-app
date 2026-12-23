@@ -14,33 +14,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.
-- Si estás en una llamada con la app en segundo plano, la segunda llamada o videollamada llega con «Contestar» y «Rechazar».
-- En una videollamada por internet se logra más veces la conexión directa; si no se puede, las imágenes llegan más seguidas.
+- Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
 </es-419>
 <it-IT>
-- Con l'app chiusa, se ti chiamano in due, squillano entrambe: rispondi a quella che vuoi e l'altra continua a squillare.
-- Se sei in chiamata con l'app in background, la seconda chiamata o videochiamata arriva con «Rispondi» e «Rifiuta».
-- Nelle videochiamate via internet la connessione diretta riesce più spesso; se non è possibile, le immagini arrivano più spesso.
+- Videochiamata via internet pronta a continuare con video vero, cifrato allo stesso modo, quando la rete non permette la connessione diretta. Si attiverà dal server, senza un altro aggiornamento.
 </it-IT>
 <en-US>
-- With the app closed, if two people call you, both calls ring: answer the one you want and the other keeps ringing.
-- If you’re on a call with the app in the background, a second call or video call shows “Answer” and “Decline”.
-- Internet video calls get a direct connection more often; when that isn’t possible, images arrive more often.
+- Internet video calls are ready to keep real video, encrypted just the same, when the network blocks the direct connection. It will be turned on from the server, with no further update.
 </en-US>
 <pt-BR>
-- Com o app fechado, se duas pessoas ligarem, as duas chamadas tocam: atenda a que quiser e a outra continua tocando.
-- Se você está em chamada com o app em segundo plano, a segunda chamada ou videochamada chega com «Atender» e «Recusar».
-- Na videochamada pela internet, a conexão direta funciona mais vezes; se não for possível, as imagens chegam com mais frequência.
+- A videochamada pela internet está pronta para continuar com vídeo de verdade, com a mesma criptografia, quando a rede não permite a conexão direta. Será ativada pelo servidor, sem outra atualização.
 </pt-BR>
 <fr-FR>
-- App fermée, si deux personnes vous appellent, les deux appels sonnent : répondez à celui de votre choix, l'autre continue de sonner.
-- Si vous êtes en appel avec l'app en arrière-plan, le deuxième appel (audio ou vidéo) arrive avec « Répondre » et « Refuser ».
-- En appel vidéo par internet, la connexion directe réussit plus souvent ; sinon, les images arrivent plus souvent.
+- L'appel vidéo par internet est prêt à continuer avec une vraie vidéo, chiffrée de la même façon, quand le réseau bloque la connexion directe. Il sera activé depuis le serveur, sans autre mise à jour.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3695 (22-12-2026)
+- Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.
+- Si estás en una llamada con la app en segundo plano, la segunda llamada o videollamada llega con «Contestar» y «Rechazar».
+- En una videollamada por internet se logra más veces la conexión directa; si no se puede, las imágenes llegan más seguidas.
 
 ### APK 3693 (22-12-2026)
 - Un mensaje retenido porque cambió la clave de un contacto ya no se pierde si se cierra la app: aparece al aceptar la clave.
