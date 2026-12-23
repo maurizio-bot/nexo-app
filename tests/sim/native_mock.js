@@ -324,7 +324,7 @@ class NativePhone {
       return;
     }
     if (peer) { peer.stats.connectsIn = (peer.stats.connectsIn || 0) + 1; } // 3024: cuántas veces intentan conectar con este teléfono
-    if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails) { // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
+    if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails || (self.opts.dialFail && self.opts.dialFail())) { // dialFail (F-98): también falla estando cerca, como en los diagnósticos (estado 147 a los 10 s) // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
       if (viejo) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); }, 200); return; }
       // Como Android con connectGatt directo a quien no contesta: el intento se queda en el aire (hasta que la máquina lo corta a los
       // T_CONNECT); opts.connectErrMs = el sistema lo da por fallido antes (133)
@@ -699,7 +699,7 @@ class NativePhone {
     // Kotlin MAX_QUEUE_SIZE = 500: con la cola llena descarta
     if (this.opts.kotlin2722 && q.items.length >= 500) { this.stats.dropped = (this.stats.dropped || 0) + 1; return; }
     const item = () => toPhone._processReceivedChunk(fromAddress, bytes, source);
-    item.tag = tag || {}; item.tries = 0;
+    item.tag = tag || {}; item.tries = 0; item.size = Buffer.isBuffer(bytes) ? bytes.length : Buffer.byteLength(bytes, 'utf8');
     // Kotlin WritePacing.rankedIndex (paso 2, la prueba de vida; esperas eternas, punto 4): delante de todo lo encolado, pero detrás de
     // los trozos que le quedan al mensaje que está saliendo (q.cur) y de lo urgente de igual o más rango que ya espera (urgent = rango:
     // 2 la prueba de vida, 1 un acuse)
@@ -761,6 +761,13 @@ class NativePhone {
         return;
       }
       q.items.shift(); q.cur = fn.tag.last ? null : fn.tag.mid;
+      // opts.aire = { enlace, tel } en KB/s (F-98, caminata): cada enlace tiene su velocidad y cada teléfono UNA radio que reparte entre todos
+      // los suyos, de ida y de vuelta. Sin opts.aire, como siempre: un ritmo fijo por escritura y ningún límite por teléfono.
+      if (this.opts.aire) {
+        const now = Date.now(), A = this.opts.aire, d = fn.size / A.tel;
+        this._aire = Math.max(this._aire || 0, now) + d; toPhone._aire = Math.max(toPhone._aire || 0, now) + d;
+        delay = Math.max(1, Math.round(Math.max(fn.size / A.enlace, this._aire - now, toPhone._aire - now)));
+      }
       if (q.streak && lk) q.streak[lk] = 0; // salió una escritura: el enlace no está atascado (Kotlin writeDropStreak.remove)
       // Un error al entregar no debe dejar la cola de ese enlace parada para siempre
       setTimeout(() => { try { fn(); } catch (e) { this.radio.log(this.name, 'ERROR entregando', e && e.stack); (this.stats.deliverErrors = (this.stats.deliverErrors || 0) + 1); } setTimeout(pump, delay); }, 10);
@@ -1764,9 +1771,9 @@ class NativePhone {
           }, 200);
           return;
         }
-        setTimeout(finishSetup, 40);
+        setTimeout(finishSetup, this.opts.setupMs ? this.opts.setupMs() : 40);
       }, 40);
-    }, 60);
+    }, this.opts.dialMs ? this.opts.dialMs() : (60));
   }
 
   // 3167b — Kotlin startAutoReconnect (GattClientCallback STATE_DISCONNECTED): el NATIVO vuelve a abrir solo un enlace de cliente

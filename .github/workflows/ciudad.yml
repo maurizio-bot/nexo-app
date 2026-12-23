@@ -1,0 +1,148 @@
+name: Ciudad (medición)
+
+# F-98 (dueño 23-12): «Ciudad» (tests/sim/ciudad.js) dura ~20 min por semilla y no entra en la revisión de cada APK. Corre SOLO al
+# empujar una rama `ciudad/*`: no compila ni publica nada, no toca rev/* ni NEXOCHAT. Cada semilla en su máquina (en paralelo).
+# Escenarios: ciudad/base-* = la de siempre (12 teléfonos, 10 + 4 min); ciudad/edc-* = multitud (--escenario=edc).
+on:
+  push:
+    branches: ['ciudad/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ciudad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ciudad:
+    if: ${{ !startsWith(github.ref_name, 'ciudad/caminata') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        semilla: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+
+      - name: Ciudad
+        working-directory: ./tests/sim
+        env:
+          SEMILLA: ${{ matrix.semilla }}
+          ESCENARIO: ${{ startsWith(github.ref_name, 'ciudad/edc') && 'edc' || 'base' }}
+        run: |
+          set -o pipefail
+          EXTRA=""; if [ "$ESCENARIO" = edc ]; then EXTRA="--escenario=edc"; fi
+          node ciudad.js builds/wip --seed="$SEMILLA" $EXTRA | tee last_ciudad.json
+
+      - name: Resultado y registros
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ciudad-${{ matrix.semilla }}
+          path: |
+            tests/sim/last_ciudad.json
+            tests/sim/last_logs_ciudad.txt
+          retention-days: 14
+
+  # Caminata (dueño 23-12): 48 amigos de 3 en 3, solo Bluetooth, 10 min caminando y luego juntos. La de 12 es el control: si la de 48 sale
+  # peor y «retraso_maquina_ms» es alto, puede ser la máquina y no la app.
+  caminata:
+    if: startsWith(github.ref_name, 'ciudad/caminata')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ n: 24, semilla: 1, lento: 2, mas: '--radio=real --falla=0.6' }, { n: 24, semilla: 2, lento: 2, mas: '--radio=real --falla=0.6' }, { n: 48, semilla: 1, lento: 5, mas: '--radio=real --falla=0.6' }, { n: 48, semilla: 1, lento: 5, mas: '--juntos --radio=real --falla=0.6' }]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+      - name: Caminata
+        working-directory: ./tests/sim
+        env:
+          CUANTOS: ${{ matrix.n }}
+          SEMILLA: ${{ matrix.semilla }}
+          LENTO: ${{ matrix.lento }}
+          MAS: ${{ matrix.mas }}
+        run: |
+          # es una medición: verde si terminó y dejó sus cifras; rojo solo si no terminó
+          node --max-old-space-size=13000 ciudad.js builds/wip --escenario=caminata --n="$CUANTOS" --seed="$SEMILLA" --lento="$LENTO" $MAS | tee last_ciudad.json || true
+          grep -q '^CIUDAD_CIFRAS ' last_ciudad.json
+      - name: Resultado y registros
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: caminata-${{ strategy.job-index }}
+          path: |
+            tests/sim/last_ciudad.json
+            tests/sim/last_logs_ciudad.txt
+          retention-days: 14
+
+  # Calibración del modelo de EDC: un teléfono de verdad (Chromium, CPU de gama media) entre 200, 500 y 1000 Nexbeat desconocidos
+  multitud:
+    if: startsWith(github.ref_name, 'ciudad/edc')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [200, 500, 1000]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+      - name: Chromium
+        working-directory: ./tests/sim
+        run: npx playwright install chromium
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+      - name: Multitud
+        working-directory: ./tests/sim
+        env:
+          CUANTOS: ${{ matrix.n }}
+        run: |
+          set -o pipefail
+          node multitud.js builds/wip --n="$CUANTOS" | tee last_multitud.json
+      - name: Resultado
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: multitud-${{ matrix.n }}
+          path: tests/sim/last_multitud.json
+          retention-days: 14
