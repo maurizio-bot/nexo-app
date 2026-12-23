@@ -26,7 +26,7 @@ import { nexoIdMatchesPk } from '../ui/ble_helpers.js';
 import { _nid, _isNx, _rand, _hex, _unhex } from './fenix_util.js';
 
 export var PG_Q_MAX = 120, PG_VIVE_MS = 24 * 3600000; // lo que espera el guardián a la respuesta, con el código ya escrito
-var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000;
+var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000, PG_PASE_MS = 5 * 60000;
 var H64 = /^[0-9a-f]{64}$/, H32 = /^[0-9a-f]{32}$/, H16 = /^[0-9a-f]{16}$/;
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat() { var n = 0, i; for (i = 0; i < arguments.length; i++) n += arguments[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < arguments.length; i++) { o.set(arguments[i], p); p += arguments[i].length; } return o; }
@@ -86,9 +86,10 @@ export var fenixPreguntaMixin = {
   async setPregunta(q, a) {
     var s = this.state;
     if (!s || this.roto.state || s.pin) return 'no_activo';
+    if (s.pg && !this._pasePuesto()) return 'puerta';
     var mal = pgFalla(q, a); if (mal) return mal;
     var sal = _hex(_rand(16)), a2 = await pgA2(a, sal, FX_PIN_A2);
-    if (!a2 || this.state !== s) return 'fallo';
+    if (!a2 || this.state !== s || (s.pg && !this._pasePuesto())) return 'fallo'; this._pase = null;
     s.pg = { id: _hex(_rand(8)), q: String(q).trim(), s: sal, i: FX_PIN_A2, a2: _hex(a2) };
     s.pgx = {}; // el alta en el chip depende de la respuesta (los depósitos siguen con la anterior, s.pgr, hasta el próximo reparto)
     await this._saveState();
@@ -97,11 +98,39 @@ export var fenixPreguntaMixin = {
     return '';
   },
   async quitarPregunta() {
-    var s = this.state; if (!s || !s.pg) return;
-    delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgHerT; delete s.pgPrisa;
+    var s = this.state; if (!s || !s.pg) return '';
+    if (!this._pasePuesto()) return 'puerta'; this._pase = null;
+    delete s.pgl; delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgHerT; delete s.pgPrisa;
     await this._saveState();
     setTimeout(this.tick.bind(this), 500);
+    return '';
   },
+  // ---------- la puerta (parte 3): con pregunta puesta, el desbloqueo del teléfono no basta para cambiarla, quitarla ni pasar la cuenta ----------
+  // → { pide, q } | { pide, roto }: no se pudo leer el estado de Fénix, así que no se sabe si hay pregunta: no se sigue
+  async puertaEstado() {
+    try { await this.init(); } catch (e) {}
+    if (this.roto.state) return { pide: true, roto: true };
+    var s = this.state; return s && s.pg ? { pide: true, q: s.pg.q } : { pide: false };
+  },
+  // La respuesta de ahora → { ok } (deja hacer UNA cosa, unos minutos) | { err: 'mal' | 'espera' | 'bloq' | 'no', until }. Se cuenta y se guarda ANTES de comprobar
+  puertaPregunta(texto) { // de uno en uno: dos a la vez no se saltan la cuenta
+    var self = this, run = function() { return self._puerta1(texto); };
+    return (self._puq = (self._puq || Promise.resolve()).then(run, run));
+  },
+  async _puerta1(texto) {
+    var s = this.state, pg = s && s.pg, now = Date.now(); this._pase = null;
+    if (!pg || this.roto.state || !pgNorm(texto)) return { err: 'no' };
+    var p = fxOprfPuede(s.pgl, now); if (p.bloq) return { err: 'bloq' }; if (p.espera) return { err: 'espera', until: now + p.espera };
+    s.pgl = fxOprfCuenta(s.pgl, now);
+    if ((await this._saveState()) === false) return { err: 'no' };
+    var a2 = await pgA2(texto, pg.s, pg.i); if (!a2 || this.state !== s || s.pg !== pg) return { err: 'no' };
+    if (!_igual(_hex(a2), pg.a2)) { console.warn('[FENIX] Pregunta personal: respuesta equivocada en este teléfono (' + s.pgl.n + ')'); return s.pgl.n >= FX_OPRF_MAX ? { err: 'bloq' } : { err: 'mal', until: s.pgl.until }; }
+    delete s.pgl; await this._saveState(); this._pase = { id: pg.id, at: Date.now() };
+    return { ok: true };
+  },
+  _pasePuesto() { var p = this._pase, s = this.state, t = p ? Date.now() - p.at : -1; return !!p && !!s && !!s.pg && s.pg.id === p.id && t >= 0 && t < PG_PASE_MS; },
+  // ¿Se puede pasar la cuenta? Gasta el permiso
+  async puertaPasar() { var e = await this.puertaEstado(); if (!e.pide) return true; if (e.roto || !this._pasePuesto()) return false; this._pase = null; return true; },
   _pgVivos(s) { return Object.keys(s.nodes || {}).filter(function(g) { return !s.nodes[g].lost; }).sort(); },
   // Para Ajustes: { puesta, q, activa, total, faltan: [los que no la entienden todavía] }
   preguntaEstado() {
@@ -126,7 +155,8 @@ export var fenixPreguntaMixin = {
   async _pgTick(s) {
     var self = this, now = Date.now(), gs = self._pgVivos(s), nuevo = self._pgSaben(s);
     Object.keys(s.pgx || {}).forEach(function(g) { if (gs.indexOf(g) < 0) { delete s.pgx[g]; nuevo = true; } }); // al volver, borra su llave: el alta de antes no vale
-    if (s.pgHer && s.pgHerT && !self._pgRetiene(s, now)) { delete s.pgHer; delete s.pgHerT; nuevo = true; console.warn('[FENIX] Pregunta personal: un guardián no la entiende (o no se ha sabido en un día); se deposita sin ella'); }
+    if (s.pgHerT > now) { s.pgHerT = now; nuevo = true; } // (el reloj estaba adelantado)
+    if (s.pgHer && s.pgHerT && (now - s.pgHerT >= PG_RETEN_MS || gs.some(function(g) { return !(s.pgn && s.pgn[g]) && self._pgDice(g) === 0; }))) { delete s.pgHer; delete s.pgHerT; nuevo = true; console.warn('[FENIX] Pregunta personal: un guardián no la entiende (o no se ha sabido en un día); se deposita sin ella'); }
     if (nuevo) await self._saveState();
     if (s.pg && !s.pin) {
       var x = s.pgx = s.pgx || {};

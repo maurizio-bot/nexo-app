@@ -57,13 +57,60 @@ export function fenixPreguntaAjustes(cont) {
         : t('fxp_reparte', '⚠️ Tu pregunta personal todavía NO protege tu cuenta: se está repartiendo a tus guardianes.');
   cont.appendChild(_el('div', 'nx-sub', txt));
   var b = _el('button', 'nx-btn' + (e.puesta ? '' : ' nx-btn-primary'), e.puesta ? t('fxp_cambiar', 'Cambiar mi pregunta personal') : t('fxp_crear', 'Crear mi pregunta personal'));
-  b.id = 'nexo-fenix-preg'; b.onclick = function() { _crear(function() { fenixPreguntaAjustes(cont); }); };
+  var otra = function() { fenixPreguntaAjustes(cont); };
+  b.id = 'nexo-fenix-preg'; b.onclick = function() { _crear(otra); };
   cont.appendChild(b);
+  if (!e.puesta) return;
+  var x = _el('button', 'nx-btn', t('fxp_quitar', 'Quitar mi pregunta personal')); x.id = 'nexo-fenix-preg-quita';
+  x.onclick = function() {
+    _desbloquea().then(function(ok) { return ok && fenixPuerta('quitar'); }).then(function(ok) {
+      var f = _fx(); return ok && f ? f.quitarPregunta() : 'no';
+    }).then(function(m) { if (!m) { _showInfoToast(t('fxp_quitada', '💬 Pregunta personal quitada'), 3000); otra(); } });
+  };
+  cont.appendChild(x);
+}
+function _desbloquea() {
+  return appLockConfirm(_titulo()).then(function(r) {
+    if (r && r.none) _showInfoToast(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'), 3500);
+    return !!(r && r.ok);
+  });
+}
+// La puerta (parte 3): contestar la pregunta de AHORA antes de cambiarla, quitarla o pasar la cuenta. → true: se puede seguir (sin pregunta puesta, enseguida)
+var PUERTA = 'nexo-fenix-preg-puerta';
+export function fenixPuerta(para) {
+  var fx = _fx(), mover = para === 'mover';
+  var no = function(e, until, fin) {
+    var h = until > Date.now() && _hora(until), porque = e === 'bloq' ? t('fxp_pu_bloq', 'Demasiados intentos en este teléfono.') : e === 'roto' ? t('fxp_pu_roto', 'No se pudo comprobar si tienes una pregunta personal. Cierra y abre Nexbeat, y prueba otra vez.')
+      : e === 'mal' ? (h ? t('fxp_mal', 'Esa respuesta no es. Podrás probar otra vez a las {h}.').replace('{h}', h) : t('fxp_mal_otra', 'Esa respuesta no es. Puedes probar otra vez.'))
+        : e === 'espera' && h ? t('fxp_espera', 'Por seguridad, espera: podrás contestar otra vez a las {h}.').replace('{h}', h) : e === 'olvido' ? '' : t('fxp_fallo', 'No se pudo guardar. Prueba otra vez.');
+    var ps = mover ? [t('fxp_np1', 'Tu cuenta sigue en este teléfono, completa.'), t('fxp_np2', 'Para llevarla al nuevo sin la pregunta, recupérala en el teléfono nuevo con tus contactos, en persona.')] : [t('fxp_pu_persona', 'Si no la recuerdas, un contacto que guarda tu respaldo puede confirmarte en persona.')];
+    if (porque) ps.unshift(porque);
+    _tarjeta(PUERTA, mover ? '📱 ' + t('fxp_np', 'No se pasó nada') : _titulo(), ps, [{ label: t('fx3_ok_seen', 'Entendido'), primary: true }]);
+    fin(false);
+  };
+  return new Promise(function(fin) {
+    if (!fx || !fx.puertaEstado) return no('roto', 0, fin);
+    fx.puertaEstado().then(function(e) {
+      if (!e.pide) return fin(true);
+      if (e.roto) return no('roto', 0, fin);
+      var q = _el('div', 'nx-ask-text preg-la', e.q), a = _campo('preg-a', t('fxp_ph_act', 'Tu respuesta actual'), 120);
+      q.style.color = 'var(--nx-text)'; q.style.fontSize = '16px'; q.style.overflowWrap = 'anywhere';
+      var nota = mover ? t('fxp_tomar', 'Así, a quien tome tu teléfono desbloqueado no le basta con su PIN.') : t('fxp_pu_persona', 'Si no la recuerdas, un contacto que guarda tu respaldo puede confirmarte en persona.');
+      var box = _tarjeta(PUERTA, _titulo(), (mover ? [] : [t('fxp_prim', 'Primero contesta la que tienes ahora.')]).concat([q, a, nota]), [
+        { label: t('fxp_no', 'No la recuerdo'), cls: 'preg-no', go: function() { no('olvido', 0, fin); } },
+        { label: t('fxp_seguir', 'Seguir'), primary: true, cls: 'preg-ok', go: function(b) {
+          b.disabled = a.disabled = true; box.querySelector('.preg-no').disabled = true;
+          fx.puertaPregunta(a.value).catch(function() { return { err: 'no' }; }).then(function(x) { a.value = ''; if (x.ok) { box.remove(); fin(true); } else no(x.err, x.until, fin); });
+        } }]);
+      var ok = box.querySelector('.preg-ok'); ok.disabled = true; a.oninput = function() { ok.disabled = !a.value.trim(); };
+      try { a.focus(); } catch (e2) {}
+    }).catch(function() { no('roto', 0, fin); });
+  });
 }
 function _crear(hecho) {
-  return appLockConfirm(_titulo()).then(function(r) {
-    if (r && r.none) { _showInfoToast(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'), 3500); return; }
-    var fx = _fx(); if (!r || !r.ok || !fx) return;
+  var fx0 = _fx(), habia = !!(fx0 && fx0.preguntaEstado().puesta);
+  return _desbloquea().then(function(ok) { return ok && (!habia || fenixPuerta('cambiar')); }).then(function(ok) {
+    var fx = _fx(); if (!ok || !fx) return;
     var q = _campo('preg-q', t('fxp_ph_q', 'Tu pregunta'), 120), a = _campo('preg-a', t('fxp_ph_a', 'Tu respuesta'), 120), mal = _el('div', 'nx-ask-text preg-mal');
     q.value = fx.preguntaEstado().q || ''; mal.style.color = 'var(--nx-text)'; mal.setAttribute('role', 'alert'); mal.style.margin = '0';
     var box = _tarjeta('nexo-fenix-preg-crear', _titulo(), [t('fxp_cuerpo', 'Escribe algo que solo tú sepas contestar. Evita lo que se ve en tus redes o sabe tu familia.'), q, a, mal,

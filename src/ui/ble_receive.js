@@ -246,7 +246,7 @@ export const BLE_RECEIVE_METHODS = {
         self.onDeviceFound({ id: data.deviceId, name: typeof p.nm === 'string' ? p.nm.substring(0, 40) : '', rssi: -60, nexoId: String(p.from).toUpperCase(), kx: true }); // 3184: kx = dijo quién es (se dibuja al momento)
       if (p.from && p.rs) self._noteRestored(p.from, p.pk, p.rs, p.rsg);
       if (p.fx && p.from) self._noteFenixPeer(p.from, data.deviceId, Number(p.fx) || 1);
-      if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo); if (p.fx && p.from && self._notePgPeer) self._notePgPeer(p.from, p.pg); // seguridad 07-12
+      if (p.fo && p.from && self.fenix && typeof self.fenix.notaOprf === 'function') self.fenix.notaOprf(p.from, p.fo);  // seguridad 07-12
       if (p.from && typeof self._noteMediaCaps === 'function') self._noteMediaCaps(p.from, Number(p.md) || 0); // M2: ¿muestra AVIF?
       if (p.ss && p.from) self._noteSealPeer(p.from);
       if (p.nt && p.from) self._noteNetPeer(p.from);

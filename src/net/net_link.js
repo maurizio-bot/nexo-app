@@ -536,7 +536,7 @@ export class NetLink {
     // reacciones, editar, eliminar para todos) y su build solo llegaban en el kx por Bluetooth; sin él, fx quedaba en 0 y la respuesta
     // salía como texto suelto. Ahora también en el saludo de su APP (el del nativo —r— no lo trae).
     if (o.h && !o.r && now - t < 86400000 && this.ble) {
-      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '', Number(o.md) || 0, Number(o.pg) || 0); // M2: md = muestra AVIF
+      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '', Number(o.md) || 0, o.pg === 1 ? 1 : now - t < UP_MS ? 0 : undefined); // M2: md = muestra AVIF
     }
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {

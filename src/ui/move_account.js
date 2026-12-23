@@ -13,6 +13,7 @@ import { qrSvg, openQrScanner } from './qr_verify.js';
 import { vaultFlushAll } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { appLockConfirm } from './app_lock.js';
+import { fenixPuerta } from './fenix_pregunta_ui.js'; // SEG-M2 parte 3
 
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _kb(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
@@ -96,6 +97,15 @@ export function sendAccountTo(qrText) {
   var p = String(qrText || '').split('|');
   _listen();
   if (p[0] !== 'NEXO-MOVE1' || p.length !== 6) { _screen = _overlay(); _screen.status(t('prof_move_wrong_qr', 'Ese código no es de «Traer mi cuenta».')); _screen.closable(); return Promise.resolve(false); }
+  // SEG-M2 parte 3: con pregunta personal puesta, sin haberla contestado no sale nada (venga de donde venga la llamada)
+  var fx = window.bleInterface && window.bleInterface.fenix;
+  return (fx && fx.puertaPasar ? fx.puertaPasar() : Promise.resolve(false)).catch(function() { return false; }).then(function(ok) {
+    if (ok) return _manda(pl, p);
+    console.log('[MOVE] Pasar la cuenta: falta contestar la pregunta personal, no se sigue');
+    _screen = _overlay(); _screen.status(t('fxp_np', 'No se pasó nada')); _screen.closable(); return false;
+  });
+}
+function _manda(pl, p) {
   _screen = _overlay();
   _screen.status(t('prof_move_saving', 'Guardando lo pendiente…'));
   // Auditoría #8c: si NO se pudo volcar todo a disco, no pasar la cuenta (moveSend lee de disco y luego borra lo de
@@ -123,8 +133,11 @@ export function startSendAccount() {
       return false;
     }
     if (!r || !r.ok) { console.log('[MOVE] Pasar la cuenta: sin la huella/PIN, no se sigue'); return false; }
-    openQrScanner(function(text) { sendAccountTo(text); }, t('prof_move_scan_caption', 'Apunta al código de «Traer mi cuenta» del teléfono nuevo'));
-    return true;
+    return fenixPuerta('mover').then(function(ok) {
+      if (!ok) return false;
+      openQrScanner(function(text) { sendAccountTo(text); }, t('prof_move_scan_caption', 'Apunta al código de «Traer mi cuenta» del teléfono nuevo'));
+      return true;
+    });
   });
 }
 

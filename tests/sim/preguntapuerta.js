@@ -1,6 +1,6 @@
 // SEG-M2 parte 3 (dueño 23-12): con pregunta personal puesta, la huella o el PIN del teléfono no bastan para cambiarla, quitarla ni pasar la cuenta.
 //  D1 cambiarla o quitarla sin contestar la de ahora: no; D2 una mala cuenta, espera, y ni la buena vale antes de la hora; cerrar la app o atrasar el reloj no lo borra;
-//  D3 si el intento no se puede guardar, no se comprueba; D4 la buena deja hacer UNA cosa, durante unos minutos, y pone la cuenta a cero; D5 diez malas: ya no;
+//  D3 si el intento no se puede guardar, no se comprueba; D4 la buena deja hacer UNA cosa, durante unos minutos, y pone la cuenta a cero; D5 a la décima mala, ya no (y se dice);
 //  D6 Ajustes: primero la de ahora, luego la nueva, y se puede quitar; D7 pasar la cuenta: tras la huella, la pregunta; mala, no se abre el lector ni sale nada; buena, sí;
 //  D8 sin poder leer el estado de Fénix no se pasa (no se sabe si hay pregunta); sin pregunta puesta, como hasta ahora.
 // Uso: node preguntapuerta.js
@@ -38,7 +38,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul', Q2 = '¿Cómo
   { const b = await P(A), e = await fx.setPregunta(Q2, A2), otra = await fx.setPregunta(Q, A); const b2 = await P(A2); salto = 6 * 60000; const tarde = await fx.setPregunta(Q, A); const b3 = await P(A2); await fx.quitarPregunta();
     info.D4 = [b, e, otra, b2, tarde, b3]; ok.D4_una_cosa_y_unos_minutos = b.ok === true && e === '' && !!otra && b2.ok === true && !!tarde && b3.ok === true && !fx.state.pg && !fx.state.pgl; }
   await limpio();
-  { let mal = 0; for (let i = 0; i < 10; i++) { const x = await P('un vaso ' + i); if (x.err === 'mal') mal++; salto += 400 * 86400000; } const x = await P(A); info.D5 = [mal, x]; ok.D5_diez = mal === 10 && x.err === 'bloq'; }
+  { let mal = 0; for (let i = 0; i < 10; i++) { const x = await P('un vaso ' + i); if (x.err === 'mal') mal++; salto += 400 * 86400000; } const x = await P(A); info.D5 = [mal, x]; ok.D5_diez = mal === 9 && x.err === 'bloq'; }
   // ---- pantallas
   const ui = await importSrc('ui/fenix_pregunta_ui.js'), mv = await importSrc('ui/move_account.js'), cont = d.getElementById('cont');
   const $ = (s) => d.querySelector(s), txt = (s) => ($(s) || {}).textContent || '', toca = (e) => { if (e) e.click(); return !!e; };
