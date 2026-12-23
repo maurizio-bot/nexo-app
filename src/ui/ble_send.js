@@ -115,7 +115,11 @@ export const BLE_SEND_METHODS = {
     this._remapDevice(deviceId, nx, why);
     if (_normMac(this._nexoIdToMac.get(nx) || '') !== nd) this._nexoIdToMac.set(nx, nd); // la última dirección PROBADA manda
     var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; _saveBLEContacts(contacts); }
+    var guarda = false;
+    if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; guarda = true; }
+    // 23-12: el teléfono que tiene SU llave está aquí al lado, por Bluetooth directo: es la prueba de cerca (near_proof.js)
+    if (c && c.s9 && c.publicKey && !c.pendingKey && !c.pkHearsay && c.nearPk !== c.publicKey) { c.nearPk = c.publicKey; c.nearAt = Date.now(); guarda = true; }
+    if (guarda) _saveBLEContacts(contacts);
   },
   // Alguien en esta dirección DICE ser nx (kx, `ni`, rt/rq/rp): con clave suya no se apunta nada; se le pide al nativo que lo pruebe
   // (setLinkIdentity → lp firmado; si contesta bien llega como «probado» y entonces _linkProof). CAMBIOS 2 de la revisora (13-12): también

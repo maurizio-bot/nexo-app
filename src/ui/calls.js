@@ -546,6 +546,8 @@ export class Calls {
       });
     }
     self._p2pTick(c); // dueño 13-11: por internet, conexión directa (la abre el que llama)
+    var antes = c.rtcAntes; c.rtcAntes = null;
+    if (antes && c.dir === 'in' && self.p2p) antes.forEach(function(x) { self.p2p.onSignal(c.nx, x); }); // lo que llegó antes de contestar
     self._silenceTimer = setInterval(function() {
       var cc = self.call;
       if (!cc || cc.id !== c.id) return;
@@ -792,7 +794,16 @@ export class Calls {
       if (c.dir === 'out') { if (self.p2p) self.p2p.close(nx); c.p2pOk = false; c.p2pRetryAt = 0; console.log('[CALL] ' + nx + ' cambió de red: rehago la conexión directa'); self._p2pTick(c); }
       return;
     }
-    if (o.op === 'rtc') { if (self.p2p) self.p2p.onSignal(nx, o); return; } // dueño 13-11: conexión directa por internet
+    if (o.op === 'rtc') { // dueño 13-11: conexión directa por internet
+      // 23-12: solo con la llamada contestada; lo que llega antes se guarda (la última oferta y sus candidatos) y se atiende al contestar (_begin)
+      if (c.state !== 'active') {
+        if (o.t === 'offer' && typeof o.sdp === 'string' && o.sdp.length <= 20000) c.rtcAntes = [o].concat((c.rtcAntes || []).filter(function(x) { return x.t === 'cand' && x.a === o.a; }));
+        else if (o.t === 'cand' && (c.rtcAntes || (c.rtcAntes = [])).length <= 40 && JSON.stringify(o).length < 2000) c.rtcAntes.push(o);
+        return;
+      }
+      if (self.p2p) self.p2p.onSignal(nx, o);
+      return;
+    }
     // #dueño 01-11 (GRAVE): el otro entró/salió de una llamada telefónica y retuvo la suya. Marcar peerHeld para que
     // NUESTRO vigilante tampoco corte por silencio mientras él está en pausa; al volver (unhold) reiniciar el reloj.
     if (o.op === 'hold' || o.op === 'unhold') {
