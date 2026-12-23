@@ -12,7 +12,7 @@ import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
-import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; import { isRemoved } from './eliminados.js'; import { meEscribe, sinMi } from './sin_mi.js'; // F-90
+import { isBlocked, isGroupWire, msgWhileBlocked, dejaId } from './bloqueo.js'; import { meEscribe, sinMi } from './sin_mi.js'; // F-90
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 // 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
 function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
@@ -483,8 +483,10 @@ export const BLE_RECEIVE_METHODS = {
           var bAtt = ctrl && ctrl.payload && ctrl.payload.attachment;
           if (!(!bAtt && isGroupWire(content))) {
             if (!self._blockLogAt || Date.now() - self._blockLogAt > 60000) { self._blockLogAt = Date.now(); console.log('[BLOQUEO] Llega algo de ' + _normId(senderUUID) + ' (bloqueado): descartado sin ✓✓'); }
+            if (!bAtt && data.e2eOk === true) self._callMuda(senderUUID, parseCallSignal(content));
             return;
           }
+          dejaId(messageId); // lo de un grupo sí se confirma
         }
         // Fénix fase 3 (06-12): el teléfono que recuperó la cuenta de este contacto y del que alguien dijo «No fue él» (fenix_rev.js)
         if (!isControl && senderUUID && fxRevoked(_normId(senderUUID), deviceId, { relayed: !!(data.viaRelay || data.sealed) })) {
@@ -492,10 +494,9 @@ export const BLE_RECEIVE_METHODS = {
           return;
         }
         // Lo que mandó MIENTRAS lo tenía bloqueado y su teléfono reintenta tras desbloquearlo: tampoco entra (como WhatsApp). La hora es la
-        // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Se confirma (✓✓) para que pare.
+        // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Tampoco se confirma: nunca se vio (F-90).
         if (!isControl && senderUUID && messageId && json && msgWhileBlocked(_normId(senderUUID), messageId, json.ts) && !(!(ctrl && ctrl.payload && ctrl.payload.attachment) && isGroupWire(content))) {
           console.log('[BLOQUEO] ' + messageId + ' de ' + _normId(senderUUID) + ' es de cuando estaba bloqueado: descartado');
-          if (self.ackSystem && !isRemoved(senderUUID)) self.ackSystem.sendAck(deviceId, messageId, data.viaRelay ? data.relayOrigin : null); // F-90: a quien eliminé, sin ✓✓
           return;
         }
         // Decisión del dueño 23-11 (7A, auditoría C-N5): el PRIMER mensaje de alguien que no es contacto ya no lo agrega solo (con el

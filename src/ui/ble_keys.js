@@ -13,7 +13,6 @@ import { feNoteOldKey } from '../fenix/fenix_entorno.js';
 import { esperaKx } from '../core/ruta/calendario.js';
 import { nexoIdMatchesPk } from './ble_helpers.js'; // seguridad 07-12: ¿su NEXO ID sale de su clave?
 import { BLE_STATES, _getBLEContacts, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx, _vaultLoadMessages } from './ble_helpers.js';
-import { isBlocked, msgWhileBlocked } from './bloqueo.js';
 import { rxTandaPunto, rxTandaEspera, rxTandaListo } from './rx_disco.js'; import { retGuarda, retSueltos, retSuelto } from './rx_retenidos.js'; // F-73, F-73b
 import { diagNotePeerBuild } from './diag_state.js'; // 02-12: su build también por el saludo de internet // bloquear contacto (24-11)
 // P6c: espera del pedido de clave (kx) por contacto: 5 s → 5 min (APROBACIONES 13-12 10:38)
@@ -674,10 +673,9 @@ export const BLE_KEY_METHODS = {
     if (!msgId || !self.ackSystem) return;
     _vaultLoadMessages(_normId(nexoId)).then(function(msgs) {
       var kd = idxDe(msgs || [], msgId, nexoId), known = kd >= 0 && !msgs[kd]._own, kid = known ? msgs[kd].msgId || msgId : msgId; // SEG-M5b: el SUYO, no uno mío con ese id
-      // bloqueo (24-11): lo que mandó mientras lo tenía bloqueado tampoco se guardó; ya desbloqueado se confirma para que deje de reintentarlo
       if (known) { // S-29: lo tengo en memoria: ¿y en el disco?
         Promise.resolve(typeof window.vaultMessagesDurable === 'function' ? window.vaultMessagesDurable(_normId(nexoId), kid) : true).then(function(ok) { if (ok) self.ackSystem.sendAck(deviceId, msgId, routeTo); }).catch(function() {});
-      } else if (!isBlocked(_normId(nexoId)) && msgWhileBlocked(_normId(nexoId), msgId)) self.ackSystem.sendAck(deviceId, msgId, routeTo);
+      }
     }).catch(function() {});
   },
 

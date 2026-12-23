@@ -79,7 +79,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          */
         fun classify(json: String, me: String = ""): Info {
             val info = classifyRaw(json, me)
-            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && MutedChats.ignores(info.from, info.group.isNotEmpty() || json.contains("\"nexo_gcall\""))) return Info(Kind.IGNORE, info.from, "", false, "")
+            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && (info.group.isNotEmpty() || json.contains("\"nexo_gcall\"")).let { g -> MutedChats.ignores(info.from, g) || (!g && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
             return info
         }
 

@@ -147,6 +147,7 @@ import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit, wallpaperUse, installWallpaperGesture, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, wallpaperRefresh, wallpaperApplied, setChatWallpaperFor, clearChatWallpaperFor, chatWallpaperFor, hasChatWallpaper, hasChatWallpaperFor, shareChatWallpaper, applyChatWallpaper } from './ui/wallpaper.js';
 import { estadosInit, sendStatusTo } from './ui/estados.js';
 import { loadBlocked } from './ui/bloqueo.js'; // bloquear contacto (24-11)
+import { colaDeBloqueado, colaDeDesbloqueado } from './ui/ble_borrado.js';
 import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal } from './ui/group_call.js';
 import { installCallsUi } from './ui/calls_ui.js';
@@ -233,7 +234,9 @@ loadBlocked(); // bloqueo (24-11): la lista también para la parte nativa (app c
 // Al DESBLOQUEAR, se le manda otra vez lo mío (foto, estados, datos) y el saludo de internet (vuelve a verme en línea)
 window.addEventListener('nexo:block', function(e) {
   var d = (e && e.detail) || {};
-  if (!d.id || d.blocked) return;
+  if (!d.id) return;
+  try { if (window.bleInterface) (d.blocked ? colaDeBloqueado : colaDeDesbloqueado)(window.bleInterface, d.id); } catch (er) {} // F-90
+  if (d.blocked) return;
   try { sendAvatarTo(d.id, true); } catch (er) {}
   try { sendStatusTo(d.id, true); } catch (er) {}
   try { sendProfileTo(d.id); } catch (er) {}

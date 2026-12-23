@@ -1,5 +1,5 @@
 import { idCable } from '../core/id_autor.js';
-import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { puedeSalir, sinSalida } from './bloqueo.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
@@ -317,6 +317,7 @@ export class BleAckSystem {
     var self = this;
     deviceId = self._avoidTinyBleText(deviceId, content, meta);
     var dst = meta && meta.dst, to = meta && meta.to;
+    if (this._bloqueado(deviceId, dst || to, messageId)) return sinSalida(); // F-90
     // Ronda 2767 (revisión): el mismo texto largo no sale dos veces a la vez. Al reconectar arrancaban varios reenvíos
     // de lo pendiente y cada uno lo cifraba otra vez (distinto): el otro mezclaba los trozos de los dos, no lo podía
     // descifrar y se perdía, mientras aquí constaba como entregado
@@ -372,8 +373,11 @@ export class BleAckSystem {
       });
     });
   }
+  // F-90: ¿es para alguien a quien bloqueé? (lo suyo espera ⏳ a que lo desbloquee; lo de un grupo sale)
+  _bloqueado(deviceId, nx, id) { return !puedeSalir(_nxOf(nx) || _normId(this._resolveNexoId(deviceId)), id); }
   sendFile(deviceId, fileId, base64Data, meta) {
     var self = this;
+    if (!(meta && (meta.fwd || /^(fenix|gavbig)$/.test(meta.type || ''))) && this._bloqueado(deviceId, meta && (meta.dst || meta.to), fileId)) return sinSalida();
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
     // 3007: hay un envío GRANDE guardado a medias para este archivo y el camino para archivos grandes es internet → se sigue con
@@ -525,6 +529,7 @@ export class BleAckSystem {
   sendWithRetry(deviceId, content, messageId, seq, opts) {
     var self = this;
     var dst = opts && opts.dst, to = opts && opts.to;
+    if (this._bloqueado(deviceId, dst || to, messageId)) return sinSalida(); // F-90
     if (content && content.length > 150 && !e2eAnyEncrypted(content)) {
       return self.sendChunkedMessage(deviceId, content, dst ? { dst: dst } : (to ? { to: to } : {}), messageId, seq);
     }
@@ -896,6 +901,7 @@ export class BleAckSystem {
     var obj = { v: 1, type: type, msgId: msgId, from: myNx, ts: Date.now() };
     if (extra && extra.got === 1) obj.got = 1;
     var target = _normId(routeTo) || _normId(this._resolveNexoId(deviceId));
+    if (!puedeSalir(target, msgId)) { this._rcptNote(target, type, msgId, extra, false); return Promise.resolve(false); } // F-90: espera a que lo desbloquee
     // 3178: por Bluetooth solo «sale» con el enlace listo: con el otro lejos el nativo la acepta igual y la deja en una cola que solo
     // se vacía si vuelven a conectar por Bluetooth (si después se ven por internet, nunca llegaba)
     var btReady = !!routeTo || _isLanDevice(deviceId) || _isNetDevice(deviceId) || this._rcptLinkReady(deviceId);

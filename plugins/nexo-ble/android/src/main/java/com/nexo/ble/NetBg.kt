@@ -813,7 +813,7 @@ class NetBg(
         }
         // 3336: un trozo de archivo se guarda en disco y se confirma lo guardado (el que envía no se para con esta app congelada)
         val sp = spool
-        val fr = if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null
+        val fr = (if (sp != null) NetChunkSpool.frameOf(o.optString("p")) else null)?.takeUnless { MutedChats.deEntonces(c.nx, it.msgId, ts) } // F-90
         val ack = if (sp != null && fr != null) try { sp.add(c.nx, fr, ev.toString()) } catch (e: Throwable) { null } else null
         val confirma = synchronized(acuse) { val enDisco = if (ack == null) keepForApp(ev.toString()) else true; partsOf(o).map { acuse.toca(c.nx, it.optString("p"), it.optString("n"), enDisco, if (ack != null) sp else null) } } // F-65: qué ids van con ✓✓. 3033: para la app al volver (mensajes, confirmaciones, acciones: lo procesa como si llegara)
         if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
@@ -822,7 +822,7 @@ class NetBg(
         acuses(c.nx, o)
         for ((np, part) in partsOf(o).withIndex()) {
             part.optString("cs").takeIf { CS_RE.matches(it) }?.let { cs -> ccHook?.let { h -> try { h(c.nx, cs) } catch (e: Throwable) {} } }
-            val n = part.optString("n")
+            val n = part.optString("n").takeUnless { MutedChats.deEntonces(c.nx, it, ts) } ?: "" // F-90: ni avisa ni se confirma
             val ce = part.optString("ce")
             if (BgInbox.CALL_ID.matches(ce)) onCallEnd(c.nx, ce)
             // #130b: cl:1 = oferta de llamada (1-a-1 o invitación de grupo) → pantalla de llamada, no aviso de mensaje
@@ -832,7 +832,7 @@ class NetBg(
                 if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
                 else { val p = part.optString("p"); val v = part.optInt("cv") == 1; onSobre?.takeUnless { isCall }?.invoke(c.nx, c.name, n, groupOf(p), v, p) ?: onMessage(c.nx, c.name, n, isCall, groupOf(p), v) }
             }
-            confirma[np]?.let { publishDeliveryAck(c, it) }; onParte?.invoke(c.nx, part.optString("p")) // D-8b: después de su aviso y su ✓✓
+            confirma[np]?.takeUnless { MutedChats.deEntonces(c.nx, it, ts) }?.let { publishDeliveryAck(c, it) }; onParte?.invoke(c.nx, part.optString("p")) // D-8b: después de su aviso y su ✓✓
         }
     }
 

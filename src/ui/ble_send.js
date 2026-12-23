@@ -2,7 +2,7 @@ import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValu
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
-import { isBlocked, isGroupWire } from './bloqueo.js';
+import { isBlocked, isGroupWire, dejaId, puedeSalir } from './bloqueo.js';
 import { sinMi } from './sin_mi.js'; // F-90
 import { smCampos, smDesde, smEntero, smHuella } from './sello_marcas.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
@@ -426,7 +426,8 @@ export const BLE_SEND_METHODS = {
         var uuid = _normId(deviceUUID);
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
-        if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
+        if (isBlocked(uuid) && isGroupWire(content)) { messageId = messageId || ('msg_' + Date.now() + '_' + rndId(5)); dejaId(messageId); }
+        if (!puedeSalir(uuid, messageId)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
         // F-90: no me tiene agregado: lo de 1 a 1 no le entraría; queda pendiente y sale al volver a tenernos
         if (sinMi(uuid) && !isGroupWire(content) && !(self.groups && self.groups.deGrupo(content, messageId))) { var sm = new Error('Falta que me agregue'); sm.code = 'PEER_ABSENT'; reject(sm); return; } // i18n-ok: error interno
         // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo

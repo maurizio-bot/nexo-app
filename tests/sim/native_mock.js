@@ -936,12 +936,15 @@ class NativePhone {
   // me: mi NEXO ID (Kotlin 2760: lo que llega por Jump para mí → solo aviso)
   // Kotlin bloqueo (24-11, BgInbox.classify + MutedChats.isBlocked): lo de un bloqueado fuera de un grupo → IGNORE (ni buzón, ni aviso,
   // ni llamada, ni ✓✓). blocked: el conjunto de este teléfono (lo da la app con setMutedChats blocked). NEXO_OLD_BLOCK=1: nativo de antes
-  static classifyClosed(json, me, blocked, removed, removedGrp) {
+  static classifyClosed(json, me, blocked, removed, removedGrp, past) {
     const info = NativePhone._classifyRaw(json, me);
     // F-90 (Kotlin MutedChats.ignores): lo de un eliminado, igual; lo de un grupo, solo si comparte alguno
     if (removed && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && removed.has(info.from) && !((info.group || String(json).indexOf('"nexo_gcall"') >= 0) && removedGrp && removedGrp.has(info.from))) return { kind: 'IGNORE', from: info.from, msgId: '' };
     if (process.env.NEXO_OLD_BLOCK !== '1' && blocked && blocked.size && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && !info.group &&
       info.from && blocked.has(info.from) && String(json).indexOf('"nexo_gcall"') < 0) return { kind: 'IGNORE', from: info.from, msgId: '' };
+    // F-90 (Kotlin MutedChats.deEntonces): lo que se escribió en un periodo de bloqueo tampoco cuenta después
+    const p = past && past.get(info.from), hm = /^msg_?(1\d{12})/.exec(String(info.msgId || ''));
+    if (p && hm && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && !info.group) for (let i = 0; i + 1 < p.length; i += 2) if (Number(hm[1]) >= p[i] && Number(hm[1]) < p[i + 1] - 10000) return { kind: 'IGNORE', from: info.from, msgId: '' };
     return info;
   }
   static _classifyRaw(json, me) {
@@ -1233,7 +1236,7 @@ class NativePhone {
   }
   _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp);
+    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast);
     if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
     if (parece(json)) this._trozoDormida(fromAddress || 'lan:' + lanNx, conDatos(json, datos), info); // F-37 y F-68
@@ -1524,7 +1527,7 @@ class NativePhone {
     setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) peer._lanLlega(from, j); }, 2);
   }
   _closedReceive(fromAddress, json) {
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
+    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
     if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
       const solo = info.kind === 'NOTIFY_ONLY';
@@ -2774,6 +2777,7 @@ class NativePhone {
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
+        if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90
         if (a && Array.isArray(a.chats)) {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;

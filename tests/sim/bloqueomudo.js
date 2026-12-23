@@ -154,7 +154,11 @@ async function llama(p, otro) {
     return { entro: (await has(A, idB, corto)) || (await has(A, idB, lg)), st: [await stOf(B, idA, corto), await stOf(B, idA, lg)], ids: !!i1 && !!i2, resp: B.resp.filter((x) => x[1] === i1 || x[1] === i2).map((x) => x[0]) };
   };
   const mudoOk = (x) => x.ids && !x.entro && !x.st.some(entregado) && !x.resp.length;
-  r.S2 = await mudo('corto de B', largo); r.S2_ok = mudoOk(r.S2);
+  r.S2 = await mudo('corto de B', largo);
+  // lo que B manda a otra persona a través de A no cambia: A lo recoge para reenviarlo
+  const idP = 'msg' + Date.now() + 'puente'; A.win.bleInterface.ackSystem.processIncomingFragment({ deviceId: 'BB:BB:BB:BB:BB:02', content: JSON.stringify({ v: 1, t: 'c', m: idP, i: 0, n: 3, d: 'E2:x', fr: idB, dt: 'nxcccccccc', hp: 1 }) });
+  r.S2_puente = A.win.bleInterface.ackSystem.incomingBuffers.has(idP); A.win.bleInterface.ackSystem.dropAssembly(idP);
+  r.S2_ok = mudoOk(r.S2) && r.S2_puente;
 
   // ---------- S3 ----------
   r.S3 = await llama(B, A); r.S3_ok = r.S3.ok;
@@ -177,8 +181,9 @@ async function llama(p, otro) {
 
   // ---------- S6 ----------
   await sleep(11000); // el margen de reloj de bloqueo.js
-  A.win.__nexoBlock.set(idB, false);
-  radio.unblock(A.native, B.native); await sleep(3000);
+  radio.unblock(A.native, B.native); [A, B].forEach(corta); await waitFor(() => A.win.bleInterface.linkOf(idB) === 'bluetooth', 40000); await sleep(3000);
+  A.win.__nexoBlock.set(idB, false); // con el enlace ya listo y sin tocar nada más
+  r.S6_pendiente_s = await waitFor(() => has(B, idA, 'pendiente de A'), 20000);
   const viejos = ['corto de B', largo, 'corto por red', 'red ' + largo];
   const callados = async () => { for (const t of viejos) if ((await has(A, idB, t)) || entregado(await stOf(B, idA, t))) return false; return true; };
   try { B.win.bleInterface._resendPendingMessages(idA); B.win.bleInterface.ackSystem.sendSessionSync(B.win.bleInterface._resolveDeviceIdForNexoId(idA), idA); } catch (e) {}
@@ -186,7 +191,6 @@ async function llama(p, otro) {
   r.S6_callados = await callados();
   sendText(B, 'nuevo de B'); await abre(A, idB); sendText(A, 'nuevo de A');
   r.S6_nuevo_s = await waitFor(async () => entregado(await stOf(B, idA, 'nuevo de B')) && entregado(await stOf(A, idB, 'nuevo de A')), 40000);
-  r.S6_pendiente_s = await waitFor(() => has(B, idA, 'pendiente de A'), 40000);
   await sleep(6000); r.S6_callados_despues = await callados();
   r.S6_ok = r.S6_callados && r.S6_nuevo_s !== null && r.S6_pendiente_s !== null && r.S6_callados_despues;
 
