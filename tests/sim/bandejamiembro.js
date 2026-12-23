@@ -1,7 +1,7 @@
 // F-84b (23-12): con la app CERRADA, lo que escribí en un grupo para un miembro que NO es mi contacto no salía hasta volver a abrirla: la
 // bandeja nativa solo miraba la libreta. B crea un grupo con A y C; A y C se borran entre sí. Solo internet (dos relés).
 //  T1  A escribe sin red en el grupo y la app se oculta: la copia para C queda en el teléfono, cifrada, junto a la de B;
-//  T2  lo 1 a 1 que A le tenía pendiente a C antes de borrarlo NO entra (F-78), ni se le busca de cerca, ni lleva mi boleto del toque;
+//  T2  lo 1 a 1 que A le tenía pendiente a C antes de borrarlo NO entra (F-90: se borró con su conversación), ni se le busca de cerca, ni lleva mi boleto del toque;
 //  T3  A se cierra y vuelve la red: el teléfono lo sube y C lo tiene sin que A abra; al abrir A, ✓✓ y una sola copia;
 //  T4  quien sale del grupo no recibe lo que quedó pendiente, aunque la app esté oculta al saberse;
 //  T5  un miembro sin su paquete de claves no frena la bandeja de los demás.
@@ -131,6 +131,7 @@ const online = (p) => p.win.bleInterface.net.online();
   await abre(A, idC); sendText(A, 'privado para C'); await sleep(1500); await closeChat(A);
   await abre(A, gid); sendText(A, 'cero de A'); await sleep(1500); await closeChat(A); // y uno al grupo, en cola al borrarlo
   r.privado_pendiente = !/sent|delivered|read/.test(String(await stOf(A, idC, 'privado para C')));
+  const privId = ((await own(A, idC, 'privado para C')) || {}).msgId;
   A.win.bleInterface.removeContact(idC); C.win.bleInterface.removeContact(idA);
   await waitFor(() => [A, C].every((p) => p.win.document.getElementById('nexo-copia-kwpend')), 3000);
   luego();
@@ -138,6 +139,8 @@ const online = (p) => p.win.bleInterface.net.online();
   r.borrados = !libreta(A).includes(idC) && !libreta(C).includes(idA);
 
   r.M1_cola_a_C_s = await waitFor(() => has(C, gid, 'cero de A'), 30000);
+  // y con su ✓✓ de vuelta (si no, sigue pendiente y entra en la bandeja junto al de T1)
+  r.M1_visto_s = await waitFor(async () => (await A.win.vaultLoadMessages(idC)).filter((m) => m._own && /^gm/.test(m.msgId || '')).every((m) => /delivered|read/.test(String(m.status))), 30000);
 
   // T0: a C se le mandó «cero de A» siendo contacto. Ya borrado, ese mismo mensaje no se queda con el sello de antes a medias: si seguía sin ✓✓ (en el
   // CI, según lo que tardara), no se podía armar y la bandeja entera esperaba por él
@@ -154,8 +157,7 @@ const online = (p) => p.win.bleInterface.net.online();
   const it = de(idC)[0], env = it ? JSON.parse(it.p) : {};
   r.T1_es_la_copia = !!it && new RegExp('^gm[0-9a-z]+_' + idC.substring(2) + '$').test(it.id) && env.g === gid && it.p.indexOf('cerrada de A') < 0;
   // T2
-  const priv = (await own(A, idC, 'privado para C')) || {};
-  r.T2_privado_fuera = !!priv.msgId && de(idC).every((x) => x.id !== priv.msgId) && de(idC).length <= 1;
+  r.T2_privado_fuera = !!privId && !(await own(A, idC, 'privado para C')) && de(idC).every((x) => x.id !== privId) && de(idC).length <= 1;
   r.T2_sin_boleto = !!it && !it.mf && !it.wk;
   const near = (A.native.outbox || {}).near || [];
   r.T2_no_se_le_busca = near.includes(idB) && !near.includes(idC);
@@ -190,7 +192,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.T4_sale_de_la_bandeja_s = await waitFor(() => de(idC).length === 0 && de(idB).length >= 1, 15000);
 
   r.fallan = ['T0_habia_sello', 'T0_sin_sello_a_medias', 'grupo', 'tarjetas', 'privado_pendiente', 'borrados', 'T1_es_la_copia', 'T2_privado_fuera', 'T2_sin_boleto', 'T2_no_se_le_busca', 'T3_contraprueba', 'T3_publica', 'T3_una_copia', 'T3_sin_agregarlo', 'T5_la_de_C_espera', 'T4_expulsado'].filter((k) => r[k] !== true)
-    .concat(['M1_cola_a_C_s', 'T1_en_la_bandeja_s', 'T3_a_C_s', 'T3_vistos_s', 'T3_bandeja_vacia_s', 'T5_lo_de_B_entra_s', 'T4_entra_s', 'T4_sale_de_la_bandeja_s'].filter((k) => r[k] == null));
+    .concat(['M1_cola_a_C_s', 'M1_visto_s', 'T1_en_la_bandeja_s', 'T3_a_C_s', 'T3_vistos_s', 'T3_bandeja_vacia_s', 'T5_lo_de_B_entra_s', 'T4_entra_s', 'T4_sale_de_la_bandeja_s'].filter((k) => r[k] == null));
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('BANDEJAMIEMBRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bandejamiembro.txt'), logs.join('\n'));
