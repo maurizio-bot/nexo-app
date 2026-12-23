@@ -33,7 +33,12 @@ var LATE_KEY = 'nexo_groups_late';
 var LATE_MAX = 300;
 function _lateIds() { try { var a = JSON.parse(localStorage.getItem(LATE_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
 function _lateSet(a) { try { if (a.length) localStorage.setItem(LATE_KEY, JSON.stringify(a.slice(-LATE_MAX))); else localStorage.removeItem(LATE_KEY); } catch (e) {} }
-function _lateFile(id) { return 'nexo_grpw_' + String(id).replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json'; }
+// F-84: lo de quien NO es contacto espera con su autor, su id y la clave que lo abrió: otro que diga ser él, con el mismo id, no ocupa su sitio
+export function claveEspera(de, id, key) { return rxClave(de, id) + '|' + String(key || '').replace(/[^0-9A-Za-z]/g, '').slice(-24); }
+function _lateFile(id) {
+  var p = /^([^|]*\|.*)\|([0-9A-Za-z]{0,24})$/.exec(String(id)), x = p ? p[1] : String(id);
+  return 'nexo_grpw_' + (p ? p[2] + '_' : '') + x.replace(/[^0-9A-Za-z_.-]/g, '').substring(0, 100) + '.json';
+}
 var GID_RE = /^gr[0-9a-z]{8}$/;
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var MAX_MEMBERS = 32;
@@ -128,25 +133,25 @@ export class Groups {
   }
   // Guarda en disco un sobre (texto largo ya descifrado) ANTES de confirmarlo → promesa de true si quedó guardado
   // SEG-M5b: con su autor («nx…|id», rxClave): dos autores con el mismo id no se pisan (lo guardado por una versión de antes, solo con el id, se atiende igual)
-  // k: la clave que lo abrió (F-84): lo de quien no es contacto se comprueba con ella al leer la lista. unaVez: lo que ya espera con ese id no se pisa
-  keepLate(mid, entry, unaVez) {
-    var pl = _plugin(), id = mid && rxClave((entry.m && entry.m.fr) || entry.s, mid);
+  // k: la clave que lo abrió (F-84), para comprobarlo al leer la lista. ajeno: no es contacto
+  keepLate(mid, entry, ajeno) {
+    var pl = _plugin(), de = (entry.m && entry.m.fr) || entry.s, id = mid && (ajeno ? claveEspera(de, mid, entry.k) : rxClave(de, mid));
+    entry.i = mid;
     if (!id || !pl || typeof pl.saveToFile !== 'function') return Promise.resolve(false);
     // F-23b: lleno, no se guarda (sin ✓✓: quien lo manda lo reenvía); antes echaba al más viejo, que ya estaba confirmado
     var self = this, van = this._lateVan || (this._lateVan = new Set()), hay = new Set(_lateIds().concat(Array.from(van)));
     if (!hay.has(id) && hay.size >= LATE_MAX) { console.warn('[GROUP] Sobre ' + id + ': ya esperan ' + LATE_MAX + ', no se guarda ni se confirma'); return Promise.resolve(false); } // i18n-ok: registro
-    if (unaVez && hay.has(id)) return Promise.resolve(!van.has(id));
     van.add(id);
     return Promise.resolve(pl.saveToFile({ filename: _lateFile(id), content: JSON.stringify(entry) })).then(function() {
       van.delete(id);
       var a = _lateIds(); if (a.indexOf(id) < 0) { a.push(id); _lateSet(a); }
-      if (self.loaded) self._lateFin(id, (entry.m && entry.m.fr) || entry.s); // la lista se leyó mientras se guardaba: ya se atendió desde memoria
+      if (self.loaded) self._lateAtiende(id, entry, true); // la lista se leyó mientras se guardaba: ya se atendió desde memoria
       return true;
     }, function(e) { van.delete(id); console.warn('[GROUP] Sobre ' + id + ' sin guardar a la espera (' + ((e && e.message) || e) + ')'); return false; }); // i18n-ok: registro
   }
   // Lo atendido deja de esperar en disco cuando lo suyo ya está en el chat (S-29); si no, queda para el próximo arranque
-  _lateFin(id, de) {
-    var self = this, mid = String(id).replace(/^[^|]*\|/, ''), bi = this.ble && this.ble.ackSystem && this.ble.ackSystem.ble;
+  _lateFin(id, de, mid) {
+    var self = this, bi = this.ble && this.ble.ackSystem && this.ble.ackSystem.ble;
     setTimeout(function() { rxTrasGuardar(bi, mid, function(ok) {
       if (ok) self._lateQuita(id);
     }, de); }, 3000);
@@ -158,23 +163,33 @@ export class Groups {
   }
   // Al leer la lista: los guardados a la espera (de esta sesión ya están en _later: solo se borran; de antes de reiniciar: se atienden)
   _lateReplay(done) {
-    var self = this, pl = _plugin(), ack = this.ble && this.ble.ackSystem;
+    var self = this, pl = _plugin();
     if (!pl || typeof pl.loadFromFile !== 'function' || !_lateIds().length) return;
     if (!this._me()) { setTimeout(function() { self._lateReplay(done); }, 300); return; } // sin saber aún quién soy, receive los descarta (y se borraban)
     _lateIds().forEach(function(id) {
-      var mid = String(id).replace(/^[^|]*\|/, '');
       Promise.resolve(pl.loadFromFile({ filename: _lateFile(id) })).then(function(r) {
         var e = null; try { e = JSON.parse(r.content); } catch (x) {}
-        var lateDe = (e && ((e.m && e.m.fr) || e.s)) || '', ya = done.indexOf(id) >= 0;
-        var va = function() { try { console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, mid, null, true); } catch (x) {} }; // i18n-ok: registro
-        if (!e || !ack || typeof ack._dispatchChunkedMessageComplete !== 'function' || typeof ack._deNoContacto !== 'function') { self._lateFin(id, lateDe); return; }
-        // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
-        var nx = _nid(lateDe), contacto = _isBLEContact(nx);
-        if (contacto) { if (!ya) va(); self._lateFin(id, lateDe); return; }
-        Promise.resolve(ya ? (typeof self.admite === 'function' && self.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va))
-          .then(function(si) { if (si === true) self._lateFin(id, lateDe); else self._lateQuita(id); });
+        self._lateAtiende(id, e, done.indexOf(id) >= 0);
       }, function() {}); // no se pudo leer: queda para el próximo arranque
     });
+  }
+  // e: lo que esperaba en disco; ya: se atendió desde memoria (falta solo quitarlo del disco)
+  _lateAtiende(id, e, ya) {
+    var self = this, ack = this.ble && this.ble.ackSystem, de = (e && ((e.m && e.m.fr) || e.s)) || '', mid = (e && e.i) || String(id).replace(/^[^|]*\|/, '');
+    if (!e || !ack || typeof ack._dispatchChunkedMessageComplete !== 'function' || typeof ack._deNoContacto !== 'function') { this._lateFin(id, de, mid); return; }
+    var va = function() { try { console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, mid, null, true); } catch (x) {} }; // i18n-ok: registro
+    var nx = _nid(de);
+    if (_isBLEContact(nx)) {
+      // F-84: con la clave que lo abrió, como lo que llega en vivo: otra que la suya queda retenida
+      var v = ya || !e.k || typeof ack._checkSender !== 'function' ? 'ok' : ack._checkSender(nx, { senderKey: e.k, proto: 2 });
+      if (v === 'drop') { this._lateQuita(id); return; }
+      if (v === 'hold') ack._hold(nx, va, mid, { t: 'c', a: [e.s, e.t, e.m || {}, e.d || null], sk: e.k }); else if (!ya) va();
+      this._lateFin(id, de, mid);
+      return;
+    }
+    // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
+    Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va))
+      .then(function(si) { if (si === true) self._lateFin(id, de, mid); else self._lateQuita(id); });
   }
   _loadFail(e) {
     var self = this, b = this._bad || (this._bad = { since: Date.now(), tries: 0 }), err = (e && e.message) || String(e);

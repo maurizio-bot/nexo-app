@@ -7,7 +7,7 @@ import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
 import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
-import { parseGroupEnvelope, groupAttachment, pideGrupos } from './groups.js';
+import { parseGroupEnvelope, groupAttachment, pideGrupos, claveEspera } from './groups.js';
 import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
@@ -510,11 +510,11 @@ export const BLE_RECEIVE_METHODS = {
           var snx = _normId(senderUUID);
           if (sinLista && data.e2eSenderKey && String(content).indexOf('"nexo_act"') >= 0) { // un aviso 1 a 1: si es de un miembro, no abre una solicitud (soloAviso)
             if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; }));
-            self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
+            self.groups.whenLoaded(claveEspera(senderUUID, messageId, data.e2eSenderKey), function() { self._handlePayload(data); });
             return;
           }
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
-          var adm = messageId && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
+          var adm = messageId && !(ctrl && ctrl.payload && ctrl.payload.attachment) && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
             adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
             return;
@@ -558,7 +558,7 @@ export const BLE_RECEIVE_METHODS = {
             if (!envG || !blobPointerIn(envG.c)) rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
             }
           } else if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; })); // el nativo lo conserva hasta atenderlo
-          self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
+          self.groups.whenLoaded(ajeno ? claveEspera(senderUUID, messageId, data.e2eSenderKey) : rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
           return;
         }
         var ackTo = data.viaRelay ? data.relayOrigin : null;

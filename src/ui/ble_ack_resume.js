@@ -1,7 +1,7 @@
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
 import { _isBLEContact } from './ble_helpers.js';
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
-import { pideGrupos } from './groups.js'; import { rxClave } from '../core/id_autor.js'; // F-23b
+import { pideGrupos, claveEspera } from './groups.js'; // F-23b
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
 // SEG-M5: lo que no es un mensaje del chat lleva su propio id; con otro (el de un mensaje) no vale ni se confirma, tampoco cifrado
@@ -253,7 +253,7 @@ export const ackResume = {
         var v = r.dup ? 'ok' : self._checkSender(from, r);
         if (v === 'drop') { if (done) done(false); return; }
         var gw = self.ble && self.ble.groups, gmid = msgId || meta.msgId;
-        if ((!r.dup || rxFallo(gmid, self.ble, from)) && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && pideGrupos(r.text)) {
+        if (v !== 'hold' && (!r.dup || rxFallo(gmid, self.ble, from)) && done && gmid && gw && gw.loaded === false && typeof gw.keepLate === 'function' && pideGrupos(r.text)) {
           var aj = !_isBLEContact(_normId(from)), enDisco = gw.keepLate(gmid, { s: senderId, t: r.text, m: meta, d: deviceId, k: r.senderKey || '' }, aj);
           if (aj) { rxTandaListo(self.ble, gmid, true); rxTandaEspera(self.ble, enDisco); } // F-84: sin ✓✓ hasta comprobar, con la lista, que es un miembro con SU clave
           else {
@@ -262,7 +262,7 @@ export const ackResume = {
             rxTrasGuardar(self.ble, gmid, d0, from);
           }
         }
-        if (r.dup && !rxFallo(msgId || meta.msgId, self.ble, from)) { rxTrasGuardar(self.ble, msgId || meta.msgId, done, from); return; } // (el que no se pudo guardar entra otra vez)
+        if (r.dup && !rxFallo(msgId || meta.msgId, self.ble, from)) { if (_isBLEContact(_normId(from))) rxTrasGuardar(self.ble, msgId || meta.msgId, done, from); else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; } // F-84: de quien no es contacto, solo si de verdad está guardado // (el que no se pudo guardar entra otra vez)
         // S-29: el ✓✓ final, cuando el mensaje esté en el disco (antes salía aquí: si Android mataba la app, se perdía ya confirmado)
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
@@ -313,7 +313,7 @@ export const ackResume = {
     if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) return Promise.resolve(entra());
     if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) return Promise.resolve(entra());
     if (gs && gs.loaded === false && typeof gs.whenLoaded === 'function' && !dm && (pideGrupos(text) || String(text).indexOf('"nexo_act"') >= 0)) {
-      return new Promise(function(res) { gs.whenLoaded(id ? rxClave(nx, id) : null, function() { res(self._deNoContacto(from, text, dm, key, name, id, go)); }); });
+      return new Promise(function(res) { gs.whenLoaded(id ? claveEspera(nx, id, key) : null, function() { res(self._deNoContacto(from, text, dm, key, name, id, go)); }); });
     }
     var a = !gs ? false : dm ? (typeof gs.admiteHd === 'function' && gs.admiteHd(nx, dm.hdFor, key)) : (typeof gs.admite === 'function' && gs.admite(nx, text, key, false));
     return Promise.resolve(a).then(function(si) {
@@ -386,7 +386,7 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
-        if (r[0].dup && !rxFallo(fileId, self.ble, from)) { rxTrasGuardar(self.ble, fileId, done, from); return; }
+        if (r[0].dup && !rxFallo(fileId, self.ble, from)) { if (_isBLEContact(_normId(from)) || /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) rxTrasGuardar(self.ble, fileId, done, from); else rxSiLoTengo(self.ble, from, fileId, done); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)

@@ -317,9 +317,15 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
   var chat = cid, bi = window.bleInterface;
   var p = (isGroupWire(msgId) ? videoGroupChatOf(cid, msgId) : Promise.resolve(null)).then(function(gid) {
     chat = gid || cid;
-    return vaultReplaceAttachment(gid || cid, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
+    return gid ? vaultLoadMessages(gid) : null;
+  }).then(function(l) {
+    // F-84: en un grupo todos conocen el id de un mensaje: el HD solo lo pone quien mandó ese vídeo
+    var m = l && l.find(function(x) { return x.msgId === msgId; }), autor = m ? _normId(m.senderNexoId || '') : '';
+    if (m && (m._own || (autor && autor !== _normId(de || cid)))) { console.warn('[VIDEO] HD de ' + msgId + ' que no es de quien mandó el vídeo: descartado'); return 'ajeno'; } // i18n-ok: registro
+    return vaultReplaceAttachment(chat, msgId, payload, { mime: mime, format: _videoFormat(mime), hd: true, preview: false });
   }).then(function(ok) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
+    if (ok === 'ajeno') return;
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
     if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return; }
     if (!ok && isGroupWire(msgId) && bi && bi.groups && bi.groups.all().some(function(g) { return vaultBorradoPorMi(g.id, msgId); })) return; // S-29: borré ese vídeo del grupo

@@ -15,6 +15,7 @@
  */
 import { _failStatus, _getBLEContacts, _hydrateAttachments, _isResendable, _netHeld, nexoIdMatchesPk } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
+import { parseGroupEnvelope } from './groups.js';
 import { vencido24h } from '../core/late_ts.js';
 import { ratchetCanEncrypt, ratchetInit } from '../vault/e2e_ratchet.js';
 
@@ -201,6 +202,7 @@ export var groupClavesMethods = {
     if (typeof content !== 'string' || (content.indexOf('"nexo_grp"') < 0 && content.indexOf('"nexo_act"') < 0)) return false;
     try { o = JSON.parse(content); } catch (e) { return false; }
     if (!o || !(o.type === 'nexo_grp' || (o.type === 'nexo_act' && ACT_GRUPO[o.act] === 1)) || typeof o.g !== 'string') return false;
+    if (o.type === 'nexo_grp' && !parseGroupEnvelope(content)) return false; // a medias: el resto de la app lo trata como un mensaje 1 a 1 (y lo agregaba)
     if (!sobre && (typeof key !== 'string' || !PK_RE.test(key))) return false; // sin cifrar
     if (!this.loaded) return false; // sin la lista no se sabe: quien llama espera a leerla (ble_receive, _deNoContacto) y vuelve a preguntar
     var g = this.get(o.g);
