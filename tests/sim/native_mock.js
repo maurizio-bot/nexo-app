@@ -577,6 +577,27 @@ class NativePhone {
     if (type === 'wifi') this.setWifi(wifiNet || this.wifiNet || 'casa'); else this.setWifi(null);
     if (prev !== type && !this.destroyed && !this.opts.noNetChange) this.emit('onNetChange', { type, prev });
   }
+  // F-BTSINRED-b: Wi-Fi (o la red que haya) conectado pero SIN SALIDA a internet: el tipo de red no cambia (no hay onNetChange) y ninguna
+  // conexión a los relés abre; las que había se caen. salidaDe(win): las conexiones de esa ventana pasan por la red de este teléfono.
+  sinSalida(on) {
+    this.netSinSalida = !!on;
+    if (on) Array.from(this._socks || []).forEach((w) => { try { w.close(); } catch (e) {} });
+  }
+  salidaDe(win) {
+    const self = this, WS = win.WebSocket;
+    self._socks = new Set();
+    win.WebSocket = function (url, p) {
+      if (self.netSinSalida) {
+        const f = { url, readyState: 0, send() {}, close() { this.readyState = 3; } };
+        win.setTimeout(() => { if (f.readyState === 3) return; f.readyState = 3; if (f.onerror) f.onerror({}); if (f.onclose) f.onclose({ code: 1006 }); }, 300);
+        return f;
+      }
+      const w = p === undefined ? new WS(url) : new WS(url, p);
+      self._socks.add(w); w.addEventListener('close', () => self._socks.delete(w));
+      return w;
+    };
+    ['CONNECTING', 'OPEN', 'CLOSING', 'CLOSED'].forEach((k, i) => { win.WebSocket[k] = i; });
+  }
   setWifi(net) {
     const prev = this.wifiNet;
     this._wifiNet = net || null;
