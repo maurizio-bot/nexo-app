@@ -94,11 +94,14 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   // CAMBIOS de la revisora (2bf1c6d): linkOf ≠ bluetooth en B sale solo por el borrado; lo que mide el arreglo (3c1c24f) es que el nativo
   //   de B, al cambiar sus claves, vuelve a probar EN EL ACTO el enlace ya probado (un lp nuevo antes de 3 s; el repaso periódico va a ~15 s)
   r.N4_reprueba_al_borrar = lpB0 >= 0 && await wait(() => lpB() > lpB0, 3);
-  r.N4_sin_dueno = r.N4_reprueba_al_borrar && await wait(() => linkB() !== 'bluetooth' || logs.slice(n4a).some((l) => /\[[AB]\].*no probó ser de ese contacto/.test(l)), 30);
+  // F-90 (23-12): quién de los dos pregunta primero a los ~15 s depende de quién oyó algo más tarde (al borrado le llega ahora un aviso), y si es
+  //   B no hay «no probó». Lo que importa se mira en el nativo de B: sin la llave de A el enlace deja de estar COMPROBADO; con ella, otra vez
+  const probadoB = () => { try { return [...nB.linkFsm.fsm.peers.values()].some((p) => p.proven); } catch (e) { return null; } };
+  r.N4_sin_dueno = r.N4_reprueba_al_borrar && await wait(() => probadoB() === false, 30) && !(nB.ackKeys && nB.ackKeys.has(idA)) && !(nB.addKeys && nB.addKeys.has(idA));
   const dials0 = (nA.stats.linkDials || 0) + (nB.stats.linkDials || 0), n4 = logs.length;
   B.win.bleInterface.addSharedContacts([{ nexoId: idA.toUpperCase(), name: 'A', publicKey: pkA }], null, { quiet: true });
   const t4 = Date.now();
-  const listoN4 = await wait(() => linkA() === 'bluetooth' && linkB() === 'bluetooth', 8);
+  const listoN4 = await wait(() => linkA() === 'bluetooth' && linkB() === 'bluetooth' && probadoB() === true, 8);
   r.N4_listo_s = listoN4 ? Math.round((Date.now() - t4) / 100) / 10 : null; r.N4_llamadas_nuevas = (nA.stats.linkDials || 0) + (nB.stats.linkDials || 0) - dials0;
   r.N4_sin_dueno_reprobado = !!pkA && r.N4_reprueba_al_borrar && r.N4_sin_dueno && listoN4 && r.N4_listo_s <= 2.5 && r.N4_llamadas_nuevas === 0;
   // N3 (hermano, 14-12): al BORRAR el contacto su llave sale del nativo en el acto (no al repaso siguiente, 6 s): si no, el nativo

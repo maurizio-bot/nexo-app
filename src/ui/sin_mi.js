@@ -15,7 +15,7 @@ import { ratchetResetPeer } from '../vault/e2e_ratchet.js';
 import { removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 
-var REQ_AGAIN_MS = 24 * 3600000, TELL_MIN_MS = 5000, TELL_MAX_MS = 3600000;
+var RECIEN_MS = 120000, REQ_AGAIN_MS = 24 * 3600000, TELL_MIN_MS = 5000, TELL_MAX_MS = 3600000;
 var _told = new Map(), _going = new Set();
 
 function _c(all, nx) { return all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }) || null; }
@@ -65,11 +65,12 @@ export function llegaFuera(nexoId, pk, ts) {
 export function meTiene(ble, nexoId, pk, ts, pide) {
   var nx = _normId(nexoId), all = _getBLEContacts() || [], c = _c(all, nx); ts = Number(ts) || 0;
   if (!c || c.publicKey !== pk || !(ts > (c.sinMi || 0)) || !(ts > (c.conMi || 0))) return;
-  var estaba = !!c.sinMi, at = c.sinMiAt || 0;
+  var estaba = !!c.sinMi, at = c.sinMiAt || 0,
+    nuevo = Date.now() - (Number(c.addedAt) || 0) < RECIEN_MS || ts - (c.conMi || 0) < RECIEN_MS; // la misma solicitud, repetida mientras nos agregábamos: la sesión de ahora ya es la buena
   c.conMi = ts; delete c.sinMi; delete c.sinMiAt; delete c.sinMiReq;
   _saveBLEContacts(all);
   // al eliminarme borró su sesión conmigo: la mía de antes ya no la puede leer (ni mis ✓✓); se empieza una nueva. Con un grupo común la guardó
-  var gs = ble && ble.groups, comun = !!(gs && typeof gs._comparte === 'function' && gs._comparte(nx)), antes = pide ? Date.now() : at;
+  var gs = ble && ble.groups, comun = !!(gs && typeof gs._comparte === 'function' && gs._comparte(nx)), antes = pide && (estaba || !nuevo) ? Date.now() : at;
   var ses = antes && !comun ? ratchetResetPeer(nx, pk, antes).catch(function() {}) : Promise.resolve();
   if (!estaba) return;
   if (ble && typeof ble._reqStore === 'function') ble._reqSave('nexo_req_out', ble._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
