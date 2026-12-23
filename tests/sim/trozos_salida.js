@@ -52,10 +52,10 @@ function oye(ph, mac, nx, j) {
   if (j.t === 'ba' && (!e || j.n !== e.n)) { m.delete(x.id); x.holdUntil = t + 20000; return; }
   if (!e) return;
   const r = numeros(j.r, e.n);
-  if (j.t === 'n') { r.forEach((i) => { e.hay.delete(i); if (t - (e.at[i] || 0) >= OTRA_VEZ) e.at[i] = 0; }); empuja(ph, e, t); return; }
-  if (j.f === 1) { m.delete(x.id); x.bleTries = 0; enviado(x, t); return; }
+  if (j.t === 'n') { r.forEach((i) => { e.hay.delete(i); if (t - (e.at[i] || 0) >= OTRA_VEZ) e.at[i] = 0; }); if (e.mac === mac) empuja(ph, e, t); return; }
+  if (j.f === 1) { m.delete(x.id); if (e.visto) enviado(x, t); return; }
   const antes = e.hay.size; r.forEach((i) => e.hay.add(i));
   if (!e.visto || e.hay.size > antes) { e.visto = true; e.avanceAt = t; x.bleTries = 0; x.bleNextAt = 0; }
-  empuja(ph, e, t);
+  if (e.mac === mac) empuja(ph, e, t);
 }
 module.exports = { sirve, oye };

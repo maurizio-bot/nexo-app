@@ -99,15 +99,16 @@ class TrozosSalida(private val link: OutboxBle.Link, private val now: () -> Long
         if (t == "n") {
             e.hay.andNot(r)
             var i = r.nextSetBit(0); while (i >= 0) { if (ahora - e.at[i] >= OTRA_VEZ_MS) e.at[i] = 0L; i = r.nextSetBit(i + 1) }
-            empuja(e, ahora); return
+            if (e.mac == mac) empuja(e, ahora); return
         }
         if (j.optInt("f") == 1) {
-            envios.remove(x.id); o.bleAvanza(x.id); o.bleSent(x.id, ahora)
+            // lo tenía ya de antes y su ✓✓ no llega: la espera sigue creciendo (la cuenta solo vuelve a cero si avanza)
+            envios.remove(x.id); if (e.visto) o.bleSent(x.id, ahora)
             link.log("Bandeja de salida: ${x.id}: $nx lo tiene entero (${e.n} trozos, sin la app); falta su ✓✓")
             sirve(o, mac, nx, ahora); return
         }
         val antes = e.hay.cardinality(); e.hay.or(r)
         if (!e.visto || e.hay.cardinality() > antes) { e.visto = true; e.avanceAt = ahora; o.bleAvanza(x.id) }
-        empuja(e, ahora)
+        if (e.mac == mac) empuja(e, ahora) // si contesta por otro enlace, el del envío pudo volver sin comprobar (reto 3A): lo decide el repaso
     }
 }

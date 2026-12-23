@@ -484,9 +484,9 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     val have = JSArray(); val miss = JSArray()
     val files = bg.outbox.chunkFiles().keys
     files.forEach { have.put(it) }
-    list.forEach { if ((it.big || it.bt) && it.id in files) bg.outbox.spool?.taken(it.id) }
+    list.forEach { if (it.bt || (it.big && it.id in files)) bg.outbox.spool?.taken(it.id) }
     list.forEach { if (it.stub > 0 && bg.outbox.get(it.id)?.chunks.isNullOrEmpty()) miss.put(it.id) }
-    try { appCtx?.let { NetBgHome.sweepBlobs(it, files) } } catch (e: Exception) { }
+    try { appCtx?.let { NetBgHome.sweepBlobs(it, files + bg.outbox.btIds()) } } catch (e: Exception) { }
     call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss).put("btNo", JSArray(sinBt)))
 }
 

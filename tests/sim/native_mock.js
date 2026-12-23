@@ -2571,7 +2571,7 @@ class NativePhone {
         let nFiles = 0;
         const btDe = (x) => !!(x.bt && self.btSpool && self.btSpool.has(x.id)), btNo = (a.items || []).filter((x) => x && x.bt && !btDe(x)).map((x) => x.id); // F-70
         const items = (a.items || []).filter((x) => validItem(x) || (btDe(x) && validItem(Object.assign({}, x, { p: 'x' })))).slice(0, 100).map((x) => {
-          const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(!y.p && x.p));
+          const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(y.bt && !y.chunks && x.p && (x.ev || !x.ck))); if (old && !old.chunks && x.ck) miss.push(x.id);
           if (old && btDe(x)) old.bt = true;
           if (old) { if (old.chunks) nFiles++; return old; }
           const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero

@@ -216,8 +216,9 @@ class NetOutbox {
             if (next.size >= MAX_ITEMS) break
             if (!valid(it.id, it.nx, it.p, it.bt) || next.containsKey(it.id)) continue
             val old = items[it.id]
-            val x = if (old != null && old.nx == it.nx && !(old.p.isEmpty() && it.p.isNotEmpty())) old else it // F-70: entró solo para Bluetooth y ahora trae también lo de internet
-            if (old != null && x === it) conBt = true
+            // F-70: estaba solo para Bluetooth y ahora trae también TODO lo de internet (con «ya los tienes» no basta: sale en miss y se queda el de antes)
+            val x = if (old != null && old.nx == it.nx && !(old.soloBt && it.p.isNotEmpty() && (it.chunks.isNotEmpty() || it.stub == 0))) old else it
+            if (old != null && x === it) { conBt = true; it.bt = it.bt || old.bt }
             if (x !== it && x.rl.isEmpty() && x.p == it.p) x.rl = it.rl // F-75b: uno guardado por la versión anterior
             if (x !== it && it.bt && !x.bt) { x.bt = true; conBt = true }
             if (x === it && it.bt) x.holdUntil = t + FILE_GRACE_MS // F-70: la app puede estar mandándolo ella
@@ -285,7 +286,9 @@ class NetOutbox {
         !x.soloBt && x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && t - c.sentAt >= chunkRetryMs(c.tries) }
     }
     /** Lo que hay que tener guardado aparte (id del mensaje → sus eventos-trozo): son grandes y no van en el archivo de la lista. */
-    @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() || it.bt }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
+    @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
+    /** F-70: los que tienen en disco su contenido para Bluetooth y Wi-Fi local (BigSpool.putBt). */
+    @Synchronized fun btIds(): Set<String> = items.values.filter { it.bt }.map { it.id }.toSet()
     @Synchronized fun bigIds(): Set<String> = items.values.filter { it.big }.map { it.id }.toSet()
     /** F-36: la app subió ese trozo: el nativo no lo repite y, mientras ella siga avanzando, le cede el archivo (un solo ejecutor). ¿Cambió algo? */
     @Synchronized fun bigUp(id: String, k: Int, ev: String, t: Long): Boolean {
@@ -356,7 +359,7 @@ class NetOutbox {
     /** Su contenido ya no está en el disco: por enlace no puede salir. */
     @Synchronized fun btPerdido(id: String) { items[id]?.let { it.bt = false } }
     /** Por internet no hay manera: si tiene su contenido a mano se queda para Bluetooth y Wi-Fi local. false = no lo tiene (fuera). */
-    @Synchronized fun quedaBt(id: String): Boolean { val x = items[id]?.takeIf { it.bt } ?: return false; x.soloBt = true; return true }
+    @Synchronized fun quedaBt(id: String): Boolean { val x = items[id]?.takeIf { it.bt } ?: return false; x.soloBt = true; x.chunks = emptyList() /* la app los da otra vez si los tiene */; return true }
 
     /** El enlace con ese contacto se rehízo: lo suyo puede salir ya por el nuevo (sin esperar el plazo del anterior). */
     @Synchronized fun bleFresh(nx: String) { items.values.forEach { if (it.nx == nx) it.bleNextAt = 0L } }
@@ -410,12 +413,10 @@ class NetOutbox {
                         if (spool?.complete(it.id, ids) != true) continue
                         it.chunks = chunks; it.big = true
                     } else if (ck != null && ck.length() > 0) {
-                        val chunks = chunksOf(try { chunkLoader?.invoke(it.id) } catch (e: Exception) { null }) ?: continue
-                        if (chunks.size != ck.length()) continue
-                        var same = true
-                        for (k in chunks.indices) { val c = ck.optJSONArray(k); if (c == null || c.optString(0) != chunks[k].id) { same = false; break }; chunks[k].ok = c.optInt(1) == 1 }
-                        if (!same) continue
-                        it.chunks = chunks
+                        val chunks = chunksOf(try { chunkLoader?.invoke(it.id) } catch (e: Exception) { null }) ?: emptyList()
+                        var same = chunks.size == ck.length()
+                        if (same) for (k in chunks.indices) { val c = ck.optJSONArray(k); if (c == null || c.optString(0) != chunks[k].id) { same = false; break }; chunks[k].ok = c.optInt(1) == 1 }
+                        if (same) it.chunks = chunks else if (it.bt) it.soloBt = true /* F-70 */ else continue
                     }
                     list.add(it)
                 }

@@ -149,11 +149,12 @@ export const BLE_OUTBOX_METHODS = {
     var self = this, pl = self.nativePlugin, nx = _normId(nexoId), ids = [];
     self._outboxGen = (self._outboxGen || 0) + 1; // lo que se esté armando o entregando ahora con la clave de antes ya no vale
     if (self._outboxPk) self._outboxPk.forEach(function(v, k) { if (v && v.nx === nx) ids.push(k); });
+    if (self._outboxBtOk) self._outboxBtOk.forEach(function(v, k) { if (v === nx && ids.indexOf(k) < 0) ids.push(k); }); // F-70: entregado y aún sin estar en la lista
     // (tras reabrir la app no hay copias en memoria, pero el teléfono puede tener las suyas)
     var lista = pl && _hasNativeMethod(pl, 'netOutboxList') ? _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
       ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && ids.indexOf(x.id) < 0) ids.push(x.id); });
     }).catch(function() {}) : Promise.resolve();
-    ids.forEach(function(id) { self._outboxPk.delete(id); });
+    ids.forEach(function(id) { if (self._outboxPk) self._outboxPk.delete(id); });
     return lista.then(function() {
       if (!ids.length) return 0;
       ids.forEach(function(id) { self._outboxDrop(id, true); });
@@ -317,9 +318,9 @@ export const BLE_OUTBOX_METHODS = {
   },
   // una vez por mensaje: después el teléfono ya lo tiene (true)
   _outboxBt(nx, id, m, data, meta) {
-    var ya = this._outboxBtOk || (this._outboxBtOk = new Set());
+    var ya = this._outboxBtOk || (this._outboxBtOk = new Map()); // id → de quién
     if (ya.has(id)) return Promise.resolve(true);
-    return outboxBtPut(this, nx, id, m, data, meta).then(function(ok) { if (ok) ya.add(id); return ok; });
+    return outboxBtPut(this, nx, id, m, data, meta).then(function(ok) { if (ok) ya.set(id, nx); return ok; });
   },
   // sin la parte de internet (no se guarda en memoria: en la próxima vuelta se intenta otra vez, por si ya hay relés)
   _outboxSoloBt(nx, id, m) {

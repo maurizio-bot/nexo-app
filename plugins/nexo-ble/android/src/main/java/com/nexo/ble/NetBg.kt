@@ -448,14 +448,14 @@ class NetBg(
     val outbox = NetOutbox()
     private fun outboxChanged() { try { onOutbox(outbox.toJson()) } catch (e: Throwable) { }; syncBlobs(); BlePerfil.evalua() }
     // 3281: los trozos de cada archivo se guardan UNA vez al entrar y se borran al salir de la bandeja (confirmado, retirado, caducado)
-    private var blobSaved: Set<String> = emptySet()
+    private var blobSaved: Set<String> = emptySet(); private var btSaved: Set<String> = emptySet()
     private val blobLock = Any()
     private fun syncBlobs() = synchronized(blobLock) {
         try {
-            val now = outbox.chunkFiles()
-            for (id in blobSaved) if (id !in now) onBlob(id, null)
+            val now = outbox.chunkFiles(); val bt = outbox.btIds() // F-70: al salir de la bandeja se borra también su contenido para Bluetooth
+            for (id in blobSaved + btSaved) if (id !in now && id !in bt) onBlob(id, null)
             for ((id, evs) in now) if (id !in blobSaved && evs.isNotEmpty()) onBlob(id, JSONArray(evs).toString()) // (vacío = grande: ya está en BigSpool)
-            blobSaved = now.keys.toSet()
+            blobSaved = now.keys.toSet(); btSaved = bt
         } catch (e: Throwable) { }
     }
     /** La lista entera de lo pendiente (reemplaza). Devuelve cuántos quedan. */
@@ -481,7 +481,7 @@ class NetBg(
     /** Lo guardado (arranque sin la app). */
     fun outboxLoad(text: String?, chunkLoader: ((String) -> List<String>?)? = null): Int {
         val n = outbox.load(text, System.currentTimeMillis(), chunkLoader)
-        synchronized(blobLock) { blobSaved = outbox.chunkFiles().keys.toSet() } // lo cargado ya está guardado
+        synchronized(blobLock) { blobSaved = outbox.chunkFiles().keys.toSet(); btSaved = outbox.btIds() } // lo cargado ya está guardado
         return n
     }
     // 3281: un relé guardó un trozo de un archivo de la bandeja: se sigue con los siguientes y, con todos subidos, sale su aviso
