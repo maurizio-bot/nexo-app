@@ -37,6 +37,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3736 (23-12-2026)
+- Mejoras de seguridad en los mensajes y los miembros de los grupos.
+
 ### APK 3733 (23-12-2026)
 - Mejoras de seguridad al recibir mensajes y fotos.
 
