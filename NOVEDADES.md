@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un grupo, las fotos, audios y archivos, y también los textos largos, llegan completos por internet aunque una parte se pierda en el camino: la app vuelve a mandar lo que faltó.
+- Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio a los de otros.
 </es-419>
 <it-IT>
-- Nei gruppi, foto, audio e file, e anche i testi lunghi, arrivano completi via internet anche se una parte si perde per strada: l'app rimanda ciò che mancava.
+- Quando il tuo telefono porta messaggi di altri e finisce lo spazio, i messaggi sono l'ultima cosa che lascia, e i tuoi non vengono mai tolti per fare posto a quelli degli altri.
 </it-IT>
 <en-US>
-- In groups, photos, audio and files, as well as long texts, arrive complete over the internet even if a part gets lost on the way: the app resends what was missing.
+- When your phone carries messages for others and runs out of room, messages are the last thing it lets go, and yours are never removed to make room for theirs.
 </en-US>
 <pt-BR>
-- Nos grupos, fotos, áudios e arquivos, e também textos longos, chegam completos pela internet mesmo que uma parte se perca no caminho: o app reenvia o que faltou.
+- Quando seu celular leva mensagens de outros e fica sem espaço, as mensagens são a última coisa que ele solta, e as suas nunca são removidas para abrir espaço às dos outros.
 </pt-BR>
 <fr-FR>
-- Dans les groupes, les photos, audios et fichiers, ainsi que les longs textes, arrivent complets par internet même si une partie se perd en route : l'app renvoie ce qui manquait.
+- Quand votre téléphone transporte des messages pour d'autres et manque de place, les messages sont la dernière chose qu'il lâche, et les vôtres ne sont jamais retirés pour faire de la place à ceux des autres.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3726 (23-12-2026)
+- En un grupo, las fotos, audios y archivos, y también los textos largos, llegan completos por internet aunque una parte se pierda en el camino: la app vuelve a mandar lo que faltó.
 
 ### APK 3724 (23-12-2026)
 - Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
