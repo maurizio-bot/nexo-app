@@ -1,31 +1,49 @@
 /**
  * ble_relay_pass.js (3024) — la espera por fallos de las conexiones «de paso» (Jump). Sacado de ble_relay.js (tope de 1000 líneas).
+ * F-31 (S24 21-12, 21 «sin éxito» en un día): cada intento cuenta UNA vez (antes, el reintento tras la espera sumaba otro fallo sin haber
+ * llamado) y la cuenta va por NEXO ID cuando se sabe (antes por dirección Bluetooth, que cambia: la espera volvía a empezar).
  */
 import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_MS } from './ble_relay_conf.js';
 
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
+// De quién es la cuenta: su NEXO ID si se sabe; si no, la dirección
+function _clave(rel, deviceId, nx) {
+  var m = _mac(deviceId), mapa = rel.ble && rel.ble._macToNexoId;
+  return nx || (mapa && mapa.get(m)) || m;
+}
 
 // ¿Se puede intentar una conexión «de paso» con este teléfono ahora? (señal suficiente y sin espera por fallos)
-export function passOk(rel, deviceId, rssi) {
+export function passOk(rel, deviceId, rssi, nx) {
   if (typeof rssi === 'number' && rssi > -100 && rssi <= PASS_MIN_RSSI) return false; // (−100 = sin medida)
-  var m = _mac(deviceId), f = rel._passFail && rel._passFail.get(m);
+  var k = _clave(rel, deviceId, nx), f = rel._passFail && rel._passFail.get(k);
   if (!f) return true;
-  if (rel._isReady(deviceId)) { rel._passFail.delete(m); return true; }
+  if (rel._isReady(deviceId)) { rel._passFail.delete(k); return true; }
   return !(f.until > Date.now());
 }
 
 // Se va a intentar; si el intento anterior (hace < 2 min) no llegó a conectar, cuenta como fallo y crece la espera.
-// Devuelve false si con eso queda en espera (no se intenta ahora).
-export function passTry(rel, deviceId) {
+// Devuelve false si con eso queda en espera (no se intenta ahora). f.last = el intento aún sin juzgar (0 = ninguno).
+export function passTry(rel, deviceId, nx) {
   rel._passFail = rel._passFail || new Map();
-  var m = _mac(deviceId), now = Date.now(), f = rel._passFail.get(m) || { n: 0, until: 0, last: 0 };
+  var k = _clave(rel, deviceId, nx), now = Date.now(), f = rel._passFail.get(k) || { n: 0, until: 0, last: 0 };
+  // pedirla no es intentarlo: si el nativo no llegó a marcarla, no es un fallo suyo (se vuelve a pedir)
+  if (f.last && rel.ble && typeof rel.ble.linkPassMarcado === 'function' && !rel.ble.linkPassMarcado(f.dev, f.last)) f.last = 0;
   if (f.last && now - f.last < PASS_RETRY_WINDOW_MS && !rel._isReady(deviceId)) {
-    f.n++; f.until = now + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1));
-    if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + m.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.round((f.until - now) / 60000) + ' min');
-    rel._passFail.set(m, f);
-    if (rel._passFail.size > 200) rel._passFail.delete(rel._passFail.keys().next().value);
+    f.n++; f.last = 0; f.until = now + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1));
+    if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.round((f.until - now) / 60000) + ' min');
+    _guarda(rel, k, f);
     return false;
   }
-  f.last = now; rel._passFail.set(m, f);
+  f.last = now; f.dev = deviceId; _guarda(rel, k, f);
   return true;
+}
+function _guarda(rel, k, f) {
+  rel._passFail.delete(k); rel._passFail.set(k, f); // al final: si hay que soltar una, la que lleva más sin tocarse
+  if (rel._passFail.size > 200) rel._passFail.delete(rel._passFail.keys().next().value);
+}
+
+// Conectó y dijo quién es: su cuenta se borra (por dirección y por NEXO ID)
+export function passDone(rel, deviceId, nx) {
+  if (!rel._passFail) return;
+  rel._passFail.delete(_mac(deviceId)); if (nx) rel._passFail.delete(nx);
 }

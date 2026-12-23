@@ -22,6 +22,11 @@ object WdDecide {
     const val JOIN_TIMEOUT_MS = 20_000L
     /** Tope para que Android confirme que el grupo anterior se quitó antes de crear el nuevo. */
     const val REMOVE_WAIT_MS = 3_000L
+    /**
+     * F-31: tope de quien recibe para montar el grupo. Si createGroup o requestGroupInfo no contestan, falla con WD_HOST_TIMEOUT y quien envía
+     * sabe el motivo antes de que venza su oferta (25 s). Cabe el peor caso con respuesta: todos los reintentos, cada uno esperando a quitar el anterior.
+     */
+    const val HOST_WATCH_MS = 18_000L
 
     sealed class Paso {
         data class Reintentar(val enMs: Long, val canalNuevo: Boolean) : Paso()
@@ -36,6 +41,14 @@ object WdDecide {
         reason == ERROR && intento == 0 -> Paso.Reintentar(ERROR_RETRY_MS, true)
         else -> Paso.Fallar(codigoFallo)
     }
+}
+
+/** F-31: un montaje tiene UN desenlace (grupo creado, fallo o tope): lo que llegue después no contesta otra vez ni toca el turno. PURA (WdDecideTest). */
+class WdDesenlace {
+    private val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
+    /** true solo para el primero que llega. */
+    fun cerrar(): Boolean = hecho.compareAndSet(false, true)
+    val cerrado: Boolean get() = hecho.get()
 }
 
 /**

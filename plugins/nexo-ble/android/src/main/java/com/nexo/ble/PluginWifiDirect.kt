@@ -188,7 +188,8 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         remLog("WARN", "WIFI_DIRECT", "No se monta el grupo para $transferId: Wi-Fi Direct ocupado con ${wdTurno.quien()}")
         call.reject("Wi-Fi Direct ocupado", "WD_BUSY"); return
     }
-    fun ko(msg: String, code: String) { wdTurno.soltar("in", transferId); call.reject(msg, code) }
+    val fin = WdDesenlace()   // F-31: grupo creado, fallo o tope (abajo): solo cuenta el primero
+    fun ko(msg: String, code: String) { if (!fin.cerrar()) return; wdTurno.soltar("in", transferId); call.reject(msg, code) }
     val tHost0 = System.currentTimeMillis()   // 3258: cuánto tarda en montarse el grupo (con sus reintentos)
     val apStart = wdApMhz()
     val failReasons = StringBuilder()
@@ -199,11 +200,14 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     // 06-12 (hallazgo 6): reintentos según el motivo (WdDecide: solo «ocupado» se reintenta; «no soportado» falla al momento)
     var start: (Int) -> Unit = { _ -> }
     fun create(attempt: Int) {
+        if (fin.cerrado) return
         val m = p2pManager
         val ch = p2pChannel
         if (m == null || ch == null) { ko("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return }
         m.createGroup(ch, cfg, object : WifiP2pManager.ActionListener {
             override fun onSuccess() {
+                // F-31: el grupo llegó tarde (ya se contestó con el tope): se baja, salvo que Wi-Fi Direct ya sea de otra transferencia
+                if (fin.cerrado) { if (wdTurno.quien() == null) wdTearDown(); return }
                 try {
                     try { wdServer?.close() } catch (e: Exception) {}
                     val server = java.net.ServerSocket(0)
@@ -211,6 +215,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
                     wdServer = server
                     wdServerFor = transferId
                     remLog("INFO", "WIFI_DIRECT", "Grupo creado para $transferId, puerto ${server.localPort}")
+                    fin.cerrar()
                     call.resolve(JSObject().put("ssid", name).put("passphrase", pass).put("port", server.localPort)
                         .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart))
                     // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
@@ -251,7 +256,8 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     start = { attempt ->
         val m = p2pManager
         val ch = p2pChannel
-        if (m == null || ch == null) ko("Wi-Fi Direct no disponible", "WD_UNAVAILABLE")
+        if (fin.cerrado) { /* F-31: ya venció */ }
+        else if (m == null || ch == null) ko("Wi-Fi Direct no disponible", "WD_UNAVAILABLE")
         else m.requestGroupInfo(ch) { g ->
             if (g == null) create(attempt)
             else {
@@ -264,6 +270,14 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         }
     }
     mainHandler.post { start(0) }
+    // F-31: si Android no contesta, se dice (antes quien envía esperaba 25 s sin motivo y este teléfono se quedaba con el turno cogido)
+    mainHandler.postDelayed({
+        if (!fin.cerrado) {
+            remLog("WARN", "WIFI_DIRECT", "El grupo para $transferId no se montó en ${WdDecide.HOST_WATCH_MS / 1000} s: se avisa a quien envía")
+            wdTearDown()
+            ko("no se montó el grupo a tiempo", "WD_HOST_TIMEOUT")
+        }
+    }, WdDecide.HOST_WATCH_MS)
 }
 
 // Auditoría 23-11 (T-L1, T-F8, T-E1; PayloadNet): conexiones en bucle hasta la buena (id + token + EXACTAMENTE el tamaño de la
