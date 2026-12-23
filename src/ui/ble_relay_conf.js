@@ -54,3 +54,4 @@ export var DEFAULT_HOP_BPS = 4400;       // velocidad útil medida en los teléf
 // contacto) se siguen como mucho ANON_MAX, los de mejor señal (al pasarlo se deja en ANON_KEEP); los viejos se limpian cada ANON_SWEEP_MS,
 // no con cada aviso. Los contactos van aparte y sin tope. PORQUÉ: en un evento pasan miles de direcciones y cada aviso recorría todas.
 export var ANON_MAX = 120, ANON_KEEP = 100, ANON_SWEEP_MS = 5000;
+export var PASO_AJENAS_H = 120; // F-120: búsquedas de otros que se pasan por hora a desconocidos (enlaces de paso)

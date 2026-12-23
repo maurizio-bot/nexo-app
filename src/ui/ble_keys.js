@@ -412,7 +412,8 @@ export const BLE_KEY_METHODS = {
 
   hopSeals(deviceId) {
     var nx = _vNx(deviceId) || this._macToNexoId.get(_normMac(deviceId));
-    return !!nx && this._sxHops.has(_normId(nx));
+    if (!nx) return !!(this.relay && this.relay.esPaso && this.relay.esPaso(deviceId)); // F-120
+    return this._sxHops.has(_normId(nx));
   },
 
   _sealKeyFor(nexoId) {

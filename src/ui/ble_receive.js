@@ -157,12 +157,14 @@ export const BLE_RECEIVE_METHODS = {
       if (ps && ps.type === 'sx' && _normId(ps.to) === _normId(self.localNexoId)) {
         // v6.12.0: el puente que lo trajo espera confirmación de este salto (no ve qué hay dentro: puede ser una
         // confirmación o un kx, que no se confirman por su id); sin ella lo guardaba y reintentaba sin fin
+        if (Number(ps.hp) > 0 && self.relay && self.relay.pasoMarca) self.relay.pasoMarca(data.deviceId); // F-120
         if (Number(ps.hp) > 0 && ps.msgId && self.relay) self.relay._sendCustody(data.deviceId, ps.msgId);
         if (Number(ps.hp) > 0) self._creditBridge(data.deviceId, ''); // 3323
         return e2eOpenAnon(ps.c).then(function(inner) {
           var ip = null;
           try { ip = JSON.parse(inner); } catch (e) {}
           if (!ip || typeof ip !== 'object') return null;
+          if (Number(ps.hp) > 0 && self.relay && self.relay.pasoLlega) self.relay.pasoLlega(data.deviceId, ip.msgId, ps.msgId); // F-120
           if (Number(ps.hp) > 0) ip.hp = Number(ps.hp); // saltos del sobre (la confirmación vuelve por las rutas)
           var txt = JSON.stringify(ip);
           return self._prePayload(Object.assign({}, data, { content: txt, data: txt, sealed: true }));
@@ -199,7 +201,7 @@ export const BLE_RECEIVE_METHODS = {
     var p;
     try { p = JSON.parse(raw); } catch (e) { return Promise.resolve(data); }
     // Jump: rutas, custodia y paquetes de paso hacia otro teléfono
-    if (jump && p && /^r[tqp]$/.test(p.type || '') && /^nx[0-9a-z]{8}$/i.test(p.from || '')) self._kickPeer(data.deviceId, p.from);
+    if (jump && p && /^r[tqp]$/.test(p.type || '') && /^nx[0-9a-z]{8}$/i.test(p.from || '') && p.pa !== 1 && !(self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId))) self._kickPeer(data.deviceId, p.from); // F-120: un nombre de paso no dice de quién es el enlace
     if (jump && self.relay && self.relay.intercept(p, raw, data.deviceId)) return Promise.resolve(null);
     var viaRelay = !!(p && p.to && Number(p.hp) > 0);
     // 3323 (reciprocidad del puente): un paquete para mí que llegó con saltos por el enlace de otro NEXO = ese NEXO me hizo de puente
@@ -216,6 +218,15 @@ export const BLE_RECEIVE_METHODS = {
         if (p.from) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
         if (p.rq) self._sendKxRouted(p.from, false);
         return kxR.then(function() { return null; }, function() { return null; });
+      }
+      // F-120: por un enlace de paso, un desconocido (una versión anterior) dice quién es sin que nadie se lo pregunte: el enlace sigue siendo de
+      // paso y no se le contesta quién soy. Un contacto, o quien pregunta con «Agregar» abierto (id), como siempre; con el mío abierto, también
+      if (self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId)) {
+        if ((p.rq && p.id) || _isBLEContact(p.from) || Date.now() < (self._visibleUntil || 0)) self.relay.pasoAbre(data.deviceId);
+        else {
+          if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') self._noteKxPeer(data.deviceId, p);
+          return Promise.resolve(null);
+        }
       }
       // Seguridad 07-12 (punto 1): la clave del kx, con su firma comprobada (proponer un cambio de clave exige un kx firmado y reciente)
       var kxKey0 = /^nx[0-9a-z]{8}$/i.test(p.from || '') ? self._contactKey(p.from) : null; // S4: la clave que YA tenía (antes de este kx)
@@ -374,7 +385,7 @@ export const BLE_RECEIVE_METHODS = {
             // Ronda 2768 (seguridad): el primer trozo sin cifrar de un texto largo o un archivo que dice ser de un
             // contacto lo escribió otro (se descarta al juntarse): no apunta esta conexión como suya
             var plainChunk = (p0.t === 'c' || p0.t === 'f') && typeof p0.d === 'string' && !/^E[12]:/.test(p0.d) && self._isKnownSender(from0);
-            if (!passing && !plainChunk && /^nx[0-9a-z]{8}$/i.test(from0)) self._kickPeer(deviceId, from0);
+            if (!passing && !plainChunk && /^nx[0-9a-z]{8}$/i.test(from0) && !(self.relay && self.relay.esPaso && self.relay.esPaso(deviceId))) self._kickPeer(deviceId, from0);
           }
         } catch (kickErr) {}
         var source = data.source || 'unknown';

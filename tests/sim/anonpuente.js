@@ -97,7 +97,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const nm = (x) => String(x || '').replace(/[:-]/g, '').toLowerCase();
   const recibio = (en, de) => air[en].filter((x) => [nm(nat[de].address), nm(nat[de].initAddress)].includes(nm(x.from))).map((x) => x.t).join('');
   const pk = (n) => { const o = P[n === 'A' ? 'C' : n === 'C' ? 'A' : 'D'].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
-  const dice = (en, de, que) => { const t = recibio(en, de).toLowerCase(); return que.filter((q) => q && t.includes(String(q).toLowerCase())); };
+  // Quien contesta «llego a X» a una búsqueda repite el destino que le preguntaron; lo que no puede es decir que X es él (0 saltos)
+  const sinDst = (t) => t.replace(/("type":"rp","id":"[^"]*","from":"[^"]*"),"dst":"[^"]*"(,"hops":[1-9])/g, '$1$2');
+  const dice = (en, de, que) => { const t = sinDst(recibio(en, de)).toLowerCase(); return que.filter((q) => q && t.includes(String(q).toLowerCase())); };
+  const tipos = (en, de) => air[en].filter((x) => [nm(nat[de].address), nm(nat[de].initAddress)].includes(nm(x.from)) && quien(de).some((q) => q && sinDst(x.t).toLowerCase().includes(q.toLowerCase()))).map((x) => x.t.slice(0, 160)).slice(0, 4).join(' || ');
   const quien = (n) => [id(n), pk(n).slice(0, 24)];
   ok('D5_sin_pendientes_nada', !/"type":"(kx|rq|rt)"/.test(recibio('B', 'A')), recibio('B', 'A').slice(0, 300));
   await openChatWith(P.A, 'C'); await sendText(P.A, 'SECRETO-corto');
@@ -113,10 +116,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   await sleep(1500);
   r.oido_B_de_A = recibio('B', 'A').length; ok('D3_se_oyo', r.oido_B_de_A > 100);
   // De ida, A no dice quién es (de vuelta A es el destino: su NEXO ID va en el sobre de C, no en lo que manda A)
-  ok('D3_A_no_dice_quien_es', dice('B', 'A', quien('A')).length === 0, dice('B', 'A', quien('A')).join() + ' ' + recibio('B', 'A').slice(0, 400));
+  ok('D3_A_no_dice_quien_es', dice('B', 'A', quien('A')).length === 0, tipos('B', 'A'));
   if (!viejo) {
-    ok('D3_C_no_dice_quien_es', dice('B', 'C', quien('C')).length === 0, dice('B', 'C', quien('C')).join() + ' ' + recibio('B', 'C').slice(0, 400));
-    ok('D3_B_no_dice_quien_es', dice('A', 'B', quien('B')).length + dice('C', 'B', quien('B')).length === 0, recibio('A', 'B').slice(0, 300) + ' | ' + recibio('C', 'B').slice(0, 300));
+    ok('D3_C_no_dice_quien_es', dice('B', 'C', quien('C')).length === 0, tipos('B', 'C'));
+    ok('D3_B_no_dice_quien_es', dice('A', 'B', quien('B')).length + dice('C', 'B', quien('B')).length === 0, tipos('A', 'B') + ' | ' + tipos('C', 'B'));
     r.escaneo_B = kxs.filter((t) => /"type":"rq"/.test(t)).length;
   }
   r.registro_A = logs.filter((l) => /\[A\]/.test(l) && /\[JUMP\]|an[oó]nimo|se le pregunta|de paso|Buscando camino|sin uso/i.test(l)).slice(-12).map((l) => l.slice(0, 150));
