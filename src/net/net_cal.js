@@ -1,6 +1,6 @@
 import { Calendario, CAL } from '../core/ruta/calendario.js';
 import { _relayHost, _nid } from './net_link_shared.js';
-import { sinAcuseVencido } from '../core/late_ts.js';
+import { sinAcuseVencido, VENCE_MS } from '../core/late_ts.js';
 // Fase 1b (29-11, contrato B.4 y D.3 1b): EL CALENDARIO MANDA EN LO QUE SALE POR INTERNET. Métodos de NetLink (se unen a la clase).
 //
 // PORQUÉ (auditoría 28-11 §4 y caso 23:33 del 27-11: 2 textos pendientes y volver a la app 8 veces = ~70 sobres; los relés contestaban
@@ -227,7 +227,14 @@ export const netCal = {
     var self = this, r = this._cal().get(k), x = this._calX.get(k);
     if (!r || !x || typeof x.p !== 'string') return;   // sin el paquete (muy largo o de antes de reiniciar): lo sube quien lo tenga pendiente
     var o = sinToque ? { solo: true, noWake: true } : { solo: true }; if (causa) o.calCausa = causa; // 02-12: la causa, para la cuenta del diagnóstico
-    setTimeout(function() { try { self.send(r.nx, x.p, o).catch(function() {}); } catch (e) {} }, 50);
+    var sube = function() { setTimeout(function() { try { self.send(r.nx, x.p, o).catch(function() {}); } catch (e) {} }, 50); };
+    // F-80b (regla 6): sea cual sea la causa, un texto 1 a 1 con ✓ hace más de 3 días y sin ✓✓ no se sube más (lo oculto y las copias de grupo, sí)
+    var id = k.slice(k.indexOf('|') + 1), w = Number((/^msg_?(\d{13})/.exec(id) || [])[1]) || 0, vl = typeof window !== 'undefined' && window && window.vaultLoadMessages;
+    if (!w || Date.now() - w <= VENCE_MS || typeof vl !== 'function') return sube();
+    Promise.resolve(vl(r.nx)).then(function(l) {
+      if (!sinAcuseVencido((l || []).find(function(m) { return m && (m.msgId || m.messageId) === id; }))) return sube();
+      self._cal().m.delete(k); self._calX.delete(k); self._calSave();
+    }).catch(sube);
   },
   // F3 (contrato §F/§G): lo GUARDADO sin ✓✓ se comprueba pidiéndolo por id a los relés que él lee (10 min, 1 h, 6 h). Si ninguno lo
   // tiene, el relé lo perdió: sale otra vez. Lo llama el latido (tick); una comprobación a la vez.

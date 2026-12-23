@@ -216,7 +216,7 @@ export const ackSync = Object.assign({
       var sess = { n: n, role: 'A', dev: deviceId, floor: floor, at: Date.now(), months: null, inBuf: {}, x: x, sc: {}, ex: ex, sc0: ex ? sc0 : null };
       // S3: los grupos en común se comparan aparte (aunque el 1 a 1 esté igual)
       if (x >= SYNC_X) self._syncGroupsStart(deviceId, nx, sess);
-      if (S.z === srMsg.z) { console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + (ex ? ', sin contar ' + sc0.l.length + ' que ninguno puede mandar' : '') + ')'); // i18n-ok: registro
+      if (S.z === srMsg.z) { self._apFin(nx); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + (ex ? ', sin contar ' + sc0.l.length + ' que ninguno puede mandar' : '') + ')'); // i18n-ok: registro
         self._syncHasIt(nx, S.items, deviceId); if (!ex) self._syncDifNota(nx, null); self._syncPullDone(nx, true); return; }
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses'); self._apMedias(nx);
@@ -311,7 +311,7 @@ export const ackSync = Object.assign({
         if (!days.length) { if (!c) { sess.done = true; self._apFin(nx); } return; }
         st.days = days;
         // F-80b (regla 4): cuánto texto puedo recuperar todavía en esta apertura; el otro no me manda más que eso
-        return self._cupoToma(st).then(function(q) { return self._syncSendIds(deviceId, nx, sess, S, 0, st, c, { mx: q }); });
+        return self._cupoToma(st, nx).then(function(q) { return self._syncSendIds(deviceId, nx, sess, S, 0, st, c, { mx: q }); });
       }
       if (s === 'i') {
         // por partes: se juntan hasta tenerlas todas (k/t; sin ellos, hasta la última e:1)

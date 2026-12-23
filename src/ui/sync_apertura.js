@@ -67,8 +67,8 @@ export const syncApertura = {
     if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) con ✓ y sin ✓✓ de más de 3 días: se ven como no enviados y ya no se reintentan solos'); // i18n-ok: registro
   },
   // La persona deslizó en este chat: se compara ya (o en cuanto tenga camino), con su propio cupo
-  apManual(nexoId, hayCamino) { delete this._apEstado().por[_nid(nexoId)]; if (hayCamino) this._apPide(nexoId); this._cupoPon(CUPO); },
-  _apPide(nexoId) { var p = this._apEstado().por, nx = _nid(nexoId), e = p[nx] || (p[nx] = { n: 0 }); e.n++; e.at = Date.now(); },
+  apManual(nexoId, hayCamino) { delete this._apEstado().por[_nid(nexoId)]; if (hayCamino) this._apPide(nexoId); this._cupoPool(nexoId); this._cupoDe[_nid(nexoId)] = { queda: CUPO, cola: null }; },
+  _apPide(nexoId) { var p = this._apEstado().por, nx = _nid(nexoId), e = p[nx] || (p[nx] = { n: 0 }); e.n++; e.at = Date.now(); if (e.medias) e.medias = e.at; },
   _apHecha(nexoId) { var p = this._apEstado().por, nx = _nid(nexoId), e = p[nx] || (p[nx] = { n: 1, at: Date.now() }); e.ok = 1; },
   /** La comparación automática. → true si salió */
   comparaSiToca(deviceId, nexoId) {
@@ -78,28 +78,24 @@ export const syncApertura = {
     return true;
   },
 
-  // ---- cupo ---- Un contacto a la vez: el que compara lo toma entero y devuelve lo que no se usó
-  // (un cupo nuevo no espera a las comparaciones de antes que se quedaron a medias con el suyo tomado)
-  _cupoPon(n) { this._cupoQueda = n; this._cupoN = (this._cupoN || 0) + 1; this._cupoCola = null; },
-  _cupoToma(sess) {
-    var self = this;
+  // ---- cupo ---- Un contacto a la vez: el que compara lo toma entero y devuelve lo que no se usó. Cada apertura tiene el suyo, con su propia
+  // cola (una comparación cortada de antes no la frena); deslizar en un chat le da otro SOLO a ese chat (no se lo quita a los que esperan)
+  _cupoPon(n) { this._cupoGral = { queda: n, cola: null }; this._cupoDe = {}; },
+  _cupoPool(nexoId) { if (!this._cupoGral) this._cupoPon(CUPO); return this._cupoDe[_nid(nexoId)] || this._cupoGral; },
+  _cupoToma(sess, nexoId) {
     if (sess.toma) return sess.toma;
-    sess.toma = (self._cupoCola || Promise.resolve()).then(function() {
-      if (self._cupoQueda == null) self._cupoPon(CUPO);
-      sess.cupo = self._cupoQueda; sess.cupoN = self._cupoN; self._cupoQueda = 0;
-      return sess.cupo;
-    });
-    self._cupoCola = sess.toma.then(function() {
+    var p = sess.pool = this._cupoPool(nexoId);
+    sess.toma = (p.cola || Promise.resolve()).then(function() { sess.cupo = p.queda; p.queda = 0; return sess.cupo; });
+    p.cola = sess.toma.then(function() {
       return new Promise(function(res) { sess.suelta = res; setTimeout(res, CUPO_ESPERA_MS); });
-    }).then(function() { if (sess.cupoN === self._cupoN) self._cupoQueda += Math.max(0, sess.cupo); sess.vuelto = 1; });
+    }).then(function() { p.queda += Math.max(0, sess.cupo); sess.vuelto = 1; });
     return sess.toma;
   },
   // Gasta del cupo de esa comparación (si ya se devolvió por tardar, de lo que quede)
   _cupoGasta(sess, n) {
     if (!(n > 0)) return;
-    if (!sess.vuelto) { sess.cupo = Math.max(0, (sess.cupo || 0) - n); return; }
     sess.cupo = Math.max(0, (sess.cupo || 0) - n);
-    if (sess.cupoN === this._cupoN) this._cupoQueda = Math.max(0, this._cupoQueda - n);
+    if (sess.vuelto && sess.pool) sess.pool.queda = Math.max(0, sess.pool.queda - n);
   },
 
   // ---- lo que nadie puede cubrir ----

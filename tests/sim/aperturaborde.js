@@ -87,7 +87,7 @@ const MIN = 60000, H = 3600000, DAY = 86400000;
   // B6
   const NC = 'nxccccccc3', K100 = 100 * 1024, nuevo = () => new BleAckSystem({ localNexoId: NA, groups: null, _isMsgInFlight: () => false, _receivedMessageIds: new Set() });
   const con = (p, ms) => Promise.race([p, sleep(ms).then(() => 'espera')]);
-  { const s = nuevo(), x = {}, y = {}; const px = s._cupoToma(x, NB), py = s._cupoToma(y, NC); const a = await con(px, 500), antes = await con(py, 300);
+  { const s = nuevo(), x = {}, y = {}; const a = await con(s._cupoToma(x, NB), 500), py = s._cupoToma(y, NC), antes = await con(py, 300);
     s._cupoGasta(x, 30000); if (x.suelta) x.suelta(); r.B6_datos = [a, antes, await con(py, 500)]; r.B6 = a === K100 && antes === 'espera' && r.B6_datos[2] === K100 - 30000; }
   // B7
   { const s = nuevo(); s.aperturaNueva(true); const x = {}, y = {}, z = {}; await con(s._cupoToma(x, NA), 500); const py = s._cupoToma(y, NB);
