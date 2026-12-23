@@ -144,8 +144,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok.S11_entregados = (await waitFor(() => todos.every((x) => entregado.has(x)), 15000)) !== null; if (!ok.S11_entregados) info.sin_entregar = todos.filter((x) => !entregado.has(x));
 
   // S9: un contacto con una versión anterior no pone ni anuncia la marca nueva
-  const l = B.win.vaultLoadContacts(), c = l.find((x) => String(x.nexoId || x.deviceUUID).toLowerCase() === idA); delete c.sm; B.win.vaultSaveContacts(l); await B.win.bleInterface._pushAckKeys(); await sleep(500);
+  // al reabrirse B, el saludo de A puede volver a decírselo: se quita hasta que su teléfono no lo sabe, y se cierra en ese momento
+  ok.S9_no_lo_sabe = (await waitFor(async () => {
+    const l = B.win.vaultLoadContacts(), c = l.find((x) => String(x.nexoId || x.deviceUUID).toLowerCase() === idA); delete c.sm; B.win.vaultSaveContacts(l); await B.win.bleInterface._pushAckKeys(); return !nB.ackDesde.has(idA) && nB.ackKeys.has(idA);
+  }, 20000)) !== null;
   B.win.close(); nB.destroyActivity(); await sleep(1500);
   id = nuevoId(); { const i0 = id; cambia = (o) => ((o.msgId || o.m) === i0 ? delete o.s2 : false); } manda(id, 'version anterior'); ok.S9_version_anterior = (await waitFor(() => avisos(id).length === 1 && enBuzon(id) === 1, 40000)) !== null;
+  info.s9 = { sabe: !!(nB.ackDesde && nB.ackDesde.has(idA)), vistos: vistos.filter((x) => x === id).length, buzon: enBuzon(id), avisos: avisos(id).length };
   fin();
 })().catch((e) => { console.log('SELLOAVISO ' + JSON.stringify({ prueba: 'selloaviso', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });

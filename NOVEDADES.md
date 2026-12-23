@@ -16,32 +16,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
 - En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
-- En Ajustes → Diagnóstico y ayuda puedes ayudarnos con una prueba técnica: medir tu firma con el dedo. Solo se envían números.
-- Mejoras de seguridad al recibir fotos y textos largos con la app cerrada.
+- En Ajustes → Diagnóstico y ayuda: prueba técnica para medir tu firma con el dedo. Solo se envían números.
+- Más seguridad al recibir fotos y textos largos con la app cerrada.
 </es-419>
 <it-IT>
 - Quando apri la chat con qualcuno vicino e senza internet, i telefoni si preparano a inviare via Wi-Fi: la prima foto o il primo file parte prima.
 - In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
-- In Impostazioni → Diagnostica e aiuto puoi aiutarci con una prova tecnica: misurare la tua firma con il dito. Si inviano solo numeri.
-- Miglioramenti di sicurezza quando ricevi foto e testi lunghi con l'app chiusa.
+- In Impostazioni → Diagnostica e aiuto: prova tecnica per misurare la tua firma con il dito. Si inviano solo numeri.
+- Più sicurezza quando ricevi foto e testi lunghi con l'app chiusa.
 </it-IT>
 <en-US>
 - When you open a chat with someone nearby and there's no internet, the phones get ready to send over Wi-Fi: the first photo or file goes out sooner.
 - In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
-- In Settings → Diagnostics and help you can help us with a technical test: measuring your finger signature. Only numbers are sent.
-- Security improvements when receiving photos and long texts with the app closed.
+- In Settings → Diagnostics and help: a technical test to measure your finger signature. Only numbers are sent.
+- Safer receiving of photos and long texts with the app closed.
 </en-US>
 <pt-BR>
 - Ao abrir o chat com alguém por perto e sem internet, os telefones se preparam para enviar por Wi-Fi: a primeira foto ou arquivo sai antes.
 - Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
-- Em Configurações → Diagnóstico e ajuda você pode nos ajudar com um teste técnico: medir sua assinatura com o dedo. Só números são enviados.
-- Melhorias de segurança ao receber fotos e textos longos com o app fechado.
+- Em Configurações → Diagnóstico e ajuda: teste técnico para medir sua assinatura com o dedo. Só números são enviados.
+- Mais segurança ao receber fotos e textos longos com o app fechado.
 </pt-BR>
 <fr-FR>
-- Quand tu ouvres le chat avec quelqu'un à proximité et sans internet, les téléphones se préparent à envoyer par Wi-Fi : la première photo ou le premier fichier part plus vite.
-- Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
-- Dans Paramètres → Diagnostic et aide, vous pouvez nous aider avec un test technique : mesurer votre signature au doigt. Seuls des chiffres sont envoyés.
-- Améliorations de sécurité à la réception de photos et de longs textes quand l'app est fermée.
+- Quand vous ouvrez le chat avec quelqu'un à proximité et sans internet, les téléphones se préparent à envoyer par Wi-Fi : la première photo part plus vite.
+- Dans un groupe, ce que vous écrivez parvient aussi aux membres hors de vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
+- Dans Paramètres → Diagnostic et aide : test technique pour mesurer votre signature au doigt. Seuls des chiffres sont envoyés.
+- Plus de sécurité à la réception de photos et longs textes, app fermée.
 </fr-FR>
 <!-- /APK -->
 
