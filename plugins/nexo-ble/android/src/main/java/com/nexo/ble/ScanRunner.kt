@@ -26,6 +26,13 @@ object ScanRunner {
         BlePerfil.programa = { ms, r -> handler.postDelayed(r, ms) }
         BlePerfil.cancela = { r -> handler.removeCallbacks(r) }
         BlePerfil.alCambiar { perfilCambio(); BleService.live?.perfilCambio() }
+        // F-40: modo multitud: cambia solo cómo se anuncia (BleService); el escaneo y las conexiones siguen igual
+        Multitud.shared.programa = { ms, r -> handler.postDelayed(r, ms) }
+        Multitud.shared.cancela = { r -> handler.removeCallbacks(r) }
+        Multitud.shared.alCambiar = { nivel, gente ->
+            ctx?.let { NetBgHome.log(it, "[MULTITUD] nivel $nivel (unos $gente Nexbeat cerca)", "INFO") }
+            BleService.live?.perfilCambio()
+        }
     }
     // c1: el reinicio por flanco respeta el cupo de Android (≤ 4 arranques/30 s de TODA la app: nadie más llama a startScan); si no cabe, se aplaza
     private val reinicio by lazy { ReinicioEscaneo({ t -> hub.foto(t).en30 }, { reinicioYa() }, { ms, r -> handler.postDelayed(r, ms) }, { r -> handler.removeCallbacks(r) }, 2_000L, { t -> hub.foto(t).transferencia }) }

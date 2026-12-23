@@ -34,7 +34,18 @@ class Multitud {
         val shared = Multitud()
 
         /** Cómo anunciar: ¿con largo alcance?, y cada cuánto (0 = lo que diga BlePerfil, como siempre). */
-        fun anuncio(nivel: Int, meBuscan: Boolean, agregando: Boolean): Pair<Boolean, Int> = true to 0
+        fun anuncio(nivel: Int, meBuscan: Boolean, agregando: Boolean): Pair<Boolean, Int> =
+            if (nivel <= 0 || meBuscan || agregando) true to 0
+            else false to (when (nivel) { 1 -> 0; 2 -> 500; else -> 1000 })
+        fun nivelDe(n: Int, umbral: IntArray, factor: Double = 1.0): Int = umbral.count { n >= it * factor }
+
+        /** Cuántos hay según dos ventanas seguidas (captura y recaptura, Chapman). Con pocos vistos no se extrapola, y nunca más de 4 veces. */
+        fun cuenta(a: Set<Int>, b: Set<Int>): Int {
+            val max = maxOf(a.size, b.size)
+            if (minOf(a.size, b.size) < 40) return max
+            val dos = b.count { it in a }
+            return ((a.size + 1.0) * (b.size + 1.0) / (dos + 1.0) - 1).toInt().coerceIn(max, max * 4)
+        }
     }
 
     /** Modo concierto encendido: vigilando y listo. */
@@ -45,8 +56,61 @@ class Multitud {
         private set
     @Volatile var epocaS = 900L
     @Volatile var alCambiar: ((Int, Int) -> Unit)? = null
+    /** Android lo pone (el Handler): volver a mirar dentro de `ms`, un solo aviso en cola. */
     @Volatile var programa: ((Long, Runnable) -> Unit)? = null
+    @Volatile var cancela: ((Runnable) -> Unit)? = null
 
-    fun oido(codigo: String, now: Long) { }
-    fun evalua(now: Long) { }
+    private var antes: Set<Int>? = null       // la ventana anterior
+    private var antesDesde = 0L
+    private var ahora = HashSet<Int>()
+    private var desde = 0L
+    private var ultimo = 0L                   // último oído
+    private var oidoMs = 0L                   // búsqueda acumulada en esta ventana
+    private var confirmado = 0L               // la última vez que la cuenta sostuvo el nivel de ahora
+    private var medido = 0L; private var medidoNivel = 0
+    private val vuelve = Runnable { evalua(System.currentTimeMillis()) }
+
+    /** Se oyó el código `codigo` (lo que anuncia un Nexbeat). */
+    fun oido(codigo: String, now: Long) {
+        val cerrada = synchronized(this) {
+            val hueco = now - ultimo
+            if (desde == 0L || hueco < 0 || now - desde > CADUCA_MS) { if (desde == 0L || hueco < 0 || hueco > CADUCA_MS) antes = null; vacia(now) }
+            else if (hueco <= HUECO_MS) oidoMs += hueco
+            ultimo = now
+            val c = now - desde >= (if (concierto) VENTANA_CONCIERTO_MS else VENTANA_MS) && oidoMs >= OIDO_MS
+            if (c) cierra(now)
+            if (ahora.size < TOPE) ahora.add(codigo.hashCode())
+            c
+        }
+        if (cerrada) evalua(now)
+    }
+    private fun vacia(now: Long) { ahora = HashSet(); desde = now; oidoMs = 0L }
+    private fun cierra(now: Long) {
+        val a = antes; val ini = antesDesde
+        if (a != null && !cambioDeCodigo(ini, now)) {
+            gente = cuenta(a, ahora)
+            medido = now
+            val u = if (concierto) UMBRAL_CONCIERTO else UMBRAL
+            medidoNivel = maxOf(nivelDe(gente, u), minOf(nivel, nivelDe(gente, u, 0.7)))
+        }
+        antes = ahora; antesDesde = desde; vacia(now)
+    }
+    /** ¿Cambiaron los códigos (cada `epocaS`, todos a la vez) entre `ini` y `fin`? */
+    private fun cambioDeCodigo(ini: Long, fin: Long): Boolean {
+        val e = epocaS.coerceAtLeast(1L) * 1000
+        return (ini - MARGEN_CODIGO_MS) / e != (fin + MARGEN_CODIGO_MS) / e
+    }
+
+    /** Sube ya; baja si en BAJA_MS nada sostuvo el nivel (al que diga la última cuenta; sin cuenta reciente, a normal). */
+    fun evalua(now: Long) {
+        val cambio = synchronized(this) {
+            val era = nivel
+            if (medido != 0L && medidoNivel >= nivel && medido > confirmado) { nivel = medidoNivel; confirmado = medido }
+            else if (nivel > 0 && now - confirmado >= BAJA_MS) { nivel = if (now - medido < BAJA_MS) minOf(nivel, medidoNivel) else 0; confirmado = now }
+            if (nivel != era) nivel to gente else null
+        }
+        cancela?.invoke(vuelve)
+        if (nivel > 0) programa?.invoke((confirmado + BAJA_MS - now).coerceAtLeast(1_000L), vuelve)
+        if (cambio != null) try { alCambiar?.invoke(cambio.first, cambio.second) } catch (e: Throwable) { }
+    }
 }
