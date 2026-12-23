@@ -163,6 +163,8 @@ function _resend(nx, need, since, reply) {
         return typeof window.vaultBigxOutDrop === 'function' ? window.vaultBigxOutDrop(id) : null;
       }).catch(function() {}).then(function() { return typeof window.vaultPatchMessage === 'function' ? window.vaultPatchMessage(nx, id, { status: 'pending' }) : null; }).catch(function() {});
     });
+    // F-82: y lo demás que quedó a medias para él (el HD de un vídeo, el respaldo): sellado con la sesión retirada, no lo abriría
+    if (typeof window.vaultBigxOutDropDe === 'function') jobs.push(window.vaultBigxOutDropDe(nx).catch(function() {}));
     return Promise.all(jobs).then(function() {
       if (bi && bi._resendBackoff) bi._resendBackoff.delete(nx);
       // Paso 5: reenviar (cifra otra vez desde lo guardado: ya con la sesión nueva)

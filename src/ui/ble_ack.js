@@ -384,7 +384,7 @@ export class BleAckSystem {
       var netR = _isNetDevice(deviceId) ? deviceId : ((bestR && _isNetDevice(bestR)) ? bestR : null);
       if (netR) {
         return self._preparingFor(fileId, window.vaultBigxOutGet(fileId).then(function(x) {
-          if (!x) {
+          if (!x || (x.rec.cid && cidR && _normId(x.rec.cid) !== _normId(cidR))) { // F-82: va sellado para SU destinatario: a otro, nunca
             if (base64Data) return self.sendFile(deviceId, fileId, base64Data, Object.assign({}, meta || {}, { _noBigx: true }));
             throw Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' });
           }

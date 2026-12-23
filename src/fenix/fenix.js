@@ -816,8 +816,8 @@ export class Fenix {
     var payload = { v: 1, k: 'seg', o: self.me(), id: g.id, ts: g.ts, blob: blob, bh: g.bh };
     if (g.med) payload.med = 1;
     try {
-      await self.ble.ackSystem.sendFile(dev, 'fxs_' + g.id + '_' + _hex(_rand(2)), _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (g.holders[nx]) { g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
+      await self.ble.ackSystem.sendFile(dev, await self._idEnvio(nx, g), _jsonB64(payload), { type: 'fenix', fx: 'put' });
+      if (g.holders[nx]) { delete g.holders[nx].fid; g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();

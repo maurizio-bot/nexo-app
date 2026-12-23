@@ -1,6 +1,7 @@
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { _isBLEContact } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { rxTandaListo } from './rx_disco.js'; // F-37
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
@@ -319,7 +320,7 @@ export const ackIncoming = {
     }
     var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
     (rec.blocks || []).forEach(function(k) {
-      var s0 = k * BIGX_BLOCK, e0 = Math.min(total, s0 + BIGX_BLOCK);
+      var s0 = k * _bigxBlk(msgId), e0 = Math.min(total, s0 + _bigxBlk(msgId));
       for (var i = s0; i < e0; i++) { if (!buf.chunks.has(i)) { buf.chunks.set(i, null); buf.received++; if (typeof buf.maxIdx !== 'number' || i > buf.maxIdx) buf.maxIdx = i; } }
       buf.diskBlocks.add(k);
     });
@@ -338,14 +339,16 @@ export const ackIncoming = {
   },
   // Guarda en el teléfono el bloque de idx si ya está completo (y libera esa memoria: queda como «en el teléfono»)
   _bigxMaybeSave(deviceId, msgId, buf, idx) {
-    if (!buf || buf.isChat || buf.pre || buf.total < BIGX_MIN_CHUNKS || !_isNetDevice(deviceId) || !_bigxUserId(msgId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
+    var self = this;
+    if (!buf || buf.isChat || buf.pre || buf.total < _bigxMinChunks(msgId) || !_isNetDevice(deviceId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
     if (typeof window === 'undefined' || typeof window.vaultBigxInPutBlock !== 'function') return;
-    var k = Math.floor(idx / BIGX_BLOCK);
+    if (/^fxs_/.test(msgId) && !_isBLEContact(_normId(self._resolveNexoId(deviceId)))) return; // F-82: el respaldo de quien no es contacto no se guarda (fenix.onFile): tampoco a medias
+    var k = Math.floor(idx / _bigxBlk(msgId));
     buf.diskBlocks = buf.diskBlocks || new Set(); buf._bigxSaving = buf._bigxSaving || new Set();
     if (buf.diskBlocks.has(k) || buf._bigxSaving.has(k)) return;
-    var arr = _bigxFullBlock(buf.chunks, k, buf.total);
+    var arr = _bigxFullBlock(buf.chunks, k, buf.total, _bigxBlk(msgId));
     if (!arr) return;
-    var self = this, s0 = k * BIGX_BLOCK, e0 = s0 + BIGX_BLOCK;
+    var s0 = k * _bigxBlk(msgId), e0 = s0 + _bigxBlk(msgId);
     buf.bigx = true; buf._bigxSaving.add(k);
     window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: buf.meta && buf.meta.fr }).then(function(ok) {
       buf._bigxSaving.delete(k);
@@ -362,12 +365,12 @@ export const ackIncoming = {
     var self = this;
     buf._loading = true;
     var ks = [], bad = [];   // los bloques que están solo en el teléfono (trozos con valor null)
-    for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / BIGX_BLOCK); if (ks.indexOf(kq) < 0) ks.push(kq); } }
+    for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / _bigxBlk(msgId)); if (ks.indexOf(kq) < 0) ks.push(kq); } }
     var step = function(i) {
       if (i >= ks.length) return Promise.resolve();
       var k = ks[i];
       return Promise.resolve(window.vaultBigxInGetBlock(msgId, k)).then(function(arr) {
-        var s0 = k * BIGX_BLOCK, e0 = Math.min(buf.total, s0 + BIGX_BLOCK);
+        var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
         if (!arr || arr.length !== e0 - s0) bad.push(k);
         else for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) buf.chunks.set(j, arr[j - s0]); }
         return step(i + 1);
@@ -378,7 +381,7 @@ export const ackIncoming = {
       if (bad.length) {
         bad.forEach(function(k) {
           buf.diskBlocks.delete(k);
-          var s0 = k * BIGX_BLOCK, e0 = Math.min(buf.total, s0 + BIGX_BLOCK);
+          var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
           for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
         });
         console.warn('[BleAckSystem] ' + msgId + ': faltan ' + bad.length + ' bloque(s) guardados en el teléfono: se piden de nuevo');

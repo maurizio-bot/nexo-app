@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
@@ -539,6 +539,15 @@ export const ackFiles = {
     var tot = 0; mR.forEach(function(v) { tot += String(v.content || '').length; });
     while (mR.size > 1 && (mR.size > RESUME_OUT_MAX || tot > RESUME_OUT_MAX_CHARS)) { var k0 = mR.keys().next().value; tot -= String((mR.get(k0) || {}).content || '').length; mR.delete(k0); }
   },
+  // F-82: el otro ya lo tiene todo y aun así no lo confirma (dos veces): no puede abrir ESE sellado (p. ej. reinstaló). Lo guardado se tira y
+  // el siguiente intento se sella de nuevo; sin esto se repetiría lo mismo hasta caducar (48 h)
+  _bigxNoAbre(fileId, st, guardado) {
+    if (!guardado || !st || !(st.total > 0) || st.total - st.windowStart > ACK_EVERY) return; // (los últimos pueden quedar sin su confirmación suelta)
+    var m = this._bigxFin || (this._bigxFin = new Map()), n = (m.get(fileId) || 0) + 1;
+    if (n < 2) { m.set(fileId, n); if (m.size > 50) m.delete(m.keys().next().value); return; }
+    m.delete(fileId); console.warn('[BleAckSystem] ' + fileId + ': recibido entero y sin confirmar dos veces: se vuelve a sellar'); // i18n-ok: registro
+    try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {}
+  },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
     // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
@@ -568,7 +577,7 @@ export const ackFiles = {
     if (roff) { stream._roff = roff; stream._ra = rAtt; stream._restart = true; } // rs:1: el otro suelta ya la espera del intento anterior
     self.outgoingStreams.set(fileId, stream);
     // 3007: archivo grande del usuario por internet → se guarda (cifrado) para poder seguir donde iba; se borra al entregarse
-    var bigx = _isNetDevice(deviceId) && base64Data.length >= BIGX_MIN_CHARS && _bigxUserId(fileId) && !(meta && meta.fwd) && typeof window !== 'undefined' && typeof window.vaultBigxOutPut === 'function';
+    var bigx = _isNetDevice(deviceId) && base64Data.length >= _bigxMinChars(fileId) && !(meta && meta.fwd) && typeof window !== 'undefined' && typeof window.vaultBigxOutPut === 'function';
     if (bigx && !finalMeta._bigxResumed) {
       var metaX = Object.assign({}, meta || {}); delete metaX._att; delete metaX._bigxResumed; delete metaX._noBigx;
       try { window.vaultBigxOutPut(fileId, { att: stream.att, cid: self._resolveNexoId(deviceId), meta: metaX }, base64Data).catch(function() {}); } catch (e) {}
@@ -576,7 +585,8 @@ export const ackFiles = {
     stream._promise = stream.start();
     stream._promise.then(function() {
       self.outgoingStreams.delete(fileId);
-      if (bigx || finalMeta._bigxResumed) { try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {} }
+      // F-82: también si se entregó por otro camino (Wi-Fi, Bluetooth): lo guardado para internet ya sobra
+      if (bigx || finalMeta._bigxResumed || (typeof window !== 'undefined' && typeof window.vaultBigxOutHas === 'function' && window.vaultBigxOutHas(fileId))) { try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {} }
       if (self._resumeOut) self._resumeOut.delete(fileId); // G6: entregado: nada que seguir
       console.log('[BleAckSystem] sendFile OK fileId=' + fileId);
       if (_isNetDevice(deviceId)) { try { self._grandeLimpiar(self._resolveNexoId(deviceId)); } catch (e) {} } // F14 c3: entregado: ni marca ni temporizador de la espera grande
@@ -584,6 +594,7 @@ export const ackFiles = {
       self._pumpFileQueue();
     }).catch(function(err) {
       self.outgoingStreams.delete(fileId);
+      self._bigxNoAbre(fileId, stream, bigx || finalMeta._bigxResumed); // F-82
       // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, el último) para seguir desde ahí al reenviarlo
       try {
         var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
