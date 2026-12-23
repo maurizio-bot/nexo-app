@@ -5,6 +5,9 @@
 //  T4  recibido entero y sin confirmar dos veces → se tira para volver a sellarlo; una vez, o cortado a medias, se conserva;
 //  T5  lo guardado va sellado para SU destinatario: el mismo id hacia otro contacto NO usa lo guardado.
 //  T6 sesión nueva: se corta lo que va en curso para él y se olvida lo de la memoria; T7 tope por contacto a la entrada; T8 repetido sin guardar: no se confirma.
+//  T9 cortado y reenviado sin cerrar la app: lo del disco y lo de la memoria no se mezclan (misma marca = va entero y el otro salta lo que tiene;
+//     otra marca = sigue desde donde iba, con marca nueva), tampoco al cambiar de camino; T10 un contacto no llena él solo lo guardado a la
+//     entrada, lo caducado se suelta al llegar al tope y lo de uno no lo pisa otro; T11 la contestación «ok» no corta lo ya sellado con la nueva.
 // Uso: node bigxtira_unit.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -48,6 +51,30 @@ const { importSrc } = require('./srcmod');
   s.sendFile = P.sendFile.bind(s);
   await s.sendFile('net:' + B, 'msg5_hd', 'E2:claro', {}).catch(() => {}); await s.sendFile('net:' + A, 'msg5_hd', 'E2:claro', {}).catch(() => {});
   r.T5 = sale[0] === 'net:' + B + ' sellado-msg5_hd' && !sale.some((x) => x === 'net:' + A + ' sellado-msg5_hd');
-  const ok = r.T1 && r.T2 && r.T3 && r.T4 && r.T5 && r.T6 && r.T7 && r.T8; r.resultado = ok ? 'OK' : 'FALLO'; if (!ok) r.sale = sale;
+  // T9: _startFileStream y _restartStream de verdad (el flujo es el de verdad; no llega a salir: sin enlace)
+  const y9 = Object.assign(Object.create(P), { ble: { getMtu: () => 0, getBLEContacts: () => [{ nexoId: B, md: 7 }] }, outgoingStreams: new Map(), _resumeOut: new Map(), _resolveNexoId: (d) => String(d).replace('net:', ''), _dispatchStatus() {}, _pumpFileQueue() {} });
+  const sal = 'S'.repeat(40000), m9 = { _att: 'dis', _bigxResumed: true, type: 'file' }, corta = (id, att, meta) => {
+    y9._resumeOut.set(id, { content: sal, att, off: 9000, at: Date.now(), nx: B });
+    y9._startFileStream('net:' + B, id, sal, meta, () => {}, () => {}); const s9 = y9.outgoingStreams.get(id); return s9;
+  };
+  const a9 = corta('msg9000001_hd', 'dis', m9), b9 = corta('msg9000002_hd', 'otr', m9), c9 = corta('msg9000003_hd', 'otr', {});
+  a9._roff = 0; a9.windowStart = 1; if (!a9.chunks.length) a9.chunks = ['S'.repeat(9000)];
+  y9._restartStream(a9, 'msg9000001_hd', 'net:' + B, false, 'prueba'); const d9 = y9.outgoingStreams.get('msg9000001_hd');
+  r.t9 = [a9, b9, c9, d9].map((x) => [x._roff || 0, x._ra || '', x.att, !!x.meta._bigxResumed].join('/'));
+  r.T9 = !a9._ra && a9.att === 'dis' && b9._roff === 9000 && b9._ra === 'otr' && b9.att !== 'dis' && !b9.meta._bigxResumed && c9._roff === 9000 && c9.att !== 'otr' && d9._roff > 0 && d9._ra === 'dis' && d9.att !== 'dis';
+  [a9, b9, c9, d9].forEach((x) => { try { x.abort(); } catch (e) {} });
+  // T10
+  const G = 'x'.repeat(50000000), en = () => JSON.parse(files.get('nexo_bigx_in.json')), pb = (id, de, k) => V.vaultBigxInPutBlock(id, k || 0, [G], { a: 'z', total: 900, from: de }), gua = [];
+  const sf = pl.saveToFile; pl.saveToFile = async (a) => (/block|_b\d|bigx_in_/.test(a.filename) || a.content.length > 1e6 ? (files.set(a.filename, 'x'), { success: true }) : sf(a));
+  for (let i = 0; i < 9; i++) gua.push(await pb('msg800000' + i, A));
+  const otro = await pb('msg8100000', B), pisa = await V.vaultBigxInPutBlock('msg8100000', 0, ['a'], { a: 'y', total: 200, from: A }), sigueB = en().msg8100000.from === B && en().msg8100000.a === 'z';
+  const dn = Date.now; Date.now = () => dn() + 49 * 3600e3; const trasCad = await pb('msg8200000', A); Date.now = dn;
+  r.t10 = { gua: gua.filter(Boolean).length, otro, pisa, sigueB, trasCad }; r.T10 = gua.filter(Boolean).length < 8 && otro && !pisa && sigueB && trasCad;
+  // T11: resync de verdad
+  const R = await importSrc('ui/resync.js'), cor = []; const av = []; win.dispatchEvent = (e) => av.push(e); global.CustomEvent = win.CustomEvent = function (t, o) { this.type = t; this.detail = o && o.detail; };
+  Object.assign(win, { vaultLoadMessages: async () => [], vaultBigxOutDropDe: async (n) => { cor.push(n); return 1; }, bleInterface: { ackSystem: { bigxSesionNueva: async () => {} } } });
+  R.resyncOnAct(A, { st: 'rst', need: [], since: 1 }); await esp(); R.resyncOnAct(A, { st: 'ok', need: ['msg1'] }); await esp();
+  r.T11 = cor.join() === A && av.some((e) => e.type === 'nexo:hd:reanuda' && e.detail.nexoId === A);
+  const ok = r.T9 && r.T10 && r.T11 && r.T1 && r.T2 && r.T3 && r.T4 && r.T5 && r.T6 && r.T7 && r.T8; r.resultado = ok ? 'OK' : 'FALLO'; if (!ok) r.sale = sale;
   console.log('BIGXTIRA ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.log('BIGXTIRA ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });
