@@ -13,7 +13,8 @@
  * segmentos re-cifrados quedan escritos (archivo y su copia); mientras, ninguna llave anterior se suelta (fenix_archivo._fxPodar).
  * Se mezcla en Fenix.prototype (fenix.js) como fenix_rec.js.
  */
-import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
+import { _plugin, _nid, _isNx, _del, _subtle, _rand, _hex, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
+import { vaultBigxOutDrop, vaultBigxOutDropDe } from '../vault/vault_big.js';
 import { fxLeer } from './fenix_archivo.js';
 import { fxDirect } from './fenix_regla.js';
 
@@ -69,6 +70,7 @@ export var fenixPurgaMixin = {
   // Soy su dueño: si era guardián, se da por perdido (se le pedirá 'fd' si vuelve a verse) y la llave ROTA ya; sus segmentos, a otro
   async _purgaDueno(nx) {
     var s = this.state, M = this.msgs, changed = false;
+    vaultBigxOutDropDe(nx).catch(function() {}); // F-82: lo que iba a medias para él
     if (M && M.segs) M.segs.forEach(function(g) { if (g.holders && g.holders[nx]) { delete g.holders[nx]; changed = true; } });
     if (changed) await this._saveMsgs();
     if (!s || !s.nodes || !s.nodes[nx] || (this.roto && this.roto.state)) return;
@@ -78,6 +80,23 @@ export var fenixPurgaMixin = {
     console.warn('[FENIX] Borraste a ' + nx + ', guardián del fragmento ' + nd.idx + ': rehago los pedazos con llave nueva');
     await this._resplit(el, 'guardián borrado');
     await this._saveState();
+  },
+
+  // F-82: el id con que se le manda un segmento a un guardián es el MISMO en cada intento hasta entregarlo, y así sigue donde iba (lo ya
+  // sellado está en el teléfono: no se vuelve a cifrar). Con otro contenido (g.bh) o tras entregarlo, uno nuevo: el de antes ya no vale
+  async _idEnvio(nx, g) {
+    var h = g.holders && g.holders[nx];
+    if (h && h.fid && h.fbh === g.bh) return h.fid;
+    if (h && h.fid) vaultBigxOutDrop(h.fid).catch(function() {});
+    var id = 'fxs_' + g.id + '_' + _hex(_rand(2));
+    if (h) { h.fid = id; h.fbh = g.bh; await this._saveMsgs(); }
+    return id;
+  },
+
+  // F-82: un segmento reenviado IGUAL ya no se puede abrir (repetido): solo se confirma si el de ESE envío quedó guardado aquí
+  tieneEnvio(from, fid) {
+    var m = this.store && this.store.segs && this.store.segs[_nid(from)];
+    return !!m && Object.keys(m).some(function(id) { return m[id] && m[id].f === String(fid); });
   },
 
   // P-18: segmentos de mensajes de épocas anteriores → llave vigente. true si ya no queda ninguno pendiente

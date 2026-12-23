@@ -679,6 +679,7 @@ export default {
   envio_now: "Coba sekarang",
   envio_fail_file: "Gagal: file sudah tidak ada di ponsel",
   envio_fail_24h: "Gagal terkirim dalam 24 jam",
+  envio_fail_3d: "Gagal terkirim dalam 3 hari",
   envio_dead_aria: "Gagal mengirim; ketuk untuk melihat",
   once_note: "Lihat sekali: terhapus setelah dibuka dan memblokir tangkapan layar, tapi tidak bisa mencegah orang memotretnya dengan ponsel lain.",
   chat_unreadable: "Riwayat obrolan ini belum bisa dibaca. Tidak ada yang dihapus: akan dicoba lagi secara otomatis.",

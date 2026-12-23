@@ -1,8 +1,8 @@
 // F-GRANDE (decisión del dueño): el aviso «Es grande: saldrá cuando abras Nexbeat, no con la app cerrada» sale SOLO al mandar el
-// mensaje (una vez por mensaje), nunca al abrir la app por algo escrito antes; y un texto largo pendiente de MÁS de 24 h desde que se
+// mensaje (una vez por mensaje), nunca al abrir la app por algo escrito antes; y un texto largo pendiente de MÁS de 3 días (F-80b, regla 6; antes 24 h) desde que se
 // escribió (hora del msgId, F-11c) no se REANUDA solo desde su transferencia guardada: queda con la ✕ («No entregado» + «Intentar ya»).
 // Camino real: A y B se conocen en persona por Bluetooth; A no tiene internet en toda la prueba (solo Bluetooth).
-//  1) A escribe VIEJO (texto largo de 9 000 caracteres, con su reloj 25 h atrás solo al escribirlo: como si llevara 25 h en cola) y B
+//  1) A escribe VIEJO (texto largo de 9 000 caracteres, con su reloj 73 h atrás solo al escribirlo: como si llevara 73 h en cola) y B
 //     se va de alcance justo cuando empieza a salir («[ChatStream] START»): queda la transferencia saliente guardada.
 //  2) Sin camino hacia B, A manda CORTO y GRANDE (> 12 000 caracteres, de ahora) con el chat de B abierto:
 //     G2  sale exactamente 1 aviso; ocultar y volver a mostrar la app (la bandeja se pone al día) no lo repite.
@@ -93,7 +93,7 @@ async function addFound(p, name) {
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; } catch (e) {} await sleep(200); } return null; }
 const TAG = 'GRANDE';
 const LOGF = path.join(__dirname, 'last_logs_grande.txt');
-const HORAS25 = 25 * 3600 * 1000;
+const HORAS73 = 73 * 3600 * 1000;
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag('p=' + p.name + '_')); }
 // Ocultar la app y volver: dispara la puesta al día de la bandeja («la app se oculta»); se espera a que esa vuelta TERMINE (hecho)
@@ -135,13 +135,13 @@ async function ocultarYVolver(p) {
   sendText(B, 'hola A'); await sleep(2000);
   offline(A); await sleep(1500); // A solo tiene Bluetooth en toda la prueba
 
-  // ===== 1) VIEJO: texto largo escrito «hace 25 h»; B se va de alcance en cuanto empieza a salir → transferencia guardada =====
-  const VIEJO = 'VIEJO de hace 25 horas ' + 'abcdefghij'.repeat(900);   // 9 023 caracteres: va por ChatStream y NO es «grande» para el aviso
+  // ===== 1) VIEJO: texto largo escrito «hace 73 h»; B se va de alcance en cuanto empieza a salir → transferencia guardada =====
+  const VIEJO = 'VIEJO de hace 73 horas ' + 'abcdefghij'.repeat(900);   // 9 023 caracteres: va por ChatStream y NO es «grande» para el aviso
   const CORTO = 'CORTO de ahora';
   const GRANDE = 'GRANDE de ahora ' + 'klmnopqrst'.repeat(1250);        // 12 516 caracteres: «grande» (> 12 000)
   alVerStart = () => radio.block(A.native, B.native);
   const realNow = A.win.Date.now;
-  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS25; };
+  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS73; };
   try { sendText(A, VIEJO); } finally { A.win.Date.now = realNow; }
   r.v_empieza_y_B_se_va_s = await waitFor(() => alVerStart === null && !A.win.bleInterface._bleReadyFor(idB), 30000);
   alVerStart = null;
@@ -149,7 +149,7 @@ async function ocultarYVolver(p) {
   const mV = await enA(VIEJO);
   const idV = mV && (mV.msgId || mV.messageId || mV.id);
   r.v_id = idV || null;
-  r.v_id_de_hace_25h = !!idV && /^msg_?\d{13}/.test(idV) && Date.now() - Number(/^msg_?(\d{13})/.exec(idV)[1]) > 24 * 3600 * 1000;
+  r.v_id_de_hace_73h = !!idV && /^msg_?\d{13}/.test(idV) && Date.now() - Number(/^msg_?(\d{13})/.exec(idV)[1]) > 72 * 3600 * 1000;
   const txV = async () => ((await A.win.vaultGetPendingOutgoingTransfers(idB)) || []).filter((t) => t.transferId === idV).length;
   r.v_transferencia_guardada_s = await waitFor(async () => (await txV()) === 1, 15000);
   await sleep(2000);
@@ -188,10 +188,10 @@ async function ocultarYVolver(p) {
   r.g1_sincronia_corrio = r.g1_vuelta_al_arrancar_s !== null && r.g1_vuelta_al_ocultar_s !== null;
   r.G1_sin_aviso_al_arrancar = r.g1_grande_sigue_pendiente && r.g1_sincronia_corrio && r.g1_avisos === 0;
 
-  // ===== 4) G3: B vuelve a estar cerca; lo de hoy sale solo, VIEJO (25 h) no se reanuda =====
+  // ===== 4) G3: B vuelve a estar cerca; lo de hoy sale solo, VIEJO (73 h) no se reanuda =====
   await openChatWith(A, ['B', 'A']); await sleep(1000);
   const bubblesA = () => Array.from(A.win.document.querySelectorAll('#messages-container .message:not(.progress-placeholder)'));
-  const bA = () => bubblesA().find((m) => m.textContent.indexOf('VIEJO de hace 25 horas') >= 0) || null;
+  const bA = () => bubblesA().find((m) => m.textContent.indexOf('VIEJO de hace 73 horas') >= 0) || null;
   const cruz = () => !!(bA() && bA().classList.contains('nx-env-dead'));
   r.g3_cruz_antes_del_enlace = cruz();
   r.g3_transferencia_sigue_guardada = (await txV()) === 1;
@@ -206,7 +206,7 @@ async function ocultarYVolver(p) {
   r.g3_resume_logs = logs.slice(L2).filter((l) => l.indexOf('[A]') >= 0 && l.indexOf('[BleAckSystem] Resume:') >= 0).length;
   r.g3_viejo_llego_solo_a_B = !!(await enB(VIEJO));
   r.g3_cruz_despues = cruz();
-  r.G3_viejo_no_se_reanuda = r.v_id_de_hace_25h && r.v_transferencia_guardada_s !== null && r.v_no_llego_a_B && r.g3_bt_de_nuevo_s !== null && r.g3_corto_llega_s !== null && r.g3_grande_llega_s !== null &&
+  r.G3_viejo_no_se_reanuda = r.v_id_de_hace_73h && r.v_transferencia_guardada_s !== null && r.v_no_llego_a_B && r.g3_bt_de_nuevo_s !== null && r.g3_corto_llega_s !== null && r.g3_grande_llega_s !== null &&
     r.g3_starts_de_viejo === 0 && !r.g3_viejo_llego_solo_a_B && r.g3_cruz_antes_del_enlace && r.g3_cruz_despues;
 
   // ===== G3_intentar_ya: al tocar la ✕ y «Intentar ya», VIEJO sale y llega =====

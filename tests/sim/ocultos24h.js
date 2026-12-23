@@ -1,11 +1,11 @@
 // F-22 (auditoría 22-12): «eliminar para todos», editar y reaccionar viajan como mensajes OCULTOS (sin burbuja). Desde F-11c lo pendiente
-// de más de 24 h deja de reenviarse solo y queda con la ✕ «No entregado» en su burbuja; un oculto no tiene burbuja: dejaba de salir SIN
+// de más de 3 días deja de reenviarse solo y queda con la ✕ «No entregado» en su burbuja; un oculto no tiene burbuja: dejaba de salir SIN
 // aviso (quien borró creía que se borró y el otro lo conservaba). Una acción oculta pendiente NO caduca a las 24 h: sale sola al volver el camino.
 // Camino real (el de noentregado.js): A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales).
-// B recibe M1, M2 y M3. A se queda SIN RED y, con su reloj 25 h atrás solo al hacerlo (como si llevaran 25 h en cola), elimina M1 para
+// B recibe M1, M2 y M3. A se queda SIN RED y, con su reloj 73 h atrás solo al hacerlo (como si llevaran 73 h en cola), elimina M1 para
 // todos, edita M2, reacciona a M3 y escribe VIEJO (mensaje normal); luego escribe NUEVO (ahora). A cierra y reabre la app sin red y vuelve la red.
 //  O1  B acaba con M1 eliminado;   O2  B acaba con M2 editado;   O3  B acaba con la reacción de A en M3   (sin que A toque nada)
-//  C1  NUEVO llega solo;   C2  VIEJO (mensaje normal de > 24 h) sigue SIN salir solo (F-11c no cambia)
+//  C1  NUEVO llega solo;   C2  VIEJO (mensaje normal de > 3 días) sigue SIN salir solo (F-11c no cambia)
 // Uso: node ocultos24h.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -69,7 +69,7 @@ const PTAG = (p) => 'p=' + p.name + '_';
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag(PTAG(p))); }
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
-const HORAS25 = 25 * 3600 * 1000;
+const HORAS73 = 73 * 3600 * 1000; // F-80b: el plazo de un texto es de 3 días
 
 (async () => {
   const r1 = new NostrRelay(), r2 = new NostrRelay();
@@ -91,7 +91,7 @@ const HORAS25 = 25 * 3600 * 1000;
   A.win.bleInterface.net.tick(); B.win.bleInterface.net.tick();
   r.en_linea_por_internet_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000);
   await sleep(500);
-  const M1 = 'M1 secreto que se borra', M2 = 'M2 con herror', M2E = 'M2 corregido', M3 = 'M3 para reaccionar', VIEJO = 'VIEJO normal de hace 25 horas', NUEVO = 'NUEVO de ahora';
+  const M1 = 'M1 secreto que se borra', M2 = 'M2 con herror', M2E = 'M2 corregido', M3 = 'M3 para reaccionar', VIEJO = 'VIEJO normal de hace 73 horas', NUEVO = 'NUEVO de ahora';
   const vB = () => B.win.vaultLoadMessages(idA), vA = () => A.win.vaultLoadMessages(idB);
   const enB = async (t) => (await vB()).find((m) => !m._own && m.content === t) || null;
   const idDe = (m) => m && (m.msgId || m.messageId);
@@ -100,7 +100,7 @@ const HORAS25 = 25 * 3600 * 1000;
   r.B_recibe_M1_M2_M3 = !!(b1 && b2 && b3);
   if (!r.B_recibe_M1_M2_M3) { r.error = 'B no recibe los mensajes de partida'; return fin(false); }
   const id1 = idDe(b1), id2 = idDe(b2), id3 = idDe(b3);
-  // A sin red; con su reloj 25 h atrás hace las tres acciones y escribe VIEJO
+  // A sin red; con su reloj 73 h atrás hace las tres acciones y escribe VIEJO
   offline(A); await sleep(3000);
   const bubble = (id) => A.win.document.querySelector('#messages-container .message[data-msg-id="' + id + '"]');
   const menu = async (id, sel) => {
@@ -111,7 +111,7 @@ const HORAS25 = 25 * 3600 * 1000;
   const ocultas = async () => (await vA()).filter((m) => m._own && m.hidden === true && /"type":"nexo_act"/.test(String(m.content)));
   const hay = async (act, id) => (await ocultas()).some((m) => m.content.indexOf('"act":"' + act + '"') >= 0 && m.content.indexOf('"id":"' + id + '"') >= 0);
   const realNow = A.win.Date.now;
-  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS25; };
+  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS73; };
   try {
     click(A.win, await menu(id1, '.mm-del-all'));
     r.A_guarda_borrado_s = await waitFor(() => hay('del', id1), 8000);
@@ -131,7 +131,7 @@ const HORAS25 = 25 * 3600 * 1000;
   sendText(A, NUEVO);
   await waitFor(async () => (await vA()).some((m) => m._own && m.content === NUEVO), 8000);
   await sleep(1500);
-  // Como en la vida real (25 h sin red): nada sigue en vuelo; la app de A se cerró y se vuelve a abrir, aún sin red
+  // Como en la vida real (73 h sin red): nada sigue en vuelo; la app de A se cerró y se vuelve a abrir, aún sin red
   A.win.close(); A.native.destroyActivity(); await sleep(1500); A.native.load();
   await boot(A); await openChatWith(A, ['B', 'A']); await sleep(1500);
   const estadoB = async () => {

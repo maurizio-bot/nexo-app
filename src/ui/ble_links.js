@@ -3,6 +3,7 @@
  * el contacto aparece o desaparece por Wi-Fi (lan:) o internet (net:), paquetes que llegan por ahí, buzón de
  * internet y por dónde va cada contacto (linkOf).
  */
+import { usoPaquete } from '../core/diag/uso_datos.js';
 import { t } from './i18n.js';
 import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _normMac, _safeDispatchEvent, _saveBLEContacts, _vNx } from './ble_helpers.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
@@ -266,7 +267,7 @@ export const BLE_LINK_METHODS = {
   _onNetPayload(nexoId, content, grp) {
     var self = this;
     var data = { deviceId: _netId(nexoId), content: content, data: content, source: 'net', timestamp: Date.now(), reassembled: true };
-    if (grp === true) data.grpSobre = true;
+    if (grp === true) data.grpSobre = true; else usoPaquete(content); // F-82
     rxTandaRed(self, content); // F-73
     self._payloadChain = (self._payloadChain || Promise.resolve())
       .then(function() { return self._prePayload(data); })

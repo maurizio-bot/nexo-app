@@ -32,6 +32,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3722 (23-12-2026)
+- Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
+- Un mensaje sin entregar se reintenta 3 días (un archivo, 24 horas); después lo ves como no entregado y puedes tocar «Intentar ya».
+- Si se corta por internet el envío de un vídeo en HD o de una copia de respaldo, al volver sigue donde iba: no gasta tus datos dos veces.
+
 ### APK 3720 (23-12-2026)
 - Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
 - Más seguridad en llamadas y al agregar contactos.

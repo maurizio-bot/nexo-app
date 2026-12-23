@@ -1,6 +1,7 @@
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, BIGX_BLOCK, BIGX_MIN_CHUNKS, _bigxUserId, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { _isBLEContact } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { rxTandaListo } from './rx_disco.js'; // F-37
 import { e1Retired } from '../vault/e2e_proto.js'; // P5·S5 (#13): «sr» sin firma solo antes del corte
@@ -9,6 +10,7 @@ import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía ar
 // palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
 // número del pedido vivía 2 min y solo en memoria; la respuesta por relés llega más tarde o tras reiniciar/actualizar la app. La frescura
 // la da el número de UN SOLO USO firmado (como un reto de TLS/Noise), no un reloj corto: se guarda en disco 24 h y se borra al usarlo.
+var FXS_MAX_CHUNKS = 300; // F-82: un medio del respaldo (medItemMax) sellado no pasa de aquí
 var SS_TTL = 24 * 3600 * 1000, SS_KEY = 'nexo_ss_nonces_v1';
 function _ssLoad(self) {
   if (self._ssNonces) return;
@@ -140,7 +142,7 @@ export const ackIncoming = {
       if (pre0 !== null && msg.ro <= pre0.length) carry = pre0.substring(0, msg.ro);
       else {
         console.warn('[BleAckSystem] ' + msgId + ': quiere seguir desde ' + Math.round((Number(msg.ro) || 0) / 1365) + ' KB pero no tengo eso de corrido: que empiece de cero');
-        if (buf) { if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer); if (buf.ackTimer) clearTimeout(buf.ackTimer); self.incomingBuffers.delete(msgId); self._bigxForget(msgId); }
+        if (buf) { if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer); if (buf.ackTimer) clearTimeout(buf.ackTimer); self.incomingBuffers.delete(msgId); self._bigxForget(msgId, deviceId); }
         self._sendNack(deviceId, msgId, [0], true);
         return;
       }
@@ -158,7 +160,7 @@ export const ackIncoming = {
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       if (buf.ackTimer) clearTimeout(buf.ackTimer);
       self.incomingBuffers.delete(msgId);
-      self._bigxForget(msgId);   // 3007: lo guardado era de otro intento
+      self._bigxForget(msgId, deviceId);   // 3007: lo guardado era de otro intento
       buf = null;
     }
     // Ronda 2758: el mismo mensaje llega por otro camino troceado distinto (el puente Jump lo empezó y se cortó, y el
@@ -170,7 +172,7 @@ export const ackIncoming = {
       console.warn('[BleAckSystem] ' + msgId + ' llega troceado distinto (' + buf.total + ' → ' + total + ' trozos): se empieza de nuevo');
       if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
       self.incomingBuffers.delete(msgId);
-      self._bigxForget(msgId);   // 3007
+      self._bigxForget(msgId, deviceId);   // 3007
       buf = null;
     }
     if (!buf && idx !== 0) {
@@ -255,7 +257,7 @@ export const ackIncoming = {
         if (buf.assemblyTimer) clearTimeout(buf.assemblyTimer);
         if (buf.ackTimer) clearTimeout(buf.ackTimer);
         self.incomingBuffers.delete(msgId);
-        self._bigxForget(msgId);
+        self._bigxForget(msgId, deviceId);
         return;
       }
       buf.chunks.set(idx, data || '');
@@ -302,7 +304,10 @@ export const ackIncoming = {
       } else if (n < 20) setTimeout(function() { self._bigxLoadIndex(n + 1); }, 500);   // main.js aún no lo expuso
     } catch (e) {}
   },
-  _bigxForget(msgId) {
+  // de (enlace): lo tira ese contacto; lo guardado de OTRO no se toca
+  _bigxAjeno(rec, de) { var nx = de ? _normId(this._resolveNexoId(de)) : ''; return !!(rec && rec.from && nx && _normId(rec.from) !== nx); },
+  _bigxForget(msgId, de) {
+    if (de && this._bigxAjeno(this._bigxIn.get(msgId), de)) return false;
     var had = this._bigxIn.has(msgId);
     this._bigxIn.delete(msgId);
     try { if (typeof window !== 'undefined' && typeof window.vaultBigxInDrop === 'function') window.vaultBigxInDrop(msgId).catch(function() {}); } catch (e) {}
@@ -311,7 +316,7 @@ export const ackIncoming = {
   // Rehace el buffer de un archivo grande a medias desde lo guardado (sus bloques quedan como «en el teléfono»: valor null)
   _bigxRestore(deviceId, msgId, msg, total) {
     var self = this, rec = self._bigxIn.get(msgId);
-    if (!rec) return null;
+    if (!rec || self._bigxAjeno(rec, deviceId)) return null;
     if (rec.a !== (msg.a || '') || rec.total !== total) {
       console.log('[BleAckSystem] ' + msgId + ': llega otro intento del archivo grande: lo guardado de antes no sirve, se empieza de nuevo');
       self._bigxForget(msgId);
@@ -319,7 +324,7 @@ export const ackIncoming = {
     }
     var buf = { chunks: new Map(), total: total, meta: rec.meta || {}, received: 0, deviceId: deviceId, lastActivity: Date.now(), isChat: false, nackSent: false, a: rec.a, diskBlocks: new Set(), bigx: true };
     (rec.blocks || []).forEach(function(k) {
-      var s0 = k * BIGX_BLOCK, e0 = Math.min(total, s0 + BIGX_BLOCK);
+      var s0 = k * _bigxBlk(msgId), e0 = Math.min(total, s0 + _bigxBlk(msgId));
       for (var i = s0; i < e0; i++) { if (!buf.chunks.has(i)) { buf.chunks.set(i, null); buf.received++; if (typeof buf.maxIdx !== 'number' || i > buf.maxIdx) buf.maxIdx = i; } }
       buf.diskBlocks.add(k);
     });
@@ -338,22 +343,25 @@ export const ackIncoming = {
   },
   // Guarda en el teléfono el bloque de idx si ya está completo (y libera esa memoria: queda como «en el teléfono»)
   _bigxMaybeSave(deviceId, msgId, buf, idx) {
-    if (!buf || buf.isChat || buf.pre || buf.total < BIGX_MIN_CHUNKS || !_isNetDevice(deviceId) || !_bigxUserId(msgId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
+    var self = this;
+    if (!buf || buf.isChat || buf.pre || buf.total < _bigxMinChunks(msgId) || !_isNetDevice(deviceId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
     if (typeof window === 'undefined' || typeof window.vaultBigxInPutBlock !== 'function') return;
-    var k = Math.floor(idx / BIGX_BLOCK);
+    var deNx = _normId(self._resolveNexoId(deviceId));
+    if (/^fxs_/.test(msgId) && (buf.total > FXS_MAX_CHUNKS || !_isBLEContact(deNx))) return; // F-82: el respaldo de quien no es contacto no se guarda (fenix.onFile): tampoco a medias
+    var k = Math.floor(idx / _bigxBlk(msgId));
     buf.diskBlocks = buf.diskBlocks || new Set(); buf._bigxSaving = buf._bigxSaving || new Set();
     if (buf.diskBlocks.has(k) || buf._bigxSaving.has(k)) return;
-    var arr = _bigxFullBlock(buf.chunks, k, buf.total);
+    var arr = _bigxFullBlock(buf.chunks, k, buf.total, _bigxBlk(msgId));
     if (!arr) return;
-    var self = this, s0 = k * BIGX_BLOCK, e0 = s0 + BIGX_BLOCK;
+    var s0 = k * _bigxBlk(msgId), e0 = s0 + _bigxBlk(msgId);
     buf.bigx = true; buf._bigxSaving.add(k);
-    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: buf.meta && buf.meta.fr }).then(function(ok) {
+    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
       buf._bigxSaving.delete(k);
       if (!ok || buf._assembled || buf._loading || self.incomingBuffers.get(msgId) !== buf) return;   // juntándose: se queda en memoria
       buf.diskBlocks.add(k);
       for (var j = s0; j < e0; j++) { var cj = buf.chunks.get(j); if (typeof cj === 'string') { buf.mem = Math.max(0, (buf.mem || 0) - cj.length); buf.chunks.set(j, null); } }
       var rec = self._bigxIn.get(msgId);
-      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, blocks: [] }; self._bigxIn.set(msgId, rec); }
+      if (!rec || rec.a !== (buf.a || '') || rec.total !== buf.total) { rec = { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || '', blocks: [] }; self._bigxIn.set(msgId, rec); }
       if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
     }, function() { buf._bigxSaving.delete(k); });
   },
@@ -362,12 +370,12 @@ export const ackIncoming = {
     var self = this;
     buf._loading = true;
     var ks = [], bad = [];   // los bloques que están solo en el teléfono (trozos con valor null)
-    for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / BIGX_BLOCK); if (ks.indexOf(kq) < 0) ks.push(kq); } }
+    for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / _bigxBlk(msgId)); if (ks.indexOf(kq) < 0) ks.push(kq); } }
     var step = function(i) {
       if (i >= ks.length) return Promise.resolve();
       var k = ks[i];
       return Promise.resolve(window.vaultBigxInGetBlock(msgId, k)).then(function(arr) {
-        var s0 = k * BIGX_BLOCK, e0 = Math.min(buf.total, s0 + BIGX_BLOCK);
+        var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
         if (!arr || arr.length !== e0 - s0) bad.push(k);
         else for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) buf.chunks.set(j, arr[j - s0]); }
         return step(i + 1);
@@ -378,7 +386,7 @@ export const ackIncoming = {
       if (bad.length) {
         bad.forEach(function(k) {
           buf.diskBlocks.delete(k);
-          var s0 = k * BIGX_BLOCK, e0 = Math.min(buf.total, s0 + BIGX_BLOCK);
+          var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
           for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
         });
         console.warn('[BleAckSystem] ' + msgId + ': faltan ' + bad.length + ' bloque(s) guardados en el teléfono: se piden de nuevo');
@@ -707,10 +715,14 @@ export const ackIncoming = {
         // cerca del tope; entran en la firma. El que pidió compara y, si difiere, sigue con «sd» firmados atados a este número.
         // S2/S3 (07-12): si el que pide sabe comparar archivos y grupos (x:2) y yo también, el resumen los cuenta y x va en la firma
         var sx = Number(msg.x) >= SYNC_X ? SYNC_X : 0;
-        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o, sx).catch(function() { return null; }) : Promise.resolve(null);
+        var sumP = (c.proto === 2 && 'o' in msg) ? self._syncSummary(peerNexoId, 0, msg.o, sx).then(function(S0) {
+          // F-80b: si los dos tenemos la misma lista de lo que nadie puede mandar, el total va sin eso y la respuesta (firmada) lo dice
+          var sc = msg.u && S0.sc && S0.sc.h === msg.u ? S0.sc : null;
+          return !sc ? S0 : self._syncSummary(peerNexoId, 0, msg.o, sx, sc.set).then(function(S1) { S1.sc0 = sc; return S1; });
+        }).catch(function() { return null; }) : Promise.resolve(null);
         sumP.then(function(S) {
           var extra = '';
-          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx); }
+          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } if (S.sc0) { resp.u = S.sc0.h; extra += '|u' + resp.u; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx, S.sc0); self.apSinAcuse(deviceId, peerNexoId, S.items); }
           e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId) + extra).then(function(a) { if (a) resp.a = a; send(); }, send);
         });
       }).catch(function(){});
@@ -729,13 +741,14 @@ export const ackIncoming = {
         var rx = _normId(peerNexoId), t0 = Date.now();
         if (msg._why === 'repetida') { console.log('[BleAckSystem] Respuesta de sincronía de ' + rx + ' repetida (ese pedido ya se contestó y se usó): se ignora'); return null; } // i18n-ok: registro
         self._ssRetryAt = self._ssRetryAt || new Map();
-        if (t0 - (self._ssRetryAt.get(rx) || 0) > 60000) {
+        if (t0 - (self._ssRetryAt.get(rx) || 0) > 60000 && self.apFalta(rx)) { // F-80b: si en esta apertura ya se comparó, no
           self._ssRetryAt.set(rx, t0);
           console.warn('[BleAckSystem] Respuesta de sincronía de ' + rx + ' sin firma válida o vencida' + (msg._why ? ' (' + msg._why + ')' : '') + ': se ignora y se vuelve a pedir'); // i18n-ok: registro
           self.sendSessionSync(deviceId, peerNexoId);
         }
         return null;
       }
+      self._apHecha(peerNexoId); // F-80b: comparado en esta apertura
       if (msg._n) self._syncStart(deviceId, peerNexoId, msg._n, msg); // S1: compara los dos chats por tramos (ble_sync.js)
       return true;
     }).then(function(ok2) {
@@ -782,7 +795,7 @@ export const ackIncoming = {
     if (!want) { var used = this._ssUsed && this._ssUsed.get(nx); msg._why = used && used.indexOf(n) >= 0 ? 'repetida' : 'vencida o desconocida'; return Promise.resolve(false); }
     if (!msg.a) { msg._why = 'sin firma'; return Promise.resolve(false); }
     var self = this;
-    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
+    var l = msg.l || 0, extra = typeof msg.z === 'string' ? '|' + msg.o + '|' + msg.oa + '|' + msg.z + (msg.x ? '|x' + msg.x : '') + (msg.u ? '|u' + msg.u : '') : ''; // S1: el resumen entra en la firma (S2/S3: y la versión)
     return this._whenMyNx().then(function(me) {
       return e2eAckTag(c.publicKey, 'sr|' + want.n + '|' + l + '|' + nx + '|' + _normId(me) + extra);
     }).then(function(exp) { var ok = !!exp && _ctEq(String(msg.a), exp); if (!ok) { msg._why = 'firma que no cuadra'; return false; } // i18n-ok
@@ -819,7 +832,7 @@ export const ackIncoming = {
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         _ssSave(self);
         var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
-        if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
+        if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; if (S1.sc) ssObj.u = S1.sc.h; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual
         var payload = JSON.stringify(ssObj);
         if (self.ble && self.ble._sendMessageNative) {

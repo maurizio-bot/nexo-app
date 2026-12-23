@@ -679,6 +679,7 @@ export default {
   envio_now: "Tentar agora",
   envio_fail_file: "Não foi possível: o arquivo não está mais no telefone",
   envio_fail_24h: "Não foi possível enviar em 24 horas",
+  envio_fail_3d: "Não foi possível enviar em 3 dias",
   envio_dead_aria: "Não foi possível enviar; toque para ver",
   once_note: "Ver uma vez: é apagada ao abrir e bloqueia capturas de tela, mas não impede que alguém a fotografe com outro celular.",
   chat_unreadable: "Ainda não foi possível ler o histórico desta conversa. Nada foi apagado: tentará de novo sozinho.",

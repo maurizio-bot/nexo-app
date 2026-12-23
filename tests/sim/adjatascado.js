@@ -77,6 +77,8 @@ const payloadOf = async (p, cid, id) => { const m = (await msgsOf(p, cid)).find(
   // B pierde las dos; en A, cada una con su puntero en el buzón de B sin ✓✓: la 1 de hace 71 h (y otra sin hora, de una build anterior),
   // la 2 de hace 1 min
   await P.B.win.vaultSaveMessages(idA, (await msgsOf(P.B, idA)).filter((m) => m.msgId !== f1 && m.msgId !== f2));
+  // F-80b (regla 5, dueño 23-12): solo se retoma lo que quedó a medias (✓ sin ✓✓) en las últimas 24 h; lo entregado no vuelve solo (apertura.js)
+  await P.A.win.vaultSaveMessages(idB, (await msgsOf(P.A, idB)).map((m) => (m.msgId === f1 || m.msgId === f2 ? Object.assign({}, m, { status: 'sent' }) : m)));
   ack._blobRecord('x');
   const now = Date.now(), ptr = { v: 1, hash: 'ab'.repeat(32), raw: 12000, chunks: ['c1'], relays: ['wss://r1'], expires: Math.floor(now / 1000) + 5 * 86400 };
   ack._blobOut.set(f1, { expires: now + 5 * 86400000, rec: null, ptr: ptr, to: { [idB]: 'sent' }, at: { [idB]: now - 71 * 3600000 } });

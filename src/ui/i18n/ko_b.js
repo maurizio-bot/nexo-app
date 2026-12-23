@@ -679,6 +679,7 @@ export default {
   envio_now: "지금 시도",
   envio_fail_file: "보낼 수 없음: 파일이 더 이상 휴대폰에 없습니다",
   envio_fail_24h: "24시간 동안 보내지 못했습니다",
+  envio_fail_3d: "3일 동안 보내지 못했습니다",
   envio_dead_aria: "보내지 못함; 탭하여 보기",
   once_note: "한 번만 보기: 열면 삭제되고 스크린샷도 막지만, 다른 휴대폰으로 사진을 찍는 것은 막을 수 없어요.",
   chat_unreadable: "이 채팅의 기록을 아직 읽을 수 없습니다. 아무것도 삭제되지 않았습니다. 자동으로 다시 시도합니다.",
