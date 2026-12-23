@@ -1,10 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-r, 23-12 17:10 UTC, tope de contexto) · sucesora: S-23dic-s
-- LISTA PARA SUBIR: claude/segr1-unavez @ 3867163 (SEG-R 1 + 3), con NEXOCHAT junto, NOVEDADES escritas, lectura en frío arreglada y --cambio en verde (33; tope de 10 min). El turno es de B (claude/f89-f119): cuando quede libre, juntar NEXOCHAT, NOVEDADES, --cambio y `subir.js revisar`. Publica coordinación
-- Siguiente: SEG-R 2 (diseño en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, último bloque; roja primero), luego 8, 5, 6. Detalle nunca aquí
-- claude/firma-medir: espera el sí del dueño a la captura. Antes de subir: juntar NEXOCHAT (choca en ble_receive.js: vale lo de NEXOCHAT, más la marca e2e del evento) y dejar en neutro el comentario y M13
+## S = A en TANDAS (S-23dic-s, 23-12 19:05 UTC, tope de contexto) · sucesora: S-23dic-t
+- EN CI: claude/segr1-unavez, rev/6f58730 (run 51412854254, desde 19:00 UTC): SEG-R 1+2+3 + T-GR3. Publica coordinación. Roja → raíz primero, commit nuevo en esa rama, y avisar a F47 (sube F mientras). Al publicarse: SEG-R y T-GR3 al día en la cola
+- La siguiente subida la junta F47: f84b-cerrada + claude/firma-medir @ aa998c0bd (sí del dueño; NEXOCHAT junto, textos neutros; falta firmamedir.js y firmatrazo.js con lo junto) + f30-listo. S no sube nada en esa
+- Siguiente: SEG-R 9 (nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, último bloque; roja primero; rama desde NEXOCHAT ya con 6f58730: toca sello_marcas.js y SelloMarcas.kt), luego 8, 5, 6. Detalle nunca aquí
 - SEG-M2 parte 3 (claude/segm2-pregunta) no va a rev/* hasta medir la firma. Guardianes, V-2b, SEG-M1 y D-23: nada sin aviso. Después: F-90 + F-91
-- Contenedor nuevo: si Kotlin da «Java heap space», en ~/.gradle/gradle.properties: org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Solo zona.js, una a la vez
+- zona.js --cambio NO se corta sola a los 10 min (45 min medidos): lanzarla en segundo plano y mirar su salida a los ~12; sin rojas, pararla y subir
+- Contenedor nuevo: en ~/.gradle/gradle.properties, org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. La rama local NEXOCHAT del contenedor es vieja: partir siempre de origin/NEXOCHAT. Solo zona.js, una a la vez
 - Tarjetas y claves de miembros: no repetir sustituir claves ni pedir respaldo (dos lecturas en frío lo tumbaron)
 ## F = B y C en TANDAS (F46-23dic, 23-12 17:30 UTC, tope de contexto) · sucesora: F47-23dic
 - EN CI: F-89 + F-119, claude/f89-f119, rev/5182e55 (run 51390301342, empezó ~17:05 UTC). Verde → `subir.js publicar 5182e55`, comprobar la APK en releases, filas F-89 y F-119 a hecha. Rojo → raíz primero (F-89: src/ui/turno_cruce.js, cruceofertas.js, wdcodigos.js; F-119: _respaldoSale en ble_send.js, buzonreinicio.js, cal_respaldo.js)
