@@ -43,6 +43,19 @@ Y._netStoredRecently = function(idx) {
   var m = this.ackSystem && this.ackSystem._netStored, r = m && m.get(this.msgId);
   return !!(r && r.idx[idx] && Date.now() - r.idx[idx] < NET_STORED_KEEP_MS);
 };
+// F-102 (Ciudad, 23-12): el otro confirmó una PARTE y lo demás, guardado hace rato, no: está despierto y no le llegó (el que recibe solo pide
+// huecos por debajo del último trozo que tiene; del final no sabe). Esa marca «guardado» se olvida y esos trozos salen otra vez; dos veces como
+// mucho por envío (si no es eso, sigue la espera de siempre: 3353). Sin nada confirmado no cambia: puede estar dormido y lo guardado le espera.
+Y._netAMedias = function() {
+  if (!this._netStoreTracked() || (this._mediasN || 0) >= 2) return;
+  var m = this.ackSystem && this.ackSystem._netStored, r = m && m.get(this.msgId), a = this._windowStartAtSend, b = this._windowEndAtSend, now = Date.now(), viejos = [];
+  if (!r || !(this.windowStart > 0 || this.ackedMask.some(Boolean))) return;
+  for (var i = a; i < b; i++) if (!this.ackedMask[i] && r.idx[i] && now - r.idx[i] >= NET_STORED_WAIT_FIRST_MS - 1000) viejos.push(i);
+  if (!viejos.length) return;
+  this._mediasN = (this._mediasN || 0) + 1;
+  viejos.forEach(function(i) { delete r.idx[i]; });
+  console.log('[ChatStream] ' + this.msgId + ': confirmó una parte y ' + viejos.length + ' trozo(s) no le llegaron: salen otra vez'); // i18n-ok: registro
+};
 // ¿Todos los trozos sin confirmar de la ventana ya los guardó un relé?
 Y._netWindowStored = function() {
   if (!this._netStoreTracked()) return false;

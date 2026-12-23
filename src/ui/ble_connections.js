@@ -26,6 +26,7 @@ if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff
 var SCAN_ACK_WAIT_MS = 20000;
 var BT_OFF_MS = 60000;        // con el Bluetooth apagado se vuelve a mirar cada minuto
 var LOOK_GAP_MS = 180000;     // dueño 01-12: la mirada al abrir, como mucho una cada 3 min
+var LOOK_VUELVE_MS = 30000;   // F-87 (dueño 23-12): al VOLVER a la app, para el aro, como mucho una cada 30 s; por lo demás sigue lo de 3 min
 // Escalón 3: «primer mensaje de una plática» = 15 min o más sin hablar con ese contacto
 var FIRST_MSG_GAP_MS = 900000;
 var PENDING_MAX_AGE_MS = 86400000;
@@ -480,16 +481,17 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // la lista sabe quién está al lado, Jump y «Llamar» conectan al momento y el cambio de caminos sabe qué hay. PORQUÉ del tope:
   // lo que gastaba era escanear cada 15 s sin parar (S23 30-11: 83 escaneos/h), no mirar una vez al abrir.
   // Además se reanudan los calendarios de los contactos que siguen en falla.
-  _startPresenceSearch(ms) {
+  _startPresenceSearch(ms, vuelve) {
     this._calRestartPending('reanudar');
     this._calNoNet('abrir');
-    this._lookAround('abrir');
+    this._lookAround('abrir', vuelve === true ? LOOK_VUELVE_MS : 0);
   },
 
-  _lookAround(why) {
+  _lookAround(why, cada) {
     var self = this, now = Date.now();
     if (self.isDummyMode || !self.nativePlugin) return;
-    var gap = (typeof window !== 'undefined' && window.NEXO_LOOK_GAP_MS) || LOOK_GAP_MS;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && !self._foreground) return; // F-87: solo con la app a la vista (al volver, el nativo lo dice antes que la página)
+    var gap = (typeof window !== 'undefined' && window.NEXO_LOOK_GAP_MS) || cada || LOOK_GAP_MS;
     if (now - (self._lookAt || 0) < gap) return;
     self._lookAt = now;
     console.log('[BLEInterface] Mirada (' + why + '): quién está cerca, sin conectar'); // i18n-ok: registro para el diagnóstico

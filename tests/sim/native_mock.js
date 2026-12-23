@@ -1273,7 +1273,9 @@ class NativePhone {
     this.outLinkNx.delete(mac); this.outLinkNx.set(mac, nx);
     return true;
   }
-  _outboxLinkReady(mac) { return !!(this.serverConnected.get(mac) || this.clients.get(mac)); }
+  // (Kotlin outBle.ready: como cliente, con sus servicios ya descubiertos. F-93: una llamada aún «connecting» contaba como enlace y el contacto
+  // que se fue no se buscaba hasta que esa llamada se rendía)
+  _outboxLinkReady(mac) { const cl = this.clients.get(mac); return !!(this.serverConnected.get(mac) || (cl && cl.state === 'connected' && cl.rxReady)); }
   _outboxSendVia(mac, nx) {
     const items = (this.outbox && this.outbox.items) || [], now = Date.now();
     if (!this._outboxLinkReady(mac)) return 0;

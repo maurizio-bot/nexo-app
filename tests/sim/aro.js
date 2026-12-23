@@ -1,11 +1,11 @@
 // F-3b (dueño 22-12): sin la franja de conectados; en la lista, la foto de cada contacto conectado lleva un ARO del color de su camino
 // (Bluetooth, Wi-Fi con Wi-Fi Direct, internet). La app real (dist) en dos teléfonos, con radio y relés de prueba (sim_base.js):
-//  R1  no hay franja (ni su hueco en la página). R2 internet: aro y etiqueta de internet; R3 un contacto sin conexión, sin aro; R4 un grupo, sin aro.
+//  R1  no hay franja (ni su hueco en la página). R2 internet: aro y etiqueta de internet; R3 un contacto sin conexión, aro gris sin camino en la etiqueta (dueño 23-12: todos llevan aro); R4 un grupo, sin aro.
 //  R5  llega el Bluetooth teniendo internet: en ≤ 2 s el aro es el del camino por el que saldría un texto; R6 se va el Bluetooth: pasa a internet.
 //  R7  solo Bluetooth: aro en ≤ 2 s, color y etiqueta. R8 un corte breve no lo quita (ni un instante). R9 Wi-Fi local y R10 Wi-Fi Direct: el de Wi-Fi.
-//  R11 sin ningún camino, se va. R12 en todos esos cambios solo se tocó la fila de ese contacto y ninguna se volvió a crear.
+//  R11 sin ningún camino, gris. R12 en todos esos cambios solo se tocó la fila de ese contacto y ninguna se volvió a crear.
 //  R13 con 50 contactos, mirar el aro de todos no manda nada: ni un sobre ni una suscripción, ni una llamada al Bluetooth.
-//  R14 el color de cada camino es distinto y no es el del parpadeo de «contacto nuevo». R15 la etiqueta sale en el idioma del teléfono.
+//  R14 los colores del dueño (23-12): Bluetooth azul, Wi-Fi e internet el mismo cian, sin conexión gris; brillo solo en azul y cian, y ninguno al sol; el de los caminos no es el del parpadeo de «contacto nuevo». R15 la etiqueta sale en el idioma del teléfono.
 //  L1  «Llegó tarde» y «Editado» con el color de la hora del mensaje (sin transparencia aparte).
 // Uso: node aro.js <dir_build>
 'use strict';
@@ -36,7 +36,7 @@ const { sleep } = S;
   ok('R1_sin_franja', !d.getElementById('main-contacts-online-strip') && !d.getElementById('ble-online-strip') && typeof bi.renderOnlineStrip === 'undefined');
   await waitFor(() => A.net.canReach(B.id), 20000);
   ok('R2_internet', (await waitFor(() => via('B') === 'internet', 4000)) !== null && /Internet/.test(eti('B')), via('B') + ' ' + eti('B'));
-  ok('R3_sin_conexion_no', via('Lejos') === '' && !/Internet|Bluetooth|Wi-Fi/.test(eti('Lejos')), eti('Lejos'));
+  ok('R3_sin_conexion_no', via('Lejos') === 'neutro' && !/Internet|Bluetooth|Wi-Fi/.test(eti('Lejos')), eti('Lejos'));
   const grupo = () => nom(filas().find((x) => /Paseo/.test(nom(x))));
   ok('R4_grupo_no', via(grupo()) === '' && !/Internet|Bluetooth|Wi-Fi/.test(eti(grupo())));
 
@@ -61,9 +61,9 @@ const { sleep } = S;
   m.radio.block(A.native, B.native);
   ok('R6_queda_internet', (await waitFor(() => !bt() && via('B') === 'internet', 20000)) !== null && /Internet/.test(eti('B')), via('B'));
 
-  // R11 (parte 1): sin internet ni Bluetooth, el aro se va
+  // R11 (parte 1): sin internet ni Bluetooth, el aro queda en gris
   m.offline(A); m.offline(B);
-  ok('R11_sin_camino_se_va', (await waitFor(() => bi.viasOf(B.id).length === 0, 200000)) !== null && (await waitFor(() => via('B') === '', 12000)) !== null && !/Internet|Bluetooth|Wi-Fi/.test(eti('B')), via('B') + ' ' + eti('B') + ' ' + bi.viasOf(B.id));
+  ok('R11_sin_camino_gris', (await waitFor(() => bi.viasOf(B.id).length === 0, 200000)) !== null && (await waitFor(() => via('B') === 'neutro', 12000)) !== null && !/Internet|Bluetooth|Wi-Fi/.test(eti('B')), via('B') + ' ' + eti('B') + ' ' + bi.viasOf(B.id));
   // R7: solo Bluetooth
   m.radio.unblock(A.native, B.native);
   const l7 = await waitFor(bt, 90000), s7 = await waitFor(() => via('B') === 'bluetooth', 2000);
@@ -102,8 +102,15 @@ const { sleep } = S;
 
   // R14, L1: los estilos de la build
   const css = Array.from(d.querySelectorAll('style')).map((s) => s.textContent).join('\n') + fs.readdirSync(path.join(buildDir, 'dist'), { recursive: true }).filter((f) => /\.css$/.test(f)).map((f) => fs.readFileSync(path.join(buildDir, 'dist', f), 'utf8')).join('\n');
-  const col = ['bluetooth', 'wifi', 'internet'].map((v) => (new RegExp('\\[data-aro="?' + v + '"?\\]\\s*\\{[^}]*--aro:\\s*(#[0-9a-f]{3,6})', 'i').exec(css) || [])[1]);
-  ok('R14_colores', col.every(Boolean) && new Set(col).size === 3 && !col.some((c) => /^#00c8ff$/i.test(c)) && /\[data-aro\]\s*\{[^}]*box-shadow:[^}]*var\(--aro\)/.test(css), col);
+  // el valor que le toca a cada aro según las reglas de verdad (la última que casa manda), de noche y «al sol»
+  const est = d.createElement('style'); est.textContent = css; d.head.appendChild(est);
+  const mide = (v) => { const e = av('B'), antes = e.getAttribute('data-aro'); e.setAttribute('data-aro', v); const c = w.getComputedStyle(e), o = { color: c.getPropertyValue('--aro').trim().toLowerCase(), sombra: c.boxShadow || '', brillo: c.getPropertyValue('--aro-brillo').trim().toLowerCase() }; e.setAttribute('data-aro', antes); return o; };
+  const V = ['bluetooth', 'wifi', 'internet', 'neutro'], noche = V.map(mide); d.documentElement.classList.add('nx-sol'); const sol = V.map(mide); d.documentElement.classList.remove('nx-sol'); est.remove();
+  const luz = (c) => { const f = [1, 3, 5].map((i) => parseInt(c.substr(i, 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))); return 0.2126 * f[0] + 0.7152 * f[1] + 0.0722 * f[2]; };
+  const contraste = (c) => (luz('#e8e8e8') + 0.05) / (luz(c) + 0.05);
+  ok('R14_colores', noche.map((x) => x.color).join() === '#0050ff,#00ffff,#00ffff,#6b7280', noche);
+  ok('R14_brillo', noche.slice(0, 3).every((x) => x.brillo === '0 0 12px 5px ' + x.color + '99') && !/12px/.test(noche[3].brillo) && sol.every((x) => !/12px/.test(x.brillo)) && /box-shadow:[^;}]*var\(--aro\)[^;}]*var\(--aro-brillo/.test(css), { noche, sol });
+  ok('R14_al_sol_se_lee', sol[1].color === sol[2].color && new Set(sol.map((x) => x.color)).size === 3 && sol.every((x, i) => /^#[0-9a-f]{6}$/.test(x.color) && luz(x.color) < luz(noche[i].color) && contraste(x.color) >= 3), sol);
   const SM = await require('./srcmod').importSrc('ui/i18n.js'), langs = SM.LANGS || [];
   const claves = langs.map((l) => (/aro_via:\s*"([^"]*)"/.exec(fs.readFileSync(path.join(__dirname, '../../src/ui/i18n', l + '_b.js'), 'utf8')) || [])[1]);
   ok('R15_18_idiomas', langs.length === 18 && claves.every((c) => c && c.indexOf('{via}') >= 0), claves);

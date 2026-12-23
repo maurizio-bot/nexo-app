@@ -140,15 +140,19 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 .ble-contact-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08), 0 6px 18px rgba(0, 0, 0, 0.35); }
 /* F-3b (dueño 22-12): aro del camino en la foto de la lista (aro_camino.js), separado de la foto; sólido y quieto (lo que parpadea en
    celeste es la fila de un contacto nuevo; el aro de Estados —celeste o blanco— vive en su pantalla) */
-#main-contacts-list .ble-contact-avatar[data-aro] { box-shadow: 0 0 0 2px var(--aro-hueco, var(--nx-bg)), 0 0 0 5px var(--aro); }
-.ble-contact-avatar[data-aro="bluetooth"] { --aro: #3b82f6; }
-.ble-contact-avatar[data-aro="wifi"] { --aro: #22c55e; }
-.ble-contact-avatar[data-aro="internet"] { --aro: #ff9f1c; }
-/* al sol, más oscuros: se ven sobre el fondo claro (la foto conserva sus variables de siempre: el hueco se dice aquí) */
-html.nx-sol .ble-contact-avatar[data-aro] { --aro-hueco: #e8e8e8; }
-html.nx-sol .ble-contact-avatar[data-aro="bluetooth"] { --aro: #1d4ed8; }
-html.nx-sol .ble-contact-avatar[data-aro="wifi"] { --aro: #15803d; }
-html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #e06c00; }
+#main-contacts-list .ble-contact-avatar[data-aro] { box-shadow: 0 0 0 2px var(--aro-hueco, var(--nx-bg)), 0 0 0 5px var(--aro), var(--aro-brillo, 0 0 0 0 transparent); }
+/* Colores del dueño (23-12): todos los contactos llevan aro. Gris: sin conexión, o al abrir hasta saber por dónde se le alcanza ahora (F-87);
+   azul: Bluetooth; cian: Wi-Fi, internet y datos. El brillo, solo con conexión */
+.ble-contact-avatar[data-aro="neutro"] { --aro: #6b7280; }
+.ble-contact-avatar[data-aro="bluetooth"] { --aro: #0050ff; --aro-brillo: 0 0 12px 5px #0050ff99; }
+.ble-contact-avatar[data-aro="wifi"] { --aro: #00ffff; --aro-brillo: 0 0 12px 5px #00ffff99; }
+.ble-contact-avatar[data-aro="internet"] { --aro: #00ffff; --aro-brillo: 0 0 12px 5px #00ffff99; }
+/* al sol, los mismos más oscuros y sin brillo: se leen sobre el fondo claro (la foto conserva sus variables de siempre: el hueco se dice aquí) */
+html.nx-sol .ble-contact-avatar[data-aro] { --aro-hueco: #e8e8e8; --aro-brillo: 0 0 0 0 transparent; }
+html.nx-sol .ble-contact-avatar[data-aro="neutro"] { --aro: #5b616b; }
+html.nx-sol .ble-contact-avatar[data-aro="bluetooth"] { --aro: #0037b0; }
+html.nx-sol .ble-contact-avatar[data-aro="wifi"] { --aro: #007a87; }
+html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 .ble-contact-name { font-size: 15.5px !important; letter-spacing: 0.1px; }
 .ble-contact-msg { color: var(--nx-muted) !important; }
 .ble-contact-time { color: var(--nx-muted) !important; }
