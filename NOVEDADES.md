@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad al recibir mensajes y fotos.
+- Mejoras de seguridad al enviar y recibir fotos, vídeos y archivos.
+- Un comentario muy largo en una foto ya no se pierde.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nella ricezione di messaggi e foto.
+- Miglioramenti di sicurezza nell'invio e nella ricezione di foto, video e file.
+- Un commento molto lungo in una foto non va più perso.
 </it-IT>
 <en-US>
-- Security improvements when receiving messages and photos.
+- Security improvements when sending and receiving photos, videos and files.
+- A very long caption on a photo no longer gets lost.
 </en-US>
 <pt-BR>
-- Melhorias de segurança ao receber mensagens e fotos.
+- Melhorias de segurança ao enviar e receber fotos, vídeos e arquivos.
+- Um comentário muito longo em uma foto não se perde mais.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité à la réception des messages et des photos.
+- Améliorations de sécurité à l'envoi et à la réception des photos, vidéos et fichiers.
+- Un très long commentaire sur une photo n'est plus perdu.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3733 (23-12-2026)
+- Mejoras de seguridad al recibir mensajes y fotos.
 
 ### APK 3730 (23-12-2026)
 - Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
