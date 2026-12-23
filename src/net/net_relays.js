@@ -1,4 +1,5 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
+import { medAbre, medCierra, medAuth, medLimite, medRed, medLatido } from './net_medida.js'; // F-85 paso 1: solo cuenta
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { NO_NET_AFTER_MS } from './net_link_shared.js';
@@ -45,6 +46,7 @@ export const netRelays = {
 
   // ---------- relés ----------
   // 02-12: el teléfono dice que no tiene red (aviso «sin red» del sistema o navigator.onLine falso)
+  _medLatido() { medLatido(); },
   _offlineNow() { return !!this._noNet || (typeof navigator !== 'undefined' && navigator.onLine === false); },
   // F-BTSINRED-b (dueño 21-12): ¿sin internet PROPIO? Sin red, o Wi-Fi conectado SIN SALIDA: hay relés configurados y ninguno abre durante
   // NO_NET_AFTER_MS con la app a la vista (los puentes no cuentan). Solo decide la búsqueda por Bluetooth; los relés se siguen
@@ -103,7 +105,7 @@ export const netRelays = {
     r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {
       r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; this._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
-      if (!r.gw) self._salidaTick(); // F-BTSINRED-b
+      medAbre(r); if (!r.gw) self._salidaTick(); // F-BTSINRED-b
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
       self._subscribe(r);
@@ -138,7 +140,7 @@ export const netRelays = {
     ws.onmessage = function(ev) { r.rxAt = Date.now(); self._onRelayMsg(url, r, ev.data); };
     ws.onclose = function() {
       var was = r.open;
-      if (!was) r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
+      if (was) medCierra(r, 'rele'); else r.fails = (r.fails || 0) + 1; // 3114: intentos seguidos que no llegaron a abrir
       var stableFor = r.openedAt ? (Date.now() - r.openedAt) : 0; r.openedAt = 0;
       r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.eoseOnce = false;
       // P5: decide el retraso (reintento normal con backoff, o apartar el relé si flapea y quedan otros)
@@ -317,7 +319,7 @@ export const netRelays = {
     if (self._spareOn.length && baseOpen >= want) {
       var drop = self._spareOn.splice(0);
       // 3355: se dejan de usar para publicar, pero se siguen ESCUCHANDO (otro contacto puede estar publicando ahí)
-      drop.forEach(function(u) { var r = self.relays.get(u); if (r && self._listenSpares()) { r.lo = true; return; } if (r && r.ws) { r.ws.onclose = null; r.ws.onopen = null; try { r.ws.close(); } catch (e) {} } self.relays.delete(u); });
+      drop.forEach(function(u) { var r = self.relays.get(u); if (r && self._listenSpares()) { r.lo = true; return; } if (r && r.ws) { medCierra(r, 'fuera'); r.ws.onclose = null; r.ws.onopen = null; try { r.ws.close(); } catch (e) {} } self.relays.delete(u); });
       console.log('[NET] Los relés de siempre vuelven a estar bien: suelto los de reserva (' + drop.map(_relayHost).join(', ') + ')'); // i18n-ok: registro
       try { self._bgConfig(); } catch (e) {}
       self._ownSync(); // 3151: si el lector era uno de reserva, otro
@@ -389,7 +391,7 @@ export const netRelays = {
     var nm = function(x) { return NAMES[x] || x || '?'; };
     var burst = seq.length > 1 ? ' (' + seq.length + ' avisos seguidos: ' + [prev].concat(seq).map(nm).join(' → ') + '; una sola vez)' : ''; // i18n-ok: registro
     console.log('[NET] Cambio de red: ' + nm(prev) + ' → ' + nm(t) + burst + (t === 'none' ? ': espero a que vuelva' : ': reconecto los relés ya')); // i18n-ok: registro para el diagnóstico
-    self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
+    medRed(); self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
     if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
     self._noNet = false; self._sinSalidaAt = 0; // F-BTSINRED-b: la red nueva tiene su margen
@@ -443,6 +445,7 @@ export const netRelays = {
     if (why === 'reparto') console.log('[NET] Relé ' + _relayHost(url) + ': conexión nueva para identificarme solo con las etiquetas que le tocan (reparto)'); // i18n-ok: registro
     else console.warn('[NET] Relé ' + _relayHost(url) + (why === 'cambio de red' ? ': la red cambió, reconecto por la nueva' : ' no contesta (' + why + '): conexión muerta, reconecto')); // i18n-ok: registro
     if (ws) { ws.onopen = null; ws.onmessage = null; ws.onclose = null; ws.onerror = null; try { ws.close(); } catch (e) {} }
+    if (was) medCierra(r, why);
     r.open = false; r.ws = null; r.sub = null; r.subP = null; r.subPs = null; r.openedAt = 0; r.probing = false; r.eoseOnce = false;
     r.waits.forEach(function(fn) { try { fn(false, 'conexión muerta'); } catch (e) {} }); r.waits.clear();
     if (was && !this.online()) { console.log('[NET] Sin relés: internet no disponible'); this._ownNetAt = Date.now(); this._deafStart(this._ownNetAt); this._peersDownSoon(); }
@@ -803,7 +806,7 @@ export const netRelays = {
   _authLimite(url, r, msg) {
     if (!this._authNoHasta(r)) { // si no, el mismo límite (quizá en otra conexión, que también espera)
       var st = anotarLimite(r.authLim || null, msg, Date.now()); if (!st) return;
-      r.authLim = st;
+      r.authLim = st; medLimite(r);
       console.log('[NET] Relé ' + _relayHost(r.realUrl || url) + ' limita la identificación («' + String(msg || '').substring(0, 90) + '»): ni me identifico ni lo reabro en ' + Math.round((st.hasta - Date.now()) / 1000) + ' s (' + st.n + '.ª vez); los demás siguen'); // i18n-ok: registro
     }
     if (r.ws) { this._authEspera(r); this._authReloj(url, r, r.authLim.hasta + 500); }
@@ -829,7 +832,7 @@ export const netRelays = {
     self._authSuelta(r);
     var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).slice(0, 40).filter(function(p) { return !r.authIn.has(p); }), pending = firmar.length;
     if (!pending) { self._authFin(r); return; }
-    r.authed = false;
+    r.authed = false; medAuth(r, pending);
     firmar.forEach(function(p) {
       var ev = _event(self.tagSk.get(p), 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad
       if (!r.authIds) r.authIds = new Set();

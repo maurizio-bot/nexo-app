@@ -26,7 +26,8 @@ class NetDatosTest {
         val pasos = CopyOnWriteArrayList<String>(); var t = 1_000_000L; var hayWifi = true; var miradas = 0
         val cola = ArrayList<Pair<Long, () -> Unit>>()
         lateinit var d: NetDatos
-        var puede = true
+        var puede = true; var usan = true
+        override fun quiere() = usan
         override fun pide(): Boolean { pasos.add("pide"); return puede }
         override fun suelta() { pasos.add("suelta") }
         override fun responde(): Boolean { miradas++; return hayWifi }
@@ -122,6 +123,21 @@ class NetDatosTest {
         }
     }
 
+    // Segunda lectura en frío
+    @Test fun n12_sinNadieQueUseInternetNoSePidenDatos() {
+        val m = mesa(); m.usan = false; m.d.red("w1", "wifi", false, true); m.d.red("w1", "wifi", false, false); m.pasa(60_000)
+        assertTrue(m.pasos.isEmpty(), "sin app ni escucha: ${m.pasos}")
+        m.usan = true; m.d.revisa(); m.pasa(NetDatos.MARGEN_MS + 1); assertEquals(listOf("pide"), m.pasos.toList(), "arranca la escucha")
+        m.d.movil("m1", nada, true); m.usan = false; m.d.revisa(); assertNull(NetDatos.salida()); assertEquals("suelta", m.pasos.last(), "se paró: la radio se suelta")
+        m.usan = true; m.d.red("w1", "wifi", false, true)
+    }
+    @Test fun n13_otroCorteHorasDespuesNoEmpiezaCon30Min() {
+        val m = mesa(); m.d.red("w1", "wifi", false, true); m.hayWifi = false; m.d.sospecha("x"); m.d.movil("m1", nada, true); m.pasa(3 * 3_600_000)
+        m.hayWifi = true; m.pasa(NetDatos.REVISA_MAX_MS + 1); assertNull(NetDatos.salida())
+        m.pasa(2 * 3_600_000); m.hayWifi = false; m.d.sospecha("x"); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida())
+        m.hayWifi = true; m.pasa(NetDatos.REVISA_MS + 1); assertNull(NetDatos.salida(), "un corte breve: al minuto")
+    }
+
     // ---- N7: la escucha nativa de verdad ----
     private class Proc(val p: Process) {
         val lines = CopyOnWriteArrayList<String>()
@@ -179,6 +195,10 @@ class NetDatosTest {
             assertEquals(if (androidDice) 0 else 1, tel.miradas, "comprobaciones propias")
             assertEquals(2, porDatos.toSet().size, "los dos relés por la red de datos: $porDatos")
             assertEquals(listOf("pide", "datos"), tel.pasos.toList())
+            // F-85 paso 1: la escucha real deja medidas sus conexiones, y al pararse, por qué se cortaron
+            fun med(k: String) = JSONObject(com.nexo.ble.MedidaRed.texto()).getJSONArray(k).let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
+            assertTrue(med("k").size >= 2 && med("k").all { it.getString(3) == "nativo" }, "abiertas: ${med("k")}")
+            bg.stop(); assertTrue(med("k").isEmpty() && med("c").count { it.getString(5) == "app" } >= 2, "al volver la app: ${med("c")}")
         } finally { try { bg?.stop() } catch (e: Exception) { }; relay.close(); peer.close(); muertos.forEach { it.close() } }
     }
     @Test fun n7_escuchaConAndroidAvisando() = conEscucha(true)

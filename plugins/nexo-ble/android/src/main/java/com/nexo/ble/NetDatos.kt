@@ -32,6 +32,8 @@ class NetDatos(private val tel: Telefono) {
         fun fondo(f: () -> Unit)
         fun ahora(): Long
         fun log(m: String)
+        /** ¿Hay alguien que use internet ahora (la app o la escucha)? Sin nadie, los datos no se piden: tendrían la radio encendida para nada. */
+        fun quiere(): Boolean = true
     }
 
     private var red = ""; private var tipo = ""; private var vpn = false; private var valida = false

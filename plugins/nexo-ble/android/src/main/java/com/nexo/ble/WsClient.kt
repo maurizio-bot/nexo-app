@@ -45,6 +45,7 @@ class WsClient(
     @Volatile private var crudo: Socket? = null   // la conexión TCP de debajo
     @Volatile private var out: OutputStream? = null
     @Volatile var open = false; private set
+    @Volatile var vida = System.currentTimeMillis(); private set   // F-85: última trama del relé (también su respuesta al latido); solo para medir
     private val rnd = SecureRandom()
     private val wlock = Any()
 
@@ -115,6 +116,7 @@ class WsClient(
             while (open) {
                 val h0 = i.read(); if (h0 < 0) break
                 val h1 = i.read(); if (h1 < 0) break
+                vida = System.currentTimeMillis()
                 val fin = (h0 and 0x80) != 0; val op = h0 and 0x0f
                 var len = (h1 and 0x7f).toLong()
                 if (len == 126L) { val e = readFully(i, 2); len = ((e[0].toInt() and 0xff) shl 8 or (e[1].toInt() and 0xff)).toLong() }

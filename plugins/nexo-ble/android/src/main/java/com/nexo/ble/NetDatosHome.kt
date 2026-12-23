@@ -28,10 +28,10 @@ object NetDatosHome {
         return try {
             TorRoute.load(app.filesDir) // antes de nada: con «Usar Tor siempre» no se comprueba ni se abre nada directo
             val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val d = NetDatos(Tel(app, cm))
+            val d = NetDatos(Tel(app, cm)); mide = Mide(app, cm)
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) d.red("", "none", false, false) } catch (e: Exception) { } }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); medida(lectura(app, network, caps)) }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { d.red("", "none", false, false); medida(null) } } catch (e: Exception) { } }
             })
             datos = d
             TorRoute.alCambiar = { d.revisa() }
@@ -41,6 +41,22 @@ object NetDatosHome {
     /** Ningún relé abre o un mensaje no sale con Wi-Fi (NetBg y PluginLan). relays: los de la app; sin ellos, los de la escucha. */
     fun sospecha(ctx: Context, por: String, relays: List<String> = emptyList()) { if (relays.isNotEmpty()) urls = relays; vigila(ctx)?.sospecha(por) }
     fun activo() = NetDatos.salida() != null
+
+    // F-88: solo medir. Lo que Android ya calcula de la red en uso; ninguna descarga de prueba ni nada que despierte el teléfono
+    @Volatile private var mide: Mide? = null
+    private fun medida(x: MedidaRed.Lectura?) { try { mide?.let { MedidaRed.aviso(x, it) } } catch (e: Throwable) { } }
+    @Suppress("DEPRECATION")
+    private fun lectura(app: Context, n: Network, c: NetworkCapabilities): MedidaRed.Lectura {
+        val t = tipoDe(c); var enlace = -1; var dbm = 0
+        if (t == "wifi") try { (app.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo?.let { enlace = it.linkSpeed; dbm = it.rssi } } catch (e: Throwable) { }
+        else if (android.os.Build.VERSION.SDK_INT >= 29 && c.signalStrength != Int.MIN_VALUE) dbm = c.signalStrength
+        return MedidaRed.Lectura(n.toString(), t, c.linkDownstreamBandwidthKbps, enlace, dbm, c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+    }
+    private class Mide(private val app: Context, private val cm: ConnectivityManager) : MedidaRed.Telefono {
+        private val reloj = android.os.Handler(android.os.Looper.getMainLooper())
+        override fun lee(): MedidaRed.Lectura? { val n = cm.activeNetwork ?: return null; return lectura(app, n, cm.getNetworkCapabilities(n) ?: return null) }
+        override fun luego(ms: Long, f: () -> Unit) { reloj.postDelayed({ Thread({ try { f() } catch (e: Throwable) { } }, "nexo-medida").apply { isDaemon = true }.start() }, ms) }
+    }
 
     private fun tipoDe(c: NetworkCapabilities) = NetChange.typeOf(c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
         c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), c.hasTransport(NetworkCapabilities.TRANSPORT_VPN))

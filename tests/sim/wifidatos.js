@@ -68,6 +68,8 @@ const click = (win, el) => el && el.dispatchEvent(new win.MouseEvent('click', { 
   r.D1_recibe_ms = await llega(B, A, 'recibido con datos', 10000);
   r.D1_manda_ms = await llega(A, B, 'mandado con datos', 10000);
   r.D1_directas = directas(A);
+  // El que presta internet por Bluetooth: también tras un latido (que vuelve a ver el Wi-Fi) dice y cuenta que gasta datos
+  await A.bi.net.tick(); { const g = A.bi.net.gw, tx = g._tx, o = []; g._tx = (d, m) => { o.push(m); }; g._srvAsk('nxzzzzzzzz', 'DD:DD'); g._tx = tx; r.D1_presta_sin_wifi = !!o[0] && o[0].op === 'a' && o[0].w === 0; }
   // D2
   A.native.sinSalida(false); A.native.androidValida(true);
   r.D2_vuelve = await hasta(() => abierto(A) && porDatos(A) === 0 && directas(A) > 0, 10000);

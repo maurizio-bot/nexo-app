@@ -58,7 +58,7 @@ object NetBgHome {
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
     private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
-    private fun create(app: Context): NetBg = loadTor(app).let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun create(app: Context): NetBg = loadTor(app).also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
@@ -72,6 +72,12 @@ object NetBgHome {
             rxWake(app) // como la app en segundo plano (ronda 2774): despierto 15 s para avisar antes de que el teléfono vuelva a dormir
             notifyMessage(app, nx, name, msgId, isCall, group, video, false, paquete = BgInbox.paqueteDe(p)) { groupName(app, it) } // sin la app no hay chat abierto
         }
+    }
+    /** F-85 paso 1: lo medido (relés y red) se guarda para el día; solo nombres de relé y números. */
+    private fun medida(app: Context) {
+        val f = File(app.filesDir, "nexo_medida_red.json"); val t = File(app.filesDir, "nexo_medida_red.tmp")
+        try { if (f.exists() && f.length() < 1_000_000) MedidaRed.carga(f.readText()) } catch (e: Throwable) { }
+        MedidaRed.guarda = { x -> synchronized(t) { t.writeText(x); t.renameTo(f) } }
     }
     private fun loadTor(app: Context) = TorRoute.load(app.filesDir) // 13A: «Usar Tor siempre» guardado (la escucha sale por Tor o espera)
 

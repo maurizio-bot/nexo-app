@@ -14,6 +14,7 @@ import { autoDiagSendSummary, autoDiagBuild } from './autodiag.js';
 import { t } from './i18n.js';
 import { linkStatsCompact, linkStatsLines } from './ble_base.js'; // M9c: medidas del nativo en el resumen diario
 import { powerInit, powerLines } from './usage_power.js'; // 3119: tiempo de uso y batería
+import { medidaLineas } from '../net/net_medida.js'; // F-85 paso 1 y F-88
 import { distPush } from './usage_dist.js'; // COLA 8: muestras acotadas, mediana y percentiles
 import { distExtras, pfNote, pfLines, pfClassify, pkNote, pkLines, btLinksNow, acNote, acLines, acKindOf, mtClassify, mtRoleOf, mtNote, mtLines } from './usage_extra.js'; // COLA 7, 9, 10
 
@@ -356,7 +357,8 @@ export function usageSummaryText(key) {
     'por tipo (enviados y recibidos): texto ' + (d.t.texto || 0) + ' · adjuntos: ' + tipos + '\n' +
     'chats con actividad: ' + nc + ' de ' + Math.max(nc, contactos + grupos) + ' chats (' + contactos + ' contactos, ' + grupos + ' grupos)' + // i18n-ok
     (function() { var sl = usageSpeedLines(key); return sl.length ? '\nvelocidad por camino:\n' + sl.join('\n') : ''; })() + // i18n-ok: 3081
-    (function() { var pw = powerLines(key); return pw.length ? '\n' + pw.join('\n') : ''; })(); // i18n-ok: 3119 tiempo de uso y batería
+    (function() { var pw = powerLines(key); return pw.length ? '\n' + pw.join('\n') : ''; })() +
+    (function() { var md = []; try { md = medidaLineas(new Date(key + 'T12:00:00').getTime()); } catch (e) {} return md.length ? '\nrelés y red:\n' + md.join('\n').substring(0, 1800) : ''; })(); // i18n-ok i18n-ok: 3119 tiempo de uso y batería
 }
 
 /** Manda el resumen del último día COMPLETO sin enviar (el de hoy no: está a medias). Devuelve el estado, p. ej. 'enviado', 'ya_enviado', 'sin_datos'. */
