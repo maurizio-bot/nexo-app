@@ -5,6 +5,8 @@
 //     pero falló el envío: sale al repetirse la petición; L6 uno acierta y otro está en espera: a su hora sale solo; L7 cambiarla muchas veces no gasta el chip;
 //  L8 un aviso que no es en persona no quita el alta, y la petición de alta sin su marca no toca la llave del PIN; L9 un fallo pasajero del chip se reintenta;
 //  L10 una pieza sellada por otro no da la respuesta por buena; L11 al borrar el contacto se va también lo de la pregunta.
+//  L12 a L19, la segunda lectura: cambio de guardián y cuenta recién recuperada sin perder la pregunta, un trozo no da por buena una respuesta mala, altas viejas,
+//     topes sin nadie delante, qué se dice, conversación pisada e intento sin guardar.
 // Uso: node preguntafrio.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -113,6 +115,42 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   }
   { // L11
     const m = await monta(); await m.c._opGuardar(); w.Capacitor = { Plugins: { NexoBLE: Object.assign({}, m.c.api) } }; const f = Object.keys(fenixPurgaMixin).find((k) => /ya no es mi contacto: borro/.test(String(fenixPurgaMixin[k]))); await m.c[f](DU); info.L11 = [f, Object.keys(m.c._opc), [...m.c.nat.keystore.keys()]]; ok.L11_se_borra_todo = !info.L11[1].length && !info.L11[2].length; delete w.Capacitor;
+  }
+  // ---- Segunda lectura en frío (ya con CPace): L12 a L19
+  { // L12: un guardián se va y entra otro que ya dijo que la entiende: nadie se queda sin la pregunta
+    const m = await monta(), s = m.du.state, E = 'nxguarda0e'; m.du.opPeers.set(E, 2); m.du.notaPg(E, 1); await m.du._pgTick(s); delete s.nodes[D]; s.nodes[E] = { idx: 2, ep: -1 }; m.du._pgReparto(s);
+    ok.L12_cambio_de_guardian = (m.du._pgPut(C) || {}).q === Q && (m.du._pgPut(E) || {}).q === Q;
+  }
+  { // L13: recién recuperada, sin haber oído aún a los guardianes: nada sale sin la pregunta y se vuelve a repartir ya
+    const m = await monta(), pg = m.du.state.pg, d2 = telefono(DU, false); d2.opPeers.set(C, 2); d2.state = { v: 1, ep: 1, n: 2, t: 2, shares: [], nodes: { [C]: { idx: 1, ep: 1 }, [D]: { idx: 2, ep: 1 } } }; d2._readyDevice = () => null; d2._devArchivo = () => null;
+    d2._pgHeredar(d2.state, { pgA: { q: pg.q, s: pg.s, i: pg.i, a2: pg.a2 } }); const antes = d2._pgPut(C); await d2._pgTick(d2.state); const toca = !!d2.state.redo; d2.state.redo = null; d2._pgReparto(d2.state);
+    ok.L13_recien_recuperada = antes === null && toca && (d2._pgPut(C) || {}).q === Q && (d2._pgPut(D) || {}).q === Q;
+  }
+  { // L14: con una respuesta mala en marcha, llega un trozo de ESE guardián (lo dio en persona, o su app está modificada): no la da por buena
+    const m = await monta(), n = await recupera(m, [m.c]); await hasta(() => pide(n), 3000); let ult = null; filtro = (de, a, o) => (de === C && o.k === 'fqp' && Object.values(n.recovery.pgQ)[0].fase === 'a' ? 3000 : 0);
+    n.recoveryPregunta('la lámpara').catch(() => {}); await hasta(() => { ult = Object.values(n.recovery.pgQ)[0]; return ult.fase === 'a'; }, 5000); n._pgLlego(n.recovery, C, ult.pk); await espera(30); filtro = () => 0;
+    info.L14 = ult.fase; ok.L14_un_trozo_no_la_da_por_buena = !n.recovery.pgA && !ult.ok;
+  }
+  { // L15: lo dimos por perdido (al volver borra su llave), o perdió el depósito: su alta de antes ya no vale; un «no lo tengo» seguido no la quita
+    const m = await monta(), s = m.du.state, kid = (s.pgx[C] || {}).kid; if (m.du._pgMiss) await m.du._pgMiss(C); const recien = (s.pgx[C] || {}).kid === kid; salto += 25 * 3600000; if (m.du._pgMiss) await m.du._pgMiss(C); const quita = !(s.pgx[C] || {}).kid;
+    await vueltas(m.du); const otra = (s.pgx[C] || {}).kid; s.nodes[C].lost = true; await m.du._pgTick(s); ok.L15_alta_vieja_fuera = !!kid && recien && quita && !!otra && otra !== kid && !s.pgx[C];
+  }
+  const nuevo = (gs, x) => { const n = telefono(N, false), r = n.recovery = { rid: hx(8), done: false, pk: MIPK, pgQ: {}, pgPim: {}, askedNet: {}, pieces: {} }; gs.forEach((g) => { r.pgQ[g] = Object.assign({ o: DU, q: Q, s: 'ss', i: 1, h: 'h' + g, pk: MIPK, idOk: true }, x); r.pgPim[DU + '|' + g + '|h' + g] = hx(32); }); return n; };
+  { // L16: sola, 2 veces con cada uno y 24 en total
+    const gs = Array.from({ length: 30 }, (_, i) => 'nxguarda' + (10 + i)), n = nuevo(gs), r = n.recovery, veces = {}; r.pgA = { q: Q, s: 'ss', i: 1, a2: '00' }; n._pgIntento = async (_r, g) => { veces[g] = (veces[g] || 0) + 1; (r.pgC = r.pgC || {})[g] = (r.pgC[g] || 0) + 1; return { k: 'n', err: 'no' }; };
+    for (let i = 0; i < 6; i++) { n._pgMira(r); await espera(40); } const tot = Object.values(veces).reduce((a, b) => a + b, 0); info.L16 = [tot, Math.max(...Object.values(veces))]; ok.L16_topes_sin_nadie_delante = tot === 24 && info.L16[1] <= 2;
+  }
+  { // L17: uno bloqueado y otro que dice «mal»: se dice «mal»; uno dormido con otro libre: se dice que hay otro
+    let n = nuevo([C, D]); n._pgIntento = async (r, g) => { r.pgQ[g].hasta = Infinity; return g === C ? { k: 'n', err: 'bloq' } : { k: 'n', err: 'mal', until: Date.now() + 900000 }; }; const que = await n._pgContesta(n.recovery, { q: Q, s: 'ss', i: 1, a2: '00' });
+    n._pgLuego = () => {}; const e1 = n.ev[n.ev.length - 1] || {}; n = nuevo([C, D]); n._pgIntento = async (r, g) => { r.pgQ[g].fase = 'r'; return { err: 'tarda' }; }; await n._pgContesta(n.recovery, { q: Q, s: 'ss', i: 1, a2: '00' }); const e2 = n.ev[n.ev.length - 1] || {};
+    info.L17 = [que, e1.state, e2.state, e2.otra]; ok.L17_dice_lo_que_paso = que === 'mal' && e1.state === 'pregunta_mal' && e2.state === 'pregunta_tarda' && e2.otra === true;
+  }
+  { // L18: alguien habla en nombre de un guardián con ID de los de antes: no pisa la conversación que ya tiene su pimienta
+    const n = nuevo([C], { idOk: false, pk: 'LADEEL', s: hx(16), i: PG.PG_Q_MAX && 2 }), r = n.recovery, st = r.pgQ[C]; const E1 = (await importSrc('fenix/fenix_regla.js')).FX_PIN_A2;
+    await n._pgDelGuardian(r, C, { s: 'OTRA', obj: { k: 'p', rid: r.rid, o: DU, q: 'x?', s: hx(16), i: E1, h: hx(32), u: 'z' } }, ''); ok.L18_no_lo_pisan = r.pgQ[C] === st;
+  }
+  { // L19: el intento no se pudo guardar en el disco: no se contesta
+    const m = await monta(), n = await recupera(m, [m.c]); await hasta(() => pide(n), 3000); m.c._opGuardar = async () => false; const antes = m.c.nat.oprfStats.evaluadas, que = await n.recoveryPregunta(A); info.L19 = que; ok.L19_sin_guardar_no_contesta = que === 'no' && m.c.nat.oprfStats.evaluadas === antes && !trozos(n);
   }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
