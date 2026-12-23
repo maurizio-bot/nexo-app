@@ -248,6 +248,24 @@ class SinAppCoreTest {
         assertTrue(s.stored.isEmpty()); assertTrue(s.sent.isEmpty()); assertTrue(s.notes.isEmpty())
         val s0 = Sink(); core(s0).onBytes("aa", bytes(m("msg1798046294744abc").toString())); assertEquals(1, s0.stored.size)
     }
+    // Lo de antes de anunciarlo (o sin hora en su id) sirve para lo que era: un mensaje. Nunca para llamar, colgar o buscar
+    @Test fun marcas_loDeAntes_soloComoMensaje() {
+        val d = 1_798_046_000_000L; val b36 = (d + 5000).toString(36); val a36 = (d - 5000).toString(36)
+        fun m(id: String) = JSONObject().put("type", "chat").put("msgId", id).put("from", "nx12345678").put("sl", "firma(msg|$id|nx12345678|nx00000001)")
+        val viejo = "msg1798045999999abc"
+        assertEquals(true, vale(m(viejo), d)); assertEquals(true, vale(m(viejo).put("q", 1), d))
+        for ((k, v) in listOf<Pair<String, Any>>("cl" to 1, "cv" to 1, "ce" to "cs0123456789ab", "cs" to "x")) assertEquals(false, vale(m(viejo).put(k, v), d), k)
+        assertEquals(false, vale(m(viejo).put("type", "nexo_call").put("op", "offer"), d)); assertEquals(false, vale(m(viejo).put("type", "nexo_gcall").put("op", "invite"), d))
+        assertEquals(false, vale(m("gcs0123456789ab"), d))
+        for (id in listOf("cc${b36}abc123", "gsn${b36}abcde", "avbq1w2e3r4$b36", "gvb12345678$b36", "stmxyz$b36")) assertEquals(false, vale(m(id), d), id)
+        for (id in listOf("cc${a36}abc123", "gsn${a36}abcde", "avbq1w2e3r4$a36", "gvb12345678$a36", "stmxyz$a36")) assertEquals(true, vale(m(id), d), id)
+    }
+    // Lo que la app no va a abrir no se guarda ni se confirma
+    @Test fun marcas_loQueLaAppTiraria_noVale() {
+        fun m() = sellado(JSONObject("""{"v":1,"type":"chat","from":"NX12345678","to":"","msgId":"msg1798046294744abc","payload":{"text":"E2:a","senderNexoId":"NX12345678"}}"""))
+        assertEquals(true, vale(m(), 1L))
+        assertEquals(false, vale(m().also { it.getJSONObject("payload").put("senderNexoId", "nx87654321") }, 1L)); assertEquals(false, vale(m().put("v", 2), 1L))
+    }
     // El teléfono parte él lo que manda sin la app y alarga la marca del intento (TrozosSalida): el sello sigue valiendo
     @Test fun marcas_trozoPartidoPorElTelefono() {
         val o = sellado(JSONObject("""{"t":"f","m":"msg1798046294744abd","i":0,"n":9,"fr":"NX12345678","tp":"image","a":"q7z"}"""))

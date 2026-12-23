@@ -112,6 +112,10 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // S10: preparado antes de actualizar (su hora es anterior): vale como antes, sin la marca nueva
   id = nuevoId(1700000000000); { const i0 = id; cambia = (o) => ((o.msgId || o.m) === i0 ? delete o.s2 : false); } manda(id, 'de antes'); ok.S10_en_camino = (await waitFor(() => avisos(id).length === 1 && enBuzon(id) === 1, 30000)) !== null; cambia = null;
 
+  // S10b: una copia guardada de un mensaje de antes no sirve para llamar
+  id = nuevoId(1700000000001); { const i0 = id; let una = true; cambia = (o) => { if ((o.msgId || o.m) !== i0) return false; delete o.s2; if (una) { una = false; o.cl = 1; } }; } const t10 = tocados; manda(id, 'de antes, otro'); const p10 = await waitFor(() => tocados > t10, 20000); await sleep(800);
+  ok.S10b_no_llama = p10 !== null && !llamadas(id).length && (await waitFor(() => enBuzon(id) === 1, 25000)) !== null; cambia = null;
+
   // S11: al abrir la app están todos, una vez
   nB.load(); B = await boot('B', nB);
   ok.S11_todos = (await waitFor(async () => { const l = (await deA()).map((m) => String(m.messageId || m.msgId || m.id)); return todos.every((x) => l.filter((y) => y === x).length === 1); }, 25000)) !== null;
