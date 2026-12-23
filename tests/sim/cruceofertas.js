@@ -10,6 +10,7 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
@@ -76,10 +77,10 @@ async function caso(nombre, pA, pB, bVieja, n) {
     };
   }
   const r = { caso: nombre, menor: idA.toLowerCase() < idB.toLowerCase() ? 'A' : 'B' }, mal = [], chk = (k, v, i) => { if (!v) mal.push(k + (i !== undefined ? ' ' + JSON.stringify(i) : '')); };
-  const has = async (q) => (await q.Y.win.vaultLoadMessages(q.X === A ? idA : idB)).some((m) => m.attachmentPayload === q.b64 || (m.attachmentRef && q.nY.files.get(m.attachmentRef) === q.b64)) || (q.grande && Object.values((q.Y.win.bleInterface.bigFiles || {}).saved || {}).includes('got'));
+  const has = async (q) => (q.grande && Object.values((q.Y.win.bleInterface.bigFiles || {}).saved || {}).includes('got')) || (!q.grande && (await q.Y.win.vaultLoadMessages(q.X === A ? idA : idB)).some((m) => m.attachmentPayload === q.b64 || (m.attachmentRef && q.nY.files.get(m.attachmentRef) === q.b64)));
   const t0 = Date.now();
-  for (const q of p) { const f = bytes(n, q.k); q.b64 = f.toString('base64'); q.grande = n > 8e6; await pickFile(q.X, new q.X.win.File([f], q.X.name + '.bin', { type: 'application/octet-stream' })); }
-  await Promise.all(p.map(async (q) => { q.s = await waitFor(() => has(q), 180000); }));
+  for (const q of p) { const f = bytes(n, q.k); q.grande = n > 22e6; q.b64 = q.grande ? '' : f.toString('base64'); await pickFile(q.X, new q.X.win.File([f], q.X.name + '.bin', { type: 'application/octet-stream' })); }
+  await Promise.all(p.map(async (q) => { q.s = await waitFor(() => has(q), 75000); }));
   await sleep(3000);
   r.llegan_s = p.map((q) => q.s); r.cruzadas = cruzadas; r.ofertas = ofertas.join('');
   r.montados = p.map((q) => aw ? q.nX.stats.cnHosts_aw || 0 : q.nX.stats.wdGroups || 0);
@@ -92,9 +93,9 @@ async function caso(nombre, pA, pB, bVieja, n) {
     chk('sin_fallos', !logs.some((l) => /→ por Bluetooth|→ siguiente camino|falló \(/.test(l)));
     chk('va_primero_el_menor', ofertas.length === 3 && ofertas[2] !== r.menor, r.ofertas);
   }
-  if (process.env.CO_LOGS) fs.writeFileSync(process.env.CO_LOGS + '_' + nombre + '.log', logs.join('\n'));
   r.diag = logs.filter((l) => /\[(AWARE|WIFI-DIRECT|BIG)\]/.test(l)).map((l) => l.replace(/ (log|warn): /, ' ').substring(0, 170)).slice(mal.length ? -14 : -4);
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
+  if (process.env.CO_LOGS) fs.writeFileSync(process.env.CO_LOGS + '_' + nombre + '_' + r.resultado + '_' + process.pid + '.log', JSON.stringify(r) + '\n' + logs.join('\n'));
   try { A.win.close(); B.win.close(); } catch (e) {}
   return r;
 }
@@ -114,12 +115,21 @@ async function regla() {
 
 (async () => {
   const W = { wifiDirect: true, noL2: true }, AW = { aware: true, wifiDirect: true, noL2: true };
-  const casos = [['wd', W, W, 0, 5e6], ['aware', AW, AW, 0, 5e6], ['wd_grande', W, W, 0, 40e6], ['wd_vieja', W, W, 1, 1e6], ['aware_vieja', AW, AW, 1, 1e6]].filter((c) => !solo || c[0] === solo);
+  const casos = [['wd', W, W, 0, 5e6], ['aware', AW, AW, 0, 5e6], ['wd_grande', W, W, 0, 24 * 1024 * 1024], ['wd_vieja', W, W, 1, 4e5], ['aware_vieja', AW, AW, 1, 4e5]].filter((c) => !solo || c[0] === solo);
   const res = [];
   if (!solo || solo === 'U') { const r = await regla(); console.log('CRUCEOFERTAS_CASO ' + JSON.stringify(r)); res.push(r); }
-  for (const c of casos) {
+  if (solo) for (const c of casos) {
     let r; try { r = await caso(...c); } catch (e) { r = { caso: c[0], resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) }; }
     console.log('CRUCEOFERTAS_CASO ' + JSON.stringify(r)); res.push(r);
+  }
+  else {   // cada caso en su proceso, tres a la vez: son independientes y casi todo es espera
+    const cola = casos.map((c) => c[0]);
+    const uno = (n) => new Promise((fin) => execFile(process.execPath, [__filename, buildDir, '--solo=' + n], { maxBuffer: 1 << 26, timeout: 200000 }, (e, out) => {
+      const l = String(out).split('\n').find((x) => x.startsWith('CRUCEOFERTAS_CASO '));
+      const r = l ? JSON.parse(l.slice(18)) : { caso: n, resultado: 'FALLO', error: 'sin resultado: ' + String(e && e.message).slice(0, 200) };
+      console.log('CRUCEOFERTAS_CASO ' + JSON.stringify(r)); res.push(r); fin();
+    }));
+    await Promise.all([0, 1, 2].map(async () => { while (cola.length) await uno(cola.shift()); }));
   }
   const ok = res.every((r) => r.resultado === 'OK');
   console.log('CRUCEOFERTAS ' + JSON.stringify({ prueba: 'cruceofertas', build: path.basename(buildDir), resultado: ok ? 'OK' : 'FALLO', casos: res.map((r) => r.caso + ':' + r.resultado).join(' ') }));
