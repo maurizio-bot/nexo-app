@@ -28,6 +28,7 @@ import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
+import { outboxLargo, outboxBtPut } from './ble_outbox_bt.js'; // F-70
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
 import { esperaOutbox } from '../core/ruta/calendario.js';
 import { MAILBOX_MAX_BYTES, stagePrepare, stageDone, enPuntero, stageAbsorb, stageForget, encryptBlob, splitChunks, _sha256Hex, _b64ToBytes, _bytesToB64, _b64Bytes, blobMailboxEligible, saveBlobOut, CHUNK_RAW_BYTES, BLOB_TTL_SEC } from '../net/blob_mailbox.js';
@@ -309,26 +310,52 @@ export const BLE_OUTBOX_METHODS = {
     return open.concat(all.filter(function(u) { return open.indexOf(u) < 0; })).filter(function(u) { return typeof u === 'string' && /^wss?:\/\//.test(u) && u.length < 200; }).slice(0, OUT_PTR_RELAYS);
   },
 
+  // F-70: un texto de más de 12 000 letras: solo por Bluetooth o Wi-Fi local, en trozos (p vacío; por internet lo manda la app)
+  _outboxLargoItem(nx, id, m) {
+    var self = this;
+    return self._outboxBt(nx, id, m, null).then(function(ok) { return ok ? self._outboxSoloBt(nx, id, m) : { skip: true }; });
+  },
+  // una vez por mensaje: después el teléfono ya lo tiene (true)
+  _outboxBt(nx, id, m, data, meta) {
+    var ya = this._outboxBtOk || (this._outboxBtOk = new Set());
+    if (ya.has(id)) return Promise.resolve(true);
+    return outboxBtPut(this, nx, id, m, data, meta).then(function(ok) { if (ok) ya.add(id); return ok; });
+  },
+  // sin la parte de internet (no se guarda en memoria: en la próxima vuelta se intenta otra vez, por si ya hay relés)
+  _outboxSoloBt(nx, id, m) {
+    return { id: id, nx: nx, p: '', at: Number(m.timestamp) || Date.now(), wk: '', mf: '', bt: 1 };
+  },
+
   // 3281: el elemento de la bandeja de un adjunto pequeño pendiente: su aviso (puntero cifrado para el contacto) + sus trozos (ev).
   // { skip: true } = este no va a la bandeja (lo manda la app). Se prepara UNA vez por mensaje (queda en memoria mientras siga pendiente).
   _outboxFileItem(nx, id, m) {
     var self = this, ack = self.ackSystem, net = self.net, skip = { skip: true };
     var cache = self._outboxPk || (self._outboxPk = new Map());
-    if (!ack || !net || !e2eAvailable() || typeof net.blobEvent !== 'function' || typeof net._netContacts !== 'function' || typeof ack._blobBusyFor !== 'function') return Promise.resolve(skip);
+    if (!ack || !net || !e2eAvailable() || typeof ack._blobBusyFor !== 'function') return Promise.resolve(skip);
     // Solo a un contacto con buzón por internet (secreto de pareja): el aviso sale por ahí. NO se mira si hay internet AHORA
     // (mailboxFilesOk lo exige): el caso es justo que ahora no lo hay, o que la página se duerme, y el teléfono sí lo tendrá.
-    var byNet = false;
-    try { byNet = net._netContacts().some(function(c) { return _normId(c && (c.nexoId || c.deviceUUID)) === nx; }); } catch (e) {}
-    if (!byNet) return Promise.resolve(skip);
+    var byNet = false; // F-70: sin buzón, o sin relés, queda el Bluetooth y el Wi-Fi local
+    try { byNet = typeof net.blobEvent === 'function' && net._netContacts().some(function(c) { return _normId(c && (c.nexoId || c.deviceUUID)) === nx; }); } catch (e) {}
     // Ya está en su buzón: nada que hacer. Si la app lo está SUBIENDO ahora mismo (lo normal: mandar la foto y bloquear el teléfono),
     // se entrega igual: si la app sigue despierta lo termina ella y lo retira; si Android la duerme, a los 20 s sigue el nativo
     // (NetOutbox.FILE_GRACE_MS). El que recibe se queda con uno (mismo id de mensaje).
     if (ack._blobBusyFor(id, nx) === 'en su buzón') { cache.delete(id); return Promise.resolve(skip); }
     if (cache.has(id)) return Promise.resolve(cache.get(id));
+    var bt = false, sinRed = self._outboxSinRed || (self._outboxSinRed = new Set()), conBt = function(it) {
+      if (!bt || !it) return it;
+      if (it.skip) { sinRed.add(id); return self._outboxSoloBt(nx, id, m); }
+      if (sinRed.delete(id)) self._outboxSig = ''; // el teléfono lo tenía sin la parte de internet: que la reciba
+      it.bt = 1; return it;
+    };
     return _hydrateAttachments([m]).then(function(l) {
       var h = (l && l[0]) || m, data = h.attachmentPayload;
       var meta = Object.assign({ type: h.attachmentType }, h.attachmentMeta || {});
-      if (typeof data !== 'string' || !data || !blobMailboxEligible(data, meta) || outboxFileOver(_b64Bytes(data))) return skip;
+      if (typeof data !== 'string' || !data || outboxFileOver(_b64Bytes(data))) return skip;
+      var red = byNet && blobMailboxEligible(data, meta);
+      if (_b64Bytes(data) > OUT_SMALL_MAX_BYTES) return red ? porRed(h, data, meta) : skip;
+      return self._outboxBt(nx, id, h, data, meta).then(function(ok) { bt = ok; return red ? porRed(h, data, meta) : skip; });
+    }).catch(function() { return skip; }).then(conBt);
+    function porRed(h, data, meta) {
       var live = ack._blobRecord(id), staged, grande = _b64Bytes(data) > OUT_SMALL_MAX_BYTES;
       if (live && live.ptr) staged = Promise.resolve({ ptr: live.ptr, evs: [] });            // ya está en los relés (lo subió la app): solo falta el aviso
       else if (live && live.natPtr && live.rec) staged = Promise.resolve({ ptr: live.natPtr, n: live.rec.ids.length, ids: grande ? live.rec.ids : null }); // el nativo lo tenía de antes (la app se cerró)
@@ -354,7 +381,7 @@ export const BLE_OUTBOX_METHODS = {
           return it;
         });
       });
-    }).catch(function() { return skip; });
+    }
   },
 
   // Deja en el nativo la lista entera de lo que aún no salió (reemplaza a la anterior). Devuelve cuántos.
@@ -411,6 +438,7 @@ export const BLE_OUTBOX_METHODS = {
               var nt = self._outboxBigNoted || (self._outboxBigNoted = new Set());
               if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras Nexbeat, no con la app cerrada'), 'info'); } catch (e) {} }
             }
+            if (id && outboxLargo(m)) { any = true; chain = chain.then(function() { return self._outboxLargoItem(nx, id, m); }).then(add); return; } // F-70
             if (!id || !outboxFits(m)) return;
             if (self._callOut && self._callOut.has(id)) return; // una llamada vieja no debe sonar tarde
             if (self._quietOut && self._quietOut.has(id)) return;
@@ -465,7 +493,7 @@ export const BLE_OUTBOX_METHODS = {
       var have = self._outboxHave || (self._outboxHave = new Set()), nFiles = 0;
       var wire = items.map(function(x) {
         if (x.ev || x.ck) nFiles++;
-        var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length, rl: x.rl } : x;
+        var y = (x.ev && have.has(x.id)) ? { id: x.id, nx: x.nx, p: x.p, at: x.at, wk: x.wk, ck: x.ev.length, rl: x.rl, bt: x.bt } : x;
         if (x.ids) y = Object.assign({}, x, { up: stageDone(x.id, x.ids, x.rl) }); // F-36: por dónde va la app
         // Fase 1b (testigo, contrato A.7.3): un texto que la app está subiendo ahora lleva su margen: el nativo espera a que termine
         try { var h = (!x.ev && !x.ck && typeof self.net.calEnVuelo === 'function') ? self.net.calEnVuelo(x.nx, x.id) : 0; if (h > 0) y = Object.assign({}, y, { h: h }); } catch (e) {}
@@ -483,6 +511,13 @@ export const BLE_OUTBOX_METHODS = {
         wire.forEach(function(y) { if (y.ids) stageDone(y.id, y.ids, (items.find(function(x) { return x.id === y.id; }) || {}).rl).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i, y.ids[i]); }); }); // F-36: lo que subió la app mientras se entregaba
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);
         var miss = (r && Array.isArray(r.miss)) ? r.miss : [];
+        // F-70: el teléfono ya no tiene el contenido para Bluetooth: se le da otra vez (dos veces como mucho)
+        ((r && Array.isArray(r.btNo)) ? r.btNo : []).forEach(function(id) {
+          var n = self._outboxBtNo || (self._outboxBtNo = new Map()), k = (n.get(id) || 0) + 1; n.set(id, k);
+          if (self._outboxBtOk) self._outboxBtOk.delete(id);
+          if (self._outboxPk) self._outboxPk.delete(id);
+          if (k <= 2) { self._outboxSig = ''; self._outboxSoon('contenido que el teléfono no tenía'); }
+        });
         if (miss.length) {
           var again = false;
           miss.forEach(function(id) {
@@ -540,6 +575,9 @@ export const BLE_OUTBOX_METHODS = {
     if (gone.size > 300) gone.delete(gone.keys().next().value);
     if (self._outboxBigJobs && self._outboxBigJobs.delete(id)) force = true; // F-36: corta la entrega en marcha
     if (self._outboxBigReady && self._outboxBigReady.delete(id)) force = true;
+    if (self._outboxBtOk && self._outboxBtOk.delete(id)) force = true; // F-70: puede tener su contenido sin estar aún en la lista
+    if (self._outboxSinRed) self._outboxSinRed.delete(id);
+    if (self._outboxBtNo) self._outboxBtNo.delete(id);
     stageForget(id); // F-36: su cifrado ya no hace falta en memoria
     if (!had && !force) return;
     if (self._outboxMiss) self._outboxMiss.delete(id);

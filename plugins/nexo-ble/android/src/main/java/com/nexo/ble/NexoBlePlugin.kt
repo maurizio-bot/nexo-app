@@ -716,7 +716,7 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun netBgPres(call: PluginCall) = netBgPresImpl(call) // F1 E3
     // 3268 (fase 3, COLA 29): bandeja de salida nativa (los textos pendientes salen por internet aunque la app se duerma)
     @PluginMethod fun netOutboxSet(call: PluginCall) = netOutboxSetImpl(call)
-    @PluginMethod fun netOutboxPut(call: PluginCall) = netOutboxPutImpl(call)
+    @PluginMethod fun netOutboxBt(call: PluginCall) = netOutboxBtImpl(call); @PluginMethod fun netOutboxPut(call: PluginCall) = netOutboxPutImpl(call)
     @PluginMethod fun netOutboxUp(call: PluginCall) = netOutboxUpImpl(call)
     @PluginMethod fun netOutboxEv(call: PluginCall) = netOutboxEvImpl(call)
     @PluginMethod fun netOutboxDrop(call: PluginCall) = netOutboxDropImpl(call)

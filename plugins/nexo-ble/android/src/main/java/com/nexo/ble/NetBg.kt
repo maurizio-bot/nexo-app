@@ -511,7 +511,7 @@ class NetBg(
         var changed = false
         for (c in outbox.chunksDue(now, if (outbox.chunkFiles().isEmpty()) null else targetRelays(null, false).map { it.url }.toSet())) { if (!running) break; val ev = outbox.chunkEv(c); if (ev != null && !publishRaw(ev, c.id)) break; outbox.chunkSent(c, now) } // 3281: primero los trozos de los archivos (de a CHUNK_WINDOW; el siguiente sale cuando un relé contesta: outboxChunkAccepted)
         for (x in outbox.chunkStuck(now)) {
-            outbox.drop(x.id); changed = true
+            changed = true; if (outbox.quedaBt(x.id)) continue; outbox.drop(x.id) // F-70: por Bluetooth o Wi-Fi sí puede
             log("Bandeja de salida: ${x.id} para ${x.nx}: ningún relé guardó uno de sus trozos: lo manda la app al abrirse")
         }
         val due = outbox.due(now) { id -> changed = true; log("Bandeja de salida: $id lleva más de 7 días sin poder salir: se deja (sigue ⏳ en la app)") }
@@ -527,7 +527,7 @@ class NetBg(
                     var ev = sealedEvent(c, body, TTL_MSG_S)
                     if (ev.optString("content").length > MAX_CONTENT && tok.isNotEmpty()) { body.remove("f"); ev = sealedEvent(c, body, TTL_MSG_S) }
                     if (ev.optString("content").length > MAX_CONTENT) {
-                        outbox.drop(x.id); changed = true; fallos.bien(x.id)
+                        changed = true; fallos.bien(x.id); if (outbox.quedaBt(x.id)) continue; outbox.drop(x.id)
                         log("Bandeja de salida: ${x.id} para ${x.nx} es demasiado grande para internet: lo manda la app al abrirse")
                         continue
                     }

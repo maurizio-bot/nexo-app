@@ -1,7 +1,8 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
+import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, BIGX_MIN_CHARS, _bigxUserId } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
+import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
@@ -34,6 +35,41 @@ export const ackFiles = {
     if (this._binPeers.has(_normMac(deviceId))) return true;
     var nx = this._resolveNexoId(deviceId);
     return !!(nx && this._binPeers.has(_normId(nx)));
+  },
+  // Un adjunto cifrado para su destinatario: [contenido, datos de su cabecera] (lo usan el envío y la bandeja de salida, F-70)
+  _sealFile(deviceId, fileId, base64Data, meta) {
+    var self = this;
+    // También el nombre y la miniatura del vídeo, que van en la cabecera
+    var m = meta || {}, xm = null; // xm: seguridad 07-12, metadatos que van sellados (abajo)
+    return self._ensurePeerKey(deviceId, m.dst, m.to).then(function(t) {
+      // Decisión del dueño 23-11 (4A, auditoría T-T1): el COMENTARIO y «ver una vez» también van sellados (antes viajaban en claro en
+      // la cabecera: un puente los leía, o quitaba «ver una vez» para que la foto se quedara)
+      // 27-11 (dueño): la cita de un adjunto que responde a un mensaje (rp) también va sellada: lleva el resumen del mensaje citado
+      var rpX = (m.rp && typeof m.rp.id === 'string') ? { id: m.rp.id.substring(0, 120), a: String(m.rp.a || '').substring(0, 40), s: String(m.rp.s || '').substring(0, 200), k: String(m.rp.k || '').substring(0, 20) } : null;
+      // Seguridad 07-12 (hueco 4): por Jump (m.dst) a quien lo entiende, el tipo, las medidas, las páginas… también van sellados
+      // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
+      xm = null;
+      if (m.dst && self.ble && typeof self.ble._metaSealOk === 'function' && self.ble._metaSealOk(_nxOf(m.dst))) {
+        xm = {};
+        ['mime', 'width', 'height', 'format', 'pages', 'hdFor', 'preview', 'duration', 'mimeType'].forEach(function(k) { if (m[k] !== undefined && m[k] !== null && m[k] !== '') xm[k] = m[k]; });
+        if (!Object.keys(xm).length) xm = null;
+      }
+      var xtra = (m.caption || m.once || rpX || xm) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : {})) : null;
+      return Promise.all([
+        e2eSealB64(t, base64Data, self._outAd(t, fileId)),
+        (m.thumb && !e2eAnyEncrypted(m.thumb)) ? e2eSealB64(t, m.thumb, self._outAd(t, fileId + '#t')) : m.thumb,
+        (m.name && !e2eAnyEncrypted(m.name)) ? e2eSealText(t, m.name, self._outAd(t, fileId + '#n')) : m.name,
+        xtra ? e2eSealText(t, xtra, self._outAd(t, fileId + '#x')) : null
+      ]);
+    }).then(function(r) {
+      var em = Object.assign({}, m);
+      if (r[1]) em.thumb = r[1];
+      if (r[2]) em.name = r[2];
+      if (r[3]) em.xs = r[3]; // 4A: la cabecera lleva xs y no el comentario ni «ver una vez» en claro
+      if (r[3] && xm) Object.keys(xm).forEach(function(k) { delete em[k]; }); // seguridad 07-12: ni el tipo ni las medidas
+      delete em.rp; // la cita solo viaja sellada (en xs)
+      return [r[0], em];
+    });
   },
   // Datos de cabecera de un archivo (los mismos por Bluetooth y por Wi-Fi Direct)
   _fileMeta(meta, size) {

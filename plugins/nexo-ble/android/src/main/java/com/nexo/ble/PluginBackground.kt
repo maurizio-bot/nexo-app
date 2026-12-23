@@ -433,16 +433,19 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
 // cierre o Android mate el proceso (NetOutbox). items vacío = nada pendiente. Devuelve cuántos quedaron (n) y cuáles ya aceptó un relé.
 internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     outboxAdopted()
-    val list = ArrayList<NetOutbox.Item>()
+    val list = ArrayList<NetOutbox.Item>(); val sinBt = ArrayList<String>(); fun bgSpool() = netBg().outbox.spool
     val now = System.currentTimeMillis()
     try {
         call.data.optJSONArray("items")?.let { a ->
             for (i in 0 until a.length()) {
                 val o = a.optJSONObject(i) ?: continue
                 val id = o.optString("id"); val nx = o.optString("nx").lowercase(); val p = o.optString("p")
-                if (!NetOutbox.valid(id, nx, p)) continue
+                val bt = o.optInt("bt") == 1 && bgSpool()?.hasBt(id) == true // F-70 (sin él, sale en btNo y la app lo vuelve a dar)
+                if (o.optInt("bt") == 1 && !bt) sinBt.add(id)
+                if (!NetOutbox.valid(id, nx, p, bt)) continue
                 val at = o.optLong("at", now).let { if (it in 1..now) it else now }
                 val item = NetOutbox.Item(id, nx, p, at, o.optString("wk"), o.optString("mf").let { if (it.startsWith("s2.") && it.length in 40..6200) it else "" }) // SEG-1
+                item.bt = bt
                 item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)
@@ -481,10 +484,10 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     val have = JSArray(); val miss = JSArray()
     val files = bg.outbox.chunkFiles().keys
     files.forEach { have.put(it) }
-    list.forEach { if (it.big && it.id in files) bg.outbox.spool?.taken(it.id) }
-    list.forEach { if (it.stub > 0 && it.id !in files) miss.put(it.id) }
+    list.forEach { if ((it.big || it.bt) && it.id in files) bg.outbox.spool?.taken(it.id) }
+    list.forEach { if (it.stub > 0 && bg.outbox.get(it.id)?.chunks.isNullOrEmpty()) miss.put(it.id) }
     try { appCtx?.let { NetBgHome.sweepBlobs(it, files) } } catch (e: Exception) { }
-    call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss))
+    call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss).put("btNo", JSArray(sinBt)))
 }
 
 // 3269: la bandeja de salida también por Bluetooth (OutboxBle), con los enlaces de la app (dormida o cerrada con el proceso vivo)
@@ -500,6 +503,7 @@ internal fun NexoBlePlugin.outBle(): OutboxBle = outBleRef ?: synchronized(this)
                 return sendChunkedOrSingle(mac, mac, json).sent
             }
             override fun log(msg: String) { nlog()?.add("INFO", "BANDEJA", msg) }
+            override fun porEscritura(mac: String) = (negotiatedMtu[mac] ?: 23) - 3
         }
         val rok = { appCtx?.let { relayPowerOk(it) } ?: true }
         OutboxBle({ nexoAdvertisingId ?: "" }, { netBgShared }, { NexoBlePlugin.ackKeys[it] }, lk, relayOk = rok)

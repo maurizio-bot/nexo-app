@@ -1205,6 +1205,7 @@ class NativePhone {
     if (!this.opts.noOutboxChallenge && !process.env.NEXO_NO_RETO && !this._outboxChallenge(mac, nx)) return 0; // Kotlin 3A (23-11): reto antes de escribir
     let n = 0;
     for (const x of items) {
+      if (x.bt) continue; // F-70: en trozos (abajo)
       if (x.nx !== nx || (x.bleNextAt || 0) > now || (x.chunks || []).some((k) => !k.ok)) continue; // 3281: el aviso de un archivo, solo con sus trozos subidos
       const r = this._sendChunkedOrSingle(mac, x.p);
       if (!r || !r.sent) break;
@@ -1213,7 +1214,7 @@ class NativePhone {
       n++; this.stats.outboxBle = (this.stats.outboxBle || 0) + 1;
       this._remLog('INFO', 'BANDEJA', x.id + ' para ' + nx + ' sale por Bluetooth sin la app');
     }
-    return n;
+    return n + require('./trozos_salida').sirve(this, mac, nx, now);
   }
   // Kotlin 3A (OutboxBle.challenge/onAnswer): ¿se puede escribir por este enlace? Sin clave de pareja de ese contacto, sí (como antes)
   _outboxChallenge(mac, nx) {
@@ -1260,6 +1261,7 @@ class NativePhone {
     const nx = this.outLinkNx && this.outLinkNx.get(mac);
     if (!nx || !this.outbox.items.some((x) => x.nx === nx)) return;
     if (fresh) this.outbox.items.forEach((x) => { if (x.nx === nx) x.bleNextAt = 0; });
+    if (o0 && (o0.t === 'ba' || o0.t === 'n') && this.outProven && this.outProven.get(mac) === nx) require('./trozos_salida').oye(this, mac, nx, o0); // F-70
     this._outboxSendVia(mac, nx);
   }
   // el repaso periódico (Kotlin outboxBleTick: cada 10 s con la app fuera de la vista y algo pendiente); el más reciente primero
@@ -2539,10 +2541,13 @@ class NativePhone {
         const chunksOf = (ev) => { if (!Array.isArray(ev) || !ev.length || ev.length > 26) return null; const out = []; for (const s of ev) { let o = null; try { o = JSON.parse(s); } catch (e) {} if (typeof s !== 'string' || s.length > 70000 || !o || o.kind !== 1064 || !/^[0-9a-f]{64}$/.test(o.id || '') || !o.content || o.content.length > 60000) return null; out.push({ id: o.id, ev: s, ok: false }); } return out; };
         const miss = [];
         let nFiles = 0;
-        const items = (a.items || []).filter(validItem).slice(0, 100).map((x) => {
-          const old = prev.find((y) => y.id === x.id && y.nx === x.nx);
+        const btDe = (x) => !!(x.bt && self.btSpool && self.btSpool.has(x.id)), btNo = (a.items || []).filter((x) => x && x.bt && !btDe(x)).map((x) => x.id); // F-70
+        const items = (a.items || []).filter((x) => validItem(x) || (btDe(x) && validItem(Object.assign({}, x, { p: 'x' })))).slice(0, 100).map((x) => {
+          const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(!y.p && x.p));
+          if (old && btDe(x)) old.bt = true;
           if (old) { if (old.chunks) nFiles++; return old; }
           const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
+          if (btDe(x)) { it.bt = true; it.holdUntil = Date.now() + 20000; }
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
             // F-36 (NetOutbox.grandeDe): un archivo grande trae los ids de sus trozos (ya entregados por tandas: netOutboxPut) y cuáles subió ya la app
@@ -2572,11 +2577,12 @@ class NativePhone {
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
         self.outboxCalls = (self.outboxCalls || 0) + 1;
-        c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss });
+        c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss, btNo });
       }),
       netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length, ui: x.big ? x.chunks.map((k, i) => (k.ok ? i : -1)).filter((i) => i >= 0) : undefined })) }); }),
       // F-36 (Kotlin netOutboxPut/Up/Ev): los trozos de un archivo grande llegan por tandas y se quedan en el disco del teléfono; la app apunta
       // los que sube ella y, si vuelve con el proceso muerto a la mitad, lee de aquí los que faltan (los mismos, ya cifrados)
+      netOutboxBt: wrap('netOutboxBt', (c, a) => { (self.btSpool = self.btSpool || new Map()).set(a.id, { h: a.h, d: a.d }); c.resolve({ ok: true }); }), // F-70 (Kotlin BigSpool.putBt)
       netOutboxPut: wrap('netOutboxPut', (c, a) => {
         if (self.opts.noOutboxBig) return c.resolve({ ok: false });
         const m = self.bigChunks || (self.bigChunks = new Map());
@@ -2590,6 +2596,7 @@ class NativePhone {
       netOutboxEv: wrap('netOutboxEv', (c, a) => { const g = (self.bigChunks || new Map()).get(a.id); c.resolve({ ev: (g && g[a.i] && g[a.i].ev) || '' }); }),
       netOutboxDrop: wrap('netOutboxDrop', (c, a) => {
         if (self.bigChunks) self.bigChunks.delete(a.id);
+        if (self.btSpool) self.btSpool.delete(a.id);
         if (self.outbox) self.outbox.items = self.outbox.items.filter((x) => x.id !== a.id);
         (self.outboxDrops = self.outboxDrops || []).push(a.id);
         c.resolve({});

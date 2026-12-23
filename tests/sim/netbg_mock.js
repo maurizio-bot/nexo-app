@@ -71,6 +71,7 @@ async function pumpOutbox(native, opts) {
   let cupo = (opts && opts.soloTrozos != null) ? opts.soloTrozos : Infinity;
   for (const item of (out.items || []).slice()) {
     const c = (cfg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === item.nx);
+    if (!item.p) continue; // F-70: solo para Bluetooth y Wi-Fi local
     if (!c || !cfg.me) { r.sin_contacto.push(item.id); continue; }
     const rl = item.rl || [], enP = (u) => !rl.length || rl.includes(u); // F-75b: primero los relés del puntero, y solo cuenta en uno de ellos
     const van = (cfg.relays || []).slice().sort((a, b) => enP(b) - enP(a)).slice(0, 3);

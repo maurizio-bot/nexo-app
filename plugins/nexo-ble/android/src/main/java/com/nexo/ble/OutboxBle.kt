@@ -40,6 +40,8 @@ class OutboxBle(
         /** Escribe el paquete por ese enlace (lo parte según su MTU). false = cola llena: más tarde. */
         fun send(mac: String, json: String): Boolean
         fun log(msg: String)
+        /** F-70: bytes que caben en una escritura por ese enlace (MTU - 3). */
+        fun porEscritura(mac: String): Int = 20
     }
 
     companion object {
@@ -238,6 +240,7 @@ class OutboxBle(
         signedReceipt(json, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
         for (one in splitAcks(json)) signedReceipt(one, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
         val nx = linkNx[mac] ?: return false
+        if (proven[mac] == nx && (json.contains("\"t\":\"ba\"") || json.contains("\"t\":\"n\""))) trozos.oye(b.outbox, mac, nx, json) // F-70
         if (!b.outbox.hasFor(nx)) return false
         if (fresh) b.outbox.bleFresh(nx) // enlace nuevo con él: lo suyo sale ya (sin esperar el plazo del enlace anterior)
         sendVia(b, mac, nx, now())       // por ESTE enlace, que acaba de hablar (está vivo)
@@ -330,17 +333,20 @@ class OutboxBle(
     /** 3316: flujos que pasan ahora por el nativo (para el registro y las pruebas). */
     @Synchronized fun pipeCount(): Int { expirePipes(now()); return pipes.size }
 
+    /** F-70: fotos, voz, archivos y textos largos, en trozos. */
+    val trozos = TrozosSalida(link, now)
     private fun sendVia(b: NetBg, mac: String, nx: String, t: Long): Int {
         if (!link.ready(mac)) return 0
         if (proven[mac] != nx && !challenge(mac, nx, t)) return 0
         var n = 0
         for (x in b.outbox.bleDue(nx, t)) {
+            if (x.bt) continue // F-70: abajo, en trozos
             if (!link.send(mac, x.p)) break // cola llena: en el próximo repaso
             b.outbox.bleSent(x.id, t)
             n++
             link.log("Bandeja de salida: ${x.id} para $nx sale por Bluetooth sin la app" + if (x.bleTries > 1) " (intento nº ${x.bleTries})" else "")
         }
-        return n
+        return n + trozos.sirve(b.outbox, mac, nx, t)
     }
 
     /** Concierto: un paquete corto para nx por un enlace suyo ya listo (la ubicación cifrada para quien me busca). false = sin enlace. */

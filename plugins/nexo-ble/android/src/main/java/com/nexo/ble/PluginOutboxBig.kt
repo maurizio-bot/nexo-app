@@ -42,3 +42,9 @@ internal fun NexoBlePlugin.netOutboxBig(item: NetOutbox.Item, ids: JSONArray, up
     val chunks = NetOutbox.bigOf(item.id, l, done) ?: return
     if (o.spool?.complete(item.id, l) == true) item.chunks = chunks
 }
+
+/** F-70: lo mismo para Bluetooth y Wi-Fi local {id, h, d}: la cabecera del primer trozo y el contenido ya cifrado → {ok} (ya en disco). */
+internal fun NexoBlePlugin.netOutboxBtImpl(call: PluginCall) {
+    val ok = try { netBg().outbox.spool?.putBt(call.data.optString("id"), call.data.optString("h"), call.data.optString("d"), System.currentTimeMillis()) == true } catch (e: Exception) { false }
+    call.resolve(JSObject().put("ok", ok))
+}
