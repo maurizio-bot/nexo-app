@@ -6,10 +6,11 @@
 - 3.º SEG-R 7, luego 1, 2, 3, 8, 5, 6: nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, últimos bloques (detalle nunca aquí)
 - SEG-M2 parte 3 (claude/segm2-pregunta) no va a rev/* hasta medir la firma. Guardianes, V-2b, SEG-M1 y D-23: nada sin aviso. Después: F-90 + F-91
 - Solo zona.js (una a la vez, en segundo plano; tarda ~1 min, y si falla repite). Capturas: página suelta con playwright sobre builds/wip/dist, sin pw_harness
-## F = B y C en TANDAS (F44-23dic, 23-12 14:40 UTC, en el tope de contexto) · sucesora: F45-23dic
-- PUBLICADA y verde: APK 3730. claude/f84b-cerrada @ c6a2570da (F-84b + F-116 + F-117; lleva también claude/adjunto-dentro de A, que sale sola): verde en local, PARADA sin CI por el freno relanzar.js (fila F-84b); espera al dueño vía coordinación, no se toca el freno ni la prueba. Cuando salga: juntar NEXOCHAT y repasar NOVEDADES
-- PUBLICAR: el modo auto se lo negó a F44, y también pedírselo a coordinación. No se rodea: si te lo niega, se le pregunta al dueño
-- Su --cambio no terminó (cortado a los 30 min: 109 verdes, 1 roja, grandesreles3 G6 = T-GR3 de A; sola, verde, causa sin conocer). Con run_in_background, dale timeout de más de 30 min
-- SIGUIENTE (coordinación 14:56): F-89 en rama propia desde NEXOCHAT, sin mezclar la otra; F-118 (corta, ALTA si se reproduce; toca ble_outbox.js, que está en f84b-cerrada: después de ella) → F-107 + F-30, sin empezar… (docs/TANDAS.md). F-113: causas en su fila. F-98: falta EDC con F-40. F-115, corta, con F-85
-- Ojo: una sola zona.js a la vez por máquina, también entre worktrees; las pruebas de Kotlin que lanzan node necesitan `bash tests/sim/build.sh wip` y tests/sim/.deps. Commit de NEXOCHAT y su push, en dos órdenes separadas (el gancho). Una prueba nueva solo corre con su línea en ci.js. NetBg.kt 999 líneas, ble_relay.js 996 (tope 1000)
-- A: S-23dic-p session_011rdCWT8gPbEbFfG1aNnpMq. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. ciudad/caminata-*: de coordinación, no se toca
+## F = B y C en TANDAS (F45-23dic, 23-12 16:00 UTC, tope de contexto) · sucesora: F46-23dic
+- EN CI: F-89, claude/f89-turno, rev/68dee93 (run 51375250570, empezó 15:57 UTC). Verde → `subir.js publicar 68dee93`, comprobar la APK en releases y fila F-89 a hecha. Rojo → raíz primero (regla en src/ui/turno_cruce.js, prueba cruceofertas.js, ~1 min)
+- PUBLICAR: el modo auto se lo negó a F44, y también pedírselo a coordinación; F45 no llegó a intentarlo. No se rodea: si te lo niega, se le pregunta al dueño
+- PARADA: claude/f84b-cerrada @ c6a2570da (F-84b + F-116 + F-117) por el freno relanzar.js: espera al dueño vía coordinación; no se toca el freno ni la prueba. Al salir: juntar NEXOCHAT y repasar NOVEDADES
+- SIGUIENTE: F-119 (ALTA; adjunto-dentro ya publicada) → F-107 + F-30 → resto de docs/TANDAS.md. F-118, después de f84b-cerrada (mismo ble_outbox.js)
+- Al próximo paquete le falta en NOVEDADES pasar al historial «### APK 3733» (mejoras de seguridad al recibir mensajes y fotos)
+- Ojo: una sola zona.js a la vez por máquina; --cambio en segundo plano (41 pruebas, ~10 min). Contenedor nuevo: zona.js instala lo que falta. Commit de NEXOCHAT y su push, en dos órdenes separadas (el gancho). Una prueba nueva solo corre con su línea en ci.js. NetBg.kt 999 líneas, ble_relay.js 996, wifi_direct.js 977 (tope 1000)
+- A: S-23dic-q session_011rdCWWamNhPXKPsa2Kzz5Y; toca group_claves.js y group_admin.js en claude/segr7-tarjetas (también en f84b-cerrada, otras líneas: si f84b sale antes, junta A). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. ciudad/caminata-*: no se toca
