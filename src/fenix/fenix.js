@@ -480,7 +480,7 @@ export class Fenix {
       // Seguridad 07-12: K_pin pasa por el Keystore del guardián (op = su llave) y vk para que compruebe la prueba de éxito (vk no da K)
       if (payload.pz && s.op) { payload.pz.op = s.op; payload.vk = _hex(fxOprfVk(_unhex(s.k))); }
       var ros = await self._ros();
-      if (ros) payload.ros = ros; if (pg) payload.pg = pg; payload.fm = await self._fmPut(nx, ep); // SEG-M2: la pregunta personal y la firma
+      if (ros) payload.ros = ros; if (pg) payload.pg = pg; var fr = s.fmr; payload.fm = await self._fmPut(nx, ep); if (s.fmr !== fr || s.ep !== ep) { self.inflight.delete(nx); return; } // SEG-M2: la pregunta personal y la firma
     }
     var id = 'fx_' + Date.now() + '_' + _hex(_rand(3));
     try {

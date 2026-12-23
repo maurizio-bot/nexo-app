@@ -61,14 +61,14 @@ export var fenixFirmaMixin = {
   },
   async quitarFirma() {
     var s = this.state; if (!s || !s.fm) return ''; if (!this._pasePuesto()) return 'puerta';
-    this._pase = null; var f = s.fm; delete s.fm; if ((await this._saveState()) === false) { s.fm = f; return 'fallo'; } delete s.fml; setTimeout(this.tick.bind(this), 500); return '';
+    this._pase = null; var f = s.fm; delete s.fm; if ((await this._saveState()) === false) { s.fm = f; return 'fallo'; } delete s.fml; if (!s.pg) { delete s.pgHer; delete s.pgHerT; } setTimeout(this.tick.bind(this), 500); return '';
   },
   // Para Ajustes. hubo: la cuenta recuperada tenía una y aquí no están las muestras: se propone guardarla otra vez
   firmaEstado() {
     var s = this.state; if (!s || s.pin) return { posible: false, puesta: false }; var gs = this._pgVivos(s);
     return { posible: true, puesta: !!s.fm, hubo: !!s.fmHubo && !s.fm, total: gs.length, activa: !!(s.fm && s.fmr && s.fmr.id === s.fm.id && !s.redo && gs.length && gs.every(function(g) { return s.nodes[g].ep === s.ep; })) };
   },
-  // La puerta: firmar en este teléfono. Los 3 primeros fallos, seguidos; luego, las esperas y el tope de la pregunta. Se cuenta y se guarda ANTES de comparar
+  // La puerta: firmar en este teléfono. (Con pregunta, en este teléfono manda ella: con la respuesta se puede quitar la firma; pantalla 12.) Los 3 primeros fallos, seguidos; luego, las esperas y el tope de la pregunta. Se cuenta y se guarda ANTES de comparar
   puertaFirma(trazos) { var self = this, run = function() { return self._puertaF1(trazos); }; return (self._puq = (self._puq || Promise.resolve()).then(run, run)); },
   async _puertaF1(trazos) {
     var s = this.state, f = s && s.fm, now = Date.now(), p; if (!f || this.roto.state) return { err: 'no' };
@@ -114,13 +114,14 @@ export var fenixFirmaMixin = {
     var di = function(x) { req.fmA = a; req.fmUlt = x; return self._pgManda(req.from, req.pk, req.rid0, x, dev).catch(function(e) { console.warn('[FENIX] Firma: no salió (' + (e && e.message) + ')'); }); };
     if (req.fmA === a && req.fmUlt) return di(req.fmUlt); // la misma otra vez: no le llegó lo mío; no gasta
     var c = await self._opCont(), e = c && (c[key] = c[key] || { n: 0, until: 0 }), no = function(q) { return di({ k: 'n', err: 'firma', a: a, q: q }); };
-    if (!c || (req.fmN || 0) >= FM_PETICION || e.n >= FM_TOTAL) return no(0);
+    if (!c) return; // no se pudo leer la cuenta: se calla, y él lo repite
+    if ((req.fmN || 0) >= FM_PETICION || e.n >= FM_TOTAL) return no(0);
     e.n = (Number(e.n) || 0) + 1; req.fmN = (req.fmN || 0) + 1; // cuenta YA, y se guarda antes de comparar
-    if ((await self._opGuardar()) === false) return no(0);
+    if ((await self._opGuardar()) === false) { e.n--; req.fmN--; console.warn('[FENIX] Firma: no pude guardar el intento; no la comparo'); return; } // (él lo repite)
     var fk = H64.test(m.f || '') ? m.f : '', una = null, ms = fk ? await fmAbre(f.d, fk, o, self.me(), rec.ep) : null;
     try { una = typeof m.m === 'string' && m.m.length < 600 ? (firmaDesempaca(_unb64(m.m), 1) || [])[0] : null; } catch (x) {}
     if (ms && una && firmaCompara(ms, una).ok) {
-      ms = null; req.fmOk = true; e.n--; await self._opGuardar(); // (acertar no borra los fallos de antes: eso, el dueño en persona)
+      ms = null; req.fmOk = true; e.n = Math.max(0, e.n - 1); await self._opGuardar(); // (acertar no borra los fallos de antes: eso, el dueño en persona)
       console.log('[FENIX] Firma reconocida para ' + o); return self._pgEntrega(req);
     }
     var q = Math.min(FM_PETICION - req.fmN, FM_TOTAL - e.n); console.warn('[FENIX] Firma no reconocida para ' + o + ' (' + e.n + ' de ' + FM_TOTAL + ')');
@@ -138,11 +139,12 @@ export var fenixFirmaMixin = {
       st.q = q; st.fin = q === 0; return this._fmSale(r, g, { err: 'mal' });
     }
     if (!_isNx(_nid(m.o)) || !H64.test(m.h || '')) return;
-    var idOk = await nexoIdMatchesPk(g, b.s), p = (r.pgQ || {})[g]; st = qs[g]; if (this.recovery !== r || r.done) return;
-    if ((p && p.pk !== b.s) || (st && st.ok) || (st && st.pk !== b.s && (st.idOk || !idOk))) return; // otro que habla en su nombre
+    var idOk = await nexoIdMatchesPk(g, b.s), p = (r.pgQ || {})[g], pims = r.pgPim || {}, conPim = function(o, h) { return !!pims[_nid(o) + '|' + g + '|' + h]; }; st = qs[g]; if (this.recovery !== r || r.done) return;
+    if ((p && p.pk !== b.s) || (st && st.ok) || (st && st.pk !== b.s && (st.idOk || (!idOk && (conPim(st.o, st.h) || !conPim(m.o, m.h)))))) return; // otro que habla en su nombre
     if (m.c) this._pgLlego(r, g, b.s, m.c); // y su confirmación: la respuesta a la pregunta era buena
     if (m.w === 1 && !(p && p.ok && p.w)) return;
     if (st && st.a && st.h === m.h) return this._pgManda(g, st.pk, r.rid, st.ult, st.dev).catch(function() {}); // no le llegó: la MISMA
+    if (st) { clearTimeout(st.t); if (st.res) st.res({ err: 'tarda' }); st.res = null; } // cambió su depósito a mitad: otra vez
     qs[g] = { o: _nid(m.o), h: m.h, w: m.w === 1 ? p.w : '', pk: b.s, dev: dev, idOk: idOk, q: q, fin: q === 0 };
     this._fmMira(r);
   },
@@ -186,5 +188,5 @@ export var fenixFirmaMixin = {
     if (f) f(x); if (x.k === 'ok') this._fmMira(r);
   },
   // Llegó el trozo de ese guardián, sellado con la clave con que la pidió: la firma le valió (o confirmó en persona)
-  _fmLlego(r, g, sk) { g = _nid(g); var st = r.fmQ && r.fmQ[g]; if (st && !st.ok && sk === st.pk) this._fmSale(r, g, { k: 'ok' }); },
+  _fmLlego(r, g, sk, net) { g = _nid(g); var st = r.fmQ && r.fmQ[g]; if (st && !st.ok && sk === st.pk) { if (!net) st.m = null; this._fmSale(r, g, { k: 'ok' }); } }, // (en persona no la comprobó: no se da por buena para los demás)
 };

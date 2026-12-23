@@ -623,7 +623,7 @@ export var fenixRecMixin = {
     this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
-    this._pgLlego(r, by, sk, p.pgc); this._fmLlego(r, by, sk); if (!net) { this._pgPimientas(r, o, p.pgp); if (p.fmp) { r.fmHubo = 1; this._pgPimientas(r, o, p.fmp); } }
+    this._pgLlego(r, by, sk, p.pgc); this._fmLlego(r, by, sk, net); if (!net) { this._pgPimientas(r, o, p.pgp); if (p.fmp) { r.fmHubo = 1; this._pgPimientas(r, o, p.fmp); } }
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);

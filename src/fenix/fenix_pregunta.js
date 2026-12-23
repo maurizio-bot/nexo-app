@@ -103,8 +103,8 @@ export var fenixPreguntaMixin = {
   async quitarPregunta() {
     var s = this.state; if (!s || !s.pg) return '';
     if (!this._pasePuesto()) return 'puerta'; this._pase = null; var antes = Object.assign({}, s);
-    delete s.pgl; delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgHerT; delete s.pgPrisa;
-    if ((await this._saveState()) === false) { Object.assign(s, antes); return 'fallo'; }
+    delete s.pgl; delete s.pg; delete s.pgx; if (!s.fm) { delete s.pgHer; delete s.pgHerT; } delete s.pgPrisa; // (con firma, la espera a saber si uno nuevo la entiende sigue)
+    if ((await this._saveState()) === false) { ['pgl', 'pg', 'pgx', 'pgHer', 'pgHerT', 'pgPrisa'].forEach(function(k) { if (antes[k] !== undefined) s[k] = antes[k]; }); return 'fallo'; }
     setTimeout(this.tick.bind(this), 500);
     return '';
   },
@@ -139,7 +139,7 @@ export var fenixPreguntaMixin = {
   // ¿Se puede pasar la cuenta? Gasta el permiso
   async puertaPasar() { var e = await this.puertaEstado(); if (!e.pide) return true; if (e.roto || !this._pasePuesto(true)) return false; this._pase = null; return true; },
   // El PIN de Fénix deja recuperar la cuenta con UN contacto en persona, y abre la copia de Google: cambiar de una protección a otra pide la puerta
-  async puertaPin() { var s = this.state; if (!s || (!s.pg && !s.fm)) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
+  async puertaPin() { var s = this.state; if (this.roto && this.roto.state) return false; if (!s || (!s.pg && !s.fm)) return true; if (!this._pasePuesto()) return false; this._pase = null; return true; },
   // Contactos que pueden ser guardianes. Con pregunta o firma, uno NUEVO cuya app no la entiende (o no se sabe) no entra mientras haya dos que sí: la quitaría para todos
   _pgElige(list) {
     var self = this, s = this.state; if (!s || (!s.pg && !s.fm) || s.pin) return list;
@@ -290,8 +290,8 @@ export var fenixPreguntaMixin = {
   _pgRepite(q) {
     var self = this; if (!q.pgEsp) return false; if (q.pgNo) return true;
     self._pgq = (self._pgq || Promise.resolve()).then(function() {
-      if (q.pgOk) return self._pgEntrega(q);
       var rec = self.store.owners[q.o]; if (!rec) return null;
+      if (q.pgOk || (q.fmOk && !rec.pg)) return self._pgEntrega(q);
       return q.pgCh && q.pgUlt ? self._pgManda(q.from, q.pk, q.rid0, q.pgUlt, q.net ? '' : q.deviceId) : self._pgPide(q, rec);
     }).catch(function(e) { console.warn('[FENIX] Pregunta personal: no salió (' + (e && e.message) + ')'); });
     return true;
