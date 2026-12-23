@@ -2,6 +2,9 @@
 //  L1  B arranca sin poder leer aún su lista de grupos y A edita, reacciona, fija y elimina en el grupo → al leerla, todo aplicado
 //      (antes: «no es miembro o el grupo no está», descartado y ya confirmado con ✓✓: no volvía);
 //  L2  igual con una edición LARGA (llega por trozos y se confirma al descifrarla) y B reinicia otra vez antes de poder leer la lista;
+//  L3  las CORTAS que esperaban y B reinicia antes de poder leer la lista, con A ya apagado (como cuando el nativo ya dio el ✓✓: nadie las
+//      reenvía, y el mismo paquete ya no se puede volver a abrir): se aplican, porque quedaron en disco;
+//  L4  la larga que no se pudo guardar a la espera: se aplica al leerse la lista y A acaba teniendo su ✓✓ (no la reenvía sin fin);
 //  O1  en el grupo, «quitar la reacción» llega antes que «ponerla» → queda quitada; al volver a ponerla, se ve;
 //  O2  lo mismo en el chat 1 a 1;
 //  O3  lo mismo cuando el mensaje aún no había llegado;
@@ -120,7 +123,7 @@ async function dobleToque(p, id) {
   const enB = (cid, id) => byId(B, cid, id);
   const manda = async (cid, txt) => { typeSend(A, txt); const m = await ownWith(A, cid, new RegExp(txt.replace(/[[\]]/g, '\\$&'))); await sleep(5200); return m && m.msgId; }; // > 5 s: cada uno en su burbuja
   const id = {};
-  for (const k of ['edita', 'reacciona', 'fija', 'elimina', 'larga', 'orden']) id[k] = await manda(gid, '[' + k + '] original');
+  for (const k of ['edita', 'reacciona', 'fija', 'elimina', 'larga', 'orden', 'edita3', 'elimina3']) id[k] = await manda(gid, '[' + k + '] original');
   r.mensajes_en_B_s = await waitFor(async () => { for (const k of Object.keys(id)) if (!(await enB(gid, suf(id[k])))) return false; return true; }, 60000);
   if (r.grupo_en_B_s === null || r.mensajes_en_B_s === null) return fin(false);
 
@@ -151,6 +154,19 @@ async function dobleToque(p, id) {
   r.L2_aplicada_s = await waitFor(async () => (await enB(gid, suf(id.larga)) || {}).content === largo, 90000);
   r.L2_espera_en_disco_s = await waitFor(() => !Array.from(nB.files.keys()).some((k) => /^nexo_grpw_/.test(k)), 20000); // no queda guardada
   r.L2_ok = r.L2_hace && r.L2_llega_s !== null && r.L2_aplicada_s !== null && r.L2_espera_en_disco_s !== null;
+
+  // L4: el disco no deja guardar la larga que espera
+  nB.failLoads = /^nexo_groups/; nB.failSaves = /^nexo_grpw_/;
+  B = await restart(B); e = espia(B);
+  const largo4 = '[larga] otra vez ' + 'y'.repeat(2500);
+  r.L4_hace = await edita(A, id.larga, largo4);
+  r.L4_no_guardada_s = await waitFor(() => (nB.stats.failedSaves || 0) > 0 && e.vistas.some((a) => a.t === largo4), 60000);
+  const st4 = async () => ((await msgsOf(A, idB)).find((m) => m._own && m.hidden && String(m.content).indexOf('[larga] otra vez') >= 0) || {}).status || '';
+  r.L4_sin_confirmar = !/delivered|read/.test(await st4());
+  nB.failLoads = null; nB.failSaves = null;
+  r.L4_aplicada_s = await waitFor(async () => (await enB(gid, suf(id.larga)) || {}).content === largo4, 90000);
+  r.L4_confirmada_s = await waitFor(async () => /delivered|read/.test(await st4()), 120000);
+  r.L4_ok = r.L4_hace && r.L4_no_guardada_s !== null && r.L4_sin_confirmar && r.L4_aplicada_s !== null && r.L4_confirmada_s !== null;
 
   // O: quitar llega antes que poner
   const viejas = () => logs.filter((l) => /\[B\] log: \[CHAT\] Reacción .* más vieja/.test(l)).length;
@@ -193,6 +209,21 @@ async function dobleToque(p, id) {
   r.O4_con_hora = emo(await enB(idA, uno), idA);
   r.O4_ok = r.O4_sin_hora_s !== null && /❤/.test(r.O4_con_hora);
 
+  // L3: las cortas en espera y otro reinicio, con A ya apagado
+  await closeChat(A); await openGroup(A, gid);
+  nB.failLoads = /^nexo_groups/;
+  B = await restart(B);
+  r.L3_hace = [await edita(A, id.edita3, '[edita3] nuevo'), await menu(A, id.elimina3, '.mm-del-all')];
+  r.L3_esperan_s = await waitFor(() => B.win.bleInterface.groups._later.length >= 2, 60000);
+  const enDisco = () => Array.from(nB.files.keys()).filter((k) => /^nexo_grpw_/.test(k)).length;
+  await waitFor(() => enDisco() >= 2, 10000); r.L3_en_disco = enDisco();
+  A.win.close(); nA.destroyActivity(); await sleep(500);
+  B = await restart(B);
+  nB.failLoads = null;
+  r.L3_aplicadas_s = await waitFor(async () => (await enB(gid, suf(id.edita3)) || {}).content === '[edita3] nuevo' && (await enB(gid, suf(id.elimina3)) || {}).deleted === true, 40000);
+  r.L3_disco_limpio_s = await waitFor(() => enDisco() === 0, 20000);
+  r.L3_ok = r.L3_hace.every(Boolean) && r.L3_esperan_s !== null && r.L3_aplicadas_s !== null && r.L3_disco_limpio_s !== null;
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|WebSocket/.test(l)).slice(0, 5);
-  fin(r.L1_ok && r.L2_ok && r.O1.ok && r.O2.ok && r.O3.ok && r.O4_ok && !r.errores.length);
+  fin(r.L1_ok && r.L2_ok && r.L3_ok && r.L4_ok && r.O1.ok && r.O2.ok && r.O3.ok && r.O4_ok && !r.errores.length);
 })().catch((e) => { console.log('ACCIONESGRUPO ' + JSON.stringify({ resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 500) })); fs.writeFileSync(path.join(__dirname, 'last_logs_accionesgrupo.txt'), logs.join('\n')); process.exit(1); });
