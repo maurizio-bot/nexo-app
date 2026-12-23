@@ -1,1 +1,1 @@
-claude/f82-reanuda rev/14ba7d3 2026-12-23T08:56:50.732Z
+claude/tren-f87-op rev/90c5bd3 2026-12-23T09:19:42.263Z
