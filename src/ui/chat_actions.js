@@ -3,9 +3,7 @@
  * cita, menú de la burbuja (responder, reenviar, copiar, eliminar para mí / para todos), barra de respuesta, hoja de
  * reenvío y aplicar el "eliminar para todos" que llega. Lo que usa del resto de la app se lo da main.js.
  */
-import { idCable } from '../core/id_autor.js';
 import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenvío de fotos AVIF
-import { guiaAviso } from './guia_chat.js';
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
@@ -21,7 +19,7 @@ import { _PREVIEW_BY_TYPE, _chatKind, _contactName, _cut, _findMessage, _getCurr
 import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
-import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultReactMessage, vaultSaveContacts } from '../vault/vault_manager.js';
+import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -37,10 +35,12 @@ import { onHistoryQuery, onHistoryReply } from './group_history.js'; // historia
 import { gsWriteOk } from './group_roles.js'; // S3 (E-5): edición, fijar y temporales de grupo pasan por el filtro único de escritura
 import { miosLlega, miosUse } from './sync_mios.js'; import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
 import { bigOnActH } from './big_pipe_rx.js'; // F13a-2: llega el h de un archivo grande mandado mientras se cifraba
+import { _reactTo, _renderReactions, _rerenderReactions, chatReactUse, reactOnAction } from './chat_react.js';
+export { _reactTo, _renderReactions, _rerenderReactions };
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _renderMessage, _sendAttachment, _sendTextTo;
-export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); groupSyncUse(d._sendTextTo); miosUse(d._sendTextTo, function(n) { _showInfoToast(t('sync_mios_back', 'Mensajes tuyos que faltaban en este teléfono y han vuelto: {n}').replace('{n}', n), 4000); }); } // [/pegamento]
+export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); chatReactUse(d); groupSyncUse(d._sendTextTo); miosUse(d._sendTextTo, function(n) { _showInfoToast(t('sync_mios_back', 'Mensajes tuyos que faltaban en este teléfono y han vuelto: {n}').replace('{n}', n), 4000); }); } // [/pegamento]
 
 
 export var _renderedMessageIds = new Set();
@@ -834,57 +834,6 @@ export function _rerenderEdited(cid, id) {
   });
 }
 
-// ===================== Ronda 2783: reaccionar con un emoji =====================
-// Doble toque en un mensaje = ❤️ (QUICK_REACTION). El menú "Reaccionar" permite elegir otro. Se guarda en el vault
-// (reactions: { NEXO ID de quien reacciona: emoji }) y, si el contacto lo entiende, se le manda la acción oculta
-// {type:'nexo_act',act:'react',id,e}. Volver a tocar el mismo emoji lo quita (e:''). Igual por Bluetooth/Wi-Fi/internet.
-export function _reactTo(cid, msgId, emoji) {
-  cid = _normId(cid);
-  if (!cid || !msgId) return;
-  _findMessage(cid, msgId).then(function(m) {
-    if (!m || m.deleted) return;
-    var me = _myNexoId();
-    var cur = (m.reactions && m.reactions[me]) || '';
-    var next = (cur === emoji) ? '' : emoji;            // el mismo otra vez = quitar
-    if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: idCable(msgId), e: next }), '', true);
-    vaultReactMessage(cid, msgId, me, next).then(function() { _rerenderReactions(cid, msgId); });
-    if (next) guiaAviso('reaccionar'); // ya sabe reaccionar: la guía se salta ese paso
-  });
-}
-
-export function _rerenderReactions(cid, msgId) {
-  _findMessage(_normId(cid), msgId).then(function(m) {
-    var el = document.querySelector('.message[data-msg-id="' + msgId + '"]');
-    if (el && m) _renderReactions(el, m.reactions, !!m._own);
-  });
-}
-
-// Dibuja (o actualiza) la fila de reacciones de una burbuja. Agrupa por emoji con su cuenta y resalta el mío.
-export function _renderReactions(msgEl, reactions, isOwn) {
-  if (!msgEl) return;
-  var old = msgEl.querySelector('.msg-reactions');
-  if (old) { old.remove(); chatLayoutSchedule(); }
-  var keys = reactions ? Object.keys(reactions) : [];
-  if (!keys.length) return;
-  var counts = {};
-  keys.forEach(function(k) { var e = reactions[k]; if (e) counts[e] = (counts[e] || 0) + 1; });
-  var emojis = Object.keys(counts);
-  if (!emojis.length) return;
-  var mine = (reactions[_myNexoId()]) || '';
-  var row = document.createElement('div');
-  row.className = 'msg-reactions';
-  row.style.cssText = 'display:flex;flex-wrap:wrap;gap:4px;margin-top:3px;' + (isOwn ? 'justify-content:flex-end;' : '');
-  emojis.forEach(function(e) {
-    var pill = document.createElement('span');
-    pill.className = 'reaction-pill' + (e === mine ? ' mine' : '');
-    pill.style.cssText = 'background:' + (e === mine ? 'rgba(0,200,255,0.28)' : 'rgba(255,255,255,0.12)') + ';border-radius:12px;padding:1px 7px;font-size:13px;line-height:1.5;';
-    pill.textContent = counts[e] > 1 ? (e + ' ' + counts[e]) : e;
-    row.appendChild(pill);
-  });
-  msgEl.appendChild(row);
-  chatLayoutSchedule(); // 28-11: un mensaje con reacciones no se junta con los de al lado
-}
-
 // Recibido: el contacto eliminó para todos uno de SUS mensajes
 export function _applyChatAction(senderId, act) {
   if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
@@ -947,11 +896,7 @@ export function _applyChatAction(senderId, act) {
   }
   // Ronda 2783: el contacto reaccionó a un mensaje con un emoji (3175: o a uno que aún no llegó: se aplica al llegar)
   if (act && act.act === 'react' && act.id && typeof act.e === 'string') {
-    var cidr = _normId(senderId);
-    vaultReactMessage(cidr, act.id, cidr, act.e, true).then(function(ok) {
-      if (ok === 'queued') { console.log('[CHAT] ' + cidr + ' reaccionó a un mensaje que aún no llegó: se aplicará al llegar'); return; }
-      if (ok === true && _normId(_getCurrentContactId()) === cidr) _rerenderReactions(cidr, act.id);
-    }).catch(function() {});
+    reactOnAction(senderId, act); // chat_react.js
     return;
   }
   if (!act || act.act !== 'del' || !act.id) return;
