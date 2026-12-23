@@ -611,6 +611,7 @@ export const ackIncoming = {
     var ackedIndices = [];
     if (msg.r) {
       ackedIndices = _decompressRanges(msg.r, stream.total);
+      if (!_isNetDevice(stream.deviceId) && typeof stream.soloTiene === 'function') stream.soloTiene(ackedIndices);
     } else if (typeof msg.b === 'string' && msg.b.length > 0) {
       for (var i = 0; i < Math.min(msg.b.length, stream.total); i++) {
         if (msg.b.charAt(i) === '1') ackedIndices.push(i);

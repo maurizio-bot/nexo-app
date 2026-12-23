@@ -6,7 +6,9 @@
 //    aparece, una sola vez; tras aceptar no queda nada en el archivo de retenidos. J: otro retenido, clave RECHAZADA: se borra y no aparece.
 //  K: 53 retenidos (en memoria caben 50): al aceptar aparecen todos. F: la 1.ª lectura del disco falla al arrancar. L: retenido y se borra el contacto:
 //    no queda en el disco.
-// Uso: node mediorecogido.js <dir_build> [M|H|J|K|F|L]  (sin caso: todos a la vez, un proceso cada uno)
+//  N (F-125, diag. real 3740): con medio envío, dos textos ya guardados en la misma tanda: el nativo quita los textos y se queda SOLO con la mitad
+//    (antes no quitaba nada en 24 h: se llenaba y, lleno, dejaba de recibir). Con el resto se completa; nada sale dos veces.
+// Uso: node mediorecogido.js <dir_build> [M|N|H|J|K|F|L]  (sin caso: todos a la vez, un proceso cada uno)
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -114,7 +116,7 @@ function caso() {
   await openChatWith(A, 'B'); sendText(A, 'hola B'); r.hola_s = await waitFor(estan(['hola B']), 30000);
   await openChatWith(B, 'A'); sendText(B, 'hola A'); await sleep(2000);
 
-  if (CASO === 'M') {
+  if (CASO === 'M' || CASO === 'N') {
   // M: por internet, en trozos. B lo recibe entero una vez solo para que A saque todos sus trozos; su disco vuelve a como estaba antes
   radio.block(nA, nB);
   [A, B].forEach((p) => { p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = 0; }); p.win.bleInterface.net.tick(); });
@@ -123,27 +125,37 @@ function caso() {
   await sleep(3000);
   const disco = clona(), k1 = r1.events.length, k2 = r2.events.length;
   const largo = 'L' + Array.from({ length: 45000 }, (_, i) => 'abcdefghijklmnopqrstuvwxyz0123456789'[((i * 7919) ^ (i >> 3)) % 36]).join('');
+  if (CASO === 'N') { sendText(A, 'suelto uno'); await sleep(300); sendText(A, 'suelto dos'); r.N_sueltos_s = await waitFor(estan(['suelto uno', 'suelto dos']), 30000); }
   sendText(A, largo);
   r.M_sale_s = await waitFor(estan([largo]), 60000);
   const vistos = new Set(), evs = [], aB = B.win.bleInterface.net;
   r1.events.slice(k1).concat(r2.events.slice(k2)).forEach((e) => { if (e && !vistos.has(e.id)) { vistos.add(e.id); evs.push(e); } });
   // los trozos de A, por lo que B abre de cada sobre
-  const trozos = [];
-  for (const e of evs) { const o = await aB._open(idA, e.content).catch(() => null); const p = o && typeof o.p === 'string' ? o.p : ''; if (/"t":"[cf]"/.test(p)) trozos.push({ i: JSON.parse(p).i, n: JSON.parse(p).n, ev: JSON.stringify(e) }); }
+  const trozos = [], sueltos = [];
+  for (const e of evs) { const o = await aB._open(idA, e.content).catch(() => null); const p = o && typeof o.p === 'string' ? o.p : ''; if (/"t":"[cf]"/.test(p)) trozos.push({ i: JSON.parse(p).i, n: JSON.parse(p).n, ev: JSON.stringify(e) }); else if (/"type":"chat"/.test(p)) sueltos.push(JSON.stringify(e)); }
   trozos.sort((a, b) => a.i - b.i);
   r.M_trozos = new Set(trozos.map((t) => t.i)).size; r.M_total = trozos.length ? trozos[0].n : 0;
   shutdown(A); await r1.stop(); await r2.stop();
   await mata(); nB.files = disco;
   const mitad = Math.floor(r.M_total / 2);
   nB.netBgInbox = trozos.filter((t) => t.i < mitad).map((t) => t.ev); nB._netBase = 0;
+  if (CASO === 'N') nB.netBgInbox = sueltos.concat(nB.netBgInbox);
+  const deMitad = () => (nB.netBgInbox || []).length === trozos.filter((t) => t.i < mitad).length && nB.netBgInbox.every((e) => !sueltos.includes(e));
   await reabre();
-  await sleep(6000);
+  if (CASO === 'N') {
+    r.N_sueltos = sueltos.length;
+    r.N_estan_s = await waitFor(estan(['suelto uno', 'suelto dos']), 20000);
+    r.N_solo_la_mitad_s = await waitFor(deMitad, 25000);
+    await mata(); await reabre(); await sleep(5000); // se le da otra vez la mitad: sigue ahí
+    r.N_sigue_la_mitad = deMitad();
+  } else await sleep(6000);
   r.M_mitad_en_nativo = (nB.netBgInbox || []).length > 0;
   await mata();
   nB.netBgInbox = (nB.netBgInbox || []).concat(trozos.filter((t) => t.i >= mitad).map((t) => t.ev));
   await reabre();
   r.M_esta_s = await waitFor(estan([largo]), 20000);
   r.M_vacio_s = await waitFor(() => (nB.netBgInbox || []).length === 0, 25000);
+  { const l = await chat(); r.N_veces = ['suelto uno', 'suelto dos', largo].map((t) => l.filter((x) => x === t).length).join(); }
 
   }
   const otraClave = async () => { const cs = B.win.vaultLoadContacts(), c = cs.find((x) => String(x.nexoId).toLowerCase() === idA); const kp = await B.win.crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
@@ -156,8 +168,17 @@ function caso() {
     await otraClave();
     B.win.close(); nB.destroyActivity(); await sleep(1500);
     const n0 = (nB.bgInbox || []).length;
-    for (const t of textos) { sendText(A, t); await sleep(textos.length > 1 ? 400 : 0); }
-    const buz = await waitFor(() => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)).length >= textos.length, 60000 + textos.length * 1500);
+    const chats = () => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)), varios = textos.length > 2;
+    // Con varios, los dos primeros ✓✓ de B se pierden y A los repite: en el buzón hay más paquetes que mensajes. Los dos últimos se escriben ya con
+    // los repetidos dentro (F-116: pasaba solo con la máquina lenta, se contaban paquetes y el Bluetooth se cortaba con esos dos sin salir)
+    let pierde = varios ? 2 : 0; const da = nB._sendDeliveredAck;
+    nB._sendDeliveredAck = function (...a) { if (pierde > 0) { pierde--; return; } return da.apply(this, a); };
+    for (const [i, t] of textos.entries()) {
+      if (varios && i === textos.length - 2) r.K_repetidos_s = await waitFor(() => chats().length >= textos.length, 60000);
+      sendText(A, t); await sleep(varios && i < textos.length - 2 ? 400 : 0);
+    }
+    const ids = () => new Set(chats().map((x) => (/"msgId":"([^"]+)"/.exec(x.c) || [])[1])).size; // mensajes, no paquetes
+    const buz = await waitFor(() => ids() >= textos.length, 60000 + textos.length * 1500);
     radio.block(nA, nB);
     await reabre();
     const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) >= Math.min(50, textos.length), 20000);
@@ -188,6 +209,7 @@ function caso() {
   if (CASO === 'K') {
   const ks = Array.from({ length: 53 }, (_, i) => 'retenida ' + i);
   r.K_retenidos = await retiene(...ks);
+  r.K_en_A = (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && /^retenida/.test(m.content || '') && !/delivered|read/.test(m.status)).map((m) => m.content + ':' + m.status);
   r.K_buzon_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 30000);
   r.K_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
   r.K_estan_s = await waitFor(estan(ks), 20000);
@@ -209,8 +231,9 @@ function caso() {
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
+    N: () => r.M_total > 1 && r.M_trozos === r.M_total && r.N_sueltos >= 2 && r.N_sigue_la_mitad && r.N_veces === '1,1,1' && 'M_esta_s' in r,
     H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
-    K: () => r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
+    K: () => r.K_repetidos_s !== null && r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
     F: () => r.F_retenido && r.F_acepta,
     L: () => r.L_retenido,
     J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,
@@ -223,7 +246,7 @@ function caso() {
 }
 function todos() {
   const { spawn } = require('child_process');
-  Promise.all(['M', 'H', 'J', 'K', 'F', 'L'].map((c) => new Promise((res) => {
+  Promise.all(['M', 'N', 'H', 'J', 'K', 'F', 'L'].map((c) => new Promise((res) => {
     let sal = ''; const p = spawn(process.execPath, [__filename, buildDir, c], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => { sal += d; });
     p.on('close', (code) => { const l = sal.split('\n').find((x) => x.startsWith('MEDIORECOGIDO ')); let o = null; try { o = JSON.parse(l.slice(14)); } catch (e) {} res(Object.assign({ caso: c, error: o ? undefined : 'sin resultado' }, o, { ok: code === 0 })); });

@@ -234,4 +234,17 @@ class NetBgSavedTest {
         assertTrue(code("PluginMove.kt").split("NetBgHome.forget(").size == 3, "tras cada borrado de la cuenta al pasarla")
         assertFalse(code("NetBgHome.kt").contains("kraw") || code("NetBgSaved.kt").contains("log("), "ningún secreto al registro")
     }
+
+    // F-125 (diag. real 3740): la app se cerró antes de los 3 s que tarda la escucha en tomar el relevo; el plugin seguía vivo por el Bluetooth y
+    // cada toque de Google decía «ya escucha la app»: nada llegaba ni avisaba hasta abrirla
+    @Test fun conLaAppCerradaSinEscuchaElToqueLaArranca() {
+        fun toque(viva: Boolean, cerrada: Boolean, oculta: Boolean, llamada: Boolean, corre: Boolean) =
+            NetBgSaved.startStep(NetBgSaved.appEscucha(viva, cerrada, oculta, llamada), corre, { cfg() }, { "nxbbbbbbbb" })
+        assertEquals(Start.START, toque(false, true, true, false, false), "cerrada, el plugin vivo por el Bluetooth y nadie escucha")
+        assertEquals(Start.ALREADY, toque(false, true, true, false, true), "cerrada y ya escucha")
+        assertEquals(Start.START, toque(true, false, true, false, false), "oculta y nadie escucha (el arranque a los 3 s no llegó)")
+        assertEquals(Start.APP_ALIVE, toque(true, false, false, false, false), "a la vista: ella")
+        assertEquals(Start.APP_ALIVE, toque(true, false, true, true, false), "oculta en llamada: ella")
+        assertEquals(Start.START, toque(false, false, false, false, false), "proceso nuevo")
+    }
 }

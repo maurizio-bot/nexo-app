@@ -7,24 +7,27 @@ const conDatos = (cab, datos) => (!datos || !datos.length || !cab.endsWith('}') 
 function rangos(tiene, hasta) { const o = []; for (let i = 0; i < hasta; i++) { if (!tiene(i)) continue; let f = i; while (f + 1 < hasta && tiene(f + 1)) f++; o.push(f > i ? i + '-' + f : '' + i); i = f; } return o.join(','); }
 
 class TrozosBt {
-  // h: { guarda(link, trozos), guardados(msgId), manda(link, json), entero(link, info) }
-  constructor(h) { this.h = h; this.abiertos = new Map(); this.hechos = new Map(); this.fuera = new Set(); this.pedido = new Map(); }
+  // h: { guarda(link, trozos), guardados(msgId), manda(link, json), entero(link, info), integro?(msgId, a, n, info) }
+  constructor(h) { this.h = h; this.abiertos = new Map(); this.hechos = new Map(); this.fuera = new Set(); this.pedido = new Map(); this.malos = new Map(); }
   _nack(link, m, r) { this.h.manda(link, JSON.stringify({ v: 2, t: 'n', m, r, bf: 1 })); }
   _ba(link, m, n, hay) { const o = { v: 2, t: 'ba', m, r: hay ? rangos((i) => hay.has(i), n) : (n <= 1 ? '0' : '0-' + (n - 1)), n, bf: 1 }; if (!hay) o.f = 1; this.h.manda(link, JSON.stringify(o)); }
   llega(link, json, info, sello) {
     let o; try { o = JSON.parse(json); } catch (e) { return false; }
     const { t, m, i, n } = o, a = o.a || '';
     if ((t !== 'c' && t !== 'f') || !m || !(i >= 0) || !(n > 0) || i >= n || o.dt) return false;
+    if (this.h.integro && /^H/.test(a) && (['data', 'idx', 'total', 'from', 'type', 'msgId'].some((x) => x in o) || !Number.isInteger(i) || !Number.isInteger(n) || typeof o.d !== 'string' || !o.d || ('k' in o && typeof o.k !== 'string') || ('ro' in o && !(o.ro > 0)))) return true; // SelloMarcas.limpio
     if (i === 0) {
       if (!info || !sello || !info.from || info.msgId !== m || o.tp === 'fenix') { this.fuera.add(m); return false; }
       if (this.hechos.has(m)) { this._ba(link, m, this.hechos.get(m)); this.h.entero(link, info); return true; }
+      const sellado = !!this.h.integro && /^H/.test(a);
+      if ((sellado && !o.s3) || (this.malos.get(m) || 0) >= 3) { this.fuera.add(m); return false; }
       let e = this.abiertos.get(m);
       if (!e || e.a !== a || e.n !== n) {
         e = { m, a, n, link, info, hay: new Set(), cola: new Map(), huecosAt: 0 };
         this.h.guardados(m).forEach((j) => { const x = JSON.parse(j); if ((x.a || '') === a && x.n === n) e.hay.add(x.i); });
         if (!e.hay.size && o.ro) { this.h.manda(link, JSON.stringify({ v: 2, t: 'n', m, r: '0', bf: 1, z: 1 })); return true; }
       }
-      this.fuera.delete(m); e.link = link; this.abiertos.set(m, e);
+      this.fuera.delete(m); e.link = link; e.sellado = sellado; (e.links = e.links || new Set()).add(link); this.abiertos.set(m, e);
     }
     const e = this.abiertos.get(m);
     if (!e) {
@@ -33,13 +36,16 @@ class TrozosBt {
       return true;
     }
     if (e.link !== link || e.a !== a || e.n !== n) return true;
-    if (!e.hay.has(i)) e.cola.set(i, json);
+    if (!e.hay.has(i) && !e.cola.has(i)) e.cola.set(i, json); // el primero de cada número, como el Kotlin
     if (e.cola.size >= LOTE || e.hay.size + e.cola.size >= n) this._vuelca(e);
     else if (!e.espera) e.espera = setTimeout(() => { e.espera = 0; if (this.abiertos.get(m) === e) this._vuelca(e); }, ESPERA_MS);
     return true;
   }
   _vuelca(e) {
     if (e.cola.size) { this.h.guarda(e.link, [...e.cola.values()]); e.cola.forEach((_, i) => e.hay.add(i)); e.cola.clear(); }
+    if (e.hay.size === e.n && e.sellado && !this.h.integro(e.m, e.a, e.n, e.info)) {
+      this.abiertos.delete(e.m); this.malos.set(e.m, (this.malos.get(e.m) || 0) + 1); e.links.forEach((l) => this._nack(l, e.m, e.n <= 1 ? '0' : '0-' + (e.n - 1))); return;
+    }
     if (e.hay.size === e.n) { this.abiertos.delete(e.m); this.hechos.set(e.m, e.n); this._ba(e.link, e.m, e.n); this.h.entero(e.link, e.info); return; }
     this._ba(e.link, e.m, e.n, e.hay);
     const tope = Math.max(-1, ...e.hay) + 1, faltan = rangos((i) => !e.hay.has(i), tope);

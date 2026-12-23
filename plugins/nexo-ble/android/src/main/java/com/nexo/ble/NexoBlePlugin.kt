@@ -504,12 +504,12 @@ class NexoBlePlugin : Plugin() {
             closedMode = true
             // paso 5: con la app cerrada esta instancia SIGUE llevando la máquina del enlace (la misma del proceso): los deseos de la
             // app caducan solos (T_WANT_TTL) y la bandeja nativa sigue sumando los suyos
-            orphan = this
+            orphan = this; NetBgHome.alCerrar(appCtx!!) // F-125
             if (bluetoothGattServer != null) GattServerHost.attach(gattServerCallback, "app cerrada") // 3263: sigue atendiendo esta instancia (mismo servidor, mismos enlaces)
             remLog("INFO", "LIFECYCLE", "handleOnDestroy - " + (if (bluetoothGattServer != null) "el Bluetooth" else "") + (if (lanHub != null) (if (bluetoothGattServer != null) " y " else "") + "el Wi-Fi local" else "") + " sigue recibiendo con la app cerrada")
             return
         }
-        remLog("INFO", "LIFECYCLE", "handleOnDestroy - limpiando DUAL GATT")
+        remLog("INFO", "LIFECYCLE", "handleOnDestroy - limpiando DUAL GATT"); appCtx?.let { NetBgHome.alCerrar(it) }
         cleanupAllConnections()
         try { unregisterServerReceivers() } catch (e: Exception) { }
         try { unregisterBluetoothStateReceiver() } catch (e: Exception) { }
@@ -974,7 +974,7 @@ class NexoBlePlugin : Plugin() {
     @PermissionCallback fun wifiDirectPermCallback(call: PluginCall) = wifiDirectPermCallbackImpl(call)
 
     @PluginMethod fun wifiDirectHost(call: PluginCall) = wifiDirectHostImpl(call)
-
+    @PluginMethod fun wifiDirectPrepare(call: PluginCall) = wifiDirectPrepareImpl(call)   // F-30
     @PluginMethod fun wifiDirectSend(call: PluginCall) = wifiDirectSendImpl(call)
     // 3287: quien iba a mandar se rindió: se baja ya el grupo que lo esperaba (hasta 90 s)
     @PluginMethod fun wifiDirectCancel(call: PluginCall) = wifiDirectCancelImpl(call)

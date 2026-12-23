@@ -152,7 +152,8 @@ function _badge(base) {
 export function videoGroupChatOf(from, wid) {
   var gs = _gs(), nx = _nid(from);
   if (!gs || !isGroupWire(wid)) return Promise.resolve(null);
-  var gids = gs.all().filter(function(g) { return g.members.indexOf(nx) >= 0; }).map(function(g) { return g.id; });
+  // También un grupo con la invitación sin contestar: su vídeo ya está ahí (all() lo salta, y el HD ni se guardaba ni se confirmaba: se repetía sin fin)
+  var gids = Object.keys(gs.list).map(function(k) { return gs.list[k]; }).filter(function(g) { return !g.left && g.members.indexOf(nx) >= 0; }).map(function(g) { return g.id; });
   return gids.reduce(function(p, gid) {
     return p.then(function(found) {
       if (found) return found;

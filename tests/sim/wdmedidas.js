@@ -5,6 +5,7 @@
 //  M3  efecto sobre el Wi-Fi normal: seguía conectado / cambió de canal / se cayó / no había Wi-Fi
 //  M4  por qué sí o no Wi-Fi Direct en un archivo (_whyNot): tamaño, Bluetooth lento (MTU 23), el otro no lo anuncia, sin enlace, ocupado, castigo, Wi-Fi apagado…
 //  M5  recibir: un fallo del socket («Accept timed out») y un archivo grande que termina mal quedan con su causa; uno bueno suma «salió»
+//  M8  (F-107) canal: en cada intento, la banda del grupo y la del Wi-Fi (¿DFS?) con su resultado; por send() y por la oferta recibida de verdad
 //  M6  nada se anota si lo que llega no es válido, y sin window.NEXO_noteWd nada se rompe
 // Contraprueba 3257: no existía usageNoteWd.
 // Uso: node wdmedidas.js [dir_build]
@@ -109,6 +110,25 @@ const { importSrc } = require('./srcmod');
     r.M7_por_que_no = /archivo grande por el mismo Wi-Fi: castigo por un fallo reciente ×1/.test(L7) && /archivo grande por ningún camino: archivo grande ×1|archivo grande por ningún camino: sí podía ×1/.test(L7);
     r.M7_cambia = L7 !== antes7;
 
+    // M8 (F-107): quien envía y quien recibe anotan en qué banda estaban el grupo y el Wi-Fi, y si salió
+    const plug = global.window.Capacitor.Plugins, oferta = (w2, id) => new Promise((x) => { const o = w2._ctl; w2._ctl = (d, m) => { if (m.id === id) { w2._ctl = o; x(m); } return Promise.resolve(); }; });
+    const nuevo = (st) => { const w2 = new wdm.WifiDirect(ble); w2.status = Object.assign({ supported: true, granted: true, wifiOn: true }, st); w2._statusAt = Date.now() + 3600000; w2.peers.add('nx1aaaaaaa'); return w2; };
+    const ackAntes = ble.ackSystem; ble.ackSystem = { _peerKey: () => 'A'.repeat(88) }; ble._contactKey = () => 'A'.repeat(88);
+    const envia = async (id, st, creds, manda) => { // send() entero; solo se cambia el sello de las credenciales y el plugin
+      const w2 = nuevo(st); plug.NexoBLE = { wifiDirectSend: manda }; w2._openCreds = () => Promise.resolve(creds);
+      const sale = oferta(w2, id), p = w2.send(dev, id, 'x'.repeat(50000), {}, { offerMs: 1000 }).then(() => 'bien', (e) => e.code); await sale; w2._ctl = () => Promise.resolve();
+      w2.handle({ type: 'wa', id, c: 'c', from: 'nx1aaaaaaa' }, dev); return p;
+    };
+    const cr = { s: 's', p: 'p', o: 1, t: 't'.repeat(32) };
+    r.M8_envios = (await envia('c1', { apMhz: 5500 }, Object.assign({ f: 2437 }, cr), () => Promise.resolve({ ok: true, joinMs: 10, xferMs: 10 }))) === 'bien'
+      && (await envia('c2', { apMhz: 5500 }, Object.assign({ f: 5500 }, cr), () => Promise.reject(Object.assign(new Error('El grupo no se formó (x)'), { code: 'WD_TIMEOUT' })))) === 'WD_TIMEOUT'
+      && (await envia('c3', { apMhz: 0 }, cr, () => Promise.reject(Object.assign(new Error('Wi-Fi Direct ocupado'), { code: 'WD_BUSY' })))) === 'WD_BUSY'; // no dice nada del canal
+    const w9 = nuevo({ apMhz: 5180 }); plug.NexoBLE = { wifiDirectHost: () => Promise.reject(Object.assign(new Error('no se montó el grupo a tiempo'), { code: 'WD_HOST_TIMEOUT' })) };
+    const dijo = oferta(w9, 'c4').then(() => oferta(w9, 'c4')); w9.handle({ type: 'wq', id: 'c4', size: 50000, meta: {}, from: 'nx1aaaaaaa' }, dev); await dijo;
+    const L8 = lines(); r.M8_linea = (L8.split('\n').find((l) => /canal/.test(l) && /grupo en/.test(l)) || '');
+    r.M8_canal = /grupo en 2,4 GHz con Wi-Fi en 5 GHz DFS: 1 de 1/.test(L8) && /grupo en 5 GHz DFS con Wi-Fi en 5 GHz DFS: 0 de 1/.test(L8) && /grupo sin montar con Wi-Fi en 5 GHz: 0 de 1/.test(L8) && !/sin Wi-Fi: /.test(L8);
+    ble.ackSystem = ackAntes;
+
     // M6: robustez
     const keep = global.window.NEXO_noteWd; delete global.window.NEXO_noteWd;
     let ok6 = true; try { wd.incoming.set('t5', { meta: {}, deviceId: dev, from: 'x', ts: Date.now() }); wd._onReceived({ transferId: 't5', error: 'x' }); wd.noteChoice(dev, 150000); } catch (e) { ok6 = false; }
@@ -116,7 +136,7 @@ const { importSrc } = require('./srcmod');
     const b6 = lines(); us.usageNoteWd('cosa-rara', {}); us.usageNoteWd('xfer', { bytes: -1, ms: 0 }); us.usageNoteWd('group', {});
     r.M6 = ok6 && lines() === b6;
   } finally { console.log = olog; console.warn = owarn; }
-  const ok = Object.keys(r).filter((k) => !/^(prueba|resultado|M3_lineas|M5_lineas)$/.test(k)).every((k) => r[k] === true);
+  const ok = Object.keys(r).filter((k) => !/^(prueba|resultado|M3_lineas|M5_lineas|M8_linea)$/.test(k)).every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('WDMEDIDAS ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
