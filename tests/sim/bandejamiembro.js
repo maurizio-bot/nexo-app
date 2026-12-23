@@ -139,6 +139,11 @@ const online = (p) => p.win.bleInterface.net.online();
 
   r.M1_cola_a_C_s = await waitFor(() => has(C, gid, 'cero de A'), 30000);
 
+  // T0: a C se le mandó «cero de A» siendo contacto. Ya borrado, ese mismo mensaje no se queda con el sello de antes a medias: si seguía sin ✓✓ (en el
+  // CI, según lo que tardara), no se podía armar y la bandeja entera esperaba por él
+  { const bA = A.win.bleInterface, k = [...(bA._sealCache || new Map()).keys()].find((x) => x.includes(idC)), o = { type: 'chat', msgId: k && k.split('|')[0], payload: { text: 'x' } };
+    r.T0_habia_sello = !!k; if (k) await bA._ponSellos(o, o.msgId, idC); r.T0_sin_sello_a_medias = !!k && !(o.sl && !o.s2); }
+
   // T1: sin red, escribe en el grupo y la app se oculta
   corta(A); await waitFor(() => !online(A), 10000);
   await abre(A, gid); sendText(A, 'cerrada de A'); await sleep(1500);
@@ -184,7 +189,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.T4_expulsado = await waitFor(() => A.win.bleInterface.groups.get(gid).s.m.indexOf(idC) < 0, 10000) !== null;
   r.T4_sale_de_la_bandeja_s = await waitFor(() => de(idC).length === 0 && de(idB).length >= 1, 15000);
 
-  r.fallan = ['grupo', 'tarjetas', 'privado_pendiente', 'borrados', 'T1_es_la_copia', 'T2_privado_fuera', 'T2_sin_boleto', 'T2_no_se_le_busca', 'T3_contraprueba', 'T3_publica', 'T3_una_copia', 'T3_sin_agregarlo', 'T5_la_de_C_espera', 'T4_expulsado'].filter((k) => r[k] !== true)
+  r.fallan = ['T0_habia_sello', 'T0_sin_sello_a_medias', 'grupo', 'tarjetas', 'privado_pendiente', 'borrados', 'T1_es_la_copia', 'T2_privado_fuera', 'T2_sin_boleto', 'T2_no_se_le_busca', 'T3_contraprueba', 'T3_publica', 'T3_una_copia', 'T3_sin_agregarlo', 'T5_la_de_C_espera', 'T4_expulsado'].filter((k) => r[k] !== true)
     .concat(['M1_cola_a_C_s', 'T1_en_la_bandeja_s', 'T3_a_C_s', 'T3_vistos_s', 'T3_bandeja_vacia_s', 'T5_lo_de_B_entra_s', 'T4_entra_s', 'T4_sale_de_la_bandeja_s'].filter((k) => r[k] == null));
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('BANDEJAMIEMBRO ' + JSON.stringify(r));
