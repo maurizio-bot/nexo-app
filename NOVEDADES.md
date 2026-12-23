@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK PENDIENTE_7992fe1 (23-12-2026)
+### APK 3743 (23-12-2026)
 - Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
 - En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
 - En Ajustes → Diagnóstico y ayuda: prueba técnica para medir tu firma con el dedo. Solo se envían números.
