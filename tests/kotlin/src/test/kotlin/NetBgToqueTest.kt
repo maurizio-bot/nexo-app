@@ -72,7 +72,7 @@ class NetBgToqueTest {
         var codigo = 503; var b: Banco? = null
         try {
             b = Banco { _, t -> toques.add(System.currentTimeMillis()); val bg = b?.bg; if (bg != null) toqueFin(bg, t, codigo) }
-            b.bg.javaClass.methods.firstOrNull { it.name == "getToques" }?.invoke(b.bg)?.let { q -> q.javaClass.methods.first { it.name == "setEsperas" }.invoke(q, listOf(1000L, 1000L)) }
+            b.bg.javaClass.methods.firstOrNull { it.name.startsWith("getToques") }?.invoke(b.bg)?.let { q -> q.javaClass.methods.first { it.name == "setEsperas" }.invoke(q, listOf(1000L, 1000L)) }
             b.bg.outboxSet(listOf(NetOutbox.Item("msj_100a", A, "{\"v\":1,\"type\":\"chat\",\"msgId\":\"msj_100a\"}", System.currentTimeMillis(), tok, "")), "", "https://sender.test/wake")
             assertTrue(hasta(15000) { toques.size == 1 }, "primer toque: ${b.logs}")
             assertTrue(hasta(15000) { toques.size >= 2 }, "con el servicio caído el toque no se repitió")

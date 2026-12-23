@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
-- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
+- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
+- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
 </es-419>
 <it-IT>
-- Se tu e il tuo contatto siete fuori portata, il messaggio arriva passando per altri telefoni vicini con Nexbeat, anche se non li conosci. Nessuno può leggerlo.
-- Se la tua rete non raggiunge uno dei server, l'altra persona lo sa anche se il primo avviso si perde, e i suoi messaggi passano da un altro.
+- Se il servizio che avvisa un telefono a riposo si ferma per un po', i tuoi messaggi riprovano pochi minuti dopo il suo ritorno, non ore dopo.
+- Con il telefono a riposo, Nexbeat controlla ogni tanto che la connessione sia viva e la rifà se non risponde più.
 </it-IT>
 <en-US>
-- If you and your contact are out of range, the message gets there through other nearby phones with Nexbeat, even if you don't know them. None of them can read it.
-- If your internet can't reach one of the servers, the other person finds out even if the first notice is lost, and their messages reach you through another.
+- If the service that wakes a sleeping phone fails for a while, your messages try again within minutes of it coming back, not hours later.
+- While your phone is asleep, Nexbeat checks now and then that its connection is still alive and rebuilds it if it went silent.
 </en-US>
 <pt-BR>
-- Se você e seu contato estão fora de alcance, a mensagem chega passando por outros telefones próximos com Nexbeat, mesmo que você não os conheça. Nenhum pode lê-la.
-- Se a sua internet não alcança um dos servidores, a outra pessoa fica sabendo mesmo que o primeiro aviso se perca, e as mensagens dela chegam por outro.
+- Se o serviço que avisa um telefone em repouso falhar por um tempo, suas mensagens tentam de novo poucos minutos depois que ele voltar, não horas depois.
+- Com o telefone em repouso, o Nexbeat verifica de vez em quando se a conexão continua viva e a refaz se ela ficou muda.
 </pt-BR>
 <fr-FR>
-- Si votre contact est hors de portée, le message arrive en passant par d'autres téléphones proches avec Nexbeat, même inconnus. Aucun ne peut le lire.
-- Si votre réseau n’atteint pas un des serveurs, l’autre personne l’apprend même si le premier avis se perd, et ses messages passent par un autre.
+- Si le service qui réveille un téléphone en veille tombe un moment, vos messages réessaient quelques minutes après son retour, pas des heures plus tard.
+- Téléphone en veille, Nexbeat vérifie de temps en temps que sa connexion est toujours active et la rétablit si elle ne répond plus.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3748 (23-12-2026)
+- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
+- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
 
 ### APK 3746 (23-12-2026)
 - Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.

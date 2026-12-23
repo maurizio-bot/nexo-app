@@ -151,7 +151,7 @@ object NetBgHome {
     }
 
     // El «toque» que despierta al otro teléfono tras subir un mensaje de la bandeja: lo MISMO que hace la app (wake_post.js): un POST
-    // con solo el token del otro (nunca el contenido) al enviador. En un hilo aparte (no se frena la escucha) y sin reintentos.
+    // con solo el token del otro (nunca el contenido) al enviador. En un hilo aparte (no se frena la escucha); si no sale, lo repite ToqueRepite.
     // Auditoría 23-11 (S-D5): solo a NUESTRO enviador (host fijo, TorRoute.WAKE_HOST) y sin seguir redirecciones (antes cualquier
     // https y HttpURLConnection seguía las redirecciones). Decisión 13A: con «Usar Tor siempre», por Tor; si Tor aún no está, espera
     // (como mucho 2 min) y si no llega, el toque no sale: nunca directo.
@@ -160,11 +160,12 @@ object NetBgHome {
         Thread({
             try {
                 if (TorRoute.always) torEnsureForBg(ctx) { log(ctx, it) }
-                val via = TorRoute.awaitRoute(120000).getOrElse { log(ctx, "Bandeja de salida: el toque espera a Tor (Usar Tor siempre) y Tor no llegó: no sale", "WARN"); return@Thread }
+                val via = TorRoute.awaitRoute(120000).getOrElse { log(ctx, "Bandeja de salida: el toque espera a Tor (Usar Tor siempre) y Tor no llegó: no sale", "WARN"); shared?.toqueFin(token, 0); return@Thread }
                 val code = TorRoute.post(url, org.json.JSONObject().put("to", token).toString(), 10000 + (if (via != null) 20000 else 0), via)
                 log(ctx, "Bandeja de salida: toque al otro teléfono" + (if (via != null) " (por Tor)" else "") + ": el enviador contestó $code")
+                shared?.toqueFin(token, code)
             } catch (e: Throwable) {
-                log(ctx, "Bandeja de salida: el toque no salió (${e.javaClass.simpleName})", "WARN")
+                log(ctx, "Bandeja de salida: el toque no salió (${e.javaClass.simpleName}); se repite", "WARN"); shared?.toqueFin(token, 0)
             }
         }, "nexo-toque").apply { isDaemon = true }.start()
     }
