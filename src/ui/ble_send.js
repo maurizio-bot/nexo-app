@@ -204,10 +204,12 @@ export const BLE_SEND_METHODS = {
     var self = this, nx = _normId(to), me = _normId(self.localNexoId);
     if (!msgId || !/^nx[0-9a-z]{8}$/.test(nx) || !/^nx[0-9a-z]{8}$/.test(me)) return Promise.resolve('');
     var cache = self._sealCache || (self._sealCache = new Map());
-    var ck = msgId + '|' + nx;
-    if (cache.has(ck)) return Promise.resolve(cache.get(ck));
     var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey) return Promise.resolve(''); // 5A: con la clave aceptada
+    // El sello guardado es de esa clave: borrado el contacto (o con otra clave) no vale. Antes seguía saliendo, el segundo ya no se podía hacer y el
+    // mensaje quedaba a medias para siempre: frenaba la bandeja de salida entera
+    var ck = msgId + '|' + nx + '|' + c.publicKey;
+    if (cache.has(ck)) return Promise.resolve(cache.get(ck));
     return e2eAckTag(c.publicKey, 'msg|' + msgId + '|' + me + '|' + nx).then(function(sl) {
       if (sl) { cache.set(ck, sl); if (cache.size > 2000) cache.delete(cache.keys().next().value); }
       return sl || '';
@@ -304,7 +306,7 @@ export const BLE_SEND_METHODS = {
         }
         if (self.relay && self.relay.esPaso && self.relay.esPaso(targetId)) { // F-120: por un enlace de paso, nada con mi NEXO ID a la vista
           out = self.relay.pasoSale(targetId, out);
-          if (out === null) { var eZ = new Error('Contacto no disponible: queda pendiente'); eZ.code = 'PEER_ABSENT'; reject(eZ); return; }
+          if (out === null) { var eZ = new Error('Contacto no disponible: queda pendiente'); eZ.code = 'PEER_ABSENT'; reject(eZ); return; } // i18n-ok: error interno
         }
         _safeNativeCall(self.nativePlugin, 'sendMessage', { deviceId: targetId, message: out })
           .then(function(r) {
