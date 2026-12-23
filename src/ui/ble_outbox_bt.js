@@ -34,9 +34,9 @@ export function outboxBtPut(self, nx, id, m, data, meta) {
       st.chunks = ['']; st.total = 1;
       var h = JSON.parse(st._buildChunk(0));
       ['i', 'n', 'd', 'k'].forEach(function(k) { delete h[k]; });
-      return self._ponSellos(h, id, nx);
+      return self._ponSellos(h, id, nx, r[0]);
     }).then(function(h) {
-      if (h.sl && !h.s2) return false;
+      if (h.sl && (!h.s2 || !h.s3)) return false;
       if (gen !== (self._outboxGen || 0)) return false; // SEG-K: su clave cambió mientras se cifraba
       return _safeNativeCall(pl, 'netOutboxBt', { id: id, h: JSON.stringify(h), d: r[0] });
     });

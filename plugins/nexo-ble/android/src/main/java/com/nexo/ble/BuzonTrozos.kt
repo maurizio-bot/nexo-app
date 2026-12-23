@@ -60,10 +60,10 @@ internal object BuzonTrozos {
         if (entra(emptyList())) return true
         val fuera = l.filter { !it.completo && (ahora - it.ts > CADUCA_MS || (it.from == from && it.m == m)) && !(it.from == from && it.m == m && it.marca == marca) }
         if (fuera.isEmpty() || !entra(fuera)) return false
-        val quita = fuera.flatMap { it.lineas }.toSet()
-        return try {
-            AtRestStore.replaceSynced(file) { o -> lineas.forEachIndexed { i, x -> o.write(((if (i in quita) HUECO else x) + "\n").toByteArray(Charsets.UTF_8)) } }
-            true
-        } catch (e: Throwable) { false }
+        return quita(file, lineas, fuera.flatMap { it.lineas }.toSet())
     }
+    fun quita(file: File, lineas: List<String>, fuera: Set<Int>): Boolean = try {
+        AtRestStore.replaceSynced(file) { o -> lineas.forEachIndexed { i, x -> o.write(((if (i in fuera) HUECO else x) + "\n").toByteArray(Charsets.UTF_8)) } }
+        true
+    } catch (e: Throwable) { false }
 }

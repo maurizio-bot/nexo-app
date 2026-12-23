@@ -1,4 +1,5 @@
 import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
+import { MARCA } from './sello_marcas.js';
 import { streamPath, _bleMax } from './chat_stream_path.js';
 import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
@@ -67,7 +68,7 @@ function ChatStream(ackSystem, deviceId, msgId, content, meta, type) {
   this.globalTimeoutMs = this.baseTimeoutMs;
   // Ronda 2767: marca de este intento en cada trozo ('a'): otro intento del mismo mensaje va cifrado distinto y el
   // receptor no debe mezclar sus trozos
-  this.att = (meta && typeof meta._att === 'string' && meta._att) ? meta._att : Math.random().toString(36).substr(2, 3); // 3007: al seguir un envío guardado, la MISMA marca
+  this.att = (meta && typeof meta._att === 'string' && meta._att) ? meta._att : MARCA + Math.random().toString(36).substr(2, 3); // 3007: al seguir un envío guardado, la MISMA marca
   this._windowResolve = null;
   this._windowReject = null;
   this._windowStartAtSend = 0;
@@ -183,7 +184,7 @@ ChatStream.prototype.start = function() {
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
   self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
   var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type }, self._mk);
-  return ble._ponSellos(o, self.msgId, to).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
 };
 // Lo que el nativo del otro lee del primer trozo para su aviso con la app cerrada (BgInbox.kt)
 ChatStream.prototype._marcas = function() {
@@ -606,6 +607,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
     if (this._s2) obj.s2 = this._s2;
+    if (this._s3) obj.s3 = this._s3;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)
     if (this._roff) { obj.ro = this._roff; obj.ra = this._ra || ''; } // M1b: sigue desde ro caracteres; ra = la marca del intento anterior
     if (this._restart) obj.rs = 1; // 3080: intento nuevo del mismo envío (cambio de camino): el receptor empieza de cero al momento
@@ -885,6 +887,11 @@ ChatStream.prototype._retransmitWindow = function() {
   sendNext(self.windowStart);
 };
 var NACK_MIN_GAP_MS = 1000;   // 2995: un reenvío por NACK como mucho por segundo y flujo
+// Por un enlace directo, «tengo estos» dice todo lo que tiene: lo confirmado antes que ya no está ahí (lo quitó, no cuadraba) se vuelve a mandar
+ChatStream.prototype.soloTiene = function(indices) {
+  var hay = new Set(indices);
+  for (var i = 0; i < this.total; i++) if (this.ackedMask[i] && !hay.has(i)) { this.ackedMask[i] = false; if (i < this.windowStart) this.windowStart = i; }
+};
 ChatStream.prototype.handleNack = function(indices) {
   var self = this;
   if (self.aborted) return;

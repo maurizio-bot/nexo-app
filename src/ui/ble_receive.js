@@ -694,7 +694,7 @@ export const BLE_RECEIVE_METHODS = {
           content: msgContent,
           messageId: messageId,
           senderName: senderName,
-          senderNexoId: senderUUID,
+          senderNexoId: senderUUID, e2e: data.e2eOk === true, // descifrado aquí de verdad (como ble_ack_resume.js)
           seq: msgSeq || 0,
           timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs, // F-11a: en vivo también en su lugar
           attachmentType: attachmentData ? attachmentData.attachmentType : null,

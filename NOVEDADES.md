@@ -14,33 +14,44 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
-- Un comentario muy largo en una foto ya no se pierde.
-- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
+- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
+- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
+- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nell'invio e nella ricezione di messaggi, foto, video e file.
-- Un commento molto lungo in una foto non va più perso.
-- Un file grande che si interrompe e continua su un'altra connessione riprende da dov'era più spesso, senza ricominciare.
+- Quando elimini un contatto, dal tuo telefono si cancella tutta la conversazione con i suoi file, e ciò che scrive dopo non arriva e non suona.
+- Per scriversi, entrambi devono avere l'altro tra i contatti: se ne manca uno, la chat propone «Aggiungi».
+- Se riaggiungi via internet qualcuno che ti ha ancora, la risposta arriva da sola.
 </it-IT>
 <en-US>
-- Security improvements when sending and receiving messages, photos, videos and files.
-- A very long caption on a photo no longer gets lost.
-- A large file that gets cut off and continues over another connection picks up where it left off more often, without starting over.
+- When you delete a contact, the whole conversation and its files are erased from your phone, and anything they write later doesn't arrive or ring.
+- To message each other, you both need each other as contacts: if one is missing, the chat offers «Add».
+- If you add back over the internet someone who still has you, their answer comes on its own.
 </en-US>
 <pt-BR>
-- Melhorias de segurança ao enviar e receber mensagens, fotos, vídeos e arquivos.
-- Um comentário muito longo em uma foto não se perde mais.
-- Um arquivo grande que é interrompido e segue por outra conexão continua de onde parou mais vezes, sem recomeçar.
+- Ao excluir um contato, toda a conversa e os arquivos são apagados do seu celular, e o que ele escrever depois não chega nem toca.
+- Para conversar, os dois precisam ter um ao outro nos contatos: se faltar um, a conversa oferece «Adicionar».
+- Se você adicionar de novo pela internet alguém que ainda tem você, a resposta vem sozinha.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité à l'envoi et à la réception des messages, photos, vidéos et fichiers.
-- Un très long commentaire sur une photo n'est plus perdu.
-- Un gros fichier interrompu qui continue par une autre connexion reprend plus souvent là où il en était, sans repartir de zéro.
+- Quand tu supprimes un contact, toute la conversation et ses fichiers sont effacés de ton téléphone, et ce qu'il écrit ensuite n'arrive plus et ne sonne pas.
+- Pour s'écrire, chacun doit avoir l'autre en contact : s'il en manque un, le chat propose « Ajouter ».
+- Si tu rajoutes par internet quelqu'un qui t'a encore, sa réponse arrive toute seule.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK PENDIENTE_a66c224 (23-12-2026)
+- Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
+- En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
+- En Ajustes → Diagnóstico y ayuda: prueba técnica para medir tu firma con el dedo. Solo se envían números.
+- Más seguridad al recibir fotos y textos largos con la app cerrada.
+
+### APK 3740 (23-12-2026)
+- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
+- Un comentario muy largo en una foto ya no se pierde.
+- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
 
 ### APK 3738 (23-12-2026)
 - Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.

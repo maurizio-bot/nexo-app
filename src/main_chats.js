@@ -108,6 +108,7 @@ function _openRequestsWhenReady(n) {
 
 // Al abrir un chat desde un aviso se cierra lo que hubiera encima (Ajustes, perfiles, un estado): si no, el chat se abre DETRÁS y se ve la pantalla de antes
 function _closeSheetsForChat() {
+  var fmed = document.getElementById('nexo-firma-caja'); if (fmed && fmed.__nexoClose) fmed.__nexoClose(); // medir la firma: se cierra soltando los trazos
   ['nexo-settings-sheet', 'nexo-profile-sheet', 'nexo-contact-profile', 'estado-overlay'].forEach(function(id) {
     try { var el = document.getElementById(id); if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
   });

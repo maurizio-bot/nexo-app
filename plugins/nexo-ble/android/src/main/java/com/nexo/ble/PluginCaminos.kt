@@ -11,10 +11,13 @@ internal fun NexoBlePlugin.caminosStatusImpl(call: PluginCall) {
     call.resolve(JSObject().put("aware", awareEstado()).put("hotspot", hsEstado()).put("rfcomm", rfEstado()))
 }
 
+// F-30: Aware y el punto de acceso usan la misma radio: el grupo de Wi-Fi Direct preparado, si lo hay, se baja antes
+private fun NexoBlePlugin.wdListoAntes(haz: () -> Unit) { if (wdListo == null) haz() else mainHandler.post { wdListoSoltar(haz) } }
+
 internal fun NexoBlePlugin.caminoHostImpl(call: PluginCall) {
     when (call.getString("k")) {
-        CaminoNuevo.AWARE -> awareHostImpl(call)
-        CaminoNuevo.HOTSPOT -> hsHostImpl(call)
+        CaminoNuevo.AWARE -> wdListoAntes { awareHostImpl(call) }
+        CaminoNuevo.HOTSPOT -> wdListoAntes { hsHostImpl(call) }
         CaminoNuevo.RFCOMM -> rfHostImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
     }
@@ -22,8 +25,8 @@ internal fun NexoBlePlugin.caminoHostImpl(call: PluginCall) {
 
 internal fun NexoBlePlugin.caminoSendImpl(call: PluginCall) {
     when (call.getString("k")) {
-        CaminoNuevo.AWARE -> awareSendImpl(call)
-        CaminoNuevo.HOTSPOT -> hsSendImpl(call)
+        CaminoNuevo.AWARE -> wdListoAntes { awareSendImpl(call) }
+        CaminoNuevo.HOTSPOT -> wdListoAntes { hsSendImpl(call) }
         CaminoNuevo.RFCOMM -> rfSendImpl(call)
         else -> call.reject("camino desconocido", "CN_KIND")
     }

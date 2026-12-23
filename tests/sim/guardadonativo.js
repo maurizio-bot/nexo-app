@@ -157,7 +157,7 @@ const TXT = (l) => l.filter((m) => !m._own).map((m) => String(m.content).trim())
   await sleep(1500); // lo de antes ya está en disco (300 ms de agrupado)
   B.win.close(); nB.destroyActivity(); await sleep(1500);
   for (const t of cs) { sendText(A, t); await sleep(1500); }
-  r.C_en_buzon = await waitFor(() => (nB.bgInbox || []).filter((x) => /"type":"chat"/.test(x.c)).length >= 2, 30000) !== null;
+  r.C_en_buzon = await waitFor(() => new Set((nB.bgInbox || []).filter((x) => /"type":"chat"/.test(x.c)).map((x) => (/"msgId":"([^"]+)"/.exec(x.c) || [])[1])).size >= 2, /* mensajes, no repetidos (F-116) */ 30000) !== null;
   radio.block(nA, nB); // desde aquí A ya no puede volver a mandarlos
   nB.load(); nB.vida.muerta = true; nB.retained = new Map(); // se los llevó una app que murió antes de guardarlos
   nB.destroyActivity(); await sleep(300);

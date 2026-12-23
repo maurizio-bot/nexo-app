@@ -108,7 +108,7 @@ export function _toggleAttachMenu() {
     menu.classList.toggle('visible');
     if (!menu.classList.contains('visible')) menu.classList.remove('expanded');
     // 3073: al abrir «adjuntar», despertar al otro mientras se elige la foto/archivo
-    if (menu.classList.contains('visible')) { try { if (typeof window.NEXO_prewake === 'function') window.NEXO_prewake('al abrir adjuntar'); } catch (e) {} }
+    if (menu.classList.contains('visible')) { try { if (typeof window.NEXO_prewake === 'function') window.NEXO_prewake('al abrir adjuntar'); window.dispatchEvent(new CustomEvent('nexo:adjuntar')); } catch (e) {} } // F-30: wd_listo.js
   }
 }
 
