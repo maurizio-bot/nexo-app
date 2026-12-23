@@ -48,3 +48,9 @@ export function hopAckOk(relay, msgId, deviceId) {
   var ackS = relay.ble && relay.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(msgId);
   return !!(pe && pe.quiet && relay._sameLink(pe.deviceId, deviceId));
 }
+// F-41 (dueño 22-12): por dónde empieza a vaciarse la cola del puente: lo que cabe en un paquete, textos largos y al final fotos y archivos; dentro
+// de cada clase, el orden de llegada
+export function textosPrimero(queue) {
+  var c = function(q) { return q.kind === 'pkt' ? 0 : q.kind === 'file' ? 2 : 1; };
+  return queue.slice().sort(function(a, b) { return c(a) - c(b); });
+}
