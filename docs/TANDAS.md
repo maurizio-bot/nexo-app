@@ -8,7 +8,7 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 | 2 | F-79 | F-24 + F-21 (resto) |
 | 3 | F-78 + F-81 | F-23 + D-8b |
 | 4 | F-BTSINRED (a, b, c) | F-84 (grupos, alta), luego F-82 + F-80b, luego F-90, F-91 y F-89, luego F-18 (resto) |
-| 5 | F-26 + F-31, luego F-86 (con el paso 1 de F-85 y de F-88: medir), luego F-87, luego F-88 y F-85 con los datos | F-19 + F-10 + F-27 |
+| 5 | F-26 + F-31, luego F-86 (con el paso 1 de F-85 y de F-88: medir), luego F-87, luego SEG-M2 (aprobada), luego F-88 y F-85 con los datos | F-19 + F-10 + F-27 |
 | 6 | F-32 | F-35 |
 | 7 | F-ROTID2 + F-17b | F-1, F-2 y F-5 (comprobar) + F-7c |
 | 8 | SEG-A (mirar los nombres) | F-30 |
