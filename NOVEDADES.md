@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
+- En un grupo, las fotos, audios y archivos, y también los textos largos, llegan completos por internet aunque una parte se pierda en el camino: la app vuelve a mandar lo que faltó.
 </es-419>
 <it-IT>
-- Recuperare il tuo account è più sicuro: il tuo guardiano scrive il codice del tuo telefono nuovo e per 30 giorni può avvisare se non sei stato tu.
+- Nei gruppi, foto, audio e file, e anche i testi lunghi, arrivano completi via internet anche se una parte si perde per strada: l'app rimanda ciò che mancava.
 </it-IT>
 <en-US>
-- Recovering your account is safer: your guardian types the code from your new phone, and for 30 days can report that it wasn't you.
+- In groups, photos, audio and files, as well as long texts, arrive complete over the internet even if a part gets lost on the way: the app resends what was missing.
 </en-US>
 <pt-BR>
-- Recuperar sua conta está mais seguro: seu guardião digita o código do seu celular novo e, por 30 dias, pode avisar se não foi você.
+- Nos grupos, fotos, áudios e arquivos, e também textos longos, chegam completos pela internet mesmo que uma parte se perca no caminho: o app reenvia o que faltou.
 </pt-BR>
 <fr-FR>
-- Récupérer votre compte est plus sûr : votre gardien écrit le code de votre nouveau téléphone et peut, pendant 30 jours, signaler que ce n'était pas vous.
+- Dans les groupes, les photos, audios et fichiers, ainsi que les longs textes, arrivent complets par internet même si une partie se perd en route : l'app renvoie ce qui manquait.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3724 (23-12-2026)
+- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
 
 ### APK 3722 (23-12-2026)
 - Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
