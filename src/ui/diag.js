@@ -84,7 +84,7 @@ var DIAG_KEY_RE = /\[CC\]|\[CAMINO\]|\[CALIDAD\] (?!resumen)|congelado|Congelado
     _diagDirty = false;
     // Ronda 2812 (pedido del dueño: «solo una hora»): se guarda SOLO la última hora, así la próxima sesión carga
     // como «sesión anterior» un registro ya recortado y el diagnóstico no se hace enorme.
-    pl.saveToFile({ filename: DIAG_FILE, content: _diagSessionText(true) }).catch(function() {});
+    pl.saveToFile({ filename: DIAG_FILE, content: '#guardado ' + Date.now() + '\n' + _diagSessionText(true) }).catch(function() {});
     // Refrescar el registro nativo (crece mientras la app está en segundo plano)
     if (typeof pl.readNativeLog === 'function') pl.readNativeLog().then(_natLeido).catch(function() {});
   }, 20000);
@@ -106,14 +106,17 @@ function _diagSessionText(hourOnly) {
 // ventana (DIAG_WINDOW_MS) mirando la hora al inicio de cada línea (HH:MM:SS). Las líneas sin hora (cabeceras) se mantienen.
 export function _lastHourText(text) {
   if (!text) return text;
-  var now = new Date();
+  // F-92 (C38): las líneas solo llevan la hora; con la fecha en que se guardó se sabe de qué día son (lo de ayer a esta hora no es reciente)
+  var g = /^#guardado (\d+)\n/.exec(text), viejo = 0;
+  if (g) { text = text.substring(g[0].length); viejo = Date.now() - Number(g[1]); }
+  var now = g ? new Date(Number(g[1])) : new Date();
   var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   return text.split('\n').filter(function(l) {
     var m = /^(\d{2}):(\d{2}):(\d{2})/.exec(l);
     if (!m) return true; // cabeceras («--- eventos clave ---», etc.): se mantienen
     var s = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
     var diff = nowSec - s; if (diff < 0) diff += 86400; // la medianoche: la hora da la vuelta
-    return diff <= DIAG_WINDOW_MS / 1000;
+    return diff + viejo / 1000 <= DIAG_WINDOW_MS / 1000;
   }).join('\n');
 }
 
