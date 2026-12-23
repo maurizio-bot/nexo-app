@@ -11,6 +11,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 
 ## Comandos
 - Probar en local: solo la prueba de la tarea, `node tests/sim/zona.js <prueba>.js` (una sola prueba nombrada; sin argumento zona.js se niega fuera del CI) (roja antes, verde después). La zona completa no se corre en local: la hace el CI.
+- Antes de cada subida a `rev/*` (dueño 23-12): `git fetch origin NEXOCHAT` y `node tests/sim/zona.js --cambio`: las rápidas y las que toca la rama, tope 10 min, todas las rojas de una vez. Con roja no se sube. Se corre mientras el turno está ocupado, no después.
 - Revisar en CI: `node tests/sim/subir.js revisar` (rama `rev/*`). Publicar un verde: `node tests/sim/subir.js publicar <sha>`.
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 
