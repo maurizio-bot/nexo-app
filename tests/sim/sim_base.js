@@ -93,7 +93,7 @@ async function mundo(buildDir) {
     return { A, B, llaves };
   }
   async function fin() { await Promise.all(relays.map((x) => x.stop())); }
-  return { reloj, logs, relays, radio, sleep, waitFor, offline, online, pareja, openChatWith, closeChat, sendText, fin };
+  return { reloj, logs, relays, radio, sleep, waitFor, offline, online, boot, pareja, openChatWith, closeChat, sendText, fin };
 }
 
 module.exports = { mundo, crearReloj, sleep };
