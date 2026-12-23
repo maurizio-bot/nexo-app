@@ -18,7 +18,7 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 1. **Sin esperar al CI.** En cuanto algo entra a rev/*, cada una empieza su tarea de la tanda siguiente, en rama nueva desde NEXOCHAT.
 2. **Quién sube:** la segunda que termina junta las dos ramas, pasa las pruebas nombradas de las dos y hace `subir.js revisar`. NOVEDADES: un solo bloque con lo de las dos.
 3. **Si el turno queda libre y la otra no ha terminado,** sube la que esté lista; lo de la otra va en la siguiente. Nada espera más de un CI.
-4. **Rojo:** lo arregla la dueña de la prueba roja, y solo esa parte (roja en local → verde). Cuando esté verde en local se le junta lo que ya esté listo y se sube de nuevo. La otra no se detiene.
+4. **Rojo:** primero se busca la raíz (por qué falló, no solo qué falló) y hasta tenerla no se arregla nada (dueño 23-12); si es un olvido evidente, se corrige y ya. Lo arregla la dueña de la prueba roja, y solo esa parte (roja en local → verde). Cuando esté verde en local se le junta lo que ya esté listo y se sube de nuevo. La otra no se detiene.
    Sigue prohibido subir cosas nuevas encima de un rojo sin arreglar, y quitar o aflojar una prueba.
 5. **Conflictos:** antes de tocar un archivo que está en la rama viva de la otra, avisarle (send_message, una línea). Si choca, esa parte la hace quien ya tiene el archivo.
 6. **Verde:** se publica. Si a la sesión se le niega, el sha a coordinación.
