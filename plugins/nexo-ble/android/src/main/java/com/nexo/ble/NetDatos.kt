@@ -40,7 +40,7 @@ class NetDatos(private val tel: Telefono) {
     private var fueValida = false        // esta red ya tuvo internet: si lo pierde, no hay margen que esperar
     private var pidiendo = false
     private var propia = false           // pedida por la comprobación propia, con Android diciendo que hay internet
-    private var espera = REVISA_MS
+    private var espera = REVISA_MS; private var volvioAt = Long.MIN_VALUE / 2 // cuándo se soltaron los datos por última vez
     private var turno = 0                // invalida lo que estaba programado
     private var movilId = ""            // la red de datos en uso
     private var mirando = false; private var miradoAt = Long.MIN_VALUE / 2
@@ -62,19 +62,20 @@ class NetDatos(private val tel: Telefono) {
         if (fueValida) pide("Android dice que el Wi-Fi se quedó sin internet")
         else if (nueva || antes) margen(MARGEN_MS)
     }
-    /** Cambió «Usar Tor siempre»: con él se sueltan los datos; sin él, si el Wi-Fi sigue sin internet, se piden. */
-    @Synchronized fun revisa() { if (!sirve()) suelta("ahora todo va por Tor") else if (!valida && !pidiendo) margen(MARGEN_MS) }
+    /** Cambió «Usar Tor siempre» o si hay alguien que use internet (quiere): con él, o sin nadie, se sueltan los datos; si no, si el Wi-Fi sigue sin internet, se piden. */
+    @Synchronized fun revisa() { if (!sirve()) suelta(if (TorRoute.always) "ahora todo va por Tor" else "nadie usa internet ahora") else if (!valida && !pidiendo) margen(MARGEN_MS) }
     // Al conectarse a un Wi-Fi siempre pasa un momento sin validar
     private fun margen(ms: Long) { val t = ++turno; tel.luego(ms) { siSigue(t) } }
     @Synchronized private fun siSigue(t: Int) { if (t == turno && sirve() && !valida && !pidiendo) pide("Android no da por bueno el Wi-Fi") }
 
-    private fun sirve() = tipo == "wifi" && !vpn && !TorRoute.always
+    private fun sirve() = tipo == "wifi" && !vpn && !TorRoute.always && tel.quiere()
 
     /** Un mensaje no sale o no abre ningún relé estando en Wi-Fi. */
     fun sospecha(por: String) {
         synchronized(this) {
             if (!sirve() || !valida || pidiendo || mirando || tel.ahora() - miradoAt < CADA_MS) return
             mirando = true
+            if (tel.ahora() - volvioAt > REVISA_MAX_MS) espera = REVISA_MS // otra avería, no la de antes: sin ir y venir, pero desde un minuto
         }
         mira { ok -> if (!ok && valida && !pidiendo && pide("$por y ningún relé responde por el Wi-Fi, aunque Android dice que tiene internet")) { propia = true; revisaLuego() } }
     }
@@ -108,7 +109,7 @@ class NetDatos(private val tel: Telefono) {
     }
     private fun suelta(por: String) {
         if (!pidiendo) return
-        pidiendo = false; propia = false; turno++
+        pidiendo = false; propia = false; turno++; volvioAt = tel.ahora()
         val habia = actual != null
         actual = null; movilId = ""
         tel.log("Internet por datos móviles: se deja ($por)")

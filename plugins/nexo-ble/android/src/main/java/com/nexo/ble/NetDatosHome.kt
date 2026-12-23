@@ -41,6 +41,8 @@ object NetDatosHome {
     /** Ningún relé abre o un mensaje no sale con Wi-Fi (NetBg y PluginLan). relays: los de la app; sin ellos, los de la escucha. */
     fun sospecha(ctx: Context, por: String, relays: List<String> = emptyList()) { if (relays.isNotEmpty()) urls = relays; vigila(ctx)?.sospecha(por) }
     fun activo() = NetDatos.salida() != null
+    /** Arrancó o se paró quien usa internet (la app o la escucha). */
+    fun revisa() { try { synchronized(this) { datos }?.revisa() } catch (e: Throwable) { } }
 
     // F-88: solo medir. Lo que Android ya calcula de la red en uso; ninguna descarga de prueba ni nada que despierte el teléfono
     @Volatile private var mide: Mide? = null
@@ -98,6 +100,7 @@ object NetDatosHome {
         override fun fondo(f: () -> Unit) { Thread({ try { f() } catch (e: Throwable) { } }, "nexo-datos").apply { isDaemon = true }.start() }
         override fun ahora() = android.os.SystemClock.elapsedRealtime()
         override fun log(m: String) = NetBgHome.log(app, m)
+        override fun quiere() = NexoBlePlugin.live != null || NetBgHome.peek()?.running == true
     }
 
     /** Varios relés a la vez, COMPRUEBA_MS en total. Uno que conecta y aún negocia al acabar el plazo cuenta: es un Wi-Fi lento, no caído. */

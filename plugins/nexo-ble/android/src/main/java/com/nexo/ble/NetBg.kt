@@ -693,9 +693,9 @@ class NetBg(
             }, proxy = via, red = if (via == null) NetDatos.salida() else null)
             self = ws
             r.ws = ws
-            ws.connect()
+            if (c0 == cambios) ws.connect() // F-86: si no, se abre ya por la otra red
             // 3204: mientras conectaba se paró NetBg o se quitó/soltó este relé: no se deja una conexión abierta sin dueño
-            if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
+            if (c0 != cambios) { if (r.ws === ws) r.ws = null; ws.corta(); return }; if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
             MedidaRed.abre(r.url) { ws.vida }; r.openedAt = System.currentTimeMillis() // 3069: abrir no basta para dar el relé por bueno (ver RELAY_STABLE_MS)
             val note = NetBgBackoff.reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L

@@ -234,7 +234,7 @@ internal fun NexoBlePlugin.watchDefaultNetwork() {
         }
         cm.registerDefaultNetworkCallback(cb)
         defNetCb = cb
-        NetDatosHome.vigila(appCtx ?: context) // F-86
+        NetDatosHome.vigila(appCtx ?: context); NetDatosHome.revisa() // F-86
     } catch (e: Exception) { remLog("WARN", "NET", "Sin aviso de cambio de red: ${e.message}") }
 }
 internal fun NexoBlePlugin.unwatchDefaultNetwork() {

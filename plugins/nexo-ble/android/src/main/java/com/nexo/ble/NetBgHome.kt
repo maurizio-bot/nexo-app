@@ -130,7 +130,7 @@ object NetBgHome {
         bg.onBigStep = { if (sp.awake(System.currentTimeMillis())) rxWake(app) }
     }
     /** ¿El internet de ahora no se mide? Lo dice Android (un Wi-Fi que es el punto de acceso de otro teléfono sí se mide); sin saberlo, se espera. */
-    private fun unmetered(ctx: Context): Boolean = try {
+    private fun unmetered(ctx: Context): Boolean = !NetDatosHome.activo() && try { // F-86: con el Wi-Fi sin internet lo grande saldría por datos
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         caps != null && (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
@@ -391,6 +391,7 @@ object NetBgHome {
             wifiHold(app, true) // como la app en segundo plano (ronda 2785): la Wi-Fi despierta para que llegue lo del relé
             bg.start()
             if (!bg.running) throw IllegalStateException("no arrancó")
+            NetDatosHome.revisa()
             log(app, NetBgSaved.startLine(s.cfg.contacts.size, s.cfg.relays.size, why))
             true
         } catch (e: Throwable) {
@@ -416,7 +417,7 @@ object NetBgHome {
         if (!withoutApp || host() != null) return
         withoutApp = false
         try { shared?.stop() } catch (e: Throwable) { }
-        wifiHold(ctx, false)
+        NetDatosHome.revisa(); wifiHold(ctx, false)
         log(ctx, "Internet sin la app: parado ($why)")
     }
 
@@ -429,7 +430,7 @@ object NetBgHome {
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear() // F-72
-        if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }
+        if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }; NetDatosHome.revisa()
     }
 
     // Nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso sin la app; un minuto en memoria, como en la app

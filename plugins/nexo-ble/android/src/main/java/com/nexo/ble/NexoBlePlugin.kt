@@ -477,7 +477,7 @@ class NexoBlePlugin : Plugin() {
         lightStop()
         if (live === this) live = null; trozosAlVolver() // F-37: lo de la app dormida era de esta ventana
         BleService.pipVideo = false // 3277: sin ventana no hay videollamada que pasar a la miniatura
-        unwatchDefaultNetwork() // 3085
+        unwatchDefaultNetwork(); NetDatosHome.revisa() // 3085, F-86
         activeChatNx = "" // 3172: con la app cerrada no hay chat abierto: lo que llegue (Bluetooth o internet) avisa siempre
         // Ronda 2770: la app se cierra con una llamada en curso: se suelta todo lo de la llamada (si no, el sensor de
         // proximidad seguía apagando la pantalla hasta 4 h, la música de otras apps no volvía y el audio quedaba en modo

@@ -704,7 +704,7 @@ export class GwLink {
     var urls = ok ? this._realUrls() : [];
     // 29-11 (contrato G.3): lo que le ofrecí, para aceptárselo aunque ese relé ya no esté abierto cuando pida la sesión
     if (ok) { var m = this._offeredTo || (this._offeredTo = new Map()); m.delete(from); m.set(from, { urls: urls, at: Date.now() }); if (m.size > 50) m.delete(m.keys().next().value); }
-    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() ? 1 : 0, w: ok && this.net.wifi ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
+    this._tx(dev, { op: 'a', u: urls, wd: ok && this._wdCan() ? 1 : 0, w: ok && this.net.wifi && !this.net._datos ? 1 : 0, f: ok && helped(from) ? 1 : 0 });
   }
   // 29-11 (contrato G.3; diag. S24 28-11 16:44: 1 h sin internet propio y el puente contestando «relé desconocido»): la oferta es una foto
   // de los relés abiertos en ese momento y al pedir la sesión se exigía que el relé siguiera abierto AHORA; pero la sesión abre su PROPIA
@@ -820,7 +820,7 @@ export class GwLink {
   _blobSpend(from, n, dev) {
     var now = Date.now(), day = _today(), self = this, keys = [from];
     if (dev) keys.push('link|' + this._linkKey(dev));
-    var wifi = !!(this.net && this.net.wifi); // parte 4: en Wi-Fi no gasta datos del que presta: tope más alto
+    var wifi = !!(this.net && this.net.wifi && !this.net._datos); // parte 4 (F-86: con el Wi-Fi sin internet sí los gasta): en Wi-Fi no gasta datos del que presta: tope más alto
     var bs = keys.map(function(k) {
       var b = self.blobBytes.get(k);
       if (!b) { b = { h0: now, h: 0, day: day, d: 0 }; self.blobBytes.set(k, b); }

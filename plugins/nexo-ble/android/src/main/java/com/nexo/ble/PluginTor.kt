@@ -102,7 +102,7 @@ internal fun NexoBlePlugin.torSendImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.torDropImpl(call: PluginCall) {
-    call.getString("ws")?.let { id -> torWs.remove(id)?.close(); call.resolve(JSObject().put("dropped", true)); return }
+    call.getString("ws")?.let { id -> torWs.remove(id)?.corta(); call.resolve(JSObject().put("dropped", true)); return }
     val nx = call.getString("nx") ?: run { call.reject("nx requerido"); return }
     torHub?.close(nx)
     call.resolve(JSObject().put("dropped", true))

@@ -78,8 +78,8 @@ function tramos(p, i, ini, fin) {
   var t = p.c.filter(function(x) { return x[0] === i; }).map(function(x) { return [x[1], x[2], x[3], x[4], x[5]]; }).concat((p.k || []).filter(function(x) { return x[0] === i; }).map(function(x) { return [x[1], Math.min(fin, _s()), x[2], x[3], '']; }));
   return t.filter(function(x) { return x[1] >= ini && x[0] < fin; });
 }
-function union(t, ini, fin) { // hasta su última señal de vida: con la app detrás el corte se ve tarde
-  var o = []; t.map(function(x) { return [Math.max(ini, x[0]), Math.min(fin, x[2])]; }).filter(function(x) { return x[1] > x[0]; }).sort(function(a, b) { return a[0] - b[0]; })
+function union(t, ini, fin, i) { // i: hasta el corte (1) o hasta su última señal (2): con la app detrás el corte se ve tarde, y un relé callado no da señales
+  var o = []; t.map(function(x) { return [Math.max(ini, x[0]), Math.min(fin, x[i])]; }).filter(function(x) { return x[1] > x[0]; }).sort(function(a, b) { return a[0] - b[0]; })
     .forEach(function(x) { var u = o[o.length - 1]; if (u && x[0] <= u[1]) u[1] = Math.max(u[1], x[1]); else o.push(x); });
   return o;
 }
@@ -97,7 +97,8 @@ export function medidaLineas(ms, detalle) {
     });
     var todas = us[0].a.concat(us[1].a).sort(function(a, b) { return a[1] - b[1]; });
     if (!todas.length && !us[0].t.length && !us[1].t.length) return;
-    out.push(h + ': las dos partes a la vez ' + dur(comun(union(us[0].t, ini, fin), union(us[1].t, ini, fin))) + (todas.length ? '; máx. ' + pico(todas) + ' identificaciones en 60 s' : '')); // i18n-ok: diagnóstico
+    var jun = [2, 1].map(function(i) { return dur(comun(union(us[0].t, ini, fin, i), union(us[1].t, ini, fin, i))); });
+    out.push(h + ': las dos partes a la vez ' + (jun[0] === jun[1] ? jun[0] : 'entre ' + jun[0] + ' y ' + jun[1]) + (todas.length ? '; máx. ' + pico(todas) + ' identificaciones en 60 s' : '')); // i18n-ok: diagnóstico
     us.forEach(function(u) {
       if (!u.t.length && !u.a.length) return;
       var ds = u.t.map(function(x) { return x[1] - x[0]; }), fi = u.t.filter(function(x) { return x[4]; }), tarde = fi.reduce(function(s, x) { return s + (x[1] - x[2]); }, 0);

@@ -30,12 +30,12 @@ const hasta = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 
   await net.tick();
   const texto = () => D._diagnosticText(), bloque = (h) => { const L = texto().split('\n'), i = L.findIndex((l) => l.indexOf(h + ':') === 0); if (i < 0) return ''; let j = i + 1; while (/^ {2}(app|nativo)/.test(L[j] || '')) j++; return L.slice(i, j).join('\n'); };
   r.M1_abre = await hasta(() => /app: 1 conexiones.*identificaciones \d+: al abrir \d+/.test(bloque(H[0])) && /app: 1 conexiones.*identificaciones/.test(bloque(H[1])), 8000);
-  const firmas = R[0].stats.authTries; r.M1_cuadra = new RegExp('identificaciones ' + firmas + ':').test(bloque(H[0]));
+  r.M1_cuadra = await hasta(() => new RegExp('identificaciones ' + R[0].stats.authTries + ':').test(bloque(H[0])), 5000);
   net._onNetChange({ type: 'cell', prev: 'wifi' });
   r.M2_red = await hasta(() => /app: 2 conexiones.*cortes: cambio de red 1 .*cambio de red \d+/.test(bloque(H[0])), 8000);
   r.M3_limite = await hasta(() => /app «too many auth» a las [\d:]+: llevaba [89]|app «too many auth» a las [\d:]+: llevaba 1\d/.test(bloque(H[1])) || (net._onNetChange({ type: 'wifi', prev: 'cell' }), false), 12000);
   R[0].dropAll(); r.M1_caida = await hasta(() => /cortes:.*la cerró el relé o la red 1/.test(bloque(H[0])) || /cortes: cambio de red [2-9]/.test(bloque(H[0])), 8000);
-  r.M4_a_la_vez = await hasta(() => { const m = /las dos partes a la vez (\d+) s/.exec(bloque(H[0])); return m && Number(m[1]) > 0; }, 8000);
+  r.M4_a_la_vez = await hasta(() => { const m = /las dos partes a la vez (?:entre \d+ s y )?(\d+) s/.exec(bloque(H[0])); return m && Number(m[1]) > 0; }, 8000);
   const { medidaLineas } = await importSrc('net/net_medida.js'), ay = medidaLineas(ayer.getTime()).join('\n');
   r.M5_proceso = /app: 1 conexiones, media 10 min.*cortes: Android mató el proceso 1/.test(ay) && /las dos partes a la vez 5 min/.test(ay) && /nativo: 1 conexiones, media 15 min.*\(última señal 2 min antes\); identificaciones 12: paso al nativo 12/.test(ay);
   r.M6_red_nativa = /Cambios de red: 1 \(Wi-Fi→datos 1\); la anterior duró: 3 min/.test(ay) && /antes -7:5000:5:-86:sí · después 0:20000/.test(medidaLineas(ayer.getTime(), true).join('\n'));
