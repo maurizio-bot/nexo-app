@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-l, releva 23-12 11:55 UTC, tope de contexto) · sucesora: S-23dic-m
+## S = A en TANDAS (S-23dic-l, releva 23-12 11:55 UTC, tope de contexto) · sucesora: S-23dic-m, session_011rdCWWtdQwv3rAmLAmn5yX
 - PUBLICADA: APK 3722 (de B). VERDE, la publica coordinación: rev/36db18a = SEG-M2 parte 1
 - SEG-M2 parte 2 (pregunta personal), lado sin pantalla HECHO: claude/segm2-pregunta @ 1f33ad9fc (pregunta.js y preguntafrio.js verdes). Faltan: las 6 pantallas (NO aprobadas aún por el dueño: esperar aviso de coordinación), textos en todos los idiomas, NOVEDADES, juntar NEXOCHAT cuando 36db18a esté publicada, `zona.js --cambio` y rev/*. La lectura en frío fue ANTES de pasar a CPace: pedir otra solo de fenix_pregunta.js. Kotlin sin compilar (una línea)
 - Para las pantallas: setPregunta, quitarPregunta, preguntaEstado, recoveryPregunta; answerRecovery puede devolver 'pregunta'; eventos need_pregunta y pregunta_mal/espera/bloq/tarda/no (fenix_pregunta.js). El desbloqueo del teléfono lo pide la pantalla
