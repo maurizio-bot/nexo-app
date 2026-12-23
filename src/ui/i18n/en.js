@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "This chat's wallpaper is set. For the other person to see it, tap «Share».",
   wp_share_ok: "Wallpaper sent to ",
   wp_share_fail: "Couldn't send the wallpaper",
-  wp_removed: "This chat's wallpaper was removed",
+  wp_removed: "This chat's wallpaper was removed", sync_mios_back: "Your messages that were missing on this phone and are back: {n}",
   ble_scan_hint_on: "Looking for phones with Nexbeat nearby… The ones that show up appear below so you can add them.",
   ble_scan_hint_off: "Tap the search button (below) to find phones with Nexbeat nearby and add them. Your contacts are in Chats.",
   ble_req_sent: "Request sent to {id}. You will appear once they accept.",

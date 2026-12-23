@@ -92,7 +92,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   r.vuelve_largo_s = await waitFor(async () => (await has(P.A, idB, largo)).length > 0, r.vuelve_corto_s == null ? 1000 : 20000);
   const v = [(await has(P.A, idB, textos[1]))[0], (await has(P.A, idB, largo))[0]];
   r.como_mios = v.every((x, i) => x && x._own === true && x.status === 'delivered' && x.msgId === fuera[i ? 2 : 0] && Math.abs(x.timestamp - m[i ? largo : textos[1]].timestamp) < 5000);
-  r.lo_dice = logs.some((l) => /\[A\].*recuperé 2 mensaje\(s\) míos/.test(l)) && /2 mensajes tuyos/.test(P.A.win.document.body.textContent);
+  r.lo_dice = logs.some((l) => /\[A\].*recuperé 2 mensaje\(s\) míos/.test(l)) && /Mensajes tuyos que faltaban en este teléfono y han vuelto: 2/.test(P.A.win.document.body.textContent);
   r.sync3 = await sync(); await sleep(3000);
   const la = await P.A.win.vaultLoadMessages(idB);
   r.cambiado_no_entra = !la.some((x) => x.msgId === fuera[1] || /CAMBIADO/.test(x.content || ''));

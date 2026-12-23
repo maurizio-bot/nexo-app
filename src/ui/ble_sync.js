@@ -22,7 +22,7 @@
 //     no tiene (seguridad: sin firma por mensaje, nadie puede pasar mensajes con el nombre de otro) en una acción oculta «gsy» por el
 //     chat 1 a 1 (group_sync.js); se guarda con el id que tendría, su autor y la hora del id. Lo de un tercero, al sincronizar con él.
 //     Grupos iguales → no se vuelven a comparar con él en GRP_EQ_MS; distintos o no, no más de una vez por GRP_GAP_MS.
-// Fuera (siguen en el plan): lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido), adjuntos de grupo de más de GSY_ATT_MAX.
+// Lo mío que perdí yo en 1 a 1 (el otro lo tiene como recibido): sync_mios.js (F-24). Fuera (siguen en el plan): adjuntos de grupo de más de GSY_ATT_MAX.
 import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
@@ -30,6 +30,8 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 import { _netId } from './ble_helpers.js';
 import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
+import { syncFp } from '../core/sync_fp.js';
+import { miosAnota, miosPide, miosDa } from './sync_mios.js'; // F-24: lo mío que perdí yo
 import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
@@ -58,8 +60,7 @@ export var SYNC_X = 2; // S2/S3 (07-12): versión de lo que se compara (ver cabe
 var ATT_RESEND_MAX = 10, GRP_MAX = 20, GRP_GAP_MS = 60000, GRP_EQ_MS = 5 * 60000, GID_RE = /^gr[0-9a-z]{8}$/;
 var FILE_TYPES = { image: 1, video: 1, file: 1, audio: 1 };
 
-function _fnv(s) { var h = 0x811c9dc5; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
-export function syncFp(id) { return ('0000000' + _fnv(String(id)).toString(16)).slice(-8); }
+export { syncFp };
 function _idTs(id) { var m = SYNC_ID_RE.exec(String(id || '')); return m ? Number(m[1]) : 0; }
 function _isAtt(m) {
   if (m.attachmentType || m.attachmentRef || m.attachmentPayload) return true;
@@ -149,6 +150,7 @@ export const ackSync = {
     return Promise.all([window.vaultLoadMessages ? window.vaultLoadMessages(nx) : Promise.resolve([]), vaultSyncTombs(nx).catch(function() { return []; })])
       .then(function(r) {
         var all = syncItems(r[0], r[1], x), own = _floorOf(all, r[0]);
+        if (!(r[0] && r[0]._nxPend)) miosAnota(nx, all, _isAtt); // F-24: la huella de lo que escribí, aparte
         if (oPeer != null) floor = self._syncFloor(oPeer, own);
         var items = floor ? all.filter(function(x) { return x.ts >= floor; }) : all;
         return { items: items, own: own, floor: floor || 0, z: _sum(items), raw: r[0] };
@@ -260,6 +262,7 @@ export const ackSync = {
   _syncStep(deviceId, nx, sess, msg) {
     var self = this, b = msg.b || {}, s = msg.s;
     sess.at = Date.now(); sess.dev = deviceId;
+    if (s === 'q') return miosDa(nx, b, _isAtt).catch(function() {}); // F-24: me pide textos suyos que perdió
     if (s === 'g') return self._syncGroupsStep(deviceId, nx, sess, msg);
     // S3: c = el grupo de este «sd» (solo uno que ya pasó por la etapa g de esta sesión); sin c, el chat 1 a 1
     var c = b.c ? String(b.c) : '', st = sess;
@@ -296,7 +299,7 @@ export const ackSync = {
         if (whole.length < dayList.length) console.log('[SYNC] ' + nx + ': ' + (dayList.length - whole.length) + ' día(s) con sus huellas a medias: se comparan en la próxima vuelta'); // i18n-ok: registro
         if (!msg.r) { st.days = dayList; self._syncSendIds(deviceId, nx, sess, S, 1, st, c); }
         if (c) self._syncApplyGroup(nx, c, S, whole, theirs);
-        else self._syncApply(deviceId, nx, S, whole, theirs);
+        else { self._syncApply(deviceId, nx, S, whole, theirs); return miosPide(self, deviceId, nx, sess, S, whole, theirs); }
       }
     }).catch(function(e) { console.warn('[SYNC] ' + nx + ': ' + (e && e.message)); });
   },

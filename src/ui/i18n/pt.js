@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Fundo desta conversa aplicado. Para o outro ver, toque em «Compartilhar».",
   wp_share_ok: "Fundo enviado para ",
   wp_share_fail: "Não foi possível enviar o fundo",
-  wp_removed: "Fundo desta conversa removido",
+  wp_removed: "Fundo desta conversa removido", sync_mios_back: "Mensagens suas que faltavam neste celular e voltaram: {n}",
   ble_scan_hint_on: "Procurando celulares com Nexbeat por perto… Os que aparecerem ficam aqui embaixo para você adicionar.",
   ble_scan_hint_off: "Toque no botão de buscar (embaixo) para encontrar celulares com Nexbeat por perto e adicioná-los. Seus contatos estão em Chats.",
   ble_req_sent: "Solicitação enviada para {id}. Você vai aparecer quando a pessoa aceitar.",

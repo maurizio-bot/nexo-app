@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "已设置此聊天的壁纸。若要让对方也看到，请点按“分享”。",
   wp_share_ok: "壁纸已发送给 ",
   wp_share_fail: "无法发送壁纸",
-  wp_removed: "已移除此聊天的壁纸",
+  wp_removed: "已移除此聊天的壁纸", sync_mios_back: "此手机上丢失后已恢复的你的消息：{n}",
   ble_scan_hint_on: "正在查找附近使用 Nexbeat 的手机… 找到的会显示在下方，方便你添加。",
   ble_scan_hint_off: "点按下方的搜索按钮，查找附近使用 Nexbeat 的手机并添加。你的联系人在“聊天”中。",
   ble_req_sent: "已向 {id} 发送请求。对方接受后你就会出现在其联系人中。",

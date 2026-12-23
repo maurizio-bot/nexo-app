@@ -35,12 +35,12 @@ import { disappearOnAction } from './chat_disappear.js'; // 3360: mensajes tempo
 import { pollOnAction } from './poll.js'; // 3361: encuestas
 import { onHistoryQuery, onHistoryReply } from './group_history.js'; // historial para los nuevos del grupo (24-11)
 import { gsWriteOk } from './group_roles.js'; // S3 (E-5): edición, fijar y temporales de grupo pasan por el filtro único de escritura
-import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
+import { miosLlega, miosUse } from './sync_mios.js'; import { onGroupSyncItems, groupSyncUse } from './group_sync.js'; // S3: sincronía de los chats de grupo (07-12)
 import { bigOnActH } from './big_pipe_rx.js'; // F13a-2: llega el h de un archivo grande mandado mientras se cifraba
 
 // [pegamento] Lo que usa del resto de la app (main.js lo da al arrancar)
 var _renderMessage, _sendAttachment, _sendTextTo;
-export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); groupSyncUse(d._sendTextTo); } // [/pegamento]
+export function chatActionsUse(d) { _renderMessage = d._renderMessage; _sendAttachment = d._sendAttachment; _sendTextTo = d._sendTextTo; chatPinUse(d); groupSyncUse(d._sendTextTo); miosUse(d._sendTextTo, function(n) { _showInfoToast(t('sync_mios_back', 'Mensajes tuyos que faltaban en este teléfono y han vuelto: {n}').replace('{n}', n), 4000); }); } // [/pegamento]
 
 
 export var _renderedMessageIds = new Set();
@@ -915,7 +915,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'cc') { ccOnAction(senderId, act); return; } // 02-12: modo concierto (concierto.js)
   if (act && act.act === 'ghq') { onHistoryQuery(senderId, act); return; } // 24-11: un nuevo del grupo me pide los mensajes anteriores
   if (act && act.act === 'ghr') { onHistoryReply(senderId, act); return; } // 24-11: llegan los mensajes anteriores del grupo
-  if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
+  if (act && act.act === 'mio') { miosLlega(senderId, act); return; } if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
     if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
     else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)

@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Der Hintergrund dieses Chats ist festgelegt. Damit die andere Person ihn sieht, tippe auf «Teilen».",
   wp_share_ok: "Hintergrund gesendet an ",
   wp_share_fail: "Hintergrund konnte nicht gesendet werden",
-  wp_removed: "Der Hintergrund dieses Chats wurde entfernt",
+  wp_removed: "Der Hintergrund dieses Chats wurde entfernt", sync_mios_back: "Deine Nachrichten, die auf diesem Handy fehlten und wieder da sind: {n}",
   ble_scan_hint_on: "Suche Handys mit Nexbeat in der Nähe… Gefundene erscheinen unten, damit du sie hinzufügen kannst.",
   ble_scan_hint_off: "Tippe auf den Suchbutton (unten), um Handys mit Nexbeat in der Nähe zu finden und hinzuzufügen. Deine Kontakte sind in Chats.",
   ble_req_sent: "Anfrage an {id} gesendet. Du erscheinst, sobald sie angenommen wird.",
