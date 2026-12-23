@@ -42,7 +42,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK PENDIENTE (23-12-2026)
+### APK 3720 (23-12-2026)
 - Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
 - Más seguridad en llamadas y al agregar contactos.
 
