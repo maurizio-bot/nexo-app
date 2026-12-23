@@ -1,5 +1,5 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
@@ -694,8 +694,9 @@ export const BLE_SEND_METHODS = {
       if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz && adj) {
         // El flujo Bluetooth lleva el archivo ya cifrado para ese camino (contenido y nombre): al buzón de archivos va el ORIGINAL guardado
         var self = this, org = Promise.resolve({ pl: st.content, me: st.meta });
-        if (e2eAnyEncrypted(String(st.content || ''))) org = Promise.resolve(typeof window !== 'undefined' && window.vaultGetPendingMessages && window.vaultHydrateAttachments ? window.vaultGetPendingMessages(nx) : []).then(function(l) {
-          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0]; return m ? window.vaultHydrateAttachments([m]) : [];
+        if (e2eAnyEncrypted(String(st.content || ''))) org = Promise.resolve(_vaultLoadMessages(nx)).then(function(l) { // el mensaje sigue «enviando» (no es de los «pendientes»)
+          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId && x._own === true && !x.deleted && x.status !== 'delivered' && x.status !== 'read'; })[0];
+          return m && typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : [];
         }).then(function(l) { var h = (l || [])[0]; return h && h.attachmentPayload ? { pl: h.attachmentPayload, me: Object.assign({ type: h.attachmentType }, h.attachmentMeta || {}) } : null; });
         return org.then(function(o) {
           if (!o || st.aborted || ack.outgoingStreams.get(msgId) !== st) return false; // no está guardado, o el flujo terminó o cambió mientras se leía
