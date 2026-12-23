@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Las reacciones en los grupos ya las ven todos los miembros.
-- Una foto o un archivo que quedó a medias en el otro teléfono se manda otra vez solo.
-- Si tu cuenta es de una versión antigua y agregas a alguien por internet, la app te dice que hay que acercarse, y la solicitud le llega sola al estar cerca con «Agregar» abierto.
+- Con la app cerrada o dormida, el aviso de un grupo ya dice quién escribe y qué dice, y el de un mensaje largo enseña el principio.
+- Si borras un contacto, lo que tenías pendiente para esa persona deja de salir; si la vuelves a agregar, se envía solo.
+- Menos intentos repetidos de conexión por Bluetooth con teléfonos cercanos.
 </es-419>
 <it-IT>
-- Le reazioni nei gruppi ora le vedono tutti i membri.
-- Una foto o un file rimasto a metà sull'altro telefono viene rimandato da solo.
-- Se il tuo account è di una versione vecchia e aggiungi qualcuno via internet, l'app ti dice che bisogna avvicinarsi, e la richiesta arriva da sola quando siete vicini con «Aggiungi» aperto.
+- Con l'app chiusa o in pausa, la notifica di un gruppo dice chi scrive e cosa dice, e quella di un messaggio lungo mostra l'inizio.
+- Se elimini un contatto, ciò che era in attesa per quella persona non parte più; se la aggiungi di nuovo, si invia da solo.
+- Meno tentativi ripetuti di connessione Bluetooth con telefoni vicini.
 </it-IT>
 <en-US>
-- Reactions in groups are now seen by all members.
-- A photo or file left incomplete on the other phone is sent again by itself.
-- If your account is from an old version and you add someone over the internet, the app tells you to get close, and the request arrives by itself when you are nearby with “Add” open.
+- With the app closed or asleep, a group notification now says who is writing and what they say, and a long message shows its beginning.
+- If you delete a contact, anything pending for that person stops being sent; if you add them again, it is sent by itself.
+- Fewer repeated Bluetooth connection attempts with nearby phones.
 </en-US>
 <pt-BR>
-- As reações nos grupos agora são vistas por todos os membros.
-- Uma foto ou arquivo que ficou pela metade no outro celular é enviado de novo sozinho.
-- Se a sua conta é de uma versão antiga e você adiciona alguém pela internet, o app avisa que é preciso se aproximar, e a solicitação chega sozinha quando estiverem perto com “Adicionar” aberto.
+- Com o app fechado ou em repouso, o aviso de um grupo diz quem escreve e o que diz, e o de uma mensagem longa mostra o começo.
+- Se você apaga um contato, o que estava pendente para essa pessoa deixa de sair; se adicionar de novo, é enviado sozinho.
+- Menos tentativas repetidas de conexão Bluetooth com celulares próximos.
 </pt-BR>
 <fr-FR>
-- Les réactions dans les groupes sont maintenant vues par tous les membres.
-- Une photo ou un fichier resté incomplet sur l'autre téléphone est renvoyé tout seul.
-- Si ton compte vient d'une ancienne version et que tu ajoutes quelqu'un par internet, l'app te dit de te rapprocher, et la demande arrive toute seule quand vous êtes proches avec « Ajouter » ouvert.
+- App fermée ou en veille, la notification d'un groupe dit qui écrit et quoi, et celle d'un long message en montre le début.
+- Si tu supprimes un contact, ce qui était en attente pour cette personne ne part plus ; si tu l'ajoutes à nouveau, tout part seul.
+- Moins de tentatives répétées de connexion Bluetooth avec les téléphones proches.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3702 (23-12-2026)
+- Las reacciones en los grupos ya las ven todos los miembros.
+- Una foto o un archivo que quedó a medias en el otro teléfono se manda otra vez solo.
+- Si tu cuenta es de una versión antigua y agregas a alguien por internet, la app te dice que hay que acercarse, y la solicitud le llega sola al estar cerca con «Agregar» abierto.
 
 ### APK 3700 (23-12-2026)
 - Sin internet, fotos, notas de voz y archivos de hasta 1 MB, y textos muy largos, salen por Bluetooth o Wi-Fi local aunque cierres la app.

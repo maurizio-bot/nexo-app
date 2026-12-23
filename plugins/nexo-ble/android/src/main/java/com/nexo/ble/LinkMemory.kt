@@ -98,11 +98,16 @@ class LinkMemory(private val azar: () -> Double = { Math.random() }) {
     /**
      * El enlace con ese contacto está listo desde `readySince`. Solo si lleva T_STABLE (2 min) se olvida todo lo suyo (fallos, racha de
      * sin servicio y congelaciones). Se puede llamar en cada vuelta del reloj: antes de los 2 min no hace nada. Devuelve si olvidó algo.
+     * F-81 (diag. 3695, «no_service» ×26): `suServicio` = false si todos los enlaces listos los abrió ÉL. Eso no prueba que su servicio
+     * se vea cuando llamo yo: la racha «sin servicio» y su pausa se quedan (antes se borraban y volvían los 4 intentos seguidos); lo demás se olvida.
      */
-    @Synchronized fun stable(nx: String, readySince: Long, now: Long): Boolean {
+    @Synchronized fun stable(nx: String, readySince: Long, now: Long, suServicio: Boolean = true): Boolean {
         if (readySince <= 0 || now - readySince < LinkConf.T_STABLE_MS) return false
-        val k = LinkFsm.normNx(nx)
-        return live(k, now) != null && map.remove(k) != null
+        val k = LinkFsm.normNx(nx); val m = live(k, now) ?: return false
+        if (suServicio || m.ns <= 0) return map.remove(k) != null
+        if (m.n <= 0 && m.lvl <= 0) return false
+        m.n = 0; m.why = ""; m.dHurry = 0; m.dCalm = 0; m.hd.clear(); m.sl.clear(); m.lvl = 0; m.frozenAt = 0; m.frozenUntil = 0; m.frozenWhy = ""
+        return true
     }
 
     /**

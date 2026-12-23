@@ -46,6 +46,9 @@ class UnreadBook(private val maxSeen: Int = 3000) {
 
     @Synchronized fun hasMsg(msgId: String): Boolean = msgChat.containsKey(msgId)
 
+    /** D-8b: ¿el aviso de ese mensaje está puesto (y sin leer) en ese chat? */
+    @Synchronized fun avisadoEn(chatId: String, msgId: String): Boolean { val id = chatId.lowercase(); return msgChat[msgId] == id && chats[id]?.ids?.contains(msgId) == true }
+
     // SEG-M5b: el aviso de ese id ¿es de [from] (su chat, o el de un grupo)? Uno de OTRO contacto con el mismo id no cuenta
     @Synchronized fun esDe(msgId: String, from: String): Boolean {
         val c = msgChat[msgId] ?: return false

@@ -46,10 +46,15 @@ class LinkMemory {
 
   // ── lo que borra ──
   // Listo desde readySince: solo si lleva T_STABLE (2 min) se olvida todo lo suyo. Devuelve si olvidó algo.
-  stable(nx, readySince, now) {
+  // F-81: suServicio = false si todos los enlaces listos los abrió ÉL: no prueba que su servicio se vea al llamar yo → la racha «sin
+  // servicio» y su pausa se quedan (lo demás sí se olvida).
+  stable(nx, readySince, now, suServicio) {
     if (!(readySince > 0) || now - readySince < CONF.T_STABLE_MS) return false;
-    const k = normNx(nx);
-    return !!this._live(k, now) && this.map.delete(k);
+    const k = normNx(nx), m = this._live(k, now); if (!m) return false;
+    if (suServicio !== false || !(m.ns > 0)) return this.map.delete(k);
+    if (!(m.n > 0) && !(m.lvl > 0)) return false;
+    m.n = 0; m.why = ''; m.dHurry = 0; m.dCalm = 0; m.hd = []; m.sl = []; m.lvl = 0; m.frozenAt = 0; m.frozenUntil = 0; m.frozenWhy = '';
+    return true;
   }
   // Evidencia de vida: saca del congelado ya (true si lo estaba). No borra los fallos ni la espera sorteada del último fallo.
   alive(nx, now) {

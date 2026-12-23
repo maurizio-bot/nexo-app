@@ -3,6 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
+import { contactoBorrado } from './ble_borrado.js';
 import { rxClave } from '../core/id_autor.js';
 import { ocultoIntento } from '../core/late_ts.js'; // F-22
 import { _netHeld, BLE_STATES, _resendWaitErr, _failStatus, _getBLEContacts, _hasNativeMethod, _hydrateAttachments, _isResendable, _attMissDecision, _attMissCooling, _normId, _safeDispatchEvent, _safeNativeCall, _saveSeqCounter, _seqFloor, _vaultLoadMessages, _vaultUpdateMessageStatus, _tooBigForBt, _netNx, _pendMaybe } from './ble_helpers.js';
@@ -226,6 +227,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var nxKey = _normId(nexoId);
     // S-7: su clave llegó por internet y espera «Aceptar y enviar»: sin vueltas hasta ese hecho (acceptNetKey / setContactVerified)
     if (_netHeld(_getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nxKey; }))) return;
+    if (contactoBorrado(self, nxKey)) return; // F-78: borrado: lo suyo espera a que se vuelva a agregar
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro

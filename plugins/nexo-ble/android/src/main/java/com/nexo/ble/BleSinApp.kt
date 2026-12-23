@@ -168,8 +168,10 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
                 if (info.call || info.what == "call") { MsgNotifier.get(ctx).incomingCall(info.from, name, info.video, info.msgId); return }
                 if (info.from.isEmpty()) { MsgNotifier.get(ctx).message("nexo_jump", "Nexbeat", info.msgId, "", true); return }
                 NetBgHome.notifyMessage(ctx, info.from, name, info.msgId, false, info.group, info.video, false, how = "por Bluetooth sin la app", paquete = info.paquete) { NetBgHome.groupNameOf(ctx, it) }
+                if (only) AvisoLector.largo(ctx, info, false) // D-8b
             } catch (e: Throwable) { nlog(ctx, "WARN", "aviso sin poner (${e.javaClass.simpleName})") }
         }
+        override fun whole(info: BgInbox.Info) = AvisoLector.largo(ctx, info, true)
         override fun callVia(info: BgInbox.Info, link: String, reply: (String) -> Unit) = CallReject.cameFrom(info.from, info.msgId, me, link) { handler.post { reply(it) } } // las colas de envío solo se tocan en este hilo
         override fun callEnded(from: String, offer: String) { try { MsgNotifier.get(ctx).cancelCallFor(from, offer) } catch (e: Throwable) { } }
         override fun kxCard(): String? = try { ctx.getSharedPreferences("nexo_ble_prefs", Context.MODE_PRIVATE).getString("kx_card", null) } catch (e: Throwable) { null }

@@ -274,7 +274,7 @@ class LinkDial(azar0: () -> Double = { Math.random() }) {
         for (nx in porNx.keys.sorted()) {
             val oks = porNx[nx]!!.filter { it.ok && vivo(it) }; if (oks.isEmpty()) continue
             val okAt = oks.minOf { it.okAt }; val mv = mem.view(nx, now)
-            if (mv.n > 0 || mv.noService > 0 || mv.frozenCount > 0) { if (now - okAt >= LinkConf.T_STABLE_MS) mem.stable(nx, okAt, now) else wakeAt(okAt + LinkConf.T_STABLE_MS) }
+            if (mv.n > 0 || mv.noService > 0 || mv.frozenCount > 0) { if (now - okAt >= LinkConf.T_STABLE_MS) mem.stable(nx, okAt, now, oks.any { it.role == 'c' }) else wakeAt(okAt + LinkConf.T_STABLE_MS) }
         }
         return emits(wants, now, acts)
     }

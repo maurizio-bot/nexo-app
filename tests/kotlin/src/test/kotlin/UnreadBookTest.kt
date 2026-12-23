@@ -118,4 +118,14 @@ class UnreadBookTest {
         assertEquals("", b.get("nxa")!!.last); assertEquals(listOf(""), b.get("nxa")!!.lines().map { it.second }); assertEquals(1, b.get("nxa")!!.count)
         assertEquals("hola", b.get("nxb")!!.last)
     }
+
+    // D-8b: el texto de un mensaje en trozos solo entra en un aviso que ya está puesto en ese chat
+    @Test fun avisadoEnSoloSuChatYSinLeer() {
+        val b = UnreadBook()
+        assertFalse(b.avisadoEn("grabcdefgh", "m1"))
+        b.add("grABCDEFGH", "Familia", "m1", "Ana: Mensaje nuevo")
+        assertTrue(b.avisadoEn("grabcdefgh", "m1")); assertFalse(b.avisadoEn("nxaaaaaaaa", "m1"))
+        assertTrue(b.refreshText("grabcdefgh", "m1", "Ana: hola")); assertEquals("Ana: hola", b.get("grabcdefgh")!!.last); assertEquals(1, b.total())
+        b.clear("grabcdefgh"); assertFalse(b.avisadoEn("grabcdefgh", "m1"), "ya leído")
+    }
 }

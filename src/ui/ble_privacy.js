@@ -5,6 +5,7 @@ import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
 import { _netHeld, _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
+import { pasoVisto, pasoEspera, pasoIntento, pasoPreguntado, pasoYa, pasoDijo } from './ble_borrado.js'; // F-78
 import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
 var CHECK_MS = 30000;
@@ -39,7 +40,7 @@ export const BLE_PRIVACY_METHODS = {
     this._visibleUntil = on ? Date.now() + RID_VISIBLE_MS : 0;
     this._advertise();
     this._renderVisibleNote();
-    if (on) { try { this._listKnownNearby(); } catch (e) {} try { this._seedAnonOnOpen(); } catch (e) {} }
+    if (on) { pasoYa(this); try { this._listKnownNearby(); } catch (e) {} try { this._seedAnonOnOpen(); } catch (e) {} }
   },
 
   // b (12-12, «Agregar» bimodal 0,5/1,5 s): los NEXO sin reconocer que el escaneo de fondo vio hace < 3 s (relay.anon) salen YA como
@@ -62,6 +63,7 @@ export const BLE_PRIVACY_METHODS = {
   _noteKxPeer(deviceId, p) {
     var nx = _normId(p && p.from);
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !deviceId || /^(lan|net)/i.test(String(deviceId))) return;
+    pasoDijo(this, deviceId, nx); // F-78
     this._kxPeers = this._kxPeers || new Map();
     var old = this._kxPeers.get(nx) || {};
     var nm = typeof p.nm === 'string' ? p.nm.replace(/[\u0000-\u001f<>]/g, '').trim().substring(0, 40) : '';
@@ -198,6 +200,7 @@ export const BLE_PRIVACY_METHODS = {
     self._addPending = { tok: tok, ts: Date.now() };
     if (self._idAsked) self._idAsked.delete(a.deviceId);
     if (self._whoAsked) self._whoAsked.delete(_normMac(a.deviceId)); // lo pide el usuario: se le pregunta ya, sin freno
+    pasoYa(self, a.deviceId); // F-78: sin esperar
     self._identifyNearby(a.deviceId, tok);
     if (typeof self.renderNewDeviceBar === 'function') self.renderNewDeviceBar();
   },
@@ -212,6 +215,7 @@ export const BLE_PRIVACY_METHODS = {
     if (now - wa.ts < (wa.n < 3 ? 3000 : 15000)) return;
     self._whoAsked.set(nd, { ts: now, n: wa.n + 1 }); if (self._whoAsked.size > 200) self._whoAsked.delete(self._whoAsked.keys().next().value);
     if (self.relay && typeof self.relay.noteAsked === 'function') self.relay.noteAsked(deviceId);
+    pasoPreguntado(self, deviceId); // F-78
     console.log('[ADD] NEXO cercano sin reconocer (' + deviceId + '): se le pregunta quién es' + (why ? ' (' + why + ')' : ''));
     self._sendKx(deviceId, true, true, true); // 3012: ligero (solo «quién eres»)
   },
@@ -446,6 +450,8 @@ export const BLE_PRIVACY_METHODS = {
       return;
     }
     if (now - (self._idAsked.get(deviceId) || 0) < 10000) return;
+    // F-78: con «Agregar» abierto, ya se le preguntó hace poco (por esta dirección o por la que tenía antes): sigue en la lista, sin conectar
+    if (now < (self._visibleUntil || 0) && pasoEspera(self, deviceId)) return;
     // 3012: el mismo código por otra dirección (el teléfono cambió de dirección): una sola conexión por código a la vez
     if (tok) {
       self._idTok = self._idTok || new Map();
@@ -479,6 +485,7 @@ export const BLE_PRIVACY_METHODS = {
   _idConnect(deviceId) {
     var self = this;
     var ok = !!(self.relay && typeof self.relay._connectAnon === 'function' && self.relay._connectAnon(deviceId));
+    if (ok) pasoIntento(self, deviceId);
     if (ok) console.log('[ADD] NEXO cercano sin reconocer (' + deviceId + '): conectando para saber quién es');
     else if (self._idAsked) self._idAsked.delete(deviceId); // sin hueco ahora: se reintenta en la próxima vista o en el turno (fila)
     var agNx = self._macToNexoId && self._macToNexoId.get(_normMac(deviceId)); // revisora 19:12 (1): con el nx si ya se sabe
@@ -514,6 +521,7 @@ export const BLE_PRIVACY_METHODS = {
             self._anonSeen.set(tok, { deviceId: data.deviceId, rssi: typeof data.rssi === 'number' ? data.rssi : -100, ts: Date.now(), first: prevA ? prevA.first : Date.now() });
             if (!prevA && typeof self._newBarSoon === 'function') self._newBarSoon(); // 3184: agrupado (en una multitud, cientos)
           }
+          pasoVisto(self, data.deviceId, data.rssi); // F-78
           if (self.relay && typeof self.relay.noteAnon === 'function') self.relay.noteAnon(data.deviceId, tok, data.rssi);
           // Ronda 2764 (informe del dueño: tras borrar contactos "no los ve"): con "Agregar" abierto, saber quién es este
           // NEXO que no reconozco (sigue teniéndome como contacto y no anuncia su NEXO ID): su kx lo dice y sale en la lista

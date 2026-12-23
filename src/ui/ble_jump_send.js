@@ -5,6 +5,7 @@
 import { e2eMyPublicKey, initE2E } from '../vault/e2e_crypto.js';
 import { ratchetMyBundle, ratchetPeerPqId } from '../vault/e2e_ratchet.js';
 import { _failStatus, _hydrateAttachments, _tooBigForBt, _normId, _normMac, _vaultLoadMessages, _vaultUpdateMessageStatus } from './ble_helpers.js';
+import { contactoBorrado } from './ble_borrado.js';
 
 // 07-12: lo que salió por un puente sin ✓✓ todavía, en disco (como mucho RO_MAX y RO_TTL_MS: el puente lo guarda 24 h; el rescate dura más)
 var RO_FILE = 'nexo_relayed_out.json', RO_MAX = 500, RO_TTL_MS = 7 * 86400000;
@@ -137,6 +138,7 @@ export const BLE_JUMP_METHODS = {
   _bridgeCheck(msgId, nx, via, n) {
     var self = this, ack = self.ackSystem, rel = self.relay;
     if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return;
+    if (contactoBorrado(self, nx)) { self._bridgeWatch(msgId, nx, via, n); return; } // F-78: no sale, pero se sigue mirando por si se vuelve a agregar
     if (!self._relayedOut || !self._relayedOut.has(msgId)) return; // ya con su ✓✓ (o caducó)
     if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
     var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
@@ -174,6 +176,7 @@ export const BLE_JUMP_METHODS = {
     var self = this, nx = _normId(nexoId);
     if (!self.ackSystem) return;
     self._relayedOutMap();
+    if (contactoBorrado(self, nx)) return; // F-78
     if (!self._roLoaded) { self._roLoadP.then(function() { self._resendRelayedDirect(nexoId, deviceId); }); return; }
     if (!self._relayedOut.size) return;
     // 07-12 (btcerca K4, CI a306796): los 3 s son para no REPETIR un reenvío directo (varios «listo» seguidos), no para el envío por el

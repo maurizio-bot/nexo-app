@@ -253,6 +253,32 @@ caso('D10 soltar (cámara, de paso sin uso): se cortan sus enlaces, no es un fal
   pasos.push([['seen', B, MB, -60, false, 151400], { [B]: F }]);
   caso('D17 (S17) el otro tiene la app cerrada sin servidor (sin servicio): al 4.º seguido, pausa de 30 s que se dobla (B16), y así se ve en la foto', YO, [0.5], pasos);
 })();
+(function () {
+  // F-81 (diag. 3695 del dueño: «no_service» ×26, reaparece el bucle de la 3033): su servicio no se ve cuando llamo YO, pero ÉL me llama y ese
+  // enlace aguanta. Un enlace que abrió él no prueba que su servicio se vea: a los 2 min se olvidaba la racha y volvían los 4 intentos seguidos
+  const pasos = [[['setWants', 'app', [want(B, 1)], 1000, 0], {}]];
+  let t = 1000;
+  const intento = (campos) => {
+    pasos.push([['seen', B, MB, -60, false, t], {}]);
+    pasos.push([['sync', [dialing(MB, B)], [], t + 100], {}]);
+    pasos.push([['sync', [conn(MB, B)], [], t + 200], {}]);
+    pasos.push([['services', MB, false, t + 300], {}]);
+    pasos.push([['sync', [], [], t + 400], campos]);
+  };
+  for (let i = 0; i < 4; i++) { intento(i === 3 ? { [B]: F } : {}); t += 40000; }
+  // me llama él: verificado y estable más de 2 min
+  pasos.push([['sync', [], [up(MB, B)], 125000], {}]);
+  pasos.push([['lpAck', MB, '00000001', 'ok', true, 125100], { [B]: F }]);
+  pasos.push([['heard', 's', MB, 240000], {}]);
+  pasos.push([['tick', 245200], { [B]: F }]);
+  pasos.push([['sync', [], [], 246000], { [B]: F }]);
+  // se corta: se le vuelve a llamar UNA vez y, si sigue sin servicio, la pausa sigue donde iba (60 s), no otros 4 intentos
+  t = 260000; intento({ [B]: F });
+  pasos.push([['seen', B, MB, -60, false, 300000], {}]);
+  pasos.push([['seen', B, MB, -60, false, 320300], {}]);
+  pasos.push([['seen', B, MB, -60, false, 320500], { [B]: F }]);
+  caso('D17b (F-81) sin servicio al llamar yo, y un enlace estable que abrió ÉL en medio: la racha no se borra; al caer, un intento y la pausa sigue creciendo', YO, [0.5], pasos);
+})();
 caso('D18 (S6) solo se llama a quien está CERCA: visto hace más de 2 min no se le intenta por mucho que se le quiera; en cuanto se le vuelve a ver, sí', YO, [0.5], [
   [['seen', B, MB, -60, false, 1000], {}],
   [['setWants', 'app', [want(B, 3)], 130000, 0], { [B]: ['near', 'state'] }],

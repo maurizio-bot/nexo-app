@@ -12,7 +12,7 @@ class AvisoDescifraTest {
     private val de = v.getString("de"); private val para = v.getString("para"); private val clave = v.getString("clave")
     private val casos = v.getJSONArray("casos").let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
     private fun abre(c: JSONObject, from: String = de, id: String = c.getString("id"), k: String = clave, packed: String = c.getString("packed"), est: String = c.getString("estado")) =
-        AvisoDescifra.texto(est, from, para, id, packed, k)
+        AvisoDescifra.texto(est, from, para, id, packed, k, c.optString("grupo"), v.getString("grupos")) // D-8b
     private val bueno = casos.first { it.getString("nombre") == "misma cadena" }
 
     @Test fun `D1 cada caso da su texto o el aviso de siempre`() {
@@ -33,6 +33,12 @@ class AvisoDescifraTest {
         assertNull(abre(bueno, packed = "E2:${f[0]}.${f[1]}.5000:${p[2]}"))
         val mala = java.util.Base64.getEncoder().encodeToString(ByteArray(65) { if (it == 0) 4 else 7 })
         assertNull(abre(bueno, packed = "E2:$mala.0.0:${p[2]}"))
+    }
+    @Test fun `D7 grupo - sin la lista de grupos o con ella rota, generico`() {
+        val c = casos.first { it.getString("nombre") == "grupo: texto de un miembro" }
+        assertNotNull(abre(c))
+        for (g in listOf(null, "", "{roto", "{}")) assertNull(AvisoDescifra.texto(c.getString("estado"), de, para, c.getString("id"), c.getString("packed"), clave, "graaaaaaa1", g))
+        assertNull(AvisoDescifra.texto(c.getString("estado"), de, para, c.getString("id"), c.getString("packed"), v.getString("otra"), "graaaaaaa1", v.getString("grupos")), "clave que no es la aceptada")
     }
     @Test fun `D6 lo que no es un texto no se ensena`() {
         assertNull(AvisoDescifra.visible("""{"type":"nexo_grp","g":"gr1","c":"hola"}""")); assertNull(AvisoDescifra.visible("  ")); assertNull(AvisoDescifra.visible("""{"type":"nexo_txt","t":5}"""))

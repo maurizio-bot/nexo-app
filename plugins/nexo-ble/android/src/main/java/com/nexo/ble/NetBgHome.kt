@@ -57,12 +57,13 @@ object NetBgHome {
     // El plugin que vive en este proceso (la app abierta o en segundo plano; o cerrada con el proceso vivo, ronda 2758)
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
+    private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
     private fun create(app: Context): NetBg = loadTor(app).let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
         { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app) },
-        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
+        { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     // p = el sobre (D-8: su texto, si se puede abrir, va en el aviso)
     private fun avisa(app: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, p: String) {
         val h = host()
@@ -235,13 +236,14 @@ object NetBgHome {
                 MsgNotifier.get(ctx).incomingCall(nx, name, video, msgId) // 3089: «Videollamada entrante» si lo es
             }
             // 3008: reenvío de un mensaje que este teléfono ya tiene → sin «Mensaje nuevo» (la ✓✓ sí se devuelve, para que el otro pare)
-            NetBgSaved.Notice.OLD -> log(ctx, "sobre de $nx (msgId $msgId): ese mensaje ya estaba en el teléfono (reenvío): sin aviso")
+            NetBgSaved.Notice.OLD -> log(ctx, "sobre de $nx (msgId $msgId): ese mensaje ya estaba en el teléfono (reenvío): sin aviso").also {
+                if (paquete.isNotEmpty()) AvisoLector.largo(ctx, nx, msgId, group, true) { paquete } } // D-8b: su aviso pudo salir con un trozo por otro camino
             NetBgSaved.Notice.OPEN_CHAT -> log(ctx, "sobre de $nx (msgId $msgId): su chat está abierto (parpadeo a segundo plano): sin aviso")
             NetBgSaved.Notice.MUTED -> log(ctx, "sobre de $nx (msgId $msgId): chat silenciado: sin aviso")
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + NativeLang.t(ctx, "msg_new"), true, nx)
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")

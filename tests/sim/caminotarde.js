@@ -13,6 +13,9 @@
 //      diagnóstico. Contrapruebas: la misma ida y vuelta sin pausa de cámara, sí; una que acaba en OTRO camino, sí.
 //  C6  (mismo diag., 17:57:54): la desconexión del enlace que soltó la pausa llegó del nativo 0,7 s DESPUÉS de reanudar y se contó
 //      como caída real. Se reconoce como de la pausa durante ~3 s tras reanudar. Contraprueba: otra dirección, sí cuenta como corte.
+//  C7  (F-81, diag. 3693 y 3695): «net→lan» 6–11 s después de ABRIR la app (sus caminos van subiendo) y «ble→net→lan» / «lan→ble→lan» al
+//      reiniciarse la app DEL OTRO (vuelve en segundos por un camino igual o mejor) no mandan diagnóstico. Contrapruebas, sí: la misma
+//      subida con la app abierta hace rato, una BAJADA recién abierta, y la ida y vuelta sin que el otro acabe de abrir la suya, o lenta.
 // Uso: node caminotarde.js
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -151,7 +154,45 @@ const { importSrc } = require('./srcmod');
     r.C6_tarde_misma = caso6('AA:BB:CC:DD:81:83');
     r.C6_otra = caso6('AA:BB:CC:DD:99:99');
     const c6 = r.C6_tarde_misma === true && r.C6_otra === false;
-    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 ? 'OK' : 'FALLA';
+    const { NetLink } = await importSrc('net/net_link.js');
+    // C7: seq = caminos por los que pasa; abierta = hace cuánto abrí MI app; otro = si su app se cerró y se volvió a abrir
+    const caso7 = (seq, abierta, otro, paso) => {
+      const informes = [];
+      global.window.__nexoAutoDiag = { report: (k, i) => { informes.push(k + ' ' + i); return 'enviado'; } };
+      let t = realNow(); const t0 = t, pr = { lastRx: t - 5000 };
+      Date.now = () => t;
+      const ble = { net: { peers: new Map([['nx1n36c283', pr]]), canReach: () => true, _backAt: 0, _ownNetAt: 0 } };
+      const q = Object.create(CalidadLive.prototype);
+      q.ble = ble; q.c = { foto: () => [] }; q._altaAt = new Map(); q._abiertaAt = t0 - abierta;
+      let camino = seq[0]; const cbs = [];
+      q.caminoAhora = () => camino;
+      const st = global.setTimeout; global.setTimeout = (f) => { cbs.push(f); return { unref: noop }; };
+      q._vigilarCamino(t);
+      // el otro, por la entrada real de internet (NetLink._deliver): su saludo con la app abierta; si reinicia, su «me voy» y otra vez abierta
+      const red = Object.create(NetLink.prototype); Object.assign(red, { peers: ble.net.peers, state: {}, pairs: new Map() });
+      const oye = (v) => { try { red._deliver('nx1n36c283', { t: Date.now(), h: 1, ps: 1, v }); } catch (e) {} };
+      t = t0 - 600000; oye(1);
+      if (otro != null) { t = t0 - 1000; oye(0); }
+      t = t0;
+      seq.slice(1).forEach((c, i) => { if (i) t += paso || 5000; camino = c; q._vigilarCamino(t); if (!i) { t += 3000; oye(1); t -= 3000; } });
+      t = t0 + 45000;
+      global.setTimeout = st;
+      cbs.forEach((f) => f());
+      Date.now = realNow;
+      return informes.length;
+    };
+    const H = 3600000;
+    r.C7_recien_abierta = caso7(['net', 'lan'], 8000, null);
+    r.C7_abierta_hace_rato = caso7(['net', 'lan'], H, null);
+    r.C7_bajada_recien_abierta = caso7(['lan', 'net'], 8000, null);
+    r.C7_otro_reinicia_sube = caso7(['ble', 'net', 'lan'], H, true);
+    r.C7_otro_reinicia_vuelve = caso7(['lan', 'ble', 'lan'], H, true);
+    r.C7_otro_no_reinicia = caso7(['lan', 'ble', 'lan'], H, null);
+    r.C7_otro_reinicia_baja = caso7(['lan', 'ble', 'net'], H, true);
+    r.C7_otro_reinicia_lento = caso7(['lan', 'ble', 'lan'], H, true, 30000);
+    const c7 = r.C7_recien_abierta === 0 && r.C7_abierta_hace_rato === 1 && r.C7_bajada_recien_abierta === 1 && r.C7_otro_reinicia_sube === 0
+      && r.C7_otro_reinicia_vuelve === 0 && r.C7_otro_no_reinicia === 1 && r.C7_otro_reinicia_baja === 1 && r.C7_otro_reinicia_lento === 1;
+    r.resultado = c1 && c2 && c3 && c4 && c5 && c6 && c7 ? 'OK' : 'FALLA';
   } catch (e) { r.error = String(e && e.stack || e); r.resultado = 'FALLA'; }
   console.log = ol;
   console.log('CAMINOTARDE ' + JSON.stringify(r));

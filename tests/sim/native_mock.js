@@ -1062,15 +1062,33 @@ class NativePhone {
   _notifyMsg(info, flags) {
     if (this._mutedInfo(info)) return; // Kotlin 3219 (MutedChats.silences): chat o grupo silenciado → sin aviso
     const gname = this._groupName(info.group), who = this._notifName(info.from);
-    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': Mensaje nuevo' : '', Object.assign({}, flags, { from: info.from }));
+    if (gname) this._postNotif(info.group, gname, info.msgId, who !== 'Nexbeat' ? who + ': ' + (this._textoAviso(info) || 'Mensaje nuevo') : '', Object.assign({}, flags, { from: info.from }));
     else this._postNotif(info.from, who, info.msgId, this._textoAviso(info), Object.assign({}, flags, { from: info.from }));
   }
   // D-8 (Kotlin AvisoLector en notifyMessage): el texto del mensaje, si se puede abrir y su chat no lo oculta. Se lee del Kotlin, como _what
   _textoAviso(info) {
-    if (NativePhone._lector === undefined) NativePhone._lector = /AvisoLector\.conTexto\(/.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8').split('internal fun notifyMessage(')[1] || '').split('\n    }')[0]);
-    const a = this.avisos, nx = String(info.from || '').toLowerCase();
-    if (!NativePhone._lector || info.group || !info.paquete || !a || a.all || a.hid.has(nx) || !a.yo || !(a.k || {})[nx]) return '';
-    return require('./aviso_descifra').texto(this.files.get('nexo_ratchet.json'), nx, a.yo, info.msgId, info.paquete, a.k[nx]) || '';
+    if (NativePhone._lector === undefined) [NativePhone._lector, NativePhone._lectorGrupo] = [/AvisoLector\.conTexto\(/, /AvisoLector\.conTexto\(ctx, info\.from, info\.msgId, info\.paquete, info\.group\)/].map((re) => re.test((require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/NexoBlePlugin.kt'), 'utf8').split('internal fun notifyMessage(')[1] || '').split('\n    }')[0]));
+    return !NativePhone._lector || (info.group && !NativePhone._lectorGrupo) ? '' : this._abreAviso(info, info.paquete);
+  }
+  _abreAviso(info, paquete) {
+    const a = this.avisos, nx = String(info.from || '').toLowerCase(), chat = info.group || nx;
+    if (!paquete || !a || a.all || a.hid.has(chat) || !a.yo || !(a.k || {})[nx]) return '';
+    return require('./aviso_descifra').texto(this.files.get('nexo_ratchet.json'), nx, a.yo, info.msgId, paquete, a.k[nx], info.group, this.files.get('nexo_groups.json')) || '';
+  }
+  // D-8b (Kotlin AvisoLector.largo): lo que llegó en trozos (por Bluetooth, todo mensaje de grupo o de más de 180 letras) y ya está entero en
+  // el buzón cambia el texto de su aviso, sin sonar. Solo si el Kotlin lo hace en los dos sitios: al completarse y tras poner el aviso.
+  _avisoLargo(info, flags) {
+    if (NativePhone._largo === undefined) {
+      const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
+      NativePhone._largo = (lee('PluginTrozos.kt').match(/AvisoLector\.largo\(/g) || []).length >= 2 && /AvisoLector\.largo\(/.test((lee('PluginBackground.kt').split('fun NexoBlePlugin.notifyOnly(')[1] || '').split('\n}')[0]);
+    }
+    if (!NativePhone._largo || info.what !== 'text' || !this.msgChat || !this.msgChat.has(String(info.msgId)) || this._mutedInfo(info)) return;
+    if (this.appActive !== false && !this.closedMode) return;
+    const p = require('./aviso_descifra').junta((this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === info.msgId));
+    const t = this._abreAviso(info, p), who = this._notifName(info.from), chat = info.group && this._groupName(info.group) ? info.group : String(info.from).toLowerCase();
+    if (!t || (info.group && who === 'Nexbeat') || this.msgChat.get(String(info.msgId)) !== chat) return;
+    const n = this.notifications.get(chat), x = info.group ? who + ': ' + t : t;
+    if (n && n.ids.has(String(info.msgId)) && n.text !== x) { n.text = x; this.notifLog.push(Object.assign({ t: Date.now(), chatId: chat, name: n.name, text: x, count: n.base + n.ids.size, msgId: info.msgId, update: true }, flags)); }
   }
   // Kotlin 3219 (MutedChats.silences): el chat del aviso (el grupo si se conoce su nombre, si no quien lo manda) está silenciado
   // hasta una hora futura (o siempre, 0). Las llamadas nunca. NEXO_OLD_MUTE=1: nativo de antes (sin silenciar, contraprueba)
@@ -1132,7 +1150,7 @@ class NativePhone {
       guarda: (l, tr) => { this.bgInbox = this.bgInbox || []; tr.forEach((c) => this.bgInbox.push({ d: l, c, t: Date.now() })); },
       guardados: (m) => (this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === m),
       manda: (l, j) => { if (lan(l)) this._lanManda(lan(l), j); else this._sendChunkedOrSingle(norm(l), j); },
-      entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); },
+      entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); this._avisoLargo(info, {}); },
     });
   }
   _trozoDormida(link, json, info) {
@@ -1219,7 +1237,7 @@ class NativePhone {
       else if (this._mutedInfo(info)) { /* 3219: chat silenciado: sin aviso */ }
       else if (this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { bg: true, from: info.from }); }
       else this._postNotif(info.from || 'nexo_jump', info.from ? this._notifName(info.from) : 'Nexbeat', info.msgId, this._what(info), { bg: true, from: info.from });
-      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(cl);
+      if (info.kind !== 'MESSAGE' && !silent && !this._mutedInfo(info)) { (this.bgOnlyIds = this.bgOnlyIds || new Set()).add(cl); this._avisoLargo(info, { bg: true }); }
     }, 4000);
   }
   // #87 (C1, 2777): confirmación de ENTREGA firmada al emisor (el mensaje ya está a salvo aquí). La usan el modo cerrado
@@ -1465,6 +1483,7 @@ class NativePhone {
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
     else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true, from: info.from }); }
     else if (info.kind === 'NOTIFY_ONLY') notify(this._what(info));
+    if (info.kind === 'NOTIFY_ONLY' && !info.quiet) this._avisoLargo(info, { closed: true });
   }
 
   // ---- M1c paso B: el único escáner del proceso (Kotlin ScanRunner + ScanHub + ScanPlan; gemelo tests/sim/scan_hub.js) ----
