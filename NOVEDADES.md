@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
 - Un mensaje sin entregar se reintenta 3 días (un archivo, 24 horas); después lo ves como no entregado y puedes tocar «Intentar ya».
+- Si se corta por internet el envío de un vídeo en HD o de una copia de respaldo, al volver sigue donde iba: no gasta tus datos dos veces.
 </es-419>
 <it-IT>
 - Le chat si aggiornano una volta quando apri l'app o ci torni, e quando aggiorni tu: meno dati e batteria.
 - Un messaggio non consegnato viene ritentato per 3 giorni (un file, 24 ore); poi lo vedi come non consegnato e puoi riprovare tu.
+- Se l'invio via internet di un video in HD o di una copia di backup si interrompe, riprende da dove era: non consuma i tuoi dati due volte.
 </it-IT>
 <en-US>
 - Chats catch up once when you open the app or come back to it, and whenever you refresh: less data and battery.
 - An undelivered message is retried for 3 days (a file, 24 hours); after that it shows as not delivered and you can try again yourself.
+- If sending an HD video or a backup copy over the internet is cut off, it picks up where it left off: it doesn't use your data twice.
 </en-US>
 <pt-BR>
 - As conversas se atualizam uma vez ao abrir o app ou voltar a ele, e quando você atualiza: menos dados e bateria.
 - Uma mensagem não entregue é reenviada por 3 dias (um arquivo, 24 horas); depois aparece como não entregue e você pode tentar de novo.
+- Se o envio de um vídeo em HD ou de uma cópia de segurança pela internet for interrompido, ele continua de onde parou: não gasta seus dados duas vezes.
 </pt-BR>
 <fr-FR>
 - Les discussions se mettent à jour une fois à l'ouverture de l'app ou au retour, et quand vous actualisez : moins de données et de batterie.
 - Un message non remis est retenté pendant 3 jours (un fichier, 24 heures) ; ensuite il s'affiche comme non remis et vous pouvez réessayer.
+- Si l'envoi par internet d'une vidéo HD ou d'une copie de sauvegarde est coupé, il reprend où il en était : vos données ne sont pas utilisées deux fois.
 </fr-FR>
 <!-- /APK -->
 
