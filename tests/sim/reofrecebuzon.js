@@ -156,7 +156,9 @@ const MIN = 60000;
   adelanta(A, 3 * MIN); adelanta(B, 3 * MIN); // A deja de ver a B en línea: al volver, su saludo gasta el envío «APP»
   c2.A_lo_ve_ausente_s = await waitFor(() => !enLinea(), 30000);
   online(B);
-  c2.B_vuelve_s = await waitFor(enLinea, 90000);
+  // Que B vuelve lo tiene que ver A (es quien reenvía). Lo contrario no se puede pedir aquí: los relés se están tragando TODO lo de A, así que B no lo
+  // oye hasta el noTragaTag de abajo (F-80b: ya no hay una comparación cada 15 s que lo mantuviera «en línea» por inercia)
+  c2.B_vuelve_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet', 90000);
   c2.envio_APP_gastado_s = await waitFor(() => (causas().APP || 0) - app0 >= W.length, 90000);
   await sleep(2500);
   relays.forEach((x) => x.noTragaTag(PTAG(A)));
