@@ -28,12 +28,13 @@ object AvisoDescifra {
     const val FILE = "nexo_ratchet.json"
     private const val PREFIX = "E2:"
     private const val MAX_SKIP = 1000
-    const val MAX_PACKED = 600_000 // D-8b: también los largos (del texto solo se enseña el principio)
+    const val MAX_PACKED = 24000   // lo que viene entero en un paquete; lo más largo llega en trozos
+    const val MAX_LARGO = 600_000 // D-8b: lo juntado de sus trozos (del texto solo se enseña el principio)
     const val MAX_TEXTO = 80               // como `_cut(…, 80)` de la app
 
     /** Texto listo para el aviso o null (aviso genérico). estado = nexo_ratchet.json; clave = la aceptada de ese contacto (base64). */
     fun texto(estado: String?, from: String, to: String, msgId: String, packed: String, clave: String, grupo: String = "", grupos: String? = null): String? = try {
-        if (estado == null || clave.isEmpty() || msgId.isEmpty() || packed.length > MAX_PACKED || !packed.startsWith(PREFIX)) null
+        if (estado == null || clave.isEmpty() || msgId.isEmpty() || packed.length > MAX_LARGO || !packed.startsWith(PREFIX)) null
         else abrir(JSONObject(estado), from.lowercase().trim(), to.lowercase().trim(), msgId, packed, clave)?.let { val t = String(it, Charsets.UTF_8); if (grupo.isEmpty()) visible(t) else deGrupo(t, grupo.lowercase(), from.lowercase().trim(), grupos) }
     } catch (e: Exception) { null }
 

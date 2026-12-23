@@ -23,7 +23,7 @@ class AvisoTrozosTest {
         assertNull(AvisoTrozos.junta(listOf(t(0, 1, "a", tipo = "f")))); assertNull(AvisoTrozos.junta(listOf(t(0, 1, "a") { it.put("ro", 300) }))); assertNull(AvisoTrozos.junta(listOf("{roto")))
     }
     @Test fun `J3 demasiado largo, nada`() {
-        val d = "a".repeat(AvisoDescifra.MAX_PACKED / 2 + 1)
+        val d = "a".repeat(AvisoDescifra.MAX_LARGO / 2 + 1)
         assertNull(AvisoTrozos.junta(listOf(t(0, 2, d), t(1, 2, d))))
     }
     @Test fun `J4 por internet - se da una vez, al llegar el que faltaba, con el grupo del primero`() {
