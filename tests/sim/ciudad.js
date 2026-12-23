@@ -296,7 +296,7 @@ function hookPhone(p) {
     try { const c = String((d && (d.content || d.data)) || ''); if (c.indexOf('nexo_act') >= 0) { const m = /act\\?":\\?"(react|edit|del|st|sl)\\?"(?:,\\?"(?:id|sid)\\?":\\?"([^"\\]+))?/.exec(c); if (m) tr('acción← ' + m[1] + ' ' + (m[2] || '') + ' por ' + viaOf(d)); } } catch (e) {}
     return hp2.apply(this, arguments);
   };
-  const count = (fn, label) => { const o = bi[fn]; if (typeof o !== 'function') return; bi[fn] = function () { const id = fn === '_sendMessageNative' ? arguments[2] : arguments[2]; if (id && /^(msg|gm)/.test(String(id))) { const k = String(id); const c = p.attempts.get(k) || { n: 0, by: {} }; c.n++; c.by[label] = (c.by[label] || 0) + 1; p.attempts.set(k, c); } return o.apply(this, arguments); }; };
+  const count = (fn, label) => { const o = bi[fn]; if (typeof o !== 'function') return; bi[fn] = function () { const id = fn === '_sendMessageNative' ? arguments[2] : arguments[2]; if (id && /^(msg|gm)/.test(String(id))) { const k = String(id); const c = p.attempts.get(k) || { n: 0, by: {}, ts: [] }; c.n++; if (c.ts.length < 400) c.ts.push(Math.round(tsec())); c.by[label] = (c.by[label] || 0) + 1; p.attempts.set(k, c); } return o.apply(this, arguments); }; };
   count('_sendMessageNative', 'directo'); count('_sendViaRelay', 'jump'); count('_sendViaNetMailbox', 'buzón');
 }
 
@@ -574,7 +574,7 @@ async function actForward(p, a) {
   click(p.win, $(p, '#nexo-forward-sheet .fw-send'));
   const fm = await newOwn(p, target, before, null, 8000);
   if (!fm) return 'no_aparece';
-  const text = src.edits.length ? src.edits[src.edits.length - 1].text : src.text;
+  const text = src.att ? null : visibleText(fm.content);   // lo que reenvió de verdad: si la edición aún no le había llegado, va sin editar (la edición se juzga aparte)
   rec(p, { kind: 'reenvio', chat: target, group: null, to: [target], msgId: fm.msgId, token: src.token, text: src.att ? undefined : text, hash: src.att ? src.hash : sha(Buffer.from(String(text).trim())), size: src.size, att: src.att, fwdOf: src.id });
   if (a.r[2] < 0.5) await closeChat(p);
   return 'ok';
@@ -693,6 +693,14 @@ async function makeGroups() {
     if (gm) rec(C, { kind: 'grupo_crear', chat: gid, group: gid, to: members.filter((x) => x !== C.nx), msgId: gm.msgId, token: null, text: visibleText(gm.content), hash: sha(Buffer.from(visibleText(gm.content).trim())), size: Buffer.byteLength(String(gm.content)) });
     await closeChat(C);
     made.push(gid);
+    // cada miembro acepta la invitación, como la persona (el botón de «Solicitudes»); hasta entonces el grupo no sale en su lista
+    for (const nx of members) {
+      const P = byNx.get(nx); if (!P || P === C) continue;
+      for (let i = 0; i < 40 && !P.win.bleInterface.groups.isInvited(gid); i++) await sleep(500);
+      const b = Array.from(P.win.document.querySelectorAll('.grp-inv-accept')); const f = b.find((x) => { let q = x; for (let k = 0; q && k < 5; k++, q = q.parentElement) if (q.textContent.indexOf('Grupo ' + (g + 1)) >= 0) return true; return false; });
+      if (f) click(P.win, f); await sleep(300);
+      if (P.win.bleInterface.groups.isInvited(gid)) sim(P.name + ' NO pudo aceptar ' + gid);
+    }
     await sleep(1500);
   }
   return made;
@@ -839,6 +847,8 @@ async function judge() {
         // borrado para todos ANTES de llegar: no tiene por qué estar (si llegó, debe quedar en blanco: «Se eliminó este mensaje»)
         if (r.deleted && !r.group && !arr) continue;
         S.entregas_esperadas++;
+        // desde el 24-11 un grupo llega como invitación por aceptar, no como fila del chat: se juzga que el miembro lo tenga (grupo_no_llega)
+        if (r.kind === 'grupo_crear' && R.win.bleInterface.groups.get(r.group)) { S.entregadas++; continue; }
         fail(Object.assign({ causa: 'perdido' }, b2)); continue;
       }
       S.entregas_esperadas++; S.entregadas++;
@@ -909,10 +919,10 @@ async function judge() {
   }
   // reenvíos sin límite: salidas por mensaje
   const att = [];
-  phones.forEach((p) => p.attempts.forEach((c, id) => att.push({ tel: p.name, id, n: c.n, by: c.by })));
+  phones.forEach((p) => p.attempts.forEach((c, id) => att.push({ tel: p.name, id, n: c.n, by: c.by, ts: c.ts })));
   att.sort((x, y) => y.n - x.n);
   S.salidas_por_mensaje = { mensajes: att.length, p50: pct(att.map((x) => x.n), 0.5), p95: pct(att.map((x) => x.n), 0.95), max: att.length ? att[0].n : 0, top: att.slice(0, 5).map((x) => x.tel + ' ' + x.id + ' ×' + x.n + ' ' + JSON.stringify(x.by)) };
-  att.filter((x) => x.n > 60).forEach((x) => fail({ causa: 'reenvio_sin_limite', telefono: x.tel, msgId: x.id, salidas: x.n, por: x.by }));
+  att.filter((x) => x.n > 60).forEach((x) => fail({ causa: 'reenvio_sin_limite', telefono: x.tel, msgId: x.id, salidas: x.n, por: x.by, segundos: x.ts.join(' '), registro: excerpt([x.tel], x.id.replace(/_\d+$/, ''), 0).slice(-16) }));
   // memoria: temporizadores vivos por teléfono (al principio de la fase final y al final)
   S.temporizadores = phones.map((p) => ({ tel: p.name, intervalos: p.tm ? p.tm.iv.size : null, timeouts: p.tm ? p.tm.to.size : null, en_final: p.tmFinal || null, max: p.tmMax || null, archivos_kb: Math.round(Array.from(p.native.files.values()).reduce((s, v) => s + String(v).length, 0) / 1024) }));
   phones.forEach((p) => { if (p.tm && p.tmFinal && (p.tm.iv.size > p.tmFinal.iv + 15 || p.tm.to.size > Math.max(400, p.tmFinal.to * 3))) fail({ causa: 'temporizadores_crecen', telefono: p.name, inicio_final: p.tmFinal, fin: { iv: p.tm.iv.size, to: p.tm.to.size } }); if (p.tm && (p.tm.iv.size > 200 || p.tm.to.size > 3000)) fail({ causa: 'temporizadores_demasiados', telefono: p.name, iv: p.tm.iv.size, to: p.tm.to.size }); });
