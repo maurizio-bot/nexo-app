@@ -307,8 +307,9 @@ export var fenixPurgaMixin = {
     Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
     if (s.redo && s.blob) return null;
     var on = !!(e && typeof e.listo === 'function' && e.on()), firma = on && e.listo();
+    if (firma) this._sinFirma = 0;
     if (on && !firma && ((s.gs && s.blob) || now - (this._sinFirma = this._sinFirma || now) < 600000)) return null;
-    var gs = firma ? Object.keys(nodes).sort().join() : s.gs;
+    var gs = firma ? Object.keys(nodes).sort().join() : on ? '' : s.gs; // '' = salió sin lista: en cuanto se lea mi llave, otra
     return { nodes: nodes, gs: gs, misma: s.gs === gs, firma: firma };
   },
   // Un guardián dado por perdido que vuelve: si sin él no se llega a `t` y nadie tiene su trozo, sigue siendo guardián y recibe la copia de ahora
