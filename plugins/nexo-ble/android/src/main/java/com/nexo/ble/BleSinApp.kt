@@ -151,12 +151,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             if (++w[1] <= 6) try {
                 (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bt-sinapp")
                     ?.apply { setReferenceCounted(false) }?.acquire(8000L)
+                MedidaBatHome.candado("bt_sinapp", 8000L, true)
             } catch (e: Throwable) { }
             val dev = devices[link]?.address ?: links.addressOf(link) ?: link
             return try { inbox.add(dev, json) } catch (e: Throwable) { false }
         }
         override fun storeAll(link: String, from: String, trozos: List<String>): Boolean {
-            try { rxLock.acquire(8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
+            try { rxLock.acquire(8000L); MedidaBatHome.candado("bt_trozos", 8000L) } catch (e: Throwable) { } // despierto mientras llegan (solo de un contacto con su sello: TrozosBt)
             return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
         override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)

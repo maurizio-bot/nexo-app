@@ -23,7 +23,7 @@ internal fun NexoBlePlugin.rxWake() {
         try {
             val wl = rxWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
                 .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:recibir").also { it.setReferenceCounted(false); rxWakeLock = it }
-            wl.acquire(RX_WAKE_MS)
+            wl.acquire(RX_WAKE_MS); MedidaBatHome.candado("recibir", RX_WAKE_MS)
             rxWakes++
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }
@@ -58,13 +58,13 @@ internal fun NexoBlePlugin.xferAwakeHold(on: Boolean) {
             if (on) {
                 val wl = xferWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
                     .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:xfer").also { it.setReferenceCounted(false); xferWakeLock = it }
-                wl.acquire(XferAwake.MAX_HOLD_MS)
+                wl.acquire(XferAwake.MAX_HOLD_MS); MedidaBatHome.candado("archivo", XferAwake.MAX_HOLD_MS)
                 wifiLockHold(true); BlePerfil.marca(System.currentTimeMillis()) // F7: transferencia grande = modo alto
                 // 2995: el JS lo re-toma en cada bloque (~2 veces por segundo): una línea cada 30 s, no una por bloque (taparon el diagnóstico del dueño)
                 val nowMs = System.currentTimeMillis()
                 if (nowMs - xferLogAt > 30_000) { xferLogAt = nowMs; nlog()?.add("INFO", "XFER", "Despierto para una transferencia grande por internet (tope ${XferAwake.MAX_HOLD_MS / 60000} min)") }
             } else {
-                xferWakeLock?.let { if (it.isHeld) it.release() }
+                xferWakeLock?.let { if (it.isHeld) it.release() }; MedidaBatHome.suelta("archivo")
                 nlog()?.add("INFO", "XFER", "Transferencia grande terminada: liberado el wakelock")
             }
         } catch (e: Exception) { Log.w(TAG, "xferAwakeHold: ${e.message}") }
@@ -95,10 +95,10 @@ internal fun NexoBlePlugin.lpWakeHold(on: Boolean) {
             if (on) {
                 val now = android.os.SystemClock.elapsedRealtime()
                 val ok = LpWake.tope.tomar(now)
-                if (ok) { wl.acquire(LpWake.HOLD_MS); LpWake.n++ } else LpWake.negadas++
+                if (ok) { wl.acquire(LpWake.HOLD_MS); LpWake.n++; MedidaBatHome.candado("lp", LpWake.HOLD_MS) } else LpWake.negadas++
                 if (now - LpWake.logAt >= 600_000L) { LpWake.logAt = now; nlog()?.add("INFO", "LINK", "wakelock de lp (≤ ${LpWake.HOLD_MS / 1000} s): ${LpWake.n} tomas, ${LpWake.negadas} negadas por tope ${LpWakeTope.MAX_POR_HORA}/h") }
                 if (!ok) return
-            } else if (wl.isHeld) wl.release()
+            } else if (wl.isHeld) { wl.release(); MedidaBatHome.suelta("lp") }
             LpWake.held = on
         } catch (e: Exception) { Log.w(TAG, "lpWakeHold: ${e.message}") }
     }

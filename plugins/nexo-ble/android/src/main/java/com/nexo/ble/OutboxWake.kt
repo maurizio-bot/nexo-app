@@ -64,6 +64,7 @@ internal object OutboxWake {
         try {
             (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:bandeja")
                 ?.apply { setReferenceCounted(false) }?.acquire(ms)
+            MedidaBatHome.candado("bandeja", ms, true)
         } catch (e: Throwable) { }
     }
     /** Empieza un escaneo o una conexión para la bandeja: el teléfono despierto lo que dura (si no, se dormiría a medias). */

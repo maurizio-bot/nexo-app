@@ -73,7 +73,7 @@ object ScanRunner {
     @Synchronized fun cancel(who: ScanPlan.Who) { aplica(hub.cancel(who, now())) }
     @Synchronized fun transfer(active: Boolean) { aplica(hub.transferencia(active, now())) }
     @Synchronized fun btOn() { aplica(hub.btOn(now())) }
-    @Synchronized fun btOff() { scanner = null; handler.removeCallbacks(tickR); aplica(hub.btOff(now())) }
+    @Synchronized fun btOff() { scanner = null; MedidaBatHome.escaneo(null); handler.removeCallbacks(tickR); aplica(hub.btOff(now())) }
     /** Por qué espera quien pide (para el registro). */
     fun motivo(who: ScanPlan.Who): String = hub.motivo(who == ScanPlan.Who.USUARIO, now())
 
@@ -100,16 +100,17 @@ object ScanRunner {
             .setManufacturerData(NexoBlePlugin.MANUFACTURER_ID, byteArrayOf(NexoBlePlugin.NEXO_MAGIC_HIGH, NexoBlePlugin.NEXO_MAGIC_LOW), byteArrayOf(0xFF.toByte(), 0xFF.toByte()))
             .build()) else emptyList()
         try {
-            sc.startScan(filters, ajustes(adapter), cb)
-            scanner = sc; filtrado = filtro
-        } catch (e: Throwable) { scanner = null; aplica(hub.failed(if (e is SecurityException) 2 else 0, now())); return }
+            val aj = ajustes(adapter)
+            sc.startScan(filters, aj, cb)
+            scanner = sc; filtrado = filtro; MedidaBatHome.escaneo(aj.scanMode)
+        } catch (e: Throwable) { scanner = null; MedidaBatHome.escaneo(null); aplica(hub.failed(if (e is SecurityException) 2 else 0, now())); return }
         val piden = hub.foto(now()).piden
         aplica(hub.started(now()))
         for (s in sinks.values) try { s.state(true, piden) } catch (e: Throwable) { }
     }
 
     private fun para() {
-        val sc = scanner; scanner = null
+        val sc = scanner; scanner = null; MedidaBatHome.escaneo(null)
         try { sc?.stopScan(cb) } catch (e: Throwable) { }
         if (sc != null) for (s in sinks.values) try { s.state(false, emptyList()) } catch (e: Throwable) { }
     }
@@ -135,7 +136,7 @@ object ScanRunner {
         override fun onBatchScanResults(results: MutableList<ScanResult>?) { results?.forEach { onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, it) } }
         override fun onScanFailed(errorCode: Int) {
             synchronized(this@ScanRunner) {
-                if (errorCode != 1) scanner = null
+                if (errorCode != 1) { scanner = null; MedidaBatHome.escaneo(null) }
                 aplica(hub.failed(errorCode, now()))   // el plan decide cuándo reintentar (31 s tras 6/2; 1,5→12 s tras 3/5; nunca tras 4)
             }
             for (s in sinks.values) try { s.failed(errorCode) } catch (e: Throwable) { }
