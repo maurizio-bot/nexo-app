@@ -3,6 +3,7 @@ import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _ne
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire } from './bloqueo.js';
+import { smCampos, smDesde, smEntero, smHuella } from './sello_marcas.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
@@ -213,6 +214,21 @@ export const BLE_SEND_METHODS = {
     }).catch(function() { return ''; });
   },
 
+  // Pone en el sobre (o primer trozo) `o` los dos sellos: `sl` y el de sus marcas y contenido (`s2`, sello_marcas.js). Va lo último: con `o` completo.
+  // texto = lo que va por trozos, entero (`s3`)
+  _ponSellos(o, msgId, to, texto) {
+    var self = this;
+    return self._pairSeal(msgId, to).then(function(sl) {
+      if (!sl) return o;
+      o.sl = sl; smDesde();
+      var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(to); });
+      return smHuella(o).then(function(h) { return e2eAckTag(c && c.publicKey, smCampos(o, self.localNexoId, to, h)); }).then(function(s2) {
+        if (s2) o.s2 = s2;
+        return smEntero(o, self.localNexoId, to, texto).then(function(f) { return f ? e2eAckTag(c && c.publicKey, f) : ''; }).then(function(s3) { if (s3) o.s3 = s3; return o; });
+      }).then(null, function() { return o; });
+    });
+  },
+
   // otraVez (interno): ya es el reintento por la otra conexión tras un NOT_CONNECTED (no se encadena otro)
   // 15-12 (rojo btcopias): el acuse de ese texto ya llegó → el nativo suelta sus copias aún sin empezar (WritePacing.unstartedCopies)
   _dropQueuedText(deviceId, messageId) {
@@ -270,7 +286,7 @@ export const BLE_SEND_METHODS = {
         if (dn0) env.dn = dn0;
         outgoing = JSON.stringify(env);
         var sealTo = dst ? _normId(dst) : dn0;
-        if (sealTo) ready = self._pairSeal(msgId, sealTo).then(function(sl) { if (sl) { env.sl = sl; outgoing = JSON.stringify(env); } });
+        if (sealTo) ready = self._ponSellos(env, msgId, sealTo).then(function() { outgoing = JSON.stringify(env); });
       }
       var send = function(out) {
         // Fénix fase 3: ni reintentos ni la bandeja de salida llevan un mensaje al teléfono del «No fue él» (los de control sí: kx, acuses)

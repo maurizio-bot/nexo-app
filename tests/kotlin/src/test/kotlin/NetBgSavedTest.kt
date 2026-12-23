@@ -124,6 +124,9 @@ class NetBgSavedTest {
         assertEquals(listOf("nxcccccccc"), c.contacts.map { it.nx }, "un contacto con el secreto roto se salta")
         assertTrue(NetBgSaved.ackFrom("""{"keys":[{"nx":"nxaaaaaaaa","key":"xyz"}]}""").isEmpty())
         assertTrue(NetBgSaved.ackFrom("basura").isEmpty())
+        val conD = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }, "nxbbbbbbbb" to ByteArray(32) { 2 }), mapOf("nxaaaaaaaa" to 1_798_046_000_000L))
+        assertEquals(mapOf("nxaaaaaaaa" to 1_798_046_000_000L), NetBgSaved.desdeFrom(conD)); assertEquals(2, NetBgSaved.ackFrom(conD).size)
+        assertTrue(NetBgSaved.desdeFrom("basura").isEmpty() && NetBgSaved.desdeFrom("").isEmpty())
     }
 
     // (b) Se borra con la cuenta y no viaja al pasarla a otro teléfono (la app del nuevo la escribe al abrirse)

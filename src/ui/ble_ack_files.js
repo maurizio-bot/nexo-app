@@ -4,6 +4,7 @@ import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transp
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
 import { ChatStream } from './chat_stream.js';
+import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
 function _isFenixMeta(m) { return !!(m && m.type === 'fenix'); }
@@ -50,16 +51,20 @@ export const ackFiles = {
       // (el puente solo necesita a quién va y el tamaño); a una build anterior, en claro como antes
       xm = null;
       if (m.dst && self.ble && typeof self.ble._metaSealOk === 'function' && self.ble._metaSealOk(_nxOf(m.dst))) {
-        xm = {};
-        ['mime', 'width', 'height', 'format', 'pages', 'hdFor', 'preview', 'duration', 'mimeType'].forEach(function(k) { if (m[k] !== undefined && m[k] !== null && m[k] !== '') xm[k] = m[k]; });
+        xm = opCampos(m);
         if (!Object.keys(xm).length) xm = null;
       }
-      var xtra = (m.caption || m.once || rpX || xm) ? JSON.stringify(Object.assign({ cp: (typeof m.caption === 'string' ? m.caption.substring(0, 1000) : ''), o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : {})) : null;
+      // Un adjunto del chat lleva SIEMPRE su sello, con todas sus opciones y desde cuándo lo hace este teléfono (adj_opciones.js)
+      var chat = opDeChat(m.type), cp0 = typeof m.caption === 'string' ? m.caption.substring(0, 1000) : '', d0 = chat ? opDesde() : 0;
+      var xtra = (chat || m.caption || m.once || rpX || xm) ? function(cp) {
+        return e2eSealText(t, JSON.stringify(Object.assign({ cp: cp, o1: m.once ? 1 : 0 }, rpX ? { rp: rpX } : {}, xm ? { xm: xm } : chat ? { xm: opCampos(m) } : {}, chat ? { ty: m.type || 'file', sz: m.size } : {}, d0 ? { d: d0 } : {})), self._outAd(t, fileId + '#x'));
+      } : null;
       return Promise.all([
         e2eSealB64(t, base64Data, self._outAd(t, fileId)),
         (m.thumb && !e2eAnyEncrypted(m.thumb)) ? e2eSealB64(t, m.thumb, self._outAd(t, fileId + '#t')) : m.thumb,
         (m.name && !e2eAnyEncrypted(m.name)) ? e2eSealText(t, m.name, self._outAd(t, fileId + '#n')) : m.name,
-        xtra ? e2eSealText(t, xtra, self._outAd(t, fileId + '#x')) : null
+        // una versión anterior (el otro o un puente) tira un sello de más de XS_ANTES letras: antes que perderlo entero, se acorta el comentario
+        xtra ? xtra(cp0).then(function(x) { return x.length >= XS_ANTES && cp0 && (m.dst || !opSabe(t.nx, t.key)) ? xtra(opRecorta(cp0, x.length)) : x; }) : null
       ]);
     }).then(function(r) {
       var em = Object.assign({}, m);

@@ -14,28 +14,47 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
-- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
+- Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
+- En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
+- En Ajustes → Diagnóstico y ayuda puedes ayudarnos con una prueba técnica: medir tu firma con el dedo. Solo se envían números.
+- Mejoras de seguridad al recibir fotos y textos largos con la app cerrada.
 </es-419>
 <it-IT>
-- Se tu e il tuo contatto vi inviate un file nello stesso momento da vicino, arrivano entrambi veloci via Wi-Fi, uno dopo l'altro. Prima si scontravano e potevano passare da una via più lenta.
-- Se chiudi l'app subito dopo aver scritto e il messaggio non arriva via Bluetooth, parte via internet. Prima poteva restare in attesa.
+- Quando apri la chat con qualcuno vicino e senza internet, i telefoni si preparano a inviare via Wi-Fi: la prima foto o il primo file parte prima.
+- In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
+- In Impostazioni → Diagnostica e aiuto puoi aiutarci con una prova tecnica: misurare la tua firma con il dito. Si inviano solo numeri.
+- Miglioramenti di sicurezza quando ricevi foto e testi lunghi con l'app chiusa.
 </it-IT>
 <en-US>
-- If you and your contact send each other a file at the same time while nearby, both arrive fast over Wi-Fi, one after the other. Before, they clashed and could end up on a slower route.
-- If you close the app right after writing and your message doesn't arrive over Bluetooth, it now goes over the internet. Before, it could stay waiting.
+- When you open a chat with someone nearby and there's no internet, the phones get ready to send over Wi-Fi: the first photo or file goes out sooner.
+- In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
+- In Settings → Diagnostics and help you can help us with a technical test: measuring your finger signature. Only numbers are sent.
+- Security improvements when receiving photos and long texts with the app closed.
 </en-US>
 <pt-BR>
-- Se você e seu contato enviarem um arquivo ao mesmo tempo estando perto, os dois chegam rápido por Wi-Fi, um depois do outro. Antes eles se chocavam e podiam ir por um caminho mais lento.
-- Se você fechar o app logo depois de escrever e a mensagem não chegar por Bluetooth, ela sai pela internet. Antes podia ficar esperando.
+- Ao abrir o chat com alguém por perto e sem internet, os telefones se preparam para enviar por Wi-Fi: a primeira foto ou arquivo sai antes.
+- Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
+- Em Configurações → Diagnóstico e ajuda você pode nos ajudar com um teste técnico: medir sua assinatura com o dedo. Só números são enviados.
+- Melhorias de segurança ao receber fotos e textos longos com o app fechado.
 </pt-BR>
 <fr-FR>
-- Si toi et ton contact vous envoyez un fichier en même temps à proximité, les deux arrivent vite par Wi-Fi, l'un après l'autre. Avant, ils se gênaient et pouvaient passer par une voie plus lente.
-- Si tu fermes l'app juste après avoir écrit et que le message n'arrive pas par Bluetooth, il part par internet. Avant, il pouvait rester en attente.
+- Quand tu ouvres le chat avec quelqu'un à proximité et sans internet, les téléphones se préparent à envoyer par Wi-Fi : la première photo ou le premier fichier part plus vite.
+- Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
+- Dans Paramètres → Diagnostic et aide, vous pouvez nous aider avec un test technique : mesurer votre signature au doigt. Seuls des chiffres sont envoyés.
+- Améliorations de sécurité à la réception de photos et de longs textes quand l'app est fermée.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3740 (23-12-2026)
+- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
+- Un comentario muy largo en una foto ya no se pierde.
+- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
+
+### APK 3738 (23-12-2026)
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
+- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
 
 ### APK 3736 (23-12-2026)
 - Mejoras de seguridad en los mensajes y los miembros de los grupos.

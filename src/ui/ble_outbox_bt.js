@@ -29,11 +29,14 @@ export function outboxBtPut(self, nx, id, m, data, meta) {
     })
     : ack._sealFile(dev, id, data, Object.assign({}, meta, { to: nx })).then(function(r) { return [r[0], ack._fileMeta(r[1], r[0].length)]; });
   return sealed.then(function(r) {
-    return self._pairSeal(id, nx).then(function(sl) {
+    return Promise.resolve().then(function() {
       var st = new ChatStream(ack, dev, id, r[0], r[1], data === null ? 'chat' : 'file'); // solo para su cabecera: la misma que mandaría la app
-      st._sl = sl || ''; st.chunks = ['']; st.total = 1;
+      st.chunks = ['']; st.total = 1;
       var h = JSON.parse(st._buildChunk(0));
       ['i', 'n', 'd', 'k'].forEach(function(k) { delete h[k]; });
+      return self._ponSellos(h, id, nx, r[0]);
+    }).then(function(h) {
+      if (h.sl && (!h.s2 || !h.s3)) return false;
       if (gen !== (self._outboxGen || 0)) return false; // SEG-K: su clave cambió mientras se cifraba
       return _safeNativeCall(pl, 'netOutboxBt', { id: id, h: JSON.stringify(h), d: r[0] });
     });

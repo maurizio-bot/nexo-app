@@ -1,47 +1,32 @@
 package com.nexo.ble
 
 /**
- * WdWarm — lógica PURA del «grupo Wi-Fi Direct CALIENTE» (política de caminos, paso 2, dueño 04-11), SIN nada de Android.
- *
- * Idea: hoy NexoBlePlugin monta el grupo Wi-Fi Direct, manda UNA transferencia y lo desarma (wifiDirectHost/wdReceive/
- * wdTearDown) → cada envío paga ~5 s de montaje. El «grupo caliente» lo MANTIENE armado entre transferencias (acepta
- * varias) y lo SUELTA solo por inactividad / a pedido, para no tener la radio Wi-Fi tomada de más ni gastar batería.
- *
- * Acá vive solo la LÓGICA de control (decisiones), testeable en JVM (tests/kotlin/WdWarmTest.kt), al igual que
- * WritePacing/WriteRetry. El plugin usará estas decisiones + los sockets / WifiP2p reales (eso se valida en los
- * teléfonos). Nada de esto se activa todavía: es el andamiaje del paso 2.
+ * WdWarm — las decisiones PURAS (sin Android) del grupo de Wi-Fi Direct PREPARADO (F-30, dueño 25-11 y 22-12): lo monta quien va a recibir cuando
+ * el otro abre el chat y no hay otro camino, para que el primer archivo no espere el montaje. Lo usa PluginWdListo.kt; prueba: WdWarmTest en JVM.
  */
 object WdWarm {
-    const val IDLE_TTL_MS = 45_000L          // sin usarse este rato → soltar el grupo (batería / liberar el Wi-Fi)
-    const val MAX_BYTES = 40_000_000L        // tope por transferencia (igual que WD_MAX_BYTES del plugin)
-    const val ACCEPT_POLL_MS = 5_000L        // cada cuánto el accept se despierta para revisar el TTL aunque no llegue nadie
+    /** Sin usarse este rato, se baja (batería). El mismo valor en la app: LISTO_MS de wd_listo.js. */
+    const val IDLE_TTL_MS = 45_000L
+    /** Si Android no contesta al montarlo en este rato, se da por fallido y quien esperaba sigue con el montaje normal. */
+    const val ARM_WATCH_MS = 4_000L
+    /** Cada cuánto se mira, mientras está montado, si ya venció o si el teléfono se conectó a su Wi-Fi normal. */
+    const val MIRAR_MS = 5_000L
 
-    /** ¿Soltar el grupo por inactividad? Nunca mientras haya una transferencia en curso; tampoco si recién se armó y aún
-     *  no se usó (lastActivityMs<=0). Si no, cuando pasó el TTL desde la última actividad. */
-    fun shouldRelease(lastActivityMs: Long, nowMs: Long, inFlight: Int, ttlMs: Long = IDLE_TTL_MS): Boolean {
-        if (inFlight > 0) return false
-        if (lastActivityMs <= 0L) return false
-        return nowMs - lastActivityMs >= ttlMs
+    /** Cuánto aguanta: lo que pide la app, nunca más que IDLE_TTL_MS. */
+    fun ttl(pedido: Long): Long = if (pedido in 1 until IDLE_TTL_MS) pedido else IDLE_TTL_MS
+
+    /** ¿Se monta? null = sí; si no, el código del motivo. Nunca encima del Wi-Fi normal, de una transferencia ni de otro grupo. */
+    fun noMontar(wifiOn: Boolean, apMhz: Int, ocupado: Boolean, hayGrupo: Boolean): String? = when {
+        !wifiOn -> "WD_WIFI_OFF"
+        apMhz > 0 -> "WD_AP"
+        ocupado || hayGrupo -> "WD_BUSY"
+        else -> null
     }
 
-    /** Timeout (ms) del próximo accept: lo que falte para el TTL, acotado a [1, ACCEPT_POLL_MS] para poder revisar el TTL
-     *  periódicamente aunque no se conecte nadie. */
-    fun nextAcceptTimeoutMs(lastActivityMs: Long, nowMs: Long, ttlMs: Long = IDLE_TTL_MS): Long {
-        val base = if (lastActivityMs <= 0L) ttlMs else (lastActivityMs + ttlMs - nowMs)
-        val clamped = if (base < 1L) 1L else base
-        return if (clamped > ACCEPT_POLL_MS) ACCEPT_POLL_MS else clamped
-    }
+    /** ¿Se baja ya? `edadMs` con el reloj que sigue contando con el teléfono dormido. */
+    fun bajar(edadMs: Long, ttlMs: Long, apMhz: Int): Boolean = edadMs >= ttlMs || apMhz > 0
 
-    /** Validar la cabecera {id, len} de una transferencia entrante. Devuelve len si es válida; -1 si no. */
-    fun acceptedLen(idMatches: Boolean, len: Long, maxBytes: Long = MAX_BYTES): Long {
-        if (!idMatches) return -1L
-        if (len <= 0L || len > maxBytes) return -1L
-        return len
-    }
-
-    /** ¿Armar el grupo ahora? Solo si hay Bluetooth directo (WD se arma SOBRE el BT; no rescata un BT muerto), no está ya
-     *  vivo y no se está montando otro. El gate de «no tocar el Wi-Fi/internet normal» lo decide el JS antes de pedir esto. */
-    fun shouldArm(btDirect: Boolean, alreadyLive: Boolean, arming: Boolean): Boolean {
-        return btDirect && !alreadyLive && !arming
-    }
+    /** ¿Vale el grupo preparado para `nombre` y el contacto `listoNx` para la oferta de `nx`? Solo si es el mismo contacto y Android lo sigue teniendo. */
+    fun sirve(listoNx: String, nombre: String, nx: String?, grupoActual: String?): Boolean =
+        listoNx.isNotEmpty() && listoNx == nx && nombre.isNotEmpty() && nombre == grupoActual
 }

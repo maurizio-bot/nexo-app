@@ -11,6 +11,7 @@ import java.util.BitSet
  *  - Nada se confirma antes de estar en disco: se guarda por lotes (LOTE trozos o ESPERA_MS) con una sola sincronización.
  *  - Solo de un contacto con su sello de pareja bueno en el primer trozo; los demás, por el mismo enlace y con la misma marca de intento.
  *  - Topes: MAX_UNO por envío, MAX_ABIERTOS a medias y MAX_REMITENTE por remitente, y el del buzón (se mira antes de empezar). Lo que no cabe entero no se empieza (solo aviso).
+ *  - Antes de confirmar un envío se comprueba en disco que está tal como lo mandó su contacto ([integro]); si no, se quita y se vuelve a pedir.
  *  - Con el proceso muerto a medias se sigue por lo que quedó en el buzón ([guardados]).
  * Sin Android: se prueba en JVM (SinAppCoreTest). Lo usan el servicio sin la app (SinAppCore) y la app cerrada (closedReceive).
  */
@@ -19,6 +20,7 @@ class TrozosBt(
     private val guardados: (msgId: String, from: String) -> List<String>,
     private val cabe: (from: String, msgId: String, marca: String, suyo: Long, total: Long) -> Boolean,
     private val manda: (link: String, json: String) -> Unit,
+    private val integro: (msgId: String, from: String, marca: String, n: Int) -> Boolean, // BgInbox.integro: si no lo está, ya no queda en disco
     private val entero: (link: String, info: BgInbox.Info) -> Unit,
     private val luego: (ms: Long, f: () -> Unit) -> Unit,
     private val log: (level: String, msg: String) -> Unit,
@@ -36,6 +38,7 @@ class TrozosBt(
         const val OLVIDA_MS = 3600_000L
         const val MAX_EN_BUZON = 8_000_000L
         const val MAX_REMITENTE = 6_000_000L // de uno solo: al resto siempre le queda sitio
+        const val MAX_MALOS = 3; const val MALOS_MS = 600_000L // tantas veces sin cuadrar: un rato sin recogerlo aquí (solo aviso); lo recibe la app
         const val CABECERA = 260L // de más por trozo en el buzón
 
         /** ¿Es un trozo de la app ('c' texto largo, 'f' archivo)? Barato: antes de analizar el JSON. */
@@ -71,6 +74,7 @@ class TrozosBt(
     private class Envio(val m: String, val a: String, val n: Int, var link: String, val info: BgInbox.Info) {
         val hay = BitSet(n)                       // en disco
         val cola = LinkedHashMap<Int, String>()   // recibido, aún sin guardar
+        val links = LinkedHashSet<String>(); var sellado = false
         var huecosAt = 0L; var oido = 0L; var espera = false; var porTrozo = 0L
         fun falta() = (n - hay.cardinality()) * porTrozo
         fun tiene(i: Int) = hay.get(i) || cola.containsKey(i)
@@ -81,6 +85,7 @@ class TrozosBt(
     private val hechos = LinkedHashMap<String, Envio>()   // repetidos de algo ya entero
     private val mirados = LinkedHashMap<String, Boolean>() // msgId ya buscado en el buzón
     private val fuera = LinkedHashMap<String, Boolean>()
+    private val malos = LinkedHashMap<String, Pair<Int, Long>>() // envíos que no cuadraron: cuántas veces y cuándo
     private val pedidoAt = LinkedHashMap<String, Long>()   // cuándo se pidió su primer trozo
 
     private fun <V> acota(m: LinkedHashMap<String, V>, max: Int) { while (m.size > max) m.remove(m.keys.first()) }
@@ -107,6 +112,7 @@ class TrozosBt(
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
         if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO || o.optString("dt").isNotEmpty()) return false
         val a = o.optString("a")
+        val sellado = SelloMarcas.conEntero(o); if (sellado && !SelloMarcas.limpio(o)) return true
         cambio()
         // callado desde hace mucho: el buzón pudo soltar lo suyo (BuzonTrozos.CADUCA_MS); si vuelve, se mira el disco otra vez
         abiertos.values.filter { now() - it.oido > OLVIDA_MS }.forEach { val k = clave(it.info.from, it.m); abiertos.remove(k); mirados.remove(k + "|" + it.a + "|" + it.n) }
@@ -115,9 +121,13 @@ class TrozosBt(
             if (o.has("k") && o.optString("k") != suma(o)) { nack(link, m, "0"); return true }
             val de = clave(info.from, m)
             hechos[de]?.let { final(link, m, it.n, info); return true }
+            if ((sellado && o.optString("s3").isEmpty()) || malos[de]?.let { it.first >= MAX_MALOS && now() - it.second < MALOS_MS } == true) { noCupo(link, m); return false }
             var e = abiertos[de]
-            if (e == null || e.a != a || e.n != n) e = retoma(link, m, a, n, info)
-            if (e == null) {
+            if (e == null || e.a != a || e.n != n) {
+                e?.let { mirados.remove("$de|${it.a}|${it.n}") } // si vuelve ese otro intento, sigue por lo que ya guardó
+                e = retoma(link, m, a, n, info)
+            }
+            if (e == null || (sellado && o.has("ro"))) {
                 // sigue un intento que se cortó por otro camino (ro): aquí no está lo de antes → que empiece de cero
                 if (o.optInt("ro") != 0) { manda(link, JSONObject().put("v", 2).put("t", "n").put("m", m).put("r", "0").put("bf", 1).put("z", 1).toString()); return true }
                 if (abiertos.values.count { it.info.from == info.from && it.m != m && now() - it.oido < 60_000 } >= MAX_ABIERTOS || !haySitio(info.from, m, a, n, d.length + CABECERA, n)) {
@@ -125,7 +135,7 @@ class TrozosBt(
                 }
                 e = Envio(m, a, n, link, info); e.porTrozo = d.length + CABECERA
             }
-            fuera.remove(clave(link, m)); e.link = link; abiertos.remove(de); abiertos[de] = e; acota(abiertos, 24)
+            fuera.remove(clave(link, m)); e.link = link; e.sellado = sellado; e.links.add(link); abiertos.remove(de); abiertos[de] = e; acota(abiertos, 24)
             if (e.hay.cardinality() == n) { termina(e); return true }
         }
         // los demás trozos no dicen de quién son: valen por el enlace y la marca de su primero
@@ -149,7 +159,7 @@ class TrozosBt(
                 }
                 e.porTrozo = pesa + pesa / 4
             }
-            e.cola[i] = json
+            e.cola[i] = if (sellado) o.toString() else json // tal como se leyó aquí
         }
         if (e.cola.size >= LOTE || e.hay.cardinality() + e.cola.size >= n) vuelca(e)
         else if (!e.espera) { e.espera = true; luego(ESPERA_MS) { synchronized(this) { e.espera = false; if (abiertos[clave(e.info.from, m)] === e) vuelca(e) } } }
@@ -197,7 +207,15 @@ class TrozosBt(
         if (e.hay.nextClearBit(0) < tope && now() - e.huecosAt > HUECOS_MS) { e.huecosAt = now(); nack(e.link, e.m, rangos(e.hay, tope, false)) }
     }
     private fun termina(e: Envio) {
-        clave(e.info.from, e.m).let { abiertos.remove(it); hechos[it] = e }; acota(hechos, 200)
+        val de = clave(e.info.from, e.m)
+        if (e.sellado && !try { integro(e.m, e.info.from, "${e.a}|${e.n}", e.n) } catch (x: Throwable) { false }) {
+            abiertos.remove(de); mirados.remove("$de|${e.a}|${e.n}")
+            val v = malos.remove(de)?.takeIf { now() - it.second < MALOS_MS }?.first ?: 0; malos[de] = Pair(v + 1, now()); acota(malos, 200)
+            log("WARN", "${e.m} de ${e.info.from}: lo que llegó no es lo que mandó; se quita y se vuelve a pedir (${v + 1})")
+            e.links.forEach { nack(it, e.m, if (e.n <= 1) "0" else "0-${e.n - 1}") }
+            return // sin confirmar
+        }
+        abiertos.remove(de); malos.remove(de); hechos[de] = e; acota(hechos, 200)
         log("INFO", "llega entero por Bluetooth sin la app: ${e.m} de ${e.info.from} (${e.n} trozos)")
         final(e.link, e.m, e.n, e.info)
     }

@@ -120,6 +120,7 @@ export function _setupBackButton() {
         var ador = document.getElementById('nexo-adornos'); if (ador) { ador.remove(); return true; } // D-22: selector de adornos, encima de Perfil
         var cprof = document.getElementById('nexo-contact-profile'); // #dueño 05-11: la ficha del contacto se cierra por gesto/atrás (se le quitó el botón), como el resto
         if (cprof) { cprof.remove(); return true; }
+        var fmed = document.getElementById('nexo-firma-caja'); if (fmed && fmed.__nexoBack) { fmed.__nexoBack(); return true; } // medir la firma: encima de Ajustes
         var settings = document.getElementById('nexo-settings-sheet');
         if (settings && typeof settings.__nexoSecBack === 'function' && settings.__nexoSecBack()) return true; // 3142: desde una sección vuelve a la lista de Ajustes
         // 3218: desde la lista de Ajustes vuelve a donde estabas: a Contactos si se abrió con la ruedita de la cabecera, a Perfil si

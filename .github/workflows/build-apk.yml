@@ -267,7 +267,7 @@ jobs:
   build:
     needs: [sello, tests]
     # H1: compila si las pruebas pasaron aquí, o si se saltaron porque el mismo árbol ya salió verde en la revisión de rev/*
-    if: ${{ !cancelled() && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
+    if: ${{ github.ref == 'refs/heads/NEXOCHAT' && !cancelled() && needs.sello.result == 'success' && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && needs.sello.outputs.pruebas == 'no')) }}
     # 2945: fijado a 24.04 igual que `tests` (ver nota arriba) — restaura el entorno con el que se armó la 2943.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -275,7 +275,7 @@ jobs:
     permissions:
       contents: write
 
-    steps:
+    steps: &pasos_build
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -488,3 +488,15 @@ jobs:
           name: ${{ env.AAB_FILE }}
           path: ${{ env.AAB_FILE }}
           retention-days: 30
+
+  # 23-12 (dueño: «que organices el trabajo para tratar de ahorrar tiempo»): fuera de NEXOCHAT la APK se compila A LA VEZ que las pruebas (antes
+  # esperaba a que acabaran: ~4 min más por revisión). Mismos pasos que `build`; no publica nada (sin permiso de escritura) y la revisión solo
+  # sale verde si las pruebas Y esta compilación salen verdes.
+  build_rev:
+    needs: sello
+    if: ${{ github.ref != 'refs/heads/NEXOCHAT' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps: *pasos_build

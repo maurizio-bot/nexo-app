@@ -515,7 +515,7 @@ class NetBg(
                 val c = byNx[x.nx] ?: continue // aún no es contacto por internet (sin clave de pareja): espera
                 try {
                     val body = JSONObject().put("t", now).put("w", 0).put("p", x.p).put("n", x.id)
-                    val tok = x.mine.ifEmpty { outbox.myToken } // SEG-1: mi boleto para ESE contacto; si no lo hay, el general
+                    val tok = if (c.gm) "" else x.mine.ifEmpty { outbox.myToken } // F-84b: a un miembro que no es contacto, ninguno (como la app). SEG-1: mi boleto para ESE contacto; si no lo hay, el general
                     if (tok.isNotEmpty()) body.put("f", tok) // como la app (2967): el sobre de un mensaje nuevo lleva mi token del toque
                     var ev = sealedEvent(c, body, TTL_MSG_S)
                     if (ev.optString("content").length > MAX_CONTENT && tok.isNotEmpty()) { body.remove("f"); ev = sealedEvent(c, body, TTL_MSG_S) }
@@ -797,7 +797,7 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
         run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
@@ -819,11 +819,8 @@ class NetBg(
         if (!ack.isNullOrEmpty()) publishBlockAck(c, ack, fr!!)
         // Fase 1b (29-11, contrato B.4.3 / F8): un sobre puede traer VARIOS paquetes juntos (pp: textos y confirmaciones al mismo
         // contacto). Antes se leía UN id por sobre: con la app dormida, de los juntados solo el primero habría dado aviso y ✓✓.
+        acuses(c.nx, o)
         for ((np, part) in partsOf(o).withIndex()) {
-            // 3268: ¿es la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver)
-            if (outbox.size() > 0) NetOutbox.receiptOf(part.optString("p"))?.let { mid ->
-                if (outbox.confirmed(c.nx, mid)) { log("Bandeja de salida: $mid confirmado por ${c.nx} (✓✓)"); outboxChanged() }
-            }
             part.optString("cs").takeIf { CS_RE.matches(it) }?.let { cs -> ccHook?.let { h -> try { h(c.nx, cs) } catch (e: Throwable) {} } }
             val n = part.optString("n")
             val ce = part.optString("ce")
@@ -838,6 +835,9 @@ class NetBg(
             confirma[np]?.let { publishDeliveryAck(c, it) }; onParte?.invoke(c.nx, part.optString("p")) // D-8b: después de su aviso y su ✓✓
         }
     }
+
+    // 3268: ¿trae la confirmación (✓✓ o leído) de algo de la bandeja de salida? Ya llegó: se deja de insistir (la app lo marca al volver). F-84b: también de un miembro
+    private fun acuses(nx: String, o: JSONObject) { if (outbox.size() > 0) partsOf(o).forEach { NetOutbox.receiptOf(it.optString("p"))?.let { mid -> if (outbox.confirmed(nx, mid)) { log("Bandeja de salida: $mid confirmado por $nx (✓✓)"); outboxChanged() } } } }
 
     // 07-12: un sobre de un grupo mío (NetBgGrp): no se abre (el nativo no tiene la llave); queda para la app y avisa en el grupo
     // SEG-5 (07-12): aviso con grupo y remitente solo si la firma de la etiqueta cuadra (NetBgGrp.signed); si no, genérico (PORQUÉ allí)

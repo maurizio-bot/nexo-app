@@ -60,6 +60,7 @@ class SinAppVidaTest {
         override fun store(link: String, json: String) = true
         override fun notify(info: BgInbox.Info, only: Boolean) {}
         override fun callEnded(from: String, offer: String) {}
+        override fun intact(msgId: String, from: String, marca: String, n: Int) = true
         override fun kxCard(): String? = null
         override fun ackSign(from: String, fields: String): String? = "firma($fields)"
         override fun log(level: String, msg: String) {}

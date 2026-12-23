@@ -1129,9 +1129,26 @@ class NativePhone {
     const mid = o.msgId || o.m, from = String(o.from || o.fr || '').toLowerCase();
     if (!mid || !/^nx[0-9a-z]{8}$/.test(from)) return null;
     const exp = nodeCrypto.createHmac('sha256', k).update('nexo-ack|msg|' + mid + '|' + from + '|' + me).digest().subarray(0, 12).toString('base64');
-    const ok = typeof o.sl === 'string' && o.sl === exp;
+    const ok = typeof o.sl === 'string' && o.sl === exp && this._selloMarcas(o, from, me, k);
     if (!ok) { this.stats.sealRejected = (this.stats.sealRejected || 0) + 1; this._remLog('WARN', 'BG', 'Mensaje que dice ser de ' + from + ' sin su sello de pareja: descartado'); }
     return ok;
+  }
+  // Kotlin SelloMarcas.vale: el segundo sello (s2). Solo si el Kotlin lo comprueba (se lee de él, como lanGuarda)
+  _selloMarcas(o, from, me, k) {
+    if (NativePhone._s2 === undefined) NativePhone._s2 = /&& SelloMarcas\.vale\(/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
+    if (!NativePhone._s2) return true;
+    const d = (this.ackDesde && this.ackDesde.get(from)) || 0, id = String(o.msgId || o.m), uno = (v) => (Number(v) === 1 ? 1 : 0), low = (v) => String(v || '').trim().toLowerCase();
+    if (o.type === 'chat') { const q = low(o.payload && o.payload.senderNexoId); if ((o.v || 1) !== 1 || (q && q !== from)) return false; }
+    if (!o.s2) {
+      if (!o.msgId && /^H/.test(o.a || '')) return false;
+      if (!d) return true;
+      if (/^g?cs[0-9a-f]{12}$/.test(id) || /^nexo_/.test(o.type || '') || uno(o.cl) || uno(o.cv) || o.ce || o.cs) return false;
+      const h = /^[A-Za-z]{2,6}_?(\d{13})/.exec(id), b = h ? null : /^(?:cc|gsn)([0-9a-z]{8})|^(?:avb|gvb|stm).*([0-9a-z]{8})$/.exec(id), t = h ? Number(h[1]) : b ? parseInt(b[1] || b[2], 36) : null;
+      return t === null || t < d;
+    }
+    const m = o.type === 'chat' && !!o.msgId, huella = m ? nodeCrypto.createHash('sha256').update(String((o.payload && o.payload.text) || '')).digest('hex') : String(o.a || '').split('n')[0];
+    const f = ['msg2', m ? 'm' : (o.t || '') + (o.type || ''), m ? o.msgId : o.m || '', from, me, low(m ? o.to : o.dt), uno(o.q), uno(o.cl), uno(o.cv), o.ce || '', o.g || '', o.cs || '', o.tp || '', huella].join('|');
+    return o.s2 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
   }
   // F-65 (Kotlin frozenKeep/frozenDeliver, por Wi-Fi): se guarda ANTES de la ✓✓ solo si el Kotlin lo hace (se lee de él: sin eso, el gemelo
   // probaría un nativo que no existe). Vuelve a la app al estar a la vista o al abrirse otra vez (load).
@@ -1149,15 +1166,26 @@ class NativePhone {
       const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
       const bg = lee('PluginBackground.kt'), tr = lee('PluginTrozos.kt');
       const dormida = /^\s*trozoDormida\(link, /m.test(bg) && /trozosAlVolver\(\)/.test(bg);
-      NativePhone._trozos = { cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
+      NativePhone._trozos = { integro: (tr.match(/integro = \{ .*buzon\.integro\(/g) || []).length === 2, cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
     }
     return NativePhone._trozos;
+  }
+  // Kotlin BgInbox.integro + SelloMarcas.entero
+  _integro(m, a, n, info) {
+    const de = (x) => { if (!parece(x.c)) return null; const o = JSON.parse(x.c); return o.m === m && (o.a || '') === a && o.n === n ? o : null; };
+    const l = []; this.bgInbox.forEach((x) => { const o = de(x); if (o && !l[o.i]) l[o.i] = o; });
+    const from = String(info.from).toLowerCase(), k = this.ackKeys && this.ackKeys.get(from), p = l[0], d = l.map((o) => o.d).join('');
+    const f = p && ['msg3', p.t, m, from, String(this.advertisingId || '').toLowerCase(), a.split('n')[0], d.length, nodeCrypto.createHash('sha256').update(d).digest('hex')].join('|');
+    const bien = !!k && !!p && !('ro' in p) && l.every((o) => o.t === p.t) && p.s3 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
+    if (!bien) { this.stats.trozosQuitados = (this.stats.trozosQuitados || 0) + 1; this.bgInbox = this.bgInbox.filter((x) => !de(x)); }
+    return bien;
   }
   _trozosBt() {
     const lan = (l) => (/^lan:/.test(l) ? l.slice(4) : '');
     return new TrozosBt({
       guarda: (l, tr) => { this.bgInbox = this.bgInbox || []; tr.forEach((c) => this.bgInbox.push({ d: l, c, t: Date.now() })); },
       guardados: (m) => (this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === m),
+      integro: NativePhone.trozosSinApp().integro ? (m, a, n, info) => this._integro(m, a, n, info) : null,
       manda: (l, j) => { if (lan(l)) this._lanManda(lan(l), j); else this._sendChunkedOrSingle(norm(l), j); },
       entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); this._avisoLargo(info, {}); },
     });
@@ -1812,6 +1840,12 @@ class NativePhone {
     return ridToken(this.ridKey, Math.floor(Date.now() / 1000 / this.ridEpochS));
   }
 
+  // F-30: baja el grupo de Wi-Fi Direct preparado (si lo hay) y lo devuelve; montado = ya estaba listo
+  _wdPrepOff() {
+    const p = this.wdPrep; if (!p) return null;
+    this.wdPrep = null; clearTimeout(p.t);
+    return Object.assign(p, { montado: this.radio.wdGroups.delete(p.ssid) });
+  }
   _resolveMac(raw) {
     const t = classify(raw);
     if (t === 'nxid') {
@@ -2067,7 +2101,7 @@ class NativePhone {
       // opts.wdNoPerm: sin permiso (la 2711 no declaraba NEARBY_WIFI_DEVICES: Android 13+ lo deniega sin preguntar)
       // 3012: opts.wifiOff = Wi-Fi apagado (Android contesta «ocupado» (2) al montar el grupo o al unirse: diagnósticos del dueño 08 y 10-11);
       // opts.wdBusy = el grupo no se puede montar aunque el Wi-Fi esté encendido (tras los reintentos del nativo)
-      wifiDirectStatus: wrap('wifiDirectStatus', (c) => c.resolve({ supported: !!self.opts.wifiDirect, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff })),
+      wifiDirectStatus: wrap('wifiDirectStatus', (c) => c.resolve({ supported: !!self.opts.wifiDirect, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff, apMhz: 5180 })),
       requestWifiDirectPermission: wrap('requestWifiDirectPermission', (c) => { self.stats.wdPermAsked = (self.stats.wdPermAsked || 0) + 1; c.resolve({ granted: !self.opts.wdNoPerm }); }),
       wifiDirectHost: wrap('wifiDirectHost', function montar(c, a, tarde) {
         if (!self.opts.wifiDirect || self.opts.wdNoPerm) return c.reject('Wi-Fi Direct no disponible', 'WD_UNAVAILABLE');
@@ -2080,12 +2114,32 @@ class NativePhone {
         // 1 = P2P_UNSUPPORTED, 2 = BUSY. opts.wdGroupErr = ese código; el nativo real reintenta ~5 s y devuelve «(código; estado)» con code WD_GROUP
         if (typeof self.opts.wdGroupErr === 'number') { self.stats.wdGroupErrs = (self.stats.wdGroupErrs || 0) + 1; return setTimeout(() => c.reject('No se pudo crear el grupo (' + self.opts.wdGroupErr + '; Wi-Fi encendido, Wi-Fi Direct ' + (self.opts.wdGroupErr === 1 ? 'sin canal' : 'inactivo') + ', grupo ninguno, app en primer plano)', 'WD_GROUP'), self.opts.wdGroupErrMs || 1500); }
         const rnd = (n) => Array.from({ length: n }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
-        const ssid = 'DIRECT-' + rnd(2) + '-NEXO', pass = rnd(16), port = 40000 + Math.floor(Math.random() * 20000);
+        const prep = self._wdPrepOff(), usa = !!(prep && prep.montado && a.nx && prep.nx === String(a.nx).toLowerCase()); // F-30: el preparado para ese contacto se usa; el de otro se baja
+        const ssid = usa ? prep.ssid : 'DIRECT-' + rnd(2) + '-NEXO', pass = usa ? prep.pass : rnd(16), port = 40000 + Math.floor(Math.random() * 20000);
         self.radio.wdGroups = self.radio.wdGroups || new Map();
         self.radio.wdGroups.set(ssid, { host: self, pass, port, id: a.transferId, bigToken: a.bigToken || null, token: a.token || null, size: a.size || 0 });
         self.stats.wdGroups = (self.stats.wdGroups || 0) + 1;
-        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: 1500, attempts: 1, reasons: '', apStart: 5180 }), 1500); // 3258: como el nativo
+        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: usa ? 20 : 1500, listo: usa, attempts: 1, reasons: '', apStart: 5180, groupMhz: 5180 }), usa ? 20 : 1500); // 3258: como el nativo
         setTimeout(() => { if (self.radio.wdGroups.get(ssid)) { self.radio.wdGroups.delete(ssid); if (a.bigToken) self.emit('onBigDone', { id: a.transferId, dir: 'in', ok: false, error: 'Accept timed out' }); else self.emit('onWifiDirectReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 90000);
+      }),
+      // F-30: el grupo preparado (Kotlin wifiDirectPrepareImpl): para UN contacto, sin puerto ni transferencia hasta la oferta; se baja con off o al vencer.
+      // opts.sinPreparar = build anterior; opts.wdAp = MHz del Wi-Fi normal conectado (no se monta encima)
+      wifiDirectPrepare: wrap('wifiDirectPrepare', (c, a) => {
+        const G = self.radio.wdGroups = self.radio.wdGroups || new Map(), p = self.wdPrep, nx = String(a.nx || '').toLowerCase();
+        if (a.off) { if (p && p.nx === nx) self._wdPrepOff(); return c.resolve({}); }
+        if (self.opts.sinPreparar) return c.reject('"NexoBLE.wifiDirectPrepare()" is not implemented on android', 'UNIMPLEMENTED');
+        if (!nx || !self.opts.wifiDirect || self.opts.wdNoPerm) return c.reject('Wi-Fi Direct no disponible', 'WD_UNAVAILABLE');
+        if (self.opts.wifiOff) return c.reject('Wi-Fi apagado', 'WD_WIFI_OFF');
+        if (self.opts.wdAp) return c.reject('con Wi-Fi normal', 'WD_AP');
+        if (p || Array.from(G.values()).some((g) => g.host === self)) return c.reject('Wi-Fi Direct ocupado', 'WD_BUSY');
+        const n = self.wdPrep = { nx, ssid: 'DIRECT-' + Math.random().toString(36).slice(2, 4) + '-NEXO', pass: Math.random().toString(36).slice(2).padEnd(16, 'x'), t: null };
+        setTimeout(() => {
+          if (self.wdPrep !== n) return c.reject('soltado', 'WD_BUSY');
+          G.set(n.ssid, { host: self, pass: n.pass, port: 0, id: null, prep: true });
+          self.stats.wdPreps = (self.stats.wdPreps || 0) + 1;
+          n.t = setTimeout(() => { if (self.wdPrep === n) self._wdPrepOff(); }, a.ttl || 45000);
+          c.resolve({ ttl: a.ttl || 45000, groupMs: 1500 });
+        }, 1500);
       }),
       // 3287: como el nativo: cerrar el socket que esperaba hace que la espera termine con error (y se baja el grupo)
       wifiDirectCancel: wrap('wifiDirectCancel', (c, a) => {
@@ -2103,6 +2157,7 @@ class NativePhone {
       }),
       wifiDirectSend: wrap('wifiDirectSend', (c, a) => {
         if (!self.opts.wifiDirect || self.opts.wdNoPerm) return c.reject('Wi-Fi Direct no disponible', 'WD_UNAVAILABLE');
+        self._wdPrepOff(); // F-30: unirse al grupo de otro baja el propio preparado
         if (self.opts.wifiOff) return c.reject('No se pudo conectar (2)', 'WD_CONNECT');
         const g = self.radio.wdGroups && self.radio.wdGroups.get(a.ssid);
         const data = String(a.data || '');
@@ -2656,7 +2711,7 @@ class NativePhone {
           const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(y.bt && !y.chunks && x.p && (x.ev || !x.ck))); if (old && !old.chunks && x.ck) miss.push(x.id);
           if (old && btDe(x)) old.bt = true;
           if (old) { if (old.chunks) nFiles++; return old; }
-          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
+          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', mf: x.mf || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
           if (btDe(x)) { it.bt = true; it.holdUntil = Date.now() + 20000; }
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
@@ -2727,7 +2782,7 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita

@@ -59,7 +59,7 @@ function decideSim(d) {
       }
       continue;
     }
-    if (/^tests\/sim\/(package(-lock)?\.json|build\.sh)$/.test(f)) return { reusa: false, porque: f };
+    if (/^tests\/sim\/(package(-lock)?\.json|build\.sh|ci_partes\.js(on)?)$/.test(f)) return { reusa: false, porque: f };
     if (/^tests\/sim\//.test(f)) { if (cerr.has(f)) return { reusa: false, porque: f + ' (lo usa esta parte)' }; continue; }
     if (/^src\/.*\.js$/.test(f)) { src.push(f); continue; }
     return { reusa: false, porque: f + ' (no se sabe a quién toca)' };
