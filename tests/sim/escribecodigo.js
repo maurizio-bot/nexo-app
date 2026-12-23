@@ -32,7 +32,7 @@
 //     de un guardián, mismo final en cualquier orden; L41 un registro aceptado con la versión anterior también sabe quién dejó de ser guardián;
 //     L42 la copia repartida lleva la lista de los guardianes de ahora (cuenta nueva, guardián añadido, cuenta de antes); L43 sin leer aún mi llave no se
 //     reparte una copia sin lista; L44 conocer la llave de un guardián no abre otra época (los trozos no se juntarían); L45 ni a medio rehacer los pedazos; L46 el
-//     único guardián, dado por perdido, vuelve y recibe la copia.
+//     único guardián, dado por perdido, vuelve y recibe la copia; L47 la copia que tuvo que salir sin lista se cambia en cuanto se lee mi llave.
 // Uso: node escribecodigo.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -252,6 +252,8 @@ async function persona(nx) {
     { const o = nuevo({ n: 2, t: 2, mirror: 3 }); o.con(G); o.con(G2); const a = await o.vuelta(), quieto = await o.vuelta(); o.con(G3); const b = await o.vuelta(); delete o.f.state.gs; const c = await o.vuelta(); info.L42 = { a, quieto, b, c };
       ok.L42_la_copia_lleva_la_lista_de_ahora = todos(a, 2, L(G, G2)) && !quieto.length && todos(b, 3, L(G, G2, G3)) && todos(c, 3, L(G, G2, G3)); }
     { const o = nuevo(null, false); [G, G2, G3, H].forEach((p) => o.con(p)); const a = await o.vuelta(); o.f.ent.signer = o.firma; const b = await o.vuelta(); o.f.ent.signer = { ik: D.pk, sk: null, sign: async () => null }; delete o.f.state.accHash; o.f.state.backupAt = 1; const c = await o.vuelta(); info.L43 = { a, b, c }; ok.L43_sin_mi_llave_no_reparte_sin_lista = !a.length && todos(b, 4, L(G, G2, G3, H)) && !c.length; }
+    { const o = nuevo(); [G, G2, G3, H].forEach((p) => o.con(p)); await o.vuelta(); const f = o.f; f.ent.signer = { ik: D.pk, sk: null, sign: async () => null }; await f._resplit(f._eligible(), 'prueba'); const a = await o.vuelta(); salto = 11 * 60000; const b = await o.vuelta(); f.ent.signer = o.firma; const c = await o.vuelta(), d = await o.vuelta(); f.ent.signer = { ik: D.pk, sk: null, sign: async () => null }; await f._resplit(f._eligible(), 'otra'); const e = await o.vuelta(); salto = 0;
+      info.L47 = [a.length, b, c, d.length, e.length]; ok.L47_la_que_sale_sin_lista_se_cambia = !a.length && todos(b, 4, 'NINGUNA') && todos(c, 4, L(G, G2, G3, H)) && !d.length && !e.length; }
     { const o = nuevo(); [G, G2, G3, H].forEach((p) => o.con(p, true)); await o.vuelta(); const ep = o.f.state.ep; let n = 0; for (const p of [G, G2, G3, H]) { o.llaves[p.nx] = { ik: p.pk, sk: p.pk }; n += (await o.vuelta()).length; } info.L44 = [ep, o.f.state.ep, n]; ok.L44_llegar_su_llave_no_cambia_la_copia = info.L44.join() === '1,1,0'; }
     { const o = nuevo(); o.con(G); o.con(G2); await o.vuelta(); o.cs[1].pendingKey = 'x'; const d = await o.vuelta(); info.L45 = [o.f.state.ep, d.length, !!o.f.state.redo]; ok.L45_a_medio_rehacer_no_toca_la_copia = info.L45.join() === '1,0,true'; }
     { const o = nuevo({ n: 1, t: 1 }); o.con(G); await o.vuelta(); const nd = o.f.state.nodes[G.nx]; nd.lastProof = nd.assignedAt = Date.now() - 8 * DIA; o.cerca = false; await o.vuelta(); const perdido = nd.lost; await o.vuelta(); o.cerca = true; const d = await o.vuelta(); info.L46 = [perdido, d, o.f.state.nodes[G.nx] && !!o.f.state.nodes[G.nx].lost]; ok.L46_el_unico_guardian_vuelve = perdido === true && todos(d, 1, G.nx) && info.L46[2] === false; } }
