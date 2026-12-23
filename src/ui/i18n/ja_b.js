@@ -785,4 +785,13 @@ export default {
   nav_titulo: "メリークリスマス、そして良いお年を！",
   nav_texto: "Nexbeatが、大切な人たちとのつながりを支えられますように。",
   nav_ok: "ありがとう！",
+  ad_titulo: "クリスマスの飾り",
+  ad_sub: "連絡先にはあなたの写真の上に表示されます。1月7日に自動で消えます。",
+  ad_gorro: "帽子",
+  ad_reno: "トナカイ",
+  ad_copos: "雪の結晶",
+  ad_barba_v: "緑のひげ",
+  ad_barba_b: "白いひげ",
+  ad_nada: "なし",
+  ad_listo: "完了",
 };

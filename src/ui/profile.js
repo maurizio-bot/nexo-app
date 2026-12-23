@@ -16,6 +16,7 @@ import { myProfile, setMyProfile } from './profile_data.js';
 import { getContactProfile, profileShareResend } from './profile_share.js';
 import { getCommonContacts, psiEnsure } from './psi.js'; // #dueño 04-11 paso 3: contactos en común (PSI)
 import { _getBLEContacts, _normId, _getGradientForUUID, _getInitials } from './ble_helpers.js';
+import { ponerBotonAdorno } from './adorno_ui.js'; // D-22: «+» sobre mi foto en Navidad
 import { personAvatar, personAvatarHtml, paintPersonAvatars } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, makeWallpaper } from './wallpaper.js';
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
@@ -65,7 +66,7 @@ function _openProfileSheet() {
   sheet.innerHTML = '<div class="nx-profile-in">' +
     '<div style="display:flex;align-items:center;justify-content:space-between;margin:4px 0 14px;">' +
     '<div class="nx-page-title">' + t('prof_title', 'Perfil') + '</div><button id="nexo-profile-close" class="nx-btn" style="width:auto;margin:0;padding:9px 16px;">' + t('close') + '</button></div>' +
-    '<div class="nx-card nx-id-card"><div class="nx-av" id="nexo-profile-av" role="button" title="' + t('prof_change_photo', 'Cambiar foto') + '" style="cursor:pointer;"></div><div style="flex:1;min-width:0;"><div class="nx-idtxt">' + t('prof_my_id', 'Mi Nexbeat ID') + '</div><b id="nexo-profile-id"></b>' +
+    '<div class="nx-card nx-id-card"><div class="nx-av-caja"><div class="nx-av" id="nexo-profile-av" role="button" title="' + t('prof_change_photo', 'Cambiar foto') + '" style="cursor:pointer;"></div></div><div style="flex:1;min-width:0;"><div class="nx-idtxt">' + t('prof_my_id', 'Mi Nexbeat ID') + '</div><b id="nexo-profile-id"></b>' +
     '<div id="nexo-profile-seen" class="nx-idtxt" style="margin-top:2px;"></div>' +
     '<div><button id="nexo-av-pick" class="nx-link">' + t('prof_change_photo', 'Cambiar foto') + '</button> <button id="nexo-av-clear" class="nx-link" style="display:none;">' + t('prof_remove', 'Quitar') + '</button> <button id="nexo-id-share" class="nx-link">' + t('prof_share_my_id', 'Compartir mi ID') + '</button></div></div></div>' +
     // Ronda 2910 (pedido del dueño): mis datos OPCIONALES (teléfono, correo). Se guardan cifrados; más adelante se podrán
@@ -106,6 +107,7 @@ function _openProfileSheet() {
   var avEl = sheet.querySelector('#nexo-profile-av'), clr = sheet.querySelector('#nexo-av-clear');
   var paintMine = function() { _paintMyCircle(avEl, 'nx-av', myName, bi.localNexoId); clr.style.display = myAvatar() ? '' : 'none'; };
   paintMine();
+  ponerBotonAdorno(avEl.parentNode, function(el) { _paintMyCircle(el, 'nx-av', myName, bi.localNexoId); }, function() { paintMine(); });
   var pick = function() {
     var inp = document.createElement('input');
     inp.type = 'file'; inp.accept = 'image/*'; inp.style.display = 'none';

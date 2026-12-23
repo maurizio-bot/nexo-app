@@ -510,7 +510,7 @@ export class BleAckSystem {
     var nx = _normId(dst || this._resolveNexoId(deviceId));
     var cs = (this.ble && typeof this.ble.getBLEContacts === 'function') ? this.ble.getBLEContacts() : [];
     for (var i = 0; i < cs.length; i++) if (_normId(cs[i].nexoId || cs[i].deviceUUID) === nx) return cs[i];
-    return null;
+    return (this.ble && typeof this.ble.miembroDe === 'function' && this.ble.miembroDe(nx)) || null; // F-84: miembro de un grupo que no es contacto
   }
   // 'ok' | 'hold' (clave distinta de la del contacto: retener hasta que el usuario decida) | 'drop'
   // (protocolo 1 de quien ya usa el 2)

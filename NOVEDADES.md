@@ -14,28 +14,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
-- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
+- En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
+- En un grupo, tus mensajes llegan también a miembros que no son tus contactos, y los suyos a ti, cifrados.
+- Lo que te escribe en privado alguien fuera de tus contactos pasa primero por Solicitudes.
+- Adornos de Navidad para tu foto: tócalos con el + de tu perfil. Se quitan solos el 7 de enero.
 </es-419>
 <it-IT>
-- Quando invii un file con Wi-Fi Direct, se l'altro telefono non riesce a prepararlo lo dice e il file continua per un'altra via, invece di restare in attesa senza motivo.
-- Quando un messaggio passa per telefoni vicini, si insiste meno con chi non risponde e il suo turno va a un altro.
+- Su un Wi-Fi senza internet, i messaggi continuano con i tuoi dati mobili; quando internet torna, l'app riprende il Wi-Fi.
+- In un gruppo i tuoi messaggi arrivano anche a membri che non sono tuoi contatti, e i loro a te, cifrati.
+- Ciò che ti scrive in privato chi non è tra i tuoi contatti passa prima dalle Richieste.
+- Decorazioni di Natale per la tua foto: toccale con il + del profilo. Spariscono da sole il 7 gennaio.
 </it-IT>
 <en-US>
-- When you send a file over Wi-Fi Direct, if the other phone can't set it up it says so and the file goes another way, instead of waiting for no reason.
-- When a message travels through nearby phones, one that doesn't answer is retried less and its turn goes to another.
+- On a Wi-Fi with no internet, messages keep coming and going over your mobile data; when internet is back, the app returns to Wi-Fi.
+- In a group, your messages also reach members who aren't your contacts, and theirs reach you, encrypted.
+- What someone outside your contacts sends you privately goes to Requests first.
+- Christmas decorations for your photo: tap the + in your profile. They go away by themselves on January 7.
 </en-US>
 <pt-BR>
-- Ao enviar um arquivo por Wi-Fi Direct, se o outro telefone não conseguir prepará-lo, ele avisa e o arquivo segue por outro caminho, em vez de ficar esperando sem motivo.
-- Quando uma mensagem passa por telefones próximos, insiste-se menos com quem não responde e a vez vai para outro.
+- Em um Wi-Fi sem internet, as mensagens continuam pelos seus dados móveis; quando a internet volta, o app retorna ao Wi-Fi.
+- Em um grupo, suas mensagens também chegam a membros que não são seus contatos, e as deles a você, criptografadas.
+- O que alguém fora dos seus contatos escreve em particular passa primeiro por Solicitações.
+- Enfeites de Natal para sua foto: toque no + do seu perfil. Somem sozinhos em 7 de janeiro.
 </pt-BR>
 <fr-FR>
-- Quand vous envoyez un fichier par Wi-Fi Direct, si l'autre téléphone ne peut pas le préparer, il le dit et le fichier passe par un autre chemin, au lieu d'attendre sans raison.
-- Quand un message passe par des téléphones proches, on insiste moins auprès de celui qui ne répond pas et son tour va à un autre.
+- Sur un Wi-Fi sans internet, les messages continuent par vos données mobiles ; quand internet revient, l'app retourne au Wi-Fi.
+- Dans un groupe, vos messages arrivent aussi aux membres absents de vos contacts, et les leurs à vous, chiffrés.
+- Ce qu'une personne hors de vos contacts vous écrit en privé passe d'abord par les Demandes.
+- Décorations de Noël pour votre photo : touchez le + de votre profil. Elles partent seules le 7 janvier.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3712 (23-12-2026)
+- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
+- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
 
 ### APK 3710 (23-12-2026)
 - Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.

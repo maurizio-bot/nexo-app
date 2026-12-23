@@ -785,4 +785,13 @@ export default {
   nav_titulo: "圣诞快乐，新年快乐！",
   nav_texto: "愿 Nexbeat 帮你与最爱的人保持亲近。",
   nav_ok: "谢谢！",
+  ad_titulo: "圣诞装饰",
+  ad_sub: "联系人会在你的头像上看到它。1月7日会自动消失。",
+  ad_gorro: "圣诞帽",
+  ad_reno: "驯鹿",
+  ad_copos: "雪花",
+  ad_barba_v: "绿胡子",
+  ad_barba_b: "白胡子",
+  ad_nada: "无",
+  ad_listo: "完成",
 };
