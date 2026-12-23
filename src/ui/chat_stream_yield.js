@@ -43,7 +43,7 @@ Y._netStoredRecently = function(idx) {
   var m = this.ackSystem && this.ackSystem._netStored, r = m && m.get(this.msgId);
   return !!(r && r.idx[idx] && Date.now() - r.idx[idx] < NET_STORED_KEEP_MS);
 };
-// F-102 (Ciudad, 23-12): el otro confirmó una PARTE y lo demás, guardado hace rato, no: está despierto y no le llegó (el que recibe solo pide
+// F-111 (Ciudad, 23-12): el otro confirmó una PARTE y lo demás, guardado hace rato, no: está despierto y no le llegó (el que recibe solo pide
 // huecos por debajo del último trozo que tiene; del final no sabe). Esa marca «guardado» se olvida y esos trozos salen otra vez; dos veces como
 // mucho por envío (si no es eso, sigue la espera de siempre: 3353). Sin nada confirmado no cambia: puede estar dormido y lo guardado le espera.
 Y._netAMedias = function() {

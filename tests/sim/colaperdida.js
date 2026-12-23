@@ -1,9 +1,9 @@
-// F-102 (Ciudad, 23-12: 2 de 6 corridas; un adjunto de grupo de 5 y otro de 12 trozos): al otro le llega solo el PRINCIPIO de un texto
+// F-111 (Ciudad, 23-12: 2 de 6 corridas; un adjunto de grupo de 5 y otro de 12 trozos): al otro le llega solo el PRINCIPIO de un texto
 // en trozos y los relés le pierden el resto. El que recibe solo pide huecos por debajo del último trozo que tiene (del final no sabe);
 // el que envía creía «ya guardado en un relé: no reenvío» y esperaba 15 → 30 → 60 → 120 s sin mandar nada: el otro acababa en «Assembly
 // timeout» y el mensaje se quedaba a medias. A y B solo por internet, los dos despiertos; de un texto largo, a B le llega un trozo y los
 // demás se pierden EN VIVO durante 12 s (la copia del relé tampoco se la dan):
-//  T1  le llega a B entero y una sola vez en ≤ 75 s;  T2  A lo da por entregado;  T3  sin vueltas: como mucho 2 copias de cada trozo.
+//  T1  le llega a B entero y una sola vez en ≤ 75 s;  T2  A lo da por entregado;  T3  sin vueltas: como mucho una repetición de cada trozo perdido.
 // Uso: node colaperdida.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -129,7 +129,7 @@ function pickFile(p, name, b) {
   const L = logs.slice(k0);
   r.T3_abortado = L.filter((l) => /Abortado|abort msgId/.test(l) && (!mid || l.indexOf(mid) >= 0)).length;
   r.T3_assembly = L.filter((l) => /Assembly timeout/.test(l)).length;
-  r.perdidos = perdidos.size; r.publicados = pub.size; r.T3_sin_vueltas = pub.size <= 1 + 3 * perdidos.size;
+  r.perdidos = perdidos.size; r.publicados = pub.size; r.T3_sin_vueltas = pub.size <= 1 + 2 * perdidos.size;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = r.en_internet && t1 !== null && r.T1_una_vez === 1 && t2 !== null && r.T2_terminado && !r.T3_abortado && !r.T3_assembly && r.perdidos > 2 && r.T3_sin_vueltas && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';

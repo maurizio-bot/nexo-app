@@ -96,6 +96,23 @@ const { importSrc } = require('./srcmod');
   await new Promise((ok2) => setTimeout(ok2, 1100));
   r.nack_parcial_solo_esos = n2.st._netStoredRecently(0) && n2.st._netStoredRecently(1) && !n2.st._netStoredRecently(2) && !n2.st._netStoredRecently(3);
 
+  // (10) F-111 (Ciudad 23-12): confirmó una PARTE y lo demás, guardado hace rato, no: no le llegó (el que recibe no sabe que falta el final).
+  // Sale otra vez, dos veces como mucho mientras no confirme nada más; si avanza, la cuenta empieza de nuevo.
+  const parte = (over, hace) => {
+    shared = new Map(); const x = make(over); x.st.ackedMask = [true, false, false, false]; x.st.windowStart = 1; x.st._ackAt = Date.now() - (hace || 20000);
+    for (let i = 1; i < 4; i++) x.st._noteNetStored(i);
+    x.retx = 0; x.st._retransmitWindow = () => { x.retx++; };
+    x.pasa = () => { const m = shared.get('msgprueba01'); [1, 2, 3].forEach((i) => { m.idx[i] = Date.now() - 20000; }); x.st._onWindowTimeout(); }; return x;
+  };
+  const p1 = parte(); p1.st._onWindowTimeout(); r.parte_recien_guardada_espera = p1.retx === 0; for (let k = 0; k < 5; k++) p1.pasa(); r.parte_sale_dos_veces = p1.retx === 2;
+  p1.st.ackedMask[1] = true; p1.st.windowStart = 2; p1.pasa(); r.parte_avanza_otra_oportunidad = p1.retx === 3;
+  // contrapruebas: hace rato que no confirma nada (se durmió) o un relé está limitando → la espera de siempre
+  const p2 = parte({}, 4 * 60e3); p2.pasa(); r.parte_dormido_no = p2.retx === 0;
+  const p3 = parte(); p3.st.ble.net.relayLimitedRecently = () => true; p3.pasa(); r.parte_rele_limita_no = p3.retx === 0;
+  // (11) el envío a medias se corta: la vuelta siguiente (flujo nuevo) publica otra vez; si no confirmó nada, sigue «guardado» (3353)
+  const p4 = parte(); p4.st.abort(); r.corte_a_medias_vuelta_nueva_publica = make().st._netWindowStored() === false && make().st._netStoredRecently(1) === false;
+  shared = new Map(); const p5 = make(); for (let i = 0; i < 4; i++) p5.st._noteNetStored(i); p5.st.abort(); r.corte_sin_nada_sigue_guardado = make().st._netWindowStored() === true;
+
   const ok = Object.keys(r).filter((k) => k !== 'prueba').every((k) => r[k] === true);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('REENVIONET ' + JSON.stringify(r));
