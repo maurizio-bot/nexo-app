@@ -229,7 +229,7 @@ class LinkDial {
     for (const nx of [...porNx.keys()].sort()) {
       const oks = porNx.get(nx).filter((l) => l.ok && vivo(l)); if (!oks.length) continue;
       const okAt = Math.min(...oks.map((l) => l.okAt)), mv = this.mem.view(nx, now);
-      if (mv.n > 0 || mv.noService > 0 || mv.frozenCount > 0) { if (now - okAt >= CONF.T_STABLE_MS) this.mem.stable(nx, okAt, now); else this._wakeAt(okAt + CONF.T_STABLE_MS); }
+      if (mv.n > 0 || mv.noService > 0 || mv.frozenCount > 0) { if (now - okAt >= CONF.T_STABLE_MS) this.mem.stable(nx, okAt, now, oks.some((l) => l.role === 'c')); else this._wakeAt(okAt + CONF.T_STABLE_MS); }
     }
     return this._emits(W, now, acts);
   }
