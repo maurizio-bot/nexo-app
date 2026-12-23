@@ -165,7 +165,8 @@ function caso() {
       if (varios && i === textos.length - 2) r.K_repetidos_s = await waitFor(() => chats().length >= textos.length, 60000);
       sendText(A, t); await sleep(varios && i < textos.length - 2 ? 400 : 0);
     }
-    const buz = await waitFor(() => chats().length >= textos.length, 60000 + textos.length * 1500);
+    const ids = () => new Set(chats().map((x) => (/"msgId":"([^"]+)"/.exec(x.c) || [])[1])).size; // mensajes, no paquetes
+    const buz = await waitFor(() => ids() >= textos.length, 60000 + textos.length * 1500);
     radio.block(nA, nB);
     await reabre();
     const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) >= Math.min(50, textos.length), 20000);
@@ -219,7 +220,7 @@ function caso() {
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
     H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
-    K: () => r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
+    K: () => r.K_repetidos_s !== null && r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
     F: () => r.F_retenido && r.F_acepta,
     L: () => r.L_retenido,
     J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,
