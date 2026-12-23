@@ -9,10 +9,10 @@
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` en comando aparte
 - zona.js con src cambiado tarda ~7 min por los reintentos de Maven: en segundo plano. nexo-private: add_repo y clone --depth 1
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F30-22dic, releva 23-12) · sucesora: F31, la abre coordinación · sucesora: F31-22dic, la abre coordinación
-- PRIMERO: F-76b EN VUELO rev/979e998 (run 51203938230, desde 00:03 UTC). Verde: `node tests/sim/subir.js publicar 979e998` (si se niega por permiso, sha a coordinación) y comprobar releases. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
-- F-80 HECHA en claude/f80-sincronia @ 928f2b392 (sale de 979e998), sin CI: falta su línea en NOVEDADES y turno (S va antes). No se da el chat por igual hasta leer el diagnóstico nuevo de los dos teléfonos.
-- SIGUIENTE: F-78 + F-81 (lo leído está en sus filas) → F-82 → D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto. De S: F-69, F-70, F-75b, F-79.
-- Datos: nexo-private diagnosticos/DIAG_22-12_3693_agregar_y_sincronia.md (quinta tanda); se añade con add_repo.
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; `npm ci` en la raíz y en tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Una sola zona.js a la vez. Cola: worktree; `git fetch` en comando aparte antes del push. send_later sí funciona.
+## F (F31-22dic, B en TANDAS; releva 23-12) · sucesora: F32-23dic
+- APK 3697 = F-76b. Tanda 1 (rev/dd2c449) ROJA: S-29 era mía, arreglada; L2CAP, caminos.js y esperas.js las lleva A (S-23dic-b, session_011rdCWU2zNGpxamcXq4PsFA).
+- LISTO claude/f24-mios @ 426ffb325 = F-80 + arreglo S-29 + F-24 + F-21 resto + NOVEDADES. La junta y sube A con lo suyo; si no puede y el turno está libre, súbela tú.
+- PRIMERO: S4 de llamada2cerrada.js y f76_candidatos de callp2p.js (fila F-76b). S4: si es de la app, arreglo con roja en el próximo rev; si es de la prueba, causa con roja fija. No aflojar.
+- LUEGO: _syncHasIt (ble_sync.js) pasa a ✓✓ un archivo en ✓ con solo su huella: mismo defecto que S-29, con roja propia (fila F-80). Después tanda 3: F-23 + D-8b.
+- Contenedor nuevo: npm ci en raíz y tests/sim; una zona.js a la vez; con src cambiado tarda 4–5 min más por Gradle sin red (429): en segundo plano. Cola en worktree; `git fetch` aparte antes del push.
 - Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
