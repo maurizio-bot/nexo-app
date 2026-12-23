@@ -76,7 +76,7 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.A = a1; r.B = b1;
   const dd = (i) => { const d = new Date(Number(i.slice(4, 17))); return ('0' + d.getUTCDate()).slice(-2) + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); };
   const D = (dias) => dd('msg_' + (hoy - dias * DAY + 3600000));
-  r.D1 = a1.includes('3 borrados en este teléfono (' + D(3) + ' ×2, ' + D(4) + ' ×1)') && a1.includes('6 texto que escribió el otro y ya no tiene (' + D(2) + ' ×1, ' + D(5) + ' ×3, ' + D(6) + ' ×2)')
+  r.D1 = a1.includes('3 borrados en este teléfono (' + D(3) + ' ×2, ' + D(4) + ' ×1 UTC)') && a1.includes('6 texto que escribió el otro y ya no tiene (' + D(2) + ' ×1, ' + D(5) + ' ×3, ' + D(6) + ' ×2 UTC)')
     && /1 foto mío.*el archivo ya no está/.test(a1) && /1 texto mío.*eliminado para todos/.test(a1);
   r.D2 = /1 texto mío sin ✓✓ aquí \(failed\)/.test(b1) && cambios.B.join() === fallido + ':delivered' && /1 lo recibí en esta sesión y no está guardado/.test(b1) && /\d+ no est(á|án) en este teléfono/.test(b1);
   const hs = (t) => new Set((t.match(/\b[0-9a-f]{8}\b/g) || []));
@@ -88,12 +88,13 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   const f2 = falt(linea(NA)); r.D4_datos = [f1, f2];
   // D6 (lectura en frío 23-12): lo mío «failed» no es «suyo que me falta»; una comparación a medias (ningún día entero) no borra la
   // explicación; la misma explicación no se repite en el registro en cada vuelta; la línea dice su día y caduca
-  const nDif = logs.filter((l) => l.includes('[SYNC] ' + NB + ': aquí ')).length, antes = linea(NB);
+  const cuenta = () => logs.filter((l) => l.includes('[SYNC] ' + NB + ': aquí ')).length, n0 = cuenta(); await vuelta(); await vuelta();
+  const nDif = cuenta() - n0, antes = linea(NB);
   const Sx = await sides.A._syncSummary(NB, 0, null, 2);
   sides.A._syncApply(DEVB, NB, Sx, [], {});
   const media = linea(NB), rn = Date.now; Date.now = () => rn() + 4 * DAY;
   r.D6_datos = [f1, nDif, media === antes, linea(NB)];
-  r.D6 = f1 === 11 && nDif <= 2 && media === antes && /≠ \d\d-\d\d \d\d:\d\d /.test(antes) && /UTC/.test(antes) && !/≠/.test(r.D6_datos[3]);
+  r.D6 = f1 === 11 && nDif <= 1 && media === antes && /≠ \d\d-\d\d \d\d:\d\d /.test(antes) && /UTC/.test(antes) && !/≠/.test(r.D6_datos[3]);
   Date.now = rn;
   r.D4 = f1 > 0 && f2 === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
   // iguales: B recupera lo que le falta y las marcas de A ya no cuentan de más

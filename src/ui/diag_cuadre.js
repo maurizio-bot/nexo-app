@@ -10,7 +10,7 @@
  * reinicio de la app); lo abierto de otros días se arrastra hasta OPEN_DAYS.
  */
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): tiempos y causas por etapa de cada archivo
-var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5, WF_MAX = 500, DIF_MAX = 20;
+var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5, WF_MAX = 500, DIF_MAX = 20, DIF_MS = 3 * 86400000;
 var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
 var FX_MAX = 15, FX_STUCK_MS = 10 * 60 * 1000, _ctx = { nxOf: null, via: null };
 /** diag_state da cómo saber a quién va un id y por dónde se llega ahora a un contacto (sin importar ble_interface aquí). */
@@ -146,6 +146,12 @@ export function cuadreDif(nx, lineas) {
   _save();
 }
 
+// (con su día: quien solo contesta la comparación no se entera de que ya quedaron iguales; caduca a los 3 días)
+function _difLineas(d, now) {
+  if (!d || now - d.at > DIF_MS) return '';
+  var f = _dayKey(d.at).split('-');
+  return d.l.map(function(l) { return '\n     ≠ ' + f[2] + '-' + f[1] + ' ' + _hhmm(d.at) + ' ' + l; }).join('');
+}
 function _s1(ms) { return String(Math.round(ms / 100) / 10).replace('.', ','); }
 var _VIA = { bluetooth: 'BT', jump: 'puente BT', wifi: 'Wi-Fi', 'wifi-direct': 'WD', internet: 'internet', gw: 'puente internet', none: 'sin camino', '?': '?' };
 function _vias(r) {
@@ -179,7 +185,7 @@ export function cuadreLines(name) {
     if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
     if (r.old) x.push('viejos recuperados ' + r.old + ' (de hace días; sin alarma)'); // i18n-ok: texto del diagnóstico
     if (r.want) x.push('me faltaban ' + r.want + ' (no se piden: los manda quien los escribió)'); // i18n-ok: texto del diagnóstico
-    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') + (s.dif && s.dif[nx] ? s.dif[nx].l.map(function(l) { return '\n     ≠ ' + _hhmm(s.dif[nx].at) + ' ' + l; }).join('') : '') }; // i18n-ok: F-80
+    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') + _difLineas(s.dif && s.dif[nx], now) };
   }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
   return { lines: lines, bad: bad };
 }

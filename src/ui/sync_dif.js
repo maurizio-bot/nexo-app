@@ -63,7 +63,7 @@ function _lado(g) {
   var n = 0, x = Object.keys(g).sort(function(a, b) { return g[b].n - g[a].n; }).map(function(k) {
     var e = g[k], ds = Object.keys(e.d).map(Number).sort(function(a, b) { return b - a; });
     n += e.n;
-    return e.n + ' ' + k + ' (' + ds.slice(0, DIAS_MAX).map(function(d) { return _dia(d * 86400000) + ' ×' + e.d[d]; }).join(', ') + (ds.length > DIAS_MAX ? ' y ' + (ds.length - DIAS_MAX) + ' día(s) más' : '') + ') [' + e.f.slice(0, FPS_MAX).join(' ') + (e.f.length > FPS_MAX ? ' …' : '') + ']'; // i18n-ok: texto del diagnóstico
+    return e.n + ' ' + k + ' (' + ds.slice(0, DIAS_MAX).map(function(d) { return _dia(d * 86400000) + ' ×' + e.d[d]; }).join(', ') + (ds.length > DIAS_MAX ? ' y ' + (ds.length - DIAS_MAX) + ' día(s) más' : '') + ' UTC) [' + e.f.slice(0, FPS_MAX).join(' ') + (e.f.length > FPS_MAX ? ' …' : '') + ']'; // i18n-ok: texto del diagnóstico
   });
   return { n: n, t: x.join('; ') };
 }

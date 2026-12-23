@@ -396,6 +396,8 @@ export const ackSync = {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
     // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
     var flyFps = {}, faltan = 0, faltanFps = []; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
+    // F-80: ni lo mío guardado aquí que no entra en la comparación (fallido, pendiente) ni lo oculto: no es «suyo que me falta»
+    if (dayList.length) (S.raw || []).forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id && ((m._own === true && !OWN_OK[m.status]) || m.hidden)) flyFps[syncFp(id)] = 1; });
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -463,13 +465,16 @@ export const ackSync = {
   },
   _syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera) {
     var self = this, bi = self.ble, salen = {}, rec = [];
+    if (!dayList.length) return; // ningún día llegó entero: vale la explicación de antes
     try {
       send.forEach(function(x) { salen[x.id] = 1; });
       if (self.completedMessages) self.completedMessages.forEach(function(v, id) { rec.push(id); });
       if (bi && bi._receivedMessageIds) bi._receivedMessageIds.forEach(function(k) { if (String(k).indexOf(nx + '|') === 0) rec.push(String(k).slice(nx.length + 1)); });
       var lin = textoDif(explicaDif(dayList, mineByDay, theirs, S.raw, { salen: salen, recibidos: rec, reenviado: function(id) { return !!enEspera[id]; }, enVuelo: function(id) { return !!(bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)); } }));
-      lin.forEach(function(l) { console.log('[SYNC] ' + nx + ': ' + l); });
-      self._syncDifNota(nx, lin);
+      // en el registro solo si cambió (con el chat abierto se compara cada 15 s): lo último está siempre en el cuadre
+      var ult = self._syncDifUlt || (self._syncDifUlt = {}), junto = lin.join('\n');
+      if (ult[nx] !== junto) { ult[nx] = junto; lin.forEach(function(l) { console.log('[SYNC] ' + nx + ': ' + l); }); }
+      if (lin.length) self._syncDifNota(nx, lin); // (solo «iguales» la borra)
     } catch (e) { console.warn('[SYNC] ' + nx + ': sin explicar lo que difiere: ' + (e && e.message)); } // i18n-ok: registro
   },
   // 13-12 RELÉ → ENLACE DIRECTO (diag. 13:46 nx1e50c95d: un texto con solo el ✓ del relé 46 h sin ✓✓ con Bluetooth listo; diseño APROBADO
