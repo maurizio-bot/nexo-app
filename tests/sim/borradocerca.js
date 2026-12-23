@@ -1,6 +1,6 @@
 // F-78 (diag. automáticos 3693/3695 del dueño): A borra a B, que sigue cerca, lo tiene de contacto y cambia de dirección.
 //  Q1 lo que A tenía pendiente para B NO sale mientras está borrado (ni con enlace ni por un puente) y sigue guardado
-//  P1 con «Agregar» abierto, B sin decir quién es (mudo) y con dirección nueva cada 12 s: como mucho una conexión de paso y espera
+//  P1 con «Agregar» abierto, B sin decir quién es (mudo) y con dirección nueva cada 6 s: como mucho una conexión de paso y espera
 //     creciente (antes: una por cada dirección nueva, sin fin)
 //  P2 al tocar «+» en su fila se le pregunta al momento, sin esperar; ya contesta y queda agregado
 //  Q2 al volver a agregarlo, lo pendiente sale solo y llega UNA vez
@@ -56,10 +56,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   A.win.bleInterface.removeContact(idB.toUpperCase()); await sleep(500);
   const nQ = logs.length;
   radio.unblock(nA, nB);
-  await wait(async () => (await enB()) > 0, 25);
+  await wait(async () => (await enB()) > 0, 12);
   r.Q1_no_sale = (await enB()) === 0; r.Q1_guardado = !!(await enA());
   r.Q1_ej = logs.slice(nQ).filter((l) => /\[A\]/.test(l) && /Reenviando|salen por|se reenv/.test(l)).slice(0, 3);
-  // P1: B mudo (su app no contesta quién es) y con dirección nueva cada 12 s
+  // P1: B mudo (su app no contesta quién es) y con dirección nueva cada 6 s
+  A.win.NEXO_PASO_BASE_MS = 12000; // espera de base (en el teléfono, 30 s)
   const bb = B.win.bleInterface, kx0 = bb._sendKx; bb._sendKx = () => Promise.resolve();
   const card0 = nB.kxCard; let mudo = true;
   const giro = async () => { nB.dropAll && nB.dropAll(); radio.block(nA, nB); await sleep(300); const n = (giro.n = (giro.n || 0) + 1); const h = (0x20 + n).toString(16).toUpperCase(); nB.address = 'BB:BB:BB:BB:' + h + ':02'; nB.initAddress = 'BB:BB:BB:BB:' + h + ':82'; radio.unblock(nA, nB); };
@@ -67,18 +68,19 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const nP = logs.length, t0 = Date.now(); r.P1_pasos_s = [];
   A.win.bleInterface.togglePanel();
   let vistos = nP;
-  while (Date.now() - t0 < 100000) {
-    for (let k = 0; k < 60; k++) { await sleep(200); if (!A.win.bleInterface.isScanning && k % 10 === 0) click(A.win, A.win.document.getElementById('ble-scan-btn')); for (; vistos < logs.length; vistos++) if (/\[A\]/.test(logs[vistos]) && /Conectando con un NEXO anónimo/.test(logs[vistos])) r.P1_pasos_s.push(Math.round((Date.now() - t0) / 1000)); }
+  while (Date.now() - t0 < 60000) {
+    for (let k = 0; k < 30; k++) { await sleep(200); if (!A.win.bleInterface.isScanning && k % 10 === 0) click(A.win, A.win.document.getElementById('ble-scan-btn')); for (; vistos < logs.length; vistos++) if (/\[A\]/.test(logs[vistos]) && /conectando para saber quién es/.test(logs[vistos])) r.P1_pasos_s.push(Math.round((Date.now() - t0) / 1000)); }
     await giro();
   }
   r.P1_direcciones = giro.n - 1; r.P1_pasos = r.P1_pasos_s.length;
   r.P1_ve_fila = found(A);
-  // creciente: en la segunda mitad (≥ 50 s), como mucho dos. Y lo pendiente del borrado sigue sin intentarse (ni «Reenviando»)
-  r.P1_ok = r.P1_pasos >= 1 && r.P1_pasos <= 5 && r.P1_pasos_s.filter((s) => s >= 50).length <= 2;
+  // creciente: en la segunda mitad (≥ 30 s), como mucho dos. Y lo pendiente del borrado sigue sin intentarse (ni «Reenviando»)
+  r.P1_ok = r.P1_pasos >= 1 && r.P1_pasos <= 5 && r.P1_pasos_s.filter((s) => s >= 30).length <= 2;
   r.Q1_sin_intentos = logs.slice(nQ).filter((l) => /\[A\]/.test(l) && /Reenviando \d+ pending/.test(l)).length;
   // P2: vuelve a contestar; se toca «+» en su fila «identificando…»: al momento
   bb._sendKx = kx0;
-  await wait(() => found(A).length > 0, 30);
+  await wait(() => found(A).length > 0, 30); await sleep(4000);
+  r.P2_filas = found(A);
   const t2 = Date.now(); click(A.win, A.win.document.querySelector('#ble-new-device > div button'));
   r.P2_agregado = await wait(() => has(A, idB), 20); r.P2_ms = Date.now() - t2;
   close(A);

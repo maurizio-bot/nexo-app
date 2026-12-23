@@ -4,6 +4,7 @@
  */
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
+import { colaDeBorrado } from './ble_borrado.js';
 
 
 // 3183: el último mensaje que el usuario VE en un chat (sin copias ocultas ni acciones/diagnósticos, que no tienen vista previa)
@@ -181,6 +182,7 @@ export const BLE_CONTACT_METHODS = {
       // Seguridad 07-12: mi código rotativo con llave nueva (el borrado tenía la vieja y me seguiría reconociendo en el aire)
       if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
+      colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
       this.renderContactsList();
       this.renderNewDeviceBar();
     } catch (e) {}
