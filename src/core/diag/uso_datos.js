@@ -3,7 +3,7 @@
  * manda y llega por internet mientras el teléfono está con datos): ni contenido, ni con quién. usage_power.js lo suma al día y lo escribe junto al
  * total que da Android; lo que falta hasta ese total es lo que añade la red (cifrado, copias en varios relés, avisos) o no pasa por aquí.
  */
-var acu = {};
+var acu = {}, act = 0;
 export var USOS = { mensajes: 'mensajes', archivos: 'archivos', llamadas: 'llamadas', respaldo: 'respaldo', actualizacion: 'actualización' }; // i18n-ok: texto para el desarrollador
 /** De qué es un paquete. Basta su principio: un trozo lleva su id sin cifrar, y la voz su tipo */
 export function usoClase(content) {
@@ -14,10 +14,12 @@ export function usoClase(content) {
   return 'mensajes';
 }
 function conDatos() { try { var n = window.bleInterface && window.bleInterface.net; return !!n && n.wifi === false && n._metered !== false && !(typeof n.gwOnly === 'function' && n.gwOnly()); } catch (e) { return false; } }
-export function usoNota(clase, bytes) { if (USOS[clase] && bytes > 0 && conDatos()) acu[clase] = (acu[clase] || 0) + Math.round(bytes); }
+export function usoNota(clase, bytes) { if (clase === 'actualizacion' && bytes > 0) act += Math.round(bytes); if (USOS[clase] && bytes > 0 && conDatos()) acu[clase] = (acu[clase] || 0) + Math.round(bytes); }
 export function usoPaquete(content) { if (typeof content === 'string' && content) usoNota(usoClase(content), content.length); }
 /** Lo contado desde la última vez */
 export function usoToma() { var a = acu; acu = {}; return a; }
+/** F-32: lo bajado de actualizaciones de la app desde la última vez, por cualquier red (también Wi-Fi) */
+export function usoActToma() { var a = act; act = 0; return a; }
 /** La línea del día: mu = lo sumado por uso; total = los datos móviles del día según Android */
 export function usoLinea(mu, total, mb) {
   var ks = Object.keys(USOS).filter(function(k) { return mu && mu[k] > 0; }), suma = ks.reduce(function(a, k) { return a + mu[k]; }, 0);

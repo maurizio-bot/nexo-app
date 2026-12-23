@@ -449,7 +449,7 @@ object NetBgHome {
         try {
             val wl = rxLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:recibir").also { it.setReferenceCounted(false); rxLock = it }
-            wl.acquire(RX_WAKE_MS)
+            wl.acquire(RX_WAKE_MS); MedidaBatHome.candado("recibir_sinapp", RX_WAKE_MS)
         } catch (e: Exception) { Log.w(TAG, "Despertar al recibir: ${e.message}") }
     }
 

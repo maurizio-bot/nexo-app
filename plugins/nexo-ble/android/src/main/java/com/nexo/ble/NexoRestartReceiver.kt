@@ -162,6 +162,7 @@ class NexoRestartReceiver : BroadcastReceiver() {
         try {
             (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nexo:vuelve")
                 ?.apply { setReferenceCounted(false) }?.acquire(10_000L)
+            MedidaBatHome.candado("vuelve", 10_000L, true)
         } catch (e: Throwable) { }
     }
 }
