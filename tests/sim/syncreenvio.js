@@ -58,24 +58,26 @@ const logs = [];
   shift = 61000 + 121000; const v5 = await run();
   r.s5_a_los_dos_min = v5.length === 1;
   win.Date.now = realNow;
-  // (3) cada 15 s con el chat abierto
+  // (3) F-80b (regla 1, dueño 23-12: antes, cada 15 s con el chat abierto): UNA comparación por apertura, y ninguna más aunque el chat siga abierto
   let ss = 0;
   AS.sendSessionSync = function () { ss++; };
   bi._resolveDeviceIdForNexoId = () => dev;
   win.NEXO.app.activeContact = { nexoId: peer, name: 'Amigo' };
   win.document.body.classList.add('chat-view-active');
-  if (win.__nxOpenSync) delete win.__nxOpenSync[peer];
+  AS.aperturaNueva(true);
   await sleep(16000);
-  r.s6_chat_abierto_cada_15s = ss >= 1;
-  // (4) dueño: «no quiero atascar los relés»: con el chat igual hace < 2 min no se compara cada 15 s (ningún camino); con un relé limitando, nada
-  AS._syncEqAt = { [peer]: Date.now() }; ss = 0; delete win.__nxOpenSync[peer];
+  r.s6_una_por_apertura = ss === 1;
+  AS._apHecha(peer); ss = 0; // contestó: comparado
   await sleep(16000);
-  r.s7_internet_igual_no_cada_15s = ss === 0;
-  AS._syncEqAt = {}; ss = 0; delete win.__nxOpenSync[peer];
+  r.s7_comparado_no_repite = ss === 0;
+  // (4) dueño: «no quiero atascar los relés»: con un relé limitando, nada; al soltar, la que faltaba
   bi.net = bi.net || {}; const oLim = bi.net.relayLimitedRecently; bi.net.relayLimitedRecently = () => true;
+  AS.aperturaNueva(true); ss = 0;
   await sleep(16000);
   r.s8_rele_limitando_nada = ss === 0;
   bi.net.relayLimitedRecently = oLim;
+  await sleep(16000);
+  r.s9_al_soltar_sale = ss === 1;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /^s\d_/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;
   r.resultado = ok ? 'OK' : 'FALLO';

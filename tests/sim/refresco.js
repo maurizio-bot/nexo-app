@@ -112,7 +112,7 @@ const hasPhotoOf = (n, nx) => { const f = n.files && n.files.get('nexo_av_' + nx
   // R5 (07-12, dueño: «deslizar también cuenta para la sincronización de los chats»): el gesto pide la comparación de chats (S1) con B
   const ack = A.win.bleInterface.ackSystem, ssTo = [];
   if (ack && typeof ack.sendSessionSync === 'function') { const o = ack.sendSessionSync.bind(ack); ack.sendSessionSync = (dev, nx) => { ssTo.push(String(nx || '').toLowerCase()); return o(dev, nx); }; }
-  if (ack) { ack._syncEqAt = ack._syncEqAt || {}; ack._syncEqAt[idB] = Date.now(); } // la última comparación salió igual: sin el gesto, 2 min de calma
+  if (ack && ack._apHecha) ack._apHecha(idB); // F-80b: ya se comparó en esta apertura: sin el gesto no se vuelve a pedir
   const t0 = Date.now();
   r.gesto = await pull(A);
   r.R2_foto_vuelve_s = (await wait(() => hasPhotoOf(nA, idB), 20)) ? Math.round((Date.now() - t0) / 100) / 10 : null;

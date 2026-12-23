@@ -3,6 +3,8 @@
 // dos por contacto (ble_startup._onAppResumed a cada enlace listo + chat_nav._syncAllOnResume, que es la que tiene la calma de 2 min).
 // A y B contactos por Bluetooth, sin chat abierto. (1) Se corta el enlace y se rehace: A manda 1 «ss» a B (antes 2). (2) A vuelve a la
 // app (aviso nativo + visibilidad): como mucho 1 «ss» a B (antes 2), y si la última comparación salió igual hace < 2 min, ninguna.
+// F-80b (dueño 23-12, regla 1): la comparación sola es UNA por contacto y apertura. (1) rehacer el enlace ya no pide ninguna; (2) y (3) cada vuelta a la
+// app (aviso nativo + visibilidad) pide exactamente 1, también si la anterior salió igual.
 // Uso: node sssaludo.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -65,14 +67,12 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   r.r1_ss_al_reconectar = ssB(t1);
   // (2) volver a la app: aviso nativo y visibilidad, como en el teléfono
   await sleep(16000); // fuera de los 15 s por contacto de chat_nav
-  AS._syncEqAt = {}; // la última comparación no cuenta como «igual»: se espera 1
   const t2 = Date.now();
   A.win.bleInterface._lastResumeAt = 0; A.win.bleInterface._onAppResumed('nativo');
   A.win.document.dispatchEvent(new A.win.Event('visibilitychange'));
   await sleep(5000);
   r.r2_ss_al_volver = ssB(t2);
   await sleep(16000);
-  AS._syncEqAt = { [idB]: Date.now() }; // igual hace nada: calma de 2 min, ninguna
   const t3 = Date.now();
   A.win.bleInterface._lastResumeAt = 0; A.win.bleInterface._onAppResumed('nativo');
   A.win.document.dispatchEvent(new A.win.Event('visibilitychange'));
@@ -81,7 +81,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   sendText(A, 'tras volver'); // y lo de siempre sigue funcionando
   r.texto_llega_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'tras volver'), 30);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.contactos && r.cortado && r.reconecta_s !== null && r.r1_ss_al_reconectar === 1 && r.r2_ss_al_volver === 1 && r.r3_ss_al_volver_igual === 0 && r.texto_llega_s !== null && !r.errores.length;
+  const ok = r.contactos && r.cortado && r.reconecta_s !== null && r.r1_ss_al_reconectar === 0 && r.r2_ss_al_volver === 1 && r.r3_ss_al_volver_igual === 1 && r.texto_llega_s !== null && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('SSSALUDO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_sssaludo.txt'), logs.join('\n'));
