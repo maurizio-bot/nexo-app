@@ -1021,7 +1021,7 @@ let FINAL_OPEN_T = 0;
   S.acciones = ACT_RES;
   // lo entregado durante la actividad (sin la fase final): por destinatario, y cuánto tardó
   { const tf = (tFin - T0) / 1000, d = []; let esp = 0;
-    SENDS.forEach((s) => { if (s.t >= tf) return; (s.to || []).forEach((nx) => { esp++; const a = ARRIVALS.get(nameOf(nx) + '|' + s.msgId); if (a && a.t < tf) d.push(a.t - s.t); }); });
+    SENDS.forEach((s) => { if (s.t >= tf) return; if (s.kind === 'grupo_crear') return; (s.to || []).forEach((nx) => { esp++; const a = ARRIVALS.get(nameOf(nx) + '|' + (s.group ? s.msgId + '_' + nx.substring(2) : s.msgId)); if (a && a.t < tf) d.push(a.t - s.t); }); });
     d.sort((a, b) => a - b); const c = (x) => (d.length ? Math.round(10 * d[Math.min(d.length - 1, Math.floor(d.length * x))]) / 10 : null);
     S.antes_del_final = { esperadas: esp, entregadas: d.length, pct: esp ? Math.round(1000 * d.length / esp) / 10 : null, p50_s: c(0.5), p95_s: c(0.95) }; }
   if (LAG.length) { const l = LAG.slice().sort((a, b) => a - b); S.retraso_maquina_ms = { p95: l[Math.floor(l.length * 0.95)], max: l[l.length - 1] }; }
