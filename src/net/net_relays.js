@@ -435,6 +435,7 @@ export const netRelays = {
   _dropSilent(since, why, only, porOk) {
     var self = this;
     self.relays.forEach(function(r, u) { if (r.open && r.ws && (porOk ? !self._contesta(r, since) : (r.rxAt || 0) < since) && (!only || only.indexOf(u) >= 0)) self._dropDead(u, r, why); });
+    if (!self._realOpenCount() && typeof self._sospechaWifi === 'function') self._sospechaWifi('mensaje'); // F-86
   },
   // 3011: cierra una conexión muerta SIN esperar su cierre (en una conexión muerta puede tardar minutos) y reconecta ya
   _dropDead(url, r, why) {

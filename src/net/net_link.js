@@ -165,7 +165,7 @@ export class NetLink {
         pl.addListener('onTorUp', function(ev) { var p = self._peer(_nid(ev && ev.nx)); p.torUp = true; p.torOk = false; self._hello(_nid(ev.nx)); });
         pl.addListener('onTorDown', function(ev) { var p = self._peer(_nid(ev && ev.nx)); if (p.torOk) console.log('[NET] ' + _nid(ev.nx) + ': conexión Tor cerrada'); p.torUp = false; p.torOk = false; });
         pl.addListener('onTorMessage', function(ev) { self._onTorMessage(ev); });
-        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); // 13A: relés por Tor
+        pl.addListener('onTorWs', function(ev) { self._onTorWs(ev); }); pl.addListener('onNetDatos', function(ev) { self._onNetDatos(!!(ev && ev.on), ev && ev.type); }); // 13A: relés por Tor; F-86
       }
     }
     self._timer = setInterval(function() { self.tick(); }, TICK_MS);
@@ -234,14 +234,12 @@ export class NetLink {
     if (!self.me()) return;
     try { self.gw.tick(); } catch (e) { console.warn('[GW] ' + (e && e.message)); }
     // 3193: ni Wi-Fi ni cable = datos móviles (escuchar en 2 relés y subir 2 copias); sin la consulta (sin la parte nativa) no se sabe: como siempre
-    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
+    try { var st = pl && typeof pl.lanStatus === 'function' ? await pl.lanStatus() : null; self.wifi = !!(st && st.wifi); if (st) self._onNetDatos(st.datos, st.wifi ? 'wifi' : ''); if (st && typeof st.wifi === 'boolean') self._metered = costoDeRed(st).net === 1; } catch (e) {} // Grande 14 E2 (cond. 4): el costo, de NOT_METERED del sistema
     var changed = await self._refreshTags();
     if (changed) self._bgConfig(); self._salidaTick(); // F-BTSINRED-b
     if (!self.inTags.size && !self.reqTags.size) { self._closeAll(); return; }
     // 3266 (COLA 27): Wi-Fi sin internet (ningún relé abre) → que Android lo compruebe ya y pase a datos móviles
-    if (noNetStep(self._noNetSt || (self._noNetSt = {}), self.online(), self.wifi === true, now) && pl && typeof pl.reportNoInternet === 'function') {
-      pl.reportNoInternet().then(function(r) { if (r && r.reported) console.log('[NET] Wi-Fi sin internet (ningún relé abre): aviso al teléfono para que lo compruebe y pase a datos móviles'); }).catch(function() {});
-    }
+    if (noNetStep(self._noNetSt || (self._noNetSt = {}), self.online(), self.wifi === true && !self._datos, now)) self._sospechaWifi('reles');
     // 3190: también sin contactos por internet (alguien nuevo): lo recibido en segundo plano puede ser una solicitud a mi buzón
     if (self._drainPending && (self.inTags.size || self.reqTags.size)) { self._drainPending = false; self._drainBg(); }
     self._neverSoon(); self._spareCheck(); // 3114: ¿falta algún relé sano? → uno de reserva (F-17 S5: con pocos abiertos, el apartado por no abrir pronto)

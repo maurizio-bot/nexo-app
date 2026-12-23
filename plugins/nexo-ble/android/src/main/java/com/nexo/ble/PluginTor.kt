@@ -131,19 +131,23 @@ internal fun NexoBlePlugin.torStopAll() {
 internal val torWs = java.util.concurrent.ConcurrentHashMap<String, WsClient>()
 private val torWsExec = java.util.concurrent.Executors.newCachedThreadPool()
 
+// F-86: con el Wi-Fi sin internet, la app abre los relés y el toque por aquí en la red de datos ({datos: true}). Si ya se soltaron, o con
+// «Usar Tor siempre», se rechaza y la app reintenta por su camino.
 private fun NexoBlePlugin.torWsOpen(call: PluginCall, url: String) {
     val id = call.getString("ws") ?: run { call.reject("ws requerido"); return }
-    val via = TorRoute.proxy ?: run { call.reject("Tor no listo", "TOR_DOWN"); return }   // nunca directo
+    val datos = call.getBoolean("datos", false) == true; val red = if (datos) NetDatos.salida() else null
+    if (datos && red == null) { call.reject("los datos ya se soltaron", "SIN_DATOS"); return }
+    val via = if (datos) null else TorRoute.proxy ?: run { call.reject("Tor no listo", "TOR_DOWN"); return }   // nunca directo
     if (!WsClient.urlOk(url) || torWs.size >= 24) { call.reject("relé no válido", "TOR_WS"); return }
     var self: WsClient? = null
     val ws = WsClient(url, { t -> notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "msg").put("data", t)) }, { why ->
         if (self != null && torWs.remove(id, self)) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "close").put("data", why))
-    }, 30000, via)
+    }, if (red != null) 15000 else 30000, via, red)
     self = ws
     torWs[id] = ws
     call.resolve(JSObject().put("connecting", true))
     torWsExec.execute {
-        try { ws.connect(); if (torWs[id] === ws) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "open")) else ws.close() }
+        try { if (datos && TorRoute.always) throw IllegalStateException("Usar Tor siempre"); ws.connect(); if (torWs[id] === ws) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "open")) else ws.close() }
         catch (e: Throwable) { if (torWs.remove(id, ws)) notifyListeners("onTorWs", JSObject().put("ws", id).put("ev", "close").put("data", e.message ?: "error")) }
     }
 }
@@ -152,9 +156,11 @@ private fun NexoBlePlugin.torWsOpen(call: PluginCall, url: String) {
 private fun NexoBlePlugin.torPost(call: PluginCall, url: String) {
     val body = call.getString("body") ?: ""
     if (!TorRoute.wakeUrlOk(url) || body.length > 8192) { call.reject("dirección no válida", "TOR_POST"); return }
-    val via = TorRoute.proxy ?: run { call.reject("Tor no listo", "TOR_DOWN"); return }
+    val datos = call.getBoolean("datos", false) == true
+    if (datos && NetDatos.salida() == null) { call.reject("los datos ya se soltaron", "SIN_DATOS"); return }
+    val via = if (datos) null else TorRoute.proxy ?: run { call.reject("Tor no listo", "TOR_DOWN"); return }
     torWsExec.execute {
-        try { call.resolve(JSObject().put("status", TorRoute.post(url, body, 30000, via))) }
+        try { if (datos && TorRoute.always) throw IllegalStateException("Usar Tor siempre"); call.resolve(JSObject().put("status", TorRoute.post(url, body, 30000, via))) }
         catch (e: Throwable) { call.reject("toque por Tor fallido: ${e.message}", "TOR_POST") }
     }
 }

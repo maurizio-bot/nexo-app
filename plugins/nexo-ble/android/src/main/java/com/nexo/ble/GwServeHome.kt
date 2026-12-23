@@ -13,7 +13,7 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
     sockOf = { url, onText, onClose ->
         val via = try { TorRoute.route() } catch (e: TorRoute.WaitTor) { null }
         if (via == null && TorRoute.always) null else {
-            val ws = WsClient(url, onText, { _ -> onClose() }, proxy = via)
+            val ws = WsClient(url, onText, { _ -> onClose() }, proxy = via, red = if (via == null) NetDatos.salida() else null)
             ws.connect()
             object : GwServe.Sock {
                 override fun send(text: String) = ws.send(text)

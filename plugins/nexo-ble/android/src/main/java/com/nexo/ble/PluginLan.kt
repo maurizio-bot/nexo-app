@@ -33,7 +33,7 @@ internal fun redWifi(ctx: Context): android.net.Network? = try {
 private fun NexoBlePlugin.lanOnWifi(): Boolean = lanWifiNet() != null
 // Grande 14 E2 (cond. 4 del validador): el COSTO lo dice el sistema (como WorkManager NetworkType.UNMETERED), no el tipo de red: un Wi-Fi
 // que es el hotspot de otro teléfono se mide; unos datos ilimitados no. null = no se sabe (el JS sigue como hoy: Wi-Fi gratis, móvil datos)
-private fun NexoBlePlugin.redNoMedida(): Boolean? = try {
+private fun NexoBlePlugin.redNoMedida(): Boolean? = if (NetDatosHome.activo()) false else try { // F-86: lo de internet va por datos móviles
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
     val act = cm.activeNetwork
     val caps = if (act != null) cm.getNetworkCapabilities(act) else null
@@ -53,6 +53,9 @@ internal fun NexoBlePlugin.reportNoInternetImpl(call: PluginCall) {
         val caps = if (net != null) cm.getNetworkCapabilities(net) else null
         val now = android.os.SystemClock.elapsedRealtime()
         if (net == null || caps == null || !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) { call.resolve(JSObject().put("reported", false).put("why", "sin Wi-Fi")); return }
+        // F-86: comprobación propia; si ningún relé responde, lo de internet pasa a datos móviles sin esperar a Android
+        NetDatosHome.sospecha(appCtx ?: context, if (call.getString("why") == "mensaje") "un mensaje no sale" else "ningún relé abre",
+            call.getArray("urls")?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList())
         if (lastNoNetReportAt != 0L && now - lastNoNetReportAt < 60000L) { call.resolve(JSObject().put("reported", false).put("why", "ya avisado")); return }
         lastNoNetReportAt = now
         cm.reportNetworkConnectivity(net, false)
@@ -65,7 +68,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
@@ -231,6 +234,7 @@ internal fun NexoBlePlugin.watchDefaultNetwork() {
         }
         cm.registerDefaultNetworkCallback(cb)
         defNetCb = cb
+        NetDatosHome.vigila(appCtx ?: context) // F-86
     } catch (e: Exception) { remLog("WARN", "NET", "Sin aviso de cambio de red: ${e.message}") }
 }
 internal fun NexoBlePlugin.unwatchDefaultNetwork() {

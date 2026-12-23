@@ -20,12 +20,14 @@ import javax.net.ssl.SSLSocketFactory
 // escucha parado para siempre), tope a las líneas de cabecera y al mensaje que se junta con tramas de continuación (antes sin tope:
 // OutOfMemory), se captura Throwable en el hilo lector, close() cierra también el socket que está conectando, y nada en claro
 // (ws://) hacia fuera. proxy (decisión 13A): el SOCKS de Tor con «Usar Tor siempre» (TorRoute); null = directo.
+// red (F-86): la red concreta por la que se abre (datos móviles con un Wi-Fi sin internet); null = la del teléfono. Con proxy no cuenta.
 class WsClient(
     private val url: String,
     private val onText: (String) -> Unit,
     private val onClose: (String) -> Unit,
     private val connectTimeoutMs: Int = 15000,
     private val proxy: java.net.Proxy? = null,
+    private val red: NetDatos.Salida? = null,
 ) {
     companion object {
         const val HANDSHAKE_MS = 15000
@@ -40,6 +42,7 @@ class WsClient(
     @Volatile private var sock: Socket? = null
     @Volatile private var connecting: Socket? = null
     @Volatile private var closed = false
+    @Volatile private var crudo: Socket? = null   // la conexión TCP de debajo
     @Volatile private var out: OutputStream? = null
     @Volatile var open = false; private set
     private val rnd = SecureRandom()
@@ -52,14 +55,15 @@ class WsClient(
         val host = u.host
         val port = if (u.port > 0) u.port else if (secure) 443 else 80
         val raw = if (proxy != null) Socket(proxy) else Socket()
-        connecting = raw
+        connecting = raw; crudo = raw
         if (closed) { try { raw.close() } catch (e: Exception) { }; throw IllegalStateException("cerrada") }
         try { connectOn(raw, u, secure, host, port) } catch (e: Throwable) { try { raw.close() } catch (x: Exception) { }; connecting = null; throw e }
     }
 
     private fun connectOn(raw: Socket, u: URI, secure: Boolean, host: String, port: Int) {
         // Por Tor el nombre lo resuelve Tor (sin fuga de DNS)
-        raw.connect(if (proxy != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port), connectTimeoutMs)
+        if (proxy == null && red != null) red.conecta(raw, host, port, connectTimeoutMs)
+        else raw.connect(if (proxy != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port), connectTimeoutMs)
         raw.soTimeout = HANDSHAKE_MS   // S-A3: TLS y saludo con plazo
         val s: Socket = if (secure) {
             (SSLSocketFactory.getDefault() as SSLSocketFactory).createSocket(raw, host, port, true).also {
@@ -154,6 +158,9 @@ class WsClient(
 
     fun send(text: String): Boolean = open && frame(0x1, text.toByteArray(Charsets.UTF_8))
     fun ping(): Boolean = open && frame(0x9, ByteArray(0))
+
+    /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */
+    fun corta() { closed = true; open = false; try { crudo?.close() } catch (e: Exception) { } }
 
     fun close() {
         closed = true

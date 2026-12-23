@@ -62,7 +62,7 @@ object NetBgHome {
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
-        { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app) },
+        { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app); NetDatosHome.sospecha(app, "ningún relé abre o un mensaje no sale") },
         { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     // p = el sobre (D-8: su texto, si se puede abrir, va en el aviso)
     private fun avisa(app: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, p: String) {
@@ -174,8 +174,9 @@ object NetBgHome {
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
     private fun apunta(ctx: Context, bg: NetBg, caps: NetworkCapabilities?) {
-        val t = netType(caps)
-        salida.nota(t, caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
+        val datos = NetDatosHome.activo() // F-86: Wi-Fi sin internet y lo de internet por datos móviles
+        val t = if (datos) "cell" else netType(caps)
+        salida.nota(t, datos || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
         bg.setNet(t)
         sinRedAviso(ctx)
     }
@@ -188,11 +189,19 @@ object NetBgHome {
             NetChange.Aviso.ESPERA -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ aviso.vencio(); sinRedAviso(ctx) }, NetChange.MARGEN_MS + 500L)
         }
     }
+    /** F-86: lo de internet pasó a los datos móviles o volvió al Wi-Fi: la escucha se reabre por ahí. */
+    internal fun redDatos(ctx: Context) {
+        val bg = shared ?: return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        apunta(ctx, bg, cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
+        bg.reabre()
+    }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val n = cm.activeNetwork
             apunta(ctx, bg, if (n == null) null else cm.getNetworkCapabilities(n))
+            NetDatosHome.vigila(ctx)
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
