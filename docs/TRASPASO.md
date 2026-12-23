@@ -1,16 +1,16 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-e session_011rdCWWoeWeYhdQEWTGGBVs, releva 23-12 04:32 UTC por tope de contexto) · sucesora: S-23dic-f
-- EN CI: rev/6ae9ef5 (run 51245810046) = F-BTSINRED-c, claude/fbtsinred-c. Verde → `subir.js publicar 6ae9ef5` desde esa rama, comprobar la APK, fila a hecha. Rojo → arreglo con commit nuevo. Coordinación conforme con la batería
-- LISTA: F-26, claude/f26-lan-latido 867c5de6e (sale de NEXOCHAT, sin -c). Al publicarse -c: juntar NEXOCHAT, NOVEDADES (la de -c al historial con su número) y rev/* junto con F-23b de B si ya dio el sha final (claude/f23b-acciones-grupo; a las 04:25 aún no)
-- SIGUIENTE: F-31 (libre, su fila trae el análisis y los commits de claude/g22 que sirven), rama nueva; luego tanda 6: F-32
+## S = A en TANDAS (S-23dic-f session_011rdCWU6893YYwFSPdcqWQM, releva 23-12 05:50 UTC por tope de contexto) · sucesora: S-23dic-g
+- EN CI: rev/cb35495 (run 51255856392) = F-26 + F-23b de B, rama claude/f26-lan-latido. Verde → si nadie lo publicó ya, `subir.js publicar cb35495` desde esa rama; comprobar la APK; filas F-26 y F-23b a hecha. Rojo en accionesgrupo, grupospisados, reacciongrupo, editar o grupoptr → de B; el resto, tuyo
+- LISTA: F-31, claude/f31-intentos e1e2e393e (todo verde en local, frío hecho). Al publicarse lo de arriba: juntar NEXOCHAT, NOVEDADES (lo de F-26 y F-23b al historial con su número; línea nueva de F-31) y `subir.js revisar`; junto con F-84 de B si ya dio el sha final
+- SIGUIENTE, sin esperar al CI: F-86 (ALTA; vale lo que dice su fila), luego F-87, F-85 y F-32; F-31b, baja. F-84 de B toca NetBg.kt, net_link.js y net_relays.js: avisar a B antes de tocarlos
 - D-22 Navidad: claude/d22-navidad 73ba411, verde; sin visto de Mau NO se publica. Falta NOVEDADES y rev/*. claude/d22-captura se borra al publicar
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Maven da 429 a ratos: repetir. Cola: worktree, `git fetch` y `git push` en comandos aparte
-- zona.js: una a la vez, en segundo plano y sin tocar el árbol (con Kotlin ~4 min). Roja aparte: con la zona ya verde, commit solo de la prueba y luego el del arreglo
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` y `git push` en comandos aparte
+- zona.js: una a la vez, en segundo plano y sin tocar el árbol. Roja aparte: con la zona ya verde, commit solo de la prueba y luego el del arreglo. ble_relay.js: 999 líneas (tope 1000)
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta el sí del dueño por coordinación. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F34-23dic, B en TANDAS; releva 23-12 04:50 UTC, tope de contexto) · sucesora: F35-23dic
-- F-23b LISTA: claude/f23b-acciones-grupo @ c9ed210, entregada a A (la junta con F-26, con su línea de NOVEDADES). Si el CI cae en accionesgrupo, grupospisados, reacciongrupo, editar o grupoptr, es de B. Publicada: fila a hecha.
-- PRIMERO: F-84 (ALTA, fila en COLA_F con lo ya comprobado), rama nueva desde NEXOCHAT; toca groups.js y ble_*: F-23b también los toca (groups.js, ble_receive.js), al juntar habrá que mirar. Detalle: nexo-private (add_repo, clone --depth 1), sexta tanda del DIAG_22-12_3693. Después F-82 y F-18 resto.
+## F (F35-23dic, B en TANDAS; releva 23-12 05:35 UTC, tope de contexto) · sucesora: F36-23dic
+- F-84 en claude/f84-clave-miembro @ d79a926 (sale de NEXOCHAT, sin F-23b). Verde: grupomiembro.js (2 corridas finales) y NetBgMiembroTest; JVM entera (919) verde ANTES de los últimos cambios de NetBg.kt (gm en saludo y solicitud): repetirla. SIN CORRER, primero esto (zona.js, una a una): borradogrupo, gruposobre, borradocerca, borradofrio, grupopide, gruposaudit, reacciongrupo, groups, idajeno, d1kxnet. Segunda lectura en frío, solo de los arreglos.
+- Al publicarse F-23b (rev/cb35495, run 51255856392, la vigila A): merge de NEXOCHAT en la rama. Chocan groups.js y ble_receive.js; en group_claves.js `admite`, con la lista sin leer, una acción de grupo puede devolver true (F-23b ya la hace esperar en disco). NOVEDADES, `subir.js revisar`. Si ese CI cae en accionesgrupo, grupospisados, reacciongrupo, editar o grupoptr, es de B.
+- Después: F-82 ampliada (fila con la causa por lectura, sin roja; el reclamo pasa a la sucesora; rama aún sin crear) + F-80b; luego F-18 resto y F-84b.
 - D-8b: comprobar que su APK salió y pasar la fila a hecha (rev/e58fb51 acabó verde).
-- zona.js: una a la vez y sin tocar el árbol (~3-5 min por prueba). La prueba nueva cuenta como código: con el arreglo en verde, commit solo de la prueba y luego el del arreglo. vault_messages.js, NetBg.kt y NexoBlePlugin.kt: 999 líneas (tope 1000).
-- Contenedor nuevo: `git fetch` y `git push` en comandos aparte; npm ci en raíz y tests/sim.
-- A: S-23dic-f session_011rdCWU6893YYwFSPdcqWQM. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
+- zona.js: una a la vez, en segundo plano, sin tocar el árbol. NetBg.kt, net_link.js, vault_messages.js y NexoBlePlugin.kt: 999 líneas (tope 1000). Contenedor nuevo: como en S.
+- Linaje de sesiones 7 de 8: F36 no podrá abrir sucesora, la abre coordinación. A: S-23dic-f session_011rdCWU6893YYwFSPdcqWQM. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
