@@ -10,8 +10,8 @@
 - V-2b y SEG-M1: no se programan hasta el sí del dueño
 ## F = B en TANDAS (F41-23dic, en marcha 23-12 10:50 UTC)
 - PUBLICADA: APK 3720 (F-87 + SEG-O + SEG-P + F-93). EN CI: rev/17d32da (run 51313496939) = F-80b + F-82, rama claude/f82-sigue. Verde → la publica coordinación; las dos filas, a hecha. Rojo → tuyo
-- EN MARCHA: F-102 (alta, pérdida de mensaje), claude/f102-a-medias: roja colaperdida.js escrita; arreglo en _netAMedias (chat_stream_yield.js)
+- EN MARCHA: F-111 (alta, pérdida de mensaje), claude/f102-a-medias: roja colaperdida.js escrita; arreglo en _netAMedias (chat_stream_yield.js)
 - F-98: claude/f98-ciudad; Ciudad corre en CI al empujar `ciudad/base-*` o `ciudad/edc-*` (los artefactos no se pueden bajar desde aquí: el resultado se lee en el registro del trabajo, línea CIUDAD). Corriendo: ciudad/base-2 y edc-2. Falta: reenvios repetidos, «leído» que no vuelve, reconexión sin pendientes, EDC con F-40
-- ORDEN (Mau, vía coordinación): F-102 → F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18
+- ORDEN (Mau, vía coordinación): F-111 → F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18
 - Antes de subir: `node tests/sim/zona.js --cambio` con la rama commiteada y junta con NEXOCHAT. zona.js: una a la vez. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000)
 - A: S-23dic-k session_011rdCWX5YzAKut9VnEneg93. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. Profundidad: F41 es la 7; la 8 la abre coordinación
