@@ -3,7 +3,7 @@
 // no se arregla solo (tipo, fecha, motivo y la huella que casa los dos diagnósticos), y qué le falta a él.
 // Camino real: _syncStart → «sd» m/d/i → _syncApply en los dos lados, con el almacén y las marcas de borrado de verdad; el transporte entre
 // los dos es de la prueba. A = el S24 (chat NB), B = el S23 (chat NA), en el mismo proceso.
-//  D1 A dice: 3 borrados aquí, 5 que escribió B y B ya no tiene, 1 foto suya sin el archivo, 1 eliminado para todos; cada uno con su día;
+//  D1 A dice: 3 borrados aquí, 6 que escribió B y B ya no cuenta (5 perdidos y el «failed»), 1 foto suya sin el archivo, 1 eliminado para todos; cada uno con su día;
 //  D2 B dice: 1 suyo en «failed» que A sí tiene (demostrado: pasa a ✓✓ y deja de diferir), 1 que recibió en esta sesión y no está guardado, y el resto «no está en este teléfono»;
 //  D3 las huellas que A da como suyas de más son justo las que B dice que le faltan (se pueden casar);
 //  D4 nada de contenido; el chat NO se da por igual; otra vuelta y un reinicio no suman otra vez los mismos «me faltaban»;
@@ -62,6 +62,7 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   sides.B.completedMessages.set(fugaz, { de: NA, at: Date.now() });
   let nn = 1000;
   const vuelta = async () => {
+    [sides.A, sides.B].forEach((s) => { if (s._syncS) s._syncS.clear(); }); // (la vuelta anterior ya acabó: sin esperar sus 20 s)
     const n = ++nn, desde = logs.length;
     const S1 = await sides.A._syncSummary(NB, 0), S = await sides.B._syncSummary(NA, 0, S1.own, 2);
     sides.B._syncAnswered(DEVA, NA, n, S.floor, 2);
@@ -75,22 +76,23 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.A = a1; r.B = b1;
   const dd = (i) => { const d = new Date(Number(i.slice(4, 17))); return ('0' + d.getUTCDate()).slice(-2) + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); };
   const D = (dias) => dd('msg_' + (hoy - dias * DAY + 3600000));
-  r.D1 = a1.includes('3 borrados en este teléfono (' + D(3) + ' ×2, ' + D(4) + ' ×1)') && a1.includes('5 texto los escribió el otro y ya no los tiene (' + D(5) + ' ×3, ' + D(6) + ' ×2)')
-    && /1 foto mío.*el archivo ya no está/.test(a1) && /1 mío.*eliminado para todos/.test(a1);
+  r.D1 = a1.includes('3 borrados en este teléfono (' + D(3) + ' ×2, ' + D(4) + ' ×1)') && a1.includes('6 texto que escribió el otro y ya no tiene (' + D(2) + ' ×1, ' + D(5) + ' ×3, ' + D(6) + ' ×2)')
+    && /1 foto mío.*el archivo ya no está/.test(a1) && /1 texto mío.*eliminado para todos/.test(a1);
   r.D2 = /1 texto mío sin ✓✓ aquí \(failed\)/.test(b1) && cambios.B.join() === fallido + ':delivered' && /1 lo recibí en esta sesión y no está guardado/.test(b1) && /\d+ no est(á|án) en este teléfono/.test(b1);
   const hs = (t) => new Set((t.match(/\b[0-9a-f]{8}\b/g) || []));
   const ha = hs(a1), hb = hs(b1), deMas = borrados.concat(perdidosB, [foto, paraTodos, fugaz, fallido]).map(syncFp);
   r.D3 = deMas.every((f) => ha.has(f) && hb.has(f));
   const falt = (t) => { const m = /me faltaban (\d+)/.exec(t); return m ? Number(m[1]) : 0; };
   const f1 = falt(b1);
-  await vuelta(); mkSide('A'); mkSide('B'); await vuelta();
+  r.otras = await vuelta(); mkSide('A'); mkSide('B'); r.otras = (await vuelta()) && r.otras;
   r.D4_datos = [f1, falt(linea(NA))];
   r.D4 = f1 > 0 && falt(linea(NA)) === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
   // iguales: B recupera lo que le falta y las marcas de A ya no cuentan de más
   for (const i of perdidosB.concat(foto, paraTodos, fugaz, borrados)) await enB(i, !perdidosB.includes(i));
   await vuelta();
+
   r.igual = logs.some((l) => /chat igual/.test(l));
   r.D5 = r.igual && !/borrados en este teléfono/.test(linea(NB));
-  r.resultado = r.vuelta && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 ? 'OK' : 'FALLO';
+  r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 ? 'OK' : 'FALLO';
   ol('SYNCDIF ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { ol('SYNCDIF ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });
