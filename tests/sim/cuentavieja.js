@@ -6,6 +6,8 @@
 //  V2 A y B se acercan y abren «Agregar»: la solicitud entra SOLA en la bandeja de B, B la acepta y los dos quedan con la clave del otro;
 //  V3 el enlace de C traía OTRA clave que la del teléfono que dice ser C: de cerca no se le manda nada y no queda agregado;
 //  V4 el chat de A con un contacto sin clave dice que hay que acercarse; control: en una cuenta nueva (C) nota y chat son los de siempre.
+//  V5 (lectura en frío) un teléfono cercano que dice ser la persona agregada, con OTRA clave, y contesta «sí» por internet sin firma
+//     válida: no queda agregado (la solicitud que pasa sola a «de cerca» no se fía de una clave que no da ese ID).
 // Uso: node cuentavieja.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -13,6 +15,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
+const { importSrc } = require('./srcmod');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onNotificationOpened'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true, nearAutoAccept: false };
@@ -100,6 +103,25 @@ async function avisoChat(p, id) {
   r.V3_ok = r.V3_x_vale && r.V3_con_clave && r.V3_se_vieron !== null && !enBandeja(C, idA) && !contacto(A, idC);
   radio.block(nA, nC);
 
+  // V5: A agrega a D (lejos); X, cerca, dice ser D con su propia clave y manda un «sí» por internet
+  const { NetLink } = await importSrc('net/net_link.js');
+  if (!global.window) global.window = { crypto: globalThis.crypto };
+  const e2e = await importSrc('vault/e2e_crypto.js'); await e2e.initE2E();
+  const { nexoIdFromPk } = await importSrc('ui/ble_helpers.js');
+  const pkX = e2e.e2eMyPublicKey(), idD = String(await nexoIdFromPk(pkO)).toLowerCase();
+  await agregar(A, idD.toUpperCase());
+  A.bi._prePayload({ deviceId: 'EE:EE:EE:EE:EE:09', content: JSON.stringify({ v: 1, type: 'kx', j: 1, rp: 1, from: idD, pk: pkX, nm: 'Falso' }) });
+  r.V5_dicho = await waitFor(() => (A.bi._kxPeers.get(idD) || {}).pk === pkX, 5000) !== null;
+  await sleep(1500);
+  const falso = new NetLink({ localNexoId: idD }); falso.online = () => true;
+  let evX = null; falso._publish = (e) => { evX = e; return Promise.resolve(); };
+  await falso.sendRequest(idA, 'acc', 'Falso', {});
+  nA.netBgInbox = [JSON.stringify(evX)];
+  await A.bi.net._drainBg();
+  await sleep(2500);
+  r.V5_descartada = logs.some((l) => /\[A\] warn: \[REQ\]/.test(l) && l.indexOf(idD) >= 0 && /descartada/.test(l));
+  r.V5_ok = r.V5_dicho && r.V5_descartada && !contacto(A, idD);
+
   // V2: A y B se acercan
   A.bi.togglePanel(); // (lo cierra y lo vuelve a abrir ya con B)
   seAcercan(radio, A, B);
@@ -109,7 +131,7 @@ async function avisoChat(p, id) {
   r.V2_ok = r.V2_en_bandeja_s !== null && r.V2_con_clave_s !== null;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.A_es_vieja && r.en_internet && r.V1_ok && r.V2_ok && r.V3_ok && r.V4_ok && !r.errores.length;
+  const ok = r.A_es_vieja && r.en_internet && r.V1_ok && r.V2_ok && r.V3_ok && r.V4_ok && r.V5_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('CUENTAVIEJA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_cuentavieja.txt'), logs.join('\n'));
