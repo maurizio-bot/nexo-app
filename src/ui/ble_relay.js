@@ -36,7 +36,7 @@
  */
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
-import { passOk, passTry } from './ble_relay_pass.js';
+import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
@@ -622,7 +622,7 @@ export class BleRelay {
     var self = this, ble = self.ble, key = 'anon:' + _mac(deviceId);
     if (!deviceId || !ble || !ble.nativePlugin || self._isReady(deviceId)) return false;
     var t = self.transient.get(key);
-    if (t && Date.now() - t.since < 15000) return true;
+    if (t && (Date.now() - t.since < 15000 || passVivo(self, deviceId))) return true;
     var aRec = self.anon.get(_mac(deviceId));
     if (forJump && !self._passOk(deviceId, aRec && aRec.rssi)) return false; // 3024
     if (t) self.transient.delete(key);
@@ -682,7 +682,7 @@ export class BleRelay {
     if (isContact && typeof ble.btPaused === 'function' && ble.btPaused(nx)) return false;
     if (!isContact) {
       var t = self.transient.get(nx);
-      if (t && Date.now() - t.since < 15000) return true; // conectando
+      if (t && (Date.now() - t.since < 15000 || passVivo(self, t.deviceId))) return true; // conectando (F-31: el nativo tarda hasta 24 s)
       var nRec = self.nearby.get(nx);
       if (!self._passOk(deviceId, nRec && nRec.rssi, nx)) return false; // 3024
       if (t) self.transient.delete(nx);

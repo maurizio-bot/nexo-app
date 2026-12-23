@@ -528,6 +528,8 @@ export var BLE_LINK_VIEW_METHODS = {
     var at = this._linkPassAt.get(_normMac(deviceId));
     return !!at && at >= desde;
   },
+  /** F-31: ¿sigue el nativo con esa dirección (marcando o enlazada)? */
+  linkPassVivo(deviceId) { return this._linkMacs().has(_normMac(deviceId)); },
   _linkPassDrop(deviceId, why) {
     var mac = _normMac(deviceId);
     if (!/^[0-9a-f]{12}$/.test(mac)) return;

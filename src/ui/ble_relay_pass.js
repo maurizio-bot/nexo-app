@@ -5,6 +5,7 @@
  */
 import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_MS } from './ble_relay_conf.js';
 
+var PASS_NO_MARCADO_MS = 30000;
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 // De quién es la cuenta: su NEXO ID si se sabe; si no, la dirección
 function _clave(rel, deviceId, nx) {
@@ -26,8 +27,11 @@ export function passOk(rel, deviceId, rssi, nx) {
 export function passTry(rel, deviceId, nx) {
   rel._passFail = rel._passFail || new Map();
   var k = _clave(rel, deviceId, nx), now = Date.now(), f = rel._passFail.get(k) || { n: 0, until: 0, last: 0 };
-  // pedirla no es intentarlo: si el nativo no llegó a marcarla, no es un fallo suyo (se vuelve a pedir)
-  if (f.last && rel.ble && typeof rel.ble.linkPassMarcado === 'function' && !rel.ble.linkPassMarcado(f.dev, f.last)) f.last = 0;
+  // pedirla no es intentarlo: si el nativo no llegó a marcarla, no es un fallo suyo: sin contarlo, deja 30 s su hueco a otros candidatos
+  if (f.last && rel.ble && typeof rel.ble.linkPassMarcado === 'function' && !rel.ble.linkPassMarcado(f.dev, f.last)) {
+    f.last = 0; f.until = now + PASS_NO_MARCADO_MS; _guarda(rel, k, f);
+    return false;
+  }
   if (f.last && now - f.last < PASS_RETRY_WINDOW_MS && !rel._isReady(deviceId)) {
     f.n++; f.last = 0; f.until = now + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1));
     if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.round((f.until - now) / 60000) + ' min');
@@ -46,4 +50,9 @@ function _guarda(rel, k, f) {
 export function passDone(rel, deviceId, nx) {
   if (!rel._passFail) return;
   rel._passFail.delete(_mac(deviceId)); if (nx) rel._passFail.delete(nx);
+}
+
+// El nativo sigue con ese intento (marca, prepara y verifica: hasta 24 s): ni se cuenta ni se suelta
+export function passVivo(rel, deviceId) {
+  return !!(rel.ble && typeof rel.ble.linkPassVivo === 'function' && rel.ble.linkPassVivo(deviceId));
 }
