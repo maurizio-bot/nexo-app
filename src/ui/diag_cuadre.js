@@ -120,7 +120,7 @@ export function cuadreRx(nx, via, dup, isFile) {
 /** La sincronía S1 comparó el chat: lost = míos con ✓✓ que el otro ya no tenía (pérdida comprobada); want = suyos que me faltaban.
  *  F-80: wantFps = sus huellas; cada una cuenta UNA vez al día (antes, en memoria de la sincronía: 34 más en cada apertura, 170 → 340). */
 export function cuadreSync(nx, lost, want, via, lostIds, lostOld, wantFps) {
-  if (!_isNx(nx) || (!lost && !want && !lostOld)) return;
+  if (!_isNx(nx) || (!lost && !want && !lostOld && !(wantFps && wantFps.length))) return;
   var r = _row(nx), now = Date.now();
   if (Array.isArray(wantFps)) {
     var wf = r.wf || (r.wf = []); want = 0;
