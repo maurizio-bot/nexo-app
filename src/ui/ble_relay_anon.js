@@ -6,6 +6,7 @@
  * NEXO ID); (2) si era un contacto ya enlazado por otra dirección, esa conexión de paso se cierra en el acto.
  */
 import { ANON_KNOWN_MS, PROBE_MARK_MS, NEARBY_TTL_MS, ANON_MAX, ANON_KEEP, ANON_SWEEP_MS } from './ble_relay_conf.js';
+import { passDone } from './ble_relay_pass.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
@@ -27,6 +28,7 @@ export function anonIdentified(rel, deviceId, nx, wasProbe) {
   var m = _mac(deviceId);
   if (!wasProbe) wasProbe = wasProbed(rel, m); // 3332
   rel.anonKnown.set(m, { nx: nx, ts: Date.now() });
+  passDone(rel, deviceId, nx); // F-31
   if (rel.anonKnown.size > 300) rel.anonKnown.delete(rel.anonKnown.keys().next().value);
   if (!wasProbe || !rel._isContact(nx) || !otherReadyLink(rel, nx, m)) return false;
   rel._closedT = rel._closedT || new Map();

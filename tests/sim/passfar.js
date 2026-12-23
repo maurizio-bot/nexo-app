@@ -2,6 +2,7 @@
 // que nunca conectaba: radio gastada para nada). Al buscar puente Jump hacia un contacto fuera de alcance (texto pendiente):
 //  P1: con un NEXO a −95 dBm (lejísimos) no se intenta conectar de paso ni una vez.
 //  P2: con un NEXO cercano que no llega a conectar, se espera cada vez más (1, 2, 4… min): pocos intentos en 4 min.
+//  P4 (F-31): los fallos que se cuentan con él nunca son más que los intentos hechos de verdad (y alguno se cuenta).
 //  P3: «Agregar» no cambia (regla del dueño 11-11: todo NEXO cercano sale al instante): no se toca aquí.
 // Uso: node passfar.js <dir_build>
 'use strict';
@@ -55,27 +56,38 @@ const statusOf = (p, msgId) => { const s = p.win.document.querySelector('.msg-st
   const radio = new Radio();
   const nat = {}, P = {};
   const mk = (n, i, extra) => { const h = n.repeat(2); nat[n] = new NativePhone(n, [h, h, h, h, h, '0' + (i + 1)].join(':'), Object.assign({}, opts, { noTor: true }, extra || {})); radio.add(nat[n]); nat[n].load(); };
-  mk('A', 0); mk('C', 1); mk('E', 2, { rssi: -95, connectFails: true }); mk('F', 3, { rssi: -70, connectFails: true });
-  P.A = await boot('A', nat.A, []); P.C = await boot('C', nat.C, []); P.E = await boot('E', nat.E, []); P.F = await boot('F', nat.F, []);
+  mk('A', 0); mk('C', 1); mk('E', 2, { rssi: -95, connectFails: true }); mk('F', 3, { rssi: -70, connectFails: true }); mk('D', 4);
+  P.A = await boot('A', nat.A, []); P.C = await boot('C', nat.C, []); P.E = await boot('E', nat.E, []); P.F = await boot('F', nat.F, []); P.D = await boot('D', nat.D, []);
   const id = (n) => P[n].win.bleInterface.localNexoId.toLowerCase();
   // A y C se conocen; luego C queda fuera de alcance de A con un texto pendiente
   radio.block(nat.A, nat.E); radio.block(nat.A, nat.F);
-  P.A.win.bleInterface.togglePanel(); const ok = await addFound(P.A, 'C'); P.A.win.bleInterface.togglePanel();
+  P.A.win.bleInterface.togglePanel(); const ok = await addFound(P.A, 'C') && await addFound(P.A, 'D'); P.A.win.bleInterface.togglePanel();
+  await openChatWith(P.A, 'D'); await sendText(P.A, 'hola D'); await sleep(3000); await closeChat(P.A);
   await openChatWith(P.A, 'C'); await sendText(P.A, 'hola C'); await sleep(3000);
-  const keyOk = await waitFor(() => !!(P.A.win.vaultLoadContacts().find((c) => c.name === 'C') || {}).publicKey, 20000);
+  const conClave = (n) => !!(P.A.win.vaultLoadContacts().find((c) => c.name === n) || {}).publicKey;
+  const keyOk = await waitFor(() => conClave('C') && conClave('D'), 20000);
   if (!ok || keyOk === null) { console.log('PASSFAR ' + JSON.stringify({ prueba: 'passfar', resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
   radio.unblock(nat.A, nat.E); radio.unblock(nat.A, nat.F);
-  radio.block(nat.A, nat.C);
+  radio.block(nat.A, nat.C); radio.block(nat.A, nat.D);
   await sleep(1500);
   await sendText(P.A, 'pendiente para C');
   const e0 = nat.E.stats.connectsIn || 0, f0 = nat.F.stats.connectsIn || 0;
-  await sleep(240000);
+  // F-31: con otro contacto (D) también fuera de alcance, el puente se busca a dos compases: la búsqueda de D juzga el intento de la de C a los
+  // ~25 s, y la siguiente de D, pasada la espera de 1 min, tiene que INTENTARLO (antes sumaba otro fallo sin haber llamado)
+  const fin = Date.now() + 240000, intentosF = () => (nat.F.stats.connectsIn || 0) - f0;
+  const cuenta = () => Array.from(((P.A.win.bleInterface.relay || {})._passFail || new Map()).values()).reduce((a, f) => a + f.n, 0);
+  await waitFor(() => intentosF() > 0, 120000);
+  await sleep(22000); await closeChat(P.A); await openChatWith(P.A, 'D'); await sendText(P.A, 'pendiente para D');
+  r.exceso = 0;
+  while (Date.now() < fin) { r.exceso = Math.max(r.exceso, cuenta() - intentosF()); await sleep(500); }
   r.intentos_a_E_lejano = (nat.E.stats.connectsIn || 0) - e0;
   r.intentos_a_F_que_no_conecta = (nat.F.stats.connectsIn || 0) - f0;
   r.P1_lejano_ni_una = r.intentos_a_E_lejano === 0;
   r.P2_espera_creciente = r.intentos_a_F_que_no_conecta <= 3;
+  r.fallos_contados = cuenta(); r.exceso = Math.max(r.exceso, r.fallos_contados - r.intentos_a_F_que_no_conecta);
+  r.P4_un_fallo_por_intento = r.fallos_contados > 0 && r.exceso <= 0;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 3);
-  const okAll = r.P1_lejano_ni_una && r.P2_espera_creciente && !r.errores.length;
+  const okAll = r.P1_lejano_ni_una && r.P2_espera_creciente && r.P4_un_fallo_por_intento && !r.errores.length;
   r.resultado = okAll ? 'OK' : 'FALLO';
   console.log('PASSFAR ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_passfar.txt'), logs.join('\n'));

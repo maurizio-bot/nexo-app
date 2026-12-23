@@ -52,6 +52,9 @@ var OFFER_TIMEOUT_MS = 25000;
 // («recibida, montando el grupo»). Si en OFFER_ACK_MS no llega NADA (ni 'wk' ni 'wa'/'wn'), la oferta se perdió o el otro está dormido:
 // se sigue ya por el siguiente camino en vez de esperar los 25 s, que quedan solo para montar el grupo de verdad.
 export var OFFER_ACK_MS = 8000;
+// F-31 (S24 21-12: 25 s y «sin respuesta» sin motivo): tope de quien RECIBE para tener el grupo montado (permiso incluido). Pasado, contesta el motivo,
+// suelta su turno y quien envía sigue por otro camino. Mayor que el del nativo (WdDecide.HOST_WATCH_MS, 18 s) y menor que OFFER_TIMEOUT_MS.
+export var HOST_WATCH_MS = 20000;
 export var WD_ACK_WAIT_MS = 20000;   // T-E1: quien recibe tiene el socket abierto hasta esto esperando a descifrarlo (nativo: WD_ACK_WAIT_MS)
 var PERM_TIMEOUT_MS = 60000;
 var FAIL_COOLDOWN_MS = 10 * 60000;
@@ -78,7 +81,7 @@ var PEER_BUSY_RE = /el otro no puede \(ocupado\)/i;
 //          WD_CONNECT, WD_TIMEOUT, WD_SEND, WD_SEND_STUCK, WD_SOCKET, WD_UNAVAILABLE, WD_OTHER
 //  WDP_* = lo dijo el otro en su «wn»: WDP_BUSY, WDP_UNSUPPORTED, WDP_WIFI_OFF, WDP_PERM, WDP_GROUP, WDP_SIZE, WDP_NO_KEY,
 //          WDP_NOT_CONTACT, WDP_HAVE (ya lo tiene), WDP_NO_DIRECT, WDP_OTHER
-var PEER_CODE = { 'WD_BUSY': 'WDP_BUSY', 'WD_WIFI_OFF': 'WDP_WIFI_OFF', 'WD_PERM': 'WDP_PERM', 'WD_GROUP': 'WDP_GROUP', 'WD_UNSUPPORTED': 'WDP_UNSUPPORTED', 'WD_UNAVAILABLE': 'WDP_UNSUPPORTED' };
+var PEER_CODE = { 'WD_BUSY': 'WDP_BUSY', 'WD_WIFI_OFF': 'WDP_WIFI_OFF', 'WD_PERM': 'WDP_PERM', 'WD_GROUP': 'WDP_GROUP', 'WD_HOST_TIMEOUT': 'WDP_GROUP', 'WD_HOST_WAIT': 'WDP_BUSY', 'WD_UNSUPPORTED': 'WDP_UNSUPPORTED', 'WD_UNAVAILABLE': 'WDP_UNSUPPORTED' };
 // El código de un error (o de un texto, como respaldo para builds anteriores)
 export function wdCodigo(e) {
   var code = e && typeof e === 'object' ? e.code : null;
@@ -106,7 +109,9 @@ export function wdCodigo(e) {
   if (WIFI_OFF_RE.test(m)) return 'WD_WIFI_OFF';
   if (/^wi-?fi direct ocupado/i.test(m)) return 'WD_BUSY';
   if (/sin permiso/i.test(m)) return 'WD_PERM';
-  if (/sin respuesta/i.test(m)) return 'WD_NO_ANSWER';
+  if (/sin acuse/i.test(m)) return 'WD_NO_ACK';
+  if (/sin credenciales/i.test(m)) return 'WD_NO_CREDS';
+  if (/sin respuesta/i.test(m)) return 'WD_NO_ANSWER'; // builds anteriores
   if (/crear el grupo \(1/i.test(m)) return 'WD_UNSUPPORTED';
   if (/crear el grupo/i.test(m)) return 'WD_GROUP';
   if (/no se pudo conectar/i.test(m)) return 'WD_CONNECT';
@@ -124,7 +129,8 @@ export function wdCastigoMs(code, n) {
   switch (code) {
     case 'WD_NO_KEY': case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': return 0; // no es un fallo de Wi-Fi Direct
     case 'WDP_BUSY': return PEER_BUSY_PAUSE_MS;                                      // el otro está recibiendo otra cosa: pausa corta
-    case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
+    case 'WD_NO_CREDS': return _crece(60000, n, 3);                                 // F-31: aceptó y el grupo no llegó: castiga desde la 1.ª
+    case 'WD_NO_ACK': case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
     case 'WD_UNSUPPORTED': case 'WDP_UNSUPPORTED': return 60 * 60000;                // no va a cambiar
     case 'WD_PERM': case 'WDP_PERM': case 'WDP_NOT_CONTACT': case 'WDP_NO_KEY': case 'WDP_SIZE': return CASTIGO_MAX_MS;
     case 'WD_GROUP': case 'WDP_GROUP': return _crece(GROUP_FAIL_COOLDOWN_MS, n, 2); // Android ocupado: 2, 4, 8, 10 min
@@ -132,6 +138,8 @@ export function wdCastigoMs(code, n) {
     default: return _crece(GROUP_FAIL_COOLDOWN_MS, n, 2);
   }
 }
+// F-31: la oferta venció. Con acuse («wk») es que el otro no llegó a montar el grupo; sin él, que ni la recibió.
+function _sinCreds(st) { return st.acked ? _err('sin credenciales', 'WD_NO_CREDS') : _err('sin acuse', 'WD_NO_ACK'); }
 function _err(msg, code, extra) { var e = new Error(msg); e.code = code; if (extra) Object.assign(e, extra); return e; }
 // P8 (dueño 01-11): al ver el 1er contacto cercano con Wi-Fi Direct, pedir el permiso un poco después (no justo al
 // conectar, para no chocar con la interfaz de conexión) y UNA sola vez por sesión, para que esté listo antes de la 1ª
@@ -184,12 +192,16 @@ function _avisoText(kind, peer, grande) {
 // ¿Qué aviso merece este error? ('' = ninguno: cosas pasajeras como «ocupado con otra transferencia» o «sin respuesta»)
 function _avisoKind(e) {
   var c = wdCodigo(e); // 06-12 (hallazgo 7): por código
-  return ({ WD_PERM: 'perm', WDP_PERM: 'perm', WD_UNSUPPORTED: 'nosoporta', WDP_UNSUPPORTED: 'nosoporta', WD_GROUP: 'grupo', WDP_GROUP: 'grupo',
+  return ({ WD_PERM: 'perm', WDP_PERM: 'perm', WD_UNSUPPORTED: 'nosoporta', WDP_UNSUPPORTED: 'nosoporta', WD_GROUP: 'grupo', WD_HOST_TIMEOUT: 'grupo', WDP_GROUP: 'grupo',
     WD_CONNECT: 'union', WD_TIMEOUT: 'union', WD_SEND: 'corte', WD_SEND_STUCK: 'corte' })[c] || ''; // el del Wi-Fi apagado ya lo da _wifiOffNote
 }
 function _wdCause(e) {
   var code = e && e.code, m = String((e && e.message) || e || ''), c = wdCodigo(e);
   if (c === 'WDP_BUSY') return 'el otro estaba ocupado';
+  if (c === 'WD_NO_ACK') return 'el otro no acusó la oferta (8 s)'; // i18n-ok: texto para el desarrollador
+  if (c === 'WD_NO_CREDS') return 'el otro aceptó pero el grupo no llegó (25 s)'; // i18n-ok: texto para el desarrollador
+  if (c === 'WD_HOST_TIMEOUT' || /no se montó el grupo/i.test(m)) return 'el grupo no se montó a tiempo'; // i18n-ok: texto para el desarrollador
+  if (c === 'WD_HOST_WAIT' || /permiso sin contestar/i.test(m)) return 'permiso sin contestar'; // i18n-ok: texto para el desarrollador
   if (c === 'WD_NO_ANSWER') return 'el otro no respondió (25 s)'; // i18n-ok: texto para el desarrollador
   if (code === 'WD_GROUP' || code === 'WD_UNSUPPORTED' || /crear el grupo/i.test(m)) { // 3272: con el código de Android (0 error interno, 1 no soportado, 2 ocupado) para saber CUÁL fue
     var gc = /crear el grupo \((\d+)/i.exec(m);
@@ -364,7 +376,7 @@ export class WifiDirect {
       if (st.acked || self.out.get(fileId) !== st) return;
       clearTimeout(offerTimer); self.out.delete(fileId);
       console.warn('[WIFI-DIRECT] ' + fileId + ': la oferta no tuvo acuse en ' + OFFER_ACK_MS / 1000 + ' s → otro camino'); // i18n-ok: registro
-      reject(_err('sin respuesta', 'WD_NO_ANSWER'));
+      reject(_err('sin acuse', 'WD_NO_ACK'));
     }, Math.min(OFFER_ACK_MS, offerMs || OFFER_ACK_MS));
   }
   _nexoOf(deviceId) { return _nid(this.ble && this.ble._macToNexoId && this.ble._macToNexoId.get(_mac(deviceId))); }
@@ -516,14 +528,15 @@ export class WifiDirect {
   _ensurePermission() {
     var self = this, pl = _plugin();
     if (self.status && self.status.granted) return Promise.resolve(true);
+    if (self._preguntando) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY')); // F-31: la pregunta sigue en pantalla: aún no es un «no»
     if (!pl || typeof pl.requestWifiDirectPermission !== 'function' || self._asked) return Promise.resolve(false);
-    self._asked = true;
+    self._asked = self._preguntando = true;
     var timer = null;
     return Promise.race([
       pl.requestWifiDirectPermission().then(function(r) { return !!(r && r.granted); }).catch(function() { return false; }),
       new Promise(function(res) { timer = setTimeout(function() { res(null); }, PERM_TIMEOUT_MS); })
     ]).then(function(ok) {
-      clearTimeout(timer);
+      clearTimeout(timer); self._preguntando = false;
       if (ok === null) { self._asked = false; return false; } // sin respuesta: se puede volver a pedir
       if (self.status) self.status.granted = ok;
       if (!ok) { self.denied = true; console.warn('[WIFI-DIRECT] Permiso no concedido: todo por Bluetooth'); self._aviso('perm', false); }
@@ -597,7 +610,7 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
       return new Promise(function(resolve, reject) {
         var st = { reject: reject, deviceId: deviceId };
-        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin respuesta', 'WD_NO_ANSWER')); }, o.offerMs || OFFER_TIMEOUT_MS);
+        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, o.offerMs || OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, o.offerMs);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
         st.onCreds = function(c) {
@@ -668,7 +681,7 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
       return new Promise(function(resolve, reject) {
         var st = { deviceId: deviceId };
-        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_err('sin respuesta', 'WD_NO_ANSWER')); }, OFFER_TIMEOUT_MS);
+        var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, 0);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
         st.onCreds = function(c) {
@@ -768,13 +781,15 @@ export class WifiDirect {
     }
     if (!self._tomar('in', id, from)) { refuse('ocupado', 'WDP_BUSY'); return true; }
     self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
-    self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
+    var host = self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
     var tH = Date.now();
     var pwIn = _wdPowerStart();
     _noteWd('try', { dir: 'in' });
     // Token de la conexión (T-L1: también para lo no grande): va en las credenciales cifradas; el nativo solo acepta a quien lo traiga
     var bigToken = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-    self._ensurePermission().then(function(ok) {
+    var montar = function(args) { if (host.vencido) throw _err('no se montó el grupo a tiempo', 'WD_HOST_TIMEOUT'); return _plugin().wifiDirectHost(args); }; // i18n-ok: motivo de protocolo
+    self._topeMontaje(host, self._ensurePermission().then(function(ok) {
+      host.permiso = true;
       if (!ok) throw _err('sin permiso', 'WD_PERM');  // (denied ya marcado: el próximo kx no lo anuncia)
       return self._refreshStatus();
     }).then(function(ws) {
@@ -782,7 +797,7 @@ export class WifiDirect {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado', 'WD_WIFI_OFF', { wifiOff: true });
       var args = { transferId: id, size: p.size };
       if (big) args.bigToken = bigToken; else args.token = bigToken;
-      if (!big) return _plugin().wifiDirectHost(args);
+      if (!big) return montar(args);
       // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
       // del .enc de la meta E2E (no coincide → ni 'got' ni archivo), como LAN/L2
       args.from = linkNx; // S10 CAMBIOS punto 1: ya comprobado arriba que es el «from» declarado
@@ -792,9 +807,9 @@ export class WifiDirect {
         var h = bg && typeof bg.h === 'string' && /^[0-9a-f]{64}$/i.test(bg.h) ? bg.h : ''; if (h) args.sha = h;
         var pipe = bigPipeArgs(bg);
         if (pipe) { if (pipe.len !== p.size) throw _err('tamaño', 'BIG_NO_OFFER'); args.pipe = pipe; } // i18n-ok: motivo de protocolo
-        return _plugin().wifiDirectHost(args);
+        return montar(args);
       });
-    }).then(function(cr) {
+    })).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
       if (cr && cr.groupMs >= 0) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
       self._hosting = null;
@@ -839,6 +854,23 @@ export class WifiDirect {
       no(off ? 'Wi-Fi apagado' : (e && e.message), PEER_CODE[c] || 'WDP_OTHER');
     });
     return true;
+  }
+
+  // F-31: el montaje con tope (HOST_WATCH_MS). Antes, si Android no contestaba o la pregunta del permiso seguía en pantalla, quien envía perdía 25 s
+  // sin saber por qué y este teléfono se quedaba con el turno cogido. Si el grupo llega tarde, se baja.
+  _topeMontaje(host, monta) {
+    var self = this, t = null;
+    var tope = new Promise(function(res, rej) {
+      t = setTimeout(function() {
+        host.vencido = true;
+        rej(host.permiso ? _err('no se montó el grupo a tiempo', 'WD_HOST_TIMEOUT') : _err('permiso sin contestar', 'WD_HOST_WAIT')); // i18n-ok: motivo de protocolo
+      }, HOST_WATCH_MS);
+    });
+    monta.then(function() {
+      clearTimeout(t);
+      if (host.vencido) self._nativeCancel(host.id);
+    }, function() { clearTimeout(t); });
+    return Promise.race([monta, tope]);
   }
 
   // 3287 (23-11, «cancelar»): quien ofreció un archivo y no pudo mandarlo (no logró unirse al grupo, se cortó, se cansó de esperar)
