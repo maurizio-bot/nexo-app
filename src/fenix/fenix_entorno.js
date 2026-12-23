@@ -510,6 +510,8 @@ export class FenixEntorno {
     acc.feOnly = 1; // 3149: marca de copia sin llaves privadas (fenix.js no la escribe si Fénix Entorno está apagado al recuperar)
     if (ik) acc.ros = await feRoster(this._sign.bind(this), this.me(), ik, this.guardianes(acc.nodes), Date.now());
   }
+  // ¿Puedo firmar la lista? (mi llave de firma ya se leyó)
+  listo() { return !!(this._myIk() && this._mySk()); }
   // Mis guardianes para la lista firmada: [[nexoId, su llave de firma]]. Sin llave conocida va '' (es guardián igual: cuenta para quien sí se la conoce)
   guardianes(nodes) {
     var self = this, list = self._contacts();
