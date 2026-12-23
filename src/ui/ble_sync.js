@@ -174,7 +174,7 @@ export const ackSync = Object.assign({
   },
   // Suelo común: si alguno de los dos está cerca del tope, se compara desde lo más viejo que guardan LOS DOS (+1 día de margen)
   _syncFloor(o1, o2) { var f = Math.max(Number(o1) || 0, Number(o2) || 0); return f ? f + DAY : 0; },
-  _syncCanSign(peer) { var c = this._contactOf(null, _normId(peer)); return !!(c && c.proto === 2 && c.publicKey) ? c : null; },
+  _syncCanSign(peer) { var c = this._contactOf(null, _normId(peer)); return !!(c && !c.miembro && c.proto === 2 && c.publicKey) ? c : null; },
   _syncSess(peer) { this._syncS = this._syncS || new Map(); return this._syncS; },
   // «sd»: firmado sobre sd|número|de|para|etapa|respuesta|cuerpo
   _syncSend(deviceId, peer, sess, s, r, body) {

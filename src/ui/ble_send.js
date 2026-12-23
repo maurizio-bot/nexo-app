@@ -400,6 +400,8 @@ export const BLE_SEND_METHODS = {
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
+        // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo
+        if (self.miembroDe(uuid) && !self.groups.deGrupo(content, messageId)) { var me84 = new Error('No es contacto: solo le sale lo del grupo'); me84.code = 'PEER_ABSENT'; reject(me84); return; } // i18n-ok: error interno
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
         if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en ese teléfono de este contacto («No fue él»): el mensaje no sale. Habla con él en persona.')); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
         var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(5));

@@ -134,6 +134,7 @@ export function e2ePeerC1(nx) {
   try {
     var cs = (typeof window !== 'undefined' && typeof window.vaultLoadContacts === 'function') ? window.vaultLoadContacts() : [];
     var c = (cs || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === n; });
+    if (!c && typeof window !== 'undefined' && typeof window.NEXO_miembroDe === 'function') c = window.NEXO_miembroDe(n); // F-84: miembro de un grupo que no es contacto
     return !!(c && c.c1 === 1);
   } catch (e) { return false; }
 }

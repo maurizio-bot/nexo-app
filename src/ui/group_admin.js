@@ -63,6 +63,9 @@ export var groupAdminMethods = {
     var c = (_getBLEContacts() || []).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     if (c && c.publicKey && (c.pkConflict || (strict && c.pkHearsay))) return null;
     if (c && c.publicKey && !c.pendingKey) return c.publicKey;
+    // F-84: miembro que no es contacto: la clave que guarda el grupo (de oídas: tampoco vale para un salto)
+    var mk = !c && typeof this.miembroDe === 'function' ? this.miembroDe(nx) : null;
+    if (mk) return strict && mk.pkHearsay ? null : mk.publicKey;
     return (cards && this._cardKeys && this._cardKeys[nx]) || null;
   },
   _verify(s, cards, strict) { var k = this._keyOf(s.by, cards, strict); var ok = !!k && gsVerify(s, k); if (!ok) console.warn('[GROUP] Estado v' + s.v + ' de ' + s.g + ' firmado por ' + s.by + ': firma ' + (k ? 'no válida' : 'sin clave para comprobarla')); return ok; },
@@ -233,6 +236,7 @@ export var groupAdminMethods = {
   _adminReceive(env, from, wireId) {
     var self = this, gid = _nid(env.g), g = this.list[gid], me = this._me(), inner = _inner(env.c);
     if (Array.isArray(env.k)) { this._cardKeys = {}; env.k.forEach(function(c) { var id = _nid(c && c.nexoId); if (/^nx[0-9a-z]{8}$/.test(id) && typeof c.publicKey === 'string') self._cardKeys[id] = c.publicKey; }); }
+    if (Array.isArray(env.k) && typeof this._tomaClaves === 'function') this._tomaClaves(g, env.k, _nid(from)); // F-84
     try {
       // Auditoría 23-11 (G-L1): los estados de quien NO es miembro de mi estado ni dice serlo en lo que manda no se miran (antes
       // se aplicaban y, con el hueco, se le pedía el estado: sacaba nombre y lista de miembros y hacía bajar copias de relés suyos)
@@ -262,6 +266,7 @@ export var groupAdminMethods = {
         if (inner && inner.gs) { if (env.nk) this._nkCheck(gid, env, from); return { ret: null }; }
       }
       if (env.nk) { this._nkCheck(gid, env, from); return { ret: null }; }
+      if (env.q && Array.isArray(env.kp) && typeof this._daClaves === 'function') { this._daClaves(g, _nid(from), env.kp); return { ret: null }; } // F-84: pide claves de miembros, no el estado
       if (env.q) {
         if (g && g.s && !g.left && !g.kicked && g.s.m.indexOf(from) >= 0) {
           // ¿Su estado está en mi cadena? Si no (otra rama, o demasiado atrás) y yo hago de creador, reafirmo el estado: de mí

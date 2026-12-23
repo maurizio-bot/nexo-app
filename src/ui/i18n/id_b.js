@@ -786,4 +786,13 @@ export default {
   nav_titulo: "Selamat Natal dan Tahun Baru!",
   nav_texto: "Semoga Nexbeat membantumu tetap dekat dengan orang-orang tersayang.",
   nav_ok: "Terima kasih!",
+  ad_titulo: "Hiasan Natal",
+  ad_sub: "Kontakmu akan melihatnya di fotomu. Hilang sendiri pada 7 Januari.",
+  ad_gorro: "Topi",
+  ad_reno: "Rusa kutub",
+  ad_copos: "Kepingan salju",
+  ad_barba_v: "Janggut hijau",
+  ad_barba_b: "Janggut putih",
+  ad_nada: "Tidak ada",
+  ad_listo: "Selesai",
 };

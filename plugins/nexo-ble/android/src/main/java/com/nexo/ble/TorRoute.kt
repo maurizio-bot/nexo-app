@@ -23,10 +23,17 @@ object TorRoute {
     @Volatile var always = false          // «Usar Tor siempre» (lo pone la app con torStart{always}/torStop; se guarda para sin la app)
     @Volatile var proxy: Proxy? = null    // el SOCKS de Tor cuando está listo (PluginTor); null = aún no
 
-    fun load(dir: File) { always = try { File(dir, FILE).readText().trim() == "1" } catch (e: Exception) { false } }
+    /** F-86: el usuario puso o quitó «Usar Tor siempre» (NetDatos). */
+    @Volatile var alCambiar: (() -> Unit)? = null
+
+    @Synchronized fun load(dir: File) { always = try { File(dir, FILE).readText().trim() == "1" } catch (e: Exception) { false } }
     fun save(dir: File, on: Boolean) {
-        always = on
-        try { if (on) File(dir, FILE).writeText("1") else File(dir, FILE).delete() } catch (e: Exception) { }
+        val otro = synchronized(this) {
+            val antes = always; always = on
+            try { if (on) File(dir, FILE).writeText("1") else File(dir, FILE).delete() } catch (e: Exception) { }
+            antes != on
+        }
+        if (otro) try { alCambiar?.invoke() } catch (e: Throwable) { }
     }
 
     // ¿Se puede salir a internet ahora? Con Tor siempre, solo con el SOCKS listo. Devuelve el proxy a usar (null = directo) o
@@ -48,7 +55,9 @@ object TorRoute {
     fun socket(host: String, port: Int, connectMs: Int, via: Proxy?): Socket {
         val s = if (via != null) Socket(via) else Socket()
         try {
-            s.connect(if (via != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port), connectMs)
+            val red = if (via == null) NetDatos.salida() else null // F-86: Wi-Fi sin internet → datos móviles
+            if (red != null) red.conecta(s, host, port, connectMs)
+            else s.connect(if (via != null) InetSocketAddress.createUnresolved(host, port) else InetSocketAddress(host, port), connectMs)
         } catch (e: Throwable) { try { s.close() } catch (x: Exception) { }; throw e }
         return s
     }
@@ -58,7 +67,7 @@ object TorRoute {
     fun abrir(url: String, waitMs: Long): java.net.HttpURLConnection {
         val via = awaitRoute(waitMs).getOrThrow()
         val u = java.net.URL(url)
-        return (if (via != null) u.openConnection(via) else u.openConnection()) as java.net.HttpURLConnection
+        return (if (via != null) u.openConnection(via) else NetDatos.salida()?.abre(u) ?: u.openConnection()) as java.net.HttpURLConnection
     }
 
     // TLS sobre una conexión ya abierta, con SNI y comprobación del nombre del certificado

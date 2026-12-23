@@ -64,7 +64,7 @@ object NetBgSaved {
                     val c = it.getJSONObject(i)
                     val nx = c.optString("nx", ""); val kraw = c.optString("kraw", "")
                     if (nx.isEmpty() || kraw.isEmpty()) throw BadConfig("configuración ilegible")
-                    list.add(NetBg.Contact(nx.lowercase(), c.optString("name"), Secp256k1.unhex(kraw), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1))
+                    list.add(NetBg.Contact(nx.lowercase(), c.optString("name"), Secp256k1.unhex(kraw), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1, c.optInt("gm", 0) == 1))
                 }
             }
         } catch (e: Exception) { throw BadConfig("configuración ilegible") }
@@ -105,7 +105,7 @@ object NetBgSaved {
     // ---------- en disco (el texto que se cifra) ----------
     fun configJson(c: Config): String = JSONObject()
         .put("v", 1).put("me", c.me.lowercase()).put("relays", JSONArray(c.relays)).put("since", c.since).put("reqSince", c.reqSince)
-        .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0).put("rf", if (it.rf) 1 else 0) }))
+        .put("contacts", JSONArray(c.contacts.map { JSONObject().put("nx", it.nx).put("name", it.name).put("kraw", Secp256k1.hex(it.kraw)).put("lee", JSONArray(it.lee)).put("rep", if (it.rep) 1 else 0).put("rf", if (it.rf) 1 else 0).apply { if (it.gm) put("gm", 1) } }))
         .put("rh", JSONArray(c.rh.map { JSONArray(it) }))
         .put("ru", JSONArray(c.ru))
         .put("sb", JSONObject(c.sb.toSortedMap() as Map<*, *>)).put("vis", JSONArray(c.vis.sorted()))
@@ -133,7 +133,7 @@ object NetBgSaved {
                 for (i in 0 until it.length()) {
                     val c = it.optJSONObject(i) ?: continue
                     val nx = c.optString("nx").lowercase(); val k = c.optString("kraw").lowercase()
-                    if (NX.matches(nx) && HEX.matches(k)) list.add(NetBg.Contact(nx, c.optString("name"), Secp256k1.unhex(k), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1))
+                    if (NX.matches(nx) && HEX.matches(k)) list.add(NetBg.Contact(nx, c.optString("name"), Secp256k1.unhex(k), urls(c.optJSONArray("lee")), c.optInt("rep", 0) == 1, c.optInt("rf", 0) == 1, c.optInt("gm", 0) == 1))
                 }
             }
             val known = HashMap<String, String>()

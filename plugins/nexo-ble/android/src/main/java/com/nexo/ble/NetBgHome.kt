@@ -58,11 +58,11 @@ object NetBgHome {
     private fun host(): NexoBlePlugin? = NexoBlePlugin.live ?: NexoBlePlugin.orphan
 
     private val largos = AvisoTrozos() // D-8b: textos que llegan en trozos por internet, para su aviso
-    private fun create(app: Context): NetBg = loadTor(app).let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
+    private fun create(app: Context): NetBg = loadTor(app).also { medida(app) }.let { NetBg({ nx, name, msgId, isCall, group, video -> avisa(app, nx, name, msgId, isCall, group, video, "") }, { log(app, it) }, { nx, offer ->
         // 3087: el que llama colgó (sobre con ce, por internet) → deja de sonar ya
         if (MsgNotifier.get(app).cancelCallFor(nx, offer)) log(app, "$nx colgó: la llamada deja de sonar")
     }, { req -> requestNotify(app, req) }, { ts -> NetBgSaved.callTooOld(ts, System.currentTimeMillis()) },
-        { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app) },
+        { json -> saveOutbox(app, json) }, { url, token -> wakePost(app, url, token) }, { reportNoInternet(app); NetDatosHome.sospecha(app, "ningún relé abre o un mensaje no sale") },
         { id, json -> saveBlob(app, id, json) }).also { watchNet(app, it); it.onRelayOpen = { relayOpened() }; it.onSobre = { nx, name, id, g, v, p -> avisa(app, nx, name, id, false, g, v, p) }; it.onParte = { nx, p -> largos.llega(nx, p)?.let { e -> AvisoLector.largo(app, nx, e.msgId, e.grupo, true) { e.paquete } } }; it.spool = NetChunkSpool(java.io.File(app.filesDir, "nexo_netbg_chunks")); it.keep = NetForApp(java.io.File(app.filesDir, NetForApp.FILE)); bigFiles(app, it) } } // 3336; 03-12 keep
     // p = el sobre (D-8: su texto, si se puede abrir, va en el aviso)
     private fun avisa(app: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, p: String) {
@@ -72,6 +72,12 @@ object NetBgHome {
             rxWake(app) // como la app en segundo plano (ronda 2774): despierto 15 s para avisar antes de que el teléfono vuelva a dormir
             notifyMessage(app, nx, name, msgId, isCall, group, video, false, paquete = BgInbox.paqueteDe(p)) { groupName(app, it) } // sin la app no hay chat abierto
         }
+    }
+    /** F-85 paso 1: lo medido (relés y red) se guarda para el día; solo nombres de relé y números. */
+    private fun medida(app: Context) {
+        val f = File(app.filesDir, "nexo_medida_red.json"); val t = File(app.filesDir, "nexo_medida_red.tmp")
+        try { if (f.exists() && f.length() < 1_000_000) MedidaRed.carga(f.readText()) } catch (e: Throwable) { }
+        MedidaRed.guarda = { x -> synchronized(t) { t.writeText(x); t.renameTo(f) } }
     }
     private fun loadTor(app: Context) = TorRoute.load(app.filesDir) // 13A: «Usar Tor siempre» guardado (la escucha sale por Tor o espera)
 
@@ -124,7 +130,7 @@ object NetBgHome {
         bg.onBigStep = { if (sp.awake(System.currentTimeMillis())) rxWake(app) }
     }
     /** ¿El internet de ahora no se mide? Lo dice Android (un Wi-Fi que es el punto de acceso de otro teléfono sí se mide); sin saberlo, se espera. */
-    private fun unmetered(ctx: Context): Boolean = try {
+    private fun unmetered(ctx: Context): Boolean = !NetDatosHome.activo() && try { // F-86: con el Wi-Fi sin internet lo grande saldría por datos
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
         caps != null && (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) ||
@@ -174,8 +180,9 @@ object NetBgHome {
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
     private fun apunta(ctx: Context, bg: NetBg, caps: NetworkCapabilities?) {
-        val t = netType(caps)
-        salida.nota(t, caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
+        val datos = NetDatosHome.activo() // F-86: Wi-Fi sin internet y lo de internet por datos móviles
+        val t = if (datos) "cell" else netType(caps)
+        salida.nota(t, datos || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
         bg.setNet(t)
         sinRedAviso(ctx)
     }
@@ -188,11 +195,19 @@ object NetBgHome {
             NetChange.Aviso.ESPERA -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ aviso.vencio(); sinRedAviso(ctx) }, NetChange.MARGEN_MS + 500L)
         }
     }
+    /** F-86: lo de internet pasó a los datos móviles o volvió al Wi-Fi: la escucha se reabre por ahí. */
+    internal fun redDatos(ctx: Context) {
+        val bg = shared ?: return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        apunta(ctx, bg, cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
+        bg.reabre()
+    }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val n = cm.activeNetwork
             apunta(ctx, bg, if (n == null) null else cm.getNetworkCapabilities(n))
+            NetDatosHome.vigila(ctx)
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
@@ -376,6 +391,7 @@ object NetBgHome {
             wifiHold(app, true) // como la app en segundo plano (ronda 2785): la Wi-Fi despierta para que llegue lo del relé
             bg.start()
             if (!bg.running) throw IllegalStateException("no arrancó")
+            NetDatosHome.revisa()
             log(app, NetBgSaved.startLine(s.cfg.contacts.size, s.cfg.relays.size, why))
             true
         } catch (e: Throwable) {
@@ -401,7 +417,7 @@ object NetBgHome {
         if (!withoutApp || host() != null) return
         withoutApp = false
         try { shared?.stop() } catch (e: Throwable) { }
-        wifiHold(ctx, false)
+        NetDatosHome.revisa(); wifiHold(ctx, false)
         log(ctx, "Internet sin la app: parado ($why)")
     }
 
@@ -414,7 +430,7 @@ object NetBgHome {
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear() // F-72
-        if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }
+        if (withoutApp) { withoutApp = false; wifiHold(ctx, false) }; NetDatosHome.revisa()
     }
 
     // Nombre de un grupo (nexo_groups.json, cifrado en reposo) para el aviso sin la app; un minuto en memoria, como en la app

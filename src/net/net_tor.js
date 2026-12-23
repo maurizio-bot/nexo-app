@@ -7,12 +7,13 @@ import { _plugin, _nid, _relayHost } from './net_link_shared.js';
 // listo, se ESPERA (el relé queda sin abrir y se reintenta a los pocos segundos): nunca se sale directo. Si un relé no acepta
 // conexiones desde Tor, se cae como cualquier relé caído y se usan los demás (y los de reserva).
 var _torWsSeq = 0;
-function TorWs(net, url) {
+// F-86: datos = true → por la red de datos móviles (Wi-Fi sin internet), no por Tor
+function TorWs(net, url, datos) {
   this.net = net; this.url = url; this.id = 'tw' + (++_torWsSeq) + '_' + Math.random().toString(36).slice(2, 8);
   this.readyState = 0; this.onopen = null; this.onmessage = null; this.onclose = null; this.onerror = null;
   net._torWs.set(this.id, this);
   var self = this, pl = _plugin();
-  pl.torConnect({ url: url, ws: this.id }).catch(function() { self._end(); });
+  pl.torConnect(datos ? { url: url, ws: this.id, datos: true } : { url: url, ws: this.id }).catch(function() { self._end(); });
 }
 TorWs.prototype.send = function(str) {
   if (this.readyState !== 1) throw new Error('cerrado');
@@ -38,7 +39,11 @@ export const netTor = {
   torAlways() { return !!(this.state && this.state.tor === true); },
   // 13A: el WebSocket para un relé: directo como siempre; con «Usar Tor siempre», por Tor (null = Tor aún no está: esperar)
   _newSocket(url) {
-    if (!this.torAlways()) return new WebSocket(url);
+    if (!this.torAlways()) {
+      if (!this._porDatos()) return new WebSocket(url);
+      if (!this._torWs) this._torWs = new Map();
+      return new TorWs(this, url, true);
+    }
     var pl = _plugin();
     if (!this.tor.ready || !pl || typeof pl.torConnect !== 'function') {
       if (!this._torWaitSaid || Date.now() - this._torWaitSaid > 60000) { this._torWaitSaid = Date.now(); console.log('[NET] Usar Tor siempre: Tor aún no está listo; los relés esperan (no salgo directo)'); } // i18n-ok: registro
@@ -49,12 +54,34 @@ export const netTor = {
     console.log('[NET] Relé ' + _relayHost(url) + ' por Tor (Usar Tor siempre)'); // i18n-ok: registro
     return new TorWs(this, url);
   },
+  // F-86 (dueño 23-12): Wi-Fi conectado sin internet → lo de internet va por datos móviles. Lo decide el nativo (NetDatos.kt: manda lo que
+  // dice Android, y una comprobación propia si dice que hay internet y nada sale) y avisa con onNetDatos {on, type}; lanStatus.datos lo
+  // repite en cada latido. El WebView no puede elegir red: esos relés los abre el nativo, como los de Tor. El Wi-Fi local no cambia.
+  // (primero si toca: sin datos de reserva no se consulta el nativo, y el toque y los relés salen como siempre aunque no lo haya)
+  _porDatos() { if (this._datos !== true || this.torAlways()) return false; var pl = _plugin(); return !!pl && typeof pl.torConnect === 'function'; },
+  _onNetDatos(on, type) {
+    on = on === true;
+    if (on === (this._datos === true)) return;
+    this._datos = on;
+    if (this.torAlways()) return; // Tor va por la red que use el teléfono: nada que reabrir
+    console.log('[NET] ' + (on ? 'Wi-Fi sin internet: los relés van por datos móviles' : 'Los relés dejan los datos móviles de reserva')); // i18n-ok: registro
+    if (on || type) this._onNetChange({ prev: on ? 'wifi' : 'cell', type: on ? 'cell' : type }); // sin tipo: lo dirá el aviso de cambio de red
+  },
+  // F-86: con Wi-Fi, ningún relé abre o un envío se quedó sin respuesta → Android lo comprueba y el nativo hace su comprobación corta
+  _sospechaWifi(why) {
+    var pl = _plugin();
+    if (this.wifi !== true || this._datos === true || !pl || typeof pl.reportNoInternet !== 'function') return;
+    pl.reportNoInternet({ why: why, urls: this.relayUrls() }).then(function(r) { if (r && r.reported) console.log('[NET] Wi-Fi sin internet (' + (why === 'mensaje' ? 'un envío sin respuesta' : 'ningún relé abre') + '): aviso al teléfono para que lo compruebe y pase a datos móviles'); }).catch(function() {}); // i18n-ok: registro
+  },
   _onTorWs(ev) { var w = ev && this._torWs && this._torWs.get(ev.ws); if (w) w._ev(ev); },
   // 13A: el «toque» por Tor (para wakePost(url, token, fetchFn)): sin Tor siempre, undefined (fetch normal). Con Tor siempre, espera a
   // Tor como mucho 2 min; si no llega, el toque no sale (nunca directo)
   wakeFetch() {
-    if (!this.torAlways()) return undefined;
     var self = this;
+    if (!this.torAlways()) {
+      if (!this._porDatos()) return undefined;
+      return function(url, init) { return _plugin().torConnect({ post: url, body: String((init && init.body) || ''), datos: true }).then(function(r) { return { status: (r && r.status) || 0 }; }); };
+    }
     return function(url, init) {
       var t0 = Date.now();
       return new Promise(function(resolve, reject) {

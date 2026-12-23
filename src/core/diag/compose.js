@@ -10,7 +10,7 @@ import { FIRMAS } from './firmas.js';
 import { FOCO } from './foco.js';
 import { resumenCambios } from '../ruta/diag_v2.js'; // Grande 17 E1: C10, cambios de camino por causa y por par
 
-export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000;
+export const TOPE_NORMAL = 16000, TOPE_CRUDO = 40000, TOPE_FICHA = 1500, TOPE_EVENTOS = 8000, TOPE_CRUDO_CAPA = 6000, TOPE_FIJO = 5000;
 const ANOM = /\[ERROR\]|\[PROMESA\]/;
 const ANOM_V2 = /\b\d\d:\d\d:\d\d\.\d{3} ANOM (?=ctc=|tipo=)/, ANOM_VENTANA = 20; // D1: anomalía marcada por la app (diag_v2.anomalias/flujoT)
 // D1: un NEXO ID (nx + 8) → «…» + sus 4 últimos, como ctc= de diag_v2 (el crudo alrededor de un ANOM no lleva IDs enteros)
@@ -65,7 +65,6 @@ export function armarDiag(full, o) {
   // 2. eventos v2
   var tipos = new RegExp('\\b\\d\\d:\\d\\d:\\d\\d\\.\\d{3} (' + (foco.eventos || []).join('|') + ')[+-]?(?= )');
   // D1 (diagnóstico 13-12): el registro antepone su hora (diag.js) a la línea v2, que ya trae la suya: aquí sale desde la hora v2 (una sola)
-  var ev = ultimas(lines.reduce(function(a, l) { var m = tipos.exec(l); if (m) a.push(l.substring(m.index)); return a; }, []), TOPE_EVENTOS);
   // 3. crudo alrededor de cada anomalía (líneas de la firma o errores)
   var cr = [];
   var conCrudo = !o.par && ((foco.crudo || []).indexOf(String(o.kind).replace(/^par:/, '')) >= 0 || !(fm && fm.abierta)); // revisora 13-12: una firma solo «conocida» (error_codigo, gatt_133…) se anota en la ficha y no quita el crudo
@@ -84,9 +83,19 @@ export function armarDiag(full, o) {
   }
   // el ESTADO completo (línea de tiempo, cuadre, calidad…) con lo que sobre del tope normal, antes del crudo
   var crTxt = cr.length ? '\n===== SESIÓN ACTUAL (CRUDO: ±40 líneas por anomalía) =====\n' + cr.join('\n') : ''; // i18n-ok: texto del diagnóstico
+  // F-92 (B17): el ESTADO se cortaba por el final y llegaba sin cierres, sin relés, sin el almacén y sin lo medido (F-85, F-88): eso tiene su sitio
+  var alm = lines.filter(function(l) { return /^Almacén en sombra/.test(l); }).slice(0, 1), med = [], rel = [], cie = [], libre = [], en = null;
+  var im = lines.findIndex(function(l) { return /^Medida de relés/.test(l); });
+  if (im >= 0) { med.push(lines[im]); for (var q = im + 1; q < lines.length && lines[q] && !/^=====/.test(lines[q]); q++) med.push(lines[q]); }
+  estL.forEach(function(l) { if (!/^ /.test(l)) en = /^Relés \(/.test(l) ? rel : /^(Cierres de la app|Fallos guardados)/.test(l) ? cie : libre; en.push(l); });
+  var fijo = hasta(alm.concat(hasta(rel, 1200), hasta(cie, 1300), med), TOPE_FIJO), fijoTxt = fijo.join('\n');
+  var ev = ultimas(lines.reduce(function(a, l) { var m = tipos.exec(l); if (m) a.push(l.substring(m.index)); return a; }, []), Math.min(TOPE_EVENTOS, TOPE_NORMAL - head.length - ficha.join('\n').length - crTxt.length - fijoTxt.length - 400));
   var out = head + ficha.join('\n') + '\n===== EVENTOS v2 (' + ev.length + ') =====\n' + ev.join('\n');
   var resto = TOPE_NORMAL - out.length - crTxt.length - 2;
-  if (resto > 200 && est) out += '\n' + hasta(estL, resto).join('\n');
+  if (resto > 200 && est) {
+    var va = hasta(libre, resto - fijoTxt.length - 60), faltan = libre.length - va.length;
+    out += '\n' + va.concat(faltan > 0 ? ['… (estado recortado: ' + faltan + ' líneas)'] : [], fijo).join('\n'); // i18n-ok: texto del diagnóstico
+  }
   out += crTxt;
   return out;
 }

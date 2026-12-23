@@ -785,4 +785,13 @@ export default {
   nav_titulo: "Merry Christmas and a Happy New Year!",
   nav_texto: "May Nexbeat help you stay close to the people you love most.",
   nav_ok: "Thank you!",
+  ad_titulo: "Christmas decoration",
+  ad_sub: "Your contacts will see it on your photo. It goes away by itself on January 7.",
+  ad_gorro: "Santa hat",
+  ad_reno: "Reindeer",
+  ad_copos: "Snowflakes",
+  ad_barba_v: "Green beard",
+  ad_barba_b: "White beard",
+  ad_nada: "None",
+  ad_listo: "Done",
 };

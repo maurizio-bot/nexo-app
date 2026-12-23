@@ -3,6 +3,7 @@
  * sesión anterior) para Perfil → Copiar diagnóstico, con los eventos clave aparte.
  */
 import { almacenDiagText, nativeDiagText, nativeDesde } from './diag_native.js';
+import { medidaNativa, medidaTexto } from '../net/net_medida.js'; // F-85 paso 1 y F-88: medidas de relés y de red
 // S6 cond. 4 (validador 13-12): lo que escribieron builds anteriores (con nombres de quien no era contacto: la red de salida no los
 // conoce) no sale en ningún diagnóstico. Al primer arranque con esta build se anota la hora de corte; la SESIÓN ANTERIOR de ese arranque
 // es de la build vieja y no se usa, y del REGISTRO NATIVO solo van las líneas desde el corte.
@@ -28,7 +29,7 @@ var DIAG_KEY_MAX = 1500; // «eventos clave» por sesión (actual y anterior)
 // hizo mientras estaba cerrada (el registro de consola de arriba no existe sin WebView).
 var _nativeLog = '';
 var _almacen = ''; // SEG-A: total por tipo de lo que negaría la lista de nombres (sombra)
-function _natLeido(r) { if (r && r.content) _nativeLog = r.content; if (r && typeof r.almacen === 'string') _almacen = r.almacen; }
+function _natLeido(r) { if (r && typeof r.medida === 'string') medidaNativa(r.medida); if (r && r.content) _nativeLog = r.content; if (r && typeof r.almacen === 'string') _almacen = r.almacen; }
 // 3173 (dueño 28-11: «rehacer bien el retraso del diagnóstico emparejado»): ¿ya se leyeron del disco la SESIÓN ANTERIOR y el REGISTRO
 // NATIVO? autodiag espera a esto (no a 15 s fijos) antes de armar un diagnóstico pedido con la app recién abierta.
 var _regListos = false, _regCbs = [];
@@ -83,7 +84,7 @@ var DIAG_KEY_RE = /\[CC\]|\[CAMINO\]|\[CALIDAD\] (?!resumen)|congelado|Congelado
     _diagDirty = false;
     // Ronda 2812 (pedido del dueño: «solo una hora»): se guarda SOLO la última hora, así la próxima sesión carga
     // como «sesión anterior» un registro ya recortado y el diagnóstico no se hace enorme.
-    pl.saveToFile({ filename: DIAG_FILE, content: _diagSessionText(true) }).catch(function() {});
+    pl.saveToFile({ filename: DIAG_FILE, content: '#guardado ' + Date.now() + '\n' + _diagSessionText(true) }).catch(function() {});
     // Refrescar el registro nativo (crece mientras la app está en segundo plano)
     if (typeof pl.readNativeLog === 'function') pl.readNativeLog().then(_natLeido).catch(function() {});
   }, 20000);
@@ -103,16 +104,19 @@ function _diagSessionText(hourOnly) {
 
 // Ronda 2812 / 28-10 (pedido del dueño: «solo 30 minutos»): recorta un texto ya guardado (la sesión anterior) a la
 // ventana (DIAG_WINDOW_MS) mirando la hora al inicio de cada línea (HH:MM:SS). Las líneas sin hora (cabeceras) se mantienen.
-function _lastHourText(text) {
+export function _lastHourText(text) {
   if (!text) return text;
-  var now = new Date();
+  // F-92 (C38): las líneas solo llevan la hora; con la fecha en que se guardó se sabe de qué día son (lo de ayer a esta hora no es reciente)
+  var g = /^#guardado (\d+)\n/.exec(text), viejo = 0;
+  if (g) { text = text.substring(g[0].length); viejo = Date.now() - Number(g[1]); }
+  var now = g ? new Date(Number(g[1])) : new Date();
   var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
   return text.split('\n').filter(function(l) {
     var m = /^(\d{2}):(\d{2}):(\d{2})/.exec(l);
     if (!m) return true; // cabeceras («--- eventos clave ---», etc.): se mantienen
     var s = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]);
     var diff = nowSec - s; if (diff < 0) diff += 86400; // la medianoche: la hora da la vuelta
-    return diff <= DIAG_WINDOW_MS / 1000;
+    return diff + viejo / 1000 <= DIAG_WINDOW_MS / 1000;
   }).join('\n');
 }
 
@@ -130,7 +134,7 @@ export function _diagBuild() { var b = window.NEXO_BUILD; return /^\d+$/.test(St
 
 export function _diagnosticText() {
   var bi = window.bleInterface || {};
-  var head = 'NEXO diagnóstico ' + new Date().toISOString() + ' (' + DIAG_WINDOW_LABEL + ')\nNEXO ID: ' + (bi.localNexoId || '?') + '\nBuild: ' + _diagBuild() + '\nUA: ' + navigator.userAgent + '\n' + almacenDiagText(_almacen);
+  var head = 'NEXO diagnóstico ' + new Date().toISOString() + ' (' + DIAG_WINDOW_LABEL + ')\nNEXO ID: ' + (bi.localNexoId || '?') + '\nBuild: ' + _diagBuild() + '\nUA: ' + navigator.userAgent + '\n' + almacenDiagText(_almacen) + medidaTexto();
   // Tanto la sesión actual como la anterior se recortan a la ventana (28-10, pedido del dueño: «solo 30 minutos»)
   // Ronda 2785 (#87): el registro nativo (últimas ~150 líneas) muestra qué hizo el nativo con la app cerrada
   var nat = nativeDiagText(nativeDesde(_nativeLog, _diagCorte)); // 3245: + líneas clave anteriores (diag_native.js)

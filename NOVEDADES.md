@@ -37,6 +37,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3716 (23-12-2026)
+- En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
+- En un grupo, tus mensajes llegan también a miembros que no son tus contactos, y los suyos a ti, cifrados.
+- Lo que te escribe en privado alguien fuera de tus contactos pasa primero por Solicitudes.
+- Adornos de Navidad para tu foto: tócalos con el + de tu perfil. Se quitan solos el 7 de enero.
+
 ### APK 3712 (23-12-2026)
 - Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
 - Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.

@@ -62,7 +62,7 @@ class NetBg(
     @Volatile private var grpGenAt = 0L // SEG-5: último aviso genérico de grupo
     // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
     // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
-    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false)
+    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false, val gm: Boolean = false) // gm (F-84): miembro de un grupo mío que NO es contacto
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
     class Req(val from: String, val name: String, val kind: String, val twin: String = "")
@@ -104,16 +104,9 @@ class NetBg(
         fun helloReplyDue(now: Long, t: Long, lastReplyAt: Long, isReply: Boolean): Boolean =
             !isReply && t > 0 && now - t < HELLO_FRESH_MS && now - lastReplyAt >= HELLO_GAP_MS
         private val SUB = "nexobg"
-        // 3204 (dueño 17-11 «Ok» a 2 conexiones y 2 copias con datos móviles; parte nativa de la 3193): con la app en segundo plano o
-        // cerrada escucha esta NetBg, que se suscribía a TODOS los relés: con datos móviles cada evento bajaba una vez por relé (S24 17-11:
-        // en 116 min, 1723 de 1896 eventos eran «ya vistos»). Ahora, como la app (net_relays.js _cellReaders): con datos móviles se
-        // conecta y se escucha SOLO a los CELL_READ_RELAYS primeros sanos en el orden de la lista (el que manda la app, el mismo en los
-        // dos teléfonos), saltando los caídos (los que esperan su reintento); los demás se sueltan. El ✓✓ sale por los escuchados (son
-        // los únicos abiertos). Con Wi-Fi o cable, todos, como siempre; y a cada relé soltado se le pide desde que se soltó (gapSince):
-        // el `since` común ya va por delante y saltaría lo que un contacto dejó solo en él mientras tanto.
-        // Fase 1 (28-11, contrato B.5.5, se quita «2 relés con datos»): la app ya escuchaba todos (CELL_READ_RELAYS = 99, 3355) y este nativo
-        // solo 2 con datos: lo que un contacto dejaba en otro de los suyos no llegaba con la app oculta (caso S23 27-11 21:53). Ahora los dos
-        // escuchan la MISMA lista entera; listenPlan queda (con n) por si una medida de datos pide bajar repetidos sin cerrar caminos.
+        // 3204/fase 1 (28-11, contrato B.5.5): también con datos móviles se escuchan todos los relés, los mismos que la app (con solo 2, lo
+        // que un contacto dejaba en otro no llegaba con la app oculta: S23 27-11 21:53). listenPlan queda (con n) por si una medida de datos
+        // pide bajar repetidos sin cerrar caminos: a un relé soltado se le pide desde que se soltó (gapSince).
         const val CELL_READ_RELAYS = 99
         const val TTL_MSG_MS = 7 * 86_400_000L // caducidad de un mensaje en los relés (TTL_MSG de la app): más atrás no hay nada que pedir
         // ¿Con datos móviles tras este aviso del tipo de red (NetChange.typeOf)? Celular sin Wi-Fi ni cable: sí. Wi-Fi, cable, VPN sola u
@@ -396,7 +389,7 @@ class NetBg(
             relayUrls.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = false } }
             // fase 1: y los de reserva que la app solo escucha (la misma escucha en los dos), al final de la lista
             lo.forEach { if (WsClient.urlOk(it) && !relays.containsKey(it)) relays[it] = (old.remove(it) ?: NetBgRele(it)).also { r -> r.lo = true } }
-            old.values.forEach { val ws = it.ws; it.ws = null; ws?.close() }
+            old.values.forEach { val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "fuera"); ws?.close() }
             // F-25: los que la app aún no había oído hasta ahí (al que va en vivo aquí no se le vuelve a pedir)
             sb.forEach { (u, t) -> relays[u]?.let { if (t in 1 until this.since && !(running && it.ws?.open == true && it.gapSince < 0)) it.debe(t) } }
             // fase 1: las pausas de la app y las mías, juntas (la más larga manda)
@@ -533,7 +526,7 @@ class NetBg(
                     }
                     if (!publishEvent(ev, x.nx)) { fallos.marcar(x.id, now, Math.random()); continue } // fase 1: sus relés en pausa, cerrados o con límite: sigue en la bandeja con espera propia (sin hambre ni salto a otro relé)
                     fallos.bien(x.id); outbox.published(x.id, ev.optString("id"), now)
-                    log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else "")
+                    log("Bandeja de salida: ${x.id} para ${x.nx} sale por internet sin la app" + if (x.tries > 1) " (intento nº ${x.tries})" else ""); if (x.tries > 1 && x.okAt == 0L) sinSalida(emptyList(), true)
                 } catch (e: Exception) { fallos.marcar(x.id, now, Math.random()); log("Bandeja de salida: ${x.id} no se pudo subir (${e.javaClass.simpleName})") }
             }
         }
@@ -553,7 +546,7 @@ class NetBg(
     // el servicio y la app; así nunca quedan dos hilos escuchando
     @Synchronized fun start() {
         if (running || !configured()) return
-        running = true
+        running = true; MedidaRed.inicio()
         val g = ++gen
         thread = Thread({ loop(g) }, "nexo-netbg").apply { isDaemon = true; start() }
         log("Internet en segundo plano: escuchando ${contacts.size} contacto(s) y el buzón de solicitudes en ${relays.size} relé(s)")
@@ -565,7 +558,7 @@ class NetBg(
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }
+        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
     }
     fun lastSeen() = since
@@ -596,10 +589,10 @@ class NetBg(
             val now = System.currentTimeMillis()
             val list = synchronized(lock) { relays.values.toList() }
             // 3204: con datos móviles solo los 2 primeros sanos de la lista (listenPlan); con Wi-Fi, todos (como siempre)
-            val c = cell
+            val c = cell; val c0 = cambios
             val fresh = HashSet<Int>()
             val plan = listenPlan(c, list.map { RelayView(it.ws?.open == true, now >= it.retryAt) }, { i ->
-                if (!running || g != gen) false else { fresh.add(i); connect(list[i]); list[i].ws?.open == true }
+                if (!running || g != gen) false else { fresh.add(i); sinSalida(list); connect(list[i]); (list[i].ws?.open == true).also { if (!it) sinSalida(list) } }
             })
             if (!running || g != gen) break // se paró (o arrancó otra vuelta) mientras conectaba: no se toca nada más
             for (i in plan.listen) {
@@ -613,34 +606,39 @@ class NetBg(
                 if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!it.gm) publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
             try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
-            // 3270 (COLA 27 sin la app): Wi-Fi sin salida a internet → que Android lo compruebe ya
-            if (netType != "wifi" || list.any { it.ws?.open == true }) noNetSince = 0L
-            else {
-                val t = System.currentTimeMillis()
-                if (noNetSince == 0L) noNetSince = t
-                if (noNetDue(noNetSince, noNetSaidAt, t)) {
-                    noNetSaidAt = t
-                    log("Internet en segundo plano: Wi-Fi sin internet (ningún relé abre): aviso al teléfono para que lo compruebe y pase a datos móviles")
-                    try { onNoInternet() } catch (e: Throwable) { }
-                }
-            }
-            if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now }
+            sinSalida(list)
+            if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
-            synchronized(lock) { if (running && g == gen) try { lock.wait(5000) } catch (e: InterruptedException) { } }
+            synchronized(lock) { if (running && g == gen && c0 == cambios) try { lock.wait(5000) } catch (e: InterruptedException) { } }
         }
     }
+
+    // 3270 (COLA 27 sin la app): Wi-Fi sin salida a internet → que Android lo compruebe ya. F-86: también tras cada relé que no abre
+    // (con varios colgando, la vuelta del bucle tarda minutos) y con un mensaje que se subió y ningún relé guardó
+    private fun sinSalida(list: List<NetBgRele>, noSale: Boolean = false) {
+        val t = System.currentTimeMillis()
+        if (netType != "wifi" || (!noSale && list.any { it.ws?.open == true })) { noNetSince = 0L; return }
+        if (noNetSince == 0L) noNetSince = t
+        if (!noNetDue(if (noSale) 1L else noNetSince, noNetSaidAt, t)) return
+        noNetSaidAt = t
+        log("Internet en segundo plano: Wi-Fi sin internet (${if (noSale) "un mensaje no sale" else "ningún relé abre"}): aviso al teléfono para que lo compruebe y pase a datos móviles")
+        try { onNoInternet() } catch (e: Throwable) { }
+    }
+    @Volatile private var cambios = 0
+    /** F-86: lo de internet cambió de red sin que cambie la del teléfono (NetDatos): se cierra lo abierto y se abre ya por la nueva. */
+    fun reabre() = synchronized(lock) { cambios++; relays.values.mapNotNull { r -> r.fails = 0; r.retryAt = 0L; r.ws?.also { MedidaRed.cierra(r.url, "red"); r.deja(since, sincePiso); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L } }.also { if (running) lock.notifyAll() } }.forEach { it.corta() }
 
     // 3204: con datos móviles, un relé que no es de los 2 escuchados se suelta: se cierra su conexión (sin contar como caída: ya no es la
     // suya, ver connect) y se apunta desde cuándo no se le escucha, para pedírselo al volver al Wi-Fi
     private fun park(r: NetBgRele) {
         r.deja(since, sincePiso)
         val ws = r.ws ?: return
-        r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L
+        MedidaRed.cierra(r.url, "datos"); r.ws = null; r.authed = false; r.openedAt = 0L; r.closedAt = 0L
         try { ws.close() } catch (e: Exception) { }
     }
 
@@ -668,6 +666,7 @@ class NetBg(
     }
 
     private fun connect(r: NetBgRele) {
+        val c0 = cambios
         try {
             r.conecta(since) // openedAt a 0: si se cierra sin llegar a abrir, no cuenta el tiempo de la conexión anterior
             // Decisión 13A: con «Usar Tor siempre», por el SOCKS de Tor; si aún no está listo se ESPERA (nunca directo)
@@ -682,7 +681,7 @@ class NetBg(
                 // caída: ni cuenta fallos ni retrasa el siguiente intento ni va al registro
                 if (self == null || r.ws !== self) return@WsClient
                 val now = System.currentTimeMillis()
-                r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía); antes de soltarla, que el bucle no reabra sin la marca
+                MedidaRed.cierra(r.url, "rele"); r.deja(since, sincePiso) // F-25: al volver, desde aquí (o desde antes, si no llegó al final de lo que se le debía); antes de soltarla, que el bucle no reabra sin la marca
                 r.ws = null
                 if (r.openedAt > 0 && running) r.closedAt = now // al pararse NetBg (vuelve la app) no cuenta como caída
                 r.fails = NetBgBackoff.failsAfterClose(r.fails, if (r.openedAt > 0) now - r.openedAt else 0L)
@@ -691,13 +690,13 @@ class NetBg(
                 if (running) log("Relé ${r.url}: $why" + (if (r.fails > 1) " (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s)" else ""))
                 // 3204: con datos móviles, el siguiente de la lista entra ya (sin esperar a la vuelta del bucle)
                 if (running && cell) synchronized(lock) { lock.notifyAll() }
-            }, proxy = via)
+            }, proxy = via, red = if (via == null) NetDatos.salida() else null)
             self = ws
             r.ws = ws
-            ws.connect()
+            if (c0 == cambios) ws.connect() // F-86: si no, se abre ya por la otra red
             // 3204: mientras conectaba se paró NetBg o se quitó/soltó este relé: no se deja una conexión abierta sin dueño
-            if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
-            r.openedAt = System.currentTimeMillis() // 3069: abrir no basta para dar el relé por bueno (ver RELAY_STABLE_MS)
+            if (c0 != cambios) { if (r.ws === ws) r.ws = null; ws.corta(); return }; if (!running || r.ws !== ws) { try { ws.close() } catch (e: Exception) { }; return }
+            MedidaRed.abre(r.url) { ws.vida }; r.openedAt = System.currentTimeMillis() // 3069: abrir no basta para dar el relé por bueno (ver RELAY_STABLE_MS)
             val note = NetBgBackoff.reopenNote(r.closedAt, r.openedAt)
             r.closedAt = 0L
             if (note != null && running) log("Relé ${r.url}: $note")
@@ -705,6 +704,7 @@ class NetBg(
             subscribe(r)
         } catch (e: Exception) {
             r.ws = null
+            if (c0 != cambios) return // F-86: lo cortó reabre(): se abre ya por la otra red
             r.fails = NetBgBackoff.failsAfterClose(r.fails, 0L)
             r.retryAt = System.currentTimeMillis() + NetBgBackoff.retryDelayMs(r.fails)
             if (running && r.closedAt > 0 && NetBgBackoff.logFailedTry(r.fails)) log("Relé ${r.url}: no se pudo abrir otra vez (intento nº ${r.fails}: el siguiente en ${NetBgBackoff.retryDelayMs(r.fails) / 1000} s; ${failWhy(e)})")
@@ -768,12 +768,12 @@ class NetBg(
         val now = System.currentTimeMillis(); val mine = pubsFor(r.url); val sks = synchronized(lock) { tagSkByPub } // `lock` nunca dentro del de r
         // elegir y apuntar, de una vez (el bucle y el que lee coinciden), y todas antes de mandar la primera: su respuesta no parece la última
         val evs = synchronized(r) { r.porFirmar(mine.filter { it in sks }, now).map { p -> event(sks.getValue(p), 22242, listOf(listOf("relay", r.url), listOf("challenge", r.reto)), "").also { r.firmada(p, it.optString("id"), now) } } }
-        evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
+        MedidaRed.auth(r.url, evs.size); evs.forEach { r.ws?.send(JSONArray(listOf("AUTH", it)).toString()) }
         return evs.size
     }
     private fun authLimite(r: NetBgRele, msg: String, evId: String = "") {
         val now = System.currentTimeMillis()
-        if (r.authLimita(msg, now, evId)) log("Relé ${host(r.url)} limita la identificación («${msg.take(90)}»): ni me identifico ni lo reabro en ${(r.authHasta(now) - now) / 1000} s; los demás siguen")
+        if (r.authLimita(msg, now, evId)) MedidaRed.limite(r.url).also { log("Relé ${host(r.url)} limita la identificación («${msg.take(90)}»): ni me identifico ni lo reabro en ${(r.authHasta(now) - now) / 1000} s; los demás siguen") }
     }
 
     private fun onEvent(ev: JSONObject) {
@@ -797,8 +797,8 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        // 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea)
-        run { val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
+        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
             o.optJSONArray("lr")?.let { a -> val t = o.optLong("t"); val l = (0 until minOf(a.length(), RelayPolicy.LECTURAS_MAX)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }
@@ -867,9 +867,9 @@ class NetBg(
         val r = openReq(me, ev.optString("content")) ?: return
         keepForApp(ev.toString())
         if (ts < reqSince) return
-        if (known.containsKey(r.from) || contacts.any { it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
+        if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
         val mine = r.kind == "acc" && reqOut.contains(r.from)
-        val all = HashMap<String, String>(known); contacts.forEach { if (!all.containsKey(it.nx)) all[it.nx] = it.name }
+        val all = HashMap<String, String>(known); contacts.forEach { if (!it.gm && !all.containsKey(it.nx)) all[it.nx] = it.name }
         onRequest(Req(r.from, r.name, if (mine) "acc" else "req", if (mine) "" else ReqNotifyPolicy.twinOf(r.name, r.from, all)))
     }
 
