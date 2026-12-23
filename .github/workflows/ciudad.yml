@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ n: 48, semilla: 1, lento: 5 }, { n: 48, semilla: 2, lento: 5 }, { n: 48, semilla: 3, lento: 5 }, { n: 24, semilla: 1, lento: 2 }]
+        include: [{ n: 48, semilla: 1, lento: 5, mas: '--radio=normal' }, { n: 48, semilla: 1, lento: 5, mas: '--radio=lenta' }, { n: 48, semilla: 1, lento: 5, mas: '--juntos --radio=normal' }, { n: 48, semilla: 1, lento: 5, mas: '--juntos --radio=lenta' }]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -91,15 +91,16 @@ jobs:
           CUANTOS: ${{ matrix.n }}
           SEMILLA: ${{ matrix.semilla }}
           LENTO: ${{ matrix.lento }}
+          MAS: ${{ matrix.mas }}
         run: |
           # es una medición: verde si terminó y dejó sus cifras; rojo solo si no terminó
-          node --max-old-space-size=13000 ciudad.js builds/wip --escenario=caminata --n="$CUANTOS" --seed="$SEMILLA" --lento="$LENTO" | tee last_ciudad.json || true
+          node --max-old-space-size=13000 ciudad.js builds/wip --escenario=caminata --n="$CUANTOS" --seed="$SEMILLA" --lento="$LENTO" $MAS | tee last_ciudad.json || true
           grep -q '^CIUDAD_CIFRAS ' last_ciudad.json
       - name: Resultado y registros
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: caminata-${{ matrix.n }}-${{ matrix.semilla }}
+          name: caminata-${{ strategy.job-index }}
           path: |
             tests/sim/last_ciudad.json
             tests/sim/last_logs_ciudad.txt

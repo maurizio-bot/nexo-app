@@ -24,6 +24,9 @@
 // --escenario=caminata (F-98, dueño 23-12: «una prueba que sea parecida a la suya»): 48 amigos de 3 en 3 que caminan 10 min cada uno por su lado
 //      en 300 × 300 m, SOLO con Bluetooth (sin internet ni Wi-Fi), app abierta, y mandan un texto a un amigo cada ~20 s; luego se juntan todos,
 //      también sin internet. El Bluetooth enlaza a 25 m y se pierde a 35 m. «antes_del_final» = lo que llegó durante la caminata.
+//      --radio=normal|lenta: Bluetooth LE con la velocidad medida en teléfonos (9 KB/s por enlace y 36 por teléfono; lenta, 5 y 20) y 0,3–30 s para
+//      conectar (mediana 4,3); sin ella, el ritmo de siempre del simulador, más rápido. --juntos: cada trío camina junto y la mitad de los
+//      textos va a otro trío de amigos que anda por su lado (bolas de 6 que se conocen al empezar).
 // --lento=K: el reloj de TODO (app, nativo simulado, mundo) va K veces más despacio que el de la máquina. Con 48 teléfonos en un solo proceso la
 //      máquina no da abasto (retraso p95 0,6–1,3 s, hasta 12 s) y los plazos de la app vencen por eso, no por la radio: con K sobra tiempo.
 //      Los segundos y «retraso_maquina_ms» del resultado ya son del reloj lento.
@@ -58,7 +61,7 @@ const FINAL_RED = String(flag('final-red', 'wifi'));   // fase final: 'wifi' (to
 const LOGF = path.resolve(flag('logs', path.join(__dirname, 'last_logs_ciudad.txt')));
 const ACT_S = MIN * 60, FIN_S = FINAL_MIN * 60;
 const relB = path.relative(path.join(__dirname, '..', '..'), buildDir);
-const CMD = 'node tests/sim/ciudad.js ' + (relB.startsWith('..') ? buildDir : relB) + ' --n=' + N + ' --seed=' + SEED + ' --min=' + MIN + ' --final=' + FINAL_MIN + (RITMO !== 20 ? ' --ritmo=' + RITMO : '') + (EDC ? ' --escenario=edc --fantasmas=' + FANT : '') + (CAM ? ' --escenario=caminata' : '') + (SAB ? ' --sabotaje=' + SAB : '') + (FINAL_RED !== 'wifi' ? ' --final-red=' + FINAL_RED : '');
+const CMD = 'node tests/sim/ciudad.js ' + (relB.startsWith('..') ? buildDir : relB) + ' --n=' + N + ' --seed=' + SEED + ' --min=' + MIN + ' --final=' + FINAL_MIN + (RITMO !== 20 ? ' --ritmo=' + RITMO : '') + (EDC ? ' --escenario=edc --fantasmas=' + FANT : '') + (CAM ? ' --escenario=caminata' + (argv.includes('--juntos') ? ' --juntos' : '') + (flag('radio', '') ? ' --radio=' + flag('radio', '') : '') : '') + (SAB ? ' --sabotaje=' + SAB : '') + (FINAL_RED !== 'wifi' ? ' --final-red=' + FINAL_RED : '');
 
 // ---------- azar con semilla (mulberry32), un flujo por uso ----------
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -89,8 +92,11 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
 
 // ---------- el mundo ----------
 const W = EDC ? 320 : CAM ? 150 * Math.sqrt(N / 12) : 160, H = W, BT_RANGE = EDC ? 20 : CAM ? 25 : 40, BT_SUELTA = CAM ? 35 : BT_RANGE, AMIGOS = CAM ? 3 : 4;
+const JUNTOS = CAM && argv.includes('--juntos'), BOLA = JUNTOS ? 6 : AMIGOS, RADIO = CAM ? String(flag('radio', '') || '') : '';
+if (RADIO && !/^(normal|lenta)$/.test(RADIO)) throw new Error('--radio=normal|lenta');
 const PLACES = { casa: { x: 30, y: 30, r: 24, wifi: 'casa' }, oficina: { x: 130, y: 130, r: 24, wifi: 'oficina' }, plaza: { x: 130, y: 30, r: 15 }, parque: { x: 30, y: 130, r: 15 }, centro: { x: 80, y: 80, r: 12 } };
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+if (RADIO) { const RD5 = rng(5); base.aire = RADIO === 'lenta' ? { enlace: 5, tel: 20 } : { enlace: 9, tel: 36 }; base.dialMs = () => Math.round(Math.min(30000, Math.max(300, 4300 * Math.exp(0.8 * Math.sqrt(-2 * Math.log(1 - RD5())) * Math.cos(2 * Math.PI * RD5()))))); }
 let RELAYS = [], relays = [];
 const ESCENAS = [[60, 60], [260, 70], [160, 250]];   // tres escenarios, fuera del alcance uno de otro
 const radio = new Radio();
@@ -136,9 +142,18 @@ function planesEdc() {
 }
 // Caminata: cada trío sale de un punto al azar, espera 10 s y cada quien camina por su lado (0,8–1,6 m/s, paradas de 0–30 s)
 function planesCaminata() {
-  const G = []; for (let g = 0; g * AMIGOS < N; g++) G.push([between(RW, 0, W), between(RW, 0, H)]);
+  const G = []; for (let g = 0; g * BOLA < N; g++) G.push([between(RW, 0, W), between(RW, 0, H)]);
+  if (JUNTOS) { // el trío sigue un mismo camino, a 0,8 m uno de otro y algo más despacio
+    for (let g = 0; g * AMIGOS < N; g++) {
+      const de = phones.slice(g * AMIGOS, (g + 1) * AMIGOS), q = []; let [x, y] = G[Math.floor(g * AMIGOS / BOLA)], t = 10;
+      q.push([-1e9, t, x, y, x, y]);
+      while (t < ACT_S) { const nx = between(RW, 0, W), ny = between(RW, 0, H), dur = Math.max(1, Math.hypot(nx - x, ny - y) / (between(RW, 0.8, 1.6) - 0.08)), para = between(RW, 0, 30); q.push([t, t + dur, x, y, nx, ny]); t += dur; x = nx; y = ny; q.push([t, t + para, x, y, x, y]); t += para; }
+      de.forEach((p, k) => { const o = (k - 1) * 0.8; p.plan = q.map(([t0, t1, x0, y0, x1, y1]) => ({ t0, t1, x0: x0 + o, y0: y0 + o, x1: x1 + o, y1: y1 + o })); });
+    }
+    return;
+  }
   phones.forEach((p) => {
-    let [x, y] = G[Math.floor(p.i / AMIGOS)], t = 10;
+    let [x, y] = G[Math.floor(p.i / BOLA)], t = 10;
     p.plan.push({ t0: -1e9, t1: t, x0: x, y0: y, x1: x, y1: y });
     while (t < ACT_S) {
       const nx = between(RW, 0, W), ny = between(RW, 0, H), dur = Math.max(1, Math.hypot(nx - x, ny - y) / between(RW, 0.8, 1.6)), para = between(RW, 0, 30);
@@ -205,7 +220,7 @@ function makeActions() {
 function makeContactGraph() {
   const E = new Set(), key = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
   if (EDC || CAM) {
-    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) if (Math.floor(a / AMIGOS) === Math.floor(b / AMIGOS)) E.add(key(a, b));
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) if (Math.floor(a / BOLA) === Math.floor(b / BOLA)) E.add(key(a, b));
     for (let a = 0; EDC && N > AMIGOS && a < N; a += AMIGOS) E.add(key(a, (a + AMIGOS) % N));
     return Array.from(E).map((e) => e.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   }
@@ -457,7 +472,8 @@ const GROUPS = []; // { gid, name, creator, members:[nx] }
 function contactList(p) { return Array.from(p.contacts).sort(); }
 function groupList(p) { return Array.from(p.groups).sort().filter((g) => { try { return !!(p.win && p.win.bleInterface.groups.isGroup(g)); } catch (e) { return false; } }); }
 async function actText(p, a, long, inGroup) {
-  const cid = inGroup ? pick(() => a.r[0], groupList(p)) : pick(() => a.r[0], contactList(p));
+  const mio = (nx) => Math.floor(byNx.get(nx).i / AMIGOS) === Math.floor(p.i / AMIGOS), con = contactList(p);
+  const cid = inGroup ? pick(() => a.r[0], groupList(p)) : pick(() => a.r[0], JUNTOS ? con.filter((nx) => mio(nx) === a.r[3] < 0.5) : con);
   if (!cid) return 'sin_chat';
   await openChat(p, cid);
   const token = tok(p);
@@ -676,7 +692,7 @@ const knows = (p, nx) => (p.win.bleInterface.getBLEContacts() || []).some((c) =>
 // Caminata: cada trío se agrega en su punto, todos los tríos a la vez (los demás quedan fuera de alcance)
 async function pairTrios(edges) {
   applyRange(-1);
-  const L = await Promise.all(Array.from({ length: Math.ceil(N / AMIGOS) }, (_, g) => pairAll(edges.filter(([a]) => Math.floor(a / AMIGOS) === g))));
+  const L = await Promise.all(Array.from({ length: Math.ceil(N / BOLA) }, (_, g) => pairAll(edges.filter(([a]) => Math.floor(a / BOLA) === g))));
   return { pedidos: edges.length, agregados: L.reduce((n, x) => n + x.agregados, 0), mutuos: L.reduce((n, x) => n + x.mutuos, 0), faltan: L.flatMap((x) => x.faltan) };
 }
 async function pairAll(edges) {
@@ -1065,6 +1081,7 @@ let FINAL_OPEN_T = 0;
     SENDS.forEach((s) => { if (s.t >= tf) return; (s.to || []).forEach((nx) => { esp++; const a = ARRIVALS.get(nameOf(nx) + '|' + s.msgId); if (a && a.t < tf) d.push(a.t - s.t); }); });
     d.sort((a, b) => a - b); const c = (x) => (d.length ? Math.round(10 * d[Math.min(d.length - 1, Math.floor(d.length * x))]) / 10 : null);
     S.antes_del_final = { esperadas: esp, entregadas: d.length, pct: esp ? Math.round(1000 * d.length / esp) / 10 : null, p50_s: c(0.5), p95_s: c(0.95) }; }
+  if (JUNTOS) { const tf = (tFin - T0) / 1000, X = { mismo_trio: [0, 0, 0], otro_trio: [0, 0, 0] }; SENDS.forEach((s) => { if (s.kind === 'saludo' || s.t >= tf) return; const R = byNx.get(s.to[0]), a = ARRIVALS.get(R.name + '|' + s.msgId), P = byNx.get(s.fromNx), x = Math.floor(R.i / 3) === Math.floor(P.i / 3) ? X.mismo_trio : X.otro_trio; x[0]++; if (a && a.t < tf) x[1]++; if (a) x[2]++; }); S.por_trio = { orden: 'mandados, llegados caminando, llegados', ...X }; }
   if (LAG.length) { const l = LAG.slice().sort((a, b) => a - b); S.retraso_maquina_ms = { p95: l[Math.floor(l.length * 0.95)], max: l[l.length - 1] }; }
   S.por_telefono = phones.map((p) => ({ tel: p.name, hechas: p.stats.acciones, omitidas_app_no_abierta: p.stats.omitidas, no_hechas: p.stats.fallidas, arranques: p.boots }));
   S.memoria_proceso_mb = mem.length ? { inicio: mem[0], max_rss: Math.max(...mem.map((m) => m.rss)), fin: mem[mem.length - 1] } : null;
@@ -1084,7 +1101,7 @@ let FINAL_OPEN_T = 0;
   out.lento = LENTO;
   fs.writeFileSync(path.join(__dirname, 'ciudad_entero.json'), JSON.stringify(out));
   const corto = (o) => { const x = Object.assign({}, o.estadisticas); ['temporizadores', 'por_telefono'].forEach((k) => delete x[k]); return x; };
-  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
+  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, juntos: JUNTOS, radio: RADIO || 'simulador', n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
   await new Promise((r) => process.stdout.write('CIUDAD ' + JSON.stringify(out) + '\n', r));
   phones.forEach((p) => { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} });
   await Promise.all(relays.map((r) => r.stop()));
