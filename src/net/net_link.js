@@ -524,7 +524,7 @@ export class NetLink {
     // Solo lo reciente cuenta para "en línea" (lo guardado es del buzón). F1 #20 g1/g2: reloj suyo adelantado ≤ FUTURO_MS = oído ya, tope ahora
     if (now - t < UP_MS && t > (peer.lastRx || 0) && t <= now + FUTURO_MS && !(o.ps && o.v !== 1)) { peer.lastRx = Math.min(t, now); peer.wifi = !!o.w; peer.gw = !!o.g; }
     // 06-12 (condición 7): ¿su APP está a la vista? (su aviso «a la vista» o un saludo de su app; el de su parte nativa —r— no; «me voy», fuera)
-    if (o.h && !o.r && now - t < UP_MS) { if (o.ps && o.v !== 1) { if (t >= (peer.appAt || 0)) peer.appAt = 0; } else if (t > (peer.appAt || 0)) peer.appAt = t; }
+    if (o.h && !o.r && now - t < UP_MS) { if (o.ps && o.v !== 1) { if (t >= (peer.appAt || 0)) peer.appAt = 0; } else if (t > (peer.appAt || 0)) { if (!peer.appAt) peer.abrioAt = now; peer.appAt = t; } } // F-81: abrioAt = la acaba de abrir
     // 02-12: lo último que oí de él (cualquier sobre suyo), guardado: el calendario no resube a quien no da señales hace > 24 h (net_cal)
     if (t > 0 && t <= now + 600000) { var pr = this.state.peerRx || (this.state.peerRx = {}); if (t - (pr[nx] || 0) > 600000) { pr[nx] = Math.min(t, now); this._saveState(); } }
     if (o.h && !o.r && now - t < UP_MS && t >= (peer.roT || 0)) { peer.ro = o.ro === 1; peer.roT = t; } // 3151: ¿lee del relé propio?

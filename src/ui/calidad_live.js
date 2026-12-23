@@ -46,7 +46,7 @@ export function CalidadLive(ble) {
   var self = this;
   // Diagnóstico v2 (06-12): cuándo se agregó cada contacto. El primer minuto tras agregarlo sus caminos van subiendo uno tras otro
   // (Bluetooth, saludo de internet, Wi-Fi): no es un cambio de camino y no debe mandar el diagnóstico automático «cambio_camino».
-  this._altaAt = new Map();
+  this._altaAt = new Map(); this._abiertaAt = Date.now(); // F-81: cuándo se abrió MI app
   try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('nexo:ble:contactAdded', function(e) { var nx = _nid(e && e.detail && e.detail.nexoId); if (nx) { self._altaAt.set(nx, Date.now()); if (self._altaAt.size > 50) self._altaAt.delete(self._altaAt.keys().next().value); } }); } catch (eA) {}
   // P1b: batería del teléfono por la API del navegador (la WebView de Android la tiene): solo «baja» (< 15 %) y «cargando». Sin ella,
   // los campos van ausentes («no sé»); no se pide nada al nativo.
@@ -611,7 +611,7 @@ CalidadLive.prototype.tick = function(now) {
 // y, CAMINO_ESPERA_MS después (para que el diagnóstico traiga también cómo terminó: si se reenvió lo pendiente, si volvió…), un
 // diagnóstico automático «cambio_camino» con la secuencia de ese rato (p. ej. «lan→ninguno→ble»). Los límites van en su propio carril
 // (autodiag.js CAM_*). Lo primero que se ve de un contacto (al arrancar) no cuenta como cambio.
-var CAMINO_ESPERA_MS = 45000, ALTA_GRACIA_MS = 60000;
+var CAMINO_ESPERA_MS = 45000, ALTA_GRACIA_MS = 60000, REABRE_MS = 20000;
 // Rango de cada camino en el orden de un texto (elegir(): Wi-Fi > Bluetooth > internet/puente > ninguno)
 var RANGO_CAM = { ninguno: 0, puente: 1, net: 1, ble: 2, lan: 3 };
 function soloSube(seq) { for (var i = 1; i < seq.length; i++) if ((RANGO_CAM[seq[i]] || 0) <= (RANGO_CAM[seq[i - 1]] || 0)) return false; return seq.length > 1; }
@@ -750,6 +750,18 @@ CalidadLive.prototype._vigilarCamino = function(now) {
         var alta = self._altaDe(nx);
         if (alta && at - alta < ALTA_GRACIA_MS && soloSube(seq)) {
           console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': contacto recién agregado (sus caminos van subiendo, no es un cambio de camino)'); // i18n-ok: registro
+          return;
+        }
+        // F-81 (diag. automáticos 3693 y 3695): recién abierta MI app los caminos van subiendo (net→lan a los 6–11 s); y si es la SUYA la que se
+        // cerró y se abrió (peer.abrioAt, net_link), vuelve en segundos por un camino igual o mejor. Una bajada o algo lento sí se informa.
+        if (self._abiertaAt && at - self._abiertaAt < ALTA_GRACIA_MS && soloSube(seq)) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': app recién abierta (sus caminos van subiendo, no es un cambio de camino)'); // i18n-ok: registro
+          return;
+        }
+        var prA = null; try { prA = ble.net && ble.net.peers && ble.net.peers.get(nx); } catch (e) {}
+        var ab = (prA && prA.abrioAt) || 0;
+        if (ab && ab >= at - REABRE_MS && ab <= ult + REABRE_MS && ult - at < REABRE_MS && (RANGO_CAM[seq[seq.length - 1]] || 0) >= (RANGO_CAM[seq[0]] || 0)) {
+          console.log('[CAMINO] ' + nx + ' ' + seq.join('→') + ': volvió a abrir su app y sus caminos se rehicieron (no es un cambio de camino)'); // i18n-ok: registro
           return;
         }
         var r = 'sin_autodiag', ad = (typeof window !== 'undefined') && window.__nexoAutoDiag; // autodiag.js (sin importarlo: lo pesado de diag.js no entra en las pruebas de calidad)
