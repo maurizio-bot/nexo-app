@@ -5,7 +5,7 @@ import { e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js
 import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS, ridMyState, ridRotate, ridKey2, ridIsKey, ridNeedsV1 } from './ble_rid.js';
 import { _netHeld, _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
-import { pasoVisto, pasoEspera, pasoIntento, pasoPreguntado, pasoYa } from './ble_borrado.js'; // F-78
+import { pasoVisto, pasoEspera, pasoIntento, pasoPreguntado, pasoYa, pasoDijo } from './ble_borrado.js'; // F-78
 import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
 var CHECK_MS = 30000;
@@ -63,6 +63,7 @@ export const BLE_PRIVACY_METHODS = {
   _noteKxPeer(deviceId, p) {
     var nx = _normId(p && p.from);
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !deviceId || /^(lan|net)/i.test(String(deviceId))) return;
+    pasoDijo(this, deviceId, nx); // F-78
     this._kxPeers = this._kxPeers || new Map();
     var old = this._kxPeers.get(nx) || {};
     var nm = typeof p.nm === 'string' ? p.nm.replace(/[\u0000-\u001f<>]/g, '').trim().substring(0, 40) : '';

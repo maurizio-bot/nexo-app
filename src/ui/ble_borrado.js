@@ -20,6 +20,21 @@ export function contactoBorrado(ble, nexoId) {
   return cs.length > 0 || !!(ble && ble._borrados && ble._borrados.has(nx));
 }
 
+// Corta un envío en curso (acuse pendiente, trozos, preparación); lo usan el borrado y la unión de un contacto reinstalado
+export function cortaEnvio(ack, id, err) {
+  if (!ack || !id) return false;
+  var hubo = false;
+  try {
+    var e = ack.pendingAcks && ack.pendingAcks.get(id);
+    if (e) { hubo = true; clearTimeout(e.timer); ack.pendingAcks.delete(id); try { e.reject(err); } catch (e2) {} }
+    var st = ack.outgoingStreams && ack.outgoingStreams.get(id);
+    if (st) { hubo = true; if (typeof st.abort === 'function') st.abort(); ack.outgoingStreams.delete(id); }
+    if (ack.preparing) ack.preparing.delete(id);
+    if (ack._chatPrep) ack._chatPrep.delete(id);
+  } catch (e3) {}
+  return hubo;
+}
+
 // Se borró: fuera de las colas en memoria, de la del puente y de la bandeja nativa lo de SU chat (lo de grupos que pasa por él, no)
 export function colaDeBorrado(ble, nexoId) {
   var nx = _normId(nexoId);
@@ -35,6 +50,9 @@ export function colaDeBorrado(ble, nexoId) {
       n += suyos.length;
       ble._pendingMessageQueue.set(k, q.filter(function(it) { return suyos.indexOf(it) < 0; }));
       suyos.forEach(function(it) { if (typeof it.reject === 'function') try { it.reject(Object.assign(new Error('Contacto borrado'), { code: 'PEER_ABSENT' })); } catch (e) {} }); // i18n-ok: registro
+    });
+    (msgs || []).forEach(function(m) {
+      if (m._own && m.status !== 'delivered' && m.status !== 'read' && cortaEnvio(ble.ackSystem, m.msgId || m.messageId || m.id, Object.assign(new Error('Contacto borrado'), { code: 'PEER_ABSENT' }))) n++; // i18n-ok: registro
     });
     if (rel && Array.isArray(rel.queue)) rel.queue.filter(function(q) { return q.dst === nx && !q.prev && ids.has(q.id); }).forEach(function(q) { n++; rel._remove(q); });
     if (rel && rel.discoveries) rel.discoveries.forEach(function(d, id) { if (d.dst === nx) rel.discoveries.delete(id); });
@@ -68,14 +86,14 @@ export function pasoVisto(ble, deviceId, rssi) {
   if (!o || o.seen > r.duda.at) r.duda = null; // la otra sigue ahí: son dos teléfonos (o ya la heredó otro)
   else if (now - o.seen >= PASO_VISTO_MS) { r.n = o.n; r.until = Math.max(o.until, o.hasta || 0); r.tries = PASO_LIBRES; r.duda = null; mem.delete(ok); _fila(ble, ok, m); }
 }
-// Una sola fila por teléfono: fuera la «identificando…» de la dirección que ya no usa; si se tocó su «+», el toque pasa a la nueva
+// Una sola fila por teléfono: fuera la «identificando…» de la dirección que ya no usa; si se tocó su «+», a la nueva se le
+// pregunta ya, pero el toque NO pasa a ella: que sea el mismo teléfono es una suposición y no decide a quién se agrega
 function _fila(ble, viejo, nuevo) {
-  var tn = null, p = ble._addPending; if (!ble._anonSeen) return;
-  ble._anonSeen.forEach(function(a, tok) { if (_normMac(a.deviceId) === nuevo) tn = tok; });
+  var p = ble._addPending; if (!ble._anonSeen) return;
   ble._anonSeen.forEach(function(a, tok) {
     if (_normMac(a.deviceId) !== viejo) return;
     ble._anonSeen.delete(tok);
-    if (tn && p && p.tok === tok) { p.tok = tn; pasoYa(ble, nuevo); }
+    if (p && p.tok === tok) pasoYa(ble, nuevo);
   });
 }
 export function pasoEspera(ble, deviceId) { var r = _mem(ble).get(_normMac(deviceId)); return !!r && (!!r.duda || r.until > Date.now()); }
@@ -90,7 +108,9 @@ export function pasoIntento(ble, deviceId) {
 }
 // Conectó y se le preguntó: ya no hay intento libre
 export function pasoPreguntado(ble, deviceId) { var r = _mem(ble).get(_normMac(deviceId)); if (r && r.hasta) { r.until = r.hasta; r.tries = Math.max(r.tries, PASO_LIBRES); } }
+// Dijo quién es: ya no hay nada que heredar, salvo que sea un contacto borrado (el que se volvía a preguntar con cada dirección nueva)
+export function pasoDijo(ble, deviceId, nx) { if (!(ble._borrados && ble._borrados.has(_normId(nx)))) _mem(ble).delete(_normMac(deviceId)); }
 // El usuario lo pide (tocó «+») o abrió «Agregar» otra vez: al momento
 export function pasoYa(ble, deviceId) {
-  _mem(ble).forEach(function(r, k) { if (!deviceId || k === _normMac(deviceId)) { r.duda = null; r.until = 0; r.tries = Math.min(r.tries, 1); if (!deviceId) { r.n = Math.min(r.n, 1); } } });
+  _mem(ble).forEach(function(r, k) { if (!deviceId || k === _normMac(deviceId)) { r.duda = null; r.until = 0; r.hasta = 0; r.tries = Math.min(r.tries, 1); if (!deviceId) { r.n = Math.min(r.n, 1); } } });
 }

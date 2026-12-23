@@ -4,7 +4,7 @@
  */
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
-import { colaDeBorrado } from './ble_borrado.js';
+import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
 
 
 // 3183: el último mensaje que el usuario VE en un chat (sin copias ocultas ni acciones/diagnósticos, que no tienen vista previa)
@@ -273,15 +273,7 @@ export const BLE_CONTACT_METHODS = {
       var id = m.msgId || m.messageId || m.id;
       m.status = 'pending';
       if (!id || !ack) return;
-      try {
-        var e = ack.pendingAcks && ack.pendingAcks.get(id);
-        if (e) { clearTimeout(e.timer); ack.pendingAcks.delete(id); var er = new Error('interrupted: contacto unido a ' + nx); try { e.reject(er); } catch (e2) {} }
-        var st = ack.outgoingStreams && ack.outgoingStreams.get(id);
-        if (st && typeof st.abort === 'function') st.abort();
-        if (ack.outgoingStreams) ack.outgoingStreams.delete(id);
-        if (ack.preparing) ack.preparing.delete(id);
-        if (ack._chatPrep) ack._chatPrep.delete(id);
-      } catch (e3) {}
+      cortaEnvio(ack, id, new Error('interrupted: contacto unido a ' + nx));
     });
     // la cola de «esperando conexión» hacia el viejo (el envío esperaba a que su Bluetooth volviera)
     var gone = new Set(merged.filter(function(m) { return m._own && m.status === 'pending'; }).map(function(m) { return m.msgId || m.messageId || m.id; }));

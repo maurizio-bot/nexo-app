@@ -138,7 +138,7 @@ export const BLE_JUMP_METHODS = {
   _bridgeCheck(msgId, nx, via, n) {
     var self = this, ack = self.ackSystem, rel = self.relay;
     if (!ack || (typeof ack.isDone === 'function' && ack.isDone(msgId))) return;
-    if (contactoBorrado(self, nx)) return; // F-78
+    if (contactoBorrado(self, nx)) { self._bridgeWatch(msgId, nx, via, n); return; } // F-78: no sale, pero se sigue mirando por si se vuelve a agregar
     if (!self._relayedOut || !self._relayedOut.has(msgId)) return; // ya con su ✓✓ (o caducó)
     if (via && rel && typeof rel.routeFailed === 'function') rel.routeFailed(nx, via);
     var otraVez = function() { self._bridgeWatch(msgId, nx, null, n + 1); };
