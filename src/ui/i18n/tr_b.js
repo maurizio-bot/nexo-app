@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} hesabını başka bir telefonda kurtardı",
   fx3_aviso_body: "Hesabı zaten kullanıyor. Bunun {name} olmadığını düşünüyorsanız yakın kişilerine söyleyin: koruyucuları {h} saatine kadar durdurabilir.",
-  fx3_aviso_body_g: "Hesabı zaten kullanıyor. Koruyucularından birisiniz: {name} DEĞİLSE “O değildi”ye dokunun, Nexbeat o telefona güvenmeyi bırakır. Bunu {h} saatine kadar yapabilirsiniz (Ayarlar → Fénix'ten de).",
+  fx3_aviso_body_g: "Hesabı zaten kullanıyor. Koruyucularından birisiniz: {name} DEĞİLSE “{btn}”ye dokunun, Nexbeat o telefona güvenmeyi bırakır. Bunu {h} saatine kadar yapabilirsiniz (Ayarlar → Fénix'ten de).",
   fx3_cancel: "İptal",
   fx3_ok: "Tamam",
   fx3_ok_seen: "Anladım",
-  fx3_nofue: "O değildi",
+  fx3_nofue: "{name} değildi",
+  fx3_nofue_anon: "Bu kişi değildi",
   fx3_need_bt: "{got} onayınız var, ama YÜZ YÜZE bir onay eksik: Nexbeat'i açık olan kişilerinizden birinin yanına gidin (Bluetooth).",
   fx3_need_pin: "1 kişiniz var: bir Fénix PIN'i belirleyin, hesabınız korunsun (o kişi yüz yüze + PIN'iniz).",
   fx3_need_pin2: "⚠️ Yalnızca 1 kişi kaldı: korunmaya devam etmek için bir Fénix PIN'i belirleyin.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Tamam: kişileriniz o telefona güvenmeyi bırakacak.",
   fx3_yes_is: "Evet, bu {name}",
   fx3_you: "Siz",
-  fx3_send_rev: "Bu kişinin telefonuna artık güvenilmiyor (\"O değildi\"): mesaj gönderilmedi. Onunla yüz yüze konuşun.",
+  fx3_send_rev: "{name} adlı kişinin yeni telefonuna artık güvenilmiyor: mesaj gönderilmedi. {name} ile yüz yüze konuşun.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Açılıyor…",
   ci_abrir: "Hesabımı aç",

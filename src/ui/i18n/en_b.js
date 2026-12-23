@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} recovered their account on another phone",
   fx3_aviso_body: "They are already using it. If you think it was not {name}, tell their close contacts: their guardians can stop it until {h}.",
-  fx3_aviso_body_g: "They are already using it. You are one of their guardians: if it was NOT {name}, tap “It wasn’t them” and Nexbeat will stop trusting that phone. You can do it until {h} (also from Settings → Fénix).",
+  fx3_aviso_body_g: "They are already using it. You are one of their guardians: if it was NOT {name}, tap “{btn}” and Nexbeat will stop trusting that phone. You can do it until {h} (also from Settings → Fénix).",
   fx3_cancel: "Cancel",
   fx3_ok: "OK",
   fx3_ok_seen: "Got it",
-  fx3_nofue: "It wasn’t them",
+  fx3_nofue: "It wasn’t {name}",
+  fx3_nofue_anon: "It wasn’t this person",
   fx3_need_bt: "You have {got} confirmations, but one IN PERSON is missing: go near one of your contacts with Nexbeat open (Bluetooth).",
   fx3_need_pin: "You have 1 contact: set a Fénix PIN and your account will be protected (that contact in person + your PIN).",
   fx3_need_pin2: "⚠️ Only 1 contact left: set a Fénix PIN to stay protected.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Done: your contacts will stop trusting that phone.",
   fx3_yes_is: "Yes, it is {name}",
   fx3_you: "You",
-  fx3_send_rev: "This contact's phone is no longer trusted (\"It wasn't them\"): the message was not sent. Talk to them in person.",
+  fx3_send_rev: "{name}'s new phone is no longer trusted: the message was not sent. Talk to {name} in person.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Opening…",
   ci_abrir: "Open my account",

@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} recuperou a conta em outro celular",
   fx3_aviso_body: "Já está usando. Se você acha que não foi {name}, avise os contatos próximos: os guardiões podem barrar até {h}.",
-  fx3_aviso_body_g: "Já está usando. Você é um dos guardiões: se NÃO foi {name}, toque em «Não foi ele» e o Nexbeat deixará de confiar nesse celular. Você pode fazer isso até {h} (também em Ajustes → Fénix).",
+  fx3_aviso_body_g: "Já está usando. Você é um dos guardiões: se NÃO foi {name}, toque em «{btn}» e o Nexbeat deixará de confiar nesse celular. Você pode fazer isso até {h} (também em Ajustes → Fénix).",
   fx3_cancel: "Cancelar",
   fx3_ok: "OK",
   fx3_ok_seen: "Entendi",
-  fx3_nofue: "Não foi ele",
+  fx3_nofue: "Não foi {name}",
+  fx3_nofue_anon: "Não foi esta pessoa",
   fx3_need_bt: "Você já tem {got} confirmações, mas falta uma PESSOALMENTE: chegue perto de um dos seus contatos com o Nexbeat aberto (Bluetooth).",
   fx3_need_pin: "Você tem 1 contato: defina um PIN do Fénix e sua conta ficará protegida (esse contato pessoalmente + seu PIN).",
   fx3_need_pin2: "⚠️ Resta 1 contato: defina um PIN do Fénix para continuar protegido.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Feito: seus contatos deixarão de confiar nesse celular.",
   fx3_yes_is: "Sim, é {name}",
   fx3_you: "Você",
-  fx3_send_rev: "Esse telefone deste contato já não é confiável («Não foi ele»): a mensagem não sai. Fale com ele pessoalmente.",
+  fx3_send_rev: "O celular novo de {name} já não é confiável: a mensagem não sai. Fale com {name} pessoalmente.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Abrindo…",
   ci_abrir: "Abrir minha conta",

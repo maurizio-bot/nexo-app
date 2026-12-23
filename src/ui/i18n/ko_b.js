@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name}님이 다른 휴대전화에서 계정을 복구했어요",
   fx3_aviso_body: "이미 사용 중이에요. {name}님이 아니라고 생각되면 가까운 연락처에게 알리세요: 보호자가 {h}까지 막을 수 있어요.",
-  fx3_aviso_body_g: "이미 사용 중이에요. 나는 보호자 중 한 명이에요: {name}님이 아니라면 “본인이 아니에요”를 탭하세요. Nexbeat가 그 휴대전화를 더 이상 신뢰하지 않아요. {h}까지 할 수 있어요 (설정 → Fénix에서도 가능).",
+  fx3_aviso_body_g: "이미 사용 중이에요. 나는 보호자 중 한 명이에요: {name}님이 아니라면 “{btn}”를 탭하세요. Nexbeat가 그 휴대전화를 더 이상 신뢰하지 않아요. {h}까지 할 수 있어요 (설정 → Fénix에서도 가능).",
   fx3_cancel: "취소",
   fx3_ok: "확인",
   fx3_ok_seen: "알겠어요",
-  fx3_nofue: "본인이 아니에요",
+  fx3_nofue: "{name}님이 아니에요",
+  fx3_nofue_anon: "이 사람이 아니에요",
   fx3_need_bt: "확인 {got}개를 받았지만 직접 만난 확인이 하나 부족해요: Nexbeat를 연 연락처 한 명 가까이에 가세요 (Bluetooth).",
   fx3_need_pin: "연락처가 1명이에요: Fénix PIN을 설정하면 계정이 보호돼요 (그 연락처와 직접 만남 + 내 PIN).",
   fx3_need_pin2: "⚠️ 연락처가 1명만 남았어요: 계속 보호받으려면 Fénix PIN을 설정하세요.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ 완료: 연락처들이 그 휴대전화를 더 이상 신뢰하지 않아요.",
   fx3_yes_is: "네, {name}님이 맞아요",
   fx3_you: "나",
-  fx3_send_rev: "이 연락처의 휴대전화는 더 이상 신뢰되지 않아요 (\"본인이 아니에요\"): 메시지를 보내지 않았어요. 직접 만나 이야기하세요.",
+  fx3_send_rev: "{name}님의 새 휴대전화는 더 이상 신뢰되지 않아요: 메시지를 보내지 않았어요. {name}님과 직접 만나 이야기하세요.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "여는 중…",
   ci_abrir: "내 계정 열기",

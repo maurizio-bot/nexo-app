@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 استعاد {name} حسابه على هاتف آخر",
   fx3_aviso_body: "إنه يستخدمه بالفعل. إذا كنت تظن أنه لم يكن {name}، فأبلغ جهات اتصاله المقرّبة: يمكن لحُرّاسه إيقافه حتى {h}.",
-  fx3_aviso_body_g: "إنه يستخدمه بالفعل. أنت أحد حُرّاسه: إن لم يكن {name}، فانقر «لم يكن هو» وسيتوقف Nexbeat عن الوثوق بذلك الهاتف. يمكنك ذلك حتى {h} (أيضًا من الإعدادات ← Fénix).",
+  fx3_aviso_body_g: "إنه يستخدمه بالفعل. أنت أحد حُرّاسه: إن لم يكن {name}، فانقر «{btn}» وسيتوقف Nexbeat عن الوثوق بذلك الهاتف. يمكنك ذلك حتى {h} (أيضًا من الإعدادات ← Fénix).",
   fx3_cancel: "إلغاء",
   fx3_ok: "موافق",
   fx3_ok_seen: "حسنًا",
-  fx3_nofue: "لم يكن هو",
+  fx3_nofue: "لم يكن {name}",
+  fx3_nofue_anon: "لم يكن هذا الشخص",
   fx3_need_bt: "لديك {got} تأكيدات، لكن ينقص تأكيد واحد وجهًا لوجه: اقترب من إحدى جهات اتصالك وNexbeat مفتوح لديها (Bluetooth).",
   fx3_need_pin: "لديك جهة اتصال واحدة: عيّن رمز PIN لـ Fénix وسيصبح حسابك محميًا (جهة الاتصال تلك وجهًا لوجه + رمز PIN).",
   fx3_need_pin2: "⚠️ بقيت جهة اتصال واحدة فقط: عيّن رمز PIN لـ Fénix لتبقى محميًا.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ تم: ستتوقف جهات اتصالك عن الوثوق بذلك الهاتف.",
   fx3_yes_is: "نعم، إنه {name}",
   fx3_you: "أنت",
-  fx3_send_rev: "لم يعد هاتف جهة الاتصال هذه موثوقًا («لم يكن هو»): لم تُرسل الرسالة. تحدّث معه وجهًا لوجه.",
+  fx3_send_rev: "لم يعد هاتف {name} الجديد موثوقًا: لم تُرسل الرسالة. تحدّث مع {name} وجهًا لوجه.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "جارٍ الفتح…",
   ci_abrir: "فتح حسابي",

@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} さんが別のスマホでアカウントを復元しました",
   fx3_aviso_body: "すでに使用中です。{name} さん本人ではないと思う場合は、親しい連絡先に伝えてください：保管者は {h} まで止められます。",
-  fx3_aviso_body_g: "すでに使用中です。あなたは保管者のひとりです：{name} さん本人でなければ「本人ではない」をタップすると、Nexbeat はそのスマホを信頼しなくなります。{h} までできます（設定 → Fénix からも可能）。",
+  fx3_aviso_body_g: "すでに使用中です。あなたは保管者のひとりです：{name} さん本人でなければ「{btn}」をタップすると、Nexbeat はそのスマホを信頼しなくなります。{h} までできます（設定 → Fénix からも可能）。",
   fx3_cancel: "キャンセル",
   fx3_ok: "OK",
   fx3_ok_seen: "OK",
-  fx3_nofue: "本人ではない",
+  fx3_nofue: "{name} さんではない",
+  fx3_nofue_anon: "この人ではない",
   fx3_need_bt: "確認は {got} 件ありますが、対面での確認が1件足りません：Nexbeat を開いた連絡先のそばに行ってください（Bluetooth）。",
   fx3_need_pin: "連絡先は1人です：Fénix PIN を設定するとアカウントが保護されます（その連絡先の対面確認＋PIN）。",
   fx3_need_pin2: "⚠️ 連絡先が残り1人です：保護を続けるには Fénix PIN を設定してください。",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ 完了：連絡先はそのスマホを信頼しなくなります。",
   fx3_yes_is: "はい、{name} さんです",
   fx3_you: "あなた",
-  fx3_send_rev: "この連絡先のスマホは信頼されていません（「本人ではない」）：メッセージは送信されませんでした。直接会って話してください。",
+  fx3_send_rev: "{name} さんの新しいスマホは信頼されていません：メッセージは送信されませんでした。{name} さんと直接話してください。",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "開いています…",
   ci_abrir: "アカウントを開く",

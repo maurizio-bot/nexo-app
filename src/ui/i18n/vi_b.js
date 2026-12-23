@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} đã khôi phục tài khoản trên điện thoại khác",
   fx3_aviso_body: "Họ đã đang dùng tài khoản. Nếu bạn nghĩ đó không phải {name}, hãy báo cho những người thân của họ: người giữ của họ có thể chặn lại đến {h}.",
-  fx3_aviso_body_g: "Họ đã đang dùng tài khoản. Bạn là một trong những người giữ của họ: nếu KHÔNG phải {name}, chạm “Không phải họ” và Nexbeat sẽ ngừng tin điện thoại đó. Bạn có thể làm đến {h} (cũng từ Cài đặt → Fénix).",
+  fx3_aviso_body_g: "Họ đã đang dùng tài khoản. Bạn là một trong những người giữ của họ: nếu KHÔNG phải {name}, chạm “{btn}” và Nexbeat sẽ ngừng tin điện thoại đó. Bạn có thể làm đến {h} (cũng từ Cài đặt → Fénix).",
   fx3_cancel: "Hủy",
   fx3_ok: "OK",
   fx3_ok_seen: "Đã hiểu",
-  fx3_nofue: "Không phải họ",
+  fx3_nofue: "Không phải {name}",
+  fx3_nofue_anon: "Không phải người này",
   fx3_need_bt: "Bạn có {got} xác nhận, nhưng còn thiếu một xác nhận TRỰC TIẾP: hãy đến gần một liên hệ đang mở Nexbeat (Bluetooth).",
   fx3_need_pin: "Bạn có 1 liên hệ: hãy đặt mã PIN Fénix để tài khoản được bảo vệ (liên hệ đó trực tiếp + mã PIN của bạn).",
   fx3_need_pin2: "⚠️ Chỉ còn 1 liên hệ: hãy đặt mã PIN Fénix để vẫn được bảo vệ.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Xong: liên hệ của bạn sẽ ngừng tin điện thoại đó.",
   fx3_yes_is: "Đúng, là {name}",
   fx3_you: "Bạn",
-  fx3_send_rev: "Điện thoại của liên hệ này không còn được tin cậy (\"Không phải họ\"): tin nhắn chưa được gửi. Hãy nói chuyện trực tiếp với họ.",
+  fx3_send_rev: "Điện thoại mới của {name} không còn được tin cậy: tin nhắn chưa được gửi. Hãy nói chuyện trực tiếp với {name}.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Đang mở…",
   ci_abrir: "Mở tài khoản của tôi",

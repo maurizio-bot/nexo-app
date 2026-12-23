@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} hat das Konto auf einem anderen Handy wiederhergestellt",
   fx3_aviso_body: "Es wird schon benutzt. Wenn du glaubst, dass es nicht {name} war, sag es den engen Kontakten: Die Wächter können es bis {h} stoppen.",
-  fx3_aviso_body_g: "Es wird schon benutzt. Du bist einer der Wächter: Wenn es NICHT {name} war, tippe auf „Das war nicht er/sie“ und Nexbeat vertraut diesem Handy nicht mehr. Das geht bis {h} (auch über Einstellungen → Fénix).",
+  fx3_aviso_body_g: "Es wird schon benutzt. Du bist einer der Wächter: Wenn es NICHT {name} war, tippe auf „{btn}“ und Nexbeat vertraut diesem Handy nicht mehr. Das geht bis {h} (auch über Einstellungen → Fénix).",
   fx3_cancel: "Abbrechen",
   fx3_ok: "OK",
   fx3_ok_seen: "Verstanden",
-  fx3_nofue: "Das war nicht er/sie",
+  fx3_nofue: "Das war nicht {name}",
+  fx3_nofue_anon: "Das war nicht diese Person",
   fx3_need_bt: "Du hast {got} Bestätigungen, aber eine PERSÖNLICHE fehlt: Geh mit geöffnetem Nexbeat zu einem deiner Kontakte (Bluetooth).",
   fx3_need_pin: "Du hast 1 Kontakt: Lege eine Fénix-PIN fest, dann ist dein Konto geschützt (dieser Kontakt persönlich + deine PIN).",
   fx3_need_pin2: "⚠️ Nur noch 1 Kontakt: Lege eine Fénix-PIN fest, um geschützt zu bleiben.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Erledigt: Deine Kontakte vertrauen diesem Handy nicht mehr.",
   fx3_yes_is: "Ja, es ist {name}",
   fx3_you: "Du",
-  fx3_send_rev: "Dem Handy dieses Kontakts wird nicht mehr vertraut (\"Das war nicht er/sie\"): Die Nachricht wurde nicht gesendet. Sprich persönlich mit der Person.",
+  fx3_send_rev: "Dem neuen Handy von {name} wird nicht mehr vertraut: Die Nachricht wurde nicht gesendet. Sprich persönlich mit {name}.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Wird geöffnet…",
   ci_abrir: "Mein Konto öffnen",

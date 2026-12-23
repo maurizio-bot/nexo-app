@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 {name} memulihkan akunnya di ponsel lain",
   fx3_aviso_body: "Dia sudah memakainya. Jika menurut Anda itu bukan {name}, beri tahu kontak dekatnya: para penjaganya bisa menghentikannya sampai {h}.",
-  fx3_aviso_body_g: "Dia sudah memakainya. Anda salah satu penjaganya: jika itu BUKAN {name}, ketuk “Bukan dia” dan Nexbeat tidak akan memercayai ponsel itu lagi. Anda bisa melakukannya sampai {h} (juga dari Setelan → Fénix).",
+  fx3_aviso_body_g: "Dia sudah memakainya. Anda salah satu penjaganya: jika itu BUKAN {name}, ketuk “{btn}” dan Nexbeat tidak akan memercayai ponsel itu lagi. Anda bisa melakukannya sampai {h} (juga dari Setelan → Fénix).",
   fx3_cancel: "Batal",
   fx3_ok: "OK",
   fx3_ok_seen: "Mengerti",
-  fx3_nofue: "Bukan dia",
+  fx3_nofue: "Bukan {name}",
+  fx3_nofue_anon: "Bukan orang ini",
   fx3_need_bt: "Anda punya {got} konfirmasi, tetapi kurang satu SECARA LANGSUNG: dekati salah satu kontak Anda yang membuka Nexbeat (Bluetooth).",
   fx3_need_pin: "Anda punya 1 kontak: atur PIN Fénix dan akun Anda akan terlindungi (kontak itu secara langsung + PIN Anda).",
   fx3_need_pin2: "⚠️ Tinggal 1 kontak: atur PIN Fénix agar tetap terlindungi.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Selesai: kontak Anda tidak akan memercayai ponsel itu lagi.",
   fx3_yes_is: "Ya, ini {name}",
   fx3_you: "Anda",
-  fx3_send_rev: "Ponsel kontak ini tidak lagi dipercaya (\"Bukan dia\"): pesan tidak dikirim. Bicaralah langsung dengannya.",
+  fx3_send_rev: "Ponsel baru {name} tidak lagi dipercaya: pesan tidak dikirim. Bicaralah langsung dengan {name}.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Membuka…",
   ci_abrir: "Buka akun saya",

@@ -151,6 +151,13 @@ export function copiaKwPendAviso() {
     ]);
 }
 
+// SEG-M2 (dueño 23-12): el botón dice el nombre de la persona; sin nombre guardado, «esta persona»
+function _noFue(d) {
+  var n = String(d.name || '').trim();
+  if (!n || n.toLowerCase() === String(d.nx || '').toLowerCase()) return t('fx3_nofue_anon', 'No fue esta persona');
+  var l = Array.from(n);
+  return t('fx3_nofue', 'No fue {name}').replace('{name}', function() { return l.length > 20 ? l.slice(0, 19).join('') + '…' : n; });
+}
 function _cuando(d) { return d.rs > 0 ? t('fx3_cuando', 'Fue a las {h}.').replace('{h}', _hora(d.rs)) + ' ' : ''; }
 function _onAviso(d) {
   var fx = _fx();
@@ -166,10 +173,10 @@ function _onAviso(d) {
   }
   var name = d.name || d.nx;
   var btns = [{ label: t('fx3_ok_seen', 'Entendido') }];
-  if (d.canVeto) btns.push({ label: t('fx3_nofue', 'No fue él'), primary: true, cls: 'fenix-nofue', go: function() { _veto(d.nx, d.rd); } });
+  if (d.canVeto) btns.push({ label: _noFue(d), primary: true, cls: 'fenix-nofue', go: function() { _veto(d.nx, d.rd); } });
   _ask('nexo-fenix-aviso', t('fx3_aviso_title', '🔥 {name} recuperó su cuenta en otro teléfono').replace('{name}', name),
-    _cuando(d) + (d.canVeto ? t('fx3_aviso_body_g', 'Ya la está usando. Eres uno de sus guardianes: si NO fue {name}, toca «No fue él» y Nexbeat dejará de confiar en ese teléfono. Puedes hacerlo hasta las {h} (también desde Ajustes → Fénix).')
-      : t('fx3_aviso_body', 'Ya la está usando. Si crees que no fue {name}, avisa a sus contactos cercanos: sus guardianes pueden frenarlo hasta las {h}.')).replace(/\{name\}/g, name).replace('{h}', until), btns);
+    _cuando(d) + (d.canVeto ? t('fx3_aviso_body_g', 'Ya la está usando. Eres uno de sus guardianes: si NO fue {name}, toca «{btn}» y Nexbeat dejará de confiar en ese teléfono. Puedes hacerlo hasta las {h} (también desde Ajustes → Fénix).')
+      : t('fx3_aviso_body', 'Ya la está usando. Si crees que no fue {name}, avisa a sus contactos cercanos: sus guardianes pueden frenarlo hasta las {h}.')).replace('{btn}', function() { return _noFue(d); }).replace(/\{name\}/g, function() { return name; }).replace('{h}', until), btns);
 }
 
 function _veto(nx, rd) {
@@ -193,7 +200,7 @@ export function fenixAvisosRender(list) {
     row.textContent = (a.self ? t('fx3_self_title', '🔥 Tu cuenta se recuperó en otro teléfono') : t('fx3_aviso_title', '🔥 {name} recuperó su cuenta en otro teléfono').replace('{name}', a.name)) + '. ' + _cuando(a);
     el.appendChild(row);
     if (a.canVeto) {
-      var b = _el('button', 'nx-btn fenix-nofue', a.self ? t('fx3_self_no', 'No fui yo') : t('fx3_nofue', 'No fue él'));
+      var b = _el('button', 'nx-btn fenix-nofue', a.self ? t('fx3_self_no', 'No fui yo') : _noFue(a));
       b.onclick = function() { _veto(a.nx, a.rd); };
       el.appendChild(b);
     }

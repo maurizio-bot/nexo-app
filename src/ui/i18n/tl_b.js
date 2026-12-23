@@ -553,11 +553,12 @@ export default {
   // Fénix fase 3 (06-12): regla según contactos, PIN, aviso tras recuperar y «No fue él» (fenix_aviso_ui.js, profile.js)
   fx3_aviso_title: "🔥 Nabawi ni {name} ang account niya sa ibang telepono",
   fx3_aviso_body: "Ginagamit na niya ito. Kung sa tingin mo ay hindi si {name} iyon, sabihan ang malalapit niyang contact: mapipigilan ito ng mga guardian niya hanggang {h}.",
-  fx3_aviso_body_g: "Ginagamit na niya ito. Isa ka sa mga guardian niya: kung HINDI si {name} iyon, i-tap ang “Hindi siya iyon” at titigil ang Nexbeat sa pagtitiwala sa teleponong iyon. Magagawa mo ito hanggang {h} (pati mula sa Settings → Fénix).",
+  fx3_aviso_body_g: "Ginagamit na niya ito. Isa ka sa mga guardian niya: kung HINDI si {name} iyon, i-tap ang “{btn}” at titigil ang Nexbeat sa pagtitiwala sa teleponong iyon. Magagawa mo ito hanggang {h} (pati mula sa Settings → Fénix).",
   fx3_cancel: "Kanselahin",
   fx3_ok: "OK",
   fx3_ok_seen: "Sige",
-  fx3_nofue: "Hindi siya iyon",
+  fx3_nofue: "Hindi si {name} iyon",
+  fx3_nofue_anon: "Hindi ang taong ito",
   fx3_need_bt: "May {got} kumpirmasyon ka na, pero kulang ng isang PERSONAL: lumapit sa isa sa mga contact mo nang bukas ang Nexbeat (Bluetooth).",
   fx3_need_pin: "May 1 contact ka: mag-set ng Fénix PIN at mapoprotektahan ang account mo (ang contact na iyon nang personal + ang PIN mo).",
   fx3_need_pin2: "⚠️ 1 contact na lang ang natitira: mag-set ng Fénix PIN para manatiling protektado.",
@@ -606,7 +607,7 @@ export default {
   fx3_veto_sent: "✋ Tapos: titigil ang mga contact mo sa pagtitiwala sa teleponong iyon.",
   fx3_yes_is: "Oo, si {name} ito",
   fx3_you: "Ikaw",
-  fx3_send_rev: "Hindi na pinagkakatiwalaan ang telepono ng contact na ito (\"Hindi siya iyon\"): hindi naipadala ang mensahe. Kausapin siya nang personal.",
+  fx3_send_rev: "Hindi na pinagkakatiwalaan ang bagong telepono ni {name}: hindi naipadala ang mensahe. Kausapin nang personal si {name}.",
   // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta» y la copia de la cuenta (cuenta_inicio.js)
   ci_abriendo: "Binubuksan…",
   ci_abrir: "Buksan ang account ko",

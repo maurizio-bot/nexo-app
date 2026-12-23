@@ -401,7 +401,7 @@ export const BLE_SEND_METHODS = {
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
-        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en ese teléfono de este contacto («No fue él»): el mensaje no sale. Habla con él en persona.')); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
+        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en el teléfono nuevo de {name}: el mensaje no sale. Habla con {name} en persona.').replace(/\{name\}/g, function() { var cR = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(uuid); }); return (cR && cR.name) || String(uuid).toUpperCase(); })); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
         var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(5));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)
