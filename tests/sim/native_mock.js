@@ -1129,9 +1129,19 @@ class NativePhone {
     const mid = o.msgId || o.m, from = String(o.from || o.fr || '').toLowerCase();
     if (!mid || !/^nx[0-9a-z]{8}$/.test(from)) return null;
     const exp = nodeCrypto.createHmac('sha256', k).update('nexo-ack|msg|' + mid + '|' + from + '|' + me).digest().subarray(0, 12).toString('base64');
-    const ok = typeof o.sl === 'string' && o.sl === exp;
+    const ok = typeof o.sl === 'string' && o.sl === exp && this._selloMarcas(o, from, me, k);
     if (!ok) { this.stats.sealRejected = (this.stats.sealRejected || 0) + 1; this._remLog('WARN', 'BG', 'Mensaje que dice ser de ' + from + ' sin su sello de pareja: descartado'); }
     return ok;
+  }
+  // Kotlin SelloMarcas.vale: el segundo sello (s2). Solo si el Kotlin lo comprueba (se lee de él, como lanGuarda)
+  _selloMarcas(o, from, me, k) {
+    if (NativePhone._s2 === undefined) NativePhone._s2 = /&& SelloMarcas\.vale\(/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
+    if (!NativePhone._s2) return true;
+    const d = (this.ackDesde && this.ackDesde.get(from)) || 0, id = String(o.msgId || o.m), uno = (v) => (Number(v) === 1 ? 1 : 0), low = (v) => String(v || '').trim().toLowerCase();
+    if (!o.s2) { const h = /^[A-Za-z]{2,6}_?(\d{13})/.exec(id); return !d || (!/^cs[0-9a-f]{12}$/.test(id) && (!h || Number(h[1]) < d)); }
+    const m = o.type === 'chat' && !!o.msgId, huella = m ? nodeCrypto.createHash('sha256').update(String((o.payload && o.payload.text) || '')).digest('hex') : String(o.a || '').split('n')[0];
+    const f = ['msg2', m ? 'm' : (o.t || '') + (o.type || ''), m ? o.msgId : o.m || '', from, me, low(m ? o.to : o.dt), uno(o.q), uno(o.cl), uno(o.cv), o.ce || '', o.g || '', o.cs || '', o.tp || '', huella].join('|');
+    return o.s2 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
   }
   // F-65 (Kotlin frozenKeep/frozenDeliver, por Wi-Fi): se guarda ANTES de la ✓✓ solo si el Kotlin lo hace (se lee de él: sin eso, el gemelo
   // probaría un nativo que no existe). Vuelve a la app al estar a la vista o al abrirse otra vez (load).
@@ -2727,7 +2737,7 @@ class NativePhone {
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
-      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
+      setAckKeys: wrap('setAckKeys', (c, a) => { self.ackDesde = new Map((a.keys || []).filter((k) => k.d > 0).map((k) => [String(k.nx).toLowerCase(), k.d])); self.ackKeys = new Map(); (a.keys || []).forEach((k) => { try { self.ackKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } /* paso 2: Kotlin LinkHost.keys */ c.resolve({ keys: self.ackKeys.size }); }),
       ensureNotificationPermission: wrap('ensureNotificationPermission', (c) => { self.notifPermAsked = (self.notifPermAsked || 0) + 1; self.notifPermAskedAt = self.notifPermAskedAt || Date.now(); c.resolve({ granted: !self.opts.noNotifPerm }); }),
       // Kotlin 06-12 MsgNotifier.drop + UnreadBook.drop: el sobre de ese msgId era de control (ya descifrado): SeenMsgs (el aviso de
       // respaldo de los 4 s ya no sale) y fuera de su chat; sin nada más, el aviso se quita

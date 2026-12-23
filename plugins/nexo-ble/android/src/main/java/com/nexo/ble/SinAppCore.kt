@@ -45,6 +45,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun hasKeys(): Boolean = false
         /** Firma de la confirmación de entrega para ese contacto, o null si no hay clave. */
         fun ackSign(from: String, fields: String): String?
+        fun selloDesde(from: String): Long = 0L // SelloMarcas: desde cuándo pone el segundo sello
         fun log(level: String, msg: String)
         /** 3269: llegó un mensaje corto entero por ese enlace (para la bandeja de salida por Bluetooth: OutboxBle). true = el nativo ya
          *  lo reenvió para otro (puente 3315/3316): no es para este teléfono. */
@@ -175,7 +176,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)
         val sello = if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty())
-            BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } else null
+            BgInbox.sealCheck(json, me, sink.selloDesde(info.from)) { sink.ackSign(info.from, it) } else null
         val suyo = suyo(link, info.from)
         if (sello == false) {
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return

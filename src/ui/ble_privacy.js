@@ -6,6 +6,7 @@ import { RidBook, ridKey, ridIsToken, ridEpoch, ridEpochSeconds, RID_VISIBLE_MS,
 import { _netHeld, _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNativeCall, _normMac, _normId, _isGenericName } from './ble_helpers.js';
 import { filaKx } from './ble_fila.js';
 import { opApunta, opDesde } from './adj_opciones.js';
+import { smApunta, smDesde } from './sello_marcas.js';
 import { pasoVisto, pasoEspera, pasoIntento, pasoPreguntado, pasoYa, pasoDijo } from './ble_borrado.js'; // F-78
 import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
@@ -319,7 +320,7 @@ export const BLE_PRIVACY_METHODS = {
     return self._ridMyKey2().then(function(k) {
       if (!k) return {};
       // S2 (seguridad 3341, condición 4): en C1 (atada a mí, a él y a la hora; antes en el protocolo 1: se podía devolver o repetir)
-      return e2eSealControl('k2', _normId(self.localNexoId), nx, c.publicKey, { k: k, g: g, xa: opDesde() }).then(function(enc) {
+      return e2eSealControl('k2', _normId(self.localNexoId), nx, c.publicKey, { k: k, g: g, xa: opDesde(), sm: smDesde() }).then(function(enc) {
         var o = { k2: enc };
         if (typeof c.rk2g === 'number') o.rg = c.rk2g;
         return o;
@@ -359,6 +360,7 @@ export const BLE_PRIVACY_METHODS = {
         if (cc.rk2 !== o.k || cc.rk2g !== Number(o.g)) { cc.rk2 = o.k; cc.rk2g = Number(o.g); changed = true; }
         if (cc.r2 !== 1) { cc.r2 = 1; changed = true; }
         if (o._ts > 0 && opApunta(cc, p.pk, o.xa, o._ts)) changed = true; // ¿sella siempre las opciones de sus adjuntos?
+        if (o._ts > 0 && smApunta(cc, p.pk, o.sm, o._ts)) changed = true; // ¿desde cuándo pone el segundo sello?
       } else if (!p.r2 && !p.nk && cc.r2 !== 1 && (!cc.r1 || Date.now() - cc.r1 > 3600000)) { cc.r1 = Date.now(); changed = true; } // build vieja (sin r2)
       if (typeof p.rg === 'number' && cc.myg !== p.rg) { cc.myg = p.rg; changed = true; }
       if (changed) {

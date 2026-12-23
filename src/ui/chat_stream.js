@@ -179,9 +179,25 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 // por Jump con remitente oculto no lo lleva (no es suyo).
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
-  if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._pairSeal !== 'function') return self._start0();
+  if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
-  return ble._pairSeal(self.msgId, to).then(function(sl) { self._sl = sl || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+  self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
+  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type }, self._mk);
+  return ble._ponSellos(o, self.msgId, to).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+};
+// Lo que el nativo del otro lee del primer trozo para su aviso con la app cerrada (BgInbox.kt)
+ChatStream.prototype._marcas = function() {
+  var r = {}, tp = this.meta.type, b = typeof window !== 'undefined' && window.bleInterface, chat = this.type === 'chat', id = this.msgId;
+  // 3210 (dueño 17-11: «¿por qué a Marcos le llegan notificaciones mías si yo no le mandé nada?»): un fragmento de respaldo (Fénix)
+  // o el medio de un estado viajan ocultos, pero con la app del otro CERRADA o dormida su parte nativa veía «un archivo nuevo» y
+  // avisaba «📎 Archivo». Marca de callado (q:1): ni aviso nativo (BgInbox) ni marca de mensaje nuevo por internet (NetBg)
+  if (tp === 'fenix' || tp === 'stmedia') r.q = 1;
+  if (!b) return r;
+  if (chat && b._callOut && b._callOut.has(id)) r.cl = 1; // Ronda 2759: oferta de llamada troceada: su aviso dice "Llamada entrante"
+  if (chat && b._callVideoOut && b._callVideoOut.has(id)) r.cv = 1; // 3089: videollamada (aviso nativo)
+  if (chat && b._quietOut && b._quietOut.has(id)) r.q = 1; // Ronda 2760: texto largo oculto (acción, señal de llamada): sin aviso
+  if (!this.meta.dst && b._groupOut && b._groupOut.has(id)) r.g = b._groupOut.get(id); // Ronda 2763: de qué grupo es, para el aviso
+  return r;
 };
 ChatStream.prototype._start0 = function() {
   var self = this;
@@ -569,10 +585,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     obj.ts = this.meta.ts || Date.now();
     if (typeof this.meta.seq === 'number') obj.seq = this.meta.seq;
     if (this.meta.type) obj.tp = this.meta.type;
-    // 3210 (dueño 17-11: «¿por qué a Marcos le llegan notificaciones mías si yo no le mandé nada?»): un fragmento de respaldo (Fénix)
-    // o el medio de un estado viajan ocultos, pero con la app del otro CERRADA o dormida su parte nativa veía «un archivo nuevo» y
-    // avisaba «📎 Archivo». Marca de callado (q:1): ni aviso nativo (BgInbox) ni marca de mensaje nuevo por internet (NetBg)
-    if (this.meta.type === 'fenix' || this.meta.type === 'stmedia') obj.q = 1;
+    Object.assign(obj, this._mk || this._marcas());
     if (this.meta.name) obj.fn = this.meta.name;
     if (this.meta.mime) obj.mt = this.meta.mime;
     if (this.meta.size) obj.fs = this.meta.size;
@@ -592,6 +605,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = this.meta.caption.substring(0, 1000); // 3242: comentario
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
+    if (this._s2) obj.s2 = this._s2;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)
     if (this._roff) { obj.ro = this._roff; obj.ra = this._ra || ''; } // M1b: sigue desde ro caracteres; ra = la marca del intento anterior
     if (this._restart) obj.rs = 1; // 3080: intento nuevo del mismo envío (cambio de camino): el receptor empieza de cero al momento
@@ -599,15 +613,6 @@ ChatStream.prototype._buildChunk = function(idx) {
     // para el mismo); el que lo recibe lo ignora si no es él
     var bdn = this.ble;
     if (!this.meta.dst && bdn && typeof bdn._destNx === 'function') { if (this._dn === undefined) this._dn = _nxOf(this.meta.to) || bdn._destNx(this.deviceId); if (this._dn) obj.dn = this._dn; }
-    // Ronda 2759: oferta de llamada troceada: con la app del otro cerrada, su aviso dice "Llamada entrante" (BgInbox.kt)
-    var bi0 = typeof window !== 'undefined' && window.bleInterface;
-    if (this.type === 'chat' && bi0 && bi0._callOut && bi0._callOut.has(this.msgId)) obj.cl = 1;
-    if (this.type === 'chat' && bi0 && bi0._callVideoOut && bi0._callVideoOut.has(this.msgId)) obj.cv = 1; // 3089: videollamada (aviso nativo)
-    // Ronda 2760: texto largo oculto (acción, señal de llamada): sin aviso en el otro teléfono (BgInbox.kt)
-    var bq = typeof window !== 'undefined' && window.bleInterface;
-    if (this.type === 'chat' && bq && bq._quietOut && bq._quietOut.has(this.msgId)) obj.q = 1;
-    // Ronda 2763: foto o texto largo de un grupo (directo): el id del grupo para el aviso con la app cerrada
-    if (!this.meta.dst && bq && bq._groupOut && bq._groupOut.has(this.msgId)) obj.g = bq._groupOut.get(this.msgId);
   }
   obj.k = _chunkCheck(obj);
   return JSON.stringify(obj);
