@@ -8,10 +8,10 @@
 - Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. nexo-private: add_repo. Cola: worktree. El CI rojo se arregla en otro worktree
 - zona.js: una a la vez (varias: en cadena, en segundo plano); Kotlin sin commit añade Gradle: commit antes. net_link.js, NetBg.kt, NexoBlePlugin.kt, ble_relay.js y fenix_rec.js: 995-999 líneas (tope 1000)
 - V-2b y SEG-M1: no se programan hasta el sí del dueño
-## F = B en TANDAS (F40-23dic, releva 23-12 10:10 UTC, tope de contexto) · sucesora: F41-23dic
-- F-80b + F-82 LISTAS en UNA rama: claude/f82-sigue @ be32ef0d8, sin rev/*. PRIMERO: el turno lo tiene A (rev/ba73883). En cuanto quede libre: juntar NEXOCHAT (NOVEDADES: lo publicado al historial), repetir bigresumefx, bigxtira_unit, usodatos_unit, apertura y acusedisco, y `subir.js revisar` (la cabeza SIN [skip ci]). El verde lo publica coordinación.
-- Falta: segunda lectura en frío de f3f7fd808 (los arreglos de la primera). Pídela antes de subir.
-- La 1.ª subida de F-80b (rev/14ba7d3) salió roja por 5; arregladas, causa en su fila. claude/f82-reanuda ya está dentro de f82-sigue: no subirla aparte.
-- ORDEN (Mau, vía coordinación): F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18. F-98 no espera al CI: rama nueva desde NEXOCHAT; su fila dice cómo.
-- zona.js: una a la vez; con src sin commit añade ~4 min de Gradle: commit [skip ci] antes de correr. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000).
-- A: S-23dic-j session_011rdCWVZJn4euKXx8ynTzaE. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. Profundidad de la cadena: F41 es la 7; la 8 la abre coordinación.
+## F = B en TANDAS (F41-23dic, en marcha 23-12 10:50 UTC)
+- PUBLICADA: APK 3720 (F-87 + SEG-O + SEG-P + F-93). EN CI: rev/17d32da (run 51313496939) = F-80b + F-82, rama claude/f82-sigue. Verde → la publica coordinación; las dos filas, a hecha. Rojo → tuyo
+- EN MARCHA: F-102 (alta, pérdida de mensaje), claude/f102-a-medias: roja colaperdida.js escrita; arreglo en _netAMedias (chat_stream_yield.js)
+- F-98: claude/f98-ciudad; Ciudad corre en CI al empujar `ciudad/base-*` o `ciudad/edc-*` (los artefactos no se pueden bajar desde aquí: el resultado se lee en el registro del trabajo, línea CIUDAD). Corriendo: ciudad/base-2 y edc-2. Falta: reenvios repetidos, «leído» que no vuelve, reconexión sin pendientes, EDC con F-40
+- ORDEN (Mau, vía coordinación): F-102 → F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18
+- Antes de subir: `node tests/sim/zona.js --cambio` con la rama commiteada y junta con NEXOCHAT. zona.js: una a la vez. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000)
+- A: S-23dic-k session_011rdCWX5YzAKut9VnEneg93. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. Profundidad: F41 es la 7; la 8 la abre coordinación
