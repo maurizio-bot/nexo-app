@@ -32,7 +32,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK PENDIENTE-F120 (23-12-2026)
+### APK 3748 (23-12-2026)
 - Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
 - Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
 
