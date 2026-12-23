@@ -1,4 +1,5 @@
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
+import { XS_MAX } from './adj_opciones.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
 import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { _isBLEContact } from './ble_helpers.js';
@@ -221,7 +222,7 @@ export const ackIncoming = {
           thumb: msg.th || null,
           pages: msg.pg || null,
           caption: (typeof msg.cp === 'string' && msg.cp) ? msg.cp.substring(0, 1000) : undefined, // 3242: comentario
-          xs: (typeof msg.xs === 'string' && msg.xs.length < 4000) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
+          xs: (typeof msg.xs === 'string' && msg.xs.length < XS_MAX) ? msg.xs : undefined, // 4A (23-11): comentario y «ver una vez», sellados
           dst: msg.dt || null,
           hp: msg.hp || 0
         },

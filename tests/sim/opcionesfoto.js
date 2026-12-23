@@ -2,7 +2,7 @@
 //  C1 una foto normal llega normal, con sus medidas; C2 una «ver una vez» llega así; C3 y C4 valen las opciones que van dentro del cifrado, también si la cabecera llega
 //  incompleta; C5 y C6 un contacto con una versión anterior, o una foto que ya estaba en camino al actualizar, como siempre: normal y con su contenido; C7 un documento nunca
 //  pasa a «una vez»; C8 un comentario muy largo no estropea las opciones; C9 el tipo, las medidas y el vídeo al que pertenece un archivo, los de dentro; C10 y si no
-//  se pueden leer, vale lo más prudente.
+//  se pueden leer, vale lo más prudente; C11 un reloj que estuvo adelantado no lo cambia.
 // Uso: node opcionesfoto.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -70,6 +70,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const v = nuevoId(); await manda(v, {}, null);
   r = await manda(nuevoId(), {}, (o) => { o.hf = v; o.w = 7; o.tp = 'video'; }); ok.C9_lo_de_dentro = r.llego && r.t > 0 && r.w === 120 && r.tipo === 'image' && !r.hdFor;
   r = await manda(nuevoId(), {}, (o) => { o.hf = v; o.xs = String(o.xs || 'E2:x').slice(0, -6) + 'AAAAAA'; }); ok.C10_sello_roto = r.llego && r.t > 0 && r.once && !r.hdFor;
+  const an = Date.now() + 3e10; ficha((c) => { c.xa = { d: an, t: an, p: c.publicKey }; }); await manda(nuevoId(), {}, null); r = await manda(nuevoId(), { once: true }, sinSello); ok.C11_reloj = r.llego && r.t > 0 && r.once;
   ficha((c) => { delete c.xa; }); r = await manda(nuevoId(), {}, sinSello); ok.C5_version_anterior = r.llego && r.t > 0 && !r.once;
   fin();
 })().catch((e) => { console.log('OPCIONESFOTO ' + JSON.stringify({ prueba: 'opcionesfoto', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
