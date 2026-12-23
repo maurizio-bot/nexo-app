@@ -1,6 +1,7 @@
 import { CELL_READ_RELAYS, CELL_BLOB_COPIES, CELL_SETTLE_MS, TTL_MSG, _relayHost, OWN_RETRY_MAX_MS, OWN_FLAP_PENALTY_MS, RELAY_TARGET_OPEN, RELAY_DEAD_FAILS, RELAY_STABLE_MS, RELAY_FLAP_WINDOW_MS, RELAY_FLAP_MAX, RELAY_MIN_OTHERS, RELAY_FLAP_PENALTY_MS, RELAY_FLAP_PENALTY_MAX_MS, RELAY_OFFLINE_RETRY_MS, _rnd, RELAY_PROBE_ID, RELAY_PROBE_MS, SEND_PROBE_MS, NET_CHANGE_SETTLE_MS, KIND, MAX_RELAY_FRAME, _event, UP_MS } from './net_link_shared.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
+import { NO_NET_AFTER_MS } from './net_link_shared.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
 import { anotarLimite } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
 import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
@@ -39,11 +40,32 @@ function _pageAwakeSince(t0) {
   if (typeof document !== 'undefined' && document && document.visibilityState === 'hidden') return false;
   return _pgHiddenAt < t0 && _pgVisibleAt < t0;
 }
+var SALIDA_TOR_MS = 60000; // F-BTSINRED-b
 export const netRelays = {
 
   // ---------- relés ----------
   // 02-12: el teléfono dice que no tiene red (aviso «sin red» del sistema o navigator.onLine falso)
   _offlineNow() { return !!this._noNet || (typeof navigator !== 'undefined' && navigator.onLine === false); },
+  // F-BTSINRED-b (dueño 21-12): ¿sin internet PROPIO? Sin red, o Wi-Fi conectado SIN SALIDA: hay relés configurados y ninguno abre durante
+  // NO_NET_AFTER_MS con la app a la vista (los puentes no cuentan). Solo decide la búsqueda por Bluetooth; los relés se siguen
+  // reintentando a su ritmo (no usa _offlineNow, que los frenaría). Con «Usar Tor siempre» el margen es SALIDA_TOR_MS: Tor tarda en arrancar.
+  sinInternet() { return this._offlineNow() || this._sinSalida(Date.now()); },
+  _salidaMargen() { return typeof this.torAlways === 'function' && this.torAlways() ? SALIDA_TOR_MS : NO_NET_AFTER_MS; },
+  _sinSalida(now) {
+    if (this.wifi !== true || this._realOpenCount() || !this.relayUrls().length) { this._sinSalidaAt = 0; return false; }
+    if (!this._sinSalidaAt) this._sinSalidaAt = now;
+    return now - Math.max(this._sinSalidaAt, _pgVisibleAt) >= this._salidaMargen(); // congelada en segundo plano no cuenta como rato sin salida
+  },
+  // En cada latido, al abrir y al cerrarse un relé: avisa a la búsqueda por Bluetooth y se vuelve a mirar al cumplirse el margen
+  _salidaTick() {
+    var self = this, sin = self._sinSalida(Date.now());
+    clearTimeout(self._salidaT); self._salidaT = null;
+    if (self._sinSalidaAt && !sin) self._salidaT = setTimeout(function() { self._salidaTick(); }, self._salidaMargen() + 50);
+    if (sin === !!self._salidaDicho) return;
+    self._salidaDicho = sin;
+    console.log('[NET] ' + (sin ? 'Wi-Fi conectado sin salida a internet: cuenta como sin red para buscar por Bluetooth' : 'Ya no cuenta como Wi-Fi sin salida')); // i18n-ok: registro
+    try { if (self.ble && typeof self.ble._calNoNet === 'function') self.ble._calNoNet('wifi_sin_salida'); } catch (e) {}
+  },
   // 13-12 (archivos grandes por relés, APROBACIONES 10:43 (2)): el documento NIP-11 del relé (GET https con Accept application/nostr+json,
   // el estándar de Nostr para sus topes: max_message_length, restricted_writes…) → r.nip11, que usa el umbral de lo grande (ble_ack_shared
   // _umbralGrandeNet). Solo en el teléfono (no en las pruebas), nunca con «Usar Tor siempre» (sería salir directo) ni en puentes o relés de
@@ -81,6 +103,7 @@ export const netRelays = {
     r.ws = ws; r.open = false; r.challenge = null; // F-33: el reto es de cada conexión (firmar el de la anterior era un AUTH fallido por clave)
     ws.onopen = function() {
       r.open = true; r.backoff = 2000; r.openedAt = Date.now(); r.rxAt = r.openedAt; r.fails = 0; r.eoseOnce = false; this._relUpAt = r.openedAt; // _relUpAt: puerta de llegadas
+      if (!r.gw) self._salidaTick(); // F-BTSINRED-b
       self._peersDownCancel(); // 06-12: volvió uno dentro del margen de la caída
       self._spareCheck(); // 3114: volvió uno de los de siempre → quizá sobra el de reserva
       self._subscribe(r);
@@ -125,6 +148,7 @@ export const netRelays = {
       // 01-12 (dueño 28-11 «el diagnóstico debe salir completo»; diag. S24 3190 30-11 21:44: 6 de 9 relés cerrados con buen Wi-Fi y ninguna
       // línea que dijera por qué): cuándo se cerró o no llegó a abrir y cuándo se reintenta (una línea por relé cada minuto como mucho)
       if (!r.gw) {
+        self._salidaTick(); // F-BTSINRED-b
         r.closedAt = Date.now();
         if (!r._sidelined && r.closedAt - (r._closeSaid || 0) > 60000) {
           r._closeSaid = r.closedAt;
@@ -368,7 +392,7 @@ export const netRelays = {
     self._lastNetChangeAt = Date.now(); // escalón 3: «primer mensaje tras un cambio de red» y reinicio del calendario Bluetooth
     try { if (typeof window !== 'undefined' && window.dispatchEvent) window.dispatchEvent(new CustomEvent('nexo:net:change', { detail: { type: t } })); } catch (e) {}
     if (t === 'none') { self._netChangeAt = 0; self._netTryAt = 0; self._noNet = true; return; } // 3185: el reloj se para sin red
-    self._noNet = false;
+    self._noNet = false; self._sinSalidaAt = 0; // F-BTSINRED-b: la red nueva tiene su margen
     // 3193: el tipo de red manda ya en las suscripciones que se rehacen ahora (sin esperar a la consulta del latido)
     // Grande 14 E2, CAMBIOS (2) a38bf0a: el COSTO no se adivina por el tipo (el hotspot de otro teléfono es Wi-Fi de pago; unos datos
     // ilimitados no): se pregunta YA al sistema (NOT_METERED, costoDeRed) y no se espera al latido. Sin la parte nativa, como antes.

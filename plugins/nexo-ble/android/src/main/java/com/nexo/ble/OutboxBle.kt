@@ -193,6 +193,16 @@ class OutboxBle(
      * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
      */
     @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac) /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
+    /**
+     * El enlace que abrió el teléfono quedó listo. Con algo pendiente para él, como siempre (seed). F-BTSINRED-c: si se le buscaba solo por
+     * estar sin internet, su código en el aire no basta: pasa el reto (quien lo copiara dejaría de hacer buscar al de verdad).
+     */
+    @Synchronized fun abierto(mac: String, nx: String) {
+        val n = nx.trim().lowercase()
+        if (n !in cerca(setOf(n))) { seed(mac, n); return }
+        claim(mac, n)
+        if (linkNx[mac] == n && link.ready(mac)) challenge(mac, n, now())
+    }
     /** El enlace se cerró. */
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
@@ -236,6 +246,8 @@ class OutboxBle(
         ccHook?.let { h -> ccMarkOf(json, me())?.let { (from, cs) -> try { h(from, cs) } catch (e: Throwable) {} } }
         if (held.isNotEmpty()) linkNx[mac]?.let { flushHeld(mac, it) }
         val b = bg() ?: return false
+        // F-BTSINRED-c: a quien se busca sin tener nada para él también se le pide que demuestre quién es (si no, se le seguiría buscando enlazado)
+        linkNx[mac]?.let { if (proven[mac] != it && link.ready(mac) && (it in b.outbox.seekNxs(now()) || it in b.outbox.nearNxs())) challenge(mac, it, now()) }
         if (b.outbox.size() == 0) return false
         signedReceipt(json, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
         for (one in splitAcks(json)) signedReceipt(one, me(), keyOf)?.let { (from, mid) -> b.outboxConfirmed(from, mid, "por Bluetooth") }
@@ -511,7 +523,8 @@ class OutboxBle(
     @Synchronized fun wanting(): Set<String> {
         val b = bg() ?: return emptySet()
         // esperas eternas, puntos 1 y 2: también a quien la app pidió buscar (seek: algo suyo en su buzón sin ✓✓) aunque la bandeja esté vacía
-        val seek = b.outbox.seekNxs(now())
+        // F-BTSINRED-c: y, sin internet, a todos los contactos (near)
+        val seek = b.outbox.seekNxs(now()) + b.outbox.nearNxs()
         if (b.outbox.size() == 0 && seek.isEmpty()) return emptySet()
         // 3A (auditoría S-B3/S-B4): solo cuenta un enlace COMPROBADO (la app o el reto); uno que solo dice ser él no frena la búsqueda del de verdad
         val linked = linkNx.entries.filter { link.ready(it.key) && proven[it.key] == it.value }.map { it.value }.toSet()
@@ -525,8 +538,17 @@ class OutboxBle(
      */
     fun urgent(want: Set<String>): Boolean = want.isNotEmpty() && bg()?.outbox?.unsentNxs()?.any { it in want } == true
 
+    /** F-BTSINRED-c: de esos, a quiénes se busca SOLO por estar sin internet (nada suyo pendiente): otro calendario (OutboxDial) y sin prisa. */
+    fun cerca(want: Set<String>): Set<String> {
+        val o = bg()?.outbox ?: return emptySet()
+        val fuertes = o.nxs() + o.seekNxs(now())
+        return want.filter { it !in fuertes }.toSet()
+    }
+    /** F-BTSINRED-c: los enlaces listos y comprobados de ese contacto. */
+    @Synchronized fun enlacesDe(nx: String): List<String> = linkNx.entries.filter { it.value == nx && proven[it.key] == nx && link.ready(it.key) }.map { it.key }
+
     /** ¿Queda algo que podría salir por Bluetooth? (para el repaso periódico) */
-    fun pending(): Boolean = bg()?.outbox?.let { it.size() > 0 || it.seekNxs(now()).isNotEmpty() } ?: false
+    fun pending(): Boolean = bg()?.outbox?.let { it.busca(now()) } ?: false
 
     // 3A: ¿se puede escribir ya? true = sin clave de ese contacto no hay con qué comprobar (como antes); false = se mandó (o espera) el reto
     private fun challenge(mac: String, nx: String, t: Long): Boolean {

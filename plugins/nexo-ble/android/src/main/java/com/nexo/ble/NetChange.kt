@@ -12,6 +12,42 @@ object NetChange {
         else -> "other"
     }
 
+    /**
+     * F-BTSINRED-b (dueño 21-12): ¿el teléfono está sin internet? Sin red, o Wi-Fi/cable que Android no da por bueno (VALIDATED) durante
+     * [MARGEN_MS] seguidos: al conectar siempre pasa unos segundos sin validar. Gemelo de sinInternet() de net_relays.js, para la búsqueda
+     * por Bluetooth con la app oculta o cerrada (F-BTSINRED-c). Sin ningún aviso aún: no se sabe → con internet, como siempre.
+     */
+    class Salida {
+        private var tipo = ""
+        private var sinValidarDesde = -1L
+        @Synchronized fun nota(tipo: String, validada: Boolean, now: Long) {
+            val sin = (tipo == "wifi" || tipo == "eth") && !validada
+            if (!sin) sinValidarDesde = -1L else if (sinValidarDesde < 0 || tipo != this.tipo) sinValidarDesde = now
+            this.tipo = tipo
+        }
+        /** Wi-Fi o cable sin validar (aún puede estar dentro del margen). */
+        @Synchronized fun enDuda(): Boolean = sinValidarDesde >= 0
+        @Synchronized fun sinInternet(now: Long): Boolean = tipo == "none" || (sinValidarDesde >= 0 && now - sinValidarDesde >= MARGEN_MS)
+    }
+    /**
+     * F-BTSINRED-c: cuándo dar el repaso de la búsqueda al quedarse sin internet (con internet está parado): una vez YA; con el Wi-Fi sin
+     * validar, tras su margen (ESPERA, una a la vez; al vencer se vuelve a preguntar). ok = si el repaso encontró a quién buscar.
+     */
+    class Aviso {
+        private var hecho = false; private var esperando = false
+        @Synchronized fun toca(sin: Boolean, duda: Boolean): Int {
+            if (sin) return if (hecho) NADA else YA
+            hecho = false
+            if (!duda || esperando) return NADA
+            esperando = true
+            return ESPERA
+        }
+        @Synchronized fun dado(ok: Boolean) { hecho = ok }
+        @Synchronized fun vencio() { esperando = false }
+        companion object { const val NADA = 0; const val YA = 1; const val ESPERA = 2 }
+    }
+    const val MARGEN_MS = 12_000L
+
     class Tracker {
         var last = ""
             private set
