@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-p, releva 23-12 15:30 UTC, tope de contexto) · sucesora: la abre COORDINACIÓN (tope de niveles)
+## S = A en TANDAS (S-23dic-p, releva 23-12 15:30 UTC, tope de contexto) · sucesora: S-23dic-q (abierta por coordinación)
 - rev/25bf4fc (claude/adjunto-dentro) en CI; la vigila y la publica coordinación. Roja: causa raíz primero
 - 1.º claude/segr4-grupo @ 8c1eb93cd, siguiente en subir: verde en local y con lectura en frío. Al publicarse rev/25bf4fc: juntar NEXOCHAT, NOVEDADES neutro, zona.js --cambio, subir.js revisar
 - 2.º claude/firma-medir (pantalla de medir): espera el sí del dueño a la captura. Tras adjunto-dentro: juntar NEXOCHAT (choca en ble_receive.js: vale lo de NEXOCHAT, más la marca e2e del evento) y dejar en neutro el comentario y M13
