@@ -28,6 +28,7 @@ internal object OutboxWake {
     private const val REQ = 4701
     private const val KICK_MS = 2_000L   // despierto lo justo para que corra el repaso (que decide si toca buscar)
     private const val AWAKE_MS = 12_000L // si toca: escaneo (4 s) + conectar + escribir + su ✓✓
+    private const val SCAN_AWAKE_MS = OutboxDial.SCAN_MS + 1_500L
     @Volatile private var armedFor = 0L
 
     private fun intent(ctx: Context, flags: Int): PendingIntent? {
@@ -67,14 +68,16 @@ internal object OutboxWake {
     }
     /** Empieza un escaneo o una conexión para la bandeja: el teléfono despierto lo que dura (si no, se dormiría a medias). */
     fun busy(ctx: Context) = awake(ctx, AWAKE_MS)
+    /** F-BTSINRED-c: buscar sin nada pendiente: solo lo que dura el escaneo (si aparece alguien, al conectar se pide lo demás). */
+    fun busyScan(ctx: Context) = awake(ctx, SCAN_AWAKE_MS)
 
     /**
-     * Sonó el despertador (o la alarma de vigilancia con NEXO viva): si queda algo en la bandeja, el teléfono despierto unos segundos y
+     * Sonó el despertador (o la alarma de vigilancia con NEXO viva): si queda algo en la bandeja (o alguien a quien buscar), el teléfono despierto unos segundos y
      * un repaso YA de quien lleve el Bluetooth (la app dormida o cerrada, o el servicio sin la app). Devuelve si había algo.
      */
     fun fired(ctx: Context): Boolean {
         armedFor = 0L
-        val pending = try { (NetBgHome.peek()?.outbox?.size() ?: 0) > 0 } catch (e: Throwable) { false }
+        val pending = try { NetBgHome.peek()?.outbox?.busca() == true } catch (e: Throwable) { false }
         if (!pending) return false
         awake(ctx, KICK_MS)
         Handler(Looper.getMainLooper()).post {

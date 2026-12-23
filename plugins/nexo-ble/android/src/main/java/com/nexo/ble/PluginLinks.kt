@@ -338,13 +338,13 @@ internal fun NexoBlePlugin.linkSeenImpl(call: PluginCall) {
 }
 
 /** La bandeja nativa como un deseo más: los contactos con algo pendiente suyo y sin enlace listo (vacío con la app a la vista). */
-internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>) {
+internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>, cerca: Set<String> = emptySet()) {
     if (retired) return
-    val sig = nxs.sorted().joinToString(",")
+    val sig = nxs.sorted().joinToString(",") { if (it in cerca) "$it~" else it }
     if (sig == linkTraySig) return
     linkTraySig = sig
     try {
         if (linkSinkOwner !== this) attachLinkSink()
-        LinkHost.setWants("tray", nxs.map { LinkDial.WantIn(it, LinkCap.PENDIENTE, "bandeja") }, linkNow())
+        LinkHost.setWants("tray", nxs.map { if (it in cerca) LinkDial.WantIn(it, LinkCap.CERCA, "sin internet") else LinkDial.WantIn(it, LinkCap.PENDIENTE, "bandeja") }, linkNow())
     } catch (e: Throwable) { }
 }

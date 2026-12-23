@@ -1,3 +1,4 @@
+import com.nexo.ble.LinkConf
 import com.nexo.ble.AdvertisedId
 import com.nexo.ble.BgInbox
 import com.nexo.ble.NetBg
@@ -156,6 +157,54 @@ class SinAppDialTest {
         t += NetOutbox.SEEK_TTL_MS
         assertTrue(out.wanting().isEmpty(), "pasado un día: ya no"); assertFalse(out.pending())
         bg.outbox.setSeek(emptyList(), t); assertTrue(bg.outbox.ridKeys().isEmpty())
+    }
+
+    // F-BTSINRED-c (dueño 21-12): sin internet, a mis contactos se les busca aunque no haya nada pendiente, también con la app oculta o cerrada
+    @Test fun sinInternetSeBuscaALosContactosAunqueNoHayaNadaPendiente() {
+        var t = 1_000_000L; var sinRed = false
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { }); bg.outbox.sinRed = { sinRed }
+        val ready = HashSet<String>()
+        val out = OutboxBle({ ME }, { bg }, { null }, object : OutboxBle.Link {
+            override fun ready(mac: String) = mac in ready
+            override fun send(mac: String, json: String) = false
+            override fun log(msg: String) {}
+        }) { t }
+        bg.outbox.setNear(listOf(A.uppercase(), "basura"))
+        bg.outboxSet(emptyList(), "", "", mapOf(A to ridA), 900)
+        assertTrue(out.wanting().isEmpty(), "con internet, igual que hoy"); assertFalse(out.pending()); assertTrue(bg.outbox.ridKeys().isEmpty())
+        // lo guardado vuelve tras morir el proceso, con su clave de códigos y sin caducar
+        val otro = NetOutbox(); otro.load(bg.outbox.toJson(), t + 30L * 86_400_000L); otro.sinRed = { true }
+        assertEquals(setOf(A), otro.nearNxs()); assertEquals(mapOf(A to ridA), otro.ridKeys()); assertTrue(otro.busca())
+        sinRed = true
+        assertEquals(setOf(A), out.wanting()); assertTrue(out.pending()); assertFalse(out.urgent(out.wanting()))
+        assertEquals(setOf(A), out.cerca(out.wanting()), "sin nada pendiente: solo por cercanía")
+        assertEquals(mapOf(A to ridA), bg.outbox.ridKeys(), "se le reconoce en el aire")
+        ready.add("aa01"); out.seed("aa01", A); assertTrue(out.wanting().isEmpty(), "enlazado: no se le busca"); assertEquals(listOf("aa01"), out.enlacesDe(A))
+        ready.clear(); out.closed("aa01")
+        bg.outboxSet(listOf(NetOutbox.Item("msg_1", A, p("msg_1"), System.currentTimeMillis())), "", "", mapOf(A to ridA), 900)
+        assertTrue(out.cerca(out.wanting()).isEmpty(), "con algo suyo pendiente manda lo pendiente")
+        bg.outbox.setNear(emptyList()); bg.outboxSet(emptyList(), "", "", emptyMap(), 900)
+        assertTrue(out.wanting().isEmpty(), "contacto borrado: ya no")
+    }
+
+    @Test fun laBusquedaSinInternetEsCada30sDiezVecesYLuegoCada5MinSinParar() {
+        var t = 1_000_000L; val d = OutboxDial { t }; val nadie = emptySet<String>()
+        assertEquals(-1L, d.wakeInMs(nadie, false, false)); assertEquals(OutboxDial.WAKE_MIN_MS, d.wakeInMs(nadie, false, true))
+        fun cuenta(ms: Long): Int { var n = 0; val fin = t + ms; while (t < fin) { if (d.scanDue(nadie, false, true)) n++; t += 1_000L }; return n }
+        assertEquals(20, cuenta(3_600_000L), "la primera hora")
+        assertEquals(12, cuenta(3_600_000L), "cada hora de después, sin el tope de 30 min")
+        assertTrue(d.wakeInMs(nadie, false, true) in OutboxDial.WAKE_MIN_MS..OutboxDial.WAKE_MAX_MS, "con despertador")
+        // la red parpadea: no vuelve a empezar la ráfaga
+        d.scanDue(nadie, false, false); t += 60_000L; assertTrue(cuenta(300_000L) <= 2)
+        d.restart(); t += 60_000L; assertTrue(cuenta(300_000L) <= 2, "ni al abrir y ocultar la app")
+        // más de 5 min con internet: ocasión nueva
+        d.scanDue(nadie, false, false); t += OutboxDial.CERCA_RESTART_MS; assertTrue(cuenta(300_000L) >= 8)
+        // con algo pendiente a la vez, un escaneo sirve para los dos: no se suman
+        val e = OutboxDial { t }; var n = 0; val fin = t + 3_600_000L
+        while (t < fin) { if (e.scanDue(setOf(A), true, true)) n++; t += 1_000L }
+        assertTrue(n <= 26, "pendiente + sin internet: $n la primera hora")
+        // tope de enlaces por cercanía
+        assertTrue(e.pick(setOf(A), mapOf(A to ("aa01" to t)), LinkConf.CAP_NEAR, LinkConf.CAP_NEAR) { false }.isEmpty())
     }
 
     @Test fun loAnunciadoSaleDeLosDatosDeFabricanteSoloSiEsDeNexoYBienFormado() {

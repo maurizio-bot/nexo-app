@@ -475,6 +475,8 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     // esperas eternas, puntos 1 y 2: a quién buscar aunque lo suyo ya esté en su buzón (antes de outboxSet: sus claves de código se conservan)
     val seek = try { call.data.optJSONArray("seek")?.let { a -> (0 until a.length()).map { a.optString(it) } } } catch (e: Exception) { null }
     if (seek != null) bg.outbox.setSeek(seek, now)
+    // F-BTSINRED-c: mis contactos, para buscarlos sin internet aunque no haya nada pendiente (también antes de outboxSet)
+    try { call.data.optJSONArray("near")?.let { a -> bg.outbox.setNear((0 until a.length()).map { a.optString(it) }) } } catch (e: Exception) { }
     val n = bg.outboxSet(list, call.data.optString("f"), call.data.optString("url"), rk, call.data.optLong("ep", 0L))
     // 3269: los enlaces Bluetooth listos de esos contactos (los identificó la app): por ellos también sale lo pendiente
     try {
@@ -524,7 +526,8 @@ internal fun NexoBlePlugin.outboxBleTick() {
     outTickOn = true
     val run = object : Runnable {
         override fun run() {
-            if (!(appInBackground || closedMode) || !outBle().pending()) { outTickOn = false; return }
+            // F-BTSINRED-c: al volver internet (o la app) no quedan llamadas a los contactos ni despertador
+            if (!(appInBackground || closedMode) || !outBle().pending()) { outTickOn = false; try { outboxDialStep() } catch (e: Throwable) { }; return }
             try { outBle().pump() } catch (e: Throwable) { }
             try { outboxDialStep() } catch (e: Throwable) { } // 3271: y si su contacto no tiene enlace, se le busca y se conecta
             mainHandler.postDelayed(this, 10_000L)
@@ -546,7 +549,8 @@ internal fun NexoBlePlugin.outboxDialStep() {
     if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); outDial.restart(); appCtx?.let { OutboxWake.cancel(it) }; return }
     val want = outBle().wanting()
     // paso 3: con la app oculta la bandeja es un deseo más de la máquina del enlace (ella llama, con su memoria y su tope)
-    linkTrayWants(want)
+    val cerca = outBle().cerca(want) // F-BTSINRED-c: solo por estar sin internet (nada suyo pendiente)
+    linkTrayWants(want, cerca)
     linkTick() // este repaso lo despierta la alarma con el teléfono dormido: que la máquina mire también sus plazos (su despertador no corre dormido)
     if (want.isEmpty()) { outDial.scanDue(want); appCtx?.let { OutboxWake.cancel(it) }; return }
     val ctx = appCtx ?: return
@@ -557,8 +561,8 @@ internal fun NexoBlePlugin.outboxDialStep() {
     // Paso 5: con la app oculta O cerrada llama la máquina del enlace (el deseo de arriba + lo visto en el escaneo, que PluginScan le
     // pasa con LinkHost.seen): una sola forma de llamar, con su memoria de fallos y su tope. Antes, cerrada, llamaba la bandeja (outDial.pick).
     val now = System.currentTimeMillis()
-    val scanNow = now >= outScanUntil && outDial.scanDue(want, urgent)
-    OutboxWake.set(ctx, outDial.wakeInMs(want, urgent)) // con el teléfono dormido del todo este repaso no corre solo: que lo despierte la alarma
+    val scanNow = now >= outScanUntil && outDial.scanDue(want - cerca, urgent, cerca.isNotEmpty())
+    OutboxWake.set(ctx, outDial.wakeInMs(want - cerca, urgent, cerca.isNotEmpty())) // con el teléfono dormido del todo este repaso no corre solo: que lo despierte la alarma
     if (!scanNow) return
     // M1c paso B (06-12): la bandeja ya no arranca su escaneo: lo PIDE al único escáner del proceso (si la app o la búsqueda rápida ya
     // escanean, entra en ese; si no cabe en el cupo de Android, lo arranca el plan solo a su hora). Lo visto llega por el mismo callback
@@ -567,7 +571,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
         ScanRunner.listen(scanSinkKey(), scanSink())
         ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
         outScanUntil = now + OutboxDial.SCAN_MS
-        OutboxWake.busy(ctx) // 3280: despierto lo que dura el escaneo
+        if (cerca.size == want.size) OutboxWake.busyScan(ctx) else OutboxWake.busy(ctx) // 3280: despierto lo que dura el escaneo
         mainHandler.postDelayed({ try { outboxDialStep() } catch (e: Throwable) { } }, OutboxDial.SCAN_MS + 200) // lo que se vio en este escaneo: a conectar
     } catch (e: Throwable) { nlog()?.add("WARN", "BANDEJA", "no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
 }

@@ -47,6 +47,12 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         const val CALM_MAX_MS = 1_800_000L
         const val CALM_FAST_SCANS = 10     // escaneos cada 30 s (~5 min)
         const val CALM_SLOW_SCANS = 9      // luego separaciones de 1 … 9 min (≈ 1 h en total) y se para
+        /**
+         * F-BTSINRED-c (dueño 21-12): sin internet, a los contactos sin nada pendiente: 30 s × 10 y luego cada 5 min mientras siga sin
+         * internet (sin el tope de 30 min). Es el mismo de la app a la vista (scan_cal.js SCAN_CAL_NONET): 21 la 1.ª hora y 12/h después.
+         */
+        fun cercaGapMs(n: Int): Long = if (n < CALM_FAST_SCANS) 30_000L else CALM_TAIL_MS
+        const val CERCA_RESTART_MS = 300_000L // una red que parpadea (o la app que se abre y se oculta) no reinicia la ráfaga antes de 5 min
         const val WAKE_MIN_MS = 15_000L     // el despertador nunca antes de 15 s
         const val WAKE_MAX_MS = 300_000L    // ni después de 5 min
     }
@@ -55,6 +61,14 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     private var scans = 0
     private var nextAt = 0L
     private var t0 = 0L                 // cuándo empezó la racha (para el tope de 30 min de la búsqueda calmada)
+    // F-BTSINRED-c: racha APARTE de la de arriba: que un contacto entre o salga del alcance no la reinicia
+    private var cercaOn = false; private var cercaOff = 0L; private var cercaN = 0; private var cercaAt = 0L
+    private fun cercaNota(on: Boolean, t: Long) {
+        if (!on) { if (cercaOn) { cercaOn = false; cercaOff = t }; return }
+        if (cercaOn) return
+        cercaOn = true
+        if (cercaAt == 0L || t - cercaOff >= CERCA_RESTART_MS) { cercaN = 0; cercaAt = t + FIRST_MS }
+    }
     private val tried = HashMap<String, Long>()
 
     // ---- M4c (03-12; CALIDAD_CAMINOS «calidad con la app dormida»): espaciar los reintentos a un Bluetooth MALO sin la app ----
@@ -87,8 +101,17 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     /**
      * want = contactos con algo pendiente y sin enlace listo. ¿Toca escanear ahora? (si devuelve true, se da por empezado)
      * urgent = algo suyo no tiene otro camino (ningún relé lo aceptó): ritmo normal; si no, el calmado (calmGapMs).
+     * cerca = además se busca a contactos sin nada pendiente por estar sin internet (F-BTSINRED-c). Un escaneo sirve para las dos cosas.
      */
-    @Synchronized fun scanDue(want: Set<String>, urgent: Boolean = true): Boolean {
+    @Synchronized fun scanDue(want: Set<String>, urgent: Boolean = true, cerca: Boolean = false): Boolean {
+        val t = now()
+        cercaNota(cerca, t)
+        val toca = pendDue(want, urgent)
+        if (!toca && !(cerca && t >= cercaAt)) return false
+        if (cerca) { cercaN++; cercaAt = t + SCAN_MS + cercaGapMs(cercaN) }
+        return true
+    }
+    private fun pendDue(want: Set<String>, urgent: Boolean): Boolean {
         if (want.isEmpty()) { sig = ""; scans = 0; nextAt = 0L; return false }
         val t = now()
         val s = want.sorted().joinToString(",")
@@ -104,14 +127,20 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     /** ¿Pasaron los 30 min de la búsqueda calmada de esta racha? */
     private fun calmDone(t: Long): Boolean = t0 > 0 && t - t0 >= CALM_MAX_MS
     /** Ocasión nueva (la app se abrió): la próxima vez que se busque, racha nueva (y otros 30 min de calma). */
-    @Synchronized fun restart() { sig = ""; scans = 0; nextAt = 0L; t0 = 0L }
+    @Synchronized fun restart() { sig = ""; scans = 0; nextAt = 0L; t0 = 0L; cercaNota(false, now()) }
 
     /**
      * 3280: el DESPERTADOR. Con el teléfono dormido del todo los repasos no corren (el reloj del proceso se para): para que el próximo
      * escaneo ocurra hace falta una alarma. Devuelve en cuánto ponerla (ms), o -1 si no hace falta: nada que buscar. (Esperas eternas: antes
      * también -1 con lo pendiente ya a salvo en el buzón de internet; dormido del todo, el escaneo calmado quedaba a la alarma de 15 min.)
      */
-    @Synchronized fun wakeInMs(want: Set<String>, urgent: Boolean): Long {
+    @Synchronized fun wakeInMs(want: Set<String>, urgent: Boolean, cerca: Boolean = false): Long {
+        val a = pendWake(want, urgent)
+        if (!cerca) return a
+        val b = if (!cercaOn) WAKE_MIN_MS else (cercaAt - now()).coerceIn(WAKE_MIN_MS, WAKE_MAX_MS)
+        return if (a < 0) b else minOf(a, b)
+    }
+    private fun pendWake(want: Set<String>, urgent: Boolean): Long {
         if (want.isEmpty()) return -1L // esperas eternas: también sin prisa (lo calmado): dormido del todo, sin alarma no habría escaneo
         if (!urgent && sig.isNotEmpty() && calmDone(now())) return -1L // dueño 06-12: la calmada ya paró (30 min): sin despertador
         if (sig.isEmpty()) return WAKE_MIN_MS
@@ -122,12 +151,12 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
      * De lo visto en el aire (NEXO ID → dirección y cuándo), a quién conectar ahora: (NEXO ID, dirección). Solo quien tiene algo
      * pendiente, visto hace poco, sin enlace ni conexión en curso a esa dirección (busy), sin intento reciente y mientras haya sitio.
      */
-    @Synchronized fun pick(want: Set<String>, seen: Map<String, Pair<String, Long>>, clientLinks: Int, busy: (String) -> Boolean): List<Pair<String, String>> {
+    @Synchronized fun pick(want: Set<String>, seen: Map<String, Pair<String, Long>>, clientLinks: Int, max: Int = MAX_CLIENT_LINKS, busy: (String) -> Boolean): List<Pair<String, String>> {
         val t = now()
         val out = ArrayList<Pair<String, String>>()
         var links = clientLinks
         for (nx in want.sorted()) {
-            if (links >= MAX_CLIENT_LINKS) break
+            if (links >= max) break
             val (mac, at) = seen[nx] ?: continue
             if (t - at > SEEN_FRESH_MS || busy(mac)) continue
             if (t - (tried[mac] ?: 0L) < retryMs(mac)) continue

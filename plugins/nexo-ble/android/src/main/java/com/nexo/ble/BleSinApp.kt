@@ -292,14 +292,18 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             if (!r.pedirBt && llenoDicho.add(nx)) nlog(ctx, "INFO", "Bandeja de salida: $nx está lleno de enlaces Bluetooth y hay internet: no le pido otro")
             r.pedirBt
         }
-        for ((nx, mac) in outDial.pick(pedir, HashMap(seen), links.count()) { m -> links.has(m) || devices.containsKey(m) }) {
+        // F-BTSINRED-c: a quien se busca solo por estar sin internet, con el tope de «cerca» (deja sitio a quien tiene algo pendiente)
+        val cerca = outBle.cerca(pedir)
+        val ocupado = { m: String -> links.has(m) || devices.containsKey(m) }
+        val llamar = outDial.pick(pedir - cerca, HashMap(seen), links.count(), busy = ocupado)
+        for ((nx, mac) in llamar + outDial.pick(cerca, HashMap(seen), links.count() + llamar.size, LinkConf.CAP_NEAR, ocupado)) {
             val dev = scanned[mac] ?: continue
-            if (links.connect(nx, mac, dev)) { OutboxWake.busy(ctx); nlog(ctx, "INFO", "Bandeja de salida: hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app") }
+            if (links.connect(nx, mac, dev)) { OutboxWake.busy(ctx); nlog(ctx, "INFO", if (nx in cerca) "Sin internet: $nx está cerca: el teléfono abre el enlace Bluetooth sin la app" else "Bandeja de salida: hay mensajes pendientes para $nx y está cerca: el teléfono abre el enlace Bluetooth sin la app") }
             else nlog(ctx, "WARN", "Bandeja de salida: no se pudo abrir el enlace con $nx")
         }
         val now = System.currentTimeMillis()
-        val scanNow = now >= scanUntil && outDial.scanDue(pedir, urgent)
-        OutboxWake.set(ctx, outDial.wakeInMs(if (pedir.isEmpty()) want else pedir, urgent)) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
+        val scanNow = now >= scanUntil && outDial.scanDue(pedir - cerca, urgent, cerca.isNotEmpty())
+        OutboxWake.set(ctx, outDial.wakeInMs(if (pedir.isEmpty()) want else pedir - cerca, urgent, cerca.isNotEmpty())) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
         if (!scanNow || !canScan()) return
         try {
             // M1c paso B (06-12): ya no arranca su propio escaneo: lo PIDE al único escáner del proceso (entra en el que haya en marcha o lo
@@ -309,13 +313,17 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             ScanRunner.request(ctx, ScanPlan.Who.BANDEJA, OutboxDial.SCAN_MS)
             scanner = sc
             scanUntil = now + OutboxDial.SCAN_MS
-            OutboxWake.busy(ctx)
+            if (cerca.size == pedir.size) OutboxWake.busyScan(ctx) else OutboxWake.busy(ctx)
             handler.postDelayed({
                 scanner = null; scanUntil = 0L
                 if (!stopped) try { dialStep() } catch (e: Throwable) { } // lo que se vio en este escaneo: a conectar
             }, OutboxDial.SCAN_MS + 200)
         } catch (e: Throwable) { nlog(ctx, "WARN", "Bandeja de salida: no se pudo buscar por Bluetooth (${e.javaClass.simpleName})") }
     }
+
+    // F-BTSINRED-c: sin internet el enlace con un contacto se queda abierto aunque no haya nada pendiente. Si los dos se llamaron a la vez
+    // hay dos: suelta el suyo solo el de NEXO ID mayor (si no, lo soltarían los dos)
+    private fun sobra(nx: String): Boolean = me.lowercase() > nx && outBle.enlacesDe(nx).any { !SinAppLinks.isClient(it) }
 
     // Repaso de la bandeja por Bluetooth: cada 10 s mientras quede algo (los enlaces que hablan la mueven al momento: OutboxBle.heard)
     private val outTick = object : Runnable {
@@ -324,8 +332,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             var pending = false
             try {
                 pending = outBle.pending()
-                if (pending) { outBle.pump(); dialStep() } else OutboxWake.cancel(ctx)
-                links.closeIdle { nx -> NetBgHome.peek()?.outbox?.hasFor(nx) == true }
+                if (pending) outBle.pump()
+                dialStep() // sin nadie a quien buscar: cierra la racha y quita el despertador
+                links.closeIdle { nx -> val o = NetBgHome.peek()?.outbox; o?.hasFor(nx) == true || (o != null && nx in o.nearNxs() && !sobra(nx)) }
             } catch (e: Throwable) { }
             handler.postDelayed(this, if (pending) 10_000L else 30_000L)
         }
