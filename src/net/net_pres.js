@@ -116,6 +116,7 @@ export const netPres = {
     var st = this.state || {}, now = Date.now(), v = vis ? 1 : 0;
     if (!this.online()) return false; // c3: sin red no se reintenta (al volver la red, _helloAll lo publica)
     var lr = ''; try { lr = this.myReads().join(','); } catch (e) {}
+    if (v && this._presDebe) force = true; // F-87
     if (!force && st.presV === v && st.presLr === lr && now - (st.presAt || 0) < (v ? PRES_FRESH_MS : PRES_EVERY_MS)) return false;
     if (!v && st.presV === 0) return false; // ya dije que me fui
     var antes = { presAt: st.presAt, presV: st.presV, presLr: st.presLr, presSig: st.presSig };
@@ -130,6 +131,7 @@ export const netPres = {
       });
       if (frenados) { if (!ok.length) { this._presNoAntes = libreEn; this._presNoAntesV = v; if (!v) this._presByeLuego(libreEn - now + 500); return false; } solo = ok; } // revisión en frío: oculta no hay tick
     } catch (eF) { solo = null; }
+    if (v) this._presDebe = false;
     st.presAt = now; st.presV = v; st.presLr = lr; st.presSig = this._presSig(); this._saveState();
     var k = this._presKey(), w = _win(now, 0), sg = _signer(k.raw, w);
     var body = { t: now, v: v, pv: 1, w: this.wifi ? 1 : 0 };
@@ -159,6 +161,7 @@ export const netPres = {
   // sobre (presSent se vacía); hasta entonces me ven por los saludos de abrir el chat, como antes.
   _presInit() {
     var self = this;
+    if (!self._abrioAt) self._abrioAt = Date.now(); // F-87: abierta de cero
     if (self._presEv || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     self._presEv = true;
     window.addEventListener('nexo:ble:contactRemoved', function(e) {
@@ -187,17 +190,17 @@ export const netPres = {
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
-  // F-87: ¿dije «a la vista» hace < 30 s y sigue valiendo? Entonces volver a abrir no manda nada
-  _presReciente() { var st = this.state || {}, d = Date.now() - (st.presAt || 0); return st.presV === 1 && d >= 0 && d < PRES_JUNTA_MS; },
-  // Al irme: si acabo de decir «a la vista», el «me voy» espera a que se cumplan los 30 s (si vuelvo antes no sale ninguno de los dos; si
-  // Android congela la app, lo dice el nativo a esa misma hora, NetBgPres). Pasado eso, sale al momento como siempre
+  // F-87: ¿se abrió la app hace < 30 s y ya dije «a la vista»? Entonces volver a abrir no manda nada
+  _presReciente() { var d = Date.now() - (this._abrioAt || 0); return !!this.state && this.state.presV === 1 && d >= 0 && d < PRES_JUNTA_MS; },
+  // Al irme de una visita de menos de 30 s, el «me voy» espera a que se cumplan (si vuelvo antes no sale ninguno de los dos; si Android
+  // congela la app, lo dice el nativo, NetBgPres). Tras una visita más larga sale al momento, como siempre
   _presMeVoy() {
-    if (this._presReciente()) { this._presByeLuego(PRES_JUNTA_MS - (Date.now() - this.state.presAt) + 50); return; }
+    if (this._presReciente()) { this._presByeLuego(PRES_JUNTA_MS - (Date.now() - this._abrioAt) + 50); return; }
     this._presPublish(0, 'me voy').catch(function() {});
   },
-  // Al volver: true = sigue valiendo lo último que dije. Si no, y el «me voy» que esperaba nunca salió (app congelada), por mí ya lo dijo el
-  // nativo: el «a la vista» tiene que salir
-  _presVuelve() { var re = this._presReciente(), st = this.state; if (!re && st && st.presV === 1) st.presV = 0; return re; },
+  // Al volver: true = vale lo último que dije. Si no, es otra apertura y el «a la vista» sale aunque el último parezca reciente: puede que el
+  // «me voy» que esperaba no saliera (app congelada) y lo dijera el nativo
+  _presVuelve() { var re = this._presReciente(); if (!re) { this._abrioAt = Date.now(); this._presDebe = true; } return re; },
   // F-87: ¿algún relé mío contestó desde entonces? (a la comprobación de volver, a un aviso o con su fin de lo guardado): mi internet va AHORA
   contestaDesde(t) { var si = false, self = this; this.relays.forEach(function(r) { if (r.open && !r.fetchOnly && (self._contesta(r, t) || (r.eoseAt || 0) >= t)) si = true; }); return si; },
   _presByeLuego(espera) {

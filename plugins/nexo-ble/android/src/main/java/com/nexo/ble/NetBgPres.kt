@@ -36,7 +36,7 @@ object NetBgPres {
 
     /** La app está oculta (lo pone NexoBlePlugin donde ya pone appInBackground). */
     @Volatile var oculta = false
-        set(v) { if (v && !field) desde = System.currentTimeMillis(); field = v }
+        set(v) { if (v && !field) { desde = System.currentTimeMillis(); last = 0L }; field = v } // al irse cuenta de cero: a los 30 s lo dice
     @Volatile private var desde = 0L
     /** F-87 (dueño 23-12): abrir y cerrar varias veces en 30 s = un solo aviso; recién oculta, el «me voy» del nativo espera lo mismo que el de la app. */
     const val JUNTA_MS = 30_000L

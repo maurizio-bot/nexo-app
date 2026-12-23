@@ -489,7 +489,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _lookAround(why) {
     var self = this, now = Date.now();
     if (self.isDummyMode || !self.nativePlugin) return;
-    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // F-87: solo con la app a la vista
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && !self._foreground) return; // F-87: solo con la app a la vista (al volver, el nativo lo dice antes que la página)
     var gap = (typeof window !== 'undefined' && window.NEXO_LOOK_GAP_MS) || LOOK_GAP_MS;
     if (now - (self._lookAt || 0) < gap) return;
     self._lookAt = now;

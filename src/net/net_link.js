@@ -143,7 +143,7 @@ export class NetLink {
         self._retryNow(); // F-17 S5: menos el apartado por no abrir (net_relays.js)
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
         var re = self._presVuelve(); // F-87: abierta hace < 30 s: vale lo último, ni aviso ni saludos nuevos
-        if (self._hiddenAt && (!re || Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS)) self._probeRelays('al volver a la app');
+        if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         self._hiddenAt = 0;
         self._drainPending = true; self._arrBegin(); // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés; puerta de llegadas (dueño 09-12)

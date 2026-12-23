@@ -115,6 +115,7 @@ export var BLE_LINK_VIEW_METHODS = {
   _onContactLink(s, seeded) {
     if (!s || !s.nx) return;
     var self = this, nx = String(s.nx), links = parseLinks(s.all);
+    if (!seeded) s.vivoAt = Date.now(); // F-87: aviso en vivo del nativo
     // paso 2: un enlace que decía ser de un contacto y no lo probó: deja de ser SUYO en la app (nada de lo de ese contacto sale por él)
     if (/^a:/.test(nx)) {
       var macA = nx.slice(2), failed = _normId(s.idFail || '');
@@ -364,7 +365,7 @@ export var BLE_LINK_VIEW_METHODS = {
   },
 
   /** La foto entera (al arrancar y al volver a la app): sustituye a «recuperar conexiones» y a la limpieza de estados viejos. */
-  _linkSnapshotLoad() {
+  _linkSnapshotLoad(otra) {
     var self = this;
     if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'getLinkSnapshot')) return Promise.resolve(false);
     return _safeNativeCall(self.nativePlugin, 'getLinkSnapshot', { my: _normId(self.localNexoId || '') || '' }).then(function(res) {
@@ -381,7 +382,7 @@ export var BLE_LINK_VIEW_METHODS = {
         if (e.state === 'LISTO' && nx) { try { self.relay.identify(self._linkRawId(mac), nx); } catch (e6) {} }
       });
       return true;
-    }).catch(function() { return false; });
+    }).catch(function() { if (!otra) setTimeout(function() { self._linkSnapshotLoad(true); }, 1000); return false; }); // F-87: sin foto no se sabe el Bluetooth de ahora: una vez más
   },
 
   // ── paso 3: la entrada ÚNICA para pedir enlaces (declarativa) ──────────────────────────────────────────────────────────────

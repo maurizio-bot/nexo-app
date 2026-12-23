@@ -31,7 +31,7 @@ export function aroConfirma(nx, via) {
       return !!(l && (l.vistoAt || 0) >= _abre);
     }
     // el nativo avisa de volver un poco antes que la pantalla (ble_startup._onAppResumed junta los dos avisos en 2 s)
-    if (via === 'bluetooth') return typeof bi.nativePlugin !== 'object' || !bi.nativePlugin || typeof bi.nativePlugin.getLinkSnapshot !== 'function' || (bi._fotoAt || 0) >= _abre - 2000;
+    if (via === 'bluetooth') return typeof bi.nativePlugin !== 'object' || !bi.nativePlugin || typeof bi.nativePlugin.getLinkSnapshot !== 'function' || Math.max(bi._fotoAt || 0, (bi._linkView && bi._linkView.get(nx) || {}).vivoAt || 0) >= _abre - 2000;
     var n = bi.net, p = n && n.peers && n.peers.get(nx);
     return !!(n && ((p && p.torOk) || n.contestaDesde(_abre)));
   } catch (e) { return false; }
@@ -111,11 +111,12 @@ function _deCero() {
   _mira('');
 }
 function _vuelve() {
-  if (Date.now() - _abre >= 0 && Date.now() - _abre < REUSA_MS) { _mira(''); return; } // se abrió hace nada: vale lo último
+  if (Date.now() - _abre >= 0 && Date.now() - _abre < REUSA_MS) { _mira(''); if (_neutro.size) _espera(); return; } // se abrió hace nada: vale lo último
   _abre = Date.now(); _medida = {}; _frio = false;
   _est.forEach(function(e, nx) { clearTimeout(e.t); _neutro.add(nx); });
   _est.clear(); _mira('');
   var bi = window.bleInterface;
+  try { if (bi && bi.net) bi.net._probeRelays('al volver a la app'); } catch (e) {} // la pregunta mínima de siempre (no es un sobre)
   try { if (bi && bi.lan && typeof bi.lan.confirma === 'function') bi.lan.confirma().catch(function() {}); } catch (e) {}
   _espera();
 }
