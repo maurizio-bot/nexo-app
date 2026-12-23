@@ -32,6 +32,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3706 (23-12-2026)
+- Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.
+
 ### APK 3704 (23-12-2026)
 - Con la app cerrada o dormida, el aviso de un grupo ya dice quién escribe y qué dice, y el de un mensaje largo enseña el principio.
 - Si borras un contacto, lo que tenías pendiente para esa persona deja de salir; si la vuelves a agregar, se envía solo.
