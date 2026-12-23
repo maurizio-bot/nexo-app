@@ -74,7 +74,8 @@ async function pareja(A, B, radio, cerrada) {
   // O2: se va la red
   s = vueltas(A); A.native.setNetwork('none');
   const t2 = Date.now();
-  r.O2_empieza = await hasta(() => vueltas(A) > s, 8000);
+  // F-93: el nativo mira su bandeja cada 100 ms (escala 0,01): empieza enseguida. 3 s es holgura de máquina cargada, no el hecho
+  r.O2_empieza = await hasta(() => vueltas(A) > s, 3000);
   const t0 = Date.now(), ini = vueltas(A) - 1, en = async (min) => { await sleep(Math.max(0, t0 + min * MIN - Date.now())); return vueltas(A) - ini; };
   r.O2_empieza_a_los_ms = t0 - t2;
   r.O2_en_3min = await en(2.9);
