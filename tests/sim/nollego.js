@@ -6,7 +6,9 @@
 //      confirma (te): 3 textos de A llegan a B (roja antes: ninguno en 90 s);
 //  R2  los de B a A siguen llegando;
 //  R3  vuelven a abrir para A: se lo dice y B vuelve a escuchar lo de A solo en su par (el reparto no se pierde para siempre).
-// Uso: node nollego.js <dir_build>
+// --pierde (F-121, 23-12): lo primero que B le contesta a A («lo tuyo lo escucho en todos», te) se pierde (el relé dice que sí y no lo
+//      entrega). Se decía UNA vez: A se quedaba publicando en el par que no le abre hasta que otra cosa hiciera saludar a B (124 s).
+// Uso: node nollego.js <dir_build> [--pierde]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -16,6 +18,7 @@ const { NostrRelay } = require('./nostr_relay');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+const pierde = process.argv.includes('--pierde');
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -66,7 +69,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
 
 
 (async () => {
-  const r = { prueba: 'nollego', build: path.basename(buildDir) };
+  const r = { prueba: 'nollego' + (pierde ? ' --pierde' : ''), build: path.basename(buildDir) };
   const D = path.join(__dirname, '.deps/node_modules/@noble');
   const { sha256 } = await import(path.join(D, 'hashes/sha2.js'));
   const { bytesToHex } = await import(path.join(D, 'hashes/utils.js'));
@@ -94,14 +97,20 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   const par = hoy ? rep(hoy, RELAYS) : [];
   r.par = par.map((u) => RELAYS.indexOf(u));
   // A cambia a una red donde los dos del par no abren (B los sigue leyendo)
+  if (pierde) relays.forEach((x) => x.tragaTag('p=B_'));
   par.forEach((u) => A.bloq.add(u));
   par.forEach((u) => relays[RELAYS.indexOf(u)].wss.clients.forEach((c) => { if ((c.tag || '').indexOf('p=A_') >= 0) c.terminate(); }));
   r.no_abren_s = await waitFor(() => par.every((u) => { const x = netA.relays.get(u); return x && !x.open && (x.fails || 0) >= 2; }), 40000);
+  if (pierde) {
+    r.B_lo_sabe_s = await waitFor(() => !netB._repFromV(idA), 60000); await sleep(3000); // B ya se lo dijo: se perdió
+    r.tragados = relays.reduce((n, x) => n + (x.stats.tragados || 0), 0); r.A_no_lo_sabe = netA._repToV(idB);
+    relays.forEach((x) => x.noTragaTag('p=B_'));
+  }
   await openChatWith(A, ['B', 'A']); for (let i = 0; i < 3; i++) { sendText(A, 'NL-' + i); await sleep(200); } await closeChat(A);
   r.R1_llega_s = await waitFor(async () => (await recibidos(B, idA, 'NL-')) >= 3, 90000);
   r.R1_B_en_todos = typeof netB._repFromV === 'function' ? !netB._repFromV(idA) : false;
-  r.R1_A_publica_en_todos = typeof netA._repToV === 'function' ? !netA._repToV(idB) : false;
-  r.R1 = r.R1_llega_s !== null && r.R1_B_en_todos && r.R1_A_publica_en_todos;
+  r.R1_A_publica_en_todos = (await waitFor(() => !netA._repToV(idB), 30000)) !== null; // se espera el hecho
+  r.R1 = r.R1_llega_s !== null && r.R1_B_en_todos && r.R1_A_publica_en_todos && (!pierde || (r.B_lo_sabe_s !== null && r.tragados > 0 && r.A_no_lo_sabe));
   await openChatWith(B, ['A', 'B']); for (let i = 0; i < 3; i++) { sendText(B, 'BN-' + i); await sleep(200); } await closeChat(B);
   r.R2_llega_s = await waitFor(async () => (await recibidos(A, idB, 'BN-')) >= 3, 60000);
   r.R2 = r.R2_llega_s !== null;
@@ -115,7 +124,7 @@ const recibidos = async (p, chat, pref) => (await p.win.vaultLoadMessages(chat))
   const ok = r.R1 && r.R2 && r.R3 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('NOLLEGO ' + JSON.stringify(r));
-  fs.writeFileSync(path.join(__dirname, 'last_logs_nollego.txt'), logs.join('\n'));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : '') + '.txt'), logs.join('\n'));
   await Promise.all(relays.map((x) => x.stop()));
   process.exit(ok ? 0 : 1);
-})().catch((e) => { console.log('NOLLEGO ' + JSON.stringify({ prueba: 'nollego', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_nollego.txt'), logs.join('\n')); process.exit(1); });
+})().catch((e) => { console.log('NOLLEGO ' + JSON.stringify({ prueba: 'nollego', resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(path.join(__dirname, 'last_logs_nollego' + (pierde ? '_pierde' : '') + '.txt'), logs.join('\n')); process.exit(1); });
