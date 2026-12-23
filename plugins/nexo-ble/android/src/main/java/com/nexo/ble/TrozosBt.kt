@@ -112,6 +112,7 @@ class TrozosBt(
         val t = o.optString("t"); val m = o.optString("m"); val i = o.optInt("i", -1); val n = o.optInt("n", -1); val d = o.optString("d")
         if ((t != "c" && t != "f") || m.isEmpty() || i < 0 || n <= 0 || i >= n || n > MAX_TROZOS || d.length > MAX_TROZO || o.optString("dt").isNotEmpty()) return false
         val a = o.optString("a")
+        val sellado = SelloMarcas.conEntero(o); if (sellado && !SelloMarcas.limpio(o)) return true
         cambio()
         // callado desde hace mucho: el buzón pudo soltar lo suyo (BuzonTrozos.CADUCA_MS); si vuelve, se mira el disco otra vez
         abiertos.values.filter { now() - it.oido > OLVIDA_MS }.forEach { val k = clave(it.info.from, it.m); abiertos.remove(k); mirados.remove(k + "|" + it.a + "|" + it.n) }
@@ -120,14 +121,13 @@ class TrozosBt(
             if (o.has("k") && o.optString("k") != suma(o)) { nack(link, m, "0"); return true }
             val de = clave(info.from, m)
             hechos[de]?.let { final(link, m, it.n, info); return true }
-            val sellado = SelloMarcas.conEntero(o)
             if ((sellado && o.optString("s3").isEmpty()) || malos[de]?.let { it.first >= MAX_MALOS && now() - it.second < MALOS_MS } == true) { noCupo(link, m); return false }
             var e = abiertos[de]
             if (e == null || e.a != a || e.n != n) {
                 e?.let { mirados.remove("$de|${it.a}|${it.n}") } // si vuelve ese otro intento, sigue por lo que ya guardó
                 e = retoma(link, m, a, n, info)
             }
-            if (e == null) {
+            if (e == null || (sellado && o.has("ro"))) {
                 // sigue un intento que se cortó por otro camino (ro): aquí no está lo de antes → que empiece de cero
                 if (o.optInt("ro") != 0) { manda(link, JSONObject().put("v", 2).put("t", "n").put("m", m).put("r", "0").put("bf", 1).put("z", 1).toString()); return true }
                 if (abiertos.values.count { it.info.from == info.from && it.m != m && now() - it.oido < 60_000 } >= MAX_ABIERTOS || !haySitio(info.from, m, a, n, d.length + CABECERA, n)) {
@@ -159,7 +159,7 @@ class TrozosBt(
                 }
                 e.porTrozo = pesa + pesa / 4
             }
-            e.cola[i] = json
+            e.cola[i] = if (sellado) o.toString() else json // tal como se leyó aquí
         }
         if (e.cola.size >= LOTE || e.hay.cardinality() + e.cola.size >= n) vuelca(e)
         else if (!e.espera) { e.espera = true; luego(ESPERA_MS) { synchronized(this) { e.espera = false; if (abiertos[clave(e.info.from, m)] === e) vuelca(e) } } }

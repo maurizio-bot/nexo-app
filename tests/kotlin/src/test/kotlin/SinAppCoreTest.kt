@@ -225,7 +225,7 @@ class SinAppCoreTest {
     @Test fun entero_mismosCamposQueLaApp() {
         val l = vec.getJSONArray("enteros")
         for (i in 0 until l.length()) {
-            val c = l.getJSONObject(i); val p = c.getString("texto").chunked(70); val tr = p.mapIndexed { k, d -> JSONObject(c.getJSONObject("o").toString()).put("i", k).put("d", d).put("s3", "firma(${c.getString("campos")})") }
+            val c = l.getJSONObject(i); val p = c.getString("texto").chunked(70); val tr = p.mapIndexed { k, d -> JSONObject(c.getJSONObject("o").toString()).put("i", k).put("n", p.size).put("d", d).put("s3", "firma(${c.getString("campos")})") }
             fun ok(x: List<JSONObject>) = SelloMarcas.entero(x, p.size, vec.getString("from"), vec.getString("me")) { "firma($it)" }
             assertTrue(ok(tr.reversed()), c.getString("n")); assertFalse(ok(tr.drop(1))); assertFalse(ok(tr.dropLast(1)))
         }

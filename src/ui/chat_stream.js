@@ -887,6 +887,11 @@ ChatStream.prototype._retransmitWindow = function() {
   sendNext(self.windowStart);
 };
 var NACK_MIN_GAP_MS = 1000;   // 2995: un reenvío por NACK como mucho por segundo y flujo
+// Por un enlace directo, «tengo estos» dice todo lo que tiene: lo confirmado antes que ya no está ahí (lo quitó, no cuadraba) se vuelve a mandar
+ChatStream.prototype.soloTiene = function(indices) {
+  var hay = new Set(indices);
+  for (var i = 0; i < this.total; i++) if (this.ackedMask[i] && !hay.has(i)) { this.ackedMask[i] = false; if (i < this.windowStart) this.windowStart = i; }
+};
 ChatStream.prototype.handleNack = function(indices) {
   var self = this;
   if (self.aborted) return;

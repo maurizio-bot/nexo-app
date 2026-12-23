@@ -58,6 +58,10 @@ object SelloMarcas {
 
     /** ¿La marca de este trozo dice que el envío lleva el sello de su contenido entero (`s3`)? La marca va atada en `s2`. */
     fun conEntero(o: JSONObject): Boolean = !o.has("msgId") && o.optString("a").startsWith("H")
+    private val AJENOS = listOf("data", "idx", "total", "from", "type", "msgId")
+    /** Un trozo con esa marca solo vale escrito como lo escribe la app: mismos nombres y mismos tipos. */
+    fun limpio(o: JSONObject): Boolean = AJENOS.none { o.has(it) } && o.opt("i") is Int && o.opt("n") is Int && listOf("t", "m", "a", "d").all { o.opt(it) is String } &&
+        o.getString("d").isNotEmpty() && (!o.has("k") || o.opt("k") is String) && (!o.has("ro") || (o.opt("ro") as? Int ?: 0) > 0)
     /**
      * Con todos los trozos de un envío en disco y antes de confirmarlo: ¿son los que mandó [from]? [trozos] = los de un intento, en el orden en
      * que se guardaron (la app se queda con el primero de cada número). Sin la marca (versión anterior) no hay con qué compararlo: como siempre.
@@ -67,9 +71,9 @@ object SelloMarcas {
         for (o in trozos) { val i = o.optInt("i", -1); if (i in 0 until n && l[i] == null) l[i] = o }
         val p = l.firstOrNull() ?: return false
         if (!conEntero(p)) return true
-        val s3 = p.optString("s3"); if (s3.isEmpty() || p.optInt("ro") != 0) return false
+        val s3 = p.optString("s3"); if (s3.isEmpty() || p.has("ro")) return false
         val md = MessageDigest.getInstance("SHA-256"); var largo = 0L
-        for (o in l) { val d = (o ?: return false).optString("d"); if (o.optString("t") != p.optString("t")) return false; largo += d.length; md.update(d.toByteArray(Charsets.UTF_8)) }
+        for (o in l) { val d = (o ?: return false).optString("d"); if (!limpio(o) || o.optString("t") != p.optString("t")) return false; largo += d.length; md.update(d.toByteArray(Charsets.UTF_8)) }
         val f = listOf("msg3", p.optString("t"), p.optString("m"), from.lowercase(), me.lowercase(), p.optString("a").substringBefore('n'), largo, hexDe(md.digest())).joinToString("|")
         return igual(sign(f) ?: return false, s3)
     }

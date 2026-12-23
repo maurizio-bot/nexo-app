@@ -97,15 +97,15 @@ class TrozosBtTest {
     }
     @Test fun elPrimeroDiceQueSigueDeOtro_noSeConfirma() {
         for (i in 1..4) { if (i == 1) va("aa", 0); va("aa", i) }
-        val o = b.trozosDe("m1", ana).map { JSONObject(it) }; assertTrue(com.nexo.ble.SelloMarcas.entero(partes.indices.map { i -> JSONObject().put("t", "f").put("m", "m1").put("i", i).put("a", "Hq1").put("d", partes[i]).put("s3", s3("Hq1")) }, partes.size, ana, yo, firma))
-        assertFalse(com.nexo.ble.SelloMarcas.entero(partes.indices.map { i -> JSONObject().put("t", "f").put("m", "m1").put("i", i).put("a", "Hq1").put("d", partes[i]).put("s3", s3("Hq1")).put("ro", 5) }, partes.size, ana, yo, firma)); assertEquals(5, o.size)
+        val o = b.trozosDe("m1", ana).map { JSONObject(it) }; assertTrue(com.nexo.ble.SelloMarcas.entero(partes.indices.map { i -> JSONObject().put("t", "f").put("m", "m1").put("i", i).put("n", partes.size).put("a", "Hq1").put("d", partes[i]).put("s3", s3("Hq1")) }, partes.size, ana, yo, firma))
+        assertFalse(com.nexo.ble.SelloMarcas.entero(partes.indices.map { i -> JSONObject().put("t", "f").put("m", "m1").put("i", i).put("n", partes.size).put("a", "Hq1").put("d", partes[i]).put("s3", s3("Hq1")).put("ro", 5) }, partes.size, ana, yo, firma)); assertEquals(5, o.size)
     }
     @Test fun variasVecesSinCuadrar_unRatoSoloAviso_yLuegoOtraVez() {
         for (v in 1..3) assertTrue(va("bb", 0, n = 1, d = "x$v")); assertFalse(va("aa", 0), "la app lo recibirá al abrirse"); nadaConfirmado()
         t += TrozosBt.MALOS_MS + 1; for (i in partes.indices) va("aa", i); assertEquals(listOf("aa|$ana"), enteros)
     }
     @Test fun versionAnterior_comoSiempre() { for (i in partes.indices) va("aa", i, a = "q1z", s = null); assertEquals(listOf("aa|$ana"), enteros); assertEquals(texto, junto()) }
-    @Test fun loQueLaAppLeeriaDeOtraForma_noSeGuarda() {
+    @Test fun noEscritoComoLaApp_noSeGuarda() {
         val raros = listOf<(JSONObject) -> Unit>({ it.put("ro", 0) }, { it.put("data", "x") }, { it.put("total", 9) }, { it.put("idx", 1) }, { it.put("from", ana) }, { it.put("type", "x") },
             { it.put("n", partes.size.toString()) }, { it.put("i", "0") }, { it.put("d", "") }, { it.put("k", 5) })
         for (r in raros) va("bb", 0, con = r)

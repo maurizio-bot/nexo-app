@@ -1176,7 +1176,7 @@ class NativePhone {
     const l = []; this.bgInbox.forEach((x) => { const o = de(x); if (o && !l[o.i]) l[o.i] = o; });
     const from = String(info.from).toLowerCase(), k = this.ackKeys && this.ackKeys.get(from), p = l[0], d = l.map((o) => o.d).join('');
     const f = p && ['msg3', p.t, m, from, String(this.advertisingId || '').toLowerCase(), a.split('n')[0], d.length, nodeCrypto.createHash('sha256').update(d).digest('hex')].join('|');
-    const bien = !!k && !!p && !p.ro && l.every((o) => o.t === p.t) && p.s3 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
+    const bien = !!k && !!p && !('ro' in p) && l.every((o) => o.t === p.t) && p.s3 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
     if (!bien) { this.stats.trozosQuitados = (this.stats.trozosQuitados || 0) + 1; this.bgInbox = this.bgInbox.filter((x) => !de(x)); }
     return bien;
   }
