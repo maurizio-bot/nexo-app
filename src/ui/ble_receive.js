@@ -288,7 +288,7 @@ export const BLE_RECEIVE_METHODS = {
         if (v === 'drop') return null;
         if (p.ss && v === 'ok') self._noteSealPeer(sender); // v6.11.1: lo dice dentro de un mensaje que descifra bien
         if (p.nt && v === 'ok') self._noteNetPeer(sender);  // v6.13.0: idem, internet por relés
-        p.payload.text = r.text;
+        p.payload.text = r.text; delete p.payload.attachment; // lo que venga en claro junto al texto cifrado lo pudo añadir otro por el camino (los adjuntos van dentro)
         p.payload.e2e = true; // (para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire)
         // Auditoría 23-11 (G-F1): el mensaje es de quien lo cifró (la clave comprobada arriba es la de `sender`), no de quien diga
         // `payload.senderNexoId`: un contacto con su propia sesión ponía ahí el NEXO ID de OTRO y el mensaje se guardaba en el chat
@@ -691,7 +691,7 @@ export const BLE_RECEIVE_METHODS = {
           content: msgContent,
           messageId: messageId,
           senderName: senderName,
-          senderNexoId: senderUUID,
+          senderNexoId: senderUUID, e2e: data.e2eOk === true, // descifrado aquí de verdad (como ble_ack_resume.js)
           seq: msgSeq || 0,
           timestamp: rxPlace.ts, late: rxPlace.late, rxTs: rxPlace.rxTs, // F-11a: en vivo también en su lugar
           attachmentType: attachmentData ? attachmentData.attachmentType : null,
