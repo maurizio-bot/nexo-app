@@ -70,6 +70,7 @@ class NetOutbox {
 
     companion object {
         const val MAX_SEEK = 50               // esperas eternas: contactos a buscar (seek) como mucho
+        const val MAX_NEAR = 200              // F-BTSINRED-c: contactos a buscar sin internet, como mucho
         const val SEEK_TTL_MS = 24 * 3_600_000L // y durante un día como mucho (como el calendario de la app: _pendingAgeOf)
         const val MAX_ITEMS = 100
         // 3281: archivos
@@ -184,7 +185,8 @@ class NetOutbox {
      */
     private val rid = HashMap<String, String>()
     @Volatile var ridEpochS = 900L; private set
-    @Synchronized fun ridKeys(): Map<String, String> { val nxs = items.values.map { it.nx }.toSet() + seekNxs(); return rid.filterKeys { it in nxs } }
+    @Synchronized fun ridKeys(): Map<String, String> { val nxs = items.values.map { it.nx }.toSet() + seekNxs() + nearNxs(); return rid.filterKeys { it in nxs } }
+    private fun ridTodas(): Map<String, String> { val nxs = items.values.map { it.nx }.toSet() + seekNxs() + near; return rid.filterKeys { it in nxs } } // las que se guardan
 
     /**
      * Esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 esperaron 3 h y el Bluetooth solo lo encontró al abrir la app): lo
@@ -200,6 +202,24 @@ class NetOutbox {
         return changed
     }
     @Synchronized fun seekNxs(t: Long = System.currentTimeMillis()): Set<String> { seek.entries.removeAll { it.value <= t }; return seek.keys.toSet() }
+
+    /**
+     * F-BTSINRED-c (dueño 21-12): sin internet se busca por Bluetooth a los contactos aunque no haya nada pendiente, también con la app
+     * oculta o cerrada. near = todos mis contactos con clave (los da la app); en disco y sin caducar, pero solo cuentan mientras [sinRed]
+     * (NetBgHome.salida: sin red, o Wi-Fi sin salida). Con internet es como si no existieran.
+     */
+    private val near = LinkedHashSet<String>()
+    private var nearNuevo = false
+    @Volatile var sinRed: () -> Boolean = { false }
+    @Synchronized fun setNear(nxs: Collection<String>): Boolean {
+        val next = nxs.map { it.trim().lowercase() }.filter { NX.matches(it) }.take(MAX_NEAR).toSet()
+        if (next == near) return false
+        near.clear(); near.addAll(next); nearNuevo = true
+        return true
+    }
+    @Synchronized fun nearNxs(): Set<String> = if (near.isNotEmpty() && sinRed()) near.toSet() else emptySet()
+    /** ¿Hay alguien a quien buscar por Bluetooth ahora? (algo pendiente, alguien que pidió la app, o los contactos si no hay internet) */
+    @Synchronized fun busca(t: Long = System.currentTimeMillis()): Boolean = items.isNotEmpty() || seekNxs(t).isNotEmpty() || nearNxs().isNotEmpty()
 
     @Synchronized fun size() = items.size
     @Synchronized fun ids(): List<String> = items.keys.toList()
@@ -234,9 +254,10 @@ class NetOutbox {
         // 3279: las claves de los códigos (ridKeys null = no se dijo nada: se conservan las de quien sigue en la lista)
         val nxs = next.values.map { it.nx }.toSet()
         val seekNow = seekNxs(t)
-        val nextRid = (ridKeys ?: rid).filter { (nx, k) -> (nx in nxs || nx in seekNow) && RID_KEY.matches(k) }
+        val nextRid = (ridKeys ?: rid).filter { (nx, k) -> (nx in nxs || nx in seekNow || nx in near) && RID_KEY.matches(k) }
         val ep = if (epochS > 0) epochS else ridEpochS
-        val changed = conBt || next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridKeys() || ep != ridEpochS
+        val changed = conBt || nearNuevo || next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridTodas() || ep != ridEpochS
+        nearNuevo = false
         val nuevo = next.keys.any { it !in items }
         items.clear(); items.putAll(next)
         if (nuevo) BlePerfil.marca(t) // F7 c2: mensaje nuevo en la bandeja = modo alto YA (flanco), sin esperar al repaso
@@ -248,7 +269,7 @@ class NetOutbox {
     /** La app lo retira (lo mandó ella, llegó su ✓✓ o se borró). */
     @Synchronized fun drop(id: String): Boolean = items.remove(id) != null
 
-    @Synchronized fun clear(): Boolean { val had = items.isNotEmpty() || myToken.isNotEmpty(); items.clear(); rid.clear(); myToken = ""; wakeUrl = ""; return had }
+    @Synchronized fun clear(): Boolean { val had = items.isNotEmpty() || near.isNotEmpty() || myToken.isNotEmpty(); items.clear(); rid.clear(); near.clear(); myToken = ""; wakeUrl = ""; return had }
 
     /** Lo que toca subir ahora. De paso tira lo caducado (más de 7 días: el buzón ya no lo guardaría); expired recibe sus ids. */
     @Synchronized fun due(t: Long, expired: ((String) -> Unit)? = null): List<Item> {
@@ -375,7 +396,7 @@ class NetOutbox {
     }
 
     // ---------- en disco (el texto que se cifra en reposo) ----------
-    @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridKeys())).put("ep", ridEpochS)
+    @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridTodas())).put("ep", ridEpochS).put("near", JSONArray(near))
         .put("items", JSONArray(items.values.map { x ->
             JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)
@@ -389,7 +410,7 @@ class NetOutbox {
 
     /** Lo guardado (al arrancar sin la app). Lo que no cuadra se salta; lo aceptado antes por un relé no se vuelve a subir en el acto. */
     @Synchronized fun load(text: String?, t: Long, chunkLoader: ((String) -> List<String>?)? = null): Int {
-        items.clear(); rid.clear(); myToken = ""; wakeUrl = ""
+        items.clear(); rid.clear(); near.clear(); myToken = ""; wakeUrl = ""
         if (text.isNullOrEmpty()) return 0
         try {
             val o = JSONObject(text)
@@ -421,11 +442,12 @@ class NetOutbox {
                     list.add(it)
                 }
             }
+            o.optJSONArray("near")?.let { a -> setNear((0 until minOf(a.length(), MAX_NEAR)).map { a.optString(it) }) }
             val keys = HashMap<String, String>()
             o.optJSONObject("rk")?.let { r -> r.keys().forEach { nx -> keys[nx.lowercase()] = r.optString(nx) } }
             set(list, o.optString("f"), o.optString("url"), keys, o.optLong("ep", 900L), t)
             items.values.forEach { it.holdUntil = 0L } // sin la app no hay a quién esperar: los trozos que falten salen ya
-        } catch (e: Exception) { items.clear(); rid.clear() }
+        } catch (e: Exception) { items.clear(); rid.clear(); near.clear() }
         return items.size
     }
 }

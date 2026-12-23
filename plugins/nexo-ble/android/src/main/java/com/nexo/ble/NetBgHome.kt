@@ -119,6 +119,7 @@ object NetBgHome {
             override fun names(prefix: String): List<String> = (app.filesDir.list() ?: emptyArray()).filter { it.startsWith(prefix) }.map { AtRestStore.tmpBase(it) ?: it }.distinct()
         })
         bg.outbox.spool = sp
+        bg.outbox.sinRed = { salida.sinInternet(android.os.SystemClock.elapsedRealtime()) } // F-BTSINRED-c
         bg.outbox.bigOk = { relayPowerOk(app) && unmetered(app) }
         bg.onBigStep = { if (sp.awake(System.currentTimeMillis())) rxWake(app) }
     }
@@ -172,25 +173,35 @@ object NetBgHome {
         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
-    private fun apunta(bg: NetBg, caps: NetworkCapabilities?) {
+    private fun apunta(ctx: Context, bg: NetBg, caps: NetworkCapabilities?) {
         val t = netType(caps)
         salida.nota(t, caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
         bg.setNet(t)
+        sinRedAviso(ctx)
+    }
+    // F-BTSINRED-c: al quedarse sin internet, un repaso de la búsqueda por Bluetooth (NetChange.Aviso). Si el teléfono se duerme antes de
+    // cumplirse el margen del Wi-Fi sin salida, lo hace la alarma de vigilancia (~15 min).
+    private val aviso = NetChange.Aviso()
+    private fun sinRedAviso(ctx: Context) {
+        when (aviso.toca(salida.sinInternet(android.os.SystemClock.elapsedRealtime()), salida.enDuda())) {
+            NetChange.Aviso.YA -> aviso.dado(OutboxWake.fired(ctx))
+            NetChange.Aviso.ESPERA -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ aviso.vencio(); sinRedAviso(ctx) }, NetChange.MARGEN_MS + 500L)
+        }
     }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val n = cm.activeNetwork
-            apunta(bg, if (n == null) null else cm.getNetworkCapabilities(n))
+            apunta(ctx, bg, if (n == null) null else cm.getNetworkCapabilities(n))
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    apunta(bg, caps)
+                    apunta(ctx, bg, caps)
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
                     if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
                 }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(bg, null) } catch (e: Exception) { } }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(ctx, bg, null) } catch (e: Exception) { } }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb

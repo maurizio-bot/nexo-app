@@ -227,7 +227,7 @@ internal fun NexoBlePlugin.newScanCallback(): ScanCallback = object : ScanCallba
             // su aviso sale al momento aunque haya multitud
             try {
                 val ob = netBgShared?.outbox
-                if (ob != null && ob.size() > 0) outRid.resolve(nexoId, ob.ridKeys(), ob.ridEpochS)?.let { who ->
+                if (ob != null && ob.busca(now)) outRid.resolve(nexoId, ob.ridKeys(), ob.ridEpochS)?.let { who ->
                     if (outSeen.size > 200) outSeen.clear()
                     outSeen[who] = macNorm to now
                     if (!retired) LinkHost.seen(who, macNorm, rssi, coded, linkNow()) // paso 5: también con la app cerrada

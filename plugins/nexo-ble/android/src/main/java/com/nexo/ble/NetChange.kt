@@ -25,7 +25,26 @@ object NetChange {
             if (!sin) sinValidarDesde = -1L else if (sinValidarDesde < 0 || tipo != this.tipo) sinValidarDesde = now
             this.tipo = tipo
         }
+        /** Wi-Fi o cable sin validar (aún puede estar dentro del margen). */
+        @Synchronized fun enDuda(): Boolean = sinValidarDesde >= 0
         @Synchronized fun sinInternet(now: Long): Boolean = tipo == "none" || (sinValidarDesde >= 0 && now - sinValidarDesde >= MARGEN_MS)
+    }
+    /**
+     * F-BTSINRED-c: cuándo dar el repaso de la búsqueda al quedarse sin internet (con internet está parado): una vez YA; con el Wi-Fi sin
+     * validar, tras su margen (ESPERA, una a la vez; al vencer se vuelve a preguntar). ok = si el repaso encontró a quién buscar.
+     */
+    class Aviso {
+        private var hecho = false; private var esperando = false
+        @Synchronized fun toca(sin: Boolean, duda: Boolean): Int {
+            if (sin) return if (hecho) NADA else YA
+            hecho = false
+            if (!duda || esperando) return NADA
+            esperando = true
+            return ESPERA
+        }
+        @Synchronized fun dado(ok: Boolean) { hecho = ok }
+        @Synchronized fun vencio() { esperando = false }
+        companion object { const val NADA = 0; const val YA = 1; const val ESPERA = 2 }
     }
     const val MARGEN_MS = 12_000L
 

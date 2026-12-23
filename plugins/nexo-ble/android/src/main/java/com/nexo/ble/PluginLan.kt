@@ -64,7 +64,7 @@ internal fun NexoBlePlugin.reportNoInternetImpl(call: PluginCall) {
 internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
-    lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle)) }
+    lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle).put("doze", lanHub?.isDozing(nx) == true)) }
     call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
@@ -88,7 +88,7 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             // 3272: cada conexión sale por la red Wi-Fi aunque la red por defecto sean los datos (si no se puede atar, como siempre)
             prepare = { sock -> lanWifiNet()?.bindSocket(sock) },
             // 12A (23-11): contactos = los que tienen clave de pareja en el nativo; sin ninguna aún (recién abierta), no se sabe
-            knows = { n -> if (NexoBlePlugin.ackKeys.isEmpty()) null else NexoBlePlugin.ackKeys.containsKey(n.lowercase()) }).also { lanHub = it }
+            knows = { n -> if (NexoBlePlugin.ackKeys.isEmpty()) null else NexoBlePlugin.ackKeys.containsKey(n.lowercase()) }).also { lanHub = it; if (appInBackground) it.setDozing(true) }
         val port = hub.start()
         // Escaneo activo: pregunta a toda la red (difusión) y, de vez en cuando o al entrar en una red, una a una
         val beacon = lanBeacon ?: LanBeacon(object : LanBeacon.Listener {

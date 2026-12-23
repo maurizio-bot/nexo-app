@@ -276,6 +276,8 @@ internal fun NexoBlePlugin.getLinkStatsImpl(call: PluginCall) {
         for ((k, v) in ScanHub.shared.stats(System.currentTimeMillis())) if (v is Map<*, *>) { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), b); sc.put(k, m) } else sc.put(k, v)
         o.put("scan", sc)
     } catch (e: Throwable) { }
+    // F-BTSINRED-c: día → [escaneos, minutos] buscando contactos sin internet con la app oculta o cerrada
+    try { appCtx?.let { c -> val m = JSObject(); for ((d, v) in SinRedMedida.porDia(c)) m.put(d, JSArray(v)); o.put("sinRed", m) } } catch (e: Throwable) { }
     call.resolve(o)
 }
 
@@ -338,13 +340,13 @@ internal fun NexoBlePlugin.linkSeenImpl(call: PluginCall) {
 }
 
 /** La bandeja nativa como un deseo más: los contactos con algo pendiente suyo y sin enlace listo (vacío con la app a la vista). */
-internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>) {
+internal fun NexoBlePlugin.linkTrayWants(nxs: Set<String>, cerca: Set<String> = emptySet()) {
     if (retired) return
-    val sig = nxs.sorted().joinToString(",")
+    val sig = nxs.sorted().joinToString(",") { if (it in cerca) "$it~" else it }
     if (sig == linkTraySig) return
     linkTraySig = sig
     try {
         if (linkSinkOwner !== this) attachLinkSink()
-        LinkHost.setWants("tray", nxs.map { LinkDial.WantIn(it, LinkCap.PENDIENTE, "bandeja") }, linkNow())
+        LinkHost.setWants("tray", nxs.map { if (it in cerca) LinkDial.WantIn(it, LinkCap.CERCA, "sin internet") else LinkDial.WantIn(it, LinkCap.PENDIENTE, "bandeja") }, linkNow())
     } catch (e: Throwable) { }
 }
