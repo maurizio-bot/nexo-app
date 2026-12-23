@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   ciudad:
+    if: ${{ !startsWith(github.ref_name, 'ciudad/caminata') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -55,6 +56,48 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ciudad-${{ matrix.semilla }}
+          path: |
+            tests/sim/last_ciudad.json
+            tests/sim/last_logs_ciudad.txt
+          retention-days: 14
+
+  # Caminata (dueño 23-12): 48 amigos de 3 en 3, solo Bluetooth, 10 min caminando y luego juntos. La de 12 es el control: si la de 48 sale
+  # peor y «retraso_maquina_ms» es alto, puede ser la máquina y no la app.
+  caminata:
+    if: startsWith(github.ref_name, 'ciudad/caminata')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{ n: 48, semilla: 1 }, { n: 48, semilla: 2 }, { n: 48, semilla: 3 }, { n: 24, semilla: 1 }, { n: 12, semilla: 1 }]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+      - name: Caminata
+        working-directory: ./tests/sim
+        env:
+          CUANTOS: ${{ matrix.n }}
+          SEMILLA: ${{ matrix.semilla }}
+        run: |
+          set -o pipefail
+          node --max-old-space-size=13000 ciudad.js builds/wip --escenario=caminata --n="$CUANTOS" --seed="$SEMILLA" | tee last_ciudad.json
+      - name: Resultado y registros
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: caminata-${{ matrix.n }}-${{ matrix.semilla }}
           path: |
             tests/sim/last_ciudad.json
             tests/sim/last_logs_ciudad.txt
