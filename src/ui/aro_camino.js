@@ -1,12 +1,12 @@
 /**
- * aro_camino.js — F-3b (dueño 22-12): en la lista de chats, la foto de cada contacto conectado lleva un ARO del color de su camino
- * (Bluetooth, Wi-Fi —con Wi-Fi Direct— e internet). Sustituye a la franja de conectados.
+ * aro_camino.js — F-3b (dueño 22-12): en la lista de chats, la foto de cada contacto lleva un ARO: azul por Bluetooth, cian por Wi-Fi
+ * (con Wi-Fi Direct) o internet, gris sin conexión (dueño 23-12). Sustituye a la franja de conectados.
  *  - No pregunta nada a nadie: solo lee lo que la app ya sabe (viasOf y los hechos de elegir()). Cero sobres, cero suscripciones.
- *  - Con varios caminos, el del que saldría un mensaje (elegir(), orden de los textos). Solo por Jump (otro teléfono en medio): sin aro.
- *  - Sale al momento; si su camino se cae espera ARO_ESPERA_MS antes de cambiarlo o quitarlo (un corte breve no parpadea).
+ *  - Con varios caminos, el del que saldría un mensaje (elegir(), orden de los textos). Solo por Jump (otro teléfono en medio): gris.
+ *  - Sale al momento; si su camino se cae espera ARO_ESPERA_MS antes de cambiarlo (un corte breve no parpadea).
  *  - F-87 (dueño 23-12): dice por dónde se le alcanza AHORA. Al abrir o volver a la app, quien tenía aro lo ve NEUTRO y cada camino cuenta
  *    solo con un dato posterior a ese momento: Wi-Fi, que se le oyó (lan.confirma); Bluetooth, la foto nueva del nativo; internet, que un
- *    relé mío contestó y la app lo da por alcanzable. A los NEUTRO_MS, quien no contestó queda sin aro. Reabrir en REUSA_MS: vale lo último.
+ *    relé mío contestó y la app lo da por alcanzable. A los NEUTRO_MS, quien no contestó se queda en gris. Reabrir en REUSA_MS: vale lo último.
  *  - Toca solo la fila que cambia (aro, etiqueta y el «por dónde» de debajo del nombre), nunca la lista entera.
  */
 import { t } from './i18n.js';
@@ -52,10 +52,12 @@ function _caminos(nx) {
 }
 function _nombre(v) { return v === 'wifi' ? t('st_via_wifi', 'Wi-Fi') : v === 'internet' ? t('st_via_internet', 'Internet') : t('st_via_bt', 'Bluetooth'); }
 
+// Sin camino ('') se ve igual que esperando su color: gris
 function _pinta(row, via) {
-  var av = row._aroFoto, txt = via && via !== 'neutro' ? t('aro_via', 'Conexión: {via}').replace('{via}', _nombre(via)) : '';
+  via = via || 'neutro';
+  var av = row._aroFoto, txt = via !== 'neutro' ? t('aro_via', 'Conexión: {via}').replace('{via}', _nombre(via)) : '';
   if ((av.getAttribute('data-aro') || '') !== via) {
-    if (via) av.setAttribute('data-aro', via); else av.removeAttribute('data-aro');
+    av.setAttribute('data-aro', via);
     if (txt) av.title = txt; else av.removeAttribute('title');
     av.setAttribute('aria-label', t('chat_opts', 'Opciones del chat') + (txt ? ' · ' + txt : ''));
   }
