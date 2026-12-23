@@ -59,3 +59,44 @@ jobs:
             tests/sim/last_ciudad.json
             tests/sim/last_logs_ciudad.txt
           retention-days: 14
+
+  # Calibración del modelo de EDC: un teléfono de verdad (Chromium, CPU de gama media) entre 200, 500 y 1000 Nexbeat desconocidos
+  multitud:
+    if: startsWith(github.ref_name, 'ciudad/edc')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [200, 500, 1000]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+      - name: Chromium
+        working-directory: ./tests/sim
+        run: npx playwright install chromium
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+      - name: Multitud
+        working-directory: ./tests/sim
+        env:
+          CUANTOS: ${{ matrix.n }}
+        run: |
+          set -o pipefail
+          node multitud.js builds/wip --n="$CUANTOS" | tee last_multitud.json
+      - name: Resultado
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: multitud-${{ matrix.n }}
+          path: tests/sim/last_multitud.json
+          retention-days: 14

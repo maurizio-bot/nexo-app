@@ -16,6 +16,11 @@
 // quita, lo copia con otro id o cambia un byte) y lo reinicia: el juez TIENE que encontrarlo (si no, el juez está mal).
 // Uso: node ciudad.js <dir_build> [--n=12] [--seed=1] [--min=10] [--final=4] [--ritmo=20] [--sabotaje=pierde|duplica|corrompe]
 //      [--final-red=wifi|datos] [--logs=last_logs_ciudad.txt] [--solo-guion]   Salida: línea «CIUDAD {json}» y código 0 (OK) / 1 (FALLO).
+// --escenario=edc (F-98, dueño 23-12): festival. Amigos de 4 en 4 (todos contactos entre sí, y uno de cada grupo con el siguiente) que van
+//      juntos entre escenarios, se separan (baño, comida, otro escenario) y se vuelven a juntar; el Bluetooth llega a 20 m (cuerpos); sin
+//      Wi-Fi; internet saturado: cada quien lo tiene a ratos cortos (~15 % del tiempo) y hay un corte total de un tercio del rato; y
+//      --fantasmas=K Nexbeat desconocidos que se anuncian alrededor de todos (los de multitud.js). «antes_del_final» = lo entregado DURANTE
+//      el festival, sin contar la fase final con internet: es la cifra que se compara con y sin F-40.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -29,13 +34,14 @@ const argv = process.argv.slice(2);
 const flag = (k, d) => { const a = argv.find((x) => x === '--' + k || x.startsWith('--' + k + '=')); if (!a) return d; const v = a.split('=').slice(1).join('='); return v === '' ? true : v; };
 const buildDir = path.resolve(argv.find((x) => !x.startsWith('--')) || path.join(__dirname, 'builds/wip'));
 const N = Math.max(3, +flag('n', 12)), SEED = +flag('seed', 1) >>> 0, MIN = +flag('min', 10), FINAL_MIN = +flag('final', 4);
+const EDC = flag('escenario', '') === 'edc', FANT = EDC ? +flag('fantasmas', 40) : 0;
 const RITMO = +flag('ritmo', 20);             // segundos medios entre acciones de un mismo teléfono
 const SAB = String(flag('sabotaje', '') || '');
 const FINAL_RED = String(flag('final-red', 'wifi'));   // fase final: 'wifi' (todos en el Wi-Fi «casa», con internet) o 'datos' (todos con datos móviles)
 const LOGF = path.resolve(flag('logs', path.join(__dirname, 'last_logs_ciudad.txt')));
 const ACT_S = MIN * 60, FIN_S = FINAL_MIN * 60;
 const relB = path.relative(path.join(__dirname, '..', '..'), buildDir);
-const CMD = 'node tests/sim/ciudad.js ' + (relB.startsWith('..') ? buildDir : relB) + ' --n=' + N + ' --seed=' + SEED + ' --min=' + MIN + ' --final=' + FINAL_MIN + (RITMO !== 20 ? ' --ritmo=' + RITMO : '') + (SAB ? ' --sabotaje=' + SAB : '') + (FINAL_RED !== 'wifi' ? ' --final-red=' + FINAL_RED : '');
+const CMD = 'node tests/sim/ciudad.js ' + (relB.startsWith('..') ? buildDir : relB) + ' --n=' + N + ' --seed=' + SEED + ' --min=' + MIN + ' --final=' + FINAL_MIN + (RITMO !== 20 ? ' --ritmo=' + RITMO : '') + (EDC ? ' --escenario=edc --fantasmas=' + FANT : '') + (SAB ? ' --sabotaje=' + SAB : '') + (FINAL_RED !== 'wifi' ? ' --final-red=' + FINAL_RED : '');
 
 // ---------- azar con semilla (mulberry32), un flujo por uso ----------
 function mulberry32(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -65,20 +71,21 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
 class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout(() => { this.readyState = 3; if (this.onerror) this.onerror({}); if (this.onclose) this.onclose({ code: 1006 }); }, 30); } send() { throw new Error('sin red'); } close() {} addEventListener() {} removeEventListener() {} }
 
 // ---------- el mundo ----------
-const W = 160, H = 160, BT_RANGE = 40;
+const W = EDC ? 320 : 160, H = W, BT_RANGE = EDC ? 20 : 40, AMIGOS = 4;
 const PLACES = { casa: { x: 30, y: 30, r: 24, wifi: 'casa' }, oficina: { x: 130, y: 130, r: 24, wifi: 'oficina' }, plaza: { x: 130, y: 30, r: 15 }, parque: { x: 30, y: 130, r: 15 }, centro: { x: 80, y: 80, r: 12 } };
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 let RELAYS = [], relays = [];
+const ESCENAS = [[60, 60], [260, 70], [160, 250]];   // tres escenarios, fuera del alcance uno de otro
 const radio = new Radio();
 const phones = [];
 
 function makeProfiles() {
-  const noNet = N >= 10 ? [0, 7] : [0];
+  const noNet = EDC ? [] : N >= 10 ? [0, 7] : [0];
   for (let i = 0; i < N; i++) {
     const name = NAMES[i] || ('T' + i);
     const mac = 'C1:7A:00:00:' + (0x10 + i).toString(16).toUpperCase().padStart(2, '0') + ':' + (0x20 + i).toString(16).toUpperCase().padStart(2, '0');
     const sinNet = noNet.includes(i);
-    const wifis = sinNet ? [] : [RS() < 0.6 ? 'casa' : null, RS() < 0.45 ? 'oficina' : null].filter(Boolean);
+    const wifis = sinNet || EDC ? [] : [RS() < 0.6 ? 'casa' : null, RS() < 0.45 ? 'oficina' : null].filter(Boolean);
     const intermitente = !sinNet && RS() < 0.35;     // datos que se caen mucho (mitad del tiempo)
     phones.push({ i, name, mac, sinNet, datos: !sinNet, intermitente, wifis, contacts: new Set(), groups: new Set(), ls: {}, app: 'fg', vis: 'visible', noNet: true, net: { type: 'none', zone: null },
       tm: null, plan: [], dataOff: [], life: [], acts: [], busy: false, boots: 0, stats: { acciones: 0, omitidas: 0, fallidas: 0 }, attempts: new Map(), tmSamples: [] });
@@ -86,7 +93,32 @@ function makeProfiles() {
 }
 
 // Caminos: de lugar en lugar (70 %) o a un punto al azar, a 1–2 m/s, con paradas de 20–120 s. Posición = función del tiempo.
+function planesEdc() {
+  // el grupo: de escenario en escenario; cada quien: con el grupo (a unos metros) y, a ratos, solo por su lado y de vuelta
+  const rutas = [], paso = 1.3;
+  for (let g = 0; g * AMIGOS < N; g++) {
+    const R = []; let t = 0, k = g % 3;
+    while (t < ACT_S) { const d = between(RW, 150, 300); R.push({ t0: t, x: ESCENAS[k][0] + between(RW, -15, 15), y: ESCENAS[k][1] + between(RW, -15, 15) }); t += d; k = (k + 1 + Math.floor(RW() * 2)) % 3; }
+    rutas.push(R);
+  }
+  phones.forEach((p) => {
+    const R = rutas[Math.floor(p.i / AMIGOS)], pts = [], off = () => between(RW, -4, 4);
+    R.forEach((q, i) => {
+      const fin = i + 1 < R.length ? R[i + 1].t0 : ACT_S; pts.push([q.t0, q.x + off(), q.y + off()]);
+      if (RW() < 0.6) { const s = q.t0 + between(RW, 20, 80), a = RW() * 2 * Math.PI, r = between(RW, 45, 110), vuelve = s + between(RW, 70, 150); if (vuelve < fin) { pts.push([s, q.x + r * Math.cos(a), q.y + r * Math.sin(a)]); pts.push([vuelve, q.x + off(), q.y + off()]); } }
+    });
+    let x = pts[0][1], y = pts[0][2], t = 0;
+    p.plan.push({ t0: -1e9, t1: 0, x0: x, y0: y, x1: x, y1: y });
+    pts.forEach(([t0, nx, ny]) => {
+      const ini = Math.max(t, t0), dur = Math.max(1, Math.hypot(nx - x, ny - y) / paso);
+      if (ini > t) p.plan.push({ t0: t, t1: ini, x0: x, y0: y, x1: x, y1: y });
+      p.plan.push({ t0: ini, t1: ini + dur, x0: x, y0: y, x1: nx, y1: ny }); t = ini + dur; x = nx; y = ny;
+    });
+    p.plan.push({ t0: t, t1: 1e9, x0: x, y0: y, x1: x, y1: y });
+  });
+}
 function makePlans() {
+  if (EDC) return planesEdc();
   phones.forEach((p) => {
     let t = 0, x = PLACES.centro.x + between(RW, -10, 10), y = PLACES.centro.y + between(RW, -10, 10);
     p.plan.push({ t0: -1e9, t1: 0, x0: x, y0: y, x1: x, y1: y });
@@ -110,7 +142,10 @@ function posAt(p, t) {
 // Internet de datos que se va y vuelve (15–80 s cada ~2 min); ciclo de la app: segundo plano, dormida (congelada) o cerrada
 function makeSchedules() {
   phones.forEach((p) => {
-    if (p.datos) { const gap = p.intermitente ? 60 : 120, lo = p.intermitente ? 30 : 15, hi = p.intermitente ? 120 : 80; let t = expo(RS, gap); while (t < ACT_S) { const d = between(RS, lo, hi); p.dataOff.push({ t0: t, t1: t + d }); t += d + expo(RS, gap); } }
+    if (EDC) { // casi nunca hay: ratos de 10–30 s, y nada en el tercio central (la red se cae del todo)
+      let t = 0; while (t < ACT_S) { const d = between(RS, 60, 160); p.dataOff.push({ t0: t, t1: t + d }); t += d + between(RS, 10, 30); }
+      p.dataOff.push({ t0: ACT_S / 3, t1: ACT_S * 2 / 3 });
+    } else if (p.datos) { const gap = p.intermitente ? 60 : 120, lo = p.intermitente ? 30 : 15, hi = p.intermitente ? 120 : 80; let t = expo(RS, gap); while (t < ACT_S) { const d = between(RS, lo, hi); p.dataOff.push({ t0: t, t1: t + d }); t += d + expo(RS, gap); } }
     let t = 40 + expo(RS, 150);
     while (t < ACT_S - 30) {
       const k = RS(), kind = k < 0.45 ? 'fondo' : k < 0.7 ? 'dormida' : 'cerrada';
@@ -136,6 +171,11 @@ function makeActions() {
 // Contactos: anillo + cuerdas al azar (cada uno con 3–6); el de índice menor agrega al otro por Bluetooth
 function makeContactGraph() {
   const E = new Set(), key = (a, b) => (a < b ? a + '-' + b : b + '-' + a);
+  if (EDC) {
+    for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) if (Math.floor(a / AMIGOS) === Math.floor(b / AMIGOS)) E.add(key(a, b));
+    for (let a = 0; N > AMIGOS && a < N; a += AMIGOS) E.add(key(a, (a + AMIGOS) % N));
+    return Array.from(E).map((e) => e.split('-').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
   for (let i = 0; i < N; i++) E.add(key(i, (i + 1) % N));
   const deg = (i) => Array.from(E).filter((e) => e.split('-').map(Number).includes(i)).length;
   for (let i = 0; i < N; i++) {
@@ -658,6 +698,33 @@ async function makeGroups() {
   return made;
 }
 
+// ---------- la multitud (EDC) ----------
+// Nexbeat desconocidos con la app dormida: anuncian su código rotativo y su nativo contesta «quién soy», como en multitud.js. El escaneo
+// de cada teléfono los recibe uno por segundo (SCAN_DEBOUNCE_MS). Aquí NO hay choques de radio: eso lo pone multitud_modelo.js.
+const LAG = [];
+function multitud() {
+  const RG = rng(5), G = [], tk = new Map();
+  for (let i = 0; i < FANT; i++) {
+    const e = crypto.createECDH('prime256v1'); e.generateKeys(); const pk = e.getPublicKey().toString('base64'), h = (n) => n.toString(16).toUpperCase().padStart(2, '0');
+    const g = new NativePhone('G' + i, '4E:20:00:' + h(i >> 8) + ':' + h(i & 255) + ':C3', { noRid: false });
+    g.isGhost = true; g.advertisingId = 'NX' + sha(Buffer.from('g' + SEED + i)).substring(0, 8).toUpperCase(); g.serviceRunning = false; g.serverUp = true; g.appActive = false;
+    g.calls = { push() {}, length: 0 }; g.ridKey = crypto.createHash('sha256').update('nexo-rid-key|' + pk, 'utf8').digest('hex'); g.ridVisibleUntil = 0; g.ridEpochS = 900;
+    g.kxCard = JSON.stringify({ v: 1, type: 'kx', from: g.advertisingId, pk, j: 1, fx: 3, ss: 1, nt: 1, bd: '3181', bf: 1, nm: 'Tel ' + i, bg: 1, nk: 1, lt: 1 });
+    g.base = -55 - RG() * 45; g.sig = 0; radio.add(g); G.push(g);
+  }
+  const adv = (g) => { const k = g.address + Math.floor(Date.now() / 900000); let t = tk.get(k); if (!t) { t = g.advertised(); tk.set(k, t); } return t; };
+  let ult = Date.now(), n = 0;
+  setInterval(() => {
+    const now = Date.now(); LAG.push(Math.max(0, now - ult - 100)); ult = now; n++;
+    for (let i = n % 10; i < G.length; i += 10) for (const p of phones) {
+      const q = p.native; if (FINALE || !p.win || !(q.scanningUntil > now)) continue;
+      const rssi = Math.round(G[i].base + (RG() - 0.5) * 10); if (rssi < -95) continue;
+      q.scanned.add(norm(G[i].address)); q.emit('onDeviceFound', { deviceId: G[i].address, name: '', rssi, nexoId: adv(G[i]) });
+    }
+  }, 100);
+  return FANT;
+}
+
 // ---------- sabotaje (control del juez) ----------
 // Estropea en el DISCO del teléfono víctima un mensaje que ya le llegó (lo quita, lo duplica con otro id o cambia un byte del
 // contenido) y reinicia su app para que lo cargue así. La app no puede saberlo; el juez sí debe verlo.
@@ -866,7 +933,7 @@ let FINAL_OPEN_T = 0;
 
 // ---------- la corrida ----------
 (async () => {
-  const out = { prueba: 'ciudad', build: path.basename(buildDir), n: N, semilla: SEED, min: MIN, final_min: FINAL_MIN, final_red: FINAL_RED, sabotaje: SAB || null, comando: CMD };
+  const out = { prueba: 'ciudad', escenario: EDC ? 'edc' : 'base', build: path.basename(buildDir), n: N, semilla: SEED, min: MIN, final_min: FINAL_MIN, final_red: FINAL_RED, sabotaje: SAB || null, comando: CMD };
   makeProfiles(); makePlans(); makeSchedules(); makeActions();
   const edges = makeContactGraph();
   // huella del guion (misma semilla y parámetros = mismo mapa, caminos, cortes, ciclo de la app, acciones y contactos)
@@ -887,6 +954,7 @@ let FINAL_OPEN_T = 0;
   out.grupos = await makeGroups();
   out.grupos = GROUPS.map((g) => ({ gid: g.gid, de: g.creator, miembros: g.members.map(nameOf) }));
   out.contactos = phones.map((p) => p.name + ':' + contactList(p).map(nameOf).join(','));
+  if (FANT) out.fantasmas = multitud();
   await sleep(4000);
   sim('=== EMPIEZA LA ACTIVIDAD (' + MIN + ' min) ===');
   const tStart = Date.now();
@@ -937,6 +1005,12 @@ let FINAL_OPEN_T = 0;
   sim('=== JUEZ ===');
   const { F, S } = await judge();
   S.acciones = ACT_RES;
+  // lo entregado durante la actividad (sin la fase final): por destinatario, y cuánto tardó
+  { const tf = (tFin - T0) / 1000, d = []; let esp = 0;
+    SENDS.forEach((s) => { if (s.t >= tf) return; (s.to || []).forEach((nx) => { esp++; const a = ARRIVALS.get(nameOf(nx) + '|' + s.msgId); if (a && a.t < tf) d.push(a.t - s.t); }); });
+    d.sort((a, b) => a - b); const c = (x) => (d.length ? Math.round(10 * d[Math.min(d.length - 1, Math.floor(d.length * x))]) / 10 : null);
+    S.antes_del_final = { esperadas: esp, entregadas: d.length, pct: esp ? Math.round(1000 * d.length / esp) / 10 : null, p50_s: c(0.5), p95_s: c(0.95) }; }
+  if (LAG.length) { const l = LAG.slice().sort((a, b) => a - b); S.retraso_maquina_ms = { p95: l[Math.floor(l.length * 0.95)], max: l[l.length - 1] }; }
   S.por_telefono = phones.map((p) => ({ tel: p.name, hechas: p.stats.acciones, omitidas_app_no_abierta: p.stats.omitidas, no_hechas: p.stats.fallidas, arranques: p.boots }));
   S.memoria_proceso_mb = mem.length ? { inicio: mem[0], max_rss: Math.max(...mem.map((m) => m.rss)), fin: mem[mem.length - 1] } : null;
   S.reles = relays.map((r) => ({ publicados: r.stats.published, rechazados: r.stats.rejected.length, conexiones: r.stats.conns }));
