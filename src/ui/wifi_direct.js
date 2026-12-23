@@ -625,7 +625,7 @@ export class WifiDirect {
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, o.offerMs || OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, o.offerMs);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
-        st.ceder = function(sinOferta) { clearTimeout(offerTimer); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
+        st.ceder = function(sinOferta) { clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
         st.onCreds = function(c) {
           clearTimeout(offerTimer); turno.fija = true; st.ceder = null;
           var tCreds = Date.now();
@@ -683,7 +683,7 @@ export class WifiDirect {
   // Archivo grande ya cifrado en disco (big_file.js): misma negociación; el contenido va de disco a disco
   sendBig(deviceId, fileId, size, grp) { // grp (F-7a): de un grupo, sin ms:1 (su oferta no va sellada en el 1-a-1)
     var self = this;
-    return conTurno(self, fileId, Object.assign({ deviceId: deviceId, grande: true }, WD_TURNO), function(tr, callado) { return self._sendBigUna(deviceId, fileId, size, grp, tr, callado); });
+    return conTurno(self, fileId, Object.assign({ deviceId: deviceId }, WD_TURNO), function(tr, callado) { return self._sendBigUna(deviceId, fileId, size, grp, tr, callado); });
   }
   _sendBigUna(deviceId, fileId, size, grp, tr, callado) {
     var self = this, peer = self._nexoOf(deviceId);
@@ -705,7 +705,7 @@ export class WifiDirect {
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, 0);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
-        st.ceder = function(sinOferta) { clearTimeout(offerTimer); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
+        st.ceder = function(sinOferta) { clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
         st.onCreds = function(c) {
           clearTimeout(offerTimer); turno.fija = true; st.ceder = null;
           var tCreds = Date.now();

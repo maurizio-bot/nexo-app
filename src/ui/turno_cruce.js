@@ -10,11 +10,10 @@
 var CEDE_MAX = 5;               // veces que un mismo archivo cede o espera su turno antes de irse por otro camino
 var OCUPADO_REINTENTOS = 3;     // al volver a ofrecer, el otro puede estar aún cerrando la suya: se le vuelve a preguntar
 var OCUPADO_MS = 1500;
-var LLEGA_MS = 6000;            // dijo «voy yo» y su oferta no llega: sale la nuestra
+var LLEGA_MS = 3000;            // dijo «voy yo» y su oferta no llega: sale la nuestra
 var ACABA_MS = 5000;
 var MONTAR_MS = 45000;          // montar, unirse y confirmar lo del otro
-var ESPERA_MAX_MS = 120000;     // un archivo mediano no espera más que esto (el otro manda uno enorme): sigue por el siguiente camino
-var ESPERA_GRANDE_MS = 3600000; // uno grande no tiene otro camino mejor: espera a que acabe (el nativo corta lo parado a los 60 s)
+var ESPERA_MAX_MS = 120000;     // lo que espera un archivo en total; si lo del otro es enorme no espera nada: sigue por el siguiente camino (uno grande, en su reloj: big_file.js _esperaWifi)
 
 function _n(x) { return (x || '').toString().toLowerCase().trim(); }
 function _err(code) { var e = new Error('turno'); e.code = code; return e; } // i18n-ok: código interno, no se muestra
@@ -62,26 +61,27 @@ function _llega(camino, ms) {
 }
 
 // Envía con turno: `envia(tr, callado)` hace UN intento. callado(e) = true si aquí se va a volver a intentar (no es un fallo: ni castigo ni aviso).
-// o: { cedido, ocupado, parOcupado: códigos de ese camino; bpms: letras por ms que se suponen; grande; deviceId }
+// o: { cedido, ocupado, parOcupado: códigos de ese camino; bpms: letras por ms que se suponen; deviceId }
+// De principio a fin el archivo está en `camino.out` («en vuelo»): si no, el reenvío de pendientes lo mandaría además por otro lado.
 export function conTurno(camino, id, o, envia) {
-  var cedidas = 0, reintentos = 0;
-  var reserva = function() { var r = { deviceId: o.deviceId, cedida: true }; camino.out.set(id, r); return function() { if (camino.out.get(id) === r) camino.out.delete(id); }; }; // sigue «en vuelo»: el reenvío de pendientes no lo manda por otro lado
+  var cedidas = 0, reintentos = 0, limite = 0, marca = { deviceId: o.deviceId, cedida: true };
+  var pon = function() { if (!camino.out.has(id)) camino.out.set(id, marca); };
+  var quita = function() { if (camino.out.get(id) === marca) camino.out.delete(id); };
   var va = function(tr) {
-    var callado = function(e) { var c = e && e.code; return c === o.cedido || (!!tr && c === o.parOcupado && reintentos < OCUPADO_REINTENTOS); };
-    return envia(tr, callado).catch(function(e) {
-      var c = e && e.code, suelta;
-      if (tr && c === o.parOcupado && reintentos < OCUPADO_REINTENTOS) {
-        reintentos++; suelta = reserva();
-        return _pausa(OCUPADO_MS).then(function() { suelta(); return va(tr); });
-      }
+    pon();
+    var otra = function(e) { return !!tr && !!e && e.code === o.parOcupado && reintentos < OCUPADO_REINTENTOS; };
+    return envia(tr, function(e) { return (!!e && e.code === o.cedido) || otra(e); }).catch(function(e) {
+      var c = e && e.code;
+      if (otra(e)) { reintentos++; pon(); return _pausa(OCUPADO_MS).then(function() { return va(tr); }); }
       if (c !== o.cedido && !(tr && c === o.ocupado)) throw e;
+      camino.out.set(id, marca);   // la oferta retirada ya no espera respuesta
       if (++cedidas > CEDE_MAX) throw _err(o.ocupado);
-      suelta = reserva();
+      if (!limite) limite = Date.now() + ESPERA_MAX_MS;
       return (e.sinOferta ? _llega(camino, LLEGA_MS) : Promise.resolve()).then(function() {
-        var ms = o.grande ? ESPERA_GRANDE_MS : MONTAR_MS + Math.round(((camino.turno && camino.turno.bytes) || 0) / o.bpms);
-        return ms > ESPERA_MAX_MS && !o.grande ? false : camino._onLibre(ms);
-      }).then(function(libre) { suelta(); if (!libre) throw _err(o.ocupado); return va(1); });
+        var ms = MONTAR_MS + Math.round(((camino.turno && camino.turno.bytes) || 0) / o.bpms), queda = limite - Date.now();
+        return ms > ESPERA_MAX_MS || queda <= 0 ? false : camino._onLibre(Math.min(ms, queda));
+      }).then(function(libre) { if (!libre) throw _err(o.ocupado); return va(1); });
     });
   };
-  return va(0);
+  return va(0).then(function(r) { quita(); return r; }, function(e) { quita(); throw e; });
 }

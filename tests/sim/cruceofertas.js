@@ -123,8 +123,8 @@ async function regla() {
       if (c1.out.has('X')) mal.push('L1_en_vuelo_para_siempre');
       if (vistos.includes(false)) mal.push('L2_hueco_sin_marca ' + vistos);
       if (esperado > 120000) mal.push('L3_tope_por_archivo ' + esperado);
-      const c4 = nuevo(5e8), e4 = await conTurno(c4, 'G', Object.assign({ grande: true, grupo: true }, o), async () => { throw err('CEDIDO'); }).catch((e) => e.code);
-      if (e4 !== 'OCUPADO' || c4.esperas) mal.push('L4_grupo_no_espera_a_uno_enorme ' + e4 + ' ' + c4.esperas);
+      const c4 = nuevo(5e8), e4 = await conTurno(c4, 'G', o, async () => { throw err('CEDIDO'); }).catch((e) => e.code);
+      if (e4 !== 'OCUPADO' || c4.esperas) mal.push('L4_no_espera_a_uno_enorme ' + e4 + ' ' + c4.esperas);
     } finally { Date.now = reloj; }
   }
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
