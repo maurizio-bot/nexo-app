@@ -115,7 +115,7 @@ async function avisoChat(p, id) {
   await sleep(1500);
   const falso = new NetLink({ localNexoId: idD }); falso.online = () => true;
   let evX = null; falso._publish = (e) => { evX = e; return Promise.resolve(); };
-  await falso.sendRequest(idA, 'acc', 'Falso', {});
+  await falso.sendRequest(idA, 'acc', 'Falso', { sealTo: (C.bi._kxPeers.get(idA) || {}).pk }); // (la clave de A la dice A de cerca: C ya la oyó en V3)
   nA.netBgInbox = [JSON.stringify(evX)];
   await A.bi.net._drainBg();
   await sleep(2500);
