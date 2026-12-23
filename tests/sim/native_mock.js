@@ -1138,7 +1138,13 @@ class NativePhone {
     if (NativePhone._s2 === undefined) NativePhone._s2 = /&& SelloMarcas\.vale\(/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
     if (!NativePhone._s2) return true;
     const d = (this.ackDesde && this.ackDesde.get(from)) || 0, id = String(o.msgId || o.m), uno = (v) => (Number(v) === 1 ? 1 : 0), low = (v) => String(v || '').trim().toLowerCase();
-    if (!o.s2) { const h = /^[A-Za-z]{2,6}_?(\d{13})/.exec(id); return !d || (!/^cs[0-9a-f]{12}$/.test(id) && (!h || Number(h[1]) < d)); }
+    if (o.type === 'chat') { const q = low(o.payload && o.payload.senderNexoId); if ((o.v || 1) !== 1 || (q && q !== from)) return false; }
+    if (!o.s2) {
+      if (!d) return true;
+      if (/^g?cs[0-9a-f]{12}$/.test(id) || /^nexo_/.test(o.type || '') || uno(o.cl) || uno(o.cv) || o.ce || o.cs) return false;
+      const h = /^[A-Za-z]{2,6}_?(\d{13})/.exec(id), b = h ? null : /^(?:cc|gsn)([0-9a-z]{8})|^(?:avb|gvb|stm).*([0-9a-z]{8})$/.exec(id), t = h ? Number(h[1]) : b ? parseInt(b[1] || b[2], 36) : null;
+      return t === null || t < d;
+    }
     const m = o.type === 'chat' && !!o.msgId, huella = m ? nodeCrypto.createHash('sha256').update(String((o.payload && o.payload.text) || '')).digest('hex') : String(o.a || '').split('n')[0];
     const f = ['msg2', m ? 'm' : (o.t || '') + (o.type || ''), m ? o.msgId : o.m || '', from, me, low(m ? o.to : o.dt), uno(o.q), uno(o.cl), uno(o.cv), o.ce || '', o.g || '', o.cs || '', o.tp || '', huella].join('|');
     return o.s2 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');

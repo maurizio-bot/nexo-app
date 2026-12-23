@@ -36,6 +36,7 @@ export function outboxBtPut(self, nx, id, m, data, meta) {
       ['i', 'n', 'd', 'k'].forEach(function(k) { delete h[k]; });
       return self._ponSellos(h, id, nx);
     }).then(function(h) {
+      if (h.sl && !h.s2) return false;
       if (gen !== (self._outboxGen || 0)) return false; // SEG-K: su clave cambió mientras se cifraba
       return _safeNativeCall(pl, 'netOutboxBt', { id: id, h: JSON.stringify(h), d: r[0] });
     });

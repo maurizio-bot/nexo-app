@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
 - Un comentario muy largo en una foto ya no se pierde.
+- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
 </es-419>
 <it-IT>
 - Miglioramenti di sicurezza nell'invio e nella ricezione di messaggi, foto, video e file.
 - Un commento molto lungo in una foto non va più perso.
+- Un file grande che si interrompe e continua su un'altra connessione riprende da dov'era più spesso, senza ricominciare.
 </it-IT>
 <en-US>
 - Security improvements when sending and receiving messages, photos, videos and files.
 - A very long caption on a photo no longer gets lost.
+- A large file that gets cut off and continues over another connection picks up where it left off more often, without starting over.
 </en-US>
 <pt-BR>
 - Melhorias de segurança ao enviar e receber mensagens, fotos, vídeos e arquivos.
 - Um comentário muito longo em uma foto não se perde mais.
+- Um arquivo grande que é interrompido e segue por outra conexão continua de onde parou mais vezes, sem recomeçar.
 </pt-BR>
 <fr-FR>
 - Améliorations de sécurité à l'envoi et à la réception des messages, photos, vidéos et fichiers.
 - Un très long commentaire sur une photo n'est plus perdu.
+- Un gros fichier interrompu qui continue par une autre connexion reprend plus souvent là où il en était, sans repartir de zéro.
 </fr-FR>
 <!-- /APK -->
 

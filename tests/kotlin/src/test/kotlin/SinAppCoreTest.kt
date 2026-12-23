@@ -239,7 +239,7 @@ class SinAppCoreTest {
     }
     // Sin el segundo sello: de quien no lo ha anunciado, o preparado antes de anunciarlo, como siempre; después, no
     @Test fun marcas_versionAnterior_comoSiempre() {
-        fun m(id: String) = JSONObject().put("type", "chat").put("msgId", id).put("from", "nx12345678").put("cl", 1).put("sl", "firma(msg|$id|nx12345678|nx00000001)")
+        fun m(id: String) = JSONObject().put("type", "chat").put("msgId", id).put("from", "nx12345678").put("sl", "firma(msg|$id|nx12345678|nx00000001)")
         val d = 1_798_046_000_000L
         assertEquals(true, vale(m("msg1798046294744abc"), 0L)); assertEquals(true, vale(m("cs0123456789ab"), 0L))
         assertEquals(true, vale(m("msg_1798045999999_a"), d)); assertEquals(true, vale(m("sinhora"), d))

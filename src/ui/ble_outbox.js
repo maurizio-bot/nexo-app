@@ -218,7 +218,7 @@ export const BLE_OUTBOX_METHODS = {
     return sealed.then(function(c) {
       var env = self._chatEnv(c, id, (typeof seq === 'number') ? seq : self.getNextSeq(), null);
       env.dn = nx; // a quién va (como _sendMessageNative: el que lo recibe lo ignora si no es él)
-      return self._ponSellos(env, id, nx); // 2A: sello de pareja
+      return self._ponSellos(env, id, nx).then(function(e) { return e.sl && !e.s2 ? null : e; }); // 2A: sello de pareja; a medias no se guarda: otra vuelta
     }).then(function(env) {
       if (!env) return null;
       var p = JSON.stringify(env);

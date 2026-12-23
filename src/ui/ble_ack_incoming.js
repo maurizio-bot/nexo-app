@@ -139,6 +139,15 @@ export const ackIncoming = {
     // más de lo que tengo de corrido), sin lo de antes no se podría juntar: se le pide que empiece DE CERO (z:1).
     var carry = null;
     if (idx === 0 && msg.ro !== undefined && !(buf && (msg.a || '') === (buf.a || ''))) {
+      // T-GR3: lo que llegó por internet está por bloques en el disco (trozo null): se trae y se vuelve a mirar. Antes contaba como que no lo tenía
+      if (buf && Number.isInteger(msg.ro) && msg.ro > 0 && msg.ra === (buf.a || '') && self._bigxEnDisco(buf, msgId).length) {
+        buf._loading = true;
+        self._bigxTrae(buf, msgId).then(function() {
+          buf._loading = false;
+          if (self.incomingBuffers.get(msgId) === buf) self._handleIncomingChunk(deviceId, msg, type, rxTs, guardado);
+        }, function() { buf._loading = false; });
+        return;
+      }
       var pre0 = (buf && Number.isInteger(msg.ro) && msg.ro > 0 && msg.ra === (buf.a || '')) ? self._contiguousText(buf) : null;
       if (pre0 !== null && msg.ro <= pre0.length) carry = pre0.substring(0, msg.ro);
       else {
@@ -366,12 +375,15 @@ export const ackIncoming = {
       if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
     }, function() { buf._bigxSaving.delete(k); });
   },
-  // Trae del teléfono los bloques guardados (de uno en uno) y junta; si falta alguno, se piden de nuevo esos trozos
-  _bigxLoadThenAssemble(buf, deviceId, senderId, msgId) {
-    var self = this;
-    buf._loading = true;
-    var ks = [], bad = [];   // los bloques que están solo en el teléfono (trozos con valor null)
+  // Los bloques que están solo en el teléfono (trozos con valor null)
+  _bigxEnDisco(buf, msgId) {
+    var ks = [];
     for (var iq = 0; iq < buf.total; iq++) { if (buf.chunks.get(iq) === null) { var kq = Math.floor(iq / _bigxBlk(msgId)); if (ks.indexOf(kq) < 0) ks.push(kq); } }
+    return ks;
+  },
+  // Los trae a la memoria, de uno en uno; los que ya no estén quedan como hueco. Devuelve (promesa) cuántos faltan
+  _bigxTrae(buf, msgId) {
+    var ks = this._bigxEnDisco(buf, msgId), bad = [];
     var step = function(i) {
       if (i >= ks.length) return Promise.resolve();
       var k = ks[i];
@@ -382,15 +394,23 @@ export const ackIncoming = {
         return step(i + 1);
       });
     };
-    step(0).then(function() {
+    return step(0).then(function() {
+      bad.forEach(function(k) {
+        buf.diskBlocks.delete(k);
+        var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
+        for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
+      });
+      return bad.length;
+    });
+  },
+  // Trae del teléfono los bloques guardados (de uno en uno) y junta; si falta alguno, se piden de nuevo esos trozos
+  _bigxLoadThenAssemble(buf, deviceId, senderId, msgId) {
+    var self = this;
+    buf._loading = true;
+    self._bigxTrae(buf, msgId).then(function(faltan) {
       buf._loading = false;
-      if (bad.length) {
-        bad.forEach(function(k) {
-          buf.diskBlocks.delete(k);
-          var s0 = k * _bigxBlk(msgId), e0 = Math.min(buf.total, s0 + _bigxBlk(msgId));
-          for (var j = s0; j < e0; j++) { if (buf.chunks.get(j) === null) { buf.chunks.delete(j); buf.received--; } }
-        });
-        console.warn('[BleAckSystem] ' + msgId + ': faltan ' + bad.length + ' bloque(s) guardados en el teléfono: se piden de nuevo');
+      if (faltan) {
+        console.warn('[BleAckSystem] ' + msgId + ': faltan ' + faltan + ' bloque(s) guardados en el teléfono: se piden de nuevo');
         buf.lastActivity = Date.now();
         self._sendNack(deviceId, msgId, self._findMissing(buf));
         return;

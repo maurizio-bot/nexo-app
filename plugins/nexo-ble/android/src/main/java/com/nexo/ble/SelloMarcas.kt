@@ -15,6 +15,11 @@ object SelloMarcas {
     fun de(nx: String): Long = desde[nx.lowercase()] ?: 0L
 
     private val HORA = Regex("^[A-Za-z]{2,6}_?(\\d{13})")
+    private val HORA36 = Regex("^(?:cc|gsn)([0-9a-z]{8})|^(?:avb|gvb|stm).*([0-9a-z]{8})$") // ids con la hora en base 36
+    private val SENAL = Regex("^g?cs[0-9a-f]{12}$") // señales de llamada: caducan en segundos, nunca son de antes
+    /** La hora (ms) que lleva el id de un mensaje, o null. */
+    fun hora(id: String): Long? = HORA.find(id)?.groupValues?.get(1)?.toLongOrNull()
+        ?: HORA36.find(id)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toLongOrNull(36)
     private fun uno(o: JSONObject, k: String) = if (o.optInt(k) == 1) 1 else 0
 
     fun campos(o: JSONObject, from: String, me: String): String {
@@ -28,15 +33,20 @@ object SelloMarcas {
 
     /**
      * ¿Vale lo que se lee de este mensaje? [d] = desde cuándo su contacto pone `s2` (0 = no lo ha dicho: versión anterior). Si viene, tiene que
-     * cuadrar; si falta, solo vale lo preparado antes de esa hora. Una señal de llamada (cs…) no lleva hora y nunca es de antes: caduca en segundos.
+     * cuadrar; si falta, solo vale lo preparado antes de esa hora, y solo como mensaje: nunca para llamar, colgar o buscar.
+     * Lo que la app tiraría al abrirlo (otro remitente por dentro, otra versión de sobre) tampoco vale: si no, se confirmaría y se perdería.
      */
     fun vale(o: JSONObject, from: String, me: String, d: Long, sign: (String) -> String?): Boolean {
+        if (o.optString("type") == "chat") {
+            val q = (o.optJSONObject("payload")?.optString("senderNexoId") ?: "").trim()
+            if (o.optInt("v", 1) != 1 || (q.isNotEmpty() && !q.equals(from.trim(), true))) return false
+        }
         val s2 = o.optString("s2")
         if (s2.isEmpty()) {
             if (d <= 0L) return true
             val id = o.optString("msgId").ifEmpty { o.optString("m") }
-            if (BgInbox.CALL_ID.matches(id)) return false
-            val t = HORA.find(id)?.groupValues?.get(1)?.toLongOrNull() ?: return true
+            if (SENAL.matches(id) || o.optString("type").startsWith("nexo_") || uno(o, "cl") + uno(o, "cv") > 0 || o.optString("ce").isNotEmpty() || o.optString("cs").isNotEmpty()) return false
+            val t = hora(id) ?: return true
             return t < d
         }
         val exp = sign(campos(o, from, me)) ?: return false
