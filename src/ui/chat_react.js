@@ -20,15 +20,17 @@ export function _reactTo(cid, msgId, emoji) {
     var me = _myNexoId();
     var cur = (m.reactions && m.reactions[me]) || '';
     var next = (cur === emoji) ? '' : emoji;            // el mismo otra vez = quitar
+    // F-23b: con su hora, siempre mayor que la de la anterior mía en este mensaje: poner y quitar que llegan al revés dejan la última
+    var ts = Math.max(Date.now(), ((m.reactTs && m.reactTs[me]) || 0) + 1);
     var gs = window.bleInterface && window.bleInterface.groups, g = gs && gs.isGroup(cid) ? gs.get(cid) : null;
     if (g) { // F-23: en un GRUPO, a cada miembro con el id del mensaje sin las letras de mi copia (como editar, fijar y eliminar para todos)
       var gm = /^(gm[0-9a-z]+)(?:_[0-9a-z]{8})?$/.exec(idCable(msgId));
       if (gm && !g.left) {
-        var wire = JSON.stringify({ type: 'nexo_act', act: 'react', id: gm[1], e: next, g: g.id });
+        var wire = JSON.stringify({ type: 'nexo_act', act: 'react', id: gm[1], e: next, ts: ts, g: g.id });
         (g.members || []).forEach(function(nx) { if (_normId(nx) && _normId(nx) !== me) _sendTextTo(_normId(nx), wire, '', true); });
       }
-    } else if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: idCable(msgId), e: next }), '', true);
-    vaultReactMessage(cid, msgId, me, next).then(function() { _rerenderReactions(cid, msgId); });
+    } else if (_peerUnderstands(cid)) _sendTextTo(cid, JSON.stringify({ type: 'nexo_act', act: 'react', id: idCable(msgId), e: next, ts: ts }), '', true);
+    vaultReactMessage(cid, msgId, me, next, false, ts).then(function() { _rerenderReactions(cid, msgId); });
     if (next) guiaAviso('reaccionar'); // ya sabe reaccionar: la guía se salta ese paso
   });
 }
@@ -68,6 +70,7 @@ export function _renderReactions(msgEl, reactions, isOwn) {
 
 // Recibido: reaccionó a un mensaje (de un chat o, con g, de un grupo)
 export function reactOnAction(senderId, act) {
+  var ts = (typeof act.ts === 'number' && isFinite(act.ts) && act.ts > 0) ? act.ts : 0; // F-23b: gana la más nueva
   var cidr = _normId(senderId), whor = cidr, midr = String(act.id), esta = Promise.resolve(midr);
   // F-23: la de un GRUPO: solo de un miembro; a mi mensaje (id tal cual) o a mi copia del de otro (id + mis 8 letras, groups.js)
   if (act.g) {
@@ -77,7 +80,8 @@ export function reactOnAction(senderId, act) {
     esta = _findMessage(cidr, midr).then(function(m) { return m ? midr : midr + '_' + mer.substring(2); });
   }
   esta.then(function(mid) {
-    return vaultReactMessage(cidr, mid, whor, act.e, true).then(function(ok) {
+    return vaultReactMessage(cidr, mid, whor, act.e, true, ts).then(function(ok) {
+      if (ok === 'stale') { console.log('[CHAT] Reacción de ' + whor + ' más vieja o repetida: se queda la más nueva'); return; }
       if (ok === 'queued') { console.log('[CHAT] ' + whor + ' reaccionó a un mensaje que aún no llegó: se aplicará al llegar'); return; }
       if (ok === true && _normId(_getCurrentContactId()) === cidr) _rerenderReactions(cidr, mid);
     });
