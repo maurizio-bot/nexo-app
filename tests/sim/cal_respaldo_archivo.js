@@ -130,6 +130,15 @@ const { importSrc } = require('./srcmod');
   r.R_x_tipo_y_rechazo = ox1 === false && qx1.blob.length === 0 && !qx1.st.aborted && qx1.os.has('fq')
     && ox2 === false && qx2.blob.length === 0 && !qx2.st.aborted
     && ox3 === false && qx3.blob.length === 1 && qx3.rechazos.join() === 'PEER_ABSENT' && qx3.resuelto === 0;
+  // R_y: por Bluetooth el archivo va ya cifrado para ese camino: al buzón de archivos va el ORIGINAL guardado (contenido, nombre y referencia), no lo cifrado;
+  // si no está guardado o cambió mientras se leía, no se toca el flujo
+  const sellado = (q) => { q.st.content = 'E2:aa.bb.cc:' + 'q'.repeat(400000); q.st.meta = { to: nx, type: 'image', name: 'E2:aa.bb.cc:nombre' }; const f = q.ble._fileToBlobMailbox; q.vio = []; q.ble._fileToBlobMailbox = (c, id, data, meta, o, s2) => { q.vio.push([data, meta.name, meta.type, meta.to, !!meta.blobPtr]); return f(c, id, data, meta, o, s2); }; return q; };
+  const antesV = [global.vaultLoadMessages, global.vaultHydrateAttachments], guardado = { msgId: 'fq', _own: true, status: 'sending', attachmentType: 'image', attachmentPayload: 'ORIGINAL', attachmentMeta: { name: 'a.jpg', blobPtr: { v: 1 } } };
+  global.vaultLoadMessages = async () => [guardado]; global.vaultHydrateAttachments = async (l) => l;
+  const qy = sellado(mkBz(true)), oy = await qy.ble._respaldoArchivo(nx, 'fq'), qy3 = sellado(mkBz(true)), py3 = qy3.ble._respaldoArchivo(nx, 'fq'); qy3.os.delete('fq'); const oy3 = await py3;
+  global.vaultLoadMessages = async () => [Object.assign({}, guardado, { status: 'delivered' }), Object.assign({}, guardado, { _own: false })]; const qy2 = sellado(mkBz(true)), oy2 = await qy2.ble._respaldoArchivo(nx, 'fq'); [global.vaultLoadMessages, global.vaultHydrateAttachments] = antesV;
+  r.R_y_el_original = oy === true && qy.vio.length === 1 && qy.vio[0].join() === ['ORIGINAL', 'a.jpg', 'image', nx, true].join() && qy.st.aborted === true && qy.resuelto === 1
+    && oy2 === false && qy2.vio.length === 0 && !qy2.st.aborted && qy2.os.has('fq') && qy3.vio.length === 0 && oy3 !== true;
   // R_w: CAMBIOS (C) 843c17b: bien SIN sobre (ya entregado o siguió en vivo por lan/net: 'sin_sobre') devuelve el hueco del cupo de textos;
   // bien POR el buzón (true) lo sigue ocupando
   const cw = nuevo(); arch(cw, 'w1', 5000); arch(cw, 'w2', 5000);
