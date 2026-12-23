@@ -34,12 +34,12 @@
  * él de paso y al conectar (kx) se sabe quién es (identify). Quien busca camino hacia un contacto manda en el 'rq' sus
  * códigos de ahora ('dk', válidos 15 min): un puente que no lo conoce lo reconoce al escanear.
  */
-import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
+import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
 import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
-import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
 import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
@@ -469,7 +469,7 @@ export class BleRelay {
 
   _flushQueue() {
     var self = this, now = Date.now();
-    self.queue.slice().forEach(function(item) {
+    textosPrimero(self.queue).forEach(function(item) { // F-41
       if (now - item.ts > QUEUE_MAX_AGE_MS) { console.warn('[JUMP] Caducado sin entregar: ' + item.id); self._remove(item); return; }
       self._trySend(item);
     });
@@ -504,17 +504,16 @@ export class BleRelay {
       if (!fw.timer) fw.timer = setTimeout(function() { fw.timer = null; self._flushQueue(); }, fw.until - Date.now() + 50);
       return;
     }
-    // 3239 (diagnóstico del dueño 18-11 11:43: 50 paquetes «sx» de respaldo para otro teléfono salieron TODOS a la vez hacia el mismo siguiente
-    // teléfono, y al no confirmar ninguno se reintentaron los 50 cada ~2 s (~50 avisos de «ACK timeout» por segundo): la radio saturada y el
-    // texto del chat sin sitio): hacia el mismo siguiente teléfono van como mucho HOP_MAX_PAR a la vez; el resto espera su turno
-    var bk = _mac(hop.deviceId), reliablePkt = item.kind === 'pkt' && item.reliable;
+    // 3239 (diagnóstico del dueño 18-11 11:43: 50 paquetes de respaldo a la vez hacia el mismo siguiente teléfono, sin confirmar y repetidos cada
+    // ~2 s: la radio saturada): van como mucho HOP_MAX_PAR a la vez; el resto espera su turno
+    // F-41: los archivos por Bluetooth, HOP_MAX_FILES a la vez (con 25 saliendo juntos, un texto esperaba 9 s y las ventanas caducaban)
+    var bk = _mac(hop.deviceId), arch = item.kind === 'file' && btHop, tope = arch ? HOP_MAX_FILES : (item.kind === 'pkt' && item.reliable ? HOP_MAX_PAR : 0), hk = bk + (arch ? '|f' : '');
     self._hopBusy = self._hopBusy || new Map();
-    if (reliablePkt && (self._hopBusy.get(bk) || 0) >= HOP_MAX_PAR) return;
-    if (reliablePkt) self._hopBusy.set(bk, (self._hopBusy.get(bk) || 0) + 1);
+    if (tope && (self._hopBusy.get(hk) || 0) >= tope) return;
+    if (tope) self._hopBusy.set(hk, (self._hopBusy.get(hk) || 0) + 1);
     var release = function() {
-      if (!reliablePkt) return;
-      var n = (self._hopBusy.get(bk) || 1) - 1;
-      if (n > 0) self._hopBusy.set(bk, n); else self._hopBusy.delete(bk);
+      if (!tope) return;
+      var n = (self._hopBusy.get(hk) || 1) - 1; if (n > 0) self._hopBusy.set(hk, n); else self._hopBusy.delete(hk);
       setTimeout(function() { self._flushQueue(); }, 0); // el siguiente de la cola
     };
     self._touch(hop.deviceId);

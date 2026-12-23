@@ -73,6 +73,7 @@ class BleService : Service() {
     private var advertiseCallback: AdvertiseCallback? = null
     // Largo alcance (LE Coded PHY, ~4x distancia): anuncio extendido aparte del normal, si el teléfono lo tiene
     private var codedCallback: AdvertisingSetCallback? = null
+    private var espaciadoCallback: AdvertisingSetCallback? = null // F-40: el anuncio normal, cada 500 ms
     // ID rotativo (ronda 2755, RidToken.kt): con clave se anuncia el código de la época (cambia solo cada 15 min,
     // también con la app cerrada) y el NEXO ID solo hasta visibleUntil (pantalla "Agregar" abierta)
     private var ridKey: String? = null
@@ -369,8 +370,14 @@ class BleService : Service() {
         manufacturerData[1] = NEXO_MAGIC_LOW
         System.arraycopy(nexoIdBytes, 0, manufacturerData, 2, nexoIdBytes.size)
 
+        // F-40: con mucha gente cerca, sin largo alcance y menos seguido (Multitud.kt); no a quien están buscando ni con «Agregar» abierto
+        Multitud.shared.epocaS = ridEpochS
+        val (largoAlcance, cadaMs) = Multitud.anuncio(Multitud.shared.nivel, ccFast, now < visibleUntil)
+
         val settings = AdvertiseSettings.Builder()
-            .setAdvertiseMode(if (BlePerfil.alto(System.currentTimeMillis())) AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY else AdvertiseSettings.ADVERTISE_MODE_BALANCED) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
+            .setAdvertiseMode(if (cadaMs >= 1000) AdvertiseSettings.ADVERTISE_MODE_LOW_POWER // cada 1 s
+                else if (cadaMs > 0) AdvertiseSettings.ADVERTISE_MODE_BALANCED // cada 250 ms: si no se puede poner a 500 (startEspaciado)
+                else if (BlePerfil.alto(System.currentTimeMillis())) AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY else AdvertiseSettings.ADVERTISE_MODE_BALANCED) // F7: BALANCED en reposo; TX_POWER_HIGH siempre
             .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_HIGH)
             .setConnectable(true)
             .build()
@@ -389,7 +396,7 @@ class BleService : Service() {
             .setIncludeDeviceName(visible)
             .build()
 
-        advertiseCallback = object : AdvertiseCallback() {
+        val cbNormal = object : AdvertiseCallback() {
             override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
                 isAdvertising = true
                 Log.i(TAG, if (visible) "Advertising iniciado con NEXO ID: $nexoId" else "Advertising iniciado con código rotativo")
@@ -400,14 +407,50 @@ class BleService : Service() {
             }
         }
 
-        try {
-            bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, advertiseCallback!!)
-        } catch (e: SecurityException) {
-            Log.e(TAG, "SecurityException startAdvertising: ${e.message}")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error startAdvertising: ${e.message}")
+        val normal: () -> Unit = {
+            advertiseCallback = cbNormal
+            try {
+                bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, cbNormal)
+            } catch (e: SecurityException) {
+                Log.e(TAG, "SecurityException startAdvertising: ${e.message}")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error startAdvertising: ${e.message}")
+            }
         }
-        startCodedAdvertising(adapter, manufacturerData)
+        if (cadaMs != 500 || !startEspaciado(cadaMs, data, scanResponse, normal)) normal()
+        if (largoAlcance) startCodedAdvertising(adapter, manufacturerData)
+    }
+
+    /**
+     * F-40: el MISMO anuncio de siempre (legado, conectable, con su respuesta) cada `ms`: `startAdvertising` solo ofrece 100, 250 y 1000 ms.
+     * false = este teléfono no puede; si Android lo rechaza después, sale el normal (`siNo`): nunca se deja de anunciar.
+     */
+    private fun startEspaciado(ms: Int, data: AdvertiseData, respuesta: AdvertiseData, siNo: () -> Unit): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        return try {
+            val params = AdvertisingSetParameters.Builder()
+                .setLegacyMode(true).setConnectable(true).setScannable(true)
+                .setInterval(ms * 8 / 5) // unidades de 0,625 ms
+                .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
+                .build()
+            val cb = object : AdvertisingSetCallback() {
+                override fun onAdvertisingSetStarted(advertisingSet: AdvertisingSet?, txPower: Int, status: Int) {
+                    if (espaciadoCallback !== this) return // ya se paró o se rehízo
+                    if (status == AdvertisingSetCallback.ADVERTISE_SUCCESS) { Log.i(TAG, "Advertising cada $ms ms (mucha gente cerca)"); return }
+                    Log.w(TAG, "Advertising cada $ms ms no arrancó (status=$status): va el normal")
+                    espaciadoCallback = null; isAdvertising = false
+                    siNo()
+                }
+            }
+            espaciadoCallback = cb
+            isAdvertising = true
+            bluetoothLeAdvertiser?.startAdvertisingSet(params, data, respuesta, null, null, cb)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Advertising cada $ms ms: ${e.message}")
+            espaciadoCallback = null; isAdvertising = false
+            false
+        }
     }
 
     // Mismo anuncio (NEXO ID) en LE Coded PHY: los teléfonos con largo alcance se encuentran y conectan desde ~4x
@@ -453,6 +496,10 @@ class BleService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { bluetoothLeAdvertiser?.stopAdvertisingSet(cb) } catch (e: Exception) { }
         }
         codedCallback = null
+        espaciadoCallback?.let { cb ->
+            espaciadoCallback = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) try { bluetoothLeAdvertiser?.stopAdvertisingSet(cb) } catch (e: Exception) { }
+        }
         if (!isAdvertising) return
         advertiseCallback?.let { callback ->
             try {
