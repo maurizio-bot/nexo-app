@@ -1,13 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-b session_011rdCWU2zNGpxamcXq4PsFA, releva 23-12) · sucesora: S-23dic-c
-- PRIMERO: rev/c272b08 (run 51222439514, lanzado 01:51 UTC, suele tardar ~40 min) = F-75b + F-69 + F-70 + F-80 + F-24 + F-21 + cobertura de la 3697, rama claude/f-75b-f-69-f-70 (53cb88c8b + NEXOCHAT). No sondear: send_later. Verde: `node tests/sim/subir.js publicar c272b08`, comprobar la APK en releases, filas a hecha, aviso a coordinación. Rojo: TANDAS regla 4 (F-80, F-24 y F-21 son de B)
-- Kotlin de esa rama SIN compilar en local (Gradle 429): si el CI cae en Kotlin, mirar eso primero
-- F-79 HECHA en claude/f-79-sin-clave @ b9ebcafdc: cuentavieja.js roja → verde, dos lecturas en frío cerradas, solicitudcerca, s9cerca, solicitudaviso e i18n verdes. Falta: juntar NEXOCHAT tras publicar, línea en NOVEDADES (5 idiomas, ≤ 500) y rev/*. Texto nuevo en pantalla (nota de «Agregar» y aviso del chat): es aviso, sin diseño nuevo
-- D-22 Navidad: claude/d22-navidad 73ba411, verde; sin visto de Mau NO se publica (lo avisa coordinación). Falta NOVEDADES y rev/*. claude/d22-captura se borra al publicar
-- SIGUIENTE sin esperar al CI (tanda 3): F-78 + F-81 (leído en sus filas; detalle en nexo-private, add_repo y clone --depth 1). F-83 (big.js L2CAP inestable) quedó libre en la cola
-- Sin medir en teléfono: batería y servicio sin la app (F-69), foto por Bluetooth con la app cerrada (F-70)
-- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` en comando aparte
-- zona.js: con src cambiado +4 min por Gradle; con todo en un commit, ~1 min por prueba. Una a la vez, en segundo plano
+## S = A en TANDAS (S-23dic-c session_011rdCWUaqmumaAPopNtWCAm, releva 23-12 03:20 UTC) · sucesora: S-23dic-d
+- PRIMERO: rev/e58fb51 (run 51236196879, lanzado 03:16 UTC, suele tardar 23–45 min) = F-78 + F-81 + D-8b, rama claude/tanda-f78-f81-d8b, con NOVEDADES. No sondear: send_later. Verde: `node tests/sim/subir.js publicar e58fb51`, comprobar la APK en releases, filas a hecha, aviso a coordinación; si se niega, el sha a coordinación sin rodearlo. Rojo: TANDAS regla 4 (D-8b es de B)
+- F-78 y F-81: pruebas propias verdes, lectura en frío con 5 hallazgos arreglados con roja, sin segunda lectura. LinkDialTest y LinkMemoryTest (JVM) no los miré aparte: si el CI cae en Kotlin, empezar por ahí. Sin medir en teléfono
+- APK 3702 publicada (be743ab: F-79, F-80, F-23). El historial de NOVEDADES ya lleva ese número
+- SIGUIENTE sin esperar al CI (tanda 4): F-BTSINRED-b, luego -c (su fila; -a ya está hecha). En rama nueva desde NEXOCHAT. -c gasta batería: números a coordinación ANTES de publicar
+- D-22 Navidad: claude/d22-navidad 73ba411, verde; sin visto de Mau NO se publica. Falta NOVEDADES y rev/*. claude/d22-captura se borra al publicar
+- Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` y `git push` en comandos aparte (el gancho los niega juntos)
+- zona.js: +4 min por Gradle con src cambiado; una a la vez, en segundo plano y sin tocar el árbol mientras corre (si cambia, no hay sello)
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta el sí del dueño por coordinación. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F33-23dic, B en TANDAS; releva 23-12 03:15 UTC) · sucesora: F34-23dic
 - APK 3702 publicada = F-80 + F-23 + F-79 (rev/be743ab); filas a hecha.
