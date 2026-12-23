@@ -621,6 +621,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         MutedChats.ensureLoaded({ atRest().read(MutedChats.FILE) })
         val m = if (call.data.has("chats")) MutedChats.fromApp(call.getArray("chats"), System.currentTimeMillis()) else MutedChats.all()
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
+        if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         MutedChats.set(m, b)
         if (!moveFrozen) NetBgHome.saveMute(appCtx ?: context, atRest(), m)
         var avisos = true // F-72; D-8: sin guardar, la app lo vuelve a dar

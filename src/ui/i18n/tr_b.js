@@ -416,7 +416,7 @@ export default {
   sol_auto: "Otomatik",
   sol_dark: "Her zaman koyu",
   sol_light: "Her zaman açık",
-  contact_delete_q: "{name} silinsin mi? Anahtarını kaybedersiniz: tekrar ekleyene kadar ona mesaj gönderemez ve mesajlarını onaylayamazsınız.",
+  contact_delete_q: "{name} silinsin mi? Tüm sohbet ve dosyaları bu telefondan silinir ve bu geri alınamaz. Tekrar ekleyene kadar size yazdıkları ulaşmaz.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Herkes nerede?",
   cc_left_h: "{h} sa {m} dk",

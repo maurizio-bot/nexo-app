@@ -416,7 +416,7 @@ export default {
   sol_auto: "Otomatis",
   sol_dark: "Selalu gelap",
   sol_light: "Selalu terang",
-  contact_delete_q: "Hapus {name}? Anda akan kehilangan kuncinya: Anda tidak bisa mengiriminya pesan atau mengonfirmasi pesannya sampai menambahkannya lagi.",
+  contact_delete_q: "Hapus {name}? Seluruh percakapan beserta filenya akan dihapus dari ponsel ini dan tidak bisa dibatalkan. Pesan darinya tidak akan sampai sampai Anda menambahkannya lagi.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Semua ada di mana?",
   cc_left_h: "{h} j {m} mnt",

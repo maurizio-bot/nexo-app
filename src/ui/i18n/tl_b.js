@@ -416,7 +416,7 @@ export default {
   sol_auto: "Automatic",
   sol_dark: "Laging dark",
   sol_light: "Laging light",
-  contact_delete_q: "Burahin si {name}? Mawawala ang key niya: hindi mo siya mame-message o makukumpirma ang mga mensahe niya hangga't hindi mo siya idinadagdag ulit.",
+  contact_delete_q: "Burahin si {name}? Mabubura sa teleponong ito ang buong usapan at mga file nito, at hindi na ito maibabalik. Hindi mo matatanggap ang isusulat niya hangga't hindi mo siya idinadagdag ulit.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Nasaan ang lahat?",
   cc_left_h: "{h} oras {m} min",

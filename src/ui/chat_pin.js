@@ -87,6 +87,8 @@ function _wireId(cid, id) {
   return id;
 }
 
+export function olvidaPins(cid) { cid = _normId(cid); if (_all()[cid]) { delete _all()[cid]; _save(); } } // F-90: contacto eliminado
+
 export function canPin(cid, msg) { return !!(msg && !msg.deleted && !msg.hidden && (msg.msgId || msg.messageId)); }
 
 function _send(cid, id, on, ts) {

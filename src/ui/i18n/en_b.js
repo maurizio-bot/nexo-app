@@ -416,7 +416,7 @@ export default {
   sol_auto: "Automatic",
   sol_dark: "Always dark",
   sol_light: "Always light",
-  contact_delete_q: "Delete {name}? You will lose their key: you won't be able to message them or confirm their messages until you add them again.",
+  contact_delete_q: "Delete {name}? Your whole conversation and its files will be erased from this phone. This can't be undone. You won't receive what they write to you until you add them again.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Where is everyone?",
   cc_left_h: "{h} h {m} min",

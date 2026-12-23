@@ -416,7 +416,7 @@ export default {
   sol_auto: "تلقائي",
   sol_dark: "داكن دائمًا",
   sol_light: "فاتح دائمًا",
-  contact_delete_q: "هل تريد حذف {name}؟ ستفقد مفتاحه: لن تتمكن من مراسلته أو تأكيد رسائله حتى تضيفه مجددًا.",
+  contact_delete_q: "هل تريد حذف {name}؟ ستُحذف محادثتكما كلها مع ملفاتها من هذا الهاتف ولا يمكن التراجع عن ذلك. لن يصلك ما يكتبه لك حتى تضيفه مجددًا.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "أين الجميع؟",
   cc_left_h: "{h} س {m} د",

@@ -2,6 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
+import { noteRemoved } from './eliminados.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
@@ -181,7 +182,7 @@ export const BLE_CONTACT_METHODS = {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
       // F-84: si seguimos en un grupo, su clave pasa al grupo (reinstalado y unido a su ID nuevo: no, ese ya no existe)
-      var gsK = this.groups, sigue = false;
+      var gsK = this.groups, sigue = false, fuera = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); });
       try { if (gsK && typeof gsK.conservaClave === 'function' && !(o && o.unido)) sigue = gsK.conservaClave(_getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); })); } catch (eK) {}
       _removeBLEContact(deviceUUID);
       // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
@@ -200,6 +201,15 @@ export const BLE_CONTACT_METHODS = {
       if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
       var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
+      if (!(o && o.unido)) {
+        noteRemoved(deviceUUID); olvidaPins(deviceUUID);
+        if (fuera && fuera.publicKey && !sigue) ratchetForget(deviceUUID, fuera.publicKey).catch(function() {}); // (en un grupo común, su sesión sigue haciendo falta)
+        finB = finB.then(function() { return typeof window.vaultOlvidaChat === 'function' ? window.vaultOlvidaChat(deviceUUID) : null; }).catch(function(eO) { console.warn('[ADD] Al borrar su conversación: ' + ((eO && eO.message) || eO)); }); // i18n-ok: registro
+        var pn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
+        if (pn && typeof pn.clearChatNotification === 'function') Promise.resolve(pn.clearChatNotification({ chatId: _normId(deviceUUID) })).catch(function() {});
+      }
+      if (this.net && typeof this.net._bgConfig === 'function') Promise.resolve(this.net._bgConfig()).catch(function() {}); // la escucha nativa de internet deja de tener su clave ya
       if (sigue) finB.then(function() { return gsK.claveLista(_normId(deviceUUID)); }); // F-84: lo del grupo, sí
       else if (gsK && typeof gsK.pideClavesPronto === 'function') gsK.pideClavesPronto();
       this.renderContactsList();

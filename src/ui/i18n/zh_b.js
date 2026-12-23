@@ -416,7 +416,7 @@ export default {
   sol_auto: "自动",
   sol_dark: "始终深色",
   sol_light: "始终浅色",
-  contact_delete_q: "删除 {name}？你将丢失对方的密钥：在重新添加之前，你无法给对方发消息，也无法确认对方的消息。",
+  contact_delete_q: "删除 {name}？整个聊天及其中的文件将从这部手机上删除，且无法撤销。在重新添加之前，你不会收到对方发来的消息。",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "大家都在哪？",
   cc_left_h: "{h} 小时 {m} 分钟",

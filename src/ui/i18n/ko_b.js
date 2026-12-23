@@ -416,7 +416,7 @@ export default {
   sol_auto: "자동",
   sol_dark: "항상 어둡게",
   sol_light: "항상 밝게",
-  contact_delete_q: "{name}님을 삭제할까요? 상대의 키가 사라져서 다시 추가할 때까지 메시지를 보내거나 상대 메시지를 확인할 수 없어요.",
+  contact_delete_q: "{name}님을 삭제할까요? 대화 전체와 파일이 이 휴대폰에서 지워지며 되돌릴 수 없어요. 다시 추가할 때까지 상대가 보내는 메시지는 도착하지 않아요.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "다들 어디 있어?",
   cc_left_h: "{h}시간 {m}분",

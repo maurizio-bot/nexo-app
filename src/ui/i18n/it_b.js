@@ -416,7 +416,7 @@ export default {
   sol_auto: "Automatica",
   sol_dark: "Sempre scuro",
   sol_light: "Sempre chiaro",
-  contact_delete_q: "Eliminare {name}? Perderai la sua chiave: non potrai scrivergli né confermare i suoi messaggi finché non lo aggiungi di nuovo.",
+  contact_delete_q: "Eliminare {name}? Tutta la conversazione e i suoi file verranno cancellati da questo telefono. L'operazione non si può annullare. Non riceverai ciò che ti scrive finché non lo aggiungi di nuovo.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Dove sono tutti?",
   cc_left_h: "{h} h {m} min",

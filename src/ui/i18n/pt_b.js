@@ -416,7 +416,7 @@ export default {
   sol_auto: "Automático",
   sol_dark: "Sempre escuro",
   sol_light: "Sempre claro",
-  contact_delete_q: "Excluir {name}? Você perderá a chave dele: não poderá escrever nem confirmar as mensagens dele até adicioná-lo de novo.",
+  contact_delete_q: "Excluir {name}? Toda a conversa e os arquivos serão apagados deste celular, e isso não pode ser desfeito. O que essa pessoa escrever não chegará até você adicioná-la de novo.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Onde está todo mundo?",
   cc_left_h: "{h} h {m} min",

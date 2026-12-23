@@ -416,7 +416,7 @@ export default {
   sol_auto: "自動",
   sol_dark: "常にダーク",
   sol_light: "常にライト",
-  contact_delete_q: "{name} さんを削除しますか？相手のキーが失われ、再追加するまでメッセージを送ったり、相手のメッセージを確認したりできなくなります。",
+  contact_delete_q: "{name} さんを削除しますか？会話とファイルがすべてこの端末から消去され、元に戻せません。再追加するまで、相手からのメッセージは届きません。",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "みんなはどこ？",
   cc_left_h: "{h} 時間 {m} 分",

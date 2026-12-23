@@ -416,7 +416,7 @@ export default {
   sol_auto: "อัตโนมัติ",
   sol_dark: "มืดเสมอ",
   sol_light: "สว่างเสมอ",
-  contact_delete_q: "ลบ {name} ไหม คุณจะสูญเสียคีย์ของเขา: จะส่งข้อความหรือยืนยันข้อความของเขาไม่ได้จนกว่าจะเพิ่มใหม่",
+  contact_delete_q: "ลบ {name} ไหม บทสนทนาทั้งหมดและไฟล์จะถูกลบออกจากโทรศัพท์เครื่องนี้และกู้คืนไม่ได้ คุณจะไม่ได้รับข้อความจากเขาจนกว่าจะเพิ่มใหม่",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "ทุกคนอยู่ที่ไหน",
   cc_left_h: "{h} ชม. {m} นาที",

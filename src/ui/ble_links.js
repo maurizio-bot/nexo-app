@@ -9,6 +9,7 @@ import { BLE_STATES, _getBLEContacts, _lanId, _lanNx, _netId, _netNx, _normId, _
 import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 04-11 (perfil 2b): datos enmascarados en la solicitud
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
@@ -470,6 +471,9 @@ export const BLE_LINK_METHODS = {
   _msgRequest(nx, name, pk, release, msgId) {
     var self = this;
     if (typeof pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(pk)) return;
+    // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
+    if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId); }); return; }
+    if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); return; } // i18n-ok: registro
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }

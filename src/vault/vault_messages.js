@@ -126,7 +126,7 @@ function _blockFileName(cid, n) { return VAULT_MESSAGES_PREFIX + cid + '.b' + n 
 // cid → { blocks: [{ f, lv, n, ws, opaque }], loc: Map(msgId → bloque), ctr, idxDirty, legacy, forceAll }
 // ws = WeakSet de los objetos tal como se escribieron (las funciones de este archivo REEMPLAZAN el objeto al cambiar un mensaje: uno
 // distinto = bloque por reescribir). opaque = bloque que no se pudo leer: se conserva tal cual en el índice y nunca se reescribe.
-var _segs = new Map();
+export var _segs = new Map(); // (los export con _: vault_olvida.js, F-90)
 // Toda lista ENTERA de un chat pasa por aquí (leída o guardada): la caché y el índice de pendientes (vault_pend_idx.js)
 function _cacheSet(cid, list) { _msgCache.set(cid, list); pendIdxNote(cid, list); }
 // Prueba destructiva 3247 (zona 1): ANTES un JSON válido de otra forma ({"messages":123}, {"foo":1}…) devolvía [] → chat vacío y, al
@@ -314,14 +314,14 @@ export function vaultChatUnreadable(contactNexoId) { return pendIsBad(_normId(co
 // v2.3.4: la caché se actualiza al momento y el archivo se escribe agrupado (300 ms tras el último
 // cambio de ese contacto). Antes cada mensaje y cada cambio de estado (enviado/entregado/leído)
 // serializaba y escribía el historial entero. Se escribe ya si la app pasa a segundo plano o se cierra.
-var _persistTimers = new Map();
+export var _persistTimers = new Map();
 // 3173 (dueño 17-11, diagnóstico S24 19:52–19:57: «algunos mensajes se tardaban en salir»): la caché de historiales es un LRU de
 // 20 chats (vault_shared). Con más de 20, recorrerlos todos (vaultUpdateMessageStatus buscando un id que ya no está: la copia
 // oculta de la foto de perfil, borrada al entregarse) la vaciaba en menos de los 300 ms de espera del guardado; _writeMessagesFile
 // ya no encontraba la lista y NO escribía: el borrado o el ✓✓ se perdían, la siguiente lectura traía del disco la versión vieja
 // («enviando») y la vuelta de reenvío la veía pendiente para siempre (y tras reiniciar la app se mandaba otra vez). Aquí vive cada
 // lista hasta que llega al disco, aunque la caché la suelte; las lecturas la prefieren al archivo.
-var _unsaved = new Map(); // cid → lista aún sin escribir
+export var _unsaved = new Map(); // cid → lista aún sin escribir
 // P7·S-4 a2 (CONF validador w3): al volver la clave del cifrado en reposo tras «DEK perdida» (Reintentar o Empezar de nuevo, app_lock
 // avisa con 'nexo:atrest:back'), lo recibido mientras tanto (en memoria, sin escribir: los reintentos de abajo ya se habían rendido)
 // se guarda ya, con la DEK que haya ahora
@@ -332,7 +332,7 @@ export function vaultRetryUnsaved() {
   return n;
 }
 if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('nexo:atrest:back', function() { try { vaultRetryUnsaved(); } catch (e) {} });
-var _msgRetry = new Map();
+export var _msgRetry = new Map();
  // R2 (auditoría 03-11): cid -> {timer,tries} para reintentar una escritura de mensajes que FALLÓ (sin tragarse el error)
 function _persistMessages(contactNexoId, messages, immediate) {
   var cid = _normId(contactNexoId);
@@ -354,7 +354,7 @@ function _persistMessages(contactNexoId, messages, immediate) {
 }
 // Las escrituras de un chat van en fila (sellar un bloque y el índice desde dos escrituras a la vez los pisaría); una escritura que
 // aún no empezó sirve para todos los que la piden (escribe lo último que haya en memoria al empezar).
-var _wChain = new Map(), _wQueued = new Map();
+export var _wChain = new Map(), _wQueued = new Map();
 function _writeMessagesFile(cid) {
   var t = _persistTimers.get(cid);
   if (t) { clearTimeout(t); _persistTimers.delete(cid); }
@@ -715,7 +715,7 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
 }
 
 // v2.3.6: archivos de un mensaje (adjunto y HD)
-function _deleteMessageFiles(m, msgId) {
+export function _deleteMessageFiles(m, msgId) {
   vaultBigxBorra(msgId, !!(m && m._own)).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
   var plugin = _nativePlugin(), suyo = idArchivo(m, msgId); // SEG-M5b: sus archivos, no los de otro con ese id
   if (!plugin) return;
@@ -876,7 +876,7 @@ export async function vaultReplaceAttachment(contactNexoId, msgId, payload, meta
 // «enviado»/«entregado» que llega después ya no los busca en TODOS los chats (cada búsqueda cargaba el historial de cada contacto
 // del disco y, con más de 20, vaciaba la caché de historiales; ver _unsaved)
 var _gone = new Set();
-function _noteGone(id) { _gone.add(id); if (_gone.size > 500) _gone.delete(_gone.values().next().value); }
+export function _noteGone(id) { _gone.add(id); if (_gone.size > 500) _gone.delete(_gone.values().next().value); }
 var _STATUS_RANK = { failed: 0, pending: 1, queued: 2, sending: 3, sent: 4, delivered: 5, read: 6 };
 function _statusRank(s) { return _STATUS_RANK[s] || 0; }
 // opts.onlyFrom: lista de estados desde los que se permite el cambio (3247: el «enviado» de respaldo no pisa un fallido)
@@ -980,7 +980,7 @@ function _tombsLoad() {
   }
   return _tombsP;
 }
-function _tombAdd(cid, id, m) {
+export function _tombAdd(cid, id, m) {
   if (!SYNC_ID_RE.test(String(id || ''))) return;
   // S3 (seguridad, 07-12): en un grupo la marca lleva también el autor («~» = yo), porque solo se compara lo que escribió cada uno de
   // los dos que sincronizan (group_sync.groupItems); sin autor no se sabría en qué comparación cuenta.
