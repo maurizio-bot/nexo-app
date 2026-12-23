@@ -114,7 +114,7 @@ const { importSrc } = require('./srcmod');
   // R_k: el cuerpo real de ble_send.js
   const { BLE_SEND_METHODS } = await importSrc('ui/ble_send.js');
   if (r.R_h0_api) {
-    const nx = 'nxaaaaaaaa', st = {}, buzon = [], reenv = [];
+    const nx = 'nxaaaaaaaa', MACW = 'aa:bb:cc:dd:ee:01', st = {}, buzon = [], reenv = [];
     const n1 = mk(st, () => Promise.resolve(true)); n1.calRespaldo(nx, 'mk', 4, t0); clearTimeout(n1._calRespT);
     global.vaultLoadMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4, _own: true, status: 'sending' }] : []); // F-119: lo que la app expone de verdad (el chat entero, con su estado)
     const ble = Object.assign({ net: { mailboxOk: () => true }, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
@@ -123,6 +123,28 @@ const { importSrc } = require('./srcmod');
     n2.calRespaldoTick(t0 + T); clearTimeout(n2._calRespT);
     await new Promise((ok) => setTimeout(ok, 30));
     r.R_k_buzon_tras_reinicio = buzon.length === 1 && buzon[0][1] === 'SOBRE-K' && buzon[0][2] === 'mk' && buzon[0][3] === 4 && reenv.length === 0;
+    // R_w (F-119, lectura en frío): lo que ya no vale no sale al buzón, tampoco con el texto aún en memoria
+    const hoy = Date.now(), idw = (n, ms) => 'msg' + (hoy - (ms || 0)) + 'www' + n, D = 86400000, almacen = {}, antesW = global.window, antesV = global.vaultLoadMessages;
+    global.vaultLoadMessages = () => Promise.resolve(Object.values(almacen)); if (!global.window) global.window = global; global.window.vaultLoadMessages = global.vaultLoadMessages;
+    const { setBlocked } = await importSrc('ui/bloqueo.js'), W = async (id, m, txt, b) => { // ¿sale? b = cambios al objeto ble
+      buzon.length = 0; if (m) almacen[id] = Object.assign({ msgId: id, content: 'W', _own: true, status: 'sending', timestamp: hoy }, m); else delete almacen[id];
+      const x = Object.assign({}, ble, { _respTxt: new Map(txt ? [[id, 'W']] : []), ackSystem: { isDone: () => false, pendingAcks: new Map() } }, b || {});
+      await x._respaldoSale(nx, id, 1); return buzon.length === 1;
+    };
+    r.R_w_vale = await W(idw(1), {}, true) && await W(idw(2), {}, false) && await W(idw(3), { status: 'sent' }, false) && await W(idw(4), null, true); // el último: aún no guardado
+    r.R_w_borrado = !(await W(idw(5), { deleted: true }, true)) && !(await W(idw(6), { deleted: true }, false));
+    r.R_w_vencido = !(await W(idw(7, 4 * D), {}, true)) && !(await W(idw(8, 4 * D), { status: 'sent' }, true));
+    let nat = 0; const vuelo = idw(9);
+    await W(vuelo, { deleted: true }, false, { ackSystem: { isDone: () => false, pendingAcks: new Map([[vuelo, { deviceId: MACW, content: 'SOBRE' }]]) }, _sendMessageNative() { nat++; return Promise.resolve(); } });
+    r.R_w_borrado_en_vuelo = nat === 0;
+    r.R_w_grupo_con_acuse_local = !(await W('gm' + hoy + 'ab_aaaaaaaa', { status: 'sent', hidden: true }, false));
+    global.window.NEXO_disappearOf = () => ({ ttl: 1000, ts: hoy - 9e6 }); r.R_w_temporal = !(await W(idw(10), { timestamp: hoy - 5000 }, true)); delete global.window.NEXO_disappearOf;
+    setBlocked(nx, true); r.R_w_bloqueado = !(await W(idw(11), {}, true)) && !(await W(idw(12), {}, false)); setBlocked(nx, false);
+    // borrar para mí quita el mensaje del chat: se olvidan también su texto y su apunte (y las copias de un grupo)
+    const ow = Object.assign({}, ble, { _respTxt: new Map([['gm1a', 'x'], ['gm1a_aaaaaaaa', 'x'], ['otro', 'x']]) }), nw = mk({}, null); nw.calRespaldo(nx, 'gm1a_aaaaaaaa', 1, t0); nw.calRespaldo(nx, 'otro', 1, t0); clearTimeout(nw._calRespT); ow.net = nw;
+    if (typeof ow._respaldoOlvida === 'function') ow._respaldoOlvida('gm1a'); clearTimeout(nw._calRespT);
+    r.R_w_olvida = Array.from(ow._respTxt.keys()).join() === 'otro' && Array.from(nw._cal().resp.keys()).join() === nx + '|otro';
+    global.vaultLoadMessages = antesV; if (antesW === undefined) delete global.window; buzon.length = 0;
     // R_k2: adjuntos tras reinicio
     const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' },
       mg: { attachmentType: 'file', attachmentMeta: { big: true, name: 'g.apk', size: 9e7 } }, mn: { attachmentType: 'image', attachmentPayload: 'B64NULA' } }; // 4eb2f59 cond. 1 y 2
