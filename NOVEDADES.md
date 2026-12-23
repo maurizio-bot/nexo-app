@@ -15,27 +15,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
-- Mejoras de seguridad al recibir mensajes y fotos.
 </es-419>
 <it-IT>
 - In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
-- Miglioramenti di sicurezza nella ricezione di messaggi e foto.
 </it-IT>
 <en-US>
 - In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
-- Security improvements when receiving messages and photos.
 </en-US>
 <pt-BR>
 - Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
-- Melhorias de segurança ao receber mensagens e fotos.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
-- Améliorations de sécurité à la réception des messages et des photos.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3738 (23-12-2026)
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
+- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
+
+### APK 3736 (23-12-2026)
+- Mejoras de seguridad en los mensajes y los miembros de los grupos.
+
+### APK 3733 (23-12-2026)
+- Mejoras de seguridad al recibir mensajes y fotos.
 
 ### APK 3730 (23-12-2026)
 - Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.

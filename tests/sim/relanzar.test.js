@@ -37,7 +37,15 @@ assert.deepStrictEqual(R.decidir([run({ conclusion: 'cancelled' }), run({ head_b
   assert.strictEqual(RL.tocaRojo(['nueva.js'], ['src/ui/otra.js'], mapa).ok, true, 'roja fuera del mapa no niega');
   // S-16b (rev/254c3f8 #3614): idiomas5.js lee NOVEDADES.md con fs (no sale en la cobertura JS): tocarlo cuenta
   assert.strictEqual(RL.tocaRojo(['synclink.js'], ['NOVEDADES.md'], mapa, () => "fs.readFileSync(path.join(__dirname, '..', '..', 'NOVEDADES.md'))").ok, true, 'toca un archivo que la roja lee por fs');
-  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['docs/x.md'], mapa, () => 'NOVEDADES.md').ok, false, 'leer otro archivo no cuenta'); }
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['docs/x.md'], mapa, () => 'NOVEDADES.md').ok, false, 'leer otro archivo no cuenta');
+  // dueño 23-12 (rev/3e898d0): outboxdueno.js LEE todo src/ con readdirSync buscando un descuido; eso no sale en la cobertura. Un cambio en
+  // el .js de src/ que revisa cuenta; fuera de src/, o una prueba que no lo recorre entero, se sigue negando
+  const todoSrc = () => "const walk = (d) => fs.readdirSync(d); walk(path.join(__dirname, '..', '..', 'src'))";
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], mapa, todoSrc).ok, true, 'la roja revisa todo src/');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['docs/x.md', 'tests/sim/otra.js', 'plugins/x.kt'], mapa, todoSrc).ok, false, 'fuera de src/ no cuenta');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], [], mapa, todoSrc).ok, false, 'sin cambios se niega');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], mapa, () => "fs.readdirSync(path.join(root, 'src', 'ui'))").ok, false, 'recorrer solo una carpeta no cuenta');
+  assert.strictEqual(RL.tocaRojo(['synclink.js'], ['src/ui/otra.js'], mapa, () => "path.join(__dirname, '..', '..', 'src')").ok, false, 'nombrar src/ sin recorrerlo no cuenta'); }
 // e2 parte 2: las rojas salen del log del CI («--- <nombre> (final de la salida) ---» de ci.js) → guion de la prueba (args[0] en ci.js)
 { const RL = require('./relanzar');
   const src = "  { name: 'uno \\'dos\\' (x)', args: ['synclink.js'], tag: 'S' },\n  { name: 'otra', args: ['lpvida.js', 'S3'], tag: 'L' },\n";

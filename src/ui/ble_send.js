@@ -1,6 +1,7 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
@@ -570,8 +571,32 @@ export const BLE_SEND_METHODS = {
     } catch (e) {}
   },
   // El cuerpo de la red de seguridad (sin cambio desde 3211): true = hecho o ya entregado; false = el buzón no pudo (el calendario reintenta)
+  // F-119: antes de publicar se mira el chat guardado, también con el texto en memoria o esperando a Bluetooth: lo que ya no vale no sale
   _respaldoSale(nexoId, msgId, seq) {
-    var self = this, nx = _normId(nexoId), txt = this._respTxt && this._respTxt.get(msgId);
+    var self = this, nx = _normId(nexoId), leido;
+    try { leido = Promise.resolve(_vaultLoadMessages(nx)); } catch (e) { leido = Promise.resolve(null); }
+    return leido.catch(function() { return null; }).then(function(l) {
+      var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0] || null;
+      if (!self._respaldoVale(nx, m, self._respTxt && self._respTxt.get(msgId))) { if (self._respTxt) self._respTxt.delete(msgId); return 'sin_sobre'; }
+      return self._respaldoVa(nx, msgId, seq, m, !l || !!l._nxPend);
+    });
+  },
+  // Borrado, vencido, temporal pasado o contacto bloqueado: no. m = null: aún no guardado (vale lo que diga la memoria)
+  _respaldoVale(nx, m, txt) {
+    if (isBlocked(nx) && !isGroupWire(typeof txt === 'string' ? txt : m && m.content)) return false;
+    if (!m) return true;
+    if (m.deleted || m._own !== true || vencido(m) || sinAcuseVencido(m)) return false;
+    var d = null, ts = Number(m.timestamp) || 0; try { d = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(nx) : null; } catch (e) {}
+    return !(d && ts >= d.ts && Date.now() - ts >= d.ttl);
+  },
+  // Se borró para mí (chat_actions.js): fuera su texto y su apunte, y los de las copias de un grupo (id_XXXXXXXX)
+  _respaldoOlvida(id) {
+    var es = function(k) { return k === id || k.indexOf(id + '_') === 0; }, m = this._respTxt;
+    if (m) Array.from(m.keys()).forEach(function(k) { if (es(k)) m.delete(k); });
+    if (this.net && typeof this.net.calRespaldoOlvida === 'function') this.net.calRespaldoOlvida(es);
+  },
+  _respaldoVa(nx, msgId, seq, m, sinLeer) {
+    var self = this, txt = this._respTxt && this._respTxt.get(msgId);
     try {
       if (self.ackSystem && self.ackSystem.isDone(msgId)) { if (self._respTxt) self._respTxt.delete(msgId); return Promise.resolve('sin_sobre'); } // ya entregado/leído (CAMBIOS (C): sin sobre)
       // 3088 (idea del dueño 14-11: «cada mensaje que se le manda a un teléfono dormido lleve su despertador hasta que haya
@@ -597,11 +622,12 @@ export const BLE_SEND_METHODS = {
       // tras un reinicio no queda el texto en memoria: el de la cola de salida persistida (vault) por su msgId, al BUZÓN (cond. 1; CAMBIOS
       // (1) a2cf74b: no `_resendPendingMessages`, que lo mandaría por el mismo Bluetooth que no confirmó). Ya no pendiente = nada que hacer
       if (typeof txt !== 'string') {
-        var gp = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx) : null;
-        if (!gp) return Promise.resolve(false);
-        return Promise.resolve(gp).then(function(l) {
-          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0];
-          if (!m) return true;
+        // F-119: del chat del almacén. ANTES pedía una lista de «pendientes» que main.js no expone (siempre «no se pudo») y que además deja
+        // fuera lo que sigue «enviando», que es como queda un texto que Bluetooth no confirma
+        if (!m) return Promise.resolve(!sinLeer); // no se pudo leer del disco: se reintenta, no se da por hecho
+        // lo reenviable, y lo que solo tiene el ✓ de un camino local (lo oculto con ✓ lo lleva la sincronía)
+        if (!(_isResendable(m, nx) || (m.status === 'sent' && !m.attMissing && !m.hidden))) return Promise.resolve(true);
+        return Promise.resolve().then(function() {
           var q = m.seq !== undefined ? m.seq : seq;
           var bien = function() { return true; }, mal = function() { return false; };
           // CAMBIOS 2280284: un ADJUNTO se guarda como «[adjunto]» con el dato aparte: se arma su sobre como lo hace el reenvío de
@@ -694,8 +720,9 @@ export const BLE_SEND_METHODS = {
       if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz && adj) {
         // El flujo Bluetooth lleva el archivo ya cifrado para ese camino (contenido y nombre): al buzón de archivos va el ORIGINAL guardado
         var self = this, org = Promise.resolve({ pl: st.content, me: st.meta });
-        if (e2eAnyEncrypted(String(st.content || ''))) org = Promise.resolve(typeof window !== 'undefined' && window.vaultGetPendingMessages && window.vaultHydrateAttachments ? window.vaultGetPendingMessages(nx) : []).then(function(l) {
-          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0]; return m ? window.vaultHydrateAttachments([m]) : [];
+        if (e2eAnyEncrypted(String(st.content || ''))) org = Promise.resolve(_vaultLoadMessages(nx)).then(function(l) { // el mensaje sigue «enviando» (no es de los «pendientes»)
+          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId && x._own === true && !x.deleted && x.status !== 'delivered' && x.status !== 'read'; })[0];
+          return m && typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : [];
         }).then(function(l) { var h = (l || [])[0]; return h && h.attachmentPayload ? { pl: h.attachmentPayload, me: Object.assign({ type: h.attachmentType }, h.attachmentMeta || {}) } : null; });
         return org.then(function(o) {
           if (!o || st.aborted || ack.outgoingStreams.get(msgId) !== st) return false; // no está guardado, o el flujo terminó o cambió mientras se leía
