@@ -11,7 +11,7 @@ const { importSrc } = require('./srcmod');
   global.window = { localStorage: global.localStorage, addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; }, bleInterface: { net }, Capacitor: { Plugins: { NexoBLE: { getPowerStatus: async () => Object.assign({}, power) } } } };
   const { ChatStream } = await importSrc('ui/chat_stream.js'), U = await importSrc('core/diag/uso_datos.js'); await importSrc('ui/usage_power.js');
   const P = global.window.__nexoPower, r = { prueba: 'usodatos' };
-  const trozo = (id, tipo, n) => { const st = new ChatStream({ ble: { localNexoId: 'nxaaaaaaaa' } }, 'net:nxbbbbbbbb', id, 'x'.repeat(n), { type: tipo === 'chat' ? undefined : 'file' }, tipo); st._splitChunks(); let b = 0; for (let i = 0; i < st.total; i++) { const c = st._buildChunk(i); b += c.length; U.usoPaquete(c); } return b; };
+  const trozo = (id, tipo, n) => { const st = new ChatStream({ peerBin: () => false, ble: { localNexoId: 'nxaaaaaaaa' } }, 'net:nxbbbbbbbb', id, 'x'.repeat(n), { type: tipo === 'chat' ? undefined : 'file' }, tipo); st._splitChunks(); let b = 0; for (let i = 0; i < st.total; i++) { const c = st._buildChunk(i); b += c.length; U.usoPaquete(c); } return b; };
   await P.sample();
   trozo('fxs_s123_ab12', 'file', 4 * MB); trozo('msg1798000000000abc', 'file', 2 * MB); trozo('msg1798000000000txt', 'chat', 300000);
   for (let i = 0; i < 500; i++) U.usoPaquete(JSON.stringify({ type: 'vf', c: 'c1', s: i, d: 'x'.repeat(300) }));
