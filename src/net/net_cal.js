@@ -178,6 +178,12 @@ export const netCal = {
     this._calSave(); this._calRespArm(now);
     return true;
   },
+  // F-119: se borró: fuera su respaldo. es(id) = ¿es ese mensaje?
+  calRespaldoOlvida(es) {
+    var cal = this._cal(), n = 0;
+    [cal.resp, cal.respFuera].forEach(function(mp) { Array.from(mp.keys()).forEach(function(k) { if (es(k.slice(k.indexOf('|') + 1))) { mp.delete(k); n++; } }); });
+    if (n) this._calSave();
+  },
   // 14 E4a: cada ACK del flujo (lo confirmado de corrido y el total); el calendario decide si corre el plazo (cond. 6)
   calRespaldoAvance(nx, id, conf, total, now, altMs) {
     var cal = this._calI;

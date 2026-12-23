@@ -96,6 +96,13 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const biA = A.win.bleInterface, libre = await waitFor(() => !biA.ackSystem.pendingAcks.has(id1), 15000), d3 = logs.length;
   if (libre !== null) biA._respaldoSale(idB, id1).catch(() => {}); await waitFor(() => logs.slice(d3).some((l) => l.indexOf('[NET] ' + id1 + ' al buzón') >= 0), 3000);
   ok.B3_lo_lee_del_almacen = logs.slice(d3).some((l) => l.indexOf('[NET] ' + id1 + ' al buzón') >= 0);
+  // B4 un control interno de grupo (sin texto que leer) que se reenvía no lleva red de seguridad (despertaría al otro para nada);
+  // B5 un texto largo que no se prueba por un Bluetooth muerto sí: es justo el que necesita el buzón
+  const guarda = (id, content, hidden) => A.win.vaultAppendMessage(idB, A.win.JSON.parse(JSON.stringify({ msgId: id, messageId: id, contactNexoId: idB, content, hidden, _own: true, status: 'pending', timestamp: Date.now(), seq: 90 })));
+  const id4 = 'gm' + Date.now() + 'abcd_' + idB.slice(2), id5 = 'msg' + (Date.now() + 1) + 'largo0001';
+  await guarda(id4, JSON.stringify({ type: 'nexo_grp', g: 'graaaaaaaa', i: id4.split('_')[0], c: JSON.stringify({ gs: 1 }) }), true); await guarda(id5, 'texto largo '.repeat(40), false);
+  biA._bleCongested = () => true; biA._resendBackoff.clear(); biA._resendPendingMessages(idB);
+  ok.B5_largo_con_bt_muerto = (await waitFor(() => apuntado(id5), 15000)) !== null; ok.B4_control_de_grupo_no = !apuntado(id4);
   info.enlace = A.win.bleInterface.linkOf(idB); info.tirados = tirados; info.vence = [salio(id1), salio(id2)];
   // A se apaga: lo único que le puede llegar a B es lo que quedó en el buzón
   shutdown(A); A.win.close(); radio.block(nA, nB); await sleep(500);
