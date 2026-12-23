@@ -14,38 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
-- En un grupo, tus mensajes llegan también a miembros que no son tus contactos, y los suyos a ti, cifrados.
-- Lo que te escribe en privado alguien fuera de tus contactos pasa primero por Solicitudes.
-- Adornos de Navidad para tu foto: tócalos con el + de tu perfil. Se quitan solos el 7 de enero.
+- Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
+- Más seguridad en llamadas y al agregar contactos.
 </es-419>
 <it-IT>
-- Su un Wi-Fi senza internet, i messaggi continuano con i tuoi dati mobili; quando internet torna, l'app riprende il Wi-Fi.
-- In un gruppo i tuoi messaggi arrivano anche a membri che non sono tuoi contatti, e i loro a te, cifrati.
-- Ciò che ti scrive in privato chi non è tra i tuoi contatti passa prima dalle Richieste.
-- Decorazioni di Natale per la tua foto: toccale con il + del profilo. Spariscono da sole il 7 gennaio.
+- Aprendo l'app, l'anello sulla foto di ogni contatto dice come raggiungerlo adesso: blu con Bluetooth, ciano con Wi-Fi o internet, grigio senza connessione.
+- Più sicurezza nelle chiamate e quando aggiungi contatti.
 </it-IT>
 <en-US>
-- On a Wi-Fi with no internet, messages keep coming and going over your mobile data; when internet is back, the app returns to Wi-Fi.
-- In a group, your messages also reach members who aren't your contacts, and theirs reach you, encrypted.
-- What someone outside your contacts sends you privately goes to Requests first.
-- Christmas decorations for your photo: tap the + in your profile. They go away by themselves on January 7.
+- When you open the app, the ring on each contact's photo shows how to reach them now: blue for Bluetooth, cyan for Wi-Fi or internet, gray for no connection.
+- More security in calls and when adding contacts.
 </en-US>
 <pt-BR>
-- Em um Wi-Fi sem internet, as mensagens continuam pelos seus dados móveis; quando a internet volta, o app retorna ao Wi-Fi.
-- Em um grupo, suas mensagens também chegam a membros que não são seus contatos, e as deles a você, criptografadas.
-- O que alguém fora dos seus contatos escreve em particular passa primeiro por Solicitações.
-- Enfeites de Natal para sua foto: toque no + do seu perfil. Somem sozinhos em 7 de janeiro.
+- Ao abrir o app, o anel na foto de cada contato mostra como falar com ele agora: azul por Bluetooth, ciano por Wi-Fi ou internet, cinza sem conexão.
+- Mais segurança nas chamadas e ao adicionar contatos.
 </pt-BR>
 <fr-FR>
-- Sur un Wi-Fi sans internet, les messages continuent par vos données mobiles ; quand internet revient, l'app retourne au Wi-Fi.
-- Dans un groupe, vos messages arrivent aussi aux membres absents de vos contacts, et les leurs à vous, chiffrés.
-- Ce qu'une personne hors de vos contacts vous écrit en privé passe d'abord par les Demandes.
-- Décorations de Noël pour votre photo : touchez le + de votre profil. Elles partent seules le 7 janvier.
+- À l'ouverture de l'app, l'anneau sur la photo de chaque contact indique comment le joindre maintenant : bleu en Bluetooth, cyan en Wi-Fi ou internet, gris sans connexion.
+- Plus de sécurité dans les appels et lors de l'ajout de contacts.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3716 (23-12-2026)
+- En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
+- En un grupo, tus mensajes llegan también a miembros que no son tus contactos, y los suyos a ti, cifrados.
+- Lo que te escribe en privado alguien fuera de tus contactos pasa primero por Solicitudes.
+- Adornos de Navidad para tu foto: tócalos con el + de tu perfil. Se quitan solos el 7 de enero.
 
 ### APK 3712 (23-12-2026)
 - Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
