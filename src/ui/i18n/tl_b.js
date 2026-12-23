@@ -787,4 +787,13 @@ export default {
   nav_titulo: "Maligayang Pasko at Manigong Bagong Taon!",
   nav_texto: "Nawa'y tulungan ka ng Nexbeat na maging malapit sa mga taong pinakamamahal mo.",
   nav_ok: "Salamat!",
+  ad_titulo: "Palamuting Pamasko",
+  ad_sub: "Makikita ito ng mga contact mo sa ibabaw ng larawan mo. Kusa itong mawawala sa Enero 7.",
+  ad_gorro: "Sombrero",
+  ad_reno: "Reindeer",
+  ad_copos: "Mga snowflake",
+  ad_barba_v: "Berdeng balbas",
+  ad_barba_b: "Puting balbas",
+  ad_nada: "Wala",
+  ad_listo: "Tapos na",
 };

@@ -787,4 +787,13 @@ export default {
   nav_titulo: "Mutlu Noeller ve mutlu yıllar!",
   nav_texto: "Nexbeat, en sevdiklerine yakın olmana yardım etsin.",
   nav_ok: "Teşekkürler!",
+  ad_titulo: "Noel süsü",
+  ad_sub: "Kişilerin bunu fotoğrafının üzerinde görecek. 7 Ocak'ta kendiliğinden kalkar.",
+  ad_gorro: "Şapka",
+  ad_reno: "Ren geyiği",
+  ad_copos: "Kar taneleri",
+  ad_barba_v: "Yeşil sakal",
+  ad_barba_b: "Beyaz sakal",
+  ad_nada: "Hiçbiri",
+  ad_listo: "Tamam",
 };

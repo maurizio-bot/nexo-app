@@ -17,6 +17,8 @@ function _lastVisible(msgs) {
 
 export const BLE_CONTACT_METHODS = {
   getBLEContacts() { return _getBLEContacts(); },
+  // F-84: la fila de un miembro de un grupo mío que NO es contacto (group_claves.js), o null. No está en la libreta
+  miembroDe(nexoId) { return this.groups && typeof this.groups.miembroDe === 'function' ? this.groups.miembroDe(nexoId) : null; },
 
   bumpUnread(nexoId) {
     var nx = _normId(nexoId);
@@ -119,6 +121,7 @@ export const BLE_CONTACT_METHODS = {
         online: false, unreadCount: 0, lastMessage: '', isNewShared: !(opts && opts.quiet), sharedBy: _normId(sharedBy) || null,
         publicKey: pk, ss: pk && c.ss ? 1 : undefined, // v6.11.1: así el primer mensaje ya puede ir sellado
         nt: pk && c.nt ? 1 : undefined, // v6.13.0: y por internet
+        s9: pk && _normId(sharedBy) ? undefined : 1, // 23-12: agregado por internet (solicitud, invitación, «te escribió») o en una tarjeta sin clave: el chat dice que falta verificarlo (near_proof.js); no frena nada
         pkHearsay: (pk && _normId(sharedBy)) ? 1 : undefined // H3 (07-11): clave «de oídas» (tarjeta/grupo) → sin verificar hasta contacto directo o número de seguridad
       });
       if (pk && c.b2) bundles.push([nx, c.b2]);
@@ -166,6 +169,9 @@ export const BLE_CONTACT_METHODS = {
   removeContact(deviceUUID, why, o) {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
+      // F-84: si seguimos en un grupo, su clave pasa al grupo (reinstalado y unido a su ID nuevo: no, ese ya no existe)
+      var gsK = this.groups, sigue = false;
+      try { if (gsK && typeof gsK.conservaClave === 'function' && !(o && o.unido)) sigue = gsK.conservaClave(_getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); })); } catch (eK) {}
       _removeBLEContact(deviceUUID);
       // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
       try { if (this.fenix && typeof this.fenix.onContactRemoved === 'function') this.fenix.onContactRemoved(deviceUUID, { unido: !!(o && o.unido) }).catch(function(eF) { console.warn('[FENIX] Al borrar el contacto: ' + ((eF && eF.message) || eF)); }); } catch (eF0) {}
@@ -182,7 +188,9 @@ export const BLE_CONTACT_METHODS = {
       // Seguridad 07-12: mi código rotativo con llave nueva (el borrado tenía la vieja y me seguiría reconociendo en el aire)
       if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
-      colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      if (sigue) finB.then(function() { return gsK.claveLista(_normId(deviceUUID)); }); // F-84: lo del grupo, sí
+      else if (gsK && typeof gsK.pideClavesPronto === 'function') gsK.pideClavesPronto();
       this.renderContactsList();
       this.renderNewDeviceBar();
     } catch (e) {}

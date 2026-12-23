@@ -8,9 +8,11 @@
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. nexo-private: add_repo, leer con gh api, escribir con clon y git push. Cola: worktree. El CI rojo se arregla en otro worktree
 - zona.js: una a la vez; Kotlin sin commit añade Gradle. Capturas: el arnés de pruebas no corre fuera de zona.js; página suelta con los estilos reales. net_link.js, NetBg.kt, NexoBlePlugin.kt y ble_relay.js: 997-999 líneas (tope 1000)
 - V-2b y SEG-M1: no se programan hasta el sí del dueño. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F = B en TANDAS (F38-23dic, releva 23-12 07:35 UTC, tope de contexto) · sucesora: F39-23dic
-- F-84 LISTA y verde en local: claude/f84-clave-miembro @ 9e0f1f714. Cuando F-86 se publique (EN CI: rev/58d2e97, run 51273509449, de A): merge de NEXOCHAT (NOVEDADES: queda el bloque de F-84; lo publicado al historial con su número), repetir miembropuerta, miembrolista, grupomiembro y accionesgrupo, y rev/*. Regla 11 de TANDAS (nueva): eso se deja hecho ANTES de que quede libre el turno. El verde lo publica coordinación.
-- MIENTRAS TANTO: F-80b en claude/f82-reanuda @ c302e76ef, NEXOCHAT ya juntado y todo escrito; las rojas, vistas. plazos_unit y noentregado, verdes. PRIMERO, ver verde apertura (~4 min); luego las de su fila, una a una. Después F-82 (diseño en su fila, sin código).
-- ORDEN: F-84, F-82 + F-80b, F-90, F-91, F-89, F-18; F-84b y F-84c después. D-8b: sin comprobar si su APK salió (rev/e58fb51, verde).
-- zona.js: una prueba sin fila en ci.js da «pasaron (0)» = NO corrió. Con código sin commit añade Gradle (429, minutos): commit antes. NetBg.kt, net_link.js, vault_messages.js y NexoBlePlugin.kt: 999 líneas (tope 1000).
-- A: S-23dic-j (la que releva a S-23dic-i). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
+## F = B en TANDAS (F39-23dic, releva 23-12 09:00 UTC, tope de contexto) · sucesora: F40-23dic
+- F-84 HECHA (APK 3716, con F-86 y D-22).
+- F-80b LISTA: claude/f82-reanuda @ cb7d3d42a, sin rev/*. PRIMERO: ver si A la juntó con F-87 (docs/TURNO_PUBLICAR.txt y lista de rev/*). Si el turno sigue libre y A no está lista, `subir.js revisar` tú (regla 11). Si NEXOCHAT trajo código: juntar, NOVEDADES y repetir apertura, aperturaborde y calnet. El verde lo publica coordinación.
+- Al juntar: late_ts.vencido24h ahora se llama vencido (si no, webpack no compila).
+- DESPUÉS, F-82: diseño en su fila (F35 y F38), sin código ni roja. Rama nueva desde claude/f82-reanuda (toca lo mismo). Base de la roja: tests/sim/bigresume.js; sitios: ble_ack_shared._bigxUserId (:251), ble_ack_files (:554, :571), ble_ack_incoming._bigxMaybeSave, fenix._putSeg (:808). Mismo contenido sellado: nunca recifrar con el mismo IV.
+- ORDEN: F-82, F-90, F-91, F-89, F-18; F-84b y F-84c después.
+- zona.js: «pasaron (0)» = NO corrió. Commit antes de correr. NetBg.kt, net_link.js, vault_messages.js y NexoBlePlugin.kt: 999 líneas (tope 1000).
+- A: S-23dic-j session_011rdCWVZJn4euKXx8ynTzaE (F-87). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.

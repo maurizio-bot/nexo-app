@@ -29,6 +29,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var self = this;
     console.log('[BLEInterface] Flush global pending...');
     var contacts = _getBLEContacts();
+    if (self.groups && typeof self.groups.miembros === 'function') self.groups.miembros().forEach(function(m) { self.groups.reenvia(m.nexoId); }); // F-84
     if (!contacts || contacts.length === 0) { console.log('[BLEInterface] No contactos'); return; }
     contacts.forEach(function(contact) {
       var nx = _normId(contact.nexoId || contact.deviceUUID);
@@ -194,6 +195,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var self = this;
     if (!nx) return;
     try { console.log('[AVIS] nx=' + String(nx).slice(0, 12) + ' motivo=' + (motivo || '?') + (retrasoMs ? ' en=' + retrasoMs : '')); } catch (e) {}
+    if (/^reintento_manual|^tirar/.test(motivo || '') && self.miembroDe(nx)) return self.groups.reenvia(nx, true); // F-84
     if (retrasoMs == null) return self._resendPendingMessages(nx); // los sitios que llamaban en el acto siguen igual (mismo turno)
     setTimeout(function() { try { self._resendPendingMessages(nx); } catch (e) { console.warn('[AVIS] ' + (motivo || '?') + ': ' + ((e && e.message) || e)); } }, retrasoMs);
   },
@@ -227,6 +229,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     var nxKey = _normId(nexoId);
     // S-7: su clave llegó por internet y espera «Aceptar y enviar»: sin vueltas hasta ese hecho (acceptNetKey / setContactVerified)
     if (_netHeld(_getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nxKey; }))) return;
+    if (self.groups && typeof self.groups.miembroDe === 'function' && self.groups.miembroDe(nxKey)) return self.groups.reenvia(nxKey); // F-84: no es contacto: solo lo del grupo
     if (contactoBorrado(self, nxKey)) return; // F-78: borrado: lo suyo espera a que se vuelva a agregar
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {

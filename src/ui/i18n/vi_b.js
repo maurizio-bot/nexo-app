@@ -787,4 +787,13 @@ export default {
   nav_titulo: "Giáng sinh vui vẻ và chúc mừng năm mới!",
   nav_texto: "Mong Nexbeat giúp bạn luôn gần gũi với những người bạn yêu thương nhất.",
   nav_ok: "Cảm ơn!",
+  ad_titulo: "Trang trí Giáng sinh",
+  ad_sub: "Danh bạ của bạn sẽ thấy nó trên ảnh của bạn. Nó tự biến mất vào ngày 7 tháng 1.",
+  ad_gorro: "Mũ",
+  ad_reno: "Tuần lộc",
+  ad_copos: "Bông tuyết",
+  ad_barba_v: "Râu xanh",
+  ad_barba_b: "Râu trắng",
+  ad_nada: "Không có",
+  ad_listo: "Xong",
 };

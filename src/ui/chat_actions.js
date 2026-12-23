@@ -7,6 +7,7 @@ import { photoForForward } from './avif.js'; // M2 (paquete multimedia): reenví
 import { ccOnAction } from './concierto.js'; // modo concierto (02-12): buscarse entre la gente dentro de un grupo
 import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistema
 import { applyAvatar, avatarQueryReceived, avatarBigRequested } from './avatar.js';
+import { adornoPedido, aplicarAdorno } from './adornos.js';
 import { groupPhotoBigRequested } from './group_photo_big.js';
 import { applyContactProfile } from './profile_share.js';
 import { psiOnAction } from './psi.js';
@@ -838,13 +839,14 @@ export function _rerenderEdited(cid, id) {
 export function _applyChatAction(senderId, act) {
   if (act && act.act === 'bh') { bigOnActH(senderId, act).catch(function() {}); return; } // F13a-2: h del .enc de un grande de tubería
   if (act && act.act === 'av') { applyAvatar(senderId, act); return; } // ronda 2765: foto de perfil (avatar.js)
+  if (act && act.act === 'ad') { aplicarAdorno(senderId, act); return; } // D-22: adorno de Navidad (adornos.js)
   if (act && act.act === 'e2e') { if (typeof window.NEXO_resyncOnAct === 'function') window.NEXO_resyncOnAct(senderId, act); return; } // 3067/3069: desatasco del cifrado (resync.js)
   if (act && act.act === 'wp') { applyChatWallpaper(senderId, act); return; } // ronda 2890: fondo de chat compartido (wallpaper.js)
   if (act && act.act === 'wpok') { onWallpaperAck(senderId, act); return; } // dueño 08-12: su teléfono confirma que tiene aplicado mi fondo
   if (act && act.act === 'st') { applyStatus(senderId, act); return; } // ronda 2799: Estado (Stream fase 1, estados.js)
   if (act && act.act === 'sl') { likeReceived(senderId, act); return; } // ronda 2906: «me gusta» a mi estado (estados.js fase 2)
   if (act && act.act === 'sc') { commentReceived(senderId, act); return; } // 3032: comentario a mi estado (solo lo veo yo)
-  if (act && act.act === 'sq') { statusQueryReceived(senderId, !!act.auto); if (act.av) avatarQueryReceived(senderId); return; } // 3138: auto (al agregar) con su propio freno
+  if (act && act.act === 'sq') { statusQueryReceived(senderId, !!act.auto); if (act.av) { avatarQueryReceived(senderId); adornoPedido(senderId); } return; } // 3138: auto (al agregar) con su propio freno
   if (act && act.act === 'avq') { avatarQueryReceived(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 3129: ¿mi foto que tiene está al día?   // 3032: me piden mis estados (deslizar para actualizar); 3095: y mi foto
   if (act && act.act === 'gavg') { groupPhotoBigRequested(senderId, act); return; } // 30-11: un miembro me pide la foto del grupo en grande
   if (act && act.act === 'avg') { avatarBigRequested(senderId, typeof act.h === 'string' ? act.h.substring(0, 20) : ''); return; } // 29-11: me piden mi foto de perfil en grande

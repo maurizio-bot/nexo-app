@@ -23,7 +23,7 @@ const WS = require('ws');
     torStart: (a) => { calls.push(['torStart', a]); return Promise.resolve({ starting: true }); },
     torStop: () => Promise.resolve({}),
     torConnect: (a) => {
-      calls.push(['torConnect', a.url || a.post || a.host]);
+      calls.push(['torConnect', a.url || a.post || a.host, a.datos]);
       if (a.post) return Promise.resolve({ status: 200 });
       const w = new WS(a.url); socks.set(a.ws, w);
       w.on('open', () => net._onTorWs({ ws: a.ws, ev: 'open' }));
@@ -73,6 +73,10 @@ const WS = require('ws');
   r.otro_lo_baja = got.length === 1;
   const got2 = await on.fetchEvents(U1, [ev.id], 3000);
   r.baja_por_tor = got2.length === 1;
+  // F-86: con «Usar Tor siempre», un Wi-Fi sin internet NO saca nada por los datos móviles directos (ni relés ni toque)
+  const nD = calls.length; on._onNetDatos(true, 'cell'); const wsD = on._newSocket(U1); await sleep(300);
+  r.datos_no_se_saltan_tor = !!wsD && !on._porDatos() && calls.slice(nD).every((c) => c[2] !== true) && calls.slice(nD).some((c) => c[1] === U1);
+  wsD.close(); on._onNetDatos(false, 'wifi');
   // toque por Tor
   const wf = on.wakeFetch();
   const res = typeof wf === 'function' ? await wf('https://nexo-wake.maurizioamistani.workers.dev', { body: '{"to":"x"}' }) : null;
@@ -84,7 +88,7 @@ const WS = require('ws');
   const n0 = calls.length;
   dem.setTor(true); await sleep(50);
   r.marcada_con_tor_en_marcha = calls.slice(n0).some((c) => c[0] === 'torStart' && c[1].always === true);
-  const ok = r.marcada_con_tor_en_marcha && r.apagado_directo && r.apagado_toque_normal && r.espera_sin_directo && r.pide_tor_always && r.por_tor_abre && r.por_tor_torconnect && r.publica_por_tor && r.otro_lo_baja && r.baja_por_tor && r.toque_por_tor;
+  const ok = r.datos_no_se_saltan_tor && r.marcada_con_tor_en_marcha && r.apagado_directo && r.apagado_toque_normal && r.espera_sin_directo && r.pide_tor_always && r.por_tor_abre && r.por_tor_torconnect && r.publica_por_tor && r.otro_lo_baja && r.baja_por_tor && r.toque_por_tor;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('TORSIEMPRE ' + JSON.stringify(r));
   socks.forEach((w) => { try { w.terminate(); } catch (e) {} });

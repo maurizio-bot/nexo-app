@@ -273,6 +273,21 @@ async function unitTrickle() {
     return waitFor(() => st(A) === 'active' && st(B) === 'active', 20000);
   }
   async function hangup() { A.win.bleInterface.calls.hangup(); await waitFor(() => !A.win.bleInterface.calls.call && !B.win.bleInterface.calls.call, 15000); await sleep(1500); }
+  // 0. (23-12) mientras suena, una oferta de conexión directa y sus candidatos no abren nada ni sacan ninguna señal; al contestar se atiende
+  { const cB = B.win.bleInterface.calls, cA = A.win.bleInterface.calls, salen = []; const s0 = cB._signal;
+    cB._signal = function (nx, op, o) { if (op === 'rtc') salen.push(o && o.t); return s0.apply(this, arguments); };
+    click(A.win, A.win.document.getElementById('nexo-video-btn')); await waitFor(() => st(B) === 'ringing', 30000);
+    let llega = 0; const on0 = cB.onSignal; cB.onSignal = function (f, o) { if (o && o.op === 'rtc') llega++; return on0.apply(this, arguments); };
+    const made = FAKE.made;
+    await cA._signal(idB, 'rtc', { t: 'offer', sdp: 'v=0 fake-offer antes', a: 'antes1', tr: 1 });
+    await cA._signal(idB, 'rtc', { t: 'cand', a: 'antes1', c: { candidate: 'candidate:1 1 udp 1 192.168.1.9 5000 typ host', sdpMid: '0', sdpMLineIndex: 0 } });
+    r.antes_llega_s = await waitFor(() => llega >= 2, 20000); await sleep(1500);
+    r.antes_nada_sale = st(B) === 'ringing' && FAKE.made === made && salen.length === 0;
+    click(B.win, B.win.document.querySelector('#nexo-call-screen .call-accept'));
+    r.antes_contesta = (await waitFor(() => st(A) === 'active' && st(B) === 'active', 20000)) !== null;
+    r.antes_se_atiende = (await waitFor(() => salen.includes('answer'), 5000)) !== null;
+    r.antes_directa_s = await waitFor(() => /^p2p:/.test(cA._link(idB) || '') && /^p2p:/.test(cB._link(idA) || ''), 30000);
+    cB._signal = s0; cB.onSignal = on0; await hangup(); }
   // 1. videollamada por internet: se abre la conexión DIRECTA y el vídeo va por ahí (antes: por relés sin vídeo)
   FAKE.candMs = 1500; // en la primera, la conexión abre antes de tener las direcciones (en el CI, con carga): su línea del registro sale a medias
   r.llamada1 = await videoCall();
@@ -361,7 +376,8 @@ async function unitTrickle() {
   A.win.bleInterface.net.state.tor = undefined;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const pasoOk = r.llamada2c !== null && r.paso_primero_directa && r.paso_abre_s !== null && r.paso_video >= 8 && r.paso_una_por_telefono && r.paso_se_devuelve && r.llamada2d !== null && r.paso_tope_sigue && r.paso_hora && r.paso_tor_no;
-  const ok = unitOk && pasoOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
+  const antesOk = r.antes_llega_s !== null && r.antes_nada_sale && r.antes_contesta && r.antes_se_atiende && r.antes_directa_s !== null;
+  const ok = unitOk && pasoOk && antesOk && r.por_internet_s !== null && r.llamada1 !== null && r.directa_s !== null && r.video_llega >= 10 && r.por_el_canal_directo >= 20 && r.diag_directo && r.cierra_al_colgar &&
     r.llamada2 !== null && r.sin_directa_aviso_s !== null && r.voz_por_reles >= 5 && r.sigue_activa && r.f76_candidatos && r.f76_no_junta && r.f76_prio && r.f76_tope && r.f76_presencia_no_cuenta && r.f76_imagen_ms === 1000 && r.f76_imagen_limitado_ms === 2000 && r.f76_rele_apartado_s !== null && r.f76_rechazos_4s <= 3 && r.f76_voz_sigue >= 5 &&
     r.f76_en_pausa_s !== null && r.f76_directa_en_pausa_s !== null && r.f76_seguian_en_pausa && r.f76_cand_llegan >= 2 && r.llamada3 !== null && r.tor_sin_directa && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
