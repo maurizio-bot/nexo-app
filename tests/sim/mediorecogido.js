@@ -156,8 +156,17 @@ function caso() {
     await otraClave();
     B.win.close(); nB.destroyActivity(); await sleep(1500);
     const n0 = (nB.bgInbox || []).length;
-    for (const t of textos) { sendText(A, t); await sleep(textos.length > 1 ? 400 : 0); }
-    const buz = await waitFor(() => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)).length >= textos.length, 60000 + textos.length * 1500);
+    const chats = () => (nB.bgInbox || []).slice(n0).filter((x) => /"type":"chat"/.test(x.c)), varios = textos.length > 2;
+    // Con varios, los dos primeros ✓✓ de B se pierden y A los repite: en el buzón hay más paquetes que mensajes. Los dos últimos se escriben ya con
+    // los repetidos dentro (F-116: pasaba solo con la máquina lenta, se contaban paquetes y el Bluetooth se cortaba con esos dos sin salir)
+    let pierde = varios ? 2 : 0; const da = nB._sendDeliveredAck;
+    nB._sendDeliveredAck = function (...a) { if (pierde > 0) { pierde--; return; } return da.apply(this, a); };
+    for (const [i, t] of textos.entries()) {
+      if (varios && i === textos.length - 2) r.K_repetidos_s = await waitFor(() => chats().length >= textos.length, 60000);
+      sendText(A, t); await sleep(varios && i < textos.length - 2 ? 400 : 0);
+    }
+    const ids = () => new Set(chats().map((x) => (/"msgId":"([^"]+)"/.exec(x.c) || [])[1])).size; // mensajes, no paquetes
+    const buz = await waitFor(() => ids() >= textos.length, 60000 + textos.length * 1500);
     radio.block(nA, nB);
     await reabre();
     const ret = await waitFor(() => B.win.bleInterface.heldCount(idA) >= Math.min(50, textos.length), 20000);
@@ -188,6 +197,7 @@ function caso() {
   if (CASO === 'K') {
   const ks = Array.from({ length: 53 }, (_, i) => 'retenida ' + i);
   r.K_retenidos = await retiene(...ks);
+  r.K_en_A = (await A.win.vaultLoadMessages(idB)).filter((m) => m._own && /^retenida/.test(m.content || '') && !/delivered|read/.test(m.status)).map((m) => m.content + ':' + m.status);
   r.K_buzon_vacio_s = await waitFor(() => (nB.bgInbox || []).length === 0, 30000);
   r.K_acepta = B.win.bleInterface.acceptContactKey(idA) === true;
   r.K_estan_s = await waitFor(estan(ks), 20000);
@@ -210,7 +220,7 @@ function caso() {
   const ok = Object.keys(r).filter((k) => /_s$/.test(k)).every((k) => r[k] !== null) && ({
     M: () => r.M_total > 1 && r.M_trozos === r.M_total && r.M_mitad_en_nativo && 'M_esta_s' in r,
     H: () => r.H_retenido && r.H_sigue_retenido === 1 && r.H_no_se_ve && r.H_acepta && r.H_veces === 1,
-    K: () => r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
+    K: () => r.K_repetidos_s !== null && r.K_retenidos && r.K_acepta && r.K_faltan.length === 0,
     F: () => r.F_retenido && r.F_acepta,
     L: () => r.L_retenido,
     J: () => r.J_retenido && r.J_rechaza && r.J_no_se_ve,

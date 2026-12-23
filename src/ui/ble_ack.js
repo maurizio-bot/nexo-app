@@ -927,7 +927,12 @@ export class BleAckSystem {
     };
     // v3.11.0: en sobre sellado para el destino si lo entiende (el puente no ve de quién es la confirmación)
     if (relay && this.ble && typeof this.ble._sealObj === 'function') {
-      this.ble._sealObj(obj.to, obj).then(function(o) { relay.sendRouted(o); back(o); }).catch(function() { relay.sendRouted(obj); back(obj); });
+      // F-120: vino por un enlace de paso: vuelve por él, sellada, sin buscar otra vez el camino
+      var paso = typeof relay.esPaso === 'function' && fallbackDeviceId && relay.esPaso(fallbackDeviceId) && !relay.nextHop(obj.to);
+      (paso ? this.ble._sealString(obj.to, JSON.stringify(obj), null).then(function(s) { return JSON.parse(s); }) : this.ble._sealObj(obj.to, obj)).then(function(o) {
+        if (paso && relay.pasoResponde(fallbackDeviceId, o, obj.msgId, function() { relay.sendRouted(o); })) return;
+        relay.sendRouted(o); back(o);
+      }).catch(function() { relay.sendRouted(obj); back(obj); });
       return;
     }
     if (relay) { relay.sendRouted(obj); back(obj); return; }

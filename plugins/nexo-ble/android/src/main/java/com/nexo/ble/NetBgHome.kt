@@ -318,7 +318,7 @@ object NetBgHome {
 
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
-    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys) }
+    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde) }
     fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
     fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste): Boolean { var ok = false; save(ctx) { val n = AvisoTexto.save(st, writer, a); ok = true; n }; return ok } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
@@ -386,7 +386,7 @@ object NetBgHome {
             outAdopted = true
             NetBgSaved.apply(bg, s) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
             // Las claves del ✓✓ también para el plugin si carga después en este proceso (la app las vuelve a dar al arrancar)
-            if (NexoBlePlugin.ackKeys.isEmpty()) NexoBlePlugin.ackKeys.putAll(s.ack)
+            if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); NexoBlePlugin.ackKeys.putAll(s.ack) }
             withoutApp = true
             wifiHold(app, true) // como la app en segundo plano (ronda 2785): la Wi-Fi despierta para que llegue lo del relé
             bg.start()
@@ -426,7 +426,7 @@ object NetBgHome {
     fun forget(ctx: Context) {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
-        NexoBlePlugin.ackKeys.clear()
+        NexoBlePlugin.ackKeys.clear(); SelloMarcas.desde.clear()
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear() // F-72

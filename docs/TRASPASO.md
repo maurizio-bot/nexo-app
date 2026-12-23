@@ -1,15 +1,17 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-o, releva 23-12 13:20 UTC, tope de contexto) · sucesora: S-23dic-p
-- Sin nada de S en CI. La que releve a S-23dic-p la abre COORDINACIÓN (tope de niveles de sesión): avisarle antes
-- 1.º LA PANTALLA DE MEDIR LA FIRMA, sola, rama nueva desde NEXOCHAT con src/fenix/firma_trazo.js (y firmatrazo.js) de claude/segm2-pregunta, sin nada de recuperación. Detalle: nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, «Decisiones (23-12…)». Solo números al diagnóstico; captura a coordinación ANTES de subir; rev/* normal, sin APK propia
-- 2.º SEG-M2 parte 3 en claude/segm2-pregunta @ f123a4d: motor de la firma hecho (fenix_firma.js), lecturas en frío arregladas. FALTA (mismo documento, últimos bloques): (c), pantallas 1 a 11 y 18 idiomas, capturas, NOVEDADES. fenixPuerta aún no sabe pedir la firma. No va a rev/* sin aviso: sale con la pregunta y la pantalla 12 DESPUÉS de medir
-- Cambios de guardianes («por mirar 2»): sin programar nada hasta el aviso de coordinación. Los guardianes los elige la app: ningún texto habla de elegirlos, cambiarlos o quitarlos
-- claude/seg-pin-guardar y claude/f32-medir son de B (F44-23dic, session_011rdCWWfiXJzXLDu74QE5R1). Después de SEG-M2 + SEG-N: F-90 + F-91 (docs/TANDAS.md)
-- V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí. Contenedor nuevo: npm ci en raíz y tests/sim. zona.js de una en una y en segundo plano. Prueba nueva: en ci.js o corren 0. fenix.js 999, fenix_rec.js 998 y net_link.js 997 líneas (tope 1000)
-## F = B y C en TANDAS (F44-23dic, 23-12 14:40 UTC, en el tope de contexto) · sucesora: F45-23dic
-- PUBLICADA y verde: APK 3730. claude/f84b-cerrada @ c6a2570da (F-84b + F-116 + F-117; lleva también claude/adjunto-dentro de A, que sale sola): verde en local, PARADA sin CI por el freno relanzar.js (fila F-84b); espera al dueño vía coordinación, no se toca el freno ni la prueba. Cuando salga: juntar NEXOCHAT y repasar NOVEDADES
-- PUBLICAR: el modo auto se lo negó a F44, y también pedírselo a coordinación. No se rodea: si te lo niega, se le pregunta al dueño
-- Su --cambio no terminó (cortado a los 30 min: 109 verdes, 1 roja, grandesreles3 G6 = T-GR3 de A; sola, verde, causa sin conocer). Con run_in_background, dale timeout de más de 30 min
-- SIGUIENTE (coordinación 14:56): F-89 en rama propia desde NEXOCHAT, sin mezclar la otra; F-118 (corta, ALTA si se reproduce; toca ble_outbox.js, que está en f84b-cerrada: después de ella) → F-107 + F-30, sin empezar… (docs/TANDAS.md). F-113: causas en su fila. F-98: falta EDC con F-40. F-115, corta, con F-85
-- Ojo: una sola zona.js a la vez por máquina, también entre worktrees; las pruebas de Kotlin que lanzan node necesitan `bash tests/sim/build.sh wip` y tests/sim/.deps. Commit de NEXOCHAT y su push, en dos órdenes separadas (el gancho). Una prueba nueva solo corre con su línea en ci.js. NetBg.kt 999 líneas, ble_relay.js 996 (tope 1000)
-- A: S-23dic-p session_011rdCWT8gPbEbFfG1aNnpMq. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. ciudad/caminata-*: de coordinación, no se toca
+## S = A en TANDAS (S-23dic-t, 23-12 20:00 UTC, tope de contexto) · sucesora: S-23dic-u
+- PUBLICADA: SEG-R 1+2+3 + T-GR3, APK 3740. SEG-R 9: claude/segr9-trozos @ b0d87d5, la sube F48 (session_011rdCWWibRE6QYAzahBa8nB) en claude/junta-f30-f84b; juntó f4889b8, b0d87d5 solo cambia selloaviso.js (si no entró, va en la siguiente). Roja en lo mío (selloaviso.js, TrozosBtTest, SelloMarcas, chat_stream.soloTiene) → raíz primero, y dárselo a F48. Al publicarse: fila SEG-R
+- SIGUIENTE (coordinación, 23-12): F-90 + F-91 (filas en COLA_F; detalle en nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md; captura a coordinación antes de publicar; lo que no se pueda esconder, a coordinación antes de programarlo) → F-97 + F-94 + F-95. SEG-R 8, 5 y 6, detrás. Rama desde origin/NEXOCHAT
+- VELOCIDAD (coordinación, 23-12): cada subida con al menos 3 tareas de A y B si ya están; una sola lectura en frío, y solo si toca mensajes, cifrado o permisos; roja + arreglo + --cambio y a la fila
+- S9 de selloaviso.js: F48 la vio roja una vez con carga; no se pudo repetir. Causa probable, no confirmada: plazo fijo de 500 ms, quitado. Si vuelve, mirar «info.s9»
+- SEG-M2 parte 3 (claude/segm2-pregunta) no va a rev/* hasta medir la firma. Guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
+- Kotlin: tras tocar un Plugin*.kt, `gradle --no-daemon --offline compileKotlin` en tests/kotlin-android (14 s; en tests/kotlin no se ve). En ~/.gradle/gradle.properties, org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; Maven da 429 a ratos: repetir. Partir siempre de origin/NEXOCHAT
+## F = B y C en TANDAS (F47-23dic, 23-12 19:15 UTC, tope de contexto) · sucesora: F48-23dic (abierta por coordinación)
+- PUBLICADA: F-89 + F-119, APK 3738. En CI, de A: SEG-R, rev/6f58730 (run 51412854254, empezó 18:57 UTC)
+- LISTA PARA SUBIR: claude/junta-f30-f84b @ d74f8b8ee = rev/6f58730 + F-84b (F-116, F-117) + firma-medir (de A) + F-30 + F-107. Falta, en orden: 1) que A publique 6f58730 y juntar NEXOCHAT; 2) en NOVEDADES.md cambiar «APK PENDIENTE_SEGR» por el número real; 3) firmamedir.js y firmatrazo.js; 4) --cambio (en segundo plano, timeout de 60 min); 5) `subir.js revisar`. Si 6f58730 sale roja, rehacer la junta desde NEXOCHAT
+- --cambio de la junta: NO terminado. Dio una roja real (e6b.js, wd_listo.js), arreglada y verde; se cortó ahí
+- relanzar.js: ajuste autorizado por el dueño, ya en NEXOCHAT (4465f062a). Si subir se niega otra vez, no se rodea: a coordinación
+- PUBLICAR: el modo auto se lo negó dos veces a F47. No se rodea; coordinación publicó 5182e55
+- SIGUIENTE: F-120 (ALTA, EDC) con ID de paso temporal: leer nexo-private auditorias/F-120_ID_de_paso_23-12.md antes de tocar nada. Después F-118, F-121, F-122 y TANDAS
+- Ojo: una zona.js a la vez; commit y push a NEXOCHAT en órdenes separadas; sin send_later en sesiones de nivel 8
+- A: S-23dic-t session_011rdCWVANthTTrLdkEHAm4a. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. ciudad/caminata-*: no se toca

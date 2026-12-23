@@ -171,12 +171,12 @@ internal fun NexoBlePlugin.wakeTouchToApp() {
 private fun NexoBlePlugin.sealOk(json: String, info: BgInbox.Info): Boolean {
     if (info.from.isEmpty() || (info.kind != BgInbox.Kind.MESSAGE && info.kind != BgInbox.Kind.NOTIFY_ONLY)) return true
     val me = nexoAdvertisingId ?: return true
-    return BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } != false
+    return BgInbox.sealCheck(json, me, SelloMarcas.de(info.from)) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } != false
 }
 // F-37: para guardar trozos sin la app, el sello tiene que cuadrar de verdad (sin clave no basta)
 private fun NexoBlePlugin.sealGood(json: String, info: BgInbox.Info): Boolean {
     val me = nexoAdvertisingId ?: return false
-    return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
+    return info.kind == BgInbox.Kind.NOTIFY_ONLY && BgInbox.sealCheck(json, me, SelloMarcas.de(info.from)) { f -> ackKeys[info.from]?.let { k -> ackTag(k, f) } } == true
 }
 
 // Lo que llega con la app cerrada: al buzón, confirmación de entrega y notificación (ver BgInbox)
@@ -654,15 +654,17 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
     try {
         val arr = call.getArray("keys")
         ackKeys.clear()
+        val desde = HashMap<String, Long>()
         if (arr != null) for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val nx = o.getString("nx").lowercase()
             val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
-            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) ackKeys[nx] = key
+            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) { o.optLong("d").let { if (it > 0L) { desde[nx] = it; SelloMarcas.desde[nx] = it } }; ackKeys[nx] = key }
         }
+        SelloMarcas.desde.keys.retainAll(desde.keys)
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
-        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys))
+        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde)
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))

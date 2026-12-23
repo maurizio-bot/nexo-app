@@ -161,6 +161,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             return inbox.addTrozos(devices[link]?.address ?: links.addressOf(link) ?: link, from, trozos)
         }
         override fun saved(msgId: String, from: String): List<String> = inbox.trozosDe(msgId, from)
+        override fun intact(msgId: String, from: String, marca: String, n: Int): Boolean = inbox.integro(msgId, from, marca, n, me) { ackSign(from, it) }
         override fun fits(from: String, msgId: String, marca: String, suyo: Long, total: Long): Boolean = inbox.cabe(from, msgId, marca, suyo, total)
         override fun later(ms: Long, f: () -> Unit) { handler.postDelayed({ if (attending) try { f() } catch (e: Throwable) { } }, ms) }
         override fun notify(info: BgInbox.Info, only: Boolean) {
@@ -179,6 +180,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como
         // sello malo; antes un error salía como «sin clave» y el mensaje entraba sin comprobar)
         override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
+        override fun selloDesde(from: String): Long = SelloMarcas.de(from)
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)

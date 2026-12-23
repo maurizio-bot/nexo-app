@@ -14,28 +14,53 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
-- Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
+- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
+- Con la app cerrada, un mensaje que aún no puede salir para una persona ya no detiene los de las demás.
 </es-419>
 <it-IT>
-- In mezzo a tantissima gente con Nexbeat, il tuo telefono se ne accorge da solo e regola il segnale Bluetooth perché vi vediate meglio; quando esci, torna normale.
-- Quando il tuo telefono porta messaggi di altri, i testi passano prima di foto e file.
+- Se tu e il tuo contatto siete fuori portata, il messaggio arriva passando per altri telefoni vicini con Nexbeat, anche se non li conosci. Nessuno può leggerlo.
+- Con l'app chiusa, un messaggio che non può ancora partire per una persona non blocca più quelli per le altre.
 </it-IT>
 <en-US>
-- In a big crowd of Nexbeat users, your phone notices on its own and adjusts its Bluetooth signal so everyone can find each other better; when you leave, it goes back to normal.
-- When your phone carries messages for others, texts go before photos and files.
+- If you and your contact are out of range, the message gets there through other nearby phones with Nexbeat, even if you don't know them. None of them can read it.
+- With the app closed, a message that can't go out yet to one person no longer holds up the ones for others.
 </en-US>
 <pt-BR>
-- No meio de muita gente com Nexbeat, seu celular percebe sozinho e ajusta o sinal de Bluetooth para que todos se vejam melhor; ao sair, volta ao normal.
-- Quando seu celular leva mensagens de outros, os textos passam antes das fotos e dos arquivos.
+- Se você e seu contato estão fora de alcance, a mensagem chega passando por outros telefones próximos com Nexbeat, mesmo que você não os conheça. Nenhum pode lê-la.
+- Com o app fechado, uma mensagem que ainda não pode sair para uma pessoa não segura mais as das outras.
 </pt-BR>
 <fr-FR>
-- Au milieu d'une foule avec Nexbeat, votre téléphone le remarque seul et règle son signal Bluetooth pour que chacun se voie mieux ; en sortant, il redevient normal.
-- Quand votre téléphone transporte des messages pour d'autres, les textes passent avant les photos et les fichiers.
+- Si votre contact est hors de portée, le message arrive en passant par d'autres téléphones proches avec Nexbeat, même inconnus. Aucun ne peut le lire.
+- App fermée, un message qui ne peut pas encore partir pour une personne ne bloque plus ceux des autres.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK PENDIENTE_7992fe1 (23-12-2026)
+- Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
+- En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
+- En Ajustes → Diagnóstico y ayuda: prueba técnica para medir tu firma con el dedo. Solo se envían números.
+- Más seguridad al recibir fotos y textos largos con la app cerrada.
+
+### APK 3740 (23-12-2026)
+- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
+- Un comentario muy largo en una foto ya no se pierde.
+- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
+
+### APK 3738 (23-12-2026)
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
+- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
+
+### APK 3736 (23-12-2026)
+- Mejoras de seguridad en los mensajes y los miembros de los grupos.
+
+### APK 3733 (23-12-2026)
+- Mejoras de seguridad al recibir mensajes y fotos.
+
+### APK 3730 (23-12-2026)
+- Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
+- Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
 
 ### APK 3728 (23-12-2026)
 - Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio a los de otros.

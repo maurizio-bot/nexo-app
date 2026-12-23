@@ -82,7 +82,7 @@ async function pumpOutbox(native, opts) {
       if (oks.some((x, i) => x && enP(van[i]))) { k.ok = true; r.trozos++; }
     }
     if ((item.chunks || []).some((k) => !k.ok)) { r.a_medias.push(item.id); continue; } // el aviso no sale sin todos sus trozos
-    const ev = await sealedEvent(String(cfg.me).toLowerCase(), c, item, out.f);
+    const ev = await sealedEvent(String(cfg.me).toLowerCase(), c, item, c.gm ? '' : out.f); // F-84b: a un miembro que no es contacto no se le da mi token del toque
     if (ev.content.length > 60000) { r.sin_rele.push(item.id); continue; }
     const oks = await Promise.all((cfg.relays || []).map((u) => publish(u, ev)));
     (oks.some(Boolean) ? r.publicados : r.sin_rele).push(item.id);

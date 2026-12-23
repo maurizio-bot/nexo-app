@@ -374,6 +374,7 @@ function _decompressRanges(str, max) {
 // lanza. ack = BleAckSystem (para saber el contacto de una dirección); o = { ej, id, de, a, causa, tipo, st (el envío), nx, desde }.
 // Causas cortas de quien llama a upgradeLinks (su `why` es texto del registro)
 var CAMB_WHY = { 'Wi-Fi comprobado': 'subida:wl_listo', 'en línea por internet': 'subida:net_listo', 'calidad buena otra vez': 'subida:calidad_buena', 'repaso': 'subida:repaso' }; // i18n-ok: registro
+export var _LOCALES = ['blobPtr', 'ptr', 'fullRef', 'lazyRef', 'thumbOnly', 'cita']; // datos de un adjunto que son de este teléfono
 export function _causaSubida(why) { return CAMB_WHY[why || 'repaso'] || 'subida:?'; }
 export function _notaCamb(ack, o) {
   try {

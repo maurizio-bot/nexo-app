@@ -19,6 +19,7 @@
  * v1.4 (ronda 2756): archivos grandes (big_file.js): 'wq' con big:1; el receptor abre el socket con un token (va en
  *       las credenciales cifradas) y lo recibido va a disco (BigFile.kt), no a la app; el emisor manda desde el disco.
  */
+import { conTurno, cruce, cede, alAcabar } from './turno_cruce.js'; // F-89
 import { _deQuien } from '../core/id_autor.js';
 import { e2eMyPublicKey } from '../vault/e2e_crypto.js';
 import { e2eAnyEncrypted, e2eSealControl, e2eOpenControl, e2ePeerC1 } from '../vault/e2e_proto.js'; // S2: credenciales en C1
@@ -27,6 +28,7 @@ import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
 import { bigOfertaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js';
 import { bigPipeArgs } from './big_pipe.js'; // F13a-2: tubería por Wi-Fi Direct, de la meta E2E sellada // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
+import { WdListo } from './wd_listo.js'; // F-30: el grupo preparado al abrir el chat
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -72,6 +74,7 @@ var WIFI_OFF_RE = /wi-?fi apagado/i;
 // 04-12 (auditoría de Wi-Fi Direct): el otro dijo «ocupado» = está recibiendo otra cosa por Wi-Fi Direct; no es un fallo del camino.
 // Antes contaba como fallo y dejaba al contacto 10 MIN sin Wi-Fi Direct (en el vagón, dos archivos seguidos = el 2.º y todo lo de esos
 // 10 min por Bluetooth). Ahora solo una pausa corta, lo que suele durar su transferencia.
+var WD_TURNO = { cedido: 'WD_CEDIDO', ocupado: 'WD_BUSY', parOcupado: 'WDP_BUSY', bpms: 2000 }; // F-89 (turno_cruce.js)
 var PEER_BUSY_PAUSE_MS = 30000;
 var PEER_BUSY_RE = /el otro no puede \(ocupado\)/i;
 // 06-12 (auditoría, hallazgos 7 y 11): CÓDIGOS estables en vez de leer el texto en español (que viaja entre teléfonos y puede cambiar o
@@ -127,7 +130,7 @@ function _crece(base, n, f) { return Math.min(CASTIGO_MAX_MS, base * Math.pow(f,
 export function wdCastigoMs(code, n) {
   n = n > 0 ? n : 1;
   switch (code) {
-    case 'WD_NO_KEY': case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': return 0; // no es un fallo de Wi-Fi Direct
+    case 'WD_NO_KEY': case 'WD_WIFI_OFF': case 'WDP_WIFI_OFF': case 'WDP_HAVE': case 'WD_BUSY': case 'WD_CEDIDO': return 0; // no es un fallo de Wi-Fi Direct
     case 'WDP_BUSY': return PEER_BUSY_PAUSE_MS;                                      // el otro está recibiendo otra cosa: pausa corta
     case 'WD_NO_CREDS': return _crece(60000, n, 3);                                 // F-31: aceptó y el grupo no llegó: castiga desde la 1.ª
     case 'WD_NO_ACK': case 'WD_NO_ANSWER': return n === 1 ? 0 : _crece(60000, n - 1, 3);               // un acuse perdido no castiga; repetido, sí
@@ -195,6 +198,9 @@ function _avisoKind(e) {
   return ({ WD_PERM: 'perm', WDP_PERM: 'perm', WD_UNSUPPORTED: 'nosoporta', WDP_UNSUPPORTED: 'nosoporta', WD_GROUP: 'grupo', WD_HOST_TIMEOUT: 'grupo', WDP_GROUP: 'grupo',
     WD_CONNECT: 'union', WD_TIMEOUT: 'union', WD_SEND: 'corte', WD_SEND_STUCK: 'corte' })[c] || ''; // el del Wi-Fi apagado ya lo da _wifiOffNote
 }
+// F-107: ¿en qué canal estaban el grupo (g, MHz; 0 = no se montó o no se sabe) y el Wi-Fi normal (ap)? Solo en lo que puede ser cosa del canal
+var CANAL_RE = /^(WD_NO_CREDS|WD_TIMEOUT|WD_CONNECT|WD_SEND|WD_SEND_STUCK|WD_GROUP|WD_HOST_TIMEOUT|WDP_GROUP|WDP_HOST_TIMEOUT)$/;
+function _conCanal(o, wd, g, e) { var ap = wd.status && wd.status.apMhz; if (typeof ap === 'number' && (!e || CANAL_RE.test(wdCodigo(e)))) { o.g = g > 0 ? g : 0; o.ap = ap; } return o; }
 function _wdCause(e) {
   var code = e && e.code, m = String((e && e.message) || e || ''), c = wdCodigo(e);
   if (c === 'WDP_BUSY') return 'el otro estaba ocupado';
@@ -242,7 +248,8 @@ export class WifiDirect {
     this._asked = false;
     this._listener = null;
     this.peerWifiOff = new Map(); // 01-12: nexoId → hasta cuándo se da por APAGADO su Wi-Fi (lo dijo: kx «wo», aviso «ws» o un «no» por Wi-Fi apagado)
-    this.wdReady = new Map();    // paso 2: nexoId → hasta cuándo el grupo WD está «preparado» (lo marca el nativo; hoy vacío)
+    this.wdReady = new Map();    // paso 2: nexoId → hasta cuándo ÉL tiene su grupo preparado para mí (lo dice con «ws» rd)
+    this.listo = new WdListo(this);
   }
 
   init() {
@@ -485,7 +492,7 @@ export class WifiDirect {
   // ¿Wi-Fi Direct para este archivo, antes que el Bluetooth de este enlace? Aquí solo se ve si SE PUEDE (soportado, libre, él lo tiene, sin
   // castigo, Bluetooth directo vivo, su Wi-Fi no apagado); si va ANTES que el Bluetooth lo decide elegir() (F5, 07-12: wdContraBt):
   // umbral dinámico (política de caminos, dueño 04-11): WD vale la pena para archivos MEDIANOS cuando el grupo ya está PREPARADO
-  // (warm — paso NATIVO siguiente; hoy _isWdReady es false) o el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo: un
+  // (wd_listo.js) o el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo: un
   // mediano son MINUTOS; diagnóstico del dueño 05-11); con el mínimo normal, no si el montaje medido hoy pesa más que el archivo (01-12).
   // Si WD falla, `_sendFileBest` cae a Bluetooth igual (nunca se pierde). Interruptor NEXO_WD_TINY para apagar el atajo del MTU mínimo.
   eligible(deviceId, bytes) {
@@ -514,9 +521,8 @@ export class WifiDirect {
     return ru.wdBt || { use: false, chico: true, por: 'sin dato' };
   }
 
-  // ----- Paso 2 (política de caminos): preparar WD por adelantado cuando hay Bluetooth, para que el 1er envío no pague el
-  // montaje de ~5 s. El estado «preparado» lo marcará la parte NATIVA (mantener el grupo caliente) cuando exista; acá van
-  // la LÓGICA (pura, para la prueba) y el estado, listos. Hasta que el nativo llame _setWdReady, nada cambia de conducta. -----
+  // ----- Paso 2 (política de caminos): Wi-Fi Direct preparado antes del 1er envío, para no pagar el montaje. Quién lo pide y quién lo
+  // monta: wd_listo.js (F-30); aquí, hasta cuándo vale. -----
   _isWdReady(nx) { nx = _nid(nx); var u = this.wdReady.get(nx) || 0; if (u && u < Date.now()) { this.wdReady.delete(nx); return false; } return u > 0; }
   _setWdReady(nx, ttlMs) { nx = _nid(nx); if (nx) this.wdReady.set(nx, Date.now() + (ttlMs || WD_READY_TTL_MS)); }
   _dropWdReady(nx) { nx = _nid(nx); if (nx && this.wdReady) this.wdReady.delete(nx); }
@@ -566,7 +572,8 @@ export class WifiDirect {
     if (t && !(t.dir === dir && t.id === id)) return false;
     var nuevo = !t;
     this.turno = { dir: dir, id: id, at: Date.now(), nx: _nid(nx) };
-    if (nuevo) _avisoCamino();
+    if (nuevo) { this.listo.gasta(dir, nx); _avisoCamino(); }
+    if (dir === 'in' && this._alEntrar) this._alEntrar(); // F-89
     return true;
   }
   // F-9: ¿hay ahora una transferencia por Wi-Fi Direct con nx? (solo para el símbolo; no decide caminos)
@@ -575,7 +582,7 @@ export class WifiDirect {
   _soltar(dir, id) {
     var t = this.turno;
     if (!t || t.dir !== dir || t.id !== id) return false;
-    this.turno = null;
+    this.turno = null; this.listo.suelta();
     _avisoCamino();
     if (!this.incoming.size) { var l = this._libres; this._libres = []; l.forEach(function(f) { try { f(); } catch (e) {} }); }
     return true;
@@ -595,32 +602,42 @@ export class WifiDirect {
   // opts (puente a internet, parte 4: gw_link.js): { offerMs: espera corta a que el otro monte el grupo, gw: 1 (el
   // fallo lo lleva el puente: sin castigo de 10 min con un contacto), nx: con quién (puede no ser contacto) }
   send(deviceId, fileId, data, meta, opts) {
+    var self = this;
+    return conTurno(self, fileId, Object.assign({ deviceId: deviceId }, WD_TURNO), function(tr, callado) { return self._sendUna(deviceId, fileId, data, meta, opts, tr, callado); });
+  }
+  // F-89: la oferta del otro se cruzó con la nuestra y va primero la suya (turno_cruce.js); null = ocupado de verdad
+  _cruce(deviceId, from, tr) { return cruce(this, deviceId, from, this.ble.localNexoId, tr); }
+  _miTurno(id) { var t = this.turno; if (!t || t.dir !== 'out' || t.id !== id) throw _err('cedo el turno', 'WD_CEDIDO'); return t; } // i18n-ok: registro
+  _sendUna(deviceId, fileId, data, meta, opts, tr, callado) {
     var self = this, o = opts || {};
     var peer = o.nx || self._nexoOf(deviceId);
     if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
     if (!self._tomar('out', fileId, peer)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY')); // 06-12 (hallazgo 10): antes, sin mirar
-    var hosted = false;
+    self.turno.tr = !!tr; self.turno.gw = !!o.gw;
+    var hosted = false, gMhz = 0;
     var t0 = Date.now();
     var pw = _wdPowerStart();
-    _noteWd('try', { dir: 'out' });
+    if (!tr) _noteWd('try', { dir: 'out' });
     return self._ensurePermission().then(function(ok) {
       if (!ok) throw _err('sin permiso de Wi-Fi Direct', 'WD_PERM');
       return self._refreshStatus();
     }).then(function(ws) {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
+      var turno = self._miTurno(fileId);
       return new Promise(function(resolve, reject) {
         var st = { reject: reject, deviceId: deviceId };
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, o.offerMs || OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, o.offerMs);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
+        st.ceder = function(sinOferta) { clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
         st.onCreds = function(c) {
-          clearTimeout(offerTimer);
+          clearTimeout(offerTimer); turno.fija = true; st.ceder = null;
           var tCreds = Date.now();
           st.onDone = function() {}; // 'wf' llega después; la entrega ya la confirmó el socket
           self._openCreds(c, deviceId, peer, fileId).then(function(cr) {
             console.log('[WIFI-DIRECT] Enviando ' + fileId + ' (' + Math.round(data.length / 1024) + ' KB) a ' + peer);
             // Tope: unirse al grupo (~20 s) + el contenido a WD_BACKSTOP_BPMS + lo que el otro tarda en descifrarlo antes de confirmar (T-E1)
-            var sendTimer = null;
+            var sendTimer = null; gMhz = cr.f;
             return Promise.race([
               _plugin().wifiDirectSend({ ssid: cr.s, passphrase: cr.p, port: cr.o, transferId: fileId, data: data, token: typeof cr.t === 'string' ? cr.t : '', jsTs: Date.now() }),
               new Promise(function(res, rej) { sendTimer = setTimeout(function() { rej(_err('envío sin terminar', 'WD_SEND_STUCK')); }, 30000 + WD_ACK_WAIT_MS + Math.round(data.length / WD_BACKSTOP_BPMS)); })
@@ -634,7 +651,7 @@ export class WifiDirect {
             if (res && res.joinMs >= 0) _noteWd('join', { ms: res.joinMs });
             if (res && res.xferMs > 0) _noteWd('xfer', { bytes: data.length, ms: res.xferMs });
             if (res && typeof res.apStart === 'number') _noteWd('ap', { before: res.apStart, after: res.apJoined });
-            _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
+            if (!self.listo.conListo) _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
             self.out.delete(fileId);
             resolve();
           }).catch(function(e) { self.out.delete(fileId); reject(e); });
@@ -642,20 +659,22 @@ export class WifiDirect {
         self.out.set(fileId, st);
         var wire = Object.assign({}, meta);
         if (wire.xs) { delete wire.caption; delete wire.once; } delete wire.rp; // 4A (23-11): con el sello (xs), el comentario y «ver una vez» no van en claro en la oferta
+        turno.ofrecida = true;
         hosted = true;   // desde aquí el otro puede estar montando (o tener montado) el grupo para esto
-        self._ctl(deviceId, { type: 'wq', id: fileId, size: data.length, meta: wire, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: data.length, meta: wire, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
       });
     }).then(function() {
       self._soltar('out', fileId);
       self._noteOk(peer);
-      _noteWd('ok', { dir: 'out', act: Date.now() - t0 });
+      _noteWd('ok', _conCanal({ dir: 'out', act: Date.now() - t0 }, self, gMhz));
       _wdPowerEnd(pw, 'envío ' + fileId, true);
       console.log('[WIFI-DIRECT] ' + fileId + ' entregado en ' + Math.round((Date.now() - t0) / 100) / 10 + ' s');
       try { if (typeof window.NEXO_noteSpeed === 'function') window.NEXO_noteSpeed('wifi-direct', 'out', Math.round(String(data || '').length * 3 / 4), Date.now() - t0, peer || deviceId); } catch (e) {} // 3081; M4b: y con ESE contacto
     }, function(e) {
       self._soltar('out', fileId);
       if (hosted) self._cancelPeer(deviceId, fileId);
-      _noteWd('fail', { dir: 'out', cause: _wdCause(e), act: Date.now() - t0 });
+      if (callado(e)) { _wdPowerEnd(pw, 'turno ' + fileId, false); console.log('[WIFI-DIRECT] ' + fileId + ': ' + (e.code === 'WD_CEDIDO' ? 'el otro ofreció uno a la vez y va primero el suyo; luego sale este' : 'el otro aún cierra lo anterior; se le vuelve a ofrecer')); throw e; } // i18n-ok: registro (F-89: no es un fallo)
+      _noteWd('fail', _conCanal({ dir: 'out', cause: _wdCause(e), act: Date.now() - t0 }, self, gMhz, e));
       _wdPowerEnd(pw, 'envío ' + fileId, false);
       console.warn('[WIFI-DIRECT] ' + fileId + ': ' + (e && e.message) + ' → por Bluetooth');
       // 3013: Wi-Fi apagado (aquí, o lo dijo el otro, o lo dijo Android al unirse) no es un fallo de Wi-Fi Direct: sin castigo
@@ -667,47 +686,55 @@ export class WifiDirect {
 
   // Archivo grande ya cifrado en disco (big_file.js): misma negociación; el contenido va de disco a disco
   sendBig(deviceId, fileId, size, grp) { // grp (F-7a): de un grupo, sin ms:1 (su oferta no va sellada en el 1-a-1)
+    var self = this;
+    return conTurno(self, fileId, Object.assign({ deviceId: deviceId }, WD_TURNO), function(tr, callado) { return self._sendBigUna(deviceId, fileId, size, grp, tr, callado); });
+  }
+  _sendBigUna(deviceId, fileId, size, grp, tr, callado) {
     var self = this, peer = self._nexoOf(deviceId);
     if (!(self.ble && self.ble.ackSystem && self.ble.ackSystem._peerKey(deviceId, _nid(peer)))) return Promise.reject(_err('sin clave guardada de ' + _nid(peer), 'WD_NO_KEY')); // i18n-ok // S16 c1: sin clave del par no se ofrece (el 'wa' no valdría): sigue por el siguiente camino al instante, sin pagar la oferta
     if (!self._tomar('out', fileId, peer)) return Promise.reject(_err('Wi-Fi Direct ocupado', 'WD_BUSY'));
-    var hosted = false;
+    self.turno.tr = !!tr;
+    var hosted = false, gMhz = 0;
     var t0 = Date.now();
     var pw = _wdPowerStart();
-    _noteWd('try', { dir: 'out' });
+    if (!tr) _noteWd('try', { dir: 'out' });
     return self._ensurePermission().then(function(ok) {
       if (!ok) throw _err('sin permiso de Wi-Fi Direct', 'WD_PERM');
       return self._refreshStatus();
     }).then(function(ws) {
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado en este teléfono', 'WD_WIFI_OFF', { wifiOff: 'me' });
+      var turno = self._miTurno(fileId);
       return new Promise(function(resolve, reject) {
         var st = { deviceId: deviceId };
         var offerTimer = setTimeout(function() { self.out.delete(fileId); reject(_sinCreds(st)); }, OFFER_TIMEOUT_MS);
         self._ackWait(st, fileId, offerTimer, reject, 0);
         st.onNo = function(why, code) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); var eNo = self._peerNo(why, code, deviceId); reject(eNo); };
+        st.ceder = function(sinOferta) { clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('cedo el turno', 'WD_CEDIDO', { sinOferta: sinOferta })); }; // i18n-ok: registro
         st.onCreds = function(c) {
-          clearTimeout(offerTimer);
+          clearTimeout(offerTimer); turno.fija = true; st.ceder = null;
           var tCreds = Date.now();
           st.onDone = function() {};
           self._openCreds(c, deviceId, peer, fileId).then(function(cr) {
-            if (!cr.t) throw new Error('sin token');
+            if (!cr.t) throw new Error('sin token'); gMhz = cr.f;
             return _plugin().wifiDirectSend({ ssid: cr.s, passphrase: cr.p, port: cr.o, transferId: fileId, bigToken: cr.t, jsTs: Date.now() });
           }).then(function(res) {
             // 3258: lo mismo que en send(): unirse, velocidad pura, Wi-Fi normal, «conexión lista»
             if (res && res.joinMs >= 0) _noteWd('join', { ms: res.joinMs });
             if (res && res.xferMs > 0 && res.bytes > 0) _noteWd('xfer', { bytes: res.bytes, ms: res.xferMs });
             if (res && typeof res.apStart === 'number') _noteWd('ap', { before: res.apStart, after: res.apJoined });
-            _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
+            if (!self.listo.conListo) _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
             self.out.delete(fileId); resolve(res);
           }, function(e) { self.out.delete(fileId); reject(e); });
         };
         self.out.set(fileId, st);
-        hosted = true;
-        self._ctl(deviceId, { type: 'wq', id: fileId, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        turno.ofrecida = true; hosted = true;
+        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
       });
-    }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', { dir: 'out', act: Date.now() - t0 }); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
+    }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', _conCanal({ dir: 'out', act: Date.now() - t0 }, self, gMhz)); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
       self._soltar('out', fileId);
       if (hosted) self._cancelPeer(deviceId, fileId);
-      _noteWd('fail', { dir: 'out', cause: _wdCause(e), act: Date.now() - t0 });
+      if (callado(e)) { _wdPowerEnd(pw, 'turno ' + fileId, false); console.log('[WIFI-DIRECT] ' + fileId + ': ' + (e.code === 'WD_CEDIDO' ? 'el otro ofreció uno a la vez y va primero el suyo; luego sale este' : 'el otro aún cierra lo anterior; se le vuelve a ofrecer')); throw e; } // i18n-ok: registro (F-89: no es un fallo)
+      _noteWd('fail', _conCanal({ dir: 'out', cause: _wdCause(e), act: Date.now() - t0 }, self, gMhz, e));
       _wdPowerEnd(pw, 'envío grande ' + fileId, false);
       console.warn('[WIFI-DIRECT] Archivo grande ' + fileId + ': ' + (e && e.message));
       // Cortado a mitad (WD_SEND: se alejó, se apagó…): Wi-Fi Direct sí funciona con él; se puede reintentar ya
@@ -725,8 +752,8 @@ export class WifiDirect {
     if (!this.incoming.delete(id)) return;
     this._soltar('in', id);
     if (inc) _wdPowerEnd(inc.pw, 'recepción grande ' + id, !(ok === false || error));
-    if (ok === false || error) _noteWd('fail', { dir: 'in', cause: _wdCause({ message: error }), act: Date.now() - ((inc && inc.ts) || Date.now()) });
-    else _noteWd('ok', { dir: 'in', act: Date.now() - ((inc && inc.ts) || Date.now()) });
+    if (ok === false || error) _noteWd('fail', _conCanal({ dir: 'in', cause: _wdCause({ message: error }), act: Date.now() - ((inc && inc.ts) || Date.now()) }, this, inc && inc.g));
+    else _noteWd('ok', _conCanal({ dir: 'in', act: Date.now() - ((inc && inc.ts) || Date.now()) }, this, inc && inc.g));
   }
 
   // Paquetes de control (llegan por Bluetooth). true si era de Wi-Fi Direct.
@@ -734,14 +761,14 @@ export class WifiDirect {
     var self = this;
     if (!p || !/^w[qanfxsk]$/.test(p.type || '')) return false;
     // 01-12: «mi Wi-Fi se encendió / apagó» (de quien está al otro lado de ESTE enlace)
-    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); return true; }
+    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); self.listo.recibe(p, deviceId, self._nexoOf(deviceId)); return true; }
     var id = String(p.id || '');
     if (!id) return true;
     var st = self.out.get(id);
     if (/^w[anfk]$/.test(p.type) && st && !self._sameLink(st.deviceId, deviceId)) { console.warn('[WIFI-DIRECT] ' + id + ': respuesta por otro enlace: ignorada'); return true; }
     if (p.type === 'wk') { if (st) st.acked = true; return true; }
     if (p.type === 'wa') { if (st) st.acked = true; if (st && st.onCreds) st.onCreds(p.c); return true; }
-    if (p.type === 'wn') { if (st) st.acked = true; if (st && st.onNo) st.onNo(p.why, p.code); return true; }
+    if (p.type === 'wn') { if (st) st.acked = true; if (p.tu === 1 && st && st.ceder && self.turno && self.turno.id === id) cede(self, true); else if (st && st.onNo) st.onNo(p.why, p.code); return true; } // F-89: tu = «voy yo primero»
     if (p.type === 'wf') { if (st && st.onDone) st.onDone(); return true; }
     if (p.type === 'wx') { self._onCancel(id, deviceId); return true; }
     // 'wq': nos ofrecen un archivo
@@ -753,7 +780,10 @@ export class WifiDirect {
     // 06-12 (hallazgo 1): una oferta llegada por Wi-Fi local o internet no tiene enlace directo: no se monta un grupo para quien puede estar lejos
     if (self._notDirect(deviceId)) { refuse('sin enlace directo', 'WDP_NO_DIRECT'); return true; }
     if (!self.supported()) { refuse('no soportado', 'WDP_UNSUPPORTED'); return true; }
-    if (self.busy || self.incoming.size) { refuse('ocupado', 'WDP_BUSY'); return true; }
+    var cr0 = self.busy && !(p.meta && p.meta.gw) ? self._cruce(deviceId, from, p.tr === 1) : null; // F-89: ofertas cruzadas entre los mismos dos
+    if (cr0 === 'acaba') { alAcabar(self, p, deviceId); return true; }
+    if (cr0 === 'espera') { self._ctl(deviceId, { type: 'wn', id: id, why: 'ocupado', code: 'WDP_BUSY', tu: 1 }).catch(function() {}); return true; }
+    if ((self.busy && !cr0) || self.incoming.size) { refuse('ocupado', 'WDP_BUSY'); return true; }
     var big = p.big === 1 && self.ble.bigFiles;
     if (!(p.size > 0) || p.size > (big ? 1.1 * 1024 * 1024 * 1024 : WD_MAX_BYTES)) { refuse('tamaño', 'WDP_SIZE'); return true; }
     // Clave para cifrar las credenciales: la guardada del contacto o, si aún no es contacto, la que trae la
@@ -779,7 +809,9 @@ export class WifiDirect {
       var bq = self.ble.bigFiles.saved && (self.ble.bigFiles.saved['~q'] = (self.ble.bigFiles.saved['~q'] && typeof self.ble.bigFiles.saved['~q'] === 'object') ? self.ble.bigFiles.saved['~q'] : {});
       if (bq && !bigCuotaOk(bq, from, id, p.size, Date.now())) { refuse('cuota', 'WDP_QUOTA'); return true; }
     }
+    if (cr0 === 'cedo') cede(self);
     if (!self._tomar('in', id, from)) { refuse('ocupado', 'WDP_BUSY'); return true; }
+    self.turno.bytes = p.size;
     self._ctl(deviceId, { type: 'wk', id: id }).catch(function() {}); // 01-12: «recibida, montando»: quien ofrece deja de esperar a ciegas
     var host = self._hosting = { id: id, deviceId: deviceId };   // por si llega su «cancelar» mientras se monta el grupo
     var tH = Date.now();
@@ -795,7 +827,7 @@ export class WifiDirect {
     }).then(function(ws) {
       // 3013: con el Wi-Fi apagado no se puede montar el grupo (Android contesta «ocupado»): se dice claro al otro
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado', 'WD_WIFI_OFF', { wifiOff: true });
-      var args = { transferId: id, size: p.size };
+      var args = { transferId: id, size: p.size, nx: self._nexoOf(deviceId) || from };
       if (big) args.bigToken = bigToken; else args.token = bigToken;
       if (!big) return montar(args);
       // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
@@ -811,17 +843,17 @@ export class WifiDirect {
       });
     })).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
-      if (cr && cr.groupMs >= 0) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
+      if (cr && cr.groupMs >= 0 && !cr.listo) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
       self._hosting = null;
       // el otro ya se rindió mientras se montaba el grupo: se baja ya (no se le mandan las credenciales)
       if (self._cancelled && self._cancelled.delete(id)) { self._nativeCancel(id); var eC = new Error('cancelado por quien envía'); eC.cancelled = true; throw eC; }
-      self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), big: !!big, pw: pwIn, apStart: cr && typeof cr.apStart === 'number' ? cr.apStart : null });
+      self.incoming.set(id, { meta: p.meta || {}, deviceId: deviceId, from: from, ts: Date.now(), big: !!big, pw: pwIn, apStart: cr && typeof cr.apStart === 'number' ? cr.apStart : null, g: cr && cr.groupMhz });
       // Un archivo grande puede tardar: el tope lo pone el propio socket (sin datos 60 s → error → bigFinished)
       if (big) self.ble.bigFiles._set(id, { dir: 'in', state: 'receiving', bytes: 0, total: p.size, nx: from });
       // 06-12 (hallazgo 10): lo suelta el aviso del nativo (onWifiDirectReceived, con datos o con error: su espera es de 90 s). Esto es solo
       // el respaldo por si ese aviso se pierde, y suelta SOLO esta transferencia (antes soltaba el turno aunque fuera ya de otra)
       else setTimeout(function() { if (self.incoming.delete(id)) { console.warn('[WIFI-DIRECT] ' + id + ': sin aviso de fin del nativo en 120 s: libero su turno'); self._soltar('in', id); } }, 120000);
-      var creds = { s: cr.ssid, p: cr.passphrase, o: cr.port, t: bigToken };
+      var creds = { s: cr.ssid, p: cr.passphrase, o: cr.port, t: bigToken }; if (cr.groupMhz > 0) creds.f = cr.groupMhz; // F-107: en qué canal quedó
       return e2eSealControl('wa', _nid(self.ble.localNexoId), from, key, creds, { id: id }); // S2: atadas a quien las da, a quién y a esta transferencia
     }).then(function(c) {
       return self._ctl(deviceId, { type: 'wa', id: id, c: c });
@@ -845,7 +877,7 @@ export class WifiDirect {
         refuse('ya lo tengo', 'WDP_HAVE');
         return;
       }
-      _noteWd('fail', { dir: 'in', cause: _wdCause(e), act: Date.now() - tH });
+      _noteWd('fail', _conCanal({ dir: 'in', cause: _wdCause(e), act: Date.now() - tH }, self, 0, e));
       _wdPowerEnd(pwIn, 'recepción ' + id, false);
       console.warn('[WIFI-DIRECT] No puedo recibir ' + id + ': ' + (e && e.message));
       if (e && e.cancelled) return;   // lo canceló el otro: ni aviso ni respuesta
@@ -903,10 +935,10 @@ export class WifiDirect {
     self._soltar('in', id);
     if (!inc) return;
     // 3258: lo recibido por Wi-Fi Direct al día (tiempo de principio a fin, velocidad pura de lectura, Wi-Fi normal)
-    if (ev.error || !ev.data) _noteWd('fail', { dir: 'in', cause: _wdCause({ message: ev.error }), act: Date.now() - inc.ts });
+    if (ev.error || !ev.data) _noteWd('fail', _conCanal({ dir: 'in', cause: _wdCause({ message: ev.error }), act: Date.now() - inc.ts }, self, inc.g));
     else {
       _wdPowerEnd(inc.pw, 'recepción ' + id, true);
-      _noteWd('ok', { dir: 'in', act: Date.now() - inc.ts });
+      _noteWd('ok', _conCanal({ dir: 'in', act: Date.now() - inc.ts }, self, inc.g));
       if (ev.readMs > 0) _noteWd('xfer', { bytes: ev.bytes || ev.data.length, ms: ev.readMs });
       if (inc.apStart !== null && inc.apStart !== undefined && typeof ev.apMhz === 'number') _noteWd('ap', { before: inc.apStart, after: ev.apMhz });
     }

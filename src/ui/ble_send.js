@@ -1,7 +1,9 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
-import { e2eAckTag } from '../vault/e2e_crypto.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire } from './bloqueo.js';
+import { smCampos, smDesde, smEntero, smHuella } from './sello_marcas.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
 import { btFalla } from './bt_fallos.js';
@@ -212,6 +214,21 @@ export const BLE_SEND_METHODS = {
     }).catch(function() { return ''; });
   },
 
+  // Pone en el sobre (o primer trozo) `o` los dos sellos: `sl` y el de sus marcas y contenido (`s2`, sello_marcas.js). Va lo último: con `o` completo.
+  // texto = lo que va por trozos, entero (`s3`)
+  _ponSellos(o, msgId, to, texto) {
+    var self = this;
+    return self._pairSeal(msgId, to).then(function(sl) {
+      if (!sl) return o;
+      o.sl = sl; smDesde();
+      var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(to); });
+      return smHuella(o).then(function(h) { return e2eAckTag(c && c.publicKey, smCampos(o, self.localNexoId, to, h)); }).then(function(s2) {
+        if (s2) o.s2 = s2;
+        return smEntero(o, self.localNexoId, to, texto).then(function(f) { return f ? e2eAckTag(c && c.publicKey, f) : ''; }).then(function(s3) { if (s3) o.s3 = s3; return o; });
+      }).then(null, function() { return o; });
+    });
+  },
+
   // otraVez (interno): ya es el reintento por la otra conexión tras un NOT_CONNECTED (no se encadena otro)
   // 15-12 (rojo btcopias): el acuse de ese texto ya llegó → el nativo suelta sus copias aún sin empezar (WritePacing.unstartedCopies)
   _dropQueuedText(deviceId, messageId) {
@@ -269,7 +286,7 @@ export const BLE_SEND_METHODS = {
         if (dn0) env.dn = dn0;
         outgoing = JSON.stringify(env);
         var sealTo = dst ? _normId(dst) : dn0;
-        if (sealTo) ready = self._pairSeal(msgId, sealTo).then(function(sl) { if (sl) { env.sl = sl; outgoing = JSON.stringify(env); } });
+        if (sealTo) ready = self._ponSellos(env, msgId, sealTo).then(function() { outgoing = JSON.stringify(env); });
       }
       var send = function(out) {
         // Fénix fase 3: ni reintentos ni la bandeja de salida llevan un mensaje al teléfono del «No fue él» (los de control sí: kx, acuses)
@@ -284,6 +301,10 @@ export const BLE_SEND_METHODS = {
             resolve(r);
           }).catch(reject);
           return;
+        }
+        if (self.relay && self.relay.esPaso && self.relay.esPaso(targetId)) { // F-120: por un enlace de paso, nada con mi NEXO ID a la vista
+          out = self.relay.pasoSale(targetId, out);
+          if (out === null) { var eZ = new Error('Contacto no disponible: queda pendiente'); eZ.code = 'PEER_ABSENT'; reject(eZ); return; }
         }
         _safeNativeCall(self.nativePlugin, 'sendMessage', { deviceId: targetId, message: out })
           .then(function(r) {
@@ -570,8 +591,32 @@ export const BLE_SEND_METHODS = {
     } catch (e) {}
   },
   // El cuerpo de la red de seguridad (sin cambio desde 3211): true = hecho o ya entregado; false = el buzón no pudo (el calendario reintenta)
+  // F-119: antes de publicar se mira el chat guardado, también con el texto en memoria o esperando a Bluetooth: lo que ya no vale no sale
   _respaldoSale(nexoId, msgId, seq) {
-    var self = this, nx = _normId(nexoId), txt = this._respTxt && this._respTxt.get(msgId);
+    var self = this, nx = _normId(nexoId), leido;
+    try { leido = Promise.resolve(_vaultLoadMessages(nx)); } catch (e) { leido = Promise.resolve(null); }
+    return leido.catch(function() { return null; }).then(function(l) {
+      var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0] || null;
+      if (!self._respaldoVale(nx, m, self._respTxt && self._respTxt.get(msgId))) { if (self._respTxt) self._respTxt.delete(msgId); return 'sin_sobre'; }
+      return self._respaldoVa(nx, msgId, seq, m, !l || !!l._nxPend);
+    });
+  },
+  // Borrado, vencido, temporal pasado o contacto bloqueado: no. m = null: aún no guardado (vale lo que diga la memoria)
+  _respaldoVale(nx, m, txt) {
+    if (isBlocked(nx) && !isGroupWire(typeof txt === 'string' ? txt : m && m.content)) return false;
+    if (!m) return true;
+    if (m.deleted || m._own !== true || vencido(m) || sinAcuseVencido(m)) return false;
+    var d = null, ts = Number(m.timestamp) || 0; try { d = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(nx) : null; } catch (e) {}
+    return !(d && ts >= d.ts && Date.now() - ts >= d.ttl);
+  },
+  // Se borró para mí (chat_actions.js): fuera su texto y su apunte, y los de las copias de un grupo (id_XXXXXXXX)
+  _respaldoOlvida(id) {
+    var es = function(k) { return k === id || k.indexOf(id + '_') === 0; }, m = this._respTxt;
+    if (m) Array.from(m.keys()).forEach(function(k) { if (es(k)) m.delete(k); });
+    if (this.net && typeof this.net.calRespaldoOlvida === 'function') this.net.calRespaldoOlvida(es);
+  },
+  _respaldoVa(nx, msgId, seq, m, sinLeer) {
+    var self = this, txt = this._respTxt && this._respTxt.get(msgId);
     try {
       if (self.ackSystem && self.ackSystem.isDone(msgId)) { if (self._respTxt) self._respTxt.delete(msgId); return Promise.resolve('sin_sobre'); } // ya entregado/leído (CAMBIOS (C): sin sobre)
       // 3088 (idea del dueño 14-11: «cada mensaje que se le manda a un teléfono dormido lleve su despertador hasta que haya
@@ -597,11 +642,12 @@ export const BLE_SEND_METHODS = {
       // tras un reinicio no queda el texto en memoria: el de la cola de salida persistida (vault) por su msgId, al BUZÓN (cond. 1; CAMBIOS
       // (1) a2cf74b: no `_resendPendingMessages`, que lo mandaría por el mismo Bluetooth que no confirmó). Ya no pendiente = nada que hacer
       if (typeof txt !== 'string') {
-        var gp = typeof window !== 'undefined' && typeof window.vaultGetPendingMessages === 'function' ? window.vaultGetPendingMessages(nx) : null;
-        if (!gp) return Promise.resolve(false);
-        return Promise.resolve(gp).then(function(l) {
-          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; })[0];
-          if (!m) return true;
+        // F-119: del chat del almacén. ANTES pedía una lista de «pendientes» que main.js no expone (siempre «no se pudo») y que además deja
+        // fuera lo que sigue «enviando», que es como queda un texto que Bluetooth no confirma
+        if (!m) return Promise.resolve(!sinLeer); // no se pudo leer del disco: se reintenta, no se da por hecho
+        // lo reenviable, y lo que solo tiene el ✓ de un camino local (lo oculto con ✓ lo lleva la sincronía)
+        if (!(_isResendable(m, nx) || (m.status === 'sent' && !m.attMissing && !m.hidden))) return Promise.resolve(true);
+        return Promise.resolve().then(function() {
           var q = m.seq !== undefined ? m.seq : seq;
           var bien = function() { return true; }, mal = function() { return false; };
           // CAMBIOS 2280284: un ADJUNTO se guarda como «[adjunto]» con el dato aparte: se arma su sobre como lo hace el reenvío de
@@ -692,17 +738,26 @@ export const BLE_SEND_METHODS = {
       // llegaría al otro como burbuja de chat → sigue por el Bluetooth
       var tm = st.meta || {}, adj = /^(image|video|file|audio)$/.test(String(tm.type || '')) && !tm.big;
       if (!id && ru && ru.e && ru.e.carril === 'buzon' && bz && adj) {
-        var pb = typeof this._fileToBlobMailbox === 'function' ? this._fileToBlobMailbox(nx, msgId, String(st.content || ''), Object.assign({}, st.meta || {}, { to: nx }), false, true) : null;
-        if (!pb) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo, él no está en línea y el buzón de archivos no lo admite: sigue por el Bluetooth'); return Promise.resolve(false); } // i18n-ok: registro
-        console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y él no está en línea: va entero al buzón de archivos'); // i18n-ok: registro
-        var res = st.resolve, rej = st.reject; st.resolve = null; st.reject = null;
-        try { st.abort(); } catch (e) {}
-        if (ack.outgoingStreams.get(msgId) === st) ack.outgoingStreams.delete(msgId);
-        // CAMBIOS 1490b45 (2): si el buzón rechaza, la promesa del envío no queda colgada: PEER_ABSENT (queda pendiente, como ble_ack.js:357)
-        return Promise.resolve(pb).then(function() { if (res) res(); return true; }, function(e) {
-          if (rej) rej(Object.assign(new Error('Contacto no disponible: queda pendiente (' + ((e && e.message) || 'buzón') + ')'), { code: 'PEER_ABSENT' })); // i18n-ok: registro
-          return false;
-        });
+        // El flujo Bluetooth lleva el archivo ya cifrado para ese camino (contenido y nombre): al buzón de archivos va el ORIGINAL guardado
+        var self = this, org = Promise.resolve({ pl: st.content, me: st.meta });
+        if (e2eAnyEncrypted(String(st.content || ''))) org = Promise.resolve(_vaultLoadMessages(nx)).then(function(l) { // el mensaje sigue «enviando» (no es de los «pendientes»)
+          var m = (l || []).filter(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId && x._own === true && !x.deleted && x.status !== 'delivered' && x.status !== 'read'; })[0];
+          return m && typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments([m]) : [];
+        }).then(function(l) { var h = (l || [])[0]; return h && h.attachmentPayload ? { pl: h.attachmentPayload, me: Object.assign({ type: h.attachmentType }, h.attachmentMeta || {}) } : null; });
+        return org.then(function(o) {
+          if (!o || st.aborted || ack.outgoingStreams.get(msgId) !== st) return false; // no está guardado, o el flujo terminó o cambió mientras se leía
+          var pb = typeof self._fileToBlobMailbox === 'function' ? self._fileToBlobMailbox(nx, msgId, String(o.pl || ''), Object.assign({}, o.me || {}, { to: nx }), false, true) : null;
+          if (!pb) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo, él no está en línea y el buzón de archivos no lo admite: sigue por el Bluetooth'); return false; } // i18n-ok: registro
+          console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y él no está en línea: va entero al buzón de archivos'); // i18n-ok: registro
+          var res = st.resolve, rej = st.reject; st.resolve = null; st.reject = null;
+          try { st.abort(); } catch (e) {}
+          if (ack.outgoingStreams.get(msgId) === st) ack.outgoingStreams.delete(msgId);
+          // CAMBIOS 1490b45 (2): si el buzón rechaza, la promesa del envío no queda colgada: PEER_ABSENT (queda pendiente, como ble_ack.js:357)
+          return Promise.resolve(pb).then(function() { if (res) res(); return true; }, function(e) {
+            if (rej) rej(Object.assign(new Error('Contacto no disponible: queda pendiente (' + ((e && e.message) || 'buzón') + ')'), { code: 'PEER_ABSENT' })); // i18n-ok: registro
+            return false;
+          });
+        }, function() { return false; });
       }
       if (!id || !/^(lan|net):/i.test(String(id))) { console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo y no hay otro camino ahora: sigue por él'); return Promise.resolve(false); } // i18n-ok: registro
       console.log('[RUTA] ' + msgId + ' para ' + nx + ': el Bluetooth no confirma el archivo (' + (typeof st.pctDone === 'function' ? st.pctDone() + ' %' : 'a medias') + '): sigue por ' + (/^lan:/i.test(id) ? 'el Wi-Fi local' : 'internet') + ' desde lo confirmado'); // i18n-ok: registro

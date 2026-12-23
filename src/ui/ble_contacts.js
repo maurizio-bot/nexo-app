@@ -90,7 +90,8 @@ export const BLE_CONTACT_METHODS = {
     var self = this;
     var res = { added: [], existing: [] }, keyFilled = false, bundles = [], addedIds = [];
     var me = _normId(self.localNexoId);
-    var contacts = _getBLEContacts();
+    var contacts = _getBLEContacts(), por = _normId(sharedBy); // por: quién manda la tarjeta (null = no viene de otra persona)
+    var gs = por && self.groups && typeof self.groups.tarjetaVale === 'function' ? self.groups : null; // group_tarjetas.js
     (Array.isArray(list) ? list.slice(0, 500) : []).forEach(function(c) { // 2805: tope anti-DoS (lista enorme de un contacto)
       var id = String((c && c.nexoId) || '').trim();
       if (!/^NX[0-9A-Z]{8}$/i.test(id)) return;
@@ -98,6 +99,16 @@ export const BLE_CONTACT_METHODS = {
       if (nx === me) return;
       var name = _cut(String((c && c.name) || '').replace(/[<>]/g, '').trim(), 40) || id.toUpperCase();
       var cur = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+      // Miembro de un grupo mío que no es contacto: su clave ya la tiene el grupo; por una tarjeta del grupo ni cambia ni vuelve a la libreta
+      var mb = gs && !cur ? self.miembroDe(nx) : null;
+      if (mb) {
+        if (opts && opts.quiet) return;
+        if (c.publicKey && c.publicKey !== mb.publicKey) c = { nexoId: id, name: c.name, publicKey: mb.publicKey, nt: mb.nt, ss: mb.ss };
+      } else if (gs && c.publicKey && !(cur && cur.publicKey) && !gs.tarjetaVale(nx, c.publicKey, por)) {
+        console.warn('[BLEInterface] ' + nx + ': la clave de esa tarjeta no es con la que firma en el grupo: no se toma'); // i18n-ok: registro
+        if (!cur && opts && opts.quiet) return; // (sin fila en la libreta: su clave se le sigue pidiendo al grupo, group_claves.js)
+        c = { nexoId: id, name: c.name };
+      }
       if (cur) {
         // H3 (07-11): una clave que llega «de oídas» (tarjeta compartida o cartas de un grupo, sharedBy≠null) entra SIN
         // VERIFICAR: se usa igual (no rompe «compartir contacto»), pero queda marcada pkHearsay para avisar en el banner y

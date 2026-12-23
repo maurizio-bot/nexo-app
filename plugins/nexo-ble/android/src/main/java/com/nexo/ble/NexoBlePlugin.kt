@@ -974,7 +974,7 @@ class NexoBlePlugin : Plugin() {
     @PermissionCallback fun wifiDirectPermCallback(call: PluginCall) = wifiDirectPermCallbackImpl(call)
 
     @PluginMethod fun wifiDirectHost(call: PluginCall) = wifiDirectHostImpl(call)
-
+    @PluginMethod fun wifiDirectPrepare(call: PluginCall) = wifiDirectPrepareImpl(call)   // F-30
     @PluginMethod fun wifiDirectSend(call: PluginCall) = wifiDirectSendImpl(call)
     // 3287: quien iba a mandar se rindió: se baja ya el grupo que lo esperaba (hasta 90 s)
     @PluginMethod fun wifiDirectCancel(call: PluginCall) = wifiDirectCancelImpl(call)

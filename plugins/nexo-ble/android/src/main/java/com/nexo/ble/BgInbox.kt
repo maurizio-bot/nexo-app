@@ -52,8 +52,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          * Seguridad 07-12: `sign` devuelve null SOLO si no hay clave de ese contacto; si la hay y la firma no se puede calcular, LANZA.
          * Cualquier error (firma que falla, JSON roto) = false: un sello que no se pudo comprobar no se da por bueno (antes un error
          * caía en null = «sin clave» y el mensaje entraba).
+         * desde: desde cuándo ese contacto pone el segundo sello (SelloMarcas), que también tiene que valer.
          */
-        fun sealCheck(json: String, me: String, sign: (String) -> String?): Boolean? {
+        fun sealCheck(json: String, me: String, desde: Long = 0L, sign: (String) -> String?): Boolean? {
             if (me.isEmpty()) return null
             return try {
                 val o = JSONObject(json)
@@ -66,7 +67,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 if (mid.isEmpty()) return if (suelta || sign("msg||$from|${me.lowercase()}") != null) false else null
                 val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return if (suelta) false else null
                 val sl = o.optString("sl")
-                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8))
+                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8)) && SelloMarcas.vale(o, from, me, desde, sign)
             } catch (e: Throwable) { false }
         }
 
@@ -170,6 +171,14 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         AtRestStore.ensurePlain(file)
         if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l ->
             try { JSONObject(l).takeIf { it.optString("f") == from }?.getString("c")?.takeIf { JSONObject(it).optString("m") == msgId } } catch (e: Exception) { null } }.toList() }
+    }
+    /** Ese envío, ya entero en disco, ¿es el que mandó [from]? (SelloMarcas.entero). Si no, se quita: ni se confirma ni se le da a la app. */
+    fun integro(msgId: String, from: String, marca: String, n: Int, me: String, sign: (String) -> String?): Boolean = synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        val l = lineas(); val x = BuzonTrozos.intentos(l).firstOrNull { it.from == from && it.m == msgId && it.marca == marca } ?: return@synchronized false
+        val bien = try { SelloMarcas.entero(x.lineas.map { JSONObject(JSONObject(l[it]).getString("c")) }, n, from, me, sign) } catch (e: Exception) { false }
+        if (!bien) BuzonTrozos.quita(file, l, x.lineas.toSet())
+        bien
     }
     /** ¿Hay sitio para empezar ese envío? (BuzonTrozos.cabe) */
     fun cabe(from: String, msgId: String, marca: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {
