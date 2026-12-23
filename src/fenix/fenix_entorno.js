@@ -90,7 +90,7 @@ function _vetoBody(v) { var b = ['NEXO-FE-VETO', 1, v.nx, v.ep, v.old, v.ts, v.v
 // SEG-M2: a QUÉ petición dice que no (firma aparte: las versiones anteriores no la conocen y siguen aceptando el veto)
 function _vetoNBody(v) { return ['NEXO-FE-VETO-N', 1, v.nx, v.ep, v.vn, v.n, v.nik, v.nsk].join('|'); }
 // La hora del último «no» que vale contra ESTA petición y llaves: los que van a otra (firmado: _vetoNBody) no cuentan; los que no lo dicen, sí
-function _noDe(vt, n, ik) { return !vt ? 0 : !vt.p ? vt.ts : Math.max(vt.g || 0, vt.p[n + '|' + ik] || 0); }
+function _noDe(vt, n, ik, sk) { return !vt ? 0 : !vt.p ? vt.ts : Math.max(vt.g || 0, vt.p[n + '|' + ik + '|' + sk] || 0); }
 function _vkBody(w) { return ['NEXO-FE-VK', 1, w.nx, w.ik, w.vk, w.ts].join('|'); }
 function _yesBody(y) { return ['NEXO-FE-YES', 1, y.nx, y.ep, y.n, y.old, y.nik, y.nsk, y.ts, y.vk || ''].join('|'); }
 
@@ -109,7 +109,7 @@ export async function feAttest(sign, f) {
   return sig ? { g: f.g, ep: f.ep, old: f.oldIk, n: f.n, ts: f.ts, ev: ev, sig: sig } : null;
 }
 export async function feRoster(sign, nx, oldIk, list, ts) {
-  var ros = { nx: nx, old: oldIk, ts: ts, g: (list || []).filter(function(x) { return _isNx(x[0]) && _B64K.test(x[1] || ''); }).slice(0, 30) };
+  var ros = { nx: nx, old: oldIk, ts: ts, g: (list || []).filter(function(x) { return _isNx(x[0]) && (!x[1] || _B64K.test(x[1])); }).slice(0, 30) };
   ros.sig = await sign(_rosBody(ros));
   return ros.sig ? ros : null;
 }
@@ -196,7 +196,7 @@ export async function feCheckRecord(r, c, view) {
   if (!c || nx !== r.nx) { out.why = 'not_contact'; return out; }
   if (!c.publicKey) { out.why = 'no_key'; return out; }
   // El «sí, soy yo» (rango 1) para esta misma petición y llaves, si es posterior al último «no»: también vuelve a abrir la que se deshizo
-  var vt = fe.vt && fe.vt[r.ep], ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk && _noDe(vt, r.n, r.nw.ik) < fe.ap.ts ? fe.ap : null;
+  var vt = fe.vt && fe.vt[r.ep], ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk && _noDe(vt, r.n, r.nw.ik, r.nw.sk) < fe.ap.ts ? fe.ap : null;
   if ((fe.seen || []).indexOf(r.n) >= 0 && !(ap && fe.st === 'vetoed')) { out.why = fe.st === 'ok' && fe.n === r.n ? 'dup' : 'replay'; return out; }
   if (r.ep <= cur) { out.why = 'old_epoch'; return out; }
   if (r.ep > cur + 1) { out.why = 'epoch_gap'; return out; }
@@ -218,7 +218,7 @@ export async function feCheckRecord(r, c, view) {
   var vtVivo = vt && feVetoVivo(vt, now) ? vt : null; // P2·S3: pasados 7 días el veto ya no frena un registro nuevo, pero SIGUE anulando las atestaciones de antes de él
   // Fase 2: un veto posterior al «sí» lo anula (arriba; aunque ya caducó, no revive); un «sí» posterior a un veto lo deja sin efecto
   if (ap) { vt = null; vtVivo = null; }
-  var seenG = {}, strong = 0, voided = 0, pinned = false, cerca = {}, dan = [], deLista = 0, danL = [];
+  var seenG = {}, strong = 0, voided = 0, pinned = false, cerca = {}, dan = [];
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
@@ -229,26 +229,25 @@ export async function feCheckRecord(r, c, view) {
     if (!(await feVerify(sk, a.sig, _attBody(r.nx, r.ep, r.n, r.old.ik, r.nw.ik, r.nw.sk, g, a.ts, a.ev)))) { out.bad++; continue; }
     var live = a.ev.indexOf('rv') >= 0 && a.ev.indexOf('fv') >= 0; // retrato y firma vivos (fases siguientes)
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
-    out.valid++; dan.push(a.ts);
-    if (ros[g]) { deLista++; danL.push(a.ts); }
+    out.valid++;
+    // Dueño 23-12: solo confirman los guardianes de su lista firmada; otro contacto mío no es guardián suyo. (Con el «sí, soy yo» confirma el teléfono de siempre)
+    var listado = Object.prototype.hasOwnProperty.call(ros, g);
+    if (!ap && !listado) continue;
+    dan.push(a.ts);
     if (live) strong++;
-    if (ros[g] && a.ev.indexOf('cp') >= 0) cerca[g] = a.ts; // SEG-M2: dio fe con el teléfono nuevo delante
-    if (ros[g] && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
+    if (listado && a.ev.indexOf('cp') >= 0) cerca[g] = a.ts; // SEG-M2: dio fe con el teléfono nuevo delante
+    if (listado && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
   }
   // S2 r1: need nunca sale de r.n ni de lo que diga el registro (lo firma la llave NUEVA, o sea el que pide); r.t solo sube, nunca baja.
-  // Sin lista firmada válida por la llave vieja (o vacía) → el t máximo de fxRule (cuentas viejas sin lista vuelven a depositar para bajarlo);
+  // Sin lista firmada válida por la llave vieja (o vacía) nadie cuenta (dueño 23-12): el teléfono de siempre reparte otra copia con su lista (fenix.js, `gs`);
   // un solo guardián real → 1 solo con 'pin' en su atestación, si no 2; con ≥ 2 → fxMinT(nReal, r.t)
   var tMax = fxRule(10).t;
   out.need = ap ? 1 : !rosOk || nReal < 1 ? Math.max(tMax, r.t) : nReal === 1 ? Math.max(pinned ? 1 : 2, r.t) : fxMinT(nReal, r.t);
-  // Con su lista firmada cuentan los de la lista: otro contacto mío no es guardián suyo. Quien no está en ella (guardián recién nombrado, o sin llave de firma al
-  // respaldar) solo vale si la lista no puede llegar a `need`, o con tantos en total como se piden sin lista
-  var listaBasta = rosOk && nReal >= out.need && !ap, total = listaBasta ? Math.max(tMax, r.t) : out.need;
-  if (deLista < out.need && listaBasta && out.valid < total) out.valid = deLista;
-  if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
+  if (dan.length < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
   out.ok = true; out.why = 'ok'; out.cerca = cerca; out.ros = rosOk ? r.ros : null;
-  dan.sort(function(x, y) { return y - x; }); out.primera = dan[dan.length - 1] || 0; danL.sort(function(x, y) { return y - x; }); out.desde = Math.max(dan[total - 1] || 0, listaBasta ? danL[out.need - 1] || 0 : 0, ap ? ap.ts : 0); // desde entonces hay fe bastante
+  dan.sort(function(x, y) { return y - x; }); out.primera = dan[dan.length - 1] || 0; out.desde = Math.max(dan[out.need - 1] || 0, ap ? ap.ts : 0); // desde entonces hay fe bastante
   return out;
 }
 
@@ -290,9 +289,9 @@ export async function feCheckVeto(v, c, view) {
   if (!sk || !(await feVerify(sk, v.sig, _vetoBody(v)))) { out.why = 'bad_sig'; out.mode = ''; return out; }
   var hw = await _hwOk(c, v.old, v, _vetoBody(v));
   if (hw) { out.why = hw; out.mode = ''; return out; }
-  if (_HEX.test(v.n || '') && _B64K.test(v.nik || '') && _B64K.test(v.nsk || '') && (await feVerify(sk, v.ns, _vetoNBody(v)))) out.de = v.n + '|' + v.nik; // a cuál dice que no
+  if (_HEX.test(v.n || '') && _B64K.test(v.nik || '') && _B64K.test(v.nsk || '') && (await feVerify(sk, v.ns, _vetoNBody(v)))) out.de = v.n + '|' + v.nik + '|' + v.nsk; // a cuál dice que no
   // el «no» era para otra petición y a ESTA el teléfono de siempre le dijo «sí»
-  if (out.mode !== 'store' && fe.rk === FE_RANK.lock && fe.ap && fe.ap.n === fe.n && fe.ap.nik === c.publicKey && out.de && out.de !== fe.n + '|' + c.publicKey) { out.why = 'otra'; out.mode = ''; return out; }
+  if (out.mode !== 'store' && fe.rk === FE_RANK.lock && fe.ap && fe.ap.n === fe.n && fe.ap.nik === c.publicKey && out.de && out.de !== fe.n + '|' + c.publicKey + '|' + fe.ap.nsk) { out.why = 'otra'; out.mode = ''; return out; }
   out.ok = true; out.why = 'ok';
   return out;
 }
@@ -509,12 +508,15 @@ export class FenixEntorno {
     try { var id = JSON.parse(acc.identity || 'null'); ik = id && id.pub; if (ik) acc.identity = JSON.stringify({ v: 1, pub: ik }); } catch (e) {}
     if (acc.ratchet) acc.ratchet = { ik: acc.ratchet.ik, sign: { pub: acc.ratchet.sign && acc.ratchet.sign.pub } };
     acc.feOnly = 1; // 3149: marca de copia sin llaves privadas (fenix.js no la escribe si Fénix Entorno está apagado al recuperar)
+    if (ik) acc.ros = await feRoster(this._sign.bind(this), this.me(), ik, this.guardianes(acc.nodes), Date.now());
+  }
+  // Mis guardianes para la lista firmada: [[nexoId, su llave de firma]]. Sin llave conocida va '' (es guardián igual: cuenta para quien sí se la conoce)
+  guardianes(nodes) {
     var self = this, list = self._contacts();
-    var gs = Object.keys(acc.nodes || {}).map(function(g) {
+    return Object.keys(nodes || {}).sort().map(function(g) {
       var gc = self._find(list, g), b = gc && gc.publicKey ? self._bundle(g) : null;
-      return b && b.ik === gc.publicKey ? [g, b.sk] : null;
-    }).filter(Boolean);
-    if (ik) acc.ros = await feRoster(self._sign.bind(self), self.me(), ik, gs, Date.now());
+      return [g, b && b.ik === gc.publicKey ? b.sk : ''];
+    });
   }
   // --- teléfono nuevo, al recuperar: me quedo con MI llave y preparo el registro. true = no escribir la identidad vieja ---
   async onRestore(acc, pieces, rec) {
@@ -794,7 +796,7 @@ export class FenixEntorno {
     this._saveContacts(list);
     // SEG-M2: el «sí» posterior rescata lo que un «no» había frenado, y su registro (guardado aquí) vuelve a entrar sin esperar a que lo repita
     var av = this.fx && this.fx.aviso, fe = c.fe, re = fe.rec;
-    if (_noDe(fe.vt && fe.vt[y.ep], y.n, y.nik) < fe.ap.ts) {
+    if (_noDe(fe.vt && fe.vt[y.ep], y.n, y.nik, y.nsk) < fe.ap.ts) {
       if (av && typeof av.siManda === 'function') await av.siManda(nx, y.nik, fe.ap.ts);
       if (fe.st === 'vetoed' && re && re.n === y.n && re.nw.ik === y.nik && re.nw.sk === y.nsk) await this._onRecord(re, '');
     }

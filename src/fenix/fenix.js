@@ -288,7 +288,6 @@ export class Fenix {
       if (!this.state) return; // 1 contacto sin PIN de Fénix: espera al PIN
     }
     var s = this.state, now = Date.now(), changed = false;
-    if (await this._maybeBackup()) changed = true;
     var elSet = {};
     el.forEach(function(c) { elSet[_nid(c.nexoId || c.deviceUUID)] = true; });
     // Perdidos: sin prueba en lostMs, o ya no son contactos válidos
@@ -317,6 +316,7 @@ export class Fenix {
     if (s.redo && tr && (!tr.pin || this.pz)) { var why = s.redo; s.redo = null; await this._resplit(el, why); changed = true; }
     else if (s.redo && tr && tr.pin && !this._pinWarned) { this._pinWarned = true; console.warn('[FENIX] Queda 1 contacto: hace falta un PIN de Fénix para rehacer los pedazos'); }
     if (this._assign(el)) changed = true;
+    if (await this._maybeBackup()) changed = true; // SEG-M2: después de repartir, con la lista de los guardianes de AHORA (antes, la primera copia salía con la lista vacía)
     if (changed) await this._saveState();
     if (s.segPend && !this.roto.msgs) await this._segRecifrar(); // S7b · P-18: tras rotar, los segmentos a la llave vigente
     if (!this.roto.msgs) { await this._segRehacer(); await this._fxSoltar(); await this._msgTick(el); } // (los segmentos que no se pudieron leer, intactos hasta poder leerlos)
@@ -442,13 +442,13 @@ export class Fenix {
   // Rehace la copia si la cuenta cambió (contactos, claves). true si hay versión nueva
   async _maybeBackup() {
     var s = this.state, now = Date.now();
-    if (s.blob && now - (s.backupAt || 0) < this.cfg.rebuildMs) return false;
+    var nodes = {}; Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
+    // SEG-M2: si cambia un guardián (o su llave), otra copia ya: solo los de la lista firmada confirman. Una cuenta de antes no tiene `gs`: reparte una vez
+    var gs = this.ent && typeof this.ent.guardianes === 'function' ? await _sha(JSON.stringify(this.ent.guardianes(nodes))) : s.gs, misma = s.gs === gs;
+    if (s.blob && misma && now - (s.backupAt || 0) < this.cfg.rebuildMs) return false;
     var acc = await this._account();
     if (!acc.identity) return false;
-    var h = await _sha(JSON.stringify(acc));
-    if (h === s.accHash && s.blob) return false;
-    var nodes = {};
-    Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
+    var h = await _sha(JSON.stringify(acc)); if (h === s.accHash && s.blob && misma) return false;
     acc.nodes = nodes; acc.n = s.n; acc.t = s.t; acc.ts = now;
     s.accKs = (s.oldKs || []).length; if (s.accKs) acc.ks = s.oldKs; // fase 3: llaves anteriores (los segmentos de mensajes hechos con ellas se recuperan igual)
     if (this.ent) await this.ent.decorateAccount(acc); // 3148: sin llaves privadas y con la lista de guardianes firmada
@@ -457,7 +457,7 @@ export class Fenix {
     var iv = _rand(12);
     var ct = new Uint8Array(await _subtle().encrypt({ name: 'AES-GCM', iv: iv, additionalData: _aad(this.me(), ep) }, key, _utf8(JSON.stringify(acc))));
     var blob = new Uint8Array(12 + ct.length); blob.set(iv); blob.set(ct, 12);
-    s.blob = _b64(blob); s.bh = await _sha(s.blob); s.ep = ep; s.accHash = h; s.backupAt = now;
+    s.blob = _b64(blob); s.bh = await _sha(s.blob); s.ep = ep; s.accHash = h; s.backupAt = now; s.gs = gs;
     console.log('[FENIX] Copia de la cuenta v' + ep + ' (' + Math.round(blob.length / 1024) + ' KB, ' + acc.contacts.length + ' contactos)');
     await this._saveState();
     return true;
