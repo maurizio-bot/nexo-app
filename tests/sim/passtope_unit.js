@@ -1,0 +1,63 @@
+// F22-2 (diag 3457, «Conexión de paso sin éxito» ×14): _connectAnon apuntaba el intento ANTES de los topes de enlaces: con el tope lleno
+// no se llamaba al nativo, pero a la vuelta siguiente (<2 min) contaba como fallo y castigaba 1, 2, 4… min a un teléfono nunca intentado.
+//  P1 con el tope lleno, repetir 5 veces no castiga (passOk sigue true)   P2 con hueco, se pide la conexión y un 2.º intento seguido sí cuenta
+// F-31 (S24 build 3647, 21-12: 21 «sin éxito»): cada intento se cuenta una sola vez y por persona.
+//  P3 pasada la espera se INTENTA otra vez (antes: otro fallo sin haber llamado)   P4 los fallos contados nunca pasan de los intentos hechos
+//  P7 lo que el nativo no llegó a marcar (sin hueco, otro con más prisa) no es un fallo suyo
+//  P5 a quien se conoce por su NEXO ID se le sigue contando aunque su dirección Bluetooth cambie   P6 si llegó a conectar, la cuenta se borra
+// Uso: node passtope_unit.js [dir_build]
+'use strict';
+const path = require('path');
+const { importSrc, buildDir } = require('./srcmod');
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
+global.window = dom.window; global.document = dom.window.document; global.localStorage = dom.window.localStorage;
+for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { try { if (!(k in global)) global[k] = dom.window[k]; } catch (e) {} }
+(async () => {
+  const M = await importSrc('ui/ble_relay.js');
+  const r = { prueba: 'passtope_unit', build: path.basename(buildDir) };
+  let pedidos = 0;
+  const mk = (lleno) => {
+    const rel = Object.create(M.BleRelay.prototype);
+    rel.transient = new Map(); rel.anon = new Map(); rel._passFail = new Map();
+    if (lleno) for (let i = 0; i < 3; i++) rel.transient.set('x' + i, { since: 0, lastUse: Date.now() });
+    rel.ble = { nativePlugin: {}, _linkPassWant() { pedidos++; } };
+    rel._isReady = () => false; rel._transientCap = () => 3; rel._closeIdleTransient = () => {};
+    return rel;
+  };
+  const dev = 'AA:BB:CC:DD:EE:01';
+  const a = mk(true); for (let i = 0; i < 5; i++) a._connectAnon(dev, true);
+  r.P1 = pedidos === 0 && a._passOk(dev, -60) === true && !(a._passFail.get('aabbccddee01') || { n: 0 }).n;
+  const b = mk(false); const x1 = b._connectAnon(dev, true); b.transient.clear(); const x2 = b._connectAnon(dev, true);
+  r.P2 = x1 === true && pedidos === 1 && x2 === false && b._passOk(dev, -60) === false;
+  // reloj a mano: los tiempos de espera son minutos
+  const real = Date.now; let t = real(); Date.now = () => t;
+  const c = mk(false), n0 = pedidos, nDe = (rel) => Math.max(0, ...Array.from(rel._passFail.values()).map((f) => f.n));
+  let peor = 0;
+  const vuelta = (rel, fn) => { rel.transient.clear(); if (rel._connecting) rel._connecting.clear(); return fn(); };
+  vuelta(c, () => c._connectAnon(dev, true));                                        // 1.er intento
+  t += 30000; vuelta(c, () => c._connectAnon(dev, true));                            // no conectó: 1.er fallo, espera 1 min
+  t += 61000; r.P3 = vuelta(c, () => c._connectAnon(dev, true)) === true && pedidos - n0 === 2; // pasada la espera: 2.º intento de verdad
+  for (let i = 0; i < 60; i++) { t += 20000; vuelta(c, () => c._connectAnon(dev, true)); peor = Math.max(peor, nDe(c) - (pedidos - n0)); }
+  r.P4 = peor <= 0 && nDe(c) >= 3; r.P4_info = { intentos: pedidos - n0, fallos: nDe(c) };
+  // con NEXO ID, por _connect (el camino de un vecino visto que no es contacto)
+  const NX = 'nxaaaaaaaa', dev2 = 'AA:BB:CC:DD:EE:02', dev3 = 'AA:BB:CC:DD:EE:03';
+  const d = mk(false); d.nearby = new Map(); d.neighbors = new Map(); d._connecting = new Map(); d._isContact = () => false; d.ble._macToNexoId = new Map();
+  const n1 = pedidos;
+  vuelta(d, () => d._connect(NX, dev)); t += 30000; vuelta(d, () => d._connect(NX, dev)); // intento y fallo por la 1.ª dirección
+  t += 5000; const otra = vuelta(d, () => d._connect(NX, dev2));                       // misma persona, otra dirección, dentro de la espera
+  t += 60000; const luego = vuelta(d, () => d._connect(NX, dev2)); t += 30000; vuelta(d, () => d._connect(NX, dev2)); // 2.º fallo: espera 2 min
+  t += 70000; const aun = vuelta(d, () => d._connect(NX, dev3));
+  r.P5 = otra === false && luego === true && aun === false && pedidos - n1 === 2;
+  // conectó y dijo quién es (kx): deja de contar, también por su NEXO ID
+  d.anonKnown = d.anonKnown || new Map(); d.noteSeen = () => {};
+  const m = await importSrc('ui/ble_relay_anon.js'); m.anonIdentified(d, dev3, NX, false);
+  r.P6 = vuelta(d, () => d._connect(NX, dev3)) === true;
+  const e = mk(false); let marco = false; e.ble.linkPassMarcado = () => marco;
+  vuelta(e, () => e._connectAnon(dev, true)); t += 30000;
+  const pide = vuelta(e, () => e._connectAnon(dev, true)); marco = true; t += 30000;
+  r.P7 = pide === true && nDe(e) === 0 && vuelta(e, () => e._connectAnon(dev, true)) === false && nDe(e) === 1;
+  Date.now = real;
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 ? 'OK' : 'FALLO';
+  console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });

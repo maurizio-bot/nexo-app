@@ -7,6 +7,8 @@
 //  C1 un rechazo por «ocupado» sale con code WDP_BUSY.   C2 «wn» con code WDP_BUSY y texto en otro idioma → pausa de 30 s (rojo antes: 10 min).
 //  C3 «wn» SIN code (build anterior) con «ocupado» → igual, por el texto.   K1 la oferta sin acuse, la 1.ª vez, no castiga (rojo antes).
 //  K2 fallos al unirse: 1, 3, 9 min y tope 10; un envío bueno borra la racha.   K3 «no soportado» = 60 min.
+//  F1–F4 (F-31, rescata F22-3): 8 s sin acuse (WD_NO_ACK) no es lo mismo que «aceptó y el grupo no llegó» (WD_NO_CREDS), por send() de verdad; el
+//     permiso sin contestar en quien recibe también tiene tope y se dice.
 // Uso: node wdcodigos.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -50,6 +52,26 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   // K3
   const w6 = mk(); w6.noteFail(NX, Object.assign(new Error('No se pudo crear el grupo (1; x)'), { code: 'WD_UNSUPPORTED' }));
   ok('K3_no_soportado_largo', Math.round(castigo(w6) / 60) === 60, 's=' + castigo(w6));
+  // F1 la oferta sin acuse por send(): código propio y la 1.ª vez no castiga
+  const falla = (p) => p.then(() => ({}), (e) => e), espera = (ms) => new Promise((x) => setTimeout(x, ms));
+  const wa = mk(); const ea = await falla(wa.send(MAC, 'fa', 'x'.repeat(50000), {}, { offerMs: 300 }));
+  ok('F1_sin_acuse', ea.code === 'WD_NO_ACK' && castigo(wa) <= 0, ea.code + ' s=' + castigo(wa));
+  // F2 aceptó («wk») y las credenciales no llegaron: otro código y castigo desde la 1.ª
+  const wc = mk(); const pc = falla(wc.send(MAC, 'fc', 'x'.repeat(50000), {}, { offerMs: 300 }));
+  for (let i = 0; i < 50 && !wc.out.get('fc'); i++) await espera(5);
+  wc.handle({ type: 'wk', id: 'fc', from: NX }, MAC); const ec = await pc;
+  ok('F2_sin_credenciales', ec.code === 'WD_NO_CREDS' && castigo(wc) >= 55 && castigo(wc) <= 60, ec.code + ' s=' + castigo(wc));
+  // F3 builds anteriores: el código y el texto viejos siguen valiendo
+  ok('F3_texto', W.wdCodigo(new Error('sin acuse')) === 'WD_NO_ACK' && W.wdCodigo(new Error('sin credenciales')) === 'WD_NO_CREDS' && W.wdCodigo(new Error('sin respuesta')) === 'WD_NO_ANSWER');
+  // F4 quien recibe tiene la pregunta del permiso sin contestar: a los HOST_WATCH_MS dice el motivo y suelta el turno; el permiso que llega tarde no monta nada
+  const w7 = mk(); let montados = 0, dalo; global.window.Capacitor.Plugins.NexoBLE = { wifiDirectHost: () => { montados++; return new Promise(() => {}); } };
+  w7._ensurePermission = () => new Promise((x) => { dalo = x; });
+  const st0 = global.setTimeout; global.setTimeout = (f, ms, ...a) => st0(f, ms === W.HOST_WATCH_MS ? 100 : ms, ...a);
+  sent.length = 0; w7.handle({ type: 'wq', id: 'f7', size: 300000, meta: {}, from: NX }, MAC);
+  await espera(300); global.setTimeout = st0;
+  const wn7 = sent.find((x) => x.type === 'wn' && x.id === 'f7');
+  dalo(true); await espera(50);
+  ok('F4_permiso_sin_contestar', !!wn7 && /permiso/.test(wn7.why) && !w7.busy && montados === 0, JSON.stringify({ wn7, ocupado: w7.busy, montados }));
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('WDCODIGOS ' + JSON.stringify(r));
