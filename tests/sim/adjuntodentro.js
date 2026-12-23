@@ -1,7 +1,7 @@
 // Los adjuntos de un mensaje cifrado van dentro del cifrado (src/ui/ble_receive.js). Dos teléfonos con la app entera por Bluetooth:
 //  A1 un mensaje normal llega tal cual; A2 si el sobre de un mensaje cifrado trae un adjunto fuera, no se usa: se ve el texto que se escribió, y nada más;
 //  A3 una foto de verdad sigue llegando con su nombre y su miniatura; A4 y A5 el id y el tipo son los del mensaje, no los que vengan sueltos; A6 la miniatura y el nombre
-//  de una foto, solo los que van cifrados.
+//  de una foto, solo los que van cifrados; A7 y A8 las referencias internas de un archivo ni salen en su cabecera ni se aceptan de fuera.
 // Uso: node adjuntodentro.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -62,7 +62,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // una foto por el camino de siempre: entera y con lo suyo (A3); con la miniatura y el nombre cambiados por el camino, no se usan (A6)
   const foto = async (id, f) => { tocados = 0; cambia = f; biA.sendFile(idB, id, Buffer.alloc(3000, 9).toString('base64'), { type: 'image', name: 'buena.png', mime: 'image/png', thumb: Buffer.alloc(120, 5).toString('base64') }).catch(() => {}); let m = null; await waitFor(async () => { m = (await deA()).find((x) => String(x.messageId || x.msgId || x.id) === id); return !!m; }, 40000); cambia = null; const x = m ? JSON.stringify(m) : ''; info[id.slice(0, 8)] = [tocados, x.replace(/[A-Za-z0-9+\/=]{60,}/g, '…').slice(0, 300)]; return m ? x : ''; };
   const B5 = Buffer.alloc(120, 5).toString('base64'), F7 = Buffer.alloc(120, 7).toString('base64'), f1 = await foto('img' + Date.now() + 'abcde1', null); ok.A3_foto = /buena\.png/.test(f1) && f1.indexOf(B5) > 0;
-  const f2 = await foto('img' + Date.now() + 'abcde2', (o) => { if (o.th === undefined) return false; o.th = F7; o.fn = 'fuera.exe'; delete o.k; return true; });
-  ok.A6_ni_miniatura_ni_nombre = tocados > 0 && f2.length > 0 && f2.indexOf(F7) < 0 && f2.indexOf('fuera.exe') < 0;
+  const f2 = await foto('img' + Date.now() + 'abcde2', (o) => { if (o.th === undefined) return false; o.th = F7; o.fn = 'fuera.exe'; o.cp = 'comentario de fuera'; delete o.k; return true; });
+  ok.A6_ni_miniatura_ni_nombre = tocados > 0 && f2.length > 0 && f2.indexOf(F7) < 0 && f2.indexOf('fuera.exe') < 0 && f2.indexOf('comentario de fuera') < 0;
+  // A7: lo que cierra un archivo antes de mandarlo por cualquier camino no deja en su cabecera la referencia al buzón (lleva la llave); A8: ni se acepta suelta al recibir, ni una cita
+  const ref = { v: 1, k: 'LLAVEDELARCHIVO', hash: 'HUELLA', chunks: [], relays: [], expires: 9e9 }, id8 = 'img' + Date.now() + 'abcde3', dev = B.win.bleInterface.localNexoId, sello = await biA.ackSystem._sealFile(dev, id8, Buffer.alloc(600, 3).toString('base64'), { type: 'image', name: 'tercera.png', mime: 'image/png', to: idB, blobPtr: ref });
+  const cab = JSON.stringify(sello[1]); ok.A7_sin_llave = cab.indexOf('LLAVEDELARCHIVO') < 0 && cab.indexOf('HUELLA') < 0 && /E[12]:/.test(cab);
+  B.win.bleInterface.ackSystem._dispatchFileComplete(id8, sello[0], B.win.JSON.parse(JSON.stringify(Object.assign(biA.ackSystem._fileMeta(sello[1], 800), { blobPtr: ref, rp: { id: 'x1', a: 'cita', s: 'citadefuera', k: '' } }))), () => {});
+  let m8 = null; await waitFor(async () => { m8 = (await deA()).find((x) => String(x.messageId || x.msgId) === id8); return !!m8; }, 10000); const t8 = JSON.stringify(m8 || {}); info.m8 = t8.replace(/[A-Za-z0-9+\\/=]{60,}/g, '…').slice(0, 500);
+  ok.A8_nada_suelto = !!m8 && /tercera\.png/.test(t8) && t8.indexOf('LLAVEDELARCHIVO') < 0 && t8.indexOf('citadefuera') < 0;
   fin();
 })().catch((e) => { console.log('ADJUNTODENTRO ' + JSON.stringify({ prueba: 'adjuntodentro', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
