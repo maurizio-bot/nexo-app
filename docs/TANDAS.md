@@ -1,18 +1,21 @@
 # TANDAS (dueño 23-12 00:15 UTC, vía coordinación). Manda sobre cualquier ORDEN anterior de COLA_S y COLA_F
-Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda son dos tareas que no tocan los mismos archivos y salen en UNA sola APK.
+**DE TRES EN TRES (dueño 23-12 12:38 UTC):** cada fila son tres frentes que no tocan los mismos archivos; dentro de un frente, las tareas van seguidas por la misma sesión porque sí los comparten.
+**A** = cuentas, contactos, llamadas y pantallas · **B** = internet, avisos y app cerrada · **C** = cercanía: Bluetooth, Wi-Fi Direct, Aware y puente. Mientras no haya tercera sesión, B lleva B y C.
 
-| Tanda | A | B |
-|---|---|---|
-| 0 (en CI) | — | F-76b (rev/979e998) |
-| 1 | F-75b + F-69 + F-70 (listas) y D-22 Navidad | F-80 |
-| 2 | F-79 | F-24 + F-21 (resto) |
-| 3 | F-78 + F-81 | F-23 + D-8b |
-| 4 | F-BTSINRED (a, b, c) | F-84 (grupos, alta), luego F-82 + F-80b, luego F-90, F-91 y F-89, luego F-18 (resto) |
-| 5 | F-26 + F-31, luego F-86 (con el paso 1 de F-85 y de F-88: medir), luego F-87, luego SEG-M2 (aprobada), luego F-88 y F-85 con los datos | F-19 + F-10 + F-27 |
-| 6 | F-32 | F-35 |
-| 7 | F-ROTID2 + F-17b | F-1, F-2 y F-5 (comprobar) + F-7c |
-| 8 | SEG-A (mirar los nombres) | F-30 |
-| 9 en adelante | D-1, D-3, D-5, D-7, D-10, D-12, F-41, F-40 | D-2, D-4, D-6, D-9, D-11, D-13… |
+| Tanda | A | B | C |
+|---|---|---|---|
+| 1 (en marcha) | SEG-M2 + SEG-N (`src/fenix/*`, ble_keys, ble_receive, net_link, profile) | F-84b (ble_outbox.js, NetBg.kt) | F-114 → F-40 + F-41 (ble_relay.js, BleService.kt, ScanRunner.kt) |
+| 2 | F-90 + F-91 (ble_contacts, bloqueo*, ble_receive) | F-85 + F-88 + F-115 (net_relays, net_link, NetBg.kt, PluginLan.kt); si faltan los datos del teléfono, F-100 + F-102 | F-89 + F-107 + F-30 (wifi_direct.js, PluginWifiDirect.kt, caminos_nuevos.js) |
+| 3 | F-97 + F-94 + F-95 (ble_keys, e2e_banner, primeros.js) | F-32 (MedidaBat.kt, PluginAwake.kt, NetBgHome.kt) | F-112 + F-5 (chat_stream.js) |
+| 4 | F-19 + F-10 + F-27 (calls*, call_*) | F-113 + F-ROTID2 (ble_ack_rcpt, ackarranque) | F-31b + F-7c (big_file.js, ble_relay_pass.js, BigPipe) |
+| 5 | F-96 + F-103 (css, app_setup, chat_nav) | F-100 + F-102 (net_wake, NetBg.kt, push-sender) | F-2 + F-17b (enlace nativo, ble_send, calidad_live) |
+| 6 | F-99 + F-84c + F-1 (ble_messages, groups.js) | F-35 + F-101 (matriz de pruebas, relés locales) | F-108 + F-38 (Aware) |
+| 7 | SEG-A | F-92 (diag/*) | F-98 + F-83 + F-LPVIDA (simulador) |
+| 8 en adelante, funciones | D-1 · D-4 · D-2 · D-5 · D-9 · D-6 · D-11 · F-105 | D-12 · D-10 · D-7 · D-3 · D-13 · D-17 · F-104 · F-110 | D-14 · D-21 · D-15 · D-18 · D-16 · D-19 · F-109 · D-20 |
+| Al final, de una en una | SEG-PQ1 → SEG-PQ2, SEG-M1, F-106, F-39, V-2b | — | — |
+
+**Lo que comparten todas** (NOVEDADES.md, los 18 idiomas, las listas de pruebas): lo junta quien sube, un bloque por tarea. **Antes de empezar una tarea:** `git diff --name-only origin/NEXOCHAT...<rama viva de las otras>`; si un archivo se repite, se avisa y lo hace quien ya lo tiene (regla 5) o se toma la siguiente de su columna. En las tandas 8 en adelante los archivos se comprueban al reclamar.
+**Cruce de hoy:** `claude/f32-medir` (A) y `claude/f40-multitud` (B) tocan las dos BleSinApp.kt y ScanRunner.kt: suben juntas, y las junta B.
 
 ## Reglas
 1. **Sin esperar al CI.** En cuanto algo entra a rev/*, cada una empieza su tarea de la tanda siguiente, en rama nueva desde NEXOCHAT.
