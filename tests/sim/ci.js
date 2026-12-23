@@ -42,6 +42,8 @@ const SCENARIOS = [
   { name: 'F24 (16-12) agregar de cerca: la aceptación que llega antes que su kx se decide en cuanto llega el kx (hecho), sin sondeo de 300 ms; tope 12 s a la bandeja; otra llave no se agrega (unidad)', args: ['kxevento_unit.js'], tag: 'KXEVENTO', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F10 (16-12) el reintento del envío nace al enviar y retoma al arrancar (con la hora del mensaje); «Intentar ya» también en grupos, solo a miembros sin acuse que siguen en el grupo (unidad)', args: ['envionace_unit.js'], tag: 'ENVIONACE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Jump', args: ['jump.js', '--io-delay=25'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty, puentes_ven_hora_en_id: isEmpty, puentes_ven_tipo_foto: isEmpty, foto_mime_en_destino: (v) => v === 'image/png' } },
+  { name: 'F-120 puente desconocido en medio, solo Bluetooth: sirve de camino sin que nadie diga quién es (ni quien envía, ni el puente, ni quien confirma); el mensaje, su ✓✓ y la respuesta llegan', args: ['anonpuente.js'], tag: 'ANONPUENTE', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-120 con la versión publicada (3738) de puente en medio: el mensaje llega y quien envía no dice quién es', args: ['anonpuente.js', '--viejo'], tag: 'ANONPUENTE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Jump con internet por datos móviles', args: ['jump.js', '--io-delay=25', '--net'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
   { name: 'Wi-Fi (escaneo de la red)', args: ['lanscan.js'], tag: 'LANSCAN', checks: {
     encontrado_por: (v) => typeof v === 'string' && v.length > 0, escrituras_bluetooth: (v) => v === 0 } },
