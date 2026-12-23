@@ -77,6 +77,7 @@ export class FenixAviso {
             else if (a.rd === b.rd) self.d[k][x] = Object.assign({}, b, a);
           });
         });
+        self.d.rosAntes = Object.assign({}, d.rosAntes, self.d.rosAntes);
         if (Array.isArray(d.out)) self.d.out = d.out.concat(self.d.out);
         Object.keys(d.vpend || {}).forEach(function(x) { self.d.vpend[x] = (d.vpend[x] || []).concat(self.d.vpend[x] || []).slice(-20); });
       }
@@ -192,7 +193,7 @@ export class FenixAviso {
     if (era) es = fe.st !== 'vetoed';
     else if (fe.st === 'ok' && c.publicKey && (r.ik || []).indexOf(c.publicKey) < 0 && fe.rec && fe.rec.nw.ik === c.publicKey) {
       var no = Math.max.apply(null, Object.keys(r.de || {}).map(function(g) { return r.de[g]; }).concat(r.de ? [] : r.at || 0));
-      es = (fe.desde || Math.min.apply(null, (fe.rec.att || []).map(function(a) { return a.ts; }))) > no; // sin `desde` (aceptada con otra versión): todas
+      es = Math.max(fe.rk === 1 && fe.ap ? fe.ap.ts : 0, fe.desde || Math.min.apply(null, (fe.rec.att || []).map(function(a) { return a.ts; }))) > no; // sin `desde` (aceptada con otra versión): todas
     }
     if (es === era) return;
     if (es) r.fin = Date.now(); else delete r.fin;
@@ -201,6 +202,8 @@ export class FenixAviso {
   }
   // Entró su registro: los «No fue él» que esperaban se miran otra vez
   async trasRegistro(nx) {
+    var c0 = this._contact(nx), r0 = this._rosDe(nx);
+    if (c0 && r0) { this.d.rosAntes = this.d.rosAntes || {}; this.d.rosAntes[nx] = { ik: c0.publicKey, ros: r0 }; await this._save(); } // antes de que esa llave pueda cambiar lo que le guardo
     await this._finRev(nx);
     var l = this.d.vpend[nx] || [];
     if (!l.length) return;
@@ -234,7 +237,7 @@ export class FenixAviso {
     }
     this.d.seen[nx] = { rs: a.rs, rd: a.rd, at: now, until: now + NOFUE_MS, vis: now + _clampMs(a.ms), ms: a.ms, sig: a.sig }; // vis: hasta cuándo lo ve quien no es guardián
     if (ik) this.d.seen[nx].ik = ik; // la llave que estrenó ese teléfono
-    var miRos = this._rosDe(nx); if (miRos) this.d.seen[nx].ros = miRos; // SEG-M2: quien entró no puede quitarme el botón borrando lo que le guardo
+    var ra = (this.d.rosAntes || {})[nx], miRos = this._rosDe(nx, ra && ra.ik === ik ? ra : null); if (miRos) this.d.seen[nx].ros = miRos; // SEG-M2: quien entró no puede quitarme el botón borrando lo que le guardo
     var rv = this.d.rev[nx];
     if (rv && rv.rd.indexOf(a.rd) >= 0) { this.d.seen[nx].vetoed = now; await this._save(); await this._llaveRechazada(nx, ik); return 'rechazado'; } // ya se había dicho «No fue él»
     await this._save();
@@ -246,7 +249,8 @@ export class FenixAviso {
   }
 
   // La lista firmada con la que soy guardián de esa cuenta (o la que tenía cuando llegó el aviso)
-  _rosDe(nx, s) { var rec = this.fx && this.fx.store && this.fx.store.owners[nx]; return (rec && rec.ros) || (s && s.ros) || null; }
+  // Primero la de ENTONCES: quien entró puede borrarla o cambiarla por otra suya
+  _rosDe(nx, s) { var rec = this.fx && this.fx.store && this.fx.store.owners[nx]; return (s && s.ros) || (rec && rec.ros) || null; }
 
   async _vetosEnEspera(nx, rd) {
     var l = this.d.vpend[nx] || [], van = l.filter(function(v) { return v.rd === rd; });
@@ -360,23 +364,30 @@ export class FenixAviso {
       }
       s = this.d.seen[o];
       if (!(s && s.rd === v.rd)) {
-        // uno por guardián (el de otro no lo saca) y solo sus campos
-        var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < VETO_MAX_MS; });
-        ve.push({ o: o, rs: v.rs, rd: v.rd, by: _nid(v.by), ts: v.ts, k: 'g', sig: v.sig, ros: { nx: v.ros.nx, ts: v.ros.ts, g: v.ros.g, cs: v.ros.cs, sig: v.ros.sig }, a: v.a, r: v.r && JSON.stringify(v.r).length < 20000 ? v.r : undefined });
-        this.d.vpend[o] = ve.slice(-20);
-        await this._save();
+        await this._aEspera(o, v, now);
         return 'sin_aviso';
       }
     }
     if (v.k === 'g' && s && s.rd === v.rd && now - s.at > VETO_MAX_MS) return 'late';
     if (s && s.rd === v.rd ? v.ts > s.at + VETO_MAX_MS + SLACK : now - v.ts > VETO_MAX_MS + SLACK) return 'late';
-    if (v.k === 'g' && (await this._yaNoFrena(o, _nid(v.by), v.rd, v.r))) {
+    // Ya dijo que no otra vez y aquí aún no entró el registro de ese teléfono (su llave no vale todavía: no hay nada que frenar): se decide al entrar,
+    // con el registro del dueño y no con el que mande quien dice que no
+    var rp = this.d.rev[o], cp = this._contact(o);
+    if (v.k === 'g' && rp && rp.de && rp.de[_nid(v.by)] && rp.rd.indexOf(v.rd) < 0 && s && s.ik && cp && s.ik !== cp.publicKey) { await this._aEspera(o, v, now); return 'sin_registro'; }
+    if (v.k === 'g' && this._yaNoFrena(o, _nid(v.by), v.rd)) {
       console.warn('[FENIX] Otro «No fue él» de ' + v.by + ' para ' + o + ': esta vez la cuenta la confirmaron otros guardianes en persona o su teléfono de siempre: no la frena');
       return 'ya_no_frena';
     }
     return (await this._apply(v)) ? 'applied' : 'dup';
   }
 
+  // Un «no» que espera (su aviso o su registro): uno por guardián (el de otro no lo saca) y solo sus campos
+  async _aEspera(o, v, now) {
+    var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < VETO_MAX_MS; });
+    ve.push({ o: o, rs: v.rs, rd: v.rd, by: _nid(v.by), ts: v.ts, k: 'g', sig: v.sig, ros: { nx: v.ros.nx, ts: v.ros.ts, g: v.ros.g, cs: v.ros.cs, sig: v.ros.sig }, a: v.a, r: v.r && JSON.stringify(v.r).length < 20000 ? v.r : undefined });
+    this.d.vpend[o] = ve.slice(-20);
+    await this._save();
+  }
   // La llave que estrenó un teléfono rechazado: su registro ya no entra y, si estaba puesta, se vuelve a la de antes
   async _llaveRechazada(o, ik) {
     var r = this.d.rev[o], en = this.fx && this.fx.ent;
@@ -386,15 +397,11 @@ export class FenixAviso {
   }
   // SEG-M2: un guardián malo no deja fuera al dueño para siempre. Su primer «no» frena; si la cuenta vuelve otra vez y DESPUÉS de aquel «no» la
   // confirmaron 2 guardianes más en persona (o el teléfono de siempre, con su desbloqueo), otro «no» suyo ya no. El de otro guardián, sí.
-  // reg: el registro que viene con el «no» (puede llegar antes que el del dueño: se mira con las mismas comprobaciones, sin aplicarlo)
-  async _yaNoFrena(o, by, rd, reg) {
-    var r = this.d.rev[o], antes = r && r.de && r.de[by], c = this._contact(o), fe = c && c.fe, s = this.d.seen[o], en = this.fx && this.fx.ent, p = null;
-    if (!antes || !c || r.rd.indexOf(rd) >= 0 || !s || s.rd !== rd || !s.ik) return false;
-    if (fe && fe.st === 'ok' && fe.rec && fe.rec.nw.ik === c.publicKey && s.ik === c.publicKey) p = { rank: fe.rk, cerca: fe.cerca };
-    else if (reg && en && typeof en.pruebaDe === 'function') { p = await en.pruebaDe(reg); if (p && p.ik !== s.ik) p = null; }
-    if (!p) return false;
-    if (p.rank === 1 && fe && fe.ap && fe.ap.ts > antes) return true; // 1 = FE_RANK.lock
-    return Object.keys(p.cerca || {}).filter(function(g) { return g !== by && p.cerca[g] > antes; }).length >= 2;
+  _yaNoFrena(o, by, rd) {
+    var r = this.d.rev[o], antes = r && r.de && r.de[by], c = this._contact(o), fe = c && c.fe, s = this.d.seen[o];
+    if (!antes || r.rd.indexOf(rd) >= 0 || !s || s.rd !== rd || !fe || fe.st !== 'ok' || !fe.rec || fe.rec.nw.ik !== c.publicKey || s.ik !== c.publicKey) return false;
+    if (fe.rk === 1 && fe.ap && fe.ap.ts > antes) return true; // 1 = FE_RANK.lock
+    return Object.keys(fe.cerca || {}).filter(function(g) { return g !== by && fe.cerca[g] > antes; }).length >= 2;
   }
   async _apply(v) {
     var o = _nid(v.o), r = this.d.rev[o] = this.d.rev[o] || { rd: [], at: 0 };

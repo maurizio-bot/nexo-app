@@ -269,6 +269,7 @@ export async function feCheckVeto(v, c, view) {
   if (fe.st === 'ok' && v.ep === fe.ep) {
     if (v.old !== fe.prevIk) { out.why = 'old_key_mismatch'; return out; }
     sk = fe.prevSk;
+    if (v.ts < (fe.rts || 0) - FUTURE_MS) { out.why = 'anterior'; return out; } // era para otra recuperación, antes de esta: ni deshace ni avisa
     out.mode = (feVetoRank(v) <= (fe.rk || FE_RANK.att) && v.ts >= (fe.rts || 0)) ? 'rollback' : 'warn';
   } else if (v.ep === (fe.ep || 0) + 1 && v.old === c.publicKey) {
     sk = view.oldSk; out.mode = 'store';
@@ -559,20 +560,21 @@ export class FenixEntorno {
     if (n) { await this._save(); console.log('[FENIX-E] Registro de sucesión por internet a ' + n + ' contacto(s)'); }
     return n;
   }
-  // SEG-M2: el «no fui yo» del teléfono de siempre, por el buzón de internet a TODOS sus contactos y guardianes, a diario mientras vale (antes, una
+  // SEG-M2: el «no fui yo» (y el «sí, soy yo») del teléfono de siempre, por el buzón de internet a TODOS sus contactos y guardianes, a diario mientras vale (antes, una
   // vez y solo a los guardianes: sin red en ese momento no salía)
   async _pumpNo(net, now) {
-    var vs = this.out.filter(function(v) { return now - v.ts < STALE_MS; }), me = this.me(), n = 0, self = this;
-    Object.keys(this.to).forEach(function(k) { if (/^fv/.test(k) && !vs.some(function(v) { return k.indexOf('fv' + v.vn + '|') === 0; })) delete self.to[k]; });
+    var yes = this.yes, vs = this.out.filter(function(v) { return now - v.ts < STALE_MS && !yes.some(function(y) { return y.ep === v.ep && y.ts > v.ts; }); }).map(function(v) { return { k: 'fv', id: 'fv' + v.vn + '|', p: v }; })
+      .concat(yes.filter(function(y) { return now - y.ts < STALE_MS; }).map(function(y) { return { k: 'fy', id: 'fy' + y.n + '|', p: y }; })), me = this.me(), n = 0, self = this;
+    Object.keys(this.to).forEach(function(k) { if (/^f[vy]/.test(k) && !vs.some(function(v) { return k.indexOf(v.id) === 0; })) delete self.to[k]; });
     var ids = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).concat(Object.keys((this.fx && this.fx.state && this.fx.state.nodes) || {}).map(_nid));
     ids = ids.filter(function(x, i) { return _isNx(x) && x !== me && ids.indexOf(x) === i; });
     for (var i = 0; i < vs.length; i++) for (var j = 0; j < ids.length; j++) {
-      var k = 'fv' + vs[i].vn + '|' + ids[j];
+      var k = vs[i].id + ids[j];
       if (now - (this.to[k] || 0) < FS_NET_MS) continue;
       if (typeof net.online === 'function' && !net.online()) { i = vs.length; break; }
-      try { await net.sendFenix(ids[j], { k: 'fv', p: vs[i] }); this.to[k] = now; n++; } catch (e) { this.to[k] = now - FS_NET_MS + 5 * MIN; }
+      try { await net.sendFenix(ids[j], { k: vs[i].k, p: vs[i].p }); this.to[k] = now; n++; } catch (e) { this.to[k] = now - FS_NET_MS + 5 * MIN; }
     }
-    if (n) { await this._save(); console.log('[FENIX-E] «No fui yo» por internet: ' + n + ' envío(s)'); }
+    if (n) { await this._save(); console.log('[FENIX-E] «No fui yo» / «sí, soy yo» por internet: ' + n + ' envío(s)'); }
   }
   // --- guardián, tras dar fe (fase 2, punto 2): le pregunto al teléfono de siempre por Bluetooth E internet. → cuántos salieron ---
   async ask(owner, req, fa) {
@@ -658,13 +660,6 @@ export class FenixEntorno {
     if (c.fe && c.fe.st === 'ok' && c.fe.n === r.n && c.publicKey === r.nw.ik) return r.nw.ik;
     return (await feCheckRecord(r, c, this._view(c, list))).ok ? r.nw.ik : '';
   }
-  // SEG-M2: lo que prueba ese registro, sin aplicarlo: { ik, rank, cerca } o null
-  async pruebaDe(r) {
-    if (!this.on() || !_recShape(r)) return null;
-    await this.init();
-    var list = this._contacts(), c = this._find(list, _nid(r.nx)), res = c && (await feCheckRecord(r, c, this._view(c, list)));
-    return res && res.ok ? { ik: r.nw.ik, rank: res.rank, cerca: res.cerca } : null;
-  }
   // El teléfono de esa llave quedó rechazado con «No fue él»: se vuelve a la de antes (salvo que el de siempre dijera «sí, soy yo»)
   rechazar(nx, ik) {
     var self = this;
@@ -688,7 +683,8 @@ export class FenixEntorno {
       var ya = this.claims[r && r.n];
       if (!_recShape(r) || !r.old || r.old.ik !== this._myIk() || (ya && (ya.k !== 'fc' || ya.dec))) return 'ignored';
       if (!(await this._guardianSays(r.ep, r.n, r.nw.ik, r.nw.sk, r.att))) { console.warn('[FENIX-E] Registro que reclama mi cuenta sin la atestación válida de un guardián mío: ignorado'); return 'no_guardian'; }
-      this.claims[r.n] = Object.assign({}, r, { at: Date.now() }, ya ? { g: ya.g } : null);
+      // solo lo que firma: `dec` y `at` son de aquí (quien pide no puede dar por decidido el «No fui yo»)
+      this.claims[r.n] = { v: 1, k: 'fs', nx: me, ep: r.ep, ts: r.ts, n: r.n, old: r.old, nw: r.nw, t: r.t, att: r.att, ros: r.ros, at: Date.now(), g: ya ? ya.g : undefined };
       await this._save();
       // SEG-M2: ya se le preguntó mientras la pedían y no decidió: ahora la recuperación terminó → el aviso con «No fui yo»
       if (ya) { var ul = this.reclamos().find(function(x) { return x.n === r.n; }); if (ul) _ev('nexo:fenix:aviso', { self: true, nx: me, rd: 'fe:' + r.n, rs: ul.rs, until: ul.until, canVeto: true }); return 'claim'; }
@@ -701,6 +697,11 @@ export class FenixEntorno {
     if (!c) return 'not_contact';
     var av = this.fx && this.fx.aviso;
     if (av && typeof av.llaveFuera === 'function' && _recShape(r) && av.llaveFuera(nx, r.nw.ik)) { console.warn('[FENIX-E] Registro de sucesión de ' + nx + ' de un teléfono rechazado con «No fue él»: ignorado'); return 'rechazado'; }
+    var fe0 = c.fe;
+    if (_recShape(r) && fe0 && fe0.st === 'ok' && fe0.n === r.n && c.publicKey === r.nw.ik && fe0.prevIk && fe0.prevSk) { // otra copia del mismo: puede traer fe que a la primera le quitaron
+      var c1 = { nexoId: c.nexoId, deviceUUID: c.deviceUUID, publicKey: fe0.prevIk, fe: { ep: fe0.ep - 1 } }, v1 = Object.assign({}, this._view(c, list), { oldSk: fe0.prevSk }), r1 = await feCheckRecord(r, c1, v1);
+      if (r1.ok) { fe0.cerca = Object.assign({}, r1.cerca, fe0.cerca); if (r1.desde > (fe0.desde || 0)) fe0.desde = r1.desde; this._saveContacts(list); if (av && typeof av._finRev === 'function') await av._finRev(nx); }
+    }
     var view = this._view(c, list), res = await feCheckRecord(r, c, view);
     console.log('[FENIX-E] Registro de sucesión de ' + nx + ' (época ' + r.ep + '): ' + res.why + (res.why === 'too_few' ? ' (' + res.valid + ' de ' + res.need + ', ' + res.unknown + ' desconocidos, ' + res.bad + ' malos)' : ''));
     if (!res.ok) return res.why;
@@ -752,6 +753,7 @@ export class FenixEntorno {
     if (y.vk) feNoteVk(c, y.old, y.vk, Date.now());
     feApplyYes(c, y, res.mode);
     this._saveContacts(list);
+    var av = this.fx && this.fx.aviso; if (av && typeof av._finRev === 'function') await av._finRev(nx);
     return res.mode;
   }
   // --- fase 2: un contacto anuncia su llave del veto del Keystore ---
@@ -803,7 +805,7 @@ export class FenixEntorno {
     var c = this.claims, now = Date.now(), out = this.out, yes = this.yes; // (con una versión anterior lo decidido solo quedaba en lo que se mandó)
     if (!this.on()) return [];
     return Object.keys(c).map(function(n) { return { n: n, k: c[n].k, dec: c[n].dec, rs: Math.min(Number(c[n].ts) || now, now), until: (c[n].at || Number(c[n].ts) || 0) + STALE_MS }; })
-      .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now && !yes.some(function(y) { return y.n === x.n; }) && !out.some(function(v) { return v.ep === c[x.n].ep && v.ts >= c[x.n].ts - DAY; }); });
+      .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now && !yes.some(function(y) { return y.n === x.n; }) && !(!c[x.n].at && out.some(function(v) { return v.ep === c[x.n].ep && v.ts >= x.rs; })); });
   }
   async veto(n) {
     if (!this.on()) return 'off';
