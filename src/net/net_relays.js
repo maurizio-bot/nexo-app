@@ -504,6 +504,8 @@ export const netRelays = {
     // F-25: ¿el fin de lo guardado (EOSE) de ESTA petición deja al relé al día? La completa, sí; un resync (solo lo reciente), si la anterior ya iba en vivo
     r.markOk = on.p.length > 0 && (isResync ? !!r.markOk && prevLive : true); r.pendAt = 0;
     var req = on.p.length ? ['REQ', r.sub, f0] : ['REQ', r.sub]; // 06-12: y las de mis grupos
+    var hm = this._histDe(r, on.p); // F-84 (por un puente solo pasa un filtro: esa vez, todo desde entonces)
+    if (hm.length && r.gw) f0.since = Math.min(f0.since, Math.floor(Date.now() / 1000) - TTL_MSG); else if (hm.length) req.push({ kinds: [KIND], '#p': hm, since: Math.floor(Date.now() / 1000) - TTL_MSG });
     // 06-12 (puente2 en rojo: «vuelta sin S» no llegaba nunca): un PUENTE solo deja subir REQ de UN filtro (gw_link.gwAllowUp) y tiraba
     // entera la de dos: en cuanto sabía la presencia de un contacto, quien sale por un puente no recibía NADA. Por un puente, la presencia
     // va en su propia suscripción (un puente anterior la rechaza sola y los mensajes siguen llegando)
@@ -516,12 +518,22 @@ export const netRelays = {
   // lo ya visto (con la llave de presencia y el reparto de SEG-2/3, eso pasaba tras cada saludo). Ahora: si en ESTE relé nada cambió, no
   // se toca; si cambió, lo que ya escuchaba se pide solo desde la suscripción anterior (10 s de margen) y lo NUEVO, con su historial
   // de siempre. true = hecho; false = suscripción completa (sin una anterior, o por un puente, que solo deja un filtro).
+  // F-84: acaba de llegar la clave de un miembro que no es contacto: sus etiquetas de las que a ESTE relé aún no le pedí lo de los últimos
+  // 7 días (lo que me dejó mientras no lo escuchaba). Queda hecho con el EOSE de esa petición, no al pedirlo; se olvida al día
+  _histDe(r, ps, mira) {
+    var h = this._histM, self = this, nxs = [];
+    if (!h || !h.size || !r.url) return [];
+    h.forEach(function(x, nx) { if (Date.now() - x.at > 86400000) h.delete(nx); });
+    var out = ps.filter(function(t) { var nx = self.inTags.get(t), x = nx && h.get(nx); if (!x || x.ya.has(r.url)) return false; if (nxs.indexOf(nx) < 0) nxs.push(nx); return true; });
+    if (!mira) r.histS = out.length ? { sub: r.sub, nxs: nxs } : null;
+    return out;
+  },
   _subDelta(r) {
     if (!r.sub || !r.subPs || r.gw || r.subP || !r.open || !r.ws || !this._subWanted(r) || (r.repFrom && !this._enEspera(r))) return false;
     var on = this._tagsConn(r), old = new Set(r.subPs);
     var pf = this.presAuth && this.presAuth.size ? { kinds: [PRES_KIND], authors: Array.from(this.presAuth.keys()), since: Math.floor(Date.now() / 1000) - 1200 } : null;
     var as = pf ? pf.authors.join(',') : '', added = on.p.filter(function(t) { return !old.has(t); }), kept = on.p.filter(function(t) { return old.has(t); });
-    if (!added.length && kept.length === old.size && as === r.subAs) return true; // nada cambió en este relé
+    if (!added.length && kept.length === old.size && as === r.subAs && !this._histDe(r, on.p, true).length) return true; // nada cambió en este relé
     if (!on.p.length) return false;
     var full0 = this._seenFrom(r), full = Math.max(0, Math.floor(full0.from / 1000) - this._sinceMarginS()); // F-25: la marca de este relé
     var recent = Math.max(full, (r.subAtS || 0) - 10);
@@ -530,6 +542,8 @@ export const netRelays = {
     r.sub = 'nx' + bytesToHex(_rnd(6));
     var req = ['REQ', r.sub];
     if (kept.length) req.push({ kinds: [KIND], '#p': kept, since: recent });
+    var hm = this._histDe(r, on.p); // F-84
+    if (hm.length) { added = added.filter(function(t) { return hm.indexOf(t) < 0; }); req.push({ kinds: [KIND], '#p': hm, since: Math.floor(Date.now() / 1000) - TTL_MSG }); }
     if (added.length) req.push(full0.lim ? { kinds: [KIND], '#p': added, since: full, limit: full0.lim } : { kinds: [KIND], '#p': added, since: full });
     if (pf) req.push(as === r.subAs ? Object.assign({}, pf, { since: Math.max(pf.since, (r.subAtS || 0) - 10) }) : pf);
     this._send(r, req);
@@ -735,7 +749,7 @@ export const netRelays = {
     if (m[0] === 'EOSE') { r.eoseAt = Date.now(); if (typeof m[1] === 'string' && m[1].indexOf('pa') === 0) { this._send(r, ['CLOSE', m[1]]); return; } } // puerta de llegadas (net_link.arrivalsSettled)
     if (m[0] === 'EVENT' && m[2] && r.subP && m[1] === r.subP) { if (m[2].kind === PRES_KIND) this._onEvent(m[2]); } // 06-12: la de presencia (puente)
     else if (m[0] === 'EVENT' && m[1] === r.sub && m[2]) { if (r.liveSub === r.sub) this._noteLag(m[2]); var okAt = this._okAt && this._okAt.get(m[2].id); if (okAt) this._seenRel(r, okAt); this._onEvent(m[2], r); } // F-25: un repetido ya abierto también cuenta para la marca de ESTE relé
-    else if (m[0] === 'EOSE' && m[1] === r.sub) { r.liveSub = r.sub; this._seenEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
+    else if (m[0] === 'EOSE' && m[1] === r.sub) { if (r.histS && r.histS.sub === r.sub && this._histM) { r.histS.nxs.forEach(function(nx) { var x = this._histM.get(nx); if (x) x.ya.add(r.url); }, this); r.histS = null; } r.liveSub = r.sub; this._seenEose(r); if (!r.eoseOnce) { r.eoseOnce = true; this._ownSync(); } } // 3151: suscripción confirmada; 3212: desde aquí, en vivo
     else if (m[0] === 'OK') {
       r.okAt = Date.now(); // (b)9: contestó a algo que publiqué (sí o no): lo que mando le llega
       // 3348: un «no» por límite o castigo pone al relé en pausa para publicar, aunque nadie espere ya esa respuesta (otro relé dijo OK

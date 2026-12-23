@@ -16,6 +16,11 @@ import org.json.JSONObject
  * Se guarda con la configuración (nexo_netbg_cfg.json, cifrada en reposo) para la escucha sin la app.
  */
 object NetBgGrp {
+    private val COPIA = Regex("^gm[0-9a-z]+_[0-9a-z]{8}$") // id de la copia de un mensaje de grupo para un miembro (groups.js)
+    /** F-84: lo que avisa de un MIEMBRO que no es contacto: (id, sobre) de sus mensajes de grupo. Ni llamada, ni lo 1 a 1, ni su saludo (sin
+     *  contestarlo no sabe si estoy en línea); tampoco ✓✓: la da la app, que es quien tiene su clave. Todo queda guardado para la app. */
+    fun deMiembro(o: JSONObject): List<Pair<String, String>> = if (o.optInt("h") == 1) emptyList() else
+        NetBg.partsOf(o).filter { COPIA.matches(it.optString("n")) && it.optInt("cl") != 1 }.map { it.optString("n") to it.optString("p") }
     /** Etiqueta (clave pública en hex) → de qué grupo y de quién son los sobres con ella. */
     class Tag(val gid: String, val from: String)
     const val MAX = 300 // como GRP_BG_MAX de la app

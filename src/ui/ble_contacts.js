@@ -17,6 +17,8 @@ function _lastVisible(msgs) {
 
 export const BLE_CONTACT_METHODS = {
   getBLEContacts() { return _getBLEContacts(); },
+  // F-84: la fila de un miembro de un grupo mío que NO es contacto (group_claves.js), o null. No está en la libreta
+  miembroDe(nexoId) { return this.groups && typeof this.groups.miembroDe === 'function' ? this.groups.miembroDe(nexoId) : null; },
 
   bumpUnread(nexoId) {
     var nx = _normId(nexoId);
@@ -166,6 +168,9 @@ export const BLE_CONTACT_METHODS = {
   removeContact(deviceUUID, why, o) {
     try {
       try { if (typeof window.vaultNoteRemoveWhy === 'function') window.vaultNoteRemoveWhy(why || 'el usuario lo borró'); } catch (e0) {}
+      // F-84: si seguimos en un grupo, su clave pasa al grupo (reinstalado y unido a su ID nuevo: no, ese ya no existe)
+      var gsK = this.groups, sigue = false;
+      try { if (gsK && typeof gsK.conservaClave === 'function' && !(o && o.unido)) sigue = gsK.conservaClave(_getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); })); } catch (eK) {}
       _removeBLEContact(deviceUUID);
       // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
       try { if (this.fenix && typeof this.fenix.onContactRemoved === 'function') this.fenix.onContactRemoved(deviceUUID, { unido: !!(o && o.unido) }).catch(function(eF) { console.warn('[FENIX] Al borrar el contacto: ' + ((eF && eF.message) || eF)); }); } catch (eF0) {}
@@ -182,7 +187,9 @@ export const BLE_CONTACT_METHODS = {
       // Seguridad 07-12: mi código rotativo con llave nueva (el borrado tenía la vieja y me seguiría reconociendo en el aire)
       if (typeof this._ridRotate === 'function') this._ridRotate(why);
       console.log('[ADD] Contacto eliminado: ' + deviceUUID);
-      colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
+      if (sigue) finB.then(function() { return gsK.claveLista(_normId(deviceUUID)); }); // F-84: lo del grupo, sí
+      else if (gsK && typeof gsK.pideClavesPronto === 'function') gsK.pideClavesPronto();
       this.renderContactsList();
       this.renderNewDeviceBar();
     } catch (e) {}

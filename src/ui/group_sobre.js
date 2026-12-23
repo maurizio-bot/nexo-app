@@ -204,7 +204,7 @@ export var groupSobreMethods = {
     var pk = this._keyOf(from);
     var okSig = false;
     try { okSig = !!pk && p256.verify(_unb64(o.sg), _utf8(SIG_TAG + gid + '|' + from + '|' + o.i + '|' + o.e), _unb64(pk), { lowS: false }) === true; } catch (e) { okSig = false; }
-    if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); return false; } // i18n-ok: registro
+    if (!okSig) { console.warn('[GROUP] Sobre de grupo de ' + from + ' con firma ' + (pk ? 'no válida' : 'sin clave para comprobarla') + ': descartado (llegará su copia de siempre)'); if (!pk && typeof this._sobreEspera === 'function') this._sobreEspera(gid, b64, from); return false; } // i18n-ok: registro
     var env; try { env = JSON.parse(o.e); } catch (e) { return false; }
     // datos de antes de P-7 (llave anterior guardada sin época): la ventana de 6 h empieza AHORA (sin rkm, _prevOk la dejaba abierta para siempre)
     if (usedJ && !(g.rkm && g.rkm[from])) { g.rkm = g.rkm || {}; g.rkm[from] = { ep: 0, rot: 0, at: Date.now() }; if (typeof this._save === 'function') this._save(); }

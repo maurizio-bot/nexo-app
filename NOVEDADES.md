@@ -14,19 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si estás en un Wi-Fi que no tiene internet, los mensajes siguen llegando y saliendo por tus datos móviles sin esperar a que el teléfono cambie solo. Cuando el Wi-Fi vuelve a tener internet, la app regresa a él.
+- En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
+- En un grupo, tus mensajes llegan también a miembros que no son tus contactos, y los suyos a ti, cifrados.
+- Lo que te escribe en privado alguien fuera de tus contactos pasa primero por Solicitudes.
+- Adornos de Navidad para tu foto: tócalos con el + de tu perfil. Se quitan solos el 7 de enero.
 </es-419>
 <it-IT>
-- Se sei su un Wi-Fi senza internet, i messaggi continuano ad arrivare e partire con i tuoi dati mobili, senza aspettare che il telefono cambi da solo. Quando il Wi-Fi ha di nuovo internet, l'app torna a usarlo.
+- Su un Wi-Fi senza internet, i messaggi continuano con i tuoi dati mobili; quando internet torna, l'app riprende il Wi-Fi.
+- In un gruppo i tuoi messaggi arrivano anche a membri che non sono tuoi contatti, e i loro a te, cifrati.
+- Ciò che ti scrive in privato chi non è tra i tuoi contatti passa prima dalle Richieste.
+- Decorazioni di Natale per la tua foto: toccale con il + del profilo. Spariscono da sole il 7 gennaio.
 </it-IT>
 <en-US>
-- If you are on a Wi-Fi with no internet, messages keep coming and going over your mobile data, without waiting for the phone to switch on its own. When the Wi-Fi has internet again, the app goes back to it.
+- On a Wi-Fi with no internet, messages keep coming and going over your mobile data; when internet is back, the app returns to Wi-Fi.
+- In a group, your messages also reach members who aren't your contacts, and theirs reach you, encrypted.
+- What someone outside your contacts sends you privately goes to Requests first.
+- Christmas decorations for your photo: tap the + in your profile. They go away by themselves on January 7.
 </en-US>
 <pt-BR>
-- Se você estiver em um Wi-Fi sem internet, as mensagens continuam chegando e saindo pelos seus dados móveis, sem esperar que o telefone mude sozinho. Quando o Wi-Fi volta a ter internet, o app retorna a ele.
+- Em um Wi-Fi sem internet, as mensagens continuam pelos seus dados móveis; quando a internet volta, o app retorna ao Wi-Fi.
+- Em um grupo, suas mensagens também chegam a membros que não são seus contatos, e as deles a você, criptografadas.
+- O que alguém fora dos seus contatos escreve em particular passa primeiro por Solicitações.
+- Enfeites de Natal para sua foto: toque no + do seu perfil. Somem sozinhos em 7 de janeiro.
 </pt-BR>
 <fr-FR>
-- Si vous êtes sur un Wi-Fi sans internet, les messages continuent d'arriver et de partir par vos données mobiles, sans attendre que le téléphone change tout seul. Quand le Wi-Fi retrouve internet, l'app y revient.
+- Sur un Wi-Fi sans internet, les messages continuent par vos données mobiles ; quand internet revient, l'app retourne au Wi-Fi.
+- Dans un groupe, vos messages arrivent aussi aux membres absents de vos contacts, et les leurs à vous, chiffrés.
+- Ce qu'une personne hors de vos contacts vous écrit en privé passe d'abord par les Demandes.
+- Décorations de Noël pour votre photo : touchez le + de votre profil. Elles partent seules le 7 janvier.
 </fr-FR>
 <!-- /APK -->
 

@@ -255,6 +255,7 @@ export const BLE_LINK_METHODS = {
     try { if (typeof self._blobRetryNow === 'function') self._blobRetryNow(); } catch (e) { _rutaErr(self, 'netOnline.blob', e); } // Fase B (2969): bajadas del buzón de archivos que esperaban internet
     try { if (self.ackSystem && typeof self.ackSystem.resumeOutgoingTransfers === 'function') self.ackSystem.resumeOutgoingTransfers(); } catch (e) { _rutaErr(self, 'netOnline.resume', e); }
     var cs = (self.net && typeof self.net._netContacts === 'function') ? self.net._netContacts() : [];
+    if (self.groups && typeof self.groups.miembros === 'function') { self.groups.miembros().forEach(function(m) { self.groups.reenvia(m.nexoId); }); self.groups.pideClavesPronto(); } // F-84
     cs.forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
       if (nx && typeof self._avisar === 'function') { try { self._avisar(nx, 'net_en_linea'); } catch (e) { _rutaErr(self, 'netOnline.resend', e); } }
