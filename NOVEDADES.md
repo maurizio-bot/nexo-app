@@ -14,33 +14,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app cerrada o dormida, el aviso de un grupo ya dice quién escribe y qué dice, y el de un mensaje largo enseña el principio.
-- Si borras un contacto, lo que tenías pendiente para esa persona deja de salir; si la vuelves a agregar, se envía solo.
-- Menos intentos repetidos de conexión por Bluetooth con teléfonos cercanos.
+- Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.
 </es-419>
 <it-IT>
-- Con l'app chiusa o in pausa, la notifica di un gruppo dice chi scrive e cosa dice, e quella di un messaggio lungo mostra l'inizio.
-- Se elimini un contatto, ciò che era in attesa per quella persona non parte più; se la aggiungi di nuovo, si invia da solo.
-- Meno tentativi ripetuti di connessione Bluetooth con telefoni vicini.
+- Con l'app aperta e un Wi-Fi che non dà internet, l'app cerca da sola i tuoi contatti via Bluetooth e si connette quando sono vicini, anche se non hai nulla da inviare.
 </it-IT>
 <en-US>
-- With the app closed or asleep, a group notification now says who is writing and what they say, and a long message shows its beginning.
-- If you delete a contact, anything pending for that person stops being sent; if you add them again, it is sent by itself.
-- Fewer repeated Bluetooth connection attempts with nearby phones.
+- With the app open and a Wi-Fi that has no internet, the app looks for your contacts over Bluetooth by itself and connects when they are near, even if you have nothing to send.
 </en-US>
 <pt-BR>
-- Com o app fechado ou em repouso, o aviso de um grupo diz quem escreve e o que diz, e o de uma mensagem longa mostra o começo.
-- Se você apaga um contato, o que estava pendente para essa pessoa deixa de sair; se adicionar de novo, é enviado sozinho.
-- Menos tentativas repetidas de conexão Bluetooth com celulares próximos.
+- Com o app aberto e um Wi-Fi sem internet, o app procura sozinho seus contatos por Bluetooth e se conecta quando estão perto, mesmo que você não tenha nada para enviar.
 </pt-BR>
 <fr-FR>
-- App fermée ou en veille, la notification d'un groupe dit qui écrit et quoi, et celle d'un long message en montre le début.
-- Si tu supprimes un contact, ce qui était en attente pour cette personne ne part plus ; si tu l'ajoutes à nouveau, tout part seul.
-- Moins de tentatives répétées de connexion Bluetooth avec les téléphones proches.
+- Avec l'app ouverte et un Wi-Fi sans internet, l'app cherche seule vos contacts en Bluetooth et se connecte quand ils sont proches, même si vous n'avez rien à envoyer.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3704 (23-12-2026)
+- Con la app cerrada o dormida, el aviso de un grupo ya dice quién escribe y qué dice, y el de un mensaje largo enseña el principio.
+- Si borras un contacto, lo que tenías pendiente para esa persona deja de salir; si la vuelves a agregar, se envía solo.
+- Menos intentos repetidos de conexión por Bluetooth con teléfonos cercanos.
 
 ### APK 3702 (23-12-2026)
 - Las reacciones en los grupos ya las ven todos los miembros.
