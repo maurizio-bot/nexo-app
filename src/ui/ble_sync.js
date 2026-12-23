@@ -266,9 +266,9 @@ export const ackSync = Object.assign({
         // S-16b (diag. 3588/3592): sin sesión viva (su «sr» llegó tarde al otro o me reinicié) esa vuelta se perdía: se ignora (sin
         // sesión no se puede comprobar) y se vuelve a pedir la sincronía desde aquí, como mucho una vez por minuto y contacto
         var t0 = Date.now(); self._ssRetryAt = self._ssRetryAt || new Map();
-        var again = t0 - (self._ssRetryAt.get(nx) || 0) > 60000 && typeof self.sendSessionSync === 'function' && (self.apFalta(nx) || !!self._syncPulling(nx)); // F-80b: si en esta apertura ya se comparó, no
+        var again = t0 - (self._ssRetryAt.get(nx) || 0) > 60000 && typeof self.sendSessionSync === 'function'; // (F-80b: también si ya se comparó en esta apertura: es terminar la que se cortó, prueba sdtarde.js)
         console.warn('[SYNC] «sd» de ' + nx + ' sin firma válida o fuera de tiempo: se ignora' + (again ? ' y se vuelve a pedir' : '')); // i18n-ok: registro
-        if (again) { self._ssRetryAt.set(nx, t0); self._apPide(nx); self.sendSessionSync(deviceId, nx); }
+        if (again) { self._ssRetryAt.set(nx, t0); self.sendSessionSync(deviceId, nx); }
         return;
       }
       self._syncVerify(nx, cands[i], msg).then(function(ok) { if (ok) self._syncStep(deviceId, nx, cands[i], msg); else tryNext(i + 1); });

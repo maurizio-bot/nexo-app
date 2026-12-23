@@ -968,12 +968,12 @@ function runOne(sc) {
   // CI_RESUME=<salida de una corrida anterior>: se saltan las que ya pasaron (✓) en ella (un reinicio del contenedor corta la batería)
   const passed = new Set();
   if (process.env.CI_RESUME) { try { require('fs').readFileSync(process.env.CI_RESUME, 'utf8').split('\n').forEach((l) => { const m = /^✓ (.*) \(\d+ s\)$/.exec(l); if (m) passed.add(m[1]); }); } catch (e) {} }
-  const onlyList = only ? only.split('|').filter(Boolean) : null; // (varios con «|»; uno acabado en .js = el archivo de la prueba, exacto)
+  const onlyList = only ? only.split('|').filter(Boolean) : null; // (varios con «|»; uno acabado en .js, .mjs o .cjs = el archivo de la prueba, exacto; antes un .mjs nombrado no corría y daba «pasaron (0)»)
   // CI_SHARD=i/n (03-12, CI 3261: la batería llegó a 98 de los 120 min del trabajo): el CI la parte en n trabajos en paralelo; este
   // corre las pruebas cuya posición en SCENARIOS da resto i-1 al dividir entre n (reparto fijo, mezcla largas y cortas)
   const shard = /^(\d+)\/(\d+)$/.exec(process.env.CI_SHARD || ''), inShard = (sc) => !shard || SCENARIOS.indexOf(sc) % Number(shard[2]) === Number(shard[1]) - 1;
   if (shard) console.log('(parte ' + shard[1] + ' de ' + shard[2] + ' de la batería)');
-  const queue = SCENARIOS.filter((sc) => inShard(sc) && (!onlyList || onlyList.some((o) => /\.js$/.test(o) ? String((sc.args || [])[0] || '') === o : sc.name.includes(o))) && !passed.has(sc.name)), results = [];
+  const queue = SCENARIOS.filter((sc) => inShard(sc) && (!onlyList || onlyList.some((o) => /\.[mc]?js$/.test(o) ? String((sc.args || [])[0] || '') === o : sc.name.includes(o))) && !passed.has(sc.name)), results = [];
   if (passed.size) console.log('(se retoma: ' + passed.size + ' ya pasaron en ' + process.env.CI_RESUME + ')');
   // H2 (09-12): las de «solo: true» miden «al instante» en segundos de reloj con muchos teléfonos simulados en un proceso (addlento:
   // 11); con otras 2 a la vez en la máquina del CI la carga se come el tope (6 de 8 rojas con 4 a la vez, ninguna sola). Su hecho es
