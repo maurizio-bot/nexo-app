@@ -6,6 +6,7 @@
 //  O2  el texto de grupo llega solo a B, en el chat del grupo, y su copia queda ✓✓;
 //  O3  una sola vez cada uno, y B los coloca antes que N1;
 //  O4  con otro ✓✓ (N2) no vuelven a salir; lo que A eliminó mientras tanto no sale.
+//  O5  si B pierde luego la foto con la app abierta, la sincronía se la devuelve por internet.
 // Contraprueba (sin el arreglo): se quedan en ✓. Uso: node reofreceotros.js <dir_build>
 const fs = require('fs');
 const path = require('path');
@@ -107,9 +108,11 @@ const MIN = 60000, PLAZO_MS = 10000;
   const evDeA = (t) => { const ids = new Set(); relays.forEach((x) => (x.origen || new Map()).forEach((o, id) => { if (o.at >= t && o.tag.indexOf(PTAG(A)) >= 0) ids.add(id); })); return ids.size; };
   const todos = async (l, f) => { for (const t of l) if (!(await f(t))) return false; return true; };
 
-  const PLAZO = 45000, foto = 'data:image/jpeg;base64,/9j/' + 'QUJD'.repeat(1500), voz = 'data:audio/webm;base64,' + 'Wk9Y'.repeat(1200), G1 = 'G1 al grupo cuando no tenias conexion', GX = 'GX del grupo que A elimina', N1 = 'N1 nuevo', N2 = 'N2 otro nuevo';
+  const PLAZO = 45000, foto = '/9j/' + 'QUJD'.repeat(1500), voz = 'GkXf' + 'Wk9Y'.repeat(1200), G1 = 'G1 al grupo cuando no tenias conexion', GX = 'GX del grupo que A elimina', N1 = 'N1 nuevo', N2 = 'N2 otro nuevo';
   const ga = A.win.bleInterface.groups, g = ga.create('Los dos', [idB]), gid = g.id;
-  r.grupo_en_B_s = await waitFor(() => !!B.win.bleInterface.groups.get(gid), 60000);
+  A.win.NEXO_sendGroupText(gid, JSON.stringify({ type: 'nexo_txt', t: '👥 Creó el grupo' }), 'creó');
+  r.grupo_en_B_s = await waitFor(() => !!B.win.bleInterface.groups.get(gid), 30000);
+  if (r.grupo_en_B_s === null) return fin(false);
   await sleep(3000);
   const carga = async (p, cid) => p.win.vaultLoadMessages(cid);
   const adjA = async (tipo) => (await carga(A, idB)).find((m) => m._own && m.attachmentType === tipo) || {};
@@ -121,12 +124,13 @@ const MIN = 60000, PLAZO_MS = 10000;
   const real = A.win.Date.now, viejo = (min, f) => { A.win.Date.now = function () { return real.call(A.win.Date) - min * MIN; }; try { return f(); } finally { A.win.Date.now = real; } };
   viejo(30, () => A.win.NEXO_sendAttachment('image', foto, { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB })); await sleep(1500);
   viejo(28, () => A.win.NEXO_sendAttachment('audio', voz, { mime: 'audio/webm', duration: 2 }, { contactId: idB })); await sleep(1500);
-  await openChatWith(A, 'Los dos');
+  A.win.NEXO_openGroupChat(gid); await sleep(800);
   viejo(26, () => sendText(A, G1)); await sleep(1500);
   viejo(24, () => sendText(A, GX)); await sleep(1500);
   const lg = await carga(A, gid), g1 = (lg.find((m) => m._own && m.content === G1) || {}).msgId, gx = (lg.find((m) => m._own && m.content === GX) || {}).msgId;
-  r.todo_en_una_palomita_s = await waitFor(async () => (await adjA('image')).status === 'sent' && (await adjA('audio')).status === 'sent' && grA(g1) === 'sent' && grA(gx) === 'sent', 60000);
+  r.todo_en_una_palomita_s = await waitFor(async () => (await adjA('image')).status === 'sent' && (await adjA('audio')).status === 'sent' && grA(g1) === 'sent' && grA(gx) === 'sent', 30000);
   r.estados = [(await adjA('image')).status, (await adjA('audio')).status, grA(g1), grA(gx)];
+  if (r.todo_en_una_palomita_s === null) return fin(false);
   await sleep(9000);
   adelanta(A, 11 * MIN); adelanta(B, 11 * MIN); // más que los 150 s de «en línea» y que los 10 min en que un puntero en su buzón aún puede bajarse
   await waitFor(() => !enLinea(), 30000);
@@ -162,7 +166,15 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.O2 = pre && r.grupo_llega_s !== null && ok2(grA(g1));
   r.O3 = pre && r.copias.every((n) => n === 1) && r.antes_que_N1;
   r.O4 = pre && r.N2_doble_s !== null && r.eventos_tras_N2 <= 12 && r.GX_no_llega;
-  ['O1', 'O2', 'O3', 'O4'].forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
+  // O5: B pierde la foto con la app abierta (ya con ✓✓): la siguiente sincronía se la devuelve, también por internet
+  if (r.O1) {
+    await B.win.vaultSaveMessages(idA, (await carga(B, idA)).filter((m) => m.attachmentType !== 'image'));
+    const pideSync = () => { const bi = B.win.bleInterface; bi.ackSystem.sendSessionSync(bi._resolveDeviceIdForNexoId(idA), idA); };
+    r.O5_perdida = (await adjB('image')).length === 0; let k = 0;
+    r.O5_vuelve_s = await waitFor(async () => { if (k++ % 60 === 0) pideSync(); return (await adjB('image')).length > 0; }, 45000);
+  }
+  r.O5 = r.O1 && r.O5_perdida && r.O5_vuelve_s !== null && (await entera('image')) === foto;
+  ['O1', 'O2', 'O3', 'O4', 'O5'].forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
-  return fin(r.O1 && r.O2 && r.O3 && r.O4);
+  return fin(r.O1 && r.O2 && r.O3 && r.O4 && r.O5);
 })().catch((e) => { console.log(TAG + ' ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(LOGF, logs.join('\n')); process.exit(1); });
