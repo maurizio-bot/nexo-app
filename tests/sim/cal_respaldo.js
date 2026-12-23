@@ -116,7 +116,7 @@ const { importSrc } = require('./srcmod');
   if (r.R_h0_api) {
     const nx = 'nxaaaaaaaa', st = {}, buzon = [], reenv = [];
     const n1 = mk(st, () => Promise.resolve(true)); n1.calRespaldo(nx, 'mk', 4, t0); clearTimeout(n1._calRespT);
-    global.vaultGetPendingMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4 }] : []);
+    global.vaultLoadMessages = (c) => Promise.resolve(c === nx ? [{ msgId: 'mk', content: 'SOBRE-K', seq: 4, _own: true, status: 'sending' }] : []); // F-119: lo que la app expone de verdad (el chat entero, con su estado)
     const ble = Object.assign({ net: { mailboxOk: () => true }, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
       _sendViaNetMailbox(a, c, id, q) { buzon.push([a, c, id, q]); return Promise.resolve(); }, _resendPendingMessages(a) { reenv.push(a); } }, BLE_SEND_METHODS);
     const n2 = mk(JSON.parse(JSON.stringify(st)), null); n2.ble = ble;
@@ -126,7 +126,7 @@ const { importSrc } = require('./srcmod');
     // R_k2: adjuntos tras reinicio
     const adj = { mu: { attachmentType: 'location', attachmentPayload: 'LAT,LON' }, mf: { attachmentType: 'image', attachmentPayload: 'B64FOTO' }, mv: { attachmentType: 'audio', attachmentPayload: 'B64VOZ' },
       mg: { attachmentType: 'file', attachmentMeta: { big: true, name: 'g.apk', size: 9e7 } }, mn: { attachmentType: 'image', attachmentPayload: 'B64NULA' } }; // 4eb2f59 cond. 1 y 2
-    global.vaultGetPendingMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, attachmentMeta: adj[id].attachmentMeta, seq: 9 })));
+    global.vaultLoadMessages = (c) => Promise.resolve(Object.keys(adj).map((id) => ({ _own: true, status: 'pending', msgId: id, content: '[adjunto]', attachmentRef: 'ref-' + id, attachmentType: adj[id].attachmentType, attachmentMeta: adj[id].attachmentMeta, seq: 9 })));
     global.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: adj[m.msgId].attachmentPayload })));
     const blobs = []; buzon.length = 0;
     const sa = {}; const na = mk(sa, () => Promise.resolve(true)); Object.keys(adj).forEach((id) => na.calRespaldo(nx, id, 9, t0)); clearTimeout(na._calRespT);
@@ -217,7 +217,7 @@ const { importSrc } = require('./srcmod');
         const mkBle = (envia) => Object.assign({ net: null, ackSystem: { isDone: () => false, pendingAcks: new Map() }, _noteWakePending() {},
           _sendViaNetMailbox: envia, _resendPendingMessages() {} }, BLE_SEND_METHODS);
         // R_o: el buzón rechaza siempre
-        const bo = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mo', content: 'SOBRE-O', seq: 2 }]);
+        const bo = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mo', content: 'SOBRE-O', seq: 2, _own: true, status: 'sending' }]);
         const no = mk({}, null); no.mailboxOk = () => true; no.ble = mkBle((a, c, id) => { bo.push(reloj); return Promise.reject(new Error('buzón caído')); }); no.ble.net = no;
         no._cal().rnd = () => 0;
         no.ble._armDeliverySafetyNet(nx, 'hola', 'mo', 2); clearTimeout(no._calRespT);
@@ -228,7 +228,7 @@ const { importSrc } = require('./srcmod');
         r.R_o_real_25s = bo.length >= 2 && en(bo, 25000) <= 2 && en(bo, HORA) <= CAL.TOPE_HORA + 1;
         r.R_o_num = { en25s: en(bo, 25000), enHora: en(bo, HORA) };
         // R_q: sale bien y un reenvío vuelve a armar la red de seguridad
-        reloj = t0; const bq = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mq', content: 'SOBRE-Q', seq: 3 }]);
+        reloj = t0; const bq = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mq', content: 'SOBRE-Q', seq: 3, _own: true, status: 'sending' }]);
         const nq = mk({}, null); nq.mailboxOk = () => true; nq.ble = mkBle(() => { bq.push(reloj); return Promise.resolve(); }); nq.ble.net = nq;
         nq._cal().rnd = () => 0;
         nq.ble._armDeliverySafetyNet(nx, 'hola', 'mq', 3); clearTimeout(nq._calRespT);
@@ -240,7 +240,7 @@ const { importSrc } = require('./srcmod');
         // R_u (F-17 S2, revisión 2): «sin token del buzón» (hay internet, pero el contacto no tiene buzón: mailboxOk falso) puede ser
         // PERMANENTE: no es «sin internet». Su reintento sigue con la espera creciente de siempre (10 s, 20, 40… hasta 10–20 min), no
         // cada ≤ 60 s sin fin (un intento + un guardado por minuto y por mensaje). Camino real: NetLink (net_cal) + ble_send.js.
-        reloj = t0; const bu = []; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5 }]);
+        reloj = t0; const bu = []; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mu', content: 'SOBRE-U', seq: 5, _own: true, status: 'sending' }]);
         const nu = mk({}, null); nu.mailboxOk = () => false; nu.online = () => true; nu.ble = mkBle(() => Promise.resolve()); nu.ble.net = nu;
         nu.ble._noteWakePending = () => { bu.push(reloj); };                                 // cada intento del respaldo pasa por aquí
         nu._cal().rnd = () => 0;
@@ -254,7 +254,7 @@ const { importSrc } = require('./srcmod');
         // R_v: sin internet de verdad 10 vueltas (espera corta, R_t), vuelve la red y el buzón rechaza el primer intento: ese es el PRIMER
         // fallo real y su reintento llega por el suelo corto (10 s + azar), no a 10–20 min (los intentos sin red no cuentan como fallos)
         for (const az of [0, 0.999]) {
-          reloj = t0; const iv = [], bv = []; let red = false; global.vaultGetPendingMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6 }]);
+          reloj = t0; const iv = [], bv = []; let red = false; global.vaultLoadMessages = () => Promise.resolve([{ msgId: 'mv', content: 'SOBRE-V', seq: 6, _own: true, status: 'sending' }]);
           const nv = mk({}, null); nv.online = () => red; nv.mailboxOk = () => red;
           nv.ble = mkBle(() => { bv.push(reloj); return Promise.reject(new Error('buzón caído')); }); nv.ble.net = nv;
           nv.ble._noteWakePending = () => { iv.push(reloj); };
