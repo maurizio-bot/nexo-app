@@ -64,7 +64,7 @@ internal fun NexoBlePlugin.reportNoInternetImpl(call: PluginCall) {
 internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
-    lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle)) }
+    lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle).put("doze", lanHub?.isDozing(nx) == true)) }
     call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 

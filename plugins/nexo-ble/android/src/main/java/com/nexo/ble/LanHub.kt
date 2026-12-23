@@ -89,10 +89,12 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         @Volatile var peerDoze = false
         @Volatile var pendingDoze = false // CAMBIOS (b): su z:1 llegó antes de comprobarlo; cuenta al comprobarlo (markVerified)
         @Volatile var lastPing = 0L
+        @Volatile var escribeDesde = 0L // F-26: desde cuándo hay una escritura en curso (hora del hub; 0 = ninguna)
+        @Volatile var reloj: () -> Long = { 0L }
         private val lock = java.util.concurrent.locks.ReentrantLock()
         fun write(text: String) {
             val b = text.toByteArray(Charsets.UTF_8)
-            lock.lock(); try { out.writeInt(b.size); out.write(b); out.flush() } finally { lock.unlock() }
+            lock.lock(); try { escribeDesde = reloj(); out.writeInt(b.size); out.write(b); out.flush() } finally { escribeDesde = 0L; lock.unlock() }
         }
         // F1 E4: el latido no espera detrás de una escritura grande (si hay una en curso, ya salen bytes): false = no se mandó
         fun tryWrite(text: String): Boolean {
@@ -158,7 +160,9 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
         // F1 E4: primero los plazos de TODAS las conexiones, luego los pings (sin esperar a una escritura grande: tryWrite)
         val vivos = conns.values.toList().filter { c ->
             val quiet = now - c.lastRx
-            val dead = if (c.peerDoze) DOZE_DEAD_MS else deadMs
+            // F-26: con una escritura atascada no hay plazo largo: ese hilo manda también a los demás contactos
+            val atascada = c.escribeDesde.let { it > 0L && now - it > deadMs }
+            val dead = if (c.peerDoze && !atascada) DOZE_DEAD_MS else deadMs
             if (slept && quiet > dead - grace) c.graceUntil = maxOf(c.graceUntil, now + grace)
             if (quiet > dead && now >= c.graceUntil) { listener.onLog("INFO", "${c.nx} sin respuesta en ${quiet / 1000} s${if (c.peerDoze) " (dormido)" else ""}: se cierra"); drop(c, "silencio ${quiet / 1000} s"); false } else true
         }
@@ -228,6 +232,7 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     }
 
     private fun handle(c: Conn) {
+        c.reloj = clock
         c.lastRx = clock()
         // Mientras no haya saludado va a esta cola acotada. Una avalancha de conexiones que no saludan cierra a las más
         // viejas (antes había un hilo de lectura por conexión, sin tope: miles de conexiones = la app sin memoria).
@@ -307,7 +312,8 @@ class LanHub(private val myId: () -> String, private val listener: Listener,
     private fun adopt(nx: String, c: Conn): Boolean {
         val old = conns[nx]
         if (old != null && old !== c && !old.socket.isClosed) {
-            val keepNew = (c.outbound == (myId().lowercase() < nx))
+            // F-26: un dormido callado puede haber vuelto con otra dirección: la vieja, muda, no le cierra la puerta (la nueva se comprueba igual)
+            val keepNew = (c.outbound == (myId().lowercase() < nx)) || (old.peerDoze && clock() - old.lastRx > deadMs)
             if (!keepNew) return false
             conns[nx] = c
             c.adoptedAt = clock()

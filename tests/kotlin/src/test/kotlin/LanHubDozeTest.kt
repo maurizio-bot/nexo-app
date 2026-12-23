@@ -154,6 +154,32 @@ class LanHubDozeTest {
         s.close(); a.stop()
     }
 
+    // R10 (F-26): dormido con una escritura atascada: a los 30 s se suelta (el hilo que escribe manda también a los demás)
+    @Test fun r10DormidoConEscrituraAtascadaCaeALos30s() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }
+        val (s, out) = peer(a.start(), "nxbbbbbbbb") // nunca lee
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(out, """{"h":3,"z":1}"""); Thread.sleep(200)
+        val fin = java.util.concurrent.CountDownLatch(1)
+        Thread({ a.send("nxbbbbbbbb", "y".repeat(16_000_000)); fin.countDown() }, "atasco").apply { isDaemon = true }.start()
+        Thread.sleep(500); repeat(8) { t += 4_000; a.tick(t, 4_000) }
+        assertTrue(waitFor { ra.down.contains("nxbbbbbbbb") }, "no espera 10 min"); assertTrue(fin.await(3, java.util.concurrent.TimeUnit.SECONDS), "el hilo queda libre")
+        s.close(); a.stop()
+    }
+
+    // R11 (F-26): el dormido perdió el Wi-Fi sin despedirse y vuelve con otra dirección: su conexión nueva entra aunque a igualdad mandara la mía
+    @Test fun r11ElDormidoVuelveConOtraDireccion() {
+        var t = 1_000_000L; val ra = Rec(); val a = hub(ra) { t }; val pa = a.start()
+        val (s1, o1) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { a.isUp("nxbbbbbbbb") }); a.markVerified("nxbbbbbbbb")
+        frame(o1, """{"h":3,"z":1}"""); assertTrue(waitFor { a.isDozing("nxbbbbbbbb") })
+        t += 31_000
+        val (s2, _) = peer(pa, "nxbbbbbbbb")
+        assertTrue(waitFor { !a.isDozing("nxbbbbbbbb") && a.isUp("nxbbbbbbbb") }, "entra la nueva")
+        assertFalse(a.isVerified("nxbbbbbbbb"), "y se comprueba otra vez")
+        s1.close(); s2.close(); a.stop()
+    }
+
     // R9 (F-26): el servicio sin la app avisa él solo a quien conecta (allí nadie comprueba conexiones)
     @Test fun r9SinLaAppAvisaAlConectar() {
         var t = 1_000_000L

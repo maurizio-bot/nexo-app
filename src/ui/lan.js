@@ -147,7 +147,7 @@ export class LanLink {
 
   // Grande 14 E6a1 (un decisor; diseño ac28173 + fc3dad4): el Wi-Fi solo da HECHOS. «Llego» = Wi-Fi local COMPROBADO del contacto
   // (`routable`; cond. 9 del validador: `up` sin comprobar es «no llego»), también en recheck o en el margen de un corte.
-  llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable); }
+  llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable && !l.callado); } // F-26: dormido y mudo, no llego
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
@@ -279,6 +279,8 @@ export class LanLink {
     if (ev && ev.motivo && !(l && l.graceUntil)) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
     if (!l) return;
     l.up = false; l.verified = false;
+    // F-26: ya no era camino (lo suyo se movió al callar): sin margen de espera; al volver entra como uno nuevo y avisa (_lanUp)
+    if (l.callado) { this.links.delete(nx); this._reintentoSilencio(nx, this.addr.get(nx)); return; }
     if (!l.routable) {
       this.links.delete(nx);
       // F8 (CAMBIOS 1): el TCP subió pero el saludo no se verificó (par dormido) y cayó: si había un reintento en curso se re-arma (sigue el backoff)
@@ -476,7 +478,9 @@ export class LanLink {
       l.rtt = p.rtt; l.idle = p.idle;
       // F-26 (#28/#36): quien avisó que se duerme conserva la conexión hasta 10 min (LanHub), pero callado > 31 s no es camino: lo suyo se
       // mueve y se le busca por Bluetooth, como cuando se cortaba. Al contestar vuelve al momento, sin reconectar ni comprobarse otra vez
-      if (!l.callado && p.idle > SILENT_MS) {
+      // (solo si él avisó, y a la segunda vuelta: al despertar ESTE teléfono todos parecen callados un instante)
+      l.mudo = p.doze === true && p.idle > SILENT_MS ? (l.mudo || 0) + 1 : 0;
+      if (!l.callado && l.mudo >= 2) {
         l.callado = true; l.degraded = false; l.bad = 0; l.good = 0;
         console.log('[WIFI] ' + nx + ' dormido: ' + Math.round(p.idle / 1000) + ' s sin contestar por Wi-Fi; la conexión sigue abierta y lo nuevo va por otro camino'); // i18n-ok: registro
         if (self.ble && typeof self.ble._lanDown === 'function') self.ble._lanDown(nx);
