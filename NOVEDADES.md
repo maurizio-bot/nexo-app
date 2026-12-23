@@ -14,23 +14,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si te quedas sin internet, el teléfono busca por Bluetooth a tus contactos y se conecta cuando están cerca también con la app oculta o cerrada, aunque no tengas nada por enviar.
+- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
+- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
 </es-419>
 <it-IT>
-- Se resti senza internet, il telefono cerca i tuoi contatti via Bluetooth e si connette quando sono vicini anche con l'app nascosta o chiusa, pure se non hai nulla da inviare.
+- Quando invii un file con Wi-Fi Direct, se l'altro telefono non riesce a prepararlo lo dice e il file continua per un'altra via, invece di restare in attesa senza motivo.
+- Quando un messaggio passa per telefoni vicini, si insiste meno con chi non risponde e il suo turno va a un altro.
 </it-IT>
 <en-US>
-- If you run out of internet, the phone looks for your contacts over Bluetooth and connects when they are near, also with the app hidden or closed and even if you have nothing to send.
+- When you send a file over Wi-Fi Direct, if the other phone can't set it up it says so and the file goes another way, instead of waiting for no reason.
+- When a message travels through nearby phones, one that doesn't answer is retried less and its turn goes to another.
 </en-US>
 <pt-BR>
-- Se você ficar sem internet, o telefone procura seus contatos por Bluetooth e se conecta quando estão perto também com o app oculto ou fechado, mesmo que não tenha nada para enviar.
+- Ao enviar um arquivo por Wi-Fi Direct, se o outro telefone não conseguir prepará-lo, ele avisa e o arquivo segue por outro caminho, em vez de ficar esperando sem motivo.
+- Quando uma mensagem passa por telefones próximos, insiste-se menos com quem não responde e a vez vai para outro.
 </pt-BR>
 <fr-FR>
-- Sans internet, le téléphone cherche vos contacts en Bluetooth et se connecte quand ils sont proches, même avec l'app masquée ou fermée et même si vous n'avez rien à envoyer.
+- Quand vous envoyez un fichier par Wi-Fi Direct, si l'autre téléphone ne peut pas le préparer, il le dit et le fichier passe par un autre chemin, au lieu d'attendre sans raison.
+- Quand un message passe par des téléphones proches, on insiste moins auprès de celui qui ne répond pas et son tour va à un autre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3710 (23-12-2026)
+- Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
+- En los grupos ya no se pierde una reacción, edición, mensaje fijado o eliminado que llega mientras la app se está abriendo; y al quitar una reacción, queda quitada aunque llegue desordenada.
+
+### APK 3708 (23-12-2026)
+- Si te quedas sin internet, el teléfono busca por Bluetooth a tus contactos y se conecta cuando están cerca también con la app oculta o cerrada, aunque no tengas nada por enviar.
 
 ### APK 3706 (23-12-2026)
 - Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.

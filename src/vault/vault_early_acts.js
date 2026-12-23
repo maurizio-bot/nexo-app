@@ -23,7 +23,7 @@ var EDIT_MAX_CHARS = 8000;        // una edición más larga no se guarda a la e
 var EDIT_AUTHORS_MAX = 4;         // 3195: ediciones a la espera de un mismo mensaje de hasta 4 que las mandan (en un grupo)
 var GID_RE = /^gr[0-9a-z]{8}$/;   // 3195: el chat es un grupo (groups.js)
 
-// 'cid|msgId' → { t, d: 1 (eliminado para todos), eb: { quien: { e: texto editado, t: hora del que la manda } }, r: { quien: emoji } }
+// 'cid|msgId' → { t, d: 1 (eliminado para todos), eb: { quien: { e: texto editado, t: hora del que la manda } }, r: { quien: emoji }, rt: { quien: hora } }
 // (e: texto editado sin quién ni hora, como lo guardaban las versiones anteriores a la 3195: se sigue leyendo en 1-a-1)
 var _w = Object.create(null);
 var _loaded = false, _loading = null, _saveT = null;
@@ -115,7 +115,12 @@ export function vaultEarlyQueue(cid, msgId, kind, value, who, ts) {
     eb[a] = { e: value, t: et };
     w.eb = eb;
   }
-  else if (kind === 'react') { w.r = w.r || {}; w.r[_normId(who || cid)] = (typeof value === 'string') ? value.slice(0, 8) : ''; }
+  else if (kind === 'react') { // F-23b: gana la más nueva por su hora (rt), como la edición
+    var q = _normId(who || cid), rt = w.rt || {}, nt = (typeof ts === 'number' && ts > 0) ? ts : 0;
+    if (rt[q] && nt <= rt[q]) return true;
+    w.r = w.r || {}; w.r[q] = (typeof value === 'string') ? value.slice(0, 8) : '';
+    if (nt) { rt[q] = nt; w.rt = rt; }
+  }
   else return false;
   _w[k] = w;
   _prune(now);
@@ -142,7 +147,11 @@ function _juntaGrupo(cid, msgId, autor) {
     out = out || { t: now };
     if (suyo && w.d && (!w.da || w.da === autor)) out.d = 1;
     if (suyo && w.eb && w.eb[autor] && !((((out.eb || {})[autor] || {}).t || 0) > (w.eb[autor].t || 0))) { out.eb = {}; out.eb[autor] = w.eb[autor]; }
-    if (w.r) out.r = Object.assign(out.r || {}, w.r);
+    if (w.r) Object.keys(w.r).forEach(function(q) {
+      var a = (out.rt || {})[q] || 0, b = (w.rt || {})[q] || 0;
+      if (b < a) return;
+      (out.r = out.r || {})[q] = w.r[q]; if (b) (out.rt = out.rt || {})[q] = b;
+    });
   });
   return out;
 }
@@ -170,12 +179,12 @@ export function vaultEarlyApply(cid, n, existing) {
     n.content = _editedContent(n.content, ed.e); n.text = n.content; n.edited = true; if (ed.t) n.editTs = ed.t; out.edit = 1;
   }
   if (w.r) {
-    var rs = Object.assign({}, (existing && existing.reactions) || {});
-    Object.keys(w.r).forEach(function(who) { if (w.r[who]) rs[who] = w.r[who]; else delete rs[who]; });
-    n.reactions = rs; out.react = 1;
+    var rs = Object.assign({}, (existing && existing.reactions) || {}), rts = Object.assign({}, existing && existing.reactTs), wt = w.rt || {};
+    Object.keys(w.r).forEach(function(who) { if (rts[who] && !(wt[who] > rts[who])) return; if (wt[who]) rts[who] = wt[who]; if (w.r[who]) rs[who] = w.r[who]; else delete rs[who]; });
+    n.reactions = rs; n.reactTs = rts; out.react = 1;
   }
   delete _w[k]; if (enGrupo) Object.keys(_w).forEach(function(x) { // SEG-M6: de otros solo se gasta la reacción; su «eliminar» o «editar» sigue (este mensaje pudo traer un id ajeno)
-    if (x === k + '|' + author) delete _w[x]; else if (x.indexOf(k + '|') === 0) { delete _w[x].r; if (!_w[x].d && !_w[x].eb) delete _w[x]; }
+    if (x === k + '|' + author) delete _w[x]; else if (x.indexOf(k + '|') === 0) { delete _w[x].r; delete _w[x].rt; if (!_w[x].d && !_w[x].eb) delete _w[x]; }
   }); // aplicadas: una copia que llegue después no las repite (la reacción pudo cambiar entretanto)
   _saveSoon();
   return (out.edit || out.react) ? out : null;

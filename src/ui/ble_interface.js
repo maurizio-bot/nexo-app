@@ -107,7 +107,7 @@ export class BLEInterface {
     this._linkIdFail = new Map(); // paso 2: dirección -> contacto que ese enlace decía ser y no probó (mientras lo diga el nativo)
     this._linkLostSeen = new Map(); // paso 2: contacto -> hora de la última pérdida ya atendida (una vez por pérdida)
     // paso 3 (ble_link_view.js): la entrada única de deseos de enlace
-    this._linkManualAt = new Map(); this._linkAliveAt = new Map(); this._linkExtra = new Map(); this._linkPass = new Map(); this._linkSeenAt = new Map(); this._linkFrozenSeen = new Map();
+    this._linkManualAt = new Map(); this._linkAliveAt = new Map(); this._linkExtra = new Map(); this._linkPass = new Map(); this._linkPassAt = new Map(); this._linkSeenAt = new Map(); this._linkFrozenSeen = new Map();
     this._linkLostNote = new Map(); // paso 2: contacto -> { por qué, cuándo } de la pérdida que el repaso tiene que aplicar
     this._linkRttAt = new Map();  // paso 2: contacto -> hora de la última ida y vuelta ya apuntada en las medidas
     this._bleDeadUntil = new Map(); // #dueño 04-11: MAC BT -> hasta cuándo se considera muerta (soltó un mensaje) y se salta a internet

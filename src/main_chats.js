@@ -1,7 +1,8 @@
 import { rxClave } from './core/id_autor.js';
+import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
-import { isGroupId, parseGroupEnvelope, groupAttachment } from './ui/groups.js';
+import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js';
 import { openGroupChat } from './ui/groups_ui.js';
 import { _clearMessageContainer, _setupBackButton } from './ui/chat_nav.js';
 import { _loadPersistedMessages, _renderMessage, _removeIncomingPlaceholder, _onFileProgress, _updateMessageStatus, _updateMessageStorageStatus } from './ui/render.js';
@@ -208,6 +209,12 @@ function _handleIncomingMessage(msg) {
     // v9.9.45: acción del chat (eliminar para todos): se aplica, no se muestra
     var chatAct = _chatKind(msg.content);
     if (chatAct && chatAct.type === 'nexo_act') {
+      // F-23b: una acción de grupo con la lista aún sin leer se atiende al leerla (la larga; la corta ya esperó en ble_receive)
+      if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function' && pideGrupos(msg.content)) { var bid = msg.messageId || msg.msgId; bgs.whenLoaded(bid ? rxClave(msg.senderNexoId || msg.deviceUUID, bid) : null, function() {
+        _handleIncomingMessage(msg);
+        // atendida: si el disco no la pudo guardar mientras esperaba, ya no cuenta como «sin guardar» (sin esto, nunca su ✓✓ y el otro la reenviaba sin fin)
+        if (bid) { var bde = msg.senderNexoId || msg.deviceUUID; var bbi = window.bleInterface; rxTrasGuardar(bbi, bid, function(okD) { if (!okD) { rxMarca(bbi, bid, true, bde); rxTrasGuardar(bbi, bid, function() {}, bde); } }, bde); }
+      }); return; }
       _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct);
       // 06-12: una acción (builds viejas, sin la marca de callado) no es un mensaje: fuera el aviso nativo que pudo dar
       try { var bdn = window.bleInterface; if (bdn && typeof bdn._dropNotif === 'function') bdn._dropNotif(msg.messageId || msg.msgId, msg.senderNexoId || msg.deviceUUID); } catch (eDn) {}

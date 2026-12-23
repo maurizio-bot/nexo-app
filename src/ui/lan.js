@@ -45,7 +45,7 @@ var VERIFY_LIMIT_MS = 30000;  // una conexión sin comprobar se cierra (impostor
 // está vivo se espera más (sin usar el enlace: sigue sin ser camino) y a los 8 s se le manda un «toque» FCM para que su app
 // despierte y conteste. Sin latido (impostor o nativo caído), los 30 s de siempre.
 var VERIFY_ALIVE_LIMIT_MS = 180000, VERIFY_WAKE_MS = 2500; // 3235: antes 8 s (el toque tarda en llegar: cuanto antes se pide, antes está su app)
-var BAD_RTT_MS = 1500, GOOD_RTT_MS = 800, BAD_IDLE_MS = 12000; // mala señal (latido nativo cada 4 s)
+var BAD_RTT_MS = 1500, GOOD_RTT_MS = 800, BAD_IDLE_MS = 12000, SILENT_MS = 31000; // mala señal (latido nativo cada 4 s)
 // Ronda 2760 (regla del dueño: que no brinque): mala 3 latidos seguidos (~12 s) para dejarlo; buena 8 (~30 s) para volver
 var BAD_TICKS = 3, GOOD_TICKS = 8;
 
@@ -147,7 +147,7 @@ export class LanLink {
 
   // Grande 14 E6a1 (un decisor; diseño ac28173 + fc3dad4): el Wi-Fi solo da HECHOS. «Llego» = Wi-Fi local COMPROBADO del contacto
   // (`routable`; cond. 9 del validador: `up` sin comprobar es «no llego»), también en recheck o en el margen de un corte.
-  llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable); }
+  llego(nexoId) { var l = this.links.get(_nid(nexoId)); return !!(l && l.routable && !l.callado); } // F-26: dormido y mudo, no llego
   // Su estado para elegir(): recheck (3069) y gracia (3022) → h.prueba.lan; degradado (2760) → h.malo.lan (ble_startup._rutaHechos)
   estado(nexoId) {
     var l = this.links.get(_nid(nexoId)); if (!l) return null;
@@ -160,6 +160,7 @@ export class LanLink {
   canReach(nexoId) {
     var nx = _nid(nexoId), l = this.links.get(nx);
     if (!l || !l.routable) return false;
+    if (l.callado) return false; // F-26: dormido y mudo: como si no hubiera Wi-Fi con él, hasta que conteste
     // 3069: comprobándose otra vez tras un desfase de cifrado (recheck): lo nuevo va por otro camino si lo hay (el otro, recién
     // arrancado, aún no da por bueno este Wi-Fi y descarta lo que le llegue por él)
     if (l.rechecking && Date.now() < l.rechecking && this._otherPath(nx)) return false;
@@ -267,7 +268,7 @@ export class LanLink {
     // F8 (CAMBIOS 2): con la gracia abierta el motivo del PRIMER corte se conserva a través de las reconexiones; se borra al quedar routable
     if (this._motivos && !(l && l.graceUntil)) this._motivos.delete(nx);
     if (!l) { l = { routable: false }; this.links.set(nx, l); }
-    l.up = true; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
+    l.up = true; l.callado = false; l.verified = false; l.nonce = null; l.retoN = null; l.retoAt = 0; l.upAt = Date.now(); l.verifyAt = 0;
     this._verify(nx);
   }
 
@@ -278,6 +279,8 @@ export class LanLink {
     if (ev && ev.motivo && !(l && l.graceUntil)) { this._motivos = this._motivos || new Map(); this._motivos.set(nx, String(ev.motivo).slice(0, 80)); if (this._motivos.size > 100) this._motivos.delete(this._motivos.keys().next().value); }
     if (!l) return;
     l.up = false; l.verified = false;
+    // F-26: ya no era camino (lo suyo se movió al callar): sin margen de espera; al volver entra como uno nuevo y avisa (_lanUp)
+    if (l.callado) { this.links.delete(nx); this._reintentoSilencio(nx, this.addr.get(nx)); return; }
     if (!l.routable) {
       this.links.delete(nx);
       // F8 (CAMBIOS 1): el TCP subió pero el saludo no se verificó (par dormido) y cayó: si había un reintento en curso se re-arma (sigue el backoff)
@@ -473,6 +476,20 @@ export class LanLink {
       var p = q[nx];
       if (!p) return;
       l.rtt = p.rtt; l.idle = p.idle;
+      // F-26 (#28/#36): quien avisó que se duerme conserva la conexión hasta 10 min (LanHub), pero callado > 31 s no es camino: lo suyo se
+      // mueve y se le busca por Bluetooth, como cuando se cortaba. Al contestar vuelve al momento, sin reconectar ni comprobarse otra vez
+      // (solo si él avisó, y a la segunda vuelta: al despertar ESTE teléfono todos parecen callados un instante)
+      l.mudo = p.doze === true && p.idle > SILENT_MS ? (l.mudo || 0) + 1 : 0;
+      if (!l.callado && l.mudo >= 2) {
+        l.callado = true; l.degraded = false; l.bad = 0; l.good = 0;
+        console.log('[WIFI] ' + nx + ' dormido: ' + Math.round(p.idle / 1000) + ' s sin contestar por Wi-Fi; la conexión sigue abierta y lo nuevo va por otro camino'); // i18n-ok: registro
+        if (self.ble && typeof self.ble._lanDown === 'function') self.ble._lanDown(nx);
+      } else if (l.callado && p.idle < BAD_IDLE_MS) {
+        l.callado = false;
+        console.log('[WIFI] ' + nx + ' vuelve a contestar por Wi-Fi (sin reconectar)'); // i18n-ok: registro
+        if (self.ble && typeof self.ble._lanUp === 'function') self.ble._lanUp(nx);
+      }
+      if (l.callado) return;
       // 2975 (diagnóstico del dueño 13:35, APK de 25 MB a la tablet por Wi-Fi): el latido viaja por el MISMO canal que los trozos
       // de 24 KB en vuelo, así que con una transferencia la ida y vuelta se infla por la CARGA (5509 ms con «0 s sin recibir»)
       // y el enlace se daba por malo justo cuando mejor andaba (y el archivo caía a Bluetooth, donde no cabe → ⏳ y de cero).

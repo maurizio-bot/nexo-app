@@ -1,5 +1,6 @@
 import com.nexo.ble.WdDecide
 import com.nexo.ble.WdTurno
+import com.nexo.ble.WdDesenlace
 import com.nexo.ble.Ocupados
 import com.nexo.ble.WdDecide.Paso
 import kotlin.test.*
@@ -26,6 +27,16 @@ class WdDecideTest {
     }
     @Test fun otroMotivoFallaYa() {
         assertEquals(Paso.Fallar("WD_GROUP"), WdDecide.alFallar(3, 0, true, "WD_GROUP"))
+    }
+    /** F-31: el tope de montaje deja acabar el peor caso con respuesta y avisa antes de que venza la oferta. */
+    @Test fun topeDeMontajeEntreElPeorCasoYLaOferta() {
+        val peor = WdDecide.BUSY_RETRY_MS.sum() + (WdDecide.BUSY_RETRY_MS.size + 1) * WdDecide.REMOVE_WAIT_MS
+        assertTrue(WdDecide.HOST_WATCH_MS > peor, "$peor")
+        assertTrue(WdDecide.HOST_WATCH_MS < 20_000L, "antes que el tope de la app (HOST_WATCH_MS de wifi_direct.js)")
+    }
+    @Test fun unMontajeTieneUnSoloDesenlace() {
+        val d = WdDesenlace()
+        assertFalse(d.cerrado); assertTrue(d.cerrar()); assertTrue(d.cerrado); assertFalse(d.cerrar(), "lo tardío no contesta otra vez")
     }
     @Test fun loTotalDeReintentosCabeEnLaOfertaDelOtro() {
         assertTrue(WdDecide.BUSY_RETRY_MS.sum() + WdDecide.REMOVE_WAIT_MS < 25_000L, "la oferta del otro espera 25 s (wifi_direct.js OFFER_TIMEOUT_MS)")
