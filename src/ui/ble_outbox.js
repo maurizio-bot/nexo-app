@@ -28,7 +28,7 @@ import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';
-import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
+import { vencido } from '../core/late_ts.js'; // F-GRANDE
 import { outboxLargo, outboxBtPut } from './ble_outbox_bt.js'; // F-70
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
 import { esperaOutbox } from '../core/ruta/calendario.js';
@@ -429,7 +429,7 @@ export const BLE_OUTBOX_METHODS = {
             // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h; el Bluetooth solo lo encontró al
             // abrir la app): algo mío aún sin ✓✓ de hace menos de un día (en su buzón, o que no cabe en la bandeja) → que el nativo lo busque
             if (m && m._own === true && m.hidden !== true && (m.status === 'sent' || m.status === 'pending' || m.status === 'sending') && tNow - (Number(m.timestamp) || 0) < OUT_SEEK_MS) seek[nx] = 1;
-            if (vencido24h(m)) return; // F-GRANDE: lo de más de 24 h (✕ «No entregado», F-11c) no va a la bandeja ni avisa: lo decide el usuario
+            if (vencido(m)) return; // F-GRANDE: lo de más de 24 h (✕ «No entregado», F-11c) no va a la bandeja ni avisa: lo decide el usuario
             // 3281: un adjunto pequeño pendiente: el nativo termina de subirlo
             if (id && files < OUT_FILES_MAX && outboxFileFits(m)) {
               if (_outSize(m) > OUT_SMALL_MAX_BYTES && ++bigs > OUT_BIG_MAX) return; // F-36: dos grandes a la vez; el siguiente entra cuando sale uno

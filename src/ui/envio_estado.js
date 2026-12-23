@@ -1,24 +1,24 @@
 // envio_estado.js — dueño 07-12: sin botón «↻ Reintentar». Un mensaje/archivo propio que no sale:
-//  1) ENVÍO AUTOMÁTICO: la app lo reintenta sola con esperas crecientes (30 s, 1 min, 2, 5, 15 y luego cada 15 min hasta 24 h), además
+//  1) ENVÍO AUTOMÁTICO: la app lo reintenta sola con esperas crecientes (30 s, 1 min, 2, 5, 15 y luego cada 15 min hasta 3 días, un archivo 24 h), además
 //     de lo que ya hace al volver un camino (net_link → _netOnline, reconexión del contacto). Cada intento hace lo que hacía el botón
 //     (quita los frenos attMiss/_resumeFail, calForzar, reenvío de pendientes y reanudación de transferencias) SALVO el freno de bucle de
 //     arranque de archivos grandes (3004, vaultBigSendEnd): ese protege a la app y solo lo quita «Intentar ya» (lo decide el usuario).
 //  2) CÍRCULO: mientras se manda (pendiente/en cola/enviando) en el sitio de las palomitas da vueltas un círculo del alto de ✓✓ (solo se
 //     anima en pantalla y queda quieto con «reducir movimiento»); pasados ~30 s se puede tocar. Sale → ✓, llega → ✓✓.
 //  3) Tocarlo: una línea que explica y «Intentar ya» (lo mismo que el botón de antes, con el freno 3004 incluido).
-//  4) IMPOSIBLE (el archivo ya no se puede leer tras los reintentos, o 24 h sin salir): una ✕ quieta (dueño 07-12); tocarla explica
+//  4) IMPOSIBLE (el archivo ya no se puede leer tras los reintentos, o su plazo sin salir): una ✕ quieta (dueño 07-12); tocarla explica
 //     («No se pudo: el archivo ya no está…») y deja «Intentar ya».
 // En grupos solo se ve (no cambia cómo se envía a un grupo): ni reintento automático ni «Intentar ya».
 // El tiempo se puede acortar en pruebas con window.NEXO_RETRY_MS (lo que serían 30 s; todo lo demás, a escala) y NEXO_RETRY_MAX_MS.
 'use strict';
 
 import { t } from './i18n.js';
-import { idTs } from '../core/late_ts.js'; // F-11c
+import { idTs, plazoDe, sinAcuseVencido, VENCE_MS, VENCE_ARCHIVO_MS } from '../core/late_ts.js'; // F-11c, F-80b
 import { isGroupId } from './groups.js';
 import { vaultLoadMessages, vaultPatchMessage } from '../vault/vault_manager.js';
 
 var STEPS = [30000, 60000, 120000, 300000, 900000];   // la última se repite (cada 15 min)
-var DAY = 86400000, MISS_DEAD = 3;
+var MISS_DEAD = 3;
 var OK = { sent: 1, delivered: 1, read: 1 };
 var _jobs = new Map();          // msgId → { cid, t0, step, timer, miss, dead }
 var _layout = function() {};
@@ -28,7 +28,8 @@ export function setEnvioLayout(fn) { if (typeof fn === 'function') _layout = fn;
 
 function _scale() { var v = (typeof window !== 'undefined' && window.NEXO_RETRY_MS) | 0; return v > 0 ? v / 30000 : 1; }
 export function stuckMs() { return Math.round(30000 * _scale()); }
-function _maxMs() { var m = (typeof window !== 'undefined' && window.NEXO_RETRY_MAX_MS) | 0; return m > 0 ? m : Math.round(DAY * _scale()); }
+// F-80b (regla 6): 3 días un texto, 24 h un archivo (el plazo de m; sin m, el más corto de los dos: al mirarlo se sabe cuál es)
+function _maxMs(m) { var x = (typeof window !== 'undefined' && window.NEXO_RETRY_MAX_MS) | 0; return x > 0 ? x : Math.round((m ? plazoDe(m) : VENCE_ARCHIVO_MS) * _scale()); }
 function _divOf(msgId) { try { return document.querySelector('.message[data-msg-id="' + String(msgId).replace(/"/g, '') + '"]'); } catch (e) { return null; } }
 function _domStatus(div) {
   var s = div && div.querySelector('.msg-status[data-msg-id]');
@@ -122,7 +123,7 @@ function _clearVisual(div) {
   if (had) _layout();
 }
 
-// why = '' (atascado: círculo girando) | 'file' | '24h' (no se pudo: ✕ quieta)
+// why = '' (atascado: círculo girando) | 'file' | '24h' | '3d' (no se pudo: ✕ quieta)
 function _paintStuck(div, cid, msgId, why) {
   var dead = !!why;
   div._nxWhy = why || '';
@@ -140,7 +141,7 @@ function _paintStuck(div, cid, msgId, why) {
   if (meta && !b) {
     var retry = function() { retryNow(cid, msgId); }; // F10: también en grupos
     b = makeEnvio('nx-envio' + (dead ? ' nx-envio-dead' : ''), function() {
-      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h(), retry, 'nx-env-fail');
+      if (dead) toggleInfo(div, why === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txtPlazo(why), retry, 'nx-env-fail');
       else toggleInfo(div, (_domStatus(div) === 'failed' ? t('envio_retrying', 'No se envió · reintentando…') : t('envio_esperando', 'Esperando a que lo reciba')) + ' · ' + waitText(cid, msgId), retry); // F10: texto del dueño 16-12
     }, dead);
     var st = meta.querySelector('.msg-status');
@@ -153,17 +154,18 @@ function _paintStuck(div, cid, msgId, why) {
 }
 
 // F-11c (dueño 21-12 ~12:39 UTC): 24 h sin salir → la ✕ quieta de 07-12; al tocarla «No entregado · …» con «Intentar ya» (ya no sale solo)
-function _txt24h() { return t('envio_no_entregado', 'No entregado') + ' · ' + t('envio_fail_24h', 'No se pudo enviar en 24 horas'); }
+function _txtPlazo(why) { return t('envio_no_entregado', 'No entregado') + ' · ' + (why === '3d' ? t('envio_fail_3d', 'No se pudo enviar en 3 días') : t('envio_fail_24h', 'No se pudo enviar en 24 horas')); }
 function _paintDead(div, cid, msgId, why) { _paintStuck(div, cid, msgId, why); }
 
 // Lo llama render.js al dibujar un mensaje propio y en cada cambio de su estado (lo que antes armaba «Reintentar»)
 export function armEnvio(div, cid, msgId, status) {
   if (!div || !cid || !msgId) return;
   if (div.classList.contains('nx-rej')) { _clearVisual(div); _stop(msgId); return; }   // «No se entregó» (grupo de administradores): no saldría
+  if (status === 'sent' && !isGroupId(cid) && Date.now() - idTs(msgId) > VENCE_MS && idTs(msgId) > 0) { _sinAcuse(div, cid, msgId); return; }
   if (OK[status]) { _clearVisual(div); _stop(msgId); try { if (window.NEXO_esperaPor) window.NEXO_esperaPor.delete(String(msgId)); } catch (e) {} return; }
   var job = _jobs.get(msgId);
   if (job && job.dead) { _paintDead(div, cid, msgId, job.dead); return; }
-  // F-11c: escrito hace más de 24 h (hora del msgId) y sin cuenta en marcha (p. ej. tras reiniciar): se mira ya, sin esperar los ~30 s
+  // F-11c: escrito hace más de su plazo (hora del msgId) y sin cuenta en marcha (p. ej. tras reiniciar): se mira ya, sin esperar los ~30 s
   var w = idTs(msgId);
   if (!job && w > 0 && Date.now() - w >= _maxMs()) { _stick(div, cid, msgId); return; }
   var moving = div._nxProgAt && Date.now() - div._nxProgAt < stuckMs();
@@ -181,6 +183,17 @@ export function armEnvio(div, cid, msgId, status) {
   }
 }
 
+// F-80b (regla 6): salió (✓) hace más de 3 días y nunca tuvo ✓✓ → se VE como no enviado (✕ con «Intentar ya»). Solo en pantalla: lo guardado sigue
+// en ✓, así que si llega su ✓✓ pasa a entregado, y no hay aviso por ninguno
+function _sinAcuse(div, cid, msgId) {
+  _stop(msgId);
+  _load(cid).then(function(list) {
+    var m = (list || []).find(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; });
+    if (_domStatus(div) !== 'sent' || _jobs.has(msgId)) return;
+    if (sinAcuseVencido(m)) _paintDead(div, cid, msgId, '3d'); else _clearVisual(div);
+  });
+}
+
 // Un archivo que avanza (porcentaje) no está atascado: se ve su porcentaje; si deja de avanzar ~30 s, vuelve el círculo
 export function envioProgress(msgId) {
   var div = _divOf(msgId);
@@ -194,7 +207,7 @@ export function envioProgress(msgId) {
   }
 }
 
-// F-11c: las 24 h cuentan desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Intentar ya» (otras 24 h)
+// F-11c: el plazo cuenta desde que se escribió (hora del msgId), también al abrir el chat tras reiniciar; fresh = «Intentar ya» (otro plazo)
 function _stick(div, cid, msgId, fresh) {
   _paintStuck(div, cid, msgId);
   if (!_jobs.has(msgId)) _start(cid, msgId, fresh ? 0 : idTs(msgId));
@@ -213,9 +226,8 @@ function _stop(msgId) {
 }
 function _next(msgId, job) {
   if (job.timer) clearTimeout(job.timer);
-  var wait = Math.round(STEPS[Math.min(job.step, STEPS.length - 1)] * _scale()), left = job.t0 + _maxMs() - Date.now();
-  if (left <= wait) { job.timer = setTimeout(function() { _check(msgId, job, true); }, Math.max(0, left)); return; }
-  job.timer = setTimeout(function() { _check(msgId, job, false); }, wait);
+  var wait = Math.round(STEPS[Math.min(job.step, STEPS.length - 1)] * _scale()), left = job.t0 + (job.max || _maxMs()) - Date.now();
+  job.timer = setTimeout(function() { _check(msgId, job); }, Math.max(0, Math.min(wait, left)));
 }
 // varias filas del mismo chat revisan en el mismo tic: una sola lectura del historial por ~1,5 s
 var _ld = new Map();
@@ -232,7 +244,7 @@ export function envioNace(cid, msgId, ts) {
   if (!cid || !msgId || _jobs.has(msgId)) return;
   _start(cid, msgId, Number(ts));
 }
-function _check(msgId, job, last) {
+function _check(msgId, job) {
   job.timer = null;
   if (_jobs.get(msgId) !== job) return;
   _load(job.cid).catch(function() { return []; }).then(function(list) {
@@ -242,8 +254,10 @@ function _check(msgId, job, last) {
     if (!m && ++job.gone >= 3) { _stop(msgId); return; }       // se borró (tres veces sin encontrarlo: no es que aún no se guardara)
     if (m) job.gone = 0;
     if (m && m.attMissing === true && ++job.miss >= MISS_DEAD) { _die(msgId, job, 'file'); return; }
-    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Intentar ya» dio otras 24 h
-    if (last) { _die(msgId, job, '24h'); return; }
+    if (m) job.max = _maxMs(m);
+    var last = Date.now() - job.t0 >= (job.max || _maxMs());
+    if (last && m && Number(m.manualAt) > job.t0) { job.t0 = Number(m.manualAt); _next(msgId, job); return; } // F-11c: «Intentar ya» dio otro plazo
+    if (last) { _die(msgId, job, m && plazoDe(m) !== VENCE_ARCHIVO_MS ? '3d' : '24h'); return; }
     console.log('[ENVIO] ' + msgId + ': reintento automático ' + (job.step + 1)); // i18n-ok: registro
     _send(job.cid, msgId, false);
     job.step++;
@@ -266,9 +280,9 @@ function _sendGroup(cid, msgId, manual) {
   Object.keys(st.m || {}).forEach(function(nx) {
     var s = st.m[nx];
     if (s === 'delivered' || s === 'read' || (g.members || []).indexOf(nx) < 0) return;
-    var wid = msgId + '_' + nx.substring(2);
+    var wid = msgId + '_' + nx.substring(2), listo = manual ? vaultPatchMessage(nx, wid, { manualAt: Date.now() }).catch(function() {}) : Promise.resolve(); // F-80b: a mano, otro plazo
     try { if (bi.net && typeof bi.net.calForzar === 'function') bi.net.calForzar(nx, wid); } catch (e) {}
-    try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual_grupo'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {}
+    listo.then(function() { try { if (typeof bi._avisar === 'function') bi._avisar(nx, 'reintento_manual_grupo'); else if (typeof bi._resendPendingMessages === 'function') bi._resendPendingMessages(nx); } catch (e) {} });
   });
 }
 function _send(cid, msgId, manual) {
@@ -285,9 +299,13 @@ function _send(cid, msgId, manual) {
   if (bi && bi.ackSystem && bi.ackSystem._resumeFail) bi.ackSystem._resumeFail.delete(msgId);
   // Automático: la cuenta de lecturas fallidas (attMissN/T0) se queda, así un archivo que ya no está se reconoce al primer intento y no
   // se relee del disco una y otra vez (3038); a mano se borra todo (el usuario decide)
-  // F-11c: a mano también manualAt: lo de más de 24 h vuelve a entrar en el reenvío (otras 24 h)
+  // F-11c: a mano también manualAt: lo que pasó su plazo vuelve a entrar en el reenvío (otro plazo igual)
   var patch = manual ? { attMissing: false, attMissN: 0, attMissT0: 0, manualAt: Date.now() } : { attMissing: false };
-  cleared = cleared.then(function() { return vaultPatchMessage(cid, msgId, patch); }).catch(function() {});
+  // F-80b: a mano, lo que salió (✓) y en 3 días no tuvo ✓✓ vuelve a pendiente: si no, ninguna vuelta lo tomaría
+  cleared = cleared.then(function() { return manual ? vaultLoadMessages(cid) : null; }).then(function(l) {
+    if (sinAcuseVencido((l || []).find(function(x) { return x && (x.msgId || x.messageId || x.id) === msgId; }))) patch.status = 'pending';
+    return vaultPatchMessage(cid, msgId, patch);
+  }).catch(function() {});
   cleared.then(function() {
     try { if (bi && typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(cid, 'reintento_manual') : bi._resendPendingMessages(cid)); } catch (e) {}
     try { if (bi && bi.ackSystem && typeof bi.ackSystem.resumeOutgoingTransfers === 'function') bi.ackSystem.resumeOutgoingTransfers(); } catch (e) {}
@@ -325,7 +343,7 @@ export function blockEnvio(el, rows) {
       var all = el._nxBlkRows || [];
       var rs = all.filter(function(r) { return typeof r._nxRetryNow === 'function'; });
       var r0 = all[0] || {}, cid = r0._nxCid || '';
-      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txt24h();
+      var tx = !dead ? waitText(cid, r0._nxMsgId) : r0._nxWhy === 'file' ? t('envio_fail_file', 'No se pudo: el archivo ya no está en el teléfono') : _txtPlazo(r0._nxWhy);
       toggleInfo(el, tx, rs.length ? function() { rs.forEach(function(r) { r._nxRetryNow(); }); } : null, dead ? 'nx-env-fail nx-blk-info' : 'nx-blk-info');
     }, dead);
     var st = meta.querySelector('.nx-blk-status');

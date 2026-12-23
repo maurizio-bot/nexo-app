@@ -33,7 +33,7 @@ import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y po
 import { syncFp } from '../core/sync_fp.js';
 import { miosAnota, miosPide, miosDa } from './sync_mios.js'; // F-24: lo mío que perdí yo
 import { syncApertura, CUPO, archivoAMedias, eligeCupo } from './sync_apertura.js'; // F-80b
-import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
+import { vencido, sinAcuseVencido, VENCE_MS } from '../core/late_ts.js'; // F-21, F-80b (regla 6): lo que ya pasó su plazo no se reofrece solo
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
 var DAY = 86400000, SESSION_MS = 120000, SYNC_BUSY_MS = 20000, IDS_PER_PKT = 150, MAX_FPS = 1500, MAX_RESEND = 100, CAP_NEAR = 1900;
@@ -50,7 +50,7 @@ var SYNC_RESENT_KEY = 'nexo_sync_resent', SYNC_RESENT_MAX = 3000;
 // deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
 var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000;
-var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
+var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = VENCE_MS; // _syncReofrecer (13-12, relé → enlace directo)
 // F-21 (dueño 22-12): al ✓✓ de uno más nuevo. Lo de hace menos de REOF_ACUSE_MIN_MS puede tener su ✓✓ en camino (sin ráfaga); los ✓✓ de
 // una tanda se juntan REOF_ACUSE_WAIT_MS en UN disparo y entre disparo y disparo al mismo contacto pasan al menos REOF_ACUSE_GAP_MS.
 var REOF_ACUSE_MIN_MS = 10000, REOF_ACUSE_WAIT_MS = 1500, REOF_ACUSE_GAP_MS = 5000, REOF_ACUSE_PASO_MS = 250, REOF_ACUSE_ATT = 5, GM_RE = /^gm(\d{13})[0-9a-z]*_[0-9a-z]{8}$/; // PASO: entre uno y otro por los relés
@@ -80,7 +80,7 @@ export function syncItems(msgs, tombs, x) {
   (msgs || []).forEach(function(m) {
     var id = m && (m.msgId || m.messageId), ts = _idTs(id);
     if (!ts || seen[id] || m.hidden || (!(x >= 2) && _isAtt(m))) return;
-    if (m._own === true && !OWN_OK[m.status]) return; // lo mío aún sin salir: lo manda la vuelta de pendientes
+    if (m._own === true && (!OWN_OK[m.status] || sinAcuseVencido(m))) return; // lo mío aún sin salir: lo manda la vuelta de pendientes; con ✓ y sin ✓✓ en 3 días, nadie (F-80b, regla 6)
     seen[id] = 1; out.push({ id: id, ts: ts, fp: syncFp(id), m: m });
   });
   (tombs || []).forEach(function(id) { var ts = _idTs(id); if (ts && !seen[id]) { seen[id] = 1; out.push({ id: id, ts: ts, fp: syncFp(id), m: null }); } });
@@ -442,7 +442,7 @@ export const ackSync = Object.assign({
     dayList.forEach(function(d) { (theirs[d] || []).forEach(function(fp) { suyas[fp] = 1; }); });
     (S.raw || []).forEach(function(m) {
       var id = m && (m.msgId || m.messageId);
-      if (!id || m._own !== true || m.hidden || _isAtt(m) || OWN_OK[m.status] || !suyas[syncFp(id)] || (self.pendingAcks && self.pendingAcks.has(id))) return;
+      if (!id || m._own !== true || m.hidden || _isAtt(m) || (OWN_OK[m.status] && !sinAcuseVencido(m)) || !suyas[syncFp(id)] || (self.pendingAcks && self.pendingAcks.has(id))) return;
       try { self._dispatchStatus(id, 'delivered'); n++; } catch (e) {}
     });
     if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin salir que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓'); // i18n-ok: registro
@@ -454,7 +454,7 @@ export const ackSync = Object.assign({
     // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
     var flyFps = {}, faltan = 0, faltanFps = []; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
     // F-80: ni lo mío guardado aquí que no entra en la comparación (fallido, pendiente) ni lo oculto: no es «suyo que me falta»
-    if (dayList.length) (S.raw || []).forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id && ((m._own === true && !OWN_OK[m.status]) || m.hidden)) flyFps[syncFp(id)] = 1; });
+    if (dayList.length) (S.raw || []).forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id && ((m._own === true && (!OWN_OK[m.status] || sinAcuseVencido(m))) || m.hidden)) flyFps[syncFp(id)] = 1; });
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -550,8 +550,8 @@ export const ackSync = Object.assign({
   //     el otro está recibiendo, así que lo anterior a ese (antesDe = su hora de escritura) que sigue en ✓ sale otra vez por el camino
   //     que haya, lo más viejo primero. Por los relés abre la compuerta del calendario con la causa ACUSE (net_cal.calAcuseNuevo): hasta
   //     hoy un ✓ de un relé que no lo entregó solo se reintentaba UNA vez al ver su app abierta (causa APP) y luego nunca. No sale lo de
-  //     más de 24 h (F-11c: eso lo decide el usuario con «Reintentar»), lo borrado ni lo temporal vencido; el otro no duplica (mismo id).
-  // REOF_MAX_MS = 7 días: lo mismo que el «sr» de siempre; más viejo, el otro ya lo dio por perdido y la sincronía S1 lo cubre si falta.
+  //     fuera de su plazo (late_ts.vencido: eso lo decide el usuario con «Intentar ya»), lo borrado ni lo temporal vencido; el otro no duplica (mismo id).
+  // REOF_MAX_MS = 3 días (F-80b, regla 6): lo mío sin ✓✓ ya no se reintenta más; un adjunto, 24 h (regla 5).
   // Lo que ya no vale no sale (5.ª condición, coordinador 15:40): borrado para todos, o temporal vencido (chat_disappear); lo editado
   // sale como está HOY en el almacén.
   _syncReofrecer(deviceId, nx, why, peerLastSeq, antesDe, solo) {
@@ -562,12 +562,12 @@ export const ackSync = Object.assign({
       var recent = self._syncResentMap();
       var send = (msgs || []).filter(function(m) {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
-        if (!id || m._own !== true || m.status !== 'sent' || m.deleted || (age > REOF_MAX_MS && why !== 'tiene')) return false;
+        if (!id || m._own !== true || m.status !== 'sent' || m.deleted || age > REOF_MAX_MS || (why === 'tiene' && !archivoAMedias(m, ts, now))) return false;
         // F-21 (resto, 23-12): al ✓✓ de uno más nuevo también salen las fotos, audios y archivos, y la copia de este miembro de un mensaje de GRUPO
         var gm = why === 'acuse' && m.hidden === true && GM_RE.test(id);
-        if (gm ? age > DAY : (_isAtt(m) && why !== 'acuse' && why !== 'tiene')) return false;
+        if (!gm && (_isAtt(m) && why !== 'acuse' && why !== 'tiene')) return false;
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
-        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm) || !(ts < antesDe) || vencido24h(m, now)) return false; }
+        if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm) || !(ts < antesDe) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
         else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_MIN_MS || m.hidden)) return false;
         if (self.isDone && self.isDone(id)) return false;

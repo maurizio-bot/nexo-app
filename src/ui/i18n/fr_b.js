@@ -678,6 +678,7 @@ export default {
   envio_now: "Essayer maintenant",
   envio_fail_file: "Impossible : le fichier n'est plus sur le téléphone",
   envio_fail_24h: "Impossible d'envoyer en 24 heures",
+  envio_fail_3d: "Impossible d'envoyer en 3 jours",
   envio_dead_aria: "Échec de l'envoi ; touchez pour voir",
   once_note: "Vue unique : elle s'efface après ouverture et bloque les captures, mais n'empêche pas qu'on la photographie avec un autre téléphone.",
   chat_unreadable: "L'historique de cette discussion n'a pas encore pu être lu. Rien n'a été supprimé : nouvel essai automatique.",

@@ -678,6 +678,7 @@ export default {
   envio_now: "Şimdi dene",
   envio_fail_file: "Gönderilemedi: dosya artık telefonda değil",
   envio_fail_24h: "24 saatte gönderilemedi",
+  envio_fail_3d: "3 günde gönderilemedi",
   envio_dead_aria: "Gönderilemedi; görmek için dokun",
   once_note: "Bir kez görüntüle: açıldıktan sonra silinir ve ekran görüntüsünü engeller, ama başka bir telefonla fotoğrafının çekilmesini engelleyemez.",
   chat_unreadable: "Bu sohbetin geçmişi henüz okunamadı. Hiçbir şey silinmedi: otomatik olarak yeniden denenecek.",
