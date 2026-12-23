@@ -1,0 +1,61 @@
+name: Ciudad (medición)
+
+# F-98 (dueño 23-12): «Ciudad» (tests/sim/ciudad.js) dura ~20 min por semilla y no entra en la revisión de cada APK. Corre SOLO al
+# empujar una rama `ciudad/*`: no compila ni publica nada, no toca rev/* ni NEXOCHAT. Cada semilla en su máquina (en paralelo).
+# Escenarios: ciudad/base-* = la de siempre (12 teléfonos, 10 + 4 min); ciudad/edc-* = multitud (--escenario=edc).
+on:
+  push:
+    branches: ['ciudad/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ciudad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ciudad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        semilla: [1, 2, 3]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Dependencias del simulador
+        working-directory: ./tests/sim
+        run: npm ci --no-audit --no-fund
+
+      - name: Compilar el bundle
+        run: bash tests/sim/build.sh wip
+
+      - name: Ciudad
+        working-directory: ./tests/sim
+        env:
+          SEMILLA: ${{ matrix.semilla }}
+          ESCENARIO: ${{ startsWith(github.ref_name, 'ciudad/edc') && 'edc' || 'base' }}
+        run: |
+          set -o pipefail
+          EXTRA=""; if [ "$ESCENARIO" = edc ]; then EXTRA="--escenario=edc"; fi
+          node ciudad.js builds/wip --seed="$SEMILLA" $EXTRA | tee last_ciudad.json
+
+      - name: Resultado y registros
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ciudad-${{ matrix.semilla }}
+          path: |
+            tests/sim/last_ciudad.json
+            tests/sim/last_logs_ciudad.txt
+          retention-days: 14
