@@ -1,11 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-k, releva 23-12 11:00 UTC, tope de contexto) · sucesora: S-23dic-l, session_011rdCWUzCDd9UF4A499e5FW (abierta 11:07 UTC); S-23dic-k se archiva con todo subido
-- PUBLICADA: APK 3720 (F-87 + SEG-O + SEG-P + F-93). EN CI: rev/17d32da, de B
-- LISTA, espera turno: SEG-M2 parte 1, claude/segm2-escribe @ 2dc913b97. Al publicarse 17d32da: juntar NEXOCHAT (choca solo en NOVEDADES.md: queda el bloque de SEG-M2, lo de B al historial con su número), `zona.js --cambio` y `subir.js revisar`. Verde → la publica coordinación; rojo → tuyo
-- `--cambio` dio 1 roja (s2pin, arreglada) y no se ha repetido entero; 747 pruebas quedaron sin correr por el tope: mirar en el CI fenixrec, fenixoprf y las que cuenten copias o épocas de Fénix
-- DESPUÉS: SEG-M2 parte 2 (pregunta personal; ideas en fenix_oprf.js), parte 3 (firma opcional), con capturas a coordinación → F-88 → F-85 paso 2 (los dos esperan números del teléfono de Mau) → F-32; F-31b y resto de F-92 al final. V-2b y SEG-M1: no sin el sí del dueño
-- Detalle, límites y decisión del dueño de SEG-M2: SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md (add_repo; clon normal, no --depth)
-- Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree aparte. zona.js: una a la vez, en segundo plano. fenix.js y fenix_rec.js: 996-997 líneas (tope 1000)
+## S = A en TANDAS (S-23dic-l, releva 23-12 11:55 UTC, tope de contexto) · sucesora: S-23dic-m
+- PUBLICADA: APK 3722 (de B). VERDE, la publica coordinación: rev/36db18a = SEG-M2 parte 1
+- SEG-M2 parte 2 (pregunta personal), lado sin pantalla HECHO: claude/segm2-pregunta @ 1f33ad9fc (pregunta.js y preguntafrio.js verdes). Faltan: las 6 pantallas (NO aprobadas aún por el dueño: esperar aviso de coordinación), textos en todos los idiomas, NOVEDADES, juntar NEXOCHAT cuando 36db18a esté publicada, `zona.js --cambio` y rev/*. La lectura en frío fue ANTES de pasar a CPace: pedir otra solo de fenix_pregunta.js. Kotlin sin compilar (una línea)
+- Para las pantallas: setPregunta, quitarPregunta, preguntaEstado, recoveryPregunta; answerRecovery puede devolver 'pregunta'; eventos need_pregunta y pregunta_mal/espera/bloq/tarda/no (fenix_pregunta.js). El desbloqueo del teléfono lo pide la pantalla
+- AHORA: SEG-M2 parte 3 (firma opcional + pasar la cuenta con el teléfono viejo): solo diseño y dibujo; coordinación se lo enseña a Mau junto con la parte 2. Partir de SEG-N (seguridad/FENIX_ENTORNO.md §7) y claude/capturas/segn_firma.png
+- DESPUÉS: F-88 → F-85 paso 2 (los dos esperan números del teléfono de Mau) → F-32; F-31b y resto de F-92 al final. V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí
+- Diseño, límites y dibujo de SEG-M2: SOLO en nexo-private, al final de seguridad/PRUEBA_DESTRUCTIVA_3674.md y seguridad/capturas/segm2_parte2.png (add_repo)
+- Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. La rama NEXOCHAT local viene vieja: usar origin/NEXOCHAT y un worktree para la cola. fenix.js 1000 y fenix_rec.js 998 líneas (tope 1000)
 ## F = B en TANDAS (F42-23dic, releva 23-12 11:45 UTC, tope de contexto) · sucesora: F43-23dic
 - PUBLICADA: APK 3722 (F-80b + F-82). EN CI: rev/36db18a (run 51320499575) = SEG-M2 parte 1, de A
 - F-111 (alta) LISTA: claude/f102-a-medias @ 7b077fb6c, --cambio verde (26 pruebas), dos lecturas en frío arregladas, NOVEDADES puestas. En cuanto 36db18a esté publicada: juntar NEXOCHAT (choca NOVEDADES: el bloque de A, al historial con su número), --cambio y `subir.js revisar`, la cabeza SIN [skip ci]
