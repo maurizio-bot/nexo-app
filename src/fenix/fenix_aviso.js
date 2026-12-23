@@ -339,7 +339,7 @@ export class FenixAviso {
       }
       // un guardián que el dueño ya había quitado: con la lista vieja no vale (la del registro es la última que firmó)
       var rr = fe && fe.st === 'ok' && fe.rec && fe.rec.ros;
-      if (key && rr && Array.isArray(rr.g) && Number(ros.ts) < Number(rr.ts) - 86400000 && !rr.g.some(function(x) { return Array.isArray(x) && _nid(x[0]) === by; })) key = null;
+      if (key && this._quitado(ros, rr, by)) key = null;
       if (!key) return 'unknown_guardian';
     }
     if (!(await _verify(key, v.sig, fxVetoBody(v)))) { console.warn('[FENIX] «No fue él» de ' + v.by + ' sin firma válida: ignorado'); return 'bad_sig'; }
@@ -383,12 +383,14 @@ export class FenixAviso {
     return (await this._apply(v)) ? 'applied' : 'dup';
   }
 
+  // ¿El dueño ya lo había quitado de guardián? (la lista con la que habla es vieja y en la última no está)
+  _quitado(ros, rr, by) { return !!(ros && rr && Array.isArray(rr.g) && Number(ros.ts) < Number(rr.ts) - 86400000 && !rr.g.some(function(x) { return Array.isArray(x) && _nid(x[0]) === by; })); }
   // Antes de poner la llave de un registro bueno (fenix_entorno._onRecord): ¿la rechaza un «no» que esperaba por él? Entonces no entra: ni un
   // mensaje sale para ella. (Lo llama la cola del Entorno: aquí no se espera a nada que pase por esa cola)
   frenaEnEspera(nx, p) {
     var r = this.d.rev[nx], s = this.d.seen[nx], self = this, l = this.d.vpend[nx] || [];
-    if (!r || !r.de || !s || s.ik !== p.ik) return false;
-    var v = l.find(function(x) { return x.rd === s.rd && r.de[_nid(x.by)] && !self._yaNoFrena(nx, _nid(x.by), x.rd, p); });
+    if (!r || !r.de || !s || s.ik !== p.ik || p.rank === 1) return false; // 1: el teléfono de siempre dijo «sí, soy yo»
+    var v = l.find(function(x) { return x.rd === s.rd && !self._quitado(x.ros, p.ros, _nid(x.by)) && r.de[_nid(x.by)] && !self._yaNoFrena(nx, _nid(x.by), x.rd, p); });
     if (!v) return false;
     this.d.vpend[nx] = l.filter(function(x) { return x !== v; });
     r.ik = (r.ik || []).concat(p.ik).slice(-10);
