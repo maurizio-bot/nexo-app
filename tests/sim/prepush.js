@@ -141,9 +141,11 @@ const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /func
 // Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
 // (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
 // --cambio (23-12): en una rama grande «función cambiada» eligió 468 de 767 y el tope de 10 min no cortaba nada; ahí van primero, pero con tope
-const EXENTAS = process.env.ZONA_CAMBIO === '1' ? /la prueba misma|carga el ayudante/ : /función cambiada|la prueba misma|carga el ayudante/;
-const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => EXENTAS.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
+// (23-12 tarde: tocar native_mock.js, un ayudante, eximía a todas las que lo cargan: 30 a 40 min en vez de 10; también con tope, y las rojas recientes)
+const EXENTAS = process.env.ZONA_CAMBIO === '1' ? /la prueba misma/ : /función cambiada|la prueba misma|carga el ayudante/;
+const exentaTope = (f) => siempre(f) || (process.env.ZONA_CAMBIO !== '1' && rojaReciente(f)) || [...(why.get(f) || [])].some((r) => EXENTAS.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
 const dur = (f) => cache.secs[f] || 120;
+if (process.env.ZONA_CAMBIO === '1') console.log('Sin tope: ' + sel.filter(exentaTope).length + ' de ' + sel.length + ' (las demás, hasta los 10 min; el resto, el CI)');
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
   (visible ? ' · visible' : '') + (transport ? ' · transporte' : ''));
