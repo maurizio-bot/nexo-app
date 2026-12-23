@@ -315,4 +315,32 @@ export var fenixPurgaMixin = {
     await this._saveMsgs();
     console.log('[FENIX] Respaldo rehecho: ' + n + ' mensaje(s) que habían quedado sin copia' + (entero ? '' : ' (falta un chat que no se pudo leer entero: lo reintento)'));
   },
+
+  // SEG-M2 (dueño 23-12: solo confirman los guardianes de la lista firmada): con quién iría la copia de ahora. null = no rehacerla todavía:
+  //  - a medio rehacer los pedazos (`redo` espera un PIN): otra copia dejaría los trozos en épocas distintas y ninguna se podría juntar;
+  //  - mi llave de firma aún no se leyó: saldría sin lista. La que ya la lleva no se cambia por una sin ella; si no hay, se esperan 10 min y sale (la cuenta
+  //    se recupera igual; lo que falta es que los contactos cambien la llave solos).
+  // `gs` son solo los nexoId: conocer la llave de un guardián no abre otra época. Una cuenta de antes no tiene `gs`: reparte otra copia una vez
+  _listaCopia() {
+    var s = this.state, e = this.ent, now = Date.now(), nodes = {};
+    Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
+    if (s.redo && s.blob) return null;
+    var on = !!(e && typeof e.listo === 'function' && e.on()), firma = on && e.listo();
+    if (firma) this._sinFirma = 0;
+    if (on && !firma && ((s.gs && s.blob) || now - (this._sinFirma = this._sinFirma || now) < 600000)) return null;
+    var gs = firma ? Object.keys(nodes).sort().join() : on ? '' : s.gs; // '' = salió sin lista: en cuanto se lea mi llave, otra
+    return { nodes: nodes, gs: gs, misma: s.gs === gs, firma: firma };
+  },
+  // Un guardián dado por perdido que vuelve: si sin él no se llega a `t` y nadie tiene su trozo, sigue siendo guardián y recibe la copia de ahora
+  // (antes: ni se le pedía borrar ni se le daba nada, y el único guardián se quedaba para siempre con una copia vieja)
+  _vuelven(el) {
+    var s = this.state, self = this, changed = false, vivos = function(f) { return Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost && (!f || f(s.nodes[g])); }).length; };
+    el.forEach(function(c) {
+      var nx = _nid(c.nexoId || c.deviceUUID), n = s.nodes[nx];
+      if (!n || !n.lost || n.idx > s.n || vivos() >= (s.t || 1) || vivos(function(x) { return x.idx === n.idx; }) || !(self._devArchivo(nx) || self._readyDevice(nx))) return;
+      n.lost = false; delete n.lostAt; delete n.why; n.ep = -1; n.assignedAt = Date.now(); changed = true;
+      console.log('[FENIX] ' + nx + ' volvió: sigue siendo guardián y le entrego la copia de ahora');
+    });
+    return changed;
+  },
 };

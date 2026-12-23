@@ -23,7 +23,7 @@
 //     la promesa rechazada quedaba suelta y la petición no podía reintentar hasta caducar (1 h).
 //  P  (P-23; S18) el nombre que trae la petición NO se muestra ni se guarda (suplantación «Mamá»); S18 resto: el guardián ve solo SU nombre guardado.
 //  Contrato: fxSas(ng, nn, rid, pk, guardián) en fenix_pure; guardián _onRecoveryCommitReply (fqr); teléfono nuevo _onRecoveryCommit (fqc)
-//  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, true) = «el código coincide».
+//  y _onRecoveryNonce (fqn); gancho _sasFor; answerRecovery(rid, dueño, código escrito).
 // Uso: node fenixfq.js <dir_build>
 'use strict';
 const nodeCrypto = require('crypto');
@@ -71,7 +71,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const NN = {}; // azar del teléfono nuevo por rid
   // el teléfono nuevo (o el intermediario) contesta el compromiso con su azar
   const contesta = async (G, rid, from, dev) => { NN[rid] = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'); if (typeof G.g._onRecoveryCommitReply === 'function') await G.g._onRecoveryCommitReply({ type: 'fqr', rid, nn: NN[rid] }, from, dev); };
-  const sasEv = (rid) => { const d = evReq().filter((x) => String(x.rid).indexOf(rid) === 0).pop(); return d && d.sas; };
+  const sasEv = (rid, X) => { const g = (X || G).g, k = [...g.requests.keys()].find((x) => x.indexOf(rid) === 0); return k && g.requests.get(k).sas; }; // SEG-M2: el evento ya no lleva el código
 
   // A + B + P + I: atacante 1 s antes (rid ATK, pk PA); víctima (rid VIC); la víctima pasa por un intermediario que cambia su pk por PX
   let G = mkGuard();
@@ -137,7 +137,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const una = document.body.textContent || '';
     ok('S18c2_una_anonima_alguien', /Alguien pide recuperar una cuenta que guardas/.test(una) && una.indexOf('Mamá') < 0 && !/Persona/.test(una), una.slice(0, 160));
     oyentes['nexo:fenix:request']({ detail: { rid: 'c2u', done: true, choices: [] } });
-    oyentes['nexo:fenix:request']({ detail: { rid: 'c2a', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }], sas: '123456' } });
+    oyentes['nexo:fenix:request']({ detail: { rid: 'c2a', from: 'nxcccccccc', name: 'Mamá', choices: [{ nx: OWNER, name: '' }, { nx: 'nxbbbbbbbb', name: '' }], code: true } });
     const tarjeta = document.body.textContent || '', bot = [...document.querySelectorAll('#nexo-fenix-ask button')].map((b) => b.textContent);
     ok('S18c2_dos_anonimas_etiquetas_neutras', /Persona 1 \/ Persona 2/.test(tarjeta) && bot.includes('Es Persona 1') && bot.includes('Es Persona 2')
       && tarjeta.indexOf('Mamá') < 0 && tarjeta.toUpperCase().indexOf(OWNER.toUpperCase()) < 0 && tarjeta.toUpperCase().indexOf('NXBBBBBBBB') < 0 && !/undefined/.test(tarjeta), JSON.stringify({ bot, tarjeta: tarjeta.slice(0, 160) }));
@@ -156,7 +156,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(300);
   await contesta(H, 'atk2', 'nxbbbbbbbb', 'BB:02'); await contesta(H, 'vic2', 'nxcccccccc', 'CC:02'); await sleep(200);
   const kV2 = [...H.g.requests.keys()].find((k) => k.indexOf('vic2') === 0) || 'vic2';
-  await H.g.answerRecovery(kV2, OWNER, true);
+  await H.g.answerRecovery(kV2, OWNER, H.g.requests.get(kV2).sas);
   ok('A_trozo_solo_a_la_confirmada', H.files.length === 1 && H.files[0].dev === 'CC:02', JSON.stringify(H.files.map((f) => f.dev)));
   void keyA;
 
@@ -177,7 +177,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   D.g._onRecoveryRequest({ type: 'fq', rid: 'rd2', pk: PA, nm: 'Ana' }, 'nxbbbbbbbb', 'BB:04', {});
   await sleep(300);
   await contesta(D, 'rd1', 'nxcccccccc', 'CC:04'); await contesta(D, 'rd2', 'nxbbbbbbbb', 'BB:04'); await sleep(200);
-  for (const k of [...D.g.requests.keys()]) await D.g.answerRecovery(k, OWNER, true);
+  for (const k of [...D.g.requests.keys()]) await D.g.answerRecovery(k, OWNER, '123456');
   ok('D_mismo_codigo_no_sale_nada', D.g.requests.size === 2 && D.files.length === 0, 'reqs=' + D.g.requests.size + ' files=' + D.files.length);
 
   // N: el teléfono nuevo contesta el compromiso con su azar, comprueba el Ng revelado y muestra el mismo código
@@ -206,10 +206,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   I.g._onRecoveryRequest({ type: 'fq', rid: 'mi1', pk: PX, nm: 'Ana' }, 'nxmmmmmmmm', 'MM:01', {});
   await sleep(300);
   await contesta(I, 'mi1', 'nxmmmmmmmm', 'MM:01'); await sleep(200);
-  const ngI = fqnDe(I.ctl, 'mi1'), sasI0 = sasEv('mi1');
+  const ngI = fqnDe(I.ctl, 'mi1'), sasI0 = sasEv('mi1', I);
   for (let k = 0; k < 64; k++) { const nnK = Buffer.from(nodeCrypto.randomBytes(16)).toString('base64'); if (typeof I.g._onRecoveryCommitReply === 'function') await I.g._onRecoveryCommitReply({ type: 'fqr', rid: 'mi1', nn: nnK }, 'nxmmmmmmmm', 'MM:01'); }
   await sleep(200);
-  const sasI1 = sasEv('mi1'), ngI1 = fqnDe(I.ctl, 'mi1');
+  const sasI1 = sasEv('mi1', I), ngI1 = fqnDe(I.ctl, 'mi1');
   const sasIok = fxSas && ngI[0] ? await fxSas(ngI[0], NN.mi1, 'mi1', PX, ME) : null;
   ok('I2_guardian_primer_fqr', !!sasIok && sasI0 === sasIok && sasI1 === sasIok && ngI1.length === 1, JSON.stringify({ sasI0, sasI1, sasIok, fqn: ngI1.length }));
   const vctl = [];

@@ -32,6 +32,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3724 (23-12-2026)
+- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
+
 ### APK 3722 (23-12-2026)
 - Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
 - Un mensaje sin entregar se reintenta 3 días (un archivo, 24 horas); después lo ves como no entregado y puedes tocar «Intentar ya».
