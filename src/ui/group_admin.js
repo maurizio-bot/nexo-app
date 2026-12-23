@@ -437,7 +437,7 @@ export var groupAdminMethods = {
     var self = this, me = this._me(), s = g.s, inNow = s.m.indexOf(me) >= 0;
     g.members = s.m.slice();
     g.name = s.n;
-    if (this.ble && this.ble._outboxSig) this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
+    if (this.ble && this.ble._outboxSig && typeof this.ble._outboxSoon === 'function') this.ble._outboxSoon('cambió un grupo'); // F-84b: a quien salió, que el teléfono no le mande lo que esperaba
     var by = applied[applied.length - 1].next.by, wasOut = !!(g.kicked || g.left), gone = false;
     if (!inNow && mine) { g.left = true; g.lv = gsId(s); }   // mi propia salida: fuera, pero no «expulsado» (lv: cuál fue)
     else if (!inNow && !g.left && !g.kicked) {
