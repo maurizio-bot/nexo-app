@@ -785,4 +785,13 @@ export default {
   nav_titulo: "Feliz Natal e um próspero Ano Novo!",
   nav_texto: "Que o Nexbeat ajude você a estar perto de quem você mais ama.",
   nav_ok: "Obrigado!",
+  ad_titulo: "Enfeite de Natal",
+  ad_sub: "Seus contatos vão vê-lo na sua foto. Ele some sozinho em 7 de janeiro.",
+  ad_gorro: "Gorro",
+  ad_reno: "Rena",
+  ad_copos: "Flocos de neve",
+  ad_barba_v: "Barba verde",
+  ad_barba_b: "Barba branca",
+  ad_nada: "Nenhum",
+  ad_listo: "Pronto",
 };

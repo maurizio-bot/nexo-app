@@ -785,4 +785,13 @@ export default {
   nav_titulo: "Frohe Weihnachten und ein gutes neues Jahr!",
   nav_texto: "Möge Nexbeat dir helfen, den Menschen nah zu sein, die du am meisten liebst.",
   nav_ok: "Danke!",
+  ad_titulo: "Weihnachtsschmuck",
+  ad_sub: "Deine Kontakte sehen ihn auf deinem Foto. Er verschwindet am 7. Januar von selbst.",
+  ad_gorro: "Mütze",
+  ad_reno: "Rentier",
+  ad_copos: "Schneeflocken",
+  ad_barba_v: "Grüner Bart",
+  ad_barba_b: "Weißer Bart",
+  ad_nada: "Keiner",
+  ad_listo: "Fertig",
 };
