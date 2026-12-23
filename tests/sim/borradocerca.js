@@ -1,9 +1,9 @@
 // F-78 (diag. automáticos 3693/3695 del dueño): A borra a B, que sigue cerca, lo tiene de contacto y cambia de dirección.
-//  Q1 lo que A tenía pendiente para B NO sale mientras está borrado (ni con enlace ni por un puente) y sigue guardado
+//  Q1 lo que A tenía pendiente para B NO sale mientras está borrado (ni con enlace ni por un puente) y se borra con su conversación (F-90)
 //  P1 con «Agregar» abierto, B sin decir quién es (mudo) y con dirección nueva cada 6 s: como mucho una conexión de paso y espera
 //     creciente (antes: una por cada dirección nueva, sin fin)
 //  P2 al tocar «+» en su fila se le pregunta al momento, sin esperar; ya contesta y queda agregado
-//  Q2 al volver a agregarlo, lo pendiente sale solo y llega UNA vez
+//  Q2 al volver a agregarlo, lo de antes no sale (se eliminó) y lo nuevo llega UNA vez
 // Uso: node borradocerca.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -57,7 +57,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const nQ = logs.length;
   radio.unblock(nA, nB);
   await wait(async () => (await enB()) > 0, 12);
-  r.Q1_no_sale = (await enB()) === 0; r.Q1_guardado = !!(await enA());
+  r.Q1_no_sale = (await enB()) === 0; r.Q1_borrado = !(await enA());
   r.Q1_ej = logs.slice(nQ).filter((l) => /\[A\]/.test(l) && /Reenviando|salen por|se reenv/.test(l)).slice(0, 3);
   // P1: B mudo (su app no contesta quién es) y con dirección nueva cada 6 s
   A.win.NEXO_PASO_BASE_MS = 12000; // espera de base (en el teléfono, 30 s)
@@ -84,9 +84,12 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const t2 = Date.now(); click(A.win, A.win.document.querySelector('#ble-new-device > div button'));
   r.P2_agregado = await wait(() => has(A, idB), 20); r.P2_ms = Date.now() - t2;
   close(A);
-  r.Q2_llega = await wait(async () => (await enB()) > 0, 60); await sleep(3000); r.Q2_veces = await enB();
+  click(A.win, Array.from(A.win.document.querySelectorAll('#main-contacts-list .ble-contact-row'))[0]); await sleep(600);
+  i.value = 'nuevo-f90'; i.dispatchEvent(new A.win.Event('input', { bubbles: true })); click(A.win, A.win.document.getElementById('send-btn'));
+  const nuevo = async () => (await B.win.vaultLoadMessages(idA)).filter((m) => m.content === 'nuevo-f90').length;
+  r.Q2_llega = await wait(async () => (await nuevo()) > 0, 60); await sleep(3000); r.Q2_veces = await nuevo(); r.Q2_viejo = await enB();
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.B_tiene_a_A && !!r.pendiente && r.Q1_no_sale && r.Q1_sin_intentos === 0 && r.Q1_guardado && r.P1_ok && r.P2_agregado && r.P2_ms <= 10000 && r.Q2_llega && r.Q2_veces === 1 && !r.errores.length;
+  const ok = r.B_tiene_a_A && !!r.pendiente && r.Q1_no_sale && r.Q1_sin_intentos === 0 && r.Q1_borrado && r.P1_ok && r.P2_agregado && r.P2_ms <= 10000 && r.Q2_llega && r.Q2_veces === 1 && r.Q2_viejo === 0 && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BORRADOCERCA ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_borradocerca.txt'), logs.join('\n'));
