@@ -78,6 +78,15 @@ export function parseGroupEnvelope(content) {
   } catch (e) { return null; }
 }
 
+// F-23b: ¿hace falta la lista de grupos para atenderlo? Un sobre de grupo o una acción sobre un mensaje de un grupo (editar, reaccionar, fijar,
+// eliminar, votar…): con la lista aún sin leer se descartaba como «no es miembro o el grupo no está» y, ya confirmada, no volvía.
+export function pideGrupos(content) {
+  if (typeof content !== 'string') return false;
+  if (content.indexOf('"nexo_grp"') >= 0) return true;
+  if (content.charAt(0) !== '{' || content.indexOf('"nexo_act"') < 0) return false;
+  try { var o = JSON.parse(content); return !!o && o.type === 'nexo_act' && typeof o.g === 'string' && isGroupId(o.g); } catch (e) { return false; }
+}
+
 export class Groups {
   constructor(ble) {
     this.ble = ble;
