@@ -1,7 +1,7 @@
 // Los adjuntos de un mensaje cifrado van dentro del cifrado (src/ui/ble_receive.js). Dos teléfonos con la app entera por Bluetooth:
 //  A1 un mensaje normal llega tal cual; A2 si el sobre de un mensaje cifrado trae un adjunto fuera, no se usa: se ve el texto que se escribió, y nada más;
 //  A3 una foto de verdad sigue llegando con su nombre y su miniatura; A4 y A5 el id y el tipo son los del mensaje, no los que vengan sueltos; A6 la miniatura y el nombre
-//  de una foto, solo los que van cifrados; A7 y A8 las referencias internas de un archivo ni salen en su cabecera ni se aceptan de fuera.
+//  de una foto, solo los que van cifrados; A7 y A8 las referencias internas de un archivo ni salen en su cabecera ni se aceptan de fuera; A9 lo que Bluetooth no confirma va al buzón tal como se guardó.
 // Uso: node adjuntodentro.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -70,5 +70,13 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   B.win.bleInterface.ackSystem._dispatchFileComplete(id8, sello[0], B.win.JSON.parse(JSON.stringify(Object.assign(biA.ackSystem._fileMeta(sello[1], 800), { blobPtr: ref, rp: { id: 'x1', a: 'cita', s: 'citadefuera', k: '' } }))), () => {});
   let m8 = null; await waitFor(async () => { m8 = (await deA()).find((x) => String(x.messageId || x.msgId) === id8); return !!m8; }, 10000); const t8 = JSON.stringify(m8 || {}); info.m8 = t8.replace(/[A-Za-z0-9+\\/=]{60,}/g, '…').slice(0, 500);
   ok.A8_nada_suelto = !!m8 && /tercera\.png/.test(t8) && t8.indexOf('LLAVEDELARCHIVO') < 0 && t8.indexOf('citadefuera') < 0;
+  // A9: Bluetooth no confirma una foto y el otro no está en línea: al buzón de archivos va la ORIGINAL, leída del almacén de verdad de la app (el mensaje sigue «enviando»)
+  const id9 = 'img' + Date.now() + 'abcde4', orig = Buffer.alloc(900, 4).toString('base64'), s9 = await biA.ackSystem._sealFile(dev, id9, orig, { type: 'image', name: 'cuarta.png', to: idB, caption: 'mi comentario', once: true });
+  await A.win.vaultAppendMessage(idB, A.win.JSON.parse(JSON.stringify({ msgId: id9, messageId: id9, contactNexoId: idB, content: '[adjunto]', _own: true, status: 'sending', timestamp: Date.now(), attachmentType: 'image', attachmentPayload: orig, attachmentMeta: { name: 'cuarta.png', caption: 'mi comentario', once: true } })));
+  const net9 = biA.net || (biA.net = {}), guarda = [biA._rutaElegir, biA._fileToBlobMailbox, net9.mailboxOk, net9.mailboxFilesOk, biA._respaldoFlujoNx], fue = []; let bien9 = 0;
+  biA._rutaElegir = () => ({ id: null, e: { carril: 'buzon', orden: [] } }); net9.mailboxOk = () => true; net9.mailboxFilesOk = () => true; biA._respaldoFlujoNx = () => idB; biA._fileToBlobMailbox = (nx, id, pl, me) => { fue.push([id, pl === orig, me.name, me.caption, me.once, me.type]); return Promise.resolve(); };
+  biA.ackSystem.outgoingStreams.set(id9, { msgId: id9, deviceId: dev, content: s9[0], meta: s9[1], startTime: 1, lastAckAt: 1, abort() { this.aborted = true; }, resolve() { bien9++; }, reject() {} });
+  const r9 = await biA._respaldoArchivo(idB, id9); [biA._rutaElegir, biA._fileToBlobMailbox, net9.mailboxOk, net9.mailboxFilesOk, biA._respaldoFlujoNx] = guarda; info.a9 = [r9, fue, bien9];
+  ok.A9_original_al_buzon = r9 === true && bien9 === 1 && fue.length === 1 && fue[0].join() === [id9, true, 'cuarta.png', 'mi comentario', true, 'image'].join() && !biA.ackSystem.outgoingStreams.has(id9);
   fin();
 })().catch((e) => { console.log('ADJUNTODENTRO ' + JSON.stringify({ prueba: 'adjuntodentro', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
