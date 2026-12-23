@@ -1,7 +1,8 @@
 /**
  * Segundo sello de pareja (s2): lo que la parte nativa del otro lee de un mensaje sin poder abrirlo (aviso callado, llamada, vídeo, grupo, tipo de
  * adjunto) y su texto cifrado, atados al mensaje con la misma clave que `sl`, que sigue igual. Gemelo exacto: SelloMarcas.kt. En lo que va por
- * trozos el nativo solo ve el primero: ahí se ata la marca del intento, no el contenido (que va cifrado y se comprueba al abrirlo).
+ * trozos el nativo solo ve el primero: ahí se ata la marca del intento, y el contenido entero con un tercer sello (`s3`) que el otro comprueba con
+ * todos los trozos en su disco, antes de confirmar. Una marca que empieza por «H» dice que ese sello existe (la marca ya va atada en `s2`).
  * Cada teléfono dice desde cuándo lo pone, en su llave del código rotativo (ble_privacy.js, cifrada y de su clave). De quien no lo ha dicho
  * (versión anterior), y de lo que preparó antes de decirlo, todo sigue como siempre.
  */
@@ -37,6 +38,13 @@ function _uno(v) { return v === 1 ? 1 : 0; }
 export function smCampos(o, from, to, huella) {
   var m = o.type === 'chat';
   return ['msg2', m ? 'm' : (o.t || '') + (o.type || ''), m ? o.msgId : o.m, _normId(from), _normId(to), _normId(m ? o.to : o.dt), _uno(o.q), _uno(o.cl), _uno(o.cv), o.ce || '', o.g || '', o.cs || '', o.tp || '', huella].join('|');
+}
+// Todo intento nuevo empieza por H. Más largo que MAX_S3 no se sella: sin la app el otro no lo recoge (TrozosBt.MAX_UNO), solo avisa
+export var MARCA = 'H';
+var MAX_S3 = 6000000;
+export function smEntero(o, from, to, texto) {
+  if (o.type || String(o.a || '').charAt(0) !== MARCA || typeof texto !== 'string' || texto.length > MAX_S3) return Promise.resolve('');
+  return _sha256Hex(new TextEncoder().encode(texto)).then(function(h) { return ['msg3', o.t, o.m, _normId(from), _normId(to), String(o.a).split('n')[0], texto.length, h].join('|'); });
 }
 // El nativo le añade a la marca «n» y el tamaño de su trozo (TrozosSalida.kt): se ata lo de antes de la primera n
 export function smHuella(o) {

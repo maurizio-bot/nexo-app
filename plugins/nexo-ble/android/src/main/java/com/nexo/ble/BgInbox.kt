@@ -172,6 +172,14 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
         if (!file.exists()) emptyList() else file.useLines { ls -> ls.filter { it.contains(msgId) }.mapNotNull { l ->
             try { JSONObject(l).takeIf { it.optString("f") == from }?.getString("c")?.takeIf { JSONObject(it).optString("m") == msgId } } catch (e: Exception) { null } }.toList() }
     }
+    /** Ese envío, ya entero en disco, ¿es el que mandó [from]? (SelloMarcas.entero). Si no, se quita: ni se confirma ni se le da a la app. */
+    fun integro(msgId: String, from: String, marca: String, n: Int, me: String, sign: (String) -> String?): Boolean = synchronized(AtRestStore.fileLock(file)) {
+        AtRestStore.ensurePlain(file)
+        val l = lineas(); val x = BuzonTrozos.intentos(l).firstOrNull { it.from == from && it.m == msgId && it.marca == marca } ?: return@synchronized false
+        val bien = try { SelloMarcas.entero(x.lineas.map { JSONObject(JSONObject(l[it]).getString("c")) }, n, from, me, sign) } catch (e: Exception) { false }
+        if (!bien) BuzonTrozos.quita(file, l, x.lineas.toSet())
+        bien
+    }
     /** ¿Hay sitio para empezar ese envío? (BuzonTrozos.cabe) */
     fun cabe(from: String, msgId: String, marca: String, suyo: Long, total: Long, ahora: Long = System.currentTimeMillis()): Boolean = synchronized(AtRestStore.fileLock(file)) {
         AtRestStore.ensurePlain(file)

@@ -51,6 +51,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // los mismos campos en la app y en la parte nativa (vectores comunes con SinAppCoreTest.kt)
   const sm = await importSrc('ui/sello_marcas.js').catch(() => null), v = JSON.parse(fs.readFileSync(path.join(__dirname, '../vectores/sello_marcas.json'), 'utf8'));
   ok.S0_vectores = !!sm; for (const c of v.casos) if (sm && sm.smCampos(c.o, v.from, v.me, await sm.smHuella(c.o)) !== c.campos) ok.S0_vectores = c.n;
+  for (const c of v.enteros) if (sm && await sm.smEntero(c.o, v.from, v.me, c.texto) !== c.campos) ok.S0_vectores = c.n;
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts); [nA, nB].forEach((n) => { radio.add(n); n.load(); });
   const A = await boot('A', nA); let B = await boot('B', nB);
   const biA = A.win.bleInterface, idA = biA.localNexoId.toLowerCase(), idB = B.win.bleInterface.localNexoId.toLowerCase();
