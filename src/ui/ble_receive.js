@@ -506,11 +506,21 @@ export const BLE_RECEIVE_METHODS = {
         // sin clave, la solicitud de cerca no se la ponía: nada de lo que se escribían salía («Sin clave pública… queda pendiente»).
         // F-84: con la lista de grupos sin leer no se sabe si es de un miembro: lo de un grupo espera abajo, en disco, y vuelve a pasar por aquí al leerla
         var sinLista = !!(messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function'), ajeno = !!senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId);
+        // Al volver de la espera: si mientras tanto lo agregué, su clave se compara como en lo que llega en vivo (otra: retenido)
+        var otraVez = function() {
+          var va = function() { self._handlePayload(data); };
+          if (ajeno && _isBLEContact(senderUUID)) {
+            var v = data.e2eSenderKey ? self._checkSender(senderUUID, data.e2eSenderKey, 2) : 'drop'; // sin cifrar: nunca entra
+            if (v === 'hold') self._quarantine(senderUUID, va, messageId);
+            if (v !== 'ok') return;
+          }
+          va();
+        };
         if (!isControl && ajeno && !(sinLista && pideGrupos(content))) {
           var snx = _normId(senderUUID);
           if (sinLista && data.e2eSenderKey && String(content).indexOf('"nexo_act"') >= 0) { // un aviso 1 a 1: si es de un miembro, no abre una solicitud (soloAviso)
             if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; }));
-            self.groups.whenLoaded(claveEspera(senderUUID, messageId, data.e2eSenderKey), function() { self._handlePayload(data); });
+            self.groups.whenLoaded(claveEspera(senderUUID, messageId, data.e2eSenderKey), otraVez);
             return;
           }
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
@@ -558,7 +568,7 @@ export const BLE_RECEIVE_METHODS = {
             if (!envG || !blobPointerIn(envG.c)) rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
             }
           } else if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; })); // el nativo lo conserva hasta atenderlo
-          self.groups.whenLoaded(ajeno ? claveEspera(senderUUID, messageId, data.e2eSenderKey) : rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
+          self.groups.whenLoaded(ajeno ? claveEspera(senderUUID, messageId, data.e2eSenderKey) : rxClave(senderUUID, messageId), otraVez);
           return;
         }
         var ackTo = data.viaRelay ? data.relayOrigin : null;

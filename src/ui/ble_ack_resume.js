@@ -313,7 +313,14 @@ export const ackResume = {
     if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) return Promise.resolve(entra());
     if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) return Promise.resolve(entra());
     if (gs && gs.loaded === false && typeof gs.whenLoaded === 'function' && !dm && (pideGrupos(text) || String(text).indexOf('"nexo_act"') >= 0)) {
-      return new Promise(function(res) { gs.whenLoaded(id ? claveEspera(nx, id, key) : null, function() { res(self._deNoContacto(from, text, dm, key, name, id, go)); }); });
+      return new Promise(function(res) { gs.whenLoaded(id ? claveEspera(nx, id, key) : null, function() {
+        if (_isBLEContact(nx)) { // lo agregué mientras esperaba: su clave, como en lo que llega en vivo
+          var v = self._checkSender(nx, { senderKey: key, proto: 2 });
+          if (v === 'hold') self._hold(nx, go, id);
+          if (v !== 'ok') { res(false); return; }
+        }
+        res(self._deNoContacto(from, text, dm, key, name, id, go));
+      }); });
     }
     var a = !gs ? false : dm ? (typeof gs.admiteHd === 'function' && gs.admiteHd(nx, dm.hdFor, key)) : (typeof gs.admite === 'function' && gs.admite(nx, text, key, false));
     return Promise.resolve(a).then(function(si) {
