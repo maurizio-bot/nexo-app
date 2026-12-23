@@ -536,7 +536,7 @@ export class NetLink {
     // reacciones, editar, eliminar para todos) y su build solo llegaban en el kx por Bluetooth; sin él, fx quedaba en 0 y la respuesta
     // salía como texto suelto. Ahora también en el saludo de su APP (el del nativo —r— no lo trae).
     if (o.h && !o.r && now - t < 86400000 && this.ble) {
-      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '', Number(o.md) || 0); // M2: md = muestra AVIF
+      if (typeof this.ble._noteNetCaps === 'function') this.ble._noteNetCaps(nx, Number(o.fx) || 0, typeof o.bd === 'string' ? o.bd : '', Number(o.md) || 0, Number(o.pg) || 0); // M2: md = muestra AVIF
     }
     // 3247: ¿tiene NEXO limitado por el ahorro de batería? (solo lo dice el saludo de su app; el del nativo —r— no lo trae)
     if (o.h && !o.r && (o.lm === 0 || o.lm === 1) && now - t < UP_MS) {
@@ -842,7 +842,7 @@ export class NetLink {
     body.lr = this.myReads();
     body.lv = this._readsVersion(body.lr);
     body.jv = 1;
-    body.fx = 3;
+    body.fx = 3; body.pg = 1; // SEG-M2: entiende la pregunta personal (como en el kx)
     if (typeof window !== 'undefined' && typeof window.NEXO_avifMd === 'function') body.md = window.NEXO_avifMd(); // M2 (src/ui/avif.js)
     var bdH = (typeof window !== 'undefined' && window.NEXO_BUILD) || '';
     if (/^\d{1,6}$/.test(String(bdH))) body.bd = String(bdH);

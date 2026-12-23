@@ -165,14 +165,14 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     info.L20 = ha; ok.L20_sin_saberlo_no_sale_sin_ella = Object.values(ha).every(Boolean);
   }
   { // L21: lo dicho queda en el contacto (también en la copia de la cuenta) y va en el saludo de internet
-    const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js'), { NetLink } = await importSrc('net/net_link.js'), CD = await importSrc('fenix/cuenta_datos.js'), ha = {}; const vc = [{ nexoId: E, publicKey: 'pk', proto: 2, fx: 3 }]; global.vaultLoadContacts = () => vc; global.vaultSaveContacts = () => {};
+    const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js'), { NetLink } = await importSrc('net/net_link.js'), CD = await importSrc('fenix/cuenta_datos.js'), ha = {}; const vc = [{ nexoId: E, publicKey: 'pk', proto: 2, fx: 3 }]; w.vaultLoadContacts = global.vaultLoadContacts = () => vc; w.vaultSaveContacts = global.vaultSaveContacts = (l) => { vc.splice(0, vc.length, ...l); };
     const cuerpo = NetLink.prototype._helloFields.call({ tor: {}, _ownHealthy: () => false, _repH: () => '', _noAbren: () => [], myReads: () => [], _readsVersion: () => 1, _wakeK: 1 }, {}); ha.saludo = cuerpo.pg === 1;
     const m = await monta(), s = m.du.state, b = Object.assign({}, BLE_KEY_METHODS, { fenix: m.du }); m.du._contacts = () => vc; b._noteNetCaps(E, 3, '', 0, cuerpo.pg || 0); ha.contacto = vc[0].pg === 1; ha.copia = CD.cuentaContactos(vc)[0].pg === 1;
     m.du.pgPeers = {}; cambia(s); m.du._pgReparto(s); ha.tras_reiniciar = (m.du._pgPut(C) || {}).q === Q && (m.du._pgPut(E) || {}).q === Q; b._noteNetCaps(E, 3, '', 0, 0); ha.no_baja = vc[0].pg === 1;
-    info.L21 = ha; ok.L21_se_recuerda = Object.values(ha).every(Boolean); delete global.vaultLoadContacts; delete global.vaultSaveContacts;
+    info.L21 = ha; ok.L21_se_recuerda = Object.values(ha).every(Boolean); [w, global].forEach((o) => { delete o.vaultLoadContacts; delete o.vaultSaveContacts; });
   }
   { // L22: C dormía; se le vuelve a preguntar solo y acaba en «espera»: se dice. Y si acierta, se contesta sola a D
-    const p = async (x) => { const n = nuevo([C], { u: 'u1' }), r = n.recovery, a = { q: Q, s: hx(16), i: (await importSrc('fenix/fenix_regla.js')).FX_PIN_A2, a2: '00' }; r.pgQ[C] = Object.assign(r.pgQ[C], { s: a.s, i: a.i, fase: 'r', tarde: true, a }); r.pgPim[DU + '|' + C + '|' + 'c'.repeat(64)] = hx(32);
+    const p = async (x) => { const n = nuevo([C], { u: 'u1', idOk: false }), r = n.recovery, a = { q: Q, s: hx(16), i: (await importSrc('fenix/fenix_regla.js')).FX_PIN_A2, a2: '00' }; r.pgQ[C] = Object.assign(r.pgQ[C], { s: a.s, i: a.i, fase: 'r', tarde: true, a }); r.pgPim[DU + '|' + C + '|' + 'c'.repeat(64)] = hx(32);
       n._pgIntento = async (_r, g) => { r.pgQ[g].hasta = x.until || 0; if (x.k === 'ok') { r.pgQ[g].ok = true; r.pgA = a; } return x; }; let mira = 0; n._pgMira = () => { mira++; }; await n._pgDelGuardian(r, C, { s: MIPK, obj: { k: 'p', rid: r.rid, o: DU, q: Q, s: a.s, i: a.i, h: 'c'.repeat(64), u: 'u2' } }, ''); await espera(30); return [mira, (n.ev[n.ev.length - 1] || {}).state || '']; };
     info.L22 = [await p({ k: 'n', err: 'espera', until: Date.now() + 900000 }), await p({ k: 'ok' }), await p({ err: 'tarda' })]; ok.L22_el_reintento_se_dice = info.L22[0][0] > 0 && info.L22[0][1] === 'pregunta_espera' && info.L22[1][0] > 0 && !/^pregunta_/.test(info.L22[1][1]) && info.L22[2][1] === '';
   }

@@ -465,10 +465,17 @@ export const BLE_KEY_METHODS = {
   },
 
   // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)
-  _noteNetCaps(nexoId, fx, bd, md) {
-    if (fx > 0) this._noteFenixPeer(nexoId, null, fx, true);
+  _noteNetCaps(nexoId, fx, bd, md, pg) {
+    if (fx > 0) { this._noteFenixPeer(nexoId, null, fx, true); this._notePgPeer(nexoId, pg); }
     if (typeof md === 'number') this._noteMediaCaps(nexoId, md);
     if (/^\d{1,6}$/.test(String(bd || ''))) { try { diagNotePeerBuild(nexoId, String(bd)); } catch (e) {} }
+  },
+
+  // SEG-M2: ¿su app entiende la pregunta personal? Queda en el contacto (al abrir la app ya se sabe, sin esperar a verlo) y nunca baja
+  _notePgPeer(nexoId, pg) {
+    var nx = _normId(nexoId), contacts = _getBLEContacts(), c = pg ? contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) : null;
+    if (c && c.pg !== 1) { c.pg = 1; _saveBLEContacts(contacts); }
+    if (this.fenix && typeof this.fenix.notaPg === 'function') this.fenix.notaPg(nx, pg ? 1 : 0);
   },
 
   // M2 (paquete multimedia): qué medios muestra su app (md: 1 = AVIF). Se guarda en el contacto; si aún no lo es, se recuerda y se le

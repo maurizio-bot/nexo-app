@@ -21,7 +21,7 @@ export function cuentaContactos(list) {
   return (list || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); }).map(function(c) {
     // S-7: una clave de internet aún sin aceptar no se guarda (al recuperar volvería como aceptada): se pide otra vez
     return { nexoId: _nid(c.nexoId || c.deviceUUID), name: c.name || '', publicKey: (c.netHold ? '' : c.publicKey) || '', proto: (c.netHold ? 0 : c.proto) || 0,
-      proto2At: c.proto2At || 0, fx: c.fx || 0, verified: c.verified || null, addedAt: c.addedAt || 0, rid: _ridDe(c) };
+      proto2At: c.proto2At || 0, fx: c.fx || 0, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || null, addedAt: c.addedAt || 0, rid: _ridDe(c) };
   }).sort(function(a, b) { return a.nexoId < b.nexoId ? -1 : 1; });
 }
 // Seguridad 07-12 (código rotativo v2, ble_rid.js; revisión previa fenix3 F4): lo del código Bluetooth de cada contacto (su llave v2 y si
@@ -79,7 +79,7 @@ export function cuentaContactosRecuperados(acc, now, o) {
       // SEG-0 (22-12): la copia no guarda si el contacto entiende internet (nt) y sin eso no se escucha su etiqueta: con los de lejos no había
       // camino hasta volver a verlos por Bluetooth. Toda app lo entiende desde la 6.13
       nt: c.publicKey ? 1 : undefined,
-      fx: c.fx || undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
+      fx: c.fx || undefined, pg: c.pg === 1 ? 1 : undefined, verified: c.verified || undefined, addedAt: c.addedAt || now, deviceId: null, lastSeen: 0, online: false, unreadCount: 0, lastMessage: '' });
   });
 }
 

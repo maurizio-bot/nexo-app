@@ -26,7 +26,7 @@ import { nexoIdMatchesPk } from '../ui/ble_helpers.js';
 import { _nid, _isNx, _rand, _hex, _unhex } from './fenix_util.js';
 
 export var PG_Q_MAX = 120, PG_VIVE_MS = 24 * 3600000; // lo que espera el guardián a la respuesta, con el código ya escrito
-var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000;
+var PG_NO_MS = 24 * 3600000, PG_ALTA_MS = 3600000, PG_ALTA_CADA = 60000, PG_RESP_MS = 45000, PG_SOLA_G = 2, PG_SOLA = 24, PG_OTRA_MS = 15000, PG_RETEN_MS = 24 * 3600000;
 var H64 = /^[0-9a-f]{64}$/, H32 = /^[0-9a-f]{32}$/, H16 = /^[0-9a-f]{16}$/;
 function _te(s) { return new TextEncoder().encode(s); }
 function _cat() { var n = 0, i; for (i = 0; i < arguments.length; i++) n += arguments[i].length; var o = new Uint8Array(n), p = 0; for (i = 0; i < arguments.length; i++) { o.set(arguments[i], p); p += arguments[i].length; } return o; }
@@ -74,8 +74,13 @@ export function pgEnPersona(rec) { return rec && rec.pg ? rec.pg.p : undefined; 
 export var fenixPreguntaMixin = {
   // ---------- dueño ----------
   notaPg(nx, n) {
-    nx = _nid(nx); if (!_isNx(nx) || !(Number(n) >= 1)) return;
-    (this.pgPeers = this.pgPeers || {})[nx] = 1; // lo que un guardián ya anunció no baja (también queda en el estado: _pgTick)
+    nx = _nid(nx); if (!_isNx(nx)) return; var ps = this.pgPeers = this.pgPeers || {};
+    if (Number(n) >= 1) ps[nx] = 1; else if (!ps[nx]) ps[nx] = 0; // lo que un guardián ya anunció no baja (queda en el estado, _pgTick, y en el contacto); 0 = se presentó y no lo dijo: su app es de antes
+  },
+  // ¿Entiende la pregunta? 1 sí | 0 no | undefined: aún no se sabe (no se ha presentado desde que abrí la app)
+  _pgDice(g) {
+    var p = (this.pgPeers || {})[g]; if (p === 1) return 1;
+    return (this._contacts() || []).some(function(c) { return c && c.pg === 1 && _nid(c.nexoId || c.deviceUUID) === g; }) ? 1 : p;
   },
   // → '' puesta | por qué no: 'no_activo' | 'pregunta' | 'corta' | 'dentro' | 'fallo'. El desbloqueo lo pide quien llama
   async setPregunta(q, a) {
@@ -93,7 +98,7 @@ export var fenixPreguntaMixin = {
   },
   async quitarPregunta() {
     var s = this.state; if (!s || !s.pg) return;
-    delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgPrisa;
+    delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgHerT; delete s.pgPrisa;
     await this._saveState();
     setTimeout(this.tick.bind(this), 500);
   },
@@ -115,12 +120,13 @@ export var fenixPreguntaMixin = {
   },
   _pgSaben(s) { // lo que anunciaron, al estado. → true si hay algo nuevo
     var self = this, nuevo = false;
-    self._pgVivos(s).forEach(function(g) { if (self.pgPeers && self.pgPeers[g] && !(s.pgn && s.pgn[g])) { (s.pgn = s.pgn || {})[g] = 1; nuevo = true; } });
+    self._pgVivos(s).forEach(function(g) { if (!(s.pgn && s.pgn[g]) && self._pgDice(g) === 1) { (s.pgn = s.pgn || {})[g] = 1; nuevo = true; } });
     return nuevo;
   },
   async _pgTick(s) {
     var self = this, now = Date.now(), gs = self._pgVivos(s), nuevo = self._pgSaben(s);
     Object.keys(s.pgx || {}).forEach(function(g) { if (gs.indexOf(g) < 0) { delete s.pgx[g]; nuevo = true; } }); // al volver, borra su llave: el alta de antes no vale
+    if (s.pgHer && s.pgHerT && !self._pgRetiene(s, now)) { delete s.pgHer; delete s.pgHerT; nuevo = true; console.warn('[FENIX] Pregunta personal: un guardián no la entiende (o no se ha sabido en un día); se deposita sin ella'); }
     if (nuevo) await self._saveState();
     if (s.pg && !s.pin) {
       var x = s.pgx = s.pgx || {};
@@ -159,17 +165,25 @@ export var fenixPreguntaMixin = {
     if (!x || !x.kid || Date.now() - (x.at || 0) < PG_NO_MS) return;
     delete s.pgx[g]; await this._saveState();
   },
+  // Entró un guardián del que no se sabe si la entiende: se espera a saberlo (al verlo lo dice) antes de repartir sin ella, un día como mucho. Lo que
+  // los demás ya tienen, con la pregunta, sigue valiendo
+  _pgRetiene(s, now) {
+    var self = this, sabe = s.pgn || {}, no = this._pgVivos(s).filter(function(g) { return !sabe[g]; });
+    return !!s.pg && !s.pin && no.length > 0 && now - (s.pgHerT || now) < PG_RETEN_MS && no.every(function(g) { return self._pgDice(g) === undefined; });
+  },
   // Pedazos nuevos (_resplit, con los guardianes ya elegidos): una pimienta por guardián y copia de la pregunta y las altas con que van
   _pgReparto(s) {
     this._pgSaben(s); // también el guardián que acaba de entrar: si no, este reparto salía sin la pregunta para todos
-    s.pgSig = this._pgSig(s, true); delete s.pgr; delete s.pgHer; delete s.pgPrisa;
+    var habia = !!(s.pgr || s.pgHer), now = Date.now();
+    s.pgSig = this._pgSig(s, true); delete s.pgr; delete s.pgPrisa;
+    if (!s.pgSig && habia && this._pgRetiene(s, now)) { s.pgHer = 1; s.pgHerT = s.pgHerT || now; } else { delete s.pgHer; delete s.pgHerT; }
     if (!s.pgSig) { if (s.pg && !s.pin) s.pgPrisa = 1; return; } // en cuanto se pueda, otra vez con ella, sin esperar a las altas
     var r = s.pgr = { pg: Object.assign({}, s.pg), x: {}, p: {} };
     this._pgVivos(s).forEach(function(g) { r.p[g] = _hex(_rand(32)); var x = s.pgx && s.pgx[g]; if (x && x.kid) r.x[g] = { x: x.x, kid: x.kid }; });
   },
   // Lo que lleva el depósito del guardián nx: undefined = sin pregunta; null = no está en este reparto (esperar al siguiente, nunca depositar sin ella)
   _pgPut(nx) {
-    var r = this.state.pgr; if (!r) return this.state.pgHer ? null : undefined; // recuperada: lo que ya tienen lleva la pregunta; no se cambia por uno sin ella
+    var r = this.state.pgr; if (!r) return this.state.pgHer ? null : undefined; // recuperada, o sin saber aún si el nuevo la entiende: lo que ya tienen lleva la pregunta; no se cambia por uno sin ella
     if (!r.p[nx]) return null;
     var pg = r.pg, x = r.x[nx], p = {};
     Object.keys(r.p).forEach(function(g) { if (g !== nx) p[g] = r.p[g]; });
@@ -320,9 +334,15 @@ export var fenixPreguntaMixin = {
       if (st && !idOk && st.pk !== b.s && conPim(st.o, st.h) && !conPim(m.o, m.h)) return; // otro que habla en su nombre
       if (st && st.fase && st.u === m.u && !st.tarde) return; // la misma, y en marcha
       var a = st && st.a && st.s === m.s && st.pk === b.s && st.tarde && st.fase === 'r' ? st.a : null; // no le llegó lo mío: se manda otra vez, sin volver a preguntar
-      if (st) this._pgFin(st, { err: 'no' });
+      if (st) this._pgFin(st, { err: 'no', cambia: 1 });
       st = qs[g] = { o: _nid(m.o), q: m.q, s: m.s, i: Number(m.i), h: m.h, op: !!m.op, pk: b.s, dev: dev, idOk: idOk, u: String(m.u || '') };
-      if (a) { this._pgIntento(r, g, a); return; }
+      if (a) { // (nadie espera esta respuesta: se dice aquí, como en _pgSale)
+        var self = this; this._pgIntento(r, g, a).then(function(x) {
+          if (self.recovery !== r || r.done || x.cambia || x.err === 'tarda') return; // tarda: ya se dijo, y sigue sola
+          if (x.k !== 'ok') self._pgEvento(r, x); self._pgMira(r);
+        });
+        return;
+      }
       return this._pgMira(r);
     }
     if (!st || b.s !== st.pk || !st.fase) return;
