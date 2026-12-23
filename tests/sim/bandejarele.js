@@ -118,7 +118,11 @@ const save = () => fs.writeFileSync(path.join(__dirname, 'last_logs_bandejarele.
   await sleep(1000);
   A.setActive(false); await sleep(500); cierra(A); nA.destroyActivity();
   // 3) el nativo termina con los de siempre; B no tiene el de reserva
-  nA.netBg.relays = RELAYS.slice();
+  // F-75b: con solo el de reserva abierto, el nativo no da ningún trozo por subido ni manda el aviso
+  nA.netBg.relays = RESERVA.slice();
+  const p0 = await pumpOutbox(nA);
+  ok('reserva_no_cuenta', p0.trozos === 0 && p0.a_medias.includes(id) && !p0.publicados.includes(id));
+  nA.netBg.relays = RESERVA.concat(RELAYS);
   ok('B_sin_reserva', !B.win.bleInterface.net.openRelayUrls().includes(RESERVA[0]));
   const p = await pumpOutbox(nA);
   r.sube_nativo = p.trozos;

@@ -52,6 +52,7 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
     // Seguridad 07-12 (hueco 3): con llave (v2, hex 64) la marca se calcula aquí por época (cambia cada epochS aunque la app duerma)
     @Volatile private var key = ""
     @Volatile private var epochS = 900L
+    @Volatile private var pk = "" // F-69: sin llave, la marca del día sale de mi clave pública (lan.js lanToken): cambia sola a medianoche
     @Volatile private var tcpPort = 0
     private var socket: DatagramSocket? = null
     @Volatile private var running = false
@@ -67,13 +68,14 @@ class LanBeacon(private val listener: Listener, private val udpPort: Int = PORT,
     /** La marca de ahora: con llave, la de la época (RidToken.lanToken); sin ella, la que dio la app (del día). */
     fun currentToken(): String {
         val k = key
-        if (!KEY_RE.matches(k)) return token
+        if (!KEY_RE.matches(k)) return if (pk.isEmpty()) token else try { RidToken.lanDayToken(pk, clock()) } catch (e: Exception) { token }
         return try { RidToken.lanToken(k, clock() / 1000 / epochS) } catch (e: Exception) { token }
     }
 
     @Synchronized
-    fun start(token: String, tcpPort: Int, key: String = "", epochS: Long = 900L) {
+    fun start(token: String, tcpPort: Int, key: String = "", epochS: Long = 900L, pk: String = "") {
         this.token = token
+        this.pk = pk
         this.key = if (KEY_RE.matches(key)) key else ""
         this.epochS = epochS.coerceAtLeast(1L)
         this.tcpPort = tcpPort

@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Na-set ang wallpaper ng chat na ito. Para makita rin ng kausap, i-tap ang «Ibahagi».",
   wp_share_ok: "Naipadala ang wallpaper kay ",
   wp_share_fail: "Hindi maipadala ang wallpaper",
-  wp_removed: "Inalis ang wallpaper ng chat na ito",
+  wp_removed: "Inalis ang wallpaper ng chat na ito", sync_mios_back: "Mga mensahe mong nawala sa teleponong ito at naibalik: {n}",
   ble_scan_hint_on: "Naghahanap ng mga teleponong may Nexbeat sa malapit… Lalabas sa ibaba ang mga makikita para maidagdag mo sila.",
   ble_scan_hint_off: "I-tap ang search button (sa ibaba) para makahanap ng mga teleponong may Nexbeat sa malapit at idagdag sila. Nasa Chats ang mga contact mo.",
   ble_req_sent: "Naipadala ang request kay {id}. Lalabas ka kapag tinanggap niya.",

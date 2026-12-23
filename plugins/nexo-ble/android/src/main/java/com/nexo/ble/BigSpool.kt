@@ -17,6 +17,8 @@ class BigSpool(private val disk: Disk) {
 
     companion object {
         const val MAX_BIG = 2                  // archivos grandes a la vez: ~7 MB en disco cada uno
+        const val MAX_BT = 2_600_000           // F-70: 1 MB cifrado y en letras (dos veces base64)
+        const val MAX_BT_CAB = 60_000          // su cabecera (con la miniatura)
         const val MAX_BATCH = 16               // trozos por tanda (una llamada del puente)
         /** Una entrega que la app dejó a medias (se cerró) se olvida pasado este rato y deja sitio. */
         const val HALF_MS = 600_000L
@@ -41,6 +43,18 @@ class BigSpool(private val disk: Disk) {
         return try { ok.forEachIndexed { j, c -> disk.write(file(id, i + j), c.ev!!) }; true } catch (e: Exception) { false }
     }
 
+    // ---- F-70: lo mismo para Bluetooth y Wi-Fi local (TrozosSalida): la cabecera del primer trozo y el contenido, ya cifrado por la app ----
+    private val atBt = HashMap<String, Long>()
+    private fun fileBt(id: String) = prefix(id) + "bt.json"
+    @Synchronized fun putBt(id: String, h: String, d: String, t: Long): Boolean {
+        if (!NetOutbox.idOk(id) || d.isEmpty() || d.length > MAX_BT || h.length > MAX_BT_CAB || h.contains('\n')) return false
+        val o = try { org.json.JSONObject(h) } catch (e: Exception) { return false }
+        if (o.optString("t") !in setOf("f", "c") || o.optString("m") != id || o.has("dt")) return false
+        return try { disk.write(fileBt(id), h + "\n" + d); atBt[id] = t; true } catch (e: Exception) { false }
+    }
+    fun hasBt(id: String): Boolean = try { fileBt(id) in disk.names(prefix(id)) } catch (e: Exception) { false }
+    fun readBt(id: String): Pair<String, String>? = try { disk.read(fileBt(id))?.let { s -> s.indexOf('\n').takeIf { it > 0 }?.let { s.substring(0, it) to s.substring(it + 1) } } } catch (e: Exception) { null }
+
     /** El trozo k, tal como lo dio la app; null si no está o no es el que se espera. */
     fun read(id: String, k: Int, expect: String): String? = try { NetOutbox.chunkOf(disk.read(file(id, k)))?.takeIf { it.id == expect }?.ev } catch (e: Exception) { null }
 
@@ -48,12 +62,12 @@ class BigSpool(private val disk: Disk) {
     fun complete(id: String, ids: List<String>): Boolean = ids.withIndex().all { (k, x) -> read(id, k, x) != null }
 
     /** Entrega terminada: pasa a la bandeja. */
-    @Synchronized fun taken(id: String) { at.remove(id) }
+    @Synchronized fun taken(id: String) { at.remove(id); atBt.remove(id) }
 
-    @Synchronized fun delete(id: String) { at.remove(id); try { disk.names(prefix(id)).forEach { disk.delete(it) } } catch (e: Exception) { } }
+    @Synchronized fun delete(id: String) { at.remove(id); atBt.remove(id); try { disk.names(prefix(id)).forEach { disk.delete(it) } } catch (e: Exception) { } }
 
     /** Los que se están entregando ahora (no se barren). */
-    @Synchronized fun arriving(t: Long): Set<String> = at.filterValues { t - it <= HALF_MS }.keys.toSet()
+    @Synchronized fun arriving(t: Long): Set<String> = (at.filterValues { t - it <= HALF_MS }.keys + atBt.filterValues { t - it <= HALF_MS }.keys).toSet()
 
     private var awakeFrom = 0L
     /** ¿Se mantiene despierto el teléfono por este avance? */

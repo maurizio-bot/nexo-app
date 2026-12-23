@@ -66,7 +66,7 @@
   },
   {
    "t": "perfil_nx",
-   "re": "^nexo_(prof|psi|av|avb|status)_[A-Za-z0-9_-]{1,80}\\.json$"
+   "re": "^nexo_(prof|psi|av|avb|status|mios)_[A-Za-z0-9_-]{1,80}\\.json$"
   },
   {
    "t": "stm",
@@ -141,6 +141,7 @@
   "nexo_av_nxabcd1234.json",
   "nexo_avb_nxabcd1234.json",
   "nexo_status_nxabcd1234.json",
+  "nexo_mios_nxabcd1234.json",
   "nexo_status_NXabcd1234.json",
   "nexo_stm_ab12cd34.json",
   "nexo_stc_nxabcd1234_ab12cd34.json",

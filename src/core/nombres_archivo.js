@@ -21,7 +21,7 @@ export const TABLA = [
   ["relay", /^nexo_relay_[A-Za-z0-9_]*_[0-9a-f]{12}\.dat$/],
   ["fenix_d", /^nexo_fenix_d_[A-Za-z0-9_-]{1,120}\.b64$/],
   ["fenix_n", /^nexo_fenix_n_[a-z0-9]{1,40}_[A-Za-z0-9_-]{1,120}\.b64$/],
-  ["perfil_nx", /^nexo_(prof|psi|av|avb|status)_[A-Za-z0-9_-]{1,80}\.json$/],
+  ["perfil_nx", /^nexo_(prof|psi|av|avb|status|mios)_[A-Za-z0-9_-]{1,80}\.json$/],
   ["stm", /^nexo_stm_[a-z0-9]{4,24}\.json$/],
   ["stc", /^nexo_stc_[a-z0-9]{1,40}_[a-z0-9]{4,24}\.json$/],
   ["wp", /^nexo_wp_[cos]_[A-Za-z0-9_-]{1,80}\.json$/],

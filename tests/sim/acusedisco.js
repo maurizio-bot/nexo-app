@@ -8,6 +8,7 @@
 //  puntero   por internet, el mismo puntero del buzón llega otra vez mientras se guarda: no da ✓✓ antes
 //  otro      el adjunto de un archivo no se puede escribir nunca: los textos que llegan después sí tienen su ✓✓
 //  sinadjunto  el mensaje se guardó, su archivo no, y la app muere: al volver no hay ✓✓ hasta que el archivo está
+//  sinadjuntored  lo mismo, pero llegó por internet (aquí ya con ✓) y luego se encuentran por Bluetooth: comparar el chat no da el ✓✓ sin el archivo
 //  borrado   guardado, el ✓✓ se pierde, lo borro «para mí» y la app se reinicia: al volver a llegar se confirma y NO reaparece
 // Uso: node acusedisco.js <dir_build> <caso>
 'use strict';
@@ -47,7 +48,8 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
 
 (async () => {
   const caso = process.argv[3] || 'largo', r = { prueba: 'acusedisco', caso }, MSGF = /^nexo_vault_msgs_v2_/, ATTF = /^nexo_att_/;
-  const rl = caso === 'puntero' ? [new NostrRelay(), new NostrRelay()] : [];
+  const porRed = caso === 'puntero' || caso === 'sinadjuntored';
+  const rl = porRed ? [new NostrRelay(), new NostrRelay()] : [];
   if (rl.length) RELAYS = [await rl[0].start(), await rl[1].start()];
   const radio = new Radio(), nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', opts), nB = new NativePhone('B', 'BB:BB:BB:BB:BB:02', opts);
   [nA, nB].forEach((n) => { radio.add(n); n.load(); });
@@ -60,10 +62,10 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   await openChatWith(A, 'B'); sendText(A, 'hola');
   r.contactos_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.content === 'hola') && (await A.win.vaultLoadMessages(idB)).some((m) => m.content === 'hola' && /delivered|read/.test(m.status)), 40);
   const reabrir = async (antes) => { nB.vida = (nB.vida || 0) + 1; B.win.close(); nB.destroyActivity(); await sleep(500); if (antes) antes(); nB.load(); B = await boot('B', nB); };
-  if (caso === 'puntero') { radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'net', 60); }
+  if (porRed) { radio.block(nA, nB); r.en_linea_s = await wait(() => A.win.bleInterface.net.canReach(idB) && B.win.bleInterface.net.canReach(idA) && A.win.bleInterface.linkOf(idB) === 'net', 60); }
   // el mensaje de A y su rastro: por su id
   const foto = (n) => { const b = Buffer.alloc(n); let x = 7; for (let i = 0; i < n; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = x & 255; } b[0] = 0xff; b[1] = 0xd8; return b.toString('base64'); };
-  const antes = new Set((await A.win.vaultLoadMessages(idB)).map((m) => m.msgId)), conFoto = ['archivo', 'adjunto', 'puntero', 'otro', 'sinadjunto'].includes(caso);
+  const antes = new Set((await A.win.vaultLoadMessages(idB)).map((m) => m.msgId)), conFoto = ['archivo', 'adjunto', 'puntero', 'otro', 'sinadjunto', 'sinadjuntored'].includes(caso);
   const mio = async () => (await A.win.vaultLoadMessages(idB)).find((m) => m._own && !m.hidden && !antes.has(m.msgId));
   const enDisco = (id) => {
     if (!Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + id + '"'))) return false;
@@ -71,7 +73,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   };
   const lee = MSGF, vuelve = () => { nB.failLoads = nB.failSaves = nB.slowSaves = null; };
   if (caso === 'ilegible') await reabrir(() => { nB.failLoads = nB.failSaves = lee; });
-  else if (caso === 'adjunto' || caso === 'otro' || caso === 'sinadjunto') nB.failSaves = ATTF;
+  else if (caso === 'adjunto' || caso === 'otro' || caso === 'sinadjunto' || caso === 'sinadjuntored') nB.failSaves = ATTF;
   else nB.slowSaves = { re: conFoto ? /^nexo_(vault_msgs_v2|att)_/ : MSGF, ms: 5000 };
   if (caso === 'ilegible') await wait(() => A.win.bleInterface.linkOf(idB) !== 'none', 60);
   let repetido = 0;
@@ -99,6 +101,12 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
     r.mensaje_s = await wait(() => (nB.stats.failedSaves || 0) > 0 && Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + id + '"')), 60);
     await mira(); await reabrir(vuelve); r.perdido_al_morir = !enDisco(id);
   }
+  if (caso === 'sinadjuntored') {
+    r.mensaje_s = await wait(() => (nB.stats.failedSaves || 0) > 0 && Array.from(nB.files.entries()).some(([f, c]) => MSGF.test(f) && String(c).includes('"msgId":"' + id + '"')), 60);
+    r.con_un_check_s = await wait(async () => (await mio()).status === 'sent', 30); await mira();
+    await Promise.all(rl.map((x) => x.stop())); // sin internet: solo queda el Bluetooth
+    await reabrir(vuelve); r.perdido_al_morir = !enDisco(id); radio.unblock(nA, nB);
+  }
   if (caso === 'borrado') {
     r.recibido_s = await wait(async () => (await B.win.vaultLoadMessages(idA)).some((m) => m.msgId === id), 60);
     radio.block(nA, nB); r.disco_s = await wait(() => enDisco(id), 30); r.ack_antes = (await mio()).status; // abierto y camino del disco: el ✓✓ ya no puede salir
@@ -116,7 +124,7 @@ const wait = async (c, s) => { const t0 = Date.now(); for (let i = 0; i < s * 5;
   if (caso !== 'borrado') r.fin_s = await wait(mira, 150);
   if (caso === 'puntero') r.repetido = repetido === 2;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|tras varios reintentos/.test(l)).slice(0, 5);
-  const ok = r.contactos_s !== null && r.fin_s !== null && r.ack_con_disco === true && !r.ack_con_disco_roto && (!['muere', 'sinadjunto'].includes(caso) || r.perdido_al_morir) && (caso !== 'puntero' || r.repetido) && (caso !== 'otro' || r.texto_s !== null) && !r.reaparece && (caso !== 'borrado' || (r.borrado_s !== null && r.marca_s !== null)) && !r.errores.length;
+  const ok = r.contactos_s !== null && r.fin_s !== null && r.ack_con_disco === true && !r.ack_con_disco_roto && (!['muere', 'sinadjunto', 'sinadjuntored'].includes(caso) || r.perdido_al_morir) && (caso !== 'sinadjuntored' || r.con_un_check_s !== null) && (caso !== 'puntero' || r.repetido) && (caso !== 'otro' || r.texto_s !== null) && !r.reaparece && (caso !== 'borrado' || (r.borrado_s !== null && r.marca_s !== null)) && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('ACUSEDISCO ' + JSON.stringify(r)); fs.writeFileSync(path.join(__dirname, 'last_logs_acusedisco_' + caso + '.txt'), logs.join('\n'));
   process.exit(ok ? 0 : 1);

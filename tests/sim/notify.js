@@ -226,7 +226,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     setVisible(A, true);
   }
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const closedOk = ['ble', 'jump', 'group'].indexOf(via) >= 0; // Wi-Fi sin Bluetooth ni internet: nada sigue vivo
+  const closedOk = ['ble', 'jump', 'group', 'lan'].indexOf(via) >= 0; // lan (F-69): sin Bluetooth ni internet, el Wi-Fi local sigue con la app cerrada
   const ok = r.fondo_texto_llega_s !== null && r.fondo_foto_llega_s !== null && r.fondo_aviso_texto && r.fondo_aviso_foto && r.fondo_no_leidos >= 2 && !r.fondo_avisos_repetidos &&
     (!frozenOk || (r.congelada_aviso_texto && r.congelada_aviso_foto && r.congelada_sin_repetir)) && r.congelada_texto_llega_s !== null && r.congelada_foto_llega_s !== null &&
     (via !== 'jump' || (r.sellado_llega_s !== null && r.sellado_avisos_falsos_en_A.length === 0)) &&

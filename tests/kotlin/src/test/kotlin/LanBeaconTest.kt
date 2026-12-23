@@ -102,4 +102,13 @@ class LanBeaconTest {
         val c = LanBeacon(Rec(), 47913); c.start(tA, 5003)
         assertEquals(tA, c.currentToken()); c.stop()
     }
+
+    // F-69: con la app cerrada, la marca del día (sin llave) la calcula el teléfono: la misma que la app (lan.js lanToken) y otra al pasar la medianoche UTC
+    @Test fun laMarcaDelDiaSaleDeLaClavePublicaSinLaApp() {
+        var now = java.time.Instant.parse("2026-12-22T23:59:00Z").toEpochMilli()
+        val a = LanBeacon(Rec(), 47914, clock = { now }); a.start("", 5001, "", 900, "BPKprueba")
+        assertEquals("ff8a81fc53f68adf", a.currentToken())
+        now += 120_000L
+        assertNotEquals("ff8a81fc53f68adf", a.currentToken()); a.stop()
+    }
 }

@@ -308,9 +308,9 @@ export const BLE_UI_METHODS = {
       if (!x && code && self._invX && self._invX.id === v && self._invX.code === code) x = self._invX.x;
       if (addNote) { addNote.style.color = ''; addNote.textContent = t('add_sending', 'Enviando solicitud…'); }
       if (typeof self.addByNexoId !== 'function') { if (addNote) addNote.textContent = t('add_unsupported', 'Esta versión no lo permite.'); return; }
-      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code, x); }).then(function() {
+      conNombre(self).then(function(ok) { if (!ok) { if (addNote) addNote.textContent = ''; return Promise.reject(null); } return self.addByNexoId(v, code, x); }).then(function(res) {
         addIdInput.value = '';
-        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.').replace(/\{id\}/g, v); }
+        if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = (res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.') : t('ble_req_sent', 'Solicitud enviada a {id}. Aparecerás cuando la acepte.')).replace(/\{id\}/g, v); }
       }).catch(function(e) { if (e === null) return; if (addNote) { addNote.style.color = '#ff8a80'; addNote.textContent = (e && e.message) || t('ble_req_fail', 'No se pudo enviar la solicitud.'); } });
     };
     // 3129: invitar por WhatsApp / TikTok / el menú del teléfono (una invitación nueva por toque: código de un uso, 7 días)

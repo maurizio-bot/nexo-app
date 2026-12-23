@@ -142,7 +142,8 @@ function makeFile(name, bytes) { let h = 0; for (const ch of name) h = (h * 33 +
   const wd0 = logCount(/\[A\].*\[WIFI-DIRECT\].*entregado en/);
   v.archivo_2mb_wifi_direct_s = await file('A', 'B', 'v2.mp4', 2 * 1024 * 1024, 180000);
   v.wifi_direct_kbs = kbps(2 * 1024 * 1024, v.archivo_2mb_wifi_direct_s);
-  r.wifi_direct_usado = logCount(/\[A\].*\[WIFI-DIRECT\].*entregado en/) > wd0;
+  // (el otro enseña el archivo y ENTONCES confirma: la línea de quien envía sale ~0,1 s después; se espera a ella. rev/dd2c449: roja por mirarla antes)
+  r.wifi_direct_usado = (await waitFor(() => logCount(/\[A\].*\[WIFI-DIRECT\].*entregado en/) > wd0, 10000)) !== null;
   mark('3 Wi-Fi local');
   // 3. Wi-Fi local (los dos entran a la misma red)
   joinWifi('A', 'casa'); joinWifi('B', 'casa');

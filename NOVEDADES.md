@@ -14,23 +14,43 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
+- Las reacciones en los grupos ya las ven todos los miembros.
+- Una foto o un archivo que quedó a medias en el otro teléfono se manda otra vez solo.
+- Si tu cuenta es de una versión antigua y agregas a alguien por internet, la app te dice que hay que acercarse, y la solicitud le llega sola al estar cerca con «Agregar» abierto.
 </es-419>
 <it-IT>
-- Videochiamata via internet pronta a continuare con video vero, cifrato allo stesso modo, quando la rete non permette la connessione diretta. Si attiverà dal server, senza un altro aggiornamento.
+- Le reazioni nei gruppi ora le vedono tutti i membri.
+- Una foto o un file rimasto a metà sull'altro telefono viene rimandato da solo.
+- Se il tuo account è di una versione vecchia e aggiungi qualcuno via internet, l'app ti dice che bisogna avvicinarsi, e la richiesta arriva da sola quando siete vicini con «Aggiungi» aperto.
 </it-IT>
 <en-US>
-- Internet video calls are ready to keep real video, encrypted just the same, when the network blocks the direct connection. It will be turned on from the server, with no further update.
+- Reactions in groups are now seen by all members.
+- A photo or file left incomplete on the other phone is sent again by itself.
+- If your account is from an old version and you add someone over the internet, the app tells you to get close, and the request arrives by itself when you are nearby with “Add” open.
 </en-US>
 <pt-BR>
-- A videochamada pela internet está pronta para continuar com vídeo de verdade, com a mesma criptografia, quando a rede não permite a conexão direta. Será ativada pelo servidor, sem outra atualização.
+- As reações nos grupos agora são vistas por todos os membros.
+- Uma foto ou arquivo que ficou pela metade no outro celular é enviado de novo sozinho.
+- Se a sua conta é de uma versão antiga e você adiciona alguém pela internet, o app avisa que é preciso se aproximar, e a solicitação chega sozinha quando estiverem perto com “Adicionar” aberto.
 </pt-BR>
 <fr-FR>
-- L'appel vidéo par internet est prêt à continuer avec une vraie vidéo, chiffrée de la même façon, quand le réseau bloque la connexion directe. Il sera activé depuis le serveur, sans autre mise à jour.
+- Les réactions dans les groupes sont maintenant vues par tous les membres.
+- Une photo ou un fichier resté incomplet sur l'autre téléphone est renvoyé tout seul.
+- Si ton compte vient d'une ancienne version et que tu ajoutes quelqu'un par internet, l'app te dit de te rapprocher, et la demande arrive toute seule quand vous êtes proches avec « Ajouter » ouvert.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3700 (23-12-2026)
+- Sin internet, fotos, notas de voz y archivos de hasta 1 MB, y textos muy largos, salen por Bluetooth o Wi-Fi local aunque cierres la app.
+- Con la app cerrada, mensajes y llamadas llegan también por el Wi-Fi local.
+- Al llegar un mensaje nuevo, las fotos, audios y mensajes de grupo anteriores que faltaban salen solos.
+- Si tu teléfono pierde un texto tuyo y el otro lo tiene, vuelve solo.
+- Un texto «no entregado» que el otro sí tenía pasa solo a ✓✓.
+
+### APK 3697 (23-12-2026)
+- Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
 
 ### APK 3695 (22-12-2026)
 - Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.

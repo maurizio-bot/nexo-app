@@ -390,6 +390,8 @@ export default {
   name_gate_warn2: "✍️ <b>Seu nome real, como te conhecem.</b> Fica fixo: assim seus contatos sempre reconhecem você.",
   chat_e2e_encrypted2: "🔒 Só {name} e você podem ler estas mensagens. Toque para verificar.",
   chat_e2e_waiting2: "⏳ Conectando com {name}… suas mensagens vão sair protegidas assim que conectar.",
+  vieja_req: "Solicitação enviada para {id}, mas talvez não chegue: sua conta é de uma versão anterior. Aproxime-se dessa pessoa e abram “Adicionar” nos dois telefones: ela chegará sozinha.",
+  vieja_chat: "⏳ Ainda não dá para conectar com {name}. Aproxime-se dessa pessoa e abram “Adicionar” nos dois telefones: o que você escrever espera e vai sair protegido.",
   est_de: "de",
   est_via_direct: "Pedindo direto ao celular",
   est_via_net: "Baixando pela internet",

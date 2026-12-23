@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "이 채팅의 배경화면을 설정했어요. 상대에게도 보이게 하려면 «공유»를 탭하세요.",
   wp_share_ok: "배경화면을 보냈어요: ",
   wp_share_fail: "배경화면을 보내지 못했어요",
-  wp_removed: "이 채팅의 배경화면을 삭제했어요",
+  wp_removed: "이 채팅의 배경화면을 삭제했어요", sync_mios_back: "이 휴대폰에서 사라졌다가 돌아온 내 메시지: {n}",
   ble_scan_hint_on: "근처에서 Nexbeat를 쓰는 휴대전화를 찾는 중… 찾은 휴대전화는 아래에 표시되고 추가할 수 있어요.",
   ble_scan_hint_off: "아래 검색 버튼을 탭해서 근처의 Nexbeat 휴대전화를 찾아 추가하세요. 연락처는 채팅에 있어요.",
   ble_req_sent: "{id}에게 요청을 보냈어요. 수락하면 표시돼요.",

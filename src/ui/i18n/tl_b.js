@@ -390,6 +390,8 @@ export default {
   name_gate_warn2: "✍️ <b>Tunay mong pangalan, ang pagkakakilala sa iyo ng mga tao.</b> Hindi na ito mababago, para lagi kang makilala ng mga contact mo.",
   chat_e2e_encrypted2: "🔒 Kayo lang ni {name} ang makakabasa ng mga mensaheng ito. I-tap para i-verify.",
   chat_e2e_waiting2: "⏳ Kumokonekta kay {name}… ipapadala nang protektado ang mga mensahe mo pagkakonekta.",
+  vieja_req: "Naipadala ang request kay {id}, pero baka hindi dumating: mula sa naunang bersyon ang account mo. Lumapit sa taong iyon at buksan ang “Idagdag” sa dalawang telepono: kusa itong darating.",
+  vieja_chat: "⏳ Hindi pa makakonekta kay {name}. Lumapit sa taong iyon at buksan ang “Idagdag” sa dalawang telepono: maghihintay ang isusulat mo at ipapadala nang protektado.",
   est_de: "ni",
   est_via_direct: "Direktang hinihingi sa telepono niya",
   est_via_net: "Dina-download sa internet",

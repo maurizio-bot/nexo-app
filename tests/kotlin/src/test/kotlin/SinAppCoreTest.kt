@@ -326,4 +326,23 @@ class SinAppCoreTest {
         assertFalse(b.addTrozos("aa", "nx12345678", List(140) { "x".repeat(60_000) })); assertTrue(b.add("aa", chat))
         assertEquals(listOf("", "w", "w", ""), b.drain().map { JSONObject(it.json).optString("a") })
     }
+
+    // ---- F-69: por el Wi-Fi local (LanHub da cada mensaje entero; el enlace es «lan:<NEXO ID>» de esa conexión) ----
+    @Test fun porWifiSinLaApp_guarda_avisa_yConfirmaSoloAlMismoContacto() {
+        val s = Sink(); val c = core(s)
+        c.onJson("lan:nx12345678", chat)
+        assertEquals(listOf(chat), s.stored); assertEquals(listOf("msg_1" to false), s.notes)
+        assertEquals("lan:nx12345678", s.sent.single().first)
+        assertEquals("firma(ack|msg_1|nx00000001|nx12345678)", JSONObject(s.sent[0].second).getString("a"))
+        // el mismo mensaje repetido por la conexión de otro: se guarda (lleva su sello), pero a ese no se le firma nada
+        s.sent.clear(); c.onJson("lan:nx99999999", chat)
+        assertEquals(2, s.stored.size); assertTrue(s.sent.isEmpty(), "sin ✓✓ a otro: ${s.sent}")
+        // el reto se contesta por el mismo enlace
+        c.onJson("lan:nx12345678", """{"v":1,"type":"oc","n":"${"ab".repeat(12)}","from":"nx12345678"}""")
+        assertEquals("firma(or|${"ab".repeat(12)}|nx00000001|nx12345678)", JSONObject(s.sent.single().second).getString("a"))
+        assertEquals("firma(ors|${"ab".repeat(12)}|nx00000001|nx12345678)", JSONObject(s.sent.single().second).getString("s"), "y que aquí recibe el nativo")
+        // sin el sello de la pareja, nada
+        s.sent.clear(); c.onJson("lan:nx12345678", chat.replace("firma(", "otra("))
+        assertEquals(2, s.stored.size); assertTrue(s.sent.isEmpty())
+    }
 }

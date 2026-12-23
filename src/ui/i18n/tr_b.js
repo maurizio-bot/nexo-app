@@ -390,6 +390,8 @@ export default {
   name_gate_warn2: "✍️ <b>Gerçek adınız, sizi tanıdıkları ad.</b> Sabit kalır; böylece kişilerin seni her zaman tanır.",
   chat_e2e_encrypted2: "🔒 Bu mesajları yalnızca {name} ve siz okuyabilirsiniz. Doğrulamak için dokunun.",
   chat_e2e_waiting2: "⏳ {name} ile bağlanılıyor… mesajlarınız bağlanır bağlanmaz korumalı şekilde gidecek.",
+  vieja_req: "İstek gönderildi: {id}, ama ulaşmayabilir: hesabınız önceki bir sürümden. O kişiye yaklaşın ve iki telefonda da “Ekle” ekranını açın: istek kendiliğinden ulaşır.",
+  vieja_chat: "⏳ {name} ile henüz bağlanılamıyor. O kişiye yaklaşın ve iki telefonda da “Ekle” ekranını açın: yazdıklarınız bekler ve korumalı şekilde gider.",
   est_de: "/",
   est_via_direct: "Doğrudan telefonundan isteniyor",
   est_via_net: "İnternetten indiriliyor",

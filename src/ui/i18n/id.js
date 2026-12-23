@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Wallpaper chat ini dipasang. Agar lawan bicara melihatnya, ketuk «Bagikan».",
   wp_share_ok: "Wallpaper dikirim ke ",
   wp_share_fail: "Gagal mengirim wallpaper",
-  wp_removed: "Wallpaper chat ini dihapus",
+  wp_removed: "Wallpaper chat ini dihapus", sync_mios_back: "Pesanmu yang hilang di ponsel ini dan sudah kembali: {n}",
   ble_scan_hint_on: "Mencari ponsel dengan Nexbeat di sekitar… Yang ditemukan muncul di bawah agar bisa Anda tambahkan.",
   ble_scan_hint_off: "Ketuk tombol cari (di bawah) untuk menemukan ponsel dengan Nexbeat di sekitar dan menambahkannya. Kontak Anda ada di Chat.",
   ble_req_sent: "Permintaan dikirim ke {id}. Anda akan muncul setelah dia menerima.",

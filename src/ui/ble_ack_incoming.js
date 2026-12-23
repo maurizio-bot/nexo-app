@@ -111,7 +111,11 @@ export const ackIncoming = {
     if (completed && completed.relayDev && !self._sameLinkPeer(completed.relayDev, deviceId)) completed = null;
     if (completed) {
       // Ronda 2767: mientras se descifra no se confirma (si no se puede descifrar, el emisor no lo da por entregado)
-      if (!completed.pending) { rxTandaListo(self.ble, msgId, true); self._sendFinalAck(deviceId, msgId, total); }
+      if (!completed.pending) {
+        rxTandaListo(self.ble, msgId, true); self._sendFinalAck(deviceId, msgId, total);
+        // F-70: si pregunta otra vez por el primero, su ✓✓ firmada se perdió (con la app cerrada, el otro solo se fía de esa)
+        if (idx === 0 && !completed.relayDev && !msg.dt && msg.q !== 1) self.sendAck(deviceId, msgId);
+      }
       return;
     }
     // P6 (dueño 01-11): el MISMO mensaje ya llegó ENTERO por otro camino (internet/Jump/BLE corto; dedup central

@@ -49,12 +49,16 @@ export const BLE_NEARREQ_METHODS = {
   _nearOut(nx) { return this._reqStore('nexo_req_out').find(function(x) { return x.id === nx; }) || null; },
 
   // El «+» de un teléfono cercano que no es contacto
-  _nearRequest(nexoId, name, device) {
+  // previa (F-79, cuenta_vieja.js) = la solicitud por internet que no pudo llegarle: se conserva su enlace (código y clave) y desde cuándo.
+  // pkPrevia = la clave de la que sale su ID (o la de su enlace); '' = la que dijo de cerca no lo prueba: no se apunta
+  _nearRequest(nexoId, name, device, previa, pkPrevia) {
     var self = this, nx = _normId(nexoId);
     if (!NX_RE.test(nx)) return;
     var kxp = self._kxPeers && self._kxPeers.get(nx);
     var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
-    out.unshift({ id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' });
+    var ent = { id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' };
+    if (previa) { ent.pk = pkPrevia || ''; ent.at0 = previa.at0 || previa.at || ent.at; if (previa.sal) ent.sal = previa.sal; if (previa.ic) ent.ic = previa.ic; if (previa.k) ent.k = previa.k; }
+    out.unshift(ent);
     self._reqSave('nexo_req_out', out);
     _safeDispatchEvent('nexo:ble:reqSent', { id: nx, near: true });
     if (typeof self._pushAddKeysIfChanged === 'function') self._pushAddKeysIfChanged(); // diag. 3232: la prueba de vida del enlace, ya firmada con él
@@ -69,11 +73,11 @@ export const BLE_NEARREQ_METHODS = {
       console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
       if (ms >= 90000) delete self._addTrace[nx];
     }, ms); });
-    _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
+    if (!previa) _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
     var devId = device && device.id;
     self._nearReadyHook();
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });
-    setTimeout(function() {
+    if (!previa) setTimeout(function() {
       if (!self._nearOut(nx) || _isBLEContact(nx) || !self.net || typeof self.net.sendRequest !== 'function') return;
       var mp = myProfile();
       self.net.sendRequest(nx, 'req', self.localDeviceName || '', { ph: maskPhone(mp.phone), em: maskEmail(mp.email) }).then(function() {
@@ -128,7 +132,7 @@ export const BLE_NEARREQ_METHODS = {
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
       return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
         return self._sendMessageNative(dev, JSON.stringify(pkt), null);
-      }).then(function() { agEtapa(nx, ag, 'enviado'); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
+      }).then(function() { agEtapa(nx, ag, 'enviado'); if (kind === 'req' && typeof self._cercaSalio === 'function') self._cercaSalio(_normId(nx)); return true; }, function(e) { agEtapa(nx, ag, 'error=' + String((e && e.code) || 'sin_codigo').slice(0, 24)); return false; });
     }).catch(function(e) { agEtapa(nx, ag, 'fallo_e2e=' + String((e && (e.code || e.name)) || 'sin_codigo').slice(0, 24)); return false; });
   },
 

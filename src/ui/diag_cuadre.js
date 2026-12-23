@@ -10,7 +10,7 @@
  * reinicio de la app); lo abierto de otros días se arrastra hasta OPEN_DAYS.
  */
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): tiempos y causas por etapa de cada archivo
-var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5;
+var KEY = 'nexo_cuadre', OPEN_MAX = 300, OPEN_DAYS = 3, OLD_MS = 30 * 60 * 1000, LOST_EV = 5, WF_MAX = 500, DIF_MAX = 20, DIF_MS = 3 * 86400000;
 var _s = null, _fileIds = new Set(), _sentIds = new Set(), _dirty = false;
 var FX_MAX = 15, FX_STUCK_MS = 10 * 60 * 1000, _ctx = { nxOf: null, via: null };
 /** diag_state da cómo saber a quién va un id y por dónde se llega ahora a un contacto (sin importar ble_interface aquí). */
@@ -117,10 +117,15 @@ export function cuadreRx(nx, via, dup, isFile) {
   else { if (isFile) r.rf++; else r.rt++; var v = via || '?'; r.vi[v] = (r.vi[v] || 0) + 1; }
   _save();
 }
-/** La sincronía S1 comparó el chat: lost = míos con ✓✓ que el otro ya no tenía (pérdida comprobada); want = suyos que me faltaban. */
-export function cuadreSync(nx, lost, want, via, lostIds, lostOld) {
-  if (!_isNx(nx) || (!lost && !want && !lostOld)) return;
+/** La sincronía S1 comparó el chat: lost = míos con ✓✓ que el otro ya no tenía (pérdida comprobada); want = suyos que me faltaban.
+ *  F-80: wantFps = sus huellas; cada una cuenta UNA vez al día (antes, en memoria de la sincronía: 34 más en cada apertura, 170 → 340). */
+export function cuadreSync(nx, lost, want, via, lostIds, lostOld, wantFps) {
+  if (!_isNx(nx) || (!lost && !want && !lostOld && !(wantFps && wantFps.length))) return;
   var r = _row(nx), now = Date.now();
+  if (Array.isArray(wantFps)) {
+    var wf = r.wf || (r.wf = []); want = 0;
+    wantFps.forEach(function(f) { if (wf.length < WF_MAX && wf.indexOf(f) < 0) { wf.push(f); want++; } });
+  }
   r.lost += lost || 0; r.want += want || 0; r.old = (r.old || 0) + (lostOld || 0);
   if (lostOld) console.log('[CUADRE] ' + nx + ': ' + lostOld + ' mensaje(s) míos de hace días (versiones anteriores) que no tenía: se los reenvío sin alarma');
   if (lost) { r.ev.push([now, lost, via || '?']); if (r.ev.length > LOST_EV) r.ev.shift(); }
@@ -131,6 +136,22 @@ export function cuadreSync(nx, lost, want, via, lostIds, lostOld) {
   }
 }
 
+/** F-80: qué difiere con ese contacto y por qué (sync_dif.js), de la última comparación; null = iguales. Se guarda: sobrevive al reinicio. */
+export function cuadreDif(nx, lineas) {
+  if (!_isNx(nx)) return;
+  var s = _today(), d = s.dif || (s.dif = {});
+  if (!lineas || !lineas.length) { if (d[nx]) { delete d[nx]; _save(); } return; }
+  delete d[nx]; d[nx] = { at: Date.now(), l: lineas };
+  var ks = Object.keys(d); if (ks.length > DIF_MAX) delete d[ks[0]];
+  _save();
+}
+
+// (con su día: quien solo contesta la comparación no se entera de que ya quedaron iguales; caduca a los 3 días)
+function _difLineas(d, now) {
+  if (!d || now - d.at > DIF_MS) return '';
+  var f = _dayKey(d.at).split('-');
+  return d.l.map(function(l) { return '\n     ≠ ' + f[2] + '-' + f[1] + ' ' + _hhmm(d.at) + ' ' + l; }).join('');
+}
 function _s1(ms) { return String(Math.round(ms / 100) / 10).replace('.', ','); }
 var _VIA = { bluetooth: 'BT', jump: 'puente BT', wifi: 'Wi-Fi', 'wifi-direct': 'WD', internet: 'internet', gw: 'puente internet', none: 'sin camino', '?': '?' };
 function _vias(r) {
@@ -147,7 +168,7 @@ export function cuadreLines(name) {
     if (o[3]) p.f++; else p.n++;
     if (o[1] < p.old) p.old = o[1];
   });
-  var nxs = {}; Object.keys(s.c).concat(Object.keys(pend)).forEach(function(k) { nxs[k] = 1; });
+  var nxs = {}; Object.keys(s.c).concat(Object.keys(pend), Object.keys(s.dif || {})).forEach(function(k) { nxs[k] = 1; });
   var bad = false, lines = Object.keys(nxs).map(function(nx) {
     var r = s.c[nx] || { tt: 0, tf: 0, ok: 0, rt: 0, rf: 0, dup: 0, vo: {}, vi: {}, lost: 0, want: 0, ev: [] }, p = pend[nx] || { n: 0, f: 0, old: now }, x = [];
     var tx = r.tt + r.tf, rx = r.rt + r.rf;
@@ -163,8 +184,8 @@ export function cuadreLines(name) {
     if (tvs && tvs.length) x.push('texto hasta ✓✓ (media): ' + tvs.join(', ')); // i18n-ok: texto del diagnóstico
     if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
     if (r.old) x.push('viejos recuperados ' + r.old + ' (de hace días; sin alarma)'); // i18n-ok: texto del diagnóstico
-    if (r.want) x.push('me faltaban ' + r.want + ' (los pidió la sincronía)'); // i18n-ok: texto del diagnóstico
-    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') };
+    if (r.want) x.push('me faltaban ' + r.want + ' (no se piden: los manda quien los escribió)'); // i18n-ok: texto del diagnóstico
+    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') + _difLineas(s.dif && s.dif[nx], now) };
   }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
   return { lines: lines, bad: bad };
 }
@@ -240,6 +261,7 @@ export function cuadreInit() {
   window.__nexoCuadre = { lines: cuadreLines, files: cuadreFileLines, state: function() { return _today(); } };
   window.NEXO_cuadreRx = cuadreRx;
   window.NEXO_cuadreSync = cuadreSync;
+  window.NEXO_cuadreDif = cuadreDif;
   try { setInterval(function() { try { etapas.revisar(); } catch (e) {} }, 30000); } catch (e) {} // M1: un archivo quieto sin causa conocida → «sin_avance»
   // 13-12: cuadrar con el almacén al arrancar y cada minuto (el informe se arma síncrono: así sale con lo guardado, como mucho 1 min atrás)
   try { setTimeout(function() { cuadreCuadrarArchivos().catch(function() {}); }, 5000); setInterval(function() { cuadreCuadrarArchivos().catch(function() {}); }, 60000); } catch (e) {}

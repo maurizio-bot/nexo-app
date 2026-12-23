@@ -410,9 +410,8 @@ class NativePhone {
     this.destroyed = true;
     this.listeners = new Map();
     this.retained = new Map();
-    // Kotlin handleOnDestroy: lanStopAll (el Wi-Fi de la misma red se cierra; los demás ven caer la conexión)
-    if (this.lanConns) Array.from(this.lanConns.keys()).forEach((nx) => this._lanClose(nx, false));
-    this.lan = null;
+    // Kotlin handleOnDestroy: lanAlCerrar (F-69: el Wi-Fi de la misma red sigue; antes lanStopAll: los demás ven caer la conexión)
+    if (!NativePhone.lanCerrada() || this.opts.noClosedRx) this._lanPara();
     // Kotlin 2758 (BgInbox.kt): con el servidor en marcha, el Bluetooth sigue recibiendo con la app cerrada (sin
     // escanear); opts.noClosedRx = Kotlin anterior (se cierra todo)
     if (!this.opts.noClosedRx && this.serverUp !== false) {
@@ -520,7 +519,7 @@ class NativePhone {
       // Paso 5 (Kotlin adoptClientLinksFrom): los enlaces de cliente LISTOS pasan a la instancia nueva sin cerrarse; los que estaban a
       // medias se cierran como antes. kotlinPaso3: se cerraban todos.
       const adopta = !this._noMach();
-      this.closedMode = false;
+      this.closedMode = false; this._lanPara(); // Kotlin lanAlAbrir: la instancia nueva abre el suyo
       const meAdv = norm(this.address), meInit = norm(this.initAddress);
       this.radio.phones.forEach((p) => {
         if (p === this) return;
@@ -597,28 +596,51 @@ class NativePhone {
       p.emit('onLanPeer', { token: lanTokenNow(this.lan), host: this.name, port: this.lan.port, src });
     });
   }
+  _lanPara() { if (this.lanConns) Array.from(this.lanConns.keys()).forEach((nx) => this._lanClose(nx, false)); this.lan = null; }
+  // F-69: ¿el Kotlin atiende el Wi-Fi local con la app cerrada? (se lee de él, como lanGuarda)
+  static lanCerrada() {
+    if (NativePhone._lanCerrada === undefined) {
+      const lee = (f) => require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8');
+      NativePhone._lanCerrada = /try \{ lanAlCerrar\(\) \}/.test(lee('NexoBlePlugin.kt')) && /if \(lanCerrada\(nx, text\)\) return/.test(lee('PluginLan.kt')) && /porLan\(deviceId\)\?\.let \{ sendDeliveredAckLan\(it, info\); return \}/.test(lee('PluginBackground.kt'));
+    }
+    return NativePhone._lanCerrada;
+  }
+  // Un mensaje que llega por el Wi-Fi local (PluginLan onMessage): el reto lo contesta siempre el nativo; con la app cerrada, lanCerrada
+  _lanLlega(from, content) {
+    if (content.length < 400 && content.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(content, this.appActive === false || this.closedMode); if (a) this._lanManda(from, a); return; }
+    if (this.closedMode) { this._closedReceive('lan:' + from, content); return; }
+    this._bgNotify(content, null, from); this.emit('onLanMessage', { nx: from, content });
+  }
+  _retoResp(json, sinApp) {
+    try {
+      const o = JSON.parse(json), from = String(o.from || '').toLowerCase(), me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(from);
+      if (o.type === 'oc' && /^[0-9a-f]{16,64}$/.test(o.n || '') && k && me) { const f = (q) => nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + q + '|' + o.n + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64'), r = { v: 1, type: 'or', n: o.n, from: me, a: f('or') }; if (sinApp) r.s = f('ors'); return JSON.stringify(r); }
+    } catch (e) {}
+    return null;
+  }
+  _lanEmit(ev, d) { if (!this.closedMode) this.emit(ev, d); } // con la app cerrada no hay a quién avisar (ni se guarda para después)
   _lanLink(t) {
     if (!this.lanConns) this.lanConns = new Map();
     if (!t.lanConns) t.lanConns = new Map();
     if (this.lanConns.get(t.lan.nx) === t && t.lanConns.get(this.lan.nx) === this) return;
     this.lanConns.set(t.lan.nx, t); t.lanConns.set(this.lan.nx, this);
     if (this.lanStale) delete this.lanStale[t.lan.nx]; if (t.lanStale) delete t.lanStale[this.lan.nx];
-    this.emit('onLanUp', { nx: t.lan.nx }); t.emit('onLanUp', { nx: this.lan.nx });
+    this._lanEmit('onLanUp', { nx: t.lan.nx }); t._lanEmit('onLanUp', { nx: this.lan.nx });
   }
   // silent: el otro no se entera (cable cortado / Wi-Fi perdido sin cierre limpio)
   _lanClose(nx, silent) {
     const peer = this.lanConns && this.lanConns.get(nx);
     if (!peer) return;
     this.lanConns.delete(nx);
-    this.emit('onLanDown', { nx });
+    this._lanEmit('onLanDown', { nx });
     if (!peer.lanConns || !this.lan || peer.lanConns.get(this.lan.nx) !== this) return;
     const me = this.lan.nx;
-    if (!silent) { peer.lanConns.delete(me); peer.emit('onLanDown', { nx: me }); return; }
+    if (!silent) { peer.lanConns.delete(me); peer._lanEmit('onLanDown', { nx: me }); return; }
     // Sin aviso: el otro sigue creyendo que hay conexión hasta que su latido nativo no recibe nada en 30 s
     peer.lanStale = peer.lanStale || {}; peer.lanStale[me] = Date.now();
     setTimeout(() => {
       if (peer.lanConns && peer.lanConns.get(me) === this && !(this.lanConns && this.lanConns.get(peer.lan && peer.lan.nx) === peer)) {
-        peer.lanConns.delete(me); delete peer.lanStale[me]; peer.emit('onLanDown', { nx: me });
+        peer.lanConns.delete(me); delete peer.lanStale[me]; peer._lanEmit('onLanDown', { nx: me });
       }
     }, 30000);
   }
@@ -858,12 +880,7 @@ class NativePhone {
         try { const o = JSON.parse(ex.json); if (o.type === 'ping' && o.pingId) { this.stats.nativePongs = (this.stats.nativePongs || 0) + 1; this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'pong', pingId: o.pingId, ts: Date.now(), fromNexoId: String(this.advertisingId || '').toLowerCase(), nb: 1 })); } } catch (e) {}
       }
       // Kotlin 3A (nativeChallenge / SinAppCore): el reto de la bandeja del otro lo contesta siempre el nativo, con la firma de la pareja
-      if (ex.json.length < 400 && ex.json.indexOf('"type":"oc"') >= 0) {
-        try {
-          const o = JSON.parse(ex.json), from = String(o.from || '').toLowerCase(), me = String(this.advertisingId || '').toLowerCase(), k = this.ackKeys && this.ackKeys.get(from);
-          if (o.type === 'oc' && /^[0-9a-f]{16,64}$/.test(o.n || '') && k && me) this._sendChunkedOrSingle(mac, JSON.stringify({ v: 1, type: 'or', n: o.n, from: me, a: nodeCrypto.createHmac('sha256', k).update('nexo-ack|or|' + o.n + '|' + me + '|' + from).digest().subarray(0, 12).toString('base64') }));
-        } catch (e) {}
-      }
+      if (ex.json.length < 400 && ex.json.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(ex.json); if (a) this._sendChunkedOrSingle(mac, a); }
       // Kotlin 3269 (OutboxBle.heard): con la app dormida o cerrada, lo pendiente de la bandeja de salida sale también por este enlace
       if (!this.opts.noOutboxBle && (this.appActive === false || this.jsFrozen || this.closedMode) && ex.json.length < 6000) this._outboxHeard(mac, ex.json);
       // Kotlin 3012 nativeKx: con la app en segundo plano/congelada o cerrada, el nativo contesta «quién soy» (la tarjeta que le dejó
@@ -1215,6 +1232,7 @@ class NativePhone {
     if (!this.opts.noOutboxChallenge && !process.env.NEXO_NO_RETO && !this._outboxChallenge(mac, nx)) return 0; // Kotlin 3A (23-11): reto antes de escribir
     let n = 0;
     for (const x of items) {
+      if (x.bt) continue; // F-70: en trozos (abajo)
       if (x.nx !== nx || (x.bleNextAt || 0) > now || (x.chunks || []).some((k) => !k.ok)) continue; // 3281: el aviso de un archivo, solo con sus trozos subidos
       const r = this._sendChunkedOrSingle(mac, x.p);
       if (!r || !r.sent) break;
@@ -1223,7 +1241,7 @@ class NativePhone {
       n++; this.stats.outboxBle = (this.stats.outboxBle || 0) + 1;
       this._remLog('INFO', 'BANDEJA', x.id + ' para ' + nx + ' sale por Bluetooth sin la app');
     }
-    return n;
+    return n + require('./trozos_salida').sirve(this, mac, nx, now);
   }
   // Kotlin 3A (OutboxBle.challenge/onAnswer): ¿se puede escribir por este enlace? Sin clave de pareja de ese contacto, sí (como antes)
   _outboxChallenge(mac, nx) {
@@ -1270,6 +1288,7 @@ class NativePhone {
     const nx = this.outLinkNx && this.outLinkNx.get(mac);
     if (!nx || !this.outbox.items.some((x) => x.nx === nx)) return;
     if (fresh) this.outbox.items.forEach((x) => { if (x.nx === nx) x.bleNextAt = 0; });
+    if (o0 && (o0.t === 'ba' || o0.t === 'n') && this.outProven && this.outProven.get(mac) === nx) require('./trozos_salida').oye(this, mac, nx, o0); // F-70
     this._outboxSendVia(mac, nx);
   }
   // el repaso periódico (Kotlin outboxBleTick: cada 10 s con la app fuera de la vista y algo pendiente); el más reciente primero
@@ -1373,6 +1392,7 @@ class NativePhone {
     if (this._outTick.unref) this._outTick.unref();
   }
   _sendDeliveredAck(fromAddress, info) {
+    if (/^lan:/.test(fromAddress || '')) { this._sendDeliveredAckLan(fromAddress.slice(4), info); return; } // F-69
     const j = fromAddress ? this._deliveredAckJson(info) : null;
     if (j) this._sendChunkedOrSingle(norm(fromAddress), j);
   }
@@ -1396,14 +1416,14 @@ class NativePhone {
   _lanManda(nx, j) {
     const peer = this.lanConns && this.lanConns.get(nx), from = this.lan && this.lan.nx;
     if (!j || !peer || !from || !this.wifiNet) return;
-    setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) { peer._bgNotify(j, null, from); peer.emit('onLanMessage', { nx: from, content: j }); } }, 2);
+    setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) peer._lanLlega(from, j); }, 2);
   }
   _closedReceive(fromAddress, json) {
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked);
+    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
     if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
       const solo = info.kind === 'NOTIFY_ONLY';
-      const ya = (this._cerrada = this._cerrada || this._trozosBt()).llega(fromAddress, json, solo ? info : null, solo && this._sealCheck(json, info) === true);
+      const ya = (this._cerrada = this._cerrada || this._trozosBt()).llega(fromAddress, json, solo ? info : null, solo && this._sealCheck(json, info) === true && (!lan || lan === info.from));
       if (ya && !solo) return;
     }
     this.stats.closedRx = (this.stats.closedRx || 0) + 1;
@@ -1416,11 +1436,11 @@ class NativePhone {
       this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
       this._sendDeliveredAck(fromAddress, info);
       if (info.callEnd) this._callEnded(info.from, info.callEnd);
-      if (info.call) this._callVia(info, fromAddress, null);
+      if (info.call) this._callVia(info, lan ? null : fromAddress, lan);
       if (info.call) this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); // Kotlin 3089: video
       else if (!info.quiet) this._notifyMsg(info, { closed: true });
     } else if (info.kind === 'RECEIPT') this.bgInbox.push({ d: fromAddress, c: json, t: Date.now() });
-    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') { this._callVia(info, fromAddress, null); this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); }
+    else if (info.kind === 'NOTIFY_ONLY' && info.what === 'call') { this._callVia(info, lan ? null : fromAddress, lan); this._incomingCall(info.from, this._notifName(info.from), !!info.video, info.msgId, { closed: true }); }
     else if (info.kind === 'NOTIFY_ONLY' && this._mutedInfo(info)) { /* Kotlin 3219: chat silenciado: sin aviso */ }
     else if (info.kind === 'NOTIFY_ONLY' && this._groupName(info.group)) { const who = this._notifName(info.from), w = this._what(info); this._postNotif(info.group, this._groupName(info.group), info.msgId, who !== 'Nexbeat' ? who + ': ' + (w || 'Mensaje nuevo') : w, { closed: true, from: info.from }); }
     else if (info.kind === 'NOTIFY_ONLY') notify(this._what(info));
@@ -2392,14 +2412,14 @@ class NativePhone {
         const from = self.lan.nx;
         self._lanQ = (self._lanQ || Promise.resolve()).then(() => new Promise((done) => setTimeout(() => {
           // Llega solo si los dos siguen en la misma red y el otro aún tiene la conexión
-          if (peer.wifiNet && peer.wifiNet === self.wifiNet && peer.lanConns && peer.lanConns.get(from) === self) { peer._bgNotify(content, null, from); peer.emit('onLanMessage', { nx: from, content }); }
+          if (peer.wifiNet && peer.wifiNet === self.wifiNet && peer.lanConns && peer.lanConns.get(from) === self) peer._lanLlega(from, content);
           else self.stats.lanLost = (self.stats.lanLost || 0) + 1;
           done();
         }, 2 + content.length / ((self.opts.lanBps || 20e6) / 1000))));
         c.resolve({ sent: true });
       }),
       lanDrop: wrap('lanDrop', (c, a) => { self._lanClose(String(a.nx || '').toLowerCase(), false); c.resolve({ dropped: true }); }),
-      lanStop: wrap('lanStop', (c) => { if (self.lanConns) Array.from(self.lanConns.keys()).forEach((nx) => self._lanClose(nx, false)); self.lan = null; c.resolve({ stopped: true }); }),
+      lanStop: wrap('lanStop', (c) => { self._lanPara(); c.resolve({ stopped: true }); }),
       // Tor (Kotlin: TorService + servicio oculto + LanHub por SOCKS). Modelo: torStart tarda opts.torBootMs y da una
       // dirección .onion; torConnect a la .onion de otro teléfono con Tor lo conecta (onTorUp en los dos, con el NEXO ID
       // que cada uno dice tener: un impostor puede decir otro); torSend llega en orden con latencia (opts.torLatency,
@@ -2549,10 +2569,13 @@ class NativePhone {
         const chunksOf = (ev) => { if (!Array.isArray(ev) || !ev.length || ev.length > 26) return null; const out = []; for (const s of ev) { let o = null; try { o = JSON.parse(s); } catch (e) {} if (typeof s !== 'string' || s.length > 70000 || !o || o.kind !== 1064 || !/^[0-9a-f]{64}$/.test(o.id || '') || !o.content || o.content.length > 60000) return null; out.push({ id: o.id, ev: s, ok: false }); } return out; };
         const miss = [];
         let nFiles = 0;
-        const items = (a.items || []).filter(validItem).slice(0, 100).map((x) => {
-          const old = prev.find((y) => y.id === x.id && y.nx === x.nx);
+        const btDe = (x) => !!(x.bt && self.btSpool && self.btSpool.has(x.id)), btNo = (a.items || []).filter((x) => x && x.bt && !btDe(x)).map((x) => x.id); // F-70
+        const items = (a.items || []).filter((x) => validItem(x) || (btDe(x) && validItem(Object.assign({}, x, { p: 'x' })))).slice(0, 100).map((x) => {
+          const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(y.bt && !y.chunks && x.p && (x.ev || !x.ck))); if (old && !old.chunks && x.ck) miss.push(x.id);
+          if (old && btDe(x)) old.bt = true;
           if (old) { if (old.chunks) nFiles++; return old; }
-          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '' };
+          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
+          if (btDe(x)) { it.bt = true; it.holdUntil = Date.now() + 20000; }
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
             // F-36 (NetOutbox.grandeDe): un archivo grande trae los ids de sus trozos (ya entregados por tandas: netOutboxPut) y cuáles subió ya la app
@@ -2582,11 +2605,12 @@ class NativePhone {
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269
         self.outboxCalls = (self.outboxCalls || 0) + 1;
-        c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss });
+        c.resolve({ n: items.length, sent: items.filter((x) => x.okAt).map((x) => x.id), have: items.filter((x) => x.chunks).map((x) => x.id), miss, btNo });
       }),
       netOutboxList: wrap('netOutboxList', (c) => { c.resolve({ items: ((self.outbox && self.outbox.items) || []).map((x) => ({ id: x.id, nx: x.nx, ok: !!x.okAt, okAt: x.okAt || 0, ck: (x.chunks || []).length, up: (x.chunks || []).filter((k) => k.ok).length, ui: x.big ? x.chunks.map((k, i) => (k.ok ? i : -1)).filter((i) => i >= 0) : undefined })) }); }),
       // F-36 (Kotlin netOutboxPut/Up/Ev): los trozos de un archivo grande llegan por tandas y se quedan en el disco del teléfono; la app apunta
       // los que sube ella y, si vuelve con el proceso muerto a la mitad, lee de aquí los que faltan (los mismos, ya cifrados)
+      netOutboxBt: wrap('netOutboxBt', (c, a) => { (self.btSpool = self.btSpool || new Map()).set(a.id, { h: a.h, d: a.d }); c.resolve({ ok: true }); }), // F-70 (Kotlin BigSpool.putBt)
       netOutboxPut: wrap('netOutboxPut', (c, a) => {
         if (self.opts.noOutboxBig) return c.resolve({ ok: false });
         const m = self.bigChunks || (self.bigChunks = new Map());
@@ -2600,6 +2624,7 @@ class NativePhone {
       netOutboxEv: wrap('netOutboxEv', (c, a) => { const g = (self.bigChunks || new Map()).get(a.id); c.resolve({ ev: (g && g[a.i] && g[a.i].ev) || '' }); }),
       netOutboxDrop: wrap('netOutboxDrop', (c, a) => {
         if (self.bigChunks) self.bigChunks.delete(a.id);
+        if (self.btSpool) self.btSpool.delete(a.id);
         if (self.outbox) self.outbox.items = self.outbox.items.filter((x) => x.id !== a.id);
         (self.outboxDrops = self.outboxDrops || []).push(a.id);
         c.resolve({});

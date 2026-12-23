@@ -42,6 +42,13 @@ class NetOutbox {
         /** F-36: más de 1 MB: los trozos están en el disco (BigSpool) y aquí solo sus ids. */
         var big = false
         fun chunksLeft(): Int = chunks.count { !it.ok }
+        /** F-75b: los relés que nombra su puntero: el otro busca ahí los trozos y uno guardado en otro no cuenta (vacío = la app no lo dijo). */
+        var rl: List<String> = emptyList()
+        /** F-70: su contenido está también partible para Bluetooth y Wi-Fi local (BigSpool.putBt, TrozosSalida). */
+        var bt = false
+        /** F-70: por internet no puede salir desde aquí (p vacío, o los relés no guardaron sus trozos): solo Bluetooth y Wi-Fi local. */
+        var soloBt = p.isEmpty()
+        fun porEnlace() = bt || (!soloBt && chunksLeft() == 0)
         var tries = 0
         var nextAt = 0L
         /** Cuándo lo aceptó un relé (0 = aún no): desde ahí está a salvo en el buzón y solo se insiste de tarde en tarde. */
@@ -104,6 +111,8 @@ class NetOutbox {
             return if (out.map { it.id }.toSet().size == out.size) out else null
         }
 
+        /** F-75b: los relés del puntero que da la app (o lo guardado): nunca se confía. */
+        fun relesDe(a: JSONArray?): List<String> = (0 until minOf(a?.length() ?: 0, 8)).map { a!!.optString(it) }.filter { it.length < 200 && (it.startsWith("wss://") || it.startsWith("ws://")) }
         fun idOk(id: String): Boolean = ID.matches(id)
         /** F-36: los trozos de un archivo grande por sus ids (el contenido ya está en el disco); up = los que ya subió la app. */
         fun bigOf(own: String, ids: List<String>?, up: Collection<Int> = emptyList()): List<Chunk>? {
@@ -149,7 +158,7 @@ class NetOutbox {
         }
 
         /** ¿Vale como elemento de la bandeja? (lo que manda la app o lo leído del disco: nunca se confía) */
-        fun valid(id: String, nx: String, p: String): Boolean = ID.matches(id) && NX.matches(nx) && p.isNotEmpty() && p.length <= MAX_P
+        fun valid(id: String, nx: String, p: String, bt: Boolean = false): Boolean = ID.matches(id) && NX.matches(nx) && (bt || p.isNotEmpty()) && p.length <= MAX_P
 
         /** msgId que confirma este paquete si es una confirmación de entrega o de lectura (✓✓); null si es otra cosa. */
         fun receiptOf(p: String): String? {
@@ -202,12 +211,17 @@ class NetOutbox {
      */
     @Synchronized fun set(list: List<Item>, myToken: String = "", wakeUrl: String = "", ridKeys: Map<String, String>? = null, epochS: Long = 0L, t: Long = System.currentTimeMillis()): Boolean {
         val next = LinkedHashMap<String, Item>()
-        var files = 0
+        var files = 0; var conBt = false
         for (it in list) {
             if (next.size >= MAX_ITEMS) break
-            if (!valid(it.id, it.nx, it.p) || next.containsKey(it.id)) continue
+            if (!valid(it.id, it.nx, it.p, it.bt) || next.containsKey(it.id)) continue
             val old = items[it.id]
-            val x = if (old != null && old.nx == it.nx) old else it
+            // F-70: estaba solo para Bluetooth y ahora trae también TODO lo de internet (con «ya los tienes» no basta: sale en miss y se queda el de antes)
+            val x = if (old != null && old.nx == it.nx && !(old.soloBt && it.p.isNotEmpty() && (it.chunks.isNotEmpty() || it.stub == 0))) old else it
+            if (old != null && x === it) { conBt = true; it.bt = it.bt || old.bt }
+            if (x !== it && x.rl.isEmpty() && x.p == it.p) x.rl = it.rl // F-75b: uno guardado por la versión anterior
+            if (x !== it && it.bt && !x.bt) { x.bt = true; conBt = true }
+            if (x === it && it.bt) x.holdUntil = t + FILE_GRACE_MS // F-70: la app puede estar mandándolo ella
             // 3281: un archivo. «Ya lo tienes» (stub) solo vale si de verdad se tiene; como mucho MAX_FILE_ITEMS a la vez
             if (x === it && it.stub > 0 && it.chunks.isEmpty()) continue
             if (x.chunks.isNotEmpty()) { if (x.chunks.size > (if (x.big) MAX_CHUNKS_BIG else MAX_CHUNKS) || files >= MAX_FILE_ITEMS) continue; files++; if (x === it) x.holdUntil = t + FILE_GRACE_MS }
@@ -222,7 +236,7 @@ class NetOutbox {
         val seekNow = seekNxs(t)
         val nextRid = (ridKeys ?: rid).filter { (nx, k) -> (nx in nxs || nx in seekNow) && RID_KEY.matches(k) }
         val ep = if (epochS > 0) epochS else ridEpochS
-        val changed = next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridKeys() || ep != ridEpochS
+        val changed = conBt || next.keys.toList() != items.keys.toList() || tok != this.myToken || url != this.wakeUrl || nextRid != ridKeys() || ep != ridEpochS
         val nuevo = next.keys.any { it !in items }
         items.clear(); items.putAll(next)
         if (nuevo) BlePerfil.marca(t) // F7 c2: mensaje nuevo en la bandeja = modo alto YA (flanco), sin esperar al repaso
@@ -240,36 +254,41 @@ class NetOutbox {
     @Synchronized fun due(t: Long, expired: ((String) -> Unit)? = null): List<Item> {
         val it = items.values.iterator()
         while (it.hasNext()) { val x = it.next(); if (t - x.addedAt > MAX_AGE_MS) { it.remove(); expired?.invoke(x.id) } }
-        return items.values.filter { x -> x.nextAt <= t && x.chunksLeft() == 0 && !(x.big && x.holdUntil > t) } // 3281: el aviso de un archivo, solo con todos sus trozos subidos
+        return items.values.filter { x -> x.nextAt <= t && !x.soloBt && x.chunksLeft() == 0 && !(x.big && x.holdUntil > t) } // 3281: el aviso de un archivo, solo con todos sus trozos subidos
     }
 
     // ---------- 3281: los trozos de los archivos ----------
-    /** Trozos que toca subir ahora (sin respuesta del relé y fuera de plazo), sin pasar de CHUNK_WINDOW en vuelo a la vez. */
-    @Synchronized fun chunksDue(t: Long): List<Chunk> {
+    /** Trozos que toca subir ahora (sin respuesta del relé y fuera de plazo), sin pasar de CHUNK_WINDOW en vuelo a la vez.
+     *  F-75b: con [abiertos] (los relés a los que se puede publicar), el que no tiene ninguno de su puntero espera sin tapar a los demás. */
+    @Synchronized fun chunksDue(t: Long, abiertos: Set<String>? = null): List<Chunk> {
         var flying = 0
         val out = ArrayList<Chunk>()
         // F-36: lo pequeño primero (no espera detrás de un archivo de 5 MB) y lo grande solo si conviene ahora
         val big by lazy(LazyThreadSafetyMode.NONE) { try { bigOk() } catch (e: Exception) { false } }
         for (x in items.values.sortedBy { it.big }) for (c in x.chunks) {
-            if (c.ok || x.holdUntil > t || (x.big && !big)) continue
+            if (x.soloBt || c.ok || x.holdUntil > t || (x.big && !big)) continue
             if (c.sentAt > 0L && t - c.sentAt < chunkRetryMs(c.tries)) { flying++; continue }
-            if (c.tries < CHUNK_MAX_TRIES) out.add(c)
+            if (c.tries < CHUNK_MAX_TRIES && (abiertos == null || x.rl.isEmpty() || x.rl.any { it in abiertos })) out.add(c)
         }
         return out.take(maxOf(0, CHUNK_WINDOW - flying))
     }
+    @Synchronized fun relesDeTrozo(id: String): List<String> = items.values.firstOrNull { x -> x.chunks.any { it.id == id } }?.rl ?: emptyList()
     @Synchronized fun chunkSent(c: Chunk, t: Long) { c.sentAt = t; c.tries++ }
-    /** Un relé guardó ese trozo. Devuelve su archivo si es la PRIMERA vez que se guarda ese trozo (para seguir con el siguiente). */
-    @Synchronized fun chunkAccepted(evId: String): Item? {
+    /** Un relé guardó ese trozo. Devuelve su archivo si es la PRIMERA vez que se guarda ese trozo (para seguir con el siguiente).
+     *  F-75b: solo cuenta en un relé de su puntero. */
+    @Synchronized fun chunkAccepted(evId: String, url: String = ""): Item? {
         if (evId.isEmpty()) return null
-        for (x in items.values) for (c in x.chunks) if (c.id == evId) { if (c.ok) return null; c.ok = true; if (x.chunksLeft() == 0) x.nextAt = 0L; return x }
+        for (x in items.values) for (c in x.chunks) if (c.id == evId) { if (c.ok || (x.rl.isNotEmpty() && url !in x.rl)) return null; c.ok = true; if (x.chunksLeft() == 0) x.nextAt = 0L; return x }
         return null
     }
     /** Archivos con un trozo que ningún relé guardó tras todos los intentos: no pueden salir desde aquí (los manda la app al abrirse). */
     @Synchronized fun chunkStuck(t: Long): List<Item> = items.values.filter { x ->
-        x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && t - c.sentAt >= chunkRetryMs(c.tries) }
+        !x.soloBt && x.chunks.any { c -> !c.ok && c.tries >= CHUNK_MAX_TRIES && t - c.sentAt >= chunkRetryMs(c.tries) }
     }
     /** Lo que hay que tener guardado aparte (id del mensaje → sus eventos-trozo): son grandes y no van en el archivo de la lista. */
     @Synchronized fun chunkFiles(): Map<String, List<String>> = items.values.filter { it.chunks.isNotEmpty() }.associate { it.id to it.chunks.mapNotNull { c -> c.ev } }
+    /** F-70: los que tienen en disco su contenido para Bluetooth y Wi-Fi local (BigSpool.putBt). */
+    @Synchronized fun btIds(): Set<String> = items.values.filter { it.bt }.map { it.id }.toSet()
     @Synchronized fun bigIds(): Set<String> = items.values.filter { it.big }.map { it.id }.toSet()
     /** F-36: la app subió ese trozo: el nativo no lo repite y, mientras ella siga avanzando, le cede el archivo (un solo ejecutor). ¿Cambió algo? */
     @Synchronized fun bigUp(id: String, k: Int, ev: String, t: Long): Boolean {
@@ -318,20 +337,30 @@ class NetOutbox {
     }
 
     // ---------- 3269: por Bluetooth ----------
-    // (3281: un archivo que aún está subiendo sus trozos no cuenta para el Bluetooth: por ahí solo iría su aviso, y aún no puede salir)
-    @Synchronized fun nxs(): Set<String> = items.values.filter { it.chunksLeft() == 0 }.map { it.nx }.toSet()
+    // (3281: de un archivo que aún está subiendo sus trozos no sale el aviso; con su contenido a mano (bt, F-70) sale él entero, en trozos)
+    @Synchronized fun nxs(): Set<String> = items.values.filter { it.porEnlace() }.map { it.nx }.toSet()
     /** 3280: contactos con algo que AÚN no aceptó ningún relé (no está a salvo en el buzón de internet): el Bluetooth es su único camino ahora. */
-    @Synchronized fun unsentNxs(): Set<String> = items.values.filter { it.okAt == 0L && it.chunksLeft() == 0 }.map { it.nx }.toSet()
+    @Synchronized fun unsentNxs(): Set<String> = items.values.filter { it.okAt == 0L && it.porEnlace() }.map { it.nx }.toSet()
     /** ¿Hay algo pendiente para ese contacto? */
-    @Synchronized fun hasFor(nx: String): Boolean = items.values.any { it.nx == nx && it.chunksLeft() == 0 }
+    @Synchronized fun hasFor(nx: String): Boolean = items.values.any { it.nx == nx && it.porEnlace() }
     /** Lo que toca escribir ahora por un enlace Bluetooth de ese contacto. */
-    @Synchronized fun bleDue(nx: String, t: Long): List<Item> = items.values.filter { it.nx == nx && it.bleNextAt <= t && it.chunksLeft() == 0 }
+    @Synchronized fun bleDue(nx: String, t: Long): List<Item> = items.values.filter { it.nx == nx && it.bleNextAt <= t && it.porEnlace() && !(it.bt && it.holdUntil > t) }
     /** Se escribió por Bluetooth (aún sin su ✓✓). */
     @Synchronized fun bleSent(id: String, t: Long) {
         val x = items[id] ?: return
         x.bleTries++
         x.bleNextAt = t + RutaCalendario.esperaBle(x.bleTries, rnd())
     }
+    // ---- F-70 (TrozosSalida) ----
+    /** El otro va confirmando trozos: la cuenta de intentos empieza de nuevo. */
+    @Synchronized fun bleAvanza(id: String) { items[id]?.let { it.bleTries = 0; it.bleNextAt = 0L } }
+    /** La app lo está mandando ella: se le deja un rato (se renueva mientras siga). */
+    @Synchronized fun cede(id: String, t: Long) { items[id]?.let { it.holdUntil = t + FILE_GRACE_MS } }
+    /** Su contenido ya no está en el disco: por enlace no puede salir. */
+    @Synchronized fun btPerdido(id: String) { items[id]?.let { it.bt = false } }
+    /** Por internet no hay manera: si tiene su contenido a mano se queda para Bluetooth y Wi-Fi local. false = no lo tiene (fuera). */
+    @Synchronized fun quedaBt(id: String): Boolean { val x = items[id]?.takeIf { it.bt } ?: return false; x.soloBt = true; x.chunks = emptyList() /* la app los da otra vez si los tiene */; return true }
+
     /** El enlace con ese contacto se rehízo: lo suyo puede salir ya por el nuevo (sin esperar el plazo del anterior). */
     @Synchronized fun bleFresh(nx: String) { items.values.forEach { if (it.nx == nx) it.bleNextAt = 0L } }
 
@@ -350,7 +379,10 @@ class NetOutbox {
         .put("items", JSONArray(items.values.map { x ->
             JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)
+                if (x.bt) o.put("bt", 1)
+                if (x.soloBt) o.put("sb", 1)
                 if (x.big) o.put("big", 1)
+                if (x.rl.isNotEmpty()) o.put("rl", JSONArray(x.rl))
                 if (x.chunks.isNotEmpty()) o.put("ck", JSONArray(x.chunks.map { c -> JSONArray().put(c.id).put(if (c.ok) 1 else 0) }))
             }
         })).toString()
@@ -366,6 +398,9 @@ class NetOutbox {
                 for (i in 0 until a.length()) {
                     val x = a.optJSONObject(i) ?: continue
                     val it = Item(x.optString("id"), x.optString("nx").lowercase(), x.optString("p"), x.optLong("at", t), x.optString("wk"), x.optString("mf"))
+                    it.rl = relesDe(x.optJSONArray("rl"))
+                    it.bt = x.optInt("bt") == 1 && spool?.hasBt(it.id) == true
+                    if (x.optInt("sb") == 1) { it.soloBt = true; if (!it.bt) continue; list.add(it); continue }
                     val ok = x.optLong("ok", 0L)
                     if (ok > 0) { it.okAt = ok; it.tries = 1; it.woke = true; it.nextAt = maxOf(t, ok + RutaCalendario.esperaNet(1, true, rnd())) }
                     // 3281: un archivo: sus trozos se leen de donde se guardaron; si faltan o no cuadran con lo apuntado, no se carga
@@ -378,12 +413,10 @@ class NetOutbox {
                         if (spool?.complete(it.id, ids) != true) continue
                         it.chunks = chunks; it.big = true
                     } else if (ck != null && ck.length() > 0) {
-                        val chunks = chunksOf(try { chunkLoader?.invoke(it.id) } catch (e: Exception) { null }) ?: continue
-                        if (chunks.size != ck.length()) continue
-                        var same = true
-                        for (k in chunks.indices) { val c = ck.optJSONArray(k); if (c == null || c.optString(0) != chunks[k].id) { same = false; break }; chunks[k].ok = c.optInt(1) == 1 }
-                        if (!same) continue
-                        it.chunks = chunks
+                        val chunks = chunksOf(try { chunkLoader?.invoke(it.id) } catch (e: Exception) { null }) ?: emptyList()
+                        var same = chunks.size == ck.length()
+                        if (same) for (k in chunks.indices) { val c = ck.optJSONArray(k); if (c == null || c.optString(0) != chunks[k].id) { same = false; break }; chunks[k].ok = c.optInt(1) == 1 }
+                        if (same) it.chunks = chunks else if (it.bt) it.soloBt = true /* F-70 */ else continue
                     }
                     list.add(it)
                 }

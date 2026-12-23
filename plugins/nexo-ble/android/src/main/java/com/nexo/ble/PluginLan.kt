@@ -15,8 +15,9 @@ import com.getcapacitor.PluginCall
 // 3272 (COLA 3; «Sin Wi-Fi con X (este teléfono no tiene Wi-Fi)» siendo falso): la red Wi-Fi (o de cable) de este teléfono aunque NO sea
 // la red por defecto. Con un Wi-Fi sin internet Android deja los datos móviles como red por defecto y el Wi-Fi sigue conectado (y desde
 // la 3266 se lo pedimos antes): el Wi-Fi local con quien está en el mismo router sigue siendo un camino. No cuenta el grupo de Wi-Fi Direct.
-private fun NexoBlePlugin.lanWifiNet(): android.net.Network? = try {
-    val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+private fun NexoBlePlugin.lanWifiNet(): android.net.Network? = redWifi(appCtx ?: context)
+internal fun redWifi(ctx: Context): android.net.Network? = try {
+    val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
     fun wifi(n: android.net.Network?): Boolean {
         val c = (if (n != null) cm.getNetworkCapabilities(n) else null) ?: return false
         // Auditoría 23-11 (punto 6): una VPN no es «la misma Wi-Fi» (su red puede llevar TRANSPORT_WIFI debajo): fuera; con la VPN como
@@ -74,11 +75,12 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
         lanMyId = nx
         // (ronda 2772: tiempos con elapsedRealtime, que cuenta con el teléfono dormido; ver LanHub.tick)
         val hub = lanHub ?: LanHub({ lanMyId }, object : LanHub.Listener {
-            override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); notifyListeners("onLanUp", JSObject().put("nx", nx), true) }
+            override fun onUp(nx: String) { remLog("INFO", "LAN", "Conectado con $nx por Wi-Fi"); outboxLanUp(nx); if (!closedMode) notifyListeners("onLanUp", JSObject().put("nx", nx), true) }
             override fun onDown(nx: String) { onDown(nx, "") }
-            override fun onDown(nx: String, motivo: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx ($motivo)"); outboxLanDown(nx); notifyListeners("onLanDown", JSObject().put("nx", nx).put("motivo", motivo), true) }
+            override fun onDown(nx: String, motivo: String) { remLog("INFO", "LAN", "Sin Wi-Fi con $nx ($motivo)"); outboxLanDown(nx); if (!closedMode) notifyListeners("onLanDown", JSObject().put("nx", nx).put("motivo", motivo), true) }
             override fun onMessage(nx: String, text: String) {
                 if (outboxLanHeard(nx, text)) return // E3 dormida: reto de la bandeja o reenviado para otro (ya atendido por el nativo)
+                if (lanCerrada(nx, text)) return // F-69
                 backgroundNotify(text, null, nx); notifyListeners("onLanMessage", JSObject().put("nx", nx).put("content", text), true)
             }
             override fun onLog(level: String, message: String) { remLog(level, "LAN", message) }
@@ -95,7 +97,8 @@ internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
             }
             override fun onLog(level: String, message: String) { remLog(level, "LAN", message) }
         }).also { lanBeacon = it }
-        beacon.start(token, port, call.getString("key") ?: "", (call.getInt("epochS") ?: 900).toLong()) // seguridad 07-12: marca que rota sola
+        beacon.start(token, port, call.getString("key") ?: "", (call.getInt("epochS") ?: 900).toLong(), call.getString("pk") ?: "") // seguridad 07-12: marca que rota sola
+        BleSinApp.saveLan(appCtx ?: context, call.getString("key") ?: "", call.getString("pk") ?: "") // F-69: para que el servicio lo abra sin la app
         val now = System.currentTimeMillis()
         val sweep = call.getBoolean("sweep", false) == true || now - lanLastSweep > 300000L
         if (sweep) lanLastSweep = now
@@ -264,6 +267,30 @@ private fun NexoBlePlugin.lanWatchWifi() {
         cm.registerNetworkCallback(req, cb)
         lanNetCb = cb
     } catch (e: Exception) { remLog("WARN", "LAN", "Sin aviso de red Wi-Fi: ${e.message}") }
+}
+
+// F-69 (22-12): con la app cerrada y el proceso vivo, el Wi-Fi local sigue como el Bluetooth: las conexiones, el puerto y la marca se quedan (antes
+// se paraba todo y sin Bluetooth ni internet no llegaba nada, ni sonaba una llamada); solo se deja de buscar, que era para la app.
+internal fun NexoBlePlugin.lanAlCerrar() {
+    // otra ventana ya abierta (se reabrió antes de destruirse esta): el Wi-Fi local es suyo
+    if (lanHub == null || appCtx == null || NexoBlePlugin.live != null) { lanStopAll(); return }
+    nsdDisc?.let { try { nsdManager?.stopServiceDiscovery(it) } catch (e: Exception) {} }
+    nsdDisc = null; nsdResolveQueue.clear()
+    // el anuncio mDNS lleva la marca de ahora y sin la app nadie la rota: fuera (LanBeacon contesta con la suya, que sí rota)
+    nsdReg?.let { try { nsdManager?.unregisterService(it) } catch (e: Exception) {} }
+    nsdReg = null
+}
+private val cerradaLock = Any()
+/** Lo que llega por Wi-Fi con la app cerrada (como closedReceive por Bluetooth). false = la app no está cerrada: sigue como siempre. */
+private fun NexoBlePlugin.lanCerrada(nx: String, text: String): Boolean = synchronized(cerradaLock) {
+    if (retired) return true // la app se está abriendo: lo atiende ella; sin ✓✓, el otro lo reenvía
+    if (!closedMode) return false
+    rxWake(); closedReceive(OutboxLan.mac(nx), text); true
+}
+/** La app se abre: esta instancia deja el Wi-Fi local a la nueva (nada se guarda en el buzón después de esto). */
+internal fun NexoBlePlugin.lanAlAbrir() {
+    synchronized(cerradaLock) { closedMode = false; retired = true }
+    lanStopAll()
 }
 
 internal fun NexoBlePlugin.lanStopAll() {

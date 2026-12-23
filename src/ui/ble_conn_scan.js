@@ -143,6 +143,7 @@ export const BLE_CONN_SCAN = {
       this.foundDevices.set(nx, existing);
       this._newBarSoon(!!device.kx); // 3184
     }
+    if (typeof this._cercaPendiente === 'function') this._cercaPendiente(nexoId, device); // F-79: le debo una solicitud que por internet no le llega
   },
 
   _addNewDevice(deviceId) {
@@ -186,11 +187,7 @@ export const BLE_CONN_SCAN = {
         _saveBLEContacts(contacts);
       }
     }
-    // «Agregar» es intención del usuario: deseo «a mano» (el nativo hace un intento ya, aunque el contacto estuviera en espera)
-    this._linkSeenTell(device.id || deviceId, nexoId, device.rssi, false);
-    this._wantLink(nexoId, { manual: true, why: 'agregar' });
-    // Ronda 2764: si ya estaba conectado, su kx (clave y nombre del teléfono) no se repetía: se le pide
-    if (typeof this._sendKx === 'function' && device.id && !/^(lan|net)/i.test(String(device.id))) { var selfK = this; setTimeout(function() { selfK._sendKx(device.id, true, true); }, 800); }
+    this._nearEnlaza(device.id || deviceId, nexoId, device.rssi); // cuenta_vieja.js: deseo «a mano» y su kx
     this.foundDevices.delete(deviceId);
     this.renderNewDeviceBar();
     this.renderContactsList();

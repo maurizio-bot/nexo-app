@@ -2,7 +2,7 @@ import { idEnLista, idxDe, idArchivo } from '../core/id_autor.js'; import { late
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _nativePlugin, _safeNativeCall, VAULT_MESSAGES_PREFIX, _normId, _msgCache, _msgLoading, _withMsgLock, _editableText, _editedContent, _cleanLocMap } from './vault_shared.js';
 import { _vaultContacts, _getContactIdentity } from './vault_contacts.js';
-import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js';
+import { vaultBigxOutDrop, vaultBigxInDrop } from './vault_big.js'; import { miosQuita } from './vault_mios.js';
 import { vaultEarlyReady, vaultEarlyLoaded, vaultEarlyQueue, vaultEarlyApply } from './vault_early_acts.js';
 import { pendIdxNote } from './vault_pend_idx.js'; // EDC_LIMITES cambio 3: índice de pendientes por chat
 import { pendIsBad, pendWasBad, pendDue, pendList, pendSeq, pendFlag, pendRead, pendUnion, pendMarkBad, pendRecovered, pendSave, pendDrop, pendDurable } from './vault_msgs_pend.js';
@@ -513,7 +513,7 @@ export async function vaultAppendMessage(contactNexoId, message) {
   _cleanLocMap(message); // 3201: la miniatura del mapa de una ubicación solo se guarda si es una imagen en base64 válida (vault_shared.js)
   var cid = _normId(contactNexoId);
   // F10: el reintento visible/automático del envío nace aquí (envio_estado.js), con o sin chat abierto
-  if (message._own && !message.hidden) { try { var _eid = message.msgId || message.messageId || message.id; if (_eid && typeof window !== 'undefined' && typeof window.NEXO_envioNace === 'function') window.NEXO_envioNace(cid, _eid, message.timestamp); } catch (e) { /* */ } }
+  if (message._own && !message.hidden && !message.recuperado) { try { var _eid = message.msgId || message.messageId || message.id; if (_eid && typeof window !== 'undefined' && typeof window.NEXO_envioNace === 'function') window.NEXO_envioNace(cid, _eid, message.timestamp); } catch (e) { /* */ } }
   return _withMsgLock(cid, function() { return _appendMessageNow(cid, message); });
 }
 async function _appendMessageNow(cid, message) {
@@ -601,7 +601,7 @@ async function _appendMessageNow(cid, message) {
     }
     messages[existingIdx] = merged;
   } else if (cambia) histCoser(messages, normalized, cambia, function(m) { _deleteMessageFiles(m, msgId); }); // SEG-F
-  else { messages.push(normalized); _usageNote('msg', cid, normalized); }
+  else { messages.push(normalized); if (!message.recuperado) _usageNote('msg', cid, normalized); }
   sinFirmaSiEditado(merged || normalized); _persistMessages(cid, messages, !existing); // SEG-F
   if (early) {
     var ev = Object.assign({ cid: cid, msgId: msgId }, early);
@@ -732,7 +732,7 @@ export async function vaultDeleteMessage(contactNexoId, msgId) {
     var m = messages[idx];
     messages.splice(idx, 1);
     _persistMessages(cid, messages);
-    _noteGone(msgId); // 3173
+    _noteGone(msgId); if (m._own) miosQuita(cid, msgId); // 3173; F-24: lo mío borrado no vuelve
     if (!m.hidden) _tombAdd(cid, msgId, m); // S1: lo borrado por mí cuenta como «lo tengo» y la sincronía no lo trae de vuelta
     _deleteMessageFiles(m, msgId);
     vaultBigxOutDrop(msgId).catch(function() {}); vaultBigxInDrop(msgId).catch(function() {}); // 3007
@@ -760,7 +760,7 @@ export async function vaultBlankMessage(contactNexoId, msgId, fromPeer, author) 
     messages[idx] = Object.assign({}, m, { deleted: true, content: '', attachmentType: null, attachmentPayload: null,
       attachmentRef: null, attachmentMeta: null, hdRef: null, hdStatus: null });
     _persistMessages(cid, messages);
-    _deleteMessageFiles(m, msgId);
+    _deleteMessageFiles(m, msgId); if (m._own) miosQuita(cid, msgId); // F-24
     return true;
   });
 }

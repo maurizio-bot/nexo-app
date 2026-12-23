@@ -390,6 +390,8 @@ export default {
   name_gate_warn2: "✍️ <b>Tên thật của bạn, tên mọi người vẫn gọi.</b> Tên được giữ cố định để danh bạ của bạn luôn nhận ra bạn.",
   chat_e2e_encrypted2: "🔒 Chỉ {name} và bạn đọc được các tin nhắn này. Chạm để xác minh.",
   chat_e2e_waiting2: "⏳ Đang kết nối với {name}… tin nhắn của bạn sẽ được gửi đi có bảo vệ ngay khi kết nối.",
+  vieja_req: "Đã gửi lời mời đến {id}, nhưng có thể không tới: tài khoản của bạn từ phiên bản trước. Hãy đến gần người đó và mở “Thêm” trên cả hai điện thoại: lời mời sẽ tự tới.",
+  vieja_chat: "⏳ Chưa thể kết nối với {name}. Hãy đến gần người đó và mở “Thêm” trên cả hai điện thoại: những gì bạn viết sẽ chờ và được gửi đi có bảo vệ.",
   est_de: "của",
   est_via_direct: "Đang hỏi trực tiếp điện thoại của họ",
   est_via_net: "Đang tải qua Internet",
