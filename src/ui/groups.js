@@ -21,6 +21,7 @@ import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
 import { grpFirmable, grpFirmaForma, grpFirmar } from './group_firma.js'; // SEG-F: cada texto, firmado por quien lo escribe
+import { groupClavesMethods } from './group_claves.js'; // F-84: claves de los miembros que no son contactos
 import { groupAdminMethods } from './group_admin.js'; // 22-11 (COLA 4b): estado firmado del grupo, permisos y administración
 
 var STORE_FILE = 'nexo_groups.json';
@@ -87,6 +88,7 @@ export class Groups {
     this.loaded = false;     // 07-12: la lista guardada ya se leyó (hasta entonces nada se escribe encima: _save espera)
     this._later = [];        // 07-12: sobres de grupo que llegaron antes de poder leerla (ble_receive): se atienden al leerla
     var self = this;
+    if (typeof self.miembroDe === 'function') window.NEXO_miembroDe = function(nx) { return self.miembroDe(nx); }; // F-84 (e2e_proto)
     this.ready = this._load().then(function() { if (typeof self._photosLoad === 'function') self._photosLoad(); });
     window.addEventListener('nexo:ble:ackStatus', function(e) { var d = e && e.detail; if (d && d.msgId) self._onMemberStatus(d.msgId, d.status); });
   }
@@ -103,10 +105,11 @@ export class Groups {
   }
   _loadedOk(o) {
     if (this.loaded) return;
-    if (o) { this.list = Object.assign(o.groups || {}, this.list); this.st = Object.assign(o.st || {}, this.st); }
+    if (o) { this.list = Object.assign(o.groups || {}, this.list); this.st = Object.assign(o.st || {}, this.st); this.mk = Object.assign(o.mk || {}, this.mk); }
     if (this._bad) console.log('[GROUP] Lista de grupos leída tras ' + this._bad.tries + ' intento(s)');
     this._bad = null; this.loaded = true;
     if (this._dirty) { this._dirty = false; this._save(); }
+    if (typeof this.pideClavesPronto === 'function') this.pideClavesPronto(); // F-84
     _emit('nexo:groups', {});
     var later = this._later; this._later = [];
     later.forEach(function(x) { try { x.fn(); } catch (e) {} });
@@ -159,11 +162,12 @@ export class Groups {
   }
   _save() {
     if (!this.loaded) { this._dirty = true; return; } // 07-12: sin haber leído la lista, no se escribe encima (se guarda al leerla)
+    if (this.mk && !this._sinPoda && typeof this._clavesPoda === 'function') this._clavesPoda(); // F-84
     var pl = _plugin();
     // Solo los estados de los 200 últimos mensajes propios
     var ids = Object.keys(this.st);
     if (ids.length > 200) ids.slice(0, ids.length - 200).forEach(function(k) { this._dropKept(k); delete this.st[k]; }, this);
-    if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st }) }).catch(function() {});
+    if (pl && typeof pl.saveToFile === 'function') pl.saveToFile({ filename: STORE_FILE, content: JSON.stringify({ groups: this.list, st: this.st, mk: this.mk }) }).catch(function() {});
   }
   _me() { return _nid(this.ble && this.ble.localNexoId); }
   // L6 F16 (16-12): «llegó a N de M» de un mensaje propio de grupo, leído de `st` (la regla de la palomita de la burbuja no cambia).
@@ -359,6 +363,7 @@ export class Groups {
         self._onMemberStatus(wid, _failStatus(err));
       });
     });
+    if (typeof self.pideClavesPronto === 'function' && self._faltan(g).length) self.pideClavesPronto(); // F-84
     console.log('[GROUP] ' + msgId + ' a ' + to.length + ' persona(s) del grupo ' + g.id + (cub.length ? ' (' + cub.length + ' por un solo sobre de grupo por internet)' : ''));
     return msgId;
   }
@@ -519,5 +524,6 @@ export class Groups {
 // 22-11 (COLA 4b): la administración (estado firmado) se mezcla aquí; sin ella (pruebas de groups.js suelto) todo sigue como antes
 if (typeof groupAdminMethods !== 'undefined') Object.assign(Groups.prototype, groupAdminMethods);
 if (typeof groupSobreMethods !== 'undefined') Object.assign(Groups.prototype, groupSobreMethods);
+if (typeof groupClavesMethods !== 'undefined') Object.assign(Groups.prototype, groupClavesMethods); // F-84
 
 export function createGroups(ble) { return new Groups(ble); }

@@ -62,7 +62,7 @@ class NetBg(
     @Volatile private var grpGenAt = 0L // SEG-5: último aviso genérico de grupo
     // lee (fase 1, 28-11): relés donde lee ese contacto (ya filtrado con lecturasDe; vacío = no se sabe); rep (SEG-3): escucha repartido
     // rep = le publico repartido (él escucha en el par de la etiqueta); rf = él me publica repartido (escucho sus etiquetas solo en su par)
-    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false)
+    class Contact(val nx: String, val name: String, val kraw: ByteArray, val lee: List<String> = emptyList(), val rep: Boolean = false, val rf: Boolean = false, val gm: Boolean = false) // gm (F-84): miembro de un grupo mío que NO es contacto
     // 3190: solicitud de contacto de mi buzón. kind = "req" (me quieren agregar) o "acc" (aceptó una solicitud MÍA); twin = nombre del
     // contacto que ya tengo con ese mismo nombre y otro NEXO ID (posible impostor), o ""
     class Req(val from: String, val name: String, val kind: String, val twin: String = "")
@@ -613,7 +613,7 @@ class NetBg(
                 if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { publishHelloReply(it, true) } }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!it.gm) publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -797,8 +797,8 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        // 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea)
-        run { val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
+        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
             o.optJSONArray("lr")?.let { a -> val t = o.optLong("t"); val l = (0 until minOf(a.length(), RelayPolicy.LECTURAS_MAX)).map { a.optString(it) }.filter { it.isNotEmpty() && it.length < 200 }
@@ -867,9 +867,9 @@ class NetBg(
         val r = openReq(me, ev.optString("content")) ?: return
         keepForApp(ev.toString())
         if (ts < reqSince) return
-        if (known.containsKey(r.from) || contacts.any { it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
+        if (known.containsKey(r.from) || contacts.any { !it.gm && it.nx == r.from }) { log("Solicitud de ${r.from}: ya es contacto: sin aviso"); return }
         val mine = r.kind == "acc" && reqOut.contains(r.from)
-        val all = HashMap<String, String>(known); contacts.forEach { if (!all.containsKey(it.nx)) all[it.nx] = it.name }
+        val all = HashMap<String, String>(known); contacts.forEach { if (!it.gm && !all.containsKey(it.nx)) all[it.nx] = it.name }
         onRequest(Req(r.from, r.name, if (mine) "acc" else "req", if (mine) "" else ReqNotifyPolicy.twinOf(r.name, r.from, all)))
     }
 

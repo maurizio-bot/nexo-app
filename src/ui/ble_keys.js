@@ -336,7 +336,7 @@ export const BLE_KEY_METHODS = {
     if (!nx || !pk || !/^nx[0-9a-z]{8}$/.test(nx)) return true;
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (!c) return true;
+    if (!c) { var mb = this.miembroDe(nx); return !mb || mb.publicKey === pk; } // F-84: la clave de un miembro sale de su NEXO ID: otra no es suya
     if (c.publicKey === pk) {
       // H3 (07-11): la MISMA clave llega AHORA directa del propio contacto (kx directo o un mensaje suyo que descifra) → la
       // clave «de oídas» (que llegó en una tarjeta/grupo) queda CONFIRMADA: se quita el aviso «sin verificar». Un puente no
@@ -389,6 +389,9 @@ export const BLE_KEY_METHODS = {
   _checkSender(nexoId, key, proto) {
     var nx = _normId(nexoId);
     var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    var mb = c ? null : this.miembroDe(nx); // F-84
+    if (mb && mb.publicKey !== key) { console.warn('[E2E] Mensaje de ' + nx + ' (miembro de un grupo) con una clave que no es la suya: descartado'); return 'drop'; } // i18n-ok: registro
+    if (mb) { if (proto !== 2) return 'drop'; this._markProto2(nx, key); return 'ok'; }
     if (proto !== 2 && !e2eAllowsE1(c)) { console.warn('[E2E] Mensaje de ' + nx + ' con protocolo 1 descartado (ya usa el 2)'); return 'drop'; }
     if (this._noteSenderKey(nx, key) === false) return 'hold';
     if (proto === 2) this._markProto2(nx, key);
@@ -414,7 +417,7 @@ export const BLE_KEY_METHODS = {
 
   _sealKeyFor(nexoId) {
     var nx = _normId(nexoId);
-    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || this.miembroDe(nx);
     return (c && c.ss && c.publicKey) ? c.publicKey : null; // 5A
   },
 
@@ -561,10 +564,11 @@ export const BLE_KEY_METHODS = {
     var nx = _normId(nexoId);
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    var mb = c ? null : this.miembroDe(nx); if (mb) c = mb; // F-84
     if (!c || !key || c.publicKey !== key || c.proto === 2) return;
     c.proto = 2;
     c.proto2At = Date.now();
-    _saveBLEContacts(contacts);
+    if (mb) this.groups._save(); else _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
     // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
     var ea = this._e1Ask && this._e1Ask.get(nx); if (ea) { if (ea.timer) clearTimeout(ea.timer); this._e1Ask.delete(nx); } // (a) 15-12
@@ -576,7 +580,7 @@ export const BLE_KEY_METHODS = {
   _kxWaitOf(nexoId) {
     var nx = _normId(nexoId), w = nx && this._kxWait && this._kxWait.get(nx);
     if (!w) return null;
-    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    var c = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; }) || this.miembroDe(nx);
     if (!c || (c.addedAt && c.addedAt > w.at)) { if (w.timer) clearTimeout(w.timer); this._kxWait.delete(nx); return null; }
     return Date.now() < w.until ? w : null;
   },
@@ -653,9 +657,10 @@ export const BLE_KEY_METHODS = {
     if (!b || typeof b !== 'object' || !/^nx[0-9a-z]{8}$/.test(nx)) return Promise.resolve(false);
     var contacts = _getBLEContacts();
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
+    if (!c) c = this.miembroDe(nx); // F-84
     if (!c || !c.publicKey) return Promise.resolve(false);
     if (b.ik !== c.publicKey) {
-      if (c.pendingKey && b.ik === c.pendingKey) { c.pendingBundle = b; _saveBLEContacts(contacts); }
+      if (!c.miembro && c.pendingKey && b.ik === c.pendingKey) { c.pendingBundle = b; _saveBLEContacts(contacts); }
       return Promise.resolve(false);
     }
     return ratchetNotePeerBundle(nx, b).then(function(ok) {

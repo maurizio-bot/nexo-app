@@ -506,17 +506,25 @@ export const BLE_RECEIVE_METHODS = {
         // sin clave, la solicitud de cerca no se la ponía: nada de lo que se escribían salía («Sin clave pública… queda pendiente»).
         if (!isControl && senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId)) {
           var snx = _normId(senderUUID);
+          // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
+          var adm = messageId && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
+          if (adm && typeof adm.then === 'function') {
+            adm.then(function(si) { if (si) self._handlePayload(data); else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
+            return;
+          }
+          if (adm !== true) {
           if (!data.e2eSenderKey) { console.warn('[BLE_RECV] Mensaje sin cifrar de ' + snx + ' (no es contacto): descartado' + (messageId ? '' : ' (sin id, ' + String(content || '').length + ' car.)')); return; }
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
           if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null);
           return;
+          }
         }
         if (senderUUID && senderName && senderName !== '') {
           // 12-12 (revisora): aquí solo llega un NO contacto con un paquete de CONTROL (lo demás va a Solicitudes arriba); antes lo
           // agregaba solo, saltándose la bandeja (7A). Nadie se agrega por un paquete de control.
           if (!_isBLEContact(senderUUID)) {
-            console.log('[BLE_RECV] Control de ' + _normId(senderUUID) + ', que no es contacto: no se agrega');
+            if (isControl) console.log('[BLE_RECV] Control de ' + _normId(senderUUID) + ', que no es contacto: no se agrega');
           } else {
             var contacts2 = _getBLEContacts();
             var idx2 = contacts2.findIndex(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(senderUUID); });
