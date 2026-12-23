@@ -1,6 +1,6 @@
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
 import { _isBLEContact } from './ble_helpers.js';
-import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
+import { _LOCALES, _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { pideGrupos, claveEspera } from './groups.js'; // F-23b
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
@@ -398,6 +398,7 @@ export const ackResume = {
         if (r[0].dup && !rxFallo(fileId, self.ble, from)) { if (_isBLEContact(_normId(from)) || /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) rxTrasGuardar(self.ble, fileId, done, from); else rxSiLoTengo(self.ble, from, fileId, done); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
+        delete dm.caption; delete dm.rp; _LOCALES.forEach(function(k) { delete dm[k]; }); // el comentario y la cita, solo sellados (abajo); lo de cada teléfono no viene de fuera
         // 4A (23-11): comentario y «ver una vez» sellados (lo de la cabecera en claro, si lo hubiera, se ignora)
         if (r[3]) { try { var xo = JSON.parse(r[3]); _xmApply(dm, xo.xm); dm.caption = (typeof xo.cp === 'string' && xo.cp) ? xo.cp.substring(0, 1000) : undefined; dm.once = xo.o1 === 1; if (xo.rp && typeof xo.rp === 'object' && typeof xo.rp.id === 'string' && xo.rp.id && xo.rp.id.length <= 120) dm.rp = { id: xo.rp.id, a: String(xo.rp.a || '').substring(0, 40), s: String(xo.rp.s || '').substring(0, 200), k: String(xo.rp.k || '').substring(0, 20) }; } catch (e) {} }
         else if (dm.xs) dm.once = true; // no se pudo abrir: por si era «ver una vez», se trata como tal (nunca al revés)
