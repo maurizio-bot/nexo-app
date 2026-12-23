@@ -202,8 +202,10 @@ export class FenixAviso {
   }
   // Entró su registro: los «No fue él» que esperaban se miran otra vez
   async trasRegistro(nx) {
-    var c0 = this._contact(nx), r0 = this._rosDe(nx);
-    if (c0 && r0) { this.d.rosAntes = this.d.rosAntes || {}; this.d.rosAntes[nx] = { ik: c0.publicKey, ros: r0 }; await this._save(); } // antes de que esa llave pueda cambiar lo que le guardo
+    // La lista con la que le diré que no a esa llave si hace falta: la que firmó la llave de ANTES, nunca una que pudo dejar quien entró
+    var c0 = this._contact(nx), prev = c0 && c0.fe && c0.fe.prevIk, ra = this.d.rosAntes = this.d.rosAntes || {}, cand = [this._rosDe(nx), ra[nx] && ra[nx].ros], r0 = null;
+    for (var ci = 0; prev && !r0 && ci < cand.length; ci++) if (cand[ci] && (await _verify(prev, cand[ci].sig, fxRosBody(cand[ci])))) r0 = cand[ci];
+    if (r0) { ra[nx] = { ik: c0.publicKey, ros: r0 }; await this._save(); }
     await this._finRev(nx);
     var l = this.d.vpend[nx] || [];
     if (!l.length) return;
@@ -381,6 +383,18 @@ export class FenixAviso {
     return (await this._apply(v)) ? 'applied' : 'dup';
   }
 
+  // Antes de poner la llave de un registro bueno (fenix_entorno._onRecord): ¿la rechaza un «no» que esperaba por él? Entonces no entra: ni un
+  // mensaje sale para ella. (Lo llama la cola del Entorno: aquí no se espera a nada que pase por esa cola)
+  frenaEnEspera(nx, p) {
+    var r = this.d.rev[nx], s = this.d.seen[nx], self = this, l = this.d.vpend[nx] || [];
+    if (!r || !r.de || !s || s.ik !== p.ik) return false;
+    var v = l.find(function(x) { return x.rd === s.rd && r.de[_nid(x.by)] && !self._yaNoFrena(nx, _nid(x.by), x.rd, p); });
+    if (!v) return false;
+    this.d.vpend[nx] = l.filter(function(x) { return x !== v; });
+    r.ik = (r.ik || []).concat(p.ik).slice(-10);
+    setTimeout(function() { self._apply(v).catch(function() {}); }, 0);
+    return true;
+  }
   // Un «no» que espera (su aviso o su registro): uno por guardián (el de otro no lo saca) y solo sus campos
   async _aEspera(o, v, now) {
     var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < VETO_MAX_MS; });
@@ -397,11 +411,13 @@ export class FenixAviso {
   }
   // SEG-M2: un guardián malo no deja fuera al dueño para siempre. Su primer «no» frena; si la cuenta vuelve otra vez y DESPUÉS de aquel «no» la
   // confirmaron 2 guardianes más en persona (o el teléfono de siempre, con su desbloqueo), otro «no» suyo ya no. El de otro guardián, sí.
-  _yaNoFrena(o, by, rd) {
+  // p: lo que prueba un registro que aún no se aplicó ({ ik, rank, cerca }); sin él, el aceptado
+  _yaNoFrena(o, by, rd, p) {
     var r = this.d.rev[o], antes = r && r.de && r.de[by], c = this._contact(o), fe = c && c.fe, s = this.d.seen[o];
-    if (!antes || r.rd.indexOf(rd) >= 0 || !s || s.rd !== rd || !fe || fe.st !== 'ok' || !fe.rec || fe.rec.nw.ik !== c.publicKey || s.ik !== c.publicKey) return false;
-    if (fe.rk === 1 && fe.ap && fe.ap.ts > antes) return true; // 1 = FE_RANK.lock
-    return Object.keys(fe.cerca || {}).filter(function(g) { return g !== by && fe.cerca[g] > antes; }).length >= 2;
+    if (!p && fe && fe.st === 'ok' && fe.rec && fe.rec.nw.ik === c.publicKey) p = { ik: c.publicKey, rank: fe.rk, cerca: fe.cerca };
+    if (!antes || r.rd.indexOf(rd) >= 0 || !s || s.rd !== rd || !p || s.ik !== p.ik) return false;
+    if (p.rank === 1 && fe && fe.ap && fe.ap.ts > antes) return true; // 1 = FE_RANK.lock
+    return Object.keys(p.cerca || {}).filter(function(g) { return g !== by && p.cerca[g] > antes; }).length >= 2;
   }
   async _apply(v) {
     var o = _nid(v.o), r = this.d.rev[o] = this.d.rev[o] || { rd: [], at: 0 };
