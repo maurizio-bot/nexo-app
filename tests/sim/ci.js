@@ -348,6 +348,7 @@ const SCENARIOS = [
     nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_notificaciones_pedido: isTrue, errores: isEmpty } },
   { name: 'ID Bluetooth rotativo (no se ve el NEXO ID en el aire)', args: ['rid.js'], tag: 'RID', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Sin internet: busca por Bluetooth a los contactos sin nada pendiente (F-BTSINRED-a)', args: ['btsinred.js'], tag: 'BTSINRED', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-92 (B17, C38): el diagnóstico automático lleva siempre cierres, relés, almacén y medidas, y la sesión de ayer no pasa por reciente', args: ['diagcabe.js'], tag: 'DIAGCABE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-85 paso 1 y F-88: el diagnóstico mide por relé conexiones, cortes e identificaciones (app y nativo) y los cambios de red', args: ['medidared.js'], tag: 'MEDIDARED', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Wi-Fi conectado sin internet: los relés van por datos móviles y vuelven al Wi-Fi cuando Android avisa (F-86)', args: ['wifidatos.js'], tag: 'WIFIDATOS', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Wi-Fi conectado sin salida a internet: busca por Bluetooth igual que sin red (F-BTSINRED-b)', args: ['wifisinsalida.js'], tag: 'WIFISINSALIDA', checks: { resultado: (v) => v === 'OK' } },

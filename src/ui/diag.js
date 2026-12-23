@@ -104,7 +104,7 @@ function _diagSessionText(hourOnly) {
 
 // Ronda 2812 / 28-10 (pedido del dueño: «solo 30 minutos»): recorta un texto ya guardado (la sesión anterior) a la
 // ventana (DIAG_WINDOW_MS) mirando la hora al inicio de cada línea (HH:MM:SS). Las líneas sin hora (cabeceras) se mantienen.
-function _lastHourText(text) {
+export function _lastHourText(text) {
   if (!text) return text;
   var now = new Date();
   var nowSec = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
