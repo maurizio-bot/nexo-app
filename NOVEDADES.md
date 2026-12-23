@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
-- Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
+- En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
 </es-419>
 <it-IT>
-- In mezzo a tantissima gente con Nexbeat, il tuo telefono se ne accorge da solo e regola il segnale Bluetooth perché vi vediate meglio; quando esci, torna normale.
-- Quando il tuo telefono porta messaggi di altri, i testi passano prima di foto e file.
+- In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
 </it-IT>
 <en-US>
-- In a big crowd of Nexbeat users, your phone notices on its own and adjusts its Bluetooth signal so everyone can find each other better; when you leave, it goes back to normal.
-- When your phone carries messages for others, texts go before photos and files.
+- In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
 </en-US>
 <pt-BR>
-- No meio de muita gente com Nexbeat, seu celular percebe sozinho e ajusta o sinal de Bluetooth para que todos se vejam melhor; ao sair, volta ao normal.
-- Quando seu celular leva mensagens de outros, os textos passam antes das fotos e dos arquivos.
+- Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
 </pt-BR>
 <fr-FR>
-- Au milieu d'une foule avec Nexbeat, votre téléphone le remarque seul et règle son signal Bluetooth pour que chacun se voie mieux ; en sortant, il redevient normal.
-- Quand votre téléphone transporte des messages pour d'autres, les textes passent avant les photos et les fichiers.
+- Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3730 (23-12-2026)
+- Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
+- Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
 
 ### APK 3728 (23-12-2026)
 - Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio a los de otros.
