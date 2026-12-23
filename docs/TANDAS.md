@@ -7,7 +7,7 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 | 1 | F-75b + F-69 + F-70 (listas) y D-22 Navidad | F-80 |
 | 2 | F-79 | F-24 + F-21 (resto) |
 | 3 | F-78 + F-81 | F-23 + D-8b |
-| 4 | F-BTSINRED (a, b, c) | F-82 + F-18 (resto) |
+| 4 | F-BTSINRED (a, b, c) | F-84 (grupos, alta), luego F-82 + F-18 (resto) |
 | 5 | F-26 + F-31 | F-19 + F-10 + F-27 |
 | 6 | F-32 | F-35 |
 | 7 | F-ROTID2 + F-17b | F-1, F-2 y F-5 (comprobar) + F-7c |
