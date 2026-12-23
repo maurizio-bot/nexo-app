@@ -12,7 +12,7 @@ import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
 import { vaultEarlyTombstoned } from '../vault/vault_early_acts.js';
-import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js';
+import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; import { isRemoved } from './eliminados.js'; import { meEscribe, sinMi } from './sin_mi.js'; // F-90
 import { fxRevoked } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 // 01-12 (cuadre de transporte, diag_cuadre.js): por qué camino llegó (el prefijo del deviceId)
 function _rxVia(dev) { var d = String(dev || ''); return /^net:/.test(d) ? 'internet' : /^lan:/.test(d) ? 'wifi' : /^wd:/.test(d) ? 'wifi-direct' : d ? 'bluetooth' : '?'; }
@@ -495,7 +495,7 @@ export const BLE_RECEIVE_METHODS = {
         // de cuando lo escribió (va en el id, «msg» + hora; si no, la del sobre, que es la del reenvío). Se confirma (✓✓) para que pare.
         if (!isControl && senderUUID && messageId && json && msgWhileBlocked(_normId(senderUUID), messageId, json.ts) && !(!(ctrl && ctrl.payload && ctrl.payload.attachment) && isGroupWire(content))) {
           console.log('[BLOQUEO] ' + messageId + ' de ' + _normId(senderUUID) + ' es de cuando estaba bloqueado: descartado');
-          if (self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, data.viaRelay ? data.relayOrigin : null);
+          if (self.ackSystem && !isRemoved(senderUUID)) self.ackSystem.sendAck(deviceId, messageId, data.viaRelay ? data.relayOrigin : null); // F-90: a quien eliminé, sin ✓✓
           return;
         }
         // Decisión del dueño 23-11 (7A, auditoría C-N5): el PRIMER mensaje de alguien que no es contacto ya no lo agrega solo (con el
@@ -527,7 +527,7 @@ export const BLE_RECEIVE_METHODS = {
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
           var adm = messageId && !(ctrl && ctrl.payload && ctrl.payload.attachment) && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
-            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
+            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId, data.viaRelay ? null : deviceId); });
             return;
           }
           if (adm !== true) {
@@ -535,7 +535,7 @@ export const BLE_RECEIVE_METHODS = {
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
           if (self.groups && typeof self.groups.soloAviso === 'function' && self.groups.soloAviso(snx, content)) return; // F-84
-          if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null);
+          if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null, data.viaRelay ? null : deviceId);
           return;
           }
         }
@@ -572,6 +572,8 @@ export const BLE_RECEIVE_METHODS = {
           self.groups.whenLoaded(ajeno ? claveEspera(senderUUID, messageId, data.e2eSenderKey) : rxClave(senderUUID, messageId), otraVez);
           return;
         }
+        // F-90: me escribe 1 a 1: me tiene
+        if (!isControl && senderUUID && messageId && data.e2eOk === true && sinMi(senderUUID) && !isGroupWire(content) && !(self.groups && self.groups.deGrupo(content, messageId))) meEscribe(self, senderUUID, messageId);
         var ackTo = data.viaRelay ? data.relayOrigin : null;
         // Fase B (build 2969): PUNTERO a un archivo del buzón de relés (adjunto con payload 'ptr'): se baja, verifica y descifra
         // ANTES de guardar/mostrar/confirmar — el ✓✓ significa «el archivo YA está en este teléfono». Solo 1-a-1 (grupo/Jump: Fase C).

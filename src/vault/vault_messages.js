@@ -954,18 +954,18 @@ export async function vaultGetPendingMessages(contactNexoId) {
 // (1) marcas de «eliminar para mí» (y de los temporales que caducan): un id borrado a propósito cuenta como «lo tengo» al comparar
 //     los dos lados; si no, el otro lo vería faltar y lo volvería a mandar. Solo ids de mensajes de chat (msg…<13 cifras>), 1000 por chat.
 // (2) lo que la sincronía pidió entra con la hora de quien lo escribió (ble_sync.syncPlaceIncoming): en su lugar, no al final.
-var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^(?:msg_?|gm)(\d{13})/; // S3 (07-12): también los de grupo (gm…)
+export var TOMB_FILE = 'nexo_sync_tombs.json', TOMB_MAX = 1000, SYNC_ID_RE = /^(?:msg_?|gm)(\d{13})/; // S3 (07-12): también los de grupo (gm…)
 // A2 (07-12, mismo patrón): ANTES, si el archivo de marcas no se podía LEER se empezaba de cero ({}) y la siguiente marca lo guardaba
 // encima (las anteriores se perdían y la sincronía devolvía lo borrado). Ahora: lectura que falla = null; lo marcado entretanto queda
 // aparte (_tombsTmp) y se une al poder leerlo. Un archivo que no es JSON sí se rehace (está perdido).
 var _tombs = null, _tombsP = null, _tombsTmp = {};
-function _tombPut(t, cid, id) {
+export function _tombPut(t, cid, id) {
   var l = t[cid] || (t[cid] = []);
   if (l.indexOf(id) >= 0) return false;
   l.push(id); if (l.length > TOMB_MAX) l.splice(0, l.length - TOMB_MAX);
   return true;
 }
-function _tombsLoad() {
+export function _tombsLoad() {
   if (_tombs) return Promise.resolve(_tombs);
   if (!_tombsP) {
     var plugin = _nativePlugin();
@@ -980,7 +980,7 @@ function _tombsLoad() {
   }
   return _tombsP;
 }
-export function _tombAdd(cid, id, m) {
+function _tombAdd(cid, id, m) {
   if (!SYNC_ID_RE.test(String(id || ''))) return;
   // S3 (seguridad, 07-12): en un grupo la marca lleva también el autor («~» = yo), porque solo se compara lo que escribió cada uno de
   // los dos que sincronizan (group_sync.groupItems); sin autor no se sabría en qué comparación cuenta.

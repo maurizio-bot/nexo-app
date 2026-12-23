@@ -389,7 +389,7 @@ export const BLE_LINK_METHODS = {
       // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
       if (cur.publicKey && pk === cur.publicKey && info.sgK) {
         if (info.kind === 'req' && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
-        meTiene(self, nx, pk, info.ts);
+        meTiene(self, nx, pk, info.ts, info.kind === 'req');
         return;
       }
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud
@@ -483,12 +483,12 @@ export const BLE_LINK_METHODS = {
 
   // 7A (23-11): alguien que no es contacto me escribe: a Solicitudes («te escribió»), con el mismo freno anti-inundación, y su mensaje
   // queda retenido (en memoria: si la app se cierra antes de aceptar, el otro lo vuelve a mandar porque no recibió ✓✓)
-  _msgRequest(nx, name, pk, release, msgId) {
+  _msgRequest(nx, name, pk, release, msgId, dev) {
     var self = this;
     if (typeof pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(pk)) return;
     // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
-    if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId); }); return; }
-    if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, self._resolveDeviceIdForNexoId(nx), true); return; } // i18n-ok: registro
+    if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId, dev); }); return; }
+    if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, dev, true); return; } // i18n-ok: registro
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }

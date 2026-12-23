@@ -9,25 +9,34 @@
  * En la ficha del contacto: sinMi (cuándo dejó de tenerme), conMi (última prueba de que me tiene), sinMiReq (cuándo le pedí agregarme).
  */
 import { t } from './i18n.js';
-import { _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
+import { nexoIdMatchesPk, _getBLEContacts, _normId, _safeDispatchEvent, _saveBLEContacts } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { ratchetResetPeer } from '../vault/e2e_ratchet.js';
-import { removedPending, removedSent } from './eliminados.js';
+import { removedKey, removedMudo, removedPending, removedSent } from './eliminados.js';
 import { myProfile, maskPhone, maskEmail } from './profile_data.js';
 
-var REQ_AGAIN_MS = 24 * 3600000, TELL_EVERY_MS = 3600000;
+var REQ_AGAIN_MS = 24 * 3600000, TELL_MIN_MS = 5000, TELL_MAX_MS = 3600000;
 var _told = new Map(), _going = new Set();
 
 function _c(all, nx) { return all.find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; }) || null; }
 export function sinMi(nexoId) { var c = _c(_getBLEContacts() || [], _normId(nexoId)); return !!(c && c.sinMi); }
 
 // ---------- quien elimina: decírselo ----------
-// dev: su enlace de cerca, si lo hay (al eliminarlo su dirección deja de constar). otra: volvió a escribir (como mucho una vez por hora)
+// dev: su enlace de cerca, si lo hay (al eliminarlo su dirección deja de constar). otra: volvió a escribir
 export function avisaFuera(ble, nexoId, pk, dev, otra) {
   var nx = _normId(nexoId);
-  if (!ble || !pk || isBlocked(nx)) return;
-  if (otra && Date.now() - (_told.get(nx) || 0) < TELL_EVERY_MS) return;
-  _told.set(nx, Date.now());
+  if (!ble || !pk || isBlocked(nx) || removedMudo(nx)) return;
+  if (removedKey(nx) !== pk) { // otra clave que la que tenía suya (o de antes de guardarla): solo si su NEXO ID sale de ella
+    if (!removedKey(nx)) Promise.resolve(nexoIdMatchesPk(nx, pk)).then(function(ok) { if (ok) _avisa(ble, nx, pk, dev, otra); }).catch(function() {});
+    return;
+  }
+  _avisa(ble, nx, pk, dev, otra);
+}
+function _avisa(ble, nx, pk, dev, otra) {
+  // si vuelve a escribir es que no lo sabe (de cerca, «salió» no prueba que llegara): 5 s, 20 s, 80 s… hasta una vez por hora
+  var u = (otra && _told.get(nx)) || { n: 0, at: 0 }, now = Date.now();
+  if (otra && now - u.at < Math.min(TELL_MAX_MS, TELL_MIN_MS * Math.pow(4, u.n - 1))) return;
+  u.n++; u.at = now; _told.set(nx, u);
   if (dev && typeof ble._sendNear === 'function') Promise.resolve(ble._sendNear(nx, 'gone', dev)).catch(function() {});
   _porNet(ble, nx, pk);
 }
@@ -52,18 +61,26 @@ export function llegaFuera(nexoId, pk, ts) {
   return true;
 }
 // Prueba firmada de que (otra vez) me tiene: vuelve la caja y sale lo pendiente
-export function meTiene(ble, nexoId, pk, ts) {
+// pide: es una solicitud suya: ya no me tenía, así que tampoco su sesión conmigo (aunque su aviso no haya llegado)
+export function meTiene(ble, nexoId, pk, ts, pide) {
   var nx = _normId(nexoId), all = _getBLEContacts() || [], c = _c(all, nx); ts = Number(ts) || 0;
   if (!c || c.publicKey !== pk || !(ts > (c.sinMi || 0)) || !(ts > (c.conMi || 0))) return;
   var estaba = !!c.sinMi, at = c.sinMiAt || 0;
   c.conMi = ts; delete c.sinMi; delete c.sinMiAt; delete c.sinMiReq;
   _saveBLEContacts(all);
+  // al eliminarme borró su sesión conmigo: la mía de antes ya no la puede leer (ni mis ✓✓); se empieza una nueva. Con un grupo común la guardó
+  var gs = ble && ble.groups, comun = !!(gs && typeof gs._comparte === 'function' && gs._comparte(nx)), antes = pide ? Date.now() : at;
+  var ses = antes && !comun ? ratchetResetPeer(nx, pk, antes).catch(function() {}) : Promise.resolve();
   if (!estaba) return;
-  // al eliminarme borró su sesión conmigo: la mía de antes ya no la puede leer (ni mis ✓✓); se empieza una nueva
-  var ses = at ? ratchetResetPeer(nx, pk, at).catch(function() {}) : Promise.resolve();
   if (ble && typeof ble._reqStore === 'function') ble._reqSave('nexo_req_out', ble._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; }));
   _safeDispatchEvent('nexo:sinmi', { nexoId: nx });
   ses.then(function() { if (ble && typeof ble._avisar === 'function') ble._avisar(nx, 'agregado_otra_vez'); });
+}
+
+// Un mensaje suyo de 1 a 1, ya abierto con su clave y escrito después: también lo prueba (p. ej. me agregó desde una tarjeta)
+export function meEscribe(ble, nexoId, msgId) {
+  var c = _c(_getBLEContacts() || [], _normId(nexoId)), m = /^msg_?(1\d{12})/.exec(String(msgId || ''));
+  if (c && m) meTiene(ble, nexoId, c.publicKey, Number(m[1]));
 }
 
 // «Agregar» desde el chat: su solicitud de siempre, por internet y de cerca. Se cumple si salió por alguno

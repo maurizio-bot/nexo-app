@@ -422,7 +422,7 @@ export const BLE_SEND_METHODS = {
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
         // F-90: no me tiene agregado: lo de 1 a 1 no le entraría; queda pendiente y sale al volver a tenernos
-        if (sinMi(uuid) && !isGroupWire(content)) { var sm = new Error('Falta que me agregue'); sm.code = 'PEER_ABSENT'; reject(sm); return; } // i18n-ok: error interno
+        if (sinMi(uuid) && !isGroupWire(content) && !(self.groups && self.groups.deGrupo(content, messageId))) { var sm = new Error('Falta que me agregue'); sm.code = 'PEER_ABSENT'; reject(sm); return; } // i18n-ok: error interno
         // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo
         if (self.miembroDe(uuid) && !self.groups.deGrupo(content, messageId)) { var me84 = new Error('No es contacto: solo le sale lo del grupo'); me84.code = 'PEER_ABSENT'; reject(me84); return; } // i18n-ok: error interno
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)

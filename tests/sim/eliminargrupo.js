@@ -105,8 +105,7 @@ const enGrupo = async (p, gid, t) => (await msgsOf(p, gid)).some((m) => !m.delet
   const mb = (await msgsOf(B, gid)).find((m) => m._own && /del grupo, de B/.test(String(m.content)));
   const el = B.win.document.querySelector('.message[data-msg-id="' + mb.msgId + '"]');
   if (el) el.dispatchEvent(new B.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true })); await sleep(400);
-  const op = (re) => Array.from(B.win.document.querySelectorAll('button')).filter((b) => re.test(b.textContent.trim())).pop();
-  click(B.win, op(/^Eliminar$/)); await sleep(400); r.H2_menu = !!op(/para todos/i); click(B.win, op(/para todos/i)); await sleep(400);
+  click(B.win, B.win.document.querySelector('.mm-del-all')); await sleep(400);
   r.H2_borrado_s = await waitFor(async () => !(await enGrupo(A, gid, 'del grupo, de B')), 40000);
   r.H2_ok = r.H2_barra_s !== null && r.H2_borrado_s !== null;
 

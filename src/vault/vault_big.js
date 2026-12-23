@@ -185,7 +185,7 @@ export function vaultBigxBorra(id, mio) { var b = String(id || ''); return /^(ms
 // Sesión nueva con ese contacto (o ya no lo es): lo sellado para él con la de antes no lo podría abrir
 export function vaultBigxOutDropDe(nx) { var c = _normId(nx); return c ? _bigxTira(function(k, r) { return _normId(r && r.cid) === c; }, false) : Promise.resolve(0); }
 // F-90: contacto eliminado: fuera lo que iba a medias en los dos sentidos
-export function vaultBigxOlvida(nx) { var c = _normId(nx); return c ? _bigxTira(function(k, r) { return _normId(r && (r.cid || r.from)) === c; }, true) : Promise.resolve(0); }
+export function vaultBigxOlvida(nx, sigue) { var c = _normId(nx); return c ? _bigxTira(function(k, r) { return _normId(r && (r.cid || r.from)) === c && !(sigue && sigue(k)); }, true) : Promise.resolve(0); }
 // Recepción: copia del índice (para rehacer lo recibido al arrancar) y alta de un bloque completo.
 export function vaultBigxInIndex() { return vaultBigxInit().then(function() { return Object.assign({}, _bigx.inn || {}); }); }
 export function vaultBigxInPutBlock(id, k, chunks, info) {

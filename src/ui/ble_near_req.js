@@ -222,7 +222,7 @@ export const BLE_NEARREQ_METHODS = {
     var mapped = self._macToNexoId && self._macToNexoId.get(_normMac(deviceId));
     if (mapped && _normId(mapped) !== nx) { console.warn('[ADD] Solicitud de cerca que dice ser de ' + nx + ' por la conexión de ' + _normId(mapped) + ': descartada'); return; } // i18n-ok: registro
     if (p.k === 'req' && proof && typeof p.nn === 'string' && p.nn.length <= 40) { self._nearReqNn = self._nearReqNn || {}; self._nearReqNn[nx] = p.nn; }
-    if (proof) meTiene(self, nx, pk, p.ts); // F-90
+    if (proof) meTiene(self, nx, pk, p.ts, p.k === 'req'); // F-90
     var name = typeof p.nm === 'string' ? p.nm.trim().substring(0, 40) : '';
     var known = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     // 08-12 (APK 3246 en rojo, ridsecreto.js): un contacto que quedó SIN clave (ver ble_receive.js, «sin id») no la recibía nunca por aquí

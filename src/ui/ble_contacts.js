@@ -2,7 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
-import { noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
+import { borraLoSuyo, noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
@@ -204,10 +204,11 @@ export const BLE_CONTACT_METHODS = {
       var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
       // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
       if (!(o && o.unido)) {
-        var pkF = fuera && fuera.publicKey && !isBlocked(deviceUUID) ? fuera.publicKey : ''; // a un bloqueado, nada: ni ahora ni al desbloquearlo
-        noteRemoved(deviceUUID, pkF); olvidaPins(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
-        if (fuera && fuera.publicKey && !sigue) ratchetForget(deviceUUID, fuera.publicKey).catch(function() {}); // (en un grupo común, su sesión sigue haciendo falta)
-        finB = finB.then(function() { return typeof window.vaultOlvidaChat === 'function' ? window.vaultOlvidaChat(deviceUUID) : null; }).catch(function(eO) { console.warn('[ADD] Al borrar su conversación: ' + ((eO && eO.message) || eO)); }); // i18n-ok: registro
+        var pkF = (fuera && fuera.publicKey) || '', bloq = isBlocked(deviceUUID); // a un bloqueado, nada: ni ahora ni al desbloquearlo
+        noteRemoved(deviceUUID, pkF, bloq); olvidaPins(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
+        // (en un grupo común, o sin saber aún mis grupos, su sesión sigue haciendo falta)
+        if (pkF && !(gsK && (gsK.loaded === false || (typeof gsK._comparte === 'function' && gsK._comparte(_normId(deviceUUID)))))) ratchetForget(deviceUUID, pkF).catch(function() {});
+        finB = finB.then(function() { return borraLoSuyo(deviceUUID); });
         var pn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
         if (pn && typeof pn.clearChatNotification === 'function') Promise.resolve(pn.clearChatNotification({ chatId: _normId(deviceUUID) })).catch(function() {});
       }
