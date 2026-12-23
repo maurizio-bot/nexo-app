@@ -386,8 +386,8 @@ export const ackResume = {
       // esperarlo no se abría y se perdía, con la ✓✓ ya dada
       self._whenMyNx().then(function() { return Promise.all([
         e2eOpenToB64(from, data, self._inAd(from, fileId)),
-        e2eAnyEncrypted(dm.thumb) ? e2eOpenToB64(from, dm.thumb, self._inAd(from, fileId + '#t')).then(function(t) { return t.b64; }, function() { return null; }) : dm.thumb,
-        e2eAnyEncrypted(dm.name) ? e2eOpenText(from, dm.name, self._inAd(from, fileId + '#n')).then(function(t) { return t.text; }, function() { return null; }) : dm.name,
+        e2eAnyEncrypted(dm.thumb) ? e2eOpenToB64(from, dm.thumb, self._inAd(from, fileId + '#t')).then(function(t) { return t.b64; }, function() { return null; }) : null, // la miniatura y el nombre, solo cifrados (como los manda _sealFile)
+        e2eAnyEncrypted(dm.name) ? e2eOpenText(from, dm.name, self._inAd(from, fileId + '#n')).then(function(t) { return t.text; }, function() { return null; }) : null,
         e2eAnyEncrypted(dm.xs) ? e2eOpenText(from, dm.xs, self._inAd(from, fileId + '#x')).then(function(t) { return t.text; }, function() { return null; }) : null
       ]); }).then(function(r) {
         var bk = _blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || '')));

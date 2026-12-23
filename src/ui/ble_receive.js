@@ -288,8 +288,9 @@ export const BLE_RECEIVE_METHODS = {
         if (v === 'drop') return null;
         if (p.ss && v === 'ok') self._noteSealPeer(sender); // v6.11.1: lo dice dentro de un mensaje que descifra bien
         if (p.nt && v === 'ok') self._noteNetPeer(sender);  // v6.13.0: idem, internet por relés
-        p.payload.text = r.text;
-        p.payload.e2e = true; // (para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire)
+        // Del sobre se queda solo lo que hace falta; el contenido (adjuntos incluidos) es el de dentro del cifrado y el id, el suyo.
+        // `e2e` es para quien lo lea después; la marca que vale es out.e2eOk, que no viaja por el aire
+        p = { v: 1, type: 'chat', from: p.from, to: p.to, hp: p.hp, ts: p.ts, seq: p.seq, msgId: p.msgId, payload: { text: r.text, e2e: true, senderNexoId: p.payload.senderNexoId, senderName: p.payload.senderName } };
         // Auditoría 23-11 (G-F1): el mensaje es de quien lo cifró (la clave comprobada arriba es la de `sender`), no de quien diga
         // `payload.senderNexoId`: un contacto con su propia sesión ponía ahí el NEXO ID de OTRO y el mensaje se guardaba en el chat
         // de ese otro, a su nombre (y en grupos saltaba «solo admins escriben» y editaba/eliminaba lo ajeno). Se descarta.
