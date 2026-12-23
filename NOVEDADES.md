@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
-- Más seguridad en llamadas y al agregar contactos.
+- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
 </es-419>
 <it-IT>
-- Aprendo l'app, l'anello sulla foto di ogni contatto dice come raggiungerlo adesso: blu con Bluetooth, ciano con Wi-Fi o internet, grigio senza connessione.
-- Più sicurezza nelle chiamate e quando aggiungi contatti.
+- Recuperare il tuo account è più sicuro: il tuo guardiano scrive il codice del tuo telefono nuovo e per 30 giorni può avvisare se non sei stato tu.
 </it-IT>
 <en-US>
-- When you open the app, the ring on each contact's photo shows how to reach them now: blue for Bluetooth, cyan for Wi-Fi or internet, gray for no connection.
-- More security in calls and when adding contacts.
+- Recovering your account is safer: your guardian types the code from your new phone, and for 30 days can report that it wasn't you.
 </en-US>
 <pt-BR>
-- Ao abrir o app, o anel na foto de cada contato mostra como falar com ele agora: azul por Bluetooth, ciano por Wi-Fi ou internet, cinza sem conexão.
-- Mais segurança nas chamadas e ao adicionar contatos.
+- Recuperar sua conta está mais seguro: seu guardião digita o código do seu celular novo e, por 30 dias, pode avisar se não foi você.
 </pt-BR>
 <fr-FR>
-- À l'ouverture de l'app, l'anneau sur la photo de chaque contact indique comment le joindre maintenant : bleu en Bluetooth, cyan en Wi-Fi ou internet, gris sans connexion.
-- Plus de sécurité dans les appels et lors de l'ajout de contacts.
+- Récupérer votre compte est plus sûr : votre gardien écrit le code de votre nouveau téléphone et peut, pendant 30 jours, signaler que ce n'était pas vous.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3720 (23-12-2026)
+- Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
+- Más seguridad en llamadas y al agregar contactos.
 
 ### APK 3716 (23-12-2026)
 - En un Wi-Fi sin internet, los mensajes siguen llegando y saliendo por tus datos móviles; al volver el internet, la app regresa al Wi-Fi.
