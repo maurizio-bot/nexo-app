@@ -16,8 +16,23 @@ import { vaultSyncTombs } from '../vault/vault_manager.js';
 var _sendTextTo = null, _avisa = null;
 export function miosUse(envia, avisa) { _sendTextTo = envia; _avisa = avisa; }
 
-var PIDE_MAX = 50, PIDE_GAP_MS = 10 * 60000, DA_GAP_MS = 5 * 60000, TXT_MAX = 100 * 1024, PARTE = 200 * 1024, NX_RE = /^nx[0-9a-z]{8}$/, ID_RE = /^msg_?(\d{13})/;
-var _pedido = new Map(), _dado = new Map(); // nx|huella → cuándo (en memoria, con tope)
+var PIDE_MAX = 50, PIDE_GAP_MS = 10 * 60000, PIDE_CAP_MS = 24 * 3600000, NO_MS = 30 * 86400000, PED_KEY = 'nexo_mios_pedido', PED_MAX = 1000, DA_GAP_MS = 5 * 60000, TXT_MAX = 100 * 1024, PARTE = 200 * 1024, NX_RE = /^nx[0-9a-z]{8}$/, ID_RE = /^msg_?(\d{13})/;
+var _pedido = null, _dado = new Map(); // nx|huella → { at, w } de lo pedido (en el teléfono, sin nada del contenido) · → cuándo se devolvió (en memoria)
+
+// Lo pedido espera 10 min, 20, 40… hasta 24 h antes de pedirse otra vez; lo que vino y no coincide, 30 días (un texto editado que el otro no
+// llegó a cambiar volvería igual cada vez). Se guarda: al reiniciar la app no se empieza de nuevo.
+function _ped() {
+  if (_pedido) return _pedido;
+  _pedido = new Map();
+  try { (JSON.parse(window.localStorage.getItem(PED_KEY) || '[]') || []).forEach(function(x) { if (Array.isArray(x) && typeof x[0] === 'string' && x[1] > 0 && x[2] > 0) _pedido.set(x[0], { at: Number(x[1]), w: Math.min(Number(x[2]), NO_MS) }); }); } catch (e) {}
+  return _pedido;
+}
+function _pedGuarda() {
+  var out = []; while (_pedido.size > PED_MAX) _pedido.delete(_pedido.keys().next().value);
+  _pedido.forEach(function(p, k) { out.push([k, p.at, p.w]); });
+  try { window.localStorage.setItem(PED_KEY, JSON.stringify(out)); } catch (e) {}
+}
+function _pedPon(k, now, w) { _ped().delete(k); _pedido.set(k, { at: now, w: w }); }
 
 function _toca(map, k, gap, now) {
   if (now - (map.get(k) || 0) < gap) return false;
@@ -32,17 +47,18 @@ export function miosAnota(nx, items, isAtt) {
 }
 /** Tras comparar: de lo que el otro tiene y yo no, pide lo que es mío. */
 export function miosPide(ack, deviceId, nx, sess, S, dayList, theirs) {
+  if (S.raw && S.raw._nxPend) return Promise.resolve(0); // el chat no se pudo leer ahora: nada está «perdido»
   var tengo = {}, faltan = [];
   (S.items || []).forEach(function(x) { tengo[x.fp] = 1; });
   (S.raw || []).forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id) tengo[syncFp(id)] = 1; });
   dayList.forEach(function(d) { (theirs[d] || []).forEach(function(fp) { if (typeof fp === 'string' && !tengo[fp]) faltan.push(fp); }); });
   if (!faltan.length) return Promise.resolve(0);
   return miosPerdidos(nx, faltan).then(function(l) {
-    var now = Date.now(), q = l.filter(function(fp) { return now - (_pedido.get(nx + '|' + fp) || 0) >= PIDE_GAP_MS; }).slice(0, PIDE_MAX);
+    var now = Date.now(), q = l.filter(function(fp) { var p = _ped().get(nx + '|' + fp); return !p || now - p.at >= p.w || p.at > now + 60000; }).slice(0, PIDE_MAX);
     if (!q.length) return 0;
     console.log('[SYNC] ' + nx + ': perdí ' + l.length + ' texto(s) míos que él sí tiene: le pido ' + q.length); // i18n-ok: registro
     return ack._syncSend(deviceId, nx, sess, 'q', sess.role === 'A' ? 0 : 1, { q: q }).then(function(ok) {
-      if (ok) q.forEach(function(fp) { _toca(_pedido, nx + '|' + fp, 0, now); });
+      if (ok) { q.forEach(function(fp) { var k = nx + '|' + fp, p = _ped().get(k); _pedPon(k, now, p ? Math.min(p.w * 2, PIDE_CAP_MS) : PIDE_GAP_MS); }); _pedGuarda(); }
       return ok ? q.length : 0;
     });
   });
@@ -85,11 +101,12 @@ export function miosLlega(from, act) {
       if (dsp && ts >= dsp.ts && now - ts >= dsp.ttl) return; // temporal vencido
       tengo[id] = 1;
       p = p.then(function() { return miosEsMio(nx, syncFp(id), id, o.c); }).then(function(ok) {
-        if (!ok) { no++; return; }
-        return window.vaultAppendMessage(nx, { msgId: id, messageId: id, contactNexoId: nx, content: o.c, _own: true, status: 'delivered', timestamp: ts, seq: 0 }).then(function(g) { if (g) n++; });
-      });
+        if (!ok) { no++; _pedPon(nx + '|' + syncFp(id), now, NO_MS); return; }
+        return window.vaultAppendMessage(nx, { msgId: id, messageId: id, contactNexoId: nx, content: o.c, _own: true, status: 'delivered', timestamp: ts, seq: 0, recuperado: 1 }).then(function(g) { if (g) n++; });
+      }).catch(function(e) { console.warn('[SYNC] ' + nx + ': ' + id + ' recuperado, sin guardar: ' + (e && e.message)); }); // i18n-ok: registro
     });
     return p.then(function() {
+      if (no) _pedGuarda();
       if (no) console.warn('[SYNC] ' + nx + ': ' + no + ' texto(s) que dice que son míos no coinciden con lo que escribí: descartados'); // i18n-ok: registro
       if (!n) return 0;
       console.log('[SYNC] ' + nx + ': recuperé ' + n + ' mensaje(s) míos que había perdido (él los tenía)'); // i18n-ok: registro

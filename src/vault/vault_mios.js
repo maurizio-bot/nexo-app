@@ -5,7 +5,7 @@
 import { _nativePlugin, _safeNativeCall, _normId } from './vault_shared.js';
 import { syncFp } from '../core/sync_fp.js';
 
-var MIOS_MAX = 2000, SAVE_MS = 3000, NX_RE = /^nx[0-9a-z]{8}$/, REG_RE = /^[0-9a-f]{8}[A-Za-z0-9_-]{16}$/;
+var MIOS_MAX = 2000, TOPE = 4000, SAVE_MS = 3000, REINTENTO_MS = 5000, NX_RE = /^nx[0-9a-z]{8}$/, REG_RE = /^[0-9a-f]{8}[A-Za-z0-9_-]{16}$/;
 var _L = new Map();     // nx → { m: Map(fp → huella) | null (sin leer), p: promesa de lectura, fuera: fps borrados antes de poder leerlo, ed: Map(fp → editTs), t }
 var _fila = new Map();  // nx → apuntes en fila
 
@@ -27,18 +27,24 @@ function _carga(nx) {
   }
   return e.p;
 }
-function _guarda(nx) {
+function _guarda(nx, ms) {
   var e = _st(nx);
   if (e.t) return;
-  e.t = setTimeout(function() {
-    e.t = null;
-    var pl = _nativePlugin(), out = [];
-    if (!pl || !e.m) return;
-    while (e.m.size > MIOS_MAX) e.m.delete(e.m.keys().next().value);
-    e.m.forEach(function(h, fp) { out.push(fp + h); });
-    _safeNativeCall(pl, 'saveToFile', { filename: _file(nx), content: JSON.stringify({ v: 1, h: out }) }).catch(function() {});
-  }, SAVE_MS);
+  e.t = setTimeout(function() { _vuelca(nx); }, ms || SAVE_MS);
 }
+function _vuelca(nx) {
+  var e = _st(nx), pl = _nativePlugin(), out = [];
+  if (e.t) { clearTimeout(e.t); e.t = null; }
+  if (!pl || !e.m) return;
+  while (e.m.size > TOPE) e.m.delete(e.m.keys().next().value);
+  e.m.forEach(function(h, fp) { out.push(fp + h); });
+  _safeNativeCall(pl, 'saveToFile', { filename: _file(nx), content: JSON.stringify({ v: 1, h: out }) })
+    .then(function(r) { if (r && r.frozen) _guarda(nx, REINTENTO_MS); }, function() { _guarda(nx, REINTENTO_MS); }); // sin guardar: otra vez
+}
+// Al ocultarse la app (Android puede cerrarla) lo que esperaba se guarda ya
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function() {
+  if (document.visibilityState === 'hidden') _L.forEach(function(e, nx) { if (e.t) _vuelca(nx); });
+});
 function _huella(id, txt) {
   return crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(id) + '\u0000' + txt)).then(function(b) {
     return btoa(String.fromCharCode.apply(null, new Uint8Array(b).subarray(0, 12))).replace(/\+/g, '-').replace(/\//g, '_');
@@ -51,14 +57,23 @@ export function miosApunta(contactNexoId, items) {
   var p = (_fila.get(nx) || Promise.resolve()).then(function() { return _carga(nx); }).then(function(m) {
     if (!m) return false;
     var e = _st(nx), nuevos = [], cambia = false;
+    // Las huellas de los MIOS_MAX más nuevos (por la hora del id); la de uno más viejo que sigue en el chat no hace falta. Las de los que ya
+    // no están (perdidos) se quedan: son justo las que sirven.
+    var mios = items.filter(function(x) { return x.m && !x.m.deleted && x.m._own === true && x.txt; });
+    if (mios.length > MIOS_MAX) {
+      mios.sort(function(a, b) { return b.ts - a.ts; });
+      mios.slice(MIOS_MAX).forEach(function(x) { if (m.delete(x.fp)) cambia = true; });
+      mios.length = MIOS_MAX;
+    }
     items.forEach(function(x) {
-      if (!x.m || x.m.deleted) { if (m.delete(x.fp)) cambia = true; return; }
-      if (x.m._own !== true || !x.txt) return;
+      if ((!x.m || x.m.deleted) && m.delete(x.fp)) cambia = true;
+    });
+    mios.forEach(function(x) {
       var ed = x.m.edited ? (Number(x.m.editTs) || 1) : 0; // lo editado se vuelve a apuntar (una vez por edición y sesión)
       if (!m.has(x.fp) || (ed && e.ed.get(x.fp) !== ed)) nuevos.push([x, ed]);
     });
     nuevos.sort(function(a, b) { return a[0].ts - b[0].ts; });
-    return Promise.all(nuevos.slice(-MIOS_MAX).map(function(y) {
+    return Promise.all(nuevos.map(function(y) {
       return _huella(y[0].id, y[0].txt).then(function(h) { return [y[0].fp, h, y[1]]; });
     })).then(function(l) {
       l.forEach(function(y) { if (e.quit && e.quit.has(y[0])) return; if (y[2]) e.ed.set(y[0], y[2]); if (m.get(y[0]) !== y[1]) { m.set(y[0], y[1]); cambia = true; } });
