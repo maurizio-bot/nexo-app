@@ -103,4 +103,27 @@ class LoDadoTest {
         s.guardado(m)
         assertTrue(!s.listo("nxaaaaaaaa", f(2), "msg123abc"))
     }
+
+    // F-125: la app guardó todo menos un envío a medias: se quita lo demás, también si llega algo mientras tanto
+    @Test fun seQuedaSoloLoQueEstaAMedias() {
+        val d = tmp(); val k = NetForApp(File(d, NetForApp.FILE), maxCount = 4)
+        for (i in 1..4) k.add(ev(i))
+        assertTrue(k.lleno(ev(5)))
+        val m = k.da().red; NetForApp.guardadoFile(d, m, setOf("e2"))
+        assertEquals(listOf(ev(2)), k.da().evs); assertTrue(!k.lleno(ev(5)), "vuelve a recibir")
+        k.add(ev(5)); k.guardado(m, setOf("e2"))
+        assertEquals(listOf(ev(2), ev(5)), k.da().evs, "repetida no quita nada")
+        val m2 = k.da().red; k.add(ev(6)); k.guardado(m2)
+        assertEquals(listOf(ev(6)), k.da().evs, "completo: fuera; lo que llegó después se queda")
+    }
+
+    @Test fun trozosDeUnArchivoAMedias() {
+        val d = tmp(); val s = NetChunkSpool(d)
+        fun f(m: String, i: Int) = NetChunkSpool.frameOf("{\"t\":\"f\",\"m\":\"$m\",\"i\":$i,\"n\":2,\"a\":\"x\",\"d\":\"AA\"}")!!
+        s.add("nxaaaaaaaa", f("medio1abc", 0), ev(1)); s.add("nxaaaaaaaa", f("entero1ab", 0), ev(2)); s.add("nxaaaaaaaa", f("entero1ab", 1), ev(3))
+        s.guardado(s.da().second, setOf("e1"))
+        assertEquals(listOf(ev(1)), NetChunkSpool(d).da().first)
+        s.add("nxaaaaaaaa", f("medio1abc", 1), ev(4)); assertEquals(listOf(ev(1), ev(4)), s.da().first)
+        s.guardado(s.da().second); assertTrue(d.listFiles()!!.isEmpty())
+    }
 }

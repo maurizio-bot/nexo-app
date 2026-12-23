@@ -14,7 +14,8 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         const val FILE = "nexo_netbg_forapp.jsonl"
         /** Lo guardado en [dir] sin necesidad de una escucha viva (la app arranca tras morir el proceso). */
         fun daFile(dir: File): Tanda = try { NetForApp(File(dir, FILE)).da() } catch (e: Throwable) { Tanda(emptyList()) }
-        fun guardadoFile(dir: File, marca: Long) { try { NetForApp(File(dir, FILE)).guardado(marca) } catch (e: Throwable) { } }
+        fun guardadoFile(dir: File, marca: Long, quedan: Set<String> = emptySet()) { try { NetForApp(File(dir, FILE)).guardado(marca, quedan) } catch (e: Throwable) { } }
+        fun idDe(ev: String): String = try { org.json.JSONObject(ev).optString("id") } catch (e: Exception) { "" }
         /** Grande 15 (cond. 2): recortes que no se pudieron guardar (el evento quedó en el archivo sin recortar): para el diagnóstico. */
         @Volatile var trimFallos = 0
     }
@@ -46,7 +47,8 @@ class NetForApp(private val file: File, private val maxCount: Int = NetBg.FOR_AP
         val out = try { lines() } catch (e: Throwable) { emptyList() }
         Tanda(out, red = LoDado.marca(file, out.size))
     }
-    fun guardado(marca: Long) = synchronized(lock) { LoDado.guardado(file, marca) { lines() } }
+    /** [quedan]: ids de eventos que la app aún no tiene completos (F-125): esos siguen aquí. */
+    fun guardado(marca: Long, quedan: Set<String> = emptySet()) = synchronized(lock) { LoDado.guardado(file, marca, salvo = { quedan.isNotEmpty() && idDe(it) in quedan }) { lines() } }
 
     fun size(): Int = synchronized(lock) { try { AtRestStore.ensurePlain(file); lines().size } catch (e: Throwable) { 0 } }
 

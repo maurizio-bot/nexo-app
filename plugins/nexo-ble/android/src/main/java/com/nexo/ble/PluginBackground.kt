@@ -156,7 +156,8 @@ private fun NexoBlePlugin.boxToApp(list: List<BgInbox.Item>, marca: Long, source
 internal fun NexoBlePlugin.rxGuardadoImpl(call: PluginCall) {
     val caja = call.data.optLong("caja", 0L); val red = call.data.optLong("red", 0L); val trozos = call.data.optLong("trozos", 0L)
     try { if (caja > 0) inbox().guardado(caja) } catch (e: Exception) { remLog("WARN", "BG", "Buzón: no se pudo quitar lo ya guardado (${e.message})") }
-    if (red > 0 || trozos > 0) netBgShared?.guardadoForApp(red, trozos) ?: NetForApp.guardadoFile((appCtx ?: activity.applicationContext).filesDir, red)
+    val quedan = HashSet<String>(); call.data.optJSONArray("quedan")?.let { a -> for (i in 0 until a.length()) quedan.add(a.optString(i)) } // F-125
+    if (red > 0 || trozos > 0) netBgShared?.guardadoForApp(red, trozos, quedan) ?: NetForApp.guardadoFile((appCtx ?: activity.applicationContext).filesDir, red, quedan)
     call.resolve()
 }
 

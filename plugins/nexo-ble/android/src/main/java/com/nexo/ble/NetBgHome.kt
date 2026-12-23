@@ -337,7 +337,7 @@ object NetBgHome {
 
     // ===== Sin la app =====
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */
-    private fun appEscucha(): Boolean = NetBgSaved.appEscucha(NexoBlePlugin.live != null, NexoBlePlugin.orphan != null, NexoBlePlugin.live?.appInBackground == true, BleService.inCall)
+    private fun appEscucha(): Boolean = NetBgSaved.appEscucha(NexoBlePlugin.live != null, NexoBlePlugin.live == null && NexoBlePlugin.orphan != null, NexoBlePlugin.live?.appInBackground == true, BleService.inCall)
     fun mayStart(): Boolean = !appEscucha() && shared?.running != true
 
     @Volatile private var outAdopted = false
@@ -362,6 +362,13 @@ object NetBgHome {
     @Synchronized
     fun startWithoutApp(ctx: Context, why: String): Boolean {
         val app = ctx.applicationContext ?: ctx
+        // F-125: el plugin vive (app cerrada u oculta) y ya dio su configuración en este proceso: con esa misma, sin releer la guardada
+        val h = host()
+        if (h != null && !appEscucha() && shared?.let { !it.running && it.configured() } == true) return try {
+            h.wifiLockHold(true); shared!!.start(); NetDatosHome.revisa()
+            log(app, "Internet con la app cerrada u oculta: no escuchaba nadie, arranca (tras $why)")
+            shared!!.running
+        } catch (e: Throwable) { logNo(app, "Internet con la app cerrada u oculta: no se pudo arrancar (tras $why; ${e.javaClass.simpleName})"); false }
         var saved: NetBgSaved.Saved? = null
         val step = try {
             NetBgSaved.startStep(appEscucha(), shared?.running == true,
@@ -411,6 +418,9 @@ object NetBgHome {
         wifiHold(ctx, false)
         log(ctx, "Internet sin la app: NEXO se abrió y la app toma el relevo (la misma escucha: lo recibido queda para la app)")
     }
+
+    /** F-125: la ventana se cerró: si la escucha no llegó a tomar el relevo (tarda 3 s desde que se oculta), se arranca ya. En otro hilo: puede leer el disco. */
+    fun alCerrar(ctx: Context) { val app = ctx.applicationContext ?: ctx; if (mayStart()) Thread({ try { if (BleService.live != null && mayStart()) startWithoutApp(app, "cerrar la app") } catch (e: Throwable) { } }, "nexo-netbg-cierre").start() }
 
     /** El servicio se paró o no pudo quedar en primer plano: sin él el proceso se congela; no se deja la Wi-Fi despierta. */
     @Synchronized

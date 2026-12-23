@@ -25,11 +25,12 @@ internal object LoDado {
     fun quitadas(f: File, n: Int) { if (n > 0) quitadas.merge(k(f), n.toLong(), Long::plus) }
 
     /** La app guardó hasta [marca]: se quitan del principio. [hasta] puede dejar la marca más atrás. Si no se puede escribir, se queda todo (se le dará otra vez). */
-    fun guardado(f: File, marca: Long, hasta: (List<String>, Int) -> Int = { _, n -> n }, lineas: () -> List<String>) {
+    // F-125: [salvo] = líneas que siguen (envíos a medias, que la app solo tiene en memoria): se le vuelven a dar la próxima vez
+    fun guardado(f: File, marca: Long, hasta: (List<String>, Int) -> Int = { _, n -> n }, salvo: (String) -> Boolean = { false }, lineas: () -> List<String>) {
         if (!f.exists()) return
-        val l = lineas(); val n = hasta(l, (marca - (quitadas[k(f)] ?: 0L)).coerceIn(0L, l.size.toLong()).toInt())
+        val l = lineas(); val m = hasta(l, (marca - (quitadas[k(f)] ?: 0L)).coerceIn(0L, l.size.toLong()).toInt())
+        val quedan = l.take(m).filter(salvo) + l.drop(m); val n = l.size - quedan.size
         if (n == 0) return
-        val quedan = l.drop(n)
         if (quedan.isEmpty()) { if (!f.delete()) return }
         else try { AtRestStore.replaceSynced(f) { it.write(quedan.joinToString("\n", postfix = "\n").toByteArray(Charsets.UTF_8)) } } catch (e: Throwable) { return }
         quitadas(f, n)

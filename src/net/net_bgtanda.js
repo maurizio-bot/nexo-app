@@ -8,7 +8,7 @@ export function tandaIni(net) { return { rx: rxTandaIni(net.ble, 'red'), ids: []
 /** ¿Ya visto? Apunta el evento en la tanda. */
 export function tandaVa(net, t, id) {
   if (typeof id !== 'string') return false;
-  t.ids.push(id);
+  t.ids.push(id); t.rx.ev = id; // F-125: de qué sobre sale lo que se procesa ahora
   if (net.seen.has(id)) return true;
   if (net._bgSin) net._bgSin.delete(id); // entra otra vez
   t.nuevos.push(id);
@@ -28,6 +28,8 @@ export function tandaFin(net, t, pl, res) {
       return false;
     }
     if (t.ids.some(function(id) { return sin.has(id); })) return false;
+    // F-125: los del medio envío siguen en el nativo y vuelven a entrar la próxima vez que los dé
+    if (t.rx.quedan && t.rx.quedan.length) { marcas.quedan = t.rx.quedan; marcas.quedan.forEach(function(id) { net.seen.delete(id); }); }
     rxConfirma(pl, marcas);
     return true;
   }).catch(function() { return false; });

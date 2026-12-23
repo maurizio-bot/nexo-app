@@ -165,12 +165,12 @@ class NetChunkSpool(private val dir: File, private val maxBytes: Long = 48L * 10
         return Pair(out, marca)
     } }
 
-    /** La app guardó lo que se le dio con [marca] (y antes). Un trozo llegado después se queda. */
-    fun guardado(marca: Long) { synchronized(lock) {
+    /** La app guardó lo que se le dio con [marca] (y antes). Un trozo llegado después se queda, y los de [quedan] (ids de evento: envío a medias, F-125). */
+    fun guardado(marca: Long, quedan: Set<String> = emptySet()) { synchronized(lock) {
         val ms = dados.keys.filter { it <= marca }
         if (ms.isEmpty()) return
         val dirs = HashSet<File>()
-        ms.forEach { m -> dados.remove(m)?.forEach { f -> f.delete(); f.parentFile?.let { dirs.add(it) } } }
+        ms.forEach { m -> dados.remove(m)?.forEach { f -> if (quedan.isEmpty() || !(try { desenvolver(f.readText()) } catch (e: Exception) { null }).let { it != null && NetForApp.idDe(it) in quedan }) f.delete(); f.parentFile?.let { dirs.add(it) } } }
         dirs.forEach { d -> if (d.listFiles()?.none { it.name.toIntOrNull() != null } != false) d.deleteRecursively(); txs.remove(d.name); if (dados.values.none { l -> l.any { it.parentFile == d } }) enLaApp.remove(d.name) }
         bytes = -1
     } }
