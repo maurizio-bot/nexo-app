@@ -45,6 +45,7 @@ const SCENARIOS = [
   { name: 'Jump', args: ['jump.js', '--io-delay=25'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty, puentes_ven_hora_en_id: isEmpty, puentes_ven_tipo_foto: isEmpty, foto_mime_en_destino: (v) => v === 'image/png' } },
   { name: 'F-120 puente desconocido en medio, solo Bluetooth: sirve de camino sin que nadie diga quién es (ni quien envía, ni el puente, ni quien confirma); el mensaje, su ✓✓ y la respuesta llegan', args: ['anonpuente.js'], tag: 'ANONPUENTE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-120 el enlace de paso no estorba a los demás caminos: contactos por identificar, quien pregunta quién es, rutas, sellado, cupo de lo ajeno y vuelta de la confirmación (unidad)', args: ['paso_unit.js'], tag: 'PASOUNIT', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'F-122 un mensaje sin ✓✓ que sale por un puente se repite cada vez más espaciado y llega en cuanto el puente entrega', args: ['reenviopuente.js'], tag: 'REENVIOPUENTE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-120 con la versión publicada (3738) de puente en medio: el mensaje llega y quien envía no dice quién es', args: ['anonpuente.js', '--viejo'], tag: 'ANONPUENTE', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Jump con internet por datos móviles', args: ['jump.js', '--io-delay=25', '--net'], tag: 'JUMP', checks: { estados_A: allDelivered, puentes_leen_algo: isEmpty } },
   { name: 'Wi-Fi (escaneo de la red)', args: ['lanscan.js'], tag: 'LANSCAN', checks: {
