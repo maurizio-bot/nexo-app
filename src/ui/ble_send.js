@@ -204,10 +204,12 @@ export const BLE_SEND_METHODS = {
     var self = this, nx = _normId(to), me = _normId(self.localNexoId);
     if (!msgId || !/^nx[0-9a-z]{8}$/.test(nx) || !/^nx[0-9a-z]{8}$/.test(me)) return Promise.resolve('');
     var cache = self._sealCache || (self._sealCache = new Map());
-    var ck = msgId + '|' + nx;
-    if (cache.has(ck)) return Promise.resolve(cache.get(ck));
     var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
     if (!c || !c.publicKey) return Promise.resolve(''); // 5A: con la clave aceptada
+    // El sello guardado es de esa clave: borrado el contacto (o con otra clave) no vale. Antes seguía saliendo, el segundo ya no se podía hacer y el
+    // mensaje quedaba a medias para siempre: frenaba la bandeja de salida entera
+    var ck = msgId + '|' + nx + '|' + c.publicKey;
+    if (cache.has(ck)) return Promise.resolve(cache.get(ck));
     return e2eAckTag(c.publicKey, 'msg|' + msgId + '|' + me + '|' + nx).then(function(sl) {
       if (sl) { cache.set(ck, sl); if (cache.size > 2000) cache.delete(cache.keys().next().value); }
       return sl || '';

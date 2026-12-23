@@ -327,7 +327,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     if (ok === 'onceSeen') { console.log('[VIDEO] HD de ' + msgId + ' descartado: era «ver una vez» y ya se abrió'); return; }
     if (ok === 'ajeno') return;
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
-    if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return; }
+    if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return 'fuera'; }
     if (!ok && isGroupWire(msgId) && bi && bi.groups && bi.groups.all().some(function(g) { return vaultBorradoPorMi(g.id, msgId); })) return; // S-29: borré ese vídeo del grupo
     if (!ok && isGroupWire(msgId) && !_isBLEContact(cid)) return; // F-84: de un miembro que no es contacto: sin su previa no abre un chat 1 a 1 (queda sin ✓✓)
     if (!ok) {
@@ -341,7 +341,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     _swapVideoInBubble(msgId, payload, mime);
     _setHdBadge(msgId, 'HD');
   });
-  if (rxId && bi) rxApunta(bi, rxId, p.then(function() { return window.vaultMessagesDurable(chat, msgId); }), de);
+  if (rxId && bi) rxApunta(bi, rxId, p.then(function(v) { return v === 'fuera' || window.vaultMessagesDurable(chat, msgId); }), de); // 'fuera': no se va a guardar nunca: se confirma, o el otro lo repetiría sin fin
   else p.catch(function() {});
 }
 
