@@ -10,6 +10,7 @@ import { ratchetSafetyNumber, ratchetSessionPq } from '../vault/e2e_ratchet.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
 import { _netHeld, _netRejected } from './ble_helpers.js';
+import { cuentaVieja, cuentaViejaYa } from './cuenta_vieja.js'; // F-79
 import { sinPruebaCerca } from './near_proof.js'; // S9
 import { e1SendRetired, e1SendCutoffMs } from '../vault/e2e_proto.js';
 
@@ -79,6 +80,8 @@ export function _renderE2EBanner() {
   b.classList.toggle('e2e-warn', !!(c.pendingKey || feRed || (c.mergeUnverified && c.verified !== c.publicKey)));
   b.setAttribute('role', 'button'); // 3181: se toca (verificar): la misma respuesta al dedo que cualquier botón (press.js)
   var bi = window.bleInterface;
+  var miId = bi && bi.localNexoId, vieja = c.publicKey ? false : cuentaViejaYa(miId);
+  if (vieja === null && miId) cuentaVieja(miId).then(function(v) { if (v && _normId(_getCurrentContactId()) === cid) _renderE2EBanner(); });
   var txt;
   if (c.pendingKey) {
     // v9.9.40 (seguridad): clave nueva sin aceptar: puede ser un reinstalación o un impostor
@@ -104,6 +107,8 @@ export function _renderE2EBanner() {
   else if (c.publicKey && c.keyAcceptedAt) txt = t('chat_e2e_accepted', '🔒 Cifrado de extremo a extremo. Aceptaste una clave nueva de ') + name + ' (' + new Date(c.keyAcceptedAt).toLocaleString() + t('chat_e2e_accepted_tail', '). Toca para verificar.');
   // DOC2 #10 (29-11): sin palabras técnicas en lo que ve un usuario nuevo («clave de cifrado», «poscuántica»): lo técnico, al tocar
   else if (c.publicKey) txt = t('chat_e2e_encrypted2', '🔒 Solo {name} y tú pueden leer estos mensajes. Toca para verificar.').replace('{name}', name);
+  // F-79: con una cuenta vieja su clave no llega por internet (el otro no puede comprobar quién soy): solo de cerca
+  else if (vieja === true) txt = t('vieja_chat', '⏳ Aún no se puede conectar con {name}. Acércate a esa persona y abran «Agregar» en los dos teléfonos: lo que escribas espera y saldrá protegido.').replace('{name}', name);
   else txt = t('chat_e2e_waiting2', '⏳ Conectando con {name}… tus mensajes saldrán protegidos en cuanto conecte.').replace('{name}', name);
   // v9.9.49: sesión empezada con el acuerdo poscuántico (ML-KEM): protegida también ante ordenadores cuánticos
   var _pq = !!(c.publicKey && !c.pendingKey && ratchetSessionPq(cid, c.publicKey)); // DOC2 #10: se dice al tocar (con el número de seguridad), no en el aviso
