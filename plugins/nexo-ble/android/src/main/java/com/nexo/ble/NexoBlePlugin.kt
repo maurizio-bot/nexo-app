@@ -323,9 +323,9 @@ class NexoBlePlugin : Plugin() {
     // Aviso de un mensaje (con la app cerrada o en segundo plano): en un grupo, en el chat del grupo con su nombre
     internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
         val who = netBgShared?.nameOf(info.from)
-        val gname = groupName(info.group)
+        val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
         if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
-        if (gname != null) MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who != null) "$who: " + NativeLang.t(ctx, "msg_new") else "", true, info.from)
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from) } // D-8b
         else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, it, true, info.from) } // D-8
     }
 

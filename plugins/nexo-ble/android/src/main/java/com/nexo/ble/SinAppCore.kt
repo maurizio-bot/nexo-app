@@ -33,6 +33,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun later(ms: Long, f: () -> Unit) = f()
         /** Aviso al usuario. only = solo aviso (no quedó guardado: el otro lo reenvía). */
         fun notify(info: BgInbox.Info, only: Boolean)
+        /** D-8b: el mensaje que llegaba en trozos ya está entero en el buzón. */
+        fun whole(info: BgInbox.Info) {}
         /** El que llamaba colgó: que deje de sonar. */
         fun callEnded(from: String, offer: String)
         /** F-28: suena una llamada que llegó por este enlace; [reply] escribe por él (CallReject). */
@@ -98,7 +100,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
 
     private val bin = BinAssembler()
     private val trozos = TrozosBt({ l, q, x -> sink.storeAll(l, q, x) }, { m, q -> sink.saved(m, q) }, { q, m, a, s, x -> sink.fits(q, m, a, s, x) }, { l, j -> sink.send(l, j) },
-        { l, i -> received++; ack(l, i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
+        { l, i -> received++; ack(l, i); sink.whole(i) }, { ms, f -> sink.later(ms, f) }, { n, m -> sink.log(n, m) }, now) // F-37
     private val buffers = HashMap<String, StringBuilder>()
     private val since = HashMap<String, Long>()
     private val lastChunk = HashMap<String, Long>()

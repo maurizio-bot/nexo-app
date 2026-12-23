@@ -13,6 +13,7 @@ class SinAppCoreTest {
 
     private class Sink : SinAppCore.Sink {
         val sent = mutableListOf<Pair<String, String>>(); val stored = mutableListOf<String>(); val notes = mutableListOf<Pair<String, Boolean>>()
+        val enteros = mutableListOf<BgInbox.Info>(); override fun whole(info: BgInbox.Info) { enteros.add(info) } // D-8b
         val ended = mutableListOf<String>(); var full = false; var card: String? = null; var key = true; var broken = false
         override fun send(link: String, json: String) { sent.add(link to json) }
         override fun store(link: String, json: String): Boolean { if (full) return false; stored.add(json); return true }
@@ -248,6 +249,12 @@ class SinAppCoreTest {
         assertEquals("msg_f1", fin.getString("m")); assertEquals("0-5", fin.getString("r")); assertEquals(6, fin.getInt("n"))
         assertEquals("firma(ack|msg_f1|nx00000001|nx12345678)", deTipo(s, "type", "ack").single().getString("a"))
         assertEquals(1, s.notes.size, "un solo aviso")
+    }
+
+    @Test fun textoLargoDeGrupo_avisaConElPrimero_yDiceQueEstaEnteroAlFinal() { // D-8b
+        val s = Sink(); val c = core(s)
+        for (i in 0 until 5) { c.onBytes("aa", bytes(trozo(i, 5) { it.put("t", "c"); if (i == 0) { it.remove("tp"); it.put("g", "grabcdefgh") } })); if (i < 4) assertTrue(s.enteros.isEmpty()) }
+        assertEquals(1, s.notes.size); assertEquals("grabcdefgh", s.enteros.single().group); assertEquals("text", s.enteros.single().what); assertEquals("msg_f1", s.enteros.single().msgId)
     }
 
     @Test fun trozoPerdidoODanado_sePide_yNoSeConfirma() {

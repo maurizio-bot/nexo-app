@@ -48,7 +48,28 @@ const dec = (t, f, packed, id) => t.run((m) => m.ratchetDecryptText(f.nx, packed
   caso('misma cadena', e1, 'm4', p4, 'cuarto');
   caso('una acción no es un texto', e1, 'm5', p5, null);
   caso('largo: 80 sin partir un emoji', e1, 'm6', p6, 'x'.repeat(79));
-  fs.writeFileSync(path.join(__dirname, 'aviso_descifra.json'), JSON.stringify({ de: A.nx, para: B.nx, clave: A.ik, otra: B.ik, casos }, null, 1) + '\n');
+  // D-8b: mensajes de grupo. grupo = el id que va por fuera (sin cifrar); grupos = nexo_groups.json de B
+  const st = (o) => ({ s: Object.assign({ m: [A.nx, B.nx], ad: [B.nx], ow: 0 }, o) });
+  const grupos = JSON.stringify({ groups: { graaaaaaa1: { name: 'Familia', members: [A.nx, B.nx] }, graaaaaaa2: { name: 'Sin A', members: [B.nx, 'nxcccccccc'] }, graaaaaaa3: Object.assign({ name: 'Solo admins', members: [A.nx, B.nx] }, st({ ow: 1 })),
+    graaaaaaa4: Object.assign({ name: 'A es admin', members: [A.nx, B.nx] }, st({ ow: 1, ad: [A.nx] })), graaaaaaa5: Object.assign({ name: 'A ya no está', members: [A.nx, B.nx] }, st({ m: [B.nx] })), graaaaaaa6: { name: 'Salí', members: [A.nx, B.nx], left: true }, graaaaaaa7: { name: 'Sin aceptar', members: [A.nx, B.nx], inv: 1 } } });
+  const gr = async (nombre, dentro, fuera, c, texto, x) => { const id = 'g' + casos.length; caso(nombre, e1, id, await enc(A, B, JSON.stringify(Object.assign({ type: 'nexo_grp', g: dentro, n: 'F', m: [A.nx, B.nx], i: 'gm1', c }, x)), id), texto); casos[casos.length - 1].grupo = fuera; };
+  const tx = JSON.stringify({ type: 'nexo_txt', t: '¿quién lleva el pan?' });
+  await gr('grupo: texto de un miembro', 'graaaaaaa1', 'graaaaaaa1', tx, '¿quién lleva el pan?');
+  await gr('grupo: texto a secas y largo', 'graaaaaaa1', 'graaaaaaa1', 'y'.repeat(300), 'y'.repeat(80));
+  await gr('grupo: por fuera dice otro grupo', 'graaaaaaa1', 'graaaaaaa4', tx, null);
+  await gr('grupo: por fuera no dice grupo', 'graaaaaaa1', '', tx, null);
+  await gr('grupo que no conozco', 'graaaaaaa9', 'graaaaaaa9', tx, null);
+  await gr('grupo: quien lo manda no es miembro', 'graaaaaaa2', 'graaaaaaa2', tx, null);
+  await gr('grupo: solo escriben los administradores', 'graaaaaaa3', 'graaaaaaa3', tx, null);
+  await gr('grupo: solo administradores, y lo es', 'graaaaaaa4', 'graaaaaaa4', tx, '¿quién lleva el pan?');
+  await gr('grupo: el estado firmado ya no lo tiene', 'graaaaaaa5', 'graaaaaaa5', tx, null);
+  await gr('grupo del que salí', 'graaaaaaa6', 'graaaaaaa6', tx, null);
+  await gr('grupo que aún no acepté', 'graaaaaaa7', 'graaaaaaa7', tx, null);
+  await gr('grupo: aviso interno', 'graaaaaaa1', 'graaaaaaa1', JSON.stringify({ type: 'nexo_txt', t: 'Se unió', gj: 1 }), null);
+  await gr('grupo: trae un cambio de estado', 'graaaaaaa1', 'graaaaaaa1', tx, null, { s: [{}] });
+  await gr('grupo: una foto', 'graaaaaaa1', 'graaaaaaa1', JSON.stringify({ type: 'attachment', attachment: {} }), null);
+  casos.push(Object.assign({}, casos[casos.length - 1], { nombre: 'uno a uno con marca de grupo por fuera', id: 'm4', packed: p4, texto: null, grupo: 'graaaaaaa1' }));
+  fs.writeFileSync(path.join(__dirname, 'aviso_descifra.json'), JSON.stringify({ de: A.nx, para: B.nx, clave: A.ik, otra: B.ik, grupos, casos }, null, 1) + '\n');
   fs.rmSync(tmp, { recursive: true, force: true });
   say('aviso_descifra.json: ' + casos.length + ' casos'); process.exit(0);
 })().catch((e) => { say(e); process.exit(1); });

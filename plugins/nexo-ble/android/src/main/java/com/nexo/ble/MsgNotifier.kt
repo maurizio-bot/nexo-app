@@ -270,6 +270,14 @@ class MsgNotifier(private val ctx: Context) {
         return book.get(chatId)?.count ?: 0
     }
 
+    /** D-8b: el texto de un mensaje cuyo aviso ya está puesto: lo cambia sin sonar. Si la persona ya lo quitó, no vuelve a salir. */
+    fun texto(chatId: String, msgId: String, text: String) {
+        val id = chatId.lowercase()
+        if (!book.refreshText(id, msgId, text)) return
+        val puesto = try { (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager).activeNotifications.any { it.id == notifId(id) } } catch (e: Throwable) { true }
+        if (puesto) post(id, alert = false)
+    }
+
     // Llamada entrante: suena con el tono de llamada hasta contestar, rechazar o 45 s; a pantalla completa si el sistema
     // lo permite (si no, aviso grande arriba). Contestar abre NEXO y contesta; Rechazar quita el aviso y, al abrirse
     // NEXO, la llamada se rechaza. Ronda 2768: offerId = id del mensaje de la oferta; un aviso por oferta (CallDedupe).
