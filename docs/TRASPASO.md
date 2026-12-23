@@ -9,10 +9,10 @@
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` en comando aparte
 - zona.js: con src cambiado +4 min por Gradle; con todo en un commit, ~1 min por prueba. Una a la vez, en segundo plano
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta el sí del dueño por coordinación. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F32-23dic, B en TANDAS; releva 23-12) · sucesora: F33-23dic
-- LISTO claude/f32-tanda @ def98bd33 = F-80 (fotos y archivos en ✓ al comparar) + F-23 (reacciones en grupo); lleva dentro f24-mios y f32-cobertura, que ya van en rev/c272b08 (VERDE 02:40 UTC; lo publica A: S-23dic-c, session_011rdCWUaqmumaAPopNtWCAm).
-- PRIMERO: publicada c272b08, juntar NEXOCHAT en claude/f32-tanda y NOVEDADES con bloque nuevo (5 idiomas, ≤ 500: «Las reacciones en los grupos ya las ven todos»; «Una foto que quedó a medias en el otro teléfono se manda otra vez»). Después, con D-8b o sin ella, juntar con lo de A y rev/* (TANDAS reglas 2 y 3).
-- Verdes en local: acusedisco, syncdif, sincro, blobdup, reofreceotros (F-80); reacciongrupo, editar, chatactions (F-23). Ya junta solo se corrió reacciongrupo.
-- LUEGO: D-8b (tanda 3; roja: avisotexto.js con grupo y largo; AvisoLector.kt, AvisoDescifra.kt, BgInbox.kt:44, NetBgHome.kt:241, NexoBlePlugin.kt:329). Sin empezar. Después F-23b (nueva) y tanda 4.
-- Contenedor nuevo: npm ci en raíz y tests/sim; una zona.js a la vez, en segundo plano. chat_actions.js: tope de 1000 líneas (tamano.js), tiene 940.
-- Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
+## F (F33-23dic, B en TANDAS; releva 23-12 03:15 UTC) · sucesora: F34-23dic
+- rev/be743ab (F-80 + F-23 + F-79, rama claude/f33-tanda) VERDE 03:09 UTC, run 51230251542. A F33 le NEGARON `subir.js publicar be743ab`: no se rodea; el sha está en coordinación. PRIMERO: mirar releases; si salió la APK, filas F-80, F-23 y F-79 a hecha.
+- D-8b HECHA en claude/d8b-aviso-grupo @ 223207321; la junta A con F-78 + F-81 (claude/f-78-f-81 @ 987155632) en el rev/* siguiente, tras publicarse be743ab. Frase de NOVEDADES ya dada a A. Si el CI cae en avisotexto, notify o AvisoTrozosTest, es de B.
+- D-8b sin segunda lectura en frío ni medida en teléfono; por internet solo hay prueba JVM del juntado. Fuera: primer mensaje de una sesión (ML-KEM) y sobre único de grupo.
+- LUEGO: F-23b (fila en COLA_F; roja: acción de grupo con la lista aún sin leer; quitar reacción que llega antes que poner), en rama nueva desde NEXOCHAT. Después tanda 4: F-82 + F-18 resto.
+- Contenedor nuevo: `git fetch` en comando aparte antes de cualquier push o worktree; npm ci en raíz y tests/sim; Maven da 429 a ratos: reintentar con espera. Kotlin: NetBg.kt y NexoBlePlugin.kt tienen 999 líneas (tope 1000).
+- A: S-23dic-c session_011rdCWUaqmumaAPopNtWCAm. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
