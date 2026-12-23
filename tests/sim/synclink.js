@@ -51,6 +51,10 @@ const logs = [];
   r.sr_desconocido_ignorado = (await tryr(macOther, 'nx0amigo01')) === 0;
   // tras el corte: el mismo «sr» sin firma de un enlace sin contacto ya no hace reenviar; la sincronía se vuelve a pedir (no se corta)
   win.NEXO_E1_CUTOFF = Date.now() - 1000;
+  // F-80b (regla 1): se vuelve a pedir si en esta apertura aún no se comparó con él; ya comparado, se ignora igual y no se pide más
+  { const oAsk0 = AS.sendSessionSync; let mas = 0; AS.sendSessionSync = function () { mas++; };
+    r.sr_corte_ya_comparado_no_reenvia = (await tryr(macOk, 'nx0amigo01')) === 0; await sleep(200); r.sr_corte_ya_comparado_no_repide = mas === 0;
+    AS.sendSessionSync = oAsk0; AS.aperturaNueva(true); }
   { const oAsk = AS.sendSessionSync, asked = []; AS.sendSessionSync = function (d, nx) { asked.push(d + '|' + nx); };
     const n = await tryr(macOk, 'nx0amigo01'); await sleep(200); AS.sendSessionSync = oAsk;
     r.sr_corte_sin_contacto_no_reenvia = n === 0;
