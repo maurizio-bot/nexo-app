@@ -34,6 +34,7 @@ var QUOTA_PER_MIN = 600, QUOTA_CALM_PER_MIN = 30, QUOTA_WIN_MS = 60000;
 var LEE_CAIDO_MS = 30000; // myReads: un relé caído más que esto no se anuncia (si hay otros abiertos)
 export { tipoLimite as relayLimitKind, pausaMs as relayCoolMs };
 var SLOT_WAIT_MAX_MS = 20000, PUB_STATS_MS = 3600000; // 02-12: espera máx. a que un relé lleno tenga sitio; ventana de la cuenta del diagnóstico
+const TE_REPITE_MS = [10000, 30000, 120000], TE_RENUEVA_MS = 6 * 3600000; // F-121
 export const netPublish = {
   // ---------- 02-12: TOPE POR RELÉ (politica_reles.cupoRele; diag. S24 02-12: damus 39 castigos en 24 h, «you are noting too much») ----------
   // Sobres que le mandé a ese relé en el último minuto
@@ -291,13 +292,29 @@ export const netPublish = {
       if (v !== !!te[nx]) { console.log('[RUTA] ' + nx + (v ? ' escucha lo mío en todos sus relés (a alguno no llego): le publico en todos los suyos' : ' vuelve a escuchar lo mío solo en el par de cada etiqueta')); ch = true; } // i18n-ok: registro
       if (v) te[nx] = Date.now(); else delete te[nx];
     }
+    var ahora = this._nlToca(nx), di = st.teDi || (st.teDi = {});
+    if (ahora !== antes || (ahora && !di[nx])) { di[nx] = { n: 0, at: Date.now() }; ch = true; } // F-121: se le repite (_teTick)
     if (!ch) return;
     this._saveState();
-    var ahora = this._nlToca(nx);
     if (ahora === antes) return;
     var leo = []; try { leo = this.myReads(); } catch (e) {}
     console.log('[RUTA] ' + nx + (ahora ? ' no llega a ' + l.filter(function(u) { return leo.indexOf(u) >= 0; }).map(_relayHost).join(', ') + ': escucho lo suyo en todos mis relés y se lo digo' : ' ya llega a mis relés: lo suyo, otra vez solo en su par')); // i18n-ok: registro
     setTimeout(function() { Promise.resolve(self.tick()).catch(function() {}).then(function() { self._hello(nx); }); }, 0); // primero escuchar en todos, luego decírselo
+  },
+  // F-121 (nollego --pierde): «lo tuyo lo escucho en todos» (te), o que ya no, se decía UNA vez y a quien sabe de presencia no se le vuelve
+  // a saludar: perdido ese saludo, él seguía publicando en el par que no le abre. Se repite a los 10 s, 30 s y 2 min (en el latido) y,
+  // mientras siga haciendo falta, cada 6 h (él lo olvida a las 24 h). En disco: reiniciar no lo pierde ni lo empieza de nuevo.
+  _teTick() {
+    var self = this, d = this.state && this.state.teDi, now = Date.now(), ch = false;
+    if (!d || !this._realOpenCount()) return;
+    Object.keys(d).forEach(function(nx) {
+      var x = d[nx], w = x.n < TE_REPITE_MS.length ? TE_REPITE_MS[x.n] : (self._nlToca(nx) ? TE_RENUEVA_MS : 0);
+      if (!w) { delete d[nx]; ch = true; return; }
+      if (!self.pairs.has(nx) || (now >= x.at && now - x.at < w)) return;
+      x.n++; x.at = now; ch = true;
+      self._hello(nx);
+    });
+    if (ch) this._saveState();
   },
   // Receptor: las etiquetas (#p) y claves NIP-42 que van en el relé r. Las de quien publica repartido, solo en su par; el resto, en todos
   // 07-12 (CI datosmoviles F6): para repartir cuenta dónde leo DE VERDAD (abiertos). Antes, la lista que anuncio: con los dos relés del

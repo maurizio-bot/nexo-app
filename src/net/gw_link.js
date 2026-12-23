@@ -238,7 +238,7 @@ export class GwLink {
     try {
       var rel = ble && ble.relay;
       var m = rel && typeof rel._computeNeighbors === 'function' ? rel._computeNeighbors() : (rel && rel.neighbors) || new Map();
-      m.forEach(function(dev, nx) { if (_isNx(_nid(nx)) && !/^net/i.test(String(dev))) out.set(_nid(nx), dev); });
+      m.forEach(function(dev, nx) { if (_isNx(_nid(nx)) && !(rel._esAlias && rel._esAlias(_nid(nx))) && !/^net/i.test(String(dev))) out.set(_nid(nx), dev); });
     } catch (e) {}
     return out;
   }

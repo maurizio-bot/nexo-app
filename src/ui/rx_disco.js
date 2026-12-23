@@ -131,8 +131,8 @@ function _cuenta(t, p) {
   try {
     var o = JSON.parse(p);
     if ((o.t !== 'c' && o.t !== 'f') || typeof o.m !== 'string' || !(o.n > 0)) return t;
-    var x = t.trozos.get(o.m) || { n: o.n, i: new Set(), q: false };
-    x.i.add(o.i); if (o.q === 1) x.q = true; t.trozos.set(o.m, x);
+    var x = t.trozos.get(o.m) || { n: o.n, i: new Set(), q: false, evs: new Set() };
+    x.i.add(o.i); if (t.ev) x.evs.add(t.ev); if (o.q === 1) x.q = true; t.trozos.set(o.m, x);
   } catch (e) {}
   return t;
 }
@@ -145,17 +145,17 @@ export function rxTandaCaja(bi, data) {
 // Envíos de la tanda a los que les faltan trozos, con menos de un día desde la primera vez que se dieron (en disco: la cuenta sigue al reabrir)
 var KEY_M = 'nexo_rx_medias', MEDIAS_MS = 24 * 3600 * 1000;
 function _medias(t) {
-  var v = {}, now = Date.now(), n = 0;
+  var v = {}, now = Date.now(), l = [];
   try { v = JSON.parse(localStorage.getItem(KEY_M)) || {}; } catch (e) {}
   var s0 = JSON.stringify(v);
   Object.keys(v).forEach(function(id) { if (!(now - v[id] < 3 * MEDIAS_MS)) delete v[id]; });
   t.trozos.forEach(function(x, id) {
     if (x.q || x.i.size >= x.n || t.atendidos.has(id) || t.fallidos.has(id)) { delete v[id]; return; }
     if (!v[id] || v[id] > now) v[id] = now;
-    if (now - v[id] < MEDIAS_MS) n++;
+    if (now - v[id] < MEDIAS_MS) l.push(x);
   });
   if (JSON.stringify(v) !== s0) { try { localStorage.setItem(KEY_M, JSON.stringify(v)); } catch (e) {} }
-  return n > 0;
+  return l;
 }
 async function _asentada(t) {
   var bi = t.bi;
@@ -169,7 +169,11 @@ async function _asentada(t) {
   await vaultFlushAll(); // estados y contactos, que se agrupan 300 ms
   if ((bi._rxFallos || 0) !== t.fallos) return false; // el disco falló: nunca se confirma
   // F-73b: medio envío en trozos (el resto no ha llegado) está solo en la memoria de la app: el nativo conserva su parte, como mucho un día
-  if (_medias(t)) return false;
+  // F-125: por internet se confirma lo demás de la tanda y se dice qué sobres siguen (los de ese medio envío). Antes no se confirmaba nada en
+  // 24 h: lo guardado llegaba a su tope y, lleno, el nativo ya no guardaba ni confirmaba lo que llegaba con la app cerrada
+  var medias = _medias(t);
+  if (medias.some(function(x) { return !x.evs.size; })) return false;
+  t.quedan = []; medias.forEach(function(x) { x.evs.forEach(function(e) { t.quedan.push(e); }); });
   // Sin noticia de si algo se guardó, se vuelve a mirar en la próxima tanda; a la 3.ª se confirma, para que algo
   // que no va a llegar nunca no llene el disco del nativo (lleno, deja de recibir)
   var solo = Array.from(t.puntos).some(function(id) { return _retenido(bi, id, null, true); }), una = bi._rxUna || (bi._rxUna = {});

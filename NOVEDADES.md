@@ -42,6 +42,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3746 (23-12-2026)
+- Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.
+- Un archivo que se quedó a medias ya no frena la llegada de los demás mensajes con la app cerrada.
+- Con la app cerrada, un mensaje que aún no puede salir para una persona ya no detiene los de las demás.
+
 ### APK 3743 (23-12-2026)
 - Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
 - En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
