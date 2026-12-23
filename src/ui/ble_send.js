@@ -1,5 +1,5 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
