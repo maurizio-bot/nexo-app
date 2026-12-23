@@ -1,0 +1,96 @@
+// F-80 (diag. 3693/3695 S23↔S24, 22-12): el chat difería siempre en los mismos ~34 mensajes («le reenvío 0; me faltan 0») y el diagnóstico no
+// decía qué eran, ni si se había perdido algo. Aquí cada teléfono tiene que DECIR, sin contenido, qué mensajes no tiene el otro y por qué
+// no se arregla solo (tipo, fecha, motivo y la huella que casa los dos diagnósticos), y qué le falta a él.
+// Camino real: _syncStart → «sd» m/d/i → _syncApply en los dos lados, con el almacén y las marcas de borrado de verdad; el transporte entre
+// los dos es de la prueba. A = el S24 (chat NB), B = el S23 (chat NA), en el mismo proceso.
+//  D1 A dice: 3 borrados aquí, 5 que escribió B y B ya no tiene, 1 foto suya sin el archivo, 1 eliminado para todos; cada uno con su día;
+//  D2 B dice: 1 suyo en «failed» que A sí tiene (demostrado: pasa a ✓✓ y deja de diferir), 1 que recibió en esta sesión y no está guardado, y el resto «no está en este teléfono»;
+//  D3 las huellas que A da como suyas de más son justo las que B dice que le faltan (se pueden casar);
+//  D4 nada de contenido; el chat NO se da por igual; otra vuelta y un reinicio no suman otra vez los mismos «me faltaban»;
+//  D5 al quedar iguales, la línea desaparece.
+// Uso: node syncdif.js [dir_build]   (en local, sin argumento, carga src/ del repositorio)
+'use strict';
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { JSDOM } = require('jsdom');
+const base = process.argv[2] ? path.resolve(process.argv[2]) : path.resolve(__dirname, '..', '..');
+const importSrc = (rel) => import(pathToFileURL(path.join(base, 'src', rel)).href);
+const dom = new JSDOM('<!doctype html><body></body>', { url: 'https://localhost/' });
+global.window = dom.window; global.document = dom.window.document; global.localStorage = dom.window.localStorage;
+for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event', 'MutationObserver', 'getComputedStyle']) { try { if (!(k in global)) global[k] = dom.window[k]; } catch (e) {} }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hasta = async (f, ms) => { for (let t = 0; t < ms; t += 20) { if (f()) return true; await sleep(20); } return false; };
+const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.join(' ')); }; console.warn = console.log;
+
+(async () => {
+  const r = { prueba: 'syncdif', build: path.basename(base) };
+  const { BleAckSystem } = await importSrc('ui/ble_ack.js');
+  const { syncFp } = await importSrc('ui/ble_sync.js');
+  const V = await importSrc('vault/vault_manager.js');
+  const C = await importSrc('ui/diag_cuadre.js');
+  C.cuadreInit();
+  window.vaultLoadMessages = V.vaultLoadMessages;
+  const NA = 'nxaaaaaaa1', NB = 'nxbbbbbbb2', DEVA = 'AA:AA:AA:AA:AA:01', DEVB = 'BB:BB:BB:BB:BB:02', SECRETO = 'contenidosecreto';
+  const DAY = 86400000, hoy = Math.floor(Date.now() / DAY) * DAY;
+  let k = 0;
+  const id = (dias) => 'msg_' + (hoy - dias * DAY + 3600000 + (++k) * 1000) + '_' + k.toString(36).padStart(6, '0');
+  const enA = (i, deA, x) => V.vaultAppendMessage(NB, Object.assign({ msgId: i, content: SECRETO + ' ' + k, timestamp: Number(i.slice(4, 17)), _own: deA, status: deA ? 'delivered' : 'received', senderNexoId: deA ? NA : NB }, x));
+  const enB = (i, deA, x) => V.vaultAppendMessage(NA, Object.assign({ msgId: i, content: SECRETO + ' ' + k, timestamp: Number(i.slice(4, 17)), _own: !deA, status: deA ? 'received' : 'delivered', senderNexoId: deA ? NA : NB }, x));
+  for (let j = 0; j < 40; j++) { const i = id(2 + (j % 5)); await enA(i, j % 2 === 0); await enB(i, j % 2 === 0); }
+  const borrados = [id(3), id(3), id(4)], perdidosB = [id(5), id(5), id(5), id(6), id(6)], foto = id(3), paraTodos = id(4), fallido = id(2), fugaz = id(2);
+  for (const i of borrados) { await enA(i, true, { status: 'failed' }); await V.vaultDeleteMessage(NB, i); }
+  for (const i of perdidosB) await enA(i, false);
+  await enA(foto, true, { attachmentType: 'image', attachmentMeta: { name: 'x.jpg' }, attMissing: true });
+  await V.vaultSetMessageFields(NB, foto, { attMissing: true });
+  await enA(paraTodos, true); await V.vaultBlankMessage(NB, paraTodos);
+  await enA(fallido, false); await enB(fallido, false, { status: 'failed' });
+  await enA(fugaz, true);
+
+  const sides = {}, cambios = { A: [], B: [] };
+  const cu = window.__nexoCuadre;
+  const mkSide = (who) => {
+    const me = who === 'A' ? NA : NB, peer = who === 'A' ? NB : NA, other = who === 'A' ? 'B' : 'A';
+    const s = new BleAckSystem({ localNexoId: me, groups: null, _isMsgInFlight: () => false, _receivedMessageIds: new Set() });
+    s._contactOf = () => ({ nexoId: peer, proto: 2, publicKey: 'PK' });
+    s._syncFromLinkOwner = () => true; s._dispatchStatus = (i, st) => { cambios[who].push(i + ':' + st); V.vaultSetMessageFields(peer, i, { status: st }); }; s._syncLater = () => {};
+    s._syncSend = (d, nx, sess, st, rr, body) => { const p = JSON.parse(JSON.stringify({ v: 1, t: 'sd', fr: me, s: st, r: rr, b: body, _n: sess.n })); setTimeout(() => sides[other]._handleSyncDiff(who === 'A' ? DEVA : DEVB, p), 1); return Promise.resolve(true); };
+    s._syncVerify = (nx, sess, msg) => Promise.resolve(sess.n === msg._n);
+    s.sendWithRetry = s.sendChunkedMessage = () => Promise.resolve(true); // lo que se reenvía no llega: sigue faltando
+    sides[who] = s;
+  };
+  mkSide('A'); mkSide('B');
+  sides.B.completedMessages.set(fugaz, { de: NA, at: Date.now() });
+  let nn = 1000;
+  const vuelta = async () => {
+    const n = ++nn, desde = logs.length;
+    const S1 = await sides.A._syncSummary(NB, 0), S = await sides.B._syncSummary(NA, 0, S1.own, 2);
+    sides.B._syncAnswered(DEVA, NA, n, S.floor, 2);
+    sides.A._syncStart(DEVB, NB, n, { z: S.z, o: S.own, x: 2 });
+    const fin = (nx) => logs.slice(desde).some((l) => l.includes('[SYNC] ' + nx) && (/día\(s\) distintos/.test(l) || /chat igual/.test(l)));
+    return hasta(() => fin(NB) && (fin(NA) || logs.slice(desde).some((l) => /chat igual/.test(l))), 5000);
+  };
+  const linea = (nx) => cu.lines().lines.filter((l) => l.includes(nx)).join('\n');
+  r.vuelta = await vuelta();
+  const a1 = linea(NB), b1 = linea(NA);
+  r.A = a1; r.B = b1;
+  const dd = (i) => { const d = new Date(Number(i.slice(4, 17))); return ('0' + d.getUTCDate()).slice(-2) + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2); };
+  const D = (dias) => dd('msg_' + (hoy - dias * DAY + 3600000));
+  r.D1 = a1.includes('3 borrados en este teléfono (' + D(3) + ' ×2, ' + D(4) + ' ×1)') && a1.includes('5 texto los escribió el otro y ya no los tiene (' + D(5) + ' ×3, ' + D(6) + ' ×2)')
+    && /1 foto mío.*el archivo ya no está/.test(a1) && /1 mío.*eliminado para todos/.test(a1);
+  r.D2 = /1 texto mío sin ✓✓ aquí \(failed\)/.test(b1) && cambios.B.join() === fallido + ':delivered' && /1 lo recibí en esta sesión y no está guardado/.test(b1) && /\d+ no est(á|án) en este teléfono/.test(b1);
+  const hs = (t) => new Set((t.match(/\b[0-9a-f]{8}\b/g) || []));
+  const ha = hs(a1), hb = hs(b1), deMas = borrados.concat(perdidosB, [foto, paraTodos, fugaz, fallido]).map(syncFp);
+  r.D3 = deMas.every((f) => ha.has(f) && hb.has(f));
+  const falt = (t) => { const m = /me faltaban (\d+)/.exec(t); return m ? Number(m[1]) : 0; };
+  const f1 = falt(b1);
+  await vuelta(); mkSide('A'); mkSide('B'); await vuelta();
+  r.D4_datos = [f1, falt(linea(NA))];
+  r.D4 = f1 > 0 && falt(linea(NA)) === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
+  // iguales: B recupera lo que le falta y las marcas de A ya no cuentan de más
+  for (const i of perdidosB.concat(foto, paraTodos, fugaz, borrados)) await enB(i, !perdidosB.includes(i));
+  await vuelta();
+  r.igual = logs.some((l) => /chat igual/.test(l));
+  r.D5 = r.igual && !/borrados en este teléfono/.test(linea(NB));
+  r.resultado = r.vuelta && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 ? 'OK' : 'FALLO';
+  ol('SYNCDIF ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
+})().catch((e) => { ol('SYNCDIF ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });
