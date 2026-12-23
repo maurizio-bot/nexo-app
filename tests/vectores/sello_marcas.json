@@ -1,0 +1,82 @@
+{
+ "from": "nx12345678",
+ "me": "nx00000001",
+ "casos": [
+  {
+   "n": "texto",
+   "o": {
+    "v": 1,
+    "type": "chat",
+    "from": "NX12345678",
+    "to": "",
+    "msgId": "msg1798046294744abc",
+    "payload": {
+     "text": "E2:abc+/="
+    },
+    "q": 1,
+    "g": "gr12345678"
+   },
+   "campos": "msg2|m|msg1798046294744abc|nx12345678|nx00000001||1|0|0||gr12345678|||78c74a400e96c8e2bc3a3bf71156d07a06dc20cb408319334f223abe85708029"
+  },
+  {
+   "n": "llamada dirigida",
+   "o": {
+    "type": "chat",
+    "from": "nx12345678",
+    "to": "NX00000001",
+    "msgId": "cs0123456789ab",
+    "cl": 1,
+    "cv": 1,
+    "payload": {
+     "text": "E2:ñ好"
+    }
+   },
+   "campos": "msg2|m|cs0123456789ab|nx12345678|nx00000001|nx00000001|0|1|1|||||a9f9ba4668e1c6c5fb76115458367fdd9b57e331c99210e0f7dee8c4b54fd4dc"
+  },
+  {
+   "n": "colgar",
+   "o": {
+    "type": "chat",
+    "from": "nx12345678",
+    "to": "",
+    "msgId": "cs0123456789ac",
+    "q": 1,
+    "ce": "cs0123456789ab",
+    "cs": "x.y",
+    "payload": {
+     "text": "E2:z"
+    }
+   },
+   "campos": "msg2|m|cs0123456789ac|nx12345678|nx00000001||1|0|0|cs0123456789ab||x.y||20a60376c52e6447f7384c268e8ae51890e3ccd392eecaf1b935f7f157bf68b4"
+  },
+  {
+   "n": "foto por trozos",
+   "o": {
+    "v": 2,
+    "t": "f",
+    "m": "msg1798046294744abd",
+    "i": 0,
+    "n": 9,
+    "d": "x",
+    "fr": "NX12345678",
+    "tp": "image",
+    "a": "a7nn6o"
+   },
+   "campos": "msg2|f|msg1798046294744abd|nx12345678|nx00000001||0|0|0||||image|a7"
+  },
+  {
+   "n": "texto por trozos",
+   "o": {
+    "v": 2,
+    "t": "c",
+    "m": "msg1798046294744abe",
+    "i": 0,
+    "n": 9,
+    "d": "x",
+    "fr": "nx12345678",
+    "a": "q1z"
+   },
+   "campos": "msg2|c|msg1798046294744abe|nx12345678|nx00000001||0|0|0|||||q1z"
+  }
+ ]
+}

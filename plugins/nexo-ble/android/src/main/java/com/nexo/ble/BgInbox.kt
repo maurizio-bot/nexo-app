@@ -52,8 +52,9 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          * Seguridad 07-12: `sign` devuelve null SOLO si no hay clave de ese contacto; si la hay y la firma no se puede calcular, LANZA.
          * Cualquier error (firma que falla, JSON roto) = false: un sello que no se pudo comprobar no se da por bueno (antes un error
          * caía en null = «sin clave» y el mensaje entraba).
+         * desde: desde cuándo ese contacto pone el segundo sello (SelloMarcas), que también tiene que valer.
          */
-        fun sealCheck(json: String, me: String, sign: (String) -> String?): Boolean? {
+        fun sealCheck(json: String, me: String, desde: Long = 0L, sign: (String) -> String?): Boolean? {
             if (me.isEmpty()) return null
             return try {
                 val o = JSONObject(json)
@@ -66,7 +67,7 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
                 if (mid.isEmpty()) return if (suelta || sign("msg||$from|${me.lowercase()}") != null) false else null
                 val exp = sign("msg|$mid|$from|${me.lowercase()}") ?: return if (suelta) false else null
                 val sl = o.optString("sl")
-                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8))
+                sl.isNotEmpty() && java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), sl.toByteArray(Charsets.UTF_8)) && SelloMarcas.vale(o, from, me, desde, sign)
             } catch (e: Throwable) { false }
         }
 

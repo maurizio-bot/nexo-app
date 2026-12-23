@@ -48,7 +48,7 @@ object NetBgSaved {
                  val rh: List<List<String>> = emptyList(), // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (escuchaEn)
                  val sb: Map<String, Long> = emptyMap(), // F-25: hasta dónde oyó la app a los relés que no iban al día (url → ms)
                  val vis: Set<String> = emptySet()) // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
-    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null)
+    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null, val desde: Map<String, Long> = emptyMap())
     class BadConfig(msg: String) : Exception(msg)
 
     // Lo que manda la app (net_link.js _bgConfig → netBgConfig), leído como lo leía netBgConfigImpl hasta la 3191: sin mi ID,
@@ -145,8 +145,8 @@ object NetBgSaved {
         }
     } catch (e: Exception) { null }
 
-    fun ackJson(m: Map<String, ByteArray>): String = JSONObject().put("v", 1)
-        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)) })).toString()
+    fun ackJson(m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap()): String = JSONObject().put("v", 1)
+        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)).apply { desde[it.key]?.let { d -> put("d", d) } } })).toString()
 
     fun ackFrom(text: String): Map<String, ByteArray> = try {
         val m = HashMap<String, ByteArray>()
@@ -157,6 +157,13 @@ object NetBgSaved {
                 if (NX.matches(nx) && HEX.matches(key)) m[nx] = Secp256k1.unhex(key)
             }
         }
+        m
+    } catch (e: Exception) { emptyMap() }
+
+    /** SelloMarcas: desde cuándo pone cada contacto el segundo sello (guardado junto a su clave). */
+    fun desdeFrom(text: String): Map<String, Long> = try {
+        val m = HashMap<String, Long>()
+        if (!SafeJson.reject(text)) JSONObject(text).optJSONArray("keys")?.let { for (i in 0 until it.length()) { val k = it.optJSONObject(i) ?: continue; val nx = k.optString("nx").lowercase(); if (NX.matches(nx) && k.optLong("d") > 0L) m[nx] = k.optLong("d") } }
         m
     } catch (e: Exception) { emptyMap() }
 
@@ -173,15 +180,16 @@ object NetBgSaved {
         @Synchronized fun forget() { last.clear() }
     }
     fun saveConfig(st: AtRestStore, w: Writer, c: Config): Boolean = w.write(st, CFG_FILE, configJson(c))
-    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>): Boolean = w.write(st, ACK_FILE, ackJson(m))
+    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap()): Boolean = w.write(st, ACK_FILE, ackJson(m, desde))
     fun saveOut(st: AtRestStore, w: Writer, json: String): Boolean = w.write(st, OUT_FILE, json)
 
     /** Lo guardado (null = no hay configuración o no se entiende). Un archivo cifrado sin clave lanza IOException (AtRestStore). */
     fun load(st: AtRestStore): Saved? {
         val cfg = st.read(CFG_FILE)?.let { configFrom(it) } ?: return null
-        val ack = try { st.read(ACK_FILE)?.let { ackFrom(it) } } catch (e: Exception) { null } ?: emptyMap()
+        val ackT = try { st.read(ACK_FILE) } catch (e: Exception) { null } ?: ""
+        val ack = ackFrom(ackT)
         val out = try { st.read(OUT_FILE) } catch (e: Exception) { null }
-        return Saved(cfg, ack, out)
+        return Saved(cfg, ack, out, desdeFrom(ackT))
     }
 
     /** La escucha con lo guardado, igual que netBgConfigImpl + setAckKeysImpl con la app (sin arrancarla). */

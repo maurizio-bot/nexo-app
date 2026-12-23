@@ -1,6 +1,8 @@
 import com.nexo.ble.BgInbox
+import com.nexo.ble.SelloMarcas
 import com.nexo.ble.SinAppCore
 import org.json.JSONObject
+import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +23,7 @@ class SinAppCoreTest {
         override fun callEnded(from: String, offer: String) { ended.add("$from|$offer") }
         override fun kxCard(): String? = card
         override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
+        var desde = 0L; override fun selloDesde(from: String) = desde
         override fun log(level: String, msg: String) {}
         var antes = emptyList<String>(); override fun saved(msgId: String, from: String) = antes // F-37
     }
@@ -204,12 +207,51 @@ class SinAppCoreTest {
 
     @Test fun sealCheck_casos() {
         val sign = { f: String -> "firma($f)" }
-        assertEquals(true, BgInbox.sealCheck(chat, "NX00000001", sign))
-        assertEquals(false, BgInbox.sealCheck(chat, "NX00000002", sign))   // para otro
+        assertEquals(true, BgInbox.sealCheck(chat, "NX00000001", sign = sign))
+        assertEquals(false, BgInbox.sealCheck(chat, "NX00000002", sign = sign))   // para otro
         assertEquals(null, BgInbox.sealCheck(chat, "NX00000001") { null })   // sin clave
         // primer trozo de un texto largo (m / fr)
         val chunk = """{"t":"c","m":"msg_5","i":0,"n":3,"fr":"NX12345678","d":"x","sl":"firma(msg|msg_5|nx12345678|nx00000001)"}"""
-        assertEquals(true, BgInbox.sealCheck(chunk, "NX00000001", sign))
+        assertEquals(true, BgInbox.sealCheck(chunk, "NX00000001", sign = sign))
+    }
+
+    // El segundo sello: los mismos campos que la app (vectores comunes con selloaviso.js)
+    private val vec = JSONObject(File("../vectores/sello_marcas.json").readText())
+    @Test fun marcas_mismosCamposQueLaApp() {
+        val l = vec.getJSONArray("casos")
+        for (i in 0 until l.length()) { val c = l.getJSONObject(i); assertEquals(c.getString("campos"), SelloMarcas.campos(c.getJSONObject("o"), vec.getString("from"), vec.getString("me")), c.getString("n")) }
+    }
+    private fun sellado(o: JSONObject): JSONObject {
+        val f = vec.getString("from"); val me = vec.getString("me"); val id = o.optString("msgId").ifEmpty { o.optString("m") }
+        return o.put("sl", "firma(msg|$id|$f|$me)").put("s2", "firma(${SelloMarcas.campos(o, f, me)})")
+    }
+    private fun vale(o: JSONObject, d: Long) = BgInbox.sealCheck(o.toString(), "NX00000001", d) { "firma($it)" }
+    @Test fun marcas_cambiadas_noValen() {
+        val l = vec.getJSONArray("casos")
+        val cambios = listOf<(JSONObject) -> Unit>({ it.put("q", 1 - it.optInt("q")) }, { it.put("cl", 1 - it.optInt("cl")) }, { it.put("cv", 1 - it.optInt("cv")) }, { it.put("ce", "cs000000000000") },
+            { it.put("g", "gr00000000") }, { it.put("cs", "otra") }, { it.put("tp", "video") }, { it.put("s2", "firma(otra)") },
+            { if (it.has("payload")) it.put("payload", JSONObject().put("text", "E2:otro")) else it.put("a", "zz") },
+            { it.put("type", "nexo_call").put("op", "offer") }, { if (it.has("to")) it.put("to", if (it.getString("to").isEmpty()) "NX00000001" else "") else it.put("dt", "NX00000001") })
+        for (i in 0 until l.length()) {
+            assertEquals(true, vale(sellado(JSONObject(l.getJSONObject(i).getJSONObject("o").toString())), 0L)); assertEquals(true, vale(sellado(JSONObject(l.getJSONObject(i).getJSONObject("o").toString())), 1_798_000_000_000L))
+            cambios.forEachIndexed { k, f -> for (d in listOf(0L, 1_798_000_000_000L)) assertEquals(false, vale(sellado(JSONObject(l.getJSONObject(i).getJSONObject("o").toString())).also(f), d), "caso $i cambio $k") }
+        }
+    }
+    // Sin el segundo sello: de quien no lo ha anunciado, o preparado antes de anunciarlo, como siempre; después, no
+    @Test fun marcas_versionAnterior_comoSiempre() {
+        fun m(id: String) = JSONObject().put("type", "chat").put("msgId", id).put("from", "nx12345678").put("cl", 1).put("sl", "firma(msg|$id|nx12345678|nx00000001)")
+        val d = 1_798_046_000_000L
+        assertEquals(true, vale(m("msg1798046294744abc"), 0L)); assertEquals(true, vale(m("cs0123456789ab"), 0L))
+        assertEquals(true, vale(m("msg_1798045999999_a"), d)); assertEquals(true, vale(m("sinhora"), d))
+        assertEquals(false, vale(m("msg1798046294744abc"), d)); assertEquals(false, vale(m("cs0123456789ab"), d))
+        val s = Sink().also { it.desde = d }; core(s).onBytes("aa", bytes(m("msg1798046294744abc").toString()))
+        assertTrue(s.stored.isEmpty()); assertTrue(s.sent.isEmpty()); assertTrue(s.notes.isEmpty())
+        val s0 = Sink(); core(s0).onBytes("aa", bytes(m("msg1798046294744abc").toString())); assertEquals(1, s0.stored.size)
+    }
+    // El teléfono parte él lo que manda sin la app y alarga la marca del intento (TrozosSalida): el sello sigue valiendo
+    @Test fun marcas_trozoPartidoPorElTelefono() {
+        val o = sellado(JSONObject("""{"t":"f","m":"msg1798046294744abd","i":0,"n":9,"fr":"NX12345678","tp":"image","a":"q7z"}"""))
+        assertEquals(true, vale(o.put("a", "q7zn6o"), 1L)); assertEquals(false, vale(o.put("a", "q8zn6o"), 1L))
     }
 
     // Seguridad 07-12: un error al calcular la firma (clave rota) NO es «sin clave»: el sello no se pudo comprobar → se descarta

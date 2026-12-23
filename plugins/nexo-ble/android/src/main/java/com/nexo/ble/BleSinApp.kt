@@ -179,6 +179,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         // Seguridad 07-12: null SOLO = sin clave de ese contacto; con clave y firma imposible, lanza (sealCheck/LinkLp.check lo cuentan como
         // sello malo; antes un error salía como «sin clave» y el mensaje entraba sin comprobar)
         override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
+        override fun selloDesde(from: String): Long = SelloMarcas.de(from)
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)
