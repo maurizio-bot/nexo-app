@@ -39,6 +39,8 @@ function tocaRojo(rojas, cambiados, mapa, srcDe) { // srcDe(prueba) → su códi
     if (ch.has('tests/sim/' + p) || Object.keys(e).some((f) => ch.has(f) || [...ch].some((c) => c.endsWith('/' + f)))) return { ok: true };
     let src = ''; try { src = srcDe ? String(srcDe(p) || '') : ''; } catch (x) { src = ''; }
     if (src && [...ch].some((c) => !/\.(js|cjs|mjs|ts)$/.test(c) && src.includes("'" + c.split('/').pop() + "'"))) return { ok: true };
+    // dueño 23-12: la roja recorre TODO src/ leyéndolo (no sale en la cobertura): cuenta un cambio en un .js de src/
+    if (/readdirSync/.test(src) && /path\.join\([^()]*'src'\)/.test(src) && [...ch].some((c) => /^src\/.*\.js$/.test(c))) return { ok: true };
   }
   return { ok: false, motivo: 'el commit nuevo no toca nada de lo que ejecutan las pruebas rojas (' + rojas.join(', ') + '): relanzar así repite el rojo (FOCO 23 · 4); el arreglo va donde está la causa' };
 }
