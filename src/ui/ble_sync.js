@@ -68,6 +68,8 @@ function _isAtt(m) {
   if (typeof c === 'string' && c.charAt(0) === '{' && c.indexOf('"attachment"') >= 0) { try { var o = JSON.parse(c); return !!(o && o.type === 'attachment'); } catch (e) {} }
   return false;
 }
+// Adjunto que ya no se puede volver a mandar (_syncSendAtt lo rechaza siempre)
+function _attNoSale(m) { return !!(m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || !!m.onceSeen; }
 // Lo que pesa (F-21): un adjunto, o la copia de un mensaje de grupo que lo lleva dentro
 function _pesa(m) { return _isAtt(m) || (m.hidden === true && String(m.content || '').length > 16384); }
 // Lo que entra en la comparación (las mismas reglas en los dos teléfonos)
@@ -379,7 +381,8 @@ export const ackSync = {
       var m = x && x.m;
       if (!m || m._own !== true || m.status !== 'sent') return;
       if (self.pendingAcks && self.pendingAcks.has(x.id)) return; // en vuelo: su propia confirmación lo cierra
-      if (_isAtt(m)) {
+      // (ya confirmado en esta sesión, o que no se puede volver a mandar —«ver una vez», su archivo ya no está aquí—: como un texto)
+      if (_isAtt(m) && !_attNoSale(m) && !(self.isDone && self.isDone(x.id))) {
         // recién salido (o su aviso recién dejado en el buzón): su ✓✓ puede venir en camino; se vuelve a comparar en un momento
         var rec = typeof self._blobRecord === 'function' ? self._blobRecord(x.id) : null;
         var edad = Math.abs(now - Math.max(Number(x.ts) || 0, Number(rec && rec.at && rec.at[k]) || 0));
@@ -542,7 +545,10 @@ export const ackSync = {
       if (!send.length) return 0;
       // S-13 (3058): en llamada, lo que sale por Bluetooth espera a colgar (sin apuntarlo como reenviado: al colgar vuelve a salir)
       if (!/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(k, 'el reenvío de la sincronía')) {
-        bi._callHeldSync = bi._callHeldSync || new Map(); bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq, antesDe, solo); }); // al colgar (_afterCallRadio)
+        bi._callHeldSync = bi._callHeldSync || new Map();
+        // «tiene»: al colgar, otra comparación (que los vuelve a encontrar), sin pisar lo que ya esperaba
+        if (why === 'tiene') { if (!bi._callHeldSync.has(k)) bi._callHeldSync.set(k, function(dev) { self._syncLater(dev || deviceId, k, 0); }); return 0; }
+        bi._callHeldSync.set(k, function(dev) { return self._syncReofrecer(dev || deviceId, k, why, peerLastSeq, antesDe); }); // al colgar (_afterCallRadio)
         return 0;
       }
       send.forEach(function(x) { var kk = k + '|' + x.id, r = recent.get(kk); x.antes = r || null; recent.set(kk, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS, sr: why === 'sr' && /^net/i.test(String(deviceId)) ? 1 : 0 }); });
@@ -580,8 +586,9 @@ export const ackSync = {
         // F-21: por los relés, la compuerta del calendario deja pasar UN sobre más de este (causa ACUSE), justo al salir: los que aún no
         // salen conservan su registro (la red de seguridad) si la tanda se corta. Por un enlace directo el registro no se toca.
         var abre = function() { if ((why === 'acuse' || why === 'tiene') && porNet) { try { if (bi && bi.net && typeof bi.net.calAcuseNuevo === 'function') bi.net.calAcuseNuevo(k, [m.msgId || m.messageId], Date.now()); } catch (eA) {} } };
-        // un adjunto que no salió ahora (su aviso sigue reciente en su buzón, sin camino…) no gasta su espera
-        if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene').then(function(ok) { if (!ok) { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
+        // un adjunto que no salió ahora (su aviso sigue reciente en su buzón, sin camino…) no gasta su espera; con «tiene» sí: no hay prisa y uno que
+        // no cabe se leería y cifraría en cada comparación, tapando a los demás
+        if (esAdj) return self._syncSendAtt(deviceId, k, m, abre, why === 'tiene').then(function(ok) { if (!ok && why !== 'tiene') { devuelve(x); self._syncResentSave(); } seguir(); }, seguir);
         abre();
         var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: k }) : self.sendChunkedMessage(deviceId, txt, { to: k }, m.msgId, m.seq);
         Promise.resolve(p).then(seguir, function(e) {
@@ -620,7 +627,7 @@ export const ackSync = {
   // un «archivo grande» (su aviso con la clave), una ubicación o lo pequeño, como texto (lo mismo que hace la vuelta de pendientes)
   _syncSendAtt(deviceId, nx, m, alSalir, tiene) { // tiene (F-80): ya guardó el mensaje, así que el aviso de su buzón ya lo gastó: no frena
     var self = this, bi = self.ble, id = m.msgId || m.messageId;
-    if ((m.attachmentMeta && m.attachmentMeta.once) || m.attMissing === true || m.onceSeen) return Promise.resolve(false);
+    if (_attNoSale(m)) return Promise.resolve(false);
     // Ya va en camino por otro lado (prueba blobdup, 3030: la misma foto NO sale por dos caminos): subiendo al buzón de archivos, con
     // su puntero en el buzón del otro sin ✓✓ todavía (al volver lo baja de ahí), o un envío en curso. Si el otro lo confirmó (✓✓) y
     // después lo perdió, sí se reenvía.

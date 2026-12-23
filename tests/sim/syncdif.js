@@ -114,7 +114,7 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
     window.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: 'QUJD' })));
     const pon = async (dias, x) => { const i = id(dias); await V.vaultAppendMessage(NC, Object.assign({ msgId: i, content: '', timestamp: Number(i.slice(4, 17)), _own: true, status: 'sent', senderNexoId: NA, attachmentType: 'image', attachmentPayload: 'QUJD', attachmentMeta: {} }, x)); return i; };
     const sinEl = await pon(6), una = await pon(6, { attachmentMeta: { once: true } }), hecho = await pon(6);
-    await V.vaultSetMessageFields(NC, sinEl, { attMissing: true }); s._done.add(hecho);
+    await V.vaultSetMessageFields(NC, sinEl, { attMissing: true }); s._done.set(hecho, Date.now());
     const seis = []; for (let j = 5; j >= 0; j--) seis.push(await pon(j === 0 ? 1 : 2));
     const compara = async () => { const l = (await V.vaultLoadMessages(NC)).map((m) => ({ id: m.msgId, ts: m.timestamp, m })); s._syncHasIt(NC, l, DEVB); await sleep(300); };
     llamada = true; const f0 = () => {}; bi._callHeldSync = new Map([[NC, f0]]); await compara(); const respeta = bi._callHeldSync.get(NC) === f0; bi._callHeldSync.clear();
