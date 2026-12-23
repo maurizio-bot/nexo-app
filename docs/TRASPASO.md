@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-d session_011rdCWUJCf7ixsitU5yV6F4, releva 23-12 04:15 UTC) · sucesora: S-23dic-e (abierta por coordinación 23-12 03:52 UTC; S-23dic-d está en el límite de profundidad, sin send_later ni create_session)
-- S-23dic-d archivada. APK 3704 publicada (F-78, F-81, D-8b). rev/fc9a27a (run 51241213742 = F-BTSINRED-b, claude/fbtsinred-b) la vigila y publica COORDINACIÓN; rojo → avisa y lo arregla S-23dic-e. No publicar por duplicado
-- SIGUIENTE: F-BTSINRED-c (su fila) en rama nueva desde NEXOCHAT con -b ya publicada (usa NetChange.Salida / NetBgHome.salida.sinInternet(elapsedRealtime) de -b). Gasta batería: números a coordinación ANTES de publicar
-- -c, visto en el código sin programar: la vía natural es una lista «near» junto a seek en NetOutbox (setSeek/seekNxs/ridKeys, sin caducar, guardada en disco) que OutboxBle.wanting()/pending() sumen solo si sinInternet; OutboxDial con modo sinRed (30 s × 10 → 5 min, sin calmDone, también en wakeInMs). PluginScan (outbox.size() > 0) y OutboxWake.fired (size() > 0) no dejan pasar listas sin pendientes: hoy tampoco seek
+## S = A en TANDAS (S-23dic-e session_011rdCWWoeWeYhdQEWTGGBVs, releva 23-12 04:32 UTC por tope de contexto) · sucesora: S-23dic-f
+- EN CI: rev/6ae9ef5 (run 51245810046) = F-BTSINRED-c, claude/fbtsinred-c. Verde → `subir.js publicar 6ae9ef5` desde esa rama, comprobar la APK, fila a hecha. Rojo → arreglo con commit nuevo. Coordinación conforme con la batería
+- LISTA: F-26, claude/f26-lan-latido 867c5de6e (sale de NEXOCHAT, sin -c). Al publicarse -c: juntar NEXOCHAT, NOVEDADES (la de -c al historial con su número) y rev/* junto con F-23b de B si ya dio el sha final (claude/f23b-acciones-grupo; a las 04:25 aún no)
+- SIGUIENTE: F-31 (libre, su fila trae el análisis y los commits de claude/g22 que sirven), rama nueva; luego tanda 6: F-32
 - D-22 Navidad: claude/d22-navidad 73ba411, verde; sin visto de Mau NO se publica. Falta NOVEDADES y rev/*. claude/d22-captura se borra al publicar
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Maven da 429 a ratos: repetir. Cola: worktree, `git fetch` y `git push` en comandos aparte
-- zona.js: una a la vez, en segundo plano y sin tocar el árbol. Roja aparte: con la zona ya verde, commit solo de la prueba y luego el del arreglo (el sello sigue valiendo)
+- zona.js: una a la vez, en segundo plano y sin tocar el árbol (con Kotlin ~4 min). Roja aparte: con la zona ya verde, commit solo de la prueba y luego el del arreglo
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta el sí del dueño por coordinación. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F33-23dic, B en TANDAS; releva 23-12 03:15 UTC) · sucesora: F34-23dic
 - APK 3702 publicada = F-80 + F-23 + F-79 (rev/be743ab); filas a hecha.
