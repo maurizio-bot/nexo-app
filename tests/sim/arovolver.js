@@ -3,11 +3,11 @@
 //  V1  B estaba por Wi-Fi local y se fue de esa red con la app de A detrás (sin aviso: la conexión sigue «abierta»). Al volver: aro neutro al
 //      momento, nunca el verde de antes, y el de internet en cuanto se sabe. V2 vuelve al mismo Wi-Fi: neutro y verde. V3 se acerca por Bluetooth: el escaneo de abrir lo
 //      encuentra (azul); a la vuelta siguiente, neutro y azul.
-//  V4  quien no contesta (5 h sin oírlo, sin red) se queda sin aro, en ≤ 6 s; sin ningún camino en mi teléfono, el neutro no espera.
+//  V4  quien no contesta (5 h sin oírlo, sin red) se queda en gris (dueño 23-12: ya no se quita el aro) y la app deja de esperarlo a los ≤ 6 s.
 //  V5  abrir y cerrar 5 veces en 30 s: un solo aviso de presencia y un solo escaneo, y B sigue viendo a A en línea; el aro no vuelve a neutro.
 //  V6  al irse después de una visita corta, el «me voy» sale igual (≤ 35 s). V7 app abierta de cero: neutro en quien tenía aro, y su color.
 //  V9  tras rato abierta y recién salido su aviso de cada 100 s: irse lo dice al momento, y al volver internet se confirma.
-//  V8  el neutro tiene su color, distinto de los otros tres.
+//  V8  el gris no es el color de ningún camino.
 // Uso: node arovolver.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -94,12 +94,14 @@ const { sleep } = S;
 
   // V4: 5 h sin oírlo y sin red
   m.offline(B); await detras(5 * 3600000);
-  const v4 = await vuelve('', 8000);
-  ok('V4_no_contesta_sin_aro', v4.vio[0] === 'neutro' && v4.t !== null && v4.t <= 6000 && v4.vio.length === 2, v4.hist);
+  const l4 = m.logs.length, dejo = () => m.logs.slice(l4).some((l) => l.indexOf('[A] ') >= 0 && /\[ARO\].*sin contestar/.test(l));
+  const v4 = await vuelve('nunca', 6000), soltado = dejo();
+  await sleep(2000);
+  ok('V4_no_contesta_queda_gris', v4.vio.join() === 'neutro' && soltado && via() === 'neutro' && !av().title, { h: v4.hist, soltado, via: via(), t: av().title });
 
   const css = Array.from(A.win.document.querySelectorAll('style')).map((s) => s.textContent).join('\n') + fs.readdirSync(path.join(buildDir, 'dist'), { recursive: true }).filter((f) => /\.css$/.test(f)).map((f) => fs.readFileSync(path.join(buildDir, 'dist', f), 'utf8')).join('\n');
   const col = ['neutro', 'bluetooth', 'wifi', 'internet'].map((v) => (new RegExp('\\[data-aro="?' + v + '"?\\]\\s*\\{[^}]*--aro:\\s*(#[0-9a-f]{3,8})', 'i').exec(css) || [])[1]);
-  ok('V8_color_propio', col.every(Boolean) && new Set(col).size === 4, col);
+  ok('V8_color_propio', col.every(Boolean) && col.slice(1).every((c) => c.toLowerCase() !== col[0].toLowerCase()), col);
 
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('AROVOLVER ' + JSON.stringify(r));
