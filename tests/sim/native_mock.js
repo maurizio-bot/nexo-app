@@ -1742,7 +1742,7 @@ class NativePhone {
           }, 200);
           return;
         }
-        setTimeout(finishSetup, 40);
+        setTimeout(finishSetup, this.opts.setupMs ? this.opts.setupMs() : 40);
       }, 40);
     }, this.opts.dialMs ? this.opts.dialMs() : (60));
   }
