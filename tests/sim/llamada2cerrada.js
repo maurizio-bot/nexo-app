@@ -91,9 +91,12 @@ if (!CASO) todos(); else (async () => {
     if (!(await wait(() => { if (!boton() && !P[n].win.bleInterface.isScanning) click(P[n].win, doc(n).getElementById('ble-scan-btn')); return !!boton(); }, 40))) return fin(false, n + ' no encuentra a A');
     click(P[n].win, boton()); await sleep(2000); P[n].win.bleInterface.togglePanel();
     await chat(n, 'A');
-    const i = doc(n).getElementById('message-input'); i.value = 'hola'; i.dispatchEvent(new P[n].win.Event('input', { bubbles: true })); click(P[n].win, doc(n).getElementById('send-btn'));
+    const hola = () => { const i = doc(n).getElementById('message-input'); i.value = 'hola'; i.dispatchEvent(new P[n].win.Event('input', { bubbles: true })); click(P[n].win, doc(n).getElementById('send-btn')); };
+    const tarde = CASO === 'detras' && n === 'C'; // el «hola» de C sale tarde (en el CI, con carga, llegaba con A ya oculta: su aviso de mensaje es de verdad, no de la llamada)
+    if (!tarde) hola();
     const llave = (a, b) => !!(P[a].win.vaultLoadContacts().find((c) => c.name === b) || {}).publicKey;
     if (!(await wait(() => llave(n, 'A') && llave('A', n), 40))) return fin(false, 'sin llave ' + n);
+    if (tarde) wait(() => vis.A === 'hidden', 3).then(() => sleep(400)).then(hola); // justo al ocultarse A, o a los 3 s
     radio.unblock(nat[n], nat[o]);
   }
   const lineas = (n) => [P[n].win.bleInterface.calls, P[n].win.bleInterface.calls2];
@@ -195,7 +198,9 @@ if (!CASO) todos(); else (async () => {
   const n0 = nat.A.notifLog.length;
   paso('S4_llama_C', await llama('C')); paso('S4_aviso_de_llamada', await wait(() => !!suena('C'), 20));
   await wait(() => con('A', 'C') === 'ringing', 10); await sleep(300);
-  paso('S4_sin_aviso_de_mensaje', !nat.A.notifLog.slice(n0).some((x) => x.chatId === id.C && !x.call));
+  const deMas = nat.A.notifLog.slice(n0).filter((x) => x.chatId === id.C && !x.call);
+  if (deMas.length) r.S4_avisos_de_mas = deMas.map((x) => (x.missedCall ? 'perdida' : x.callEnd ? 'fin' : x.drop ? 'quitado' : String(x.msgId).substring(0, 3) + ':' + x.text));
+  paso('S4_sin_aviso_de_mensaje', !deMas.length);
   P.A.win.bleInterface.calls.mute(true); await sleep(400); // algo cambia en la primera: la segunda sigue sonando
   paso('S4_sigue_sonando', !!suena('C'));
   nat.A.answerFromNotification(id.C);
