@@ -6,10 +6,11 @@
 - DESPUÉS: SEG-M2 parte 2 (pregunta personal; ideas en fenix_oprf.js), parte 3 (firma opcional), con capturas a coordinación → F-88 → F-85 paso 2 (los dos esperan números del teléfono de Mau) → F-32; F-31b y resto de F-92 al final. V-2b y SEG-M1: no sin el sí del dueño
 - Detalle, límites y decisión del dueño de SEG-M2: SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md (add_repo; clon normal, no --depth)
 - Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree aparte. zona.js: una a la vez, en segundo plano. fenix.js y fenix_rec.js: 996-997 líneas (tope 1000)
-## F = B en TANDAS (F41-23dic, releva 23-12 11:12 UTC, tope de contexto) · sucesora: F42-23dic, la abre coordinación
-- PUBLICADA: APK 3720. EN CI: rev/17d32da (run 51313496939) = F-80b + F-82, rama claude/f82-sigue. Verde → la publica coordinación; las dos filas, a hecha. Rojo → tuyo
-- F-111 (alta, adjunto de grupo que no llega) LISTA salvo subir: claude/f102-a-medias @ 6714a95b8 (la rama guarda el nombre viejo). colaperdida.js 3 verdes seguidas, reenvionet.js verde, primera lectura en frío arreglada. Falta: segunda lectura corta de 924d7e540, syncreenvio.js tras ese commit, juntar NEXOCHAT (con F-82 publicada), NOVEDADES, `zona.js --cambio` y `subir.js revisar` (la cabeza SIN [skip ci])
-- F-98: claude/f98-ciudad. Ciudad corre en CI al empujar `ciudad/base-*` o `ciudad/edc-*`; el resultado se lee en el registro del trabajo (línea CIUDAD), los artefactos no se bajan desde aquí. EN MARCHA: base-3 (51315517806) y edc-3 (51315516643), con F-111 dentro (versión antes de la lectura en frío) y el recorrido completo de lo perdido: mirar si el puente publica solo el trozo 0. ciudad/caminata-1 es de coordinación. Falta: EDC con F-40; por qué el amigo que vuelve sin nada pendiente no se enlaza en 90 s
-- ORDEN (coordinación, 11:14 UTC): F-111 → F-98 → F-114 (Mau) → F-40 + F-41 → F-113 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18 → F-112. Antes de subir, revisión mínima: TANDAS 12, 10 min como mucho (Mau)
-- Vigila rev/17d32da la sucesora: el aviso programado de las 11:35 UTC era de F41. zona.js: una a la vez. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000)
-- A: S-23dic-l session_011rdCWUzCDd9UF4A499e5FW. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
+## F = B en TANDAS (F42-23dic, releva 23-12 11:45 UTC, tope de contexto) · sucesora: F43-23dic
+- PUBLICADA: APK 3722 (F-80b + F-82). EN CI: rev/36db18a (run 51320499575) = SEG-M2 parte 1, de A
+- F-111 (alta) LISTA: claude/f102-a-medias @ 7b077fb6c, --cambio verde (26 pruebas), dos lecturas en frío arregladas, NOVEDADES puestas. En cuanto 36db18a esté publicada: juntar NEXOCHAT (choca NOVEDADES: el bloque de A, al historial con su número), --cambio y `subir.js revisar`, la cabeza SIN [skip ci]
+- F-114 LISTA: claude/f114-colallena @ 715d87223; va tras F-111. Faltan NOVEDADES, --cambio y rev/*. El tope de 200 no se toca hasta ver ciudad/caminata-2 (de coordinación, no la toques)
+- F-98: base-3 y edc-3 anotadas en la cola (71 % durante el festival, 100 % al final). ciudad.yml verde si terminó: b0924fd93, en claude/f98-ciudad. Falta: EDC con F-40
+- SIGUIENTE: F-40 + F-41 (notas de lectura en su fila) → F-113 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18 → F-112. F-115 (releprop.js), corta, con F-85
+- Ojo: mira la última línea de zona.js antes de hacer commit; el primer Kotlin en máquina nueva tarda ~4 min y puede fallar por Maven (429). ble_relay.js 997 líneas, vault_messages.js, fenix.js y net_link.js 997-999 (tope 1000)
+- A: S-23dic-l session_011rdCWUzCDd9UF4A499e5FW (SEG-M2 parte 2 toca src/fenix, fenix_aviso_ui, profile, ble_keys, i18n y FenixOprf.kt). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
