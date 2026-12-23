@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
-- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
+- Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
+- Un mensaje sin entregar se reintenta 3 días (un archivo, 24 horas); después lo ves como no entregado y puedes tocar «Intentar ya».
 </es-419>
 <it-IT>
-- Quando invii un file con Wi-Fi Direct, se l'altro telefono non riesce a prepararlo lo dice e il file continua per un'altra via, invece di restare in attesa senza motivo.
-- Quando un messaggio passa per telefoni vicini, si insiste meno con chi non risponde e il suo turno va a un altro.
+- Le chat si aggiornano una volta quando apri l'app o ci torni, e quando aggiorni tu: meno dati e batteria.
+- Un messaggio non consegnato viene ritentato per 3 giorni (un file, 24 ore); poi lo vedi come non consegnato e puoi riprovare tu.
 </it-IT>
 <en-US>
-- When you send a file over Wi-Fi Direct, if the other phone can't set it up it says so and the file goes another way, instead of waiting for no reason.
-- When a message travels through nearby phones, one that doesn't answer is retried less and its turn goes to another.
+- Chats catch up once when you open the app or come back to it, and whenever you refresh: less data and battery.
+- An undelivered message is retried for 3 days (a file, 24 hours); after that it shows as not delivered and you can try again yourself.
 </en-US>
 <pt-BR>
-- Ao enviar um arquivo por Wi-Fi Direct, se o outro telefone não conseguir prepará-lo, ele avisa e o arquivo segue por outro caminho, em vez de ficar esperando sem motivo.
-- Quando uma mensagem passa por telefones próximos, insiste-se menos com quem não responde e a vez vai para outro.
+- As conversas se atualizam uma vez ao abrir o app ou voltar a ele, e quando você atualiza: menos dados e bateria.
+- Uma mensagem não entregue é reenviada por 3 dias (um arquivo, 24 horas); depois aparece como não entregue e você pode tentar de novo.
 </pt-BR>
 <fr-FR>
-- Quand vous envoyez un fichier par Wi-Fi Direct, si l'autre téléphone ne peut pas le préparer, il le dit et le fichier passe par un autre chemin, au lieu d'attendre sans raison.
-- Quand un message passe par des téléphones proches, on insiste moins auprès de celui qui ne répond pas et son tour va à un autre.
+- Les discussions se mettent à jour une fois à l'ouverture de l'app ou au retour, et quand vous actualisez : moins de données et de batterie.
+- Un message non remis est retenté pendant 3 jours (un fichier, 24 heures) ; ensuite il s'affiche comme non remis et vous pouvez réessayer.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3712 (23-12-2026)
+- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
+- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
 
 ### APK 3710 (23-12-2026)
 - Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
