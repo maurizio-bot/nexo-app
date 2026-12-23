@@ -24,3 +24,4 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 6. **Verde:** se publica. Si a la sesión se le niega, el sha a coordinación.
 7. Lo que se ve (diseño nuevo) lleva captura a coordinación antes de publicar; si no hay respuesta a tiempo, la APK sale sin esa parte.
 8. No cambia nada más: roja previa por el camino real, lectura en frío, ninguna protección abajo y ningún camino recortado.
+9. **Sin APK propia (dueño 23-12):** documentos, colas y cambios que solo tocan el diagnóstico se validan y se suben, pero no sacan una APK por sí solos. Documentos: `[skip ci]`. Código del diagnóstico: vive dentro de la app, así que viaja con la siguiente APK que lleve un cambio de verdad. Una APK solo sale por algo que cambia la aplicación para quien la usa.
