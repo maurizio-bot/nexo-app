@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
+- Un mensaje que salía como no entregado, pero que el otro sí tenía, pasa solo a ✓✓ cuando los dos teléfonos comparan el chat.
 </es-419>
 <it-IT>
-- Videochiamata via internet pronta a continuare con video vero, cifrato allo stesso modo, quando la rete non permette la connessione diretta. Si attiverà dal server, senza un altro aggiornamento.
+- Un messaggio segnato come non consegnato, ma che l'altro aveva già, passa da solo a ✓✓ quando i due telefoni confrontano la chat.
 </it-IT>
 <en-US>
-- Internet video calls are ready to keep real video, encrypted just the same, when the network blocks the direct connection. It will be turned on from the server, with no further update.
+- A message shown as not delivered that the other person did have now turns to ✓✓ by itself when both phones compare the chat.
 </en-US>
 <pt-BR>
-- A videochamada pela internet está pronta para continuar com vídeo de verdade, com a mesma criptografia, quando a rede não permite a conexão direta. Será ativada pelo servidor, sem outra atualização.
+- Uma mensagem marcada como não entregue, mas que o outro já tinha, passa sozinha para ✓✓ quando os dois celulares comparam a conversa.
 </pt-BR>
 <fr-FR>
-- L'appel vidéo par internet est prêt à continuer avec une vraie vidéo, chiffrée de la même façon, quand le réseau bloque la connexion directe. Il sera activé depuis le serveur, sans autre mise à jour.
+- Un message affiché comme non remis, mais que l'autre avait bien, passe tout seul à ✓✓ quand les deux téléphones comparent la discussion.
 </fr-FR>
 <!-- /APK -->
 
