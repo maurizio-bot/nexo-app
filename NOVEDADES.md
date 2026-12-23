@@ -15,28 +15,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Sin internet, fotos, notas de voz y archivos de hasta 1 MB salen por Bluetooth o Wi-Fi local aunque cierres la app. También los textos muy largos.
-- Con la app cerrada, los mensajes y las llamadas también llegan por la red Wi-Fi local, sin internet.
-- Un archivo enviado con la app cerrada solo se avisa cuando de verdad se puede descargar.
+- Con la app cerrada, mensajes y llamadas también llegan por la red Wi-Fi local.
+- Un archivo enviado con la app cerrada solo se avisa cuando ya se puede descargar.
+- Un mensaje marcado como no entregado que el otro sí tenía pasa solo a ✓✓ al comparar el chat.
 </es-419>
 <it-IT>
 - Senza internet, foto, note vocali e file fino a 1 MB partono via Bluetooth o Wi-Fi locale anche con l'app chiusa. Anche i testi molto lunghi.
-- Con l'app chiusa, messaggi e chiamate arrivano anche dalla rete Wi-Fi locale, senza internet.
-- Un file inviato con l'app chiusa viene annunciato solo quando si può davvero scaricare.
+- Con l'app chiusa, messaggi e chiamate arrivano anche dalla rete Wi-Fi locale.
+- Un file inviato con l'app chiusa viene annunciato solo quando si può scaricare.
+- Un messaggio segnato come non consegnato che l'altro aveva già passa da solo a ✓✓ al confronto della chat.
 </it-IT>
 <en-US>
 - Without internet, photos, voice notes and files up to 1 MB are sent over Bluetooth or local Wi-Fi even with the app closed. Very long texts too.
-- With the app closed, messages and calls also arrive over the local Wi-Fi network, without internet.
-- A file sent with the app closed is only announced once it can really be downloaded.
+- With the app closed, messages and calls also arrive over the local Wi-Fi network.
+- A file sent with the app closed is only announced once it can be downloaded.
+- A message shown as not delivered that the other person did have turns to ✓✓ by itself when the chat is compared.
 </en-US>
 <pt-BR>
 - Sem internet, fotos, áudios e arquivos de até 1 MB saem por Bluetooth ou Wi-Fi local mesmo com o app fechado. Textos muito longos também.
-- Com o app fechado, mensagens e chamadas também chegam pela rede Wi-Fi local, sem internet.
-- Um arquivo enviado com o app fechado só é avisado quando realmente pode ser baixado.
+- Com o app fechado, mensagens e chamadas também chegam pela rede Wi-Fi local.
+- Um arquivo enviado com o app fechado só é avisado quando já pode ser baixado.
+- Uma mensagem marcada como não entregue que o outro já tinha passa sozinha para ✓✓ ao comparar a conversa.
 </pt-BR>
 <fr-FR>
 - Sans internet, photos, messages vocaux et fichiers jusqu'à 1 Mo partent par Bluetooth ou Wi-Fi local même app fermée. Les textes très longs aussi.
-- App fermée, messages et appels arrivent aussi par le réseau Wi-Fi local, sans internet.
-- Un fichier envoyé app fermée n'est annoncé que lorsqu'il peut vraiment être téléchargé.
+- App fermée, messages et appels arrivent aussi par le réseau Wi-Fi local.
+- Un fichier envoyé app fermée n'est annoncé que lorsqu'il peut être téléchargé.
+- Un message affiché non remis que l'autre avait bien passe seul à ✓✓ quand la discussion est comparée.
 </fr-FR>
 <!-- /APK -->
 

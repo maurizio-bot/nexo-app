@@ -29,6 +29,7 @@ import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
 import { _netId } from './ble_helpers.js';
 import { groupSyncSend, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
+import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
 import { vencido24h } from '../core/late_ts.js'; // F-21: lo de más de 24 h no se reofrece solo (F-11c)
 
 export var SYNC_ID_RE = /^msg_?(\d{13})/;
@@ -150,7 +151,7 @@ export const ackSync = {
         var all = syncItems(r[0], r[1], x), own = _floorOf(all, r[0]);
         if (oPeer != null) floor = self._syncFloor(oPeer, own);
         var items = floor ? all.filter(function(x) { return x.ts >= floor; }) : all;
-        return { items: items, own: own, floor: floor || 0, z: _sum(items) };
+        return { items: items, own: own, floor: floor || 0, z: _sum(items), raw: r[0] };
       });
   },
   // Suelo común: si alguno de los dos está cerca del tope, se compara desde lo más viejo que guardan LOS DOS (+1 día de margen)
@@ -197,7 +198,7 @@ export const ackSync = {
       if (x >= SYNC_X) self._syncGroupsStart(deviceId, nx, sess);
       // 02-12: se recuerda si quedó igual (por internet, un chat ya igual no se vuelve a comparar cada 15 s: chat_nav._syncWith)
       self._syncEqAt = self._syncEqAt || {};
-      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items); self._syncPullDone(nx, true); return; }
+      if (S.z === srMsg.z) { self._syncEqAt[nx] = Date.now(); console.log('[SYNC] ' + nx + ': chat igual en los dos (' + S.items.length + ')'); self._syncHasIt(nx, S.items); self._syncDifNota(nx, null); self._syncPullDone(nx, true); return; }
       delete self._syncEqAt[nx];
       self._syncSess().set(nx + '|' + n, sess);
       console.log('[SYNC] ' + nx + ': el chat difiere (yo ' + S.z + ', el otro ' + srMsg.z + '): comparo por meses');
@@ -270,7 +271,7 @@ export const ackSync = {
       if (s === 'm' && msg.r) {
         var months = _diffKeys(_sums(S.items, _month), b.m).slice(0, 6);
         // 03-12: desde el suelo común los meses coinciden = el chat es igual (el total del «sr» se contó con el suelo de B)
-        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); self._syncPullDone(nx, true); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
+        if (!months.length) { if (!c) { sess.done = true; self._syncEqAt = self._syncEqAt || {}; self._syncEqAt[nx] = Date.now(); self._syncDifNota(nx, null); self._syncPullDone(nx, true); } console.log('[SYNC] ' + nx + ': ' + (c ? 'grupo ' + c : 'chat') + ' igual desde el suelo común (' + S.items.length + ')'); return; }
         return self._syncSend(deviceId, nx, sess, 'd', 0, wrap({ q: months, d: _sums(S.items, _day).filter(function(x) { return months.indexOf(_month(x[0] * DAY)) >= 0; }) }));
       }
       if (s === 'd') {
@@ -376,11 +377,27 @@ export const ackSync = {
     if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin ✓✓ que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓');
     return n;
   },
+  // F-80: la última explicación de lo que difiere (null = iguales) va al cuadre del diagnóstico, que la guarda (sobrevive al reinicio)
+  _syncDifNota(nx, lineas) { try { if (typeof window !== 'undefined' && typeof window.NEXO_cuadreDif === 'function') window.NEXO_cuadreDif(nx, lineas); } catch (e) {} },
+  // F-80: lo MÍO que aquí quedó «fallido» o pendiente (sin envío en marcha) y el otro DEMUESTRA tener (sus huellas, firmadas): es ✓✓. Antes no
+  // entraba en mi resumen (OWN_OK) y el chat difería para siempre, con el mensaje en rojo aunque había llegado.
+  _syncYaLoTiene(nx, S, dayList, theirs) {
+    var self = this, suyas = {}, n = 0;
+    dayList.forEach(function(d) { (theirs[d] || []).forEach(function(fp) { suyas[fp] = 1; }); });
+    (S.raw || []).forEach(function(m) {
+      var id = m && (m.msgId || m.messageId);
+      if (!id || m._own !== true || m.hidden || OWN_OK[m.status] || !suyas[syncFp(id)] || (self.pendingAcks && self.pendingAcks.has(id))) return;
+      try { self._dispatchStatus(id, 'delivered'); n++; } catch (e) {}
+    });
+    if (n) console.log('[SYNC] ' + nx + ': ' + n + ' mío(s) sin salir que el otro SÍ tiene (lo comprobó la sincronía): pasan a ✓✓'); // i18n-ok: registro
+  },
   // Con las huellas del otro: (1) reenvío lo MÍO que le falta; (2) apunto lo SUYO que me falta para colocarlo por su hora al llegar
   _syncApply(deviceId, nx, S, dayList, theirs) {
     var self = this, mineByDay = _groupBy(S.items, _day), bi = self.ble, send = [], want = 0, now0 = Date.now();
     // S-19: lo MÍO aún sin ✓✓ (en vuelo) que el otro ya tiene no es «suyo que me falta» (el ✓✓ ahora espera a su disco)
-    var flyFps = {}; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
+    var flyFps = {}, faltan = 0, faltanFps = []; try { if (self.pendingAcks) self.pendingAcks.forEach(function(v, id) { flyFps[syncFp(id)] = 1; }); } catch (eF) {}
+    // F-80: ni lo mío guardado aquí que no entra en la comparación (fallido, pendiente) ni lo oculto: no es «suyo que me falta»
+    if (dayList.length) (S.raw || []).forEach(function(m) { var id = m && (m.msgId || m.messageId); if (id && ((m._own === true && !OWN_OK[m.status]) || m.hidden)) flyFps[syncFp(id)] = 1; });
     dayList.forEach(function(d) {
       var have = {}; (theirs[d] || []).forEach(function(fp) { have[fp] = 1; });
       var mineFps = {};
@@ -395,7 +412,7 @@ export const ackSync = {
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(x.id)) return;
         send.push(x);
       });
-      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp] && !flyFps[fp]) { if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
+      (theirs[d] || []).forEach(function(fp) { if (!mineFps[fp] && !flyFps[fp]) { faltan++; faltanFps.push(fp); if (!(self._syncWantFps && self._syncWantFps.has(fp))) want++; self._syncWantFp(fp, d); } });
     });
     // S-13 (3058): en llamada, el reenvío por Bluetooth espera a colgar (la radio es de la llamada); al colgar, _afterCallRadio avisa y la sincronía vuelve
     if (send.length && !/^(lan|net)/i.test(String(deviceId)) && bi && typeof bi._callRadioHold === 'function' && bi._callRadioHold(nx, 'el reenvío de la sincronía')) {
@@ -406,7 +423,7 @@ export const ackSync = {
     // que ayuda a que un relé nos castigue): lo que la sincronía ya reenvió a este contacto hace < 2 min no se reenvía ni se cuenta
     var now = Date.now(), recent = self._syncResentMap();
     recent.forEach(function(r, k) { if (now - r.at > SYNC_RESEND_FORGET_MS) recent.delete(k); });
-    var pull = self._syncPulling(nx);
+    var pull = self._syncPulling(nx), enEspera = {}; send.forEach(function(x) { if (recent.has(nx + '|' + x.id)) enEspera[x.id] = 1; });
     send = send.filter(function(x) { var r = recent.get(nx + '|' + x.id); return !r || now - r.at >= (pull ? Math.min(r.wait, SYNC_PULL_MIN_MS) : r.wait); });
     send.sort(function(a, b) { return a.ts - b.ts; });
     var cut = send.length > MAX_RESEND;
@@ -421,7 +438,9 @@ export const ackSync = {
     // 02-12 (dueño: avisos de «mensaje nuevo» que al abrir el chat no estaban): lo reenviado por la sincronía es viejo y va CALLADO
     // (q=1: el otro teléfono no avisa ni se despierta por él, ni con la app cerrada); se guarda en su fecha
     if (bi && send.length) { bi._quietOut = bi._quietOut || new Set(); send.forEach(function(x) { bi._quietOut.add(x.id); }); }
-    console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + want + ' suyo(s)');
+    console.log('[SYNC] ' + nx + ': ' + dayList.length + ' día(s) distintos; le reenvío ' + send.length + ' mío(s) que le faltan; me faltan ' + faltan + ' suyo(s)' + (faltan > want ? ' (' + want + ' nuevos)' : '')); // F-80: antes solo decía los nuevos («me faltan 0» con 34 sin tener)
+    self._syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera);
+    self._syncYaLoTiene(nx, S, dayList, theirs);
     // Diagnóstico de transporte (01-12, diag_cuadre.js): lo mío que tenía ✓✓ y el otro ya no tiene es una PÉRDIDA comprobada
     try {
       // 02-12 (dueño, diag. vivo↔S24↔tablet 3205): una pérdida RECIENTE (< 48 h) es alarma (síntoma y diagnóstico); lo de hace días
@@ -430,7 +449,7 @@ export const ackSync = {
       var lostIds = lostAll.filter(function(x) { return now - (Number(x.ts) || 0) < LOST_RECENT_MS; }).map(function(x) { return x.id; });
       var lostOld = lostAll.length - lostIds.length;
       var dv = String(deviceId || ''), via = /^net:/.test(dv) ? 'internet' : /^lan:/.test(dv) ? 'wifi' : /^wd:/.test(dv) ? 'wifi-direct' : dv ? 'bluetooth' : '?';
-      if (typeof window !== 'undefined' && typeof window.NEXO_cuadreSync === 'function') window.NEXO_cuadreSync(nx, lostIds.length, want, via, lostIds, lostOld);
+      if (typeof window !== 'undefined' && typeof window.NEXO_cuadreSync === 'function') window.NEXO_cuadreSync(nx, lostIds.length, want, via, lostIds, lostOld, faltanFps);
     } catch (eC) {}
     var i = 0, nAtt = 0;
     var next = function() {
@@ -443,6 +462,20 @@ export const ackSync = {
       p.then(next, next);
     };
     next();
+  },
+  _syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera) {
+    var self = this, bi = self.ble, salen = {}, rec = [];
+    if (!dayList.length) return; // ningún día llegó entero: vale la explicación de antes
+    try {
+      send.forEach(function(x) { salen[x.id] = 1; });
+      if (self.completedMessages) self.completedMessages.forEach(function(v, id) { rec.push(id); });
+      if (bi && bi._receivedMessageIds) bi._receivedMessageIds.forEach(function(k) { if (String(k).indexOf(nx + '|') === 0) rec.push(String(k).slice(nx.length + 1)); });
+      var lin = textoDif(explicaDif(dayList, mineByDay, theirs, S.raw, { salen: salen, recibidos: rec, reenviado: function(id) { return !!enEspera[id]; }, enVuelo: function(id) { return !!(bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)); } }));
+      // en el registro solo si cambió (con el chat abierto se compara cada 15 s): lo último está siempre en el cuadre
+      var ult = self._syncDifUlt || (self._syncDifUlt = {}), junto = lin.join('\n');
+      if (ult[nx] !== junto) { ult[nx] = junto; lin.forEach(function(l) { console.log('[SYNC] ' + nx + ': ' + l); }); }
+      if (lin.length) self._syncDifNota(nx, lin); // (solo «iguales» la borra)
+    } catch (e) { console.warn('[SYNC] ' + nx + ': sin explicar lo que difiere: ' + (e && e.message)); } // i18n-ok: registro
   },
   // 13-12 RELÉ → ENLACE DIRECTO (diag. 13:46 nx1e50c95d: un texto con solo el ✓ del relé 46 h sin ✓✓ con Bluetooth listo; diseño APROBADO
   // 15:33 + CONFIRMADO 15:40; prueba relebt.js). PORQUÉ: lo mío en 'sent' (✓ de un relé o buzón) sin ✓✓ no entra en la vuelta de
