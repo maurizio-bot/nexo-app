@@ -161,9 +161,13 @@ async function boot(name, native) {
   const falta = (t) => /sin prueba de cerca/.test(t), t1 = await aviso(W1.id), t2 = await aviso(W2.id), c1 = cOf(W1.id) || {};
   bi.setContactVerified(W1.id, true); const t1b = await aviso(W1.id);
   const t3 = await aviso(W3.id); bi._linkProof('EE:EE:EE:EE:EE:77', W3.id, 'probado'); const t3b = await aviso(W3.id);
+  // con el chat abierto se va sin salir de él; una llave ACEPTADA después no hereda la prueba de la anterior; una tarjeta sin clave también avisa
+  const W4 = await porNet('Abierta'); const t4 = await aviso(W4.id); bi._linkProof('EE:EE:EE:EE:EE:78', W4.id, 'probado'); await sleep(200); const t4b = ((w.document.querySelector('#e2e-banner .e2e-text') || {}).textContent) || '';
+  const W5 = await porNet('Cambiada'), K5 = await llave(); { const cs = bi.getBLEContacts(), c = cs.find((x) => (x.nexoId || '').toLowerCase() === W5.id); c.pendingKey = K5.pk; w.vaultSaveContacts(cs); } bi.acceptContactKey(W5.id); bi._linkProof('EE:EE:EE:EE:EE:79', W5.id, 'probado'); const c5 = cOf(W5.id) || {};
+  const W6 = await llave(); bi.addSharedContacts([{ nexoId: W6.id.toUpperCase(), name: 'Tarjeta', publicKey: '' }], W1.id); await kx(W6, W6.id); { const cs = bi.getBLEContacts(), c = cs.find((x) => (x.nexoId || '').toLowerCase() === W6.id); c.proto = 2; w.vaultSaveContacts(cs); } const t6 = await aviso(W6.id);
   const V = await llave(); { const cs = bi.getBLEContacts(); cs.push({ nexoId: V.id, deviceUUID: V.id, name: 'Antigua', publicKey: V.pk, proto: 2, addedAt: Date.now() - 9e8 }); w.vaultSaveContacts(cs); }
-  r.W = { internet: falta(t1), escribio: falta(t2), sinFreno: !!c1.publicKey && !c1.pkHearsay && !c1.netHold, verificado: /Verificaste/.test(t1b), antesDeCerca: falta(t3), deCerca: !falta(t3b) && /Solo Vecina/.test(t3b), antiguaIgual: !falta(await aviso(V.id)), t1: t1.slice(0, 80) };
-  r.W_ok = ['internet', 'escribio', 'sinFreno', 'verificado', 'antesDeCerca', 'deCerca', 'antiguaIgual'].every((k) => r.W[k] === true);
+  r.W = { abierto: falta(t4) && !falta(t4b), otraLlave: c5.publicKey === K5.pk && c5.nearPk !== K5.pk, tarjeta: falta(t6), internet: falta(t1), escribio: falta(t2), sinFreno: !!c1.publicKey && !c1.pkHearsay && !c1.netHold, verificado: /Verificaste/.test(t1b), antesDeCerca: falta(t3), deCerca: !falta(t3b) && /Solo Vecina/.test(t3b), antiguaIgual: !falta(await aviso(V.id)), t1: t1.slice(0, 80) };
+  r.W_ok = ['abierto', 'otraLlave', 'tarjeta', 'internet', 'escribio', 'sinFreno', 'verificado', 'antesDeCerca', 'deCerca', 'antiguaIgual'].every((k) => r.W[k] === true);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
   const ok = r.K1_ok && r.K2_ok && r.K3_ok && r.N1_ok && r.N6_ok && r.N7_ok && r.N4_ok && r.N5_ok && r.W_ok && !r.errores.length;
