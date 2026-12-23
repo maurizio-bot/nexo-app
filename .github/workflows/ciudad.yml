@@ -48,7 +48,10 @@ jobs:
         run: |
           set -o pipefail
           EXTRA=""; if [ "$ESCENARIO" = edc ]; then EXTRA="--escenario=edc"; fi
-          node ciudad.js builds/wip --seed="$SEMILLA" $EXTRA | tee last_ciudad.json
+          # Es una medición: verde si TERMINÓ y dejó su línea CIUDAD con resultado (aunque el juez halle fallos: se leen en esa línea);
+          # roja solo si no terminó (excepción, corte o sin línea).
+          node ciudad.js builds/wip --seed="$SEMILLA" $EXTRA | tee last_ciudad.json || true
+          node ciudad_termino.js last_ciudad.json
 
       - name: Resultado y registros
         if: ${{ !cancelled() }}
