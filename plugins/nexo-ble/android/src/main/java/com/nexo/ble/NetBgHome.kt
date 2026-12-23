@@ -337,7 +337,8 @@ object NetBgHome {
 
     // ===== Sin la app =====
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */
-    fun mayStart(): Boolean = host() == null && shared?.running != true
+    private fun appEscucha(): Boolean = NetBgSaved.appEscucha(NexoBlePlugin.live != null, NexoBlePlugin.orphan != null, NexoBlePlugin.live?.appInBackground == true, BleService.inCall)
+    fun mayStart(): Boolean = !appEscucha() && shared?.running != true
 
     @Volatile private var outAdopted = false
     /** F-36: una vez por proceso, antes de contestar a la app por la bandeja (si no, «ya no lo tiene» y todo empezaba de cero). */
@@ -363,7 +364,7 @@ object NetBgHome {
         val app = ctx.applicationContext ?: ctx
         var saved: NetBgSaved.Saved? = null
         val step = try {
-            NetBgSaved.startStep(host() != null, shared?.running == true,
+            NetBgSaved.startStep(appEscucha(), shared?.running == true,
                 { NetBgSaved.load(store(app)).also { saved = it }?.cfg },
                 { NetBgSaved.accountIdOf(store(app).read(RestartPolicy.NEXO_ID_FILE)) })
         } catch (e: Throwable) {
