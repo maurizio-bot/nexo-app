@@ -36,6 +36,11 @@ object NetBgPres {
 
     /** La app está oculta (lo pone NexoBlePlugin donde ya pone appInBackground). */
     @Volatile var oculta = false
+        set(v) { if (v && !field) desde = System.currentTimeMillis(); field = v }
+    @Volatile private var desde = 0L
+    /** F-87 (dueño 23-12): abrir y cerrar varias veces en 30 s = un solo aviso; recién oculta, el «me voy» del nativo espera lo mismo que el de la app. */
+    const val JUNTA_MS = 30_000L
+    fun reciente(now: Long, desde: Long): Boolean = now - desde in 0 until JUNTA_MS
     @Volatile private var cfg: Cfg? = null
     @Volatile private var last = 0L
 
@@ -115,7 +120,7 @@ object NetBgPres {
     /** Lo llama el repaso de NetBg (cada ≤ 5 s). `publicar` sube el evento a los relés abiertos; false si no hubo relé libre (reintenta en 20 s). */
     fun tick(now: Long, wifi: Boolean, publicar: (JSONObject) -> Boolean) {
         val c = cfg
-        if (!toca(oculta, c, now, last)) return
+        if (!toca(oculta, c, now, last) || reciente(now, desde)) return
         val iv = ByteArray(12); SecureRandom().nextBytes(iv)
         val ev = try { arma(c!!, now, wifi, iv, { m -> keys?.firmar(m) }) } catch (e: Throwable) { null } ?: run { last = now; return }
         last = if (publicar(ev)) now else now - EVERY_MS + 20_000L

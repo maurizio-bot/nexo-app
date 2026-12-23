@@ -28,6 +28,7 @@ export var PRES_FRESH_MS = 120000; // «reciente»: no se republica al volver ni
 var PRES_EVERY_MS = 100000;       // a la vista: cuenta como «oído» y «en línea» = oído < 150 s (UP_MS, la regla de siempre)
 var PRES_RETRY_MS = [15000, 30000, 60000]; // F1 #27 (CONF c3): espera tras un aviso que ningún relé aceptó (sin ráfaga: tope 60 s)
 var PRES_RATE_MS = 60000;         // F1 #27 (CONF c5): un relé que limitó no recibe otro aviso antes de 60 s
+var PRES_JUNTA_MS = 30000;        // F-87 (dueño 23-12): abrir y cerrar varias veces en 30 s = un solo aviso
 var PRES_AAD = 'NEXO-PRES|';
 // SEG-2 (07-12): la llave de presencia es UNA para todos mis contactos (así sale un solo sobre para todos): cualquiera de ellos podía
 // firmar y cifrar un aviso «como si fuera yo» ante los demás (y colarles otro token del toque, otra dirección de Tor, otro «dónde leo»).
@@ -186,6 +187,19 @@ export const netPres = {
   // Del latido: a la vista, uno cada 100 s
   // y en cuanto cambia algo de lo que dice (net.js --tor: mi onion iba en el saludo de cada minuto; sin él, el contacto no la sabía y
   // Tor no conectaba): dirección de Tor, token, dónde leo, relé propio, ahorro de batería…
+  // F-87: ¿dije «a la vista» hace < 30 s y sigue valiendo? Entonces volver a abrir no manda nada
+  _presReciente() { var st = this.state || {}, d = Date.now() - (st.presAt || 0); return st.presV === 1 && d >= 0 && d < PRES_JUNTA_MS; },
+  // Al irme: si acabo de decir «a la vista», el «me voy» espera a que se cumplan los 30 s (si vuelvo antes no sale ninguno de los dos; si
+  // Android congela la app, lo dice el nativo a esa misma hora, NetBgPres). Pasado eso, sale al momento como siempre
+  _presMeVoy() {
+    if (this._presReciente()) { this._presByeLuego(PRES_JUNTA_MS - (Date.now() - this.state.presAt) + 50); return; }
+    this._presPublish(0, 'me voy').catch(function() {});
+  },
+  // Al volver: true = sigue valiendo lo último que dije. Si no, y el «me voy» que esperaba nunca salió (app congelada), por mí ya lo dijo el
+  // nativo: el «a la vista» tiene que salir
+  _presVuelve() { var re = this._presReciente(), st = this.state; if (!re && st && st.presV === 1) st.presV = 0; return re; },
+  // F-87: ¿algún relé mío contestó desde entonces? (a la comprobación de volver, a un aviso o con su fin de lo guardado): mi internet va AHORA
+  contestaDesde(t) { var si = false, self = this; this.relays.forEach(function(r) { if (r.open && !r.fetchOnly && (self._contesta(r, t) || (r.eoseAt || 0) >= t)) si = true; }); return si; },
   _presByeLuego(espera) {
     var self = this; clearTimeout(self._presRetryT);
     self._presRetryT = setTimeout(function() { if (self.state && self.state.presV !== 0 && !self._presBusy && typeof document !== 'undefined' && document.visibilityState === 'hidden') self._presPublish(0, 'reintento').catch(function() {}); }, Math.max(0, espera));

@@ -141,11 +141,14 @@ body.chat-view-active #nexo-contacts-search-bar { display: none !important; }
 /* F-3b (dueño 22-12): aro del camino en la foto de la lista (aro_camino.js), separado de la foto; sólido y quieto (lo que parpadea en
    celeste es la fila de un contacto nuevo; el aro de Estados —celeste o blanco— vive en su pantalla) */
 #main-contacts-list .ble-contact-avatar[data-aro] { box-shadow: 0 0 0 2px var(--aro-hueco, var(--nx-bg)), 0 0 0 5px var(--aro); }
+/* F-87 (dueño 23-12): al volver a la app, gris hasta saber por dónde se le alcanza ahora */
+.ble-contact-avatar[data-aro="neutro"] { --aro: #7d8590; }
 .ble-contact-avatar[data-aro="bluetooth"] { --aro: #3b82f6; }
 .ble-contact-avatar[data-aro="wifi"] { --aro: #22c55e; }
 .ble-contact-avatar[data-aro="internet"] { --aro: #ff9f1c; }
 /* al sol, más oscuros: se ven sobre el fondo claro (la foto conserva sus variables de siempre: el hueco se dice aquí) */
 html.nx-sol .ble-contact-avatar[data-aro] { --aro-hueco: #e8e8e8; }
+html.nx-sol .ble-contact-avatar[data-aro="neutro"] { --aro: #a3a8b0; }
 html.nx-sol .ble-contact-avatar[data-aro="bluetooth"] { --aro: #1d4ed8; }
 html.nx-sol .ble-contact-avatar[data-aro="wifi"] { --aro: #15803d; }
 html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #e06c00; }

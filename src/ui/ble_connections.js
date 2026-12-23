@@ -25,7 +25,7 @@ if (typeof window !== 'undefined') window.addEventListener('nexo:ble:locationOff
 // Escalón 3: margen normal del ✓✓ del otro teléfono antes de dar un envío por fallido y buscarlo por Bluetooth
 var SCAN_ACK_WAIT_MS = 20000;
 var BT_OFF_MS = 60000;        // con el Bluetooth apagado se vuelve a mirar cada minuto
-var LOOK_GAP_MS = 180000;     // dueño 01-12: la mirada al abrir, como mucho una cada 3 min
+var LOOK_GAP_MS = 30000;      // F-87 (dueño 23-12; antes 3 min, 01-12): la mirada al abrir, como mucho una cada 30 s
 // Escalón 3: «primer mensaje de una plática» = 15 min o más sin hablar con ese contacto
 var FIRST_MSG_GAP_MS = 900000;
 var PENDING_MAX_AGE_MS = 86400000;
@@ -489,6 +489,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   _lookAround(why) {
     var self = this, now = Date.now();
     if (self.isDummyMode || !self.nativePlugin) return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return; // F-87: solo con la app a la vista
     var gap = (typeof window !== 'undefined' && window.NEXO_LOOK_GAP_MS) || LOOK_GAP_MS;
     if (now - (self._lookAt || 0) < gap) return;
     self._lookAt = now;

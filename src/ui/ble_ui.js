@@ -14,7 +14,7 @@ import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie /
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
-import { aroFila } from './aro_camino.js'; // F-3b: aro del camino en la foto
+import { aroFila, aroConfirma, aroNeutro } from './aro_camino.js'; // F-3b: aro del camino en la foto
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
 import { isPreviewHidden, toggleHidePreview } from './chat_hide_preview.js';
 import { markMutedRow, muteMenuLabel, isMuted, openMuteSheet } from './chat_mute.js';
@@ -38,7 +38,8 @@ var _VIA_KEY = { wifi: ['st_via_wifi', 'Wi-Fi'], internet: ['st_via_internet', '
 function _viasLista(nx, nuevo) {
   var off = nuevo ? t('ct_new_ready', 'Nuevo contacto · listo para escribir') : t('st_offline', 'Sin conexión'); // (uno nuevo ya conectado: por dónde, como todos)
   try {
-    var bi = window.bleInterface, v = bi && typeof bi.viasOf === 'function' ? bi.viasOf(nx) : [];
+    var bi = window.bleInterface, v = bi && typeof bi.viasOf === 'function' ? bi.viasOf(nx).filter(function(x) { return x === 'jump' || aroConfirma(nx, x); }) : []; // F-87: solo por donde se le alcanza AHORA
+    if (!v.length && aroNeutro(nx)) return t('st_connecting', 'Conectando…');
     var w = v.filter(function(x) { return _VIA_KEY[x]; }).map(function(x) { return x === 'wifi' ? t('st_via_wifi', 'Wi-Fi') : x === 'internet' ? t('st_via_internet', 'Internet') : x === 'bluetooth' ? t('st_via_bt', 'Bluetooth') : t('st_jump', 'Por Jump'); });
     return w.length ? w.join(' · ') : off;
   } catch (e) { return off; }

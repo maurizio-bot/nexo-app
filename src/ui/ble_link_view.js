@@ -369,7 +369,7 @@ export var BLE_LINK_VIEW_METHODS = {
     if (!self.nativePlugin || !_hasNativeMethod(self.nativePlugin, 'getLinkSnapshot')) return Promise.resolve(false);
     return _safeNativeCall(self.nativePlugin, 'getLinkSnapshot', { my: _normId(self.localNexoId || '') || '' }).then(function(res) {
       var list = (res && res.contacts) || [];
-      self._linkView.clear();
+      self._linkView.clear(); self._fotoAt = Date.now(); // F-87: desde aquí lo que se sabe del Bluetooth es de ahora (aro_camino.js)
       list.forEach(function(s) { self._onContactLink(s, true); });
       self._linkWantsSend(true); // paso 3: al arrancar y al volver, la lista entera otra vez (el proceso nativo puede ser nuevo)
       self._linkReconcile(true);
