@@ -49,14 +49,15 @@ export const BLE_NEARREQ_METHODS = {
   _nearOut(nx) { return this._reqStore('nexo_req_out').find(function(x) { return x.id === nx; }) || null; },
 
   // El «+» de un teléfono cercano que no es contacto
-  // previa (F-79, cuenta_vieja.js) = la solicitud por internet que no pudo llegarle: se conserva su enlace (código y clave) y desde cuándo
-  _nearRequest(nexoId, name, device, previa) {
+  // previa (F-79, cuenta_vieja.js) = la solicitud por internet que no pudo llegarle: se conserva su enlace (código y clave) y desde cuándo.
+  // pkPrevia = la clave de la que sale su ID (o la de su enlace); '' = la que dijo de cerca no lo prueba: no se apunta
+  _nearRequest(nexoId, name, device, previa, pkPrevia) {
     var self = this, nx = _normId(nexoId);
     if (!NX_RE.test(nx)) return;
     var kxp = self._kxPeers && self._kxPeers.get(nx);
     var out = self._reqStore('nexo_req_out').filter(function(x) { return x.id !== nx; });
     var ent = { id: nx, at: Date.now(), near: 1, pk: (kxp && kxp.pk) || '', name: name || '' };
-    if (previa) { ent.at0 = previa.at0 || previa.at || ent.at; if (previa.ic) ent.ic = previa.ic; if (previa.k) ent.k = previa.k; }
+    if (previa) { ent.pk = pkPrevia || ''; ent.at0 = previa.at0 || previa.at || ent.at; if (previa.sal) ent.sal = previa.sal; if (previa.ic) ent.ic = previa.ic; if (previa.k) ent.k = previa.k; }
     out.unshift(ent);
     self._reqSave('nexo_req_out', out);
     _safeDispatchEvent('nexo:ble:reqSent', { id: nx, near: true });
@@ -72,7 +73,7 @@ export const BLE_NEARREQ_METHODS = {
       console.warn('[ADD] ' + nx + ': a los ' + (ms / 1000) + ' s la solicitud sigue sin aceptarse · cortes del enlace en medio ' + tr.cuts + ' · Bluetooth ' + (bt ? 'listo' : 'sin enlace') + ' · internet ' + (net ? 'sí' : 'no')); // i18n-ok: registro
       if (ms >= 90000) delete self._addTrace[nx];
     }, ms); });
-    _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
+    if (!previa) _showToast(t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, function() { return name || nx.toUpperCase(); }), 'info');
     var devId = device && device.id;
     self._nearReadyHook();
     RETRY_MS.forEach(function(ms) { setTimeout(function() { if (self._nearOut(nx) && !_isBLEContact(nx)) self._sendNear(nx, 'req', devId); }, ms); });

@@ -334,7 +334,7 @@ export const BLE_LINK_METHODS = {
   },
 
   // Mandar una solicitud de contacto a un NEXO ID. Devuelve una promesa (error legible si falla): true, o con una cuenta vieja
-  // { cerca: 'va' (sale por el camino de cerca) | 'falta' (hay que acercarse) } (F-79)
+  // { cerca: 'falta' } = hay que acercarse (F-79)
   // Seguridad 07-12 (punto 2): x = «cifras de su clave.cifras del secreto» de un enlace nuevo (parseInvite): la solicitud va SELLADA con su
   // clave, lleva el secreto y queda apuntado que solo vale su «sí» con ESA clave (_onNetRequest)
   addByNexoId(id, inviteCode, x) {
@@ -355,11 +355,12 @@ export const BLE_LINK_METHODS = {
       out.unshift(ent);
       self._reqSave('nexo_req_out', out);
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
-      // F-79: con una cuenta vieja el otro no puede comprobarla y la descarta: si su teléfono se ve ahora, sale de cerca; si no, se dice
+      // F-79: con una cuenta vieja el otro no puede comprobarla y la descarta: se dice, y si su teléfono se ve ahora, sale de cerca
       return cuentaVieja(self.localNexoId).then(function(vieja) {
-        if (!vieja) return true;
+        if (!vieja || isBlocked(nx)) return true;
         var dev = self.foundDevices && self.foundDevices.get(nx);
-        return { cerca: dev && Date.now() - (dev.lastSeen || 0) < 60000 && self._cercaPendiente(nx.toUpperCase(), dev) ? 'va' : 'falta' };
+        if (dev && Date.now() - (dev.lastSeen || 0) < 60000) self._cercaPendiente(nx.toUpperCase(), dev);
+        return { cerca: 'falta' };
       });
     });
   },
