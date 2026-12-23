@@ -15,15 +15,15 @@
 <link rel="icon" href="logo.png">
 <title>Nexbeat — Todos para uno</title>
 <style>
-  :root { color-scheme: dark; --bg: #000000; --text: #dfe2ea; --muted: rgba(235,240,255,.80); --line: rgba(255,255,255,.14); --card: rgba(255,255,255,.07); --a: #00c8ff; --b: #a855f7; }
+  :root { color-scheme: dark; --bg: #000000; --text: #dfe2ea; --muted: #ccd2e0; --line: #4c556e; --card: #14171f; --a: #00c8ff; --b: #a855f7; }
   * { box-sizing: border-box; }
   html { background: var(--bg); scroll-behavior: smooth; }
   body { margin: 0; color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: hidden; background: var(--bg); }
   .aur { position: fixed; inset: 0; pointer-events: none; z-index: 0;
     background: radial-gradient(55vmax 55vmax at -10% -15%, rgba(0,200,255,.26), transparent 60%), radial-gradient(55vmax 55vmax at 110% 115%, rgba(168,85,247,.28), transparent 60%); }
-  .herobg { position: absolute; left: 0; right: 0; top: 0; height: 920px; z-index: 0; pointer-events: none;
+  .herobg { position: absolute; left: 0; right: 0; top: 0; height: 780px; z-index: 0; pointer-events: none;
     background: linear-gradient(90deg, #000000 0%, rgba(0,0,0,.85) 30%, rgba(0,0,0,0) 55%), linear-gradient(0deg, #000000 0%, rgba(0,0,0,0) 22%), url(pulpo.svg) right max(24px, calc(50% - 520px)) center/500px auto no-repeat; }
-  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #000000 26%, rgba(0,0,0,.4) 40%, rgba(0,0,0,0) 55%), url(pulpo.svg) 50% 150px/min(86vw, 360px) auto no-repeat; } }
+  @media (max-width: 760px) { .herobg { height: 640px; background: linear-gradient(0deg, #000000 20%, rgba(0,0,0,0) 32%), url(pulpo.svg) 50% 150px/min(86vw, 360px) auto no-repeat; } }
   .wrap { position: relative; z-index: 1; max-width: 980px; margin: 0 auto; padding: 0 16px; }
   nav { display: flex; align-items: center; justify-content: space-between; padding: 18px 0; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; letter-spacing: .2em; font-size: 15px; color: #e8eaf0; text-decoration: none; }
@@ -35,7 +35,7 @@
   .g { color: #8ee6ff; }
   .lead { font-size: 19px; color: var(--muted); margin: 0 0 28px; max-width: 520px; }
   .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-  .btn { display: inline-block; padding: 15px 22px; border-radius: 16px; font-weight: 800; text-decoration: none; color: #e8eaf0; background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: 0 10px 30px rgba(0,200,255,.25), 0 4px 14px rgba(168,85,247,.3); }
+  .btn { display: inline-block; padding: 15px 22px; border-radius: 16px; font-weight: 800; text-decoration: none; color: #f4f6fb; background: linear-gradient(135deg, #0071bd, #8a35e0); box-shadow: 0 10px 30px rgba(0,200,255,.25), 0 4px 14px rgba(168,85,247,.3); }
   .soon { font-size: 14px; color: var(--muted); }
   /* escena: el mensaje que salta */
   .scene { position: relative; height: 320px; }
@@ -59,14 +59,14 @@
   .card h3 { margin: 0 0 6px; font-size: 18px; }
   .card p { margin: 0; color: var(--muted); font-size: 15px; }
   .routes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-  .route { border-radius: 16px; padding: 14px; border: 1px solid var(--line); background: rgba(255,255,255,.04); }
+  .route { border-radius: 16px; padding: 14px; border: 1px solid var(--line); background: var(--card); }
   .route b { display: block; font-size: 15px; margin: 6px 0 2px; }
   .route span { color: var(--muted); font-size: 13.5px; }
   .route .e { font-size: 24px; }
-  .band { border-radius: 24px; padding: 28px 22px; background: linear-gradient(135deg, rgba(0,200,255,.14), rgba(168,85,247,.18)); border: 1px solid rgba(255,255,255,.16); }
+  .band { border-radius: 24px; padding: 28px 22px; background: linear-gradient(135deg, rgba(0,200,255,.14), rgba(168,85,247,.18)); border: 1px solid var(--line); }
   .checks { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
   .checks li { padding-left: 30px; position: relative; color: rgba(255,255,255,.94); }
-  .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: rgba(255,255,255,.14); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
+  .checks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 22px; height: 22px; border-radius: 50%; background: #0071bd; color: #f4f6fb; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 800; }
   footer { padding: 36px 0 48px; color: var(--muted); font-size: 13.5px; border-top: 1px solid var(--line); margin-top: 24px; }
   footer a { color: #9fe9ff; }
   @media (max-width: 760px) { .hero { grid-template-columns: 1fr; padding-top: 76px; } .scene { height: 290px; order: -1; } nav a.l { display: none; } }
@@ -110,9 +110,9 @@
     <p class="sec-lead">Y un poco más.</p>
     <div class="grid">
       <div class="card"><div class="ic">💬</div><h3>Chats y grupos</h3><p>Fotos, vídeos, archivos, ubicación, notas de voz, encuestas, reacciones y respuestas.</p></div>
-      <div class="card"><div class="ic">📞</div><h3>Llamadas y videollamadas</h3><p>Uno a uno o en grupo, también desde la pantalla de bloqueo.</p></div>
+      <div class="card"><div class="ic">☎️</div><h3>Llamadas y videollamadas</h3><p>Uno a uno o en grupo, también desde la pantalla de bloqueo.</p></div>
       <div class="card"><div class="ic">📸</div><h3>Estados</h3><p>Comparte tu día con texto, foto, audio o vídeo, y elige quién lo ve.</p></div>
-      <div class="card"><div class="ic">⏳</div><h3>Mensajes temporales</h3><p>Se borran solos de los dos teléfonos, y las fotos de «ver una vez».</p></div>
+      <div class="card"><div class="ic">⏳</div><h3>Mensajes temporales</h3><p>Se borran solos en los dos teléfonos. Y fotos de «ver una vez», que bloquean las capturas de pantalla.</p></div>
       <div class="card"><div class="ic">🔥</div><h3>Fénix</h3><p>Recupera tu cuenta si pierdes el teléfono, con ayuda de tus contactos de confianza.</p></div>
       <div class="card"><div class="ic">🎨</div><h3>Hazla tuya</h3><p>Fondos, color de burbujas, estilo y letra.</p></div>
     </div>
@@ -127,7 +127,7 @@
       <ul class="checks">
         <li>Cifrado de extremo a extremo: solo tú y quien recibe pueden leerlo.</li>
         <li>Sin número de teléfono ni correo: tu cuenta es un Nexbeat ID.</li>
-        <li>Tus chats se guardan en tu teléfono, no en un servidor de Nexbeat.</li>
+        <li>Tus chats se guardan en tu teléfono, no en un servidor de Nexbeat. Por internet, cada mensaje espera cifrado en servidores públicos hasta 7 días.</li>
         <li>Puedes bloquear la app con huella o PIN y verificar a tus contactos con un QR.</li>
       </ul>
       <p style="margin:18px 0 0"><a href="privacidad.html" style="color:#9fe9ff">Lee la política de privacidad completa →</a></p>
