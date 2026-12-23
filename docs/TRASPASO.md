@@ -7,7 +7,7 @@
 - zona.js --cambio NO se corta sola a los 10 min (45 min medidos): lanzarla en segundo plano y mirar su salida a los ~12; sin rojas, pararla y subir
 - Contenedor nuevo: en ~/.gradle/gradle.properties, org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. La rama local NEXOCHAT del contenedor es vieja: partir siempre de origin/NEXOCHAT. Solo zona.js, una a la vez
 - Tarjetas y claves de miembros: no repetir sustituir claves ni pedir respaldo (dos lecturas en frío lo tumbaron)
-## F = B y C en TANDAS (F47-23dic, 23-12 19:15 UTC, tope de contexto) · sucesora: la abre coordinación
+## F = B y C en TANDAS (F47-23dic, 23-12 19:15 UTC, tope de contexto) · sucesora: F48-23dic (abierta por coordinación)
 - PUBLICADA: F-89 + F-119, APK 3738. En CI, de A: SEG-R, rev/6f58730 (run 51412854254, empezó 18:57 UTC)
 - LISTA PARA SUBIR: claude/junta-f30-f84b @ d74f8b8ee = rev/6f58730 + F-84b (F-116, F-117) + firma-medir (de A) + F-30 + F-107. Falta, en orden: 1) que A publique 6f58730 y juntar NEXOCHAT; 2) en NOVEDADES.md cambiar «APK PENDIENTE_SEGR» por el número real; 3) firmamedir.js y firmatrazo.js; 4) --cambio (en segundo plano, timeout de 60 min); 5) `subir.js revisar`. Si 6f58730 sale roja, rehacer la junta desde NEXOCHAT
 - --cambio de la junta: NO terminado. Dio una roja real (e6b.js, wd_listo.js), arreglada y verde; se cortó ahí
