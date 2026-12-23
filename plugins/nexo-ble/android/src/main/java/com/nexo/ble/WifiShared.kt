@@ -20,9 +20,10 @@ internal object WifiShared {
                     @Suppress("DEPRECATION")
                     val wl = lock ?: wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "nexo:net").also { it.setReferenceCounted(false); lock = it }
                     if (!wl.isHeld) wl.acquire()
+                    MedidaBatHome.marca("wifi", true)
                     true
                 }
-                WifiOwners.Act.RELEASE -> { lock?.let { if (it.isHeld) it.release() }; true }
+                WifiOwners.Act.RELEASE -> { lock?.let { if (it.isHeld) it.release() }; MedidaBatHome.marca("wifi", false); true }
                 WifiOwners.Act.NONE -> false
             }
         } catch (e: Exception) { Log.w("NexoBle", "WifiLock: ${e.message}"); false }
