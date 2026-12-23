@@ -5,6 +5,9 @@
 //  R3 guion de prueba de esta parte o un ayudante que importa → corre; el guion de otra parte → reusa
 //  R4 ci.js: la línea de una prueba de esta parte → corre; la de otra → reusa; una línea de código → corre
 //  R5 solo docs → reusa; index.html (no se sabe a quién toca) → corre; NOVEDADES.md con una prueba que lo lee → corre
+//  R9 el reparto (ci_partes.js): cada prueba de ci.js cae en UNA de las 12 partes, siempre la misma aunque se añadan otras; cambiar la tabla
+//     hace correr las 12 (R5_reparto_corre)
+//  R10 build-apk.yml: en rev/* la APK se compila a la vez que las pruebas (build_rev); en NEXOCHAT `build` sigue esperándolas
 //  R6 src cambiado sin mapa de la base, o con una prueba de la parte que lee la app sin mapa → corre (ante la duda, se prueba)
 //  R7 build-apk.yml: «Reusar lo ya verde» antes de Kotlin; Kotlin antes de Chromium (falla rápido); los pasos del simulador dependen del reuso
 //  R8 la espera avisa un trabajo ROJO de una corrida que sigue (no a los 40 min)
@@ -44,6 +47,7 @@ ok('R4_codigo_corre', D(['tests/sim/ci.js'], { leerBase: ciB(['const X = 1;', 'c
 ok('R5_docs_reusa', D(['docs/REVISION.md', 'TRASPASO.md']).reusa === true);
 ok('R5_index_corre', D(['index.html']).reusa === false);
 ok('R5_novedades', D(['NOVEDADES.md']).reusa === true && D(['NOVEDADES.md'], { guiones: ['nov.js'] }).reusa === false);
+ok('R5_reparto_corre', D(['tests/sim/ci_partes.json']).reusa === false && D(['tests/sim/ci_partes.js']).reusa === false);
 ok('R6_sin_mapa_corre', D(['src/y.js'], { mapa: null }).reusa === false);
 ok('R6_lee_app_sin_mapa_corre', D(['src/y.js'], { mapa: { pruebas: { 'b.js': mapa.pruebas['b.js'] }, funciones: mapa.funciones } }).reusa === false);
 
@@ -55,6 +59,14 @@ ok('R7_flujo', pos('name: Reusar lo ya verde') > 0 && pos('name: Reusar lo ya ve
   /actions: read[\s\S]*name: Reusar lo ya verde/.test(wf));
 const esp = fs.readFileSync(path.join(__dirname, 'espera.js'), 'utf8');
 ok('R8_rojo_temprano', /function trabajoRojo\(/.test(esp) && /ROJO TEMPRANO/.test(esp) && /actions\/runs\/" \+ id \+ "\/jobs/.test(esp));
+
+const { parteDe } = require('./ci_partes'), nombres = [...fs.readFileSync(path.join(__dirname, 'ci.js'), 'utf8').matchAll(/\{ name: '((?:[^'\\]|\\.)*)'[^\n]*?args: \[/g)].map((m) => m[1].replace(/\\(.)/g, '$1'));
+const cuenta = Array(13).fill(0); nombres.forEach((n) => { cuenta[parteDe(n, 12)]++; });
+ok('R9_una_parte_cada_una', nombres.length > 800 && !cuenta[0] && cuenta.slice(1).every((c) => c > 0) && cuenta.reduce((a, b) => a + b, 0) === nombres.length, cuenta.join(','));
+ok('R9_nueva_estable', parteDe('una prueba que no está en la tabla', 12) === parteDe('una prueba que no está en la tabla', 12, { partes: 12, de: { x: 3 } }) && parteDe('a', 4) <= 4);
+const trabajo = (n) => (wf.split(new RegExp('\\n  ' + n + ':\\n'))[1] || '').split(/\n  [a-z_]+:\n/)[0];
+ok('R10_build_rev', /needs: sello\n/.test(trabajo('build_rev')) && /github\.ref != 'refs\/heads\/NEXOCHAT'/.test(trabajo('build_rev')) && /steps: \*pasos_build/.test(trabajo('build_rev')) && !/contents: write/.test(trabajo('build_rev')));
+ok('R10_nexochat_espera', /needs: \[sello, tests\]/.test(trabajo('build')) && /github\.ref == 'refs\/heads\/NEXOCHAT' && !cancelled\(\)/.test(trabajo('build')) && /needs\.tests\.result == 'success'/.test(trabajo('build')));
 
 r.fallos = fallos;
 r.resultado = fallos.length ? 'FALLO' : 'OK';
