@@ -306,10 +306,10 @@ const _BLE_CONNECTION_METHODS_BASE = {
     this._calArm(true);
   },
 
-  // F-BTSINRED-a (dueño 21-12): ¿el teléfono está sin internet? (aviso «sin red» del sistema o navigator.onLine falso)
+  // F-BTSINRED-a (dueño 21-12): ¿el teléfono está sin internet? (aviso «sin red» del sistema, navigator.onLine falso o Wi-Fi sin salida)
   _sinInternet() {
     var n = this.net;
-    if (n && typeof n._offlineNow === 'function') return !!n._offlineNow();
+    if (n && typeof n.sinInternet === 'function') return !!n.sinInternet(); // F-BTSINRED-b: también el Wi-Fi sin salida
     return !!(n && n._noNet) || (typeof navigator !== 'undefined' && navigator.onLine === false);
   },
 

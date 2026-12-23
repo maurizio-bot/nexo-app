@@ -12,6 +12,23 @@ object NetChange {
         else -> "other"
     }
 
+    /**
+     * F-BTSINRED-b (dueño 21-12): ¿el teléfono está sin internet? Sin red, o Wi-Fi/cable que Android no da por bueno (VALIDATED) durante
+     * [MARGEN_MS] seguidos: al conectar siempre pasa unos segundos sin validar. Gemelo de sinInternet() de net_relays.js, para la búsqueda
+     * por Bluetooth con la app oculta o cerrada (F-BTSINRED-c). Sin ningún aviso aún: no se sabe → con internet, como siempre.
+     */
+    class Salida {
+        private var tipo = ""
+        private var sinValidarDesde = -1L
+        @Synchronized fun nota(tipo: String, validada: Boolean, now: Long) {
+            val sin = (tipo == "wifi" || tipo == "eth") && !validada
+            if (!sin) sinValidarDesde = -1L else if (sinValidarDesde < 0 || tipo != this.tipo) sinValidarDesde = now
+            this.tipo = tipo
+        }
+        @Synchronized fun sinInternet(now: Long): Boolean = tipo == "none" || (sinValidarDesde >= 0 && now - sinValidarDesde >= MARGEN_MS)
+    }
+    const val MARGEN_MS = 12_000L
+
     class Tracker {
         var last = ""
             private set

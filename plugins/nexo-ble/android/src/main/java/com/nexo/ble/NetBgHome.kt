@@ -169,20 +169,27 @@ object NetBgHome {
     private fun netType(caps: NetworkCapabilities?): String = if (caps == null) "none" else NetChange.typeOf(
         caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
+    /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
+    internal val salida = NetChange.Salida()
+    private fun apunta(bg: NetBg, caps: NetworkCapabilities?) {
+        val t = netType(caps)
+        salida.nota(t, caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
+        bg.setNet(t)
+    }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val n = cm.activeNetwork
-            bg.setNet(if (n == null) "none" else netType(cm.getNetworkCapabilities(n)))
+            apunta(bg, if (n == null) null else cm.getNetworkCapabilities(n))
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    bg.setNet(netType(caps))
+                    apunta(bg, caps)
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
                     if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
                 }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) bg.setNet("none") } catch (e: Exception) { } }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(bg, null) } catch (e: Exception) { } }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb

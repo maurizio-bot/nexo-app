@@ -14,6 +14,18 @@ class NetChangeTest {
         assertEquals("other", NetChange.typeOf(false, false, false, false))
     }
 
+    // F-BTSINRED-b: Wi-Fi sin validar 12 s = sin internet; conectar (unos segundos sin validar) y los datos móviles, no
+    @Test fun wifiSinSalidaCuentaComoSinInternet() {
+        val s = NetChange.Salida(); val m = NetChange.MARGEN_MS
+        assertEquals(false, s.sinInternet(0), "sin avisos no se sabe")
+        s.nota("wifi", false, 1000); assertEquals(false, s.sinInternet(1000 + m - 1))
+        s.nota("wifi", false, 5000); assertEquals(true, s.sinInternet(1000 + m), "repetir el aviso no reinicia la cuenta")
+        s.nota("wifi", true, 20000); assertEquals(false, s.sinInternet(90000))
+        s.nota("wifi", false, 100000); s.nota("eth", false, 110000); assertEquals(false, s.sinInternet(100000 + m), "otra red: cuenta nueva")
+        s.nota("cell", false, 120000); assertEquals(false, s.sinInternet(200000))
+        s.nota("none", false, 200000); assertEquals(true, s.sinInternet(200000))
+    }
+
     @Test fun soloAvisaEnUnCambioDeTipo() {
         val t = NetChange.Tracker()
         assertNull(t.update("wifi"), "lo primero que se ve no es un cambio")
