@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
-- En los grupos ya no se pierde una reacción, edición, mensaje fijado o eliminado que llega mientras la app se está abriendo; y al quitar una reacción, queda quitada aunque llegue desordenada.
+- Al mandar un archivo por Wi-Fi Direct, si el otro teléfono no puede prepararlo, lo dice y el archivo sigue por otro camino, en vez de quedarse esperando sin motivo.
+- Cuando un mensaje pasa por teléfonos cercanos, al que no responde se le insiste menos y se da su turno a otro.
 </es-419>
 <it-IT>
-- Sulla stessa Wi-Fi, se il telefono del tuo contatto si addormenta la connessione non si chiude più: al risveglio continua senza riconnettersi, e intanto lo si cerca per un'altra via.
-- Nei gruppi non si perde più una reazione, modifica, messaggio fissato o eliminato che arriva mentre l'app si sta aprendo; e una reazione tolta resta tolta anche se arriva in disordine.
+- Quando invii un file con Wi-Fi Direct, se l'altro telefono non riesce a prepararlo lo dice e il file continua per un'altra via, invece di restare in attesa senza motivo.
+- Quando un messaggio passa per telefoni vicini, si insiste meno con chi non risponde e il suo turno va a un altro.
 </it-IT>
 <en-US>
-- On the same Wi-Fi, if your contact's phone falls asleep the connection no longer closes: when it wakes up it carries on without reconnecting, and meanwhile another path is used.
-- In groups, a reaction, edit, pinned or deleted message that arrives while the app is opening is no longer lost; and a removed reaction stays removed even if it arrives out of order.
+- When you send a file over Wi-Fi Direct, if the other phone can't set it up it says so and the file goes another way, instead of waiting for no reason.
+- When a message travels through nearby phones, one that doesn't answer is retried less and its turn goes to another.
 </en-US>
 <pt-BR>
-- No mesmo Wi-Fi, se o telefone do seu contato adormecer a conexão não é mais fechada: ao acordar continua sem reconectar, e enquanto isso ele é procurado por outro caminho.
-- Nos grupos não se perde mais uma reação, edição, mensagem fixada ou apagada que chega enquanto o app está abrindo; e uma reação removida continua removida mesmo que chegue fora de ordem.
+- Ao enviar um arquivo por Wi-Fi Direct, se o outro telefone não conseguir prepará-lo, ele avisa e o arquivo segue por outro caminho, em vez de ficar esperando sem motivo.
+- Quando uma mensagem passa por telefones próximos, insiste-se menos com quem não responde e a vez vai para outro.
 </pt-BR>
 <fr-FR>
-- Sur le même Wi-Fi, si le téléphone de votre contact s'endort, la connexion ne se ferme plus : au réveil elle reprend sans se reconnecter, et entre-temps un autre chemin est utilisé.
-- Dans les groupes, une réaction, modification, un message épinglé ou supprimé reçu pendant l'ouverture de l'app n'est plus perdu ; une réaction retirée le reste même si elle arrive dans le désordre.
+- Quand vous envoyez un fichier par Wi-Fi Direct, si l'autre téléphone ne peut pas le préparer, il le dit et le fichier passe par un autre chemin, au lieu d'attendre sans raison.
+- Quand un message passe par des téléphones proches, on insiste moins auprès de celui qui ne répond pas et son tour va à un autre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3710 (23-12-2026)
+- Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
+- En los grupos ya no se pierde una reacción, edición, mensaje fijado o eliminado que llega mientras la app se está abriendo; y al quitar una reacción, queda quitada aunque llegue desordenada.
 
 ### APK 3708 (23-12-2026)
 - Si te quedas sin internet, el teléfono busca por Bluetooth a tus contactos y se conecta cuando están cerca también con la app oculta o cerrada, aunque no tengas nada por enviar.
