@@ -245,6 +245,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
             var adv: String? = null
             for (i in 0 until md.size()) { adv = AdvertisedId.fromManufacturerData(md.valueAt(i)); if (adv != null) break }
             val said = adv ?: return
+            Multitud.shared.oido(said, t) // F-40: cuánta gente hay (solo se cuenta)
             val mac = norm(dev.address)
             val dbm = result.rssi
             handler.post {

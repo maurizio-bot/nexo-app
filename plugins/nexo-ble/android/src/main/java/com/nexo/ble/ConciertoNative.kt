@@ -69,6 +69,7 @@ object ConciertoNative {
         OutboxBle.ccHook = { from, cs -> onMark(from, cs) }
         NetBg.ccHook = { from, cs -> onMark(from, cs) }
         BleService.ccLoc = core.hasModes()
+        Multitud.shared.concierto = core.hasModes() // F-40: con modo concierto, el modo multitud vigila y sube antes
     }
 
     /** La app me da sus modos (JSON de concierto.ccNativeModes). */
@@ -79,6 +80,7 @@ object ConciertoNative {
         try { if (has) store(ctx!!).write(FILE, json) else store(ctx!!).delete(FILE) } catch (e: Throwable) {}
         val was = BleService.ccLoc
         BleService.ccLoc = has
+        Multitud.shared.concierto = has // F-40
         if (was != has) main.post {
             val r = try { BleService.live?.foreground(BleService.inCall) } catch (e: Throwable) { null }
             log("Modo concierto ${if (has) "encendido" else "apagado"}: servicio ${r ?: "sin cambio (no está en marcha)"}")
