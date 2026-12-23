@@ -33,7 +33,7 @@ const M = (n) => ('0' + n.toString(16)).slice(-2).repeat(6), YO = 'nxmeme0001', 
     t.rel._handleRp({ v: 1, type: 'rp', id: 'q1', from: 'nxazar0001', dst: C, hops: 1, pa: 1 }, M(1)); r[clave ? 'U4_con_clave_si' : 'U4_sin_clave_no'] = t.rel.routes.has(C) === clave; }
   { const t = mk(); t.listo(M(1)); t.rel.pasoMarca(M(1)); t.ble._macToNexoId.set(M(1), 'nxotro0001'); r.U5_sella = BLE_KEY_METHODS.hopSeals.call(t.ble, M(1)) === true; }
   { const t = mk(); for (let i = 1; i <= 5; i++) { t.listo(M(i)); t.rel.pasoMarca(M(i)); }
-    const rq = (id, de) => { t.rel._rqRate = new Map(); t.ble.sale.length = 0; t.rel._handleRq({ v: 1, type: 'rq', id, from: 'nxpreg0001', dst: 'nxlejo' + id.slice(-4), ttl: 7, path: [], pa: 1 }, M(de)); return t.ble.sale.filter((x) => x.p.type === 'rq').length; };
+    const rq = (id, de) => { t.rel._rqRate = new Map(); t.rel._rqTot = null; t.ble.sale.length = 0; t.rel._handleRq({ v: 1, type: 'rq', id, from: 'nxpreg0001', dst: 'nxlejo' + id.slice(-4), ttl: 7, path: [], pa: 1 }, M(de)); return t.ble.sale.filter((x) => x.p.type === 'rq').length; };
     r.U6_primera_a_todos = rq('a0000', 1) === 4; let n = 1; for (let i = 1; i < 300; i++) if (rq('a' + String(i).padStart(4, '0'), 1)) n++;
     r.U6_pasadas_de_uno = n; r.U6_uno_tiene_tope = n > 5 && n <= 40; r.U6_otro_sigue = rq('b0001', 2) === 4; }
   { const t = mk(); [1, 2, 3].forEach((i) => t.listo(M(i))); t.rel.pasoMarca(M(1)); t.rel._pasoTrajo('sx1', M(1)); t.rel._pasoTrajo('sx1', M(2)); r.U7_al_primero = (t.rel._pasoVuelta({ re: 'sx1' }) || {}).deviceId === M(1);

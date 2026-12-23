@@ -1,7 +1,7 @@
 // F-120: el puente entre desconocidos. Un enlace con un NEXO del que no sé quién es (código rotativo) sirve de camino con un nombre de paso: uno
 // al azar por enlace para él y otro para mí, que duran lo que el enlace y no salen de aquí. No se le pregunta quién es ni se le dice quién soy.
 // Métodos de BleRelay (Object.assign al prototipo). Por un enlace así solo sale lo mío en sobre sellado ('sx').
-import { DISCOVER_WAIT_MS, PASO_AJENAS_H } from './ble_relay_conf.js';
+import { DISCOVER_WAIT_MS, PASO_AJENAS_H, PASO_AJENAS_ENLACE_H } from './ble_relay_conf.js';
 
 var VUELTA_MS = 10 * 60000, VUELTA_MAX = 500, LISTO_MS = 600, OTRA_VEZ_MS = 3500, CUSTODIA_MS = 8000;
 var SALTO = ['rk', 'rp', 'ack', 'acks', 'read_receipt', 'ping', 'pong', 'ni', 'ig']; // avisos entre los dos extremos del enlace: van con el nombre de paso
@@ -20,7 +20,13 @@ export var PASO = {
     var z = this._paso && this._paso.get(_mac(deviceId)), nx = z && !z.abierto && this._duenoReal(deviceId);
     return !z || z.abierto || (nx && (this._isContact(nx) || this._agregando())) ? null : z;
   },
-  _agregando() { return Date.now() < ((this.ble && this.ble._visibleUntil) || 0); },
+  // Mi NEXO ID está a la vista de todos: «Agregar» abierto, o aún sin contactos
+  _agregando() { var b = this.ble; return !!b && (typeof b._isVisible === 'function' ? b._isVisible() : Date.now() < (b._visibleUntil || 0)); },
+  // Le estoy preguntando quién es por este enlace (Fénix, «Agregar»): su respuesta vale y la pregunta sale
+  _preguntando(deviceId) {
+    var b = this.ble || {}, m = _mac(deviceId), now = Date.now(), w = b._whoAsked && b._whoAsked.get(m);
+    return now - ((b._idWant && b._idWant.get(m)) || 0) < 30000 || now - ((w && w.ts) || 0) < 30000;
+  },
   pasoAbre(deviceId) { var z = this._paso && this._paso.get(_mac(deviceId)); if (z) z.abierto = true; },
   _pasoN(deviceId) { var z = this.esPaso(deviceId); return z ? z.n : ''; },
   _dueno(deviceId) { return this._pasoN(deviceId) || this._duenoReal(deviceId); },
@@ -28,7 +34,7 @@ export var PASO = {
   pasoMarca(deviceId) {
     if (!_radio(deviceId) || !this._isReady(deviceId)) return null;
     if (this._paso && this._paso.has(_mac(deviceId))) return this.esPaso(deviceId);
-    if (this._duenoReal(deviceId)) return null;
+    if (this._duenoReal(deviceId) || Date.now() - ((this.ble._whoIsAt && this.ble._whoIsAt.get(_mac(deviceId))) || 0) < 26000) return null; // _askWhoIs: puede ser un contacto, se está identificando
     this._paso = this._paso || new Map(); this._pasoAl = this._pasoAl || new Set();
     var m = _mac(deviceId), z = { n: 'nx' + _azar(8), y: 'nx' + _azar(8), dev: deviceId }; this._paso.set(m, z); this._pasoAl.add(z.n); this.capable.add(z.n);
     return z;
@@ -70,9 +76,12 @@ export var PASO = {
     var self = this, de = self.rqFrom.get(id), now = Date.now();
     if (de && _mac(de.deviceId) === _mac(dev)) return;
     if (de) { // cupo de lo ajeno: en una multitud nadie gasta la radio de este teléfono sin fin
-      self._pasoAj = (self._pasoAj || []).filter(function(t) { return now - t < 3600000; });
-      if (self._pasoAj.length >= PASO_AJENAS_H) return;
-      self._pasoAj.push(now);
+      if (disc.cupo === undefined) { // cuenta la búsqueda, no cada vecino; y cada enlace tiene el suyo, dentro del total
+        var om = _mac(de.deviceId), aj = self._pasoAj = (self._pasoAj || []).filter(function(x) { return now - x.t < 3600000; });
+        disc.cupo = aj.length < PASO_AJENAS_H && aj.filter(function(x) { return x.m === om; }).length < PASO_AJENAS_ENLACE_H;
+        if (disc.cupo) aj.push({ t: now, m: om });
+      }
+      if (!disc.cupo) return;
     }
     disc.sent.add(z.n);
     self._touch(dev);
@@ -100,7 +109,11 @@ export var PASO = {
   _pasoToca(deviceId) { var m = _mac(deviceId), now = Date.now(); this.transient.forEach(function(t) { if (t && _mac(t.deviceId) === m) t.lastUse = now; }); },
 
   // ---------- la vuelta: la confirmación regresa por donde vino el sobre, sin buscar otra vez ----------
-  _pasoTrajo(id, deviceId) { if (id && this.pasoMarca(deviceId)) _pon(this._vuelta = this._vuelta || new Map(), String(id), { dev: deviceId, ts: Date.now() }, VUELTA_MAX); },
+  // El primero que lo trajo se queda con la vuelta mientras siga ahí (otro con el mismo id no se la lleva)
+  _pasoTrajo(id, deviceId) {
+    var v = this._vuelta && this._vuelta.get(String(id));
+    if (id && !(v && this._isReady(v.dev) && Date.now() - v.ts < VUELTA_MS) && this.pasoMarca(deviceId)) _pon(this._vuelta = this._vuelta || new Map(), String(id), { dev: deviceId, ts: Date.now() }, VUELTA_MAX);
+  },
   _pasoVuelta(item) {
     var v = item.re && this._vuelta && this._vuelta.get(item.re);
     return v && Date.now() - v.ts < VUELTA_MS && this.esPaso(v.dev) && this._isReady(v.dev) ? { deviceId: v.dev, direct: true, hops: 1 } : null;
@@ -126,7 +139,7 @@ export var PASO = {
     if (!z || !me || String(out).toLowerCase().indexOf(me) < 0) return out;
     try { p = JSON.parse(out); } catch (e) { return out; }
     if (!p || typeof p !== 'object' || p.type === 'sx') return out;
-    if (p.type === 'kx') return this._agregando() || Date.now() - ((this.ble._idWant && this.ble._idWant.get(_mac(deviceId))) || 0) < 30000 ? out : null; // decir quién soy: solo con «Agregar»
+    if (p.type === 'kx') return this._agregando() || this._preguntando(deviceId) ? out : null; // decir quién soy: solo con «Agregar»
     var de = _nid(p.from || p.fr || p.fromNexoId || (p.payload && p.payload.senderNexoId));
     if (p.t || ((p.type === 'chat' || p.to) && de === me)) return null; // un flujo o un mensaje mío sin sellar no sale por aquí
     if (SALTO.indexOf(p.type) < 0) return out;

@@ -347,8 +347,7 @@ export class BleRelay {
     // si el puente se apagaba o la escritura fallaba, el origen quedaba en ✓ sin reintentar. Un repetido espera a esa misma escritura
     if (self.seen.has(key)) { if (isChat) self._custodyWhenSaved(deviceId, p.msgId, self._queued('pkt', id, to, h)); return true; }
     self._seenAdd(key);
-    p.hp = hp;
-    if (p.type === 'sx') self._pasoTrajo(id, deviceId); // F-120
+    p.hp = hp; if (p.type === 'sx') self._pasoTrajo(id, deviceId); // F-120
     var item = { id: id, kind: 'pkt', reliable: isChat, dst: to, origin: _nid(p.from), data: JSON.stringify(p), h: h, prev: _mac(deviceId), re: typeof p.re === 'string' ? p.re : undefined, ts: Date.now(), tries: 0 };
     console.log('[JUMP] Puente: ' + p.type + ' ' + id + (item.origin ? ' de ' + item.origin : '') + ' para ' + to + ' (salto ' + hp + ')');
     self._enqueue(item);
@@ -937,7 +936,7 @@ export class BleRelay {
   }
 
   _sendRp(id, d, hops, deviceId, pa) {
-    var pkt = { v: 1, type: 'rp', id: id, from: pa ? this._pasoYo(deviceId) : this.me(), dst: d, hops: hops };
+    var pkt = { v: 1, type: 'rp', id: id, from: pa ? this._pasoYo(deviceId) : this.me(), dst: d, hops: hops, pa: pa ? 1 : undefined };
     this._touch(deviceId);
     this.ble._sendMessageNative(deviceId, JSON.stringify(pkt), null).catch(function() {});
   }
@@ -945,13 +944,14 @@ export class BleRelay {
   _handleRp(p, deviceId) {
     var self = this, now = Date.now();
     var id = String(p.id || ''), d = _nid(p.dst), via = _nid(p.from), hops = (Number(p.hops) || 0) + 1;
-    via = self._pasoN(deviceId) || via; // F-120: por un enlace de paso cuenta el enlace, no lo que diga
+    via = self._pasoN(deviceId) || (p.pa === 1 && self._dueno(deviceId)) || via; // F-120: contestado de paso: cuenta el enlace, no lo que diga
     if (!id || !_isNx(d) || !_isNx(via) || hops > MAX_HOPS) return;
     if (self._dueno(deviceId) !== via) return; // seguridad 07-12: «from» en claro: del enlace de ese vecino (como «rt»)
     self._touch(deviceId);
     setAddTope(self.capable, via, MAPAS_MAX.capable, esContacto, self);
     self.neighbors = self._computeNeighbors();
     if (!self.neighbors.has(via)) return;
+    if (self.esPaso(deviceId) && !self.rqFrom.has(id) && !self.ble._sealKeyFor(d)) return; // F-120: sin con qué sellar no sirve, y taparía otra
     if (!self._rpPendiente(id, d, via, now)) return; // S13 (P-4, d1): rp solo como respuesta a un rq pendiente (ble_relay_rutas.js)
     var cur = self.routes.get(d);
     self._rtOffer(d, via, hops, now); // seguridad 07-12: alternativa si la ruta de ahora no entrega

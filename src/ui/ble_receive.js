@@ -158,6 +158,7 @@ export const BLE_RECEIVE_METHODS = {
         // v6.12.0: el puente que lo trajo espera confirmación de este salto (no ve qué hay dentro: puede ser una
         // confirmación o un kx, que no se confirman por su id); sin ella lo guardaba y reintentaba sin fin
         if (Number(ps.hp) > 0 && self.relay && self.relay.pasoMarca) self.relay.pasoMarca(data.deviceId); // F-120
+        else if (self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId)) ps.hp = 1; // directo, sin saber que era yo: se confirma igual, sellado
         if (Number(ps.hp) > 0 && ps.msgId && self.relay) self.relay._sendCustody(data.deviceId, ps.msgId);
         if (Number(ps.hp) > 0) self._creditBridge(data.deviceId, ''); // 3323
         return e2eOpenAnon(ps.c).then(function(inner) {
@@ -220,9 +221,9 @@ export const BLE_RECEIVE_METHODS = {
         return kxR.then(function() { return null; }, function() { return null; });
       }
       // F-120: por un enlace de paso, un desconocido (una versión anterior) dice quién es sin que nadie se lo pregunte: el enlace sigue siendo de
-      // paso y no se le contesta quién soy. Un contacto, o quien pregunta con «Agregar» abierto (id), como siempre; con el mío abierto, también
+      // paso y no se le contesta quién soy. A un contacto, a quien lo pregunta y a quien yo se lo pregunté, como siempre
       if (self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId)) {
-        if ((p.rq && p.id) || _isBLEContact(p.from) || Date.now() < (self._visibleUntil || 0)) self.relay.pasoAbre(data.deviceId);
+        if (p.rq || _isBLEContact(p.from) || self.relay._agregando() || self.relay._preguntando(data.deviceId)) self.relay.pasoAbre(data.deviceId);
         else {
           if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') self._noteKxPeer(data.deviceId, p);
           return Promise.resolve(null);
