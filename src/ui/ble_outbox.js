@@ -224,7 +224,7 @@ export const BLE_OUTBOX_METHODS = {
       var p = JSON.stringify(env);
       if (p.length > OUT_P_MAX) return { skip: true }; // no cabe: lo manda la app
       var peer = self.net && self.net.peers && self.net.peers.get(nx);
-      var mf = ''; try { mf = (self.net && typeof self.net._myWakeFor === 'function' && self.net._myWakeFor(nx)) || ''; } catch (eM) {}
+      var mf = ''; try { mf = (!self.miembroDe(nx) && self.net && typeof self.net._myWakeFor === 'function' && self.net._myWakeFor(nx)) || ''; } catch (eM) {}
       var it = { id: id, nx: nx, p: p, at: Number(ts) || Date.now(), wk: (peer && peer.fcmToken) || '', mf: mf.indexOf('s2.') === 0 ? mf : '' }; // SEG-1: mi boleto para él
       if (gen !== (self._outboxGen || 0)) return null; // SEG-K: su clave cambió mientras se cifraba: otra vuelta
       cache.set(id, it);
@@ -414,6 +414,11 @@ export const BLE_OUTBOX_METHODS = {
     // sube lo de quienes tienen secreto de pareja (los demás esperan en la bandeja)
     var rk2s = {}; // seguridad 07-12: su llave v2 del código rotativo (si me la dio)
     try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && !_netHeld(c) && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; if (/^[0-9a-f]{64}$/.test(c.rk2 || '')) rk2s[nx] = c.rk2; } }); } catch (e) {}
+    // F-84b: los miembros de mis grupos que no son contactos también cuentan (antes su copia no salía hasta abrir la app), pero solo para lo del
+    // grupo: lo 1 a 1 de un contacto borrado no entra (F-78) y no se les busca de cerca como a un contacto (nearL). Solo si ya se
+    // les puede cifrar: uno sin su paquete de claves dejaba la lista a medias y no salía lo de nadie
+    var mb = {}, gs = self.groups;
+    try { if (gs && typeof gs.miembros === 'function') gs.miembros().forEach(function(c) { var nx = _normId(c.nexoId); if (!netNx[nx] && gs._sirve(nx)) { netNx[nx] = mb[nx] = 1; pubs[nx] = c.publicKey; } }); } catch (e) {}
     // De qué chats mirar: a quién se le mandó algo en esta sesión (_msgDest) y los que tienen pendientes sin camino (_outboxNote). No
     // se lee el historial de todos los contactos cada vez que la app se oculta.
     try { if (self._msgDest) self._msgDest.forEach(function(nx) { if (netNx[nx]) cand[nx] = 1; }); } catch (e) {}
@@ -426,6 +431,7 @@ export const BLE_OUTBOX_METHODS = {
           var chain = Promise.resolve(), any = false;
           (list || []).forEach(function(m) {
             var id = m && (m.msgId || m.messageId || m.id);
+            if (mb[nx] && !gs.vaA(outboxGrpOf(m), nx)) return; // F-84b
             // esperas eternas, puntos 1 y 2 (diag. 04-12: 3 archivos al S23 en su buzón, ✓ sin ✓✓, 3 h; el Bluetooth solo lo encontró al
             // abrir la app): algo mío aún sin ✓✓ de hace menos de un día (en su buzón, o que no cabe en la bandeja) → que el nativo lo busque
             if (m && m._own === true && m.hidden !== true && (m.status === 'sent' || m.status === 'pending' || m.status === 'sending') && tNow - (Number(m.timestamp) || 0) < OUT_SEEK_MS) seek[nx] = 1;
@@ -470,7 +476,7 @@ export const BLE_OUTBOX_METHODS = {
       // F-BTSINRED-c (dueño 21-12): todos mis contactos con clave: sin internet el teléfono los busca también con la app oculta o cerrada,
       // aunque no haya nada pendiente (si hay internet o no, lo mira él). La firma lleva sus claves de código: si una cambia, se vuelve a dar.
       // Sin bloqueados. La primera vez de cada sesión se da aunque esté vacía: el teléfono guarda la de la sesión anterior
-      var nearL = Object.keys(netNx).filter(function(nx) { return !isBlocked(nx); }).sort().slice(0, OUT_NEAR_MAX), nsig = nearL.map(function(nx) { return nx + ':' + pubs[nx] + ':' + (rk2s[nx] || ''); }).join(',');
+      var nearL = Object.keys(netNx).filter(function(nx) { return !mb[nx] && !isBlocked(nx); }).sort().slice(0, OUT_NEAR_MAX), nsig = nearL.map(function(nx) { return nx + ':' + pubs[nx] + ':' + (rk2s[nx] || ''); }).join(',');
       // 3269: los enlaces Bluetooth LISTOS de esos contactos (ya identificados por la app): por ellos también sale lo pendiente
       var links = [], want = {};
       items.forEach(function(x) { want[x.nx] = 1; });

@@ -1,6 +1,7 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgSaved
 import com.nexo.ble.NetForApp
+import com.nexo.ble.NetOutbox
 import com.nexo.ble.Secp256k1
 import org.json.JSONArray
 import org.json.JSONObject
@@ -73,6 +74,36 @@ class NetBgMiembroTest {
         } finally { bg.stop(); try { w.close() } catch (e: Exception) { }; p.destroy() }
     }
     @Test fun laSolicitudDeUnMiembroAvisa() { assertTrue(avisaSolicitud(true)); assertTrue(!avisaSolicitud(false), "la de un contacto no avisa") }
+    // F-84b: lo que le escribí en el grupo sale del teléfono con la app cerrada, SIN mi token del toque (a quien no es contacto no se le da), y al
+    // llegar su ✓✓ se deja de insistir. El ✓✓ de otro mensaje no lo quita
+    @Test fun loMioParaUnMiembroSaleYSuAcuseLoRetira() {
+        val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
+        val lines = CopyOnWriteArrayList<String>()
+        val rd = BufferedReader(InputStreamReader(p.inputStream)); val url = rd.readLine().removePrefix("URL ").trim(); val w = p.outputStream.bufferedWriter()
+        Thread { try { while (true) { val l = rd.readLine() ?: break; lines.add(l) } } catch (e: Exception) { } }.apply { isDaemon = true; start() }
+        val bg = NetBg({ _, _, _, _, _, _ -> }); bg.keep = NetForApp(File(createTempDirectory("gm").toFile(), NetForApp.FILE))
+        val mio = "gm123abc_aaaaaaaa"
+        fun acuse(id: String) { val b = JSONObject().put("t", System.currentTimeMillis()).put("p", JSONObject().put("v", 1).put("type", "ack").put("msgId", id).toString())
+            w.write("{\"kraw\":\"${Secp256k1.hex(kraw)}\",\"from\":\"$de\",\"to\":\"$yo\",\"body\":$b}\n"); w.flush() }
+        fun espera(ms: Long, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(50) }; return f() }
+        try {
+            bg.configure(yo, listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact(de, "Ana", kraw, gm = true)))
+            bg.outboxSet(listOf(NetOutbox.Item(mio, de, "{\"v\":1,\"type\":\"chat\",\"msgId\":\"$mio\"}", System.currentTimeMillis(), "", "")), "token-del-toque-de-prueba-0123456789", "")
+            bg.start()
+            var salio: JSONObject? = null
+            assertTrue(espera(20000) {
+                lines.clear(); w.write("DUMP\n"); w.flush(); espera(2000) { lines.any { it.startsWith("EVENTS ") } }
+                val evs = JSONArray((lines.lastOrNull { it.startsWith("EVENTS ") } ?: "EVENTS []").removePrefix("EVENTS "))
+                salio = (0 until evs.length()).mapNotNull { NetBg.open(kraw, yo, de, evs.getJSONObject(it).getString("content")) }.firstOrNull { it.optString("n") == mio }
+                salio != null
+            }, "su copia del grupo no salió")
+            assertEquals("", salio!!.optString("f"), "a un miembro que no es contacto no se le da mi token del toque")
+            acuse("gm999zzz_aaaaaaaa"); acuse("otro"); Thread.sleep(800)
+            assertEquals(1, bg.outbox.size(), "el ✓✓ de otro mensaje no la quita")
+            acuse(mio)
+            assertTrue(espera(10000) { bg.outbox.size() == 0 }, "con su ✓✓ deja de insistir")
+        } finally { bg.stop(); try { w.close() } catch (e: Exception) { }; p.destroy() }
+    }
     @Test fun seGuardaQueEsMiembro() {
         val c = NetBgSaved.Config(yo, listOf("wss://a.example"), 5L, listOf(NetBg.Contact(de, "Ana", kraw, gm = true), NetBg.Contact("nxcccccccc", "Eva", kraw)))
         assertEquals(listOf(true, false), NetBgSaved.configFrom(NetBgSaved.configJson(c))!!.contacts.map { it.gm })

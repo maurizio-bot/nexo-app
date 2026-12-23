@@ -2672,7 +2672,7 @@ class NativePhone {
           const old = prev.find((y) => y.id === x.id && y.nx === x.nx && !(y.bt && !y.chunks && x.p && (x.ev || !x.ck))); if (old && !old.chunks && x.ck) miss.push(x.id);
           if (old && btDe(x)) old.bt = true;
           if (old) { if (old.chunks) nFiles++; return old; }
-          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
+          const it = { id: x.id, nx: x.nx, p: x.p, at: x.at || Date.now(), wk: x.wk || '', mf: x.mf || '', rl: Array.isArray(x.rl) ? x.rl : [] }; // rl (F-75b): los relés del puntero
           if (btDe(x)) { it.bt = true; it.holdUntil = Date.now() + 20000; }
           if (x.ev || x.ck) {
             if (self.opts.noOutboxFiles) return null;
