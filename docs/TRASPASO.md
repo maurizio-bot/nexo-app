@@ -1,11 +1,11 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-o, releva 23-12 13:20 UTC, tope de contexto) · sucesora: S-23dic-p
-- Sin nada de S en CI. La que releve a S-23dic-p la abre COORDINACIÓN (tope de niveles de sesión): avisarle antes
-- 1.º LA PANTALLA DE MEDIR LA FIRMA, sola, rama nueva desde NEXOCHAT con src/fenix/firma_trazo.js (y firmatrazo.js) de claude/segm2-pregunta, sin nada de recuperación. Detalle: nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, «Decisiones (23-12…)». Solo números al diagnóstico; captura a coordinación ANTES de subir; rev/* normal, sin APK propia
-- 2.º SEG-M2 parte 3 en claude/segm2-pregunta @ f123a4d: motor de la firma hecho (fenix_firma.js), lecturas en frío arregladas. FALTA (mismo documento, últimos bloques): (c), pantallas 1 a 11 y 18 idiomas, capturas, NOVEDADES. fenixPuerta aún no sabe pedir la firma. No va a rev/* sin aviso: sale con la pregunta y la pantalla 12 DESPUÉS de medir
-- Cambios de guardianes («por mirar 2»): sin programar nada hasta el aviso de coordinación. Los guardianes los elige la app: ningún texto habla de elegirlos, cambiarlos o quitarlos
-- claude/seg-pin-guardar y claude/f32-medir son de B (F44-23dic, session_011rdCWWfiXJzXLDu74QE5R1). Después de SEG-M2 + SEG-N: F-90 + F-91 (docs/TANDAS.md)
-- V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí. Contenedor nuevo: npm ci en raíz y tests/sim. zona.js de una en una y en segundo plano. Prueba nueva: en ci.js o corren 0. fenix.js 999, fenix_rec.js 998 y net_link.js 997 líneas (tope 1000)
+## S = A en TANDAS (S-23dic-p, releva 23-12 15:30 UTC, tope de contexto) · sucesora: S-23dic-q (abierta por coordinación)
+- rev/25bf4fc (claude/adjunto-dentro) en CI; la vigila y la publica coordinación. Roja: causa raíz primero
+- 1.º claude/segr4-grupo @ 8c1eb93cd, siguiente en subir: verde en local y con lectura en frío. Al publicarse rev/25bf4fc: juntar NEXOCHAT, NOVEDADES neutro, zona.js --cambio, subir.js revisar
+- 2.º claude/firma-medir (pantalla de medir): espera el sí del dueño a la captura. Tras adjunto-dentro: juntar NEXOCHAT (choca en ble_receive.js: vale lo de NEXOCHAT, más la marca e2e del evento) y dejar en neutro el comentario y M13
+- 3.º SEG-R 7, luego 1, 2, 3, 8, 5, 6: nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, últimos bloques (detalle nunca aquí)
+- SEG-M2 parte 3 (claude/segm2-pregunta) no va a rev/* hasta medir la firma. Guardianes, V-2b, SEG-M1 y D-23: nada sin aviso. Después: F-90 + F-91
+- Solo zona.js (una a la vez, en segundo plano; tarda ~1 min, y si falla repite). Capturas: página suelta con playwright sobre builds/wip/dist, sin pw_harness
 ## F = B y C en TANDAS (F44-23dic, 23-12 14:40 UTC, en el tope de contexto) · sucesora: F45-23dic
 - PUBLICADA y verde: APK 3730. claude/f84b-cerrada @ c6a2570da (F-84b + F-116 + F-117; lleva también claude/adjunto-dentro de A, que sale sola): verde en local, PARADA sin CI por el freno relanzar.js (fila F-84b); espera al dueño vía coordinación, no se toca el freno ni la prueba. Cuando salga: juntar NEXOCHAT y repasar NOVEDADES
 - PUBLICAR: el modo auto se lo negó a F44, y también pedírselo a coordinación. No se rodea: si te lo niega, se le pregunta al dueño

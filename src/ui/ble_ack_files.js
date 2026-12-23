@@ -1,5 +1,5 @@
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
-import { _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
+import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
@@ -68,6 +68,7 @@ export const ackFiles = {
       if (r[3]) em.xs = r[3]; // 4A: la cabecera lleva xs y no el comentario ni «ver una vez» en claro
       if (r[3] && xm) Object.keys(xm).forEach(function(k) { delete em[k]; }); // seguridad 07-12: ni el tipo ni las medidas
       delete em.rp; // la cita solo viaja sellada (en xs)
+      _LOCALES.forEach(function(k) { delete em[k]; }); // referencias de ESTE teléfono: no viajan en la cabecera
       return [r[0], em];
     });
   },
