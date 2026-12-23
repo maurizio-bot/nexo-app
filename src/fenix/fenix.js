@@ -34,7 +34,7 @@ import { createFenixEntorno } from './fenix_entorno.js'; // 3148: Fénix Entorno
 import { fxRule, fxXor, fxPinKey, fxPinOk, fxPinTrivial, fxPinAdivinable, fxRosBody, fxPinA2, fxDirect, FX_RULE, FX_PIN_A2, fxKbGuardian } from './fenix_regla.js'; // fase 3 (06-12); PIN con Argon2id (07-12)
 import { fxLeerJson, fenixArchivoMixin, KEYS_FILE } from './fenix_archivo.js'; // 07-12 (A3): «no existe» ≠ «no se pudo leer»; copia de cada archivo
 import { fenixOprfMixin, fxOprfVk } from './fenix_oprf.js'; // seguridad 07-12: PIN de 1 guardián con su Keystore (OPRF)
-import { fenixRecMixin } from './fenix_rec.js'; import { fenixPreguntaMixin } from './fenix_pregunta.js'; import { kwGuardar } from './copia_kw.js'; // S #6
+import { fenixRecMixin } from './fenix_rec.js'; import { fenixPreguntaMixin } from './fenix_pregunta.js'; import { fenixFirmaMixin } from './fenix_firma.js'; import { kwGuardar } from './copia_kw.js'; // S #6
 import { fenixCarrilMixin, _claseCarril, fxPutExtras, fxPutMismaEp } from './fenix_carril.js'; // 3448: carril de archivo por clase, enfriamiento y puertas al recibir       // fase 3: la recuperación (teléfono nuevo y guardián), aparte por tamaño
 import { createFenixAviso } from './fenix_aviso.js';   // fase 3 punto 5: aviso 24/48 h y «No fue él»
 import { e2eSign } from '../vault/e2e_crypto.js';
@@ -165,7 +165,7 @@ export class Fenix {
   // Fase 3: el PIN de Fénix (solo lo usa la regla de 1 contacto). Se guarda la llave derivada, nunca el PIN; cambiarlo rehace los pedazos
   // (el viejo deja de servir). Dueño 07-12: de 8 a 12 cifras y con Argon2id (perfil FX_PIN_A2 en i). true si quedó puesto
   async setPin(pin, o) {
-    if (!fxPinOk(pin) || fxPinTrivial(pin)) return false; // S12 (P-21): un PIN nuevo trivial no se acepta (recuperar con el de antes sí: fxPinOk)
+    if (!fxPinOk(pin) || fxPinTrivial(pin) || !(await this.puertaPin())) return false; // SEG-M2: con pregunta o firma, antes la puerta. S12 (P-21): un PIN nuevo trivial no se acepta (recuperar con el de antes sí: fxPinOk)
     if (fxPinAdivinable(pin) && !(o && o.ok === true)) return false; // fecha/lista: solo si la persona dijo «usar de todos modos» (FOCO 0)
     var t0 = Date.now(), salt = _hex(_rand(16)), kp = await fxPinKey(pin, salt, FX_PIN_A2);
     if (!kp) return false;
@@ -207,7 +207,7 @@ export class Fenix {
     var list = this._contacts().filter(function(c) {
       return c && c.publicKey && !c.pendingKey && !c.netHold && c.proto === 2 && c.fx && _isNx(_nid(c.nexoId || c.deviceUUID));
     });
-    return _fenixRank(list, this.close, Date.now(), this.cfg); // 3137: cercanos (Bluetooth) primero
+    return _fenixRank(this._pgElige(list), this.close, Date.now(), this.cfg); // 3137: cercanos (Bluetooth) primero
   }
 
   // 3137: cada guardián sabe si es «cercano» (se recupera en persona) o «por internet»; un cercano sin fragmento reemplaza a uno por
@@ -463,7 +463,7 @@ export class Fenix {
   }
 
   async _put(nx, dev, node) {
-    var self = this, s = self.state, pg = s.r === FX_RULE ? self._pgPut(nx) : undefined; if (pg === null) return; // SEG-M2: fuera de este reparto de la pregunta, espera al siguiente
+    var self = this, s = self.state, pg = s.r === FX_RULE ? self._pgPut(nx) : undefined; if (pg === null || !self._fmLista(nx)) return; // SEG-M2: fuera de este reparto de la pregunta o la firma, espera al siguiente
     if (self.inflight.has(nx) || !self.ble.ackSystem || !s.blob) return;
     if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
     if (s.pin && !self.pz) return; // 07-12: sin el PIN (no se pudo leer) un pedazo saldría sin su sal y la cuenta no se abriría: espera
@@ -480,7 +480,7 @@ export class Fenix {
       // Seguridad 07-12: K_pin pasa por el Keystore del guardián (op = su llave) y vk para que compruebe la prueba de éxito (vk no da K)
       if (payload.pz && s.op) { payload.pz.op = s.op; payload.vk = _hex(fxOprfVk(_unhex(s.k))); }
       var ros = await self._ros();
-      if (ros) payload.ros = ros; if (pg) payload.pg = pg; // SEG-M2: la pregunta personal
+      if (ros) payload.ros = ros; if (pg) payload.pg = pg; payload.fm = await self._fmPut(nx, ep); // SEG-M2: la pregunta personal y la firma
     }
     var id = 'fx_' + Date.now() + '_' + _hex(_rand(3));
     try {
@@ -560,7 +560,7 @@ export class Fenix {
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
       // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
-      var enP = fxDirect(deviceId) && !/^red:/.test(p.n || ''); if (rec.pg) out.oqp = await this._pgPing(from, enP);
+      var enP = fxDirect(deviceId) && !/^red:/.test(p.n || ''); if (rec.pg || rec.fm) out.oqp = await this._pgPing(from, enP);
       if (this.oprfNivel() >= 2) out.oq = await this._opPing(from, enP); // (red: hecha para la red y repetida por Bluetooth: no vale como en persona; por la red solo dice qué llave tiene)
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
@@ -991,7 +991,7 @@ export class Fenix {
 }
 
 Object.assign(Fenix.prototype, fenixCarrilMixin); // 3448 (fenix_carril.js)
-Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin); // fase 3: recuperación (fenix_rec.js)
+Object.assign(Fenix.prototype, fenixRecMixin, fenixPreguntaMixin, fenixFirmaMixin); // fase 3: recuperación (fenix_rec.js)
 Object.assign(Fenix.prototype, fenixOprfMixin); // seguridad 07-12: PIN con el guardián (fenix_oprf.js)
 Object.assign(Fenix.prototype, fenixArchivoMixin); // 07-12 (A3): leer y guardar sin perder la protección (fenix_archivo.js)
 Object.assign(Fenix.prototype, fenixPurgaMixin); // S7b: borrar un contacto purga su papel (P-22) y re-cifrado de segmentos (P-18)

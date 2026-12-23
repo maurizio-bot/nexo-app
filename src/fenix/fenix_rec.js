@@ -256,7 +256,7 @@ export var fenixRecMixin = {
     req.answered = true;
     this._fqEvent(req); // la tarjeta se cierra ya (el envío puede tardar)
     req.o = o; // seguridad 07-12: solo para esta cuenta se evalúa luego el PIN con mi Keystore ('fe', fenix_oprf.js)
-    this._fqMain(req); try { if (await this._pgPide(req, rec)) return 'pregunta'; } catch (e) { req.answered = false; console.warn('[FENIX] La pregunta personal no salió: ' + (e && e.message)); return false; }
+    this._fqMain(req); try { var falta = await this._pgPide(req, rec); if (falta) return falta === true ? 'pregunta' : falta; } catch (e) { req.answered = false; console.warn('[FENIX] La pregunta personal no salió: ' + (e && e.message)); return false; }
     return this._fqEntrega(req); },
   // Código escrito (y su pregunta contestada, si la tiene y es a distancia): sale el trozo
   async _fqEntrega(req) {
@@ -265,7 +265,7 @@ export var fenixRecMixin = {
     ['r', 'gs', 'pz'].forEach(function(k) { if (rec[k]) payload[k] = rec[k]; });
     // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
     if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
-    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; if (req.direct && !req.net) payload.pgp = pgEnPersona(rec); if (req.pgC) payload.pgc = req.pgC; // S #6: su parte de W, igual que la kb: solo de cerca
+    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; if (req.direct && !req.net) { payload.pgp = pgEnPersona(rec); payload.fmp = rec.fm && rec.fm.p; } if (req.pgC) payload.pgc = req.pgC; // S #6: su parte de W, igual que la kb: solo de cerca
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
     if (req.fe && this.ent) {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
@@ -623,7 +623,7 @@ export var fenixRecMixin = {
     this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
-    this._pgLlego(r, by, sk, p.pgc); if (!net) this._pgPimientas(r, o, p.pgp);
+    this._pgLlego(r, by, sk, p.pgc); this._fmLlego(r, by, sk); if (!net) { this._pgPimientas(r, o, p.pgp); if (p.fmp) { r.fmHubo = 1; this._pgPimientas(r, o, p.fmp); } }
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);

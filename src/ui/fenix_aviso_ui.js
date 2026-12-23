@@ -13,7 +13,7 @@ import { t } from './i18n.js';
 import { fxPinOk, fxPinTrivial, fxPinAdivinable, fxPinCorto } from '../fenix/fenix_regla.js';
 import { _showInfoToast } from './ui_bits.js';
 import { fenixReqNotify } from '../fenix/fenix_notif.js';
-import { fenixPreguntaGuardian } from './fenix_pregunta_ui.js';
+import { fenixPreguntaGuardian, fenixPuerta } from './fenix_pregunta_ui.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
 export function fenixHora(ms) { return _hora(ms); }
@@ -94,7 +94,8 @@ export function fenixPinAsk(title, text, cb, ph) {
 }
 
 function _poner(fx, pin, o, done) {
-  fx.setPin(pin, o).then(function(ok) {
+  fenixPuerta('pin').then(function(si) { return si ? fx.setPin(pin, o) : null; }).then(function(ok) {
+    if (ok === null) { if (done) done(false); return; } // SEG-M2: no contestó su pregunta (ya se le dijo)
     _showInfoToast(ok ? t('fx3_pin_ok', '🔑 PIN de Fénix puesto') : (fxPinOk(pin) && fxPinTrivial(pin) ? t('fx3_pin_weak', 'Elige un PIN más difícil de adivinar (no secuencias ni cifras repetidas)') : t('fx3_pin_bad', 'El PIN debe tener de 8 a 12 cifras')), 3000);
     if (done) done(ok);
   });

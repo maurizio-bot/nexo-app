@@ -107,9 +107,9 @@ export function fenixPuerta(para) {
     }).catch(function() { no('roto', 0, fin); });
   });
 }
-function _crear(hecho) {
+function _crear(hecho, sigue) {
   var fx0 = _fx(), habia = !!(fx0 && fx0.preguntaEstado().puesta);
-  return _desbloquea().then(function(ok) { return ok && (!habia || fenixPuerta('cambiar')); }).then(function(ok) {
+  return (sigue ? Promise.resolve(true) : _desbloquea()).then(function(ok) { return ok && (!habia || fenixPuerta('cambiar')); }).then(function(ok) {
     var fx = _fx(); if (!ok || !fx) return;
     var q = _campo('preg-q', t('fxp_ph_q', 'Tu pregunta'), 120), a = _campo('preg-a', t('fxp_ph_a', 'Tu respuesta'), 120), mal = _el('div', 'nx-ask-text preg-mal');
     q.value = fx.preguntaEstado().q || ''; mal.style.color = 'var(--nx-text)'; mal.setAttribute('role', 'alert'); mal.style.margin = '0';
@@ -119,6 +119,7 @@ function _crear(hecho) {
       { label: t('fxp_guardar', 'Guardar'), primary: true, cls: 'preg-ok', go: function(b) {
         b.disabled = true; mal.textContent = ''; mal.style.margin = '0';
         fx.setPregunta(q.value, a.value).catch(function() { return 'fallo'; }).then(function(e) {
+          if (e === 'puerta') { box.remove(); _crear(hecho, true); return; } // tardó más de lo que dura el permiso: otra vez la de ahora
           if (!e) { box.remove(); _showInfoToast(t('fxp_puesta', '💬 Pregunta personal guardada'), 3000); if (hecho) hecho(); return; }
           mal.textContent = e === 'corta' ? t('fxp_corta', 'La respuesta es demasiado corta: usa 3 letras o más.') : e === 'dentro' ? t('fxp_dentro', 'La respuesta no puede estar en la pregunta.')
             : e === 'pregunta' ? t('fxp_mal_q', 'Escribe una pregunta de 3 a 120 letras.') : t('fxp_fallo', 'No se pudo guardar. Prueba otra vez.');

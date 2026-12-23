@@ -153,6 +153,8 @@ export async function copiaSync() {
 export async function copiaCrear(pass) {
   _bi = _bi || window.bleInterface || null;
   var pl = _pl(); if (!copiaNativa().guardar || !_bi) return { error: 'sin soporte' };
+  // SEG-M2: con ella se abre la cuenta en otro teléfono: con pregunta personal o firma puestas, igual que pasarla
+  var fx = _bi.fenix; if (!(fx && fx.puertaPasar && await fx.puertaPasar().catch(function() { return false; }))) return { error: 'puerta' };
   var acc = await cuentaSerializar(_bi); if (!acc) return { error: 'sin cuenta' };
   var st = await _loadSt();
   if (st.nx && st.nx !== acc.nexoId) _st = st = {};

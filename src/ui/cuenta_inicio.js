@@ -18,6 +18,7 @@
 import { t } from './i18n.js';
 import { btOffAviso } from './bt_aviso.js'; // s21: «Recuperar cuenta» con el Bluetooth apagado
 import { kwsDeDueno } from '../fenix/copia_kw.js'; // S #6
+import { fenixPuerta } from './fenix_pregunta_ui.js'; // SEG-M2 parte 3
 import { fenixPinEsperaTexto, fenixPinSetup } from './fenix_aviso_ui.js'; // 07-12: a qué hora se puede volver a probar el PIN
 import { copiaNativa, copiaEstado, copiaCrear, copiaApagar, copiaSync, bsMirar, olvidarRestos, restaurarDesdeBS, elegirCopia, restaurarDesdeArchivo, bsAbrirConCandado } from '../fenix/copia_cuenta.js';
 
@@ -297,7 +298,7 @@ export function copiaPantallaCrear(listo) {
     if (String(a.value).length < PASS_MIN) { msg.textContent = t('ci_pass_corta', 'La contraseña necesita 8 caracteres o más.'); return; }
     if (a.value !== b.value) { msg.textContent = t('ci_pass_distinta', 'Las dos contraseñas no coinciden.'); return; }
     corriendo = true; msg.textContent = ''; ok.textContent = t('ci_guardando', 'Guardando…');
-    copiaCrear(a.value).then(function(r) {
+    fenixPuerta('copia').then(function(si) { return si ? copiaCrear(a.value) : { puerta: true }; }).then(function(r) {
       corriendo = false; ok.textContent = t('ci_guardar', 'Guardar la copia');
       if (r && r.ok) {
         p.box.textContent = '';
@@ -306,7 +307,7 @@ export function copiaPantallaCrear(listo) {
         hecho = true;
         var c = _btn('nx-copia-fin', 'nx-ci-btn', t('ci_entendido', 'Entendido')); c.onclick = function() { cerrar(p); }; p.box.appendChild(c);
         copiaSync().catch(function() {});
-      } else msg.textContent = r && r.cancelado ? t('ci_crear_cancelado', 'No se guardó: elige dónde guardarla y toca «Guardar».') : t('ci_crear_error', 'No se pudo guardar la copia.');
+      } else if (!r || !r.puerta) msg.textContent = r && r.cancelado ? t('ci_crear_cancelado', 'No se guardó: elige dónde guardarla y toca «Guardar».') : t('ci_crear_error', 'No se pudo guardar la copia.');
     }).catch(function() { corriendo = false; ok.textContent = t('ci_guardar', 'Guardar la copia'); msg.textContent = t('ci_crear_error', 'No se pudo guardar la copia.'); });
   };
   no.onclick = function() { cerrar(p); };

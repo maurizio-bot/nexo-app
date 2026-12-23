@@ -79,3 +79,24 @@ export function firmaCompara(ms, m) {
   var ds = ms.map(function(x) { return firmaDistancia(x, m); }).sort(function(a, b) { return a - b; }), d = (ds[0] + ds[1]) / 2, dur = ms.map(function(x) { return x.d; }).sort(function(a, b) { return a - b; })[1];
   return { ok: d <= p.u && Math.max(m.d / dur, dur / m.d) <= DUR_MAX, d: d, u: p.u };
 }
+var TAM = 13 + 4 * FIRMA_N; // duración, trazos, proporción, puntos (enteros de 16 bits) y dónde levanta (un bit por punto)
+/** Muestras → bytes, para guardarlas y mandarlas */
+export function firmaEmpaca(ms) {
+  var o = new Uint8Array(TAM * ms.length), v = new DataView(o.buffer);
+  ms.forEach(function(m, n) {
+    var b = n * TAM; v.setUint16(b, m.d); v.setUint8(b + 2, m.k); v.setUint16(b + 3, m.a);
+    m.p.forEach(function(x, i) { v.setInt16(b + 5 + 2 * i, x); }); m.u.forEach(function(x, i) { if (x) o[b + 5 + 4 * FIRMA_N + (i >> 3)] |= 1 << (i & 7); });
+  });
+  return o;
+}
+/** Bytes → las n muestras | null */
+export function firmaDesempaca(u8, n) {
+  if (!u8 || u8.length !== TAM * n) return null; var v = new DataView(u8.buffer, u8.byteOffset, u8.length), ms = [];
+  for (var j = 0; j < n; j++) {
+    var b = j * TAM, m = { v: FIRMA_V, d: v.getUint16(b), k: v.getUint8(b + 2), a: v.getUint16(b + 3), p: [], u: [] }, i;
+    for (i = 0; i < 2 * FIRMA_N; i++) m.p.push(v.getInt16(b + 5 + 2 * i));
+    for (i = 0; i < FIRMA_N; i++) m.u.push((u8[b + 5 + 4 * FIRMA_N + (i >> 3)] >> (i & 7)) & 1);
+    if (!firmaVale(m)) return null; ms.push(m);
+  }
+  return ms;
+}
