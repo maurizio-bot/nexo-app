@@ -24,6 +24,7 @@ import { _sendTextTo } from './send.js';
 import { isBlocked } from './bloqueo.js';
 import { vaultDeleteMessage } from '../vault/vault_manager.js';
 import { t } from './i18n.js';
+import { pintarAdorno } from './adornos.js'; // D-22: adorno de Navidad encima del círculo
 import { openAvatarCrop, takeCropBig } from './avatar_crop.js';
 import { printOfImage, printSame, printScore, printValid } from './img_print.js';
 
@@ -249,14 +250,16 @@ export function myAvatar() { return (_mine && _mine.img) || null; }
 
 // Pinta la foto en un círculo (si la hay); textEl: dónde van las iniciales (si no es el propio círculo)
 export function paintAvatar(el, nx, textEl) {
-  var img = el && avatarOf(nx);
-  if (!img) return false;
+  if (!el) return false;
+  var img = avatarOf(nx);
+  if (!img) { pintarAdorno(el, nx); return false; }
   el.style.backgroundImage = 'url("' + img + '")';
   el.style.backgroundSize = 'cover';
   el.style.backgroundPosition = 'center';
   el.style.backgroundRepeat = 'no-repeat';
   el.classList.add('nx-has-photo');
   (textEl || el).textContent = '';
+  pintarAdorno(el, nx);
   return true;
 }
 

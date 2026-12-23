@@ -1,0 +1,22 @@
+/* D-22 (dueño 22-12): adornos de Navidad sobre la foto de perfil. Se dibujan encima del círculo y pueden sobresalir; no reciben toques. */
+.nx-adorno { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.nx-adorno svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* El «+» sobre mi foto, en Perfil */
+.nx-av-caja { position: relative; flex-shrink: 0; }
+.nx-av-caja .nx-av { position: relative; }
+#nexo-ad-mas { position: absolute; right: -5px; bottom: -5px; z-index: 2; width: 26px; height: 26px; padding: 0; border: 2px solid #14152a; border-radius: 50%; background: #d92d3a; color: #fff; font-size: 18px; font-weight: 700; line-height: 20px; text-align: center; }
+#nexo-ad-mas::after { content: ''; position: absolute; inset: -5px -10px -10px -5px; }
+
+/* Selector */
+#nexo-adornos { position: fixed; inset: 0; z-index: 2147483646; display: flex; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; background: rgba(0, 0, 0, 0.7); }
+#nexo-adornos .ad-caja { width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 22px 16px 14px; border-radius: 24px; background: #14152a; border: 1px solid rgba(255, 255, 255, 0.14); color: #fff; text-align: center; }
+#nexo-adornos h2 { margin: 0 0 6px; font-size: 20px; line-height: 1.25; font-weight: 700; color: #fff; }
+#nexo-adornos p { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: rgba(255, 255, 255, 0.8); }
+#nexo-adornos .ad-rejilla { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+#nexo-adornos .ad-op { display: flex; flex-direction: column; align-items: center; gap: 14px; min-width: 0; padding: 24px 4px 10px; border: 2px solid transparent; border-radius: 16px; background: rgba(255, 255, 255, 0.06); color: #fff; font: inherit; }
+#nexo-adornos .ad-op[aria-checked="true"] { border-color: #00c8ff; background: rgba(0, 200, 255, 0.14); }
+#nexo-adornos .nx-av { position: relative; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #fff; }
+#nexo-adornos .nx-av.nx-has-photo { color: transparent; }
+#nexo-adornos .ad-nombre { font-size: 13px; line-height: 1.25; overflow-wrap: anywhere; }
+#nexo-adornos #nexo-ad-listo { margin: 0; min-height: 48px; }

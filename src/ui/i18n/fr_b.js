@@ -783,4 +783,13 @@ export default {
   nav_titulo: "Joyeux Noël et bonne année !",
   nav_texto: "Que Nexbeat t'aide à rester proche de ceux que tu aimes le plus.",
   nav_ok: "Merci !",
+  ad_titulo: "Décoration de Noël",
+  ad_sub: "Tes contacts la verront sur ta photo. Elle disparaît toute seule le 7 janvier.",
+  ad_gorro: "Bonnet",
+  ad_reno: "Renne",
+  ad_copos: "Flocons",
+  ad_barba_v: "Barbe verte",
+  ad_barba_b: "Barbe blanche",
+  ad_nada: "Aucune",
+  ad_listo: "Terminé",
 };

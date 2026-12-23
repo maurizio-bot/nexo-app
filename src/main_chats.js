@@ -30,6 +30,7 @@ import { primerosInstall, primeraVez, avisosConPrimerContacto, trasElNombre, bie
 import { _getBLEContacts } from './ui/ble_helpers.js';
 import { notifBannerInit } from './ui/notif_banner.js';
 import { avatarInit } from './ui/avatar.js';
+import { adornoInit } from './ui/adornos.js';
 import { updaterInit } from './ui/updater.js';
 import { usageInit } from './ui/usage_stats.js';
 import { profileInit } from './ui/profile_data.js';
@@ -544,6 +545,7 @@ async function initializeNexoApp() {
     })();
     startGroupMedia(); // ronda 2764: HD y archivos grandes en grupos (reanudar lo pendiente)
     avatarInit(); // ronda 2765: foto de perfil
+    adornoInit(); // D-22: adornos de Navidad
     updaterInit(); // 2986: avisa de una versión nueva (solo compilaciones con número; consulta GitHub, público)
     usageInit(); // 2989: contadores de uso y resumen diario al desarrollador
     autoDiagInit(); // 2974: diagnóstico automático al desarrollador (síntomas → mensaje oculto nexo_diag)

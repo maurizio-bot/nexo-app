@@ -783,4 +783,13 @@ export default {
   nav_titulo: "메리 크리스마스, 새해 복 많이 받으세요!",
   nav_texto: "Nexbeat가 소중한 사람들과 가까이 지내는 데 도움이 되길 바랍니다.",
   nav_ok: "고마워요!",
+  ad_titulo: "크리스마스 장식",
+  ad_sub: "연락처에게 내 사진 위에 표시됩니다. 1월 7일에 자동으로 사라집니다.",
+  ad_gorro: "모자",
+  ad_reno: "순록",
+  ad_copos: "눈송이",
+  ad_barba_v: "초록 수염",
+  ad_barba_b: "흰 수염",
+  ad_nada: "없음",
+  ad_listo: "완료",
 };

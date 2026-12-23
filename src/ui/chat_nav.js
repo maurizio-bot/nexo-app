@@ -125,6 +125,7 @@ export function _setupBackButton() {
         // #dueño 01-11 (atrás SOLO por gestos): el gesto del sistema también cierra las pantallas a pantalla completa cuyo
         // botón de «atrás» se quitó (Ajustes, Perfil, panel Agregar). Van ANTES que el chat porque están por encima de él.
         // Ajustes abierto desde Perfil (su atajo) lo reemplaza, así que el gesto vuelve a Perfil; abierto con la ruedita, a Contactos.
+        var ador = document.getElementById('nexo-adornos'); if (ador) { ador.remove(); return true; } // D-22: selector de adornos, encima de Perfil
         var cprof = document.getElementById('nexo-contact-profile'); // #dueño 05-11: la ficha del contacto se cierra por gesto/atrás (se le quitó el botón), como el resto
         if (cprof) { cprof.remove(); return true; }
         var settings = document.getElementById('nexo-settings-sheet');
