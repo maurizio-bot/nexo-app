@@ -8,6 +8,8 @@
 //  G2 la lectura falla un rato → el archivo NO se toca aunque haya cambios, aviso al diagnóstico; al volver, todo junto;
 //  G3 el archivo no es JSON → se usan los grupos de la copia .bak y lo dañado queda aparte (.roto);
 //  G4 con la lista ya leída, queda su copia .bak;
+//  G4b (F-23b) los sobres que esperan en disco: con 300 ya guardados, el siguiente NO se guarda (keepLate = false → sin ✓✓, quien lo manda lo
+//     reenvía) y no echa al más viejo, ya confirmado; y uno que termina de guardarse cuando la lista ya se leyó no queda para el próximo arranque;
 //  G5 (de punta a punta, simulador) B reinicia sin poder leer su lista y A escribe en uno de sus 2 grupos: el mensaje llega al leerla,
 //     el grupo es el mismo (no se rehízo: misma hora de entrada) y el otro grupo sigue en su archivo;
 //  G6 igual con un sobre LARGO (se confirma ✓✓ al descifrarlo) y B reinicia otra vez antes de poder leer la lista: el mensaje NO se
@@ -80,6 +82,29 @@ async function unidad(r, ok) {
   gs = new Groups(ble); await gs.ready; await sleep(100);
   r.g4 = { bak: ids(disk.get(BAK)) };
   ok.G4 = disk.get(BAK) === stored();
+
+  // G4b
+  const ls = new Map(); global.localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => { ls.set(k, String(v)); }, removeItem: (k) => { ls.delete(k); } };
+  plugin.deleteFile = (o) => { disk.delete(o.filename); return Promise.resolve({ ok: true }); };
+  const espera = () => Array.from(disk.keys()).filter((k) => /^nexo_grpw_/.test(k)).length;
+  disk.clear(); disk.set(F, stored()); failRe = /^nexo_groups/;
+  gs = new Groups(ble);
+  const guarda = (i) => gs.keepLate('gm' + i, { s: B1, t: '{}', d: null, m: { fr: B1 } });
+  const todos = await Promise.all(Array.from({ length: 301 }, (x, i) => guarda(i)));
+  const indice = JSON.parse(ls.get('nexo_groups_late') || '[]');
+  r.g4b = { guardados: todos.filter(Boolean).length, el_301: todos[300], sigue_el_primero: indice.indexOf(B1 + '|gm0') >= 0, archivos: espera(), repetido: await guarda(5) };
+  // uno que se está escribiendo cuando se lee la lista
+  ls.clear(); disk.clear(); disk.set(F, stored());
+  gs = new Groups(ble);
+  let suelta; const save0 = plugin.saveToFile;
+  plugin.saveToFile = (o) => (/^nexo_grpw_/.test(o.filename) ? new Promise((res) => { suelta = () => res(save0(o)); }) : save0(o));
+  const lento = guarda('lento');
+  failRe = null; await gs.ready; suelta(); const okLento = await lento;
+  plugin.saveToFile = save0;
+  for (let i = 0; i < 60 && (espera() || ls.get('nexo_groups_late')); i++) await sleep(100);
+  r.g4b.tarde = { ok: okLento, archivos: espera(), indice: ls.get('nexo_groups_late') || '' };
+  ok.G4b = r.g4b.guardados === 300 && r.g4b.el_301 === false && r.g4b.sigue_el_primero && r.g4b.archivos === 300 && r.g4b.repetido === true && okLento === true && !r.g4b.tarde.archivos && !r.g4b.tarde.indice;
+  delete global.localStorage;
   console.log = realLog;
   delete global.window;
 }

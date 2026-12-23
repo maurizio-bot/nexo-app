@@ -33,7 +33,10 @@
    sin internet y haya algún contacto sin enlace; se quita al volver internet; una red que parpadea no reinicia la ráfaga (5 min).
    Gasto: 21 vueltas la 1.ª hora y 12/h después (antes, sin pendientes: 0). Con internet, igual que antes. Prueba: `btsinred`.
    Parte b (23-12): el Wi-Fi conectado sin salida cuenta como sin red: relés configurados y ninguno abierto durante 12 s a la vista (60 s
-   con Tor siempre); los relés se siguen reintentando a su ritmo. Prueba: `wifisinsalida`. Falta: app oculta/cerrada (F-BTSINRED-c).
+   con Tor siempre); los relés se siguen reintentando a su ritmo. Prueba: `wifisinsalida`.
+   Parte c (23-12): igual con la app oculta o cerrada: la app da al teléfono sus contactos (`near`, en disco, sin caducar) y él los busca
+   mientras no haya internet (`OutboxDial.cercaGapMs`: 30 s × 10, luego cada 5 min; en reposo profundo Android lo espacia a ~9 min);
+   conecta como «cerca» y el enlace se queda. Gasto: 20–21 escaneos la 1.ª hora, 12/h después, ~5,5 s despierto cada uno. Prueba: `sinredoculta`.
 6. Fuera de eso, nada (ni «re-búsqueda + presencia» cada 15 s: el diagnóstico del S23 30-11 la muestra con la lista VACÍA `[]`,
    también con la app oculta: 83 escaneos en ~1 h).
 PORQUÉ: el Bluetooth es el camino de respaldo y el de cercanía; recibir no necesita escanear (anuncio + servidor GATT). Parar a la

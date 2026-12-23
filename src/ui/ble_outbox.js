@@ -27,6 +27,7 @@ import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
+import { isBlocked } from './bloqueo.js';
 import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { outboxLargo, outboxBtPut } from './ble_outbox_bt.js'; // F-70
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
@@ -43,6 +44,7 @@ var OUT_SMALL_MAX_BYTES = 1024 * 1024; // 3281: hasta aquí los trozos van junto
 var OUT_BIG_MAX = 2, OUT_BIG_BATCH = 8;   // F-36: grandes a la vez (BigSpool.MAX_BIG) y trozos por tanda (~450 KB por el puente)
 var OUT_PTR_BIG = 16000;                  // el aviso de un archivo de 5 MB (129 trozos): cifrado y en su sobre cabe en un evento (NetOutbox.MAX_P)
 var OUT_FILES_MAX = 4;                // a la vez en la bandeja (NetOutbox.MAX_FILE_ITEMS)
+var OUT_NEAR_MAX = 200;              // F-BTSINRED-c: contactos que el teléfono busca por Bluetooth sin internet (NetOutbox.MAX_NEAR)
 var OUT_SEEK_MS = 24 * 3600000;       // esperas eternas: a quién pedir al nativo que busque (seek): algo suyo sin ✓✓ de hace menos de un día
 var OUT_PTR_RELAYS = 5;               // relés que nombra el puntero (el que recibe los abre a demanda: pocos y los más probables)
 
@@ -465,18 +467,23 @@ export const BLE_OUTBOX_METHODS = {
       cache.forEach(function(v, k) { if (!seen[k]) cache.delete(k); });
       var sig = items.map(function(x) { return x.id; }).join(',');
       var seekL = Object.keys(seek).sort(), ssig = seekL.join(',');
+      // F-BTSINRED-c (dueño 21-12): todos mis contactos con clave: sin internet el teléfono los busca también con la app oculta o cerrada,
+      // aunque no haya nada pendiente (si hay internet o no, lo mira él). La firma lleva sus claves de código: si una cambia, se vuelve a dar.
+      // Sin bloqueados. La primera vez de cada sesión se da aunque esté vacía: el teléfono guarda la de la sesión anterior
+      var nearL = Object.keys(netNx).filter(function(nx) { return !isBlocked(nx); }).sort().slice(0, OUT_NEAR_MAX), nsig = nearL.map(function(nx) { return nx + ':' + pubs[nx] + ':' + (rk2s[nx] || ''); }).join(',');
       // 3269: los enlaces Bluetooth LISTOS de esos contactos (ya identificados por la app): por ellos también sale lo pendiente
       var links = [], want = {};
       items.forEach(function(x) { want[x.nx] = 1; });
+      nearL.forEach(function(nx) { want[nx] = 1; });
       var wantLinks = Object.assign({}, want);
       try {
-        if (items.length && self._macToNexoId) self._macToNexoId.forEach(function(nx, mac) {
+        if (self._macToNexoId) self._macToNexoId.forEach(function(nx, mac) {
           var st = self._getDeviceState(mac) || {};
           if (wantLinks[_normId(nx)] && (st.state === BLE_STATES.READY_TO_CHAT || st.state === BLE_STATES.NOTIFICATIONS_READY) && links.length < 64) links.push({ mac: mac, nx: _normId(nx) });
         });
       } catch (e) {}
       var lsig = links.map(function(l) { return l.mac; }).sort().join(',');
-      if (sig === (self._outboxSig || '') && (!items.length || lsig === (self._outboxLinks || '')) && ssig === (self._outboxSeekSig || '')) return items.length;
+      if (sig === (self._outboxSig || '') && lsig === (self._outboxLinks || '') && ssig === (self._outboxSeekSig || '') && nsig === self._outboxNearSig) return items.length;
       seekL.forEach(function(nx) { want[nx] = 1; }); // sus claves de código también: el nativo lo reconoce en el aire
       // 3279: la clave de los códigos rotativos de cada contacto con algo pendiente. El nativo busca a ese contacto escaneando y lo que
       // ve en el aire es su código de los 15 min, no su NEXO ID: con esta clave (la misma con la que la app lo reconoce, sale de su clave
@@ -502,12 +509,12 @@ export const BLE_OUTBOX_METHODS = {
       });
       return rkWork.then(function() {
         if (viejo()) return null;
-        return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '', seek: (typeof window !== 'undefined' && window.NEXO_SIN_SEEK) ? [] : seekL }); // NEXO_SIN_SEEK: contraprueba
+        return _safeNativeCall(pl, 'netOutboxSet', { items: wire, links: links, rk: rk, ep: ridEpochSeconds(), f: self.net.fcmToken || '', url: (typeof self.net.senderUrl === 'function' && self.net.senderUrl()) || '', seek: (typeof window !== 'undefined' && window.NEXO_SIN_SEEK) ? [] : seekL, near: nearL }); // NEXO_SIN_SEEK: contraprueba
       }).then(function(r) {
         // la lista llegó con copias de la clave de antes: fuera del teléfono (él no cambia un paquete que ya tiene) y otra vuelta
         if (viejo()) { if (r) items.forEach(function(x) { self._outboxDrop(x.id, true); }); return 0; }
         items.forEach(function(x) { if (fuera(x.id)) { self._outboxBigFree(x.id); sig = sig.split(',').filter(function(y) { return y !== x.id; }).join(','); } });
-        self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig;
+        self._outboxSig = sig; self._outboxLinks = lsig; self._outboxSeekSig = ssig; self._outboxNearSig = nsig;
         if (seekL.length) console.log('[NET] Bandeja de salida: el teléfono busca por Bluetooth a ' + seekL.join(', ') + ' (algo suyo sin ✓✓) aunque NEXO se duerma'); // i18n-ok: registro
         wire.forEach(function(y) { if (y.ids) stageDone(y.id, y.ids, (items.find(function(x) { return x.id === y.id; }) || {}).rl).forEach(function(i) { if (y.up.indexOf(i) < 0) self._outboxBigUp(y.id, i, y.ids[i]); }); }); // F-36: lo que subió la app mientras se entregaba
         self._outboxHave = new Set((r && Array.isArray(r.have)) ? r.have : []);

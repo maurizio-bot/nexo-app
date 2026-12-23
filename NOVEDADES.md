@@ -14,23 +14,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.
+- Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
+- En los grupos ya no se pierde una reacción, edición, mensaje fijado o eliminado que llega mientras la app se está abriendo; y al quitar una reacción, queda quitada aunque llegue desordenada.
 </es-419>
 <it-IT>
-- Con l'app aperta e un Wi-Fi che non dà internet, l'app cerca da sola i tuoi contatti via Bluetooth e si connette quando sono vicini, anche se non hai nulla da inviare.
+- Sulla stessa Wi-Fi, se il telefono del tuo contatto si addormenta la connessione non si chiude più: al risveglio continua senza riconnettersi, e intanto lo si cerca per un'altra via.
+- Nei gruppi non si perde più una reazione, modifica, messaggio fissato o eliminato che arriva mentre l'app si sta aprendo; e una reazione tolta resta tolta anche se arriva in disordine.
 </it-IT>
 <en-US>
-- With the app open and a Wi-Fi that has no internet, the app looks for your contacts over Bluetooth by itself and connects when they are near, even if you have nothing to send.
+- On the same Wi-Fi, if your contact's phone falls asleep the connection no longer closes: when it wakes up it carries on without reconnecting, and meanwhile another path is used.
+- In groups, a reaction, edit, pinned or deleted message that arrives while the app is opening is no longer lost; and a removed reaction stays removed even if it arrives out of order.
 </en-US>
 <pt-BR>
-- Com o app aberto e um Wi-Fi sem internet, o app procura sozinho seus contatos por Bluetooth e se conecta quando estão perto, mesmo que você não tenha nada para enviar.
+- No mesmo Wi-Fi, se o telefone do seu contato adormecer a conexão não é mais fechada: ao acordar continua sem reconectar, e enquanto isso ele é procurado por outro caminho.
+- Nos grupos não se perde mais uma reação, edição, mensagem fixada ou apagada que chega enquanto o app está abrindo; e uma reação removida continua removida mesmo que chegue fora de ordem.
 </pt-BR>
 <fr-FR>
-- Avec l'app ouverte et un Wi-Fi sans internet, l'app cherche seule vos contacts en Bluetooth et se connecte quand ils sont proches, même si vous n'avez rien à envoyer.
+- Sur le même Wi-Fi, si le téléphone de votre contact s'endort, la connexion ne se ferme plus : au réveil elle reprend sans se reconnecter, et entre-temps un autre chemin est utilisé.
+- Dans les groupes, une réaction, modification, un message épinglé ou supprimé reçu pendant l'ouverture de l'app n'est plus perdu ; une réaction retirée le reste même si elle arrive dans le désordre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3708 (23-12-2026)
+- Si te quedas sin internet, el teléfono busca por Bluetooth a tus contactos y se conecta cuando están cerca también con la app oculta o cerrada, aunque no tengas nada por enviar.
+
+### APK 3706 (23-12-2026)
+- Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.
 
 ### APK 3704 (23-12-2026)
 - Con la app cerrada o dormida, el aviso de un grupo ya dice quién escribe y qué dice, y el de un mensaje largo enseña el principio.

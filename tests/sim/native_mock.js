@@ -580,7 +580,7 @@ class NativePhone {
   // F-BTSINRED-b: Wi-Fi (o la red que haya) conectado pero SIN SALIDA a internet: el tipo de red no cambia (no hay onNetChange) y ninguna
   // conexión a los relés abre; las que había se caen. salidaDe(win): las conexiones de esa ventana pasan por la red de este teléfono.
   sinSalida(on) {
-    this.netSinSalida = !!on;
+    this.netSinSalida = !!on; this.sinSalidaAt = on ? Date.now() : 0;
     if (on) Array.from(this._socks || []).forEach((w) => { try { w.close(); } catch (e) {} });
   }
   salidaDe(win) {
@@ -1352,42 +1352,67 @@ class NativePhone {
     s.forEach((until, nx) => { if (until <= t) s.delete(nx); });
     return Array.from(s.keys());
   }
+  // F-BTSINRED-c (NetOutbox.nearNxs + NetChange.Salida): mis contactos, solo sin red o con el Wi-Fi 12 s sin salida
+  _outboxNear() {
+    const sin = this.netType === 'none' || (this.sinSalidaAt > 0 && !!this.wifiNet && Date.now() - this.sinSalidaAt >= 12000);
+    return sin && this.outbox && this.outbox.near ? this.outbox.near : [];
+  }
+  _outboxBusca() { return !!this.outbox && (this.outbox.items.length > 0 || this._outboxSeek().length > 0 || this._outboxNear().length > 0); } // NetOutbox.busca
   _outboxWanting() {
     const items = (this.outbox && this.outbox.items) || [];
     const linked = new Set();
     if (this.outLinkNx) this.outLinkNx.forEach((nx, mac) => { if (this._outboxLinkReady(mac)) linked.add(nx); });
-    return new Set(items.map((x) => x.nx).concat(this._outboxSeek()).filter((nx) => !linked.has(nx)));
+    return new Set(items.map((x) => x.nx).concat(this._outboxSeek(), this._outboxNear()).filter((nx) => !linked.has(nx)));
   }
   // Kotlin linkTrayWants (paso 3): la bandeja nativa como un deseo más de la máquina (solo se repite si cambia)
-  _linkTrayWants(set) {
+  _linkTrayWants(set, cerca) {
     if (this.kViejo || this._noMach()) return;
-    const sig = Array.from(set).sort().join(',');
+    const sig = Array.from(set).sort().map((nx) => nx + (cerca && cerca.has(nx) ? '~' : '')).join(',');
     if (sig === (this._linkTraySig || '')) return;
     this._linkTraySig = sig;
     const now = Date.now();
-    this._linkOut(this.linkFsm.setWants('tray', Array.from(set).map((nx) => ({ nx, prio: 3, why: 'bandeja' })), now, 0), now);
+    this._linkOut(this.linkFsm.setWants('tray', Array.from(set).map((nx) => (cerca && cerca.has(nx) ? { nx, prio: 1, why: 'sin internet' } : { nx, prio: 3, why: 'bandeja' })), now, 0), now);
   }
-  _outboxDialStep() {
-    if (this.opts.noOutboxDial || this.opts.noOutboxBle || this.btOff || this.offline) return;
-    // dueño 06-12 (Kotlin outDial.restart()): con la app a la vista busca ella; al volver a ocultarse, racha nueva (otros 30 min de calma)
-    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) { this._linkTrayWants(new Set()); if (this._outDial) this._outDial.sig = ''; return; }
-    const want = this._outboxWanting();
-    this._linkTrayWants(want);
-    if (!want.size) { this._outDial = null; return; }
-    const now = Date.now(), sig = Array.from(want).sort().join(',');
+  // OutboxDial.scanDue de lo pendiente (o seek): true = toca escanear
+  _outboxPendDue(want, now, k) {
+    if (!want.size) { if (this._outDial) this._outDial.sig = ''; return false; }
+    const sig = Array.from(want).sort().join(',');
     const d = (this._outDial && this._outDial.sig === sig) ? this._outDial : (this._outDial = { sig, scans: 0, nextAt: now + 3000, t0: now, tried: (this._outDial && this._outDial.tried) || new Map() });
     const urgent = ((this.outbox && this.outbox.items) || []).some((x) => want.has(x.nx) && !x.okAt);
-    const k = this.opts.outDialScale || 1;
     // dueño 06-12 (OutboxDial.CALM_MAX_MS): la búsqueda calmada PARA a los 30 min de la racha; opts.kotlinCalmSigue = la de antes (cada 5 min sin fin)
-    if (!urgent && !this.opts.kotlinCalmSigue && now - d.t0 >= 1800000 * k) { this.stats.calmStopped = (this.stats.calmStopped || 0) + 1; return; }
-    if (now < d.nextAt) return;
-    // OutboxDial.scanDue: con prisa gapMs; 3280 + escalón 3: si todo lo de esos contactos ya lo aceptó un relé (o solo se le busca: seek),
-    // el calmado (calmGapMs: 30 s ×10, luego 1…9 min y cada 5 min, hasta el tope de 30 min de arriba)
+    if (!urgent && !this.opts.kotlinCalmSigue && now - d.t0 >= 1800000 * k) { this.stats.calmStopped = (this.stats.calmStopped || 0) + 1; return false; }
+    if (now < d.nextAt) return false;
+    // con prisa gapMs; 3280 + escalón 3: si todo lo de esos contactos ya lo aceptó un relé (o solo se le busca: seek), el calmado
+    // (calmGapMs: 30 s ×10, luego 1…9 min y cada 5 min, hasta el tope de 30 min de arriba)
     d.scans++;
     const n = d.scans;
     const gap = urgent ? Math.min(300000, 20000 * Math.pow(2, Math.min(Math.max(n - 1, 0), 4)))
       : n < 10 ? 30000 : n < 19 ? (n - 9) * 60000 : 300000;
-    d.nextAt = gap < 0 ? Infinity : now + Math.round((4000 + gap) * k);
+    d.nextAt = now + Math.round((4000 + gap) * k);
+    return true;
+  }
+  // F-BTSINRED-c (OutboxDial.cercaNota): la racha de los contactos sin nada pendiente, aparte; no se reinicia antes de 5 min
+  _outboxCercaNota(on, now, k) {
+    const c = this._outCerca || (this._outCerca = { on: false, off: 0, n: 0, at: 0 });
+    if (!on) { if (c.on) { c.on = false; c.off = now; } return c; }
+    if (!c.on) { c.on = true; if (!c.at || now - c.off >= 300000 * k) { c.n = 0; c.at = now + 3000 * k; } }
+    return c;
+  }
+  _outboxDialStep() {
+    if (this.opts.noOutboxDial || this.opts.noOutboxBle || this.btOff || this.offline) return;
+    const now = Date.now(), k = this.opts.outDialScale || 1;
+    // dueño 06-12 (Kotlin outDial.restart()): con la app a la vista busca ella; al volver a ocultarse, racha nueva (otros 30 min de calma)
+    if (!(this.appActive === false || this.jsFrozen || this.closedMode)) { this._linkTrayWants(new Set()); if (this._outDial) this._outDial.sig = ''; this._outboxCercaNota(false, now, k); return; }
+    const want = this._outboxWanting(), fuertes = new Set(((this.outbox && this.outbox.items) || []).map((x) => x.nx).concat(this._outboxSeek()));
+    const cerca = new Set(Array.from(want).filter((nx) => !fuertes.has(nx))); // OutboxBle.cerca
+    this._linkTrayWants(want, cerca);
+    const c = this._outboxCercaNota(cerca.size > 0, now, k);
+    if (!want.size) { this._outDial = null; return; }
+    const toca = this._outboxPendDue(new Set(Array.from(want).filter((nx) => !cerca.has(nx))), now, k);
+    if (!toca && !(cerca.size && now >= c.at)) return;
+    if (cerca.size) { c.n++; c.at = now + Math.round((4000 + (c.n < 10 ? 30000 : 300000)) * k); }
+    this.stats.outboxVueltas = (this.stats.outboxVueltas || 0) + 1;
+    const d = this._outDial || (this._outDial = { sig: '', scans: 0, nextAt: 0, t0: now, tried: new Map() });
     // M1c paso B (Kotlin PluginBackground.outboxDialStep → ScanRunner): la bandeja PIDE su escaneo al único escáner del proceso; lo que se
     // vea se mira cuando de verdad escanee (si entra en uno en marcha, ya; si espera el cupo, cuando el plan lo arranque)
     this._outboxPendD = d;
@@ -1425,7 +1450,7 @@ class NativePhone {
   _outboxTickStart() {
     if (this._outTick) return;
     this._outTick = setInterval(() => {
-      if (!this.outbox || (!this.outbox.items.length && !this._outboxSeek().length)) return;
+      if (!this._outboxBusca()) { if (this._linkTraySig || (this._outCerca && this._outCerca.on)) try { this._outboxDialStep(); } catch (e) {} return; }
       try { this.outboxBlePump(); this._outboxDialStep(); } catch (e) {}
     }, this.opts.outboxTickMs || 10000);
     if (this._outTick.unref) this._outTick.unref();
@@ -1568,7 +1593,7 @@ class NativePhone {
             // con el mismo código; opts.codedCopy la modela y aquí llega ANTES que la normal (el orden real es arbitrario; este es el malo)
             const ev = { deviceId: p.address, name: p.opts.noAdvName ? 'Unknown' : (p.advertisedVisible() ? p.name : ''), rssi: typeof p.opts.rssi === 'number' ? p.opts.rssi : -50, nexoId: adv };
             self.scanned.add(norm(p.address)); // Kotlin onScanResult: scannedDevices[macNorm] = device
-            if (!self.kViejo && !self._noMach() && self.outbox && self.outbox.items && self.outbox.items.length) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
+            if (!self.kViejo && !self._noMach() && self._outboxBusca()) { const who = self._outboxRidResolve(adv); if (who) { const t = Date.now(); self._linkOut(self.linkFsm.seen(who, norm(p.address), ev.rssi, false, t), t); } }
             if (p.opts.codedCopy && !self.opts.noCodedScan) {
               scanEmit({ deviceId: codedAddr(p.address), name: 'Unknown', rssi: ev.rssi, nexoId: adv, coded: true });
               if (!p.opts.codedOnly) setTimeout(() => scanEmit(ev), p.opts.codedLeadMs || 350); // F-17 S4: codedLeadMs = la normal tarda más en llegar // codedOnly: el anuncio normal no llega (lejos: solo alcanza el de largo alcance)
@@ -2641,8 +2666,9 @@ class NativePhone {
         const seekPrev = (self.outbox && self.outbox.seek) || new Map(), seek = new Map();
         if (Array.isArray(a.seek)) a.seek.slice(0, 50).forEach((x) => { const nx = String(x || '').trim().toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(nx)) seek.set(nx, seekPrev.get(nx) || (Date.now() + 86400000)); });
         else seekPrev.forEach((v, k) => seek.set(k, v));
-        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
-        self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek };
+        const near = Array.isArray(a.near) ? a.near.map((x) => String(x || '').trim().toLowerCase()).filter((nx) => /^nx[0-9a-z]{8}$/.test(nx)).slice(0, 200) : ((self.outbox && self.outbox.near) || []); // F-BTSINRED-c (NetOutbox.setNear)
+        const rk = {}; Object.keys(a.rk || {}).forEach((nx) => { if ((items.some((x) => x.nx === nx) || seek.has(nx) || near.includes(nx)) && /^[0-9a-f]{64}(,[0-9a-f]{64})?$/.test(String(a.rk[nx]))) rk[nx] = String(a.rk[nx]); });
+        self.outbox = { items, f: a.f || '', url: a.url || '', rk, ep: Math.max(1, Number(a.ep) || 900), seek, near };
         if (self.bigChunks) self.bigChunks.forEach((g, id) => { if (!g.enCurso && !items.some((x) => x.id === id)) self.bigChunks.delete(id); }); // F-36 (NetBgHome.sweepBlobs)
         self._outboxTickStart();
         (a.links || []).slice(0, 64).forEach((l) => { if (l) self._outboxLearn(norm(String(l.mac || '')), String(l.nx || '').toLowerCase()); }); // 3269

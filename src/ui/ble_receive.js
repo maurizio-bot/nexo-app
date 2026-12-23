@@ -1,5 +1,5 @@
 import { rxClave } from '../core/id_autor.js';
-import { rxMarca, rxTandaCaja, rxTandaFin, rxConfirma } from './rx_disco.js'; // S-29, F-73
+import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -7,7 +7,7 @@ import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
 import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
-import { parseGroupEnvelope, groupAttachment } from './groups.js';
+import { parseGroupEnvelope, groupAttachment, pideGrupos } from './groups.js';
 import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
@@ -527,7 +527,16 @@ export const BLE_RECEIVE_METHODS = {
         }
         // 07-12 (pérdida de datos): con la lista de grupos aún sin leer (groups.js), un sobre de grupo no se puede validar ni guardar en su
         // grupo (antes se descartaba o rehacía el grupo de cero): se atiende al leerla, sin ✓✓ todavía (si tarda, quien lo manda reintenta)
-        if (!isControl && messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function' && String(content).indexOf('"nexo_grp"') >= 0) {
+        if (!isControl && messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function' && pideGrupos(content)) { // F-23b: también las acciones de grupo
+          // Ya se abrió (su clave se gastó: el mismo paquete no se puede abrir otra vez), así que solo en memoria se perdía si la app moría antes de
+          // leer la lista, sobre todo lo que el nativo ya confirmó. Queda en disco (keepLate, como los largos) y entonces sale su ✓✓.
+          if (data.e2eOk === true && typeof self.groups.keepLate === 'function') {
+            rxApunta(self, messageId, self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId,
+              m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }), senderUUID);
+            // el puntero de una foto o archivo: en disco, pero su ✓✓ sale cuando esté bajado (_blobComplete)
+            var envG = parseGroupEnvelope(content), ackG = data.viaRelay ? data.relayOrigin : null;
+            if (!envG || !blobPointerIn(envG.c)) rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
+          } else if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; })); // el nativo lo conserva hasta atenderlo
           self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
           return;
         }
