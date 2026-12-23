@@ -348,6 +348,7 @@ const SCENARIOS = [
     nativa_antes_de_abrir: isTrue, nativa_quitada_al_abrir: isTrue, permiso_notificaciones_pedido: isTrue, errores: isEmpty } },
   { name: 'ID Bluetooth rotativo (no se ve el NEXO ID en el aire)', args: ['rid.js'], tag: 'RID', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Sin internet: busca por Bluetooth a los contactos sin nada pendiente (F-BTSINRED-a)', args: ['btsinred.js'], tag: 'BTSINRED', checks: { resultado: (v) => v === 'OK' } },
+  { name: 'Wi-Fi conectado sin internet: los relés van por datos móviles y vuelven al Wi-Fi cuando Android avisa (F-86)', args: ['wifidatos.js'], tag: 'WIFIDATOS', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Wi-Fi conectado sin salida a internet: busca por Bluetooth igual que sin red (F-BTSINRED-b)', args: ['wifisinsalida.js'], tag: 'WIFISINSALIDA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'Sin internet con la app OCULTA o CERRADA: el teléfono busca por Bluetooth a los contactos sin nada pendiente (F-BTSINRED-c)', args: ['sinredoculta.js'], tag: 'SINREDOCULTA', checks: { resultado: (v) => v === 'OK' } },
   { name: 'F-3 · al abrir, los contactos se leen a la vez que se miran los permisos y la pantalla de inicio se quita antes', args: ['iniciorapido.js'], tag: 'INICIORAPIDO', checks: { resultado: (v) => v === 'OK' } },

@@ -583,6 +583,15 @@ class NativePhone {
     this.netSinSalida = !!on; this.sinSalidaAt = on ? Date.now() : 0;
     if (on) Array.from(this._socks || []).forEach((w) => { try { w.close(); } catch (e) {} });
   }
+  // F-86 (Kotlin NetDatos): Wi-Fi sin internet → el nativo pide la red de datos y la app abre los relés por ella (torConnect{url, datos}).
+  // Solo con opts.datosMoviles. androidValida(false/true) = lo que dice Android del Wi-Fi: manda; sin que él lo diga, la comprobación
+  // propia (reportNoInternet) falla a los 2 s si de verdad no hay salida. Se vuelve solo con el aviso de Android.
+  androidValida(si) { if (this.opts.datosMoviles) this._datosPon(!si, si ? 'wifi' : 'cell'); }
+  _datosPon(on, type) {
+    if (!!this.datos === on) return;
+    this.datos = on; this.stats.datosPedidos = (this.stats.datosPedidos || 0) + (on ? 1 : 0);
+    this.emit('onNetDatos', { on, type });
+  }
   salidaDe(win) {
     const self = this, WS = win.WebSocket;
     self._socks = new Set();
@@ -2444,14 +2453,17 @@ class NativePhone {
       // peers: calidad que mide el latido nativo (opts.lanRtt = ida y vuelta simulada; un otro que se fue sin cerrar
       // deja de contestar: "idle" crece y a los 30 s el nativo cierra)
       // 3266 (COLA 27): la app avisa de un Wi-Fi sin internet (Kotlin reportNoInternetImpl → ConnectivityManager.reportNetworkConnectivity)
-      reportNoInternet: wrap('reportNoInternet', (c) => { self.stats.noNetReports = (self.stats.noNetReports || 0) + 1; c.resolve({ reported: true }); }),
+      reportNoInternet: wrap('reportNoInternet', (c, a) => {
+        self.stats.noNetReports = (self.stats.noNetReports || 0) + 1; self.noNetPor = (self.noNetPor || []).concat([a && a.why]); c.resolve({ reported: true });
+        if (self.opts.datosMoviles && !self.datos) setTimeout(() => { if (self.netSinSalida) self._datosPon(true, 'cell'); }, 2000);
+      }),
       lanStatus: wrap('lanStatus', (c) => {
         const now = Date.now(), peers = [];
         if (self.lanConns) self.lanConns.forEach((p, nx) => {
           const alive = p.wifiNet && p.wifiNet === self.wifiNet && p.lanConns && self.lan && p.lanConns.get(self.lan.nx) === self;
           peers.push({ nx, rtt: alive ? (self.opts.lanRtt || 5) : -1, idle: alive ? 0 : now - ((self.lanStale && self.lanStale[nx]) || now) });
         });
-        c.resolve({ supported: true, wifi: !!self.wifiNet, running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
+        c.resolve({ supported: true, wifi: !!self.wifiNet, datos: !!self.datos, ...(self.datos ? { noMedida: false } : {}), running: !!self.lan, port: self.lan ? self.lan.port : 0, peers });
       }),
       lanStart: wrap('lanStart', (c, a) => {
         const nx = String(a.nexoId || '').toLowerCase(), token = a.token;
@@ -2511,12 +2523,13 @@ class NativePhone {
         }, self.opts.torBootMs || 1500);
       }),
       torConnect: wrap('torConnect', (c, a) => {
-        if (!self.tor) return c.reject('Tor no listo', 'TOR_DOWN');
+        if (a.datos && !self.datos) return c.reject('los datos ya se soltaron', 'SIN_DATOS');
+        if (!self.tor && !a.datos) return c.reject('Tor no listo', 'TOR_DOWN');
         // Decisión 13A («Usar Tor siempre»): {url, ws} = WebSocket a un relé por Tor (Kotlin: WsClient por el SOCKS); {post} = el toque
         if (a.post) { self.stats.torPosts = (self.stats.torPosts || 0) + 1; return setTimeout(() => c.resolve({ status: 200 }), self.opts.torLatency || 300); }
         if (a.url) {
           const NodeWS = require('ws'); self.torWs = self.torWs || new Map();
-          self.stats.torWsOpen = (self.stats.torWsOpen || 0) + 1;
+          const cuenta = a.datos ? 'datosWsOpen' : 'torWsOpen'; self.stats[cuenta] = (self.stats[cuenta] || 0) + 1;
           const w = new NodeWS(a.url); self.torWs.set(a.ws, w);
           const lat = self.opts.torLatency || 300;
           w.on('open', () => setTimeout(() => self.emit('onTorWs', { ws: a.ws, ev: 'open' }), lat));
