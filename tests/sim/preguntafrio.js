@@ -24,12 +24,12 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   const lg = console.log; console.log = () => {}; console.warn = () => {};
   const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window, realNow = Date.now; let salto = 0; Date.now = () => realNow() + salto;
   global.window = w; global.document = w.document; global.CustomEvent = w.CustomEvent; global.localStorage = w.localStorage; Object.defineProperty(w, 'crypto', { value: globalThis.crypto, configurable: true });
-  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), CA = await importSrc('fenix/fenix_carril.js');
+  const { fenixRecMixin } = await importSrc('fenix/fenix_rec.js'), O = await importSrc('fenix/fenix_oprf.js'), PG = await importSrc('fenix/fenix_pregunta.js'), CA = await importSrc('fenix/fenix_carril.js'), FM = await importSrc('fenix/fenix_firma.js');
   const { fenixPurgaMixin } = await importSrc('fenix/fenix_purga.js'), E2E = await importSrc('vault/e2e_crypto.js'), PR = await importSrc('vault/e2e_proto.js'); await E2E.initE2E();
   const MIPK = E2E.e2eMyPublicKey(), DU = 'nxduenno01', C = 'nxguarda0c', D = 'nxguarda0d', N = 'nxnuevo001';
   const ok = {}, info = {};
   const telefono = (nx, chip) => {
-    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
+    const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, FM.fenixFirmaMixin, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
       me: () => nx, init: async () => {}, tick() {}, _contacts: () => [], _saveState: async () => {}, _saveStore: async () => {}, _opGuardar: async () => {}, _opCont: async function () { return this._opc; }, _ctlOk: async () => true,
       _recoveryEvent(s, x) { this.ev.push(Object.assign({ state: s }, x || {})); } });
     const api = oprfApi(nat, (n, f) => (a) => new Promise((res, rej) => f({ resolve: res, reject: (m, c) => rej(Object.assign(new Error(m), { code: c })) }, a || {})));
@@ -191,6 +191,12 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     delete vc[0].pg; m.du.pgPeers = {}; b._noteNetCaps(E, 3, '', 0, undefined); ha.saludo_viejo = dice() === undefined; ha.kx_suelto = !/_notePgPeer|notaPg/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/ble_receive.js'), 'utf8'));
     info.L24 = ha; ok.L24_solo_lo_firmado = Object.values(ha).every(Boolean); delete w.vaultLoadContacts; delete w.vaultSaveContacts;
   }
+  { // L25: con pregunta puesta, un contacto nuevo cuya app no la entiende (o no se sabe) no entra de guardián mientras haya dos que sí: quitaría la pregunta a todos. L25b sin pregunta, como siempre
+    const { Fenix } = await importSrc('fenix/fenix.js'), m = await monta(), E = 'nxguarda0e', F = 'nxguarda0f', c = (x) => ({ nexoId: x, publicKey: MIPK, proto: 2, fx: 3 }); m.du._contacts = () => [C, D, E, F].map(c); m.du.close = {}; m.du.notaPg(E, 0); const ve = () => Fenix.prototype._eligible.call(m.du).map((x) => x.nexoId).sort().join();
+    const con = ve(); m.du.notaPg(F, 1); const sabe = ve(); m.du._contacts = () => [C, E].map(c); const pocos = ve(); m.du._contacts = () => [C, D, E, F].map(c); delete m.du.state.pg; const sin = ve(); info.L25 = [con, sabe, pocos, sin]; ok.L25_nuevo_que_no_la_entiende = con === [C, D].join() && sabe === [C, D, F].join() && pocos === [C, E].join() && sin === [C, D, E, F].join(); }
+  { // L26: un saludo de internet con la hora adelantada (guardado de antes, reloj mal puesto) no dice que su app no la entiende; uno de ahora, sí
+    const { NetLink } = await importSrc('net/net_link.js'), dijo = []; const n = Object.assign(Object.create(NetLink.prototype), { peers: new Map(), state: {}, _saveState() {}, tick() {}, ble: { _noteNetCaps: (...a) => dijo.push(a[4]) } }), pon = (t) => { try { n._deliver('nxguarda0e', { h: 1, fx: 3, t }); } catch (e) { info.L26e = String(e && e.message); } };
+    pon(Date.now() + 5 * 86400000); pon(Date.now()); info.L26 = dijo; ok.L26_hora_adelantada = dijo.length === 2 && dijo[0] === undefined && dijo[1] === 0; }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
   process.exit(mal.length ? 1 : 0);

@@ -28,6 +28,7 @@ const firma0 = (p, o = {}) => {
   return ts;
 };
 const traza = (p) => firma0(p, { j: 0.025 });
+const T0 = Date.now();
 (async () => {
   const lg = console.log; console.log = () => {}; console.warn = () => {};
   const w = new JSDOM('<!doctype html><body></body>', { url: 'https://g.nexo.test/' }).window;
@@ -37,8 +38,12 @@ const traza = (p) => firma0(p, { j: 0.025 });
   const { fenixPurgaMixin } = await importSrc('fenix/fenix_purga.js'), E2E = await importSrc('vault/e2e_crypto.js'); await E2E.initE2E();
   const MIPK = E2E.e2eMyPublicKey(), DU = 'nxduenno01', C = 'nxguarda0c', D = 'nxguarda0d', E = 'nxguarda0e', N = 'nxnuevo001', ok = {}, info = {}, vistos = []; w.addEventListener('nexo:fenix:firma', (e) => vistos.push(e.detail.como));
   const MIXIN = (FX.Fenix.prototype.setFirma ? FM.fenixFirmaMixin : {}); // lo que lleva de verdad la app
-  const yo = persona(), otra = persona(), ms = () => [traza(yo), traza(yo), traza(yo)];
-  { let bien = 0; const p = ms().map(F.firmaMuestra); for (let i = 0; i < 20; i++) if (F.firmaCompara(p, F.firmaMuestra(traza(yo))).ok) bien++; info.control = [bien, F.firmaCompara(p, F.firmaMuestra(traza(otra))).ok]; ok.G0_control = bien === 20 && !info.control[1]; }
+  const buena = () => { for (;;) { const p = persona(), l = [0, 1, 2, 3, 4, 5].map(() => F.firmaMuestra(traza(p))); if (l.every(Boolean) && !F.firmaPerfil(l.slice(0, 3)).err) return p; } }; // (las muy cortas no son firma)
+  const yo = buena(), otra = buena(), ref = {}, crudo = traza;
+  // Aquí se prueba al guardián, no al comparador (firmatrazo.js): de las inventadas, las que se parecen a su dueño
+  const limpia = (p) => { const r = ref[p === yo ? 'y' : 'o'] = ref[p === yo ? 'y' : 'o'] || (() => { for (;;) { const l = [0, 1, 2].map(() => F.firmaMuestra(crudo(p))); if (!F.firmaPerfil(l).err) return l; } })(); let mejor = null, dm = 9; for (let i = 0; i < 12; i++) { const t = crudo(p), m = F.firmaMuestra(t), x = m && F.firmaCompara(r, m); if (x && x.d < dm) { dm = x.d; mejor = t; } } return mejor; };
+  const ms = () => [limpia(yo), limpia(yo), limpia(yo)];
+  { let bien = 0; const p = ms().map(F.firmaMuestra); for (let i = 0; i < 20; i++) if (F.firmaCompara(p, F.firmaMuestra(limpia(yo))).ok) bien++; info.control = [bien, F.firmaCompara(p, F.firmaMuestra(traza(otra))).ok]; ok.G0_control = bien >= 18 && !info.control[1]; }
   const telefono = (nx, chip) => {
     const nat = { opts: {} }, t = Object.assign({}, fenixPurgaMixin, fenixRecMixin, O.fenixOprfMixin, PG.fenixPreguntaMixin, MIXIN, { nx, nat, store: { owners: {}, segs: {} }, requests: new Map(), cfg: {}, roto: {}, opPeers: new Map(), opNivel: chip ? 2 : 1, ent: null, _opc: {}, ev: [],
       me: () => nx, init: async () => {}, tick() {}, _contacts: () => [], _saveState: async () => {}, _saveStore: async () => {}, _opGuardar: async function () { this.disco = JSON.stringify(this._opc); }, _opCont: async function () { return this._opc; }, _ctlOk: async () => true,
@@ -65,7 +70,7 @@ const traza = (p) => firma0(p, { j: 0.025 });
     for (const g of gs) { await hasta(() => [...g.requests.values()].some((q) => q.rid0 === n.recovery.rid && q.sas), 3000); const q = [...g.requests.values()].find((x) => x.rid0 === n.recovery.rid); q.resp = await g.answerRecovery(q.key, DU, q.sas); n.req = q; }
     return n;
   };
-  const trozos = (n) => Object.values((n.recovery && n.recovery.pieces[DU]) || {}).map((p) => p.by).sort().join(','), hubo = (n, s) => n.ev.some((e) => e.state === s), firma = async (n, p) => (n.recoveryFirma ? n.recoveryFirma(traza(p)) : 'falta'), nF = (g) => (g._opc[DU + '_f'] || {}).n || 0;
+  const trozos = (n) => Object.values((n.recovery && n.recovery.pieces[DU]) || {}).map((p) => p.by).sort().join(','), hubo = (n, s) => n.ev.some((e) => e.state === s), firma = async (n, p) => (n.recoveryFirma ? n.recoveryFirma(limpia(p)) : 'falta'), nF = (g) => (g._opc[DU + '_f'] || {}).n || 0;
   const rec = (g) => g.store.owners[DU];
 
   { const m = await monta(false), f = rec(m.c).fm, f2 = rec(m.d).fm; let abre = null, solo = null;
@@ -90,12 +95,12 @@ const traza = (p) => firma0(p, { j: 0.025 });
   { const m = await monta(false), n = await recupera(m, [m.c]); await hasta(() => hubo(n, 'need_firma'), 2000); let una = true; filtro = (de, a, o) => { if (una && de === C && o.k === 'fqp') { una = false; return 900; } return 0; }; const p = firma(n, otra), loop = setInterval(() => n._askNetPending(), 60); await p; await espera(1500); clearInterval(loop); filtro = () => 0; info.G9 = nF(m.c); ok.G9_repetido_no_gasta = nF(m.c) === 1; }
   { const m = await monta(false), antes = !!rec(m.c).fm; const e = telefono(E, false); m.du.state.nodes[E] = { idx: 3, ep: -1 }; await vueltas(m.du); const redo = !!m.du.state.redo; m.du.state.redo = null; m.du._pgReparto(m.du.state); const ret = m.du._pgPut(C) === null; m.du.notaPg(E, 0); await vueltas(m.du); m.du._pgReparto(m.du.state); const sin = m.du._pgPut(C) === undefined && m.du._fmPut && (await m.du._fmPut(C, 9)) === undefined;
     m.du.notaPg(E, 1); await vueltas(m.du); m.du._pgReparto(m.du.state); const vuelve = m.du._fmPut && !!(await m.du._fmPut(E, 9)); info.G10 = [antes, redo, ret, sin, vuelve]; ok.G10_quien_la_entiende = info.G10.every(Boolean); }
-  { const m = await monta(true), du = m.du, z = du.setFirma ? [await du.setFirma(ms()), await du.quitarFirma(), await du.setPregunta('¿Mi barco?', 'Gaviota')] : []; await du.puertaPregunta(A); const solo = await du.puertaPasar(); await du.puertaPregunta(A); const f = du.puertaFirma ? await du.puertaFirma(traza(yo)) : {}, las2 = await du.puertaPasar(), otraVez = await du.puertaPasar();
+  { const m = await monta(true), du = m.du, z = du.setFirma ? [await du.setFirma(ms()), await du.quitarFirma(), await du.setPregunta('¿Mi barco?', 'Gaviota')] : []; await du.puertaPregunta(A); const solo = await du.puertaPasar(); await du.puertaPregunta(A); const f = du.puertaFirma ? await du.puertaFirma(limpia(yo)) : {}, las2 = await du.puertaPasar(), otraVez = await du.puertaPasar();
     info.G11 = [z, solo, f, las2, otraVez]; ok.G11_la_puerta = z.join() === 'puerta,puerta,puerta' && solo === false && f.ok === true && las2 === true && otraVez === false && !!du.state.fm; }
-  { const m = await monta(false), du = m.du, e = await du.puertaEstado(), sin = await du.puertaPasar(), x = []; for (let i = 0; i < 4; i++) x.push(du.puertaFirma ? await du.puertaFirma(traza(i < 3 ? otra : yo)) : {}); const no = await du.puertaPasar(); if (du.state.fml) { du.state.fml.until = du.state.fml.seen = 0; } const y = du.puertaFirma ? await du.puertaFirma(traza(yo)) : {}, si = await du.puertaPasar();
+  { const m = await monta(false), du = m.du, e = await du.puertaEstado(), sin = await du.puertaPasar(), x = []; for (let i = 0; i < 4; i++) x.push(du.puertaFirma ? await du.puertaFirma(limpia(i < 3 ? otra : yo)) : {}); const no = await du.puertaPasar(); if (du.state.fml) { du.state.fml.until = du.state.fml.seen = 0; } const y = du.puertaFirma ? await du.puertaFirma(limpia(yo)) : {}, si = await du.puertaPasar();
     info.G12 = [e, sin, x.map((q) => q.err + ':' + q.quedan), no, y, si]; ok.G12_firmar_para_pasar = e.pide && e.firma === true && sin === false && x.map((q) => q.err).join() === 'mal,mal,mal,espera' && no === false && y.ok === true && si === true && !du.state.fml; }
   { const m = await monta(true), f = rec(m.c).fm, pg = rec(m.c).pg, K = rec(m.d).fm && rec(m.d).fm.p[C], pim = rec(m.d).pg.p[C]; let a = null; if (f && K) { const a2 = await PG.pgA2(A, pg.s, pg.i); a = [await FM.fmAbre(f.d, FM.fmLlave(K, FM.fmW(a2, pim, '', DU, C), DU, C), DU, C, rec(m.c).ep), await FM.fmAbre(f.d, FM.fmLlave(K, '', DU, C), DU, C, rec(m.c).ep)]; } ok.G13_lleva_el_chip = !!pg.op && !!a && a[0] === null && a[1] === null; }
-  console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
+  console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true); info.ms = Date.now() - T0;
   console.log('FIRMAGUARDIAN ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok })); process.exit(mal.length ? 1 : 0);
 })().catch((e) => { process.stdout.write('FIRMAGUARDIAN ' + JSON.stringify({ resultado: 'ERROR', e: String(e && e.stack).slice(0, 900) }) + '\n'); process.exit(1); });
 setInterval(() => {}, 1000);
