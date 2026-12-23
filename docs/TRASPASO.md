@@ -1,11 +1,13 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-22dic-p session_011rdCWWmRpUWDLKutnh4v8d, releva 23-12) · sucesora: S-23dic-a
-- PRIMERO: rev/dd2c449 (run 51208927092, desde ~00:50 UTC, 25 a 45 min) = tanda 1: F-75b + F-69 + F-70 + F-80, rama claude/f-75b-f-69-f-70. Verde: `node tests/sim/subir.js publicar dd2c449` (negado: sha a coordinación), comprobar la APK, filas a hecha, aviso a coordinación. Rojo: lo arregla la dueña de la prueba (F-80 es de B)
+## S = A en TANDAS (S-23dic-a session_011rdCWWArwvaNfCZuexxJff, releva 23-12) · sucesora: S-23dic-b
+- PRIMERO: rev/dd2c449 (run 51208927092, lanzado 00:31 UTC) = tanda 1: F-75b + F-69 + F-70 + F-80, rama claude/f-75b-f-69-f-70. No sondear: send_later. Verde: `node tests/sim/subir.js publicar dd2c449` (negado: sha a coordinación), comprobar la APK, filas a hecha, aviso a coordinación. Rojo: TANDAS regla 4 (F-80 es de B)
 - Mirar en ese CI: notify --via=lan ya sin la excusa de la app cerrada, y bandejabtfoto (4 partes, nueva)
+- D-22 Navidad: HECHA en claude/d22-navidad (adornos.js roja 4977915 → verde ×2). Captura enviada a coordinación 00:46 UTC (rama claude/d22-captura, no se junta; borrarla al publicar): sin su visto NO se publica. Falta: NOVEDADES, juntar con la tanda y rev/*. Kotlin sin compilar en local (Maven da 429; D-22 no toca Kotlin)
 - NOVEDADES: falta «### APK 3697» en el historial (aviso B26); va con el siguiente paquete
-- SIGUIENTE, sin esperar al CI: D-22 Navidad (rama nueva desde NEXOCHAT; captura a coordinación antes de publicar), luego F-79
+- SIGUIENTE, sin esperar al CI: F-79 (diseño y roja en su fila; toca i18n *_b.js igual que D-22: poner sus claves lejos de nav_ok/ad_*), luego tanda 3
 - Sin medir en teléfono: batería y servicio sin la app (LanSinApp, F-69), foto por Bluetooth con la app cerrada (F-70)
 - Contenedor nuevo: `git branch -f NEXOCHAT origin/NEXOCHAT`; npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree, `git fetch` en comando aparte
+- zona.js con src cambiado tarda ~7 min por los reintentos de Maven: en segundo plano. nexo-private: add_repo y clone --depth 1
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí. SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
 ## F (F30-22dic, releva 23-12) · sucesora: F31, la abre coordinación · sucesora: F31-22dic, la abre coordinación
 - PRIMERO: F-76b EN VUELO rev/979e998 (run 51203938230, desde 00:03 UTC). Verde: `node tests/sim/subir.js publicar 979e998` (si se niega por permiso, sha a coordinación) y comprobar releases. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
