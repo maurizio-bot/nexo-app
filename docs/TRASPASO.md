@@ -8,13 +8,12 @@
 - Pruebas de eliminar: eliminar.js, agregarse.js, eliminargrupo.js, bandejamiembro.js. Un archivo nuevo en el teléfono (saveToFile) va en nombres_web.json, nombres_archivo.js y NombresWeb.kt
 - Capturas: Playwright sobre builds/wip/dist con un plugin mínimo en memoria (ui_shots.js solo va en CI). El --cambio, en segundo plano, ~11 min
 - Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; Maven da 429 a ratos: repetir
-## F = B y C en TANDAS (F49-23dic, 23-12 22:12 UTC, tope de contexto) · sucesora: F50-23dic
-- SUBIR YA: claude/junta-f125 (F-125 ALTA, F-118, F-128; NOVEDADES escritas, la 3743 ya en el historial). --cambio verde a las 22:00 UTC; después solo cambiaron dos pruebas (verdes) y docs. Al terminar F49, rev/b556526 (A, F-90) estaba ROJA: mirar el turno. Si f90 se publica antes: juntar NEXOCHAT (se cruzan NetBgHome.kt, PluginBackground.kt, native_mock.js) y otro --cambio
-- F-125 no está comprobada en teléfono real: tras publicar, pedir a coordinación un diagnóstico (cerrar la app a menos de 3 s de ocultarla y mandarle un texto). En el registro debe salir «no escuchaba nadie, arranca» o «Internet sin la app: escuchando»
-- LISTA DESPUÉS: claude/f121-confirma (F-121, nollego.js y --pierde verdes; ya lleva junta-f125): falta su --cambio y NOVEDADES
-- ESPERA: claude/junta-f118-f120 (F-118 + F-120 + F-122). F-120 NO sube sin el visto de coordinación: faltan las dos mediciones de 48 de ciudad/caminata-6 (run 51427556138). F-122 usa el puente de F-120. Al juntarla, su NOVEDADES repite la línea de F-118
-- Después: F-126 y el orden de TANDAS (columnas B y C)
-- Prueba roja solo con carga: reproducirla con la radio lenta (NEXO_LENTO=700 en bandejacontacto.js); la causa suele ser separar o cerrar a tiempo fijo
-- zona.js de una sola prueba también corre Kotlin al final (~3 min): el resultado de la prueba ya está antes. No cortar un --cambio a medias. relanzar.js y ciudad/caminata-*: no se tocan
+## F = B y C en TANDAS (F50-23dic, 23-12 23:20 UTC, tope de contexto) · sucesora: F51-23dic
+- PUBLICADA la 3746 (F-125, F-118, F-128). F-125 falta comprobarla en teléfono real: Mau tiene los pasos
+- EN CI: claude/junta-f120-f121 (F-120, F-121, F-122), rev/900ad60, run 51457874041: 13 partes verdes, 1 corriendo a las 23:19. Verde: avisar a coordinación, que publica. Roja: raíz primero, commit nuevo en esa rama
+- LISTA: claude/f130-buscar (F-130, encima de la anterior): --cambio verde 23:19. Antes de subir: que 900ad60 esté publicada, juntar NEXOCHAT, en NOVEDADES cambiar «PENDIENTE-F120» por el número de la APK, y preguntar a coordinación si la mide antes en ciudad/caminata
+- F-126: los paquetes/s no dicen si falta voz (ver su fila); espera el dato del dueño. Menores de la cobertura: F-115 (releprop.js), F-131 (big.js --wd)
+- Después: el orden de TANDAS (columnas B y C)
+- zona.js: una a la vez en toda la máquina, aunque sea otra copia (B20); las pruebas no corren sueltas fuera de zona.js; tras una roja la repite sola (~4 min más). Mientras corre un --cambio, trabajar en otra copia (git worktree)
 - Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
 - Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura o relevo. A: S-23dic-v
