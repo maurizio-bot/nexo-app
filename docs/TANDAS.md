@@ -7,8 +7,8 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 | 1 | F-75b + F-69 + F-70 (listas) y D-22 Navidad | F-80 |
 | 2 | F-79 | F-24 + F-21 (resto) |
 | 3 | F-78 + F-81 | F-23 + D-8b |
-| 4 | F-BTSINRED (a, b, c) | F-84 (grupos, alta), luego F-82 + F-80b, luego F-89, luego F-18 (resto) |
-| 5 | F-26 + F-31, luego F-86 (con el paso 1 de F-85 y de F-88: medir), luego F-87, luego F-88 y F-85 con los datos | F-19 + F-10 + F-27 |
+| 4 | F-BTSINRED (a, b, c) | F-84 (grupos, alta), luego F-82 + F-80b, luego F-90, F-91 y F-89, luego F-18 (resto) |
+| 5 | F-26 + F-31, luego F-86 (con el paso 1 de F-85 y de F-88: medir), luego F-87, luego SEG-M2 (aprobada), luego F-88 y F-85 con los datos | F-19 + F-10 + F-27 |
 | 6 | F-32 | F-35 |
 | 7 | F-ROTID2 + F-17b | F-1, F-2 y F-5 (comprobar) + F-7c |
 | 8 | SEG-A (mirar los nombres) | F-30 |
@@ -24,3 +24,4 @@ Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda
 6. **Verde:** se publica. Si a la sesión se le niega, el sha a coordinación.
 7. Lo que se ve (diseño nuevo) lleva captura a coordinación antes de publicar; si no hay respuesta a tiempo, la APK sale sin esa parte.
 8. No cambia nada más: roja previa por el camino real, lectura en frío, ninguna protección abajo y ningún camino recortado.
+9. **Sin APK propia (dueño 23-12):** documentos, colas y cambios que solo tocan el diagnóstico se validan y se suben, pero no sacan una APK por sí solos. Documentos: `[skip ci]`. Código del diagnóstico: vive dentro de la app, así que viaja con la siguiente APK que lleve un cambio de verdad. Una APK solo sale por algo que cambia la aplicación para quien la usa.
