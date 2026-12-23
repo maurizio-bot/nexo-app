@@ -542,11 +542,25 @@ export const ackFiles = {
   // F-82: el otro ya lo tiene todo y aun así no lo confirma (dos veces): no puede abrir ESE sellado (p. ej. reinstaló). Lo guardado se tira y
   // el siguiente intento se sella de nuevo; sin esto se repetiría lo mismo hasta caducar (48 h)
   _bigxNoAbre(fileId, st, guardado) {
-    if (!guardado || !st || !(st.total > 0) || st.total - st.windowStart > ACK_EVERY) return; // (los últimos pueden quedar sin su confirmación suelta)
+    if (!guardado || !st || !(st.total > 0) || st.total - st.windowStart > ACK_EVERY) return false; // (los últimos pueden quedar sin su confirmación suelta)
     var m = this._bigxFin || (this._bigxFin = new Map()), n = (m.get(fileId) || 0) + 1;
-    if (n < 2) { m.set(fileId, n); if (m.size > 50) m.delete(m.keys().next().value); return; }
-    m.delete(fileId); console.warn('[BleAckSystem] ' + fileId + ': recibido entero y sin confirmar dos veces: se vuelve a sellar'); // i18n-ok: registro
+    if (n < 2) { m.set(fileId, n); if (m.size > 50) m.delete(m.keys().next().value); return false; }
+    m.delete(fileId); if (this._resumeOut) this._resumeOut.delete(fileId); // tampoco desde la memoria
+    console.warn('[BleAckSystem] ' + fileId + ': recibido entero y sin confirmar dos veces: se vuelve a sellar'); // i18n-ok: registro
     try { window.vaultBigxOutDrop(fileId).catch(function() {}); } catch (e) {}
+    return true;
+  },
+  // F-82: sesión nueva con nx: nada sellado con la de antes sigue, ni en curso ni desde la memoria (el HD de un vídeo o una copia de grupo no van
+  // en la lista de mensajes que se reenvían). Lo que se corta queda pendiente y vuelve a salir, sellado de nuevo
+  bigxSesionNueva(nx) {
+    var self = this, k = _normId(nx);
+    self.outgoingStreams.forEach(function(st, id) {
+      if (!st || st.type !== 'file' || (st.meta && (st.meta.fwd || st.meta.dst)) || _normId(self._resolveNexoId(st.deviceId)) !== k) return;
+      var rej = st.reject; st.reject = null; st.abort(); self.outgoingStreams.delete(id);
+      if (rej) rej(Object.assign(new Error('Sesión nueva: queda pendiente'), { code: 'PEER_ABSENT' })); // i18n-ok: registro
+    });
+    var olvida = function() { if (self._resumeOut) self._resumeOut.forEach(function(r, id) { if (_normId(r && r.nx) === k) self._resumeOut.delete(id); }); };
+    olvida(); return new Promise(function(ok) { setTimeout(function() { olvida(); ok(); }, 0); }); // (el corte de arriba apunta lo suyo un instante después)
   },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
@@ -594,11 +608,11 @@ export const ackFiles = {
       self._pumpFileQueue();
     }).catch(function(err) {
       self.outgoingStreams.delete(fileId);
-      self._bigxNoAbre(fileId, stream, bigx || finalMeta._bigxResumed); // F-82
+      var resella = self._bigxNoAbre(fileId, stream, bigx || finalMeta._bigxResumed); // F-82
       // 13-12 (G6): lo que el otro ya confirmó de corrido se recuerda (en memoria, 30 min, el último) para seguir desde ahí al reenviarlo
       try {
         var offF = (typeof stream.ackedChars === 'function') ? stream.ackedChars() : 0;
-        if (offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
+        if (!resella && offF > 0 && offF < base64Data.length && !(meta && (meta.dst || meta.fwd)) && !_isFenixMeta(meta)) {
           var mR = self._resumeOut || (self._resumeOut = new Map());
           mR.delete(fileId); mR.set(fileId, { content: base64Data, att: stream.att, off: offF, at: Date.now(), nx: self._resolveNexoId(deviceId) || '' });
           while (mR.size > RESUME_OUT_MAX) mR.delete(mR.keys().next().value);

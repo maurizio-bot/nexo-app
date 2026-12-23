@@ -10,6 +10,7 @@ import { afterArrivals } from './llegadas.js'; // dueño 09-12: la sincronía ar
 // palomitas (k) (diag. dueño 14-12 20:25 UTC, S23: «sin firma válida o vencida (vencida o desconocida)» y la sincronía no converge): el
 // número del pedido vivía 2 min y solo en memoria; la respuesta por relés llega más tarde o tras reiniciar/actualizar la app. La frescura
 // la da el número de UN SOLO USO firmado (como un reto de TLS/Noise), no un reloj corto: se guarda en disco 24 h y se borra al usarlo.
+var FXS_MAX_CHUNKS = 300; // F-82: un medio del respaldo (medItemMax) sellado no pasa de aquí
 var SS_TTL = 24 * 3600 * 1000, SS_KEY = 'nexo_ss_nonces_v1';
 function _ssLoad(self) {
   if (self._ssNonces) return;
@@ -342,7 +343,8 @@ export const ackIncoming = {
     var self = this;
     if (!buf || buf.isChat || buf.pre || buf.total < _bigxMinChunks(msgId) || !_isNetDevice(deviceId)) return; // M1b: con lo de antes en memoria, no a disco (al volver no se sabría juntar)
     if (typeof window === 'undefined' || typeof window.vaultBigxInPutBlock !== 'function') return;
-    if (/^fxs_/.test(msgId) && !_isBLEContact(_normId(self._resolveNexoId(deviceId)))) return; // F-82: el respaldo de quien no es contacto no se guarda (fenix.onFile): tampoco a medias
+    var deNx = _normId(self._resolveNexoId(deviceId));
+    if (/^fxs_/.test(msgId) && (buf.total > FXS_MAX_CHUNKS || !_isBLEContact(deNx))) return; // F-82: el respaldo de quien no es contacto no se guarda (fenix.onFile): tampoco a medias
     var k = Math.floor(idx / _bigxBlk(msgId));
     buf.diskBlocks = buf.diskBlocks || new Set(); buf._bigxSaving = buf._bigxSaving || new Set();
     if (buf.diskBlocks.has(k) || buf._bigxSaving.has(k)) return;
@@ -350,7 +352,7 @@ export const ackIncoming = {
     if (!arr) return;
     var s0 = k * _bigxBlk(msgId), e0 = s0 + _bigxBlk(msgId);
     buf.bigx = true; buf._bigxSaving.add(k);
-    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: buf.meta && buf.meta.fr }).then(function(ok) {
+    window.vaultBigxInPutBlock(msgId, k, arr, { a: buf.a || '', total: buf.total, meta: buf.meta, from: deNx || (buf.meta && buf.meta.fr) }).then(function(ok) {
       buf._bigxSaving.delete(k);
       if (!ok || buf._assembled || buf._loading || self.incomingBuffers.get(msgId) !== buf) return;   // juntándose: se queda en memoria
       buf.diskBlocks.add(k);

@@ -238,6 +238,7 @@ export const ackResume = {
       });
     });
   },
+  _fxsRepetido(from, fileId, done) { var fx = this.ble && this.ble.fenix; if (done) done(!!(fx && typeof fx.tieneEnvio === 'function' && fx.tieneEnvio(from, fileId))); }, // F-82
   // done(ok): ronda 2767, si se pudo leer (la confirmación final espera a esto)
   // wasE2e: ronda 2768, el texto ya viene descifrado (llegó cifrado de extremo a extremo)
   _dispatchChunkedMessageComplete(senderId, content, meta, deviceId, msgId, done, wasE2e) {
@@ -393,6 +394,7 @@ export const ackResume = {
         if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
+        if (r[0].dup && /^fxs_/.test(fileId)) { self._fxsRepetido(from, fileId, done); return; } // F-82
         if (r[0].dup && !rxFallo(fileId, self.ble, from)) { if (_isBLEContact(_normId(from)) || /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) rxTrasGuardar(self.ble, fileId, done, from); else rxSiLoTengo(self.ble, from, fileId, done); return; }
         dm.thumb = r[1] || null;
         dm.name = r[2] || undefined;
@@ -405,7 +407,7 @@ export const ackResume = {
         if (v === 'hold') { self._hold(from, go, fileId, { t: 'f', a: [r[0].b64, dm], sk: r[0].senderKey }); return; }
         self._deNoContacto(from, null, dm, r[0].senderKey, dm.fromName || dm.f, fileId, go);
       }).catch(function(e) {
-        if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
+        if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^fxs_/.test(fileId)) self._fxsRepetido(from, fileId, done); else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
         console.warn('[E2E] No se pudo descifrar el archivo ' + fileId + ':', e && e.message);
         if (done) done(false);
       });
@@ -419,7 +421,13 @@ export const ackResume = {
       if (!wasE2e && !(m.type === 'fenix' && (!self._plainFromContact(sender) || _fxC1File(data)))) { if (done) done(false); console.warn('[E2E] Archivo sin cifrar que dice ser de ' + _normId(sender) + ': descartado'); return; }
       // Fénix: fragmentos y respuestas de recuperación (no son mensajes del chat)
       // 3448 (x2): abierto E2E → el emisor es el de la clave que lo abrió (m.fr primero, como al abrir), nunca otro campo de la cabecera
-      if (m.type === 'fenix') { listo(); if (self.ble && self.ble.fenix) self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true); return; }
+      if (m.type === 'fenix') {
+        // F-82: un segmento del respaldo se confirma ya guardado: su reenvío va igual (mismo sellado) y no se podría abrir otra vez
+        var alDisco = /^fxs_/.test(fileId); if (!alDisco) listo();
+        var pf = self.ble && self.ble.fenix ? self.ble.fenix.onFile(fileId, data, m, wasE2e ? (m.fr || m.senderNexoId || m.fromNexoId) : sender, wasE2e === true) : null;
+        if (alDisco) Promise.resolve(pf).then(listo, listo);
+        return;
+      }
       // 3032: la media grande de un ESTADO (la pidió este teléfono con «sm»): a estados.js, nunca al chat
       // 29-11: la foto de perfil en GRANDE de un contacto (la pidió este teléfono con «avg»): a avatar.js, nunca al chat
       if (m.type === 'gavbig') { listo(); try { if (typeof window.NEXO_groupPhotoBigIn === 'function') window.NEXO_groupPhotoBigIn(sender, m, data); } catch (e) {} return; } // 30-11: foto del grupo en grande

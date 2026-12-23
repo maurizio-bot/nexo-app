@@ -93,6 +93,12 @@ export var fenixPurgaMixin = {
     return id;
   },
 
+  // F-82: un segmento reenviado IGUAL ya no se puede abrir (repetido): solo se confirma si el de ESE envío quedó guardado aquí
+  tieneEnvio(from, fid) {
+    var m = this.store && this.store.segs && this.store.segs[_nid(from)];
+    return !!m && Object.keys(m).some(function(id) { return m[id] && m[id].f === String(fid); });
+  },
+
   // P-18: segmentos de mensajes de épocas anteriores → llave vigente. true si ya no queda ninguno pendiente
   async _segRecifrar() {
     var s = this.state, M = this.msgs, me = this.me(), self = this;

@@ -716,7 +716,7 @@ export async function vaultSetMessageFields(contactNexoId, msgId, patch) {
 
 // v2.3.6: archivos de un mensaje (adjunto y HD)
 function _deleteMessageFiles(m, msgId) {
-  vaultBigxBorra(msgId).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
+  vaultBigxBorra(msgId, !!(m && m._own)).catch(function() {}); // 3007 y F-82: lo que iba a medias, también su HD y las copias del grupo
   var plugin = _nativePlugin(), suyo = idArchivo(m, msgId); // SEG-M5b: sus archivos, no los de otro con ese id
   if (!plugin) return;
   var names = {}; [m && m.attachmentRef, m && m.hdRef, _attFileName(suyo), vaultHdFileName(suyo), vaultThumbFileName(suyo), vaultThumbFileName(msgId)].forEach(function(n) { if (n) names[n] = true; });
