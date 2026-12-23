@@ -14,24 +14,24 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con el mismo Wi-Fi, si el teléfono de tu contacto se queda dormido la conexión ya no se cierra: al despertar sigue sin volver a conectar, y mientras tanto se le busca por otro camino.
-- En los grupos ya no se pierde una reacción, edición, mensaje fijado o eliminado que llega mientras la app se está abriendo; y al quitar una reacción, queda quitada aunque llegue desordenada.
+- En un grupo, tus mensajes llegan también a los miembros que no tienes en tus contactos, y los suyos a ti, cifrados y sin agregarlos a tu lista.
+- Lo que alguien fuera de tus contactos te escribe en privado, también textos largos y archivos, pasa primero por Solicitudes.
 </es-419>
 <it-IT>
-- Sulla stessa Wi-Fi, se il telefono del tuo contatto si addormenta la connessione non si chiude più: al risveglio continua senza riconnettersi, e intanto lo si cerca per un'altra via.
-- Nei gruppi non si perde più una reazione, modifica, messaggio fissato o eliminato che arriva mentre l'app si sta aprendo; e una reazione tolta resta tolta anche se arriva in disordine.
+- In un gruppo i tuoi messaggi arrivano anche ai membri che non hai tra i contatti, e i loro a te, cifrati e senza aggiungerli alla tua lista.
+- Ciò che ti scrive in privato chi non è tra i tuoi contatti, anche testi lunghi e file, passa prima dalle Richieste.
 </it-IT>
 <en-US>
-- On the same Wi-Fi, if your contact's phone falls asleep the connection no longer closes: when it wakes up it carries on without reconnecting, and meanwhile another path is used.
-- In groups, a reaction, edit, pinned or deleted message that arrives while the app is opening is no longer lost; and a removed reaction stays removed even if it arrives out of order.
+- In a group, your messages also reach members who aren't in your contacts, and theirs reach you, encrypted and without adding them to your list.
+- What someone outside your contacts sends you privately, including long texts and files, goes to Requests first.
 </en-US>
 <pt-BR>
-- No mesmo Wi-Fi, se o telefone do seu contato adormecer a conexão não é mais fechada: ao acordar continua sem reconectar, e enquanto isso ele é procurado por outro caminho.
-- Nos grupos não se perde mais uma reação, edição, mensagem fixada ou apagada que chega enquanto o app está abrindo; e uma reação removida continua removida mesmo que chegue fora de ordem.
+- Em um grupo, suas mensagens também chegam aos membros que não estão nos seus contatos, e as deles a você, criptografadas e sem adicioná-los à sua lista.
+- O que alguém fora dos seus contatos escreve em particular, inclusive textos longos e arquivos, passa primeiro por Solicitações.
 </pt-BR>
 <fr-FR>
-- Sur le même Wi-Fi, si le téléphone de votre contact s'endort, la connexion ne se ferme plus : au réveil elle reprend sans se reconnecter, et entre-temps un autre chemin est utilisé.
-- Dans les groupes, une réaction, modification, un message épinglé ou supprimé reçu pendant l'ouverture de l'app n'est plus perdu ; une réaction retirée le reste même si elle arrive dans le désordre.
+- Dans un groupe, vos messages arrivent aussi aux membres absents de vos contacts, et les leurs à vous, chiffrés et sans les ajouter à votre liste.
+- Ce qu'une personne hors de vos contacts vous écrit en privé, y compris longs textes et fichiers, passe d'abord par les Demandes.
 </fr-FR>
 <!-- /APK -->
 
