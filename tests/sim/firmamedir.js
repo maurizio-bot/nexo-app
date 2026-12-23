@@ -1,6 +1,8 @@
 // Medir la firma (src/ui/firma_medir.js, Ajustes → Diagnóstico y ayuda). Dos teléfonos con la app entera por Bluetooth, tocando los botones y firmando con el dedo:
 //  M1 la tarjeta está en Ajustes y abre la pantalla; M2 una raya no vale, y con 3 muestras sale el menú; M3 10 propias y 10 imitadas, sin decir si la reconoció;
-//  M4 si el otro no espera la muestra, no la toma; M5 en «Recibir» llega cifrada y mide allí como «otro teléfono»; M6 al diagnóstico van solo números: ni un punto del
+//  M4 si el otro no espera la muestra, no la toma y se dice que no salió; M5 en «Recibir» llega y mide allí como «otro teléfono»; M10 la muestra viaja cerrada con una
+//  llave de un solo uso de las dos pantallas (guardada, repetida o leída después no sirve) y no queda en la cola de envíos del disco; M11 repetir una tanda la sustituye;
+//  M13 un adjunto en claro añadido por el camino a un mensaje cifrado no pasa por cifrado; M12 abrir un chat desde un aviso cierra la medida; M6 al diagnóstico van solo números: ni un punto del
 //  trazo ni la muestra, en ningún sitio (diagnóstico, registro, historial, almacén del navegador); M7 al terminar no queda nada en la página ni en las colas;
 //  M8 el gesto atrás vuelve de la medida al menú y de ahí a Ajustes, no a los chats; M9 una muestra sin cifrar o de un desconocido no entra.
 // Uso: node firmamedir.js <dir_build>
@@ -72,32 +74,42 @@ const nota = (p) => ($(p, 'nota') || {}).textContent || '';
 
   // pasar la muestra: primero con el otro sin esperarla
   const elige = () => { toca(A, 'pasar'); const b = Array.from(A.win.document.querySelectorAll('.nexo-firma-a')).find((x) => x.textContent === 'B'); if (b) click(A.win, b); return !!b; };
-  const bAbre = await abre(B); info.elige = elige(); await waitFor(() => !!nota(A), 25000); await sleep(1500);
-  ok.M4_sin_esperar_no = bAbre && info.elige && !$(B, 'propia') && !!$(B, 'muestras');
+  const bAbre = await abre(B); info.elige = elige(); await waitFor(() => !!nota(A), 25000); await sleep(500);
+  ok.M4_sin_esperar_no = /No se pudo/.test(nota(A)) && bAbre && info.elige && !$(B, 'propia') && !!$(B, 'muestras');
   toca(B, 'recibir'); const evs = []; B.win.addEventListener('nexo:firma:muestra', (e) => evs.push(e.detail));
   elige(); const llego = await waitFor(() => !!$(B, 'propia'), 25000); await waitFor(() => !!nota(A), 25000); info.notaA = nota(A);
-  ok.M5_llega = llego !== null && evs.length === 1 && evs[0].e2e === true && evs[0].from === idA && !$(B, 'pasar');
-  const muestra = evs.length ? evs[0].k.fm : 'x'; info.bytes = muestra.length;
+  ok.M5_llega = llego !== null && /enviada/.test(info.notaA) && evs.length > 0 && evs.every((e) => e.e2e === true && e.from === idA) && !$(B, 'pasar');
+  const va = (evs.find((e) => e.k.fm === 'va') || {}).k || {}, muestra = String(va.c || 'x'); info.bytes = muestra.length; info.ops = evs.map((e) => String(e.k.fm).slice(0, 5));
+  const clara = await (async () => { const F = await require('./srcmod').importSrc('fenix/firma_trazo.js'); return (u) => !!F.firmaDesempaca(new Uint8Array(u), 3); })(), bruto = Buffer.from(muestra, 'base64');
+  ok.M10_cerrada = info.ops.join() === 'pide,va' && muestra.length > 900 && !clara(bruto) && !clara(bruto.subarray(0, 807)) && (await A.win.vaultGetPendingOutgoingTransfers(idB)).length === 0;
 
+  toca(A, 'propia'); firma(A, yo, 6); firma(A, yo, 6); click(A.win, $(A, 'atras')); // tanda dejada a medias: no cuenta
   toca(A, 'propia'); const vio = []; for (let i = 0; i < 10; i++) { firma(A, yo, 6); vio.push(nota(A)); }
   toca(A, 'imitada'); for (let i = 0; i < 10; i++) { firma(A, otro, 6); vio.push(nota(A)); } ok.M3_no_dice = vio.every((x) => !x) && !!$(A, 'fin');
   toca(B, 'propia'); for (let i = 0; i < 10; i++) firma(B, yo, 8);
   toca(B, 'imitada'); firma(B, otro, 6);
   // el gesto atrás del teléfono (el mismo camino que el botón físico)
-  const hoja = B.win.document.getElementById('nexo-settings-sheet'); hoja.__nexoBack(); const menu = !!$(B, 'fin'); hoja.__nexoBack(); ok.M8_atras = menu && !$(B, 'caja') && !!B.win.document.getElementById('nexo-settings-sheet') && hoja.__sec === 'diag';
+  const atras = (p) => p.win.__nexoHandleBack(), hoja = B.win.document.getElementById('nexo-settings-sheet'); atras(B); await sleep(150); const menu = !!$(B, 'fin') && hoja.__sec === 'diag'; atras(B); await sleep(150); ok.M8_atras = menu && !$(B, 'caja') && !!B.win.document.getElementById('nexo-settings-sheet') && hoja.__sec === 'diag';
   toca(A, 'fin'); await sleep(500);
   const de = (p) => (p.win.__nexoAutoDiag.inbox().find((e) => e.info === 'firma') || {}).text || '', tA = de(A), tB = de(B); info.tA = tA.slice(0, 700); info.tB = tB.slice(0, 700);
   const cuenta = (x, q) => ((new RegExp('^' + q + ' teléfono: (.*)$', 'm').exec(x) || [])[1] || '').split(', ').filter((z) => /^\d+\.\d{3}[+-] r\d+\.\d\d$/.test(z));
   const pA = cuenta(tA, 'propia, mismo'), iA = cuenta(tA, 'imitada, mismo'), pB = cuenta(tB, 'propia, otro'), iB = cuenta(tB, 'imitada, otro');
   ok.M3_numeros = pA.length === 10 && iA.length === 10 && pA.filter((x) => /\+/.test(x)).length >= 8 && iA.every((x) => /- r/.test(x)); ok.M5_numeros = pB.length === 10 && iB.length === 1 && /muestra de otro/.test(tB) && /umbral 0\.[3-6]/.test(tB);
   const todo = async (p, otroNx) => { const w = p.win, ls = []; for (let i = 0; i < w.localStorage.length; i++) ls.push(w.localStorage.getItem(w.localStorage.key(i))); return [w.NEXO_diagText(), de(p), ls.join('\n'), JSON.stringify(await w.vaultLoadMessages(otroNx)), w.document.documentElement.outerHTML, JSON.stringify([...(w.bleInterface._pendingMessageQueue || new Map())].map((x) => [x[0], (x[1] || []).map((m) => m.content)])), JSON.stringify([...(w.bleInterface._respTxt || new Map())])].join('\n'); };
-  const X = [await todo(A, idB), await todo(B, idA), logs.join('\n')], pista = [muestra.slice(0, 40), muestra.slice(400, 440)].concat(puntos);
+  const X = [await todo(A, idB), await todo(B, idA), logs.join('\n')], pista = [muestra.slice(400, 440)].concat(puntos);
   info.fuga = pista.filter((q) => X.some((x) => x.indexOf(q) >= 0)).slice(0, 5); ok.M6_solo_numeros = muestra.length > 900 && puntos.length > 60 && info.fuga.length === 0 && X[0].indexOf('[FIRMA]') > 0;
   ok.M7_nada_queda = !$(A, 'caja') && !$(A, 'lienzo') && (await A.win.vaultLoadMessages(idB)).every((m) => String(m.content).indexOf('"fm"') < 0) && (await B.win.vaultLoadMessages(idA)).every((m) => String(m.content).indexOf('"fm"') < 0);
   // M9: el mismo aviso con el que entra (autodiag.js), pero sin cifrar, de un desconocido o rota
   await sleep(200); click(B.win, $(B, 'medir')); await sleep(100); toca(B, 'recibir'); const mete = (d) => B.win.dispatchEvent(new B.win.CustomEvent('nexo:firma:muestra', { detail: d }));
-  mete({ from: idA, k: { v: 1, fm: muestra }, e2e: false }); mete({ from: 'nxdesconoc', k: { v: 1, fm: muestra }, e2e: true }); mete({ from: idA, k: { v: 1, fm: 'AAAA' }, e2e: true }); mete({ from: idA, k: { v: 1, fm: '¿?' }, e2e: true }); const no = !$(B, 'propia');
-  mete({ from: idA, k: { v: 1, fm: muestra, tel: '<b>x' }, e2e: true }); ok.M9_solo_cifrada = no && !!$(B, 'propia');
+  const malo = [{ v: 1, fm: 'va', id: va.id, iv: va.iv, c: va.c }, evs[0] ? evs[0].k : {}]; mete({ from: idA, k: malo[1], e2e: false }); mete({ from: 'nxdesconoc', k: malo[1], e2e: true });
+  mete({ from: idA, k: malo[0], e2e: true }); mete({ from: idA, k: { v: 1, fm: 'pide', id: 'x', p: '¿?' }, e2e: true }); mete({ from: idA, k: malo[1], e2e: true }); await sleep(400); mete({ from: idA, k: malo[0], e2e: true }); await sleep(400);
+  ok.M9_repetida_no = !!$(B, 'caja') && !$(B, 'propia') && !nota(B);
+  // M13: a un mensaje bueno de A le añaden en claro, por el camino, un adjunto que se hace pasar por la petición: llega, pero nunca como cifrado
+  { const falsa = 'falsa1falsa1', emite = nB.emit.bind(nB); let cambiados = 0; evs.length = 0;
+    nB.emit = (n, d) => { for (const c of ['data', 'content', 'payload']) { let o = null; try { o = JSON.parse(d[c]); } catch (e) {} if (n === 'onPayloadReceived' && o && o.type === 'chat' && o.payload && o.payload.text) { o.payload.attachment = { type: 'nexo_diag', v: 1, fm: 'pide', id: falsa, p: String((malo[1] || {}).p) }; d = Object.assign({}, d, { [c]: JSON.stringify(o) }); cambiados++; } } return emite(n, d); };
+    A.win.bleInterface.sendChatMessage(idB, 'hola otra vez', 'msgprueba' + Date.now()).catch(() => {}); await waitFor(() => evs.some((e) => e.k.id === falsa), 8000); nB.emit = emite;
+    info.cambiados = cambiados; ok.M13_adjunto_en_claro_no = cambiados > 0 && evs.every((e) => e.k.id !== falsa || e.e2e !== true); info.vista = evs.map((e) => e.e2e); }
+  nB.emit('onNotificationOpened', { deviceId: idA, source: 'notification' }); await sleep(1500); ok.M12_aviso_cierra = !$(B, 'caja') && !B.win.document.getElementById('nexo-settings-sheet');
   info.errores = logs.filter((l) => / error: /.test(l) && /firma|FIRMA/.test(l)).slice(0, 3); ok.sin_errores = info.errores.length === 0;
   fin();
 })().catch((e) => { console.log('FIRMAMEDIR ' + JSON.stringify({ prueba: 'firmamedir', resultado: 'FALLO', error: String(e && e.stack).slice(0, 600) })); process.exit(1); });
