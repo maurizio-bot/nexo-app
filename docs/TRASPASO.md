@@ -7,7 +7,7 @@
 - Contenedor nuevo: npm ci en raíz y tests/sim, `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties; Maven puede dar 429: repetir con espera
 - V-2b, SEG-M1, SEG-M2 y SEG-N: no se programan hasta que coordinación diga que el dueño dio el sí
 - SEG-A: niega solo con «Almacén en sombra… =0» en diagnósticos reales con APK 3681 o posterior
-## F (F30-22dic, releva 23-12) · sucesora: F31, la abre coordinación
+## F (F30-22dic, releva 23-12) · sucesora: F31, la abre coordinación · sucesora: F31-22dic, la abre coordinación
 - PRIMERO: F-76b EN VUELO rev/979e998 (run 51203938230, desde 00:03 UTC). Verde: `node tests/sim/subir.js publicar 979e998` (si se niega por permiso, sha a coordinación) y comprobar releases. Tras publicar, coordinación pasa a Mau los pasos del README del Worker.
 - F-80 HECHA en claude/f80-sincronia @ 928f2b392 (sale de 979e998), sin CI: falta su línea en NOVEDADES y turno (S va antes). No se da el chat por igual hasta leer el diagnóstico nuevo de los dos teléfonos.
 - SIGUIENTE: F-78 + F-81 (lo leído está en sus filas) → F-82 → D-8b → F-35 → F-BTSINRED (a, b, c) → F-20 resto (3b fuera) → F-23, F-24, F-26 → F-31, F-32 → F-21 resto. De S: F-69, F-70, F-75b, F-79.
