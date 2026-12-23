@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio.
+- Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio a los de otros.
 </es-419>
 <it-IT>
-- Quando il tuo telefono porta messaggi di altri e finisce lo spazio, i messaggi sono l'ultima cosa che lascia, e i tuoi non vengono mai tolti per fare posto.
+- Quando il tuo telefono porta messaggi di altri e finisce lo spazio, i messaggi sono l'ultima cosa che lascia, e i tuoi non vengono mai tolti per fare posto a quelli degli altri.
 </it-IT>
 <en-US>
-- When your phone carries messages for others and runs out of room, messages are the last thing it lets go, and yours are never removed to make space.
+- When your phone carries messages for others and runs out of room, messages are the last thing it lets go, and yours are never removed to make room for theirs.
 </en-US>
 <pt-BR>
-- Quando seu celular leva mensagens de outros e fica sem espaço, as mensagens são a última coisa que ele solta, e as suas nunca são removidas para abrir espaço.
+- Quando seu celular leva mensagens de outros e fica sem espaço, as mensagens são a última coisa que ele solta, e as suas nunca são removidas para abrir espaço às dos outros.
 </pt-BR>
 <fr-FR>
-- Quand votre téléphone transporte des messages pour d'autres et manque de place, les messages sont la dernière chose qu'il lâche, et les vôtres ne sont jamais retirés pour faire de la place.
+- Quand votre téléphone transporte des messages pour d'autres et manque de place, les messages sont la dernière chose qu'il lâche, et les vôtres ne sont jamais retirés pour faire de la place à ceux des autres.
 </fr-FR>
 <!-- /APK -->
 
