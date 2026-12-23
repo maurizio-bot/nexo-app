@@ -15,7 +15,6 @@
 - F-84 LISTA y verde en local: claude/f84-clave-miembro @ 9e0f1f714 (ver su fila). Va en la APK siguiente a F-86 (EN CI: rev/58d2e97, run 51273509449, de A).
 - PRIMERO: cuando F-86 se publique, merge de NEXOCHAT en esa rama (NOVEDADES: queda el bloque de F-84; el de lo publicado, 3712 y F-86, al historial con su número), repetir miembropuerta, miembrolista, grupomiembro y accionesgrupo, y `subir.js revisar`. Si F-86 sale roja y el turno queda libre, sube F-84 sola. El verde lo publica coordinación.
 - MIENTRAS TANTO: F-80b en claude/f82-reanuda @ 54d98446d. Verla roja antes de nada: apertura.js y su fila de ci.js sobre NEXOCHAT limpio. Luego merge de NEXOCHAT en la rama, verde, la regla 6 y las pruebas viejas (lista en su fila), y F-82.
-- ORDEN (coordinación): F-84, F-82 + F-80b, F-90, F-91, F-89, F-18; F-84b y F-84c después. Leer la fila de cada una al tomarla.
-- D-8b: sin comprobar si su APK salió (rev/e58fb51, verde); si salió, su fila a hecha.
+- ORDEN (coordinación): F-84, F-82 + F-80b, F-90, F-91, F-89, F-18; F-84b y F-84c después. Leer la fila de cada una al tomarla. D-8b: sin comprobar si su APK salió (rev/e58fb51, verde); si salió, su fila a hecha.
 - zona.js: una a la vez, en segundo plano y sin tocar el árbol; tras los resultados sigue con Gradle. NetBg.kt, net_link.js, vault_messages.js y NexoBlePlugin.kt: 999 líneas (tope 1000).
 - A: S-23dic-i session_011rdCWW4gN6RFDuiNKmdXiE (F-87). Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD.
