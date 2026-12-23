@@ -3,7 +3,7 @@
 //     lo dé por bueno. E1 aviso «llámale tú»; E2 sin código a la vista; E3 un «sí» sin código (el botón de antes) no entrega nada; E4 un
 //     código equivocado no entrega y deja reintentar; E5 el bueno entrega; E6 a la 3.ª mala la petición se cierra y ya ni el bueno vale.
 //  F  «No fue él» sigue vivo después de entrar: F1 el guardián lo dice 20 días después y F2 otro contacto lo acepta; F3 pasados 61, no (el guardián pudo ver el aviso hasta 30 días después que él);
-//     F4 el aviso sigue saliendo a diario para el guardián que estuvo días sin abrir la app; F5 lleva cuándo se recuperó.
+//     F4 el aviso sigue saliendo a diario para el guardián que estuvo días sin abrir la app; F5 lleva cuándo se recuperó; F6 el botón dice «No fue Ana» o, sin nombre, «No fue esta persona».
 //  V  el teléfono de siempre (Entorno): V1 cerró la pregunta y su «No fui yo» sigue en la lista de avisos; V2 al tocarlo sale el veto.
 //  M  un guardián malo no deja fuera al dueño para siempre: M1 su primer «no» frena; M2 al volver con llave nueva se quita la pausa de internet;
 //     M3 su segundo «no» ya no frena si otros 2 guardianes de la lista dieron fe EN PERSONA después del primero; M4 sin ellos, sí frena;
@@ -84,6 +84,9 @@ async function persona(nx) {
   let e = movil(); eventos.length = 0; await e.llega({ type: 'fa', a: await aviso(hex('a')) });
   const av = eventos.find((x) => x.n === 'nexo:fenix:aviso'), caja = w.document.getElementById('nexo-fenix-aviso');
   ok.F5_dice_cuando = !!av && av.d.rs > 0 && !!caja && /Fue a las \d\d:\d\d/.test(caja.textContent);
+  { const b = caja && caja.querySelector('.fenix-nofue'), con = b && b.textContent; w.dispatchEvent(new w.CustomEvent('nexo:fenix:aviso', { detail: { nx: 'nxsinnombr', name: 'nxsinnombr', rd: hex('0'), rs: Date.now(), until: Date.now() + DIA, canVeto: true } }));
+    const c2 = w.document.getElementById('nexo-fenix-aviso'), sin = c2.querySelector('.fenix-nofue').textContent; info.F6 = [con, sin];
+    ok.F6_el_boton_dice_el_nombre = con === 'No fue Ana' && /toca «No fue Ana»/.test(caja.textContent) && sin === 'No fue esta persona' && /toca «No fue esta persona»/.test(c2.textContent); }
   salto = 20 * DIA; const enLista = e.list().some((x) => x.rd === hex('a') && x.canVeto);
   info.F1 = await e.veto(D.nx, hex('a')); ok.F1_guardian_a_los_20_dias = enLista && info.F1 === 'sent' && e.fuera(hex('a'));
   salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('b')) }); salto = 20 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('b')) }); ok.F2_otro_lo_acepta_a_los_20 = e.fuera(hex('b'));
