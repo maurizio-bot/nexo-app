@@ -5,6 +5,8 @@
 //  K3 (revisora 3) contacto viejo (ID al azar) ya verificado: su misma llave no lo degrada; otra → aviso retenido de siempre;
 //  N1 (cercaplanta) nq sin firma / redirigido no agrega solo (bandeja); firmado para mí con ID de su llave sí;
 //  N4 el nonce del nq se guarda: tras reiniciar, el mismo nq repetido no agrega; N5 mi nq sale firmado (to/ts/nn/qs).
+//  W (23-12) agregado por internet: el chat dice que falta verificarlo (no «Solo él y tú»), nada se frena; se va al verificar, o cuando el nativo
+//     prueba de cerca (enlace probado con la llave de pareja) que es su llave. Uno que ya estaba de antes no estrena aviso.
 // Contraprueba: NEXOCHAT antes de S9 falla. Uso: node s9cerca.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -151,8 +153,20 @@ async function boot(name, native) {
   let o5 = null; try { o5 = JSON.parse(sent[0] || 'null'); } catch (e) {}
   r.N5_ok = !!(o5 && o5.to === 'nx3s5s7s9s' && o5.ts && o5.nn && typeof o5.qs === 'string');
 
+  // W: la persona acepta en la bandeja una solicitud que llegó por internet
+  const aviso = async (id) => { bi.openChat(id.toUpperCase()); await sleep(900); const t = ((w.document.querySelector('#e2e-banner .e2e-text') || {}).textContent) || ''; return t; };
+  const porNet = async (nom, extra) => { const L = await llave(); bi._reqSave('nexo_req_in', [Object.assign({ id: L.id, name: nom, pk: L.pk, at: Date.now() }, extra)].concat(bi._reqStore('nexo_req_in'))); try { await bi.acceptRequest(L.id); } catch (e) {} await sleep(300);
+    const cs = bi.getBLEContacts(), c = cs.find((x) => (x.nexoId || '').toLowerCase() === L.id); if (c) { c.proto = 2; w.vaultSaveContacts(cs); } return L; }; // proto 2: ya cambió su paquete de llaves (si no, manda el aviso de versión vieja)
+  const W1 = await porNet('Lejana'), W2 = await porNet('Escribio', { msg: 1 }), W3 = await porNet('Vecina');
+  const falta = (t) => /sin prueba de cerca/.test(t), t1 = await aviso(W1.id), t2 = await aviso(W2.id), c1 = cOf(W1.id) || {};
+  bi.setContactVerified(W1.id, true); const t1b = await aviso(W1.id);
+  const t3 = await aviso(W3.id); bi._linkProof('EE:EE:EE:EE:EE:77', W3.id, 'probado'); const t3b = await aviso(W3.id);
+  const V = await llave(); { const cs = bi.getBLEContacts(); cs.push({ nexoId: V.id, deviceUUID: V.id, name: 'Antigua', publicKey: V.pk, proto: 2, addedAt: Date.now() - 9e8 }); w.vaultSaveContacts(cs); }
+  r.W = { internet: falta(t1), escribio: falta(t2), sinFreno: !!c1.publicKey && !c1.pkHearsay && !c1.netHold, verificado: /Verificaste/.test(t1b), antesDeCerca: falta(t3), deCerca: !falta(t3b) && /Solo Vecina/.test(t3b), antiguaIgual: !falta(await aviso(V.id)), t1: t1.slice(0, 80) };
+  r.W_ok = ['internet', 'escribio', 'sinFreno', 'verificado', 'antesDeCerca', 'deCerca', 'antiguaIgual'].every((k) => r.W[k] === true);
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented/.test(l)).slice(0, 5);
-  const ok = r.K1_ok && r.K2_ok && r.K3_ok && r.N1_ok && r.N6_ok && r.N7_ok && r.N4_ok && r.N5_ok && !r.errores.length;
+  const ok = r.K1_ok && r.K2_ok && r.K3_ok && r.N1_ok && r.N6_ok && r.N7_ok && r.N4_ok && r.N5_ok && r.W_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('S9CERCA ' + JSON.stringify(r));
   if (!ok) console.log(logs.slice(-30).join('\n'));
