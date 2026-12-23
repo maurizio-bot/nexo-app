@@ -85,14 +85,23 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   const falt = (t) => { const m = /me faltaban (\d+)/.exec(t); return m ? Number(m[1]) : 0; };
   const f1 = falt(b1);
   r.otras = await vuelta(); mkSide('A'); mkSide('B'); r.otras = (await vuelta()) && r.otras;
-  r.D4_datos = [f1, falt(linea(NA))];
-  r.D4 = f1 > 0 && falt(linea(NA)) === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
+  const f2 = falt(linea(NA)); r.D4_datos = [f1, f2];
+  // D6 (lectura en frío 23-12): lo mío «failed» no es «suyo que me falta»; una comparación a medias (ningún día entero) no borra la
+  // explicación; la misma explicación no se repite en el registro en cada vuelta; la línea dice su día y caduca
+  const nDif = logs.filter((l) => l.includes('[SYNC] ' + NB + ': aquí ')).length, antes = linea(NB);
+  const Sx = await sides.A._syncSummary(NB, 0, null, 2);
+  sides.A._syncApply(DEVB, NB, Sx, [], {});
+  const media = linea(NB), rn = Date.now; Date.now = () => rn() + 4 * DAY;
+  r.D6_datos = [f1, nDif, media === antes, linea(NB)];
+  r.D6 = f1 === 11 && nDif <= 2 && media === antes && /≠ \d\d-\d\d \d\d:\d\d /.test(antes) && /UTC/.test(antes) && !/≠/.test(r.D6_datos[3]);
+  Date.now = rn;
+  r.D4 = f1 > 0 && f2 === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
   // iguales: B recupera lo que le falta y las marcas de A ya no cuentan de más
   for (const i of perdidosB.concat(foto, paraTodos, fugaz, borrados)) await enB(i, !perdidosB.includes(i));
   await vuelta();
 
   r.igual = logs.some((l) => /chat igual/.test(l));
   r.D5 = r.igual && !/borrados en este teléfono/.test(linea(NB));
-  r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 ? 'OK' : 'FALLO';
+  r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 && r.D6 ? 'OK' : 'FALLO';
   ol('SYNCDIF ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { ol('SYNCDIF ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });
