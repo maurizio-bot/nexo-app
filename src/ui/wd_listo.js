@@ -49,7 +49,8 @@ export class WdListo {
   _otroCamino(nx) {
     var b = this.wd.ble || {};
     try { if (b.lan && typeof b.lan.canReach === 'function' && b.lan.canReach(nx)) return true; } catch (e) {}
-    try { if (b.net && typeof b.net.canReach === 'function' && b.net.canReach(nx)) return true; } catch (e) {}
+    // _netLlego: el internet de quien solo tiene el mío por Bluetooth es ese mismo Bluetooth: no cuenta
+    try { if (b.net && typeof b.net.canReach === 'function' && (typeof b._netLlego === 'function' ? b._netLlego(nx) : b.net.canReach(nx))) return true; } catch (e) {}
     return false;
   }
   _bateriaOk() {
