@@ -24,7 +24,7 @@ import org.json.JSONObject
 /** F-31: la transferencia cuyo grupo se está montando ahora (null = ninguna); se borra con su desenlace o con el tope. */
 @Volatile private var wdMontando: String? = null
 
-private fun NexoBlePlugin.p2pInit(): Boolean {
+internal fun NexoBlePlugin.p2pInit(): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_WIFI_DIRECT)) return false
     if (p2pManager == null) {
@@ -47,14 +47,14 @@ internal fun NexoBlePlugin.wdRandom(n: Int): String {
 // 3013 (dueño 11-11: «no veo que funcione Wi-Fi Direct»; diagnósticos 08 y 10-11: «No se pudo crear el grupo (2)» en los dos
 // teléfonos): el 2 es «ocupado», que Android contesta cuando no puede levantar Wi-Fi Direct en ese momento (Wi-Fi apagado,
 // interfaz ocupada, operación en curso). Antes se rendía al primer fallo y el diagnóstico no decía por qué.
-private fun NexoBlePlugin.wdWifiOn(): Boolean = try {
+internal fun NexoBlePlugin.wdWifiOn(): Boolean = try {
     (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isWifiEnabled ?: false
 } catch (e: Exception) { false }
 
 // 3258 (medidas de Wi-Fi Direct para el diagnóstico): frecuencia (MHz) del Wi-Fi NORMAL del teléfono ahora; 0 = sin Wi-Fi conectado.
 // Se mira antes y después de montar/unirse al grupo: si pasa de >0 a 0, Wi-Fi Direct se llevó por delante el Wi-Fi normal.
 @Suppress("DEPRECATION")
-private fun NexoBlePlugin.wdApMhz(): Int = try {
+internal fun NexoBlePlugin.wdApMhz(): Int = try {
     val ci = (context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.connectionInfo
     if (ci != null && ci.frequency > 0) ci.frequency else 0
 } catch (e: Exception) { 0 }
@@ -97,7 +97,7 @@ private fun NexoBlePlugin.wdState(cb: (String) -> Unit) {
 // dice si ese aviso es el que se espera; `fin(info)` se llama una vez: con el aviso, o con null al vencer `topeMs`. El aviso es «pegajoso»:
 // al registrarse llega el estado de ahora (si ya está como se espera, termina al momento).
 @Suppress("DEPRECATION")
-private fun NexoBlePlugin.wdAlAviso(topeMs: Long, listo: (WifiP2pInfo?) -> Boolean, fin: (WifiP2pInfo?) -> Unit) {
+internal fun NexoBlePlugin.wdAlAviso(topeMs: Long, listo: (WifiP2pInfo?) -> Boolean, fin: (WifiP2pInfo?) -> Unit) {
     val hecho = java.util.concurrent.atomic.AtomicBoolean(false)
     var rcv: BroadcastReceiver? = null
     fun terminar(info: WifiP2pInfo?) {
@@ -116,7 +116,7 @@ private fun NexoBlePlugin.wdAlAviso(topeMs: Long, listo: (WifiP2pInfo?) -> Boole
     mainHandler.postDelayed({ terminar(null) }, topeMs)
 }
 
-private fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
+internal fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
     // 3341: con un archivo grande yendo por Wi-Fi local (quizá por la red de este grupo) no se desmonta: se mira otra vez en 5 s (tope 30 min)
     // 06-12 (auditoría, hallazgo 19): se ESPERA AL AVISO de que acabó (BigLanBusy.alQuedarLibre); antes se preguntaba cada 5 s. Tope de
     // 30 min por si el aviso no llegara (una sola espera pendiente a la vez).
@@ -132,6 +132,7 @@ private fun NexoBlePlugin.wdTearDown(waitedMs: Long = 0L) {
     mainHandler.post {
         val m = p2pManager
         val ch = p2pChannel
+        if (wdListo?.montado == true) wdListo = null   // F-30: se va con el grupo
         if (m != null && ch != null) {
             try { m.removeGroup(ch, null) } catch (e: Exception) {}
             try { m.cancelConnect(ch, null) } catch (e: Exception) {}
@@ -202,6 +203,35 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
     val pass = wdRandom(16)
     val cfg = WifiP2pConfig.Builder().setNetworkName(name).setPassphrase(pass)
         .enablePersistentMode(false).setGroupOperatingBand(WifiP2pConfig.GROUP_OWNER_BAND_AUTO).build()
+    // El grupo `red` está montado (recién creado o, F-30, el que ya estaba preparado para este contacto): se espera la conexión
+    fun montado(attempt: Int, red: String, clave: String, listo: Boolean) {
+        // F-31: el grupo llegó tarde (ya se contestó con el tope): se baja, salvo que Wi-Fi Direct ya sea de otra transferencia
+        if (fin.cerrado) { if (wdTurno.quien() == null) wdTearDown(); return }
+        try {
+            try { wdServer?.close() } catch (e: Exception) {}
+            val server = java.net.ServerSocket(0)
+            server.soTimeout = 90000
+            wdServer = server
+            wdServerFor = transferId
+            remLog("INFO", "WIFI_DIRECT", "Grupo ${if (listo) "ya preparado" else "creado"} para $transferId, puerto ${server.localPort}")
+            fin.cerrar(); wdMontando = null
+            call.resolve(JSObject().put("ssid", red).put("passphrase", clave).put("port", server.localPort)
+                .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart).put("listo", listo))
+            // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
+            if (bigToken != null) Thread {
+                try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
+                    BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
+                    if (bigPipe != null) bigTerminar(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), true)
+                    else { BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) } }
+                catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }
+                finally { try { server.close() } catch (e: Exception) {}; if (wdServer === server) { wdServer = null; wdServerFor = null }; wdTurno.soltar("in", transferId); wdTearDown() }
+            }.start()
+            else Thread { wdReceive(server, transferId, token!!, expect) }.start()
+        } catch (e: Exception) {
+            wdTearDown()
+            ko("Socket no disponible: ${e.message}", "WD_SOCKET")
+        }
+    }
     // 06-12 (hallazgo 6): reintentos según el motivo (WdDecide: solo «ocupado» se reintenta; «no soportado» falla al momento)
     var start: (Int) -> Unit = { _ -> }
     fun create(attempt: Int) {
@@ -210,34 +240,7 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
         val ch = p2pChannel
         if (m == null || ch == null) { ko("Wi-Fi Direct no disponible", "WD_UNAVAILABLE"); return }
         m.createGroup(ch, cfg, object : WifiP2pManager.ActionListener {
-            override fun onSuccess() {
-                // F-31: el grupo llegó tarde (ya se contestó con el tope): se baja, salvo que Wi-Fi Direct ya sea de otra transferencia
-                if (fin.cerrado) { if (wdTurno.quien() == null) wdTearDown(); return }
-                try {
-                    try { wdServer?.close() } catch (e: Exception) {}
-                    val server = java.net.ServerSocket(0)
-                    server.soTimeout = 90000
-                    wdServer = server
-                    wdServerFor = transferId
-                    remLog("INFO", "WIFI_DIRECT", "Grupo creado para $transferId, puerto ${server.localPort}")
-                    fin.cerrar(); wdMontando = null
-                    call.resolve(JSObject().put("ssid", name).put("passphrase", pass).put("port", server.localPort)
-                        .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart))
-                    // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
-                    if (bigToken != null) Thread {
-                        try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }
-                            BigNet.serve(server, BigFile.safeId(transferId), bigToken, BigFile.recvFile(bigDir(), bigFrom, transferId), BigFile.MAX_BYTES * 11 / 10, bigProgress(BigFile.safeId(transferId), "in"), sha = bigSha, pipe = bigPipe)
-                            if (bigPipe != null) bigTerminar(bigFrom, BigFile.safeId(transferId), BigFile.recvFile(bigDir(), bigFrom, transferId), true)
-                            else { BigFile.instalar(bigDir(), bigFrom, transferId); bigDone(BigFile.safeId(transferId), "in", null) } }
-                        catch (e: Exception) { bigDone(BigFile.safeId(transferId), "in", if (wdCancelledId == transferId) "cancelado por quien envía" else e.message ?: "error") }
-                        finally { try { server.close() } catch (e: Exception) {}; if (wdServer === server) { wdServer = null; wdServerFor = null }; wdTurno.soltar("in", transferId); wdTearDown() }
-                    }.start()
-                    else Thread { wdReceive(server, transferId, token!!, expect) }.start()
-                } catch (e: Exception) {
-                    wdTearDown()
-                    ko("Socket no disponible: ${e.message}", "WD_SOCKET")
-                }
-            }
+            override fun onSuccess() = montado(attempt, name, pass, false)
             override fun onFailure(reason: Int) {
                 failReasons.append(reason).append(',')
                 when (val paso = WdDecide.alFallar(reason, attempt, wdWifiOn(), "WD_GROUP")) {
@@ -274,7 +277,8 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
             }
         }
     }
-    mainHandler.post { start(0) }
+    val nxOferta = BigFile.safeId(call.getString("nx") ?: "")
+    mainHandler.post { wdListoUsar(nxOferta) { l -> if (l != null && !fin.cerrado) montado(0, l.nombre, l.clave, true) else start(0) } }
     // F-31: si Android no contesta, se dice (antes quien envía esperaba 25 s sin motivo y este teléfono se quedaba con el turno cogido)
     mainHandler.postDelayed({
         if (!fin.cerrado) {
@@ -413,7 +417,7 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
     }
     // 06-12 (hallazgo 6): se espera el AVISO de Android de que el grupo se formó (antes: preguntar cada 250 ms, 80 veces)
     fun waitGroup() {
-        wdAlAviso(WdDecide.JOIN_TIMEOUT_MS, { info -> info != null && info.groupFormed && info.groupOwnerAddress != null }) { info ->
+        wdAlAviso(WdDecide.JOIN_TIMEOUT_MS, { info -> info != null && info.groupFormed && !info.isGroupOwner && info.groupOwnerAddress != null }) { info ->
             val addr = info?.groupOwnerAddress
             if (info != null && addr != null) push(addr)
             else wdState { st ->
@@ -443,5 +447,5 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
             }
         })
     }
-    mainHandler.post { join(0) }
+    mainHandler.post { wdListoSoltar { join(0) } }   // F-30: el grupo propio preparado se baja antes de unirse al del otro
 }

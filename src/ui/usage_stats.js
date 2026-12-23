@@ -172,6 +172,7 @@ export function usageNoteWd(ev, o) {
     else if (ev === 'ap') { // Wi-Fi normal (MHz; 0 = sin Wi-Fi) antes y después de unirse/montar el grupo
       if (!(o.before > 0)) w.ap.none++; else if (o.after > 0) { w.ap.keep++; if (o.after !== o.before) w.ap.up++; } else w.ap.lost++;
     }
+    else if (ev === 'listo' && o.ms >= 0) { var li = w.li || (w.li = { n: 0, u: 0, ms: 0 }); li.n++; if (o.usado) li.u++; li.ms += o.ms; } // F-30
     else if (ev === 'use') w.use[String(o.why).slice(0, 90)] = (w.use[String(o.why).slice(0, 90)] || 0) + 1;
     else if (ev === 'no') w.no[String(o.why).slice(0, 90)] = (w.no[String(o.why).slice(0, 90)] || 0) + 1;
     else return;
@@ -301,6 +302,7 @@ function _wdLines(d) {
   if (w.t.unirse) t.push('unirse al grupo (quien envía) ' + _n1(w.t.unirse.ms / w.t.unirse.n / 1000) + ' s' + (w.t.unirse.n > 1 ? ' (' + w.t.unirse.n + ' veces, de ' + _n1(w.t.unirse.lo / 1000) + ' a ' + _n1(w.t.unirse.hi / 1000) + ')' : '')); // i18n-ok
   if (w.x.n) t.push('velocidad pura de la transferencia ' + _n1(_kbs(w.x.b, w.x.ms)) + ' KB/s' + (w.x.n > 1 ? ' (' + w.x.n + ' veces, de ' + _n1(w.x.lo) + ' a ' + _n1(w.x.hi) + ')' : '')); // i18n-ok
   if (t.length) out.push('  Wi-Fi Direct tiempos: ' + t.join(' · ')); // i18n-ok
+  if (w.li) out.push('  Wi-Fi Direct preparado al abrir el chat: ' + w.li.n + (w.li.n === 1 ? ' vez' : ' veces') + ', usado ' + w.li.u + ', montado ' + _n1(w.li.ms / 60000) + ' min en total'); // i18n-ok
   var ap = w.ap;
   if (ap.keep || ap.lost || ap.none) out.push('  Wi-Fi Direct y el Wi-Fi normal: seguía conectado ' + ap.keep + (ap.up ? ' (cambió de canal ' + ap.up + ')' : '') + ' · se cayó ' + ap.lost + ' · no había Wi-Fi ' + ap.none); // i18n-ok
   var u = _wdCounts(w.use), n = _wdCounts(w.no);

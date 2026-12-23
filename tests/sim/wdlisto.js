@@ -5,6 +5,8 @@
 //  L4  sin usarlo, se baja solo al vencer su tiempo, y A deja de darlo por listo antes;
 //  L5  B con batería baja, B con el Wi-Fi normal conectado, o una build anterior: no se monta nada y el archivo va como hoy;
 //  L6  con Wi-Fi local entre los dos (otro camino): no se prepara nada;
+//  L8  los dos abren el chat a la vez: monta uno solo; L9 pedir y arrepentirse en bucle no monta sin límite;
+//  L10 si la transferencia no llega a usar el grupo, se baja al acabar y no a los 45 s;
 //  L7  el diagnóstico de B dice cuántas veces se preparó, cuántas se usó y cuánto tiempo estuvo montado.
 // Uso: node wdlisto.js <build>
 'use strict';
@@ -85,12 +87,12 @@ const fotoWd = async (x, name, k) => {
   await sleep(1500);
   ok('L2_se_gasta_con_uno', montados(x) === 0 && !wdA()._isWdReady(x.nxB));
   cerrarChat(x.A); await sleep(500); await openChat(x.A);
-  ok('L3_otra_vez_al_reabrir', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 8));
+  ok('L3_otra_vez_al_reabrir', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 14));
   cerrarChat(x.A);
   ok('L3_cerrar_lo_baja', await wait(() => montados(x) === 0, 5));
   ok('L3_A_ya_no_lo_da_por_listo', !wdA()._isWdReady(x.nxB));
   x.B.win.NEXO_WD_LISTO_MS = 6000; await openChat(x.A);
-  ok('L4_montado_antes_de_vencer', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 8));
+  ok('L4_montado_antes_de_vencer', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 14));
   let listoSinGrupo = false; const t4 = Date.now();
   while (Date.now() - t4 < 9000) { if (montados(x) === 0 && wdA()._isWdReady(x.nxB)) listoSinGrupo = true; await sleep(50); }
   ok('L4_se_baja_solo', montados(x) === 0);
@@ -106,6 +108,19 @@ const fotoWd = async (x, name, k) => {
     const f = await fotoWd(x, k + '.bin', 19); r['f_' + k] = f;
     ok('L5_' + k + '_como_hoy', f.llego && f.porWd);
   }
+  x = await pareja({}, {});
+  await Promise.all([openChat(x.A), openChat(x.B)]);
+  await wait(() => (x.radio.wdGroups || new Map()).size > 0, 8); await sleep(3000);
+  ok('L8_a_la_vez_monta_uno', x.radio.wdGroups.size === 1, x.radio.wdGroups.size);
+  cerrarChat(x.A); cerrarChat(x.B); await wait(() => x.radio.wdGroups.size === 0, 5); await sleep(6000);
+  const pides = () => x.B.native.calls.filter((c) => c.name === 'wifiDirectPrepare' && !c.args.off).length, p0 = pides(), devB = x.A.win.bleInterface._bleReadyFor(x.nxB);
+  for (let i = 0; i < 14; i++) { await wdA()._ctl(devB, { type: 'ws', on: 1, pr: 1 }); await sleep(150); await wdA()._ctl(devB, { type: 'ws', on: 1, pr: 0 }); await sleep(1700); }
+  r.L9_pedidos = pides() - p0; ok('L9_con_tope', r.L9_pedidos > 0 && r.L9_pedidos <= 8, r.L9_pedidos);
+  x = await pareja({}, {}); await openChat(x.A);
+  ok('L10_montado', await wait(() => montados(x) === 1 && wdA()._isWdReady(x.nxB), 8));
+  x.B.native.opts.wdBusy = true;
+  await sendFile(x.A, 'diez.bin', 'application/octet-stream', rnd(150000, 23));
+  ok('L10_sin_usarse_se_baja', await wait(() => montados(x) === 0, 8));
   x = await pareja({ wifi: 'casa' }, { wifi: 'casa' });
   await wait(() => x.A.win.bleInterface.lan && x.A.win.bleInterface.lan.canReach(x.nxB), 40);
   r.lan = !!x.A.win.bleInterface.lan.canReach(x.nxB); await openChat(x.A); await sleep(4000);

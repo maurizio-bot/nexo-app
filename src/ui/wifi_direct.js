@@ -27,6 +27,7 @@ import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
 import { bigOfertaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js';
 import { bigPipeArgs } from './big_pipe.js'; // F13a-2: tubería por Wi-Fi Direct, de la meta E2E sellada // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
+import { WdListo } from './wd_listo.js'; // F-30: el grupo preparado al abrir el chat
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
 // 3023 (dueño 12-11: «quiero que entre en automático si hay Bluetooth y el Wi-Fi de los dos activo»): desde ~100 KB en base64
@@ -242,7 +243,8 @@ export class WifiDirect {
     this._asked = false;
     this._listener = null;
     this.peerWifiOff = new Map(); // 01-12: nexoId → hasta cuándo se da por APAGADO su Wi-Fi (lo dijo: kx «wo», aviso «ws» o un «no» por Wi-Fi apagado)
-    this.wdReady = new Map();    // paso 2: nexoId → hasta cuándo el grupo WD está «preparado» (lo marca el nativo; hoy vacío)
+    this.wdReady = new Map();    // paso 2: nexoId → hasta cuándo ÉL tiene su grupo preparado para mí (lo dice con «ws» rd)
+    this.listo = new WdListo(this);
   }
 
   init() {
@@ -485,7 +487,7 @@ export class WifiDirect {
   // ¿Wi-Fi Direct para este archivo, antes que el Bluetooth de este enlace? Aquí solo se ve si SE PUEDE (soportado, libre, él lo tiene, sin
   // castigo, Bluetooth directo vivo, su Wi-Fi no apagado); si va ANTES que el Bluetooth lo decide elegir() (F5, 07-12: wdContraBt):
   // umbral dinámico (política de caminos, dueño 04-11): WD vale la pena para archivos MEDIANOS cuando el grupo ya está PREPARADO
-  // (warm — paso NATIVO siguiente; hoy _isWdReady es false) o el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo: un
+  // (wd_listo.js) o el Bluetooth con este contacto quedó en MTU MÍNIMO (23, lentísimo: un
   // mediano son MINUTOS; diagnóstico del dueño 05-11); con el mínimo normal, no si el montaje medido hoy pesa más que el archivo (01-12).
   // Si WD falla, `_sendFileBest` cae a Bluetooth igual (nunca se pierde). Interruptor NEXO_WD_TINY para apagar el atajo del MTU mínimo.
   eligible(deviceId, bytes) {
@@ -514,9 +516,8 @@ export class WifiDirect {
     return ru.wdBt || { use: false, chico: true, por: 'sin dato' };
   }
 
-  // ----- Paso 2 (política de caminos): preparar WD por adelantado cuando hay Bluetooth, para que el 1er envío no pague el
-  // montaje de ~5 s. El estado «preparado» lo marcará la parte NATIVA (mantener el grupo caliente) cuando exista; acá van
-  // la LÓGICA (pura, para la prueba) y el estado, listos. Hasta que el nativo llame _setWdReady, nada cambia de conducta. -----
+  // ----- Paso 2 (política de caminos): Wi-Fi Direct preparado antes del 1er envío, para no pagar el montaje. Quién lo pide y quién lo
+  // monta: wd_listo.js (F-30); aquí, hasta cuándo vale. -----
   _isWdReady(nx) { nx = _nid(nx); var u = this.wdReady.get(nx) || 0; if (u && u < Date.now()) { this.wdReady.delete(nx); return false; } return u > 0; }
   _setWdReady(nx, ttlMs) { nx = _nid(nx); if (nx) this.wdReady.set(nx, Date.now() + (ttlMs || WD_READY_TTL_MS)); }
   _dropWdReady(nx) { nx = _nid(nx); if (nx && this.wdReady) this.wdReady.delete(nx); }
@@ -566,7 +567,7 @@ export class WifiDirect {
     if (t && !(t.dir === dir && t.id === id)) return false;
     var nuevo = !t;
     this.turno = { dir: dir, id: id, at: Date.now(), nx: _nid(nx) };
-    if (nuevo) _avisoCamino();
+    if (nuevo) { this.listo.gasta(dir, nx); _avisoCamino(); }
     return true;
   }
   // F-9: ¿hay ahora una transferencia por Wi-Fi Direct con nx? (solo para el símbolo; no decide caminos)
@@ -575,7 +576,7 @@ export class WifiDirect {
   _soltar(dir, id) {
     var t = this.turno;
     if (!t || t.dir !== dir || t.id !== id) return false;
-    this.turno = null;
+    this.turno = null; this.listo.suelta();
     _avisoCamino();
     if (!this.incoming.size) { var l = this._libres; this._libres = []; l.forEach(function(f) { try { f(); } catch (e) {} }); }
     return true;
@@ -634,7 +635,7 @@ export class WifiDirect {
             if (res && res.joinMs >= 0) _noteWd('join', { ms: res.joinMs });
             if (res && res.xferMs > 0) _noteWd('xfer', { bytes: data.length, ms: res.xferMs });
             if (res && typeof res.apStart === 'number') _noteWd('ap', { before: res.apStart, after: res.apJoined });
-            _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
+            if (!self.listo.conListo) _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
             self.out.delete(fileId);
             resolve();
           }).catch(function(e) { self.out.delete(fileId); reject(e); });
@@ -696,7 +697,7 @@ export class WifiDirect {
             if (res && res.joinMs >= 0) _noteWd('join', { ms: res.joinMs });
             if (res && res.xferMs > 0 && res.bytes > 0) _noteWd('xfer', { bytes: res.bytes, ms: res.xferMs });
             if (res && typeof res.apStart === 'number') _noteWd('ap', { before: res.apStart, after: res.apJoined });
-            _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
+            if (!self.listo.conListo) _noteConn((tCreds - t0) + ((res && res.joinMs) || 0));
             self.out.delete(fileId); resolve(res);
           }, function(e) { self.out.delete(fileId); reject(e); });
         };
@@ -734,7 +735,7 @@ export class WifiDirect {
     var self = this;
     if (!p || !/^w[qanfxsk]$/.test(p.type || '')) return false;
     // 01-12: «mi Wi-Fi se encendió / apagó» (de quien está al otro lado de ESTE enlace)
-    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); return true; }
+    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); self.listo.recibe(p, deviceId, self._nexoOf(deviceId)); return true; }
     var id = String(p.id || '');
     if (!id) return true;
     var st = self.out.get(id);
@@ -795,7 +796,7 @@ export class WifiDirect {
     }).then(function(ws) {
       // 3013: con el Wi-Fi apagado no se puede montar el grupo (Android contesta «ocupado»): se dice claro al otro
       if (ws && ws.wifiOn === false) throw _err('Wi-Fi apagado', 'WD_WIFI_OFF', { wifiOff: true });
-      var args = { transferId: id, size: p.size };
+      var args = { transferId: id, size: p.size, nx: self._nexoOf(deviceId) || from };
       if (big) args.bigToken = bigToken; else args.token = bigToken;
       if (!big) return montar(args);
       // S10 (P-29, p2/p3) también por Wi-Fi Direct: emisor = NEXO ID del enlace autenticado (nombra el .enc/.part aparte) y SHA-256
@@ -811,7 +812,7 @@ export class WifiDirect {
       });
     })).then(function(cr) {
       // 3258 (quien recibe monta el grupo): tiempo, reintentos del sistema y su código, y el Wi-Fi normal al empezar
-      if (cr && cr.groupMs >= 0) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
+      if (cr && cr.groupMs >= 0 && !cr.listo) _noteWd('group', { ms: cr.groupMs, attempts: cr.attempts, reasons: cr.reasons });
       self._hosting = null;
       // el otro ya se rindió mientras se montaba el grupo: se baja ya (no se le mandan las credenciales)
       if (self._cancelled && self._cancelled.delete(id)) { self._nativeCancel(id); var eC = new Error('cancelado por quien envía'); eC.cancelled = true; throw eC; }
