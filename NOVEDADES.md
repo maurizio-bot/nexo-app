@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
-- Un comentario muy largo en una foto ya no se pierde.
-- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
+- Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
+- En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
+- En Ajustes → Diagnóstico y ayuda puedes ayudarnos con una prueba técnica: medir tu firma con el dedo. Solo se envían números.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nell'invio e nella ricezione di messaggi, foto, video e file.
-- Un commento molto lungo in una foto non va più perso.
-- Un file grande che si interrompe e continua su un'altra connessione riprende da dov'era più spesso, senza ricominciare.
+- Quando apri la chat con qualcuno vicino e senza internet, i telefoni si preparano a inviare via Wi-Fi: la prima foto o il primo file parte prima.
+- In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
+- In Impostazioni → Diagnostica e aiuto puoi aiutarci con una prova tecnica: misurare la tua firma con il dito. Si inviano solo numeri.
 </it-IT>
 <en-US>
-- Security improvements when sending and receiving messages, photos, videos and files.
-- A very long caption on a photo no longer gets lost.
-- A large file that gets cut off and continues over another connection picks up where it left off more often, without starting over.
+- When you open a chat with someone nearby and there's no internet, the phones get ready to send over Wi-Fi: the first photo or file goes out sooner.
+- In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
+- In Settings → Diagnostics and help you can help us with a technical test: measuring your finger signature. Only numbers are sent.
 </en-US>
 <pt-BR>
-- Melhorias de segurança ao enviar e receber mensagens, fotos, vídeos e arquivos.
-- Um comentário muito longo em uma foto não se perde mais.
-- Um arquivo grande que é interrompido e segue por outra conexão continua de onde parou mais vezes, sem recomeçar.
+- Ao abrir o chat com alguém por perto e sem internet, os telefones se preparam para enviar por Wi-Fi: a primeira foto ou arquivo sai antes.
+- Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
+- Em Configurações → Diagnóstico e ajuda você pode nos ajudar com um teste técnico: medir sua assinatura com o dedo. Só números são enviados.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité à l'envoi et à la réception des messages, photos, vidéos et fichiers.
-- Un très long commentaire sur une photo n'est plus perdu.
-- Un gros fichier interrompu qui continue par une autre connexion reprend plus souvent là où il en était, sans repartir de zéro.
+- Quand tu ouvres le chat avec quelqu'un à proximité et sans internet, les téléphones se préparent à envoyer par Wi-Fi : la première photo ou le premier fichier part plus vite.
+- Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
+- Dans Paramètres → Diagnostic et aide, vous pouvez nous aider avec un test technique : mesurer votre signature au doigt. Seuls des chiffres sont envoyés.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK PENDIENTE_SEGR (23-12-2026)
+- Mejoras de seguridad al enviar y recibir mensajes, fotos, vídeos y archivos.
+- Un comentario muy largo en una foto ya no se pierde.
+- Un archivo grande que se corta y sigue por otra conexión continúa donde iba más veces, sin empezar de cero.
 
 ### APK 3738 (23-12-2026)
 - Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
