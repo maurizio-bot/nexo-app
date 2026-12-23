@@ -105,4 +105,15 @@ class TrozosBtTest {
         t += TrozosBt.MALOS_MS + 1; for (i in partes.indices) va("aa", i); assertEquals(listOf("aa|$ana"), enteros)
     }
     @Test fun versionAnterior_comoSiempre() { for (i in partes.indices) va("aa", i, a = "q1z", s = null); assertEquals(listOf("aa|$ana"), enteros); assertEquals(texto, junto()) }
+    @Test fun loQueLaAppLeeriaDeOtraForma_noSeGuarda() {
+        val raros = listOf<(JSONObject) -> Unit>({ it.put("ro", 0) }, { it.put("data", "x") }, { it.put("total", 9) }, { it.put("idx", 1) }, { it.put("from", ana) }, { it.put("type", "x") },
+            { it.put("n", partes.size.toString()) }, { it.put("i", "0") }, { it.put("d", "") }, { it.put("k", 5) })
+        for (r in raros) va("bb", 0, con = r)
+        assertTrue(b.trozosDe("m1", ana).isEmpty()); nadaConfirmado()
+        for (i in partes.indices) va("aa", i); assertEquals(listOf("aa|$ana"), enteros); assertEquals(texto, junto())
+    }
+    @Test fun loGuardadoEsJsonQueLaAppEntiende() {
+        tr.llega("aa", "{v:2,\"t\":\"f\",m:'m1',i:0,n:1,a:'Hq1',d:'$texto',s3:'${s3("Hq1")}'}", BgInbox.Info(BgInbox.Kind.NOTIFY_ONLY, ana, "m1", false, "image"), true)
+        assertTrue(b.trozosDe("m1", ana).all { it.startsWith("{\"") })
+    }
 }

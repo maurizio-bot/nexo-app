@@ -106,16 +106,19 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   id = nuevoId(); manda(id, 'largo '.repeat(120)); ok.S7_largo = (await waitFor(() => avisos(id).length === 1, 40000)) !== null;
 
   // S12: trozos que no son los del envío, por otra conexión
-  const otra = 'CC:CC:CC:CC:CC:03', k = (o) => { delete o.k; o.k = suma(o); return JSON.stringify(o); }; let mete = null; const crudo = nB._closedReceive;
-  nB._closedReceive = (de, json) => { let o = null; try { o = JSON.parse(json); } catch (e) {} if (mete && o && (o.t === 'c' || o.t === 'f')) mete(o); return crudo(de, json); };
+  const otra = 'CC:CC:CC:CC:CC:03', k = (o) => { delete o.k; o.k = suma(o); return JSON.stringify(o); }; let mete = null, pierde = null; const crudo = nB._closedReceive;
+  nB._closedReceive = (de, json) => { let o = null; try { o = JSON.parse(json); } catch (e) {} if (mete && o && (o.t === 'c' || o.t === 'f')) mete(o); if (pierde && o && pierde(o)) { pierde = null; return undefined; } return crudo(de, json); };
   const conCopia = async (i, envia, copia) => {
     let hecho = 0; mete = (o) => { if (o.m === i && !hecho && copia(o)) hecho = 1; };
     envia(); const paso = await waitFor(() => hecho, 30000); await waitFor(() => entregado.has(i), 40000); mete = null; info['c' + i.slice(-5)] = { paso, entregado: entregado.has(i) }; return paso !== null;
   };
   const TXT = 'mensaje largo de verdad '.repeat(60), una = (o) => o.i === 0 && (recibe(otra, k(Object.assign({}, o, { n: 1, d: 'E2:' + 'A'.repeat(80) }))), true);
-  const largo = nuevoId(), largo2 = nuevoId(), fotoId = nuevoId();
+  const largo = nuevoId(), largo2 = nuevoId(), largo3 = nuevoId(), fotoId = nuevoId();
   ok.S12_llega_la_copia = await conCopia(largo, () => manda(largo, TXT), una);
+  const q0 = nB.stats.trozosQuitados || 0; pierde = (o) => o.m === largo2 && o.i === 2 && (nB.stats.trozosQuitados || 0) > q0; // y al repetirlo se pierde uno
   ok.S12b_llega_la_copia = await conCopia(largo2, () => manda(largo2, TXT), (o) => { if (o.i !== 0 || o.n < 5) return false; recibe(otra, JSON.stringify(o)); [1, 2, 3].forEach((i) => recibe(otra, k({ v: o.v, t: o.t, m: o.m, i, n: o.n, d: 'A'.repeat(String(o.d).length), a: o.a }))); return true; });
+  ok.S12b_se_quito = pierde === null; pierde = null;
+  ok.S12d_llega_la_copia = await conCopia(largo3, () => manda(largo3, TXT), (o) => { if (o.i !== 0) return false; recibe(otra, k(Object.assign({}, o, { ro: 0 }))); return true; });
   ok.S12c_llega_la_copia = await conCopia(fotoId, () => biA.sendFile(idB, fotoId, PNG, { type: 'image', name: 'f.png', mime: 'image/png', format: 'png', width: 120, height: 90 }).then(() => entregado.add(fotoId), () => {}), una);
 
   // S8: la señal de una llamada, como la manda la app (calls.js _signal)
@@ -137,7 +140,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok.S11_todos = (await waitFor(async () => { const l = (await deA()).map((m) => String(m.messageId || m.msgId || m.id)); return todos.every((x) => l.filter((y) => y === x).length === 1); }, 25000)) !== null;
   const visto = async (i) => (await deA()).find((m) => String(m.messageId || m.msgId || m.id) === i), texto = async (i) => ((await visto(i)) || {}).content;
   const esta = async (i) => { const c = await texto(i); return typeof c === 'string' && c.trim() === TXT.trim(); }, llego = (f) => waitFor(f, 25000).then((x) => x !== null);
-  [ok.S12_texto, ok.S12b_texto, ok.S12c_foto] = await Promise.all([llego(() => esta(largo)), llego(() => esta(largo2)), llego(async () => !!(await visto(fotoId)))]);
+  [ok.S12_texto, ok.S12b_texto, ok.S12d_texto, ok.S12c_foto] = await Promise.all([llego(() => esta(largo)), llego(() => esta(largo2)), llego(() => esta(largo3)), llego(async () => !!(await visto(fotoId)))]);
   ok.S11_entregados = (await waitFor(() => todos.every((x) => entregado.has(x)), 15000)) !== null; if (!ok.S11_entregados) info.sin_entregar = todos.filter((x) => !entregado.has(x));
 
   // S9: un contacto con una versión anterior no pone ni anuncia la marca nueva

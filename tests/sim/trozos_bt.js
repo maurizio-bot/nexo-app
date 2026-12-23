@@ -35,7 +35,7 @@ class TrozosBt {
       return true;
     }
     if (e.link !== link || e.a !== a || e.n !== n) return true;
-    if (!e.hay.has(i)) e.cola.set(i, json);
+    if (!e.hay.has(i) && !e.cola.has(i)) e.cola.set(i, json); // el primero de cada número, como el Kotlin
     if (e.cola.size >= LOTE || e.hay.size + e.cola.size >= n) this._vuelca(e);
     else if (!e.espera) e.espera = setTimeout(() => { e.espera = 0; if (this.abiertos.get(m) === e) this._vuelca(e); }, ESPERA_MS);
     return true;
