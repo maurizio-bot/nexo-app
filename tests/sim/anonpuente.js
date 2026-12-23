@@ -113,6 +113,12 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     await openChatWith(P.C, 'A'); await sendText(P.C, 'SECRETO-vuelta');
     r.vuelta_s = await waitFor(async () => (await P.A.win.vaultLoadMessages(id('C'))).some((m) => m.content === 'SECRETO-vuelta'), 75000); ok('D6_contesta', r.vuelta_s !== null);
   }
+  if (!viejo) { // D7: un sobre para mí que llega directo por un enlace de paso (sin saltos) también se confirma sellado: antes salía a la vista y no valía
+    const rA = P.A.win.bleInterface.relay, env = await P.C.win.bleInterface._sealString(id('A'), JSON.stringify(P.C.win.bleInterface._chatEnv('hola', 'msgD7', 9999, id('A'))), 'msgD7');
+    const dev = [...rA._paso.values()].map((z) => z.dev).find((d) => rA.esPaso(d)); r.D7_enlace = !!dev; air.B = [];
+    if (dev) { await P.A.win.bleInterface._prePayload({ deviceId: dev, content: env, data: env }); await sleep(1500); const t = recibio('B', 'A'); ok('D7_custodia', t.includes(JSON.parse(env).msgId)); }
+    else ok('D7_custodia', false, 'sin enlace de paso');
+  }
   await sleep(1500);
   r.oido_B_de_A = recibio('B', 'A').length; ok('D3_se_oyo', r.oido_B_de_A > 100);
   // De ida, A no dice quién es (de vuelta A es el destino: su NEXO ID va en el sobre de C, no en lo que manda A)
