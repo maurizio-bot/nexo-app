@@ -14,23 +14,26 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad al recibir mensajes y fotos.
+- Mejoras de seguridad en los mensajes de grupo.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nella ricezione di messaggi e foto.
+- Miglioramenti di sicurezza nei messaggi di gruppo.
 </it-IT>
 <en-US>
-- Security improvements when receiving messages and photos.
+- Security improvements in group messages.
 </en-US>
 <pt-BR>
-- Melhorias de segurança ao receber mensagens e fotos.
+- Melhorias de segurança nas mensagens de grupo.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité à la réception des messages et des photos.
+- Améliorations de sécurité dans les messages de groupe.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3733 (23-12-2026)
+- Mejoras de seguridad al recibir mensajes y fotos.
 
 ### APK 3730 (23-12-2026)
 - Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
