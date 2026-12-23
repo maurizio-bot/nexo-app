@@ -14,18 +14,28 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Al llegar un mensaje nuevo, las fotos, audios y mensajes de grupo anteriores que se quedaron sin llegar salen solos.
+- Si tu teléfono pierde un texto tuyo y el otro lo tiene, vuelve solo.
 - Un mensaje que salía como no entregado, pero que el otro sí tenía, pasa solo a ✓✓ cuando los dos teléfonos comparan el chat.
 </es-419>
 <it-IT>
+- Quando arriva un messaggio nuovo, foto, audio e messaggi di gruppo precedenti non arrivati partono da soli.
+- Se il tuo telefono perde un tuo testo e l'altro lo ha, torna da solo.
 - Un messaggio segnato come non consegnato, ma che l'altro aveva già, passa da solo a ✓✓ quando i due telefoni confrontano la chat.
 </it-IT>
 <en-US>
+- When a new message arrives, earlier photos, voice notes and group messages that never got there are sent by themselves.
+- If your phone loses a text of yours and the other person has it, it comes back by itself.
 - A message shown as not delivered that the other person did have now turns to ✓✓ by itself when both phones compare the chat.
 </en-US>
 <pt-BR>
+- Quando uma mensagem nova chega, fotos, áudios e mensagens de grupo anteriores que não chegaram saem sozinhos.
+- Se o seu celular perder um texto seu e o outro o tiver, ele volta sozinho.
 - Uma mensagem marcada como não entregue, mas que o outro já tinha, passa sozinha para ✓✓ quando os dois celulares comparam a conversa.
 </pt-BR>
 <fr-FR>
+- Quand un nouveau message arrive, les photos, vocaux et messages de groupe précédents non reçus partent tout seuls.
+- Si ton téléphone perd un de tes textes et que l'autre l'a, il revient tout seul.
 - Un message affiché comme non remis, mais que l'autre avait bien, passe tout seul à ✓✓ quand les deux téléphones comparent la discussion.
 </fr-FR>
 <!-- /APK -->
