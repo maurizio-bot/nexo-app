@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad en los mensajes de grupo.
+- Mejoras de seguridad en los mensajes y los miembros de los grupos.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nei messaggi di gruppo.
+- Miglioramenti di sicurezza nei messaggi e nei membri dei gruppi.
 </it-IT>
 <en-US>
-- Security improvements in group messages.
+- Security improvements for group messages and members.
 </en-US>
 <pt-BR>
-- Melhorias de segurança nas mensagens de grupo.
+- Melhorias de segurança nas mensagens e nos membros dos grupos.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité dans les messages de groupe.
+- Améliorations de sécurité pour les messages et les membres des groupes.
 </fr-FR>
 <!-- /APK -->
 
