@@ -3,7 +3,8 @@
 //  T1  A escribe sin red en el grupo y la app se oculta: la copia para C queda en el teléfono, cifrada, junto a la de B;
 //  T2  lo 1 a 1 que A le tenía pendiente a C antes de borrarlo NO entra (F-78), ni se le busca de cerca, ni lleva mi boleto del toque;
 //  T3  A se cierra y vuelve la red: el teléfono lo sube y C lo tiene sin que A abra; al abrir A, ✓✓ y una sola copia;
-//  T4  quien ya no está en el grupo no recibe lo que quedó pendiente.
+//  T4  quien sale del grupo no recibe lo que quedó pendiente, aunque la app esté oculta al saberse;
+//  T5  un miembro sin su paquete de claves no frena la bandeja de los demás.
 // (que el teléfono deje de insistir con el ✓✓ de un miembro: tests/kotlin NetBgMiembroTest)
 // Uso: node bandejamiembro.js [dir_build]
 'use strict';
@@ -165,17 +166,26 @@ const online = (p) => p.win.bleInterface.net.online();
   r.T3_bandeja_vacia_s = await waitFor(() => { A.win.bleInterface._outboxSoon('prueba'); return cola().length === 0; }, 30000);
   r.T3_una_copia = (await C.win.vaultLoadMessages(gid)).filter((m) => !m._own && vis(m.content).trim() === 'cerrada de A').length === 1;
   r.T3_sin_agregarlo = !libreta(A).includes(idC) && !libreta(C).includes(idA) && !(await C.win.vaultLoadMessages(idA)).some((m) => vis(m.content).trim() === 'privado para C');
-  // T4: lo pendiente para C y, antes de salir, B lo saca del grupo
+  // T5: C sin su paquete de claves (llegó roto): la suya espera, pero no frena lo de los demás
   corta(A); await waitFor(() => !online(A), 10000);
+  const fila = () => A.win.bleInterface.groups.mk[idC], pr = fila().proto; delete fila().proto;
+  await abre(A, gid); sendText(A, 'sin paquete'); await sleep(7000);
+  A.activa(false);
+  r.T5_lo_de_B_entra_s = await waitFor(() => de(idB).length === 1, 15000);
+  r.T5_la_de_C_espera = de(idC).length === 0;
+  A.activa(true); fila().proto = pr; await sleep(500);
+  // T4: B lo saca del grupo con la app de A oculta y lo de C esperando en el teléfono: al enterarse, sale de la bandeja sin abrir la app
   await abre(A, gid); sendText(A, 'tarde de A'); await sleep(1500);
-  A.activa(false); r.T4_entra_s = await waitFor(() => de(idC).length === 1, 15000);
-  A.activa(true); B.win.bleInterface.groups.kick(gid, idC); vuelveSinLoSuyo();
-  function vuelveSinLoSuyo() { const g = A.win.bleInterface.groups.get(gid); g.s.m = g.s.m.filter((x) => x !== idC); g.members = (g.members || []).filter((x) => String(x).toLowerCase() !== idC); A.win.bleInterface.groups._save(); }
-  await sleep(500); A.activa(false);
-  r.T4_sale_de_la_bandeja_s = await waitFor(() => de(idC).length === 0 && de(idB).length === 1, 15000);
+  A.activa(false); r.T4_entra_s = await waitFor(() => de(idC).length >= 1, 15000);
+  const bB = B.win.bleInterface, env0 = bB.sendChatMessage.bind(bB), paraA = [];
+  bB.sendChatMessage = function (x, c, id) { if (String(x).toLowerCase() === idA) paraA.push([c, id]); return env0.apply(null, arguments); };
+  bB.groups.kick(gid, idC); await waitFor(() => paraA.length > 0, 10000);
+  paraA.forEach(([c, id]) => A.win.bleInterface.groups.receive(JSON.parse(c), idB, id));
+  r.T4_expulsado = await waitFor(() => A.win.bleInterface.groups.get(gid).s.m.indexOf(idC) < 0, 10000) !== null;
+  r.T4_sale_de_la_bandeja_s = await waitFor(() => de(idC).length === 0 && de(idB).length >= 1, 15000);
 
-  r.fallan = ['grupo', 'tarjetas', 'privado_pendiente', 'borrados', 'T1_es_la_copia', 'T2_privado_fuera', 'T2_sin_boleto', 'T2_no_se_le_busca', 'T3_contraprueba', 'T3_publica', 'T3_una_copia', 'T3_sin_agregarlo'].filter((k) => r[k] !== true)
-    .concat(['M1_cola_a_C_s', 'T1_en_la_bandeja_s', 'T3_a_C_s', 'T3_vistos_s', 'T3_bandeja_vacia_s', 'T4_entra_s', 'T4_sale_de_la_bandeja_s'].filter((k) => r[k] == null));
+  r.fallan = ['grupo', 'tarjetas', 'privado_pendiente', 'borrados', 'T1_es_la_copia', 'T2_privado_fuera', 'T2_sin_boleto', 'T2_no_se_le_busca', 'T3_contraprueba', 'T3_publica', 'T3_una_copia', 'T3_sin_agregarlo', 'T5_la_de_C_espera', 'T4_expulsado'].filter((k) => r[k] !== true)
+    .concat(['M1_cola_a_C_s', 'T1_en_la_bandeja_s', 'T3_a_C_s', 'T3_vistos_s', 'T3_bandeja_vacia_s', 'T5_lo_de_B_entra_s', 'T4_entra_s', 'T4_sale_de_la_bandeja_s'].filter((k) => r[k] == null));
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('BANDEJAMIEMBRO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bandejamiembro.txt'), logs.join('\n'));
