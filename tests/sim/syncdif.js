@@ -7,7 +7,7 @@
 //  D2 B dice: 1 suyo en «failed» que A sí tiene (demostrado: pasa a ✓✓ y deja de diferir), 1 que recibió en esta sesión y no está guardado, y el resto «no está en este teléfono»;
 //  D3 las huellas que A da como suyas de más son justo las que B dice que le faltan (se pueden casar);
 //  D4 nada de contenido; el chat NO se da por igual; otra vuelta y un reinicio no suman otra vez los mismos «me faltaban»;
-//  D5 al quedar iguales, la línea desaparece.
+//  D5 al quedar iguales, la línea desaparece; D7 al cambiar de día con la app abierta, «me faltaban» se vuelve a decir.
 // Uso: node syncdif.js [dir_build]   (en local, sin argumento, carga src/ del repositorio)
 'use strict';
 const path = require('path');
@@ -96,6 +96,8 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
   r.D6_datos = [f1, nDif, media === antes, linea(NB)];
   r.D6 = f1 === 11 && nDif <= 1 && media === antes && /≠ \d\d-\d\d \d\d:\d\d /.test(antes) && /UTC/.test(antes) && !/≠/.test(r.D6_datos[3]);
   Date.now = rn;
+  // D7 (2.ª lectura en frío 23-12): con la app abierta al pasar la medianoche, el cuadre del día nuevo también dice los que siguen faltando
+  Date.now = () => rn() + DAY; r.D7_vuelta = await vuelta(); r.D7_datos = falt(linea(NA)); r.D7 = r.D7_vuelta && r.D7_datos === f1; Date.now = rn;
   r.D4 = f1 > 0 && f2 === f1 && !logs.concat(a1, b1).join('\n').includes(SECRETO) && !logs.some((l) => /chat igual/.test(l));
   // iguales: B recupera lo que le falta y las marcas de A ya no cuentan de más
   for (const i of perdidosB.concat(foto, paraTodos, fugaz, borrados)) await enB(i, !perdidosB.includes(i));
@@ -103,6 +105,6 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
 
   r.igual = logs.some((l) => /chat igual/.test(l));
   r.D5 = r.igual && !/borrados en este teléfono/.test(linea(NB));
-  r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 && r.D6 ? 'OK' : 'FALLO';
+  r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 && r.D6 && r.D7 ? 'OK' : 'FALLO';
   ol('SYNCDIF ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { ol('SYNCDIF ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); process.exit(1); });

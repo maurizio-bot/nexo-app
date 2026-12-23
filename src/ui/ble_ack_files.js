@@ -292,6 +292,30 @@ export const ackFiles = {
     var r = this._blobRecord(fileId), k = _normId(cid);
     return (r && r.to && k && r.to[k]) ? 'en su buzón' : '';
   },
+  // F-21 (resto, 23-12): el otro no tiene este archivo aunque su aviso (puntero) ya se dejó en su buzón: un relé contestó OK y no lo guardó, o
+  // caducó. Antes cada reenvío acababa en «ya está en el buzón: no se vuelve a mandar» hasta 7 días y la foto no llegaba. Se olvida que se le
+  // mandó (sale otra vez el aviso, chico) y, si los relés ya no tienen los trozos o es la segunda vez, también lo subido (se sube de nuevo).
+  // Subirlo entero, como mucho una vez al día por archivo (la hora va en el mensaje, resubeAt); el aviso, según la espera creciente de quien llama.
+  _blobOtraVez(fileId, cid, m) {
+    var self = this, bi = self.ble, net = bi && bi.net, k = _normId(cid), rec = self._blobRecord(fileId);
+    if (!rec || !rec.ptr || !rec.to || !rec.to[k] || rec.to[k] === 'delivered' || rec.group || !net) return Promise.resolve();
+    if ((bi.lan && typeof bi.lan.canReach === 'function' && bi.lan.canReach(k)) || (typeof bi._bleReadyFor === 'function' && bi._bleReadyFor(k))) return Promise.resolve(); // va directo
+    var ya = Number(m && m.resubeAt) || 0, puede = !(ya > 0 && Math.abs(Date.now() - ya) < 24 * 3600000);
+    var olvida = function(todo) {
+      todo = todo && puede;
+      if (self._blobOut.get(fileId) !== rec) return;
+      if (todo) { if (typeof window !== 'undefined' && window.vaultSetMessageFields) window.vaultSetMessageFields(k, fileId, { resubeAt: Date.now() }).catch(function() {}); stageForget(fileId); self._blobOut.delete(fileId); } else { delete rec.to[k]; rec.rn = (rec.rn || 0) + 1; }
+      saveBlobOut(self._blobOut);
+      console.log('[BLOB] ' + fileId + ' no le llegó a ' + k + ': ' + (todo ? 'se sube otra vez' : 'se le manda otra vez el aviso')); // i18n-ok: registro
+    };
+    var urls = (rec.ptr.relays || []).filter(function(u) { var r = typeof net._relayFor === 'function' ? net._relayFor(u) : null; return r && r.open; });
+    if (rec.rn >= 1) { olvida(true); return Promise.resolve(); }
+    if (!puede || !urls.length || typeof net.fetchEvents !== 'function') { olvida(false); return Promise.resolve(); }
+    var c = rec.ptr.chunks[rec.ptr.chunks.length - 1]; // el último: el más chico
+    return Promise.all(urls.map(function(u) { return net.fetchEvents(u, [c.id], 6000).catch(function() { return []; }); })).then(function(l) {
+      olvida(!l.some(function(evs) { return (evs || []).some(function(e) { return e && e.id === c.id; }); }));
+    });
+  },
   _stageBlobOnce(fileId, data, meta) {
     var self = this, net = self.ble && self.ble.net;
     var live = self._blobRecord(fileId);

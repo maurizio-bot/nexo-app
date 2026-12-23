@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Bu sohbetin duvar kağıdı ayarlandı. Karşı tarafın da görmesi için «Paylaş»a dokunun.",
   wp_share_ok: "Duvar kağıdı gönderildi: ",
   wp_share_fail: "Duvar kağıdı gönderilemedi",
-  wp_removed: "Bu sohbetin duvar kağıdı kaldırıldı",
+  wp_removed: "Bu sohbetin duvar kağıdı kaldırıldı", sync_mios_back: "Bu telefonda eksik olan ve geri gelen mesajların: {n}",
   ble_scan_hint_on: "Yakında Nexbeat olan telefonlar aranıyor… Bulunanlar eklemeniz için aşağıda görünür.",
   ble_scan_hint_off: "Yakında Nexbeat olan telefonları bulup eklemek için arama düğmesine (aşağıda) dokunun. Kişileriniz Sohbetler'de.",
   ble_req_sent: "İstek gönderildi: {id}. Kabul ettiğinde görüneceksiniz.",

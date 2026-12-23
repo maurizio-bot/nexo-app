@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Đã đặt hình nền cho cuộc trò chuyện này. Để người kia cũng thấy, hãy chạm «Chia sẻ».",
   wp_share_ok: "Đã gửi hình nền cho ",
   wp_share_fail: "Không thể gửi hình nền",
-  wp_removed: "Đã gỡ hình nền của cuộc trò chuyện này",
+  wp_removed: "Đã gỡ hình nền của cuộc trò chuyện này", sync_mios_back: "Tin nhắn của bạn bị thiếu trên điện thoại này và đã trở lại: {n}",
   ble_scan_hint_on: "Đang tìm điện thoại có Nexbeat ở gần… Điện thoại tìm thấy sẽ hiện bên dưới để bạn thêm.",
   ble_scan_hint_off: "Chạm nút tìm kiếm (bên dưới) để tìm điện thoại có Nexbeat ở gần và thêm họ. Liên hệ của bạn ở mục Trò chuyện.",
   ble_req_sent: "Đã gửi lời mời đến {id}. Bạn sẽ thấy họ khi họ chấp nhận.",

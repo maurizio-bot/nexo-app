@@ -844,7 +844,7 @@ export default {
   wp_set_ok: "Sfondo di questa chat impostato. Perché lo veda l'altro, tocca «Condividi».",
   wp_share_ok: "Sfondo inviato a ",
   wp_share_fail: "Impossibile inviare lo sfondo",
-  wp_removed: "Sfondo di questa chat rimosso",
+  wp_removed: "Sfondo di questa chat rimosso", sync_mios_back: "Tuoi messaggi che mancavano su questo telefono e sono tornati: {n}",
   ble_scan_hint_on: "Cerco telefoni con Nexbeat vicini… Quelli che compaiono saranno qui sotto per aggiungerli.",
   ble_scan_hint_off: "Tocca il pulsante di ricerca (in basso) per trovare telefoni con Nexbeat vicini e aggiungerli. I tuoi contatti sono in Chat.",
   ble_req_sent: "Richiesta inviata a {id}. Comparirai quando l'accetterà.",
