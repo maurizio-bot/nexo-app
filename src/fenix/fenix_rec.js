@@ -265,7 +265,7 @@ export var fenixRecMixin = {
     ['r', 'gs', 'pz'].forEach(function(k) { if (rec[k]) payload[k] = rec[k]; });
     // Fase 3: la parte «en persona» de la llave, SOLO por un enlace Bluetooth directo (la decisión es de este teléfono, no del que pide)
     if (rec.kb && req.direct && !req.net) payload.kb = rec.kb;
-    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; if (req.direct && !req.net) payload.pgp = pgEnPersona(rec); // S #6: su parte de W, igual que la kb: solo de cerca
+    if (rec.kw && req.direct && !req.net) payload.kw = rec.kw; if (req.direct && !req.net) payload.pgp = pgEnPersona(rec); if (req.pgC) payload.pgc = req.pgC; // S #6: su parte de W, igual que la kb: solo de cerca
     if (!req.net || (rec.blob && rec.blob.length <= NET_BLOB_MAX)) payload.blob = rec.blob;
     if (req.fe && this.ent) {
       var fa = await this.ent.attest(o, req); // 3148: atestación firmada
@@ -623,7 +623,7 @@ export var fenixRecMixin = {
     this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
-    this._pgLlego(r, by, sk); if (!net) this._pgPimientas(r, o, p.pgp);
+    this._pgLlego(r, by, sk, p.pgc); if (!net) this._pgPimientas(r, o, p.pgp);
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);

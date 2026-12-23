@@ -13,6 +13,7 @@ import { t } from './i18n.js';
 import { fxPinOk, fxPinTrivial, fxPinAdivinable, fxPinCorto } from '../fenix/fenix_regla.js';
 import { _showInfoToast } from './ui_bits.js';
 import { fenixReqNotify } from '../fenix/fenix_notif.js';
+import { fenixPreguntaGuardian } from './fenix_pregunta_ui.js';
 
 function _fx() { return (typeof window !== 'undefined' && window.bleInterface && window.bleInterface.fenix) || null; }
 export function fenixHora(ms) { return _hora(ms); }
@@ -312,6 +313,7 @@ function _renderReqs() {
         if (yes.disabled) return;
         yes.disabled = true;
         fx.answerRecovery(rid, d.pick.nx, d.val).then(function(r) {
+          if (r === 'pregunta') { drop(); fenixPreguntaGuardian(rid, d.pick.name || lab(d.pick, Math.max(0, d.choices.indexOf(d.pick)))); return; } // falta su respuesta
           if (r !== 'mal') { drop(); return; }
           if (_reqs[rid]) { _reqs[rid].val = ''; _reqs[rid].mal = true; _renderReqs(); }
         }).catch(function() { drop(); });

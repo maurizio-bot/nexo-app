@@ -82,8 +82,16 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   const alDia = () => { const s = json(nat.A, 'nexo_fenix.json'); return !!s && !s.redo && s.n === 3 && contacts.every((x) => { const g = store(x); return g && g.ep === s.ep && g.n === 3; }); };
   r.reparto_s = await waitFor(alDia, 150000);
   const fa = P.A.bi.fenix;
+  // Como la persona: Ajustes → Fénix → «Crear mi pregunta personal», con la huella
+  const creaEnAjustes = async (q, a) => {
+    const w = P.A.win, d = w.document; w.dispatchEvent(new w.CustomEvent('nexo:ui:settings')); await sleep(600);
+    if (!d.getElementById('nexo-fenix-preg')) return 'sin botón'; click(w, d.getElementById('nexo-fenix-preg')); await waitFor(() => d.getElementById('nexo-fenix-preg-crear'), 8000);
+    const pon = (c, v) => { const i = d.querySelector('#nexo-fenix-preg-crear ' + c); if (i) { i.value = v; i.dispatchEvent(new w.Event('input', { bubbles: true })); } };
+    pon('.preg-q', q); pon('.preg-a', a); click(w, d.querySelector('#nexo-fenix-preg-crear .preg-ok'));
+    return (await waitFor(() => fa.state.pg && !d.getElementById('nexo-fenix-preg-crear'), 30000)) !== null ? '' : 'no se guardó';
+  };
   if (fa.setPregunta) {
-    r.P0_no_vale = [await fa.setPregunta('¿Mi perro Toby?', 'toby'), await fa.setPregunta('¿Mi gato?', 'a.'), await fa.setPregunta('¿Qué rompí en casa de Lola?', 'El jarrón azul')].join('|') === 'dentro|corta|';
+    r.P0_no_vale = [await fa.setPregunta('¿Mi perro Toby?', 'toby'), await fa.setPregunta('¿Mi gato?', 'a.'), await creaEnAjustes('¿Qué rompí en casa de Lola?', 'El jarrón azul')].join('|') === 'dentro|corta|';
     r.pregunta_s = await waitFor(() => alDia() && contacts.every((x) => store(x).pg) && fa.preguntaEstado().activa, 150000);
     const pg = (x) => (store(x) || {}).pg || {};
     r.P1_nada_en_claro = contacts.every((x) => ![...nat[x].files.values()].some((f) => /jarr[oó]n/i.test(String(f)))) && contacts.every((x) => pg(x).p && !pg(x).p[id(x)] && Object.keys(pg(x).p).length === 2);
@@ -112,13 +120,19 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   const pedida = () => ev.some((d) => d.state === 'need_pregunta' && d.q === '¿Qué rompí en casa de Lola?');
   await waitFor(() => hecha() || (pedida() && fx.recovery && Object.keys(fx.recovery.pgQ || {}).length === 2), 60000); await sleep(4000);
   r.P4_sin_contestar_no_entregan = !hecha() && dieron() === 'B' && pedida();
+  // El teléfono nuevo contesta en la tarjeta que le sale
+  const contesta = async (a) => {
+    const w = N.win, d = w.document, i = d.querySelector('#nexo-fenix-preg-ask .preg-a'); if (!i) return 'sin tarjeta';
+    const n = ev.length; i.value = a; i.dispatchEvent(new w.Event('input', { bubbles: true })); click(w, d.querySelector('#nexo-fenix-preg-ask .preg-ok'));
+    await waitFor(() => !i.isConnected, 60000); const m = ev.slice(n).filter((x) => /^pregunta_/.test(x.state))[0]; return m ? m.state.slice(9) : 'ok';
+  };
   const cuenta = (x) => ((json(nat[x], 'nexo_fenix_oprf.json') || {})[idA + '_n'] || {}).n || 0;
   if (fx.recoveryPregunta && !hecha()) {
-    r.mala = await fx.recoveryPregunta('la lámpara');
+    r.mala = await contesta('la lámpara');
     const m = ev.filter((d) => d.state === 'pregunta_mal')[0]; await sleep(1500);
     r.P5_mala = r.mala === 'mal' && !!m && m.until > Date.now() + 13 * 60000 && dieron() === 'B' && cuenta('C') + cuenta('D') === 1;
     const malo = cuenta('C') ? 'C' : 'D', otro = malo === 'C' ? 'D' : 'C'; r.gastado = malo;
-    r.buena = await fx.recoveryPregunta(' EL JARRON,  AZUL ');
+    r.buena = await contesta(' EL JARRON,  AZUL ');
     await waitFor(() => dieron().length === 2, 20000);
     r.P6_buena = r.buena === 'ok' && dieron().split('').sort().join('') === ['B', otro].sort().join('') && !hecha() && cuenta(otro) === 0;
     const c = await P[malo].bi.fenix._opCont(); c[idA + '_n'].until = 0; c[idA + '_n'].seen = 0; fx.recovery.pgQ[id(malo)].hasta = 0; // pasaron sus 15 minutos

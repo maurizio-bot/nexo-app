@@ -32,6 +32,7 @@ import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
 import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
+import { fenixPreguntaAjustes } from './fenix_pregunta_ui.js';
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
 // 3218: la ruedita de Ajustes, la de la muestra aprobada por el dueño (SVG de línea, sin colores propios: toma el trazo del botón
@@ -380,7 +381,7 @@ function _openSettings(fromProfile) {
     '<div class="nx-set-pane" data-sec="backup">' +
     // Cuenta (Fénix + cambiar de teléfono)
     card('🔥', t('prof_fenix_title', 'Fénix (respaldo de tu cuenta)'), '<div id="nexo-fenix-status" class="nx-sub"></div>' +
-      '<div id="nexo-fenix-avisos"></div><button id="nexo-fenix-pin" class="nx-btn" style="display:none"></button>' +
+      '<div id="nexo-fenix-avisos"></div><div id="nexo-fenix-preg-box"></div><button id="nexo-fenix-pin" class="nx-btn" style="display:none"></button>' +
       '<button id="nexo-fenix-rehacer" class="nx-btn" style="display:none">' + t('fx3_rehacer', 'Volver a proteger mi cuenta') + '</button>' +
       '<button id="nexo-fenix-recover" class="nx-btn">' + t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)') + '</button>') +
     // Fénix fase 3 (06-12): copia de la cuenta con contraseña en el teléfono (cuenta_inicio.js). Dueño 07-12: interruptor, apagado por defecto
@@ -718,7 +719,7 @@ function _renderFenixStatus() {
   el.textContent = txt;
   var rh = document.getElementById('nexo-fenix-rehacer');
   if (rh) rh.style.display = st.roto === 'roto' && !fx.recovery ? '' : 'none';
-  _renderFenixAvisos(st.avisos || []);
+  _renderFenixAvisos(st.avisos || []); fenixPreguntaAjustes(document.getElementById('nexo-fenix-preg-box'));
   var pb = document.getElementById('nexo-fenix-pin');
   if (pb) { pb.style.display = (st.needPin || st.pin || st.pinSet) && !fx.recovery ? '' : 'none'; pb.textContent = st.pinSet ? t('fx3_pin_change', 'Cambiar el PIN de Fénix') : t('fx3_pin_set', 'Poner PIN de Fénix'); }
   if (btn) btn.textContent = fx.recovery ? t('prof_cancel_recovery', 'Cancelar la recuperación') : t('prof_fenix_recover', 'Recuperar mi cuenta (teléfono nuevo)');

@@ -597,7 +597,7 @@ export class Fenix {
       node.lastProof = Date.now();
       console.log('[FENIX] Pingeo: ' + from + ' conserva el fragmento ' + node.idx);
     } else {
-      node.ep = -1; // no lo tiene (o es de otra versión): se le vuelve a entregar
+      if (p.miss) await this._pgMiss(from); node.ep = -1; // no lo tiene (o es de otra versión): se le vuelve a entregar
       console.warn('[FENIX] Pingeo: ' + from + ' no tiene el fragmento ' + node.idx + ': se reenvía');
     }
     await this._saveState();

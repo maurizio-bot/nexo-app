@@ -57,6 +57,7 @@ export function pgClave(l, Yo, sid) {
   return sha256(_te(['NEXO-FX-PREG-K', sid, [l.Y, Yo].sort().join('|'), p256.Point.fromHex(Yo).multiply(l.y).toHex(true)].join('|')));
 }
 export function pgConf(K) { return _hex(hmac(sha256, K, _te('NEXO-FX-PREG-CONF'))); }
+export function pgConfG(K) { return _hex(hmac(sha256, K, _te('NEXO-FX-PREG-CONF-G'))); } // la del guardián, dentro del trozo: sin ella el nuevo no da su respuesta por buena
 function _huella(pimHex) { return _hex(sha256(_unhex(pimHex))); }
 function _pgOk(p) { return !!p && typeof p.q === 'string' && !!p.q && p.q.length <= PG_Q_MAX && H32.test(p.s || '') && !!fxPinA2(p.i) && H64.test(p.h || ''); }
 
@@ -92,7 +93,7 @@ export var fenixPreguntaMixin = {
   },
   async quitarPregunta() {
     var s = this.state; if (!s || !s.pg) return;
-    delete s.pg; delete s.pgx;
+    delete s.pg; delete s.pgx; delete s.pgHer; delete s.pgPrisa;
     await this._saveState();
     setTimeout(this.tick.bind(this), 500);
   },
@@ -109,12 +110,17 @@ export var fenixPreguntaMixin = {
     if (!s.pg || s.pin) return '';
     var gs = this._pgVivos(s), sabe = s.pgn || {}, x = s.pgx || {}, now = Date.now(), self = this;
     if (!gs.length || !gs.every(function(g) { return sabe[g]; })) return ''; // un guardián en persona que no la entiende no daría las pimientas: el camino a distancia se cortaría
-    if (!ya && gs.some(function(g) { return (self.opPeers.get(g) || 0) >= 2 && (!x[g] || (x[g].t && now - x[g].t < PG_ALTA_MS)); })) return s.pgSig || '';
+    if (!ya && !s.pgPrisa && gs.some(function(g) { return (self.opPeers.get(g) || 0) >= 2 && (!x[g] || (x[g].t && now - x[g].t < PG_ALTA_MS)); })) return s.pgSig || '';
     return s.pg.id + '|' + gs.map(function(g) { return g + ':' + ((x[g] && x[g].kid) || '-'); }).join(',');
   },
+  _pgSaben(s) { // lo que anunciaron, al estado. → true si hay algo nuevo
+    var self = this, nuevo = false;
+    self._pgVivos(s).forEach(function(g) { if (self.pgPeers && self.pgPeers[g] && !(s.pgn && s.pgn[g])) { (s.pgn = s.pgn || {})[g] = 1; nuevo = true; } });
+    return nuevo;
+  },
   async _pgTick(s) {
-    var self = this, now = Date.now(), gs = self._pgVivos(s), nuevo = false;
-    gs.forEach(function(g) { if (self.pgPeers && self.pgPeers[g] && !(s.pgn && s.pgn[g])) { (s.pgn = s.pgn || {})[g] = 1; nuevo = true; } });
+    var self = this, now = Date.now(), gs = self._pgVivos(s), nuevo = self._pgSaben(s);
+    Object.keys(s.pgx || {}).forEach(function(g) { if (gs.indexOf(g) < 0) { delete s.pgx[g]; nuevo = true; } }); // al volver, borra su llave: el alta de antes no vale
     if (nuevo) await self._saveState();
     if (s.pg && !s.pin) {
       var x = s.pgx = s.pgx || {};
@@ -137,7 +143,7 @@ export var fenixPreguntaMixin = {
     var r = await this._opPedir(dev, { type: 'fe', en: 1, o: this.me(), B: cg.B, n: n }, 'n:' + n, true, g);
     if (this.state !== s || s.pg !== pg || !r || r.err === 'tiempo') return;
     var x = !r.err && H16.test(r.kid || '') ? fxOprfDescegar(r.x, cg.r) : null;
-    s.pgx[g] = x ? { x: x, kid: r.kid } : { no: Date.now() }; // sin su chip: vale sin él (como el PIN con Argon2id solo)
+    s.pgx[g] = x ? { x: x, kid: r.kid, at: Date.now() } : { no: Date.now() }; // sin su chip: vale sin él (como el PIN con Argon2id solo)
     await this._saveState();
   },
   // Pingeo EN PERSONA, ya comprobado: qué llaves tiene para mi pregunta; si no está la del alta (la gastaron, reinstaló), otra
@@ -147,23 +153,30 @@ export var fenixPreguntaMixin = {
     delete s.pgx[from];
     await this._saveState();
   },
+  // Dice que no tiene mi depósito (borró y volvió a agregarme): su llave se fue con él. Recién dada de alta, no: aún no le había llegado
+  async _pgMiss(g) {
+    var s = this.state, x = s && s.pgx && s.pgx[g];
+    if (!x || !x.kid || Date.now() - (x.at || 0) < PG_NO_MS) return;
+    delete s.pgx[g]; await this._saveState();
+  },
   // Pedazos nuevos (_resplit, con los guardianes ya elegidos): una pimienta por guardián y copia de la pregunta y las altas con que van
   _pgReparto(s) {
-    s.pgSig = this._pgSig(s, true); delete s.pgr;
-    if (!s.pgSig) return;
+    this._pgSaben(s); // también el guardián que acaba de entrar: si no, este reparto salía sin la pregunta para todos
+    s.pgSig = this._pgSig(s, true); delete s.pgr; delete s.pgHer; delete s.pgPrisa;
+    if (!s.pgSig) { if (s.pg && !s.pin) s.pgPrisa = 1; return; } // en cuanto se pueda, otra vez con ella, sin esperar a las altas
     var r = s.pgr = { pg: Object.assign({}, s.pg), x: {}, p: {} };
     this._pgVivos(s).forEach(function(g) { r.p[g] = _hex(_rand(32)); var x = s.pgx && s.pgx[g]; if (x && x.kid) r.x[g] = { x: x.x, kid: x.kid }; });
   },
   // Lo que lleva el depósito del guardián nx: undefined = sin pregunta; null = no está en este reparto (esperar al siguiente, nunca depositar sin ella)
   _pgPut(nx) {
-    var r = this.state.pgr; if (!r) return undefined;
+    var r = this.state.pgr; if (!r) return this.state.pgHer ? null : undefined; // recuperada: lo que ya tienen lleva la pregunta; no se cambia por uno sin ella
     if (!r.p[nx]) return null;
     var pg = r.pg, x = r.x[nx], p = {};
     Object.keys(r.p).forEach(function(g) { if (g !== nx) p[g] = r.p[g]; });
     return { q: pg.q, s: pg.s, i: pg.i, v: _hex(pgV(_unhex(pg.a2), r.p[nx], x ? x.x : '', this.me(), nx)), h: _huella(r.p[nx]), op: x ? x.kid : '', p: p };
   },
   // Tras recuperar: si contestó, la pregunta sigue puesta (si no, hay que crearla otra vez: aquí no está la respuesta)
-  _pgHeredar(s, r) { var b = r && r.pgA; if (b) { s.pg = { id: _hex(_rand(8)), q: b.q, s: b.s, i: b.i, a2: b.a2 }; s.pgx = {}; } },
+  _pgHeredar(s, r) { var b = r && r.pgA; if (b) { s.pg = { id: _hex(_rand(8)), q: b.q, s: b.s, i: b.i, a2: b.a2 }; s.pgx = {}; s.pgn = {}; Object.keys(s.nodes || {}).forEach(function(g) { s.pgn[g] = 1; }); if (!s.pin) s.pgHer = s.pgPrisa = 1; } }, // (si había pregunta, todos la entendían)
 
   // ---------- los mensajes ----------
   async _pgManda(aQuien, pk, rid, obj, dev) {
@@ -181,7 +194,7 @@ export var fenixPreguntaMixin = {
       var b = await this._pgAbre(p.d, g, {}); if (b && b.obj.rid === rid && this.recovery === r) return this._pgDelGuardian(r, g, b, net ? '' : deviceId);
       return;
     }
-    var req = this._fqFind(rid, net).filter(function(q) { return q.pgEsp && _nid(q.from) === g; })[0]; if (!req) return;
+    var req = this._fqFind(rid, net).filter(function(q) { return q.pgEsp && !q.pgNo && _nid(q.from) === g; })[0]; if (!req) return;
     var a = await this._pgAbre(p.d, g, { fromPub: req.pk });
     if (a && a.obj.rid === rid) return this._pgDelNuevo(req, a.obj, net ? '' : deviceId);
   },
@@ -215,7 +228,7 @@ export var fenixPreguntaMixin = {
   async _pgBorrar(o) { for (var i = 0; i < 3; i++) await this._opBorrar(o + ['_p', '_q', '_n'][i]); },
   // La misma petición otra vez (al teléfono nuevo no le llegó lo mío, o lo suyo a mí): lo último que tocaba. true = era de estas
   _pgRepite(q) {
-    var self = this; if (!q.pgEsp) return false;
+    var self = this; if (!q.pgEsp) return false; if (q.pgNo) return true;
     self._pgq = (self._pgq || Promise.resolve()).then(function() {
       if (q.pgOk) return self._pgEntrega(q);
       var rec = self.store.owners[q.o]; if (!rec) return null;
@@ -224,7 +237,7 @@ export var fenixPreguntaMixin = {
     return true;
   },
   async _pgEntrega(req) { // si no salió, o no le llegó, se repite cuando lo pida (como mucho cada PG_OTRA_MS)
-    if (Date.now() - (req.pgT || 0) < PG_OTRA_MS) return;
+    if (req.pgNo || Date.now() - (req.pgT || 0) < PG_OTRA_MS) return;
     var bien = (await this._fqEntrega(req)) === true; req.answered = true; if (bien) req.pgT = Date.now();
   },
   // Código ya escrito: ¿falta su respuesta? Entonces se la pide y NO se entrega (true). Lanza si no salió
@@ -236,13 +249,19 @@ export var fenixPreguntaMixin = {
     console.log('[FENIX] Código correcto: espero la respuesta a la pregunta personal de ' + req.o);
     return true;
   },
+  // El guardián se arrepiente con el código ya escrito: esa petición ya no saca nada, aunque contesten bien
+  rechazaPregunta(rid) {
+    var q = this.requests.get(rid); if (!q || !q.pgEsp) return;
+    q.pgNo = true; q.pgCh = null; q.answered = true;
+    console.log('[FENIX] Petición de recuperación rechazada por el usuario, con la pregunta sin contestar');
+  },
   _pgDelNuevo(req, m, dev) { // de uno en uno: dos intentos a la vez no se saltan la cuenta
     var self = this, run = function() { return self._pgDelNuevo1(req, m, dev); };
     return (self._pgq = (self._pgq || Promise.resolve()).then(run, run));
   },
   async _pgDelNuevo1(req, m, dev) {
     var self = this, o = req.o, rec = self.store.owners[o], g = rec && rec.pg, key = o + '_n';
-    if (!g) return;
+    if (!g || req.pgNo) return;
     if (req.pgOk) return self._pgEntrega(req); // ya contestó bien: solo faltaba que saliera el trozo
     var di = function(x) { return self._pgManda(req.from, req.pk, req.rid0, x, dev).catch(function(e) { console.warn('[FENIX] Pregunta personal: no salió (' + (e && e.message) + ')'); }); };
     var c = await self._opCont(); if (!c) return di({ k: 'n', err: 'no' });
@@ -253,7 +272,7 @@ export var fenixPreguntaMixin = {
         console.warn('[FENIX] Pregunta personal: respuesta equivocada para ' + o);
         return di({ k: 'n', err: 'mal', until: (c[key] && c[key].until) || 0 });
       }
-      req.pgOk = true;
+      req.pgOk = true; req.pgC = pgConfG(K);
       await self._opReset(key, 'contestó su pregunta'); // (la llave del chip se queda: si esto se corta, tiene que poder contestar otra vez)
       return self._pgEntrega(req);
     }
@@ -266,7 +285,7 @@ export var fenixPreguntaMixin = {
     if (puede.espera) return di({ k: 'n', err: 'espera', until: now + puede.espera });
     var x = '', hueco = g.op && self._pgHuecos(c, o)[g.op]; if (g.op && !hueco) return di({ k: 'n', err: 'no' });
     fxOprfCuenta(c[key], now); // cuenta YA, y se guarda antes de contestar
-    await self._opGuardar();
+    if ((await self._opGuardar()) === false) return di({ k: 'n', err: 'no' }); // sin poder guardar la cuenta, no se contesta
     if (g.op) {
       try { x = (await self._opPl().fxOprfEvaluar({ alias: self._opAlias(hueco), punto: m.B })).x; } catch (e) {
         console.warn('[FENIX] Pregunta personal: el Keystore no evaluó (' + (e && e.message) + ')');
@@ -297,6 +316,8 @@ export var fenixPreguntaMixin = {
       // La clave de quien pregunta: su NEXO ID sale de ella. (Un guardián con ID de los de antes no lo puede probar: vale igual)
       var idOk = await nexoIdMatchesPk(g, b.s); st = qs[g];
       if (st && st.idOk && !idOk) return;
+      var pims = r.pgPim || {}, conPim = function(o, h) { return !!pims[_nid(o) + '|' + g + '|' + h]; };
+      if (st && !idOk && st.pk !== b.s && conPim(st.o, st.h) && !conPim(m.o, m.h)) return; // otro que habla en su nombre
       if (st && st.fase && st.u === m.u && !st.tarde) return; // la misma, y en marcha
       var a = st && st.a && st.s === m.s && st.pk === b.s && st.tarde && st.fase === 'r' ? st.a : null; // no le llegó lo mío: se manda otra vez, sin volver a preguntar
       if (st) this._pgFin(st, { err: 'no' });
@@ -317,7 +338,7 @@ export var fenixPreguntaMixin = {
     if (x === null || !pim) return this._pgSale(r, g, { err: 'no' });
     var v = pgV(_unhex(st.a.a2), pim, x, st.o, g), sid = pgSid(m.ch, r.rid, r.pk, g, st.o), l = pgLado(v, sid), K = pgClave(l, m.Y, sid);
     if (!K) return this._pgSale(r, g, { err: 'no' });
-    st.fase = 'a'; st.ch = m.ch; st.Y = m.Y; st.ult = { k: 'a', Y: l.Y, c: pgConf(K) }; (r.pgC = r.pgC || {})[g] = (r.pgC[g] || 0) + 1;
+    st.fase = 'a'; st.K = K; st.ch = m.ch; st.Y = m.Y; st.ult = { k: 'a', Y: l.Y, c: pgConf(K) }; (r.pgC = r.pgC || {})[g] = (r.pgC[g] || 0) + 1;
     await this._pgManda(g, st.pk, r.rid, st.ult, st.dev).catch(function() {}); // (si no sale: se le vuelve a pedir, _pgTarda)
   },
   _pgFin(st, x) { clearTimeout(st.t); var f = st.res; st.res = null; st.fase = ''; st.tarde = false; if (f) f(x); },
@@ -335,7 +356,7 @@ export var fenixPreguntaMixin = {
   },
   _pgEvento(r, x) {
     var u = x.until || 0, e = x.err;
-    this._recoveryEvent(e === 'mal' ? 'pregunta_mal' : e === 'espera' ? 'pregunta_espera' : e === 'bloq' ? 'pregunta_bloq' : e === 'tarda' ? 'pregunta_tarda' : 'pregunta_no', u ? { until: u, otra: this._pgPendientes(r, true).length > 0 } : null);
+    this._recoveryEvent(e === 'mal' ? 'pregunta_mal' : e === 'espera' ? 'pregunta_espera' : e === 'bloq' ? 'pregunta_bloq' : e === 'tarda' ? 'pregunta_tarda' : 'pregunta_no', { until: u, otra: this._pgPendientes(r, true).length > 0 });
   },
   // ¿Hay a quién contestar? Con la respuesta ya dada y buena, sola; si no, se le pide a la persona. Y a su hora, los que están en espera
   _pgMira(r) {
@@ -346,7 +367,7 @@ export var fenixPreguntaMixin = {
     if (!ps.length) return;
     // (sola, como mucho PG_SOLA_G veces con cada uno y PG_SOLA en total: quien finja ser guardián no se queda probando sin nadie delante)
     var c = r.pgC || {}, tot = Object.keys(c).reduce(function(n, g) { return n + c[g]; }, 0);
-    if (a && tot < PG_SOLA && ps.some(function(g) { return qs[g].s === a.s && (c[g] || 0) < PG_SOLA_G; })) { self._pgContesta(r, a).catch(function() {}); return; }
+    if (a && tot < PG_SOLA && ps.some(function(g) { return qs[g].s === a.s && (c[g] || 0) < PG_SOLA_G; })) { self._pgContesta(r, a, true).catch(function() {}); return; }
     self._recoveryEvent('need_pregunta', { q: qs[ps[0]].q });
   },
   // La respuesta escrita en el teléfono nuevo → 'ok' | 'mal' | 'espera' | 'bloq' | 'tarda' (sigue sola cuando conteste) | 'no' (y el evento con la hora)
@@ -359,15 +380,16 @@ export var fenixPreguntaMixin = {
     return this._pgContesta(r, { q: q.q, s: q.s, i: q.i, a2: _hex(a2) });
   },
   // De uno en uno: si la respuesta es mala, solo gasta un intento de UN guardián
-  async _pgContesta(r, a) {
+  async _pgContesta(r, a, sola) {
     var self = this, qs = r.pgQ, fin = null, visto = {}, g;
     if (r.pgYa) return 'no'; r.pgYa = true;
     try {
-      while ((g = self._pgPendientes(r, true).filter(function(x) { return qs[x].s === a.s && !visto[x]; })[0])) {
+      var cabe = function(x) { var c = r.pgC || {}; return !sola || ((c[x] || 0) < PG_SOLA_G && Object.keys(c).reduce(function(n, k) { return n + c[k]; }, 0) < PG_SOLA); };
+      while ((g = self._pgPendientes(r, true).filter(function(x) { return qs[x].s === a.s && !visto[x] && cabe(x); })[0])) {
         visto[g] = 1;
         var m = await self._pgIntento(r, g, a);
         if (self.recovery !== r || r.done) return fin ? fin.err || 'ok' : 'no';
-        if (!fin || m.k === 'ok') fin = m;
+        if (!fin || m.k === 'ok' || (m.err === 'mal' && fin.k !== 'ok')) fin = m;
         if (m.err === 'mal' || (m.err === 'tarda' && r.pgA !== a)) break;
       }
     } finally { r.pgYa = false; }
@@ -395,6 +417,6 @@ export var fenixPreguntaMixin = {
       self._pgTarda(r, g, st);
     }, PG_RESP_MS);
   },
-  // Llegó el trozo de ese guardián, sellado con la clave con que preguntó: la respuesta era buena
-  _pgLlego(r, g, sk) { g = _nid(g); var st = r.pgQ && r.pgQ[g]; if (st && st.fase === 'a' && !st.ok && sk === st.pk) this._pgSale(r, g, { k: 'ok' }); },
+  // Llegó el trozo de ese guardián, sellado con la clave con que preguntó y con su confirmación (tiene la misma clave K): la respuesta era buena
+  _pgLlego(r, g, sk, conf) { g = _nid(g); var st = r.pgQ && r.pgQ[g]; if (st && st.fase === 'a' && !st.ok && sk === st.pk && st.K && _igual(conf, pgConfG(st.K))) this._pgSale(r, g, { k: 'ok' }); },
 };
