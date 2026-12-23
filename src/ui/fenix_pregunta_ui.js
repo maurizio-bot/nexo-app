@@ -65,22 +65,22 @@ function _crear(hecho) {
     if (r && r.none) { _showInfoToast(t('prof_lock_need_fp', 'Primero pon una huella o un PIN en los ajustes del teléfono'), 3500); return; }
     var fx = _fx(); if (!r || !r.ok || !fx) return;
     var q = _campo('preg-q', t('fxp_ph_q', 'Tu pregunta'), 120), a = _campo('preg-a', t('fxp_ph_a', 'Tu respuesta'), 120), mal = _el('div', 'nx-ask-text preg-mal');
-    q.value = fx.preguntaEstado().q || ''; mal.style.color = 'var(--nx-text)'; mal.setAttribute('role', 'alert');
+    q.value = fx.preguntaEstado().q || ''; mal.style.color = 'var(--nx-text)'; mal.setAttribute('role', 'alert'); mal.style.margin = '0';
     var box = _tarjeta('nexo-fenix-preg-crear', _titulo(), [t('fxp_cuerpo', 'Escribe algo que solo tú sepas contestar. Evita lo que se ve en tus redes o sabe tu familia.'), q, a, mal,
       t('fxp_nota', 'Nadie puede ver tu respuesta, tampoco Nexbeat. No importan mayúsculas ni acentos.')], [
       { label: t('cancel', 'Cancelar') },
       { label: t('fxp_guardar', 'Guardar'), primary: true, cls: 'preg-ok', go: function(b) {
-        b.disabled = true; mal.textContent = '';
+        b.disabled = true; mal.textContent = ''; mal.style.margin = '0';
         fx.setPregunta(q.value, a.value).catch(function() { return 'fallo'; }).then(function(e) {
           if (!e) { box.remove(); _showInfoToast(t('fxp_puesta', '💬 Pregunta personal guardada'), 3000); if (hecho) hecho(); return; }
           mal.textContent = e === 'corta' ? t('fxp_corta', 'La respuesta es demasiado corta: usa 3 letras o más.') : e === 'dentro' ? t('fxp_dentro', 'La respuesta no puede estar en la pregunta.')
             : e === 'pregunta' ? t('fxp_mal_q', 'Escribe una pregunta de 3 a 120 letras.') : t('fxp_fallo', 'No se pudo guardar. Prueba otra vez.');
-          listo();
+          mal.style.margin = ''; listo();
         });
       } },
     ]);
     var ok = box.querySelector('.preg-ok'), listo = function() { ok.disabled = !q.value.trim() || !a.value.trim(); };
-    q.oninput = a.oninput = function() { mal.textContent = ''; listo(); }; listo();
+    q.oninput = a.oninput = function() { mal.textContent = ''; mal.style.margin = '0'; listo(); }; listo();
     try { (q.value ? a : q).focus(); } catch (e) {}
   });
 }
