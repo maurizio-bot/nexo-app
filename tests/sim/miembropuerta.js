@@ -6,6 +6,7 @@
 //  P4  otro que usa el mismo id con otra clave no ocupa el sitio del mensaje bueno: el bueno entra tras reiniciar;
 //  P5  un largo que dice ser de un CONTACTO con otra clave queda retenido, como siempre: no entra en el grupo;
 //  P6  el largo que espera, si llega repetido, no recibe ✓✓ antes de comprobarse.
+//  P7  alguien con otra clave dice ser él y, antes de leerse la lista, lo agrego de verdad: lo del otro queda retenido (corto y aviso 1 a 1).
 // Uso: node miembropuerta.js [dir_build]
 'use strict';
 const fs = require('fs');
@@ -191,8 +192,21 @@ const online = (p) => p.win.bleInterface.net.online();
   r.P5_ok = r.P5_llega_s !== null && !(await enG(largoB));
   r.P6_ok = r.P6_llega_s !== null && r.P6_sin_lista && r.P6_repetido !== true && r.P6_entra_s !== null;
 
+  // P7
+  A.native.failLoads = /^nexo_groups/; await otroArranque();
+  const x7 = nid('p7'), a7 = 'msg' + Date.now() + 'p7act', id1 = 'msg' + Date.now() + 'p7uno';
+  llega(idC, x7, sobre('siete falso', x7.slice(0, -suf.length)), falsa);
+  llega(idC, a7, JSON.stringify({ type: 'nexo_act', act: 'edit', id: id1, t: 'cambiado', ts: Date.now() }), falsa); await sleep(1500);
+  const t7 = B.win.NEXO_groupCards(B.win.bleInterface.groups.get(gid)).find((c) => c.nexoId.toLowerCase() === idC);
+  A.win.bleInterface.addSharedContacts([Object.assign({}, t7, { name: 'C' })], null); await sleep(500);
+  r.P7_agregado = libreta(A).includes(idC); r.P7_sin_lista = A.win.bleInterface.groups.loaded !== true;
+  const entra7 = []; A.win.addEventListener('nexo:ble:messageReceived', (e) => entra7.push(String(e.detail.messageId || e.detail.msgId)));
+  A.native.failLoads = null; r.P7_lee_s = await waitFor(() => A.win.bleInterface.groups.loaded === true, 40000); await sleep(3000);
+  r.P7_retenidos = (A.win.bleInterface._held || []).filter((h) => h.id === x7 || h.id === a7).length; r.P7_entran = entra7.filter((x) => x === x7 || x === a7).length;
+  r.P7_ok = r.P7_agregado && r.P7_sin_lista && r.P7_lee_s !== null && r.P7_retenidos === 2 && !r.P7_entran && !(await enG('siete falso'));
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
-  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && !r.errores.length;
+  const ok = r.grupo && r.tarjetas && r.borrados && r.P1_ok && r.P2_ok && r.P3_ok && r.P4_ok && r.P5_ok && r.P6_ok && r.P7_ok && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('MIEMBROPUERTA ' + JSON.stringify(r));
   logs.push('RESULTADO ' + JSON.stringify(r));
