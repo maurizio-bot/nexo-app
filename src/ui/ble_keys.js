@@ -79,6 +79,7 @@ export const BLE_KEY_METHODS = {
   _askWhoIs(deviceId, n) {
     var self = this, nd = _normMac(deviceId), st = self._getDeviceState(deviceId) || {};
     n = n || 0;
+    if (!n) { this._whoIsAt = this._whoIsAt || new Map(); this._whoIsAt.set(nd, Date.now()); if (this._whoIsAt.size > 200) this._whoIsAt.delete(this._whoIsAt.keys().next().value); } // F-120
     if (st.state !== BLE_STATES.READY_TO_CHAT && st.state !== BLE_STATES.NOTIFICATIONS_READY) return;
     var nx = _normId(self._macToNexoId.get(nd) || '');
     if (nx) { // ya contestó: desde aquí es un enlace listo como cualquier otro (aviso a la app, sesión al día y lo pendiente)
@@ -412,6 +413,7 @@ export const BLE_KEY_METHODS = {
 
   hopSeals(deviceId) {
     var nx = _vNx(deviceId) || this._macToNexoId.get(_normMac(deviceId));
+    if (this.relay && this.relay.esPaso && this.relay.esPaso(deviceId)) return true; // F-120
     return !!nx && this._sxHops.has(_normId(nx));
   },
 

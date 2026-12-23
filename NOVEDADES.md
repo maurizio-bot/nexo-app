@@ -14,38 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.
-- Un archivo que se quedó a medias ya no frena la llegada de los demás mensajes con la app cerrada.
-- Con la app cerrada, un mensaje que aún no puede salir para una persona ya no detiene los de las demás.
+- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
 - Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
 </es-419>
 <it-IT>
-- I messaggi arrivano e ti avvisano anche se chiudi Nexbeat subito dopo averla usata o aggiornata.
-- Un file rimasto a metà non blocca più l'arrivo degli altri messaggi con l'app chiusa.
-- Con l'app chiusa, un messaggio che non può ancora partire per una persona non blocca più quelli per le altre.
+- Se tu e il tuo contatto siete fuori portata, il messaggio arriva passando per altri telefoni vicini con Nexbeat, anche se non li conosci. Nessuno può leggerlo.
 - Se la tua rete non raggiunge uno dei server, l'altra persona lo sa anche se il primo avviso si perde, e i suoi messaggi passano da un altro.
 </it-IT>
 <en-US>
-- Messages reach you and notify you even if you close Nexbeat right after using or updating it.
-- A file left halfway no longer holds up your other incoming messages while the app is closed.
-- With the app closed, a message that can't go out yet to one person no longer holds up the ones for others.
+- If you and your contact are out of range, the message gets there through other nearby phones with Nexbeat, even if you don't know them. None of them can read it.
 - If your internet can't reach one of the servers, the other person finds out even if the first notice is lost, and their messages reach you through another.
 </en-US>
 <pt-BR>
-- As mensagens chegam e avisam você mesmo se você fechar o Nexbeat logo depois de usar ou atualizar.
-- Um arquivo que ficou pela metade não segura mais a chegada das outras mensagens com o app fechado.
-- Com o app fechado, uma mensagem que ainda não pode sair para uma pessoa não segura mais as das outras.
+- Se você e seu contato estão fora de alcance, a mensagem chega passando por outros telefones próximos com Nexbeat, mesmo que você não os conheça. Nenhum pode lê-la.
 - Se a sua internet não alcança um dos servidores, a outra pessoa fica sabendo mesmo que o primeiro aviso se perca, e as mensagens dela chegam por outro.
 </pt-BR>
 <fr-FR>
-- Les messages arrivent et vous préviennent même si vous fermez Nexbeat juste après l’avoir utilisée ou mise à jour.
-- Un fichier resté à moitié ne bloque plus l’arrivée des autres messages, app fermée.
-- App fermée, un message qui ne peut pas encore partir pour une personne ne bloque plus ceux des autres.
+- Si votre contact est hors de portée, le message arrive en passant par d'autres téléphones proches avec Nexbeat, même inconnus. Aucun ne peut le lire.
 - Si votre réseau n’atteint pas un des serveurs, l’autre personne l’apprend même si le premier avis se perd, et ses messages passent par un autre.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK PENDIENTE-F125 (23-12-2026)
+- Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.
+- Un archivo que se quedó a medias ya no frena la llegada de los demás mensajes con la app cerrada.
+- Con la app cerrada, un mensaje que aún no puede salir para una persona ya no detiene los de las demás.
 
 ### APK 3743 (23-12-2026)
 - Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
