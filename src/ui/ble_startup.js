@@ -681,7 +681,7 @@ export const bleStartup = {
       try { self._avisar(nx, 'arranque'); } catch (e) {}
     });
     try { if (typeof window.__nexoSyncAllOnResume === 'function') window.__nexoSyncAllOnResume(); } catch (e) {}
-    self._startPresenceSearch(120000);
+    self._startPresenceSearch(120000, true);
     setTimeout(function() { self._flushAllPendingMessages(); }, 1500);
   },
 };

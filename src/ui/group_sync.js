@@ -74,11 +74,13 @@ export function groupItems(msgs, tombs, since, nx) {
   return out;
 }
 
+// ¿Lo mando yo? Solo lo que escribí yo (y no me llegó del historial ni de otra sincronía) y cabe en una parte
+export function groupSyncMio(m) {
+  return !!m && !!m._own && !m.hist && !m.syncBy && !m.deleted && !(m.attachmentMeta && m.attachmentMeta.once) && String(m.content || m.text || '').length <= GSY_PART;
+}
 // Manda a `nx` los mensajes del grupo que le faltan (items: { id, m } de groupItems). Devuelve cuántos salieron.
 export function groupSyncSend(nx, gid, items) {
-  var me = _me(), list = (items || []).filter(function(x) { // solo lo que escribí yo (y no me llegó del historial ni de otra sincronía)
-    return x && x.m && x.m._own && !x.m.hist && !x.m.syncBy && !x.m.deleted && !(x.m.attachmentMeta && x.m.attachmentMeta.once);
-  }).slice(0, GSY_MAX);
+  var me = _me(), list = (items || []).filter(function(x) { return x && groupSyncMio(x.m); }).slice(0, GSY_MAX);
   if (!list.length || !me || typeof _sendTextTo !== 'function') return Promise.resolve(0);
   var msgs = list.map(function(x) { return x.m; });
   var hyd = typeof window.vaultHydrateAttachments === 'function' ? window.vaultHydrateAttachments(msgs) : Promise.resolve(msgs);

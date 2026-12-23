@@ -169,7 +169,15 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   await waitFor(() => N.bi.net && N.bi.net.online(), 20000);
   const fxN = () => N.bi.fenix;
   const reqBox = (x) => P[x].win.document.querySelector('#nexo-fenix-ask');
-  const yesBtn = (x, re) => Array.from(P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-yes')).find((b) => re.test(b.textContent));
+  // SEG-M2: el código solo lo enseña N; el guardián lo escribe en su tarjeta y confirma
+  const cods = {}; N.win.addEventListener('nexo:fenix:recovery', (e) => { const d = e.detail; if (d.state === 'code') cods[d.g + (d.gnet ? ':n' : '')] = d.sas; });
+  const yesBtn = (x) => {
+    for (const c of P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-req')) {
+      const cod = cods[id(x) + (/:n(\.\d+)?$/.test(c.getAttribute('data-rid')) ? ':n' : '')], i = c.querySelector('input.fenix-codigo'), b = c.querySelector('.fenix-yes');
+      if (cod && i && b) { i.value = cod; i.dispatchEvent(new P[x].win.Event('input', { bubbles: true })); return b.disabled ? null : b; }
+    }
+    return null;
+  };
   const states = [];
   N.win.addEventListener('nexo:fenix:recovery', (e) => states.push(e.detail.state));
   fxN().startRecovery('Nuevo');
@@ -177,7 +185,7 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   fxN()._askNetPending();
   const netYes = []; let netTxt = '';
   r.F2_dialogos_por_internet_s = await waitFor(() => {
-    contacts.forEach((x) => { if (netYes.includes(x)) return; const b = yesBtn(x, /^El código coincide$/); if (b) { netYes.push(x); netTxt = (reqBox(x) || {}).textContent || ''; click(P[x].win, b); } });
+    contacts.forEach((x) => { if (netYes.includes(x)) return; const b = yesBtn(x); if (b) { netYes.push(x); netTxt = (reqBox(x) || {}).textContent || ''; click(P[x].win, b); } });
     return netYes.length === 4;
   }, 90000);
   r.F2_dialogo_dice_internet = /POR INTERNET/.test(netTxt);
@@ -200,13 +208,13 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   // ---------- F3: recuperación real: B en persona, C/D/E por internet ----------
   await sleep(21000); // los guardianes atienden un aviso a la vez (20 s)
   radio.unblock(nN, nat.B);
-  states.length = 0;
+  states.length = 0; Object.keys(cods).forEach((k) => { delete cods[k]; }); // los códigos de la petición anterior ya no valen
   const tF3 = Date.now(), logF3 = logs.length;
   fxN().startRecovery('Nuevo');
   let btYes = false; const net3 = [];
   while (Date.now() - tF3 < 240000 && !nN.files.get('nexo_fenix.json')) {
-    if (!btYes) { const b = yesBtn('B', /^El código coincide$/); if (b) { btYes = true; click(P.B.win, b); } }
-    ['C', 'D', 'E'].forEach((x) => { if (net3.includes(x)) return; const b = yesBtn(x, /^El código coincide$/); if (b) { net3.push(x); click(P[x].win, b); } });
+    if (!btYes) { const b = yesBtn('B'); if (b) { btYes = true; click(P.B.win, b); } }
+    ['C', 'D', 'E'].forEach((x) => { if (net3.includes(x)) return; const b = yesBtn(x); if (b) { net3.push(x); click(P[x].win, b); } });
     await sleep(500);
   }
   r.F3_B_en_persona = btYes;

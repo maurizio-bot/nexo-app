@@ -104,6 +104,8 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   sync(); syncB(); setTimeout(sync, 300); setTimeout(syncB, 350); setTimeout(sync, 700);
   r.B_recupera_A1_s = await waitFor(async () => (await has(P.B, idA, 'A1 se pierde en B')).length > 0, 30000);
   r.A_recupera_B1_s = await waitFor(async () => (await has(P.A, idB, 'B1 se pierde en A')).length > 0, 30000);
+  // F-80b (regla 4): sale primero lo más reciente; el de hace 5 días va detrás y llega unos segundos después: se espera a que llegue
+  await waitFor(async () => (await has(P.B, idA, 'A9 viejo')).length > 0, 30000);
   await sleep(4000);
   r.paquetes_sd = sd() - sd0;
   r.A_reenvios_sync = logs.filter((l) => /\[A\].*\[SYNC\].*le reenvío \d+/.test(l)).reduce((a, l) => a + Number(/le reenvío (\d+)/.exec(l)[1]), 0);

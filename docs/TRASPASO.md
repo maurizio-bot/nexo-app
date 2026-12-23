@@ -1,16 +1,15 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-j, en marcha 23-12 09:21 UTC)
-- PUBLICADA: APK 3716 (F-86 + F-84 + D-22)
-- EN CI: rev/ba73883 (run 51302336359; antes 90c5bd3, 4 rojas de F-87 arregladas) = F-87 + SEG-O + SEG-P + F-93, rama claude/tren-f87-op. Verde → la publica coordinación; las cuatro filas, a hecha. Rojo → tuyo
-- SIGUIENTE: SEG-M2 parte 1, claude/segm2-escribe (worktree aparte): programada, dos lecturas en frío arregladas, pantallas aprobadas; falta ver fenix3, juntar NEXOCHAT, NOVEDADES y rev/*. Detalle solo en nexo-private
-- ORDEN: SEG-M2 (1, 2, 3) → F-88 → F-85 paso 2 → F-32; F-31b y resto de F-92 al final. F-88 y F-85 paso 2 necesitan los números del teléfono del dueño
-- Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. nexo-private: add_repo. Cola: worktree. El CI rojo se arregla en otro worktree
-- zona.js: una a la vez (varias: en cadena, en segundo plano); Kotlin sin commit añade Gradle: commit antes. net_link.js, NetBg.kt, NexoBlePlugin.kt, ble_relay.js y fenix_rec.js: 995-999 líneas (tope 1000)
-- V-2b y SEG-M1: no se programan hasta el sí del dueño
-## F = B en TANDAS (F40-23dic, releva 23-12 10:10 UTC, tope de contexto) · sucesora: F41-23dic
-- F-80b + F-82 LISTAS en UNA rama: claude/f82-sigue @ be32ef0d8, sin rev/*. PRIMERO: el turno lo tiene A (rev/ba73883). En cuanto quede libre: juntar NEXOCHAT (NOVEDADES: lo publicado al historial), repetir bigresumefx, bigxtira_unit, usodatos_unit, apertura y acusedisco, y `subir.js revisar` (la cabeza SIN [skip ci]). El verde lo publica coordinación.
-- Falta: segunda lectura en frío de f3f7fd808 (los arreglos de la primera). Pídela antes de subir.
-- La 1.ª subida de F-80b (rev/14ba7d3) salió roja por 5; arregladas, causa en su fila. claude/f82-reanuda ya está dentro de f82-sigue: no subirla aparte.
-- ORDEN (Mau, vía coordinación): F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18. F-98 no espera al CI: rama nueva desde NEXOCHAT; su fila dice cómo.
-- zona.js: una a la vez; con src sin commit añade ~4 min de Gradle: commit [skip ci] antes de correr. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000).
-- A: S-23dic-j session_011rdCWVZJn4euKXx8ynTzaE. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. Profundidad de la cadena: F41 es la 7; la 8 la abre coordinación.
+## S = A en TANDAS (S-23dic-n, releva 23-12, tope de contexto) · sucesora: S-23dic-o
+- Sin nada de S en CI. DUEÑO 23-12: la pregunta, la pantalla 12 y la firma salen JUNTAS; las doce pantallas de la parte 3, APROBADAS: se programan como segm2_parte3_firma.png y segm2_parte3_pasar.png (nexo-private seguridad/capturas); si algo cambia, captura a coordinación. No va a rev/* sin su aviso. Medir la firma: sí a una pantalla de prueba en el diagnóstico, solo números, sin mandar el trazo
+- SEG-M2: claude/segm2-pregunta @ 521b122, NEXOCHAT dentro. Verdes en local: preguntafrio, preguntapuerta, preguntapantalla, pregunta, movelock, btcopias, move, firmatrazo. FALTA la parte 3: lista (a) a (g) y lo que hay por mirar, en el último bloque de nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md. Empezar por (a) guardar y repartir la firma, y (b) comprobarla en el guardián
+- Lectura en frío pendiente: la puerta y los arreglos L23/L24 (diff 60bd600..521b122, src). Textos nuevos fxp_* solo en español: 18 idiomas al final
+- claude/seg-pin-guardar y claude/f32-medir las junta y sube B (F44-23dic, session_011rdCWWfiXJzXLDu74QE5R1) con F-40 + F-41: no tocarlas. F-32 pasa a B. Después de SEG-M2 + SEG-N: F-90 + F-91 (columna A de docs/TANDAS.md)
+- F-88 y F-85 paso 2 esperan números del teléfono de Mau. V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí
+- Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. zona.js, de una en una y en segundo plano. Prueba nueva: en ci.js o corren 0. fenix.js 999, fenix_rec.js 998 y net_link.js 997 líneas (tope 1000)
+## F = B y C en TANDAS (F43-23dic, releva 23-12 12:42 UTC, tope de contexto) · sucesora: F44-23dic
+- PUBLICADA: APK 3724 (SEG-M2 parte 1). En camino: 3726 (F-111, 917afd2eb). EN CI: rev/76b4828 (run 51332407010) = F-114; verde → la publica coordinación
+- F-40 + F-41 HECHAS y juntas con F-114: claude/f40-f41 @ 7de1fe864, NOVEDADES puestas (F-114 al historial como APK 3728: comprobar el número). JVM y tipos de Kotlin verdes; jumptextos, jumpcustodia, jumptopes y jumpfwd verdes sueltas. --cambio cortado a medias (32 verdes, 0 rojas): falta entero
+- AHORA (coordinación 12:39): juntar ahí claude/f32-medir y claude/seg-pin-guardar, de A (la primera comparte BleSinApp.kt y ScanRunner.kt), --cambio y UNA sola subida tras F-114; revisión en frío si el grep de PROMPT_EJECUTOR da más de 0
+- SIGUIENTE: F-84b → F-89 + F-107 + F-30… (docs/TANDAS.md). F-113: causas en su fila, sin programar. F-98: falta EDC con F-40. F-115, corta, con F-85. Tope de F-114: espera ciudad/caminata-2 (de coordinación, no la toques)
+- Ojo: una prueba nueva solo corre si tiene su línea en ci.js; mira la última línea de zona.js. Maven da 429 a veces: repetir. ble_relay.js 996 líneas, vault_messages.js, fenix.js y net_link.js 997-999 (tope 1000)
+- A: S-23dic-n session_011rdCWUA3XM1XBnXR92CP9R. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD

@@ -82,6 +82,13 @@ export var BIGX_SLICE_CHARS = 1000000;
 export var BIGX_BLOCK = 64;
 export var BIGX_TTL_MS = 48 * 3600 * 1000;
 var BIGX_OUT_INDEX = 'nexo_bigx_out.json', BIGX_IN_INDEX = 'nexo_bigx_in.json';
+// F-82: topes de lo guardado a medias: letras en total a la salida (un vídeo a un grupo guarda una copia sellada por miembro) y cuántos
+// adjuntos de respaldo («fxs_») por sentido (los más viejos salen; si alguno seguía, esos trozos se vuelven a pedir)
+var BIGX_OUT_MAX = 150000000, BIGX_FX_MAX = 12;
+// A la entrada el tope es de cada contacto (uno no echa lo de los demás) y hay otro para todo junto: lo que no cabe se queda en memoria, con sus topes
+var BIGX_FX_DE = 4, BIGX_IN_MAX = 400000000, BIGX_IN_DE = 200000000; // (BIGX_IN_DE: de un mismo contacto)
+function _bigxPeso(m, de) { return Object.keys(m).reduce(function(a, v) { return a + (de === undefined || m[v].from === de ? (m[v].len || 0) : 0); }, 0); }
+function _bigxFxTope(m, menos, de) { return Object.keys(m).filter(function(k) { return /^fxs_/.test(k) && k !== menos && (de === undefined || m[k].from === de); }).sort(function(a, b) { return (m[b].t || 0) - (m[a].t || 0); }).slice((de === undefined ? BIGX_FX_MAX : BIGX_FX_DE) - 1); }
 var _bigx = { out: null, inn: null, loading: null };
 var _bigxQ = Promise.resolve();
 function _bigxSerial(fn) { var p = _bigxQ.then(fn, fn); _bigxQ = p.catch(function() {}); return p; }
@@ -128,6 +135,8 @@ export function vaultBigxOutPut(id, info, content) {
     var prev = _bigx.out[id];
     if (prev) { delete _bigx.out[id]; await _bigxWriteIndex(BIGX_OUT_INDEX, _bigx.out); _bigxDropOutFiles(id, prev); }
     var pl = _nativePlugin(); if (!pl) return false;
+    if (/^fxs_/.test(id)) _bigxFxTope(_bigx.out, id).forEach(function(v) { _bigxDropOutFiles(v, _bigx.out[v]); delete _bigx.out[v]; });
+    if (Object.keys(_bigx.out).reduce(function(a, v) { return a + (_bigx.out[v].len || 0); }, 0) + content.length > BIGX_OUT_MAX) { console.warn('[VAULT] ' + id + ': demasiado guardado a medias: este envío no se podrá seguir'); return false; }
     var n = Math.ceil(content.length / BIGX_SLICE_CHARS);
     for (var k = 0; k < n; k++) {
       var r = await _safeNativeCall(pl, 'saveToFile', { filename: bigxSliceName(id, k), content: content.substring(k * BIGX_SLICE_CHARS, (k + 1) * BIGX_SLICE_CHARS) }).catch(function() { return { frozen: true }; });
@@ -161,6 +170,20 @@ export function vaultBigxOutDrop(id) {
     delete _bigx.out[id]; await _bigxWriteIndex(BIGX_OUT_INDEX, _bigx.out); _bigxDropOutFiles(id, rec); return true;
   }); });
 }
+// F-82: todo lo guardado que cumpla f (id, ficha), de salida y —si entra— de entrada
+function _bigxTira(f, entra, noSale) {
+  return vaultBigxInit().then(function() { return _bigxSerial(async function() {
+    var o = noSale ? [] : Object.keys(_bigx.out || {}).filter(function(k) { return f(k, _bigx.out[k]); }), i = entra ? Object.keys(_bigx.inn || {}).filter(function(k) { return f(k, _bigx.inn[k]); }) : [];
+    o.forEach(function(k) { _bigxDropOutFiles(k, _bigx.out[k]); delete _bigx.out[k]; }); if (o.length) await _bigxWriteIndex(BIGX_OUT_INDEX, _bigx.out);
+    i.forEach(function(k) { _bigxDropInFiles(k, _bigx.inn[k]); delete _bigx.inn[k]; }); if (i.length) await _bigxWriteIndex(BIGX_IN_INDEX, _bigx.inn);
+    return o.length + i.length;
+  }); });
+}
+// Se borró el mensaje: fuera lo suyo a medias, su HD («…_hd») y sus copias de grupo («…_miembro»)
+// mio: solo la salida; de otro: solo la entrada (el id de lo suyo lo elige él: no puede tirar lo que yo mando)
+export function vaultBigxBorra(id, mio) { var b = String(id || ''); return /^(msg|gm)[0-9a-z_]{6,}$/i.test(b) ? _bigxTira(function(k) { return k === b || k.indexOf(b + '_') === 0; }, !mio, !mio) : Promise.resolve(0); }
+// Sesión nueva con ese contacto (o ya no lo es): lo sellado para él con la de antes no lo podría abrir
+export function vaultBigxOutDropDe(nx) { var c = _normId(nx); return c ? _bigxTira(function(k, r) { return _normId(r && r.cid) === c; }, false) : Promise.resolve(0); }
 // Recepción: copia del índice (para rehacer lo recibido al arrancar) y alta de un bloque completo.
 export function vaultBigxInIndex() { return vaultBigxInit().then(function() { return Object.assign({}, _bigx.inn || {}); }); }
 export function vaultBigxInPutBlock(id, k, chunks, info) {
@@ -168,12 +191,20 @@ export function vaultBigxInPutBlock(id, k, chunks, info) {
   return vaultBigxInit().then(function() { return _bigxSerial(async function() {
     if (!_bigx.inn) return false;
     var rec = _bigx.inn[id];
+    if (rec && rec.from && info.from && rec.from !== info.from) return false; // lo a medias de uno no lo pisa otro con el mismo id
     if (rec && (rec.a !== info.a || rec.total !== info.total)) { delete _bigx.inn[id]; _bigxDropInFiles(id, rec); rec = null; }
     var pl = _nativePlugin(); if (!pl) return false;
+    var peso = chunks.reduce(function(a, c) { return a + String(c).length; }, 0);
+    var noCabe = function() { return _bigxPeso(_bigx.inn) + peso > BIGX_IN_MAX || _bigxPeso(_bigx.inn, info.from || '') + peso > BIGX_IN_DE; };
+    if (noCabe()) { // lo caducado se suelta también con la app abierta
+      Object.keys(_bigx.inn).forEach(function(v) { if (v !== id && !(Date.now() - (_bigx.inn[v].t || 0) < BIGX_TTL_MS)) { _bigxDropInFiles(v, _bigx.inn[v]); delete _bigx.inn[v]; } });
+      if (noCabe()) return false;
+    }
     var r = await _safeNativeCall(pl, 'saveToFile', { filename: bigxBlockName(id, k), content: JSON.stringify(chunks) }).catch(function() { return { frozen: true }; });
     if (r && r.frozen) return false;
+    if (!_bigx.inn[id] && /^fxs_/.test(id)) _bigxFxTope(_bigx.inn, id, info.from || '').forEach(function(v) { _bigxDropInFiles(v, _bigx.inn[v]); delete _bigx.inn[v]; });
     rec = _bigx.inn[id] || { a: info.a, total: info.total, meta: info.meta || {}, from: info.from || '', blocks: [] };
-    if (rec.blocks.indexOf(k) < 0) rec.blocks.push(k);
+    if (rec.blocks.indexOf(k) < 0) { rec.blocks.push(k); rec.len = (rec.len || 0) + peso; }
     rec.t = Date.now();
     _bigx.inn[id] = rec;
     return _bigxWriteIndex(BIGX_IN_INDEX, _bigx.inn);

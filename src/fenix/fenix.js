@@ -288,7 +288,6 @@ export class Fenix {
       if (!this.state) return; // 1 contacto sin PIN de Fénix: espera al PIN
     }
     var s = this.state, now = Date.now(), changed = false;
-    if (await this._maybeBackup()) changed = true;
     var elSet = {};
     el.forEach(function(c) { elSet[_nid(c.nexoId || c.deviceUUID)] = true; });
     // Perdidos: sin prueba en lostMs, o ya no son contactos válidos
@@ -317,6 +316,8 @@ export class Fenix {
     if (s.redo && tr && (!tr.pin || this.pz)) { var why = s.redo; s.redo = null; await this._resplit(el, why); changed = true; }
     else if (s.redo && tr && tr.pin && !this._pinWarned) { this._pinWarned = true; console.warn('[FENIX] Queda 1 contacto: hace falta un PIN de Fénix para rehacer los pedazos'); }
     if (this._assign(el)) changed = true;
+    if (this._vuelven(el)) changed = true;
+    if (await this._maybeBackup()) changed = true; // SEG-M2: después de repartir, con la lista de los guardianes de AHORA (antes, la primera copia salía con la lista vacía)
     if (changed) await this._saveState();
     if (s.segPend && !this.roto.msgs) await this._segRecifrar(); // S7b · P-18: tras rotar, los segmentos a la llave vigente
     if (!this.roto.msgs) { await this._segRehacer(); await this._fxSoltar(); await this._msgTick(el); } // (los segmentos que no se pudieron leer, intactos hasta poder leerlos)
@@ -442,22 +443,20 @@ export class Fenix {
   // Rehace la copia si la cuenta cambió (contactos, claves). true si hay versión nueva
   async _maybeBackup() {
     var s = this.state, now = Date.now();
-    if (s.blob && now - (s.backupAt || 0) < this.cfg.rebuildMs) return false;
+    var li = this._listaCopia(), misma = li && li.misma; if (!li) return false; // SEG-M2 (fenix_purga.js): los guardianes que irán en la lista firmada
+    if (s.blob && misma && now - (s.backupAt || 0) < this.cfg.rebuildMs) return false;
     var acc = await this._account();
     if (!acc.identity) return false;
-    var h = await _sha(JSON.stringify(acc));
-    if (h === s.accHash && s.blob) return false;
-    var nodes = {};
-    Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
-    acc.nodes = nodes; acc.n = s.n; acc.t = s.t; acc.ts = now;
+    var h = await _sha(JSON.stringify(acc)); if (h === s.accHash && s.blob && misma) return false;
+    acc.nodes = li.nodes; acc.n = s.n; acc.t = s.t; acc.ts = now;
     s.accKs = (s.oldKs || []).length; if (s.accKs) acc.ks = s.oldKs; // fase 3: llaves anteriores (los segmentos de mensajes hechos con ellas se recuperan igual)
-    if (this.ent) await this.ent.decorateAccount(acc); // 3148: sin llaves privadas y con la lista de guardianes firmada
+    if (this.ent) await this.ent.decorateAccount(acc); if (li.firma && !acc.ros) return false; // 3148: sin llaves privadas y con la lista de guardianes firmada
     var ep = (s.ep || 0) + 1;
     var key = await _subtle().importKey('raw', _unhex(s.k), 'AES-GCM', false, ['encrypt']);
     var iv = _rand(12);
     var ct = new Uint8Array(await _subtle().encrypt({ name: 'AES-GCM', iv: iv, additionalData: _aad(this.me(), ep) }, key, _utf8(JSON.stringify(acc))));
     var blob = new Uint8Array(12 + ct.length); blob.set(iv); blob.set(ct, 12);
-    s.blob = _b64(blob); s.bh = await _sha(s.blob); s.ep = ep; s.accHash = h; s.backupAt = now;
+    s.blob = _b64(blob); s.bh = await _sha(s.blob); s.ep = ep; s.accHash = h; s.backupAt = now; s.gs = li.gs;
     console.log('[FENIX] Copia de la cuenta v' + ep + ' (' + Math.round(blob.length / 1024) + ' KB, ' + acc.contacts.length + ' contactos)');
     await this._saveState();
     return true;
@@ -465,7 +464,7 @@ export class Fenix {
 
   async _put(nx, dev, node) {
     var self = this, s = self.state;
-    if (self.inflight.has(nx) || !self.ble.ackSystem) return;
+    if (self.inflight.has(nx) || !self.ble.ackSystem || !s.blob) return;
     if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
     if (s.pin && !self.pz) return; // 07-12: sin el PIN (no se pudo leer) un pedazo saldría sin su sal y la cuenta no se abriría: espera
     self.inflight.add(nx);
@@ -619,7 +618,7 @@ export class Fenix {
   onFile(fileId, b64, meta, fromId, auth) {
     var self = this;
     var from = _nid(fromId);
-    self.init().then(function() {
+    return self.init().then(function() { // (F-82: termina con lo recibido ya guardado)
       var p = _b64Json(b64);
       if (p && (p.k === 'put' || p.k === 'seg')) { var no = self._guardaOk(from, auth, p); if (no) { console.warn('[FENIX] ' + (p.k === 'put' ? 'Fragmento' : 'Segmento') + ' de ' + from + ' descartado sin guardar (' + no + ')'); return; } }
       // El tipo va dentro del contenido cifrado (la cabecera del flujo solo lleva campos conocidos)
@@ -627,7 +626,7 @@ export class Fenix {
       // S2: el trozo por Bluetooth llega como { c1: sobre C1 } (antes en el protocolo 1, forjable); uno sin sobre se descarta
       if (p && typeof p.c1 === 'string') return self._openRec(p.c1, from).then(function(r) { return r && r.obj && r.obj.k === 'rec' && self._onRecoveryPiece(r.obj, from, { s: r.s }); });
       if (p && p.k === 'rec') { console.warn('[FENIX] Trozo de ' + from + ' sin sobre C1: descartado'); return; }
-      if (p && p.k === 'seg') return self._onSeg(p, from);
+      if (p && p.k === 'seg') return self._onSeg(p, from, fileId);
       if (p && p.k === 'segs') return self._onSegsBack(p, from);
     }).catch(function(e) { console.warn('[FENIX] Archivo no válido: ' + (e && e.message)); });
   }
@@ -816,8 +815,8 @@ export class Fenix {
     var payload = { v: 1, k: 'seg', o: self.me(), id: g.id, ts: g.ts, blob: blob, bh: g.bh };
     if (g.med) payload.med = 1;
     try {
-      await self.ble.ackSystem.sendFile(dev, 'fxs_' + g.id + '_' + _hex(_rand(2)), _jsonB64(payload), { type: 'fenix', fx: 'put' });
-      if (g.holders[nx]) { g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
+      await self.ble.ackSystem.sendFile(dev, await self._idEnvio(nx, g), _jsonB64(payload), { type: 'fenix', fx: 'put' });
+      if (g.holders[nx]) { delete g.holders[nx].fid; g.holders[nx].proofAt = Date.now(); if (g.bh === payload.bh) g.holders[nx].ok = true; } // (S-15c: re-cifrado a mitad del envío: le falta el nuevo)
       if (self._segCold[nx]) delete self._segCold[nx]; // funcionó: el custodio ya no está atascado
       console.log('[FENIX] Segmento ' + g.id + ' entregado a ' + nx);
       await self._saveMsgs();
@@ -847,7 +846,7 @@ export class Fenix {
   }
 
   // ---------- fase 2: mensajes (nodo) ----------
-  async _onSeg(p, from) {
+  async _onSeg(p, from, fid) { // fid (F-82): con qué envío llegó (tieneEnvio)
     var med = p && p.med === 1;
     var okId = med ? /^d[0-9a-z]{6,20}$/ : /^s[0-9a-z]{6,20}$/;
     var maxLen = med ? Math.ceil(this.cfg.medItemMax * 1.5) + 4096 : this.cfg.segBytes * 3;
@@ -864,7 +863,7 @@ export class Fenix {
       await _save(ref, p.blob);
       mine[p.id] = { ref: ref, size: p.blob.length, bh: await _sha(p.blob), ts: Number(p.ts) || Date.now() };
     } else mine[p.id] = { blob: p.blob, bh: await _sha(p.blob), ts: Number(p.ts) || Date.now() };
-    // Límite por contacto (textos y medios por separado): fuera los más antiguos
+    if (fid) mine[p.id].f = String(fid); // Límite por contacto (textos y medios por separado): fuera los más antiguos
     var ids = Object.keys(mine).filter(function(id) { return !!mine[id].ref === med; }).sort(function(a, b) { return mine[a].ts - mine[b].ts; });
     var sz = function(id) { return med ? (mine[id].size || 0) : mine[id].blob.length; };
     var total = ids.reduce(function(a, id) { return a + sz(id); }, 0), cap = med ? this.cfg.nodeMedCap : this.cfg.nodeSegCap;

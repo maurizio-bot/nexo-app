@@ -105,7 +105,7 @@ import {
   vaultGetIncompleteTransfers, vaultGetPendingOutgoingTransfers, vaultCreateOutgoingTransfer,
   vaultSetOutgoingChunkAcked, vaultIncrementOutgoingTimeout, vaultRemoveOutgoingTransfer,
   vaultSetOutgoingStatus, vaultHydrateAttachments, vaultBigSendBegin, vaultBigSendEnd, vaultBigSendBlockedIds,
-  vaultBigxInit, vaultBigxOutHas, vaultBigxOutPut, vaultBigxOutGet, vaultBigxOutDrop, vaultBigxInIndex, vaultBigxInPutBlock, vaultBigxInGetBlock, vaultBigxInDrop,
+  vaultBigxInit, vaultBigxOutHas, vaultBigxOutPut, vaultBigxOutGet, vaultBigxOutDrop, vaultBigxOutDropDe, vaultBigxInIndex, vaultBigxInPutBlock, vaultBigxInGetBlock, vaultBigxInDrop,
   vaultSetMessageFields, vaultReplaceAttachment, vaultSaveFile, vaultLoadFile, vaultHdFileName,
   vaultDeleteMessage, vaultBlankMessage, vaultFlushAll, vaultPendMaybe, vaultPendIdxInfo
 } from './vault/vault_manager.js';
@@ -572,7 +572,7 @@ window.vaultSetOutgoingStatus = vaultSetOutgoingStatus;
 window.vaultHydrateAttachments = vaultHydrateAttachments;
 window.vaultBigSendBegin = vaultBigSendBegin;   // 3004: freno de bucle de arranque con archivos grandes
 // 3007 (dueño 11-11, «(a)»): archivo grande por internet que sigue donde iba (trozos en el teléfono, ver vault_manager.js)
-window.vaultBigxOutHas = vaultBigxOutHas; window.vaultBigxOutPut = vaultBigxOutPut; window.vaultBigxOutGet = vaultBigxOutGet; window.vaultBigxOutDrop = vaultBigxOutDrop;
+window.vaultBigxOutHas = vaultBigxOutHas; window.vaultBigxOutPut = vaultBigxOutPut; window.vaultBigxOutGet = vaultBigxOutGet; window.vaultBigxOutDrop = vaultBigxOutDrop; window.vaultBigxOutDropDe = vaultBigxOutDropDe;
 window.vaultBigxInIndex = vaultBigxInIndex; window.vaultBigxInPutBlock = vaultBigxInPutBlock; window.vaultBigxInGetBlock = vaultBigxInGetBlock; window.vaultBigxInDrop = vaultBigxInDrop;
 try { vaultBigxInit().catch(function() {}); } catch (e) {}
 window.vaultBigSendEnd = vaultBigSendEnd;
@@ -729,6 +729,7 @@ window.addEventListener('nexo:e2e:key', function(e) {
   var d = (e && e.detail) || {}, cur = _normId(_getCurrentContactId());
   if (d.nexoId && (d.nexoId === cur || isGroupId(cur))) _renderE2EBanner(); // S-7: en un grupo, el aviso de un miembro cuya clave espera
 });
+window.addEventListener('nexo:cerca', function(e) { if (e && e.detail && e.detail.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner(); });
 window.addEventListener('nexo:e2e:held', function(e) {
   var d = (e && e.detail) || {};
   if (d.nexoId && d.nexoId === _normId(_getCurrentContactId())) _renderE2EBanner();

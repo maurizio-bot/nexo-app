@@ -48,3 +48,26 @@ export function hopAckOk(relay, msgId, deviceId) {
   var ackS = relay.ble && relay.ble.ackSystem, pe = ackS && ackS.pendingAcks && ackS.pendingAcks.get(msgId);
   return !!(pe && pe.quiet && relay._sameLink(pe.deviceId, deviceId));
 }
+// F-114 (dueño 23-12): la cola del puente está llena y entra `item`: ¿qué sale? De lo ajeno, primero lo que no es un mensaje (avisos), luego
+// archivos y al final mensajes; de cada clase, lo más viejo. Lo propio (prev '') solo si no queda nada ajeno: entonces no entra lo ajeno.
+export function aTirar(queue, item) {
+  var otros = queue.filter(function(q) { return q !== item && q.prev; });
+  return otros.find(function(q) { return q.kind === 'pkt' && !q.reliable; }) || otros.find(function(q) { return q.kind === 'file'; }) || otros[0] ||
+    (item.prev ? item : queue[0]);
+}
+// Sacar algo de la cola SIN haberlo entregado: se olvida también que se vio. Si no, a quien lo repite se le contestaba «lo guardo yo» (custodia)
+// de algo que ya no está, durante una hora (SEEN_TTL_MS)
+export function tirar(relay, q) {
+  var i = relay.queue.indexOf(q), tipo = q.kind;
+  if (i >= 0) relay.queue.splice(i, 1);
+  if (q.kind === 'pkt') { try { tipo = JSON.parse(q.data).type; } catch (e) {} }
+  relay.seen.delete(tipo + ':' + q.id + ':' + q.dst + ':' + (q.h || ''));
+  relay._drop(q);
+}
+// Con más de `max` en la cola sale uno. false: el que sale es el que acaba de llegar (todo lo demás es propio)
+export function hacerSitio(relay, item, max) {
+  if (relay.queue.length <= max) return true;
+  var sale = aTirar(relay.queue, item);
+  tirar(relay, sale);
+  return sale !== item;
+}

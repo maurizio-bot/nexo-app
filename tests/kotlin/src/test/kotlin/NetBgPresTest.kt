@@ -110,4 +110,18 @@ class NetBgPresTest {
         assertEquals(1, n, "una config que no vale borra la anterior (no sigue con la vieja)")
         NetBgPres.oculta = false
     }
+
+    // F-87 (dueño 23-12): abrir y cerrar varias veces en 30 s = un solo aviso. La app espera a los 30 s para decir «me voy»; el nativo, igual.
+    @Test fun recienOcultaEspera30s() {
+        NetBgPres.keys = object : NetBgPres.Keys { override fun subPub() = "MISUB"; override fun firmar(msg: ByteArray): ByteArray? = ByteArray(64) { 7 } }
+        val k = Base64.getEncoder().encodeToString(presK); val cert = Base64.getEncoder().encodeToString(ByteArray(64))
+        val t0 = System.currentTimeMillis(); var n = 0
+        assertTrue(NetBgPres.config(k, "MISUB", cert, t0 - 1_000L, t0 + 86400000L, t0))
+        NetBgPres.oculta = false; NetBgPres.oculta = true
+        NetBgPres.tick(t0 + 10_000L, false) { n++; true }
+        assertEquals(0, n, "recién oculta: aún no dice que se fue")
+        NetBgPres.tick(t0 + 40_000L, false) { n++; true }
+        assertEquals(1, n, "pasados los 30 s, sí")
+        NetBgPres.oculta = false; NetBgPres.borrar()
+    }
 }

@@ -32,7 +32,7 @@
  *   sigue cifrado de extremo a extremo hasta que la app lo recoge.
  * Relés de prueba: window.NEXO_NET_RELAYS. Relé PROPIO (3151): OWN_RELAYS / window.NEXO_OWN_RELAYS (net_own.js).
  */
-import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
+import { usoPaquete } from '../core/diag/uso_datos.js'; import { oidoFresco, OIDO_NET_MS, FUTURO_MS } from './presence_clock.js';
 import { GwLink, GW_FILE_MAX_B64 } from './gw_link.js';
 import { helperList } from './gw_helpers.js';
 import { isBlocked, blockedIds } from '../ui/bloqueo.js';
@@ -137,18 +137,18 @@ export class NetLink {
       // A segundo plano: la parte nativa sigue desde lo último que vio la app
       // 3099 (S24 3054 14-11 17:48: «Relés listos tras el cambio de red en 3173,6 s»): lo que tarde con la app en segundo plano no es
       // lo que tarda en conectar: la medida del cambio de red se abandona al irse (no entra en la velocidad del diagnóstico)
-      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); try { self._presPublish(0, 'me voy').catch(function() {}); } catch (e) {} }
+      if (document.visibilityState === 'hidden') { self._bgSinceDirty = true; self._hiddenAt = Date.now(); self._netChangeAt = 0; self._bgConfig(); try { self._presMeVoy(); } catch (e) {} }
       if (document.visibilityState === 'visible') {
         // Tras un rato en segundo plano las conexiones pueden haberse caído: reconectar ya (sin esperar la pausa)
         self._retryNow(); // F-17 S5: menos el apartado por no abrir (net_relays.js)
         // 3011: y las que siguen «abiertas» pueden estar muertas sin saberlo (S24 3010: 12 min fuera → todo ✗): comprobarlas
+        var re = self._presVuelve(); // F-87: abierta hace < 30 s: vale lo último, ni aviso ni saludos nuevos
         if (self._hiddenAt && Date.now() - self._hiddenAt >= RELAY_BG_PROBE_MS) self._probeRelays('al volver a la app');
         if (!self._hiddenAt || Date.now() - self._hiddenAt >= ENTRY_MS) self._entry = (self._entry || 0) + 1; // 06-12: entrada nueva (≥ 10 min fuera)
         self._hiddenAt = 0;
-        self._drainPending = true; // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés
-        self._arrBegin(); // puerta de llegadas (dueño 09-12)
+        self._drainPending = true; self._arrBegin(); // 3033: lo que llegó en segundo plano entra al chat ya, sin esperar a los relés; puerta de llegadas (dueño 09-12)
         self._backAt = Date.now(); // 30-11: margen al volver (ver «En línea / desconectado»)
-        self.tick().then(function() { self._helloAll(true); });
+        self.tick().then(function() { self._helloAll(!re); });
       }
     });
     if (pl && typeof pl.addListener === 'function') {
@@ -667,7 +667,7 @@ export class NetLink {
     var c = this._netContacts(true).find(function(x) { return _nid(x.nexoId || x.deviceUUID) === nx; });
     var tp = this.peers.get(nx);
     if (!c || (c.miembro && !this.ble.groups.dejaSalir(content)) || !(this.online() || (tp && tp.torUp))) throw Object.assign(new Error('Sin internet con ' + nx), { code: 'NET_DOWN' });
-    var pair = await this._pair(nx, c.publicKey);
+    usoPaquete(content); var pair = await this._pair(nx, c.publicKey); // F-82: datos móviles por uso
     // Fase 1 (contrato B.4.2/D.2): el MISMO paquete al mismo contacto (un reintento: ventana que venció, vuelta de pendientes, buzón) se
     // republica con el evento YA firmado y cifrado (mismo id): el relé que lo tenía dice «duplicate» y no cuenta otro sobre para su
     // límite, y el otro lo cuenta una vez. No el saludo, ni las partes de llamada, ni por Tor; con otra clave del contacto u otro día, nuevo.

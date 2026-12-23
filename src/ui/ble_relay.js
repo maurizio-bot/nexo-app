@@ -39,7 +39,7 @@ import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } 
 import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
-import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
 import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
@@ -437,22 +437,20 @@ export class BleRelay {
           var old = mine.shift();
           bytes -= old.size || 0;
           console.warn('[JUMP] Cuota de puente de ' + (f === 'prev' ? 'un vecino' : 'un origen') + ' llena: se descarta ' + old.id);
-          self.queue.splice(self.queue.indexOf(old), 1);
-          self._drop(old);
+          tirar(self, old); // F-114
         }
       });
     }
     self.queue.push(item);
-    if (self.queue.length > QUEUE_MAX) self._drop(self.queue.shift());
+    if (!hacerSitio(self, item, QUEUE_MAX)) { item._saved = Promise.resolve(false); return; } // F-114: no cabe: sin custodia, quien lo manda sigue con él
     var bytes = 0;
     self.queue.forEach(function(q) { bytes += q.size || 0; });
     while (bytes > QUEUE_MAX_BYTES) {
-      var old = self.queue.find(function(q) { return q.size; });
+      var old = aTirar(self.queue.filter(function(q) { return q.size; }), item);
       if (!old || old === item) break;
       console.warn('[JUMP] Cola de puente llena: se descarta ' + old.id);
       bytes -= old.size;
-      self.queue.splice(self.queue.indexOf(old), 1);
-      self._drop(old);
+      tirar(self, old);
     }
     item._saved = self._saveQueue(); // 07-12: true cuando la cola con él ya está en disco (de eso depende la custodia)
     self._trySend(item);

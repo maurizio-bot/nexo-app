@@ -5,6 +5,7 @@
 // O1: tras una comparación terminada igual, la siguiente (con el chat ya distinto) compara al instante.
 // O2: con una comparación DE VERDAD en marcha, la nueva no arranca otra (02-12: reenviaba lo mismo dos veces), pero se repite UNA vez
 //     al acabar la que estaba en marcha (dos choques seguidos = una sola repetición).
+// O3 (F-80b, regla 1, dueño 23-12): la repetición de O2 es solo si la persona la pidió (deslizó); la automática no se repite.
 // Uso: node syncocupado.mjs
 globalThis.window = globalThis; globalThis.localStorage = { getItem() {}, setItem() {}, removeItem() {} };
 const { ackSync } = await import('../../src/ui/ble_sync.js');
@@ -47,12 +48,15 @@ r.o1_llega_a_ids = log.some((x) => x.n === '2222222222222222' && x.s === 'i');
 r.o1_sin_repeticion = !(A._syncLaterT && A._syncLaterT.nxb);
 // O2: la 2.ª sigue en marcha (mandó huellas, falta la respuesta): dos pedidas nuevas no arrancan otra; una sola repetición al acabar
 const s2 = A._syncSess().get('nxb|2222222222222222'); if (s2) s2.at = Date.now() - 19300;
+await ronda('5555555555555555', false); await wait(1200); r.o3_sola_no_repite = A.repite === 0;
+if (s2) s2.at = Date.now() - 19300;
+A._syncPullSt = { nxb: { at: Date.now(), rounds: 0, sent: 0 } }; // la persona deslizó (syncPull pide un id de 10 y aquí son de 3)
 await ronda('3333333333333333', false); await ronda('4444444444444444', false);
 r.o2_no_arranca = !log.some((x) => x.n === '3333333333333333' || x.n === '4444444444444444');
 r.o2_repite_antes = A.repite;
 await wait(1500);
 r.o2_repite_despues = A.repite;
-const ok = r.o1_primera_igual && r.o1_segunda_compara && r.o1_llega_a_ids && r.o1_sin_repeticion && r.o2_no_arranca && r.o2_repite_antes === 0 && r.o2_repite_despues === 1;
+const ok = r.o3_sola_no_repite && r.o1_primera_igual && r.o1_segunda_compara && r.o1_llega_a_ids && r.o1_sin_repeticion && r.o2_no_arranca && r.o2_repite_antes === 0 && r.o2_repite_despues === 1;
 r.resultado = ok ? 'OK' : 'FALLO';
 console.log('SYNCOCUPADO ' + JSON.stringify(r));
 process.exit(ok ? 0 : 1);

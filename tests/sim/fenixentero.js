@@ -95,7 +95,15 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   contacts.slice(1).forEach((x) => radio.block(nN, nat[x])); // solo B está cerca, en toda la prueba
   let N = await boot('N', nN);
   await waitFor(() => N.bi.net && N.bi.net.online(), 20000);
-  const si = (x) => Array.from(P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-yes')).find((b) => /^El código coincide$/.test(b.textContent));
+  // SEG-M2: el código solo lo enseña N; el guardián lo escribe en su tarjeta y confirma
+  const cods = {}; N.win.addEventListener('nexo:fenix:recovery', (e) => { const d = e.detail; if (d.state === 'code') cods[d.g + (d.gnet ? ':n' : '')] = d.sas; });
+  const si = (x) => {
+    for (const c of P[x].win.document.querySelectorAll('#nexo-fenix-ask .fenix-req')) {
+      const cod = cods[id(x) + (/:n(\.\d+)?$/.test(c.getAttribute('data-rid')) ? ':n' : '')], i = c.querySelector('input.fenix-codigo'), b = c.querySelector('.fenix-yes');
+      if (cod && i && b) { i.value = cod; i.dispatchEvent(new P[x].win.Event('input', { bubbles: true })); return b.disabled ? null : b; }
+    }
+    return null;
+  };
   let pide = false; N.win.addEventListener('nexo:fenix:recovery', (e) => { if (e.detail.state === 'need_pin') pide = true; });
   N.bi.fenix.startRecovery('Nuevo');
   const dijo = new Set();

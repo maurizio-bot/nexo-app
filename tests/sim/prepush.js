@@ -64,6 +64,8 @@ for (const f of files) if (/audit/i.test(f) || f === 'tamano.js' || f === 'noved
 // rojo rev/cafde09 (20-12, B35): avisar.js lee src/ COMO TEXTO (L1–L3: nadie llama `_resendPendingMessages(` sin `_avisar(`), así que ni el
 // grafo de imports ni el mapa de cobertura la ven y su caché no cambiaba con src/: Z dormido metió dos llamadas directas y la zona salió verde.
 // Las pruebas que leen el árbol como texto van siempre (baratas: < 1 s), con caché atada al árbol entero (claveCache) y exentas del tope.
+// 23-12: 3 de 14 rojos en dos días traían un archivo nuevo fuera de la lista blanca, y 2 eran solo eso
+for (const f of files) if (f === 'nombresweb.js') add(f, 'olvido repetido en el CI (siempre)');
 for (const f of files) if (f === 'avisar.js') add(f, 'lee src/ como texto (siempre)'); // 07-12: tamaño y NOVEDADES tiraron el CI 3235
 const testsChanged = changed.filter((c) => c.startsWith('tests/sim/') && files.includes(path.basename(c)));
 for (const c of testsChanged) add(path.basename(c), 'la prueba misma cambió');
@@ -138,7 +140,9 @@ if (saltadas.length) { console.log('Caché: ' + saltadas.length + ' ya pasaron c
 const prio = (f) => (siempre(f) ? -1 : [...(why.get(f) || [])].some((r) => /función cambiada|nivel superior|la prueba misma/.test(r)) || rojaReciente(f) ? 0 : 1);
 // Exentas del tope (14-12): baratas, la prueba misma, rojas recientes y las que EJECUTAN la función cambiada. NO «nivel superior»
 // (un import arriba del archivo elige a TODAS las que lo cargan: 404 en S8, y por eso el tope cortaba identidad3247 entre ellas)
-const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => /función cambiada|la prueba misma|carga el ayudante/.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
+// --cambio (23-12): en una rama grande «función cambiada» eligió 468 de 767 y el tope de 10 min no cortaba nada; ahí van primero, pero con tope
+const EXENTAS = process.env.ZONA_CAMBIO === '1' ? /la prueba misma|carga el ayudante/ : /función cambiada|la prueba misma|carga el ayudante/;
+const exentaTope = (f) => siempre(f) || rojaReciente(f) || [...(why.get(f) || [])].some((r) => EXENTAS.test(r)); // F1 #27: la roja de un caso nuevo del simulador (ayudante) no la corta el tope
 const dur = (f) => cache.secs[f] || 120;
 sel.sort((a, b) => prio(a) - prio(b) || dur(a) - dur(b));
 console.log('Base: ' + base.slice(0, 10) + ' · archivos cambiados: ' + changed.length + ' (src: ' + srcChanged.length + ')' +
@@ -172,7 +176,7 @@ if (ud.status !== 0) { console.log('✗ prepush: hay nombres sin definir en el c
 const b = spawnSync('bash', [path.join(SIM, 'build.sh'), 'wip'], { cwd: ROOT, stdio: 'inherit' });
 if (b.status !== 0) { console.error('✗ NO COMPILA: no subir.'); process.exit(1); }
 // ci.js con su salida al momento en la pantalla Y en el registro que sobrevive al reinicio (de ahí se retoma)
-const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
+const env = Object.assign({}, process.env, { CI_ONLY: sel.join('|'), CI_ORDEN: sel.join('|'), CI_PARA: process.env.PREPUSH_SIGUE === '1' ? '0' : '1', CI_TOPE_EXENTAS: sel.filter(exentaTope).join('|') }, retoma ? { CI_RESUME: logPath } : {});
 const status = await new Promise((res) => {
   const ch = require('child_process').spawn('node', ['ci.js', 'builds/wip'], { cwd: SIM, env, stdio: ['ignore', 'pipe', 'pipe'] });
   // 11-12: cada resultado entra en la caché al momento (una zona cortada o relanzada con otro código no repite lo ya verde)

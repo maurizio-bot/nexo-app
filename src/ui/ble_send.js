@@ -1,5 +1,5 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
-import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
+import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { isBlocked, isGroupWire } from './bloqueo.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
@@ -115,7 +115,14 @@ export const BLE_SEND_METHODS = {
     this._remapDevice(deviceId, nx, why);
     if (_normMac(this._nexoIdToMac.get(nx) || '') !== nd) this._nexoIdToMac.set(nx, nd); // la última dirección PROBADA manda
     var contacts = _getBLEContacts(), c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nx; });
-    if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; _saveBLEContacts(contacts); }
+    var guarda = false;
+    if (c && _normMac(c.deviceId || '') !== nd) { c.deviceId = deviceId; guarda = true; }
+    // 23-12: el teléfono que tiene SU llave está aquí al lado, por Bluetooth directo: es la prueba de cerca (near_proof.js)
+    // (si aceptaste una clave nueva o recuperó su cuenta, el nativo puede seguir dando por probada la anterior: ahí se verifica a mano)
+    var cerca = !!(c && c.s9 && c.publicKey && !c.pendingKey && !c.pkHearsay && !c.keyAcceptedAt && !c.recoveredAt && c.nearPk !== c.publicKey);
+    if (cerca) { c.nearPk = c.publicKey; c.nearAt = Date.now(); guarda = true; }
+    if (guarda) _saveBLEContacts(contacts);
+    if (cerca) _safeDispatchEvent('nexo:cerca', { nexoId: nx }); // el aviso del chat, si está abierto (main.js)
   },
   // Alguien en esta dirección DICE ser nx (kx, `ni`, rt/rq/rp): con clave suya no se apunta nada; se le pide al nativo que lo pruebe
   // (setLinkIdentity → lp firmado; si contesta bien llega como «probado» y entonces _linkProof). CAMBIOS 2 de la revisora (13-12): también
@@ -403,7 +410,7 @@ export const BLE_SEND_METHODS = {
         // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo
         if (self.miembroDe(uuid) && !self.groups.deGrupo(content, messageId)) { var me84 = new Error('No es contacto: solo le sale lo del grupo'); me84.code = 'PEER_ABSENT'; reject(me84); return; } // i18n-ok: error interno
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)
-        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en ese teléfono de este contacto («No fue él»): el mensaje no sale. Habla con él en persona.')); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
+        if (fxRevHas(uuid) && fxRevoked(uuid, self._resolveDeviceIdForNexoId(uuid, false, 'text'))) { var fe = new Error(t('fx3_send_rev', 'Ya no se confía en el teléfono nuevo de {name}: el mensaje no sale. Habla con {name} en persona.').replace(/\{name\}/g, function() { var cR = _getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(uuid); }); return (cR && cR.name) || String(uuid).toUpperCase(); })); fe.code = 'FENIX_REVOKED'; reject(fe); return; }
         var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(5));
         var msgSeq = (typeof seq === 'number') ? seq : self.getNextSeq();
         // Ronda 2766: a quién va, desde el principio (dn del paquete y para quién se cifra)

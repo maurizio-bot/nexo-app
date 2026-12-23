@@ -272,6 +272,20 @@ export class LanLink {
     this._verify(nx);
   }
 
+  // F-87: ¿por este Wi-Fi se le oye AHORA? Al volver a la app se repite la comprobación cifrada con quien ya la pasó (contesta su app) y se
+  // mira cuándo se le oyó por última vez (el latido nativo: contesta también dormida). Apunta l.vistoAt; no cambia de camino a nadie.
+  confirma() {
+    var self = this;
+    this.links.forEach(function(l, nx) { if (l.up && l.verified && !l.callado) self._verify(nx); });
+    return this.mira();
+  }
+  async mira() {
+    var self = this, pl = _plugin(), st = null;
+    if (pl && typeof pl.lanStatus === 'function') { try { st = await pl.lanStatus(); } catch (e) {} }
+    (st && st.peers || []).forEach(function(p) { var l = self.links.get(_nid(p.nx)); if (l) self._oido(l, p.idle); });
+    return st;
+  }
+  _oido(l, idle) { if (l.up && l.verified && idle >= 0) l.vistoAt = Math.max(l.vistoAt || 0, Date.now() - idle); }
   motivoCorte(nx) { var m = this._motivos && this._motivos.get(_nid(nx)); return m || ''; }
   _onDown(ev) {
     var nx = _nid(ev && ev.nx), l = this.links.get(nx);
@@ -397,6 +411,7 @@ export class LanLink {
       try {
         var r2 = await e2eOpenText(nx, o.c, e2eOuterAd(nx, me, o.id));
         if (r2.proto !== 2 && e1Retired()) throw Object.assign(new Error('protocolo 1 retirado'), { code: 'E1' }); // SEG-4
+        if (l.nonce && r2.text === l.nonce) l.vistoAt = Date.now(); // F-87
         if (l.nonce && r2.text === l.nonce && l.verified && l.rechecking) { l.rechecking = 0; console.log('[WIFI] Wi-Fi con ' + nx + ' comprobado otra vez tras el desfase de cifrado'); }
         else if (l.nonce && r2.text === l.nonce && !l.verified) {
           this._comprobado(nx, l);
@@ -411,7 +426,7 @@ export class LanLink {
   // La conexión es del contacto: ya es un camino
   _comprobado(nx, l) {
     l.rechecking = 0;
-    l.verified = true;
+    l.verified = true; l.vistoAt = Date.now();
     try { var plv = _plugin(); if (plv && typeof plv.lanVerified === 'function') plv.lanVerified({ nx: nx }).catch(function() {}); } catch (e) {} // auditoría 23-11 (T-D2)
     var again = l.routable;
     l.routable = true; l.graceUntil = 0; if (this._motivos) this._motivos.delete(nx); if (this._reint && this._reint.get(nx)) { clearTimeout(this._reint.get(nx).t); this._reint.delete(nx); } // F8 B: vuelve a 5 s
@@ -475,7 +490,7 @@ export class LanLink {
       }
       var p = q[nx];
       if (!p) return;
-      l.rtt = p.rtt; l.idle = p.idle;
+      l.rtt = p.rtt; l.idle = p.idle; self._oido(l, p.idle);
       // F-26 (#28/#36): quien avisó que se duerme conserva la conexión hasta 10 min (LanHub), pero callado > 31 s no es camino: lo suyo se
       // mueve y se le busca por Bluetooth, como cuando se cortaba. Al contestar vuelve al momento, sin reconectar ni comprobarse otra vez
       // (solo si él avisó, y a la segunda vuelta: al despertar ESTE teléfono todos parecen callados un instante)

@@ -112,17 +112,19 @@ const logs = []; const ol = console.log; console.log = (...a) => { logs.push(a.j
     const bi = { localNexoId: NA, groups: null, _isMsgInFlight: () => false, _receivedMessageIds: new Set(), _callRadioHold: () => llamada, sendFile: (nx, i) => { sale.push(i); return Promise.reject(new Error('no cabe')); } };
     const s = new BleAckSystem(bi); s._dispatchStatus = (i, st) => { dado.push(i + ':' + st); }; s._syncLater = () => { dado.push('luego'); };
     window.vaultHydrateAttachments = (l) => Promise.resolve(l.map((m) => Object.assign({}, m, { attachmentPayload: 'QUJD' })));
-    const pon = async (dias, x) => { const i = id(dias); await V.vaultAppendMessage(NC, Object.assign({ msgId: i, content: '', timestamp: Number(i.slice(4, 17)), _own: true, status: 'sent', senderNexoId: NA, attachmentType: 'image', attachmentPayload: 'QUJD', attachmentMeta: {} }, x)); return i; };
-    const sinEl = await pon(6), una = await pon(6, { attachmentMeta: { once: true } }), hecho = await pon(6);
+    const pon = async (horas, x) => { const i = 'msg_' + (Date.now() - horas * 3600000 + (++k) * 1000) + '_' + k.toString(36).padStart(6, '0'); await V.vaultAppendMessage(NC, Object.assign({ msgId: i, content: '', timestamp: Number(i.slice(4, 17)), _own: true, status: 'sent', senderNexoId: NA, attachmentType: 'image', attachmentPayload: 'QUJD', attachmentMeta: {} }, x)); return i; };
+    // F-80b (regla 5, dueño 23-12): un archivo solo se vuelve a ofrecer en sus primeras 24 h; el de 30 h no sale ni se da por entregado
+    const viejo = await pon(30), sinEl = await pon(6), una = await pon(6, { attachmentMeta: { once: true } }), hecho = await pon(6);
     await V.vaultSetMessageFields(NC, sinEl, { attMissing: true }); s._done.set(hecho, Date.now());
-    const seis = []; for (let j = 5; j >= 0; j--) seis.push(await pon(j === 0 ? 1 : 2));
+    const seis = []; for (let j = 5; j >= 0; j--) seis.push(await pon(j === 0 ? 1 : 3));
     const compara = async () => { const l = (await V.vaultLoadMessages(NC)).map((m) => ({ id: m.msgId, ts: m.timestamp, m })); s._syncHasIt(NC, l, DEVB); await sleep(300); };
     llamada = true; const f0 = () => {}; bi._callHeldSync = new Map([[NC, f0]]); await compara(); const respeta = bi._callHeldSync.get(NC) === f0; bi._callHeldSync.clear();
     await compara(); const fn = bi._callHeldSync.get(NC), dl = dado.length; if (fn) fn(DEVB); const vuelve = dado.slice(dl).includes('luego'); llamada = false;
     r.D8_confirmados = [sinEl, una, hecho].map((i) => dado.includes(i + ':delivered')); r.D8_sin_falso = !seis.some((i) => dado.includes(i + ':delivered'));
     await compara(); const v1 = sale.length; await compara(); await compara();
     r.D8_salen = [v1, sale.length, new Set(sale).size]; r.D8_llamada = [respeta, vuelve];
-    r.D8 = r.D8_confirmados.every(Boolean) && r.D8_sin_falso && r.D8_salen.join() === '5,6,6' && respeta && vuelve;
+    r.D8_viejo = !sale.includes(viejo) && !dado.includes(viejo + ':delivered');
+    r.D8 = r.D8_viejo && r.D8_confirmados.every(Boolean) && r.D8_sin_falso && r.D8_salen.join() === '5,6,6' && respeta && vuelve;
   }
   r.resultado = r.vuelta && r.otras && r.D1 && r.D2 && r.D3 && r.D4 && r.D5 && r.D6 && r.D7 && r.D8 ? 'OK' : 'FALLO';
   ol('SYNCDIF ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);

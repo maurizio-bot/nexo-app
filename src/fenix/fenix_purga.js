@@ -13,7 +13,8 @@
  * segmentos re-cifrados quedan escritos (archivo y su copia); mientras, ninguna llave anterior se suelta (fenix_archivo._fxPodar).
  * Se mezcla en Fenix.prototype (fenix.js) como fenix_rec.js.
  */
-import { _plugin, _nid, _isNx, _del, _subtle, _rand, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
+import { _plugin, _nid, _isNx, _del, _subtle, _rand, _hex, _unhex, _b64, _unb64, _utf8, _aad, _sha } from './fenix_util.js';
+import { vaultBigxOutDrop, vaultBigxOutDropDe } from '../vault/vault_big.js';
 import { fxLeer } from './fenix_archivo.js';
 import { fxDirect } from './fenix_regla.js';
 
@@ -69,6 +70,7 @@ export var fenixPurgaMixin = {
   // Soy su dueño: si era guardián, se da por perdido (se le pedirá 'fd' si vuelve a verse) y la llave ROTA ya; sus segmentos, a otro
   async _purgaDueno(nx) {
     var s = this.state, M = this.msgs, changed = false;
+    vaultBigxOutDropDe(nx).catch(function() {}); // F-82: lo que iba a medias para él
     if (M && M.segs) M.segs.forEach(function(g) { if (g.holders && g.holders[nx]) { delete g.holders[nx]; changed = true; } });
     if (changed) await this._saveMsgs();
     if (!s || !s.nodes || !s.nodes[nx] || (this.roto && this.roto.state)) return;
@@ -78,6 +80,23 @@ export var fenixPurgaMixin = {
     console.warn('[FENIX] Borraste a ' + nx + ', guardián del fragmento ' + nd.idx + ': rehago los pedazos con llave nueva');
     await this._resplit(el, 'guardián borrado');
     await this._saveState();
+  },
+
+  // F-82: el id con que se le manda un segmento a un guardián es el MISMO en cada intento hasta entregarlo, y así sigue donde iba (lo ya
+  // sellado está en el teléfono: no se vuelve a cifrar). Con otro contenido (g.bh) o tras entregarlo, uno nuevo: el de antes ya no vale
+  async _idEnvio(nx, g) {
+    var h = g.holders && g.holders[nx];
+    if (h && h.fid && h.fbh === g.bh) return h.fid;
+    if (h && h.fid) vaultBigxOutDrop(h.fid).catch(function() {});
+    var id = 'fxs_' + g.id + '_' + _hex(_rand(2));
+    if (h) { h.fid = id; h.fbh = g.bh; await this._saveMsgs(); }
+    return id;
+  },
+
+  // F-82: un segmento reenviado IGUAL ya no se puede abrir (repetido): solo se confirma si el de ESE envío quedó guardado aquí
+  tieneEnvio(from, fid) {
+    var m = this.store && this.store.segs && this.store.segs[_nid(from)];
+    return !!m && Object.keys(m).some(function(id) { return m[id] && m[id].f === String(fid); });
   },
 
   // P-18: segmentos de mensajes de épocas anteriores → llave vigente. true si ya no queda ninguno pendiente
@@ -295,5 +314,33 @@ export var fenixPurgaMixin = {
     if (entero || now - M.rehacer.at > 30 * 86400000) delete M.rehacer;
     await this._saveMsgs();
     console.log('[FENIX] Respaldo rehecho: ' + n + ' mensaje(s) que habían quedado sin copia' + (entero ? '' : ' (falta un chat que no se pudo leer entero: lo reintento)'));
+  },
+
+  // SEG-M2 (dueño 23-12: solo confirman los guardianes de la lista firmada): con quién iría la copia de ahora. null = no rehacerla todavía:
+  //  - a medio rehacer los pedazos (`redo` espera un PIN): otra copia dejaría los trozos en épocas distintas y ninguna se podría juntar;
+  //  - mi llave de firma aún no se leyó: saldría sin lista. La que ya la lleva no se cambia por una sin ella; si no hay, se esperan 10 min y sale (la cuenta
+  //    se recupera igual; lo que falta es que los contactos cambien la llave solos).
+  // `gs` son solo los nexoId: conocer la llave de un guardián no abre otra época. Una cuenta de antes no tiene `gs`: reparte otra copia una vez
+  _listaCopia() {
+    var s = this.state, e = this.ent, now = Date.now(), nodes = {};
+    Object.keys(s.nodes).forEach(function(nx) { if (!s.nodes[nx].lost) nodes[nx] = s.nodes[nx].idx; });
+    if (s.redo && s.blob) return null;
+    var on = !!(e && typeof e.listo === 'function' && e.on()), firma = on && e.listo();
+    if (firma) this._sinFirma = 0;
+    if (on && !firma && ((s.gs && s.blob) || now - (this._sinFirma = this._sinFirma || now) < 600000)) return null;
+    var gs = firma ? Object.keys(nodes).sort().join() : on ? '' : s.gs; // '' = salió sin lista: en cuanto se lea mi llave, otra
+    return { nodes: nodes, gs: gs, misma: s.gs === gs, firma: firma };
+  },
+  // Un guardián dado por perdido que vuelve: si sin él no se llega a `t` y nadie tiene su trozo, sigue siendo guardián y recibe la copia de ahora
+  // (antes: ni se le pedía borrar ni se le daba nada, y el único guardián se quedaba para siempre con una copia vieja)
+  _vuelven(el) {
+    var s = this.state, self = this, changed = false, vivos = function(f) { return Object.keys(s.nodes).filter(function(g) { return !s.nodes[g].lost && (!f || f(s.nodes[g])); }).length; };
+    el.forEach(function(c) {
+      var nx = _nid(c.nexoId || c.deviceUUID), n = s.nodes[nx];
+      if (!n || !n.lost || n.idx > s.n || vivos() >= (s.t || 1) || vivos(function(x) { return x.idx === n.idx; }) || !(self._devArchivo(nx) || self._readyDevice(nx))) return;
+      n.lost = false; delete n.lostAt; delete n.why; n.ep = -1; n.assignedAt = Date.now(); changed = true;
+      console.log('[FENIX] ' + nx + ' volvió: sigue siendo guardián y le entrego la copia de ahora');
+    });
+    return changed;
   },
 };

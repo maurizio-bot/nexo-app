@@ -21,6 +21,7 @@
  * Lo que esta Fase NO hace (va en C/D/E): reenvío/fan-out por referencia, miniatura en el puntero, stream directo al
  * coincidir, blob-store de terceros. Los textos y el toque FCM (Fase A) siguen igual.
  */
+import { usoNota } from '../core/diag/uso_datos.js';
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
@@ -129,7 +130,7 @@ export function assembleChunks(parts, ptr) {
     if (!p || p.length !== ptr.chunks[i].n) throw Object.assign(new Error('Falta el trozo ' + i), { code: 'BLOB_INCOMPLETE' });
     out.set(p, off); off += p.length;
   }
-  return out;
+  usoNota('archivos', off); return out; // F-82
 }
 // ¿Puede ir por el buzón de archivos? (tope de Fase B; interruptor NEXO_BLOB_MAILBOX=false para apagarlo)
 export function blobMailboxEligible(dataB64, meta) {
@@ -235,7 +236,7 @@ export async function stageBlob(net, dataB64, opts) {
   var publishOne = async function(i) {
     if (chunks[i]) { if (o.onProgress) o.onProgress(i + 1, pieces.length); return; } // 3356: ya subido en un intento anterior
     for (;;) {
-      try { await publishTry(i); lastProgress = Date.now(); return; }
+      try { await publishTry(i); usoNota('archivos', pieces[i].length); lastProgress = Date.now(); return; }
       catch (e) {
         if (!e || e.code !== 'NET_DOWN' || Date.now() - lastProgress >= stallMs) throw e;
         console.log('[BLOB] Trozo ' + i + ' sin guardar; la subida avanzó hace ' + Math.round((Date.now() - lastProgress) / 1000) + ' s: lo reintento en ' + Math.round(retryMs / 1000) + ' s'); // i18n-ok: registro

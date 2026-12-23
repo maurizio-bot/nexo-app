@@ -3,6 +3,7 @@
 // aún no está en un commit) y, en verde, sella la carpeta. El gancho de Bash (gancho_bash.js) NIEGA `git commit` con código si la
 // carpeta no tiene este sello o cambió después. PORQUÉ: el 08-12 la sesión de arreglos 3247 tocó ~100 archivos y probó solo al final
 // (revisión de 2 h): los fallos salieron de uno en uno, 4 vueltas de 2 h y ninguna APK en toda la noche.
+// Uso antes de subir: node tests/sim/zona.js --cambio   (con `git fetch origin NEXOCHAT` hecho)
 // Uso: node tests/sim/zona.js   (en la carpeta del repo o de un worktree; nada que probar = sella igual)
 'use strict';
 const fs = require('fs');
@@ -14,7 +15,11 @@ const ROOT = path.resolve(__dirname, '../..');
 // Sin argumento o con varias, fuera del CI se niega al momento, antes de tocar nada. La revisión completa es el CI de rev/* (subir.js).
 const SOLO = process.argv.slice(2).filter((a) => !a.startsWith('-')).map((a) => path.basename(a));
 const EN_CI = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
-if (!EN_CI && SOLO.length !== 1) { console.log('✗ zona.js completo solo en CI (dueño 21-12). En local, solo la prueba de tu tarea: node tests/sim/zona.js <prueba>.js'); process.exit(1); }
+// --cambio (dueño 23-12): ANTES de subir a rev/*, las pruebas que toca TODO lo de la rama frente a NEXOCHAT (también lo ya commiteado) y las
+// rápidas, con tope de 10 min; lo que quede sin correr, el CI. PORQUÉ: 23-12, 4 rojas en 5 revisiones; dos caían en pruebas de < 1 s
+// (wakeopen, nombresweb) y otra en 3 más (traducciones y vectores): 20-30 min de CI cada una.
+const CAMBIO = process.argv.includes('--cambio');
+if (!EN_CI && SOLO.length !== 1 && !CAMBIO) { console.log('✗ zona.js completo solo en CI (dueño 21-12). En local, solo la prueba de tu tarea: node tests/sim/zona.js <prueba>.js; antes de subir: node tests/sim/zona.js --cambio'); process.exit(1); }
 if (SOLO.length === 1 && !fs.existsSync(path.join(__dirname, SOLO[0]))) { console.log('✗ la prueba ' + SOLO[0] + ' no existe en tests/sim/'); process.exit(1); }
 require('./zona_deps').asegura(ROOT); // «sin deps» (21-12): contenedor nuevo → instala antes, sin rojo falso
 
@@ -30,14 +35,16 @@ const otra = execSync('ps -eo pid=,args=', { encoding: 'utf8' }).split('\n').map
 if (otra) { console.log('✗ Ya corre otra zona (pid ' + otra[0] + '): una a la vez (B20). Espérala con `node tests/sim/espera.js` y vuelve a correr esta.'); process.exit(1); }
 const h0 = HU.huella(ROOT);
 let ok = true;
-if (cambios.length || SOLO.length === 1) {
-  console.log(SOLO.length === 1 ? 'Zona: solo ' + SOLO[0] + ' (' + cambios.length + ' archivo(s) sin commit)' : 'Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
+if (cambios.length || SOLO.length === 1 || CAMBIO) {
+  const base = CAMBIO ? execSync('git merge-base HEAD origin/NEXOCHAT', { cwd: ROOT, encoding: 'utf8' }).trim() : 'HEAD';
+  console.log(CAMBIO ? 'Zona del cambio: ' + base.slice(0, 7) + ' → ahora, tope 10 min' : SOLO.length === 1 ? 'Zona: solo ' + SOLO[0] + ' (' + cambios.length + ' archivo(s) sin commit)' : 'Zona: ' + cambios.length + ' archivo(s) de código sin commit → pruebas de su zona (prepush.js --base HEAD)');
   // TOPE DE 5 MIN (dueño 12-12 20:05: «zona local con tope de 5 min: solo pruebas de los archivos tocados + compileKotlin +
   // compileTestKotlin; el resto lo corre el CI»): pasada la hora ci.js no empieza ninguna prueba más (CI_TOPE_HASTA); van primero las
   // que ejecutan lo cambiado y las rápidas (orden de prepush). Las que quedan sin correr las corre la revisión del CI (rev/*, 12 partes).
-  const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || 5) * 60e3) });
+  const env = Object.assign({}, process.env, { CI_TOPE_HASTA: String(Date.now() + (Number(process.env.ZONA_TOPE_MIN) || (CAMBIO ? 10 : 5)) * 60e3) });
+  if (CAMBIO) { env.PREPUSH_SIGUE = '1'; env.ZONA_CAMBIO = '1'; } // todas las rojas de una vez, no solo la primera
   if (SOLO.length === 1) { env.PREPUSH_SOLO = SOLO[0]; env.PREPUSH_SIN_CACHE = '1'; delete env.CI_TOPE_HASTA; } // la prueba nombrada corre siempre (sin tope)
-  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', 'HEAD'], { cwd: ROOT, stdio: 'inherit', env });
+  const r = spawnSync(process.execPath, [path.join(__dirname, 'prepush.js'), '--base', base], { cwd: ROOT, stdio: 'inherit', env });
   ok = r.status === 0;
 } else console.log('Zona: sin código cambiado desde el último commit.');
 // 15-12 (coordinador 19:19, rojo #3507: NetBg.kt 1001 líneas ya commiteado): las estáticas baratas (tamaño, nombres sin definir) corren

@@ -13,6 +13,7 @@
  * Solo números, en localStorage (`nexo_power`, 14 días). Sale en el resumen diario y en el diagnóstico.
  * Perillas de prueba: window.NEXO_POWER_NOW (reloj), window.NEXO_POWER_SAMPLE_MS.
  */
+import { usoToma, usoLinea } from '../core/diag/uso_datos.js';
 var CC_MAX_MA = 5000, CC_CHECK_PCT = 3; // D2: más de 5 A de media no es un teléfono; el cuadre con el % solo en tramos de ≥ 3 puntos
 var KEY = 'nexo_power', KEEP_DAYS = 14, SAMPLE_MS = 10 * 60 * 1000, MAX_GAP_MS = 12 * 3600 * 1000;
 var _vis = false, _visT = 0, _visAccum = 0, _last = null, _timer = null, _inited = false;
@@ -81,6 +82,7 @@ export function powerLines(key) {
     if (d.nm > 0) dp.push('datos móviles ' + _mb(d.nm)); // i18n-ok: texto para el desarrollador
     if (d.no > 0) dp.push('al cambiar de red u otra ' + _mb(d.no)); // i18n-ok: texto para el desarrollador
     out.push('datos de NEXO (recibidos + enviados): ' + _mb(nt) + ' (' + dp.join(' · ') + ')'); // i18n-ok: texto para el desarrollador
+    var ul = usoLinea(d.mu, d.nm || 0, _mb); if (ul) out.push(ul); // F-82: en qué se van los datos móviles
   }
   return out;
 }
@@ -109,6 +111,7 @@ function _sample() {
     });
     var da = dataAccount(_last, cur);
     if (da && da.bytes > 0) _note(function(d) { if (da.net === 'wifi') d.nw += da.bytes; else if (da.net === 'movil') d.nm += da.bytes; else d.no += da.bytes; });
+    var us = usoToma(); if (Object.keys(us).length) _note(function(d) { d.mu = d.mu || {}; Object.keys(us).forEach(function(k) { d.mu[k] = (d.mu[k] || 0) + us[k]; }); }); // F-82
     _last = cur;
     return a;
   }).catch(function() { return null; });
