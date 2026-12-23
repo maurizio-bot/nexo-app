@@ -27,6 +27,9 @@
 //      --radio=normal|lenta: Bluetooth LE con la velocidad medida en teléfonos (9 KB/s por enlace y 36 por teléfono; lenta, 5 y 20) y 0,3–30 s para
 //      conectar (mediana 4,3); sin ella, el ritmo de siempre del simulador, más rápido. --juntos: cada trío camina junto y la mitad de los
 //      textos va a otro trío de amigos que anda por su lado (bolas de 6 que se conocen al empezar).
+//      --radio=real [--falla=0.6]: calibrada con los diagnósticos del 22 y 23-12 (lo reciente pesa más): cuando conecta tarda ~1 s (p90 2,2;
+//      peor 6), pero una parte de los intentos falla aun estando cerca y se suelta a los 10 s (estado 147). La muestra de fallos es chica, así
+//      que se corre con 0,3, 0,6 y 0,85 y se da el rango. «lista_ble» y «marcado» del resultado son lo que se compara con el teléfono.
 // --lento=K: el reloj de TODO (app, nativo simulado, mundo) va K veces más despacio que el de la máquina. Con 48 teléfonos en un solo proceso la
 //      máquina no da abasto (retraso p95 0,6–1,3 s, hasta 12 s) y los plazos de la app vencen por eso, no por la radio: con K sobra tiempo.
 //      Los segundos y «retraso_maquina_ms» del resultado ya son del reloj lento.
@@ -82,6 +85,12 @@ const ts = () => tsec().toFixed(1).padStart(7) + 's';
 const LOG = [];
 const LOGW = fs.createWriteStream(LOGF);   // a disco según pasa (si la máquina se reinicia, queda lo que hubo)
 function log(name, lvl, msg) { const l = ts() + ' [' + name + '] ' + lvl + ': ' + msg; LOG.push(l); LOGW.write(l + '\n'); }
+// lo mismo que apunta el diagnóstico del teléfono («Bluetooth listo en N s»): con esto se compara el simulador con lo real
+function listaBle() {
+  const v = LOG.map((l) => (l.match(/\[VELOCIDAD\] Bluetooth listo en ([\d.,]+) s/) || [])[1]).filter(Boolean).map((x) => +x.replace(',', '.')).sort((a, b) => a - b);
+  const q = (p) => v.length ? v[Math.min(v.length - 1, Math.floor(p * v.length))] : null;
+  return { veces: v.length, mediana: q(0.5), p90: q(0.9), max: q(1) };
+}
 const sim = (msg) => log('SIM', 'info', msg);
 process.on('unhandledRejection', (e) => log('NODE', 'UNHANDLED', String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ')));
 process.on('uncaughtException', (e) => log('NODE', 'UNCAUGHT', String(e && (e.stack || e.message) || e).split('\n').slice(0, 3).join(' | ')));
@@ -93,10 +102,18 @@ class NoNetWS { constructor(u) { this.url = u; this.readyState = 0; setTimeout((
 // ---------- el mundo ----------
 const W = EDC ? 320 : CAM ? 150 * Math.sqrt(N / 12) : 160, H = W, BT_RANGE = EDC ? 20 : CAM ? 25 : 40, BT_SUELTA = CAM ? 35 : BT_RANGE, AMIGOS = CAM ? 3 : 4;
 const JUNTOS = CAM && argv.includes('--juntos'), BOLA = JUNTOS ? 6 : AMIGOS, RADIO = CAM ? String(flag('radio', '') || '') : '';
-if (RADIO && !/^(normal|lenta)$/.test(RADIO)) throw new Error('--radio=normal|lenta');
+if (RADIO && !/^(normal|lenta|real)$/.test(RADIO)) throw new Error('--radio=normal|lenta|real');
+const FALLA = RADIO === 'real' ? Math.min(0.95, Math.max(0, +flag('falla', 0.6))) : 0;
 const PLACES = { casa: { x: 30, y: 30, r: 24, wifi: 'casa' }, oficina: { x: 130, y: 130, r: 24, wifi: 'oficina' }, plaza: { x: 130, y: 30, r: 15 }, parque: { x: 30, y: 130, r: 15 }, centro: { x: 80, y: 80, r: 12 } };
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 if (RADIO) { const RD5 = rng(5); base.aire = RADIO === 'lenta' ? { enlace: 5, tel: 20 } : { enlace: 9, tel: 36 }; base.dialMs = () => Math.round(Math.min(30000, Math.max(300, 4300 * Math.exp(0.8 * Math.sqrt(-2 * Math.log(1 - RD5())) * Math.cos(2 * Math.PI * RD5()))))); }
+const MARCADO = { intentos: 0, fallidos: 0 };
+if (RADIO === 'real') {
+  const RD6 = rng(6), normal = () => Math.sqrt(-2 * Math.log(1 - RD6())) * Math.cos(2 * Math.PI * RD6());
+  base.dialMs = () => Math.round(Math.min(6000, Math.max(200, 850 * Math.exp(0.7 * normal()))));   // + la puesta en marcha de la app ≈ 1 s
+  base.connectErrMs = 10000;
+  base.dialFail = () => { MARCADO.intentos++; const f = RD6() < FALLA; if (f) MARCADO.fallidos++; return f; };
+}
 let RELAYS = [], relays = [];
 const ESCENAS = [[60, 60], [260, 70], [160, 250]];   // tres escenarios, fuera del alcance uno de otro
 const radio = new Radio();
@@ -1101,7 +1118,7 @@ let FINAL_OPEN_T = 0;
   out.lento = LENTO;
   fs.writeFileSync(path.join(__dirname, 'ciudad_entero.json'), JSON.stringify(out));
   const corto = (o) => { const x = Object.assign({}, o.estadisticas); ['temporizadores', 'por_telefono'].forEach((k) => delete x[k]); return x; };
-  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, juntos: JUNTOS, radio: RADIO || 'simulador', n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
+  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, juntos: JUNTOS, radio: RADIO || 'simulador', falla: FALLA, marcado: MARCADO, lista_ble: listaBle(), n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
   await new Promise((r) => process.stdout.write('CIUDAD ' + JSON.stringify(out) + '\n', r));
   phones.forEach((p) => { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} });
   await Promise.all(relays.map((r) => r.stop()));

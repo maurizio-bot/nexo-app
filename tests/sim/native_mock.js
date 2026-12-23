@@ -324,7 +324,7 @@ class NativePhone {
       return;
     }
     if (peer) { peer.stats.connectsIn = (peer.stats.connectsIn || 0) + 1; } // 3024: cuántas veces intentan conectar con este teléfono
-    if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails) { // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
+    if (!peer || peer.offline || self.offline || !self.radio.inRange(self, peer) || peer.opts.connectFails || (self.opts.dialFail && self.opts.dialFail())) { // dialFail (F-98): también falla estando cerca, como en los diagnósticos (estado 147 a los 10 s) // 3024: opts.connectFails = se ve al escanear pero nunca conecta (lejísimos)
       if (viejo) { setTimeout(() => { c.resolve({ connected: false, deviceId: raw, error: 'Connection error 133' }); }, 200); return; }
       // Como Android con connectGatt directo a quien no contesta: el intento se queda en el aire (hasta que la máquina lo corta a los
       // T_CONNECT); opts.connectErrMs = el sistema lo da por fallido antes (133)
