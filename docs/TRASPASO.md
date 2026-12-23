@@ -1,7 +1,7 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
 ## S = A en TANDAS (S-23dic-j, en marcha 23-12 09:21 UTC)
 - PUBLICADA: APK 3716 (F-86 + F-84 + D-22)
-- EN CI: rev/90c5bd3 (run 51296528567) = F-87 + SEG-O + SEG-P + F-93, rama claude/tren-f87-op. Verde → la publica coordinación; las cuatro filas, a hecha. Rojo → tuyo
+- EN CI: rev/ba73883 (run 51302336359; antes 90c5bd3, 4 rojas de F-87 arregladas) = F-87 + SEG-O + SEG-P + F-93, rama claude/tren-f87-op. Verde → la publica coordinación; las cuatro filas, a hecha. Rojo → tuyo
 - SIGUIENTE: SEG-M2 parte 1, claude/segm2-escribe (worktree aparte): programada, dos lecturas en frío arregladas, pantallas aprobadas; falta ver fenix3, juntar NEXOCHAT, NOVEDADES y rev/*. Detalle solo en nexo-private
 - ORDEN: SEG-M2 (1, 2, 3) → F-88 → F-85 paso 2 → F-32; F-31b y resto de F-92 al final. F-88 y F-85 paso 2 necesitan los números del teléfono del dueño
 - Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. nexo-private: add_repo. Cola: worktree. El CI rojo se arregla en otro worktree
