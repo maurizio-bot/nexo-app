@@ -1,5 +1,5 @@
 import { rxClave } from '../core/id_autor.js';
-import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxConfirma } from './rx_disco.js'; // S-29, F-73
+import { rxApunta, rxTrasGuardar, rxMarca, rxTandaCaja, rxTandaFin, rxTandaEspera, rxTandaListo, rxConfirma } from './rx_disco.js'; // S-29, F-73
 import { lateTs } from '../core/late_ts.js'; // F-11a
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _hasNativeMethod, _normId, _msgIdOk, _isBLEContact, _isProtocolShaped, _normMac, _getContactByDeviceId, _getContactByUUID, _getBLEContacts, _saveBLEContacts, _vaultGetOrCreateContact, _chatKind, _vaultAppendMessage, _messagePreview, _safeDispatchEvent } from './ble_helpers.js';
@@ -504,8 +504,15 @@ export const BLE_RECEIVE_METHODS = {
         // alguien conectado que no es contacto (el paquete «b2» suelto de un saludo que el reensamblado del nativo había mutilado) seguía
         // de largo: lo agregaba como contacto SIN clave —saltándose la bandeja— y lo mostraba como mensaje. Y con el contacto ya creado
         // sin clave, la solicitud de cerca no se la ponía: nada de lo que se escribían salía («Sin clave pública… queda pendiente»).
-        if (!isControl && senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId)) {
+        // F-84: con la lista de grupos sin leer no se sabe si es de un miembro: lo de un grupo espera abajo, en disco, y vuelve a pasar por aquí al leerla
+        var sinLista = !!(messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function'), ajeno = !!senderUUID && !_isBLEContact(senderUUID) && _normId(senderUUID) !== _normId(self.localNexoId);
+        if (!isControl && ajeno && !(sinLista && pideGrupos(content))) {
           var snx = _normId(senderUUID);
+          if (sinLista && data.e2eSenderKey && String(content).indexOf('"nexo_act"') >= 0) { // un aviso 1 a 1: si es de un miembro, no abre una solicitud (soloAviso)
+            if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; }));
+            self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
+            return;
+          }
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
           var adm = messageId && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
@@ -536,15 +543,20 @@ export const BLE_RECEIVE_METHODS = {
         }
         // 07-12 (pérdida de datos): con la lista de grupos aún sin leer (groups.js), un sobre de grupo no se puede validar ni guardar en su
         // grupo (antes se descartaba o rehacía el grupo de cero): se atiende al leerla, sin ✓✓ todavía (si tarda, quien lo manda reintenta)
-        if (!isControl && messageId && self.groups && self.groups.loaded === false && typeof self.groups.whenLoaded === 'function' && pideGrupos(content)) { // F-23b: también las acciones de grupo
+        if (!isControl && sinLista && pideGrupos(content)) { // F-23b: también las acciones de grupo
           // Ya se abrió (su clave se gastó: el mismo paquete no se puede abrir otra vez), así que solo en memoria se perdía si la app moría antes de
           // leer la lista, sobre todo lo que el nativo ya confirmó. Queda en disco (keepLate, como los largos) y entonces sale su ✓✓.
           if (data.e2eOk === true && typeof self.groups.keepLate === 'function') {
-            rxApunta(self, messageId, self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId,
-              m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }), senderUUID);
+            var enDisco = self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId, k: data.e2eSenderKey || '',
+              m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }, ajeno);
+            // F-84: de quien no es contacto aún no se sabe si es un miembro con SU clave: en disco, pero sin ✓✓ hasta comprobarlo con la lista
+            if (ajeno) { rxTandaListo(self, messageId, true); rxTandaEspera(self, enDisco); }
+            else {
+            rxApunta(self, messageId, enDisco, senderUUID);
             // el puntero de una foto o archivo: en disco, pero su ✓✓ sale cuando esté bajado (_blobComplete)
             var envG = parseGroupEnvelope(content), ackG = data.viaRelay ? data.relayOrigin : null;
             if (!envG || !blobPointerIn(envG.c)) rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
+            }
           } else if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; })); // el nativo lo conserva hasta atenderlo
           self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
           return;

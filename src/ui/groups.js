@@ -16,7 +16,7 @@
  * desatasco (resync.js) la reenvía desde ahí. Sin copia, ese mensaje de grupo se perdía para él.
  */
 import { vaultDeleteMessage, vaultPatchMessage } from '../vault/vault_manager.js';
-import { _failStatus } from './ble_helpers.js';
+import { _failStatus, _isBLEContact } from './ble_helpers.js';
 import { rxTrasGuardar } from './rx_disco.js'; import { rxClave } from '../core/id_autor.js'; // S-29
 import { t } from './i18n.js';
 import { groupSobreMethods } from './group_sobre.js'; // 06-12: un sobre por mensaje de grupo por internet (docs/PRESENCIA_RELES.md condición 7)
@@ -128,12 +128,14 @@ export class Groups {
   }
   // Guarda en disco un sobre (texto largo ya descifrado) ANTES de confirmarlo → promesa de true si quedó guardado
   // SEG-M5b: con su autor («nx…|id», rxClave): dos autores con el mismo id no se pisan (lo guardado por una versión de antes, solo con el id, se atiende igual)
-  keepLate(mid, entry) {
+  // k: la clave que lo abrió (F-84): lo de quien no es contacto se comprueba con ella al leer la lista. unaVez: lo que ya espera con ese id no se pisa
+  keepLate(mid, entry, unaVez) {
     var pl = _plugin(), id = mid && rxClave((entry.m && entry.m.fr) || entry.s, mid);
     if (!id || !pl || typeof pl.saveToFile !== 'function') return Promise.resolve(false);
     // F-23b: lleno, no se guarda (sin ✓✓: quien lo manda lo reenvía); antes echaba al más viejo, que ya estaba confirmado
     var self = this, van = this._lateVan || (this._lateVan = new Set()), hay = new Set(_lateIds().concat(Array.from(van)));
     if (!hay.has(id) && hay.size >= LATE_MAX) { console.warn('[GROUP] Sobre ' + id + ': ya esperan ' + LATE_MAX + ', no se guarda ni se confirma'); return Promise.resolve(false); } // i18n-ok: registro
+    if (unaVez && hay.has(id)) return Promise.resolve(!van.has(id));
     van.add(id);
     return Promise.resolve(pl.saveToFile({ filename: _lateFile(id), content: JSON.stringify(entry) })).then(function() {
       van.delete(id);
@@ -144,12 +146,15 @@ export class Groups {
   }
   // Lo atendido deja de esperar en disco cuando lo suyo ya está en el chat (S-29); si no, queda para el próximo arranque
   _lateFin(id, de) {
-    var pl = _plugin(), mid = String(id).replace(/^[^|]*\|/, ''), bi = this.ble && this.ble.ackSystem && this.ble.ackSystem.ble;
+    var self = this, mid = String(id).replace(/^[^|]*\|/, ''), bi = this.ble && this.ble.ackSystem && this.ble.ackSystem.ble;
     setTimeout(function() { rxTrasGuardar(bi, mid, function(ok) {
-      if (!ok) return;
-      _lateSet(_lateIds().filter(function(x) { return x !== id; }));
-      if (pl && typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});
+      if (ok) self._lateQuita(id);
     }, de); }, 3000);
+  }
+  _lateQuita(id) {
+    var pl = _plugin();
+    _lateSet(_lateIds().filter(function(x) { return x !== id; }));
+    if (pl && typeof pl.deleteFile === 'function') Promise.resolve(pl.deleteFile({ filename: _lateFile(id) })).catch(function() {});
   }
   // Al leer la lista: los guardados a la espera (de esta sesión ya están en _later: solo se borran; de antes de reiniciar: se atienden)
   _lateReplay(done) {
@@ -159,11 +164,15 @@ export class Groups {
     _lateIds().forEach(function(id) {
       var mid = String(id).replace(/^[^|]*\|/, '');
       Promise.resolve(pl.loadFromFile({ filename: _lateFile(id) })).then(function(r) {
-        var lateDe = ''; try { var le = JSON.parse(r.content); lateDe = (le.m && le.m.fr) || le.s || ''; } catch (x) {}
-        if (done.indexOf(id) < 0 && r && r.exists && r.content && ack && typeof ack._dispatchChunkedMessageComplete === 'function') {
-          try { var e = JSON.parse(r.content); console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, mid, null, true); } catch (x) {}
-        }
-        self._lateFin(id, lateDe);
+        var e = null; try { e = JSON.parse(r.content); } catch (x) {}
+        var lateDe = (e && ((e.m && e.m.fr) || e.s)) || '', ya = done.indexOf(id) >= 0;
+        var va = function() { try { console.log('[GROUP] Sobre ' + id + ' guardado a la espera: se atiende'); ack._dispatchChunkedMessageComplete(e.s, e.t, e.m || {}, e.d || null, mid, null, true); } catch (x) {} }; // i18n-ok: registro
+        if (!e || !ack || typeof ack._dispatchChunkedMessageComplete !== 'function' || typeof ack._deNoContacto !== 'function') { self._lateFin(id, lateDe); return; }
+        // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
+        var nx = _nid(lateDe), contacto = _isBLEContact(nx);
+        if (contacto) { if (!ya) va(); self._lateFin(id, lateDe); return; }
+        Promise.resolve(ya ? (typeof self.admite === 'function' && self.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va))
+          .then(function(si) { if (si === true) self._lateFin(id, lateDe); else self._lateQuita(id); });
       }, function() {}); // no se pudo leer: queda para el próximo arranque
     });
   }

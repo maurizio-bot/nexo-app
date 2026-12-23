@@ -202,11 +202,7 @@ export var groupClavesMethods = {
     try { o = JSON.parse(content); } catch (e) { return false; }
     if (!o || !(o.type === 'nexo_grp' || (o.type === 'nexo_act' && ACT_GRUPO[o.act] === 1)) || typeof o.g !== 'string') return false;
     if (!sobre && (typeof key !== 'string' || !PK_RE.test(key))) return false; // sin cifrar
-    var self = this;
-    if (!this.loaded) { // sin la lista no se sabe: un mensaje lo hace esperar ble_receive (y vuelve a pasar por aquí); una acción, aquí
-      if (o.type === 'nexo_grp') return true;
-      return new Promise(function(res) { self.whenLoaded(null, function() { res(self.admite(nexoId, content, key, sobre)); }); });
-    }
+    if (!this.loaded) return false; // sin la lista no se sabe: quien llama espera a leerla (ble_receive, _deNoContacto) y vuelve a preguntar
     var g = this.get(o.g);
     if (!g || g.left || g.kicked || g.inv || !this._isMember(g, nx)) return false;
     if (sobre) return true; // dentro del sobre del grupo: su firma ya se comprobó (group_sobre.js)
