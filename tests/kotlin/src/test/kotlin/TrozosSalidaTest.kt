@@ -107,4 +107,37 @@ class TrozosSalidaTest {
         assertFalse(s.putBt("../x", cab("../x"), d, t)); assertFalse(NetOutbox.valid("msg_1", A, "")); assertTrue(NetOutbox.valid("msg_1", A, "", true))
         assertEquals(240, TrozosSalida.tamPara(20)); assertEquals(360, TrozosSalida.tamPara(244))
     }
+    // ---- lectura en frío ----
+    private fun hid(i: Int) = String.format("%064x", i + 1)
+    private fun ev(i: Int) = """{"id":"${hid(i)}","pubkey":"${"b".repeat(64)}","created_at":1700000000,"kind":1064,"tags":[],"content":"${"QUJD".repeat(50)}","sig":"${"c".repeat(128)}"}"""
+    private fun item(p: String, conEv: Boolean = false, ck: Int = 0) = NetOutbox.Item("msg_foto", A, p, t).also { it.bt = true; it.stub = ck; if (conEv) it.chunks = NetOutbox.chunksOf(listOf(ev(1), ev(2)))!! }
+    @Test fun siSePierdeSuFirmada_laEsperaCrece() {
+        mete("msg_foto"); out.seed("m1", A); firma = false; out.pump(); entrega(); val n = trozos.size
+        for (i in 0 until 60) { t += 10_000; out.pump(); entrega() }
+        assertTrue(trozos.size - n in 2..8, "en 10 min: ${trozos.size - n} preguntas"); assertEquals(1, bg.outbox.size())
+    }
+    @Test fun entroSoloPorBluetoothYLuegoTraeInternet_noSalePorNingunHueco() {
+        mete("msg_foto"); assertTrue("msg_foto" !in bg.outbox.chunkFiles(), "no se dice que tiene trozos de internet")
+        bg.outboxSet(listOf(item("{}", ck = 2)), "", ""); assertTrue(bg.outbox.get("msg_foto")!!.bt, "«ya los tienes» sin tenerlos: se queda el de Bluetooth")
+        bg.outboxSet(listOf(item("{}", conEv = true)), "", ""); val x = bg.outbox.get("msg_foto")!!
+        assertEquals(2, x.chunks.size); assertTrue(x.bt && !x.soloBt)
+    }
+    @Test fun losTrozosDeInternetSeGuardanAunqueYaEstuvieraPorBluetooth() {
+        val g = HashMap<String, String?>(); val b2 = NetBg({ _, _, _, _, _, _ -> }, { }, onBlob = { id, j -> g[id] = j }).also { it.outbox.spool = BigSpool(disco) }
+        assertTrue(b2.outbox.spool!!.putBt("msg_foto", cab("msg_foto"), d, t)); b2.outboxSet(listOf(item("")), "", ""); b2.outboxSet(listOf(item("{}", conEv = true)), "", "")
+        assertNotNull(g["msg_foto"]); b2.outboxDrop("msg_foto"); assertTrue(g.containsKey("msg_foto") && g["msg_foto"] == null)
+        b2.outboxSet(listOf(item("")), "", ""); g.clear(); b2.outboxDrop("msg_foto"); assertTrue(g.containsKey("msg_foto"), "también se borra el que solo iba por Bluetooth")
+    }
+    @Test fun sinLosTrozosDeInternetEnDisco_sigueElBluetooth() {
+        mete("msg_foto"); bg.outboxSet(listOf(item("{}", conEv = true)), "", "")
+        val o2 = NetOutbox().also { it.spool = BigSpool(disco) }; assertEquals(1, o2.load(bg.outbox.toJson(), t) { null }); assertTrue(o2.get("msg_foto")!!.soloBt); assertTrue(o2.due(t).isEmpty())
+    }
+    @Test fun trasRendirseConLosReles_laAppPuedeDarlosOtraVez() {
+        mete("msg_foto"); bg.outboxSet(listOf(item("{}", conEv = true)), "", ""); assertTrue(bg.outbox.quedaBt("msg_foto")); assertTrue("msg_foto" !in bg.outbox.chunkFiles())
+        bg.outboxSet(listOf(item("{}", conEv = true)), "", ""); assertFalse(bg.outbox.get("msg_foto")!!.soloBt)
+    }
+    @Test fun porUnEnlaceQueVolvioSinComprobarNoSaleNada() {
+        listos.add("lan:$A"); mete("msg_foto"); out.seed("lan:$A", A); out.seed("m1", A); assertEquals(1, out.pump()); val l = aire.last().first; val otro = if (l == "m1") "lan:$A" else "m1"
+        out.claim(l, A); val n = trozos.size; out.heard(otro, """{"v":2,"t":"ba","m":"msg_foto","r":"0","n":${trozos[0].getInt("n")}}"""); assertEquals(n, trozos.size)
+    }
 }

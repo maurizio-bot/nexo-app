@@ -4,8 +4,8 @@
 //  1) A dormida, B a la vista: foto de 60 KB idéntica y texto de 20 000 letras, ✓✓ en el nativo, una sola copia al abrir A.
 //  2) A CERRADA y B dormida: la foto llega y B avisa; al mirar B el teléfono está en el chat.
 //  3) Se corta a la mitad y vuelve: sigue y llega entera.
-// Cada parte va en su proceso (--parte=t dormida, --parte=c cerrada, --parte=m cortada). Sin relés (nadie tiene internet).
-// Uso: node bandejabtfoto.js <dir_build> --parte=t|c|m
+// Cada parte va en su proceso (--parte=t dormida, --parte=c cerrada, --parte=m cortada, --parte=p se pierde la ✓✓). Sin relés (nadie tiene internet).
+// Uso: node bandejabtfoto.js <dir_build> --parte=t|c|m|p
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -72,7 +72,7 @@ async function sendFile(p, name, bytes, seed) {
   const r = { prueba: 'bandejabtfoto', parte, build: path.basename(buildDir) };
   const fin = () => {
     r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
-    r.fallan = Object.keys(r).filter((k) => /^[tcm]_/.test(k) && (r[k] === null || r[k] === false));
+    r.fallan = Object.keys(r).filter((k) => /^[tcmp]_/.test(k) && (r[k] === null || r[k] === false));
     if (r.errores.length) r.fallan.push('errores');
     if (r.error) r.fallan.push('error');
     r.resultado = r.fallan.length ? 'FALLO' : 'OK';
@@ -140,6 +140,21 @@ async function sendFile(p, name, bytes, seed) {
     r.m_suelta_s = await waitFor(() => !enBandeja(idOf(m3)), 40000);
     nA.setFrozen(false); A.setActive(true);
     await waitFor(async () => dado(await own(esFile('tres.jpg'))), 90000);
+  }
+  if (parte === 'p') {
+    // ===== 4) B lo tiene pero su ✓✓ se pierde: el primer trozo repetido la vuelve a sacar =====
+    radio.block(nA, nB); await waitFor(() => !linked(A, idB), 90000);
+    const f4 = await sendFile(A, 'cuatro.jpg', 30000, 3); await waitFor(() => own(esFile('cuatro.jpg')), 10000); await sleep(2500);
+    const id4 = idOf(await own(esFile('cuatro.jpg')));
+    A.setActive(false); r.p_bandeja_s = await waitFor(() => enBandeja(id4), 15000); await sleep(1500);
+    nA.setFrozen(true);
+    const oye = nA._outboxHeard.bind(nA); let desde = 0, perdidas = 0; // las que llegan en los 6 s desde la primera se pierden
+    nA._outboxHeard = (mac, json) => { if (json.indexOf(id4) >= 0 && /"type":"(ack|acks|read_receipt)"/.test(json)) { desde = desde || Date.now(); if (Date.now() - desde < 6000) { perdidas++; return undefined; } } return oye(mac, json); };
+    radio.unblock(nA, nB);
+    r.p_llega_s = await waitFor(async () => (await got(f4)) === 1, 150000);
+    r.p_se_perdio = (await waitFor(() => perdidas > 0, 20000)) !== null && enBandeja(id4);
+    r.p_la_repite_s = await waitFor(() => !enBandeja(id4), 45000);
+    r.p_una_copia = (await got(f4)) === 1;
   }
   if (parte === 'c') {
     // ===== 2) A cerrada, B dormida =====
