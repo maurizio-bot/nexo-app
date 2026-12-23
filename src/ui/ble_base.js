@@ -145,8 +145,9 @@ export function linkStatsLines(st, nameOf) {
     var s1 = function(ms) { return (Math.round(ms / 100) / 10) + ' s'; };
     var rd = (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; });
     var rc = st.reconn || {}, cut = st.cuts || {}, dup = st.dupS || {}, fr = st.frozen || {};
-    var sc = st.scan && typeof st.scan === 'object' && (st.scan.porHora > 0 || st.scan.negados > 0) ? st.scan : null;
-    if (!rd.length && !Object.keys(rc).length && !Object.keys(cut).length && !Object.keys(dup).length && !Object.keys(fr).length && !sc) return out;
+    var sc = st.scan && typeof st.scan === 'object' && (st.scan.porHora > 0 || st.scan.negados > 0) ? st.scan : null, sr = st.sinRed && typeof st.sinRed === 'object' ? st.sinRed : {};
+    var sd = Object.keys(sr).filter(function(d) { return /^\d{4}-\d\d-\d\d$/.test(d) && Array.isArray(sr[d]); }).sort().reverse().slice(0, 7);
+    if (!rd.length && !Object.keys(rc).length && !Object.keys(cut).length && !Object.keys(dup).length && !Object.keys(fr).length && !sc && !sd.length) return out;
     out.push('  medido por el nativo' + (st.since ? ' desde ' + hh(st.since) : '') + ':'); // i18n-ok: texto para el desarrollador
     if (rd.length) {
       var so = rd.slice().sort(function(a, b) { return a - b; });
@@ -165,6 +166,7 @@ export function linkStatsLines(st, nameOf) {
         (sc.negados ? ' · esperaron su turno ' + sc.negados + (sc.ultimoNo ? ' (último: ' + sc.ultimoNo + ')' : '') : '') + (sc.bloqueo ? ' · bloqueado: ' + sc.bloqueo : '') + // i18n-ok
         (sc.piden ? ' · piden ahora: ' + String(sc.piden).toLowerCase() : '') + (sc.xfer ? ' · con transferencia' : '')); // i18n-ok: texto para el desarrollador
     }
+    if (sd.length) out.push('  buscando contactos sin internet (app oculta o cerrada): ' + sd.map(function(d) { return d.slice(5) + ' ' + (sr[d][0] | 0) + ' escaneos en ' + (sr[d][1] | 0) + ' min'; }).join(' · ')); // i18n-ok: F-BTSINRED-c
     var fk = Object.keys(fr);
     if (fk.length) out.push('  congelados ahora: ' + fk.slice(0, 8).map(function(x) { return nm(x) + ' ×' + fr[x]; }).join(', ')); // i18n-ok
   } catch (e) {}
@@ -183,7 +185,7 @@ export function linkStatsCompact(st) {
   var cuts = {}; Object.keys(st.cuts || {}).slice(0, 12).forEach(function(k) { cuts[k] = st.cuts[k]; });
   return { since: Number(st.since) || 0, readyMs: (st.readyMs || []).map(Number).filter(function(x) { return x >= 0; }).slice(-60),
     reconn: pick(st.reconn, 12), cuts: cuts, dupS: pick(st.dupS, 12), frozen: pick(st.frozen, 12),
-    scan: st.scan && typeof st.scan === 'object' ? { en30: st.scan.en30 | 0, max30: st.scan.max30 | 0, porHora: st.scan.porHora | 0, negados: st.scan.negados | 0 } : undefined };
+    scan: st.scan && typeof st.scan === 'object' ? { en30: st.scan.en30 | 0, max30: st.scan.max30 | 0, porHora: st.scan.porHora | 0, negados: st.scan.negados | 0 } : undefined, sinRed: st.sinRed && typeof st.sinRed === 'object' ? st.sinRed : undefined };
 }
 
 // Gancho de pruebas

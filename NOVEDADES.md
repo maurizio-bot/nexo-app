@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Con la app abierta y un Wi-Fi que no da internet, la app busca sola por Bluetooth a tus contactos y se conecta cuando están cerca, aunque no tengas nada por enviar.
+- Si te quedas sin internet, el teléfono busca por Bluetooth a tus contactos y se conecta cuando están cerca también con la app oculta o cerrada, aunque no tengas nada por enviar.
 </es-419>
 <it-IT>
-- Con l'app aperta e un Wi-Fi che non dà internet, l'app cerca da sola i tuoi contatti via Bluetooth e si connette quando sono vicini, anche se non hai nulla da inviare.
+- Se resti senza internet, il telefono cerca i tuoi contatti via Bluetooth e si connette quando sono vicini anche con l'app nascosta o chiusa, pure se non hai nulla da inviare.
 </it-IT>
 <en-US>
-- With the app open and a Wi-Fi that has no internet, the app looks for your contacts over Bluetooth by itself and connects when they are near, even if you have nothing to send.
+- If you run out of internet, the phone looks for your contacts over Bluetooth and connects when they are near, also with the app hidden or closed and even if you have nothing to send.
 </en-US>
 <pt-BR>
-- Com o app aberto e um Wi-Fi sem internet, o app procura sozinho seus contatos por Bluetooth e se conecta quando estão perto, mesmo que você não tenha nada para enviar.
+- Se você ficar sem internet, o telefone procura seus contatos por Bluetooth e se conecta quando estão perto também com o app oculto ou fechado, mesmo que não tenha nada para enviar.
 </pt-BR>
 <fr-FR>
-- Avec l'app ouverte et un Wi-Fi sans internet, l'app cherche seule vos contacts en Bluetooth et se connecte quand ils sont proches, même si vous n'avez rien à envoyer.
+- Sans internet, le téléphone cherche vos contacts en Bluetooth et se connecte quand ils sont proches, même avec l'app masquée ou fermée et même si vous n'avez rien à envoyer.
 </fr-FR>
 <!-- /APK -->
 

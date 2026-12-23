@@ -210,7 +210,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
 
     // ---- 3280: el servicio sin la app también ABRE enlaces para lo pendiente de la bandeja ----
     private val links: SinAppLinks = SinAppLinks(ctx, handler, object : SinAppLinks.Host {
-        override fun ready(link: String, nx: String) { abiertos.add(link); outBle.seed(link, nx); try { outBle.pump() } catch (e: Throwable) { } }
+        override fun ready(link: String, nx: String) { abiertos.add(link); outBle.abierto(link, nx); try { outBle.pump() } catch (e: Throwable) { } }
         override fun bytes(link: String, value: ByteArray) {
             if (stopped) return
             outDial.good(SinAppLinks.macOf(link)) // M4c: por ese enlace llega algo: vuelve el ritmo normal
@@ -279,7 +279,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
     private val llenoDicho = HashSet<String>() // P3: para no repetir el registro
     private fun dialStep() {
         val want = outBle.wanting()
-        if (want.isEmpty()) { outDial.scanDue(want); OutboxWake.cancel(ctx); return }
+        if (want.isEmpty()) { SinRedMedida.nota(ctx, false, false); outDial.scanDue(want); OutboxWake.cancel(ctx); return }
         val adapter = try { (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter } catch (e: Throwable) { null } ?: return
         if (!adapter.isEnabled) return
         val urgent = outBle.urgent(want)
@@ -304,7 +304,9 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         val now = System.currentTimeMillis()
         val scanNow = now >= scanUntil && outDial.scanDue(pedir - cerca, urgent, cerca.isNotEmpty())
         OutboxWake.set(ctx, outDial.wakeInMs(if (pedir.isEmpty()) want else pedir - cerca, urgent, cerca.isNotEmpty())) // con el teléfono dormido del todo el repaso no corre solo: que lo despierte la alarma
-        if (!scanNow || !canScan()) return
+        val escanea = scanNow && canScan()
+        SinRedMedida.nota(ctx, cerca.isNotEmpty(), escanea)
+        if (!escanea) return
         try {
             // M1c paso B (06-12): ya no arranca su propio escaneo: lo PIDE al único escáner del proceso (entra en el que haya en marcha o lo
             // arranca el plan a su hora, dentro del cupo de Android de todo el proceso) y escucha sus resultados
@@ -334,7 +336,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
                 pending = outBle.pending()
                 if (pending) outBle.pump()
                 dialStep() // sin nadie a quien buscar: cierra la racha y quita el despertador
-                links.closeIdle { nx -> val o = NetBgHome.peek()?.outbox; o?.hasFor(nx) == true || (o != null && nx in o.nearNxs() && !sobra(nx)) }
+                links.closeIdle { nx -> val o = NetBgHome.peek()?.outbox; o?.hasFor(nx) == true || (o != null && nx in o.nearNxs() && outBle.enlacesDe(nx).isNotEmpty() && !sobra(nx)) }
             } catch (e: Throwable) { }
             handler.postDelayed(this, if (pending) 10_000L else 30_000L)
         }

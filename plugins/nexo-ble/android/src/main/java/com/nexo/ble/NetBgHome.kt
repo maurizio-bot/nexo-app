@@ -177,18 +177,16 @@ object NetBgHome {
         val t = netType(caps)
         salida.nota(t, caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
         bg.setNet(t)
-        if (t == "wifi" || t == "eth" || t == "none") sinRedAviso(ctx)
+        sinRedAviso(ctx)
     }
-    // F-BTSINRED-c: al quedarse sin internet, un repaso de la búsqueda por Bluetooth (con internet no hay a quién buscar y el repaso estaba
-    // parado). El Wi-Fi sin salida cuenta pasado su margen; si el teléfono se duerme antes, lo hace la alarma de vigilancia (~15 min).
-    @Volatile private var avisado = false; @Volatile private var esperando = false
+    // F-BTSINRED-c: al quedarse sin internet, un repaso de la búsqueda por Bluetooth (NetChange.Aviso). Si el teléfono se duerme antes de
+    // cumplirse el margen del Wi-Fi sin salida, lo hace la alarma de vigilancia (~15 min).
+    private val aviso = NetChange.Aviso()
     private fun sinRedAviso(ctx: Context) {
-        val sin = salida.sinInternet(android.os.SystemClock.elapsedRealtime())
-        if (sin) { if (!avisado) { avisado = true; OutboxWake.fired(ctx) }; return }
-        avisado = false
-        if (esperando) return
-        esperando = true
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ esperando = false; if (salida.sinInternet(android.os.SystemClock.elapsedRealtime()) && !avisado) { avisado = true; OutboxWake.fired(ctx) } }, NetChange.MARGEN_MS + 500L)
+        when (aviso.toca(salida.sinInternet(android.os.SystemClock.elapsedRealtime()), salida.enDuda())) {
+            NetChange.Aviso.YA -> aviso.dado(OutboxWake.fired(ctx))
+            NetChange.Aviso.ESPERA -> android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ aviso.vencio(); sinRedAviso(ctx) }, NetChange.MARGEN_MS + 500L)
+        }
     }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {

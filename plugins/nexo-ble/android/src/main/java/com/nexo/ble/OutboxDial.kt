@@ -137,7 +137,7 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
     @Synchronized fun wakeInMs(want: Set<String>, urgent: Boolean, cerca: Boolean = false): Long {
         val a = pendWake(want, urgent)
         if (!cerca) return a
-        val b = if (!cercaOn) WAKE_MIN_MS else (cercaAt - now()).coerceIn(WAKE_MIN_MS, WAKE_MAX_MS)
+        val b = if (!cercaOn) WAKE_MIN_MS else (cercaAt - now()).coerceIn(WAKE_MIN_MS, SCAN_MS + CALM_TAIL_MS) // hasta el siguiente, sin despertar antes de hora
         return if (a < 0) b else minOf(a, b)
     }
     private fun pendWake(want: Set<String>, urgent: Boolean): Long {
@@ -166,4 +166,31 @@ class OutboxDial(private val now: () -> Long = { System.currentTimeMillis() }) {
         }
         return out
     }
+}
+
+/**
+ * F-BTSINRED-c: cuánto gasta de verdad buscar contactos sin internet, para el diagnóstico: por día, escaneos pedidos y rato activo (ms). Se
+ * guardan 7 días como texto («2026-12-23:33:5400000;…»): solo números. Puro (JVM: SinAppDialTest); lo guarda SinRedMedida.
+ */
+class SinRedCuenta(texto: String?) {
+    private val dias = java.util.TreeMap<String, LongArray>()
+    private var ultimo = 0L // último repaso con la búsqueda activa (0 = parada)
+    init {
+        texto?.split(';')?.forEach { x -> val p = x.split(':'); val n = p.getOrNull(1)?.toLongOrNull(); val ms = p.getOrNull(2)?.toLongOrNull(); if (p.size == 3 && DIA.matches(p[0]) && n != null && ms != null) dias[p[0]] = longArrayOf(n, ms) }
+    }
+    /** Un repaso. t = reloj que no salta (elapsedRealtime). Devuelve si hay que guardar (un escaneo, o acaba de parar). */
+    @Synchronized fun paso(dia: String, t: Long, activa: Boolean, escaneo: Boolean): Boolean {
+        val antes = ultimo
+        ultimo = if (activa) t else 0L
+        if (!activa && antes == 0L) return false
+        val d = dias.getOrPut(dia) { longArrayOf(0L, 0L) }
+        if (antes > 0L) d[1] += (t - antes).coerceIn(0L, HUECO_MS)
+        if (activa && escaneo) d[0]++
+        while (dias.size > 7) dias.remove(dias.firstKey())
+        return !activa || escaneo
+    }
+    @Synchronized fun texto(): String = dias.entries.joinToString(";") { "${it.key}:${it.value[0]}:${it.value[1]}" }
+    /** día → [escaneos, minutos activos] */
+    @Synchronized fun porDia(): Map<String, List<Long>> = dias.mapValues { listOf(it.value[0], it.value[1] / 60_000L) }
+    companion object { private val DIA = Regex("^\\d{4}-\\d{2}-\\d{2}$"); const val HUECO_MS = 1_800_000L } // más de 30 min sin repasar: el proceso no estaba
 }

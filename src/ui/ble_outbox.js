@@ -27,6 +27,7 @@ import { ridKey, ridEpochSeconds } from './ble_rid.js';
 import { _hydrateAttachments } from './ble_helpers.js';
 import { _showToast } from './ble_helpers.js';
 import { t } from './i18n.js';
+import { isBlocked } from './bloqueo.js';
 import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
 import { outboxLargo, outboxBtPut } from './ble_outbox_bt.js'; // F-70
 import { PTR_ONE_MAX } from './ble_ack_shared.js';
@@ -467,8 +468,9 @@ export const BLE_OUTBOX_METHODS = {
       var sig = items.map(function(x) { return x.id; }).join(',');
       var seekL = Object.keys(seek).sort(), ssig = seekL.join(',');
       // F-BTSINRED-c (dueño 21-12): todos mis contactos con clave: sin internet el teléfono los busca también con la app oculta o cerrada,
-      // aunque no haya nada pendiente (si hay internet o no, lo mira él). La firma lleva sus claves de código: si una cambia, se vuelve a dar
-      var nearL = Object.keys(netNx).sort().slice(0, OUT_NEAR_MAX), nsig = nearL.map(function(nx) { return nx + ':' + pubs[nx] + ':' + (rk2s[nx] || ''); }).join(',');
+      // aunque no haya nada pendiente (si hay internet o no, lo mira él). La firma lleva sus claves de código: si una cambia, se vuelve a dar.
+      // Sin bloqueados. La primera vez de cada sesión se da aunque esté vacía: el teléfono guarda la de la sesión anterior
+      var nearL = Object.keys(netNx).filter(function(nx) { return !isBlocked(nx); }).sort().slice(0, OUT_NEAR_MAX), nsig = nearL.map(function(nx) { return nx + ':' + pubs[nx] + ':' + (rk2s[nx] || ''); }).join(',');
       // 3269: los enlaces Bluetooth LISTOS de esos contactos (ya identificados por la app): por ellos también sale lo pendiente
       var links = [], want = {};
       items.forEach(function(x) { want[x.nx] = 1; });
@@ -481,7 +483,7 @@ export const BLE_OUTBOX_METHODS = {
         });
       } catch (e) {}
       var lsig = links.map(function(l) { return l.mac; }).sort().join(',');
-      if (sig === (self._outboxSig || '') && lsig === (self._outboxLinks || '') && ssig === (self._outboxSeekSig || '') && nsig === (self._outboxNearSig || '')) return items.length;
+      if (sig === (self._outboxSig || '') && lsig === (self._outboxLinks || '') && ssig === (self._outboxSeekSig || '') && nsig === self._outboxNearSig) return items.length;
       seekL.forEach(function(nx) { want[nx] = 1; }); // sus claves de código también: el nativo lo reconoce en el aire
       // 3279: la clave de los códigos rotativos de cada contacto con algo pendiente. El nativo busca a ese contacto escaneando y lo que
       // ve en el aire es su código de los 15 min, no su NEXO ID: con esta clave (la misma con la que la app lo reconoce, sale de su clave

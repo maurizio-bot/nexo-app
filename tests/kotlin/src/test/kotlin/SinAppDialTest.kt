@@ -8,6 +8,7 @@ import com.nexo.ble.OutboxDial
 import com.nexo.ble.OutboxRid
 import com.nexo.ble.RidToken
 import com.nexo.ble.SinAppCore
+import com.nexo.ble.SinRedCuenta
 import org.json.JSONObject
 import kotlin.test.*
 
@@ -187,6 +188,21 @@ class SinAppDialTest {
         assertTrue(out.wanting().isEmpty(), "contacto borrado: ya no")
     }
 
+    // quien copie del aire el código de un contacto no puede hacer que se le deje de buscar: el enlace pasa el reto
+    @Test fun elEnlaceAbiertoPorCercaniaPasaElReto() {
+        val mandado = ArrayList<String>()
+        val bg = NetBg({ _, _, _, _, _, _ -> }, { }); bg.outbox.sinRed = { true }
+        val out = OutboxBle({ ME }, { bg }, { ByteArray(32) { 7 } }, object : OutboxBle.Link {
+            override fun ready(mac: String) = true
+            override fun send(mac: String, json: String): Boolean { mandado.add(JSONObject(json).optString("type")); return true }
+            override fun log(msg: String) {}
+        })
+        bg.outbox.setNear(listOf(A)); bg.outboxSet(emptyList(), "", "", mapOf(A to ridA), 900)
+        out.abierto("aa01", A)
+        assertEquals(listOf("oc"), mandado, "se le pide que demuestre quién es")
+        assertEquals(setOf(A), out.wanting(), "sin demostrarlo se le sigue buscando"); assertTrue(out.enlacesDe(A).isEmpty())
+    }
+
     @Test fun laBusquedaSinInternetEsCada30sDiezVecesYLuegoCada5MinSinParar() {
         var t = 1_000_000L; val d = OutboxDial { t }; val nadie = emptySet<String>()
         assertEquals(-1L, d.wakeInMs(nadie, false, false)); assertEquals(OutboxDial.WAKE_MIN_MS, d.wakeInMs(nadie, false, true))
@@ -205,6 +221,15 @@ class SinAppDialTest {
         assertTrue(n <= 26, "pendiente + sin internet: $n la primera hora")
         // tope de enlaces por cercanía
         assertTrue(e.pick(setOf(A), mapOf(A to ("aa01" to t)), LinkConf.CAP_NEAR, LinkConf.CAP_NEAR) { false }.isEmpty())
+    }
+
+    @Test fun seCuentaCuantoGastaBuscarSinInternetPorDia() {
+        val h = "2026-12-22"; val m = "2026-12-23"
+        val c = SinRedCuenta("basura;$h:5:600000;x:1:2")
+        assertFalse(c.paso(m, 1_000L, false, false), "parada: nada que contar")
+        assertTrue(c.paso(m, 10_000L, true, true)); assertFalse(c.paso(m, 70_000L, true, false)); assertTrue(c.paso(m, 130_000L, true, true))
+        assertTrue(c.paso(m, 190_000L, false, false), "para: se guarda el rato")
+        assertEquals(mapOf(h to listOf(5L, 10L), m to listOf(2L, 3L)), SinRedCuenta(c.texto()).porDia(), "y sobrevive a que muera el proceso")
     }
 
     @Test fun loAnunciadoSaleDeLosDatosDeFabricanteSoloSiEsDeNexoYBienFormado() {

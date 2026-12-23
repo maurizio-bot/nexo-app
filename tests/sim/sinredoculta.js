@@ -7,6 +7,7 @@
 // O4: el otro vuelve a estar cerca: enlace abierto sin tocar el teléfono y sin nada que enviar; con enlace deja de buscar.
 // O5: el otro se aleja y vuelve la red: deja de buscar.
 // O6: Wi-Fi conectado sin salida = sin red también aquí (lo decide el nativo).
+// O7: los bloqueados y los borrados no se buscan.
 // Imprime también las búsquedas de la primera hora y de la siguiente (gasto de batería).
 // Uso: node sinredoculta.js <build>
 'use strict';
@@ -102,6 +103,15 @@ async function pareja(A, B, radio, cerrada) {
   r.ok = r.S0_contactos && r.S0_entregado && r.O1_enlace_perdido && r.O1_bandeja_vacia && r.O1_con_red === 0 && r.O2_empieza && r.O2_en_3min >= 5 && r.O2_en_3min <= 7 &&
     r.O3_en_12min_tras_35min >= 2 && r.O3_en_12min_tras_35min <= 3 && r.vueltas_1a_hora <= 24 && r.vueltas_2a_hora >= 9 && r.vueltas_2a_hora <= 13 && r.O4_conectan_solos && r.O4_enlazados_no_buscan === 0 && r.O4_siguen_enlazados &&
     r.O5_enlace_perdido && r.O5_busca_otra_vez && r.O5_con_red === 0 && r.O6_sin_salida_busca && r.O6_no_antes_de_12s;
+  if (cerrada) return r;
+
+  // O7: lo que B da a su teléfono al ocultarse: A; bloqueado, ya no; y sin contactos en una sesión nueva, la lista vacía (no la de antes)
+  const near = () => ((B.native.outbox || {}).near || []).join(',');
+  B.ocultar(); r.O7_contacto = await hasta(() => near() === nxA, 5000);
+  B.win.__nexoBlock.set(nxA, true); B.ocultar(); r.O7_bloqueado_no = await hasta(() => near() === '', 5000);
+  B.win.__nexoBlock.set(nxA, false); B.ocultar(); await hasta(() => near() === nxA, 5000);
+  B.bi._outboxNearSig = undefined; B.bi.removeContact(nxA, 'prueba'); B.ocultar(); r.O7_borrado_no = await hasta(() => near() === '', 5000);
+  r.ok = r.ok && r.O7_contacto && r.O7_bloqueado_no && r.O7_borrado_no;
   return r;
 }
 

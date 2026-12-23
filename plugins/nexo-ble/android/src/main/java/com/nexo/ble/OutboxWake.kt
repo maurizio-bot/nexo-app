@@ -89,3 +89,18 @@ internal object OutboxWake {
         return true
     }
 }
+
+/** F-BTSINRED-c: la medida de SinRedCuenta, guardada en el teléfono (se borra con la cuenta: AccountMove.WIPE_PREFS). */
+internal object SinRedMedida {
+    private var c: SinRedCuenta? = null
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("nexo_prefs", Context.MODE_PRIVATE)
+    @Synchronized private fun cuenta(ctx: Context) = c ?: SinRedCuenta(prefs(ctx).getString("sinred", null)).also { c = it }
+    fun nota(ctx: Context, activa: Boolean, escaneo: Boolean) {
+        try {
+            val dia = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+            val m = cuenta(ctx)
+            if (m.paso(dia, SystemClock.elapsedRealtime(), activa, escaneo)) prefs(ctx).edit().putString("sinred", m.texto()).apply()
+        } catch (e: Throwable) { }
+    }
+    fun porDia(ctx: Context): Map<String, List<Long>> = try { cuenta(ctx).porDia() } catch (e: Throwable) { emptyMap() }
+}

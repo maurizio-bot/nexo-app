@@ -396,7 +396,7 @@ class NetOutbox {
     }
 
     // ---------- en disco (el texto que se cifra en reposo) ----------
-    @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridTodas() as Map<*, *>)).put("ep", ridEpochS).put("near", JSONArray(near))
+    @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridTodas())).put("ep", ridEpochS).put("near", JSONArray(near))
         .put("items", JSONArray(items.values.map { x ->
             JSONObject().put("id", x.id).put("nx", x.nx).put("p", x.p).put("at", x.addedAt).put("wk", x.wake).put("mf", x.mine).put("ok", x.okAt).also { o ->
                 // 3281: de un archivo, aquí solo qué trozos tiene y cuáles están ya subidos (los trozos en sí se guardan aparte: chunkFiles)

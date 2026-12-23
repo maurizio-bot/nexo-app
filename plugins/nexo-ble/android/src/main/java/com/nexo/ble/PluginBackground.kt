@@ -546,13 +546,13 @@ internal fun NexoBlePlugin.outboxKick() {
 // filtrado, lo único que Android entrega con la pantalla apagada) y conecta él. El plan (cuándo, a quién, tope) es OutboxDial (JVM).
 internal fun NexoBlePlugin.outboxDialStep() {
     // dueño 06-12: con la app a la vista busca ella (su calendario); al volver a ocultarse, la bandeja empieza racha nueva (otros 30 min de calma)
-    if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); outDial.restart(); appCtx?.let { OutboxWake.cancel(it) }; return }
+    if (!(appInBackground || closedMode)) { linkTrayWants(emptySet()); appCtx?.let { SinRedMedida.nota(it, false, false) }; outDial.restart(); appCtx?.let { OutboxWake.cancel(it) }; return }
     val want = outBle().wanting()
     // paso 3: con la app oculta la bandeja es un deseo más de la máquina del enlace (ella llama, con su memoria y su tope)
     val cerca = outBle().cerca(want) // F-BTSINRED-c: solo por estar sin internet (nada suyo pendiente)
     linkTrayWants(want, cerca)
     linkTick() // este repaso lo despierta la alarma con el teléfono dormido: que la máquina mire también sus plazos (su despertador no corre dormido)
-    if (want.isEmpty()) { outDial.scanDue(want); appCtx?.let { OutboxWake.cancel(it) }; return }
+    if (want.isEmpty()) { appCtx?.let { SinRedMedida.nota(it, false, false) }; outDial.scanDue(want); appCtx?.let { OutboxWake.cancel(it) }; return }
     val ctx = appCtx ?: return
     // 3280: ¿corre prisa? (algo sin otro camino: ningún relé lo aceptó). Entonces ritmo normal y despertador para el próximo escaneo
     val urgent = outBle().urgent(want)
@@ -563,6 +563,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
     val now = System.currentTimeMillis()
     val scanNow = now >= outScanUntil && outDial.scanDue(want - cerca, urgent, cerca.isNotEmpty())
     OutboxWake.set(ctx, outDial.wakeInMs(want - cerca, urgent, cerca.isNotEmpty())) // con el teléfono dormido del todo este repaso no corre solo: que lo despierte la alarma
+    SinRedMedida.nota(ctx, cerca.isNotEmpty(), scanNow)
     if (!scanNow) return
     // M1c paso B (06-12): la bandeja ya no arranca su escaneo: lo PIDE al único escáner del proceso (si la app o la búsqueda rápida ya
     // escanean, entra en ese; si no cabe en el cupo de Android, lo arranca el plan solo a su hora). Lo visto llega por el mismo callback
@@ -578,7 +579,7 @@ internal fun NexoBlePlugin.outboxDialStep() {
 // El enlace de cliente quedó listo (MTU y notificaciones): si lo abrió la bandeja, es de ese contacto y lo suyo sale ya
 internal fun NexoBlePlugin.outboxDialed(macNorm: String) {
     val nx = outDialNx.remove(macNorm) ?: return
-    try { outBle().seed(macNorm, nx); mainHandler.post { try { outBle().pump() } catch (e: Throwable) { } } } catch (e: Throwable) { }
+    try { outBle().abierto(macNorm, nx); mainHandler.post { try { outBle().pump() } catch (e: Throwable) { } } } catch (e: Throwable) { }
 }
 
 // Lo que llega por un enlace Bluetooth con la app dormida o cerrada (PluginRx): de quién es el enlace, ✓✓ de lo de la bandeja y a escribir

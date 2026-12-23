@@ -193,6 +193,16 @@ class OutboxBle(
      * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
      */
     @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac) /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
+    /**
+     * El enlace que abrió el teléfono quedó listo. Con algo pendiente para él, como siempre (seed). F-BTSINRED-c: si se le buscaba solo por
+     * estar sin internet, su código en el aire no basta: pasa el reto (quien lo copiara dejaría de hacer buscar al de verdad).
+     */
+    @Synchronized fun abierto(mac: String, nx: String) {
+        val n = nx.trim().lowercase()
+        if (n !in cerca(setOf(n))) { seed(mac, n); return }
+        claim(mac, n)
+        if (linkNx[mac] == n && link.ready(mac)) challenge(mac, n, now())
+    }
     /** El enlace se cerró. */
     @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */

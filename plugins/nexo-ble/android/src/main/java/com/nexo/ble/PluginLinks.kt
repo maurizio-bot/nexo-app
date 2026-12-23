@@ -276,6 +276,8 @@ internal fun NexoBlePlugin.getLinkStatsImpl(call: PluginCall) {
         for ((k, v) in ScanHub.shared.stats(System.currentTimeMillis())) if (v is Map<*, *>) { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), b); sc.put(k, m) } else sc.put(k, v)
         o.put("scan", sc)
     } catch (e: Throwable) { }
+    // F-BTSINRED-c: día → [escaneos, minutos] buscando contactos sin internet con la app oculta o cerrada
+    try { appCtx?.let { c -> val m = JSObject(); for ((d, v) in SinRedMedida.porDia(c)) m.put(d, JSArray(v)); o.put("sinRed", m) } } catch (e: Throwable) { }
     call.resolve(o)
 }
 
