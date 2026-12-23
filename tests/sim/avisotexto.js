@@ -129,7 +129,8 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
   const cerrar = async () => { B.win.close(); nB.destroyActivity(); await sleep(1500); };
   const abrir = async () => { vis.B = 'visible'; nB.setAppActive(true); nB.load(); B = await boot('B', nB); };
   const largo = (a) => (a + ': ' + 'esto es un mensaje largo que no cabe en el aviso, '.repeat(9)).trim(), corto80 = (t) => t.slice(0, 80);
-  await enGrupo('hola grupo'); r.G0_s = await waitFor(async () => (await copiasEn(gid, 'hola grupo')) > 0, 30000); await closeChat(A); await sleep(2500);
+  await enGrupo('hola grupo'); r.G0_s = await waitFor(async () => (await copiasEn(gid, 'hola grupo')) > 0, 30000); await closeChat(A);
+  B.win.bleInterface.groups.acceptInvite(gid); r.G0_acepta = await waitFor(async () => !B.win.bleInterface.groups.isInvited(gid) && (await msgsOf(A, gid)).some((m) => !m._own), 30000); await sleep(2500); // sin aceptar, un grupo no avisa
   const Y = ['¿quién lleva el pan? 🥖', 'yo llevo el vino', 'sorpresa para Ana'], Z = [largo('uno'), largo('dos')];
   const bien = (x, quiere) => x[0] === quiere && x[1] === 1;
   congelar();

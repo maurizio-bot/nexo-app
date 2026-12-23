@@ -39,14 +39,14 @@ object AvisoDescifra {
 
     /**
      * D-8b: el texto de un mensaje de grupo (sobre `nexo_grp` de groups.js). [grupo] = el id que va por fuera, sin cifrar: solo vale si dentro
-     * dice el mismo. [grupos] = nexo_groups.json. Las mismas comprobaciones que la app al recibir (_receive, gsWriteOk): sigo en el grupo y
+     * dice el mismo. [grupos] = nexo_groups.json. Las mismas comprobaciones que la app al recibir (_receive, gsWriteOk): sigo en el grupo (y acepté entrar) y
      * quien lo manda es miembro y puede escribir. Lo interno (gs, gj, gl, pedir o traer un estado), null.
      */
     fun deGrupo(t: String, grupo: String, from: String, grupos: String?): String? {
         val e = JSONObject(t); val c = e.opt("c") as? String ?: return null
         if (e.optString("type") != "nexo_grp" || e.optString("g").lowercase() != grupo || e.has("s") || e.has("q") || e.has("nk")) return null
         val g = JSONObject(grupos ?: return null).optJSONObject("groups")?.optJSONObject(grupo) ?: return null
-        if (si(g, "left") || si(g, "kicked") || si(g, "pend")) return null
+        if (si(g, "left") || si(g, "kicked") || si(g, "pend") || si(g, "inv")) return null
         val s = g.optJSONObject("s")
         if (!tiene((s ?: g).optJSONArray(if (s != null) "m" else "members"), from) || (s != null && si(s, "ow") && !tiene(s.optJSONArray("ad"), from))) return null
         val i = if (c.trimStart().startsWith("{")) try { JSONObject(c) } catch (x: Exception) { null } else null

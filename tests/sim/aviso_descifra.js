@@ -26,7 +26,7 @@ function visible(t) {
 // D-8b (deGrupo): el sobre de un mensaje de grupo, si dentro dice el mismo grupo y quien lo manda es miembro y puede escribir
 function deGrupo(t, grupo, from, grupos) {
   let e, g; try { e = JSON.parse(t); g = (JSON.parse(grupos).groups || {})[grupo]; } catch (x) { return null; }
-  if (!e || e.type !== 'nexo_grp' || typeof e.c !== 'string' || String(e.g).toLowerCase() !== grupo || e.s || e.q || e.nk || !g || g.left || g.kicked || g.pend) return null;
+  if (!e || e.type !== 'nexo_grp' || typeof e.c !== 'string' || String(e.g).toLowerCase() !== grupo || e.s || e.q || e.nk || !g || g.left || g.kicked || g.pend || g.inv) return null;
   const m = ((g.s ? g.s.m : g.members) || []).map((x) => String(x).toLowerCase());
   if (!m.includes(from) || (g.s && g.s.ow && !(g.s.ad || []).includes(from))) return null;
   let i = null; try { i = JSON.parse(e.c); } catch (x) {}

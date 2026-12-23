@@ -51,7 +51,7 @@ const dec = (t, f, packed, id) => t.run((m) => m.ratchetDecryptText(f.nx, packed
   // D-8b: mensajes de grupo. grupo = el id que va por fuera (sin cifrar); grupos = nexo_groups.json de B
   const st = (o) => ({ s: Object.assign({ m: [A.nx, B.nx], ad: [B.nx], ow: 0 }, o) });
   const grupos = JSON.stringify({ groups: { graaaaaaa1: { name: 'Familia', members: [A.nx, B.nx] }, graaaaaaa2: { name: 'Sin A', members: [B.nx, 'nxcccccccc'] }, graaaaaaa3: Object.assign({ name: 'Solo admins', members: [A.nx, B.nx] }, st({ ow: 1 })),
-    graaaaaaa4: Object.assign({ name: 'A es admin', members: [A.nx, B.nx] }, st({ ow: 1, ad: [A.nx] })), graaaaaaa5: Object.assign({ name: 'A ya no está', members: [A.nx, B.nx] }, st({ m: [B.nx] })), graaaaaaa6: { name: 'Salí', members: [A.nx, B.nx], left: true } } });
+    graaaaaaa4: Object.assign({ name: 'A es admin', members: [A.nx, B.nx] }, st({ ow: 1, ad: [A.nx] })), graaaaaaa5: Object.assign({ name: 'A ya no está', members: [A.nx, B.nx] }, st({ m: [B.nx] })), graaaaaaa6: { name: 'Salí', members: [A.nx, B.nx], left: true }, graaaaaaa7: { name: 'Sin aceptar', members: [A.nx, B.nx], inv: 1 } } });
   const gr = async (nombre, dentro, fuera, c, texto, x) => { const id = 'g' + casos.length; caso(nombre, e1, id, await enc(A, B, JSON.stringify(Object.assign({ type: 'nexo_grp', g: dentro, n: 'F', m: [A.nx, B.nx], i: 'gm1', c }, x)), id), texto); casos[casos.length - 1].grupo = fuera; };
   const tx = JSON.stringify({ type: 'nexo_txt', t: '¿quién lleva el pan?' });
   await gr('grupo: texto de un miembro', 'graaaaaaa1', 'graaaaaaa1', tx, '¿quién lleva el pan?');
@@ -64,6 +64,7 @@ const dec = (t, f, packed, id) => t.run((m) => m.ratchetDecryptText(f.nx, packed
   await gr('grupo: solo administradores, y lo es', 'graaaaaaa4', 'graaaaaaa4', tx, '¿quién lleva el pan?');
   await gr('grupo: el estado firmado ya no lo tiene', 'graaaaaaa5', 'graaaaaaa5', tx, null);
   await gr('grupo del que salí', 'graaaaaaa6', 'graaaaaaa6', tx, null);
+  await gr('grupo que aún no acepté', 'graaaaaaa7', 'graaaaaaa7', tx, null);
   await gr('grupo: aviso interno', 'graaaaaaa1', 'graaaaaaa1', JSON.stringify({ type: 'nexo_txt', t: 'Se unió', gj: 1 }), null);
   await gr('grupo: trae un cambio de estado', 'graaaaaaa1', 'graaaaaaa1', tx, null, { s: [{}] });
   await gr('grupo: una foto', 'graaaaaaa1', 'graaaaaaa1', JSON.stringify({ type: 'attachment', attachment: {} }), null);
