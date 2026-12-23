@@ -181,7 +181,9 @@ export var fenixOprfMixin = {
       // (B va dentro de lo firmado: n = azar.huella(B))
       if (!(await self._ctlOk(p, from)) || _nid(p.o) !== from || String(p.n || '').split('.')[1] !== fxOprfHuella(B)) return no('no');
       // un KeyMint que no aplica el límite en una llave recién creada no lo hará en la siguiente: no se crea otra cada minuto
-      from = p.pg ? from + '_p' : from; // SEG-M2: la pregunta personal, con su llave aparte
+      if (String(p.n).split('.')[2] === 'pg') { // SEG-M2: la pregunta personal, con sus llaves (la marca va en n, que va firmada)
+        return self._pgAltaChip(from, B).then(function(z) { return self._ctl(deviceId, { type: 'fr', n: p.n, x: z.x, kid: z.kid }); }, function(e) { console.warn('[FENIX] Pregunta personal: sin alta en el chip (' + (e && e.message) + ')'); return no('no'); });
+      }
       if (c[from] && c[from].sinLim && Date.now() - c[from].sinLim < SIN_LIM_MS) return no('no');
       try {
         var k = await pl.fxOprfLlave({ alias: self._opAlias(from), usos: FX_OPRF_USOS });

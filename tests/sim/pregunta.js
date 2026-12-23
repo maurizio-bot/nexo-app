@@ -112,7 +112,7 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
   const pedida = () => ev.some((d) => d.state === 'need_pregunta' && d.q === '¿Qué rompí en casa de Lola?');
   await waitFor(() => hecha() || (pedida() && fx.recovery && Object.keys(fx.recovery.pgQ || {}).length === 2), 60000); await sleep(4000);
   r.P4_sin_contestar_no_entregan = !hecha() && dieron() === 'B' && pedida();
-  const cuenta = (x) => ((json(nat[x], 'nexo_fenix_oprf.json') || {})[idA + '_p'] || {}).n || 0;
+  const cuenta = (x) => ((json(nat[x], 'nexo_fenix_oprf.json') || {})[idA + '_n'] || {}).n || 0;
   if (fx.recoveryPregunta && !hecha()) {
     r.mala = await fx.recoveryPregunta('la lámpara');
     const m = ev.filter((d) => d.state === 'pregunta_mal')[0]; await sleep(1500);
@@ -121,7 +121,7 @@ const json = (nat, f) => { try { return JSON.parse(nat.files.get(f) || 'null'); 
     r.buena = await fx.recoveryPregunta(' EL JARRON,  AZUL ');
     await waitFor(() => dieron().length === 2, 20000);
     r.P6_buena = r.buena === 'ok' && dieron().split('').sort().join('') === ['B', otro].sort().join('') && !hecha() && cuenta(otro) === 0;
-    const c = await P[malo].bi.fenix._opCont(); c[idA + '_p'].until = 0; c[idA + '_p'].seen = 0; // pasaron sus 15 minutos
+    const c = await P[malo].bi.fenix._opCont(); c[idA + '_n'].until = 0; c[idA + '_n'].seen = 0; fx.recovery.pgQ[id(malo)].hasta = 0; // pasaron sus 15 minutos
     fx._pgMira(fx.recovery); // (lo hace sola a su hora)
   }
   r.P7_recuperada_s = await waitFor(hecha, 60000);

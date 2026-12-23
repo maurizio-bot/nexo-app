@@ -63,7 +63,7 @@ export var fenixPurgaMixin = {
     // La llave del Keystore: se borra aunque el teléfono no pueda evaluar (fxOprfBorrar no depende de fxOprfEvaluar)
     var pl = _plugin();
     if (pl && typeof pl.fxOprfBorrar === 'function' && typeof this._opAlias === 'function') { try { await pl.fxOprfBorrar({ alias: this._opAlias(nx) }); } catch (e) {} }
-    if (typeof this._opCont === 'function') { var c = await this._opCont(); if (c && c[nx]) { delete c[nx]; await this._opGuardar(); } }
+    if (typeof this._opCont === 'function') { var c = await this._opCont(); if (c && c[nx]) { delete c[nx]; await this._opGuardar(); } if (this._pgBorrar) await this._pgBorrar(nx); }
     if (had) { console.log('[FENIX] ' + nx + ' ya no es mi contacto: borro lo que le guardaba (trozo, copia, segmentos y llave del PIN)'); await this._saveStore(); }
   },
 

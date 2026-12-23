@@ -463,7 +463,7 @@ export class Fenix {
   }
 
   async _put(nx, dev, node) {
-    var self = this, s = self.state;
+    var self = this, s = self.state, pg = s.r === FX_RULE ? self._pgPut(nx) : undefined; if (pg === null) return; // SEG-M2: fuera de este reparto de la pregunta, espera al siguiente
     if (self.inflight.has(nx) || !self.ble.ackSystem || !s.blob) return;
     if (_fenixFgPaused(self.ble && self.ble._foreground)) return; // regla del dueño: app en primer plano → el respaldo espera (el usuario primero)
     if (s.pin && !self.pz) return; // 07-12: sin el PIN (no se pudo leer) un pedazo saldría sin su sal y la cuenta no se abriría: espera
@@ -480,7 +480,7 @@ export class Fenix {
       // Seguridad 07-12: K_pin pasa por el Keystore del guardián (op = su llave) y vk para que compruebe la prueba de éxito (vk no da K)
       if (payload.pz && s.op) { payload.pz.op = s.op; payload.vk = _hex(fxOprfVk(_unhex(s.k))); }
       var ros = await self._ros();
-      if (ros) payload.ros = ros; payload.pg = self._pgPut(nx); // SEG-M2: la pregunta personal
+      if (ros) payload.ros = ros; if (pg) payload.pg = pg; // SEG-M2: la pregunta personal
     }
     var id = 'fx_' + Date.now() + '_' + _hex(_rand(3));
     try {
@@ -560,7 +560,7 @@ export class Fenix {
       // Seguridad 07-12: qué llave del PIN tengo para esa cuenta (si borré datos, el dueño la da de alta otra vez) y, si el dueño está
       // conmigo EN PERSONA (pingeo firmado por Bluetooth directo), los intentos de PIN de su cuenta vuelven a cero (también el bloqueo)
       // (14-12: solo una llave con límite de usos en el chip; fenix_oprf.js _opPing)
-      var enP = fxDirect(deviceId) && !/^red:/.test(p.n || ''); if (rec.pg) { var oqp = await this._opPing(from + '_p', enP); if (rec.pg.op) out.oqp = oqp; }
+      var enP = fxDirect(deviceId) && !/^red:/.test(p.n || ''); if (rec.pg) out.oqp = await this._pgPing(from, enP);
       if (this.oprfNivel() >= 2) out.oq = await this._opPing(from, enP); // (red: hecha para la red y repetida por Bluetooth: no vale como en persona; por la red solo dice qué llave tiene)
     }
     // Fase 2: prueba de los segmentos que el dueño cree que guardo (y cuáles me faltan)
@@ -580,9 +580,8 @@ export class Fenix {
     this.pings.delete(p.n);
     await this._onSegProof(p, from, ping);
     if (ping.segOnly) return;
-    await this._opPong(p, from, directo && !/^red:/.test(p.n)); await this._pgPong(p, from);
-    var node = s.nodes[from];
-    if (!node) return;
+    await this._opPong(p, from, directo && !/^red:/.test(p.n));
+    var node = s.nodes[from]; if (!node) return;
     // 07-12 (A3): el guardián tiene una copia MÁS NUEVA que la mía (mi estado volvió atrás: su copia de respaldo, o rehecho desde cero):
     // rechazaría para siempre lo que le mando. Salto por encima de su versión y se rehace la copia para todos
     var gep = Number(p.ep) || 0;
@@ -594,6 +593,7 @@ export class Fenix {
       return;
     }
     if (!p.miss && p.pr === expect) {
+      await this._pgPong(p, from, directo && !/^red:/.test(p.n));
       node.lastProof = Date.now();
       console.log('[FENIX] Pingeo: ' + from + ' conserva el fragmento ' + node.idx);
     } else {
@@ -609,7 +609,7 @@ export class Fenix {
     if (!rec) return;
     // Seguridad 07-12 (C): `hasta` = borra lo de la época ≤ hasta; si ya tengo una más nueva, esa se queda (lo viejo ya no está)
     if (hasta > 0 && rec.ep > hasta) { console.log('[FENIX] ' + from + ' rotó de época: ya tengo la v' + rec.ep + ', nada viejo que borrar'); return; }
-    if (this._opBorrar) { await this._opBorrar(from); await this._opBorrar(from + '_p'); } // y la llave del PIN de esa cuenta (Keystore): sin ella lo viejo no sirve con PIN
+    if (this._opBorrar) { await this._opBorrar(from); await this._pgBorrar(from); } // y la llave del PIN de esa cuenta (Keystore): sin ella lo viejo no sirve con PIN
     if (this.roto.store === 'fallo') (this._delPend = this._delPend || {})[from] = this.store.owners[from].ep || 0; // al poder leer, también del disco
     delete this.store.owners[from];
     console.log('[FENIX] ' + from + ' me pidió borrar su fragmento');

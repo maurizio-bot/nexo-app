@@ -119,7 +119,8 @@ export var fenixRecMixin = {
     // La misma petición puede llegarme por internet y luego de cerca (para dar K_bt): cada camino es una petición aparte. Mismo rid con
     // la misma pk = repetida (nada); con OTRA pk = otra petición con su propio código, nunca reemplazo de la guardada
     var same = this._fqFind(rid0, net), rid = rid0 + (net ? ':n' : '');
-    if (same.some(function(q) { return q.pk === p.pk; }) || same.length >= 3) { console.log('[FENIX] Petición de recuperación ' + rid0 + ' repetida: ya está en pantalla'); return; }
+    var rep = same.filter(function(q) { return q.pk === p.pk; })[0]; if (rep && this._pgRepite && this._pgRepite(rep)) return;
+    if (rep || same.length >= 3) { console.log('[FENIX] Petición de recuperación ' + rid0 + ' repetida: ya está en pantalla'); return; }
     if (same.length) rid += '.' + (same.length + 1);
     // Anti-abuso / anti-IA (07-11): tope por ventana (cada aviso engañado filtraba un fragmento — H4; ahora además hace falta el código)
     // g3: por remitente (un extraño no agota el cupo del dueño de verdad) y la misma petición repetida no gasta (sale arriba)
@@ -220,7 +221,7 @@ export var fenixRecMixin = {
   // Las de hace más de 1 h se olvidan (el tope ya las contó); las respondidas se quedan ese rato para el PIN con el guardián ('fe')
   _fqPrune(now) {
     var self = this;
-    Array.from(this.requests.keys()).forEach(function(k) { var q = self.requests.get(k); if (q && now - q.ts > (q.pgEsp && !q.pgOk ? PG_VIVE_MS : 3600000)) self.requests.delete(k); });
+    Array.from(this.requests.keys()).forEach(function(k) { var q = self.requests.get(k); if (q && now - q.ts > (q.pgEsp ? PG_VIVE_MS : 3600000)) self.requests.delete(k); });
   },
   _fqEvent(q) {
     try {
@@ -622,7 +623,7 @@ export var fenixRecMixin = {
     this._recPzGs(r, o);
     var got = _recGrupos(pcs)[grupo].nums;
     console.log('[FENIX] Recibido el fragmento ' + p.idx + ' de la cuenta ' + o + ' (' + got + ' de ' + p.t + (net ? ', por internet' : '') + (kb ? ', con la parte en persona' : '') + ')');
-    this._pgLlego(r, by); if (!net) this._pgPimientas(r, o, p.pgp);
+    this._pgLlego(r, by, sk); if (!net) this._pgPimientas(r, o, p.pgp);
     this._recoveryEvent('progress');
     this._askNetPending();
     if (got >= p.t) await this._tryRestore(o);
