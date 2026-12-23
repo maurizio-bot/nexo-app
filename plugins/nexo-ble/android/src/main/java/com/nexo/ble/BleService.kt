@@ -407,7 +407,7 @@ class BleService : Service() {
             }
         }
 
-        val normal = {
+        val normal: () -> Unit = {
             advertiseCallback = cbNormal
             try {
                 bluetoothLeAdvertiser?.startAdvertising(settings, data, scanResponse, cbNormal)
