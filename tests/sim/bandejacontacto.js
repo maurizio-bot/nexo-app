@@ -13,7 +13,7 @@ const { NostrRelay } = require('./nostr_relay');
 const { pumpOutbox } = require('./netbg_mock');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
-const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
+const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: process.env.NEXO_LENTO ? [Number(process.env.NEXO_LENTO), Number(process.env.NEXO_LENTO)] : [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
 let RELAYS = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -101,14 +101,19 @@ const online = (p) => p.win.bleInterface.net.online();
   if (!paired) { console.log('BANDEJACONTACTO ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'no empareja' }))); process.exit(1); }
   for (const q of [A, C]) { await openChatWith(B, q.name); sendText(B, 'hola ' + q.name); await sleep(1500); await openChatWith(q, 'B'); sendText(q, 'hola B'); await sleep(1500); await closeChat(q); }
   await closeChat(B);
+  // F-118 (roja con carga, 23-12): se separaban a tiempo fijo y, con la máquina lenta, antes de darse las claves. Se espera el hecho
+  const listo = (p, x) => { const c = p.win.vaultLoadContacts().find((y) => String(y.nexoId || y.deviceUUID).toLowerCase() === x); return !!(c && c.publicKey && c.proto); };
+  const llego = async (p, x, t) => ['delivered', 'read'].includes(await stOf(p, x, t));
+  r.claves_B_s = await waitFor(async () => listo(B, idA) && listo(B, idC) && listo(A, idB) && listo(C, idB) && await llego(B, idA, 'hola A') && await llego(B, idC, 'hola C') && await llego(A, idB, 'hola B') && await llego(C, idB, 'hola B'), 90000);
   for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) radio.block(all[i].native, all[j].native);
   all.forEach((p) => p.win.bleInterface.net.tick());
   r.por_internet_s = await waitFor(() => [idA, idC].every((x) => B.win.bleInterface.linkOf(x) === 'internet'), 90000);
 
   // A y C también son contactos (en este mundo B los agregó a los dos; aquí se agregan entre ellos de cerca)
   radio.unblock(A.native, C.native);
-  C.win.bleInterface.togglePanel(); r.empareja_AC = await addFound(C, 'A'); C.win.bleInterface.togglePanel();
+  C.win.bleInterface.togglePanel(); r.empareja_AC = (await addFound(C, 'A')) || (await addFound(C, 'A')); C.win.bleInterface.togglePanel(); // (con carga, la primera búsqueda se puede quedar corta)
   await openChatWith(C, 'A'); sendText(C, 'hola A'); await sleep(1500); await openChatWith(A, 'C'); sendText(A, 'hola C'); await sleep(2500); await closeChat(A); await closeChat(C);
+  r.claves_AC_s = await waitFor(async () => listo(A, idC) && listo(C, idA) && await llego(C, idA, 'hola A') && await llego(A, idC, 'hola C'), 90000);
   radio.block(A.native, C.native);
   r.A_C_internet_s = await waitFor(() => A.win.bleInterface.linkOf(idC) === 'internet' && A.win.bleInterface.linkOf(idB) === 'internet', 90000);
   const cola = () => ((A.native.outbox && A.native.outbox.items) || []), de = (x) => cola().filter((y) => y.nx === x);
@@ -135,7 +140,7 @@ const online = (p) => p.win.bleInterface.net.online();
   r.C3_a_B_s = await waitFor(() => has(B, idA, 'para B'), 20000);
   r.C3_a_C_s = await waitFor(async () => (await has(C, idA, 'para C')) && (await has(C, idA, 'antes para C')), 20000);
   r.fallan = ['empareja_AC', 'sin_paquete', 'C1_lo_de_C_espera', 'C2_sigue'].filter((k) => r[k] !== true)
-    .concat(['A_C_internet_s', 'C2_antes_s', 'C1_lo_de_B_entra_s', 'C4_entra_s', 'C3_a_B_s', 'C3_a_C_s'].filter((k) => r[k] == null));
+    .concat(['claves_B_s', 'claves_AC_s', 'A_C_internet_s', 'C2_antes_s', 'C1_lo_de_B_entra_s', 'C4_entra_s', 'C3_a_B_s', 'C3_a_C_s'].filter((k) => r[k] == null));
   r.resultado = r.fallan.length ? 'FALLO' : 'OK';
   console.log('BANDEJACONTACTO ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_bandejacontacto.txt'), logs.join('\n'));
