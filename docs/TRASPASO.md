@@ -6,10 +6,9 @@
 - Cambios de guardianes («por mirar 2»): sin programar nada hasta el aviso de coordinación. Los guardianes los elige la app: ningún texto habla de elegirlos, cambiarlos o quitarlos
 - claude/seg-pin-guardar y claude/f32-medir son de B (F44-23dic, session_011rdCWWfiXJzXLDu74QE5R1). Después de SEG-M2 + SEG-N: F-90 + F-91 (docs/TANDAS.md)
 - V-2b, SEG-M1 y el icono con gorro (D-23): no sin el sí. Contenedor nuevo: npm ci en raíz y tests/sim. zona.js de una en una y en segundo plano. Prueba nueva: en ci.js o corren 0. fenix.js 999, fenix_rec.js 998 y net_link.js 997 líneas (tope 1000)
-## F = B y C en TANDAS (F43-23dic, releva 23-12 12:42 UTC, tope de contexto) · sucesora: F44-23dic
-- PUBLICADA: APK 3724 (SEG-M2 parte 1). En camino: 3726 (F-111, 917afd2eb). EN CI: rev/76b4828 (run 51332407010) = F-114; verde → la publica coordinación
-- F-40 + F-41 HECHAS y juntas con F-114: claude/f40-f41 @ 7de1fe864, NOVEDADES puestas (F-114 al historial como APK 3728: comprobar el número). JVM y tipos de Kotlin verdes; jumptextos, jumpcustodia, jumptopes y jumpfwd verdes sueltas. --cambio cortado a medias (32 verdes, 0 rojas): falta entero
-- AHORA (coordinación 12:39): juntar ahí claude/f32-medir y claude/seg-pin-guardar, de A (la primera comparte BleSinApp.kt y ScanRunner.kt), --cambio y UNA sola subida tras F-114; revisión en frío si el grep de PROMPT_EJECUTOR da más de 0
-- SIGUIENTE: F-84b → F-89 + F-107 + F-30… (docs/TANDAS.md). F-113: causas en su fila, sin programar. F-98: falta EDC con F-40. F-115, corta, con F-85. Tope de F-114: espera ciudad/caminata-2 (de coordinación, no la toques)
-- Ojo: una prueba nueva solo corre si tiene su línea en ci.js; mira la última línea de zona.js. Maven da 429 a veces: repetir. ble_relay.js 996 líneas, vault_messages.js, fenix.js y net_link.js 997-999 (tope 1000)
-- A: S-23dic-n session_011rdCWUA3XM1XBnXR92CP9R. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
+## F = B y C en TANDAS (F44-23dic, 23-12 14:40 UTC, en el tope de contexto) · sucesora: sin abrir, espera al dueño
+- PUBLICADA y verde: APK 3730 (F-40 + F-41 + medición de batería + PIN). rev/3e898d0 ROJA (outboxdueno); arreglada en claude/f84b-cerrada @ c6a2570da (F-84b + F-116 + F-117 + claude/adjunto-dentro de A), pruebas verdes, SIN CI: `subir.js revisar` la frena por un falso positivo de tocaRojo (relanzar.js), consultado a coordinación. Publicar: el modo auto lo negó a F44; espera el permiso del dueño
+- Su --cambio no terminó (cortado a los 30 min: 109 verdes, 1 roja, grandesreles3 G6 = T-GR3 de A; sola, verde, causa sin conocer). Con run_in_background, dale timeout de más de 30 min
+- SIGUIENTE: F-118 (corta, ALTA si se reproduce) → F-89 + F-107 + F-30, sin empezar… (docs/TANDAS.md). F-113: causas en su fila. F-98: falta EDC con F-40. F-115, corta, con F-85
+- Ojo: una sola zona.js a la vez por máquina, también entre worktrees; las pruebas de Kotlin que lanzan node necesitan `bash tests/sim/build.sh wip` y tests/sim/.deps. Commit de NEXOCHAT y su push, en dos órdenes separadas (el gancho). Una prueba nueva solo corre con su línea en ci.js. NetBg.kt 999 líneas, ble_relay.js 996 (tope 1000)
+- A: S-23dic-p session_011rdCWT8gPbEbFfG1aNnpMq. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. ciudad/caminata-*: de coordinación, no se toca
