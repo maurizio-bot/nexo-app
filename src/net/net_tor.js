@@ -57,7 +57,8 @@ export const netTor = {
   // F-86 (dueño 23-12): Wi-Fi conectado sin internet → lo de internet va por datos móviles. Lo decide el nativo (NetDatos.kt: manda lo que
   // dice Android, y una comprobación propia si dice que hay internet y nada sale) y avisa con onNetDatos {on, type}; lanStatus.datos lo
   // repite en cada latido. El WebView no puede elegir red: esos relés los abre el nativo, como los de Tor. El Wi-Fi local no cambia.
-  _porDatos() { var pl = _plugin(); return this._datos === true && !this.torAlways() && !!pl && typeof pl.torConnect === 'function'; },
+  // (primero si toca: sin datos de reserva no se consulta el nativo, y el toque y los relés salen como siempre aunque no lo haya)
+  _porDatos() { if (this._datos !== true || this.torAlways()) return false; var pl = _plugin(); return !!pl && typeof pl.torConnect === 'function'; },
   _onNetDatos(on, type) {
     on = on === true;
     if (on === (this._datos === true)) return;
