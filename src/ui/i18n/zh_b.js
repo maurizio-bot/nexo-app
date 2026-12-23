@@ -416,6 +416,11 @@ export default {
   sol_auto: "自动",
   sol_dark: "始终深色",
   sol_light: "始终浅色",
+  sinmi_note: "要互相发消息，你和 {name} 都需要把对方加为联系人。",
+  sinmi_sent: "请求已发送。{name} 接受后，你们就可以互发消息。",
+  sinmi_add: "添加",
+  sinmi_fail: "请求未能发出。请在有网络或彼此靠近时重试。",
+  sinmi_call: "要互相通话，双方都需要把对方加为联系人。",
   contact_delete_q: "删除 {name}？整个聊天及其中的文件将从这部手机上删除，且无法撤销。在重新添加之前，你不会收到对方发来的消息。",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "大家都在哪？",

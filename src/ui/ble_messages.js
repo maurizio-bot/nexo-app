@@ -3,6 +3,7 @@
  * 2752, sin cambios): lo que llega (descifrar, comprobar remitente, guardar, avisar) y lo que sale (texto, archivos,
  * pendientes, reenvío al reconectar).
  */
+import { sinMi } from './sin_mi.js'; // F-90
 import { contactoBorrado } from './ble_borrado.js';
 import { rxClave } from '../core/id_autor.js';
 import { ocultoIntento } from '../core/late_ts.js'; // F-22
@@ -231,6 +232,7 @@ const _BLE_MESSAGE_METHODS_BASE = {
     if (_netHeld(_getBLEContacts().find(function(x) { return _normId(x.nexoId || x.deviceUUID) === nxKey; }))) return;
     if (self.groups && typeof self.groups.miembroDe === 'function' && self.groups.miembroDe(nxKey)) return self.groups.reenvia(nxKey); // F-84: no es contacto: solo lo del grupo
     if (contactoBorrado(self, nxKey)) return; // F-78: borrado: lo suyo espera a que se vuelva a agregar
+    if (sinMi(nxKey) && !(self.groups && typeof self.groups._comparte === 'function' && self.groups._comparte(nxKey))) return; // F-90: espera a que me agregue (con un grupo común, la vuelta sigue: lleva lo del grupo)
     // P6: espera su paquete del protocolo 2: sin vuelta ni calendario hasta el hecho (_markProto2); el toque ya está apuntado
     if (self._e1Wait && self._e1Wait.has(nxKey) && !(self.ackSystem && typeof self.ackSystem._target === 'function' && self.ackSystem._target(null, nxKey))) {
       console.log('[BLEInterface] ' + nxKey + ': lo pendiente espera su paquete del protocolo 2'); // i18n-ok: registro

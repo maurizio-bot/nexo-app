@@ -416,6 +416,11 @@ export default {
   sol_auto: "自動",
   sol_dark: "常にダーク",
   sol_light: "常にライト",
+  sinmi_note: "メッセージをやり取りするには、あなたと {name} さんがお互いを連絡先に登録している必要があります。",
+  sinmi_sent: "リクエストを送信しました。{name} さんが承認するとやり取りできます。",
+  sinmi_add: "追加",
+  sinmi_fail: "リクエストを送信できませんでした。インターネットに接続するか、近くにいるときにもう一度お試しください。",
+  sinmi_call: "通話するには、お互いを連絡先に登録している必要があります。",
   contact_delete_q: "{name} さんを削除しますか？会話とファイルがすべてこの端末から消去され、元に戻せません。再追加するまで、相手からのメッセージは届きません。",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "みんなはどこ？",

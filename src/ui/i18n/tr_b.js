@@ -416,6 +416,11 @@ export default {
   sol_auto: "Otomatik",
   sol_dark: "Her zaman koyu",
   sol_light: "Her zaman açık",
+  sinmi_note: "Yazışmak için {name} ile sizin birbirinizi kişilere eklemiş olmanız gerekir.",
+  sinmi_sent: "İstek gönderildi. {name} kabul edince yazışabilirsiniz.",
+  sinmi_add: "Ekle",
+  sinmi_fail: "İstek gönderilemedi. İnternetiniz olduğunda veya yakın olduğunuzda tekrar deneyin.",
+  sinmi_call: "Aramak için ikinizin de birbirini kişilere eklemiş olması gerekir.",
   contact_delete_q: "{name} silinsin mi? Tüm sohbet ve dosyaları bu telefondan silinir ve bu geri alınamaz. Tekrar ekleyene kadar size yazdıkları ulaşmaz.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Herkes nerede?",

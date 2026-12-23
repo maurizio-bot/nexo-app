@@ -10,6 +10,7 @@ import { myProfile, maskPhone, maskEmail } from './profile_data.js'; // #dueño 
 import { takeInviteCode, inviteCodeOk, inviteExtra, inviteEntry, inviteSecretHash } from './invite.js'; // 3129: enlace de invitación
 import { isBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 import { isRemoved, removedLoaded, removedReady } from './eliminados.js'; // F-90
+import { avisaFuera, llegaFuera, meTiene } from './sin_mi.js'; // F-90
 import { btFalla } from './bt_fallos.js'; import { rxClave } from '../core/id_autor.js'; // SEG-M5b
 import { cuentaVieja } from './cuenta_vieja.js'; // F-79
 import { podarBandeja } from './req_poda.js'; // S23 (E-11 bandeja)
@@ -351,12 +352,19 @@ export const BLE_LINK_METHODS = {
     if (inviteCodeOk(inviteCode)) extra.ic = inviteCode; // 3129: viene de su enlace de invitación (en su bandeja: «aceptó tu invitación»)
     var xs = extra.ic ? inviteExtra(x) : null;
     if (xs) { extra.is = xs.s; extra.sealTo = xs.pk; }
-    return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).then(function() {
-      var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
-      var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
-      if (xs) ent.k = xs.pk; // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta)
-      out.unshift(ent);
-      self._reqSave('nexo_req_out', out);
+    // F-90: apuntada ANTES de salir: quien aún me tiene contesta al momento y su «sí» llegaba antes que el apunte (parecía una solicitud suya)
+    var antes = self._reqStore('nexo_req_out').find(function(o) { return o.id === nx; });
+    var out = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
+    var ent = extra.ic ? { id: nx, at: Date.now(), ic: extra.ic } : { id: nx, at: Date.now() }; // DOC2 #3: con su código (su «sí» viene con él)
+    if (xs) { ent.k = xs.pk; } // seguridad 07-12: la clave de su enlace (solo vale su «sí» con esta)
+    out.unshift(ent);
+    self._reqSave('nexo_req_out', out);
+    return self.net.sendRequest(nx, 'req', self.localDeviceName || '', extra).catch(function(e) { // no salió: como estaba
+      var sin = self._reqStore('nexo_req_out').filter(function(o) { return o.id !== nx; });
+      if (antes) sin.unshift(antes);
+      self._reqSave('nexo_req_out', sin);
+      throw e;
+    }).then(function() {
       _safeDispatchEvent('nexo:ble:reqSent', { id: nx });
       // F-79: con una cuenta vieja el otro no puede comprobarla y la descarta: se dice, y si su teléfono se ve ahora, sale de cerca
       return cuentaVieja(self.localNexoId).then(function(vieja) {
@@ -376,7 +384,14 @@ export const BLE_LINK_METHODS = {
     // «Sin firma» en la bandeja queda solo para las cuentas viejas (ID al azar: no hay nada que comprobar)
     if (info.idk && !info.sgOk && !info.near) { console.warn('[REQ] ' + nx + ': su ID sale de su clave y la firma no vale' + (info.fr ? ' (fuera de 7 d o ts a futuro: reloj o replay viejo)' : '') + ': descartada'); return; } // S21: el descarte por reloj queda dicho en el registro
     var cur = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
+    if (info.kind === 'gone') { if (info.sgK) llegaFuera(nx, pk, info.ts); return; } // F-90 (nunca abre una solicitud)
     if (cur) { // ya es contacto
+      // F-90: firmado con la clave que tengo suya: me tiene, o quiere agregarme otra vez. Yo lo conservo: eso es mi «sí» (de cerca ya era así)
+      if (cur.publicKey && pk === cur.publicKey && info.sgK) {
+        if (info.kind === 'req' && !isBlocked(nx) && !info.near && self.net && self._reqFlood(nx, true)) self.net.sendRequest(nx, 'acc', self.localDeviceName || '', { sealTo: pk }).catch(function() {});
+        meTiene(self, nx, pk, info.ts);
+        return;
+      }
       // Seguridad 07-12 (punto 2e): con OTRA clave nunca se sustituye: va al flujo de «clave cambiada» de siempre, y solo si la solicitud
       // viene FIRMADA con esa clave (prueba de que la tiene) y es posterior a la última clave aceptada; si no, se ignora
       if (cur.publicKey && pk !== cur.publicKey && pk !== cur.rejectedKey) {
@@ -473,7 +488,7 @@ export const BLE_LINK_METHODS = {
     if (typeof pk !== 'string' || !/^[A-Za-z0-9+/=]{80,100}$/.test(pk)) return;
     // F-90: a quien eliminé, lo que escriba no le abre una solicitud ni se guarda, y sin ✓✓ (para volver, que me agregue)
     if (!removedLoaded()) { removedReady().then(function() { self._msgRequest(nx, name, pk, release, msgId); }); return; }
-    if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); return; } // i18n-ok: registro
+    if (isRemoved(nx)) { console.log('[ADD] Llega algo de ' + nx + ', eliminado de mis contactos: descartado sin ✓✓'); avisaFuera(self, nx, pk, self._resolveDeviceIdForNexoId(nx), true); return; } // i18n-ok: registro
     var all = self._reqStore('nexo_req_in'), prev = all.find(function(x) { return x.id === nx; });
     if (!prev && !self._reqFlood(nx, false)) return;
     if (prev && prev.pk && prev.pk !== pk) { console.warn('[REQ] ' + nx + ' escribe con otra clave que su solicitud: retenido sin cambiarla'); return; }

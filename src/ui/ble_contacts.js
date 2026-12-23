@@ -2,7 +2,7 @@
  * NEXO — Contactos y no leídos (métodos de BLEInterface sacados de ble_interface.js en la ronda 2752, sin cambios):
  * contadores de no leídos, último mensaje de cada chat, contactos compartidos, quitar y consultar contactos.
  */
-import { noteRemoved } from './eliminados.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
+import { noteRemoved } from './eliminados.js'; import { avisaFuera } from './sin_mi.js'; import { isBlocked } from './bloqueo.js'; import { olvidaPins } from './chat_pin.js'; import { ratchetForget } from '../vault/e2e_ratchet.js'; // F-90
 import { _cut, _getBLEContacts, _getContactByUUID, _messagePreview, _normId, _removeBLEContact, _safeDispatchEvent, _saveBLEContacts, _showToast, _vaultLoadMessages } from './ble_helpers.js';
 import { t } from './i18n.js';
 import { colaDeBorrado, cortaEnvio } from './ble_borrado.js';
@@ -184,6 +184,7 @@ export const BLE_CONTACT_METHODS = {
       // F-84: si seguimos en un grupo, su clave pasa al grupo (reinstalado y unido a su ID nuevo: no, ese ya no existe)
       var gsK = this.groups, sigue = false, fuera = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); });
       try { if (gsK && typeof gsK.conservaClave === 'function' && !(o && o.unido)) sigue = gsK.conservaClave(_getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === _normId(deviceUUID); })); } catch (eK) {}
+      var devF = null; try { devF = this._resolveDeviceIdForNexoId(_normId(deviceUUID)); } catch (eD) {}
       _removeBLEContact(deviceUUID);
       // S7b · P-22: borrar un contacto purga su papel en Fénix (su trozo si yo lo guardaba; si era mi guardián, la llave rota ya)
       try { if (this.fenix && typeof this.fenix.onContactRemoved === 'function') this.fenix.onContactRemoved(deviceUUID, { unido: !!(o && o.unido) }).catch(function(eF) { console.warn('[FENIX] Al borrar el contacto: ' + ((eF && eF.message) || eF)); }); } catch (eF0) {}
@@ -203,7 +204,8 @@ export const BLE_CONTACT_METHODS = {
       var finB = colaDeBorrado(this, deviceUUID); // F-78: lo pendiente suyo deja de salir
       // F-90 (dueño 23-12): eliminar borra TODO lo suyo. Unido a su NEXO ID nuevo, no: su chat y sus archivos pasaron al otro
       if (!(o && o.unido)) {
-        noteRemoved(deviceUUID); olvidaPins(deviceUUID);
+        var pkF = fuera && fuera.publicKey && !isBlocked(deviceUUID) ? fuera.publicKey : ''; // a un bloqueado, nada: ni ahora ni al desbloquearlo
+        noteRemoved(deviceUUID, pkF); olvidaPins(deviceUUID); avisaFuera(this, deviceUUID, pkF, devF);
         if (fuera && fuera.publicKey && !sigue) ratchetForget(deviceUUID, fuera.publicKey).catch(function() {}); // (en un grupo común, su sesión sigue haciendo falta)
         finB = finB.then(function() { return typeof window.vaultOlvidaChat === 'function' ? window.vaultOlvidaChat(deviceUUID) : null; }).catch(function(eO) { console.warn('[ADD] Al borrar su conversación: ' + ((eO && eO.message) || eO)); }); // i18n-ok: registro
         var pn = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;

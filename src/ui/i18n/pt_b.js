@@ -416,6 +416,11 @@ export default {
   sol_auto: "Automático",
   sol_dark: "Sempre escuro",
   sol_light: "Sempre claro",
+  sinmi_note: "Para conversar, você e {name} precisam ter um ao outro nos contatos.",
+  sinmi_sent: "Solicitação enviada. Vocês poderão conversar quando {name} aceitar.",
+  sinmi_add: "Adicionar",
+  sinmi_fail: "Não foi possível enviar a solicitação. Tente de novo quando tiver internet ou estiverem perto.",
+  sinmi_call: "Para ligar, vocês dois precisam ter um ao outro nos contatos.",
   contact_delete_q: "Excluir {name}? Toda a conversa e os arquivos serão apagados deste celular, e isso não pode ser desfeito. O que essa pessoa escrever não chegará até você adicioná-la de novo.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Onde está todo mundo?",

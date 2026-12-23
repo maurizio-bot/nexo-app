@@ -416,6 +416,11 @@ export default {
   sol_auto: "자동",
   sol_dark: "항상 어둡게",
   sol_light: "항상 밝게",
+  sinmi_note: "메시지를 주고받으려면 나와 {name}님이 서로를 연락처에 추가해야 해요.",
+  sinmi_sent: "요청을 보냈어요. {name}님이 수락하면 메시지를 주고받을 수 있어요.",
+  sinmi_add: "추가",
+  sinmi_fail: "요청을 보내지 못했어요. 인터넷에 연결되거나 가까이 있을 때 다시 시도하세요.",
+  sinmi_call: "통화하려면 서로를 연락처에 추가해야 해요.",
   contact_delete_q: "{name}님을 삭제할까요? 대화 전체와 파일이 이 휴대폰에서 지워지며 되돌릴 수 없어요. 다시 추가할 때까지 상대가 보내는 메시지는 도착하지 않아요.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "다들 어디 있어?",

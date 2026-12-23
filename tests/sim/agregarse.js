@@ -33,7 +33,7 @@ async function boot(p, ls) {
     url: 'https://' + p.name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
       (ls || []).forEach(([k, v]) => win.localStorage.setItem(k, v)); // la vista web conserva su localStorage al reiniciar
-      win.NEXO_NET_RELAYS = RELAYS.slice(); if (p.old) win.NEXO_NO_GRPSOBRE = true; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
+      win.NEXO_NET_RELAYS = RELAYS.slice(); win.NEXO_REQ_FLOOD = { min: 500 }; /* aquí se agregan y eliminan varias veces en segundos */ if (p.old) win.NEXO_NO_GRPSOBRE = true; win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       win.Capacitor = { Plugins: { NexoBLE: p.native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {};
       // Cada conexión a un relé lleva la etiqueta del teléfono (el relé de prueba corta, calla o rechaza las de uno solo);
       // sin internet (p.noNet) ninguna conexión nueva abre
@@ -156,8 +156,8 @@ async function elimina(p, cid) { // el camino de la persona: menú del contacto 
 
   // ---------- G6 ----------
   click(B.win, B.win.document.querySelector('#nx-sinmi-bar button'));
-  r.G6_solicitud_s = await waitFor(() => (A.win.bleInterface.pendingRequests() || []).some((x) => x.id === idB && !x.msg), 30000);
-  try { await A.win.bleInterface.acceptRequest(idB); } catch (e) { r.G6_error = String(e.message); }
+  r.G6_solicitud_s = await waitFor(() => libreta(A).includes(idB) || (A.win.bleInterface.pendingRequests() || []).some((x) => x.id === idB && !x.msg), 30000); // de cerca, el simulador acepta solo (_nearAuto)
+  if (!libreta(A).includes(idB)) await A.win.bleInterface.acceptRequest(idB);
   r.G6_caja_s = await waitFor(() => !barra(B), 30000);
   A.win.__nexoBlock.set(idB, true); await elimina(A, idB); await sleep(1000);
   sendText(B, 'de cerca bloqueado'); await sleep(6000);
