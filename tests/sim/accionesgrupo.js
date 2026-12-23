@@ -5,6 +5,8 @@
 //  L3  las CORTAS que esperaban y B reinicia antes de poder leer la lista, con A ya apagado (como cuando el nativo ya dio el ✓✓: nadie las
 //      reenvía, y el mismo paquete ya no se puede volver a abrir): se aplican, porque quedaron en disco;
 //  L4  la larga que no se pudo guardar a la espera: se aplica al leerse la lista y A acaba teniendo su ✓✓ (no la reenvía sin fin);
+//  L5  una foto de grupo que llega solo como puntero al buzón de archivos, con la lista sin leer: queda en disco pero SIN ✓✓ (sale al bajarla);
+//      un texto corto igual, en cambio, la recibe ya;
 //  O1  en el grupo, «quitar la reacción» llega antes que «ponerla» → queda quitada; al volver a ponerla, se ve;
 //  O2  lo mismo en el chat 1 a 1;
 //  O3  lo mismo cuando el mensaje aún no había llegado;
@@ -224,6 +226,21 @@ async function dobleToque(p, id) {
   r.L3_disco_limpio_s = await waitFor(() => enDisco() === 0, 20000);
   r.L3_ok = r.L3_hace.every(Boolean) && r.L3_esperan_s !== null && r.L3_aplicadas_s !== null && r.L3_disco_limpio_s !== null;
 
+  // L5: puntero de foto y texto, ya descifrados (como los deja _prePayload)
+  nB.failLoads = /^nexo_groups/;
+  B = await restart(B);
+  const bi = B.win.bleInterface, dados = [], sa = bi.ackSystem.sendAck;
+  bi.ackSystem.sendAck = function (d, m) { dados.push(m); return sa.apply(this, arguments); };
+  const llega5 = (i, c) => bi._handlePayload({ deviceId: 'net:' + idA, source: 'net', timestamp: Date.now(), e2eOk: true, content: JSON.stringify({ v: 1, type: 'chat', from: idA, msgId: suf(i), payload: { senderNexoId: idA, senderName: 'A',
+    text: JSON.stringify({ type: 'nexo_grp', g: gid, n: 'Acciones', m: [idA, idB], i, c }) } }) });
+  llega5('gmpuntero01', JSON.stringify({ type: 'attachment', attachmentType: 'image', payload: 'ptr', ptr: { v: 1 } }));
+  llega5('gmtexto0001', '[L5] corto');
+  r.L5_en_disco_s = await waitFor(() => enDisco() >= 2, 10000);
+  r.L5_texto_confirmado_s = await waitFor(() => dados.includes(suf('gmtexto0001')), 10000);
+  await sleep(500);
+  r.L5_foto_sin_confirmar = !dados.includes(suf('gmpuntero01'));
+  r.L5_ok = r.L5_en_disco_s !== null && r.L5_texto_confirmado_s !== null && r.L5_foto_sin_confirmar;
+
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|WebSocket/.test(l)).slice(0, 5);
-  fin(r.L1_ok && r.L2_ok && r.L3_ok && r.L4_ok && r.O1.ok && r.O2.ok && r.O3.ok && r.O4_ok && !r.errores.length);
+  fin(r.L1_ok && r.L2_ok && r.L3_ok && r.L4_ok && r.L5_ok && r.O1.ok && r.O2.ok && r.O3.ok && r.O4_ok && !r.errores.length);
 })().catch((e) => { console.log('ACCIONESGRUPO ' + JSON.stringify({ resultado: 'FALLO', error: String((e && e.stack) || e).slice(0, 500) })); fs.writeFileSync(path.join(__dirname, 'last_logs_accionesgrupo.txt'), logs.join('\n')); process.exit(1); });
