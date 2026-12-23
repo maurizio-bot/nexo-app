@@ -14,19 +14,19 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Mejoras de seguridad al recibir mensajes y fotos.
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
 </es-419>
 <it-IT>
-- Miglioramenti di sicurezza nella ricezione di messaggi e foto.
+- Se tu e il tuo contatto vi inviate un file nello stesso momento da vicino, arrivano entrambi veloci via Wi-Fi, uno dopo l'altro. Prima si scontravano e potevano passare da una via più lenta.
 </it-IT>
 <en-US>
-- Security improvements when receiving messages and photos.
+- If you and your contact send each other a file at the same time while nearby, both arrive fast over Wi-Fi, one after the other. Before, they clashed and could end up on a slower route.
 </en-US>
 <pt-BR>
-- Melhorias de segurança ao receber mensagens e fotos.
+- Se você e seu contato enviarem um arquivo ao mesmo tempo estando perto, os dois chegam rápido por Wi-Fi, um depois do outro. Antes eles se chocavam e podiam ir por um caminho mais lento.
 </pt-BR>
 <fr-FR>
-- Améliorations de sécurité à la réception des messages et des photos.
+- Si toi et ton contact vous envoyez un fichier en même temps à proximité, les deux arrivent vite par Wi-Fi, l'un après l'autre. Avant, ils se gênaient et pouvaient passer par une voie plus lente.
 </fr-FR>
 <!-- /APK -->
 
