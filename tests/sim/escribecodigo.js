@@ -14,6 +14,10 @@
 //     (quien actualiza la app); L7 el ladrón borra lo del guardián: su botón sigue; L8 «No fui yo» sin red sale luego a TODOS; L9 leer tarde el archivo no
 //     olvida quién dijo que no ni lo ya decidido; L10 el registro que entra mientras se pide el desbloqueo; L11 lo decidido con la versión de antes;
 //     L12 el campo no pierde el foco cuando llega otra petición.
+//  Segunda lectura: L13 el ladrón SUSTITUYE la lista que guarda el guardián (también antes de su aviso): el «no» sale con la buena; L14 un registro con
+//     `dec` puesto por el ladrón no apaga el «No fui yo»; L15 un segundo intento el mismo día vuelve a tener botón; L16 el «no» repetido con un registro
+//     recortado dentro espera al bueno; L17 un «no fui yo» viejo no pone en rojo la recuperación siguiente, y tras un «sí» deja de salir; L18 el «sí»
+//     que llega después del registro quita la pausa, y sale por internet a todos.
 // Uso: node escribecodigo.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -154,6 +158,18 @@ async function persona(nx) {
   { const n1 = hex('9'), ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); ent.ready = Promise.resolve(); ent.signer = { ik: D.pk, sk: D.pk, sign: D.firma }; const c = { k: 'fc', nx: YOG, ep: 1, n: n1, ts: Date.now(), nw: { ik: G.pk, sk: G.pk } }; ent.claims[n1] = c;
     ent.gate = async () => { ent.claims[n1] = Object.assign({}, c, { k: 'fs', at: Date.now() }); return { ok: true }; }; await ent.approve(n1); ok.L10_decide_durante_el_desbloqueo = ent.reclamos().length === 0;
     const e2 = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); e2.claims[n1] = { k: 'fs', nx: YOG, ep: 1, n: n1, ts: Date.now() }; const uno = e2.reclamos().length; e2.yes = [{ n: n1, ts: Date.now() }]; const dos = e2.reclamos().length; e2.yes = []; e2.out = [{ ep: 1, ts: Date.now() }]; ok.L11_lo_decidido_antes = uno === 1 && dos === 0 && e2.reclamos().length === 0; }
+  { const malaRos = Object.assign({}, ros, { g: [], cs: [], sig: 'x' }), m = movil(); await m.llega({ type: 'fa', a: await aviso(hex('a')) }); m.fx.store.owners[D.nx] = { ros: malaRos }; const s1 = await m.veto(D.nx, hex('a')), o1 = (m.d.out[0] || { v: {} }).v.ros;
+    const x = await nx2([G, G2]); await x.ent.onRecord(x.rec, 'net:x'); await espera(40); x.m.fx.store.owners[D.nx] = { ros: malaRos }; await x.m.llega({ type: 'fa', a: await aviso(hex('b'), x.N2) }); const s2 = await x.m.veto(D.nx, hex('b')), o2 = (x.m.d.out[0] || { v: {} }).v.ros;
+    info.L13 = [s1, s2]; ok.L13_sale_con_la_lista_buena = s1 === 'sent' && o1 === ros && s2 === 'sent' && o2 === ros; }
+  { const mio = await nx2([G]), ent = new FE.FenixEntorno({ localNexoId: D.nx, getBLEContacts: () => [] }, {}); ent.ready = Promise.resolve(); ent.signer = { ik: D.pk, sk: D.pk, sign: D.firma }; ent._guardianSays = async () => true; ent._askClaim = () => {};
+    await ent.onRecord(Object.assign({}, mio.rec, { dec: 'si', at: 1 }), 'net:x'); ok.L14_dec_ajeno_no_vale = ent.reclamos().length === 1;
+    ent.gate = async () => ({ ok: true }); await ent.veto(mio.rec.n); const cero = ent.reclamos().length; await ent.onRecord(Object.assign({}, mio.rec, { n: hex('5') }), 'net:x'); ok.L15_segundo_intento_con_boton = cero === 0 && ent.reclamos().length === 1; }
+  { const x = await nx2([G, G2]); dijo(x.m, 60000); const corto = await FE.feBuildRecord(x.N2.firma, Object.assign({}, x.rec, { t: 1, att: x.rec.att })); corto.att = corto.att.map((z) => (z.g === G2.nx ? Object.assign({}, z, { ev: ['sh'] }) : z));
+    const v = await noFue(H, hex('e')); v.a = await aviso(hex('e'), x.N2); v.r = corto; await x.m.llega({ type: 'fn', v }); const antes = x.m.llaveFuera(D.nx, x.N2.pk); await x.ent.onRecord(x.rec, 'net:x'); await espera(80); ok.L16_espera_al_registro_bueno = !antes && !x.m.fuera(hex('e')) && x.con.publicKey === x.N2.pk; }
+  { const x = await nx2([G, G2]); await x.ent.onRecord(x.rec, 'net:x'); const viejo = await FE.feBuildVeto(D.firma, { nx: D.nx, ep: 1, old: D.pk, ts: Date.now() - 2 * DIA, au: 'lock' }); await x.ent.onVeto(viejo, 'net:x'); const rojo = !!x.con.feWarn;
+    const van = [], ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [{ nexoId: G.nx, publicKey: G.pk }], net: { online: () => true, sendFenix: async (a, o) => { van.push(o.k + o.p.ts); } } }, {}); ent.ready = Promise.resolve(); const t0 = Date.now(); ent.out = [{ ep: 1, vn: hex('1'), ts: t0 - 9 }]; ent.yes = [{ ep: 1, n: hex('2'), ts: t0 }]; await ent.pumpNet();
+    info.L17 = [rojo, van.map((z) => z.slice(0, 2))]; ok.L17_el_no_viejo_no_estorba = !rojo && van.join() === 'fy' + t0; }
+  { const x = await nx2([G, G2], -3600000); dijo(x.m, 60000); await x.ent.onRecord(x.rec, 'net:x'); await espera(40); const antes = V.fxRevHas(D.nx); const y = await FE.feBuildYes(D.firma, { nx: D.nx, ep: 1, n: x.rec.n, old: D.pk, nik: x.N2.pk, nsk: x.N2.pk, ts: Date.now() }); info.L18 = await x.ent.onYes(y); await espera(40); ok.L18_el_si_quita_la_pausa = antes && info.L18 === 'upgraded' && !V.fxRevHas(D.nx); }
   { q = await peticion('f1'); const i = tarjeta(q.key).querySelector('.fenix-codigo'); i.focus(); i.value = '12'; i.dispatchEvent(new w.Event('input', { bubbles: true })); w.dispatchEvent(new w.CustomEvent('nexo:fenix:request', { detail: { rid: 'otra', choices: [{ nx: DUENO, name: 'Ana' }], net: true, code: true } }));
     const a = w.document.activeElement; ok.L12_no_pierde_el_foco = !!a && a.className.indexOf('fenix-codigo') >= 0 && a.value === '12' && tarjeta(q.key).contains(a); }
   const m1 = await caso(H, [G, G2]), m2 = await caso(H, [G]), m3 = await caso(G3, [G, G2]); Object.assign(info, { m1, m2, m3 });
