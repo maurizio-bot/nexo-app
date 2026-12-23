@@ -533,8 +533,9 @@ export const BLE_RECEIVE_METHODS = {
           if (data.e2eOk === true && typeof self.groups.keepLate === 'function') {
             rxApunta(self, messageId, self.groups.keepLate(messageId, { s: senderUUID, t: content, d: deviceId,
               m: { fr: senderUUID, f: senderName || '', msgId: messageId, seq: msgSeq || 0, hp: data.viaRelay ? 1 : 0, rxTs: data.timestamp || Date.now() } }), senderUUID);
-            var ackG = data.viaRelay ? data.relayOrigin : null;
-            rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
+            // el puntero de una foto o archivo: en disco, pero su ✓✓ sale cuando esté bajado (_blobComplete)
+            var envG = parseGroupEnvelope(content), ackG = data.viaRelay ? data.relayOrigin : null;
+            if (!envG || !blobPointerIn(envG.c)) rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackG); }, senderUUID);
           } else if (self.groups.ready) rxTandaEspera(self, self.groups.ready.then(function() { return true; })); // el nativo lo conserva hasta atenderlo
           self.groups.whenLoaded(rxClave(senderUUID, messageId), function() { self._handlePayload(data); });
           return;

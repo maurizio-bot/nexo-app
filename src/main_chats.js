@@ -213,7 +213,7 @@ function _handleIncomingMessage(msg) {
       if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function' && pideGrupos(msg.content)) { var bid = msg.messageId || msg.msgId; bgs.whenLoaded(bid ? rxClave(msg.senderNexoId || msg.deviceUUID, bid) : null, function() {
         _handleIncomingMessage(msg);
         // atendida: si el disco no la pudo guardar mientras esperaba, ya no cuenta como «sin guardar» (sin esto, nunca su ✓✓ y el otro la reenviaba sin fin)
-        if (bid) { var bde = msg.senderNexoId || msg.deviceUUID; rxMarca(window.bleInterface, bid, true, bde); rxTrasGuardar(window.bleInterface, bid, function() {}, bde); }
+        if (bid) { var bde = msg.senderNexoId || msg.deviceUUID; var bbi = window.bleInterface; rxTrasGuardar(bbi, bid, function(okD) { if (!okD) { rxMarca(bbi, bid, true, bde); rxTrasGuardar(bbi, bid, function() {}, bde); } }, bde); }
       }); return; }
       _applyChatAction(msg.senderNexoId || msg.deviceUUID, chatAct);
       // 06-12: una acción (builds viejas, sin la marca de callado) no es un mensaje: fuera el aviso nativo que pudo dar
