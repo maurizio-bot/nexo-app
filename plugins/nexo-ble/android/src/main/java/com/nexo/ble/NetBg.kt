@@ -558,7 +558,7 @@ class NetBg(
         // lo pendiente de los relés soltados se olvida: escucha la app (con su propio orden de datos móviles) y, al volver a segundo plano,
         // se empieza desde lo último que ella vio (si no, se volverían a bajar y confirmar horas de mensajes que ella ya recibió)
         // 3205: …pero antes se le pasan a la app (drainGapsForApp → netBgDrain): lo que quedó solo en ellos se lo pide ella desde ahí
-        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.latido()
+        synchronized(lock) { lock.notifyAll(); relays.values.forEach { if (it.gapSince >= 0) gapsForApp[it.url] = minOf(gapsForApp[it.url] ?: Long.MAX_VALUE, it.gapSince); val ws = it.ws; it.ws = null; MedidaRed.cierra(it.url, "app"); it.authed = false; it.closedAt = 0L; it.olvida(); ws?.close() } }; MedidaRed.alParar()
         log("Internet en segundo plano: parado (la app vuelve a encargarse)")
     }
     fun lastSeen() = since

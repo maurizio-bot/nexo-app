@@ -23,7 +23,7 @@ function carga() {
   try { if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') visAt = _s(); else guarda(); }); } catch (e) {}
   return d;
 }
-function rele(url) { var h = _relayHost(url), i = carga().h.indexOf(h); return i >= 0 ? i : d.h.push(h) - 1; }
+function rele(url) { var h = _relayHost(url).split(/[/?#]/)[0].replace(/^.*@/, ''), i = carga().h.indexOf(h); return i >= 0 ? i : d.h.push(h) - 1; }
 function poda() {
   var piso = _s() - GUARDA_S;
   d.c = d.c.filter(function(x) { return x[2] >= piso; }).slice(-MAX); d.a = d.a.filter(function(x) { return x[1] >= piso; }).slice(-MAX); d.l = d.l.filter(function(x) { return x[1] >= piso; }).slice(-MAX);

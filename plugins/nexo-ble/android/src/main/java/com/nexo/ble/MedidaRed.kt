@@ -19,7 +19,9 @@ object MedidaRed {
     private val hs = ArrayList<String>(); private val c = ArrayList<JSONArray>(); private val a = ArrayList<JSONArray>(); private val l = ArrayList<JSONArray>(); private val r = ArrayList<JSONArray>()
     private val vivas = LinkedHashMap<String, Viva>(); private val cerro = HashMap<String, Pair<Long, String>>(); private var redAt = 0L
     private fun s() = ahora() / 1000
-    private fun rele(url: String): Int { val h = url.substringAfter("://").substringBefore('/').take(80); val i = hs.indexOf(h); return if (i >= 0) i else { hs.add(h); hs.size - 1 } }
+    private fun rele(url: String): Int { val h = nombreDe(url); val i = hs.indexOf(h); return if (i >= 0) i else { hs.add(h); hs.size - 1 } }
+    /** Solo el nombre: ni usuario ni clave ni parámetros, aunque el relé se haya puesto con ellos. */
+    fun nombreDe(url: String) = url.substringAfter("://").split('/', '?', '#')[0].substringAfterLast('@').take(80)
     private fun fila(vararg x: Any) = JSONArray().also { j -> x.forEach { j.put(it) } }
 
     /** Arranca la escucha: la app se la pasa (o no hay app): lo que se abra ahora es por eso. */
@@ -39,7 +41,15 @@ object MedidaRed {
     private fun senal(v: Viva, t: Long) = (v.vida() / 1000).coerceIn(v.t, maxOf(v.t, t))
     @Synchronized fun auth(url: String, n: Int) { if (n <= 0) return; val v = vivas[url]; a.add(fila(rele(url), s(), n, if (v != null && !v.auth) v.por else if (v == null) "nativo" else "etiquetas")); v?.auth = true }
     @Synchronized fun limite(url: String) { l.add(fila(rele(url), s())) }
-    fun latido() { try { val g = guarda ?: return; g(texto()) } catch (e: Throwable) { } }
+    private var escrito = ""; private var escritoAt = 0L
+    /** Cada minuto de escucha y tras cada cambio de red: solo escribe si hay algo nuevo, o cada 5 min para la última señal de las abiertas. */
+    fun latido() { try {
+        val g = guarda ?: return
+        val x = synchronized(this) { val k = "${c.size}:${c.lastOrNull()}|${a.size}:${a.lastOrNull()}|${l.size}|${r.size}:${r.lastOrNull()}|${vivas.values.map { it.t }}"; if (k == escrito && s() - escritoAt < 300) return; escrito = k; escritoAt = s(); texto() }
+        g(x)
+    } catch (e: Throwable) { } }
+    /** Se para la escucha (la app vuelve, en el hilo principal): se escribe aparte. */
+    fun alParar() { if (guarda != null) Thread({ latido() }, "nexo-medida").apply { isDaemon = true }.start() }
 
     // ===== F-88: la red del teléfono =====
     /** Lo que Android dice de la red en uso: kbps de bajada, enlace Wi-Fi en Mbps y señal en dBm (-1 y 0 = no lo da). */
@@ -49,6 +59,8 @@ object MedidaRed {
     private val antes = ArrayDeque<Pair<Long, String>>(); private var tras: JSONArray? = null
     private fun texto(x: Lectura) = "${x.kbps}:${x.enlace}:${x.dbm}:${if (x.valida) "sí" else "no"}"
 
+    /** ¿Vale la pena leer la señal ya? Android avisa con cada cambio de señal; con la misma red basta una lectura cada 10 s. */
+    @Synchronized fun toca(id: String, tp: String) = id != red || tp != tipo || antes.isEmpty() || s() - antes.last().first >= ANTES_CADA_S
     /** Cada aviso de Android sobre la red en uso (x null = sin red). Las lecturas de antes de un cambio salen de estos avisos: no cuestan nada. */
     fun aviso(x: Lectura?, tel: Telefono) {
         val v = synchronized(this) {
@@ -95,5 +107,5 @@ object MedidaRed {
             for (i in 0 until k.length()) { val x = k.getJSONArray(i); c.add(fila(x.getInt(0), x.getLong(1), x.getLong(2), x.getLong(2), x.getString(3), "proceso")) }
         } catch (e: Throwable) { limpia() }
     }
-    @Synchronized internal fun limpia() { hs.clear(); c.clear(); a.clear(); l.clear(); r.clear(); vivas.clear(); cerro.clear(); redAt = 0; red = ""; tipo = ""; desde = 0; vuelta++; antes.clear(); tras = null }
+    @Synchronized internal fun limpia() { hs.clear(); c.clear(); a.clear(); l.clear(); r.clear(); vivas.clear(); cerro.clear(); redAt = 0; escrito = ""; escritoAt = 0; red = ""; tipo = ""; desde = 0; vuelta++; antes.clear(); tras = null }
 }

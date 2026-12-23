@@ -30,7 +30,7 @@ object NetDatosHome {
             val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             val d = NetDatos(Tel(app, cm)); mide = Mide(app, cm)
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); medida(lectura(app, network, caps)) }
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { d.red(network.toString(), tipoDe(caps), conVpn(caps), caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)); if (MedidaRed.toca(network.toString(), tipoDe(caps))) medida(lectura(app, network, caps)) }
                 override fun onLost(network: Network) { try { if (cm.activeNetwork == null) { d.red("", "none", false, false); medida(null) } } catch (e: Exception) { } }
             })
             datos = d

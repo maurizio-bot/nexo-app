@@ -98,7 +98,7 @@ internal fun NexoBlePlugin.callAudioImpl(call: PluginCall) {
 internal fun NexoBlePlugin.netBgAfterCall() {
     if (!appInBackground || closedMode) return
     mainHandler.postDelayed({
-        if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start(); remLog("INFO", "NETBG", "llamada colgada en segundo plano: arranca la escucha nativa de internet") } catch (e: Exception) { }
+        if (appInBackground && !BleService.inCall) try { wifiLockHold(true); netBg().start(); NetDatosHome.revisa(); remLog("INFO", "NETBG", "llamada colgada en segundo plano: arranca la escucha nativa de internet") } catch (e: Exception) { }
     }, 3000)
 }
 

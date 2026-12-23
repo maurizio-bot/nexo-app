@@ -29,6 +29,14 @@ class MedidaRedTest {
         t += 49 * 3_600_000L; assertTrue(filas("c").isEmpty(), "solo dos días")
         MedidaRed.limpia(); MedidaRed.carga("roto{"); assertTrue(filas("c").isEmpty())
     }
+    @Test fun soloElNombreDelReleYNoSeEscribeSinNadaNuevo() {
+        assertEquals(listOf("r.test:8443", "r.test"), listOf("wss://ana:clave@r.test:8443/x?token=1", "wss://r.test?token=1").map { MedidaRed.nombreDe(it) })
+        var n = 0; MedidaRed.guarda = { n++ }
+        try {
+            MedidaRed.abre("wss://uno.test") { t }; repeat(4) { MedidaRed.latido(); t += 60_000 }; assertEquals(1, n)
+            t += 60_000; MedidaRed.latido(); assertEquals(2, n, "a los 5 min, la última señal"); MedidaRed.auth("wss://uno.test", 1); MedidaRed.latido(); assertEquals(3, n)
+        } finally { MedidaRed.guarda = null }
+    }
     private class Tel : MedidaRed.Telefono { var x: MedidaRed.Lectura? = null; val cola = ArrayList<() -> Unit>(); override fun lee() = x; override fun luego(ms: Long, f: () -> Unit) { assertEquals(MedidaRed.CADA_MS, ms); cola.add(f) } }
     @Test fun cadaCambioDeRedConLoDeAntesYLoDeDespues() {
         val tel = Tel(); val casa = { k: Int, d: Int -> MedidaRed.Lectura("w1", "wifi", k, k / 1000, d, true) }
