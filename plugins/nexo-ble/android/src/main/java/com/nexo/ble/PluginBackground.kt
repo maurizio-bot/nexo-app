@@ -178,10 +178,11 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
     val info = BgInbox.classify(json, nexoAdvertisingId ?: "")
     val ctx = appCtx ?: return
     if (!sealOk(json, info)) { nlog()?.add("WARN", "BT_CERRADA", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return } // 2A (23-11)
-    val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info)) // F-37: guardado y confirmado sin la app
+    val lan = porLan(deviceId) // F-69: por Wi-Fi, las respuestas solo al mismo contacto de esa conexión
+    val trozo = trozoCerrada(deviceId, json, info, sealGood(json, info) && lan?.equals(info.from, true) != false) // F-37: guardado y confirmado sin la app
     if (trozo && info.kind == BgInbox.Kind.IGNORE) return
     // Ronda 2785 (#87): dejar constancia en el registro nativo (persiste con la app cerrada; sin contenido)
-    nlog()?.add("INFO", "BT_CERRADA", "llega por Bluetooth: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
+    nlog()?.add("INFO", "BT_CERRADA", "llega por ${if (lan != null) "Wi-Fi" else "Bluetooth"}: ${info.kind} de ${info.from.ifEmpty { "?" }}${if (info.msgId.isNotEmpty()) " (msgId ${info.msgId})" else ""}${if (info.call) " [llamada]" else ""}")
     when (info.kind) {
         BgInbox.Kind.MESSAGE -> {
             if (!inbox().add(deviceId, json)) { Log.w("NEXO_REM", "Buzón lleno: mensaje de ${info.from} sin guardar"); return }
@@ -189,12 +190,12 @@ internal fun NexoBlePlugin.closedReceive(deviceId: String, json: String) {
             // 3087: el que llama colgó → deja de sonar ya
             if (info.callEnd.isNotEmpty() && MsgNotifier.get(ctx).cancelCallFor(info.from, info.callEnd)) nlog()?.add("INFO", "BT_CERRADA", "${info.from} colgó: la llamada deja de sonar")
             // Ronda 2763: una llamada suena como una llamada del teléfono (aviso con tono, Contestar / Rechazar)
-            if (info.call) callVia(info, deviceId, null)
+            if (info.call) callVia(info, deviceId.takeIf { lan == null }, lan)
             if (info.call) MsgNotifier.get(ctx).incomingCall(info.from, netBgShared?.nameOf(info.from) ?: "Nexbeat", info.video, info.msgId)
             else if (!info.quiet) notifyMessage(ctx, info)
         }
         BgInbox.Kind.RECEIPT -> inbox().add(deviceId, json)
-        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId, null); notifyOnly(ctx, info) }
+        BgInbox.Kind.NOTIFY_ONLY -> { if (info.what == "call") callVia(info, deviceId.takeIf { lan == null }, lan); notifyOnly(ctx, info) }
         BgInbox.Kind.IGNORE -> {}
     }
 }
@@ -264,6 +265,7 @@ private fun NexoBlePlugin.callVia(info: BgInbox.Info, deviceId: String?, lanNx: 
 }
 
 internal fun NexoBlePlugin.sendDeliveredAck(deviceId: String, info: BgInbox.Info) {
+    porLan(deviceId)?.let { sendDeliveredAckLan(it, info); return } // F-69
     val json = deliveredAckJson(info) ?: return
     sendChunkedOrSingle(normalizeMac(deviceId), deviceId, json)
 }
@@ -310,7 +312,7 @@ internal fun NexoBlePlugin.takeOverFromClosed() {
 // La instancia vieja deja el Bluetooth a la nueva (paso 5: sus enlaces de cliente LISTOS ya los adoptó la nueva; aquí cierra los que
 // quedaron a medias; el servidor y el anuncio siguen en el proceso)
 private fun NexoBlePlugin.endClosedMode() {
-    closedMode = false
+    lanAlAbrir() // F-69: y closedMode = false
     trozosAlAbrir() // F-37
     retired = true
     cleanupAllConnections()
@@ -431,19 +433,23 @@ internal fun NexoBlePlugin.netBgDrainImpl(call: PluginCall) {
 // cierre o Android mate el proceso (NetOutbox). items vacío = nada pendiente. Devuelve cuántos quedaron (n) y cuáles ya aceptó un relé.
 internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     outboxAdopted()
-    val list = ArrayList<NetOutbox.Item>()
+    val list = ArrayList<NetOutbox.Item>(); val sinBt = ArrayList<String>(); fun bgSpool() = netBg().outbox.spool
     val now = System.currentTimeMillis()
     try {
         call.data.optJSONArray("items")?.let { a ->
             for (i in 0 until a.length()) {
                 val o = a.optJSONObject(i) ?: continue
                 val id = o.optString("id"); val nx = o.optString("nx").lowercase(); val p = o.optString("p")
-                if (!NetOutbox.valid(id, nx, p)) continue
+                val bt = o.optInt("bt") == 1 && bgSpool()?.hasBt(id) == true // F-70 (sin él, sale en btNo y la app lo vuelve a dar)
+                if (o.optInt("bt") == 1 && !bt) sinBt.add(id)
+                if (!NetOutbox.valid(id, nx, p, bt)) continue
                 val at = o.optLong("at", now).let { if (it in 1..now) it else now }
                 val item = NetOutbox.Item(id, nx, p, at, o.optString("wk"), o.optString("mf").let { if (it.startsWith("s2.") && it.length in 40..6200) it else "" }) // SEG-1
+                item.bt = bt
                 item.graceMs = o.optLong("h", 0L).coerceIn(0L, NetOutbox.TEXT_GRACE_MAX_MS) // fase 1b (testigo): la app lo está subiendo ahora
                 // 3281: un archivo pequeño: ev = sus trozos (eventos ya cifrados y firmados por la app; se suben antes que su aviso p);
                 // ck sin ev = «ya tienes sus trozos de antes» (si no se tienen, sale en miss y la app los vuelve a dar)
+                item.rl = NetOutbox.relesDe(o.optJSONArray("rl")) // F-75b: los relés que nombra su puntero
                 val ev = o.optJSONArray("ev"); val ids = o.optJSONArray("ids")
                 if (ids != null) netOutboxBig(item, ids, o.optJSONArray("up"), o.optInt("ck", 0)) // F-36: más de 1 MB
                 else if (ev != null && ev.length() > 0) {
@@ -478,10 +484,10 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
     val have = JSArray(); val miss = JSArray()
     val files = bg.outbox.chunkFiles().keys
     files.forEach { have.put(it) }
-    list.forEach { if (it.big && it.id in files) bg.outbox.spool?.taken(it.id) }
-    list.forEach { if (it.stub > 0 && it.id !in files) miss.put(it.id) }
-    try { appCtx?.let { NetBgHome.sweepBlobs(it, files) } } catch (e: Exception) { }
-    call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss))
+    list.forEach { if (it.bt || (it.big && it.id in files)) bg.outbox.spool?.taken(it.id) }
+    list.forEach { if (it.stub > 0 && bg.outbox.get(it.id)?.chunks.isNullOrEmpty()) miss.put(it.id) }
+    try { appCtx?.let { NetBgHome.sweepBlobs(it, files + bg.outbox.btIds()) } } catch (e: Exception) { }
+    call.resolve(JSObject().put("n", n).put("sent", sent).put("have", have).put("miss", miss).put("btNo", JSArray(sinBt)))
 }
 
 // 3269: la bandeja de salida también por Bluetooth (OutboxBle), con los enlaces de la app (dormida o cerrada con el proceso vivo)
@@ -497,6 +503,7 @@ internal fun NexoBlePlugin.outBle(): OutboxBle = outBleRef ?: synchronized(this)
                 return sendChunkedOrSingle(mac, mac, json).sent
             }
             override fun log(msg: String) { nlog()?.add("INFO", "BANDEJA", msg) }
+            override fun porEscritura(mac: String) = (negotiatedMtu[mac] ?: 23) - 3
         }
         val rok = { appCtx?.let { relayPowerOk(it) } ?: true }
         OutboxBle({ nexoAdvertisingId ?: "" }, { netBgShared }, { NexoBlePlugin.ackKeys[it] }, lk, relayOk = rok)
@@ -668,7 +675,7 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
     // el reto 3A de la bandeja de un contacto que llega por Wi-Fi: lo contesta el nativo (la app puede estar dormida)
     if (text.length < 400 && text.contains("\"type\":\"oc\"")) {
         val me = nexoAdvertisingId ?: return true
-        OutboxChallenge.answer(text, me) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
+        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
             val hub = lanHub ?: return true
             lanSendExec.execute { try { hub.send(nx.lowercase(), a) } catch (e: Exception) { } }
         }

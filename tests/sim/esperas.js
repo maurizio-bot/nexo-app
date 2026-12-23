@@ -98,8 +98,8 @@ const CASOS = {
     nB.setOffline(true); B.setActive(false);
     await waitFor(() => !biA._bleReadyFor(idB), 30000);
     // lo que no va en la bandeja del nativo (como los 3 archivos del 04-12, que ya estaban en su buzón): aquí, un texto más largo que
-    // lo que la bandeja acepta (OUT_TXT_MAX), pendiente
-    const largo = 'archivo para B ' + 'x'.repeat(13000);
+    // lo que la bandeja acepta, pendiente (F-70: desde los 12 000 y hasta 300 000 letras ya va en ella, en trozos: LARGO_MAX de ble_outbox_bt.js)
+    const largo = 'archivo para B ' + 'x'.repeat(301000);
     await openChatWith(A, 'B'); sendText(A, largo);
     await sleep(2000);
     // A se oculta y Android congela su JS (en el 04-12 el Bluetooth solo lo encontró al ABRIR la app): solo busca el nativo

@@ -43,10 +43,10 @@ import org.json.JSONObject
  * mensajes pendientes y los dos teléfonos duermen), lo BUSCA (escaneo corto y filtrado, plan de OutboxDial; lo reconoce por su código
  * rotativo, OutboxRid) y ABRE el enlace (SinAppLinks); al abrirse la app los adopta sin cerrarlos (paso 5; los que estén a medias se cierran).
  */
-class BleSinApp(private val ctx: Context, private val me: String, private val onBluetoothOn: () -> Unit) {
+class BleSinApp(private val ctx: Context, private val me: String, private val saved: Saved? = null, private val onBluetoothOn: () -> Unit) {
 
     /** Lo que BleService necesita para anunciar sin la app. */
-    class Saved(val id: String, val ridKey: String, val epochS: Long)
+    class Saved(val id: String, val ridKey: String, val epochS: Long, /** F-69: la marca del Wi-Fi local: con llave, o la del día (clave pública) */ val lanKey: String = "", val lanPk: String = "")
 
     companion object {
         private const val TAG = "NEXO_BT_SINAPP"
@@ -57,26 +57,33 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
         private fun store(ctx: Context): AtRestStore = AtRestKey.store(ctx) // S5: fábrica única (clave, marca «cerrado», skip, mustEncrypt)
 
-        fun json(id: String, ridKey: String, epochS: Long): String = JSONObject().put("v", 1).put("id", id).put("rk", ridKey).put("ep", epochS).toString()
+        fun json(id: String, ridKey: String, epochS: Long, lanKey: String = "", lanPk: String = ""): String = JSONObject().put("v", 1).put("id", id).put("rk", ridKey).put("ep", epochS)
+            .also { o -> if (lanKey.isNotEmpty()) o.put("lk", lanKey); if (lanPk.isNotEmpty()) o.put("lp", lanPk) }.toString()
         fun parse(text: String?): Saved? = try {
             if (text == null || SafeJson.reject(text)) null else JSONObject(text).let { o ->
                 val id = o.optString("id").trim(); val rk = o.optString("rk")
                 if (id.length != 10 || !(rk.isEmpty() || (rk.length == 64 && rk.all { it in '0'..'9' || it in 'a'..'f' }))) null
-                else Saved(id, rk, o.optLong("ep", 900L).coerceAtLeast(1L))
+                else Saved(id, rk, o.optLong("ep", 900L).coerceAtLeast(1L), o.optString("lk"), o.optString("lp"))
             }
         } catch (e: Exception) { null }
 
         @Volatile private var lastSaved: String? = null
         /** La app le da al servicio lo que anuncia: se guarda cifrado (fuera del hilo principal). Sin clave de cifrado, no se guarda. */
-        fun save(ctx: Context, id: String, ridKey: String?, epochS: Long) {
-            val text = json(id, ridKey ?: "", epochS)
+        @Synchronized fun save(ctx: Context, id: String, ridKey: String?, epochS: Long) { anuncio = Saved(id, ridKey ?: "", epochS); guarda(ctx) }
+        private var anuncio: Saved? = null
+        private var lanDe = Pair("", "")
+        /** F-69: la marca del Wi-Fi local, para abrirlo sin la app (mismo archivo cifrado). */
+        @Synchronized fun saveLan(ctx: Context, key: String, pk: String) { lanDe = Pair(key, pk); guarda(ctx) }
+        private fun guarda(ctx: Context) {
+            val a = anuncio ?: return
+            val text = json(a.id, a.ridKey, a.epochS, lanDe.first, lanDe.second)
             if (text == lastSaved) return
             lastSaved = text
             val app = ctx.applicationContext ?: ctx
             Thread({
                 try {
                     if (AtRestKey.get(app, create = false) == null) { lastSaved = null; return@Thread }
-                    store(app).write(FILE, text)
+                    synchronized(this) { if (text == lastSaved) store(app).write(FILE, text) }
                 } catch (e: Throwable) { lastSaved = null; Log.w(TAG, "no se pudo guardar: ${e.javaClass.simpleName}") }
             }, "nexo-bt-sinapp-save").start()
         }
@@ -177,16 +184,27 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     // 3269: la bandeja de salida por Bluetooth SIN la app: por los enlaces entrantes de este servidor (quien se conecta y habla)
     private val outBle: OutboxBle = OutboxBle({ me }, { NetBgHome.peek() }, { NexoBlePlugin.ackKeys[it] }, object : OutboxBle.Link {
-        override fun ready(mac: String) = if (SinAppLinks.isClient(mac)) links.ready(mac) else devices[mac] != null && notifOn[mac] == true
+        override fun ready(mac: String) = listo(mac)
         override fun send(mac: String, json: String) = enqueue(mac, json)
         override fun log(msg: String) = nlog(ctx, "INFO", msg)
+        override fun porEscritura(mac: String) = (if (SinAppLinks.isClient(mac)) links.mtuDe(mac) else mtu[mac] ?: 23) - 3
     }, relayOk = { relayPowerOk(ctx) }).also { ob -> // 3315: el puente nativo, con la misma regla de batería que la app
         ob.gw = gwServeFor({ me }, object : OutboxBle.Link { // 3321: el puente a internet sin la app
-            override fun ready(mac: String) = if (SinAppLinks.isClient(mac)) links.ready(mac) else devices[mac] != null && notifOn[mac] == true
+            override fun ready(mac: String) = listo(mac)
             override fun send(mac: String, json: String) = enqueue(mac, json)
             override fun log(msg: String) = nlog(ctx, "INFO", msg)
         }, { relayPowerOk(ctx) })
     }
+
+    private fun listo(mac: String): Boolean = OutboxLan.nxOf(mac)?.let { lan?.isUp(it) == true } ?: if (SinAppLinks.isClient(mac)) links.ready(mac) else devices[mac] != null && notifOn[mac] == true
+
+    // ---- F-69: el Wi-Fi local sin la app (cada conexión, un enlace más: «lan:<NEXO ID>») ----
+    private val lan: LanSinApp? = saved?.takeIf { it.lanKey.isNotEmpty() || it.lanPk.isNotEmpty() }?.let { s -> LanSinApp(ctx, me, s, object : LanSinApp.Host {
+        override fun up(nx: String) { handler.post { if (!stopped) try { outBle.claim(OutboxLan.mac(nx), nx); NetBgHome.peek()?.outbox?.bleFresh(nx); outBle.pump() } catch (e: Throwable) { } } }
+        override fun down(nx: String) { handler.post { outBle.closed(OutboxLan.mac(nx)); core.linkClosed(OutboxLan.mac(nx)) } }
+        override fun text(nx: String, json: String) { handler.post { if (!stopped) try { core.onJson(OutboxLan.mac(nx), json) } catch (e: Throwable) { nlog(ctx, "WARN", "mensaje por Wi-Fi sin procesar (${e.javaClass.simpleName})") } } }
+        override fun log(level: String, msg: String) = nlog(ctx, level, msg)
+    }) }
 
     // ---- 3280: el servicio sin la app también ABRE enlaces para lo pendiente de la bandeja ----
     private val links: SinAppLinks = SinAppLinks(ctx, handler, object : SinAppLinks.Host {
@@ -343,6 +361,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         NetBgHome.loadMuted(ctx) // bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify)
         watchBluetooth()
         val ok = openServer()
+        lan?.start() // F-69
         handler.removeCallbacks(outTick); handler.postDelayed(outTick, 3_000L) // 3280: la bandeja de salida (espera a que cargue lo guardado)
         handler.removeCallbacks(vidaTick); handler.postDelayed(vidaTick, 5_000L) // M5b
         // 3264 (J Manuel 21-11: «no se pudo abrir el servidor… no se recibe hasta abrir NEXO» ×3 con el Bluetooth APAGADO): eso era falso,
@@ -373,7 +392,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
         val had = attending
         attending = false
         // 3280: lo que abrió el servicio y la app no adoptó (paso 5: los enlaces a medias) se cierra, y se deja de buscar
-        handler.removeCallbacks(outTick); handler.removeCallbacks(vidaTick); stopScan()
+        handler.removeCallbacks(outTick); handler.removeCallbacks(vidaTick); stopScan(); lan?.stop()
         try { links.closeAll(why) } catch (e: Throwable) { }
         try { OutboxWake.cancel(ctx) } catch (e: Throwable) { }
         GattServerHost.detach(callback)
@@ -428,6 +447,7 @@ class BleSinApp(private val ctx: Context, private val me: String, private val on
 
     // ---- envío (respuesta a la prueba de vida, tarjeta, confirmaciones): una notificación detrás de otra por enlace ----
     private fun enqueue(link: String, json: String): Boolean {
+        OutboxLan.nxOf(link)?.let { return lan?.send(it, json) == true } // F-69
         if (SinAppLinks.isClient(link)) return links.send(link, json) // 3280: por un enlace que abrió el servicio se ESCRIBE (no se notifica)
         // 13-12 (colacruzada, condición 6 del validador; caso hermano de sendBinary/sendMessage): sin enlace por notificación (el otro ya no
         // está o no se suscribió) no se encola: pump lo tiraba igual pero se contestaba «salió». Ahora dice que no (el otro reintenta).

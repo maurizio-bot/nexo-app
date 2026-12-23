@@ -14,33 +14,46 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al llegar un mensaje nuevo, las fotos, audios y mensajes de grupo anteriores que se quedaron sin llegar salen solos.
+- Sin internet, fotos, notas de voz y archivos de hasta 1 MB, y textos muy largos, salen por Bluetooth o Wi-Fi local aunque cierres la app.
+- Con la app cerrada, mensajes y llamadas llegan también por el Wi-Fi local.
+- Al llegar un mensaje nuevo, las fotos, audios y mensajes de grupo anteriores que faltaban salen solos.
 - Si tu teléfono pierde un texto tuyo y el otro lo tiene, vuelve solo.
-- Un mensaje que salía como no entregado, pero que el otro sí tenía, pasa solo a ✓✓ cuando los dos teléfonos comparan el chat.
+- Un texto «no entregado» que el otro sí tenía pasa solo a ✓✓.
 </es-419>
 <it-IT>
-- Quando arriva un messaggio nuovo, foto, audio e messaggi di gruppo precedenti non arrivati partono da soli.
+- Senza internet, foto, note vocali e file fino a 1 MB, e testi molto lunghi, partono via Bluetooth o Wi-Fi locale anche con l'app chiusa.
+- Con l'app chiusa, messaggi e chiamate arrivano anche dal Wi-Fi locale.
+- Quando arriva un messaggio nuovo, foto, audio e messaggi di gruppo precedenti mancanti partono da soli.
 - Se il tuo telefono perde un tuo testo e l'altro lo ha, torna da solo.
-- Un messaggio segnato come non consegnato, ma che l'altro aveva già, passa da solo a ✓✓ quando i due telefoni confrontano la chat.
+- Un testo «non consegnato» che l'altro aveva passa da solo a ✓✓.
 </it-IT>
 <en-US>
-- When a new message arrives, earlier photos, voice notes and group messages that never got there are sent by themselves.
+- Without internet, photos, voice notes and files up to 1 MB, and very long texts, go over Bluetooth or local Wi-Fi even with the app closed.
+- With the app closed, messages and calls also arrive over local Wi-Fi.
+- When a new message arrives, earlier photos, voice notes and group messages that were missing are sent by themselves.
 - If your phone loses a text of yours and the other person has it, it comes back by itself.
-- A message shown as not delivered that the other person did have now turns to ✓✓ by itself when both phones compare the chat.
+- A “not delivered” text the other person did have turns to ✓✓ by itself.
 </en-US>
 <pt-BR>
-- Quando uma mensagem nova chega, fotos, áudios e mensagens de grupo anteriores que não chegaram saem sozinhos.
+- Sem internet, fotos, áudios e arquivos de até 1 MB, e textos muito longos, saem por Bluetooth ou Wi-Fi local mesmo com o app fechado.
+- Com o app fechado, mensagens e chamadas também chegam pelo Wi-Fi local.
+- Quando chega uma mensagem nova, fotos, áudios e mensagens de grupo anteriores que faltavam saem sozinhos.
 - Se o seu celular perder um texto seu e o outro o tiver, ele volta sozinho.
-- Uma mensagem marcada como não entregue, mas que o outro já tinha, passa sozinha para ✓✓ quando os dois celulares comparam a conversa.
+- Um texto “não entregue” que o outro já tinha passa sozinho para ✓✓.
 </pt-BR>
 <fr-FR>
-- Quand un nouveau message arrive, les photos, vocaux et messages de groupe précédents non reçus partent tout seuls.
+- Sans internet, photos, vocaux et fichiers jusqu'à 1 Mo, et textes très longs, partent par Bluetooth ou Wi-Fi local même app fermée.
+- App fermée, messages et appels arrivent aussi par le Wi-Fi local.
+- Quand un nouveau message arrive, les photos, vocaux et messages de groupe précédents manquants partent tout seuls.
 - Si ton téléphone perd un de tes textes et que l'autre l'a, il revient tout seul.
-- Un message affiché comme non remis, mais que l'autre avait bien, passe tout seul à ✓✓ quand les deux téléphones comparent la discussion.
+- Un texte « non remis » que l'autre avait passe tout seul à ✓✓.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3697 (23-12-2026)
+- Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
 
 ### APK 3695 (22-12-2026)
 - Con la app cerrada, si te llaman dos personas, suenan las dos: contestas la que elijas y la otra sigue sonando.

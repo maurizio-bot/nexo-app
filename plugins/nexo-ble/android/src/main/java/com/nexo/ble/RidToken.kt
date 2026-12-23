@@ -35,6 +35,10 @@ object RidToken {
         return mac.doFinal("nexo-lan3|$epoch".toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
     }
 
+    // F-69: la marca del día sin llave v2 (la misma que lan.js lanToken: mi clave pública y la fecha UTC)
+    fun lanDayToken(pk: String, nowMs: Long): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest("nexo-lan2|$pk|${java.time.Instant.ofEpochMilli(nowMs).toString().substring(0, 10)}".toByteArray(Charsets.UTF_8)).take(8).joinToString("") { "%02x".format(it) }
+
     // Lo que se anuncia ahora: el NEXO ID mientras se es visible (o sin clave); si no, el código de la época
     fun advertised(nexoId: String, keyHex: String?, visibleUntil: Long, nowMs: Long, epochS: Long): String =
         if (keyHex.isNullOrEmpty() || keyHex.length != 64 || nowMs < visibleUntil) nexoId else token(keyHex, epoch(nowMs, epochS))

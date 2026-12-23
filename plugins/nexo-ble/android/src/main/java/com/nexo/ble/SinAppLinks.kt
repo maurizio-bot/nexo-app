@@ -129,6 +129,7 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
     // M5b: para la prueba de vida del servicio (SinAppVida)
     fun readyLinks(): List<String> = links.values.filter { it.ready && it.next == null }.map { it.link }
     fun nxOf(link: String): String = links[link]?.nx ?: ""
+    fun mtuDe(link: String): Int = links[link]?.mtu ?: 23
     fun slow(link: String): Boolean = (links[link]?.mtu ?: 23) <= 23
     fun cut(link: String, why: String) { links[link]?.let { close(it, why) } }
 

@@ -133,6 +133,11 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         onChunk(link, String(text, Charsets.UTF_8))
     }
 
+    /** F-69: un mensaje entero por el Wi-Fi local (LanHub ya lo da completo; link = «lan:<NEXO ID>» de la conexión). */
+    @Synchronized fun onJson(link: String, json: String) { if (!SafeJson.reject(json)) handle(link, json) }
+    /** Por Wi-Fi solo se contesta a lo que manda el mismo contacto de esa conexión. */
+    private fun suyo(link: String, from: String): Boolean = OutboxLan.nxOf(link)?.let { it == from.lowercase() } ?: true
+
     private fun onChunk(link: String, chunk: String) {
         val t = now()
         val pend = buffers[link]
@@ -163,22 +168,23 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
         if (LinkLp.looksLike(json)) { lp(link, json); return }
-        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
+        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)
         val sello = if ((info.kind == BgInbox.Kind.MESSAGE || info.kind == BgInbox.Kind.NOTIFY_ONLY) && info.from.isNotEmpty())
             BgInbox.sealCheck(json, me) { sink.ackSign(info.from, it) } else null
+        val suyo = suyo(link, info.from)
         if (sello == false) {
             sink.log("WARN", "mensaje que dice ser de ${info.from} sin su sello de pareja: descartado"); return
         }
-        if (info.kind != BgInbox.Kind.IGNORE && (info.call || info.what == "call")) sink.callVia(info, link) { sink.send(link, it) }
-        if (TrozosBt.parece(json)) trozos.llega(link, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, sello == true) // F-37
+        if (info.kind != BgInbox.Kind.IGNORE && suyo && (info.call || info.what == "call")) sink.callVia(info, link) { sink.send(link, it) }
+        if (TrozosBt.parece(json)) trozos.llega(link, json, info.takeIf { it.kind == BgInbox.Kind.NOTIFY_ONLY }, sello == true && suyo) // F-37
         when (info.kind) {
             BgInbox.Kind.MESSAGE -> {
                 if (!sink.store(link, json)) { sink.log("WARN", "buzón lleno: mensaje de ${info.from} sin guardar"); return }
                 received++
-                sink.log("INFO", "llega por Bluetooth sin la app: mensaje de ${info.from} (msgId ${info.msgId})" + if (info.call) " [llamada]" else "")
+                sink.log("INFO", "llega por ${if (OutboxLan.isLan(link)) "Wi-Fi" else "Bluetooth"} sin la app: mensaje de ${info.from} (msgId ${info.msgId})" + if (info.call) " [llamada]" else "")
                 ack(link, info)
                 if (info.callEnd.isNotEmpty()) sink.callEnded(info.from, info.callEnd)
                 if (info.call || !info.quiet) sink.notify(info, false)
@@ -221,7 +227,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
 
     private fun ack(link: String, info: BgInbox.Info) {
         val my = me.lowercase()
-        if (my.isEmpty() || info.from.isEmpty()) return
+        if (my.isEmpty() || info.from.isEmpty() || !suyo(link, info.from)) return
         val o = JSONObject().put("v", 1).put("type", "ack").put("msgId", info.msgId).put("from", my).put("ts", now())
         val a = try { sink.ackSign(info.from, "ack|${info.msgId}|$my|${info.from}") } catch (e: Throwable) { null } // sin firma: el emisor la ignora
         if (a != null) o.put("a", a)

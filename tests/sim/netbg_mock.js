@@ -71,12 +71,15 @@ async function pumpOutbox(native, opts) {
   let cupo = (opts && opts.soloTrozos != null) ? opts.soloTrozos : Infinity;
   for (const item of (out.items || []).slice()) {
     const c = (cfg.contacts || []).find((x) => String(x.nx || '').toLowerCase() === item.nx);
+    if (!item.p) continue; // F-70: solo para Bluetooth y Wi-Fi local
     if (!c || !cfg.me) { r.sin_contacto.push(item.id); continue; }
+    const rl = item.rl || [], enP = (u) => !rl.length || rl.includes(u); // F-75b: primero los relés del puntero, y solo cuenta en uno de ellos
+    const van = (cfg.relays || []).slice().sort((a, b) => enP(b) - enP(a)).slice(0, 3);
     for (const k of (item.chunks || [])) {
-      if (k.ok || cupo <= 0) continue;
+      if (k.ok || cupo <= 0 || !van.some(enP)) continue;
       cupo--;
-      const oks = await Promise.all((cfg.relays || []).slice(0, 3).map((u) => publish(u, JSON.parse(k.ev))));
-      if (oks.some(Boolean)) { k.ok = true; r.trozos++; }
+      const oks = await Promise.all(van.map((u) => publish(u, JSON.parse(k.ev))));
+      if (oks.some((x, i) => x && enP(van[i]))) { k.ok = true; r.trozos++; }
     }
     if ((item.chunks || []).some((k) => !k.ok)) { r.a_medias.push(item.id); continue; } // el aviso no sale sin todos sus trozos
     const ev = await sealedEvent(String(cfg.me).toLowerCase(), c, item, out.f);

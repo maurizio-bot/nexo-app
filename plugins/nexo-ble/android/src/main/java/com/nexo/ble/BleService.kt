@@ -229,7 +229,7 @@ class BleService : Service() {
                 if (saved == null) { BleSinApp.nlog(app, "WARN", "Bluetooth sin la app: no hay nada guardado (tras $why): no se anuncia ni se recibe hasta abrir NEXO"); return@post }
                 if (currentNexoId.isNullOrEmpty()) { currentNexoId = saved.id; ridKey = saved.ridKey.ifEmpty { null }; ridEpochS = saved.epochS; visibleUntil = 0L }
                 val id = currentNexoId ?: return@post
-                val s = BleSinApp(app, id) { handler.post { if (live === this && !isAdvertising && !currentNexoId.isNullOrEmpty()) startAdvertisingInternal(currentNexoId!!) } }
+                val s = BleSinApp(app, id, saved) { handler.post { if (live === this && !isAdvertising && !currentNexoId.isNullOrEmpty()) startAdvertisingInternal(currentNexoId!!) } }
                 sinApp = s
                 s.start(why)
                 if (!isAdvertising) startAdvertisingInternal(id)
