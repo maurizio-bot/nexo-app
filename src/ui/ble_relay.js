@@ -39,7 +39,7 @@ import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } 
 import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
-import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, aTirar, tirar } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
+import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
 import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
 import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
@@ -442,7 +442,7 @@ export class BleRelay {
       });
     }
     self.queue.push(item);
-    if (self.queue.length > QUEUE_MAX) tirar(self, aTirar(self.queue, item)); // F-114: ni lo propio ni, si hay otra cosa, un mensaje
+    if (!hacerSitio(self, item, QUEUE_MAX)) { item._saved = Promise.resolve(false); return; } // F-114: no cabe: sin custodia, quien lo manda sigue con él
     var bytes = 0;
     self.queue.forEach(function(q) { bytes += q.size || 0; });
     while (bytes > QUEUE_MAX_BYTES) {

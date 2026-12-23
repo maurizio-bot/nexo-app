@@ -64,3 +64,10 @@ export function tirar(relay, q) {
   relay.seen.delete(tipo + ':' + q.id + ':' + q.dst + ':' + (q.h || ''));
   relay._drop(q);
 }
+// Con más de `max` en la cola sale uno. false: el que sale es el que acaba de llegar (todo lo demás es propio)
+export function hacerSitio(relay, item, max) {
+  if (relay.queue.length <= max) return true;
+  var sale = aTirar(relay.queue, item);
+  tirar(relay, sale);
+  return sale !== item;
+}
