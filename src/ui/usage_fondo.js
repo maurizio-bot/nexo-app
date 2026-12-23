@@ -24,9 +24,9 @@ function _t(ms) { return ms >= 3600000 ? (Math.round(ms / 360000) / 10).toString
 /** La línea del día (con 1 h o más detrás, como el gasto) */
 export function fondoLinea(f, mb) {
   if (!f || !(f.ms >= 3600000)) return '';
-  var k = f.k, t = function(n) { return k[n] ? k[n][0] : 0; };
+  var k = f.k, tn = function(n) { return k[n] ? k[n][0] : 0; };
   var cs = Object.keys(k).filter(function(n) { return NOM[n] && k[n][1] > 0; }).sort(function(a, b) { return k[b][0] - k[a][0]; });
-  return 'Nexbeat en segundo plano (' + _t(f.ms) + ' sin cargar): procesador ' + _t(f.cpu) + ' (sin la parte web) · teléfono despierto ' + Math.round(100 * f.desp / f.ms) + ' % · pantalla encendida ' + _t(t('pantalla')) + // i18n-ok: texto para el desarrollador
-    ' · Wi-Fi despierta ' + _t(t('wifi')) + ' · escaneo normal ' + _t(t('esc_normal')) + ' · escaneo rápido ' + _t(t('esc_rapido')) + // i18n-ok: texto para el desarrollador
-    ' · candados ' + _t(t('candados')) + (cs.length ? ' (' + cs.map(function(n) { return NOM[n] + ' ' + _t(k[n][0]) + ', ' + k[n][1] + ' veces'; }).join('; ') + ')' : '') + (f.nb > 0 ? ' · datos ' + mb(f.nb) : ''); // i18n-ok: texto para el desarrollador
+  return 'Nexbeat en segundo plano (' + _t(f.ms) + ' sin cargar): procesador ' + _t(f.cpu) + ' (sin la parte web) · teléfono despierto ' + Math.round(100 * f.desp / f.ms) + ' % · pantalla encendida ' + _t(tn('pantalla')) + // i18n-ok: texto para el desarrollador
+    ' · Wi-Fi despierta ' + _t(tn('wifi')) + ' · escaneo normal ' + _t(tn('esc_normal')) + ' · escaneo rápido ' + _t(tn('esc_rapido')) + // i18n-ok: texto para el desarrollador
+    ' · candados ' + _t(tn('candados')) + (cs.length ? ' (' + cs.map(function(n) { return NOM[n] + ' ' + _t(k[n][0]) + ', ' + k[n][1] + ' veces'; }).join('; ') + ')' : '') + (f.nb > 0 ? ' · datos ' + mb(f.nb) : ''); // i18n-ok: texto para el desarrollador
 }
