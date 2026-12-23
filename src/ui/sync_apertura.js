@@ -14,7 +14,7 @@ import { syncFp } from '../core/sync_fp.js';
 import { sinAcuseVencido } from '../core/late_ts.js';
 
 export var CUPO = 100 * 1024;
-var DIA = 86400000, INTENTOS = 3, SEGUIDAS_MS = 2000, CUPO_ESPERA_MS = 30000;
+var DIA = 86400000, INTENTOS = 3, SEGUIDAS_MS = 2000, CUPO_ESPERA_MS = 20000;
 // Sin respuesta (su app duerme, el camino se cayó): se vuelve a pedir a 1, 1 y 10 min y luego cada hora. A MEDIAS: contestó, pero un paso se perdió
 var ESPERAS_MS = [60000, 60000, 600000, 3600000], MEDIAS_MS = 120000;
 var SC_KEY = 'nexo_sync_sincubrir', SC_FPS = 2000, SC_CONT = 100;
@@ -79,7 +79,8 @@ export const syncApertura = {
   },
 
   // ---- cupo ---- Un contacto a la vez: el que compara lo toma entero y devuelve lo que no se usó
-  _cupoPon(n) { this._cupoQueda = n; this._cupoN = (this._cupoN || 0) + 1; },
+  // (un cupo nuevo no espera a las comparaciones de antes que se quedaron a medias con el suyo tomado)
+  _cupoPon(n) { this._cupoQueda = n; this._cupoN = (this._cupoN || 0) + 1; this._cupoCola = null; },
   _cupoToma(sess) {
     var self = this;
     if (sess.toma) return sess.toma;
