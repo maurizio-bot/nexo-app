@@ -102,8 +102,8 @@ function pickFile(p, name, b) {
   [r1, r2].forEach((rl) => { const h = rl._hidden.bind(rl); rl._hidden = (ws, ev) => {
     if (h(ws, ev)) return true;
     if (!ev || String(ev.content || '').length < 3000) return false;
-    pub.add(ev.id);
     if ((ws.tag || '').indexOf('p=B') < 0) return false;
+    pub.add(ev.id);
     if (perdidos.has(ev.id)) return true;
     if (!pierde || ev.id === primero) return false;
     if (!primero) { primero = ev.id; return false; }
