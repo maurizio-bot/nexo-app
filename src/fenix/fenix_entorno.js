@@ -212,7 +212,7 @@ export async function feCheckRecord(r, c, view) {
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
   if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } } // el «sí» anterior a un veto, aunque ya caducó, no revive
-  var seenG = {}, strong = 0, voided = 0, pinned = false, cerca = {};
+  var seenG = {}, strong = 0, voided = 0, pinned = false, cerca = {}, dan = [];
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
@@ -223,7 +223,7 @@ export async function feCheckRecord(r, c, view) {
     if (!(await feVerify(sk, a.sig, _attBody(r.nx, r.ep, r.n, r.old.ik, r.nw.ik, r.nw.sk, g, a.ts, a.ev)))) { out.bad++; continue; }
     var live = a.ev.indexOf('rv') >= 0 && a.ev.indexOf('fv') >= 0; // retrato y firma vivos (fases siguientes)
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
-    out.valid++;
+    out.valid++; dan.push(a.ts);
     if (live) strong++;
     if (ros[g] && a.ev.indexOf('cp') >= 0) cerca[g] = a.ts; // SEG-M2: dio fe con el teléfono nuevo delante
     if (ros[g] && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
@@ -237,15 +237,16 @@ export async function feCheckRecord(r, c, view) {
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
   out.ok = true; out.why = 'ok'; out.cerca = cerca;
+  dan.sort(function(x, y) { return y - x; }); out.desde = Math.max(dan[out.need - 1] || 0, ap ? ap.ts : 0); // desde entonces hay fe bastante
   return out;
 }
 
-// Aplica un registro aceptado al contacto. info: { prevIk, prevSk, now, rank, cerca }
+// Aplica un registro aceptado al contacto. info: { prevIk, prevSk, now, rank, cerca, desde }
 export function feApplyRecord(c, r, info) {
   var fe = c.fe || { ep: 0 };
   fe.seen = (fe.seen || []).concat(r.n).slice(-20);
   fe.ep = r.ep; fe.n = r.n; fe.st = 'ok'; fe.at = info.now; fe.rts = r.ts; fe.rk = info.rank || FE_RANK.att;
-  fe.prevIk = info.prevIk; fe.prevSk = info.prevSk; fe.rec = r; fe.cerca = info.cerca || {};
+  fe.prevIk = info.prevIk; fe.prevSk = info.prevSk; fe.rec = r; fe.cerca = info.cerca || {}; fe.desde = info.desde || 0;
   c.fe = fe;
   c.publicKey = r.nw.ik;
   if (c.pendingKey === r.nw.ik) delete c.pendingKey;
@@ -368,7 +369,8 @@ export class FenixEntorno {
       if (!d || typeof d !== 'object') return;
       if (!self.mine) self.mine = d.mine || null;
       self.out = (d.out || []).concat(self.out); self.yes = (d.yes || []).concat(self.yes);
-      self.claims = Object.assign({}, d.claims, self.claims);
+      var dc = d.claims || {}; Object.keys(self.claims).forEach(function(n) { if (dc[n] && dc[n].dec && !self.claims[n].dec) self.claims[n].dec = dc[n].dec; }); // lo decidido no se olvida
+      self.claims = Object.assign({}, dc, self.claims);
       self.to = Object.assign({}, d.to, self.to);
     }).then(function() {
       self._leyendo = false;
@@ -546,6 +548,7 @@ export class FenixEntorno {
     var net = this.ble && this.ble.net, now = Date.now(), n = 0;
     if (!this.on() || !net || typeof net.sendFenix !== 'function') return 0;
     await this.init();
+    await this._pumpNo(net, now);
     if (!this.mine || now - this.mine.ts > STALE_MS || this._meRechazaron()) return 0;
     var to = this._contacts().filter(function(c) { return c && c.publicKey; }).map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).filter(_isNx);
     for (var i = 0; i < to.length; i++) {
@@ -555,6 +558,21 @@ export class FenixEntorno {
     }
     if (n) { await this._save(); console.log('[FENIX-E] Registro de sucesión por internet a ' + n + ' contacto(s)'); }
     return n;
+  }
+  // SEG-M2: el «no fui yo» del teléfono de siempre, por el buzón de internet a TODOS sus contactos y guardianes, a diario mientras vale (antes, una
+  // vez y solo a los guardianes: sin red en ese momento no salía)
+  async _pumpNo(net, now) {
+    var vs = this.out.filter(function(v) { return now - v.ts < STALE_MS; }), me = this.me(), n = 0, self = this;
+    Object.keys(this.to).forEach(function(k) { if (/^fv/.test(k) && !vs.some(function(v) { return k.indexOf('fv' + v.vn + '|') === 0; })) delete self.to[k]; });
+    var ids = this._contacts().map(function(c) { return _nid(c.nexoId || c.deviceUUID); }).concat(Object.keys((this.fx && this.fx.state && this.fx.state.nodes) || {}).map(_nid));
+    ids = ids.filter(function(x, i) { return _isNx(x) && x !== me && ids.indexOf(x) === i; });
+    for (var i = 0; i < vs.length; i++) for (var j = 0; j < ids.length; j++) {
+      var k = 'fv' + vs[i].vn + '|' + ids[j];
+      if (now - (this.to[k] || 0) < FS_NET_MS) continue;
+      if (typeof net.online === 'function' && !net.online()) { i = vs.length; break; }
+      try { await net.sendFenix(ids[j], { k: 'fv', p: vs[i] }); this.to[k] = now; n++; } catch (e) { this.to[k] = now - FS_NET_MS + 5 * MIN; }
+    }
+    if (n) { await this._save(); console.log('[FENIX-E] «No fui yo» por internet: ' + n + ' envío(s)'); }
   }
   // --- guardián, tras dar fe (fase 2, punto 2): le pregunto al teléfono de siempre por Bluetooth E internet. → cuántos salieron ---
   async ask(owner, req, fa) {
@@ -629,7 +647,7 @@ export class FenixEntorno {
   onRecord(r, dev) { var self = this; return this._enCola(function() { return self._onRecord(r, dev); }); }
   onVeto(v, dev) { var self = this; return this._enCola(function() { return self._onVeto(v, dev); }); }
   onYes(y) { var self = this; return this._enCola(function() { return self._onYes(y); }); }
-  _meRechazaron() { var a = this.fx && this.fx.aviso, m = a && a.d && a.d.mine; return !!(m && m.vetoed); }
+  _meRechazaron() { var a = this.fx && this.fx.aviso, m = a && a.d && a.d.mine; return !!(m && m.vetoed && !m.sigue); }
   // «No fue él» con el registro dentro (fenix_aviso.js): ¿es bueno? Se mira sin aplicarlo (el rechazo no puede ser lo que ponga la llave
   // del teléfono rechazado). → su llave nueva o ''
   async llaveDe(r) {
@@ -639,6 +657,13 @@ export class FenixEntorno {
     if (!c) return '';
     if (c.fe && c.fe.st === 'ok' && c.fe.n === r.n && c.publicKey === r.nw.ik) return r.nw.ik;
     return (await feCheckRecord(r, c, this._view(c, list))).ok ? r.nw.ik : '';
+  }
+  // SEG-M2: lo que prueba ese registro, sin aplicarlo: { ik, rank, cerca } o null
+  async pruebaDe(r) {
+    if (!this.on() || !_recShape(r)) return null;
+    await this.init();
+    var list = this._contacts(), c = this._find(list, _nid(r.nx)), res = c && (await feCheckRecord(r, c, this._view(c, list)));
+    return res && res.ok ? { ik: r.nw.ik, rank: res.rank, cerca: res.cerca } : null;
   }
   // El teléfono de esa llave quedó rechazado con «No fue él»: se vuelve a la de antes (salvo que el de siempre dijera «sí, soy yo»)
   rechazar(nx, ik) {
@@ -681,7 +706,7 @@ export class FenixEntorno {
     if (!res.ok) return res.why;
     var pb = c.pendingBundle;
     delete c.pendingBundle;
-    feApplyRecord(c, r, { prevIk: c.publicKey, prevSk: view.oldSk, now: view.now, rank: res.rank, cerca: res.cerca });
+    feApplyRecord(c, r, { prevIk: c.publicKey, prevSk: view.oldSk, now: view.now, rank: res.rank, cerca: res.cerca, desde: res.desde });
     this._saveContacts(list);
     var ble = this.ble;
     if (pb && pb.ik === r.nw.ik && typeof ble._notePeerBundle === 'function') ble._notePeerBundle(nx, pb);
@@ -710,6 +735,7 @@ export class FenixEntorno {
       ratchetForget(nx, nw).catch(function() {});
       if (this.ble && this.ble._held) this.ble._held = this.ble._held.filter(function(h) { return h.nx !== nx; });
       _ev('nexo:e2e:key', { nexoId: nx, changed: false, rejected: true, vetoed: true });
+      var av = this.fx && this.fx.aviso; if (av && typeof av._finRev === 'function') await av._finRev(nx); // si la pausa se había quitado por esa llave, vuelve
     } else if (res.mode === 'warn') _ev('nexo:e2e:key', { nexoId: nx, changed: false, warn: true });
     return res.mode;
   }
@@ -774,10 +800,10 @@ export class FenixEntorno {
   }
   // SEG-M2 (dueño 23-12): «No fui yo» sigue vivo después de entrar: las recuperaciones de mi cuenta sin decidir, 30 días
   reclamos() {
-    var c = this.claims, now = Date.now();
+    var c = this.claims, now = Date.now(), out = this.out, yes = this.yes; // (con una versión anterior lo decidido solo quedaba en lo que se mandó)
     if (!this.on()) return [];
     return Object.keys(c).map(function(n) { return { n: n, k: c[n].k, dec: c[n].dec, rs: Math.min(Number(c[n].ts) || now, now), until: (c[n].at || Number(c[n].ts) || 0) + STALE_MS }; })
-      .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now; });
+      .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now && !yes.some(function(y) { return y.n === x.n; }) && !out.some(function(v) { return v.ep === c[x.n].ep && v.ts >= c[x.n].ts - DAY; }); });
   }
   async veto(n) {
     if (!this.on()) return 'off';
@@ -795,7 +821,7 @@ export class FenixEntorno {
       else console.warn('[FENIX-E] Veto cancelado: no se confirmó el desbloqueo');
       return v;
     }
-    self.out = self.out.concat(v).slice(-5); r.dec = 'no';
+    self.out = self.out.concat(v).slice(-5); (self.claims[n] || r).dec = 'no'; // (pudo entrar el registro mientras se desbloqueaba)
     await self._save();
     self._broadcast('fv', v, 'fv' + v.vn, [r.g]);
     console.warn('[FENIX-E] Veto enviado (con desbloqueo' + (v.vk ? ', llave del Keystore' : '') + ')');
@@ -811,7 +837,7 @@ export class FenixEntorno {
       return feBuildYes(self._sign.bind(self), { nx: self.me(), ep: r.ep, n: r.n, old: self._myIk(), nik: r.nw.ik, nsk: r.nw.sk, ts: Date.now(), vk: vk }, hw);
     });
     if (typeof y === 'string') { console.warn('[FENIX-E] «Sí, soy yo» sin confirmar: ' + y); return y; }
-    self.yes = self.yes.concat(y).slice(-5); r.dec = 'si';
+    self.yes = self.yes.concat(y).slice(-5); (self.claims[n] || r).dec = 'si';
     await self._save();
     self._broadcast('fy', y, 'fy' + y.n, [r.g]);
     console.log('[FENIX-E] «Sí, soy yo» enviado (época ' + r.ep + (y.vk ? ', llave del Keystore' : '') + ')');

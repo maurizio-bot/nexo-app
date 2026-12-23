@@ -254,6 +254,7 @@ function _onRequest(d) {
 }
 function _renderReqs() {
   var fx = _fx(), old = document.getElementById('nexo-fenix-ask'), ids = Object.keys(_reqs);
+  var foco = document.activeElement, enR = foco && old && old.contains(foco) && foco.classList.contains('fenix-codigo') ? foco.closest('.fenix-req').getAttribute('data-rid') : null, cur = enR ? foco.selectionStart : null;
   if (old) old.remove();
   if (!fx || !ids.length) return;
   var box = _el('div', 'nx-ask'); box.id = 'nexo-fenix-ask'; box.style.zIndex = '2147483647'; box.style.overflowY = 'auto';
@@ -314,6 +315,8 @@ function _renderReqs() {
     box.appendChild(card);
   });
   document.body.appendChild(box);
+  // otra petición que llega no le cierra el teclado a quien está escribiendo
+  if (enR) box.querySelectorAll('.fenix-req').forEach(function(x) { var i = x.getAttribute('data-rid') === enR && x.querySelector('.fenix-codigo'); if (i) try { i.focus(); i.setSelectionRange(cur, cur); } catch (e) {} });
 }
 
 // Teléfono nuevo: el código que enseña (o dicta) a cada guardián
