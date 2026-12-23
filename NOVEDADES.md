@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En un grupo, lo que escribes también les llega a los miembros que no son tus contactos aunque cierres Nexbeat antes de tener internet.
+- Mejoras de seguridad al recibir mensajes y fotos.
 </es-419>
 <it-IT>
 - In un gruppo, quello che scrivi arriva anche ai membri che non sono tuoi contatti, anche se chiudi Nexbeat prima di avere internet.
+- Miglioramenti di sicurezza nella ricezione di messaggi e foto.
 </it-IT>
 <en-US>
 - In a group, what you write also reaches members who are not your contacts, even if you close Nexbeat before you have internet.
+- Security improvements when receiving messages and photos.
 </en-US>
 <pt-BR>
 - Em um grupo, o que você escreve também chega aos membros que não são seus contatos, mesmo se você fechar o Nexbeat antes de ter internet.
+- Melhorias de segurança ao receber mensagens e fotos.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, ce que vous écrivez parvient aussi aux membres qui ne sont pas vos contacts, même si vous fermez Nexbeat avant d’avoir internet.
+- Améliorations de sécurité à la réception des messages et des photos.
 </fr-FR>
 <!-- /APK -->
 
