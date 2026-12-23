@@ -57,6 +57,10 @@ class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(
   chk('textos', r.texto_sigue && r.cola_2 <= 200);
   // contraprueba: todo mensajes ajenos → sale el más viejo
   vaciar(); const q0 = k; llenar(230); r.sale_el_mas_viejo = !tiene('r' + q0) && tiene('r' + (k - 1)) && rel.queue.length === 200; chk('viejo', r.sale_el_mas_viejo);
+  // solo cosas propias en la cola: lo ajeno no entra, y tampoco se dice que se guardó
+  vaciar(); for (let i = 0; i < 200; i++) rel.sendRouted({ v: 1, type: 'ack', to: nx(), msgId: 'mio' + i, from: rel.me() });
+  rel.intercept(chat('nocabe', nx(), nx()), '', V); await sleep(500);
+  r.sin_sitio_sin_custodia = !tiene('nocabe') && custodias('nocabe') === 0 && tiene('mio0'); chk('sin_sitio', r.sin_sitio_sin_custodia);
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('COLALLENA ' + JSON.stringify(r));
   try { win.close(); } catch (e) {}
