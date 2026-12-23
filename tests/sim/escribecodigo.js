@@ -21,6 +21,8 @@
 //  Tercera lectura: L19 un «no fui yo» dado entre la fe de los guardianes y el registro no se pierde aunque llegue después; L20 el «sí» a una petición
 //     no calla el «no» a otra; L21 el «no» repetido con razón, en espera, se resuelve ANTES de aceptar la llave (ni un mensaje a ella); L22 otra copia
 //     del registro no recupera fe que el veto anuló; L23 en el segundo intento, la lista buena sigue siendo la buena.
+//  Cuarta lectura: L24 un guardián con el reloj adelantado no hace perder el «no fui yo»; L25 el «no» en espera de un guardián que el dueño ya quitó no
+//     cierra el paso; L26 ni a lo que el teléfono de siempre confirmó con su «sí»; L27 un «no» anterior a ese «sí» no deshace, y el «sí» sale primero.
 // Uso: node escribecodigo.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -181,6 +183,15 @@ async function persona(nx) {
   { const mala = Object.assign({}, ros, { g: [], cs: [], sig: ros.sig }), vale = async (borra) => { const x = await nx2([G, G2]), rec = x.m.fx.store.owners[D.nx]; await x.ent.onRecord(x.rec, 'net:x'); await espera(40); if (borra) delete x.m.fx.store.owners[D.nx]; else rec.ros = mala;
       x.con.publicKey = D.pk; x.con.fe = { ep: 0 }; const y = await nx2([G, G2]); y.ent.ble = x.ent.ble; y.ent.fx = x.ent.fx; const nk = y.N2; await y.ent.onRecord(y.rec, 'net:x'); await espera(40); await x.m.llega({ type: 'fa', a: await aviso(hex('b'), nk) }); const s = await x.m.veto(D.nx, hex('b')), o = x.m.d.out[0]; return s === 'sent' && !!o && o.v.ros.g.length === ros.g.length; };
     info.L23 = [await vale(false), await vale(true)]; ok.L23_la_buena_en_el_segundo = info.L23.every(Boolean); }
+  { const x = await nx2([G, G2], 240000); const reg = await FE.feBuildRecord(x.N2.firma, Object.assign({}, x.rec, { ts: Date.now() })); info.L24a = await x.ent.onRecord(reg, 'net:x'); const v = await FE.feBuildVeto(D.firma, { nx: D.nx, ep: 1, old: D.pk, ts: Date.now() + 1000, au: 'lock' }); info.L24 = await x.ent.onVeto(v, 'net:x'); ok.L24_reloj_adelantado = info.L24a === 'accepted' && info.L24 === 'rollback'; }
+  const espera2 = async (conSi, quitado) => { const x = await nx2([G]); dijo(x.m, 60000); let reg = x.rec; const M = H;
+    if (quitado) { const ros3 = await FE.feRoster(D.firma, D.nx, D.pk, [G, G2, G3].map((p) => [p.nx, p.pk]), Date.now() - 1000); reg = await FE.feBuildRecord(x.N2.firma, Object.assign({}, x.rec, { t: 3, ros: ros3, att: x.rec.att.filter((z) => z.g !== H.nx) })); }
+    if (conSi) { x.con.fe = { ep: 0, ap: { ep: 1, n: reg.n, nik: x.N2.pk, nsk: x.N2.pk, ts: Date.now() - 120000 } }; }
+    const v = await noFue(M, hex('e')); v.ros = Object.assign({}, ros, { ts: Date.now() - 5 * DIA }); v.ros.sig = await D.firma(R.fxRosBody(v.ros)); v.sig = await M.firma(R.fxVetoBody(v)); v.a = await aviso(hex('e'), x.N2); v.r = reg; await x.m.llega({ type: 'fn', v }); const q0 = (x.m.d.vpend[D.nx] || []).length, s = await x.ent.onRecord(reg, 'net:x'); await espera(100); return [q0, s, x.con.publicKey === x.N2.pk]; };
+  info.L25 = await espera2(false, true); ok.L25_guardian_quitado_no_cierra = info.L25.join() === '1,accepted,true';
+  info.L26 = await espera2(true, false); ok.L26_con_su_si_entra = info.L26.join() === '1,accepted,true';
+  { const x = await nx2([G, G2]); await x.ent.onRecord(x.rec, 'net:x'); const t = Date.now(), y = await FE.feBuildYes(D.firma, { nx: D.nx, ep: 1, n: x.rec.n, old: D.pk, nik: x.N2.pk, nsk: x.N2.pk, ts: t + 2000 }); await x.ent.onYes(y); x.con.fe.ap.ts = t + 2000; const v = await FE.feBuildVeto(D.firma, { nx: D.nx, ep: 1, old: D.pk, ts: t + 1000, au: 'lock' }); info.L27 = await x.ent.onVeto(v, 'net:x');
+    const van = [], e2 = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [{ nexoId: G.nx, publicKey: G.pk }], net: { online: () => true, sendFenix: async (a, o) => { van.push(o.k); } } }, {}); e2.ready = Promise.resolve(); e2.out = [{ ep: 1, vn: hex('1'), ts: t }]; e2.yes = [{ ep: 1, n: hex('2'), ts: t + 5 }]; await e2.pumpNet(); info.L27b = van; ok.L27_el_si_manda = x.con.publicKey === x.N2.pk && !x.con.feWarn && van.join() === 'fy,fv'; }
   { q = await peticion('f1'); const i = tarjeta(q.key).querySelector('.fenix-codigo'); i.focus(); i.value = '12'; i.dispatchEvent(new w.Event('input', { bubbles: true })); w.dispatchEvent(new w.CustomEvent('nexo:fenix:request', { detail: { rid: 'otra', choices: [{ nx: DUENO, name: 'Ana' }], net: true, code: true } }));
     const a = w.document.activeElement; ok.L12_no_pierde_el_foco = !!a && a.className.indexOf('fenix-codigo') >= 0 && a.value === '12' && tarjeta(q.key).contains(a); }
   const m1 = await caso(H, [G, G2]), m2 = await caso(H, [G]), m3 = await caso(G3, [G, G2]); Object.assign(info, { m1, m2, m3 });
