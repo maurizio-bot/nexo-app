@@ -1,7 +1,7 @@
 /**
  * group_tarjetas.js — LAS TARJETAS DE MIEMBROS (NEXO ID, nombre y clave) que llegan por otra persona. Se mezcla en Groups.prototype.
- * Los cambios firmados que ya guardo de mis grupos dicen con qué clave firmó cada quien: una tarjeta que no concuerda con ellos no entra, y la
- * que sí concuerda ocupa el sitio de una «de oídas» que no. Sin cambios suyos guardados, como siempre (un NEXO ID de los de antes no sale de su
+ * Los cambios firmados que ya guardo de mis grupos dicen con qué clave firmó cada quien: una tarjeta que no concuerda con ellos no entra.
+ * Una clave que ya tengo no la cambia ninguna tarjeta. Sin cambios suyos guardados, como siempre (un NEXO ID de los de antes no sale de su
  * clave: eso solo no es motivo para no tomarla). De un administrador se toma igual: puede traer la clave de una cuenta recuperada.
  */
 import { gsVerify } from './group_state.js';
@@ -19,7 +19,5 @@ export var groupTarjetasMethods = {
   tarjetaVale(nx, k, por) {
     var self = this; por = _nid(por);
     return this.firmoCon(nx, k) >= 0 || this._vivos().some(function(g) { return self._isMember(g, nx) && self.isAdminOf(g.id, por); });
-  },
-  // ¿La clave `k` ocupa el sitio de `antes`? Solo si él firmó con `k` y nunca con `antes`
-  tarjetaMejor(nx, k, antes) { return this.firmoCon(nx, antes) < 0 && this.firmoCon(nx, k) > 0; }
+  }
 };
