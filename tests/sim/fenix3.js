@@ -208,7 +208,7 @@ const xor = (...bs) => { const o = Buffer.alloc(32); bs.forEach((b) => { if (b) 
   // ---------- F3: recuperación real: B en persona, C/D/E por internet ----------
   await sleep(21000); // los guardianes atienden un aviso a la vez (20 s)
   radio.unblock(nN, nat.B);
-  states.length = 0;
+  states.length = 0; Object.keys(cods).forEach((k) => { delete cods[k]; }); // los códigos de la petición anterior ya no valen
   const tF3 = Date.now(), logF3 = logs.length;
   fxN().startRecovery('Nuevo');
   let btYes = false; const net3 = [];
