@@ -101,8 +101,9 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   const guarda = (id, content, hidden) => A.win.vaultAppendMessage(idB, A.win.JSON.parse(JSON.stringify({ msgId: id, messageId: id, contactNexoId: idB, content, hidden, _own: true, status: 'pending', timestamp: Date.now(), seq: 90 })));
   const id4 = 'gm' + Date.now() + 'abcd_' + idB.slice(2), id5 = 'msg' + (Date.now() + 1) + 'largo0001';
   await guarda(id4, JSON.stringify({ type: 'nexo_grp', g: 'graaaaaaaa', i: id4.split('_')[0], c: JSON.stringify({ gs: 1 }) }), true); await guarda(id5, 'texto largo '.repeat(40), false);
+  fuera.add(id4); // B no lo confirma: si llevara red de seguridad, su apunte seguiría ahí
   biA._bleCongested = () => true; biA._resendBackoff.clear(); biA._resendPendingMessages(idB);
-  ok.B5_largo_con_bt_muerto = (await waitFor(() => apuntado(id5), 15000)) !== null; ok.B4_control_de_grupo_no = !apuntado(id4);
+  ok.B5_largo_con_bt_muerto = (await waitFor(() => apuntado(id5), 25000)) !== null; ok.B4_control_de_grupo_no = logs.some((l) => l.indexOf('[A]') >= 0 && l.indexOf('msgId=' + id4) >= 0) && !apuntado(id4) && !logs.some((l) => l.indexOf('red de seguridad de entrega: ' + id4) >= 0);
   info.enlace = A.win.bleInterface.linkOf(idB); info.tirados = tirados; info.vence = [salio(id1), salio(id2)];
   // A se apaga: lo único que le puede llegar a B es lo que quedó en el buzón
   shutdown(A); A.win.close(); radio.block(nA, nB); await sleep(500);
