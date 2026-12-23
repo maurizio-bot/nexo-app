@@ -1,0 +1,26 @@
+# TANDAS (dueño 23-12 00:15 UTC, vía coordinación). Manda sobre cualquier ORDEN anterior de COLA_S y COLA_F
+Dos ejecutoras a la vez: **A** (la sesión S) y **B** (la sesión F). Cada tanda son dos tareas que no tocan los mismos archivos y salen en UNA sola APK.
+
+| Tanda | A | B |
+|---|---|---|
+| 0 (en CI) | — | F-76b (rev/979e998) |
+| 1 | F-75b + F-69 + F-70 (listas) y D-22 Navidad | F-80 |
+| 2 | F-79 | F-24 + F-21 (resto) |
+| 3 | F-78 + F-81 | F-23 + D-8b |
+| 4 | F-BTSINRED (a, b, c) | F-82 + F-18 (resto) |
+| 5 | F-26 + F-31 | F-19 + F-10 + F-27 |
+| 6 | F-32 | F-35 |
+| 7 | F-ROTID2 + F-17b | F-1, F-2 y F-5 (comprobar) + F-7c |
+| 8 | SEG-A (mirar los nombres) | F-30 |
+| 9 en adelante | D-1, D-3, D-5, D-7, D-10, D-12, F-41, F-40 | D-2, D-4, D-6, D-9, D-11, D-13… |
+
+## Reglas
+1. **Sin esperar al CI.** En cuanto algo entra a rev/*, cada una empieza su tarea de la tanda siguiente, en rama nueva desde NEXOCHAT.
+2. **Quién sube:** la segunda que termina junta las dos ramas, pasa las pruebas nombradas de las dos y hace `subir.js revisar`. NOVEDADES: un solo bloque con lo de las dos.
+3. **Si el turno queda libre y la otra no ha terminado,** sube la que esté lista; lo de la otra va en la siguiente. Nada espera más de un CI.
+4. **Rojo:** lo arregla la dueña de la prueba roja, y solo esa parte (roja en local → verde). Cuando esté verde en local se le junta lo que ya esté listo y se sube de nuevo. La otra no se detiene.
+   Sigue prohibido subir cosas nuevas encima de un rojo sin arreglar, y quitar o aflojar una prueba.
+5. **Conflictos:** antes de tocar un archivo que está en la rama viva de la otra, avisarle (send_message, una línea). Si choca, esa parte la hace quien ya tiene el archivo.
+6. **Verde:** se publica. Si a la sesión se le niega, el sha a coordinación.
+7. Lo que se ve (diseño nuevo) lleva captura a coordinación antes de publicar; si no hay respuesta a tiempo, la APK sale sin esa parte.
+8. No cambia nada más: roja previa por el camino real, lectura en frío, ninguna protección abajo y ningún camino recortado.
