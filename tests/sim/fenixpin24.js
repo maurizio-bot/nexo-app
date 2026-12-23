@@ -53,6 +53,7 @@ const { importSrc } = require('./srcmod');
   const ks = new Map(); // alias → { priv, usos (null = sin límite) }
   const llamadasLlave = [];
   let sinLimite = false; // M: un KeyMint que no aplica el límite
+  let discoMal = false;
   let evaluadas = 0;
   let fallaCodigo = false; // S6: fallo de llave con código "LLAVE" y un texto que no dice nada
   let fallaOtroCodigo = false; // S7a: el Kotlin dio un código que NO es de la llave aunque el texto diga «not found»
@@ -63,7 +64,7 @@ const { importSrc } = require('./srcmod');
   const ecdh = (priv) => { const e = nodeCrypto.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(priv, 'hex')); return e; };
   global.Capacitor = { Plugins: { NexoBLE: {
     loadFromFile: async ({ filename }) => (files.has(filename) ? { exists: true, content: files.get(filename) } : { exists: false }),
-    saveToFile: async ({ filename, content }) => { files.set(filename, content); return {}; },
+    saveToFile: async ({ filename, content }) => { if (discoMal) throw new Error('ENOSPC'); files.set(filename, content); return {}; },
     deleteFile: async ({ filename }) => { files.delete(filename); return {}; },
     fxOprfInfo: async () => ({ disponible: true, sb: false }),
     fxOprfLlave: async (a) => {
@@ -132,6 +133,13 @@ const { importSrc } = require('./srcmod');
   G = mkGuard(); evaluadas = 0;
   const rr = await intento(G);
   ok('R_roto_es_bloqueado', rr.err === 'bloq' && evaluadas === 0, JSON.stringify({ err: rr.err, evaluadas }));
+
+  // G: el intento no se pudo guardar en el disco (lleno): no se evalúa (al reiniciar la app ese intento no contaría); con disco, sí
+  ks.clear(); files.clear(); llamadasLlave.length = 0;
+  G = mkGuard(); await altaDueno(G); evaluadas = 0; discoMal = true;
+  const g1 = await intento(G), evG = evaluadas; discoMal = false; clock += 40 * 24 * 3600 * 1000;
+  const g2 = await intento(G);
+  ok('G_sin_guardar_no_evalua', g1.err === 'no' && !g1.x && evG === 0 && !!g2.x, JSON.stringify({ err: g1.err, evG, luego: !!g2.x }));
 
   // E: rotada tras éxito (y una prueba falsa no rota)
   ks.clear(); files.clear(); llamadasLlave.length = 0;

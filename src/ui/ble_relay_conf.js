@@ -9,6 +9,7 @@ export var HOP_FAIL_BASE_MS = 15000, HOP_FAIL_MAX_MS = 600000; // 3058: espera t
 // cuanto más falla un camino, más se espera, hasta 10 min; vuelve a 15 s en cuanto ese camino entrega algo.
 export function _hopFailWaitMs(n) { return Math.min(HOP_FAIL_MAX_MS, HOP_FAIL_BASE_MS * Math.pow(2, Math.max(0, (n || 1) - 1))); }
 export var QUEUE_MAX = 200;
+export var HOP_MAX_FILES = 2; // F-41: archivos de paso a la vez hacia el mismo siguiente teléfono por Bluetooth
 export var HOP_MAX_PAR = 6; // 3239: como mucho 6 paquetes con confirmación a la vez hacia el mismo siguiente teléfono
 export var QUEUE_MAX_BYTES = 30000000; // lo guardado de paso para otros (fotos, textos largos) no pasa de ~30 MB
 export var SEEN_TTL_MS = 3600000;
