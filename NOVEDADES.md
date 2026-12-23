@@ -14,43 +14,40 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Las reacciones en los grupos ya las ven todos los miembros.
+- Una foto o un archivo que quedó a medias en el otro teléfono se manda otra vez solo.
+- Si tu cuenta es de una versión antigua y agregas a alguien por internet, la app te dice que hay que acercarse, y la solicitud le llega sola al estar cerca con «Agregar» abierto.
+</es-419>
+<it-IT>
+- Le reazioni nei gruppi ora le vedono tutti i membri.
+- Una foto o un file rimasto a metà sull'altro telefono viene rimandato da solo.
+- Se il tuo account è di una versione vecchia e aggiungi qualcuno via internet, l'app ti dice che bisogna avvicinarsi, e la richiesta arriva da sola quando siete vicini con «Aggiungi» aperto.
+</it-IT>
+<en-US>
+- Reactions in groups are now seen by all members.
+- A photo or file left incomplete on the other phone is sent again by itself.
+- If your account is from an old version and you add someone over the internet, the app tells you to get close, and the request arrives by itself when you are nearby with “Add” open.
+</en-US>
+<pt-BR>
+- As reações nos grupos agora são vistas por todos os membros.
+- Uma foto ou arquivo que ficou pela metade no outro celular é enviado de novo sozinho.
+- Se a sua conta é de uma versão antiga e você adiciona alguém pela internet, o app avisa que é preciso se aproximar, e a solicitação chega sozinha quando estiverem perto com “Adicionar” aberto.
+</pt-BR>
+<fr-FR>
+- Les réactions dans les groupes sont maintenant vues par tous les membres.
+- Une photo ou un fichier resté incomplet sur l'autre téléphone est renvoyé tout seul.
+- Si ton compte vient d'une ancienne version et que tu ajoutes quelqu'un par internet, l'app te dit de te rapprocher, et la demande arrive toute seule quand vous êtes proches avec « Ajouter » ouvert.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK 3700 (23-12-2026)
 - Sin internet, fotos, notas de voz y archivos de hasta 1 MB, y textos muy largos, salen por Bluetooth o Wi-Fi local aunque cierres la app.
 - Con la app cerrada, mensajes y llamadas llegan también por el Wi-Fi local.
 - Al llegar un mensaje nuevo, las fotos, audios y mensajes de grupo anteriores que faltaban salen solos.
 - Si tu teléfono pierde un texto tuyo y el otro lo tiene, vuelve solo.
 - Un texto «no entregado» que el otro sí tenía pasa solo a ✓✓.
-</es-419>
-<it-IT>
-- Senza internet, foto, note vocali e file fino a 1 MB, e testi molto lunghi, partono via Bluetooth o Wi-Fi locale anche con l'app chiusa.
-- Con l'app chiusa, messaggi e chiamate arrivano anche dal Wi-Fi locale.
-- Quando arriva un messaggio nuovo, foto, audio e messaggi di gruppo precedenti mancanti partono da soli.
-- Se il tuo telefono perde un tuo testo e l'altro lo ha, torna da solo.
-- Un testo «non consegnato» che l'altro aveva passa da solo a ✓✓.
-</it-IT>
-<en-US>
-- Without internet, photos, voice notes and files up to 1 MB, and very long texts, go over Bluetooth or local Wi-Fi even with the app closed.
-- With the app closed, messages and calls also arrive over local Wi-Fi.
-- When a new message arrives, earlier photos, voice notes and group messages that were missing are sent by themselves.
-- If your phone loses a text of yours and the other person has it, it comes back by itself.
-- A “not delivered” text the other person did have turns to ✓✓ by itself.
-</en-US>
-<pt-BR>
-- Sem internet, fotos, áudios e arquivos de até 1 MB, e textos muito longos, saem por Bluetooth ou Wi-Fi local mesmo com o app fechado.
-- Com o app fechado, mensagens e chamadas também chegam pelo Wi-Fi local.
-- Quando chega uma mensagem nova, fotos, áudios e mensagens de grupo anteriores que faltavam saem sozinhos.
-- Se o seu celular perder um texto seu e o outro o tiver, ele volta sozinho.
-- Um texto “não entregue” que o outro já tinha passa sozinho para ✓✓.
-</pt-BR>
-<fr-FR>
-- Sans internet, photos, vocaux et fichiers jusqu'à 1 Mo, et textes très longs, partent par Bluetooth ou Wi-Fi local même app fermée.
-- App fermée, messages et appels arrivent aussi par le Wi-Fi local.
-- Quand un nouveau message arrive, les photos, vocaux et messages de groupe précédents manquants partent tout seuls.
-- Si ton téléphone perd un de tes textes et que l'autre l'a, il revient tout seul.
-- Un texte « non remis » que l'autre avait passe tout seul à ✓✓.
-</fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK 3697 (23-12-2026)
 - Preparada la videollamada por internet para seguir con vídeo de verdad, igual de cifrado, cuando la red no deja la conexión directa. Se activará desde el servidor, sin otra actualización.
