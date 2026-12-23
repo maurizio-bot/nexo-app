@@ -2,12 +2,18 @@
 //  E  el guardián ESCRIBE el código del teléfono nuevo en la tarjeta real; la app no se lo enseña ni lo lleva en el evento, y no hay botón que
 //     lo dé por bueno. E1 aviso «llámale tú»; E2 sin código a la vista; E3 un «sí» sin código (el botón de antes) no entrega nada; E4 un
 //     código equivocado no entrega y deja reintentar; E5 el bueno entrega; E6 a la 3.ª mala la petición se cierra y ya ni el bueno vale.
-//  F  «No fue él» sigue vivo después de entrar: F1 el guardián lo dice 20 días después y F2 otro contacto lo acepta; F3 pasados 31, no;
+//  F  «No fue él» sigue vivo después de entrar: F1 el guardián lo dice 20 días después y F2 otro contacto lo acepta; F3 pasados 61, no (el guardián pudo ver el aviso hasta 30 días después que él);
 //     F4 el aviso sigue saliendo a diario para el guardián que estuvo días sin abrir la app; F5 lleva cuándo se recuperó.
 //  V  el teléfono de siempre (Entorno): V1 cerró la pregunta y su «No fui yo» sigue en la lista de avisos; V2 al tocarlo sale el veto.
 //  M  un guardián malo no deja fuera al dueño para siempre: M1 su primer «no» frena; M2 al volver con llave nueva se quita la pausa de internet;
 //     M3 su segundo «no» ya no frena si otros 2 guardianes de la lista dieron fe EN PERSONA después del primero; M4 sin ellos, sí frena;
 //     M5 el «no» de OTRO guardián sí frena; M6 el teléfono rechazado sigue fuera.
+//  Lectura en frío: L1 su segundo «no» llega ANTES que el registro nuevo (con él dentro): tampoco frena, y el registro entra después; L2 el teléfono
+//     nuevo sigue mandando su registro y su aviso si 2 guardianes más lo confirmaron en persona; L3 el primer «no» me llegó tarde (vale su hora, no la de
+//     llegada); L4 el teléfono de siempre deshace: vuelve la pausa; L5 una llave con fe de ANTES del «no» no quita la pausa; L6 la pausa se repasa sola
+//     (quien actualiza la app); L7 el ladrón borra lo del guardián: su botón sigue; L8 «No fui yo» sin red sale luego a TODOS; L9 leer tarde el archivo no
+//     olvida quién dijo que no ni lo ya decidido; L10 el registro que entra mientras se pide el desbloqueo; L11 lo decidido con la versión de antes;
+//     L12 el campo no pierde el foco cuando llega otra petición.
 // Uso: node escribecodigo.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -81,7 +87,7 @@ async function persona(nx) {
   salto = 20 * DIA; const enLista = e.list().some((x) => x.rd === hex('a') && x.canVeto);
   info.F1 = await e.veto(D.nx, hex('a')); ok.F1_guardian_a_los_20_dias = enLista && info.F1 === 'sent' && e.fuera(hex('a'));
   salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('b')) }); salto = 20 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('b')) }); ok.F2_otro_lo_acepta_a_los_20 = e.fuera(hex('b'));
-  salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('c')) }); salto = 31 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('c')) }); ok.F3_a_los_31_no = !e.fuera(hex('c'));
+  salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('c')) }); salto = 61 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('c')) }); ok.F3_a_los_61_no = !e.fuera(hex('c'));
   salto = 0;
   { const van = [], n = new FenixAviso({ localNexoId: YOG, getBLEContacts: () => [{ nexoId: G.nx, publicKey: G.pk }], net: { sendFenix: async (a, o) => { van.push(a + o.k); } } }, { store: { owners: {} } });
     await n.onRestored({ nexoId: YOG, contacts: [] }, Date.now(), DIA, miPk); await n._pump(); const uno = van.filter((x) => x === G.nx + 'fa').length;
@@ -107,11 +113,46 @@ async function persona(nx) {
     const rec = await FE.feBuildRecord(N2.firma, { nx: D.nx, ep: 2, ts: Date.now(), n: hex('7'), old: { ik: D.pk, sk: D.pk }, nw: { ik: N2.pk, sk: N2.pk }, t: 4, att: at, ros: ros2 });
     const res = await FE.feCheckRecord(rec, con, { now: Date.now(), oldSk: D.pk, keyOf: () => null });
     if (!res.ok) return { error: res.why };
-    FE.feApplyRecord(con, rec, { prevIk: D.pk, prevSk: D.pk, now: Date.now(), rank: res.rank, cerca: res.cerca });
+    FE.feApplyRecord(con, rec, { prevIk: D.pk, prevSk: D.pk, now: Date.now(), rank: res.rank, cerca: res.cerca, desde: res.desde });
     await m.trasRegistro(D.nx); const pausa = V.fxRevHas(D.nx);
     await m.llega({ type: 'fa', a: await aviso(hex('e'), N2) }); await m.llega({ type: 'fn', v: await noFue(malo2, hex('e')) });
     return { frena, pausa, otra: m.fuera(hex('e')), viejo: m.fuera(hex('d')) && m.llaveFuera(D.nx, N1.pk) };
   };
+  // La app de un contacto con el Entorno DE VERDAD: A dijo que no a N1; la cuenta vuelve con N2
+  const nx2 = async (cerca, cuando) => {
+    const N2 = await persona('x'), con = { nexoId: D.nx, publicKey: D.pk, name: 'Ana', fe: { ep: 0 } }, m = movil(con), ent = new FE.FenixEntorno(m.ble, m.fx); ent.ready = Promise.resolve(); ent.keys = (nx) => (nx === D.nx ? { ik: D.pk, sk: D.pk } : null); ent.signer = { ik: 'yo', sk: 'yo', sign: async () => null };
+    w.vaultSaveContacts = () => {}; m.fx.ent = ent; m.fx.aviso = m; const ts = Date.now() + (cuando || 0), at = [];
+    for (const g of [G, G2, G3, H]) at.push(await FE.feAttest(g.firma, { nx: D.nx, ep: 1, n: hex('6'), oldIk: D.pk, nwIk: N2.pk, nwSk: N2.pk, g: g.nx, ts, ev: cerca.includes(g) ? ['sh', 'cp'] : ['sh'] }));
+    const ros2 = await FE.feRoster(D.firma, D.nx, D.pk, [G, G2, G3, H].map((p) => [p.nx, p.pk]), Date.now() - 9e6);
+    const rec = await FE.feBuildRecord(N2.firma, { nx: D.nx, ep: 1, ts: ts + 5, n: hex('6'), old: { ik: D.pk, sk: D.pk }, nw: { ik: N2.pk, sk: N2.pk }, t: 4, att: at, ros: ros2 });
+    return { N2, con, m, ent, rec };
+  };
+  const dijo = (m, hace) => { m.d.rev[D.nx] = { rd: [hex('d')], at: Date.now(), by: H.nx, de: { [H.nx]: Date.now() - (hace || 0) } }; V.fxRevLoad(m.d.rev); };
+  { const x = await nx2([G, G2]); dijo(x.m, 60000); const v = await noFue(H, hex('e')); v.a = await aviso(hex('e'), x.N2); v.r = x.rec; await x.m.llega({ type: 'fn', v }); const antes = x.m.fuera(hex('e')) || x.m.llaveFuera(D.nx, x.N2.pk);
+    await x.ent.onRecord(x.rec, 'net:x'); await espera(60); ok.L1_no_antes_que_el_registro = !antes && x.con.publicKey === x.N2.pk && !V.fxRevHas(D.nx); }
+  { const n = movil(); n.fx.ent = { mine: { att: [{ g: G.nx, ev: ['sh', 'cp'] }, { g: G2.nx, ev: ['sh', 'cp'] }, { g: H.nx, ev: ['sh'] }], old: { ik: miPk } }, init: async () => {}, on: () => true };
+    const van = async (cp) => { n.fx.ent.mine.att[1].ev = cp ? ['sh', 'cp'] : ['sh']; n.d.mine = { nx: YOG, rs: Date.now(), rd: hex('8'), ms: DIA, pk: miPk, done: {} }; V.fxRevLoad({});
+      const rosY = { nx: YOG, ts: Date.now() - 9e6, g: [[H.nx, H.pk]], cs: [] }; rosY.sig = b64(await E2E.e2eSign(new TextEncoder().encode(R.fxRosBody(rosY)))); const v = { o: YOG, rs: Date.now(), rd: hex('8'), by: H.nx, ts: Date.now(), k: 'g', ros: rosY }; v.sig = await H.firma(R.fxVetoBody(v));
+      await n.llega({ type: 'fn', v }); return { dicho: !!n.d.mine.vetoed, sigue: !!(await n._aviso()), ent: FE.FenixEntorno.prototype._meRechazaron.call({ fx: { aviso: n } }) }; };
+    const a = await van(true), b = await van(false); info.L2 = { a, b }; ok.L2_el_nuevo_no_se_rinde = a.dicho && a.sigue && a.ent === false && b.dicho && !b.sigue && b.ent === true; }
+  { const m = movil({ nexoId: D.nx, publicKey: D.pk, name: 'Ana' }); await m.llega({ type: 'fa', a: await aviso(hex('d')) }); const v = await noFue(H, hex('d')); v.ts -= 1800000; v.sig = await H.firma(R.fxVetoBody(v)); await m.llega({ type: 'fn', v }); const r = m.d.rev[D.nx]; ok.L3_vale_la_hora_del_no = !!r && !!r.de && r.de[H.nx] === v.ts; }
+  { const x = await nx2([G, G2]); dijo(x.m, 60000); await x.ent.onRecord(x.rec, 'net:x'); await espera(60); const sinPausa = !V.fxRevHas(D.nx); const fv = await FE.feBuildVeto(D.firma, { nx: D.nx, ep: 1, old: D.pk, ts: Date.now() + 50, au: 'lock' }); await x.ent.onVeto(fv, 'net:x'); await espera(60);
+    ok.L4_deshacer_devuelve_la_pausa = sinPausa && x.con.publicKey === D.pk && V.fxRevHas(D.nx); }
+  { const x = await nx2([G, G2], -3600000); dijo(x.m, 60000); await x.ent.onRecord(x.rec, 'net:x'); await espera(60); ok.L5_fe_de_antes_no_quita_la_pausa = x.con.publicKey === x.N2.pk && V.fxRevHas(D.nx); }
+  { const x = await nx2([G, G2]); await x.ent.onRecord(x.rec, 'net:x'); delete x.con.fe.desde; delete x.con.fe.cerca; x.m.d.rev[D.nx] = { rd: [hex('d')], at: Date.now() - 60000, by: H.nx }; V.fxRevLoad(x.m.d.rev); const antes = V.fxRevHas(D.nx); await x.m._pump(); ok.L6_se_repasa_sola = antes && !V.fxRevHas(D.nx); }
+  { const m = movil(); await m.llega({ type: 'fa', a: await aviso(hex('a')) }); m.fx.store.owners = {}; const f = m.list().find((x) => x.rd === hex('a')); ok.L7_el_boton_sigue = !!f && f.canVeto && (await m.veto(D.nx, hex('a'))) === 'sent'; }
+  { const van = []; let red = false; const ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [G, G2].map((p) => ({ nexoId: p.nx, publicKey: p.pk })), net: { online: () => red, sendFenix: async (a, o) => { if (!red) throw new Error('sin red'); van.push(a + o.k); } } }, { state: { nodes: { [G.nx]: {} } } }); ent.ready = Promise.resolve();
+    const n1 = hex('9'); ent.signer = { ik: D.pk, sk: D.pk, sign: D.firma }; ent.gate = async () => ({ ok: true }); ent.claims[n1] = { v: 1, k: 'fs', nx: YOG, ep: 1, n: n1, ts: Date.now(), at: Date.now(), nw: { ik: 'x', sk: 'y' } };
+    const s = await ent.veto(n1); red = true; await ent.pumpNet(); await ent.pumpNet(); info.L8 = [s, van]; ok.L8_no_fui_yo_sale_a_todos = s === 'sent:lock' && van.sort().join() === [G.nx + 'fv', G2.nx + 'fv'].join(); }
+  { const disco = { 'nexo_fenix_aviso.json': { rev: { [D.nx]: { rd: [hex('d')], at: 5, by: H.nx, de: { [H.nx]: 5 } } } }, 'nexo_fenix_entorno.json': { claims: { [hex('9')]: { k: 'fs', n: hex('9'), dec: 'si', ts: Date.now() } } } };
+    w.Capacitor = { Plugins: { NexoBLE: { loadFromFile: async ({ filename }) => (disco[filename] ? { exists: true, content: JSON.stringify(disco[filename]) } : { exists: false }), saveToFile: async () => ({}) } } };
+    const m = movil(); m.d.rev[D.nx] = { rd: [hex('e')], at: 9, by: G.nx, de: { [G.nx]: 9 } }; await m.init(); const ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); ent.claims[hex('9')] = { k: 'fs', n: hex('9'), ts: Date.now(), at: Date.now() }; await ent.init(); clearInterval(m._timer); delete w.Capacitor;
+    const de = m.d.rev[D.nx].de || {}; ok.L9_leido_tarde = de[H.nx] === 5 && de[G.nx] === 9 && ent.claims[hex('9')].dec === 'si'; }
+  { const n1 = hex('9'), ent = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); ent.ready = Promise.resolve(); ent.signer = { ik: D.pk, sk: D.pk, sign: D.firma }; const c = { k: 'fc', nx: YOG, ep: 1, n: n1, ts: Date.now(), nw: { ik: G.pk, sk: G.pk } }; ent.claims[n1] = c;
+    ent.gate = async () => { ent.claims[n1] = Object.assign({}, c, { k: 'fs', at: Date.now() }); return { ok: true }; }; await ent.approve(n1); ok.L10_decide_durante_el_desbloqueo = ent.reclamos().length === 0;
+    const e2 = new FE.FenixEntorno({ localNexoId: YOG, getBLEContacts: () => [] }, {}); e2.claims[n1] = { k: 'fs', nx: YOG, ep: 1, n: n1, ts: Date.now() }; const uno = e2.reclamos().length; e2.yes = [{ n: n1, ts: Date.now() }]; const dos = e2.reclamos().length; e2.yes = []; e2.out = [{ ep: 1, ts: Date.now() }]; ok.L11_lo_decidido_antes = uno === 1 && dos === 0 && e2.reclamos().length === 0; }
+  { q = await peticion('f1'); const i = tarjeta(q.key).querySelector('.fenix-codigo'); i.focus(); i.value = '12'; i.dispatchEvent(new w.Event('input', { bubbles: true })); w.dispatchEvent(new w.CustomEvent('nexo:fenix:request', { detail: { rid: 'otra', choices: [{ nx: DUENO, name: 'Ana' }], net: true, code: true } }));
+    const a = w.document.activeElement; ok.L12_no_pierde_el_foco = !!a && a.className.indexOf('fenix-codigo') >= 0 && a.value === '12' && tarjeta(q.key).contains(a); }
   const m1 = await caso(H, [G, G2]), m2 = await caso(H, [G]), m3 = await caso(G3, [G, G2]); Object.assign(info, { m1, m2, m3 });
   ok.M1_el_primero_frena = m1.frena === true; ok.M2_llave_nueva_quita_la_pausa = m1.pausa === false; ok.M3_el_segundo_no_frena = m1.otra === false;
   ok.M4_sin_dos_en_persona_frena = m2.otra === true; ok.M5_otro_guardian_si_frena = m3.otra === true; ok.M6_el_rechazado_sigue_fuera = m1.viejo === true;
