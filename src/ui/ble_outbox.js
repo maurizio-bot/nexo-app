@@ -401,10 +401,13 @@ export const BLE_OUTBOX_METHODS = {
     if (self._outboxBusy) { self._outboxAgain = why || 'otra vez'; return Promise.resolve(0); }
     self._outboxBusy = true;
     var gen = self._outboxGen || 0, viejo = function() { if (gen === (self._outboxGen || 0)) return false; self._outboxSig = ''; self._outboxAgain = 'cambió la clave de un contacto'; return true; }; // SEG-K
-    var items = [], seen = {}, broke = false, files = 0, bigs = 0, seq0 = self._outboxGoneN || 0;
+    var items = [], seen = {}, broke = false, faltan = [], files = 0, bigs = 0, seq0 = self._outboxGoneN || 0;
     var fuera = function(id) { return !!self._outboxGone && self._outboxGone.get(id) > seq0; }; // F-36: retirado (salió, se borró) mientras se armaba la lista
-    var add = function(it) {
-      if (!it) { broke = true; return; }  // no se pudo armar (clave aún no lista…): esta vuelta no se toca la lista del nativo
+    // No se pudo armar (su clave o su paquete aún no llega): ese espera otra vuelta. F-118: antes un contacto sin su paquete frenaba lo de todos.
+    // Solo si el teléfono ya lo tenía de antes no se toca la lista: dársela sin él se lo quitaría
+    var estaba = {}; String(self._outboxSig || '').split(',').forEach(function(x) { if (x) estaba[x] = 1; });
+    var add = function(it, id) {
+      if (!it) { faltan.push(id); if (!id || estaba[id]) broke = true; return; }
       if (!it.skip && grp[it.id]) { if (deGrupo.length < OUT_MAX) deGrupo.push(it); return; }
       if (!it.skip && !seen[it.id] && items.length < OUT_MAX) { seen[it.id] = 1; items.push(it); }
     };
@@ -440,21 +443,21 @@ export const BLE_OUTBOX_METHODS = {
             if (id && files < OUT_FILES_MAX && outboxFileFits(m)) {
               if (_outSize(m) > OUT_SMALL_MAX_BYTES && ++bigs > OUT_BIG_MAX) return; // F-36: dos grandes a la vez; el siguiente entra cuando sale uno
               files++; any = true;
-              chain = chain.then(function() { return self._outboxFileItem(nx, id, m); }).then(add);
+              chain = chain.then(function() { return self._outboxFileItem(nx, id, m); }).then(function(it) { add(it, id); });
               return;
             }
             if (id && outboxTooBig(m) && (Number(m.timestamp) || 0) >= OUT_T0) { // aviso único por mensaje y sesión (el dueño: este aviso no se calla, pero no se repite por vuelta)
               var nt = self._outboxBigNoted || (self._outboxBigNoted = new Set());
               if (!nt.has(id)) { nt.add(id); try { _showToast(t('outbox_saldra_abrir', 'Es grande: saldrá cuando abras Nexbeat, no con la app cerrada'), 'info'); } catch (e) {} }
             }
-            if (id && outboxLargo(m)) { any = true; chain = chain.then(function() { return self._outboxLargoItem(nx, id, m); }).then(add); return; } // F-70
+            if (id && outboxLargo(m)) { any = true; chain = chain.then(function() { return self._outboxLargoItem(nx, id, m); }).then(function(it) { add(it, id); }); return; } // F-70
             if (!id || !outboxFits(m)) return;
             if (self._callOut && self._callOut.has(id)) return; // una llamada vieja no debe sonar tarde
             if (self._quietOut && self._quietOut.has(id)) return;
             any = true;
             var gid = m.hidden === true ? outboxGrpOf(m) : ''; // F-66: el grupo va por fuera del sobre (_chatEnv), también tras reabrir la app
             if (gid) { self._groupOut = self._groupOut || new Map(); if (!self._groupOut.has(id)) self._groupOut.set(id, gid); if (self._groupOut.size > 500) self._groupOut.delete(self._groupOut.keys().next().value); grp[id] = 1; }
-            chain = chain.then(function() { return self._outboxItem(nx, id, m.content || m.text || '', m.seq, m.timestamp, null); }).then(add);
+            chain = chain.then(function() { return self._outboxItem(nx, id, m.content || m.text || '', m.seq, m.timestamp, null); }).then(function(it) { add(it, id); });
           });
           if (!any && self._outboxNx) self._outboxNx.delete(nx);
           return chain;
@@ -468,7 +471,7 @@ export const BLE_OUTBOX_METHODS = {
         self._outboxRetry();
         return items.length;
       }
-      self._outboxBroke = 0;
+      if (faltan.length) self._outboxRetry(); else self._outboxBroke = 0;
       var cache = self._outboxPk || (self._outboxPk = new Map());
       cache.forEach(function(v, k) { if (!seen[k]) cache.delete(k); });
       var sig = items.map(function(x) { return x.id; }).join(',');

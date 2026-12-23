@@ -664,7 +664,7 @@ export const BLE_KEY_METHODS = {
       return Promise.resolve(false);
     }
     return ratchetNotePeerBundle(nx, b).then(function(ok) {
-      if (ok) { self._markProto2(nx, b.ik); self._kxGot(nx); }
+      if (ok) { self._markProto2(nx, b.ik); self._kxGot(nx); if (self._outboxNx && self._outboxNx.has(nx) && typeof self._outboxSoon === 'function') self._outboxSoon('ya se le puede cifrar'); } // i18n-ok: registro (F-118)
       return ok;
     }).catch(function() { return false; });
   },
