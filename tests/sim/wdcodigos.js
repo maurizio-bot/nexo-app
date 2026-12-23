@@ -71,7 +71,14 @@ try { if (!global.localStorage) global.localStorage = { getItem() { return null;
   await espera(300); global.setTimeout = st0;
   const wn7 = sent.find((x) => x.type === 'wn' && x.id === 'f7');
   dalo(true); await espera(50);
-  ok('F4_permiso_sin_contestar', !!wn7 && /permiso/.test(wn7.why) && !w7.busy && montados === 0, JSON.stringify({ wn7, ocupado: w7.busy, montados }));
+  ok('F4_permiso_sin_contestar', !!wn7 && wn7.code === 'WDP_BUSY' && /permiso/.test(wn7.why) && !w7.busy && montados === 0, JSON.stringify({ wn7, ocupado: w7.busy, montados }));
+  // F5 con la pregunta del permiso aún en pantalla, otra oferta no recibe «sin permiso» (10 min de castigo) sino «ocupado» (30 s)
+  const w8 = mk(); w8.status.granted = false; w8._refreshStatus = () => Promise.resolve(w8.status); let si8;
+  global.window.Capacitor.Plugins.NexoBLE = { requestWifiDirectPermission: () => new Promise((x) => { si8 = x; }) };
+  const primera = w8._ensurePermission(); sent.length = 0;
+  w8.handle({ type: 'wq', id: 'f8', size: 300000, meta: {}, from: NX }, MAC); await espera(50);
+  const wn8 = sent.find((x) => x.type === 'wn' && x.id === 'f8'); si8({ granted: true }); await primera;
+  ok('F5_permiso_en_pantalla_es_ocupado', !!wn8 && wn8.code === 'WDP_BUSY' && !w8.busy, JSON.stringify(wn8));
   r.fallos = fallos;
   r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('WDCODIGOS ' + JSON.stringify(r));

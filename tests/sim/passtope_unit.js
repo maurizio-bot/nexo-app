@@ -55,9 +55,15 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
   r.P6 = vuelta(d, () => d._connect(NX, dev3)) === true;
   const e = mk(false); let marco = false; e.ble.linkPassMarcado = () => marco;
   vuelta(e, () => e._connectAnon(dev, true)); t += 30000;
-  const pide = vuelta(e, () => e._connectAnon(dev, true)); marco = true; t += 30000;
-  r.P7 = pide === true && nDe(e) === 0 && vuelta(e, () => e._connectAnon(dev, true)) === false && nDe(e) === 1;
+  const pide = vuelta(e, () => e._connectAnon(dev, true)); marco = true; t += 31000;
+  // (sin fallo, pero deja el hueco 30 s a otros candidatos) y luego se vuelve a pedir; marcado y sin conectar, entonces sí cuenta
+  const pide2 = vuelta(e, () => e._connectAnon(dev, true)); t += 30000;
+  r.P7 = pide === false && pide2 === true && vuelta(e, () => e._connectAnon(dev, true)) === false && nDe(e) === 1;
+  // P8 pasados los 15 s el nativo sigue con ese intento (tarda hasta 24 s): ni se cuenta ni se pierde de vista
+  const g = mk(false); g.ble.linkPassMarcado = () => true; g.ble.linkPassVivo = () => true;
+  g._connectAnon(dev, true); t += 18000; g._connectAnon(dev, true);
+  r.P8 = g.transient.size === 1 && nDe(g) === 0;
   Date.now = real;
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });
