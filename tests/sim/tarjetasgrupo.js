@@ -4,6 +4,7 @@
 //  T2  el grupo de A sigue como lo dejó D;
 //  T3  lo que escribe y lo que cambia D le sigue llegando a A;
 //  T4  a un contacto sin clave le llega una tarjeta: el grupo no cambia por ella, y con la de otro miembro queda la que da su NEXO ID;
+//  T6  y una clave «de oídas» de antes que no concuerda con lo que D firmó deja su sitio a la que sí; T7 las de E se siguen repartiendo;
 //  T5  E (ID de antes): sus mensajes y sus cambios de grupo le llegan a A, sea contacto de A o no.
 // Uso: node tarjetasgrupo.js [dir_build]
 'use strict';
@@ -178,9 +179,19 @@ async function sigue(g, by, nombre, kp) {
   await cambia(D, 'De D otra vez'); r.T4_cambio_s = await waitFor(() => g(A).name === 'De D otra vez', 30000);
   await waitFor(() => g(E).name === 'De D otra vez', 30000);
 
+  // T6: si A tenía «de oídas» otra clave de D desde antes, la tarjeta que concuerda con lo que D firmó ocupa su sitio
+  { const cs = A.win.vaultLoadContacts(), c = cs.find((x) => String(x.nexoId).toLowerCase() === idD); c.publicKey = K.pub; c.pkHearsay = 1; delete c.pendingKey; A.win.vaultSaveContacts(cs); }
+  await sleep(300); r.T6_otra = fila(A, idD).publicKey === K.pub;
+  G(E).sendText(gid, txt('dos y medio de E'), null, null, [idA], [tarjeta(E, idD)]);
+  r.T6_corregida_s = await waitFor(() => fila(A, idD).publicKey === buenaD && !fila(A, idD).pkConflict, 30000);
+  // T7: un miembro reparte la clave de E (ID de antes) que conoce «de oídas», como siempre
+  r.T7_reparte = !!fila(A, idE).pkHearsay && (tarjeta(A, idE) || {}).publicKey === buenaE;
+
   // T5 con E fuera de la libreta de A
   A.win.bleInterface.removeContact(idE); await sleep(1500);
   G(E).sendText(gid, txt('tres de E')); r.T5_no_contacto_s = await waitFor(() => has(A, gid, 'tres de E'), 30000);
+  await deB('cinco de B', [tarjeta(B, idE)]); await sleep(500);
+  r.T5_no_vuelve = !libreta(A).includes(idE) && (G(A).miembroDe(idE) || {}).publicKey === buenaE;
   await cambia(E, 'De E otra vez'); r.T5_no_contacto_cambio_s = await waitFor(() => g(A).name === 'De E otra vez', 30000);
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
