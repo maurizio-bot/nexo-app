@@ -10,6 +10,7 @@
  * - Lo único que sale del teléfono es una petición pública a GitHub (sin ningún dato del usuario; GitHub ve la IP, como cualquier web).
  * Perillas de prueba (tests/sim): window.NEXO_BUILD, NEXO_UPDATER, NEXO_UPDATER_GAP_MS.
  */
+import { usoNota } from '../core/diag/uso_datos.js';
 import { t, getLang } from './i18n.js';
 import { _showToast } from './ble_helpers.js';
 import { isStoreBuild } from './store_flag.js'; // COLA 26: la versión de Google Play no lleva actualizador
@@ -92,6 +93,7 @@ function _onReady(build) {
   var a = updaterAvailable();
   if (!a || a.build !== build) return;
   var was = _ready === build;
+  if (!was && _busy) usoNota('actualizacion', Number(a.size) || 0); // F-82: bajada ahora (no la que ya estaba en el teléfono)
   _ready = build; _busy = false; _pct = -1; _stopPoll(); _renderBanner(); _emit();
   if (!was) { console.log('[UPDATER] la ' + build + ' ya está descargada: lista para instalar'); _toast(t('upd_ready_toast', 'Actualización descargada. Toca «Instalar».'), 'success'); }
 }
