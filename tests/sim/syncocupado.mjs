@@ -50,7 +50,7 @@ r.o1_sin_repeticion = !(A._syncLaterT && A._syncLaterT.nxb);
 const s2 = A._syncSess().get('nxb|2222222222222222'); if (s2) s2.at = Date.now() - 19300;
 await ronda('5555555555555555', false); await wait(1200); r.o3_sola_no_repite = A.repite === 0;
 if (s2) s2.at = Date.now() - 19300;
-A.syncPull('nxb');
+A._syncPullSt = { nxb: { at: Date.now(), rounds: 0, sent: 0 } }; // la persona deslizó (syncPull pide un id de 10 y aquí son de 3)
 await ronda('3333333333333333', false); await ronda('4444444444444444', false);
 r.o2_no_arranca = !log.some((x) => x.n === '3333333333333333' || x.n === '4444444444444444');
 r.o2_repite_antes = A.repite;
