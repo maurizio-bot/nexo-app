@@ -14,23 +14,37 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
+- Entre muchísima gente con Nexbeat, tu teléfono lo nota solo y ajusta su señal de Bluetooth para que se vean mejor entre todos; al salir, vuelve a lo normal.
+- Cuando tu teléfono lleva mensajes de otros, los textos pasan antes que las fotos y los archivos.
 </es-419>
 <it-IT>
-- Recuperare il tuo account è più sicuro: il tuo guardiano scrive il codice del tuo telefono nuovo e per 30 giorni può avvisare se non sei stato tu.
+- In mezzo a tantissima gente con Nexbeat, il tuo telefono se ne accorge da solo e regola il segnale Bluetooth perché vi vediate meglio; quando esci, torna normale.
+- Quando il tuo telefono porta messaggi di altri, i testi passano prima di foto e file.
 </it-IT>
 <en-US>
-- Recovering your account is safer: your guardian types the code from your new phone, and for 30 days can report that it wasn't you.
+- In a big crowd of Nexbeat users, your phone notices on its own and adjusts its Bluetooth signal so everyone can find each other better; when you leave, it goes back to normal.
+- When your phone carries messages for others, texts go before photos and files.
 </en-US>
 <pt-BR>
-- Recuperar sua conta está mais seguro: seu guardião digita o código do seu celular novo e, por 30 dias, pode avisar se não foi você.
+- No meio de muita gente com Nexbeat, seu celular percebe sozinho e ajusta o sinal de Bluetooth para que todos se vejam melhor; ao sair, volta ao normal.
+- Quando seu celular leva mensagens de outros, os textos passam antes das fotos e dos arquivos.
 </pt-BR>
 <fr-FR>
-- Récupérer votre compte est plus sûr : votre gardien écrit le code de votre nouveau téléphone et peut, pendant 30 jours, signaler que ce n'était pas vous.
+- Au milieu d'une foule avec Nexbeat, votre téléphone le remarque seul et règle son signal Bluetooth pour que chacun se voie mieux ; en sortant, il redevient normal.
+- Quand votre téléphone transporte des messages pour d'autres, les textes passent avant les photos et les fichiers.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3728 (23-12-2026)
+- Cuando tu teléfono lleva mensajes de otros y se queda sin espacio, los mensajes son lo último que suelta, y los tuyos nunca se quitan para hacer sitio a los de otros.
+
+### APK 3726 (23-12-2026)
+- En un grupo, las fotos, audios y archivos, y también los textos largos, llegan completos por internet aunque una parte se pierda en el camino: la app vuelve a mandar lo que faltó.
+
+### APK 3724 (23-12-2026)
+- Recuperar tu cuenta es más seguro: tu guardián escribe el código de tu teléfono nuevo, y durante 30 días puede avisar si no fuiste tú.
 
 ### APK 3722 (23-12-2026)
 - Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
