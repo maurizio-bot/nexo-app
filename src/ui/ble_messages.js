@@ -655,6 +655,11 @@ const _BLE_MESSAGE_METHODS_BASE = {
             return;
           }
           else txt = msg.content || msg.text || '';
+          // F-119: un texto que se reenvía por un enlace local también lleva su red de seguridad (como al escribirlo): si nadie lo confirma, sale
+          // por el buzón. Sin esto, uno escrito justo antes de cerrarse la app solo reintentaba por el Bluetooth que no confirmaba. Los controles
+          // internos de un grupo no: no hay nada que leer y despertarían al otro
+          var ctlG = self.groups && typeof self.groups._callado === 'function' && self.groups._callado(txt);
+          if (!relayDst && !/^(net|gw):/i.test(String(deviceId || '')) && !_isQuietHidden(msg) && !ctlG && typeof self._armDeliverySafetyNet === 'function') self._armDeliverySafetyNet(nxKey, txt, mid, msgSeq);
           // 3209: un texto troceado no vuelve por un puente que no confirmó ni un trozo hace poco (BRIDGE_STALL_MS): espera ⏳ a
           // otro camino (lo corto sigue por el puente con su custodia). Antes salía cada uno ~8 s por el mismo puente muerto.
           // 03-12 (diagnóstico de Roberto 09:03, 3211): lo mismo por un Bluetooth DIRECTO que el nativo ya soltó (_bleCongested, MTU 23 con
@@ -709,10 +714,6 @@ const _BLE_MESSAGE_METHODS_BASE = {
             };
           }
         }
-
-        // F-119: un texto que se reenvía por un enlace local también lleva su red de seguridad (como al escribirlo): si nadie lo confirma,
-        // sale por el buzón. Sin esto, uno escrito justo antes de cerrarse la app solo reintentaba por el Bluetooth que no confirmaba
-        if (typeof txt === 'string' && !relayDst && !/^(net|gw):/i.test(String(deviceId || '')) && !_isQuietHidden(msg) && typeof self._armDeliverySafetyNet === 'function') self._armDeliverySafetyNet(nxKey, txt, mid, msgSeq);
 
         // 3004: un intento grande se anota ANTES (llega al disco) y se borra al terminar sin morir (freno de bucle de arranque)
         var bigTry = ((typeof attachmentPayload === 'string' && attachmentPayload.length > 2000000) || !!msg._bigx) && typeof window.vaultBigSendBegin === 'function';
