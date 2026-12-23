@@ -719,7 +719,7 @@ export const ackIncoming = {
         }).catch(function() { return null; }) : Promise.resolve(null);
         sumP.then(function(S) {
           var extra = '';
-          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } if (S.sc0) { resp.u = S.sc0.h; extra += '|u' + resp.u; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx, S.sc0); }
+          if (S) { resp.z = S.z; resp.o = S.own; resp.oa = Number(msg.o) || 0; extra = '|' + resp.o + '|' + resp.oa + '|' + resp.z; if (sx) { resp.x = sx; extra += '|x' + sx; } if (S.sc0) { resp.u = S.sc0.h; extra += '|u' + resp.u; } self._syncAnswered(deviceId, peerNexoId, n, S.floor, sx, S.sc0); self.apSinAcuse(deviceId, peerNexoId, S.items); }
           e2eAckTag(c.publicKey, 'sr|' + n + '|' + myLastSeq + '|' + _normId(me) + '|' + _normId(peerNexoId) + extra).then(function(a) { if (a) resp.a = a; send(); }, send);
         });
       }).catch(function(){});

@@ -50,7 +50,7 @@ var SYNC_RESENT_KEY = 'nexo_sync_resent', SYNC_RESENT_MAX = 3000;
 // deslizó, durante SYNC_PULL_MS (H2) no espera la espera creciente de más de 2 min (lo de hace < 2 min sigue sin reenviarse: sin ráfaga
 // a los relés) y (H3) si su vuelta se cortó en MAX_RESEND, encadena otra comparación, hasta SYNC_PULL_ROUNDS vueltas.
 var SYNC_PULL_MS = 3 * 60000, SYNC_PULL_MIN_MS = 2 * 60000;
-var REOF_MIN_MS = 2 * 60000, REOF_MAX_MS = VENCE_MS, REOF_OCULTO_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
+var REOF_MIN_MS = 2 * 60000, REOF_ENLACE_MS = 20000, REOF_MAX_MS = VENCE_MS, REOF_OCULTO_MS = 7 * DAY; // _syncReofrecer (13-12, relé → enlace directo)
 // F-21 (dueño 22-12): al ✓✓ de uno más nuevo. Lo de hace menos de REOF_ACUSE_MIN_MS puede tener su ✓✓ en camino (sin ráfaga); los ✓✓ de
 // una tanda se juntan REOF_ACUSE_WAIT_MS en UN disparo y entre disparo y disparo al mismo contacto pasan al menos REOF_ACUSE_GAP_MS.
 var REOF_ACUSE_MIN_MS = 10000, REOF_ACUSE_WAIT_MS = 1500, REOF_ACUSE_GAP_MS = 5000, REOF_ACUSE_PASO_MS = 250, REOF_ACUSE_ATT = 5, GM_RE = /^gm(\d{13})[0-9a-z]*_[0-9a-z]{8}$/; // PASO: entre uno y otro por los relés
@@ -546,7 +546,7 @@ export const ackSync = Object.assign({
   // en cada conexión nueva, con retroceso), con UN solo dueño del reenvío: este método, con el mismo mapa _syncResent (nx|id, 1 → 30
   // min), el mismo tope MAX_RESEND (lo más viejo primero), callado (q=1, _quietOut) y respetando _isMsgInFlight / isDone. Lo usan:
   //   · why 'enlace': al quedar listo un enlace DIRECTO 1 a 1 (Bluetooth, Wi-Fi local, Wi-Fi Direct; nunca internet ni puente, ni a
-  //     relés), lo de más de REOF_MIN_MS (lo más nuevo aún puede estar llegando por el relé: sin ráfaga) y menos de REOF_MAX_MS;
+  //     relés), lo de más de REOF_ENLACE_MS (lo más nuevo aún puede estar llegando por el relé: sin ráfaga) y menos de REOF_MAX_MS;
   //   · why 'sr': la respuesta «sr» (versión sin S1): lo de seq mayor que el último suyo, como siempre (ble_ack_incoming.js).
   //   · why 'acuse' (F-21, dueño 22-12; prueba reofrece.js): llegó el ✓✓ de uno mío MÁS NUEVO por CUALQUIER camino (internet incluido):
   //     el otro está recibiendo, así que lo anterior a ese (antesDe = su hora de escritura) que sigue en ✓ sale otra vez por el camino
@@ -562,7 +562,7 @@ export const ackSync = Object.assign({
     if (!deviceId || !k || typeof window.vaultLoadMessages !== 'function') return Promise.resolve(0);
     return window.vaultLoadMessages(k).then(function(msgs) {
       var dsp = null; try { dsp = typeof window.NEXO_disappearOf === 'function' ? window.NEXO_disappearOf(k) : null; } catch (e) {}
-      var recent = self._syncResentMap();
+      var recent = self._syncResentMap(), joven = 0;
       var send = (msgs || []).filter(function(m) {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || age > (m.hidden ? REOF_OCULTO_MS : REOF_MAX_MS) || (why === 'tiene' && !archivoAMedias(m, ts, now))) return false;
@@ -572,13 +572,19 @@ export const ackSync = Object.assign({
         if (dsp && ts >= dsp.ts && age >= dsp.ttl) return false; // temporal vencido: lo borra el barrido, no se manda
         if (why === 'acuse') { if (age < REOF_ACUSE_MIN_MS || (m.hidden && !gm) || !(ts < antesDe) || vencido(m, now)) return false; }
         else if (why === 'tiene') { if (!solo || !solo[id] || m.hidden) return false; } // F-80: adjuntos cuyo mensaje tiene (_syncHasIt)
-        else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_MIN_MS || m.hidden)) return false;
+        else if (why === 'sr' ? !((m.seq || 0) > (peerLastSeq || 0)) : (age < REOF_ENLACE_MS || m.hidden)) {
+          // F-80b: al volver un enlace ya no se compara el chat otra vez, y lo recién salido (✓ de un relé o de un puente que ya no le llega) solo lo
+          // cubría eso: lo de más de 20 s sin ✓✓ sale ya, y lo que aún no los cumple, en cuanto los cumpla
+          if (why === 'enlace' && !m.hidden && age >= 0) joven = Math.max(joven, REOF_ENLACE_MS - age);
+          return false;
+        }
         if (self.isDone && self.isDone(id)) return false;
         if (bi && typeof bi._isMsgInFlight === 'function' && bi._isMsgInFlight(id)) return false;
         // lo que el «sr» sacó por los relés pudo quedarse en la compuerta («ya está guardado»): no gasta la espera del ✓✓ de uno más nuevo
         var r = recent.get(k + '|' + id);
         return !r || (why === 'acuse' && r.sr === 1) || now - r.at >= r.wait;
       }).map(function(m) { return { id: m.msgId || m.messageId, ts: Number(m.timestamp) || _idTs(m.msgId || m.messageId), m: m }; });
+      if (joven) { var tj = self._reofJoven || (self._reofJoven = {}); if (!tj[k]) tj[k] = setTimeout(function() { delete tj[k]; if (bi && typeof bi._bleReadyFor === 'function' && (/^lan/i.test(String(deviceId)) || bi._bleReadyFor(k))) self._syncReofrecer(deviceId, k, 'enlace'); }, joven + 500); }
       send.sort(function(a, b) { return a.ts - b.ts; });
       // los adjuntos, detrás de los textos (cada uno entra en su lugar por su hora) y pocos por tanda: los demás, con el próximo ✓✓
       var adj = send.filter(function(x) { return _pesa(x.m); }).slice(0, REOF_ACUSE_ATT);

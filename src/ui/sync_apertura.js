@@ -11,12 +11,12 @@
  *  5. Un archivo solo si quedó a medias y es de las últimas 24 h.
  */
 import { syncFp } from '../core/sync_fp.js';
-import { sinAcuseVencido } from '../core/late_ts.js';
+import { sinAcuseVencido, vencido } from '../core/late_ts.js';
 
 export var CUPO = 100 * 1024;
 var DIA = 86400000, INTENTOS = 3, SEGUIDAS_MS = 2000, CUPO_ESPERA_MS = 20000;
 // Sin respuesta (su app duerme, el camino se cayó): se vuelve a pedir a 1, 1 y 10 min y luego cada hora. A MEDIAS: contestó, pero un paso se perdió
-var ESPERAS_MS = [60000, 60000, 600000, 3600000], MEDIAS_MS = 120000;
+var ESPERAS_MS = [60000, 60000, 600000, 3600000], MEDIAS_MS = 120000, ACUSE_MS = 600000;
 var SC_KEY = 'nexo_sync_sincubrir', SC_FPS = 2000, SC_CONT = 100;
 function _nid(x) { return (x || '').toString().toLowerCase().trim(); }
 /** Bytes en UTF-8 de un texto */
@@ -75,6 +75,27 @@ export const syncApertura = {
     if (!deviceId || !this.leToca(nexoId)) return false;
     this._apPide(nexoId);
     this.sendSessionSync(deviceId, nexoId);
+    return true;
+  },
+
+  // El otro abrió su app y se comparó conmigo: solo él sabe si los chats son iguales. Si a mí me queda algo con ✓ y sin ✓✓ (y dentro de su plazo),
+  // pregunto yo también, una vez: es lo que le da el ✓✓ a un texto que ya tiene, o le vuelve a ofrecer una foto cuyo archivo perdió (F-80)
+  apSinAcuse(deviceId, nexoId, items) {
+    var nx = _nid(nexoId), now = Date.now(), e = this._apEstado().por[nx], d = this._apAcu || (this._apAcu = {});
+    if ((e && Math.abs(now - e.at) < 60000) || (d[nx] && Math.abs(now - d[nx]) < ACUSE_MS)) return false;
+    var self = this, falta = function(m) { return m && m._own === true && m.status === 'sent' && !m.hidden && !m.deleted && !vencido(m, Date.now()); };
+    var mios = (items || []).filter(function(x) { return x && falta(x.m); });
+    if (!mios.length) return false;
+    d[nx] = now;
+    // lo recién salido puede tener su ✓✓ en camino: se espera a que cumpla 10 s y solo se pregunta si para entonces algo sigue igual
+    var joven = Math.max.apply(null, mios.map(function(x) { return Math.min(10000, Math.max(0, 10000 - (now - x.ts))); })), ids = {};
+    mios.forEach(function(x) { ids[x.id] = 1; });
+    setTimeout(function() {
+      Promise.resolve(window.vaultLoadMessages(nx)).then(function(l) {
+        if (!(l || []).some(function(m) { return m && ids[m.msgId || m.messageId] && falta(m); })) { delete d[nx]; return; }
+        self._apPide(nx); self._syncLater(deviceId, nx, 0);
+      }).catch(function() { delete d[nx]; });
+    }, joven + 500);
     return true;
   },
 
