@@ -37,7 +37,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK PENDIENTE-F125 (23-12-2026)
+### APK 3746 (23-12-2026)
 - Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.
 - Un archivo que se quedó a medias ya no frena la llegada de los demás mensajes con la app cerrada.
 - Con la app cerrada, un mensaje que aún no puede salir para una persona ya no detiene los de las demás.
