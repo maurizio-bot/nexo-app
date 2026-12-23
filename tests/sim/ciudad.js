@@ -24,7 +24,20 @@
 // --escenario=caminata (F-98, dueño 23-12: «una prueba que sea parecida a la suya»): 48 amigos de 3 en 3 que caminan 10 min cada uno por su lado
 //      en 300 × 300 m, SOLO con Bluetooth (sin internet ni Wi-Fi), app abierta, y mandan un texto a un amigo cada ~20 s; luego se juntan todos,
 //      también sin internet. El Bluetooth enlaza a 25 m y se pierde a 35 m. «antes_del_final» = lo que llegó durante la caminata.
+// --lento=K: el reloj de TODO (app, nativo simulado, mundo) va K veces más despacio que el de la máquina. Con 48 teléfonos en un solo proceso la
+//      máquina no da abasto (retraso p95 0,6–1,3 s, hasta 12 s) y los plazos de la app vencen por eso, no por la radio: con K sobra tiempo.
+//      Los segundos y «retraso_maquina_ms» del resultado ya son del reloj lento.
 'use strict';
+const LENTO = Math.max(1, Number((process.argv.find((x) => x.startsWith('--lento=')) || '').split('=')[1]) || 1);
+let ponReloj = () => {};
+if (LENTO > 1) {
+  const RD = Date, t0 = RD.now(), ahora = () => Math.floor(t0 + (RD.now() - t0) / LENTO), ms = (m) => Math.min(2147483647, (Number(m) || 0) * LENTO);
+  const reloj = (D) => class extends D { constructor(...a) { if (a.length) super(...a); else super(ahora()); } static now() { return ahora(); } };
+  global.Date = reloj(RD);
+  const st = global.setTimeout, si = global.setInterval; global.setTimeout = (f, m, ...a) => st(f, ms(m), ...a); global.setInterval = (f, m, ...a) => si(f, ms(m), ...a);
+  const pn = performance.now.bind(performance), p0 = pn(); performance.now = () => p0 + (pn() - p0) / LENTO;
+  ponReloj = (win) => { win.Date = reloj(win.Date); };
+}
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -223,6 +236,7 @@ async function boot(p) {
   const dom = new JSDOM(html, {
     url: 'https://' + p.name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
+      ponReloj(win);
       // Las mismas direcciones de relé para todos (como los relés públicos); la etiqueta del teléfono que ABRE la conexión va solo en
       // la conexión real (así el simulador corta/duerme las conexiones de ese teléfono y no las que otro abrió al mismo relé)
       win.NEXO_NET_RELAYS = RELAYS.slice();
@@ -1066,7 +1080,12 @@ let FINAL_OPEN_T = 0;
   out.resultado = SAB ? (out.control.detectado ? 'OK' : 'FALLO') : (F.length ? 'FALLO' : 'OK');
   out.registros = path.relative(process.cwd(), LOGF) || LOGF;
   await new Promise((r) => LOGW.end(r));
-  console.log('CIUDAD ' + JSON.stringify(out));
+  // process.exit corta lo que quede en la tubería (64 KB): lo entero va a un archivo y el registro lleva las cifras primero
+  out.lento = LENTO;
+  fs.writeFileSync(path.join(__dirname, 'ciudad_entero.json'), JSON.stringify(out));
+  const corto = (o) => { const x = Object.assign({}, o.estadisticas); ['temporizadores', 'por_telefono'].forEach((k) => delete x[k]); return x; };
+  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
+  await new Promise((r) => process.stdout.write('CIUDAD ' + JSON.stringify(out) + '\n', r));
   phones.forEach((p) => { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} });
   await Promise.all(relays.map((r) => r.stop()));
   process.exit(out.resultado === 'OK' ? 0 : 1);
