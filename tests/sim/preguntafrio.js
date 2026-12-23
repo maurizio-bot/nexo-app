@@ -8,6 +8,7 @@
 //  L12 a L19, la segunda lectura: cambio de guardián y cuenta recién recuperada sin perder la pregunta, un trozo no da por buena una respuesta mala, altas viejas,
 //     topes sin nadie delante, qué se dice, conversación pisada e intento sin guardar.
 //  L20 a L22, la tercera: entra un guardián del que aún no se sabe si la entiende (la app acaba de abrir): nadie recibe el depósito sin ella hasta saberlo, o 24 h;
+//     (L23: tampoco si el desconocido se va y entra otro en la misma vuelta, ni con el reloj adelantado; L24: solo cuenta lo que viene firmado por él);
 //     lo que dijo queda en el contacto, y también lo dice el saludo de internet; un reintento solo que acaba mal se dice y mira a los demás.
 // Uso: node preguntafrio.js
 'use strict';
@@ -43,6 +44,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     gs.forEach((g) => { d.state.nodes[g.nx] = { idx: 1, ep: 1 }; d.notaPg(g.nx, 1); d.opPeers.set(g.nx, g.opNivel); g._ctl = async (dev, o) => { if (o.type === 'fr') d._onOprfResp(o, 'net:' + g.nx); }; });
     d._ctlSigned = (dev, nx, o) => gs.find((g) => g.nx === nx)._onOprfEval(d.toca ? d.toca(o) : o, DU, dev, { net: true }); d.pings = new Map(); return d;
   };
+  const abre = async (d, a) => { if (d.puertaPregunta) await d.puertaPregunta(a); }; // parte 3: cambiarla pide antes la de ahora
   const vueltas = async (d, n) => { for (let i = 0; i < (n || 3); i++) { d._pgUlt = {}; await d._pgTick(d.state); } };
   const reparte = (d, gs) => { d.state.redo = null; d._pgReparto(d.state); gs.forEach((g, i) => { const rec = { idx: i + 1, share: hx(32), bh: 'aa', ep: d.state.ep, n: 3, t: 3, blob: 'QUJD', gs: gs.map((x) => x.nx), name: 'Ana' }; CA.fxPutExtras(rec, { pg: d._pgPut(g.nx) }); g.store.owners[DU] = rec; }); };
   const monta = async () => { const c = telefono(C, true), d = telefono(D, false), du = dueno([c, d]); une(c, d); await du.setPregunta(Q, A); await vueltas(du); reparte(du, [c, d]); return { c, d, du }; };
@@ -87,7 +89,7 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     info.L3 = [s, gastados(m.c), m.c.nat.oprfStats.evaluadas]; ok.L3_guardian_dormido = s && m.c.nat.oprfStats.evaluadas === 2; // el alta y UN intento
   }
   { // L4: cambio de pregunta a medias, y un guardián fuera del reparto
-    const m = await monta(), antes = m.du._pgPut(C); await m.du.setPregunta('¿Cómo se llamaba mi barco?', 'Gaviota'); const p = m.du._pgPut(C), q = m.du._pgPut(D); m.du.state.nodes.nxguarda0e = { idx: 3, ep: -1 };
+    const m = await monta(), antes = m.du._pgPut(C); await abre(m.du, A); await m.du.setPregunta('¿Cómo se llamaba mi barco?', 'Gaviota'); const p = m.du._pgPut(C), q = m.du._pgPut(D); m.du.state.nodes.nxguarda0e = { idx: 3, ep: -1 };
     ok.L4_sigue_la_anterior = !!p && !!q && p.q === Q && p.op === antes.op && p.v === antes.v; ok.L4_fuera_del_reparto_espera = m.du._pgPut('nxguarda0e') === null;
   }
   { // L5: acertó, pero el trozo no salió
@@ -99,13 +101,13 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     n = await recupera(m, [m.c, m.d]); await hasta(() => Object.keys(n.recovery.pgQ || {}).length === 2, 3000); await n.recoveryPregunta(A); const dd = await hasta(() => trozos(n) === C, 3000); salto += 160000; info.L6 = [dd, await hasta(() => trozos(n) === [C, D].sort().join(','), 4000)]; ok.L6_a_su_hora_solo = info.L6.every(Boolean); n.recovery = null;
   }
   { // L7: 15 cambios de pregunta
-    const m = await monta(); for (let i = 0; i < 15; i++) { await m.du.setPregunta('¿Qué número pensé hoy?', 'numero ' + 'abcdefghijklmnop'[i]); await vueltas(m.du); reparte(m.du, [m.c, m.d]); }
+    const m = await monta(); for (let i = 0; i < 15; i++) { await abre(m.du, i ? 'numero ' + 'abcdefghijklmnop'[i - 1] : A); await m.du.setPregunta('¿Qué número pensé hoy?', 'numero ' + 'abcdefghijklmnop'[i]); await vueltas(m.du); reparte(m.du, [m.c, m.d]); }
     const rec = m.c.store.owners[DU].pg, us = [...m.c.nat.keyUsos.values()]; info.L7 = [rec.op, us]; ok.L7_cambiarla_no_gasta_el_chip = !!rec.op && Math.max(...us) >= 10;
     const n = await recupera(m, [m.c]); await hasta(() => pide(n), 3000); await n.recoveryPregunta('Número O'); ok.L7_y_sirve = await hasta(() => trozos(n) === C, 3000);
   }
   { // L8
     const m = await monta(), kid = m.du.state.pgx[C].kid; await m.du._pgPong({ oqp: '' }, C, false); ok.L8_aviso_a_distancia_no_quita = !!m.du.state.pgx[C] && m.du.state.pgx[C].kid === kid;
-    m.du.toca = (o) => { const x = Object.assign({}, o); delete x.pg; return x; }; await m.du.setPregunta('¿Otra pregunta mía?', 'respuesta'); await vueltas(m.du); info.L8 = [...m.c.nat.keystore.keys()]; ok.L8_sin_marca_no_toca_el_PIN = !m.c.nat.keystore.has('nexo_fx_oprf_' + DU);
+    m.du.toca = (o) => { const x = Object.assign({}, o); delete x.pg; return x; }; await abre(m.du, A); await m.du.setPregunta('¿Otra pregunta mía?', 'respuesta'); await vueltas(m.du); info.L8 = [...m.c.nat.keystore.keys()]; ok.L8_sin_marca_no_toca_el_PIN = !m.c.nat.keystore.has('nexo_fx_oprf_' + DU);
   }
   { // L9
     const c = telefono(C, true), d = telefono(D, false), du = dueno([c, d]), ev = c.api.fxOprfEvaluar; c.api.fxOprfEvaluar = async () => { throw new Error('ocupado'); }; await du.setPregunta(Q, A); await vueltas(du); const sin = !(du.state.pgx[C] || {}).kid; c.api.fxOprfEvaluar = ev; salto += 86400000 + 60000; await vueltas(du); ok.L9_se_reintenta = sin && !!(du.state.pgx[C] || {}).kid;
@@ -175,6 +177,19 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
     const p = async (x) => { const n = nuevo([C], { u: 'u1', idOk: false }), r = n.recovery, a = { q: Q, s: hx(16), i: (await importSrc('fenix/fenix_regla.js')).FX_PIN_A2, a2: '00' }; r.pgQ[C] = Object.assign(r.pgQ[C], { s: a.s, i: a.i, fase: 'r', tarde: true, a }); r.pgPim[DU + '|' + C + '|' + 'c'.repeat(64)] = hx(32);
       n._pgIntento = async (_r, g) => { r.pgQ[g].hasta = x.until || 0; if (x.k === 'ok') { r.pgQ[g].ok = true; r.pgA = a; } return x; }; let mira = 0; n._pgMira = () => { mira++; }; await n._pgDelGuardian(r, C, { s: MIPK, obj: { k: 'p', rid: r.rid, o: DU, q: Q, s: a.s, i: a.i, h: 'c'.repeat(64), u: 'u2' } }, ''); await espera(30); return [mira, (n.ev[n.ev.length - 1] || {}).state || '']; };
     info.L22 = [await p({ k: 'n', err: 'espera', until: Date.now() + 900000 }), await p({ k: 'ok' }), await p({ err: 'tarda' })]; ok.L22_el_reintento_se_dice = info.L22[0][0] > 0 && info.L22[0][1] === 'pregunta_espera' && info.L22[1][0] > 0 && !/^pregunta_/.test(info.L22[1][1]) && info.L22[2][1] === '';
+  }
+  { // L23
+    const F = 'nxguarda0f', m = await monta(), s = m.du.state, ha = {}; m.du.pgPeers = {}; cambia(s); m.du._pgReparto(s); s.nodes[E].lost = true; await m.du._pgTick(s); delete s.nodes[E]; s.nodes[F] = { idx: 2, ep: -1 }; m.du._pgReparto(s); ha.releva = m.du._pgPut(C) === null && m.du._pgPut(F) === null;
+    const v = await monta(), sv = v.du.state; v.du.pgPeers = {}; cambia(sv); salto += 30 * 86400000; v.du._pgReparto(sv); salto -= 30 * 86400000; await v.du._pgTick(sv); const r0 = v.du._pgPut(C) === null; salto += 25 * 3600000; await v.du._pgTick(sv); ha.reloj = r0 && v.du._pgPut(C) === undefined;
+    info.L23 = ha; ok.L23_relevo_y_reloj = Object.values(ha).every(Boolean);
+  }
+  { // L24
+    const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js'), ha = {}, vc = [{ nexoId: E, publicKey: MIPK, proto: 2, fx: 3 }]; w.vaultLoadContacts = () => vc; w.vaultSaveContacts = (l) => { vc.splice(0, vc.length, ...l); };
+    const m = await monta(), b = Object.assign({}, BLE_KEY_METHODS, { fenix: m.du }), dice = () => { const s = m.du.state; m.du._contacts = () => vc; s.nodes[E] = { idx: 3, ep: -1 }; delete s.pgn[E]; return m.du._pgDice(E); }, kx = () => ({ type: 'kx', from: E, pk: MIPK, fx: 3, pg: 1, c1: 1 });
+    await b._kxC1Note(kx(), 'none'); ha.sin_firma = dice() === undefined; const f = await b._kxSign(kx()); await b._kxC1Note(Object.assign({}, f, { kp: f.kf }), 'fresh'); ha.firma_de_otra_cosa = dice() === undefined;
+    const sin = Object.assign({}, f); delete sin.pg; await b._kxC1Note(sin, 'fresh'); ha.quitada_no_dice_no = dice() === undefined; await b._kxC1Note(f, 'fresh'); ha.firmada = dice() === 1 && vc[0].pg === 1;
+    delete vc[0].pg; m.du.pgPeers = {}; b._noteNetCaps(E, 3, '', 0, undefined); ha.saludo_viejo = dice() === undefined; ha.kx_suelto = !/_notePgPeer|notaPg/.test(require('fs').readFileSync(require('path').join(__dirname, '../../src/ui/ble_receive.js'), 'utf8'));
+    info.L24 = ha; ok.L24_solo_lo_firmado = Object.values(ha).every(Boolean); delete w.vaultLoadContacts; delete w.vaultSaveContacts;
   }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
