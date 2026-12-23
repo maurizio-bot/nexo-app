@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-v, 23-12 ~23:45 UTC, tope de contexto) · sucesora: la abre coordinación
+## S = A en TANDAS (S-23dic-v, 23-12 ~23:45 UTC, tope de contexto) · sucesora: S-23dic-w (la abre coordinación)
 - EN CI: claude/f90, rev/ade9d9e (run 51463918769): F-90 a y b. Publica coordinación. Roja → raíz primero, commit nuevo en esa rama
 - LISTA: claude/f90c (F-90 c, bloqueo), ya junta con a y b; bloqueomudo.js, bloqueo.js, Kotlin y --cambio verdes; lectura en frío hecha. Sube cuando a y b se publiquen
 - ANTES de subir la c: merge de NEXOCHAT; en NOVEDADES, el bloque de a y b al historial con su número y bloque nuevo de la c en los 5 idiomas (sin explicar fallos); --cambio; `subir.js revisar`
