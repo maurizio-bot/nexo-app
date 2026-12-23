@@ -21,6 +21,7 @@ class SinAppCoreTest {
         override fun store(link: String, json: String): Boolean { if (full) return false; stored.add(json); return true }
         override fun notify(info: BgInbox.Info, only: Boolean) { notes.add(info.msgId to only) }
         override fun callEnded(from: String, offer: String) { ended.add("$from|$offer") }
+        var intactos = true; override fun intact(msgId: String, from: String, marca: String, n: Int) = intactos
         override fun kxCard(): String? = card
         override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
         var desde = 0L; override fun selloDesde(from: String) = desde
@@ -220,6 +221,14 @@ class SinAppCoreTest {
     @Test fun marcas_mismosCamposQueLaApp() {
         val l = vec.getJSONArray("casos")
         for (i in 0 until l.length()) { val c = l.getJSONObject(i); assertEquals(c.getString("campos"), SelloMarcas.campos(c.getJSONObject("o"), vec.getString("from"), vec.getString("me")), c.getString("n")) }
+    }
+    @Test fun entero_mismosCamposQueLaApp() {
+        val l = vec.getJSONArray("enteros")
+        for (i in 0 until l.length()) {
+            val c = l.getJSONObject(i); val p = c.getString("texto").chunked(70); val tr = p.mapIndexed { k, d -> JSONObject(c.getJSONObject("o").toString()).put("i", k).put("n", p.size).put("d", d).put("s3", "firma(${c.getString("campos")})") }
+            fun ok(x: List<JSONObject>) = SelloMarcas.entero(x, p.size, vec.getString("from"), vec.getString("me")) { "firma($it)" }
+            assertTrue(ok(tr.reversed()), c.getString("n")); assertFalse(ok(tr.drop(1))); assertFalse(ok(tr.dropLast(1)))
+        }
     }
     private fun sellado(o: JSONObject): JSONObject {
         val f = vec.getString("from"); val me = vec.getString("me"); val id = o.optString("msgId").ifEmpty { o.optString("m") }

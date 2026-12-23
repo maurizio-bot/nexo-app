@@ -58,4 +58,4 @@ function oye(ph, mac, nx, j) {
   if (!e.visto || e.hay.size > antes) { e.visto = true; e.avanceAt = t; x.bleTries = 0; x.bleNextAt = 0; }
   if (e.mac === mac) empuja(ph, e, t);
 }
-module.exports = { sirve, oye };
+module.exports = { sirve, oye, suma };

@@ -1140,6 +1140,7 @@ class NativePhone {
     const d = (this.ackDesde && this.ackDesde.get(from)) || 0, id = String(o.msgId || o.m), uno = (v) => (Number(v) === 1 ? 1 : 0), low = (v) => String(v || '').trim().toLowerCase();
     if (o.type === 'chat') { const q = low(o.payload && o.payload.senderNexoId); if ((o.v || 1) !== 1 || (q && q !== from)) return false; }
     if (!o.s2) {
+      if (!o.msgId && /^H/.test(o.a || '')) return false;
       if (!d) return true;
       if (/^g?cs[0-9a-f]{12}$/.test(id) || /^nexo_/.test(o.type || '') || uno(o.cl) || uno(o.cv) || o.ce || o.cs) return false;
       const h = /^[A-Za-z]{2,6}_?(\d{13})/.exec(id), b = h ? null : /^(?:cc|gsn)([0-9a-z]{8})|^(?:avb|gvb|stm).*([0-9a-z]{8})$/.exec(id), t = h ? Number(h[1]) : b ? parseInt(b[1] || b[2], 36) : null;
@@ -1165,15 +1166,26 @@ class NativePhone {
       const lee = (f) => { try { return require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble', f), 'utf8'); } catch (e) { return ''; } };
       const bg = lee('PluginBackground.kt'), tr = lee('PluginTrozos.kt');
       const dormida = /^\s*trozoDormida\(link, /m.test(bg) && /trozosAlVolver\(\)/.test(bg);
-      NativePhone._trozos = { cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
+      NativePhone._trozos = { integro: (tr.match(/integro = \{ .*buzon\.integro\(/g) || []).length === 2, cerrada: /= trozoCerrada\(deviceId, /.test(bg), dormida, wifi: dormida && /lanNx\?\.let \{ "lan:\$it" \}/.test(bg) && /sendDeliveredAckLan\(it, info\)/.test(tr) };
     }
     return NativePhone._trozos;
+  }
+  // Kotlin BgInbox.integro + SelloMarcas.entero
+  _integro(m, a, n, info) {
+    const de = (x) => { if (!parece(x.c)) return null; const o = JSON.parse(x.c); return o.m === m && (o.a || '') === a && o.n === n ? o : null; };
+    const l = []; this.bgInbox.forEach((x) => { const o = de(x); if (o && !l[o.i]) l[o.i] = o; });
+    const from = String(info.from).toLowerCase(), k = this.ackKeys && this.ackKeys.get(from), p = l[0], d = l.map((o) => o.d).join('');
+    const f = p && ['msg3', p.t, m, from, String(this.advertisingId || '').toLowerCase(), a.split('n')[0], d.length, nodeCrypto.createHash('sha256').update(d).digest('hex')].join('|');
+    const bien = !!k && !!p && !('ro' in p) && l.every((o) => o.t === p.t) && p.s3 === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64');
+    if (!bien) { this.stats.trozosQuitados = (this.stats.trozosQuitados || 0) + 1; this.bgInbox = this.bgInbox.filter((x) => !de(x)); }
+    return bien;
   }
   _trozosBt() {
     const lan = (l) => (/^lan:/.test(l) ? l.slice(4) : '');
     return new TrozosBt({
       guarda: (l, tr) => { this.bgInbox = this.bgInbox || []; tr.forEach((c) => this.bgInbox.push({ d: l, c, t: Date.now() })); },
       guardados: (m) => (this.bgInbox || []).map((x) => x.c).filter((c) => parece(c) && JSON.parse(c).m === m),
+      integro: NativePhone.trozosSinApp().integro ? (m, a, n, info) => this._integro(m, a, n, info) : null,
       manda: (l, j) => { if (lan(l)) this._lanManda(lan(l), j); else this._sendChunkedOrSingle(norm(l), j); },
       entero: (l, info) => { if (lan(l)) this._sendDeliveredAckLan(lan(l), info); else this._sendDeliveredAck(l, info); this._avisoLargo(info, {}); },
     });
