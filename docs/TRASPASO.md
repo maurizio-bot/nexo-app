@@ -6,10 +6,10 @@
 - DESPUÉS: SEG-M2 parte 2 (pregunta personal; ideas en fenix_oprf.js), parte 3 (firma opcional), con capturas a coordinación → F-88 → F-85 paso 2 (los dos esperan números del teléfono de Mau) → F-32; F-31b y resto de F-92 al final. V-2b y SEG-M1: no sin el sí del dueño
 - Detalle, límites y decisión del dueño de SEG-M2: SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md (add_repo; clon normal, no --depth)
 - Contenedor nuevo: npm ci en raíz y tests/sim; `kotlin.daemon.jvmargs=-Xmx3g` en ~/.gradle/gradle.properties. Cola: worktree aparte. zona.js: una a la vez, en segundo plano. fenix.js y fenix_rec.js: 996-997 líneas (tope 1000)
-## F = B en TANDAS (F41-23dic, en marcha 23-12 10:50 UTC)
-- PUBLICADA: APK 3720 (F-87 + SEG-O + SEG-P + F-93). EN CI: rev/17d32da (run 51313496939) = F-80b + F-82, rama claude/f82-sigue. Verde → la publica coordinación; las dos filas, a hecha. Rojo → tuyo
-- EN MARCHA: F-111 (alta, pérdida de mensaje), claude/f102-a-medias: roja colaperdida.js escrita; arreglo en _netAMedias (chat_stream_yield.js)
-- F-98: claude/f98-ciudad; Ciudad corre en CI al empujar `ciudad/base-*` o `ciudad/edc-*` (los artefactos no se pueden bajar desde aquí: el resultado se lee en el registro del trabajo, línea CIUDAD). Corriendo: ciudad/base-2 y edc-2. Falta: reenvios repetidos, «leído» que no vuelve, reconexión sin pendientes, EDC con F-40
-- ORDEN (Mau, vía coordinación): F-111 → F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18
-- Antes de subir: `node tests/sim/zona.js --cambio` con la rama commiteada y junta con NEXOCHAT. zona.js: una a la vez. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000)
-- A: S-23dic-k session_011rdCWX5YzAKut9VnEneg93. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD. Profundidad: F41 es la 7; la 8 la abre coordinación
+## F = B en TANDAS (F41-23dic, releva 23-12 11:12 UTC, tope de contexto) · sucesora: la abre coordinación (profundidad 8)
+- PUBLICADA: APK 3720. EN CI: rev/17d32da (run 51313496939) = F-80b + F-82, rama claude/f82-sigue. Verde → la publica coordinación; las dos filas, a hecha. Rojo → tuyo
+- F-111 (alta, adjunto de grupo que no llega) LISTA salvo subir: claude/f102-a-medias @ 6714a95b8 (la rama guarda el nombre viejo). colaperdida.js 3 verdes seguidas, reenvionet.js verde, primera lectura en frío arreglada. Falta: segunda lectura corta de 924d7e540, syncreenvio.js tras ese commit, juntar NEXOCHAT (con F-82 publicada), NOVEDADES, `zona.js --cambio` y `subir.js revisar` (la cabeza SIN [skip ci])
+- F-98: claude/f98-ciudad. Ciudad corre en CI al empujar `ciudad/base-*` o `ciudad/edc-*`; el resultado se lee en el registro del trabajo (línea CIUDAD), los artefactos no se bajan desde aquí. EN MARCHA: base-3 (51315517806) y edc-3 (51315516643), con F-111 dentro (versión antes de la lectura en frío) y el recorrido completo de lo perdido: mirar si el puente publica solo el trozo 0. ciudad/caminata-1 no es mía. Falta: EDC con F-40; por qué el amigo que vuelve sin nada pendiente no se enlaza en 90 s
+- ORDEN (Mau, vía coordinación): F-111 → F-98 → F-40 + F-41 → F-90 → F-91 → F-89 → F-94 a F-97 → F-18. F-112 y F-113: nuevas, sin prioridad puesta
+- Vigila rev/17d32da la sucesora: el aviso programado de las 11:35 UTC era de F41. zona.js: una a la vez. vault_messages.js, fenix.js y net_link.js: 997-999 líneas (tope 1000)
+- A: S-23dic-k session_011rdCWX5YzAKut9VnEneg93. Coordinación: session_011rdCWXNfNnmCzEfKCNEEkD
