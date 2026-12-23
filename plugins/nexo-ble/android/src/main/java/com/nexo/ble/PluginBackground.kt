@@ -53,6 +53,11 @@ private fun NexoBlePlugin.notifyOnly(ctx: Context, info: BgInbox.Info) {
     AvisoLector.largo(ctx, info, false) // D-8b: si ya está entero, el aviso dice su texto
 }
 
+// D-8b: si su aviso ya salió, genérico, con un trozo y ahora llega entero por otro camino, que diga su texto
+internal fun NexoBlePlugin.conSuTexto(ctx: Context, info: BgInbox.Info) {
+    if (info.paquete.isNotEmpty() && MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) AvisoLector.largo(ctx, info.from, info.msgId, info.group, true) { info.paquete }
+}
+
 // Ronda 2760: con la app en segundo plano el aviso lo da la app (notify.js), pero algunos teléfonos (Vivo del dueño)
 // congelan la app en segundo plano y no avisaba nadie. Ahora el nativo mira lo que llega (Bluetooth o Wi-Fi) y, si
 // a los 4 s la app no ha avisado de ese mensaje, avisa él (sin texto: va cifrado). Mismo msgId = un solo aviso.

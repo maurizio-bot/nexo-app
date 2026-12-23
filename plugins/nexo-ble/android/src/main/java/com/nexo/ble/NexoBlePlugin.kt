@@ -321,15 +321,11 @@ class NexoBlePlugin : Plugin() {
     @Volatile internal var groupNames: Pair<Long, Map<String, String>>? = null
 
     // Aviso de un mensaje (con la app cerrada o en segundo plano): en un grupo, en el chat del grupo con su nombre
-    // D-8b: su aviso ya salió, genérico, con un trozo, y ahora llega entero por otro camino: que diga su texto
-    internal fun conSuTexto(ctx: Context, info: BgInbox.Info) { if (info.paquete.isNotEmpty()) AvisoLector.largo(ctx, info.from, info.msgId, info.group, true) { info.paquete } }
     internal fun notifyMessage(ctx: Context, info: BgInbox.Info) {
-        if (MsgNotifier.get(ctx).book.esDe(info.msgId, info.from)) conSuTexto(ctx, info)
         val who = netBgShared?.nameOf(info.from)
-        val gname = groupName(info.group)
+        val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
         if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
-        if (gname != null && who == null) MsgNotifier.get(ctx).message(info.group, gname, info.msgId, "", true, info.from)
-        else if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from) } // D-8b
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from) } // D-8b
         else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, it, true, info.from) } // D-8
     }
 
