@@ -338,7 +338,7 @@ export class FenixAviso {
         if (hit) key = gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay ? gc.publicKey : hit[1];
       }
       // un guardián que el dueño ya había quitado: con la lista vieja no vale (la del registro es la última que firmó)
-      var rr = fe && fe.st === 'ok' && fe.rec && fe.rec.ros;
+      var rr = fe && fe.st === 'ok' && fe.ros; // (comprobada: la que viene en el registro se puede cambiar por el camino)
       if (key && this._quitado(ros, rr, by)) key = null;
       if (!key) return 'unknown_guardian';
     }
@@ -376,6 +376,7 @@ export class FenixAviso {
     // con el registro del dueño y no con el que mande quien dice que no
     var rp = this.d.rev[o], cp = this._contact(o);
     if (v.k === 'g' && rp && rp.de && rp.de[_nid(v.by)] && rp.rd.indexOf(v.rd) < 0 && s && s.ik && cp && s.ik !== cp.publicKey) { await this._aEspera(o, v, now); return 'sin_registro'; }
+    if (v.k === 'g' && fe && fe.st === 'ok' && fe.rk === 1 && fe.ap && fe.ap.nik === ownerKey && s && s.rd === v.rd && s.ik === ownerKey && fe.ap.ts > v.ts) return 'anterior_al_si'; // después de ese «no», el teléfono de siempre dijo «sí, soy yo»
     if (v.k === 'g' && this._yaNoFrena(o, _nid(v.by), v.rd)) {
       console.warn('[FENIX] Otro «No fue él» de ' + v.by + ' para ' + o + ': esta vez la cuenta la confirmaron otros guardianes en persona o su teléfono de siempre: no la frena');
       return 'ya_no_frena';
@@ -396,6 +397,16 @@ export class FenixAviso {
     r.ik = (r.ik || []).concat(p.ik).slice(-10);
     setTimeout(function() { self._apply(v).catch(function() {}); }, 0);
     return true;
+  }
+  // El teléfono de siempre dijo «sí, soy yo» a esa llave DESPUÉS de todos los «no»: deja de estar rechazada
+  async siManda(nx, ik, ts) {
+    await this.init();
+    var r = this.d.rev[nx], s = this.d.seen[nx], de = r && r.de;
+    if (!r || !de || !r.ik || r.ik.indexOf(ik) < 0 || Object.keys(de).some(function(g) { return de[g] >= ts; })) return;
+    r.ik = r.ik.filter(function(x) { return x !== ik; });
+    if (s && s.ik === ik) { r.rd = r.rd.filter(function(x) { return x !== s.rd; }); delete s.vetoed; }
+    fxRevLoad(this.d.rev);
+    await this._save();
   }
   // Un «no» que espera (su aviso o su registro): uno por guardián (el de otro no lo saca) y solo sus campos
   async _aEspera(o, v, now) {
