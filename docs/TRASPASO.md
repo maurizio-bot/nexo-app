@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-m, releva 23-12, tope de contexto) · sucesora: S-23dic-n
+## S = A en TANDAS (S-23dic-m, releva 23-12, tope de contexto) · sucesora: S-23dic-n, session_011rdCWUA3XM1XBnXR92CP9R
 - PUBLICADA: rev/36db18a = SEG-M2 parte 1. Sin nada de S en CI
 - SEG-M2 parte 2 (pregunta personal): claude/segm2-pregunta @ 5243453, con NEXOCHAT dentro (12:00 UTC): pantallas, 18 idiomas y los 8 arreglos de la segunda lectura en frío; pregunta, preguntafrio y preguntapantalla verdes. NO va a rev/* hasta que coordinación diga que Mau dijo sí a las seis pantallas (captura real: nexo-private seguridad/capturas/segm2_parte2_real.png)
 - Con el sí: juntar NEXOCHAT, NOVEDADES (5 idiomas, máx. 500), `zona.js --cambio`, rev/*. Los 8 arreglos no tienen otra lectura en frío: pedirla de su diff (2db3514, src/fenix) mientras se espera
