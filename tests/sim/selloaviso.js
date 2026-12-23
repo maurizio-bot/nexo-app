@@ -1,7 +1,8 @@
 // Lo que el teléfono hace con la app cerrada (avisar, guardar, confirmar) sale del mensaje tal como lo mandó el contacto. Dos teléfonos con la app entera por Bluetooth, B con la
 // app cerrada: S1 un texto normal avisa y se guarda; S2 a S5 si llega con las marcas o el contenido cambiados, esa copia no avisa ni se guarda ni se confirma, y el mensaje
 // de verdad llega después; S6 una foto, igual; S7 un texto largo en trozos avisa; S8 una llamada de verdad suena; S9 y S10 un contacto con una versión anterior, o un mensaje
-// preparado antes de actualizar, como siempre; S11 al abrir la app no falta ninguno.
+// preparado antes de actualizar, como siempre; S11 al abrir la app no falta ninguno;
+// S12 si entre los trozos de un texto largo o una foto llega uno que no es suyo, lo de verdad llega entero igual.
 // Uso: node selloaviso.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -9,6 +10,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { importSrc } = require('./srcmod');
+const { suma } = require('./trozos_salida');
 
 const buildDir = path.resolve(process.argv[2]);
 const opts = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true, noTor: true, wifi: null };
@@ -102,6 +104,19 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok.S6_foto = await foto(null); ok.S6b_foto_cambiada = await foto((o) => { o.tp = 'file'; o.cv = 1; });
   id = nuevoId(); manda(id, 'largo '.repeat(120)); ok.S7_largo = (await waitFor(() => avisos(id).length === 1, 40000)) !== null;
 
+  // S12: trozos que no son los del envío, por otra conexión
+  const otra = 'CC:CC:CC:CC:CC:03', k = (o) => { delete o.k; o.k = suma(o); return JSON.stringify(o); }; let mete = null; const crudo = nB._closedReceive;
+  nB._closedReceive = (de, json) => { let o = null; try { o = JSON.parse(json); } catch (e) {} if (mete && o && (o.t === 'c' || o.t === 'f')) mete(o); return crudo(de, json); };
+  const conCopia = async (i, envia, copia) => {
+    let hecho = 0; mete = (o) => { if (o.m === i && !hecho && copia(o)) hecho = 1; };
+    envia(); const paso = await waitFor(() => hecho, 30000); await waitFor(() => entregado.has(i), 40000); mete = null; info['c' + i.slice(-5)] = { paso, entregado: entregado.has(i) }; return paso !== null;
+  };
+  const TXT = 'mensaje largo de verdad '.repeat(60), una = (o) => o.i === 0 && (recibe(otra, k(Object.assign({}, o, { n: 1, d: 'E2:' + 'A'.repeat(80) }))), true);
+  const largo = nuevoId(), largo2 = nuevoId(), fotoId = nuevoId();
+  ok.S12_llega_la_copia = await conCopia(largo, () => manda(largo, TXT), una);
+  ok.S12b_llega_la_copia = await conCopia(largo2, () => manda(largo2, TXT), (o) => { if (o.i !== 0 || o.n < 5) return false; recibe(otra, JSON.stringify(o)); [1, 2, 3].forEach((i) => recibe(otra, k({ v: o.v, t: o.t, m: o.m, i, n: o.n, d: 'A'.repeat(String(o.d).length), a: o.a }))); return true; });
+  ok.S12c_llega_la_copia = await conCopia(fotoId, () => biA.sendFile(idB, fotoId, PNG, { type: 'image', name: 'f.png', mime: 'image/png', format: 'png', width: 120, height: 90 }).then(() => entregado.add(fotoId), () => {}), una);
+
   // S8: la señal de una llamada, como la manda la app (calls.js _signal)
   id = 'cs' + require('crypto').randomBytes(6).toString('hex'); biA._callOut = biA._callOut || new A.win.Set(); biA._callOut.add(id);
   biA.sendChatMessage(idB, JSON.stringify({ type: 'nexo_call', op: 'offer', id: 'cl1', ts: Date.now() }), id).catch(() => {});
@@ -119,6 +134,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // S11: al abrir la app están todos, una vez
   nB.load(); B = await boot('B', nB);
   ok.S11_todos = (await waitFor(async () => { const l = (await deA()).map((m) => String(m.messageId || m.msgId || m.id)); return todos.every((x) => l.filter((y) => y === x).length === 1); }, 25000)) !== null;
+  const visto = async (i) => (await deA()).find((m) => String(m.messageId || m.msgId || m.id) === i), texto = async (i) => ((await visto(i)) || {}).content;
+  const esta = async (i) => { const c = await texto(i); return typeof c === 'string' && c.trim() === TXT.trim(); }, llego = (f) => waitFor(f, 25000).then((x) => x !== null);
+  [ok.S12_texto, ok.S12b_texto, ok.S12c_foto] = await Promise.all([llego(() => esta(largo)), llego(() => esta(largo2)), llego(async () => !!(await visto(fotoId)))]);
   ok.S11_entregados = (await waitFor(() => todos.every((x) => entregado.has(x)), 15000)) !== null; if (!ok.S11_entregados) info.sin_entregar = todos.filter((x) => !entregado.has(x));
 
   // S9: un contacto con una versión anterior no pone ni anuncia la marca nueva
