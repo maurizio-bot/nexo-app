@@ -300,8 +300,11 @@ export var BLE_LINK_VIEW_METHODS = {
       if (typeof self._knownHere === 'function' && !self._knownHere(deviceId)) self._linkReadyUnknown(deviceId); // 12-12: un ex-contacto
       setTimeout(function() { try { self._linkGreetSync(deviceId, peer); } catch (e3) {} }, seeded ? 0 : 300);
       setTimeout(function() { try { self._avisar(peer, 'vista_enlace'); } catch (e4) {} }, seeded ? 0 : 500);
-    } else if (seeded && typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263: heredado sin saber de quién es
-    else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012: «Agregar»: preguntar quién es YA
+    } else {
+      if (seeded && typeof self._askWhoIs === 'function') self._askWhoIs(deviceId); // 3263: heredado sin saber de quién es
+      else if (typeof self._linkReadyUnknown === 'function') self._linkReadyUnknown(deviceId); // 3012: «Agregar»: preguntar quién es YA
+      if (self.relay) self.relay.onLinkChange(); // F-130: también con un desconocido: si algo busca camino, se le pregunta; si no, no se le manda nada
+    }
   },
 
   _linkMtuSet(mac, mtu) {

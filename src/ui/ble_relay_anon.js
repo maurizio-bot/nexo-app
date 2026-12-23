@@ -5,7 +5,7 @@
  * Ahora: (1) al identificarse, la dirección → NEXO ID se recuerda 15 min y no se vuelve a sondear (cuenta como «visto» con su
  * NEXO ID); (2) si era un contacto ya enlazado por otra dirección, esa conexión de paso se cierra en el acto.
  */
-import { ANON_KNOWN_MS, PROBE_MARK_MS, NEARBY_TTL_MS, ANON_MAX, ANON_KEEP, ANON_SWEEP_MS } from './ble_relay_conf.js';
+import { ANON_KNOWN_MS, PROBE_MARK_MS, NEARBY_TTL_MS, ANON_MAX, ANON_KEEP, ANON_SWEEP_MS, DISCOVER_THROTTLE_MS } from './ble_relay_conf.js';
 import { passDone } from './ble_relay_pass.js';
 
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -64,7 +64,8 @@ export function wasProbed(rel, m) {
 // EDC (cambio 9 y límites, 07-12): apunta un anónimo visto (al final: el orden del mapa = el más reciente atrás). Los viejos (> NEARBY_TTL)
 // se quitan cada ANON_SWEEP_MS (antes: un recorrido entero con CADA aviso); por encima de ANON_MAX quedan los ANON_KEEP de mejor señal.
 export function anonPut(rel, m, rec, now) {
-  rel.anon.delete(m); rel.anon.set(m, rec);
+  var antes = rel.anon.get(m); rel.anon.delete(m); rel.anon.set(m, rec);
+  if (!antes || now - antes.ts > NEARBY_TTL_MS) alguienNuevo(rel); // F-130
   if (now - (rel._anonSweepAt || 0) < ANON_SWEEP_MS && rel.anon.size <= ANON_MAX) return;
   rel._anonSweepAt = now;
   rel.anon.forEach(function(a, k) { if (now - a.ts > NEARBY_TTL_MS) rel.anon.delete(k); });
@@ -72,4 +73,26 @@ export function anonPut(rel, m, rec, now) {
   var l = []; rel.anon.forEach(function(a, k) { l.push([k, a.rssi]); });
   l.sort(function(x, y) { return x[1] - y[1]; }); // los más débiles primero
   for (var i = 0; i < l.length - ANON_KEEP; i++) rel.anon.delete(l[i][0]);
+}
+
+// F-130 (ciudad/caminata-6: caminando llegaba el 25 % con camino para el 87 %): sin éxito, la búsqueda de camino se espacia hasta 10 min y cada
+// una vive 60 s; quien pasaba cerca entre medias no recibía la pregunta. Repetirla a los mismos no sirve; a alguien nuevo, sí: si apareció
+// alguien después de la última búsqueda, la espera baja a la cuarta parte (nunca menos de DISCOVER_THROTTLE_MS). Sin nadie nuevo, como siempre.
+export function esperaBusqueda(rel, ent) {
+  var w = ent.wait || DISCOVER_THROTTLE_MS;
+  return (rel._nuevoAt || 0) > (ent.ts || 0) ? Math.min(w, Math.max(DISCOVER_THROTTLE_MS, w / 4)) : w;
+}
+var NUEVO_JUNTA_MS = 1500, NUEVO_CADA_MS = 10000; // los que aparecen juntos cuentan una vez; en una multitud, una mirada cada 10 s como mucho
+export function alguienNuevo(rel) {
+  rel._nuevoAt = Date.now();
+  if (rel._nuevoT) return;
+  rel._nuevoT = setTimeout(function() {
+    rel._nuevoT = null; rel._nuevoMiro = Date.now();
+    buscaPendientes(rel); rel._flushQueue();
+  }, Math.max(NUEVO_JUNTA_MS, (rel._nuevoMiro || 0) + NUEVO_CADA_MS - Date.now()));
+}
+// Mensajes propios esperando sin camino: buscarlo (discover aplica su espera)
+export function buscaPendientes(rel) {
+  if (!rel.ble || typeof rel.ble._lostPeersWithPending !== 'function') return;
+  rel.ble._lostPeersWithPending().then(function(list) { list.forEach(function(nx) { rel.discover(nx); }); }).catch(function() {});
 }

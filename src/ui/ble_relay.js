@@ -26,7 +26,7 @@
  * ("anónimo") el enlace sirve de camino con un nombre de paso, sin decirse quién es cada uno (F-120, ble_relay_paso.js).
  */
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
-import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
+import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink, alguienNuevo, buscaPendientes, esperaBusqueda } from './ble_relay_anon.js';
 import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { PASO } from './ble_relay_paso.js'; // F-120
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
@@ -123,7 +123,7 @@ export class BleRelay {
     prev.forEach(function(dev, nx) { if (!self.neighbors.has(nx)) { changed = true; self.transient.delete(nx); } });
     self.neighbors.forEach(function(dev, nx) {
       if (prev.has(nx)) return;
-      changed = true;
+      changed = true; alguienNuevo(self); // F-130
       // Vecino (de nuevo) conectado que entiende Jump: preguntarle por las búsquedas pendientes
       if (self.capable.has(nx)) self.discoveries.forEach(function(d, id) { self._sendRq(id, d, nx, dev); });
     });
@@ -280,9 +280,7 @@ export class BleRelay {
     self.rqFrom.forEach(function(r, id) { if (now - r.ts > DISCOVER_WAIT_MS) self.rqFrom.delete(id); });
     self._pasoLimpia(); self._closeIdleTransient();
     // Mensajes propios esperando sin camino: volver a buscar (con la espera creciente de discover)
-    if (self.ble && typeof self.ble._lostPeersWithPending === 'function') {
-      self.ble._lostPeersWithPending().then(function(list) { list.forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
-    }
+    buscaPendientes(self);
     self.routes.forEach(function(r, d) { if (now - r.ts > ROUTE_TTL_MS || !self.neighbors.has(r.via)) self.routes.delete(d); });
     self.direct.forEach(function(e, x) { if (now - e.ts > ROUTE_TTL_MS || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
     self.seen.forEach(function(ts, id) { if (now - ts > SEEN_TTL_MS) self.seen.delete(id); });
@@ -561,7 +559,7 @@ export class BleRelay {
     var had = this.nearby.has(nx);
     setTope(this.nearby, nx, { deviceId: deviceId, ts: Date.now(), rssi: typeof rssi === 'number' ? rssi : -100 }, NEARBY_MAX, esContacto, this); // S13 P-11: tope global
     // ¿Alguien esperaba camino hacia este teléfono?
-    if (!had) this._connectNearbyIfWanted(nx);
+    if (!had) { this._connectNearbyIfWanted(nx); alguienNuevo(this); } // F-130
   }
 
   // Ronda 2755: NEXO con código rotativo que no es de un contacto. Si es el de un destino buscado ('dk'), es él.
@@ -831,9 +829,9 @@ export class BleRelay {
       }
       return;
     }
-    var dEnt = self._discoverAt.get(d) || {}, wait = dEnt.wait || DISCOVER_THROTTLE_MS;
+    var dEnt = self._discoverAt.get(d) || {}, wait = esperaBusqueda(self, dEnt); // F-130
     if (now - (dEnt.ts || 0) < wait) return;
-    var nwait = Math.min(600000, wait * 2); // espera creciente sin camino (45 s…10 min)
+    var nwait = Math.min(600000, (dEnt.wait || DISCOVER_THROTTLE_MS) * 2); // espera creciente sin camino (45 s…10 min)
     if (!self._discoverAt.has(d) && self._discoverAt.size >= MAPAS_MAX.disc) { var _full = true, _mx = DISCOVER_THROTTLE_MS; self._discoverAt.forEach(function(v) { if (now - v.ts >= v.wait) _full = false; if (v.wait > _mx) _mx = v.wait; }); if (_full) nwait = Math.min(600000, _mx); } // S26-mapas m1: mapa lleno y todo en espera: se busca UNA vez (lo propio nunca se salta) y entra con la espera más larga vista
     setTope(self._discoverAt, d, { ts: now, wait: nwait }, MAPAS_MAX.disc, function(k, v) { return now - v.ts < v.wait; }); // S26-mapas: expulsada = se olvida el freno y se busca de nuevo (sin ruta), nunca a medias
     var id = 'q' + now.toString(36) + Math.random().toString(36).substr(2, 5);
