@@ -16,7 +16,9 @@ var _link = new Map();  // enlace (minúsculas) → { nx, rd } del último kx po
 function _n(x) { return (x || '').toString().toLowerCase().trim(); }
 
 export function fxRevLoad(map) { _rev = (map && typeof map === 'object') ? map : {}; }
-export function fxRevHas(nx) { var r = _rev[_n(nx)]; return !!(r && r.rd && r.rd.length); }
+// fin (SEG-M2): después del «no» entró otra recuperación buena, con llave nueva: el rechazado ya no comparte canal con el contacto, así que se
+// quita la pausa (si no, un guardián malo la dejaba puesta para siempre); el enlace de ESE teléfono sigue rechazado
+export function fxRevHas(nx) { var r = _rev[_n(nx)]; return !!(r && r.rd && r.rd.length && !r.fin); }
 export function fxRevNoteLink(nx, dev, rd) {
   var d = _n(dev);
   if (!d) return;
@@ -28,6 +30,7 @@ export function fxRevoked(nx, dev, opts) {
   var r = _rev[_n(nx)];
   if (!r || !r.rd || !r.rd.length) return false;
   var d = _n(dev);
+  if (r.fin) { var lf = d && _link.get(d); return !!(lf && lf.nx === _n(nx) && r.rd.indexOf(lf.rd) >= 0); }
   if (!d || /^net/.test(d) || (opts && opts.relayed)) return true;
   var l = _link.get(d);
   if (!l || l.nx !== _n(nx)) return true;

@@ -5,7 +5,7 @@
  * «X recuperó su cuenta en otro teléfono» (paquete 'fa', firmado con la identidad de la cuenta): de cerca al conectar y por internet
  * por el buzón por NEXO ID (net_link.sendFenix: llega aunque no esté en línea; los relés lo guardan 7 días). También a su propio
  * buzón: si el teléfono anterior sigue vivo, lo ve.
- * Contactos: ven el aviso durante 24 h (3+ trozos) o 48 h (1–2) desde que les llega; los guardianes de X (y el teléfono anterior)
+ * Contactos: ven el aviso durante 24 h (3+ trozos) o 48 h (1–2) desde que les llega (30 días quien puede decir que no); los guardianes de X (y el teléfono anterior)
  * tienen el botón «No fue él». Al tocarlo sale un 'fn' firmado (el guardián con SU clave + la lista de guardianes firmada por X al
  * respaldar, para que lo compruebe quien no lo conoce; el teléfono anterior con la identidad de X y su desbloqueo) a todos los
  * contactos de X (lista firmada) y al buzón de X. Quien lo acepta deja de confiar en ese teléfono (fenix_rev.js): no le entrega ni
@@ -24,7 +24,8 @@ function _lsGet() { try { return (typeof localStorage !== 'undefined' && localSt
 function _lsSet(v) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(RD_KEY, v); } catch (e) {} }
 // SEG-H: cuánto después de MI aviso vale el «No fue él» de un guardián, por mi reloj (la hora de dentro la pone él: con una de entonces lo podía decir
 // meses después y devolver al contacto a la llave de un teléfono robado). El aviso dura 48 h; lo demás, para lo que tarde en llegar por el buzón
-var VETO_MAX_MS = 8 * 86400000, OUT_MS = 30 * 86400000, REPITE_MS = 20 * 3600000;
+var NOFUE_MS = 30 * 86400000; // SEG-M2 (dueño 23-12): «No fue él» / «No fui yo» sigue vivo después de entrar (antes, 24-48 h)
+var VETO_MAX_MS = NOFUE_MS, OUT_MS = 30 * 86400000, REPITE_MS = 20 * 3600000;
 var SLACK = 3600000, FUTURE = 600000, PUMP_MS = 30000;
 var _HEX32 = /^[0-9a-f]{32}$/, _SIG = /^[A-Za-z0-9+/=]{40,200}$/, _PK = /^[A-Za-z0-9+/=]{80,100}$/;
 
@@ -103,7 +104,7 @@ export class FenixAviso {
   // El aviso firmado (con la identidad de la cuenta: se firma tras el reinicio, cuando ya es la recuperada)
   async _aviso() {
     var m = this.d.mine;
-    if (!m || m.vetoed || Date.now() > m.rs + m.ms) return null;
+    if (!m || m.vetoed || Date.now() > m.rs + NOFUE_MS) return null; // (mientras se pueda decir que no: el guardián que estuvo días sin abrir también lo ve)
     if (m.sig) return { nx: m.nx, rs: m.rs, rd: m.rd, ms: m.ms, sig: m.sig };
     if (!m.pk || e2eMyPublicKey() !== m.pk || this.me() !== m.nx) return null;
     var a = { nx: m.nx, rs: m.rs, rd: m.rd, ms: m.ms };
@@ -182,6 +183,11 @@ export class FenixAviso {
   llaveFuera(nx, ik) { var r = this.d.rev[_nid(nx)]; return !!(r && r.ik && r.ik.indexOf(ik) >= 0); }
   // Entró su registro: los «No fue él» que esperaban se miran otra vez
   async trasRegistro(nx) {
+    var rv = this.d.rev[nx], ct = this._contact(nx);
+    if (rv && !rv.fin && ct && ct.publicKey && ct.fe && ct.fe.st === 'ok' && ct.fe.at >= rv.at && (rv.ik || []).indexOf(ct.publicKey) < 0) { // SEG-M2: volvió con otra llave: fuera la pausa
+      rv.fin = Date.now(); fxRevLoad(this.d.rev); await this._save();
+      try { if (this.ble && this.ble.net && typeof this.ble.net._bgConfig === 'function') this.ble.net._bgConfig(); } catch (e) {}
+    }
     var l = this.d.vpend[nx] || [];
     if (!l.length) return;
     this.d.vpend[nx] = [];
@@ -195,10 +201,10 @@ export class FenixAviso {
       // Alguien recuperó MI cuenta en otro teléfono (yo soy el anterior), o es mi propio aviso que vuelve
       if (a.rd === this.myRd() || this.d.claims[a.rd]) return 'mine';
       if (!(await _verify(e2eMyPublicKey(), a.sig, fxAvisoBody(a)))) return 'bad_sig';
-      this.d.claims[a.rd] = { rs: a.rs, rd: a.rd, at: now, until: now + _clampMs(a.ms) };
+      this.d.claims[a.rd] = { rs: a.rs, rd: a.rd, at: now, until: now + NOFUE_MS };
       await this._save();
       console.warn('[FENIX] Otro teléfono recuperó MI cuenta: puedo decir «No fui yo»');
-      _ev('nexo:fenix:aviso', { self: true, nx: nx, rd: a.rd, until: this.d.claims[a.rd].until, canVeto: true });
+      _ev('nexo:fenix:aviso', { self: true, nx: nx, rd: a.rd, rs: Math.min(a.rs, now), until: this.d.claims[a.rd].until, canVeto: true });
       return 'claim';
     }
     var c = this._contact(nx);
@@ -212,14 +218,14 @@ export class FenixAviso {
     else {
       console.warn('[FENIX] Aviso de recuperación de ' + nx + ' sin firma de su llave de ahora: no se muestra'); return 'bad_sig';
     }
-    this.d.seen[nx] = { rs: a.rs, rd: a.rd, at: now, until: now + _clampMs(a.ms), ms: a.ms, sig: a.sig };
+    this.d.seen[nx] = { rs: a.rs, rd: a.rd, at: now, until: now + NOFUE_MS, vis: now + _clampMs(a.ms), ms: a.ms, sig: a.sig }; // vis: hasta cuándo lo ve quien no es guardián
     if (ik) this.d.seen[nx].ik = ik; // la llave que estrenó ese teléfono
     var rv = this.d.rev[nx];
     if (rv && rv.rd.indexOf(a.rd) >= 0) { this.d.seen[nx].vetoed = now; await this._save(); await this._llaveRechazada(nx, ik); return 'rechazado'; } // ya se había dicho «No fue él»
     await this._save();
     var guardian = !!(this.fx && this.fx.store && this.fx.store.owners[nx]);
     console.log('[FENIX] ' + nx + ' recuperó su cuenta en otro teléfono' + (guardian ? ' (soy su guardián: puedo decir «No fue él»)' : ''));
-    _ev('nexo:fenix:aviso', { nx: nx, name: c.name || nx, rd: a.rd, until: this.d.seen[nx].until, canVeto: guardian });
+    _ev('nexo:fenix:aviso', { nx: nx, name: c.name || nx, rd: a.rd, rs: Math.min(a.rs, now), until: this.d.seen[nx].until, canVeto: guardian });
     await this._vetosEnEspera(nx, a.rd);
     return 'seen';
   }
@@ -236,9 +242,12 @@ export class FenixAviso {
     var now = Date.now(), self = this, out = [];
     Object.keys(this.d.seen).forEach(function(nx) {
       var s = self.d.seen[nx];
-      if (s.until > now && !s.vetoed) { var c = self._contact(nx); out.push({ nx: nx, name: (c && c.name) || nx, rd: s.rd, until: s.until, canVeto: !!(self.fx && self.fx.store && self.fx.store.owners[nx]) }); }
+      var g = !!(self.fx && self.fx.store && self.fx.store.owners[nx]);
+      if ((g ? s.until : s.vis || s.until) > now && !s.vetoed) { var c = self._contact(nx); out.push({ nx: nx, name: (c && c.name) || nx, rd: s.rd, rs: Math.min(s.rs, s.at), until: s.until, canVeto: g }); }
     });
-    Object.keys(this.d.claims).forEach(function(rd) { var s = self.d.claims[rd]; if (s.until > now && !s.vetoed) out.push({ nx: self.me(), self: true, rd: rd, until: s.until, canVeto: true }); });
+    Object.keys(this.d.claims).forEach(function(rd) { var s = self.d.claims[rd]; if (s.until > now && !s.vetoed) out.push({ nx: self.me(), self: true, rd: rd, rs: Math.min(s.rs, s.at), until: s.until, canVeto: true }); });
+    var en = self.fx && self.fx.ent; // con llave nueva (Entorno), el teléfono de siempre se entera por el registro
+    if (en && typeof en.reclamos === 'function') en.reclamos().forEach(function(x) { out.push({ nx: self.me(), self: true, rd: 'fe:' + x.n, rs: x.rs, until: x.until, canVeto: true }); });
     return out;
   }
 
@@ -247,6 +256,7 @@ export class FenixAviso {
     await this.init();
     nx = _nid(nx);
     var me = this.me(), now = Date.now(), v, to;
+    if (nx === me && /^fe:/.test(rd)) { var ve = await this.fx.ent.veto(rd.slice(3)); return /^sent/.test(ve) ? 'sent' : ve; }
     if (nx === me) {
       var cl = this.d.claims[rd];
       if (!cl || now > cl.until) return 'no_claim';
@@ -329,7 +339,7 @@ export class FenixAviso {
       s = this.d.seen[o];
       if (!(s && s.rd === v.rd)) {
         // uno por guardián (el de otro no lo saca) y solo sus campos
-        var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < 7 * 86400000; });
+        var ve = (this.d.vpend[o] || []).filter(function(x) { return _nid(x.by) !== _nid(v.by) && now - x.ts < NOFUE_MS; });
         ve.push({ o: o, rs: v.rs, rd: v.rd, by: _nid(v.by), ts: v.ts, k: 'g', sig: v.sig, ros: { nx: v.ros.nx, ts: v.ros.ts, g: v.ros.g, cs: v.ros.cs, sig: v.ros.sig }, a: v.a, r: v.r && JSON.stringify(v.r).length < 20000 ? v.r : undefined });
         this.d.vpend[o] = ve.slice(-20);
         await this._save();
@@ -337,7 +347,11 @@ export class FenixAviso {
       }
     }
     if (v.k === 'g' && s && s.rd === v.rd && now - s.at > VETO_MAX_MS) return 'late';
-    if (s && s.rd === v.rd ? v.ts > s.at + FX_AVISO_LONG + SLACK : now - v.ts > FX_AVISO_LONG + SLACK) return 'late';
+    if (s && s.rd === v.rd ? v.ts > s.at + NOFUE_MS + SLACK : now - v.ts > NOFUE_MS + SLACK) return 'late';
+    if (v.k === 'g' && this._yaNoFrena(o, _nid(v.by), v.rd)) {
+      console.warn('[FENIX] Otro «No fue él» de ' + v.by + ' para ' + o + ': esta vez la cuenta la confirmaron otros guardianes en persona o su teléfono de siempre: no la frena');
+      return 'ya_no_frena';
+    }
     return (await this._apply(v)) ? 'applied' : 'dup';
   }
 
@@ -348,10 +362,19 @@ export class FenixAviso {
     if (!r.ik || r.ik.indexOf(ik) < 0) { r.ik = (r.ik || []).concat(ik).slice(-10); await this._save(); }
     if (en && typeof en.rechazar === 'function') await en.rechazar(o, ik);
   }
+  // SEG-M2: un guardián malo no deja fuera al dueño para siempre. Su primer «no» frena; si la cuenta vuelve otra vez y DESPUÉS de aquel «no» la
+  // confirmaron 2 guardianes más en persona (o el teléfono de siempre, con su desbloqueo), otro «no» suyo ya no. El de otro guardián, sí.
+  _yaNoFrena(o, by, rd) {
+    var r = this.d.rev[o], antes = r && r.de && r.de[by], c = this._contact(o), fe = c && c.fe, s = this.d.seen[o];
+    if (!antes || r.rd.indexOf(rd) >= 0 || !fe || fe.st !== 'ok' || !fe.rec || fe.rec.nw.ik !== c.publicKey || !s || s.rd !== rd || s.ik !== c.publicKey) return false;
+    if (fe.rk === 1 && fe.ap && fe.ap.ts > antes) return true; // 1 = FE_RANK.lock
+    return Object.keys(fe.cerca || {}).filter(function(g) { return g !== by && fe.cerca[g] > antes; }).length >= 2;
+  }
   async _apply(v) {
     var o = _nid(v.o), r = this.d.rev[o] = this.d.rev[o] || { rd: [], at: 0 };
     if (r.rd.indexOf(v.rd) >= 0) return false;
-    r.rd.push(v.rd); r.rd = r.rd.slice(-10); r.at = Date.now(); r.by = _nid(v.by);
+    r.rd.push(v.rd); r.rd = r.rd.slice(-10); r.at = Date.now(); r.by = _nid(v.by); delete r.fin;
+    r.de = r.de || {}; r.de[r.by] = r.at; // quién dijo que no y cuándo (_yaNoFrena)
     var sn = this.d.seen[o], ikF = sn && sn.rd === v.rd ? sn.ik : '';
     if (sn && sn.rd === v.rd) sn.vetoed = r.at;
     fxRevLoad(this.d.rev);

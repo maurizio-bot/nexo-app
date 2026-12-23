@@ -77,7 +77,7 @@ async function persona(nx) {
     e.llega = async (p) => { e.handle(p, 'net:x'); await espera(150); }; e.fuera = (id) => ((e.d.rev[D.nx] || {}).rd || []).includes(id); return e; };
   let e = movil(); eventos.length = 0; await e.llega({ type: 'fa', a: await aviso(hex('a')) });
   const av = eventos.find((x) => x.n === 'nexo:fenix:aviso'), caja = w.document.getElementById('nexo-fenix-aviso');
-  ok.F5_dice_cuando = !!av && av.d.rs > 0 && !!caja && /Fue el \d\d:\d\d/.test(caja.textContent);
+  ok.F5_dice_cuando = !!av && av.d.rs > 0 && !!caja && /Fue a las \d\d:\d\d/.test(caja.textContent);
   salto = 20 * DIA; const enLista = e.list().some((x) => x.rd === hex('a') && x.canVeto);
   info.F1 = await e.veto(D.nx, hex('a')); ok.F1_guardian_a_los_20_dias = enLista && info.F1 === 'sent' && e.fuera(hex('a'));
   salto = 0; e = movil(); await e.llega({ type: 'fa', a: await aviso(hex('b')) }); salto = 20 * DIA; await e.llega({ type: 'fn', v: await noFue(G, hex('b')) }); ok.F2_otro_lo_acepta_a_los_20 = e.fuera(hex('b'));

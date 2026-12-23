@@ -5,7 +5,8 @@
  *  - el PIN de Fénix (ponerlo con 1 contacto, de 8 a 12 cifras; pedirlo al recuperar si la cuenta lo usa y, tras uno equivocado, decir
  *    a qué hora se puede volver a probar: 15 min, 30, 1 h, 2 h…, dueño 07-12);
  *  - S7a (seguridad 3341, fq/H4; texto APROBADO por el dueño): en el guardián, una tarjeta POR petición con su código de 6 cifras
- *    («El código coincide» / «No coincide»; solo el nombre que el guardián guardó, nunca el de quien pide); en el teléfono nuevo, el código a enseñar.
+ *    que el guardián ESCRIBE (SEG-M2, dueño 23-12: ni se le enseña ni hay botón que lo dé por bueno; solo el nombre que él guardó, nunca
+ *    el de quien pide); en el teléfono nuevo, el código a enseñar.
  * Lo usa la primera pantalla «Ya tengo cuenta» igual que Ajustes: escucha los eventos de fenix.js (no hace falta llamarlo).
  */
 import { t } from './i18n.js';
@@ -150,13 +151,14 @@ export function copiaKwPendAviso() {
     ]);
 }
 
+function _cuando(d) { return d.rs > 0 ? t('fx3_cuando', 'Fue a las {h}.').replace('{h}', _hora(d.rs)) + ' ' : ''; }
 function _onAviso(d) {
   var fx = _fx();
   if (!fx || !d || !d.rd) return;
   var until = _hora(d.until);
   if (d.self) {
     _ask('nexo-fenix-aviso', t('fx3_self_title', '🔥 Tu cuenta se recuperó en otro teléfono'),
-      t('fx3_self_body', 'Si NO fuiste tú, toca «No fui yo» (te pedirá el desbloqueo): tus contactos dejarán de confiar en ese teléfono. Tienes hasta las {h}.').replace('{h}', until), [
+      _cuando(d) + t('fx3_self_body', 'Si NO fuiste tú, toca «No fui yo» (te pedirá el desbloqueo): tus contactos dejarán de confiar en ese teléfono. Tienes hasta las {h}.').replace('{h}', until), [
         { label: t('fx3_self_yes', 'Fui yo') },
         { label: t('fx3_self_no', 'No fui yo'), primary: true, cls: 'fenix-nofue', go: function() { _veto(d.nx, d.rd); } },
       ]);
@@ -166,7 +168,7 @@ function _onAviso(d) {
   var btns = [{ label: t('fx3_ok_seen', 'Entendido') }];
   if (d.canVeto) btns.push({ label: t('fx3_nofue', 'No fue él'), primary: true, cls: 'fenix-nofue', go: function() { _veto(d.nx, d.rd); } });
   _ask('nexo-fenix-aviso', t('fx3_aviso_title', '🔥 {name} recuperó su cuenta en otro teléfono').replace('{name}', name),
-    (d.canVeto ? t('fx3_aviso_body_g', 'Ya la está usando. Eres uno de sus guardianes: si NO fue {name}, toca «No fue él» y Nexbeat dejará de confiar en ese teléfono. Puedes hacerlo hasta las {h} (también desde Ajustes → Fénix).')
+    _cuando(d) + (d.canVeto ? t('fx3_aviso_body_g', 'Ya la está usando. Eres uno de sus guardianes: si NO fue {name}, toca «No fue él» y Nexbeat dejará de confiar en ese teléfono. Puedes hacerlo hasta las {h} (también desde Ajustes → Fénix).')
       : t('fx3_aviso_body', 'Ya la está usando. Si crees que no fue {name}, avisa a sus contactos cercanos: sus guardianes pueden frenarlo hasta las {h}.')).replace(/\{name\}/g, name).replace('{h}', until), btns);
 }
 
@@ -188,7 +190,7 @@ export function fenixAvisosRender(list) {
   el.textContent = '';
   (list || []).forEach(function(a) {
     var row = _el('div', 'nx-sub');
-    row.textContent = (a.self ? t('fx3_self_title', '🔥 Tu cuenta se recuperó en otro teléfono') : t('fx3_aviso_title', '🔥 {name} recuperó su cuenta en otro teléfono').replace('{name}', a.name)) + ' · ' + _hora(a.until);
+    row.textContent = (a.self ? t('fx3_self_title', '🔥 Tu cuenta se recuperó en otro teléfono') : t('fx3_aviso_title', '🔥 {name} recuperó su cuenta en otro teléfono').replace('{name}', a.name)) + '. ' + _cuando(a);
     el.appendChild(row);
     if (a.canVeto) {
       var b = _el('button', 'nx-btn fenix-nofue', a.self ? t('fx3_self_no', 'No fui yo') : t('fx3_nofue', 'No fue él'));
@@ -241,13 +243,13 @@ function _onRecovery(d) {
 
 // ---------- S7a: peticiones de recuperación con código (guardián) ----------
 // Antes salía UN aviso y ganaba la primera petición: ahora se ven todas, cada una con su código, y solo la que la persona confirma
-// comparando el código recibe el trozo (fenix_rec.js). Sin código aún: «esperando» (un teléfono sin esta versión no lo manda nunca).
+// escribiendo su código recibe el trozo (fenix_rec.js). Sin código aún: «esperando» (un teléfono sin esta versión no lo manda nunca).
 var _reqs = {}, _codes = {};
 function _fmtSas(s) { s = String(s || ''); return s.slice(0, 3) + ' ' + s.slice(3); }
 function _onRequest(d) {
   if (!d || !d.rid || !Array.isArray(d.choices)) return;
   if (d.done) delete _reqs[d.rid];
-  else _reqs[d.rid] = Object.assign({ pick: (_reqs[d.rid] || {}).pick || (d.choices.length === 1 ? d.choices[0] : null) }, d);
+  else { var ant = _reqs[d.rid] || {}; _reqs[d.rid] = Object.assign({ pick: ant.pick || (d.choices.length === 1 ? d.choices[0] : null), val: ant.val, mal: ant.mal }, d); } // lo que está escribiendo no se pierde
   _renderReqs();
 }
 function _renderReqs() {
@@ -271,14 +273,12 @@ function _renderReqs() {
     if (d.void) {
       card.appendChild(_el('div', 'nx-ask-text fenix-req-dup', t('fxq_dup', 'Hay dos peticiones con el mismo código: por seguridad no se envía nada')));
       var ok = _el('button', 'nx-btn', t('fx3_ok_seen', 'Entendido')); ok.onclick = drop; row.appendChild(ok);
-    } else if (!d.sas) {
+    } else if (!d.code) {
       card.appendChild(_el('div', 'nx-ask-text', t('fxq_wait', 'Esperando su código… (si no aparece, el otro teléfono debe actualizar Nexbeat)')));
-      var no0 = _el('button', 'fenix-no nx-btn', t('fxq_nomatch', 'No coincide')); no0.onclick = function() { drop(); fx.answerRecovery(rid, null); }; row.appendChild(no0);
+      var no0 = _el('button', 'fenix-no nx-btn', t('chat_reject', 'Rechazar')); no0.onclick = function() { drop(); fx.answerRecovery(rid, null); }; row.appendChild(no0);
     } else {
-      var code = _el('div', 'nx-ask-title fenix-req-code', t('fxq_code', 'Código: {code}').replace('{code}', _fmtSas(d.sas)));
-      code.style.fontSize = '26px'; code.style.letterSpacing = '2px';
-      card.appendChild(code);
-      card.appendChild(_el('div', 'nx-ask-text', t('fxq_show', 'Pídele que te enseñe (o te dicte) su código.')));
+      card.appendChild(_el('div', 'nx-ask-text', d.net ? t('fxq_llama', 'No confíes en quien te llamó: llámale tú a su número de siempre. Escribe aquí el código que te diga.')
+        : t('fxq_mira', 'Escribe el código que ves en la pantalla del teléfono nuevo. Si alguien te lo dicta por teléfono, no sigas.')));
       // Con varias cuentas guardadas (de cerca), primero de quién es: el código ata la petición, no la cuenta
       if (d.choices.length > 1) {
         var pick = _el('div', 'nx-ask-actions');
@@ -289,10 +289,25 @@ function _renderReqs() {
         });
         card.appendChild(pick);
       }
-      var no = _el('button', 'fenix-no nx-btn', t('fxq_nomatch', 'No coincide')); no.onclick = function() { drop(); fx.answerRecovery(rid, null); };
-      var yes = _el('button', 'fenix-yes nx-btn nx-btn-primary', t('fxq_match', 'El código coincide'));
-      if (!c) yes.disabled = true;
-      yes.onclick = function() { if (!d.pick) return; drop(); fx.answerRecovery(rid, d.pick.nx, true); };
+      var inp = _el('input', 'nx-input fenix-codigo');
+      inp.type = 'text'; inp.setAttribute('inputmode', 'numeric'); inp.setAttribute('autocomplete', 'off'); inp.maxLength = 7;
+      inp.placeholder = t('fxq_ph', '6 cifras'); inp.setAttribute('aria-label', inp.placeholder); inp.value = d.val || '';
+      inp.style.cssText = 'width:100%;box-sizing:border-box;margin:0 0 12px;padding:10px;font-size:22px;letter-spacing:4px;text-align:center;';
+      card.appendChild(inp);
+      if (d.mal) card.appendChild(_el('div', 'nx-ask-text fenix-req-mal', t('fxq_mal', 'Ese código no es. Vuelve a mirarlo; a la tercera se cierra la petición.')));
+      var no = _el('button', 'fenix-no nx-btn', t('chat_reject', 'Rechazar')); no.onclick = function() { drop(); fx.answerRecovery(rid, null); };
+      var yes = _el('button', 'fenix-yes nx-btn nx-btn-primary', t('req_btn_confirm', 'Confirmar'));
+      var listo = function() { yes.disabled = !d.pick || String(d.val || '').replace(/\D/g, '').length !== 6; };
+      inp.oninput = function() { d.val = inp.value; listo(); };
+      listo();
+      yes.onclick = function() {
+        if (yes.disabled) return;
+        yes.disabled = true;
+        fx.answerRecovery(rid, d.pick.nx, d.val).then(function(r) {
+          if (r !== 'mal') { drop(); return; }
+          if (_reqs[rid]) { _reqs[rid].val = ''; _reqs[rid].mal = true; _renderReqs(); }
+        }).catch(function() { drop(); });
+      };
       row.appendChild(no); row.appendChild(yes);
     }
     card.appendChild(row);

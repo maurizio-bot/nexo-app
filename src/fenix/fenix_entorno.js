@@ -212,7 +212,7 @@ export async function feCheckRecord(r, c, view) {
   // «sí» posterior a un veto lo deja sin efecto
   var ap = fe.ap && fe.ap.ep === r.ep && fe.ap.n === r.n && fe.ap.nik === r.nw.ik && fe.ap.nsk === r.nw.sk ? fe.ap : null;
   if (ap && vt) { if (vt.ts >= ap.ts) ap = null; else { vt = null; vtVivo = null; } } // el «sí» anterior a un veto, aunque ya caducó, no revive
-  var seenG = {}, strong = 0, voided = 0, pinned = false;
+  var seenG = {}, strong = 0, voided = 0, pinned = false, cerca = {};
   for (var i = 0; i < r.att.length; i++) {
     var a = r.att[i] || {}, g = _nid(a.g);
     if (!_isNx(g) || g === r.nx || seenG[g] || !_int(a.ts) || !Array.isArray(a.ev)) { out.bad++; continue; }
@@ -225,6 +225,7 @@ export async function feCheckRecord(r, c, view) {
     if (vt && a.ts <= vt.ts && vt.rk <= (live ? FE_RANK.live : FE_RANK.att)) { voided++; continue; }
     out.valid++;
     if (live) strong++;
+    if (ros[g] && a.ev.indexOf('cp') >= 0) cerca[g] = a.ts; // SEG-M2: dio fe con el teléfono nuevo delante
     if (ros[g] && a.ev.indexOf('pin') >= 0) pinned = true; // S2 r2 p1 (validador 16-12 18:20): solo un guardián de la lista firmada por la llave vieja; el guardián solo lo pone tras pasar su comprobación del PIN (firmado en _attBody)
   }
   // S2 r1: need nunca sale de r.n ni de lo que diga el registro (lo firma la llave NUEVA, o sea el que pide); r.t solo sube, nunca baja.
@@ -235,16 +236,16 @@ export async function feCheckRecord(r, c, view) {
   if (out.valid < out.need) { out.why = voided ? 'vetoed' : 'too_few'; return out; }
   out.rank = ap ? FE_RANK.lock : strong >= out.need ? FE_RANK.live : FE_RANK.att;
   if (vtVivo && vtVivo.ts >= r.ts && vtVivo.rk <= out.rank) { out.why = 'vetoed'; return out; }
-  out.ok = true; out.why = 'ok';
+  out.ok = true; out.why = 'ok'; out.cerca = cerca;
   return out;
 }
 
-// Aplica un registro aceptado al contacto. info: { prevIk, prevSk, now, rank }
+// Aplica un registro aceptado al contacto. info: { prevIk, prevSk, now, rank, cerca }
 export function feApplyRecord(c, r, info) {
   var fe = c.fe || { ep: 0 };
   fe.seen = (fe.seen || []).concat(r.n).slice(-20);
   fe.ep = r.ep; fe.n = r.n; fe.st = 'ok'; fe.at = info.now; fe.rts = r.ts; fe.rk = info.rank || FE_RANK.att;
-  fe.prevIk = info.prevIk; fe.prevSk = info.prevSk; fe.rec = r;
+  fe.prevIk = info.prevIk; fe.prevSk = info.prevSk; fe.rec = r; fe.cerca = info.cerca || {};
   c.fe = fe;
   c.publicKey = r.nw.ik;
   if (c.pendingKey === r.nw.ik) delete c.pendingKey;
@@ -475,7 +476,7 @@ export class FenixEntorno {
     // solo atestación, cualquier veto gana)
     // P2·S3: pasado el TTL (7 d) el guardián vuelve a dar fe ante un registro nuevo
     if (c.fe && c.fe.vt && feVetoVivo(c.fe.vt[ep])) { console.warn('[FENIX-E] No doy fe para ' + _nid(owner) + ': su teléfono vetó esta recuperación'); return null; }
-    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: evExtra && evExtra.indexOf('pin') >= 0 ? ['sh', 'pin'] : ['sh'] });
+    var a = await feAttest(this._sign.bind(this), { nx: _nid(owner), ep: ep, n: req.fe.n, oldIk: c.publicKey, nwIk: req.pk, nwSk: req.fe.nk, g: this.me(), ts: Date.now(), ev: ['sh'].concat(evExtra && evExtra.indexOf('pin') >= 0 ? 'pin' : [], req.direct && !req.net ? 'cp' : []) }); // cp (SEG-M2): en persona, por Bluetooth directo
     if (a) console.log('[FENIX-E] Atestación para la cuenta ' + _nid(owner) + ' (época ' + ep + ')');
     return a;
   }
@@ -659,10 +660,13 @@ export class FenixEntorno {
     var nx = _nid(r.nx), me = this.me();
     if (nx && nx === me) {
       // Alguien reclama MI cuenta (yo soy el teléfono viejo): se le pregunta al usuario si quiere vetarlo
-      if (!_recShape(r) || !r.old || r.old.ik !== this._myIk() || this.claims[r.n]) return 'ignored';
+      var ya = this.claims[r && r.n];
+      if (!_recShape(r) || !r.old || r.old.ik !== this._myIk() || (ya && (ya.k !== 'fc' || ya.dec))) return 'ignored';
       if (!(await this._guardianSays(r.ep, r.n, r.nw.ik, r.nw.sk, r.att))) { console.warn('[FENIX-E] Registro que reclama mi cuenta sin la atestación válida de un guardián mío: ignorado'); return 'no_guardian'; }
-      this.claims[r.n] = r;
+      this.claims[r.n] = Object.assign({}, r, { at: Date.now() }, ya ? { g: ya.g } : null);
       await this._save();
+      // SEG-M2: ya se le preguntó mientras la pedían y no decidió: ahora la recuperación terminó → el aviso con «No fui yo»
+      if (ya) { var ul = this.reclamos().find(function(x) { return x.n === r.n; }); if (ul) _ev('nexo:fenix:aviso', { self: true, nx: me, rd: 'fe:' + r.n, rs: ul.rs, until: ul.until, canVeto: true }); return 'claim'; }
       console.warn('[FENIX-E] Otro teléfono reclama mi cuenta (época ' + r.ep + ')');
       _ev('nexo:fenix:claim', { n: r.n, ep: r.ep, ts: r.ts });
       this._askClaim(r.n);
@@ -677,7 +681,7 @@ export class FenixEntorno {
     if (!res.ok) return res.why;
     var pb = c.pendingBundle;
     delete c.pendingBundle;
-    feApplyRecord(c, r, { prevIk: c.publicKey, prevSk: view.oldSk, now: view.now, rank: res.rank });
+    feApplyRecord(c, r, { prevIk: c.publicKey, prevSk: view.oldSk, now: view.now, rank: res.rank, cerca: res.cerca });
     this._saveContacts(list);
     var ble = this.ble;
     if (pb && pb.ik === r.nw.ik && typeof ble._notePeerBundle === 'function') ble._notePeerBundle(nx, pb);
@@ -768,6 +772,13 @@ export class FenixEntorno {
       else if (notMe) self.veto(n).then(nolock('fe_veto_nolock', 'Para impedirlo, tu teléfono necesita un bloqueo de pantalla (huella, cara, patrón o PIN). Ponlo en los ajustes del teléfono.'));
     }, 0);
   }
+  // SEG-M2 (dueño 23-12): «No fui yo» sigue vivo después de entrar: las recuperaciones de mi cuenta sin decidir, 30 días
+  reclamos() {
+    var c = this.claims, now = Date.now();
+    if (!this.on()) return [];
+    return Object.keys(c).map(function(n) { return { n: n, k: c[n].k, dec: c[n].dec, rs: Math.min(Number(c[n].ts) || now, now), until: (c[n].at || Number(c[n].ts) || 0) + STALE_MS }; })
+      .filter(function(x) { return x.k === 'fs' && !x.dec && x.until > now; });
+  }
   async veto(n) {
     if (!this.on()) return 'off';
     var r = this.claims[n];
@@ -784,7 +795,7 @@ export class FenixEntorno {
       else console.warn('[FENIX-E] Veto cancelado: no se confirmó el desbloqueo');
       return v;
     }
-    self.out = self.out.concat(v).slice(-5);
+    self.out = self.out.concat(v).slice(-5); r.dec = 'no';
     await self._save();
     self._broadcast('fv', v, 'fv' + v.vn, [r.g]);
     console.warn('[FENIX-E] Veto enviado (con desbloqueo' + (v.vk ? ', llave del Keystore' : '') + ')');
@@ -800,7 +811,7 @@ export class FenixEntorno {
       return feBuildYes(self._sign.bind(self), { nx: self.me(), ep: r.ep, n: r.n, old: self._myIk(), nik: r.nw.ik, nsk: r.nw.sk, ts: Date.now(), vk: vk }, hw);
     });
     if (typeof y === 'string') { console.warn('[FENIX-E] «Sí, soy yo» sin confirmar: ' + y); return y; }
-    self.yes = self.yes.concat(y).slice(-5);
+    self.yes = self.yes.concat(y).slice(-5); r.dec = 'si';
     await self._save();
     self._broadcast('fy', y, 'fy' + y.n, [r.g]);
     console.log('[FENIX-E] «Sí, soy yo» enviado (época ' + r.ep + (y.vk ? ', llave del Keystore' : '') + ')');
