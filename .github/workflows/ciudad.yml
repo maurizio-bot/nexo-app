@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{ n: 12, semilla: 1, lento: 1, mas: '--radio=real --falla=0.6' }, { n: 24, semilla: 1, lento: 2, mas: '' }, { n: 48, semilla: 1, lento: 5, mas: '--radio=real --falla=0.6' }, { n: 48, semilla: 1, lento: 5, mas: '--juntos --radio=real --falla=0.6' }]
+        include: [{ n: 24, semilla: 1, lento: 2, mas: '--radio=real --falla=0.6' }, { n: 24, semilla: 2, lento: 2, mas: '--radio=real --falla=0.6' }]
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

@@ -1028,7 +1028,7 @@ async function judge() {
   F.forEach((f) => { if (f.msgId) { const P = phones.find((x) => x.name === f.de), R = phones.find((x) => f.para && f.para.indexOf(x.name) === 0); f.extracto = excerpt([f.de].concat(R ? [R.name] : []), f.msgId, f.enviado_s || 0, f.msgId_receptor ? [f.msgId_receptor] : []); } });
   return { F, S };
 }
-let FINAL_OPEN_T = 0; const ENLACES_FIN = [];
+let FINAL_OPEN_T = 0; const ENLACES_FIN = [], AISLADOS = [];
 
 // ---------- la corrida ----------
 (async () => {
@@ -1111,6 +1111,11 @@ let FINAL_OPEN_T = 0; const ENLACES_FIN = [];
   // enlaces de cada teléfono al acabar [nombre, listos, conectando, teléfonos a 25 m, de ellos con el tope de 6]: ¿alguien se queda sin sitio?
   if (CAM) { const vec = (p) => phones.filter((q) => q !== p && Math.hypot(q.finalPos.x - p.finalPos.x, q.finalPos.y - p.finalPos.y) <= BT_RANGE), n = (p) => new Set([...p.native.clients.entries()].filter((e) => e[1].state === 'connected' && e[1].peer).map((e) => e[1].peer.name).concat([...p.native.serverConnected.values()].map((q) => q && q.name))).size;
     phones.forEach((p) => { const v = vec(p); ENLACES_FIN.push([p.name, n(p), [...p.native.clients.values()].filter((c) => c.state === 'connecting').length, v.length, v.filter((q) => n(q) >= 6).length]); }); }
+  // los que acaban sin ningún enlace teniendo teléfonos al lado: qué hicieron en la fase final (sin repetir la misma línea) y los contadores de su radio
+  if (CAM) ENLACES_FIN.filter((e) => e[1] === 0 && e[3] > 0).slice(0, 3).forEach(([nom]) => {
+    const p = phones.find((q) => q.name === nom), desde = (tFin - T0) / 1000, L = LOG.filter((l) => l.includes('[' + nom + ']') && parseFloat(l) >= desde), cuenta = new Map(), orden = [];
+    L.forEach((l) => { const k = l.replace(/^\s*[\d.]+s /, '').replace(/msg\w+|nx\w{8}|[0-9A-F]{2}(:[0-9A-F]{2}){5}|\d+/gi, '#').slice(0, 90); if (!cuenta.has(k)) { cuenta.set(k, 0); orden.push([k, l]); } cuenta.set(k, cuenta.get(k) + 1); });
+    AISLADOS.push({ tel: nom, lineas: orden.map(([k, l]) => cuenta.get(k) + '× ' + l.trim().slice(0, 200)).slice(0, 70), ultimas: L.slice(-25).map((l) => l.trim().slice(0, 200)), radio: Object.fromEntries(Object.entries(p.native.stats).filter((e) => typeof e[1] === 'number')) }); });
   // lo entregado durante la actividad (sin la fase final): por destinatario, y cuánto tardó
   { const tf = (tFin - T0) / 1000, d = []; let esp = 0;
     SENDS.forEach((s) => { if (s.t >= tf) return; (s.to || []).forEach((nx) => { esp++; const a = ARRIVALS.get(nameOf(nx) + '|' + s.msgId); if (a && a.t < tf) d.push(a.t - s.t); }); });
@@ -1137,7 +1142,7 @@ let FINAL_OPEN_T = 0; const ENLACES_FIN = [];
   out.lento = LENTO;
   fs.writeFileSync(path.join(__dirname, 'ciudad_entero.json'), JSON.stringify(out));
   const corto = (o) => { const x = Object.assign({}, o.estadisticas); ['temporizadores', 'por_telefono'].forEach((k) => delete x[k]); return x; };
-  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, juntos: JUNTOS, radio: RADIO || 'simulador', falla: FALLA, marcado: MARCADO, lista_ble: listaBle(), n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), enlaces_fin: ENLACES_FIN, perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
+  await new Promise((r) => process.stdout.write('CIUDAD_CIFRAS ' + JSON.stringify({ escenario: out.escenario, juntos: JUNTOS, radio: RADIO || 'simulador', falla: FALLA, marcado: MARCADO, lista_ble: listaBle(), n: N, semilla: SEED, lento: LENTO, emparejar: out.emparejar, estadisticas: corto(out), fallos_por_causa: out.fallos_por_causa, muestra: Object.keys(porCausa).map((c) => { const f = F.find((x) => x.causa === c); return Object.assign({}, f, { extracto: (f.extracto || []).slice(-14) }); }), enlaces_fin: ENLACES_FIN, aislados: AISLADOS, perdidos: F.filter((f) => f.causa === 'perdido').slice(0, 60).map((f) => [f.de, f.para, f.tipo, f.enviado_s]) }) + '\n', r));
   await new Promise((r) => process.stdout.write('CIUDAD ' + JSON.stringify(out) + '\n', r));
   phones.forEach((p) => { try { p.win.bleInterface.net._closeAll(); p.win.bleInterface.net.relays.forEach((rl) => { rl.retryAt = Date.now() + 9e6; }); } catch (e) {} });
   await Promise.all(relays.map((r) => r.stop()));
