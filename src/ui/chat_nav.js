@@ -39,17 +39,9 @@ export function _setupBackButton() {
     });
     _setupSwipeBack();
     _setupPullToClose();
-    // S1 (sincronía por tramos, dueño 27-11): al ENTRAR a un chat se comparan los dos lados (un resumen chico; solo si difiere se
-    // intercambia más). 02-12 (dueño: «la sincronía debe ser cada vez que pongo la app en primer plano y con la app abierta cada 15 s»):
-    // también cada 15 s con el chat abierto y la app a la vista, y al volver a primer plano con TODOS los contactos que tienen camino
-    // (antes: solo al entrar, una vez por minuto, y al volver solo los de Bluetooth; los de internet no se comparaban hasta abrir su chat)
-    window.addEventListener('nexo:ble:openChat', function(e) {
-      try {
-        var d = e && e.detail, c = d && d.contact;
-        _syncWith(String((d && d.contactId) || (c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(), true); // entrar al chat: siempre (salvo < 15 s)
-      } catch (x) {}
-    });
-    setInterval(function() { try { if (!document.hidden) _syncWith(_openChatNx()); } catch (x) {} }, SYNC_TICK_MS);
+    // F-80b (dueño 23-12): los chats se comparan solos UNA vez por contacto al abrir la app o volver a ella (sync_apertura.js); ni al entrar a un
+    // chat ni cada 15 s (diag. 3706: por datos móviles, sin fin). Este reloj solo mira, sin mandar nada, si a alguien que faltaba ya le llegó camino.
+    setInterval(function() { try { if (!document.hidden) _syncFaltan(); } catch (x) {} }, SYNC_TICK_MS);
     document.addEventListener('visibilitychange', function() { try { if (!document.hidden) _syncAllOnResume(); } catch (x) {} });
     window.__nexoSyncAllOnResume = _syncAllOnResume; // M3b: también al volver por el aviso nativo (ble_startup._onAppResumed); cada contacto, 1 vez / 15 s
     // Ronda 2801 (pedido del dueño #101): el «atrás» del sistema Android (botón o gesto de borde) lo maneja el
@@ -285,54 +277,42 @@ export function _setupSwipeBack() {
 // listo devuelve la dirección Bluetooth GUARDADA del contacto: con el Bluetooth apagado se escribía por él (y sin enlace no llega a
 // nadie). El pedido de sincronía es de control y no se guarda para reintentar: solo sale por un camino que de verdad llega AHORA
 // (Wi-Fi, internet o un enlace Bluetooth listo); si no hay, no se manda y la sincronía corre al conectar (ble_link_view/ble_keys).
-var SYNC_TICK_MS = 15000, SYNC_EQUAL_MS = 120000;
+var SYNC_TICK_MS = 15000, SYNC_NET_VEZ = 6;
 function _openChatNx() {
   var c = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact;
   if (!c || !document.body.classList.contains('chat-view-active')) return '';
   return String(c.nexoId || c.deviceUUID || '').toLowerCase();
 }
-// Pide la comparación con un contacto si tiene camino ahora; como mucho una vez cada 15 s por contacto (entrar y salir seguido no repite)
-// pull (07-12, dueño: «deslizar para actualizar también debe sincronizar los chats»): se salta la calma de 2 min con el chat igual,
-// pero no la de los relés que limitan ni el tope de una vez cada 15 s por contacto
-function _syncWith(nx, force, pull) {
-  var bi = window.bleInterface;
-  if (!bi || !/^nx[0-9a-z]{8}$/.test(nx) || !bi.ackSystem || typeof bi.ackSystem.sendSessionSync !== 'function') return false;
-  var last = (window.__nxOpenSync = window.__nxOpenSync || {});
-  if (Date.now() - (last[nx] || 0) < SYNC_TICK_MS - 500) return false;
+// Pide la comparación con un contacto si le toca (una por apertura) y tiene camino ahora. Por internet, nada mientras un relé limite o castigue
+function _syncWith(nx) {
+  var bi = window.bleInterface, ack = bi && bi.ackSystem;
+  if (!ack || !/^nx[0-9a-z]{8}$/.test(nx) || typeof ack.comparaSiToca !== 'function' || !ack.leToca(nx)) return false;
   var dev = _syncDev(bi, nx);
   if (!dev) return false;
-  // 02-12 (dueño: «no quiero atascar los relés solo por la sincronía»; un estándar para todos los caminos): con el chat IGUAL en la
-  // última comparación, la siguiente a los 2 min; si difiere, cada 15 s hasta que quede igual. Por Bluetooth tampoco cada 15 s sin
-  // más: cada pregunta despierta la app del otro y le quita al enlace la calma con la que el nativo prueba que sigue vivo (idle.js,
-  // lpvida.js S2). Por internet, además, nada mientras un relé limite o castigue (la calma de net_publish).
-  if (!force) {
-    var eq = bi.ackSystem._syncEqAt && bi.ackSystem._syncEqAt[nx];
-    if (eq && !pull && Date.now() - eq < SYNC_EQUAL_MS) return false;
-    if (/^net:/i.test(String(dev))) { try { var net = bi.net; if (net && typeof net.relayLimitedRecently === 'function' && net.relayLimitedRecently()) return false; } catch (x) {} }
-  }
-  last[nx] = Date.now();
-  bi.ackSystem.sendSessionSync(dev, nx);
-  return true;
+  if (/^net:/i.test(String(dev))) { try { if (bi.net && typeof bi.net.relayLimitedRecently === 'function' && bi.net.relayLimitedRecently()) return false; } catch (x) {} }
+  return ack.comparaSiToca(dev, nx);
 }
-// Al volver a primer plano: el chat abierto primero y luego cada contacto con camino. Bluetooth/Wi-Fi de a uno cada 300 ms; por internet
-// (sobres a los relés) solo los 10 con mensajes más recientes (últimos 7 días), uno cada 2 s: sin ráfaga que haga limitar a un relé
-function _syncAllOnResume(pull) {
-  var bi = window.bleInterface;
-  if (!bi || typeof bi.getContacts !== 'function') return;
-  pull = pull === true;
-  _syncWith(_openChatNx(), false, pull);
+// La app se abrió, volvió a primer plano, o (aMano) la persona deslizó la lista: empieza una apertura nueva y se compara con quien tenga camino
+function _syncAllOnResume(aMano) {
+  var bi = window.bleInterface, ack = bi && bi.ackSystem;
+  if (!ack || typeof ack.aperturaNueva !== 'function' || !ack.aperturaNueva(aMano === true)) return;
+  _syncFaltan();
+}
+// Los que faltan por comparar en esta apertura: el chat abierto primero y luego lo más reciente. Bluetooth/Wi-Fi de a uno cada 300 ms; por
+// internet (sobres a los relés), SYNC_NET_VEZ por vuelta, uno cada 2 s: sin ráfaga que haga limitar a un relé; los demás, en la siguiente
+function _syncFaltan() {
+  var bi = window.bleInterface, ack = bi && bi.ackSystem;
+  if (!ack || typeof ack.leToca !== 'function' || typeof bi.getContacts !== 'function') return;
+  _syncWith(_openChatNx());
   Promise.resolve(bi.getContacts()).then(function(list) {
-    var now = Date.now(), loc = [], net = [];
-    (list || []).forEach(function(c) {
+    var loc = [], net = [];
+    (list || []).slice().sort(function(a, b) { return (Number(b && b.lastMessageAt) || 0) - (Number(a && a.lastMessageAt) || 0); }).forEach(function(c) {
       var nx = String((c && (c.nexoId || c.deviceUUID)) || '').toLowerCase(), dev = null;
-      try { dev = /^nx[0-9a-z]{8}$/.test(nx) ? _syncDev(bi, nx) : null; } catch (x) {}
-      if (!dev) return;
-      if (!/^net:/i.test(String(dev))) loc.push(nx);
-      else if (now - (Number(c.lastMessageAt) || 0) < 7 * 86400000) net.push({ nx: nx, at: Number(c.lastMessageAt) || 0 });
+      try { dev = /^nx[0-9a-z]{8}$/.test(nx) && ack.leToca(nx) ? _syncDev(bi, nx) : null; } catch (x) {}
+      if (dev) (/^net:/i.test(String(dev)) ? net : loc).push(nx);
     });
-    net.sort(function(a, b) { return b.at - a.at; });
-    loc.forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx, false, pull); } catch (x) {} }, 300 * (k + 1)); });
-    net.slice(0, 10).forEach(function(o, k) { setTimeout(function() { try { _syncWith(o.nx, false, pull); } catch (x) {} }, 2000 * (k + 1)); });
+    loc.forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 300 * (k + 1)); });
+    net.slice(0, SYNC_NET_VEZ).forEach(function(nx, k) { setTimeout(function() { try { _syncWith(nx); } catch (x) {} }, 2000 * (k + 1)); });
   }).catch(function() {});
 }
 export function _syncDev(bi, nx) {
@@ -351,7 +331,7 @@ export function _chatPullRefresh() {
     if (!bi || !/^nx[0-9a-z]{8}$/.test(nx)) return;
     try { if (typeof bi._resendPendingMessages === 'function') (typeof bi._avisar === 'function' ? bi._avisar(nx, 'tirar_refrescar') : bi._resendPendingMessages(nx)); } catch (e) {}
     try { if (bi.ackSystem && typeof bi.ackSystem.syncPull === 'function') bi.ackSystem.syncPull(nx); } catch (e) {}
-    try { var dev = _syncDev(bi, nx); if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
+    try { var dev = _syncDev(bi, nx); bi.ackSystem.apManual(nx, !!dev); if (dev && bi.ackSystem && typeof bi.ackSystem.sendSessionSync === 'function') bi.ackSystem.sendSessionSync(dev, nx); } catch (e) {}
     try { if (bi.net && typeof bi.net.resync === 'function') bi.net.resync('deslizar abajo en el chat'); } catch (e) {}
     console.log('[MAIN] Chat actualizado al deslizar hacia arriba al final: ' + nx); // i18n-ok: registro
   } catch (e) {}

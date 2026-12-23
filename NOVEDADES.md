@@ -16,22 +16,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Al abrir la app, el aro de la foto de cada contacto dice cómo se le alcanza ahora: azul por Bluetooth, cian por Wi-Fi o internet, gris sin conexión.
 - Más seguridad en llamadas y al agregar contactos.
+- Los chats se ponen al día una vez al abrir la app o al volver a ella, y cuando tú actualizas: menos datos y batería.
+- Un mensaje sin entregar se reintenta 3 días (un archivo, 24 horas); después lo ves como no entregado y puedes tocar «Intentar ya».
 </es-419>
 <it-IT>
 - Aprendo l'app, l'anello sulla foto di ogni contatto dice come raggiungerlo adesso: blu con Bluetooth, ciano con Wi-Fi o internet, grigio senza connessione.
 - Più sicurezza nelle chiamate e quando aggiungi contatti.
+- Le chat si aggiornano una volta quando apri l'app o ci torni, e quando aggiorni tu: meno dati e batteria.
+- Un messaggio non consegnato viene ritentato per 3 giorni (un file, 24 ore); poi lo vedi come non consegnato e puoi riprovare tu.
 </it-IT>
 <en-US>
 - When you open the app, the ring on each contact's photo shows how to reach them now: blue for Bluetooth, cyan for Wi-Fi or internet, gray for no connection.
 - More security in calls and when adding contacts.
+- Chats catch up once when you open the app or come back to it, and whenever you refresh: less data and battery.
+- An undelivered message is retried for 3 days (a file, 24 hours); after that it shows as not delivered and you can try again yourself.
 </en-US>
 <pt-BR>
 - Ao abrir o app, o anel na foto de cada contato mostra como falar com ele agora: azul por Bluetooth, ciano por Wi-Fi ou internet, cinza sem conexão.
 - Mais segurança nas chamadas e ao adicionar contatos.
+- As conversas se atualizam uma vez ao abrir o app ou voltar a ele, e quando você atualiza: menos dados e bateria.
+- Uma mensagem não entregue é reenviada por 3 dias (um arquivo, 24 horas); depois aparece como não entregue e você pode tentar de novo.
 </pt-BR>
 <fr-FR>
-- À l'ouverture de l'app, l'anneau sur la photo de chaque contact indique comment le joindre maintenant : bleu en Bluetooth, cyan en Wi-Fi ou internet, gris sans connexion.
+- À l'ouverture, l'anneau sur la photo de chaque contact dit comment le joindre : bleu en Bluetooth, cyan en Wi-Fi ou internet, gris sans connexion.
 - Plus de sécurité dans les appels et lors de l'ajout de contacts.
+- Les discussions se mettent à jour une fois à l'ouverture de l'app ou au retour, et quand vous actualisez : moins de données et de batterie.
+- Un message non remis est retenté pendant 3 jours (un fichier, 24 heures) ; ensuite il s'affiche comme non remis et vous pouvez réessayer.
 </fr-FR>
 <!-- /APK -->
 

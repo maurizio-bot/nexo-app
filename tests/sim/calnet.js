@@ -154,6 +154,27 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.C12_datos = { en_vuelo_ms: hold, despues: net.calEnVuelo(B, 'm8') };
   r.C12 = hold > 5000 && hold <= 15000 && net.calEnVuelo(B, 'm8') === 0 && net.calEnVuelo(B, 'no-existe') === 0;
 
+  // C14 (F-80b, regla 6; lectura en frío 23-12): guardados hace 4 días sin ✓✓ y el otro abre su app: el texto ya no sale (se ve «no enviado»), pero una
+  // acción oculta (eliminar para todos) y la copia de un grupo sí: no tienen burbuja donde decir que no llegaron
+  const h4 = Date.now() - 4 * 86400000, t4 = 'msg' + h4 + 'aaa', o4 = 'msg' + h4 + 'bbb', g4 = 'gm' + h4 + 'ccc_b0000002';
+  for (const i of [t4, o4, g4]) { await send(B, chat(i)); viejo(B, i, 4 * 86400000); }
+  global.window.vaultLoadMessages = async () => [{ msgId: t4 }, { msgId: o4, hidden: true }, { msgId: g4, hidden: true }].map((m) => Object.assign({ _own: true, status: 'sent' }, m));
+  const van = [], rs = net._calResend; net._calResend = (k) => { van.push(k.split('|')[1]); };
+  await net.calContactoApp(B, Date.now());
+  net._calResend = rs; delete global.window.vaultLoadMessages;
+  r.C14_datos = van.map((i) => ({ [t4]: 'texto', [o4]: 'oculta', [g4]: 'grupo' })[i] || i);
+  r.C14 = !van.includes(t4) && van.includes(o4) && van.includes(g4);
+
+  // C15: tampoco por otra causa: B anuncia que lee en otro sitio y el texto de hace 4 días no se vuelve a subir; el oculto sí
+  net._deliver(B, { h: 1, t: Date.now() + 3, w: 1, lr: [R0, R1], lv: 1 }); await sleep(100);
+  const t5 = 'msg' + (h4 + 5) + 'ddd', o5 = 'msg' + (h4 + 5) + 'eee';
+  for (const i of [t5, o5]) await send(B, chat(i));
+  global.window.vaultLoadMessages = async () => [{ msgId: t5 }, { msgId: o5, hidden: true }].map((m) => Object.assign({ _own: true, status: 'sent' }, m));
+  const sale = [], os = net.send; net.send = function(nx, p) { sale.push((/"msgId":"([^"]+)"/.exec(p) || [])[1]); return Promise.resolve(); };
+  [t5, o5].forEach((i) => net._calResend(B + '|' + i, false, 'LISTA_NUEVA')); await sleep(300);
+  net.send = os; delete global.window.vaultLoadMessages;
+  r.C15_datos = sale.map((i) => ({ [t5]: 'texto', [o5]: 'oculta' })[i] || i); r.C15 = !sale.includes(t5) && sale.includes(o5);
+
   // C9
   const guardado = JSON.parse(JSON.stringify(net.state));
   try { net.relays.forEach((rr) => { if (rr.ws) { rr.ws.onclose = null; rr.ws.close(); } }); clearInterval(net._timer); } catch (e) {}
@@ -162,7 +183,7 @@ const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
   r.C9_datos = { guardados: (guardado.cal || []).length, sobres: x.n };
   r.C9 = (guardado.cal || []).length >= 4 && x.n === 1;
 
-  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12', 'C13'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12', 'C13', 'C14', 'C15'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log('CALNET ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CALNET {"resultado":"FALLO","error":' + JSON.stringify(String(e && e.stack)) + '}'); process.exit(1); });

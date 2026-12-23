@@ -678,6 +678,7 @@ export default {
   envio_now: "Subukan na",
   envio_fail_file: "Hindi naipadala: wala na ang file sa telepono",
   envio_fail_24h: "Hindi naipadala sa loob ng 24 oras",
+  envio_fail_3d: "Hindi naipadala sa loob ng 3 araw",
   envio_dead_aria: "Hindi naipadala; i-tap para makita",
   once_note: "Isang beses lang makikita: nabubura pagkabukas at hinaharangan ang screenshot, pero hindi nito mapipigilan ang pagkuha ng litrato gamit ang ibang telepono.",
   chat_unreadable: "Hindi pa mabasa ang history ng chat na ito. Walang nabura: kusa itong susubukang muli.",

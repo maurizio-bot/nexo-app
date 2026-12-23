@@ -1,9 +1,11 @@
-// F-11c (dueño 21-12 06:39 UTC, PRIORIDAD 1): lo pendiente de MÁS de 24 h desde que se escribió (la hora del msgId) no sale solo:
+// F-80b (dueño 23-12, regla 6): el plazo de un texto pasa de 24 h a 3 días (N5: lo de 25 h sale solo); lo que salió (✓) hace más de 3 días sin ✓✓ se VE
+// como no enviado (N6), pasa a ✓✓ si el otro lo tiene (N7) y sale con «Intentar ya» (N8).
+// F-11c (dueño 21-12 06:39 UTC, PRIORIDAD 1): lo pendiente de MÁS de su plazo desde que se escribió (la hora del msgId) no sale solo:
 // queda con la ✕ quieta (07-12) que al tocarla dice «No entregado» con «Intentar ya», y solo sale si el usuario lo toca; entonces B lo coloca por su hora de escritura con
-// «Llegó tarde» (F-11a), nunca al final. Lo de menos de 24 h sí se reenvía solo.
+// «Llegó tarde» (F-11a), nunca al final. Lo de menos sí se reenvía solo.
 // Camino real: A y B se conocen en persona, se corta el Bluetooth y hablan por internet (relés Nostr locales). A se queda SIN RED,
-// escribe VIEJO (con su reloj 25 h atrás solo al escribirlo: es como si llevara 25 h en cola) y NUEVO (ahora), y vuelve la red.
-// Antes de volver la red, A cierra y vuelve a abrir la app sin red (en la vida real, 25 h: nada sigue en vuelo).
+// escribe VIEJO (con su reloj 73 h atrás solo al escribirlo: es como si llevara 25 h en cola) y NUEVO (ahora), y vuelve la red.
+// Antes de volver la red, A cierra y vuelve a abrir la app sin red (en la vida real, 73 h: nada sigue en vuelo).
 //  N1  NUEVO llega solo a B;
 //  N2  VIEJO NO llega solo (se espera NUEVO + 25 s);
 //  N3  la burbuja de VIEJO en A: ✕ quieta; al tocarla, «No entregado» con «Intentar ya» (dueño 21-12 ~12:39 UTC);
@@ -71,7 +73,7 @@ const PTAG = (p) => 'p=' + p.name + '_';
 let relays = [];
 function offline(p) { p.noNet = true; p.native.setNetwork('none'); relays.forEach((x) => x.muteTag(PTAG(p))); }
 function online(p) { p.noNet = false; relays.forEach((x) => x.wakeTag(PTAG(p))); p.native.setNetwork('cell'); }
-const HORAS25 = 25 * 3600 * 1000;
+const H = 3600 * 1000, HORAS73 = 73 * H, HORAS25 = 25 * H, DIA = 24 * H;
 
 (async () => {
   const r1 = new NostrRelay(), r2 = new NostrRelay();
@@ -92,14 +94,22 @@ const HORAS25 = 25 * 3600 * 1000;
   A.win.bleInterface.net.tick(); B.win.bleInterface.net.tick();
   r.en_linea_por_internet_s = await waitFor(() => A.win.bleInterface.linkOf(idB) === 'internet' && B.win.bleInterface.linkOf(idA) === 'internet', 60000);
   await sleep(500);
-  const VIEJO = 'VIEJO escrito hace 25 horas', NUEVO = 'NUEVO de ahora';
+  const VIEJO = 'VIEJO escrito hace 73 horas', MEDIO = 'MEDIO escrito hace 25 horas', NUEVO = 'NUEVO de ahora', SOLO = 'SALIO hace 4 dias sin acuse', TIENE = 'SALIO hace 4 dias y B lo tiene';
   offline(A); await sleep(3000);
   const realNow = A.win.Date.now;
-  A.win.Date.now = function () { return realNow.call(A.win.Date) - HORAS25; };
-  try { sendText(A, VIEJO); } finally { A.win.Date.now = realNow; }
+  for (const [t, h] of [[VIEJO, HORAS73], [MEDIO, HORAS25]]) {
+    A.win.Date.now = function () { return realNow.call(A.win.Date) - h; };
+    try { sendText(A, t); } finally { A.win.Date.now = realNow; }
+    await sleep(700);
+  }
+  // F-80b: dos que salieron (✓) hace 4 días y nunca tuvieron ✓✓; el segundo sí le llegó a B (su ✓✓ se perdió)
+  const ts4 = Date.now() - 4 * DIA, id4 = 'msg' + ts4 + 'solo', id5 = 'msg' + (ts4 + 1000) + 'tiene';
+  const m4 = (id, ts, c, own) => ({ msgId: id, messageId: id, contactNexoId: own ? idB : idA, senderNexoId: own ? idA : idA, content: c, text: c, _own: own, status: own ? 'sent' : 'received', timestamp: ts, seq: 0 });
+  await A.win.vaultAppendMessage(idB, m4(id4, ts4, SOLO, true)); await A.win.vaultAppendMessage(idB, m4(id5, ts4 + 1000, TIENE, true));
+  await B.win.vaultAppendMessage(idA, m4(id5, ts4 + 1000, TIENE, false));
   await sleep(1500);
   sendText(A, NUEVO); await sleep(2000);
-  // Como en la vida real (25 h sin red): lo que estaba en vuelo ya no lo está; la app de A se cerró y se vuelve a abrir, aún sin red
+  // Como en la vida real (73 h sin red): lo que estaba en vuelo ya no lo está; la app de A se cerró y se vuelve a abrir, aún sin red
   A.win.close(); A.native.destroyActivity(); await sleep(1500); A.native.load();
   await boot(A); await openChatWith(A, ['B', 'A']); await sleep(1500);
   r.A_reabre = true;
@@ -114,6 +124,15 @@ const HORAS25 = 25 * 3600 * 1000;
   const boton = () => { const b = bA(); return b ? Array.from(b.querySelectorAll('.nx-env-fail button')).find((x) => /Intentar ya/.test(x.textContent)) || null : null; };
   const muerto = !!(bA() && bA().classList.contains('nx-env-dead'));
   const sinTocar = !!(bA() && !bA().querySelector('.nx-env-info'));
+  // N5–N7 (F-80b, regla 6)
+  r.N5_medio_sale_solo = !!(await enB(MEDIO));
+  const burb = (id) => A.win.document.querySelector('#messages-container .message[data-msg-id="' + id + '"]'), est = async (id) => ((await A.win.vaultLoadMessages(idB)).find((m) => (m.msgId || m.messageId) === id) || {}).status;
+  r.N6_sin_acuse_se_ve_no_enviado = !!(burb(id4) && burb(id4).classList.contains('nx-env-dead')) && (await est(id4)) === 'sent' && !(await enB(SOLO));
+  r.N7_el_que_tiene_pasa_a_entregado_s = await waitFor(async () => (await est(id5)) === 'delivered' && !burb(id5).classList.contains('nx-env-dead'), 40000);
+  r.N7_el_que_tiene_pasa_a_entregado = r.N7_el_que_tiene_pasa_a_entregado_s !== null;
+  click(A.win, burb(id4) && burb(id4).querySelector('.nx-envio')); await sleep(300);
+  click(A.win, burb(id4) && burb(id4).querySelector('.nx-env-fail button'));
+  r.N8_intentar_ya_llega = (await waitFor(async () => !!(await enB(SOLO)), 60000)) !== null;
   click(A.win, bA() && bA().querySelector('.nx-envio')); await sleep(300);
   r.N3_burbuja_A = bA() ? bA().textContent.replace(/\s+/g, ' ').slice(-120) : null;
   r.N3_cruz_y_no_entregado = muerto && sinTocar && !!(bA() && /No entregado/.test(bA().textContent) && !/Reintentar/.test(bA().textContent) && boton());
@@ -125,7 +144,7 @@ const HORAS25 = 25 * 3600 * 1000;
   const bV = bubblesB().find((m) => m.textContent.indexOf(VIEJO) >= 0);
   r.N4_orden_B = { viejo: iB(VIEJO), nuevo: iB(NUEVO) };
   r.N4_reintentar_llega_en_su_lugar = r.N4_viejo_llega_s !== null && r.N4_orden_B.viejo >= 0 && r.N4_orden_B.viejo < r.N4_orden_B.nuevo && !!(bV && bV.querySelector('.msg-late'));
-  const conds = ['N1_nuevo_llega', 'N2_viejo_no_sale_solo', 'N3_cruz_y_no_entregado', 'N4_reintentar_llega_en_su_lugar'];
+  const conds = ['N1_nuevo_llega', 'N2_viejo_no_sale_solo', 'N3_cruz_y_no_entregado', 'N4_reintentar_llega_en_su_lugar', 'N5_medio_sale_solo', 'N6_sin_acuse_se_ve_no_enviado', 'N7_el_que_tiene_pasa_a_entregado', 'N8_intentar_ya_llega'];
   conds.forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
   const okAll = r.en_linea_por_internet_s !== null && conds.every((k) => r[k] === true);

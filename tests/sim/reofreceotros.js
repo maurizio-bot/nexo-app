@@ -6,7 +6,7 @@
 //  O2  el texto de grupo llega solo a B, en el chat del grupo, y su copia queda ✓✓;
 //  O3  una sola vez cada uno, y B los coloca antes que N1;
 //  O4  con otro ✓✓ (N2) no vuelven a salir; lo que A eliminó mientras tanto no sale.
-//  O5  si B pierde luego la foto con la app abierta, la sincronía se la devuelve por internet.
+//  O5  si B no tiene la foto y en A quedó a medias (✓ de hoy), la sincronía se la manda por internet.
 //  O6  si los relés perdieron los trozos de una foto, A la sube otra vez (una) y B baja la nueva.
 // Contraprueba (sin el arreglo): se quedan en ✓. Uso: node reofreceotros.js <dir_build>
 const fs = require('fs');
@@ -168,8 +168,10 @@ const MIN = 60000, PLAZO_MS = 10000;
   r.O2 = pre && r.grupo_llega_s !== null && ok2(grA(g1));
   r.O3 = pre && r.copias.every((n) => n === 1) && r.antes_que_N1;
   r.O4 = pre && r.N2_doble_s !== null && r.eventos_tras_N2 <= 12 && r.GX_no_llega;
-  // O5: B pierde la foto con la app abierta (ya con ✓✓): la siguiente sincronía se la devuelve, también por internet
+  // O5: B no tiene la foto y en A quedó a medias (✓ sin ✓✓, de hoy): la siguiente sincronía se la manda, también por internet. (F-80b, regla 5, dueño
+  // 23-12: si ya tenía ✓✓ no vuelve sola: eso lo prueba apertura.js)
   if (r.O1) {
+    await A.win.vaultSaveMessages(idB, (await carga(A, idB)).map((m) => (m._own && m.attachmentType === 'image' ? Object.assign({}, m, { status: 'sent' }) : m)));
     await B.win.vaultSaveMessages(idA, (await carga(B, idA)).filter((m) => m.attachmentType !== 'image'));
     adelanta(A, 10 * MIN); adelanta(B, 10 * MIN); // la espera creciente de lo ya reenviado (1 → 2 → 4 min) ya pasó
     const pideSync = () => { const bi = B.win.bleInterface; bi.ackSystem.sendSessionSync(bi._resolveDeviceIdForNexoId(idA), idA); };

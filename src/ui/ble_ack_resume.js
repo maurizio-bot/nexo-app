@@ -7,7 +7,7 @@ import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.j
 // SEG-M5: lo que no es un mensaje del chat lleva su propio id; con otro (el de un mensaje) no vale ni se confirma, tampoco cifrado
 var _ID_TIPO = { fenix: /^fx[a-z]?_/, gavbig: /^gvb/, avbig: /^avb/, stmedia: /^stm/ };
 function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
-import { vencido24h } from '../core/late_ts.js'; // F-GRANDE
+import { vencido } from '../core/late_ts.js'; // F-GRANDE
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
 // Bloqueo (24-11): lo largo o un archivo (por trozos) de un contacto bloqueado. 'drop' = bloqueado: no entra y sin ✓✓ (a él se le queda
 // en ✓); 'past' = lo mandó mientras estaba bloqueado y lo reintenta ya desbloqueado: se confirma (que pare) pero no entra; '' = normal.
@@ -233,7 +233,7 @@ export const ackResume = {
         if (!done && !m && !isHd && _isStatusTx(tx)) { console.log('[ESTADO] Transferencia huérfana de un estado para ' + cid + ' (' + tx.transferId + '): se borra sin reanudar'); done = true; }
         if (done && window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
         // F-GRANDE: un texto largo de más de 24 h (✕ «No entregado», F-11c) no se reanuda solo; se guarda para «Intentar ya» (manualAt)
-        if (!done && m && !isHd && vencido24h(m)) return false; // F-22: lo oculto, a los 30 días
+        if (!done && m && !isHd && vencido(m)) return false; // F-22: lo oculto, a los 30 días
         return !done;
       });
     });

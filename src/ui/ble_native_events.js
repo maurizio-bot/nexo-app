@@ -338,7 +338,7 @@ export const bleNativeEvents = {
     if (!nx || !st || !this.ackSystem || typeof this.ackSystem.sendSessionSync !== 'function') return false;
     if (st.greeted === nx) return false;
     st.greeted = nx;
-    this.ackSystem.sendSessionSync(deviceId, nx);
+    this.ackSystem.comparaSiToca(deviceId, nx); // F-80b: solo si en esta apertura aún no se comparó con él
     try { if (this.calidad && typeof this.calidad.avisarEst === 'function') this.calidad.avisarEst(nx, false); } catch (e) {} // P1: mi estado, una vez por enlace
     return true;
   },
