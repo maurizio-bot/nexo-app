@@ -7,6 +7,8 @@
 //  L10 una pieza sellada por otro no da la respuesta por buena; L11 al borrar el contacto se va también lo de la pregunta.
 //  L12 a L19, la segunda lectura: cambio de guardián y cuenta recién recuperada sin perder la pregunta, un trozo no da por buena una respuesta mala, altas viejas,
 //     topes sin nadie delante, qué se dice, conversación pisada e intento sin guardar.
+//  L20 a L22, la tercera: entra un guardián del que aún no se sabe si la entiende (la app acaba de abrir): nadie recibe el depósito sin ella hasta saberlo, o 24 h;
+//     lo que dijo queda en el contacto, y también lo dice el saludo de internet; un reintento solo que acaba mal se dice y mira a los demás.
 // Uso: node preguntafrio.js
 'use strict';
 const nodeCrypto = require('crypto');
@@ -151,6 +153,28 @@ const Q = '¿Qué rompí en casa de Lola?', A = 'El jarrón azul';
   }
   { // L19: el intento no se pudo guardar en el disco: no se contesta
     const m = await monta(), n = await recupera(m, [m.c]); await hasta(() => pide(n), 3000); m.c._opGuardar = async () => false; const antes = m.c.nat.oprfStats.evaluadas, que = await n.recoveryPregunta(A); info.L19 = que; ok.L19_sin_guardar_no_contesta = que === 'no' && m.c.nat.oprfStats.evaluadas === antes && !trozos(n);
+  }
+  // ---- Tercera lectura en frío: L20 a L22
+  const E = 'nxguarda0e', cambia = (s) => { delete s.nodes[D]; s.nodes[E] = { idx: 2, ep: -1 }; };
+  { // L20: entra E, de quien no se sabe nada todavía
+    const m = await monta(), s = m.du.state, ha = {}; m.du.pgPeers = {}; cambia(s); await m.du._pgTick(s); s.redo = null; m.du._pgReparto(s); ha.retiene = m.du._pgPut(C) === null && m.du._pgPut(E) === null;
+    await m.du._pgTick(s); ha.sigue = m.du._pgPut(C) === null; m.du.notaPg(E, 1); await m.du._pgTick(s); ha.toca = !!s.redo; s.redo = null; m.du._pgReparto(s); ha.con = (m.du._pgPut(C) || {}).q === Q && (m.du._pgPut(E) || {}).q === Q;
+    const v = await monta(), sv = v.du.state; v.du.pgPeers = {}; cambia(sv); v.du._pgReparto(sv); const r0 = v.du._pgPut(C) === null; v.du.notaPg(E, 0); await v.du._pgTick(sv); ha.vieja_no_atasca = r0 && v.du._pgPut(C) === undefined; // una app de antes, que lo ha dicho: el camino de hoy
+    const t = await monta(), st = t.du.state; t.du.pgPeers = {}; cambia(st); t.du._pgReparto(st); const r1 = t.du._pgPut(C) === null; salto += 23 * 3600000; await t.du._pgTick(st); const r2 = t.du._pgPut(C) === null; t.du._pgReparto(st); salto += 2 * 3600000; await t.du._pgTick(st); ha.con_tope = r1 && r2 && t.du._pgPut(C) === undefined;
+    const pg = m.du.state.pg, h = telefono(DU, false); h.state = { v: 1, ep: 1, n: 2, t: 2, shares: [], nodes: { [C]: { idx: 1, ep: 1 }, [D]: { idx: 2, ep: 1 } } }; h._readyDevice = () => null; h._devArchivo = () => null; h._pgHeredar(h.state, { pgA: { q: pg.q, s: pg.s, i: pg.i, a2: pg.a2 } }); cambia(h.state); h._pgReparto(h.state); ha.recuperada = h._pgPut(C) === null;
+    info.L20 = ha; ok.L20_sin_saberlo_no_sale_sin_ella = Object.values(ha).every(Boolean);
+  }
+  { // L21: lo dicho queda en el contacto (también en la copia de la cuenta) y va en el saludo de internet
+    const { BLE_KEY_METHODS } = await importSrc('ui/ble_keys.js'), { NetLink } = await importSrc('net/net_link.js'), CD = await importSrc('fenix/cuenta_datos.js'), ha = {}; const vc = [{ nexoId: E, publicKey: 'pk', proto: 2, fx: 3 }]; global.vaultLoadContacts = () => vc; global.vaultSaveContacts = () => {};
+    const cuerpo = NetLink.prototype._helloFields.call({ tor: {}, _ownHealthy: () => false, _repH: () => '', _noAbren: () => [], myReads: () => [], _readsVersion: () => 1, _wakeK: 1 }, {}); ha.saludo = cuerpo.pg === 1;
+    const m = await monta(), s = m.du.state, b = Object.assign({}, BLE_KEY_METHODS, { fenix: m.du }); m.du._contacts = () => vc; b._noteNetCaps(E, 3, '', 0, cuerpo.pg || 0); ha.contacto = vc[0].pg === 1; ha.copia = CD.cuentaContactos(vc)[0].pg === 1;
+    m.du.pgPeers = {}; cambia(s); m.du._pgReparto(s); ha.tras_reiniciar = (m.du._pgPut(C) || {}).q === Q && (m.du._pgPut(E) || {}).q === Q; b._noteNetCaps(E, 3, '', 0, 0); ha.no_baja = vc[0].pg === 1;
+    info.L21 = ha; ok.L21_se_recuerda = Object.values(ha).every(Boolean); delete global.vaultLoadContacts; delete global.vaultSaveContacts;
+  }
+  { // L22: C dormía; se le vuelve a preguntar solo y acaba en «espera»: se dice. Y si acierta, se contesta sola a D
+    const p = async (x) => { const n = nuevo([C], { u: 'u1' }), r = n.recovery, a = { q: Q, s: hx(16), i: (await importSrc('fenix/fenix_regla.js')).FX_PIN_A2, a2: '00' }; r.pgQ[C] = Object.assign(r.pgQ[C], { s: a.s, i: a.i, fase: 'r', tarde: true, a }); r.pgPim[DU + '|' + C + '|' + 'c'.repeat(64)] = hx(32);
+      n._pgIntento = async (_r, g) => { r.pgQ[g].hasta = x.until || 0; if (x.k === 'ok') { r.pgQ[g].ok = true; r.pgA = a; } return x; }; let mira = 0; n._pgMira = () => { mira++; }; await n._pgDelGuardian(r, C, { s: MIPK, obj: { k: 'p', rid: r.rid, o: DU, q: Q, s: a.s, i: a.i, h: 'c'.repeat(64), u: 'u2' } }, ''); await espera(30); return [mira, (n.ev[n.ev.length - 1] || {}).state || '']; };
+    info.L22 = [await p({ k: 'n', err: 'espera', until: Date.now() + 900000 }), await p({ k: 'ok' }), await p({ err: 'tarda' })]; ok.L22_el_reintento_se_dice = info.L22[0][0] > 0 && info.L22[0][1] === 'pregunta_espera' && info.L22[1][0] > 0 && !/^pregunta_/.test(info.L22[1][1]) && info.L22[2][1] === '';
   }
   console.log = lg; const mal = Object.keys(ok).filter((k) => ok[k] !== true);
   console.log('PREGUNTAFRIO ' + JSON.stringify({ resultado: mal.length ? 'FALLO' : 'OK', mal, info, ok }));
