@@ -415,9 +415,10 @@ export const BLE_OUTBOX_METHODS = {
     var rk2s = {}; // seguridad 07-12: su llave v2 del código rotativo (si me la dio)
     try { (self.getBLEContacts() || []).forEach(function(c) { var nx = _normId(c && (c.nexoId || c.deviceUUID)); if (c && c.publicKey && !c.pendingKey && !_netHeld(c) && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = 1; pubs[nx] = c.publicKey; if (/^[0-9a-f]{64}$/.test(c.rk2 || '')) rk2s[nx] = c.rk2; } }); } catch (e) {}
     // F-84b: los miembros de mis grupos que no son contactos también cuentan (antes su copia no salía hasta abrir la app), pero solo para lo del
-    // grupo: lo 1 a 1 de un contacto borrado no entra (F-78) y no se les busca de cerca como a un contacto (nearL)
+    // grupo: lo 1 a 1 de un contacto borrado no entra (F-78) y no se les busca de cerca como a un contacto (nearL). Solo si ya se
+    // les puede cifrar: uno sin su paquete de claves dejaba la lista a medias y no salía lo de nadie
     var mb = {}, gs = self.groups;
-    try { if (gs && typeof gs.miembros === 'function') gs.miembros().forEach(function(c) { var nx = _normId(c.nexoId); if (!netNx[nx] && /^nx[0-9a-z]{8}$/.test(nx)) { netNx[nx] = mb[nx] = 1; pubs[nx] = c.publicKey; } }); } catch (e) {}
+    try { if (gs && typeof gs.miembros === 'function') gs.miembros().forEach(function(c) { var nx = _normId(c.nexoId); if (!netNx[nx] && gs._sirve(nx)) { netNx[nx] = mb[nx] = 1; pubs[nx] = c.publicKey; } }); } catch (e) {}
     // De qué chats mirar: a quién se le mandó algo en esta sesión (_msgDest) y los que tienen pendientes sin camino (_outboxNote). No
     // se lee el historial de todos los contactos cada vez que la app se oculta.
     try { if (self._msgDest) self._msgDest.forEach(function(nx) { if (netNx[nx]) cand[nx] = 1; }); } catch (e) {}
