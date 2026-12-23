@@ -98,6 +98,8 @@ if (!CASO) todos(); else (async () => {
     if (!(await wait(() => llave(n, 'A') && llave('A', n), 40))) return fin(false, 'sin llave ' + n);
     if (tarde) wait(() => vis.A === 'hidden', 3).then(() => sleep(400)).then(hola); // justo al ocultarse A, o a los 3 s
     radio.unblock(nat[n], nat[o]);
+    // el «hola» ya está en A antes de seguir (su aviso, si llega con la app oculta, es de un mensaje de verdad)
+    if (!(await wait(() => ((rowOf('A', n) || {}).textContent || '').includes('hola'), 40))) return fin(false, 'el hola de ' + n + ' no llega');
   }
   const lineas = (n) => [P[n].win.bleInterface.calls, P[n].win.bleInterface.calls2];
   const con = (n, otro) => { const c = lineas(n).map((x) => x.call).find((x) => x && String(x.nx).toLowerCase() === id[otro]); return c ? c.state : null; };

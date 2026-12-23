@@ -285,7 +285,7 @@ async function unitTrickle() {
   await hangup();
   r.cierra_al_colgar = FAKE.reg.size === 0;
   // 2. la red no deja la conexión directa: sigue por los relés (voz) sin quedarse colgada
-  FAKE.block = true; FAKE.candMs = 20;
+  FAKE.block = true; FAKE.candMs = 20; const l2 = logs.length;
   r.llamada2 = await videoCall();
   r.sin_directa_aviso_s = await waitFor(() => logs.some((l) => /\[A\].*\[P2P\] Sin conexión directa/.test(l)), 40000);
   const p0 = B.win.__media.played;
@@ -293,8 +293,8 @@ async function unitTrickle() {
   r.voz_por_reles = B.win.__media.played - p0;
   r.sigue_activa = st(A) === 'active' && st(B) === 'active';
   // F-76 (a): al no abrir, el registro dice qué direcciones hubo de cada lado (tipos, nunca la IP)
-  const lineaCand = logs.find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || '';
-  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !/189\.1|192\.168/.test(lineaCand);
+  const lineaCand = logs.slice(l2).find((l) => /\[A\].*\[P2P\] Direcciones/.test(l)) || ''; // la de esta llamada, no la de la primera
+  r.f76_candidatos = /m[ií]as: .*host v4.*srflx v4.* · suyas: .*host v4.*srflx v4/.test(lineaCand) && !logs.some((l) => /\[P2P\] Direcciones/.test(l) && /189\.1|192\.168/.test(l));
   // F-76 (c): sin directa y con los relés holgados, una imagen por segundo (tras un límite, cada 2 s: más abajo)
   const cadaMs = () => A.win.bleInterface.calls._camSlideMs('net:' + idB, idB);
   r.f76_imagen_ms = cadaMs();
