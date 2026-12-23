@@ -210,11 +210,34 @@ export var groupClavesMethods = {
     var g = this.get(o.g);
     if (!g || g.left || g.kicked || g.inv || !this._isMember(g, nx)) return false;
     if (sobre) return true; // dentro del sobre del grupo: su firma ya se comprobó (group_sobre.js)
+    return this._esSuClave(nx, key);
+  },
+  // La clave que abrió el mensaje, ¿es la de ese miembro? Si aún no tenía la suya, se comprueba contra su NEXO ID y se guarda
+  _esSuClave(nx, key) {
+    var self = this;
     var m = this.miembroDe(nx);
     if (m) return m.publicKey === key;
     // el mensaje venía cifrado con esta clave: quien lo mandó la tiene. Falta que sea la de ese NEXO ID
-    return this._guardaClave(nx, key, { nt: 1, proto: ratchetCanEncrypt(nx, key) ? 2 : undefined }, null, function() { return !_contacto(nx) && self._isMember(g, nx) && !(self.mk && self.mk[nx]); })
+    return this._guardaClave(nx, key, { nt: 1, proto: ratchetCanEncrypt(nx, key) ? 2 : undefined }, null, function() { return !_contacto(nx) && self._comparte(nx) && !(self.mk && self.mk[nx]); })
       .then(function(ok) { var r = self.miembroDe(nx); return ok || !!(r && r.publicKey === key); });
+  },
+  // Un aviso automático 1 a 1 (nexo_act: foto, estado, perfil…) de un miembro que no es contacto (lo borré y él a mí no): no es «te escribió».
+  // PORQUÉ: antes de F-84 no se le escuchaba por internet; ahora cada aviso suyo abría una solicitud. Se ignora sin ✓✓; con una solicitud ya
+  // abierta, se retiene como siempre
+  soloAviso(nexoId, content) {
+    var nx = _nid(nexoId), bi = this.ble, o = null;
+    if (typeof content !== 'string' || content.indexOf('"nexo_act"') < 0 || !this.miembroDe(nx)) return false;
+    try { o = JSON.parse(content); } catch (e) { return false; }
+    if (!o || o.type !== 'nexo_act' || (bi && typeof bi.pendingRequests === 'function' && bi.pendingRequests().some(function(x) { return _nid(x.id) === nx; }))) return false;
+    console.log('[GROUP] Aviso «' + String(o.act || '').substring(0, 12) + '» de ' + nx + ' (miembro, no contacto): ignorado, no es una solicitud'); // i18n-ok: registro
+    return true;
+  },
+  // El HD de un vídeo de grupo (llega como archivo suelto, group_media.js): de un miembro y para un mensaje de grupo
+  admiteHd(nexoId, hdFor, key) {
+    var self = this, nx = _nid(nexoId);
+    if (!/^gm[0-9a-z_]+$/.test(String(hdFor || '')) || typeof key !== 'string' || !PK_RE.test(key)) return false;
+    if (!this.loaded) return new Promise(function(res) { self.whenLoaded(null, function() { res(self.admiteHd(nexoId, hdFor, key)); }); });
+    return this._comparte(nx) ? this._esSuClave(nx, key) : false;
   },
 
   // ---- lo pendiente ---- Solo las copias de GRUPO (lo del chat 1 a 1 de un contacto borrado no sale: F-78), en orden, por sendChatMessage

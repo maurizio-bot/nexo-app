@@ -509,13 +509,14 @@ export const BLE_RECEIVE_METHODS = {
           // F-84: de un miembro de un grupo mío, para ese grupo y con SU clave: sigue al grupo (no es una solicitud ni entra en la libreta)
           var adm = messageId && self.groups && typeof self.groups.admite === 'function' ? self.groups.admite(snx, content, data.e2eOk === true ? data.e2eSenderKey : '', !!(data.grpSobre && data.source === 'net')) : false;
           if (adm && typeof adm.then === 'function') {
-            adm.then(function(si) { if (si) self._handlePayload(data); else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
+            adm.then(function(si) { if (si) self._handlePayload(data); else if (self.groups.soloAviso(snx, content)) return; else if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId); });
             return;
           }
           if (adm !== true) {
           if (!data.e2eSenderKey) { console.warn('[BLE_RECV] Mensaje sin cifrar de ' + snx + ' (no es contacto): descartado' + (messageId ? '' : ' (sin id, ' + String(content || '').length + ' car.)')); return; }
           // Prueba destructiva 3247 (decisión A del dueño): CIFRADO y SIN id también va a Solicitudes. Antes exigía id y lo que no lo traía
           // seguía al auto-agregado de abajo (contacto nuevo con el nombre que él quisiera, saltándose la bandeja). Nunca se agrega solo.
+          if (self.groups && typeof self.groups.soloAviso === 'function' && self.groups.soloAviso(snx, content)) return; // F-84
           if (typeof self._msgRequest === 'function') self._msgRequest(snx, senderName || '', data.e2eSenderKey, function() { self._handlePayload(data); }, messageId || null);
           return;
           }

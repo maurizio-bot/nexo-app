@@ -1,4 +1,5 @@
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar } from './rx_disco.js'; // S-29
+import { _isBLEContact } from './ble_helpers.js';
 import { _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 // S2 (seguridad 3341): un trozo de Fénix viaja como { c1: sobre de control C1 } (autenticado por dentro: fenix.onFile lo abre o lo descarta)
@@ -261,7 +262,7 @@ export const ackResume = {
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
         if (v === 'hold') { self._hold(from, go, msgId, { t: 'c', a: [senderId, r.text, meta, deviceId], sk: r.senderKey }); return; }
-        go();
+        self._deNoContacto(from, r.text, null, r.senderKey, meta.f, msgId || meta.msgId, go);
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, msgId || meta.msgId, null, false) === 'drop') { if (done) done(false); } else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; }
         console.warn('[E2E] No se pudo descifrar el mensaje ' + msgId + ':', e && e.message);
@@ -296,6 +297,17 @@ export const ackResume = {
       }));
     } catch (e) {}
     rxTrasGuardar(bi, midP, done, fromP);
+  },
+  // 7A y F-84 (segunda lectura en frío, 23-12): lo largo y los archivos (por trozos) de alguien que NO es contacto no pasaban por la puerta de lo corto
+  // (ble_receive): entraban en un chat 1 a 1 y lo volvían a meter en la libreta. Con F-84, también por internet. Sigue si es de un grupo mío y con SU
+  // clave (groups.admite / admiteHd), o si es de los que comprueba quien lo pidió (recuperación, fotos en grande, estados). Lo demás, a
+  // Solicitudes, sin ✓✓ hasta aceptarlo.
+  _deNoContacto(from, text, dm, key, name, id, go) {
+    var bi = this.ble, nx = _normId(from), gs = bi && bi.groups;
+    if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) { go(); return; }
+    if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { go(); return; }
+    var a = !gs ? false : dm ? (typeof gs.admiteHd === 'function' && gs.admiteHd(nx, dm.hdFor, key)) : (typeof gs.admite === 'function' && gs.admite(nx, text, key, false));
+    Promise.resolve(a).then(function(si) { if (si === true || _isBLEContact(nx)) go(); else if (gs && typeof gs.soloAviso === 'function' && gs.soloAviso(nx, text)) return; else bi._msgRequest(nx, name || '', key, go, id || null); });
   },
   _dispatchStatus(msgId, status) {
     if (msgId && (status === 'delivered' || status === 'read')) {
@@ -371,7 +383,7 @@ export const ackResume = {
         var fin = done; done = null; // S-29: el ✓✓ final, con el archivo en el disco
         var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, fin, true); };
         if (v === 'hold') { self._hold(from, go, fileId, { t: 'f', a: [r[0].b64, dm], sk: r[0].senderKey }); return; }
-        go();
+        self._deNoContacto(from, null, dm, r[0].senderKey, dm.fromName || dm.f, fileId, go);
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
         console.warn('[E2E] No se pudo descifrar el archivo ' + fileId + ':', e && e.message);

@@ -7,6 +7,7 @@ import { MAX_BLE_B64_BYTES, MAX_BLE_FILE_BYTES, WD_MAX_B64_BYTES, _maxB64For, _o
 import { cleanVideoBlob, originalFits } from './video_clean.js';
 import { PREVIEW_MAX_SECONDS, _b64ToBlob, _blobToB64, _makeVideoPreview, _makeVideoThumb, _videoFormat } from './video_tools.js';
 import { _normId } from './chat_format.js';
+import { _isBLEContact } from './ble_helpers.js';
 import { rxApunta } from './rx_disco.js'; // S-29
 import { _showPermissionError, _wdReach } from './ui_bits.js';
 import { isGroupWire, registerGroupHd, videoGroupChatOf } from './group_media.js';
@@ -322,6 +323,7 @@ export function _applyHdUpgrade(cid, msgId, payload, meta, rxId, de) {
     if (ok === 'deleted') { console.log('[VIDEO] HD de ' + msgId + ' descartado: el otro lo eliminó para todos'); return; } // 3175
     if (!ok && meta.once) { console.log('[VIDEO] HD «ver una vez» de ' + msgId + ' sin su previa: no se guarda'); return; }
     if (!ok && isGroupWire(msgId) && bi && bi.groups && bi.groups.all().some(function(g) { return vaultBorradoPorMi(g.id, msgId); })) return; // S-29: borré ese vídeo del grupo
+    if (!ok && isGroupWire(msgId) && !_isBLEContact(cid)) return; // F-84: de un miembro que no es contacto: sin su previa no abre un chat 1 a 1 (queda sin ✓✓)
     if (!ok) {
       // Sin la previa guardada: se guarda como vídeo normal
       _handleIncomingMessage({ msgId: msgId, messageId: msgId, attachmentType: 'video', attachmentPayload: payload,
