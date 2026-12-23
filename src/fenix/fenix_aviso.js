@@ -72,6 +72,8 @@ export class FenixAviso {
             if (k === 'rev') {
               b.de = Object.assign({}, b.de); Object.keys(a.de || {}).forEach(function(g) { b.de[g] = Math.max(a.de[g], b.de[g] || 0); });
               b.rd = (a.rd || []).filter(function(r) { return b.rd.indexOf(r) < 0; }).concat(b.rd).slice(-10);
+              if (a.dr) b.dr = Object.assign({}, a.dr, b.dr);
+              if (a.kr) b.kr = Object.assign({}, a.kr, b.kr);
               if (a.ik) b.ik = a.ik.filter(function(q) { return (b.ik || []).indexOf(q) < 0; }).concat(b.ik || []).slice(-10); // (y las llaves que estrenaron)
             }
             else if (a.rd === b.rd) self.d[k][x] = Object.assign({}, b, a);
@@ -193,7 +195,7 @@ export class FenixAviso {
     if (era) es = fe.st !== 'vetoed';
     else if (fe.st === 'ok' && c.publicKey && (r.ik || []).indexOf(c.publicKey) < 0 && fe.rec && fe.rec.nw.ik === c.publicKey) {
       var no = Math.max.apply(null, Object.keys(r.de || {}).map(function(g) { return r.de[g]; }).concat(r.de ? [] : r.at || 0));
-      es = Math.max(fe.rk === 1 && fe.ap ? fe.ap.ts : 0, fe.desde || Math.min.apply(null, (fe.rec.att || []).map(function(a) { return a.ts; }))) > no; // sin `desde` (aceptada con otra versión): todas
+      es = (fe.rk === 1 && fe.ap && fe.ap.nik === c.publicKey && fe.ap.ts > this._noA(r, c.publicKey)) || Math.max(fe.rk === 1 && fe.ap ? fe.ap.ts : 0, fe.desde || Math.min.apply(null, (fe.rec.att || []).map(function(a) { return a.ts; }))) > no; // sin `desde` (aceptada con otra versión): todas
     }
     if (es === era) return;
     if (es) r.fin = Date.now(); else delete r.fin;
@@ -338,7 +340,7 @@ export class FenixAviso {
         if (hit) key = gc && gc.publicKey && !gc.pendingKey && !gc.pkHearsay ? gc.publicKey : hit[1];
       }
       // un guardián que el dueño ya había quitado: con la lista vieja no vale (la del registro es la última que firmó)
-      var rr = fe && fe.st === 'ok' && fe.ros; // (comprobada: la que viene en el registro se puede cambiar por el camino)
+      var rr = fe && fe.st === 'ok' && (ent && typeof ent.rosDe === 'function' ? await ent.rosDe(fe) : fe.ros); // (comprobada: la que viene en el registro se puede cambiar por el camino)
       if (key && this._quitado(ros, rr, by)) key = null;
       if (!key) return 'unknown_guardian';
     }
@@ -376,7 +378,7 @@ export class FenixAviso {
     // con el registro del dueño y no con el que mande quien dice que no
     var rp = this.d.rev[o], cp = this._contact(o);
     if (v.k === 'g' && rp && rp.de && rp.de[_nid(v.by)] && rp.rd.indexOf(v.rd) < 0 && s && s.ik && cp && s.ik !== cp.publicKey) { await this._aEspera(o, v, now); return 'sin_registro'; }
-    if (v.k === 'g' && fe && fe.st === 'ok' && fe.rk === 1 && fe.ap && fe.ap.nik === ownerKey && s && s.rd === v.rd && s.ik === ownerKey && fe.ap.ts > v.ts) return 'anterior_al_si'; // después de ese «no», el teléfono de siempre dijo «sí, soy yo»
+    if (v.k === 'g' && fe && fe.ap && s && s.rd === v.rd && s.ik && fe.ap.nik === s.ik && fe.ap.ts > v.ts) return 'anterior_al_si'; // después de ese «no», el teléfono de siempre dijo «sí, soy yo»
     if (v.k === 'g' && this._yaNoFrena(o, _nid(v.by), v.rd)) {
       console.warn('[FENIX] Otro «No fue él» de ' + v.by + ' para ' + o + ': esta vez la cuenta la confirmaron otros guardianes en persona o su teléfono de siempre: no la frena');
       return 'ya_no_frena';
@@ -398,13 +400,20 @@ export class FenixAviso {
     setTimeout(function() { self._apply(v).catch(function() {}); }, 0);
     return true;
   }
-  // El teléfono de siempre dijo «sí, soy yo» a esa llave DESPUÉS de todos los «no»: deja de estar rechazada
+  // La hora del último «no» que vale contra el teléfono de esa llave: los que se sabe que fueron a OTRO teléfono no cuentan
+  _noA(r, ik) {
+    var rd = (r.kr || {})[ik], dr = r.dr || {}, de = r.de || {}, no = (rd && dr[rd] && dr[rd].ts) || 0;
+    Object.keys(de).forEach(function(g) { if (!Object.keys(dr).some(function(x) { return x !== rd && dr[x].by === g && dr[x].ts >= de[g]; })) no = Math.max(no, de[g]); });
+    return no;
+  }
+  // El teléfono de siempre dijo «sí, soy yo» a esa llave: deja de estar rechazada (un guardián no la quita: `rechazar`). Si el «no» de un guardián es
+  // POSTERIOR, queda la pausa, igual que si el «sí» llega antes; si fue el propio teléfono de siempre quien dijo después que no, no se toca
   async siManda(nx, ik, ts) {
     await this.init();
-    var r = this.d.rev[nx], s = this.d.seen[nx], de = r && r.de;
-    if (!r || !de || !r.ik || r.ik.indexOf(ik) < 0 || Object.keys(de).some(function(g) { return de[g] >= ts; })) return;
+    var r = this.d.rev[nx], s = this.d.seen[nx], rd = r && ((r.kr || {})[ik] || (s && s.ik === ik && s.rd));
+    if (!r || !r.de || !r.ik || r.ik.indexOf(ik) < 0 || (r.de[nx] || 0) >= ts) return;
     r.ik = r.ik.filter(function(x) { return x !== ik; });
-    if (s && s.ik === ik) { r.rd = r.rd.filter(function(x) { return x !== s.rd; }); delete s.vetoed; }
+    if (rd && this._noA(r, ik) < ts) { r.rd = r.rd.filter(function(x) { return x !== rd; }); if (s && s.rd === rd) delete s.vetoed; }
     fxRevLoad(this.d.rev);
     await this._save();
   }
@@ -438,6 +447,8 @@ export class FenixAviso {
     r.rd.push(v.rd); r.rd = r.rd.slice(-10); r.at = Date.now(); r.by = _nid(v.by); delete r.fin;
     r.de = r.de || {}; r.de[r.by] = Math.min(v.ts, r.at); // quién dijo que no y cuándo lo dijo (no cuándo me llegó: se compara con la hora de los guardianes)
     var sn = this.d.seen[o], ikF = sn && sn.rd === v.rd ? sn.ik : '';
+    r.dr = r.dr || {}; r.dr[v.rd] = { by: r.by, ts: r.de[r.by] }; Object.keys(r.dr).forEach(function(x) { if (r.rd.indexOf(x) < 0) delete r.dr[x]; }); // a qué teléfono
+    if (ikF) { r.kr = r.kr || {}; r.kr[ikF] = v.rd; } // y qué llave estrenó ese teléfono
     if (sn && sn.rd === v.rd) sn.vetoed = r.at;
     fxRevLoad(this.d.rev);
     await this._save();
