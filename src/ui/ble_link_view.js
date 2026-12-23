@@ -115,7 +115,7 @@ export var BLE_LINK_VIEW_METHODS = {
   _onContactLink(s, seeded) {
     if (!s || !s.nx) return;
     var self = this, nx = String(s.nx), links = parseLinks(s.all);
-    if (!seeded) s.vivoAt = Date.now(); // F-87: aviso en vivo del nativo
+    if (!seeded) (self._linkVivo || (self._linkVivo = new Map())).set(nx, Date.now()); // F-87: aviso en vivo del nativo
     // paso 2: un enlace que decía ser de un contacto y no lo probó: deja de ser SUYO en la app (nada de lo de ese contacto sale por él)
     if (/^a:/.test(nx)) {
       var macA = nx.slice(2), failed = _normId(s.idFail || '');
