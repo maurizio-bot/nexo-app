@@ -28,14 +28,32 @@ object AvisoDescifra {
     const val FILE = "nexo_ratchet.json"
     private const val PREFIX = "E2:"
     private const val MAX_SKIP = 1000
-    const val MAX_PACKED = 24000   // un texto que cabe en un aviso; lo más largo llega en trozos y sale genérico
+    const val MAX_PACKED = 600_000 // D-8b: también los largos (del texto solo se enseña el principio)
     const val MAX_TEXTO = 80               // como `_cut(…, 80)` de la app
 
     /** Texto listo para el aviso o null (aviso genérico). estado = nexo_ratchet.json; clave = la aceptada de ese contacto (base64). */
-    fun texto(estado: String?, from: String, to: String, msgId: String, packed: String, clave: String): String? = try {
+    fun texto(estado: String?, from: String, to: String, msgId: String, packed: String, clave: String, grupo: String = "", grupos: String? = null): String? = try {
         if (estado == null || clave.isEmpty() || msgId.isEmpty() || packed.length > MAX_PACKED || !packed.startsWith(PREFIX)) null
-        else abrir(JSONObject(estado), from.lowercase().trim(), to.lowercase().trim(), msgId, packed, clave)?.let { visible(String(it, Charsets.UTF_8)) }
+        else abrir(JSONObject(estado), from.lowercase().trim(), to.lowercase().trim(), msgId, packed, clave)?.let { val t = String(it, Charsets.UTF_8); if (grupo.isEmpty()) visible(t) else deGrupo(t, grupo.lowercase(), from.lowercase().trim(), grupos) }
     } catch (e: Exception) { null }
+
+    /**
+     * D-8b: el texto de un mensaje de grupo (sobre `nexo_grp` de groups.js). [grupo] = el id que va por fuera, sin cifrar: solo vale si dentro
+     * dice el mismo. [grupos] = nexo_groups.json. Las mismas comprobaciones que la app al recibir (_receive, gsWriteOk): sigo en el grupo y
+     * quien lo manda es miembro y puede escribir. Lo interno (gs, gj, gl, pedir o traer un estado), null.
+     */
+    fun deGrupo(t: String, grupo: String, from: String, grupos: String?): String? {
+        val e = JSONObject(t); val c = e.opt("c") as? String ?: return null
+        if (e.optString("type") != "nexo_grp" || e.optString("g").lowercase() != grupo || e.has("s") || e.has("q") || e.has("nk")) return null
+        val g = JSONObject(grupos ?: return null).optJSONObject("groups")?.optJSONObject(grupo) ?: return null
+        if (si(g, "left") || si(g, "kicked") || si(g, "pend")) return null
+        val s = g.optJSONObject("s")
+        if (!tiene((s ?: g).optJSONArray(if (s != null) "m" else "members"), from) || (s != null && si(s, "ow") && !tiene(s.optJSONArray("ad"), from))) return null
+        val i = if (c.trimStart().startsWith("{")) try { JSONObject(c) } catch (x: Exception) { null } else null
+        return if (i != null && (si(i, "gs") || si(i, "gj") || si(i, "gl"))) null else visible(c)
+    }
+    private fun si(o: JSONObject, k: String): Boolean = when (val v = o.opt(k)) { null, JSONObject.NULL, false, "" -> false; is Number -> v.toDouble() != 0.0; else -> true }
+    private fun tiene(a: org.json.JSONArray?, nx: String): Boolean = a != null && (0 until a.length()).any { a.optString(it).lowercase() == nx }
 
     /** Lo que se enseña de un texto ya abierto: el texto suelto o el de `nexo_txt`; cualquier otra cosa (acción, grupo, sticker…), null. */
     fun visible(s: String): String? {

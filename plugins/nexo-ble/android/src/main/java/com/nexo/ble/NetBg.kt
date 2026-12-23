@@ -432,6 +432,9 @@ class NetBg(
     @Volatile var gwHelp: Set<String> = emptySet()
     /** 06-12 (auditoría, hallazgo 3): se abrió un relé (vuelve internet tras un cambio de red): el puente sin la app suelta lo que esperaba. */
     @Volatile var onRelayOpen: (() -> Unit)? = null; /** D-8: si está, los mensajes (no las llamadas) avisan por aquí, con su sobre */ @Volatile var onSobre: ((nx: String, name: String, msgId: String, group: String, video: Boolean, p: String) -> Unit)? = null
+    /** D-8b: un texto largo (o de grupo) que llegó en trozos ya está entero: su aviso puede decirlo. */
+    @Volatile var onLargo: ((nx: String, e: AvisoTrozos.Entero) -> Unit)? = null
+    private val largos = AvisoTrozos()
     /** 3321: «toque» que despierta a un contacto de quien no tiene internet (lo pidió por el puente). false = sin enviador. */
     fun wakeToken(token: String): Boolean { val u = outbox.wakeUrl; if (u.isEmpty()) return false; try { wake(u, token) } catch (e: Throwable) { return false }; return true }
     // 3190: también sin contactos por internet (alguien nuevo que espera solicitudes): con mi ID ya se escucha mi buzón de solicitudes
@@ -835,6 +838,7 @@ class NetBg(
                 if (isCall && staleCall(ts)) log("Internet en segundo plano: oferta de llamada de ${c.nx} (msgId $n) de hace ${(System.currentTimeMillis() - ts) / 60000} min: ya no suena (la app la verá como perdida)")
                 else { val p = part.optString("p"); val v = part.optInt("cv") == 1; onSobre?.takeUnless { isCall }?.invoke(c.nx, c.name, n, groupOf(p), v, p) ?: onMessage(c.nx, c.name, n, isCall, groupOf(p), v) }
             }
+            onLargo?.let { f -> largos.llega(c.nx, part.optString("p"))?.let { f(c.nx, it) } } // después de su aviso: solo cambia el texto
             confirma[np]?.let { publishDeliveryAck(c, it) }
         }
     }
