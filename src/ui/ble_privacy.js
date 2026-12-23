@@ -206,7 +206,8 @@ export const BLE_PRIVACY_METHODS = {
   },
 
   // Pregunta «quién eres» (kx con petición) por una conexión lista; como mucho una vez cada 3 s por conexión
-  _askWho(deviceId, why) {
+  // paso (F-120): se le pregunta a un desconocido porque puede ser camino, sin «Agregar» de por medio: va sin el nombre del teléfono
+  _askWho(deviceId, why, paso) {
     var self = this, now = Date.now(), nd = _normMac(deviceId);
     if (!deviceId || /^(lan|net)/i.test(String(deviceId)) || typeof self._sendKx !== 'function') return;
     self._whoAsked = self._whoAsked || new Map();
@@ -217,7 +218,7 @@ export const BLE_PRIVACY_METHODS = {
     if (self.relay && typeof self.relay.noteAsked === 'function') self.relay.noteAsked(deviceId);
     pasoPreguntado(self, deviceId); // F-78
     console.log('[ADD] NEXO cercano sin reconocer (' + deviceId + '): se le pregunta quién es' + (why ? ' (' + why + ')' : ''));
-    self._sendKx(deviceId, true, true, true); // 3012: ligero (solo «quién eres»)
+    self._sendKx(deviceId, true, true, paso ? 'paso' : true); // 3012: ligero (solo «quién eres»)
   },
 
   // Una conexión quedó lista y no se sabe de quién es: si «Agregar» está abierto (o se conectó justo para saber quién es),
@@ -226,10 +227,11 @@ export const BLE_PRIVACY_METHODS = {
     var self = this, nd = _normMac(deviceId), now = Date.now();
     if (!deviceId || /^(lan|net)/i.test(String(deviceId)) || self._knownHere(deviceId)) return;
     var wanted = self._idWant && now - (self._idWant.get(nd) || 0) < 30000;
-    if (!wanted && !(now < (self._visibleUntil || 0))) return;
-    self._askWho(deviceId, 'recién conectado');
+    var paso = !wanted && !(now < (self._visibleUntil || 0)), camino = function() { return !!self._pasoWant && Date.now() - (self._pasoWant.get(nd) || 0) < 30000; };
+    if (paso && !camino()) return;
+    self._askWho(deviceId, paso ? 'puede ser camino' : 'recién conectado', paso);
     // el kx puede perderse (enlace recién hecho): una segunda vez si sigue sin saberse
-    setTimeout(function() { if (!self._macToNexoId.get(nd) && Date.now() < (self._visibleUntil || 0)) self._askWho(deviceId, 'otra vez'); }, 3200);
+    setTimeout(function() { if (self._macToNexoId.get(nd)) return; if (Date.now() < (self._visibleUntil || 0)) self._askWho(deviceId, 'otra vez'); else if (paso && camino()) self._askWho(deviceId, 'otra vez', true); }, 3200);
   },
 
   // Falla real del dueño (12-12 00:05, APK 3318: la tablet y el S24 se borraron los dos y en «Agregar» no se veían): la dirección

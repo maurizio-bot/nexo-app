@@ -36,7 +36,7 @@
  */
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, HOP_MAX_FILES, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
-import { passOk, passTry, passVivo } from './ble_relay_pass.js';
+import { passOk, passTry, passVivo, pasoPregunta, pasoPreguntaAbiertas } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
@@ -628,6 +628,7 @@ export class BleRelay {
     if (self.transient.size >= cap || (forJump && !self._passTry(deviceId))) return false; // F-31: el intento se apunta solo si de verdad se pide (antes, un tope lleno lo contaba)
     self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
+    if (forJump) pasoPregunta(self, deviceId);
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
     ble._linkPassWant(deviceId); // paso 3: se PIDE la conexión de paso; la abre el nativo (si cabe y nadie con prisa espera)
     return true;
@@ -688,7 +689,7 @@ export class BleRelay {
       // 3072: el intento se apunta solo si de verdad se conecta (antes, sin hueco, contaba igual y a la siguiente vuelta ese
       // teléfono quedaba castigado 1 min: el puente en cadena no llegaba al candidato bueno)
       if (!self._passTry(deviceId, nx)) return false;
-      self.transient.set(nx, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
+      self.transient.set(nx, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() }); pasoPregunta(self, deviceId);
     }
     setTope(self._connecting, nx, Date.now(), MAPAS_MAX.conn, connFresco); // S26-mapas // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
     console.log('[JUMP] Conectando con ' + nx + (isContact ? '' : ' (no es contacto, de paso)'));
@@ -857,6 +858,7 @@ export class BleRelay {
     if (!self.discoveries.has(id) && !self.rqFrom.has(id)) return;
     // ¿El destino está a la vista? Conectar directo (no hace falta puente)
     if (self._seenRecently(disc.dst)) { self._connectNearby(disc.dst); }
+    pasoPreguntaAbiertas(self); // F-120
     self.neighbors = self._computeNeighbors();
     self.neighbors.forEach(function(dev, nx) { if (!_inPath(disc.path, id, nx)) self._sendRq(id, disc, nx, dev); });
     if (connectedOnly) return;

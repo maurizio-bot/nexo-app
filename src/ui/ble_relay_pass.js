@@ -52,6 +52,24 @@ export function passDone(rel, deviceId, nx) {
   rel._passFail.delete(_mac(deviceId)); if (nx) rel._passFail.delete(nx);
 }
 
+var NECESITO_MS = 3 * 60000; // como GW_NEED_MS (gw_link.js)
+// ¿Hay algo (mío o de paso) buscando camino ahora?
+function _buscando(rel) { return rel.discoveries.size > 0 || rel.rqFrom.size > 0 || rel.queue.length > 0 || Date.now() - (rel.needAt || 0) < NECESITO_MS; }
+// F-120: la conexión de paso busca un camino: en cuanto esté lista se le pregunta quién es (_linkReadyUnknown); si ya lo está, ahora.
+// Antes nadie se lo preguntaba: no servía de camino y a los 60 s se cerraba «sin uso». Solo con algo buscando camino: sin eso no se dice quién soy.
+export function pasoPregunta(rel, deviceId) {
+  var b = rel.ble, m = _mac(deviceId);
+  if (!b || !m || typeof b._askWho !== 'function' || !_buscando(rel)) return;
+  b._pasoWant = b._pasoWant || new Map();
+  b._pasoWant.delete(m); b._pasoWant.set(m, Date.now());
+  if (b._pasoWant.size > 200) b._pasoWant.delete(b._pasoWant.keys().next().value);
+  if (rel._isReady(deviceId)) b._linkReadyUnknown(deviceId);
+}
+// Las que ya estaban abiertas sin saber de quién son (p. ej. la búsqueda de internet sin nada pendiente)
+export function pasoPreguntaAbiertas(rel) {
+  rel.transient.forEach(function(t) { if (t && t.deviceId && !(rel.ble && rel.ble._macToNexoId && rel.ble._macToNexoId.get(_mac(t.deviceId))) && rel._isReady(t.deviceId)) pasoPregunta(rel, t.deviceId); });
+}
+
 // El nativo sigue con ese intento (marca, prepara y verifica: hasta 24 s): ni se cuenta ni se suelta
 export function passVivo(rel, deviceId) {
   return !!(rel.ble && typeof rel.ble.linkPassVivo === 'function' && rel.ble.linkPassVivo(deviceId));

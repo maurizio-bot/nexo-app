@@ -109,7 +109,7 @@ export const BLE_KEY_METHODS = {
       if (!pkt) return;
       Object.assign(pkt, rid); // seguridad 07-12: mi llave del código rotativo, cifrada, solo a un contacto aceptado (ble_privacy `_ridKxFields`)
       if (typeof self._syncKxCard === 'function') self._syncKxCard(); // 3012: la tarjeta del nativo, al día
-      if (lite) { pkt.lt = 1; if (request) pkt.id = 1; }
+      if (lite) { pkt.lt = 1; if (request) pkt.id = 1; if (lite === 'paso') delete pkt.nm; }
       else {
         if (b2) pkt.b2 = b2; // paquete de claves del protocolo 2
         if (peerNx) pkt.ph = ratchetPeerPqId(peerNx); // v6.12.0: qué clave poscuántica suya tengo (no hace falta repetirla)

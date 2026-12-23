@@ -2,7 +2,7 @@
 // abría «para saber quién es» y nadie se lo preguntaba: seguía anónima, no servía de camino y a los 60 s se cerraba «sin uso».
 // A y C son contactos y no se alcanzan; B, en medio, es contacto de D (lejos), así que no dice quién es en su anuncio. Solo Bluetooth.
 //  D1  A escribe a C → llega, y A recibe el ✓✓;  D2  B no sabe de quién es ni qué dice, no gana contactos ni avisos;
-//  D3  lo que A le dice a B antes de saber quién es no pasa de lo que ya se dice con «Agregar» (kx ligero: sin paquete de claves);
+//  D3  lo que A le dice a B antes de saber quién es no pasa de lo que ya se dice con «Agregar» (kx ligero: sin paquete de claves), y sin el nombre del teléfono;
 //  D5  sin nada pendiente, A no pregunta a nadie.
 // Uso: node anonpuente.js <dir_build>
 'use strict';
@@ -87,7 +87,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   ok('D2_B_no_lo_lee', !kxs.some((t) => /SECRETO/.test(t)));
   ok('D2_B_sin_contactos_nuevos', P.B.win.vaultLoadContacts().map((c) => c.name).join() === 'D' && P.A.win.vaultLoadContacts().map((c) => c.name).join() === 'C');
   const q = preguntas(); r.kx_a_B = q.length; r.primer_kx = q[0] ? q[0].length : 0;
-  ok('D3_pregunta_ligera', q.length > 0 && /"lt":1/.test(q[0]) && !/"b2"|"pq"/.test(q[0]), (q[0] || '').slice(0, 300));
+  ok('D3_pregunta_ligera', q.length > 0 && /"lt":1/.test(q[0]) && !/"b2"|"pq"|"nm"/.test(q[0]), (q[0] || '').slice(0, 300));
   r.registro_A = logs.filter((l) => /\[A\]/.test(l) && /an[oó]nimo|se le pregunta|de paso|Buscando camino|sin uso/i.test(l)).slice(-12).map((l) => l.slice(0, 150));
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR/.test(l)).slice(0, 5);
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
