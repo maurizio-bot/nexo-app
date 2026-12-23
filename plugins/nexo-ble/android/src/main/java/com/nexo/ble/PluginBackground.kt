@@ -501,7 +501,7 @@ internal fun NexoBlePlugin.netOutboxSetImpl(call: PluginCall) {
 internal fun NexoBlePlugin.outBle(): OutboxBle = outBleRef ?: synchronized(this) {
     outBleRef ?: run {
         val lk = object : OutboxBle.Link {
-            override fun ready(mac: String) = OutboxLan.nxOf(mac)?.let { lanHub?.isUp(it) == true }
+            override fun ready(mac: String) = OutboxLan.nxOf(mac)?.let { lanHub?.isReady(it) == true } // F-26: un dormido callado, no
                 ?: ((serverConnectedDevices[mac] != null && serverNotificationEnabled.getOrDefault(mac, false)) || clientRxCharacteristics[mac] != null)
             override fun send(mac: String, json: String): Boolean {
                 // E3 dormida: la conexión de Wi-Fi local (LanHub) escribe en su hilo (nunca red en el principal)
