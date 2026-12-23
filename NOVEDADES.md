@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
-- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
+- Si te mueves entre gente, lo que escribes sin nadie cerca sale mucho antes: en cuanto aparece un teléfono con Nexbeat que puede llevarlo.
 </es-419>
 <it-IT>
-- Se tu e il tuo contatto siete fuori portata, il messaggio arriva passando per altri telefoni vicini con Nexbeat, anche se non li conosci. Nessuno può leggerlo.
-- Se la tua rete non raggiunge uno dei server, l'altra persona lo sa anche se il primo avviso si perde, e i suoi messaggi passano da un altro.
+- Se ti muovi tra la gente, ciò che scrivi senza nessuno vicino parte molto prima: appena compare un telefono con Nexbeat che può portarlo.
 </it-IT>
 <en-US>
-- If you and your contact are out of range, the message gets there through other nearby phones with Nexbeat, even if you don't know them. None of them can read it.
-- If your internet can't reach one of the servers, the other person finds out even if the first notice is lost, and their messages reach you through another.
+- When you're moving through a crowd, what you write with nobody near goes out much sooner: as soon as a phone with Nexbeat that can carry it shows up.
 </en-US>
 <pt-BR>
-- Se você e seu contato estão fora de alcance, a mensagem chega passando por outros telefones próximos com Nexbeat, mesmo que você não os conheça. Nenhum pode lê-la.
-- Se a sua internet não alcança um dos servidores, a outra pessoa fica sabendo mesmo que o primeiro aviso se perca, e as mensagens dela chegam por outro.
+- Se você anda no meio de gente, o que escreve sem ninguém por perto sai bem antes: assim que aparece um telefone com Nexbeat que pode levá-lo.
 </pt-BR>
 <fr-FR>
-- Si votre contact est hors de portée, le message arrive en passant par d'autres téléphones proches avec Nexbeat, même inconnus. Aucun ne peut le lire.
-- Si votre réseau n’atteint pas un des serveurs, l’autre personne l’apprend même si le premier avis se perd, et ses messages passent par un autre.
+- Si vous bougez dans la foule, ce que vous écrivez sans personne autour part bien plus tôt : dès qu’un téléphone avec Nexbeat pouvant le porter apparaît.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK PENDIENTE-F120 (23-12-2026)
+- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
+- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
 
 ### APK 3746 (23-12-2026)
 - Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.
