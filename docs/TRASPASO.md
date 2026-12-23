@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-23dic-k, releva 23-12 11:00 UTC, tope de contexto) · sucesora: S-23dic-l (la abre S-23dic-k)
+## S = A en TANDAS (S-23dic-k, releva 23-12 11:00 UTC, tope de contexto) · sucesora: S-23dic-l, session_011rdCWUzCDd9UF4A499e5FW (abierta 11:07 UTC); S-23dic-k se archiva con todo subido
 - PUBLICADA: APK 3720 (F-87 + SEG-O + SEG-P + F-93). EN CI: rev/17d32da, de B
 - LISTA, espera turno: SEG-M2 parte 1, claude/segm2-escribe @ 2dc913b97. Al publicarse 17d32da: juntar NEXOCHAT (choca solo en NOVEDADES.md: queda el bloque de SEG-M2, lo de B al historial con su número), `zona.js --cambio` y `subir.js revisar`. Verde → la publica coordinación; rojo → tuyo
 - `--cambio` dio 1 roja (s2pin, arreglada) y no se ha repetido entero; 747 pruebas quedaron sin correr por el tope: mirar en el CI fenixrec, fenixoprf y las que cuenten copias o épocas de Fénix
