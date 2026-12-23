@@ -110,7 +110,26 @@ async function regla() {
       if (vaPrimero(a, b, ta, tb) === vaPrimero(b, a, tb, ta)) mal.push('no_calculan_lo_mismo ' + [a, b, ta, tb]);
     if (!vaPrimero('nxaaaaaaa1', 'nxzzzzzzz9', 0, 0) || vaPrimero('nxaaaaaaa1', 'nxzzzzzzz9', 0, 1)) mal.push('orden');
   }
-  r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK'; return r;
+  // Lectura en frío (23-12): conTurno con un camino de mentira y el reloj a mano
+  if (fs.existsSync(f)) {
+    const { conTurno } = await import(pathToFileURL(f).href);
+    const o = { cedido: 'CEDIDO', ocupado: 'OCUPADO', parOcupado: 'PAR', bpms: 2000 }, err = (c) => Object.assign(new Error(c), { code: c });
+    const reloj = Date.now; let ahora = 1e6, esperado = 0; Date.now = () => ahora;
+    const nuevo = (bytes) => ({ out: new Map(), incoming: new Map(), turno: { dir: 'in', bytes }, _onLibre(ms) { this.esperas = (this.esperas || 0) + 1; esperado += ms; ahora += ms; return Promise.resolve(true); } });
+    try {
+      const c1 = nuevo(5e6); let vistos = [];
+      const e1 = await conTurno(c1, 'X', o, async () => { vistos.push(c1.out.has('X')); await null; c1.out.set('X', {}); throw err('CEDIDO'); }).catch((e) => e.code);
+      if (e1 !== 'OCUPADO') mal.push('L1_acaba ' + e1);
+      if (c1.out.has('X')) mal.push('L1_en_vuelo_para_siempre');
+      if (vistos.includes(false)) mal.push('L2_hueco_sin_marca ' + vistos);
+      if (esperado > 120000) mal.push('L3_tope_por_archivo ' + esperado);
+      const c4 = nuevo(5e8), e4 = await conTurno(c4, 'G', Object.assign({ grande: true, grupo: true }, o), async () => { throw err('CEDIDO'); }).catch((e) => e.code);
+      if (e4 !== 'OCUPADO' || c4.esperas) mal.push('L4_grupo_no_espera_a_uno_enorme ' + e4 + ' ' + c4.esperas);
+    } finally { Date.now = reloj; }
+  }
+  r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
+  if (process.env.CO_LOGS) fs.writeFileSync(process.env.CO_LOGS + '_U_' + r.resultado + '.log', JSON.stringify(r));
+  return r;
 }
 
 (async () => {
