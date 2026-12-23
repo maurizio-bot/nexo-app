@@ -7,6 +7,7 @@
 //  O3  una sola vez cada uno, y B los coloca antes que N1;
 //  O4  con otro ✓✓ (N2) no vuelven a salir; lo que A eliminó mientras tanto no sale.
 //  O5  si B pierde luego la foto con la app abierta, la sincronía se la devuelve por internet.
+//  O6  si los relés perdieron los trozos de una foto, A la sube otra vez (una) y B baja la nueva.
 // Contraprueba (sin el arreglo): se quedan en ✓. Uso: node reofreceotros.js <dir_build>
 const fs = require('fs');
 const path = require('path');
@@ -113,6 +114,7 @@ const MIN = 60000, PLAZO_MS = 10000;
   A.win.NEXO_sendGroupText(gid, JSON.stringify({ type: 'nexo_txt', t: '👥 Creó el grupo' }), 'creó');
   r.grupo_en_B_s = await waitFor(() => !!B.win.bleInterface.groups.get(gid), 30000);
   if (r.grupo_en_B_s === null) return fin(false);
+  if (B.win.bleInterface.groups.isInvited(gid)) B.win.bleInterface.groups.acceptInvite(gid);
   await sleep(3000);
   const carga = async (p, cid) => p.win.vaultLoadMessages(cid);
   const adjA = async (tipo) => (await carga(A, idB)).find((m) => m._own && m.attachmentType === tipo) || {};
@@ -137,8 +139,8 @@ const MIN = 60000, PLAZO_MS = 10000;
   online(B);
   r.B_vuelve_s = await waitFor(enLinea, 60000);
   await sleep(14000); // el único envío automático de hoy (causa APP) también se lo traga el relé
-  // A elimina GX (para sí): su copia oculta tampoco debe salir
-  await A.win.vaultDeleteMessage(gid, gx); await A.win.vaultDeleteMessage(idB, gx + '_' + idB.substring(2));
+  // A elimina GX (para sí): la copia de B tampoco debe salir
+  ga.olvidaEnvio(gx); await A.win.vaultDeleteMessage(gid, gx); // lo que hace _deleteForMe: la copia de B, ya en ✓, sigue guardada
   relays.forEach((x) => x.noTragaTag(PTAG(A)));
   r.pre_B_no_los_tiene = !(await adjB('image')).length && !(await adjB('audio')).length && !(await grB(G1)).length;
   r.pre_estados = [(await adjA('image')).status, (await adjA('audio')).status, grA(g1)];
@@ -169,12 +171,31 @@ const MIN = 60000, PLAZO_MS = 10000;
   // O5: B pierde la foto con la app abierta (ya con ✓✓): la siguiente sincronía se la devuelve, también por internet
   if (r.O1) {
     await B.win.vaultSaveMessages(idA, (await carga(B, idA)).filter((m) => m.attachmentType !== 'image'));
+    adelanta(A, 10 * MIN); adelanta(B, 10 * MIN); // la espera creciente de lo ya reenviado (1 → 2 → 4 min) ya pasó
     const pideSync = () => { const bi = B.win.bleInterface; bi.ackSystem.sendSessionSync(bi._resolveDeviceIdForNexoId(idA), idA); };
     r.O5_perdida = (await adjB('image')).length === 0; let k = 0;
-    r.O5_vuelve_s = await waitFor(async () => { if (k++ % 60 === 0) pideSync(); return (await adjB('image')).length > 0; }, 45000);
+    r.O5_vuelve_s = await waitFor(async () => { if (k++ % 40 === 0) pideSync(); return (await adjB('image')).length > 0; }, 45000);
   }
   r.O5 = r.O1 && r.O5_perdida && r.O5_vuelve_s !== null && (await entera('image')) === foto;
-  ['O1', 'O2', 'O3', 'O4', 'O5'].forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
+  // O6: el aviso de otra foto sí llega, pero los relés perdieron sus trozos: B no la puede bajar. Pasado un rato, al ✓✓ de uno nuevo A la sube otra
+  // vez y B baja la nueva (no se queda con el aviso viejo hasta que caduque); con más ✓✓ no se vuelve a subir
+  if (r.O5) {
+    const foto2 = '/9j/' + 'REVG'.repeat(1500), kind = 1064, subidas = () => logs.filter((l) => l.indexOf('[A]') >= 0 && /\(image, \d+ KB\) → buzón de archivos: cifro/.test(l)).length;
+    offline(B); await sleep(3000); adelanta(A, 3 * MIN); adelanta(B, 3 * MIN); await waitFor(() => !enLinea(), 30000);
+    const s0 = subidas(); A.win.NEXO_sendAttachment('image', foto2, { format: 'jpeg', mime: 'image/jpeg' }, { contactId: idB });
+    const nueva = async () => (await carga(A, idB)).filter((m) => m._own && m.attachmentType === 'image').pop() || {};
+    r.O6_palomita_s = await waitFor(async () => (await nueva()).status === 'sent' && subidas() === s0 + 1, 20000);
+    relays.forEach((x) => { x.events = x.events.filter((e) => e.kind !== kind); });
+    online(B);
+    r.O6_no_se_baja_s = await waitFor(() => logs.some((l) => l.indexOf('[B]') >= 0 && /no se pudo bajar/.test(l)), 40000);
+    adelanta(A, 11 * MIN); adelanta(B, 11 * MIN); await sleep(1000); await waitFor(enLinea, 30000);
+    sendText(A, 'N5 nuevo'); await waitFor(async () => ok2(await estado('N5 nuevo')), 30000);
+    r.O6_llega_s = await waitFor(async () => (await adjB('image')).length === 2, 30000);
+    r.O6_doble_s = await waitFor(async () => ok2((await nueva()).status), 10000);
+    r.O6_subidas = subidas() - s0;
+  }
+  r.O6 = !!r.O5 && r.O6_no_se_baja_s !== null && r.O6_llega_s !== null && r.O6_doble_s !== null && r.O6_subidas === 2;
+  ['O1', 'O2', 'O3', 'O4', 'O5', 'O6'].forEach((k) => console.log((r[k] ? 'ok    ' : 'FALLA ') + k));
   r.errores = logs.filter((l) => /ilegible|Error procesando|No se pudo descifrar/.test(l)).slice(0, 3);
-  return fin(r.O1 && r.O2 && r.O3 && r.O4 && r.O5);
+  return fin(r.O1 && r.O2 && r.O3 && r.O4 && r.O5 && r.O6);
 })().catch((e) => { console.log(TAG + ' ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack) })); fs.writeFileSync(LOGF, logs.join('\n')); process.exit(1); });

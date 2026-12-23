@@ -51,10 +51,20 @@ export const BLE_BLOB_METHODS = {
     var self = this;
     var hecho = data && data._hecho, k = rxClave(senderUUID, messageId); // SEG-M5b
     // S-29: repetido: si aún se está guardando, el ✓✓ espera al disco (antes salía ya, y si Android mataba la app se perdía confirmado)
+    // F-21: si la sincronía dice que me falta (lo perdí con la app abierta), entra aunque ya lo recibiera (como en ble_receive.js)
+    if (self._receivedMessageIds.has(k) && self.ackSystem && typeof self.ackSystem.syncBypassDedup === 'function') self.ackSystem.syncBypassDedup(messageId, senderUUID);
     if (self._receivedMessageIds.has(k)) { rxTrasGuardar(self, messageId, function(ok) { if (ok && self.ackSystem) self.ackSystem.sendAck(deviceId, messageId, ackTo); if (hecho) hecho(ok); }, senderUUID); return; }
     var why = validatePointer(att.ptr);
     if (why) { ptrQuita(self, k); console.warn('[BLOB] Puntero de ' + senderUUID + ' rechazado (' + why + '): no se baja nada'); if (hecho) hecho(false); return; }
     if (!self._blobIn) self._blobIn = new Map();
+    // F-21 (lectura en frío): lo subió otra vez (otros trozos, otra llave) porque los de antes se perdieron: se baja lo nuevo, no lo viejo hasta que caduque
+    var viejo = self._blobIn.get(k);
+    if (viejo && viejo.att.ptr.hash !== att.ptr.hash) {
+      viejo.att = att; viejo.tries = 0; viejo.enDisco = ptrGuarda(self, viejo);
+      if (viejo.timer) { clearTimeout(viejo.timer); viejo.timer = null; }
+      console.log('[BLOB] ' + messageId + ': ' + senderUUID + ' lo subió otra vez: bajo lo nuevo'); // i18n-ok: registro
+      if (!viejo.running) setTimeout(function() { self._blobRunQueue(); }, 0);
+    }
     if (self._blobIn.has(k)) { rxTandaEspera(self, self._blobIn.get(k).enDisco); if (hecho) self._blobIn.get(k).hechos.push(hecho); return; } // ya bajando / en cola
     var job = { k: k, deviceId: deviceId, senderUUID: senderUUID, messageId: messageId, att: att, data: data, ackTo: ackTo, genv: genv || null, tries: 0, running: false, timer: null, t0: Date.now(), hechos: hecho ? [hecho] : [] };
     self._blobIn.set(k, job);
@@ -117,6 +127,7 @@ export const BLE_BLOB_METHODS = {
     self._blobIn.forEach(function(j) {
       if (running >= BLOB_MAX_CONCURRENT || j.running || j.timer) return;
       running++; j.running = true; j.tries++;
+      var att0 = j.att; // F-21: el puntero de ESTE intento (puede llegar otro mientras baja)
       var viaGw = !!(self.net && typeof self.net.gwOnly === 'function' && self.net.gwOnly()); // 3179: este intento va por un puente
       self._blobTryLocal(j).then(function(local) {
         if (local) { j.t0 = 0; return self._blobComplete(j, local, 'ya lo tenía (mismo archivo, no se baja nada)'); }
@@ -126,6 +137,7 @@ export const BLE_BLOB_METHODS = {
         });
       }).catch(function(e) {
         j.running = false;
+        if (j.att !== att0) { j.tries = 0; self._blobRunQueue(); return; } // falló el viejo: ya, con el nuevo
         var expMs = (j.att.ptr.expires || 0) * 1000;
         if (e && (e.code === 'BLOB_PTR' || e.code === 'BLOB_GCM' || e.code === 'BLOB_HASH')) { console.warn('[BLOB] ' + j.messageId + ' descartado: ' + e.message); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); ptrQuita(self, j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
         if (Date.now() + 30000 > expMs) { console.warn('[BLOB] ' + j.messageId + ' caducó sin poder bajarse (' + (e && e.message) + ')'); self._blobProgress(j, 0, 'failed'); self._blobIn.delete(j.k); ptrQuita(self, j.k); j.hechos.forEach(function(h) { h(false); }); self._blobRunQueue(); return; }
