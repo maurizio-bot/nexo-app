@@ -146,7 +146,7 @@ internal fun NexoBlePlugin.wifiDirectStatusImpl(call: PluginCall) {
     // 03-12 (caminos nuevos, CONTRATO_CAMINOS §B.2.10): ¿el teléfono tiene Wi-Fi Aware y UWB? Solo se informa en el diagnóstico, para
     // saber cuántos teléfonos reales los traen antes de construir esos caminos (nombres de la función como texto: valen en cualquier API)
     val pm = context.packageManager
-    call.resolve(JSObject().put("supported", supported).put("granted", wdPermissionGranted()).put("wifiOn", wm?.isWifiEnabled ?: false)
+    call.resolve(JSObject().put("supported", supported).put("granted", wdPermissionGranted()).put("wifiOn", wm?.isWifiEnabled ?: false).put("apMhz", wdApMhz())
         .put("aware", pm.hasSystemFeature("android.hardware.wifi.aware")).put("uwb", pm.hasSystemFeature("android.hardware.uwb")))
 }
 
@@ -215,8 +215,15 @@ internal fun NexoBlePlugin.wifiDirectHostImpl(call: PluginCall) {
             wdServerFor = transferId
             remLog("INFO", "WIFI_DIRECT", "Grupo ${if (listo) "ya preparado" else "creado"} para $transferId, puerto ${server.localPort}")
             fin.cerrar(); wdMontando = null
-            call.resolve(JSObject().put("ssid", red).put("passphrase", clave).put("port", server.localPort)
-                .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart).put("listo", listo))
+            // F-107: en qué canal quedó el grupo (Android lo elige). Si no contesta en 300 ms, se sigue sin ese dato
+            val datos = JSObject().put("ssid", red).put("passphrase", clave).put("port", server.localPort)
+                .put("groupMs", System.currentTimeMillis() - tHost0).put("attempts", attempt + 1).put("reasons", failReasons.toString()).put("apStart", apStart).put("listo", listo)
+            val dicho = java.util.concurrent.atomic.AtomicBoolean(false)
+            val contesta = { mhz: Int -> if (dicho.compareAndSet(false, true)) {
+                remLog("INFO", "WIFI_DIRECT", "Canal para $transferId: grupo $mhz MHz, Wi-Fi $apStart MHz")
+                call.resolve(datos.put("groupMhz", mhz)) } }
+            mainHandler.postDelayed({ contesta(0) }, 300)
+            try { p2pManager?.requestGroupInfo(p2pChannel) { g -> contesta(g?.frequency ?: 0) } } catch (e: Exception) { contesta(0) }
             // Archivo grande (ronda 2756): del socket al disco, sin pasar por la app
             if (bigToken != null) Thread {
                 try { try { BigFile.barrer(bigDir()) } catch (e: Exception) { }

@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
-- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
+- Al abrir el chat con alguien que está cerca y sin internet, los teléfonos se preparan para mandar por Wi-Fi: la primera foto o archivo sale antes.
 </es-419>
 <it-IT>
-- Se tu e il tuo contatto vi inviate un file nello stesso momento da vicino, arrivano entrambi veloci via Wi-Fi, uno dopo l'altro. Prima si scontravano e potevano passare da una via più lenta.
-- Se chiudi l'app subito dopo aver scritto e il messaggio non arriva via Bluetooth, parte via internet. Prima poteva restare in attesa.
+- Quando apri la chat con qualcuno vicino e senza internet, i telefoni si preparano a inviare via Wi-Fi: la prima foto o il primo file parte prima.
 </it-IT>
 <en-US>
-- If you and your contact send each other a file at the same time while nearby, both arrive fast over Wi-Fi, one after the other. Before, they clashed and could end up on a slower route.
-- If you close the app right after writing and your message doesn't arrive over Bluetooth, it now goes over the internet. Before, it could stay waiting.
+- When you open a chat with someone nearby and there's no internet, the phones get ready to send over Wi-Fi: the first photo or file goes out sooner.
 </en-US>
 <pt-BR>
-- Se você e seu contato enviarem um arquivo ao mesmo tempo estando perto, os dois chegam rápido por Wi-Fi, um depois do outro. Antes eles se chocavam e podiam ir por um caminho mais lento.
-- Se você fechar o app logo depois de escrever e a mensagem não chegar por Bluetooth, ela sai pela internet. Antes podia ficar esperando.
+- Ao abrir o chat com alguém por perto e sem internet, os telefones se preparam para enviar por Wi-Fi: a primeira foto ou arquivo sai antes.
 </pt-BR>
 <fr-FR>
-- Si toi et ton contact vous envoyez un fichier en même temps à proximité, les deux arrivent vite par Wi-Fi, l'un après l'autre. Avant, ils se gênaient et pouvaient passer par une voie plus lente.
-- Si tu fermes l'app juste après avoir écrit et que le message n'arrive pas par Bluetooth, il part par internet. Avant, il pouvait rester en attente.
+- Quand tu ouvres le chat avec quelqu'un à proximité et sans internet, les téléphones se préparent à envoyer par Wi-Fi : la première photo ou le premier fichier part plus vite.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3738 (23-12-2026)
+- Si tú y tu contacto se mandan un archivo a la vez estando cerca, los dos llegan rápido por Wi-Fi, uno detrás del otro. Antes chocaban y podían irse por un camino más lento.
+- Si cierras la app justo después de escribir y al otro no le llega por Bluetooth, el mensaje le sale por internet. Antes podía quedarse esperando.
 
 ### APK 3736 (23-12-2026)
 - Mejoras de seguridad en los mensajes y los miembros de los grupos.

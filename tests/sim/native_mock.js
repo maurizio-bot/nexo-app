@@ -2073,7 +2073,7 @@ class NativePhone {
       // opts.wdNoPerm: sin permiso (la 2711 no declaraba NEARBY_WIFI_DEVICES: Android 13+ lo deniega sin preguntar)
       // 3012: opts.wifiOff = Wi-Fi apagado (Android contesta «ocupado» (2) al montar el grupo o al unirse: diagnósticos del dueño 08 y 10-11);
       // opts.wdBusy = el grupo no se puede montar aunque el Wi-Fi esté encendido (tras los reintentos del nativo)
-      wifiDirectStatus: wrap('wifiDirectStatus', (c) => c.resolve({ supported: !!self.opts.wifiDirect, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff })),
+      wifiDirectStatus: wrap('wifiDirectStatus', (c) => c.resolve({ supported: !!self.opts.wifiDirect, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff, apMhz: 5180 })),
       requestWifiDirectPermission: wrap('requestWifiDirectPermission', (c) => { self.stats.wdPermAsked = (self.stats.wdPermAsked || 0) + 1; c.resolve({ granted: !self.opts.wdNoPerm }); }),
       wifiDirectHost: wrap('wifiDirectHost', function montar(c, a, tarde) {
         if (!self.opts.wifiDirect || self.opts.wdNoPerm) return c.reject('Wi-Fi Direct no disponible', 'WD_UNAVAILABLE');
@@ -2091,7 +2091,7 @@ class NativePhone {
         self.radio.wdGroups = self.radio.wdGroups || new Map();
         self.radio.wdGroups.set(ssid, { host: self, pass, port, id: a.transferId, bigToken: a.bigToken || null, token: a.token || null, size: a.size || 0 });
         self.stats.wdGroups = (self.stats.wdGroups || 0) + 1;
-        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: usa ? 20 : 1500, listo: usa, attempts: 1, reasons: '', apStart: 5180 }), usa ? 20 : 1500); // 3258: como el nativo
+        setTimeout(() => c.resolve({ ssid, passphrase: pass, port, groupMs: usa ? 20 : 1500, listo: usa, attempts: 1, reasons: '', apStart: 5180, groupMhz: 5180 }), usa ? 20 : 1500); // 3258: como el nativo
         setTimeout(() => { if (self.radio.wdGroups.get(ssid)) { self.radio.wdGroups.delete(ssid); if (a.bigToken) self.emit('onBigDone', { id: a.transferId, dir: 'in', ok: false, error: 'Accept timed out' }); else self.emit('onWifiDirectReceived', { transferId: a.transferId, error: 'Accept timed out' }); } }, 90000);
       }),
       // F-30: el grupo preparado (Kotlin wifiDirectPrepareImpl): para UN contacto, sin puerto ni transferencia hasta la oferta; se baja con off o al vencer.
