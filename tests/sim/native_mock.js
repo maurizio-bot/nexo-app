@@ -2067,11 +2067,13 @@ class NativePhone {
       // opts.wdBusy = el grupo no se puede montar aunque el Wi-Fi esté encendido (tras los reintentos del nativo)
       wifiDirectStatus: wrap('wifiDirectStatus', (c) => c.resolve({ supported: !!self.opts.wifiDirect, granted: !self.opts.wdNoPerm, wifiOn: !self.opts.wifiOff })),
       requestWifiDirectPermission: wrap('requestWifiDirectPermission', (c) => { self.stats.wdPermAsked = (self.stats.wdPermAsked || 0) + 1; c.resolve({ granted: !self.opts.wdNoPerm }); }),
-      wifiDirectHost: wrap('wifiDirectHost', (c, a) => {
+      wifiDirectHost: wrap('wifiDirectHost', function montar(c, a, tarde) {
         if (!self.opts.wifiDirect || self.opts.wdNoPerm) return c.reject('Wi-Fi Direct no disponible', 'WD_UNAVAILABLE');
-        self.stats.wdHostCalls = (self.stats.wdHostCalls || 0) + 1;
+        if (!tarde) self.stats.wdHostCalls = (self.stats.wdHostCalls || 0) + 1;
         if (self.opts.wifiOff) return c.reject('No se pudo crear el grupo (2)', 'WD_GROUP');
         if (self.opts.wdBusy) return setTimeout(() => c.reject('No se pudo crear el grupo (2; Wi-Fi encendido, Wi-Fi Direct inactivo, grupo ninguno, app en primer plano)', 'WD_GROUP'), 500);
+        // F-31: Android acepta la orden y no contesta; opts.wdHangMs = cuánto tarda en montarlo de verdad (tarde para la oferta)
+        if (self.opts.wdHangMs && !tarde) return setTimeout(() => montar(c, a, true), self.opts.wdHangMs);
         // 3267 (COLA 4): causas reales del código de Android al montar el grupo (WifiP2pManager.ActionListener.onFailure): 0 = ERROR (interno),
         // 1 = P2P_UNSUPPORTED, 2 = BUSY. opts.wdGroupErr = ese código; el nativo real reintenta ~5 s y devuelve «(código; estado)» con code WD_GROUP
         if (typeof self.opts.wdGroupErr === 'number') { self.stats.wdGroupErrs = (self.stats.wdGroupErrs || 0) + 1; return setTimeout(() => c.reject('No se pudo crear el grupo (' + self.opts.wdGroupErr + '; Wi-Fi encendido, Wi-Fi Direct ' + (self.opts.wdGroupErr === 1 ? 'sin canal' : 'inactivo') + ', grupo ninguno, app en primer plano)', 'WD_GROUP'), self.opts.wdGroupErrMs || 1500); }

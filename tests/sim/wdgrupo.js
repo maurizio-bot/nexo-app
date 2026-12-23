@@ -8,6 +8,8 @@
 //  4. no se reintenta en bucle: un segundo archivo enseguida ya ni lo intenta por Wi-Fi Direct (sin nueva oferta ni nuevo grupo).
 // Causas: permiso (este / el otro), Wi-Fi apagado, grupo ocupado (2), error interno (0), no soportado (1), no se pudo unir,
 // el grupo se cae al segundo, y «el otro no tiene Wi-Fi Direct» (no debe salir ningún aviso falso).
+// F-31: «el grupo no contesta» (S24 21-12: 25 s y «sin respuesta», sin motivo): quien recibe se da un tope, dice el motivo, suelta su turno y
+// baja el grupo si llega tarde; quien envía sigue por Bluetooth sabiendo por qué.
 // Uso: node wdgrupo.js <dir_build> [--solo=nombre]
 'use strict';
 const fs = require('fs');
@@ -126,6 +128,7 @@ async function caso(nombre, pA, pB, esperado) {
     ['grupo_no_soportado_1', {}, { wdGroupErr: 1 }, { toastA: { otro: /El otro teléfono no admite Wi-Fi Direct/ }, toastB: { yo: /Este teléfono no admite Wi-Fi Direct/ }, medidasA: /no se pudo crear el grupo \(1 no soporta\)/, medidasB: /no se pudo crear el grupo \(1 no soporta\)/ }],
     ['no_se_pudo_unir', { wdFail: true }, {}, { toastA: { union: /No se pudo unir al grupo de Wi-Fi Direct/, acerca: /Acerquen/ }, medidasA: /no se pudo conectar al grupo/, cancela: true }],
     ['grupo_se_cae', { wdDropMs: 500 }, {}, { toastA: { corte: /Se cortó Wi-Fi Direct a mitad del envío/ }, medidasA: /envío cortado/ }],
+    ['grupo_no_contesta', {}, { wdHangMs: 22000 }, { toastA: { otro: /El otro teléfono no pudo montar Wi-Fi Direct/ }, toastB: { yo: /Android no pudo montar Wi-Fi Direct/ }, medidasA: /el grupo no se montó a tiempo/, medidasB: /el grupo no se montó a tiempo/, cancela: true }],
     ['otro_sin_wifi_direct', {}, { wifiDirect: false }, { sinToast: true }],
   ].filter((c) => !solo || c[0] === solo);
   const res = [];

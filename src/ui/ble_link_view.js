@@ -140,6 +140,7 @@ export var BLE_LINK_VIEW_METHODS = {
       self._linkRttAt.set(nx, s.awakeAt);
       try { if (typeof window !== 'undefined' && window.nexoPerf) window.nexoPerf.record('rtt', s.rttMs); } catch (eP) {}
     }
+    if (self._linkPass.size) links.forEach(function(e) { if (self._linkPass.has(e.mac)) self._linkPassAt.set(e.mac, Date.now()); }); // F-31: el nativo la marcó de verdad
     // paso 3: sin enlaces también se guarda la foto si el contacto está en espera o congelado: la leen `btPaused`, `btFrozen` y el chat
     var waiting = s.state === 'EN_PAUSA' || s.state === 'CONGELADO';
     if (!links.length && !waiting) { this._linkView.delete(nx); this._linkRttAt.delete(nx); } else this._linkView.set(nx, s);
@@ -518,9 +519,17 @@ export var BLE_LINK_VIEW_METHODS = {
     var self = this, nuevo = !this._linkPass.has(mac) || !this._linkMacs().has(mac);
     if (!nuevo) return;
     this._linkPass.set(mac, Date.now());
+    this._linkPassAt.delete(mac); if (this._linkPassAt.size > 100) this._linkPassAt.delete(this._linkPassAt.keys().next().value);
     this._linkWantsSoon(0);
     setTimeout(function() { try { self._linkWantsSoon(0); } catch (e) {} }, PASS_WANT_MS + 100); // si no enlazó, el deseo se retira a su hora
   },
+  /** F-31: ¿llegó el nativo a marcar esa dirección desde `desde`? (pedirla no es intentarlo: puede no haber hueco u otro con más prisa) */
+  linkPassMarcado(deviceId, desde) {
+    var at = this._linkPassAt.get(_normMac(deviceId));
+    return !!at && at >= desde;
+  },
+  /** F-31: ¿sigue el nativo con esa dirección (marcando o enlazada)? */
+  linkPassVivo(deviceId) { return this._linkMacs().has(_normMac(deviceId)); },
   _linkPassDrop(deviceId, why) {
     var mac = _normMac(deviceId);
     if (!/^[0-9a-f]{12}$/.test(mac)) return;

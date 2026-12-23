@@ -824,8 +824,8 @@ export async function vaultEditMessage(contactNexoId, msgId, newText, opts) {
 }
 
 // Ronda 2783: reaccionar a un mensaje con un emoji. reactions = { NEXO ID de quien reacciona: emoji }; emoji '' lo quita.
-// 3175: fromPeer = reacción recibida del contacto: si el mensaje aún no llegó, se guarda a la espera ('queued')
-export async function vaultReactMessage(contactNexoId, msgId, reactorNexoId, emoji, fromPeer) {
+// 3175: fromPeer = reacción recibida del contacto: si el mensaje aún no llegó, se guarda a la espera ('queued'). F-23b: ts = hora en el teléfono de quien reacciona (reactTs, también al quitarla): una más vieja no cambia nada ('stale'); sin hora no pisa a una con hora
+export async function vaultReactMessage(contactNexoId, msgId, reactorNexoId, emoji, fromPeer, ts) {
   if (!contactNexoId || !msgId || !reactorNexoId) return false;
   var cid = _normId(contactNexoId);
   var who = _normId(reactorNexoId);
@@ -836,13 +836,13 @@ export async function vaultReactMessage(contactNexoId, msgId, reactorNexoId, emo
     if (idx < 0) {
       if (!fromPeer) return false;
       await vaultEarlyReady();
-      return vaultEarlyQueue(cid, msgId, 'react', e, who) ? 'queued' : false;
+      return vaultEarlyQueue(cid, msgId, 'react', e, who, ts) ? 'queued' : false;
     }
     var m = messages[idx];
     if (m.deleted) return false;
-    var reactions = Object.assign({}, m.reactions || {});
-    if (e) reactions[who] = e; else delete reactions[who];
-    messages[idx] = Object.assign({}, m, { reactions: reactions });
+    var reactTs = Object.assign({}, m.reactTs), reactions = Object.assign({}, m.reactions || {});
+    if (fromPeer && reactTs[who] && (!ts || ts <= reactTs[who])) return 'stale'; if (ts) reactTs[who] = ts; if (e) reactions[who] = e; else delete reactions[who];
+    messages[idx] = Object.assign({}, m, { reactions: reactions, reactTs: reactTs });
     _persistMessages(cid, messages);
     return true;
   });

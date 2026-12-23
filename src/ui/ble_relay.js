@@ -36,7 +36,7 @@
  */
 import { MAX_HOPS, AD_INTERVAL_MS, ROUTE_TTL_MS, QUEUE_MAX_AGE_MS, QUEUE_MAX, HOP_MAX_PAR, QUEUE_MAX_BYTES, SEEN_TTL_MS, SEEN_MAX, QUEUE_PER_SOURCE, QUEUE_BYTES_PER_SOURCE, NEARBY_TTL_MS, NEARBY_FRESH_MS, DISCOVER_THROTTLE_MS, DISCOVER_WAIT_MS, SCAN_FRESH_MS, SCAN_MS, MAX_TRANSIENT, MAX_TRANSIENT_ADD, BLE_LINKS_BUDGET, ANON_NO_ANSWER_MS, ANON_KNOWN_HOLD_MS, TRANSIENT_IDLE_MS, CONNECT_DEDUP_MS, LOW_BATTERY_PCT, LOW_BATTERY_PCT_SAVER, DEFAULT_HOP_BPS, _hopFailWaitMs } from './ble_relay_conf.js';
 import { anonIdentified, anonAlreadyKnown, anonPut, noteProbe, otherReadyLink } from './ble_relay_anon.js';
-import { passOk, passTry } from './ble_relay_pass.js';
+import { passOk, passTry, passVivo } from './ble_relay_pass.js';
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
@@ -613,8 +613,8 @@ export class BleRelay {
   }
 
   // 3024: ¿se puede intentar una conexión «de paso» ahora? / se va a intentar (espera por fallos): ble_relay_pass.js
-  _passOk(deviceId, rssi) { return passOk(this, deviceId, rssi); }
-  _passTry(deviceId) { return passTry(this, deviceId); }
+  _passOk(deviceId, rssi, nx) { return passOk(this, deviceId, rssi, nx); }
+  _passTry(deviceId, nx) { return passTry(this, deviceId, nx); }
 
   // forJump (3024): la conexión es para buscar un puente Jump → se aplican el umbral de señal y la espera por fallos. «Agregar»
   // (ble_privacy) NO los usa: regla del dueño 11-11, todo NEXO cercano sale al instante.
@@ -622,13 +622,13 @@ export class BleRelay {
     var self = this, ble = self.ble, key = 'anon:' + _mac(deviceId);
     if (!deviceId || !ble || !ble.nativePlugin || self._isReady(deviceId)) return false;
     var t = self.transient.get(key);
-    if (t && Date.now() - t.since < 15000) return true;
+    if (t && (Date.now() - t.since < 15000 || passVivo(self, deviceId))) return true;
     var aRec = self.anon.get(_mac(deviceId));
-    if (forJump && (!self._passOk(deviceId, aRec && aRec.rssi) || !self._passTry(deviceId))) return false; // 3024
+    if (forJump && !self._passOk(deviceId, aRec && aRec.rssi)) return false; // 3024
     if (t) self.transient.delete(key);
     var cap = self._transientCap();
     if (self.transient.size >= cap) self._closeIdleTransient(true);
-    if (self.transient.size >= cap) return false; // (el tope general de enlaces lo aplica el nativo: paso 3)
+    if (self.transient.size >= cap || (forJump && !self._passTry(deviceId))) return false; // F-31: el intento se apunta solo si de verdad se pide (antes, un tope lleno lo contaba)
     self.transient.set(key, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     noteProbe(self, _mac(deviceId)); // 3332
     console.log('[JUMP] Conectando con un NEXO anónimo (de paso) para saber quién es');
@@ -682,15 +682,15 @@ export class BleRelay {
     if (isContact && typeof ble.btPaused === 'function' && ble.btPaused(nx)) return false;
     if (!isContact) {
       var t = self.transient.get(nx);
-      if (t && Date.now() - t.since < 15000) return true; // conectando
+      if (t && (Date.now() - t.since < 15000 || passVivo(self, t.deviceId))) return true; // conectando (F-31: el nativo tarda hasta 24 s)
       var nRec = self.nearby.get(nx);
-      if (!self._passOk(deviceId, nRec && nRec.rssi)) return false; // 3024
+      if (!self._passOk(deviceId, nRec && nRec.rssi, nx)) return false; // 3024
       if (t) self.transient.delete(nx);
       if (self.transient.size >= MAX_TRANSIENT) self._closeIdleTransient(true);
       if (self.transient.size >= MAX_TRANSIENT) return false; // (el tope general de enlaces lo aplica el nativo: paso 3)
       // 3072: el intento se apunta solo si de verdad se conecta (antes, sin hueco, contaba igual y a la siguiente vuelta ese
       // teléfono quedaba castigado 1 min: el puente en cadena no llegaba al candidato bueno)
-      if (!self._passTry(deviceId)) return false;
+      if (!self._passTry(deviceId, nx)) return false;
       self.transient.set(nx, { deviceId: deviceId, since: Date.now(), lastUse: Date.now() });
     }
     setTope(self._connecting, nx, Date.now(), MAPAS_MAX.conn, connFresco); // S26-mapas // #D1: marcar connect en vuelo (dedup); se reintenta pasada la ventana
@@ -866,7 +866,7 @@ export class BleRelay {
     var cands = [];
     self.nearby.forEach(function(n, nx) {
       if (nx === disc.dst || _inPath(disc.path, id, nx) || self.neighbors.has(nx) || Date.now() - n.ts > NEARBY_TTL_MS) return;
-      if (!self._passOk(n.deviceId, n.rssi)) return; // 3024: ni lejísimos ni en espera por fallos (conocidos también)
+      if (!self._passOk(n.deviceId, n.rssi, nx)) return; // 3024: ni lejísimos ni en espera por fallos (conocidos también)
       cands.push({ nx: nx, n: n });
     });
     cands.sort(function(a, b) { return b.n.rssi - a.n.rssi; });

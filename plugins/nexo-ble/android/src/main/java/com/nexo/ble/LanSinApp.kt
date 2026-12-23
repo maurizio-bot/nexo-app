@@ -32,7 +32,7 @@ class LanSinApp(private val ctx: Context, private val me: String, private val s:
         override fun onLog(level: String, message: String) = host.log(level, "Wi-Fi local sin la app: $message")
     }, clock = { android.os.SystemClock.elapsedRealtime() },
         // mientras no estén cargadas las claves no se sabe quién es contacto: no se saluda a nadie (12A); el otro vuelve a intentarlo
-        knows = { n -> NexoBlePlugin.ackKeys.containsKey(n.lowercase()) })
+        knows = { n -> NexoBlePlugin.ackKeys.containsKey(n.lowercase()) }, siempreDuerme = true)
     private val beacon = LanBeacon(object : LanBeacon.Listener { override fun onPeer(token: String, host: String, port: Int) {} })
     private val envia = Executors.newSingleThreadExecutor { r -> Thread(r, "nexo-lan-sinapp").apply { isDaemon = true } }
     private var red: ConnectivityManager.NetworkCallback? = null
@@ -61,7 +61,7 @@ class LanSinApp(private val ctx: Context, private val me: String, private val s:
 
     @Synchronized private fun difusion(on: Boolean) { try { if (on && !parado) mc?.acquire() else mc?.release() } catch (e: Throwable) { } }
 
-    fun isUp(nx: String): Boolean = hub.isUp(nx)
+    fun isUp(nx: String): Boolean = hub.isReady(nx)
     fun send(nx: String, json: String): Boolean {
         if (!hub.isUp(nx)) return false
         return try { envia.execute { hub.send(nx, json) }; true } catch (e: Throwable) { false }
