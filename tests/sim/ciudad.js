@@ -788,7 +788,7 @@ function payloadOf(p, m) {
   return null;
 }
 function excerpt(names, msgId, t, extra) {
-  const ids = [msgId].concat(extra || []).filter(Boolean);
+  const ids = [msgId].concat(Array.isArray(extra) ? extra : []).filter(Boolean);
   const out = [], tagRe = new RegExp('\\[(' + names.join('|') + '|SIM)\\]');
   for (const l of LOG) {
     if (!tagRe.test(l)) continue;
@@ -797,6 +797,7 @@ function excerpt(names, msgId, t, extra) {
     const sim1 = l.indexOf('[SIM]') >= 0 && names.some((n) => l.indexOf(n) >= 0) && Math.abs(lt - t) < 30;
     if (hasId || sim1) out.push(l.substring(0, 230));
   }
+  if (extra && extra.todo) return out.slice(0, 140);
   return out.length > 24 ? out.slice(0, 10).concat(['…'], out.slice(-13)) : out;
 }
 async function judge() {
@@ -922,7 +923,8 @@ async function judge() {
   phones.forEach((p) => p.attempts.forEach((c, id) => att.push({ tel: p.name, id, n: c.n, by: c.by, ts: c.ts })));
   att.sort((x, y) => y.n - x.n);
   S.salidas_por_mensaje = { mensajes: att.length, p50: pct(att.map((x) => x.n), 0.5), p95: pct(att.map((x) => x.n), 0.95), max: att.length ? att[0].n : 0, top: att.slice(0, 5).map((x) => x.tel + ' ' + x.id + ' ×' + x.n + ' ' + JSON.stringify(x.by)) };
-  att.filter((x) => x.n > 60).forEach((x) => fail({ causa: 'reenvio_sin_limite', telefono: x.tel, msgId: x.id, salidas: x.n, por: x.by, segundos: x.ts.join(' '), registro: excerpt([x.tel], x.id.replace(/_\d+$/, ''), 0).slice(-16) }));
+  // un trozo que no sale por un enlace muerto se prueba 1 vez por segundo hasta 120 veces por vuelta y queda pendiente (_sendFailed): F-103
+  att.filter((x) => x.n > 260).forEach((x) => fail({ causa: 'reenvio_sin_limite', telefono: x.tel, msgId: x.id, salidas: x.n, por: x.by, segundos: x.ts.join(' '), registro: excerpt([x.tel], x.id.replace(/_\d+$/, ''), 0).slice(-16) }));
   // memoria: temporizadores vivos por teléfono (al principio de la fase final y al final)
   S.temporizadores = phones.map((p) => ({ tel: p.name, intervalos: p.tm ? p.tm.iv.size : null, timeouts: p.tm ? p.tm.to.size : null, en_final: p.tmFinal || null, max: p.tmMax || null, archivos_kb: Math.round(Array.from(p.native.files.values()).reduce((s, v) => s + String(v).length, 0) / 1024) }));
   phones.forEach((p) => { if (p.tm && p.tmFinal && (p.tm.iv.size > p.tmFinal.iv + 15 || p.tm.to.size > Math.max(400, p.tmFinal.to * 3))) fail({ causa: 'temporizadores_crecen', telefono: p.name, inicio_final: p.tmFinal, fin: { iv: p.tm.iv.size, to: p.tm.to.size } }); if (p.tm && (p.tm.iv.size > 200 || p.tm.to.size > 3000)) fail({ causa: 'temporizadores_demasiados', telefono: p.name, iv: p.tm.iv.size, to: p.tm.to.size }); });
@@ -937,6 +939,8 @@ async function judge() {
   S.contactos_sin_fx = phones.map((p) => { let l = []; try { l = (p.win.vaultLoadContacts() || []).filter((c) => contactList(p).includes(String(c.nexoId || c.deviceUUID || '').toLowerCase()) && !c.fx).map((c) => nameOf(String(c.nexoId || c.deviceUUID).toLowerCase())); } catch (e) {} return l.length ? p.name + '→' + l.join(',') : null; }).filter(Boolean);
   // extracto de registros para cada fallo de mensaje
   F.forEach((f) => { if (f.msgId) { const P = phones.find((x) => x.name === f.de), R = phones.find((x) => f.para && f.para.indexOf(x.name) === 0); f.extracto = excerpt([f.de].concat(R ? [R.name] : []), f.msgId, f.enviado_s || 0, f.msgId_receptor ? [f.msgId_receptor] : []); } });
+  // el recorrido completo, por TODOS los teléfonos (también el puente), de lo que no llegó o quedó sin ✓✓: los artefactos no siempre se pueden bajar
+  F.filter((f) => f.causa === 'perdido' || /^sin_confirmar|^atascado/.test(f.causa)).slice(0, 4).forEach((f) => { f.recorrido = excerpt(phones.map((p) => p.name), f.msgId, -1e9, { todo: 1 }); });
   return { F, S };
 }
 let FINAL_OPEN_T = 0;
