@@ -962,7 +962,7 @@ ChatStream.prototype._finish = function() {
 };
 ChatStream.prototype.abort = function() {
   console.log('[ChatStream] abort msgId=' + this.msgId);
-  this.aborted = true;
+  this.aborted = true; this._netCorteAMedias(); // F-111
   if (this.timer) clearTimeout(this.timer);
   if (this.globalTimeout) clearTimeout(this.globalTimeout);
   if (this._windowResolve) {

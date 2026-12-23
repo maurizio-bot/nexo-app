@@ -46,13 +46,22 @@ Y._netStoredRecently = function(idx) {
 // F-111 (Ciudad, 23-12): el otro confirmó una PARTE y lo demás, guardado hace rato, no: está despierto y no le llegó (el que recibe solo pide
 // huecos por debajo del último trozo que tiene; del final no sabe). Esa marca «guardado» se olvida y esos trozos salen otra vez; dos veces como
 // mucho por envío (si no es eso, sigue la espera de siempre: 3353). Sin nada confirmado no cambia: puede estar dormido y lo guardado le espera.
+var MEDIAS_VIVO_MS = 180000;
+Y._aMedias = function() { return this.windowStart > 0 || this.ackedMask.some(Boolean); };
+// Un envío a medias que se corta: la vuelta siguiente es un flujo nuevo que no sabe qué confirmó y daría todo por «ya guardado» (30 min parado,
+// con lo recibido ya tirado al otro lado): se olvida la marca y se publica otra vez
+Y._netCorteAMedias = function() { try { if (this._netStoreTracked() && this._aMedias() && this.ackedMask.some(function(x) { return !x; })) this.ackSystem._netStored.delete(this.msgId); } catch (e) {} };
 Y._netAMedias = function() {
-  if (!this._netStoreTracked() || (this._mediasN || 0) >= 2) return;
+  if (!this._netStoreTracked() || !this._aMedias()) return;
+  var hechos = this.ackedMask.filter(Boolean).length;
+  if (hechos !== this._mediasHechos) { this._mediasHechos = hechos; this._mediasN = 0; } // avanzó: la cuenta empieza de nuevo
+  if (this._mediasN >= 2 || !(Date.now() - (this._ackAt || 0) < MEDIAS_VIVO_MS)) return;  // hace rato que no confirma nada: duerme
+  try { if (this.ble.net.relayLimitedRecently()) return; } catch (e) {} // un relé está limitando: no se le insiste
   var m = this.ackSystem && this.ackSystem._netStored, r = m && m.get(this.msgId), a = this._windowStartAtSend, b = this._windowEndAtSend, now = Date.now(), viejos = [];
-  if (!r || !(this.windowStart > 0 || this.ackedMask.some(Boolean))) return;
+  if (!r) return;
   for (var i = a; i < b; i++) if (!this.ackedMask[i] && r.idx[i] && now - r.idx[i] >= NET_STORED_WAIT_FIRST_MS - 1000) viejos.push(i);
   if (!viejos.length) return;
-  this._mediasN = (this._mediasN || 0) + 1;
+  this._mediasN++;
   viejos.forEach(function(i) { delete r.idx[i]; });
   console.log('[ChatStream] ' + this.msgId + ': confirmó una parte y ' + viejos.length + ' trozo(s) no le llegaron: salen otra vez'); // i18n-ok: registro
 };
