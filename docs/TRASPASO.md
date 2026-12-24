@@ -6,7 +6,7 @@
 - MIENTRAS: F-91 en local, en otra copia (git worktree) desde claude/f90c. Notas: nexo-private diagnosticos/F91_EVIDENCIA_24-12.md. Captura a coordinación antes de publicar
 - DESPUÉS: F-135 (seguridad, antes que funciones nuevas; detalle solo en el privado) → F-97 + F-94 + F-95 → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
 - Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. Para parar una zona.js, matar también prepush.js y ci.js: si queda uno vivo, la siguiente sale roja con código 3. Con CI_RETRY_MAX=-1 una roja no se repite (solo al depurar)
-## F = B y C en TANDAS (F53-24dic, 24-12 ~00:55 UTC, tope de contexto) · sucesora: F54-24dic
+## F = B y C en TANDAS (F53-24dic, 24-12 ~00:55 UTC, tope de contexto) · sucesora: F54-24dic · abre F54-24dic coordinación
 - Última APK publicada: 3750 (F-90 a y b, de A)
 - EN CI: rev/58ae51e = claude/f100-respaldo (F-100 + saludo de Navidad), run 51473906375, corriendo. La publica coordinación; al salir, su bloque de NOVEDADES pasa al historial con su número. Roja: raíz y commit nuevo en esa rama
 - EN MANO (ALTA, dueño): F-132, claude/f132-llamada @ 86075dc (lleva dentro f100-respaldo). Lo hecho y lo que FALTA (a, b, c, d) al final de su fila de la cola: grep '^| F-132 ' docs/COLA_F.md | tail -c 2600. Capturas a coordinación antes de publicar
