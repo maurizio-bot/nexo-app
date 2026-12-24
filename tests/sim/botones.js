@@ -5,6 +5,7 @@
 // con otra y que el área de toque real llegue a 44 px (tocando a 21 px del centro).
 // Una pantalla que no se abre también es un fallo (si no, dejaría de mirarse sin que nadie lo note).
 // BOTONES_SOLO=<pantallas separadas por coma>. BOTONES_SHOTS=<carpeta>: una captura de cada pantalla.
+// BOTONES_LISTA=<archivo>: añade ahí la lista (la repetición de una roja no la pisa).
 // Uso: node botones.js <dir_build>. Imprime BOTONES {json}; la lista entera, en last_logs_botones.txt
 'use strict';
 process.env.SHOTS_VIEWPORT = '360x640';
@@ -129,7 +130,7 @@ const P = [
 ]);
 
 (async () => {
-  const fin = (ok) => { r.resultado = ok ? 'OK' : 'FALLO'; fs.writeFileSync(path.join(__dirname, 'last_logs_botones.txt'), lista.join('\n') + '\n\n' + logs.slice(-300).join('\n')); console.log('BOTONES ' + JSON.stringify(Object.assign({}, r, { mal: r.mal.slice(0, 25) }))); process.exit(ok ? 0 : 1); };
+  const fin = (ok) => { if (process.env.BOTONES_LISTA) fs.appendFileSync(process.env.BOTONES_LISTA, lista.join('\n') + '\n=====\n'); r.resultado = ok ? 'OK' : 'FALLO'; fs.writeFileSync(path.join(__dirname, 'last_logs_botones.txt'), lista.join('\n') + '\n\n' + logs.slice(-300).join('\n')); console.log('BOTONES ' + JSON.stringify(Object.assign({}, r, { mal: r.mal.slice(0, 25) }))); process.exit(ok ? 0 : 1); };
   const browser = await PW.chromium.launch({ args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'] });
   const radio = new Radio(), N = ['A', 'B'].map((n, i) => new NativePhone(n, ['AA:AA:AA:AA:AA:01', 'BB:BB:BB:BB:BB:02'][i], o)); N.forEach((n) => { radio.add(n); n.load(); });
   const nueva = browser.newPage.bind(browser); browser.newPage = async (x) => { const p = await nueva(x); await p.addInitScript('(' + instala.toString() + ')()'); return p; }; // antes que la app
@@ -147,6 +148,7 @@ const P = [
     await chat(b); for (const t of ['hola uno', 'hola dos']) { escribe(t); document.getElementById('send-btn').click(); await z(700); } CC(); await z(400);
     window.__gid = window.bleInterface.groups.create('Familia', [b]).id; window.NEXO_openGroupChat(window.__gid); await z(700); escribe('hola grupo'); document.getElementById('send-btn').click(); await z(700); CC(); await z(500);
   }, idB);
+  await sleep(5000); // que se vayan los avisos de «ya es tu contacto»
   let donde = 'lista';
   for (const [nombre, sel, lugar, abre, cierra] of P) {
     if (SOLO.length && !SOLO.includes(nombre)) continue;

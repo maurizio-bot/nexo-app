@@ -8,7 +8,7 @@ function instala() {
 }
 
 function ayuda(SEL) {
-  const LADO = 44, MITAD = LADO / 2 - 1;
+  const LADO = 44;
   const recorta = (e) => { const c = getComputedStyle(e); return /(auto|scroll|hidden|clip)/.test(c.overflowX + c.overflowY); };
   const rueda = (e) => { for (let p = e.parentElement; p && p !== document.documentElement; p = p.parentElement) { const c = getComputedStyle(p); if (/(auto|scroll)/.test(c.overflowY) && p.scrollHeight > p.clientHeight + 1) return p; if (/(auto|scroll)/.test(c.overflowX) && p.scrollWidth > p.clientWidth + 1) return p; } return null; };
   const seVe = (e) => { for (let p = e; p && p.nodeType === 1; p = p.parentElement) { const c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden' || parseFloat(c.opacity) < 0.05 || c.pointerEvents === 'none') return false; } const r = e.getBoundingClientRect(); return r.width > 3 && r.height > 3; };
@@ -50,8 +50,9 @@ function ayuda(SEL) {
     const l = cands(raiz), mal = [], vistos = new Set();
     for (const e of l) {
       const f = [], ru = rueda(e);
-      let r = e.getBoundingClientRect();
-      if (ru && (r.top < 0 || r.bottom > innerHeight || !suyo(e, en(r.left + r.width / 2, r.top + r.height / 2)))) { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((s) => requestAnimationFrame(s)); r = e.getBoundingClientRect(); }
+      const caja = (e.tagName === 'INPUT' && e.closest('label')) || e; // una casilla se toca en todo su renglón
+      let r = caja.getBoundingClientRect();
+      if (ru && (r.top < 0 || r.bottom > innerHeight || !suyo(e, en(r.left + r.width / 2, r.top + r.height / 2)))) { e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); await new Promise((s) => requestAnimationFrame(s)); r = caja.getBoundingClientRect(); }
       const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       if (!suyo(e, en(cx, cy))) continue; // tapado por otra capa: no es de esta pantalla
       if (!accion(e)) f.push('sin acción');
@@ -61,12 +62,15 @@ function ayuda(SEL) {
       if (r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1) { if (!ru) f.push('cortado (pantalla)'); }
       const c = getComputedStyle(e); if (/hidden|clip/.test(c.overflowX) && c.textOverflow !== 'ellipsis' && e.scrollWidth > e.clientWidth + 2 && letras.test(e.textContent)) f.push('texto cortado');
       if (!ru) for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) if (recorta(p)) { const q = p.getBoundingClientRect(); if (r.left < q.left - 2 || r.right > q.right + 2 || r.top < q.top - 2 || r.bottom > q.bottom + 2) { f.push('cortado (contenedor)'); break; } }
-      // toque: a 21 px del centro, en cruz, sigue siendo suyo (la pantalla puede recortar)
+      // toque: cuánto responde de verdad a cada lado del centro (la pantalla puede recortar por el borde)
       const corto = [];
-      [[-MITAD, 0], [MITAD, 0], [0, -MITAD], [0, MITAD]].forEach((d) => { const x = cx + d[0], y = cy + d[1]; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return; if (!suyo(e, document.elementFromPoint(x, y))) corto.push(d[0] ? 'ancho' : 'alto'); });
+      [['ancho', 1, 0, innerWidth], ['alto', 0, 1, innerHeight]].forEach((d) => {
+        let n = 1; [-1, 1].forEach((s) => { for (let k = 1; k <= LADO; k++) { const x = cx + s * k * d[1], y = cy + s * k * d[2]; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { n += LADO - k; break; } if (!suyo(e, document.elementFromPoint(x, y))) break; n++; } });
+        if (n < LADO - 1) corto.push(d[0]);
+      });
       if (corto.length) f.push('toque < ' + LADO + ' (' + Math.round(r.width) + '×' + Math.round(r.height) + ', ' + Array.from(new Set(corto)).join(' y ') + ')');
       // pegado: se pisa con otro que no es suyo
-      l.forEach((o) => { if (o === e || o.contains(e) || e.contains(o)) return; const q = o.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 2 && h > 2 && suyo(o, en(q.left + q.width / 2, q.top + q.height / 2))) { if (w * h >= 0.9 * Math.min(r.width * r.height, q.width * q.height)) return; /* uno dentro del otro, a propósito (la cabecera del chat es toda «Información») */ if (e.id === 'nexo-ad-mas' || o.id === 'nexo-ad-mas') return; /* la chapita va en la esquina de la foto */ f.push('encima de ' + nombre(o)); } });
+      l.forEach((o) => { if (o === e || o.contains(e) || e.contains(o)) return; const q = o.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 2 && h > 2 && suyo(o, en(q.left + q.width / 2, q.top + q.height / 2))) { if (w * h >= 0.9 * Math.min(r.width * r.height, q.width * q.height)) return; /* uno dentro del otro, a propósito (la cabecera del chat es toda «Información») */ if (e.id === 'chat-contact-info' || o.id === 'chat-contact-info') return; if (e.id === 'nexo-ad-mas' || o.id === 'nexo-ad-mas') return; /* la chapita va en la esquina de la foto */ f.push('encima de ' + nombre(o)); } });
       if (f.length) { const k = nombre(e) + f.join(); if (!vistos.has(k)) { vistos.add(k); mal.push({ b: nombre(e), f }); } }
     }
     return { n: l.length, mal };

@@ -208,7 +208,7 @@ html.nx-sol .ble-contact-avatar[data-aro="internet"] { --aro: #007a87; }
 /* Sin botón «atrás» a la izquierda, el nombre del contacto se centra de verdad (se quita el hueco de 44px). */
 /* 3140: el nombre va a la izquierda, junto al círculo (16 de la cabecera + 52 = 14 + 42 + 12, el hueco de la lista de
    Contactos); a la derecha, el hueco de llamada + videollamada (16 + 96 = 14 + 42 + 6 + 42 + 8) */
-#chat-contact-info { padding: 4px 96px 4px 52px !important; align-items: flex-start !important; text-align: left !important; }
+#chat-contact-info { padding: 4px 100px 4px 54px !important; align-items: flex-start !important; text-align: left !important; }
 #chat-contact-name { text-align: left !important; font-size: 20px !important; font-weight: 800 !important; letter-spacing: -0.3px; color: #fff !important; }
 #chat-contact-subtitle { font-size: 12px !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 500; color: var(--nx-muted) !important; }
 /* dueño 25-11: la línea de abajo (p. ej. «6 personas: Roberto, Alex…») se corta con «…» antes de los botones; en un grupo se toca (lista) */
@@ -915,3 +915,5 @@ label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-heig
 .nx-est-who { cursor: default; } .nx-est-iav { cursor: default !important; }
 .nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
 #chat-via-ico { height: 44px; min-width: 40px; }
+.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
+#chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }
