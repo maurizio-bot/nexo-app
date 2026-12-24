@@ -44,8 +44,8 @@ class NetDatos(private val tel: Telefono) {
         fun avisaBloqueo(): Boolean = true
         /** Por qué puede estar bloqueada (ahorro de batería, reposo…), para el registro. */
         fun motivo(): String = ""
-        /** Cambió si la red se puede usar (`cortada`). */
-        fun uso() { }
+        /** Cambió si la red se puede usar (`cortada`). ms = cuánto duró el corte, al acabar. */
+        fun uso(ms: Long) { }
     }
 
     @Volatile private var corte = ""     // por qué no hay red que usar ("" = la hay)
@@ -58,18 +58,24 @@ class NetDatos(private val tel: Telefono) {
         if (corte == por) return
         val antes = corte; corte = por; if (antes.isEmpty()) corteAt = tel.ahora()
         tel.log("Internet: " + (if (por == BLOQUEADA) "Android tiene bloqueada la red para Nexbeat" else "el teléfono no tiene ninguna red") + "; los datos móviles no se piden, no servirían (${tel.motivo()})")
-        tel.uso()
+        if (antes.isEmpty()) enDatos = movilId.isNotEmpty()
+        suelta("no hay red que usar") // la radio no se queda pedida para nada
+        tel.uso(0L)
         if (antes.isEmpty()) miraCorte()
     }
     // Por si Android no avisa de la vuelta: una pregunta local por minuto, sin usar la radio ni despertar el teléfono
-    private fun miraCorte() { val g = ++giro; tel.luego(REVISA_MS) { synchronized(this) { if (g == giro && cortada()) { if (tel.activa().isNotEmpty()) libre() else miraCorte() } } } }
+    private fun miraCorte() { val g = ++giro; tel.luego(REVISA_MS) { synchronized(this) { if (g == giro && cortada()) { if (hay()) libre() else miraCorte() } } } }
     private var corteAt = 0L
+    private var enDatos = false          // al cortarse se iba por datos móviles: al soltarse, otra vez, sin esperar
+    private fun hay() = try { tel.activa().isNotEmpty() } catch (e: Throwable) { false }
     private fun libre() {
         if (!cortada()) return
         corte = ""; giro++
         tel.log("Internet: ya hay red que usar, tras ${(tel.ahora() - corteAt) / 1000} s; se abre todo otra vez")
-        tel.uso()
-        if (sirve() && !valida && !pidiendo) { if (fueValida) pide("el Wi-Fi se quedó sin internet mientras tanto") else margen(MARGEN_MS) }
+        tel.uso(tel.ahora() - corteAt)
+        if (!sirve() || pidiendo) return
+        if (!valida) { if (fueValida || enDatos) pide("el Wi-Fi está sin internet") else margen(MARGEN_MS) }
+        else if (enDatos && pide("se sigue como antes del corte")) { propia = true; revisaLuego() }
     }
 
     private var red = ""; private var tipo = ""; private var vpn = false; private var valida = false
@@ -86,8 +92,8 @@ class NetDatos(private val tel: Telefono) {
         val nueva = id != red
         val antes = this.valida
         red = id; this.tipo = tipo; this.vpn = vpn; this.valida = valida
-        if (nueva) { fueValida = false; espera = REVISA_MS; turno++ }
-        if (cortada() && id.isNotEmpty() && tel.activa().isNotEmpty()) libre()
+        if (nueva) { fueValida = false; espera = REVISA_MS; turno++; enDatos = false }
+        if (cortada() && id.isNotEmpty() && hay()) libre()
         if (!sirve()) { suelta("la red por defecto ya no es ese Wi-Fi"); return }
         if (valida) {
             fueValida = true
@@ -125,7 +131,11 @@ class NetDatos(private val tel: Telefono) {
             val ok = if (falta.isNotEmpty()) false else try { tel.responde() } catch (e: Throwable) { true } // sin poder comprobar, lo que diga Android
             synchronized(this) {
                 mirando = false; miradoAt = tel.ahora()
-                if (id == red && sirve()) { if (falta == SIN_RED || falta == BLOQUEADA) corta(falta); f(if (cortada()) null else ok) }
+                if (id == red && sirve()) {
+                    val sin = falta == SIN_RED || falta == BLOQUEADA; val vuelta = sin && hay() // volvió mientras se miraba
+                    if (sin && !vuelta) corta(falta)
+                    f(if (vuelta || cortada()) null else ok)
+                }
             }
         }
     }

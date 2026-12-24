@@ -181,8 +181,9 @@ object NetBgHome {
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
     private val apuntando = Any()
-    private fun apunta(ctx: Context, bg: NetBg, caps: NetworkCapabilities?) {
-        synchronized(apuntando) { // de dos hilos: gana lo de ahora
+    private fun apunta(ctx: Context, bg: NetBg, lee: () -> NetworkCapabilities?) {
+        synchronized(apuntando) { // de dos hilos, gana lo de ahora: la red se lee aquí dentro
+            val caps = lee()
             val datos = NetDatosHome.activo() // F-86: Wi-Fi sin internet y lo de internet por datos móviles
             val t = if (NetDatosHome.cortada()) "none" else if (datos) "cell" else netType(caps) // F-146: bloqueada para la app = sin red
             salida.nota(t, datos || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
@@ -203,32 +204,32 @@ object NetBgHome {
     internal fun redDatos(ctx: Context) {
         val bg = shared ?: return
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        apunta(ctx, bg, cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
+        apunta(ctx, bg) { cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }
         bg.reabre()
     }
     /** F-146: Android bloqueó la red para la app, o la soltó: al soltarla, los relés se reabren ya (setNet) y sale lo pendiente. */
-    internal fun redUso(ctx: Context) {
+    internal fun redUso(ctx: Context, ms: Long) {
         val bg = shared ?: return
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
-        apunta(ctx, bg, caps)
+        var caps: NetworkCapabilities? = null
+        apunta(ctx, bg) { caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }; caps }
+        if (!NetDatosHome.cortada()) NetBgVida.trasCorte(bg, ms)
         if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) bg.outboxKick("la red vuelve a estar libre")
     }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {
             val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-            val n = cm.activeNetwork
-            apunta(ctx, bg, if (n == null) null else cm.getNetworkCapabilities(n))
+            apunta(ctx, bg) { cm.activeNetwork?.let { cm.getNetworkCapabilities(it) } }
             NetDatosHome.vigila(ctx)
             if (netCb != null) return
             val cb = object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    apunta(ctx, bg, caps)
+                    apunta(ctx, bg) { caps }
                     // F6 r1: internet de verdad (validado por Android), no solo «conectado»: lo pendiente sale ya, con la app cerrada
                     if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) bg.outboxKick("internet validado")
                 }
                 // Al cambiar de red Android puede dar por perdida la vieja DESPUÉS de dar la nueva: «sin red» solo si de verdad no hay
-                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(ctx, bg, null) } catch (e: Exception) { } }
+                override fun onLost(network: Network) { try { if (cm.activeNetwork == null) apunta(ctx, bg) { null } } catch (e: Exception) { } }
             }
             cm.registerDefaultNetworkCallback(cb)
             netCb = cb

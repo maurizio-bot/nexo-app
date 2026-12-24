@@ -26,4 +26,10 @@ object NetBgVida {
         bg.rehace(muertos)
         return muertos.isNotEmpty()
     }
+
+    /** F-146: la red estuvo ms sin poder usarse, y Android no siempre cierra lo abierto: a lo que calló desde entonces se le pregunta, y lo que no conteste se rehace. */
+    fun trasCorte(bg: NetBg, ms: Long) {
+        if (ms <= 0 || !bg.running) return
+        Thread({ try { if (bg.callados(ms, System.currentTimeMillis()).isNotEmpty()) repasa(bg, ms, 2_000L) } catch (e: Throwable) { } }, "nexo-trascorte").apply { isDaemon = true }.start()
+    }
 }

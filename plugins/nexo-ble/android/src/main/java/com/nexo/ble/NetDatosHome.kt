@@ -103,7 +103,7 @@ object NetDatosHome {
             return "ahorro de batería ${si { pm.isPowerSaveMode }}, reposo ${si { pm.isDeviceIdleMode }}, batería sin restricciones ${si { pm.isIgnoringBatteryOptimizations(app.packageName) }}, ahorro de datos ${si { cm.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED }}, restringida " +
                 si { android.os.Build.VERSION.SDK_INT >= 28 && (app.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isBackgroundRestricted }
         }
-        override fun uso() = enOrden.execute { try { NetBgHome.redUso(app) } catch (e: Throwable) { } }
+        override fun uso(ms: Long) = enOrden.execute { try { NetBgHome.redUso(app, ms) } catch (e: Throwable) { } }
         override fun cambio(datos: Boolean) = enOrden.execute { try {
             NetBgHome.redDatos(app)
             val on = activo() // lo de ahora: dos cambios seguidos pueden llegar cruzados
