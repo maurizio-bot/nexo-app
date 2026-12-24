@@ -35,62 +35,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 ### APK de junta-s14 (24-12-2026)
 
 <es-419>
+- Cuando te escriben, un pulpito teclea junto al nombre; debajo, «en línea» o la última vez. Se apaga en Ajustes.
+- Desliza desde el borde izquierdo para regresar, en casi todas las pantallas.
 - Látigo: un tentáculo sacude la conversación del otro. Está en la barra de escribir; se puede apagar en cada chat.
-- Dos juegos en vivo para jugar con un contacto: tenis y un laberinto bajo el mar.
-- Reto de hoy en Tetris: las mismas piezas para todos.
-- Récords en los juegos: las mejores marcas tuyas y de tus contactos.
+- Juegos nuevos: tenis y un laberinto en vivo con un contacto, y el reto de hoy en Tetris. Clasificación con tus contactos.
 </es-419>
 <it-IT>
-- Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si può disattivare in ogni chat.
-- Due giochi dal vivo con un contatto: tennis e un labirinto sotto il mare.
-- Sfida di oggi in Tetris: gli stessi pezzi per tutti.
-- Record nei giochi: i migliori punteggi tuoi e dei tuoi contatti.
+- Quando ti scrivono, un polipetto digita accanto al nome; sotto, «è online» o l'ultima volta. Si spegne in Impostazioni.
+- Scorri dal bordo sinistro per tornare indietro, in quasi tutte le schermate.
+- Frusta: un tentacolo scuote la conversazione dell'altro. È nella barra di scrittura; si disattiva in ogni chat.
+- Nuovi giochi: tennis e un labirinto dal vivo con un contatto, e la sfida di oggi in Tetris. Classifica con i tuoi contatti.
 </it-IT>
 <en-US>
+- When someone writes to you, a little octopus types next to the name; below it, “online” or last seen. Turn it off in Settings.
+- Swipe from the left edge to go back, on almost every screen.
 - Whip: a tentacle shakes the other person's chat. It's in the typing bar; can be turned off in each chat.
-- Two live games to play with a contact: tennis and an undersea maze.
-- Today's challenge in Tetris: the same pieces for everyone.
-- Game records: your best scores and your contacts'.
+- New games: live tennis and a maze with a contact, and today's Tetris challenge. Rankings with your contacts.
 </en-US>
 <pt-BR>
+- Quando escrevem para você, um polvinho digita ao lado do nome; embaixo, «on-line» ou a última vez. Desligue em Ajustes.
+- Deslize da borda esquerda para voltar, em quase todas as telas.
 - Chicote: um tentáculo sacode a conversa da outra pessoa. Fica na barra de escrever; dá para desligar em cada conversa.
-- Dois jogos ao vivo com um contato: tênis e um labirinto no fundo do mar.
-- Desafio de hoje no Tetris: as mesmas peças para todos.
-- Recordes nos jogos: suas melhores marcas e as dos seus contatos.
+- Jogos novos: tênis e um labirinto ao vivo com um contato, e o desafio de hoje no Tetris. Classificação com seus contatos.
 </pt-BR>
 <fr-FR>
+- Quand on vous écrit, un petit poulpe tape à côté du nom ; dessous, « en ligne » ou la dernière fois. Désactivable dans Réglages.
+- Glissez depuis le bord gauche pour revenir, sur presque tous les écrans.
 - Fouet : un tentacule secoue la discussion de l'autre. Dans la barre de saisie ; désactivable par discussion.
-- Deux jeux en direct avec un contact : tennis et un labyrinthe sous la mer.
-- Défi du jour dans Tetris : les mêmes pièces pour tous.
-- Records des jeux : vos meilleurs scores et ceux de vos contacts.
-</fr-FR>
-
-### APK de junta-b14 (D-10, D-15 y F-92; 24-12-2026)
-
-<es-419>
-- En los chats de dos, cuando te escriben, un pulpito teclea junto al nombre. Debajo ves «en línea» o la última vez.
-- Se apaga en Ajustes, y entonces no lo ve ninguno de los dos.
-- Desliza el dedo desde el borde izquierdo para regresar, ahora en casi todas las pantallas.
-</es-419>
-<it-IT>
-- Nelle chat a due, quando ti scrivono, un polipetto digita accanto al nome. Sotto vedi «è online» o l'ultima volta.
-- Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
-- Scorri il dito dal bordo sinistro per tornare indietro, ora in quasi tutte le schermate.
-</it-IT>
-<en-US>
-- In one-to-one chats, a little octopus types next to the name while someone writes to you. Below it you see “online” or last seen.
-- Turn it off in Settings and neither of you sees it.
-- Swipe from the left edge to go back, now on almost every screen.
-</en-US>
-<pt-BR>
-- Nas conversas a dois, quando escrevem para você, um polvinho digita ao lado do nome. Embaixo você vê «on-line» ou a última vez.
-- Desligue em Ajustes e nenhum dos dois vê.
-- Deslize o dedo a partir da borda esquerda para voltar, agora em quase todas as telas.
-</pt-BR>
-<fr-FR>
-- Dans les chats à deux, un petit poulpe tape à côté du nom quand on vous écrit. Dessous, « en ligne » ou la dernière fois.
-- Désactivez-le dans Réglages : aucun des deux ne le voit.
-- Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
+- Nouveaux jeux : tennis et labyrinthe en direct avec un contact, défi du jour dans Tetris. Classement avec vos contacts.
 </fr-FR>
 
 ### APK 3818 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
