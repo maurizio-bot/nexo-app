@@ -251,3 +251,10 @@ body.nx-notas .attach-menu-item[data-type="programar"] { display: none !importan
 .nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
 .nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
+
+/* D-18: captura larga: se enseña entera y se desliza para verla */
+.nx-capl { position: fixed; inset: 0; z-index: 2147483646; }
+.nx-capl-body { display: flex; justify-content: center; align-items: flex-start; padding: 4px 0 12px; }
+.nx-capl-img { display: block; width: min(100%, 420px); height: auto; border-radius: 14px; border: 1px solid var(--nx-line); }
+.nx-capl-pie { display: flex; gap: 10px; padding-top: 12px; }
+.nx-capl-pie .nx-btn { flex: 1 1 0; min-width: 0; margin: 0; padding-left: 8px; padding-right: 8px; }

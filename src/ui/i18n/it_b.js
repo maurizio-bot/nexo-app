@@ -938,4 +938,11 @@ export default {
   // D-3
   kb_priv: "Tastiera privata",
   kb_priv_sub: "Chiede alla tua tastiera di non imparare da ciò che scrivi in Nexbeat. Ogni tastiera decide se rispettarlo.",
+  // D-18
+  capl_title: "Schermata lunga",
+  capl_hint: "Seleziona il primo e l'ultimo messaggio. Verrà incluso tutto quello che c'è in mezzo.",
+  capl_empty: "Non ci sono ancora messaggi in questa chat",
+  capl_long: "È troppo lungo per una sola immagine. Scegli un tratto più breve.",
+  capl_fail: "Impossibile creare la schermata",
+  capl_share_fail: "Impossibile condividere l'immagine",
 };

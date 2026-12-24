@@ -938,4 +938,11 @@ export default {
   // D-3
   kb_priv: "Clavier privé",
   kb_priv_sub: "Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans Nexbeat. Chaque clavier décide s'il le respecte.",
+  // D-18
+  capl_title: "Capture longue",
+  capl_hint: "Sélectionne le premier et le dernier message. Tout ce qui se trouve entre les deux est inclus.",
+  capl_empty: "Il n'y a pas encore de messages dans cette discussion",
+  capl_long: "C'est trop long pour une seule image. Choisis un passage plus court.",
+  capl_fail: "Impossible de faire la capture",
+  capl_share_fail: "Impossible de partager l'image",
 };

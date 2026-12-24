@@ -11,6 +11,7 @@ import { openSheet } from './chat_sheet.js';
 import { isMuted, mutedLabel, muteMenuLabel, openMuteSheet, paintHeaderMute } from './chat_mute.js';
 import { openStarredSheet } from './chat_star.js';
 import { openChatSearch } from './search_ui.js';
+import { capturaPuede } from './captura_larga.js'; import { startCaptura } from './msg_select.js'; // D-18
 import { blockMenuLabel, openBlockSheet, paintBlockedBar } from './bloqueo_ui.js';
 import { paintSinMiBar } from './sin_mi.js'; // F-90
 import { ccOn } from './concierto.js';
@@ -25,13 +26,15 @@ export function chatOptionItems(cid, name) {
   if (!cid) return [];
   name = name || _name();
   var busca = { label: t('misc_search_in_chat', 'Buscar en el chat'), cls: 'chat-search', fn: function() { openChatSearch(); } }, dest = { label: t('star_title', 'Mensajes destacados'), cls: 'chat-starred', fn: function() { openStarredSheet(cid); } };
-  if (esNotas(cid)) return [busca, dest]; // D-2: aquí no hay a quién silenciar ni bloquear
+  var capl = capturaPuede() ? [{ label: t('capl_title', 'Captura larga'), cls: 'chat-capl', fn: function() { startCaptura(cid); } }] : []; // D-18
+  if (esNotas(cid)) return [busca, dest].concat(capl); // D-2: aquí no hay a quién silenciar ni bloquear
   var muted = isMuted(cid);
   // Modo concierto (dueño 25-11, docs/MODO_CONCIERTO.md): buscarse entre la gente solo dentro de un grupo con el modo encendido
   var bg = window.bleInterface && window.bleInterface.groups, grp = bg && bg.isGroup && bg.isGroup(cid) ? bg.get(cid) : null;
   var find = grp && ccOn(cid) ? [{ label: t('cc_all', '¿Dónde están todos?'), cls: 'chat-find', fn: function() { openCcAll(cid); } }] : [];
   return find.concat([
-    busca, dest,
+    busca, dest
+  ], capl, [
     { label: t('dsp_title', 'Mensajes temporales'), sub: disappearOf(cid) ? disappearLabel(disappearOf(cid).ttl) : '', cls: 'chat-disappear', fn: function() { setTimeout(function() { openDisappearSheet(cid, openSheet); }, 0); } }, // 3360
     { label: muteMenuLabel(cid), sub: muted ? mutedLabel(cid) : '', cls: muted ? 'chat-unmute' : 'chat-mute', fn: function() { openMuteSheet(cid); } }
   ].concat(/^nx[0-9a-z]{8}$/.test(cid) ? [{ label: blockMenuLabel(cid), cls: 'chat-block', danger: true, fn: function() { openBlockSheet(cid, name); } }] : [])); // bloqueo (24-11): solo de un contacto

@@ -938,4 +938,11 @@ export default {
   // D-3
   kb_priv: "Gizli klavye",
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
+  // D-18
+  capl_title: "Uzun ekran görüntüsü",
+  capl_hint: "İlk ve son mesajı işaretle. Aradaki her şey dahil edilir.",
+  capl_empty: "Bu sohbette henüz mesaj yok",
+  capl_long: "Tek bir görsel için çok uzun. Daha kısa bir bölüm seç.",
+  capl_fail: "Ekran görüntüsü alınamadı",
+  capl_share_fail: "Görsel paylaşılamadı",
 };
