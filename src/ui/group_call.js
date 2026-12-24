@@ -570,7 +570,7 @@ export class GroupCall {
     var ad = new TextEncoder().encode(g.gid + '|' + me + '|' + (kind || '') + seq);
     // S1 / E-1: con la llave del TRAMO en cuanto el par dice ('lk' en su 'c') que la tiene, o ya me llegó algo suyo con ella (pegajoso);
     // la común solo con versiones sin llave por tramo
-    var kp = self._tramo(l.nx).then(function(x) { self._lkSigCheck(l); if (x.v2 && !x.k) throw new Error('tramo sin llave'); return (x.v2 || l.peerLk || l.lkOk || l.lkStrict) ? x.k : null; });
+    var kp = self._tramo(l.nx).then(function(x) { self._lkSigCheck(l); return (x.v2 || l.peerLk || l.lkOk || l.lkStrict) ? x.k : null; });
     var usedLk = false;
     kp.then(function(lk) { usedLk = !!lk; return crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: ad }, lk || g.cryptoKey, bytes); }).then(function(ct) {
       var out = new Uint8Array(12 + ct.byteLength); out.set(iv, 0); out.set(new Uint8Array(ct), 12);
@@ -614,7 +614,7 @@ export class GroupCall {
     // S1 / E-1: primero la llave del tramo (autenticado: solo X o Y). La común solo si el par nunca mostró la suya («débil»: sin verificar,
     // no mueve época ni máximo; versión sin llave por tramo o los primeros segundos)
     this._tramo(leg.nx).then(function(x) {
-      var lk = x.k; if (x.v2) return lk ? dec(lk).then(function(pt) { return [pt, false]; }) : Promise.reject(new Error('tramo sin llave')); // SEG-PQ2: ni la común ni la de antes
+      var lk = x.k; if (x.v2) return dec(lk).then(function(pt) { return [pt, false]; }); // SEG-PQ2: ni la común ni la de antes
       self._lkSigCheck(leg); // S1b: si su señal trajo la huella de NUESTRA llave, desde la primera trama nada con la común
       var tryCommon = function() { if (leg.lkOk || leg.lkStrict) return Promise.reject(new Error('común tras llave del tramo')); return dec(g.cryptoKey).catch(function(e) { var pk = self._prevKeyFor(leg.nx); if (pk) return dec(pk); throw e; }).then(function(pt) { return [pt, true]; }); };
       var noCommon = function() { return Promise.reject(new Error('p2p-lk')); };
@@ -761,7 +761,7 @@ export class GroupCall {
     }
     if (!g || g.gid !== o.gid) {
       // 3216 («Unir»): los otros dos entran solos casi a la vez y el «abrir tramo» de uno puede llegarle al otro antes que su invitación
-      if (o.op === 'offer' && !g && !self._dead.has(o.gid)) { self._park(nx, o.gid); return; }
+      if (o.op === 'offer' && !g && !self._dead.has(o.gid)) { self._park(nx, o.gid, o); return; }
       if (o.op !== 'leave' && o.op !== 'end') self._signal(nx, 'leave', { gid: o.gid });
       return;
     }
@@ -777,7 +777,7 @@ export class GroupCall {
     if (g.dir === 'out' && g.state === 'calling' && o.op === 'accept') { clearTimeout(self._ringTimer); self._set({ state: 'active' }); self._begin(); }
     // 3106 (lo destapó #221): un compañero que ya contestó me abre el tramo mientras a mí todavía me suena; antes se perdía y, si yo
     // tenía el NEXO ID mayor, al contestar esperaba un «offer» que ya no iba a llegar: los dos no se oían. Se guarda y se contesta al entrar.
-    if (o.op === 'offer' && g.dir === 'in' && g.state === 'ringing' && g.roster.has(nx)) { (g.earlyOffers = g.earlyOffers || new Set()).add(nx); return; }
+    if (o.op === 'offer' && g.dir === 'in' && g.state === 'ringing' && g.roster.has(nx)) { (g.earlyOffers = g.earlyOffers || new Set()).add(nx); self._lkSigIn(nx, o); return; }
     if (g.cancelled && g.cancelled.has(nx) && (o.op === 'offer' || o.op === 'accept')) { self._signal(nx, 'leave', {}); return; } // #224: le cancelé la invitación
     if (g.state !== 'active') return; // offer/accept solo cuando ya estoy en la llamada
     if (o.op === 'hold' || o.op === 'unhold') { // #222: el otro puso la llamada de grupo en espera (está en otra)
@@ -826,17 +826,18 @@ export class GroupCall {
 
   // 3216: «abrir tramo» de una llamada de grupo cuya invitación aún no me llegó: se guarda GPARK_MS; si llega, se contesta al entrar
   // (como los de 3106); si no, «me voy» (lo de siempre)
-  _park(nx, gid) {
+  _park(nx, gid, o) {
     var self = this, p = self._parked = self._parked || new Map(), k = gid + '|' + nx;
     if (p.has(k)) return;
-    p.set(k, setTimeout(function() { p.delete(k); if (!self.gc || self.gc.gid !== gid) self._signal(nx, 'leave', { gid: gid }); }, GPARK_MS));
+    (self._parkO = self._parkO || {})[k] = o; // SEG-PQ2: lo que traía (su parte de la llave del tramo)
+    p.set(k, setTimeout(function() { p.delete(k); delete self._parkO[k]; if (!self.gc || self.gc.gid !== gid) self._signal(nx, 'leave', { gid: gid }); }, GPARK_MS));
   }
   _unpark(gid) {
-    var g = this.gc, p = this._parked; if (!g || !p) return;
+    var self = this, g = self.gc, p = self._parked; if (!g || !p) return;
     p.forEach(function(tm, k) {
       var i = k.lastIndexOf('|'); if (k.slice(0, i) !== gid) return;
-      clearTimeout(tm); p.delete(k);
-      var px = k.slice(i + 1); if (g.roster.has(px)) (g.earlyOffers = g.earlyOffers || new Set()).add(px);
+      clearTimeout(tm); p.delete(k); var o = self._parkO[k]; delete self._parkO[k];
+      var px = k.slice(i + 1); if (g.roster.has(px)) { (g.earlyOffers = g.earlyOffers || new Set()).add(px); self._lkSigIn(px, o); }
     });
   }
 
@@ -932,7 +933,7 @@ export class GroupCall {
     var g = this.gc; if (!g) return;
     var l = g.legs.get(nx); if (l) l.state = 'gone';
     this._p2pClose(nx); // F12: su conexión directa se cierra con el tramo
-    try { var mk0 = this._mk && this._mk(); if (mk0) { ['lkeys', 'lkr', 'lkf'].forEach(function(k) { if (mk0[k]) delete mk0[k][nx]; }); } } catch (eK) {} // F12 (CONF k2): su llave de tramo se borra
+    try { var mk0 = this._mk && this._mk(); if (mk0) { ['lkeys', 'lkr', 'lkf'].forEach(function(k) { if (mk0[k]) delete mk0[k][nx]; }); } this._lsOlvida(nx); } catch (eK) {} // F12 (CONF k2): su llave de tramo se borra
     (g.salio = g.salio || {})[nx] = g.keyEp || 0; // S6 r2: salió en esta época (ver _salioConPrev)
     g.roster.delete(nx);
     this._vForget(nx); // CAMBIOS 07:10 punto 3: su nº se olvida (al volver trae época nueva; lo de antes no entra)

@@ -4,6 +4,7 @@
 //  R1 con las identidades de todos y lo grabado del aire no se abre nada       R2 todos se oyen
 //  R3 uno con versión anterior: se oyen todos, y los que sí la tienen siguen protegidos entre ellos
 //  R4 un paquete con la llave de antes, de quien ya usa la nueva: fuera         R5 quien sale y vuelve se oye otra vez, con secreto nuevo
+//  R7 uno contesta mientras al otro aún le suena (su oferta llega sonando)      R8 la oferta llega antes que la invitación
 //  R6 el secreto no sale nunca por el aire, solo en la señal
 // Teléfonos simulados: los de gcp2p.js. Uso: node gctramo2.js
 // (sin 'use strict': el eval de abajo deja aquí los teléfonos de gcp2p.js)
@@ -19,6 +20,16 @@ async function llaveVieja(gid, x, y) {
   const k = await crypto.subtle.importKey('raw', dh, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const b = await crypto.subtle.sign('HMAC', k, new TextEncoder().encode('NEXO-GCALL-LEG-v1|' + gid + '|' + [x, y].sort().join('|')));
   return crypto.subtle.importKey('raw', b, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
+}
+// Llama A; B contesta ya y C a los 400 ms (tarde: además, a C la invitación le llega con ese retraso)
+async function escalonada(names, tarde) {
+  const { createGroupCall } = await import('../../src/ui/group_call.js'); N++; const Q = {};
+  for (const s of names) {
+    const nx = 'nx' + s.toLowerCase() + '0' + N + '00000', kp = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']); KEYS[nx] = { kp, pub: b64(new Uint8Array(await crypto.subtle.exportKey('raw', kp.publicKey))) }; IDOK[nx] = true;
+    const rec = { played: [] }, ble = makeBle(nx), envia = ble.sendChatMessage; if (s === 'A' && tarde) ble.sendChatMessage = (to, j) => { if (/"op":"invite"/.test(j) && /^nxc/.test(to)) { setTimeout(() => envia(to, j), tarde); return Promise.resolve(); } return envia(to, j); };
+    const inst = createGroupCall(ble, makeHub(rec)); inst.p2pFactory = (o) => fakeP2P(nx, o); registry[nx] = inst; Q[s] = { nx, inst, rec, ctr: 0, idx: names.indexOf(s) };
+  }
+  enLan(Q); await Q.A.inst.start([Q.B.nx, Q.C.nx]); await sleep(80); Q.B.inst.accept(); await sleep(tarde + 400); Q.C.inst.accept(); await sleep(300); return Q;
 }
 const aad = (gid, de, p) => new TextEncoder().encode(gid + '|' + de + '|' + (p.k || '') + p.s);
 async function ladron(gid) { // { 'x>y': [paquetes, abiertos] }
@@ -49,11 +60,18 @@ const oyen = (P, l) => { const mal = []; l.forEach((a) => l.forEach((b) => { if 
   r.R5_mal = oyen(P, N3); l = await ladron(gid); r.R5_ok = !r.R5_mal.length && SECRETOS.size > s0 && Object.values(l).every(([, ab]) => ab === 0);
   const aire = AIRE.map((x) => x.json).join('\n'); r.R6_ok = SECRETOS.size >= 6 && !Array.from(SECRETOS).some((s) => aire.includes(s));
   hangAll(P); await sleep(200);
+  // R7 / R8: B contesta y abre el tramo con C cuando a C todavía le suena, o antes de que le llegue la invitación. Lo directo B↔C, sin puentes
+  for (const [r0, tarde] of [['R7', 0], ['R8', 500]]) {
+    AIRE.length = 0; P = await escalonada(N3, tarde);
+    clear(P); await speak(P, N3, 1200); await sleep(200); l = await ladron(P.A.inst.gc.gid);
+    r[r0] = ['B>C', 'C>B'].map((x) => { const [a, b] = x.split('>'); return P[b].inst.gc.legs.get(P[a].nx).lastRx > Date.now() - 1500 && heard(P, b, a).length > 8; }); r[r0 + '_ok'] = r[r0].every(Boolean) && viaOf(P, 'C', 'B') !== 'relay' && Object.values(l).every(([, ab]) => ab === 0);
+    hangAll(P); await sleep(200);
+  }
   // R3
   AIRE.length = 0; P = await call(N3, [], { pre: (Q) => { enLan(Q); VIEJO.add(Q.B.nx); } }); gid = P.A.inst.gc.gid; await sleep(400);
   clear(P); await speak(P, N3, 1500); await sleep(200); l = await ladron(gid);
   r.R3_mal = oyen(P, N3); r.R3_AC = [l[P.A.nx + '>' + P.C.nx], l[P.C.nx + '>' + P.A.nx]]; r.R3_ok = !r.R3_mal.length && r.R3_AC.every((c) => c && c[0] > 5 && c[1] === 0);
   hangAll(P);
-  r.resultado = ['R1_ok', 'R2_ok', 'R3_ok', 'R4_ok', 'R5_ok', 'R6_ok'].every((k) => r[k]) ? 'OK' : 'FALLO';
+  r.resultado = ['R1_ok', 'R2_ok', 'R3_ok', 'R4_ok', 'R5_ok', 'R6_ok', 'R7_ok', 'R8_ok'].every((k) => r[k]) ? 'OK' : 'FALLO';
   console.log('GCTRAMO2 ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('GCTRAMO2 FALLO ' + (e && e.stack)); process.exit(1); });
