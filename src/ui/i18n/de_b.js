@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Dein WLAN ist aus. Schalte es ein, um sie schneller zu bekommen; kein Internet nötig.",
   wt_pide_aviso: "Möchte dir eine Datei senden. Schalte dein WLAN ein, um sie schneller zu bekommen.",
   wt_cerrar: "Schließen",
+  mn_lista: "Jemanden erwähnen", // D-1: menciones con @ en grupos
+  mn_avisar: "Benachrichtigen, wenn ich erwähnt werde, auch wenn die Gruppe stumm ist",
+  mute_note_grp: "Kein Ton und kein Hinweis bei Nachrichten, außer du wirst erwähnt. Anrufe klingeln weiterhin.",
 };

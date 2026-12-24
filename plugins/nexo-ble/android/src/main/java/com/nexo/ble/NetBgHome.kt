@@ -279,7 +279,7 @@ object NetBgHome {
             NetBgSaved.Notice.OLD -> log(ctx, "sobre de $nx (msgId $msgId): ese mensaje ya estaba en el teléfono (reenvío): sin aviso").also {
                 if (paquete.isNotEmpty()) AvisoLector.largo(ctx, nx, msgId, group, true) { paquete } } // D-8b: su aviso pudo salir con un trozo por otro camino
             NetBgSaved.Notice.OPEN_CHAT -> log(ctx, "sobre de $nx (msgId $msgId): su chat está abierto (parpadeo a segundo plano): sin aviso")
-            NetBgSaved.Notice.MUTED -> log(ctx, "sobre de $nx (msgId $msgId): chat silenciado: sin aviso")
+            NetBgSaved.Notice.MUTED -> { log(ctx, "sobre de $nx (msgId $msgId): chat silenciado: sin aviso"); AvisoLector.mencion(ctx, nx, msgId, group) { paquete } } // D-1
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")

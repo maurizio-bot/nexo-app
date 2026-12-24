@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "你的 Wi-Fi 已关闭。打开后接收更快，无需互联网。",
   wt_pide_aviso: "想给你发送文件。打开 Wi-Fi 可更快接收。",
   wt_cerrar: "关闭",
+  mn_lista: "提及某人", // D-1: menciones con @ en grupos
+  mn_avisar: "即使群聊已静音，有人提及我时也通知我",
+  mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",
 };

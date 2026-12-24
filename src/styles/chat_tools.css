@@ -225,3 +225,12 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nx-wifi-card .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
 #nx-wifi-card .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #nx-wifi-card .si:disabled { opacity: 0.55; cursor: default; }
+/* D-1: menciones con @ en grupos (menciones.js): el nombre en la burbuja y la lista de miembros encima de la caja de escribir */
+.nx-mn { font-weight: 600; color: var(--nx-cyan, #00c8ff); overflow-wrap: anywhere; }
+.message.own .nx-mn { color: #fff; }
+.nx-mn[role="button"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nx-mn-yo { padding: 0 5px; border-radius: 6px; background: rgba(0, 200, 255, 0.2); }
+#nx-mn-lista { position: absolute; left: 10px; right: 10px; bottom: 100%; margin: 0 0 4px; z-index: 3; max-height: min(40vh, 260px); overflow-y: auto; box-sizing: border-box;
+  padding: 4px; border: 1px solid var(--nx-line); border-radius: 16px; background: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.08)), var(--nx-bg, #000); }
+#nx-mn-lista .nx-mn-item { width: 100%; min-height: 48px; padding: 6px 10px; border: none; background: transparent; color: var(--nx-text); font-size: 15px; text-align: start; }
+#nx-mn-lista .nx-mn-item:active { background: var(--nx-surface); }

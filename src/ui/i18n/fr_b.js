@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Votre Wi-Fi est désactivé. Activez-le pour le recevoir plus vite ; pas besoin d'internet.",
   wt_pide_aviso: "Veut vous envoyer un fichier. Activez votre Wi-Fi pour le recevoir plus vite.",
   wt_cerrar: "Fermer",
+  mn_lista: "Mentionner quelqu'un", // D-1: menciones con @ en grupos
+  mn_avisar: "M'avertir si on me mentionne, même si le groupe est en sourdine",
+  mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
 };

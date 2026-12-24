@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Seu Wi-Fi está desligado. Ligue-o para receber mais rápido; não precisa de internet.",
   wt_pide_aviso: "Quer enviar um arquivo para você. Ligue o Wi-Fi para receber mais rápido.",
   wt_cerrar: "Fechar",
+  mn_lista: "Mencionar alguém", // D-1: menciones con @ en grupos
+  mn_avisar: "Avisar se me mencionarem, mesmo com o grupo silenciado",
+  mute_note_grp: "Não vai tocar nem avisar das mensagens, exceto se mencionarem você. As chamadas tocam.",
 };

@@ -628,6 +628,7 @@ internal fun NexoBlePlugin.setMutedChatsImpl(call: PluginCall) {
         val b = if (call.data.has("blocked")) MutedChats.blockedFromApp(call.getArray("blocked")) else MutedChats.blocked()
         if (call.data.has("removed")) MutedChats.setRemoved(MutedChats.blockedFromApp(call.getArray("removed")), MutedChats.blockedFromApp(call.getArray("removedGrp"))) // F-90
         if (call.data.has("comun")) MutedChats.setComun(MutedChats.comunFromApp(call.getArray("comun"))) // SEG-R 10
+        if (call.data.has("sinMn")) MutedChats.setSinMn(MutedChats.gruposFromApp(call.getArray("sinMn"))) // D-1
         if (call.data.has("sinSello")) MutedChats.sinSello = call.getBoolean("sinSello", true) != false
         if (call.data.has("blockedPast")) MutedChats.setPast(MutedChats.pastFromApp(call.getArray("blockedPast")))
         if (call.data.has("evid")) MutedChats.setEvid(MutedChats.blockedFromApp(call.getArray("evid"))) // F-91

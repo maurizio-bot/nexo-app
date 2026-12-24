@@ -44,6 +44,11 @@ object MutedChats {
     @Volatile private var comunMap: Map<String, Set<String>> = emptyMap()
     fun setComun(c: Map<String, Set<String>>) { comunMap = HashMap(c) }
     fun comun(): Map<String, Set<String>> = comunMap
+    // D-1: grupos en los que una mención NO avisa mientras están silenciados (apagado en sus ajustes, o invitación sin aceptar)
+    @Volatile private var sinMnSet: Set<String> = emptySet()
+    fun setSinMn(g: Set<String>) { sinMnSet = HashSet(g) }
+    /** ¿Un mensaje de este grupo silenciado avisa si me menciona? De alguien bloqueado, nunca. */
+    fun avisaMencion(from: String, grupo: String): Boolean = grupo.isNotEmpty() && !sinMnSet.contains(grupo.lowercase()) && !isBlocked(from)
     @Volatile private var past: Map<String, LongArray> = emptyMap()
     /** ¿Ya se sabe la lista en este proceso? (la dio la app o se leyó de lo guardado) */
     @Volatile var loaded = false
@@ -77,7 +82,7 @@ object MutedChats {
     private fun pastJson() = JSONArray(past.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("p", JSONArray(it.value.toList())) })
     fun setRemoved(r: Set<String>, g: Set<String>) { removedSet = HashSet(r); removedGrpSet = HashSet(g) }
     /** La cuenta se borró del teléfono (NetBgHome.forget): se olvida. */
-    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinSello = true; loaded = false }
+    fun clear() { map = emptyMap(); blockedSet = emptySet(); setRemoved(emptySet(), emptySet()); past = emptyMap(); evidSet = emptySet(); comunMap = emptyMap(); sinMnSet = emptySet(); sinSello = true; loaded = false }
 
     /** ¿Contacto bloqueado? (NEXO ID) */
     fun isBlocked(nx: String): Boolean = nx.isNotEmpty() && blockedSet.contains(nx.lowercase())
@@ -106,6 +111,8 @@ object MutedChats {
         }
         return m
     }
+    fun gruposFromApp(arr: JSONArray?): Set<String> = if (arr == null) emptySet() else (0 until arr.length()).map { arr.optString(it).lowercase() }.filter { GR.matches(it) }.take(MAX).toSet()
+    private fun sinMnFrom(text: String?): Set<String> = try { if (text == null || SafeJson.reject(text)) emptySet() else gruposFromApp(JSONObject(text).optJSONArray("sinMn")) } catch (e: Exception) { emptySet() }
     private fun comunJson() = JSONArray(comunMap.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("g", JSONArray(it.value.sorted())) })
     private fun comunFrom(text: String?): Map<String, Set<String>> = try {
         if (text == null || SafeJson.reject(text)) emptyMap() else comunFromApp(JSONObject(text).optJSONArray("comun"))
@@ -161,7 +168,7 @@ object MutedChats {
 
     fun json(m: Map<String, Long>, b: Set<String> = emptySet(), r: Set<String> = emptySet(), g: Set<String> = emptySet()): String = JSONObject().put("v", 1)
         .put("chats", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("id", it.key).put("until", it.value) }))
-        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("sinSello", if (sinSello) 1 else 0).put("evid", JSONArray(evidSet.sorted())).toString()
+        .put("blocked", JSONArray(b.sorted())).put("removed", JSONArray(r.sorted())).put("removedGrp", JSONArray(g.sorted())).put("past", pastJson()).put("comun", comunJson()).put("sinMn", JSONArray(sinMnSet.sorted())).put("sinSello", if (sinSello) 1 else 0).put("evid", JSONArray(evidSet.sorted())).toString()
 
     // null si no se entiende
     fun from(text: String?, now: Long): Map<String, Long>? = try {
@@ -188,6 +195,6 @@ object MutedChats {
         if (loaded) return
         val text = try { read() } catch (e: Exception) { return }
         val m = if (text == null) emptyMap() else from(text, now) ?: emptyMap()
-        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
+        if (!loaded) { setRemoved(blockedFrom(text, "removed"), blockedFrom(text, "removedGrp")); setPast(pastFrom(text)); setComun(comunFrom(text)); setSinMn(sinMnFrom(text)); sinSello = sinSelloFrom(text); setEvid(blockedFrom(text, "evid")); set(m, blockedFrom(text)) }
     }
 }

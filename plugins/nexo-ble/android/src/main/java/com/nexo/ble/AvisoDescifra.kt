@@ -33,17 +33,18 @@ object AvisoDescifra {
     const val MAX_TEXTO = 80               // como `_cut(…, 80)` de la app
 
     /** Texto listo para el aviso o null (aviso genérico). estado = nexo_ratchet.json; clave = la aceptada de ese contacto (base64). */
-    fun texto(estado: String?, from: String, to: String, msgId: String, packed: String, clave: String, grupo: String = "", grupos: String? = null): String? = try {
+    fun texto(estado: String?, from: String, to: String, msgId: String, packed: String, clave: String, grupo: String = "", grupos: String? = null, mencion: String = ""): String? = try {
         if (estado == null || clave.isEmpty() || msgId.isEmpty() || packed.length > MAX_LARGO || !packed.startsWith(PREFIX)) null
-        else abrir(JSONObject(estado), from.lowercase().trim(), to.lowercase().trim(), msgId, packed, clave)?.let { val t = String(it, Charsets.UTF_8); if (grupo.isEmpty()) visible(t) else deGrupo(t, grupo.lowercase(), from.lowercase().trim(), grupos) }
+        else abrir(JSONObject(estado), from.lowercase().trim(), to.lowercase().trim(), msgId, packed, clave)?.let { val t = String(it, Charsets.UTF_8); if (grupo.isEmpty()) visible(t) else deGrupo(t, grupo.lowercase(), from.lowercase().trim(), grupos, mencion) }
     } catch (e: Exception) { null }
 
     /**
      * D-8b: el texto de un mensaje de grupo (sobre `nexo_grp` de groups.js). [grupo] = el id que va por fuera, sin cifrar: solo vale si dentro
      * dice el mismo. [grupos] = nexo_groups.json. Las mismas comprobaciones que la app al recibir (_receive, gsWriteOk): sigo en el grupo (y acepté entrar) y
      * quien lo manda es miembro y puede escribir. Lo interno (gs, gj, gl, pedir o traer un estado), null.
+     * D-1: con [mencion] (mi NEXO ID), solo si me menciona.
      */
-    fun deGrupo(t: String, grupo: String, from: String, grupos: String?): String? {
+    fun deGrupo(t: String, grupo: String, from: String, grupos: String?, mencion: String = ""): String? {
         val e = JSONObject(t); val c = e.opt("c") as? String ?: return null
         if (e.optString("type") != "nexo_grp" || e.optString("g").lowercase() != grupo || e.has("s") || e.has("q") || e.has("nk")) return null
         val g = JSONObject(grupos ?: return null).optJSONObject("groups")?.optJSONObject(grupo) ?: return null
@@ -51,7 +52,12 @@ object AvisoDescifra {
         val s = g.optJSONObject("s")
         if (!tiene((s ?: g).optJSONArray(if (s != null) "m" else "members"), from) || (s != null && si(s, "ow") && !tiene(s.optJSONArray("ad"), from))) return null
         val i = if (c.trimStart().startsWith("{")) try { JSONObject(c) } catch (x: Exception) { null } else null
-        return if (i != null && (si(i, "gs") || si(i, "gj") || si(i, "gl"))) null else visible(c)
+        return if (i != null && (si(i, "gs") || si(i, "gj") || si(i, "gl"))) null else if (mencion.isNotEmpty() && !menciona(i, mencion)) null else visible(c)
+    }
+    /** D-1: ¿este texto menciona a [yo] y su «@Nombre» sigue en él? ({type:'nexo_txt', t, mn:[[NEXO ID, nombre]]}, menciones_texto.js) */
+    private fun menciona(o: JSONObject?, yo: String): Boolean {
+        val mn = o?.optJSONArray("mn") ?: return false; val t = o.opt("t") as? String ?: return false
+        return (0 until minOf(mn.length(), 32)).any { k -> mn.optJSONArray(k)?.let { it.optString(0).lowercase() == yo && it.optString(1).isNotEmpty() && t.contains("@" + it.optString(1)) } == true }
     }
     private fun si(o: JSONObject, k: String): Boolean = when (val v = o.opt(k)) { null, JSONObject.NULL, false, "" -> false; is Number -> v.toDouble() != 0.0; else -> true }
     private fun tiene(a: org.json.JSONArray?, nx: String): Boolean = a != null && (0 until a.length()).any { a.optString(it).lowercase() == nx }

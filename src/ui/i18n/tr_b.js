@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi'ınız kapalı. Daha hızlı almak için açın; internet gerekmez.",
   wt_pide_aviso: "Size bir dosya göndermek istiyor. Daha hızlı almak için Wi-Fi'ınızı açın.",
   wt_cerrar: "Kapat",
+  mn_lista: "Birinden bahset", // D-1: menciones con @ en grupos
+  mn_avisar: "Grup sessizde olsa bile benden bahsedilirse bildir",
+  mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
 };

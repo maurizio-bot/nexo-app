@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Wi-Fi がオフです。オンにすると速く受け取れます。インターネットは不要です。",
   wt_pide_aviso: "ファイルを送ろうとしています。Wi-Fi をオンにすると速く受け取れます。",
   wt_cerrar: "閉じる",
+  mn_lista: "メンションする", // D-1: menciones con @ en grupos
+  mn_avisar: "グループがミュート中でも、メンションされたら通知する",
+  mute_note_grp: "メンションされたとき以外、メッセージの音や通知はありません。通話は鳴ります。",
 };

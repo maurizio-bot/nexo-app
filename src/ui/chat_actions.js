@@ -21,6 +21,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
+import { pintaMenciones } from './menciones.js'; // D-1
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -140,6 +141,7 @@ export function _fillTextBubble(contentDiv, msg, isOwn) {
   var ts = document.createElement('span');
   ts.className = 'msg-text';
   if (!paintTextWithLinks(ts, k.t)) ts.textContent = String(k.t || ''); // 3161: enlaces que se tocan
+  pintaMenciones(ts, raw); // D-1: «@Nombre» resaltado, abre su ficha
   // Emoji grande sin burbuja: solo si el mensaje es 1–3 emojis sueltos (no reenviado, no respuesta citada). El CSS quita
   // la burbuja con :has(.msg-text.emoji-jumbo), igual que ya hace con las fotos/vídeos.
   var ej = (!k.fw && !(k.rp && k.rp.id)) ? _emojiOnly(k.t) : 0;
@@ -247,6 +249,7 @@ export function _setupMessageActions() {
   var domMsg = function(div) {
     var tx = div.querySelector('.msg-text'), own = div.classList.contains('own');
     var att = div.querySelector('img:not(.nx-loc-map),video,audio,.audio-player,[data-fullscreen-type]'); // 3201: el mapa de una ubicación no es una foto
+    if (tx && tx.querySelector('.nx-mn')) { tx = tx.cloneNode(true); tx.querySelectorAll('.nx-mn').forEach(function(m) { m.textContent = m.dataset.t; }); } // D-1
     var txt = tx ? tx.textContent : (div.querySelector('.msg-content') || div).textContent;
     return { msgId: div.dataset.msgId, _own: own, content: att && !tx ? '' : String(txt || ''), attachmentType: (!tx && att) ? (att.tagName === 'VIDEO' ? 'video' : (att.tagName === 'AUDIO' || (att.className || '').indexOf('audio') > -1 ? 'audio' : 'image')) : undefined };
   };

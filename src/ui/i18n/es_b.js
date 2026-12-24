@@ -893,4 +893,7 @@ export default {
   wt_pide_s: "Tu Wi-Fi está apagado. Enciéndelo para recibirlo más rápido; no hace falta internet.",
   wt_pide_aviso: "Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.",
   wt_cerrar: "Cerrar",
+  mn_lista: "Mencionar a alguien", // D-1: menciones con @ en grupos
+  mn_avisar: "Avisarme si me mencionan, aunque el grupo esté silenciado",
+  mute_note_grp: "No sonará ni avisará de sus mensajes, salvo si te mencionan. Las llamadas sí suenan.",
 };
