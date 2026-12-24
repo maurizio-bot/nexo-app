@@ -96,7 +96,7 @@ export default {
   chat_error: "Ошибка",
   chat_edited: "Изменено",
   chat_edit_late_a: "Изменить уже нельзя: прошло больше ",
-  chat_edit_late_b: " мин.",
+  chat_edit_late_b: " ч",
   chat_star: "⭐  В избранное", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Убрать из избранного",
   chat_pin: "📌  Закрепить",

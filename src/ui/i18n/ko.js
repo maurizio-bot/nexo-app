@@ -96,7 +96,7 @@ export default {
   chat_error: "오류",
   chat_edited: "수정됨",
   chat_edit_late_a: "더 이상 수정할 수 없어요: ",
-  chat_edit_late_b: "분이 지났어요",
+  chat_edit_late_b: "시간이 지났어요",
   chat_star: "⭐  별표", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  별표 해제",
   chat_pin: "📌  고정",

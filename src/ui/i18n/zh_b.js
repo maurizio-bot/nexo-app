@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "你的消息，随你掌控",
   welcome_sm_tag: "快捷手势，跟上节奏。",
   welcome_sm_t1: "<b>滑动</b>消息即可回复。<b>双击</b>即可点 ❤️。",
-  welcome_sm_t2: "<b>长按</b>：回应、编辑（15 分钟内）、转发、多选、收藏、置顶或删除。",
+  welcome_sm_t2: "<b>长按</b>：回应、编辑（24 小时内）、转发、多选、收藏、置顶或删除。",
   welcome_sm_t3: "预览照片或视频时，点<b>“1”</b>眼睛图标，即可设为<b>仅查看一次</b>。",
   welcome_sm_t4: "点按顶部对方的头像：搜索、收藏、<b>限时消息</b>和免打扰。",
   welcome_sg_title: "群组",

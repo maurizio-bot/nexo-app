@@ -96,7 +96,7 @@ export default {
   chat_error: "خطأ",
   chat_edited: "معدّلة",
   chat_edit_late_a: "لم يعد التعديل ممكنًا: مرّت أكثر من ",
-  chat_edit_late_b: " دقيقة",
+  chat_edit_late_b: " ساعة",
   chat_star: "⭐  تمييز بنجمة", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  إلغاء التمييز",
   chat_pin: "📌  تثبيت",

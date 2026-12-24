@@ -96,7 +96,7 @@ export default {
   chat_error: "गड़बड़ी",
   chat_edited: "एडिट किया गया",
   chat_edit_late_a: "अब एडिट नहीं हो सकता: ",
-  chat_edit_late_b: " मिनट से ज़्यादा हो गए",
+  chat_edit_late_b: " घंटे से ज़्यादा हो गए",
   chat_star: "⭐  स्टार करें", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  स्टार हटाएँ",
   chat_pin: "📌  पिन करें",

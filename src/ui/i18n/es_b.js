@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Tus mensajes, a tu manera",
   welcome_sm_tag: "Gestos rápidos para no perder el ritmo.",
   welcome_sm_t1: "<b>Desliza</b> un mensaje para responderlo. <b>Dos toques</b> le ponen ❤️.",
-  welcome_sm_t2: "<b>Mantenlo presionado</b>: reaccionar, editar (15 min), reenviar, seleccionar varios, destacar, fijar o borrar.",
+  welcome_sm_t2: "<b>Mantenlo presionado</b>: reaccionar, editar (24 h), reenviar, seleccionar varios, destacar, fijar o borrar.",
   welcome_sm_t3: "Al revisar una foto o vídeo, el ojo <b>«1»</b> la manda para verse <b>una sola vez</b>.",
   welcome_sm_t4: "Toca su foto arriba: buscar, destacados, <b>mensajes temporales</b> y silenciar.",
   welcome_sg_title: "Grupos",

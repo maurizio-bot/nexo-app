@@ -96,7 +96,7 @@ export default {
   chat_error: "Hata",
   chat_edited: "Düzenlendi",
   chat_edit_late_a: "Artık düzenlenemez: ",
-  chat_edit_late_b: " dakikadan fazla geçti",
+  chat_edit_late_b: " saatten fazla geçti",
   chat_star: "⭐  Yıldızla", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Yıldızı kaldır",
   chat_pin: "📌  Sabitle",

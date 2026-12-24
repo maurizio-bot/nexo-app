@@ -96,7 +96,7 @@ export default {
   chat_error: "ข้อผิดพลาด",
   chat_edited: "แก้ไขแล้ว",
   chat_edit_late_a: "แก้ไขไม่ได้แล้ว: ผ่านไปเกิน ",
-  chat_edit_late_b: " นาที",
+  chat_edit_late_b: " ชั่วโมง",
   chat_star: "⭐  ติดดาว", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  เลิกติดดาว",
   chat_pin: "📌  ปักหมุด",

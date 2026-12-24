@@ -96,7 +96,7 @@ export default {
   chat_error: "エラー",
   chat_edited: "編集済み",
   chat_edit_late_a: "編集できません：",
-  chat_edit_late_b: "分以上経過しました",
+  chat_edit_late_b: "時間以上経過しました",
   chat_star: "⭐  スター", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  スターを外す",
   chat_pin: "📌  ピン留め",
