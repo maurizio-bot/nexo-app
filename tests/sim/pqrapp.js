@@ -101,6 +101,7 @@ const has = async (p, cid, txt) => (await msgsOf(p, cid)).some((m) => !m.hidden 
   r.T_ok = r.T.every((n) => n === 1) && r.T_visibles[0] === r.T_visibles[1] && !r.T_pqr_a_la_vista && !r.T_guardados && !r.T_desatascos;
   r.resultado = r.D_ok && r.N_ok && r.E_ok && r.T_ok ? 'OK' : 'FALLO';
   console.log('PQRAPP ' + JSON.stringify(r));
+  logs.push('PQRAPP ' + JSON.stringify(r)); // con quién abrió, también en verde
   fs.writeFileSync(path.join(__dirname, 'last_logs_pqrapp.txt'), logs.join('\n'));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PQRAPP FALLO ' + (e && e.stack)); fs.writeFileSync(path.join(__dirname, 'last_logs_pqrapp.txt'), logs.join('\n')); process.exit(1); });
