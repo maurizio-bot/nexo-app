@@ -12,6 +12,12 @@ const { importSrc } = require('./srcmod');
     for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k].length > 1 && ['a', 'ra'].indexOf(k) < 0 && !S._chunkBad(Object.assign({}, o, { [k]: o[k].slice(0, -1) }))) mal.push('le falta un pedazo de ' + k + ' y no lo nota: ' + c.n);
     const v = Object.assign({}, o); delete v.kc; if (S._chunkBad(v)) mal.push('de una versión anterior: ' + c.n);
   }
+  // El primer trozo de verdad: empieza como siempre (por ese comienzo lo reconocen el cupo de los relés y la escucha sin la app), con su suma detrás
+  const { ChatStream } = await importSrc('ui/chat_stream.js'), { NetLink } = await importSrc('net/net_link.js');
+  const t = ChatStream.prototype._buildChunk.call({ type: 'file', msgId: 'msg_1', total: 1, chunks: ['QUJD'], att: 'Hq1', _mk: {}, meta: { f: 'Ana', fr: 'nx12345678', ts: 1, type: 'image', xs: 'E2:QUJD', thumb: 'AAAA' } }, 0), z = JSON.parse(t);
+  if (!/^\{"v":\d+,"t":"f","m":"msg_1","kc":"[0-9a-z]+",/.test(t)) mal.push('comienzo: ' + t.slice(0, 80));
+  if (S._chunkBad(z) || !z.kc || !S._chunkBad(Object.assign({}, z, { xs: 'E2:QU' }))) mal.push('el primer trozo y su suma');
+  if (NetLink.prototype._prioPaquete.call({}, 'nx12345678', t, {}, '') !== 'pesado') mal.push('por internet no cuenta como archivo');
   console.log('TROZOCAB ' + JSON.stringify({ casos: casos.length, mal, resultado: casos.length && !mal.length ? 'OK' : 'FALLO' }));
   process.exit(mal.length ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

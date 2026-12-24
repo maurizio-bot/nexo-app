@@ -580,9 +580,9 @@ ChatStream.prototype._sendChunk = function(idx) {
 ChatStream.prototype._buildChunk = function(idx) {
   var isFirst = idx === 0;
   var obj = {
-    v: PROTOCOL_VERSION, kc: isFirst ? '' : undefined, // delante: lo que se pierda detrás se nota (F-149)
+    v: PROTOCOL_VERSION,
     t: this.type === 'chat' ? 'c' : 'f',
-    m: this.msgId,
+    m: this.msgId, kc: isFirst ? '' : undefined, // F-149: delante de lo que cubre, y detrás de v, t y m: hay quien reconoce el trozo por ese comienzo
     i: idx,
     n: this.total,
     d: this.chunks[idx],

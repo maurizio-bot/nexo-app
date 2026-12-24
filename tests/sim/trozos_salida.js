@@ -18,7 +18,7 @@ function sumaCab(o) { // TrozosBt.sumaCab
 function trozo(e, i) {
   const o = Object.assign(i === 0 ? JSON.parse(e.h) : { v: 2, t: e.t, m: e.id }, { i, n: e.n, d: e.d.substr(i * e.tam, e.tam), a: e.a + 'n' + e.tam.toString(36) });
   if (i === 0) o.kc = sumaCab(o);
-  o.k = suma(o); return JSON.stringify(i === 0 ? Object.assign({ v: o.v, kc: '' }, o) : o);
+  o.k = suma(o); return JSON.stringify(i === 0 ? Object.assign({ v: o.v, t: o.t, m: o.m, kc: '' }, o) : o);
 }
 const base = (e) => { let i = 0; while (e.hay.has(i)) i++; return i; };
 function empuja(ph, e, t) {
