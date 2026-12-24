@@ -304,7 +304,6 @@ export function cuadreFileLines(name) {
  * Categoría sugerida del diagnóstico (plan §7) para diag_stats.js: «app» si hay pérdida, fallido o pendiente viejo con camino;
  * «version_vieja» / «externa» / «ajuste» las pone el que llama (autodiag) según el síntoma. Aquí solo la parte del cuadre.
  */
-export function cuadreHasLoss() { var s = _today(); return Object.keys(s.c).some(function(nx) { return s.c[nx].lost > 0; }); }
 
 function _cuadrar() { return cuadreCuadrarArchivos().then(function(a) { return cuadreCuadrarAbiertos().then(function(b) { return a + b; }); }).catch(function() { return 0; }); }
 export function cuadreInit() {

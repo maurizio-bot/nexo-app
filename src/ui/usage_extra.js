@@ -55,29 +55,6 @@ export function pfClassify(text) {
   return null;
 }
 
-// ---- COLA 9: capacidad (picos a la vez en el día) ----
-export function pkNote(day, kind, n, ts) {
-  if (!(n > 0) || (kind !== 'bt' && kind !== 'wd')) return false;
-  day.pk = day.pk || {};
-  var e = day.pk[kind];
-  if (e && e[0] >= n) return false;
-  day.pk[kind] = [n, ts || Date.now()];
-  return true;
-}
-/** Enlaces Bluetooth listos ahora en una interfaz (solo lee): claves de dispositivo (no «lan»/«net») en estado listo. */
-export function btLinksNow(bi) {
-  var n = 0;
-  try { bi._deviceStates.forEach(function(st, key) { if (!/^(lan|net)nx/.test(key) && st && (st.state === 'ready_to_chat' || st.state === 'notifications_ready')) n++; }); } catch (e) { return 0; }
-  return n;
-}
-export function pkLines(d) {
-  var p = d.pk, out = [];
-  if (!p) return out;
-  if (p.bt) out.push('  pico de enlaces Bluetooth a la vez: ' + p.bt[0] + ' (a las ' + _hhmm(p.bt[1]) + ')'); // i18n-ok: texto para el desarrollador
-  if (p.wd) out.push('  pico de transferencias de Wi-Fi Direct a la vez: ' + p.wd[0] + ' (a las ' + _hhmm(p.wd[1]) + ')'); // i18n-ok: texto para el desarrollador
-  return out;
-}
-
 /** « · mediana Y u · p90 Z u» (p10 para velocidades: lo malo es lo lento). Con pocas muestras no inventa: < 3 nada, < 10 solo la mediana. */
 export function distExtras(samples, unit, tail) {
   var st = distStats(samples), u = unit ? ' ' + unit : '', out = '';
