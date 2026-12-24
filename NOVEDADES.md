@@ -14,35 +14,45 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
-- El bloqueo de contactos es más firme.
-- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
+- La solicitud que mandas se ve en tu lista: «Esperando que acepte».
+- El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.
+- El icono lleva gorro por Navidad.
 </es-419>
 <it-IT>
-- In un gruppo, l'avviso di un messaggio di chi non è tuo contatto mostra il suo ID Nexbeat, non il nome che si dà.
-- Il blocco dei contatti è più solido.
-- Quando inoltri una foto o un file ricevuto, parte sempre quello che vedi.
+- Le chiamate e videochiamate in arrivo occupano tutto lo schermo: con il telefono bloccato, in un'altra app o dentro Nexbeat. I permessi si chiedono una sola volta.
+- La richiesta che invii si vede nella tua lista: in attesa che accetti.
+- Il pulsante «+» non copre più i testi e «indietro» non ti fa uscire dal benvenuto.
+- L'icona ha il cappello di Natale.
 </it-IT>
 <en-US>
-- In a group, the notification for a message from someone who is not your contact shows their Nexbeat ID, not the name they choose.
-- Blocking a contact is now stronger.
-- When you forward a photo or file you received, the one you see is always the one sent.
+- Incoming calls and video calls fill the whole screen: with the phone locked, in another app or inside Nexbeat. Permissions are asked for only once.
+- A request you send now shows in your list, waiting to be accepted.
+- The “+” button no longer covers text, and “back” no longer takes you out of the welcome.
+- The icon wears a Christmas hat.
 </en-US>
 <pt-BR>
-- Em um grupo, o aviso de mensagem de quem não é seu contato mostra o ID do Nexbeat, não o nome que a pessoa escolher.
-- O bloqueio de contatos está mais firme.
-- Ao encaminhar uma foto ou arquivo recebido, vai sempre o mesmo que você vê.
+- As chamadas e videochamadas recebidas ocupam a tela inteira: com o celular bloqueado, em outro app ou no Nexbeat. As permissões são pedidas uma só vez.
+- A solicitação que você envia aparece na sua lista, esperando ser aceita.
+- O botão «+» não cobre mais os textos e «voltar» não tira você das boas-vindas.
+- O ícone usa gorro de Natal.
 </pt-BR>
 <fr-FR>
-- Dans un groupe, la notification d'un message de quelqu'un qui n'est pas ton contact montre son ID Nexbeat, pas le nom qu'il se donne.
-- Le blocage d'un contact est plus solide.
-- Quand tu transfères une photo ou un fichier reçu, c'est toujours celui que tu vois qui part.
+- Les appels et appels vidéo reçus occupent tout l'écran : téléphone verrouillé, dans une autre appli ou dans Nexbeat. Les autorisations sont demandées une seule fois.
+- La demande que tu envoies apparaît dans ta liste, en attente.
+- Le bouton « + » ne cache plus de texte et « retour » ne te fait plus sortir de la bienvenue.
+- L'icône porte un bonnet de Noël.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK siguiente a la 3763 (F-136; rev/c3e8fa9, 24-12-2026)
+### APK 3767 (24-12-2026)
+- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
+- El bloqueo de contactos es más firme.
+- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+
+### APK 3766 (24-12-2026)
 - Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
 
 ### APK 3763 (24-12-2026)
