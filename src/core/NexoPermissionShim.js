@@ -6,6 +6,7 @@
  */
 
 import { Capacitor } from '@capacitor/core';
+import { arranquePausa } from '../ui/arranque_red.js'; // F-156
 
 // ─── Singleton ───
 let _instance = null;
@@ -220,7 +221,8 @@ class NexoPermissionShim {
         _napLog(NAP_CODES.SHIM_NATIVE_MISSING, 'Plugin nativo no disponible para request', 'ERROR');
         return false;
       }
-      var nativeResult = await this._callNativeWithRetry('initializeBLE', []);
+      arranquePausa(true); var nativeResult; // F-156: Android le está preguntando a la persona
+      try { nativeResult = await this._callNativeWithRetry('initializeBLE', []); } finally { arranquePausa(false); }
       var granted = nativeResult && nativeResult.granted === true;
       var permanent = nativeResult && nativeResult.isPermanentlyDenied === true;
       this.state.granted = granted;

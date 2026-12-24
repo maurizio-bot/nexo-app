@@ -125,7 +125,16 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   const compose = async () => { await R.evaluate(() => { const o = document.getElementById('estado-overlay'); if (o) o.remove(); window.NEXO_composeStatus(); }); await sleep(400); };
   const mark = () => logs.length;
   const since = (m, re) => logs.slice(m).filter((l) => /^\S+ \[R\]/.test(l) && re.test(l));
-  const toastSince = async (re, ms) => { for (let i = 0; i < ms / 100; i++) { const t = await R.evaluate(() => (document.getElementById('nexo-est-toast') || {}).textContent || ''); if (re.test(t)) return t; await sleep(100); } return ''; };
+  // F-151: el letrero dura 3 s y se miraba desde fuera cada 100 ms: con la máquina cargada, la prueba parada más de 3 s no lo veía. La página apunta cada uno
+  // al salir y aquí se lee lo apuntado desde la última vez. ESTVID_PARADA=<ms>: la prueba se para eso tras elegir (la máquina cargada, siempre igual).
+  await R.evaluate(() => { window.__letreros = []; new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.id === 'nexo-est-toast') window.__letreros.push(n.textContent); }))).observe(document.body, { childList: true }); });
+  let letreros0 = 0;
+  const parada = () => { const ms = Number(process.env.ESTVID_PARADA) || 0; if (ms) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+  const toastSince = async (re, ms) => {
+    let l = [], t = '';
+    for (let i = 0; i < ms / 100 && !t; i++) { if (i) await sleep(100); l = await R.evaluate(() => window.__letreros); t = l.slice(letreros0).find((x) => re.test(x)) || ''; }
+    letreros0 = l.length; return t;
+  };
   const busy = () => R.evaluate(() => { const b = document.getElementById('estado-video-btn'); return !!(b && b.disabled); });
   const waitIdle = async (ms) => { for (let i = 0; i < ms / 200; i++) { if (!(await busy())) return true; await sleep(200); } return false; };
   // cómo quedó la previa del video: se ve (metadatos, sin error), rota (error y a la vista) o portada
@@ -213,14 +222,14 @@ function spoil(file) { fs.appendFileSync(file, Buffer.alloc(16, 7)); const t = n
   // V3: un video que ya no se deja leer al elegirlo (chico y grande): aviso claro
   await compose();
   m0 = mark();
-  await pickHelper(F.noLee); spoil(F.noLee); await giveHelperToApp();
+  await pickHelper(F.noLee); spoil(F.noLee); await giveHelperToApp(); await sleep(50); parada();
   r.V3_aviso = await toastSince(/No se pudo leer el video: vuelve a elegirlo/, 12000); // 30-11 (3189): 4 s se quedaba corto con el CI cargado
   for (let i = 0; i < 40 && !since(m0, /\[VIDEO\] Estado: no se pudo leer el video elegido .*NotReadableError/).length; i++) await sleep(250);
   r.V3_registro = since(m0, /\[VIDEO\] Estado: no se pudo leer el video elegido .*NotReadableError/).length > 0;
   r.V3_boton_libre = !(await busy());
   await sleep(3200);
   m0 = mark();
-  await pickHelper(F.noLeeGrande); spoil(F.noLeeGrande); await giveHelperToApp();
+  await pickHelper(F.noLeeGrande); spoil(F.noLeeGrande); await giveHelperToApp(); await sleep(50); parada();
   r.V3_grande_aviso = await toastSince(/No se pudo leer el video: vuelve a elegirlo/, 20000);
   await waitIdle(30000);
 

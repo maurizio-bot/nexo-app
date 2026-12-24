@@ -37,7 +37,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la 3788 (F-155, F-157 y lo de claude/junta-b3; rev/3170011, 24-12-2026)
+### APK de rev/5a7c974 (claude/junta-b4s, 24-12-2026)
+- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
+- En una videollamada, al cambiar de red la imagen vuelve antes.
+- La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
+
+### APK de rev/3170011 (F-155, F-157, F-113, F-131 y F-145; 24-12-2026)
 - Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
 - Si apagas Tor mientras arranca, se queda apagado.
 - El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
