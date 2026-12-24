@@ -7,7 +7,7 @@ import { e2eOpenAnon } from '../vault/e2e_crypto.js';
 import { diagNotePeerBuild } from './diag_state.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
 import { blobPointerIn, citaIn } from '../net/blob_mailbox.js';
-import { parseGroupEnvelope, groupAttachment, pideGrupos, claveEspera } from './groups.js';
+import { parseGroupEnvelope, groupAttachment, pideGrupos, claveEspera } from './groups.js'; import { sinLocales } from './ble_ack_shared.js';
 import { parseCallSignal } from './calls.js';
 import { parseGroupCallSignal, isGroupCallEnvelope } from './group_call.js';
 import { vaultBorradoPorMi } from '../vault/vault_manager.js';
@@ -634,13 +634,13 @@ export const BLE_RECEIVE_METHODS = {
         var isControl0 = isControl;
         var attachmentData = null;
         if (ctrl && ctrl.payload && ctrl.payload.attachment) attachmentData = ctrl.payload.attachment;
-        var msgContent = attachmentData ? JSON.stringify(attachmentData) : content;
+        var msgContent = attachmentData ? JSON.stringify(attachmentData) : data._blobResolved ? content : sinLocales(content); // SEG-R 6
         // Ronda 2758: mensaje de grupo (sobre nexo_grp): va al chat del grupo; si no vale (no es miembro), fuera
         var grp = null, genv = !attachmentData ? parseGroupEnvelope(msgContent) : null;
         if (genv) {
           grp = senderUUID && self.groups ? self.groups.receive(genv, senderUUID, messageId) : null;
           if (!grp) { ackNow(); if (!(self.groups && self.groups.lastCtl)) console.warn('[GROUP] Sobre de grupo descartado (de ' + senderUUID + ')'); return; }
-          msgContent = grp.content;
+          msgContent = data._blobResolved ? grp.content : sinLocales(grp.content);
           attachmentData = groupAttachment(msgContent); // foto, audio, archivo… dentro del sobre (fase 2)
         }
         // Ronda 2758: señal de una llamada de voz (no es un mensaje: ni se guarda ni se muestra)
