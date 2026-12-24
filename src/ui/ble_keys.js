@@ -572,6 +572,7 @@ export const BLE_KEY_METHODS = {
     c.proto2At = Date.now();
     if (mb) this.groups._save(); else _saveBLEContacts(contacts);
     console.log('[E2E] ' + nx + ': protocolo 2');
+    _safeDispatchEvent('nexo:e2e:key', { nexoId: nx, changed: false, proto2: true }); // F-97: el chat abierto quita «usa una versión vieja»
     // P6: lo que esperaba su paquete sale ahora, una vez (el hecho, no un reloj)
     var ea = this._e1Ask && this._e1Ask.get(nx); if (ea) { if (ea.timer) clearTimeout(ea.timer); this._e1Ask.delete(nx); } // (a) 15-12
     if (this._e1Wait && this._e1Wait.delete(nx)) this._avisar(nx, 'paquete_e2e', 0);
