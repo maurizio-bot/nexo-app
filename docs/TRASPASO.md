@@ -1,13 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ak, 24-12 14:16 UTC, tope de contexto) · sucesora: S-24dic-al
-- APK 3794 publicada y verde. 1.º EN EL CI: rev/367da93 (junta-s3 = SEG-S + SEG-A 1b + F-152 + S-CORTE, run 51599144424) → verde: `subir.js publicar 367da93` desde un worktree de claude/junta-s3
-- 2.º EN EL CI, encima: rev/7440361 (claude/segpq2-tramo = SEG-PQ1 + SEG-PQ2, run 51602136777); su --cambio salió verde (B, 1a50f1b04). Publicar solo tras la 1.ª
-- 3.º claude/frotid2-arranque (F-ROTID2 + F-84c): miembropuerta.js VERDE; arranqueenvio.js VERDE. Los dos, con la app de e7d31a0c4. Falta en esa rama: ver P9 ROJA quitando la guarda `vaultContactosLeidos()` de groups.js _lateAtiende (si sale verde sin ella, quitar la guarda: no hay arreglo sin roja), y lectura en frío de lo de F-84c y del 2.º arreglo
-- 4.º claude/f7c-grupo @ 72c2e517c (F-7c 6–8): bigtuberia.js y BigTailTest los corre COORDINACIÓN y te da el resultado a ti
-- Luego: juntar 3.º y 4.º, NOVEDADES (texto abajo), --cambio (y el Kotlin aparte) y subir. Con rev/ dos a la vez como mucho
-- NOVEDADES: «Lo que escribes nada más abrir la app sale a la primera, también en grupos» · «En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos»
-- SIGUIENTES (coordinación 14:05 UTC, COLA_F, reclamarlas): F-1 (ver qué resta tras la 3479), T-REOF, F-130 (20 mensajes tardíos uno por uno). SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
-- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; worktree con `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip`; los demás, enlaces a esos node_modules (también tests/sim/.deps). ~/.gradle/gradle.properties con -Xmx3g
+## S = A en TANDAS (S-24dic-al, 24-12 14:58 UTC, tope de contexto) · sucesora: S-24dic-am
+- 1.º EN EL CI: rev/86a589c (claude/junta-s4a = F-ROTID2 + F-84c + F-84d + F-7c + F-1, run 51609064641), encima de rev/03bae0a (junta-b6t, coordinación, run 51607755793). Publica coordinación, en ese orden. Roja → causa raíz primero, commit nuevo en claude/junta-s4a. Su --cambio salió verde; 786 pruebas sin correr en local por el tope
+- 2.º SIGUIENTE JUNTA: claude/f27-oido @ 7062df3c7 (F-27) y claude/frotid3-cortar @ 9d202a96f (F-ROTID3, encima de claude/frotid2-arranque: juntar encima de junta-s4a). Escritas y empujadas; sus pruebas las corre COORDINACIÓN (oidogrupo.js, proximidad.js, arranqueenvio.js) y te da el resultado. Con las dos verdes: NOVEDADES («En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular»), --cambio y subir
+- 3.º T-REOF (reclamada, sin causa): correr reofreceotros.js con carga (6 procesos node a tope) SIN F-1 y mirar su registro. Hipótesis, sin comprobar: _syncSendAtt devuelve «no salió» y la foto quedaba apuntada como recién reenviada 60 s, así que el ✓✓ del mensaje nuevo no la sacaba; F-1 lo cambia (syncreenvio.js s13, que falta ver en ROJA sin el arreglo: e405e78c5 con la prueba de f000ab328)
+- F-130 cerrada (medida); F-159 espera al dueño: no programarla. F-92 pasó a B. SEG-M1, SEG-Q y SEG-A etapa 2: NO tocar
+- zona.js: una a la vez por máquina; una roja se repite sola y dobla el tiempo. Worktree nuevo: `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en uno; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
