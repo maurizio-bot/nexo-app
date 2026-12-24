@@ -158,7 +158,7 @@ function _hintFree() {
   // sin ninguno no hay nada que ver deslizando, y abajo están las tarjetas para empezar. Espera al primer contacto (o a la próxima vez).
   var ev = document.getElementById('main-contacts-empty-msg');
   if (ev && ev.classList.contains('visible')) return false;
-  return !!b && !_open && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
+  return !!b && !_open && !_anim && !_g && !b.classList.contains('chat-view-active') && !(bp && bp.classList.contains('active')) && !!document.getElementById('contacts-view') &&
     // 29-11 (revisión de capas): también la pantalla del nombre de un teléfono nuevo y cualquier ventana modal: el aviso salía DEBAJO de
     // ellas, se daba por visto y el usuario nunca lo veía
     !document.querySelector('#nexo-welcome-overlay, #nexo-name-overlay, #nexo-bat-overlay, #nexo-permisos, #estado-overlay, #nexo-profile-sheet, #nexo-settings-sheet, #fullscreen-media-overlay, [aria-modal="true"]') && document.visibilityState !== 'hidden';
@@ -192,6 +192,7 @@ function _hintMaybe(tries) {
 }
 // ya = sin desvanecerse: la pantalla de estados lo tapa entero (deslizaratras.js, 24-12)
 function _hintHide(ya) {
+  if (ya === true) { var v = document.getElementById('nexo-est-hint'); if (v) v.remove(); } // también si el toque ya lo estaba desvaneciendo
   if (!_hint) return;
   var h = _hint; _hint = null; clearTimeout(_hintT);
   document.removeEventListener('touchstart', _hintHide, { capture: true });
@@ -257,4 +258,5 @@ export function estadosScreenInit() {
   setTimeout(_edgeCheck, 2500);
   document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') setTimeout(_edgeCheck, 600); });
   window.__nexoEdgeCheck = _edgeCheck;
+  window.__nexoEstHint = function() { _hintMaybe(60); return !!_hint; };   // pruebas: ¿saldría ahora el consejo?
 }

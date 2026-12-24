@@ -89,7 +89,13 @@ async function corre(browser, parte) {
       return { yendose, queda: !!document.getElementById('nexo-est-hint') };
     });
     check('C_consejo_no_tapado', salio && queda.yendose && !queda.queda, [salio, queda]);
-    await sleep(350); await ev(() => window.__nexoHandleBack()); await sleep(450);
+    await sleep(350);
+    // ni sale mientras Estados todavía se está yendo (quedaba debajo, dado por visto): espera a que acabe
+    const saliendo = await ev(() => { localStorage.removeItem('nexo_est_swipe_hint'); window.__nexoHandleBack(); return window.__nexoEstHint(); });
+    await sleep(450);
+    const luego = await ev(() => window.__nexoEstHint());
+    check('C_consejo_espera', saliendo === false && luego === true, [saliendo, luego]);
+    await ev(() => document.dispatchEvent(new Event('touchstart'))); await sleep(350);
   }
   for (const p of parte < 2 ? P.filter((x, i) => i % 2 === parte) : []) {
     if (p.chat) await abreChat();
