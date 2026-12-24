@@ -252,7 +252,7 @@ if (modo === 'revisar' || modo === 'previa') {
   { const d7 = String(r.run.head_sha || '').slice(0, 7); if (require('./rev_descartes').descartadasRepo(sh).has(d7)) no('rev/' + d7 + ' está DESCARTADA en docs/APROBACIONES.md: no se publica (B17b).'); }
   sh('git fetch -q origin NEXOCHAT');
   // 21-12 (dueño): solo niega si NEXOCHAT trae código de la APP (o NOVEDADES); pruebas/herramientas/docs/.claude se juntan y se publica el verde
-  const trae = sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.esApp);
+  const trae = require('./turno_publicar').trae(ROOT).filter(HU.esApp);
   if (trae.length) no('NEXOCHAT trae cambios de código de la app desde la base común (' + trae.slice(0, 5).join(', ') + '): `subir.js revisar` otra vez con eso dentro');
   const h = HU.huellaApp(ROOT), antes = sh('git rev-parse HEAD');
   // B4 (dueño 10-12): lo que no toca la app (pruebas, docs, herramientas, CI) no genera APK: el commit que llega a NEXOCHAT lleva [skip ci]
