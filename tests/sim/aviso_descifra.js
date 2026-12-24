@@ -5,13 +5,14 @@ const C = require('crypto');
 const b64 = (s) => Buffer.from(String(s), 'base64');
 const hmac = (k, d) => C.createHmac('sha256', k).update(d).digest();
 const hkdf = (ikm, salt, info, n) => Buffer.from(C.hkdfSync('sha256', ikm, salt, info, n));
-function claveDe(s, dh, pn, n) {
+function claveDe(s, dh, pn, n, ep) {
   const g = (s.skipped || {})[dh + '|' + n]; if (g) return b64(g);
   let ck, nr;
   if (dh === s.dhr) { nr = s.nr; if (n < nr || !s.ckr) return null; ck = b64(s.ckr); } else {
     if ((s.oldDhr || []).some((x) => x === dh || x === dh.slice(0, 24)) || (s.ckr && pn - s.nr > 1000)) return null;
+    const q = s.q || {}; if (ep && (String(s.id)[0] !== 'r' || q.e !== ep || !q.S)) return null; // SEG-PQ1: el paso que lleva época mezcla el secreto ML-KEM
     nr = 0; const e = C.createECDH('prime256v1'); e.setPrivateKey(Buffer.from(s.dhs.priv.d, 'base64url'));
-    ck = hkdf(e.computeSecret(b64(dh)), b64(s.rk), 'NEXO-RK-v2', 64).subarray(32);
+    const d = e.computeSecret(b64(dh)); ck = hkdf(ep ? Buffer.concat([d, b64(q.S)]) : d, b64(s.rk), ep ? 'NEXO-RK-PQ-v1' : 'NEXO-RK-v2', 64).subarray(32);
   }
   if (n - nr > 1000) return null;
   for (let i = nr; i < n; i++) ck = hmac(ck, Buffer.from([2]));
@@ -42,12 +43,12 @@ exports.junta = (trozos) => {
 exports.texto = (estado, from, to, id, packed, clave, grupo, grupos) => {
   try {
     if (!estado || !clave || !id || packed.length > 600000 || !packed.startsWith('E2:')) return null;
-    const p = packed.slice(3).split(':'), f = p[0].split('.'); if (p.length !== 2 || f.length !== 3) return null;
+    const p = packed.slice(3).split(':'), f = p[0].split('.'); if (p.length !== 2 || (f.length !== 3 && f.length !== 4)) return null;
     const ct = b64(p[1]);
     for (const s of (JSON.parse(estado).sessions || {})[from] || []) {
       if (s.rik !== clave) continue;
       try {
-        const mk = claveDe(s, f[0], +f[1], +f[2]); if (!mk) continue;
+        const mk = claveDe(s, f[0], +f[1], +f[2], f.length === 4 ? +f[3] : 0); if (!mk) continue;
         const o = hkdf(mk, Buffer.alloc(32), 'NEXO-MK-v2', 44), d = C.createDecipheriv('aes-256-gcm', o.subarray(0, 32), o.subarray(32));
         d.setAAD(Buffer.from('NEXO2|' + s.ad + '|' + p[0] + '|' + from + '|' + to + '|' + id)); d.setAuthTag(ct.subarray(-16));
         const b = Buffer.concat([d.update(ct.subarray(0, -16)), d.final()]);

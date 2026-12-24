@@ -277,7 +277,7 @@ export const ackResume = {
         if (e && e.code === 'DUP') { if (_blockedIn(from, msgId || meta.msgId, null, false) === 'drop') { if (done) done(false); } else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; }
         console.warn('[E2E] No se pudo descifrar el mensaje ' + msgId + ':', e && e.message);
         // 3069: desatasco (resync.js): apuntarlo para pedirlo otra vez (y, si era de una sesión ya hecha, puede ser un atasco)
-        if (typeof window.NEXO_resyncNote === 'function' && e && (e.code === 'DESYNC' || (e.code === 'BAD' && /^E2:[^:.]+\.[^:.]+\.[^:.]+:/.test(content)))) window.NEXO_resyncNote(from, msgId, e.code);
+        if (typeof window.NEXO_resyncNote === 'function' && e && (e.code === 'DESYNC' || (e.code === 'BAD' && /^E2:[^:.]+\.[^:.]+\.[^:.]+(\.\d+)?:/.test(content)))) window.NEXO_resyncNote(from, msgId, e.code);
         if (done) done(false);
       });
       return;

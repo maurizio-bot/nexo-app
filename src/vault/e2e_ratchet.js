@@ -515,7 +515,7 @@ async function _skip(s, until) {
 }
 
 // ---------- renovación poscuántica (SEG-PQ1) ----------
-// s.q = { di, e, at, n, av, sem | m, h | S }. Ofrece solo quien abrió la sesión (id «i…»); el otro («r…») contesta.
+// s.q = { di, e, at (oferta), f (última época hecha), n, av, sem | m, h | S }. Ofrece solo quien abrió la sesión (id «i…»); el otro («r…») contesta.
 //   0 «lo entiendo» (r → i, una vez por sesión: quien tiene una versión anterior nunca recibe una oferta ni una cabecera con época)
 //   1 oferta { e, ek }: quien ofrece guarda solo la semilla · 2 respuesta { e, ct, ok }: quien contesta guarda S (y la moneda m, para
 //   repetir la MISMA respuesta si la misma oferta llega otra vez) · 3 aviso vacío: que el otro dé el paso ya y borre S.
@@ -575,7 +575,7 @@ function _pqrToca(s) {
     q.av = Date.now(); return { s: 0 };
   }
   if (!q.di || q.S) return null; // S en mano: entra en el próximo paso, no se ofrece otra
-  if (q.sem ? _pasado(q.at, PQR_MS) : (q.n >= PQR_MSGS || _pasado(q.at || s.created, PQR_MS))) {
+  if (q.sem ? _pasado(q.at, PQR_MS) : (q.n >= PQR_MSGS || _pasado(q.f || s.created, PQR_MS))) {
     q.e = (q.e || 0) + 1; q.sem = _b64(_azar(64)); q.at = Date.now(); // sin respuesta en 24 h: otra época, otra semilla
   } else if (!q.sem || !_pasado(q.av, PQR_REPITE_MS)) return null;
   q.av = Date.now();
@@ -585,7 +585,7 @@ function _pqrToca(s) {
 function _pqrEvento(nx, s, l) {
   l.forEach(function(x) {
     if (!x) return;
-    var d = { nexoId: nx, desde: (s.q && s.q.at) || s.created || 0, msg: Object.assign({ type: 'nexo_act', act: 'pqr', k: _ekId(s) }, x) };
+    var d = { nexoId: nx, desde: (s.q && s.q.f) || s.created || 0, msg: Object.assign({ type: 'nexo_act', act: 'pqr', k: _ekId(s) }, x) };
     try { if (typeof window.dispatchEvent === 'function') window.dispatchEvent(new CustomEvent('nexo:e2e:pqr', { detail: d })); } catch (e) {}
   });
 }
@@ -594,7 +594,7 @@ export function ratchetPqrInfo(nexoId) {
   var s = ((_store && _store.sessions[_nid(nexoId)]) || []).filter(function(x) { return x.cks && !x.stale && !x.retired; })[0];
   if (!s) return null;
   var q = s.q || {};
-  return { e: Math.max(0, (q.e || 0) - (q.sem || q.S ? 1 : 0)), at: q.at || 0, di: q.di || (q.e > 0) ? 1 : 0, curso: q.sem || q.S ? 1 : 0, abrio: _abrio(s) ? 1 : 0 };
+  return { e: Math.max(0, (q.e || 0) - (q.sem || q.S ? 1 : 0)), at: q.f || 0, di: q.di || (q.e > 0) ? 1 : 0, curso: q.sem || q.S ? 1 : 0, abrio: _abrio(s) ? 1 : 0 };
 }
 
 // Descifra con una copia de la sesión; devuelve { s: sesión nueva, pt, pqr: lo que hay que mandar } o lanza
@@ -619,7 +619,7 @@ async function _tryDecrypt(s0, p, outerAd) {
       }
       s.pn = s.ns; s.ns = 0; s.nr = 0; s.dhr = h.dh;
       var d1 = await _dh(s.dhs.priv, s.dhr), r1 = h.e ? await _kdfPQ(s.rk, d1, q.S) : await _kdfRK(s.rk, d1);
-      if (h.e) { delete q.S; delete q.m; delete q.h; q.at = Date.now(); }
+      if (h.e) { delete q.S; delete q.m; delete q.h; q.f = Date.now(); }
       s.rk = r1.rk; s.ckr = r1.ck;
       paso = true; // la cadena de envío, después de abrir: este mensaje puede traer el secreto que entra en ella
     }
@@ -635,7 +635,7 @@ async function _tryDecrypt(s0, p, outerAd) {
     var d2 = await _dh(s.dhs.priv, s.dhr), r2;
     if (yo && q.S) {
       r2 = await _kdfPQ(s.rk, d2, q.S);
-      s.es = { e: q.e, dh: s.dhs.pub }; delete q.S; q.at = Date.now(); q.n = 0;
+      s.es = { e: q.e, dh: s.dhs.pub }; delete q.S; q.f = Date.now(); q.n = 0;
       sale.push({ s: 3 });
     } else { r2 = await _kdfRK(s.rk, d2); delete s.es; }
     s.rk = r2.rk; s.cks = r2.ck;
@@ -658,7 +658,7 @@ export function ratchetEncrypt(nexoId, peerIk, bytes, outerAd) {
     if (!_store) throw _err('Protocolo 2 no disponible', 'NO_KEY');
     var o = _pqrDe(bytes); // la renovación va por SU sesión o no va: nunca abre otra
     var s = _sessionsFor(nx).filter(function(x) { return x.rik === peerIk && x.cks && !x.stale && !x.retired && (!o || _ekId(x) === o.k); })[0];
-    if (!s && o) throw _err('Renovación de una sesión que ya no se usa', 'PQR_FUERA');
+    if (!s && o) throw Object.assign(_err('Renovación de una sesión que ya no se usa', 'PQR_FUERA'), { imposible: true });
     if (!s) {
       var peer = _store.peers[nx];
       if (!peer || peer.ik !== peerIk) throw _err('Sin paquete de claves del contacto', 'NO_KEY');
