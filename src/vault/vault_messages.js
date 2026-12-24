@@ -503,7 +503,7 @@ function _isProtocolPayload(txt) {
 var _usageHook = null;
 export function vaultSetUsageHook(fn) { _usageHook = (typeof fn === 'function') ? fn : null; }
 function _usageNote(kind, cid, m, prev) { if (_usageHook) { try { _usageHook(kind, cid, m, prev); } catch (e) {} } }
-export async function vaultAppendMessage(contactNexoId, message) { /* D-2: con mi propio ID, solo lo que escribo yo */ if (message && !message._own && typeof window !== 'undefined' && window.bleInterface && window.bleInterface.localNexoId && _normId(contactNexoId) === _normId(window.bleInterface.localNexoId)) return false;
+export async function vaultAppendMessage(contactNexoId, message) {
   if (!contactNexoId || !message) return null;
   var txt = message.text || message.content || '';
   if (_isProtocolPayload(txt)) {
@@ -514,7 +514,7 @@ export async function vaultAppendMessage(contactNexoId, message) { /* D-2: con m
   var cid = _normId(contactNexoId);
   // F10: el reintento visible/automático del envío nace aquí (envio_estado.js), con o sin chat abierto
   if (message._own && !message.hidden && !message.recuperado) { try { var _eid = message.msgId || message.messageId || message.id; if (_eid && typeof window !== 'undefined' && typeof window.NEXO_envioNace === 'function') window.NEXO_envioNace(cid, _eid, message.timestamp); } catch (e) { /* */ } }
-  return _withMsgLock(cid, function() { return _appendMessageNow(cid, message); });
+  if (!message._own && typeof window !== 'undefined' && window.bleInterface && window.bleInterface.localNexoId && cid === _normId(window.bleInterface.localNexoId)) return false; /* D-2: con mi propio ID, solo lo que escribo yo */ return _withMsgLock(cid, function() { return _appendMessageNow(cid, message); });
 }
 async function _appendMessageNow(cid, message) {
   var messages = _msgCache.has(cid) ? _msgCache.get(cid).slice() : (await vaultLoadMessages(cid));
