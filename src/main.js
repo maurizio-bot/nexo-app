@@ -117,7 +117,7 @@ import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
-import { createNotifier } from './ui/notify.js'; import { presenciaTexto } from './ui/presencia_viva.js'; // D-10
+import { createNotifier } from './ui/notify.js'; import { presenciaTexto, presenciaEscribiendo } from './ui/presencia_viva.js'; import { pulpito } from './ui/pulpito.js'; // D-10
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
@@ -349,6 +349,7 @@ function _viaSlot(html, text) {
 function _refreshLinkSubtitle() {
   var sub = document.getElementById('chat-contact-subtitle');
   var bi = window.bleInterface, cid = _getCurrentContactId();
+  pulpito(!!cid && presenciaEscribiendo(cid)); // D-10: el pulpito teclea junto al nombre
   if (sub && bi && bi.groups && bi.groups.isGroup(cid)) { _viaSlot(''); sub.textContent = groupSubtitle(bi.groups.get(cid)); return; } // ronda 2758
   if (!sub || !bi || typeof bi.linkOf !== 'function' || !cid) { _viaSlot(''); return; }
   var via = bi.linkOf(cid, true); // P4·F4: la vista de la cabecera cuenta el buzón/FCM de quien se fue («me voy»)
@@ -374,7 +375,7 @@ function _refreshLinkSubtitle() {
   _viaQ = q;
   _viaNow = via;
   _viaSlot(r.ico, r.text);
-  var viva = presenciaTexto(cid); // D-10: «escribiendo…», en línea, última vez (el aviso de señal débil va antes)
+  var viva = presenciaTexto(cid); // D-10: en línea, última vez (el aviso de señal débil va antes)
   if (viva && !r.note) { r.note = '<span class="nx-viva"></span>'; r.viva = viva; }
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
   if (r.viva) sub.firstChild.textContent = r.viva;

@@ -126,12 +126,17 @@ export function presenciaLlega(nx, act, ts) {
   _pinta();
 }
 
+// ¿Está escribiendo? El pulpito junto al nombre (pulpito.js); debajo del nombre sigue «en línea»
+export function presenciaEscribiendo(nx, now) {
+  nx = _normId(nx);
+  var d = _de.get(nx);
+  return !!(presenciaOn() && d && !d.no && d.esc > (now || Date.now()) && !isBlocked(nx));
+}
 // Lo que va debajo del nombre ('' = nada)
 export function presenciaTexto(nx, now) {
   nx = _normId(nx); now = now || Date.now();
   var d = _de.get(nx);
   if (!presenciaOn() || !d || d.no || isBlocked(nx)) return '';
-  if (d.esc > now) return t('viva_escribe', 'escribiendo…');
   if (d.v && now - d.v < LINEA_MS) return t('viva_linea', 'en línea');
   return d.at ? t('viva_ultima', 'última vez: {t}').replace('{t}', _cuando(d.at, now)) : '';
 }
