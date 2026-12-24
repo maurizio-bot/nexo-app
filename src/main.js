@@ -515,6 +515,7 @@ window.vaultSaveFile = vaultSaveFile; window.vaultLoadFile = vaultLoadFile; wind
 window.vaultSaveContacts = vaultSaveContacts;
 window.vaultNoteRemoveWhy = vaultNoteRemoveWhy; window.vaultRemovedLog = vaultRemovedLog; // 01-12: contactos quitados, al diagnóstico
 window.vaultLoadMessages = vaultLoadMessages;
+window.vaultSetMessageFields = vaultSetMessageFields; // F-136: ble_ack_files.js guarda así en el mensaje el puntero del buzón y cuándo volvió a subirse
 window.vaultOlvidaChat = vaultOlvidaChat; window.vaultPendMaybe = vaultPendMaybe; window.vaultPendIdxInfo = vaultPendIdxInfo; // EDC_LIMITES cambio 3: a quién leer en el reenvío global
 window.vaultLoadRecent = vaultLoadRecent;
 // ronda 2889: fondo de pantalla (lo usa Ajustes y el simulador tests/sim/fondo.js)

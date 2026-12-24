@@ -32,6 +32,21 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3765 (24-12-2026)
+- Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
+
+### APK 3763 (24-12-2026)
+- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
+- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
+- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
+- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
+
+### APK 3762 (24-12-2026)
+- Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
+
+### APK 3760 (23-12-2026)
+- Dentro del chat, el símbolo de Bluetooth tiene el mismo azul que el aro de la foto en la lista. Sigue poniéndose amarillo o rojo si la señal baja.
+
 ### APK 3758 (23-12-2026)
 - Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
 - En los grupos que comparten todo sigue igual.

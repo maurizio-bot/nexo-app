@@ -144,25 +144,32 @@ internal class SinAppLinks(private val ctx: Context, private val handler: Handle
     }
 
     // Las notificaciones del otro (una sola vez por enlace), después del MTU. Listo cuando Android confirma que quedaron activadas.
+    // F-133: si Android está ocupado se repite (ClientSetup); antes se cerraba un enlace sano.
     private fun subscribe(l: L) {
         if (l.setup || links[l.link] !== l) return
         l.setup = true
-        val g = l.gatt; val tx = l.tx
-        val ok = try {
-            if (g == null || tx == null) false else {
-                g.setCharacteristicNotification(tx, true)
-                val d = tx.getDescriptor(NexoBleSpec.CCCD_UUID)
-                if (d == null) false
-                else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
-                else {
-                    @Suppress("DEPRECATION")
-                    d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-                    @Suppress("DEPRECATION")
-                    g.writeDescriptor(d)
-                }
+        ClientSetup(
+            ask = { ask(l).also { if (it == null) close(l, "no se pudieron pedir las notificaciones") } },
+            later = { ms, f -> handler.postDelayed({ f() }, ms) },
+            alive = { links[l.link] === l && !l.ready },
+            open = { }, // aquí se escribe al quedar listo (onDescriptorWrite); si nunca acepta, lo cierra el plazo de conexión
+        ).start()
+    }
+
+    private fun ask(l: L): Boolean? {
+        val g = l.gatt ?: return null
+        val tx = l.tx ?: return null
+        return try {
+            g.setCharacteristicNotification(tx, true)
+            val d = tx.getDescriptor(NexoBleSpec.CCCD_UUID) ?: return null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothStatusCodes.SUCCESS
+            else {
+                @Suppress("DEPRECATION")
+                d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
+                @Suppress("DEPRECATION")
+                g.writeDescriptor(d)
             }
-        } catch (e: Throwable) { false }
-        if (!ok) close(l, "no se pudieron pedir las notificaciones")
+        } catch (e: Throwable) { null }
     }
 
     // Un trozo detrás de otro (con respuesta): el siguiente sale cuando Android confirma el anterior
