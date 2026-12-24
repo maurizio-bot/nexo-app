@@ -16,6 +16,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 - Una APK cuenta solo si sale en `gh api repos/maurizio-bot/nexo-app/releases`. Detalle: skills `subir` y `relevo`.
 
 ## Prohibiciones duras
+- Apagar, cambiar, quitar o rodear el vigilante de paros o su candado, por ningún medio (tampoco con un programa aparte). Nadie: ni coordinación ni ejecutoras; solo el dueño (24-12).
 - Arreglo sin prueba roja previa por el camino real; publicar sin rev/* verde; amend tras un rojo; apilar sobre un rev/* rojo.
 - Bajar AES, reutilizar IV/nonces, quitar AAD, firma o sincronización. Cerrar o recortar caminos (BT, Wi-Fi, Wi-Fi Direct, internet, puente).
 - `npm run build:web` (borra `dist/`); tocar `base-estable-2882` o `base-estable-2823`.
