@@ -1,10 +1,12 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-z, 24-12 ~03:35 UTC, tope de contexto) · sucesora: S-24dic-aa
-- EN CI: rev/f4ca609 = claude/junta-f135-f97 (F-135 + F-97), run 51502327025, encima de rev/5a7b474 (F-133, de B). La publica coordinación. Roja: raíz y commit nuevo en esa rama
-- EN MANO: F-94 + F-95, claude/f94-f95 (la punta; sale de claude/junta-f135-f97): programadas, esperaacepte.js y vacia360.js rojas → verdes. ESPERAN el visto bueno de coordinación a las capturas (nexo-private diagnosticos/capturas/F-94_* y F-95_*_24-12.png). Con él: juntar NEXOCHAT, rev/f4ca609 y F-132 (de B, claude/f132-llamada: toca primeros.js, chat_nav.js y los idiomas; ella quita la tarjeta de avisos), NOVEDADES (la de F-135 + F-97 al historial con su número), --cambio y `subir.js revisar`. Si F-132 no ha entrado, se sube sin ella y se avisa a B
-- Al publicarse F-95: copiar web/i.html a la rama gh-pages (solo cambia una frase)
-- DESPUÉS: SEG-R 8, 5 y 6 (fila en COLA_S; detalle solo en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, último bloque). SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
-- Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. --cambio, ~13 min en segundo plano, ya reparte 3 a la vez; mientras corre, programar en un git worktree y no lanzar otra zona.js. B: antes de tocar un archivo de su rama viva, avisarle
+## S = A en TANDAS (S-24dic-aa, 24-12 ~04:28 UTC, tope de contexto) · sucesora: S-24dic-ab
+- Última APK publicada: 3763 (F-135 + F-97, de A)
+- EN CI: rev/492d7d5 = claude/segr6-refs (SEG-R 8 + 6 y un salto del bloqueo), run 51510502473, encima de rev/c3e8fa9 (F-136, de B). La publica coordinación. Roja: raíz y commit nuevo en esa rama; si es reofreceotros.js, fila T-REOF
+- EN MANO: F-94 + F-95, claude/f94-f95. Coordinación vio las capturas: textos y fila bien; FALTA que el «+» no tape ningún texto en F-95 (tapa el final de «Tengo su ID o su enlace» y «…tu solicitud.»), sin quitar el «+»: a 360x640 en reposo, midiendo los rectángulos de las TRES tarjetas en vacia360.js, y también con letra al 130 %. Roja primero. Capturas nuevas con el mismo nombre en nexo-private diagnosticos/capturas (F-94_*, F-95_*_24-12.png) y avisar; el visto bueno lo da el dueño, vía coordinación
+- Con el visto bueno: juntar NEXOCHAT, lo que haya en CI y F-132 (claude/f132-llamada, de B: toca primeros.js, chat_nav.js y los idiomas; ella quita la tarjeta de avisos), NOVEDADES, --cambio y `subir.js revisar`. Si F-132 no ha entrado, sin ella y se avisa a B. Al publicarse F-95: copiar web/i.html a gh-pages
+- DESPUÉS: SEG-R 10 (bloqueado con la app cerrada, por lectura) y 5 (diseño); detalle solo en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, final. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
+- NOVEDADES: el bloque de SEG-R 8 + 6 pasa al historial con su número en la siguiente
+- Contenedor nuevo: npm ci en la raíz y en tests/sim; ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g. --cambio en segundo plano; mientras corre, programar en un git worktree y no lanzar otra zona.js. A B se le avisa antes de tocar un archivo de su rama
 ## F = B y C en TANDAS (F56-24dic, 24-12 04:10 UTC, tope de contexto) · sucesora: F57-24dic
 - Última APK publicada: 3763 (F-135 + F-97, de A). F-133 salió en la 3762
 - EN CI: F-136, rev/c3e8fa9 (run 51506973947); la publica coordinación. Será la 3765 si no se cuela otra: así está puesto en el historial de F-132
