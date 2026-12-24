@@ -426,7 +426,7 @@ export const BLE_UI_METHODS = {
     window.addEventListener('nexo:ble:peerReady', function(e) {
       try {
         var nxP = _normId((e.detail && e.detail.nexoId) || '');
-        if (nxP && self.ackSystem && typeof self.ackSystem.flushReceipts === 'function') self.ackSystem.flushReceipts(nxP, 'Bluetooth listo');
+        if (nxP && self.ackSystem && typeof self.ackSystem.flushReceipts === 'function') { self.ackSystem.flushReceipts(nxP, 'Bluetooth listo'); self.ackSystem.repiteLeidos(nxP); } // F-113
       } catch (err) {}
     });
     // 3176: contacto recién creado cuyo kx (fx: entiende reacciones, editar, eliminar para todos…) llegó antes de serlo

@@ -11,7 +11,7 @@ import { ackIncoming } from './ble_ack_incoming.js';
 import { ackSync } from './ble_sync.js';
 import { ackResume } from './ble_ack_resume.js';
 import { ackBt } from './ble_ack_bt.js'; // 02-12: espera del acuse por Bluetooth
-import { ackRcpt } from './ble_ack_rcpt.js'; // acuses juntos y acuses que no salieron
+import { ackRcpt } from './ble_ack_rcpt.js'; import { ackLeidos } from './leidos_repite.js'; // acuses juntos y acuses que no salieron; «leído» repetido una vez (F-113)
 import { ackKeys } from './ble_ack_keys.js'; // clave para cifrar al contacto y su pedido (kx)
 import { noteUnsignedAck } from './ack_lostme.js';
 import { msgEntregado } from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea MSG
@@ -903,6 +903,7 @@ export class BleAckSystem {
     var obj = { v: 1, type: type, msgId: msgId, from: myNx, ts: Date.now() };
     if (extra && extra.got === 1) obj.got = 1;
     var target = _normId(routeTo) || _normId(this._resolveNexoId(deviceId));
+    if (type === 'read_receipt') this._lrNota(target, msgId, ''); // F-113
     if (!puedeSalir(target, msgId)) { this._rcptNote(target, type, msgId, extra, false); return Promise.resolve(false); } // F-90: espera a que lo desbloquee
     // 3178: por Bluetooth solo «sale» con el enlace listo: con el otro lejos el nativo la acepta igual y la deja en una cola que solo
     // se vacía si vuelven a conectar por Bluetooth (si después se ven por internet, nunca llegaba)
@@ -918,7 +919,7 @@ export class BleAckSystem {
     var p = (c && c.proto === 2 && c.publicKey && _ackRe.test(target))
       ? e2eAckTag(c.publicKey, type + (obj.got === 1 ? '+got' : '') + '|' + msgId + '|' + _normId(myNx) + '|' + target).then(function(a) { if (a) obj.a = a; return out(); }, out)
       : out();
-    return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });
+    return p.then(function(ok) { self._rcptNote(target, type, msgId, extra, ok); if (ok && type === 'read_receipt') self._lrNota(target, msgId, self._lrVia(deviceId, routeTo)); return ok; }, function() { self._rcptNote(target, type, msgId, extra, false); return false; });
   }
   _sendRouted(obj, fallbackDeviceId) {
     var self = this, relay = this.ble && this.ble.relay;
@@ -978,7 +979,7 @@ export class BleAckSystem {
 // Reestructuración 15-11: los métodos de BleAckSystem están repartidos en ble_ack_files.js (envío de archivos), ble_ack_incoming.js
 // (recepción), ble_ack_resume.js (reanudar y limpiar) y ble_ack_keys.js (clave para cifrar y su pedido). Se unen a la clase como sus métodos normales (no enumerables).
 function _mixAck(o) { Object.getOwnPropertyNames(o).forEach(function(k) { Object.defineProperty(BleAckSystem.prototype, k, { value: o[k], writable: true, configurable: true, enumerable: false }); }); }
-_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt); _mixAck(ackKeys);
+_mixAck(ackFiles); _mixAck(ackIncoming); _mixAck(ackResume); _mixAck(ackSync); _mixAck(ackBt); _mixAck(ackRcpt); _mixAck(ackLeidos); _mixAck(ackKeys);
 export function createAckSystem(bleInterface) { return new BleAckSystem(bleInterface); }
 // Lo que otros archivos y las pruebas importan de aquí (ahora en ble_ack_shared.js)
 export { _isBusyErr, _busyBackoffMs, _fenixYieldBle, _readTooEarly, _netFileAutoRetry, _bigxFullBlock, _assemblyTimeoutFor } from './ble_ack_shared.js';

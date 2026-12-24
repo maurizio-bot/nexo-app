@@ -44,6 +44,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._avisar(nx, 'enlace_nuevo');
+    if (this.ackSystem && typeof this.ackSystem.repiteLeidos === 'function') this.ackSystem.repiteLeidos(nx); // F-113
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'Wi-Fi comprobado'); } catch (e) { _rutaErr(this, 'upgradeLinks.lan', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: 'wifi' });
   },
@@ -224,6 +225,7 @@ export const BLE_LINK_METHODS = {
     if (this.relay) this.relay.onLinkChange();
     this._processPendingMessages(id);
     this._avisar(nx, 'enlace_nuevo');
+    if (this.ackSystem && typeof this.ackSystem.repiteLeidos === 'function') this.ackSystem.repiteLeidos(nx); // F-113
     try { if (typeof this._p2Upgrade === 'function') this._p2Upgrade(nx, id); } catch (eP) {} // SEG-4: ¿sigue en el protocolo 1? se le pide el 2
     try { if (this.ackSystem && typeof this.ackSystem.upgradeLinks === 'function') this.ackSystem.upgradeLinks(nx, 'en línea por internet'); } catch (e) { _rutaErr(this, 'upgradeLinks.net', e); } // 3080
     _safeDispatchEvent('nexo:ble:linkChange', { nexoId: nx, via: this.linkOf(nx) });
