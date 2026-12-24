@@ -4,7 +4,7 @@ Alternativa a Firebase Functions para quien **no quiere activar Blaze / poner ta
 `POST { "to": "<token FCM>" }` y le pide a Firebase (FCM) que despierte ese teléfono. **El despertar lo sigue
 haciendo Firebase**; esto solo se lo pide, firmando con la cuenta de servicio del proyecto `nexo-7994a`.
 
-- **Costo: $0** (plan gratis de Cloudflare: 100.000 pedidos/día; esto usa muchísimo menos).
+- **Costo: $0** (plan gratis de Cloudflare: da para unos 50.000 toques al día; la app usa muchísimo menos).
 - **Sin tarjeta, sin facturación** → no aparecen los errores de billing de Google.
 - La criptografía (firma del token de Google) está **probada**: `node push-sender/cloudflare/test_sign.mjs`.
 
