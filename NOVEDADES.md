@@ -46,7 +46,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Si apagas las confirmaciones de lectura, los «leído» que aún no habían salido ya no se mandan, ni al volver la conexión.
 - Si alguien abre tu estado con video mientras todavía se sube, le llega por internet sin mandarlo dos veces: menos datos y menos espera.
 
-### APK de rev/5a7c974 (F-156, F-19, F-147 y F-115; 24-12-2026)
+### APK 3793 (F-156, F-19, F-147 y F-115; 24-12-2026)
 - Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
 - En una videollamada, al cambiar de red la imagen vuelve antes.
 - La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
