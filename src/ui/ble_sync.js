@@ -491,7 +491,7 @@ export const ackSync = Object.assign({
     if (el.send.length < send.length) console.log('[SYNC] ' + nx + ': ' + (send.length - el.send.length) + ' texto(s) pasan del cupo de esta apertura: con «actualizar» o al volver a abrir'); // i18n-ok: registro
     send = el.send;
     if (alSaber) alSaber(el.nb, puedo);
-    send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
+    send.forEach(function(x) { var k = nx + '|' + x.id, r = recent.get(k); x.antes = r || null; recent.set(k, { at: now, wait: r ? Math.min(r.wait * 2, SYNC_RESEND_CAP_MS) : SYNC_RESEND_FIRST_MS }); });
     if (pull) pull.sent += send.length;
     while (recent.size > SYNC_RESENT_MAX) recent.delete(recent.keys().next().value);
     if (send.length) self._syncResentSave();
@@ -516,14 +516,23 @@ export const ackSync = Object.assign({
     var i = 0, nAtt = 0;
     var next = function() {
       if (i >= send.length) return;
-      var m = send[i++].m, txt = m.content || m.text || '';
+      var x = send[i++], m = x.m, txt = m.content || m.text || '';
+      var noSalio = function(e) { self._syncNoSalio(nx, x, e); next(); }; // F-1
       // S2: un adjunto va por el envío de archivos (cualquier camino); como mucho ATT_RESEND_MAX por vuelta (el resto, en la siguiente)
-      if (_isAtt(m)) { if (++nAtt > ATT_RESEND_MAX) return next(); return self._syncSendAtt(deviceId, nx, m).then(next, next); }
+      if (_isAtt(m)) { if (++nAtt > ATT_RESEND_MAX) return noSalio(); return self._syncSendAtt(deviceId, nx, m).then(function(ok) { if (ok) next(); else noSalio(); }, noSalio); }
       if (!txt) return next();
       var p = txt.length <= 150 ? self.sendWithRetry(deviceId, txt, m.msgId, m.seq, { to: nx }) : self.sendChunkedMessage(deviceId, txt, { to: nx }, m.msgId, m.seq);
-      p.then(next, next);
+      p.then(next, noSalio);
     };
     next();
+  },
+  // F-1: la espera entre reenvíos (1 min, 2, 4… hasta 30) es para lo que SÍ salió. Lo que no salió (enlace cortado, sin acuse, sin clave) queda como
+  // antes de esta tanda y sale en cuanto se pueda; antes cada intento fallido la doblaba. «Ya en su buzón de internet» sí salió
+  _syncNoSalio(nx, x, e) {
+    if (e && e.code === 'IN_MAILBOX') return;
+    var m = this._syncResentMap(), k = nx + '|' + x.id;
+    if (x.antes) m.set(k, x.antes); else m.delete(k);
+    this._syncResentSave();
   },
   _syncDifApunta(nx, S, dayList, mineByDay, theirs, send, enEspera) {
     var self = this, bi = self.ble, salen = {}, rec = [];
@@ -642,6 +651,7 @@ export const ackSync = Object.assign({
         Promise.resolve(p).then(seguir, function(e) {
           // F-21 (frío 22-12): si no sale (límite de los relés, sin red…), la tanda para; los que faltan no gastan su espera y vuelven con
           // el próximo ✓✓. «Ya en el buzón» sí salió.
+          if (why !== 'acuse') self._syncNoSalio(k, x, e); // F-1 (con «acuse» el que falló sí la gasta: si no, taparía a los demás en cada ✓✓)
           if (why !== 'acuse' || (e && e.code === 'IN_MAILBOX')) return seguir();
           for (; i < send.length; i++) devuelve(send[i]);
           self._syncResentSave();

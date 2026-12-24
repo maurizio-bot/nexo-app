@@ -69,6 +69,11 @@ const logs = [];
   const oAtt = AS._syncSendAtt; let at = []; AS._syncSendAtt = (dv, nx, m) => { at.push(m.msgId); return Promise.resolve(true); };
   await otro(null, null, { items: fotos }); await sleep(200); const f1 = at.slice(); at = []; await otro(null, null, { items: fotos }); await sleep(200);
   r.fotos = [f1.length, at.length]; r.s12_lo_que_pasa_del_tope_sale_despues = f1.length === 10 && at.length === 2 && at.every((id) => f1.indexOf(id) < 0);
+  // un archivo que no salió ahora (su aviso sigue en su buzón, se está subiendo…) tampoco: el ✓✓ de uno más nuevo lo encontraba «recién reenviado»
+  const f13 = [mk('msg' + (t0 + 5000) + 'ggggggg', t0 + 5000)]; f13[0].m.attachmentType = 'image'; f13[0].m.attachmentPayload = 'big';
+  AS._syncSendAtt = () => Promise.resolve(false); await otro(null, null, { items: f13 });
+  at = []; AS._syncSendAtt = (dv, nx, m) => { at.push(m.msgId); return Promise.resolve(true); }; await otro(null, null, { items: f13 });
+  r.s13_archivo_que_no_salio_no_espera = at.length === 1;
   AS._syncSendAtt = oAtt;
   // (3) F-80b (regla 1, dueño 23-12: antes, cada 15 s con el chat abierto): UNA comparación por apertura, y ninguna más aunque el chat siga abierto
   let ss = 0;
