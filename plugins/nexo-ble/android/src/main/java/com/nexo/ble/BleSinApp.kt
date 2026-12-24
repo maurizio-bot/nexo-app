@@ -185,7 +185,13 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
         override fun selloDesde(from: String): Long = SelloMarcas.de(from)
         // Bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify). F-155: lo lee antes BleService.startSinApp; aquí, si no pudo
-        override fun asegura() = NetBgHome.loadMuted(ctx)
+        // (como mucho cada 2 s: esto corre en el hilo principal, y un archivo dañado falla siempre)
+        private var leyoAt = 0L
+        override fun asegura() {
+            if (SobreOculto.sabidas() && MutedChats.loaded) return
+            val t = android.os.SystemClock.elapsedRealtime(); if (leyoAt != 0L && t - leyoAt < 2000) return
+            leyoAt = t; NetBgHome.loadMuted(ctx)
+        }
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)
