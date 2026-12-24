@@ -371,10 +371,10 @@ export function _sendFileFor(contactId, msgId, type, payload, meta, opts) {
 }
 
 // Texto a cualquier chat (el abierto u otro). hidden: acción del chat (no se muestra ni cuenta como último)
-export function _sendTextTo(cid, wire, plain, hidden) {
+export function _sendTextTo(cid, wire, plain, hidden, conId) { // conId (D-5): el id ya fijado de un mensaje programado
   var bi = window.bleInterface;
   if (!cid || !bi || typeof bi.sendChatMessage !== 'function') return null;
-  var msgId = 'msg' + Date.now() + '' + rndId(9);
+  var msgId = conId || 'msg' + Date.now() + '' + rndId(9);
   var seq = typeof bi.getNextSeq === 'function' ? bi.getNextSeq() : 0;
   _msgContactMap[msgId] = cid;
   var vm = { msgId: msgId, messageId: msgId, contactNexoId: cid, content: wire, _own: true, status: 'sending', timestamp: Date.now(), seq: seq };

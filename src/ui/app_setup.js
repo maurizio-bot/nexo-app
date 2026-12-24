@@ -23,6 +23,7 @@ import { openStickerPicker, isValidStickerImg, isValidStickerVid } from './stick
 import { openStickerEditor } from './sticker_editor.js';
 import { openTttForContact } from './ttt.js';
 import { openGamePicker } from './game_menu.js';
+import { programarEscrito } from './programados_ui.js'; // D-5
 import { openChatSearch } from './search_ui.js';
 import { getPermissionShim } from '../core/NexoPermissionShim.js';
 import { markBtSkipped } from './add_empty.js'; // 04-12: «Seguir sin Bluetooth» deja rastro (aviso en Agregar)
@@ -103,6 +104,7 @@ export function _bindAttachmentHandlers() {
       else if (type === 'sticker') { _closeAttachMenu(); var _scid = _getCurrentContactId(); openStickerPicker(_scid, _sendStickerTo, function() { openStickerEditor(_scid, _sendStickerTo); }); }
       else if (type === 'ttt') { _closeAttachMenu(); openTttForContact(_getCurrentContactId()); } // compat: por si quedó algún item viejo
       else if (type === 'games') { _closeAttachMenu(); openGamePicker(_getCurrentContactId()); } // salón de juegos (game_menu.js)
+      else if (type === 'programar') { _closeAttachMenu(); programarEscrito(_tomaEscrito, _vaciaCaja); } // D-5
       else if (type === 'search') { _closeAttachMenu(); openChatSearch(); } // #dueño 05-11: la lupa se mudó acá (antes en la cabecera)
     });
   });
@@ -116,6 +118,19 @@ export function _bindAttachmentHandlers() {
       _closeAttachMenu();
     }
   });
+}
+
+// D-5: lo escrito en la caja, tal como saldría al enviarlo (con su cita); null si no hay nada o se está editando
+function _tomaEscrito() {
+  var i = document.getElementById('message-input'), text = i ? i.value.trim() : '', cid = _getCurrentContactId();
+  if (!text || !cid || (_editing && _editing.id)) return null;
+  var gs = window.bleInterface && window.bleInterface.groups, cita = _replyTo && ((gs && gs.isGroup(cid)) || _peerUnderstands(cid));
+  return { cid: cid, plain: text, wire: cita ? JSON.stringify({ type: 'nexo_txt', t: text, rp: _replyTo }) : text };
+}
+function _vaciaCaja() {
+  var i = document.getElementById('message-input'); if (!i) return;
+  i.value = ''; _cancelReply();
+  i.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 export function _showPermissionOverlay() {
@@ -344,8 +359,14 @@ export function _setupMessageInput() {
     // #dueño 07-11: precalentar el micrófono apenas tocás el botón, para que al grabar ya esté listo y no se coma la 1.ª palabra.
     try { if (typeof window !== 'undefined') window.__nexoPrewarmMic = _prewarmMic; } catch (e) {}
     btn.addEventListener('pointerdown', function() { if (btn.classList.contains('mic-mode')) _prewarmMic(); });
+    btn.addEventListener('contextmenu', function(e) { if (!btn.classList.contains('mic-mode')) e.preventDefault(); });
     btn.addEventListener('touchstart', function(e) {
-      if (!btn.classList.contains('mic-mode')) return;
+      if (!btn.classList.contains('mic-mode')) { // D-5: con texto, mantener pulsado = programarlo
+        _isLongPress = false;
+        if (_editing && _editing.id) return; // guardar una edición, aunque se pulse largo
+        _longPressTimer = setTimeout(function() { _isLongPress = true; haptic('confirm'); programarEscrito(_tomaEscrito, _vaciaCaja); }, LONG_PRESS_MS);
+        return;
+      }
       _prewarmMic(); // #dueño 07-11: el micrófono empieza a encenderse ya, durante el toque
       _isLongPress = false;
       try { voiceSlideStart(e.touches && e.touches[0] ? e.touches[0].clientX : null); } catch (er) {} // 3143: deslizar a la izquierda cancela la nota
@@ -359,6 +380,7 @@ export function _setupMessageInput() {
     }, { passive: true });
     btn.addEventListener('touchend', function() {
       if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
+      if (document.getElementById('nexo-prog-sheet')) return; // D-5: no era una nota de voz
       var cancelled = false;
       try { cancelled = voiceSlideEnd(); } catch (er) {}
       // 3145: pulsación larga + soltar = enviar la nota (como WhatsApp); el toque rápido sigue grabando hasta ➤

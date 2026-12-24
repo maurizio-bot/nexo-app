@@ -225,3 +225,15 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 #nx-wifi-card .no { align-self: start; width: 40px; height: 40px; margin: -6px 0 0; border: none; background: transparent; color: var(--nx-muted); font-size: 22px; line-height: 1; cursor: pointer; }
 #nx-wifi-card .si { grid-column: 1 / -1; margin: 8px 6px 0 0; min-height: 44px; padding: 10px 14px; border: none; border-radius: 14px; background: var(--nx-grad); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 #nx-wifi-card .si:disabled { opacity: 0.55; cursor: default; }
+/* D-5: mensajes programados (programados_ui.js) */
+#nx-prog-bar { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 12px; border-left: 2px solid var(--nx-cyan, #00c8ff); border-radius: 8px; color: var(--nx-text); font-size: 13px; }
+#nx-prog-bar.tarde { border-left-color: #fbbf24; }
+.nx-prog-que { font-weight: 600; flex-shrink: 0; max-width: 60%; }
+.nx-prog-ve { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--nx-muted); }
+.nx-prog-uno { padding: 10px 14px; }
+.nx-prog-uno + .nx-prog-uno { border-top: 1px solid var(--nx-line); }
+.nx-prog-cuando { font-size: 13px; font-weight: 600; color: var(--nx-cyan, #00c8ff); }
+.nx-prog-cuando.tarde { color: #fbbf24; }
+.nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
+.nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
+.nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }

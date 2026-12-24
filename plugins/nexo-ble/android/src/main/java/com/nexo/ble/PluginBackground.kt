@@ -723,3 +723,13 @@ internal fun NexoBlePlugin.netBgPresImpl(call: PluginCall) {
     val ok = NetBgPres.config(presK, call.getString("sub") ?: "", call.getString("cert") ?: "", call.getLong("desde") ?: 0L, call.getLong("hasta") ?: 0L)
     call.resolve(JSObject().put("ok", ok))
 }
+
+// D-5: la app da los mensajes programados que siguen esperando ([{id, chat, name, at}], sin su texto) al arrancar y cada vez que cambian. A su
+// hora los manda ella; si no pudo, avisa el nativo (ProgramadosHome). Los chats que ya no tienen ninguno vencido pierden su aviso.
+internal fun NexoBlePlugin.setProgramadosImpl(call: PluginCall) {
+    val ctx = appCtx ?: context
+    val l = try { Programados.leer(call.getArray("lista")) } catch (e: Exception) { call.reject("lista de programados ilegible"); return }
+    if (moveFrozen) { call.resolve(JSObject().put("ok", false)); return }
+    val fuera = call.getArray("fuera")?.let { a -> (0 until a.length()).map { a.optString(it).lowercase() } } ?: emptyList()
+    ProgramadosHome.pon(ctx, l, fuera) { ok -> call.resolve(JSObject().put("ok", ok)) }
+}
