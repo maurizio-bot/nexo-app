@@ -903,4 +903,7 @@ export default {
   name_fix_note2: "✏️ Itinama ang pangalan: ngayon «{b}».",
   prof_seen_fix: "Makikita ka ng mga contact mo bilang «{name}». Maitatama mo ito nang isang beses; natitirang araw: {n}.",
   prof_name_fix: "Itama ang pangalan ko",
+  // D-3
+  kb_priv: "Pribadong keyboard",
+  kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
 };

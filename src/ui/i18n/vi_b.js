@@ -903,4 +903,7 @@ export default {
   name_fix_note2: "✏️ Đã sửa tên: nay là «{b}».",
   prof_seen_fix: "Liên hệ thấy bạn là «{name}». Bạn có thể sửa một lần; số ngày còn lại: {n}.",
   prof_name_fix: "Sửa tên của tôi",
+  // D-3
+  kb_priv: "Bàn phím riêng tư",
+  kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
 };

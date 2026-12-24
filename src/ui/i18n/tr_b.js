@@ -903,4 +903,7 @@ export default {
   name_fix_note2: "✏️ Adını düzeltti: şimdi «{b}».",
   prof_seen_fix: "Kişileriniz sizi «{name}» olarak görür. Bir kez düzeltebilirsiniz; kalan gün: {n}.",
   prof_name_fix: "Adımı düzelt",
+  // D-3
+  kb_priv: "Gizli klavye",
+  kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
 };

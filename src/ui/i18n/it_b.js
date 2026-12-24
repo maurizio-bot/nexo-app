@@ -903,4 +903,7 @@ export default {
   name_fix_note2: "✏️ Ha corretto il suo nome: ora «{b}».",
   prof_seen_fix: "I tuoi contatti ti vedono come «{name}». Puoi correggerlo una volta; giorni rimasti: {n}.",
   prof_name_fix: "Correggi il mio nome",
+  // D-3
+  kb_priv: "Tastiera privata",
+  kb_priv_sub: "Chiede alla tua tastiera di non imparare da ciò che scrivi in Nexbeat. Ogni tastiera decide se rispettarlo.",
 };
