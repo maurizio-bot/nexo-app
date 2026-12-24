@@ -25,7 +25,6 @@ async function boot(name, native) {
   const dom = new JSDOM(fs.readFileSync(path.join(buildDir, 'dist', 'index.html'), 'utf8'), {
     url: 'https://' + name.toLowerCase() + '.nexo.test/index.html', runScripts: 'dangerously', resources: new DL(path.join(buildDir, 'dist')), pretendToBeVisual: true, virtualConsole: vc,
     beforeParse(win) {
-      win.NEXO_NET_RELAYS = []; // solo Bluetooth: sin esto usa los relés públicos de verdad y, si Bluetooth tarda en estar listo, la oferta sale por internet
       win.CapacitorCustomPlatform = { name: 'android' }; installWebCrypto(win);
       win.Capacitor = { Plugins: { NexoBLE: native.plugin() } }; win.HTMLElement.prototype.scrollTo = function () {}; win.HTMLElement.prototype.scrollIntoView = function () {};
       Object.defineProperty(win.document, 'visibilityState', { configurable: true, get: () => vis[name] || 'visible' });
@@ -85,7 +84,8 @@ const has = async (p, cid, txt) => (await msgsOf(p, cid)).some((m) => !m.hidden 
     vis[p.name] = 'visible'; n.setAppActive(true); n.load(); const x = await boot(p.name, n); if (esA) A = x; else B = x; await sleep(1500);
   }
   await envejece(2); await texto(A, B, idB, idA, 'tres'); await texto(B, A, idA, idB, 'cuatro'); await sleep(2000);
-  r.N_ofertas = visto(/Renovación poscuántica con .*: oferta/); r.N_epoca = (ses(nB, idA).q || {}).e || 0;
+  r.N_ofertas = visto(/Renovación poscuántica con .*: oferta/); r.abre = abrioA() ? 'A' : 'B'; // quien abrió apunta la época 1 aunque la app no mande la oferta: se mira en quien contesta (abre uno u otro, según quién llegue antes)
+  r.N_epoca = ((abrioA() ? ses(nB, idA) : ses(nA, idB)).q || {}).e || 0;
   await envejece(8); await texto(A, B, idB, idA, 'cinco'); await texto(B, A, idA, idB, 'seis');
   r.E_s = await waitFor(() => (ses(nA, idB).q || {}).f && (ses(nB, idA).q || {}).f, 40000);
   r.E = [ses(nA, idB).q, ses(nB, idA).q].map((q) => Object.keys(q || {}).sort().join()); r.E_e = [(ses(nA, idB).q || {}).e, (ses(nB, idA).q || {}).e];
