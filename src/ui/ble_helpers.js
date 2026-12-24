@@ -4,6 +4,7 @@ import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
 import { t } from './i18n.js'; // 10-12: hora relativa de la lista de chats
 import { vencido, ocultoEspera } from '../core/late_ts.js'; // F-11c, F-22
+import { ponLetrero } from './toast.js';
 /**
  * NEXO — Funciones auxiliares de la interfaz Bluetooth (sacadas de ble_interface.js en la ronda 2752, sin cambios):
  * NEXO ID, UUID, contactos y fijados en el vault, ids de enlace (lan:/net:), vista previa, estados, llamadas seguras al
@@ -718,9 +719,8 @@ export function _showToast(message, type) {
   // B-EST (26-11): el aviso corto de la app (nexo_theme.css), no un color liso por tipo. Sin «toast» ni «log» en la clase: critical.css esconde esas
   toast.className = 'nx-aviso' + (type === 'error' ? ' nx-aviso-err' : type === 'warn' ? ' nx-aviso-warn' : '');
   toast.style.cssText = 'position:fixed;top:24px;left:50%;transform:translateX(-50%);padding:12px 20px;border-radius:10px;background:' + (colors[type] || colors.info) + ';color:' + (type === 'warn' ? '#000' : '#fff') + ';font-size:14px;font-weight:600;z-index:2147483647;box-shadow:0 4px 16px rgba(0,0,0,0.4);opacity:0;transition:opacity 0.3s ease;pointer-events:none;max-width:80%;text-align:center;';
-  document.body.appendChild(toast);
+  ponLetrero(toast, 0, function() { toast.style.opacity = '0'; setTimeout(function() { if (toast.parentNode) toast.remove(); }, 300); });
   requestAnimationFrame(function() { toast.style.opacity = '1'; });
-  setTimeout(function() { toast.style.opacity = '0'; setTimeout(function() { if (toast.parentNode) toast.remove(); }, 300); }, 3500);
 }
 
 export function _isControlPacket(content) {

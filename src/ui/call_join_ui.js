@@ -9,6 +9,7 @@
  *  - mergeKey: lo que se puede unir ahora (para rehacer los botones solo si cambia).
  */
 import { t } from './i18n.js';
+import { ponLetrero } from './toast.js';
 import { _normId } from './chat_format.js';
 import { _getGradientForUUID, _getInitials } from './ble_helpers.js';
 import { paintAvatar } from './avatar.js';
@@ -22,15 +23,13 @@ export function contactName(nx) { var c = vaultFindContactByNexoId(nx); return (
 // P2·F2: texto del estado «llamando» del que llama: «Sonando…» si el otro teléfono acusó el timbre, «No le llega» si a los 15 s no acusó
 export function callingLabel(st, base) { return st && st.dir === 'out' && st.state === 'calling' ? (st.rang ? t('call_ringing', 'Sonando…') : st.noReach ? t('call_noreach', 'No le llega') : base) : base; }
 export function callToast(text, ms) {
-  var old = document.getElementById('nexo-call-aviso'); if (old) old.remove();
   var el = document.createElement('div');
   el.id = 'nexo-call-aviso'; el.setAttribute('role', 'status');
   el.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2147483646;max-width:90vw;box-sizing:border-box;' +
     'padding:12px 20px;border-radius:16px;background:var(--nx-sheet,#141826);border:1px solid var(--nx-line,rgba(255,255,255,.14));color:var(--nx-text,#fff);' +
-    'font-size:13px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.5);pointer-events:none;';
+    'font-size:13px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.5);';
   el.textContent = text;
-  (document.body || document.documentElement).appendChild(el);
-  setTimeout(function() { if (el.parentNode) el.remove(); }, ms || 4000);
+  ponLetrero(el, ms);
 }
 
 export function mergeKey() { var b = _bi(), m = mergeCheck(b, contactName); return (m ? (m.ok ? m.kind : 'n') : '') + (bridgeOf(b) ? '|b' : ''); }

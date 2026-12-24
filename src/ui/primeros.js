@@ -26,6 +26,7 @@ import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
 import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { copiaNativa } from '../fenix/copia_cuenta.js';
+import { ponLetrero } from './toast.js';
 
 var K_FIRST = 'nexbeat_primera_vez';   // '1' desde la portada hasta que se pidieron los permisos
 var K_PORTADA = 'nexbeat_portada';     // '1' = ya se vio la portada
@@ -44,11 +45,8 @@ function _nameOf(nx) {
 }
 function _toast(txt, ms) {
   try {
-    var old = document.getElementById('nx-pri-toast'); if (old && old.parentNode) old.parentNode.removeChild(old);
     var d = _el('div', '', txt); d.id = 'nx-pri-toast'; d.setAttribute('role', 'status');
-    document.body.appendChild(d);
-    setTimeout(function() { if (d.parentNode) d.parentNode.removeChild(d); }, ms || 6000);
-    d.onclick = function() { if (d.parentNode) d.parentNode.removeChild(d); };
+    ponLetrero(d, ms);
   } catch (e) {}
 }
 
