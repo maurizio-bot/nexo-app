@@ -3,7 +3,7 @@ import { rxClave } from './core/id_autor.js';
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
 import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
-import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js';
+import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js'; import { sinLocales } from './ui/ble_ack_shared.js';
 import { openGroupChat } from './ui/groups_ui.js';
 import { _clearMessageContainer, _setupBackButton } from './ui/chat_nav.js';
 import { _loadPersistedMessages, _renderMessage, _removeIncomingPlaceholder, _onFileProgress, _updateMessageStatus, _updateMessageStorageStatus } from './ui/render.js';
@@ -201,7 +201,7 @@ function _handleIncomingMessage(msg) {
         if (bgs && bgs.loaded === false && typeof bgs.whenLoaded === 'function') { bgs.whenLoaded(rxClave(msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId), function() { _handleIncomingMessage(msg); }); return; }
         var gr = bgs ? bgs.receive(genv, msg.senderNexoId || msg.deviceUUID, msg.messageId || msg.msgId) : null;
         if (!gr) return;
-        msg.groupId = gr.gid; msg.content = gr.content; msg.directo = 1; // SEG-F: de su autor, por su canal
+        msg.groupId = gr.gid; gr.content = sinLocales(gr.content); msg.content = gr.content; msg.directo = 1; /* SEG-R 6 */ // SEG-F: de su autor, por su canal
         if (gr.gf && !groupAttachment(gr.content)) msg.gf = gr.gf; // SEG-F
         var gat = groupAttachment(gr.content);
         if (gat) { msg.attachmentType = gat.attachmentType; msg.attachmentPayload = gat.payload; msg.attachmentMeta = gat.meta || {}; }
