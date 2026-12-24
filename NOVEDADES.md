@@ -17,30 +17,40 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: si está apagado aquí, si lo tiene apagado la otra persona o si no contestó.
 - Con un toque lo enciendes, o le pides a tu contacto que lo encienda.
 - Al encenderse, el archivo sale solo.
+- Las videollamadas por internet gastan menos datos.
 </es-419>
 <it-IT>
 - Quando invii un file, se serve il Wi-Fi e non si può usare, la chat ti dice perché: è spento qui, è spento dall'altra parte o non c'è stata risposta.
 - Con un tocco lo accendi, oppure chiedi al tuo contatto di accenderlo.
 - Appena è acceso, il file parte da solo.
+- Le videochiamate via internet consumano meno dati.
 </it-IT>
 <en-US>
 - When you send a file and Wi-Fi is needed but can't be used, the chat tells you why: it's off here, it's off on the other phone, or there was no answer.
 - One tap turns it on, or asks your contact to turn it on.
 - Once it's on, the file goes out by itself.
+- Video calls over the internet use less data.
 </en-US>
 <pt-BR>
 - Ao enviar um arquivo, se o Wi-Fi for necessário e não puder ser usado, o chat diz por quê: está desligado aqui, está desligado no outro celular ou não houve resposta.
 - Com um toque você liga, ou pede ao seu contato que ligue.
 - Quando ligar, o arquivo sai sozinho.
+- As videochamadas pela internet gastam menos dados.
 </pt-BR>
 <fr-FR>
 - Quand tu envoies un fichier, si le Wi-Fi est nécessaire et inutilisable, le chat te dit pourquoi : éteint ici, éteint chez l'autre ou pas de réponse.
 - D'un geste tu l'allumes, ou tu demandes à ton contact de l'allumer.
 - Une fois allumé, le fichier part tout seul.
+- Les appels vidéo par internet consomment moins de données.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3778 (24-12-2026)
+- Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. Lo que escribes va cifrado. Por ahora solo textos.
+- Si un teléfono que hacía de puente se va sin entregar tu mensaje, Nexbeat busca otro camino enseguida.
+- Si el Bluetooth se apaga a mitad de un mensaje largo, espera sin insistir en vano y sale solo cuando vuelve.
 
 ### APK 3774 (24-12-2026)
 - Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son.
