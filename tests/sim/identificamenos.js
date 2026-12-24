@@ -4,6 +4,7 @@
 //  I2  lo que manda un contacto con el reloj atrasado (etiqueta de AYER) después de una reconexión llega en ≤ 1 h;
 //  I3  lo mandado justo antes del cambio de día, estando yo sin conexión, llega al volver, sin esperar esa hora;
 //  I4  recién abierta la app, lo guardado de ayer llega enseguida;
+//  I6  lo de quien tiene el reloj adelantado (etiqueta de mañana) llega al cambiar el día, como siempre;
 //  I5  100 contactos: los 20 chats más recientes se identifican los primeros en los relés de su par; los demás, después y todos.
 // Uso: node identificamenos.js [dir_build]
 'use strict';
@@ -78,10 +79,12 @@ const hasta = async (fn, ms) => { const t0 = performance.now(); while (performan
   // --- I3: 23:58 UTC, en vivo; sin conexión; me escriben a las 23:59; vuelvo a las 00:03 ---
   ponHora(d0 + DIA - 120000); await vuelve(net); r.I3_vivo = await quieto(net, 60000);
   const con = net._connect; net._connect = () => {}; corta(net); await hasta(() => net.openRelayUrls().length === 0, 3000);
+  ponHora(d0 + DIA + 60000); r.I6_manda = await manda('adelantado'); // el reloj de quien escribe va 2 min por delante: etiqueta y hora de mañana
   ponHora(d0 + DIA - 60000); r.I3_manda = await manda('medianoche');
   ponHora(d0 + DIA + 180000); net._connect = con; net.relays.forEach((x) => { x.retryAt = 0; }); await net.tick();
   r.I3_ms = await hasta(() => llegados.has(id(0) + '|medianoche'), 30000);
   r.I3 = r.I3_vivo !== null && r.I3_manda === 'ok' && r.I3_ms !== null;
+  r.I6 = r.I6_manda === 'ok' && (await hasta(() => llegados.has(id(0) + '|adelantado'), 30000)) !== null;
 
   // --- I4: la app se abre de nuevo ---
   await quieto(net, 40000); cierra(net); r.I4_manda = await manda('ayer guardado', true);
@@ -100,7 +103,7 @@ const hasta = async (fn, ms) => { const t0 = performance.now(); while (performan
   r.I5_en_su_par = vistos; r.I5 = r.I5_ms !== null && r.I5_colados === 0 && vistos === 20 && r.I5_firmadas === 100;
 
   clearInterval(reloj);
-  r.resultado = ['I1', 'I2', 'I3', 'I4', 'I5'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
+  r.resultado = ['I1', 'I2', 'I3', 'I4', 'I5', 'I6'].every((k) => r[k] === true) ? 'OK' : 'FALLO';
   console.log = olog;
   if (r.resultado !== 'OK') console.log(logs.slice(-50).join('\n'));
   console.log('IDENTIFICAMENOS ' + JSON.stringify(r));
