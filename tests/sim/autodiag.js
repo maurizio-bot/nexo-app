@@ -84,6 +84,13 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
   r.A_ve_tick_s = await waitFor(() => !!((adA().state().sent || [])[0] || {}).ok, 20000);
   r.estado_enviado = adA().state().count === 1;
 
+  // F-92: «síntomas de hoy» cuenta también los que llaman directo (cambio_camino, pendiente_viejo, error y promesa no van por evento), una vez cada uno
+  const sy = () => { const u = A.win.__nexoUsage; return Object.assign({}, ((u.load() || {})[u.key()] || {}).sy); };
+  const sy0 = Object.assign({}, sy());
+  adA().report('pendiente_viejo', 'x9'); A.win.dispatchEvent(new A.win.CustomEvent('nexo:diag:symptom', { detail: { kind: 'miniatura', info: 'x9' } }));
+  r.F92_sintomas_de_hoy = { zombi: sy0.zombi, pendiente_viejo: sy().pendiente_viejo, miniatura: sy().miniatura };
+  r.F92_cuenta_todos = sy0.zombi === 1 && sy().pendiente_viejo === 1 && sy().miniatura === 1;
+
   // ===== (2) límites =====
   r.mismo_sintoma_repetido = adA().report('zombi', 'prueba') === 'repetido';
   r.otro_sintoma_espera_2h = adA().report('reintentos', 'x1') === 'espera';
@@ -147,7 +154,7 @@ const ocultos = async (p, from) => (await p.win.vaultLoadMessages(from)).filter(
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const nums = ['emparejados_s', 'llega_a_B_s', 'A_ve_tick_s', 'bt_de_nuevo_s', 'llega_al_volver_s', 'viejo_llega_s'];
-  const ok = r.modulo_activo && nums.every((k) => typeof r[k] === 'number') && r.evento_sintoma_manda && r.remitente_ok && r.sintoma_ok && r.texto_es_diagnostico && r.sin_burbuja_en_B && r.sin_burbuja_en_A &&
+  const ok = r.F92_cuenta_todos && r.modulo_activo && nums.every((k) => typeof r[k] === 'number') && r.evento_sintoma_manda && r.remitente_ok && r.sintoma_ok && r.texto_es_diagnostico && r.sin_burbuja_en_B && r.sin_burbuja_en_A &&
     r.estado_enviado && r.mismo_sintoma_repetido && r.otro_sintoma_espera_2h && r.apagado_no_manda && r.tope_diario && r.bandeja_B_sigue_1 && r.B_fuera && r.sintoma_con_B_ausente === 'enviado' &&
     r.no_llega_mientras_B_ausente && r.pendiente_entregado && r.dev_propio && r.barrido_detecta_viejo && r.barrido_no_repite && r.archivo_grande_esperando_no_cuenta && r.archivo_grande_por_jump_no_cuenta && r.texto_copiar_ok && r.nuevos_antes === 4 && r.nuevos_despues === 0 && r.insignia_con_nuevos && r.insignia_solo_dev && r.insignia_se_quita && r.sin_contenido_de_mensajes && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
