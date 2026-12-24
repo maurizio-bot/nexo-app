@@ -9,7 +9,10 @@
 //  E3b lo mismo por trozos (texto largo por un puente): ni se guarda para reenviarlo ni se confirma sin mostrarlo.
 //  E4  texto a un grupo (escrito en su chat): no dice «sin permiso», sus copias quedan ya en disco, le llega a B y A no se cuenta a sí mismo.
 //  E4b borrado antes de que saliera: no sale.
+//  E4c en un grupo donde no puedo escribir, no sale ni quedan copias que salgan luego.
 //  E5  sincronía pedida y contestada en ese rato: nada sale de A con remitente vacío o «unknown».
+//  E6  el ID tarda más de 40 s: lo que llega no se abre sin él ni se pierde.
+//  E7  la app se cierra mientras un mensaje de grupo espera el ID: al abrirla llega y queda ✓✓.
 // Uso: node arranqueenvio.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -153,6 +156,23 @@ function vigila(p) {
   ok('E4b_el_siguiente_llega', (await enGrupo('el de después')) !== null);
   ok('E4b_el_borrado_no', !(await B.win.vaultLoadMessages(gid)).some((m) => vis(m.content).trim() === 'borrado a tiempo'));
 
+  // E4c: B crea un grupo donde solo él escribe; A escribe ahí antes de saber quién es: al saberlo no sale, ni queda una copia que salga al reconectar
+  await waitFor(() => !sinId(), 5000);
+  B.win.NEXO_newGroupWith(); await sleep(400);
+  const hoja = B.win.document.querySelector('#nexo-group-sheet');
+  hoja.querySelectorAll('.nexo-pick-row input').forEach((cb) => { cb.checked = true; cb.dispatchEvent(new B.win.Event('change')); });
+  B.win.__nexoGrpOpts = { md: 'c', ow: 1, oa: 1, ad: [] };
+  const antesB = Object.keys(B.win.bleInterface.groups.list); click(B.win, hoja.querySelector('#nexo-group-create')); await sleep(800); B.win.__nexoGrpOpts = null;
+  const gid2 = Object.keys(B.win.bleInterface.groups.list).find((x) => antesB.indexOf(x) < 0);
+  await waitFor(() => gs.get(gid2) && gs.state(gid2), 20000);
+  if (gs.isInvited(gid2)) gs.acceptInvite(gid2);
+  ok('E4c_grupo_solo_admins', !!gs.state(gid2) && gs.state(gid2).ow === 1 && !gs.canWrite(gid2));
+  startingUp(A, 1500);
+  const w4c = gs.sendText(gid2, 'no me dejan escribir');
+  await waitFor(() => !sinId(), 5000); await sleep(1500);
+  ok('E4c_sin_copias', !!w4c && !(await A.win.vaultLoadMessages(idB)).some((m) => m.hidden && String(m.content).indexOf('no me dejan escribir') >= 0));
+  ok('E4c_fallido', !!gs.st[w4c] && gs.st[w4c].m[idB] === 'failed', gs.st[w4c]);
+
   await waitFor(() => !sinId(), 5000);
   startingUp(A, 1500);
   const devB = bi()._resolveDeviceIdForNexoId(idB, false, 'text');
@@ -160,6 +180,20 @@ function vigila(p) {
   B.win.bleInterface.ackSystem.sendSessionSync(devA, idA);
   await waitFor(() => !sinId(), 5000); await sleep(1500);
   ok('E5_remitente_siempre', !malos.length, malos.slice(0, 4));
+
+  // E6: el ID tarda más que las dos esperas de 20 s: lo que llega no se intenta abrir sin él (se daba por visto y se perdía): entra al tenerlo
+  await waitFor(() => !sinId(), 5000); mark = logs.length;
+  startingUp(A, 43000);
+  sendText(B, 'con el ID muy lento');
+  await waitFor(() => !sinId(), 50000);
+  ok('E6_no_lo_abre_sin_id', sinAbrir('A', mark) === 0, sinAbrir('A', mark));
+  r.E6_s = await waitFor(() => recibido(A, idB, 'con el ID muy lento'), 60000);
+  ok('E6_entra', r.E6_s !== null);
+
+  // E7: escrito a un grupo sin el ID y Android cierra la app en ese rato: al abrirla sale, y A no cuenta como destinatario (nunca pasaba a ✓✓)
+  await bi().openChat(gid); await sleep(600);
+  startingUp(A, 120000); sendText(A, 'cerrada a medias'); await sleep(900);
+  ok('E7_sin_id', sinId());
 
   // E0, al final: A se cierra y se abre en frío
   const guardado = Object.assign({}, A.win.localStorage);
@@ -174,6 +208,9 @@ function vigila(p) {
   ok('E0_entregado', r.E0_s !== null && await recibido(B, idA, 'en frío'));
   ok('E0_a_la_primera', sinAbrir('B', mark) === 0, sinAbrir('B', mark));
   await abre;
+  r.E7_s = await waitFor(async () => /delivered|read/.test(String(await stOf(A, gid, 'cerrada a medias'))), 60000);
+  ok('E7_doble_palomita', r.E7_s !== null, [await stOf(A, gid, 'cerrada a medias'), Object.values(bi().groups.st).filter((e) => e.g === gid && idA in e.m).length]);
+  ok('E7_sin_chat_conmigo', !(await A.win.vaultLoadMessages(idA)).length);
 
   r.fallos = fallos; r.resultado = fallos.length ? 'FALLO' : 'OK';
   console.log('ARRANQUEENVIO ' + JSON.stringify(r));
