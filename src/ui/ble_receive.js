@@ -270,7 +270,7 @@ export const BLE_RECEIVE_METHODS = {
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && !p.lt && !p.nk) self._pqHave.set(_normId(p.from), Number(p.ph) || 0);
       // v6.11.1: ¿este vecino reenvía sobres 'sx' bien? (las builds anteriores los envolvían como texto suyo)
       if (/^nx[0-9a-z]{8}$/i.test(p.from || '')) { if (p.ss) self._sxHops.add(_normId(p.from)); else self._sxHops.delete(_normId(p.from)); }
-      if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk) { self.wifiDirect.notePeerWifi(p.from, !p.wo); if (!p.lt) self.wifiDirect.tarjeta.entiende(p.from, p.wp === 1); } } // 01-12: wo = su Wi-Fi apagado
+      if (p.wd && self.wifiDirect) { self.wifiDirect.markPeer(p.from); if (!p.nk && _normId(self._macToNexoId.get(_normMac(data.deviceId)) || '') === _normId(p.from)) { self.wifiDirect.notePeerWifi(p.from, !p.wo); if (!p.lt) self.wifiDirect.tarjeta.entiende(p.from, p.wp === 1); } } // 01-12: wo = su Wi-Fi apagado
       else if (self.wifiDirect) self.wifiDirect.unmarkPeer(p.from); // ya no lo anuncia (p.ej. sin permiso)
       if (self.bigFiles) { if (p.bg) self.bigFiles.markPeer(p.from); else self.bigFiles.unmarkPeer(p.from); self.bigFiles.markL2(p.from, !!p.l2); if (!p.nk) self.bigFiles.markPipe(p.from, !!p.bp); } if (self.l2Fast) self.l2Fast.markPeer(p.from, !!p.l2p); // archivos grandes (2756; L2CAP 2758)
       if (self.caminos && !p.nk) self.caminos.onKx(p); // B.2.10: qué caminos nuevos tiene (aw / hs / rf); el del nativo con la app dormida (nk) no dice nada nuevo

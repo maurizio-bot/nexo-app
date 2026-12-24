@@ -52,6 +52,8 @@ export class WifiTarjeta {
     });
     window.addEventListener('nexo:ble:closeChat', function() { self._salir(); self.pinta(); });
     window.addEventListener('nexo:adjuntar', function() { self._alAdjuntar(); });
+    window.addEventListener('nexo:ble:fileComplete', function(e) { var nx = _nid(e && e.detail && e.detail.senderNexoId), o = self.hoy.get(nx); if (o && o.m === 'pide') { self.quita(nx); self._quitaAviso(nx); } });
+    if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function() { if (document.visibilityState !== 'hidden') self._alVolver(); });
     window.addEventListener('nexo:block', function(e) { var nx = _nid(e && e.detail && e.detail.id); if (nx && isBlocked(nx)) self.quita(nx); });
   }
 
@@ -69,14 +71,15 @@ export class WifiTarjeta {
     }).catch(function() {});
   }
 
-  // Un archivo no pudo ir por el camino rápido con nx
+  // Un archivo no pudo ir por el camino rápido con nx. Devuelve si lo dice la tarjeta (solo con su chat abierto)
   noPudo(nx, motivo, grande) {
     nx = _nid(nx);
-    if (!nx || nx !== this.chat || isBlocked(nx)) return;
+    if (!nx || nx !== this.chat || isBlocked(nx)) return false;
     var o = this.hoy.get(nx);
-    if (o && o.m === motivo) { if (!!grande === !!o.grande) return; o.grande = !!grande; }
+    if (o && o.m === motivo) { if (!!grande === !!o.grande) return true; o.grande = !!grande; }
     else this.hoy.set(nx, { m: motivo, grande: !!grande, pedido: '' });
     this.pinta();
+    return true;
   }
   entiende(nx, si) { nx = _nid(nx); if (si) this.sabe.add(nx); else this.sabe.delete(nx); }
   quita(nx, motivos) {
@@ -87,18 +90,32 @@ export class WifiTarjeta {
   // Un archivo sí salió por el camino rápido
   bien(nx) { this.quita(nx, ['yo', 'otro', 'mudo', 'permiso', 'permiso_otro']); }
 
-  // Mi Wi-Fi o el suyo cambió: la tarjeta sobra y lo que va por Bluetooth pasa al camino rápido si aún compensa
-  miWifi(on) {
+  // Al volver a la app Android entrega juntos los avisos atrasados («apagado» y «encendido» en el mismo ms, diagnóstico 24-12): un «apagado» se
+  // comprueba antes de creerlo y de decírselo a los de cerca
+  avisoMiWifi(on) {
+    var wd = this.wd;
+    if (on) { wd._onMyWifi(true); return; }
+    _plugin().wifiDirectStatus().catch(function() { return null; }).then(function(st) { if (st && st.wifiOn === true) console.log('[WIFI-DIRECT] Aviso atrasado de Wi-Fi apagado: está encendido'); else wd._onMyWifi(false); }); // i18n-ok: registro
+  }
+  // Mi Wi-Fi o el suyo cambió: la tarjeta sobra y lo que va por Bluetooth, haya tarjeta o no, pasa al camino rápido si aún compensa
+  miWifi(on, cambio) {
     var self = this;
     if (!on) return;
     Array.from(this.hoy.keys()).forEach(function(nx) {
-      var o = self.hoy.get(nx);
-      if (o.m !== 'yo' && o.m !== 'pide') return;
-      self.quita(nx);
-      if (o.m === 'pide') self._quitaAviso(nx); else subeArchivos(self.wd, nx);
+      var m = self.hoy.get(nx).m;
+      if (m === 'yo' || m === 'pide') self.quita(nx);
+      if (m === 'pide') self._quitaAviso(nx);
     });
+    if (cambio) this.wd.peers.forEach(function(nx) { subeArchivos(self.wd, nx); });
   }
-  suWifi(nx, on) { if (on && this.hoy.has(nx) && this.hoy.get(nx).m === 'otro') { this.quita(nx); subeArchivos(this.wd, nx); } }
+  suWifi(nx, on, estaba) { if (!on) return; this.quita(nx, ['otro']); if (estaba) subeArchivos(this.wd, nx); }
+  // De vuelta en la app: ¿ya dio el permiso?
+  _alVolver() {
+    var self = this, wd = this.wd, hay = Array.from(this.hoy.keys()).filter(function(k) { return self.hoy.get(k).m === 'permiso'; });
+    if (!hay.length) return;
+    wd._statusAt = 0;
+    wd._refreshStatus().then(function(st) { if (st && st.granted) hay.forEach(function(nx) { self.quita(nx, ['permiso']); subeArchivos(wd, nx); }); });
+  }
 
   // ----- pedírselo -----
   pedir(nx) {
@@ -122,7 +139,8 @@ export class WifiTarjeta {
     wd._refreshStatus().then(function(st) {
       if (st && st.wifiOn === false && Date.now() - (self.vistoAt[nx] || 0) >= PIDE_CADA_MS) {
         self.vistoAt[nx] = Date.now();
-        self.hoy.set(nx, { m: 'pide', pedido: '' });
+        var mia = { m: 'pide', pedido: '' };
+        self.hoy.set(nx, mia); setTimeout(function() { if (self.hoy.get(nx) === mia) self.quita(nx); }, PIDE_CADA_MS);
         self.pinta(); self._aviso(nx);
       }
       wd.listo._ws(deviceId, { pd: 1 });
@@ -142,9 +160,9 @@ export class WifiTarjeta {
     wd._perdona(nx);
     if (b && b.caminos && b.caminos.aw) b.caminos.aw.perdona(nx);
     if (bf && bf._wait) Object.keys(bf._wait).forEach(function(id) { var c = bf.st && bf.st[id]; if (c && c.state === 'waitwifi' && _nid(c.nx) === nx) bf.retryNow(nx, id); });
-    subeArchivos(wd, nx);
+    subeArchivos(wd, nx, true);
   }
-  _abre(que) { var pl = _plugin(); if (pl && typeof pl.openSettings === 'function') try { pl.openSettings({ what: que }).catch(function() {}); } catch (e) {} }
+  _abre(que) { var pl = _plugin(); if (pl && typeof pl.openAlertSetting === 'function') try { pl.openAlertSetting({ what: que }).catch(function() {}); } catch (e) {} }
 
   // ----- la tarjeta -----
   _textos(nx, o) {

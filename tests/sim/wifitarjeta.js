@@ -8,6 +8,8 @@
 //  T5  un bloqueado no puede pedir nada;  T6  a una versión anterior no se le ofrece pedírselo;
 //  T7  el otro no contesta la oferta: lo dice, con «Reintentar», que manda por el camino rápido;
 //  T8  «apagado» y «encendido» atrasados en el mismo instante (al volver a la app): ni se avisa a los de cerca ni sale tarjeta.
+//  T9  con los dos apagados no se intenta; un «encendido» por otro enlace no vale; cerrar la tarjeta no impide pasar al camino rápido;
+//  T10 dado el permiso en Ajustes, al volver se quita.
 // Capturas en WT_SHOTS (carpeta) si se da. Uso: node wifitarjeta.js <dir_build>
 'use strict';
 const path = require('path');
@@ -30,7 +32,6 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   const A = (await bootPhone(browser, 'A', nA, dist, { phone: true, logs, seedName: 'Luis', lang: 'es' })).page;
   const B = (await bootPhone(browser, 'B', nB, dist, { phone: true, logs, seedName: 'Ana', lang: 'es' })).page;
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return Date.now() - t0 + 1; await sleep(100); } return null; };
-  for (const p of [A, B]) await p.evaluate(() => { window.__abre = []; window.Capacitor.Plugins.NexoBLE.openSettings = async (a) => { window.__abre.push(a && a.what); return { opened: true }; }; });
   await A.evaluate(() => window.bleInterface.togglePanel());
   for (let i = 0; i < 150; i++) {
     await sleep(150);
@@ -68,7 +69,7 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   // ---- T2
   await archivo(A, N, 13, 'plano.pdf'); await sleep(2500);
   let c = await tarjeta(A); r.T2_tarjeta = c; await foto(A, '1_wifi_apagado_aqui');
-  await toca(A); r.T2_abre_panel = await A.evaluate(() => window.__abre.join()) === 'wifi';
+  await toca(A); r.T2_abre_panel = !!(await waitFor(async () => (nA.alertOpened || []).join() === 'wifi', 3000)) // el nativo de verdad (openAlertSetting);
   r.T2_seguia_por_bluetooth = await copias('plano.pdf') === 0;
   let w0 = wd(); wifi(nA, true);
   r.T2_se_quita = !!(await waitFor(() => es(A, null), 4000));
@@ -85,7 +86,7 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   await waitFor(async () => /Ya se lo pedimos/.test(((await tarjeta(A)) || {}).s || ''), 8000); r.T3_pedido = await tarjeta(A); await foto(A, '3_ya_pedido');
   await B.evaluate(() => document.getElementById('chat-back-btn').click()); await sleep(700);
   r.T3_fuera_del_chat = await tarjeta(B); await foto(B, '5_el_otro_fuera_del_chat');
-  await toca(B); r.T3_abre_panel = await B.evaluate(() => window.__abre.join()) === 'wifi';
+  await toca(B); r.T3_abre_panel = !!(await waitFor(async () => (nB.alertOpened || []).join() === 'wifi', 3000));
   w0 = wd(); wifi(nB, true);
   r.T3_se_quitan = !!(await waitFor(async () => await es(A, null) && await es(B, null), 6000));
   r.T3_llega_ms = await waitFor(async () => await copias('fotos.zip') > 0, 30000); r.T3_por_el_rapido = wd() > w0;
@@ -122,6 +123,17 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
   const n0 = aire.length; nA.emit('onWifiStateChanged', { wifiOn: false }); nA.emit('onWifiStateChanged', { wifiOn: true }); await sleep(2500);
   r.T8_no_se_avisa = !aire.slice(n0).some((x) => x[0] === 'B' && /"type":"ws","on":0/.test(x[1]));
   r.T8_sin_tarjeta = await es(A, null);
+  // ---- T9 (lectura en frío): los dos apagados → sin intento por el rápido; cerrar la tarjeta no quita que el archivo pase al encenderse
+  await sleep(6000); wifi(nB, false); wifi(nA, false); await sleep(1500);
+  r.T9_dos_apagados = await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; return w.eligible(w._btDev(b.toLowerCase()), 2000000, 'no'); }, idB) === false;
+  // un «encendido» que dice ser de B pero llega por otro enlace no cambia nada
+  r.T9_no_suplanta = await A.evaluate((b) => { const w = window.bleInterface.wifiDirect; w.handle({ type: 'ws', on: 1, from: b }, 'CC:CC:CC:CC:CC:09'); return w._peerOff(b.toLowerCase()); }, idB);
+  wifi(nB, true); await sleep(1500);
+  await archivo(A, N, 37, 'siete.bin'); r.T9_sale = !!(await waitFor(() => es(A, 'yo'), 8000)); await cierra(A);
+  w0 = wd(); wifi(nA, true); r.T9_llega_ms = await waitFor(async () => await copias('siete.bin') > 0, 40000); r.T9_por_el_rapido = wd() > w0;
+  // ---- T10: el permiso se da en Ajustes y al volver la tarjeta se quita
+  await A.evaluate(() => { const t = window.bleInterface.wifiDirect.tarjeta; t.noPudo(t.chat, 'permiso'); }); r.T10_sale = await es(A, 'permiso');
+  await A.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); r.T10_se_quita = !!(await waitFor(() => es(A, null), 3000));
   const T = (x) => x && x.cabe;
   const ok = {
     T1: r.T1_nada_con_texto && r.T1_al_adjuntar,
@@ -133,6 +145,8 @@ NativePhone.prototype._processReceivedChunk = function (from, chunk, source) { i
     T6: T(r.T6_version_anterior) && r.T6_version_anterior.m === 'otro' && !r.T6_version_anterior.b,
     T7: r.T7_sale_ms && T(r.T7_tarjeta) && r.T7_tarjeta.b === 'Reintentar' && r.T7_llega_ms && r.T7_por_el_rapido && r.T7_se_quita && r.T7_una_vez,
     T8: r.T8_no_se_avisa && r.T8_sin_tarjeta,
+    T9: r.T9_dos_apagados && r.T9_no_suplanta && r.T9_sale && r.T9_llega_ms && r.T9_por_el_rapido,
+    T10: r.T10_sale && r.T10_se_quita,
   };
   r.fallan = Object.keys(ok).filter((k) => !ok[k]);
   r.resultado = r.fallan.length ? 'FALLA' : 'OK';

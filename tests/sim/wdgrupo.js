@@ -35,6 +35,8 @@ async function boot(name, native) {
   // avisos que ve el usuario (los toast salen como divs fijos en el body)
   const toasts = [];
   new win.MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && /position:\s*fixed/.test((n.style && n.style.cssText) || '') && n.textContent) toasts.push(n.textContent); }))).observe(win.document.body, { childList: true });
+  // F-140: a quien manda se lo dice la tarjeta de su chat (con su botón), no un aviso de unos segundos
+  new win.MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.id === 'nx-wifi-card') toasts.push(n.textContent); }))).observe(win.document.getElementById('input-area'), { childList: true });
   return { name, native, win, toasts };
 }
 const click = (w, el) => el && el.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
@@ -120,9 +122,9 @@ async function caso(nombre, pA, pB, esperado) {
 
 (async () => {
   const casos = [
-    ['perm_este', { wdNoPerm: true }, {}, { toastA: { permiso: /Dispositivos cercanos/, dalo: /Ajustes/ }, medidasA: /sin permiso/ }],
+    ['perm_este', { wdNoPerm: true }, {}, { toastA: { permiso: /Dispositivos cercanos/, dalo: /Dar permiso/ }, medidasA: /sin permiso/ }],
     ['perm_otro', {}, { wdNoPerm: true }, { toastB: { permiso: /Dispositivos cercanos/, dalo: /Ajustes/ } }],
-    ['wifi_apagado_este', { wifiOff: true }, {}, { toastA: { enciende: /Enciende el Wi-Fi/ } }],
+    ['wifi_apagado_este', { wifiOff: true }, {}, { toastA: { causa: /Tu Wi-Fi está apagado/, enciende: /Encender/ } }],
     ['grupo_ocupado_2', {}, { wdGroupErr: 2 }, { toastA: { otro: /El otro teléfono no pudo montar Wi-Fi Direct/ }, toastB: { yo: /Android no pudo montar Wi-Fi Direct.*apaga y enciende el Wi-Fi/ }, medidasA: /no se pudo crear el grupo \(2 ocupado\)/, medidasB: /no se pudo crear el grupo \(2 ocupado\)/ }],
     ['grupo_error_interno_0', {}, { wdGroupErr: 0 }, { toastA: { otro: /El otro teléfono no pudo montar Wi-Fi Direct/ }, toastB: { yo: /Android no pudo montar Wi-Fi Direct/ }, medidasA: /no se pudo crear el grupo \(0 interno\)/, medidasB: /no se pudo crear el grupo \(0 interno\)/ }],
     ['grupo_no_soportado_1', {}, { wdGroupErr: 1 }, { toastA: { otro: /El otro teléfono no admite Wi-Fi Direct/ }, toastB: { yo: /Este teléfono no admite Wi-Fi Direct/ }, medidasA: /no se pudo crear el grupo \(1 no soporta\)/, medidasB: /no se pudo crear el grupo \(1 no soporta\)/ }],

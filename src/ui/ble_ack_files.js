@@ -1,3 +1,4 @@
+import { modoAviso } from './wifi_aviso.js'; // F-140
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): causa cuando Wi-Fi Direct falla
 import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _grandeEsperaMarca, _grandeEsperaClear, _torDirecto, _torEsperaMs, _umbralGrandeNet, _isLanDevice, _isNetDevice, _normMac, _normId, BLE_FILE_MAX_CHARS, NET_TOR_PREFER_BYTES, BLE_HD_MAX_CHARS, PTR_ONE_MAX, _isBulkFileData, _bigxMinChars, ACK_EVERY } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
@@ -186,8 +187,8 @@ export const ackFiles = {
       var pAw = self._sendFileNuevo(deviceId, fileId, data, meta, ['aware'], function() { if (planned) (self._wdPlan || (self._wdPlan = new Set())).add(fileId); return self._sendFileBest(deviceId, fileId, data, meta); });
       if (pAw) return pAw;
     }
-    if (planned && (!data || !wd || !wd.eligible(deviceId, data.length))) return Promise.reject(planFail('no disponible'));
-    if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length)) {
+    if (planned && (!data || !wd || !wd.eligible(deviceId, data.length, modoAviso(fileId, meta)))) return Promise.reject(planFail('no disponible'));
+    if (!data || !wd || (meta && meta.dst) || !wd.eligible(deviceId, data.length, modoAviso(fileId, meta))) {
       // Vídeo original pensado para Wi-Fi Direct que ya no puede ir por ahí: la app lo manda como previa + HD
       if (meta && meta.wdOnly) { var e0 = new Error('Wi-Fi Direct no disponible'); e0.code = 'WD_FAILED'; return Promise.reject(e0); }
       return self._sendFileL2OrJS(deviceId, fileId, data, meta);
@@ -266,7 +267,7 @@ export const ackFiles = {
     if (!cn || !data || _isNetDevice(deviceId) || _isLanDevice(deviceId)) return null;
     var tried = self._cnTried || (self._cnTried = new Map()), sin = tried.get(fileId) || new Set();
     var l2ok = false; try { l2ok = !!l2 && !(self._l2Tried && self._l2Tried.has(fileId)) && l2.eligible(deviceId, data.length); } catch (e) {}
-    var wd = self.ble && self.ble.wifiDirect, wdok = false; try { wdok = kinds.indexOf('aware') >= 0 && !!wd && wd.eligible(deviceId, data.length); } catch (e) {}
+    var wd = self.ble && self.ble.wifiDirect, wdok = false; try { wdok = kinds.indexOf('aware') >= 0 && !!wd && wd.eligible(deviceId, data.length, 'no'); } catch (e) {}
     var c = cn.primero(deviceId, data.length, { l2: l2ok, wd: wdok, sin: sin }, kinds);
     if (!c) return null;
     sin.add(c); tried.set(fileId, sin);
