@@ -216,6 +216,7 @@ export const netCal = {
   calRespaldoTick(now) {
     var cal = this._cal(), self = this, ble = this.ble;
     if (!ble || typeof ble._respaldoSale !== 'function') { this._calRespArm(now); return 0; }
+    if (typeof this.mailboxOk === 'function') cal.respaldoAdelanta(function(nx) { return self.mailboxOk(nx); }, now); // F-17b: ya hay buzón para él
     var l = cal.respaldos(now);
     // CAMBIOS (C) 843c17b: 'sin_sobre' = bien sin usar el buzón (ya entregado o siguió en vivo por otro camino): devuelve el hueco del cupo
     var fin = function(k, ok, sinSobre, sinRed) { cal.respaldoResultado(k, ok, Date.now(), sinSobre, sinRed); self._calSave(); self._calRespArm(Date.now()); };

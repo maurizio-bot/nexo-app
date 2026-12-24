@@ -634,7 +634,7 @@ export const BLE_SEND_METHODS = {
       if (typeof self._noteWakePending === 'function') self._noteWakePending(nx);
       // sin internet/token: vuelve al reintento (cond. 3) sin gastar el tope por hora (F-17 S2). Revisión 2: 'sin_red' solo si de verdad no
       // hay internet (espera corta, ≤ 60 s); con internet pero sin buzón de ese contacto, 'sin_token' (puede ser permanente: espera creciente)
-      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(self.net && typeof self.net.online === 'function' && !self.net.online() ? 'sin_red' : 'sin_token');
+      if (!self.net || !self.net.mailboxOk(nx)) return Promise.resolve(!self.net || (typeof self.net.online === 'function' && !self.net.online()) ? 'sin_red' : 'sin_token'); // F-17b: sin net tampoco hay internet
       console.log('[NET] red de seguridad de entrega: ' + msgId + ' sin confirmar por Bluetooth → buzón + toque FCM');
       // 3211 (diagnóstico del HONOR 17-11 16:05): si el mismo mensaje aún espera su confirmación por Bluetooth, el envío por el buzón
       // se quedaba esperando con él (ble_ack._sendWithRetryRaw) y NO salía nada; al agotarse los reintentos, ✗. Ahora sale YA por

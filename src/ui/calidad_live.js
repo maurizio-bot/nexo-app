@@ -21,7 +21,7 @@ var PRUEBA_SIN_RSSI_MS = 30000, PRUEBA_MAX_MS = 600000;
 
 // F-17 S3 (diag 3592): al VOLVER a la app (aviso de visibilidad o temporizadores que llevaban > 2 lecturas parados) el latido del Wi-Fi
 // aún no contestó: durante VUELTA_GRACIA_MS una lectura sin ida y vuelta medida (rtt −1) es el dato de antes de irse y no cuenta.
-var VUELTA_GRACIA_MS = 15000;
+var VUELTA_GRACIA_MS = 15000, GRACIA_DETRAS_MS = 600000;
 var LAN_CAIDO_HOLD_MS = 5000; // (a)(5) 15-12: hueco del Wi-Fi que aún no es caída
 function _nid(x) { return String(x || '').trim().toLowerCase(); }
 function _fmt(carril, s) {
@@ -508,7 +508,13 @@ CalidadLive.prototype.tick = function(now) {
   // el JS estuvo parado (app detrás). UNA ventana de gracia por vuelta: si las lecturas SIGUEN llegando lentas (temporizadores frenados,
   // sostenido) no es otra vuelta y no se renueva; si no, un Wi-Fi mudo con la app detrás no contaría nunca (revisión de F-17 S3).
   var lento = !!this._tickAt && now - this._tickAt > 2 * TICK_MS;
-  if (lento && !this._tickLento) this._despertoAt = now;
+  // F-17b: la vuelta se mira aquí (de oculta a la vista), sin depender del aviso de visibilidad. Con la app detrás, una gracia al empezar a ir
+  // lento y no otra en cada tanda de lentas y rápidas mezcladas (temporizadores frenados y una ráfaga) hasta pasado GRACIA_DETRAS_MS.
+  var detras = typeof document !== 'undefined' && !!document && document.visibilityState === 'hidden', vuelve = !!this._tickDetras && !detras;
+  if (vuelve || (lento && !this._tickLento && !(detras && this._graciaDetrasAt && now >= this._graciaDetrasAt && now - this._graciaDetrasAt < GRACIA_DETRAS_MS))) {
+    this._despertoAt = now; this._graciaDetrasAt = detras ? now : 0;
+  }
+  this._tickDetras = detras;
   this._tickLento = lento;
   this._tickAt = now;
   var vueltaAt = Math.max((ble.net && ble.net._backAt) || 0, this._despertoAt || 0), recienVuelto = vueltaAt > 0 && now >= vueltaAt && now - vueltaAt < VUELTA_GRACIA_MS;
