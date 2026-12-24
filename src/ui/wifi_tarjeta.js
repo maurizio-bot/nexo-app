@@ -14,7 +14,6 @@
  */
 import { t } from './i18n.js';
 import { isBlocked } from './bloqueo.js';
-import { isMuted } from './chat_mute.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { subeArchivos } from './wd_sube.js';
 
@@ -24,6 +23,9 @@ var RESPUESTA_MS = 8000;              // lo que se espera a que el otro diga que
 var ICONO = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14.5 14.5 0 0 1 20 0"/><circle cx="12" cy="19.5" r=".6"/>';
 var TACHA = '<path d="M3 3l18 18"/>';
 
+// ¿Chat silenciado? Lo pone main.js: importarlo aquí hacía que el transporte (wifi_direct.js) cargara la interfaz entera (calidad.js)
+var _callado = function() { return false; };
+export function fijaCallado(fn) { _callado = fn; }
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 function _nombre(nx) {
@@ -149,7 +151,7 @@ export class WifiTarjeta {
   // Con la app fuera de la pantalla, el aviso del teléfono: abre ese chat, donde está la tarjeta con «Encender»
   _aviso(nx) {
     var pl = _plugin();
-    if (typeof document === 'undefined' || document.visibilityState !== 'hidden' || !pl || typeof pl.notifyMessage !== 'function' || isMuted(nx)) return;
+    if (typeof document === 'undefined' || document.visibilityState !== 'hidden' || !pl || typeof pl.notifyMessage !== 'function' || _callado(nx)) return;
     try { pl.notifyMessage({ chatId: nx, name: _nombre(nx), msgId: 'wifi_' + nx, text: t('wt_pide_aviso', 'Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.'), count: 1 }).catch(function() {}); } catch (e) {}
   }
   _quitaAviso(nx) { var pl = _plugin(); if (pl && typeof pl.dropMsgNotification === 'function') try { pl.dropMsgNotification({ msgId: 'wifi_' + nx, from: nx }).catch(function() {}); } catch (e) {} }
