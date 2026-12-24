@@ -74,6 +74,13 @@ try {
   g(F, 'fetch -q origin NEXOCHAT'); const l12 = T.leer(g(F, 'show origin/NEXOCHAT:' + T.ARCHIVO));
   const s12 = T.soltar({ cwd: F, rama: 'x1' }); g(F, 'fetch -q origin NEXOCHAT');
   ok(p1.ok && !sinElla.ok && conElla.ok && l12 && l12.rama === 'y1' && l12.sobre === r1 && s12.ok && T.leer(g(F, 'show origin/NEXOCHAT:' + T.ARCHIVO)).rama === 'y1', 'T12 con git de verdad: sin llevarla dentro, no; con ella, sí; al publicar la primera el turno sigue siendo de la segunda');
+  // T13 (24-12, rev/2c9d3d9 verde y negada): publicada la primera, la segunda ya la lleva; con historias cruzadas `HEAD...NEXOCHAT` decía que
+  // NEXOCHAT traía código nuevo. Se mira lo que de verdad cambia al juntarlos.
+  g(F, 'fetch -q origin NEXOCHAT'); g(F, 'checkout -q -B nx origin/NEXOCHAT'); g(F, 'merge -q --no-ff -m pub ' + g(F, 'rev-parse x1')); g(F, 'push -q origin HEAD:refs/heads/NEXOCHAT');
+  g(S, 'fetch -q origin'); const cruz = T.trae(S);
+  fs.writeFileSync(path.join(F, 'nuevo.js'), '1'); g(F, 'add -A'); g(F, 'commit -qm nuevo'); g(F, 'push -q origin HEAD:refs/heads/NEXOCHAT'); g(S, 'fetch -q origin');
+  const nuevo = T.trae(S);
+  ok(!cruz.some((x) => x !== T.ARCHIVO) && nuevo.includes('nuevo.js'), 'T13 publicada la primera, la segunda no trae nada nuevo; con código nuevo de verdad, sí');
   // T8
   const sub = fs.readFileSync(path.join(__dirname, 'subir.js'), 'utf8');
   const iRev = sub.indexOf("empujar('rev/'"), iTom = sub.indexOf('turno_publicar').valueOf();
