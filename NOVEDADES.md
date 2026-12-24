@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - En los chats de dos ves «escribiendo…», «en línea» y la última vez. Se apaga en Ajustes, y entonces no lo ve ninguno.
 - Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
 </es-419>
 <it-IT>
 - Nelle chat a due vedi «sta scrivendo…», «è online» e l'ultima volta. Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
 - Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Se hai sbagliato il tuo nome, puoi correggerlo una volta nei primi 7 giorni.
 </it-IT>
 <en-US>
 - In one-to-one chats you see “typing…”, “online” and last seen. Turn it off in Settings and neither of you sees it.
 - Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- If you got your name wrong, you can correct it once within the first 7 days.
 </en-US>
 <pt-BR>
 - Nas conversas a dois você vê «digitando…», «on-line» e a última vez. Desligue em Ajustes e nenhum dos dois vê.
 - Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Se errou seu nome, pode corrigi-lo uma vez nos primeiros 7 dias.
 </pt-BR>
 <fr-FR>
 - Dans les chats à deux, vous voyez « en train d'écrire… », « en ligne » et la dernière fois. Désactivez-le dans Réglages : aucun des deux ne le voit.
 - Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Si vous vous êtes trompé de nom, vous pouvez le corriger une fois dans les 7 premiers jours.
 </fr-FR>
 <!-- /APK -->
 

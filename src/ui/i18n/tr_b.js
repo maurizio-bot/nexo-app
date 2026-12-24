@@ -904,4 +904,12 @@ export default {
   // D-3
   kb_priv: "Gizli klavye",
   kb_priv_sub: "Klavyenizden Nexbeat'te yazdıklarınızdan öğrenmemesini ister. Buna uyup uymayacağına her klavye kendi karar verir.",
+  // D-12
+  name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
+  name_fix_title: "Adınızı düzeltin",
+  name_fix_body: "Yalnızca bir kez düzeltebilirsiniz. Kişileriniz sohbette eski ve yeni adınızı görür.",
+  name_fix_note: "✏️ Adını düzeltti: önce «{a}», şimdi «{b}».",
+  name_fix_note2: "✏️ Adını düzeltti: şimdi «{b}».",
+  prof_seen_fix: "Kişileriniz sizi «{name}» olarak görür. Bir kez düzeltebilirsiniz; kalan gün: {n}.",
+  prof_name_fix: "Adımı düzelt",
 };

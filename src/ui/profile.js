@@ -32,7 +32,7 @@ import { blockMenuLabel, openBlockSheet, blockedListHtml, paintBlockedList } fro
 import { blockedIds } from './bloqueo.js';
 import { welcomeGuide } from './welcome_guide.js';
 import { copiaAjustes } from './cuenta_inicio.js'; // Fénix fase 3 (06-12)
-import { nameGate, displayNameLocked } from './display_name.js'; // 05-12: sin nombre elegido, se pone aquí (una vez)
+import { nameGate, displayNameLocked, nombreQueda, myDisplayName } from './display_name.js'; import { avisaNombre } from './nombre_corrige.js'; // D-12 // 05-12: sin nombre elegido, se pone aquí (una vez)
 import { fenixPinSetup, fenixAvisosRender as _renderFenixAvisos, fenixPinEsperaTexto } from './fenix_aviso_ui.js'; // Fénix fase 3: PIN, aviso tras recuperar y «No fue él»
 import { aboutCardHtml, aboutBind } from './about.js'; // dueño 28-11: «Más sobre Nexbeat» y agradecimientos // #dueño 05-11: «ver la guía de bienvenida otra vez»
 
@@ -97,6 +97,14 @@ function _openProfileSheet() {
   var seenEl = sheet.querySelector('#nexo-profile-seen');
   var paintSeen = function() {
     myName = String(bi.localDeviceName || '').trim();
+    var queda = nombreQueda();
+    if (queda) { // D-12: una corrección en los primeros 7 días
+      var dias = Math.ceil(queda / 86400000), fx = document.createElement('button'); fx.id = 'nexo-name-fix'; fx.className = 'nx-link'; fx.textContent = t('prof_name_fix', 'Corregir mi nombre');
+      seenEl.textContent = t('prof_seen_fix', 'Tus contactos te ven como «{name}». Puedes corregirlo una vez; días que quedan: {n}.').replace(/\{name\}|\{n\}/g, function(k) { return k === '{n}' ? String(dias) : myName; }) + ' ';
+      fx.onclick = function() { nameGate(bi, { corrige: true, prefill: myName, onCancel: function() {}, onDone: function(antes) { avisaNombre(antes, myDisplayName(), Date.now()); paintSeen(); try { paintMine(); } catch (e) {} } }); };
+      seenEl.appendChild(fx);
+      return;
+    }
     if (displayNameLocked()) { seenEl.textContent = myName ? t('prof_seen_pre', 'Tus contactos te ven como «') + myName + t('prof_seen_post', '» (no se puede cambiar)') : ''; return; }
     // 05-12 (bienvenida ≤ 40 s: identidad automática): sin nombre elegido, lo ven con el del teléfono; aquí se pone el suyo (una vez, fijo)
     seenEl.textContent = myName ? t('prof_seen_auto', 'Tus contactos te ven como «{name}» (el nombre de tu teléfono).').replace(/\{name\}/g, function() { return myName; }) + ' ' : '';

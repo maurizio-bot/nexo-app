@@ -904,4 +904,12 @@ export default {
   // D-3
   kb_priv: "Tastiera privata",
   kb_priv_sub: "Chiede alla tua tastiera di non imparare da ciò che scrivi in Nexbeat. Ogni tastiera decide se rispettarlo.",
+  // D-12
+  name_gate_7d: "Se sbagli, puoi correggerlo una volta nei primi 7 giorni.",
+  name_fix_title: "Correggi il tuo nome",
+  name_fix_body: "Puoi correggerlo una sola volta. I tuoi contatti vedranno nella chat il nome di prima e quello nuovo.",
+  name_fix_note: "✏️ Ha corretto il suo nome: prima «{a}», ora «{b}».",
+  name_fix_note2: "✏️ Ha corretto il suo nome: ora «{b}».",
+  prof_seen_fix: "I tuoi contatti ti vedono come «{name}». Puoi correggerlo una volta; giorni rimasti: {n}.",
+  prof_name_fix: "Correggi il mio nome",
 };
