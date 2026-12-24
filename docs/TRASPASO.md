@@ -1,11 +1,13 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (la abre coordinación, 24-12 19:10 UTC)
-- EL DUEÑO DIO EL SÍ A LAS FUNCIONES NUEVAS (24-12, por escrito a coordinación). Nada a medias; APK 3809 publicada, CI vacío
-- ORDEN A: D-4 (claude/d4-editar @ 81aad01ec: escrita, sin correr; juntarla con NEXOCHAT, roja, verde, captura) · D-1 · D-2 · D-5 · D-9 · D-6 · D-11 · D-14 · D-21
-- Lo visible: captura a coordinación antes de publicar (se la enseña al dueño); mientras responde, la siguiente tarea. Sale sin esa parte
-- NO tocar sin orden: F-159, F-10 (claude/f10-motivo), SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106
-- T-REOF: abierta solo por O6 null, SIN CAUSA, espera registro. NO juntar claude/treof-raiz ni claude/f159-medida
-- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim y `bash tests/sim/build.sh wip` en un worktree; en los demás, enlaces a node_modules, tests/sim/node_modules y tests/sim/.deps. zona.js: una a la vez, corta a los ~15 min
+## S = A en TANDAS (S-24dic-ap sigue; escrito 24-12 20:35 UTC)
+- D-1 + D-2: claude/junta-s11 @ 146aafc27 (ya con rev/cc756ed dentro). Pantallas aprobadas. Sola dio --cambio VERDE; con cc756ed se repite. Verde → `subir.js revisar`; publica coordinación
+- D-5 sola: claude/junta-s13, aprobada; la corre y arregla coordinación (P3 de programar.js)
+- D-9 + D-14 + D-21: claude/junta-s14 @ 017830e09 sobre s13, sin correr: duelos.js, records.js, connect4.js, latigo.js, attachmas.js. Falta ver roja records.js con el código de ba781faaa. El dueño ve las capturas (látigo con su secuencia, juegos, clasificación) antes de publicar
+- D-6 (carpetas) FUERA. D-11 y funciones nuevas: no empezar. F-108 cerrada; F-38, F-107 y F-126 esperan teléfonos o datos
+- D-21 queda sin: aviso del reto con la app cerrada
+- NOVEDADES de s11 dice «APK 3813 (… D-3, D-10 y D-12)»: D-10 no iba; corregirlo y poner el número real
+- NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
+- Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
 ## F = B y C en TANDAS (releva a F64-24dic, 24-12 20:29 UTC)
 - ORDEN DEL DUEÑO (24-12 20:20 UTC, vía coordinación): no empezar ninguna función nueva. Se termina lo aprobado y luego pendientes de antes
