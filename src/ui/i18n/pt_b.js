@@ -868,6 +868,15 @@ export default {
   evid_del_fail: "Não foi possível apagar. Tente de novo.",
   evid_export_ask: "O arquivo é salvo em Downloads e não é criptografado: qualquer pessoa que abrir poderá ler. Exportar?",
   evid_export_fail: "Não foi possível exportar.",
+  carp_t: "Pastas", // D-6: carpetas
+  carp_todos: "Todas",
+  carp_nueva: "Nova pasta",
+  carp_ph: "Nome da pasta",
+  carp_hecha: "Pasta “{n}” criada",
+  carp_nombre: "Mudar o nome",
+  carp_borra: "Apagar a pasta",
+  carp_nota: "As conversas não são apagadas: continuam em “Todas”.",
+  carp_vacia: "Ainda não há conversas aqui. Em “Todas”, toque na foto de uma conversa e escolha “Pastas”.",
   evid_exported: "Salvo em Downloads/Nexbeat.",
   lat_t: "Chicote", // D-9: látigo
   lat_txt: "🐙 Chicotada!",

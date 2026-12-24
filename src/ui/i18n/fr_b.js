@@ -868,6 +868,15 @@ export default {
   evid_del_fail: "Suppression impossible. Réessayez.",
   evid_export_ask: "Le fichier est enregistré dans Téléchargements et n’est pas chiffré : toute personne qui l’ouvre pourra le lire. Exporter ?",
   evid_export_fail: "Exportation impossible.",
+  carp_t: "Dossiers", // D-6: carpetas
+  carp_todos: "Toutes",
+  carp_nueva: "Nouveau dossier",
+  carp_ph: "Nom du dossier",
+  carp_hecha: "Dossier « {n} » créé",
+  carp_nombre: "Renommer",
+  carp_borra: "Supprimer le dossier",
+  carp_nota: "Les discussions ne sont pas supprimées : elles restent dans « Toutes ».",
+  carp_vacia: "Aucune discussion ici. Dans « Toutes », touchez la photo d'une discussion et choisissez « Dossiers ».",
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
   lat_t: "Fouet", // D-9: látigo
   lat_txt: "🐙 Coup de fouet !",
