@@ -126,7 +126,7 @@ const P = [
   ['guía de chats', '#nx-guia', 'lista', () => window.__nexbeatGuia.abrir(), () => window.__nexbeatGuia.cerrar()],
   ['batería', '#nexo-bat-overlay', 'lista', async () => { window.NEXO_batteryGuard({ plugin: { alertSettings: () => Promise.resolve({ battery: false, vendor: 'xiaomi' }) } }); await z(500); }, () => fuera('#nexo-bat-overlay')],
   ['diagnóstico: preguntar', '#nexo-diag-ask', 'lista', async () => { window.NEXO_DIAG_DEFAULT = 'ask'; localStorage.removeItem('nexo_autodiag'); localStorage.removeItem('nexbeat_bienvenida'); window.__nexoAutoDiag.ask(); await z(500); }, () => c('#nexo-diag-ask-no')],
-]));
+]);
 
 (async () => {
   const fin = (ok) => { r.resultado = ok ? 'OK' : 'FALLO'; fs.writeFileSync(path.join(__dirname, 'last_logs_botones.txt'), lista.join('\n') + '\n\n' + logs.slice(-300).join('\n')); console.log('BOTONES ' + JSON.stringify(Object.assign({}, r, { mal: r.mal.slice(0, 25) }))); process.exit(ok ? 0 : 1); };
