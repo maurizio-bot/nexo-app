@@ -66,8 +66,8 @@ export function colaDeBorrado(ble, nexoId) {
 export function colaDeBloqueado(ble, nexoId) {
   var nx = _normId(nexoId), pl = ble.nativePlugin, err = function() { return Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }); }; // i18n-ok: error interno
   if (typeof ble._outboxSoon === 'function') ble._outboxSoon('contacto bloqueado');
-  if (pl && typeof ble._outboxDrop === 'function' && _hasNativeMethod(pl, 'netOutboxList')) _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
-    ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && !puedeSalir(nx, x.id)) ble._outboxDrop(x.id, true); });
+  if (pl && _hasNativeMethod(pl, 'netOutboxList')) _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
+    ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && !puedeSalir(nx, x.id) && typeof ble._outboxDrop === 'function') ble._outboxDrop(x.id, true); });
   }).catch(function() {});
   return Promise.resolve(_vaultLoadMessages(nx)).then(function(msgs) {
     if (!isBlocked(nx)) return;
