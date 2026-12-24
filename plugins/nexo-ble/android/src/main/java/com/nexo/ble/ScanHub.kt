@@ -79,6 +79,12 @@ class ScanHub(private val plan: ScanPlan = ScanPlan()) {
             "porQuien" to HashMap(porQuien), "bloqueo" to f.motivo, "piden" to f.piden.joinToString(","), "xfer" to f.transferencia)
     }
 
+    /** F-92 C33: los escaneos que arrancaron HOY (hora del teléfono) y el máximo en 30 s; lo de procesos anteriores lo suma LinkDia. */
+    data class Hoy(val dia: Long, val n: Int, val max: Int)
+    @Volatile var diaDe: (Long) -> Long = { LinkDia.dia(it) }
+    private var hoy = Hoy(-1L, 0, 0)
+    @Synchronized fun hoy(now: Long): Hoy { val d = diaDe(now); if (d != hoy.dia) hoy = Hoy(d, 0, 0); return hoy }
+
     // ── por dentro ──
     private var esperas = 0; private var ultimaEspera = ""; private val porQuien = HashMap<String, Int>()
     private var xferOn = false; private var xferHasta = 0L; private var despierta = 0L
@@ -89,7 +95,7 @@ class ScanHub(private val plan: ScanPlan = ScanPlan()) {
 
     /** Lleva la cuenta de quién arrancó y de cuándo hay que despertar. */
     private fun cuenta(a: List<ScanPlan.Action>, now: Long): List<ScanPlan.Action> {
-        for (x in a) if (x is ScanPlan.Action.Start) { val q = plan.foto(now).ultimoQuien.lowercase(); porQuien[q] = (porQuien[q] ?: 0) + 1 }
+        for (x in a) if (x is ScanPlan.Action.Start) { val q = plan.foto(now).ultimoQuien.lowercase(); porQuien[q] = (porQuien[q] ?: 0) + 1; val h = hoy(now); hoy = h.copy(n = h.n + 1, max = maxOf(h.max, plan.foto(now).en30)) }
         despierta = (a.lastOrNull { it is ScanPlan.Action.WakeAt } as? ScanPlan.Action.WakeAt)?.hora ?: 0L
         return a
     }

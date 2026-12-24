@@ -54,6 +54,17 @@ class ScanHubTest {
         @Suppress("UNCHECKED_CAST") assertTrue(((s["porQuien"] as Map<String, Int>)["calendario"] ?: 0) >= 1)
     }
 
+    /** F-92 C33: los escaneos del día y su máximo en 30 s; el día nuevo empieza de cero. */
+    @Test fun escaneosDelDia() {
+        val DIA = 86_400_000L; val h = ScanHub(); h.diaDe = { it / DIA }; val a = Android(h); val t = 3 * DIA - 200_000
+        for (i in 0..3) { a.aplica(h.request(Who.CALENDARIO, 0, t + i * 7_000), t + i * 7_000); a.hasta(t + i * 7_000 + 6_900, t + i * 7_000) }
+        val n = a.arranques.size; assertTrue(n >= 3)
+        var s = h.hoy(t + 60_000); assertEquals(n, s.n); assertEquals(a.en30(t + 27_900), s.max)
+        s = h.hoy(3 * DIA); assertEquals(0, s.n); assertEquals(0, s.max)
+        a.aplica(h.request(Who.USUARIO, 0, 3 * DIA + 1_000), 3 * DIA + 1_000)
+        s = h.hoy(3 * DIA + 2_000); assertEquals(1, s.n); assertEquals(1, s.max); assertEquals(3L, s.dia)
+    }
+
     @Test fun transferenciaFrenaSinPararYCaduca() {
         val h = ScanHub(); val a = Android(h); val t = 5_000_000L
         a.aplica(h.request(Who.CALENDARIO, 0, t), t); a.hasta(t + 10_000, t)
