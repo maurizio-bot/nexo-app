@@ -741,7 +741,7 @@ export class WifiDirect {
         };
         self.out.set(fileId, st);
         turno.ofrecida = true; hosted = true;
-        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(e); });
+        self._ctl(deviceId, { type: 'wq', id: fileId, tr: tr ? 1 : 0, size: size, big: 1, ms: grp ? 0 : 1, meta: {}, pk: e2eMyPublicKey() }).catch(function(e) { hosted = false; clearTimeout(offerTimer); self.out.delete(fileId); reject(_err('la oferta no salió: ' + (e && e.message), 'WD_NO_ACK')); }); // i18n-ok: registro // F-131: big_file espera y reintenta
       });
     }).then(function(r) { self._soltar('out', fileId); self._noteOk(peer); _noteWd('ok', _conCanal({ dir: 'out', act: Date.now() - t0 }, self, gMhz)); _wdPowerEnd(pw, 'envío grande ' + fileId, true); return r; }, function(e) {
       self._soltar('out', fileId);
