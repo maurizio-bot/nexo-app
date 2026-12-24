@@ -14,23 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
+- Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
 </es-419>
 <it-IT>
-- Nella lista delle chat, quando l'ultima cosa è un contatto condiviso si legge «👤 Contatto». Prima si vedeva una riga di codice.
+- Quando un contatto vicino chiude l'app e ritorna, il tuo telefono insiste finché lo sente se il Bluetooth era occupato. Prima quella connessione poteva cadere.
 </it-IT>
 <en-US>
-- In the chat list, when the last item is a shared contact it now says “👤 Contact”. It used to show a line of code.
+- When a nearby contact closes the app and comes back, your phone keeps trying until it hears them if Bluetooth was busy. That connection could drop before.
 </en-US>
 <pt-BR>
-- Na lista de conversas, quando o último item é um contato compartilhado aparece «👤 Contato». Antes aparecia uma linha de código.
+- Quando um contato próximo fecha o app e volta, seu celular insiste até ouvi-lo se o Bluetooth estava ocupado. Antes essa conexão podia cair.
 </pt-BR>
 <fr-FR>
-- Dans la liste des discussions, quand le dernier élément est un contact partagé, on lit « 👤 Contact ». Avant, une ligne de code s'affichait.
+- Quand un contact proche ferme l'appli et revient, votre téléphone insiste jusqu'à l'entendre si le Bluetooth était occupé. Avant, cette connexion pouvait se couper.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3755 (23-12-2026)
+
+- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 
 ### APK 3754 (23-12-2026)
 - Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
