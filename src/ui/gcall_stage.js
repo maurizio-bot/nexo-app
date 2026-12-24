@@ -22,6 +22,31 @@ var _st = { gid: '', focus: '', tap: null, single: null };
 function _norm(x) { return String(x || '').toLowerCase().trim(); }
 function _fmt(s) { return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
 
+// Texto del estado de un tramo (participante) de la malla. #130 (dueño 31-10): un tramo activo que pierde la voz muestra
+// «Reconectando…» (como la 1-a-1); a los 15 s pasa a «Sin señal» (la llamada sigue con los demás).
+function _legLabel(state, reconnecting) {
+  if (state === 'active') return reconnecting ? t('call_reconnecting', 'Reconectando…') : t('grp_leg_active', 'En la llamada');
+  if (state === 'offering' || state === 'waiting' || state === 'inviting' || state === 'new') return t('grp_leg_connecting', 'Conectando…');
+  if (state === 'lost') return t('grp_leg_lost', 'Sin señal');
+  if (state === 'gone') return t('grp_leg_gone', 'Salió');
+  if (state === 'noanswer') return t('grp_leg_noanswer', 'No contestó'); // 3100
+  if (state === 'held') return t('call_peer_hold', 'Te puso en espera'); // #222
+  return t('grp_leg_connecting', 'Conectando…');
+}
+
+// F-10: qué se dice de una persona de la llamada, igual en la lista (groupcall_ui.js) y en su baldosa: si no se le oye, por qué
+export function legTexto(l, nx, nameOf) {
+  if (l && l.oldvia && l.state !== 'active') return t('grp_leg_oldbridge', 'Sin ruta segura: que actualice Nexbeat') + ' ' + nameOf(_norm(l.oldvia)); // 08:42: el puente es versión vieja
+  if (l && l.nomark) return t('grp_leg_nomark', 'Sin marca: que actualice Nexbeat'); // CAMBIOS 07:10: tengo su llave y su voz llega sin su marca
+  if (l && l.state === 'relay' && l.via) return t('grp_leg_via', 'A través de') + ' ' + nameOf(_norm(l.via)) + (l.unv ? ' · ' + t('grp_leg_unverified', 'sin verificar') : ''); // cola 13-12: puente (etapa 2: sin marca verificable)
+  if (l && l.state === 'noroute') return t('grp_leg_noroute', 'Sin ruta con') + ' ' + nameOf(nx); // puente v2: lo oyen otros, pero nadie puede pasármelo
+  return _legLabel(l && l.state === 'active' && l.peerHeld ? 'held' : l && l.state, l && l.reconnecting);
+}
+// En la baldosa, sin contestar aún: «Llamando…»; lo demás, su motivo
+function _espera(l, nx, nameOf) {
+  return !l.oldvia && !l.nomark && (!l.state || /^(new|inviting|offering|waiting)$/.test(l.state)) ? t('call_calling', 'Llamando…') : legTexto(l, nx, nameOf);
+}
+
 // Los demás (sin mí), el de la 1-a-1 primero
 function _others(st, me) {
   var list = (st.members || []).map(_norm).filter(function(nx) { return nx && nx !== me; });
@@ -204,7 +229,7 @@ export function renderStage(el, st, gcall, opts) {
     // 3157: compartiendo su pantalla, el letrero lo dice (también con una sola persona, donde si no va oculto)
     tl.querySelector('.gcs-lab').textContent = l.peerScreen ? t('call_screen_of', 'Pantalla de') + ' ' + name : name;
     var ps = tl.querySelector('.gcs-pst');
-    ps.textContent = !inCall ? t('call_calling', 'Llamando…') : l.peerCam === false ? t('call_peer_cam_off', 'Cámara apagada') : l.reconnecting ? t('call_reconnecting', 'Reconectando…') : t('call_waiting_image', 'Esperando imagen…');
+    ps.textContent = !inCall ? _espera(l, nx, nameOf) : l.nomark ? legTexto(l, nx, nameOf) : l.peerCam === false ? t('call_peer_cam_off', 'Cámara apagada') : l.reconnecting ? t('call_reconnecting', 'Reconectando…') : t('call_waiting_image', 'Esperando imagen…');
     // «Cancelar»: solo quien invitó, mientras le suena
     var cb = tl.querySelector('.gcs-cancel');
     if (!inCall && l.state === 'inviting') {
