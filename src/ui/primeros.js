@@ -22,6 +22,8 @@ import { displayNameLocked, conNombre } from './display_name.js';
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { pistasChat } from './pistas.js';
 import { guiaEmpieza, guiaAbrir, guiaAviso } from './guia_chat.js'; // dueño 05-12: la guía interactiva (chat «Nexbeat» fijo arriba)
+import { saludoPendiente, saludoToca } from './enviadas.js'; // F-94
+import { _vaultLoadMessages } from './ble_helpers.js';
 import { cuentaPortada } from './cuenta_inicio.js'; // Fénix fase 3 (06-12): «Crear cuenta» / «Ya tengo cuenta»
 import { copiaNativa } from '../fenix/copia_cuenta.js';
 
@@ -231,7 +233,7 @@ function _showEspera() {
     close();
     _openChat(inv.id).then(function() { setTimeout(saludoSugerido, 350); });
   }
-  later.onclick = close;
+  later.onclick = ov.__nexoClose = close; // F-95: «atrás» la cierra, no saca de la app (chat_nav.js)
   // 05-12 (dueño, seguro del nombre): antes de aceptar la invitación, su nombre («Ahora no» → no se conecta todavía)
   go.onclick = function() { conNombre(bi, t('name_gate_aceptar', 'Antes de hablar con {name}, pon tu nombre: así sabe que eres tú.').replace(/\{name\}/g, put)).then(function(ok) { if (ok) conectar(); }); };
   var conectar = function() {
@@ -242,12 +244,13 @@ function _showEspera() {
     // Recién instalada, el internet de Nexbeat tarda unos segundos en conectar: si aún no hay, se reintenta solo (hasta ~1 min)
     var tries = 0;
     var attempt = function() {
-      return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x)).catch(function(err) {
+      return Promise.resolve(bi.addByNexoId(inv.id, inv.code, inv.x, inv.name)).catch(function(err) {
         if (done || !(err && err.code === 'NET_DOWN') || ++tries > 20) throw err;
         return new Promise(function(res) { setTimeout(res, 3000); }).then(attempt);
       });
     };
     attempt().then(function(res) {
+      saludoPendiente(inv.id); // F-94: el saludo, también si la acepta con esta pantalla ya cerrada
       // C2: la solicitud salió; {name} la acepta a mano. Si la acepta con la pantalla abierta, se abre su chat (onAcc); si no, a mis chats
       if (done) return;
       sub.textContent = res && res.cerca === 'falta' ? t('vieja_req', 'Solicitud enviada a {id}, pero puede que no le llegue: tu cuenta es de una versión anterior. Acércate a esa persona y abran «Agregar» en los dos teléfonos: le llegará sola.').replace(/\{id\}/g, put) : t('near_req_sent', 'Solicitud enviada a {name}. Aparecerá en tus contactos cuando la acepte.').replace(/\{name\}/g, put);
@@ -276,14 +279,14 @@ export function listaVacia(el) {
   el.textContent = '';
   var w = _el('div', 'nx-pri-empty');
   w.appendChild(_el('div', 'eh', t('pri_vacia_t', 'Eres de los primeros en Nexbeat')));
-  w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace, ya están conectados.')));
+  w.appendChild(_el('div', 'eb', t('pri_vacia_s', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.')));
   var card = function(id, cls, ico, tt, ts, fn) {
     var b = _el('button', 'nx-pri-card' + (cls ? ' ' + cls : '')); b.id = id;
     var ci = _el('span', 'ci', ico), tx = _el('span');
     tx.append(_el('span', 'ct', tt), _el('span', 'cs', ts));
     b.append(ci, tx); b.onclick = fn; w.appendChild(b);
   };
-  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: un toque y ya están hablando.'), function() {
+  card('nx-pri-link', '', '🔗', t('pri_c_link', 'Invitar con un enlace'), t('pri_c_link_s', 'Por WhatsApp o la app que quieras: te llega su solicitud y la aceptas.'), function() {
     var bi = _bi(); shareInvite('more', bi && bi.localNexoId, bi && bi.localDeviceName).then(function(via) { if (via === 'copiado') _toast(t('invite_copied', 'Invitación copiada: pégala donde quieras.'), 4000); }).catch(function() {});
   });
   card('nx-pri-id', '', '🔑', t('pri_c_id', 'Tengo su ID o su enlace'), t('pri_c_id_s', 'Pégalo y le mandas tu solicitud.'), function() {
@@ -366,6 +369,8 @@ export function primerosInstall() {
   window.addEventListener('nexo:ble:openChat', function(e) {
     var d = (e && e.detail) || {};
     if (d.transport === 'group') return;
+    var ax = window.NEXO && window.NEXO.app && window.NEXO.app.activeContact, nx = _nid(ax && (ax.nexoId || ax.id));
+    if (nx && saludoToca(nx)) Promise.resolve(_vaultLoadMessages(nx)).then(function(ms) { if (!ms || !ms.length) setTimeout(saludoSugerido, 350); }).catch(function() {}); // F-94
     pistasChat(); // dueño 01-12 (pistas, opción A): gestos del mensaje y, en otra ocasión, deslizar abajo para actualizar (pistas.js)
   });
 }

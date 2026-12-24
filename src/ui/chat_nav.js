@@ -68,6 +68,12 @@ export function _setupBackButton() {
         if (ccall) { if (typeof ccall._nxShut === 'function') ccall._nxShut(); else ccall.remove(); return true; }
         var wel = document.getElementById('nexo-welcome-overlay');
         if (wel) { var wsk = document.getElementById('nexo-welcome-skip'); if (wsk) wsk.click(); else wel.remove(); return true; }
+        // F-95 (dueño 23-12): estas tres sacaban de la app: el nombre (= «Ahora no»), «X te está esperando» y la guía
+        var nmo = document.getElementById('nexo-name-overlay'), nml = nmo && document.getElementById('nexo-name-later');
+        if (nml) { nml.click(); return true; }
+        var esp = document.getElementById('nx-espera');
+        if (esp && !nmo) { if (typeof esp.__nexoClose === 'function') esp.__nexoClose(); else esp.remove(); return true; }
+        if (document.getElementById('nx-guia') && !nmo && window.__nexbeatGuia) { window.__nexbeatGuia.cerrar(); return true; }
         var bat = document.getElementById('nexo-bat-overlay');
         if (bat) { var bsk = document.getElementById('nexo-bat-skip'); if (bsk) bsk.click(); else bat.remove(); return true; }
         var sted = document.getElementById('sticker-editor');
