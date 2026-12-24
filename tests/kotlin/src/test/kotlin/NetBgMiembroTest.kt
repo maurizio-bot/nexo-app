@@ -1,5 +1,6 @@
 import com.nexo.ble.NetBg
 import com.nexo.ble.NetBgSaved
+import com.nexo.ble.NetChunkSpool
 import com.nexo.ble.NetForApp
 import com.nexo.ble.NetOutbox
 import com.nexo.ble.Secp256k1
@@ -20,7 +21,7 @@ class NetBgMiembroTest {
     private val kraw = ByteArray(32) { (it * 5 + 2).toByte() }
     private val de = "nxaaaaaaaa"; private val yo = "nxbbbbbbbb"
 
-    private fun corre(gm: Boolean, id1: String = "privado1"): Triple<List<String>, Int, Int> {
+    private fun corre(gm: Boolean, id1: String = "privado1", antes: (NetBg) -> Unit = {}): Triple<List<String>, Int, Int> {
         val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
         val lines = CopyOnWriteArrayList<String>(); val avisos = CopyOnWriteArrayList<String>()
         val rd = BufferedReader(InputStreamReader(p.inputStream)); val url = rd.readLine().removePrefix("URL ").trim(); val w = p.outputStream.bufferedWriter()
@@ -31,10 +32,11 @@ class NetBgMiembroTest {
         fun chat(id: String, extra: String = "") = JSONObject().put("t", System.currentTimeMillis()).put("n", id).put("p", "{\"v\":1,\"type\":\"chat\",\"msgId\":\"$id\"$extra}")
         try {
             bg.configure(yo, listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact(de, "Ana", kraw, gm = gm)))
-            bg.start()
+            antes(bg); bg.start()
             manda(JSONObject().put("t", System.currentTimeMillis()).put("w", 1).put("h", 1))
             manda(chat(id1))
             manda(chat("cs0123456789ab", ",\"cl\":1").put("cl", 1))
+            manda(JSONObject().put("t", System.currentTimeMillis()).put("p", "{\"v\":1,\"type\":\"ack\",\"msgId\":\"gm777abc_aaaaaaaa\"}"))
             manda(chat("gm123abc_bbbbbbbb", ",\"gr\":\"gr12345678\""))
             val t0 = System.currentTimeMillis()
             while (avisos.none { it.startsWith("gm123abc") } && System.currentTimeMillis() - t0 < 10000) Thread.sleep(50)
@@ -42,6 +44,7 @@ class NetBgMiembroTest {
             w.write("DUMP\n"); w.flush()
             val t1 = System.currentTimeMillis()
             while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t1 < 5000) Thread.sleep(20)
+            if (com.nexo.ble.MutedChats.isBlocked(de)) { assertTrue(!bg.sendCcLoc(de, "gr12345678.AAAA"), "mi ubicación no le sale"); Thread.sleep(300); lines.clear(); w.write("DUMP\n"); w.flush(); val t2 = System.currentTimeMillis(); while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t2 < 5000) Thread.sleep(20) }
             val evs = JSONArray(lines.last { it.startsWith("EVENTS ") }.removePrefix("EVENTS "))
             val mios = (0 until evs.length()).count { NetBg.open(kraw, yo, de, evs.getJSONObject(it).getString("content")) != null }
             return Triple(avisos.toList(), mios, bg.drainForApp().size)
@@ -52,7 +55,21 @@ class NetBgMiembroTest {
         val (avisos, salio, paraApp) = corre(true)
         assertEquals(listOf("gm123abc_bbbbbbbb"), avisos.map { it.substringBefore("|") }, "avisos: $avisos")
         assertEquals(0, salio, "a un miembro que no es contacto no le sale nada (ni saludo ni ✓✓)")
-        assertEquals(3, paraApp, "los tres mensajes quedan para la app")
+        assertEquals(4, paraApp, "los tres mensajes y el ✓✓ quedan para la app")
+    }
+    // F-135: de un BLOQUEADO con quien comparto grupo, solo lo del grupo: lo 1 a 1 ni ocupa sitio en el almacén (la app lo pide ella y lo
+    // tira), no le sale nada mío (ni ✓✓, ni acuse de trozos ya guardados, ni mi ubicación). También antes de que la app dé la lista nueva
+    @Test fun deUnBloqueadoSoloLoDelGrupo() {
+        for (gm in listOf(true, false)) try {
+            com.nexo.ble.MutedChats.set(emptyMap(), setOf(de))
+            val (avisos, salio, paraApp) = corre(gm) { bg ->
+                bg.spool = NetChunkSpool(createTempDirectory("sp").toFile())
+                bg.spool!!.add(de, NetChunkSpool.Frame("msg1700000000000abc", 0, 9, ""), "{}") // guardado antes de bloquearlo, sin acuse aún
+            }
+            assertEquals(listOf("gm123abc_bbbbbbbb"), avisos.map { it.substringBefore("|") }, "gm=$gm avisos: $avisos")
+            assertEquals(0, salio, "gm=$gm: a un bloqueado no le sale nada")
+            assertEquals(2, paraApp, "gm=$gm: para la app, su mensaje de grupo y el ✓✓ de uno mío; lo privado no")
+        } finally { com.nexo.ble.MutedChats.clear() }
     }
     @Test fun deUnContactoComoSiempre() {
         val (avisos, salio, _) = corre(false)
