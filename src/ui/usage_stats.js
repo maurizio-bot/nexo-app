@@ -400,7 +400,7 @@ export function usageMaybeSend(force) {
 export function usageInit() {
   powerInit(); // 3119
   try { setInterval(usageSampleBt, BT_SAMPLE_MS); setTimeout(usageSampleBt, 5000); } catch (eB) {} // COLA 9
-  try { window.addEventListener('nexo:diag:symptom', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259
+  try { window.addEventListener('nexo:diag:reporte', function(e) { usageNoteSymptom(e && e.detail && e.detail.kind); }); } catch (e0) {} // 3259 · F-92: TODOS los síntomas (autoDiagReport), no solo los que llegan por evento
   try {
     vaultSetUsageHook(_hook);
     var o = _load(); _day(o, usageDayKey()).o = 1; _save(o);
