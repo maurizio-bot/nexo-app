@@ -70,21 +70,27 @@ export function passVivo(rel, deviceId) {
   return !!(rel.ble && typeof rel.ble.linkPassVivo === 'function' && rel.ble.linkPassVivo(deviceId));
 }
 
-// F-164: el enlace de paso quedó listo y luego se cortó: su petición ya no está «en curso», aunque tenga menos de 15 s. Se llama en cada
-// cambio de enlaces (onLinkChange)
+// F-164: el enlace de paso quedó listo y luego se cortó: su petición ya no está «en curso», aunque tenga menos de 15 s.
+// Quedó listo (ble_link_view.js, se sepa o no de quién es)
+export function passListo(rel, deviceId) {
+  var m = _mac(deviceId);
+  rel.transient.forEach(function(t) { if (t && _mac(t.deviceId) === m) { t.listo = true; t.libre = false; } });
+}
+// Algún enlace cambió (onLinkChange): los de paso que estaban listos y ya no lo están se pueden pedir ya, una vez por minuto y dirección: uno
+// que sube y cae sin parar no gasta batería
 export function passCortes(rel) {
-  rel.transient.forEach(function(t) {
-    if (!t || !t.deviceId) return;
-    if (rel._isReady(t.deviceId)) { t.listo = true; t.corto = false; } else if (t.listo) t.corto = true;
+  var now = Date.now(), al = rel._passCorte = rel._passCorte || new Map();
+  rel.transient.forEach(function(t, k) {
+    if (!t || !t.listo || rel._isReady(t.deviceId)) return;
+    t.listo = false;
+    var m = _mac(t.deviceId);
+    if (now - (al.get(m) || 0) < PASS_CORTE_MS) return;
+    al.delete(m); al.set(m, now); if (al.size > 200) al.delete(al.keys().next().value);
+    t.libre = true;
+    if (rel._connecting) rel._connecting.delete(k); // si se pidió por su NEXO ID
   });
 }
-// ¿Esa petición sigue en curso? Tras un corte se pide ya, una vez por minuto y dirección: un enlace que sube y cae sin parar no gasta batería
+// ¿Esa petición sigue en curso?
 export function passEnCurso(rel, t) {
-  if (!t) return false;
-  if (passVivo(rel, t.deviceId)) return true;
-  var now = Date.now(), m = _mac(t.deviceId), al = rel._passCorte = rel._passCorte || new Map();
-  if (now - t.since >= PASS_EN_CURSO_MS) return false;
-  if (!t.corto || now - (al.get(m) || 0) < PASS_CORTE_MS) return true;
-  al.delete(m); al.set(m, now); if (al.size > 200) al.delete(al.keys().next().value);
-  return false;
+  return !!t && (passVivo(rel, t.deviceId) || (!t.libre && Date.now() - t.since < PASS_EN_CURSO_MS));
 }
