@@ -79,6 +79,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.Q1_sin_intentos = logs.slice(nQ).filter((l) => /\[A\]/.test(l) && /Reenviando \d+ pending/.test(l)).length;
   // P2: vuelve a contestar; se toca «+» en su fila «identificando…»: al momento
   bb._sendKx = kx0;
+  await wait(() => !A.win.bleInterface.isScanning, 40); // que la búsqueda de antes acabe: a veces acababa justo aquí y nadie volvía a buscar
   await wait(() => found(A).length > 0, 30); await sleep(4000);
   r.P2_filas = found(A);
   const t2 = Date.now(); click(A.win, A.win.document.querySelector('#ble-new-device > div button'));
