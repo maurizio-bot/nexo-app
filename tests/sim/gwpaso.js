@@ -11,6 +11,9 @@
 //  P13 «Agregar» abierto o un enlace ya presentado: por el puente sigue siendo un desconocido;
 //  P14 con un puente de un contacto y otro de paso, los trozos de archivo solo van por el del contacto;
 //  P15 a quien dijo que no, no se le vuelve a llamar por su otro nombre;  P16 al caer el enlace, Jump no se queda con su hueco.
+//  P18 por ese enlace dicen ser un contacto mío que aún no lo prueba (p. ej. me eliminó y ya no puede): buscar internet no lo vuelve de paso y lo
+//      mío para él sigue saliendo;  P19 el aviso firmado de solicitud o de «ya no te tengo» (nq) a quien ya sé que está ahí sale tras preguntarle
+//      por internet; con el internet prestado en marcha, o si es para otro, no.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -167,6 +170,19 @@ const { importSrc } = require('./srcmod');
   // P16
   t = nuevo(true); t.sube(D, OTRO); t.rel.transient.set(OTRO, { deviceId: D }); t.gw.handle(ig({ op: 'q', from: OTRO }), D); t.gw.handle(ig({ op: 'o', from: OTRO, s: SID, u: R }), D); await sleep(5);
   const hueco = Array.from(t.rel.transient.keys()).join(); t.cae(D); ok('P16_hueco', hueco === 'anon:aaaaaaaaaa01' && !t.rel.transient.size, hueco);
+
+  // P18
+  t = nuevo(false); t.sube(D); if (t.rel.pasoDice) t.rel.pasoDice(D, AMIGO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5);
+  const mio = JSON.stringify({ v: 1, type: 'gm', from: YO, to: AMIGO });
+  ok('P18_contacto_sin_probar', !t.rel.esPaso(D) && !t.sale.length, t.sale.map((x) => x.s));
+  t.cae(D); t.sube(D); t.gw.tick(); await sleep(5); ok('P18_enlace_nuevo', !!t.rel.esPaso(D) && t.rel.pasoSale(D, mio) === null); // lo dicho no pasa al enlace siguiente
+  t = nuevo(false); t.sube(D); if (t.rel.pasoDice) t.rel.pasoDice(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); ok('P18_desconocido_si', !!t.rel.esPaso(D) && !t.yo().length, t.yo());
+  // P19
+  const nq = (para) => JSON.stringify({ v: 1, type: 'nq', k: 'gone', from: YO, to: para });
+  t = nuevo(false); t.sube(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); const m19 = !!t.rel.esPaso(D);
+  ok('P19_a_otro_no', m19 && t.rel.pasoSale(D, nq('nxajenoaj0')) === null && !!t.rel.esPaso(D)); ok('P19_sale', t.rel.pasoSale(D, nq(OTRO)) === nq(OTRO));
+  t = await pide(); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); ok('P19_prestando_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
+  t = await presta(); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); ok('P19_presto_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
