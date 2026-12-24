@@ -18,8 +18,10 @@ class SobreOcultoCerrojosTest {
     private val guardado = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }), emptyMap(), mapOf("nxbbbbbbbb" to SobreOculto.Miembro(ByteArray(32) { 2 }, setOf("grcccccccc"))))
     private fun store(): String = synchronized(casa) { guardado } // NetBgHome.store(ctx).read(ACK_FILE)
 
-    @BeforeTest fun limpia() = SobreOculto.olvida()
-    @AfterTest fun fin() = SobreOculto.olvida()
+    // con tope: si un cruce deja el cerrojo tomado, la prueba sale en rojo en vez de colgarse
+    private fun olvida() { val h = thread(isDaemon = true) { SobreOculto.olvida() }; h.join(3000); assertFalse(h.isAlive, "el cerrojo de SobreOculto se quedó tomado para siempre") }
+    @BeforeTest fun limpia() = olvida()
+    @AfterTest fun fin() = olvida()
 
     @Test fun crearLaEscuchaMientrasLlegaAlgoNoSeQuedaParado() {
         val dentro = CountDownLatch(1); val tiene = CountDownLatch(1); val fin = CountDownLatch(2)
@@ -30,6 +32,17 @@ class SobreOcultoCerrojosTest {
         thread(isDaemon = true) { synchronized(casa) { tiene.countDown(); SobreOculto.asegura { store() } }; fin.countDown() }
         assertTrue(fin.await(5, TimeUnit.SECONDS), "los dos hilos se esperan el uno al otro para siempre")
         assertEquals(setOf("nxaaaaaaaa"), SobreOculto.claves.keys.toSet()); assertEquals(setOf("nxbbbbbbbb"), SobreOculto.miembros.keys)
+    }
+
+    @Test fun muchasVecesALaVezYEnLosDosOrdenes() {
+        for (orden in 0..1) repeat(200) { n ->
+            olvida(); val b = CyclicBarrier(2); val fin = CountDownLatch(2); val mal = java.util.concurrent.atomic.AtomicInteger()
+            fun tiene() { if (!SobreOculto.claves.containsKey("nxaaaaaaaa") || !SobreOculto.miembros.containsKey("nxbbbbbbbb")) mal.incrementAndGet() }
+            val servicio = { b.await(); synchronized(casa) { if (n % 3 == 1) Thread.yield(); SobreOculto.asegura { store() }; tiene() }; fin.countDown() }
+            val principal = { b.await(); SobreOculto.asegura { if (n % 3 == 2) Thread.yield(); store() }; tiene(); fin.countDown() }
+            (if (orden == 0) listOf(servicio, principal) else listOf(principal, servicio)).forEach { f -> thread(isDaemon = true) { f() } }
+            assertTrue(fin.await(5, TimeUnit.SECONDS), "vuelta $n, orden $orden: parados para siempre"); assertEquals(0, mal.get(), "siguió sin tenerlas")
+        }
     }
 
     @Test fun nadieSigueSinTenerlas() { // varios a la vez en un proceso nuevo: al volver de asegura, todos las tienen ya
