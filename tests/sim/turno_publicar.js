@@ -76,6 +76,13 @@ function contieneDe(cwd) {
   return (rev) => { try { git(cwd, 'fetch -q origin ' + rev); git(cwd, 'merge-base --is-ancestor FETCH_HEAD HEAD'); return true; } catch (e) { return false; } };
 }
 
+// Archivos de mi árbol que cambian de verdad al juntar origin/NEXOCHAT (no los que cambiaron desde una base común: con dos revisiones, una
+// encima de la otra, hay varias bases y salían los de la primera, que ya llevo). Choque → todo lo que difiere.
+function trae(cwd) {
+  let arbol; try { arbol = git(cwd, 'merge-tree --write-tree HEAD origin/NEXOCHAT').split('\n')[0]; } catch (e) { arbol = 'origin/NEXOCHAT'; }
+  return git(cwd, 'diff --name-only HEAD ' + arbol).split('\n').filter(Boolean);
+}
+
 // o: { cwd, rama, rev, now?, runDe(rev) → run|null, sinFetch? (solo pruebas: decide con la foto que ya tiene) }
 function tomar(o) {
   for (let i = 0; i < 4; i++) {
@@ -110,4 +117,4 @@ function runGh(repo) {
   };
 }
 
-module.exports = { ARCHIVO, leer, decidir, tomar, soltar, runGh, CADUCA_MS, SIN_CI_MS, VERDE_SIN_PUBLICAR_MS };
+module.exports = { trae, ARCHIVO, leer, decidir, tomar, soltar, runGh, CADUCA_MS, SIN_CI_MS, VERDE_SIN_PUBLICAR_MS };
