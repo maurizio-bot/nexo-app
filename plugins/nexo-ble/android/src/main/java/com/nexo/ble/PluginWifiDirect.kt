@@ -445,9 +445,10 @@ internal fun NexoBlePlugin.wifiDirectSendImpl(call: PluginCall) {
                         remLog("WARN", "WIFI_DIRECT", "Unirse al grupo para $transferId falló ($reason), intento ${attempt + 1}: se reintenta en ${paso.enMs} ms")
                         mainHandler.postDelayed({ if (paso.canalNuevo) p2pReset(); join(attempt + 1) }, paso.enMs)
                     }
-                    is WdDecide.Paso.Fallar -> if (paso.code == "WD_WIFI_OFF") ko("Wi-Fi apagado", "WD_WIFI_OFF")
+                    is WdDecide.Paso.Fallar -> if (paso.code == "WD_WIFI_OFF") { wdTearDown(); ko("Wi-Fi apagado", "WD_WIFI_OFF") }   // F-31b: un grupo mío que llegó tarde (montado() lo deja si hay otro envío) no se queda puesto
                     else wdState { st ->
                         remLog("WARN", "WIFI_DIRECT", "No se pudo conectar al grupo del otro para $transferId ($reason). Estado: $st")
+                        wdTearDown()
                         ko("No se pudo conectar ($reason; $st)", paso.code)
                     }
                 }

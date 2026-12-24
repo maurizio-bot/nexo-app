@@ -6,6 +6,7 @@
 import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_MS } from './ble_relay_conf.js';
 
 var PASS_NO_MARCADO_MS = 30000;
+var PASS_JUZGA_MS = 15 * 60000;
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 // De quién es la cuenta: su NEXO ID si se sabe; si no, la dirección
 function _clave(rel, deviceId, nx) {
@@ -32,11 +33,13 @@ export function passTry(rel, deviceId, nx) {
     f.last = 0; f.until = now + PASS_NO_MARCADO_MS; _guarda(rel, k, f);
     return false;
   }
-  if (f.last && now - f.last < PASS_RETRY_WINDOW_MS && !rel._isReady(deviceId)) {
-    f.n++; f.last = 0; f.until = now + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1));
-    if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.round((f.until - now) / 60000) + ' min');
+  // F-31b: las búsquedas se espacian hasta 10 min: un intento de hace más de 2 min que no llegó a conectar (si conecta, passDone borra la cuenta)
+  // también es un fallo, y su espera corre desde aquel intento: si ya pasó, se intenta ahora
+  if (f.last && now - f.last < PASS_JUZGA_MS && !rel._isReady(deviceId)) {
+    f.n++; f.until = (now - f.last < PASS_RETRY_WINDOW_MS ? now : f.last) + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1)); f.last = 0;
+    if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.max(0, Math.round((f.until - now) / 60000)) + ' min');
     _guarda(rel, k, f);
-    return false;
+    if (f.until > now) return false;
   }
   f.last = now; f.dev = deviceId; _guarda(rel, k, f);
   return true;

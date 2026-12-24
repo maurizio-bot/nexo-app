@@ -37,6 +37,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK que sigue a la de rev/3d64f2a (rev/eec8bab, 24-12-2026)
+- El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
+- Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
+
 ### APK que sigue a la 3785 (SEG-R 5 y F-149; rev/3d64f2a, 24-12-2026)
 - Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
 - Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
