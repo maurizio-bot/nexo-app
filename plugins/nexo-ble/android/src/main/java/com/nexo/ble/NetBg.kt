@@ -566,7 +566,7 @@ class NetBg(
     private fun refreshTags(): Boolean {
         val d0 = day(0)
         if (d0 == tagDay) return false
-        val t = HashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
+        val t = LinkedHashMap<String, Contact>(); val keys = ArrayList<ByteArray>(); val byPub = HashMap<String, ByteArray>()
         for (c in contacts) for (o in intArrayOf(0, -1)) {
             val sk = tagKey(c.kraw, me, day(o)); val pub = Secp256k1.hex(Secp256k1.xOnly(sk))
             t[pub] = c; keys.add(sk); byPub[pub] = sk
@@ -603,10 +603,10 @@ class NetBg(
                 if (changed) { r.repide = true; r.deja(since, sincePiso) }
                 val tarda = r.authTarda(now)
                 if (r.authHasta(now) > 0) continue
-                if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
+                if (r.repide) { r.repide = false; val n = auth(r); if (r.porLotes) r.repide = true else if (n == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!NetBgGrp.solo(it)) publishHelloReply(it, true) } }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now, ::urgeDecirlo)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!NetBgGrp.solo(it)) publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
@@ -722,9 +722,9 @@ class NetBg(
         val rfs = contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet()
         tags.entries.filter { (pub, c) -> !c.rf || par(pub) }.map { it.key } + reqTags + NetBgGrp.escuchar(gtags, rfs, par) // (e) 08-12: grupos también
     }
-    @Volatile private var leoKey = ""
+    @Volatile private var leoKey = ""; private fun urgeDecirlo(dicho: List<String>, leo: List<String>): Boolean = RelayPolicy.urgeDecirlo(dicho, leo, synchronized(lock) { val u = repU; tags.entries.filter { !NetBgGrp.solo(it.value) }.distinctBy { it.value.nx }.map { (pub, c) -> if (c.rf) RelayPolicy.reparto(pub, u) else emptyList() } + contacts.filter { it.rf }.map { it.nx.lowercase() }.toSet().let { rf -> gtags.entries.filter { it.value.from.lowercase() in rf }.distinctBy { it.value.gid + it.value.from }.map { RelayPolicy.reparto(it.key, u) } } }) // F-143: el par donde me publica cada contacto (vacío si no reparte), con la etiqueta de hoy (la primera de cada uno)
     private fun subscribe(r: NetBgRele) {
-        val pubs = pubsFor(r.url)
+        val pubs = pubsFor(r.url).filter { r.sePide(it) } // F-85: identificándose poco a poco, solo las aceptadas
         if (pubs.isEmpty()) return
         // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE)
         val from = subSince(since, r.gapSince, System.currentTimeMillis())
@@ -738,7 +738,7 @@ class NetBg(
         if (SafeJson.reject(text)) return
         val m = try { JSONArray(text) } catch (e: Exception) { return }
         when (m.optString(0)) {
-            "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0 }
+            "AUTH" -> { r.nuevoReto(m.optString(1)); r.repide = (auth(r) == 0 && r.authHasta(System.currentTimeMillis()) > 0) || r.porLotes }
             "NOTICE" -> if (NetBgRele.esLimiteAuth(m.optString(1))) authLimite(r, m.optString(1))
             // «auth-required»: se resuscribe tras identificarse
             "CLOSED" -> if (m.optString(1) == SUB && NetBgRele.esLimiteAuth(m.optString(2))) { r.deja(since, sincePiso); r.repide = true; authLimite(r, m.optString(2)) }
