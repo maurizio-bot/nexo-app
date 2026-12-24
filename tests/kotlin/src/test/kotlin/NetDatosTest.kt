@@ -332,7 +332,9 @@ class NetDatosTest {
     @Test fun n19_escuchaConLaRedBloqueadaYLibre() = bloqueada(true)
     /** El bloqueo no cierra las conexiones: siguen «abiertas» y mudas, también al abrirse. */
     @Test fun n21_escuchaBloqueadaConLasConexionesMudas() = bloqueada(false)
-    private fun bloqueada(corta: Boolean) {
+    // Lo último del relé llega DESPUÉS de empezar el corte (iba en camino): la conexión no deja por eso de estar muerta
+    @Test fun n22_escuchaBloqueadaConUnPaqueteQueYaVenia() = bloqueada(false, true)
+    private fun bloqueada(corta: Boolean, cola: Boolean = false) {
         val relay = node("multi", "1"); val peer = node("peer"); var bg: NetBg? = null; var puerta: ServerSocket? = null
         try {
             val A = "nxaaaaaaaa"; val B = "nxbbbbbbbb"
@@ -359,7 +361,7 @@ class NetDatosTest {
             fun manda(id: String) = relay.ask(JSONObject().put("send", JSONObject().put("from", A).put("to", B).put("toPk", pkB).put("ago", 30).put("p", JSONObject().put("type", "chat").put("msgId", id).put("content", "hola").toString())).toString(), "PUBLISHED ")
             manda("dm1"); tel.d.red("w1", "wifi", false, true); bg.setNet("wifi"); bg.start()
             assertTrue(waitFor(15000) { "dm1" in got }, "antes del corte: ${logs.joinToString("\n")}")
-            abierta.set(false); tel.bloquea(); if (corta) vivos.forEach { try { it.close() } catch (e: Exception) { } } else mudas.forEach { it.set(true) }; manda("dm2")
+            abierta.set(false); tel.bloquea(); if (cola) { manda("cola"); assertTrue(waitFor(5000) { "cola" in got }, "el paquete que ya venía") }; if (corta) vivos.forEach { try { it.close() } catch (e: Exception) { } } else mudas.forEach { it.set(true) }; manda("dm2")
             Thread.sleep(if (corta) 22_000 else 3_000)
             assertFalse(logs.any { "Wi-Fi sin internet" in it || "se comprueba la red" in it }, "no es el Wi-Fi: ${logs.joinToString("\n")}"); assertFalse("pide" in tel.pasos); assertFalse("dm2" in got)
             abierta.set(true); tel.abre(); val t0 = System.currentTimeMillis()
