@@ -66,6 +66,7 @@ export function createGroupMedia(opts) {
     start: function() { if (ad) return Promise.resolve({ codec: 'heredada' }); return cap && cap.start ? cap.start() : Promise.resolve(false); },
     // #224: imagen completa ya (entra alguien, o un decodificador la pide); y qué cámara (la de delante se ve como un espejo)
     requestKey: function() { try { if (cap && cap.requestKey) cap.requestKey(); } catch (e) {} },
+    achica: function(on) { try { if (cap && typeof cap.achica === 'function') cap.achica(on); } catch (e) {} }, // F-141: todos los que me ven me tienen en miniatura
     facing: function() { try { return cap && typeof cap.facing === 'function' ? cap.facing() : 'user'; } catch (e) { return 'user'; } },
     // Voz de un tramo recibida (ya descifrada por group_call): se reproduce en el decodificador de ese tramo. `bytes`
     // es el MISMO formato empaquetado que produce call_media (lo entiende d.play, que hace unpackCallPacket).

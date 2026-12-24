@@ -65,7 +65,7 @@ function makeHub(rec) {
       _onPacket: opts.onPacket, started: false,
       start() { hub.started = true; return Promise.resolve({ codec: 'opus' }); }, stop() { hub.started = false; },
       play(nx, bytes) { rec.played.push({ nx: _n(nx), tag: bytes[0] + ':' + bytes[1] + ':' + bytes[2], at: Date.now() }); },
-      playVideo() {}, camera() {}, mute() {}, screen() {}, screenFrame() {},
+      playVideo() {}, camera() {}, mute() {}, screen() {}, screenFrame() {}, achica(on) { hub.chica = !!on; },
       emit(bytes) { hub._onPacket(bytes); },
     };
     rec.hub = hub; return hub;
@@ -74,13 +74,14 @@ function makeHub(rec) {
 let N = 0;
 
 // Conexión directa simulada (misma interfaz que CallP2P): offer/answer viajan por la señal de grupo 'rtc' (chat E2E); send entrega al otro con vía «p2p:<nx>»
+let BIN = false; // F-141: el otro dice que entiende los paquetes en binario
 function fakeP2P(nx, opts) {
-  const f = { up: new Set(), pend: new Set(), starts: 0, sig: 0, sent: {}, log: [], closed: [],
-    enabled() { return !(opts.privacy && opts.privacy()); }, ready(o) { return f.up.has(_n(o)); }, trying(o) { return f.pend.has(_n(o)); },
+  const f = { opts, up: new Set(), pend: new Set(), starts: 0, sig: 0, sent: {}, log: [], closed: [],
+    enabled() { return !(opts.privacy && opts.privacy()); }, bin() { return BIN; }, ready(o) { return f.up.has(_n(o)); }, trying(o) { return f.pend.has(_n(o)); },
     start(o) { o = _n(o); if (!f.enabled() || f.up.has(o) || f.pend.has(o)) return false; f.starts++; f.pend.add(o); opts.signal(o, { t: 'offer', sdp: 'x', a: '1' }); return true; },
     onSignal(o, s) { o = _n(o); f.sig++; if (s.t === 'offer') { f.up.add(o); opts.signal(o, { t: 'answer', sdp: 'y', a: '1' }); setTimeout(() => opts.onOpen && opts.onOpen(o), 0); } else if (s.t === 'answer') { f.pend.delete(o); f.up.add(o); setTimeout(() => opts.onOpen && opts.onOpen(o), 0); } },
     send(o, str) { o = _n(o); if (!f.up.has(o) || P2PCUT.has(key(nx, o))) return false; f.sent[o] = (f.sent[o] || 0) + 1; f.log.push(str);
-      setTimeout(() => { const t = FAKES[o], reg = registry[o]; if (!t || !reg || !t.up.has(nx) || P2PCUT.has(key(nx, o))) return; let p; try { p = JSON.parse(str); } catch (e) { return; } reg.onFrame(p, 'p2p:' + nx); }, 3); return true; },
+      setTimeout(() => { const t = FAKES[o], reg = registry[o]; if (!t || !reg || !t.up.has(nx) || P2PCUT.has(key(nx, o))) return; if (typeof str !== 'string') { t.opts.onBin(nx, Uint8Array.from(str).buffer); return; } let p; try { p = JSON.parse(str); } catch (e) { return; } reg.onFrame(p, 'p2p:' + nx); }, 3); return true; },
     down(o) { opts.onDown && opts.onDown(_n(o), 'cortó', true); },
     close(o) { o = _n(o); f.up.delete(o); f.pend.delete(o); f.closed.push(o); } };
   FAKES[nx] = f; return f;
@@ -141,6 +142,17 @@ async function forjaP2P(P, from, to, by, kind, bytes, seq, via) { // M cifra con
   r.P1_voz_en_6_sentidos = pares.every(([rx, tx]) => heard(P, rx, tx).length >= 15);
   ['A', 'B', 'C'].forEach((s) => { P[s].inst._broadcastVideo(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); }); await sleep(150);
   r.P2_video_por_p2p = vids.A >= 2 && vids.B >= 2 && vids.C >= 2;
+  // F-141: en binario la voz y la imagen llegan igual en los 6 sentidos, por la directa y sin nada en JSON; la cuenta de lo gastado las separa
+  { BIN = true; clear(P); vids = { A: 0, B: 0, C: 0 }; const n0 = {}; ['A', 'B', 'C'].forEach((s) => { n0[s] = FK(P, s).log.length; });
+    await speak(P, ['A', 'B', 'C'], 1500); ['A', 'B', 'C'].forEach((s) => { P[s].inst._broadcastVideo(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])); }); await sleep(150);
+    const nuevos = ['A', 'B', 'C'].flatMap((s) => FK(P, s).log.slice(n0[s])), ga = P.A.inst.gc.gasto;
+    r.F141_binario = pares.every(([rx, tx]) => heard(P, rx, tx).length >= 10) && Object.values(vids).every((v) => v >= 2) && dups(P) === 0 && nuevos.length >= 60 && nuevos.every((x) => typeof x !== 'string');
+    r.F141_cuenta = !!(ga && ga.p2p) && ga.p2p.m.every((x) => x > 0) && ga.p2p.r.every((x) => x > 0) && ga.p2p.m[1] > ga.p2p.m[0];
+    BIN = false; }
+  // F-141 (3): A manda la imagen pequeña solo si TODOS los que lo ven lo tienen en miniatura; en cuanto uno lo amplía, entera
+  { const dice = async (s, ch) => { const l = P[s].inst.gc.legs.get(P.A.nx); l.chica = ch; P[s].inst._sendStateAll(); await sleep(150); };
+    await dice('B', true); const uno = !!P.A.rec.hub.chica; await dice('C', true); const todos = P.A.rec.hub.chica === true; await dice('B', false);
+    r.F141_miniatura = !uno && todos && P.A.rec.hub.chica === false && !P.B.rec.hub.chica; }
   // R5: dos caminos a la vez (Wi-Fi local + directa): la voz sale por UNO solo, sin duplicar (Wi-Fi primero)
   const antes = sent(P, 'A', 'B'); LANUP.add(key(P.A.nx, P.B.nx)); clear(P); await speak(P, ['A'], 1200); await sleep(100);
   r.R5_un_solo_camino = sent(P, 'A', 'B') === antes && heard(P, 'B', 'A').length >= 8 && dups(P) === 0;
