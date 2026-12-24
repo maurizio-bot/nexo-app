@@ -592,10 +592,11 @@ export const BLE_SEND_METHODS = {
     try {
       if (!this.net || !msgId || typeof this.net.calRespaldo !== 'function') return;
       var m = this._respTxt || (this._respTxt = new Map());
-      if (typeof content === 'string') { m.set(msgId, content); if (m.size > 300) m.delete(m.keys().next().value); }
+      var oc = !!(this._quietOut && this._quietOut.has(msgId)), lla = !!(this._callOut && this._callOut.has(msgId)); // ni unas ni otras usan el respaldo: su texto (con llaves de llamada) no se queda en memoria
+      if (typeof content === 'string' && !oc && !lla) { m.set(msgId, content); if (m.size > 300) m.delete(m.keys().next().value); }
       this.net.calRespaldo(_normId(nexoId), msgId, seq, Date.now(), {
-        oculto: !!(this._quietOut && this._quietOut.has(msgId)), // acción oculta (react/edit/estado): no despertar al otro
-        llamada: !!(this._callOut && this._callOut.has(msgId))   // oferta de llamada: ya dispara su propio toque inmediato (calls.js, build 2837)
+        oculto: oc, // acción oculta (react/edit/estado): no despertar al otro
+        llamada: lla   // oferta de llamada: ya dispara su propio toque inmediato (calls.js, build 2837)
       });
     } catch (e) {}
   },

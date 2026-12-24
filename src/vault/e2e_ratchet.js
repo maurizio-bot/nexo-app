@@ -14,12 +14,14 @@
  *   efímera ya se vio. Un reintento idéntico se reconoce (DUP) para poder confirmarlo sin mostrarlo dos veces.
  * - Estado en nexo_ratchet.json (fase 3: cifrado en reposo). Se guarda ANTES de entregar un texto cifrado:
  *   tras un cierre nunca se reutiliza una clave.
- * Formato: "E2:" + cabecera + ":" + datos cifrados (base64). Cabecera: dh.pn.n[.ik.ek.spkId[.ct]] (base64 y números).
+ * Formato: "E2:" + cabecera + ":" + datos cifrados (base64). Cabecera: dh.pn.n[.e | .ik.ek.spkId[.ct]] (base64 y números).
  * v1.1 — poscuántico (como el PQXDH de Signal): cada clave previa lleva también una clave ML-KEM-768 (estándar NIST
  *   FIPS 203) firmada; quien empieza encapsula un secreto con ella (ct en la cabecera inicial) y ese secreto entra en
  *   el acuerdo junto a los tres DH. Un ordenador cuántico futuro que rompa P-256 no puede descifrar lo grabado hoy
  *   sin romper también ML-KEM. Solo si el otro publicó su clave ML-KEM (builds anteriores: X3DH como siempre); una
  *   vez publicada no se vuelve al acuerdo clásico con esa identidad (un puente no puede quitarla para rebajarlo).
+ * v1.2 — renovación poscuántica (SEG-PQ1): cada cierto tiempo entra un secreto ML-KEM-768 NUEVO en la raíz, junto al DH de un paso
+ *   normal: quien robe el estado de un día y rompa después todos los DH deja de leer. Bloque «renovación poscuántica», más abajo.
  */
 import { initE2E, e2eMyPublicKey, e2eIdentityDH, e2eSign } from './e2e_crypto.js';
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
@@ -142,6 +144,11 @@ async function _dh(privJwk, pubB64) {
 }
 async function _kdfRK(rkB64, dhOut) {
   var o = await _hkdf(dhOut, _unb64(rkB64), 'NEXO-RK-v2', 64);
+  return { rk: _b64(o.subarray(0, 32)), ck: _b64(o.subarray(32)) };
+}
+// Con el secreto ML-KEM de una época dentro (S): el mismo paso con otra etiqueta; hay que romper los dos
+async function _kdfPQ(rkB64, dhOut, S) {
+  var o = await _hkdf(_cat(dhOut, _unb64(S)), _unb64(rkB64), 'NEXO-RK-PQ-v1', 64);
   return { rk: _b64(o.subarray(0, 32)), ck: _b64(o.subarray(32)) };
 }
 async function _kdfCK(ckB64) {
@@ -475,6 +482,7 @@ function _headerStr(h) {
   var s = h.dh + '.' + h.pn + '.' + h.n;
   if (h.ik) s += '.' + h.ik + '.' + h.ek + '.' + h.spkId;
   if (h.ik && h.ct) s += '.' + h.ct;
+  if (!h.ik && h.e) s += '.' + h.e;
   return s;
 }
 function _parse(packed) {
@@ -482,8 +490,9 @@ function _parse(packed) {
   var parts = packed.substring(PREFIX.length).split(':');
   if (parts.length !== 2) throw _err('Formato no válido', 'BAD');
   var f = parts[0].split('.');
-  if (f.length !== 3 && f.length !== 6 && f.length !== 7) throw _err('Cabecera no válida', 'BAD');
+  if (f.length !== 3 && f.length !== 4 && f.length !== 6 && f.length !== 7) throw _err('Cabecera no válida', 'BAD');
   var h = { dh: f[0], pn: parseInt(f[1], 10), n: parseInt(f[2], 10) };
+  if (f.length === 4) { if (!/^[1-9][0-9]{0,6}$/.test(f[3])) throw _err('Cabecera no válida', 'BAD'); h.e = parseInt(f[3], 10); }
   if (f.length >= 6) { h.ik = f[3]; h.ek = f[4]; h.spkId = parseInt(f[5], 10); }
   if (f.length === 7) { h.ct = f[6]; if (h.ct.length !== 1452) throw _err('Cabecera no válida', 'BAD'); }
   if (!(h.pn >= 0) || !(h.n >= 0) || h.n > 1e7 || h.pn > 1e7) throw _err('Cabecera no válida', 'BAD');
@@ -505,10 +514,95 @@ async function _skip(s, until) {
   while (s.skippedOrder.length > MAX_SKIPPED_KEYS) delete s.skipped[s.skippedOrder.shift()];
 }
 
-// Descifra con una copia de la sesión; devuelve { s: sesión nueva, pt } o lanza
+// ---------- renovación poscuántica (SEG-PQ1) ----------
+// s.q = { di, e, at (oferta), f (última época hecha), n, av, sem | m, h | S }. Ofrece solo quien abrió la sesión (id «i…»); el otro («r…») contesta.
+//   0 «lo entiendo» (r → i, una vez al día hasta la primera oferta: quien tiene una versión anterior nunca recibe una oferta ni una cabecera con época)
+//   1 oferta { e, ek }: quien ofrece guarda solo la semilla · 2 respuesta { e, ct, ok }: quien contesta guarda S (y la moneda m, para
+//   repetir la MISMA respuesta si la misma oferta llega otra vez) · 3 aviso vacío: que el otro dé el paso ya y borre S.
+// Quien ofreció mezcla S en su siguiente paso de ENVÍO y pone la época en la cabecera de toda esa cadena; el otro, al recibirla. S,
+// semilla y moneda se borran al usarse. Van dentro de la sesión, cifradas: la app solo las lleva (evento nexo:e2e:pqr) y no hace nada con ellas.
+var PQR_MSGS = 50, PQR_MS = 24 * 3600000, PQR_REPITE_MS = 3600000, PQR_INI = '{"type":"nexo_act","act":"pqr"';
+function _abrio(s) { return s.id.charAt(0) === 'i'; }
+function _ekId(s) { return String(s.ek).substring(0, 16); }
+function _pasado(t, ms) { var d = Date.now() - (t || 0); return d >= ms || d < -ms; } // también si el reloj volvió atrás
+function _azar(n) { return window.crypto.getRandomValues(new Uint8Array(n)); }
+async function _sha(b) { return _b64(new Uint8Array(await _subtle().digest('SHA-256', b))); }
+function _pqrDe(bytes) {
+  if (!bytes || bytes.length > 4000 || bytes.length < PQR_INI.length) return null;
+  for (var i = 0; i < PQR_INI.length; i++) if (bytes[i] !== PQR_INI.charCodeAt(i)) return null;
+  try { var o = JSON.parse(new TextDecoder().decode(bytes)); return typeof o.k === 'string' ? o : null; } catch (e) { return null; }
+}
+// El secreto de la época, atado a esta sesión, a la época y a la oferta y la respuesta exactas
+async function _pqrS(s, e, ss, hEk, ct) {
+  return _b64(await _hkdf(ss, new Uint8Array(32), 'NEXO-PQR-v1|' + s.ek + '|' + e + '|' + hEk + '|' + (await _sha(ct)) + '|' + s.ad, 32));
+}
+async function _pqrOk(S, e) { return _b64((await _hmac(_unb64(S), _utf8('NEXO-PQR-ok|' + e))).subarray(0, 16)); }
+// FIPS 203, 7.2: cada coeficiente de 12 bits por debajo de 3329 (@noble 0.5.4 no lo mira: su ida y vuelta de 12 bits no reduce)
+function _ekOk(ek) {
+  if (ek.length !== 1184) return false;
+  for (var i = 0; i < 1152; i += 3) if ((ek[i] | (ek[i + 1] & 15) << 8) >= 3329 || (ek[i + 1] >> 4 | ek[i + 2] << 4) >= 3329) return false;
+  return true;
+}
+// Lo que llegó dentro de la sesión (ya abierto y auténtico). Cambia s.q; devuelve lo que hay que contestar o null.
+async function _pqrLlega(s, o) {
+  var q = s.q || (s.q = {}), e = o.e, ek, ct, h, k, S;
+  if (_abrio(s)) {
+    if (o.s === 0) { q.di = 1; return null; }
+    if (o.s !== 2 || !q.sem || e !== q.e) return null;
+    ct = _unb64(String(o.ct)); if (ct.length !== 1088) return null;
+    k = ml_kem768.keygen(_unb64(q.sem));
+    S = await _pqrS(s, e, ml_kem768.decapsulate(ct, k.secretKey), await _sha(k.publicKey), ct);
+    if ((await _pqrOk(S, e)) !== o.ok) return null; // ML-KEM no falla con un ct cambiado: lo dice la confirmación
+    q.S = S; delete q.sem;
+    return null;
+  }
+  if (o.s !== 1 || !(e >= 1 && e < 1e7) || e !== Math.floor(e)) return null;
+  ek = _unb64(String(o.ek)); if (!_ekOk(ek)) return null;
+  h = await _sha(ek);
+  if (e === q.e ? !(q.S && q.m && q.h === h) : e < (q.e || 0)) return null; // época terminada, vieja, o la misma con otra clave
+  var m = e === q.e ? _unb64(q.m) : _azar(32);
+  k = ml_kem768.encapsulate(ek, m); ct = k.cipherText;
+  S = await _pqrS(s, e, k.sharedSecret, h, ct);
+  q.e = e; q.m = _b64(m); q.h = h; q.S = S;
+  return { s: 2, e: e, ct: _b64(ct), ok: await _pqrOk(S, e) };
+}
+// ¿Toca decir «lo entiendo» u ofrecer? Se mira en cada mensaje de la sesión, antes de guardarla.
+function _pqrToca(s) {
+  var q = s.q || (s.q = {});
+  if (s.retired || s.stale || !s.cks) return null;
+  if (!_abrio(s)) {
+    if (q.e || !_pasado(q.av, q.di ? PQR_MS : PQR_REPITE_MS)) return null; // sin ofertas, cada día: quien abrió pudo actualizarse después de oírlo
+    q.av = Date.now(); return { s: 0 };
+  }
+  if (!q.di || q.S) return null; // S en mano: entra en el próximo paso, no se ofrece otra
+  if (q.sem ? _pasado(q.at, PQR_MS) : (q.n >= PQR_MSGS || _pasado(q.f || s.created, PQR_MS))) {
+    q.e = (q.e || 0) + 1; q.sem = _b64(_azar(64)); q.at = Date.now(); // sin respuesta en 24 h: otra época, otra semilla
+  } else if (!q.sem || !_pasado(q.av, PQR_REPITE_MS)) return null;
+  q.av = Date.now();
+  return { s: 1, e: q.e, ek: _b64(ml_kem768.keygen(_unb64(q.sem)).publicKey) };
+}
+// Sesión retirada: ya no se renueva; fuera semilla y moneda (el secreto de quien contestó, no: puede venir una cadena que lo lleva)
+function _pqrFuera(s) { var q = s.q; if (q) { delete q.sem; delete q.m; if (_abrio(s)) delete q.S; } }
+// Después de guardar: la app lo manda oculto y por ESA sesión (k)
+function _pqrEvento(nx, s, l) {
+  l.forEach(function(x) {
+    if (!x) return;
+    var d = { nexoId: nx, desde: (s.q && s.q.f) || s.created || 0, msg: Object.assign({ type: 'nexo_act', act: 'pqr', k: _ekId(s) }, x) };
+    try { if (typeof window.dispatchEvent === 'function') window.dispatchEvent(new CustomEvent('nexo:e2e:pqr', { detail: d })); } catch (e) {}
+  });
+}
+// Diagnóstico (sin claves): épocas hechas con este contacto, si el otro lo entiende y desde cuándo
+export function ratchetPqrInfo(nexoId) {
+  var s = ((_store && _store.sessions[_nid(nexoId)]) || []).filter(function(x) { return x.cks && !x.stale && !x.retired; })[0];
+  if (!s) return null;
+  var q = s.q || {};
+  return { e: Math.max(0, (q.e || 0) - (q.sem || q.S ? 1 : 0)), at: q.f || 0, di: q.di || (q.e > 0) ? 1 : 0, curso: q.sem || q.S ? 1 : 0, abrio: _abrio(s) ? 1 : 0 };
+}
+
+// Descifra con una copia de la sesión; devuelve { s: sesión nueva, pt, pqr: lo que hay que mandar } o lanza
 async function _tryDecrypt(s0, p, outerAd) {
   var s = JSON.parse(JSON.stringify(s0));
-  var h = p.h, aad = _aad(s, p.hs, outerAd), mk;
+  var h = p.h, aad = _aad(s, p.hs, outerAd), mk, paso = false, yo = _abrio(s), q = s.q || (s.q = {});
   var key = h.dh + '|' + h.n;
   if (s.skipped[key]) {
     mk = s.skipped[key];
@@ -519,30 +613,43 @@ async function _tryDecrypt(s0, p, outerAd) {
     // Cadena anterior sin clave guardada: ya se recibió (o caducó); no es un paso nuevo del ratchet
     if (_isOldDhr(s, h.dh)) throw _dupOrDesync(s, h, p.ct);
     if (h.dh !== s.dhr) {
+      if (h.e && (yo || !q.S || q.e !== h.e)) throw _err('Época poscuántica sin su secreto', 'BAD');
       await _skip(s, h.pn);
       if (s.dhr) {
         s.oldDhr = (s.oldDhr || []).concat([_dhTag(s.dhr)]).slice(-OLD_DHR_MAX);
         s.oldN = (s.oldN || []).concat([[_dhTag(s.dhr), h.pn]]).slice(-OLD_N_MAX); // 3067: cuántos mandó en esa cadena
       }
       s.pn = s.ns; s.ns = 0; s.nr = 0; s.dhr = h.dh;
-      var r1 = await _kdfRK(s.rk, await _dh(s.dhs.priv, s.dhr));
+      var d1 = await _dh(s.dhs.priv, s.dhr), r1 = h.e ? await _kdfPQ(s.rk, d1, q.S) : await _kdfRK(s.rk, d1);
+      if (h.e) { delete q.S; delete q.m; delete q.h; q.f = Date.now(); }
       s.rk = r1.rk; s.ckr = r1.ck;
-      s.dhs = await _genDH();
-      var r2 = await _kdfRK(s.rk, await _dh(s.dhs.priv, s.dhr));
-      s.rk = r2.rk; s.cks = r2.ck;
+      paso = true; // la cadena de envío, después de abrir: este mensaje puede traer el secreto que entra en ella
     }
     await _skip(s, h.n);
     var c = await _kdfCK(s.ckr);
     s.ckr = c.ck; s.nr++;
     mk = c.mk;
   }
-  var pt = await _open(mk, p.ct, aad);
+  var pt = ratchetUnpad(await _open(mk, p.ct, aad)), o = _pqrDe(pt), sale = [];
+  if (o) { try { sale.push(await _pqrLlega(s, o)); } catch (e) { console.warn('[E2E] Renovación poscuántica no válida: ' + (e && e.message)); } }
+  if (paso) {
+    s.dhs = await _genDH();
+    var d2 = await _dh(s.dhs.priv, s.dhr), r2;
+    if (yo && q.S) {
+      r2 = await _kdfPQ(s.rk, d2, q.S);
+      s.es = { e: q.e, dh: s.dhs.pub }; delete q.S; q.f = Date.now(); q.n = 0;
+      sale.push({ s: 3 });
+    } else { r2 = await _kdfRK(s.rk, d2); delete s.es; }
+    s.rk = r2.rk; s.cks = r2.ck;
+  }
   _rxNote(s, h, p.ct);
   s.rxAt = Date.now(); // 3069: última vez que se leyó algo suyo por esta sesión (desde ahí se le pide reenviar)
   s.pending = null; // el otro ya tiene la sesión: no hace falta repetir la cabecera inicial
   s.stale = false;
   s.used = Date.now();
-  return { s: s, pt: ratchetUnpad(pt) };
+  if (yo && !o) q.n = (q.n || 0) + 1;
+  sale.push(_pqrToca(s));
+  return { s: s, pt: pt, pqr: sale };
 }
 
 // Cifra bytes para un contacto (peerIk: su clave aceptada). outerAd: "emisor|destino|id".
@@ -551,7 +658,9 @@ export function ratchetEncrypt(nexoId, peerIk, bytes, outerAd) {
     await ratchetInit();
     var nx = _nid(nexoId);
     if (!_store) throw _err('Protocolo 2 no disponible', 'NO_KEY');
-    var s = _sessionsFor(nx).filter(function(x) { return x.rik === peerIk && x.cks && !x.stale && !x.retired; })[0];
+    var o = _pqrDe(bytes); // la renovación va por SU sesión o no va: nunca abre otra
+    var s = _sessionsFor(nx).filter(function(x) { return x.rik === peerIk && x.cks && !x.stale && !x.retired && (!o || _ekId(x) === o.k); })[0];
+    if (!s && o) throw Object.assign(_err('Renovación de una sesión que ya no se usa', 'PQR_FUERA'), { imposible: true });
     if (!s) {
       var peer = _store.peers[nx];
       if (!peer || peer.ik !== peerIk) throw _err('Sin paquete de claves del contacto', 'NO_KEY');
@@ -561,13 +670,16 @@ export function ratchetEncrypt(nexoId, peerIk, bytes, outerAd) {
     s.cks = c.ck;
     var h = { dh: s.dhs.pub, pn: s.pn, n: s.ns };
     if (s.pending) { h.ik = s.pending.ik; h.ek = s.pending.ek; h.spkId = s.pending.spkId; if (s.pending.ct) h.ct = s.pending.ct; }
+    else if (s.es && s.es.dh === s.dhs.pub) h.e = s.es.e;
     s.ns++;
     s.sent = true;
     s.used = Date.now();
     var hs = _headerStr(h);
     var ct = await _seal(c.mk, ratchetPad(bytes), _aad(s, hs, outerAd));
-    _keepSession(nx, s);
+    var q = s.q || (s.q = {}), toca = null;
+    if (o) { if (o.s === 0) q.di = 1; } else { if (_abrio(s)) q.n = (q.n || 0) + 1; toca = _pqrToca(s); _keepSession(nx, s); }
     await _save(); // antes de entregar el texto cifrado: nunca se reutiliza una clave
+    _pqrEvento(nx, s, [toca]);
     return PREFIX + hs + ':' + _b64(ct);
   });
 }
@@ -602,6 +714,7 @@ export function ratchetDecrypt(nexoId, packed, outerAd) {
         }
         _keepSession(nx, r.s);
         await _save();
+        _pqrEvento(nx, r.s, r.pqr);
         var out = { bytes: r.pt, senderKey: r.s.rik };
         // Solo textos y cabeceras (un archivo grande no se guarda en memoria; sus repeticiones las filtra el flujo)
         if (packed.length <= RECENT_MAX_CHARS) {
@@ -635,7 +748,7 @@ function _retire(nx, sid, why) {
   if (s.retired) { if (now - (_nudgeAt[nx] || 0) > 60000) { _nudgeAt[nx] = now; _resyncEvent(nx, { why: 'recordatorio' }); } return false; }
   if (now - (_rekeyAt[nx] || 0) < REKEY_EVERY_MS) return false;
   var lastOk = 0;
-  list.forEach(function(x) { if (x.rik === s.rik) { lastOk = Math.max(lastOk, Number(x.rxAt) || 0); if (!x.retired) x.retired = now; } });
+  list.forEach(function(x) { if (x.rik === s.rik) { lastOk = Math.max(lastOk, Number(x.rxAt) || 0); if (!x.retired) x.retired = now; _pqrFuera(x); } });
   _rekeyAt[nx] = _nudgeAt[nx] = now;
   console.warn('[E2E] Desfase de cifrado con ' + nx + ': ' + why + '. Se abre una sesión nueva con él (lo suyo vuelve a llegar cuando la lea)');
   _resyncEvent(nx, { since: lastOk, why: 'desfase' });
@@ -660,7 +773,7 @@ async function _selfRollback() {
   var nxs = [];
   Object.keys(_store.sessions || {}).forEach(function(nx) {
     var peer = _store.peers && _store.peers[nx], any = false;
-    (_store.sessions[nx] || []).forEach(function(x) { if (peer && x.rik === peer.ik && !x.retired) { x.retired = now; any = true; } });
+    (_store.sessions[nx] || []).forEach(function(x) { if (peer && x.rik === peer.ik && !x.retired) { x.retired = now; _pqrFuera(x); any = true; } });
     if (any) { nxs.push(nx); _rekeyAt[nx] = _nudgeAt[nx] = now; }
   });
   _rollback = { lost: Number(hw.sv) - sv, since: Number(hw.at) || 0, at: now, nxs: nxs };

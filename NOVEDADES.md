@@ -42,6 +42,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK de rev/7440361 (SEG-PQ1 y SEG-PQ2; 24-12-2026)
+- Tus chats renuevan solos, cada día o cada 50 mensajes, la protección contra los ordenadores cuánticos del futuro. Vale cuando los dos tienen esta versión.
+- Las llamadas de grupo también llevan esa protección.
+
 ### APK de rev/367da93 (SEG-S, SEG-A y F-152; 24-12-2026)
 - Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
 - Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
