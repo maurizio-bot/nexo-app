@@ -467,7 +467,7 @@ export const netRelays = {
       clearTimeout(t); r.nueva = null;
       if (self.relays.get(url) !== r || (r.ws && r.ws !== old)) { _suelta(w); return; } // ya no hace falta
       if (r.ws) {
-        medCierra(r, 'cambio de red');
+        self._ayerOido(r); medCierra(r, 'cambio de red'); // F-152: hasta aquí oyó la de antes
         old.onopen = old.onclose = old.onerror = null;
         old.onmessage = function(ev) { if (!/^\s*\[\s*"(AUTH|NOTICE)"/.test(String(ev.data).slice(0, 40))) self._onRelayMsg(url, r, ev.data); }; // su reto no es el de la nueva
         var tv = setTimeout(function() { r.vieja = null; _suelta(old); }, RELEVO_COLA_MS);
