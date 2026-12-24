@@ -1238,6 +1238,7 @@ class NativePhone {
   _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast);
+    if (info.kind === 'IGNORE') this._evidLlega(fromAddress || 'lan:' + lanNx, json); // F-91
     if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
     if (parece(json)) this._trozoDormida(fromAddress || 'lan:' + lanNx, conDatos(json, datos), info); // F-37 y F-68
@@ -1527,8 +1528,25 @@ class NativePhone {
     if (!j || !peer || !from || !this.wifiNet) return;
     setTimeout(() => { if (peer.wifiNet === this.wifiNet && peer.lanConns && peer.lanConns.get(from) === this) peer._lanLlega(from, j); }, 2);
   }
+  // F-91 (Kotlin EvidCaja.llega): solo de un bloqueado con evidencia, 1 a 1 y con su sello; lo repetido, una vez
+  _evidLlega(dev, json) {
+    if (!this.evid || !this.evid.size) return;
+    let o; try { o = JSON.parse(json); } catch (e) { return; }
+    const from = String(o.from || o.fr || '').toLowerCase(), yo = String(this.advertisingId || '').toLowerCase(), box = this.evidBox = this.evidBox || [];
+    if (o.g || o.q === 1 || (o.dn && String(o.dn).toLowerCase() !== yo)) return;
+    const suyo = () => this.evid.has(from) && this.blocked && this.blocked.has(from) && this._sealCheck(json, { kind: 'MESSAGE', from }) === true;
+    let k = '';
+    if (o.type === 'chat') { if ((o.to && String(o.to).toLowerCase() !== yo) || !/^E2:/.test(String((o.payload || {}).text || '')) || !suyo()) return; k = 'm|' + from + '|' + o.msgId; }
+    else if (o.t === 'c' && !(o.dt && String(o.dt).toLowerCase() !== yo)) {
+      const env = dev + '|' + o.m + '|' + (o.a || '') + '|' + o.n; this.evidAb = this.evidAb || new Set();
+      if (o.i === 0) { if (!suyo()) return; this.evidAb.add(env); } else if (!this.evidAb.has(env)) return;
+      k = 'c|' + env + '|' + o.i;
+    } else return;
+    if (!box.some((x) => x.k === k)) box.push({ k, d: dev, c: json, ts: Date.now() });
+  }
   _closedReceive(fromAddress, json) {
     const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
+    if (info.kind === 'IGNORE') this._evidLlega(fromAddress, json); // F-91
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
     if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
       const solo = info.kind === 'NOTIFY_ONLY';
@@ -2778,6 +2796,7 @@ class NativePhone {
       setMutedChats: wrap('setMutedChats', (c, a) => {
         // Bloqueo (24-11): lo que no viene (chats o blocked) se queda como estaba
         if (a && Array.isArray(a.blocked)) { self.blocked = new Set(); a.blocked.forEach((x) => { const id = String(x || '').toLowerCase(); if (/^nx[0-9a-z]{8}$/.test(id)) self.blocked.add(id); }); self.blockedCalls = (self.blockedCalls || 0) + 1; }
+        if (a && Array.isArray(a.evid)) self.evid = new Set(a.evid.map((x) => String(x).toLowerCase())); // F-91
         if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90
         if (a && Array.isArray(a.chats)) {
@@ -2787,6 +2806,14 @@ class NativePhone {
         if (a && a.avisos) self.avisos = { all: a.avisos.all !== false, hid: new Set((a.avisos.hid || []).map((x) => String(x).toLowerCase())), yo: String(a.avisos.yo || '').toLowerCase(), k: a.avisos.k || {} }; // F-72 y D-8
         c.resolve({ chats: self.muted ? self.muted.size : 0, blocked: self.blocked ? self.blocked.size : 0 });
       }),
+      // F-91 (Kotlin EvidCaja y PluginEvidencia): lo de un bloqueado con evidencia, guardado aparte sin la app, y el sello del teléfono
+      evidCaja: wrap('evidCaja', (c, a) => { const l = self.evidBox = self.evidBox || []; if (a && a.guardado > 0) { l.splice(0, a.guardado); return c.resolve({ ok: true }); } c.resolve({ n: l.length, l: l.map((x) => ({ d: x.d, c: x.c, ts: x.ts })) }); }),
+      evidFirma: wrap('evidFirma', (c, a) => {
+        if (!self.evidKey) self.evidKey = nodeCrypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+        const j = self.evidKey.publicKey.export({ format: 'jwk' });
+        c.resolve({ sig: nodeCrypto.sign('sha256', Buffer.from('nexo-evid|' + a.h), { key: self.evidKey.privateKey, dsaEncoding: 'ieee-p1363' }).toString('base64'), pub: Buffer.concat([Buffer.from([4]), Buffer.from(j.x, 'base64url'), Buffer.from(j.y, 'base64url')]).toString('base64') });
+      }),
+      saveToGallery: wrap('saveToGallery', (c, a) => { (self.gallery = self.gallery || []).push(a); c.resolve({ saved: true }); }),
       // C1 (2777): la app nos da las claves de firma del ✓✓ del modo cerrado (como el Kotlin setAckKeys)
       // diag. 3232 (Kotlin setAddKeysImpl): claves de los agregados de cerca en curso; solo firman/comprueban la prueba de vida del enlace
       setAddKeys: wrap('setAddKeys', (c, a) => { self.addKeys = new Map(); (a.keys || []).forEach((k) => { try { self.addKeys.set(String(k.nx).toLowerCase(), Buffer.from(k.key, 'base64')); } catch (e) {} }); if (!self.closedMode) { const now = Date.now(); self._linkOut(self.linkFsm.keys(now), now); } c.resolve({ keys: self.addKeys.size }); }),
