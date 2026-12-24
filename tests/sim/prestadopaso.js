@@ -108,12 +108,15 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   const conA = () => Array.from(ble('B')._deviceStates.keys()).filter((d) => ble('B').relay._isReady(d) && [nat.A.address, nat.A.initAddress].some((m) => m.replace(/:/g, '').toLowerCase() === d.replace(/[:-]/g, '').toLowerCase()));
   r.pregunto = conA().length; for (const d of conA()) await nat.B.plugin().sendMessage({ deviceId: d, message: JSON.stringify(yoB) }).catch((e) => { r.pregunto = String(e); });
   await sleep(4000); ok('D7_llego_la_pregunta', lee.A.some((t) => t.includes(id('B')) && /"rq":1/.test(t)));
+  const dichoA = [id('A')].filter((q) => lee.B.concat(air.B.map((x) => x.t).join('')).some((t) => t.toLowerCase().includes(q))); ok('D7_A_no_lo_dice', dichoA.length === 0, dichoA);
   const dichoB = lee.A.filter((t) => t.includes(id('B'))).length; lee.A = lee.A.filter((t) => !t.includes('"rq":1')); air.A = []; r.dichoB = dichoB;
+  // Desde aquí, solo lo del puente: B ya dijo quién es, y al reconectar A lo saluda como a cualquiera que se haya presentado (F-120)
+  const corte = { A: lee.A.length, B: lee.B.length }, airAntes = { A: air.A.slice(), B: air.B.slice() };
   radio.block(nat.A, nat.B); await sleep(300); radio.unblock(nat.A, nat.B); ble('A').relay._connectAnon(nat.B.address, true);
   for (let i = 0; i < 12; i++) { await sleep(500); if (i === 2) sendText(P.A, 'SECRETO-corte'); if (i === 4) sendText(P.C, 'SECRETO-corte-c'); }
   r.rehace_s = await waitFor(async () => (await P.C.win.vaultLoadMessages(id('A'))).some((m) => m.content === 'SECRETO-corte'), 120000); ok('D8_se_rehace', r.rehace_s !== null);
   const pk = (n) => { const o = P[{ A: 'C', B: 'D' }[n]].win.vaultLoadContacts().find((c) => c.name === n); return (o && o.publicKey) || ''; };
-  const dice = (en, de) => { const l = lee[en].concat(air[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
+  const dice = (en, de) => { const l = lee[en].filter((t, i) => i < corte[en] || /"type":"ig"/.test(t)).concat(airAntes[en].map((x) => x.t).join('')); return l.filter((t) => [id(de), pk(de).slice(0, 24)].some((q) => q && t.toLowerCase().includes(q.toLowerCase()))).map((t) => t.slice(0, 160)).slice(0, 3); };
   const ig = lee.B.filter((t) => /"type":"ig"/.test(t)); r.pedidos = ig.length;
   ok('D3_B_no_lo_lee', !lee.B.some((t) => /SECRETO/.test(t)));
   ok('D3_B_sin_contactos_nuevos', P.B.win.vaultLoadContacts().map((c) => c.name).join() === 'D' && P.A.win.vaultLoadContacts().map((c) => c.name).join() === 'C');

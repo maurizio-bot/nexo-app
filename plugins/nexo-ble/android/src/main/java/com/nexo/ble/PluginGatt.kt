@@ -84,6 +84,7 @@ internal fun NexoBlePlugin.createGattClientCallback(macNorm: String): BluetoothG
                 }
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 notifyListeners("onDeviceDisconnected", JSObject().put("deviceId", address))
+                gwEnlaceCaido(macNorm)
                 stopKeepAlive(macNorm)
                 gattClients.remove(macNorm)
                 clientRxCharacteristics.remove(macNorm)

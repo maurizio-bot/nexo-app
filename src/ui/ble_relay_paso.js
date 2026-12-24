@@ -45,24 +45,27 @@ export var PASO = {
     var z = (this._pasoDe && this._pasoDe.get(_mac(deviceId))) || _nombres(deviceId); this._paso.set(_mac(deviceId), z); this._pasoAl.add(z.n); this.capable.add(z.n);
     return z;
   },
-  // F-124: con qué nombres se pide o se presta internet por este enlace; null = es de un contacto (o nos estamos agregando): mi NEXO ID. Un
-  // desconocido lo es también cuando ya se sabe su ID. Sin enlace, unos que no se guardan: con ellos no sigue nada de lo que hubiera abierto.
+  // F-124: con qué nombres se pide o se presta internet por este enlace; null = es de un contacto: mi NEXO ID. Un desconocido lo sigue siendo
+  // aunque ya se sepa su ID o esté abierto «Agregar», y sus nombres no cambian a mitad. Sin enlace, unos que no se guardan: con ellos no sigue
+  // nada de lo que hubiera abierto.
   pasoGw(deviceId) {
-    var z = this.esPaso(deviceId), m = _mac(deviceId), nx = z ? '' : this._duenoReal(deviceId), a = this._paso && this._paso.get(m);
-    if (z) return z;
-    if (!_radio(deviceId) || (a && a.abierto) || (nx && this._isContact(nx)) || this._agregando()) return null;
-    if (!this._isReady(deviceId)) return _nombres(deviceId);
+    var m = _mac(deviceId), nx = this._duenoReal(deviceId);
+    if (!_radio(deviceId) || (nx && this._isContact(nx))) return null;
     this._pasoDe = this._pasoDe || new Map();
-    if (!this._pasoDe.has(m)) this._pasoDe.set(m, _nombres(deviceId));
+    if (!this._pasoDe.has(m)) {
+      var z = (this._paso && this._paso.get(m)) || _nombres(deviceId);
+      if (!this._isReady(deviceId)) return z;
+      this._pasoDe.set(m, z);
+    }
     return this._pasoDe.get(m);
   },
   // Por este enlace ya va internet prestado: queda marcado de paso, aunque se supiera su ID (Jump lo tenía apuntado con él)
   pasoPon(deviceId, z) {
     var m = _mac(deviceId), nx = this._duenoReal(deviceId), t = nx && this.transient.get(nx);
-    if (this.esPaso(deviceId) === z || !this._isReady(deviceId)) return;
+    if (this.esPaso(deviceId) === z || z.abierto || this._agregando() || !this._isReady(deviceId)) return;
     this._paso = this._paso || new Map(); this._pasoAl = this._pasoAl || new Set();
     this._paso.set(m, z); this._pasoAl.add(z.n); this.capable.add(z.n);
-    if (t && _mac(t.deviceId) === m) { this.transient.delete(nx); this.transient.set('anon:' + m, t); }
+    if (t && _mac(t.deviceId) === m) { this.transient.delete(nx); this.transient.set('anon:' + m, t); z.hueco = 'anon:' + m; }
     if (nx) this.routes.forEach(function(r) { if (r.via === nx) r.via = z.n; });
     this.neighbors = this._computeNeighbors();
   },
@@ -77,13 +80,14 @@ export var PASO = {
   // El enlace cayó: sus nombres no se usan nunca más
   _pasoLimpia() {
     var self = this;
-    if (self._paso) self._paso.forEach(function(z, m) { if (!self._isReady(z.dev)) { self._paso.delete(m); self._pasoAl.delete(z.n); self.capable.delete(z.n); } });
+    if (self._paso) self._paso.forEach(function(z, m) { if (!self._isReady(z.dev)) { if (z.hueco) self.transient.delete(z.hueco); self._paso.delete(m); self._pasoAl.delete(z.n); self.capable.delete(z.n); } });
     if (self._pasoDe) self._pasoDe.forEach(function(z, m) { if (!self._isReady(z.dev)) self._pasoDe.delete(m); });
     if (self._pista) self._pista.forEach(function(p, d) { if (!self._isReady(p.dev) && Date.now() - p.ts > DISCOVER_WAIT_MS) self._pista.delete(d); });
   },
   // Dijo quién es: lo que iba por su nombre de paso sigue por él
   _pasoEs(deviceId, nx) {
-    var m = _mac(deviceId), z = this._paso && this._paso.get(m);
+    var m = _mac(deviceId), z = this._paso && this._paso.get(m), gw = this.ble && this.ble.net && this.ble.net.gw;
+    if (gw && typeof gw.identificado === 'function') setTimeout(function() { gw.identificado(deviceId); }, 0); // F-124: cuando ya esté apuntado de quién es
     if (!z || !(z.abierto || this._agregando() || this._isContact(nx))) return;
     this._paso.delete(m); this._pasoAl.delete(z.n); this.capable.delete(z.n); this.capable.add(nx);
     this.routes.forEach(function(r) { if (r.via === z.n) r.via = nx; });

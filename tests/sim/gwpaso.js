@@ -6,6 +6,11 @@
 //  P5 el otro cambia de nombre a media sesión: su sesión sigue;   P6 pregunta sin decir que va de paso: tampoco se le dice quién soy;
 //  P7 por un desconocido no se monta Wi-Fi Direct aunque lo pida;  P8 a un contacto, su NEXO ID y su Wi-Fi Direct como siempre;
 //  P9 el Bluetooth soltó su cola;  P10 lo pedido durante un corte de internet no se contesta si el enlace ya es otro.
+//  P11 resultó ser un contacto a mitad: la sesión que le presto sigue y el puente que uso se rehace con él enseguida;
+//  P12 un contacto (versión anterior) pregunta antes de que se sepa quién es: se le contesta al identificarlo, no antes;
+//  P13 «Agregar» abierto o un enlace ya presentado: por el puente sigue siendo un desconocido;
+//  P14 con un puente de un contacto y otro de paso, los trozos de archivo solo van por el del contacto;
+//  P15 a quien dijo que no, no se le vuelve a llamar por su otro nombre;  P16 al caer el enlace, Jump no se queda con su hueco.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -126,6 +131,32 @@ const { importSrc } = require('./srcmod');
   t.net.relays.get(R).open = false; t.gw.handle(ig({ op: 'o', from: 'nxaaaaaaaa', pa: 1, s: SID, u: R }), D);
   t.cae(D); t.sube(D); t.net.relays.get(R).open = true; t.gw._srvReleaseHeld('prueba'); await sleep(10);
   ok('P10_no_contesta', t.sale.length === n && t.gw.sess.size === 0, t.yo());
+
+  // P11
+  t = await presta(); t.ble._macToNexoId.set('aaaaaaaaaa01', AMIGO); t.rel._pasoEs(D, AMIGO); t.gw.handle(ig({ op: 'f', from: AMIGO, s: SID, d: texto() }), D); await sleep(5);
+  t.socks[0].onmessage({ data: '["EOSE","s"]' }); await sleep(5);
+  ok('P11_presta_sigue', t.gw.sess.size === 1 && t.socks[0].up.length === 1 && !!t.ult('e') && t.ult('e').p.from === YO);
+  t = await pide(); t.ble._macToNexoId.set('aaaaaaaaaa01', AMIGO); t.rel._pasoEs(D, AMIGO); await sleep(120);
+  ok('P11_pide_rehace', !t.gw.bridges.size && !!t.ult('c') && t.ult('q').p.from === YO && !t.ult('q').p.pa);
+  // P12
+  t = nuevo(true); t.sube(D); t.gw.handle(ig({ op: 'q', from: AMIGO }), D); await sleep(5); ok('P12_espera', !t.sale.length, t.sale.map((x) => x.s));
+  t.ble._macToNexoId.set('aaaaaaaaaa01', AMIGO); t.rel._pasoEs(D, AMIGO); await sleep(5); ok('P12_contesta', !!t.ult('a') && t.ult('a').p.from === YO && t.ult('a').p.u.length === 1);
+  t = nuevo(true); t.sube(D); t.gw.handle(ig({ op: 'q', from: AMIGO }), D); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); t.rel._pasoEs(D, OTRO); await sleep(5); ok('P12_impostor_calla', !t.yo().length, t.yo());
+  // P13
+  t = nuevo(true); t.agrega = true; t.sube(D, OTRO); t.gw.handle(ig({ op: 'q', from: OTRO }), D); t.gw.handle(ig({ op: 'o', from: OTRO, s: SID, u: R, wd: 1 }), D); await sleep(10); t.agrega = false;
+  t.gw.handle(ig({ op: 'f', from: OTRO, s: SID, d: texto() }), D); ok('P13_agregar', !t.yo().length && t.socks[0].up.length === 1 && !Array.from(t.gw.sess.values())[0].wd, t.yo());
+  t = nuevo(false); t.sube(D); t.rel.pasoMarca(D); t.rel.pasoAbre(D); t.ble._macToNexoId.set('aaaaaaaaaa01', OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5);
+  ok('P13_presentado', !!t.ult('q') && !t.yo().length, t.yo());
+  // P14
+  t = await pide(); t.gw.bridges.set(AMIGO, { nx: AMIGO, dev: E, key: 'gw:' + AMIGO, files: true });
+  ok('P14_trozos', !t.gw.blobRelayOk({ gw: Array.from(t.gw.bridges.keys())[0] }) && t.gw.blobRelayOk({ gw: AMIGO }));
+  // P15
+  t = nuevo(false); t.sube(D, OTRO); t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5); t.gw.handle(ig({ op: 'a', from: OTRO, u: [] }), D); t.cae(D); t.ble._deviceStates.clear();
+  let llama = 0; Object.assign(t.rel, { nearby: new Map([[OTRO, { deviceId: D, ts: Date.now(), rssi: -50 }]]), _connect: () => { llama++; return true; } });
+  t.gw._seekStrangers(t.gw._neighbors(), Date.now(), true); ok('P15_no_insiste', llama === 0);
+  // P16
+  t = nuevo(true); t.sube(D, OTRO); t.rel.transient.set(OTRO, { deviceId: D }); t.gw.handle(ig({ op: 'q', from: OTRO }), D); t.gw.handle(ig({ op: 'o', from: OTRO, s: SID, u: R }), D); await sleep(5);
+  const hueco = Array.from(t.rel.transient.keys()).join(); t.cae(D); ok('P16_hueco', hueco === 'anon:aaaaaaaaaa01' && !t.rel.transient.size, hueco);
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
