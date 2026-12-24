@@ -1,1 +1,1 @@
-claude/junta-s4a rev/86a589c 2026-12-24T14:54:02.534Z rev/03bae0a
+junta-s6 rev/40cfe15 2026-12-24T15:37:25.537Z
