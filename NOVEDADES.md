@@ -32,6 +32,9 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3760 (23-12-2026)
+- Dentro del chat, el símbolo de Bluetooth tiene el mismo azul que el aro de la foto en la lista. Sigue poniéndose amarillo o rojo si la señal baja.
+
 ### APK 3758 (23-12-2026)
 - Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
 - En los grupos que comparten todo sigue igual.
