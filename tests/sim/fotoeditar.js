@@ -16,7 +16,7 @@
 //      con pista de audio) marcado listo (__nxReady) y la foto de muestra; sin opts.music (cámara) no hay botón
 //  E15 conectado: la galería edita con música y muestra la foto con ▶; un video listo se manda tal cual (sin recodificar); en los
 //      estados la foto elegida tiene «Editar» (mismo editor con música; con música se publica como estado de video)
-//  E9  conectado: tocar una FOTO en la revisión la abre (gallery_review.js) y el atrás de Android lo cierra primero (chat_nav.js)
+//  E9  conectado: tocar una FOTO en la revisión la abre (gallery_review.js) y el atrás de Android lo cierra primero (capas.js)
 // Chromium real (el lienzo de jsdom no pinta). Sirve los módulos de <build>/src tal cual. Uso: node fotoeditar.js [dir_build]
 'use strict';
 const fs = require('fs'); const path = require('path');
@@ -160,7 +160,7 @@ const SRC = path.join(buildDir, 'src');
     r.errores = logs.filter((l) => /^ERROR/.test(l)).slice(0, 3);
     r.E_sin_errores = r.errores.length === 0;
   } finally { await browser.close(); }
-  const gr = fs.readFileSync(path.join(SRC, 'ui/gallery_review.js'), 'utf8'), cn = fs.readFileSync(path.join(SRC, 'ui/chat_nav.js'), 'utf8');
+  const gr = fs.readFileSync(path.join(SRC, 'ui/gallery_review.js'), 'utf8'), cn = fs.readFileSync(path.join(SRC, 'ui/capas.js'), 'utf8'); // D-15: el orden de «atrás» vive en capas.js
   r.E9 = /openPhotoEditor\(files\[i\]/.test(gr) && /files\[i\] = nf/.test(gr) && cn.indexOf("'nexo-photo-edit'") > 0 && cn.indexOf("'nexo-photo-edit'") < cn.indexOf("'nexo-gallery-review'");
   const cam = fs.readFileSync(path.join(SRC, 'ui/camera.js'), 'utf8'), html = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
   const peCss = fs.readFileSync(path.join(SRC, 'ui/photo_edit.js'), 'utf8'), crit = fs.readFileSync(path.join(SRC, 'styles/critical.css'), 'utf8');

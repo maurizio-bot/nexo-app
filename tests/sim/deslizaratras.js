@@ -3,6 +3,7 @@
 // Chromium real a 360x640 con toques de verdad (CDP):
 //  P_*  cada pantalla: la pantalla sigue al dedo; un desliz corto la deja como estaba; uno entero la cierra, y SOLO a ella (el chat de
 //       debajo sigue abierto y, si había dos capas, la de abajo también).
+//  C    el consejo de una vez de Estados se quita al momento al abrirse la pantalla.
 //  A    el «atrás» de Android que llega durante la animación no cierra otra capa; si Android se queda el gesto (touchcancel), nada se cierra.
 //  N    no estorba: responder deslizando un mensaje, el lienzo de un juego, una barra de arrastre, la foto anterior del visor, dos dedos
 //       ni un gesto que baja; y con el bloqueo encima no se cierra lo de debajo.
@@ -78,6 +79,18 @@ async function corre(browser, parte) {
     { n: 'camara', chat: 1, abre: js("document.getElementById('camera-preview-overlay').classList.remove('hidden')"), sel: '#camera-preview-overlay' },
   ];
   if (shots) fs.mkdirSync(shots, { recursive: true });
+  // C: el consejo de una vez («Desliza a la izquierda…») no se queda debajo de Estados, tampoco si el toque que la abre ya lo estaba quitando
+  if (parte === 2) {
+    const salio = await waitFor(() => ev(() => !!document.getElementById('nexo-est-hint')), 12000);
+    const queda = await ev(() => {
+      document.dispatchEvent(new Event('touchstart'));   // el toque: empieza a desvanecerse
+      const yendose = !!document.querySelector('#nexo-est-hint.out');
+      window.__nexoEstadosOpen();
+      return { yendose, queda: !!document.getElementById('nexo-est-hint') };
+    });
+    check('C_consejo_no_tapado', salio && queda.yendose && !queda.queda, [salio, queda]);
+    await sleep(350); await ev(() => window.__nexoHandleBack()); await sleep(450);
+  }
   for (const p of parte < 2 ? P.filter((x, i) => i % 2 === parte) : []) {
     if (p.chat) await abreChat();
     await p.abre();
