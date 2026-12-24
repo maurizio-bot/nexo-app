@@ -7,12 +7,12 @@
 - La c por dentro: puedeSalir, trozoMudo y periodos en bloqueo.js; MutedChats.deEntonces en Kotlin. Qué no se puede esconder: nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md
 - DESPUÉS: F-91 (captura a coordinación antes de publicar) → F-97 + F-94 + F-95 → SEG-R 8, 5 y 6. SEG-M2 parte 3, guardianes, V-2b, SEG-M1 y D-23: nada sin aviso
 - Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; Maven da 429 a ratos: repetir. Una sola zona.js a la vez en toda la máquina
-## F = B y C en TANDAS (F50-23dic, 23-12 23:20 UTC, tope de contexto) · sucesora: F51-23dic
-- PUBLICADA la 3746 (F-125, F-118, F-128). F-125 falta comprobarla en teléfono real: Mau tiene los pasos
-- EN CI: claude/junta-f120-f121 (F-120, F-121, F-122), rev/900ad60, run 51457874041: 13 partes verdes, 1 corriendo a las 23:19. Verde: avisar a coordinación, que publica. Roja: raíz primero, commit nuevo en esa rama
-- LISTA: claude/f130-buscar (F-130, encima de la anterior): --cambio verde 23:19. Antes de subir: que 900ad60 esté publicada, juntar NEXOCHAT, en NOVEDADES cambiar «PENDIENTE-F120» por el número de la APK, y preguntar a coordinación si la mide antes en ciudad/caminata
-- F-126: los paquetes/s no dicen si falta voz (ver su fila); espera el dato del dueño. Menores de la cobertura: F-115 (releprop.js), F-131 (big.js --wd)
-- Después: el orden de TANDAS (columnas B y C)
-- zona.js: una a la vez en toda la máquina, aunque sea otra copia (B20); las pruebas no corren sueltas fuera de zona.js; tras una roja la repite sola (~4 min más). Mientras corre un --cambio, trabajar en otra copia (git worktree)
-- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g
+## F = B y C en TANDAS (F51-23dic, 23-12 23:52 UTC, tope de contexto) · sucesora: F52-23dic
+- PUBLICADA la 3748 (F-120, F-121, F-122)
+- LISTA PARA SUBIR: claude/f100-respaldo (F-100): --cambio verde 23:51 (35 pruebas; por el tope quedaron 606 para el CI, wakebt.js entre ellas), NOVEDADES escritas. El turno lo tiene A (rev/ade9d9e, F-90): al quedar libre, juntar NEXOCHAT, pasar su bloque de NOVEDADES al historial con su número, --cambio y subir
+- EN ESPERA: claude/f130-buscar (F-130) @ d4864d9fa, con NEXOCHAT junto y el número 3748. Coordinación la mide en ciudad/caminata-7 y avisa; sin su aviso no se sube. Choca con F-100 solo en NOVEDADES
+- DESPUÉS (coordinación: primero mensajes, seguridad y EDC): F-124 (leer su fila: falta decidir qué ve un desconocido), F-113 (toca ble_receive, que tiene A: avisarle), F-112, F-5. F-126 espera dato del dueño
+- Segundo servicio del toque: decisión del dueño, en nexo-private; no se programa
+- zona.js: una a la vez en toda la máquina; un --cambio con Kotlin tarda ~15 min: en segundo plano. Una prueba nueva solo corre si está en ci.js. Kotlin suelto: gradle test --tests X en tests/kotlin
+- Contenedor nuevo: ~/.gradle/gradle.properties con org.gradle.jvmargs=-Xmx3g y kotlin.daemon.jvmargs=-Xmx3g; si Gradle no baja algo, repetir
 - Coordinación (session_011rdCWXNfNnmCzEfKCNEEkD): solo si hay bloqueo, decisión, captura o relevo. A: S-23dic-v
