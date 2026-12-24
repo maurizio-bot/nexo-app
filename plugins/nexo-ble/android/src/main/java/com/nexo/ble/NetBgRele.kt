@@ -1,5 +1,8 @@
 package com.nexo.ble
 
+import org.json.JSONArray
+import org.json.JSONObject
+
 /**
  * Un relé de la escucha nativa (sacado de NetBg.kt el 22-12) con SU marca (F-25) y su límite de identificación (F-33).
  * lo (fase 1): relé de reserva que solo se ESCUCHA (no se publica en él salvo que un contacto lea ahí); pause: su pausa para publicar tras
@@ -128,6 +131,13 @@ internal class NetBgRele(val url: String) {
     @Synchronized fun desdeAyer(pubs: Collection<String>, ayer: Set<String>): Pair<List<String>, Long>? {
         val l = pubs.filter { it in ayer && it in oido && !(porEose == 0 && vale(it)) }
         return if (l.isEmpty()) null else Pair(l, l.minOf { oido.getValue(it) } - AYER_CADA_MS)
+    }
+    /** El REQ de estas etiquetas desde [desde]; las de ayer que ya oí, además en su filtro, desde entonces. Quedan apuntadas como pedidas. */
+    fun pide(sub: String, kind: Int, pubs: List<String>, desde: Long, ayer: Set<String>): String {
+        fun filtro(l: List<String>, ms: Long) = JSONObject().put("kinds", JSONArray(listOf(kind))).put("#p", JSONArray(l)).put("since", ms / 1000)
+        val ay = desdeAyer(pubs, ayer)?.let { (l, d) -> filtro(l, maxOf(d, System.currentTimeMillis() - NetBg.TTL_MSG_MS)) }
+        oye(); pidio(pubs)
+        return JSONArray(listOfNotNull("REQ", sub, filtro(pubs, desde), ay)).toString()
     }
     @Synchronized fun olvidaEtiquetas(valen: Set<String>) { oido.keys.retainAll(valen) }
 
