@@ -32,9 +32,9 @@ function _suNombre(nx, g) {
 }
 
 /** Lo que se manda a un grupo: el texto suelto, o envuelto si responde a algo o menciona a alguien. */
-export function textoDeGrupo(cid, texto, rp) {
+export function textoDeGrupo(cid, texto, rp, soloMira) { // soloMira (D-5): lo escrito sigue en la caja
   var b = buscaMenciones(texto, _miembros(cid), _de === _normId(cid) ? _elegidos : []), mn = b.mn;
-  _elegidos = []; _cierra();
+  if (!soloMira) { _elegidos = []; _cierra(); }
   if (!rp && !mn.length) return texto;
   var o = { type: 'nexo_txt', t: b.t };
   if (rp) o.rp = rp;
