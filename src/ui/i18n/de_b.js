@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "Schließen",
   bus_msgs: "Nachrichten",
   bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
+  // D-10
+  viva_escribe: "schreibt…",
+  viva_linea: "ist online",
+  viva_ultima: "zuletzt da: {t}",
+  viva_ajuste: "Schreibt, online und zuletzt da",
+  viva_ajuste_sub: "Wenn du es ausschaltest, sehen deine Kontakte nicht, wann du schreibst oder da bist, und du siehst es auch bei ihnen nicht. Nur in Chats zu zweit.",
+  // D-3
+  kb_priv: "Private Tastatur",
+  kb_priv_sub: "Bittet deine Tastatur, nicht aus dem zu lernen, was du in Nexbeat schreibst. Jede Tastatur entscheidet selbst, ob sie das befolgt.",
 };

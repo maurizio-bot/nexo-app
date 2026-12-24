@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
-- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
+- En los chats de dos ves «escribiendo…», «en línea» y la última vez. Se apaga en Ajustes, y entonces no lo ve ninguno.
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
 </es-419>
 <it-IT>
-- Cerca in tutte le chat e i gruppi insieme: scrivi nella barra delle Chat e tocca un messaggio per aprirlo.
-- Ora puoi modificare un messaggio fino a 24 ore dopo averlo inviato.
+- Nelle chat a due vedi «sta scrivendo…», «è online» e l'ultima volta. Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
 </it-IT>
 <en-US>
-- Search all your chats and groups at once: type in the Chats bar and tap a message to jump straight to it.
-- You can now edit a message up to 24 hours after sending it.
+- In one-to-one chats you see “typing…”, “online” and last seen. Turn it off in Settings and neither of you sees it.
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
 </en-US>
 <pt-BR>
-- Busque em todas as conversas e grupos de uma vez: escreva na barra de Conversas e toque numa mensagem para ir até ela.
-- Agora você pode editar uma mensagem até 24 horas depois de enviá-la.
+- Nas conversas a dois você vê «digitando…», «on-line» e a última vez. Desligue em Ajustes e nenhum dos dois vê.
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
 </pt-BR>
 <fr-FR>
-- Cherchez dans toutes vos discussions et groupes à la fois : écrivez dans la barre des discussions et touchez un message pour y aller.
-- Vous pouvez modifier un message jusqu'à 24 heures après l'envoi.
+- Dans les chats à deux, vous voyez « en train d'écrire… », « en ligne » et la dernière fois. Désactivez-le dans Réglages : aucun des deux ne le voit.
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de junta-c1 (F-105 y D-4; 24-12-2026)
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 
 ### APK 3809 (F-162 y F-163; 24-12-2026)
 - Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.

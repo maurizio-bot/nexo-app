@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "Fermer",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
+  // D-10
+  viva_escribe: "en train d'écrire…",
+  viva_linea: "en ligne",
+  viva_ultima: "vu : {t}",
+  viva_ajuste: "En train d'écrire, en ligne et dernière visite",
+  viva_ajuste_sub: "Si vous le désactivez, vos contacts ne voient plus quand vous écrivez ni quand vous êtes là, et vous ne voyez plus les leurs. Seulement dans les discussions à deux.",
+  // D-3
+  kb_priv: "Clavier privé",
+  kb_priv_sub: "Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans Nexbeat. Chaque clavier décide s'il le respecte.",
 };

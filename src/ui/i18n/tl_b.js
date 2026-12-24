@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "Isara",
   bus_msgs: "Mga mensahe",
   bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
+  // D-10
+  viva_escribe: "nagta-type…",
+  viva_linea: "naka-online",
+  viva_ultima: "huling nakita: {t}",
+  viva_ajuste: "Nagta-type, online at huling nakita",
+  viva_ajuste_sub: "Kapag pinatay mo, hindi makikita ng mga contact mo kung kailan ka nagta-type o narito, at hindi mo rin makikita ang sa kanila. Sa chat lang ng dalawa.",
+  // D-3
+  kb_priv: "Pribadong keyboard",
+  kb_priv_sub: "Hinihiling sa keyboard mo na huwag matuto sa tina-type mo sa Nexbeat. Ang bawat keyboard ang nagpapasya kung susunod.",
 };

@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "Tutup",
   bus_msgs: "Pesan",
   bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
+  // D-10
+  viva_escribe: "sedang mengetik…",
+  viva_linea: "sedang online",
+  viva_ultima: "terakhir dilihat: {t}",
+  viva_ajuste: "Mengetik, online, dan terakhir dilihat",
+  viva_ajuste_sub: "Jika dimatikan, kontak Anda tidak melihat kapan Anda mengetik atau ada di sini, dan Anda juga tidak melihat milik mereka. Hanya di chat berdua.",
+  // D-3
+  kb_priv: "Keyboard pribadi",
+  kb_priv_sub: "Meminta keyboard Anda untuk tidak mempelajari yang Anda ketik di Nexbeat. Setiap keyboard menentukan sendiri apakah mematuhinya.",
 };

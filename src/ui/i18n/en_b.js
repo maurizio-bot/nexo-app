@@ -894,4 +894,13 @@ export default {
   wt_cerrar: "Close",
   bus_msgs: "Messages",
   bus_mas: "There are more. Type a bit more to find it.",
+  // D-10
+  viva_escribe: "typing…",
+  viva_linea: "online",
+  viva_ultima: "last seen: {t}",
+  viva_ajuste: "Typing, online and last seen",
+  viva_ajuste_sub: "If you turn it off, your contacts can't see when you type or when you're here, and you can't see theirs. Only in one-to-one chats.",
+  // D-3
+  kb_priv: "Private keyboard",
+  kb_priv_sub: "Asks your keyboard not to learn from what you type in Nexbeat. Each keyboard decides whether to respect it.",
 };

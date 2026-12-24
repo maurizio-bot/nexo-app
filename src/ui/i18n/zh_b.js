@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "关闭",
   bus_msgs: "消息",
   bus_mas: "还有更多。再多输入一点来查找。",
+  // D-10
+  viva_escribe: "正在输入…",
+  viva_linea: "在线",
+  viva_ultima: "上次在线：{t}",
+  viva_ajuste: "正在输入、在线和上次在线",
+  viva_ajuste_sub: "关闭后，联系人看不到你何时在输入、何时在线，你也看不到他们的。仅限双人聊天。",
+  // D-3
+  kb_priv: "隐私键盘",
+  kb_priv_sub: "请求键盘不要学习你在 Nexbeat 中输入的内容。是否遵守由各键盘自行决定。",
 };

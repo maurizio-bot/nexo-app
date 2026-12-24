@@ -117,7 +117,7 @@ import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
-import { createNotifier } from './ui/notify.js';
+import { createNotifier } from './ui/notify.js'; import { presenciaTexto } from './ui/presencia_viva.js'; // D-10
 import { isPreviewHidden, loadHidePreview } from './ui/chat_hide_preview.js';
 import { loadApariencia } from './ui/apariencia.js';
 import { loadModoSol } from './ui/modo_sol.js'; // 01-12 (dueño): modo sol (colores claros al sol) // cola 33: color de burbujas y letra elegidos en Ajustes → Apariencia
@@ -374,7 +374,10 @@ function _refreshLinkSubtitle() {
   _viaQ = q;
   _viaNow = via;
   _viaSlot(r.ico, r.text);
+  var viva = presenciaTexto(cid); // D-10: «escribiendo…», en línea, última vez (el aviso de señal débil va antes)
+  if (viva && !r.note) { r.note = '<span class="nx-viva"></span>'; r.viva = viva; }
   sub.innerHTML = r.note;       // solo texto fijo (sin datos del remitente)
+  if (r.viva) sub.firstChild.textContent = r.viva;
   sub.title = r.text;           // tooltip accesible con la palabra completa (Wi-Fi/Internet/Bluetooth)
 }
 // Ronda 2826 (pedido del dueño): un nombre de contacto largo se parte en DOS líneas en vez de cortarse. El nombre es un
@@ -752,5 +755,6 @@ window.NEXO_sendVideo = _sendVideo; // pruebas (tests/sim/video.js)
 window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: foto de una vez)
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
+window.NEXO_pintaSubtitulo = _refreshLinkSubtitle; // D-10
 export { _notifier, _autoScan, _refreshLinkSubtitle };
 arranquePaso('código'); // F-156: al final del archivo: todo lo de arriba corrió

@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "Đóng",
   bus_msgs: "Tin nhắn",
   bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
+  // D-10
+  viva_escribe: "đang nhập…",
+  viva_linea: "đang trực tuyến",
+  viva_ultima: "lần cuối: {t}",
+  viva_ajuste: "Đang nhập, trực tuyến và lần cuối",
+  viva_ajuste_sub: "Nếu tắt, liên hệ sẽ không thấy khi bạn đang nhập hay đang ở đây, và bạn cũng không thấy của họ. Chỉ trong trò chuyện hai người.",
+  // D-3
+  kb_priv: "Bàn phím riêng tư",
+  kb_priv_sub: "Yêu cầu bàn phím không học từ những gì bạn gõ trong Nexbeat. Mỗi bàn phím tự quyết định có làm theo hay không.",
 };

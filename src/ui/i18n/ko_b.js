@@ -895,4 +895,13 @@ export default {
   wt_cerrar: "닫기",
   bus_msgs: "메시지",
   bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
+  // D-10
+  viva_escribe: "입력 중…",
+  viva_linea: "온라인",
+  viva_ultima: "마지막 접속: {t}",
+  viva_ajuste: "입력 중, 온라인, 마지막 접속",
+  viva_ajuste_sub: "끄면 내가 입력 중이거나 접속 중인지 연락처가 볼 수 없고, 나도 상대의 상태를 볼 수 없어요. 1:1 채팅에만 적용돼요.",
+  // D-3
+  kb_priv: "비공개 키보드",
+  kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
 };

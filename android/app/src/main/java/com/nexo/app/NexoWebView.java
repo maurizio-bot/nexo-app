@@ -13,6 +13,7 @@ import androidx.core.view.inputmethod.EditorInfoCompat;
 import androidx.core.view.inputmethod.InputConnectionCompat;
 import androidx.core.view.inputmethod.InputContentInfoCompat;
 import com.getcapacitor.CapacitorWebView;
+import com.nexo.ble.TecladoPrivado;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import org.json.JSONObject;
@@ -36,6 +37,7 @@ public class NexoWebView extends CapacitorWebView {
     public InputConnection onCreateInputConnection(EditorInfo outAttrs) {
         InputConnection ic = super.onCreateInputConnection(outAttrs);
         if (ic == null) return null;
+        outAttrs.imeOptions = TecladoPrivado.opciones(outAttrs.imeOptions); // D-3: «no aprendas de esto», si el usuario lo puso
         try {
             EditorInfoCompat.setContentMimeTypes(outAttrs, MIMES);
             return InputConnectionCompat.createWrapper(ic, outAttrs, new InputConnectionCompat.OnCommitContentListener() {

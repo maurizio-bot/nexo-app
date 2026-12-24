@@ -3,6 +3,7 @@
  * enviar (con respuesta y micrófono), cabecera del chat, menú de adjuntar, atajos, botones, pantalla de permisos,
  * pantalla de carga y modo de emergencia. initializeNexoApp lo da main.js con appSetupUse().
  */
+import { presenciaEscribe } from './presencia_viva.js'; // D-10
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _bindCameraPreviewHandlers, _handleCamera } from './camera.js';
 import { _cancelReply, _editing, _replyTo, _submitEdit } from './chat_actions.js';
@@ -308,6 +309,7 @@ export function _setupMessageInput() {
     // 3147 (dueño 16-11): al empezar a escribir un mensaje, preparar el camino (saludo por internet y Bluetooth si está cerca)
     var _routeTyped = ''; // contacto para el que ya se preparó este mensaje
     input.addEventListener('input', function() {
+      presenciaEscribe(_getCurrentContactId(), input.value); // D-10
       if (!input.value) { _routeTyped = ''; return; }
       try {
         var bi = window.bleInterface, cid = _getCurrentContactId();
