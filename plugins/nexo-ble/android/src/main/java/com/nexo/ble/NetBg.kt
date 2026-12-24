@@ -725,11 +725,8 @@ class NetBg(
     private fun subscribe(r: NetBgRele) {
         val pubs = pubsFor(r.url).filter { r.sePide(it) } // F-85: identificándose poco a poco, solo las aceptadas
         if (pubs.isEmpty()) return
-        // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE)
-        val from = subSince(since, r.gapSince, System.currentTimeMillis())
-        val f = JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(pubs)).put("since", from / 1000)
-        val ay = r.desdeAyer(pubs, synchronized(lock) { tagsAyer })?.let { (l, d) -> JSONObject().put("kinds", JSONArray(listOf(KIND))).put("#p", JSONArray(l)).put("since", maxOf(d, System.currentTimeMillis() - TTL_MSG_MS) / 1000) }; r.oye(); r.pidio(pubs) // F-152
-        if (r.ws?.send(JSONArray(listOfNotNull("REQ", SUB, f, ay)).toString()) == true && r.gapSince >= 0) r.gapAsked = true
+        // F-25: desde la marca de ESTE relé (lo pendiente se da por recibido con su EOSE); F-152: lo de ayer, en su filtro (NetBgRele.pide)
+        if (r.ws?.send(r.pide(SUB, KIND, pubs, subSince(since, r.gapSince, System.currentTimeMillis()), synchronized(lock) { tagsAyer })) == true && r.gapSince >= 0) r.gapAsked = true
     }
 
     private fun onRelayText(r: NetBgRele, text: String) {
