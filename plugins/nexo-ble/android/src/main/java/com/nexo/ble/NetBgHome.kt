@@ -180,11 +180,14 @@ object NetBgHome {
         caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
     /** F-BTSINRED-b: lo último que dijo Android de la red por defecto, con su VALIDATED (Wi-Fi sin salida = sin internet). */
     internal val salida = NetChange.Salida()
+    private val apuntando = Any()
     private fun apunta(ctx: Context, bg: NetBg, caps: NetworkCapabilities?) {
-        val datos = NetDatosHome.activo() // F-86: Wi-Fi sin internet y lo de internet por datos móviles
-        val t = if (datos) "cell" else netType(caps)
-        salida.nota(t, datos || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
-        bg.setNet(t)
+        synchronized(apuntando) { // de dos hilos: gana lo de ahora
+            val datos = NetDatosHome.activo() // F-86: Wi-Fi sin internet y lo de internet por datos móviles
+            val t = if (NetDatosHome.cortada()) "none" else if (datos) "cell" else netType(caps) // F-146: bloqueada para la app = sin red
+            salida.nota(t, datos || caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true, android.os.SystemClock.elapsedRealtime())
+            bg.setNet(t)
+        }
         sinRedAviso(ctx)
     }
     // F-BTSINRED-c: al quedarse sin internet, un repaso de la búsqueda por Bluetooth (NetChange.Aviso). Si el teléfono se duerme antes de
@@ -202,6 +205,14 @@ object NetBgHome {
         val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         apunta(ctx, bg, cm.activeNetwork?.let { cm.getNetworkCapabilities(it) })
         bg.reabre()
+    }
+    /** F-146: Android bloqueó la red para la app, o la soltó: al soltarla, los relés se reabren ya (setNet) y sale lo pendiente. */
+    internal fun redUso(ctx: Context) {
+        val bg = shared ?: return
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val caps = cm.activeNetwork?.let { cm.getNetworkCapabilities(it) }
+        apunta(ctx, bg, caps)
+        if (caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true) bg.outboxKick("la red vuelve a estar libre")
     }
     @Synchronized private fun watchNet(ctx: Context, bg: NetBg) {
         try {

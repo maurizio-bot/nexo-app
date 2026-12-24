@@ -11,6 +11,8 @@ import java.net.URL
  *  3. Comprobación propia, una y corta (varios relés a la vez), solo si Android dice que SÍ hay internet y aun así un mensaje no sale o no
  *     abre ningún relé (a Android ya se le pidió que lo mire). Si falla se pasa a datos. Si él lo confirma, manda (1). Si insiste en que hay internet
  *     no habrá aviso de vuelta: se repite UNA comprobación al minuto, a los 2, 4… (30 min como mucho), para no quedarse en datos para siempre.
+ *  4. F-146: si Android no deja usar NINGUNA red (la tiene bloqueada para la app, o no queda ninguna), los datos tampoco servirían: no se piden,
+ *     se dice por qué y la escucha lo sabe (`cortada`), para reabrirlo todo en cuanto se pueda.
  * Nunca con «Usar Tor siempre» (nada sale directo) ni con una VPN (abrir en la red de datos se la saltaría).
  * Sin Android aquí (pruebas en JVM): lo del teléfono lo pone NetDatosHome.
  */
@@ -45,9 +47,30 @@ class NetDatos(private val tel: Telefono) {
         /** Cambió si la red se puede usar (`cortada`). */
         fun uso() { }
     }
-    /** ¿Sin red que usar, aunque Android no avisara de que se perdió? */
-    fun cortada(): Boolean = false
-    fun bloqueo(b: Boolean) { }
+
+    @Volatile private var corte = ""     // por qué no hay red que usar ("" = la hay)
+    private var giro = 0
+    /** ¿Sin red que usar, aunque la del teléfono siga ahí o Android no avisara de que se perdió? */
+    fun cortada(): Boolean = corte.isNotEmpty()
+    /** Lo dice Android (10 o más): bloqueó o soltó la red por defecto para esta app. */
+    @Synchronized fun bloqueo(b: Boolean) { if (b) corta(BLOQUEADA) else libre() }
+    private fun corta(por: String) {
+        if (corte == por) return
+        val antes = corte; corte = por; if (antes.isEmpty()) corteAt = tel.ahora()
+        tel.log("Internet: " + (if (por == BLOQUEADA) "Android tiene bloqueada la red para Nexbeat" else "el teléfono no tiene ninguna red") + "; los datos móviles no se piden, no servirían (${tel.motivo()})")
+        tel.uso()
+        if (antes.isEmpty()) miraCorte()
+    }
+    // Por si Android no avisa de la vuelta: una pregunta local por minuto, sin usar la radio ni despertar el teléfono
+    private fun miraCorte() { val g = ++giro; tel.luego(REVISA_MS) { synchronized(this) { if (g == giro && cortada()) { if (tel.activa().isNotEmpty()) libre() else miraCorte() } } } }
+    private var corteAt = 0L
+    private fun libre() {
+        if (!cortada()) return
+        corte = ""; giro++
+        tel.log("Internet: ya hay red que usar, tras ${(tel.ahora() - corteAt) / 1000} s; se abre todo otra vez")
+        tel.uso()
+        if (sirve() && !valida && !pidiendo) { if (fueValida) pide("el Wi-Fi se quedó sin internet mientras tanto") else margen(MARGEN_MS) }
+    }
 
     private var red = ""; private var tipo = ""; private var vpn = false; private var valida = false
     private var fueValida = false        // esta red ya tuvo internet: si lo pierde, no hay margen que esperar
@@ -64,6 +87,7 @@ class NetDatos(private val tel: Telefono) {
         val antes = this.valida
         red = id; this.tipo = tipo; this.vpn = vpn; this.valida = valida
         if (nueva) { fueValida = false; espera = REVISA_MS; turno++ }
+        if (cortada() && id.isNotEmpty() && tel.activa().isNotEmpty()) libre()
         if (!sirve()) { suelta("la red por defecto ya no es ese Wi-Fi"); return }
         if (valida) {
             fueValida = true
@@ -71,7 +95,7 @@ class NetDatos(private val tel: Telefono) {
             return
         }
         if (propia) { propia = false; turno++ } // Android lo confirma: desde aquí manda su aviso
-        if (pidiendo) return
+        if (pidiendo || cortada()) return // cortada: al soltarse (libre)
         if (fueValida) pide("Android dice que el Wi-Fi se quedó sin internet")
         else if (nueva || antes) margen(MARGEN_MS)
     }
@@ -79,25 +103,30 @@ class NetDatos(private val tel: Telefono) {
     @Synchronized fun revisa() { if (!sirve()) suelta(if (TorRoute.always) "ahora todo va por Tor" else "nadie usa internet ahora") else if (!valida && !pidiendo) margen(MARGEN_MS) }
     // Al conectarse a un Wi-Fi siempre pasa un momento sin validar
     private fun margen(ms: Long) { val t = ++turno; tel.luego(ms) { siSigue(t) } }
-    @Synchronized private fun siSigue(t: Int) { if (t == turno && sirve() && !valida && !pidiendo) pide("Android no da por bueno el Wi-Fi") }
+    @Synchronized private fun siSigue(t: Int) { if (t == turno && sirve() && !valida && !pidiendo && !cortada()) pide("Android no da por bueno el Wi-Fi") }
 
     private fun sirve() = tipo == "wifi" && !vpn && !TorRoute.always && tel.quiere()
 
     /** Un mensaje no sale o no abre ningún relé estando en Wi-Fi. */
     fun sospecha(por: String) {
         synchronized(this) {
-            if (!sirve() || !valida || pidiendo || mirando || tel.ahora() - miradoAt < CADA_MS) return
+            if (!sirve() || !valida || pidiendo || mirando || cortada() || tel.ahora() - miradoAt < CADA_MS) return
             mirando = true
             if (tel.ahora() - volvioAt > REVISA_MAX_MS) espera = REVISA_MS // otra avería, no la de antes: sin ir y venir, pero desde un minuto
         }
-        mira { ok -> if (!ok && valida && !pidiendo && pide("$por y ningún relé responde por el Wi-Fi, aunque Android dice que tiene internet")) { propia = true; revisaLuego() } }
+        mira { ok -> if (ok == false && valida && !pidiendo && pide("$por y ningún relé responde por el Wi-Fi, aunque Android dice que tiene internet")) { propia = true; revisaLuego() } }
     }
-    // f va con el cerrojo puesto y solo si sigue siendo la misma red
-    private fun mira(f: (Boolean) -> Unit) {
+    // f va con el cerrojo puesto y solo si sigue siendo la misma red. null = no hay red que usar: no se sabe
+    private fun mira(f: (Boolean?) -> Unit) {
         val id = synchronized(this) { red }
         tel.fondo {
-            val ok = try { tel.responde() } catch (e: Throwable) { true } // sin poder comprobar, lo que diga Android
-            synchronized(this) { mirando = false; miradoAt = tel.ahora(); if (id == red && sirve()) f(ok) }
+            // F-146: `activa` vacía no es «el Wi-Fi responde»: o la app la tiene bloqueada, o ya no hay red, o el Wi-Fi sigue y Android no lo da (a datos)
+            val falta = try { if (tel.activa().isNotEmpty()) "" else if (!tel.existe(id)) SIN_RED else if (cortada() || !tel.avisaBloqueo()) BLOQUEADA else "wifi" } catch (e: Throwable) { "" }
+            val ok = if (falta.isNotEmpty()) false else try { tel.responde() } catch (e: Throwable) { true } // sin poder comprobar, lo que diga Android
+            synchronized(this) {
+                mirando = false; miradoAt = tel.ahora()
+                if (id == red && sirve()) { if (falta == SIN_RED || falta == BLOQUEADA) corta(falta); f(if (cortada()) null else ok) }
+            }
         }
     }
     private fun revisaLuego() {
@@ -106,7 +135,7 @@ class NetDatos(private val tel: Telefono) {
             val toca = synchronized(this) { t == turno && pidiendo && propia && valida && !mirando }
             if (toca) { synchronized(this) { mirando = true }; mira { ok ->
                 if (t == turno && pidiendo && propia && valida) {
-                    if (ok) suelta("el Wi-Fi vuelve a responder") else { espera = minOf(espera * 2, REVISA_MAX_MS); revisaLuego() }
+                    if (ok == null) revisaLuego() else if (ok) suelta("el Wi-Fi vuelve a responder") else { espera = minOf(espera * 2, REVISA_MAX_MS); revisaLuego() }
                 }
             } }
         }
@@ -146,6 +175,7 @@ class NetDatos(private val tel: Telefono) {
     }
 
     companion object {
+        private const val BLOQUEADA = "bloqueada"; private const val SIN_RED = "sin red"
         const val MARGEN_MS = 3_000L
         const val COMPRUEBA_MS = 2_000
         const val CADA_MS = 20_000L

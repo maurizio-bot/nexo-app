@@ -626,7 +626,7 @@ class NetBg(
         if (noNetSince == 0L) noNetSince = t
         if (!noNetDue(if (noSale) 1L else noNetSince, noNetSaidAt, t)) return
         noNetSaidAt = t
-        log("Internet en segundo plano: Wi-Fi sin internet (${if (noSale) "un mensaje no sale" else "ningún relé abre"}): aviso al teléfono para que lo compruebe y pase a datos móviles")
+        log("Internet en segundo plano: con Wi-Fi ${if (noSale) "un mensaje no sale" else "ningún relé abre"}: se comprueba la red y, si es el Wi-Fi, se pasa a datos móviles")
         try { onNoInternet() } catch (e: Throwable) { }
     }
     @Volatile private var cambios = 0
