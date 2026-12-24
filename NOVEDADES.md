@@ -14,28 +14,36 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
-- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
+- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 </es-419>
 <it-IT>
-- Se tu e il tuo contatto siete fuori portata, il messaggio arriva passando per altri telefoni vicini con Nexbeat, anche se non li conosci. Nessuno può leggerlo.
-- Se la tua rete non raggiunge uno dei server, l'altra persona lo sa anche se il primo avviso si perde, e i suoi messaggi passano da un altro.
+- Nella lista delle chat, quando l'ultima cosa è un contatto condiviso si legge «👤 Contatto». Prima si vedeva una riga di codice.
 </it-IT>
 <en-US>
-- If you and your contact are out of range, the message gets there through other nearby phones with Nexbeat, even if you don't know them. None of them can read it.
-- If your internet can't reach one of the servers, the other person finds out even if the first notice is lost, and their messages reach you through another.
+- In the chat list, when the last item is a shared contact it now says “👤 Contact”. It used to show a line of code.
 </en-US>
 <pt-BR>
-- Se você e seu contato estão fora de alcance, a mensagem chega passando por outros telefones próximos com Nexbeat, mesmo que você não os conheça. Nenhum pode lê-la.
-- Se a sua internet não alcança um dos servidores, a outra pessoa fica sabendo mesmo que o primeiro aviso se perca, e as mensagens dela chegam por outro.
+- Na lista de conversas, quando o último item é um contato compartilhado aparece «👤 Contato». Antes aparecia uma linha de código.
 </pt-BR>
 <fr-FR>
-- Si votre contact est hors de portée, le message arrive en passant par d'autres téléphones proches avec Nexbeat, même inconnus. Aucun ne peut le lire.
-- Si votre réseau n’atteint pas un des serveurs, l’autre personne l’apprend même si le premier avis se perd, et ses messages passent par un autre.
+- Dans la liste des discussions, quand le dernier élément est un contact partagé, on lit « 👤 Contact ». Avant, une ligne de code s'affichait.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3754 (23-12-2026)
+- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
+- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
+
+### APK 3750 (23-12-2026)
+- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
+- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
+- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
+
+### APK 3748 (23-12-2026)
+- Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
+- Si tu internet no llega a uno de los servidores, la otra persona se entera aunque se pierda el primer aviso, y sus mensajes te llegan por otro.
 
 ### APK 3746 (23-12-2026)
 - Los mensajes te llegan y te avisan también si cierras Nexbeat justo después de usarla o de actualizarla.

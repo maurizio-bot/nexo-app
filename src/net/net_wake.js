@@ -1,4 +1,4 @@
-import { wakePost } from './wake_post.js';
+import { wakePost, toqueSalio, toqueRepite } from './wake_post.js';
 import { _netHeldNx } from '../ui/ble_helpers.js';
 import { isBlocked } from '../ui/bloqueo.js';
 import { DEFAULT_SENDER, _nid, CALL_WAKE_MIN_MS, WAKE_MIN_MS, WAKE_DEG_MIN_MS, XFER_WAKE_MIN_MS, _plugin } from './net_link_shared.js';
@@ -213,9 +213,17 @@ export const netWake = {
           if (why) console.log('[WAKE] toque a ' + _nid(nx) + (res.opaque ? ': salió (el enviador no deja leer su respuesta)' : ': el enviador contestó ' + res.status)); // i18n-ok
           // 404 = token caducado/desregistrado: lo olvidamos para pedir uno nuevo en el próximo saludo
           if (res && res.status === 404) { peer.fcmToken = ''; if (self.state.peerFcm) { delete self.state.peerFcm[_nid(nx)]; self._saveState(); } }
+          peer._toqueFallo = toqueRepite(peer._toqueFallo, toqueSalio(res), Date.now());
         })
-        .catch(function(e) { if (why) console.warn('[WAKE] toque a ' + _nid(nx) + ': no salió (' + ((e && e.message) || 'red') + ')'); }); // i18n-ok
+        .catch(function(e) { peer._toqueFallo = toqueRepite(peer._toqueFallo, 'mal', Date.now()); if (why) console.warn('[WAKE] toque a ' + _nid(nx) + ': no salió (' + ((e && e.message) || 'red') + ')'); }); // i18n-ok
     } catch (e) {}
+  },
+
+  // F-100: el último toque a este contacto no salió (servicio caído, sin cupo o sin alcance) y ya toca repetirlo. Lo pregunta el repaso de
+  // pendientes (_tickWakePending), que antes mira si sigue habiendo algo sin entregar.
+  toqueRepetir(nexoId) {
+    var peer = this.peers.get(_nid(nexoId)), f = peer && peer._toqueFallo;
+    return !!(f && Date.now() >= f.en);
   },
 
   // #dueño 06-11 — LATIDO de despertador para un archivo grande por internet. Mientras una transferencia por internet

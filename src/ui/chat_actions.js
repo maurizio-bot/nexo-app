@@ -16,7 +16,7 @@ import { applyStatus, likeReceived, commentReceived, statusQueryReceived, status
 import { tttOnAction } from './ttt.js';
 import { connect4OnAction } from './connect4.js';
 import { tetrisVersusOnAction } from './tetris_versus.js';
-import { _PREVIEW_BY_TYPE, _chatKind, _contactName, _cut, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands, _plainText } from './chat_format.js';
+import { _chatKind, _contactName, _cut, _findMessage, _getCurrentContactId, _msgSummary, _myNexoId, _normId, _peerUnderstands, _plainText, _vista } from './chat_format.js';
 import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
@@ -724,7 +724,7 @@ export function _refreshChatPreview(cid, msgId) {
     var contacts = vaultLoadContacts() || [];
     var c = contacts.find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(cid); });
     if (!c) return;
-    c.lastMessage = !last ? '' : last.deleted ? t('chat_msg_deleted', '🚫 Mensaje eliminado') : last.attachmentType ? (_PREVIEW_BY_TYPE[last.attachmentType] || t('chat_file', '📎 Archivo')) : _cut(_plainText(last.content), 50);
+    c.lastMessage = !last ? '' : last.deleted ? t('chat_msg_deleted', '🚫 Mensaje eliminado') : _vista(last, 50);
     vaultSaveContacts(contacts);
     var bi = window.bleInterface;
     if (bi && typeof bi.renderContactsList === 'function') bi.renderContactsList();

@@ -10,6 +10,7 @@ var _ID_TIPO = { fenix: /^fx[a-z]?_/, gavbig: /^gvb/, avbig: /^avb/, stmedia: /^
 function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
 import { vencido } from '../core/late_ts.js'; // F-GRANDE
 import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
+import { isRemoved } from './eliminados.js';
 // Bloqueo (24-11): lo largo o un archivo (por trozos) de un contacto bloqueado. 'drop' = bloqueado: no entra y sin ✓✓ (a él se le queda
 // en ✓); 'past' = lo mandó mientras estaba bloqueado y lo reintenta ya desbloqueado: se confirma (que pare) pero no entra; '' = normal.
 // Lo de un grupo sigue siempre (en los grupos se le sigue viendo).
@@ -17,7 +18,7 @@ function _blockedIn(from, msgId, text, group) {
   var nx = _normId(from);
   if (!/^nx[0-9a-z]{8}$/.test(nx) || group || (text != null && isGroupWire(text))) return '';
   if (isBlocked(nx)) return 'drop';
-  return msgWhileBlocked(nx, msgId) ? 'past' : '';
+  return msgWhileBlocked(nx, msgId) ? (isRemoved(nx) ? 'drop' : 'past') : ''; // F-90: a quien eliminé, sin ✓✓
 }
 // Métodos de BleAckSystem: REANUDAR y limpiar: transferencias pendientes y entregadas, avisos de progreso, limpieza periódica.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).

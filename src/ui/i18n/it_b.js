@@ -416,7 +416,12 @@ export default {
   sol_auto: "Automatica",
   sol_dark: "Sempre scuro",
   sol_light: "Sempre chiaro",
-  contact_delete_q: "Eliminare {name}? Perderai la sua chiave: non potrai scrivergli né confermare i suoi messaggi finché non lo aggiungi di nuovo.",
+  sinmi_note: "Per scrivervi, tu e {name} dovete avervi entrambi tra i contatti.",
+  sinmi_sent: "Richiesta inviata. Potrete scrivervi quando {name} la accetterà.",
+  sinmi_add: "Aggiungi",
+  sinmi_fail: "La richiesta non è partita. Riprova quando hai internet o siete vicini.",
+  sinmi_call: "Per chiamarvi, dovete avervi entrambi tra i contatti.",
+  contact_delete_q: "Eliminare {name}? Tutta la conversazione e i suoi file verranno cancellati da questo telefono. L'operazione non si può annullare. Non riceverai ciò che ti scrive finché non lo aggiungi di nuovo.",
   // Modo concierto (02-12, docs/MODO_CONCIERTO.md): concierto.js, concierto_ui.js, find_ui.js
   cc_all: "Dove sono tutti?",
   cc_left_h: "{h} h {m} min",

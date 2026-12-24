@@ -3,6 +3,7 @@ import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _ne
 import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire } from './bloqueo.js';
+import { sinMi } from './sin_mi.js'; // F-90
 import { smCampos, smDesde, smEntero, smHuella } from './sello_marcas.js';
 import { fxRevoked, fxRevHas } from '../fenix/fenix_rev.js'; // Fénix fase 3: «No fue él»
 import { Sombra } from '../core/ruta/elegir.js'; // fase 1 (contrato D.3 1a): modo sombra del cambio entre caminos (solo anota)
@@ -430,6 +431,8 @@ export const BLE_SEND_METHODS = {
         if (!uuid) { reject(new Error('deviceUUID vacio')); return; }
         // Bloqueo (dueño 24-11): a un contacto bloqueado no le sale nada mío (mensajes, llamadas, estados, foto, datos); lo de grupo sí
         if (isBlocked(uuid) && !isGroupWire(content)) { var be = new Error('Contacto bloqueado'); be.code = 'BLOCKED'; reject(be); return; }
+        // F-90: no me tiene agregado: lo de 1 a 1 no le entraría; queda pendiente y sale al volver a tenernos
+        if (sinMi(uuid) && !isGroupWire(content) && !(self.groups && self.groups.deGrupo(content, messageId))) { var sm = new Error('Falta que me agregue'); sm.code = 'PEER_ABSENT'; reject(sm); return; } // i18n-ok: error interno
         // F-84: a un miembro de un grupo que no es contacto solo le sale lo del grupo
         if (self.miembroDe(uuid) && !self.groups.deGrupo(content, messageId)) { var me84 = new Error('No es contacto: solo le sale lo del grupo'); me84.code = 'PEER_ABSENT'; reject(me84); return; } // i18n-ok: error interno
         // Fénix fase 3: con un «No fue él», nada mío sale hacia un enlace que no sea el teléfono de siempre (fenix_rev.js)

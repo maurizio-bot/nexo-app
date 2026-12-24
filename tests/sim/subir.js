@@ -137,7 +137,7 @@ if (modo === 'tren') {
     // TURNO DE PUBLICAR (dueño 21-12; tests/sim/turno_publicar.js): una sola rama candidata a la vez; si es de otra, no se empuja
     { const TP = require('./turno_publicar'), rev = 'rev/' + sh('git rev-parse --short=7 HEAD');
       const tu = TP.tomar({ cwd: ROOT, rama: sh('git rev-parse --abbrev-ref HEAD'), rev, runDe: TP.runGh(REPO) });
-      if (!tu.ok) no(tu.motivo + '. Mientras, otra tarea; al soltarse, `subir.js revisar` junta NEXOCHAT y toma el turno');
+      if (!tu.ok) no(tu.motivo + '. Si está en curso, junta esa rev/* en tu rama, corre tu --cambio y repite `subir.js revisar`: sube encima (dos a la vez)');
       console.log('✓ turno de publicar: ' + rev + ' (' + tu.motivo + ')'); }
     empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
   })().catch((e) => no('tren: ' + (e.message || e)));
@@ -239,7 +239,7 @@ if (modo === 'revisar' || modo === 'previa') {
     // TURNO DE PUBLICAR (dueño 21-12; tests/sim/turno_publicar.js): una sola rama candidata a la vez; si es de otra, no se empuja
     { const TP = require('./turno_publicar'), rev = 'rev/' + sh('git rev-parse --short=7 HEAD');
       const tu = TP.tomar({ cwd: ROOT, rama: sh('git rev-parse --abbrev-ref HEAD'), rev, runDe: TP.runGh(REPO) });
-      if (!tu.ok) no(tu.motivo + '. Mientras, otra tarea; al soltarse, `subir.js revisar` junta NEXOCHAT y toma el turno');
+      if (!tu.ok) no(tu.motivo + '. Si está en curso, junta esa rev/* en tu rama, corre tu --cambio y repite `subir.js revisar`: sube encima (dos a la vez)');
       console.log('✓ turno de publicar: ' + rev + ' (' + tu.motivo + ')'); }
     empujar('rev/' + sh('git rev-parse --short=7 HEAD'), 'revision');
   })();
@@ -252,7 +252,7 @@ if (modo === 'revisar' || modo === 'previa') {
   { const d7 = String(r.run.head_sha || '').slice(0, 7); if (require('./rev_descartes').descartadasRepo(sh).has(d7)) no('rev/' + d7 + ' está DESCARTADA en docs/APROBACIONES.md: no se publica (B17b).'); }
   sh('git fetch -q origin NEXOCHAT');
   // 21-12 (dueño): solo niega si NEXOCHAT trae código de la APP (o NOVEDADES); pruebas/herramientas/docs/.claude se juntan y se publica el verde
-  const trae = sh('git diff --name-only HEAD...origin/NEXOCHAT').split('\n').filter(HU.esApp);
+  const trae = require('./turno_publicar').trae(ROOT).filter(HU.esApp);
   if (trae.length) no('NEXOCHAT trae cambios de código de la app desde la base común (' + trae.slice(0, 5).join(', ') + '): `subir.js revisar` otra vez con eso dentro');
   const h = HU.huellaApp(ROOT), antes = sh('git rev-parse HEAD');
   // B4 (dueño 10-12): lo que no toca la app (pruebas, docs, herramientas, CI) no genera APK: el commit que llega a NEXOCHAT lleva [skip ci]

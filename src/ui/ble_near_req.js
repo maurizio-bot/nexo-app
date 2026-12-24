@@ -22,6 +22,7 @@ function _nqSigText(p, conRn) { return (conRn ? 'nexo-nq-2|' : 'nexo-nq-1|') + p
 function _b64e(u) { var s = ''; for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
 function _b64d(b) { var s = atob(b), u = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
 import { agEtapa } from './agregar_diag.js'; // chico 9
+import { llegaFuera, meTiene } from './sin_mi.js'; // F-90
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
 var RETRY_MS = [900, 3000, 8000];   // la solicitud se repite si aún no contestan (el enlace puede tardar en quedar listo)
@@ -128,6 +129,7 @@ export const BLE_NEARREQ_METHODS = {
       pkt.to = _normId(nx); pkt.ts = Date.now();
       var nn = new Uint8Array(12); try { crypto.getRandomValues(nn); } catch (e) { /* */ }
       pkt.nn = _b64e(nn);
+      if (kind === 'gone') { delete pkt.nm; delete pkt.ph; delete pkt.em; }
       if (kind === 'req') { self._nearNn = self._nearNn || {}; var l = self._nearNn[_normId(nx)] = (self._nearNn[_normId(nx)] || []).slice(-9); l.push(pkt.nn); }
       else if (rnEcho && typeof rnEcho === 'string' && rnEcho.length <= 40) pkt.rn = rnEcho;
       return Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt)))).then(function(sg) { if (sg) pkt.qs = _b64e(sg); }, function() {}).then(function() { return pkt.rn ? Promise.resolve(e2eSign(new TextEncoder().encode(_nqSigText(pkt, true)))).then(function(sg2) { if (sg2) pkt.qs2 = _b64e(sg2); }, function() {}) : null; }).then(function() {
@@ -211,6 +213,7 @@ export const BLE_NEARREQ_METHODS = {
     if (proof === undefined) { return self._nqProof(p).then(function(ok) { self._onNearReq(deviceId, p, late, !!ok); }); }
     var nx = _normId(p && p.from), pk = p && p.pk;
     if (!NX_RE.test(nx) || typeof pk !== 'string' || !pk || nx === _normId(self.localNexoId)) return;
+    if (p.k === 'gone') { if (proof) llegaFuera(nx, pk, p.ts); return; } // F-90
     if (p.k !== 'req' && p.k !== 'acc') return;
     // la llave tiene que ser la que ese teléfono dijo de cerca (su kx), y la conexión la suya: si no, es otro hablando por él
     var kxp = self._kxPeers && self._kxPeers.get(nx);
@@ -219,6 +222,7 @@ export const BLE_NEARREQ_METHODS = {
     var mapped = self._macToNexoId && self._macToNexoId.get(_normMac(deviceId));
     if (mapped && _normId(mapped) !== nx) { console.warn('[ADD] Solicitud de cerca que dice ser de ' + nx + ' por la conexión de ' + _normId(mapped) + ': descartada'); return; } // i18n-ok: registro
     if (p.k === 'req' && proof && typeof p.nn === 'string' && p.nn.length <= 40) { self._nearReqNn = self._nearReqNn || {}; self._nearReqNn[nx] = p.nn; }
+    if (proof) meTiene(self, nx, pk, p.ts, p.k === 'req'); // F-90
     var name = typeof p.nm === 'string' ? p.nm.trim().substring(0, 40) : '';
     var known = _getBLEContacts().find(function(c) { return _normId(c.nexoId || c.deviceUUID) === nx; });
     // 08-12 (APK 3246 en rojo, ridsecreto.js): un contacto que quedó SIN clave (ver ble_receive.js, «sin id») no la recibía nunca por aquí

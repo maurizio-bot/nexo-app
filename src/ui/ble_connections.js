@@ -167,7 +167,9 @@ const _BLE_CONNECTION_METHODS_BASE = {
       // no queda nada suyo sin confirmar desde hace un rato; mientras, se le sigue tocando con el mismo freno creciente.
       var reach = (via === 'bluetooth' || via === 'internet');
       var d = _wakeShouldFire(entry, now, WAKE_GIVEUP_MS);
-      if (d === 'wait') return;
+      // F-100: el toque anterior no salió: se repite pronto, sin esperar el turno siguiente (hasta 6 h) ni gastar un intento
+      var otraVez = d === 'wait' && !!(self.net && typeof self.net.toqueRepetir === 'function' && self.net.toqueRepetir(nx));
+      if (d === 'wait' && !otraVez) return;
       if (d === 'passive') {
         if (!entry.passive) { entry.passive = true; console.log('[WAKE] ' + nx + ' → PASSIVE (rendido tras ' + entry.attempt + ' toques / tope de tiempo); se entrega al verlo o al abrir su chat'); }
         return;
@@ -181,8 +183,8 @@ const _BLE_CONNECTION_METHODS_BASE = {
         // con enlace aparente, el toque va igual (why): su app no confirma
         var fired = (typeof self._wakeSleepingPeer === 'function') ? self._wakeSleepingPeer(nx, reach ? 'sin confirmar' : undefined) : null;
         if (fired === 'waking') {
-          self._pendingWake.set(nx, _wakeAdvance(entry, now, Math.random()));
-          console.log('[WAKE] toque a ' + nx + ' (intento ' + (entry.attempt + 1) + (reach ? ', enlace ' + via + ' pero sin confirmar' : ', por pendientes') + ')'); // i18n-ok: registro
+          if (!otraVez) self._pendingWake.set(nx, _wakeAdvance(entry, now, Math.random()));
+          console.log('[WAKE] toque a ' + nx + (otraVez ? ' (otra vez: el anterior no salió' : ' (intento ' + (entry.attempt + 1)) + (reach ? ', enlace ' + via + ' pero sin confirmar' : ', por pendientes') + ')'); // i18n-ok: registro
         } else if (fired === 'wifi' || fired === 'bluetooth' || fired === 'internet') {
           self._pendingWake.delete(nx); // se volvió alcanzable justo al tocar
         } // else (falsy): no se pudo tocar (sin token/internet) → se reintenta en el próximo tick, sin avanzar el backoff

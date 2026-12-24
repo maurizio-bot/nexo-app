@@ -16,6 +16,9 @@ internal class NetBgRele(val url: String) {
     @Volatile var lo = false; @Volatile var pause: RelayPolicy.Pause? = null
     val sentT = ArrayDeque<Long>(); val okT = ArrayDeque<Long>(); @Volatile var cupo: RelayPolicy.Cupo? = null
 
+    /** La conexión deja de ser la de este relé (por: MedidaRed.cierra), sin contar como caída. La cierra quien llama. */
+    fun suelta(por: String): WsClient? { val w = ws ?: return null; MedidaRed.cierra(url, por); ws = null; authed = false; openedAt = 0L; closedAt = 0L; return w }
+
     @Volatile var gapSince = -1L; @Volatile var gapAsked = false
     // La marca con la que empezó esta conexión (o este cambio de etiquetas): vale hasta que se le pidió con TODAS aceptadas. Un relé que
     // contesta «no hay más» sin decir que falta identificarse borraba gapSince antes de tiempo.
