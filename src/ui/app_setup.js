@@ -380,6 +380,7 @@ export function _setupMessageInput() {
     }, { passive: true });
     btn.addEventListener('touchend', function() {
       if (_longPressTimer) { clearTimeout(_longPressTimer); _longPressTimer = null; }
+      if (_isLongPress) setTimeout(function() { _isLongPress = false; }, 600); // D-5: si el toque largo no trae su clic, el siguiente no se pierde
       if (document.getElementById('nexo-prog-sheet')) return; // D-5: no era una nota de voz
       var cancelled = false;
       try { cancelled = voiceSlideEnd(); } catch (er) {}
