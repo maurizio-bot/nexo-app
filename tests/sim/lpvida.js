@@ -178,8 +178,10 @@ function fin(r, ok) {
     r.medio_muerto_s = await waitFor(() => cuts(nA, t0).some((x) => x.why === 'medio_muerto'), 45000, 100);
     const c = cuts(nA, t0).filter((x) => x.why === 'medio_muerto')[0] || {};
     r.motivo = c.why || null;
-    // (paso 3: tras el corte el NATIVO vuelve a llamar con su espera sorteada, a veces enseguida: se mira que hubo un momento sin ningún papel)
-    r.los_dos_papeles_cortados = (await waitFor(() => (CASO === 'S11' || nA.clients.size === 0) && nA.serverConnected.size === 0, 4000, 15)) !== null; // 30-11: 1,5 s se quedaba corto con el CI cargado (3186)
+    // F-LPVIDA: se cuenta cada papel que había y se cortó (lo apunta el simulador al cortarlo). Buscar cada 15 ms un momento sin papeles fallaba si
+    // la rellamada llegaba antes de mirar
+    const fuera = (papel) => (nA.linkLog || []).filter((x) => x.what === 'papel_fuera' && x.papel === papel && x.t >= t0).length;
+    r.los_dos_papeles_cortados = habia.cliente + habia.servidor > 0 && (await waitFor(() => fuera('cliente') >= habia.cliente && fuera('servidor') >= habia.servidor, 4000, 15)) !== null;
     await sleep(600);
     r.app_ya_no_lo_da_por_listo = !listo(A, idB);
     r.foto_dice_el_motivo = (A.bi._linkLostSeen && A.bi._linkLostSeen.has(idB)) || snap(A, idB).lostWhy === 'medio_muerto';
