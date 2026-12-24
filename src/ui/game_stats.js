@@ -89,6 +89,11 @@ export function recordOppScore(nx, gameId, oppScore) { _do({ nx: nx, gameId: gam
 // Dueño 08-12: MIS puntos de una partida que aún no termina (la cerré o la app se fue a segundo plano): cuentan para mi mejor
 // puntaje aunque la partida no acabe; el resultado (ganada/perdida) se apunta solo al terminar.
 export function recordMyScore(nx, gameId, myScore) { _do({ nx: nx, gameId: gameId, r: '', m: _sc(myScore), o: -1 }); }
+// D-14: récords del Tetris de uno (game_records.js): con quién he jugado o de quién tengo récord, y cuál le mandé ya (e)
+export function gameStatsReady() { return _tryLoad().then(function () { return _ok; }); }
+export function gameContacts() { return Object.keys(_stats).filter(function (nx) { return NX_RE.test(nx) && Object.keys(_stats[nx]).some(function (g) { var x = _stats[nx][g]; return (x.w | 0) + (x.l | 0) + (x.d | 0) > 0 || (g === 'tetris' && x.ob > 0); }); }); }
+export function recordSentOf(nx, gameId) { var g = _stats[_normId(nx)]; return (g && g[gameId] && g[gameId].e) | 0; }
+export function noteRecordSent(nx, gameId, s) { if (!_ok) return; var g = _entry(nx, gameId); if (g) { g.e = _sc(s); _save(); } }
 // Conecta 4 (dueño 07-12): puntos de un color al terminar. board: 42 casillas '' | 'R' | 'Y'; winner: 'R' | 'Y' | '' (empate).
 export function c4Score(board, color, winner) {
   var empty = 0, mine = 0;
@@ -108,8 +113,9 @@ export function headToHead(nx, gameId) {
 // solo `gameId`. Cada fila: ganadas (w), perdidas (l), empates (d) y mejor puntaje (best; solo con un juego elegido: los
 // puntos de juegos distintos no se comparan). mode 'score' → por mejor puntaje; si no, por ganadas.
 // Las de un contacto son contra mí (sus ganadas = mis derrotas con él), porque cada teléfono solo ve sus partidas.
-export function leaderboard(gameId, mode) {
-  var out = [], me = { nx: 'me', me: true, w: 0, l: 0, d: 0, best: 0 };
+// miMejor (D-14): en un juego de uno (sin ganadas ni perdidas), mi récord; salen los contactos de los que tengo el suyo.
+export function leaderboard(gameId, mode, miMejor) {
+  var out = [], me = { nx: 'me', me: true, w: 0, l: 0, d: 0, best: miMejor | 0 };
   Object.keys(_stats).forEach(function (nx) {
     if (!NX_RE.test(nx)) return;
     var games = _stats[nx], w = 0, l = 0, d = 0, best = 0;
@@ -118,9 +124,9 @@ export function leaderboard(gameId, mode) {
       var g = games[gId]; w += g.w | 0; l += g.l | 0; d += g.d | 0;
       if (gameId) { best = Math.max(best, g.ob | 0); me.best = Math.max(me.best, g.b | 0); }
     });
-    if (w + l + d > 0) { out.push({ nx: nx, name: _contactName(nx), w: l, l: w, d: d, best: best }); me.w += w; me.l += l; me.d += d; }
+    if (w + l + d > 0 || (miMejor !== undefined && best > 0)) { out.push({ nx: nx, name: _contactName(nx), w: l, l: w, d: d, best: best }); me.w += w; me.l += l; me.d += d; }
   });
-  if (out.length) out.push(me);
+  if (out.length || miMejor > 0) out.push(me);
   if (mode === 'score') out.sort(function (a, b) { return (b.best - a.best) || (b.w - a.w) || (a.l - b.l); });
   else out.sort(function (a, b) { return (b.w - a.w) || (a.l - b.l) || (b.best - a.best); });
   return out;

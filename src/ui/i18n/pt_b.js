@@ -887,6 +887,7 @@ export default {
   lat_on: "Chicote: voltar a sentir",
   evid_cmp: "Deve ser a mesma que aparece no app.",
   prog_t: "Programar mensagem", // D-5: mensajes programados
+  prog_b: "Programar",
   prog_1h: "Em 1 hora",
   prog_hoy: "hoje às {h}",
   prog_man: "amanhã às {h}",

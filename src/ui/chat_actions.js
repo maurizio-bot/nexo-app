@@ -23,6 +23,7 @@ import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, add
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
 import { pintaMenciones } from './menciones.js'; // D-1
 import { esNotas, notasRelee, notasNombre, notasAvatar } from './notas.js'; // D-2
+import { recordOnAction } from './game_records.js'; // D-14
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -885,6 +886,7 @@ export function _applyChatAction(senderId, act) {
   if (act && act.act === 'ghq') { onHistoryQuery(senderId, act); return; } // 24-11: un nuevo del grupo me pide los mensajes anteriores
   if (act && act.act === 'ghr') { onHistoryReply(senderId, act); return; } // 24-11: llegan los mensajes anteriores del grupo
   if (act && act.act === 'mio') { miosLlega(senderId, act); return; } if (act && act.act === 'gsy') { onGroupSyncItems(senderId, act); return; } // S3 (07-12): llegan mensajes de un grupo que me faltaban
+  if (act && act.act === 'rec') { recordOnAction(senderId, act); return; } // D-14: récord de un contacto en un juego de uno
   if (act && act.act === 'game') { // ronda 2830+: juegos por turnos; se enruta por act.g
     if (act.g === 'c4') connect4OnAction(senderId, act);   // Conecta 4 (connect4.js)
     else if (act.g === 'tetvs') tetrisVersusOnAction(senderId, act); // Tetris versus por eventos (tetris_versus.js)

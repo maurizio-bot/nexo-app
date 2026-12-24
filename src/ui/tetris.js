@@ -288,6 +288,7 @@ function _startLoop(canvas, stat, again) {
 function _onOver(G, canvas, stat, again) {
   _writeSaved(null);   // terminada: ya no hay nada que continuar
   var list = saveRun(G, true);   // misma entrada (runId) que la de la partida guardada/cerrada a medias: no duplica
+  try { window.dispatchEvent(new CustomEvent('nexo:tetris:fin')); } catch (e) {} // D-14: el récord, a quien juega conmigo
   again.style.display = '';
   _render(G, canvas, stat, list);
   try { _showInfoToast(t('game_tetris_over', 'Fin — ') + G.score + t('game_tetris_pts', ' pts'), 2600); } catch (e) {}

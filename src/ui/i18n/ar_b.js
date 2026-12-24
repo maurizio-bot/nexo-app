@@ -887,6 +887,7 @@ export default {
   lat_on: "السوط: الشعور به من جديد",
   evid_cmp: "يجب أن يطابق المفتاح الظاهر في التطبيق.",
   prog_t: "جدولة الرسالة", // D-5: mensajes programados
+  prog_b: "جدولة",
   prog_1h: "بعد ساعة",
   prog_hoy: "اليوم الساعة {h}",
   prog_man: "غدًا الساعة {h}",

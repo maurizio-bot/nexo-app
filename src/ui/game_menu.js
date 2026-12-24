@@ -11,6 +11,7 @@ import { _normId } from './ble_helpers.js';
 import { _showInfoToast } from './ui_bits.js';
 import { headToHead, leaderboard } from './game_stats.js';
 import { t } from './i18n.js';
+import { myTetrisBest, comparteRecord } from './game_records.js'; // D-14
 import { personAvatar } from './person_avatar.js';
 
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -53,16 +54,23 @@ export function openGamePicker(cid) {
       sc.textContent = (h.w + h.l + h.d) ? (t('game_you', 'Tú') + ' ' + h.w + '–' + h.l + ' ' + oppName + (h.d ? (' (' + h.d + ' ' + t('game_draws', 'empates') + ')') : '')) : t('game_no_games', 'sin partidas aún');
       if (h.b || h.ob) sc.textContent += ' · ★ ' + h.b + '–' + h.ob;   // dueño 07-12: mejor puntaje tuyo–suyo
       btn.appendChild(sc);
+    } else if (myTetrisBest() > 0) {
+      var sb = document.createElement('span'); sb.className = 'game-pick-score'; sb.textContent = '★ ' + myTetrisBest(); btn.appendChild(sb);
     }
     btn.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); try { game.open(cid); } catch (err) {} });
     list.appendChild(btn);
   });
   var foot = document.createElement('div'); foot.className = 'ttt-foot';
-  var rank = document.createElement('button'); rank.type = 'button'; rank.className = 'ttt-again game-rank-open'; rank.textContent = t('game_ranking', '🏆 Ranking');
+  // D-14: cuatro botones con su símbolo (los tres juegos y la clasificación)
+  var rank = document.createElement('button'); rank.type = 'button'; rank.className = 'game-pick-item game-rank-open';
+  var rem = document.createElement('span'); rem.className = 'game-pick-emoji'; rem.textContent = '🏆';
+  var rnm = document.createElement('span'); rnm.className = 'game-pick-name'; rnm.textContent = t('game_ranking', '🏆 Ranking').replace(/^🏆\s*/, '');
+  rank.appendChild(rem); rank.appendChild(rnm);
   rank.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); _openLeaderboard(); });
+  list.appendChild(rank);
   var close = document.createElement('button'); close.type = 'button'; close.className = 'ttt-close'; close.textContent = t('chat_close', 'Cerrar');
   close.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _close(); });
-  foot.appendChild(rank); foot.appendChild(close);
+  foot.appendChild(close);
   panel.appendChild(head); panel.appendChild(list); panel.appendChild(foot);
   ov.appendChild(panel);
   ov.addEventListener('click', function(e) { if (e.target === ov) _close(); });
@@ -87,7 +95,7 @@ function _seg(cls, items, cur, onPick) {
 }
 function _fillRank(listEl) {
   while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
-  var rows = leaderboard(_rankSel.game || undefined, _rankSel.mode);
+  var solo = _rankSel.game === 'tetris', rows = solo ? leaderboard('tetris', 'score', myTetrisBest()) : leaderboard(_rankSel.game || undefined, _rankSel.mode);
   if (!rows.length) {
     var empty = document.createElement('div'); empty.className = 'game-rank-empty'; empty.textContent = t('game_rank_empty', 'Aún no jugaste ninguna partida. ¡Retá a un contacto!');
     listEl.appendChild(empty);
@@ -101,6 +109,7 @@ function _fillRank(listEl) {
     var sc = document.createElement('span'); sc.className = 'game-rank-score';
     var txt = r.w + 'G · ' + r.l + 'P' + (r.d ? (' · ' + r.d + 'E') : '');
     if (_rankSel.game) txt = (_rankSel.mode === 'score' ? ('★ ' + r.best + '  ·  ' + txt) : (txt + '  ·  ★ ' + r.best));
+    if (solo) txt = '★ ' + r.best;
     sc.textContent = txt;
     row.appendChild(pos); row.appendChild(personAvatar(r.me ? (function() { try { return _myNexoId(); } catch (e) { return ''; } })() : r.nx, name, 36)); row.appendChild(nm); row.appendChild(sc);   // 3140: su círculo de color, como en Contactos
     listEl.appendChild(row);
@@ -114,19 +123,22 @@ function _openLeaderboard() {
   var title = document.createElement('div'); title.className = 'ttt-title'; title.textContent = t('game_ranking_title', '🏆 Ranking');
   head.appendChild(title);
   var listEl = document.createElement('div'); listEl.className = 'game-rank-list';
-  var games = [{ v: '', label: t('game_rank_all', 'Todos') }].concat(_catalog().filter(function(g) { return !g.solo; }).map(function(g) { return { v: g.id, label: g.emoji + ' ' + g.name }; }));
+  var games = [{ v: '', label: t('game_rank_all', 'Todos') }].concat(_catalog().map(function(g) { return { v: g.id, label: g.emoji + ' ' + g.name }; }));
   var segs = document.createElement('div'); segs.className = 'game-rank-segs';
   function redraw() {
     while (segs.firstChild) segs.removeChild(segs.firstChild);
     segs.appendChild(_seg('game-rank-games', games, _rankSel.game, function(v) {
       _rankSel.game = v; if (!v && _rankSel.mode === 'score') _rankSel.mode = 'wins'; redraw();
     }));
-    segs.appendChild(_seg('game-rank-modes', [{ v: 'wins', label: t('game_rank_by_wins', 'Por ganadas') }, { v: 'score', label: t('game_rank_by_score', 'Por puntaje') }], _rankSel.mode, function(v) {
+    if (_rankSel.game !== 'tetris') segs.appendChild(_seg('game-rank-modes', [{ v: 'wins', label: t('game_rank_by_wins', 'Por ganadas') }, { v: 'score', label: t('game_rank_by_score', 'Por puntaje') }], _rankSel.mode, function(v) {
       _rankSel.mode = v; if (v === 'score' && !_rankSel.game) _rankSel.game = games[1] ? games[1].v : ''; redraw();
     }));
     _fillRank(listEl);
   }
   redraw();
+  comparteRecord(); // D-14: el mío, a quien ya jugó conmigo; los suyos van llegando
+  var alLlegar = function() { if (!ov.isConnected) { window.removeEventListener('nexo:records', alLlegar); return; } _fillRank(listEl); };
+  window.addEventListener('nexo:records', alLlegar);
   var foot = document.createElement('div'); foot.className = 'ttt-foot';
   var close = document.createElement('button'); close.type = 'button'; close.className = 'ttt-close'; close.textContent = t('chat_close', 'Cerrar');
   close.addEventListener('click', function(e) { e.preventDefault(); e.stopPropagation(); _closeRank(); });

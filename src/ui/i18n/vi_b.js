@@ -887,6 +887,7 @@ export default {
   lat_on: "Roi: cảm nhận lại",
   evid_cmp: "Phải giống với khóa hiển thị trong ứng dụng.",
   prog_t: "Hẹn giờ gửi tin nhắn", // D-5: mensajes programados
+  prog_b: "Hẹn giờ",
   prog_1h: "Sau 1 giờ",
   prog_hoy: "hôm nay lúc {h}",
   prog_man: "ngày mai lúc {h}",

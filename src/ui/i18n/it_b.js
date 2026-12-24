@@ -887,6 +887,7 @@ export default {
   lat_on: "Frusta: sentirla di nuovo",
   evid_cmp: "Deve essere la stessa che si vede nell’app.",
   prog_t: "Programma messaggio", // D-5: mensajes programados
+  prog_b: "Programma",
   prog_1h: "Tra 1 ora",
   prog_hoy: "oggi alle {h}",
   prog_man: "domani alle {h}",

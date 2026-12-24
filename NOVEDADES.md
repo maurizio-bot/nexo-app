@@ -14,6 +14,42 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
+- Látigo: sacude la conversación del otro (se puede apagar en cada chat).
+- Carpetas para ordenar tus chats.
+- Récords en los juegos: las mejores marcas tuyas y de tus contactos.
+</es-419>
+<it-IT>
+- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
+- Frusta: scuote la conversazione dell'altro (si può disattivare in ogni chat).
+- Cartelle per ordinare le tue chat.
+- Record nei giochi: i migliori punteggi tuoi e dei tuoi contatti.
+</it-IT>
+<en-US>
+- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
+- Whip: shakes the other person's conversation (can be turned off in each chat).
+- Folders to organize your chats.
+- Game records: your best scores and your contacts'.
+</en-US>
+<pt-BR>
+- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
+- Chicote: sacode a conversa da outra pessoa (dá para desligar em cada conversa).
+- Pastas para organizar suas conversas.
+- Recordes nos jogos: suas melhores marcas e as dos seus contatos.
+</pt-BR>
+<fr-FR>
+- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
+- Fouet : secoue la conversation de l'autre (désactivable dans chaque discussion).
+- Dossiers pour ranger vos discussions.
+- Records des jeux : vos meilleurs scores et ceux de vos contacts.
+</fr-FR>
+<!-- /APK -->
+
+## Historial
+
+### APK de junta-s11 (D-1 y D-2; 24-12-2026)
+
+<es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
 - Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
 </es-419>
@@ -33,9 +69,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
 - Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
 </fr-FR>
-<!-- /APK -->
-
-## Historial
 
 ### APK de junta-c1 (F-105 y D-4, rev/8e7a531; 24-12-2026)
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.

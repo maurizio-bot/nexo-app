@@ -887,6 +887,7 @@ export default {
   lat_on: "채찍: 다시 느끼기",
   evid_cmp: "앱에 표시된 것과 같아야 합니다.",
   prog_t: "메시지 예약", // D-5: mensajes programados
+  prog_b: "예약",
   prog_1h: "1시간 후",
   prog_hoy: "오늘 {h}",
   prog_man: "내일 {h}",

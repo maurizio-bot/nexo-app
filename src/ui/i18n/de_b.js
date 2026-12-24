@@ -887,6 +887,7 @@ export default {
   lat_on: "Peitsche: wieder spüren",
   evid_cmp: "Er muss mit dem in der App angezeigten übereinstimmen.",
   prog_t: "Nachricht planen", // D-5: mensajes programados
+  prog_b: "Planen",
   prog_1h: "In 1 Stunde",
   prog_hoy: "heute um {h}",
   prog_man: "morgen um {h}",

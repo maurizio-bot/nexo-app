@@ -887,6 +887,7 @@ export default {
   lat_on: "Latigo: damhin ulit",
   evid_cmp: "Dapat ay pareho ito sa nakikita sa app.",
   prog_t: "Iiskedyul ang mensahe", // D-5: mensajes programados
+  prog_b: "Iiskedyul",
   prog_1h: "Sa loob ng 1 oras",
   prog_hoy: "ngayon nang {h}",
   prog_man: "bukas nang {h}",

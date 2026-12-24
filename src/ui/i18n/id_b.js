@@ -887,6 +887,7 @@ export default {
   lat_on: "Cambuk: rasakan lagi",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   prog_t: "Jadwalkan pesan", // D-5: mensajes programados
+  prog_b: "Jadwalkan",
   prog_1h: "Dalam 1 jam",
   prog_hoy: "hari ini pukul {h}",
   prog_man: "besok pukul {h}",
