@@ -104,6 +104,7 @@ export function recordPeer(nx, r) {
   var ch = false; Object.keys(r).forEach(function (k) { var v = _sc(r[k]), g = v > 0 ? _entry(nx, k) : null; if (g && v > (g.r | 0)) { g.r = v; ch = true; } });
   if (ch) _save();
 }
+export function jugamos(nx) { var v = _stats[_normId(nx)] || {}; return Object.keys(v).some(function (g) { return (v[g].w | 0) + (v[g].l | 0) + (v[g].d | 0) > 0; }); }
 export function recSentOf(nx) { var g = (_stats[_normId(nx)] || {}).rec; return (g && g.e) || null; }
 export function noteRecSent(nx, o) { var g = _ok ? _entry(nx, 'rec') : null; if (g) { g.e = { r: o.r, d: o.d }; _save(); } }
 // D-21: reto de hoy: el mejor puntaje de cada contacto en UN día (dia = AAAAMMDD) y el mío que ya le mandé; otro día empieza de cero

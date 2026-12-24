@@ -88,7 +88,7 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
 
   A.win.__nexoOpenGamePicker(idB); await sleep(200);
   const b4 = Array.from(A.win.document.querySelectorAll('#game-picker-overlay .game-pick-item')); r.J1 = b4.map((b) => [(b.querySelector('.game-pick-emoji') || {}).textContent, (b.querySelector('.game-pick-name') || {}).textContent, ((b.querySelector('.game-pick-score') || {}).textContent) || ''].join('|'));
-  r.J1_ok = b4.length === 7 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Ranking\|/.test(r.J1[6]);
+  r.J1_ok = b4.length === 7 && r.J1.every((x) => /^\S+\|[^|]+\|/.test(x)) && r.J1.some((x) => /Tetris\|★ 1500$/.test(x)) && /^🏆\|Clasificación\|/.test(r.J1[6]);
 
   click(A.win, A.win.document.querySelector('.game-rank-open')); await sleep(200);
   const txt = () => Array.from(A.win.document.querySelectorAll('#game-rank-overlay .game-rank-row')).map((e) => e.querySelector('.game-rank-name').textContent + ' ' + e.querySelector('.game-rank-score').textContent);

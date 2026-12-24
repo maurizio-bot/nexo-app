@@ -106,6 +106,7 @@ const aviso = (p) => (($(p, '#perm-error-toast') || {}).textContent) || '';
   await aLas(A, Date.now() + 4000);
   r.P3_ahora_s = await waitFor(() => has(B, idA, 'dos [P3]'), 15000); r.P3_movido_s = await waitFor(() => has(B, idA, 'tres [P3]'), 20000);
   r.P3_borrado = await cuantos(B, idA, 'uno [P3]');
+  await waitFor(() => barra(A) === null, 5000); // la barra se quita DESPUÉS de mandar (await en _saca, programados.js): B puede tenerlo ya y A aún no haberla quitado (roja 24-12 con 3 a la vez)
   r.P3_ok = /^⏰3 mensajes/.test(r.P3_barra || '') && r.P3_ahora_s !== null && r.P3_movido_s !== null && r.P3_borrado === 0 && barra(A) === null;
 
   // ---------- P7: en un grupo ----------

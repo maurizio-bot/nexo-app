@@ -64,7 +64,7 @@ const msgNotifs = (n, chat, n0) => n.notifLog.slice(n0).filter((x) => x.chatId =
 
 const LAT = (n) => JSON.stringify({ type: 'nexo_txt', t: '🐙 ¡Latigazo!' + (n || ''), lat: 1 });
 const sacudidas = (n) => logs.filter((l) => l.indexOf('[' + n + '] log: [LATIGO]') >= 0).length;
-const boton = (p) => click(p.win, $(p, '.attach-menu-item[data-type="latigo"]'));
+const boton = (p) => { const b = $(p, '#latigo-btn'); if (b && !b.hidden) click(p.win, b); };
 const aviso = (p) => (($(p, '#perm-error-toast') || {}).textContent) || '';
 const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/.test(String(m.content))).length;
 
@@ -86,10 +86,13 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   const reloj = (ms) => [A, B].forEach((p) => { const D = p.win.Date; const n = D.now.bind(D); D.now = () => n() + ms; });
 
   // ---------- L1 ----------
-  boton(A); r.L1_llega_s = await waitFor(async () => (await cuantos(B, idA)) === 1, 20000);
+  boton(A); // el tentáculo sale en los dos; en quien lo recibe suena al tronar (0,40 s), no al salir, y se quita solo
+  { let v = null; for (let k = 0; k < 1000 && v === null; k++) { if ($(B, '#nx-tentaculo')) v = B.win.__sones; else await sleep(20); } r.L7_suena_antes = v; r.L7_en_quien_lo_da = !!$(A, '#nx-tentaculo'); }
+  r.L1_llega_s = await waitFor(async () => (await cuantos(B, idA)) === 1, 20000);
   await waitFor(() => vibra >= 2, 3000); const m1 = (await msgsOf(B, idA)).find((m) => /"lat":1/.test(m.content));
+  r.L7_truena = B.win.__sones; await sleep(1100); r.L7_se_quita = !$(B, '#nx-tentaculo') && !$(A, '#nx-tentaculo');
   r.L1_viaja = m1 && JSON.parse(m1.content); r.L1 = [sacudidas('B'), B.win.__sones, vibra, sacudidas('A')];
-  r.L1_clase = !!$(B, '#messages-container.nx-latigo') || r.L1[0] === 1;
+  r.L1_clase = r.L1[0] === 1;
   r.L1_burbuja = Array.from(B.win.document.querySelectorAll('.message .msg-content')).some((e) => e.textContent === '🐙 ¡Latigazo!');
   r.L1_ok = r.L1_llega_s !== null && !!r.L1_viaja && r.L1_viaja.type === 'nexo_txt' && r.L1.join() === '1,1,2,0' && r.L1_clase && r.L1_burbuja;
 
@@ -120,6 +123,14 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   await closeChat(B); await openChat(B, idA); await sleep(300); r.L5_otra_vez = sacudidas('B') - s0;
   r.L5_ok = r.L5_avisa_s !== null && r.L5_cerrado === 0 && r.L5_al_abrir === 1 && r.L5_otra_vez === 1;
 
+  // ---------- L7: el botón en la barra y el tentáculo ----------
+  await closeChat(A); await openChat(A, idB); const visto = () => { const b = $(A, '#latigo-btn'); return !!b && !b.hidden; };
+  r.L7_en_barra = visto() && !!$(A, '.input-wrapper > #latigo-btn') && !$(A, '.attach-menu-item[data-type="latigo"]');
+  const css = fs.readFileSync(path.join(buildDir, 'src/styles/chat_tools.css'), 'utf8'); r.L7_se_va_al_escribir = /#message-input:not\(:placeholder-shown\) ~ #latigo-btn \{ display: none; \}/.test(css);
+  const bar = A.win.document.createElement('div'); bar.id = 'reply-bar'; A.win.document.body.appendChild(bar); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_respondiendo = visto(); bar.remove(); A.win.dispatchEvent(new A.win.CustomEvent('nexo:barra')); await sleep(50); r.L7_vuelve = visto();
+  await closeChat(A); await openChat(A, idA); r.L7_notas = visto(); await closeChat(A); const gid = A.win.bleInterface.groups.create('G', [idB]).id; A.win.NEXO_openGroupChat(gid); await sleep(500); r.L7_grupo = visto(); await closeChat(A); await openChat(A, idB);
+  r.L7_ok = r.L7_en_barra && r.L7_se_va_al_escribir && !r.L7_respondiendo && r.L7_vuelve && !r.L7_notas && !r.L7_grupo && r.L7_suena_antes === 0 && r.L7_truena === 1 && r.L7_se_quita;
+
   const { importSrc } = require('./srcmod'); r.L6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
@@ -127,5 +138,5 @@ const cuantos = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"lat":1/
   }
   r.L6_ok = !r.L6_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, 3, 4, 5, 6].every((n) => r['L' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, 3, 4, 5, 6, 7].every((n) => r['L' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('LATIGO ' + JSON.stringify({ prueba: 'latigo', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_latigo.txt'), logs.join('\n')); process.exit(1); });

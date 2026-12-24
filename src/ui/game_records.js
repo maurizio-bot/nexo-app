@@ -3,16 +3,16 @@
  * jugado conmigo), cada juego con su tabla: no se suman ni se mezclan. Cada teléfono manda los suyos en UNA acción oculta cifrada, sin aviso ni
  * «no leído»: { r: { juego: puntaje, … }, d: [AAAAMMDD, puntaje del reto de ese día] }. Nunca a bloqueados ni a quien no es contacto.
  * Freno: sale solo si algo subió, de uno en uno (uno cada 4 s, primero con quien hablé hace menos) y como mucho una vez cada 10 min por
- * contacto, con lo último; el que aún no se entregó se cambia por el nuevo. Lo que dice el otro es suyo; una versión vieja ignora la acción.
+ * contacto (cada minuto con quien ya jugué: compite conmigo), con lo último; el que aún no se entregó se cambia por el nuevo. Lo que dice el otro es suyo; una versión vieja ignora la acción.
  */
 import { loadScores, loadDia, ultimoDia, openTetrisDia } from './tetris.js';
 import { _sendTextTo } from './send.js';
 import { _normId } from './ble_helpers.js';
 import { isBlocked } from './bloqueo.js';
 import { vaultFindContactByNexoId, vaultLoadContacts, vaultDeleteMessage } from '../vault/vault_manager.js';
-import { gameStatsReady, misMejores, recordPeer, recordDia, recSentOf, noteRecSent, tabla, diaBoard } from './game_stats.js';
+import { gameStatsReady, misMejores, recordPeer, recordDia, recSentOf, noteRecSent, jugamos, tabla, diaBoard } from './game_stats.js';
 
-var NX_RE = /^nx[0-9a-z]{8}$/, TOPE = 10000000, ENTRE_MS = 4000, CADA_MS = 10 * 60000, DIA_MS = 86400000;
+var NX_RE = /^nx[0-9a-z]{8}$/, TOPE = 10000000, ENTRE_MS = 4000, CADA_MS = 10 * 60000, CADA_RIVAL_MS = 60000, DIA_MS = 86400000;
 var JUEGOS = ['tetris', 'tetvs', 'c4', 'tenis', 'lab'];
 var _cola = [], _reloj = null, _ult = {}, _ids = {};
 
@@ -36,7 +36,7 @@ function _anota(l) {
 function _anda(ms) { if (!_reloj && _cola.length) _reloj = setTimeout(_paso, ms); }
 function _paso() {
   _reloj = null;
-  var n = Date.now(), espera = function(nx) { return Math.max(0, Math.min(CADA_MS, CADA_MS - (n - (_ult[nx] || 0)))); };
+  var n = Date.now(), espera = function(nx) { var c = jugamos(nx) ? CADA_RIVAL_MS : CADA_MS; return Math.max(0, Math.min(c, c - (n - (_ult[nx] || 0)))); };
   var i = _cola.findIndex(function(nx) { return !_ult[nx] || espera(nx) === 0; });
   if (i < 0) { _anda(Math.min.apply(null, _cola.map(espera))); return; }
   var nx = _cola.splice(i, 1)[0], o = _mias();

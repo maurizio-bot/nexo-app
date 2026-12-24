@@ -89,7 +89,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   const piezas = (p) => { const l = []; for (let i = 0; i < 6; i++) { p.win.__nexoTetrisPlay('H'); p.win.__nexoTetrisPlay('D'); } l.push(p.win.__nexoTetrisOpenState().grid.map((x) => (Array.isArray(x) ? x.map((c) => c || '.').join('') : x)).join('|')); return l.join(); };
   r.R1_abre = (await elige(A, idB, 'Reto de hoy')) && (await elige(B, idA, 'Reto de hoy')); r.R1_titulo = ($(A, '#tetris-overlay .tetris-title') || {}).textContent;
   r.R1_iguales = piezas(A) === piezas(B); A.win.__nexoTetrisOpenAdd(5000); const pts = A.win.__nexoTetrisOpenState().score; A.win.__nexoCloseTetris(); B.win.__nexoCloseTetris();
-  r.R1_llega_s = await waitFor(() => ((B.win.__nexoGameStatsRaw()[idA] || {}).dia || {}).ob === pts, 20000); r.R1_rank = await rank(B, 'dia');
+  r.R1_llega_s = await waitFor(() => ((B.win.__nexoGameStatsRaw()[idA] || {}).dia || {}).ob === pts, 90000); /* un rival recibe como mucho una vez por minuto */ r.R1_rank = await rank(B, 'dia');
   r.R1_aparte = !A.win.__nexoTetrisSaved() && !(JSON.parse(A.win.localStorage.getItem('nexo_tetris_scores_v1') || '[]')).length;
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify({ type: 'nexo_act', act: 'rec', r: {}, d: [20200101, 99999] }), senderNexoId: idB, deviceUUID: idB, messageId: 'msg' + Date.now() + 'dia', timestamp: Date.now() } })); await sleep(400);
   r.R1_vieja = (await rank(A, 'dia')).filter((x) => /99999/.test(x)).length;
@@ -130,6 +130,7 @@ const inyecta = (p, de, x) => p.win.dispatchEvent(new p.win.CustomEvent('nexo:bl
   inyecta(B, idA, { g: 'tenis', gid: 'dvieja0001', n: 1, e: 'inv', t: Date.now() - 3600000 }); inyecta(B, idA, { g: 'tenis', gid: '__proto__', n: 1, e: 'inv', t: Date.now() });
   inyecta(B, idA, { g: 'tenis', gid: 'dsininvita1', n: 1, e: 'gol', x: 1, z: 1, d: 900 }); inyecta(B, X, { g: 'tenis', gid: 'ddeotro0001', n: 1, e: 'inv', t: Date.now() }); await sleep(500);
   r.R4_nada = ult().gid === g0 && !B.win.__nexoDuelo(X) && !$(B, '#duelo-overlay');
+  A.win.__nexoDueloPartidas.dbuena00001 = { opp: idB, J: null, fase: 'fin', cola: {}, vistos: {} }; // A de verdad no sabe de esta partida y contestaría «no»: que calle
   inyecta(B, idA, { g: 'tenis', gid: 'dbuena00001', n: 1, e: 'inv', t: Date.now() }); await sleep(400); click2(B, '#duelo-overlay .tetris-again'); const gx = ult(); r.R4_entra = gx.gid === 'dbuena00001' && gx.fase === 'juego';
   inyecta(B, X, { g: 'tenis', gid: 'dbuena00001', n: 2, e: 'gol', x: 500, z: 500, d: 900 }); inyecta(B, idA, { g: 'tenis', gid: 'dbuena00001', n: 1.5, e: 'gol', x: 500, z: 500, d: 900 }); await sleep(200); r.R4_ajeno = gx.entra === 1 && !gx.st.p;
   inyecta(B, idA, { g: 'tenis', gid: 'dbuena00001', n: 2, e: 'gol', x: '<b>', z: 1e9, d: 1 }); await sleep(200); r.R4_raro = !gx.st.p;
