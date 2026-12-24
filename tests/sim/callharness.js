@@ -90,6 +90,7 @@ async function callHarness({ buildDir, names, shots }) {
       forwarded.add(event);
       native.plugin().addListener(event, (data) => { page.evaluate(([e, d]) => window.__nexoEmit(e, d), [event, data]).catch(() => {}); });
     });
+    await page.addInitScript(require('./capas_guard').NAVIDAD_VISTA); // el saludo de Navidad, ya visto
     await page.addInitScript((methods) => {
       window.CapacitorCustomPlatform = { name: 'android' };
       window.NEXO_FORCE_LANG = 'es';

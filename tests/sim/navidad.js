@@ -37,6 +37,12 @@ const { importSrc } = require('./srcmod');
   pan.className = ''; pan.id = 'estados-screen'; pan.className = 'nx-est-scr nx-est-vis';
   ok('N3_estados_abierto', M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
   if (caja()) { caja().remove(); } localStorage.clear(); pan.className = 'nx-est-scr';
+  // N3 (24-12-2026, rojo de rev/58ae51e): con una llamada en curso, aunque esté minimizada en la barra o en la miniatura, la tapaba entera
+  for (const [k, bi] of [['llamada', { calls: { call: { state: 'active' } } }], ['segunda', { calls: {}, calls2: { call: { state: 'active' } } }], ['grupo', { calls: {}, gcall: { gc: { state: 'active' } } }]]) {
+    window.bleInterface = bi; ok('N3_en_' + k, M.navidadIntentar(d(2026, 12, 24)) === false && !caja());
+    if (caja()) caja().remove(); localStorage.clear();
+  }
+  window.bleInterface = { calls: { call: null }, calls2: { call: null }, gcall: { gc: null } }; // ya sin llamada: sale (N2)
   ok('N2_fuera_de_fecha', M.navidadIntentar(d(2026, 12, 23)) === false && !caja());
   ok('N2_sale', M.navidadIntentar(d(2026, 12, 24)) === true && !!caja());
   ok('N2_pulpito_gorro', !!caja() && !!caja().querySelector('.nx-pulpo-svg .nx-gorro') && caja().getAttribute('aria-modal') === 'true');
