@@ -1,18 +1,18 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ah, 24-12 11:27 UTC, en marcha) · la sucesora la abre coordinación (linaje 8 de 8)
-- 1.º claude/junta-s = SEG-R 5 + F-149 (con lo de rev/3c76c08, ya publicada). En verde por su nombre: binary y borradocerca 3 de 3. Corriendo: nombresellado, opcionesfoto, selloaviso, cerradadequien, adjuntodentro; luego `--cambio` y subir. No está subida
-- 2.º claude/junta-s2 = SEG-S + SEG-A 1b + F-152 (3 tareas, tope). NADA corrido ni compilado, rojas incluidas. Correr: identificamenos.js (la corre coordinación en claude/f152-etiquetas), nombresweb.js, bandejabt.js, repartoauth.js, las tres de Tor; Kotlin: NetBgMarcaTest, NetBgLotesTest, NombresWebTest, GwServeTest, OutboxBleTest, NetBgSavedTest, SinAppCoreTest. Falta NOVEDADES
-- Rojas previas: F-152, pruebas de claude/f152-etiquetas con src y plugins de 276a5b733; SEG-A 1b, el commit «prueba roja (por correr)»; SEG-S, 7e9466022
-- F-152 leída en frío y atendida (4 hallazgos). NetBg.kt está en 1000 líneas, el tope
-- SEG-A etapa 2: NO activar (nexo-private diagnosticos/SEG-A_fuera_de_tabla_24-12.md)
-- SEG-PQ1: diseño leído en frío una vez (nexo-private seguridad/SEG-PQ1…); el punto 5 cambió y pide otra lectura antes de programar
-- B es F62-24dic (session_011rdCWUo9TRhMoe1xpPXoE6), detrás con claude/junta-b2; sabe qué archivos toco
+## S = A en TANDAS (S-24dic-ah, 24-12 11:55 UTC, tope de contexto) · sucesora: S-24dic-ai (session_011rdCWW8XoYneFm7JZrqQ76), ya abierta; S-24dic-ah se archiva
+- APK 3783 publicada y verde, con la avería del pulpo (viene de la 3781)
+- 1.º EN CI: rev/3738186 = F-154, el arreglo del pulpo, solo (claude/f153-cerrojos, run 51579262780). Antes de subir, verdes: su prueba (roja en dc3f4c6de), todo tests/kotlin 1061 de 1061, compilado de Android y --cambio (67); B, sin objeción. Verde → `subir.js publicar 3738186`, cuando coordinación diga. La vigila y la publica coordinación; hasta entonces no se sube otra rev/*
+- 2.º claude/junta-s @ b2ae01493 = SEG-R 5 + F-149. Sus 9 pruebas por nombre, verdes; `--cambio` CORTADO a mitad por lo del pulpo: repetirlo entero. Juntar antes NEXOCHAT con F-154 (choca NOVEDADES)
+- 3.º claude/junta-s2 = SEG-S + SEG-A 1b + F-152 (3, tope). Solo corrido identificamenos.js (roja sin el arreglo, verde en 516b7d07d, por coordinación); lo demás, sin correr, y el Kotlin sin compilar. La lista, en la fila de F-152 (COLA_F); de SEG-S y SEG-A 1b: bandejabt.js, nombresweb.js, GwServeTest, OutboxBleTest, NetBgSavedTest, SinAppCoreTest, NombresWebTest. Falta NOVEDADES
+- 4.º F-155 (COLA_F): segunda parte del pulpo, con plan y dos hallazgos de B; rama claude/f155-principal vacía. Falta decidir su prueba
+- SEG-A etapa 2: NO activar (nexo-private diagnosticos/SEG-A_fuera_de_tabla_24-12.md). SEG-PQ1: diseño en nexo-private seguridad/; pide otra lectura en frío del punto 5
+- B es F62-24dic (session_011rdCWUo9TRhMoe1xpPXoE6): claude/junta-b3, claude/f154-pulpo (F-156, red de seguridad del arranque) y F-88, que va encima de F-152
 
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
 - YA VISTO: F-113 roja antes; con el arreglo, bien (R1, R3 y R4) y solo falló un recuento de leidorepite.js, corregido SIN repetir; nombresweb, leidoaviso, readtoggle y ackforge verdes. F-31b (2) passtope_unit.js roja antes y verde; radiollamada verde. F-145: traficoreles.js roja con cifrado lento y verde con CIFRA_LENTA=5
 - FALTA, por orden: leidorepite.js ×2, passfar.js; big.js (roja: src de NEXOCHAT con big.js y ci.js de la junta, `--sinacuse`), wdcodigos, wdesperawifi, wdmontaje, grupoesperawifi, wifitarjeta; traficoreles ×2, relenuncaabre con CIFRA_LENTA=5 y sin ella (no salió roja con lo de antes: ahí el fallo no está demostrado). F-31b (3), en Kotlin, va solo por lectura
-- EN LA MÁQUINA DE COORDINACIÓN (pregúntale): F-147 (guiaidioma, i18n, i18n_audit, welcome), F-19 (imagencamino.js roja con el src de antes; llamadacamino, callp2p, llamadamini, callmedia, calls), F-115 (releprop ×2), jumpgrande y multitudjs (roja y verde con MULTI_ANTES=0). Lo que no esté verde se saca del paquete
+- EN LA MÁQUINA DE COORDINACIÓN (24-12 11:53 UTC). VERDES, no repetir: F-147 (be5a25f), F-19 con su roja, F-115 (releprop ×2, bd460fe), jumpgrande y multitudjs (0ce2e80), identificamenos (F-152). Corriendo: F-88 (claude/f88-b), F-LPVIDA y F-151 (claude/f151-media)
 - F-151, claude/f5-adjunto: estadovideo.js verde y luego ROJA dos veces: mi causa no basta. Coordinación pasa el JSON
 - F-88 APROBADA por el dueño: claude/f88-wifi-estable @ 9642984, escrita SIN compilar ni correr (NetDatosTest e1–e10, wifiestable_unit, redcambio; roja: quitar `espera(vieja)` en NetDatos.red). FALTA PROGRAMAR el punto 3: al cambiar, abrir los relés nuevos antes de soltar los viejos (net_relays.js _applyNetChange; NetBg.reabre)
 - F-147: faltan capturas de la guía para coordinación. F-107 y F-126: conclusión en su fila

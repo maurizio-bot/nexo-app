@@ -71,7 +71,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
     let o = null; try { o = JSON.parse(json); } catch (e) {}
     const mio = o && (o.type === 'chat' || ((o.t === 'c' || o.t === 'f') && o.i === 0));
     if (mio) vistos.push(o.msgId || o.m);
-    if (mio && cambia) { const c = cambia(o); if (c !== false) { tocados++; json = JSON.stringify(o); } }
+    if (mio && cambia) { const c = cambia(o); if (c !== false) { tocados++; if (o.kc) o.kc = require('./trozos_salida').sumaCab(o); json = JSON.stringify(o); } }
     return recibe(de, json);
   };
   const avisos = (id) => nB.notifLog.filter((n) => n.msgId === id && !n.update), llamadas = (id) => nB.notifLog.filter((n) => n.call && n.offer === id);

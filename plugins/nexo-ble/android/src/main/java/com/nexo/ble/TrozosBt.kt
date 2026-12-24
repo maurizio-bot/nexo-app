@@ -54,6 +54,21 @@ class TrozosBt(
             val s = StringBuilder().append(o.optString("m")).append('|').append(o.optInt("i")).append('|').append(o.optInt("n")).append('|')
                 .append(o.optString("d")).append('|').append(o.optString("th")).append('|').append(o.optString("fn"))
             if (o.optInt("ro") != 0) s.append('|').append(o.optInt("ro")).append('|').append(o.optString("ra"))
+            return fnv(s)
+        }
+        private val KC_NO = setOf("k", "kc", "i", "n", "d", "a", "hp", "ro", "ra")
+        /** La del resto de la cabecera del primer trozo (_headCheck de ble_ack_shared.js). */
+        fun sumaCab(o: JSONObject): String = fnv(o.keys().asSequence().filter { it !in KC_NO }.toList().sorted().joinToString("|") { k ->
+            k + "=" + when (val v = o.opt(k)) {
+                is String -> "s${v.length}:$v"
+                is Boolean -> "v$v"
+                is Number -> { val x = v.toDouble(); if (x == Math.rint(x) && Math.abs(x) <= 9007199254740991.0) "v${x.toLong()}" else "o" }
+                else -> "o"
+            }
+        })
+        /** ¿Llegó dañado este trozo? (_chunkBad) */
+        fun malo(o: JSONObject): Boolean = (o.has("k") && o.optString("k") != suma(o)) || (o.optInt("i", -1) == 0 && o.has("kc") && o.optString("kc") != sumaCab(o))
+        private fun fnv(s: CharSequence): String {
             var h = 0x811c9dc5L
             for (c in s) h = ((h xor c.code.toLong()) * 0x01000193L) and 0xffffffffL
             return h.toString(36)
@@ -118,7 +133,7 @@ class TrozosBt(
         abiertos.values.filter { now() - it.oido > OLVIDA_MS }.forEach { val k = clave(it.info.from, it.m); abiertos.remove(k); mirados.remove(k + "|" + it.a + "|" + it.n) }
         if (i == 0) {
             if (info == null || !sello || info.from.isEmpty() || info.msgId != m || o.optString("tp") == "fenix") { noCupo(link, m); return false }
-            if (o.has("k") && o.optString("k") != suma(o)) { nack(link, m, "0"); return true }
+            if (malo(o)) { nack(link, m, "0"); return true }
             val de = clave(info.from, m)
             hechos[de]?.let { final(link, m, it.n, info); return true }
             if ((sellado && o.optString("s3").isEmpty()) || malos[de]?.let { it.first >= MAX_MALOS && now() - it.second < MALOS_MS } == true) { noCupo(link, m); return false }
@@ -149,7 +164,7 @@ class TrozosBt(
             return true
         }
         e.oido = now()
-        if (o.has("k") && o.optString("k") != suma(o)) { nack(link, m, "$i"); return true }
+        if (malo(o)) { nack(link, m, "$i"); return true }
         if (!e.tiene(i)) {
             // más grande de lo que se le guardó sitio: se vuelve a mirar si cabe (y se deja margen, para no mirarlo en cada trozo)
             val pesa = d.length + CABECERA
