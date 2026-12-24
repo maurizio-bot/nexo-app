@@ -16,22 +16,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
 - Si esa conexión se corta un momento, vuelve enseguida.
+- El icono lleva gorro por Navidad.
 </es-419>
 <it-IT>
 - Senza internet e senza contatti vicini, il tuo messaggio può uscire dall'internet di un altro Nexbeat vicino anche se non lo conosci, e da lì ti arriva la risposta. Non vede chi sei né cosa scrivi. Per ora solo testi.
 - Se quella connessione cade un momento, torna subito.
+- L'icona porta il cappello di Natale.
 </it-IT>
 <en-US>
 - With no internet and no contacts nearby, your message can go out over the internet of another nearby Nexbeat you don't know, and the reply comes back the same way. It can't see who you are or what you write. Text only for now.
 - If that connection drops for a moment, it comes right back.
+- The icon wears a Christmas hat.
 </en-US>
 <pt-BR>
 - Sem internet e sem contatos por perto, sua mensagem pode sair pela internet de outro Nexbeat próximo, mesmo que você não o conheça, e a resposta volta por ali. Ele não vê quem você é nem o que escreve. Por enquanto, só textos.
 - Se essa conexão cair por um momento, volta logo.
+- O ícone usa gorro de Natal.
 </pt-BR>
 <fr-FR>
 - Sans internet ni contact à proximité, ton message peut passer par l'internet d'un autre Nexbeat proche, même inconnu, et la réponse revient par là. Il ne voit ni qui tu es ni ce que tu écris. Textes seulement pour l'instant.
 - Si cette connexion se coupe un instant, elle revient vite.
+- L'icône porte un bonnet de Noël.
 </fr-FR>
 <!-- /APK -->
 
