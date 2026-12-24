@@ -19,6 +19,8 @@ var ID_RE = /^(nx|gr)[0-9a-z]{8}$/;
 var SWIPE_MIN = 0.35, SWIPE_EDGE = 24, SWIPE_SLOP = 10, UNDO_MS = 4500;
 var _arch = {};     // id → { at, m } (m: el silencio lo puso el archivado)
 var _hid = {};      // id → hora en que se quitó de la lista
+var _notas = null;  // D-2: { nx, hay } ¿hay notas para mí? (notas.js: así no lee su historial en cada arranque)
+var _leida = false, _alLeer = [];
 var _view = false;  // true = la lista muestra solo los archivados
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
@@ -29,10 +31,16 @@ var _guard = storeGuard(LISTVIEW_FILE, function() { _save(); }); // S-28: sin po
 function _save() {
   var p = _plugin();
   if (p && typeof p.saveToFile === 'function' && !_guard.hold()) {
-    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
+    try { Promise.resolve(p.saveToFile({ filename: LISTVIEW_FILE, content: JSON.stringify({ archived: _arch, hidden: _hid, notas: _notas || undefined, savedAt: Date.now() }) })).catch(function() {}); } catch (e) {}
   }
 }
 function _changed() { try { window.dispatchEvent(new CustomEvent('nexo:listview')); } catch (e) {} _redraw(); }
+
+export function notasMarca() { return _notas; }
+export function ponNotasMarca(nx, hay) { if (_notas && _notas.nx === nx && _notas.hay === hay) return; _notas = { nx: nx, hay: hay }; _save(); }
+/** fn cuando este archivo ya se leyó (o no hay de dónde). */
+export function alLeerLista(fn) { if (_leida) fn(); else _alLeer.push(fn); }
+function _yaLeida() { _leida = true; _alLeer.splice(0).forEach(function(f) { try { f(); } catch (e) {} }); }
 
 export function isArchived(id) { return !!_arch[_n(id)]; }
 export function archivedView() { return _view; }
@@ -98,16 +106,17 @@ export function archivedUnread(rows, idOf) {
 
 export function loadListView() {
   var p = _plugin();
-  if (!p || typeof p.loadFromFile !== 'function') return Promise.resolve();
+  if (!p || typeof p.loadFromFile !== 'function') { _yaLeida(); return Promise.resolve(); }
   try {
     return _guard.load(p, function(d) {
       if (d) {
         try {
+          if (!_notas && d.notas && typeof d.notas.nx === 'string') _notas = { nx: _n(d.notas.nx), hay: d.notas.hay === 0 ? 0 : 1 };
           if (d && d.archived && typeof d.archived === 'object') Object.keys(d.archived).forEach(function(k) { var v = d.archived[k]; if (ID_RE.test(_n(k)) && v && typeof v === 'object') _arch[_n(k)] = { at: Number(v.at) || 0, m: !!v.m || !!(_arch[_n(k)] && _arch[_n(k)].m) }; });
           if (d && d.hidden && typeof d.hidden === 'object') Object.keys(d.hidden).forEach(function(k) { var v = Number(d.hidden[k]); if (ID_RE.test(_n(k)) && !_hid[_n(k)] && isFinite(v) && v > 0) _hid[_n(k)] = v; });
         } catch (e) {}
       }
-      _changed();
+      _yaLeida(); _changed();
     });
   } catch (e) { return Promise.resolve(); }
 }
