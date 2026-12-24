@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
-- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
-- La primera vez que abres un chat, el consejo ya no tapa el aviso de cifrado, y se quita al volver a la lista.
+- La guía de bienvenida cabe entera en la pantalla en los 18 idiomas, sin deslizar.
+- El diagnóstico dice si vas por 2G, 3G, 4G o 5G y de qué gama es tu teléfono.
 </es-419>
 <it-IT>
-- Nelle chiamate di gruppo, avvicinando il telefono all'orecchio l'audio passa all'auricolare.
-- Se elimini un messaggio scritto appena aperta l'app prima che parta, non viene più inviato.
-- La prima volta che apri una chat, il consiglio non copre più l'avviso di cifratura e sparisce quando torni all'elenco.
+- La guida di benvenuto sta tutta nello schermo nelle 18 lingue, senza scorrere.
+- La diagnostica dice se usi 2G, 3G, 4G o 5G e di che fascia è il telefono.
 </it-IT>
 <en-US>
-- In group calls, holding the phone to your ear moves the sound to the earpiece.
-- If you delete a message written right after opening the app before it leaves, it is no longer sent.
-- The first time you open a chat, the tip no longer covers the encryption notice, and it goes away when you return to the list.
+- The welcome guide fits on the screen in all 18 languages, with no scrolling.
+- Diagnostics now show whether you are on 2G, 3G, 4G or 5G and your phone's class.
 </en-US>
 <pt-BR>
-- Nas chamadas em grupo, ao aproximar o celular do ouvido o som passa para o alto-falante de ouvido.
-- Se você apagar uma mensagem escrita logo ao abrir o app antes de ela sair, ela não é mais enviada.
-- Na primeira vez que você abre uma conversa, a dica não cobre mais o aviso de criptografia e some ao voltar para a lista.
+- O guia de boas-vindas cabe inteiro na tela nos 18 idiomas, sem deslizar.
+- O diagnóstico diz se você está em 2G, 3G, 4G ou 5G e a categoria do seu celular.
 </pt-BR>
 <fr-FR>
-- Dans les appels de groupe, quand vous approchez le téléphone de l'oreille, le son passe dans l'écouteur.
-- Si vous supprimez un message écrit dès l'ouverture de l'app avant son départ, il n'est plus envoyé.
-- La première fois que vous ouvrez une discussion, l'astuce ne cache plus l'avis de chiffrement et disparaît au retour à la liste.
+- Le guide de bienvenue tient entièrement à l'écran dans les 18 langues, sans défiler.
+- Le diagnostic indique si vous êtes en 2G, 3G, 4G ou 5G et la gamme du téléphone.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de junta-b8 (F-127, F-92, F-27 y F-ROTID3; 24-12-2026)
+- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
+- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
+- La primera vez que abres un chat, el consejo ya no tapa el aviso de cifrado, y se quita al volver a la lista.
 
 ### APK de rev/86a589c (F-ROTID2, F-84c, F-84d, F-7c y F-1; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
