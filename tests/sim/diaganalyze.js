@@ -45,7 +45,7 @@ const nosvc = Array.from({ length: 9 }, (_, i) => '14:00:' + String(10 + i).padS
 const fc = path.join(dir, 'c.txt'), fd = path.join(dir, 'e.txt');
 fs.writeFileSync(fc, mk(Array.from({ length: 3 }, (_, i) => '18:53:0' + i + '.000 [BLEInterface] openChat: forcing connectToDevice for 53a2dd6c656c')
   .concat(nosvc, ['14:00:20.000 W [BLEInterface] nx0g6ef54e sin servicio GATT 4 veces: pauso Bluetooth 30 s (sigo por internet/Wi-Fi/Jump)'])));
-fs.writeFileSync(fd, mk(nosvc));
+fs.writeFileSync(fd, mk(nosvc).replace('Build: 3047', 'Build: 3710')); // F-92: el último arreglo es el de la 3704
 const c = run(fc), e = run(fd);
 const r = { prueba: 'diaganalyze' };
 r.C1_json_y_texto = /DIAGNÓSTICOS: 1 · enlace_abre_cierra ×1/.test(a) && /■ manual · build 3014/.test(b);
@@ -55,7 +55,7 @@ r.C4_firmas = /firma enlace_repetido_bucle ×3: .*REAPARECE: arreglado en 3027 y
   /firma openchat_mac_vieja ×30: .*ya arreglado en 3017: este teléfono tiene la 3014 \(falta actualizar\)/.test(b) && /AVISAR: no/.test(b);
 r.C5_privacidad = !/nx0abcde12|nx0zz9b3b3|NX1N36C283|aa:bb:cc|cc:cc:cc/i.test(a + b);
 r.C6_sin_falsas_alarmas = /firma openchat_mac_vieja ×3: .*informativo: desde 3017/.test(c) && /firma no_service_bucle ×9: .*informativo: la pausa funciona/.test(c) && /AVISAR: no/.test(c) &&
-  /firma no_service_bucle ×9: .*REAPARECE/.test(e) && /AVISAR: sí \(no_service_bucle reaparece en 3047\)/.test(e);
+  /firma no_service_bucle ×9: .*REAPARECE/.test(e) && /AVISAR: sí \(no_service_bucle reaparece en 3710\)/.test(e);
 // C7: un solo arreglo de firmas
 let comp = null; try { comp = require(path.join(__dirname, '../../src/core/diag/firmas.js')); } catch (er) { comp = null; }
 const an = require(tool);
