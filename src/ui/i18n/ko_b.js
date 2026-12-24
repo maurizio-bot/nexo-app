@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "파일은 다운로드에 저장되며 암호화되지 않습니다. 여는 사람은 누구나 읽을 수 있습니다. 내보낼까요?",
   evid_export_fail: "내보낼 수 없습니다.",
   evid_exported: "다운로드/Nexbeat에 저장했습니다.",
+  lat_t: "채찍", // D-9: látigo
+  lat_txt: "🐙 찰싹!",
+  lat_uno: "채찍은 둘이서만 쓸 수 있어요 (연락처의 채팅을 여세요)",
+  lat_min: "지금은 충분해요: {n}분 후에 다시 해 보세요",
+  lat_seg: "다음까지 {n}초 기다리세요",
+  lat_off: "채찍: 흔들림과 소리 없음",
+  lat_on: "채찍: 다시 느끼기",
   evid_cmp: "앱에 표시된 것과 같아야 합니다.",
   prog_t: "메시지 예약", // D-5: mensajes programados
   prog_1h: "1시간 후",

@@ -237,3 +237,7 @@ html.nx-bub-custom .message.own .nx-blk-status.status-read { color: var(--burbuj
 .nx-prog-txt { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; max-height: 5.4em; overflow: hidden; }
 .nx-prog-acc { display: flex; flex-wrap: wrap; gap: 8px; }
 .nx-chat-sheet .prog-fecha { display: block; width: calc(100% - 28px); margin: 6px 14px 10px; box-sizing: border-box; color-scheme: dark; }
+/* D-9: látigo (latigo.js): la conversación se sacude una vez */
+@keyframes nx-latigo { 0%, 100% { transform: none; } 12% { transform: translateX(-14px) rotate(-1.2deg); } 26% { transform: translateX(12px) rotate(1deg); } 42% { transform: translateX(-9px) rotate(-.7deg); } 58% { transform: translateX(6px) rotate(.4deg); } 76% { transform: translateX(-3px); } }
+#messages-container.nx-latigo { animation: nx-latigo .8s cubic-bezier(.3, .6, .4, 1) 1; }
+@media (prefers-reduced-motion: reduce) { #messages-container.nx-latigo { animation: none; } }

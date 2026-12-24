@@ -869,6 +869,13 @@ export default {
   evid_export_ask: "Dosya İndirilenler’e kaydedilir ve şifreli değildir: açan herkes okuyabilir. Dışa aktarılsın mı?",
   evid_export_fail: "Dışa aktarılamadı.",
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
+  lat_t: "Kırbaç", // D-9: látigo
+  lat_txt: "🐙 Şrak!",
+  lat_uno: "Kırbaç iki kişi arasındadır (bir kişinin sohbetini aç)",
+  lat_min: "Şimdilik yeter: {n} dk sonra dene",
+  lat_seg: "Bir sonraki için {n} sn bekle",
+  lat_off: "Kırbaç: sarsıntı ve ses yok",
+  lat_on: "Kırbaç: yeniden hisset",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   prog_t: "Mesajı zamanla", // D-5: mensajes programados
   prog_1h: "1 saat sonra",
