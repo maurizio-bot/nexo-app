@@ -100,7 +100,7 @@ function pasa(g, ms) {
   if (r.murio) haptic('reject'); else if (n) haptic('confirm');
   for (var i = 0; i < n; i++) { s.mandados++; manda(g, { e: 'fan' }); }
   if (s.G.muerto) { s.yo = true; manda(g, { e: 'over', s: s.G.puntos }); }
-  if (n || r.murio) pintaMarcador(g);
+  if (n || r.murio || s.vio !== s.G.puntos) { s.vio = s.G.puntos; pintaMarcador(g); }
 }
 function llega(g, ev) {
   var s = g.st; if (g.fase !== 'juego') return;

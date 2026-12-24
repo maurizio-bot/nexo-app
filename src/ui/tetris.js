@@ -316,7 +316,7 @@ function _sizeCanvas(canvas) {
   var vh = (typeof window !== 'undefined' && window.innerHeight) || 720;
   var wrapW = wrap.clientWidth || 0;
   var availW = wrapW > 40 ? wrapW : Math.min(vw - 28, 460);
-  var availH = Math.max(260, vh - 204);
+  var availH = Math.max(260, vh - 256);
   var cell = Math.max(16, Math.floor(Math.min(availW / COLS, availH / ROWS)));
   var dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
   canvas.width = cell * COLS * dpr; canvas.height = cell * ROWS * dpr;
