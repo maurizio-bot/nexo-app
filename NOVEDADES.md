@@ -39,10 +39,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ### APK que sigue a la de F-136 (SEG-R 8 y 6; rev/492d7d5, 24-12-2026)
 - En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
-- Se cerraron formas de saltarse un bloqueo: lo que te escriba a ti solo alguien bloqueado ya no puede colarse como si fuera de un grupo.
+- El bloqueo de contactos es más firme.
 - Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
 
-### APK siguiente a la 3763 (F-136; rev/c3e8fa9, 24-12-2026)
+### APK 3766 (F-136, 24-12-2026)
 - Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
 
 ### APK 3763 (24-12-2026)
