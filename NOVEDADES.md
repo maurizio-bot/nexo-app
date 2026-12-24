@@ -15,37 +15,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
-- Si esa conexión se corta un momento, vuelve enseguida.
+- Si un teléfono que hacía de puente se va sin entregar tu mensaje, Nexbeat busca otro camino enseguida.
 - Si el Bluetooth se apaga a mitad de un mensaje largo, espera sin insistir en vano y sale solo cuando vuelve.
 </es-419>
 <it-IT>
 - Senza internet e senza contatti vicini, il tuo messaggio può uscire dall'internet di un altro Nexbeat vicino anche se non lo conosci, e da lì ti arriva la risposta. Non vede chi sei né cosa scrivi. Per ora solo testi.
-- Se quella connessione cade un momento, torna subito.
+- Se un telefono che faceva da ponte se ne va senza consegnare il tuo messaggio, Nexbeat cerca subito un'altra strada.
 - Se il Bluetooth si spegne a metà di un messaggio lungo, aspetta senza insistere e parte da solo quando torna.
 </it-IT>
 <en-US>
 - With no internet and no contacts nearby, your message can go out over the internet of another nearby Nexbeat you don't know, and the reply comes back the same way. It can't see who you are or what you write. Text only for now.
-- If that connection drops for a moment, it comes right back.
+- If a phone acting as a bridge leaves without delivering your message, Nexbeat looks for another way right away.
 - If Bluetooth turns off halfway through a long message, it waits without retrying in vain and goes out by itself when it is back.
 </en-US>
 <pt-BR>
 - Sem internet e sem contatos por perto, sua mensagem pode sair pela internet de outro Nexbeat próximo, mesmo que você não o conheça, e a resposta volta por ali. Ele não vê quem você é nem o que escreve. Por enquanto, só textos.
-- Se essa conexão cair por um momento, volta logo.
+- Se um celular que servia de ponte for embora sem entregar sua mensagem, o Nexbeat procura outro caminho na hora.
 - Se o Bluetooth desligar no meio de uma mensagem longa, ela espera sem insistir e sai sozinha quando ele voltar.
 </pt-BR>
 <fr-FR>
 - Sans internet ni contact à proximité, ton message peut passer par l'internet d'un autre Nexbeat proche, même inconnu, et la réponse revient par là. Il ne voit ni qui tu es ni ce que tu écris. Textes seulement pour l'instant.
-- Si cette connexion se coupe un instant, elle revient vite.
+- Si un téléphone qui servait de pont s'en va sans remettre ton message, Nexbeat cherche aussitôt un autre chemin.
 - Si le Bluetooth s'éteint au milieu d'un long message, il attend sans insister et repart seul à son retour.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK con SEG-R 10 (rev/31bb8c4, 24-12-2026)
+### APK 3772 (24-12-2026)
 - El bloqueo de contactos es más firme, también con Nexbeat cerrada.
-
-### APK que sigue a la 3767 (F-132, F-94, F-95 y D-23; rev/e276f41, 24-12-2026)
 - Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
 - La solicitud que mandas se ve en tu lista: «Esperando que acepte».
 - El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.

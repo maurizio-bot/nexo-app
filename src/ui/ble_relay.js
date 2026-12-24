@@ -281,7 +281,7 @@ export class BleRelay {
     self._pasoLimpia(); self._closeIdleTransient();
     // Mensajes propios esperando sin camino: volver a buscar (con la espera creciente de discover)
     if (self.ble && typeof self.ble._lostPeersWithPending === 'function') {
-      self.ble._lostPeersWithPending().then(function(list) { list.forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
+      self.ble._lostPeersWithPending().then(function(list) { list.concat(self.ble._brPorBuscar ? self.ble._brPorBuscar() : []).forEach(function(nx) { self.discover(nx); }); }).catch(function() {});
     }
     self.routes.forEach(function(r, d) { if (now - r.ts > ROUTE_TTL_MS || !self.neighbors.has(r.via)) self.routes.delete(d); });
     self.direct.forEach(function(e, x) { if (now - e.ts > ROUTE_TTL_MS || !self.neighbors.has(x)) self.direct.delete(x); }); // 3217
