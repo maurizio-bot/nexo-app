@@ -59,7 +59,7 @@ function _today() {
   var s = _load(), now = Date.now(), d = _dayKey(now);
   if (s.day !== d) {
     s.day = d; s.c = {};
-    Object.keys(s.open).forEach(function(id) { if (now - s.open[id][1] > OPEN_DAYS * 86400000) delete s.open[id]; });
+    [s.open, s.openO || {}].forEach(function(o) { Object.keys(o).forEach(function(id) { if (now - o[id][1] > OPEN_DAYS * 86400000) delete o[id]; }); });
   }
   return s;
 }
@@ -103,6 +103,51 @@ export function cuadreStatus(id, status, backAt) {
   else if (status === 'failed') { o[3] = 1; _save(); }
   else if (o[3] && (status === 'sending' || status === 'sent')) { o[3] = 0; _save(); }
 }
+export function cuadreAbierto(id) { return !!_today().open[id]; }
+// F-142: reacciones y demás acciones ocultas (no son mensajes del usuario): su propio libro. r.on salieron, r.ok2 con ✓✓; s.openO sin ✓✓: [nx, cuándo]
+export function cuadreOculto(nx, id, status) {
+  if (!id) return;
+  var s = _today(), oo = s.openO || (s.openO = {}), o = oo[id];
+  if (status === 'delivered' || status === 'read') { if (o) { delete oo[id]; var r = _row(o[0]); r.ok2 = (r.ok2 || 0) + 1; _save(); } return; }
+  if (o || !_isNx(nx) || _sentIds.has(id)) return;
+  _sentIds.add(id); if (_sentIds.size > 1000) _sentIds.delete(_sentIds.values().next().value);
+  oo[id] = [nx, Date.now()]; var r1 = _row(nx); r1.on = (r1.on || 0) + 1;
+  var ks = Object.keys(oo); if (ks.length > OPEN_MAX) delete oo[ks[0]];
+  _save();
+}
+// F-142: lo abierto desde hace rato se cuadra con el chat guardado (como los archivos): si ya tiene ✓✓ (llegó con la app cerrada) o ya no está, no
+// es un pendiente; si era una acción oculta, a su línea. De lo que sí lo es se apunta qué dice el almacén. Solo lee.
+var CUADRA_MS = 5 * 60000, _cuadradoAt = {};
+export async function cuadreCuadrarAbiertos() {
+  var s = _today(), load = typeof window !== 'undefined' && window.vaultLoadMessages, now = Date.now(), by = {}, n = 0;
+  if (typeof load !== 'function') return 0;
+  [s.open, s.openO || {}].forEach(function(o) { Object.keys(o).forEach(function(id) { var nx = o[id][0]; if (/^nx/.test(nx) && now - o[id][1] > CUADRA_MS && now - (_cuadradoAt[nx] || 0) > CUADRA_MS) by[nx] = 1; }); });
+  var nxs = Object.keys(by);
+  for (var i = 0; i < nxs.length; i++) {
+    var nx = nxs[i], msgs = null; _cuadradoAt[nx] = now;
+    try { msgs = await load(nx); } catch (e) { msgs = null; }
+    if (!Array.isArray(msgs)) continue; // sin almacén legible: queda como estaba
+    var m = {}; msgs.forEach(function(x) { var id = x && (x.msgId || x.messageId); if (id) m[id] = x; });
+    var oo = s.openO || (s.openO = {});
+    Object.keys(s.open).forEach(function(id) {
+      var o = s.open[id], x = m[id]; if (o[0] !== nx || now - o[1] <= CUADRA_MS) return;
+      if (!x || x.deleted) delete s.open[id];
+      else if (x.hidden) { // se contó como mensaje al salir: se pasa a las ocultas
+        var r = _row(nx); if (r.tt > 0 && _dayKey(o[1]) === s.day) { r.tt--; r.on = (r.on || 0) + 1; }
+        delete s.open[id]; if (x.status !== 'delivered' && x.status !== 'read') oo[id] = [nx, o[1]];
+      } else if (x.status === 'delivered' || x.status === 'read') cuadreStatus(id, x.status, Infinity);
+      else { o[5] = String(x.status || '?'); return; }
+      n++;
+    });
+    Object.keys(oo).forEach(function(id) {
+      var x = m[id]; if (oo[id][0] !== nx || now - oo[id][1] <= CUADRA_MS) return;
+      if (!x || x.deleted) { delete oo[id]; n++; } else if (x.status === 'delivered' || x.status === 'read') { cuadreOculto(nx, id, x.status); n++; }
+    });
+  }
+  if (n) _save();
+  return n;
+}
+var _EST = { pending: 'pendiente', queued: 'en cola', sending: 'enviando', sent: 'enviado', failed: 'fallido' }; // i18n-ok: texto del diagnóstico
 /** Un envío es de archivo (lo dice nexo:ble:fileProgress de salida). */
 export function cuadreMarkFile(id) {
   if (!id) return; _fileIds.add(id); if (_fileIds.size > 200) _fileIds.delete(_fileIds.values().next().value);
@@ -167,8 +212,11 @@ export function cuadreLines(name) {
     var o = s.open[id], p = pend[o[0]] = pend[o[0]] || { n: 0, f: 0, old: now };
     if (o[3]) p.f++; else p.n++;
     if (o[1] < p.old) p.old = o[1];
+    if (now - o[1] >= OLD_MS) (p.ids = p.ids || []).push([o[1], '…' + String(id).slice(-8) + ' ' + (o[2] ? 'archivo' : 'texto') + ', almacén: ' + (o[5] ? _EST[o[5]] || o[5] : '?')]); // F-142: cuál es
   });
-  var nxs = {}; Object.keys(s.c).concat(Object.keys(pend), Object.keys(s.dif || {})).forEach(function(k) { nxs[k] = 1; });
+  var ocu = {}; Object.keys(s.openO || {}).forEach(function(id) { var o = s.openO[id], q = ocu[o[0]] = ocu[o[0]] || { n: 0, old: now }; q.n++; if (o[1] < q.old) q.old = o[1]; });
+  var hace = function(t) { var m = Math.round((now - t) / 60000); return m >= 120 ? Math.round(m / 60) + ' h' : m + ' min'; };
+  var nxs = {}; Object.keys(s.c).concat(Object.keys(pend), Object.keys(ocu), Object.keys(s.dif || {})).forEach(function(k) { nxs[k] = 1; });
   var bad = false, lines = Object.keys(nxs).map(function(nx) {
     var r = s.c[nx] || { tt: 0, tf: 0, ok: 0, rt: 0, rf: 0, dup: 0, vo: {}, vi: {}, lost: 0, want: 0, ev: [] }, p = pend[nx] || { n: 0, f: 0, old: now }, x = [];
     var tx = r.tt + r.tf, rx = r.rt + r.rf;
@@ -185,7 +233,9 @@ export function cuadreLines(name) {
     if (r.lost) { bad = true; x.push('PERDIDOS comprobados ' + r.lost + ' ⚠ (' + r.ev.map(function(e) { return _hhmm(e[0]) + ' ×' + e[1] + ' ' + (_VIA[e[2]] || e[2]); }).join(', ') + '; reenviados)'); }
     if (r.old) x.push('viejos recuperados ' + r.old + ' (de hace días; sin alarma)'); // i18n-ok: texto del diagnóstico
     if (r.want) x.push('me faltaban ' + r.want + ' (no se piden: los manda quien los escribió)'); // i18n-ok: texto del diagnóstico
-    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') + _difLineas(s.dif && s.dif[nx], now) };
+    var q = ocu[nx], ab = (p.ids || []).sort(function(a, b) { return a[0] - b[0]; }).slice(0, 3).map(function(z) { return '\n     ⏳ ' + z[1] + ', desde hace ' + hace(z[0]); }).join('');
+    if (q || r.on || r.ok2) ab += '\n     acciones ocultas (reacciones y demás): salieron ' + (r.on || 0) + ' · ✓✓ ' + (r.ok2 || 0) + (q ? ' · pendientes ' + q.n + ' (la más vieja ' + hace(q.old) + ')' : ''); // i18n-ok: texto del diagnóstico
+    return { k: (r.lost ? 0 : p.f ? 1 : 2), t: '  ⇄ ' + (name ? name(nx) : nx) + ': ' + x.join(' · ') + ab + _difLineas(s.dif && s.dif[nx], now) };
   }).sort(function(a, b) { return a.k - b.k; }).map(function(o) { return o.t; });
   return { lines: lines, bad: bad };
 }
@@ -256,6 +306,7 @@ export function cuadreFileLines(name) {
  */
 export function cuadreHasLoss() { var s = _today(); return Object.keys(s.c).some(function(nx) { return s.c[nx].lost > 0; }); }
 
+function _cuadrar() { return cuadreCuadrarArchivos().then(function(a) { return cuadreCuadrarAbiertos().then(function(b) { return a + b; }); }).catch(function() { return 0; }); }
 export function cuadreInit() {
   if (typeof window === 'undefined' || window.__nexoCuadre) return;
   window.__nexoCuadre = { lines: cuadreLines, files: cuadreFileLines, state: function() { return _today(); } };
@@ -264,8 +315,8 @@ export function cuadreInit() {
   window.NEXO_cuadreDif = cuadreDif;
   try { setInterval(function() { try { etapas.revisar(); } catch (e) {} }, 30000); } catch (e) {} // M1: un archivo quieto sin causa conocida → «sin_avance»
   // 13-12: cuadrar con el almacén al arrancar y cada minuto (el informe se arma síncrono: así sale con lo guardado, como mucho 1 min atrás)
-  try { setTimeout(function() { cuadreCuadrarArchivos().catch(function() {}); }, 5000); setInterval(function() { cuadreCuadrarArchivos().catch(function() {}); }, 60000); } catch (e) {}
-  window.NEXO_cuadreCuadrar = cuadreCuadrarArchivos;
+  try { setTimeout(_cuadrar, 5000); setInterval(_cuadrar, 60000); } catch (e) {}
+  window.NEXO_cuadreCuadrar = _cuadrar;
   window.addEventListener('nexo:ble:fileProgress', function(e) {
     var d = e && e.detail; if (!d || d.direction !== 'out' || !d.fileId) return;
     if (d.kind === 'fenix') return; // 03-12 (diag. Roberto 09:16: «fea_56cd → ? por ?»): las copias de Fénix no son archivos del usuario ni van al cuadre

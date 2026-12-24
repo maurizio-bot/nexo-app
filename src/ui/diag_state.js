@@ -15,7 +15,7 @@ import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada m
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
 import { baseLines, linkStatsLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
-import { cuadreInit, cuadreSent, cuadreStatus, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
+import { cuadreInit, cuadreSent, cuadreStatus, cuadreAbierto, cuadreOculto, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 import { btFallosTxt } from './bt_fallos.js';
 
 var TRACE_MAX = 40;              // mensajes con línea de tiempo (los más recientes)
@@ -118,7 +118,15 @@ function _onStatus(e) {
   var bi = _bi(), now = Date.now(), dev = null;
   // 3130 (diagnóstico de …5928 15-11 13:51: «entrega_lenta 294 s» de un aviso INTERNO —la petición de estados y foto al deslizar—
   // a un teléfono con la app cerrada): lo oculto (estados, foto, señales) no es un mensaje del usuario: no se mide
-  try { if (bi && bi._quietOut && bi._quietOut.has(id)) return; } catch (eq) {}
+  // F-142: pero su cuenta sí se cierra. Lo que la sincronía reenvía va callado aunque sea un mensaje normal: su ✓✓ se soltaba aquí y el cuadre lo
+  // daba por pendiente para siempre. Y las acciones ocultas (reacciones…) van en su propia línea
+  try {
+    if (bi && bi._quietOut && bi._quietOut.has(id)) {
+      if (cuadreAbierto(id)) cuadreStatus(id, d.status, Infinity); // Infinity: lo que tardó no es del camino
+      else if (!(bi._syncOut && bi._syncOut.has(id))) cuadreOculto(_nxOfMsg(bi, id), id, d.status);
+      return;
+    }
+  } catch (eq) {}
   try { var pa = bi && bi.ackSystem && bi.ackSystem.pendingAcks && bi.ackSystem.pendingAcks.get(id); dev = pa && pa.deviceId; } catch (e1) {}
   try { cuadreStatus(id, d.status, _backAt); } catch (eQ) {} // 01-12: cuadre (cierra con ✓✓, marca fallidos)
   var tr = _trace.get(id);
