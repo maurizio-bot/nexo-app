@@ -31,8 +31,9 @@ export var PASO = {
   // F-124: con su internet prestado (o el mío a él) en marcha, que pregunte quién soy no basta: solo «Agregar» o si se lo pregunté yo
   pasoAbre(deviceId) {
     var z = this._paso && this._paso.get(_mac(deviceId)), gw = this.ble && this.ble.net && this.ble.net.gw;
-    if (!z || (gw && typeof gw.pasoEnMarcha === 'function' && gw.pasoEnMarcha(deviceId) && !this._agregando() && !this._preguntando(deviceId))) return;
+    if (!z || (gw && typeof gw.pasoEnMarcha === 'function' && gw.pasoEnMarcha(deviceId) && !this._agregando() && !this._preguntando(deviceId))) return false;
     z.abierto = true;
+    return true;
   },
   _pasoN(deviceId) { var z = this.esPaso(deviceId); return z ? z.n : ''; },
   _dueno(deviceId) { return this._pasoN(deviceId) || this._duenoReal(deviceId); },
@@ -180,6 +181,7 @@ export var PASO = {
     if (p.type === 'kx') return this._agregando() || this._preguntando(deviceId) ? out : null; // decir quién soy: solo con «Agregar»
     var de = _nid(p.from || p.fr || p.fromNexoId || (p.payload && p.payload.senderNexoId));
     if (p.t || ((p.type === 'chat' || p.to) && de === me)) return null; // un flujo o un mensaje mío sin sellar no sale por aquí
+    if (de === me && SALTO.indexOf(p.type) < 0) return null; // cualquier otro aviso mío (la calidad del enlace, rutas…) diría quién soy
     if (SALTO.indexOf(p.type) < 0) return out;
     ['from', 'fr', 'fromNexoId'].forEach(function(k) { if (_nid(p[k]) === me) p[k] = z.y; });
     return JSON.stringify(p);

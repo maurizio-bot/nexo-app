@@ -223,8 +223,9 @@ export const BLE_RECEIVE_METHODS = {
       // F-120: por un enlace de paso, un desconocido (una versión anterior) dice quién es sin que nadie se lo pregunte: el enlace sigue siendo de
       // paso y no se le contesta quién soy. A un contacto, a quien lo pregunta y a quien yo se lo pregunté, como siempre
       if (self.relay && self.relay.esPaso && self.relay.esPaso(data.deviceId)) {
-        if (p.rq || _isBLEContact(p.from) || self.relay._agregando() || self.relay._preguntando(data.deviceId)) self.relay.pasoAbre(data.deviceId);
-        else {
+        // F-124: con internet prestado en marcha, pasoAbre se niega: a quien solo pregunta se le trata igual que si no hubiera preguntado; un
+        // contacto sigue abajo, a que se compruebe que es él
+        if (!((p.rq || _isBLEContact(p.from) || self.relay._agregando() || self.relay._preguntando(data.deviceId)) && self.relay.pasoAbre(data.deviceId)) && !_isBLEContact(p.from)) {
           if (/^nx[0-9a-z]{8}$/i.test(p.from || '') && typeof self._noteKxPeer === 'function') self._noteKxPeer(data.deviceId, p);
           return Promise.resolve(null);
         }
