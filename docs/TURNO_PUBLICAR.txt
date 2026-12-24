@@ -1,1 +1,1 @@
-claude/junta-c1 rev/1e5d8af 2026-12-24T19:51:11.460Z
+claude/junta-c1 rev/8e7a531 2026-12-24T19:53:25.784Z
