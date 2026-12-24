@@ -82,6 +82,7 @@ export function parseCallSignal(content) {
   try { var o = JSON.parse(content); return o && o.type === 'nexo_call' && typeof o.id === 'string' && /^[a-z0-9]{6,40}$/.test(o.id) ? o : null; } catch (e) { return null; }
 }
 
+var V_FALTAN = 5, V_PIDE_MS = 1500; // F-19: imágenes seguidas perdidas para pedir una completa, y cada cuánto como mucho
 export class Calls {
   constructor(ble, mediaFactory, opts) {
     this.ble = ble;
@@ -186,6 +187,8 @@ export class Calls {
     if (!antes) return;
     c.cambiosCamino = (c.cambiosCamino || 0) + 1;
     console.log('[CALL] La llamada cambia de camino sin cortarse: ' + antes + ' → ' + k + (e && e.motivo ? ' (' + e.motivo + ')' : '') + ' · cambios ' + c.cambiosCamino); // i18n-ok: registro
+    // F-19: lo que iba por el camino de antes pudo perderse: por el nuevo, primero una imagen completa (si no, el otro espera a la de cada 5 s)
+    if (c.video && k !== 'ble' && c.media && typeof c.media.requestKey === 'function') c.media.requestKey();
   }
   // E4: «prepara en intermedio»: el camino de la llamada flojo (o el hueco sin voz) → se prepara otro ya (internet, Bluetooth, ruta Jump;
   // calidad.preparar, como mucho cada 30 s) y, por internet, la conexión directa aunque haya Wi-Fi (_p2pTick)
@@ -708,7 +711,10 @@ export class Calls {
     c.gasto = gastoSuma(c.gasto, gastoCamino(via), k, bin ? bin.length + 7 + c.id.length : p.d.length + c.id.length + 40, true);
     var vid = k === 'v', fin = k === 'e';
     var ad = new TextEncoder().encode(c.id + '|' + (c.dir === 'out' ? 'i' : 'o') + '|' + k + p.s);
-    crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12)).then(function(pt) {
+    var abre = crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.subarray(0, 12), additionalData: ad }, c.cryptoKey, raw.subarray(12));
+    // F-19: la imagen se entrega en el orden en que llegó: una completa (grande) tarda más en descifrarse que las que la siguen
+    if (vid) { var turno = c.vCola || Promise.resolve(), mia = abre; c.vCola = mia.then(function() {}, function() {}); abre = turno.then(function() { return mia; }); }
+    abre.then(function(pt) {
       var cc = self.call;
       if (!cc || cc.id !== c.id) return;
       // Ronda 2768: un paquete ya oído no se vuelve a reproducir (se podían repetir paquetes grabados del aire)
@@ -748,6 +754,14 @@ export class Calls {
         return;
       }
       if (cc.held && (vid || !k)) return; // #222: llamada en espera: ni su voz ni su imagen (el enlace sigue vivo)
+      if (vid) {
+        // F-19: al cambiar de camino llegan juntas las del viejo y las del nuevo: una atrasada ya no sirve y estropea las siguientes; si faltan
+        // muchas seguidas, lo que viene se apoya en imágenes que no llegaron: se pide una completa sin esperar a que falle
+        var s = Number(p.s), falta = cc.vMax >= 0 ? s - cc.vMax - 1 : 0;
+        if (falta < 0) { self.stats.vTarde = (self.stats.vTarde || 0) + 1; return; }
+        cc.vMax = s;
+        if (falta >= V_FALTAN && Date.now() - (cc.vPideAt || 0) >= V_PIDE_MS) { cc.vPideAt = Date.now(); console.log('[CALL] Faltan ' + falta + ' imágenes seguidas: pido una completa'); self._sendPacket(new Uint8Array([1]), 'k'); } // i18n-ok: registro
+      }
       if (vid) { self.stats.gotV = (self.stats.gotV || 0) + 1; if (cc.media && cc.media.playVideo) cc.media.playVideo(new Uint8Array(pt)); return; }
       if (k === 's') { self.stats.gotS = (self.stats.gotS || 0) + 1; if (cc.media && typeof cc.media.slidePart === 'function') cc.media.slidePart(new Uint8Array(pt)); return; } // parte 3: diapositiva de su pantalla
       if (pt.byteLength <= 2) { self.stats.gotKeep = (self.stats.gotKeep || 0) + 1; return; } // ronda 2769: "sigo aquí" del otro (sin voz que mandar)

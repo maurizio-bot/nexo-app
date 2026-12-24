@@ -16,6 +16,7 @@ import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada m
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
 import { baseLines, linkStatsLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
+import { arranqueResumen } from './arranque_red.js'; // F-156
 import { cuadreInit, cuadreSent, cuadreStatus, cuadreAbierto, cuadreOculto, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
 import { btFallosTxt } from './bt_fallos.js';
 
@@ -317,6 +318,7 @@ export function diagStateText() {
     try { var ccl = typeof window.__nexoCCDiag === 'function' ? window.__nexoCCDiag() : ''; if (ccl) out.push(ccl); } catch (e) {} // 02-12: modo concierto
     out.push('Contactos (' + rows.length + '):'); out = out.concat(rows);
   }
+  try { out.push('Arranque (desde el paso anterior): ' + arranqueResumen()); } catch (e) {} // F-156 // i18n-ok: texto del diagnóstico
   try { // 01-12: de dónde salió la lista al arrancar y qué contactos se quitaron (cuándo y por qué)
     var rl = typeof window.vaultRemovedLog === 'function' ? window.vaultRemovedLog() : null;
     if (rl && rl.load) out.push('Lista de contactos al arrancar: ' + rl.load); // i18n-ok: texto del diagnóstico

@@ -27,9 +27,14 @@ object NetBgVida {
         return muertos.isNotEmpty()
     }
 
+    /** Cuánto callado tras un corte de ms: lo que ya venía de camino puede llegar con el corte empezado, y por ese último paquete una conexión
+     *  muerta pasaba por viva. Se pregunta a una que no lo esté y contesta: no se pierde nada. */
+    fun trasCorteCallado(ms: Long): Long = ms - minOf(COLA_MS, ms / 2)
+    const val COLA_MS = 2_000L
     /** F-146: la red estuvo ms sin poder usarse, y Android no siempre cierra lo abierto: a lo que calló desde entonces se le pregunta, y lo que no conteste se rehace. */
     fun trasCorte(bg: NetBg, ms: Long) {
         if (ms <= 0 || !bg.running) return
-        Thread({ try { if (bg.callados(ms, System.currentTimeMillis()).isNotEmpty()) repasa(bg, ms, 2_000L) } catch (e: Throwable) { } }, "nexo-trascorte").apply { isDaemon = true }.start()
+        val callado = trasCorteCallado(ms)
+        Thread({ try { if (bg.callados(callado, System.currentTimeMillis()).isNotEmpty()) repasa(bg, callado, 2_000L) } catch (e: Throwable) { } }, "nexo-trascorte").apply { isDaemon = true }.start()
     }
 }

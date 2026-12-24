@@ -32,11 +32,21 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la de rev/3170011 (SEG-S, SEG-A 1b y F-152; claude/junta-s2, 24-12-2026)
+### APK que sigue a la de rev/6323941 (SEG-S, SEG-A 1b y F-152; claude/junta-s2, 24-12-2026)
 - Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
 - Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
 
 ### APK que sigue a la 3788 (F-155, F-157 y lo de claude/junta-b3; rev/3170011, 24-12-2026)
+### APK de rev/6323941 (24-12-2026)
+- Si apagas las confirmaciones de lectura, los «leído» que aún no habían salido ya no se mandan, ni al volver la conexión.
+- Si alguien abre tu estado con video mientras todavía se sube, le llega por internet sin mandarlo dos veces: menos datos y menos espera.
+
+### APK de rev/5a7c974 (F-156, F-19, F-147 y F-115; 24-12-2026)
+- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
+- En una videollamada, al cambiar de red la imagen vuelve antes.
+- La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
+
+### APK 3790 (F-155, F-157, F-113, F-131 y F-145; 24-12-2026)
 - Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
 - Si apagas Tor mientras arranca, se queda apagado.
 - El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
