@@ -940,4 +940,15 @@ export default {
   duelo_ahora_no: "Ahora no",
   duelo_ido: "{n} dejó la partida",
   duelo_pausa: "En pausa: {n} salió un momento",
+  // D-12
+  name_gate_7d: "Si te equivocas, puedes corregirlo una vez en los primeros 7 días.",
+  name_fix_title: "Corrige tu nombre",
+  name_fix_body: "Solo puedes corregirlo una vez. Tus contactos verán en el chat tu nombre de antes y el nuevo.",
+  name_fix_note: "✏️ Corrigió su nombre: antes «{a}», ahora «{b}».",
+  name_fix_note2: "✏️ Corrigió su nombre: ahora «{b}».",
+  prof_seen_fix: "Tus contactos te ven como «{name}». Puedes corregirlo una vez; días que quedan: {n}.",
+  prof_name_fix: "Corregir mi nombre",
+  // D-3
+  kb_priv: "Teclado privado",
+  kb_priv_sub: "Le pide a tu teclado que no aprenda de lo que escribes en Nexbeat. Cada teclado decide si lo cumple.",
 };
