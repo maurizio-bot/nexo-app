@@ -15,32 +15,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
-- Nadie puede colar en un mensaje de grupo cambios en su foto o su estado, tampoco alguien a quien bloqueaste.
+- Se cerraron formas de saltarse un bloqueo: lo que te escriba a ti solo alguien bloqueado ya no puede colarse como si fuera de un grupo.
 - Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
 </es-419>
 <it-IT>
 - In un gruppo, l'avviso di un messaggio di chi non è tuo contatto mostra il suo ID Nexbeat, non il nome che si dà.
-- Nessuno può infilare in un messaggio di gruppo modifiche alla sua foto o al suo stato, nemmeno chi hai bloccato.
+- Chiusi alcuni modi per aggirare un blocco: ciò che chi hai bloccato scrive solo a te non può più passare come messaggio di gruppo.
 - Quando inoltri una foto o un file ricevuto, parte sempre quello che vedi.
 </it-IT>
 <en-US>
 - In a group, the notification for a message from someone who is not your contact shows their Nexbeat ID, not the name they choose.
-- Nobody can slip changes to their photo or status into a group message, not even someone you blocked.
+- Ways around a block are closed: what a blocked person writes only to you can no longer pass as a group message.
 - When you forward a photo or file you received, the one you see is always the one sent.
 </en-US>
 <pt-BR>
 - Em um grupo, o aviso de mensagem de quem não é seu contato mostra o ID do Nexbeat, não o nome que a pessoa escolher.
-- Ninguém consegue incluir em uma mensagem de grupo mudanças na própria foto ou status, nem quem você bloqueou.
+- Fechamos formas de driblar um bloqueio: o que alguém bloqueado escreve só para você não passa mais como mensagem de grupo.
 - Ao encaminhar uma foto ou arquivo recebido, vai sempre o mesmo que você vê.
 </pt-BR>
 <fr-FR>
 - Dans un groupe, la notification d'un message de quelqu'un qui n'est pas ton contact montre son ID Nexbeat, pas le nom qu'il se donne.
-- Personne ne peut glisser dans un message de groupe un changement de photo ou de statut, pas même quelqu'un que tu as bloqué.
+- Des moyens de contourner un blocage sont fermés : ce qu'une personne bloquée écrit à toi seul ne passe plus pour un message de groupe.
 - Quand tu transfères une photo ou un fichier reçu, c'est toujours celui que tu vois qui part.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK siguiente a la 3763 (F-136; rev/c3e8fa9, 24-12-2026)
+- Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
 
 ### APK 3763 (24-12-2026)
 - Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
