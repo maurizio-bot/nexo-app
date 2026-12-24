@@ -480,7 +480,10 @@ Consolidado: inline + main.css + ble_styles
    }
    .vault-header h3 { margin: 0 0 10px 0; color: #fff; }
    #contacts-list { flex: 1; overflow-y: auto; padding: 20px; }
-   /* ============================================
+   /* F-144: con una llamada en pantalla, los letreros de arriba van debajo de «Minimizar» (12 + 40 px) */
+#nexo-call-screen:not(.nc-minimized):not(.nc-gone):not(.nc-appmini) ~ .nx-arriba, #nexo-gcall-screen:not(.nc-minimized) ~ .nx-arriba { top: calc(60px + env(safe-area-inset-top, 0px)) !important; }
+body:has(> #nexo-call-screen:not(.nc-minimized):not(.nc-gone):not(.nc-appmini)) > .nx-arriba, body:has(> #nexo-gcall-screen:not(.nc-minimized)) > .nx-arriba { top: calc(60px + env(safe-area-inset-top, 0px)) !important; }
+/* ============================================
    FIX #2: Ocultar REM / toasts / logs / debug
    ============================================ */
    .rem-status, #rem-status,
