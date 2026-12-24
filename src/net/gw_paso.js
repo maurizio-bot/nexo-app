@@ -67,6 +67,9 @@ export var GW_PASO = {
     var self = this, l = [], ve = function(x) { if (x.paso) l.push(x.dev); };
     this.bridges.forEach(ve); this.sess.forEach(ve);
     l.forEach(function(d) { self._pasoRoto(d); });
+    // con «Agregar» abierto no se marcó al abrir: al cerrarlo, sí
+    ve = function(x) { if (x.paso && self._paso(x.dev) === x.paso) self.ble().relay.pasoPon(x.dev, x.paso); };
+    this.bridges.forEach(ve); this.sess.forEach(ve);
   },
   // El paquete ya firmado con el nombre que toca en ese enlace, o null si no puede salir
   _firma(dev, o) {

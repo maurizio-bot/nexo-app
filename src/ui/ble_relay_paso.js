@@ -68,10 +68,16 @@ export var PASO = {
   // Quien está al otro lado DICE ser nx, sin probarlo (_linkClaim, kx). PORQUÉ: quien me eliminó sigue siendo mi contacto y ya no puede probarme
   // quién es; al buscar internet prestado su enlace se tomaba por el de un desconocido y lo mío para él dejaba de salir. Vale mientras dure el
   // enlace y no prueba nada: solo evita marcarlo de paso por buscar o preguntar. Si llega a prestarse internet por él, se marca (pasoPon).
-  pasoDice(deviceId, nx) { if (_radio(deviceId)) _pon(this._dice = this._dice || new Map(), _mac(deviceId), { nx: _nid(nx), dev: deviceId }, 200); },
+  pasoDice(deviceId, nx) { if (_radio(deviceId)) _pon(this._dice = this._dice || new Map(), _mac(deviceId), { nx: _nid(nx), dev: deviceId, at: Date.now(), listo: this._isReady(deviceId) }, 200); },
   _diceSer(deviceId) { var d = this._dice && this._dice.get(_mac(deviceId)); return d ? d.nx : ''; },
   // Marcar de paso por buscar o prestar internet (gw_link.js)
   pasoMarcaGw(deviceId) { var nx = this._diceSer(deviceId); return nx && this._isContact(nx) ? null : this.pasoMarca(deviceId); },
+  // Dijeron ser un contacto y en 26 s no lo probaron: también se les puede pedir internet, con otro nombre
+  pasoDichos() {
+    var self = this, l = [];
+    if (self._dice) self._dice.forEach(function(d) { if (Date.now() - d.at > 26000 && self._isReady(d.dev) && !self._duenoReal(d.dev) && self._isContact(d.nx)) l.push(d.dev); });
+    return l;
+  },
   // Este enlace sirvió (contestó por él, me presta o le presto internet): el intento que lo abrió salió bien. PORQUÉ: un desconocido nunca dice
   // quién es, que era lo único que cerraba la cuenta (passDone), y al cortarse un momento se tomaba por fallido: 1, 2, 4… min sin volver a llamarlo.
   // El que conecta y no contesta nada sigue contando.
@@ -103,7 +109,7 @@ export var PASO = {
   _pasoLimpia() {
     var self = this;
     if (self._paso) self._paso.forEach(function(z, m) { if (!self._isReady(z.dev)) { if (z.hueco) self.transient.delete(z.hueco); self._paso.delete(m); self._pasoAl.delete(z.n); self.capable.delete(z.n); } });
-    if (self._dice) self._dice.forEach(function(d, m) { if (!self._isReady(d.dev)) self._dice.delete(m); });
+    if (self._dice) self._dice.forEach(function(d, m) { if (self._isReady(d.dev)) d.listo = true; else if (d.listo || Date.now() - d.at > 30000) self._dice.delete(m); }); // pudo decirlo antes de quedar listo
     if (self._pasoDe) self._pasoDe.forEach(function(z, m) { if (!self._isReady(z.dev)) self._pasoDe.delete(m); });
     if (self._pista) self._pista.forEach(function(p, d) { if (!self._isReady(p.dev) && Date.now() - p.ts > DISCOVER_WAIT_MS) self._pista.delete(d); });
   },
@@ -196,7 +202,7 @@ export var PASO = {
   // ---------- lo que sale por un enlace de paso ----------
   // Último control, con el paquete ya hecho: nada mío con mi NEXO ID a la vista. null = no puede salir por aquí.
   pasoSale(deviceId, out) {
-    var z = this.esPaso(deviceId), me = this.me(), p = null;
+    var z = this.esPaso(deviceId) || (this.pasoCalla(deviceId) ? this.pasoGw(deviceId) : null), me = this.me(), p = null; // con internet prestado en marcha, aunque no esté marcado
     if (!z || !me || String(out).toLowerCase().indexOf(me) < 0) return out;
     try { p = JSON.parse(out); } catch (e) { return out; }
     if (!p || typeof p !== 'object' || p.type === 'sx') return out;

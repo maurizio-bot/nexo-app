@@ -306,7 +306,7 @@ export const BLE_SEND_METHODS = {
           }).catch(reject);
           return;
         }
-        if (self.relay && self.relay.esPaso && self.relay.esPaso(targetId)) { // F-120: por un enlace de paso, nada con mi NEXO ID a la vista
+        if (self.relay && self.relay.pasoSale) { // F-120: por un enlace de paso, nada con mi NEXO ID a la vista
           out = self.relay.pasoSale(targetId, out);
           if (out === null) { var eZ = new Error('Contacto no disponible: queda pendiente'); eZ.code = 'PEER_ABSENT'; reject(eZ); return; } // i18n-ok: error interno
         }

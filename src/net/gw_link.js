@@ -242,6 +242,7 @@ export class GwLink {
       var rel = ble && ble.relay;
       var m = rel && typeof rel._computeNeighbors === 'function' ? rel._computeNeighbors() : (rel && rel.neighbors) || new Map();
       var self = this; m.forEach(function(dev, nx) { if (!_isNx(_nid(nx)) || /^net/i.test(String(dev))) return; var z = self._paso(dev); out.set(z ? z.n : _nid(nx), dev); });
+      if (rel && typeof rel.pasoDichos === 'function') rel.pasoDichos().forEach(function(dev) { var z = self._paso(dev); if (z) out.set(z.n, dev); }); // F-124
     } catch (e) {}
     return out;
   }
