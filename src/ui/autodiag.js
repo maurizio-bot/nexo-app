@@ -158,6 +158,8 @@ function _salida(x) {
 // op.crudo (D1b resto): lo pidió el desarrollador con {req:1, crudo:1} → texto completo hasta 40 KB y sin silenciar por firma abierta
 export function autoDiagReport(kind, info, op) {
   kind = String(kind || 'sintoma').substring(0, 40); info = String(info == null ? '' : info).substring(0, 120); var crudo = !!(op && op.crudo);
+  // F-92: la cuenta «síntomas de hoy» se hace aquí, por donde pasan todos; antes faltaban los que llaman directo (cambio_camino, pendiente_viejo, error y promesa)
+  if (!/^par:/.test(kind)) { try { window.dispatchEvent(new CustomEvent('nexo:diag:reporte', { detail: { kind: kind } })); } catch (e) {} }
   if (!autoDiagEnabled()) return 'apagado';
   if (_outdated()) return 'version_vieja';
   // 01-12 (plan de transporte §5; diagnóstico del 01-12 15:47 disparado por un contacto con la 3172): si el síntoma nombra a un
