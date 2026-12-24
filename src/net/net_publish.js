@@ -98,7 +98,7 @@ export const netPublish = {
     var id = (ev && ev.id) || '';
     if (id) {
       var ids = ps.ids || (ps.ids = new Map()), tot = ps.tot || (ps.tot = {});
-      if (!ids.has(id)) { ids.set(id, { cl: cl, ok: false }); (tot[cl] || (tot[cl] = { n: 0, ok: 0 })).n++; if (ids.size > 6000) ids.delete(ids.keys().next().value); }
+      if (!ids.has(id)) { ids.set(id, { cl: cl, ok: false, lig: ev.kind === KIND && this._prioOf(ev) === 'alta' && !this._isBulkEv(ev) }); (tot[cl] || (tot[cl] = { n: 0, ok: 0 })).n++; if (ids.size > 6000) ids.delete(ids.keys().next().value); }
     }
     var h = _relayHost(r.url || ''), n = this._relaySent(r, now), pr = ps.porRele[h] || (ps.porRele[h] = { pico: 0, picoAt: 0 });
     if (n > pr.pico || now - pr.picoAt > PUB_STATS_MS) { pr.pico = n; pr.picoAt = now; }
@@ -110,6 +110,8 @@ export const netPublish = {
     var k = ok ? 'ok' : (tipoLimite(msg) ? 'lim' : 'no');
     (ps.res || (ps.res = [])).push([Date.now(), _relayHost(url || ''), k]);
     if (ps.res.length > 6000) ps.res.splice(0, ps.res.length - 6000);
+    if (tipoLimite(ok ? '' : msg) === 'rate') this._limCuenta('no', info.cl);
+    if (ok && info.lig) this._limCuenta('sale');
     if (ok && !info.ok) { info.ok = true; ps.tot[info.cl].ok++; }
   },
   // De qué clase es un sobre (para la cuenta del diagnóstico) y su PRIORIDAD en el cupo de cada relé (06-12, condición 5): 'alta' (mensaje,
@@ -168,7 +170,23 @@ export const netPublish = {
       return h + ' guardó ' + o.ok + (o.lim ? ', limitó ' + o.lim : '') + (o.no ? ', rechazó ' + o.no : '') + (sin ? ', sin respuesta ' + sin : '');
     }).join(' · ');
     var tot = ps.tot || {}, ts = Object.keys(tot).sort(function(a, b) { return tot[b].n - tot[a].n; }).map(function(k) { return k + ' ' + tot[k].ok + '/' + tot[k].n; }).join(', ');
-    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : ''); // i18n-ok: diagnóstico
+    return (rr ? '\n  Respuesta de los relés (última hora): ' + rr : '') + (ts ? '\n  Desde que abrió la app (guardados en algún relé / enviados): ' + ts : '') + this._limLinea(); // i18n-ok: diagnóstico
+  },
+  // F-163 (coordinación 24-12: con datos reales se decide si la primera pausa sobra): a qué clase de sobre fue cada «no» de ritmo, cómo salió el
+  // mensaje de prueba (F-162) y cuánto estuvieron frenados los mensajes: del primero que no pudo salir al siguiente aceptado
+  _limCuenta(que, cl) {
+    var ps = this._pubStats, now = Date.now(); if (!ps) return;
+    var c = ps.lim || (ps.lim = { cl: {}, si: 0, no: 0, desde: 0, t: [] });
+    if (que === 'no') c.cl[cl || 'otro'] = (c.cl[cl || 'otro'] || 0) + 1;
+    else if (que === 'frena') { if (!c.desde) c.desde = now; }
+    else if (que === 'sale') { if (c.desde) { c.t.push(now - c.desde); c.desde = 0; if (c.t.length > 200) c.t.shift(); } }
+    else c[que === 'prueba_si' ? 'si' : 'no']++;
+  },
+  _limLinea() {
+    var c = this._pubStats && this._pubStats.lim; if (!c) return '';
+    var k = Object.keys(c.cl).sort(function(a, b) { return c.cl[b] - c.cl[a]; }).map(function(x) { return x + ' ' + c.cl[x]; }).join(', '), t = c.t.slice().sort(function(a, b) { return a - b; }), s = function(x) { return Math.round(x / 1000) + ' s'; };
+    return '\n  Límites de ritmo desde que abrió la app: ' + (k || 'ninguno') + (c.si + c.no ? ' (prueba con un mensaje: ' + c.si + ' sí, ' + c.no + ' no)' : '') +
+      (t.length ? ' · mensajes frenados ' + t.length + (t.length === 1 ? ' vez' : ' veces') + ': mediana ' + s(t[Math.floor(t.length / 2)]) + ', peor ' + s(t[t.length - 1]) : '') + (c.desde ? ' · frenados ahora' : ''); // i18n-ok: diagnóstico
   },
   // Un relé limitó por ritmo: aprende su tope con lo que le mandé en el último minuto (sobrevive al reinicio)
   _relayLearnCap(u, r, now) {
@@ -465,7 +483,7 @@ export const netPublish = {
   // r.sonda = { hasta: la pausa a la que pertenece, id: el mensaje de prueba, ok: lo aceptó }. Si la pausa cambia, no vale.
   _sondaVale(r, ok) { var s = r && r.sonda; return !!(s && s.hasta === r.coolUntil && (ok ? s.ok : !s.id)); },
   _sondaPasa(r, ev, prio, now) { return !!(r && r.open && r.ws && !r.gw && ev.kind === KIND && prio === 'alta' && !this._isBulkEv(ev) && r.coolUntil > now && this._sondaVale(r)); },
-  _sondaOk(r, id) { var s = r && r.sonda; if (s && s.id === id && s.hasta === r.coolUntil && !s.ok) { s.ok = true; console.log('[NET] ' + _relayHost(r.url || '') + ' sí acepta mensajes: en pausa solo lo pesado'); } }, // i18n-ok: registro
+  _sondaOk(r, id) { var s = r && r.sonda; if (s && s.id === id && s.hasta === r.coolUntil && !s.ok) { s.ok = true; this._limCuenta('prueba_si'); console.log('[NET] ' + _relayHost(r.url || '') + ' sí acepta mensajes: en pausa solo lo pesado'); } }, // i18n-ok: registro
   // F-76 (dueño 22-12: videollamada sin conexión directa; con los relés en pausa por la voz, la oferta y los candidatos se perdían): ¿puede
   // salir esta señal de llamada por un relé en pausa? Por límite de ritmo o «no confirma», sí (pocas por minuto); castigado o por política, no.
   _senalPasa(r, now) {
@@ -546,6 +564,7 @@ export const netPublish = {
     if (id && r._senIds && r._senIds.has(id) && tipoLimite(msg) === 'rate' && this.relayCooling(r, now)) return; // F-76: el «no» a una señal que salió en plena pausa no la alarga
     var pes = !!(id && r.bulkIds && r.bulkIds.has(id)), ritmo = tipoLimite(msg) === 'rate';
     if (!pes && r.sonda && r.sonda.hasta === r.coolUntil && r.coolUntil > now) { // F-162: tampoco acepta mensajes: la pausa vuelve a ser para todo
+      if (ritmo && r.sonda.id) this._limCuenta('prueba_no');
       r.sonda = null;
       if (ritmo) { console.log('[NET] ' + _relayHost(url) + ' tampoco acepta mensajes: en pausa para todo ' + Math.round((r.coolUntil - now) / 1000) + ' s más'); return; } // i18n-ok: registro
     }
@@ -809,6 +828,7 @@ export const netPublish = {
           // de los suyos (están en mi lista conocida): se intenta abrir hasta 2, como mucho una vez por minuto cada uno; el reintento
           // del mensaje ya lo encuentra abierto.
           if (d.motivo === 'ninguno_suyo') self._openTheirs(nx, lee);
+          if (d.motivo === 'en_pausa' && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
           if (d.motivo === 'en_pausa') { reject(self._allCoolingErr(d.pausados.map(function(u) { return self.relays.get(u); }), bulk0)); return; }
           reject(Object.assign(new Error('Rechazado por los relés: en espera (ninguno de los relés que lee ' + nx + ' está abierto ahora)'), { code: 'NET_REJECTED' })); // i18n-ok: error interno
           return;
@@ -828,6 +848,7 @@ export const netPublish = {
         if (bulk0 && !only && open.length > COPIAS.N) { var ordenB = self._copiasOrden(open, now0, prio); open = ordenB.slice(0, COPIAS.N); reserva = ordenB.slice(COPIAS.N); capB = true; }
       }
       // 3348: todos los abiertos en pausa → pendiente ya, sin mandarles nada (cada sobre más sería otra infracción)
+      if (!open.length && cooling.length && ev.kind === KIND && prio === 'alta' && !bulk0) self._limCuenta('frena');
       if (!open.length && cooling.length) { reject(self._allCoolingErr(cooling, bulk0)); return; }
       if (!open.length) { reject(Object.assign(new Error('Sin relés'), { code: 'NET_DOWN' })); return; }
       // 06-12 (condición 8): con su anuncio, `need` copias aceptadas (2; o las que haya si lee menos). El ✓ sale con la PRIMERA (de uno que lee);
