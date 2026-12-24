@@ -4,6 +4,8 @@
 // Uso: node callclave.js
 'use strict';
 const { importSrc } = require('./srcmod');
+if (!global.window) global.window = { dispatchEvent() {}, addEventListener() {} };
+if (typeof global.CustomEvent !== 'function') global.CustomEvent = function (type, init) { this.type = type; this.detail = init && init.detail; };
 const CIFRAN = ['sendChatMessage', '_sendViaNetMailbox'];
 const lineas = [], di = console.log; ['log', 'warn', 'error', 'info'].forEach((k) => { console[k] = (...a) => lineas.push(a.map(String).join(' ')); });
 (async () => {
