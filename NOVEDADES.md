@@ -3,18 +3,23 @@
 > **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
 <es-419>
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 </es-419>
 <it-IT>
 - Cerca in tutte le chat e i gruppi insieme: scrivi nella barra delle Chat e tocca un messaggio per aprirlo.
+- Ora puoi modificare un messaggio fino a 24 ore dopo averlo inviato.
 </it-IT>
 <en-US>
 - Search all your chats and groups at once: type in the Chats bar and tap a message to jump straight to it.
+- You can now edit a message up to 24 hours after sending it.
 </en-US>
 <pt-BR>
 - Busque em todas as conversas e grupos de uma vez: escreva na barra de Conversas e toque numa mensagem para ir até ela.
+- Agora você pode editar uma mensagem até 24 horas depois de enviá-la.
 </pt-BR>
 <fr-FR>
 - Cherchez dans toutes vos discussions et groupes à la fois : écrivez dans la barre des discussions et touchez un message pour y aller.
+- Vous pouvez modifier un message jusqu'à 24 heures après l'envoi.
 </fr-FR>
 <!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
   y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
