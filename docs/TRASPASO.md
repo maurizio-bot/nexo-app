@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-x, 24-12 ~01:15 UTC, tope de contexto) · sucesora: S-24dic-y
+## S = A en TANDAS (S-24dic-x, 24-12 ~01:15 UTC, tope de contexto) · sucesora: S-24dic-y (abierta 01:16 UTC; S-24dic-x archivada, todo subido)
 - ESPERA: claude/f90c (F-90 c) lista. No subir hasta que coordinación avise de que B publicó el arreglo de Navidad; entonces merge de NEXOCHAT (NOVEDADES: queda solo su bloque), --cambio y `subir.js revisar`
 - F-91: claude/f91-evidencia @ 02b63c8d3, pantallas APROBADAS por el dueño (24-12). evidenciapant.js y Kotlin verdes; evidencia.js da OK pero la zona la marca roja solo por #nx-navidad: repetirla con ese arreglo, NOVEDADES, --cambio. Orden de coordinación: Navidad → F-90 c → F-91; si las dos están listas a la vez, juntas
 - AHORA: F-135 (reclamada, nada programado), rama desde claude/f90c; plan en nexo-private diagnosticos/ELIMINAR_BLOQUEAR_23-12.md, final. Primero la parte 1
