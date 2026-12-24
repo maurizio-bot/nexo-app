@@ -479,7 +479,7 @@ export const netRelays = {
     // 3151: con el relé propio sano, este público solo publica (net_own.js). 3193: con datos móviles, tampoco escucha si no es de los 2
     if (!this._subWanted(r)) { r.sub = null; this._cellUnread(r); return; }
     var prevLive = !!r.sub && r.liveSub === r.sub;
-    this._ayerOido(r); var subia = r.subPs && prevLive ? new Set(r.subPs) : null;
+    this._ayerOido(r); var subia = prevLive ? this._ayerValen(r) : null;
     r.sub = 'nx' + bytesToHex(_rnd(6));
     var full0 = this._seenFrom(r), from = full0.from; // F-25: desde la marca de ESTE relé (antes, una marca común a todos)
     // 3193: un relé que no se escuchó con datos móviles, al volver a escucharlo con Wi-Fi, desde que se dejó de escuchar (lo que un
@@ -517,7 +517,7 @@ export const netRelays = {
     if (ay) req.push(ay);
     if (pf) req.push(pf);
     this._send(r, req);
-    r.subPs = on.p.slice(); r.subAs = pf ? pf.authors.join(',') : ''; r.subAtS = Math.floor(Date.now() / 1000);
+    r.subPs = on.p.slice(); r.subOk = new Set(r.authWs === r.ws ? r.authOk : []); r.subAs = pf ? pf.authors.join(',') : ''; r.subAtS = Math.floor(Date.now() / 1000);
   },
   // Cambiaron mis etiquetas (tick → _refreshTags): antes se volvía a pedir TODO a cada relé desde lastSeen − margen y bajaba otra vez
   // lo ya visto (con la llave de presencia y el reparto de SEG-2/3, eso pasaba tras cada saludo). Ahora: si en ESTE relé nada cambió, no
@@ -548,8 +548,14 @@ export const netRelays = {
   },
   _ayerOido(r) { // hasta aquí me dio todo lo de estas etiquetas (rxAt: lo último que se le oyó; una conexión muerta no cuenta)
     if (!r || r.gw || !r.open || !r.sub || !r.subPs || r.liveSub !== r.sub || !r.markOk || r.repFrom || !(r.rxAt > 0) || this._enEspera(r)) return;
-    var m = r.oido || (r.oido = new Map()), at = Math.min(r.rxAt, Date.now()), pide = r.authWs === r.ws && r.authCh;
-    r.subPs.forEach(function(t) { if ((!pide || (r.authOk && r.authOk.has(t))) && at > (m.get(t) || 0)) m.set(t, at); });
+    var m = r.oido || (r.oido = new Map()), at = Math.min(r.rxAt, Date.now());
+    this._ayerValen(r).forEach(function(t) { if (at > (m.get(t) || 0)) m.set(t, at); });
+  },
+  // Las pedidas que el relé atendió de verdad: si pide identificarse, solo las que ya estaban aceptadas AL PEDIRLAS (hay relés que a las demás
+  // contestan «no hay más» sin decir que falta identificarse)
+  _ayerValen(r) {
+    var pide = r.authWs === r.ws && r.authCh;
+    return new Set((r.subPs || []).filter(function(t) { return !pide || (r.subOk && r.subOk.has(t)); }));
   },
   _ayerVence(r, t) {
     var at = (r.oido && r.oido.get(t)) || 0, now = Date.now();
@@ -582,7 +588,7 @@ export const netRelays = {
     var full0 = this._seenFrom(r), full = Math.max(0, Math.floor(full0.from / 1000) - this._sinceMarginS()); // F-25: la marca de este relé
     var recent = Math.max(full, (r.subAtS || 0) - 10);
     r.markOk = !!r.markOk && r.liveSub === r.sub; r.pendAt = 0; // F-25: lo que ya escuchaba se pide solo desde hace poco: al día solo si iba en vivo
-    this._ayerOido(r); var ay = this._ayerFiltro(r, on.p, r.liveSub === r.sub ? old : null); // F-152
+    this._ayerOido(r); var ay = this._ayerFiltro(r, on.p, r.liveSub === r.sub ? this._ayerValen(r) : null); // F-152
     this._send(r, ['CLOSE', r.sub]);
     r.sub = 'nx' + bytesToHex(_rnd(6));
     var req = ['REQ', r.sub];
@@ -593,7 +599,7 @@ export const netRelays = {
     if (added.length) req.push(full0.lim ? { kinds: [KIND], '#p': added, since: full, limit: full0.lim } : { kinds: [KIND], '#p': added, since: full });
     if (pf) req.push(as === r.subAs ? Object.assign({}, pf, { since: Math.max(pf.since, (r.subAtS || 0) - 10) }) : pf);
     this._send(r, req);
-    r.subPs = on.p.slice(); r.subAs = as; r.subAtS = Math.floor(Date.now() / 1000);
+    r.subPs = on.p.slice(); r.subOk = new Set(r.authWs === r.ws ? r.authOk : []); r.subAs = as; r.subAtS = Math.floor(Date.now() / 1000);
     return true;
   },
 
@@ -882,7 +888,7 @@ export const netRelays = {
     var self = this, ws = r.ws; if (!ws) return;
     var on = self._tagsOn(r), now = Date.now(), lim = self._authNoHasta(r); // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
     if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); if (r.loteMas) { r.loteMas = false; r.loteAt = 0; } }
-    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
+    if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); r.authNo = new Set(); r.subOk = null; } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
     // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
     var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); }); // F-85: mi buzón de solicitudes no sobra
     if (sobran || lim) {
@@ -895,11 +901,11 @@ export const netRelays = {
       self._authSuelta(r); r.repN = (r.repN || 0) + 1; r.repAt = now;
       self._dropDead(url, r, 'reparto'); return;
     }
-    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p); }), gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
+    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).filter(function(p) { return !r.authIn.has(p) && !r.authNo.has(p); }), gr = self._authLote(r, now), lote = gr || AUTH_MAX; // F-152: AUTH_MAX por vez, las primeras (chats recientes) delante; antes, de la 41 en adelante no se firmaba ninguna
     // por lotes (F-85): la conexión sigue «en espera» (r.hold): se le piden solo las aceptadas y, al acabar, todo lo de desde que empezó
     var luego = firmar.length && now >= (r.loteAt || 0) && now - (r.loteAt || 0) < LOTE_MS ? r.loteAt + LOTE_MS : 0;
     if (luego || firmar.length > lote) {
-      self._authEspera(r); if (!gr) r.loteMas = true;
+      self._authEspera(r); r.loteMas = !gr;
       if (luego) { self._authReloj(url, r, luego); return; }
       if (!r.sub) r.needSub = true;
       firmar = firmar.slice(0, lote); self._authReloj(url, r, now + LOTE_MS);
@@ -917,9 +923,9 @@ export const netRelays = {
       if (r.authIds.size > 200) r.authIds.clear();
       r.authIds.add(ev.id); // 3348: su «no» no es un límite
       r.authP.add(p); r.authIn.add(p);
-      r.waits.set(ev.id, function(ok) {
+      r.waits.set(ev.id, function(ok, por) {
         if (r.ws !== ws || r.authCh !== challenge) return;
-        if (ok) r.authOk.add(p); else r.authIn.delete(p); // la rechazada se firma otra vez cuando toque
+        if (ok) r.authOk.add(p); else { r.authIn.delete(p); if (!AUTH_LIM.test(String(por || '')) && r.ws) r.authNo.add(p); } // la rechazada por límite se firma otra vez cuando toque; la que no quiere (F-152), no en esta conexión: con más de AUTH_MAX, cada tanda repetía las mismas
         --pending; if (cerrado) { if (ok && !tarde) tarde = setTimeout(function() { tarde = null; if (r.ws === ws && r.authCh === challenge) { r.needSub = true; self._authFin(r); } }, 500); return; } // las tardías, juntas
         if (pending === 0) { cerrado = true; clearTimeout(mira); self._authFin(r); }
       });

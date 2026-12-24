@@ -35,4 +35,15 @@ class NetBgLotesTest {
         val r = NetBgRele("wss://a"); r.conecta(0L); assertFalse(r.sobra("a", dia + 5 * h)); r.pidio(listOf("a")); assertTrue(r.tocaAyer(listOf("a", "b"), setOf("a", "b"))); assertFalse(r.tocaAyer(listOf("a", "c"), setOf("a", "b")))
         assertNull(r.desdeAyer(listOf("a"), setOf("a")), "la primera vez, con lo demás")
     }
+
+    // F-152 (lectura en frío): lo que se pidió ANTES de que el relé aceptara la etiqueta, o en una suscripción que cerró, no cuenta como oído
+    @Test fun loPedidoSinIdentificarNoCuentaComoOido() {
+        val ay = setOf("t"); val r = NetBgRele("wss://a"); r.ws = WsClient("wss://a", {}, {})
+        r.conecta(0L); r.ws = WsClient("wss://a", {}, {}); r.pidio(listOf("t")); r.eose(); r.oye(); assertNotNull(r.desdeAyerDeOtra(ay), "sin reto, en vivo: oída")
+        r.conecta(0L); r.nuevoReto("x"); r.pidio(listOf("t")); r.eose(); r.firmada("t", "e", 0L); r.authContesta("e", true)
+        assertNotNull(r.desdeAyer(listOf("t"), ay), "contestó vacío sin decir que faltaba identificarse: se vuelve a pedir desde lo oído")
+        r.pidio(listOf("t")); r.eose(); assertNull(r.desdeAyer(listOf("t"), ay), "ya aceptada al pedirla")
+        r.pidio(listOf("t")); r.cerro(); assertNotNull(r.desdeAyer(listOf("t"), ay), "cerrada"); r.pidio(listOf("t")); r.eose(); assertNull(r.desdeAyer(listOf("t"), ay), "el cierre no deja un EOSE pendiente")
+    }
+    private fun NetBgRele.desdeAyerDeOtra(ay: Set<String>): Pair<List<String>, Long>? { conecta(0L); return desdeAyer(ay.toList(), ay) }
 }
