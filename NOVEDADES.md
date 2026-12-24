@@ -37,11 +37,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK que sigue a la de F-154 (SEG-R 5 y F-149; rev/3d64f2a, 24-12-2026)
+### APK que sigue a la 3785 (SEG-R 5 y F-149; rev/3d64f2a, 24-12-2026)
 - Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
 - Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 
-### APK que sigue a la 3783 (F-154; rev/3738186, 24-12-2026)
+### APK 3785 (F-154; 24-12-2026)
 - Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
 
 ### APK 3783 (F-140, F-141 y F-142; 24-12-2026)
