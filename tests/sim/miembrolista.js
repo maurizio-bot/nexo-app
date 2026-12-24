@@ -61,6 +61,7 @@ async function addFound(p, name) {
   return !!add;
 }
 async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { if (await fn()) return Math.round((Date.now() - t0) / 100) / 10; } catch (e) {} await sleep(250); } return null; }
+async function waitForVal(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 < ms) { try { const v = await fn(); if (v) return v; } catch (e) {} await sleep(100); } return null; }
 const vis = (c) => { const s = String(c == null ? '' : c); if (s.charAt(0) === '{') { try { const o = JSON.parse(s); if (o && typeof o.t === 'string') return o.t; } catch (e) {} } return s; };
 const own = async (p, chat, text) => (await p.win.vaultLoadMessages(chat)).find((m) => m._own && vis(m.content).trim() === text);
 const has = async (p, chat, text) => (await p.win.vaultLoadMessages(chat)).some((m) => !m._own && vis(m.content).trim() === text);
@@ -137,12 +138,14 @@ const online = (p) => p.win.bleInterface.net.online();
     const n0 = espera9(), o = {}, corto = n + ' corto', largo9 = (n + ' largo ' + 'palabra '.repeat(700)).trim();
     cerca(true);
     o.salto_s = await waitFor(() => String(C.win.bleInterface.relay.describe()).toLowerCase().includes(idA) && String(A.win.bleInterface.relay.describe()).toLowerCase().includes(idC), 60000);
-    const esperan = () => A.win.bleInterface.groups._later.length; let van = 0;
-    const llega = async () => { van++; return waitFor(() => esperan() >= van, 40000); };
+    // Se espera A ESE mensaje por su id, no a que haya N en la lista: un reenvío de antes también se guarda en ella y, contando, el largo se daba por llegado a
+    // los 0,3 s y la app se cerraba con sus trozos en camino (rev/a9780c9, 24-12)
+    const cola9 = () => A.win.bleInterface.groups._later, esperan = () => cola9().length;
+    const llega = async (txt, antes) => { const mid = txt ? await waitForVal(() => idDe(C, txt), 5000) : ''; return waitFor(() => (mid ? cola9().some((x) => String(x.key).includes(mid)) : esperan() > antes), 40000); };
     o.llegan = [];
-    if (edita) { o.edita = await menuEdita(C, edita, n + ' editado'); o.llegan.push(await llega()); }
-    sendText(C, corto); o.llegan.push(await llega());
-    await sleep(5200); sendText(C, largo9); o.llegan.push(await llega()); await sleep(1500);
+    if (edita) { const n1 = esperan(); o.edita = await menuEdita(C, edita, n + ' editado'); o.llegan.push(await llega('', n1)); }
+    sendText(C, corto); o.llegan.push(await llega(corto));
+    await sleep(5200); sendText(C, largo9); o.llegan.push(await llega(largo9)); await sleep(1500);
     o.esperan = esperan(); o.disco = espera9() - n0; o.sin_lista = A.win.bleInterface.groups.loaded !== true;
     o.vistos = [await stOf(C, gid, corto), await stOf(C, gid, largo9)].map((x) => /delivered|read/.test(String(x)));
     cerca(false); A.native.failLoads = null; await otroArranque();
