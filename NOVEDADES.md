@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
-- Si alguien cerca te presta su internet y se corta un momento, vuelve en segundos y no al minuto.
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 </es-419>
 <it-IT>
-- Se scrivi senza connessione, il messaggio te lo dice in una riga: «Nessuna connessione. Si invierà da solo.»
-- Se qualcuno vicino ti presta internet e si interrompe un momento, torna in pochi secondi e non dopo un minuto.
+- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
 </it-IT>
 <en-US>
-- If you write with no connection, the message says so in one line: “No connection. It will send on its own.”
-- If someone nearby lends you their internet and it drops for a moment, it comes back in seconds instead of a minute.
+- If you send a file while the network is very busy, your messages wait less behind it.
 </en-US>
 <pt-BR>
-- Se você escreve sem conexão, a mensagem avisa em uma linha: «Sem conexão. Será enviado sozinho.»
-- Se alguém por perto empresta a internet e ela cai por um momento, volta em segundos e não depois de um minuto.
+- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
 </pt-BR>
 <fr-FR>
-- Si vous écrivez sans connexion, le message le dit en une ligne : « Pas de connexion. Envoi automatique. »
-- Si quelqu'un à côté vous prête son internet et qu'il se coupe un instant, il revient en quelques secondes, pas après une minute.
+- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
+- Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
+- Si alguien cerca te presta su internet y se corta un momento, vuelve en segundos y no al minuto.
 
 ### APK 3804 y 3805 (junta-s6, rev/40cfe15; junta-b9, rev/7bd18a4; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
