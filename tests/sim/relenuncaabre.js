@@ -25,7 +25,7 @@ const { importSrc } = require('./srcmod');
 
 // ── reloj y temporizadores falsos ──
 let NOW = Date.UTC(2026, 11, 22, 15, 0, 0);
-const realNow = Date.now, realSetTimeout = setTimeout;
+const realNow = Date.now;
 let timers = [], tid = 1;
 function fakeTimers() {
   Date.now = () => NOW;

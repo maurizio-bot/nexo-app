@@ -26,7 +26,6 @@ function fakeTimers() {
   global.clearInterval = () => {};
 }
 // el cifrado (WebCrypto) termina en el bucle real, no en microtareas: se cede al bucle real unas veces
-const realSetTimeout = setTimeout;
 const flush = require('./cifra_espera').quieto; // F-145: a que acabe el cifrado, no 1 ms de reloj
 async function advance(ms) {
   const end = NOW + ms;
