@@ -95,7 +95,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
-import { arranquePaso, arranqueFalla, arranqueSinPulpo, arranqueAvisado, arranquePersona } from './ui/arranque_red.js'; // F-156
+import { arranquePaso, arranqueFalla, arranqueSinPulpo, arranqueEnPausa, arranquePersona } from './ui/arranque_red.js'; // F-156
 import { portadaGate, primeraVez } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
@@ -637,7 +637,7 @@ _nexoOnReady(async function() {
     _fixLogoPath();
     window.NEXO.rem = rem;
     rem.init();
-    var permissionsGranted = false, permPromise = null;
+    var permissionsGranted = false, permPromise = null, mudo = false;
     try {
       await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
       arranquePaso('portada');
@@ -651,10 +651,11 @@ _nexoOnReady(async function() {
       arranquePaso('teléfono');
     } catch (permErr) {
       permissionsGranted = false;
+      mudo = !!permErr && permErr.message === 'PERM_TIMEOUT' && !arranqueEnPausa(); // F-156: el teléfono no contesta; no es que falten permisos
     }
     if (permissionsGranted) {
       await initializeNexoApp();
-    } else if (arranqueAvisado() && permPromise) { // F-156: el teléfono no contesta (no es que falten permisos): si contesta después, se sigue
+    } else if (mudo) { // si contesta después, se sigue; mientras, avisa arranque_red.js
       permPromise.catch(function() { return false; }).then(function(ok) { if (ok) return initializeNexoApp(); arranquePersona(); _showPermissionOverlay(); });
     } else {
       NEXO_DIAG.hideSplash();
