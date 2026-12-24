@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Seu Wi-Fi está desligado. Ligue-o para receber mais rápido; não precisa de internet.",
   wt_pide_aviso: "Quer enviar um arquivo para você. Ligue o Wi-Fi para receber mais rápido.",
   wt_cerrar: "Fechar",
+  bus_msgs: "Mensagens",
+  bus_mas: "Há mais. Escreva um pouco mais para encontrar.",
 };

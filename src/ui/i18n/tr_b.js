@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Wi-Fi'ınız kapalı. Daha hızlı almak için açın; internet gerekmez.",
   wt_pide_aviso: "Size bir dosya göndermek istiyor. Daha hızlı almak için Wi-Fi'ınızı açın.",
   wt_cerrar: "Kapat",
+  bus_msgs: "Mesajlar",
+  bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
 };

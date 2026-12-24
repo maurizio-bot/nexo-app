@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Tu Wi-Fi está apagado. Enciéndelo para recibirlo más rápido; no hace falta internet.",
   wt_pide_aviso: "Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.",
   wt_cerrar: "Cerrar",
+  bus_msgs: "Mensajes",
+  bus_mas: "Hay más. Escribe algo más para encontrarlo.",
 };

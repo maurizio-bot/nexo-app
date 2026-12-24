@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Naka-off ang Wi-Fi mo. I-on ito para mas mabilis matanggap; hindi kailangan ng internet.",
   wt_pide_aviso: "Gusto kang padalhan ng file. I-on ang Wi-Fi mo para mas mabilis matanggap.",
   wt_cerrar: "Isara",
+  bus_msgs: "Mga mensahe",
+  bus_mas: "May iba pa. Mag-type pa nang kaunti para mahanap.",
 };

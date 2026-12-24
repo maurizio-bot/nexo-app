@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Wi-Fi của bạn đang tắt. Bật lên để nhận nhanh hơn; không cần internet.",
   wt_pide_aviso: "Muốn gửi cho bạn một tệp. Bật Wi-Fi để nhận nhanh hơn.",
   wt_cerrar: "Đóng",
+  bus_msgs: "Tin nhắn",
+  bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
 };

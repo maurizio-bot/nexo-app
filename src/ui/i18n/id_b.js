@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Wi-Fi Anda mati. Nyalakan agar lebih cepat diterima; tidak perlu internet.",
   wt_pide_aviso: "Ingin mengirimi Anda file. Nyalakan Wi-Fi agar lebih cepat diterima.",
   wt_cerrar: "Tutup",
+  bus_msgs: "Pesan",
+  bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
 };

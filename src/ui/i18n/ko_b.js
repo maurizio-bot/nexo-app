@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "내 Wi-Fi가 꺼져 있어요. 켜면 더 빨리 받을 수 있어요. 인터넷은 필요 없어요.",
   wt_pide_aviso: "파일을 보내려고 해요. Wi-Fi를 켜면 더 빨리 받을 수 있어요.",
   wt_cerrar: "닫기",
+  bus_msgs: "메시지",
+  bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
 };

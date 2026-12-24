@@ -244,6 +244,7 @@ async function _loadFullHistory(contactId, alreadyPainted) {
     _bindOlderMessagesScroll();
     // Armar la carga de anteriores cuando el chat ya está abajo (tras el scroll inicial)
     setTimeout(function() { _olderArmed = true; }, 600);
+    window.dispatchEvent(new CustomEvent('nexo:chat:historial', { detail: { contactId: contactId } })); // F-105
   } catch (e) {
     console.warn('[MAIN] _loadFullHistory error:', e);
   }

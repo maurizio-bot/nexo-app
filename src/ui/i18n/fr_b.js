@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Votre Wi-Fi est désactivé. Activez-le pour le recevoir plus vite ; pas besoin d'internet.",
   wt_pide_aviso: "Veut vous envoyer un fichier. Activez votre Wi-Fi pour le recevoir plus vite.",
   wt_cerrar: "Fermer",
+  bus_msgs: "Messages",
+  bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
 };

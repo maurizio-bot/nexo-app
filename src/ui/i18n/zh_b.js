@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "你的 Wi-Fi 已关闭。打开后接收更快，无需互联网。",
   wt_pide_aviso: "想给你发送文件。打开 Wi-Fi 可更快接收。",
   wt_cerrar: "关闭",
+  bus_msgs: "消息",
+  bus_mas: "还有更多。再多输入一点来查找。",
 };

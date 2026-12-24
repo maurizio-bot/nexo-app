@@ -892,4 +892,6 @@ export default {
   wt_pide_s: "Your Wi-Fi is off. Turn it on to receive it faster; no internet needed.",
   wt_pide_aviso: "Wants to send you a file. Turn on your Wi-Fi to receive it faster.",
   wt_cerrar: "Close",
+  bus_msgs: "Messages",
+  bus_mas: "There are more. Type a bit more to find it.",
 };

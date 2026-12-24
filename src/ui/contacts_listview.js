@@ -75,6 +75,8 @@ export function _lvShow(c, view, arch, hid) {
   var h = hid[k];
   return !(h && !((c.lastMessageAt || 0) > h));
 }
+// F-105: ¿se busca en los mensajes de este chat? Los que se ven en la lista (con la vista de archivados, solo ellos)
+export function seVeEnLista(id, lastMessageAt) { return _lvShow({ id: id, lastMessageAt: lastMessageAt || 0 }, _view, _arch, _hid); }
 // Lo que dibuja la lista (ble_ui._renderContactsListNow): idOf(c) da el id de la fila. Los quitados con un mensaje nuevo se olvidan.
 export function listViewFilter(rows, idOf, searching) {
   var drop = false;

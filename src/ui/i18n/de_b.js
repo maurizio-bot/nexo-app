@@ -893,4 +893,6 @@ export default {
   wt_pide_s: "Dein WLAN ist aus. Schalte es ein, um sie schneller zu bekommen; kein Internet nötig.",
   wt_pide_aviso: "Möchte dir eine Datei senden. Schalte dein WLAN ein, um sie schneller zu bekommen.",
   wt_cerrar: "Schließen",
+  bus_msgs: "Nachrichten",
+  bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
 };
