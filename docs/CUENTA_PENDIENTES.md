@@ -8,7 +8,7 @@ Por hacer: **18** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **25** �
 
 Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo nuevo entra aquí y en su cola a la vez.
 
-## Funciones nuevas sin empezar (16), en palabras sencillas · POR VERIFICAR con el dueño una por una; ninguna empieza sin su sí
+## Funciones nuevas sin empezar, en palabras sencillas · revisadas con el dueño 24-12 20:31 UTC: se pueden empezar, pero DESPUÉS de terminar los otros pendientes (D-15 ya está asignada)
 1. **D-7 Enlace para invitar a una llamada:** hay una llamada en curso y con un enlace se invita a alguien a entrar (nota del dueño); quien llama acepta a cada persona.
 2. **D-11 Chats ocultos:** chats que no salen en la lista y se abren con un dibujo propio; el aviso llega sin nombre.
 3. **D-13 Tope de espacio por contacto:** cuánto puede ocupar cada chat; al llenarse borra archivos viejos ya vistos, nunca textos.
