@@ -34,7 +34,20 @@ class NetDatos(private val tel: Telefono) {
         fun log(m: String)
         /** ¿Hay alguien que use internet ahora (la app o la escucha)? Sin nadie, los datos no se piden: tendrían la radio encendida para nada. */
         fun quiere(): Boolean = true
+        // F-146: con la red bloqueada para la app, `activa` está vacía aunque el teléfono siga en ella (`existe`)
+        /** La red que Android deja usar ahora ("" = ninguna). */
+        fun activa(): String = "x"
+        fun existe(id: String): Boolean = true
+        /** ¿Android avisa de los bloqueos (10 o más)? */
+        fun avisaBloqueo(): Boolean = true
+        /** Por qué puede estar bloqueada (ahorro de batería, reposo…), para el registro. */
+        fun motivo(): String = ""
+        /** Cambió si la red se puede usar (`cortada`). */
+        fun uso() { }
     }
+    /** ¿Sin red que usar, aunque Android no avisara de que se perdió? */
+    fun cortada(): Boolean = false
+    fun bloqueo(b: Boolean) { }
 
     private var red = ""; private var tipo = ""; private var vpn = false; private var valida = false
     private var fueValida = false        // esta red ya tuvo internet: si lo pierde, no hay margen que esperar
