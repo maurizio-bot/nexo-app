@@ -2,7 +2,7 @@
 ## S = A en TANDAS (S-24dic-ap sigue; escrito 24-12 21:40 UTC)
 - D-1 + D-2 + D-5: claude/junta-s13 (coordinación la corre, sube y publica). rev/f2452f7 salió roja: pendidx.js, arreglada en dc0ae567f; prestadopaso.js, de la prueba, la arregló coordinación
 - D-9 + D-14 + D-21 + menu-bajo: claude/junta-s14 @ 15c586ae2; el --cambio lo corre coordinación. Capturas en claude/junta-s11-captura
-- D-15b (botones completos): claude/d15b-botones, sobre junta-s14. botones.js recorre ~80 pantallas a 360x640 (BOTONES_LISTA=<archivo> guarda la lista; BOTONES_SOLO=<pantalla>). Falta verde, y repetir pressall.js, press.js, botonesparejos.js y cabecerachat.js; captura de Apariencia y chips antes de publicar. No tocar chat_nav.js (es de B)
+- D-15b (botones completos): claude/d15b-botones @ 76a10e9ea, sobre junta-s14; botones.js verde (BOTONES_LISTA=<archivo> guarda la lista; BOTONES_SOLO=<pantalla,…>). Capturas enviadas a coordinación. Falta: --cambio y subir detrás de junta-s14. No tocar chat_nav.js (es de B)
 - D-6 FUERA. D-11 y demás funciones nuevas: no empezar. F-108 cerrada; F-38, F-107 y F-126 esperan teléfonos o datos
 - D-21 queda sin aviso del reto con la app cerrada
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
