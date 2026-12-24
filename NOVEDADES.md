@@ -1,6 +1,18 @@
 # Novedades de NEXO
 
-> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->
+> **Estado del documento (04-12):** VIGENTE · tipo: registro (bloque `<!-- APK -->` = la próxima APK; abajo, el historial por número) · índice: `docs/INDICE.md`
+
+Lo que trae cada versión, contado para el usuario (pedido del dueño 15-11: «que venga una breve descripción de lo que se hizo, para
+que el user cuando la descargue pueda verificar qué es lo que se implementó… para cuando se suba a Google Play»).
+
+- El bloque entre `<!-- APK -->` y `<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
+  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
+- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
+  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
+  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
+- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
+
+<!-- APK -->
 <es-419>
 - Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
 - Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
@@ -20,29 +32,6 @@
 <fr-FR>
 - Cherchez dans toutes vos discussions et groupes à la fois : écrivez dans la barre des discussions et touchez un message pour y aller.
 - Vous pouvez modifier un message jusqu'à 24 heures après l'envoi.
-</fr-FR>
-<!-- /APK -->` es el de la **próxima APK**: el workflow lo pone como descripción del lanzamiento
-  y la app lo muestra junto al botón de actualizar (Perfil → Ajustes → Actualizaciones, y «¿Qué trae?» en el aviso de abajo).
-- Formato de Google Play (se pega tal cual en «Novedades de esta versión»): un bloque por idioma (español, italiano, inglés y, desde
-  la 3123, portugués de Brasil y francés), **máximo 500 caracteres** cada uno
-  (lo comprueba `tests/sim/novedades.js`). Frases cortas, sin palabras técnicas; lo que el usuario nota.
-- Al entregar una APK: escribir aquí lo nuevo y, después de publicarla, pasar el bloque al historial con su número.
-
-<!-- APK -->
-<es-419>
-- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
-</es-419>
-<it-IT>
-- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
-</it-IT>
-<en-US>
-- If you send a file while the network is very busy, your messages wait less behind it.
-</en-US>
-<pt-BR>
-- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
-</pt-BR>
-<fr-FR>
-- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
 </fr-FR>
 <!-- /APK -->
 
