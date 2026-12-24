@@ -66,7 +66,7 @@ function _settle(open) {
   void scr.offsetWidth;
   _setPos(open ? 1 : 0);
   scr.setAttribute('aria-hidden', open ? 'false' : 'true');
-  if (open) { _hintHide(); _edgeHide(); console.log('[ESTADOS] Pantalla de estados abierta'); }
+  if (open) { _hintHide(true); _edgeHide(); console.log('[ESTADOS] Pantalla de estados abierta'); }
   _anim = setTimeout(function() {
     _anim = null;
     scr.classList.remove('nx-est-anim'); if (app) app.classList.remove('nx-est-anim');
@@ -190,10 +190,12 @@ function _hintMaybe(tries) {
   _hintT = setTimeout(_hintHide, HINT_MS);
   console.log('[ESTADOS] Aviso de una vez: desliza a la izquierda para ver los estados');
 }
-function _hintHide() {
+// ya = sin desvanecerse: la pantalla de estados lo tapa entero (deslizaratras.js, 24-12)
+function _hintHide(ya) {
   if (!_hint) return;
   var h = _hint; _hint = null; clearTimeout(_hintT);
   document.removeEventListener('touchstart', _hintHide, { capture: true });
+  if (ya === true) { h.remove(); return; }
   h.classList.add('out');
   setTimeout(function() { try { h.remove(); } catch (e) {} }, 300);
 }
