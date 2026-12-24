@@ -6,7 +6,9 @@
 //  E1  texto corto escrito con el ID sin leer (1,5 s): B lo recibe a la primera (sin «No se pudo descifrar») y A ve ✓✓.
 //  E2  lo mismo con un texto largo (por trozos).
 //  E3  un paquete con destino («to») que llega a A mientras arranca es suyo: se abre, no se guarda para reenviarlo.
-//  E4  texto a un grupo: le llega a B y A no se cuenta a sí mismo entre los destinatarios.
+//  E3b lo mismo por trozos (texto largo por un puente): ni se guarda para reenviarlo ni se confirma sin mostrarlo.
+//  E4  texto a un grupo (escrito en su chat): no dice «sin permiso», sus copias quedan ya en disco, le llega a B y A no se cuenta a sí mismo.
+//  E4b borrado antes de que saliera: no sale.
 //  E5  sincronía pedida y contestada en ese rato: nada sale de A con remitente vacío o «unknown».
 // Uso: node arranqueenvio.js <dir_build>
 'use strict';
@@ -121,17 +123,34 @@ function vigila(p) {
   ok('E3_no_lo_guarda_de_paso', !bi().relay.queue.some((q) => q.dst === idA), bi().relay.queue.map((q) => q.dst));
 
   await waitFor(() => !sinId(), 5000);
+  const largo3 = 'con destino largo ' + 'jklmnopqr '.repeat(60).trim(); let dado = null;
+  startingUp(A, 3000);
+  B.win.bleInterface.ackSystem.sendChunkedMessage(devA, largo3, { dst: idA }, 'msgdestino0002', 8).then(() => { dado = 'si'; }, () => { dado = 'no'; });
+  r.E3b_s = await waitFor(() => recibido(A, idB, largo3), 12000);
+  ok('E3b_largo_es_suyo', r.E3b_s !== null && !bi().relay.queue.some((q) => q.dst === idA), { dado, cola: bi().relay.queue.map((q) => q.kind + ' ' + q.dst) });
+
+  await waitFor(() => !sinId(), 5000);
   const gs = bi().groups, gid = gs.create('Familia', [idB]).id;
   gs.sendText(gid, 'primero al grupo');
   const enGrupo = (t) => waitFor(async () => (await B.win.vaultLoadMessages(gid)).some((m) => vis(m.content).trim() === t), 10000);
   ok('E4_grupo_listo', (await enGrupo('primero al grupo')) !== null);
+  await openChatWith(A, 'Familia');
   startingUp(A, 1500);
-  const gm = gs.sendText(gid, 'al grupo al arrancar');
+  sendText(A, 'al grupo al arrancar');
+  await waitFor(() => own(A, gid, 'al grupo al arrancar'), 1000);
+  const gm = ((await own(A, gid, 'al grupo al arrancar')) || {}).msgId || null;
+  ok('E4_copia_en_disco_ya', (await waitFor(async () => !sinId() || (await A.win.vaultLoadMessages(idB)).some((m) => m.hidden && String(m.content).indexOf('al grupo al arrancar') >= 0), 1400)) !== null && sinId());
   r.E4_s = gm ? await enGrupo('al grupo al arrancar') : null;
   ok('E4_llega', r.E4_s !== null);
   const est = gm && gs.st[gm] ? Object.keys(gs.st[gm].m) : null;
   ok('E4_no_a_mi_mismo', !!est && est.length === 1 && est[0] === idB, est);
   ok('E4_sin_chat_conmigo', !(await A.win.vaultLoadMessages(idA)).length);
+  await waitFor(() => !sinId(), 5000);
+  startingUp(A, 1500);
+  const g2 = gs.sendText(gid, 'borrado a tiempo'); await sleep(300); gs.olvidaEnvio(g2);
+  gs.sendText(gid, 'el de después');
+  ok('E4b_el_siguiente_llega', (await enGrupo('el de después')) !== null);
+  ok('E4b_el_borrado_no', !(await B.win.vaultLoadMessages(gid)).some((m) => vis(m.content).trim() === 'borrado a tiempo'));
 
   await waitFor(() => !sinId(), 5000);
   startingUp(A, 1500);
