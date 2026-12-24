@@ -324,11 +324,11 @@ export var BLE_LINK_VIEW_METHODS = {
       var mac = g[0], e = g[1], wasReady = g[2], deviceId = self._linkRawId(mac);
       if (e) { self._setDeviceState(deviceId, BLE_STATES.CONNECTING, { role: e.role }); return; } // sigue conectado pero ya no listo (apagó su suscripción, o vuelve a verificarse)
       if (wasReady) {
-        // paso 2: si lo cortó el nativo por medio muerto, se cuenta como corte nuestro (línea de base) y se reintenta como antes el «zombi»
+        // paso 2: si lo cortó el nativo por medio muerto, es un corte nuestro (baseCut) y se reintenta como antes el «zombi»
         var nxG = _normId(self._macToNexoId.get(mac) || '') || ('a:' + mac), note = self._linkLostNote.get(nxG);
         var why = note && Date.now() - note.t < LOST_NOTE_MS ? note.why : '';
         console.log('[BLEInterface] Enlace ' + mac.slice(-4) + ': el nativo ya no lo tiene' + (why ? ' (' + why + ')' : ''));
-        if (why === 'medio_muerto') baseCut(self, deviceId, 'medio_muerto');
+        if (why === 'medio_muerto') baseCut(self, deviceId);
         self._onNativeDisconnected({ deviceId: deviceId, reason: why || 'vista' });
         // (paso 3: aquí la app reintentaba la conexión; ahora reconecta el nativo, con su memoria de fallos)
         // 3239: si a ese contacto le queda OTRO enlace listo (el nativo cortó el repetido), lo que iba por el cortado sigue por él

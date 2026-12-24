@@ -7,18 +7,18 @@ import kotlin.test.*
 
 /** F-92 C33: la cuenta del Bluetooth del DÍA la lleva el nativo y sobrevive a que Android mate el proceso. */
 class LinkDiaTest {
-    private val DIA = 86_400_000L; private val MAC = "AA:BB:CC:DD:EE:01"; private val NX = "nxbob"
+    private val DIA = 86_400_000L; private val MAC = "AA:BB:CC:DD:EE:01"; private val NX = "nxbbbbbbbb"; private val ME = "nxaaaaaaaa"
     @AfterTest fun limpia() { LinkHost.resetForTest() }
 
     /** Un proceso: el contacto se conecta, cae y vuelve; luego un corte nuestro. Lo que haría Android: contestar la pregunta `lp`. */
     private fun proceso(t: Long, hub: ScanHub) {
-        LinkHost.resetForTest(); LinkHost.diaDe = { it / DIA }; LinkHost.hubDia = hub
+        LinkHost.resetForTest(); LinkHost.setMy(ME, 1); LinkHost.diaDe = { it / DIA }; LinkHost.hubDia = hub
         val pedidas = ArrayList<String>()
         LinkHost.actor = { a -> if (a is com.nexo.ble.LinkCore.Out.SendLp) pedidas.add(a.id) }
         LinkHost.identified(MAC, NX, t)
         for (i in 0..1) {
             LinkHost.sync(listOf(LinkFsm.In(MAC, true, true, 247, false, NX)), emptyList(), t + i * 20_000)
-            LinkHost.lpAck(MAC, pedidas.last(), "ok", true, t + i * 20_000 + 500)
+            LinkHost.lpRx("c", MAC, "{\"v\":1,\"type\":\"lpa\",\"id\":\"${pedidas.last()}\",\"fr\":\"$NX\",\"aw\":1}", ME, true, false, { _, _ -> null }, t + i * 20_000 + 500)
             LinkHost.sync(emptyList(), emptyList(), t + i * 20_000 + 10_000)
         }
     }

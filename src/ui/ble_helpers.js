@@ -1,5 +1,4 @@
 import { idDeAqui } from '../core/id_autor.js';
-import { baseScan } from './ble_base.js';
 import { storeGuard } from '../vault/carga_segura.js';
 import { initE2E, e2eMyPublicKey } from '../vault/e2e_crypto.js'; // seguridad 07-12: el NEXO ID de una cuenta nueva sale de la clave
 import { t } from './i18n.js'; // 10-12: hora relativa de la lista de chats
@@ -697,7 +696,6 @@ export function _safeNativeCall(plugin, method, args) {
   return new Promise(function(resolve, reject) {
     if (!plugin) { reject(new Error('Plugin nativo no disponible')); return; }
     if (typeof plugin[method] !== 'function') { reject(new Error('Metodo ' + method + ' no disponible')); return; }
-    if (method === 'startScan') baseScan(); // fase 2, paso 0: línea de base (solo cuenta)
     try {
       var result = plugin[method](args);
       if (result && typeof result.then === 'function') {

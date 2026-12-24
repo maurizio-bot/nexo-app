@@ -14,7 +14,7 @@ import { pqrLinea } from './pqr_envia.js';
 import { _getBLEContacts, _isPinned, _normId, _normMac } from './ble_helpers.js';
 import { _msgContactMap } from './chat_state.js'; // COLA 35: a quién va cada mensaje propio
 import { exitsInit, exitsLines } from './diag_exits.js'; // 3120: cierres de la app
-import { baseLines, linkStatsLines } from './ble_base.js';
+import { linkStatsLines } from './ble_base.js';
 import { thermalWord } from './call_power.js'; // 3256: temperatura y estado térmico
 import { arranqueResumen } from './arranque_red.js'; // F-156
 import { cuadreInit, cuadreSent, cuadreStatus, cuadreAbierto, cuadreOculto, cuadreLines, cuadreFileLines, cuadreSetCtx } from './diag_cuadre.js'; // 01-12: cuadre de transporte por contacto
@@ -344,9 +344,8 @@ export function diagStateText() {
   try { var pl = bi && bi.net && typeof bi.net.pubLine === 'function' ? bi.net.pubLine() : ''; if (pl) out.push('  ' + pl); } catch (e) {} // 02-12: sobres por clase y por relé (tope por relé)
   // 29-11: cada relé con su pausa (tipo, a qué afecta, texto del «no», desde y hasta)
   try { var rls = bi && bi.net && typeof bi.net.relayLines === 'function' ? bi.net.relayLines() : []; if (rls.length) { out.push('Relés (' + rls.length + '):'); out = out.concat(rls); } } catch (e) {} // i18n-ok: texto para el desarrollador
-  // fase 2 de Bluetooth, paso 0: la línea de base (reconexiones, cortes nuestros, repetidos y escaneos de hoy)
-  try { var bl = baseLines(function(nx) { return _tail(nx) + _nameOf(nx); }); if (bl.length) { out.push('Bluetooth de hoy:'); out = out.concat(bl); } } catch (e) {} // i18n-ok: texto para el desarrollador
-  try { var ls = linkStatsLines(_linkStats, function(nx) { return _tail(nx) + _nameOf(nx); }); if (ls.length) out = out.concat(ls); } catch (e) {} // M9c
+  // el Bluetooth de hoy, contado por el nativo (M9c; F-92 C33: una sola cuenta)
+  try { var ls = linkStatsLines(_linkStats, function(nx) { return _tail(nx) + _nameOf(nx); }); if (ls.length) { out.push('Bluetooth de hoy:'); out = out.concat(ls); } } catch (e) {} // i18n-ok: texto para el desarrollador
   try { out = out.concat(exitsLines()); } catch (e) {} // 3120: cierres de la app y su motivo
   return out.join('\n') + '\n';
 }
