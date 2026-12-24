@@ -11,7 +11,7 @@ import { isBlocked } from './bloqueo.js';
 import { vaultFindContactByNexoId } from '../vault/vault_manager.js';
 import { recordOppScore, gameContacts, recordSentOf, noteRecordSent, gameStatsReady, recordDia, diaSentOf, noteDiaSent, diaBoard } from './game_stats.js';
 
-export function myTetrisBest() { var l = loadScores(); return l.reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0); }
+export function myTetrisBest() { var l = loadScores(); return Math.min(10000000, l.reduce(function(m, e) { return Math.max(m, e.score | 0); }, 0)); } // el mismo tope que se apunta (game_stats)
 
 function _manda(nx, s) {
   if (!(s > 0) || recordSentOf(nx, 'tetris') >= s || isBlocked(nx) || !vaultFindContactByNexoId(nx)) return;
@@ -30,11 +30,11 @@ function _mandaDia(nx, d, s) {
   if (!(s > 0) || diaSentOf(nx, d) >= s || isBlocked(nx) || !vaultFindContactByNexoId(nx)) return;
   if (_sendTextTo(nx, JSON.stringify({ type: 'nexo_act', act: 'rec', g: 'dia', d: d, s: s }), '', true)) noteDiaSent(nx, d, s);
 }
-export function comparteDia() { return gameStatsReady().then(function(ok) { if (!ok) return; var d = hoyDia(), s = loadDia(d); gameContacts().forEach(function(nx) { _mandaDia(nx, d, s); }); }); }
+export function comparteDia() { return gameStatsReady().then(function(ok) { if (!ok) return; var d = hoyDia(), s = Math.min(10000000, loadDia(d)); gameContacts().forEach(function(nx) { _mandaDia(nx, d, s); }); }); }
 var DIA_MS = 86400000;
 function _diaLlega(nx, d, s) { // ayer, hoy o mañana (husos horarios): otra fecha no se guarda
   var n = Date.now(); if ([hoyDia(n), hoyDia(n - DIA_MS), hoyDia(n + DIA_MS)].indexOf(d) < 0) return;
-  gameStatsReady().then(function(ok) { if (!ok) return; recordDia(nx, d, s); var h = hoyDia(); _mandaDia(nx, h, loadDia(h)); _pinta(); });
+  gameStatsReady().then(function(ok) { if (!ok) return; recordDia(nx, d, s); var h = hoyDia(); _mandaDia(nx, h, Math.min(10000000, loadDia(h))); _pinta(); });
 }
 function _pinta() { try { window.dispatchEvent(new CustomEvent('nexo:records')); } catch (e) {} }
 
@@ -43,6 +43,6 @@ export function recordOnAction(sender, act) {
   var nx = _normId(sender), s = Number(act && act.s);
   if (!act || (act.g !== 'tetris' && act.g !== 'dia') || !(s > 0) || !isFinite(s) || !vaultFindContactByNexoId(nx) || isBlocked(nx)) return;
   if (act.g === 'dia') { _diaLlega(nx, act.d, s); return; }
-  gameStatsReady().then(function() { recordOppScore(nx, 'tetris', s); _manda(nx, myTetrisBest()); _pinta(); });
+  gameStatsReady().then(function(ok) { recordOppScore(nx, 'tetris', s); if (ok) _manda(nx, myTetrisBest()); _pinta(); });
 }
 try { if (typeof window !== 'undefined') { window.addEventListener('nexo:tetris:fin', function() { comparteRecord(); }); window.addEventListener('nexo:dia:fin', function() { comparteDia(); }); } } catch (e) {}

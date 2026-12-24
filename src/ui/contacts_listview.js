@@ -61,8 +61,14 @@ export function borraCarpeta(id) { _fold = _fold.filter(function(x) { return x.i
 function _leeCarpetas(a) {
   if (!Array.isArray(a)) return;
   var l = a.filter(function(f) { return f && typeof f.id === 'string' && /^c[0-9a-z]{4,20}$/.test(f.id) && typeof f.n === 'string' && f.n.trim() && Array.isArray(f.c); })
-    .map(function(f) { return { id: f.id, n: f.n.trim().slice(0, FOLD_NOMBRE), c: f.c.map(_n).filter(function(x, i, t) { return ID_RE.test(x) && t.indexOf(x) === i; }) }; });
-  _fold = l.concat(_foldTocado ? _fold.filter(function(f) { return !l.some(function(x) { return x.id === f.id; }); }) : []).slice(0, FOLD_MAX);
+    .map(function(f) { return { id: f.id, n: f.n.trim().slice(0, FOLD_NOMBRE), c: f.c.map(_n).filter(function(x, i, t) { return ID_RE.test(x) && t.indexOf(x) === i; }) }; }).slice(0, FOLD_MAX);
+  _fold = l.concat(_foldTocado ? _fold.filter(function(f) { return !l.some(function(x) { return x.id === f.id; }); }) : []); // una creada antes de poder leer no se pierde
+}
+// Un contacto reinstalado se juntó con su NEXO ID nuevo: sigue en sus carpetas
+function _uneCarpetas(de, a) {
+  var hubo = false;
+  _fold.forEach(function(f) { var i = f.c.indexOf(de); if (i < 0) return; hubo = true; if (f.c.indexOf(a) >= 0) f.c.splice(i, 1); else f.c[i] = a; });
+  if (hubo) { _save(); _changed(); }
 }
 /** Los de la carpeta que se está viendo (buscando o en los archivados, todos). */
 export function filtraCarpeta(rows, idOf, searching) {
@@ -228,4 +234,5 @@ export function attachRowSwipe(row, id) {
   row.addEventListener('click', function(e) { if (row._lvSwiped && Date.now() - row._lvSwiped < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
 
+if (typeof window !== 'undefined') window.addEventListener('nexo:contacto:unido', function(e) { var d = (e && e.detail) || {}, a = _n(d.a); if (d.de && ID_RE.test(a)) _uneCarpetas(_n(d.de), a); });
 if (typeof window !== 'undefined') window.NEXO_listView = { setArchived: setArchived, isArchived: isArchived, hideRow: hideRow, unhideRow: unhideRow, setView: setArchivedView, view: archivedView, show: _lvShow }; // pruebas

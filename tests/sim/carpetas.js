@@ -109,6 +109,10 @@ const marca = async (p, n, on) => { const l = Array.from(p.win.document.querySel
   await toca(A, 'Casa'); await toca(A, 'Casa'); click(A.win, $(A, '.carp-borra')); await sleep(450); r.C5_sin = pest(A).length;
   r.C5_ok = r.C5_pest.join() === 'Todos*,Casa' && r.C5_filas.join() === ['C', G].sort().join() && r.C5_siguen === 2 && r.C5_sin === 0;
 
+  // C7: un contacto reinstalado se junta con su NEXO ID nuevo (aquí, de C a B): sigue en la carpeta
+  A.win.NEXO_listView.setArchived(idB, false); await pinta(A); await carp(A, 'C'); await nombra(A, 'Unida');
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:contacto:unido', { detail: { de: idC, a: idB } })); await sleep(450); await toca(A, 'Unida'); r.C7_filas = filas(A); r.C7_ok = r.C7_filas.join() === 'B';
+
   const { importSrc } = require('./srcmod'); r.C6_faltan = [];
   for (const l of ['es', 'it', 'en', 'pt', 'fr', 'de', 'id', 'hi', 'uk', 'ru', 'tr', 'vi', 'th', 'tl', 'ar', 'ja', 'ko', 'zh']) {
     const T = (await importSrc('ui/i18n/' + l + '_b.js')).default;
@@ -116,5 +120,5 @@ const marca = async (p, n, on) => { const l = Array.from(p.win.document.querySel
   }
   r.C6_ok = !r.C6_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
-  fin([1, 2, 3, 4, 5, 6].every((n) => r['C' + n + '_ok']) && !r.errores.length);
+  fin([1, 2, 3, 4, 5, 6, 7].every((n) => r['C' + n + '_ok']) && !r.errores.length);
 })().catch((e) => { console.log('CARPETAS ' + JSON.stringify({ prueba: 'carpetas', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_carpetas.txt'), logs.join('\n')); process.exit(1); });

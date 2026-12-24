@@ -97,7 +97,8 @@ const recs = async (p, cid) => (await msgsOf(p, cid)).filter((m) => /"act":"rec"
   falso(idB, { s: -5 }); falso(idB, { s: '<b>9' }); falso(idB, { s: 1e99 * 1e300 }); falso('nx99999999', { s: 99999 }); falso(idB, { g: 'otro', s: 99999 }); await sleep(500);
   r.J4_falso = [suyo(A, idB), Object.keys(A.win.__nexoGameStatsRaw()).length];
   await sleep(500); A.win.close(); N[0].destroyActivity(); await sleep(600); N[0].load(); A = await boot('A', N[0]); await sleep(800); r.J4_reinicio = suyo(A, idB);
-  r.J4_ok = r.J4_no_repite === 0 && r.J4_falso.join() === '900,1' && r.J4_reinicio === 900;
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:contacto:unido', { detail: { de: idB, a: idC } })); await sleep(300); r.J4_unido = [suyo(A, idB), suyo(A, idC), A.win.__nexoGameH2H(idC, 'c4').w];
+  r.J4_ok = r.J4_unido.join() === '0,900,1' && r.J4_no_repite === 0 && r.J4_falso.join() === '900,1' && r.J4_reinicio === 900;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin(r.J1_ok && r.J2_ok && r.J3_ok && r.J4_ok && !r.errores.length);
 })().catch((e) => { console.log('RECORDS ' + JSON.stringify({ prueba: 'records', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_records.txt'), logs.join('\n')); process.exit(1); });
