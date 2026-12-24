@@ -513,7 +513,9 @@ ChatStream.prototype._sendFailed = function(idx, err) {
   // castigar al teléfono): queda pendiente (⏳) —lo rechazado, al primer «no»; sin Wi-Fi o sin internet, a los 3 intentos— y lo retoma
   // el reenvío de pendientes cuando haya camino (con su propia espera entre vueltas).
   var refused = rejected || (err && (err.code === 'LAN_DOWN' || (err.code === 'NET_DOWN' && /^Sin internet con /.test(String(err.message || ''))))); // i18n-ok: mensaje de error interno
-  if (refused && (rejected || fails >= 3) && !moved) {
+  // F-112: Bluetooth sin enlace con esa dirección y sin otro camino: unos 2 s de margen por si vuelve solo y queda pendiente (al volver el
+  // enlace sale lo que falta). Antes se probaba el mismo trozo una vez por segundo hasta 120 veces por vuelta.
+  if ((refused && (rejected || fails >= 3) && !moved) || (gone && fails >= 10 && !moved)) {
     console.log('[ChatStream] ' + self.msgId + ': el camino dice que no (' + String(err.message || err.code).substring(0, 80) + ') y no hay otro: queda pendiente, sin insistir'); // i18n-ok: registro
     self._etapa('camino_no');
     self._giveUpPending();
