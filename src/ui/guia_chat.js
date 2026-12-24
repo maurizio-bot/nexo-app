@@ -286,7 +286,7 @@ export function guiaAbrir() {
   var bar = _el('div', 'pf'), inp = _el('input'); inp.id = 'nx-guia-input'; inp.type = 'text'; inp.maxLength = 500; inp.autocomplete = 'off';
   inp.placeholder = t('pri_test_ph', 'Escribe un mensaje');
   var rec = _el('span', 'prc'); bar.style.position = 'relative';
-  var send = _el('button', 'pe', '🎤'); send.id = 'nx-guia-send';
+  var send = _el('button', 'pe', '🎤'); send.id = 'nx-guia-send'; send.setAttribute('aria-label', t('guia_mic', 'Nota de voz'));
   bar.append(inp, rec, send);
   ov.append(head, list, bar);
   _g = { ov: ov, list: list, inp: inp, send: send, bar: bar, rec: rec, timers: [], paso: null, obj: null, idleT: null, tap: 0 };

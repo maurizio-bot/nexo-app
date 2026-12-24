@@ -741,11 +741,11 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 .apar-seg button.on, .apar-fonts button.on { border-color: var(--nx-cyan); background: rgba(0, 200, 255, 0.14); }
 .apar-pick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0; }
 .apar-k { flex: 0 0 64px; font-size: 13px; color: var(--nx-muted); }
-.apar-sw { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; order: 3; min-width: 0; }
-.apar-sw button { width: 36px; height: 36px; padding: 0; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 1px var(--nx-line); }
-.apar-sw button.on { border-color: #fff; }
+.apar-sw { display: flex; flex-wrap: wrap; gap: 2px; flex: 1 0 100%; order: 3; min-width: 0; }
+.apar-sw button { width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 5px solid transparent; background-clip: padding-box !important; } /* se ve de 34, se toca de 44 */
+.apar-sw button.on { box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px rgba(0, 0, 0, .35); }
 .apar-pick input[type=color] { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--nx-line); border-radius: 12px; background: none; }
-#apar-reset { margin-top: 14px; }
+#apar-reset { margin-top: 4px; min-height: 44px; }
 
 /* ---------- Botones parejos (cola 32, botonesparejos.js) ----------
    Los de texto con relleno miden igual en todas las pantallas: .nx-btn y .nx-btn-primary 43 px (el primario no tenía borde y salía 2 px más
@@ -912,8 +912,7 @@ html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
 
 /* D-15b (dueño 24-12: «todos los botones completos»): 44 px de toque donde press.js no puede crecer hacia fuera */
 label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 44px; }
-.nx-est-who { cursor: default; } .nx-est-iav { cursor: default !important; }
 .nx-est-who[role="button"] { padding: 12px 0; margin: -12px 0; cursor: pointer; } .nx-est-iav[role="button"] { cursor: pointer !important; }
 #chat-via-ico { height: 44px; min-width: 40px; }
-.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
+.nx-chip, .e2e-verify, .e2e-qr-show, .e2e-qr-scan, .ble-req-accept, .ble-req-reject, #nexo-move-screen .move-close, .nx-add-empty-retry, .nx-add-empty-invite { min-height: 44px !important; }
 #chat-contact-info { min-height: 44px; box-sizing: border-box; justify-content: center; }

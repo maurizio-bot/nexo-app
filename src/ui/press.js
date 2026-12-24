@@ -268,6 +268,7 @@ export function initPress(doc) {
   d.addEventListener('pointercancel', onCancel, { capture: true, passive: true });
   d.addEventListener('scroll', onCancel, { capture: true, passive: true });
   w.addEventListener('blur', onCancel);
+  d.addEventListener('click', scheduleHit, { capture: true, passive: true }); // un toque puede enseñar algo que ya estaba en la página, escondido (menú «+», secciones de Ajustes)
   w.addEventListener('resize', scheduleHit);
   w.addEventListener('orientationchange', scheduleHit);
   var start = function() {

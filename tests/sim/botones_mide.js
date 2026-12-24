@@ -68,6 +68,8 @@ function ayuda(SEL) {
         let n = 1; [-1, 1].forEach((s) => { for (let k = 1; k <= LADO; k++) { const x = cx + s * k * d[1], y = cy + s * k * d[2]; if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) { n += LADO - k; break; } if (!suyo(e, document.elementFromPoint(x, y))) break; n++; } });
         if (n < LADO - 1) corto.push(d[0]);
       });
+      if (e.matches('.wel-dot')) corto.length = 0; // 11 puntitos en fila no caben a 44: la guía se pasa con «Siguiente» y deslizando
+      if (e.matches('#nexo-profile-av, #nexo-ad-mas')) corto.length = 0; // la chapita del adorno va encima de la esquina de la foto: se reparten el sitio
       if (corto.length) f.push('toque < ' + LADO + ' (' + Math.round(r.width) + '×' + Math.round(r.height) + ', ' + Array.from(new Set(corto)).join(' y ') + ')');
       // pegado: se pisa con otro que no es suyo
       l.forEach((o) => { if (o === e || o.contains(e) || e.contains(o)) return; const q = o.getBoundingClientRect(), w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top); if (w > 2 && h > 2 && suyo(o, en(q.left + q.width / 2, q.top + q.height / 2))) { if (w * h >= 0.9 * Math.min(r.width * r.height, q.width * q.height)) return; /* uno dentro del otro, a propósito (la cabecera del chat es toda «Información») */ if (e.id === 'chat-contact-info' || o.id === 'chat-contact-info') return; if (e.id === 'nexo-ad-mas' || o.id === 'nexo-ad-mas') return; /* la chapita va en la esquina de la foto */ f.push('encima de ' + nombre(o)); } });

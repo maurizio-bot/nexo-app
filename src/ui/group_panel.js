@@ -174,7 +174,7 @@ export function openGroupSettings(gid, opts) {
     var av = _el('div', 'ble-contact-avatar gset-photo'); av.style.cssText = 'width:64px;height:64px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;background:#2a2c48;';
     var img = gs.photoOf(gid);
     if (img) { av.style.backgroundImage = 'url("' + img + '")'; av.style.backgroundSize = 'cover'; } else av.textContent = '👥';
-    av.setAttribute('aria-hidden', 'true'); av.style.cursor = 'default'; top.appendChild(av); // la foto se cambia con su botón: esto solo se mira
+    av.setAttribute('aria-hidden', 'true'); av.style.setProperty('cursor', 'default', 'important'); top.appendChild(av); // la foto se cambia con su botón: esto solo se mira
     var nm = _el('input', 'gset-name nx-input'); nm.value = s.n; nm.maxLength = 60; nm.disabled = !can('edit');
     top.appendChild(nm); b.appendChild(top);
     if (can('edit')) {
