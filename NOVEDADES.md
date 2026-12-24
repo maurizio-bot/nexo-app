@@ -16,32 +16,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <es-419>
 - Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
 - Si apagas Tor mientras arranca, se queda apagado.
+- El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
+- Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
 </es-419>
 <it-IT>
 - Altre correzioni perché Nexbeat non resti bloccato: all’apertura, al ritorno, alla chiusura e con internet che non risponde.
 - Se spegni Tor mentre si avvia, resta spento.
+- Il «letto» non si perde più se la connessione cade quando apri la chat: parte da solo quando torna.
+- Se l'altro telefono non risponde, un file grande aspetta e parte da solo, senza toccarlo di nuovo.
 </it-IT>
 <en-US>
 - More fixes so Nexbeat does not get stuck: when opening, coming back, closing, and when the internet does not respond.
 - If you turn Tor off while it is starting, it stays off.
+- “Read” is no longer lost if the connection drops when you open a chat: it goes out by itself when it's back.
+- If the other phone doesn't answer, a large file waits and goes out by itself, without tapping again.
 </en-US>
 <pt-BR>
 - Mais correções para o Nexbeat não ficar travado: ao abrir, ao voltar, ao fechar e com a internet sem resposta.
 - Se você desligar o Tor enquanto ele inicia, ele fica desligado.
+- O «lido» não se perde mais se a conexão cair ao abrir o chat: sai sozinho quando ela volta.
+- Se o outro celular não responder, um arquivo grande espera e sai sozinho, sem tocar de novo.
 </pt-BR>
 <fr-FR>
 - D’autres corrections pour que Nexbeat ne reste pas bloqué : à l’ouverture, au retour, à la fermeture et quand internet ne répond pas.
 - Si vous éteignez Tor pendant son démarrage, il reste éteint.
+- Le « lu » ne se perd plus si la connexion coupe quand tu ouvres le chat : il part seul à son retour.
+- Si l'autre téléphone ne répond pas, un gros fichier attend et part seul, sans le toucher à nouveau.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK que sigue a la de rev/3d64f2a (rev/eec8bab, 24-12-2026)
-- El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
-- Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
-
-### APK que sigue a la 3785 (SEG-R 5 y F-149; rev/3d64f2a, 24-12-2026)
+### APK 3788 (SEG-R 5 y F-149; 24-12-2026)
 - Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
 - Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 
