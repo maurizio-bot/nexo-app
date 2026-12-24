@@ -81,7 +81,7 @@ export const ackLeidos = {
     var self = this, m = self._lr.get(nx), camino = self._rcptPath(nx);
     if (!m || !camino || camino.route || !readReceiptsOn()) return 0;
     var via = self._lrVia(camino.dev), espera = self._rcpt && self._rcpt.get(nx), junta = self._ackBatchOk(camino.dev, nx), ids = [];
-    if (via === 'net' && !(self.ble && self.ble.net && self.ble.net.canReach(nx))) return 0; // solo su buzón: no es un enlace directo
+    if (via === 'net' && !(self.ble && self.ble.net && (typeof self.ble._netLlego === 'function' ? self.ble._netLlego(nx) : self.ble.net.canReach(nx)))) return 0; // solo su buzón, o internet prestado por Bluetooth: no es un enlace directo
     m.forEach(function(e, id) {
       // Lo que salió con este enlace ya abierto no se perdió por él; lo de internet ya quedó guardado en el relé; lo pendiente ya reintenta solo
       if (e.at >= desde || !e.via || (via === 'net' && e.via === 'net') || (espera && espera.has('read_receipt:' + id)) || !puedeSalir(nx, id)) return;
