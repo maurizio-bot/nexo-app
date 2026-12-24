@@ -14,29 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
-- Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
-- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
+- En los chats de dos, cuando te escriben, un pulpito teclea junto al nombre. Debajo ves «en línea» o la última vez.
+- Se apaga en Ajustes, y entonces no lo ve ninguno de los dos.
+- Desliza el dedo desde el borde izquierdo para regresar, ahora en casi todas las pantallas.
 </es-419>
 <it-IT>
-- In un gruppo, scrivi @ per menzionare qualcuno: il suo nome è evidenziato e riceve l'avviso anche se il gruppo è silenziato (si può disattivare).
-- Note per te, nel tuo Profilo: una chat con te per salvare idee, liste, foto o file. Non vengono inviate a nessuno.
-- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
+- Nelle chat a due, quando ti scrivono, un polipetto digita accanto al nome. Sotto vedi «è online» o l'ultima volta.
+- Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
+- Scorri il dito dal bordo sinistro per tornare indietro, ora in quasi tutte le schermate.
 </it-IT>
 <en-US>
-- In a group, type @ to mention someone: their name is highlighted and they get notified even if the group is muted (can be turned off).
-- Notes to self, in your Profile: a chat with yourself to save ideas, lists, photos or files. They aren't sent to anyone.
-- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
+- In one-to-one chats, a little octopus types next to the name while someone writes to you. Below it you see “online” or last seen.
+- Turn it off in Settings and neither of you sees it.
+- Swipe from the left edge to go back, now on almost every screen.
 </en-US>
 <pt-BR>
-- Em um grupo, digite @ para mencionar alguém: o nome aparece destacado e a pessoa é avisada mesmo com o grupo silenciado (dá para desligar).
-- Notas para você, no seu Perfil: uma conversa com você para guardar ideias, listas, fotos ou arquivos. Não são enviadas a ninguém.
-- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
+- Nas conversas a dois, quando escrevem para você, um polvinho digita ao lado do nome. Embaixo você vê «on-line» ou a última vez.
+- Desligue em Ajustes e nenhum dos dois vê.
+- Deslize o dedo a partir da borda esquerda para voltar, agora em quase todas as telas.
 </pt-BR>
 <fr-FR>
-- Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
-- Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
-- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
+- Dans les chats à deux, un petit poulpe tape à côté du nom quand on vous écrit. Dessous, « en ligne » ou la dernière fois.
+- Désactivez-le dans Réglages : aucun des deux ne le voit.
+- Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
 </fr-FR>
 <!-- /APK -->
 

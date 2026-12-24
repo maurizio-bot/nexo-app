@@ -916,6 +916,12 @@ export default {
   wt_pide_s: "Wi-Fi がオフです。オンにすると速く受け取れます。インターネットは不要です。",
   wt_pide_aviso: "ファイルを送ろうとしています。Wi-Fi をオンにすると速く受け取れます。",
   wt_cerrar: "閉じる",
+  // D-10
+  viva_escribe: "入力中…",
+  viva_linea: "オンライン",
+  viva_ultima: "最終：{t}",
+  viva_ajuste: "入力中・オンライン・最終確認",
+  viva_ajuste_sub: "オフにすると、入力中や利用中であることが連絡先に表示されず、相手の状態も見えなくなります。1対1のチャットだけです。",
   mn_lista: "メンションする", // D-1: menciones con @ en grupos
   mn_avisar: "グループがミュート中でも、メンションされたら通知する",
   mute_note_grp: "メンションされたとき以外、メッセージの音や通知はありません。通話は鳴ります。",

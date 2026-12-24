@@ -916,6 +916,12 @@ export default {
   wt_pide_s: "Il tuo Wi-Fi è spento. Accendilo per riceverlo più in fretta; non serve internet.",
   wt_pide_aviso: "Vuole inviarti un file. Accendi il Wi-Fi per riceverlo più in fretta.",
   wt_cerrar: "Chiudi",
+  // D-10
+  viva_escribe: "sta scrivendo…",
+  viva_linea: "è online",
+  viva_ultima: "ultimo accesso: {t}",
+  viva_ajuste: "Sta scrivendo, online e ultimo accesso",
+  viva_ajuste_sub: "Se lo spegni, i tuoi contatti non vedono quando scrivi né quando ci sei, e tu non vedi i loro. Solo nelle chat a due.",
   mn_lista: "Menziona qualcuno", // D-1: menciones con @ en grupos
   mn_avisar: "Avvisami se mi menzionano, anche se il gruppo è silenziato",
   mute_note_grp: "Non suonerà né avviserà dei suoi messaggi, salvo se ti menzionano. Le chiamate suonano.",

@@ -916,6 +916,12 @@ export default {
   wt_pide_s: "你的 Wi-Fi 已关闭。打开后接收更快，无需互联网。",
   wt_pide_aviso: "想给你发送文件。打开 Wi-Fi 可更快接收。",
   wt_cerrar: "关闭",
+  // D-10
+  viva_escribe: "正在输入…",
+  viva_linea: "在线",
+  viva_ultima: "上次在线：{t}",
+  viva_ajuste: "正在输入、在线和上次在线",
+  viva_ajuste_sub: "关闭后，联系人看不到你何时在输入、何时在线，你也看不到他们的。仅限双人聊天。",
   mn_lista: "提及某人", // D-1: menciones con @ en grupos
   mn_avisar: "即使群聊已静音，有人提及我时也通知我",
   mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",

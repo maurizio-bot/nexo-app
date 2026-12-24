@@ -916,6 +916,12 @@ export default {
   wt_pide_s: "Wi-Fi Anda mati. Nyalakan agar lebih cepat diterima; tidak perlu internet.",
   wt_pide_aviso: "Ingin mengirimi Anda file. Nyalakan Wi-Fi agar lebih cepat diterima.",
   wt_cerrar: "Tutup",
+  // D-10
+  viva_escribe: "sedang mengetik…",
+  viva_linea: "sedang online",
+  viva_ultima: "terakhir dilihat: {t}",
+  viva_ajuste: "Mengetik, online, dan terakhir dilihat",
+  viva_ajuste_sub: "Jika dimatikan, kontak Anda tidak melihat kapan Anda mengetik atau ada di sini, dan Anda juga tidak melihat milik mereka. Hanya di chat berdua.",
   mn_lista: "Sebut seseorang", // D-1: menciones con @ en grupos
   mn_avisar: "Beri tahu saya jika disebut, meski grup dibisukan",
   mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",

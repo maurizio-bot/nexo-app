@@ -916,6 +916,12 @@ export default {
   wt_pide_s: "Wi-Fi'ınız kapalı. Daha hızlı almak için açın; internet gerekmez.",
   wt_pide_aviso: "Size bir dosya göndermek istiyor. Daha hızlı almak için Wi-Fi'ınızı açın.",
   wt_cerrar: "Kapat",
+  // D-10
+  viva_escribe: "yazıyor…",
+  viva_linea: "çevrimiçi",
+  viva_ultima: "son görülme: {t}",
+  viva_ajuste: "Yazıyor, çevrimiçi ve son görülme",
+  viva_ajuste_sub: "Kapatırsanız kişileriniz ne zaman yazdığınızı ve burada olduğunuzu görmez, siz de onlarınkini görmezsiniz. Yalnızca ikili sohbetlerde.",
   mn_lista: "Birinden bahset", // D-1: menciones con @ en grupos
   mn_avisar: "Grup sessizde olsa bile benden bahsedilirse bildir",
   mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
