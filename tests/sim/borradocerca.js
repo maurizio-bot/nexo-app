@@ -80,7 +80,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   // P2: vuelve a contestar; se toca «+» en su fila «identificando…»: al momento
   bb._sendKx = kx0;
   await wait(() => !A.win.bleInterface.isScanning, 40); // que la búsqueda de antes acabe: a veces acababa justo aquí y nadie volvía a buscar
-  await wait(() => found(A).length > 0, 30); await sleep(4000);
+  await scanFor(A, 45); await sleep(1000);
   r.P2_filas = found(A);
   const t2 = Date.now(); click(A.win, A.win.document.querySelector('#ble-new-device > div button'));
   r.P2_agregado = await wait(() => has(A, idB), 20); r.P2_ms = Date.now() - t2;
