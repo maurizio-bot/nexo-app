@@ -4,6 +4,7 @@
 //  C3  un archivo A MEDIAS que A reenvía por el grupo no se corta;
 //  C4  la bandeja del teléfono (app detrás, sin internet): sale lo 1 a 1 para B y se queda la copia del grupo; al volver la
 //      red, B recibe solo lo del grupo.
+//  C5  F-135: con la app de A CERRADA y B bloqueado, la copia del grupo que quedó en la bandeja le sale a B por internet.
 // Imprime BLOQUEOCORTE {json} y escribe last_logs_bloqueocorte.txt. Uso: node bloqueocorte.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -11,6 +12,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 const { NostrRelay } = require('./nostr_relay');
+const { pumpOutbox } = require('./netbg_mock');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
 const base = { readsContentFallback: true, retain: ['onPayloadReceived', 'onLanMessage', 'onLanUp', 'onLanDown'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noTor: true };
@@ -190,7 +192,17 @@ async function porBandeja(r) {
   r.C4_grupo_llega_s = await waitFor(() => has(B, gid, 'grupo en la bandeja'), 30000);
   await sleep(4000); r.C4_privado_no = !(await has(B, idA, 'privado en la bandeja'));
   r.C4_ok = r.C4_red_s !== null && r.C4_dentro_s !== null && r.C4_dentro_al_volver && r.C4_fuera_s !== null && r.C4_no_vuelve && r.C4_grupo_sigue && r.C4_grupo_llega_s !== null && r.C4_privado_no;
-
+  // ---------- C5 ----------
+  corta(A); await waitFor(() => !online(A), 10000); await sleep(1000);
+  A.win.NEXO_openGroupChat(gid); await sleep(600); sendText(A, 'grupo con la app cerrada'); await sleep(800); await closeChat(A);
+  const antes5 = enBandeja(); A.activa(false);
+  r.C5_dentro_s = await waitFor(() => enBandeja().some((x) => /^gm/.test(x) && !antes5.includes(x)), 20000);
+  await sleep(1500); try { A.win.bleInterface.net._closeAll(); } catch (e) {} A.win.close();
+  const claveB = ((A.native.netBg || {}).contacts || []).find((c) => c.nx === idB);
+  r.C5_clave_de_grupo = !!claveB && claveB.gm === 1; // con su clave marcada «gm»: de él, solo lo del grupo
+  const pb = await pumpOutbox(A.native); r.C5_sale = pb.publicados.some((x) => /^gm/.test(x)) && !pb.publicados.includes(priv);
+  r.C5_llega_s = await waitFor(() => has(B, gid, 'grupo con la app cerrada'), 20000);
+  r.C5_ok = r.C5_dentro_s !== null && r.C5_clave_de_grupo && r.C5_sale && r.C5_llega_s !== null;
 }
 
 (async () => {
@@ -198,7 +210,7 @@ async function porBandeja(r) {
   relays = [new NostrRelay(), new NostrRelay()];
   RELAYS = [await relays[0].start(), await relays[1].start()];
   await Promise.all([porBluetooth(r), porBandeja(r)]);
-  const ok = ['C1', 'C2', 'C3', 'C4'].every((k) => r[k + '_ok']);
+  const ok = ['C1', 'C2', 'C3', 'C4', 'C5'].every((k) => r[k + '_ok']);
   r.resultado = ok ? 'OK' : 'FALLO';
   save(); console.log('BLOQUEOCORTE ' + JSON.stringify(r)); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e && e.stack); save(); console.log('BLOQUEOCORTE ' + JSON.stringify({ prueba: 'bloqueocorte', resultado: 'FALLO', error: String(e && e.message).replace(/"/g, "'") })); process.exit(1); });

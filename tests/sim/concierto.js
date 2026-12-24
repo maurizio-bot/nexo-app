@@ -218,6 +218,21 @@ const cc = (p) => p.win.bleInterface.groups;
     await sleep(4000);
     r.seek_sin_modo_ignorado = !B.win.__nexoCC.sought().some((s) => s.nx === id(C)); }
 
+  // 7b. F-135: A busca otra vez a B y B lo BLOQUEA a media búsqueda: su nativo se queda sin A en el acto (seguiría mandándole la ubicación
+  //     con la app oculta), se va el aviso y se apaga su GPS. Al desbloquear, A vuelve al modo de B
+  { const conA = () => ((nB.ccModes && nB.ccModes.modes) || []).some((m) => m.g === gid && m.mem.some((x) => x.nx === id(A)));
+    await openChatWith(A, 'EDC'); click(A.win, await menuItem(A, 'chat-find')); await sleep(400); closeMenu(A);
+    await wait(() => !!rowOf(A, id(B)), 15); click(A.win, rowOf(A, id(B)));
+    const antes = gB.cleared;
+    r.bloq_buscando = await wait(() => B.win.__nexoCC.sought().some((s) => s.nx === id(A)) && conA(), 30);
+    B.win.__nexoBlock.set(id(A), true); // lo que llama el menú (bloqueo_ui.js)
+    r.bloq_nativo_sin_A = await wait(() => !conA(), 5);
+    r.bloq_aviso_se_va = await wait(() => !B.win.__nexoCC.sought().length && !$(B, '#nexo-cc-sought'), 5);
+    r.bloq_gps_apagado = await wait(() => gB.cleared > antes, 5);
+    B.win.__nexoBlock.set(id(A), false);
+    r.bloq_vuelve = await wait(() => conA(), 5);
+    A.win.__nexoHandleBack(); await closeChat(A); }
+
   // 8. ¿Sigues? y vencimiento
   cc(A).get(gid).cc.me = Date.now() + 10 * 60000; A.win.__nexoCC.tick(); await sleep(300);
   r.sigues = !!$(A, '#nexo-cc-ask');

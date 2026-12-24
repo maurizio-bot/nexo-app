@@ -890,5 +890,8 @@ html.nx-sol .message, html.nx-sol .nx-btn-s, html.nx-sol .nx-card { box-shadow: 
 
 /* F5 e5: el ícono del camino de la cabecera por calidad (mi medida + pista del par): bien azul · dudoso/intermedio amarillo · malo rojo */
 #chat-via-ico[data-q="b"] .via-ico { color: #4aa8ff; }
-#chat-via-ico[data-q="i"] .via-ico { color: #ffc861; }
-#chat-via-ico[data-q="m"] .via-ico { color: #ff6b6b; }
+/* F-138 (dueño 24-12): el de Bluetooth, el mismo azul que su aro en la lista (y al sol, el del aro al sol); amarillo y rojo por calidad, igual */
+#chat-via-ico[data-via="bluetooth"] .via-ico { color: #0050ff; }
+html.nx-sol #chat-via-ico[data-via="bluetooth"] .via-ico { color: #0037b0; }
+#chat-via-ico[data-via][data-q="i"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="i"] .via-ico { color: #ffc861; }
+#chat-via-ico[data-via][data-q="m"] .via-ico, html.nx-sol #chat-via-ico[data-via][data-q="m"] .via-ico { color: #ff6b6b; }
