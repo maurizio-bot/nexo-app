@@ -23,8 +23,11 @@ const { buildDir } = require('./srcmod');
   await pg.evaluate(() => document.getElementById('attach-menu').classList.toggle('expanded'));
   r.con_flechita = await vis();
   // coordinación 24-12: los rótulos no se pegan entre sí («ContactoEncuesta») y la pastilla cabe en 360 px
-  r.pegados = await pg.evaluate(() => { const l = Array.from(document.querySelectorAll('#attach-menu .attach-menu-item:not(.attach-more)')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return l.filter((a, i) => l.some((b, j) => j > i && Math.abs(a.top - b.top) < 5 && a.left < b.right && b.left < a.right)).length; });
-  r.cabe = await pg.evaluate(() => { const q = document.getElementById('attach-menu').getBoundingClientRect(); return q.left >= 0 && q.right <= Math.min(360, innerWidth); });
+  const p2 = await b.newPage({ viewport: { width: 360, height: 640 } });
+  await p2.setContent('<style>' + css + '\n' + fs.readFileSync(path.join(buildDir, 'src/styles/nexo_theme.css'), 'utf8') + '</style><body>' + menu + '</body>');
+  await p2.evaluate(() => { const m = document.getElementById('attach-menu'); m.classList.remove('hidden'); m.classList.add('visible', 'expanded'); });
+  r.pegados = await p2.evaluate(() => { const l = Array.from(document.querySelectorAll('#attach-menu .attach-menu-item:not(.attach-more)')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.getBoundingClientRect()); return l.filter((a, i) => l.some((b, j) => j > i && Math.abs(a.top - b.top) < 5 && a.left < b.right && b.left < a.right)).length; });
+  r.cabe = await p2.evaluate(() => { const q = document.getElementById('attach-menu').getBoundingClientRect(); return q.left >= 0 && q.right <= Math.min(360, innerWidth); });
   r.dos_filas = await pg.evaluate(() => { const ys = new Set(Array.from(document.querySelectorAll('#attach-menu .attach-menu-item')).filter((e) => getComputedStyle(e).display !== 'none').map((e) => Math.round(e.getBoundingClientRect().top))); return ys.size; });
   await b.close();
   // el JS: la flechita cambia «expanded» y cerrar el menú lo quita
