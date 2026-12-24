@@ -133,11 +133,11 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   await closeChat(A); await openChat(A, idB); await sleep(500);
   const nB0 = (await msgsOf(B, idA)).length, hola = (await msgsOf(A, idB)).find((m) => /hola B/.test(m.content));
   it = await menu(A, hola.msgId); click(A.win, it.find((x) => /mm-forward|mm-fwd/.test(x.className))); await sleep(400);
-  const f1 = $(A, '#nexo-forward-sheet .fw-row'); r.N5_primera = f1 ? (f1.querySelector('.fw-name') || {}).textContent : null;
+  const f1 = $(A, '#nexo-forward-sheet .fw-row'); r.N5_primera = f1 ? (f1.querySelector('.fw-name') || {}).textContent : null; r.N5_iniciales = f1 ? !!f1.querySelector('[data-ini]') : null; // el icono, sin iniciales debajo
   if (f1) { const cb = f1.querySelector('input'); cb.checked = true; cb.dispatchEvent(new A.win.Event('change')); click(A.win, $(A, '#nexo-forward-sheet .fw-send')); }
   r.N5_llega_s = await waitFor(async () => (await msgsOf(A, idA)).some((m) => /hola B/.test(m.content)), 8000);
   await sleep(2500); r.N5_a_B = (await msgsOf(B, idA)).length - nB0;
-  r.N5_ok = /Notas para ti/.test(r.N5_primera || '') && r.N5_llega_s !== null && r.N5_a_B === 0;
+  r.N5_ok = r.N5_iniciales === false && /Notas para ti/.test(r.N5_primera || '') && r.N5_llega_s !== null && r.N5_a_B === 0;
 
   // ---------- N6: el respaldo Fénix ----------
   const fx = A.win.bleInterface.fenix, partes = [];
