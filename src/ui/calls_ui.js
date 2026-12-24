@@ -86,7 +86,6 @@ function _stopTone() {
 // Ronda 2770: el tono de una llamada entrante respeta el modo del teléfono (antes sonaba como multimedia aunque estuviera
 // en silencio o en "No molestar"); con vibración, solo vibra. Con la app oculta ya suena el aviso del sistema (que lo
 // respeta): no se suma el de la app (antes sonaban los dos).
-var _tonoSuelto = false;
 function _startIncomingTone() {
   if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && _callNotif) return;
   var pl = _plugin();
@@ -815,7 +814,7 @@ export function notifyIncoming(st, texto) { // texto: el del aviso de mensaje (n
   if (pl && typeof pl.notifyCall === 'function') { pl.notifyCall({ chatId: st.nx, name: _name(st.nx), video: !!st.video, offerId: st.offerMid || '' }).catch(function() {}); _callNotif = true; return; }
   if (pl && typeof pl.notifyMessage === 'function') pl.notifyMessage({ chatId: st.nx, name: _name(st.nx), msgId: st.id, text: texto || t('call_incoming_notif', '📞 Llamada entrante'), count: 1 }).catch(function() {});
 }
-var _callNotif = false;
+var _callNotif = false, _tonoSuelto = false;
 function _lockScreenDone() { var pl = _plugin(); if (pl && typeof pl.callScreenDone === 'function') pl.callScreenDone().catch(function() {}); }
 // ¿Sigue la llamada con la app abierta sobre el bloqueo? (la otra de las dos, F-29)
 function _enLlamada() { var b = _bi(); return !!(b && b.gcall && b.gcall.gc) || [_calls(), _calls2()].some(function(c) { return c && c.call && c.call.state !== 'ended'; }); } // F-132: también la de grupo
@@ -953,10 +952,9 @@ function _onCountChange() {
 export function installCallsUi() {
   _installButton();
   installCallFull(function() { _callNotif = false; if (!_ring) { _tonoSuelto = true; _startIncomingTone(); } }); // F-132
-  // El tono puesto así (aviso callado) puede ser de la segunda línea o de grupo, que no lo paran: fuera en cuanto ya no suena ninguna
-  ['nexo:call2', 'nexo:gcall', 'nexo:gcallEnded'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(function() { if (_tonoSuelto && !suenaEntrante()) { _tonoSuelto = false; _stopTone(); } }, 0); }); });
-  window.addEventListener('nexo:gcallEnded', function() { setTimeout(function() { if (!_enLlamada()) _lockScreenDone(); }, 0); }); // la de grupo también deja de verse sobre el bloqueo
-  // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
+  ['nexo:call2', 'nexo:gcall', 'nexo:gcallEnded'].forEach(function(n) { window.addEventListener(n, function() { setTimeout(function() { // la segunda y la de grupo no paran ese tono ni sueltan el bloqueo
+    if (_tonoSuelto && !suenaEntrante()) { _tonoSuelto = false; _stopTone(); } if (n === 'nexo:gcallEnded' && !_enLlamada()) _lockScreenDone(); }, 0); }); });
+    // 3155: la llamada 1-a-1 minimizada (barra arriba, call_bar.js)
   registerCallBar('1', {
     el: function() { return document.getElementById('nexo-call-screen'); },
     can: function() { var c = _calls(), s = c && c.state(); return !!(s && (s.state === 'active' || s.state === 'calling')); },

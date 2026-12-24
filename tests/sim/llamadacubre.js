@@ -21,16 +21,14 @@ const tapado = (page, id) => page.evaluate((sid) => {
 
 (async () => {
   const r = { prueba: 'llamadacubre', casos: {} };
-  const H = await callHarness({ buildDir, names: ['A', 'B'], shots: SHOTS });
+  const H = await callHarness({ buildDir, names: ['A', 'B'], shots: SHOTS, nativo: { B: { alerts: { notifications: false, fullScreen: false, overlay: false, battery: false }, vendor: 'samsung', alertSticky: ['overlay'] } } });
   const { P, logs } = H;
   if (!(await H.pair('A', 'B'))) { console.log('LLAMADACUBRE ' + JSON.stringify({ resultado: 'FALLO', error: 'no empareja' })); process.exit(1); }
   await H.wifiAll();
   await clickRowNamed(P.A, '#main-contacts-list .ble-contact-row', 'B'); await sleep(600);
-  // Los permisos en fila (permisosfila.js), en un Chromium de verdad: B abre la versión nueva y le falta todo. Cada paso cabe entero en la
+  // Los permisos en fila (permisosfila.js), en un Chromium de verdad: a B le falta todo al abrir. Cada paso cabe entero en la
   // pantalla; si suena una llamada a mitad, la llamada va encima y, al terminar, la fila sigue donde estaba
   const foto = async (n) => { if (SHOTS) await P.B.screenshot({ path: path.join(SHOTS, n + '.png') }); };
-  Object.assign(H.nat.B.opts, { alerts: { notifications: false, fullScreen: false, overlay: false, battery: false }, vendor: 'samsung', alertSticky: ['overlay'] });
-  await P.B.reload(); await P.B.waitForFunction(() => window.NEXO && window.NEXO.initialized, null, { timeout: 20000 });
   const paso = () => P.B.evaluate(() => { const o = document.getElementById('nexo-permisos'); return o ? o.getAttribute('data-paso') : ''; });
   const cabe = () => P.B.evaluate(() => { const o = document.getElementById('nexo-permisos'); return o.scrollHeight <= innerHeight + 1 && o.scrollWidth <= innerWidth + 1 &&
     ['nexo-perm-si', 'nexo-perm-no'].every((id) => { const b = document.getElementById(id), q = b.getBoundingClientRect(); return q.bottom <= innerHeight && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) === b; }); });
@@ -42,6 +40,7 @@ const tapado = (page, id) => page.evaluate((sid) => {
     if (k === 'overlay') {
       await click(P.A, '#nexo-call-btn');
       c.suena = (await waitFor(async () => (await calls(P.B)).uno === 'ringing', 20000)) !== null; await sleep(700);
+      if (!c.suena) { require('fs').writeFileSync(path.join(__dirname, 'last_logs_llamadacubre.txt'), logs.join('\n')); console.log('LLAMADACUBRE ' + JSON.stringify(Object.assign(r, { resultado: 'FALLO', error: 'la llamada no entra' }))); process.exit(1); } // sin llamadas no hay nada más que mirar
       c.llamada = await tapado(P.B, 'nexo-call-screen'); await foto('permiso_con_llamada');
       await click(P.B, '#nexo-call-screen .call-reject'); await H.hangAll(); await sleep(3000);
       c.sigue = (await paso()) === k;
@@ -106,6 +105,7 @@ const tapado = (page, id) => page.evaluate((sid) => {
   const rp = r.permisos, permisosOk = rp.fin && ['notifications', 'fullScreen', 'overlay', 'battery', 'vendor'].every((k) => rp[k] && rp[k].sale && rp[k].cabe) && rp.overlay.suena && limpio(rp.overlay.llamada) && rp.overlay.sigue && rp.overlay.gris;
   const ok = Object.values(r.casos).every((c) => limpio(c.sonando) && limpio(c.en_curso) && c.selector_a_la_vista && c.bloqueado_sin_contactos && c.sigue_abierto) && permisosOk && limpio(r.grupo) && r.grupo_tono && r.grupo_tono_para && r.grupo_fin && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
+  require('fs').writeFileSync(path.join(__dirname, 'last_logs_llamadacubre.txt'), logs.join('\n'));
   console.log('LLAMADACUBRE ' + JSON.stringify(r));
   await H.close(); process.exit(ok ? 0 : 1);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -772,7 +772,6 @@ class NexoBlePlugin : Plugin() {
     @Volatile internal var activeChatNx: String = ""
 
     @PluginMethod fun setActiveChat(call: PluginCall) = setActiveChatImpl(call)
-
     @PluginMethod fun clearChatNotification(call: PluginCall) = clearChatNotificationImpl(call)
     @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
