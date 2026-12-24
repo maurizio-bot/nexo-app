@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
-- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
+- Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
+- Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.
 </es-419>
 <it-IT>
-- Cerca in tutte le chat e i gruppi insieme: scrivi nella barra delle Chat e tocca un messaggio per aprirlo.
-- Ora puoi modificare un messaggio fino a 24 ore dopo averlo inviato.
+- Tastiera privata: chiede alla tastiera di non imparare da ciò che scrivi (Impostazioni → Privacy).
+- Se hai sbagliato il tuo nome, puoi correggerlo una volta nei primi 7 giorni.
 </it-IT>
 <en-US>
-- Search all your chats and groups at once: type in the Chats bar and tap a message to jump straight to it.
-- You can now edit a message up to 24 hours after sending it.
+- Private keyboard: asks your keyboard not to learn from what you type (Settings → Privacy).
+- If you got your name wrong, you can correct it once within the first 7 days.
 </en-US>
 <pt-BR>
-- Busque em todas as conversas e grupos de uma vez: escreva na barra de Conversas e toque numa mensagem para ir até ela.
-- Agora você pode editar uma mensagem até 24 horas depois de enviá-la.
+- Teclado privado: pede ao teclado que não aprenda com o que você escreve (Ajustes → Privacidade).
+- Se errou seu nome, pode corrigi-lo uma vez nos primeiros 7 dias.
 </pt-BR>
 <fr-FR>
-- Cherchez dans toutes vos discussions et groupes à la fois : écrivez dans la barre des discussions et touchez un message pour y aller.
-- Vous pouvez modifier un message jusqu'à 24 heures après l'envoi.
+- Clavier privé : demande au clavier de ne pas apprendre de ce que vous écrivez (Réglages → Confidentialité).
+- Si vous vous êtes trompé de nom, vous pouvez le corriger une fois dans les 7 premiers jours.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de junta-c1 (F-105 y D-4; 24-12-2026)
+- Busca en todos tus chats y grupos a la vez: escribe en la barra de Chats y toca un mensaje para ir directo a él.
+- Ahora puedes editar un mensaje hasta 24 horas después de enviarlo.
 
 ### APK 3809 (F-162 y F-163; 24-12-2026)
 - Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.

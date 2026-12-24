@@ -895,4 +895,12 @@ export default {
   wt_cerrar: "Kapat",
   bus_msgs: "Mesajlar",
   bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
+  // D-12
+  name_gate_7d: "Yanlış yazarsanız ilk 7 gün içinde bir kez düzeltebilirsiniz.",
+  name_fix_title: "Adınızı düzeltin",
+  name_fix_body: "Yalnızca bir kez düzeltebilirsiniz. Kişileriniz sohbette eski ve yeni adınızı görür.",
+  name_fix_note: "✏️ Adını düzeltti: önce «{a}», şimdi «{b}».",
+  name_fix_note2: "✏️ Adını düzeltti: şimdi «{b}».",
+  prof_seen_fix: "Kişileriniz sizi «{name}» olarak görür. Bir kez düzeltebilirsiniz; kalan gün: {n}.",
+  prof_name_fix: "Adımı düzelt",
 };
