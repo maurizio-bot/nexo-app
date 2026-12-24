@@ -14,25 +14,35 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
+- En llamadas de grupo, al acercar el teléfono al oído el sonido pasa al auricular.
+- Si borras un mensaje escrito nada más abrir la app antes de que salga, ya no se manda.
 - La primera vez que abres un chat, el consejo ya no tapa el aviso de cifrado, y se quita al volver a la lista.
 </es-419>
 <it-IT>
+- Nelle chiamate di gruppo, avvicinando il telefono all'orecchio l'audio passa all'auricolare.
+- Se elimini un messaggio scritto appena aperta l'app prima che parta, non viene più inviato.
 - La prima volta che apri una chat, il consiglio non copre più l'avviso di cifratura e sparisce quando torni all'elenco.
 </it-IT>
 <en-US>
+- In group calls, holding the phone to your ear moves the sound to the earpiece.
+- If you delete a message written right after opening the app before it leaves, it is no longer sent.
 - The first time you open a chat, the tip no longer covers the encryption notice, and it goes away when you return to the list.
 </en-US>
 <pt-BR>
+- Nas chamadas em grupo, ao aproximar o celular do ouvido o som passa para o alto-falante de ouvido.
+- Se você apagar uma mensagem escrita logo ao abrir o app antes de ela sair, ela não é mais enviada.
 - Na primeira vez que você abre uma conversa, a dica não cobre mais o aviso de criptografia e some ao voltar para a lista.
 </pt-BR>
 <fr-FR>
-- La première fois que tu ouvres une discussion, l'astuce ne cache plus l'avis de chiffrement et disparaît au retour à la liste.
+- Dans les appels de groupe, quand vous approchez le téléphone de l'oreille, le son passe dans l'écouteur.
+- Si vous supprimez un message écrit dès l'ouverture de l'app avant son départ, il n'est plus envoyé.
+- La première fois que vous ouvrez une discussion, l'astuce ne cache plus l'avis de chiffrement et disparaît au retour à la liste.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK de rev/86a589c (junta-s4a: F-ROTID2, F-1, F-84c y F-7c; 24-12-2026)
+### APK de rev/86a589c (F-ROTID2, F-84c, F-84d, F-7c y F-1; 24-12-2026)
 - Lo que escribes nada más abrir la app sale a la primera, también en grupos.
 - En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
 - Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
