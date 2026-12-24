@@ -1,7 +1,7 @@
 # Pendientes (cuenta única; la lleva coordinación) · corte 24-12 20:20 UTC, APK 3812
-Por hacer: **19** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **25** · total: **44**. El detalle de cada una, en COLA_S y COLA_F.
+Por hacer: **18** · funciones nuevas (sí del dueño 24-12 19:05 UTC): **25** · total: **43**. El detalle de cada una, en COLA_S y COLA_F.
 - **Seguridad (5):** SEG-M2 partes 2 y 3 (con SEG-N) · SEG-A etapa 2 · SEG-M1 · SEG-Q · V-2b (la última)
-- **Mensajes, llamadas y caminos (6):** F-100 (segundo servicio) · F-107 · F-108 · F-38 · F-126 · F-161 (desplegar el servicio)
+- **Mensajes, llamadas y caminos (5):** F-100 (segundo servicio) · F-107 · F-38 · F-126 · F-161 (desplegar el servicio)
 - **Pantallas, medidas y textos (7):** F-92 resto (una frase de Ajustes y un conteo) · F-96 · F-102 (medir en teléfonos) · F-103 · F-10 · F-32 parte 2 · D-23b (26-12)
 - **Pruebas inestables, sin efecto visto en la app (1):** T-REOF (arreglada en parte; espera registro)
 - **Funciones nuevas, en marcha (25; F-159, D-16, D-20, F-39 y F-106 esperan decisión propia):** D-1 a D-3 · D-5 · D-7 · D-9 a D-21 · F-39 · F-104 · F-106 · F-109 · F-110 · F-150 (internet prestado recíproco) · F-159 (guardar y llevar copias)
@@ -12,7 +12,7 @@ Al publicar una APK se quita de aquí lo que salió y se corrige la cuenta; lo n
 1. **D-7 Enlace para invitar a una llamada:** hay una llamada en curso y con un enlace se invita a alguien a entrar (nota del dueño); quien llama acepta a cada persona.
 2. **D-11 Chats ocultos:** chats que no salen en la lista y se abren con un dibujo propio; el aviso llega sin nombre.
 3. **D-13 Tope de espacio por contacto:** cuánto puede ocupar cada chat; al llenarse borra archivos viejos ya vistos, nunca textos.
-4. **D-15 Nexbeat Touch, parte 2:** nota del dueño: manejar la pantalla deslizando el dedo en lugar de con botones. Ojo: lo que hay hoy con ese nombre es la vibración y el efecto al tocar.
+4. **D-15 Nexbeat Touch, parte 2 (VERIFICADA con el dueño, en marcha):** deslizar el dedo para regresar a la pantalla anterior en todas las pantallas, y que todos los botones estén completos.
 5. **D-16 Sonidos propios:** tonos de Nexbeat para mensajes y llamadas; los elige el dueño.
 6. **D-17 Contador de cercanos y saludo:** cuánta gente con Nexbeat hay cerca, con saludo opcional.
 7. **D-18 Captura larga:** guardar en una sola imagen un chat que no cabe en la pantalla.
