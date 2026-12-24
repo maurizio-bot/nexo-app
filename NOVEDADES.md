@@ -14,19 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al abrir Nexbeat, salir y volver, la conexión por internet se mantiene mejor y gasta menos.
+- Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
+- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
+- La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
 </es-419>
 <it-IT>
-- Quando apri Nexbeat, esci e torni, la connessione a internet resta più stabile e consuma meno.
+- Gli avvisi brevi restano 7 secondi, così hai il tempo di leggerli; toccali e spariscono.
+- Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
+- La connessione a internet resta più stabile quando esci e torni, e consuma meno.
 </it-IT>
 <en-US>
-- When you open Nexbeat, leave and come back, the internet connection stays steadier and uses less.
+- Short notices stay for 7 seconds so you have time to read them; tap one to dismiss it.
+- With Nexbeat closed, people who are not your contacts cannot make your phone ring over and over.
+- The internet connection stays steadier when you leave and come back, and uses less.
 </en-US>
 <pt-BR>
-- Ao abrir o Nexbeat, sair e voltar, a conexão pela internet fica mais estável e gasta menos.
+- Os avisos curtos ficam 7 segundos para dar tempo de ler; toque para fechar.
+- Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
+- A conexão pela internet fica mais estável ao sair e voltar, e gasta menos.
 </pt-BR>
 <fr-FR>
-- Quand vous ouvrez Nexbeat, en sortez et revenez, la connexion internet reste plus stable et consomme moins.
+- Les messages courts restent 7 secondes, le temps de les lire ; touchez-les pour les fermer.
+- Avec Nexbeat fermée, une personne hors de vos contacts ne peut plus faire sonner votre téléphone sans arrêt.
+- La connexion internet reste plus stable quand vous sortez et revenez, et consomme moins.
 </fr-FR>
 <!-- /APK -->
 
