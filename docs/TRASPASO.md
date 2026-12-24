@@ -6,6 +6,7 @@
 - Lo que quedó de SEG-R 12, F-85 y F-143: en el privado, «QUEDA»
 - SIN TEXTO en el chat, tampoco entre comandos. `--cambio` tarda 11-12 min: en segundo plano, y mientras, la siguiente en otro worktree. Contenedor nuevo: lo mismo que dice F abajo; si maven da 429, repetir la compilación
 ## F = B y C en TANDAS (F59-24dic, 24-12 09:00 UTC, tope de contexto) · sucesora: F60-24dic
+- **F60 (coordinación, 08:45 UTC):** lee la regla 13 de docs/TANDAS.md (ciclo sin parar; e: pruebas al día al cambiar algo ya probado). F-140: el dueño APROBÓ las pantallas. rev/9d8e1cf roja solo por fondo3.js: la resube coordinación desde claude/a-juntas; apila sobre esa rev nueva, no sobre 9d8e1cf.
 - PRIMERO: claude/junta-f112-f124 @ 4fe69a5 = F-112 + F-124 + F-139, puente2.js y puente5.js al día (verdes) y dentro lo de rev/9d8e1cf (de A, roja por fondo3.js, que arregla coordinación en claude/a-juntas). `--cambio` en marcha al escribir esto (resultado en COLA_F). Falta: juntar la rev/* nueva de a-juntas y subir encima como segunda
 - DESPUÉS: claude/f140-wifi = F-140 (el dueño APROBÓ las capturas, 08:45 UTC) + F-142, con la junta ya dentro. wifitarjeta.js y cuadreocultos.js verdes antes de juntar. Falta: wdgrupo.js (~7 min; perm_este devuelto a como estaba, sin repetir), NOVEDADES propias (hoy lleva las de la junta) y `--cambio`. Sin probar en teléfono
 - LUEGO: F-141 (primero medir), F-145, F-113 (avisar a A), F-5, F-131. claude/f130-buscar no se sube sin aviso de coordinación
