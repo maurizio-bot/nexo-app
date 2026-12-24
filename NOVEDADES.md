@@ -42,11 +42,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK de rev/eec8bab (24-12-2026)
+### APK de rev/3170011 (F-155, F-157, F-113, F-131 y F-145; 24-12-2026)
+- Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
+- Si apagas Tor mientras arranca, se queda apagado.
 - El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
 - Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
 
-### APK que sigue a la 3785 (rev/3d64f2a, 24-12-2026)
+### APK 3788 (SEG-R 5 y F-149; 24-12-2026)
 - Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
 - Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 

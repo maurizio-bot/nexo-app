@@ -260,13 +260,16 @@ class NetOutbox {
         nearNuevo = false
         val nuevo = next.keys.any { it !in items }
         items.clear(); items.putAll(next)
-        if (nuevo) BlePerfil.marca(t) // F7 c2: mensaje nuevo en la bandeja = modo alto YA (flanco), sin esperar al repaso
+        if (nuevo) hayNuevo = true
         rid.clear(); rid.putAll(nextRid); ridEpochS = ep
         this.myToken = tok; this.wakeUrl = url
         return changed
     }
 
     /** La app lo retira (lo mandó ella, llegó su ✓✓ o se borró). */
+    private var hayNuevo = false
+    /** ¿Entró algo nuevo desde la última vez? (F-157: el modo del Bluetooth lo sube NetBg.outboxSet, ya sin este cerrojo) */
+    @Synchronized fun tomaNuevo(): Boolean = hayNuevo.also { hayNuevo = false }
     @Synchronized fun drop(id: String): Boolean = items.remove(id) != null
 
     @Synchronized fun clear(): Boolean { val had = items.isNotEmpty() || near.isNotEmpty() || myToken.isNotEmpty(); items.clear(); rid.clear(); near.clear(); myToken = ""; wakeUrl = ""; return had }

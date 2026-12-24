@@ -52,6 +52,7 @@ internal fun NexoBlePlugin.wifiLockHold(on: Boolean) {
 //   - al SOLTAR (archivo completo): se libera el wakelock. La Wi-Fi la maneja el ciclo de vida (onPause la toma,
 //     onResume la suelta), así que no la toco acá (NetBg puede seguir necesitándola en segundo plano).
 internal fun NexoBlePlugin.xferAwakeHold(on: Boolean) {
+    if (on && appCtx != null) try { wifiLockHold(true); BlePerfil.marca(System.currentTimeMillis()) } catch (e: Exception) { Log.w(TAG, "xferAwakeHold: ${e.message}") } // F7: transferencia grande = modo alto. F-157: fuera del cerrojo del plugin (marca pregunta a otros)
     synchronized(this) {
         val ctx = appCtx ?: return
         try {
@@ -59,7 +60,6 @@ internal fun NexoBlePlugin.xferAwakeHold(on: Boolean) {
                 val wl = xferWakeLock ?: (ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager)
                     .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "nexo:xfer").also { it.setReferenceCounted(false); xferWakeLock = it }
                 wl.acquire(XferAwake.MAX_HOLD_MS); MedidaBatHome.candado("archivo", XferAwake.MAX_HOLD_MS)
-                wifiLockHold(true); BlePerfil.marca(System.currentTimeMillis()) // F7: transferencia grande = modo alto
                 // 2995: el JS lo re-toma en cada bloque (~2 veces por segundo): una línea cada 30 s, no una por bloque (taparon el diagnóstico del dueño)
                 val nowMs = System.currentTimeMillis()
                 if (nowMs - xferLogAt > 30_000) { xferLogAt = nowMs; nlog()?.add("INFO", "XFER", "Despierto para una transferencia grande por internet (tope ${XferAwake.MAX_HOLD_MS / 60000} min)") }

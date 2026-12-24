@@ -454,13 +454,13 @@ class NetBg(
     /** La lista entera de lo pendiente (reemplaza). Devuelve cuántos quedan. */
     fun outboxSet(list: List<NetOutbox.Item>, myToken: String, wakeUrl: String, ridKeys: Map<String, String>? = null, epochS: Long = 0L): Int {
         val before = outbox.size()
-        if (outbox.set(list, myToken, wakeUrl, ridKeys, epochS)) {
+        val cambio = outbox.set(list, myToken, wakeUrl, ridKeys, epochS); if (outbox.tomaNuevo()) BlePerfil.marca(System.currentTimeMillis()) // F7 c2: mensaje nuevo en la bandeja = modo alto YA (flanco), sin esperar al repaso
+        if (cambio) {
             outboxChanged()
             val n = outbox.size()
             if (n > 0 || before > 0) log("Bandeja de salida: $n mensaje(s) pendiente(s) quedan a cargo del teléfono (salen por internet aunque NEXO se duerma)")
         }
-        if (running) synchronized(lock) { lock.notifyAll() }
-        return outbox.size()
+        if (running) synchronized(lock) { lock.notifyAll() }; return outbox.size()
     }
     fun outboxBigUp(id: String, k: Int, ev: String) { if (outbox.bigUp(id, k, ev, System.currentTimeMillis())) outboxChanged() } // F-36
     fun outboxDrop(id: String) { if (outbox.drop(id)) outboxChanged() else outbox.spool?.delete(id) }
@@ -639,7 +639,7 @@ class NetBg(
     private fun park(r: NetBgRele) {
         r.deja(since, sincePiso)
         val ws = r.suelta("datos") ?: return
-        try { ws.close() } catch (e: Exception) { }
+        ws.close()
     }
 
     // 3204: una línea al registro al cambiar de modo o de relés escuchados (con datos) y otra al volver al Wi-Fi
