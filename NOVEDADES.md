@@ -14,30 +14,39 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
-- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
+- Tus chats renuevan solos, cada día o cada 50 mensajes, la protección contra los ordenadores cuánticos del futuro. Vale cuando los dos tienen esta versión.
 </es-419>
 <it-IT>
-- Se ti scrive qualcuno che non è tra i tuoi contatti, vedi il suo nome solo se si verifica che viene dal suo telefono; altrimenti, o se usa una versione precedente, vedi il suo Nexbeat ID.
-- Via Bluetooth, una foto normale non arriva più a volte come «visualizza una volta» quando se ne perde un pezzo per strada: viene richiesto di nuovo e arriva bene.
+- Le tue chat rinnovano da sole, ogni giorno o ogni 50 messaggi, la protezione contro i computer quantistici del futuro. Vale quando entrambi avete questa versione.
 </it-IT>
 <en-US>
-- When someone who is not in your contacts writes to you, you see their name only if it is confirmed to come from their phone; if not, or if they use an older version, you see their Nexbeat ID.
-- Over Bluetooth, a normal photo no longer sometimes arrives as “view once” when a piece is lost on the way: it is requested again and arrives as it should.
+- Your chats now renew their protection against future quantum computers by themselves, every day or every 50 messages. It works when you both have this version.
 </en-US>
 <pt-BR>
-- Se alguém que não é seu contato escrever para você, o nome só aparece se for confirmado que veio do telefone dele; se não, ou se usar uma versão anterior, você vê o Nexbeat ID.
-- Pelo Bluetooth, uma foto normal não chega mais às vezes como “ver uma vez” quando um pedaço se perde no caminho: ele é pedido de novo e a foto chega certa.
+- Suas conversas renovam sozinhas, a cada dia ou a cada 50 mensagens, a proteção contra os computadores quânticos do futuro. Vale quando os dois têm esta versão.
 </pt-BR>
 <fr-FR>
-- Si une personne hors de vos contacts vous écrit, son nom ne s’affiche que s’il est confirmé qu’il vient de son téléphone ; sinon, ou si elle a une version plus ancienne, vous voyez son Nexbeat ID.
-- Par Bluetooth, une photo normale n’arrive plus parfois en « voir une fois » quand un morceau se perd en route : il est redemandé et la photo arrive bien.
+- Vos discussions renouvellent seules, chaque jour ou tous les 50 messages, la protection contre les ordinateurs quantiques du futur. Il faut que vous ayez tous les deux cette version.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK que sigue a la 3783 (F-154; rev/3738186, 24-12-2026)
+### APK que sigue a la de rev/3170011 (SEG-S, SEG-A 1b y F-152; claude/junta-s2, 24-12-2026)
+- Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
+- Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
+
+### APK que sigue a la 3788 (F-155, F-157 y lo de claude/junta-b3; rev/3170011, 24-12-2026)
+- Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
+- Si apagas Tor mientras arranca, se queda apagado.
+- El «leído» ya no se pierde si la conexión se corta al abrir el chat: sale solo cuando vuelve.
+- Si el otro teléfono no contesta, un archivo grande espera y sale solo, sin que lo toques otra vez.
+
+### APK 3788 (SEG-R 5 y F-149; 24-12-2026)
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
+- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
+
+### APK 3785 (F-154; 24-12-2026)
 - Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
 
 ### APK 3783 (F-140, F-141 y F-142; 24-12-2026)

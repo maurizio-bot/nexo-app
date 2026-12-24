@@ -31,6 +31,7 @@ class WsClient(
 ) {
     companion object {
         const val HANDSHAKE_MS = 15000
+        const val DESPEDIDA_MS = 10000L       // al cerrar, lo que pueden tardar en salir el envío a medias y la despedida (nadie los espera)
         const val MAX_LINE = 8192             // una línea de la respuesta HTTP
         const val MAX_HEADERS = 100           // líneas de cabecera
         const val MAX_MESSAGE = 4_000_000     // un mensaje entero (todas sus tramas): lo mismo que una trama sola
@@ -137,8 +138,8 @@ class WsClient(
         onClose(why)
     }
 
-    private fun frame(op: Int, payload: ByteArray): Boolean {
-        val o = out ?: return false
+    private fun frame(op: Int, payload: ByteArray, o: OutputStream? = out): Boolean {
+        if (o == null) return false
         synchronized(wlock) {
             try {
                 val hdr = ByteArrayOutputStream()
@@ -164,14 +165,16 @@ class WsClient(
     /** F-86: cortar ya, sin despedirse: en una red muerta un envío a medias tiene cogido el cerrojo de escribir y close() lo esperaría minutos. */
     fun corta() { closed = true; open = false; try { crudo?.close() } catch (e: Exception) { } }
 
+    /** No espera a la red (F-157: lo llama el hilo principal, con cerrojos puestos): la despedida va en su hilo, detrás de lo que esté saliendo;
+     *  si en DESPEDIDA_MS no pudo salir (red muerta), se corta, y con eso se suelta también el envío parado. */
     fun close() {
         closed = true
         connecting?.let { try { it.close() } catch (e: Exception) { } }   // S-A3: el que está conectando también (parar no espera 15 s)
         connecting = null
         if (!open && sock == null) return
         open = false
-        try { frame(0x8, ByteArray(0)) } catch (e: Exception) { }
-        try { sock?.close() } catch (e: Exception) { }
-        sock = null; out = null
+        val s = sock; val o = out; sock = null; out = null
+        val sale = Thread({ try { frame(0x8, ByteArray(0), o) } catch (e: Throwable) { }; try { s?.close() } catch (e: Throwable) { } }, "nexo-ws-adios").apply { isDaemon = true }
+        Thread({ try { sale.start(); sale.join(DESPEDIDA_MS) } catch (e: Throwable) { }; try { crudo?.close() } catch (e: Throwable) { } }, "nexo-ws-cierra").apply { isDaemon = true }.start()
     }
 }

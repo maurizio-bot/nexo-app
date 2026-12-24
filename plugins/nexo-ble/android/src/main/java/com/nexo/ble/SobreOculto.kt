@@ -55,7 +55,7 @@ object SobreOculto {
         while (oidas.size > 500) oidas.remove(oidas.keys.first())
         return now - t >= MISMO_MS
     }
-    fun olvida() { synchronized(this) { claves.clear(); miembros = emptyMap(); leidas = false; cuenta++; oidas.clear() }; llamadas.clear(); avisos.clear() }
+    fun olvida() { synchronized(this) { claves.clear(); miembros = emptyMap(); leidas = false; dadas = false; cuenta++; oidas.clear() }; llamadas.clear(); avisos.clear() }
 
     /** Lo que se hace con algo sin sello: una llamada solo suena si aún puede ser de un contacto con la versión anterior y el freno deja. */
     fun sinSello(info: BgInbox.Info): BgInbox.Info =
@@ -67,8 +67,11 @@ object SobreOculto {
     @Volatile var miembros: Map<String, Miembro> = emptyMap()
     @Volatile private var leidas = false
     @Volatile private var cuenta = 0 // sube al borrar la cuenta: lo que se estaba leyendo era de la anterior
+    @Volatile private var dadas = false // F-155: las claves ya las dio la app: lo guardado solo pone los miembros
+    /** ¿Se sabe todo ya (lo dio la app o se leyó)? Si no, no se guarda encima de lo guardado. */
+    fun sabidas(): Boolean = leidas
     /** Las que da la app (mio = null: no cambian; aún no leyó sus grupos). */
-    @Synchronized fun pon(c: Map<String, ByteArray>, mio: Map<String, Miembro>?) { claves.putAll(c); claves.keys.retainAll(c.keys); mio?.let { miembros = it }; leidas = true }
+    @Synchronized fun pon(c: Map<String, ByteArray>, mio: Map<String, Miembro>?) { claves.putAll(c); claves.keys.retainAll(c.keys); dadas = true; if (mio != null) { miembros = mio; leidas = true } }
     /** En un proceso nuevo, las guardadas, ANTES de mirar lo primero que llega: sin ellas, lo de un contacto parecería de alguien sin clave. */
     // F-154: se lee FUERA del cerrojo. PORQUÉ: leer pide el de NetBgHome, y NetBgHome llama aquí con el suyo puesto: el servicio y el hilo
     // principal se esperaban para siempre y la app no pasaba de la pantalla de carga. Dos a la vez leen los dos, y ninguno vuelve sin tenerlas
@@ -79,7 +82,7 @@ object SobreOculto {
         synchronized(this) { if (!leidas && c == cuenta) aplica(t) } // lo que dio la app mientras tanto (pon) manda
     }
     private fun aplica(t: String?) {
-        if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
+        if (t != null) { if (!dadas && claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); OutboxChallenge.nuevos.addAll(NetBgSaved.retosFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
         leidas = true
     }
     private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)

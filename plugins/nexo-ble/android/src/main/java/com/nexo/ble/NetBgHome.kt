@@ -32,7 +32,8 @@ object NetBgHome {
 
     @Volatile private var shared: NetBg? = null
     // La escucha corre sin la app (la arrancó startWithoutApp) y con el WifiLock de aquí
-    @Volatile private var withoutApp = false
+    private val relevo = RelevoNet(this) { host() != null } // F-155
+    private var withoutApp: Boolean get() = relevo.sinApp; set(v) { relevo.sinApp = v }
     private val writer = NetBgSaved.Writer()
     @Volatile private var saveFailLogged = false
     @Volatile private var atRest: AtRestStore? = null; private val almacen = Any()
@@ -331,7 +332,7 @@ object NetBgHome {
 
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
-    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>, miembros: Map<String, SobreOculto.Miembro>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde, miembros) }
+    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>, miembros: Map<String, SobreOculto.Miembro>, retos: Set<String>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde, miembros, retos) }
     fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
     fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste): Boolean { var ok = false; save(ctx) { val n = AvisoTexto.save(st, writer, a); ok = true; n }; return ok } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
@@ -409,7 +410,7 @@ object NetBgHome {
             outAdopted = true
             NetBgSaved.apply(bg, s) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
             // Las claves del ✓✓ también para el plugin si carga después en este proceso (la app las vuelve a dar al arrancar)
-            if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); if (SobreOculto.miembros.isEmpty()) SobreOculto.miembros = s.miembros; NexoBlePlugin.ackKeys.putAll(s.ack) }
+            if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); OutboxChallenge.nuevos.addAll(s.retos); if (SobreOculto.miembros.isEmpty()) SobreOculto.miembros = s.miembros; NexoBlePlugin.ackKeys.putAll(s.ack) }
             withoutApp = true
             wifiHold(app, true) // como la app en segundo plano (ronda 2785): la Wi-Fi despierta para que llegue lo del relé
             bg.start()
@@ -426,10 +427,7 @@ object NetBgHome {
     }
 
     /** La app cargó en este proceso (NexoBlePlugin.load): la escucha sigue siendo esta misma, pero ahora la maneja ella. */
-    @Synchronized
-    fun appTookOver(ctx: Context) {
-        if (!withoutApp) return
-        withoutApp = false
+    fun appTookOver(ctx: Context) = relevo.tomaLaApp {
         wifiHold(ctx, false)
         log(ctx, "Internet sin la app: NEXO se abrió y la app toma el relevo (la misma escucha: lo recibido queda para la app)")
     }
@@ -438,10 +436,7 @@ object NetBgHome {
     fun alCerrar(ctx: Context) { val app = ctx.applicationContext ?: ctx; if (mayStart()) Thread({ try { if (BleService.live != null && mayStart()) startWithoutApp(app, "cerrar la app") } catch (e: Throwable) { } }, "nexo-netbg-cierre").start() }
 
     /** El servicio se paró o no pudo quedar en primer plano: sin él el proceso se congela; no se deja la Wi-Fi despierta. */
-    @Synchronized
-    fun stopWithoutApp(ctx: Context, why: String) {
-        if (!withoutApp || host() != null) return
-        withoutApp = false
+    fun stopWithoutApp(ctx: Context, why: String, sigueParado: () -> Boolean) = relevo.para(sigueParado) {
         try { shared?.stop() } catch (e: Throwable) { }
         NetDatosHome.revisa(); wifiHold(ctx, false)
         log(ctx, "Internet sin la app: parado ($why)")
@@ -452,7 +447,7 @@ object NetBgHome {
     fun forget(ctx: Context) {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
-        SobreOculto.olvida(); SelloMarcas.desde.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
+        SobreOculto.olvida(); SelloMarcas.desde.clear(); OutboxChallenge.nuevos.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear() // F-72

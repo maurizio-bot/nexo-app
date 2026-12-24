@@ -8,17 +8,18 @@ export const MAX_LARGO = 160;
 
 // UNA regex por plantilla; ninguna regla general se aplica como segunda comprobación.
 export const TABLA = [
-  ["fijos", /^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\.bak)?\.json$/],
+  ["fijos", /^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list)(\.bak)?\.json$/],
   ["diag_log", /^nexo_diag_log2?\.txt$/],
-  ["vault_msgs_v2", /^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}(\.(idx|pend)|\.b[0-9]{1,6})?\.json$/],
+  ["vault_msgs_v2", /^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}(\.(idx|pend|tail)|\.b[0-9]{1,6})?\.json$/],
   ["vault_msgs_v2_roto", /^nexo_vault_msgs_v2_[A-Za-z0-9_-]{1,80}\.pend\.json\.roto$/],
   ["vault_transfers_v2", /^nexo_vault_transfers_v2_[A-Za-z0-9_-]{1,80}(\.bak)?\.json$/],
   ["vault_outgoing_v2", /^nexo_vault_outgoing_v2_[A-Za-z0-9_-]{1,80}(\.bak)?\.json$/],
-  ["historico_roto", /^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\.roto\.[0-9]{1,16}\.json$/],
+  ["historico_roto", /^nexo_(advertising_id|apariencia|av_hist|av_sent|big_state|bigsend_guard|bigx_in|bigx_out|ble_pinned|blocked|copia|device_uuid|display_name|e2e_identity|early_acts|eliminados|fenix|fenix_aviso|fenix_close|fenix_entorno|fenix_llaves|fenix_msgs|fenix_oprf|fenix_pin|fenix_pinlock|fenix_store|game_c4|game_stats|game_tetvs|game_ttt|groups|gw_help|heard|hide_preview|leidos|listview|muted|my_adorno|my_avatar|my_avatar_big|my_profile|my_status|my_stickers|net|notify_seen|notify_unread|pend_idx|pend_ptr|pins|prof_sent|ratchet|ratchet_hw|ratchet_pq|retenidos|relay_queue|relayed_out|security|seq_counter|sol|status_seen|status_sent|sync_tombs|tetris_save|vault_contacts|vault_contacts_copia|wp_chat|wp_list|vault_(msgs|transfers|outgoing)_v2_[A-Za-z0-9_-]{1,80})\.roto\.[0-9]{1,16}\.json$/],
   ["att", /^nexo_att_[A-Za-z0-9_-]{1,120}\.b64$/],
   ["att_bigx", /^nexo_att_bigx[oi]_[0-9a-zA-Z_-]{0,80}_[0-9]+\.dat$/],
   ["thumb", /^nexo_thumb_[A-Za-z0-9_-]{1,120}\.b64$/],
   ["relay", /^nexo_relay_[A-Za-z0-9_]*_[0-9a-f]{12}\.dat$/],
+  ["fenix_copia", /^nexo_fenix(_[a-z]{1,12})?_(copia|roto)\.json$/],
   ["fenix_d", /^nexo_fenix_d_[A-Za-z0-9_-]{1,120}\.b64$/],
   ["fenix_n", /^nexo_fenix_n_[a-z0-9]{1,40}_[A-Za-z0-9_-]{1,120}\.b64$/],
   ["perfil_nx", /^nexo_(prof|psi|av|avb|status|mios)_[A-Za-z0-9_-]{1,80}\.json$/],
@@ -27,7 +28,7 @@ export const TABLA = [
   ["wp", /^nexo_wp_[cos]_[A-Za-z0-9_-]{1,80}\.json$/],
   ["gavb", /^nexo_gavb_gr[0-9a-z]{8}\.json$/],
   ["grpav", /^nexo_grpav_gr[0-9a-z]{8}\.json$/],
-  ["grpw", /^nexo_grpw_[0-9A-Za-z_.-]{0,80}\.json$/],
+  ["grpw", /^nexo_grpw_[0-9A-Za-z_.-]{0,130}\.json$/],
   ["evid", /^nexo_evid(_nx[0-9a-z]{8})?(\.roto\.[0-9]{1,16})?\.json$/],
   ["evida", /^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\.b64$/],
 ];

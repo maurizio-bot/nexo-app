@@ -100,7 +100,11 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
     if (WD || L2) B.native.setOffline(false); else { B.native.setWifi('casa'); A.win.bleInterface.lan.start(); B.win.bleInterface.lan.start(); }
     await wait(() => !!A.win.bleInterface.bigFiles.route(nxB), 60);
     await sleep(1500);
+    // F-131 (--sinacuse): al volver, lo primero que A le manda no llega a la app de B (máquina cargada, enlace recién hecho): la oferta se queda sin
+    // acuse a los 8 s. No salió ni un byte: el archivo espera y sale solo, sin otro toque
+    if (process.argv.includes('--sinacuse')) { B.native.setLoseRx(true); setTimeout(() => B.native.setLoseRx(false), 12000); }
     click(A.win, card(A, 'corte.zip', true));
+    if (process.argv.includes('--sinacuse')) { r.oferta_sin_acuse = await wait(() => logs.some((l) => /la oferta no tuvo acuse/.test(l)), 40); await sleep(500); r.tras_sin_acuse_A = sub(card(A, 'corte.zip', true)); }
     r.tras_reintentar_llega = await wait(() => /Toca para abrir/.test(sub(card(B, 'corte.zip', false))), 240);
   }
   // 5. G (11-12, CI #3303: 24 MB por L2CAP ≈ 250 s porque el Wi-Fi volvió 1,5 s tarde): sin el Wi-Fi de B sale por el Bluetooth (L2CAP,
@@ -126,7 +130,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5 && !c(); i++) await sle
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css/.test(l)).slice(0, 5);
   const ok = r.pequeno_antes && r.pequeno_despues && r.texto_despues && (NOROUTE ? (!!r.aviso && r.no_hay_tarjeta) :
     (r.grande_llega && r.nunca_entero_en_la_app && (!L2 || r.por_l2cap) && r.abre_en_B_identico && r.abre_en_A && /Toca para reintentar/.test(r.tras_corte_A) && r.tras_reintentar_llega &&
-    (!WD || r.wd_emisor_y_sha) && (WD || L2 || (r.cambio_salio_por_l2 && r.cambio_llega_s !== null && r.cambio_cancelo_l2 && r.cambio_reanudo_desde > 0))));
+    (!WD || r.wd_emisor_y_sha) && (!process.argv.includes('--sinacuse') || (r.oferta_sin_acuse && !/No se pudo/.test(r.tras_sin_acuse_A))) && (WD || L2 || (r.cambio_salio_por_l2 && r.cambio_llega_s !== null && r.cambio_cancelo_l2 && r.cambio_reanudo_desde > 0))));
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('BIG ' + JSON.stringify(r));
   if (!ok) fs.writeFileSync(path.join(__dirname, 'last_logs_big.txt'), logs.join('\n'));

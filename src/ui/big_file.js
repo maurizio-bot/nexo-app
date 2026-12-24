@@ -309,13 +309,13 @@ export class BigFiles {
         throw e;
       });
       return new Promise(function(resolve, reject) {
-        var tmr = setTimeout(function() { self.out.delete(id); reject(new Error(t('misc_big_no_response', 'sin respuesta'))); }, OFFER_TIMEOUT_MS);
+        var tmr = setTimeout(function() { self.out.delete(id); console.warn('[BIG] ' + id + ': la oferta no tuvo acuse en ' + OFFER_TIMEOUT_MS / 1000 + ' s'); reject(Object.assign(new Error(t('misc_big_no_response', 'sin respuesta')), { code: 'BIG_NO_ANSWER' })); }, OFFER_TIMEOUT_MS); // i18n-ok: registro
         self.out.set(id, {
           onNo: function(why) {
             clearTimeout(tmr); self.out.delete(id);
             if (why === 'falta h') { resolve(); return; } // F13a-2: ya tiene todos los registros válidos; el h va por la acción 'bh' // i18n-ok
             if (why === 'sin oferta') { reject(Object.assign(new Error('sin oferta aún'), { code: 'BIG_NO_OFFER' })); return; } // i18n-ok: registro
-            reject(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')')); },
+            reject(Object.assign(new Error(t('misc_big_other_cannot', 'el otro no puede (') + (why || '?') + ')'), /^(ocupado|sin Wi-Fi)$/.test(why || '') ? { code: 'BIG_NO_ANSWER' } : {})); }, // F-83: ahora no; luego sí // i18n-ok: motivo de protocolo
           onAccept: function(p) {
             clearTimeout(tmr); self.out.delete(id);
             var from = p.have > 0 && p.have < s.bytes ? Math.floor(p.have) : 0; // G: el otro ya tiene esto de un intento cortado
@@ -327,7 +327,7 @@ export class BigFiles {
           }
         });
         // ms:1 = la oferta va sellada en el mensaje E2E: sin ella el receptor no acepta (no dice nada de tubería: n1); grupo: sin ms (F-7a)
-        self._ctl(self._dev(nx, via), Object.assign({ type: 'gq', id: id, size: s.bytes, via: via }, grp ? {} : { ms: 1 })).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(e); });
+        self._ctl(self._dev(nx, via), Object.assign({ type: 'gq', id: id, size: s.bytes, via: via }, grp ? {} : { ms: 1 })).catch(function(e) { clearTimeout(tmr); self.out.delete(id); reject(Object.assign(new Error('la oferta no salió: ' + (e && e.message)), { code: 'BIG_NO_ANSWER' })); }); // i18n-ok: registro
       });
     }).then(function() {
       // El socket confirmó que el otro tiene todos los bytes
@@ -354,7 +354,9 @@ export class BigFiles {
       }
       // F13a-hermano (16-12): el grupo de Wi-Fi Direct no llegó a formarse/conectar y NO salió ni un byte (WD_GROUP, WD_CONNECT, WD_TIMEOUT):
       // antes quedaba «failed» sin reloj y nunca llegaba; ahora espera y reintenta solo (tope WAIT_MAX_MS; al agotarlo «Toca para reintentar»)
-      if (wc === 'WD_GROUP' || wc === 'WD_CONNECT' || wc === 'WD_TIMEOUT' || wc === 'WD_BUSY') { // F-89: WD_BUSY = aquí va otra transferencia (o cedimos el turno a una enorme): tampoco salió nada
+      // F-131: lo mismo si el otro no acusó la oferta o la aceptó y no llegaron sus credenciales, o si él está ocupado o su grupo no se montó.
+      // F-83: y por el mismo Wi-Fi o L2CAP, con la oferta sin contestar o sin salir
+      if ((e && e.code === 'BIG_NO_ANSWER') || /^(WD_(GROUP|CONNECT|TIMEOUT|BUSY|NO_ACK|NO_CREDS)|WDP_(BUSY|GROUP))$/.test(wc)) { // F-89: WD_BUSY = aquí va otra transferencia (o cedimos el turno a una enorme): tampoco salió nada
         self._esperaWifi(nx, id, e && e.message);
         throw e;
       }

@@ -33,7 +33,7 @@ class OutboxBle(
     private val planificar: (JSONObject, String) -> JSONObject = { h, tipo -> RutaElegir.elegir(h, tipo) },
     private val now: () -> Long = { System.currentTimeMillis() },
 ) {
-    init { BlePerfil.registra("bandeja") { pending() }; BlePerfil.registra("reto") { synchronized(this) { asked.values.any { now() - it.second < 60_000L } } } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
+    init { BlePerfil.registra("bandeja") { pending() }; BlePerfil.registra("reto") { val t = retoAt; t != 0L && now() - t < 60_000L } } // F7: con cola (propia o de relé) el escaneo/anuncio va en modo alto
     interface Link {
         /** ¿Se puede escribir ya por ese enlace? (conectado y, si es entrante, suscrito) */
         fun ready(mac: String): Boolean
@@ -121,7 +121,7 @@ class OutboxBle(
             if (key == null || key.isEmpty()) return false
             return try {
                 val o = JSONObject(json)
-                if (o.optString("type") != "or" || o.optString("n") != n || o.optString("from").trim().lowercase() != nx) return false
+                if (o.optString("type") != "or" || o.optString("n") != n || (o.has("from") && o.optString("from").trim().lowercase() != nx)) return false // sin decir quién es: al reto que no lo dice
                 val exp = NetBg.ackMac(key, "or|$n|$nx|${me.lowercase()}")
                 java.security.MessageDigest.isEqual(exp.toByteArray(Charsets.UTF_8), o.optString("a").toByteArray(Charsets.UTF_8))
             } catch (e: Exception) { false }
@@ -185,6 +185,9 @@ class OutboxBle(
     // enlace DIJERA ser el contacto (o copiara su código del aire) para recibir el paquete cifrado y ver el sobre (de quién, para quién).
     private val proven = HashMap<String, String>()                 // enlace → NEXO ID ya comprobado (la app o el reto)
     private val asked = HashMap<String, Pair<String, Long>>()      // enlace → (reto, cuándo se mandó)
+    // F-157: el último, sin cerrojo. PORQUÉ: BlePerfil lo pregunta con el del plugin o el de la bandeja puestos, y desde aquí se piden esos dos: se cruzaban
+    @Volatile private var retoAt = 0L
+    private fun retos() { retoAt = asked.values.maxOfOrNull { it.second } ?: 0L }
 
     /** La app dice de quién es un enlace listo (al ocultarse): la app ya lo comprobó con el cifrado. */
     @Synchronized fun seed(mac: String, nx: String) { val n = nx.trim().lowercase(); learn(mac, n); if (linkNx[mac] == n) proven[mac] = n }
@@ -192,7 +195,7 @@ class OutboxBle(
      * E3 dormida (02-12): un enlace que SOLO dice ser de ese contacto (una conexión de Wi-Fi local que la app no llegó a comprobar): se
      * anota, y antes de mandarle nada pasa el reto 3A como un enlace Bluetooth desconocido.
      */
-    @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac) /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
+    @Synchronized fun claim(mac: String, nx: String) { proven.remove(mac); asked.remove(mac); retos() /* F-69: es otra conexión: lo que demostró la anterior no vale */; learn(mac, nx.trim().lowercase()) }
     /**
      * El enlace que abrió el teléfono quedó listo. Con algo pendiente para él, como siempre (seed). F-BTSINRED-c: si se le buscaba solo por
      * estar sin internet, su código en el aire no basta: pasa el reto (quien lo copiara dejaría de hacer buscar al de verdad).
@@ -204,10 +207,16 @@ class OutboxBle(
         if (linkNx[mac] == n && link.ready(mac)) challenge(mac, n, now())
     }
     /** El enlace se cerró. */
-    @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); gw?.linkClosed(mac) }
+    @Synchronized fun closed(mac: String) { linkNx.remove(mac); proven.remove(mac); asked.remove(mac); retos(); gw?.linkClosed(mac) }
     /** 3321: el puente a internet sin la app (lo pone quien crea esta bandeja). */
     @Volatile var gw: GwServe? = null
-        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) } }
+        set(v) { field = v; v?.contacto = { mac, from -> esDeContacto(mac, from) }; v?.espera = { mac, from -> sinProbar(mac, from) } }
+    /** SEG-S: dice ser un contacto que entiende el reto nuevo y no lo ha demostrado: se le pide (true) y hasta entonces no se le contesta. */
+    @Synchronized private fun sinProbar(mac: String, from: String): Boolean {
+        val nx = linkNx[mac] ?: from
+        if (nx !in OutboxChallenge.nuevos || b2Key(nx) == null || proven[mac] == nx) return false
+        learn(mac, nx); return !challenge(mac, nx, now())
+    }
     // F-124: el dueño que se le conoce al enlace; si aún no se sabe, quien dice ser
     @Synchronized private fun esDeContacto(mac: String, from: String) = b2Key(linkNx[mac] ?: from) != null
     @Synchronized fun nxOf(mac: String): String? = linkNx[mac]
@@ -559,10 +568,12 @@ class OutboxBle(
         val a = asked[mac]
         if (a != null && t - a.second < CHALLENGE_RETRY_MS) return false
         val n = randomHex(16)
-        asked[mac] = n to t; BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
+        asked[mac] = n to t
         while (asked.size > MAX_LINKS) asked.remove(asked.keys.first())
-        if (link.send(mac, JSONObject().put("v", 1).put("type", "oc").put("n", n).put("from", me().lowercase()).toString()))
-            link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
+        val reto = OutboxChallenge.reto(n, me(), nx, b2Key(nx)) ?: run { retos(); return false }
+        retos(); BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
+        if (!link.send(mac, reto)) { asked.remove(mac); retos(); return false } // no salió: el siguiente intento no espera
+        link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
         return false
     }
     // Seguridad 07-12: null SOLO = no es mi contacto (sin clave). Si leer la clave FALLA no se trata como «sin clave» (eso se saltaba el
@@ -574,9 +585,10 @@ class OutboxBle(
         val a = asked[mac] ?: return
         val ok = answerValid(json, a.first, nx, me(), b2Key(nx))
         if (!ok) { link.log("Bandeja de salida: $mac no supo contestar el reto de $nx: no se le manda nada"); return }
-        asked.remove(mac); proven[mac] = nx
+        asked.remove(mac); retos(); proven[mac] = nx
         link.log("Bandeja de salida: $mac es $nx (reto contestado)")
         flushHeld(mac, nx) // 3315
+        gw?.probado(mac) // SEG-S: lo que preguntó mientras tanto
         val b = bg() ?: return
         sendVia(b, mac, nx, now())
     }
@@ -584,13 +596,54 @@ class OutboxBle(
 
 /** 3A: el reto antes de entregar sin la app (lo que se firma y quién contesta). */
 object OutboxChallenge {
-    /** La respuesta a un reto {type:'oc', n, from}: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). */
-    fun answer(json: String, me: String, sinApp: Boolean = false, sign: (String, String) -> String?): String? = try {
-        val o = JSONObject(json)
-        val n = o.optString("n"); val from = o.optString("from").trim().lowercase()
-        if (o.optString("type") != "oc" || !Regex("^[0-9a-f]{16,64}$").matches(n) || !Regex("^nx[0-9a-z]{8}$").matches(from)) null
-        else sign(from, "or|$n|${me.lowercase()}|$from")?.let { JSONObject().put("v", 1).put("type", "or").put("n", n).put("from", me.lowercase()).put("a", it).also { o2 -> if (sinApp) sign(from, "ors|$n|${me.lowercase()}|$from")?.let { b -> o2.put("s", b) } }.toString() } // s (F-69): además, firmado, que aquí recibe el nativo (app cerrada o dormida)
+    /**
+     * SEG-S: contactos cuya versión entiende el reto que no dice quién pregunta: {type:'oc', n, k}, k = firma de la pareja de «oc|n|yo|él». Solo ese
+     * contacto, probando sus claves, sabe de quién es. A los demás (versión anterior), el de siempre, con `from`. Lo da la app con las claves.
+     */
+    val nuevos: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    private const val MAX_CLAVES = 3000; private const val POR_MINUTO = 30
+    private val vistos = LinkedHashSet<String>()                    // retos ya contestados: repetido por otro no vale
+    private val pruebas = LinkedHashMap<String, ArrayDeque<Long>>() // enlace → cuándo se probaron las claves
+    @Synchronized private fun primera(n: String): Boolean { if (!vistos.add(n)) return false; if (vistos.size > 500) vistos.remove(vistos.first()); return true }
+    @Synchronized private fun cabe(enlace: String, n: String): Boolean {
+        if (n in vistos) return false
+        val t = System.nanoTime() / 1_000_000; val l = pruebas.getOrPut(enlace) { ArrayDeque() }
+        while (l.isNotEmpty() && t - l.first() > 60_000) l.removeFirst()
+        if (pruebas.size > 100) pruebas.remove(pruebas.keys.first { it != enlace })
+        if (l.size >= POR_MINUTO) return false
+        l.addLast(t); return true
+    }
+    private val N = Regex("^[0-9a-f]{16,64}$"); private val NX = Regex("^nx[0-9a-z]{8}$")
+
+    /** El reto que se le manda a [nx]; null = lo entiende sin nombre pero su clave no se puede leer ahora: no se manda ninguno. */
+    fun reto(n: String, me: String, nx: String, key: ByteArray?): String? {
+        val o = JSONObject().put("v", 1).put("type", "oc").put("n", n); val yo = me.trim().lowercase()
+        if (nx !in nuevos) return o.put("from", yo).toString()
+        if (key == null || key.isEmpty()) return null
+        return o.put("k", NetBg.ackMac(key, "oc|$n|$yo|$nx")).toString()
+    }
+    /**
+     * La respuesta a un reto: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). [ids] = mis contactos con clave.
+     * De quien ya lo manda sin nombre, el de siempre no vale por Bluetooth (cualquiera puede decir que es él); por Wi-Fi local ([lan]) la app aún lo usa.
+     * Al reto sin nombre se contesta también sin nombre: quien lo pregunta ya sabe a quién, y no enseña de quién es. Cada reto se contesta una vez.
+     */
+    fun answer(json: String, me: String, sinApp: Boolean = false, lan: Boolean = false, enlace: String = "", ids: () -> Collection<String> = { SobreOculto.claves.keys }, sign: (String, String) -> String?): String? = try {
+        val o = JSONObject(json); val n = o.optString("n"); val yo = me.trim().lowercase(); val k = o.optString("k")
+        if (o.optString("type") != "oc" || !N.matches(n)) null
+        else {
+            val from = if (k.isEmpty()) o.optString("from").trim().lowercase().takeIf { NX.matches(it) && (lan || it !in nuevos) }
+                else if (!cabe(enlace, n)) null
+                else ids().take(MAX_CLAVES).firstOrNull { nx -> try { sign(nx, "oc|$n|$nx|$yo")?.let { igual(it, k) } == true } catch (e: Exception) { false } }
+            if (from == null) null
+            else sign(from, "or|$n|$yo|$from")?.let { a ->
+                if (k.isNotEmpty() && !primera(n)) return null
+                val r = JSONObject().put("v", 1).put("type", "or").put("n", n).put("a", a); if (k.isEmpty()) r.put("from", yo)
+                if (sinApp) sign(from, "ors|$n|$yo|$from")?.let { b -> r.put("s", b) }
+                r.toString()
+            }
+        }
     } catch (e: Exception) { null }
+    private fun igual(a: String, b: String) = java.security.MessageDigest.isEqual(a.toByteArray(Charsets.UTF_8), b.toByteArray(Charsets.UTF_8))
 }
 
 /**

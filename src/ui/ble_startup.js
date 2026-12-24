@@ -1,4 +1,4 @@
-import { smDe } from './sello_marcas.js';
+import { smDe } from './sello_marcas.js'; import { rtDe } from './sello_oculto.js';
 import { _getBLEContacts, _normMac, _normId, _loadPinnedFromVault, _loadSeqCounter, _saveSeqCounter, _loadDeviceUUID, _generateUUID, _lanId, _netId, _getContactByUUID, _safeDispatchEvent, _getOrCreateNexoId, _hasNativeMethod, _safeNativeCall, _isBLEContact, BLE_STATES } from './ble_helpers.js';
 import { retVuelve } from './rx_retenidos.js';
 import { e2eAckKey } from '../vault/e2e_crypto.js';
@@ -529,7 +529,7 @@ export const bleStartup = {
       var nx = _normId(c.nexoId || c.deviceUUID);
       // 01-12 (diag. tablet 11:46–12:07: «Confirmación sin firma válida» del vivo 20 min, reenvío sin fin y «no te tiene como contacto»): con una clave NUEVA pendiente el nativo firma sus ✓✓ y la prueba de enlace con la ACEPTADA (5A, como el cifrado); antes no se firmaba y el otro rechazaba todo
       if (!/^nx[0-9a-z]{8}$/.test(nx) || !c.publicKey) return;
-      jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push(smDe(c) ? { nx: nx, key: k, d: smDe(c) } : { nx: nx, key: k }); }).catch(function() {}));
+      jobs.push(e2eAckKey(c.publicKey).then(function(k) { if (k) keys.push(Object.assign({ nx: nx, key: k }, smDe(c) ? { d: smDe(c) } : {}, rtDe(c) ? { r: 1 } : {})); }).catch(function() {}));
     });
     // Las de los miembros de mis grupos que no son contactos, aparte y solo para comprobar los sellos de lo del grupo (SobreOculto.kt)
     var mios = [], gl = !!(self.groups && self.groups.loaded); // sin leer aún los grupos no se dicen: se quedan las guardadas
@@ -551,7 +551,7 @@ export const bleStartup = {
     var out = [];
     (cs || _getBLEContacts() || []).forEach(function(c) {
       var nx = _normId(c.nexoId || c.deviceUUID);
-      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey + (smDe(c) ? ':' + smDe(c) : '')); // 01-12: también con clave pendiente (firma con la aceptada)
+      if (/^nx[0-9a-z]{8}$/.test(nx) && c.publicKey) out.push(nx + ':' + c.publicKey + (smDe(c) ? ':' + smDe(c) : '') + (rtDe(c) ? ':r' : '')); // 01-12: también con clave pendiente (firma con la aceptada)
     });
     if (this.groups && this.groups.loaded) out.push('m:');
     this._miembrosSello().forEach(function(m) { out.push('m:' + m.nx + ':' + m.pk + ':' + m.g.join()); });

@@ -222,7 +222,7 @@ private fun NexoBlePlugin.kxCardPrefs() = (appCtx ?: context).getSharedPreferenc
 // 3A (23-11): contesta el reto de la bandeja de salida de un contacto (solo si es mi contacto: sin su clave de pareja no hay respuesta)
 internal fun NexoBlePlugin.nativeChallenge(deviceId: String, json: String) {
     val me = nexoAdvertisingId ?: return
-    OutboxChallenge.answer(json, me) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }?.let {
+    OutboxChallenge.answer(json, me, enlace = normalizeMac(deviceId)) { from, fields -> ackKeys[from]?.let { ackTag(it, fields) } }?.let {
         try { sendChunkedOrSingle(normalizeMac(deviceId), deviceId, it) } catch (e: Exception) { }
     }
 }
@@ -664,20 +664,21 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
     try {
         val arr = call.getArray("keys")
         val claves = HashMap<String, ByteArray>() // el mapa vivo no se vacía: lo que llega mientras tanto también se comprueba
-        val desde = HashMap<String, Long>()
+        val desde = HashMap<String, Long>(); val retos = HashSet<String>()
         val miembros = if (call.data.has("miembros")) NetBgSaved.miembrosFrom(call.data) { Base64.decode(it, Base64.NO_WRAP) } else null // las de los grupos: aparte, solo para comprobar sellos
         if (arr != null) for (i in 0 until arr.length()) {
             val o = arr.getJSONObject(i)
             val nx = o.getString("nx").lowercase()
             val key = Base64.decode(o.getString("key"), Base64.NO_WRAP)
-            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) { o.optLong("d").let { if (it > 0L) { desde[nx] = it; SelloMarcas.desde[nx] = it } }; claves[nx] = key }
+            if (Regex("^nx[0-9a-z]{8}$").matches(nx) && key.isNotEmpty()) { o.optLong("d").let { if (it > 0L) { desde[nx] = it; SelloMarcas.desde[nx] = it } }; if (o.optInt("r") == 1) retos.add(nx); claves[nx] = key }
         }
         if (miembros == null) NetBgHome.loadAck(appCtx ?: context) // las guardadas no se pierden
+        OutboxChallenge.nuevos.addAll(retos) // antes que las claves: ningún reto sale mientras tanto con el nombre
         SobreOculto.pon(claves, miembros)
-        SelloMarcas.desde.keys.retainAll(desde.keys)
+        SelloMarcas.desde.keys.retainAll(desde.keys); OutboxChallenge.nuevos.retainAll(retos)
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
-        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros)
+        if (!moveFrozen && SobreOculto.sabidas()) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros, retos)
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))
@@ -702,7 +703,7 @@ internal fun NexoBlePlugin.outboxLanHeard(nx: String, text: String): Boolean {
     // el reto 3A de la bandeja de un contacto que llega por Wi-Fi: lo contesta el nativo (la app puede estar dormida)
     if (text.length < 400 && text.contains("\"type\":\"oc\"")) {
         val me = nexoAdvertisingId ?: return true
-        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
+        OutboxChallenge.answer(text, me, sinApp = appInBackground || closedMode, lan = true, enlace = nx) { from, fields -> NexoBlePlugin.ackKeys[from]?.let { ackTag(it, fields) } }?.let { a ->
             val hub = lanHub ?: return true
             lanSendExec.execute { try { hub.send(nx.lowercase(), a) } catch (e: Exception) { } }
         }

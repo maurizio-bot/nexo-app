@@ -47,6 +47,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun hasKeys(): Boolean = false
         /** Firma de la confirmación de entrega para ese contacto, o null si no hay clave. */
         fun ackSign(from: String, fields: String): String?
+        /** F-155: las claves y los bloqueados guardados, si aún no se pudieron leer (ya leídos no cuesta nada). */
+        fun asegura() {}
         fun selloDesde(from: String): Long = 0L // SelloMarcas: desde cuándo pone el segundo sello
         fun log(level: String, msg: String)
         /** F-91: algo que se ignora; si es de un bloqueado con evidencia, se guarda aparte (EvidCaja). */
@@ -171,11 +173,12 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private fun handle(link: String, json: String) {
+        sink.asegura()
         // 3321: los frames del puente a internet ('ig') pueden ser trozos de archivo (hasta ~70 KB)
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
         if (LinkLp.looksLike(json)) { lp(link, json); return }
-        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
+        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true, lan = OutboxLan.isLan(link), enlace = link) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)

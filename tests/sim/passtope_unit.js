@@ -70,7 +70,10 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
     return vuelta(h, () => h._connectAnon(dev, true)) === true && nDe(h) === 0;
   };
   r.P9 = corte(true); r.P10 = corte(false) === false;
+  // P11 (F-31b) con las búsquedas cada 5 min cada intento fallido cuenta y la espera crece hasta 15 min (antes, pasados 2 min no contaba: cada 5 min otra vez)
+  const q = mk(false), n2 = pedidos; q.ble.linkPassMarcado = () => true; for (let i = 0; i < 24; i++) { vuelta(q, () => q._connectAnon(dev, true)); t += 5 * 60000; }
+  r.P11_info = { intentos: pedidos - n2, fallos: nDe(q) }; r.P11 = pedidos - n2 <= 12 && nDe(q) >= 5 && nDe(q) <= pedidos - n2;
   Date.now = real;
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });
