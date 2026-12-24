@@ -55,7 +55,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
 </fr-FR>
 
-### APK 3813 (junta-f3, rev/cc756ed: D-3 y D-12; 24-12-2026)
+### APK 3815 (junta-f3, rev/cc756ed: D-3 y D-12; 24-12-2026)
 
 <es-419>
 - Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
