@@ -14,23 +14,31 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
+- Busca en todos tus chats a la vez: escribe en la barra de Chats y verás también los mensajes que lo dicen.
+- ¿Te equivocaste al poner tu nombre? Puedes corregirlo una vez en los primeros 7 días. Tus contactos verán el cambio.
 </es-419>
 <it-IT>
-- Se invii un file con la rete molto carica, i tuoi messaggi aspettano meno dietro di lui.
+- Cerca in tutte le chat insieme: scrivi nella barra di Chat e vedrai anche i messaggi che lo contengono.
+- Hai sbagliato il tuo nome? Puoi correggerlo una volta nei primi 7 giorni. I tuoi contatti vedranno il cambio.
 </it-IT>
 <en-US>
-- If you send a file while the network is very busy, your messages wait less behind it.
+- Search all your chats at once: type in the Chats bar and you'll also see the messages that match.
+- Got your name wrong? You can correct it once within the first 7 days. Your contacts will see the change.
 </en-US>
 <pt-BR>
-- Se você envia um arquivo com a rede muito cheia, suas mensagens esperam menos atrás dele.
+- Busque em todas as conversas de uma vez: digite na barra de Conversas e verá também as mensagens.
+- Errou seu nome? Você pode corrigi-lo uma vez nos primeiros 7 dias. Seus contatos verão a mudança.
 </pt-BR>
 <fr-FR>
-- Si vous envoyez un fichier quand le réseau est très chargé, vos messages attendent moins derrière lui.
+- Cherchez dans tous vos chats à la fois : écrivez dans la barre des chats et vous verrez aussi les messages.
+- Une erreur dans votre nom ? Corrigez-le une fois dans les 7 premiers jours. Vos contacts verront le changement.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3809 (F-162, rev/b800d44; 24-12-2026)
+- Si mandas un archivo con la red muy cargada, tus mensajes esperan menos detrás de él.
 
 ### APK 3807 (junta-b10, rev/5e983eb: F-99, F-160 y F-161; 24-12-2026)
 - Si escribes sin conexión, el mensaje te lo dice en una línea: «Sin conexión. Se enviará solo.»
