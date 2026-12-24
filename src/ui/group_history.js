@@ -13,7 +13,7 @@
  * Seguridad (SEG-F, 22-12): los textos viajan con la firma de quien los escribió (gf, group_firma.js) y aquí se comprueba (histOk:1). Lo que
  * no la trae (de versiones anteriores, adjuntos, textos editados) lo podría haber inventado quien lo manda: va «sin verificar» (avisos de serie de chat_layout.js).
  */
-import { histCorregible } from '../core/firma_forma.js';
+import { histCorregible } from '../core/firma_forma.js'; import { sinLocales } from './ble_ack_shared.js'; // SEG-R 6
 import { t } from './i18n.js';
 import { _sendTextTo } from './send.js';
 import { grpFirmaForma, grpFirmable, grpFirmaOk, grpFirmar } from './group_firma.js'; // SEG-F
@@ -222,7 +222,7 @@ export function onHistoryReply(from, act) {
       chain = chain.then(function() { return typeof o.at === 'string' ? false : grpFirmaOk(o.gf, gid, o.i, f, o.ts, o.c, typeof gs._keyOf === 'function' ? gs._keyOf(f) : null, !!(gs._keyOf && gs._keyOf(f, null, true))); }).then(function(fok) {
       // la hora buena es la firmada (quien lo trae podría moverla); si a esa hora no podía escribir, queda «sin verificar»
       var fts = fok ? Number(o.gf.t) : 0; if (fts && !(fts > min && fts <= now + 60000 && gsWriteOk(g, f, fts, 'hist', now))) fts = 0;
-      var vm = { messageId: _base(o.i) + mine8, content: o.c, _own: false, status: 'read', timestamp: fts || Number(o.ts),
+      var vm = { messageId: _base(o.i) + mine8, content: sinLocales(o.c), _own: false, status: 'read', timestamp: fts || Number(o.ts),
         senderName: gs.memberName(f), senderNexoId: f, seq: 0, hist: 1, histBy: nx, groupId: gid,
         attachmentType: typeof o.at === 'string' ? o.at : null, attachmentPayload: typeof o.ap === 'string' ? o.ap : null, attachmentMeta: _wireMeta(o.am) };
       if (fts) { vm.histOk = 1; vm.gf = grpFirmaForma(o.gf); }

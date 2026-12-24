@@ -375,6 +375,17 @@ function _decompressRanges(str, max) {
 // Causas cortas de quien llama a upgradeLinks (su `why` es texto del registro)
 var CAMB_WHY = { 'Wi-Fi comprobado': 'subida:wl_listo', 'en línea por internet': 'subida:net_listo', 'calidad buena otra vez': 'subida:calidad_buena', 'repaso': 'subida:repaso' }; // i18n-ok: registro
 export var _LOCALES = ['blobPtr', 'ptr', 'fullRef', 'lazyRef', 'thumbOnly', 'cita']; // datos de un adjunto que son de este teléfono
+// SEG-R 6: los mismos datos dentro de un adjunto que llega (los pone quien lo manda): fuera, antes de guardarlo. Sin esto, reenviarlo mandaba el
+// archivo de esa referencia y no el que se ve. sinLocales: el contenido de un mensaje; si no es un adjunto o no trae nada, el mismo texto
+export function metaDeFuera(meta) { var o = Object.assign({}, meta && typeof meta === 'object' ? meta : {}); _LOCALES.forEach(function(k) { delete o[k]; }); return o; }
+export function sinLocales(content) {
+  if (typeof content !== 'string' || (content.indexOf('"attachment') < 0 && content.indexOf('\\u') < 0)) return content;
+  try {
+    var a = JSON.parse(content);
+    if (!a || !(a.type === 'attachment' || a.attachmentType) || !a.meta || !_LOCALES.some(function(k) { return k in Object(a.meta); })) return content;
+    a.meta = metaDeFuera(a.meta); return JSON.stringify(a);
+  } catch (e) { return content; }
+}
 export function _causaSubida(why) { return CAMB_WHY[why || 'repaso'] || 'subida:?'; }
 export function _notaCamb(ack, o) {
   try {
