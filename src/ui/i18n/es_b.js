@@ -951,4 +951,6 @@ export default {
   // D-3
   kb_priv: "Teclado privado",
   kb_priv_sub: "Le pide a tu teclado que no aprenda de lo que escribes en Nexbeat. Cada teclado decide si lo cumple.",
+  add_scan: "Buscar", // el botón de «Cerca de ti»
+  add_scan_stop: "Parar",
 };

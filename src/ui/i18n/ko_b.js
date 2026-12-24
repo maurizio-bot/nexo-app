@@ -951,4 +951,6 @@ export default {
   // D-3
   kb_priv: "비공개 키보드",
   kb_priv_sub: "Nexbeat에서 입력한 내용을 학습하지 말라고 키보드에 요청해요. 따를지는 키보드마다 달라요.",
+  add_scan: "찾기", // el botón de «Cerca de ti»
+  add_scan_stop: "중지",
 };
