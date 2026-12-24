@@ -1,5 +1,5 @@
 import { idCable } from '../core/id_autor.js';
-import { puedeSalir, sinSalida } from './bloqueo.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
+import { archivoMudo, puedeSalir, sinSalida } from './bloqueo.js'; import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _notaCamb, _causaSubida, _netArchivo, SHORT_MSG_TIMEOUT_MS, SHORT_MSG_MAX_RETRIES, CHAT_CHUNK_SIZE, CHAT_WINDOW_SIZE, CHAT_WINDOW_TIMEOUT_MS, _normMac, _normId, _isLanDevice, _isNetDevice, _isFenixTx, UPGRADE_COOLDOWN_MS, UPGRADE_MIN_LEFT, XFER_STUCK_MS, LONG_TEXT_TINY_BLE, TINY_MTU, _newMsgId, NET_TEXT_ONE, _nxOf, BLE_HD_MAX_CHARS, BLE_FILE_MAX_CHARS, NET_BIG_MIN_CHUNKS, SHORT_MSG_BACKOFF_DELAYS, _ackRe, _ctEq, _readTooEarly } from './ble_ack_shared.js';
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { subirArchivo } from '../core/ruta/elegir.js'; // 07-12 (C1): si un archivo deja el Bluetooth lo decide el mando único
@@ -375,10 +375,9 @@ export class BleAckSystem {
   }
   // F-90: ¿es para alguien a quien bloqueé? (lo suyo espera ⏳ a que lo desbloquee; lo de un grupo sale)
   _bloqueado(deviceId, nx, id) { return !puedeSalir(_nxOf(nx) || _normId(this._resolveNexoId(deviceId)), id); }
-  _archivoMudo(deviceId, fileId, meta) { return !(meta && (meta.fwd || /^(fenix|gavbig)$/.test(meta.type || ''))) && this._bloqueado(deviceId, meta && (meta.dst || meta.to), fileId); }
   sendFile(deviceId, fileId, base64Data, meta) {
     var self = this;
-    if (this._archivoMudo(deviceId, fileId, meta)) return sinSalida();
+    if (archivoMudo(_nxOf(meta && (meta.dst || meta.to)) || _normId(this._resolveNexoId(deviceId)), fileId, meta)) return sinSalida();
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
     // 3007: hay un envío GRANDE guardado a medias para este archivo y el camino para archivos grandes es internet → se sigue con

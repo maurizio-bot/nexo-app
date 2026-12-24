@@ -128,6 +128,8 @@ export function loadBlocked() {
 var COPIA_RE = /^gm[0-9a-z]+_[0-9a-z]{8}(?:_hd)?$/, _libres = new Set();
 export function dejaId(id) { if (!id) return; _libres.add(String(id)); if (_libres.size > 500) _libres.delete(_libres.values().next().value); }
 export function puedeSalir(nx, id) { return !isBlocked(nx) || COPIA_RE.test(String(id || '')) || _libres.has(String(id || '')); }
+// ¿Un archivo 1 a 1 para alguien a quien ahora no le sale nada? (lo que solo pasa por él y los respaldos, sí)
+export function archivoMudo(nx, id, meta) { var m = meta || {}; return !m.fwd && !/^(fenix|gavbig)$/.test(m.type || '') && !puedeSalir(nx, id); }
 export function sinSalida() { return Promise.reject(Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' })); } // i18n-ok: error interno
 // Un trozo de algo 1 a 1 para mí (los ids de un chat son msg…; los de un grupo, gm…) que no se contesta: de un bloqueado, o escrito cuando
 // lo estaba. autor = quien lo dice el primer trozo, el del envío ya empezado o, sin saberlo, el del enlace. dt = va para otro: se hace de puente

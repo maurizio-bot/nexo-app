@@ -3,7 +3,7 @@ import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
-import { ChatStream } from './chat_stream.js'; import { sinSalida } from './bloqueo.js';
+import { ChatStream } from './chat_stream.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
 import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
@@ -573,7 +573,7 @@ export const ackFiles = {
   _sinMarca(meta) { var m = Object.assign({}, meta || {}); delete m._att; delete m._bigxResumed; return m; },
   _startFileStream(deviceId, fileId, base64Data, meta, resolve, reject) {
     var self = this;
-    if (self._archivoMudo(deviceId, fileId, meta)) { sinSalida().catch(reject); return; } // F-90: esperaba turno (o venía de otro camino) y se bloqueó entretanto
+    if (archivoMudo(_nxOf((meta || {}).dst || (meta || {}).to) || _normId(self._resolveNexoId(deviceId)), fileId, meta)) { sinSalida().catch(reject); return; } // F-90: esperaba turno (o venía de otro camino) y se bloqueó entretanto
     // 13-12 (archivos grandes por relés, condición 3 de 10:38; G6 de grandesreles3.js): un archivo que se CORTÓ a medias (el Wi-Fi se fue y
     // quedó pendiente) y vuelve a salir por otro camino (Tor directo, otra vez el Wi-Fi…) SIGUE desde lo que el otro ya confirmó de corrido,
     // como el cambio de camino en vivo (M1b, _restartStream): mismo contenido sellado del intento cortado, su primer trozo dice desde dónde
