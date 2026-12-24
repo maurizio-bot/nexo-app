@@ -9,6 +9,7 @@ import { haptic } from './haptics.js'; // NEXO Touch (2968): háptica del sistem
 import { avatarOf, paintAvatar, avatarBig } from './avatar.js';
 import { metaRow, unreadN } from './contact_meta.js'; // S24 (P-33c)
 import { t } from './i18n.js'; // #132 idioma
+import { _sinCodigo } from './chat_format.js'; // F-137
 import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invitación
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
@@ -692,7 +693,7 @@ export const BLE_UI_METHODS = {
       var uuid = _normId(contact.nexoId || contact.deviceUUID);
       var initials = _getInitials(contact.name);
       var gradClass = _getGradientForUUID(uuid);
-      var lastMsg = contact.isGroup ? (contact.lastMessage || 'Grupo') : contact.lastMessage || _viasLista(uuid, contact.isNewShared);
+      var lastMsg = contact.isGroup ? (_sinCodigo(contact.lastMessage) || 'Grupo') : _sinCodigo(contact.lastMessage) || _viasLista(uuid, contact.isNewShared);
       var timeStr = _formatTime(contact.lastMessageAt);
       var unread = unreadN(contact.unreadCount);
       var row = document.createElement('div');
