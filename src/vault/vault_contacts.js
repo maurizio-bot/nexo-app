@@ -202,6 +202,8 @@ var _vaultLoadFailed = false;
 // S-28 (22-12): hasta haber leído el archivo, la lista en memoria está vacía y NO es la del usuario: al ocultar o cerrar la app recién abierta
 // (o al recargarse tras «Ya tengo cuenta») se guardaba esa lista vacía encima de sus contactos
 var _contactosLeidos = false;
+/** ¿La libreta en memoria es la del usuario? 1 sí · 0 aún se está leyendo · -1 no se pudo leer (F-84c: sin ella, un contacto pasa por desconocido) */
+export function vaultContactosLeidos() { return _vaultLoadFailed ? -1 : _contactosLeidos ? 1 : 0; }
  // auditoría #7: si la carga de contactos FALLÓ (plugin/JSON), no sobrescribir el archivo real con []
 function _persistContacts() {
   if (_persistContactsTimer) return;

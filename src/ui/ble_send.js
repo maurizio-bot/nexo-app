@@ -427,7 +427,9 @@ export const BLE_SEND_METHODS = {
   },
 
   sendChatMessage(deviceUUID, content, messageId, seq) {
-    var self = this;
+    var self = this, ackY = self.ackSystem;
+    var sinYo = ackY && ackY._sinMyNx && ackY._sinMyNx(function() { return self.sendChatMessage(deviceUUID, content, messageId, seq); }, messageId);
+    if (sinYo) return sinYo; // F-ROTID2: el camino, el puente y el cifrado necesitan mi ID
     return new Promise(function(resolve, reject) {
       try {
         var uuid = _normId(deviceUUID);

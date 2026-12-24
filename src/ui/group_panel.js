@@ -367,6 +367,7 @@ export function installGroupPanel() {
   setGroupWpOpener(function(gid) { _wpSheet(gid); }); // 27-11: pulsación larga sobre el fondo de un grupo → su hoja del fondo
   window.addEventListener('nexo:ble:openChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
   window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { refreshGroupComposer(); refreshGroupGear(); }, 0); });
+  window.addEventListener('nexo:me', function() { refreshGroupComposer(); }); // F-ROTID2: ya se sabe si puedo escribir
   window.addEventListener('nexo:groups', function(e) {
     // Me expulsaron (dueño 22-11): el grupo desaparece de la lista; si lo tenía abierto, se vuelve a la lista
     var d = e && e.detail, bi = _bi();

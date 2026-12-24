@@ -724,11 +724,11 @@ export const ackIncoming = {
     var myLastSeq = 0;
     if (window.vaultLoadMessages && peerNexoId) {
       // dueño 09-12: mi resumen va DESPUÉS de que entre lo recibido (si no, el otro ve «me falta» lo que ya me llegó y lo reenvía)
-      afterArrivals(self.ble, 'respuesta de sincronía a ' + peerNexoId).then(function() { return window.vaultLoadMessages(peerNexoId); }).then(function(msgs) {
+      afterArrivals(self.ble, 'respuesta de sincronía a ' + peerNexoId).then(function() { return self._whenMyNx(); }).then(function() { return window.vaultLoadMessages(peerNexoId); }).then(function(msgs) {
         if (msgs && msgs.length > 0) {
           myLastSeq = _maxSeqFromPeer(msgs);
         }
-        var me = (self.ble && self.ble.localNexoId) || 'unknown';
+        var me = self.ble && self.ble.localNexoId; if (!me) return; // F-ROTID2: de «unknown» no le sirve a nadie
         var resp = { v: PROTOCOL_VERSION, t: 'sr', fr: me, l: myLastSeq };
         var send = function() { if (self.ble && self.ble._sendMessageNative) self.ble._sendMessageNative(deviceId, JSON.stringify(resp), null).catch(function(){}); };
         // Auditoría 23-11 (C-N10): la respuesta va FIRMADA con el secreto de la pareja y atada al número al azar del «ss» (ver
@@ -843,7 +843,7 @@ export const ackIncoming = {
     var myLastSeq = 0;
     if (window.vaultLoadMessages) {
       // dueño 09-12 («la sincronía arranca DESPUÉS de que hayan llegado»): frío, vuelta a la app, abrir el chat desde el aviso, saludo del enlace
-      afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
+      afterArrivals(self.ble, 'sincronía con ' + peerNexoId).then(function() { return self._whenMyNx(); }).then(function(me) { if (!me) throw new Error('sin ID propio'); return Promise.all([window.vaultLoadMessages(peerNexoId), self._syncSummary(peerNexoId, 0).catch(function() { return null; })]); }).then(function(rr) {
         var msgs = rr[0], S1 = rr[1];
         myLastSeq = _maxSeqFromPeer(msgs);
         // C-N10: número al azar que la respuesta («sr») tiene que firmar (por contacto; un solo uso, guardado 24 h: palomitas (k))
@@ -856,7 +856,7 @@ export const ackIncoming = {
         self._ssNonces.set(snx, pend);
         if (self._ssNonces.size > 200) self._ssNonces.delete(self._ssNonces.keys().next().value);
         _ssSave(self);
-        var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: (self.ble && self.ble.localNexoId) || 'unknown', l: myLastSeq, n: n };
+        var ssObj = { v: PROTOCOL_VERSION, t: 'ss', fr: self.ble.localNexoId, l: myLastSeq, n: n };
         if (S1) { ssObj.o = S1.own; ssObj.x = SYNC_X; if (S1.sc) ssObj.u = S1.sc.h; } // S1: pide el resumen del chat (lo más viejo que guardo si estoy cerca del tope; 0 = todo); S2/S3: x
         try { var pl = self._syncPulling && self._syncPulling(snx); if (pl && !pl.told) { ssObj.p = 1; pl.told = true; } } catch (eP) {} // deslizar: el otro también va hasta igual
         var payload = JSON.stringify(ssObj);
