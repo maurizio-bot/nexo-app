@@ -68,7 +68,9 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
   // el alta por cercanía pide aceptar en B
   await waitFor(() => { const b = B.win.document.querySelector('.nx-req-ok, [data-act="acc"], .req-ok'); if (b) click(B.win, b); return !!enB().name; }, 20000);
 
-  const sub = (p) => (p.win.document.getElementById('chat-contact-subtitle') || {}).textContent || '';
+  // «escribiendo…» es el pulpito que teclea junto al nombre (dueño 24-12): su etiqueta lo dice; debajo del nombre sigue lo demás
+  const pulpo = (p) => { const e = p.win.document.getElementById('nx-pulpito'); return e && e.classList.contains('on') && e.getAttribute('aria-hidden') !== 'true' ? e.getAttribute('aria-label') : ''; };
+  const sub = (p) => pulpo(p) || (p.win.document.getElementById('chat-contact-subtitle') || {}).textContent || '';
   const abre = (p, id) => p.win.bleInterface.openChat(id);
   const escribe = (p, t) => { const i = p.win.document.getElementById('message-input'); i.value = t; i.dispatchEvent(new p.win.Event('input', { bubbles: true })); };
   const vista = (p, v) => { Object.defineProperty(p.win.document, 'visibilityState', { configurable: true, get: () => v }); p.win.document.dispatchEvent(new p.win.Event('visibilitychange')); };
