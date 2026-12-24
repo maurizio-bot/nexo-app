@@ -58,13 +58,17 @@ export function bigEnlaceOk(linkNx, from) { var l = _nid(linkNx), f = _nid(from)
 // S10 (P-29, p2 + c2): el SHA-256 del .enc de un grande, de la meta cifrada E2E de su mensaje (big.h); '' = build vieja o el mensaje
 // aún no llegó (se recibe como antes y se anota). Lo usan LAN/L2 (bigServe) y Wi-Fi Direct (wifiDirectHost): un solo sitio.
 // F13a-2: el big entero de la meta E2E del mensaje de ese emisor (null si aún no llegó); own = mensaje propio (nunca vale como oferta)
+function _bigDeMsg(m) {
+  var big = m.attachmentMeta && m.attachmentMeta.big;
+  if (!big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
+  return big && typeof big === 'object' ? big : null;
+}
 export function bigBigDe(from, id) {
   return _vaultLoadMessages(from).catch(function() { return []; }).then(function(msgs) {
     var m = (msgs || []).find(function(x) { return (x.msgId || x.messageId || x.id) === id; });
     // #3481: el receptor guarda el grande con la meta en el contenido (el JSON del mensaje, ya abierto E2E), no en attachmentMeta
-    var big = m && m.attachmentMeta && m.attachmentMeta.big;
-    if (m && !big) { try { var w = JSON.parse(m.content || m.text || ''); big = w && w.payload === 'big' && w.meta && w.meta.big; } catch (e) { big = null; } }
-    return big && typeof big === 'object' ? { big: big, own: !!(m._own || m.isOwn) } : null;
+    var big = m && _bigDeMsg(m);
+    return big ? { big: big, own: !!(m._own || m.isOwn) } : null;
   });
 }
 // F13a-2: el big de la meta E2E para una oferta 'gq'/'wq'; con esperar (ms:1) se mira cada 0,5 s hasta OFERTA_ESPERA_MS (el mensaje
@@ -76,11 +80,28 @@ export function bigEsDeGrupo(bigs, id) {
   var gs = bigs && bigs.ble && bigs.ble.groups, st = gs && gs.st && gs.st[id];
   return !!(st && st.g);
 }
+// F-7c (7 y 8): el mensaje de un grande de GRUPO está en el chat del grupo, no en el 1 a 1 de quien lo sirve: sin mirarlo ahí se recibía sin
+// comprobar su SHA-256, y si el aviso pedía la oferta (ms:1) se contestaba «sin oferta» para siempre. Solo el h (en grupo no hay tubería), de
+// los grupos en que estamos los dos, y solo del mensaje de QUIEN LO SIRVE (siempre su autor): con el de otro, cualquiera que copie el id
+// pondría un h falso y se borraría el archivo bueno
+function _bigDeGrupo(from, id) {
+  var gs = typeof window !== 'undefined' && window.bleInterface && window.bleInterface.groups, list = (gs && gs.list) || {}, f = _nid(from);
+  var gids = Object.keys(list).filter(function(g) { return list[g] && !list[g].left && !list[g].inv && !list[g].kicked && (list[g].members || []).map(_nid).indexOf(f) >= 0; });
+  return gids.reduce(function(p, gid) {
+    return p.then(function(ya) {
+      return ya || _vaultLoadMessages(gid).catch(function() { return []; }).then(function(l) {
+        var m = (l || []).find(function(m) { var k = String(m.msgId || m.messageId || m.id || ''); return !m._own && !m.isOwn && _nid(m.senderNexoId) === f && (k === id || k.indexOf(id + '.nx') === 0) && _bigDeMsg(m); });
+        var big = m && _bigDeMsg(m);
+        return big ? { h: big.h } : null;
+      });
+    });
+  }, Promise.resolve(null));
+}
 export var OFERTA_ESPERA_MS = 6000;
 export function bigOfertaDe(from, id, esperar, ms) {
   var hasta = Date.now() + (ms == null ? OFERTA_ESPERA_MS : ms);
   var mira = function() {
-    return bigBigDe(from, id).then(function(r) {
+    return bigBigDe(from, id).then(function(r) { return r || _bigDeGrupo(from, id).then(function(b) { return b ? { big: b, own: false } : null; }); }).then(function(r) {
       if (r && !r.own) return r.big;
       if (!esperar || Date.now() >= hasta) return null;
       return new Promise(function(res) { setTimeout(res, 500); }).then(mira);

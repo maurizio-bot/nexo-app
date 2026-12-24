@@ -109,7 +109,8 @@ export function openCreateGroupSheet(pre) {
   nameEl.addEventListener('input', refresh);
   sheet.querySelector('#nexo-group-cancel').onclick = function() { sheet.remove(); };
   btn.onclick = function() {
-    var g;
+    var g, yo = gs._esperaYo && gs._esperaYo();
+    if (yo) { btn.disabled = true; yo.then(function() { refresh(); if (sheet.isConnected && gs._me()) btn.click(); }); return; } // F-ROTID2: sin mi ID aún, el grupo salía sin mí
     // El nombre viene con «Grupo N» por defecto y es editable; si aun así quedara vacío, create() pone «Grupo».
     try { g = gs.create(nameEl.value, Object.keys(chosen)); } catch (e) { _toast(e.message); return; }
     var withCc = cc.on();

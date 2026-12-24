@@ -13,6 +13,7 @@
 //     reiniciada) se reanuda desde el GANCHO de enlace listo (capa de envío), sin que nadie arme el informe de diagnóstico: llega a B y A ve ✓✓.
 // C1 (contraprueba): un mensaje ya con ✓✓ en A no sale otra vez.
 // C5 (5.ª condición): 'sent' sin ✓✓ borrado para todos, o temporal vencido → 0 envíos al subir el Bluetooth.
+// R5 (F-1): lo que no llegó a salir (el enlace se cortó) no gasta la espera entre reenvíos: sale al volver el enlace.
 // Uso: node relebt.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -137,6 +138,26 @@ const idOf = (m) => m.msgId || m.messageId;
   r.C2_una_salida_por_id = !Object.keys(outs).some((k) => outs[k] > 1);
   r.C3_nada_a_reles = relays === 0;
   r.C4_M1_no_baja_a_pendiente = !/pending|sending|failed/.test(String(await stA(M1)));
+  // R5 (F-1): el enlace se corta justo cuando M8 iba a salir: no salió nada, así que no gasta su espera (1 min, 2, 4… hasta 30). Al volver el
+  // enlace sale enseguida, sin esperar a que pase el minuto contado desde un envío que no hubo
+  const M8 = 'msg' + (Date.now() - 140000) + 'relebt8'; let t8 = 0, fin8 = null, t8b = 0;
+  radio.block(nA, nB); await waitFor(() => !biA._bleReadyFor(idB), 15000);
+  await A.win.vaultAppendMessage(idB, mk(M8, 'se cortó al salir 8', 'sent', s0 + 8, Date.now() - 140000));
+  const oSWR2 = AS.sendWithRetry;
+  AS.sendWithRetry = function (d, txt, mid) {
+    if (mid !== M8) return oSWR2.apply(null, arguments);
+    if (t8) { t8b = t8b || Date.now(); return oSWR2.apply(null, arguments); }
+    t8 = Date.now(); radio.block(nA, nB); // el corte
+    const p = oSWR2.apply(null, arguments); p.then(() => { fin8 = 'salió'; }, (e) => { fin8 = String((e && e.code) || (e && e.message)); }); return p;
+  };
+  radio.unblock(nA, nB);
+  r.R5_iba_a_salir = (await waitFor(() => !!t8, 60000)) !== null;
+  r.R5_no_salio = (await waitFor(() => fin8 !== null, 50000)) !== null && fin8 !== 'salió' && (await hasB(M8)) === 0;
+  r.motivo8 = fin8; r.fallo_tras_s = Math.round((Date.now() - t8) / 1000);
+  await sleep(500); radio.unblock(nA, nB);
+  r.R5_llega_a_B = (await waitFor(async () => (await hasB(M8)) === 1, 90000)) !== null;
+  r.segunda_salida_s = t8b ? Math.round((t8b - t8) / 1000) : null;
+  r.R5_sin_gastar_espera = !!t8b && t8b - t8 < 58000;
   r.salidas = outs;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|Assembly timeout|net::ERR|fetch/.test(l)).slice(0, 5);
   const ok = Object.keys(r).filter((k) => /^(R\d|C\d|emparejados|base_|B_fuera|bt_de)/.test(k)).every((k) => r[k] === true) && r.errores.length === 0;

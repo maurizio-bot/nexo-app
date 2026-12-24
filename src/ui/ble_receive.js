@@ -70,6 +70,10 @@ export const BLE_RECEIVE_METHODS = {
     }
     var raw = (data && (data.content || data.data || data.message) || '').trim();
     if (raw.charAt(0) !== '{') return Promise.resolve(data);
+    // F-ROTID2: sin mi ID aún (recién abierta, almacén lento) no se sabe si lo que lleva destino es para mí: lo mío se tomaba por ajeno y se
+    // guardaba para reenviarlo. Se espera a tenerlo (lo demás de la cola va detrás, en orden)
+    if (!self.localNexoId && self._nexoIdP && !(data && data._sinId) && /"(to|dn|dt)":"nx|"type":"(r[tqp]|ig)"/i.test(raw))
+      return self._whenLocalId().then(function() { return self._prePayload(Object.assign({}, data, { _sinId: true })); });
     if (raw.indexOf('"type":"ni"') >= 0) {
       var pni = null;
       try { pni = JSON.parse(raw); } catch (e) {}
@@ -295,8 +299,9 @@ export const BLE_RECEIVE_METHODS = {
       var sender = p.from || p.payload.senderNexoId;
       // Ronda 2758: lo que llega al abrir la app (buzón de la app cerrada, eventos retenidos) puede llegar antes de
       // cargar el NEXO ID propio, que va en los datos autenticados: sin esperar, el descifrado fallaba y se perdía
-      return self._whenLocalId().then(function() {
-        return e2eOpenText(sender, p.payload.text, e2eOuterAd(sender, self.localNexoId, p.msgId));
+      return self._whenLocalId().then(function(yo) {
+        if (!yo) throw Object.assign(new Error('aún sin el Nexbeat ID propio'), { code: 'SIN_ID' }); // i18n-ok: registro
+        return e2eOpenText(sender, p.payload.text, e2eOuterAd(sender, yo, p.msgId));
       }).then(function(r) {
         var v = self._checkSender(sender, r.senderKey, r.proto);
         if (v === 'drop') return null;
@@ -324,6 +329,8 @@ export const BLE_RECEIVE_METHODS = {
       }).catch(function(e) {
         // Reintento de uno ya descifrado (tras reiniciar no queda el texto): confirmarlo si se guardó
         if (e && e.code === 'DUP') { if (isBlocked(_normId(sender))) evidPerdido(sender, p.msgId, p.ts).catch(function() {}); self._ackIfStored(data.deviceId, sender, p.msgId, viaRelay ? _normId(p.from) : null); return null; }
+        // F-ROTID2: sin mi ID no se puede abrir: no se da por visto (el buzón del teléfono lo conserva y el otro lo repite)
+        if (e && e.code === 'SIN_ID') { console.warn('[E2E] ' + p.msgId + ' espera: ' + e.message); rxMarca(self, p.msgId, false, sender); return null; }
         console.warn('[E2E] No se pudo descifrar un mensaje de ' + (p.from || '?') + ': ' + (e && e.message));
         // 3069: desatasco (resync.js): se apunta para pedírselo otra vez; si era de una sesión ya hecha, puede ser un atasco
         if (typeof window.NEXO_resyncNote === 'function' && e && (e.code === 'DESYNC' || (e.code === 'BAD' && _e2Established(p.payload.text)))) window.NEXO_resyncNote(sender, p.msgId, e.code);

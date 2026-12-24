@@ -32,6 +32,11 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK de rev/86a589c (junta-s4a: F-ROTID2, F-1, F-84c y F-7c; 24-12-2026)
+- Lo que escribes nada más abrir la app sale a la primera, también en grupos.
+- En grupos, el video en alta calidad llega siempre a su video y los archivos grandes se comprueban al recibirlos.
+- Si la conexión se corta justo al salir un mensaje, sale en cuanto vuelve, sin esperar de más.
+
 ### APK de junta-b6 (F-88, F-17b y F-101; 24-12-2026)
 - Al pasar de datos móviles a Wi-Fi, Nexbeat espera a que el Wi-Fi esté estable y abre lo nuevo antes de soltar lo de antes: sin cortes al entrar y salir de casa.
 - Al volver a la app, el camino por Wi-Fi ya no se da por malo con una medida vieja.

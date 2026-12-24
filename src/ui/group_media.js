@@ -10,7 +10,7 @@
  * Estado por miembro en groups.st[id] (big: { nx: 'sent' }, hd: { mime, n: { nx: 'sent' } }), guardado con el grupo.
  */
 import { vaultHdFileName, vaultLoadFile, vaultLoadMessages, vaultSaveFile, vaultSetMessageFields } from '../vault/vault_manager.js';
-import { _videoFormat } from './video_tools.js';
+import { _videoFormat } from './video_tools.js'; import { idxDe } from '../core/id_autor.js';
 import { _setHdBadge } from './video_send.js';
 
 var WID_RE = /^(gm[0-9a-z]+)_([0-9a-z]{8})$/;
@@ -156,8 +156,9 @@ export function videoGroupChatOf(from, wid) {
   var gids = Object.keys(gs.list).map(function(k) { return gs.list[k]; }).filter(function(g) { return !g.left && g.members.indexOf(nx) >= 0; }).map(function(g) { return g.id; });
   return gids.reduce(function(p, gid) {
     return p.then(function(found) {
-      if (found) return found;
-      return vaultLoadMessages(gid).then(function(ms) { return (ms || []).some(function(m) { return m.msgId === wid; }) ? gid : null; });
+      if (found && found.suyo) return found;
+      // F-84d: primero el grupo donde ese mensaje es suyo (otro pudo poner el mismo id en otro grupo nuestro)
+      return vaultLoadMessages(gid).then(function(ms) { var m = (ms || [])[idxDe(ms || [], wid, nx)]; return m && _nid(m.senderNexoId) === nx ? { gid: gid, suyo: true } : found || (m ? { gid: gid } : null); });
     });
-  }, Promise.resolve(null));
+  }, Promise.resolve(null)).then(function(f) { return f ? f.gid : null; });
 }

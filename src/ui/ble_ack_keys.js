@@ -35,11 +35,25 @@ export const ackKeys = {
   _e1Of(c) { return (c && c.publicKey && !c.pendingKey && c.proto !== 2 && e1SendRetired()) ? _normId(c.nexoId || c.deviceUUID) : null; },
   _outAd(t, id) { return e2eOuterAd(this.ble && this.ble.localNexoId, t.nx, id); },
   _inAd(from, id) { return e2eOuterAd(from, this.ble && this.ble.localNexoId, id); },
+  // F-ROTID2: recién abierta, el Nexbeat ID propio puede no estar leído aún (almacén lento) y va en los datos autenticados y en el remitente:
+  // lo que salía así no lo podía abrir nadie. null = ya está (se sigue); si no, promesa: espera a tenerlo y entonces hace `fn`.
+  // Si al final no lo hay, no sale nada: queda ⏳. id: mientras espera cuenta como en marcha (el reenvío de pendientes no lo manda otra vez)
+  _sinMyNx(fn, id) {
+    var self = this, ble = this.ble;
+    if (!ble || ble.localNexoId || !ble._nexoIdP) return null;
+    if (id && this.preparing) this.preparing.add(id);
+    return this._whenMyNx().then(function(me) {
+      if (id && self.preparing) self.preparing.delete(id);
+      if (!me) throw Object.assign(new Error('Aún sin el Nexbeat ID propio: queda pendiente'), { code: 'PEER_ABSENT' }); // i18n-ok: error interno
+      return fn.call(self);
+    });
+  },
   // Destino para cifrar; si falta su clave (o su paquete del protocolo 2) se pide (kx) y se espera hasta 5 s.
   // to: el contacto al que va (directo). Ronda 2766 (revisión: el arreglo de la 2764 no bastaba): se cifra para él y
   // solo si la conexión es suya; si resulta ser de otro, ni se cifra ni se manda (queda pendiente). Antes se cifraba
   // para quien dijera la conexión: un archivo para el S24 salía cifrado para el Vivo y el Vivo lo leía.
   _ensurePeerKey(deviceId, dst, to) {
+    var sinYo = this._sinMyNx(function() { return this._ensurePeerKey(deviceId, dst, to); }); if (sinYo) return sinYo; // F-ROTID2: mi ID va en lo que se sella
     to = _nxOf(to) || null; // solo un NEXO ID (no una dirección)
     var self = this, who = dst || to || null;
     if (to && !dst && self.ble && typeof self.ble._destNx === 'function') {

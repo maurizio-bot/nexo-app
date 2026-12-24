@@ -32,7 +32,7 @@ import { PASO } from './ble_relay_paso.js'; // F-120
 import { saveQueue, loadQueue, loadData, saveData } from './ble_relay_store.js';
 import { _netArchivo } from './ble_ack_shared.js'; // 07-12 (C1)
 import { pktFp, streamFp, sameSlot, yieldVariant, hopAckOk, textosPrimero, aTirar, tirar, hacerSitio } from './ble_relay_seen.js'; // 07-12 (seguridad): huella del contenido
-import { RUTAS_CASTIGO } from './ble_relay_rutas.js';
+import { RUTAS_CASTIGO } from './ble_relay_rutas.js'; import { rxMarca } from './rx_disco.js';
 import { RQ_FRENO, setTope, esContacto, NEARBY_MAX, DISC_MAX, RQFROM_MAX, MAPAS_MAX, setAddTope, llenoProtegido, connFresco } from './ble_relay_rq.js'; // seguridad 07-12 (rqvisto): freno y «ya visto» de las búsquedas // seguridad 07-12 (hueco 5): rutas que no entregan
 export { _hopFailWaitMs, HOP_MAX_PAR };
 var RT_MAX_IDS = 128; // seguridad 07-12 (hueco 5): destinos que se aceptan de un anuncio de rutas
@@ -330,7 +330,7 @@ export class BleRelay {
     if (p.type === 'rq') { self._handleRq(p, deviceId); return true; }
     if (p.type === 'rp') { self._handleRp(p, deviceId); return true; }
     var to = _nid(p.to);
-    if (!to || to === me || !_isNx(to)) return false;
+    if (!to || to === me || !_isNx(to)) return false; if (!me) { rxMarca(self.ble, p.msgId || p.type, false, p.from); return true; } // F-ROTID2: aún sin mi ID, no sé si es para mí: ni lo guardo ni lo confirmo (se vuelve a dar)
     self._touch(deviceId);
     // Batería baja: no hace de puente para mensajes nuevos (sin custodia: el emisor buscará otro camino)
     var isMsg = p.type === 'chat' || p.type === 'sx'; // 'sx': sobre sellado (remitente oculto)
@@ -379,7 +379,7 @@ export class BleRelay {
     var self = this, me = self.me(), fin = typeof done === 'function' ? done : function() {};
     var to = _nid(meta && meta.dst);
     if (to && to === me && Number(meta.hp) > 0) self.pasoLlega(deviceId, msgId, msgId); // F-120
-    if (!to || to === me) return false;
+    if (!to || to === me) return false; if (!me) { fin(false); return true; } // F-ROTID2
     self._pasoTrajo(msgId, deviceId);
     var hp = Math.max(0, Number(meta.hp) || 0) + 1; // T-J1: hp ≥ 0
     if (hp > MAX_HOPS) { console.warn('[JUMP] Descartado (demasiados saltos): ' + msgId); fin(true); return true; }

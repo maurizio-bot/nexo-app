@@ -48,7 +48,8 @@ export var groupAdminMethods = {
   // Estado vigente (el firmado o, en un grupo viejo, el implícito)
   state(gid) { var g = this.get(gid); return g ? (g.s || gsImplicit(g)) : null; },
   can(gid, what, target, who) { var s = this.state(gid); return !!s && gsCan(s, who || this._me(), what, target); },
-  canWrite(gid) { var g = this.get(gid); return !!g && !g.kicked && !g.left && this.can(gid, 'write'); },
+  // F-ROTID2: sin saber aún quién soy no se dice «no tienes permiso»: se deja escribir y sendText lo mira al tener el ID
+  canWrite(gid) { var g = this.get(gid); return !!g && !g.kicked && !g.left && (!!(this._esperaYo && this._esperaYo()) || this.can(gid, 'write')); },
   isAdminOf(gid, nx) { var s = this.state(gid); return !!s && s.ad.indexOf(_nid(nx)) >= 0; },
   creatorOf(gid) { var s = this.state(gid); return s ? (s.cr || null) : null; },
   blockedOf(gid) { var s = this.state(gid); return s ? s.bl.slice() : []; },
