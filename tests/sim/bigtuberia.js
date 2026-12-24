@@ -10,6 +10,8 @@
 //  T9  'bh': solo del emisor, solo archivo de tubería, el primer h gana; mensaje propio o sin bp → nada; siempre al nativo (bigSetH).
 //      F-7b: T8 llama al bf.transfer real (avisos y respuestas 'gn'); el despacho de T9 va de A a B por el camino real (dos teléfonos).
 //  T10 abrir un archivo de tubería pasa el largo sellado (el AD lo lleva); uno en serie no.
+//  T11 F-7c: un grande de GRUPO tampoco se recibe a ciegas: el h de su mensaje, en el chat del grupo, pasa al nativo; con ms:1 no se
+//      contesta «sin oferta»; solo vale el mensaje de quien lo sirve: ni el de otro con el mismo id, ni uno mío, ni el de otro grupo.
 // Uso: node bigtuberia.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -174,6 +176,23 @@ async function despachoReal() {
   ok('T8_grupo_sin_ms', sinMs && B.bigEsDeGrupo({ ble: { groups: { st: { gy: { g: 'g1', m: {} } } } } }, 'gy') === true && B.bigEsDeGrupo({ ble: { groups: { st: {} } } }, 'gz') === false &&
     e4 === 'ok' && e5 === 'ok' && wdCalls.length === 2 && wdCalls[0].grp === true && wdCalls[1].grp === false && (bf.st.o4 || {}).state === 'done', JSON.stringify({ sinMs, e4, e5, wdCalls }));
   delete ble.wifiDirect; ble.lan.canReach = () => true; ble._bleReadyFor = () => null;
+
+  // T11
+  {
+    const oferta0 = bf._ofertaDe; delete bf._ofertaDe; delete plugin._serveRes;
+    const OTRO = 'nxcccccccc', msg = (id, de, h, own) => ({ msgId: id, senderNexoId: de, _own: !!own, content: JSON.stringify({ type: 'attachment', attachmentType: 'file', payload: 'big', meta: { big: { id, size: big.len, key: KEY, from: de, h } } }) });
+    const chats = { grgrupo001: [msg('gm1.' + NX, NX, H), msg('gm1', OTRO, 'ee'.repeat(32)), msg('gm2', OTRO, H), msg('gm3', 'nxbbbbbbbb', H, true)], grajeno001: [msg('gm4', OTRO, H)] };
+    global.window.vaultLoadMessages = (c) => Promise.resolve(chats[c] || []);
+    ble.groups = { list: { grgrupo001: { id: 'grgrupo001', members: [NX, OTRO, 'nxbbbbbbbb'] }, grajeno001: { id: 'grajeno001', members: [OTRO, 'nxbbbbbbbb'] } } };
+    global.window.bleInterface = ble;
+    const pide = async (id, extra) => { calls.length = 0; await nuevo(() => bf.handle(gq(id, extra), 'lan:' + NX)); const c = calls.find((x) => x[0] === 'bigServe'); bf._done({ id, dir: 'in', ok: false, error: 'prueba' }); return { sha: c && c[1].sha, pipe: c && c[1].pipe, r: ultimo() }; };
+    const p1 = await pide('gm1'), p1m = await pide('gm1', { ms: 1 }), p2 = await pide('gm2'), p3 = await pide('gm3'), p4 = await pide('gm4');
+    ok('T11_grupo_con_su_h', p1.sha === H && !p1.pipe, JSON.stringify(p1));
+    ok('T11_grupo_con_ms_no_es_sin_oferta', p1m.r.type === 'ga' && p1m.sha === H, JSON.stringify(p1m));
+    ok('T11_el_h_de_otro_no_vale', !p2.sha, JSON.stringify(p2));
+    ok('T11_mio_o_de_otro_grupo_no', !p3.sha && !p4.sha, JSON.stringify([p3, p4]));
+    delete global.window.vaultLoadMessages; delete global.window.bleInterface; delete ble.groups; bf._ofertaDe = oferta0;
+  }
 
   // T9
   const saves = []; calls.length = 0;
