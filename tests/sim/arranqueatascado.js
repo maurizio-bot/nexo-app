@@ -6,8 +6,8 @@
 //  B  el código (main.js) no carga: aviso en menos de 1 s, con el pulpo de ojos en cruz; sin la imagen, solo el texto.
 //  C  arranque normal: nunca.  D  teléfono nuevo con la portada puesta 9 s: tampoco.
 //  E  una excepción al montar la app: aviso en menos de 1 s.
-//  F  arranque lento que acaba (pasos de 3, 7 y 3 s, con el teléfono contestando): nunca.
-//  G  la app montada pero la lista no llega a pintarse: aviso (antes: pantalla vacía).
+//  F  arranque lento que acaba (pasos de 3 y 7 s, con el teléfono contestando): nunca.
+//  G  los fijados no contestan: la lista sale igual, sin aviso.
 //  H  el teléfono no contesta ni a los permisos: aviso, y no «dame permisos»; si contesta a los 16 s, abre.
 //  I  el teléfono no contesta a nada: 5 s y la pregunta corta sin respuesta (1 s), aviso.
 //  J  leer los contactos da error 4 veces: tras la tercera, aviso; nada guardado encima; a la quinta lee, se quita y abre con los contactos.
@@ -96,12 +96,12 @@ const desdePaso = (p) => { const a = p.pasos.filter((x) => x[1] <= p.aviso); ret
   const M = abre('M', tel('M', true), { chat: true });
   await hasta(() => E.aviso, 15000);
   r.E_ms = E.falla ? E.aviso - E.falla : -1; ok('E1_excepcion_al_momento', E.falla > 0 && E.aviso > 0 && Math.abs(r.E_ms) < 1000 && !pulpo(E) && PIDE.test(aviso(E)), [r.E_ms, aviso(E)]);
-  const F = abre('F', tel('F', true), { permisos: tras(3000), lee: { [LIB]: tras(10000), [FIJ]: tras(13000) } }), G = abre('G', tel('G', true), { lee: { [FIJ]: nunca } }), H = abre('H', tel('H', true), { permisos: tras(16000) });
-  await hasta(() => G.aviso && H.aviso, 25000);
-  r.G_ms = desdePaso(G); ok('G1_lista_sin_pintar_se_dice', r.G_ms >= 9500 && r.G_ms <= 13000 && PIDE.test(aviso(G)), r.G_ms);
+  const F = abre('F', tel('F', true), { permisos: tras(3000), lee: { [LIB]: tras(10000) } }), G = abre('G', tel('G', true), { lee: { [FIJ]: nunca } }), H = abre('H', tel('H', true), { permisos: tras(16000) });
+  await hasta(() => H.aviso, 15500);
+  ok('G1_sin_fijados_la_lista_sale', filas(G) === 2 && !G.aviso && !pulpo(G), [filas(G), G.aviso]);
   ok('H1_no_contesta_se_dice', H.aviso > 0 && PIDE.test(aviso(H)));
   ok('F1_lento_pero_abre', await hasta(() => filas(F) === 2 && !pulpo(F), 20000), F.pasos.map((x) => x[0]));
-  r.F_ms = (F.pasos.length ? F.pasos[F.pasos.length - 1][1] : 0) - F.t0; ok('F2_lento_de_verdad_y_sin_aviso', r.F_ms >= 12500 && !F.aviso, r.F_ms);
+  r.F_ms = (F.pasos.length ? F.pasos[F.pasos.length - 1][1] : 0) - F.t0; ok('F2_lento_de_verdad_y_sin_aviso', r.F_ms >= 9500 && !F.aviso, r.F_ms);
   await sleep(Math.max(0, H.t0 + 13000 - Date.now())); ok('H2_no_pide_permisos', !H.win.document.getElementById('nexo-perm-overlay') && PIDE.test(aviso(H)));
   ok('H3_contesta_tarde_y_abre', await hasta(() => filas(H) === 2 && !aviso(H) && !pulpo(H), 20000), [aviso(H), filas(H)]);
   r.M_pasos = M.pasos.map((x) => x[0]).join(); ok('M1_chat_sin_contestar_no_deja_el_pulpo', M.elegido && !pulpo(M) && !M.aviso && filas(M) === 2, [r.M_pasos, pulpo(M), !!M.aviso, filas(M)]);
