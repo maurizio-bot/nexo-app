@@ -260,8 +260,8 @@ function _phoneLine(bi) {
   // 3023: Wi-Fi ENCENDIDO o APAGADO (no es lo mismo que «sin red»: Wi-Fi Direct lo necesita encendido) y caminos rápidos propios
   try { var wd = bi && bi.wifiDirect; if (wd && wd.status) parts.push('Wi-Fi ' + (wd.status.wifiOn === false ? 'APAGADO' : wd.status.wifiOn ? 'encendido' : '?') + ' · Wi-Fi Direct ' + (wd.supported && wd.supported() ? 'sí' : 'no')); } catch (e) {}
   if (bi && bi._btOffLogged) parts.push('Bluetooth APAGADO'); // F-34 // i18n-ok: texto del diagnóstico
-  // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada)
-  try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') { var cnA = bi.caminos && bi.caminos.status ? ', ' + (bi.caminos.aw.ok ? 'se usa' : 'no se usa') : ''; parts.push('Wi-Fi Aware: ' + (st.aware ? 'lo trae' : 'no lo trae') + cnA + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } // F-92 (C6): lo trae y se usa, en un solo sitio } catch (e) {}
+  // 03-12: caminos nuevos (Wi-Fi Aware, UWB): si el teléfono los trae (lo dice el nativo; versiones sin el dato no ponen nada). F-92 (C6): lo trae y se usa, en un solo sitio
+  try { var st = bi && bi.wifiDirect && bi.wifiDirect.status; if (st && typeof st.aware === 'boolean') { var cnA = bi.caminos && bi.caminos.status ? ', ' + (bi.caminos.aw.ok ? 'se usa' : 'no se usa') : ''; parts.push('Wi-Fi Aware: ' + (st.aware ? 'lo trae' : 'no lo trae') + cnA + ' · UWB ' + (st.uwb ? 'sí' : 'no')); } } catch (e) {}
   try { if (bi && bi.bigFiles) parts.push('Bluetooth L2CAP ' + (bi.bigFiles.l2Ok ? 'sí' : 'no')); } catch (e) {}
   // B.2.10 (07-12): los caminos nuevos que USA este teléfono (Aware disponible y con permiso; punto de acceso; Bluetooth clásico)
   try { var cn = bi && bi.caminos; if (cn && cn.status) parts.push('punto de acceso ' + (cn.hs.ok ? 'sí' : 'no') + ' · BT clásico ' + (cn.rf.ok ? 'sí' : 'no')); } catch (e) {}
