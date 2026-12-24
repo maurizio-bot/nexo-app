@@ -49,6 +49,7 @@ var KEEP_MAX_CHARS = 16 * 1024;   // 3071: solo sobres pequeños: textos y punte
                                   // su tamaño una vez por miembro: esa copia se sigue borrando con el ✓✓, groups.js de la batería)
 var SWEEP_EVERY_MS = 10 * 60000;
 
+function _esAccion(c) { try { var p = JSON.parse(c); return !!p && (p.type === 'nexo_act' || p.type === 'nexo_diag'); } catch (e) { return false; } }
 function _nid(id) { return (id || '').toString().toLowerCase().trim(); }
 function _plugin() { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) || null; }
 // 07-12 (pérdida de datos): la lista guardada → { groups, st } | null (no hay). LANZA si no se pudo leer (y entonces no se escribe
@@ -473,6 +474,9 @@ export class Groups {
   // largos (main_chats) y el del puntero, y los tres pasan por receive.
   receive(env, from, wireId) {
     var r = this._receive(env, from, wireId);
+    // SEG-R 8: una acción o un diagnóstico van siempre directos (1 a 1), nunca dentro de un mensaje de grupo: aquí no valen (se aplicaban como
+    // 1 a 1, también las de alguien bloqueado, porque lo de un grupo sí entra)
+    if (r && _esAccion(r.content)) { console.warn('[GROUP] Acción de ' + _nid(from) + ' dentro de un mensaje de grupo: descartada'); r = null; } // i18n-ok: registro
     if (!r && wireId && this.ble && typeof this.ble._dropNotif === 'function') { try { this.ble._dropNotif(wireId, from); } catch (eD) {} }
     return r;
   }

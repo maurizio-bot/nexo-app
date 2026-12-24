@@ -213,7 +213,7 @@ export var groupSobreMethods = {
     var inner; try { inner = JSON.parse(env.payload.text); } catch (e) { inner = null; }
     if (!inner || inner.type !== 'nexo_grp' || _nid(inner.g) !== gid) return false; // por aquí solo mensajes de ESTE grupo
     // Del sobre, solo lo que hace falta; el id y el destino los pone quien lo abre, el contenido es el mensaje del grupo y el autor, quien lo firmó
-    env = { v: 1, type: 'chat', from: from, ts: env.ts, seq: env.seq, msgId: o.i + '_' + me.substring(2), dn: me, payload: { text: env.payload.text, senderNexoId: from, senderName: env.payload.senderName } };
+    env = { v: 1, type: 'chat', from: from, ts: Number.isFinite(env.ts) ? env.ts : Date.now(), seq: Number.isSafeInteger(env.seq) ? env.seq : 0, msgId: o.i + '_' + me.substring(2), dn: me, payload: { text: env.payload.text, senderNexoId: from, senderName: typeof env.payload.senderName === 'string' ? env.payload.senderName.substring(0, 60) : '' } };
     bi._onNetPayload(from, JSON.stringify(env), true);
     return true;
   },

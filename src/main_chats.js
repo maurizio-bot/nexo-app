@@ -278,6 +278,7 @@ function _handleIncomingMessage(msg) {
       var who = (sc && (sc.name || sc.displayName)) || msg.senderName || 'NEXO';
       var pvw = _vista(msg, 80);
       var grpN = msg.groupId && bgs ? bgs.get(msg.groupId) : null;
+      if (grpN) who = bgs.memberName(senderId); // SEG-R 8: como la lista y el chat; el nombre que diga quien no es contacto no vale
       // 3004 (investigación 11-11): la tarjeta de CITA («📦 … esperando que los dos estén en línea») lleva el MISMO id que el archivo
       // que vendrá. Su «leído» marcaba el ARCHIVO como leído en el que lo manda sin haberse entregado (y podía perderse). Para el
       // aviso y el «leído» se usa un id propio (#cita) que no se confirma; cuando llega el archivo de verdad, se confirma él.
