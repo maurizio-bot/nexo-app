@@ -14,29 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
-- Si un teléfono que hacía de puente se va sin entregar tu mensaje, Nexbeat busca otro camino enseguida.
-- Si el Bluetooth se apaga a mitad de un mensaje largo, espera sin insistir en vano y sale solo cuando vuelve.
+- Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: si está apagado aquí, si lo tiene apagado la otra persona o si no contestó.
+- Con un toque lo enciendes, o le pides a tu contacto que lo encienda.
+- Al encenderse, el archivo sale solo.
 </es-419>
 <it-IT>
-- Senza internet e senza contatti vicini, il tuo messaggio può uscire dall'internet di un altro Nexbeat vicino anche se non lo conosci, e da lì ti arriva la risposta. Non vede chi sei né cosa scrivi. Per ora solo testi.
-- Se un telefono che faceva da ponte se ne va senza consegnare il tuo messaggio, Nexbeat cerca subito un'altra strada.
-- Se il Bluetooth si spegne a metà di un messaggio lungo, aspetta senza insistere e parte da solo quando torna.
+- Quando invii un file, se serve il Wi-Fi e non si può usare, la chat ti dice perché: è spento qui, è spento dall'altra parte o non c'è stata risposta.
+- Con un tocco lo accendi, oppure chiedi al tuo contatto di accenderlo.
+- Appena è acceso, il file parte da solo.
 </it-IT>
 <en-US>
-- With no internet and no contacts nearby, your message can go out over the internet of another nearby Nexbeat you don't know, and the reply comes back the same way. It can't see who you are or what you write. Text only for now.
-- If a phone acting as a bridge leaves without delivering your message, Nexbeat looks for another way right away.
-- If Bluetooth turns off halfway through a long message, it waits without retrying in vain and goes out by itself when it is back.
+- When you send a file and Wi-Fi is needed but can't be used, the chat tells you why: it's off here, it's off on the other phone, or there was no answer.
+- One tap turns it on, or asks your contact to turn it on.
+- Once it's on, the file goes out by itself.
 </en-US>
 <pt-BR>
-- Sem internet e sem contatos por perto, sua mensagem pode sair pela internet de outro Nexbeat próximo, mesmo que você não o conheça, e a resposta volta por ali. Ele não vê quem você é nem o que escreve. Por enquanto, só textos.
-- Se um celular que servia de ponte for embora sem entregar sua mensagem, o Nexbeat procura outro caminho na hora.
-- Se o Bluetooth desligar no meio de uma mensagem longa, ela espera sem insistir e sai sozinha quando ele voltar.
+- Ao enviar um arquivo, se o Wi-Fi for necessário e não puder ser usado, o chat diz por quê: está desligado aqui, está desligado no outro celular ou não houve resposta.
+- Com um toque você liga, ou pede ao seu contato que ligue.
+- Quando ligar, o arquivo sai sozinho.
 </pt-BR>
 <fr-FR>
-- Sans internet ni contact à proximité, ton message peut passer par l'internet d'un autre Nexbeat proche, même inconnu, et la réponse revient par là. Il ne voit ni qui tu es ni ce que tu écris. Textes seulement pour l'instant.
-- Si un téléphone qui servait de pont s'en va sans remettre ton message, Nexbeat cherche aussitôt un autre chemin.
-- Si le Bluetooth s'éteint au milieu d'un long message, il attend sans insister et repart seul à son retour.
+- Quand tu envoies un fichier, si le Wi-Fi est nécessaire et inutilisable, le chat te dit pourquoi : éteint ici, éteint chez l'autre ou pas de réponse.
+- D'un geste tu l'allumes, ou tu demandes à ton contact de l'allumer.
+- Une fois allumé, le fichier part tout seul.
 </fr-FR>
 <!-- /APK -->
 
