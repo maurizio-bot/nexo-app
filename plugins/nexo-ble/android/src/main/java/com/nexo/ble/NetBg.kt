@@ -515,7 +515,7 @@ class NetBg(
                 val c = byNx[x.nx] ?: continue // aún no es contacto por internet (sin clave de pareja): espera
                 try {
                     val body = JSONObject().put("t", now).put("w", 0).put("p", x.p).put("n", x.id)
-                    val tok = if (c.gm) "" else x.mine.ifEmpty { outbox.myToken } // F-84b: a un miembro que no es contacto, ninguno (como la app). SEG-1: mi boleto para ESE contacto; si no lo hay, el general
+                    val tok = if (NetBgGrp.solo(c)) "" else x.mine.ifEmpty { outbox.myToken } // F-84b: a un miembro que no es contacto, ninguno (como la app). SEG-1: mi boleto para ESE contacto; si no lo hay, el general
                     if (tok.isNotEmpty()) body.put("f", tok) // como la app (2967): el sobre de un mensaje nuevo lleva mi token del toque
                     var ev = sealedEvent(c, body, TTL_MSG_S)
                     if (ev.optString("content").length > MAX_CONTENT && tok.isNotEmpty()) { body.remove("f"); ev = sealedEvent(c, body, TTL_MSG_S) }
@@ -606,11 +606,11 @@ class NetBg(
                 if (r.repide) { r.repide = false; if (auth(r) == 0) subscribe(r) } else if (tarda || (r.gapSince >= 0 && !r.gapAsked)) subscribe(r)
             }
             for (i in plan.park) park(list[i])
-            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!it.gm) publishHelloReply(it, true) } }
+            listening = plan.listen.map { list[it].url }; if (leeVigia.changed(myReads().joinToString(","), list.any { it.ws?.open == true }, now)) { log("Internet en segundo plano: cambió dónde leo (${myReads().size} relés): se lo digo a todos mis contactos"); contacts.forEach { if (!NetBgGrp.solo(it)) publishHelloReply(it, true) } }
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()); toques.debidos(System.currentTimeMillis(), outbox::tokensSinAcuse).forEach { wakeToken(it) } } catch (e: Throwable) { } // 3268: la bandeja de salida (F-100: y el toque que no salió)
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
-            try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
+            try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
             sinSalida(list)
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
@@ -797,7 +797,7 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        if (NetBgGrp.solo(c)) { if (NetBgGrp.guarda(c.nx, o)) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o, c.nx).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
         run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
@@ -880,7 +880,7 @@ class NetBg(
     // El «leído» sigue siendo cosa de la app (al abrir el chat), como pidió el dueño.
     // 3204: por las conexiones abiertas: con datos móviles son solo los 2 relés escuchados (los demás están soltados, sin conexión), los
     // mismos primeros sanos de la lista que escucha el otro teléfono si también va con datos
-    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() }?.let { publishDeliveryAck(it, offer, true) } ?: false
+    /** F-28: esa misma ✓✓ con el rechazo firmado (CallReject); ¿salió por algún relé? */ fun rejectCall(nx: String, offer: String): Boolean = contacts.find { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) }?.let { publishDeliveryAck(it, offer, true) } ?: false
     private fun publishDeliveryAck(c: Contact, msgId: String, no: Boolean = false): Boolean {
         try {
             val now = System.currentTimeMillis()
@@ -911,7 +911,7 @@ class NetBg(
 
     /** Concierto: la ubicación cifrada (con la clave del modo del que busca) para nx por los relés. false = no es contacto o sin relé. */
     fun sendCcLoc(nx: String, ccl: String): Boolean {
-        val c = contacts.firstOrNull { it.nx == nx.lowercase() } ?: return false
+        val c = contacts.firstOrNull { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) } ?: return false // F-135: a un bloqueado, no
         return try { publishSealed(c, JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("ccl", ccl), 120L) } catch (e: Exception) { false }
     }
 

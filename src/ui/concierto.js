@@ -407,6 +407,13 @@ export function installConcierto() {
     var id = e && e.detail && e.detail.id, gs = _gs(), g = id && gs && gs.get(id);
     if (g && (g.left || g.kicked) && g.cc && g.cc.me) { g.cc.me = 0; _endAll(g.id); _save(); _emit({ g: g.id, off: 1 }); } // salí del grupo: fuera del modo
   });
+  // F-135: al bloquear a alguien, el nativo se queda sin él (le seguiría mandando mi ubicación) y se acaba su búsqueda y la mía; al desbloquear, vuelve
+  window.addEventListener('nexo:block', function() {
+    Array.from(_seeking.keys()).filter(isBlocked).forEach(function(nx) { ccUnseek(nx); });
+    _sought.forEach(function(s, nx) { if (isBlocked(nx)) { _sought.delete(nx); _locAt.delete(nx); _emit({ g: s.g, sought: nx, end: 1 }); } });
+    var gs = _gs(); _geoCheck(); _emit({});
+    if (gs && gs.loaded) _nativeSync(); // sin los grupos aún, le quitaría sus modos (al cargar, start los da)
+  });
   var start = function() { _flushEarly(); _tick(); _nativeSync(); };
   var gs = _gs();
   if (gs && gs.ready && gs.ready.then) gs.ready.then(start); else setTimeout(start, 1500);
