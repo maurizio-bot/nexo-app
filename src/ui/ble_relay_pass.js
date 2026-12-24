@@ -7,6 +7,9 @@ import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_M
 
 var PASS_NO_MARCADO_MS = 30000;
 var PASS_JUZGA_MS = 15 * 60000;
+// F-160 (prestadopaso.js en el CI: 77 s = 15 de intento + 60 de espera): quien sirvió hace poco (me prestó internet, contestó) existe y contesta. Si la
+// PRIMERA llamada de vuelta cae, se le llama otra vez enseguida; la siguiente que falle ya cuenta como siempre (1, 2, 4… min)
+var PASS_SIRVIO_MS = 10 * 60000, PASS_SIRVIO_ESPERA_MS = 3000;
 function _mac(m) { return (m || '').toString().toLowerCase().replace(/[:-]/g, '').trim(); }
 // De quién es la cuenta: su NEXO ID si se sabe; si no, la dirección
 function _clave(rel, deviceId, nx) {
@@ -36,6 +39,12 @@ export function passTry(rel, deviceId, nx) {
   // F-31b: las búsquedas se espacian hasta 10 min: un intento de hace más de 2 min que no llegó a conectar (si conecta, passDone borra la cuenta)
   // también es un fallo, y su espera corre desde aquel intento: si ya pasó, se intenta ahora
   if (f.last && now - f.last < PASS_JUZGA_MS && !rel._isReady(deviceId)) {
+    var sm = _mac(deviceId), si = rel._pasoSi && rel._pasoSi.get(sm);
+    if (si && !f.n && now - si < PASS_SIRVIO_MS) {
+      rel._pasoSi.delete(sm); f.last = 0; f.until = now + PASS_SIRVIO_ESPERA_MS; _guarda(rel, k, f);
+      console.log('[JUMP] La vuelta a ' + k.slice(-4) + ', que servía hace un momento, no llegó: otra vez en ' + (PASS_SIRVIO_ESPERA_MS / 1000) + ' s'); // i18n-ok: registro
+      return false;
+    }
     f.n++; f.until = (now - f.last < PASS_RETRY_WINDOW_MS ? now : f.last) + Math.min(PASS_FAIL_MAX_MS, PASS_FAIL_BASE_MS * Math.pow(2, f.n - 1)); f.last = 0;
     if (f.n === 1 || f.n % 5 === 0) console.log('[JUMP] Conexión de paso con ' + k.slice(-4) + ' sin éxito: vuelvo a probar en ' + Math.max(0, Math.round((f.until - now) / 60000)) + ' min');
     _guarda(rel, k, f);

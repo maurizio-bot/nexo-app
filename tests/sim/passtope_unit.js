@@ -73,7 +73,12 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
   // P11 (F-31b) con las búsquedas cada 5 min cada intento fallido cuenta y la espera crece hasta 15 min (antes, pasados 2 min no contaba: cada 5 min otra vez)
   const q = mk(false), n2 = pedidos; q.ble.linkPassMarcado = () => true; for (let i = 0; i < 24; i++) { vuelta(q, () => q._connectAnon(dev, true)); t += 5 * 60000; }
   r.P11_info = { intentos: pedidos - n2, fallos: nDe(q) }; r.P11 = pedidos - n2 <= 12 && nDe(q) >= 5 && nDe(q) <= pedidos - n2;
+  // P12 (F-160) sirvió hace un momento y la primera llamada de vuelta cae: otra vez en segundos; si esa también cae, cuenta como siempre (1 min)
+  { const u = mk(false); let listo = false; u._isReady = () => listo; u.ble._macToNexoId = new Map(); u._nativeOwner = () => ''; u.ble.linkPassMarcado = () => true;
+    const va = () => vuelta(u, () => u._connectAnon(dev, true)); va(); t += 5000; listo = true; u.pasoLlega(dev, '', ''); t += 40000; listo = false;
+    const v1 = va(); t += 16000; const v2 = va(); t += 4000; const v3 = va(); t += 16000; const v4 = va(), n = nDe(u); t += 10000; const v5 = va(); t += 52000; const v6 = va();
+    r.P12_info = [v1, v2, v3, v4, n, v5, v6]; r.P12 = r.P12_info.join() === 'true,false,true,false,1,false,true'; }
   Date.now = real;
-  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 ? 'OK' : 'FALLO';
+  r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 && r.P12 ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('PASSTOPE ' + JSON.stringify({ resultado: 'FALLO', error: String(e && e.stack || e).slice(0, 300) })); process.exit(1); });
