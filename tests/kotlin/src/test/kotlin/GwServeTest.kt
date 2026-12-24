@@ -324,8 +324,20 @@ class GwServeTest {
         o.heard("s24", ig("q")); assertEquals(3, f.sent.size, "ya comprobado: directo")
     }
     @Test fun seCierraElEnlaceYLoPreguntadoNoPasaAlSiguiente() {
-        val f = Fake(); val o = bandeja(f, true); o.heard("s24", ig("q")); o.closed("s24"); o.seed("s24", A)
-        assertTrue(f.sent.none { it.second.optString("type") == "ig" })
+        val f = Fake(); val o = bandeja(f, true); val de = { m: JSONObject -> OutboxChallenge.answer(m.toString(), A, ids = { listOf(T) }) { _, x -> NetBg.ackMac(clave, x) }!! }
+        o.heard("s24", ig("w") { it.put("t", "x") }); o.heard("s24", ig("q")); o.closed("s24")
+        o.heard("s24", ig("o") { it.put("s", "0123456789ab").put("u", "wss://otro") }); val n = f.sent.size
+        o.heard("s24", de(f.sent.last().second)); assertEquals(listOf("k"), f.sent.drop(n).map { it.second.optString("op") }, "solo lo preguntado por este enlace")
+        o.closed("s24"); o.heard("s24", ig("q")); assertEquals("oc", f.sent.last().second.optString("type"), "enlace nuevo: lo tiene que demostrar otra vez")
+    }
+    @Test fun loQueCerroAntesDeDemostrarloNoSeAbreYElRetoPerdidoSeRepite() {
+        val f = Fake(); val o = bandeja(f, true); var t = 1_000_000_000L; val luego = ArrayList<() -> Unit>(); var vueltas = 0
+        val gw = GwServe({ T }, { listOf(R) }, { false }, f, now = { t }, async = { luego.add(it) }, sleep = { t += it; if (++vueltas == 3) throw InterruptedException() }); o.gw = gw
+        var pide = 0; gw.espera = { _, _ -> pide++; true }
+        gw.handle("s24", ig("o") { it.put("s", "0123456789ab").put("u", R) }); gw.handle("s24", ig("q")); assertEquals(1, luego.size); assertEquals(2, pide)
+        luego.removeAt(0)(); assertEquals(4, pide, "se lo vuelve a pedir")
+        gw.handle("s24", ig("c") { it.put("s", "0123456789ab") }); gw.espera = { _, _ -> false }; gw.probado("s24")
+        assertEquals(0, gw.sessions()); assertEquals(listOf("a"), f.sent.map { it.second.optString("op") })
     }
     @Test fun conUnaVersionAnteriorComoSiempre() {
         val f = Fake(); val o = bandeja(f, false); o.heard("s24", ig("q"))

@@ -175,7 +175,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso
         if (LinkLp.looksLike(json)) { lp(link, json); return }
-        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
+        if (json.length < 400 && json.contains("\"type\":\"oc\"")) { OutboxChallenge.answer(json, me, sinApp = true, lan = OutboxLan.isLan(link), enlace = link) { f, fields -> sink.ackSign(f, fields) }?.let { sink.send(link, it) }; return } // 3A
         if (json.length < 6000 && json.contains("\"type\":\"kx\"") && json.contains("\"rq\":1") && forContact(json)) kx(link)
         val info = BgInbox.classify(json, me)
         // 2A (23-11): de un contacto cuya clave tenemos, solo con el sello de pareja bueno (si no: ni buzón, ni aviso, ni ✓✓)

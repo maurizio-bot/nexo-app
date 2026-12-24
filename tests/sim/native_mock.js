@@ -637,17 +637,18 @@ class NativePhone {
   }
   // Un mensaje que llega por el Wi-Fi local (PluginLan onMessage): el reto lo contesta siempre el nativo; con la app cerrada, lanCerrada
   _lanLlega(from, content) {
-    if (content.length < 400 && content.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(content, this.appActive === false || this.closedMode); if (a) this._lanManda(from, a); return; }
+    if (content.length < 400 && content.indexOf('"type":"oc"') >= 0) { const a = this._retoResp(content, this.appActive === false || this.closedMode, true); if (a) this._lanManda(from, a); return; }
     if (this.closedMode) { this._closedReceive('lan:' + from, content); return; }
     this._bgNotify(content, null, from); this.emit('onLanMessage', { nx: from, content });
   }
   _retoTag(k, f) { return nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64'); }
   // OutboxChallenge.answer: el reto de siempre (dice quién pregunta) y el de SEG-S (no lo dice: se prueban las claves de los contactos)
-  _retoResp(json, sinApp) {
+  _retoResp(json, sinApp, lan) {
     try {
       const o = JSON.parse(json), me = String(this.advertisingId || '').toLowerCase(), ks = this.ackKeys || new Map();
       if (o.type !== 'oc' || !/^[0-9a-f]{16,64}$/.test(o.n || '') || !me) return null;
       const from = o.k ? Array.from(ks.keys()).find((nx) => this._retoTag(ks.get(nx), 'oc|' + o.n + '|' + nx + '|' + me) === o.k) : String(o.from || '').toLowerCase(), k = ks.get(from);
+      if (!o.k && !lan && this.ackRetos && this.ackRetos.has(from)) return null;
       if (k) { const f = (q) => this._retoTag(k, q + '|' + o.n + '|' + me + '|' + from), r = { v: 1, type: 'or', n: o.n, a: f('or') }; if (!o.k) r.from = me; if (sinApp) r.s = f('ors'); return JSON.stringify(r); }
     } catch (e) {}
     return null;

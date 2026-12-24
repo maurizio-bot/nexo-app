@@ -568,8 +568,8 @@ class OutboxBle(
         asked[mac] = n to t; BlePerfil.marca(t) // F7: kx/ack (reto) pendiente = modo alto
         while (asked.size > MAX_LINKS) asked.remove(asked.keys.first())
         val reto = OutboxChallenge.reto(n, me(), nx, b2Key(nx)) ?: return false
-        if (link.send(mac, reto))
-            link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
+        if (!link.send(mac, reto)) { asked.remove(mac); return false } // no salió: el siguiente intento no espera
+        link.log("Bandeja de salida: reto a $mac (dice ser $nx) antes de mandarle lo suyo")
         return false
     }
     // Seguridad 07-12: null SOLO = no es mi contacto (sin clave). Si leer la clave FALLA no se trata como «sin clave» (eso se saltaba el
@@ -597,7 +597,18 @@ object OutboxChallenge {
      * contacto, probando sus claves, sabe de quién es. A los demás (versión anterior), el de siempre, con `from`. Lo da la app con las claves.
      */
     val nuevos: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-    private const val MAX_CLAVES = 3000
+    private const val MAX_CLAVES = 3000; private const val POR_MINUTO = 30
+    private val vistos = LinkedHashSet<String>()                    // retos ya contestados: repetido por otro no vale
+    private val pruebas = LinkedHashMap<String, ArrayDeque<Long>>() // enlace → cuándo se probaron las claves
+    @Synchronized private fun primera(n: String): Boolean { if (!vistos.add(n)) return false; if (vistos.size > 500) vistos.remove(vistos.first()); return true }
+    @Synchronized private fun cabe(enlace: String, n: String): Boolean {
+        if (n in vistos) return false
+        val t = System.nanoTime() / 1_000_000; val l = pruebas.getOrPut(enlace) { ArrayDeque() }
+        while (l.isNotEmpty() && t - l.first() > 60_000) l.removeFirst()
+        if (pruebas.size > 100) pruebas.remove(pruebas.keys.first { it != enlace })
+        if (l.size >= POR_MINUTO) return false
+        l.addLast(t); return true
+    }
     private val N = Regex("^[0-9a-f]{16,64}$"); private val NX = Regex("^nx[0-9a-z]{8}$")
 
     /** El reto que se le manda a [nx]; null = lo entiende sin nombre pero su clave no se puede leer ahora: no se manda ninguno. */
@@ -609,16 +620,19 @@ object OutboxChallenge {
     }
     /**
      * La respuesta a un reto: la manda quien lo recibe si el que pregunta es su contacto (sign = firma de pareja). [ids] = mis contactos con clave.
-     * Al reto sin nombre se contesta también sin nombre: quien lo pregunta ya sabe a quién, y repetido por otro no enseña de quién es.
+     * De quien ya lo manda sin nombre, el de siempre no vale por Bluetooth (cualquiera puede decir que es él); por Wi-Fi local ([lan]) la app aún lo usa.
+     * Al reto sin nombre se contesta también sin nombre: quien lo pregunta ya sabe a quién, y no enseña de quién es. Cada reto se contesta una vez.
      */
-    fun answer(json: String, me: String, sinApp: Boolean = false, ids: () -> Collection<String> = { SobreOculto.claves.keys }, sign: (String, String) -> String?): String? = try {
+    fun answer(json: String, me: String, sinApp: Boolean = false, lan: Boolean = false, enlace: String = "", ids: () -> Collection<String> = { SobreOculto.claves.keys }, sign: (String, String) -> String?): String? = try {
         val o = JSONObject(json); val n = o.optString("n"); val yo = me.trim().lowercase(); val k = o.optString("k")
         if (o.optString("type") != "oc" || !N.matches(n)) null
         else {
-            val from = if (k.isEmpty()) o.optString("from").trim().lowercase().takeIf { NX.matches(it) }
+            val from = if (k.isEmpty()) o.optString("from").trim().lowercase().takeIf { NX.matches(it) && (lan || it !in nuevos) }
+                else if (!cabe(enlace, n)) null
                 else ids().take(MAX_CLAVES).firstOrNull { nx -> try { sign(nx, "oc|$n|$nx|$yo")?.let { igual(it, k) } == true } catch (e: Exception) { false } }
             if (from == null) null
             else sign(from, "or|$n|$yo|$from")?.let { a ->
+                if (k.isNotEmpty() && !primera(n)) return null
                 val r = JSONObject().put("v", 1).put("type", "or").put("n", n).put("a", a); if (k.isEmpty()) r.put("from", yo)
                 if (sinApp) sign(from, "ors|$n|$yo|$from")?.let { b -> r.put("s", b) }
                 r.toString()

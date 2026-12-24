@@ -28,6 +28,6 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
 // quien avisa es el hilo del Bluetooth, y soltar una sesión puede escribir.
 internal fun NexoBlePlugin.gwEnlaceCaido(mac: String) {
     mainHandler.post {
-        if (serverConnectedDevices[mac] == null && clientConnectionStates[mac] != android.bluetooth.BluetoothProfile.STATE_CONNECTED) try { outBleRef?.gw?.linkClosed(mac) } catch (e: Throwable) { }
+        if (serverConnectedDevices[mac] == null && clientConnectionStates[mac] != android.bluetooth.BluetoothProfile.STATE_CONNECTED) try { outBleRef?.closed(mac) /* y lo que demostró ese enlace: el siguiente con esa dirección puede ser otro */ } catch (e: Throwable) { }
     }
 }

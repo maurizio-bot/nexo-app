@@ -38,6 +38,7 @@ class GwServe(
         const val KIND_MSG = 1059
         const val KIND_BLOB = 1064
         const val KIND_AUTH = 22242
+        const val INSISTE_MS = 4_100L // algo más que OutboxBle.CHALLENGE_RETRY_MS
         const val PREGUNTA_MS = 60_000L // GW_REPITE_MS de la app
         const val SRV_MAX_SESSIONS = 4
         const val SRV_IDLE_MS = 10 * 60_000L
@@ -143,9 +144,19 @@ class GwServe(
     @Volatile var espera: (String, String) -> Boolean = { _, _ -> false }
     private val porSaber = LinkedHashMap<String, ArrayList<Pair<String, Long>>>() // enlace → lo que preguntó mientras no lo demuestra
     private fun guardaPregunta(mac: String, json: String, t: Long) {
+        if (mac !in porSaber) insiste(mac)
         val l = porSaber.getOrPut(mac) { ArrayList() }; l.removeAll { it.first == json || t - it.second > PREGUNTA_MS }; l.add(json to t)
         if (l.size > 4) l.removeAt(0)
         if (porSaber.size > 50) porSaber.remove(porSaber.keys.first())
+    }
+    /** El reto o su respuesta se pueden perder: se le vuelve a pedir mientras espere. Sin el cerrojo de aquí al pedirlo (el de OutboxBle va antes). */
+    private fun insiste(mac: String) = async {
+        val fin = now() + PREGUNTA_MS
+        while (now() < fin) {
+            try { sleep(INSISTE_MS) } catch (e: InterruptedException) { break }
+            val from = synchronized(this) { porSaber[mac]?.lastOrNull()?.first }?.let { JSONObject(it).optString("from").trim().lowercase() } ?: break
+            try { if (!espera(mac, from)) break } catch (e: Throwable) { break }
+        }
     }
     /** Demostró quién es: se le contesta lo que preguntó. */
     @Synchronized fun probado(mac: String) { val t = now(); porSaber.remove(mac)?.forEach { (j, at) -> if (t - at <= PREGUNTA_MS) handle(mac, j) } }
@@ -216,6 +227,7 @@ class GwServe(
         // ownedOnly (la app volvió a la vista): solo lo de las sesiones que abrió el nativo; lo nuevo ya lo atiende la app
         if (ownedOnly && o.optString("op") !in setOf("f", "c")) return false
         if (o.optString("op") in setOf("q", "o", "w") && o.optInt("pa", 0) != 1 && synchronized(paso) { mac !in paso } && espera(mac, from)) { if (json.length < 6000) guardaPregunta(mac, json, t); return true }
+        if (o.optString("op") == "c") porSaber[mac]?.removeAll { (j, _) -> JSONObject(j).let { it.optString("op") == "o" && it.optString("s") == o.optString("s") } } // la cerró antes de abrirse
         if (o.optString("op") in setOf("q", "o")) dePaso(mac, from, o.optInt("pa", 0) == 1) // F-124
         when (o.optString("op")) {
             "q" -> { ask(mac, from); return true }

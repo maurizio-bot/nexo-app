@@ -149,6 +149,9 @@ class OutboxBleTest {
             val r = ch.answer(reto.toString(), A, sinApp = true, ids = { listOf(C, B) }) { nx, x -> NetBg.ackMac(if (nx == B) keyA else keyC, x) }!!
             assertEquals(NetBg.ackMac(keyA, "ors|${reto.getString("n")}|$A|$B"), JSONObject(r).getString("s"))
             o.heard("bb03", r); assertEquals(listOf("bb03|msg_1"), f.sent)
+            assertNull(ch.answer(reto.toString(), A, ids = { listOf(B) }) { _, x -> NetBg.ackMac(keyA, x) }, "repetido: no se contesta otra vez")
+            val viejo = """{"v":1,"type":"oc","n":"00112233445566778899aabbccddeeff","from":"$A"}"""
+            assertNull(ch.answer(viejo, B) { _, x -> NetBg.ackMac(keyA, x) }, "quien ya no dice su nombre no lo pregunta así: es otro"); assertNotNull(ch.answer(viejo, B, lan = true) { _, x -> NetBg.ackMac(keyA, x) })
         } finally { ch.nuevos.clear() }
     }
 
