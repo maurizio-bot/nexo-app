@@ -121,9 +121,9 @@ const P = [
   ['juegos: Tetris en pausa', '#tetris-overlay', 'chat', async () => { window.__nexoOpenTetris(); await z(200); window.__nexoPauseTetris(); }, () => window.__nexoCloseTetris()],
 ].concat([['Conecta 4', '#c4-overlay', 'C4'], ['Tetris versus', '#tvs-overlay', 'Tvs'], ['Tenis', '#duelo-overlay', 'Duelo'], ['Laberinto versus', '#duelo-overlay', 'Duelo']].map((j) => ['juegos: ' + j[0], j[1], 'chat',
   new Function('window.__nexoOpenGamePicker(window.idB); const b = Array.from(document.querySelectorAll(".game-pick-item")).find((x) => (x.querySelector(".game-pick-name") || {}).textContent === "' + j[0] + '"); if (b) b.click(); return z(400);'), new Function('window.__nexoClose' + j[2] + '()')]))).concat([
-  ['portada', '#nx-portada', 'lista', () => window.__nexbeatPri.portada(), () => fuera('#nx-portada')],
-  ['guía de bienvenida', '#nexo-welcome-overlay', 'lista', () => window.NEXO_welcome({ force: true }), () => fuera('#nexo-welcome-overlay')],
-  ['guía de chats', '#nx-guia', 'lista', () => window.__nexbeatGuia.abrir(), () => window.__nexbeatGuia.cerrar()],
+  ['portada', '#nx-portada', 'lista', () => { window.__nexbeatPri.portada(); }, () => fuera('#nx-portada')],
+  ['guía de bienvenida', '#nexo-welcome-overlay', 'lista', () => { window.NEXO_welcome({ force: true }); }, () => fuera('#nexo-welcome-overlay')],
+  ['guía de chats', '#nx-guia', 'lista', () => { window.__nexbeatGuia.abrir(); }, () => window.__nexbeatGuia.cerrar()],
   ['batería', '#nexo-bat-overlay', 'lista', async () => { window.NEXO_batteryGuard({ plugin: { alertSettings: () => Promise.resolve({ battery: false, vendor: 'xiaomi' }) } }); await z(500); }, () => fuera('#nexo-bat-overlay')],
   ['diagnóstico: preguntar', '#nexo-diag-ask', 'lista', async () => { window.NEXO_DIAG_DEFAULT = 'ask'; localStorage.removeItem('nexo_autodiag'); localStorage.removeItem('nexbeat_bienvenida'); window.__nexoAutoDiag.ask(); await z(500); }, () => c('#nexo-diag-ask-no')],
 ]);
@@ -135,7 +135,7 @@ const P = [
   const nueva = browser.newPage.bind(browser); browser.newPage = async (x) => { const p = await nueva(x); await p.addInitScript('(' + instala.toString() + ')()'); return p; }; // antes que la app
   const [A, B] = (await Promise.all(N.map((n, i) => bootPhone(browser, 'AB'[i], n, dist, { phone: true, logs, seedName: ['Ana', 'Beto'][i], lang: 'es' })))).map((x) => x.page);
   A.on('dialog', (d) => d.dismiss().catch(() => {}));
-  const ev = (f, x) => A.evaluate(f, x);
+  const ev = (f, x) => Promise.race([A.evaluate(f, x), sleep(30000).then(() => { throw new Error('no contesta en 30 s'); })]);
   await ev(base); await ev('(' + ayuda.toString() + ')(' + JSON.stringify(SEL) + ')');
   await ev(() => window.bleInterface.togglePanel());
   for (let i = 0; i < 100 && !(await ev(() => (window.vaultLoadContacts() || []).length)); i++) { await ev(() => { const b = document.querySelector('#ble-new-device button'); if (b) b.click(); else if (!window.bleInterface.isScanning) document.getElementById('ble-scan-btn').click(); }); await sleep(500); }
@@ -165,6 +165,7 @@ const P = [
     }
     try { await ev(cierra); await sleep(250); } catch (e) {}
     if (/notas/.test(nombre)) donde = '?';
+    fs.writeFileSync(path.join(__dirname, 'last_logs_botones.txt'), lista.join('\n')); // si algo la mata a medias, se ve hasta dónde llegó
   }
   r.errores = logs.filter((l) => /PAGEERROR/.test(l)).slice(0, 5); r.con_fallo = r.mal.length;
   fin(!r.mal.length && !r.sin_abrir.length && !r.errores.length && r.pantallas > 0);
