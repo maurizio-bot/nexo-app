@@ -190,7 +190,7 @@ export class Groups {
       return;
     }
     // F-84: de quien no es contacto, solo si es un miembro y con SU clave; si no, a Solicitudes y no se queda aquí (volvería en cada arranque)
-    Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va))
+    Promise.resolve(ya ? (typeof this.admite === 'function' && this.admite(nx, e.t, e.k, false)) : ack._deNoContacto(nx, e.t, null, e.k, (e.m && e.m.f) || '', mid, va, e.m && e.m.nf))
       .then(function(si) { if (si === true) self._lateFin(id, de, mid); else self._lateQuita(id); });
   }
   _loadFail(e) {

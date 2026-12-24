@@ -1,7 +1,7 @@
 import { idDeAqui, rxClave, _deQuien } from '../core/id_autor.js';
 import { XS_MAX } from './adj_opciones.js';
 import { camDe } from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): camino del envío en el progreso
-import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkCheck, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
+import { MAX_CHUNKS, MAX_CHUNK_CHARS, MAX_BUF_CHARS, MAX_BUFS_PER_DEVICE, MAX_DEV_CHARS, MAX_ALL_CHARS, MAX_BUFS_TOTAL, _chunkBad, _isNetDevice, _nxOf, _assemblyTimeoutFor, NACK_INTERVAL_MS, _bigxBlk, _bigxMinChunks, _bigxFullBlock, ACK_EVERY, ACK_DEBOUNCE_MS, NET_TOR_PREFER_CHUNKS, COMPLETED_TTL_MS, _isFenixTx, _isLanDevice, _compressRanges, PROTOCOL_VERSION, _decompressRanges, _normId, _maxSeqFromPeer, _ctEq, _normMac } from './ble_ack_shared.js';
 import { _isBLEContact } from './ble_helpers.js'; import { trozoMudo } from './bloqueo.js'; import { evidTrozo } from './evidencia.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { rxTandaListo } from './rx_disco.js'; // F-37
@@ -99,7 +99,7 @@ export const ackIncoming = {
     var abierto = self.incomingBuffers.get(msgId), deAntes = abierto && abierto.meta && abierto.meta.fr;
     if (trozoMudo(from || deAntes || self._resolveNexoId(deviceId), msg, self.ble && self.ble.localNexoId)) { if (abierto) self.dropAssembly(msgId); evidTrozo(self, from || deAntes || self._resolveNexoId(deviceId), msg, deviceId, rxTs); return; } // F-90, F-91
     // Trozo dañado por el camino: se ignora (queda como hueco y se vuelve a pedir)
-    if (msg.k !== undefined && msg.k !== _chunkCheck(msg)) {
+    if (_chunkBad(msg)) {
       self.stats = self.stats || {}; self.stats.badChunks = (self.stats.badChunks || 0) + 1;
       console.warn('[BleAckSystem] Trozo ' + idx + ' de ' + msgId + ' dañado: se vuelve a pedir');
       // Se pide ya (sin esperar a notar el hueco): el emisor lo reenvía enseguida
@@ -208,7 +208,7 @@ export const ackIncoming = {
       buf = {
         chunks: new Map(), total: total, t0: Date.now(), // 3081: t0 = llegó el primer trozo (velocidad de recepción)
         meta: {
-          f: msg.f || 'NEXO',
+          f: msg.f || 'NEXO', nf: msg.nf,
           fr: resolvedFrom,
           senderNexoId: resolvedFrom,
           fromNexoId: resolvedFrom,

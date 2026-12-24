@@ -4,7 +4,7 @@ import { _LOCALES, _nxOf, _notaCamb, _causaSubida, _netArchivo, _grandeSinTor, _
 import { NET_MAX_B64_BYTES } from '../core/ruta/topes.js'; // de core: el transporte no carga la interfaz (rojo rev/8efe390)
 import { loadBlobOut, pointerReusable, saveBlobOut, stageBlob, stageFromPtr, stageAbsorb, stageForget, _b64ToBytes as _blobB64ToBytes } from '../net/blob_mailbox.js';
 import { e2eAnyEncrypted, e2eSealText, e2eSealB64 } from '../vault/e2e_proto.js';
-import { ChatStream } from './chat_stream.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
+import { ChatStream } from './chat_stream.js'; import { nfPone } from './sello_nombre.js'; import { archivoMudo, sinSalida } from './bloqueo.js';
 import { XS_ANTES, opCampos, opDeChat, opDesde, opRecorta, opSabe } from './adj_opciones.js';
 // Métodos de BleAckSystem: ENVÍO de archivos: Wi-Fi Direct, buzón de archivos en relés, cola de archivos por Bluetooth.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
@@ -251,7 +251,8 @@ export const ackFiles = {
     (self._l2Tried || (self._l2Tried = new Set())).add(fileId);
     if (self._l2Tried.size > 200) self._l2Tried.delete(self._l2Tried.values().next().value);
     self._dispatchFileProgress(fileId, 0, 1, 'sending', 1, _progExtra(meta, 'BT'));
-    var p = l2.send(deviceId, fileId, data, self._fileMeta(meta, data.length)).then(function() {
+    var fm = self._fileMeta(meta, data.length);
+    var p = nfPone(fileId, self.ble && self.ble.localNexoId, _nxOf(fm.to) || l2._nexoOf(deviceId), fm.f).then(function(nf) { if (nf) fm.nf = nf; return l2.send(deviceId, fileId, data, fm); }).then(function() {
       self._l2Pending.delete(fileId);
       self._dispatchStatus(fileId, 'delivered');
       self._dispatchFileProgress(fileId, 1, 1, 'delivered', 100, _fxK(meta));

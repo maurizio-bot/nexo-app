@@ -18,7 +18,7 @@ import { _plainText } from './chat_format.js';
 import { e2eAnyEncrypted, e2eOpenText, e2eOuterAd } from '../vault/e2e_proto.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { ratchetInit } from '../vault/e2e_ratchet.js';
-import { _chunkCheck } from './ble_ack_shared.js';
+import { _chunkBad } from './ble_ack_shared.js';
 import { fetchBlob, validatePointer, _sha256Hex, _b64Bytes } from '../net/blob_mailbox.js';
 
 var FLAGS = 'nexo_evid.json', NX_RE = /^nx[0-9a-z]{8}$/;
@@ -160,7 +160,7 @@ export function evidTrozo(ack, from, msg, deviceId, ts) {
 }
 async function _trozo(ack, from, msg, deviceId, ts) {
   var id = String(msg.m || ''), n = msg.n, i = msg.i, d = msg.d, now = Date.now();
-  if (!id || !Number.isInteger(n) || !Number.isInteger(i) || n < 1 || n > 60 || i < 0 || i >= n || typeof d !== 'string' || msg.ro !== undefined || (msg.k !== undefined && msg.k !== _chunkCheck(msg))) return;
+  if (!id || !Number.isInteger(n) || !Number.isInteger(i) || n < 1 || n > 60 || i < 0 || i >= n || typeof d !== 'string' || msg.ro !== undefined || _chunkBad(msg)) return;
   var k = deviceId + '|' + id + '|' + (msg.a || '') + '|' + n, b = _trozos.get(k), nx = _normId((b && b.nx) || from);
   if (!NX_RE.test(nx) || !evidOn(nx) || !isBlocked(nx)) return;
   _trozos.forEach(function(v, q) { if (now - v.at > 600000) _trozos.delete(q); });

@@ -63,7 +63,7 @@ class TrozosSalidaTest {
         val n = trozos.size; out.pump(); assertEquals(n, trozos.size, "espera su ✓✓")
         firma = true; t += 8_001; out.pump(); assertEquals(n + 1, trozos.size, "vuelve a preguntar con un solo trozo")
         entrega(); assertEquals(0, bg.outbox.size())
-        assertTrue(trozos.all { it.getString("k") == TrozosBt.suma(it) })
+        assertTrue(trozos.all { it.getString("k") == TrozosBt.suma(it) }); assertTrue(trozos.filter { it.getInt("i") == 0 }.all { it.getString("kc") == TrozosBt.sumaCab(it) })
     }
     @Test fun conPerdidasLlegaIgual() {
         mete("msg_foto"); out.seed("m1", A); var k = 0; out.pump()

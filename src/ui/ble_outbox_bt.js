@@ -33,7 +33,7 @@ export function outboxBtPut(self, nx, id, m, data, meta) {
       var st = new ChatStream(ack, dev, id, r[0], r[1], data === null ? 'chat' : 'file'); // solo para su cabecera: la misma que mandaría la app
       st.chunks = ['']; st.total = 1;
       var h = JSON.parse(st._buildChunk(0));
-      ['i', 'n', 'd', 'k'].forEach(function(k) { delete h[k]; });
+      ['i', 'n', 'd', 'k', 'kc'].forEach(function(k) { delete h[k]; });
       return self._ponSellos(h, id, nx, r[0]);
     }).then(function(h) {
       if (h.sl && (!h.s2 || !h.s3)) return false;

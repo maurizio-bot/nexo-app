@@ -1,6 +1,5 @@
-import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
-import { MARCA } from './sello_marcas.js';
-import { streamPath, _bleMax } from './chat_stream_path.js';
+import { _notaCamb, FILE_CHUNK_SIZE, CHAT_CHUNK_SIZE, FILE_WINDOW_SIZE, CHAT_WINDOW_SIZE, FILE_WINDOW_TIMEOUT_MS, CHAT_WINDOW_TIMEOUT_MS, _isLanDevice, _isNetDevice, _grandeCorteTor, LAN_PSEUDO_MTU, LAN_FILE_CHUNK, LAN_CHAT_CHUNK, NET_FILE_CHUNK, NET_CHAT_CHUNK, SMALL_MTU_MIN_CHUNK, FILE_PACING_DELAY_MS, CHAT_PACING_DELAY_MS, GLOBAL_TIMEOUT_MS, INTERACTIVE_MAX_CHARS, MAX_WINDOW_RETRIES, BT_RECHUNK_WRITES, BLE_FILE_MAX_CHARS, BLE_HD_MAX_CHARS, TINY_MTU, BLE_TINY_MTU_DEFER_CHARS, MTU_DEFER_MAX_WAIT_MS, _noResumeTx, NET_TOR_PREFER_CHUNKS, FILE_GLOBAL_TIMEOUT_MS, PEER_SAFE_MAX_MS, BULK_PRIO, BULK_YIELD_MAX_MS, BULK_YIELD_STEP_MS, _b64BodyStart, _normMac, _isBusyErr, _busyBackoffMs, _fenixYieldBle, _netFileAutoRetry, NET_FILE_AUTORETRY_BUDGET_MS, _binOk, PROTOCOL_VERSION, _nxOf, _chunkCheck, _headCheck, LINK_DOWN_WAIT_FILE_MS, LINK_DOWN_WAIT_MAX_MS, TEXT_BUSY_GRACE_MS, PEER_SAFE_FIRST_MS, PEER_SAFE_CAP_MS, FENIX_SILENT_RETRIES, BRIDGE_STALL_RETRIES, _normId, BRIDGE_STALL_MS, NET_BIG_MIN_CHUNKS, NET_SILENT_FULL_RETRIES, NET_SILENT_PROBE_MS, SLEEP_FILE_RETRIES, SLEEP_PROBE_MS, SLEEP_PROBE_MAX_MS, NET_SMALL_PROBE_MS, _isFenixTx } from './ble_ack_shared.js';
+import { MARCA } from './sello_marcas.js'; import { nfLee, nfPone, nomTrozo } from './sello_nombre.js'; import { streamPath, _bleMax } from './chat_stream_path.js';
 import { streamYield, NET_STORED_WAIT_FIRST_MS, NET_STORED_WAIT_CAP_MS, NET_STORED_WAIT_MAX_MS } from './chat_stream_yield.js';
 import * as etapas from '../core/ruta/etapas_archivo.js'; // M1 (paquete multimedia): etapas y causas de cada archivo (diag. v2 ARCH)
 
@@ -185,11 +184,12 @@ ChatStream.prototype.start = function() {
     self._mk = self._marcas();
     return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst).then(function(s) { self._so = s || ''; }, function() { self._so = ''; }).then(function() { return self._start0(); });
   }
+  if (m.dst && !m.sealedFrom && !m.fwd && self._nf === undefined && ble) return nfPone(self.msgId, ble.localNexoId, m.dst, nomTrozo(m.f)).then(function(nf) { self._nf = nf; return self._start0(); });
   if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
   self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
-  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type }, self._mk);
-  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
+  var o = Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId, a: self.att, tp: m.type, f: nomTrozo(m.f) }, self._mk);
+  return ble._ponSellos(o, self.msgId, to, self.content).then(function() { self._sl = o.sl || ''; self._s2 = o.s2 || ''; self._s3 = o.s3 || ''; self._nf = o.nf || ''; }, function() { self._sl = ''; }).then(function() { return self._start0(); });
 };
 // Lo que el nativo del otro lee del primer trozo para su aviso con la app cerrada (BgInbox.kt)
 ChatStream.prototype._marcas = function() {
@@ -582,14 +582,14 @@ ChatStream.prototype._buildChunk = function(idx) {
   var obj = {
     v: PROTOCOL_VERSION,
     t: this.type === 'chat' ? 'c' : 'f',
-    m: this.msgId,
+    m: this.msgId, kc: isFirst ? '' : undefined, // F-149: delante de lo que cubre, y detrás de v, t y m: hay quien reconoce el trozo por ese comienzo
     i: idx,
     n: this.total,
     d: this.chunks[idx],
     a: this.att
   };
   if (isFirst) {
-    obj.f = (this.meta.f || 'NEXO').substring(0, 12);
+    obj.f = nomTrozo(this.meta.f); obj.nf = this._nf || (this.meta.fwd && nfLee(this.meta.nf)) || undefined; // su nombre, sellado (de paso: como vino)
     obj.fr = this.meta.fr || 'unknown';
     obj.ts = this.meta.ts || Date.now();
     if (typeof this.meta.seq === 'number') obj.seq = this.meta.seq;
@@ -625,7 +625,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     var bdn = this.ble;
     if (!this.meta.dst && bdn && typeof bdn._destNx === 'function') { if (this._dn === undefined) this._dn = _nxOf(this.meta.to) || bdn._destNx(this.deviceId); if (this._dn) obj.dn = this._dn; }
   }
-  obj.k = _chunkCheck(obj);
+  if (isFirst) obj.kc = _headCheck(obj); obj.k = _chunkCheck(obj);
   return JSON.stringify(obj);
 };
 ChatStream.prototype._startWindowTimer = function(waitMs) {
