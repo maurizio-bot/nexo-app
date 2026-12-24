@@ -6,6 +6,7 @@
 import { PASS_MIN_RSSI, PASS_FAIL_BASE_MS, PASS_FAIL_MAX_MS, PASS_RETRY_WINDOW_MS } from './ble_relay_conf.js';
 
 var PASS_NO_MARCADO_MS = 30000;
+var PASS_EN_CURSO_MS = 15000, PASS_CORTE_MS = 60000; // F-164
 var PASS_JUZGA_MS = 15 * 60000;
 // F-160 (prestadopaso.js en el CI: 77 s = 15 de intento + 60 de espera): quien sirvió hace poco (me prestó internet, contestó) existe y contesta. Si la
 // PRIMERA llamada de vuelta cae, se le llama otra vez enseguida; la siguiente que falle ya cuenta como siempre (1, 2, 4… min)
@@ -67,4 +68,23 @@ export function passDone(rel, deviceId, nx) {
 // El nativo sigue con ese intento (marca, prepara y verifica: hasta 24 s): ni se cuenta ni se suelta
 export function passVivo(rel, deviceId) {
   return !!(rel.ble && typeof rel.ble.linkPassVivo === 'function' && rel.ble.linkPassVivo(deviceId));
+}
+
+// F-164: el enlace de paso quedó listo y luego se cortó: su petición ya no está «en curso», aunque tenga menos de 15 s. Se llama en cada
+// cambio de enlaces (onLinkChange)
+export function passCortes(rel) {
+  rel.transient.forEach(function(t) {
+    if (!t || !t.deviceId) return;
+    if (rel._isReady(t.deviceId)) { t.listo = true; t.corto = false; } else if (t.listo) t.corto = true;
+  });
+}
+// ¿Esa petición sigue en curso? Tras un corte se pide ya, una vez por minuto y dirección: un enlace que sube y cae sin parar no gasta batería
+export function passEnCurso(rel, t) {
+  if (!t) return false;
+  if (passVivo(rel, t.deviceId)) return true;
+  var now = Date.now(), m = _mac(t.deviceId), al = rel._passCorte = rel._passCorte || new Map();
+  if (now - t.since >= PASS_EN_CURSO_MS) return false;
+  if (!t.corto || now - (al.get(m) || 0) < PASS_CORTE_MS) return true;
+  al.delete(m); al.set(m, now); if (al.size > 200) al.delete(al.keys().next().value);
+  return false;
 }

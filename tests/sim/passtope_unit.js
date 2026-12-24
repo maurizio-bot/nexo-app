@@ -90,7 +90,7 @@ for (const k of ['navigator', 'HTMLElement', 'Node', 'CustomEvent', 'Event']) { 
     r.P14_info = veces; r.P14 = veces <= 2;
     const w = arma(); n = pedidos; w._connectAnon(dev, true); t += 6000; w.onLinkChange(); w._connectAnon(dev, true); r.P15 = pedidos - n === 1;
     const x = arma(); n = pedidos; x._connectAnon(dev, true); t += 1000; sube(x); t += 5000; cae(x); x._connectAnon(dev, true); r.P16 = pedidos - n === 1 && x._passOk(dev, -60) === false;
-    const y = arma(); n = pedidos; y._connect(NX, dev); t += 1000; sube(y); y.pasoLlega(dev, '', ''); t += 9000; cae(y); y._connecting.clear(); y._connect(NX, dev); r.P17 = pedidos - n === 2; }
+    const y = arma(); n = pedidos; y._connect(NX, dev); t += 1000; sube(y); y.anonKnown = new Map(); y.noteSeen = () => {}; m.anonIdentified(y, dev, NX, false); t += 9000; cae(y); y._connecting.clear(); y._connect(NX, dev); r.P17 = pedidos - n === 2; }
   Date.now = real;
   r.resultado = r.P1 && r.P2 && r.P3 && r.P4 && r.P5 && r.P6 && r.P7 && r.P8 && r.P9 && r.P10 && r.P11 && r.P12 && r.P13 && r.P14 && r.P15 && r.P16 && r.P17 ? 'OK' : 'FALLO';
   console.log('PASSTOPE ' + JSON.stringify(r)); process.exit(r.resultado === 'OK' ? 0 : 1);
