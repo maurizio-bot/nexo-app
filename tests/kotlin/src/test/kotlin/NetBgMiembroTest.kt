@@ -37,6 +37,8 @@ class NetBgMiembroTest {
             manda(chat(id1))
             manda(chat("cs0123456789ab", ",\"cl\":1").put("cl", 1))
             manda(JSONObject().put("t", System.currentTimeMillis()).put("p", "{\"v\":1,\"type\":\"ack\",\"msgId\":\"gm777abc_aaaaaaaa\"}"))
+            // un trozo de un texto largo (t:"c"): solo el primero dice de qué grupo es; los demás, por su id
+            if (com.nexo.ble.MutedChats.isBlocked(de)) for (m in listOf("gm555abc_bbbbbbbb", "msg1700000000001abc")) manda(JSONObject().put("t", System.currentTimeMillis()).put("p", "{\"v\":1,\"t\":\"c\",\"m\":\"$m\",\"i\":1,\"n\":3,\"d\":\"hola hola\",\"a\":\"x\"}"))
             manda(chat("gm123abc_bbbbbbbb", ",\"g\":\"gr12345678\""))
             val t0 = System.currentTimeMillis()
             while (avisos.none { it.startsWith("gm123abc") } && System.currentTimeMillis() - t0 < 10000) Thread.sleep(50)
@@ -44,7 +46,7 @@ class NetBgMiembroTest {
             w.write("DUMP\n"); w.flush()
             val t1 = System.currentTimeMillis()
             while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t1 < 5000) Thread.sleep(20)
-            if (com.nexo.ble.MutedChats.isBlocked(de)) { assertTrue(!bg.sendCcLoc(de, "gr12345678.AAAA"), "mi ubicación no le sale"); Thread.sleep(300); lines.clear(); w.write("DUMP\n"); w.flush(); val t2 = System.currentTimeMillis(); while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t2 < 5000) Thread.sleep(20) }
+            if (com.nexo.ble.MutedChats.isBlocked(de)) { assertTrue(!bg.sendCcLoc(de, "gr12345678.AAAA"), "mi ubicación no le sale"); bg.setAckKeys(mapOf(de to ByteArray(32) { 3 })); assertTrue(!bg.rejectCall(de, "cs9"), "ni el rechazo de su llamada"); Thread.sleep(300); lines.clear(); w.write("DUMP\n"); w.flush(); val t2 = System.currentTimeMillis(); while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t2 < 5000) Thread.sleep(20) }
             val evs = JSONArray(lines.last { it.startsWith("EVENTS ") }.removePrefix("EVENTS "))
             val mios = (0 until evs.length()).count { NetBg.open(kraw, yo, de, evs.getJSONObject(it).getString("content")) != null }
             return Triple(avisos.toList(), mios, bg.drainForApp().count { it != "{}" }) // «{}»: el trozo guardado antes de bloquear (F-135)
@@ -68,7 +70,7 @@ class NetBgMiembroTest {
             }
             assertEquals(listOf("gm123abc_bbbbbbbb"), avisos.map { it.substringBefore("|") }, "gm=$gm avisos: $avisos")
             assertEquals(0, salio, "gm=$gm: a un bloqueado no le sale nada")
-            assertEquals(2, paraApp, "gm=$gm: para la app, su mensaje de grupo y el ✓✓ de uno mío; lo privado no")
+            assertEquals(3, paraApp, "gm=$gm: para la app, su mensaje de grupo, el trozo de otro y el ✓✓ de uno mío; lo privado no")
         } finally { com.nexo.ble.MutedChats.clear() }
     }
     @Test fun deUnContactoComoSiempre() {
@@ -104,7 +106,10 @@ class NetBgMiembroTest {
     @Test fun laSolicitudDeUnMiembroAvisa() { assertTrue(avisaSolicitud(true)); assertTrue(!avisaSolicitud(false), "la de un contacto no avisa") }
     // F-84b: lo que le escribí en el grupo sale del teléfono con la app cerrada, SIN mi token del toque (a quien no es contacto no se le da), y al
     // llegar su ✓✓ se deja de insistir. El ✓✓ de otro mensaje no lo quita
-    @Test fun loMioParaUnMiembroSaleYSuAcuseLoRetira() {
+    @Test fun loMioParaUnMiembroSaleYSuAcuseLoRetira() = loMioSale(true)
+    // F-135: recién bloqueado, con la lista de la app aún sin poner al día (gm = false): tampoco se le da
+    @Test fun loMioDelGrupoParaUnBloqueadoSaleSinMiToken() { try { com.nexo.ble.MutedChats.set(emptyMap(), setOf(de)); loMioSale(false) } finally { com.nexo.ble.MutedChats.clear() } }
+    private fun loMioSale(gm: Boolean) {
         val p = ProcessBuilder(listOf("node", File("netbg_helper.mjs").absoluteFile.path, "relay")).start()
         val lines = CopyOnWriteArrayList<String>()
         val rd = BufferedReader(InputStreamReader(p.inputStream)); val url = rd.readLine().removePrefix("URL ").trim(); val w = p.outputStream.bufferedWriter()
@@ -115,7 +120,7 @@ class NetBgMiembroTest {
             w.write("{\"kraw\":\"${Secp256k1.hex(kraw)}\",\"from\":\"$de\",\"to\":\"$yo\",\"body\":$b}\n"); w.flush() }
         fun espera(ms: Long, f: () -> Boolean): Boolean { val t0 = System.currentTimeMillis(); while (System.currentTimeMillis() - t0 < ms) { if (f()) return true; Thread.sleep(50) }; return f() }
         try {
-            bg.configure(yo, listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact(de, "Ana", kraw, gm = true)))
+            bg.configure(yo, listOf(url), System.currentTimeMillis() - 60000, listOf(NetBg.Contact(de, "Ana", kraw, gm = gm)))
             bg.outboxSet(listOf(NetOutbox.Item(mio, de, "{\"v\":1,\"type\":\"chat\",\"msgId\":\"$mio\"}", System.currentTimeMillis(), "", "")), "token-del-toque-de-prueba-0123456789", "")
             bg.start()
             var salio: JSONObject? = null
