@@ -27,7 +27,9 @@ const MIDE = () => {
   while ((n = tw.nextNode())) {
     const tx = n.nodeValue.trim(), e = n.parentElement; if (!tx || !e || /^(SCRIPT|STYLE)$/.test(e.tagName) || !vis(e) || !alfrente(e)) continue;
     const c = getComputedStyle(e), px = parseFloat(c.fontSize); if (px > 0 && px < 12 && !(tx.length <= 2)) letras[nom(e) + ' ' + px] = tx.slice(0, 24);
-    const b = e.closest('button, [role="button"]'); if (!b) continue; const cb = getComputedStyle(b), f = rgb(c.color);
+    const b = e.closest('button, [role="button"]'); if (!b) continue; if (e.closest('.ble-contact-avatar, #chat-contact-avatar')) continue; // la inicial del avatar: su color es de la persona
+    let capa = e; while (capa !== b && getComputedStyle(capa).backgroundImage === 'none' && (rgb(getComputedStyle(capa).backgroundColor)[3] === 0)) capa = capa.parentElement;
+    const cb = getComputedStyle(capa), f = rgb(c.color);
     const fondos = cb.backgroundImage && /gradient/.test(cb.backgroundImage) ? (cb.backgroundImage.match(/rgba?\([^)]+\)/g) || []).map(rgb) : [rgb(cb.backgroundColor)];
     fondos.filter((x) => x.length < 4 || x[3] > 0.6).forEach((x) => { const a = lum(f), d = lum(x), k = (Math.max(a, d) + 0.05) / (Math.min(a, d) + 0.05); if (k < 3) flojos.push(nom(b) + ' «' + tx.slice(0, 14) + '» ' + k.toFixed(2)); });
   }
@@ -42,21 +44,25 @@ const MIDE = () => {
   const A = (await bootPhone(browser, 'A', nA, dist, { phone: true, logs, seedName: 'Ana', lang: 'es' })).page;
   await bootPhone(browser, 'B', nB, dist, { phone: true, logs, seedName: 'Beto', lang: 'es' });
   await A.setViewportSize({ width: 360, height: 740 });
-  const mira = async (k) => { await A.evaluate(() => { const g = document.getElementById('nx-pista'); if (g) g.remove(); }); await sleep(500); r.pantallas[k] = await A.evaluate(MIDE); if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'tam_' + k + '.png') }); };
+  const mira = async (k) => { await A.waitForFunction(() => !Array.from(document.body.children).some((e) => /aceptó tu solicitud/.test(e.textContent) && getComputedStyle(e).position === 'fixed' && e.getBoundingClientRect().height < 200), null, { timeout: 12000 }).catch(() => {}); await A.evaluate(() => { const g = document.getElementById('nx-pista'); if (g) g.remove(); }); await sleep(500); r.pantallas[k] = await A.evaluate(MIDE); if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'tam_' + k + '.png') }); };
   await A.evaluate(() => window.bleInterface.togglePanel());
   for (let i = 0; i < 100; i++) { await sleep(150); if (await A.evaluate(() => !!document.querySelector('#ble-new-device button'))) break; await A.evaluate(() => { if (!window.bleInterface.isScanning) { const b = document.getElementById('ble-scan-btn'); if (b) b.click(); } }); }
   await mira('buscar');
   await A.evaluate(() => { const b = document.querySelector('#ble-new-device button'); if (b) b.click(); }); await sleep(1800);
   await A.evaluate(() => { if (document.getElementById('ble-panel').classList.contains('active')) window.bleInterface.togglePanel(); });
   await mira('lista');
+  r.con_guia = await A.evaluate(() => { const g = window.__nexbeatGuia; if (g) g.abrir(); return !!g; });
+  if (r.con_guia) { await sleep(1500); await mira('guia'); await A.evaluate(() => window.__nexbeatGuia.cerrar()); await sleep(600); }
   await A.evaluate(() => { const row = document.querySelector('#main-contacts-list .ble-contact-row'); if (row) row.click(); }); await sleep(800);
   const send = (txt) => A.evaluate((t) => { const i = document.getElementById('message-input'); i.value = t; i.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('send-btn').click(); }, txt);
   await send('hola Beto'); await sleep(2500);
   await mira('chat');
   await A.evaluate(() => { const i = document.getElementById('message-input'); i.value = 'un texto de veintinueve letras'; i.dispatchEvent(new Event('input', { bubbles: true })); }); await mira('escribiendo');
   r.contador = await A.evaluate(() => { const i = document.getElementById('message-input').getBoundingClientRect(), c = Array.from(document.querySelectorAll('*')).filter((e) => !e.children.length && /^\d+ (chars|letras|car)/.test(e.textContent.trim()))[0]; if (!c) return null; const q = c.getBoundingClientRect(); return { encima: q.width > 0 && q.left < i.right - 1 && q.right > i.left + 1 && q.top < i.bottom - 1 && q.bottom > i.top + 1, tx: c.textContent }; });
+  await A.evaluate(() => { const i = document.getElementById('message-input'); i.value = 'palabra '.repeat(30); i.dispatchEvent(new Event('input', { bubbles: true })); }); await mira('largo');
+  r.contador_largo = await A.evaluate(() => { const i = document.getElementById('message-input').getBoundingClientRect(), c = document.getElementById('char-counter'), q = c && c.getBoundingClientRect(); return !!q && q.width > 0 && q.bottom <= i.top + 1; });
   const todas = (k) => Object.entries(r.pantallas).flatMap(([p, x]) => x[k].map((y) => p + ': ' + y));
-  r.T1_toques = !todas('chicos').length; r.T2_letras = !todas('letras').length; r.T3_contador = !r.contador || !r.contador.encima; r.T4_contraste = !todas('flojos').length;
+  r.T1_toques = !todas('chicos').length; r.T2_letras = !todas('letras').length; r.T3_contador = (!r.contador || !r.contador.encima) && r.contador_largo === true; r.T4_contraste = !todas('flojos').length;
   r.resultado = r.T1_toques && r.T2_letras && r.T3_contador && r.T4_contraste ? 'OK' : 'FALLO';
   console.log('TAMANOS ' + JSON.stringify(r)); await browser.close(); process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('TAMANOS ' + JSON.stringify({ prueba: 'tamanos', resultado: 'FALLO', error: String(e && e.stack).slice(0, 400) })); process.exit(1); });
