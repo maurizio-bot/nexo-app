@@ -448,7 +448,7 @@ try {
 // Antes se metían en la página DETRÁS de esa barra (fija y opaca desde la 3140) y no se veían: medido en Chromium a 360 px, las
 // dos quedaban bajo la barra de escribir y su ✕ bajo el botón enviar (el dueño no veía «Editando mensaje»). Mientras hay una, el
 // chat deja sitio abajo para que no tape el último mensaje.
-function _mountInputBar(bar) {
+export function _mountInputBar(bar) {
   var area = document.getElementById('input-area');
   if (!area) return false;
   bar.style.position = 'absolute'; bar.style.left = '10px'; bar.style.right = '10px'; bar.style.bottom = '100%';
@@ -458,10 +458,10 @@ function _mountInputBar(bar) {
   _inputBarSpace();
   return true;
 }
-function _inputBarSpace() {
+export function _inputBarSpace() {
   var mc = document.getElementById('messages-container');
   if (!mc) return;
-  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar'));
+  var on = !!(document.getElementById('reply-bar') || document.getElementById('edit-bar') || document.getElementById('nx-prog-bar')); // D-5
   var atEnd = mc.scrollHeight - mc.scrollTop - mc.clientHeight < 60;
   // F-140: la tarjeta del Wi-Fi (wifi_tarjeta.js) va encima de esas dos y también pide sitio
   var card = document.querySelector('#input-area > #nx-wifi-card'), alto = 0;
@@ -478,6 +478,7 @@ function _inputBarSpace() {
 export function _renderReplyBar() {
   var old = document.getElementById('reply-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_replyTo) return;
   var area = document.getElementById('input-area');
   if (!area) { console.log('[RESPONDER] sin barra de escribir: no se muestra «Respondiendo a»'); return; } // i18n-ok: registro
@@ -560,6 +561,7 @@ if (typeof window !== 'undefined') ['nexo:ble:openChat', 'nexo:ble:closeChat'].f
 export function _renderEditBar() {
   var old = document.getElementById('edit-bar');
   if (old) { old.remove(); _inputBarSpace(); }
+  try { window.dispatchEvent(new CustomEvent('nexo:barra')); } catch (eB) {} // D-5: la barra de programados deja el sitio a esta
   if (!_editing) return;
   var area = document.getElementById('input-area');
   if (!area) return;
