@@ -10,6 +10,7 @@ const { JSDOM, VirtualConsole, ResourceLoader } = require('jsdom');
 const { Radio, NativePhone, installWebCrypto } = require('./native_mock');
 
 const buildDir = path.resolve(process.argv[2] || path.join(__dirname, 'builds/wip'));
+const { sumaCab } = require('./trozos_salida');
 const base = { readsContentFallback: true, retain: ['onPayloadReceived'], closeOnNoService: true, pace: [15, 15], ioDelay: 25, asymmetric: true, noL2: true, noTor: true };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 class DL extends ResourceLoader { constructor(d) { super(); this.d = d; } fetch(u) { const f = path.join(this.d, decodeURIComponent(new URL(u).pathname)); return fs.existsSync(f) ? Promise.resolve(fs.readFileSync(f)) : Promise.reject(new Error('x')); } }
@@ -74,7 +75,7 @@ const tiene = (p, nx) => p.win.bleInterface.getContacts().some((c) => String(c.n
       const k = o && de[String(o.fr || o.from || '').toLowerCase()], f = k && CASOS[k][1]; if (!f) return emite(ev, d);
       if (o && o.type === 'chat' && o.payload && o.payload.senderName) { o.payload.senderName = 'Banco'; si = true; }
       if (o && o.t === 'c' && o.f) { o.f = 'Banco'; si = true; }
-      if (si) { if (f.sin) ['nf', 'sl', 's2', 's3'].forEach((x) => delete o[x]); tocados[k] = (tocados[k] || 0) + 1; const t = JSON.stringify(o); d = Object.assign({}, d, { content: t, data: t }); }
+      if (si) { if (f.sin) ['nf', 'sl', 's2', 's3'].forEach((x) => delete o[x]); if (o.kc) o.kc = sumaCab(o); /* F-149: la suma no lleva clave, quien cambia algo la rehace: lo que lo descubre es el sello */ tocados[k] = (tocados[k] || 0) + 1; const t = JSON.stringify(o); d = Object.assign({}, d, { content: t, data: t }); }
     }
     return emite(ev, d);
   };
