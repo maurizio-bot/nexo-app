@@ -12,6 +12,7 @@
 // Capturas (deviceScaleFactor 2) en ENVIO_SHOTS (carpeta) si se da. Contraprueba: la build anterior falla P1–P4 y P7.
 // Uso: node envio.js <dir_build>
 'use strict';
+const fs = require('fs');
 const path = require('path');
 const { PW, bootPhone, sleep } = require('./pw_harness');
 const { Radio, NativePhone } = require('./native_mock');
@@ -109,12 +110,16 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
     return pul.length === 1 && pul[0].classList.contains('nx-blk-env') && pul[0].closest('.message') === els[1] && els.every((e) => e.classList.contains('nx-stuck'));
   }, ids6), 8000);
   r.P6_ok = r.P6_s !== null;
-  // ---- P8 (F-99): sin ningún camino, el ÚLTIMO que espera dice por qué, sin tocarlo; uno solo; al volver B se quita ----
+  // ---- P8 (F-99): sin ningún camino, el ÚLTIMO que espera lo dice en UNA línea, sin tocarlo; uno solo; al volver B se quita ----
   const por = () => A.evaluate(() => Array.from(document.querySelectorAll('.nx-env-por')).map((e) => ({ id: e.closest('.message').dataset.msgId, tx: e.textContent, alto: e.getBoundingClientRect().height })));
   r.P8_s = await waitFor(async () => { const p = await por(); return p.length === 1 && p[0].id === ids6[1] && p[0].alto > 8; }, 40000);
   r.P8_por = await por();
-  r.P8_dice = r.P8_por.length === 1 && /^Sin internet y Beto no está cerca\. Se enviará\u00a0solo\.$/.test(r.P8_por[0].tx);
+  r.P8_dice = r.P8_por.length === 1 && /^Sin conexión\. Se enviará\u00a0solo\.$/.test(r.P8_por[0].tx);
   if (SHOTS) await A.screenshot({ path: path.join(SHOTS, 'envio_por.png') });
+  // la frase cabe en una línea en los 18 idiomas (se pone cada una en la misma burbuja, solo para medirla)
+  const frases = fs.readdirSync(path.join(__dirname, '../../src/ui/i18n')).filter((f) => /^[a-z]{2}_b\.js$/.test(f)).map((f) => [f.slice(0, 2), (/\n  envio_por: "([^"]+)"/.exec(fs.readFileSync(path.join(__dirname, '../../src/ui/i18n', f), 'utf8')) || [])[1]]);
+  r.P8_dos_lineas = await A.evaluate((l) => { const e = document.querySelector('.nx-env-por'); if (!e) return ['sin frase']; const antes = e.textContent, m = []; l.forEach(([k, x]) => { e.textContent = x || ''; const g = document.createRange(); g.selectNodeContents(e); if (!x || new Set(Array.from(g.getClientRects()).map((c) => Math.round(c.top))).size !== 1) m.push(k); }); e.textContent = antes; return m; }, frases);
+  r.P8_18_idiomas = frases.length === 18 && r.P8_dos_lineas.length === 0;
   // ---- P5: vuelve B ----
   radio.unblock(nA, nB);
   await B.evaluate(() => { if (!window.bleInterface.isScanning) { const b = document.getElementById('ble-scan-btn'); if (b) b.click(); } });
@@ -122,7 +127,7 @@ const SHOTS = process.env.ENVIO_SHOTS || '';
   r.P5_palomitas_s = await waitFor(async () => { const s = await info(id1); return s && /sent|delivered|read/.test(s.st) && !s.pulp && !s.stuck && s.stVis; }, 60000);
   r.P5_ok = r.P5_palomitas_s !== null;
   r.P8_se_quita_s = await waitFor(async () => (await por()).length === 0, 20000);
-  r.P8_ok = r.P8_s !== null && r.P8_dice && r.P8_se_quita_s !== null;
+  r.P8_ok = r.P8_s !== null && r.P8_dice && r.P8_18_idiomas && r.P8_se_quita_s !== null;
   // ---- P7: imposible (24 h acortadas a 5 s): el mismo envio, quieto, con los ojos ✕ blancos; tocarlo explica e «Intentar ya» ----
   await A.evaluate(() => { window.NEXO_RETRY_MAX_MS = 5000; });
   radio.block(nA, nB); await sleep(6000);

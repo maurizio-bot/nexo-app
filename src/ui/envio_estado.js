@@ -91,11 +91,11 @@ export function waitText(cid, msgId) {
     : t('envio_wait', 'Esperando a que {name} esté cerca o tenga internet; se intenta solo').replace('{name}', _name(cid));
 }
 
-// ---------- F-99: un texto que sale SIN NINGÚN camino dice por qué espera, sin tocarlo ----------
-// Pocas palabras, bajo el ÚLTIMO mensaje propio que espera (no en todos), a los POR_MS; se quita en cuanto sale o hay camino.
+// ---------- F-99: un texto que sale SIN NINGÚN camino lo dice, sin tocarlo ----------
+// Una sola frase corta para todos los casos (dueño 24-12: ni nombre ni motivo), bajo el ÚLTIMO mensaje propio que espera (no en todos), a los POR_MS; se quita en cuanto sale o hay camino.
 var POR_MS = 4000, _porT = null;
-/** Qué falta para que salga: '' = hay algún camino (o no se sabe: mejor callar que decir algo falso). Solo chats de dos. */
-export function porQueEspera(cid) {
+/** La frase, o '' = hay algún camino (o no se sabe: mejor callar que decir algo falso). Solo chats de dos. */
+export function fraseEspera(cid) {
   var bi = typeof window !== 'undefined' && window.bleInterface;
   if (!bi || !cid || isGroupId(cid)) return '';
   try {
@@ -104,9 +104,7 @@ export function porQueEspera(cid) {
     var net = bi.net, red = !!(net && typeof net.online === 'function' && net.online());
     if (red && typeof net.mailboxOk === 'function' && net.mailboxOk(cid)) return '';
     var v = bi.relay && bi.relay.nearby && bi.relay.nearby.get(cid), va = v && v.ts; if (va && Date.now() - va < 30000) return ''; // se le ve por Bluetooth: está conectando
-    var bt = !(bi._btOffLogged || (typeof bi._btIsOff === 'function' && bi._btIsOff()));
-    if (!red && !bt) return t('envio_por_nada', 'Sin internet ni Bluetooth en tu teléfono. Se enviará solo.');
-    return (red ? t('envio_por_el', '{name} no está cerca ni tiene internet. Se enviará solo.') : t('envio_por_lejos', 'Sin internet y {name} no está cerca. Se enviará solo.')).replace('{name}', _name(cid));
+    return t('envio_por', 'Sin conexión. Se enviará solo.');
   } catch (e) { return ''; }
 }
 function _porQuita(div) { var o = div && div.querySelector(':scope > .nx-env-por'); if (o) { o.remove(); _layout(); } }
@@ -120,7 +118,7 @@ function _porMira() {
     if (!ult && Date.now() - (l[i]._nxPorAt || Date.now()) >= Math.round(POR_MS * _scale())) ult = l[i]; else if (ult || l[i].querySelector(':scope > .nx-env-por')) _porQuita(l[i]);
   }
   // con la explicación larga abierta (tocada) o un motivo propio ya a la vista, sobra
-  var tx = ult && !ult.querySelector(':scope > .nx-env-info') ? porQueEspera(ult._nxPorCid) : '';
+  var tx = ult && !ult.querySelector(':scope > .nx-env-info') ? fraseEspera(ult._nxPorCid) : '';
   if (ult && !tx) _porQuita(ult);
   if (tx) {
     var d = ult.querySelector(':scope > .nx-env-por');
