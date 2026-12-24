@@ -54,6 +54,10 @@ const hasta = async (c, ms) => { const t = Date.now(); while (Date.now() - t < m
   ok('B1_se_quita_el_pulpo', !pulpo(B)); ok('B2_se_dice', /no pudo abrir.*No la desinstales/.test(aviso(B)), aviso(B));
   ok('A3_libreta_intacta', A.native.files.get('nexo_vault_contacts.json') === LIBRETA && !A.escrito.some((x) => /vault/.test(x)) && !A.escrito.slice(n14).some((x) => /deleteFile/.test(x)), A.escrito);
   ok('B3_nada_escrito', B.escrito.length === 0 && B.native.files.get('nexo_vault_contacts.json') === LIBRETA, B.escrito);
+  const caja = B.win.document.getElementById('nexo-no-inicia'), im = caja && caja.querySelector('svg image');
+  ok('B4_con_el_pulpo', !!im && im.getAttribute('href') === 'assets/nexo_splash.jpg' && !/⚠/.test(aviso(B)));
+  if (im) im.dispatchEvent(new B.win.Event('error'));
+  ok('B5_sin_la_imagen_queda_el_texto', !!caja && !caja.querySelector('svg') && /no pudo abrir.*No la desinstales/.test(aviso(B)), aviso(B));
   contesta();
   ok('A4_abre_tarde', await hasta(() => A.win.NEXO && A.win.NEXO.initialized && !aviso(A) && !pulpo(A), 30000), aviso(A));
   ok('A5_con_sus_contactos', await hasta(() => A.win.document.querySelectorAll('#main-contacts-list .ble-contact-row').length === 2, 10000), A.win.document.querySelectorAll('#main-contacts-list .ble-contact-row').length);
