@@ -95,7 +95,7 @@ import { NEXO_DIAG } from './core/nap.js';
 import { NexoApp, DEBUG } from './app/nexo_app.js';
 import { rem } from './ui/rem.js';
 import { ensureBLEPermissions, getPermissionShim } from './core/NexoPermissionShim.js';
-import { vigilaArranque, arranqueHecho } from './ui/arranque_red.js'; // F-154
+import { arranquePaso, arranqueFalla, arranqueSinPulpo, arranqueAvisado, arranquePersona } from './ui/arranque_red.js'; // F-156
 import { portadaGate, primeraVez } from './ui/primeros.js'; // DOC2: los primeros 10 minutos
 import { createAckSystem } from './ui/ble_ack.js';
 import {
@@ -637,22 +637,25 @@ _nexoOnReady(async function() {
     _fixLogoPath();
     window.NEXO.rem = rem;
     rem.init();
-    var permissionsGranted = false;
+    var permissionsGranted = false, permPromise = null;
     try {
       await portadaGate(function() { return getPermissionShim().check({ bypassCache: true }); }); // DOC2 #4/#8: la portada dice para qué antes del diálogo
-      vigilaArranque(); // F-154: lo que se estuvo en la portada no cuenta
+      arranquePaso('portada');
       // F-3: los contactos se van leyendo mientras contestan los permisos (la lista sale antes). En la primera vez no: puede estar recuperando su cuenta
       if (!primeraVez() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE) initVault().catch(function() {});
-      var permPromise = ensureBLEPermissions();
+      permPromise = ensureBLEPermissions();
       var permTimeout = new Promise(function(resolve, reject) {
         setTimeout(function() { reject(new Error('PERM_TIMEOUT')); }, (NEXO_CONFIG && NEXO_CONFIG.TIMEOUTS && NEXO_CONFIG.TIMEOUTS.SCAN) ? NEXO_CONFIG.TIMEOUTS.SCAN : 10000);
       });
       permissionsGranted = await Promise.race([permPromise, permTimeout]);
+      arranquePaso('teléfono');
     } catch (permErr) {
       permissionsGranted = false;
     }
     if (permissionsGranted) {
       await initializeNexoApp();
+    } else if (arranqueAvisado() && permPromise) { // F-156: el teléfono no contesta (no es que falten permisos): si contesta después, se sigue
+      permPromise.catch(function() { return false; }).then(function(ok) { if (ok) return initializeNexoApp(); arranquePersona(); _showPermissionOverlay(); });
     } else {
       NEXO_DIAG.hideSplash();
       _showPermissionOverlay();
@@ -670,13 +673,14 @@ _nexoOnReady(async function() {
     }, { once: true });
   } catch (error) {
     console.error('Error fatal en inicializacion:', error);
-    arranqueHecho();
+    arranqueSinPulpo();
     try {
       NEXO_DIAG.error('INIT_FATAL', error.message || 'unknown');
       NEXO_DIAG.hideSplash();
     } catch (diagErr) {}
     _forceHideSplash();
     _enableFallbackMode();
+    arranqueFalla('arranque', error); // F-156
   }
 });
 
@@ -748,3 +752,4 @@ window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: fot
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
 export { _notifier, _autoScan, _refreshLinkSubtitle };
+arranquePaso('código'); // F-156: al final del archivo: todo lo de arriba corrió

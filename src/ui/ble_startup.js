@@ -10,6 +10,7 @@ import { t } from './i18n.js';
 import { elegir, internetCuenta } from '../core/ruta/elegir.js'; // M11c (06-12): el único que decide por qué camino
 import * as dv2 from '../core/ruta/diag_v2.js'; // diagnóstico v2: línea CAMB
 import { nuevo as rutaNuevo, puedeCambiar, anotarCambio, RUTA } from '../core/ruta/contacto_ruta.js'; // F5 e3 o1: anti-oscilación de la bajada por calidad
+import { arranqueFalla } from './arranque_red.js'; // F-156
 import { parseLinks } from './ble_link_view.js'; // Grande 14 E2: `proven` de S4 por enlace
 // Diagnóstico v2 (evento ENL+/ENL-, D1b resto): un camino directo con el contacto que sube o baja, de los mismos hechos de elegir().
 // Función suelta (no método): _rutaElegir también se usa prestado sobre otros objetos (pruebas de calidad)
@@ -116,7 +117,7 @@ export const bleStartup = {
         }
       });
     }
-    _loadPinnedFromVault().then(function() { self._continueInit(); }).catch(function() { self._continueInit(); });
+    _loadPinnedFromVault().then(function() { self._continueInit(); }).catch(function() { self._continueInit(); }).catch(function(e) { console.error('[BLEInterface] No se pudo montar la lista:', e); arranqueFalla('lista', e); }); // F-156
   },
 
   _continueInit() {

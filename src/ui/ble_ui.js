@@ -27,6 +27,7 @@ import { groupInviteRow } from './group_invite_row.js'; // invitación a grupo (
 import { requestRow, prependReqCards } from './req_cards.js'; // 28-11: solicitudes arriba de la lista
 import { contactSearchQuery, _csMatch, installContactSearch, paintArchiveBox } from './contacts_search.js';
 import { listViewFilter, archivedUnread, attachRowSwipe, isArchived, archiveWithUndo, archivedView } from './contacts_listview.js'; // dueño 01-12: quitar y archivar // 3196: lupa de Contactos
+import { arranquePaso } from './arranque_red.js'; // F-156
 import { BLE_STATES, _formatTime, _niceName, _getBLEContacts, _getGradientForUUID, _getInitials, _getPinnedContacts, _hasNativeMethod, _isPinned, _normId, _rssiToBars, _safeDispatchEvent, _safeNativeCall, _showToast, _togglePinnedContact } from './ble_helpers.js';
 import { scanPedir, scanSoltar } from '../core/scan_usuario.js'; import { agAbrir, agEtapa, agResumen } from './agregar_diag.js'; // chico 9: diagnóstico de «Agregar»
 // s20-uoff u3: texto del aviso de servicio apagado por el usuario (sin vigilancia ni toque FCM, no llegan mensajes con la app cerrada)
@@ -606,8 +607,8 @@ export const BLE_UI_METHODS = {
     var now = Date.now();
     if (self._contactsRenderTimer) return;
     var wait = 300 - (now - (self._lastContactsRender || 0));
-    if (wait <= 0) { self._renderContactsListNow(); return; }
-    self._contactsRenderTimer = setTimeout(function() { self._contactsRenderTimer = null; self._renderContactsListNow(); }, wait);
+    if (wait <= 0) { self._renderContactsListNow(); arranquePaso('lista'); return; } // F-156: la lista a la vista = la app abrió
+    self._contactsRenderTimer = setTimeout(function() { self._contactsRenderTimer = null; self._renderContactsListNow(); arranquePaso('lista'); }, wait);
   },
 
   _renderContactsListNow() {
