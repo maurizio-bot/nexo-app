@@ -14,6 +14,8 @@
 //  P18 por ese enlace dicen ser un contacto mío que aún no lo prueba (p. ej. me eliminó y ya no puede): buscar internet no lo vuelve de paso y lo
 //      mío para él sigue saliendo;  P19 el aviso firmado de solicitud o de «ya no te tengo» (nq) a quien ya sé que está ahí sale tras preguntarle
 //      por internet; con el internet prestado en marcha, o si es para otro, no.
+//  P20 con internet prestado en marcha, mi presentación (kx) no sale por ningún enlace sin probar, marcado o no;  P21 a quien dice ser un contacto
+//      y no lo prueba en 26 s también se le pide internet, con otro nombre;  P22 lo que dijo antes de quedar listo el enlace vale; tras un corte, no.
 // Uso: node gwpaso.js <dir_build>
 'use strict';
 const { importSrc } = require('./srcmod');
@@ -190,6 +192,19 @@ const { importSrc } = require('./srcmod');
   ok('P18_prestando_de_paso', !!t.rel.esPaso(D) && t.rel.pasoSale(D, mio) === null && !t.yo().length, t.yo());
   t = await pide(); dice(t); ok('P19_prestando_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
   t = await presta(); dice(t); ok('P19_presto_no', t.rel.pasoSale(D, nq(OTRO)) === null && !!t.rel.esPaso(D));
+
+  // P20
+  const kx = JSON.stringify({ v: 1, type: 'kx', from: YO, pk: 'x' });
+  t = nuevo(true); t.sube(D); t.rel.pasoDice(D, AMIGO); t.agrega = true; t.gw.handle(ig({ op: 'q', from: 'nxaaaaaaaa', pa: 1 }), D); t.gw.handle(ig({ op: 'o', from: 'nxaaaaaaaa', pa: 1, s: SID, u: R }), D); await sleep(10); t.agrega = false;
+  ok('P20_agregar_cerrado', t.gw.sess.size === 1 && t.rel.pasoSale(D, kx) === null); t.gw._pasoRepasa(); ok('P20_se_marca', !!t.rel.esPaso(D));
+  t = await pide(); t.sube(E); t.rel.pasoDice(E, AMIGO); ok('P20_otro_enlace', t.rel.pasoSale(E, kx) === null);
+  t.ble._macToNexoId.set('aaaaaaaaaa02', AMIGO); ok('P20_probado_si', t.rel.pasoSale(E, kx) === kx);
+  t = nuevo(false); t.sube(E); t.rel.pasoDice(E, AMIGO); ok('P20_sin_puente_si', t.rel.pasoSale(E, kx) === kx);
+  // P21
+  t = nuevo(false); t.sube(D); t.rel.pasoDice(D, AMIGO); t.rel._dice.get('aaaaaaaaaa01').at = Date.now() - 27000; t.gw._realOffSince = Date.now() - 60000; t.gw.tick(); await sleep(5);
+  ok('P21_se_le_pide', !!t.ult('q') && !t.yo().length && !t.rel.esPaso(D), t.yo());
+  // P22
+  t = nuevo(false); t.rel.pasoDice(D, AMIGO); t.rel._pasoLimpia(); t.sube(D); t.rel._pasoLimpia(); ok('P22_antes_de_listo', t.rel._diceSer(D) === AMIGO); t.cae(D); ok('P22_corte', !t.rel._diceSer(D));
 
   r.fallos = mal; r.resultado = mal.length ? 'FALLO' : 'OK';
   console.log('GWPASO ' + JSON.stringify(r));
