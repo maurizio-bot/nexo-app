@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
-- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
+- Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
+- Si apagas Tor mientras arranca, se queda apagado.
 </es-419>
 <it-IT>
-- Se ti scrive qualcuno che non è tra i tuoi contatti, vedi il suo nome solo se si verifica che viene dal suo telefono; altrimenti, o se usa una versione precedente, vedi il suo Nexbeat ID.
-- Via Bluetooth, una foto normale non arriva più a volte come «visualizza una volta» quando se ne perde un pezzo per strada: viene richiesto di nuovo e arriva bene.
+- Altre correzioni perché Nexbeat non resti bloccato: all’apertura, al ritorno, alla chiusura e con internet che non risponde.
+- Se spegni Tor mentre si avvia, resta spento.
 </it-IT>
 <en-US>
-- When someone who is not in your contacts writes to you, you see their name only if it is confirmed to come from their phone; if not, or if they use an older version, you see their Nexbeat ID.
-- Over Bluetooth, a normal photo no longer sometimes arrives as “view once” when a piece is lost on the way: it is requested again and arrives as it should.
+- More fixes so Nexbeat does not get stuck: when opening, coming back, closing, and when the internet does not respond.
+- If you turn Tor off while it is starting, it stays off.
 </en-US>
 <pt-BR>
-- Se alguém que não é seu contato escrever para você, o nome só aparece se for confirmado que veio do telefone dele; se não, ou se usar uma versão anterior, você vê o Nexbeat ID.
-- Pelo Bluetooth, uma foto normal não chega mais às vezes como “ver uma vez” quando um pedaço se perde no caminho: ele é pedido de novo e a foto chega certa.
+- Mais correções para o Nexbeat não ficar travado: ao abrir, ao voltar, ao fechar e com a internet sem resposta.
+- Se você desligar o Tor enquanto ele inicia, ele fica desligado.
 </pt-BR>
 <fr-FR>
-- Si une personne hors de vos contacts vous écrit, son nom ne s’affiche que s’il est confirmé qu’il vient de son téléphone ; sinon, ou si elle a une version plus ancienne, vous voyez son Nexbeat ID.
-- Par Bluetooth, une photo normale n’arrive plus parfois en « voir une fois » quand un morceau se perd en route : il est redemandé et la photo arrive bien.
+- D’autres corrections pour que Nexbeat ne reste pas bloqué : à l’ouverture, au retour, à la fermeture et quand internet ne répond pas.
+- Si vous éteignez Tor pendant son démarrage, il reste éteint.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la de F-154 (SEG-R 5 y F-149; rev/3d64f2a, 24-12-2026)
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
+- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 
 ### APK que sigue a la 3783 (F-154; rev/3738186, 24-12-2026)
 - Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
