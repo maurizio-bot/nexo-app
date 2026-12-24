@@ -128,11 +128,12 @@ export const ackRcpt = {
     var nx = _normId(nexoId);
     if (!/^nx[0-9a-z]{8}$/.test(nx) || !msgId) return;
     var path = this._rcptPath(nx);
-    if (!path) { this._rcptNote(nx, type, msgId, extra, false); return; }
+    if (!path) { if (type === 'read_receipt') this._lrNota(nx, msgId, ''); this._rcptNote(nx, type, msgId, extra, false); return; }
     return type === 'read_receipt' ? this.sendReadReceipt(path.dev, msgId, path.route ? nx : undefined) : this.sendAck(path.dev, msgId, path.route ? nx : undefined, extra);
   },
   // Volver a mandar los acuses de ese contacto que no salieron (lo pide cada evento de enlace; force: el temporizador)
   flushReceipts(nexoId, why, force) {
+    this._lrCarga(); // F-113: los «leído» que quedaron sin salir al cerrar la app
     var self = this, nx = _normId(nexoId), m = this._rcpt && this._rcpt.get(nx);
     if (!m || !m.size) return 0;
     var now = Date.now(), s = this._rcptState(nx);
