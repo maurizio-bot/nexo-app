@@ -14,38 +14,29 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
-- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
-- La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
-- Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
 </es-419>
 <it-IT>
-- Gli avvisi brevi restano 7 secondi, così hai il tempo di leggerli; toccali e spariscono.
-- Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
-- La connessione a internet resta più stabile quando esci e torni, e consuma meno.
-- Se il telefono toglie internet a Nexbeat, i messaggi arrivano appena lo restituisce.
+- Se ti scrive qualcuno che non è tra i tuoi contatti, vedi il suo nome solo se si verifica che viene dal suo telefono; altrimenti, o se usa una versione precedente, vedi il suo Nexbeat ID.
 </it-IT>
 <en-US>
-- Short notices stay for 7 seconds so you have time to read them; tap one to dismiss it.
-- With Nexbeat closed, people who are not your contacts cannot make your phone ring over and over.
-- The internet connection stays steadier when you leave and come back, and uses less.
-- If your phone cuts Nexbeat off from the internet, messages come in as soon as it is back.
+- When someone who is not in your contacts writes to you, you see their name only if it is confirmed to come from their phone; if not, or if they use an older version, you see their Nexbeat ID.
 </en-US>
 <pt-BR>
-- Os avisos curtos ficam 7 segundos para dar tempo de ler; toque para fechar.
-- Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
-- A conexão pela internet fica mais estável ao sair e voltar, e gasta menos.
-- Se o telefone cortar a internet do Nexbeat, as mensagens entram assim que ela voltar.
+- Se alguém que não é seu contato escrever para você, o nome só aparece se for confirmado que veio do telefone dele; se não, ou se usar uma versão anterior, você vê o Nexbeat ID.
 </pt-BR>
 <fr-FR>
-- Les messages courts restent 7 secondes, le temps de les lire ; touchez-les pour les fermer.
-- Avec Nexbeat fermée, une personne hors de vos contacts ne peut plus faire sonner votre téléphone sans arrêt.
-- La connexion internet reste plus stable quand vous sortez et revenez, et consomme moins.
-- Si le téléphone coupe internet à Nexbeat, vos messages arrivent dès son retour.
+- Si une personne hors de vos contacts vous écrit, son nom ne s’affiche que s’il est confirmé qu’il vient de son téléphone ; sinon, ou si elle a une version plus ancienne, vous voyez son Nexbeat ID.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la 3778 (SEG-R 12, F-85, F-143, F-144, F-146 y F-148; rev/2a3a89d, 24-12-2026)
+- Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
+- Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
+- La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
+- Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
 
 ### APK 3778 (24-12-2026)
 - Sin internet y sin ningún contacto cerca, tu mensaje puede salir por el internet de otro Nexbeat cercano aunque no lo conozcas, y por ahí te llega la respuesta. No ve quién eres ni lo que escribes. Por ahora solo textos.
