@@ -23,10 +23,14 @@ export function fitChatHead() {
   }
   info.style.setProperty('padding-right', right + 'px', 'important');
   if (typeof window.NEXO_fitContactName === 'function') window.NEXO_fitContactName(); // el tamaño de letra lo ajusta main.js (22-11) con el hueco ya medido
-  if (pulpitoOn()) pulpitoSitio(_finNombre(hdr, nm), hdr.clientWidth - right, _camino(hdr));
+  if (pulpitoOn()) pulpitoSitio(Math.max(_finNombre(hdr, nm), _finAbajo(hdr)), hdr.clientWidth - right, _camino(hdr));
 }
 // el sitio del símbolo del camino (justo después de la foto)
 function _camino(hdr) { var a = $('chat-contact-avatar'); return a && a.offsetWidth ? a.getBoundingClientRect().right - hdr.getBoundingClientRect().left + 6 : 62; }
+// dónde acaba lo que hay debajo del nombre («en línea»): tampoco se tapa
+function _finAbajo(hdr) {
+  try { var g = document.createRange(); g.selectNodeContents($('chat-contact-subtitle')); return g.getBoundingClientRect().right - hdr.getBoundingClientRect().left; } catch (e) { return 0; }
+}
 // dónde acaba el texto del nombre, contado desde la izquierda de la cabecera (en dos líneas, el ancho entero)
 function _finNombre(hdr, nm) {
   var cs = getComputedStyle(nm), pi = parseFloat(cs.paddingLeft) || 0, w = nm.clientWidth - pi - (parseFloat(cs.paddingRight) || 0), txt = w;
