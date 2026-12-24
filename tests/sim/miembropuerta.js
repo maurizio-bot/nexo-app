@@ -9,7 +9,7 @@
 //  P7  alguien con otra clave dice ser él y, antes de leerse la lista, lo agrego de verdad: lo del otro queda retenido (corto y aviso 1 a 1).
 // F-84c (lo menor de esa lectura):
 //  P8  lo de P7, ya retenido, no se vuelve a atender en cada arranque: pasa a lo retenido y deja de esperar;
-//  P9  si al arrancar no se pueden leer los contactos, lo que un contacto dejó en espera no se borra: entra al poder leerlos;
+//  P9  si al arrancar el archivo de contactos sale dañado, lo que un contacto dejó en espera no se borra: entra al poder leerlos;
 //  P10 otro ocupó antes el id del vídeo: el HD llega al vídeo de su autor, no al del otro ni se descarta.
 // Uso: node miembropuerta.js [dir_build]
 'use strict';
@@ -229,9 +229,12 @@ const online = (p) => p.win.bleInterface.net.online();
   A.native.failLoads = /^nexo_groups/; await otroArranque();
   const x9 = nid('p9'); llega(idB, x9, sobre('nueve', x9.slice(0, -suf.length)), falsa);
   r.P9_espera_s = await waitFor(() => late(idB, x9), 5000);
-  A.native.failLoads = /^nexo_vault_contacts/; await otroArranque(); await leida(); await sleep(5000);
+  const FC = 'nexo_vault_contacts.json'; A.native.failLoads = null; let bien9 = null;
+  const roto = A.native.load.bind(A.native); A.native.load = () => { bien9 = A.native.files.get(FC); A.native.files.set(FC, '{"contacts":['); return roto(); }; // el archivo sale dañado: la app abre sin contactos (con un error de lectura espera, F-156)
+  await otroArranque(); A.native.load = roto; await leida(); await sleep(5000);
   r.P9_sin_contactos = !A.win.vaultLoadContacts().length; r.P9_no_se_borra = late(idB, x9) || await enG('nueve');
-  A.native.failLoads = null; await otroArranque(); r.P9_entra_s = await waitFor(() => enG('nueve'), 20000);
+  A.native.load = () => { A.native.files.set(FC, bien9); return roto(); };
+  await otroArranque(); A.native.load = roto; r.P9_entra_s = await waitFor(() => enG('nueve'), 20000);
   r.P9_ok = r.P9_espera_s !== null && r.P9_sin_contactos && r.P9_no_se_borra && r.P9_entra_s !== null;
 
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch/.test(l)).slice(0, 5);
