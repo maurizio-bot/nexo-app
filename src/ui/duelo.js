@@ -158,7 +158,7 @@ function _pinta(g) {
     aviso = _con('duelo_inv', '{n} te reta: {j}', g.oppName, g.J.emoji + ' ' + g.J.nombre());
     pie.appendChild(_boton('tetris-again', t('duelo_jugar', 'Jugar'), function() { _acepta(g); }));
   } else {
-    g.J.desmonta(g); aviso = g.ido ? _con('duelo_ido', '{n} dejó la partida', g.oppName) : g.rechazada ? _con('duelo_no', '{n} no puede jugar ahora', g.oppName) : _final(g);
+    g.J.desmonta(g); aviso = g.ido ? _con('duelo_ido', '{n} dejó la partida', g.oppName) : g.rechazada ? t('duelo_no', '{n} no puede jugar ahora').replace('{n}', function() { return g.oppName; }) : _final(g);
     pie.appendChild(_boton('tetris-again', t('chat_ttt_new_game', 'Nueva partida'), function() { abreDuelo(g.J, g.opp); }));
   }
   if (aviso !== null) { if (g.rechazada || !campo.querySelector('canvas')) campo.textContent = ''; var v = campo.querySelector('.duelo-aviso') || campo.appendChild(_el('div', 'duelo-aviso')); v.textContent = aviso; }
