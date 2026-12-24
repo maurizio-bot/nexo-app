@@ -2,11 +2,16 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|mcp__claude-code-remote__send_message|mcp__claude-code-remote__create_session",
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|TaskStop",
         "hooks": [
           {
             "type": "command",
-            "command": "f=$(git -C \"$CLAUDE_PROJECT_DIR\" show origin/NEXOCHAT:tests/sim/gancho_condiciones.js 2>/dev/null); if [ -n \"$f\" ]; then node -e \"$f\"; else node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_condiciones.js\"; fi",
+            "command": "f=$(git -C \"$CLAUDE_PROJECT_DIR\" show origin/NEXOCHAT:tests/sim/gancho_vigilante.js 2>/dev/null); if [ -n \"$f\" ]; then node -e \"$f\"; else node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_vigilante.js\"; fi",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "f=$(git -C \"$CLAUDE_PROJECT_DIR\" show origin/NEXOCHAT:tests/sim/gancho_vigilante_prog.js 2>/dev/null); if [ -n \"$f\" ]; then node -e \"$f\"; else node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_vigilante_prog.js\"; fi",
             "timeout": 20
           }
         ]
@@ -62,7 +67,7 @@
           },
           {
             "type": "command",
-            "command": "f=$(git -C \"$CLAUDE_PROJECT_DIR\" show origin/NEXOCHAT:tests/sim/gancho_condiciones.js 2>/dev/null); if [ -n \"$f\" ]; then node -e \"$f\"; else node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_condiciones.js\"; fi",
+            "command": "f=$(git -C \"$CLAUDE_PROJECT_DIR\" show origin/NEXOCHAT:tests/sim/gancho_vigilante.js 2>/dev/null); if [ -n \"$f\" ]; then node -e \"$f\"; else node \"$CLAUDE_PROJECT_DIR/tests/sim/gancho_vigilante.js\"; fi",
             "timeout": 20
           }
         ]
