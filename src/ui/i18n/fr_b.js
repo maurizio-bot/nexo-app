@@ -921,4 +921,15 @@ export default {
   mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
+  // D-12
+  name_gate_7d: "En cas d'erreur, vous pouvez le corriger une fois pendant les 7 premiers jours.",
+  name_fix_title: "Corrigez votre nom",
+  name_fix_body: "Vous ne pouvez le corriger qu'une fois. Vos contacts verront dans la discussion l'ancien nom et le nouveau.",
+  name_fix_note: "✏️ A corrigé son nom : avant «{a}», maintenant «{b}».",
+  name_fix_note2: "✏️ A corrigé son nom : maintenant «{b}».",
+  prof_seen_fix: "Vos contacts vous voient sous le nom «{name}». Vous pouvez le corriger une fois ; jours restants : {n}.",
+  prof_name_fix: "Corriger mon nom",
+  // D-3
+  kb_priv: "Clavier privé",
+  kb_priv_sub: "Demande à votre clavier de ne pas apprendre de ce que vous écrivez dans Nexbeat. Chaque clavier décide s'il le respecte.",
 };

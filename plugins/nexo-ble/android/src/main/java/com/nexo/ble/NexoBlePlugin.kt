@@ -776,8 +776,8 @@ class NexoBlePlugin : Plugin() {
     @PluginMethod fun dropMsgNotification(call: PluginCall) = dropMsgNotificationImpl(call)
 
     @PluginMethod fun syncUnread(call: PluginCall) = syncUnreadImpl(call)
-
     @PluginMethod fun setSecureScreen(call: PluginCall) = setSecureScreenImpl(call)
+    @PluginMethod fun setPrivateKeyboard(call: PluginCall) { TecladoPrivado.on = call.getBoolean("on") ?: false; call.resolve(JSObject().put("on", TecladoPrivado.on)) } // D-3
 
     @PluginMethod fun listFiles(call: PluginCall) = listFilesImpl(call)
 

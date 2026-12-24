@@ -921,4 +921,15 @@ export default {
   mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",
   bus_msgs: "消息",
   bus_mas: "还有更多。再多输入一点来查找。",
+  // D-12
+  name_gate_7d: "如果填错，可以在最初 7 天内更正一次。",
+  name_fix_title: "更正你的名字",
+  name_fix_body: "只能更正一次。你的联系人会在聊天中看到原来的名字和新名字。",
+  name_fix_note: "✏️ 更正了名字：原来是“{a}”，现在是“{b}”。",
+  name_fix_note2: "✏️ 更正了名字：现在是“{b}”。",
+  prof_seen_fix: "你的联系人看到你的名字是“{name}”。可以更正一次；剩余天数：{n}。",
+  prof_name_fix: "更正我的名字",
+  // D-3
+  kb_priv: "隐私键盘",
+  kb_priv_sub: "请求键盘不要学习你在 Nexbeat 中输入的内容。是否遵守由各键盘自行决定。",
 };
