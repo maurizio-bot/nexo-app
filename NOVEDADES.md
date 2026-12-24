@@ -14,28 +14,32 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
-- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
+- Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
+- Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
 </es-419>
 <it-IT>
-- Se ti scrive qualcuno che non è tra i tuoi contatti, vedi il suo nome solo se si verifica che viene dal suo telefono; altrimenti, o se usa una versione precedente, vedi il suo Nexbeat ID.
-- Via Bluetooth, una foto normale non arriva più a volte come «visualizza una volta» quando se ne perde un pezzo per strada: viene richiesto di nuovo e arriva bene.
+- Via internet, il tuo telefono si identifica la metà delle volte: più privato e consuma meno. Le chat più recenti vengono prima.
+- Via Bluetooth, il tuo telefono dice meno di te quando consegna ciò che è in attesa, se anche il tuo contatto ha questa versione.
 </it-IT>
 <en-US>
-- When someone who is not in your contacts writes to you, you see their name only if it is confirmed to come from their phone; if not, or if they use an older version, you see their Nexbeat ID.
-- Over Bluetooth, a normal photo no longer sometimes arrives as “view once” when a piece is lost on the way: it is requested again and arrives as it should.
+- Over the internet, your phone identifies itself half as often: more private and uses less data. Your most recent chats go first.
+- Over Bluetooth, your phone reveals less about you when delivering what is pending, if your contact also has this version.
 </en-US>
 <pt-BR>
-- Se alguém que não é seu contato escrever para você, o nome só aparece se for confirmado que veio do telefone dele; se não, ou se usar uma versão anterior, você vê o Nexbeat ID.
-- Pelo Bluetooth, uma foto normal não chega mais às vezes como “ver uma vez” quando um pedaço se perde no caminho: ele é pedido de novo e a foto chega certa.
+- Pela internet, seu telefone se identifica metade das vezes: mais privado e gasta menos. Suas conversas mais recentes vêm primeiro.
+- Pelo Bluetooth, seu telefone conta menos sobre você ao entregar o que está pendente, se o seu contato também tiver esta versão.
 </pt-BR>
 <fr-FR>
-- Si une personne hors de vos contacts vous écrit, son nom ne s’affiche que s’il est confirmé qu’il vient de son téléphone ; sinon, ou si elle a une version plus ancienne, vous voyez son Nexbeat ID.
-- Par Bluetooth, une photo normale n’arrive plus parfois en « voir une fois » quand un morceau se perd en route : il est redemandé et la photo arrive bien.
+- Par internet, votre téléphone s’identifie deux fois moins : plus privé et moins de données. Vos discussions récentes passent en premier.
+- Par Bluetooth, votre téléphone en dit moins sur vous quand il remet ce qui est en attente, si votre contact a aussi cette version.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK que sigue a la de F-154 (SEG-R 5 y F-149; claude/junta-s, 24-12-2026)
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
+- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
 
 ### APK que sigue a la 3783 (F-154; rev/3738186, 24-12-2026)
 - Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
