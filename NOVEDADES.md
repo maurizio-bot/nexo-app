@@ -75,35 +75,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
 </fr-FR>
 
-### APK de junta-s13 (D-1, D-2 y D-5; 24-12-2026)
-
-<es-419>
-- En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
-- Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
-- Programa un mensaje: mantén pulsado el botón de enviar y elige cuándo. Si Nexbeat está cerrada a esa hora, te avisa.
-</es-419>
-<it-IT>
-- In un gruppo, scrivi @ per menzionare qualcuno: il suo nome è evidenziato e riceve l'avviso anche se il gruppo è silenziato (si può disattivare).
-- Note per te, nel tuo Profilo: una chat con te per salvare idee, liste, foto o file. Non vengono inviate a nessuno.
-- Programma un messaggio: tieni premuto il tasto di invio e scegli quando. Se Nexbeat è chiusa a quell'ora, ti avvisa.
-</it-IT>
-<en-US>
-- In a group, type @ to mention someone: their name is highlighted and they get notified even if the group is muted (can be turned off).
-- Notes to self, in your Profile: a chat with yourself to save ideas, lists, photos or files. They aren't sent to anyone.
-- Schedule a message: hold the send button and pick when. If Nexbeat is closed at that time, it lets you know.
-</en-US>
-<pt-BR>
-- Em um grupo, digite @ para mencionar alguém: o nome aparece destacado e a pessoa é avisada mesmo com o grupo silenciado (dá para desligar).
-- Notas para você, no seu Perfil: uma conversa com você para guardar ideias, listas, fotos ou arquivos. Não são enviadas a ninguém.
-- Programe uma mensagem: segure o botão de enviar e escolha quando. Se o Nexbeat estiver fechado nessa hora, ele avisa.
-</pt-BR>
-<fr-FR>
-- Dans un groupe, tapez @ pour mentionner quelqu'un : son nom est mis en valeur et il est averti même si le groupe est en sourdine (désactivable).
-- Notes pour toi, dans ton Profil : une discussion avec toi pour garder idées, listes, photos ou fichiers. Rien n'est envoyé à personne.
-- Programmez un message : maintenez le bouton d'envoi et choisissez quand. Si Nexbeat est fermée à cette heure, elle vous prévient.
-</fr-FR>
-
-### APK de junta-s13 (rev/a9780c9: D-1, D-2 y D-5; 24-12-2026)
+### APK de junta-s13 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
 
 <es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
