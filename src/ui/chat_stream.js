@@ -590,8 +590,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     a: this.att
   };
   if (isFirst) {
-    var nf = this._nf || (this.meta.fwd && nfLee(this.meta.nf)); // su nombre, sellado (de paso: como vino)
-    obj.f = nomTrozo(this.meta.f); if (nf) obj.nf = nf;
+    obj.f = nomTrozo(this.meta.f); obj.nf = this._nf || (this.meta.fwd && nfLee(this.meta.nf)) || undefined; // su nombre, sellado (de paso: como vino)
     obj.fr = this.meta.fr || 'unknown';
     obj.ts = this.meta.ts || Date.now();
     if (typeof this.meta.seq === 'number') obj.seq = this.meta.seq;
