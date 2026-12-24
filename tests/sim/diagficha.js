@@ -45,7 +45,10 @@ const { importSrc, buildDir } = require('./srcmod');
   // F6 lo conectado
   const ad = fs.readFileSync(path.join(buildDir, 'src/ui/autodiag.js'), 'utf8');
   r.F6_conectado = /armarDiag\(/.test(ad) && /firmaDe\(/.test(ad) && /silenciados/.test(ad) && /MAX_PER_DAY = 12\b/.test(ad) && /CAM_MAX_DAY = 10\b/.test(ad);
-  const ok = ['F1_tamano', 'F2_eventos', 'F3_firmas', 'F4_par_sin_crudo', 'F5_pedido_crudo', 'F6_conectado'].every((k) => r[k]);
+  // F7 (F-92, B18): lo que ya va en la ficha (zona, teléfono, contactos) no se repite en el ESTADO; lo demás del ESTADO sigue
+  const veces = (t, x) => t.split(x).length - 1;
+  r.F7_sin_repetir = [a, n, p].every((t) => veces(t, 'Zona horaria:') === 1 && veces(t, 'Teléfono: pantalla') === 1 && veces(t, '…de12: camino bluetooth') === 1 && veces(t, 'aaaa1111 → …de12') === 1);
+  const ok = ['F7_sin_repetir', 'F1_tamano', 'F2_eventos', 'F3_firmas', 'F4_par_sin_crudo', 'F5_pedido_crudo', 'F6_conectado'].every((k) => r[k]);
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('DIAGFICHA ' + JSON.stringify(r));
   process.exit(ok ? 0 : 1);
