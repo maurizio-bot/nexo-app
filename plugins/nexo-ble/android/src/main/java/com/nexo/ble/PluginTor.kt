@@ -117,12 +117,18 @@ internal fun NexoBlePlugin.torStopImpl(call: PluginCall) {
 internal fun NexoBlePlugin.torStopAll() {
     TorRoute.proxy = null
     torWs.values.forEach { try { it.close() } catch (e: Exception) {} }; torWs.clear()
-    torHub?.stop(); torHub = null
-    // 3324: el servicio oculto se quita, pero Tor NO se apaga (apagarlo dentro del proceso lo tumba: SIGABRT en tor_cond_wait); se duerme
-    try { if (torOnion.isNotEmpty()) torSvc?.torControlConnection?.delOnion(torOnion.removeSuffix(".onion")) } catch (e: Exception) {}
-    torOnion = ""
-    torBind = null; torSvc = null
-    if (!TorRoute.always) TorKeep.dormant()
+    // F-157: lo que habla con Tor, fuera del hilo principal (Tor puede no contestar nunca), en el hilo de arrancarlo: si se vuelve a encender, va después
+    val hub = torHub; val onion = torOnion; val svc = torSvc
+    torHub = null; torOnion = ""; torBind = null; torSvc = null
+    torExec.execute {
+        val t = Thread({
+            try { hub?.stop() } catch (e: Throwable) {}
+            // 3324: el servicio oculto se quita, pero Tor NO se apaga (apagarlo dentro del proceso lo tumba: SIGABRT en tor_cond_wait); se duerme
+            try { if (onion.isNotEmpty()) svc?.torControlConnection?.delOnion(onion.removeSuffix(".onion")) } catch (e: Throwable) {}
+            if (!TorRoute.always && TorRoute.proxy == null) TorKeep.dormant()
+        }, "nexo-tor-para").apply { isDaemon = true }
+        t.start(); try { t.join(10_000L) } catch (e: InterruptedException) { }
+    }
 }
 
 // ===== Decisión 13A (23-11): los WebSocket de la app a los relés por Tor =====

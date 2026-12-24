@@ -65,32 +65,45 @@ object ConciertoNative {
     @Synchronized fun init(c: Context) {
         if (ctx != null) return
         ctx = c.applicationContext ?: c
-        try { store(ctx!!).read(FILE)?.let { core.setModes(it) } } catch (e: Throwable) {}
         OutboxBle.ccHook = { from, cs -> onMark(from, cs) }
         NetBg.ccHook = { from, cs -> onMark(from, cs) }
-        BleService.ccLoc = core.hasModes()
-        Multitud.shared.concierto = core.hasModes() // F-40: con modo concierto, el modo multitud vigila y sube antes
+        // F-157: esto corre en el hilo principal (load, BleService.onCreate): el archivo (cifrado) se lee en otro; una marca que llegue antes, espera
+        primero.cuando("init") { }
+    }
+    @Volatile private var leidos = false // los modos: los guardados, o los que dio la app (que mandan)
+    private val primero = PrimeroLee({ leidos && MutedChats.loaded }) {
+        val c = ctx
+        if (c != null) {
+            if (!leidos) {
+                val j = store(c).read(FILE) // si no se puede leer ahora, lanza: se vuelve a intentar con lo siguiente
+                synchronized(core) { if (!leidos) { if (j != null) core.setModes(j); leidos = true; aplica(false) } }
+            }
+            NetBgHome.loadMuted(c) // F-135: sin la app, los bloqueados se leen de lo guardado
+        }
+    }
+    /** El servicio y el modo multitud, según haya modos vivos. */
+    private fun aplica(avisa: Boolean): Boolean {
+        val has = core.hasModes(); val was = BleService.ccLoc
+        BleService.ccLoc = has
+        Multitud.shared.concierto = has // F-40: con modo concierto, el modo multitud vigila y sube antes
+        if (was != has) main.post {
+            val r = try { BleService.live?.foreground(BleService.inCall) } catch (e: Throwable) { null }
+            if (avisa) log("Modo concierto ${if (has) "encendido" else "apagado"}: servicio ${r ?: "sin cambio (no está en marcha)"}")
+        }
+        return has
     }
 
     /** La app me da sus modos (JSON de concierto.ccNativeModes). */
     fun setModes(c: Context, json: String) {
         init(c)
-        core.setModes(json)
-        val has = core.hasModes()
+        val has = synchronized(core) { leidos = true; core.setModes(json); aplica(true) }
         try { if (has) store(ctx!!).write(FILE, json) else store(ctx!!).delete(FILE) } catch (e: Throwable) {}
-        val was = BleService.ccLoc
-        BleService.ccLoc = has
-        Multitud.shared.concierto = has // F-40
-        if (was != has) main.post {
-            val r = try { BleService.live?.foreground(BleService.inCall) } catch (e: Throwable) { null }
-            log("Modo concierto ${if (has) "encendido" else "apagado"}: servicio ${r ?: "sin cambio (no está en marcha)"}")
-        }
         if (!has) { stopGps("sin modos"); BleService.ccSetFast(false) }
     }
 
     /** La marca de «te busco» (de un camino nativo o reenviada por la app). */
-    fun onMark(from: String, cs: String) {
-        ctx?.let { NetBgHome.loadMuted(it) } // F-135: sin la app, los bloqueados se leen de lo guardado
+    fun onMark(from: String, cs: String) = primero.cuando("$from|$cs") { marca(from, cs) }
+    private fun marca(from: String, cs: String) {
         val r = core.onMark(from, cs) ?: return
         log(if (r == "seek") "$from me está buscando" else "$from dejó de buscarme")
         main.post {
@@ -136,8 +149,7 @@ object ConciertoNative {
         val me = core.me()
         if (me.isEmpty()) return
         // F-155: esto corre en el hilo principal: si aún no se saben los bloqueados, se leen en otro y entonces sale
-        val c = ctx
-        if (c != null && !MutedChats.loaded) { Thread({ NetBgHome.loadMuted(c); if (MutedChats.loaded) main.post { if (gpsOn) sendLoc(l) } }, "nexo-concierto-lee").start(); return }
+        if (!MutedChats.loaded) { primero.cuando("loc") { main.post { if (gpsOn) sendLoc(l) } }; return }
         for ((nx, g, b64) in core.locFor(l.latitude, l.longitude, l.accuracy.toDouble(), System.currentTimeMillis())) {
             val ccl = "$g.$b64"
             val bt = try { OutboxBle.current?.sendRaw(nx, JSONObject().put("type", "ccl").put("from", me).put("to", nx).put("ccl", ccl).toString()) == true } catch (e: Throwable) { false }

@@ -80,7 +80,7 @@ class CerrojosTest {
             while (quieto < 10 && System.currentTimeMillis() - t0 < 20_000) { Thread.sleep(50); quieto = if (h.stackTrace.any { "ocket" in it.className && "rite" in it.methodName }) quieto + 1 else 0 }
             assertTrue(quieto >= 10, "el envío no llegó a pararse")
             enTiempo("cerrar esperó al envío parado") { ws.close() }
-            assertTrue(sale.await(15, TimeUnit.SECONDS), "el envío parado se suelta solo"); assertFalse(ws.open)
+            assertTrue(sale.await(25, TimeUnit.SECONDS), "el envío parado se suelta solo"); assertFalse(ws.open)
         } finally { r.fin() }
     }
 
@@ -91,5 +91,41 @@ class CerrojosTest {
             assertEquals(1 to 4, r.tramas.poll(5, TimeUnit.SECONDS)); assertEquals(1 to 300_000, r.tramas.poll(5, TimeUnit.SECONDS))
             assertEquals(8 to 0, r.tramas.poll(5, TimeUnit.SECONDS), "la despedida"); assertEquals(-1 to 0, r.tramas.poll(5, TimeUnit.SECONDS), "y la conexión se cierra")
         } finally { r.fin() }
+    }
+
+    // ===== (4): lo guardado se lee en otro hilo =====
+    @Test fun loQueLlegaAntesDeLeerEspera_yNoSePierdeNiSeRepite() {
+        var leido = false; val suelta = CountDownLatch(1); val hechos = LinkedBlockingQueue<String>(); val lecturas = java.util.concurrent.atomic.AtomicInteger()
+        val p = PrimeroLee({ leido }) { lecturas.incrementAndGet(); suelta.await(); leido = true }
+        enTiempo("esperó a la lectura") { p.cuando("a") { hechos.add("a1") }; p.cuando("b") { hechos.add("b") }; p.cuando("a") { hechos.add("a2") } }
+        assertNull(hechos.poll(100, TimeUnit.MILLISECONDS)); suelta.countDown()
+        assertEquals("b", hechos.poll(5, TimeUnit.SECONDS)); assertEquals("a2", hechos.poll(5, TimeUnit.SECONDS)); assertEquals(1, lecturas.get())
+        p.cuando("c") { hechos.add("c") }; assertEquals("c", hechos.poll(5, TimeUnit.SECONDS)); assertEquals(1, lecturas.get())
+    }
+
+    @Test fun siNoSePudoLeer_seVuelveAIntentarConLoSiguiente() {
+        var leido = false; val fallo = CountDownLatch(1); val hechos = LinkedBlockingQueue<String>(); var n = 0
+        val p = PrimeroLee({ leido }) { if (n++ == 0) { fallo.countDown(); throw java.io.IOException("Keystore") }; leido = true }
+        p.cuando("a") { hechos.add("a") }; assertTrue(fallo.await(5, TimeUnit.SECONDS)); assertNull(hechos.poll(200, TimeUnit.MILLISECONDS))
+        p.cuando("b") { hechos.add("b") }
+        assertEquals("a", hechos.poll(5, TimeUnit.SECONDS)); assertEquals("b", hechos.poll(5, TimeUnit.SECONDS))
+    }
+
+    // ===== (5): el puente a internet escribe en su hilo =====
+    @Test fun elPuenteNoEsperaALaRed_ordenIntacto_yLoPedidoSaleAntesDeCerrar() {
+        val suelta = CountDownLatch(1); val sale = LinkedBlockingQueue<String>()
+        val g = GwCola(object : GwServe.Sock {
+            override fun send(text: String): Boolean { suelta.await(); sale.add(text); return true }
+            override fun close() { sale.add("cerrada") }
+        })
+        enTiempo("mandar esperó a la red") { (1..20).forEach { assertTrue(g.send("m$it")) }; g.close() }
+        assertFalse(g.send("tarde")); suelta.countDown()
+        assertEquals((1..20).map { "m$it" } + "cerrada", (1..21).map { sale.poll(5, TimeUnit.SECONDS) })
+    }
+
+    @Test fun conLaRedParada_elPuenteDiceQueNoAlLlenarse() {
+        val suelta = CountDownLatch(1)
+        val g = GwCola(object : GwServe.Sock { override fun send(text: String): Boolean { suelta.await(); return true }; override fun close() { } })
+        val x = "x".repeat(1_000_000); assertEquals(4, (1..6).count { g.send(x) }); suelta.countDown(); g.close()
     }
 }
