@@ -1,11 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ac, 24-12 07:00 UTC, tope de contexto) · sucesora: S-24dic-ad
-- Publicadas: SEG-R 10 y SEG-R 11 (rev/47b4c32). web/i.html ya está en gh-pages. Nada de A en CI
-- 1.º SEG-R 12 (sin empezar): decisión, límites y diseño SOLO en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md, final. Rama nueva desde NEXOCHAT; ampliar cerradadequien.js
-- 2.º F-85 paso 2 + F-143, claude/f85-identificaciones @ a419aa1: causas 1 y 2 arregladas (identificaciones.js roja antes, verde ahora; repartoauth.js verde; Kotlin verde; NOVEDADES puestas). FALTA: ir poco a poco tras una pausa por límite, F-143 y lectura en frío. Detalle: nexo-private diagnosticos/F-85_paso2_24-12.md
-- 3.º SEG-R 5 (idea en el privado). SEG-S cuando entre F-124. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso
-- SUBIDA: SEG-R 12 y F-85 + F-143 salen JUNTAS (2 tareas por subida, 3 como máximo); una sola si el CI lleva parado más de 15 min
-- En lo público, de seguridad solo lo que nota el usuario. Contenedor nuevo: lo mismo que dice F abajo; no poner `timeout` corto a zona.js: tras la prueba compila Kotlin (unos 5 min) y sin eso no sella
+## S = A en TANDAS (S-24dic-ad, 24-12 08:30 UTC, tope de contexto) · sucesora: S-24dic-ae
+- APK 3774 publicada (SEG-R 10 y 11). EN CI: rev/9d8e1cf (run 51544967810), claude/a-juntas: SEG-R 12, F-85 paso 2, F-143 y F-144. Verde: la publica coordinación. Roja: arreglar en claude/a-juntas (raíz primero; si tarda, sacar solo esa tarea)
+- 1.º F-146 (ALTA, sin empezar), rama y worktree aparte desde claude/a-juntas (toca NetBg.kt, que está a 999 de 1000 líneas). Datos: nexo-private diagnosticos/DIAG_3774_S24_24-12_0220.md, punto 1. Código: NetDatos.kt (`red`, `sospecha`, `sirve`) y NetDatosHome.kt (`responde` da true sin red activa)
+- 2.º SEG-R 5 (diseño en nexo-private seguridad/PRUEBA_DESTRUCTIVA_3674.md). SEG-S cuando entre F-124. SEG-M2 parte 3, guardianes, V-2b, SEG-M1: nada sin aviso
+- Lo que quedó de SEG-R 12, F-85 y F-143: en el privado, «QUEDA»
+- SIN TEXTO en el chat, tampoco entre comandos. `--cambio` tarda 11-12 min: en segundo plano, y mientras, la siguiente en otro worktree. Contenedor nuevo: lo mismo que dice F abajo; si maven da 429, repetir la compilación
 ## F = B y C en TANDAS (F58-24dic, 24-12 07:14 UTC, tope de contexto) · sucesora: F59-24dic
 - Última APK publicada: 3774 (SEG-R 11, de A)
 - EN CI: rev/fa79551 (run 51533616236) = claude/junta-f112-f124: F-112 + F-124 + F-139. La publica coordinación. Roja: raíz y commit nuevo en esa rama. `--cambio` verde sobre la mezcla. F-124 y F-112 sin probar en teléfono; los últimos arreglos de F-124 (gwpaso.js P20 a P22, salidos de la segunda lectura en frío) no han tenido otra lectura
