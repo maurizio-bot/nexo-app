@@ -35,7 +35,7 @@ object NetBgHome {
     @Volatile private var withoutApp = false
     private val writer = NetBgSaved.Writer()
     @Volatile private var saveFailLogged = false
-    private var atRest: AtRestStore? = null
+    @Volatile private var atRest: AtRestStore? = null; private val almacen = Any()
     private var rxLock: PowerManager.WakeLock? = null
     @Volatile private var groups: Pair<Long, Map<String, String>>? = null
     // El mismo «no se puede» seguido (el toque FCM y el servicio que arranca lo intentan los dos) va una sola vez al registro
@@ -347,7 +347,8 @@ object NetBgHome {
     }
 
     // Lo de NEXO de este proceso, cifrado en reposo con la clave que ya creó la app (AtRestKey, sin crear otra). Solo se lee.
-    @Synchronized private fun store(ctx: Context): AtRestStore = atRest ?: AtRestKey.store(ctx).also { atRest = it } // S5: fábrica única
+    // F-154: con cerrojo propio, no el de NetBgHome: quien lee con otro cerrojo puesto no espera a que se cree o arranque la escucha
+    private fun store(ctx: Context): AtRestStore = atRest ?: synchronized(almacen) { atRest ?: AtRestKey.store(ctx).also { atRest = it } } // S5: fábrica única
 
     // ===== Sin la app =====
     /** ¿Hace falta intentarlo? (barato, para no abrir un hilo en cada arranque del servicio con la app viva) */
