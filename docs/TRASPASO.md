@@ -1,12 +1,10 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ap sigue; escrito 24-12 20:35 UTC)
-- D-1 + D-2: EN CI rev/f2452f7 (run 51663401540), encima de rev/cc756ed; la publica coordinación. APK 3812 (F-105 y D-4) publicada
-- D-15b (botones completos): claude/d15b-botones sobre junta-s14; botones.js es la roja; el arreglo de 44 px en press.js, sin commit aún
-- D-5 sola: claude/junta-s13, aprobada; la corre y arregla coordinación (P3 de programar.js)
-- D-9 + D-14 + D-21: claude/junta-s14 @ 017830e09 sobre s13, sin correr: duelos.js, records.js, connect4.js, latigo.js, attachmas.js. Falta ver roja records.js con el código de ba781faaa. El dueño ve las capturas (látigo con su secuencia, juegos, clasificación) antes de publicar
-- D-6 (carpetas) FUERA. D-11 y funciones nuevas: no empezar. F-108 cerrada; F-38, F-107 y F-126 esperan teléfonos o datos
-- D-21 queda sin: aviso del reto con la app cerrada
-- NOVEDADES de s11 dice «APK 3813 (… D-3, D-10 y D-12)»: D-10 no iba; corregirlo y poner el número real
+## S = A en TANDAS (S-24dic-ap sigue; escrito 24-12 21:40 UTC)
+- D-1 + D-2 + D-5: claude/junta-s13 (coordinación la corre, sube y publica). rev/f2452f7 salió roja: pendidx.js, arreglada en dc0ae567f; prestadopaso.js, de la prueba, la arregló coordinación
+- D-9 + D-14 + D-21 + menu-bajo: claude/junta-s14 @ 15c586ae2; el --cambio lo corre coordinación. Capturas en claude/junta-s11-captura
+- D-15b (botones completos): claude/d15b-botones, sobre junta-s14. botones.js recorre ~80 pantallas a 360x640 (BOTONES_LISTA=<archivo> guarda la lista; BOTONES_SOLO=<pantalla>). Falta verde, y repetir pressall.js, press.js, botonesparejos.js y cabecerachat.js; captura de Apariencia y chips antes de publicar. No tocar chat_nav.js (es de B)
+- D-6 FUERA. D-11 y demás funciones nuevas: no empezar. F-108 cerrada; F-38, F-107 y F-126 esperan teléfonos o datos
+- D-21 queda sin aviso del reto con la app cerrada
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
