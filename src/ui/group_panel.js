@@ -8,6 +8,7 @@
 import { ccSettingsSection } from './concierto_ui.js'; // modo concierto (docs/MODO_CONCIERTO.md)
 import { _contactsStyles, _pickAvatar } from './share_contacts.js';
 import { _normId } from './chat_format.js';
+import { mencionesOn, setMenciones } from './chat_mute.js'; // D-1
 import { vaultLoadContacts } from '../vault/vault_manager.js';
 import { makeAvatar } from './avatar.js';
 import { makeWallpaper, setChatWallpaperFor, chatWallpaperFor, clearChatWallpaperFor, wpShareLimits, groupWpOffer, useGroupWpOffer, setGroupWpOpener } from './wallpaper.js';
@@ -206,6 +207,11 @@ export function openGroupSettings(gid, opts) {
     hxRow.appendChild(hxBox); hxRow.appendChild(_el('span', '', t('grp_hist_opt', 'Los nuevos pueden ver los mensajes anteriores (últimos 30 días)')));
     if (boss) hxBox.addEventListener('change', function() { _run(gs.setSettings(gid, { hx: hxBox.checked ? 0 : 1 })); });
     b.appendChild(hxRow);
+    // D-1: solo de este teléfono; lo cambia cada uno para sí
+    var mnRow = _el('label', 'gset-mn nx-check-row'), mnBox = _el('input', 'gset-mn-box'); mnBox.type = 'checkbox'; mnBox.checked = mencionesOn(gid);
+    mnRow.appendChild(mnBox); mnRow.appendChild(_el('span', '', t('mn_avisar', 'Avisarme si me mencionan, aunque el grupo esté silenciado')));
+    mnBox.addEventListener('change', function() { setMenciones(gid, mnBox.checked); });
+    if (!g.inv) b.appendChild(mnRow);
     // Designar administradores
     if (can('promote')) b.appendChild(_btn('gset-admins', '⭐  ' + t('grp_admins', 'Designar administradores'), function() {
       var items = s.m.map(function(nx) { return { nx: nx, name: nx === me ? t('prof_group_you', 'tú') : gs.memberName(nx), on: s.ad.indexOf(nx) >= 0, locked: nx === s.cr || (s.ad.indexOf(nx) >= 0 && !can('demote') && nx !== me) }; });

@@ -871,6 +871,9 @@ export default {
   evid_exported: "In Downloads/Nexbeat gespeichert.",
   evid_cmp: "Er muss mit dem in der App angezeigten übereinstimmen.",
   evid_lost: "Eine Nachricht kam an, die nicht gespeichert werden konnte.",
+  notas_t: "Notizen an dich", // D-2: notas para ti
+  notas_s: "Nur du siehst sie",
+  notas_d: "Speichere hier Ideen, Listen, Fotos oder Dateien. Sie werden an niemanden gesendet.",
   wt_yo_t: "Dein WLAN ist aus",
   wt_yo_s: "Schalte es ein, dann gehen Dateien schneller raus. Kein Internet nötig.",
   wt_espera: "Die Datei wartet und wird von selbst gesendet, sobald WLAN an ist. Kein Internet nötig.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "zuletzt da: {t}",
   viva_ajuste: "Schreibt, online und zuletzt da",
   viva_ajuste_sub: "Wenn du es ausschaltest, sehen deine Kontakte nicht, wann du schreibst oder da bist, und du siehst es auch bei ihnen nicht. Nur in Chats zu zweit.",
+  mn_lista: "Jemanden erwähnen", // D-1: menciones con @ en grupos
+  mn_avisar: "Benachrichtigen, wenn ich erwähnt werde, auch wenn die Gruppe stumm ist",
+  mute_note_grp: "Kein Ton und kein Hinweis bei Nachrichten, außer du wirst erwähnt. Anrufe klingeln weiterhin.",
   bus_msgs: "Nachrichten",
   bus_mas: "Es gibt mehr. Schreib etwas mehr, um es zu finden.",
   // D-12

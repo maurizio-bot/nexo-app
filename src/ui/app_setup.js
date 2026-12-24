@@ -18,7 +18,7 @@ import { _handleVoiceToggle, _prewarmMic, voiceSlideStart, voiceSlideMove, voice
 import { _msgContactMap } from './chat_state.js';
 import { _noteContactMessage } from './send.js';
 import { _renderMessage, _updateMessageStatus, _updateMessageStorageStatus, armSentFallback, clearSentFallback } from './render.js';
-import { _failStatus } from './ble_helpers.js';
+import { _failStatus } from './ble_helpers.js'; import { textoDeGrupo, instalaMenciones } from './menciones.js'; // D-1
 import { haptic } from './haptics.js'; // NEXO Touch (2968): confirm al enviar, reject si falla de verdad
 import { openStickerPicker, isValidStickerImg, isValidStickerVid } from './stickers.js';
 import { openStickerEditor } from './sticker_editor.js';
@@ -267,7 +267,7 @@ export function _setupMessageInput() {
       // Ronda 2758: en un grupo, a cada miembro (groups_ui.js)
       var gsx = window.bleInterface && window.bleInterface.groups;
       if (gsx && gsx.isGroup(chatContactId) && typeof window.NEXO_sendGroupText === 'function') {
-        var gwire = _replyTo ? JSON.stringify({ type: 'nexo_txt', t: text, rp: _replyTo }) : text;
+        var gwire = textoDeGrupo(chatContactId, text, _replyTo); // D-1: con a quién menciona
         _cancelReply();
         window.NEXO_sendGroupText(chatContactId, gwire, text, 'gm' + msgId.substring(3));
         haptic('confirm'); // NEXO Touch: momento de verdad (mensaje de grupo enviado)
@@ -306,6 +306,7 @@ export function _setupMessageInput() {
     };
 
     input.addEventListener('input', _updateBtnState);
+    instalaMenciones(input, function() { return !!_editing; }); // D-1
     // 3147 (dueño 16-11): al empezar a escribir un mensaje, preparar el camino (saludo por internet y Bluetooth si está cerca)
     var _routeTyped = ''; // contacto para el que ya se preparó este mensaje
     input.addEventListener('input', function() {

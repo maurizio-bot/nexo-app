@@ -682,7 +682,7 @@ export class Fenix {
       var since = Math.max(0, (M.lastTs || 0) - 600000), recent = {};
       (M.recent || []).forEach(function(id) { recent[id] = true; });
       var fresh = [], medFresh = [];
-      var contacts = this._contacts();
+      var contacts = this._contacts().concat({ nexoId: this.me() }); // D-2: y mis notas
       for (var i = 0; i < contacts.length; i++) {
         var cnx = _nid(contacts[i].nexoId || contacts[i].deviceUUID);
         if (!_isNx(cnx)) continue;

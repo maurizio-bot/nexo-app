@@ -871,6 +871,9 @@ export default {
   evid_exported: "다운로드/Nexbeat에 저장했습니다.",
   evid_cmp: "앱에 표시된 것과 같아야 합니다.",
   evid_lost: "저장하지 못한 메시지가 도착했습니다.",
+  notas_t: "나에게 쓰는 메모", // D-2: notas para ti
+  notas_s: "나만 볼 수 있어요",
+  notas_d: "아이디어, 목록, 사진, 파일을 여기에 저장하세요. 아무에게도 전송되지 않아요.",
   wt_yo_t: "내 Wi-Fi가 꺼져 있어요",
   wt_yo_s: "켜면 파일을 더 빨리 보낼 수 있어요. 인터넷은 필요 없어요.",
   wt_espera: "파일이 기다리고 있어요. Wi-Fi가 켜지면 자동으로 전송돼요. 인터넷은 필요 없어요.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "마지막 접속: {t}",
   viva_ajuste: "입력 중, 온라인, 마지막 접속",
   viva_ajuste_sub: "끄면 내가 입력 중이거나 접속 중인지 연락처가 볼 수 없고, 나도 상대의 상태를 볼 수 없어요. 1:1 채팅에만 적용돼요.",
+  mn_lista: "멘션하기", // D-1: menciones con @ en grupos
+  mn_avisar: "그룹 알림이 꺼져 있어도 나를 멘션하면 알림 받기",
+  mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",
   bus_msgs: "메시지",
   bus_mas: "더 있어요. 조금 더 입력해 찾아보세요.",
   // D-12

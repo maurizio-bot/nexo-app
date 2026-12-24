@@ -23,7 +23,7 @@ import { hasListWallpaper, hasChatWallpaper, setListWallpaper, clearListWallpape
 import { mirrorPeerPref, setMirrorPeerPref } from './calls_ui.js';
 import { readReceiptsOn, setReadReceiptsOn } from './chat_state.js'; import { presenciaOn, setPresencia } from './presencia_viva.js'; // D-10
 import { tecladoAjusteHtml, tecladoAjuste } from './teclado_privado.js'; // D-3
-import { t, getLang, setLang, LANGS, langName } from './i18n.js';
+import { t, getLang, setLang, LANGS, langName } from './i18n.js'; import { NOTAS_ICONO, notasNombre, abrirNotas } from './notas.js'; // D-2
 function _photoQ() { try { var m = localStorage.getItem('nexo_photo_quality'); return m === 'alta' || m === 'ahorro' ? m : 'auto'; } catch (e) { return 'auto'; } } // G1: igual que camera.js photoQualityMode
 import { attachNexoUnlockGesture } from './nexo_game.js';
 import { perfSectionHtml, renderPerfSection } from './perf.js';
@@ -82,6 +82,7 @@ function _openProfileSheet() {
     // Ronda 2807: el resto (seguridad, avisos, llamadas, internet, diagnóstico, cuenta) se abre en Ajustes. 3218 (dueño 17-11: «separar
     // ajustes de perfil»): Ajustes ya se abre DIRECTO con la ruedita de la cabecera; aquí queda solo como atajo discreto (una fila como
     // las de la lista de Ajustes, no el botón de degradado: lo principal de Perfil es tu identidad). Abierto desde aquí, su «atrás» vuelve aquí.
+    '<button id="nexo-open-notas" class="nx-set-row" style="margin-top:4px;"><span class="nx-set-ico">' + NOTAS_ICONO + '</span><span class="nx-set-txt"><span class="nx-set-t">' + notasNombre() + '</span><span class="nx-set-d">' + t('notas_d', 'Guarda aquí ideas, listas, fotos o archivos. No se mandan a nadie.') + '</span></span><svg class="nx-set-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' + // D-2
     '<button id="nexo-open-settings" class="nx-set-row" style="margin-top:4px;"><span class="nx-set-ico">' + _GEAR_SVG + '</span>' +
     '<span class="nx-set-txt"><span class="nx-set-t">' + t('settings_title', 'Ajustes') + '</span><span class="nx-set-d">' + t('prof_settings_sub', 'Seguridad, avisos, llamadas, internet, diagnóstico y tu cuenta (Fénix, cambiar de teléfono).') + '</span></span>' +
     '<svg class="nx-set-go" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>' +
@@ -159,6 +160,7 @@ function _openProfileSheet() {
   };
   clr.onclick = function() { clearMyAvatar(); paintMine(); };
   sheet.querySelector('#nexo-profile-close').onclick = function() { sheet.remove(); };
+  sheet.querySelector('#nexo-open-notas').onclick = function() { sheet.remove(); abrirNotas(); }; // D-2
   sheet.querySelector('#nexo-open-settings').onclick = function() { _openSettings(true); }; // 3218: atajo; su «atrás» vuelve a Perfil
   // Juego secreto (pedido del dueño): dibujar la «N» de NEXO en el espacio negro de abajo abre el mini-arcade oculto.
   var gz = sheet.querySelector('#nexo-gesture-zone');

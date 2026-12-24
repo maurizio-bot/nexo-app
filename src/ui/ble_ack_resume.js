@@ -314,6 +314,7 @@ export const ackResume = {
   // Solicitudes, sin ✓✓ hasta aceptarlo.
   // Con la lista de grupos sin leer, lo de un grupo (y un aviso) espera a leerla. → promesa de true si entró
   _deNoContacto(from, text, dm, key, name, id, go, nf) {
+    if (this.ble && _normId(from) === _normId(this.ble.localNexoId)) { console.warn('[E2E] Texto o archivo que dice ser mío: descartado'); return Promise.resolve(true); } // D-2 // i18n-ok: registro
     var self = this, bi = this.ble, nx = _normId(from), gs = bi && bi.groups, entra = function() { go(); return true; };
     if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) return Promise.resolve(entra());
     if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) return Promise.resolve(entra());

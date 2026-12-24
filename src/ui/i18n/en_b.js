@@ -870,6 +870,9 @@ export default {
   evid_exported: "Saved in Downloads/Nexbeat.",
   evid_cmp: "It should match the one shown in the app.",
   evid_lost: "A message arrived that couldn’t be saved.",
+  notas_t: "Notes to self", // D-2: notas para ti
+  notas_s: "Only you can see them",
+  notas_d: "Save ideas, lists, photos or files here. They aren't sent to anyone.",
   wt_yo_t: "Your Wi-Fi is off",
   wt_yo_s: "Turn it on and files will go faster. No internet needed.",
   wt_espera: "The file waits and is sent by itself once Wi-Fi is on. No internet needed.",
@@ -898,6 +901,9 @@ export default {
   viva_ultima: "last seen: {t}",
   viva_ajuste: "Typing, online and last seen",
   viva_ajuste_sub: "If you turn it off, your contacts can't see when you type or when you're here, and you can't see theirs. Only in one-to-one chats.",
+  mn_lista: "Mention someone", // D-1: menciones con @ en grupos
+  mn_avisar: "Notify me if I'm mentioned, even if the group is muted",
+  mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",
   bus_msgs: "Messages",
   bus_mas: "There are more. Type a bit more to find it.",
   // D-12

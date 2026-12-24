@@ -44,4 +44,19 @@ class AvisoDescifraTest {
         assertNull(AvisoDescifra.visible("""{"type":"nexo_grp","g":"gr1","c":"hola"}""")); assertNull(AvisoDescifra.visible("  ")); assertNull(AvisoDescifra.visible("""{"type":"nexo_txt","t":5}"""))
         assertEquals("{hola}", AvisoDescifra.visible("{hola}"))
     }
+    /** D-1: en un grupo silenciado, solo el texto que me menciona (y con las mismas comprobaciones que cualquier otro del grupo). */
+    @Test fun `D8 mencion - solo el texto que me menciona a mi`() {
+        val g = "graaaaaaa1"; val yo = "nxbbbbbbbb"; val el = "nxaaaaaaaa"
+        val grupos = """{"groups":{"$g":{"members":["$yo","$el"]}}}"""
+        fun sobre(t: String, mn: String?) = JSONObject().put("type", "nexo_grp").put("g", g).put("c", if (mn == null) t else """{"type":"nexo_txt","t":"$t","mn":$mn}""").toString()
+        fun lee(t: String, mn: String?, de: String = el) = AvisoDescifra.deGrupo(sobre(t, mn), g, de, grupos, yo)
+        assertEquals("oye @Beto ven", lee("oye @Beto ven", """[["$yo","Beto"]]"""))
+        assertEquals("oye @Beto ven", lee("oye @Beto ven", """[["nxcccccccc","Caro"],["${yo.uppercase()}","Beto"]]"""))
+        assertNull(lee("oye @Beto ven", null), "sin marca")
+        assertNull(lee("oye @Caro ven", """[["nxcccccccc","Caro"]]"""), "a otro")
+        assertNull(lee("ya no está", """[["$yo","Beto"]]"""), "el nombre ya no está en el texto (editado)")
+        assertNull(lee("oye @Beto ven", """[["$yo","Beto"]]""", "nxdddddddd"), "de quien no es miembro")
+        for (roto in listOf("5", "{}", "[5]", "[[]]", """[["$yo"]]""", """[["$yo",""]]""")) assertNull(lee("oye @Beto ven", roto), roto)
+        assertEquals("oye @Beto ven", AvisoDescifra.deGrupo(sobre("oye @Beto ven", null), g, el, grupos), "sin pedir mención, como siempre")
+    }
 }

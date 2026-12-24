@@ -66,7 +66,7 @@ export function _contactName(nx) {
 
 export function _peerUnderstands(cid) {
   var c = (vaultLoadContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(cid); });
-  return !!(c && c.fx);
+  return !!(c && c.fx) || (!!_myNexoId() && _normId(cid) === _myNexoId()); // D-2: mis notas las entiende este teléfono
 }
 
 // Recortar texto sin partir un emoji ni otro carácter de dos unidades (quedaría "�")

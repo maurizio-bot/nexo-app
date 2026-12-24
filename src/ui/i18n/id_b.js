@@ -871,6 +871,9 @@ export default {
   evid_exported: "Disimpan di Download/Nexbeat.",
   evid_cmp: "Harus sama dengan yang terlihat di aplikasi.",
   evid_lost: "Ada pesan masuk yang tidak dapat disimpan.",
+  notas_t: "Catatan untuk Anda", // D-2: notas para ti
+  notas_s: "Hanya Anda yang melihatnya",
+  notas_d: "Simpan ide, daftar, foto, atau file di sini. Tidak dikirim ke siapa pun.",
   wt_yo_t: "Wi-Fi Anda mati",
   wt_yo_s: "Nyalakan agar file terkirim lebih cepat. Tidak perlu internet.",
   wt_espera: "File menunggu dan terkirim sendiri saat Wi-Fi menyala. Tidak perlu internet.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "terakhir dilihat: {t}",
   viva_ajuste: "Mengetik, online, dan terakhir dilihat",
   viva_ajuste_sub: "Jika dimatikan, kontak Anda tidak melihat kapan Anda mengetik atau ada di sini, dan Anda juga tidak melihat milik mereka. Hanya di chat berdua.",
+  mn_lista: "Sebut seseorang", // D-1: menciones con @ en grupos
+  mn_avisar: "Beri tahu saya jika disebut, meski grup dibisukan",
+  mute_note_grp: "Tidak akan berbunyi atau memberi tahu pesannya, kecuali jika Anda disebut. Panggilan tetap berdering.",
   bus_msgs: "Pesan",
   bus_mas: "Masih ada lagi. Ketik sedikit lagi untuk menemukannya.",
   // D-12

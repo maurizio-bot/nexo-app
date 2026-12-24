@@ -871,6 +871,9 @@ export default {
   evid_exported: "Đã lưu trong Tải xuống/Nexbeat.",
   evid_cmp: "Phải giống với khóa hiển thị trong ứng dụng.",
   evid_lost: "Có một tin nhắn đến nhưng không lưu được.",
+  notas_t: "Ghi chú cho bạn", // D-2: notas para ti
+  notas_s: "Chỉ bạn thấy",
+  notas_d: "Lưu ý tưởng, danh sách, ảnh hoặc tệp ở đây. Không gửi cho ai cả.",
   wt_yo_t: "Wi-Fi của bạn đang tắt",
   wt_yo_s: "Bật lên để gửi tệp nhanh hơn. Không cần internet.",
   wt_espera: "Tệp đang chờ và sẽ tự gửi khi Wi-Fi bật. Không cần internet.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "lần cuối: {t}",
   viva_ajuste: "Đang nhập, trực tuyến và lần cuối",
   viva_ajuste_sub: "Nếu tắt, liên hệ sẽ không thấy khi bạn đang nhập hay đang ở đây, và bạn cũng không thấy của họ. Chỉ trong trò chuyện hai người.",
+  mn_lista: "Nhắc đến ai đó", // D-1: menciones con @ en grupos
+  mn_avisar: "Báo cho tôi khi được nhắc đến, kể cả khi nhóm đang tắt tiếng",
+  mute_note_grp: "Sẽ không đổ chuông hay báo tin nhắn, trừ khi bạn được nhắc đến. Cuộc gọi vẫn đổ chuông.",
   bus_msgs: "Tin nhắn",
   bus_mas: "Còn nữa. Hãy gõ thêm để tìm.",
   // D-12

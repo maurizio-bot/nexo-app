@@ -871,6 +871,9 @@ export default {
   evid_exported: "已保存到 下载/Nexbeat。",
   evid_cmp: "应与应用中显示的一致。",
   evid_lost: "收到一条无法保存的消息。",
+  notas_t: "给自己的笔记", // D-2: notas para ti
+  notas_s: "只有你能看到",
+  notas_d: "在这里保存想法、清单、照片或文件。不会发送给任何人。",
   wt_yo_t: "你的 Wi-Fi 已关闭",
   wt_yo_s: "打开后文件发送更快，无需互联网。",
   wt_espera: "文件正在等待，Wi-Fi 打开后会自动发送，无需互联网。",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "上次在线：{t}",
   viva_ajuste: "正在输入、在线和上次在线",
   viva_ajuste_sub: "关闭后，联系人看不到你何时在输入、何时在线，你也看不到他们的。仅限双人聊天。",
+  mn_lista: "提及某人", // D-1: menciones con @ en grupos
+  mn_avisar: "即使群聊已静音，有人提及我时也通知我",
+  mute_note_grp: "除非有人提及你，否则消息不会响铃或通知。来电仍会响铃。",
   bus_msgs: "消息",
   bus_mas: "还有更多。再多输入一点来查找。",
   // D-12

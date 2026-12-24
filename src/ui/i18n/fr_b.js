@@ -871,6 +871,9 @@ export default {
   evid_exported: "Enregistré dans Téléchargements/Nexbeat.",
   evid_cmp: "Elle doit être identique à celle affichée dans l’application.",
   evid_lost: "Un message est arrivé mais n’a pas pu être conservé.",
+  notas_t: "Notes pour toi", // D-2: notas para ti
+  notas_s: "Toi seul les vois",
+  notas_d: "Garde ici tes idées, listes, photos ou fichiers. Rien n'est envoyé à personne.",
   wt_yo_t: "Votre Wi-Fi est désactivé",
   wt_yo_s: "Activez-le et les fichiers partiront plus vite. Pas besoin d'internet.",
   wt_espera: "Le fichier attend et part tout seul dès que le Wi-Fi est activé. Pas besoin d'internet.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "vu : {t}",
   viva_ajuste: "En train d'écrire, en ligne et dernière visite",
   viva_ajuste_sub: "Si vous le désactivez, vos contacts ne voient plus quand vous écrivez ni quand vous êtes là, et vous ne voyez plus les leurs. Seulement dans les discussions à deux.",
+  mn_lista: "Mentionner quelqu'un", // D-1: menciones con @ en grupos
+  mn_avisar: "M'avertir si on me mentionne, même si le groupe est en sourdine",
+  mute_note_grp: "Ses messages ne sonneront pas et ne vous avertiront pas, sauf si on vous mentionne. Les appels sonnent quand même.",
   bus_msgs: "Messages",
   bus_mas: "Il y en a d'autres. Écrivez-en un peu plus pour trouver.",
   // D-12

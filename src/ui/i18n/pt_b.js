@@ -871,6 +871,9 @@ export default {
   evid_exported: "Salvo em Downloads/Nexbeat.",
   evid_cmp: "Deve ser a mesma que aparece no app.",
   evid_lost: "Chegou uma mensagem que não foi possível guardar.",
+  notas_t: "Notas para você", // D-2: notas para ti
+  notas_s: "Só você vê",
+  notas_d: "Guarde aqui ideias, listas, fotos ou arquivos. Não são enviados a ninguém.",
   wt_yo_t: "Seu Wi-Fi está desligado",
   wt_yo_s: "Ligue-o e os arquivos sairão mais rápido. Não precisa de internet.",
   wt_espera: "O arquivo espera e sai sozinho quando o Wi-Fi ligar. Não precisa de internet.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "visto por último: {t}",
   viva_ajuste: "Digitando, on-line e visto por último",
   viva_ajuste_sub: "Se você desligar, seus contatos não veem quando você digita nem quando está aqui, e você também não vê o deles. Só nas conversas a dois.",
+  mn_lista: "Mencionar alguém", // D-1: menciones con @ en grupos
+  mn_avisar: "Avisar se me mencionarem, mesmo com o grupo silenciado",
+  mute_note_grp: "Não vai tocar nem avisar das mensagens, exceto se mencionarem você. As chamadas tocam.",
   bus_msgs: "Mensagens",
   bus_mas: "Há mais. Escreva um pouco mais para encontrar.",
   // D-12

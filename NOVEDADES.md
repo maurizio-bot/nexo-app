@@ -37,6 +37,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK con D-1 y D-2 (junta-s11, rev/f2452f7; 24-12-2026; falta su número)
+- En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).
+- Notas para ti, en tu Perfil: un chat contigo para guardar ideas, listas, fotos o archivos. No se mandan a nadie.
+
 ### APK 3815 (D-12 y D-3, rev/cc756ed; 24-12-2026)
 - Teclado privado: le pide a tu teclado que no aprenda de lo que escribes (Ajustes → Privacidad).
 - Si te equivocaste al poner tu nombre, puedes corregirlo una vez en los primeros 7 días.

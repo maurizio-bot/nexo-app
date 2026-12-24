@@ -871,6 +871,9 @@ export default {
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   evid_lost: "Kaydedilemeyen bir mesaj geldi.",
+  notas_t: "Kendine notlar", // D-2: notas para ti
+  notas_s: "Yalnızca sen görürsün",
+  notas_d: "Fikirleri, listeleri, fotoğrafları veya dosyaları burada sakla. Kimseye gönderilmez.",
   wt_yo_t: "Wi-Fi'ınız kapalı",
   wt_yo_s: "Açın, dosyalar daha hızlı gitsin. İnternet gerekmez.",
   wt_espera: "Dosya bekliyor; Wi-Fi açılınca kendiliğinden gönderilir. İnternet gerekmez.",
@@ -899,6 +902,9 @@ export default {
   viva_ultima: "son görülme: {t}",
   viva_ajuste: "Yazıyor, çevrimiçi ve son görülme",
   viva_ajuste_sub: "Kapatırsanız kişileriniz ne zaman yazdığınızı ve burada olduğunuzu görmez, siz de onlarınkini görmezsiniz. Yalnızca ikili sohbetlerde.",
+  mn_lista: "Birinden bahset", // D-1: menciones con @ en grupos
+  mn_avisar: "Grup sessizde olsa bile benden bahsedilirse bildir",
+  mute_note_grp: "Senden bahsedilmedikçe mesajları ses çıkarmaz ve bildirilmez. Aramalar çalar.",
   bus_msgs: "Mesajlar",
   bus_mas: "Daha fazlası var. Bulmak için biraz daha yaz.",
   // D-12
