@@ -375,9 +375,10 @@ export class BleAckSystem {
   }
   // F-90: ¿es para alguien a quien bloqueé? (lo suyo espera ⏳ a que lo desbloquee; lo de un grupo sale)
   _bloqueado(deviceId, nx, id) { return !puedeSalir(_nxOf(nx) || _normId(this._resolveNexoId(deviceId)), id); }
+  _archivoMudo(deviceId, fileId, meta) { return !(meta && (meta.fwd || /^(fenix|gavbig)$/.test(meta.type || ''))) && this._bloqueado(deviceId, meta && (meta.dst || meta.to), fileId); }
   sendFile(deviceId, fileId, base64Data, meta) {
     var self = this;
-    if (!(meta && (meta.fwd || /^(fenix|gavbig)$/.test(meta.type || ''))) && this._bloqueado(deviceId, meta && (meta.dst || meta.to), fileId)) return sinSalida();
+    if (this._archivoMudo(deviceId, fileId, meta)) return sinSalida();
     var running = self.outgoingStreams.get(fileId);
     if (running && !running.aborted && running._promise) return running._promise;
     // 3007: hay un envío GRANDE guardado a medias para este archivo y el camino para archivos grandes es internet → se sigue con

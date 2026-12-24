@@ -80,6 +80,8 @@ export function colaDeBloqueado(ble, nexoId) {
       suyos.forEach(function(it) { if (typeof it.reject === 'function') try { it.reject(err()); } catch (e) {} });
     });
     ids.forEach(function(id) { if (cortaEnvio(ble.ackSystem, id, err())) setTimeout(function() { _vaultUpdateMessageStatus(nx, id, 'pending', { bajar: true }); }, 500); });
+    // el original de un vídeo sale detrás de su previa, con ella ya entregada (su aviso de corte lo deja pendiente: video_send)
+    (msgs || []).forEach(function(m) { var id = (m.msgId || m.messageId || m.id) + '_hd'; if (m._own && m.hdRef && m.hdStatus !== 'sent' && !puedeSalir(nx, id)) { ids.add(id); cortaEnvio(ble.ackSystem, id, err()); } });
     if (rel && Array.isArray(rel.queue)) rel.queue.filter(function(q) { return q.dst === nx && !q.prev && ids.has(q.id); }).forEach(function(q) { rel._remove(q); });
   }).catch(function(e) { console.warn('[BLOQUEO] Cola: ' + ((e && e.message) || e)); }); // i18n-ok: registro
 }
@@ -89,6 +91,7 @@ export function colaDeDesbloqueado(ble, nexoId) {
   if (ble._resendBackoff) ble._resendBackoff.delete(nx);
   if (typeof ble._outboxNote === 'function') ble._outboxNote(nx);
   if (typeof ble._avisar === 'function') ble._avisar(nx, 'desbloqueado', 500);
+  try { window.dispatchEvent(new CustomEvent('nexo:hd:reanuda', { detail: { nexoId: nx } })); } catch (e) {} // los vídeos en alta calidad que esperaban
 }
 
 // ---------- memoria de las preguntas «quién eres» ----------
