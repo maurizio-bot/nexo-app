@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Tes messages, à ta façon",
   welcome_sm_tag: "Des gestes rapides pour garder le rythme.",
   welcome_sm_t1: "<b>Glisse</b> un message pour y répondre. <b>Deux touches</b> lui mettent un ❤️.",
-  welcome_sm_t2: "<b>Maintiens-le</b> : réagir, modifier (15 min), transférer, en sélectionner plusieurs, mettre en favori, épingler ou supprimer.",
+  welcome_sm_t2: "<b>Maintiens-le</b> : réagir, modifier (24 h), transférer, en sélectionner plusieurs, mettre en favori, épingler ou supprimer.",
   welcome_sm_t3: "En vérifiant une photo ou une vidéo, l'œil <b>« 1 »</b> l'envoie pour être vue <b>une seule fois</b>.",
   welcome_sm_t4: "Touche sa photo en haut : rechercher, favoris, <b>messages éphémères</b> et sourdine.",
   welcome_sg_title: "Groupes",

@@ -274,7 +274,7 @@ function _slides() {
       title: t('welcome_sm_title', 'Tus mensajes, a tu manera'),
       tag: t('welcome_sm_tag', 'Gestos rápidos para no perder el ritmo.'),
       tips: [['👉', t('welcome_sm_t1', '<b>Desliza</b> un mensaje para responderlo. <b>Dos toques</b> le ponen ❤️.')],
-        ['✋', t('welcome_sm_t2', '<b>Mantenlo presionado</b>: reaccionar, editar (15 min), reenviar, seleccionar varios, destacar, fijar o borrar.')],
+        ['✋', t('welcome_sm_t2', '<b>Mantenlo presionado</b>: reaccionar, editar (24 h), reenviar, seleccionar varios, destacar, fijar o borrar.')],
         ['1️⃣', t('welcome_sm_t3', 'Al revisar una foto o vídeo, el ojo <b>«1»</b> la manda para verse <b>una sola vez</b>.')],
         ['⏳', t('welcome_sm_t4', 'Toca su foto arriba: buscar, destacados, <b>mensajes temporales</b> y silenciar.')]] },
     { c: ['#22c55e', '#06b6d4'], sc: 'group', k: t('welcome_k3', 'Trucos'),

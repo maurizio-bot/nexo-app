@@ -96,7 +96,7 @@ export default {
   chat_error: "错误",
   chat_edited: "已编辑",
   chat_edit_late_a: "无法再编辑：已超过 ",
-  chat_edit_late_b: " 分钟",
+  chat_edit_late_b: " 小时",
   chat_star: "⭐  收藏", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  取消收藏",
   chat_pin: "📌  置顶",

@@ -96,7 +96,7 @@ export default {
   chat_error: "Помилка",
   chat_edited: "Змінено",
   chat_edit_late_a: "Редагувати вже не можна: минуло понад ",
-  chat_edit_late_b: " хв",
+  chat_edit_late_b: " год",
   chat_star: "⭐  Позначити", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Зняти позначку",
   chat_pin: "📌  Закріпити",

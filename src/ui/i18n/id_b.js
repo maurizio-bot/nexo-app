@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Pesan Anda, gaya Anda",
   welcome_sm_tag: "Gerakan cepat agar tetap lancar.",
   welcome_sm_t1: "<b>Geser</b> pesan untuk membalas. <b>Ketuk dua kali</b> untuk memberi ❤️.",
-  welcome_sm_t2: "<b>Tekan lama</b>: beri reaksi, edit (15 mnt), teruskan, pilih beberapa, bintangi, sematkan, atau hapus.",
+  welcome_sm_t2: "<b>Tekan lama</b>: beri reaksi, edit (24 jam), teruskan, pilih beberapa, bintangi, sematkan, atau hapus.",
   welcome_sm_t3: "Saat meninjau foto atau video, ikon mata <b>«1»</b> mengirimnya agar dilihat <b>sekali saja</b>.",
   welcome_sm_t4: "Ketuk fotonya di atas: cari, berbintang, <b>pesan sementara</b>, dan bisukan.",
   welcome_sg_title: "Grup",

@@ -14,10 +14,10 @@
 //      el grupo, una edición FALSA de otro miembro que también esperaba no se aplica (gana la del autor);
 //  E5  dos ediciones seguidas: gana la última; la más vieja que llega después (desordenada) o repetida no la pisa;
 //  E6  en el grupo, una edición de otro miembro (o de alguien de fuera) del mensaje de A se ignora (suplantación);
-//  E7  sin «Editar» en el menú: mensaje de más de 15 min, archivo, foto, sticker, reenviado, «ver una vez», eliminado para todos o
-//      recibido; con «Editar» uno de 14 min y una respuesta (que al editarse conserva su cita); si al enviar ya pasaron los 15 min (+2 de margen
+//  E7  (D-4, dueño 22-12: 24 h, antes 15 min) sin «Editar» en el menú: mensaje de más de 24 h, archivo, foto, sticker, reenviado, «ver una vez», eliminado para todos o
+//      recibido; con «Editar» uno de 23 h (y a B le llega la edición) y una respuesta (que al editarse conserva su cita); si al enviar ya pasaron las 24 h (+2 min de margen
 //      para escribir), avisa y el texto se queda en la caja, sin mandar nada;
-//  E8  los textos («Editar», «Editando mensaje», «Editado» y el aviso de los 15 min) en los 5 idiomas y sin voseo;
+//  E8  los textos («Editar», «Editando mensaje», «Editado» y el aviso de las 24 h) en los 5 idiomas y sin voseo;
 //  E9  tras reiniciar B sigue editado (bóveda) y con «Editado»;
 //  E11 (28-11) eliminar para todos en un GRUPO: A lo tiene en el menú de su mensaje (B no en el de A); a B y C les queda eliminado;
 //      un «eliminar» de otro miembro o de fuera se ignora (suplantación);
@@ -240,8 +240,9 @@ const editsIn = (name) => logs.filter((l) => l.indexOf('[' + name + '] PRUEBA ll
   // ---------- E7: cuándo NO sale «Editar» ----------
   const now = Date.now(), mk = (k, o) => Object.assign({ msgId: 'msg7' + k + now, messageId: 'msg7' + k + now, contactNexoId: idB, _own: true, status: 'delivered', timestamp: now - 1000, seq: 0 }, o);
   const inj7 = {
-    viejo: mk('viejo', { content: '[E7] de hace 16 min', timestamp: now - 16 * 60000 }),
-    reciente: mk('reciente', { content: '[E7] de hace 14 min', timestamp: now - 14 * 60000 }),
+    viejo: mk('viejo', { content: '[E7] de hace 25 h', timestamp: now - 25 * 3600000 }),
+    reciente: mk('reciente', { content: '[E7] de hace 23 h', timestamp: now - 23 * 3600000 }),
+    de23h: mk('de23h', { content: '[E7] otro de hace 23 h', timestamp: now - 23 * 3600000 - 1000 }),
     sticker: mk('sticker', { content: JSON.stringify({ type: 'nexo_sticker', s: 'zz_prueba' }) }),
     reenviado: mk('reenviado', { content: JSON.stringify({ type: 'nexo_txt', t: '[E7] reenviado', fw: 1 }) }),
     foto: mk('foto', { content: '', attachmentType: 'image', attachmentPayload: Buffer.alloc(300, 7).toString('base64'), attachmentMeta: { format: 'jpeg' } }),
@@ -250,6 +251,7 @@ const editsIn = (name) => logs.filter((l) => l.indexOf('[' + name + '] PRUEBA ll
     respuesta: mk('respuesta', { content: JSON.stringify({ type: 'nexo_txt', t: '[E7] respuesta', rp: { id: e1.msgId, a: idB, s: 'hola', k: 'text' } }) }),
   };
   for (const k of Object.keys(inj7)) await A.win.vaultAppendMessage(idB, inj7[k]);
+  await B.win.vaultAppendMessage(idA, Object.assign({}, inj7.de23h, { contactNexoId: idA, senderNexoId: idA, _own: false, status: 'received' }));
   // uno eliminado para todos de verdad (desde su menú)
   typeSend(A, '[E7] para eliminar');
   const del7 = await ownWith(A, idB, /\[E7\] para eliminar/);
@@ -271,21 +273,24 @@ const editsIn = (name) => logs.filter((l) => l.indexOf('[' + name + '] PRUEBA ll
   let rpo = null; try { rpo = JSON.parse(rp7.content); } catch (e) {}
   r.E7_respuesta_conserva_cita = !!(rpo && rpo.type === 'nexo_txt' && rpo.t === '[E7] respuesta corregida' && rpo.rp && rpo.rp.id === e1.msgId && rp7.edited);
   r.E7_respuesta_globo = !!($(A, '.message[data-msg-id="' + inj7.respuesta.msgId + '"] .msg-quote') && /respuesta corregida/.test(bubbleText(A, inj7.respuesta.msgId) || ''));
-  // tarde: se abre la edición del de 14 min y se envía cuando ya pasaron más de 15 + 2 (el reloj de A se adelanta 4 min)
+  // D-4: la edición de uno de hace 23 h le llega a B y la aplica
+  await edit(A, inj7.de23h.msgId, '[E7] corregido a las 23 h');
+  r.E7_23h_en_B_s = await waitFor(async () => { const m = await byId(B, idA, inj7.de23h.msgId); return !!(m && m.edited && m.content === '[E7] corregido a las 23 h'); }, 15000);
+  // tarde: se abre la edición del de 23 h y se envía cuando ya pasaron más de 24 h + 2 min (el reloj de A se adelanta 63 min)
   const hid7 = (await hiddenEdits(A, idB)).length;
   await bubbleMenu(A, inj7.reciente.msgId); click(A.win, $(A, '#nexo-msg-menu .mm-edit')); await sleep(300);
   const realNow = A.win.Date.now;
-  A.win.Date.now = () => realNow.call(A.win.Date) + 4 * 60000;
+  A.win.Date.now = () => realNow.call(A.win.Date) + 63 * 60000;
   typeIn(A, '[E7] tarde'); click(A.win, A.win.document.getElementById('send-btn')); await sleep(400);
   A.win.Date.now = realNow;
   r.E7_tarde_aviso = (($(A, '#perm-error-toast') || {}).textContent) || '';
   r.E7_tarde_caja = A.win.document.getElementById('message-input').value;
   r.E7_tarde_sin_barra = !$(A, '#edit-bar');
   await sleep(800);
-  r.E7_tarde_no_manda = (await hiddenEdits(A, idB)).length === hid7 && ((await byId(A, idB, inj7.reciente.msgId)) || {}).content === '[E7] de hace 14 min';
+  r.E7_tarde_no_manda = (await hiddenEdits(A, idB)).length === hid7 && ((await byId(A, idB, inj7.reciente.msgId)) || {}).content === '[E7] de hace 23 h';
   typeIn(A, '');
-  r.E7_ok = Object.keys(r.E7).every((k) => r.E7[k] === (k === 'reciente' || k === 'respuesta')) && r.E7_respuesta_conserva_cita && r.E7_respuesta_globo &&
-    r.E7_tarde_aviso === 'Ya no se puede editar: pasaron más de 15 minutos' && r.E7_tarde_caja === '[E7] tarde' && r.E7_tarde_sin_barra && r.E7_tarde_no_manda;
+  r.E7_ok = Object.keys(r.E7).every((k) => r.E7[k] === (k === 'reciente' || k === 'de23h' || k === 'respuesta')) && r.E7_23h_en_B_s !== null && r.E7_respuesta_conserva_cita && r.E7_respuesta_globo &&
+    r.E7_tarde_aviso === 'Ya no se puede editar: pasaron más de 24 horas' && r.E7_tarde_caja === '[E7] tarde' && r.E7_tarde_sin_barra && r.E7_tarde_no_manda;
 
   // ---------- E8: 5 idiomas sin voseo ----------
   r.E8 = {};
@@ -301,7 +306,7 @@ const editsIn = (name) => logs.filter((l) => l.indexOf('[' + name + '] PRUEBA ll
     click(A.win, $(A, '#edit-bar .edit-cancel')); await sleep(150);
     await closeChat(A); await openChat(A, idB); await sleep(400);
     const mark = bubbleMark(A, e1.msgId);
-    const late = String(T.chat_edit_late_a || '') + '15' + String(T.chat_edit_late_b || '');
+    const late = String(T.chat_edit_late_a || '') + '24' + String(T.chat_edit_late_b || '');
     const strip = (s) => String(s || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
     const ok = !!lab && lab === strip(T.chat_edit) && !!T.chat_editing_msg && bar === T.chat_editing_msg && !!T.chat_edited && mark === T.chat_edited && !!T.chat_edit_late_a && !!T.chat_edit_late_b &&
       !VOSEO.test([lab, bar, mark, late].join(' '));

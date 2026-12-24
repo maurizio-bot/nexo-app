@@ -96,7 +96,7 @@ export default {
   chat_error: "Error",
   chat_edited: "Edited",
   chat_edit_late_a: "Can't edit anymore: more than ",
-  chat_edit_late_b: " minutes have passed",
+  chat_edit_late_b: " hours have passed",
   chat_star: "⭐  Star", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Unstar",
   chat_pin: "📌  Pin",

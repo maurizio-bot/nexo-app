@@ -96,7 +96,7 @@ export default {
   chat_error: "Fehler",
   chat_edited: "Bearbeitet",
   chat_edit_late_a: "Bearbeiten nicht mehr möglich: Es sind mehr als ",
-  chat_edit_late_b: " Minuten vergangen",
+  chat_edit_late_b: " Stunden vergangen",
   chat_star: "⭐  Markieren", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Markierung entfernen",
   chat_pin: "📌  Anheften",

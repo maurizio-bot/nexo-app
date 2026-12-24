@@ -96,7 +96,7 @@ export default {
   chat_error: "Error",
   chat_edited: "Diedit",
   chat_edit_late_a: "Tidak bisa diedit lagi: sudah lewat ",
-  chat_edit_late_b: " menit",
+  chat_edit_late_b: " jam",
   chat_star: "⭐  Bintangi", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Hapus bintang",
   chat_pin: "📌  Sematkan",

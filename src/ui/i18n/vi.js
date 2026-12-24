@@ -96,7 +96,7 @@ export default {
   chat_error: "Lỗi",
   chat_edited: "Đã sửa",
   chat_edit_late_a: "Không thể sửa nữa: đã quá ",
-  chat_edit_late_b: " phút",
+  chat_edit_late_b: " giờ",
   chat_star: "⭐  Gắn sao", // 3219: destacados, fijados y silenciar
   chat_unstar: "⭐  Bỏ gắn sao",
   chat_pin: "📌  Ghim",

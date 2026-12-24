@@ -278,7 +278,7 @@ export default {
   welcome_sm_title: "Deine Nachrichten, wie du willst",
   welcome_sm_tag: "Schnelle Gesten fürs richtige Tempo.",
   welcome_sm_t1: "<b>Wische</b> eine Nachricht zum Antworten. <b>Doppeltippen</b> für ein ❤️.",
-  welcome_sm_t2: "<b>Gedrückt halten</b>: reagieren, bearbeiten (15 Min.), weiterleiten, mehrere auswählen, markieren, anheften oder löschen.",
+  welcome_sm_t2: "<b>Gedrückt halten</b>: reagieren, bearbeiten (24 Std.), weiterleiten, mehrere auswählen, markieren, anheften oder löschen.",
   welcome_sm_t3: "Beim Prüfen eines Fotos oder Videos sendet das Auge mit der <b>«1»</b> es zum <b>einmaligen</b> Ansehen.",
   welcome_sm_t4: "Tippe oben auf das Foto: Suche, Markierte, <b>selbstlöschende Nachrichten</b> und Stummschalten.",
   welcome_sg_title: "Gruppen",
