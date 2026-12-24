@@ -92,17 +92,20 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   radio.block(nA, nC); radio.block(nS, nC);
   [S, C].forEach((p) => p.win.bleInterface.net.tick());
   const netA = A.win.bleInterface.net;
+  // F-124: por el enlace de un desconocido nadie dice su NEXO ID: el puente se reconoce por su enlace, y su NEXO ID no aparece
+  const _m = (x) => String(x || '').toLowerCase().replace(/[:-]/g, '');
+  const puenteDe = (n) => !!netA.gw && Array.from(netA.gw.bridges.values()).some((b) => _m(b.dev) === _m(n.mac || n.address));
   r.s_y_c_con_internet = await waitFor(() => C.win.bleInterface.net.online() && S.win.bleInterface.net.online(), 30000) !== null;
   // Sin nada pendiente, A NO sale a buscar desconocidos cada 30 s (radio en un apagón general: solo cada 10 min)
   const sIn0 = nS.stats.connectsIn || 0;
   await sleep(45000);
-  r.sin_pendiente_no_busca = (nS.stats.connectsIn || 0) - sIn0 === 0 && !netA.gw.bridges.has(idS);
+  r.sin_pendiente_no_busca = (nS.stats.connectsIn || 0) - sIn0 === 0 && !puenteDe(nS);
   // A manda sin internet y sin contactos cerca: se conecta de paso con S, le pide internet y el texto sale por ahí
   const has = (P, other, t, own) => async () => (await P.win.vaultLoadMessages(other)).some((m) => !!m._own === !!own && String(m.content).trim() === t);
   const status = async (P, other, t) => { const m = (await P.win.vaultLoadMessages(other)).find((x) => x._own && String(x.content).trim() === t); return m ? m.status : null; };
   await openChatWith(A, 'C');
   sendText(A, 'por un desconocido');
-  r.puente_desconocido_s = await waitFor(() => netA.gw && netA.gw.bridges.has(idS) && netA.gwOnly && netA.gwOnly(), 150000);
+  r.puente_desconocido_s = await waitFor(() => puenteDe(nS) && netA.gwOnly && netA.gwOnly(), 150000);
   r.ida_llega_s = await waitFor(has(C, idA, 'por un desconocido', false), 60000);
   r.ida_doble_check_s = await waitFor(async () => ['delivered', 'read'].indexOf(await status(A, idC, 'por un desconocido')) >= 0, 40000);
   await openChatWith(C, 'A');
@@ -110,21 +113,21 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   r.vuelta_llega_s = await waitFor(has(A, idC, 'te llega', false), 60000);
   // la conexión de paso con S no se cerró por falta de uso mientras hace de puente (Jump cierra las de paso a los 60 s)
   await sleep(70000);
-  r.puente_sigue_70s = !!(netA.gw && netA.gw.bridges.has(idS));
+  r.puente_sigue_70s = puenteDe(nS);
+  r.sin_decir_quien_es = !netA.gw.bridges.has(idS);
   sendText(C, 'otra');
   r.otra_llega_s = await waitFor(has(A, idC, 'otra', false), 60000);
   // EL REGRESO (dueño 13-11): S se va; A no tiene nada pendiente; otro desconocido T con internet pasa cerca. C contesta:
   // la respuesta quedó en el buzón de A y T se la recoge (A vuelve a buscar desconocidos cada minuto tras usar un puente).
   radio.block(nA, nS); radio.unblock(nA, nT);
-  const idT = id(T);
-  r.suelta_s = await waitFor(() => !netA.gw.bridges.has(idS), 60000);
+  r.suelta_s = await waitFor(() => !puenteDe(nS), 60000);
   sendText(C, 'vuelta sin S');
-  r.puente_t_s = await waitFor(() => netA.gw.bridges.has(idT), 180000);
+  r.puente_t_s = await waitFor(() => puenteDe(nT), 180000);
   r.vuelta_sin_s_llega_s = await waitFor(has(A, idC, 'vuelta sin S', false), 60000);
   r.s_no_ve = !(await S.win.vaultLoadMessages(idA)).some((m) => ['por un desconocido', 'te llega', 'otra'].indexOf(String(m.content).trim()) >= 0);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
   const ok = r.s_no_es_contacto && r.s_y_c_con_internet && r.sin_pendiente_no_busca && r.puente_desconocido_s !== null && r.ida_llega_s !== null && r.ida_doble_check_s !== null &&
-    r.vuelta_llega_s !== null && r.puente_sigue_70s && r.otra_llega_s !== null && r.suelta_s !== null && r.puente_t_s !== null &&
+    r.vuelta_llega_s !== null && r.puente_sigue_70s && r.sin_decir_quien_es && r.otra_llega_s !== null && r.suelta_s !== null && r.puente_t_s !== null &&
     r.vuelta_sin_s_llega_s !== null && r.s_no_ve && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PUENTE2 ' + JSON.stringify(r));

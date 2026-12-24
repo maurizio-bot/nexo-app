@@ -55,10 +55,49 @@ object SobreOculto {
         while (oidas.size > 500) oidas.remove(oidas.keys.first())
         return now - t >= MISMO_MS
     }
-    fun olvida() { claves.clear(); llamadas.clear(); avisos.clear(); synchronized(this) { oidas.clear() } }
+    fun olvida() { claves.clear(); miembros = emptyMap(); leidas = false; llamadas.clear(); avisos.clear(); synchronized(this) { oidas.clear() } }
 
     /** Lo que se hace con algo sin sello: una llamada solo suena si aún puede ser de un contacto con la versión anterior y el freno deja. */
     fun sinSello(info: BgInbox.Info): BgInbox.Info =
         if (info.what != "call" || info.quiet || (MutedChats.sinSello && llamadas.pasa(info.msgId))) info
         else BgInbox.Info(info.kind, "", info.msgId, info.quiet, "text")
+
+    /** Un miembro de grupos míos que no es contacto: su clave (solo para comprobar sus sellos) y en cuáles está. Lo da la app con las de los contactos. */
+    class Miembro(val clave: ByteArray, val grupos: Set<String>)
+    @Volatile var miembros: Map<String, Miembro> = emptyMap()
+    @Volatile private var leidas = false
+    /** Las que da la app (mio = null: no cambian; aún no leyó sus grupos). */
+    @Synchronized fun pon(c: Map<String, ByteArray>, mio: Map<String, Miembro>?) { claves.putAll(c); claves.keys.retainAll(c.keys); mio?.let { miembros = it }; leidas = true }
+    /** En un proceso nuevo, las guardadas, ANTES de mirar lo primero que llega: sin ellas, lo de un contacto parecería de alguien sin clave. */
+    @Synchronized fun asegura(lee: () -> String?) {
+        if (leidas) return
+        val t = lee() // si no se puede leer ahora, lanza: se vuelve a intentar con lo siguiente
+        if (t != null) { if (claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
+        leidas = true
+    }
+    private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)
+
+    // Lo del grupo, con sus dos sellos (el segundo ata el grupo y la marca de llamada)
+    private fun deMiembro(info: BgInbox.Info, json: String, me: String): Boolean {
+        val m = miembros[info.from] ?: return false
+        if (!(if (info.group.isEmpty()) GCALL.matches(info.msgId) else info.group in m.grupos)) return false
+        return try { JSONObject(json).optString("s2").isNotEmpty() && BgInbox.sealCheck(json, me) { NetBg.ackMac(m.clave, it) } == true } catch (e: Exception) { false }
+    }
+
+    /**
+     * Lo que trae el NEXO ID de alguien que no es un contacto con clave: ese ID lo puede inventar cualquiera. Lo del grupo de un miembro, con su
+     * sello, va como lo de un contacto. Lo demás (un contacto recién agregado, un miembro con la versión anterior o nadie) se guarda y se confirma
+     * igual, pero suena con el mismo freno que lo que llega sin sello, y no abre un aviso por cada ID (Info.dudoso).
+     */
+    fun sinClave(info: BgInbox.Info, json: String, me: String): BgInbox.Info {
+        if (deMiembro(info, json, me)) return info
+        val llama = info.call || info.what == "call"
+        // Una llamada suelta sin clave no pasa de sealCheck: que no gaste el freno
+        if (llama && me.isNotEmpty() && BgInbox.sealCheck(json, me) { null } == false) return info
+        val callada = info.quiet && info.kind == BgInbox.Kind.NOTIFY_ONLY
+        val suena = !llama || callada || llamadas.pasa(info.from + "|" + info.msgId) // (con quién: el mismo id con otro ID es otra)
+        return BgInbox.Info(info.kind, info.from, info.msgId, info.quiet, if (suena) info.what else "text", suena && info.call, info.group, info.callEnd, info.video, info.paquete, true)
+    }
+    /** El chat de su aviso: el suyo si se sabe quién es; si no, el común de lo que no se sabe de quién es. */
+    fun chat(info: BgInbox.Info, conocido: Boolean): String = if (info.from.isEmpty() || (info.dudoso && !conocido)) "nexo_jump" else info.from
 }

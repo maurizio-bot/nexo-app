@@ -3,7 +3,9 @@
 //  L3  de un contacto bloqueado no suena ni avisa nada;                    L4  lo que no dice bien quién lo manda no suena ni avisa;
 //  L5  un contacto con la versión anterior: su llamada sigue sonando; varias seguidas suenan una vez y el resto queda como aviso;
 //  L6  con todos los contactos al día, lo que llega sin decir de quién es queda como aviso, sin sonar como llamada;
-//  L7  por un teléfono de en medio (C), la llamada suena igual, con su nombre.
+//  L7  por un teléfono de en medio (C), la llamada suena igual, con su nombre;
+//  L8  quien dice ser alguien que A no conoce (cada vez otro) no suena una y otra vez ni abre un aviso por cada uno;
+//  L9  la llamada de grupo de un miembro que no es contacto suena;          L10 la de un contacto recién agregado, aún sin clave, suena.
 // Imprime CERRADADEQUIEN {json} y escribe last_logs_cerradadequien.txt. Uso: node cerradadequien.js <dir_build>
 'use strict';
 const fs = require('fs');
@@ -101,14 +103,16 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   const enlace = () => bi._resolveDeviceIdForNexoId(idA);
   const LARGO = 'texto largo '.repeat(60);
   // B manda por el camino dirigido (con destino), con las piezas de la app; quien = lo que pone de remitente (sin ponerlo, lo de la app)
-  const deVerdad = bi.sealedFrom; let n = 0, vistos = new Set(), recibe = null;
-  const oye = () => { recibe = NativePhone.prototype._closedReceive; nA._closedReceive = function (de, json) { try { const o = JSON.parse(json); if (o.i === 0) vistos.add(o.m); } catch (e) {} return recibe.call(this, de, json); }; };
+  const deVerdad = bi.sealedFrom; let n = 0, vistos = new Set(), recibe = null; const falso = new Map(); // id → el remitente que pone una app modificada
+  const oye = () => { recibe = NativePhone.prototype._closedReceive; nA._closedReceive = function (de, json) { try { const o = JSON.parse(json), id = o.msgId || o.m; if (falso.has(id)) { const f = falso.get(id); if (o.msgId) o.from = f; else o.fr = f; json = JSON.stringify(o); } if (o.i === 0 || o.msgId) vistos.add(id); } catch (e) {} return recibe.call(this, de, json); }; };
   const manda = async (llamada, x) => {
     x = x || {}; const id = llamada ? 'cs' + (Date.now().toString(16) + (n++).toString(16).padStart(2, '0')).slice(-12).padStart(12, '0') : 'msg' + Date.now() + 'dq' + (n++);
     if (llamada) (bi._callOut = bi._callOut || new B.win.Set()).add(id);
     bi.sealedFrom = 'quien' in x ? () => Promise.resolve(x.quien) : deVerdad;
     const sello = bi._selloOculto; if (x.anterior) bi._selloOculto = () => Promise.resolve('');
-    ack.sendChunkedMessage(enlace(), LARGO, { dst: idA }, id).catch(() => {});
+    if (x.falso) falso.set(id, x.falso);
+    if (x.directo) bi.sendChatMessage(idA, 'directo ' + id, id).catch(() => {});
+    else ack.sendChunkedMessage(enlace(), LARGO, { dst: idA }, id).catch(() => {});
     const llego = await waitFor(() => vistos.has(id), 20000); await sleep(1500);
     bi.sealedFrom = deVerdad; bi._selloOculto = sello;
     const l = nA.notifLog.filter((z) => z.msgId === id || z.offer === id);
@@ -136,6 +140,39 @@ const entregado = (s) => s === 'delivered' || s === 'read';
   r.L5 = [await manda(true, { anterior: true }), await manda(true, { anterior: true }), await manda(true, { anterior: true })];
   ok.L5_version_anterior_suena = r.L5[0].suena === 1; ok.L5_seguidas_una_vez = r.L5.slice(1).every((c) => c.llego && !c.suena && c.avisos === 1);
   r.L5b = await manda(true); ok.L5_la_de_un_contacto_al_dia_suena = r.L5b.suena === 1 && r.L5b.de === idB;
+
+  // (el freno ya se gastó en L5 y es el mismo para todos)
+  r.L8 = [await manda(true, { quien: 'nxaaaaaaa1' }), await manda(true, { quien: 'nxaaaaaaa2' }), await manda(true, { directo: 1, falso: 'nxaaaaaaa3' }), await manda(true, { directo: 1, falso: 'nxaaaaaaa4' })];
+  ok.L8_inventado_no_suena = r.L8.every((c) => c.llego && !c.suena);
+  r.L8b = [await manda(false, { quien: 'nxaaaaaaa5' }), await manda(false, { directo: 1, falso: 'nxaaaaaaa6' })];
+  ok.L8_un_solo_aviso = r.L8.concat(r.L8b).every((c) => c.avisos === 1 && c.de === 'nexo_jump');
+
+  // L8c: con el id de un mensaje de B, no toca el aviso de B
+  const m8 = 'msg' + Date.now() + 'rep', pone = (de) => nA._closedReceive(enlace(), JSON.stringify({ v: 1, type: 'chat', from: de, to: '', msgId: m8, payload: { text: 'E2:x' } }));
+  const antes8 = nA.ackKeys; nA._postNotif(idB, 'B', m8, 'de B', { closed: true, from: idB }); pone('nxaaaaaaa8');
+  ok.L8_no_toca_el_de_otro = !!nA.notifications.get(idB) && nA.notifications.get(idB).ids.has(m8) && antes8 === nA.ackKeys;
+
+  // L10: contacto que la parte nativa conoce sin tener aún su clave
+  const claves = nA.ackKeys; nA.ackKeys = new Map(Array.from(claves).filter(([k]) => k !== idB)); nA._frenoOculto = null; const cs0 = nA.netBg.contacts; nA.netBg.contacts = [];
+  r.L10 = [await manda(true, { directo: 1 }), await manda(true, { directo: 1 }), await manda(false, { directo: 1 })]; nA.ackKeys = claves; nA.netBg.contacts = cs0;
+  ok.L10_recien_agregado_suena = r.L10[0].suena === 1 && r.L10[0].de === idB && r.L10[0].nombre === 'B'; ok.L10_con_freno = r.L10[1].llego && !r.L10[1].suena;
+  ok.L10_aviso_en_su_chat = r.L10[2].avisos === 1 && r.L10[2].de === idB;
+
+  // L9: B sigue en un grupo de A y no es su contacto
+  await abre2(); const GA = A.win.bleInterface.groups; A.win.NEXO_newGroupWith(); await sleep(400);
+  const sheet = A.win.document.getElementById('nexo-group-sheet');
+  sheet.querySelectorAll('.nexo-pick-row input').forEach((cb) => { cb.checked = true; cb.dispatchEvent(new A.win.Event('change')); });
+  const gnm = sheet.querySelector('#nexo-group-name'); gnm.value = 'Los dos'; gnm.dispatchEvent(new A.win.Event('input'));
+  click(A.win, sheet.querySelector('#nexo-group-create')); await sleep(800);
+  const gid = Object.keys(GA.list)[0]; if (await waitFor(() => !!bi.groups.get(gid), 60000) === null) return fin('sin grupo');
+  await closeChat(A); const libro = A.win.vaultLoadContacts(), esB = (z) => String(z.nexoId || z.deviceUUID).toLowerCase() === idB;
+  r.L9_miembro = GA.conservaClave(libro.find(esB)); A.win.vaultSaveContacts(libro.filter((z) => !esB(z)));
+  r.L9_solo_miembro = (await waitFor(() => !!GA.miembroDe(idB) && !nA.ackKeys.has(idB), 20000)) !== null; await sleep(1000); await cierra();
+  if (!r.L9_solo_miembro) return fin('B no quedó como miembro sin ser contacto');
+  const invita = async (f) => { const rep = {}; bi.gcall._signalNow(idA, 'invite', { k: 'ab'.repeat(32), v: 0, roster: [idA, idB] }, { gid: 'gc' + Date.now().toString(16) }, rep); if (f) falso.set(rep.mid, f);
+    const llego = await waitFor(() => vistos.has(rep.mid), 20000); await sleep(1500); const l = nA.notifLog.filter((z) => z.msgId === rep.mid || z.offer === rep.mid); return { llego: llego !== null, suena: l.filter((z) => z.call).length }; };
+  r.L9 = [await invita(), await invita(), await invita('nxaaaaaaa7')]; ok.L9_grupo_miembro_suena = r.L9[0].suena === 1 && r.L9[1].suena === 1; ok.L9_grupo_inventado_no = r.L9[2].llego && !r.L9[2].suena;
+  await abre2(); A.win.vaultSaveContacts(libro); await waitFor(() => nA.ackKeys.has(idB), 20000);
 
   // C en medio: B y A dejan de verse
   await abre2(); await alDia(true);

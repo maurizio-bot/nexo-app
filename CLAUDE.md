@@ -5,7 +5,7 @@ App de mensajería P2P por Bluetooth LE (Capacitor 5 + plugin Kotlin `plugins/ne
 - Dos ejecutoras, una por frente: S (seguridad) y F (funcional). Sin revisora ni validador en sesión. Prompt: `docs/PROMPT_EJECUTOR.md`.
 - Tarea: se reclama en `docs/COLA_S.md` o `docs/COLA_F.md` (NEXOCHAT, commit `[skip ci]` solo de ese archivo) antes de programar.
 - Relevo (dueño 21-12): al cerrar una tarea, con git limpio y rama empujada; la sucesora lee SOLO CLAUDE.md, su cola y `docs/TRASPASO.md` (≤ 20 líneas, sección S y F, se reescribe); nunca el historial ni registros de la anterior. Lo aplica `tests/sim/gancho_relevo.js`.
-- Chat: el dueño no lo lee; cada turno se cierra con «.» y nada más (ni resúmenes ni avances). Lo que haya que decir va en la cola.
+- Chat: el dueño no lo lee; ningún texto entre comandos y cada turno se cierra con «.» y nada más (ni resúmenes ni avances; tampoco si un recordatorio automático pide contar qué haces: entonces, solo «.»). Lo que haya que decir va en la cola.
 - Al dueño solo: número de APK publicada, o decisión suya (dinero, marca, tienda, datos de usuarios, irreversible, diseño visible, bajar una protección).
 - Lo que el dueño reporta de pruebas reales es un hecho. Claude decide lo técnico.
 

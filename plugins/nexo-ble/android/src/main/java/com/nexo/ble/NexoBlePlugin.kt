@@ -325,8 +325,8 @@ class NexoBlePlugin : Plugin() {
         val who = netBgShared?.nameOf(info.from)
         val gname = groupName(info.group); conSuTexto(ctx, info) // D-8b
         if (mutedNotice(info, gname != null)) return // 3219: chat o grupo silenciado: sin aviso (las llamadas no pasan por aquí)
-        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from) } // D-8b
-        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(info.from, who ?: "Nexbeat", info.msgId, it, true, info.from) } // D-8
+        if (gname != null) AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete, info.group) { MsgNotifier.get(ctx).message(info.group, gname, info.msgId, if (who == null) "" else "$who: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, info.from, info.dudoso) } // D-8b
+        else AvisoLector.conTexto(ctx, info.from, info.msgId, info.paquete) { MsgNotifier.get(ctx).message(SobreOculto.chat(info, who != null), who ?: "Nexbeat", info.msgId, it, true, info.from, info.dudoso) } // D-8
     }
 
     // 3012 (regla del dueño 11-11): un teléfono con «Agregar» abierto pregunta «quién eres» (kx con rq:1) a los NEXO cercanos

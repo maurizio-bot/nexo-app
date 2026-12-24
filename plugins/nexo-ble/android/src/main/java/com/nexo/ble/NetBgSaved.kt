@@ -48,7 +48,7 @@ object NetBgSaved {
                  val rh: List<List<String>> = emptyList(), // SEG-3 (07-12): las listas que anuncié en las últimas 24 h (escuchaEn)
                  val sb: Map<String, Long> = emptyMap(), // F-25: hasta dónde oyó la app a los relés que no iban al día (url → ms)
                  val vis: Set<String> = emptySet()) // y los sobres que ya abrió desde entonces (principio del id, VIS letras): no se avisan otra vez
-    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null, val desde: Map<String, Long> = emptyMap())
+    class Saved(val cfg: Config, val ack: Map<String, ByteArray>, val out: String? = null, val desde: Map<String, Long> = emptyMap(), val miembros: Map<String, SobreOculto.Miembro> = emptyMap())
     class BadConfig(msg: String) : Exception(msg)
 
     // Lo que manda la app (net_link.js _bgConfig → netBgConfig), leído como lo leía netBgConfigImpl hasta la 3191: sin mi ID,
@@ -145,8 +145,22 @@ object NetBgSaved {
         }
     } catch (e: Exception) { null }
 
-    fun ackJson(m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap()): String = JSONObject().put("v", 1)
-        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)).apply { desde[it.key]?.let { d -> put("d", d) } } })).toString()
+    fun ackJson(m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap(), miembros: Map<String, SobreOculto.Miembro> = emptyMap()): String = JSONObject().put("v", 1)
+        .put("keys", JSONArray(m.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value)).apply { desde[it.key]?.let { d -> put("d", d) } } }))
+        .put("miembros", JSONArray(miembros.entries.sortedBy { it.key }.map { JSONObject().put("nx", it.key).put("key", Secp256k1.hex(it.value.clave)).put("g", JSONArray(it.value.grupos.sorted())) })).toString()
+
+    /** SobreOculto.miembros: lo que da la app (setAckKeys, base64) o lo guardado (hex). Una entrada que no se entiende se salta. */
+    fun miembrosFrom(o: JSONObject, clave: (String) -> ByteArray): Map<String, SobreOculto.Miembro> {
+        val m = HashMap<String, SobreOculto.Miembro>(); val a = o.optJSONArray("miembros") ?: return m
+        for (i in 0 until a.length()) try {
+            val k = a.getJSONObject(i); val nx = k.getString("nx").lowercase(); val key = clave(k.getString("key")); val g = k.getJSONArray("g")
+            if (NX.matches(nx) && key.isNotEmpty()) m[nx] = SobreOculto.Miembro(key, (0 until g.length()).map { g.getString(it).lowercase() }.toSet())
+        } catch (e: Exception) { }
+        return m
+    }
+    fun miembrosFrom(text: String): Map<String, SobreOculto.Miembro> = try {
+        if (text.isEmpty() || SafeJson.reject(text)) emptyMap() else miembrosFrom(JSONObject(text)) { h -> h.lowercase().let { if (HEX.matches(it)) Secp256k1.unhex(it) else ByteArray(0) } }
+    } catch (e: Exception) { emptyMap() }
 
     fun ackFrom(text: String): Map<String, ByteArray> = try {
         val m = HashMap<String, ByteArray>()
@@ -180,7 +194,7 @@ object NetBgSaved {
         @Synchronized fun forget() { last.clear() }
     }
     fun saveConfig(st: AtRestStore, w: Writer, c: Config): Boolean = w.write(st, CFG_FILE, configJson(c))
-    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap()): Boolean = w.write(st, ACK_FILE, ackJson(m, desde))
+    fun saveAck(st: AtRestStore, w: Writer, m: Map<String, ByteArray>, desde: Map<String, Long> = emptyMap(), miembros: Map<String, SobreOculto.Miembro> = emptyMap()): Boolean = w.write(st, ACK_FILE, ackJson(m, desde, miembros))
     fun saveOut(st: AtRestStore, w: Writer, json: String): Boolean = w.write(st, OUT_FILE, json)
 
     /** Lo guardado (null = no hay configuración o no se entiende). Un archivo cifrado sin clave lanza IOException (AtRestStore). */
@@ -189,7 +203,7 @@ object NetBgSaved {
         val ackT = try { st.read(ACK_FILE) } catch (e: Exception) { null } ?: ""
         val ack = ackFrom(ackT)
         val out = try { st.read(OUT_FILE) } catch (e: Exception) { null }
-        return Saved(cfg, ack, out, desdeFrom(ackT))
+        return Saved(cfg, ack, out, desdeFrom(ackT), miembrosFrom(ackT))
     }
 
     /** La escucha con lo guardado, igual que netBgConfigImpl + setAckKeysImpl con la app (sin arrancarla). */

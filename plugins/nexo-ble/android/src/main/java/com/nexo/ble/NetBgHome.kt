@@ -239,7 +239,7 @@ object NetBgHome {
     // silent = su chat está abierto en un parpadeo a segundo plano (3172, lo decide la app viva); sin la app, false.
     // 3254: how = por dónde llegó (para el registro): «por internet» o «por Bluetooth sin la app» (BleSinApp)
     fun notifyMessage(ctx: Context, nx: String, name: String, msgId: String, isCall: Boolean, group: String, video: Boolean, silent: Boolean,
-                      how: String = "por internet", paquete: String = "", groupName: (String) -> String?) {
+                      how: String = "por internet", paquete: String = "", dudoso: Boolean = false, groupName: (String) -> String?) {
         // SEG-5 (07-12): sin quién ni grupo (sobre de grupo sin firma de su etiqueta, NetBg.onGrpEvent): el aviso que no promete nada
         if (nx.isEmpty() && group.isEmpty() && !isCall) {
             if (silent) return
@@ -270,11 +270,11 @@ object NetBgHome {
             // 3076: un mensaje de GRUPO avisa en el grupo, con su nombre y quién lo manda (como por Bluetooth: notifyMessage)
             NetBgSaved.Notice.GROUP -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how (grupo $group)")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx) } // D-8b
+                AvisoLector.conTexto(ctx, nx, msgId, paquete, group) { MsgNotifier.get(ctx).message(group, gname!!, msgId, "$name: " + it.ifEmpty { NativeLang.t(ctx, "msg_new") }, true, nx, dudoso) } // D-8b
             }
             NetBgSaved.Notice.CHAT -> {
                 log(ctx, "sobre de $nx (msgId $msgId): aviso de mensaje nuevo $how")
-                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(nx, name, msgId, it, true, nx) } // D-8
+                AvisoLector.conTexto(ctx, nx, msgId, paquete) { MsgNotifier.get(ctx).message(if (dudoso && peek()?.nameOf(nx) == null) "nexo_jump" else nx, name, msgId, it, true, nx, dudoso) } // D-8
             }
         }
     }
@@ -319,11 +319,12 @@ object NetBgHome {
 
     // ===== Guardar (lo llama la app: netBgConfigImpl / setAckKeysImpl, con SU AtRestStore: el mismo cerrojo que su migración) =====
     fun saveConfig(ctx: Context, st: AtRestStore, cfg: NetBgSaved.Config) = save(ctx) { NetBgSaved.saveConfig(st, writer, cfg) }
-    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde) }
+    fun saveAck(ctx: Context, st: AtRestStore, keys: Map<String, ByteArray>, desde: Map<String, Long>, miembros: Map<String, SobreOculto.Miembro>) = save(ctx) { NetBgSaved.saveAck(st, writer, keys, desde, miembros) }
     fun saveMute(ctx: Context, st: AtRestStore, m: Map<String, Long>) = save(ctx) { MutedChats.save(st, writer, m) } // 3219
     fun saveAviso(ctx: Context, st: AtRestStore, a: AvisoTexto.Ajuste): Boolean { var ok = false; save(ctx) { val n = AvisoTexto.save(st, writer, a); ok = true; n }; return ok } // F-72
     /** Bloqueo (dueño 24-11): el servicio sin la app (BleSinApp) lee los silenciados y bloqueados guardados antes de clasificar lo que llega. */
-    fun loadMuted(ctx: Context) { try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { } }
+    fun loadMuted(ctx: Context) { loadAck(ctx); try { MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) }) } catch (e: Throwable) { } }
+    fun loadAck(ctx: Context) { try { SobreOculto.asegura { store(ctx).read(NetBgSaved.ACK_FILE) } } catch (e: Throwable) { } }
     /** D-8: lo guardado por la app, para AvisoLector (solo lectura). */
     fun lee(ctx: Context, name: String): String? = store(ctx).read(name)
     private fun save(ctx: Context, op: () -> Boolean) {
@@ -395,7 +396,7 @@ object NetBgHome {
             outAdopted = true
             NetBgSaved.apply(bg, s) { id -> NetBgSaved.blobFrom(store(app).read(NetBgSaved.blobFile(id))) }
             // Las claves del ✓✓ también para el plugin si carga después en este proceso (la app las vuelve a dar al arrancar)
-            if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); NexoBlePlugin.ackKeys.putAll(s.ack) }
+            if (NexoBlePlugin.ackKeys.isEmpty()) { SelloMarcas.desde.putAll(s.desde); if (SobreOculto.miembros.isEmpty()) SobreOculto.miembros = s.miembros; NexoBlePlugin.ackKeys.putAll(s.ack) }
             withoutApp = true
             wifiHold(app, true) // como la app en segundo plano (ronda 2785): la Wi-Fi despierta para que llegue lo del relé
             bg.start()
@@ -438,7 +439,7 @@ object NetBgHome {
     fun forget(ctx: Context) {
         writer.forget()
         shared?.let { bg -> try { bg.stop(); bg.configure("", emptyList(), 0L, emptyList()); bg.setAckKeys(emptyMap()); bg.outbox.clear() } catch (e: Throwable) { } }
-        NexoBlePlugin.ackKeys.clear(); SelloMarcas.desde.clear()
+        SobreOculto.olvida(); SelloMarcas.desde.clear() // (NexoBlePlugin.ackKeys es SobreOculto.claves)
         NexoBlePlugin.addKeys.clear() // Arreglos 3247 (zona 6): las claves de agregados en curso de la cuenta borrada tampoco se quedan en memoria
         MutedChats.clear() // 3219
         AvisoTexto.clear() // F-72

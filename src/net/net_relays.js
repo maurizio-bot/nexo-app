@@ -4,7 +4,7 @@ import { bytesToHex } from '@noble/hashes/utils.js';
 import { PRES_KIND } from './net_pres.js';
 import { NO_NET_AFTER_MS } from './net_link_shared.js';
 import { costoDeRed } from '../core/ruta/elegir.js'; // Grande 14 E2: el costo de la red, de NOT_METERED del sistema
-import { anotarLimite } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
+import { anotarLimite, LIMITES } from '../core/ruta/politica_reles.js'; // F-33: la misma pausa creciente, para la identificación
 import { limitesNip11, GRANDE } from '../core/ruta/grandes_reles.js'; // 13-12: lo que anuncia cada relé (NIP-11) para el umbral de lo grande
 // Métodos de NetLink: RELÉS: conectar, caídas y relés inestables, cambios de red, comprobar los callados, suscribirse y lo que llega de ellos.
 // Reestructuración 15-11: movidos TAL CUAL desde net_link.js, que los une a la clase (como métodos normales).
@@ -22,7 +22,7 @@ var PEERS_DOWN_GRACE_DEF_MS = 5000;
 var RELAY_NEVER_FAILS = 3;
 // F-33: cambios de reparto → una reconexión por relé: la primera al segundo (junta los seguidos) y luego 30, 60, 120 s entre una y otra (≤ el
 // margen mínimo del `since`); sin ninguna en 10 min vuelve a empezar. AUTH_LIM: el aviso de demasiadas identificaciones.
-var REP_JUNTA_MS = 1000, REP_MIN_MS = 30000, REP_MAX_MS = 120000, REP_CALMA_MS = 600000, REP_VUELVE_MS = 10000, AUTH_LIM = /too many auth/i;
+var REP_JUNTA_MS = 1000, REP_MIN_MS = 30000, REP_MAX_MS = 120000, REP_CALMA_MS = 600000, REP_VUELVE_MS = 10000, AUTH_LIM = /too many auth/i, LOTE_MS = 8000, AUTH_TARDA_MS = 8000; // LOTE_MS: _authLote
 function _peersGrace() { var v = typeof window !== 'undefined' && window && window.NEXO_PEERS_DOWN_GRACE_MS; return typeof v === 'number' && v >= 0 ? v : PEERS_DOWN_GRACE_DEF_MS; }
 // 3249 (diagnósticos 19-11: Vivo 05:12 «Un sobre llegó 17565 s después de su hora: margen al reconectar 600 s», S24 05:23 «429 s»): lo que se
 // quedó parado en la conexión mientras ESTA app estaba congelada (pantalla apagada, el sistema la detuvo) se procesaba al volver como si
@@ -646,7 +646,7 @@ export const netRelays = {
     var m = (this.state && this.state.seenBy) || {}, out = {}, self = this;
     Object.keys(m).forEach(function(u) {
       var r = self.relays.get(u), at = Number(m[u]) + 1000;
-      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk)) out[u] = at;
+      if (at > 1000 && at < since && !(r && r.open && r.sub && r.liveSub === r.sub && r.markOk && !r.repFrom)) out[u] = at; // repFrom: identificándose, aún le falta por pedir
     });
     return out;
   },
@@ -659,7 +659,7 @@ export const netRelays = {
     return l.sort(function(a, b) { return b[0] - a[0]; }).slice(0, 1000).map(function(x) { return x[1].slice(0, 16); });
   },
   _seenUp(r, at) {
-    if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r)) return; // F-33: en espera no se le pidió todo lo que le toca: la marca no sube
+    if (!r || !r.url || r.gw || !(at > 0) || this._enEspera(r) || (r.repFrom && r.sub !== r.repSub)) return; // F-33: en espera (o recién acabada) no se le pidió todo lo que le toca: la marca no sube
     var st = this.state || (this.state = {}), m = st.seenBy || (st.seenBy = {}), self = this;
     at = Math.min(at, Date.now());
     if (at <= (Number(m[r.url]) || 0)) return;
@@ -825,14 +825,20 @@ export const netRelays = {
     }
     if (r.ws) { this._authEspera(r); this._authReloj(url, r, r.authLim.hasta + 500); }
   },
-  _authFin(r) { r.authed = r.authOk.size > 0; if (r.needSub && r.authed) { r.needSub = false; this._subscribe(r); } }, // sin ninguna aceptada no se vuelve a pedir (era un bucle REQ → CLOSED)
+  // F-85: tras un límite, identificarse poco a poco: tantas por vez y una vez cada LOTE_MS (0 = sin freno). PORQUÉ: todas de golpe volvían a
+  // toparlo y la pausa se doblaba, sin salir nunca. Con cada límite seguido, menos por vez; media hora desde que pasó. Igual que NetBgRele.lote
+  _authLote(r, now) { var l = r.authLim; return !l || now - l.hasta > LIMITES.LIMIT_FORGET_MS ? 0 : Math.max(2, 16 >> Math.min(4, Math.max(1, l.n || 1))); },
+  _authFin(r) {
+    r.authed = r.authOk.size > 0; if (!r.authed) return;
+    if (r.needSub) { r.needSub = false; this._subscribe(r); } else if (this._enEspera(r) && r.sub && !this._authNoHasta(r)) this._subscribe(r, 0, true); // por lotes: lo recién aceptado
+  }, // sin ninguna aceptada no se vuelve a pedir (era un bucle REQ → CLOSED)
   _auth(url, r, challenge) {
     var self = this, ws = r.ws; if (!ws) return;
     var on = self._tagsOn(r), now = Date.now(), lim = self._authNoHasta(r); // SEG-3: solo las claves de las etiquetas que escucho en ESTE relé
     if (r.authWs !== ws) { r.authWs = ws; r.authP = new Set(); r.authCh = null; self._authSuelta(r); }
     if (r.authCh !== challenge) { r.authCh = challenge; r.authIn = new Set(); r.authOk = new Set(); } // authP: firmadas aquí (el relé ya las vio); authIn: sin un «no»; authOk: aceptadas
     // SEG-3: si en ESTA conexión ya firmé con claves que ahora no le tocan (antes del reparto), conexión nueva: el relé no suma las de antes
-    var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0; });
+    var sobran = Array.from(r.authP).some(function(p) { return on.p.indexOf(p) < 0 && !(self._reqMias && self._reqMias.has(p)); }); // F-85: mi buzón de solicitudes no sobra
     if (sobran || lim) {
       var h = self._authEspera(r), toca = lim ? lim + 500 : 0;
       if (sobran) {
@@ -843,10 +849,22 @@ export const netRelays = {
       self._authSuelta(r); r.repN = (r.repN || 0) + 1; r.repAt = now;
       self._dropDead(url, r, 'reparto'); return;
     }
-    self._authSuelta(r);
-    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).slice(0, 40).filter(function(p) { return !r.authIn.has(p); }), pending = firmar.length;
+    var firmar = on.p.filter(function(p) { return self.tagSk && self.tagSk.get(p); }).slice(0, 40).filter(function(p) { return !r.authIn.has(p); }), lote = self._authLote(r, now);
+    // por lotes (F-85): la conexión sigue «en espera» (r.hold): se le piden solo las aceptadas y, al acabar, todo lo de desde que empezó
+    var luego = firmar.length && now >= (r.loteAt || 0) && now - (r.loteAt || 0) < LOTE_MS ? r.loteAt + LOTE_MS : 0;
+    if (lote && (luego || firmar.length > lote)) {
+      self._authEspera(r);
+      if (luego) { self._authReloj(url, r, luego); return; }
+      if (!r.sub) r.needSub = true;
+      firmar = firmar.slice(0, lote); self._authReloj(url, r, now + LOTE_MS);
+    } else { if (lote && self._enEspera(r) && firmar.length) r.needSub = true; self._authSuelta(r); }
+    if (lote && firmar.length) r.loteAt = now;
+    var pending = firmar.length;
     if (!pending) { self._authFin(r); return; }
     r.authed = false; medAuth(r, pending);
+    // Un relé que no contesta a alguna no deja sin pedir las demás (como NetBgRele.authTarda); si contesta tarde, se vuelve a pedir
+    var tarde = null, cerrado = false, mira = setTimeout(function() { if (cerrado || r.ws !== ws || r.authCh !== challenge) return; cerrado = true; if (r.authOk.size) { r.needSub = true; self._authFin(r); } }, AUTH_TARDA_MS);
+    if (mira && mira.unref) mira.unref();
     firmar.forEach(function(p) {
       var ev = _event(self.tagSk.get(p), 22242, [['relay', r.realUrl || url], ['challenge', challenge]], ''); // por un puente: el relé de verdad
       if (!r.authIds) r.authIds = new Set();
@@ -856,7 +874,8 @@ export const netRelays = {
       r.waits.set(ev.id, function(ok) {
         if (r.ws !== ws || r.authCh !== challenge) return;
         if (ok) r.authOk.add(p); else r.authIn.delete(p); // la rechazada se firma otra vez cuando toque
-        if (--pending === 0) self._authFin(r);
+        --pending; if (cerrado) { if (ok && !tarde) tarde = setTimeout(function() { tarde = null; if (r.ws === ws && r.authCh === challenge) { r.needSub = true; self._authFin(r); } }, 500); return; } // las tardías, juntas
+        if (pending === 0) { cerrado = true; clearTimeout(mira); self._authFin(r); }
       });
       self._send(r, ['AUTH', ev]);
     });

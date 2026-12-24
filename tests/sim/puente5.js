@@ -85,21 +85,25 @@ function shutdown(p) { try { p.win.bleInterface.net._closeAll(); p.win.bleInterf
   nS.slice(0, 4).forEach((n) => n.setFrozen(true));
   // que A los vea al escanear
   const netA = A.win.bleInterface.net;
+  // F-124: por el enlace de un desconocido nadie dice su NEXO ID: el puente se reconoce por su enlace, y su NEXO ID no aparece
+  const _m = (x) => String(x || '').toLowerCase().replace(/[:-]/g, '');
+  const puenteDe = (n) => !!netA.gw && Array.from(netA.gw.bridges.values()).some((b) => _m(b.dev) === _m(n.mac || n.address));
   for (let i = 0; i < 3; i++) { try { await A.win.bleInterface.relay._scan(); } catch (e) {} await sleep(500); }
   const mark = logs.length;
   const has = (P, other, t, own) => async () => (await P.win.vaultLoadMessages(other)).some((m) => !!m._own === !!own && String(m.content).trim() === t);
   await openChatWith(A, 'C');
   const t0 = Date.now();
   sendText(A, 'busca un puente que sirva');
-  r.puente_s5_s = await waitFor(() => netA.gw && netA.gw.bridges.has(idS5), 150000);
+  r.puente_s5_s = await waitFor(() => puenteDe(nS[4]), 150000);
   r.llega_a_c_s = await waitFor(has(C, idA, 'busca un puente que sirva', false), 90000);
   r.desde_mandar_s = Math.round((Date.now() - t0) / 1000);
   const after = logs.slice(mark).filter((l) => /\[A\]/.test(l));
   r.pregunta_visible = after.some((l) => /\[GW\] Sin internet propio: pregunto a/.test(l));
   r.cadena_visible = after.some((l) => /\[GW\] .*no contesta.* pruebo con otro NEXO cercano/.test(l));
-  r.puentes_dormidos = S.slice(0, 4).filter((p) => netA.gw.bridges.has(id(p))).length;
+  r.puentes_dormidos = nS.slice(0, 4).filter(puenteDe).length;
+  r.sin_decir_quien_es = !netA.gw.bridges.has(idS5);
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|ECONNREFUSED|WebSocket/.test(l)).slice(0, 5);
-  const ok = r.todos_con_internet && r.puente_s5_s !== null && r.puente_s5_s <= 40 && r.llega_a_c_s !== null && r.pregunta_visible && r.cadena_visible && !r.errores.length;
+  const ok = r.todos_con_internet && r.puente_s5_s !== null && r.puente_s5_s <= 40 && r.llega_a_c_s !== null && r.pregunta_visible && r.cadena_visible && r.sin_decir_quien_es && !r.errores.length;
   r.resultado = ok ? 'OK' : 'FALLO';
   console.log('PUENTE5 ' + JSON.stringify(r));
   fs.writeFileSync(path.join(__dirname, 'last_logs_puente5.txt'), logs.join('\n'));
