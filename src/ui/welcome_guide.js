@@ -385,6 +385,7 @@ export function welcomeGuide(opts) {
 
   function render(dir) {
     var s = slides[i];
+    overlay.dataset.lamina = String(i);               // swipe_back.js: desde la segunda, deslizar es la lámina anterior
     overlay.style.setProperty('--wa', s.c[0]);
     overlay.style.setProperty('--wb', s.c[1]);
     b1.style.backgroundColor = s.c[0];

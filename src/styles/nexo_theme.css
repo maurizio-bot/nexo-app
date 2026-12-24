@@ -773,6 +773,18 @@ html.nx-font-custom body, html.nx-font-custom button, html.nx-font-custom input,
 #chat-header.has-via #chat-contact-info { padding-left: 100px !important; }
 @media (max-width: 340px) { #chat-via-ico { left: 58px; } #chat-header.has-via #chat-contact-info { padding-left: 94px !important; } }
 
+/* D-10 (dueño 24-12): el pulpito que teclea junto al nombre mientras el contacto escribe (pulpito.js pone su sitio) */
+#nx-pulpito { position: absolute; top: 50%; width: 42px; height: 41px; margin-top: -20.5px; opacity: 0; transform: translateY(8px) scale(.6); transition: opacity .22s, transform .3s cubic-bezier(.3,1.5,.5,1); pointer-events: none; }
+#nx-pulpito.on { opacity: 1; transform: none; }
+#chat-header.pulpo-izq #chat-via-ico { opacity: 0; }
+#chat-header.pulpo-izq #chat-contact-info { padding-left: 100px !important; }
+@media (max-width: 340px) { #chat-header.pulpo-izq #chat-contact-info { padding-left: 94px !important; } }
+#nx-pulpito rect { fill: #2f363d; }
+#nx-pulpito rect.ya { fill: #00FFFF; }
+html.nx-sol #nx-pulpito rect { fill: #9aa1aa; }
+html.nx-sol #nx-pulpito rect.ya { fill: #007a87; }
+@media (prefers-reduced-motion: reduce) { #nx-pulpito { transition: none; } }
+
 /* 26-11: botón de Estados en la cabecera (la casilla «group» de la cuadrícula estaba libre); puntito cuando hay estados sin ver */
 
 /* 26-11: menú ⋮ del contacto con iconos de línea como el menú del chat */

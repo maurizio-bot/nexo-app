@@ -919,6 +919,12 @@ export default {
   wt_pide_s: "Your Wi-Fi is off. Turn it on to receive it faster; no internet needed.",
   wt_pide_aviso: "Wants to send you a file. Turn on your Wi-Fi to receive it faster.",
   wt_cerrar: "Close",
+  // D-10
+  viva_escribe: "typing…",
+  viva_linea: "online",
+  viva_ultima: "last seen: {t}",
+  viva_ajuste: "Typing, online and last seen",
+  viva_ajuste_sub: "If you turn it off, your contacts can't see when you type or when you're here, and you can't see theirs. Only in one-to-one chats.",
   mn_lista: "Mention someone", // D-1: menciones con @ en grupos
   mn_avisar: "Notify me if I'm mentioned, even if the group is muted",
   mute_note_grp: "Its messages won't ring or notify you unless you're mentioned. Calls still ring.",

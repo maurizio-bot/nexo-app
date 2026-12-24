@@ -920,6 +920,12 @@ export default {
   wt_pide_s: "Naka-off ang Wi-Fi mo. I-on ito para mas mabilis matanggap; hindi kailangan ng internet.",
   wt_pide_aviso: "Gusto kang padalhan ng file. I-on ang Wi-Fi mo para mas mabilis matanggap.",
   wt_cerrar: "Isara",
+  // D-10
+  viva_escribe: "nagta-type…",
+  viva_linea: "naka-online",
+  viva_ultima: "huling nakita: {t}",
+  viva_ajuste: "Nagta-type, online at huling nakita",
+  viva_ajuste_sub: "Kapag pinatay mo, hindi makikita ng mga contact mo kung kailan ka nagta-type o narito, at hindi mo rin makikita ang sa kanila. Sa chat lang ng dalawa.",
   mn_lista: "Banggitin ang isang tao", // D-1: menciones con @ en grupos
   mn_avisar: "Abisuhan ako kapag nabanggit ako, kahit naka-mute ang grupo",
   mute_note_grp: "Hindi ito tutunog o mag-aabiso ng mga mensahe, maliban kung mabanggit ka. Tutunog pa rin ang mga tawag.",

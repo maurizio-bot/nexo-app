@@ -920,6 +920,12 @@ export default {
   wt_pide_s: "Tu Wi-Fi está apagado. Enciéndelo para recibirlo más rápido; no hace falta internet.",
   wt_pide_aviso: "Quiere mandarte un archivo. Enciende tu Wi-Fi para recibirlo más rápido.",
   wt_cerrar: "Cerrar",
+  // D-10
+  viva_escribe: "escribiendo…",
+  viva_linea: "en línea",
+  viva_ultima: "última vez: {t}",
+  viva_ajuste: "Escribiendo, en línea y última vez",
+  viva_ajuste_sub: "Si lo apagas, tus contactos no ven cuándo escribes ni cuándo estás, y tú tampoco ves lo suyo. Solo en los chats de dos.",
   mn_lista: "Mencionar a alguien", // D-1: menciones con @ en grupos
   mn_avisar: "Avisarme si me mencionan, aunque el grupo esté silenciado",
   mute_note_grp: "No sonará ni avisará de sus mensajes, salvo si te mencionan. Las llamadas sí suenan.",

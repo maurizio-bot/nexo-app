@@ -79,6 +79,7 @@ internal fun NexoBlePlugin.attachLinkSink() {
     LinkHost.awake = { on -> lpWakeHold(on) }
     LinkHost.saver = { txt -> linkMemSave(txt) }
     linkMemLoadOnce()
+    linkDiaOnce(); LinkHost.diaSaver = { linkDiaSave() }
 }
 
 // ── paso 3: la memoria del reconector se guarda pequeña (un reinicio del proceso no olvida quién está congelado) ──
@@ -105,6 +106,32 @@ private fun NexoBlePlugin.linkMemSave(txt: String) {
         val t = linkMemPending; linkMemPending = null
         try { if (t != null) appCtx?.getSharedPreferences(LINK_PREFS, android.content.Context.MODE_PRIVATE)?.edit()?.putString("mem", t)?.apply() } catch (e: Throwable) { }
     }, 2000)
+}
+
+// ── F-92 C33: la cuenta del Bluetooth de hoy (también números y NEXO ID, junto a la memoria del reconector) ──
+@Volatile private var linkDiaCargada = false
+@Volatile private var linkDiaPend = false
+@Volatile private var linkDiaTxt = ""
+
+private fun NexoBlePlugin.linkDiaOnce() {
+    if (linkDiaCargada) return
+    val c = appCtx ?: return
+    linkDiaCargada = true
+    LinkHost.diaDe = { t -> LinkDia.dia(linkWall(t)) }
+    try { LinkHost.diaLoad(c.getSharedPreferences(LINK_PREFS, android.content.Context.MODE_PRIVATE).getString("dia", null)) } catch (e: Throwable) { }
+}
+
+/** Pudo cambiar: se mira y se escribe como mucho una vez cada 15 s (no despierta al teléfono: si está dormido, al despertar). */
+private fun NexoBlePlugin.linkDiaSave() {
+    if (linkDiaPend || !linkDiaCargada) return
+    linkDiaPend = true
+    mainHandler.postDelayed({
+        linkDiaPend = false
+        try {
+            val t = LinkHost.diaTexto(linkNow()) { linkWall(it) }
+            if (t != linkDiaTxt) { linkDiaTxt = t; appCtx?.getSharedPreferences(LINK_PREFS, android.content.Context.MODE_PRIVATE)?.edit()?.putString("dia", t)?.apply() }
+        } catch (e: Throwable) { }
+    }, 15_000)
 }
 
 /** La foto de un contacto para la app. Los campos los pone LinkHost.snapMap (probado en JVM contra lo que lee la app); aquí solo se
@@ -274,10 +301,12 @@ internal fun NexoBlePlugin.getLinkStatsImpl(call: PluginCall) {
     try {
         val sc = JSObject()
         for ((k, v) in ScanHub.shared.stats(System.currentTimeMillis())) if (v is Map<*, *>) { val m = JSObject(); for ((a, b) in v) m.put(a.toString(), b); sc.put(k, m) } else sc.put(k, v)
+        sc.put("hoy", o.opt("escHoy")); sc.put("hoyMax", o.opt("escMax")) // F-92 C33: los de todo el día
         o.put("scan", sc)
     } catch (e: Throwable) { }
     // F-BTSINRED-c: día → [escaneos, minutos] buscando contactos sin internet con la app oculta o cerrada
     try { appCtx?.let { c -> val m = JSObject(); for ((d, v) in SinRedMedida.porDia(c)) m.put(d, JSArray(v)); o.put("sinRed", m) } } catch (e: Throwable) { }
+    linkDiaSave() // los escaneos no pasan por LinkHost: se guardan con la lectura de cada minuto
     call.resolve(o)
 }
 

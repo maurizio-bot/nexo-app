@@ -23,12 +23,16 @@ const { importSrc } = require('./srcmod');
   // turno (las arranca el plan después), quién pide ahora y si hay transferencia
   const t2 = linkStatsLines({ scan: { en30: 2, max30: 4, porHora: 37, negados: 3, ultimoNo: 'bandeja: cupo 4/30 s', porQuien: { calendario: 30, bandeja: 7 }, bloqueo: '', piden: 'CALENDARIO,BANDEJA', xfer: true } }).join('\n');
   r.escaneos = /escaneos \(todo el proceso\): 2 en 30 s, máx 4 · 37 en la última hora \(calendario 30, bandeja 7\) · esperaron su turno 3 \(último: bandeja: cupo 4\/30 s\) · piden ahora: calendario,bandeja · con transferencia/.test(t2);
+  // F-92 C33: los escaneos de TODO el día y su máximo, también en el resumen diario
+  const dia = { scan: { en30: 0, max30: 4, porHora: 0, negados: 0, hoy: 61, hoyMax: 4 } };
+  const cmp = (await importSrc('ui/ble_base.js')).linkStatsCompact(dia);
+  r.escaneos_del_dia = [dia, cmp].every((x) => /escaneos \(todo el proceso\): hoy 61 \(máx 4 en 30 s\)/.test(linkStatsLines(x).join('\n')));
   // F-BTSINRED-c: lo que gasta buscar contactos sin internet, por día (también en el resumen diario)
   const sinRed = { sinRed: { '2026-12-22': [120, 610], '2026-12-23': [33, 130] } }, T = '12-23 33 escaneos en 130 min · 12-22 120 escaneos en 610 min';
   r.sin_red_por_dia = linkStatsLines(sinRed).join('\n').indexOf(T) >= 0 && linkStatsLines((await importSrc('ui/ble_base.js')).linkStatsCompact(sinRed)).join('\n').indexOf(T) >= 0;
   r.escaneos_vacio = linkStatsLines({ scan: { en30: 0, max30: 0, porHora: 0, negados: 0 } }).length === 0;
   if (!r.escaneos) r.texto2 = t2;
-  r.resultado = r.sin_red_por_dia && r.escaneos && r.escaneos_vacio && r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';
+  r.resultado = r.escaneos_del_dia && r.sin_red_por_dia && r.escaneos && r.escaneos_vacio && r.vacio_sin_lineas && r.desde && r.hasta_listo && r.reconexiones && r.cortes && r.repetido && r.congelados ? 'OK' : 'FALLO';
   console.log('LINKSTATS ' + JSON.stringify(r));
   process.exit(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('LINKSTATS ' + JSON.stringify({ prueba: 'linkstats', error: String(e && e.stack || e).slice(0, 400), resultado: 'FALLO' })); process.exit(1); });

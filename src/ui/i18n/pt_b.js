@@ -920,6 +920,12 @@ export default {
   wt_pide_s: "Seu Wi-Fi está desligado. Ligue-o para receber mais rápido; não precisa de internet.",
   wt_pide_aviso: "Quer enviar um arquivo para você. Ligue o Wi-Fi para receber mais rápido.",
   wt_cerrar: "Fechar",
+  // D-10
+  viva_escribe: "digitando…",
+  viva_linea: "on-line",
+  viva_ultima: "visto por último: {t}",
+  viva_ajuste: "Digitando, on-line e visto por último",
+  viva_ajuste_sub: "Se você desligar, seus contatos não veem quando você digita nem quando está aqui, e você também não vê o deles. Só nas conversas a dois.",
   mn_lista: "Mencionar alguém", // D-1: menciones con @ en grupos
   mn_avisar: "Avisar se me mencionarem, mesmo com o grupo silenciado",
   mute_note_grp: "Não vai tocar nem avisar das mensagens, exceto se mencionarem você. As chamadas tocam.",

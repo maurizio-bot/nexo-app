@@ -78,6 +78,7 @@ export function viewerGestures(ov, o) {
   var W = function() { return ov.clientWidth || window.innerWidth || 1; };
   var H = function() { return ov.clientHeight || window.innerHeight || 1; };
   var items = function() { return cur.el ? viewerItems(cur.el) : []; };
+  ov.__nxHayAnterior = function() { return items().indexOf(cur.el) > 0; }; // swipe_back.js: ahí deslizar es la foto anterior
   var chrome = function(a) { Array.prototype.forEach.call(ov.querySelectorAll('.fs-save-btn,.fs-counter'), function(b) { b.style.opacity = String(a); }); };
   // Contador discreto arriba al centro («3 / 7»), solo si hay más de una
   var updateCounter = function() {
