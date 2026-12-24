@@ -46,20 +46,20 @@ internal fun NexoBlePlugin.atRestDamaged(name: String) = remLog("WARN", "AT_REST
 private fun NexoBlePlugin.almacenPrefs() = context.getSharedPreferences("nexo_almacen_sombra", android.content.Context.MODE_PRIVATE)
 private fun NexoBlePlugin.almacenSuma(tipo: String) = synchronized(NombresWeb) {
     val p = almacenPrefs(); almacenDesde()
-    p.edit().putString("n", NombresWeb.suma(p.getString("n", null), tipo)).apply()
+    p.edit().putString("n2", NombresWeb.suma(p.getString("n2", null), tipo)).apply()
 }
 private fun NexoBlePlugin.almacenDesde(): Long {
-    val p = almacenPrefs(); val d = p.getLong("desde", 0L)
+    val p = almacenPrefs(); val d = p.getLong("desde2", 0L) // SEG-A 1b: cuenta nueva con la tabla nueva (lo de antes no baja nunca y taparía el resultado)
     if (d > 0L) return d
-    val now = System.currentTimeMillis(); p.edit().putLong("desde", now).apply(); return now
+    val now = System.currentTimeMillis(); p.edit().putLong("desde2", now).apply(); return now
 }
-internal fun NexoBlePlugin.almacenTotales(): String = synchronized(NombresWeb) { "desde=" + almacenDesde() + " " + NombresWeb.totales(almacenPrefs().getString("n", null)) }
+internal fun NexoBlePlugin.almacenTotales(): String = synchronized(NombresWeb) { "desde=" + almacenDesde() + " " + NombresWeb.totales(almacenPrefs().getString("n2", null)) }
 private fun NexoBlePlugin.almacenSombra(op: String, filename: String) {
     try {
         val f = File(context.filesDir, filename)
         val tipo = NombresWeb.motivo(filename)
             ?: if (NombresWeb.esEnlace(f)) "enlace" else if (!NombresWeb.enDirectorio(f, context.filesDir)) "fuera_dir" else null
-        if (tipo != null) { almacenSuma(tipo); remLog("WARN", "ALMACEN", "negado=$tipo op=$op") }
+        if (tipo != null) { almacenSuma(tipo); remLog("WARN", "ALMACEN", "negado=$tipo op=$op clase=${NombresWeb.clase(filename)}") }
     } catch (e: Throwable) { /* la sombra nunca estorba */ }
 }
 

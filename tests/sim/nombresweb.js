@@ -66,6 +66,14 @@ function cadenas(linea, v) {
   const ktTabla = [...kt.matchAll(/"([a-z0-9_]+)" to """(.*?)"""/g)].map((x) => [x[1], x[2]]);
   if (JSON.stringify(ktTabla) !== JSON.stringify(V.tabla.map((x) => [x.t, x.re]))) fallo('tabla_kotlin_distinta_del_json', { kotlin: ktTabla.length, json: V.tabla.length });
   V.nativo.exactos.forEach((n) => { if (N.motivo(n) !== 'nativo') fallo('nativo_no_gana', { n }); });
+  // SEG-A 1b (diagnósticos 23 y 24-12: 51 y 87 «fuera_tabla»): nombres que arman FUNCIONES, que el repaso de líneas de abajo no ve. Salen de
+  // las funciones de verdad: la copia y lo apartado de cada archivo de Fénix, la cola de un historial viejo y lo de grupo que espera
+  const FA = await importSrc('fenix/fenix_archivo.js'), VM = await importSrc('vault/vault_messages.js'), GR = await importSrc('ui/groups.js');
+  const deFenix = new Set(); ficherosJs(path.join(ROOT, 'src/fenix')).forEach((f) => (fs.readFileSync(f, 'utf8').match(/'nexo_fenix(_[a-z]+)?\.json'/g) || []).forEach((x) => deFenix.add(x.slice(1, -1))));
+  if (deFenix.size < 6) fallo('sin_archivos_de_fenix', { n: deFenix.size });
+  const armados = [VM._tailFileName('nx1n36c283'), VM._tailFileName('gr1n36c283'), GR._lateFile('nx1n36c283|m1'), GR._lateFile(GR.claveEspera('nx1n36c283', 'm'.repeat(80), 'K'.repeat(88)))];
+  deFenix.forEach((n) => armados.push(FA.fxCopiaDe(n), FA._rotoDe(n)));
+  armados.forEach((n) => { const r = N.motivo(n); if (r !== null) fallo('armado_negado', { n: n.slice(0, 70), r }); });
   ['nexo_netbg_cfg.json', 'nexo_netbg_out.jsonl', 'nexo_netbg_blob_x.dat', 'nexo_netbg_mute.json', 'nexo_big/a'].forEach((n) => { if (N.motivo(n) === null) fallo('nativo_pasa', { n }); });
   // cada regla de la tabla se ejerce: al menos un bueno encaja con ella y solo con ella (UNA regex por plantilla; sin segunda regla general)
   V.tabla.forEach((x) => { if (!V.buenos.some((n) => new RegExp(x.re).test(n))) fallo('plantilla_sin_vector', { t: x.t }); });

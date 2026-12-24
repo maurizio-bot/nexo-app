@@ -29,6 +29,14 @@ export function soApunta(c, key, v) {
   return true;
 }
 
+// SEG-S: ¿su versión entiende el reto que no dice quién pregunta (OutboxChallenge en el nativo)? Igual: atado a su clave, y se quita si deja de decirlo
+export function rtApunta(c, key, v) {
+  if (!c || !key || (v === 1 ? c.rt === key : !c.rt)) return false;
+  if (v === 1) c.rt = key; else delete c.rt;
+  return true;
+}
+export function rtDe(c) { return !!(c && c.publicKey && c.rt === c.publicKey); }
+
 // ¿Queda algún contacto no bloqueado que aún no lo haya dicho? A la parte nativa, al arrancar y cuando cambia
 var _dado = null;
 export function pushSinSello() {

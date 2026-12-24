@@ -42,6 +42,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK de rev/367da93 (SEG-S, SEG-A y F-152; 24-12-2026)
+- Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
+- Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
+
 ### APK de rev/6323941 (F-151 y F-153; 24-12-2026)
 - Si apagas las confirmaciones de lectura, los «leído» que aún no habían salido ya no se mandan, ni al volver la conexión.
 - Si alguien abre tu estado con video mientras todavía se sube, le llega por internet sin mandarlo dos veces: menos datos y menos espera.

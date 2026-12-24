@@ -126,6 +126,8 @@ class NetBgSavedTest {
         assertTrue(NetBgSaved.ackFrom("basura").isEmpty())
         val conD = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }, "nxbbbbbbbb" to ByteArray(32) { 2 }), mapOf("nxaaaaaaaa" to 1_798_046_000_000L))
         assertEquals(mapOf("nxaaaaaaaa" to 1_798_046_000_000L), NetBgSaved.desdeFrom(conD)); assertEquals(2, NetBgSaved.ackFrom(conD).size)
+        val conR = NetBgSaved.ackJson(mapOf("nxaaaaaaaa" to ByteArray(32) { 1 }, "nxbbbbbbbb" to ByteArray(32) { 2 }), retos = setOf("nxbbbbbbbb"))
+        assertEquals(setOf("nxbbbbbbbb"), NetBgSaved.retosFrom(conR)); assertEquals(2, NetBgSaved.ackFrom(conR).size); assertTrue(NetBgSaved.retosFrom(conD).isEmpty() && NetBgSaved.retosFrom("basura").isEmpty())
         assertTrue(NetBgSaved.desdeFrom("basura").isEmpty() && NetBgSaved.desdeFrom("").isEmpty())
     }
 

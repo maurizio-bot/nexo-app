@@ -7,7 +7,7 @@ import { _netHeld, _getBLEContacts, _saveBLEContacts, _hasNativeMethod, _safeNat
 import { filaKx } from './ble_fila.js';
 import { opApunta, opDesde } from './adj_opciones.js';
 import { smApunta, smDesde } from './sello_marcas.js';
-import { soApunta } from './sello_oculto.js';
+import { rtApunta, soApunta } from './sello_oculto.js';
 import { pasoVisto, pasoEspera, pasoIntento, pasoPreguntado, pasoYa, pasoDijo } from './ble_borrado.js'; // F-78
 import { agEtapa, agCorto } from './agregar_diag.js'; // chico 9
 
@@ -321,7 +321,7 @@ export const BLE_PRIVACY_METHODS = {
     return self._ridMyKey2().then(function(k) {
       if (!k) return {};
       // S2 (seguridad 3341, condición 4): en C1 (atada a mí, a él y a la hora; antes en el protocolo 1: se podía devolver o repetir)
-      return e2eSealControl('k2', _normId(self.localNexoId), nx, c.publicKey, { k: k, g: g, xa: opDesde(), sm: smDesde(), so: 1 }).then(function(enc) {
+      return e2eSealControl('k2', _normId(self.localNexoId), nx, c.publicKey, { k: k, g: g, xa: opDesde(), sm: smDesde(), so: 1, rt: 1 }).then(function(enc) {
         var o = { k2: enc };
         if (typeof c.rk2g === 'number') o.rg = c.rk2g;
         return o;
@@ -362,6 +362,7 @@ export const BLE_PRIVACY_METHODS = {
         if (cc.r2 !== 1) { cc.r2 = 1; changed = true; }
         if (o._ts > 0 && opApunta(cc, p.pk, o.xa, o._ts)) changed = true; // ¿sella siempre las opciones de sus adjuntos?
         if (o._ts > 0 && smApunta(cc, p.pk, o.sm, o._ts)) changed = true; // ¿desde cuándo pone el segundo sello?
+        if (o._ts > 0 && rtApunta(cc, p.pk, o.rt)) changed = true; // ¿entiende el reto que no dice quién pregunta?
         if (o._ts > 0 && soApunta(cc, p.pk, o.so)) changed = true; // ¿dice quién es también cuando va por otro teléfono?
       } else if (!p.r2 && !p.nk && cc.r2 !== 1 && (!cc.r1 || Date.now() - cc.r1 > 3600000)) { cc.r1 = Date.now(); changed = true; } // build vieja (sin r2)
       if (typeof p.rg === 'number' && cc.myg !== p.rg) { cc.myg = p.rg; changed = true; }

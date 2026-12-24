@@ -82,7 +82,7 @@ object SobreOculto {
         synchronized(this) { if (!leidas && c == cuenta) aplica(t) } // lo que dio la app mientras tanto (pon) manda
     }
     private fun aplica(t: String?) {
-        if (t != null) { if (!dadas && claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
+        if (t != null) { if (!dadas && claves.isEmpty()) { SelloMarcas.desde.putAll(NetBgSaved.desdeFrom(t)); OutboxChallenge.nuevos.addAll(NetBgSaved.retosFrom(t)); claves.putAll(NetBgSaved.ackFrom(t)) }; if (miembros.isEmpty()) miembros = NetBgSaved.miembrosFrom(t) }
         leidas = true
     }
     private val GCALL = Regex("^gcs[0-9a-f]{12}$") // la señal de una llamada de grupo (group_call.js)
