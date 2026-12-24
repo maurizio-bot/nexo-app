@@ -294,7 +294,7 @@ export function _setupMessageActions() {
     lastDx = dx; lastDy = dy;
     if (Math.abs(dx) > 10 || Math.abs(dy) > 10) clearTimeout(timer);
     // Deslizar la burbuja: a la derecha = responder; 28-11 (dueño): a la izquierda = reenviar. 3223: también desde su parte izquierda (antes, a menos de
-    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver chat_nav._setupSwipeBack).
+    // 40 px del borde se dejaba para «volver» y deslizar un mensaje recibido desde ahí cerraba el chat; ver swipe_back.js).
     // 3143: antes exigía |dx| > 1,5·|dy| en CADA movimiento (un pulgar siempre se desvía un poco hacia abajo y el gesto no
     // arrancaba) y, una vez arrancado, volvía a perderse si el dedo bajaba. Ahora basta |dx| > |dy| para empezar y,
     // empezado, el gesto queda fijado como horizontal hasta soltar.

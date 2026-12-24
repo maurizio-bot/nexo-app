@@ -112,6 +112,14 @@ function _paint() {
 
 if (typeof window !== 'undefined') {
   // El gesto «atrás» (chat_nav.js lo pregunta primero): con la pantalla de una llamada a la vista, la minimiza
+  // Lo que cerraría __nexoCallBack, sin cerrarlo (capas.js)
+  window.__nexoCallTop = function() {
+    var ask = document.getElementById('nexo-scr-ask') || document.getElementById('nexo-gscr-ask');
+    if (ask) return ask;
+    if (document.getElementById('nexo-contact-picker') || document.getElementById('nexo-call-reply')) return null;
+    var k = _visibleKind();
+    return k && canMinimize(k) ? _screenOf(k) : null;
+  };
   window.__nexoCallBack = function() {
     try {
       var ask = document.getElementById('nexo-scr-ask') || document.getElementById('nexo-gscr-ask');

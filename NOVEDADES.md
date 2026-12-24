@@ -47,6 +47,34 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK de junta-b14 (D-10, D-15 y F-92; 24-12-2026)
+
+<es-419>
+- En los chats de dos, cuando te escriben, un pulpito teclea junto al nombre. Debajo ves «en línea» o la última vez.
+- Se apaga en Ajustes, y entonces no lo ve ninguno de los dos.
+- Desliza el dedo desde el borde izquierdo para regresar, ahora en casi todas las pantallas.
+</es-419>
+<it-IT>
+- Nelle chat a due, quando ti scrivono, un polipetto digita accanto al nome. Sotto vedi «è online» o l'ultima volta.
+- Si spegne in Impostazioni, e allora non lo vede nessuno dei due.
+- Scorri il dito dal bordo sinistro per tornare indietro, ora in quasi tutte le schermate.
+</it-IT>
+<en-US>
+- In one-to-one chats, a little octopus types next to the name while someone writes to you. Below it you see “online” or last seen.
+- Turn it off in Settings and neither of you sees it.
+- Swipe from the left edge to go back, now on almost every screen.
+</en-US>
+<pt-BR>
+- Nas conversas a dois, quando escrevem para você, um polvinho digita ao lado do nome. Embaixo você vê «on-line» ou a última vez.
+- Desligue em Ajustes e nenhum dos dois vê.
+- Deslize o dedo a partir da borda esquerda para voltar, agora em quase todas as telas.
+</pt-BR>
+<fr-FR>
+- Dans les chats à deux, un petit poulpe tape à côté du nom quand on vous écrit. Dessous, « en ligne » ou la dernière fois.
+- Désactivez-le dans Réglages : aucun des deux ne le voit.
+- Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
+</fr-FR>
+
 ### APK de junta-s13 (D-1, D-2 y D-5; 24-12-2026)
 
 <es-419>

@@ -920,6 +920,12 @@ export default {
   wt_pide_s: "내 Wi-Fi가 꺼져 있어요. 켜면 더 빨리 받을 수 있어요. 인터넷은 필요 없어요.",
   wt_pide_aviso: "파일을 보내려고 해요. Wi-Fi를 켜면 더 빨리 받을 수 있어요.",
   wt_cerrar: "닫기",
+  // D-10
+  viva_escribe: "입력 중…",
+  viva_linea: "온라인",
+  viva_ultima: "마지막 접속: {t}",
+  viva_ajuste: "입력 중, 온라인, 마지막 접속",
+  viva_ajuste_sub: "끄면 내가 입력 중이거나 접속 중인지 연락처가 볼 수 없고, 나도 상대의 상태를 볼 수 없어요. 1:1 채팅에만 적용돼요.",
   mn_lista: "멘션하기", // D-1: menciones con @ en grupos
   mn_avisar: "그룹 알림이 꺼져 있어도 나를 멘션하면 알림 받기",
   mute_note_grp: "나를 멘션한 경우가 아니면 메시지 소리나 알림이 없어요. 통화는 울려요.",

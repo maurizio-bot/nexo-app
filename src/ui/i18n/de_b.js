@@ -920,6 +920,12 @@ export default {
   wt_pide_s: "Dein WLAN ist aus. Schalte es ein, um sie schneller zu bekommen; kein Internet nötig.",
   wt_pide_aviso: "Möchte dir eine Datei senden. Schalte dein WLAN ein, um sie schneller zu bekommen.",
   wt_cerrar: "Schließen",
+  // D-10
+  viva_escribe: "schreibt…",
+  viva_linea: "ist online",
+  viva_ultima: "zuletzt da: {t}",
+  viva_ajuste: "Schreibt, online und zuletzt da",
+  viva_ajuste_sub: "Wenn du es ausschaltest, sehen deine Kontakte nicht, wann du schreibst oder da bist, und du siehst es auch bei ihnen nicht. Nur in Chats zu zweit.",
   mn_lista: "Jemanden erwähnen", // D-1: menciones con @ en grupos
   mn_avisar: "Benachrichtigen, wenn ich erwähnt werde, auch wenn die Gruppe stumm ist",
   mute_note_grp: "Kein Ton und kein Hinweis bei Nachrichten, außer du wirst erwähnt. Anrufe klingeln weiterhin.",
