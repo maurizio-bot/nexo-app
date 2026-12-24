@@ -610,7 +610,7 @@ class NetBg(
             noteMode(c, plan.listen.map { list[it] }.filter { it.ws?.open == true })
             try { if (OutboxRitmo.hayRed(netType) && kickGate.vencido(System.currentTimeMillis(), outbox.size() == 0)) kickYa("disparo pendiente"); pumpOutbox(System.currentTimeMillis()) } catch (e: Throwable) { } // 3268: la bandeja de salida
             // 3336: trozos guardados aún sin acuse (llegaron menos de 4 desde el último): se confirman en el repaso (≤ 5 s)
-            try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
+            try { spool?.pendingAcks()?.forEach { (nx, a) -> synchronized(lock) { contacts.firstOrNull { it.nx == nx && !NetBgGrp.solo(it) } }?.let { publishBlockAck(it, a, null) } } } catch (e: Throwable) { }
             sinSalida(list)
             if (now - lastPing > 60000) { list.forEach { it.ws?.ping() }; lastPing = now; MedidaRed.latido() }
             NetBgPres.tick(now, netType == "wifi") { publishEvent(it, null, true) } // F1 E3: con la app oculta, el aviso de presencia (subllave certificada)
@@ -797,7 +797,7 @@ class NetBg(
         if (c == null) { if (toReq) onReqEvent(ev, ts) else grp?.let { onGrpEvent(ev, it, gp) }; return }
         val o = open(c.kraw, c.nx, me, ev.optString("content")) ?: return
         since = advanceSince(since, ts, System.currentTimeMillis())   // auditoría 23-11 (S-A2): solo lo que abrió bien, nunca al futuro
-        if (c.gm) { if (o.optInt("h") != 1) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
+        if (NetBgGrp.solo(c)) { if (NetBgGrp.guarda(c.nx, o)) keepForApp(ev.toString()); acuses(c.nx, o); NetBgGrp.deMiembro(o, c.nx).forEach { (n, p) -> onSobre?.invoke(c.nx, c.name, n, groupOf(p), false, p) ?: onMessage(c.nx, c.name, n, false, groupOf(p), false) }; return } // F-84
         run { /* 06-12 (hallazgo 8): lo reciente cuenta como «lo oí ahora» (lo viejo del buzón no dice que esté en línea) */ val now = System.currentTimeMillis(); val t = o.optLong("t"); if (t > 0 && now - t in 0..150_000L) synchronized(rxAt) { if (t > (rxAt[c.nx] ?: 0L)) rxAt[c.nx] = t } }
         if (o.optInt("h") == 1) {
             // Fase 1: su anuncio de dónde lee (saludo de su app o de su nativo)
@@ -911,7 +911,7 @@ class NetBg(
 
     /** Concierto: la ubicación cifrada (con la clave del modo del que busca) para nx por los relés. false = no es contacto o sin relé. */
     fun sendCcLoc(nx: String, ccl: String): Boolean {
-        val c = contacts.firstOrNull { it.nx == nx.lowercase() } ?: return false
+        val c = contacts.firstOrNull { it.nx == nx.lowercase() && !MutedChats.isBlocked(it.nx) } ?: return false // F-135: a un bloqueado, no
         return try { publishSealed(c, JSONObject().put("t", System.currentTimeMillis()).put("w", 0).put("ccl", ccl), 120L) } catch (e: Exception) { false }
     }
 

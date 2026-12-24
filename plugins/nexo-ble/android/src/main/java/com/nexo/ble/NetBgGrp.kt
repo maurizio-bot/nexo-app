@@ -19,8 +19,16 @@ object NetBgGrp {
     private val COPIA = Regex("^gm[0-9a-z]+_[0-9a-z]{8}$") // id de la copia de un mensaje de grupo para un miembro (groups.js)
     /** F-84: lo que avisa de un MIEMBRO que no es contacto: (id, sobre) de sus mensajes de grupo. Ni llamada, ni lo 1 a 1, ni su saludo (sin
      *  contestarlo no sabe si estoy en línea); tampoco ✓✓: la da la app, que es quien tiene su clave. Todo queda guardado para la app. */
-    fun deMiembro(o: JSONObject): List<Pair<String, String>> = if (o.optInt("h") == 1) emptyList() else
+    fun deMiembro(o: JSONObject, nx: String = ""): List<Pair<String, String>> = if (o.optInt("h") == 1) emptyList() else
         NetBg.partsOf(o).filter { COPIA.matches(it.optString("n")) && it.optInt("cl") != 1 }.map { it.optString("n") to it.optString("p") }
+            .filter { !MutedChats.isBlocked(nx) || NetBg.groupOf(it.second).isNotEmpty() } // F-135: un bloqueado no avisa sin decir de qué grupo
+    /** ¿De este contacto se atiende solo lo del grupo y no se le confirma nada? Un miembro que no es contacto o (F-135) un bloqueado. */
+    fun solo(c: NetBg.Contact): Boolean = c.gm || MutedChats.isBlocked(c.nx)
+    /** ¿Se guarda para la app? De un bloqueado, solo lo de un grupo (lo demás llenaría el sitio de otros: la app lo pide al abrir y lo tira). */
+    fun guarda(nx: String, o: JSONObject): Boolean = o.optInt("h") != 1 && (!MutedChats.isBlocked(nx) || traeGrupo(o))
+    /** F-135: ¿trae algo de un grupo? Un mensaje o señal con el grupo por fuera, un trozo de un archivo del grupo o el ✓✓ de una copia mía. */
+    private fun traeGrupo(o: JSONObject): Boolean = NetBg.partsOf(o).any { x -> val p = x.optString("p")
+        COPIA.matches(x.optString("n")) || NetBg.groupOf(p).isNotEmpty() || NetChunkSpool.frameOf(p)?.msgId?.startsWith("gm") == true || NetOutbox.receiptOf(p)?.startsWith("gm") == true }
     /** Etiqueta (clave pública en hex) → de qué grupo y de quién son los sobres con ella. */
     class Tag(val gid: String, val from: String)
     const val MAX = 300 // como GRP_BG_MAX de la app

@@ -37,7 +37,7 @@ class NetBgMiembroTest {
             manda(chat(id1))
             manda(chat("cs0123456789ab", ",\"cl\":1").put("cl", 1))
             manda(JSONObject().put("t", System.currentTimeMillis()).put("p", "{\"v\":1,\"type\":\"ack\",\"msgId\":\"gm777abc_aaaaaaaa\"}"))
-            manda(chat("gm123abc_bbbbbbbb", ",\"gr\":\"gr12345678\""))
+            manda(chat("gm123abc_bbbbbbbb", ",\"g\":\"gr12345678\""))
             val t0 = System.currentTimeMillis()
             while (avisos.none { it.startsWith("gm123abc") } && System.currentTimeMillis() - t0 < 10000) Thread.sleep(50)
             Thread.sleep(700)
@@ -47,7 +47,7 @@ class NetBgMiembroTest {
             if (com.nexo.ble.MutedChats.isBlocked(de)) { assertTrue(!bg.sendCcLoc(de, "gr12345678.AAAA"), "mi ubicación no le sale"); Thread.sleep(300); lines.clear(); w.write("DUMP\n"); w.flush(); val t2 = System.currentTimeMillis(); while (lines.none { it.startsWith("EVENTS ") } && System.currentTimeMillis() - t2 < 5000) Thread.sleep(20) }
             val evs = JSONArray(lines.last { it.startsWith("EVENTS ") }.removePrefix("EVENTS "))
             val mios = (0 until evs.length()).count { NetBg.open(kraw, yo, de, evs.getJSONObject(it).getString("content")) != null }
-            return Triple(avisos.toList(), mios, bg.drainForApp().size)
+            return Triple(avisos.toList(), mios, bg.drainForApp().count { it != "{}" }) // «{}»: el trozo guardado antes de bloquear (F-135)
         } finally { bg.stop(); try { w.close() } catch (e: Exception) { }; p.destroy() }
     }
 

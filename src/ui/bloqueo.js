@@ -9,7 +9,8 @@
  * - En los GRUPOS se le sigue viendo (como WhatsApp): sus mensajes de grupo y las llamadas de grupo siguen.
  * - PRINCIPIO NEXO: se le sigue haciendo de PUENTE (Jump, puente a internet) para los demás: eso va cifrado y no es «lo suyo para mí».
  * Con la app cerrada o congelada lo hace la parte nativa (setMutedChats blocked → MutedChats.kt / BgInbox.classify): ni buzón, ni aviso,
- * ni llamada, ni ✓✓; y por internet la escucha nativa no recibe su clave de pareja (net_link._bgConfig), así que no abre sus sobres.
+ * ni llamada, ni ✓✓; y por internet la escucha nativa no recibe su clave de pareja (net_link._bgConfig), salvo que compartamos un
+ * grupo: entonces la recibe marcada «gm» y de él solo atiende lo del grupo (NetBgGrp.guarda y deMiembro).
  * Se guarda en este teléfono (localStorage, lectura al instante desde el primer paquete) y la parte nativa lo guarda cifrado.
  */
 // Sin dependencias de la interfaz (lo importan también net_link y ble_send); lo de pantalla está en bloqueo_ui.js
@@ -51,7 +52,7 @@ function _changed(id) {
   try { window.dispatchEvent(new CustomEvent('nexo:block', { detail: { id: id, blocked: isBlocked(id) } })); } catch (e) {}
   var bi = typeof window !== 'undefined' ? window.bleInterface : null;
   if (bi) {
-    // la escucha nativa de internet deja de tener (o vuelve a tener) su clave de pareja
+    // la escucha nativa de internet deja de tener (o vuelve a tener) su clave de pareja, o pasa a atender solo lo del grupo
     try { if (bi.net && typeof bi.net._bgConfig === 'function') bi.net._bgConfig(); } catch (e) {}
     try { if (bi.net && typeof bi.net.alcLimpia === 'function') bi.net.alcLimpia(id); } catch (e) {} // P4·F4: bloquear/desbloquear borra «ido pero le llega»
     if (typeof bi.renderContactsList === 'function') { try { bi.renderContactsList(); } catch (e) {} }
