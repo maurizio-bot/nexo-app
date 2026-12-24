@@ -21,6 +21,7 @@ import { _showInfoToast } from './ui_bits.js';
 import { _videoFormat } from './video_tools.js';
 import { stickerAsset, isValidStickerImg, isValidStickerVid, stickerVideoEl, addReceivedSticker } from './stickers.js';
 import { vaultBlankMessage, vaultDeleteMessage, vaultEditMessage, vaultLoadContacts, vaultLoadFile, vaultLoadMessages, vaultSaveContacts } from '../vault/vault_manager.js';
+import { esNotas, notasRelee, notasNombre, notasAvatar } from './notas.js'; // D-2
 import { _editableText } from '../vault/vault_shared.js'; // 3195: qué contenido es un texto que se edita
 import { t } from './i18n.js';
 import { _pickAvatar, SHEET_CLOSE_SVG } from './share_contacts.js';
@@ -407,7 +408,7 @@ export function _msgActions(cid, msg) {
   add(t('chat_delete_me', '🗑  Eliminar para mí'), 'mm-del-me', function() { _deleteForMe(cid, id); }, true);
   // 28-11 (dueño: «a grupos falta el botón eliminar para todos»): también en un grupo (a cada miembro, como editar, 3195)
   var gsDel = window.bleInterface && window.bleInterface.groups, inGroup = !!(gsDel && typeof gsDel.isGroup === 'function' && gsDel.isGroup(cid));
-  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid))) {
+  if (isOwn && !deleted && Date.now() - (msg.timestamp || 0) < DELETE_ALL_MS && (inGroup || _peerUnderstands(cid)) && !esNotas(cid)) {
     add(t('chat_delete_all', '🗑  Eliminar para todos'), 'mm-del-all', function() { _deleteForAll(cid, msg); }, true);
   }
   return out;
@@ -594,6 +595,7 @@ export function _openForwardSheet(msg, onSent) {
   var old = document.getElementById('nexo-forward-sheet');
   if (old) old.remove();
   var all = (vaultLoadContacts() || []).filter(function(c) { return c && (c.nexoId || c.deviceUUID); });
+  if (esNotas(_myNexoId())) all.unshift({ nexoId: _myNexoId(), name: notasNombre(), isNotas: true }); // D-2: guardar en mis notas
   var chosen = {};
   var box = document.createElement('div');
   box.id = 'nexo-forward-sheet';
@@ -627,7 +629,8 @@ export function _openForwardSheet(msg, onSent) {
     var nm = document.createElement('span');
     nm.className = 'fw-name nx-pick-name';
     nm.textContent = c.name || id.toUpperCase();
-    row.appendChild(cb); row.appendChild(_pickAvatar(id, c.name || id)); row.appendChild(nm);
+    var fav = _pickAvatar(id, c.name || id); if (c.isNotas) notasAvatar(fav);
+    row.appendChild(cb); row.appendChild(fav); row.appendChild(nm);
     list.appendChild(row);
   });
   send.onclick = function() {
@@ -727,6 +730,7 @@ export function _refreshChatPreview(cid, msgId) {
       if (bg && typeof bg.renderContactsList === 'function') bg.renderContactsList();
     }).catch(function() {});
   }
+  if (esNotas(cid)) return notasRelee(); // D-2
   return vaultLoadMessages(cid).then(function(list) {
     var last = null;
     (list || []).forEach(function(m) { if (!m.hidden && (!last || (m.timestamp || 0) >= (last.timestamp || 0))) last = m; });

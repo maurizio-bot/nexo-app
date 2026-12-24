@@ -871,6 +871,9 @@ export default {
   evid_exported: "다운로드/Nexbeat에 저장했습니다.",
   evid_cmp: "앱에 표시된 것과 같아야 합니다.",
   evid_lost: "저장하지 못한 메시지가 도착했습니다.",
+  notas_t: "나에게 쓰는 메모", // D-2: notas para ti
+  notas_s: "나만 볼 수 있어요",
+  notas_d: "아이디어, 목록, 사진, 파일을 여기에 저장하세요. 아무에게도 전송되지 않아요.",
   wt_yo_t: "내 Wi-Fi가 꺼져 있어요",
   wt_yo_s: "켜면 파일을 더 빨리 보낼 수 있어요. 인터넷은 필요 없어요.",
   wt_espera: "파일이 기다리고 있어요. Wi-Fi가 켜지면 자동으로 전송돼요. 인터넷은 필요 없어요.",

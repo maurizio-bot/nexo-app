@@ -153,7 +153,13 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
   // ---------- N7a: nadie escribe en mis notas ----------
   const n7 = (await msgsOf(A, idA)).length;
   A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: 'colado', senderNexoId: idA, deviceUUID: idA, messageId: 'msg' + Date.now() + 'zz', timestamp: Date.now(), e2e: true } }));
-  await sleep(800); r.N7_colado = (await msgsOf(A, idA)).length - n7;
+  // y un extraño conectado por Bluetooth: en claro, con mi ID puesto (un texto y «borra todo lo de más de un día»)
+  const crudo = (t) => nA.emit('onPayloadReceived', { deviceId: 'EE:EE:EE:EE:EE:09', data: t, content: t });
+  const sobre = (x) => JSON.stringify({ v: 1, type: 'chat', from: idA, msgId: 'msg' + Date.now() + Math.random().toString(36).slice(2, 8), payload: { text: x, senderNexoId: idA } });
+  for (const t of ['colado en claro', JSON.stringify({ type: 'nexo_act', act: 'dsp', ttl: 1, ts: 1 })]) { try { await crudo(sobre(t)); } catch (e) {} try { await A.win.bleInterface._handlePayload({ deviceId: 'EE:EE:EE:EE:EE:09', data: sobre(t), content: sobre(t) }); } catch (e) {} }
+  A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:messageReceived', { detail: { content: JSON.stringify({ type: 'nexo_act', act: 'dsp', ttl: 1, ts: 1 }), senderNexoId: idA, deviceUUID: idA, messageId: 'msg' + Date.now() + 'yy', timestamp: Date.now(), e2e: true } }));
+  await A.win.vaultAppendMessage(idA, { msgId: 'msg1colado', content: 'colado', _own: false, timestamp: Date.now() });
+  await sleep(1200); await openChat(A, idA); await sleep(600); r.N7_colado = (await msgsOf(A, idA)).length - n7; r.N7_busca_radio = logs.some((l) => /\[A\].*(primer_mensaje|_calStart).*/.test(l) && l.indexOf(idA) >= 0);
 
   // ---------- N4: tras reiniciar ----------
   await closeChat(A); await sleep(1500); const antes = (await msgsOf(A, idA)).length;
@@ -174,7 +180,7 @@ const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJA
     const T = Object.assign({}, (await importSrc('ui/i18n/' + l + '.js')).default, (await importSrc('ui/i18n/' + l + '_b.js')).default);
     ['notas_t', 'notas_s', 'notas_d'].forEach((k) => { if (!T[k] || VOSEO.test(T[k])) r.N7_faltan.push(l + '.' + k); });
   }
-  r.N7_ok = r.N7_colado === 0 && !r.N7_faltan.length;
+  r.N7_ok = r.N7_colado === 0 && !r.N7_busca_radio && !r.N7_faltan.length;
   r.errores = logs.filter((l) => / error: /.test(l) && !/JSDOMERROR|styles\.css|Not implemented|GLOBAL TIMEOUT|net::ERR|fetch|micrófono|getUserMedia/.test(l)).slice(0, 5);
   fin(r.N1_ok && r.N2_ok && r.N3_ok && r.N4_ok && r.N5_ok && r.N6_ok && r.N7_ok && !r.errores.length);
 })().catch((e) => { console.log('NOTAS ' + JSON.stringify({ prueba: 'notas', resultado: 'FALLO', error: String(e && e.stack).replace(/"/g, "'").slice(0, 400) })); fs.writeFileSync(path.join(__dirname, 'last_logs_notas.txt'), logs.join('\n')); process.exit(1); });

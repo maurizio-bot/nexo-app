@@ -503,7 +503,7 @@ function _isProtocolPayload(txt) {
 var _usageHook = null;
 export function vaultSetUsageHook(fn) { _usageHook = (typeof fn === 'function') ? fn : null; }
 function _usageNote(kind, cid, m, prev) { if (_usageHook) { try { _usageHook(kind, cid, m, prev); } catch (e) {} } }
-export async function vaultAppendMessage(contactNexoId, message) {
+export async function vaultAppendMessage(contactNexoId, message) { /* D-2: con mi propio ID, solo lo que escribo yo */ if (message && !message._own && typeof window !== 'undefined' && window.bleInterface && window.bleInterface.localNexoId && _normId(contactNexoId) === _normId(window.bleInterface.localNexoId)) return false;
   if (!contactNexoId || !message) return null;
   var txt = message.text || message.content || '';
   if (_isProtocolPayload(txt)) {

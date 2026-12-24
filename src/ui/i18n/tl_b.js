@@ -871,6 +871,9 @@ export default {
   evid_exported: "Na-save sa Downloads/Nexbeat.",
   evid_cmp: "Dapat ay pareho ito sa nakikita sa app.",
   evid_lost: "May dumating na mensaheng hindi na-save.",
+  notas_t: "Mga tala para sa iyo", // D-2: notas para ti
+  notas_s: "Ikaw lang ang nakakakita",
+  notas_d: "Itago rito ang mga ideya, listahan, larawan o file. Hindi ito ipinapadala kaninuman.",
   wt_yo_t: "Naka-off ang Wi-Fi mo",
   wt_yo_s: "I-on ito para mas mabilis maipadala ang mga file. Hindi kailangan ng internet.",
   wt_espera: "Naghihintay ang file at kusang maipapadala kapag naka-on na ang Wi-Fi. Hindi kailangan ng internet.",

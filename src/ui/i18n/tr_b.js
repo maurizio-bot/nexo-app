@@ -871,6 +871,9 @@ export default {
   evid_exported: "İndirilenler/Nexbeat içine kaydedildi.",
   evid_cmp: "Uygulamada görünenle aynı olmalıdır.",
   evid_lost: "Kaydedilemeyen bir mesaj geldi.",
+  notas_t: "Kendine notlar", // D-2: notas para ti
+  notas_s: "Yalnızca sen görürsün",
+  notas_d: "Fikirleri, listeleri, fotoğrafları veya dosyaları burada sakla. Kimseye gönderilmez.",
   wt_yo_t: "Wi-Fi'ınız kapalı",
   wt_yo_s: "Açın, dosyalar daha hızlı gitsin. İnternet gerekmez.",
   wt_espera: "Dosya bekliyor; Wi-Fi açılınca kendiliğinden gönderilir. İnternet gerekmez.",

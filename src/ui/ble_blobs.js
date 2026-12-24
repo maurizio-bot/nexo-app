@@ -1,3 +1,4 @@
+import { esNotas } from './notas.js'; // D-2
 import { rxClave } from '../core/id_autor.js';
 import { rxTrasGuardar, rxTandaEspera } from './rx_disco.js'; import { ptrGuarda, ptrQuita, ptrVuelve } from './ble_blobs_disco.js'; // S-29, F-73
 import { _normId, _vaultLoadMessages, _vaultAppendMessage, _safeDispatchEvent, _netNx, BLE_STATES, BT_FILE_MAX_CHARS, _isPathDev, _hasNativeMethod, _safeNativeCall } from './ble_helpers.js';
@@ -253,6 +254,7 @@ export const BLE_BLOB_METHODS = {
   },
 
   sendFile(deviceUUID, fileId, base64Data, meta) {
+    if (esNotas(deviceUUID)) return Promise.resolve(); // D-2
     var self = this;
     // 3197 (hallazgo del ayudante de la 3193, 17-11): en vuelo desde ya hasta que lo toma el sistema de envío (flujo por trozos o buzón
     // de archivos, que tienen su propia marca) o falla. Antes, en el margen de 0,5 s de abajo el reenvío de pendientes lo mandaba por

@@ -196,6 +196,7 @@ export const BLE_RECEIVE_METHODS = {
       try { pc = JSON.parse(raw); } catch (e) {}
       if (pc && pc.payload && typeof pc.payload.text === 'string' && e2eAnyEncrypted(pc.payload.text)) pc = null;
       var claimed = pc && pc.type === 'chat' && pc.payload ? _normId(pc.from || pc.payload.senderNexoId || '') : '';
+      if (claimed && claimed === _normId(self.localNexoId)) { console.warn('[E2E] Mensaje sin cifrar que dice ser mío: descartado'); return Promise.resolve(null); } // D-2 // i18n-ok: registro
       // 06-12 (group_sobre.js): salvo el de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda
       if (claimed && self._isKnownSender(claimed) && !(data.grpSobre && data.source === 'net')) {
         console.warn('[E2E] Mensaje sin cifrar que dice ser de ' + claimed + ': descartado');
@@ -485,6 +486,8 @@ export const BLE_RECEIVE_METHODS = {
           var contactByDevice = _getContactByDeviceId(deviceId);
           if (contactByDevice) senderUUID = contactByDevice.nexoId || contactByDevice.deviceUUID;
         }
+        // D-2: nada de fuera es mío. Mi propio ID es el chat de mis notas: sin esto, cualquiera cerca podía escribir o borrar en ellas
+        if (!isControl && senderUUID && _normId(senderUUID) === _normId(self.localNexoId)) { console.warn('[E2E] Llega algo que dice ser mío: descartado sin guardar'); return; } // i18n-ok: registro
         // Ronda 2768 (seguridad): un mensaje de un contacto que no llegó cifrado lo escribió otro (ver _prePayload): ni se
         // guarda, ni se muestra, ni cambia la dirección del contacto (antes la pasaba a la del intruso)
         // (06-12: o lo de dentro del sobre de un grupo, ya comprobado con la firma de quien lo manda: group_sobre.js)

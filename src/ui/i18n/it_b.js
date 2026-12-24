@@ -871,6 +871,9 @@ export default {
   evid_exported: "Salvato in Download/Nexbeat.",
   evid_cmp: "Deve essere la stessa che si vede nell’app.",
   evid_lost: "È arrivato un messaggio che non è stato possibile salvare.",
+  notas_t: "Note per te", // D-2: notas para ti
+  notas_s: "Le vedi solo tu",
+  notas_d: "Salva qui idee, liste, foto o file. Non vengono inviati a nessuno.",
   wt_yo_t: "Il tuo Wi-Fi è spento",
   wt_yo_s: "Accendilo e i file partiranno più veloci. Non serve internet.",
   wt_espera: "Il file aspetta e parte da solo quando il Wi-Fi si accende. Non serve internet.",

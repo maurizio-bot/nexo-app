@@ -465,7 +465,7 @@ const _BLE_CONNECTION_METHODS_BASE = {
   // la vez, para saber si está cerca. Después solo si falla (pendiente sin ✓✓ pasado el margen).
   _calOnSent(nexoId) {
     var self = this, nx = _normId(nexoId);
-    if (!/^nx[0-9a-z]{8}$/.test(nx) || self.isDummyMode || !self.nativePlugin) return;
+    if (!/^nx[0-9a-z]{8}$/.test(nx) || nx === _normId(self.localNexoId) || self.isDummyMode || !self.nativePlugin) return; // D-2: una nota para mí no busca a nadie
     var now = Date.now();
     if (!self._calLastTalk) self._calLastTalk = new Map();
     var last = self._calLastTalk.get(nx) || 0;

@@ -870,6 +870,9 @@ export default {
   evid_exported: "Saved in Downloads/Nexbeat.",
   evid_cmp: "It should match the one shown in the app.",
   evid_lost: "A message arrived that couldn’t be saved.",
+  notas_t: "Notes to self", // D-2: notas para ti
+  notas_s: "Only you can see them",
+  notas_d: "Save ideas, lists, photos or files here. They aren't sent to anyone.",
   wt_yo_t: "Your Wi-Fi is off",
   wt_yo_s: "Turn it on and files will go faster. No internet needed.",
   wt_espera: "The file waits and is sent by itself once Wi-Fi is on. No internet needed.",
