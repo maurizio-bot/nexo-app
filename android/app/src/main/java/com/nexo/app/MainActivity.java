@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     // es ese el caso, pedimos "mostrar sobre el bloqueo" y "encender la pantalla" ANTES de nada, para que se encienda al
     // instante (si se hiciera siempre, la app se vería sobre el bloqueo al abrirla normal, lo que no queremos). Para una
     // llamada ya sonando con la app viva, el plugin hace lo mismo al recibir el intent (showOverLock).
+    boolean porLlamada = false;
     try {
       Intent it = getIntent();
       // S-C1 (auditoría 23-11): esta pantalla está exportada; solo con el MISMO testigo que comprueba el plugin
@@ -34,6 +35,7 @@ public class MainActivity extends BridgeActivity {
       String tok = (it != null) ? it.getStringExtra(com.nexo.ble.MsgNotifier.EXTRA_CALL_TOKEN) : null;
       boolean tokOk = tok != null && tok.equals(com.nexo.ble.MsgNotifier.getCallIntentToken());
       if (tokOk && (it.hasExtra(com.nexo.ble.MsgNotifier.EXTRA_CALL_FROM) || it.hasExtra(com.nexo.ble.MsgNotifier.EXTRA_ANSWER))) {
+        porLlamada = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) { setShowWhenLocked(true); setTurnScreenOn(true); }
         else {
           getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED
@@ -50,6 +52,8 @@ public class MainActivity extends BridgeActivity {
     getWindow().setBackgroundDrawable(new ColorDrawable(0xFF070812));
     nexoSystemBars();
     nexoBackSetup();
+    // F-132: sobre el bloqueo, mientras la app carga no se ve nada más que quién llama
+    if (porLlamada) { try { com.nexo.ble.CallFront.alCrear(this); } catch (Throwable t) { Log.w("NEXO", "Tapa de la llamada: " + t.getMessage()); } }
 
     // REGISTRO CRÍTICO: Plugin BLE local
     registerPlugin(NexoBlePlugin.class);

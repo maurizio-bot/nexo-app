@@ -1,6 +1,6 @@
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
 import { _isBLEContact } from './ble_helpers.js';
-import { _LOCALES, _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
+import { _LOCALES, sinLocales, _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
 import { pideGrupos, claveEspera } from './groups.js'; // F-23b
 import { e2eAnyEncrypted, e2eOpenText, e2eOpenToB64 } from '../vault/e2e_proto.js';
 import { opDentro, opOido, opSinSello } from './adj_opciones.js';
@@ -298,7 +298,7 @@ export const ackResume = {
       window.dispatchEvent(new CustomEvent('nexo:ble:messageReceived', {
         detail: {
           deviceId: meta.hp > 0 ? null : deviceId, deviceUUID: meta.fr || senderId,
-          content: content, senderName: meta.f || 'NEXO',
+          content: sinLocales(content), senderName: meta.f || 'NEXO', // SEG-R 6
           senderNexoId: meta.fr || senderId, messageId: msgId || meta.msgId,
           source: 'ble', timestamp: meta.rxTs || meta.ts || Date.now(), seq: meta.seq || 0, e2e: !!wasE2e
           // FIX v3.2.13: sin fromVault; con fromVault main.js no lo guardaba y se perdía si el chat estaba cerrado

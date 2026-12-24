@@ -36,7 +36,7 @@ class NexoConnection(
     // self-managed: la app pone su propia UI de llamada entrante → el aviso CallStyle probado.
     override fun onShowIncomingCallUi() {
         nl("INFO", "Llamada entrante de …${who()}: aviso de llamada del sistema")
-        try { MsgNotifier.get(ctx).postCallNotification(from, name, video, offer) } catch (e: Throwable) { nl("WARN", "Aviso de llamada: ${e.message}") }
+        try { MsgNotifier.get(ctx).postCallFromTelecom(from, name, video, offer) } catch (e: Throwable) { nl("WARN", "Aviso de llamada: ${e.message}") }
     }
 
     @Suppress("DEPRECATION")
@@ -93,7 +93,7 @@ class NexoConnection(
             val tap = CallTap(from.lowercase(), System.currentTimeMillis(), offer)
             MsgNotifier.pendingDecline = tap
             NexoBlePlugin.declinedFromNotification(tap)
-            try { MsgNotifier.get(ctx).cancelCall(from) } catch (e: Throwable) {}
+            try { MsgNotifier.get(ctx).cancelCall(from); CallFront.finSinApp(ctx) } catch (e: Throwable) {}
         } catch (e: Throwable) {}
         closeCall()
     }

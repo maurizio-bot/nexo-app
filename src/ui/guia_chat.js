@@ -130,7 +130,7 @@ function _pide(p) {
   if (p === 'reaccionar') return t('guia_p2', 'Dale dos toques a este mensaje para ponerle ❤️.');
   if (p === 'voz') return t('guia_p3', 'Ahora una nota de voz: mantén presionado el micrófono 🎤 y suéltalo para enviarla.');
   if (p === 'cerca') return t('guia_p4', '¿Hay alguien con Nexbeat a tu lado? Lo encuentro por Bluetooth, aunque no haya internet.');
-  return t('guia_p5', 'Invita a quien más te escribe: en cuanto toque el enlace, ya están conectados.');
+  return t('guia_p5', 'Invita a quien más te escribe: en cuanto toque el enlace te llega su solicitud. La aceptas y ya pueden hablar.');
 }
 function _letreroTxt(p) {
   if (p === 'escribir') return t('guia_l1', 'Escribe aquí');

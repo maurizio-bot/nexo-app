@@ -14,40 +14,54 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
-- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
-- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
-- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
+- Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.
+- La solicitud que mandas se ve en tu lista: «Esperando que acepte».
+- El botón «+» ya no tapa textos y «atrás» ya no te saca de la bienvenida.
+- El icono lleva gorro por Navidad.
 </es-419>
 <it-IT>
-- Quando blocchi qualcuno che ti stava cercando in modalità concerto, la tua posizione smette subito di essergli inviata.
-- Con Nexbeat chiusa, i tuoi messaggi nei gruppi in comune partono anche verso di lui, e i suoi del gruppo ti arrivano completi anche se lunghi.
-- Con Nexbeat chiusa, ciò che scrive solo a te continua a non arrivare.
-- Quando inizi a parlare con qualcuno di nuovo non resta più il falso avviso di versione vecchia.
+- Le chiamate e videochiamate in arrivo occupano tutto lo schermo: con il telefono bloccato, in un'altra app o dentro Nexbeat. I permessi si chiedono una sola volta.
+- La richiesta che invii si vede nella tua lista: in attesa che accetti.
+- Il pulsante «+» non copre più i testi e «indietro» non ti fa uscire dal benvenuto.
+- L'icona ha il cappello di Natale.
 </it-IT>
 <en-US>
-- When you block someone who was looking for you in concert mode, your location stops being sent to them right away.
-- With Nexbeat closed, your messages in groups you share go out to them too, and theirs in the group reach you complete even when long.
-- With Nexbeat closed, what they write only to you still does not arrive.
-- When you start talking to someone new, the false “old version” notice no longer stays.
+- Incoming calls and video calls fill the whole screen: with the phone locked, in another app or inside Nexbeat. Permissions are asked for only once.
+- A request you send now shows in your list, waiting to be accepted.
+- The “+” button no longer covers text, and “back” no longer takes you out of the welcome.
+- The icon wears a Christmas hat.
 </en-US>
 <pt-BR>
-- Ao bloquear alguém que estava procurando você no modo show, sua localização deixa de ser enviada na hora.
-- Com o Nexbeat fechado, suas mensagens nos grupos em comum também saem para essa pessoa, e as dela no grupo chegam completas mesmo quando longas.
-- Com o Nexbeat fechado, o que ela escrever só para você continua sem chegar.
-- Ao começar a falar com alguém novo, o aviso falso de versão antiga não fica mais na tela.
+- As chamadas e videochamadas recebidas ocupam a tela inteira: com o celular bloqueado, em outro app ou no Nexbeat. As permissões são pedidas uma só vez.
+- A solicitação que você envia aparece na sua lista, esperando ser aceita.
+- O botão «+» não cobre mais os textos e «voltar» não tira você das boas-vindas.
+- O ícone usa gorro de Natal.
 </pt-BR>
 <fr-FR>
-- Quand tu bloques quelqu'un qui te cherchait en mode concert, ta position cesse aussitôt de lui être envoyée.
-- Nexbeat fermée, tes messages dans vos groupes en commun partent aussi vers lui, et les siens dans le groupe t'arrivent complets même s'ils sont longs.
-- Nexbeat fermée, ce qu'il écrit à toi seul n'arrive toujours pas.
-- Avec un nouveau contact, le faux avis « ancienne version » ne reste plus affiché.
+- Les appels et appels vidéo reçus occupent tout l'écran : téléphone verrouillé, dans une autre appli ou dans Nexbeat. Les autorisations sont demandées une seule fois.
+- La demande que tu envoies apparaît dans ta liste, en attente.
+- Le bouton « + » ne cache plus de texte et « retour » ne te fait plus sortir de la bienvenue.
+- L'icône porte un bonnet de Noël.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
 
-### APK siguiente a la 3760 (F-133; rev/5a7b474, 24-12-2026)
+### APK 3767 (24-12-2026)
+- En un grupo, el aviso de un mensaje de alguien que no es tu contacto muestra su ID de Nexbeat, no el nombre que esa persona se ponga.
+- El bloqueo de contactos es más firme.
+- Al reenviar una foto o un archivo que te llegó, siempre sale el mismo que ves.
+
+### APK 3766 (24-12-2026)
+- Si reenvías un archivo que mandaste por internet a un contacto que estaba sin conexión, ya no se sube otra vez: sale más rápido y gasta menos datos.
+
+### APK 3763 (24-12-2026)
+- Al bloquear a alguien que te estaba buscando en el modo concierto, tu ubicación deja de enviársele al momento.
+- Con Nexbeat cerrada, tus mensajes de los grupos que comparten también le salen, y los suyos del grupo te llegan completos aunque sean largos.
+- Con Nexbeat cerrada, lo que te escriba a ti solo sigue sin llegar.
+- Al empezar a hablar con alguien nuevo ya no se queda el aviso falso de que usa una versión vieja.
+
+### APK 3762 (24-12-2026)
 - Cuando un contacto cercano cierra la app y vuelve, tu teléfono insiste hasta oírlo si el Bluetooth estaba ocupado. Antes podía cortarse esa conexión.
 
 ### APK 3760 (23-12-2026)

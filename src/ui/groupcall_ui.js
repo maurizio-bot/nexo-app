@@ -6,6 +6,7 @@
  * Botón «Llamar al grupo» en la cabecera del chat (solo cuando el chat es un grupo; los botones 1-a-1 de calls_ui se
  * ocultan ahí). La pantalla escucha nexo:gcall (estado), nexo:gcallRing (entrante) y nexo:gcallEnded (fin).
  */
+import { trasDesbloquear } from './call_full.js';
 import { callEndedBg } from './call_bg.js';
 import { t } from './i18n.js';
 import { _pickContact } from './ui_bits.js';
@@ -200,9 +201,9 @@ function _render(st) {
       var gcall = _gcall(); if (!gcall) return;
       var cur = gcall.state ? gcall.state() : null;
       var ex = ((cur && cur.members) || []).concat([_me()]);
-      _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: ex, onPick: function(nx) {
+      trasDesbloquear(function() { _pickContact({ title: t('call_add_pick', 'Agregar a la llamada'), exclude: ex, onPick: function(nx) {
         gcall.addMember(nx).catch(function(err) { callToast((err && err.message) || 'Error', 3500); });
-      } });
+      } }); });
     });
     // #138 (dueño 31-10): CÁMARA on/off (sin re-llamar: activar la cámara pasa la llamada a vídeo) y GIRAR (delante/detrás).
     if (live) B(st.cameraOn ? 'cam' : 'camOff', st.cameraOn ? t('call_camera_off', 'Cámara no') : t('call_camera', 'Cámara'), 'gc-add gc-k-cam', function() { var g = _gcall(); if (g) g.camera(!st.cameraOn); });

@@ -142,7 +142,13 @@ export function trozoMudo(autor, msg, yo) {
 
 // ¿Este contenido (lo que sale a un bloqueado o llega de él) es de un GRUPO? Eso sigue (en los grupos se le sigue viendo)
 export function isGroupWire(content) {
-  return typeof content === 'string' && (content.indexOf('"nexo_grp"') >= 0 || content.indexOf('"nexo_gcall"') >= 0);
+  if (typeof content !== 'string' || (content.indexOf('"nexo_grp"') < 0 && content.indexOf('"nexo_gcall"') < 0)) return false;
+  // Tiene que SERLO (lo mismo que piden parseGroupEnvelope y isGroupCallEnvelope): con solo buscar la palabra, algo 1 a 1 que la llevara dentro
+  // entraba de alguien bloqueado
+  try {
+    var o = JSON.parse(content);
+    return !!o && (o.type === 'nexo_gcall' || (o.type === 'nexo_grp' && /^gr[0-9a-z]{8}$/.test(_n(o.g)) && Array.isArray(o.m) && typeof o.c === 'string'));
+  } catch (e) { return false; }
 }
 
 try { if (typeof window !== 'undefined') window.__nexoBlock = { set: setBlocked, isBlocked: isBlocked, list: blockedIds }; } catch (e) {} // gancho de pruebas (bloqueo.js)

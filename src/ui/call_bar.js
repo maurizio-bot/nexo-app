@@ -64,6 +64,7 @@ export function minimizeCall(kind) {
   el.classList.add('nc-minimized');
   _bar();
   console.log('[CALL] Llamada minimizada: barra arriba');
+  window.dispatchEvent(new CustomEvent('nexo:callMin')); // F-132: call_full.js
   return true;
 }
 
@@ -74,6 +75,7 @@ export function restoreCall() {
   clearInterval(_timer); _timer = null;
   var b = document.getElementById('nexo-call-bar'); if (b) b.remove();
   document.documentElement.classList.remove('nx-callbar');
+  window.dispatchEvent(new CustomEvent('nexo:callMin'));
 }
 
 function _bar() {

@@ -114,7 +114,6 @@ import { initAppLock, securitySectionHtml, renderSecuritySection, lockEnabled } 
 import { applyStaticI18n, syncNativeLang, t as _t } from './ui/i18n.js'; // #132 idioma: traducir el HTML estático + textos de estado
 import { initPerf } from './ui/perf.js';
 import { initPress } from './ui/press.js'; // NEXO Touch (build 2968): un motor de presionado + háptica del sistema
-import { batteryGuard } from './ui/battery_prompt.js';
 import { welcomeGuide } from './ui/welcome_guide.js'; // #dueño 05-11: guía de bienvenida la primera vez (antes del aviso de batería)
 import { nameGate, loadDisplayName, applyDisplayName } from './ui/display_name.js'; // #dueño 06-11: nombre fijo (pedido 1 vez, no se cambia)
 import { createNotifier } from './ui/notify.js';
@@ -474,34 +473,6 @@ function installContactNameAutosize() {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installContactNameAutosize); else installContactNameAutosize();
 
 // Ronda 2758: chats de grupo (groups.js / groups_ui.js)
-// Ronda 2765: una vez, pedir que el ahorro de batería no congele NEXO (el Vivo del dueño la congelaba y los avisos
-// llegaban tarde); el resto de ajustes, en Perfil → Avisos con la pantalla apagada
-function _askBackgroundOnce() {
-  var pl = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.NexoBLE;
-  if (!pl || typeof pl.alertSettings !== 'function') return;
-  pl.alertSettings().then(function(r) {
-    if (!r) return; // 3153: con las notificaciones denegadas también se pide lo de la batería (Honor: ambas faltaban y no salía nada)
-    // Lo fundamental para recibir en segundo plano: que el ahorro de batería no congele NEXO. Ronda 2811 (pedido del
-    // dueño): ya no se salta en mudo al ajuste del sistema, sino una pantalla clara COMO UN PERMISO (battery_prompt.js)
-    // que explica por qué y, en los teléfonos agresivos (Vivo, Samsung…), guía además al inicio automático.
-    if (r.battery === false) {
-      console.log('[NOTIF] Se muestra el aviso de ahorro de batería (como un permiso)');
-      batteryGuard({ plugin: pl, settings: r });
-      return; // una sola pantalla de ajustes por arranque; lo que falte se pide en el siguiente
-    }
-    // Batería ya exenta: que no vuelva a salir el aviso nunca.
-    try { if (localStorage.getItem('nexo_bat_prompt_done') !== '1') localStorage.setItem('nexo_bat_prompt_done', '1'); } catch (e) {}
-    // Ronda 2784 (#81): pantalla completa de llamadas/videollamadas en Android 14 — se pide una vez si no está concedida
-    // (sin ella la llamada entra solo como aviso, no con los botones Contestar/Rechazar a pantalla completa). Como la
-    // batería ya suele estar concedida (como en el teléfono del dueño), aquí es donde entra este aviso.
-    var fsAsked = false; try { fsAsked = localStorage.getItem('nexo_fs_asked') === '1'; } catch (e) {}
-    if (r.fullScreen === false && !fsAsked) {
-      try { localStorage.setItem('nexo_fs_asked', '1'); } catch (e) {}
-      console.log('[NOTIF] Se pide el permiso de pantalla completa para llamadas');
-      pl.openAlertSetting({ what: 'fullScreen' }).catch(function() {});
-    }
-  }).catch(function() {});
-}
 window.NEXO_openGroupChat = openGroupChat;
 window.NEXO_sendGroupText = sendGroupText;
 window.NEXO_openGroupMenu = openGroupMenu;
@@ -544,6 +515,7 @@ window.vaultSaveFile = vaultSaveFile; window.vaultLoadFile = vaultLoadFile; wind
 window.vaultSaveContacts = vaultSaveContacts;
 window.vaultNoteRemoveWhy = vaultNoteRemoveWhy; window.vaultRemovedLog = vaultRemovedLog; // 01-12: contactos quitados, al diagnóstico
 window.vaultLoadMessages = vaultLoadMessages;
+window.vaultSetMessageFields = vaultSetMessageFields; // F-136: ble_ack_files.js guarda así en el mensaje el puntero del buzón y cuándo volvió a subirse
 window.vaultOlvidaChat = vaultOlvidaChat; window.vaultPendMaybe = vaultPendMaybe; window.vaultPendIdxInfo = vaultPendIdxInfo; // EDC_LIMITES cambio 3: a quién leer en el reenvío global
 window.vaultLoadRecent = vaultLoadRecent;
 // ronda 2889: fondo de pantalla (lo usa Ajustes y el simulador tests/sim/fondo.js)
@@ -783,4 +755,4 @@ window.NEXO_sendVideo = _sendVideo; // pruebas (tests/sim/video.js)
 window.NEXO_sendAttachment = _sendAttachment; // pruebas (tests/sim/once.js: foto de una vez)
 if (typeof module !== 'undefined' && module && module.hot) module.hot.accept();
 // Para main_chats.js (reestructuración 15-11)
-export { _notifier, _autoScan, _refreshLinkSubtitle, _askBackgroundOnce, SAFETY_TIMEOUT };
+export { _notifier, _autoScan, _refreshLinkSubtitle, SAFETY_TIMEOUT };

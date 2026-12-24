@@ -14,6 +14,7 @@ import { parseInvite, shareInvite } from './invite.js'; // 3129: enlace de invit
 import { addEmptyNote } from './add_empty.js'; // 04-12: «Agregar» sin nadie / sin Bluetooth dice por qué
 import { guiaFila, guiaAviso } from './guia_chat.js'; // dueño 05-12: guía interactiva
 import { btOffAviso } from './bt_aviso.js'; // dueño 05-12: Bluetooth apagado al buscar
+import { enviadasFilas } from './enviadas.js'; // F-94
 import { invitacionLlego, listaVacia } from './primeros.js'; // DOC2: invitación de un toque y lista vacía con tarjetas
 import { aroFila, aroConfirma, aroNeutro } from './aro_camino.js'; // F-3b: aro del camino en la foto
 import { personAvatar } from './person_avatar.js'; // 3140: el círculo de color de Contactos
@@ -358,6 +359,7 @@ export const BLE_UI_METHODS = {
         self.renderRequests(); self.renderContactsList();
         try { var d = (e && e.detail) || {}; var who = (self.groups && d.by) ? self.groups.memberName(d.by) : ''; _showToast(t('grp_inv_toast', '👥 {name} te agregó a «{group}» — acepta o rechaza en «Solicitudes para ti»').replace('{name}', function() { return who || '?'; }).replace('{group}', function() { return d.name || ''; }), 'info'); } catch (x) {}
       });
+      window.addEventListener('nexo:ble:reqSent', function() { self.renderContactsList(); }); // F-94
       window.addEventListener('nexo:ble:reqAccepted', function(e) {
         self.renderRequests(); self.renderContactsList();
         if (addNote) { addNote.style.color = 'var(--nx-cyan)'; addNote.textContent = t('add_accepted', '{name} te aceptó. Ya están conectados.').replace(/\{name\}/g, (e.detail && (e.detail.name || e.detail.id)) || t('add_your_contact', 'Tu contacto')); }
@@ -613,7 +615,7 @@ export const BLE_UI_METHODS = {
     self._lastContactsRender = Date.now();
     var list = this.elements.mainContactsList;
     if (!list) return;
-    list.innerHTML = '';
+    list.innerHTML = ''; list.classList.remove('nx-vacia');
     // 3196 (dueño 17-11): con el buscador de Contactos abierto y algo escrito, solo lo que coincide (contacts_search.js). Se
     // aplica aquí, en el dibujo, para que siga puesto cuando la lista se redibuja sola (mensaje nuevo, alguien se conecta).
     var csq = contactSearchQuery();
@@ -655,11 +657,11 @@ export const BLE_UI_METHODS = {
       list.innerHTML = '';
       if (!csq) self._prependReqBanner(list); // sin contactos todavía, pero la solicitud pendiente igual tiene que avisarse
       if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba
-      if (this.elements.mainEmptyMsg && !_lvAll) { listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
+      if (this.elements.mainEmptyMsg && !_lvAll) { list.classList.add('nx-vacia'); listaVacia(this.elements.mainEmptyMsg); this.elements.mainEmptyMsg.classList.add('visible'); if (!csq && !_lvv) enviadasFilas(self, list, _getBLEContacts(), _normId); } // DOC2 #6 (01-12: no si solo están quitados o archivados)
       return;
     }
     if (this.elements.mainEmptyMsg) this.elements.mainEmptyMsg.classList.remove('visible');
-    if (!csq && !_lvv) guiaFila(list); // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats
+    if (!csq && !_lvv) { guiaFila(list); enviadasFilas(self, list, _getBLEContacts(), _normId); } // dueño 05-12: el chat «Nexbeat» (guía interactiva) fijo arriba, antes de los chats; F-94: y lo que espera respuesta
     // 3196: por nombre sin acentos ni mayúsculas, o por un trozo del NEXO ID (con o sin «NX»); los grupos, por su nombre. Se filtra
     // antes de ordenar: lo que queda sale en el mismo orden que en la lista completa (fijados, nuevo, el más reciente arriba).
     if (csq) {

@@ -9,7 +9,8 @@
 //      MANDA UNA SOLICITUD, no es pase directo): «Solicitud enviada a Ana», nadie se agrega solo; Ana la acepta a mano → conectados, se
 //      abre el chat con Ana y el saludo listo en la caja. Toques de Luis hasta el chat: ≤ 3, sin escribir nada.
 //  P4  Ana la ve en «Solicitudes para ti» como «te mandó su solicitud con tu enlace»; ya no sale «se agregó con tu enlace · Deshacer».
-//  P5  los avisos NO se piden al abrir; con el PRIMER CONTACTO (05-12): «¿Te aviso cuando Ana te escriba?» → el diálogo de Android.
+//  P5  F-132 (dueño 23-12): los permisos que faltan, una sola vez y en fila, tras la portada y el Bluetooth y antes de «Ana te está
+//      esperando» (permisosfila.js); con el primer contacto ya no se pide nada.
 //  P6  nada encima del primer chat: ni el aviso de batería ni el de versión nueva.
 //  P7  M (sin enlace): tras la portada, la lista vacía trae (05-12) invitar con enlace, «Tengo su ID o su enlace», «Cerca de ti» en positivo
 //      y «Eres de los primeros»; ni avisos ni la pregunta del diagnóstico (versión que pregunta) antes del primer chat.
@@ -66,7 +67,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   RELAYS = [await r1.start(), await r2.start()];
   const radio = new Radio();
   const nA = new NativePhone('A', 'AA:AA:AA:AA:AA:01', Object.assign({}, base, { wifi: 'casa' }));
-  const nL = new NativePhone('L', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina', bleUngranted: true }));
+  const nL = new NativePhone('L', 'BB:BB:BB:BB:BB:02', Object.assign({}, base, { wifi: 'oficina', bleUngranted: true, alerts: { notifications: false, battery: false } }));
   const nM = new NativePhone('M', 'CC:CC:CC:CC:CC:03', Object.assign({}, base, { wifi: 'calle', bleUngranted: true }));
   [nA, nL, nM].forEach((n) => { radio.add(n); n.load(); });
   const A = boot('A', nA, { nexo_display_name: 'Ana', nexo_welcome_done: '1' });
@@ -86,9 +87,12 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P1_pide_bluetooth = await waitFor(() => nL.bleAsked >= 1, 5000);
   r.P1_ok = r.P1_portada && r.P1_frase && r.P1_sin_dialogos && r.P1_pide_bluetooth;
   await ready(L);
+  const permisos = async (p) => { const v = []; for (let i = 0; i < 6; i++) { if ((await waitFor(() => $(p, 'nexo-permisos') && v.indexOf($(p, 'nexo-permisos').getAttribute('data-paso')) < 0, v.length ? 2500 : 9000)) === false) break; const o = $(p, 'nexo-permisos'); if (!o) break; v.push(o.getAttribute('data-paso')); click(p, $(p, 'nexo-perm-si')); } return v.join(','); };
   // llega la invitación de Ana (Google Play la pasa al abrir por primera vez; también al tocar el enlace)
   nL.emit('onInviteLink', { id: m[1].toLowerCase(), code: m[2], name: 'Ana', x: m[4] || '', play: true });
 
+  await permisos(A);
+  r.P5_fila = await permisos(L); r.P5_pide = nL.notifPermAsked === 1; // los toques de los permisos no cuentan en los de llegar al chat
   // P2: identidad automática, sin pantalla del nombre ni guía larga
   await sleep(4800); // la cadena de la bienvenida corre a los 4 s del arranque
   r.P2_sin_nombre = !$(L, 'nexo-name-overlay');
@@ -98,7 +102,6 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
 
   // P3: «Ana te está esperando» → un toque → conectados, chat abierto y saludo listo
   r.P3_espera = await waitFor(() => /Ana te está esperando/.test(txt(L, 'nx-espera')), 8000);
-  r.P5_aun_no = !nL.notifPermAsked && !$(L, 'nx-pri-ask');
   r.P3_boton = txt(L, 'nx-espera-ok');
   toques.push(r.P3_boton); click(L, $(L, 'nx-espera-ok'));
   // P12 (dueño 05-12, seguro del nombre): antes de aceptar la invitación, su nombre; sin él no se conecta
@@ -128,16 +131,14 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
   r.P3_ok = r.P3_espera && r.P3_boton === 'Hablar con Ana' && r.P3_solicitud && r.P3_dice_enviada && r.P3_nadie_solo && r.P3_conectados && r.P3_sin_bandeja && r.P3_chat_abierto && r.P3_saludo && r.P3_toques <= 3;
   r.P4_aviso = r.P4_bandeja.indexOf(idL + '+inv') >= 0 && r.P4_sin_aviso_viejo;
 
-  // P5: avisos con el primer contacto (antes de mandar nada)
-  r.P5_tarjeta = await waitFor(() => /¿Te aviso cuando Ana te escriba\?/.test(txt(L, 'nx-pri-ask')), 6000);
-  click(L, $(L, 'nx-pri-ask-ok'));
-  r.P5_pide = await waitFor(() => nL.notifPermAsked >= 1, 4000);
-  r.P5_ok = r.P5_aun_no && r.P5_tarjeta && r.P5_pide;
+  // P5: con el primer contacto ya no se pide nada
+  await sleep(2000);
+  r.P5_ok = r.P5_fila === 'notifications,battery' && r.P5_pide && !$(L, 'nx-pri-ask') && !$(L, 'nexo-permisos') && nL.notifPermAsked === 1;
   click(L, $(L, 'send-btn'));
 
   // P6: nada encima del primer chat (batería, versión nueva)
   await sleep(3500);
-  r.P6_sin_bateria = !$(L, 'nexo-bat-allow');
+  r.P6_sin_bateria = !$(L, 'nexo-permisos') && !$(L, 'nexo-bat-allow');
   r.P6_sin_version = !$(L, 'nexo-update-banner');
   r.P6_ok = r.P6_sin_bateria && r.P6_sin_version;
 
@@ -148,7 +149,7 @@ const hasContact = (p, id) => (p.bi.getBLEContacts ? p.bi.getBLEContacts() : [])
 
   // P7: M sin enlace: portada → lista vacía con las cuatro tarjetas, sin pedir nada más
   click(M, $(M, 'nx-portada-ok'));
-  await ready(M);
+  await ready(M); await permisos(M);
   r.P7_tarjetas = await waitFor(() => ['nx-pri-link', 'nx-pri-id', 'nx-pri-near', 'nx-guia-fila'].every((id) => !!$(M, id)), 8000);
   r.P7_pionero = /Eres de los primeros/.test(txt(M, 'main-contacts-empty-msg'));
   r.P7_cerca_positivo = /Cerca de ti/.test(txt(M, 'nx-pri-near')) && /En cuanto llegue alguien/.test(txt(M, 'nx-pri-near'));
