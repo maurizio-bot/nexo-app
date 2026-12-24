@@ -1,5 +1,5 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ah, 24-12 11:55 UTC, tope de contexto) · sucesora: la abre coordinación (linaje 8 de 8)
+## S = A en TANDAS (S-24dic-ah, 24-12 11:55 UTC, tope de contexto) · sucesora: S-24dic-ai (session_011rdCWW8XoYneFm7JZrqQ76), ya abierta; S-24dic-ah se archiva
 - APK 3783 publicada y verde, con la avería del pulpo (viene de la 3781)
 - 1.º EN CI: rev/3738186 = F-154, el arreglo del pulpo, solo (claude/f153-cerrojos, run 51579262780). Antes de subir, verdes: su prueba (roja en dc3f4c6de), todo tests/kotlin 1061 de 1061, compilado de Android y --cambio (67); B, sin objeción. Verde → `subir.js publicar 3738186`, cuando coordinación diga. La vigila y la publica coordinación; hasta entonces no se sube otra rev/*
 - 2.º claude/junta-s @ b2ae01493 = SEG-R 5 + F-149. Sus 9 pruebas por nombre, verdes; `--cambio` CORTADO a mitad por lo del pulpo: repetirlo entero. Juntar antes NEXOCHAT con F-154 (choca NOVEDADES)
