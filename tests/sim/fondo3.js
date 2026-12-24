@@ -58,6 +58,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   const toastsA = [];
   const mo = new A.win.MutationObserver(() => { const t = A.win.document.getElementById('perm-error-toast'); if (t && t.textContent && toastsA[toastsA.length - 1] !== t.textContent) toastsA.push(t.textContent); });
   mo.observe(A.win.document.body, { childList: true, subtree: true, characterData: true });
+  const seFue = () => wait(() => !A.win.document.getElementById('perm-error-toast'), 20); // que se vaya el aviso anterior
   const sheetTxt = async () => {
     A.win.NEXO_WP_LONGPRESS_MS = 40;
     A.win.dispatchEvent(new A.win.CustomEvent('nexo:ble:openChat', { detail: { contactId: idB } })); await sleep(80);
@@ -85,7 +86,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   A.win.setChatWallpaperFor(idB, PER2);
   r.F3_cambio_sin_compartido = !/Compartido ✓/.test(await sheetTxt());
   // F4: B fuera de alcance
-  radio.block(nA, nB); await sleep(4000);
+  radio.block(nA, nB); await sleep(4000); await seFue();
   toastsA.length = 0;
   A.win.shareChatWallpaper(idB);
   await sleep(5000);
@@ -95,7 +96,7 @@ const wait = async (c, s) => { for (let i = 0; i < s * 5; i++) { if (await c()) 
   r.F4_hoja = /Compartido ✓/.test(await sheetTxt());
   // F5: confirmación con otra huella (de un fondo viejo)
   A.win.setChatWallpaperFor(idB, PER);   // PER ya fue confirmado antes, pero ahora vuelve a ser «nuevo» hasta que B lo diga
-  await sleep(5000);   // que se vaya el aviso anterior (dura 4,2 s)
+  await seFue();
   toastsA.length = 0; const nLog5 = logs.length;
   B.win.bleInterface.sendChatMessage(idA, JSON.stringify({ type: 'nexo_act', act: 'wpok', h: 'zzzzzz' }), 'msg' + Date.now() + 'wpokfalso').catch(() => {});
   await sleep(4000);

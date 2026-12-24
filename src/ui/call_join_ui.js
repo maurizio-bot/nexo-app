@@ -25,7 +25,7 @@ export function callingLabel(st, base) { return st && st.dir === 'out' && st.sta
 export function callToast(text, ms) {
   var el = document.createElement('div');
   el.id = 'nexo-call-aviso'; el.setAttribute('role', 'status');
-  el.style.cssText = 'position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2147483646;max-width:90vw;box-sizing:border-box;' +
+  el.style.cssText = 'position:fixed;top:calc(60px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:2147483646;max-width:90vw;box-sizing:border-box;' +
     'padding:12px 20px;border-radius:16px;background:var(--nx-sheet,#141826);border:1px solid var(--nx-line,rgba(255,255,255,.14));color:var(--nx-text,#fff);' +
     'font-size:13px;font-weight:600;line-height:1.35;text-align:center;box-shadow:0 10px 34px rgba(0,0,0,.5);';
   el.textContent = text;
