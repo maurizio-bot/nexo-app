@@ -1,10 +1,11 @@
 // SEG-PQ1: renovación poscuántica DURANTE la conversación (src/vault/e2e_ratchet.js), sin la app: dos «teléfonos» en el mismo proceso.
 // La «app» de la prueba hace lo que hará la de verdad: manda, por la sesión que toca, lo que el cifrado le pide (evento nexo:e2e:pqr).
-// Uso: node ratchet_pq.js [semilla]
+// Uso: node ratchet_pq.js [semilla]   (RATCHET_ANTES=<e2e_ratchet.js de una versión publicada>: el caso 4 habla con ella de verdad)
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), C = require('crypto');
 const { pathToFileURL } = require('url');
 const SRC = path.resolve(__dirname, '../../src/vault'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'nexo-pqr-'));
+const ANTES = process.env.RATCHET_ANTES || '';
 const stores = {}, eventos = {};
 let current = null, copies = 0, desfase = 0;
 const ahoraReal = Date.now; Date.now = () => ahoraReal() + desfase;
@@ -24,7 +25,7 @@ async function phone(name) {
   stores[name] = stores[name] || {}; eventos[name] = [];
   const dir = path.join(tmp, name + '-' + (++copies)); fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'e2e_crypto.mjs'), fs.readFileSync(path.join(SRC, 'e2e_crypto.js')));
-  fs.writeFileSync(path.join(dir, 'e2e_ratchet.mjs'), fs.readFileSync(path.join(SRC, 'e2e_ratchet.js'), 'utf8').replace("'./e2e_crypto.js'", "'./e2e_crypto.mjs'")
+  fs.writeFileSync(path.join(dir, 'e2e_ratchet.mjs'), fs.readFileSync(ANTES && /^VIEJO/.test(name) ? ANTES : path.join(SRC, 'e2e_ratchet.js'), 'utf8').replace("'./e2e_crypto.js'", "'./e2e_crypto.mjs'")
     .replace("'@noble/post-quantum/ml-kem.js'", "'" + pathToFileURL(path.join(__dirname, '.deps/node_modules/@noble/post-quantum/ml-kem.js')).href + "'"));
   const m = await import(pathToFileURL(path.join(dir, 'e2e_ratchet.mjs')).href), c = await import(pathToFileURL(path.join(dir, 'e2e_crypto.mjs')).href);
   const p = { name, nx: 'nx' + name.toLowerCase(), m, c };
@@ -120,7 +121,7 @@ function abre(ck, n, desde, pk, s, a) {
     check('1c la época quedó hecha en los dos', ((ses(A, B).q || {}).e || 0) >= 1 && (ses(B, A).q || {}).e === (ses(A, B).q || {}).e, JSON.stringify([ses(A, B).q, ses(B, A).q]).slice(0, 200));
     check('1d usados y borrados: ni semilla, ni moneda, ni secreto', !['sem', 'm', 'S', 'h'].some((k) => (ses(A, B).q || { [k]: 1 })[k] || (ses(B, A).q || { [k]: 1 })[k]));
   }
-  await require('./ratchet_pq_casos.js')({ phone, pareja, enc, dec, ses, est, cab, pide, servicio, charla, check, stores, eventos, ad, adelanta: (ms) => { desfase += ms; }, C, semilla: Number(process.argv[2]) || 7 });
+  await require('./ratchet_pq_casos.js')({ phone, pareja, enc, dec, ses, est, cab, ANTES, pide, servicio, charla, check, stores, eventos, ad, adelanta: (ms) => { desfase += ms; }, C, semilla: Number(process.argv[2]) || 7 });
   const mal = res.filter((x) => !x).length;
   di('RESULTADO ' + (mal ? 'FALLO ' + mal + ' de ' + res.length : 'OK ' + res.length + ' comprobaciones'));
   fs.rmSync(tmp, { recursive: true, force: true }); process.exit(mal ? 1 : 0);
