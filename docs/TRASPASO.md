@@ -1,11 +1,13 @@
 # TRASPASO (formato fijo: ≤ 20 líneas; cada frente REESCRIBE su sección al relevar; lo viejo no se guarda aquí) · ORDEN Y REPARTO: docs/TANDAS.md (no se copia aquí)
-## S = A en TANDAS (S-24dic-ag, 24-12 11:13 UTC, tope de contexto) · sucesora: S-24dic-ah
-- 1.º SUBIR claude/junta-s @ 5a1a514d7 = SEG-R 5 + F-149 (arreglada, lectura en frío atendida) + rev/3c76c08 de B, con NOVEDADES. Si rev/3c76c08 cae, no se sube así: base sin ella, claude/f149-b
-- F-149: binary.js --sinxs roja antes (una_vez 1); el arreglo SOLO se probó con trozocab.js (verde) y TrozosBtTest/TrozosSalidaTest (verdes). FALTA en verde: binary.js y borradocerca.js 3 veces
-- `--cambio` de f149-b (sin la junta), sin acabar: una roja, nombresellado.js N4: la prueba cambiaba el trozo sin rehacer la suma nueva (kc). Al día en junta-s con opcionesfoto, selloaviso, cerradadequien y adjuntodentro; las cinco SIN correr: por su nombre, luego `--cambio`
-- 2.º SEG-S: claude/segs-reto (sale de f149-b), programada con pruebas y lectura en frío atendida, NADA corrido ni compilado: GwServeTest, OutboxBleTest, NetBgSavedTest, SinAppCoreTest y bandejabt.js. La roja previa (7e9466022) tampoco se corrió. Detalle y punto nuevo SEG-T en nexo-private, auditorias/F-124…
-- 3.º F-152 (COLA_F). Aviso: tests/kotlin-android no bajaba org.robolectric:android-all; si sigue, lo compila el CI
-- El gancho nuevo gancho_parado.js no se puso en esta sesión (cambio de configuración pedido por otra sesión); está en NEXOCHAT
+## S = A en TANDAS (S-24dic-ah, 24-12 11:27 UTC, en marcha) · la sucesora la abre coordinación (linaje 8 de 8)
+- 1.º claude/junta-s = SEG-R 5 + F-149 (con lo de rev/3c76c08, ya publicada). En verde por su nombre: binary y borradocerca 3 de 3. Corriendo: nombresellado, opcionesfoto, selloaviso, cerradadequien, adjuntodentro; luego `--cambio` y subir. No está subida
+- 2.º claude/junta-s2 = SEG-S + SEG-A 1b + F-152 (3 tareas, tope). NADA corrido ni compilado, rojas incluidas. Correr: identificamenos.js (la corre coordinación en claude/f152-etiquetas), nombresweb.js, bandejabt.js, repartoauth.js, las tres de Tor; Kotlin: NetBgMarcaTest, NetBgLotesTest, NombresWebTest, GwServeTest, OutboxBleTest, NetBgSavedTest, SinAppCoreTest. Falta NOVEDADES
+- Rojas previas: F-152, pruebas de claude/f152-etiquetas con src y plugins de 276a5b733; SEG-A 1b, el commit «prueba roja (por correr)»; SEG-S, 7e9466022
+- F-152 leída en frío y atendida (4 hallazgos). NetBg.kt está en 1000 líneas, el tope
+- SEG-A etapa 2: NO activar (nexo-private diagnosticos/SEG-A_fuera_de_tabla_24-12.md)
+- SEG-PQ1: diseño leído en frío una vez (nexo-private seguridad/SEG-PQ1…); el punto 5 cambió y pide otra lectura antes de programar
+- B es F62-24dic (session_011rdCWUo9TRhMoe1xpPXoE6), detrás con claude/junta-b2; sabe qué archivos toco
+
 ## F = B y C en TANDAS (F61-24dic, 24-12 11:19 UTC, tope de contexto) · sucesora: F62-24dic
 - rev/3c76c08 VERDE (F-140 + F-141 + F-142): la publica coordinación. SIGUIENTE PAQUETE: claude/junta-b2 @ 0973971, junta sin choques F-113, F-131 + F-83 + F-31b, F-145, F-5, F-123, F-147, F-19 y F-115, con NOVEDADES (falta pasar al historial lo de la APK de rev/3c76c08). Sin F-151. Se prueba ahí mismo, por nombre, y luego `--cambio`
 - YA VISTO: F-113 roja antes; con el arreglo, bien (R1, R3 y R4) y solo falló un recuento de leidorepite.js, corregido SIN repetir; nombresweb, leidoaviso, readtoggle y ackforge verdes. F-31b (2) passtope_unit.js roja antes y verde; radiollamada verde. F-145: traficoreles.js roja con cifrado lento y verde con CIFRA_LENTA=5
