@@ -248,7 +248,7 @@ object NetBgHome {
         }
         // Bloqueo (dueño 24-11): de un contacto bloqueado, fuera de un grupo, ni aviso ni llamada (la app tampoco lo guarda)
         MutedChats.ensureLoaded({ store(ctx).read(MutedChats.FILE) })
-        if (MutedChats.ignores(nx, group.isNotEmpty()) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
+        if (MutedChats.ignores(nx, group) || (group.isEmpty() && MutedChats.deEntonces(nx, msgId))) { log(ctx, "sobre de $nx (msgId $msgId): contacto bloqueado o eliminado: sin aviso"); return }
         val seen = !isCall && SeenMsgs.has(ctx, msgId, nx)
         val gname = if (isCall || seen || silent) null else groupName(group)
         // 3219: chat o grupo silenciado (la lista la da la app; sin la app, la de lo guardado)

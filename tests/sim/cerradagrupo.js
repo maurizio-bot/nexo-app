@@ -1,10 +1,7 @@
-// SEG-R 10: con la app CERRADA, alguien bloqueado no se salta el bloqueo por escribir un grupo por fuera. Dos teléfonos por Bluetooth, un grupo en
-// común; A bloquea a B y cierra la app. B usa una app modificada: escribe el sobre como quiere y lo sella él mismo (los sellos valen).
-//  K0  lo 1 a 1 de siempre: ni aviso, ni buzón, ni ✓✓;
-//  K1  1 a 1 con un grupo que no es de A; K2 con uno de A en el que B no está; K3 largo, por trozos; K4 con «nexo_gcall» en el sobre; K5 llamada
-//      con un grupo ajeno: igual que K0;
-//  K6  lo de verdad del grupo en común avisa, se guarda y se confirma, corto y largo; y al abrir la app no hay nada de K0 a K5.
-//  K7  B eliminado (sin bloquear): el teléfono sabe que solo comparte ese grupo (qué deja pasar entonces: BlockedContactsTest.kt).
+// SEG-R 10: el bloqueo con la app CERRADA. Dos teléfonos por Bluetooth con un grupo en común; A bloquea a B y cierra la app:
+//  K0 a K5  lo que no es del grupo en común no avisa, ni se guarda, ni se confirma;
+//  K6  lo del grupo en común avisa, se guarda y se confirma, corto y largo; al abrir la app no hay nada de lo demás;
+//  K7  B eliminado (sin bloquear): el teléfono sabe qué grupo comparten (qué deja pasar entonces: BlockedContactsTest.kt).
 // Imprime CERRADAGRUPO {json} y escribe last_logs_cerradagrupo.txt. Uso: node cerradagrupo.js <dir_build>
 'use strict';
 const fs = require('fs');

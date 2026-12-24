@@ -59,6 +59,17 @@ class NetBgMiembroTest {
         assertEquals(0, salio, "a un miembro que no es contacto no le sale nada (ni saludo ni ✓✓)")
         assertEquals(4, paraApp, "los tres mensajes y el ✓✓ quedan para la app")
     }
+    // SEG-R 10: por internet, igual: de un bloqueado o eliminado, solo lo de un grupo mío en el que esté
+    @Test fun deUnMudoSoloLosGruposEnComun() {
+        try {
+            com.nexo.ble.MutedChats.set(emptyMap(), setOf(de)); com.nexo.ble.MutedChats.setComun(mapOf(de to emptySet<String>()))
+            val (avisos, _, paraApp) = corre(true)
+            assertEquals(listOf<String>(), avisos, "sin grupos en común, no avisa"); assertEquals(1, paraApp, "para la app, solo el ✓✓ de uno mío")
+            com.nexo.ble.MutedChats.clear(); com.nexo.ble.MutedChats.setRemoved(setOf(de), setOf(de)); com.nexo.ble.MutedChats.setComun(mapOf(de to setOf("gr12345678")))
+            val (a2, _, p2) = corre(true)
+            assertEquals(listOf("gm123abc_bbbbbbbb"), a2.map { it.substringBefore("|") }, "eliminado: el grupo en común avisa"); assertEquals(2, p2, "eliminado: su mensaje de grupo y el ✓✓; lo privado no")
+        } finally { com.nexo.ble.MutedChats.clear() }
+    }
     // F-135: de un BLOQUEADO con quien comparto grupo, solo lo del grupo: lo 1 a 1 ni ocupa sitio en el almacén (la app lo pide ella y lo
     // tira), no le sale nada mío (ni ✓✓, ni acuse de trozos ya guardados, ni mi ubicación). También antes de que la app dé la lista nueva
     @Test fun deUnBloqueadoSoloLoDelGrupo() {

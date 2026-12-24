@@ -76,12 +76,16 @@ class BgInbox(private val file: File, private val maxBytes: Long = 3_000_000 + T
          * la app cerrada o congelada: ni buzón, ni aviso, ni llamada, ni ✓✓ (sus mensajes se le quedan en ✓). Lo de un grupo (mensaje con
          * su id de grupo o invitación a una llamada de grupo) sigue como siempre. Las confirmaciones (RECEIPT) son de lo mío: se guardan.
          * F-90: lo de un ELIMINADO, igual, y tampoco lo de un grupo si no comparte ninguno (MutedChats.ignores).
+         * SEG-R 10: de un grupo mío en el que esté.
          */
         fun classify(json: String, me: String = ""): Info {
             val info = classifyRaw(json, me)
-            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && (info.group.isNotEmpty() || json.contains("\"nexo_gcall\"")).let { g -> MutedChats.ignores(info.from, g) || (!g && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
+            if ((info.kind == Kind.MESSAGE || info.kind == Kind.NOTIFY_ONLY) && info.group.ifEmpty { if (gcallSuelta(json)) MutedChats.ALGUNO else "" }.let { g -> MutedChats.ignores(info.from, g) || (g.isEmpty() && MutedChats.deEntonces(info.from, info.msgId)) }) return Info(Kind.IGNORE, info.from, "", false, "")
             return info
         }
+
+        // Una llamada de grupo suelta (por su tipo)
+        private fun gcallSuelta(json: String): Boolean = json.contains("\"nexo_gcall\"") && try { JSONObject(json).optString("type") == "nexo_gcall" } catch (e: Exception) { false }
 
         private fun classifyRaw(json: String, me: String): Info {
             // Auditoría (ronda 2774): un JSON descomunal o muy anidado se descarta antes de analizarlo (el analizador del

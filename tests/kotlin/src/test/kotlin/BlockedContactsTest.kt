@@ -33,6 +33,25 @@ class BlockedContactsTest {
         assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A)).kind, "desbloqueado: entra otra vez")
     }
 
+    // SEG-R 10: de un bloqueado o eliminado, solo lo de un grupo mío en el que esté
+    @Test fun soloLosGruposEnComun() {
+        val gc = """{"type":"nexo_gcall","op":"invite","from":"$A","gid":"abcdef123"}"""; val otro = "gr87654321"
+        for (eliminado in listOf(false, true)) {
+            if (eliminado) { MutedChats.set(emptyMap(), emptySet()); MutedChats.setRemoved(setOf(A), setOf(A)) } else MutedChats.set(emptyMap(), setOf(A))
+            MutedChats.setComun(MutedChats.comunFromApp(JSONArray("""[{"id":"NXAAAAAAAA","g":["$G","<b>"]},{"id":"mal","g":[]}]""")))
+            assertEquals(mapOf(A to setOf(G)), MutedChats.comun())
+            assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A, ",\"g\":\"$G\"")).kind, "nuestro grupo: sigue")
+            assertEquals(BgInbox.Kind.NOTIFY_ONLY, BgInbox.classify(gc).kind, "llamada de grupo suelta: compartimos alguno")
+            assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A, ",\"g\":\"$otro\"")).kind, "otro grupo")
+            assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A, ",\"g\":\"$otro\",\"cl\":1")).kind, "ni como llamada")
+            assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(chatFrom(A, ",\"nexo_gcall\":1")).kind, "sin grupo")
+            assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify("""{"v":1,"t":"c","m":"msg1","i":0,"n":2,"fr":"$A","g":"$otro","d":"E2:x"}""").kind, "por trozos")
+            assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(B, ",\"g\":\"$otro\"")).kind, "otro contacto: como siempre")
+            MutedChats.setComun(mapOf(A to emptySet<String>()))
+            assertEquals(BgInbox.Kind.IGNORE, BgInbox.classify(gc).kind, "sin ningún grupo en común, tampoco la llamada")
+        }
+    }
+
     // F-90: lo de un eliminado tampoco entra; lo de un grupo, solo si comparte alguno. Un desconocido sigue llegando (a Solicitudes)
     @Test fun eliminadoNoEntraNiSuena() {
         MutedChats.set(emptyMap(), emptySet()); MutedChats.setRemoved(setOf(A), emptySet())
@@ -68,7 +87,7 @@ class BlockedContactsTest {
         val st = AtRestStore(d) { k }; val w = NetBgSaved.Writer()
         val m = mapOf(G to 0L)
         MutedChats.setRemoved(setOf(A, B), setOf(B))
-        MutedChats.setPast(mapOf(B to longArrayOf(now - 60_000, now)))
+        MutedChats.setPast(mapOf(B to longArrayOf(now - 60_000, now))); MutedChats.setComun(mapOf(A to setOf(G), B to emptySet<String>()))
         assertTrue(MutedChats.save(st, w, m, setOf(A)))
         val raw = String(File(d, MutedChats.FILE).readBytes(), Charsets.ISO_8859_1)
         assertFalse(raw.contains(A), "el bloqueado no está en claro")
@@ -77,6 +96,7 @@ class BlockedContactsTest {
         assertEquals(m, MutedChats.all()); assertEquals(setOf(A), MutedChats.blocked())
         assertTrue(MutedChats.isBlocked("NXAAAAAAAA"))
         assertEquals(setOf(A, B), MutedChats.removed()); assertEquals(setOf(B), MutedChats.removedGrp())
+        assertEquals(mapOf(A to setOf(G), B to emptySet<String>()), MutedChats.comun(), "en qué grupos está cada uno")
         assertTrue(MutedChats.deEntonces(B, "msg${now - 30_000}abc", 0L, now), "los periodos también se guardan")
         // un archivo viejo (sin «blocked»): nadie bloqueado
         assertTrue(MutedChats.blockedFrom("""{"v":1,"chats":[]}""").isEmpty())
