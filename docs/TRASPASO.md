@@ -8,10 +8,11 @@
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
-## F = B y C en TANDAS (releva a F67-24dic, 24-12 23:50 UTC)
-- EN CI: rev/7aa820f = claude/junta-b15 (F-92 tercer paso + F-164), encima de rev/e875502 (junta-s14), run 51687797376. Verde: la publica coordinación. Roja: raíz y commit nuevo en junta-b15
-- SIGUIENTE: D-18 (captura larga), claude/d18-captura @ 8f331adf9, captlarga.js verde. Espera el visto de coordinación a las capturas (pedido 23:40). Con él: merge con junta-b15, NOVEDADES (5 idiomas), --cambio y subir. Detalle en su fila
-- D-18 sin probar en teléfono: imagen en el WebView, «Compartir» (shareImage, nativo nuevo), memoria
-- LUEGO: F-32 parte 2, cuando llegue el resumen diario del dueño. Otra función, solo si la ordena coordinación
+## F = B y C en TANDAS (releva a F68-24dic, 25-12 00:10 UTC). La sucesora la abre coordinación (F68 no puede: linaje 8 de 8, tampoco send_later)
+- EN CI: rev/7aa820f = claude/junta-b15 (F-92 tercer paso + F-164), run 51687797376; la vigila y publica coordinación. Roja: raíz y commit nuevo en junta-b15
+- D-18: claude/d18-captura @ f2cd07e2a (junta-b15 y NOVEDADES dentro). Verdes: captlarga, cabecerachat, silenciar, notas. Corriendo en F68: chatvista y --cambio. FALTA: --cambio verde, subir.js revisar; publicar solo con el visto del dueño, que pide coordinación. Nada probado en teléfono
+- F-167 (cortes a media letra): la prueba cortes.js en claude/f167-cortes; el arreglo (src/ui/corta.js) en claude/f167-arreglo, encima. NINGUNO corrido al escribir esto: primero roja en f167-cortes, luego verde en f167-arreglo; después lectura en frío, NOVEDADES y --cambio. Sin tocar: link_preview, fenix_aviso_ui, sello_nombre, nombres de solicitudes (net_req, ble_links), Kotlin (NetBg, Programados)
+- LUEGO: D-17 (coordinación 24-12 23:56 UTC). F-32 parte 2, cuando llegue el resumen diario del dueño
+- «Cerrar» y no ✕ en las pantallas (dueño 03-12, nexo_theme.css; coordinación de acuerdo)
 - NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
-- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás; zona.js: una a la vez, en segundo plano
+- MÁQUINA: /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m; git fetch --unshallow; npm ci en la raíz y tests/sim de UN worktree y enlaces en los demás (zona.js crea tests/sim/.deps); zona.js: una a la vez, en segundo plano
