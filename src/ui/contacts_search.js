@@ -166,6 +166,7 @@ export function installContactSearch(bi) {
   // al abrir un chat (tocar un resultado, un aviso…) lo escrito se borra: al volver, la lista completa
   window.addEventListener('nexo:ble:openChat', function() { closeContactSearch(true); });
   window.__nexoCloseContactSearch = function() { return closeContactSearch(); };
+  window.__nexoContactSearchOn = function() { return !!(_open || _q || archivedView()); }; // capas.js
   window.NEXO_contactSearch = { open: openContactSearch, close: closeContactSearch, query: contactSearchQuery, match: _csMatch, parse: _csQuery }; // pruebas
 }
 

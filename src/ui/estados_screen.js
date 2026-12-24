@@ -109,7 +109,8 @@ function _onStart(e) {
   }
   var from = _open ? (inScr ? 'scr' : null) : (_fromList(e) ? 'list' : null);
   var W = window.innerWidth || document.documentElement.clientWidth || 360;
-  if (!from || p.clientX < EDGE_PX || p.clientX > W - EDGE_PX) return;   // bordes: el «atrás» del sistema
+  // bordes: el «atrás» del sistema. D-15: volver de Estados vale desde el borde izquierdo (con el gesto de Android llega un touchcancel y no cuenta)
+  if (!from || (p.clientX < EDGE_PX && from !== 'scr') || p.clientX > W - EDGE_PX) return;
   _g = { from: from, x0: p.clientX, y0: p.clientY, x: p.clientX, t: Date.now(), v: 0, on: false, W: W };
 }
 function _onMove(e) {
@@ -246,6 +247,7 @@ export function estadosScreenInit() {
   window.addEventListener('nexo:estado', function() { _render(false); setTimeout(_edgeCheck, 400); });
   window.addEventListener('nexo:ble:closeChat', function() { setTimeout(function() { _render(false); _edgeCheck(); }, 60); });
   window.addEventListener('nexo:ble:openChat', function() { _hintHide(); _edgeHide(); if (_open || _g) _closeNow(); });
+  window.__nexoEstadosOn = function() { return _open || (!!_anim && !!_scr && _scr.classList.contains('nx-est-anim')); }; // capas.js: también mientras sale (un atrás a la vez no cierra otra cosa)
   window.__nexoEstadosBack = closeEstadosScreen;   // el «atrás» de Android (chat_nav.js)
   // 3230: abrir Estados (y, con nx, ir a los de ese contacto): openStatusViewer (estados.js) y las pruebas
   window.__nexoEstadosOpen = function(nx) { if (!_open) _settle(true); if (nx) feedGoNx(nx); return _open; };

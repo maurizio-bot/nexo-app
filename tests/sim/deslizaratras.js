@@ -72,9 +72,9 @@ async function corre(browser, parte) {
     { n: 'encuesta', chat: 1, abre: js('NEXO_openPollSheet()'), sel: '#poll-sheet', hoja: 1 },
     { n: 'stickers', chat: 1, abre: js('__nexoOpenStickerPicker()'), sel: '#sticker-sheet', hoja: 1 },
     { n: 'juegos', chat: 1, abre: js("__nexoOpenGamePicker('" + NX + "')"), sel: '#game-picker-overlay', hoja: 1 },
-    { n: 'gato', chat: 1, abre: js("__nexoTttStart('" + NX + "')"), sel: '#ttt-overlay' },
-    { n: 'conecta4', chat: 1, abre: js("__nexoC4Start('" + NX + "')"), sel: '#c4-overlay' },
-    { n: 'tetris', chat: 1, abre: js('__nexoOpenTetris()'), sel: '#tetris-overlay' },
+    { n: 'gato', chat: 1, abre: js("__nexoTttStart('" + NX + "')"), sel: '#ttt-overlay', hoja: 1 },
+    { n: 'conecta4', chat: 1, abre: js("__nexoC4Start('" + NX + "')"), sel: '#c4-overlay', hoja: 1 },
+    { n: 'tetris', chat: 1, abre: js('__nexoOpenTetris()'), sel: '#tetris-overlay', hoja: 1 },
     { n: 'camara', chat: 1, abre: js("document.getElementById('camera-preview-overlay').classList.remove('hidden')"), sel: '#camera-preview-overlay' },
   ];
   if (shots) fs.mkdirSync(shots, { recursive: true });
