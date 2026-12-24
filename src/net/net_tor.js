@@ -21,7 +21,7 @@ TorWs.prototype.send = function(str) {
   _plugin().torSend({ ws: this.id, content: String(str) }).catch(function() { self._end(); });
 };
 TorWs.prototype.close = function() { if (this.readyState === 3) return; try { _plugin().torDrop({ ws: this.id }).catch(function() {}); } catch (e) {} this._end(); };
-// Un fallo aquí se decía en ningún sitio: con «Usar Tor siempre» la app quedó sorda y nada lo mostraba
+// Un fallo aquí no se decía en ningún sitio: con «Usar Tor siempre», abrir un relé fallaba desde el 09-12 y nada lo mostraba
 function _dice(e) { console.error('[NET] Fallo al atender un relé por Tor: ' + (e && e.message)); } // i18n-ok: registro
 TorWs.prototype._end = function() {
   if (this.readyState === 3) return;

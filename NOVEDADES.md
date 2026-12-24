@@ -17,35 +17,30 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Los avisos cortos se quedan 7 segundos para que te dé tiempo de leerlos; tócalos y se quitan.
 - Con Nexbeat cerrada, quien no es de tus contactos no puede hacer sonar tu teléfono una y otra vez.
 - La conexión por internet se mantiene mejor al salir y volver, y gasta menos.
-- Con «Usar Tor siempre» vuelven a llegarte los mensajes por internet.
 - Si el teléfono le corta internet a Nexbeat, tus mensajes entran en cuanto se lo devuelve.
 </es-419>
 <it-IT>
 - Gli avvisi brevi restano 7 secondi, così hai il tempo di leggerli; toccali e spariscono.
 - Con Nexbeat chiusa, chi non è tra i tuoi contatti non può far squillare il telefono di continuo.
 - La connessione a internet resta più stabile quando esci e torni, e consuma meno.
-- Con «Usa sempre Tor» i messaggi via internet tornano ad arrivarti.
 - Se il telefono toglie internet a Nexbeat, i messaggi arrivano appena lo restituisce.
 </it-IT>
 <en-US>
 - Short notices stay for 7 seconds so you have time to read them; tap one to dismiss it.
 - With Nexbeat closed, people who are not your contacts cannot make your phone ring over and over.
 - The internet connection stays steadier when you leave and come back, and uses less.
-- With “Always use Tor”, messages over the internet reach you again.
 - If your phone cuts Nexbeat off from the internet, messages come in as soon as it is back.
 </en-US>
 <pt-BR>
 - Os avisos curtos ficam 7 segundos para dar tempo de ler; toque para fechar.
 - Com o Nexbeat fechado, quem não é seu contato não pode fazer seu telefone tocar sem parar.
 - A conexão pela internet fica mais estável ao sair e voltar, e gasta menos.
-- Com «Usar sempre o Tor», as mensagens pela internet voltam a chegar.
 - Se o telefone cortar a internet do Nexbeat, as mensagens entram assim que ela voltar.
 </pt-BR>
 <fr-FR>
 - Les messages courts restent 7 secondes, le temps de les lire ; touchez-les pour les fermer.
 - Avec Nexbeat fermée, une personne hors de vos contacts ne peut plus faire sonner votre téléphone sans arrêt.
 - La connexion internet reste plus stable quand vous sortez et revenez, et consomme moins.
-- Avec « Toujours utiliser Tor », les messages par internet arrivent à nouveau.
 - Si le téléphone coupe internet à Nexbeat, vos messages arrivent dès son retour.
 </fr-FR>
 <!-- /APK -->
