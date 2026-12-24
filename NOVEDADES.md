@@ -37,6 +37,13 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK que sigue a la 3785 (rev/3d64f2a, 24-12-2026)
+- Si te escribe alguien que no es de tus contactos, ves su nombre solo si se comprueba que lo puso su teléfono; si no, o si usa una versión anterior, ves su Nexbeat ID.
+- Por Bluetooth, una foto normal ya no te llega a veces como «ver una vez» cuando se pierde un pedazo por el camino: se vuelve a pedir y llega bien.
+
+### APK 3785 (F-154; 24-12-2026)
+- Arreglado: a veces, sobre todo después de actualizar, Nexbeat se quedaba en la pantalla negra con el pulpo y no abría.
+
 ### APK 3783 (F-140, F-141 y F-142; 24-12-2026)
 - Al mandar un archivo, si el Wi-Fi hace falta y no se puede usar, el chat te dice por qué: enciéndelo o pídeselo a tu contacto con un toque, y sale solo.
 - Las videollamadas por internet gastan menos datos.

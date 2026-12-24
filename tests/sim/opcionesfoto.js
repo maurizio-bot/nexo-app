@@ -51,7 +51,7 @@ async function waitFor(fn, ms) { const t0 = Date.now(); while (Date.now() - t0 <
 
   // «cambia» toca el paquete tal como llega a B, antes de que la app lo lea
   const emite = nB.emit.bind(nB); let cambia = null, tocados = 0;
-  nB.emit = (n, d) => { if (cambia && n === 'onPayloadReceived') for (const c of ['data', 'content', 'payload']) { let o = null; try { o = JSON.parse(d[c]); } catch (e) {} if (o && o.t === 'f' && o.i === 0 && cambia(o) !== false) { delete o.k; d = Object.assign({}, d, { [c]: JSON.stringify(o) }); tocados++; } } return emite(n, d); };
+  nB.emit = (n, d) => { if (cambia && n === 'onPayloadReceived') for (const c of ['data', 'content', 'payload']) { let o = null; try { o = JSON.parse(d[c]); } catch (e) {} if (o && o.t === 'f' && o.i === 0 && cambia(o) !== false) { delete o.k; if (o.kc) o.kc = require('./trozos_salida').sumaCab(o); d = Object.assign({}, d, { [c]: JSON.stringify(o) }); tocados++; } } return emite(n, d); };
   const PNG = Buffer.concat([Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'), Buffer.alloc(3000, 9)]).toString('base64'), PDF = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(3000, 9)]).toString('base64');
   let n = 0; const nuevoId = (t) => 'msg' + (t || Date.now()) + 'abcd' + (n++);
   const manda = async (id, meta, f, b64) => {
