@@ -27,7 +27,8 @@ const MIDE = () => {
   while ((n = tw.nextNode())) {
     const tx = n.nodeValue.trim(), e = n.parentElement; if (!tx || !e || /^(SCRIPT|STYLE)$/.test(e.tagName) || !vis(e) || !alfrente(e)) continue;
     const c = getComputedStyle(e), px = parseFloat(c.fontSize); if (px > 0 && px < 12 && !(tx.length <= 2)) letras[nom(e) + ' ' + px] = tx.slice(0, 24);
-    const b = e.closest('button, [role="button"]'); if (!b) continue; if (e.closest('.ble-contact-avatar, #chat-contact-avatar')) continue; // la inicial del avatar: su color es de la persona
+    const b = e.closest('button, [role="button"]'); if (!b || !/[\p{L}\p{N}+]/u.test(tx)) continue; // un emoji no es letra blanca
+    if (e.closest('.ble-contact-avatar, #chat-contact-avatar')) continue; // la inicial del avatar: su color es de la persona
     let capa = e; while (capa !== b && getComputedStyle(capa).backgroundImage === 'none' && (rgb(getComputedStyle(capa).backgroundColor)[3] === 0)) capa = capa.parentElement;
     const cb = getComputedStyle(capa), f = rgb(c.color);
     const fondos = cb.backgroundImage && /gradient/.test(cb.backgroundImage) ? (cb.backgroundImage.match(/rgba?\([^)]+\)/g) || []).map(rgb) : [rgb(cb.backgroundColor)];
