@@ -15,18 +15,23 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 <!-- APK -->
 <es-419>
 - Tus chats renuevan solos, cada día o cada 50 mensajes, la protección contra los ordenadores cuánticos del futuro. Vale cuando los dos tienen esta versión.
+- Las llamadas de grupo también llevan esa protección.
 </es-419>
 <it-IT>
 - Le tue chat rinnovano da sole, ogni giorno o ogni 50 messaggi, la protezione contro i computer quantistici del futuro. Vale quando entrambi avete questa versione.
+- Anche le chiamate di gruppo hanno questa protezione.
 </it-IT>
 <en-US>
 - Your chats now renew their protection against future quantum computers by themselves, every day or every 50 messages. It works when you both have this version.
+- Group calls get that protection too.
 </en-US>
 <pt-BR>
 - Suas conversas renovam sozinhas, a cada dia ou a cada 50 mensagens, a proteção contra os computadores quânticos do futuro. Vale quando os dois têm esta versão.
+- As chamadas em grupo também têm essa proteção.
 </pt-BR>
 <fr-FR>
 - Vos discussions renouvellent seules, chaque jour ou tous les 50 messages, la protection contre les ordinateurs quantiques du futur. Il faut que vous ayez tous les deux cette version.
+- Les appels de groupe ont aussi cette protection.
 </fr-FR>
 <!-- /APK -->
 
@@ -36,7 +41,6 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Por internet, tu teléfono se identifica la mitad de veces: más privado y gasta menos. Tus chats más recientes van primero.
 - Por Bluetooth, tu teléfono cuenta menos de ti al entregar lo pendiente, si tu contacto también tiene esta versión.
 
-### APK que sigue a la 3788 (F-155, F-157 y lo de claude/junta-b3; rev/3170011, 24-12-2026)
 ### APK de rev/6323941 (24-12-2026)
 - Si apagas las confirmaciones de lectura, los «leído» que aún no habían salido ya no se mandan, ni al volver la conexión.
 - Si alguien abre tu estado con video mientras todavía se sube, le llega por internet sin mandarlo dos veces: menos datos y menos espera.
