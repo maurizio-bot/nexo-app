@@ -32,7 +32,8 @@ object NetBgHome {
 
     @Volatile private var shared: NetBg? = null
     // La escucha corre sin la app (la arrancó startWithoutApp) y con el WifiLock de aquí
-    @Volatile private var withoutApp = false
+    private val relevo = RelevoNet(this) { host() != null } // F-155
+    private var withoutApp: Boolean get() = relevo.sinApp; set(v) { relevo.sinApp = v }
     private val writer = NetBgSaved.Writer()
     @Volatile private var saveFailLogged = false
     @Volatile private var atRest: AtRestStore? = null; private val almacen = Any()
@@ -426,10 +427,7 @@ object NetBgHome {
     }
 
     /** La app cargó en este proceso (NexoBlePlugin.load): la escucha sigue siendo esta misma, pero ahora la maneja ella. */
-    @Synchronized
-    fun appTookOver(ctx: Context) {
-        if (!withoutApp) return
-        withoutApp = false
+    fun appTookOver(ctx: Context) = relevo.tomaLaApp {
         wifiHold(ctx, false)
         log(ctx, "Internet sin la app: NEXO se abrió y la app toma el relevo (la misma escucha: lo recibido queda para la app)")
     }
@@ -438,10 +436,7 @@ object NetBgHome {
     fun alCerrar(ctx: Context) { val app = ctx.applicationContext ?: ctx; if (mayStart()) Thread({ try { if (BleService.live != null && mayStart()) startWithoutApp(app, "cerrar la app") } catch (e: Throwable) { } }, "nexo-netbg-cierre").start() }
 
     /** El servicio se paró o no pudo quedar en primer plano: sin él el proceso se congela; no se deja la Wi-Fi despierta. */
-    @Synchronized
-    fun stopWithoutApp(ctx: Context, why: String) {
-        if (!withoutApp || host() != null) return
-        withoutApp = false
+    fun stopWithoutApp(ctx: Context, why: String, sigueParado: () -> Boolean) = relevo.para(sigueParado) {
         try { shared?.stop() } catch (e: Throwable) { }
         NetDatosHome.revisa(); wifiHold(ctx, false)
         log(ctx, "Internet sin la app: parado ($why)")

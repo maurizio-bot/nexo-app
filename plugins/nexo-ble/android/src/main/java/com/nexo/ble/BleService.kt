@@ -192,7 +192,7 @@ class BleService : Service() {
         // toque FCM o Android reinició el servicio) el servicio no escuchaba internet: ahora la escucha arranca desde lo guardado y
         // cifrado (NetBgHome; lee archivos y el Keystore: en otro hilo). Con la app viva no hace nada (la maneja ella). Si el servicio no
         // quedó en primer plano, se para: sin él el proceso se congela y no tiene sentido tener la Wi-Fi despierta.
-        if (fgFail != null) NetBgHome.stopWithoutApp(this, "el servicio no pudo ponerse en primer plano")
+        if (fgFail != null) NetBgHome.stopWithoutApp(applicationContext, "el servicio no pudo ponerse en primer plano") { live?.let { it.fgFail != null } ?: true }
         else if (NetBgHome.mayStart()) {
             val why = NetBgSaved.why(restart?.why, intent?.getBooleanExtra(NetBgHome.EXTRA_FCM, false) == true, intent == null)
             val app = applicationContext
@@ -255,7 +255,7 @@ class BleService : Service() {
         try { sinApp?.stop("el servicio se detuvo") } catch (e: Throwable) { }
         sinApp = null
         stopAdvertisingInternal()
-        NetBgHome.stopWithoutApp(this, "el servicio se detuvo") // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
+        NetBgHome.stopWithoutApp(applicationContext, "el servicio se detuvo") { live == null } // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
         super.onDestroy()
     }
 

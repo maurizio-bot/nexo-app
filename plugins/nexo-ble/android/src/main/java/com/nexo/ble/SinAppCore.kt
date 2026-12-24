@@ -47,6 +47,8 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
         fun hasKeys(): Boolean = false
         /** Firma de la confirmación de entrega para ese contacto, o null si no hay clave. */
         fun ackSign(from: String, fields: String): String?
+        /** F-155: las claves y los bloqueados guardados, si aún no se pudieron leer (ya leídos no cuesta nada). */
+        fun asegura() {}
         fun selloDesde(from: String): Long = 0L // SelloMarcas: desde cuándo pone el segundo sello
         fun log(level: String, msg: String)
         /** F-91: algo que se ignora; si es de un bloqueado con evidencia, se guarda aparte (EvidCaja). */
