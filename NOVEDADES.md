@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
-- En una videollamada, al cambiar de red la imagen vuelve antes.
-- La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
+- Si apagas las confirmaciones de lectura, los «leído» que aún no habían salido ya no se mandan, ni al volver la conexión.
+- Si alguien abre tu estado con video mientras todavía se sube, le llega por internet sin mandarlo dos veces: menos datos y menos espera.
 </es-419>
 <it-IT>
-- Se all'apertura qualcosa non risponde, Nexbeat non resta più per sempre sulla schermata nera con il polpo: te lo dice e, appena può, si apre da sola.
-- In videochiamata, cambiando rete l'immagine torna prima.
-- La guida di benvenuto è aggiornata: anello colorato, blocco, prove e chiamate a tutto schermo.
+- Se spegni le conferme di lettura, i «letto» non ancora partiti non vengono più inviati, nemmeno al ritorno della connessione.
+- Se qualcuno apre il tuo stato con video mentre è ancora in caricamento, gli arriva via internet senza inviarlo due volte: meno dati e meno attesa.
 </it-IT>
 <en-US>
-- If something doesn't respond while opening, Nexbeat no longer stays forever on the black screen with the octopus: it tells you and opens by itself as soon as it can.
-- On a video call, the picture comes back sooner after switching networks.
-- The welcome guide is up to date: colored ring, blocking, evidence and full-screen calls.
+- If you turn off read receipts, any “read” that hadn't gone out yet is no longer sent, not even when the connection comes back.
+- If someone opens your video status while it is still uploading, they get it over the internet without it being sent twice: less data and less waiting.
 </en-US>
 <pt-BR>
-- Se algo não responder ao abrir, o Nexbeat não fica mais para sempre na tela preta com o polvo: avisa e, assim que puder, abre sozinho.
-- Na videochamada, ao trocar de rede a imagem volta antes.
-- O guia de boas-vindas está em dia: anel colorido, bloqueio, provas e chamadas em tela cheia.
+- Se você desligar as confirmações de leitura, os «lido» que ainda não tinham saído não são mais enviados, nem quando a conexão volta.
+- Se alguém abrir seu status com vídeo enquanto ele ainda está sendo enviado, ele chega pela internet sem ser mandado duas vezes: menos dados e menos espera.
 </pt-BR>
 <fr-FR>
-- Si quelque chose ne répond pas à l'ouverture, Nexbeat ne reste plus indéfiniment sur l'écran noir avec le poulpe : il te le dit et s'ouvre tout seul dès que possible.
-- En appel vidéo, l'image revient plus vite après un changement de réseau.
-- Le guide de bienvenue est à jour : anneau de couleur, blocage, preuves et appels en plein écran.
+- Si tu désactives les confirmations de lecture, les « lu » pas encore partis ne sont plus envoyés, même au retour de la connexion.
+- Si quelqu'un ouvre ton statut vidéo pendant son envoi, il le reçoit par internet sans double envoi : moins de données et moins d'attente.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK de claude/junta-b4 (F-156, F-19, F-147 y F-115; 24-12-2026)
+- Si al abrir algo no contesta, Nexbeat ya no se queda para siempre en la pantalla negra con el pulpo: te lo dice y, en cuanto puede, abre sola.
+- En una videollamada, al cambiar de red la imagen vuelve antes.
+- La guía de bienvenida está al día: aro de colores, bloqueo, evidencia y llamadas a toda pantalla.
 
 ### APK de rev/3170011 (F-155, F-157, F-113, F-131 y F-145; 24-12-2026)
 - Más arreglos para que Nexbeat no se quede parado: al abrir, al volver, al cerrar y con internet que no responde.
