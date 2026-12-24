@@ -148,6 +148,6 @@ const una = (h, op, msg) => new Promise((ok) => { const f = (m) => { if (m.op ==
   r.repetidos = enB.length - new Set(enB).size; r.faltan = sale.size - new Set(enB).size;
   r.resultado = r.todo_a_los_s !== null && !r.repetidos && !r.faltan ? 'OK' : 'FALLO';
   console.log('CARGARELE ' + JSON.stringify(r));
-  if (r.resultado !== 'OK') fs.writeFileSync(path.join(__dirname, 'last_logs_cargarele.txt'), logs.join('\n'));
+  fs.writeFileSync(path.join(__dirname, 'last_logs_cargarele.txt'), JSON.stringify(r) + '\n' + logs.join('\n')); // también en verde: es una medida
   acaba(r.resultado === 'OK' ? 0 : 1);
 })().catch((e) => { console.log('CARGARELE ' + JSON.stringify({ prueba: 'cargarele', resultado: 'FALLO', error: String(e && e.stack || e) })); process.exit(1); });
