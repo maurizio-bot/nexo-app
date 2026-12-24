@@ -14,33 +14,33 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
-- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
-- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
+- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
+- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
 </es-419>
 <it-IT>
-- Quando elimini un contatto, dal tuo telefono si cancella tutta la conversazione con i suoi file, e ciò che scrive dopo non arriva e non suona.
-- Per scriversi, entrambi devono avere l'altro tra i contatti: se ne manca uno, la chat propone «Aggiungi».
-- Se riaggiungi via internet qualcuno che ti ha ancora, la risposta arriva da sola.
+- Se il servizio che avvisa un telefono a riposo si ferma per un po', i tuoi messaggi riprovano pochi minuti dopo il suo ritorno, non ore dopo.
+- Con il telefono a riposo, Nexbeat controlla ogni tanto che la connessione sia viva e la rifà se non risponde più.
 </it-IT>
 <en-US>
-- When you delete a contact, the whole conversation and its files are erased from your phone, and anything they write later doesn't arrive or ring.
-- To message each other, you both need each other as contacts: if one is missing, the chat offers «Add».
-- If you add back over the internet someone who still has you, their answer comes on its own.
+- If the service that wakes a sleeping phone fails for a while, your messages try again within minutes of it coming back, not hours later.
+- While your phone is asleep, Nexbeat checks now and then that its connection is still alive and rebuilds it if it went silent.
 </en-US>
 <pt-BR>
-- Ao excluir um contato, toda a conversa e os arquivos são apagados do seu celular, e o que ele escrever depois não chega nem toca.
-- Para conversar, os dois precisam ter um ao outro nos contatos: se faltar um, a conversa oferece «Adicionar».
-- Se você adicionar de novo pela internet alguém que ainda tem você, a resposta vem sozinha.
+- Se o serviço que avisa um telefone em repouso falhar por um tempo, suas mensagens tentam de novo poucos minutos depois que ele voltar, não horas depois.
+- Com o telefone em repouso, o Nexbeat verifica de vez em quando se a conexão continua viva e a refaz se ela ficou muda.
 </pt-BR>
 <fr-FR>
-- Quand tu supprimes un contact, toute la conversation et ses fichiers sont effacés de ton téléphone, et ce qu'il écrit ensuite n'arrive plus et ne sonne pas.
-- Pour s'écrire, chacun doit avoir l'autre en contact : s'il en manque un, le chat propose « Ajouter ».
-- Si tu rajoutes par internet quelqu'un qui t'a encore, sa réponse arrive toute seule.
+- Si le service qui réveille un téléphone en veille tombe un moment, vos messages réessaient quelques minutes après son retour, pas des heures plus tard.
+- Téléphone en veille, Nexbeat vérifie de temps en temps que sa connexion est toujours active et la rétablit si elle ne répond plus.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3750 (23-12-2026)
+- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
+- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
+- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
 
 ### APK 3748 (23-12-2026)
 - Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.

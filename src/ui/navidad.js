@@ -95,7 +95,7 @@ function _mostrar() {
 export function navidadIntentar(d) {
   var s = navidadTemporada(d || new Date());
   if (!s || _vista(s) || document.getElementById('nx-navidad')) return false;
-  if (document.body.classList.contains('chat-view-active') || pistaTapada()) return false;
+  if (document.body.classList.contains('chat-view-active') || document.querySelector('#ble-panel.active, #ble-overlay.active, .nx-est-vis') || pistaTapada()) return false; // «Agregar» y Estados abiertos: saldría debajo
   if (!_marca(s)) return false;
   _mostrar();
   console.log('[NAVIDAD] saludo'); // i18n-ok: registro

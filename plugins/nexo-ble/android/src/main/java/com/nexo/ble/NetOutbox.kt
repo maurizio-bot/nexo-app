@@ -395,6 +395,9 @@ class NetOutbox {
         return true
     }
 
+    /** F-100: los toques de lo que está en el buzón y sigue sin ✓✓. */
+    @Synchronized fun tokensSinAcuse(): Set<String> = items.values.filter { it.okAt > 0 && it.wake.isNotEmpty() }.map { it.wake }.toSet()
+
     // ---------- en disco (el texto que se cifra en reposo) ----------
     @Synchronized fun toJson(): String = JSONObject().put("v", 1).put("f", myToken).put("url", wakeUrl).put("rk", JSONObject(ridTodas())).put("ep", ridEpochS).put("near", JSONArray(near))
         .put("items", JSONArray(items.values.map { x ->
