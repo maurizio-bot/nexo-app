@@ -14,33 +14,38 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
-- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
-- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
+- Al bloquear a alguien, los mensajes y archivos que le tenías pendientes dejan de salir, y lo que te escriba no llega. No se le avisa.
+- Al desbloquearlo, lo tuyo que quedó pendiente sale solo; lo que te escribió mientras tanto no llega.
+- En los grupos que comparten todo sigue igual.
 </es-419>
 <it-IT>
-- Quando elimini un contatto, dal tuo telefono si cancella tutta la conversazione con i suoi file, e ciò che scrive dopo non arriva e non suona.
-- Per scriversi, entrambi devono avere l'altro tra i contatti: se ne manca uno, la chat propone «Aggiungi».
-- Se riaggiungi via internet qualcuno che ti ha ancora, la risposta arriva da sola.
+- Quando blocchi qualcuno, i messaggi e i file che avevi in attesa per lui non partono più, e ciò che ti scrive non arriva. Non viene avvisato.
+- Quando lo sblocchi, ciò che era rimasto in attesa parte da solo; quello che ti ha scritto nel frattempo non arriva.
+- Nei gruppi in comune tutto resta uguale.
 </it-IT>
 <en-US>
-- When you delete a contact, the whole conversation and its files are erased from your phone, and anything they write later doesn't arrive or ring.
-- To message each other, you both need each other as contacts: if one is missing, the chat offers «Add».
-- If you add back over the internet someone who still has you, their answer comes on its own.
+- When you block someone, messages and files you had waiting for them stop going out, and what they write to you does not arrive. They are not notified.
+- When you unblock them, what was waiting goes out on its own; what they wrote meanwhile does not arrive.
+- In the groups you share everything stays the same.
 </en-US>
 <pt-BR>
-- Ao excluir um contato, toda a conversa e os arquivos são apagados do seu celular, e o que ele escrever depois não chega nem toca.
-- Para conversar, os dois precisam ter um ao outro nos contatos: se faltar um, a conversa oferece «Adicionar».
-- Se você adicionar de novo pela internet alguém que ainda tem você, a resposta vem sozinha.
+- Ao bloquear alguém, as mensagens e arquivos que estavam pendentes para essa pessoa deixam de sair, e o que ela escrever não chega. Ela não é avisada.
+- Ao desbloquear, o que ficou pendente sai sozinho; o que ela escreveu nesse tempo não chega.
+- Nos grupos em comum tudo continua igual.
 </pt-BR>
 <fr-FR>
-- Quand tu supprimes un contact, toute la conversation et ses fichiers sont effacés de ton téléphone, et ce qu'il écrit ensuite n'arrive plus et ne sonne pas.
-- Pour s'écrire, chacun doit avoir l'autre en contact : s'il en manque un, le chat propose « Ajouter ».
-- Si tu rajoutes par internet quelqu'un qui t'a encore, sa réponse arrive toute seule.
+- Quand tu bloques quelqu'un, les messages et fichiers en attente pour lui ne partent plus, et ce qu'il t'écrit n'arrive pas. Il n'est pas prévenu.
+- Quand tu le débloques, ce qui attendait part tout seul ; ce qu'il t'a écrit entre-temps n'arrive pas.
+- Dans vos groupes en commun tout reste pareil.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3750 (24-12-2026)
+- Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
+- Para escribirse, los dos tienen que tenerse como contactos: si falta uno, el chat ofrece «Agregar».
+- Si vuelves a agregar por internet a alguien que aún te tiene, te contesta solo.
 
 ### APK 3748 (23-12-2026)
 - Si tú y tu contacto no se alcanzan, el mensaje llega pasando por otros teléfonos con Nexbeat cercanos aunque no los conozcas. Ninguno puede leerlo.
