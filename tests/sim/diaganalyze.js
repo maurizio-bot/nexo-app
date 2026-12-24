@@ -40,13 +40,14 @@ fs.writeFileSync(fj, JSON.stringify({ list: [{ sym: 'enlace_abre_cierra', info: 
 fs.writeFileSync(ft, viejo);
 const run = (f) => execFileSync('node', [tool, f], { encoding: 'utf8' });
 const a = run(fj), b = run(ft);
-const mk = (lines) => ['NEXO diagnóstico 2026-11-14T01:15:00.000Z', 'NEXO ID: NX1N36C283', 'Build: 3047', 'UA: x', '===== SESIÓN ACTUAL ====='].concat(lines).join('\n');
+const mk = (lines, build) => ['NEXO diagnóstico 2026-11-14T01:15:00.000Z', 'NEXO ID: NX1N36C283', 'Build: ' + (build || 3710), 'UA: x', '===== SESIÓN ACTUAL ====='].concat(lines).join('\n');
 const nosvc = Array.from({ length: 9 }, (_, i) => '14:00:' + String(10 + i).padStart(2, '0') + '.000 [BLEInterface] Enlace nx0g6ef54e (3bc2) desconectado: no_service');
 const fc = path.join(dir, 'c.txt'), fd = path.join(dir, 'e.txt');
 fs.writeFileSync(fc, mk(Array.from({ length: 3 }, (_, i) => '18:53:0' + i + '.000 [BLEInterface] openChat: forcing connectToDevice for 53a2dd6c656c')
   .concat(nosvc, ['14:00:20.000 W [BLEInterface] nx0g6ef54e sin servicio GATT 4 veces: pauso Bluetooth 30 s (sigo por internet/Wi-Fi/Jump)'])));
-fs.writeFileSync(fd, mk(nosvc).replace('Build: 3047', 'Build: 3710')); // F-92: el último arreglo es el de la 3704
-const c = run(fc), e = run(fd);
+fs.writeFileSync(fd, mk(nosvc));
+const fg = path.join(dir, 'g.txt'); fs.writeFileSync(fg, mk(nosvc, 3500)); // F-92: el último arreglo es el de la 3704: con la 3500 no «reaparece», falta actualizar
+const c = run(fc), e = run(fd), g = run(fg);
 const r = { prueba: 'diaganalyze' };
 r.C1_json_y_texto = /DIAGNÓSTICOS: 1 · enlace_abre_cierra ×1/.test(a) && /■ manual · build 3014/.test(b);
 r.C2_estado = /zona UTC-06:00/.test(a) && /teléfono: .*batería 55%/.test(a) && /…de12: camino bluetooth · BT listo MTU 517/.test(a) && /mensajes: 3 recientes, 2 con problema/.test(a) && /bbbb2222.*\[LENTO\]/.test(a) && /cccc3333.*pending/.test(a);
@@ -55,7 +56,8 @@ r.C4_firmas = /firma enlace_repetido_bucle ×3: .*REAPARECE: arreglado en 3027 y
   /firma openchat_mac_vieja ×30: .*ya arreglado en 3017: este teléfono tiene la 3014 \(falta actualizar\)/.test(b) && /AVISAR: no/.test(b);
 r.C5_privacidad = !/nx0abcde12|nx0zz9b3b3|NX1N36C283|aa:bb:cc|cc:cc:cc/i.test(a + b);
 r.C6_sin_falsas_alarmas = /firma openchat_mac_vieja ×3: .*informativo: desde 3017/.test(c) && /firma no_service_bucle ×9: .*informativo: la pausa funciona/.test(c) && /AVISAR: no/.test(c) &&
-  /firma no_service_bucle ×9: .*REAPARECE/.test(e) && /AVISAR: sí \(no_service_bucle reaparece en 3710\)/.test(e);
+  /firma no_service_bucle ×9: .*REAPARECE/.test(e) && /AVISAR: sí \(no_service_bucle reaparece en 3710\)/.test(e) &&
+  /firma no_service_bucle ×9: .*ya arreglado en 3704: este teléfono tiene la 3500/.test(g) && /AVISAR: no/.test(g);
 // C7: un solo arreglo de firmas
 let comp = null; try { comp = require(path.join(__dirname, '../../src/core/diag/firmas.js')); } catch (er) { comp = null; }
 const an = require(tool);
