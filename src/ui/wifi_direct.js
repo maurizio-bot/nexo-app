@@ -28,6 +28,7 @@ import { _showToast } from './ble_helpers.js';
 import { elegir, wdPlan, wdSlowSetup, WD_SETUP_S, WD_KBPS, NET_KBPS_PRIOR, BT_KBPS_PRIOR, WD_MIN_BYTES, WD_MIN_BYTES_READY } from '../core/ruta/elegir.js'; // 07-12 (C1): Wi-Fi Direct o internet lo decide el mando único
 import { bigOfertaDe, bigCuotaOk, bigEnlaceOk } from './big_file.js';
 import { bigPipeArgs } from './big_pipe.js'; // F13a-2: tubería por Wi-Fi Direct, de la meta E2E sellada // S10 (P-29): el SHA-256 del .enc de la meta E2E, igual que LAN/L2
+import { WifiTarjeta } from './wifi_tarjeta.js';
 import { WdListo } from './wd_listo.js'; // F-30: el grupo preparado al abrir el chat
 import { readPower, powerNow } from './call_power.js'; // 3258: batería y temperatura al empezar/terminar cada transferencia
 
@@ -250,6 +251,7 @@ export class WifiDirect {
     this.peerWifiOff = new Map(); // 01-12: nexoId → hasta cuándo se da por APAGADO su Wi-Fi (lo dijo: kx «wo», aviso «ws» o un «no» por Wi-Fi apagado)
     this.wdReady = new Map();    // paso 2: nexoId → hasta cuándo ÉL tiene su grupo preparado para mí (lo dice con «ws» rd)
     this.listo = new WdListo(this);
+    this.tarjeta = new WifiTarjeta(this); // F-140
   }
 
   init() {
@@ -259,7 +261,7 @@ export class WifiDirect {
       self._listener = pl.addListener('onWifiDirectReceived', function(ev) { self._onReceived(ev); });
       // 01-12 (diagnósticos 24-11 y 28-11: 9/17 y 0/6, casi todo con el Wi-Fi del OTRO apagado): el nativo avisa al encender/apagar
       // el Wi-Fi (sin red no cambia el tipo de red y nadie se enteraba); se les dice a los de cerca para que no ofrezcan en vano
-      try { pl.addListener('onWifiStateChanged', function(ev) { self._onMyWifi(!!(ev && ev.wifiOn)); }); } catch (e) {}
+      try { pl.addListener('onWifiStateChanged', function(ev) { self._avisoMiWifi(!!(ev && ev.wifiOn)); }); } catch (e) {}
     }
     return pl.wifiDirectStatus().then(function(st) {
       self.status = st || null;
@@ -270,11 +272,18 @@ export class WifiDirect {
   }
 
   supported() { return !!(this.status && this.status.supported) && !this.denied; }
+  // F-140: al volver a la app Android entrega juntos los avisos atrasados («apagado» y «encendido» en el mismo ms, diagnóstico 24-12): un
+  // «apagado» se comprueba antes de creerlo y de decírselo a los de cerca
+  _avisoMiWifi(on) {
+    var self = this;
+    if (on) { self._onMyWifi(true); return; }
+    _plugin().wifiDirectStatus().catch(function() { return null; }).then(function(st) { if (st && st.wifiOn === true) console.log('[WIFI-DIRECT] Aviso atrasado de Wi-Fi apagado: está encendido'); else self._onMyWifi(false); }); // i18n-ok: registro
+  }
   // 01-12: mi Wi-Fi cambió (aviso del nativo): estado al día y aviso «ws» por cada enlace Bluetooth directo con quien tiene Wi-Fi Direct
   _onMyWifi(on) {
     var was = this.status ? this.status.wifiOn : undefined;
     this.status = Object.assign({}, this.status || {}, { wifiOn: on });
-    this._statusAt = Date.now();
+    this._statusAt = Date.now(); this.tarjeta.miWifi(on);
     if (was === on) return;
     console.log('[WIFI-DIRECT] Mi Wi-Fi ' + (on ? 'encendido' : 'APAGADO') + ': se avisa a los de cerca'); // i18n-ok: registro
     var self = this, sent = {};
@@ -295,6 +304,7 @@ export class WifiDirect {
     if (!nx) return;
     var had = this._peerOff(nx);
     if (on) this.peerWifiOff.delete(nx); else this.peerWifiOff.set(nx, Date.now() + PEER_WIFI_OFF_TTL_MS);
+    this.tarjeta.suWifi(nx, on);
     if (had === !on) return;
     console.log('[WIFI-DIRECT] ' + nx + ' tiene el Wi-Fi ' + (on ? 'encendido: Wi-Fi Direct otra vez' : 'APAGADO: sin Wi-Fi Direct con él hasta que lo encienda')); // i18n-ok: registro
     if (on) { try { var bf = this.ble && this.ble.bigFiles; if (bf && bf._wait) Object.keys(bf._wait).forEach(function(id) { var c = bf.st && bf.st[id]; if (c && c.state === 'waitwifi' && _nid(c.nx) === nx) bf.retryNow(nx, id); }); } catch (e) {} }
@@ -314,7 +324,8 @@ export class WifiDirect {
     this.failUntil[nx] = Math.max(this.failUntil[nx] || 0, now + ms);
     console.warn('[WIFI-DIRECT] Con ' + nx + ' no funcionó (' + code + (n > 1 ? ', n.º ' + n : '') + '): por Bluetooth durante ' + (ms < 60000 ? Math.round(ms / 1000) + ' s' : Math.round(ms / 60000) + ' min')); // i18n-ok: registro
   }
-  _noteOk(nexoId) { var nx = _nid(nexoId); if (nx && this._racha) delete this._racha[nx]; }
+  _noteOk(nexoId) { var nx = _nid(nexoId); if (nx && this._racha) delete this._racha[nx]; this.tarjeta.bien(nx); }
+  _perdona(nx) { delete this.failUntil[nx]; if (this._racha) delete this._racha[nx]; } // F-140: «Reintentar»
   // 3013: estado al día antes de cada intento (¿sigue el Wi-Fi encendido? ¿se concedió el permiso?)
   _refreshStatus() {
     var self = this, pl = _plugin();
@@ -333,13 +344,14 @@ export class WifiDirect {
   // 3013: Wi-Fi apagado (aquí o en el otro teléfono): al registro siempre; aviso al usuario como mucho una vez por minuto
   // 24-11 (dueño, 3b): con un archivo grande el aviso es otro (no va por Bluetooth: espera y se manda solo al encender el Wi-Fi) y
   // se repite poco (el archivo reintenta solo cada ~15 s)
-  _wifiOffNote(peerSide, big) {
+  _wifiOffNote(peerSide, big, nx) {
     console.warn('[WIFI-DIRECT] Wi-Fi APAGADO en ' + (peerSide ? 'el otro teléfono' : 'este teléfono') + ': va por Bluetooth (Wi-Fi Direct necesita el Wi-Fi encendido, aunque no haya red)');
+    this.tarjeta.noPudo(nx, peerSide ? 'otro' : 'yo', big); // F-140
     var now = Date.now(), k = (peerSide ? 'peer' : 'me') + (big ? ':big' : '');
     this._offNoteAt = this._offNoteAt || {};
     if (now - (this._offNoteAt[k] || 0) < (big ? WIFI_OFF_NOTE_BIG_MS : WIFI_OFF_NOTE_MS)) return;
     this._offNoteAt[k] = now;
-    try { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('nexo:wd:wifiOff', { detail: { peer: !!peerSide, big: !!big } })); } catch (e) {}
+    try { if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent('nexo:wd:wifiOff', { detail: { peer: !!peerSide, big: !!big, nx: nx || '' } })); } catch (e) {}
   }
   // 3272: aviso al usuario de por qué este archivo va por Bluetooth (peer = la causa está en el OTRO teléfono)
   _aviso(kind, peer, grande) {
@@ -352,11 +364,13 @@ export class WifiDirect {
     this._avisoAt[k] = now;
     try { _showToast(txt, 'warn'); } catch (e) {}
   }
-  _avisoErr(e, mine, size) {  // mine = el error lo vimos nosotros (si viene de «el otro no puede (…)», la causa es del otro teléfono)
-    var k = _avisoKind(e);
+  _avisoErr(e, mine, size, nx) {  // mine = el error lo vimos nosotros (si viene de «el otro no puede (…)», la causa es del otro teléfono)
+    var k = _avisoKind(e), grande = size > BT_MAX_CHARS;
+    if (/^WD_NO_(ACK|ANSWER|CREDS)$/.test(wdCodigo(e))) this.tarjeta.noPudo(nx, 'mudo', grande); // F-140
     if (!k) return;
     var peer = !mine || /el otro no puede/i.test(String((e && e.message) || ''));
-    this._aviso(k, peer, size > BT_MAX_CHARS);
+    if (k === 'perm' && nx) { this.tarjeta.noPudo(nx, peer ? 'permiso_otro' : 'permiso', grande); return; }
+    this._aviso(k, peer, grande);
   }
   _cooling(nx) { return (this.failUntil[nx] || 0) > Date.now(); }
   unmarkPeer(nexoId) { var nx = _nid(nexoId); this._dropWdReady(nx); if (nx && this.peers.delete(nx)) console.log('[WIFI-DIRECT] ' + nx + ' ya no lo tiene disponible'); }
@@ -465,7 +479,8 @@ export class WifiDirect {
   planFor(nexoId, bytes) {
     var nx = _nid(nexoId);
     if (!this.supported() || this.busy || !(bytes >= WD_MIN_BYTES) || bytes > WD_MAX_BYTES) return null;
-    if (!this.peers.has(nx) || this._cooling(nx) || this._peerOff(nx) || (this.status && this.status.wifiOn === false)) return null;
+    var off = this.status && this.status.wifiOn === false ? 'yo' : this._peerOff(nx) ? 'otro' : '';
+    if (!this.peers.has(nx) || this._cooling(nx)) return null;
     var dev = (this.ble && typeof this.ble._bleReadyFor === 'function') ? this.ble._bleReadyFor(nx) : null;
     if (!dev || !this._directReady(dev)) return null;
     // 07-12 (C1): aquí solo se ve si Wi-Fi Direct SE PUEDE (arriba); si va antes que internet lo decide elegir() (src/core/ruta/elegir.js):
@@ -475,6 +490,7 @@ export class WifiDirect {
     try { var cal = this.ble && this.ble.calidad; if (cal) est = { mio: cal.miEst(), suyo: cal.estDe(nx) }; } catch (eP3) {}
     var pres = false; try { var nt = this.ble && this.ble.net; pres = !!(nt && typeof nt.elPrestado === 'function' && nt.elPrestado(nx)); } catch (eP) {}
     var ru = elegir({ net: true, wd: true, tiempo: { bytes: bytes, netKbps: kbps, wdSetupS: _wdSetupS() }, est: est, elPrestado: pres }, 'file');
+    if (off) { if (ru.plan && ru.orden[0] === 'wd') this.tarjeta.noPudo(nx, off); return null; } // F-140: habría ido por aquí
     if (!ru.plan) { var why = ru.motivo.replace(/^wd: /, '').replace(/: por internet$/, ''); console.log('[WIFI-DIRECT] ' + nx + ': ' + why + ' → por internet'); _noteWd('no', { why: why }); return null; } // i18n-ok: registro
     var p = ru.plan;
     p.use = ru.orden[0] === 'wd'; p.dev = dev; p.netKbps = kbps;
@@ -498,11 +514,13 @@ export class WifiDirect {
   eligible(deviceId, bytes) {
     if (this.busy || !this.supported() || bytes > WD_MAX_BYTES) return false;
     var nx = this._nexoOf(deviceId);
-    if (!(this.peers.has(nx) && !this._cooling(nx) && this._directReady(deviceId))) return false;
+    var yo = this.status.wifiOn === false, frio = this._cooling(nx);
+    if (!(this.peers.has(nx) && (!frio || yo || this._peerOff(nx)) && this._directReady(deviceId))) return false;
     var w = this._contraBt(deviceId, bytes, nx);
     if (w.chico) return false;
     // 01-12: su Wi-Fi está apagado (lo dijo él): ni se ofrece (antes: oferta, espera y «no» en cada archivo); aviso al usuario
-    if (this._peerOff(nx)) { this._wifiOffNote(true); return false; }
+    if (this._peerOff(nx)) { this._wifiOffNote(true, false, !yo && w.use ? nx : ''); if (!yo) return false; }
+    if (frio) { if (w.use) this._wifiOffNote(false, false, nx); return false; } // F-140
     if (w.lento) console.log('[WIFI-DIRECT] ' + Math.round(bytes / 1024) + ' KB: montarlo hoy tarda ≈ ' + w.lento.tWd + ' s y por Bluetooth ≈ ' + w.lento.tNet + ' s → Bluetooth'); // i18n-ok: registro
     return !!w.use;
   }
@@ -678,8 +696,8 @@ export class WifiDirect {
       _wdPowerEnd(pw, 'envío ' + fileId, false);
       console.warn('[WIFI-DIRECT] ' + fileId + ': ' + (e && e.message) + ' → por Bluetooth');
       // 3013: Wi-Fi apagado (aquí, o lo dijo el otro, o lo dijo Android al unirse) no es un fallo de Wi-Fi Direct: sin castigo
-      if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) self._wifiOffNote(e.wifiOff === 'peer');
-      else { self._avisoErr(e, true, String(data || '').length); if (!o.gw) self.noteFail(peer, e); }
+      if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) { if (!o.gw) self._wifiOffNote(e.wifiOff === 'peer', false, peer); }
+      else { if (!o.gw) self._avisoErr(e, true, String(data || '').length, peer); if (!o.gw) self.noteFail(peer, e); }
       throw e;
     });
   }
@@ -739,8 +757,8 @@ export class WifiDirect {
       console.warn('[WIFI-DIRECT] Archivo grande ' + fileId + ': ' + (e && e.message));
       // Cortado a mitad (WD_SEND: se alejó, se apagó…): Wi-Fi Direct sí funciona con él; se puede reintentar ya
       // (3013: Wi-Fi apagado tampoco es un fallo de Wi-Fi Direct)
-      if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) self._wifiOffNote(e.wifiOff === 'peer', true);
-      else { self._avisoErr(e, true, Infinity); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); }
+      if (e && (e.wifiOff || e.code === 'WD_WIFI_OFF')) self._wifiOffNote(e.wifiOff === 'peer', true, peer);
+      else { self._avisoErr(e, true, Infinity, peer); if (!(e && e.code === 'WD_SEND')) self.noteFail(peer, e); }
       throw e;
     });
   }
@@ -761,7 +779,7 @@ export class WifiDirect {
     var self = this;
     if (!p || !/^w[qanfxsk]$/.test(p.type || '')) return false;
     // 01-12: «mi Wi-Fi se encendió / apagó» (de quien está al otro lado de ESTE enlace)
-    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); self.listo.recibe(p, deviceId, self._nexoOf(deviceId)); return true; }
+    if (p.type === 'ws') { self.notePeerWifi(self._nexoOf(deviceId) || p.from, p.on === 1); self.listo.recibe(p, deviceId, self._nexoOf(deviceId)); self.tarjeta.recibe(p, deviceId, self._nexoOf(deviceId)); return true; }
     var id = String(p.id || '');
     if (!id) return true;
     var st = self.out.get(id);
@@ -882,7 +900,7 @@ export class WifiDirect {
       console.warn('[WIFI-DIRECT] No puedo recibir ' + id + ': ' + (e && e.message));
       if (e && e.cancelled) return;   // lo canceló el otro: ni aviso ni respuesta
       var c = wdCodigo(e), off = c === 'WD_WIFI_OFF';
-      if (off) self._wifiOffNote(false); else self._avisoErr(e, true, p.size);
+      if (!off) self._avisoErr(e, true, p.size); else if (!self.tarjeta.sabe.has(self._nexoOf(deviceId))) self._wifiOffNote(false);
       no(off ? 'Wi-Fi apagado' : (e && e.message), PEER_CODE[c] || 'WDP_OTHER');
     });
     return true;
