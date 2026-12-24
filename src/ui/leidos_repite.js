@@ -28,6 +28,7 @@ export const ackLeidos = {
         var ahora = self._lr.get(nx), m = new Map();
         o[nx].forEach(function(e) {
           if (!Array.isArray(e) || typeof e[0] !== 'string' || !(e[1] > corte) || self._lrRep.has(e[0])) return;
+          if (!e[2] && !readReceiptsOn()) return; // F-153: apagadas: lo que no llegó a salir ya no sale
           m.set(e[0], { at: e[1], via: String(e[2] || '') });
           // Se cerró la app con él sin salir: vuelve a los pendientes (ble_ack_rcpt), que lo mandan por el camino que haya
           if (!e[2] && !(ahora && ahora.has(e[0]))) self._rcptNote(nx, 'read_receipt', e[0], null, false);
@@ -54,6 +55,7 @@ export const ackLeidos = {
     this._lrSalvaPronto();
   },
   _lrVia(deviceId, routeTo) { return routeTo ? 'jump' : _isLanDevice(deviceId) ? 'lan' : _isNetDevice(deviceId) ? 'net' : 'bt'; },
+  _lrQuita(nx, msgId) { var m = this._lr && this._lr.get(nx); if (m && m.delete(msgId)) { if (!m.size) this._lr.delete(nx); this._lrSalvaPronto(); } },
   _lrSalvaPronto() {
     var self = this;
     if (!self._lrS) self._lrS = setTimeout(function() { self._lrS = null; self._lrSalva(); }, 400); // antes que notify.js quite el «no leído» del disco (1 s)
