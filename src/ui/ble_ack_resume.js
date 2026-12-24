@@ -1,3 +1,4 @@
+import { nfVale } from './sello_nombre.js';
 import { rxApunta, rxFallo, rxSiLoTengo, rxTrasGuardar, rxTandaEspera, rxTandaListo } from './rx_disco.js'; // S-29
 import { _isBLEContact } from './ble_helpers.js';
 import { _LOCALES, sinLocales, _netArchivo, _normId, RESUME_SCAN_GAP_MS, _isFenixTx, RESUME_FAIL_MAX_MS, RESUME_FAIL_BASE_MS, MAX_RESUME_CONCURRENT, BLE_FILE_MAX_CHARS, _isLanDevice, _isNetDevice, _isStatusTx, _assemblyTimeoutFor, NET_BIG_MIN_CHUNKS, NET_BIG_IDLE_MS } from './ble_ack_shared.js';
@@ -271,7 +272,7 @@ export const ackResume = {
         var fin = done; done = null;
         var go = function() { self._dispatchChunkedMessageComplete(senderId, r.text, meta, deviceId, msgId, fin, true); };
         if (v === 'hold') { self._hold(from, go, msgId, { t: 'c', a: [senderId, r.text, meta, deviceId], sk: r.senderKey }); return; }
-        self._deNoContacto(from, r.text, null, r.senderKey, meta.f, msgId || meta.msgId, go);
+        self._deNoContacto(from, r.text, null, r.senderKey, meta.f, msgId || meta.msgId, go, meta.nf);
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, msgId || meta.msgId, null, false) === 'drop') { if (done) done(false); } else rxSiLoTengo(self.ble, from, msgId || meta.msgId, done); return; }
         console.warn('[E2E] No se pudo descifrar el mensaje ' + msgId + ':', e && e.message);
@@ -312,7 +313,7 @@ export const ackResume = {
   // clave (groups.admite / admiteHd), o si es de los que comprueba quien lo pidió (recuperación, fotos en grande, estados). Lo demás, a
   // Solicitudes, sin ✓✓ hasta aceptarlo.
   // Con la lista de grupos sin leer, lo de un grupo (y un aviso) espera a leerla. → promesa de true si entró
-  _deNoContacto(from, text, dm, key, name, id, go) {
+  _deNoContacto(from, text, dm, key, name, id, go, nf) {
     var self = this, bi = this.ble, nx = _normId(from), gs = bi && bi.groups, entra = function() { go(); return true; };
     if (!bi || typeof bi._msgRequest !== 'function' || !/^nx[0-9a-z]{8}$/.test(nx) || _isBLEContact(nx) || nx === _normId(bi.localNexoId)) return Promise.resolve(entra());
     if (dm && /^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) return Promise.resolve(entra());
@@ -323,13 +324,13 @@ export const ackResume = {
           if (v === 'hold') self._hold(nx, go, id);
           if (v !== 'ok') { res(false); return; }
         }
-        res(self._deNoContacto(from, text, dm, key, name, id, go));
+        res(self._deNoContacto(from, text, dm, key, name, id, go, nf));
       }); });
     }
     var a = !gs ? false : dm ? (typeof gs.admiteHd === 'function' && gs.admiteHd(nx, dm.hdFor, key)) : (typeof gs.admite === 'function' && gs.admite(nx, text, key, false));
     return Promise.resolve(a).then(function(si) {
       if (si === true || _isBLEContact(nx)) return entra();
-      if (!(gs && typeof gs.soloAviso === 'function' && gs.soloAviso(nx, text))) bi._msgRequest(nx, name || '', key, go, id || null);
+      if (!(gs && typeof gs.soloAviso === 'function' && gs.soloAviso(nx, text))) nfVale(nf, key, id, nx, bi.localNexoId, name).then(function(n) { bi._msgRequest(nx, n, key, go, id || null); });
       return false;
     });
   },
@@ -410,7 +411,7 @@ export const ackResume = {
         var fin = done; done = null; // S-29: el ✓✓ final, con el archivo en el disco
         var go = function() { self._dispatchFileComplete(fileId, r[0].b64, dm, fin, true); };
         if (v === 'hold') { self._hold(from, go, fileId, { t: 'f', a: [r[0].b64, dm], sk: r[0].senderKey }); return; }
-        self._deNoContacto(from, null, dm, r[0].senderKey, dm.fromName || dm.f, fileId, go);
+        self._deNoContacto(from, null, dm, r[0].senderKey, dm.fromName || dm.f, fileId, go, dm.nf);
       }).catch(function(e) {
         if (e && e.code === 'DUP') { if (_blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || ''))) === 'drop') { if (done) done(false); } else if (/^fxs_/.test(fileId)) self._fxsRepetido(from, fileId, done); else if (/^(fenix|gavbig|avbig|stmedia)$/.test(dm.type || '')) { if (done) done(true); } else rxSiLoTengo(self.ble, from, fileId, done); return; }
         console.warn('[E2E] No se pudo descifrar el archivo ' + fileId + ':', e && e.message);

@@ -6,6 +6,7 @@
 import { idxDe, rxClave } from '../core/id_autor.js';
 import { avifMd } from './avif.js'; // M2 (paquete multimedia): md en el kx
 import { copiaResetMark } from '../fenix/copia_cuenta.js';
+import { nfPone } from './sello_nombre.js';
 import { e2eMyPublicKey, e2eOpenAnon, e2eSealAnon, initE2E, e2eSign } from '../vault/e2e_crypto.js';
 import { e2eAllowsE1 } from '../vault/e2e_proto.js';
 import { ratchetForget, ratchetMyBundle, ratchetMyPqId, ratchetNotePeerBundle, ratchetPeerPqId, ratchetResetPeer } from '../vault/e2e_ratchet.js';
@@ -454,14 +455,14 @@ export const BLE_KEY_METHODS = {
     return this._sealString(nexoId, JSON.stringify(obj), null).then(function(s) { return JSON.parse(s); });
   },
 
-  sealedFrom(nexoId, f, fr) {
+  sealedFrom(nexoId, f, fr, id) {
     var key = this._sealKeyFor(nexoId);
     if (!key) return Promise.resolve(null);
-    return e2eSealAnon(key, JSON.stringify({ f: f || '', fr: fr || '' })).then(function(c) { return 'sx:' + c; });
+    return nfPone(id, fr, nexoId, f).then(function(nf) { return e2eSealAnon(key, JSON.stringify(Object.assign({ f: f || '', fr: fr || '' }, nf ? { nf: nf } : {}))); }).then(function(c) { return 'sx:' + c; });
   },
 
   openSealedFrom(sealed) {
-    return e2eOpenAnon(String(sealed).substring(3)).then(function(t) { var o = JSON.parse(t); return { f: String(o.f || ''), fr: _normId(o.fr) }; });
+    return e2eOpenAnon(String(sealed).substring(3)).then(function(t) { var o = JSON.parse(t); return { f: String(o.f || ''), fr: _normId(o.fr), nf: o.nf }; });
   },
 
   // 02-12: lo que entiende su app, dicho en el saludo de internet (sin enlace Bluetooth: no toca Fénix)

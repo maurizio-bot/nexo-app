@@ -1,6 +1,6 @@
 import { rndId } from '../core/rnd_id.js'; // 3247: ids con crypto.getRandomValues
 import { _normId, _isGenericName, _getBLEContacts, _saveBLEContacts, _lanNx, _netNx, _normMac, _hasNativeMethod, _isControlPacket, _isResendable, _safeNativeCall, _safeDispatchEvent, _vaultUpdateMessageStatus, BLE_STATES, _failStatus, _vaultLoadMessages, _esperaStatus, _isPathDev, _netId } from './ble_helpers.js';
-import { e2eAckTag } from '../vault/e2e_crypto.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
+import { e2eAckTag } from '../vault/e2e_crypto.js'; import { nfPone } from './sello_nombre.js'; import { e2eAnyEncrypted } from '../vault/e2e_proto.js';
 import { sinAcuseVencido, vencido } from '../core/late_ts.js'; // F-119
 import { isBlocked, isGroupWire, dejaId, puedeSalir } from './bloqueo.js';
 import { sinMi } from './sin_mi.js'; // F-90
@@ -222,8 +222,8 @@ export const BLE_SEND_METHODS = {
   // Pone en el sobre (o primer trozo) `o` los dos sellos: `sl` y el de sus marcas y contenido (`s2`, sello_marcas.js). Va lo último: con `o` completo.
   // texto = lo que va por trozos, entero (`s3`)
   _ponSellos(o, msgId, to, texto) {
-    var self = this;
-    return self._pairSeal(msgId, to).then(function(sl) {
+    var self = this, nombre = o.payload ? o.payload.senderName : o.f;
+    return nfPone(msgId, self.localNexoId, to, nombre).then(function(nf) { if (nf) o.nf = nf; return self._pairSeal(msgId, to); }).then(function(sl) { // nf: el nombre (sello_nombre.js)
       if (!sl) return o;
       o.sl = sl; smDesde();
       var c = (_getBLEContacts() || []).find(function(x) { return _normId(x.nexoId || x.deviceUUID) === _normId(to); }) || self.miembroDe(to);

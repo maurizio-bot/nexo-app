@@ -344,7 +344,7 @@ export class BleAckSystem {
       return self._sendWithRetryRaw(deviceId, content, messageId || _newMsgId(), seq);
     }
     if (dst && content.length > 150 && !(meta && 'sealedFrom' in meta)) {
-      return self._withSealedFrom(Object.assign({}, meta)).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
+      return self._withSealedFrom(Object.assign({}, meta), messageId).then(function(m2) { return self.sendChunkedMessage(deviceId, content, m2, messageId, seq, _fromPrep); });
     }
     return new Promise(function(resolve, reject) {
       var msgId = messageId || ('msg_' + Date.now() + '_' + rndId(6));
@@ -406,16 +406,16 @@ export class BleAckSystem {
     var ncF = _noCryptoReject(base64Data); if (ncF) return ncF; // 3247 (C)
     if (e2eAvailable() && base64Data && !e2eAnyEncrypted(base64Data)) {
       return self._preparingFor(fileId, self._sealFile(deviceId, fileId, base64Data, meta)).then(function(r) {
-        return self._withSealedFrom(r[1]).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
+        return self._withSealedFrom(r[1], fileId).then(function(em2) { return self._sendFileBest(deviceId, fileId, r[0], em2); });
       });
     }
     return self._sendFileBest(deviceId, fileId, base64Data, meta);
   }
   // v3.11.0: por Jump (meta.dst) a un contacto que entiende el remitente sellado: nombre y NEXO ID en sobre
-  _withSealedFrom(meta) {
+  _withSealedFrom(meta, id) {
     var self = this, ble = self.ble;
     if (!meta || !meta.dst || meta.sealedFrom || !ble || typeof ble.sealedFrom !== 'function') return Promise.resolve(meta || {});
-    return ble.sealedFrom(meta.dst, ble.localDeviceName || 'NEXO', ble.localNexoId).then(function(sf) {
+    return ble.sealedFrom(meta.dst, ble.localDeviceName || 'NEXO', ble.localNexoId, id).then(function(sf) {
       meta.sealedFrom = sf || null;
       return meta;
     }).catch(function() { meta.sealedFrom = null; return meta; });
@@ -427,7 +427,7 @@ export class BleAckSystem {
     if (!buf._unsealing) {
       buf._unsealing = self.ble.openSealedFrom(fr).then(function(o) {
         buf.meta.fr = buf.meta.senderNexoId = buf.meta.fromNexoId = o.fr;
-        if (o.f) buf.meta.f = o.f;
+        if (o.f) { buf.meta.f = o.f; buf.meta.nf = o.nf; }
         return buf;
       }).catch(function(e) { console.warn('[JUMP] Remitente sellado ilegible: ' + (e && e.message)); buf.meta.badSeal = true; return buf; });
     }
