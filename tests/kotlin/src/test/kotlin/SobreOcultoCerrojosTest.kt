@@ -7,7 +7,7 @@ import kotlin.concurrent.thread
 import kotlin.test.*
 
 /**
- * F-153 (24-12, un teléfono de verdad: la app se quedaba en la pantalla de carga hasta forzar la detención): dos cerrojos en orden contrario,
+ * F-154 (24-12, un teléfono de verdad: la app se quedaba en la pantalla de carga hasta forzar la detención): dos cerrojos en orden contrario,
  * los dos desde BleService.onStartCommand, en cada arranque sin ventana (también tras actualizar):
  *  - hilo «nexo-netbg-sinapp»: NetBgHome.startWithoutApp toma el suyo → create → loadMuted → loadAck → SobreOculto.asegura (pide el de SobreOculto);
  *  - hilo principal: BleSinApp.start → loadMuted → loadAck → asegura, que leía el archivo DENTRO del suyo, y leer (store) pedía el de NetBgHome.
