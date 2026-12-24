@@ -409,7 +409,7 @@ class NexoBlePlugin : Plugin() {
         try { netBgShared?.stop() } catch (e: Exception) { }
         try { frozenDeliver() } catch (e: Throwable) { }
         wifiLockHold(false) // la app vuelve al primer plano: suelta la Wi-Fi (la app vuelve a encargarse)
-        checkNotificationIntent()
+        checkNotificationIntent(); CallFront.alVolver(activity)
         remLog("INFO", "LIFECYCLE", "handleOnResume")
         energyLog("Al volver")
         val ctx = activity.applicationContext
@@ -734,8 +734,8 @@ class NexoBlePlugin : Plugin() {
 
     // Acabó la llamada (o no había ninguna): la app vuelve a quedar detrás de la pantalla de bloqueo (sin desbloquear no
     // se ven los chats)
-    @PluginMethod
-    fun callScreenDone(call: PluginCall) { showOverLock(false); call.resolve() }
+    @PluginMethod fun callScreenDone(call: PluginCall) { CallFront.fin(context); call.resolve() }
+    @PluginMethod fun callScreenShown(call: PluginCall) = call.resolve(JSObject().put("ring", CallFront.vista(context, call.getBoolean("on", false) == true))) // F-132
 
     @PluginMethod fun getCallRingtone(call: PluginCall) = getCallRingtoneImpl(call)
 

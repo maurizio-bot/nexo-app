@@ -30,7 +30,7 @@ internal fun NexoBlePlugin.checkNotificationIntent(given: Intent? = null) {
             val callTokenOk = intent.getStringExtra(MsgNotifier.EXTRA_CALL_TOKEN) == MsgNotifier.callIntentToken
             // Ronda 2765: abierta por una llamada (pantalla completa, tocar el aviso o Contestar): se ve encima de la
             // pantalla de bloqueo y la enciende, hasta que acaba la llamada (callScreenDone)
-            if (callTokenOk && (intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) != null || intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) != null)) showOverLock(true)
+            if (callTokenOk && (intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) != null || intent.getStringExtra(MsgNotifier.EXTRA_CALL_FROM) != null)) CallFront.alAbrir(this)
             // Ronda 2763: "Contestar" en el aviso de llamada (ronda 2768: solo para esa oferta)
             val answer = if (callTokenOk) intent.getStringExtra(MsgNotifier.EXTRA_ANSWER) else null
             if (answer != null) {
@@ -184,14 +184,14 @@ internal fun NexoBlePlugin.ringtonePickedImpl(call: PluginCall?, result: Activit
 internal fun NexoBlePlugin.alertSettingsImpl(call: PluginCall) {
     val ctx = context
     val notif = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
-    val full = if (Build.VERSION.SDK_INT >= 34) (ctx.getSystemService(android.app.NotificationManager::class.java)?.canUseFullScreenIntent() ?: true) else true
+    val full = CallFront.completa(ctx)
     val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
     val battery = pm.isIgnoringBatteryOptimizations(ctx.packageName)
-    call.resolve(JSObject().put("notifications", notif).put("fullScreen", full).put("battery", battery)
+    call.resolve(JSObject().put("notifications", notif).put("fullScreen", full).put("battery", battery).put("overlay", CallFront.sobreOtras(ctx))
         .put("wakeOnMessage", MsgNotifier.get(ctx).wakeOnMsg()).put("vendor", Build.MANUFACTURER.lowercase()))
 }
 
-// Abre el ajuste del sistema que falta: what = notifications | fullScreen | battery | vendor | app
+// Abre el ajuste del sistema que falta: what = notifications | fullScreen | overlay | battery | vendor | app
 internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
     val ctx = context
     val pkg = android.net.Uri.parse("package:" + ctx.packageName)
@@ -234,6 +234,7 @@ internal fun NexoBlePlugin.openAlertSettingImpl(call: PluginCall) {
         // 3098: la ficha de la app (Permisos: cámara bloqueada en una videollamada)
         "app" -> Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
         "fullScreen" -> if (Build.VERSION.SDK_INT >= 34) Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg) else null
+        "overlay" -> Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg) // F-132: la llamada, encima de la app que esté abierta
         // 3225: la categoría del aviso fijo del servicio, para ocultarla (NEXO sigue recibiendo); sin categorías (< 8), los avisos de la app
         "serviceNotice" -> if (Build.VERSION.SDK_INT >= 26) Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
             .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, BleService.CHANNEL_ID)
