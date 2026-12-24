@@ -90,6 +90,7 @@ object ConciertoNative {
 
     /** La marca de «te busco» (de un camino nativo o reenviada por la app). */
     fun onMark(from: String, cs: String) {
+        ctx?.let { NetBgHome.loadMuted(it) } // F-135: sin la app, los bloqueados se leen de lo guardado
         val r = core.onMark(from, cs) ?: return
         log(if (r == "seek") "$from me está buscando" else "$from dejó de buscarme")
         main.post {
@@ -134,6 +135,7 @@ object ConciertoNative {
     private fun sendLoc(l: Location) {
         val me = core.me()
         if (me.isEmpty()) return
+        ctx?.let { NetBgHome.loadMuted(it) }
         for ((nx, g, b64) in core.locFor(l.latitude, l.longitude, l.accuracy.toDouble(), System.currentTimeMillis())) {
             val ccl = "$g.$b64"
             val bt = try { OutboxBle.current?.sendRaw(nx, JSONObject().put("type", "ccl").put("from", me).put("to", nx).put("ccl", ccl).toString()) == true } catch (e: Throwable) { false }
