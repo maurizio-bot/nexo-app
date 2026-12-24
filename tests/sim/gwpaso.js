@@ -3,7 +3,7 @@
 //  P1 corte breve y vuelta con la misma dirección: ni quien pide ni quien presta manda nada con su NEXO ID, y los dos sueltan lo de antes;
 //  P2 un desconocido del que ya se sabe el ID (no es contacto): se le pregunta y se le contesta con nombre al azar;
 //  P4 con el puente en marcha, que el otro pregunte quién soy no abre el enlace; sin puente, como siempre;
-//  P5 el otro cambia de nombre a media sesión: su sesión sigue;   P6 pregunta sin decir que va de paso: tampoco se le dice quién soy;
+//  P17 con el puente en marcha, tampoco por otro enlace a la vez;  P5 el otro cambia de nombre a media sesión: su sesión sigue;   P6 pregunta sin decir que va de paso: tampoco se le dice quién soy;
 //  P7 por un desconocido no se monta Wi-Fi Direct aunque lo pida;  P8 a un contacto, su NEXO ID y su Wi-Fi Direct como siempre;
 //  P9 el Bluetooth soltó su cola;  P10 lo pedido durante un corte de internet no se contesta si el enlace ya es otro.
 //  P11 resultó ser un contacto a mitad: la sesión que le presto sigue y el puente que uso se rehace con él enseguida;
@@ -98,6 +98,16 @@ const { importSrc } = require('./srcmod');
   t = await pide(); t.rel.pasoAbre(D); ok('P4_pide_no_abre', !!t.rel.esPaso(D));
   t.agrega = true; t.rel.pasoAbre(D); ok('P4_agregar_si', !t.rel.esPaso(D));
   t = nuevo(true); t.sube(D); t.rel.pasoMarca(D); t.rel.pasoAbre(D); ok('P4_sin_puente_si', !t.rel.esPaso(D));
+
+  // P17 mientras me prestan internet, la pregunta que llega por OTRO enlace (los dos teléfonos se llaman a la vez y quedan dos) tampoco abre nada
+  for (const marcado of [true, false]) {
+    const k = marcado ? 'P17_otro_enlace' : 'P17_otro_sin_marcar';
+    t = await pide(); t.sube(E); if (marcado) { t.rel.pasoMarca(E); t.rel.pasoAbre(E); ok(k + '_calla', !!t.rel.esPaso(E)); }
+    ok(k, typeof t.rel.pasoCalla === 'function' && t.rel.pasoCalla(E));
+    t.agrega = true; ok(k + '_agregar_si', !t.rel.pasoCalla || !t.rel.pasoCalla(E)); t.agrega = false;
+  }
+  t = await pide(); t.sube(E, AMIGO); ok('P17_contacto_si', !t.rel.pasoCalla || !t.rel.pasoCalla(E));
+  t = nuevo(false); t.sube(E); ok('P17_sin_puente_si', !t.rel.pasoCalla || !t.rel.pasoCalla(E));
 
   // P5
   t = await presta(); t.gw.handle(ig({ op: 'f', from: OTRO, s: SID, d: texto() }), D);
