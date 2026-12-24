@@ -42,6 +42,10 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
+### APK 3774 (24-12-2026)
+- Con Nexbeat cerrada, las llamadas y los mensajes que te llegan a través de otro teléfono dicen de quién son.
+- El bloqueo de contactos también vale para ellos.
+
 ### APK 3772 (24-12-2026)
 - El bloqueo de contactos es más firme, también con Nexbeat cerrada.
 - Las llamadas y videollamadas que te llegan ocupan toda la pantalla: con el teléfono bloqueado, en otra aplicación o dentro de Nexbeat. Los permisos se piden una sola vez, al abrir.

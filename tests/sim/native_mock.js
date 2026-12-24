@@ -953,6 +953,30 @@ class NativePhone {
     if (p && hm && (info.kind === 'MESSAGE' || info.kind === 'NOTIFY_ONLY') && !info.group) for (let i = 0; i + 1 < p.length; i += 2) if (Number(hm[1]) >= p[i] && Number(hm[1]) < p[i + 1] - 10000) return { kind: 'IGNORE', from: info.from, msgId: '' };
     return info;
   }
+  // Kotlin SobreOculto (solo si está en el Kotlin): lo que llega por otro teléfono con el remitente oculto dice de quién es por su sello `so`
+  _clasifica(json) {
+    const x = [this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun];
+    const info = NativePhone.classifyClosed(json, ...x);
+    if (NativePhone._oculto === undefined) NativePhone._oculto = /SobreOculto\.quien\(o, me\)/.test(require('fs').readFileSync(require('path').join(__dirname, '../../plugins/nexo-ble/android/src/main/java/com/nexo/ble/BgInbox.kt'), 'utf8'));
+    if (!NativePhone._oculto || info.kind !== 'NOTIFY_ONLY' || info.from) return info;
+    const o = JSON.parse(json), me = String(this.advertisingId || '').toLowerCase();
+    if (o.type !== 'sx') {
+      if (!o.m || !String(o.from || o.fr || '').toLowerCase().startsWith('sx:')) return { kind: 'IGNORE', from: '', msgId: '' };
+      for (const [nx, k] of this.ackKeys || []) {
+        const f = ['msgo', o.t, o.m, nx, me].concat(['q', 'cl', 'cv'].map((z) => (o[z] === 1 ? 1 : 0))).join('|');
+        if (typeof o.so === 'string' && o.so === nodeCrypto.createHmac('sha256', k).update('nexo-ack|' + f).digest().subarray(0, 12).toString('base64')) {
+          return this.blocked && this.blocked.has(nx) ? { kind: 'IGNORE', from: nx, msgId: '' } : Object.assign(info, { from: nx });
+        }
+      }
+    }
+    if (info.what !== 'call' || (this.sinSello !== false && this._freno(info.msgId))) return info;
+    return Object.assign(info, { what: 'text' });
+  }
+  _freno(id) { // SobreOculto.Freno
+    const f = this._frenoOculto = this._frenoOculto || { v: [], d: new Map() }, t = Date.now(); if (f.d.has(id)) return f.d.get(id);
+    f.v = f.v.filter((x) => t - x < 3600000); const si = f.v.length < 3 && (!f.v.length || t - f.v[f.v.length - 1] >= 60000);
+    if (si) f.v.push(t); f.d.set(id, si); return si;
+  }
   static _classifyRaw(json, me) {
     let o; try { o = JSON.parse(json); } catch (e) { return { kind: 'IGNORE' }; }
     const NX = /^nx[0-9a-z]{8}$/;
@@ -1243,7 +1267,7 @@ class NativePhone {
   }
   _bgNotify(json, fromAddress, lanNx, datos) {
     if (this.appActive !== false || this.closedMode || this.opts.noBgNotify) return;
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun);
+    const info = this._clasifica(json);
     if (info.kind === 'IGNORE') this._evidLlega(fromAddress || 'lan:' + lanNx, json); // F-91
     if (!info.msgId && !parece(json)) return;
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A
@@ -1551,7 +1575,7 @@ class NativePhone {
     if (!box.some((x) => x.k === k)) box.push({ k, d: dev, c: json, ts: Date.now() });
   }
   _closedReceive(fromAddress, json) {
-    const info = NativePhone.classifyClosed(json, this.advertisingId, this.blocked, this.removed, this.removedGrp, this.blockedPast, this.comun), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
+    const info = this._clasifica(json), lan = /^lan:/.test(fromAddress || '') ? fromAddress.slice(4) : null; // F-69
     if (info.kind === 'IGNORE') this._evidLlega(fromAddress, json); // F-91
     if (this._sealCheck(json, info) === false) return; // Kotlin 2A (23-11)
     if (parece(json) && NativePhone.trozosSinApp().cerrada) { // F-37 parte 1 (trozoCerrada)
@@ -2808,6 +2832,7 @@ class NativePhone {
         if (a && Array.isArray(a.evid)) self.evid = new Set(a.evid.map((x) => String(x).toLowerCase())); // F-91
         if (a && Array.isArray(a.blockedPast)) self.blockedPast = new Map(a.blockedPast.map((x) => [String(x.id).toLowerCase(), x.p])); // F-90
         if (a && Array.isArray(a.removed)) { self.removed = new Set(a.removed); self.removedGrp = new Set(a.removedGrp || []); } // F-90
+        if (a && typeof a.sinSello === 'boolean') self.sinSello = a.sinSello;
         if (a && Array.isArray(a.comun)) self.comun = new Map(a.comun.map((x) => [String(x.id).toLowerCase(), new Set(x.g || [])])); // SEG-R 10
         if (a && Array.isArray(a.chats)) {
           self.muted = new Map(); self.mutedCalls = (self.mutedCalls || 0) + 1;

@@ -20,7 +20,7 @@
 ## Reglas
 1. **Sin esperar al CI.** En cuanto algo entra a rev/*, cada una empieza su tarea de la tanda siguiente, en rama nueva desde NEXOCHAT.
 2. **Quién sube:** la segunda que termina junta las dos ramas, pasa las pruebas nombradas de las dos y hace `subir.js revisar`. NOVEDADES: un solo bloque con lo de las dos.
-3. **Si el turno queda libre y la otra no ha terminado,** sube la que esté lista; lo de la otra va en la siguiente. Nada espera más de un CI.
+3. **Cada subida, dos tareas como mínimo y tres como máximo (dueño 24-12 00:53 MX:** «varias APK están saliendo con solo una tarea, deberían de estar saliendo con dos»). Con una sola lista, pregunta a la otra qué tiene en verde y júntalo; si no hay nada, empieza otra chica mientras corre `--cambio`. Sale sola solo si es urgente o si el CI quedaría parado más de 15 min: nada espera más de un CI.
 4. **Rojo:** primero se busca la raíz (por qué falló, no solo qué falló) y hasta tenerla no se arregla nada (dueño 23-12); si es un olvido evidente, se corrige y ya. Lo arregla la dueña de la prueba roja, y solo esa parte (roja en local → verde). Cuando esté verde en local se le junta lo que ya esté listo y se sube de nuevo. La otra no se detiene.
    Sigue prohibido subir cosas nuevas encima de un rojo sin arreglar, y quitar o aflojar una prueba.
 5. **Conflictos:** antes de tocar un archivo que está en la rama viva de la otra, avisarle (send_message, una línea). Si choca, esa parte la hace quien ya tiene el archivo.

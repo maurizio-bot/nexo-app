@@ -266,7 +266,8 @@ class MsgNotifier(private val ctx: Context) {
             if (book.refreshText(chatId, msgId, text)) post(chatId.lowercase(), alert = false)
             return book.get(chatId)?.count ?: 0
         }
-        post(chatId.lowercase(), alert = true)
+        val suena = chatId != "nexo_jump" || SobreOculto.avisos.pasa(msgId) // sin saber de quién es: no suena una y otra vez
+        post(chatId.lowercase(), alert = suena, callado = !suena)
         return book.get(chatId)?.count ?: 0
     }
 
@@ -519,7 +520,7 @@ class MsgNotifier(private val ctx: Context) {
         } catch (e: Exception) { Log.w(TAG, "Foto del aviso ilegible: ${e.message}"); null }
     }
 
-    private fun post(chatId: String, alert: Boolean) {
+    private fun post(chatId: String, alert: Boolean, callado: Boolean = false) {
         val c = book.get(chatId) ?: return
         val nm = NotificationManagerCompat.from(ctx)
         if (!nm.areNotificationsEnabled()) { Log.w(TAG, "Notificaciones desactivadas por el usuario"); if (alert) logNative("WARN", "Aviso NO publicado: las notificaciones de NEXO están apagadas en el teléfono"); return }
@@ -545,7 +546,7 @@ class MsgNotifier(private val ctx: Context) {
             .setPublicVersion(pub)
             .setGroup(GROUP)
             .setAutoCancel(true)
-            .setOnlyAlertOnce(!alert)
+            .setOnlyAlertOnce(!alert).setSilent(callado)
             .setContentIntent(pi)
         // 3094: la foto del contacto (la que la app le pasó, solo en memoria), redonda; sin foto, como antes
         val av = avatarBitmap(chatId)

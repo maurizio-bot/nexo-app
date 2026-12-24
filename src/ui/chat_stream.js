@@ -181,6 +181,10 @@ ChatStream.prototype._shouldDeferTinyMtu = function() {
 // por Jump con remitente oculto no lo lleva (no es suyo).
 ChatStream.prototype.start = function() {
   var self = this, ble = self.ble, m = self.meta || {};
+  if (m.sealedFrom && m.dst && !m.fwd && self._so === undefined && ble && typeof ble._selloOculto === 'function') { // sin nombre a la vista: su sello (sello_oculto.js)
+    self._mk = self._marcas();
+    return ble._selloOculto(Object.assign({ t: self.type === 'chat' ? 'c' : 'f', m: self.msgId }, self._mk), m.dst).then(function(s) { self._so = s || ''; }, function() { self._so = ''; }).then(function() { return self._start0(); });
+  }
   if (self._sl !== undefined || m.fwd || m.dst || m.sealedFrom || !ble || typeof ble._ponSellos !== 'function') return self._start0();
   var to = _nxOf(m.to) || (typeof ble._destNx === 'function' ? ble._destNx(self.deviceId) : '');
   self._mk = self._marcas(); // las mismas en cada intento: van dentro del sello
@@ -612,6 +616,7 @@ ChatStream.prototype._buildChunk = function(idx) {
     if (!this.meta.xs && typeof this.meta.caption === 'string' && this.meta.caption) obj.cp = this.meta.caption.substring(0, 1000); // 3242: comentario
     if (this.meta.dst) obj.dt = this.meta.dst;
     if (this.meta.hp) obj.hp = this.meta.hp;
+    if (this._so) obj.so = this._so; else if (this.meta.dst && this.meta.so) Object.assign(obj, this.meta.so); // de paso: como vino
     if (this._s2) obj.s2 = this._s2;
     if (this._s3) obj.s3 = this._s3;
     if (this._sl) obj.sl = this._sl; // 2A (23-11): sello de pareja (lo comprueba la parte nativa del otro antes de avisar)
