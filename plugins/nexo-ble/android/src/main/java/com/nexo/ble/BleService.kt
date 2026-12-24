@@ -197,7 +197,7 @@ class BleService : Service() {
             val why = NetBgSaved.why(restart?.why, intent?.getBooleanExtra(NetBgHome.EXTRA_FCM, false) == true, intent == null)
             val app = applicationContext
             // (si el servicio ya se paró cuando le toca al hilo, nada: sin servicio no se deja escuchando)
-            Thread({ try { if (live != null) NetBgHome.startWithoutApp(app, why) } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
+            Thread({ try { if (live != null) { NetBgHome.startWithoutApp(app, why); if (live == null) NetBgHome.stopWithoutApp(app, "el servicio se detuvo") { live == null } } } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
         }
 
         // 3254: sin la app en el proceso (vuelta sola, toque FCM, reinicio del servicio): anunciar y recibir desde lo guardado
@@ -224,6 +224,7 @@ class BleService : Service() {
         val app = applicationContext
         Thread({
             val saved = try { BleSinApp.load(app) } catch (e: Throwable) { null }
+            NetBgHome.loadMuted(app) // F-155: aquí y no en BleSinApp.start, que corre en el hilo principal
             handler.post {
                 sinAppLoading = false
                 if (live !== this || sinApp != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null) return@post

@@ -173,6 +173,7 @@ class SinAppCore(private val me: String, private val sink: Sink, private val now
     }
 
     private fun handle(link: String, json: String) {
+        sink.asegura()
         // 3321: los frames del puente a internet ('ig') pueden ser trozos de archivo (hasta ~70 KB)
         if (json.length < 6000 || (json.length < 80_000 && json.contains("\"type\":\"ig\""))) try { if (sink.heard(link, json)) return } catch (e: Throwable) { } // 3316: reenviado para otro: nada más
         // Paso 2: la prueba de vida del enlace la contesta siempre el nativo (aquí no hay app: `aw` 0) y no va al buzón ni al aviso

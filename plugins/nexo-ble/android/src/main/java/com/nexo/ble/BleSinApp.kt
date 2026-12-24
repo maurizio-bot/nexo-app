@@ -184,6 +184,8 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
         // sello malo; antes un error salía como «sin clave» y el mensaje entraba sin comprobar)
         override fun ackSign(from: String, fields: String): String? = NexoBlePlugin.ackKeys[from]?.let { NexoBlePlugin.ackTag(it, fields) }
         override fun selloDesde(from: String): Long = SelloMarcas.de(from)
+        // Bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify). F-155: lo lee antes BleService.startSinApp; aquí, si no pudo
+        override fun asegura() = NetBgHome.loadMuted(ctx)
         override fun hasKeys(): Boolean = NexoBlePlugin.ackKeys.isNotEmpty()
         override fun log(level: String, msg: String) = nlog(ctx, level, msg)
         // 3269 (fase 3): lo pendiente de la bandeja de salida sale también por el enlace de su contacto (OutboxBle)
@@ -378,7 +380,6 @@ class BleSinApp(private val ctx: Context, private val me: String, private val sa
     fun start(why: String): Boolean {
         if (stopped) return false
         current = this
-        NetBgHome.loadMuted(ctx) // bloqueo (24-11): lo de un contacto bloqueado no entra ni avisa (BgInbox.classify)
         watchBluetooth()
         val ok = openServer()
         lan?.start() // F-69

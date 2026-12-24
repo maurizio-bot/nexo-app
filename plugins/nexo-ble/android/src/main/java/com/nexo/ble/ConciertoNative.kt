@@ -135,7 +135,9 @@ object ConciertoNative {
     private fun sendLoc(l: Location) {
         val me = core.me()
         if (me.isEmpty()) return
-        ctx?.let { NetBgHome.loadMuted(it) }
+        // F-155: esto corre en el hilo principal: si aún no se saben los bloqueados, se leen en otro y entonces sale
+        val c = ctx
+        if (c != null && !MutedChats.loaded) { Thread({ NetBgHome.loadMuted(c); if (MutedChats.loaded) main.post { if (gpsOn) sendLoc(l) } }, "nexo-concierto-lee").start(); return }
         for ((nx, g, b64) in core.locFor(l.latitude, l.longitude, l.accuracy.toDouble(), System.currentTimeMillis())) {
             val ccl = "$g.$b64"
             val bt = try { OutboxBle.current?.sendRaw(nx, JSONObject().put("type", "ccl").put("from", me).put("to", nx).put("ccl", ccl).toString()) == true } catch (e: Throwable) { false }
