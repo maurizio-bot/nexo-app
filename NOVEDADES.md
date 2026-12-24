@@ -14,28 +14,27 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 <!-- APK -->
 <es-419>
-- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
-- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
+- En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 </es-419>
 <it-IT>
-- Se il servizio che avvisa un telefono a riposo si ferma per un po', i tuoi messaggi riprovano pochi minuti dopo il suo ritorno, non ore dopo.
-- Con il telefono a riposo, Nexbeat controlla ogni tanto che la connessione sia viva e la rifà se non risponde più.
+- Nella lista delle chat, quando l'ultima cosa è un contatto condiviso si legge «👤 Contatto». Prima si vedeva una riga di codice.
 </it-IT>
 <en-US>
-- If the service that wakes a sleeping phone fails for a while, your messages try again within minutes of it coming back, not hours later.
-- While your phone is asleep, Nexbeat checks now and then that its connection is still alive and rebuilds it if it went silent.
+- In the chat list, when the last item is a shared contact it now says “👤 Contact”. It used to show a line of code.
 </en-US>
 <pt-BR>
-- Se o serviço que avisa um telefone em repouso falhar por um tempo, suas mensagens tentam de novo poucos minutos depois que ele voltar, não horas depois.
-- Com o telefone em repouso, o Nexbeat verifica de vez em quando se a conexão continua viva e a refaz se ela ficou muda.
+- Na lista de conversas, quando o último item é um contato compartilhado aparece «👤 Contato». Antes aparecia uma linha de código.
 </pt-BR>
 <fr-FR>
-- Si le service qui réveille un téléphone en veille tombe un moment, vos messages réessaient quelques minutes après son retour, pas des heures plus tard.
-- Téléphone en veille, Nexbeat vérifie de temps en temps que sa connexion est toujours active et la rétablit si elle ne répond plus.
+- Dans la liste des discussions, quand le dernier élément est un contact partagé, on lit « 👤 Contact ». Avant, une ligne de code s'affichait.
 </fr-FR>
 <!-- /APK -->
 
 ## Historial
+
+### APK 3754 (23-12-2026)
+- Si el servicio que avisa a un teléfono dormido falla un rato, tus mensajes vuelven a intentarlo a los pocos minutos de que se recupere, no horas después.
+- Con el teléfono dormido, Nexbeat revisa de vez en cuando que su conexión siga viva y la rehace si se quedó muda.
 
 ### APK 3750 (23-12-2026)
 - Al eliminar a un contacto se borra de tu teléfono toda la conversación con sus archivos, y lo que escriba después ya no llega ni suena.
