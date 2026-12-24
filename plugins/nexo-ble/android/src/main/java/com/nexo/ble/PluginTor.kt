@@ -24,22 +24,25 @@ internal fun NexoBlePlugin.torStartImpl(call: PluginCall) {
     // Decisión 13A: la app dice si es «Usar Tor siempre» (se guarda: la escucha sin la app también espera a Tor y sale por él)
     call.getBoolean("always")?.let { TorRoute.save(context.filesDir, it) }
     if (torOnion.isNotEmpty() && torHub != null) { call.resolve(JSObject().put("onion", torOnion).put("port", TOR_PORT)); return }
-    if (torStarting) { call.resolve(JSObject().put("starting", true)); return }
-    torStarting = true
+    val mio = TorKeep.paradas.get(); val sigue = { TorKeep.paradas.get() == mio } // F-157
+    if (torStarting && torArranque == mio) { call.resolve(JSObject().put("starting", true)); return }
+    torStarting = true; torArranque = mio
     call.resolve(JSObject().put("starting", true))
-    torExec.execute {
+    TorKeep.exec.execute {
         try {
+            if (!sigue()) return@execute
             remLog("INFO", "TOR", "Arrancando Tor…")
             val svc = torBindService() ?: throw Exception("no arranca el servicio de Tor")
             // Esperar a Tor listo (circuito armado) y a su puerto SOCKS
             val t0 = System.currentTimeMillis()
             var ctl = svc.torControlConnection
-            while (System.currentTimeMillis() - t0 < 180000L) {
+            while (sigue() && System.currentTimeMillis() - t0 < 180000L) {
                 ctl = svc.torControlConnection
                 val boot = try { ctl?.getInfo("status/bootstrap-phase") ?: "" } catch (e: Exception) { "" }
                 if (ctl != null && boot.contains("PROGRESS=100") && svc.getSocksPort() > 0) break
                 Thread.sleep(1000)
             }
+            if (!sigue()) { remLog("INFO", "TOR", "Tor: se pidió apagarlo mientras arrancaba"); return@execute }
             if (ctl == null || svc.getSocksPort() <= 0) throw Exception("Tor no terminó de arrancar")
             val proxy = java.net.Proxy(java.net.Proxy.Type.SOCKS, java.net.InetSocketAddress("127.0.0.1", svc.getSocksPort()))
             TorRoute.proxy = proxy   // 13A: desde aquí lo de internet puede salir por Tor (relés de la app y nativos, toque)
@@ -57,13 +60,21 @@ internal fun NexoBlePlugin.torStartImpl(call: PluginCall) {
             // Ronda 2765: jtorctl devuelve "onionAddress"/"onionPrivKey" (TorOnion.kt); antes se leía ServiceID y nunca
             // se encontraba la dirección ("sin dirección .onion" en los teléfonos)
             TorOnion.privateKey(res)?.let { atRest().write(TOR_KEY_FILE, org.json.JSONObject().put("k", it).toString()) }
-            torOnion = TorOnion.address(res) ?: throw Exception("sin dirección .onion (respuesta: " + res.keys.joinToString() + ")")
+            val dir = TorOnion.address(res) ?: throw Exception("sin dirección .onion (respuesta: " + res.keys.joinToString() + ")")
+            if (!sigue()) { // se apagó entre medias: nada se queda encendido (a dormir lo pone la parada, que va detrás)
+                if (TorRoute.proxy === proxy) TorRoute.proxy = null
+                if (torHub === hub) torHub = null
+                try { hub.stop() } catch (e: Exception) { }
+                try { ctl.delOnion(dir.removeSuffix(".onion")) } catch (e: Exception) { }
+                return@execute
+            }
+            torOnion = dir
             remLog("INFO", "TOR", "Tor listo en " + (System.currentTimeMillis() - t0) / 1000 + " s")
             notifyListeners("onTorReady", JSObject().put("onion", torOnion).put("port", TOR_PORT), true)
         } catch (e: Exception) {
             remLog("WARN", "TOR", "Tor no disponible: ${e.message}")
             notifyListeners("onTorReady", JSObject().put("error", e.message ?: "error"), true)
-        } finally { torStarting = false }
+        } finally { if (torArranque == mio) torStarting = false }
     }
 }
 
@@ -115,14 +126,22 @@ internal fun NexoBlePlugin.torStopImpl(call: PluginCall) {
 }
 
 internal fun NexoBlePlugin.torStopAll() {
+    TorKeep.paradas.incrementAndGet() // F-157: el arranque a medias, si lo hay, no se queda encendido
     TorRoute.proxy = null
     torWs.values.forEach { try { it.close() } catch (e: Exception) {} }; torWs.clear()
-    torHub?.stop(); torHub = null
-    // 3324: el servicio oculto se quita, pero Tor NO se apaga (apagarlo dentro del proceso lo tumba: SIGABRT en tor_cond_wait); se duerme
-    try { if (torOnion.isNotEmpty()) torSvc?.torControlConnection?.delOnion(torOnion.removeSuffix(".onion")) } catch (e: Exception) {}
-    torOnion = ""
-    torBind = null; torSvc = null
-    if (!TorRoute.always) TorKeep.dormant()
+    // F-157: lo que habla con Tor, fuera del hilo principal (Tor puede no contestar nunca), en el hilo de arrancarlo: si se vuelve a encender, va después
+    val hub = torHub; val onion = torOnion; val svc = torSvc
+    torHub = null; torOnion = ""; torBind = null; torSvc = null
+    TorKeep.exec.execute {
+        val tarde = java.util.concurrent.atomic.AtomicBoolean()
+        val t = Thread({
+            try { hub?.stop() } catch (e: Throwable) {}
+            // 3324: el servicio oculto se quita, pero Tor NO se apaga (apagarlo dentro del proceso lo tumba: SIGABRT en tor_cond_wait); se duerme
+            try { if (onion.isNotEmpty() && !tarde.get()) svc?.torControlConnection?.delOnion(onion.removeSuffix(".onion")) } catch (e: Throwable) {}
+            if (!tarde.get() && !TorRoute.always && TorRoute.proxy == null) TorKeep.dormant()
+        }, "nexo-tor-para").apply { isDaemon = true }
+        t.start(); try { t.join(10_000L) } catch (e: InterruptedException) { }; tarde.set(true) // si Tor no contesta, lo que venga detrás no espera más
+    }
 }
 
 // ===== Decisión 13A (23-11): los WebSocket de la app a los relés por Tor =====

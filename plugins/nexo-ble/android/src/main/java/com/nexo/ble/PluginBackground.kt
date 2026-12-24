@@ -678,7 +678,7 @@ internal fun NexoBlePlugin.setAckKeysImpl(call: PluginCall) {
         SelloMarcas.desde.keys.retainAll(desde.keys); OutboxChallenge.nuevos.retainAll(retos)
         netBgShared?.setAckKeys(HashMap(ackKeys))   // #87: que el modo cerrado por internet también pueda firmar el ✓✓
         // 3192 (#87, dueño 17-11 «Ok»): y cifradas en el teléfono (solo si cambiaron), para el ✓✓ de la escucha sin la app
-        if (!moveFrozen) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros, retos)
+        if (!moveFrozen && SobreOculto.sabidas()) NetBgHome.saveAck(appCtx ?: context, atRest(), HashMap(ackKeys), desde, SobreOculto.miembros, retos)
         // paso 2: con claves nuevas, lo que falló la prueba de identidad se vuelve a probar y lo verificado sin clave se pregunta ya firmado
         if (!retired) try { LinkHost.keys(linkNow()) } catch (e: Throwable) { }
         call.resolve(JSObject().put("keys", ackKeys.size))

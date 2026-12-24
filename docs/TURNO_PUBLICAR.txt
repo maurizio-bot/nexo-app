@@ -1,1 +1,1 @@
-claude/f153-cerrojos rev/3738186 2026-12-24T11:51:34.407Z
+claude/junta-b3 rev/eec8bab 2026-12-24T12:30:04.288Z rev/3d64f2a

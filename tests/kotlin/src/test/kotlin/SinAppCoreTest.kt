@@ -25,6 +25,7 @@ class SinAppCoreTest {
         var intactos = true; override fun intact(msgId: String, from: String, marca: String, n: Int) = intactos
         override fun kxCard(): String? = card
         override fun ackSign(from: String, fields: String): String? = if (broken) throw IllegalArgumentException("clave vacía") else if (key) "firma($fields)" else null
+        var lee: () -> Unit = {}; override fun asegura() = lee() // F-155
         var desde = 0L; override fun selloDesde(from: String) = desde
         override fun log(level: String, msg: String) {}
         var antes = emptyList<String>(); override fun saved(msgId: String, from: String) = antes // F-37
@@ -43,6 +44,14 @@ class SinAppCoreTest {
         assertEquals("firma(ack|msg_1|nx00000001|nx12345678)", ack.getString("a"))
         assertEquals(listOf("msg_1" to false), s.notes)
         assertEquals(1, c.received)
+    }
+
+    // F-155 (hallazgo de la lectura en frío de F-154): si la lectura de lo guardado falló al arrancar, se repite antes de mirar lo que llega
+    @Test fun loGuardadoSinLeer_seLeeAntesDeMirarLoQueLlega() {
+        val s = Sink(); val c = core(s); s.key = false; s.lee = { s.key = true }
+        c.onBytes("aa", bytes(chat.replace("firma(", "falsa(")))
+        assertTrue(s.stored.isEmpty(), "de un contacto, con el sello malo: descartado, no «de alguien sin clave»"); assertTrue(s.notes.isEmpty())
+        c.onBytes("aa", bytes(chat)); assertEquals(1, s.stored.size)
     }
 
     @Test fun trozos_seJuntan_porEnlace_sinMezclarse() {

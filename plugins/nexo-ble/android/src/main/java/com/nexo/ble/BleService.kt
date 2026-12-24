@@ -192,12 +192,12 @@ class BleService : Service() {
         // toque FCM o Android reinició el servicio) el servicio no escuchaba internet: ahora la escucha arranca desde lo guardado y
         // cifrado (NetBgHome; lee archivos y el Keystore: en otro hilo). Con la app viva no hace nada (la maneja ella). Si el servicio no
         // quedó en primer plano, se para: sin él el proceso se congela y no tiene sentido tener la Wi-Fi despierta.
-        if (fgFail != null) NetBgHome.stopWithoutApp(this, "el servicio no pudo ponerse en primer plano")
+        if (fgFail != null) NetBgHome.stopWithoutApp(applicationContext, "el servicio no pudo ponerse en primer plano") { live?.let { it.fgFail != null } ?: true }
         else if (NetBgHome.mayStart()) {
             val why = NetBgSaved.why(restart?.why, intent?.getBooleanExtra(NetBgHome.EXTRA_FCM, false) == true, intent == null)
             val app = applicationContext
             // (si el servicio ya se paró cuando le toca al hilo, nada: sin servicio no se deja escuchando)
-            Thread({ try { if (live != null) NetBgHome.startWithoutApp(app, why) } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
+            Thread({ try { if (live != null) { NetBgHome.startWithoutApp(app, why); if (live == null) NetBgHome.stopWithoutApp(app, "el servicio se detuvo") { live == null } } } catch (e: Throwable) { } }, "nexo-netbg-sinapp").start()
         }
 
         // 3254: sin la app en el proceso (vuelta sola, toque FCM, reinicio del servicio): anunciar y recibir desde lo guardado
@@ -224,6 +224,7 @@ class BleService : Service() {
         val app = applicationContext
         Thread({
             val saved = try { BleSinApp.load(app) } catch (e: Throwable) { null }
+            NetBgHome.loadMuted(app) // F-155: aquí y no en BleSinApp.start, que corre en el hilo principal
             handler.post {
                 sinAppLoading = false
                 if (live !== this || sinApp != null || NexoBlePlugin.live != null || NexoBlePlugin.orphan != null) return@post
@@ -255,7 +256,7 @@ class BleService : Service() {
         try { sinApp?.stop("el servicio se detuvo") } catch (e: Throwable) { }
         sinApp = null
         stopAdvertisingInternal()
-        NetBgHome.stopWithoutApp(this, "el servicio se detuvo") // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
+        NetBgHome.stopWithoutApp(applicationContext, "el servicio se detuvo") { live == null } // 3192: sin la app ni el servicio, no se deja la Wi-Fi despierta
         super.onDestroy()
     }
 

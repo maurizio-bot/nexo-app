@@ -15,10 +15,10 @@ internal fun gwServeFor(me: () -> String, link: OutboxBle.Link, relayOk: () -> B
         if (via == null && TorRoute.always) null else {
             val ws = WsClient(url, onText, { _ -> onClose() }, proxy = via, red = if (via == null) NetDatos.salida() else null)
             ws.connect()
-            object : GwServe.Sock {
+            GwCola(object : GwServe.Sock {
                 override fun send(text: String) = ws.send(text)
                 override fun close() = ws.close()
-            }
+            })
         }
     },
     known = { NetBgHome.peek()?.allRelays() ?: emptyList() }, // 29-11 (contrato G.3): mi lista de relés (abiertos o no)
