@@ -20,7 +20,7 @@ var SWIPE_MIN = 0.35, SWIPE_EDGE = 24, SWIPE_SLOP = 10, UNDO_MS = 4500;
 var _arch = {};     // id → { at, m } (m: el silencio lo puso el archivado)
 var _hid = {};      // id → hora en que se quitó de la lista
 var _fold = [];     // D-6: carpetas [{ id, n: nombre, c: [ids de chat] }], en su orden
-var _fsel = '';     // la carpeta que se está viendo ('' = todos)
+var _fsel = '';     // la carpeta que se está viendo (vacía = todos)
 var _view = false;  // true = la lista muestra solo los archivados
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
