@@ -2,7 +2,7 @@ import { loadRemoved } from './ui/eliminados.js'; // F-90
 import { rxClave } from './core/id_autor.js';
 import { rxMarca, rxTrasGuardar } from './ui/rx_disco.js';
 import { vaultLoadContacts, vaultFindContactByNexoId, vaultSaveContact, vaultGetOrCreateContact, initVault, vaultEarlyTombstoned, vaultBorradoPorMi, vaultSyncTombs } from './vault/vault_manager.js';
-import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId } from './ui/chat_format.js';
+import { _normId, _PREVIEW_BY_TYPE, _cut, _plainText, _chatKind, _getCurrentContactId, _vista } from './ui/chat_format.js';
 import { isGroupId, parseGroupEnvelope, groupAttachment, pideGrupos } from './ui/groups.js';
 import { openGroupChat } from './ui/groups_ui.js';
 import { _clearMessageContainer, _setupBackButton } from './ui/chat_nav.js';
@@ -261,7 +261,7 @@ function _handleIncomingMessage(msg) {
     // por este camino) no subía al contacto arriba ni cambiaba su último mensaje; solo lo hacían los cortos (ble_messages).
     // Ahora todo mensaje 1-a-1 recibido lo anota. Si ya se anotó con la misma hora (los cortos, los archivos), no hace nada.
     if (!msg.groupId && senderUUID && bi && typeof bi.noteContactMessage === 'function') {
-      var npv = msg.attachmentType ? (_PREVIEW_BY_TYPE[msg.attachmentType] || '📎 Archivo') : _cut(_plainText(msg.content), 50);
+      var npv = _vista(msg, 50);
       try { bi.noteContactMessage(senderUUID, npv, msg.timestamp || Date.now(), msg.messageId || msg.msgId); } catch (e) {} // 3183: con su id
     }
     // 3012 (dueño 11-11: avisos sin mensaje): el nativo sabe que ESTE mensaje ya está en el teléfono (también los largos y los
@@ -277,7 +277,7 @@ function _handleIncomingMessage(msg) {
     if (senderId) {
       var sc = vaultFindContactByNexoId(senderId);
       var who = (sc && (sc.name || sc.displayName)) || msg.senderName || 'NEXO';
-      var pvw = msg.attachmentType ? (_PREVIEW_BY_TYPE[msg.attachmentType] || '📎 Archivo') : _cut(_plainText(msg.content), 80);
+      var pvw = _vista(msg, 80);
       var grpN = msg.groupId && bgs ? bgs.get(msg.groupId) : null;
       // 3004 (investigación 11-11): la tarjeta de CITA («📦 … esperando que los dos estén en línea») lleva el MISMO id que el archivo
       // que vendrá. Su «leído» marcaba el ARCHIVO como leído en el que lo manda sin haberse entregado (y podía perderse). Para el
