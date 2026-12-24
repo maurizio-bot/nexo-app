@@ -75,7 +75,7 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 - Glissez le doigt depuis le bord gauche pour revenir en arrière, désormais sur presque tous les écrans.
 </fr-FR>
 
-### APK de junta-s13 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
+### APK 3818 (rev/4041217: D-1, D-2 y D-5; 24-12-2026)
 
 <es-419>
 - En un grupo, escribe @ para mencionar a alguien: su nombre sale resaltado y le avisa aunque tenga el grupo silenciado (se puede apagar).

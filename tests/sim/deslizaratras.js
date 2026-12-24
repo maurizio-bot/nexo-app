@@ -170,6 +170,19 @@ async function corre(browser, parte) {
   if (lienzo) { await dedo(8, 300, 400); await sleep(500); check('N_juego', await ve('#nexo-game-overlay')); } else r.N_juego = 'sin lienzo en el borde';
   await ev(() => { const g = document.getElementById('nexo-game-overlay'); if (g) window.__nexoHandleBack(); }); await sleep(400);
 
+  // D-21: en plena partida de laberinto se juega deslizando en todo el campo, también sobre la ayuda y los lados: no es regresar
+  await abreChat();
+  const pt = await ev((id) => {
+    window.__nexoOpenGamePicker(id);
+    const b = Array.from(document.querySelectorAll('.game-pick-item')).find((x) => /🐙/.test(x.textContent)); if (!b) return null; b.click();
+    const g = window.__nexoDuelo(id); if (!g) return null;
+    g.fase = 'juego'; g.J.arranca(g); const c = document.querySelector('#duelo-overlay .duelo-campo'); c.textContent = ''; g.J.monta(g, c);
+    const q = document.querySelector('.duelo-ayuda').getBoundingClientRect(), k = c.getBoundingClientRect(); return { x: k.left + 3, y: q.top + q.height / 2 };
+  }, NX);
+  if (pt) await dedo(pt.x, pt.x + 220, pt.y); await sleep(600);
+  check('N_laberinto', !!pt && pt.x < 30 && await ve('#duelo-overlay'), pt);
+  await ev(() => { if (document.getElementById('duelo-overlay')) window.__nexoCloseDuelo(); }); await sleep(300);
+
   // ---------- B: el «atrás» de Android con las capas que se saltaba ----------
   await abreChat();
   const caja = (id, hijo) => ev(([i, h]) => { const o = document.createElement('div'); o.id = i; o.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#111'; if (h) { const b = document.createElement('button'); b.className = h; b.textContent = 'Cancelar'; b.onclick = () => { window.__canc = 1; o.remove(); }; o.appendChild(b); } document.body.appendChild(o); }, [id, hijo]);
