@@ -45,6 +45,12 @@ class NetDatosTest {
         override fun avisaBloqueo() = avisa
         override fun motivo() = "ahorro de batería sí"
         override fun uso(ms: Long) { pasos.add(if (d.cortada()) "cortada" else "libre") }
+        // F-88
+        val celular = object : NetDatos.Salida { override fun conecta(s: Socket, host: String, port: Int, ms: Int) { }; override fun abre(u: URL): HttpURLConnection = throw IllegalStateException() }
+        var dbm = -60; var hayCel = true
+        override fun salidaDe(id: String): NetDatos.Salida? = if (hayCel && id.startsWith("c")) celular else null
+        override fun senal() = dbm
+        override fun sigue(datos: Boolean) { pasos.add(if (datos) "sigue" else "igual") }
         fun bloquea() { activa = ""; if (avisa) d.bloqueo(true) }
         fun abre(id: String = "w1") { activa = id; if (avisa) d.bloqueo(false) }
         fun pasa(ms: Long) { val fin = t + ms; while (true) { val x = cola.filter { it.first <= fin }.minByOrNull { it.first } ?: break; cola.remove(x); t = x.first; x.second() }; t = fin }
@@ -97,6 +103,54 @@ class NetDatosTest {
         val m = mesa(); m.d.red("w1", "wifi", false, true); m.d.red("w1", "wifi", false, false); m.d.movil("m1", nada, true)
         m.d.movilFuera("m1"); assertNull(NetDatos.salida()); m.d.movil("m1", nada, true); assertSame(nada, NetDatos.salida(), "vuelve la cobertura")
         m.d.red("c1", "cell", false, true); assertNull(NetDatos.salida()); assertEquals("suelta", m.pasos.last(), "Android ya pasó a datos: se suelta la petición")
+    }
+
+    // ---- F-88: de datos a Wi-Fi solo cuando el Wi-Fi está estable ----
+    private fun entra(m: Tel, valida: Boolean = true) { m.d.red("c1", "cell", false, true); m.d.red("w1", "wifi", false, valida) }
+    @Test fun e1_treintaSegundosEstableYSeCambiaUnaVez() {
+        val m = mesa(); entra(m)
+        assertEquals(listOf("pide", "sigue"), m.pasos.toList(), "nada que reabrir"); assertSame(m.celular, NetDatos.salida()); assertTrue(m.d.estabiliza())
+        m.d.movil("c1", nada, true); assertSame(m.celular, NetDatos.salida(), "es la misma red de datos: no se reabre")
+        m.pasa(29_000); assertFalse("wifi" in m.pasos, "aún no: ${m.pasos}")
+        m.pasa(1_001); assertNull(NetDatos.salida()); assertFalse(m.d.estabiliza())
+        m.pasa(3_600_000); assertEquals(listOf("pide", "sigue", "wifi", "suelta"), m.pasos.toList(), "un solo cambio")
+    }
+    @Test fun e2_seisVecesEnTresMinutosUnSoloCambio() {
+        val m = mesa(); m.d.red("c1", "cell", false, true)
+        repeat(6) { m.d.red("w$it", "wifi", false, true); m.pasa(14_000); m.d.red("c1", "cell", false, true); assertNull(NetDatos.salida()); m.pasa(16_000) }
+        assertEquals(0, m.pasos.count { it == "wifi" || it == "datos" }, "entrar y salir no reabre nada: ${m.pasos}")
+        m.d.red("w9", "wifi", false, true); m.pasa(600_000); assertEquals(1, m.pasos.count { it == "wifi" }); assertEquals(m.pasos.count { it == "pide" }, m.pasos.count { it == "suelta" }, "la radio no se queda pedida")
+    }
+    @Test fun e3_laSenalQueSeMueveEmpiezaDeCero() {
+        val m = mesa(); m.dbm = -63; entra(m); m.pasa(14_000); m.dbm = -74; m.pasa(16_500); assertSame(m.celular, NetDatos.salida(), "se aleja")
+        m.dbm = -78; m.pasa(14_000); assertNull(NetDatos.salida(), "tres dentro de 6 dB: -74, -74, -78")
+    }
+    @Test fun e4_flojoPeroEstableSiCambia() { val m = mesa(); m.dbm = -84; entra(m); m.pasa(30_001); assertNull(NetDatos.salida()) }
+    @Test fun e5_sinInternetNoSeCambiaNiSeLee() {
+        val m = mesa(); entra(m, valida = false); m.pasa(3_600_000); assertSame(m.celular, NetDatos.salida()); assertEquals(listOf("pide", "sigue"), m.pasos.toList()); assertTrue(m.cola.isEmpty(), "sin reloj puesto")
+        m.d.red("w1", "wifi", false, true); m.pasa(20_000); m.d.red("w1", "wifi", false, false); m.pasa(60_000); assertSame(m.celular, NetDatos.salida(), "lo perdió a los 20 s")
+        m.d.red("w1", "wifi", false, true); m.pasa(29_000); assertSame(m.celular, NetDatos.salida(), "de cero"); m.pasa(1_001); assertNull(NetDatos.salida())
+    }
+    @Test fun e6_conLaSenalBailandoNoSeQuedaEnDatosSinFin() {
+        val m = mesa(); entra(m); var k = 0
+        while (m.d.estabiliza() && k < 100) { m.dbm = if (k++ % 2 == 0) -50 else -70; m.pasa(NetDatos.LEE_MS) }
+        assertEquals((NetDatos.ESTABLE_TOPE_MS / NetDatos.LEE_MS).toInt(), k); assertEquals(1, m.pasos.count { it == "wifi" })
+    }
+    @Test fun e7_siLosDatosSeVanAlWifiYa() { val m = mesa(); entra(m); m.pasa(5_000); m.d.movilFuera("c1"); assertNull(NetDatos.salida()); assertEquals(listOf("pide", "sigue", "wifi", "suelta"), m.pasos.toList()) }
+    @Test fun e8_conElRelojParadoValenLosAvisosDeAndroid() {
+        val m = mesa(); entra(m); m.cola.clear() // teléfono dormido
+        repeat(2) { m.t += 16_000; m.d.red("w1", "wifi", false, true) }; assertNull(NetDatos.salida())
+    }
+    @Test fun e9_cuandoNoSePuedeSeCambiaComoSiempre() {
+        val m = mesa(); m.hayCel = false; entra(m); assertTrue(m.pasos.isEmpty(), "la red de datos ya no está")
+        val n = mesa(); n.puede = false; entra(n); assertFalse(n.d.estabiliza()); assertNull(NetDatos.salida())
+        val s = mesa(); s.usan = false; entra(s); assertTrue(s.pasos.isEmpty(), "nadie usa internet")
+        val v = mesa(); v.d.red("c1", "cell", false, true); v.d.red("v", "wifi", true, true); assertTrue(v.pasos.isEmpty(), "VPN")
+        TorRoute.always = true; val t = mesa(); entra(t); assertTrue(t.pasos.isEmpty(), "Tor siempre")
+    }
+    @Test fun e10_unWifiQueSePierdeDespuesSigueComoEnF86() {
+        val m = mesa(); entra(m); m.pasa(30_001); m.pasos.clear(); m.d.red("w1", "wifi", false, false); assertEquals(listOf("pide"), m.pasos.toList(), "tenía internet y lo perdió: ya")
+        m.d.red("w1", "wifi", false, true)
     }
 
     // Lectura en frío

@@ -68,7 +68,7 @@ internal fun NexoBlePlugin.lanStatusImpl(call: PluginCall) {
     // Calidad de cada conexión (latido nativo): ida y vuelta media y tiempo sin recibir
     val peers = JSArray()
     lanHub?.quality()?.forEach { (nx, rtt, idle) -> peers.put(JSObject().put("nx", nx).put("rtt", rtt).put("idle", idle).put("doze", lanHub?.isDozing(nx) == true)) }
-    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
+    call.resolve(JSObject().put("supported", true).put("wifi", lanOnWifi()).put("datos", NetDatosHome.activo()).put("sigue", NetDatosHome.estabiliza()).also { o -> redNoMedida()?.let { o.put("noMedida", it) } }.put("running", lanHub != null).put("port", lanHub?.port ?: 0).put("peers", peers))
 }
 
 internal fun NexoBlePlugin.lanStartImpl(call: PluginCall) {
@@ -220,7 +220,8 @@ internal fun NexoBlePlugin.watchDefaultNetwork() {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val cb = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
-                val t = NetChange.typeOf(
+                NetDatosHome.aviso(network, caps)
+                val t = if (NetDatosHome.estabiliza()) "cell" else NetChange.typeOf( // F-88: para la app, lo de internet sigue por datos
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI),
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR),
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET),
@@ -246,6 +247,12 @@ private fun NexoBlePlugin.reportNetType(t: String) {
     remLog("INFO", "NET", "Red por defecto: $prev → $t")
     notifyListeners("onNetChange", JSObject().put("type", t).put("prev", prev))
 }
+
+// F-86/F-88: lo de internet deja los datos móviles. Si para la app la red aún era otra (F-88), el cambio lo dice onNetChange, una sola vez
+internal fun NexoBlePlugin.finDatos(t: String) { mainHandler.post {
+    notifyListeners("onNetDatos", JSObject().put("on", false).put("type", if (netTracker.last == t) t else ""))
+    reportNetType(t)
+} }
 
 // Al conectarse a una red Wi-Fi: escanear ya (una a una) y avisar a la app (vuelve a anunciarse y buscar)
 private fun NexoBlePlugin.lanWatchWifi() {

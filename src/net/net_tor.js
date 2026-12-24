@@ -61,10 +61,12 @@ export const netTor = {
   // repite en cada latido. El WebView no puede elegir red: esos relés los abre el nativo, como los de Tor. El Wi-Fi local no cambia.
   // (primero si toca: sin datos de reserva no se consulta el nativo, y el toque y los relés salen como siempre aunque no lo haya)
   _porDatos() { if (this._datos !== true || this.torAlways()) return false; var pl = _plugin(); return !!pl && typeof pl.torConnect === 'function'; },
-  _onNetDatos(on, type) {
+  // F-88: sigue = la red de internet es la misma de antes (entró un Wi-Fi y se espera a que esté estable, o se fue): las conexiones valen, no se toca nada
+  _onNetDatos(on, type, sigue) {
     on = on === true;
     if (on === (this._datos === true)) return;
     this._datos = on;
+    if (sigue) { console.log('[NET] ' + (on ? 'Entró un Wi-Fi: los relés siguen por datos móviles hasta que esté estable' : 'El Wi-Fi se fue: los relés siguen por datos móviles')); return; } // i18n-ok: registro
     if (this.torAlways()) return; // Tor va por la red que use el teléfono: nada que reabrir
     console.log('[NET] ' + (on ? 'Wi-Fi sin internet: los relés van por datos móviles' : 'Los relés dejan los datos móviles de reserva')); // i18n-ok: registro
     if (on || type) this._onNetChange({ prev: on ? 'wifi' : 'cell', type: on ? 'cell' : type }); // sin tipo: lo dirá el aviso de cambio de red
