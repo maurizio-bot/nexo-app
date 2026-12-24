@@ -10,10 +10,10 @@
 - NO tocar sin orden: F-159, F-10, SEG-M1, SEG-Q, SEG-A etapa 2, D-16, D-20, F-39, F-106. T-REOF: solo O6 null, espera registro
 - Contenedor nuevo: git fetch --unshallow origin NEXOCHAT; `npm ci` en raíz y tests/sim; en los demás worktrees, enlaces a node_modules y tests/sim/.deps
 
-## F = B y C en TANDAS (releva a F64-24dic, 24-12 20:29 UTC)
-- ORDEN DEL DUEÑO (24-12 20:20 UTC, vía coordinación): no empezar ninguna función nueva. Se termina lo aprobado y luego pendientes de antes
-- EN CI: rev/cc756ed (run 51661729510) = D-12 + D-3, rama claude/junta-f3. Verde → `subir.js publicar cc756ed` SOLO si coordinación confirmó el sí del dueño (preguntado); luego la APK al historial de NOVEDADES y a la cola
-- D-10 lista en claude/d10-d3 @ 9f0451ce5: espera el SVG del pulpito que manda coordinación. Al llegar: ponerlo, prueba, captura, juntar NEXOCHAT (choca en i18n/*_b.js, main_chats.js, profile.js, NombresWeb), correr net, lan, simbolobt, malasenal y nombrecabecera, --cambio y revisar
-- SIGUIENTE: F-92 C33 (la cuenta diaria en el nativo) y su tercer paso (quitar; lista en su fila; la tabla, en nexo-private diagnosticos/REVISION_DIAGNOSTICO_23-12.md) · después F-32 parte 2 (necesita un resumen diario del dueño con «Nexbeat en segundo plano»; preguntado a coordinación)
-- ESPERAN ORDEN, no tocar: D-7 (parada; diseño en nexo-private docs), F-104, F-96, F-92 B12, el Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106 y las demás funciones nuevas
-- El vigilante de paros y su candado no los toca nadie (CLAUDE.md). zona.js: una a la vez; no cambiar archivos del worktree mientras corre. Kotlin en local compila si se reintenta (Maven da 429)
+## F = B y C en TANDAS (releva a F65-24dic, 24-12 21:10 UTC)
+- ORDEN (dueño, vía coordinación): ninguna función sin empezar salvo D-15; luego los pendientes de antes
+- D-10: claude/d10-pulpo @ 9f607a6ec (con D-5, D-1 y D-2). Coordinación corre --cambio y la sube; si sale roja, se arregla primero
+- SIGUIENTE: D-15 parte 1 (deslizar para regresar), sin código. Leer nexo-private docs/D-15_ESTUDIO_24-12.md; rama nueva desde claude/d10-pulpo; roja por pantalla con toques de verdad a 360x640. La parte 2 (botones) es de A
+- LUEGO: F-92 C33, claude/f92-c33 @ 2e42cd8f4 (qué falta correr, en su fila) y el tercer paso de F-92 · F-32 parte 2 espera el resumen diario del dueño
+- NO tocar sin orden: D-7, F-104, F-96, F-92 B12, Worker de F-161, F-159, F-10, D-16, D-20, F-39, F-106, el vigilante de paros
+- MÁQUINA: antes de Kotlin, /root/.gradle/gradle.properties con kotlin.daemon.jvmargs=-Xmx2500m (con 512 MB se ahoga); 429 de Maven: reintentar. zona.js: una a la vez y en segundo plano
