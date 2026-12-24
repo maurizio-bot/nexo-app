@@ -27,7 +27,7 @@ import { rxClave } from '../core/id_autor.js';
 import { _normId, PROTOCOL_VERSION, _ctEq } from './ble_ack_shared.js';
 import { e2eAckTag } from '../vault/e2e_crypto.js';
 import { vaultSyncTombs } from '../vault/vault_manager.js';
-import { _netId } from './ble_helpers.js';
+import { _netId } from './ble_helpers.js'; import { puedeSalir } from './bloqueo.js';
 import { groupSyncSend, groupSyncMio, groupSyncSince, groupSyncShared, groupItems } from './group_sync.js';
 import { explicaDif, textoDif } from './sync_dif.js'; // F-80: qué difiere y por qué, en el diagnóstico
 import { syncFp } from '../core/sync_fp.js';
@@ -463,7 +463,7 @@ export const ackSync = Object.assign({
       (mineByDay[d] || []).forEach(function(x) {
         mineFps[x.fp] = 1;
         if (have[x.fp]) { if (x.m && x.m._own === true) tiene.push(x); return; }
-        if (!_puede(x)) return; // F-80b (reglas 3 y 5)
+        if (!_puede(x) || !puedeSalir(nx, x.id)) return; // F-80b (reglas 3 y 5); F-90
         puedo++;
         // 02-12 (diag. dueño 16:24, «Nada mas me levantas falsos»): «ya guardado en un relé, espero ✓✓» es una CREENCIA; el otro acaba de
         // demostrar que no le llegó. Se olvida esa marca (si tiene > 1 min) y el envío en curso lo vuelve a publicar en su siguiente vuelta;
@@ -565,6 +565,7 @@ export const ackSync = Object.assign({
       var recent = self._syncResentMap(), joven = 0;
       var send = (msgs || []).filter(function(m) {
         var id = m && (m.msgId || m.messageId), ts = Number(m && m.timestamp) || _idTs(id), age = now - ts;
+        if (!puedeSalir(k, id)) return false; // F-90
         if (!id || m._own !== true || m.status !== 'sent' || m.deleted || age > (m.hidden ? REOF_OCULTO_MS : REOF_MAX_MS) || (why === 'tiene' && !archivoAMedias(m, ts, now))) return false;
         // F-21 (resto, 23-12): al ✓✓ de uno más nuevo también salen las fotos, audios y archivos, y la copia de este miembro de un mensaje de GRUPO
         var gm = why === 'acuse' && m.hidden === true && GM_RE.test(id);

@@ -32,8 +32,12 @@ que el user cuando la descargue pueda verificar qué es lo que se implementó…
 
 ## Historial
 
-### APK 3755 (23-12-2026)
+### APK 3758 (23-12-2026)
+- Al bloquear a alguien, lo que le tenías pendiente deja de salir y lo que te escriba no llega. No se le avisa. Al desbloquearlo, lo tuyo sale solo.
+- En los grupos que comparten todo sigue igual.
+- Al bloquear puedes activar «Guardar como evidencia»: lo que te mande se guarda aparte en tu teléfono, sin avisarte. Para verlo se pide tu huella, cara o PIN, y puedes exportarlo o borrarlo.
 
+### APK 3755 (23-12-2026)
 - En la lista de chats, cuando lo último es un contacto compartido dice «👤 Contacto». Antes se veía una línea de código.
 
 ### APK 3754 (23-12-2026)

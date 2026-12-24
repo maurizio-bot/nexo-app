@@ -66,7 +66,7 @@ export const netPres = {
       body.pv = 1; body.pi = 1; // SEG-2: «mis avisos de presencia van firmados» (solo en sobres de pareja: no se puede falsificar)
       var theirs = st.peerPres && st.peerPres[nx];
       if (theirs) body.hp = _kid(_unb64(theirs));
-      if ((hello || sent[nx] !== k.kid) && !_netHeldNx(nx)) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
+      if ((hello || sent[nx] !== k.kid) && !_netHeldNx(nx) && !isBlocked(nx)) { body.pk = k.b64; if (sent[nx] !== k.kid) { sent[nx] = k.kid; this._saveState(); } }
     } catch (e) {}
   },
   // Lo de presencia que llega en un sobre de a uno (de _deliver)
@@ -163,6 +163,15 @@ export const netPres = {
     var self = this;
     if (self._presEv || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
     self._presEv = true;
+    var llaveNueva = function() {
+      if (!self.state) return;
+      self.state.presK = ''; self._presKey(); // presSent queda vacío
+      // CAMBIOS r1: con la app oculta el nativo publicaría hasta 30 min con la llave VIEJA (que el borrado tiene): la nueva, ya
+      self._presBgAt = 0; if (typeof self._presBgSync === 'function') self._presBgSync().catch(function() {});
+    }, dilo = function() {
+      console.log('[NET] Llave de presencia nueva'); // i18n-ok: registro
+      if (self.state && self.state.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
+    };
     window.addEventListener('nexo:ble:contactRemoved', function(e) {
       var nx = _nid(e && e.detail && e.detail.nexoId), st = self.state || {};
       if (!/^nx[0-9a-z]{8}$/.test(nx)) return;
@@ -170,17 +179,16 @@ export const netPres = {
       if (st.peerPv) delete st.peerPv[nx];
       if (st.peerPi) delete st.peerPi[nx];
       if (st.peerPresT) delete st.peerPresT[nx]; // 3248 (F2-V7)
-      st.presK = ''; self._presKey(); // presSent queda vacío
-      // CAMBIOS r1: con la app oculta el nativo publicaría hasta 30 min con la llave VIEJA (que el borrado tiene): la nueva, ya
-      self._presBgAt = 0; if (typeof self._presBgSync === 'function') self._presBgSync().catch(function() {});
+      llaveNueva();
       try { if (typeof self.wakeRevoke === 'function') self.wakeRevoke(nx); } catch (eR) {} // SEG-1: su boleto del toque deja de valer
-      console.log('[NET] Contacto borrado: llave de presencia nueva'); // i18n-ok: registro
-      if (st.presV === 1) self._presPublish(1, 'llave nueva', true).catch(function() {});
+      dilo();
     });
     // S-10: al bloquear, su boleto del toque se retira igual que al borrar (seguía pudiendo despertar este teléfono); al desbloquear recibe otro
     window.addEventListener('nexo:block', function(e) {
       var d = (e && e.detail) || {};
-      if (!d.blocked || typeof self.wakeRevoke !== 'function') return;
+      if (!d.blocked) return;
+      llaveNueva(); dilo(); // F-90: como al borrar
+      if (typeof self.wakeRevoke !== 'function') return;
       try { self.wakeRevoke(d.id); } catch (eB) {}
       var pk = self.ble && self.ble._outboxPk; // lo ya preparado para él llevaba el boleto retirado: se prepara de nuevo si se desbloquea
       if (pk && typeof pk.forEach === 'function') pk.forEach(function(it, id) { if (it && _nid(it.nx) === _nid(d.id)) pk.delete(id); });

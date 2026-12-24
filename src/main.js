@@ -145,7 +145,9 @@ import { psiInit } from './ui/psi.js';
 import { gameStatsInit } from './ui/game_stats.js';
 import { wallpaperInit, wallpaperUse, installWallpaperGesture, setListWallpaper, clearListWallpaper, setChatWallpaper, clearChatWallpaper, wallpaperRefresh, wallpaperApplied, setChatWallpaperFor, clearChatWallpaperFor, chatWallpaperFor, hasChatWallpaper, hasChatWallpaperFor, shareChatWallpaper, applyChatWallpaper } from './ui/wallpaper.js';
 import { estadosInit, sendStatusTo } from './ui/estados.js';
+import { evidArranca } from './ui/evidencia.js'; // F-91
 import { loadBlocked } from './ui/bloqueo.js'; // bloquear contacto (24-11)
+import { colaDeBloqueado, colaDeDesbloqueado } from './ui/ble_borrado.js';
 import { parseCallSignal } from './ui/calls.js';
 import { parseGroupCallSignal } from './ui/group_call.js';
 import { installCallsUi } from './ui/calls_ui.js';
@@ -228,11 +230,14 @@ initPerf(); // ronda 2808: medición de rendimiento (pasiva: escucha eventos ya 
 // v9.9.52: mensajes sin leer y notificaciones (todas las vías de llegada pasan por _handleIncomingMessage)
 loadHidePreview(); // opción por chat «Ocultar el texto en los avisos»
 loadApariencia(); loadModoSol(); loadMuted(); loadPins(); loadListView(); // 3219: silenciados (también para la parte nativa) y fijados; 01-12: quitados y archivados de la lista
+evidArranca(); // F-91: evidencia de un bloqueado
 loadBlocked(); // bloqueo (24-11): la lista también para la parte nativa (app cerrada o congelada)
 // Al DESBLOQUEAR, se le manda otra vez lo mío (foto, estados, datos) y el saludo de internet (vuelve a verme en línea)
 window.addEventListener('nexo:block', function(e) {
   var d = (e && e.detail) || {};
-  if (!d.id || d.blocked) return;
+  if (!d.id) return;
+  try { if (window.bleInterface) (d.blocked ? colaDeBloqueado : colaDeDesbloqueado)(window.bleInterface, d.id); } catch (er) {} // F-90
+  if (d.blocked) return;
   try { sendAvatarTo(d.id, true); } catch (er) {}
   try { sendStatusTo(d.id, true); } catch (er) {}
   try { sendProfileTo(d.id); } catch (er) {}

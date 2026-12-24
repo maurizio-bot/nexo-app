@@ -50,12 +50,25 @@ class BlockedContactsTest {
         assertEquals(BgInbox.Kind.MESSAGE, BgInbox.classify(chatFrom(A)).kind, "agregado otra vez: entra")
     }
 
+    // F-90: desbloqueado, lo que escribió mientras lo estuvo sigue sin entrar; lo de antes, lo de después y lo de un grupo, sí
+    @Test fun loDeMientrasNoEntraDespues() {
+        val t = System.currentTimeMillis(); fun m(at: Long, extra: String = "") = BgInbox.classify(chatFrom(A, extra).replace("msg_1", "msg${at}abc")).kind
+        MutedChats.set(emptyMap(), emptySet())
+        MutedChats.setPast(MutedChats.pastFromApp(JSONArray("""[{"id":"NXAAAAAAAA","p":[${t - 900_000},${t - 600_000},${t - 300_000},$t]},{"id":"nxbbbbbbbb","p":[5]}]""")))
+        assertEquals(BgInbox.Kind.IGNORE, m(t - 700_000), "primer periodo"); assertEquals(BgInbox.Kind.IGNORE, m(t - 100_000), "segundo")
+        assertEquals(BgInbox.Kind.MESSAGE, m(t - 400_000), "entre los dos"); assertEquals(BgInbox.Kind.MESSAGE, m(t - 950_000), "antes"); assertEquals(BgInbox.Kind.MESSAGE, m(t), "después")
+        assertEquals(BgInbox.Kind.MESSAGE, m(t - 100_000, ",\"g\":\"$G\""), "de un grupo")
+        assertFalse(MutedChats.deEntonces(B, "msg${t - 100_000}abc")); assertFalse(MutedChats.deEntonces(A, "gm${t - 100_000}_bbbbbbbb", t - 100_000)); assertTrue(MutedChats.deEntonces(A, "cs0123456789ab", t - 100_000))
+        assertFalse(MutedChats.deEntonces(A, "msg${t - 100_000}abc", 0L, t + 15 * 86_400_000L), "a los 14 días se olvida")
+    }
+
     @Test fun guardadoCifradoConLosSilenciados() {
         val d = Files.createTempDirectory("nexo-blk").toFile().also { dirs.add(it) }
         val k = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
         val st = AtRestStore(d) { k }; val w = NetBgSaved.Writer()
         val m = mapOf(G to 0L)
         MutedChats.setRemoved(setOf(A, B), setOf(B))
+        MutedChats.setPast(mapOf(B to longArrayOf(now - 60_000, now)))
         assertTrue(MutedChats.save(st, w, m, setOf(A)))
         val raw = String(File(d, MutedChats.FILE).readBytes(), Charsets.ISO_8859_1)
         assertFalse(raw.contains(A), "el bloqueado no está en claro")
@@ -64,6 +77,7 @@ class BlockedContactsTest {
         assertEquals(m, MutedChats.all()); assertEquals(setOf(A), MutedChats.blocked())
         assertTrue(MutedChats.isBlocked("NXAAAAAAAA"))
         assertEquals(setOf(A, B), MutedChats.removed()); assertEquals(setOf(B), MutedChats.removedGrp())
+        assertTrue(MutedChats.deEntonces(B, "msg${now - 30_000}abc", 0L, now), "los periodos también se guardan")
         // un archivo viejo (sin «blocked»): nadie bloqueado
         assertTrue(MutedChats.blockedFrom("""{"v":1,"chats":[]}""").isEmpty())
         assertTrue(MutedChats.blockedFrom("no es json").isEmpty())

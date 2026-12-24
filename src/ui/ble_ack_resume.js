@@ -9,16 +9,16 @@ import { opDentro, opOido, opSinSello } from './adj_opciones.js';
 var _ID_TIPO = { fenix: /^fx[a-z]?_/, gavbig: /^gvb/, avbig: /^avb/, stmedia: /^stm/ };
 function _fxC1File(b64) { try { var o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(b64 || '')), function(ch) { return ch.charCodeAt(0); }))); return !!(o && typeof o.c1 === 'string' && o.c1.indexOf('C1:') === 0); } catch (e) { return false; } }
 import { vencido } from '../core/late_ts.js'; // F-GRANDE
-import { isBlocked, isGroupWire, msgWhileBlocked } from './bloqueo.js'; // bloquear contacto (24-11)
-import { isRemoved } from './eliminados.js';
+import { isBlocked, isGroupWire, msgWhileBlocked, dejaId, puedeSalir } from './bloqueo.js'; // bloquear contacto (24-11)
+import { parseCallSignal } from './calls.js';
 // Bloqueo (24-11): lo largo o un archivo (por trozos) de un contacto bloqueado. 'drop' = bloqueado: no entra y sin ✓✓ (a él se le queda
-// en ✓); 'past' = lo mandó mientras estaba bloqueado y lo reintenta ya desbloqueado: se confirma (que pare) pero no entra; '' = normal.
+// en ✓), o lo mandó mientras lo estaba y lo reintenta ya desbloqueado (nunca se vio: tampoco se confirma); '' = normal.
 // Lo de un grupo sigue siempre (en los grupos se le sigue viendo).
 function _blockedIn(from, msgId, text, group) {
   var nx = _normId(from);
-  if (!/^nx[0-9a-z]{8}$/.test(nx) || group || (text != null && isGroupWire(text))) return '';
-  if (isBlocked(nx)) return 'drop';
-  return msgWhileBlocked(nx, msgId) ? (isRemoved(nx) ? 'drop' : 'past') : ''; // F-90: a quien eliminé, sin ✓✓
+  if (!/^nx[0-9a-z]{8}$/.test(nx)) return '';
+  if (group || (text != null && isGroupWire(text))) { if (isBlocked(nx)) dejaId(msgId); return ''; }
+  return isBlocked(nx) || msgWhileBlocked(nx, msgId) ? 'drop' : '';
 }
 // Métodos de BleAckSystem: REANUDAR y limpiar: transferencias pendientes y entregadas, avisos de progreso, limpieza periódica.
 // Reestructuración 15-11: movidos TAL CUAL desde ble_ack.js; ble_ack.js los une a la clase (como métodos normales).
@@ -84,6 +84,7 @@ export const ackResume = {
         // #CRASH 02-11: NO arrancar todas a la vez — encolar y reanudar como mucho MAX_RESUME_CONCURRENT a la vez.
         list.forEach(function(tx) {
           if (tx.status !== 'sending' && tx.status !== 'pending') return;
+          if (!puedeSalir(cid, tx.transferId) && !_isFenixTx(tx.meta)) return; // F-90: espera a que lo desbloquee
           // 3026: los respaldos Fénix guardados por builds anteriores se borran sin reenviarlos (Fénix los reintenta por su cuenta)
           if (_isFenixTx(tx.meta) || tx.type === 'fenix') {
             if (window.vaultRemoveOutgoingTransfer) window.vaultRemoveOutgoingTransfer(cid, tx.transferId).catch(function(){});
@@ -249,7 +250,7 @@ export const ackResume = {
       var from = meta.fr || senderId;
       self._whenMyNx().then(function() { return e2eOpenText(from, content, self._inAd(from, msgId)); }).then(function(r) { // F-37: ver _dispatchFileComplete
         var bk = _blockedIn(from, msgId || meta.msgId, r.dup ? null : r.text, false);
-        if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Texto largo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
+        if (bk) { console.log('[BLOQUEO] Texto largo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (isBlocked(from) && !r.dup && self.ble) self.ble._callMuda(from, parseCallSignal(r.text)); if (done) done(false); return; }
         // 07-12 (pérdida de datos): un sobre de grupo con la lista de grupos aún sin leer se guarda en disco ANTES del ✓✓ y se atiende al
         // leerla, también tras reiniciar (groups.keepLate). Antes se confirmaba y solo esperaba en memoria: al cerrar la app, perdido.
         // #11 (20-12): el ✓✓ solo tras comprobar al emisor (protocolo 1 tras el corte = drop): antes se confirmaba y el emisor creía entregado
@@ -393,7 +394,7 @@ export const ackResume = {
         e2eAnyEncrypted(dm.xs) ? e2eOpenText(from, dm.xs, self._inAd(from, fileId + '#x')).then(function(t) { return t.text; }, function() { return null; }) : null
       ]); }).then(function(r) {
         var bk = _blockedIn(from, fileId, null, /^gr[0-9a-z]{8}$/i.test(String(dm.g || '')));
-        if (bk) { if (bk === 'drop') console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(bk === 'past'); return; }
+        if (bk) { console.log('[BLOQUEO] Archivo de ' + _normId(from) + ' (bloqueado): descartado sin ✓✓'); if (done) done(false); return; }
         var v = r[0].dup ? 'ok' : self._checkSender(from, r[0]); // #11: antes del ✓✓
         if (v === 'drop') { if (done) done(false); return; }
         if (r[0].dup && /^fxs_/.test(fileId)) { self._fxsRepetido(from, fileId, done); return; } // F-82

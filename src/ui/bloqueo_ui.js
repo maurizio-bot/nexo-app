@@ -6,6 +6,8 @@ import { t } from './i18n.js';
 import { openSheet } from './chat_sheet.js';
 import { _showInfoToast } from './ui_bits.js';
 import { isBlocked, setBlocked } from './bloqueo.js';
+import { evidCasilla, openEvid } from './evidencia_ui.js'; // F-91
+import { evidSet } from './evidencia.js';
 
 function _n(id) { return (id || '').toString().toLowerCase().trim(); }
 var NX_RE = /^nx[0-9a-z]{8}$/;
@@ -23,15 +25,17 @@ export function openBlockSheet(nx, name, done) {
     if (typeof done === 'function') done(false);
     return null;
   }
-  return openSheet('nexo-block-menu', t('block_ask', '¿Bloquear a ') + who + '?',
+  var evid = false, op = openSheet('nexo-block-menu', t('block_ask', '¿Bloquear a ') + who + '?',
     t('block_note', 'No recibirás sus mensajes, llamadas ni estados, y no verá tu foto ni tus estados. No se le avisa. En los grupos se le sigue viendo.'), [
     { label: t('block_on', 'Bloquear'), cls: 'chat-block', danger: true, fn: function() {
-      setBlocked(id, true);
+      setBlocked(id, true); evidSet(id, evid).catch(function() {}); // F-91
       _showInfoToast(t('block_on_done', 'Bloqueaste a ') + who, 2200);
       if (typeof done === 'function') done(true);
     } },
     { label: t('chat_cancel', 'Cancelar'), cls: 'mm-cancel', fn: function() {} }
-  ]);
+  ]), antes = document.querySelector('#nexo-block-menu .chat-block');
+  if (antes) antes.parentNode.insertBefore(evidCasilla(false, function(v) { evid = v; }), antes);
+  return op;
 }
 
 
@@ -54,10 +58,11 @@ export function paintBlockedBar(cid, name) {
 
 // Ajustes → Seguridad → Privacidad: «Contactos bloqueados» (lista con «Desbloquear» en cada uno)
 export function blockedListHtml() {
-  return '<div class="nx-sub" style="margin-top:12px;font-weight:700;">' + t('block_list', 'Contactos bloqueados') + '</div><div id="nexo-blocked-list"></div>';
+  return '<div class="nx-sub" style="margin-top:12px;font-weight:700;">' + t('block_list', 'Contactos bloqueados') + '</div><div id="nexo-blocked-list"></div><button id="nexo-evid-btn" type="button" class="nx-btn" style="margin-top:8px;">' + t('evid_title', 'Evidencia') + '</button>';
 }
 export function paintBlockedList(box, ids, nameOf) {
   if (!box) return;
+  var ev = box.parentNode && box.parentNode.querySelector('#nexo-evid-btn'); if (ev) ev.onclick = function() { openEvid().catch(function() {}); }; // F-91
   box.textContent = '';
   if (!ids.length) {
     var none = document.createElement('div');

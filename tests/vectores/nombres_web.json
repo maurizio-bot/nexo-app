@@ -91,6 +91,14 @@
   {
    "t": "grpw",
    "re": "^nexo_grpw_[0-9A-Za-z_.-]{0,80}\\.json$"
+  },
+  {
+   "t": "evid",
+   "re": "^nexo_evid(_nx[0-9a-z]{8})?(\\.roto\\.[0-9]{1,16})?\\.json$"
+  },
+  {
+   "t": "evida",
+   "re": "^nexo_evida_nx[0-9a-z]{8}_[0-9a-f]{16}\\.b64$"
   }
  ],
  "nativo": {
@@ -98,6 +106,7 @@
    "nexo_native_log.txt",
    "nexo_netbg_forapp.jsonl",
    "nexo_bg_inbox.jsonl",
+   "nexo_bg_inbox_evid.jsonl",
    "nexo_last_crash.txt",
    "nexo_tor_key.json",
    "nexo_nxid_mac_map.json",
@@ -152,7 +161,10 @@
   "nexo_wp_s_Chat-List.json",
   "nexo_gavb_grabcd1234.json",
   "nexo_grpav_grabcd1234.json",
-  "nexo_grpw_Ab.c_d-1.json"
+  "nexo_grpw_Ab.c_d-1.json",
+  "nexo_evid.json",
+  "nexo_evid_nxabcd1234.json",
+  "nexo_evida_nxabcd1234_0123456789abcdef.b64"
  ],
  "malos": [
   "../x",
@@ -161,6 +173,9 @@
   "a/b.json",
   "nexo_tor_key.json",
   "nexo_bg_inbox.jsonl",
+  "nexo_bg_inbox_evid.jsonl",
+  "nexo_evid_x.json",
+  "nexo_evida_zz.b64",
   "nexo_native_log.txt",
   "nexo_netbg_cfg.json",
   "nexo_grpav_x.json",

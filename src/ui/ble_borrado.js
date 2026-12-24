@@ -7,7 +7,8 @@
  *    preguntada se dejó de ver, con señal parecida, HEREDA su espera (30 s, 1, 2, 4, 5 min), una por una. Tocar «+» o abrir «Agregar»
  *    otra vez la quita: se le pregunta al momento. Jump y Fénix no la usan (no se recorta ningún camino).
  */
-import { _getBLEContacts, _normId, _normMac, _vaultLoadMessages } from './ble_helpers.js';
+import { _getBLEContacts, _hasNativeMethod, _normId, _normMac, _safeNativeCall, _vaultLoadMessages, _vaultUpdateMessageStatus } from './ble_helpers.js';
+import { isBlocked, puedeSalir } from './bloqueo.js';
 
 var PASO_MAX_MS = 300000, PASO_LIBRES = 2, PASO_VISTO_MS = 3000, PASO_OLVIDO_MS = 900000, PASO_DB = 12, PASO_TOPE = 200;
 
@@ -59,6 +60,38 @@ export function colaDeBorrado(ble, nexoId) {
     if (n) console.log('[ADD] ' + nx + ' borrado: ' + n + ' pendiente(s) suyos dejan de salir (siguen guardados)'); // i18n-ok: registro
     return n;
   }).catch(function(e) { console.warn('[ADD] Cola del contacto borrado: ' + ((e && e.message) || e)); return 0; }); // i18n-ok: registro
+}
+
+// F-90: se bloqueó: lo que ya estaba saliendo o en una cola (también la del teléfono) se para y queda pendiente; lo de un grupo sigue
+export function colaDeBloqueado(ble, nexoId) {
+  var nx = _normId(nexoId), pl = ble.nativePlugin, err = function() { return Object.assign(new Error('Contacto no disponible: queda pendiente'), { code: 'PEER_ABSENT' }); }; // i18n-ok: error interno
+  if (typeof ble._outboxSoon === 'function') ble._outboxSoon('contacto bloqueado');
+  if (pl && _hasNativeMethod(pl, 'netOutboxList')) _safeNativeCall(pl, 'netOutboxList', {}).then(function(r) {
+    ((r && r.items) || []).forEach(function(x) { if (x && _normId(x.nx) === nx && !puedeSalir(nx, x.id) && typeof ble._outboxDrop === 'function') ble._outboxDrop(x.id, true); });
+  }).catch(function() {});
+  return Promise.resolve(_vaultLoadMessages(nx)).then(function(msgs) {
+    if (!isBlocked(nx)) return;
+    var ids = new Set(), rel = ble.relay;
+    (msgs || []).forEach(function(m) { var id = m.msgId || m.messageId || m.id; if (m._own && m.status !== 'delivered' && m.status !== 'read' && !puedeSalir(nx, id)) ids.add(id); });
+    if (ble._pendingMessageQueue) ble._pendingMessageQueue.forEach(function(q, k) {
+      var suyos = q.filter(function(it) { return ids.has(it.messageId); });
+      if (!suyos.length) return;
+      ble._pendingMessageQueue.set(k, q.filter(function(it) { return suyos.indexOf(it) < 0; }));
+      suyos.forEach(function(it) { if (typeof it.reject === 'function') try { it.reject(err()); } catch (e) {} });
+    });
+    ids.forEach(function(id) { if (cortaEnvio(ble.ackSystem, id, err())) setTimeout(function() { _vaultUpdateMessageStatus(nx, id, 'pending', { bajar: true }); }, 500); });
+    // el original de un vídeo sale detrás de su previa, con ella ya entregada (su aviso de corte lo deja pendiente: video_send)
+    (msgs || []).forEach(function(m) { var id = (m.msgId || m.messageId || m.id) + '_hd'; if (m._own && m.hdRef && m.hdStatus !== 'sent' && !puedeSalir(nx, id)) { ids.add(id); cortaEnvio(ble.ackSystem, id, err()); } });
+    if (rel && Array.isArray(rel.queue)) rel.queue.filter(function(q) { return q.dst === nx && !q.prev && ids.has(q.id); }).forEach(function(q) { rel._remove(q); });
+  }).catch(function(e) { console.warn('[BLOQUEO] Cola: ' + ((e && e.message) || e)); }); // i18n-ok: registro
+}
+// Se desbloqueó: lo que esperaba sale ya, sin esperar otro enlace
+export function colaDeDesbloqueado(ble, nexoId) {
+  var nx = _normId(nexoId);
+  if (ble._resendBackoff) ble._resendBackoff.delete(nx);
+  if (typeof ble._outboxNote === 'function') ble._outboxNote(nx);
+  if (typeof ble._avisar === 'function') ble._avisar(nx, 'desbloqueado', 500);
+  try { window.dispatchEvent(new CustomEvent('nexo:hd:reanuda', { detail: { nexoId: nx } })); } catch (e) {} // los vídeos en alta calidad que esperaban
 }
 
 // ---------- memoria de las preguntas «quién eres» ----------
