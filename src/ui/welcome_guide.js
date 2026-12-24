@@ -62,6 +62,7 @@ function _injectStyles() {
     // escenario y texto
     O + ' .wel-stage{flex:1;display:flex;flex-direction:column;min-height:0;}',
     O + ' .wel-scene{position:relative;height:clamp(150px,30vh,230px);margin:8px 0 6px;display:flex;align-items:center;justify-content:center;}',
+    O + '.is-larga .wel-scene{height:clamp(110px,17vh,150px);}', O + '.is-larga .wel-nav{display:none;}',
     O + ' .wel-text{text-align:left;overflow-y:auto;min-height:0;padding-bottom:6px;}',
     O + ' .wel-title{font-size:28px;font-weight:800;letter-spacing:-.5px;line-height:1.12;margin:4px 0 6px;background:linear-gradient(90deg,#fff 20%,var(--wa,#7dd3fc) 70%,var(--wb,#c4b5fd));-webkit-background-clip:text;background-clip:text;color:transparent;}',
     O + ' .wel-tag{font-size:15.5px;line-height:1.45;color:rgba(255,255,255,.78);margin:0 0 14px;}',
@@ -390,6 +391,7 @@ export function welcomeGuide(opts) {
     b2.style.backgroundColor = s.c[1];
     overlay.classList.toggle('is-cover', !!s.cover);
     kicker.textContent = s.cover ? '' : (i + 1) + ' / ' + slides.length + ' · ' + s.k;
+    overlay.classList.toggle('is-larga', (s.tips || []).length > 4); // F-147: con cinco consejos el último quedaba cortado
     scene.innerHTML = s.cover ? '' : SCENES[s.sc]();     // texto FIJO de la propia app (i18n), sin datos de nadie → seguro
     title.textContent = s.title || '';
     tag.innerHTML = s.tag || '';
